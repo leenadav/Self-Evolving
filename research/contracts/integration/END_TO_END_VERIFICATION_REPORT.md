@@ -51,3 +51,12 @@ All of these halt.
 2. Custody in a separate service, verdicts signed by a gate key (C6), and the public key pinned outside the proposer's tree (C2). Lee's key replaces the test key.
 3. For shadow tiers B is nearly vacuous; the NTP dispatch target (D-049) needs a build that changes authoritative output.
 4. S15 and S16: falsifier.
+
+## Falsifier's run at 4aa62d2 (21:35 UTC; their environment, their anchor 64606189 and companion)
+
+**First real ACCEPT through the full chain.** The path was Layer A v1, then the real builder, then ExecChecker, then the real verifier v3, with resource ratios 0.98 (RSS) and 1.04 (CPU). Two defects and one setup requirement came up. The first two are fixed, the third is open:
+- (a) A second build of the same set (the Chain builds, then ExecChecker builds again) failed to rewrite the 0444 record when the loop has no DAC override. **Fixed**: the records are now replaced by a rename, with a test.
+- (c) gaterun had no RunAs. **Fixed**: `RunAsUID` and `RunAsGID` were added. W7 passes only when the loop runs without DAC capabilities and the private directory belongs to the verifier's uid. Plain root gets `hidden-data-readable-by-loop`, correctly.
+- (b) ExecChecker makes its out/ directory 0700, chowned to RunAs, so the loop cannot read report.json and the result is `report-missing-or-unbound`. **Open, in L1's code (engineer's lane)**: the directory needs 0755, and RunAs has no end-to-end test.
+
+No datagram hidden companion exists (A1h is 100% stream). For the NTP override, the false-positive claim on unseen datagrams therefore rests on Layer C.

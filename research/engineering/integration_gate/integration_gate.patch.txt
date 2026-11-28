@@ -1,7 +1,7 @@
 From 7b3fc51b2efc7dd772f341824d0c06648fa36969 Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:10:30 +0000
-Subject: [PATCH 1/7] exp/rules (embedded shadow rule set, exp-* subcommands)
+Subject: [PATCH 1/8] exp/rules (embedded shadow rule set, exp-* subcommands)
  and exp/rulebuild (PR #63 builder)
 
 ---
@@ -738,7 +738,7 @@ index 0000000..54be91e
 From a9a77a2e2322364451f4619962fe45214dc0ac7f Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:10:59 +0000
-Subject: [PATCH 2/7] rulebuild tests
+Subject: [PATCH 2/8] rulebuild tests
 
 ---
  go/internal/exp/rulebuild/build_test.go | 189 ++++++++++++++++++++++++
@@ -947,7 +947,7 @@ index 0000000..a6bad6d
 From 09bcc74a5ad2b5686cb60ae0178a4b3b0fa3790a Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:16:30 +0000
-Subject: [PATCH 3/7] exp/gate: Layer A governance, Chain, witness, tests
+Subject: [PATCH 3/8] exp/gate: Layer A governance, Chain, witness, tests
 
 ---
  go/cmd/gaterun/main.go             | 100 +++++++
@@ -2127,7 +2127,7 @@ index 0000000..3f0d06f
 From 2d6e12537a27e4e0f6a4b3f14879acf26bd8e3ad Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:21:44 +0000
-Subject: [PATCH 4/7] gate: snapshot context, chain re-derives the rule-set
+Subject: [PATCH 4/8] gate: snapshot context, chain re-derives the rule-set
  hash (C4, C7); gaterun runs the full chain
 
 ---
@@ -2311,7 +2311,7 @@ index 5e47457..065559e 100644
 From ad344b956a78bfafae31486aa33efedcf6f76da9 Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:24:32 +0000
-Subject: [PATCH 5/7] gate: padded learner release (TM-5); builder forbids
+Subject: [PATCH 5/8] gate: padded learner release (TM-5); builder forbids
  build tags
 
 ---
@@ -2408,7 +2408,7 @@ index b69fedd..547bd85 100644
 From 0359a7bbf0e7c8f2b3fa07205fe27275006e9e2e Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:26:02 +0000
-Subject: [PATCH 6/7] gate: B pinned to the original anchor D0 (D-050, TM-7)
+Subject: [PATCH 6/8] gate: B pinned to the original anchor D0 (D-050, TM-7)
 
 ---
  go/cmd/gaterun/main.go            |  3 ++-
@@ -2492,7 +2492,7 @@ index 5714365..a6f9413 100644
 From 3814649e0f4aa2cb4699ee5a4eb8385cb31f937e Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:28:00 +0000
-Subject: [PATCH 7/7] gaterun: verifier pin is the compiled L1 constant (L1 v6
+Subject: [PATCH 7/8] gaterun: verifier pin is the compiled L1 constant (L1 v6
  on main)
 
 ---
@@ -2521,6 +2521,143 @@ index d77ca08..2129718 100644
  		AnchorSHA256: c.AnchorSHA256, PublicCases: c.PublicCases, PublicCasesSHA256: c.PublicCasesSHA256,
  		ContentPath: c.ContentPath, ContentSHA256: c.ContentSHA256, PrivateDir: c.PrivateDir, ReportDir: c.ReportDir,
  		LedgerPath: c.LedgerPath, MaxQueries: c.MaxQueries, Timeout: time.Duration(c.TimeoutSeconds) * time.Second,
+-- 
+2.43.0
+
+
+From 974c447c333133a2558a38129915f3530a605177 Mon Sep 17 00:00:00 2001
+From: eng <eng@local>
+Date: Sat, 28 Nov 2026 21:36:15 +0000
+Subject: [PATCH 8/8] rulebuild: records rewritten by rename (second build
+ without DAC override); gaterun RunAs
+
+---
+ go/cmd/gaterun/main.go                  | 13 ++++++++-
+ go/internal/exp/rulebuild/build.go      | 16 +++++++++--
+ go/internal/exp/rulebuild/build_test.go | 35 +++++++++++++++++++++++++
+ 3 files changed, 61 insertions(+), 3 deletions(-)
+
+diff --git a/go/cmd/gaterun/main.go b/go/cmd/gaterun/main.go
+index 2129718..e0d58f7 100644
+--- a/go/cmd/gaterun/main.go
++++ b/go/cmd/gaterun/main.go
+@@ -16,6 +16,7 @@ import (
+ 	"fmt"
+ 	"os"
+ 	"path/filepath"
++	"syscall"
+ 	"time"
+ 
+ 	"github.com/leenadav/protocol-detector/go/internal/exp/gate"
+@@ -37,7 +38,10 @@ type config struct {
+ 	Offline                                              bool
+ 	// Layer A (mandatory): the public key must live outside the tree a proposer can write (falsifier C2).
+ 	PublicKeyPath, SnapshotPath, SigPath, StatePath, GovRoot, RegistryPath string
+-	AnchorD0                                                               string // sha256 of the original anchor (D-050)
++	// RunAs (optional): run the verifier under this uid/gid (W7). Both must be set; the loop must hold no DAC override and
++	// the private directory must belong to that uid (falsifier, #80 at 4aa62d2).
++	RunAsUID, RunAsGID *uint32
++	AnchorD0           string // sha256 of the original anchor (D-050)
+ }
+ 
+ func strict(path string, v any) error {
+@@ -88,6 +92,13 @@ func main() {
+ 		ContentPath: c.ContentPath, ContentSHA256: c.ContentSHA256, PrivateDir: c.PrivateDir, ReportDir: c.ReportDir,
+ 		LedgerPath: c.LedgerPath, MaxQueries: c.MaxQueries, Timeout: time.Duration(c.TimeoutSeconds) * time.Second,
+ 		Build: b.Build}
++	if (c.RunAsUID == nil) != (c.RunAsGID == nil) {
++		fmt.Println("ERROR config: RunAsUID and RunAsGID must be set together")
++		os.Exit(2)
++	}
++	if c.RunAsUID != nil {
++		x.RunAs = &syscall.Credential{Uid: *c.RunAsUID, Gid: *c.RunAsGID}
++	}
+ 	var gov *gate.Governance
+ 	if pb, err := os.ReadFile(c.PublicKeyPath); err == nil {
+ 		if pk, err := gate.ParsePublicKey(pb); err == nil {
+diff --git a/go/internal/exp/rulebuild/build.go b/go/internal/exp/rulebuild/build.go
+index 547bd85..bfa47e6 100644
+--- a/go/internal/exp/rulebuild/build.go
++++ b/go/internal/exp/rulebuild/build.go
+@@ -174,7 +174,7 @@ func (b *Builder) Build(req l1.ContractRequest) (l1.BuildResult, error) {
+ 		return l1.BuildResult{}, errors.New("witness fires in the parent binary: the promotion is not what changes the shadow output")
+ 	}
+ 	rb, _ := json.MarshalIndent(rec, "", " ")
+-	if err := os.WriteFile(bin+".record.json", rb, 0o444); err != nil {
++	if err := writeRO(bin+".record.json", rb); err != nil {
+ 		return l1.BuildResult{}, err
+ 	}
+ 	return l1.BuildResult{Binary: bin, RulesetSHA256: rec.RulesetSHA256, Cleanup: func() {}}, nil
+@@ -324,13 +324,25 @@ func (b *Builder) buildSet(tiers map[string]l1.Tier, hashes map[string]string) (
+ 	rec := Record{Rev: b.Rev, TreeSHA: b.TreeSHA, GoVersion: strings.TrimSpace(string(gv)), BinarySHA256: bs, RulesetSHA256: set,
+ 		Rules: len(ids), CanarySHA256: sha(cbytes)}
+ 	rb, _ := json.Marshal(rec)
+-	if err := os.WriteFile(final+".build.json", rb, 0o444); err != nil && !os.IsPermission(err) {
++	if err := writeRO(final+".build.json", rb); err != nil {
+ 		return "", Record{}, nil, err
+ 	}
+ 	b.built[set] = final
+ 	return final, rec, marker, nil
+ }
+ 
++// writeRO replaces path with a read-only file holding b. It writes a temporary file and renames it over the old one, so
++// a second build of the same rule set (the Chain builds, then ExecChecker builds again) works without DAC override,
++// where writing into an existing 0444 file would fail (falsifier, #80 at 4aa62d2).
++func writeRO(path string, b []byte) error {
++	tmp := path + ".tmp"
++	_ = os.Remove(tmp)
++	if err := os.WriteFile(tmp, b, 0o444); err != nil {
++		return err
++	}
++	return os.Rename(tmp, path)
++}
++
+ func copyExec(src, dst string) error {
+ 	in, err := os.ReadFile(src)
+ 	if err != nil {
+diff --git a/go/internal/exp/rulebuild/build_test.go b/go/internal/exp/rulebuild/build_test.go
+index a6bad6d..5ced7d5 100644
+--- a/go/internal/exp/rulebuild/build_test.go
++++ b/go/internal/exp/rulebuild/build_test.go
+@@ -187,3 +187,38 @@ func TestShadowLeavesAuthoritativeReplayIdentical(t *testing.T) {
+ 		t.Fatalf("replay results: %d (%v)", len(r.Results), err)
+ 	}
+ }
++
++// TestSecondBuildOfSameSetSucceeds: the Chain builds, then ExecChecker builds the same request again; the records are
++// rewritten through a rename, never by writing into an existing read-only file.
++func TestSecondBuildOfSameSetSucceeds(t *testing.T) {
++	set := map[string][]byte{"t/ntp4": ntpLike}
++	b := newBuilder(t, set)
++	req := request("t/ntp4", l1.P0, l1.P1, set, map[string]l1.Tier{"t/ntp4": l1.P1})
++	r1, err := b.Build(req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	r2, err := b.Build(req)
++	if err != nil || r2.Binary != r1.Binary {
++		t.Fatalf("second build: %v %v", r2, err)
++	}
++	for _, p := range []string{r1.Binary + ".record.json", r1.Binary + ".build.json"} {
++		st, err := os.Stat(p)
++		if err != nil || st.Mode().Perm() != 0o444 {
++			t.Fatalf("%s: %v %v", p, st, err)
++		}
++	}
++}
++
++func TestWriteROReplacesReadOnlyFile(t *testing.T) {
++	p := filepath.Join(t.TempDir(), "r.json")
++	if err := writeRO(p, []byte("a")); err != nil {
++		t.Fatal(err)
++	}
++	if err := writeRO(p, []byte("b")); err != nil {
++		t.Fatal(err)
++	}
++	if b, _ := os.ReadFile(p); string(b) != "b" {
++		t.Fatalf("got %q", b)
++	}
++}
 -- 
 2.43.0
 

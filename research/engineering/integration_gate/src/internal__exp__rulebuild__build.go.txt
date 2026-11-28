@@ -174,7 +174,7 @@ func (b *Builder) Build(req l1.ContractRequest) (l1.BuildResult, error) {
 		return l1.BuildResult{}, errors.New("witness fires in the parent binary: the promotion is not what changes the shadow output")
 	}
 	rb, _ := json.MarshalIndent(rec, "", " ")
-	if err := os.WriteFile(bin+".record.json", rb, 0o444); err != nil {
+	if err := writeRO(bin+".record.json", rb); err != nil {
 		return l1.BuildResult{}, err
 	}
 	return l1.BuildResult{Binary: bin, RulesetSHA256: rec.RulesetSHA256, Cleanup: func() {}}, nil
@@ -324,11 +324,23 @@ func (b *Builder) buildSet(tiers map[string]l1.Tier, hashes map[string]string) (
 	rec := Record{Rev: b.Rev, TreeSHA: b.TreeSHA, GoVersion: strings.TrimSpace(string(gv)), BinarySHA256: bs, RulesetSHA256: set,
 		Rules: len(ids), CanarySHA256: sha(cbytes)}
 	rb, _ := json.Marshal(rec)
-	if err := os.WriteFile(final+".build.json", rb, 0o444); err != nil && !os.IsPermission(err) {
+	if err := writeRO(final+".build.json", rb); err != nil {
 		return "", Record{}, nil, err
 	}
 	b.built[set] = final
 	return final, rec, marker, nil
+}
+
+// writeRO replaces path with a read-only file holding b. It writes a temporary file and renames it over the old one, so
+// a second build of the same rule set (the Chain builds, then ExecChecker builds again) works without DAC override,
+// where writing into an existing 0444 file would fail (falsifier, #80 at 4aa62d2).
+func writeRO(path string, b []byte) error {
+	tmp := path + ".tmp"
+	_ = os.Remove(tmp)
+	if err := os.WriteFile(tmp, b, 0o444); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 func copyExec(src, dst string) error {

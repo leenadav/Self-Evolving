@@ -187,3 +187,38 @@ func TestShadowLeavesAuthoritativeReplayIdentical(t *testing.T) {
 		t.Fatalf("replay results: %d (%v)", len(r.Results), err)
 	}
 }
+
+// TestSecondBuildOfSameSetSucceeds: the Chain builds, then ExecChecker builds the same request again; the records are
+// rewritten through a rename, never by writing into an existing read-only file.
+func TestSecondBuildOfSameSetSucceeds(t *testing.T) {
+	set := map[string][]byte{"t/ntp4": ntpLike}
+	b := newBuilder(t, set)
+	req := request("t/ntp4", l1.P0, l1.P1, set, map[string]l1.Tier{"t/ntp4": l1.P1})
+	r1, err := b.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r2, err := b.Build(req)
+	if err != nil || r2.Binary != r1.Binary {
+		t.Fatalf("second build: %v %v", r2, err)
+	}
+	for _, p := range []string{r1.Binary + ".record.json", r1.Binary + ".build.json"} {
+		st, err := os.Stat(p)
+		if err != nil || st.Mode().Perm() != 0o444 {
+			t.Fatalf("%s: %v %v", p, st, err)
+		}
+	}
+}
+
+func TestWriteROReplacesReadOnlyFile(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "r.json")
+	if err := writeRO(p, []byte("a")); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeRO(p, []byte("b")); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p); string(b) != "b" {
+		t.Fatalf("got %q", b)
+	}
+}

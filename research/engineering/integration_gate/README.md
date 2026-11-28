@@ -1,6 +1,6 @@
 # Integrated admission gate: Layer A, the PR #63 builder, the chain (Engineer)
 
-This implements `research/contracts/integration/INTEGRATED_VERIFICATION_ARCHITECTURE.md` (PR #68, merged). The contract falsifier accepted it in #77, and the theorist accepted it the same evening. It lives in the experimental clone only: `protocol-detector` at `352b00c` (tree `502424a0`), with the cgate-v2 patch, L1 v6 as merged on main (`4ac469d`: verifier v3 pin compiled in, test override only under `-tags l1testpin`) and variant F (`d432fde`) applied. The new clone commits are `7b3fc51..3814649` (base `b0f175e`), local only. To reproduce: apply `integration_gate.patch.txt` on top of those, or copy `src/*.txt` (strip `.txt`; `__` is `/`, under `go/`). The hashes are in `INTEGRATION_GATE_FREEZE.sha256`. Nothing in `loop.go`, the verifier, Culvert or protocol-detector was changed.
+This implements `research/contracts/integration/INTEGRATED_VERIFICATION_ARCHITECTURE.md` (PR #68, merged). The contract falsifier accepted it in #77, and the theorist accepted it the same evening. It lives in the experimental clone only: `protocol-detector` at `352b00c` (tree `502424a0`), with the cgate-v2 patch, L1 v6 as merged on main (`4ac469d`: verifier v3 pin compiled in, test override only under `-tags l1testpin`) and variant F (`d432fde`) applied. The new clone commits are `7b3fc51..974c447` (base `b0f175e`), local only. To reproduce: apply `integration_gate.patch.txt` on top of those, or copy `src/*.txt` (strip `.txt`; `__` is `/`, under `go/`). The hashes are in `INTEGRATION_GATE_FREEZE.sha256`. Nothing in `loop.go`, the verifier, Culvert or protocol-detector was changed.
 
 | Piece | Package | What it does |
 |---|---|---|
@@ -12,7 +12,7 @@ This implements `research/contracts/integration/INTEGRATED_VERIFICATION_ARCHITEC
 | `cmd/gaterun` | clone | Runs one request through the full chain with the real verifier and prints only the verdict and its reason. This is the harness the falsifier asked for (S7). |
 | `e2e/make_config.py`, `e2e/make_snapshot.py`, `registry/registry_v1.json` | here | `make_config.py` writes a config, rule store, witnesses and request; it refuses any verifier that is not v3 `4d9b257c…56c38`. `make_snapshot.py` writes the unsigned snapshot, and the custodian signs it with the openssl lines in its header. The registry has A1, A8, A10 and A5. A5 needs `B:collision`, which no layer produces yet, so a `claimed/*` rule is refused. |
 
-**Tests.** 63 pass in `gate` and `rulebuild`, `-race` is clean, and gofmt and vet are clean. `l1` still passes, both in the production build (58 s) and with `-tags l1testpin` (62 s, which adds the contract tests).
+**Tests.** 65 pass in `gate` and `rulebuild`, `-race` is clean, and gofmt and vet are clean. `l1` still passes, both in the production build (58 s) and with `-tags l1testpin` (62 s, which adds the contract tests).
 - Real L1 v6 loop with the real builder and real Layer A: three consecutive lab rules each promote through a real build and attestation, and the log replays with no checker.
 - A tampered criteria file halts the loop before any build or query.
 - The 7,474-case `replay` output of B(R) is byte-identical to an empty-set build (K-L3 on a real binary).
