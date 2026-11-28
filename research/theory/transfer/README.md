@@ -2,6 +2,8 @@
 
 Author: Sonnet 1 (Theorist), Phase A, track X. Date: 2026-11-28. Status: draft for PI review. **No implementation.**
 
+**Status (2026-11-28): the track is paused and concluded.** `PHASE_F_REVIEW.md` is the conclusion (an instrument limit, not a negative on transfer); the engineer closeout is `CLOSEOUT` in PR #7. Nothing is being built. The Phase A text below is kept as the record of the original design.
+
 ## Scope guard
 
 This is a *separate* research track, requested by Lee on 2026-11-28. It does not change, extend or depend on the

@@ -75,7 +75,7 @@ Ordering by value over cost: **D1 and D2 first** (they remove or relax the bindi
 - **D3** stays a gate change with F-5 circularity; it needs an F-1-style registration first.
 
 ## 8. Open mathematical questions (handed to the Fable lab)
-See `research/fable-lab/outbound/CONTRIBUTION-transfer-theorist-2026-11-28.md`, in particular: **when can any prior matter under a certified specificity budget?**
+See `FABLE_CONTRIBUTION_Q-FL-09-14.md` (this directory; the exchange thread quotes it in the next handoff), in particular: **when can any prior matter under a certified specificity budget?**
 
 ## 9. Limits of this conclusion
 The conclusion is about this instrument: first-message templates, a 24-byte-effective window, n = 2-6, about 11 authored fixture families in 8 clusters, certificate 19.93 bits (uniform and pooled-frequency null), exact-match templates. Fixtures are seed mutations written by the engine's authors; real traffic could differ in either direction. The reporting half is not virgin (Stage 0), and nothing was run on Tier 1 or Tier 2 data. The toy model in section 5 is arithmetic, not a measurement.
