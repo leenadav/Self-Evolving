@@ -25,3 +25,12 @@ The one accepted answer-changing mutant loses 1 of 3,398 companion identificatio
 - S4 (resource mutants): no D2 corpus yet.
 - S11 (three consecutive promotions, adaptive proposer): needs three real rules and a loop harness. Not run.
 - Datagram evidence: the hidden companion is 100% stream, so the NTP override is unprotected by hidden data until a datagram companion exists.
+
+## Authoritative NTP override (PR #80 at 9a6d265), verifier v3 on the BuildAuth binaries, anchor D0 64606189
+The Chain refuses this request at Layer A (NTP is claimed for A5; `B:collision` evidence does not exist), so v3 was run directly on the experimental binaries. Real companion, uid-separated.
+| Candidate | Verdict | Detail |
+|---|---|---|
+| Constants rule (e3 00, 23 00, 1b 00, `len_in {48,68,72}`) | **ACCEPT** | public changes 0 of 7,474; companion retention 1.0; RSS 0.96, CPU 0.95 |
+| Mode-3-only control | **REJECT** | `public other_diff=8` (positive control for B on the authoritative channel) |
+
+Limit: the companion is 100% stream, so for a datagram rule the ACCEPT only shows 0 change on the 7,474 public cases and no harm to streams. It says nothing about unseen datagrams. Label stays EXPERIMENTAL-CHANNEL; no authoritative label without Layer C and a datagram companion.
