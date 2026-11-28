@@ -1,0 +1,102 @@
+package rules
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"sort"
+
+	"github.com/leenadav/protocol-detector/go/internal/contracts"
+	"github.com/leenadav/protocol-detector/go/internal/exp/fprim"
+)
+
+// AuthEntry is one authoritative-channel rule (tier A, above L1's advisory tiers). Family is the application_protocol it
+// may assign; LenIn (optional, datagram only, 0 bits credited, theorist addendum 1) restricts the datagram length.
+type AuthEntry struct {
+	ID     string `json:"id"`
+	Family string `json:"family"`
+	File   string `json:"file"`
+	LenIn  []int  `json:"len_in,omitempty"`
+}
+
+// AuthRule is a loaded authoritative rule.
+type AuthRule struct {
+	AuthEntry
+	SHA256 string
+	R      *fprim.Rule
+}
+
+// allowedVerdicts is the guard of the override (theorist addendum 2, falsifier 21:39): only these (status, reason) pairs,
+// with no caller hint, may become an identification. Everything else, identified answers above all, is never changed.
+var allowedVerdicts = map[[2]string]bool{
+	{string(contracts.Unknown), "No supported datagram structure selected"}:                      true, // no-dispatch
+	{string(contracts.Malformed), "QUIC Version Negotiation requires a list of 32-bit versions"}: true, // the NTP-as-QUIC misread
+}
+
+// Guard reports whether the override may act on this engine answer.
+func Guard(hint string, obs contracts.Observation) bool {
+	return hint == "" && allowedVerdicts[[2]string{string(obs.Status), obs.Reason}]
+}
+
+// AuthSHA256 binds the authoritative set: sha256 over sorted "id|family|len_in|content sha256" lines.
+func (s *Set) AuthSHA256() string {
+	h := sha256.New()
+	for _, r := range s.Auth {
+		fmt.Fprintf(h, "%s|%s|%v|%s\n", r.ID, r.Family, r.LenIn, r.SHA256)
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+func lenOK(set []int, n int) bool {
+	if len(set) == 0 {
+		return true
+	}
+	for _, x := range set {
+		if x == n {
+			return true
+		}
+	}
+	return false
+}
+
+// Override is installed as engine.DatagramOverride by the generated hook. The first authoritative rule (by id) that
+// fires on a guarded answer turns it into an identification labelled as evolved; with no authoritative rules, or when the
+// guard is false, obs is returned unchanged (the same value, so the output bytes are identical).
+func (s *Set) Override(data []byte, hint string, obs contracts.Observation) contracts.Observation {
+	if len(s.Auth) == 0 || !Guard(hint, obs) {
+		return obs
+	}
+	for i := range s.Auth {
+		r := &s.Auth[i]
+		if !lenOK(r.LenIn, len(data)) || r.R.IsPair() {
+			continue
+		}
+		if o, _ := r.R.EvalWindow(data); o != fprim.Match {
+			continue
+		}
+		fam := r.Family
+		out := obs
+		out.Status = contracts.Identified
+		out.ApplicationProtocol = &fam
+		out.Evidence = []contracts.Evidence{{Field: "application_protocol", Value: fam, Source: "evolved_rule:" + r.ID, Strength: "heuristic"}}
+		out.Reason = "Evolved rule " + r.ID + " matched (engine answer was: " + obs.Reason + ")"
+		out.Scope = "evolved_rule"
+		return out
+	}
+	return obs
+}
+
+func sortAuth(a []AuthRule) { sort.Slice(a, func(i, j int) bool { return a[i].ID < a[j].ID }) }
+
+// SortedAuth sorts s.Auth by id (the order the loaded binary uses) and returns s, so a builder computes the same hash.
+func SortedAuth(s *Set) *Set { sortAuth(s.Auth); return s }
+
+// AllowedVerdicts returns a copy of the guard's allowlist (the map itself is unexported, so no caller can widen it).
+func AllowedVerdicts() [][2]string {
+	out := make([][2]string, 0, len(allowedVerdicts))
+	for k := range allowedVerdicts {
+		out = append(out, k)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i][0]+out[i][1] < out[j][0]+out[j][1] })
+	return out
+}

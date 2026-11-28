@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/leenadav/protocol-detector/go/internal/contracts"
 )
 
 // Intercept handles the experimental sub-commands of a candidate binary and reports whether it did. Any other argument
@@ -14,12 +16,21 @@ import (
 //	exp-ruleset-hash                     print RulesetSHA256 of the embedded set (canary excluded)
 //	exp-rule-ids                         print the embedded rule ids with tier and content hash, one per line
 //	exp-shadow --in UNITS --out RESULTS  JSON lines {"unit":..,"fired":[..],"budget":bool} for each input unit
+//
+// Install loads the embedded set and installs its authoritative override (generated hook, init time). A set that does
+// not load leaves the engine untouched; the exp-* subcommands then report the error, and the builder's attestation fails.
+func Install(set func(func(data []byte, hint string, obs contracts.Observation) contracts.Observation)) {
+	if s, err := Load(); err == nil && len(s.Auth) > 0 {
+		set(s.Override)
+	}
+}
+
 func Intercept(args []string) (handled bool, code int) {
 	if len(args) == 0 {
 		return false, 0
 	}
 	switch args[0] {
-	case "exp-ruleset-hash", "exp-rule-ids", "exp-shadow":
+	case "exp-ruleset-hash", "exp-rule-ids", "exp-shadow", "exp-auth-hash":
 	default:
 		return false, 0
 	}
@@ -31,6 +42,9 @@ func Intercept(args []string) (handled bool, code int) {
 	switch args[0] {
 	case "exp-ruleset-hash":
 		fmt.Println(s.RulesetSHA256())
+		return true, 0
+	case "exp-auth-hash":
+		fmt.Println(s.AuthSHA256())
 		return true, 0
 	case "exp-rule-ids":
 		for _, r := range s.Rules {

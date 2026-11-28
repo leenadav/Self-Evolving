@@ -40,8 +40,9 @@ type Entry struct {
 // Manifest lists the rule set. Canary is the builder's synthetic rule: embedded and evaluated, but never part of the
 // rule-set hash or the printed ids.
 type Manifest struct {
-	Rules  []Entry `json:"rules"`
-	Canary *Entry  `json:"canary,omitempty"`
+	Rules  []Entry     `json:"rules"`
+	Canary *Entry      `json:"canary,omitempty"`
+	Auth   []AuthEntry `json:"auth,omitempty"`
 }
 
 // Rule is one loaded rule with its content hash (sha256 of the file bytes, the loop's rule hash).
@@ -55,6 +56,7 @@ type Rule struct {
 type Set struct {
 	Rules  []Rule
 	Canary *Rule
+	Auth   []AuthRule
 }
 
 // DecodeRule parses a rule file strictly: unknown fields, trailing data, an empty id or an id different from want are
@@ -144,6 +146,23 @@ func load(fsys embed.FS) (*Set, error) {
 		}
 		s.Canary = &r
 	}
+	for _, a := range m.Auth {
+		if seen[a.ID] || a.Family == "" {
+			return nil, fmt.Errorf("auth rule %s: duplicate id or empty family", a.ID)
+		}
+		seen[a.ID] = true
+		r, err := one(Entry{ID: a.ID, File: a.File})
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range a.LenIn {
+			if n <= 0 || n > 65535 {
+				return nil, fmt.Errorf("auth rule %s: len_in %d", a.ID, n)
+			}
+		}
+		s.Auth = append(s.Auth, AuthRule{AuthEntry: a, SHA256: r.SHA256, R: r.R})
+	}
+	sortAuth(s.Auth)
 	sort.Slice(s.Rules, func(i, j int) bool { return s.Rules[i].ID < s.Rules[j].ID })
 	return s, nil
 }

@@ -1,0 +1,26 @@
+diff --git a/go/internal/engine/datagram.go b/go/internal/engine/datagram.go
+index 31d8866..62eeee6 100644
+--- a/go/internal/engine/datagram.go
++++ b/go/internal/engine/datagram.go
+@@ -29,6 +29,11 @@ type Datagram struct {
+ 	ExpVerdict exp.ExpVerdict
+ }
+ 
++// DatagramOverride is the authoritative-channel hook of the research clone (AUTHORITATIVE_BUILD_DESIGN.md): nil in every
++// build except a candidate built by rulebuild with authoritative rules. It receives the engine's own observation and
++// returns the observation to publish; the guard that limits what it may change lives in package rules.
++var DatagramOverride func(data []byte, hint string, obs contracts.Observation) contracts.Observation
++
+ // NewDatagram validates the options like New.
+ func NewDatagram(cfg contracts.Config) (*Datagram, error) {
+ 	if err := cfg.Validate(); err != nil {
+@@ -280,6 +285,9 @@ func (d *Datagram) InspectFlow(data []byte, hint, scope string, now *float64) (c
+ 	t := exp.New() // flag off: nil, no allocation
+ 	t.Feed(data)
+ 	obs, err := d.inspectFlow(data, hint, scope, now)
++	if DatagramOverride != nil && err == nil {
++		obs = DatagramOverride(data, hint, obs) // research clone: authoritative-channel candidates only; nil in the anchor
++	}
+ 	if t != nil {
+ 		a := exp.Auth{Transport: "udp", Status: string(obs.Status), Kind: string(obs.Status), Len: len(data)}
+ 		a.Unknown = obs.Status == contracts.Unknown

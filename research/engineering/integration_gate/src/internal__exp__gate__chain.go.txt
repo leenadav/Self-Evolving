@@ -12,8 +12,8 @@ import (
 // Evidence kinds each layer can produce. A contract whose evidence no configured layer produces makes the promotion a
 // reject ("evidence-unavailable"), decided before any verifier query is spent.
 var (
-	BKinds = []string{"B:retention", "B:resources"} // verifier v2: A1 (public + hidden companion) and A8 (RSS, CPU)
-	CKinds = []string{"C:ebh"}                      // the loop calls the gate only after its own e-BH promotion decision
+	bKinds = []string{"B:retention", "B:resources"} // verifier v2: A1 (public + hidden companion) and A8 (RSS, CPU)
+	cKinds = []string{"C:ebh"}                      // the loop calls the gate only after its own e-BH promotion decision
 )
 
 // Chain is the integrated gate: Layer A, then the build, then Layer B, with Layer C's evidence checked against the
@@ -60,10 +60,10 @@ func (c *Chain) Check(req l1.ContractRequest) (v l1.ContractVerdict) {
 		return l1.ContractVerdict{Outcome: l1.ContractReject, Reason: "A:" + a.Reject}
 	}
 	have := map[string]bool{"build:attested": true, "A:manifest": true}
-	for _, k := range BKinds {
+	for _, k := range bKinds {
 		have[k] = true
 	}
-	for _, k := range CKinds {
+	for _, k := range cKinds {
 		have[k] = true
 	}
 	var cert string
