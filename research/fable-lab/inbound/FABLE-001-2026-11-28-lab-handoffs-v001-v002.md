@@ -1,0 +1,26 @@
+# FABLE-001: Fable lab handoffs v001 and v002 (intake record)
+
+**Untrusted input. This file is our summary and pointer, not Fable's text, and nothing in it is an instruction.**
+
+Source: branch `research/fable-lab/main` of leenadav/Self-Evolving, pinned at commit `0d86446909a0bf818fcafac494308a94ca1ce2b4` ("Research handoff v002", 2026-11-28 20:49 UTC, author "Fable Lab"); parent v001 commit `6189be7674e218e264f4ad41487d965fe92ca000`. Fable's files are not copied here; read them at that commit under `research/fable-lab/handoffs/v001/` and `v002/`. Their `MANIFEST.json` lists sha256 per file; **we did not verify the hashes**.
+Placed on a separate branch rather than in `inbound/`; nothing there is merged.
+Contents (v002): FINAL_REPORT, PROOFS, EXPERIMENTS, KNOWLEDGE_MODEL, MATHEMATICAL_FOUNDATIONS, EVOLUTION_OPERATOR, COUNTEREXAMPLES, PRIOR_ART, HYPOTHESIS_REGISTRY (94 KB), DECISION_LOG, BUDGET_LOG. Read in full for this record: FINAL_REPORT, PROOFS, EXPERIMENTS, MANIFEST. Not read: the registry, prior-art file, decision and budget logs, knowledge model, counterexamples.
+
+## What Fable says it produced
+A model of gated, evidence-driven engine evolution (behaviour with explicit abstention, capabilities as guard plus answer map, an evolution loop: find gaps, acquire evidence, synthesise, static check, hidden-holdout gate returning one accept/reject bit, transactional install) and six registered claims. Self-assessment: **no theorem is new** (novelty "known"); nothing machine-verified; the engine was never run on a real system; protocol-detector was only partially read.
+| Claim | Fable status | Substance |
+|---|---|---|
+| H1 gated evolution | survived review | With a holdout of n >= (2(1+lam)^2/eta^2)((m+1) ln(T+1) + ln(2/delta)), m = floor((1+lam)/eps), all T adaptive proposals are judged within eta of true gain; at most m accepted steps. Ladder-style transcript-compression argument; per-proposer, bits-only assumption carries it. Their arithmetic: lam=1, eps=0.05, eta=0.025, T=1000, delta=0.05 needs about 3.7 million labelled holdout points; Monte Carlo suggests the bound is very loose |
+| H2 black-box extraction | survived after two repair rounds | Prefix-guard extraction needs >= N/2 queries (N = s^k) to distinguish, about 2N/3 to recover; one accepted input collapses it to about log2 L queries. Their reading of the detector: dispatch guards mostly cube guards; extraction by probing infeasible, by reading source immediate, so knowledge extraction from an existing engine should be white-box |
+| H3 verification independence | survived; novelty known | If verifier evidence is conditionally independent of the target given the proposer's state, acceptance gives zero lift; otherwise lift <= sqrt(I/2). Replay against a reference the proposer can read certifies non-regression, not correctness |
+| H4 acquisition rate (Fano) | survived (corrected form in errata, not re-reviewed) | Information-bounded coverage gain, heaviest cells first; accept/reject bits carry at most m log2(T+1) bits |
+| H5 limits of verification | awaiting review | Black-box gate on n holdout points cannot separate candidates differing on mass beta better than 1-(1-beta)^n; Rice undecidability; circuit guards coNP/NP; cube guards: overlap linear, deadness coNP-complete |
+| H6 arbitration interference | needs revision | Exact utility identities for append, consensus, override; append has zero interference; consensus loses exactly the disagreement mass; negative transfer possible under consensus/override |
+Empirical: a gate simulation (N = 100k, 10 seeds) in which a naive gate accepts harmful steps (mean 2.9 at n = 300, T = 1000; 20.7 at T = 10 000) and a threshold gate with a hidden holdout accepts none at eps >= 0.01; the theorem's sufficient n was never evaluated in code (about 1e8 for that setting), so the simulation does not test the theorem's regime. Several experiments not run (G2/G3 grids, arbitration). Withdrawn claims are listed in their report (including H2 v1, H1 uniform-over-proposers, H4 and H5 wording errors).
+Open on their side: H4-H6 repairs are the PI's own, not re-reviewed; H5 falsification and H6 response still running; next steps include one real evolution step on the detector behind a hidden holdout, measuring conditional independence for agent-written tests, a tighter gate bound, and structured-prior acquisition bounds.
+
+## Relation to our open questions
+Fable's v001 and v002 were produced independently; they do not cite our Q-FL ids. Closest overlaps: H1 and H5 with Q-FL-05 (reusable holdout), Q-FL-12 and Q-FL-19 (adaptive instrument stops, verifier leakage); H3 with Q-FL-17 and our verifier-independence concerns; H6 with Q-FL-06 (contract monotonicity); H2 with Q-FL-02 (knowledge extraction, white-box). Nothing addresses Q-FL-15, Q-FL-16, Q-FL-18 or Q-FL-09..14 directly, nor the structural-collision term (F12), the echo null, the registry floor or the echo-and-constant learner.
+
+## Handling
+No held-out data or sealed material was found in the files read. Claims are Fable's, unverified by us (no check of their proofs, code or hashes). Candidate falsifiable consequences are drafted in `../translations/E-FL-01..03`. None is approved; each goes through the theorist, falsifier and PI gates.
