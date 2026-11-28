@@ -1,0 +1,6191 @@
+{
+ "counts": {
+  "sctp": 39,
+  "tcp": 448,
+  "udp": 457,
+  "union": 746,
+  "unknown": 15
+ },
+ "label": "independently agent-authored, not human-authored; v3.2 designs after collapse, non-designs {xml,json,media,data,tcp,udp,sctp,ip,ipv6} excluded; key = family, value = member names",
+ "rule": "REGISTRY_METHOD_V3_2.md",
+ "strata": {
+  "sctp": {
+   "asap": [
+    "asap"
+   ],
+   "diameter": [
+    "diameter"
+   ],
+   "dlm3": [
+    "dlm3"
+   ],
+   "dns": [
+    "DNS",
+    "dns",
+    "dnscrypt"
+   ],
+   "dtls": [
+    "dtls"
+   ],
+   "e1ap": [
+    "e1ap"
+   ],
+   "e2ap": [
+    "e2ap"
+   ],
+   "enrp": [
+    "enrp"
+   ],
+   "f1ap": [
+    "f1ap"
+   ],
+   "forces": [
+    "forces"
+   ],
+   "hnbap": [
+    "hnbap"
+   ],
+   "http": [
+    "HTTP",
+    "bacapp",
+    "http"
+   ],
+   "iua": [
+    "iua"
+   ],
+   "jxta": [
+    "jxta"
+   ],
+   "knet": [
+    "knet"
+   ],
+   "l2tp": [
+    "L2TP",
+    "bfd",
+    "bier",
+    "cfm",
+    "ehdlc",
+    "gsm_abis_om2000",
+    "gsm_abis_oml",
+    "gsm_abis_pgsl",
+    "gsm_abis_tfp",
+    "h460",
+    "isdn-sup",
+    "isup",
+    "itdm",
+    "l2tp",
+    "lapd",
+    "mpls",
+    "mpls-echo",
+    "mpls-mac",
+    "mpls-pm",
+    "mpls-psc",
+    "mpls-y1711",
+    "mplstp-oam",
+    "pw-atm",
+    "pw-eth",
+    "pw-fr",
+    "pw-hdlc",
+    "pw-oam",
+    "q931",
+    "q932",
+    "q932-ros",
+    "qsig",
+    "rsl",
+    "teimanagement"
+   ],
+   "lcsap": [
+    "lcsap"
+   ],
+   "m2ap": [
+    "m2ap"
+   ],
+   "m2pa": [
+    "m2pa"
+   ],
+   "m2tp": [
+    "m2tp"
+   ],
+   "m2ua": [
+    "m2ua"
+   ],
+   "m3ap": [
+    "m3ap"
+   ],
+   "m3ua": [
+    "m3ua"
+   ],
+   "megaco": [
+    "megaco"
+   ],
+   "nbap": [
+    "nbap"
+   ],
+   "netflow": [
+    "NetflowHeader",
+    "netflow"
+   ],
+   "nfapi": [
+    "nfapi"
+   ],
+   "ngap": [
+    "ngap"
+   ],
+   "rua": [
+    "rua"
+   ],
+   "s1ap": [
+    "s1ap"
+   ],
+   "sbc": [
+    "sbc-ap"
+   ],
+   "sgsap": [
+    "sgsap"
+   ],
+   "sip": [
+    "sip"
+   ],
+   "ssh": [
+    "SSH",
+    "ssh"
+   ],
+   "sua": [
+    "sua"
+   ],
+   "tls": [
+    "TLS",
+    "tls",
+    "tls-utils"
+   ],
+   "v5ua": [
+    "v5ua"
+   ],
+   "x2ap": [
+    "x2ap"
+   ],
+   "xnap": [
+    "xnap"
+   ]
+  },
+  "tcp": {
+   "3com": [
+    "3com-njack"
+   ],
+   "5co": [
+    "5co-legacy",
+    "5co-rap"
+   ],
+   "9p": [
+    "9p"
+   ],
+   "acap": [
+    "acap"
+   ],
+   "acn": [
+    "acn"
+   ],
+   "adb": [
+    "adb",
+    "adb_cs"
+   ],
+   "adwin": [
+    "adwin",
+    "adwin-config"
+   ],
+   "afp": [
+    "afp"
+   ],
+   "agentx": [
+    "agentx"
+   ],
+   "aim": [
+    "aim"
+   ],
+   "ajp": [
+    "ajp",
+    "ajp13"
+   ],
+   "alicloud": [
+    "alicloud"
+   ],
+   "alljoyn": [
+    "alljoyn"
+   ],
+   "amazon": [
+    "amazon_video"
+   ],
+   "amqp": [
+    "amqp"
+   ],
+   "ancp": [
+    "ancp"
+   ],
+   "aol": [
+    "aol"
+   ],
+   "app": [
+    "applayertemplate",
+    "applemidi"
+   ],
+   "artemis": [
+    "artemis"
+   ],
+   "asap": [
+    "asap"
+   ],
+   "asphodel": [
+    "asphodel"
+   ],
+   "assa": [
+    "assa_r3"
+   ],
+   "asterix": [
+    "asterix"
+   ],
+   "atg": [
+    "atg"
+   ],
+   "atm": [
+    "atmtcp"
+   ],
+   "avast": [
+    "avast",
+    "avast_securedns"
+   ],
+   "ax4000": [
+    "ax4000"
+   ],
+   "banana": [
+    "banana"
+   ],
+   "beckhoff": [
+    "beckhoff_ads"
+   ],
+   "beep": [
+    "beep"
+   ],
+   "ber": [
+    "ber"
+   ],
+   "bfcp": [
+    "bfcp"
+   ],
+   "bgp": [
+    "bgp"
+   ],
+   "bitcoin": [
+    "bitcoin"
+   ],
+   "bittorrent": [
+    "bittorrent",
+    "bittorrent_dht"
+   ],
+   "blizzard": [
+    "blizzard"
+   ],
+   "bmp": [
+    "bmp"
+   ],
+   "bzr": [
+    "bzr"
+   ],
+   "c1222": [
+    "c1222"
+   ],
+   "can": [
+    "can",
+    "caneth"
+   ],
+   "cassandra": [
+    "cassandra"
+   ],
+   "cast": [
+    "cast"
+   ],
+   "celestron": [
+    "celestron-aux"
+   ],
+   "ceph": [
+    "ceph"
+   ],
+   "chargen": [
+    "chargen"
+   ],
+   "checkmk": [
+    "checkmk"
+   ],
+   "cigi": [
+    "cigi"
+   ],
+   "cimd": [
+    "cimd"
+   ],
+   "citp": [
+    "citp"
+   ],
+   "citrix": [
+    "citrix"
+   ],
+   "classicstun": [
+    "classicstun"
+   ],
+   "cmp": [
+    "cmp",
+    "cmpp"
+   ],
+   "coap": [
+    "coap",
+    "coap-eap"
+   ],
+   "cola": [
+    "cola"
+   ],
+   "cops": [
+    "cops"
+   ],
+   "corba": [
+    "corba"
+   ],
+   "cose": [
+    "acse",
+    "cosem"
+   ],
+   "couchbase": [
+    "couchbase"
+   ],
+   "cp2179": [
+    "cp2179"
+   ],
+   "cql": [
+    "cql"
+   ],
+   "crossfire": [
+    "crossfire"
+   ],
+   "ctdb": [
+    "ctdb"
+   ],
+   "cvspserver": [
+    "cvspserver"
+   ],
+   "dap": [
+    "dap"
+   ],
+   "daytime": [
+    "daytime"
+   ],
+   "db": [
+    "db-lsp"
+   ],
+   "dbus": [
+    "dbus"
+   ],
+   "dce": [
+    "DceRpc",
+    "dce-rpc",
+    "dcerpc",
+    "dcerpc-atsvc",
+    "dcerpc-bossvr",
+    "dcerpc-browser",
+    "dcerpc-budb",
+    "dcerpc-butc",
+    "dcerpc-cds_clerkserver",
+    "dcerpc-cds_solicit",
+    "dcerpc-clusapi",
+    "dcerpc-conv",
+    "dcerpc-cprpc_server",
+    "dcerpc-dfs",
+    "dcerpc-dnsserver",
+    "dcerpc-drsuapi",
+    "dcerpc-dssetup",
+    "dcerpc-dtsprovider",
+    "dcerpc-dtsstime_req",
+    "dcerpc-efs",
+    "dcerpc-epm",
+    "dcerpc-eventlog",
+    "dcerpc-fileexp",
+    "dcerpc-fldb",
+    "dcerpc-frsapi",
+    "dcerpc-frsrpc",
+    "dcerpc-frstrans",
+    "dcerpc-fsrvp",
+    "dcerpc-ftserver",
+    "dcerpc-icl_rpc",
+    "dcerpc-initshutdown",
+    "dcerpc-iwbemlevel1login",
+    "dcerpc-iwbemloginclientid",
+    "dcerpc-iwbemloginclientidex",
+    "dcerpc-iwbemservices",
+    "dcerpc-krb5rpc",
+    "dcerpc-llb",
+    "dcerpc-lsa",
+    "dcerpc-mapi",
+    "dcerpc-mdssvc",
+    "dcerpc-messenger",
+    "dcerpc-mgmt",
+    "dcerpc-misc",
+    "dcerpc-netlogon",
+    "dcerpc-nspi",
+    "dcerpc-pnp",
+    "dcerpc-rcg",
+    "dcerpc-rdaclif",
+    "dcerpc-rdpdr_smartcard",
+    "dcerpc-rep_proc",
+    "dcerpc-rfr",
+    "dcerpc-roverride",
+    "dcerpc-rpriv",
+    "dcerpc-rras",
+    "dcerpc-rs_acct",
+    "dcerpc-rs_attr",
+    "dcerpc-rs_attr_schema",
+    "dcerpc-rs_bind",
+    "dcerpc-rs_misc",
+    "dcerpc-rs_pgo",
+    "dcerpc-rs_plcy",
+    "dcerpc-rs_prop_acct",
+    "dcerpc-rs_prop_acl",
+    "dcerpc-rs_prop_attr",
+    "dcerpc-rs_prop_pgo",
+    "dcerpc-rs_prop_plcy",
+    "dcerpc-rs_pwd_mgmt",
+    "dcerpc-rs_repadm",
+    "dcerpc-rs_replist",
+    "dcerpc-rs_repmgr",
+    "dcerpc-rs_unix",
+    "dcerpc-rsec_login",
+    "dcerpc-samr",
+    "dcerpc-secidmap",
+    "dcerpc-spoolss",
+    "dcerpc-srvsvc",
+    "dcerpc-svcctl",
+    "dcerpc-tapi",
+    "dcerpc-taskschedulerservice",
+    "dcerpc-tkn4int",
+    "dcerpc-trksvr",
+    "dcerpc-ubikdisk",
+    "dcerpc-ubikvote",
+    "dcerpc-update",
+    "dcerpc-winreg",
+    "dcerpc-winspool",
+    "dcerpc-witness",
+    "dcerpc-wkssvc",
+    "dcerpc-wzcsvc",
+    "dcom-dispatch",
+    "dcom-oxid",
+    "dcom-provideclassinfo",
+    "dcom-remact",
+    "dcom-remunkn",
+    "dcom-sysact",
+    "dcom-typeinfo",
+    "gpef"
+   ],
+   "dcm": [
+    "dcm"
+   ],
+   "dec": [
+    "dect-dlc",
+    "dect-mitel-eth",
+    "dect-mitel-rfp",
+    "dect-nr",
+    "dect-nwk"
+   ],
+   "dhcp": [
+    "dhcp",
+    "dhcp-failover",
+    "dhcpv6"
+   ],
+   "diameter": [
+    "diameter"
+   ],
+   "dicom": [
+    "dicom"
+   ],
+   "dingtalk": [
+    "dingtalk"
+   ],
+   "dis": [
+    "dis",
+    "discard",
+    "discord",
+    "distcc"
+   ],
+   "dji": [
+    "dji-uav"
+   ],
+   "dlep": [
+    "dlep"
+   ],
+   "dlm3": [
+    "dlm3"
+   ],
+   "dlsw": [
+    "dlsw"
+   ],
+   "dlt": [
+    "dlt"
+   ],
+   "dnp": [
+    "dnp",
+    "dnp3"
+   ],
+   "dns": [
+    "DNS",
+    "dns",
+    "dnscrypt"
+   ],
+   "do": [
+    "do-irp"
+   ],
+   "dof": [
+    "dof",
+    "dofus"
+   ],
+   "doip": [
+    "doip"
+   ],
+   "dop": [
+    "disp",
+    "dop"
+   ],
+   "dplay": [
+    "dplay"
+   ],
+   "drb": [
+    "drb",
+    "drbd"
+   ],
+   "drda": [
+    "drda"
+   ],
+   "dsi": [
+    "dsi"
+   ],
+   "dsp": [
+    "dsp"
+   ],
+   "dtcp": [
+    "dtcp-ip"
+   ],
+   "dtp": [
+    "dtpt"
+   ],
+   "dvb": [
+    "dvb-ipdc",
+    "dvb-s2-bb",
+    "dvbci"
+   ],
+   "e1ap": [
+    "e1ap"
+   ],
+   "echo": [
+    "echo"
+   ],
+   "ecmp": [
+    "ecmp"
+   ],
+   "edonkey": [
+    "edonkey"
+   ],
+   "elastic": [
+    "elastic_search",
+    "elasticsearch"
+   ],
+   "elcom": [
+    "elcom"
+   ],
+   "enip": [
+    "cip",
+    "cipmotion",
+    "cipsafety",
+    "enip"
+   ],
+   "enttec": [
+    "enttec"
+   ],
+   "epmd": [
+    "epmd"
+   ],
+   "erldp": [
+    "erldp"
+   ],
+   "etch": [
+    "etch"
+   ],
+   "eth": [
+    "eth",
+    "ethereum",
+    "ethernet_ip",
+    "ethersbus",
+    "ethersio"
+   ],
+   "eti": [
+    "eti"
+   ],
+   "exec": [
+    "exec"
+   ],
+   "exported": [
+    "exported_pdu"
+   ],
+   "f5ethtrailer": [
+    "f5ethtrailer"
+   ],
+   "fastcgi": [
+    "fastcgi"
+   ],
+   "fbzero": [
+    "fbzero"
+   ],
+   "fcgi": [
+    "fcgi"
+   ],
+   "fcip": [
+    "fcip"
+   ],
+   "ff": [
+    "ff"
+   ],
+   "finger": [
+    "finger"
+   ],
+   "fins": [
+    "fins"
+   ],
+   "fix": [
+    "fix"
+   ],
+   "fmtp": [
+    "fmtp"
+   ],
+   "forces": [
+    "forces"
+   ],
+   "freefire": [
+    "freefire"
+   ],
+   "ftp": [
+    "ftp",
+    "ftp_control",
+    "ftp_data"
+   ],
+   "gadu": [
+    "gadu-gadu"
+   ],
+   "gdb": [
+    "gdb"
+   ],
+   "gdsdb": [
+    "gdsdb"
+   ],
+   "gearman": [
+    "gearman"
+   ],
+   "gearup": [
+    "gearup_booster"
+   ],
+   "ged125": [
+    "ged125"
+   ],
+   "genshin": [
+    "genshin_impact"
+   ],
+   "gift": [
+    "gift"
+   ],
+   "giop": [
+    "giop"
+   ],
+   "git": [
+    "git"
+   ],
+   "gnutella": [
+    "gnutella"
+   ],
+   "gopher": [
+    "gopher"
+   ],
+   "gsm": [
+    "gsm_cbsp",
+    "gsm_gsup",
+    "gsm_ipa",
+    "gsm_osmux",
+    "gsmtap"
+   ],
+   "gtp": [
+    "gtp"
+   ],
+   "guildwars2": [
+    "guildwars2"
+   ],
+   "h1": [
+    "h1"
+   ],
+   "h223": [
+    "h223"
+   ],
+   "h225": [
+    "h221_nonstd",
+    "h225",
+    "h323",
+    "h450"
+   ],
+   "h245": [
+    "amr",
+    "h235",
+    "h245",
+    "h264",
+    "mp4ves"
+   ],
+   "h501": [
+    "h501"
+   ],
+   "hamachi": [
+    "hamachi"
+   ],
+   "haproxy": [
+    "haproxy"
+   ],
+   "hart": [
+    "hart-ip",
+    "hartip"
+   ],
+   "hazelcast": [
+    "hazelcast"
+   ],
+   "hcl": [
+    "hcl_notes"
+   ],
+   "hcrt": [
+    "hcrt"
+   ],
+   "hdcp": [
+    "hdcp2"
+   ],
+   "hdfs": [
+    "hdfs",
+    "hdfsdata"
+   ],
+   "hip": [
+    "hip",
+    "hipercontracer"
+   ],
+   "hiqnet": [
+    "hiqnet"
+   ],
+   "hislip": [
+    "hislip"
+   ],
+   "hl7": [
+    "hl7"
+   ],
+   "hpfeeds": [
+    "hpfeeds"
+   ],
+   "hpvirtgrp": [
+    "hpvirtgrp"
+   ],
+   "hsfz": [
+    "hsfz"
+   ],
+   "hsms": [
+    "hsms"
+   ],
+   "htp": [
+    "htp"
+   ],
+   "http": [
+    "HTTP",
+    "bacapp",
+    "http"
+   ],
+   "http2": [
+    "http2"
+   ],
+   "icap": [
+    "icap"
+   ],
+   "icep": [
+    "icep"
+   ],
+   "idmp": [
+    "idmp"
+   ],
+   "iec104": [
+    "iec104"
+   ],
+   "iec60870": [
+    "iec60870-5-104"
+   ],
+   "iec62056": [
+    "iec62056"
+   ],
+   "ieee": [
+    "ieee-c37118",
+    "ieee1609dot2",
+    "ieee1722",
+    "ieee17221",
+    "ieee80211",
+    "maap"
+   ],
+   "ifcp": [
+    "ifcp"
+   ],
+   "ike": [
+    "ike"
+   ],
+   "ilp": [
+    "ilp"
+   ],
+   "imap": [
+    "imap"
+   ],
+   "indigocare": [
+    "indigocare-icall",
+    "indigocare-netrix"
+   ],
+   "ipdc": [
+    "ipdc"
+   ],
+   "ipdr": [
+    "ipdr"
+   ],
+   "iperf": [
+    "iperf",
+    "iperf3"
+   ],
+   "ipfs": [
+    "ipfs"
+   ],
+   "ipp": [
+    "ipp"
+   ],
+   "ipsec": [
+    "ipsec",
+    "ipsec-tcp",
+    "ipsec-udp"
+   ],
+   "ipsi": [
+    "ipsi-ctl"
+   ],
+   "irc": [
+    "irc"
+   ],
+   "iris": [
+    "iris"
+   ],
+   "iscsi": [
+    "iscsi"
+   ],
+   "isns": [
+    "isns"
+   ],
+   "iso8583": [
+    "iso8583"
+   ],
+   "iso9506": [
+    "iso9506-1-mms"
+   ],
+   "iwarp": [
+    "iwarp-ddp-rdmap",
+    "iwarp-mpa"
+   ],
+   "jabber": [
+    "jabber"
+   ],
+   "jdwp": [
+    "jdwp"
+   ],
+   "jrmi": [
+    "jrmi"
+   ],
+   "jxta": [
+    "jxta"
+   ],
+   "kafka": [
+    "kafka"
+   ],
+   "kcp": [
+    "kcp"
+   ],
+   "kdsp": [
+    "kdsp"
+   ],
+   "kerb": [
+    "Kerberos",
+    "kerberos",
+    "kerberos4"
+   ],
+   "kingfisher": [
+    "kingfisher"
+   ],
+   "kismet": [
+    "kismet"
+   ],
+   "knet": [
+    "knet"
+   ],
+   "knxip": [
+    "cemi",
+    "knxip"
+   ],
+   "knxnet": [
+    "knxnet_ip"
+   ],
+   "kpasswd": [
+    "Kpasswd",
+    "kpasswd"
+   ],
+   "kt": [
+    "kt"
+   ],
+   "l2tp": [
+    "L2TP",
+    "bfd",
+    "bier",
+    "cfm",
+    "ehdlc",
+    "gsm_abis_om2000",
+    "gsm_abis_oml",
+    "gsm_abis_pgsl",
+    "gsm_abis_tfp",
+    "h460",
+    "isdn-sup",
+    "isup",
+    "itdm",
+    "l2tp",
+    "lapd",
+    "mpls",
+    "mpls-echo",
+    "mpls-mac",
+    "mpls-pm",
+    "mpls-psc",
+    "mpls-y1711",
+    "mplstp-oam",
+    "pw-atm",
+    "pw-eth",
+    "pw-fr",
+    "pw-hdlc",
+    "pw-oam",
+    "q931",
+    "q932",
+    "q932-ros",
+    "qsig",
+    "rsl",
+    "teimanagement"
+   ],
+   "lanforge": [
+    "lanforge"
+   ],
+   "laplink": [
+    "laplink"
+   ],
+   "lbm": [
+    "lbmpdmtcp",
+    "lbmr",
+    "lbmsrs"
+   ],
+   "lbttcp": [
+    "lbttcp"
+   ],
+   "lda": [
+    "LDAP",
+    "ldap"
+   ],
+   "ldp": [
+    "ldp"
+   ],
+   "lg8979": [
+    "lg8979"
+   ],
+   "li5g": [
+    "HI2Operations",
+    "li-ps-pdu",
+    "li5g",
+    "lix2"
+   ],
+   "lin": [
+    "line",
+    "link16",
+    "linx"
+   ],
+   "lisp": [
+    "lisp",
+    "lisp-data",
+    "lisp-tcp"
+   ],
+   "livewire": [
+    "livewire"
+   ],
+   "lixer": [
+    "lixer"
+   ],
+   "llrp": [
+    "llrp"
+   ],
+   "lnet": [
+    "lnet",
+    "lustre"
+   ],
+   "logcat": [
+    "logcat"
+   ],
+   "lpd": [
+    "lpd"
+   ],
+   "lsc": [
+    "lsc"
+   ],
+   "m3ua": [
+    "m3ua"
+   ],
+   "mail": [
+    "mail_imap",
+    "mail_pop",
+    "mail_smtp"
+   ],
+   "mausb": [
+    "mausb"
+   ],
+   "mbtcp": [
+    "mbtcp"
+   ],
+   "mc": [
+    "mc-nmf",
+    "ms-nns"
+   ],
+   "megaco": [
+    "megaco"
+   ],
+   "melsec": [
+    "melsec"
+   ],
+   "memcache": [
+    "memcache",
+    "memcached"
+   ],
+   "mesh": [
+    "meshtastic"
+   ],
+   "mgcp": [
+    "MGCP",
+    "mgcp"
+   ],
+   "mih": [
+    "mih"
+   ],
+   "mikey": [
+    "mikey"
+   ],
+   "mining": [
+    "mining"
+   ],
+   "modbus": [
+    "modbus"
+   ],
+   "monero": [
+    "monero"
+   ],
+   "mongo": [
+    "mongo",
+    "mongodb"
+   ],
+   "mp2t": [
+    "mp2t"
+   ],
+   "mpeg": [
+    "mpeg-dsmcc",
+    "mpegdash",
+    "mpegts"
+   ],
+   "mq": [
+    "mq"
+   ],
+   "mrcp": [
+    "mrcpv2"
+   ],
+   "ms": [
+    "ms-do",
+    "ms-mms"
+   ],
+   "msdo": [
+    "msdo"
+   ],
+   "msdp": [
+    "msdp"
+   ],
+   "msgpack": [
+    "msgpack"
+   ],
+   "msn": [
+    "msn-messenger"
+   ],
+   "msrp": [
+    "msrp"
+   ],
+   "mssql": [
+    "mssql_tds"
+   ],
+   "mudfish": [
+    "mudfish"
+   ],
+   "munin": [
+    "munin"
+   ],
+   "mysql": [
+    "mysql",
+    "mysqlx"
+   ],
+   "nano": [
+    "nano",
+    "nanoprobe"
+   ],
+   "nas": [
+    "nas_5gs",
+    "nas_eps",
+    "nasdaq-itch",
+    "nasdaq-soup"
+   ],
+   "nat": [
+    "json",
+    "nat-pmp",
+    "natpmp",
+    "nats"
+   ],
+   "navitrol": [
+    "navitrol"
+   ],
+   "nbd": [
+    "nbd"
+   ],
+   "nbt": [
+    "NBTDatagram",
+    "NBTSession"
+   ],
+   "ncp": [
+    "ncp"
+   ],
+   "ndmp": [
+    "ndmp"
+   ],
+   "ndp": [
+    "ndps"
+   ],
+   "nest": [
+    "nest_log_sink"
+   ],
+   "netbios": [
+    "netbios"
+   ],
+   "netflow": [
+    "NetflowHeader",
+    "netflow"
+   ],
+   "netsync": [
+    "netsync"
+   ],
+   "nettl": [
+    "nettl"
+   ],
+   "nexon": [
+    "nexon"
+   ],
+   "nfs": [
+    "nfs"
+   ],
+   "nmf": [
+    "nmf"
+   ],
+   "nntp": [
+    "nntp"
+   ],
+   "nomachine": [
+    "nomachine"
+   ],
+   "ns": [
+    "ns-ha",
+    "ns-mep",
+    "ns-rpc"
+   ],
+   "nvme": [
+    "nvme-tcp"
+   ],
+   "obex": [
+    "obex"
+   ],
+   "ocfs2": [
+    "ocfs2"
+   ],
+   "ocp1": [
+    "ocp1"
+   ],
+   "omapi": [
+    "omapi"
+   ],
+   "omron": [
+    "omron-fins"
+   ],
+   "ookla": [
+    "ookla"
+   ],
+   "opa": [
+    "opa-fe"
+   ],
+   "opc": [
+    "opc-ua"
+   ],
+   "openflow": [
+    "openflow",
+    "openflow_v1",
+    "openflow_v4",
+    "openflow_v5",
+    "openflow_v6"
+   ],
+   "openvpn": [
+    "openvpn"
+   ],
+   "openwire": [
+    "openwire"
+   ],
+   "opsi": [
+    "opsi"
+   ],
+   "optommp": [
+    "optommp"
+   ],
+   "oracle": [
+    "oracle"
+   ],
+   "osc": [
+    "osc"
+   ],
+   "osi": [
+    "osi",
+    "ositp"
+   ],
+   "ouch": [
+    "ouch"
+   ],
+   "p1": [
+    "p1"
+   ],
+   "p4rpc": [
+    "p4rpc"
+   ],
+   "p7": [
+    "p7"
+   ],
+   "pac": [
+    "packclient",
+    "packetbb"
+   ],
+   "paltalk": [
+    "paltalk"
+   ],
+   "path": [
+    "path_of_exile",
+    "pathport"
+   ],
+   "pcep": [
+    "pcep"
+   ],
+   "pcomtcp": [
+    "pcomtcp"
+   ],
+   "pcp": [
+    "pcp"
+   ],
+   "pdc": [
+    "pdc",
+    "pdcp-lte",
+    "pdcp-nr"
+   ],
+   "pdu": [
+    "pdu-transport"
+   ],
+   "pgsql": [
+    "pgsql"
+   ],
+   "pmproxy": [
+    "pmproxy"
+   ],
+   "pop": [
+    "pop",
+    "pop3"
+   ],
+   "postgres": [
+    "postgres",
+    "postgresql"
+   ],
+   "powershell": [
+    "powershell"
+   ],
+   "pptp": [
+    "PPTP",
+    "pptp"
+   ],
+   "prot": [
+    "protobuf"
+   ],
+   "proxy": [
+    "proxy"
+   ],
+   "ptp": [
+    "ntp",
+    "ptp",
+    "ptpip",
+    "ptpv2"
+   ],
+   "pvfs2": [
+    "pvfs2"
+   ],
+   "quic": [
+    "http3",
+    "moq-lite",
+    "moqt",
+    "mqtt",
+    "nbt",
+    "netperfmeter",
+    "quic",
+    "roq"
+   ],
+   "radius": [
+    "Radius",
+    "radius",
+    "radius_proto"
+   ],
+   "radmin": [
+    "radmin"
+   ],
+   "raft": [
+    "raft"
+   ],
+   "rdp": [
+    "rdp",
+    "rdpudp"
+   ],
+   "reload": [
+    "reload",
+    "reload-framing"
+   ],
+   "resp": [
+    "resp"
+   ],
+   "rfb": [
+    "rfb"
+   ],
+   "riemann": [
+    "riemann"
+   ],
+   "rk512": [
+    "rk512"
+   ],
+   "rlogin": [
+    "rlogin"
+   ],
+   "rmi": [
+    "rmi"
+   ],
+   "roughtime": [
+    "roughtime"
+   ],
+   "rpc": [
+    "rpc",
+    "rpcap"
+   ],
+   "rpki": [
+    "rpki-rtr"
+   ],
+   "rsh": [
+    "rsh"
+   ],
+   "rsip": [
+    "rsip"
+   ],
+   "rsync": [
+    "rsync"
+   ],
+   "rtitcp": [
+    "rtitcp"
+   ],
+   "rtmp": [
+    "rtmp",
+    "rtmpt"
+   ],
+   "rtp": [
+    "rtp",
+    "rtpproxy",
+    "rtps"
+   ],
+   "rtsp": [
+    "rtsp"
+   ],
+   "s101": [
+    "glow",
+    "s101"
+   ],
+   "s5066dts": [
+    "s5066dts"
+   ],
+   "s5066sis": [
+    "dmp",
+    "p_mul",
+    "s5066sis"
+   ],
+   "s7comm": [
+    "s7comm"
+   ],
+   "sabp": [
+    "sabp"
+   ],
+   "sametime": [
+    "sametime"
+   ],
+   "sane": [
+    "sane"
+   ],
+   "sap": [
+    "sap",
+    "sapdiag",
+    "saphdb",
+    "sapigs",
+    "sapms",
+    "sapni",
+    "saprfc",
+    "saprouter"
+   ],
+   "sasp": [
+    "sasp"
+   ],
+   "sbe": [
+    "sbe"
+   ],
+   "scop": [
+    "scop"
+   ],
+   "scylla": [
+    "scylla"
+   ],
+   "selfm": [
+    "selfm"
+   ],
+   "sigcomp": [
+    "sigcomp"
+   ],
+   "simple": [
+    "simple"
+   ],
+   "simulcrypt": [
+    "simulcrypt"
+   ],
+   "sip": [
+    "sip"
+   ],
+   "skinny": [
+    "skinny"
+   ],
+   "skype": [
+    "skype"
+   ],
+   "slp": [
+    "slp"
+   ],
+   "slsk": [
+    "slsk"
+   ],
+   "smb": [
+    "smb"
+   ],
+   "smc": [
+    "smc"
+   ],
+   "sml": [
+    "sml"
+   ],
+   "smp": [
+    "gsm_sms_ud",
+    "smp",
+    "smpp"
+   ],
+   "smrse": [
+    "smrse"
+   ],
+   "smtp": [
+    "smtp"
+   ],
+   "snmp": [
+    "SNMP",
+    "snmp",
+    "snmp_proto"
+   ],
+   "soap": [
+    "soap"
+   ],
+   "socks": [
+    "socks",
+    "socks45"
+   ],
+   "solaredge": [
+    "solaredge"
+   ],
+   "someip": [
+    "someip",
+    "someip-sd"
+   ],
+   "soupbintcp": [
+    "soupbintcp"
+   ],
+   "spdy": [
+    "spdy"
+   ],
+   "spice": [
+    "spice"
+   ],
+   "spotify": [
+    "spotify"
+   ],
+   "srvloc": [
+    "srvloc"
+   ],
+   "ssh": [
+    "SSH",
+    "ssh"
+   ],
+   "ssl": [
+    "ssl"
+   ],
+   "stanag4607": [
+    "stanag4607"
+   ],
+   "starteam": [
+    "starteam"
+   ],
+   "stomp": [
+    "stomp"
+   ],
+   "stun": [
+    "stun"
+   ],
+   "synergy": [
+    "synergy"
+   ],
+   "synphasor": [
+    "synphasor"
+   ],
+   "syslog": [
+    "syslog"
+   ],
+   "t38": [
+    "t38"
+   ],
+   "tacacs": [
+    "tacacs"
+   ],
+   "tali": [
+    "ain",
+    "alcap",
+    "ansi_map",
+    "ansi_tcap",
+    "bicc_mst",
+    "bssap",
+    "camel",
+    "gsm_a_bssmap",
+    "gsm_a_dtap",
+    "gsm_bssmap_le",
+    "gsm_r_uus1",
+    "h248",
+    "inap",
+    "lnpdqp",
+    "mtp3",
+    "mtp3mg",
+    "pcap",
+    "ranap",
+    "rnsap",
+    "sccp",
+    "sccpmg",
+    "tali",
+    "tcap"
+   ],
+   "tcpcl": [
+    "tcpcl"
+   ],
+   "tcpros": [
+    "tcpros"
+   ],
+   "tds": [
+    "tds"
+   ],
+   "teamspeak": [
+    "teamspeak",
+    "teamspeak2"
+   ],
+   "teamviewer": [
+    "teamviewer"
+   ],
+   "telegram": [
+    "telegram"
+   ],
+   "telnet": [
+    "telnet"
+   ],
+   "tencent": [
+    "tencent_games"
+   ],
+   "teso": [
+    "teso"
+   ],
+   "tfp": [
+    "tfp"
+   ],
+   "threema": [
+    "threema"
+   ],
+   "thrift": [
+    "thrift"
+   ],
+   "tibia": [
+    "tibia"
+   ],
+   "time": [
+    "time"
+   ],
+   "tinc": [
+    "tinc"
+   ],
+   "tipc": [
+    "tipc"
+   ],
+   "tivoconnect": [
+    "tivoconnect"
+   ],
+   "tls": [
+    "TLS",
+    "tls",
+    "tls-utils"
+   ],
+   "tns": [
+    "tns"
+   ],
+   "tpkt": [
+    "tpkt"
+   ],
+   "tplink": [
+    "tplink-smarthome",
+    "tplink_shp"
+   ],
+   "tpm20": [
+    "tpm20"
+   ],
+   "tpncp": [
+    "tpncp"
+   ],
+   "trdp": [
+    "trdp"
+   ],
+   "trueconf": [
+    "trueconf"
+   ],
+   "tsdns": [
+    "tsdns"
+   ],
+   "turnchannel": [
+    "turnchannel"
+   ],
+   "tuxedo": [
+    "tuxedo"
+   ],
+   "twamp": [
+    "twamp"
+   ],
+   "uci": [
+    "uci"
+   ],
+   "ucp": [
+    "ucp"
+   ],
+   "ulp": [
+    "ulp"
+   ],
+   "ultrasurf": [
+    "ultrasurf"
+   ],
+   "uma": [
+    "uma"
+   ],
+   "usb": [
+    "usbip"
+   ],
+   "usenet": [
+    "usenet"
+   ],
+   "viber": [
+    "viber"
+   ],
+   "vicp": [
+    "vicp"
+   ],
+   "vnc": [
+    "vnc"
+   ],
+   "vsip": [
+    "vsip"
+   ],
+   "vsomeip": [
+    "vsomeip"
+   ],
+   "websocket": [
+    "websocket"
+   ],
+   "whatsapp": [
+    "whatsapp"
+   ],
+   "who": [
+    "who",
+    "whois",
+    "whoisdas"
+   ],
+   "wifi": [
+    "wifi-dpp"
+   ],
+   "winsrepl": [
+    "winsrepl"
+   ],
+   "wow": [
+    "wow",
+    "woww"
+   ],
+   "x11": [
+    "x11"
+   ],
+   "xcp": [
+    "xcp"
+   ],
+   "xcsl": [
+    "xcsl"
+   ],
+   "xdmcp": [
+    "xdmcp"
+   ],
+   "xgt": [
+    "xgt"
+   ],
+   "xiaomi": [
+    "xiaomi"
+   ],
+   "xmcp": [
+    "xmcp"
+   ],
+   "xmpp": [
+    "xmpp"
+   ],
+   "xot": [
+    "xot"
+   ],
+   "xti": [
+    "xti"
+   ],
+   "yami": [
+    "yami"
+   ],
+   "yggdrasil": [
+    "yggdrasil"
+   ],
+   "yhoo": [
+    "yhoo"
+   ],
+   "ymsg": [
+    "ymsg"
+   ],
+   "z3950": [
+    "z3950"
+   ],
+   "zabbix": [
+    "zabbix"
+   ],
+   "zebra": [
+    "zebra"
+   ],
+   "zeromq": [
+    "zeromq"
+   ],
+   "ziop": [
+    "ziop"
+   ],
+   "zmtp": [
+    "zmtp"
+   ],
+   "zvt": [
+    "zvt"
+   ]
+  },
+  "udp": {
+   "3com": [
+    "3com-njack"
+   ],
+   "3g": [
+    "3g-a11"
+   ],
+   "5co": [
+    "5co-legacy",
+    "5co-rap"
+   ],
+   "a21": [
+    "a21"
+   ],
+   "acdr": [
+    "acdr"
+   ],
+   "acn": [
+    "acn"
+   ],
+   "activision": [
+    "activision"
+   ],
+   "actrace": [
+    "actrace"
+   ],
+   "adwin": [
+    "adwin",
+    "adwin-config"
+   ],
+   "aeron": [
+    "aeron"
+   ],
+   "alljoyn": [
+    "alljoyn"
+   ],
+   "amazon": [
+    "amazon_video"
+   ],
+   "among": [
+    "among_us"
+   ],
+   "amt": [
+    "amt"
+   ],
+   "aodv": [
+    "aodv"
+   ],
+   "app": [
+    "applayertemplate",
+    "applemidi"
+   ],
+   "ar": [
+    "ar_drone"
+   ],
+   "arinc615a": [
+    "arinc615a"
+   ],
+   "armagetron": [
+    "armagetron",
+    "armagetronad"
+   ],
+   "artnet": [
+    "artnet"
+   ],
+   "aruba": [
+    "aruba-adp",
+    "aruba-erm",
+    "aruba-papi",
+    "aruba-ubt"
+   ],
+   "asam": [
+    "asam-cmp"
+   ],
+   "asap": [
+    "asap"
+   ],
+   "asphodel": [
+    "asphodel"
+   ],
+   "asterix": [
+    "asterix"
+   ],
+   "atalk": [
+    "atalk"
+   ],
+   "ath": [
+    "ath"
+   ],
+   "auto": [
+    "auto_rp",
+    "autosar-nm"
+   ],
+   "avast": [
+    "avast",
+    "avast_securedns"
+   ],
+   "ax4000": [
+    "ax4000"
+   ],
+   "ayiya": [
+    "ayiya"
+   ],
+   "babel": [
+    "babel"
+   ],
+   "bacnet": [
+    "bacnet"
+   ],
+   "bat": [
+    "bat"
+   ],
+   "ber": [
+    "ber"
+   ],
+   "bfcp": [
+    "bfcp"
+   ],
+   "bittorrent": [
+    "bittorrent",
+    "bittorrent_dht"
+   ],
+   "bjnp": [
+    "bjnp"
+   ],
+   "blizzard": [
+    "blizzard"
+   ],
+   "bootp": [
+    "BOOTP"
+   ],
+   "bp": [
+    "bpv6"
+   ],
+   "brp": [
+    "brp"
+   ],
+   "bt": [
+    "bt-dht",
+    "bt-tracker",
+    "bt-utp"
+   ],
+   "busmirroring": [
+    "busmirroring"
+   ],
+   "bvlc": [
+    "bvlc"
+   ],
+   "c1222": [
+    "c1222"
+   ],
+   "c2p": [
+    "c2p"
+   ],
+   "can": [
+    "can",
+    "caneth"
+   ],
+   "capwap": [
+    "capwap"
+   ],
+   "cattp": [
+    "cattp"
+   ],
+   "ccsds": [
+    "amp",
+    "ccsds-sp",
+    "cfdp"
+   ],
+   "chargen": [
+    "chargen"
+   ],
+   "cigi": [
+    "cigi"
+   ],
+   "cisco": [
+    "cisco-marker",
+    "cisco-wids",
+    "ciscovpn"
+   ],
+   "citp": [
+    "citp"
+   ],
+   "classicstun": [
+    "classicstun"
+   ],
+   "cldap": [
+    "CLDAP"
+   ],
+   "clique": [
+    "clique-rm"
+   ],
+   "cloudflare": [
+    "cloudflare_warp"
+   ],
+   "cnip": [
+    "cnip",
+    "lon"
+   ],
+   "cnp": [
+    "cnp-ip"
+   ],
+   "coap": [
+    "coap",
+    "coap-eap"
+   ],
+   "cod": [
+    "cod_mobile"
+   ],
+   "collectd": [
+    "collectd"
+   ],
+   "componentstatus": [
+    "componentstatus"
+   ],
+   "corba": [
+    "corba"
+   ],
+   "corosync": [
+    "corosync-totemnet",
+    "corosync-totemsrp"
+   ],
+   "cose": [
+    "acse",
+    "cosem"
+   ],
+   "cpfi": [
+    "cpfi"
+   ],
+   "cpha": [
+    "cpha"
+   ],
+   "crossfire": [
+    "crossfire"
+   ],
+   "crynet": [
+    "crynet"
+   ],
+   "cups": [
+    "cups"
+   ],
+   "daytime": [
+    "daytime"
+   ],
+   "db": [
+    "db-lsp"
+   ],
+   "dcc": [
+    "dcc"
+   ],
+   "dce": [
+    "DceRpc",
+    "dce-rpc",
+    "dcerpc",
+    "dcerpc-atsvc",
+    "dcerpc-bossvr",
+    "dcerpc-browser",
+    "dcerpc-budb",
+    "dcerpc-butc",
+    "dcerpc-cds_clerkserver",
+    "dcerpc-cds_solicit",
+    "dcerpc-clusapi",
+    "dcerpc-conv",
+    "dcerpc-cprpc_server",
+    "dcerpc-dfs",
+    "dcerpc-dnsserver",
+    "dcerpc-drsuapi",
+    "dcerpc-dssetup",
+    "dcerpc-dtsprovider",
+    "dcerpc-dtsstime_req",
+    "dcerpc-efs",
+    "dcerpc-epm",
+    "dcerpc-eventlog",
+    "dcerpc-fileexp",
+    "dcerpc-fldb",
+    "dcerpc-frsapi",
+    "dcerpc-frsrpc",
+    "dcerpc-frstrans",
+    "dcerpc-fsrvp",
+    "dcerpc-ftserver",
+    "dcerpc-icl_rpc",
+    "dcerpc-initshutdown",
+    "dcerpc-iwbemlevel1login",
+    "dcerpc-iwbemloginclientid",
+    "dcerpc-iwbemloginclientidex",
+    "dcerpc-iwbemservices",
+    "dcerpc-krb5rpc",
+    "dcerpc-llb",
+    "dcerpc-lsa",
+    "dcerpc-mapi",
+    "dcerpc-mdssvc",
+    "dcerpc-messenger",
+    "dcerpc-mgmt",
+    "dcerpc-misc",
+    "dcerpc-netlogon",
+    "dcerpc-nspi",
+    "dcerpc-pnp",
+    "dcerpc-rcg",
+    "dcerpc-rdaclif",
+    "dcerpc-rdpdr_smartcard",
+    "dcerpc-rep_proc",
+    "dcerpc-rfr",
+    "dcerpc-roverride",
+    "dcerpc-rpriv",
+    "dcerpc-rras",
+    "dcerpc-rs_acct",
+    "dcerpc-rs_attr",
+    "dcerpc-rs_attr_schema",
+    "dcerpc-rs_bind",
+    "dcerpc-rs_misc",
+    "dcerpc-rs_pgo",
+    "dcerpc-rs_plcy",
+    "dcerpc-rs_prop_acct",
+    "dcerpc-rs_prop_acl",
+    "dcerpc-rs_prop_attr",
+    "dcerpc-rs_prop_pgo",
+    "dcerpc-rs_prop_plcy",
+    "dcerpc-rs_pwd_mgmt",
+    "dcerpc-rs_repadm",
+    "dcerpc-rs_replist",
+    "dcerpc-rs_repmgr",
+    "dcerpc-rs_unix",
+    "dcerpc-rsec_login",
+    "dcerpc-samr",
+    "dcerpc-secidmap",
+    "dcerpc-spoolss",
+    "dcerpc-srvsvc",
+    "dcerpc-svcctl",
+    "dcerpc-tapi",
+    "dcerpc-taskschedulerservice",
+    "dcerpc-tkn4int",
+    "dcerpc-trksvr",
+    "dcerpc-ubikdisk",
+    "dcerpc-ubikvote",
+    "dcerpc-update",
+    "dcerpc-winreg",
+    "dcerpc-winspool",
+    "dcerpc-witness",
+    "dcerpc-wkssvc",
+    "dcerpc-wzcsvc",
+    "dcom-dispatch",
+    "dcom-oxid",
+    "dcom-provideclassinfo",
+    "dcom-remact",
+    "dcom-remunkn",
+    "dcom-sysact",
+    "dcom-typeinfo",
+    "gpef"
+   ],
+   "dcp": [
+    "dcp-etsi"
+   ],
+   "ddtp": [
+    "ddtp"
+   ],
+   "dec": [
+    "dect-dlc",
+    "dect-mitel-eth",
+    "dect-mitel-rfp",
+    "dect-nr",
+    "dect-nwk"
+   ],
+   "dhcp": [
+    "dhcp",
+    "dhcp-failover",
+    "dhcpv6"
+   ],
+   "diameter": [
+    "diameter"
+   ],
+   "dis": [
+    "dis",
+    "discard",
+    "discord",
+    "distcc"
+   ],
+   "dlep": [
+    "dlep"
+   ],
+   "dlsw": [
+    "dlsw"
+   ],
+   "dlt": [
+    "dlt"
+   ],
+   "dnp": [
+    "dnp",
+    "dnp3"
+   ],
+   "dns": [
+    "DNS",
+    "dns",
+    "dnscrypt"
+   ],
+   "do": [
+    "do-irp"
+   ],
+   "dof": [
+    "dof",
+    "dofus"
+   ],
+   "doip": [
+    "doip"
+   ],
+   "dplay": [
+    "dplay"
+   ],
+   "dpnet": [
+    "dpnet"
+   ],
+   "dropbox": [
+    "dropbox"
+   ],
+   "dtls": [
+    "dtls"
+   ],
+   "dvb": [
+    "dvb-ipdc",
+    "dvb-s2-bb",
+    "dvbci"
+   ],
+   "e100": [
+    "e100"
+   ],
+   "eaq": [
+    "eaq"
+   ],
+   "easyweather": [
+    "easyweather"
+   ],
+   "echo": [
+    "echo"
+   ],
+   "ecmp": [
+    "ecmp"
+   ],
+   "ecp": [
+    "ecpri",
+    "oran"
+   ],
+   "edonkey": [
+    "edonkey"
+   ],
+   "egd": [
+    "egd"
+   ],
+   "ehs": [
+    "ehs"
+   ],
+   "elastic": [
+    "elastic_search",
+    "elasticsearch"
+   ],
+   "enip": [
+    "cip",
+    "cipmotion",
+    "cipsafety",
+    "enip"
+   ],
+   "enrp": [
+    "enrp"
+   ],
+   "enttec": [
+    "enttec"
+   ],
+   "eobi": [
+    "eobi"
+   ],
+   "epicgames": [
+    "epicgames"
+   ],
+   "epl": [
+    "epl"
+   ],
+   "esio": [
+    "esio"
+   ],
+   "esp": [
+    "ESP"
+   ],
+   "eth": [
+    "eth",
+    "ethereum",
+    "ethernet_ip",
+    "ethersbus",
+    "ethersio"
+   ],
+   "f5ethtrailer": [
+    "f5ethtrailer"
+   ],
+   "fc00": [
+    "fc00"
+   ],
+   "ff": [
+    "ff"
+   ],
+   "fins": [
+    "fins"
+   ],
+   "flute": [
+    "flute"
+   ],
+   "forces": [
+    "forces"
+   ],
+   "fortinet": [
+    "fortinet-sso"
+   ],
+   "fp": [
+    "fp_mux"
+   ],
+   "freefire": [
+    "freefire"
+   ],
+   "gaijin": [
+    "gaijin_entertainment"
+   ],
+   "gearup": [
+    "gearup_booster"
+   ],
+   "gelf": [
+    "gelf"
+   ],
+   "geneve": [
+    "geneve"
+   ],
+   "genshin": [
+    "genshin_impact"
+   ],
+   "giop": [
+    "giop"
+   ],
+   "glbp": [
+    "glbp"
+   ],
+   "gnutella": [
+    "gnutella"
+   ],
+   "gquic": [
+    "gquic"
+   ],
+   "gre": [
+    "avsp",
+    "cisco-erspan",
+    "cisco-metadata",
+    "gre",
+    "grebonding",
+    "nhrp",
+    "nsh"
+   ],
+   "gsm": [
+    "gsm_cbsp",
+    "gsm_gsup",
+    "gsm_ipa",
+    "gsm_osmux",
+    "gsmtap"
+   ],
+   "gtp": [
+    "gtp"
+   ],
+   "gue": [
+    "gue"
+   ],
+   "gvcp": [
+    "gvcp"
+   ],
+   "gvsp": [
+    "gvsp"
+   ],
+   "h225": [
+    "h221_nonstd",
+    "h225",
+    "h323",
+    "h450"
+   ],
+   "h245": [
+    "amr",
+    "h235",
+    "h245",
+    "h264",
+    "mp4ves"
+   ],
+   "h283": [
+    "h282",
+    "h283"
+   ],
+   "h501": [
+    "h501"
+   ],
+   "hamachi": [
+    "hamachi"
+   ],
+   "hart": [
+    "hart-ip",
+    "hartip"
+   ],
+   "hcrt": [
+    "hcrt"
+   ],
+   "hicp": [
+    "hicp"
+   ],
+   "hip": [
+    "hip",
+    "hipercontracer"
+   ],
+   "hiqnet": [
+    "hiqnet"
+   ],
+   "hots": [
+    "hots"
+   ],
+   "hp": [
+    "hp-erm"
+   ],
+   "hsfz": [
+    "hsfz"
+   ],
+   "hsr": [
+    "HSRP",
+    "hsrp"
+   ],
+   "http": [
+    "HTTP",
+    "bacapp",
+    "http"
+   ],
+   "hyperdht": [
+    "hyperdht"
+   ],
+   "i3d": [
+    "i3d"
+   ],
+   "iapp": [
+    "iapp"
+   ],
+   "iax": [
+    "h261",
+    "iax",
+    "iax2",
+    "rfc2190"
+   ],
+   "icep": [
+    "icep"
+   ],
+   "icp": [
+    "icp"
+   ],
+   "icq": [
+    "icq"
+   ],
+   "idn": [
+    "idn"
+   ],
+   "iec62056": [
+    "iec62056"
+   ],
+   "ieee": [
+    "ieee-c37118",
+    "ieee1609dot2",
+    "ieee1722",
+    "ieee17221",
+    "ieee80211",
+    "maap"
+   ],
+   "ike": [
+    "ike"
+   ],
+   "imo": [
+    "imo"
+   ],
+   "indigocare": [
+    "indigocare-icall",
+    "indigocare-netrix"
+   ],
+   "infiniband": [
+    "infiniband"
+   ],
+   "interlink": [
+    "interlink"
+   ],
+   "iperf": [
+    "iperf",
+    "iperf3"
+   ],
+   "ipsec": [
+    "ipsec",
+    "ipsec-tcp",
+    "ipsec-udp"
+   ],
+   "ipvs": [
+    "ipvs-syncd"
+   ],
+   "ipx": [
+    "ipx"
+   ],
+   "iqiyi": [
+    "iqiyi"
+   ],
+   "isakmp": [
+    "ISAKMP"
+   ],
+   "isns": [
+    "isns"
+   ],
+   "its": [
+    "its"
+   ],
+   "jmirror": [
+    "jmirror"
+   ],
+   "juniper": [
+    "idrp",
+    "isis-hello",
+    "isis-lsp",
+    "isis-snp",
+    "juniper"
+   ],
+   "jxta": [
+    "jxta"
+   ],
+   "kakaotalk": [
+    "kakaotalk_voice"
+   ],
+   "kcp": [
+    "kcp"
+   ],
+   "kdp": [
+    "kdp"
+   ],
+   "kerb": [
+    "Kerberos",
+    "kerberos",
+    "kerberos4"
+   ],
+   "kingfisher": [
+    "kingfisher"
+   ],
+   "kink": [
+    "kink"
+   ],
+   "knet": [
+    "knet"
+   ],
+   "knxip": [
+    "cemi",
+    "knxip"
+   ],
+   "knxnet": [
+    "knxnet_ip"
+   ],
+   "kpasswd": [
+    "Kpasswd",
+    "kpasswd"
+   ],
+   "krb": [
+    "krb"
+   ],
+   "l2tp": [
+    "L2TP",
+    "bfd",
+    "bier",
+    "cfm",
+    "ehdlc",
+    "gsm_abis_om2000",
+    "gsm_abis_oml",
+    "gsm_abis_pgsl",
+    "gsm_abis_tfp",
+    "h460",
+    "isdn-sup",
+    "isup",
+    "itdm",
+    "l2tp",
+    "lapd",
+    "mpls",
+    "mpls-echo",
+    "mpls-mac",
+    "mpls-pm",
+    "mpls-psc",
+    "mpls-y1711",
+    "mplstp-oam",
+    "pw-atm",
+    "pw-eth",
+    "pw-fr",
+    "pw-hdlc",
+    "pw-oam",
+    "q931",
+    "q932",
+    "q932-ros",
+    "qsig",
+    "rsl",
+    "teimanagement"
+   ],
+   "lagofast": [
+    "lagofast"
+   ],
+   "lanforge": [
+    "lanforge"
+   ],
+   "laplink": [
+    "laplink"
+   ],
+   "lbm": [
+    "lbmpdmtcp",
+    "lbmr",
+    "lbmsrs"
+   ],
+   "lbtrm": [
+    "lbtrm"
+   ],
+   "lbtru": [
+    "lbtru"
+   ],
+   "lda": [
+    "LDAP",
+    "ldap"
+   ],
+   "ldp": [
+    "ldp"
+   ],
+   "ldss": [
+    "ldss"
+   ],
+   "lge": [
+    "lge_monitor"
+   ],
+   "li5g": [
+    "HI2Operations",
+    "li-ps-pdu",
+    "li5g",
+    "lix2"
+   ],
+   "lin": [
+    "line",
+    "link16",
+    "linx"
+   ],
+   "lisp": [
+    "lisp",
+    "lisp-data",
+    "lisp-tcp"
+   ],
+   "lithionics": [
+    "lithionics"
+   ],
+   "livewire": [
+    "livewire"
+   ],
+   "llc": [
+    "llc"
+   ],
+   "llmnr": [
+    "_LLMNR",
+    "llmnr"
+   ],
+   "lls": [
+    "lls"
+   ],
+   "lmp": [
+    "lmp"
+   ],
+   "lol": [
+    "lol_wild_rift"
+   ],
+   "loratap": [
+    "loratap"
+   ],
+   "lorawan": [
+    "lorawan"
+   ],
+   "lsc": [
+    "lsc"
+   ],
+   "lsd": [
+    "lsd",
+    "lsdp"
+   ],
+   "lte": [
+    "lte-rrc"
+   ],
+   "ltp": [
+    "ltp"
+   ],
+   "lwapp": [
+    "lwapp"
+   ],
+   "lwres": [
+    "lwres"
+   ],
+   "mac": [
+    "mac-lte",
+    "mac-nr",
+    "mactelnet"
+   ],
+   "manolito": [
+    "manolito"
+   ],
+   "matter": [
+    "matter"
+   ],
+   "mausb": [
+    "mausb"
+   ],
+   "mbtcp": [
+    "mbtcp"
+   ],
+   "mcdata": [
+    "mcdata"
+   ],
+   "mcpe": [
+    "mcpe"
+   ],
+   "megaco": [
+    "megaco"
+   ],
+   "melsec": [
+    "melsec"
+   ],
+   "memcache": [
+    "memcache",
+    "memcached"
+   ],
+   "merakicloud": [
+    "merakicloud"
+   ],
+   "mgcp": [
+    "MGCP",
+    "mgcp"
+   ],
+   "midi": [
+    "midi",
+    "midi-network"
+   ],
+   "mih": [
+    "mih"
+   ],
+   "mikey": [
+    "mikey"
+   ],
+   "mikrotik": [
+    "mikrotik"
+   ],
+   "mint": [
+    "mint"
+   ],
+   "miop": [
+    "miop"
+   ],
+   "mip": [
+    "mip",
+    "mip6"
+   ],
+   "mle": [
+    "mle"
+   ],
+   "mndp": [
+    "mndp"
+   ],
+   "mobileip": [
+    "MobileIP"
+   ],
+   "mojito": [
+    "mojito"
+   ],
+   "moldudp": [
+    "moldudp",
+    "moldudp64"
+   ],
+   "mp2t": [
+    "mp2t"
+   ],
+   "mpeg": [
+    "mpeg-dsmcc",
+    "mpegdash",
+    "mpegts"
+   ],
+   "mqtt": [
+    "mqtt-sn"
+   ],
+   "ms": [
+    "ms-do",
+    "ms-mms"
+   ],
+   "msgpack": [
+    "msgpack"
+   ],
+   "msproxy": [
+    "msproxy"
+   ],
+   "msrcp": [
+    "msrcp"
+   ],
+   "mudfish": [
+    "mudfish"
+   ],
+   "mumble": [
+    "mumble"
+   ],
+   "nano": [
+    "nano",
+    "nanoprobe"
+   ],
+   "nas": [
+    "nas_5gs",
+    "nas_eps",
+    "nasdaq-itch",
+    "nasdaq-soup"
+   ],
+   "nat": [
+    "json",
+    "nat-pmp",
+    "natpmp",
+    "nats"
+   ],
+   "nb": [
+    "nb_rtpmux"
+   ],
+   "nbns": [
+    "NBNSHeader"
+   ],
+   "nbt": [
+    "NBTDatagram",
+    "NBTSession"
+   ],
+   "ncp": [
+    "ncp"
+   ],
+   "nebula": [
+    "nebula"
+   ],
+   "netbios": [
+    "netbios"
+   ],
+   "netdump": [
+    "netdump"
+   ],
+   "netease": [
+    "netease_games"
+   ],
+   "netflow": [
+    "NetflowHeader",
+    "netflow"
+   ],
+   "netgear": [
+    "netgear-ensemble"
+   ],
+   "netmotion": [
+    "netmotion"
+   ],
+   "newmail": [
+    "newmail"
+   ],
+   "nfapi": [
+    "nfapi"
+   ],
+   "nfs": [
+    "nfs"
+   ],
+   "nintendo": [
+    "nintendo"
+   ],
+   "nmea0183": [
+    "nmea0183"
+   ],
+   "noe": [
+    "noe"
+   ],
+   "nomachine": [
+    "nomachine"
+   ],
+   "nordic": [
+    "nordic_ble"
+   ],
+   "ns": [
+    "ns-ha",
+    "ns-mep",
+    "ns-rpc"
+   ],
+   "nsip": [
+    "nsip"
+   ],
+   "nt": [
+    "nt-tpcp"
+   ],
+   "ntp": [
+    "NTP"
+   ],
+   "nwmtp": [
+    "nwmtp"
+   ],
+   "nxp": [
+    "nxp_802154_sniffer"
+   ],
+   "obex": [
+    "obex"
+   ],
+   "ocp1": [
+    "ocp1"
+   ],
+   "oicq": [
+    "oicq"
+   ],
+   "olsr": [
+    "olsr"
+   ],
+   "omron": [
+    "omron-fins"
+   ],
+   "ookla": [
+    "ookla"
+   ],
+   "opensafety": [
+    "opensafety"
+   ],
+   "openthread": [
+    "openthread"
+   ],
+   "openvpn": [
+    "openvpn"
+   ],
+   "optommp": [
+    "optommp"
+   ],
+   "osc": [
+    "osc"
+   ],
+   "osi": [
+    "osi",
+    "ositp"
+   ],
+   "osmo": [
+    "osmo_trx"
+   ],
+   "otp": [
+    "otp"
+   ],
+   "pac": [
+    "packclient",
+    "packetbb"
+   ],
+   "pana": [
+    "pana"
+   ],
+   "path": [
+    "path_of_exile",
+    "pathport"
+   ],
+   "pcli": [
+    "pcli"
+   ],
+   "pdc": [
+    "pdc",
+    "pdcp-lte",
+    "pdcp-nr"
+   ],
+   "pdu": [
+    "pdu-transport"
+   ],
+   "peekremote": [
+    "peekremote"
+   ],
+   "pfcp": [
+    "pfcp"
+   ],
+   "pgm": [
+    "pgm"
+   ],
+   "pktc": [
+    "pktc"
+   ],
+   "pktgen": [
+    "pktgen"
+   ],
+   "ple": [
+    "ple"
+   ],
+   "pnrp": [
+    "pnrp"
+   ],
+   "prot": [
+    "protobuf"
+   ],
+   "proxy": [
+    "proxy"
+   ],
+   "psn": [
+    "psn"
+   ],
+   "ptp": [
+    "ntp",
+    "ptp",
+    "ptpip",
+    "ptpv2"
+   ],
+   "pulse": [
+    "pulse"
+   ],
+   "pw": [
+    "pw-cesopsn",
+    "pw-satop"
+   ],
+   "qq": [
+    "qq"
+   ],
+   "quake": [
+    "quake",
+    "quake2",
+    "quake3",
+    "quakeworld"
+   ],
+   "quic": [
+    "http3",
+    "moq-lite",
+    "moqt",
+    "mqtt",
+    "nbt",
+    "netperfmeter",
+    "quic",
+    "roq"
+   ],
+   "radius": [
+    "Radius",
+    "radius",
+    "radius_proto"
+   ],
+   "raknet": [
+    "raknet"
+   ],
+   "rdp": [
+    "rdp",
+    "rdpudp"
+   ],
+   "rdt": [
+    "rdt"
+   ],
+   "redback": [
+    "redbackli"
+   ],
+   "reload": [
+    "reload",
+    "reload-framing"
+   ],
+   "rftap": [
+    "rftap"
+   ],
+   "riemann": [
+    "riemann"
+   ],
+   "riotgames": [
+    "riotgames"
+   ],
+   "rip": [
+    "RIP",
+    "rip",
+    "ripe_atlas",
+    "ripng"
+   ],
+   "rlc": [
+    "rlc-lte",
+    "rlc-nr"
+   ],
+   "rlm": [
+    "rlm"
+   ],
+   "rmcp": [
+    "asf",
+    "ipmi-session",
+    "rmcp"
+   ],
+   "rmt": [
+    "rmt-alc",
+    "rmt-lct",
+    "rmt-norm"
+   ],
+   "roon": [
+    "roon_discovery"
+   ],
+   "roughtime": [
+    "roughtime"
+   ],
+   "rpc": [
+    "rpc",
+    "rpcap"
+   ],
+   "rsip": [
+    "rsip"
+   ],
+   "rsvp": [
+    "rsvp"
+   ],
+   "rtcp": [
+    "rtcp"
+   ],
+   "rtls": [
+    "rtls"
+   ],
+   "rtp": [
+    "rtp",
+    "rtpproxy",
+    "rtps"
+   ],
+   "rtsp": [
+    "rtsp"
+   ],
+   "rttrp": [
+    "rttrp"
+   ],
+   "rudp": [
+    "cisco-sm",
+    "rudp"
+   ],
+   "rx": [
+    "afs",
+    "rx"
+   ],
+   "s5066sis": [
+    "dmp",
+    "p_mul",
+    "s5066sis"
+   ],
+   "sabp": [
+    "sabp"
+   ],
+   "samsung": [
+    "samsung_sdp"
+   ],
+   "sap": [
+    "sap",
+    "sapdiag",
+    "saphdb",
+    "sapigs",
+    "sapms",
+    "sapni",
+    "saprfc",
+    "saprouter"
+   ],
+   "sbe": [
+    "sbe"
+   ],
+   "sbus": [
+    "sbus"
+   ],
+   "scop": [
+    "scop"
+   ],
+   "sd": [
+    "sd_rtn"
+   ],
+   "sebek": [
+    "sebek"
+   ],
+   "sflow": [
+    "fddi",
+    "sflow",
+    "tr",
+    "trmac"
+   ],
+   "shicp": [
+    "shicp"
+   ],
+   "sigcomp": [
+    "sigcomp"
+   ],
+   "simple": [
+    "simple"
+   ],
+   "simulcrypt": [
+    "simulcrypt"
+   ],
+   "sip": [
+    "sip"
+   ],
+   "skype": [
+    "skype"
+   ],
+   "slimp3": [
+    "slimp3"
+   ],
+   "slp": [
+    "slp"
+   ],
+   "sml": [
+    "sml"
+   ],
+   "snmp": [
+    "SNMP",
+    "snmp",
+    "snmp_proto"
+   ],
+   "softether": [
+    "softether"
+   ],
+   "someip": [
+    "someip",
+    "someip-sd"
+   ],
+   "sonos": [
+    "sonos"
+   ],
+   "source": [
+    "source_engine"
+   ],
+   "spotify": [
+    "spotify"
+   ],
+   "sprt": [
+    "sprt"
+   ],
+   "srt": [
+    "srt"
+   ],
+   "srvloc": [
+    "srvloc"
+   ],
+   "sscop": [
+    "sscop"
+   ],
+   "ssdp": [
+    "ssdp"
+   ],
+   "ssyncp": [
+    "ssyncp"
+   ],
+   "stanag4607": [
+    "stanag4607"
+   ],
+   "steam": [
+    "steam",
+    "steam-ihs-discovery",
+    "steam_datagram_relay"
+   ],
+   "stun": [
+    "stun"
+   ],
+   "sync": [
+    "sync",
+    "syncthing"
+   ],
+   "synphasor": [
+    "synphasor"
+   ],
+   "syslog": [
+    "syslog"
+   ],
+   "t38": [
+    "t38"
+   ],
+   "tacacs": [
+    "tacacs"
+   ],
+   "tailscale": [
+    "tailscale"
+   ],
+   "tali": [
+    "ain",
+    "alcap",
+    "ansi_map",
+    "ansi_tcap",
+    "bicc_mst",
+    "bssap",
+    "camel",
+    "gsm_a_bssmap",
+    "gsm_a_dtap",
+    "gsm_bssmap_le",
+    "gsm_r_uus1",
+    "h248",
+    "inap",
+    "lnpdqp",
+    "mtp3",
+    "mtp3mg",
+    "pcap",
+    "ranap",
+    "rnsap",
+    "sccp",
+    "sccpmg",
+    "tali",
+    "tcap"
+   ],
+   "tapa": [
+    "tapa"
+   ],
+   "tdmop": [
+    "tdmop"
+   ],
+   "teamspeak": [
+    "teamspeak",
+    "teamspeak2"
+   ],
+   "teamviewer": [
+    "teamviewer"
+   ],
+   "telegram": [
+    "telegram"
+   ],
+   "teredo": [
+    "teredo"
+   ],
+   "tetra": [
+    "tetra"
+   ],
+   "tftp": [
+    "TFTP",
+    "tftp"
+   ],
+   "thrift": [
+    "thrift"
+   ],
+   "time": [
+    "time"
+   ],
+   "tinc": [
+    "tinc"
+   ],
+   "tipc": [
+    "tipc"
+   ],
+   "tivoconnect": [
+    "tivoconnect"
+   ],
+   "tls": [
+    "TLS",
+    "tls",
+    "tls-utils"
+   ],
+   "tocaboca": [
+    "tocaboca"
+   ],
+   "tplink": [
+    "tplink-smarthome",
+    "tplink_shp"
+   ],
+   "tpncp": [
+    "tpncp"
+   ],
+   "trdp": [
+    "trdp"
+   ],
+   "trel": [
+    "trel"
+   ],
+   "tristation": [
+    "tristation"
+   ],
+   "tsp": [
+    "tsp"
+   ],
+   "turnchannel": [
+    "turnchannel"
+   ],
+   "tuya": [
+    "tuya_lp"
+   ],
+   "twamp": [
+    "twamp"
+   ],
+   "tzsp": [
+    "tzsp"
+   ],
+   "uaudp": [
+    "uaudp"
+   ],
+   "ubdp": [
+    "ubdp"
+   ],
+   "ubntac2": [
+    "ubntac2"
+   ],
+   "udpcp": [
+    "udpcp"
+   ],
+   "udt": [
+    "udt"
+   ],
+   "udx": [
+    "udx"
+   ],
+   "uet": [
+    "uet"
+   ],
+   "uftp": [
+    "uftp",
+    "uftp4",
+    "uftp5"
+   ],
+   "uhd": [
+    "uhd"
+   ],
+   "ulp": [
+    "ulp"
+   ],
+   "uma": [
+    "uma"
+   ],
+   "umts": [
+    "bmc",
+    "umts_fp",
+    "umts_rlc"
+   ],
+   "user": [
+    "userlog"
+   ],
+   "vcdu": [
+    "vcdu"
+   ],
+   "viber": [
+    "viber"
+   ],
+   "vines": [
+    "vines"
+   ],
+   "vlp16": [
+    "vlp16"
+   ],
+   "vmware": [
+    "vmware",
+    "vmware-hb"
+   ],
+   "vrt": [
+    "vrt"
+   ],
+   "vsip": [
+    "vsip"
+   ],
+   "vsomeip": [
+    "vsomeip"
+   ],
+   "vuze": [
+    "vuze-dht"
+   ],
+   "vxlan": [
+    "VXLAN",
+    "vxlan"
+   ],
+   "wassp": [
+    "wassp"
+   ],
+   "waveagent": [
+    "waveagent"
+   ],
+   "wccp": [
+    "wccp"
+   ],
+   "who": [
+    "who",
+    "whois",
+    "whoisdas"
+   ],
+   "wireguard": [
+    "wireguard"
+   ],
+   "wisun": [
+    "wisun"
+   ],
+   "wlccp": [
+    "wlccp"
+   ],
+   "wol": [
+    "wol"
+   ],
+   "wsd": [
+    "wsd"
+   ],
+   "wsp": [
+    "wsp"
+   ],
+   "wtls": [
+    "wtls"
+   ],
+   "wtp": [
+    "wtp"
+   ],
+   "xbox": [
+    "xbox"
+   ],
+   "xcp": [
+    "xcp"
+   ],
+   "xdmcp": [
+    "xdmcp"
+   ],
+   "xgt": [
+    "xgt"
+   ],
+   "xyplex": [
+    "xyplex"
+   ],
+   "yami": [
+    "yami"
+   ],
+   "yojimbo": [
+    "yojimbo"
+   ],
+   "z21": [
+    "z21"
+   ],
+   "zep": [
+    "ZEP2",
+    "zep"
+   ],
+   "ziop": [
+    "ziop"
+   ],
+   "zoom": [
+    "zoom"
+   ],
+   "zrtp": [
+    "zrtp"
+   ],
+   "zug": [
+    "zug"
+   ]
+  },
+  "union": {
+   "3com": [
+    "3com-njack"
+   ],
+   "3g": [
+    "3g-a11"
+   ],
+   "5co": [
+    "5co-legacy",
+    "5co-rap"
+   ],
+   "9p": [
+    "9p"
+   ],
+   "a21": [
+    "a21"
+   ],
+   "acap": [
+    "acap"
+   ],
+   "acdr": [
+    "acdr"
+   ],
+   "acn": [
+    "acn"
+   ],
+   "activision": [
+    "activision"
+   ],
+   "actrace": [
+    "actrace"
+   ],
+   "adb": [
+    "adb",
+    "adb_cs"
+   ],
+   "adwin": [
+    "adwin",
+    "adwin-config"
+   ],
+   "aeron": [
+    "aeron"
+   ],
+   "afp": [
+    "afp"
+   ],
+   "agentx": [
+    "agentx"
+   ],
+   "aim": [
+    "aim"
+   ],
+   "ajp": [
+    "ajp",
+    "ajp13"
+   ],
+   "alicloud": [
+    "alicloud"
+   ],
+   "alljoyn": [
+    "alljoyn"
+   ],
+   "amazon": [
+    "amazon_video"
+   ],
+   "among": [
+    "among_us"
+   ],
+   "amqp": [
+    "amqp"
+   ],
+   "amt": [
+    "amt"
+   ],
+   "ancp": [
+    "ancp"
+   ],
+   "aodv": [
+    "aodv"
+   ],
+   "aol": [
+    "aol"
+   ],
+   "app": [
+    "applayertemplate",
+    "applemidi"
+   ],
+   "ar": [
+    "ar_drone"
+   ],
+   "arinc615a": [
+    "arinc615a"
+   ],
+   "armagetron": [
+    "armagetron",
+    "armagetronad"
+   ],
+   "artemis": [
+    "artemis"
+   ],
+   "artnet": [
+    "artnet"
+   ],
+   "aruba": [
+    "aruba-adp",
+    "aruba-erm",
+    "aruba-papi",
+    "aruba-ubt"
+   ],
+   "asam": [
+    "asam-cmp"
+   ],
+   "asap": [
+    "asap"
+   ],
+   "asn1": [
+    "asn1"
+   ],
+   "asphodel": [
+    "asphodel"
+   ],
+   "assa": [
+    "assa_r3"
+   ],
+   "asterix": [
+    "asterix"
+   ],
+   "atalk": [
+    "atalk"
+   ],
+   "atg": [
+    "atg"
+   ],
+   "ath": [
+    "ath"
+   ],
+   "atm": [
+    "atmtcp"
+   ],
+   "auto": [
+    "auto_rp",
+    "autosar-nm"
+   ],
+   "avast": [
+    "avast",
+    "avast_securedns"
+   ],
+   "ax4000": [
+    "ax4000"
+   ],
+   "ayiya": [
+    "ayiya"
+   ],
+   "babel": [
+    "babel"
+   ],
+   "bacnet": [
+    "bacnet"
+   ],
+   "banana": [
+    "banana"
+   ],
+   "bat": [
+    "bat"
+   ],
+   "beckhoff": [
+    "beckhoff_ads"
+   ],
+   "beep": [
+    "beep"
+   ],
+   "ber": [
+    "ber"
+   ],
+   "bfcp": [
+    "bfcp"
+   ],
+   "bgp": [
+    "bgp"
+   ],
+   "bitcoin": [
+    "bitcoin"
+   ],
+   "bittorrent": [
+    "bittorrent",
+    "bittorrent_dht"
+   ],
+   "bjnp": [
+    "bjnp"
+   ],
+   "blizzard": [
+    "blizzard"
+   ],
+   "bmp": [
+    "bmp"
+   ],
+   "bootp": [
+    "BOOTP"
+   ],
+   "bp": [
+    "bpv6"
+   ],
+   "brotli": [
+    "brotli"
+   ],
+   "brp": [
+    "brp"
+   ],
+   "bt": [
+    "bt-dht",
+    "bt-tracker",
+    "bt-utp"
+   ],
+   "busmirroring": [
+    "busmirroring"
+   ],
+   "bvlc": [
+    "bvlc"
+   ],
+   "bzr": [
+    "bzr"
+   ],
+   "c1222": [
+    "c1222"
+   ],
+   "c2p": [
+    "c2p"
+   ],
+   "can": [
+    "can",
+    "caneth"
+   ],
+   "capwap": [
+    "capwap"
+   ],
+   "cassandra": [
+    "cassandra"
+   ],
+   "cast": [
+    "cast"
+   ],
+   "cattp": [
+    "cattp"
+   ],
+   "ccsds": [
+    "amp",
+    "ccsds-sp",
+    "cfdp"
+   ],
+   "celestron": [
+    "celestron-aux"
+   ],
+   "ceph": [
+    "ceph"
+   ],
+   "chargen": [
+    "chargen"
+   ],
+   "checkmk": [
+    "checkmk"
+   ],
+   "cigi": [
+    "cigi"
+   ],
+   "cimd": [
+    "cimd"
+   ],
+   "cisco": [
+    "cisco-marker",
+    "cisco-wids",
+    "ciscovpn"
+   ],
+   "citp": [
+    "citp"
+   ],
+   "citrix": [
+    "citrix"
+   ],
+   "classicstun": [
+    "classicstun"
+   ],
+   "cldap": [
+    "CLDAP"
+   ],
+   "clique": [
+    "clique-rm"
+   ],
+   "cloudflare": [
+    "cloudflare_warp"
+   ],
+   "cmp": [
+    "cmp",
+    "cmpp"
+   ],
+   "cnip": [
+    "cnip",
+    "lon"
+   ],
+   "cnp": [
+    "cnp-ip"
+   ],
+   "coap": [
+    "coap",
+    "coap-eap"
+   ],
+   "cod": [
+    "cod_mobile"
+   ],
+   "cola": [
+    "cola"
+   ],
+   "collectd": [
+    "collectd"
+   ],
+   "componentstatus": [
+    "componentstatus"
+   ],
+   "conn": [
+    "conn",
+    "conn-size"
+   ],
+   "cops": [
+    "cops"
+   ],
+   "corba": [
+    "corba"
+   ],
+   "corosync": [
+    "corosync-totemnet",
+    "corosync-totemsrp"
+   ],
+   "cose": [
+    "acse",
+    "cosem"
+   ],
+   "couchbase": [
+    "couchbase"
+   ],
+   "cp2179": [
+    "cp2179"
+   ],
+   "cpfi": [
+    "cpfi"
+   ],
+   "cpha": [
+    "cpha"
+   ],
+   "cql": [
+    "cql"
+   ],
+   "crossfire": [
+    "crossfire"
+   ],
+   "crynet": [
+    "crynet"
+   ],
+   "ctdb": [
+    "ctdb"
+   ],
+   "cups": [
+    "cups"
+   ],
+   "cvspserver": [
+    "cvspserver"
+   ],
+   "dap": [
+    "dap"
+   ],
+   "daytime": [
+    "daytime"
+   ],
+   "db": [
+    "db-lsp"
+   ],
+   "dbus": [
+    "dbus"
+   ],
+   "dcc": [
+    "dcc"
+   ],
+   "dce": [
+    "DceRpc",
+    "dce-rpc",
+    "dcerpc",
+    "dcerpc-atsvc",
+    "dcerpc-bossvr",
+    "dcerpc-browser",
+    "dcerpc-budb",
+    "dcerpc-butc",
+    "dcerpc-cds_clerkserver",
+    "dcerpc-cds_solicit",
+    "dcerpc-clusapi",
+    "dcerpc-conv",
+    "dcerpc-cprpc_server",
+    "dcerpc-dfs",
+    "dcerpc-dnsserver",
+    "dcerpc-drsuapi",
+    "dcerpc-dssetup",
+    "dcerpc-dtsprovider",
+    "dcerpc-dtsstime_req",
+    "dcerpc-efs",
+    "dcerpc-epm",
+    "dcerpc-eventlog",
+    "dcerpc-fileexp",
+    "dcerpc-fldb",
+    "dcerpc-frsapi",
+    "dcerpc-frsrpc",
+    "dcerpc-frstrans",
+    "dcerpc-fsrvp",
+    "dcerpc-ftserver",
+    "dcerpc-icl_rpc",
+    "dcerpc-initshutdown",
+    "dcerpc-iwbemlevel1login",
+    "dcerpc-iwbemloginclientid",
+    "dcerpc-iwbemloginclientidex",
+    "dcerpc-iwbemservices",
+    "dcerpc-krb5rpc",
+    "dcerpc-llb",
+    "dcerpc-lsa",
+    "dcerpc-mapi",
+    "dcerpc-mdssvc",
+    "dcerpc-messenger",
+    "dcerpc-mgmt",
+    "dcerpc-misc",
+    "dcerpc-netlogon",
+    "dcerpc-nspi",
+    "dcerpc-pnp",
+    "dcerpc-rcg",
+    "dcerpc-rdaclif",
+    "dcerpc-rdpdr_smartcard",
+    "dcerpc-rep_proc",
+    "dcerpc-rfr",
+    "dcerpc-roverride",
+    "dcerpc-rpriv",
+    "dcerpc-rras",
+    "dcerpc-rs_acct",
+    "dcerpc-rs_attr",
+    "dcerpc-rs_attr_schema",
+    "dcerpc-rs_bind",
+    "dcerpc-rs_misc",
+    "dcerpc-rs_pgo",
+    "dcerpc-rs_plcy",
+    "dcerpc-rs_prop_acct",
+    "dcerpc-rs_prop_acl",
+    "dcerpc-rs_prop_attr",
+    "dcerpc-rs_prop_pgo",
+    "dcerpc-rs_prop_plcy",
+    "dcerpc-rs_pwd_mgmt",
+    "dcerpc-rs_repadm",
+    "dcerpc-rs_replist",
+    "dcerpc-rs_repmgr",
+    "dcerpc-rs_unix",
+    "dcerpc-rsec_login",
+    "dcerpc-samr",
+    "dcerpc-secidmap",
+    "dcerpc-spoolss",
+    "dcerpc-srvsvc",
+    "dcerpc-svcctl",
+    "dcerpc-tapi",
+    "dcerpc-taskschedulerservice",
+    "dcerpc-tkn4int",
+    "dcerpc-trksvr",
+    "dcerpc-ubikdisk",
+    "dcerpc-ubikvote",
+    "dcerpc-update",
+    "dcerpc-winreg",
+    "dcerpc-winspool",
+    "dcerpc-witness",
+    "dcerpc-wkssvc",
+    "dcerpc-wzcsvc",
+    "dcom-dispatch",
+    "dcom-oxid",
+    "dcom-provideclassinfo",
+    "dcom-remact",
+    "dcom-remunkn",
+    "dcom-sysact",
+    "dcom-typeinfo",
+    "gpef"
+   ],
+   "dcm": [
+    "dcm"
+   ],
+   "dcp": [
+    "dcp-etsi"
+   ],
+   "ddtp": [
+    "ddtp"
+   ],
+   "dec": [
+    "dect-dlc",
+    "dect-mitel-eth",
+    "dect-mitel-rfp",
+    "dect-nr",
+    "dect-nwk"
+   ],
+   "dhcp": [
+    "dhcp",
+    "dhcp-failover",
+    "dhcpv6"
+   ],
+   "diameter": [
+    "diameter"
+   ],
+   "dicom": [
+    "dicom"
+   ],
+   "dingtalk": [
+    "dingtalk"
+   ],
+   "dis": [
+    "dis",
+    "discard",
+    "discord",
+    "distcc"
+   ],
+   "dji": [
+    "dji-uav"
+   ],
+   "dlep": [
+    "dlep"
+   ],
+   "dlm3": [
+    "dlm3"
+   ],
+   "dlsw": [
+    "dlsw"
+   ],
+   "dlt": [
+    "dlt"
+   ],
+   "dnp": [
+    "dnp",
+    "dnp3"
+   ],
+   "dns": [
+    "DNS",
+    "dns",
+    "dnscrypt"
+   ],
+   "do": [
+    "do-irp"
+   ],
+   "dof": [
+    "dof",
+    "dofus"
+   ],
+   "doip": [
+    "doip"
+   ],
+   "dop": [
+    "disp",
+    "dop"
+   ],
+   "dplay": [
+    "dplay"
+   ],
+   "dpnet": [
+    "dpnet"
+   ],
+   "drb": [
+    "drb",
+    "drbd"
+   ],
+   "drda": [
+    "drda"
+   ],
+   "dropbox": [
+    "dropbox"
+   ],
+   "dsi": [
+    "dsi"
+   ],
+   "dsp": [
+    "dsp"
+   ],
+   "dtcp": [
+    "dtcp-ip"
+   ],
+   "dtls": [
+    "dtls"
+   ],
+   "dtp": [
+    "dtpt"
+   ],
+   "dvb": [
+    "dvb-ipdc",
+    "dvb-s2-bb",
+    "dvbci"
+   ],
+   "e100": [
+    "e100"
+   ],
+   "e1ap": [
+    "e1ap"
+   ],
+   "e2ap": [
+    "e2ap"
+   ],
+   "eaq": [
+    "eaq"
+   ],
+   "easyweather": [
+    "easyweather"
+   ],
+   "echo": [
+    "echo"
+   ],
+   "ecmp": [
+    "ecmp"
+   ],
+   "ecp": [
+    "ecpri",
+    "oran"
+   ],
+   "edonkey": [
+    "edonkey"
+   ],
+   "egd": [
+    "egd"
+   ],
+   "ehs": [
+    "ehs"
+   ],
+   "elastic": [
+    "elastic_search",
+    "elasticsearch"
+   ],
+   "elcom": [
+    "elcom"
+   ],
+   "enip": [
+    "cip",
+    "cipmotion",
+    "cipsafety",
+    "enip"
+   ],
+   "enrp": [
+    "enrp"
+   ],
+   "enttec": [
+    "enttec"
+   ],
+   "eobi": [
+    "eobi"
+   ],
+   "epicgames": [
+    "epicgames"
+   ],
+   "epl": [
+    "epl"
+   ],
+   "epmd": [
+    "epmd"
+   ],
+   "erldp": [
+    "erldp"
+   ],
+   "esio": [
+    "esio"
+   ],
+   "esp": [
+    "ESP"
+   ],
+   "etch": [
+    "etch"
+   ],
+   "eth": [
+    "eth",
+    "ethereum",
+    "ethernet_ip",
+    "ethersbus",
+    "ethersio"
+   ],
+   "eti": [
+    "eti"
+   ],
+   "exec": [
+    "exec"
+   ],
+   "exported": [
+    "exported_pdu"
+   ],
+   "f1ap": [
+    "f1ap"
+   ],
+   "f5ethtrailer": [
+    "f5ethtrailer"
+   ],
+   "fastcgi": [
+    "fastcgi"
+   ],
+   "fbzero": [
+    "fbzero"
+   ],
+   "fc00": [
+    "fc00"
+   ],
+   "fcgi": [
+    "fcgi"
+   ],
+   "fcip": [
+    "fcip"
+   ],
+   "ff": [
+    "ff"
+   ],
+   "file": [
+    "file"
+   ],
+   "finger": [
+    "finger"
+   ],
+   "fins": [
+    "fins"
+   ],
+   "fix": [
+    "fix"
+   ],
+   "flute": [
+    "flute"
+   ],
+   "fmtp": [
+    "fmtp"
+   ],
+   "forces": [
+    "forces"
+   ],
+   "fortinet": [
+    "fortinet-sso"
+   ],
+   "fp": [
+    "fp_mux"
+   ],
+   "freefire": [
+    "freefire"
+   ],
+   "ftp": [
+    "ftp",
+    "ftp_control",
+    "ftp_data"
+   ],
+   "gadu": [
+    "gadu-gadu"
+   ],
+   "gaijin": [
+    "gaijin_entertainment"
+   ],
+   "gdb": [
+    "gdb"
+   ],
+   "gdsdb": [
+    "gdsdb"
+   ],
+   "gearman": [
+    "gearman"
+   ],
+   "gearup": [
+    "gearup_booster"
+   ],
+   "ged125": [
+    "ged125"
+   ],
+   "gelf": [
+    "gelf"
+   ],
+   "geneve": [
+    "geneve"
+   ],
+   "genshin": [
+    "genshin_impact"
+   ],
+   "gift": [
+    "gift"
+   ],
+   "giop": [
+    "giop"
+   ],
+   "git": [
+    "git"
+   ],
+   "glbp": [
+    "glbp"
+   ],
+   "gnutella": [
+    "gnutella"
+   ],
+   "gopher": [
+    "gopher"
+   ],
+   "gquic": [
+    "gquic"
+   ],
+   "gre": [
+    "avsp",
+    "cisco-erspan",
+    "cisco-metadata",
+    "gre",
+    "grebonding",
+    "nhrp",
+    "nsh"
+   ],
+   "gsm": [
+    "gsm_cbsp",
+    "gsm_gsup",
+    "gsm_ipa",
+    "gsm_osmux",
+    "gsmtap"
+   ],
+   "gssapi": [
+    "gssapi"
+   ],
+   "gtp": [
+    "gtp"
+   ],
+   "gue": [
+    "gue"
+   ],
+   "guildwars2": [
+    "guildwars2"
+   ],
+   "gvcp": [
+    "gvcp"
+   ],
+   "gvsp": [
+    "gvsp"
+   ],
+   "h1": [
+    "h1"
+   ],
+   "h223": [
+    "h223"
+   ],
+   "h225": [
+    "h221_nonstd",
+    "h225",
+    "h323",
+    "h450"
+   ],
+   "h245": [
+    "amr",
+    "h235",
+    "h245",
+    "h264",
+    "mp4ves"
+   ],
+   "h283": [
+    "h282",
+    "h283"
+   ],
+   "h501": [
+    "h501"
+   ],
+   "hamachi": [
+    "hamachi"
+   ],
+   "haproxy": [
+    "haproxy"
+   ],
+   "hart": [
+    "hart-ip",
+    "hartip"
+   ],
+   "hazelcast": [
+    "hazelcast"
+   ],
+   "hcl": [
+    "hcl_notes"
+   ],
+   "hcrt": [
+    "hcrt"
+   ],
+   "hdcp": [
+    "hdcp2"
+   ],
+   "hdfs": [
+    "hdfs",
+    "hdfsdata"
+   ],
+   "hicp": [
+    "hicp"
+   ],
+   "hip": [
+    "hip",
+    "hipercontracer"
+   ],
+   "hiqnet": [
+    "hiqnet"
+   ],
+   "hislip": [
+    "hislip"
+   ],
+   "hl7": [
+    "hl7"
+   ],
+   "hnbap": [
+    "hnbap"
+   ],
+   "hots": [
+    "hots"
+   ],
+   "hp": [
+    "hp-erm"
+   ],
+   "hpfeeds": [
+    "hpfeeds"
+   ],
+   "hpvirtgrp": [
+    "hpvirtgrp"
+   ],
+   "hsfz": [
+    "hsfz"
+   ],
+   "hsms": [
+    "hsms"
+   ],
+   "hsr": [
+    "HSRP",
+    "hsrp"
+   ],
+   "htp": [
+    "htp"
+   ],
+   "http": [
+    "HTTP",
+    "bacapp",
+    "http"
+   ],
+   "http2": [
+    "http2"
+   ],
+   "hyperdht": [
+    "hyperdht"
+   ],
+   "i3d": [
+    "i3d"
+   ],
+   "iapp": [
+    "iapp"
+   ],
+   "iax": [
+    "h261",
+    "iax",
+    "iax2",
+    "rfc2190"
+   ],
+   "icap": [
+    "icap"
+   ],
+   "icep": [
+    "icep"
+   ],
+   "icp": [
+    "icp"
+   ],
+   "icq": [
+    "icq"
+   ],
+   "ident": [
+    "ident"
+   ],
+   "idmp": [
+    "idmp"
+   ],
+   "idn": [
+    "idn"
+   ],
+   "iec104": [
+    "iec104"
+   ],
+   "iec60870": [
+    "iec60870-5-104"
+   ],
+   "iec62056": [
+    "iec62056"
+   ],
+   "ieee": [
+    "ieee-c37118",
+    "ieee1609dot2",
+    "ieee1722",
+    "ieee17221",
+    "ieee80211",
+    "maap"
+   ],
+   "ifcp": [
+    "ifcp"
+   ],
+   "ike": [
+    "ike"
+   ],
+   "ilp": [
+    "ilp"
+   ],
+   "imap": [
+    "imap"
+   ],
+   "imo": [
+    "imo"
+   ],
+   "indigocare": [
+    "indigocare-icall",
+    "indigocare-netrix"
+   ],
+   "infiniband": [
+    "infiniband"
+   ],
+   "interlink": [
+    "interlink"
+   ],
+   "ipdc": [
+    "ipdc"
+   ],
+   "ipdr": [
+    "ipdr"
+   ],
+   "iperf": [
+    "iperf",
+    "iperf3"
+   ],
+   "ipfs": [
+    "ipfs"
+   ],
+   "ipp": [
+    "ipp"
+   ],
+   "ipsec": [
+    "ipsec",
+    "ipsec-tcp",
+    "ipsec-udp"
+   ],
+   "ipsi": [
+    "ipsi-ctl"
+   ],
+   "ipvs": [
+    "ipvs-syncd"
+   ],
+   "ipx": [
+    "ipx"
+   ],
+   "iqiyi": [
+    "iqiyi"
+   ],
+   "irc": [
+    "irc"
+   ],
+   "iris": [
+    "iris"
+   ],
+   "isakmp": [
+    "ISAKMP"
+   ],
+   "iscsi": [
+    "iscsi"
+   ],
+   "isns": [
+    "isns"
+   ],
+   "iso8583": [
+    "iso8583"
+   ],
+   "iso9506": [
+    "iso9506-1-mms"
+   ],
+   "its": [
+    "its"
+   ],
+   "iua": [
+    "iua"
+   ],
+   "iwarp": [
+    "iwarp-ddp-rdmap",
+    "iwarp-mpa"
+   ],
+   "jabber": [
+    "jabber"
+   ],
+   "jdwp": [
+    "jdwp"
+   ],
+   "jmirror": [
+    "jmirror"
+   ],
+   "jrmi": [
+    "jrmi"
+   ],
+   "juniper": [
+    "idrp",
+    "isis-hello",
+    "isis-lsp",
+    "isis-snp",
+    "juniper"
+   ],
+   "jxta": [
+    "jxta"
+   ],
+   "kafka": [
+    "kafka"
+   ],
+   "kakaotalk": [
+    "kakaotalk_voice"
+   ],
+   "kcp": [
+    "kcp"
+   ],
+   "kdp": [
+    "kdp"
+   ],
+   "kdsp": [
+    "kdsp"
+   ],
+   "kerb": [
+    "Kerberos",
+    "kerberos",
+    "kerberos4"
+   ],
+   "kingfisher": [
+    "kingfisher"
+   ],
+   "kink": [
+    "kink"
+   ],
+   "kismet": [
+    "kismet"
+   ],
+   "knet": [
+    "knet"
+   ],
+   "knxip": [
+    "cemi",
+    "knxip"
+   ],
+   "knxnet": [
+    "knxnet_ip"
+   ],
+   "kpasswd": [
+    "Kpasswd",
+    "kpasswd"
+   ],
+   "krb": [
+    "krb"
+   ],
+   "kt": [
+    "kt"
+   ],
+   "l2tp": [
+    "L2TP",
+    "bfd",
+    "bier",
+    "cfm",
+    "ehdlc",
+    "gsm_abis_om2000",
+    "gsm_abis_oml",
+    "gsm_abis_pgsl",
+    "gsm_abis_tfp",
+    "h460",
+    "isdn-sup",
+    "isup",
+    "itdm",
+    "l2tp",
+    "lapd",
+    "mpls",
+    "mpls-echo",
+    "mpls-mac",
+    "mpls-pm",
+    "mpls-psc",
+    "mpls-y1711",
+    "mplstp-oam",
+    "pw-atm",
+    "pw-eth",
+    "pw-fr",
+    "pw-hdlc",
+    "pw-oam",
+    "q931",
+    "q932",
+    "q932-ros",
+    "qsig",
+    "rsl",
+    "teimanagement"
+   ],
+   "lagofast": [
+    "lagofast"
+   ],
+   "lanforge": [
+    "lanforge"
+   ],
+   "laplink": [
+    "laplink"
+   ],
+   "lbm": [
+    "lbmpdmtcp",
+    "lbmr",
+    "lbmsrs"
+   ],
+   "lbtrm": [
+    "lbtrm"
+   ],
+   "lbtru": [
+    "lbtru"
+   ],
+   "lbttcp": [
+    "lbttcp"
+   ],
+   "lcsap": [
+    "lcsap"
+   ],
+   "lda": [
+    "LDAP",
+    "ldap"
+   ],
+   "ldp": [
+    "ldp"
+   ],
+   "ldss": [
+    "ldss"
+   ],
+   "lg8979": [
+    "lg8979"
+   ],
+   "lge": [
+    "lge_monitor"
+   ],
+   "li5g": [
+    "HI2Operations",
+    "li-ps-pdu",
+    "li5g",
+    "lix2"
+   ],
+   "lin": [
+    "line",
+    "link16",
+    "linx"
+   ],
+   "lisp": [
+    "lisp",
+    "lisp-data",
+    "lisp-tcp"
+   ],
+   "lithionics": [
+    "lithionics"
+   ],
+   "livewire": [
+    "livewire"
+   ],
+   "lixer": [
+    "lixer"
+   ],
+   "llc": [
+    "llc"
+   ],
+   "llmnr": [
+    "_LLMNR",
+    "llmnr"
+   ],
+   "llrp": [
+    "llrp"
+   ],
+   "lls": [
+    "lls"
+   ],
+   "lmp": [
+    "lmp"
+   ],
+   "lnet": [
+    "lnet",
+    "lustre"
+   ],
+   "logcat": [
+    "logcat"
+   ],
+   "login": [
+    "login"
+   ],
+   "lol": [
+    "lol_wild_rift"
+   ],
+   "loratap": [
+    "loratap"
+   ],
+   "lorawan": [
+    "lorawan"
+   ],
+   "lpd": [
+    "lpd"
+   ],
+   "lsc": [
+    "lsc"
+   ],
+   "lsd": [
+    "lsd",
+    "lsdp"
+   ],
+   "lte": [
+    "lte-rrc"
+   ],
+   "ltp": [
+    "ltp"
+   ],
+   "lwapp": [
+    "lwapp"
+   ],
+   "lwres": [
+    "lwres"
+   ],
+   "m2ap": [
+    "m2ap"
+   ],
+   "m2pa": [
+    "m2pa"
+   ],
+   "m2tp": [
+    "m2tp"
+   ],
+   "m2ua": [
+    "m2ua"
+   ],
+   "m3ap": [
+    "m3ap"
+   ],
+   "m3ua": [
+    "m3ua"
+   ],
+   "mac": [
+    "mac-lte",
+    "mac-nr",
+    "mactelnet"
+   ],
+   "mail": [
+    "mail_imap",
+    "mail_pop",
+    "mail_smtp"
+   ],
+   "manolito": [
+    "manolito"
+   ],
+   "matter": [
+    "matter"
+   ],
+   "mausb": [
+    "mausb"
+   ],
+   "mbtcp": [
+    "mbtcp"
+   ],
+   "mc": [
+    "mc-nmf",
+    "ms-nns"
+   ],
+   "mcdata": [
+    "mcdata"
+   ],
+   "mcpe": [
+    "mcpe"
+   ],
+   "mdns": [
+    "mdns"
+   ],
+   "megaco": [
+    "megaco"
+   ],
+   "melsec": [
+    "melsec"
+   ],
+   "memcache": [
+    "memcache",
+    "memcached"
+   ],
+   "merakicloud": [
+    "merakicloud"
+   ],
+   "mesh": [
+    "meshtastic"
+   ],
+   "mgcp": [
+    "MGCP",
+    "mgcp"
+   ],
+   "midi": [
+    "midi",
+    "midi-network"
+   ],
+   "mih": [
+    "mih"
+   ],
+   "mikey": [
+    "mikey"
+   ],
+   "mikrotik": [
+    "mikrotik"
+   ],
+   "mime": [
+    "mime"
+   ],
+   "mining": [
+    "mining"
+   ],
+   "mint": [
+    "mint"
+   ],
+   "miop": [
+    "miop"
+   ],
+   "mip": [
+    "mip",
+    "mip6"
+   ],
+   "mle": [
+    "mle"
+   ],
+   "mndp": [
+    "mndp"
+   ],
+   "mobileip": [
+    "MobileIP"
+   ],
+   "modbus": [
+    "modbus"
+   ],
+   "mojito": [
+    "mojito"
+   ],
+   "moldudp": [
+    "moldudp",
+    "moldudp64"
+   ],
+   "monero": [
+    "monero"
+   ],
+   "mongo": [
+    "mongo",
+    "mongodb"
+   ],
+   "mp2t": [
+    "mp2t"
+   ],
+   "mpeg": [
+    "mpeg-dsmcc",
+    "mpegdash",
+    "mpegts"
+   ],
+   "mq": [
+    "mq"
+   ],
+   "mqtt": [
+    "mqtt-sn"
+   ],
+   "mrcp": [
+    "mrcpv2"
+   ],
+   "ms": [
+    "ms-do",
+    "ms-mms"
+   ],
+   "msdo": [
+    "msdo"
+   ],
+   "msdp": [
+    "msdp"
+   ],
+   "msgpack": [
+    "msgpack"
+   ],
+   "msn": [
+    "msn-messenger"
+   ],
+   "msproxy": [
+    "msproxy"
+   ],
+   "msrcp": [
+    "msrcp"
+   ],
+   "msrp": [
+    "msrp"
+   ],
+   "mssql": [
+    "mssql_tds"
+   ],
+   "mudfish": [
+    "mudfish"
+   ],
+   "mumble": [
+    "mumble"
+   ],
+   "munin": [
+    "munin"
+   ],
+   "mysql": [
+    "mysql",
+    "mysqlx"
+   ],
+   "nano": [
+    "nano",
+    "nanoprobe"
+   ],
+   "nas": [
+    "nas_5gs",
+    "nas_eps",
+    "nasdaq-itch",
+    "nasdaq-soup"
+   ],
+   "nat": [
+    "json",
+    "nat-pmp",
+    "natpmp",
+    "nats"
+   ],
+   "navitrol": [
+    "navitrol"
+   ],
+   "nb": [
+    "nb_rtpmux"
+   ],
+   "nbap": [
+    "nbap"
+   ],
+   "nbd": [
+    "nbd"
+   ],
+   "nbns": [
+    "NBNSHeader"
+   ],
+   "nbt": [
+    "NBTDatagram",
+    "NBTSession"
+   ],
+   "ncp": [
+    "ncp"
+   ],
+   "ndmp": [
+    "ndmp"
+   ],
+   "ndp": [
+    "ndps"
+   ],
+   "nebula": [
+    "nebula"
+   ],
+   "nest": [
+    "nest_log_sink"
+   ],
+   "netbios": [
+    "netbios"
+   ],
+   "netdump": [
+    "netdump"
+   ],
+   "netease": [
+    "netease_games"
+   ],
+   "netflow": [
+    "NetflowHeader",
+    "netflow"
+   ],
+   "netgear": [
+    "netgear-ensemble"
+   ],
+   "netmotion": [
+    "netmotion"
+   ],
+   "netsync": [
+    "netsync"
+   ],
+   "nettl": [
+    "nettl"
+   ],
+   "newmail": [
+    "newmail"
+   ],
+   "nexon": [
+    "nexon"
+   ],
+   "nfapi": [
+    "nfapi"
+   ],
+   "nfs": [
+    "nfs"
+   ],
+   "ngap": [
+    "ngap"
+   ],
+   "nintendo": [
+    "nintendo"
+   ],
+   "nmea0183": [
+    "nmea0183"
+   ],
+   "nmf": [
+    "nmf"
+   ],
+   "nntp": [
+    "nntp"
+   ],
+   "noe": [
+    "noe"
+   ],
+   "nomachine": [
+    "nomachine"
+   ],
+   "nordic": [
+    "nordic_ble"
+   ],
+   "ns": [
+    "ns-ha",
+    "ns-mep",
+    "ns-rpc"
+   ],
+   "nsip": [
+    "nsip"
+   ],
+   "nt": [
+    "nt-tpcp"
+   ],
+   "ntlm": [
+    "ntlm"
+   ],
+   "ntp": [
+    "NTP"
+   ],
+   "nvme": [
+    "nvme-tcp"
+   ],
+   "nwmtp": [
+    "nwmtp"
+   ],
+   "nxp": [
+    "nxp_802154_sniffer"
+   ],
+   "obex": [
+    "obex"
+   ],
+   "ocfs2": [
+    "ocfs2"
+   ],
+   "ocp1": [
+    "ocp1"
+   ],
+   "oicq": [
+    "oicq"
+   ],
+   "olsr": [
+    "olsr"
+   ],
+   "omapi": [
+    "omapi"
+   ],
+   "omron": [
+    "omron-fins"
+   ],
+   "ookla": [
+    "ookla"
+   ],
+   "opa": [
+    "opa-fe"
+   ],
+   "opc": [
+    "opc-ua"
+   ],
+   "openflow": [
+    "openflow",
+    "openflow_v1",
+    "openflow_v4",
+    "openflow_v5",
+    "openflow_v6"
+   ],
+   "opensafety": [
+    "opensafety"
+   ],
+   "openthread": [
+    "openthread"
+   ],
+   "openvpn": [
+    "openvpn"
+   ],
+   "openwire": [
+    "openwire"
+   ],
+   "opsi": [
+    "opsi"
+   ],
+   "optommp": [
+    "optommp"
+   ],
+   "oracle": [
+    "oracle"
+   ],
+   "osc": [
+    "osc"
+   ],
+   "osi": [
+    "osi",
+    "ositp"
+   ],
+   "osmo": [
+    "osmo_trx"
+   ],
+   "otp": [
+    "otp"
+   ],
+   "ouch": [
+    "ouch"
+   ],
+   "p1": [
+    "p1"
+   ],
+   "p4rpc": [
+    "p4rpc"
+   ],
+   "p7": [
+    "p7"
+   ],
+   "pac": [
+    "packclient",
+    "packetbb"
+   ],
+   "paltalk": [
+    "paltalk"
+   ],
+   "pana": [
+    "pana"
+   ],
+   "path": [
+    "path_of_exile",
+    "pathport"
+   ],
+   "pcep": [
+    "pcep"
+   ],
+   "pcli": [
+    "pcli"
+   ],
+   "pcomtcp": [
+    "pcomtcp"
+   ],
+   "pcp": [
+    "pcp"
+   ],
+   "pdc": [
+    "pdc",
+    "pdcp-lte",
+    "pdcp-nr"
+   ],
+   "pdu": [
+    "pdu-transport"
+   ],
+   "peekremote": [
+    "peekremote"
+   ],
+   "pfcp": [
+    "pfcp"
+   ],
+   "pgm": [
+    "pgm"
+   ],
+   "pgsql": [
+    "pgsql"
+   ],
+   "pia": [
+    "pia"
+   ],
+   "pktc": [
+    "pktc"
+   ],
+   "pktgen": [
+    "pktgen"
+   ],
+   "ple": [
+    "ple"
+   ],
+   "pmproxy": [
+    "pmproxy"
+   ],
+   "pnrp": [
+    "pnrp"
+   ],
+   "pop": [
+    "pop",
+    "pop3"
+   ],
+   "postgres": [
+    "postgres",
+    "postgresql"
+   ],
+   "powershell": [
+    "powershell"
+   ],
+   "pptp": [
+    "PPTP",
+    "pptp"
+   ],
+   "prot": [
+    "protobuf"
+   ],
+   "proxy": [
+    "proxy"
+   ],
+   "psn": [
+    "psn"
+   ],
+   "ptp": [
+    "ntp",
+    "ptp",
+    "ptpip",
+    "ptpv2"
+   ],
+   "pulse": [
+    "pulse"
+   ],
+   "pvfs2": [
+    "pvfs2"
+   ],
+   "pw": [
+    "pw-cesopsn",
+    "pw-satop"
+   ],
+   "qq": [
+    "qq"
+   ],
+   "quake": [
+    "quake",
+    "quake2",
+    "quake3",
+    "quakeworld"
+   ],
+   "quic": [
+    "http3",
+    "moq-lite",
+    "moqt",
+    "mqtt",
+    "nbt",
+    "netperfmeter",
+    "quic",
+    "roq"
+   ],
+   "radius": [
+    "Radius",
+    "radius",
+    "radius_proto"
+   ],
+   "radmin": [
+    "radmin"
+   ],
+   "raft": [
+    "raft"
+   ],
+   "raknet": [
+    "raknet"
+   ],
+   "rdp": [
+    "rdp",
+    "rdpudp"
+   ],
+   "rdt": [
+    "rdt"
+   ],
+   "redback": [
+    "redbackli"
+   ],
+   "redis": [
+    "redis"
+   ],
+   "reload": [
+    "reload",
+    "reload-framing"
+   ],
+   "resp": [
+    "resp"
+   ],
+   "rfb": [
+    "rfb"
+   ],
+   "rftap": [
+    "rftap"
+   ],
+   "riemann": [
+    "riemann"
+   ],
+   "riotgames": [
+    "riotgames"
+   ],
+   "rip": [
+    "RIP",
+    "rip",
+    "ripe_atlas",
+    "ripng"
+   ],
+   "rk512": [
+    "rk512"
+   ],
+   "rlc": [
+    "rlc-lte",
+    "rlc-nr"
+   ],
+   "rlm": [
+    "rlm"
+   ],
+   "rlogin": [
+    "rlogin"
+   ],
+   "rmcp": [
+    "asf",
+    "ipmi-session",
+    "rmcp"
+   ],
+   "rmi": [
+    "rmi"
+   ],
+   "rmt": [
+    "rmt-alc",
+    "rmt-lct",
+    "rmt-norm"
+   ],
+   "roon": [
+    "roon_discovery"
+   ],
+   "roughtime": [
+    "roughtime"
+   ],
+   "rpc": [
+    "rpc",
+    "rpcap"
+   ],
+   "rpki": [
+    "rpki-rtr"
+   ],
+   "rsh": [
+    "rsh"
+   ],
+   "rsip": [
+    "rsip"
+   ],
+   "rsvp": [
+    "rsvp"
+   ],
+   "rsync": [
+    "rsync"
+   ],
+   "rtcp": [
+    "rtcp"
+   ],
+   "rtitcp": [
+    "rtitcp"
+   ],
+   "rtls": [
+    "rtls"
+   ],
+   "rtmp": [
+    "rtmp",
+    "rtmpt"
+   ],
+   "rtp": [
+    "rtp",
+    "rtpproxy",
+    "rtps"
+   ],
+   "rtsp": [
+    "rtsp"
+   ],
+   "rttrp": [
+    "rttrp"
+   ],
+   "rua": [
+    "rua"
+   ],
+   "rudp": [
+    "cisco-sm",
+    "rudp"
+   ],
+   "rx": [
+    "afs",
+    "rx"
+   ],
+   "s101": [
+    "glow",
+    "s101"
+   ],
+   "s1ap": [
+    "s1ap"
+   ],
+   "s5066dts": [
+    "s5066dts"
+   ],
+   "s5066sis": [
+    "dmp",
+    "p_mul",
+    "s5066sis"
+   ],
+   "s7comm": [
+    "s7comm"
+   ],
+   "sabp": [
+    "sabp"
+   ],
+   "sametime": [
+    "sametime"
+   ],
+   "samsung": [
+    "samsung_sdp"
+   ],
+   "sane": [
+    "sane"
+   ],
+   "sap": [
+    "sap",
+    "sapdiag",
+    "saphdb",
+    "sapigs",
+    "sapms",
+    "sapni",
+    "saprfc",
+    "saprouter"
+   ],
+   "sasp": [
+    "sasp"
+   ],
+   "sbc": [
+    "sbc-ap"
+   ],
+   "sbe": [
+    "sbe"
+   ],
+   "sbus": [
+    "sbus"
+   ],
+   "scop": [
+    "scop"
+   ],
+   "scylla": [
+    "scylla"
+   ],
+   "sd": [
+    "sd_rtn"
+   ],
+   "sebek": [
+    "sebek"
+   ],
+   "selfm": [
+    "selfm"
+   ],
+   "sflow": [
+    "fddi",
+    "sflow",
+    "tr",
+    "trmac"
+   ],
+   "sgsap": [
+    "sgsap"
+   ],
+   "shicp": [
+    "shicp"
+   ],
+   "sigcomp": [
+    "sigcomp"
+   ],
+   "simple": [
+    "simple"
+   ],
+   "simulcrypt": [
+    "simulcrypt"
+   ],
+   "sip": [
+    "sip"
+   ],
+   "skinny": [
+    "skinny"
+   ],
+   "skype": [
+    "skype"
+   ],
+   "slimp3": [
+    "slimp3"
+   ],
+   "slp": [
+    "slp"
+   ],
+   "slsk": [
+    "slsk"
+   ],
+   "smb": [
+    "smb"
+   ],
+   "smc": [
+    "smc"
+   ],
+   "sml": [
+    "sml"
+   ],
+   "smp": [
+    "gsm_sms_ud",
+    "smp",
+    "smpp"
+   ],
+   "smrse": [
+    "smrse"
+   ],
+   "smtp": [
+    "smtp"
+   ],
+   "snmp": [
+    "SNMP",
+    "snmp",
+    "snmp_proto"
+   ],
+   "soap": [
+    "soap"
+   ],
+   "socks": [
+    "socks",
+    "socks45"
+   ],
+   "softether": [
+    "softether"
+   ],
+   "solaredge": [
+    "solaredge"
+   ],
+   "someip": [
+    "someip",
+    "someip-sd"
+   ],
+   "sonos": [
+    "sonos"
+   ],
+   "soupbintcp": [
+    "soupbintcp"
+   ],
+   "source": [
+    "source_engine"
+   ],
+   "spdy": [
+    "spdy"
+   ],
+   "spice": [
+    "spice"
+   ],
+   "spotify": [
+    "spotify"
+   ],
+   "sprt": [
+    "sprt"
+   ],
+   "srt": [
+    "srt"
+   ],
+   "srvloc": [
+    "srvloc"
+   ],
+   "sscop": [
+    "sscop"
+   ],
+   "ssdp": [
+    "ssdp"
+   ],
+   "ssh": [
+    "SSH",
+    "ssh"
+   ],
+   "ssl": [
+    "ssl"
+   ],
+   "ssyncp": [
+    "ssyncp"
+   ],
+   "stanag4607": [
+    "stanag4607"
+   ],
+   "starteam": [
+    "starteam"
+   ],
+   "steam": [
+    "steam",
+    "steam-ihs-discovery",
+    "steam_datagram_relay"
+   ],
+   "stomp": [
+    "stomp"
+   ],
+   "stream": [
+    "stream_event"
+   ],
+   "stun": [
+    "stun"
+   ],
+   "sua": [
+    "sua"
+   ],
+   "sync": [
+    "sync",
+    "syncthing"
+   ],
+   "synergy": [
+    "synergy"
+   ],
+   "synphasor": [
+    "synphasor"
+   ],
+   "syslog": [
+    "syslog"
+   ],
+   "t38": [
+    "t38"
+   ],
+   "tacacs": [
+    "tacacs"
+   ],
+   "tailscale": [
+    "tailscale"
+   ],
+   "tali": [
+    "ain",
+    "alcap",
+    "ansi_map",
+    "ansi_tcap",
+    "bicc_mst",
+    "bssap",
+    "camel",
+    "gsm_a_bssmap",
+    "gsm_a_dtap",
+    "gsm_bssmap_le",
+    "gsm_r_uus1",
+    "h248",
+    "inap",
+    "lnpdqp",
+    "mtp3",
+    "mtp3mg",
+    "pcap",
+    "ranap",
+    "rnsap",
+    "sccp",
+    "sccpmg",
+    "tali",
+    "tcap"
+   ],
+   "tapa": [
+    "tapa"
+   ],
+   "tcpcl": [
+    "tcpcl"
+   ],
+   "tcpros": [
+    "tcpros"
+   ],
+   "tdmop": [
+    "tdmop"
+   ],
+   "tds": [
+    "tds"
+   ],
+   "teamspeak": [
+    "teamspeak",
+    "teamspeak2"
+   ],
+   "teamviewer": [
+    "teamviewer"
+   ],
+   "telegram": [
+    "telegram"
+   ],
+   "telnet": [
+    "telnet"
+   ],
+   "tencent": [
+    "tencent_games"
+   ],
+   "teredo": [
+    "teredo"
+   ],
+   "teso": [
+    "teso"
+   ],
+   "tetra": [
+    "tetra"
+   ],
+   "tfp": [
+    "tfp"
+   ],
+   "tftp": [
+    "TFTP",
+    "tftp"
+   ],
+   "threema": [
+    "threema"
+   ],
+   "thrift": [
+    "thrift"
+   ],
+   "tibia": [
+    "tibia"
+   ],
+   "time": [
+    "time"
+   ],
+   "tinc": [
+    "tinc"
+   ],
+   "tipc": [
+    "tipc"
+   ],
+   "tivoconnect": [
+    "tivoconnect"
+   ],
+   "tls": [
+    "TLS",
+    "tls",
+    "tls-utils"
+   ],
+   "tns": [
+    "tns"
+   ],
+   "tocaboca": [
+    "tocaboca"
+   ],
+   "tpkt": [
+    "tpkt"
+   ],
+   "tplink": [
+    "tplink-smarthome",
+    "tplink_shp"
+   ],
+   "tpm20": [
+    "tpm20"
+   ],
+   "tpncp": [
+    "tpncp"
+   ],
+   "trdp": [
+    "trdp"
+   ],
+   "trel": [
+    "trel"
+   ],
+   "tristation": [
+    "tristation"
+   ],
+   "trueconf": [
+    "trueconf"
+   ],
+   "tsdns": [
+    "tsdns"
+   ],
+   "tsp": [
+    "tsp"
+   ],
+   "tunnels": [
+    "tunnels"
+   ],
+   "turnchannel": [
+    "turnchannel"
+   ],
+   "tuxedo": [
+    "tuxedo"
+   ],
+   "tuya": [
+    "tuya_lp"
+   ],
+   "twamp": [
+    "twamp"
+   ],
+   "tzsp": [
+    "tzsp"
+   ],
+   "uaudp": [
+    "uaudp"
+   ],
+   "ubdp": [
+    "ubdp"
+   ],
+   "ubntac2": [
+    "ubntac2"
+   ],
+   "uci": [
+    "uci"
+   ],
+   "ucp": [
+    "ucp"
+   ],
+   "udpcp": [
+    "udpcp"
+   ],
+   "udt": [
+    "udt"
+   ],
+   "udx": [
+    "udx"
+   ],
+   "uet": [
+    "uet"
+   ],
+   "uftp": [
+    "uftp",
+    "uftp4",
+    "uftp5"
+   ],
+   "uhd": [
+    "uhd"
+   ],
+   "ulp": [
+    "ulp"
+   ],
+   "ultrasurf": [
+    "ultrasurf"
+   ],
+   "uma": [
+    "uma"
+   ],
+   "umts": [
+    "bmc",
+    "umts_fp",
+    "umts_rlc"
+   ],
+   "usb": [
+    "usbip"
+   ],
+   "usenet": [
+    "usenet"
+   ],
+   "user": [
+    "userlog"
+   ],
+   "v5ua": [
+    "v5ua"
+   ],
+   "vcdu": [
+    "vcdu"
+   ],
+   "viber": [
+    "viber"
+   ],
+   "vicp": [
+    "vicp"
+   ],
+   "vines": [
+    "vines"
+   ],
+   "vlp16": [
+    "vlp16"
+   ],
+   "vmware": [
+    "vmware",
+    "vmware-hb"
+   ],
+   "vnc": [
+    "vnc"
+   ],
+   "vrt": [
+    "vrt"
+   ],
+   "vsip": [
+    "vsip"
+   ],
+   "vsomeip": [
+    "vsomeip"
+   ],
+   "vuze": [
+    "vuze-dht"
+   ],
+   "vxlan": [
+    "VXLAN",
+    "vxlan"
+   ],
+   "wassp": [
+    "wassp"
+   ],
+   "waveagent": [
+    "waveagent"
+   ],
+   "wccp": [
+    "wccp"
+   ],
+   "websocket": [
+    "websocket"
+   ],
+   "whatsapp": [
+    "whatsapp"
+   ],
+   "who": [
+    "who",
+    "whois",
+    "whoisdas"
+   ],
+   "wifi": [
+    "wifi-dpp"
+   ],
+   "winsrepl": [
+    "winsrepl"
+   ],
+   "wireguard": [
+    "wireguard"
+   ],
+   "wisun": [
+    "wisun"
+   ],
+   "wlccp": [
+    "wlccp"
+   ],
+   "wol": [
+    "wol"
+   ],
+   "wow": [
+    "wow",
+    "woww"
+   ],
+   "wsd": [
+    "wsd"
+   ],
+   "wsp": [
+    "wsp"
+   ],
+   "wtls": [
+    "wtls"
+   ],
+   "wtp": [
+    "wtp"
+   ],
+   "x11": [
+    "x11"
+   ],
+   "x2ap": [
+    "x2ap"
+   ],
+   "xbox": [
+    "xbox"
+   ],
+   "xcp": [
+    "xcp"
+   ],
+   "xcsl": [
+    "xcsl"
+   ],
+   "xdmcp": [
+    "xdmcp"
+   ],
+   "xgt": [
+    "xgt"
+   ],
+   "xiaomi": [
+    "xiaomi"
+   ],
+   "xmcp": [
+    "xmcp"
+   ],
+   "xmpp": [
+    "xmpp"
+   ],
+   "xnap": [
+    "xnap"
+   ],
+   "xot": [
+    "xot"
+   ],
+   "xti": [
+    "xti"
+   ],
+   "xyplex": [
+    "xyplex"
+   ],
+   "yami": [
+    "yami"
+   ],
+   "yggdrasil": [
+    "yggdrasil"
+   ],
+   "yhoo": [
+    "yhoo"
+   ],
+   "ymsg": [
+    "ymsg"
+   ],
+   "yojimbo": [
+    "yojimbo"
+   ],
+   "z21": [
+    "z21"
+   ],
+   "z3950": [
+    "z3950"
+   ],
+   "zabbix": [
+    "zabbix"
+   ],
+   "zebra": [
+    "zebra"
+   ],
+   "zep": [
+    "ZEP2",
+    "zep"
+   ],
+   "zeromq": [
+    "zeromq"
+   ],
+   "ziop": [
+    "ziop"
+   ],
+   "zip": [
+    "zip"
+   ],
+   "zmtp": [
+    "zmtp"
+   ],
+   "zoom": [
+    "zoom"
+   ],
+   "zrtp": [
+    "zrtp"
+   ],
+   "zug": [
+    "zug"
+   ],
+   "zvt": [
+    "zvt"
+   ]
+  },
+  "unknown": {
+   "asn1": [
+    "asn1"
+   ],
+   "brotli": [
+    "brotli"
+   ],
+   "conn": [
+    "conn",
+    "conn-size"
+   ],
+   "file": [
+    "file"
+   ],
+   "gssapi": [
+    "gssapi"
+   ],
+   "ident": [
+    "ident"
+   ],
+   "login": [
+    "login"
+   ],
+   "mdns": [
+    "mdns"
+   ],
+   "mime": [
+    "mime"
+   ],
+   "ntlm": [
+    "ntlm"
+   ],
+   "pia": [
+    "pia"
+   ],
+   "redis": [
+    "redis"
+   ],
+   "stream": [
+    "stream_event"
+   ],
+   "tunnels": [
+    "tunnels"
+   ],
+   "zip": [
+    "zip"
+   ]
+  }
+ }
+}
