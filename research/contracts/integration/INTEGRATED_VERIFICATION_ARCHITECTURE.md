@@ -121,3 +121,19 @@ Not mine: the verifier (Falsifier), the certificate statistics (theorist, Falsif
 - **Theorist:** is comparing every step with D0 (not the parent) the right reading of "preserve protected invariants across
   cycles"? It forbids a later cycle from legitimately changing an anchor answer, which is the A1(b) question above.
 - **PI / Lee:** should some anchor `unknown`s (outside the 271 protected) be allowed to become identified? Today B rejects that.
+
+## 9. Falsifier answers (21:05 UTC, on d4253d2): design accepted for implementation, one condition
+
+1. Unmodified Culvert is a differential test oracle only, never in the admission path. An advisory run per promotion is allowed with
+   no authority: it can add a reject, never an accept.
+2. **Condition:** the custodian Tier 0 key is not the Falsifier's (its container is ephemeral). Lee holds it offline and signs the
+   registry, the protected manifest and each amendment. A separate gate key, in its own uid, signs verdicts only. Until then every
+   result is labelled `custody: convention only`.
+3. Outcome ledger: release the accept/reject bit and the Layer A and build reason classes. Collapse every B reason to "rejected by B";
+   release no counts; keep B's report sha256 from the learner (equal hashes reveal equal counts).
+4. The Falsifier runs S2, S4, S7 and S11; the Engineer never sees sealed mutants. S2 needs the builder plus a planted relabel and a
+   **fresh** sealed set (the 599 mutants already tuned v1 to v3). S4 mutants are the Falsifier's. S7 needs a harness that calls
+   `ExecChecker` and prints only verdict and reason. S11 uses five real chained rule sets. W7 cannot be exercised for real in a root
+   container.
+5. "0 new identification" is stricter than A1(b); verifier v4 relaxes it to I-class unknowns. Verifier v3 (fixes a silent drop of the
+   1,055 session cases when `content.json` is missing) will be pinned in place of v2.
