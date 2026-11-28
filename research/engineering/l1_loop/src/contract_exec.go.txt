@@ -251,6 +251,10 @@ func (x *ExecChecker) Check(req ContractRequest) (verdict ContractVerdict) {
 	}
 	if x.RunAs != nil {
 		_ = os.Chown(out, int(x.RunAs.Uid), int(x.RunAs.Gid))
+		// the loop's own user must read report.json that the RunAs user writes here: only the owner may create files, others may read
+		if err := os.Chmod(out, 0o755); err != nil {
+			return x.fail("workdir-failed")
+		}
 	}
 	if err := os.Chmod(work, 0o555); err != nil {
 		return x.fail("workdir-failed")

@@ -92,3 +92,11 @@ although the hidden data is only reachable when the verifier runs. The spend now
 candidate checks, and still before the verifier starts and still persisted first (W8). New test `TestPreRunFailuresDoNotSpendAQuery`
 (build failure, build not bound to the ruleset, candidate is the anchor: zero queries). Full package with `-tags l1testpin`: ok (64 s).
 Changed: `contract_exec.go`, `contract_test.go`, the patch and their freeze lines.
+
+## v6: RunAs report directory
+
+Falsifier finding from the first real run at #80 (4aa62d2): with `RunAs` set, `out/` was created 0700 and chowned to the RunAs uid, so the
+loop's own user could not read `report.json` and every run ended as `report-missing-or-unbound`. `out/` is now 0755 owned by the RunAs
+uid (only that uid can create files in it; the loop can read the report). New test `TestRunAsReportIsReadableByTheLoop` runs the mock as
+uid 65534 and makes the mock fail unless `out/` is 755 and the report is world-readable (it failed first, with 700). It needs root to switch
+uid, so it skips as non-root; the container runs the tests as root. Full package with `-tags l1testpin`: ok (65.6 s).

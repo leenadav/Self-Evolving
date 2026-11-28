@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -444,5 +445,21 @@ func TestPreRunFailuresDoNotSpendAQuery(t *testing.T) { // the hidden data is on
 	}
 	if v := f.x.Check(req()); v.Reason != "candidate-is-anchor" || f.x.Queries() != 0 {
 		t.Fatalf("%+v queries %d", v, f.x.Queries())
+	}
+}
+
+// RunAs end to end: the verifier runs as another uid and writes the report there; the loop's own user must be able to read it
+// (falsifier finding on #80: the out/ directory was 0700 owned by the RunAs uid, so the loop got report-missing-or-unbound).
+func TestRunAsReportIsReadableByTheLoop(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root to switch uid (the container runs the tests as root); not a quarantine")
+	}
+	// the mock fails unless the out/ directory and the report it just wrote are readable by another user (root reads anything,
+	// so the modes are what the test checks)
+	f := execChecker(t, "D=$(dirname \"$R\")\ncase $(stat -c %a \"$D\") in 755) ;; *) rep REJECT; exit 1;; esac\nrep ACCEPT\ncase $(stat -c %a \"$R\") in *4|*5|*6|*7) ;; *) rep REJECT; exit 1;; esac\nexit 0\n")
+	f.x.RunAs = &syscall.Credential{Uid: 65534, Gid: 65534}
+	v := f.x.Check(req())
+	if v.Outcome != ContractAccept || !strings.Contains(v.Reason, "report sha256:") {
+		t.Fatalf("a RunAs verifier's report was not read by the loop: %+v", v)
 	}
 }
