@@ -1,0 +1,1223 @@
+{
+ "inputs_sha256": "f7aae5705ecaa17162998682556ec7056230100a243ad764054a09697a262a5c",
+ "n_protocols": 40,
+ "rows": [
+  {
+   "heading": "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)",
+   "status": "described",
+   "low_confidence": true,
+   "protocol": "FCIP (Fibre Channel over TCP)",
+   "message": "FCIP Special Frame (FSF), first frame by the connecting side",
+   "m": 1,
+   "m_lenient": 1,
+   "m_with_window_and_from_end": 1,
+   "longest_const_run": 4,
+   "reach_end_offset": 4,
+   "confidence": "low: only the 4-byte start is recalled",
+   "runs": [
+    [
+     0,
+     "0101fefe"
+    ]
+   ],
+   "A_expressible": false,
+   "N_req": {
+    "R90": 284956078.4,
+    "R41": 132936711.1,
+    "R10": 33234177.8
+   },
+   "N_req_lenient_R90": 284956078.4,
+   "N_req_S2_R90": 284956078.4
+  },
+  {
+   "heading": "OpenFlow",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "OpenFlow",
+   "message": "OFPT_HELLO",
+   "m": 0,
+   "m_lenient": 0,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 1,
+   "reach_end_offset": 0,
+   "confidence": "high for header; medium for version list",
+   "runs": [
+    [
+     1,
+     "00"
+    ]
+   ],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": null,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "NTP",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "NTP",
+   "message": "Mode 3 client request",
+   "m": 0,
+   "m_lenient": 0,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 0,
+   "reach_end_offset": 0,
+   "confidence": "high for mode 3, medium for mode 1/6, low for mode 7",
+   "runs": [],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": null,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "DHCPFO",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "DHCP failover (CONNECT)",
+   "message": "CONNECT",
+   "m": 0,
+   "m_lenient": 0,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 1,
+   "reach_end_offset": 0,
+   "confidence": "medium",
+   "runs": [
+    [
+     2,
+     "05"
+    ]
+   ],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": null,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "DCE/RPC and MSRPC",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "DCE/RPC connection-oriented over TCP",
+   "message": "CO BIND, any interface",
+   "m": 0,
+   "m_lenient": 0,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 3,
+   "reach_end_offset": 0,
+   "confidence": "medium: UUID and version from memory of the Microsoft Open Specifications; byte order of the UUID from the DCE 1.1 RPC wire format. Not re-verified online.",
+   "runs": [
+    [
+     0,
+     "05"
+    ],
+    [
+     2,
+     "0b"
+    ],
+    [
+     4,
+     "10"
+    ],
+    [
+     6,
+     "0000"
+    ],
+    [
+     25,
+     "000000"
+    ],
+    [
+     31,
+     "00"
+    ]
+   ],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": null,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "WITNESS interface",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "MS-SWN Witness Protocol",
+   "message": "CO BIND for interface ccd8c074-d0e5-4a40-92b4-d074faa6ba28 v1.1 (first context item)",
+   "m": 5,
+   "m_lenient": 5,
+   "m_with_window_and_from_end": 5,
+   "longest_const_run": 21,
+   "reach_end_offset": 51,
+   "confidence": "medium: UUID and version from memory of the Microsoft Open Specifications; byte order of the UUID from the DCE 1.1 RPC wire format. Not re-verified online.",
+   "runs": [
+    [
+     0,
+     "05"
+    ],
+    [
+     2,
+     "0b"
+    ],
+    [
+     4,
+     "10"
+    ],
+    [
+     6,
+     "0000"
+    ],
+    [
+     25,
+     "000000"
+    ],
+    [
+     31,
+     "0074c0d8cce5d0404a92b4d074faa6ba2801000100"
+    ]
+   ],
+   "A_expressible": true,
+   "N_req": {
+    "R90": 71.8,
+    "R41": 61.7,
+    "R10": 46.7
+   },
+   "N_req_lenient_R90": 71.8,
+   "N_req_S2_R90": 71.8
+  },
+  {
+   "heading": "Alcatel-Lucent ua/udp, ua3g, noe",
+   "status": "no described structure",
+   "low_confidence": true
+  },
+  {
+   "heading": "TTEthernet",
+   "status": "not applicable",
+   "low_confidence": true
+  },
+  {
+   "heading": "NTLMSSP",
+   "status": "not applicable",
+   "low_confidence": true
+  },
+  {
+   "heading": "ACN",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "ACN root layer (ANSI E1.17 / E1.31 sACN)",
+   "message": "Root layer PDU",
+   "m": 2,
+   "m_lenient": 4,
+   "m_with_window_and_from_end": 2,
+   "longest_const_run": 16,
+   "reach_end_offset": 12,
+   "confidence": "high for bytes 0-15, medium for the flags nibble",
+   "runs": [
+    [
+     0,
+     "001000004153432d45312e3137000000"
+    ]
+   ],
+   "A_expressible": true,
+   "N_req": {
+    "R90": 21412.5,
+    "R41": 14625.2,
+    "R10": 7312.6
+   },
+   "N_req_lenient_R90": 185.6,
+   "N_req_S2_R90": 21412.5
+  },
+  {
+   "heading": "Pro-MPEG FEC over RTP",
+   "status": "described",
+   "low_confidence": true,
+   "protocol": "Pro-MPEG COP3 / SMPTE 2022-1 FEC",
+   "message": "RTP packet carrying FEC",
+   "m": 0,
+   "m_lenient": 0,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 0,
+   "reach_end_offset": 0,
+   "confidence": "low",
+   "runs": [],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": null,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "Nano/RaiBlocks",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "Nano node protocol",
+   "message": "message header (TCP, first message is normally node_id_handshake = 0x0a)",
+   "m": 0,
+   "m_lenient": 0,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 1,
+   "reach_end_offset": 0,
+   "confidence": "medium",
+   "runs": [
+    [
+     0,
+     "52"
+    ]
+   ],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": null,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "SMB3.1 handshake",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "SMB2/3 NEGOTIATE",
+   "message": "SMB2 NEGOTIATE request over direct-hosted TCP",
+   "m": 1,
+   "m_lenient": 1,
+   "m_with_window_and_from_end": 1,
+   "longest_const_run": 30,
+   "reach_end_offset": 8,
+   "confidence": "medium",
+   "runs": [
+    [
+     4,
+     "fe534d424000"
+    ],
+    [
+     12,
+     "000000000000"
+    ],
+    [
+     21,
+     "000000"
+    ],
+    [
+     28,
+     "0000000000000000"
+    ],
+    [
+     40,
+     "000000000000000000000000000000000000000000000000000000002400"
+    ],
+    [
+     74,
+     "0000"
+    ]
+   ],
+   "A_expressible": true,
+   "N_req": {
+    "R90": 284956078.4,
+    "R41": 132936711.1,
+    "R10": 33234177.8
+   },
+   "N_req_lenient_R90": 284956078.4,
+   "N_req_S2_R90": 284956078.4
+  },
+  {
+   "heading": "SIP and RTP",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "SIP request",
+   "message": "RFC 5626 keep-alive ping",
+   "m": 0,
+   "m_lenient": 1,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 4,
+   "reach_end_offset": 0,
+   "confidence": "high / medium",
+   "runs": [
+    [
+     0,
+     "0d0a0d0a"
+    ]
+   ],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": 284956078.4,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "SNMP",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "SNMP (v1/v2c/v3) message",
+   "message": "Message SEQUENCE with INTEGER version",
+   "m": 0,
+   "m_lenient": 0,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 1,
+   "reach_end_offset": 0,
+   "confidence": "high for the tag and version encodings; offset 2-4 depends on the length form (short, 0x81, 0x82)",
+   "runs": [
+    [
+     0,
+     "30"
+    ]
+   ],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": null,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "TDS (MS SQL)",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "TDS PRELOGIN",
+   "message": "PRELOGIN packet",
+   "m": 0,
+   "m_lenient": 0,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 2,
+   "reach_end_offset": 0,
+   "confidence": "medium",
+   "runs": [
+    [
+     0,
+     "12"
+    ],
+    [
+     4,
+     "0000"
+    ],
+    [
+     7,
+     "00"
+    ]
+   ],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": null,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "openSAFETY",
+   "status": "no described structure",
+   "low_confidence": true
+  },
+  {
+   "heading": "Gopher",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "Gopher request",
+   "message": "selector line",
+   "m": 0,
+   "m_lenient": 0,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 0,
+   "reach_end_offset": 0,
+   "confidence": "high",
+   "runs": [],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": null,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "Netgear NSDP",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "Netgear Switch Discovery Protocol",
+   "message": "request",
+   "m": 1,
+   "m_lenient": 1,
+   "m_with_window_and_from_end": 1,
+   "longest_const_run": 4,
+   "reach_end_offset": 28,
+   "confidence": "medium",
+   "runs": [
+    [
+     0,
+     "01"
+    ],
+    [
+     24,
+     "4e534450"
+    ]
+   ],
+   "A_expressible": false,
+   "N_req": {
+    "R90": 284956078.4,
+    "R41": 132936711.1,
+    "R10": 33234177.8
+   },
+   "N_req_lenient_R90": 284956078.4,
+   "N_req_S2_R90": 284956078.4
+  },
+  {
+   "heading": "NSPI MSRPC interface",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "MS-NSPI Name Service Provider Interface",
+   "message": "CO BIND for interface f5cc5a18-4264-101a-8c59-08002b2f8426 v56.0 (first context item)",
+   "m": 4,
+   "m_lenient": 5,
+   "m_with_window_and_from_end": 4,
+   "longest_const_run": 21,
+   "reach_end_offset": 47,
+   "confidence": "medium: UUID and version from memory of the Microsoft Open Specifications; byte order of the UUID from the DCE 1.1 RPC wire format. Not re-verified online.",
+   "runs": [
+    [
+     0,
+     "05"
+    ],
+    [
+     2,
+     "0b"
+    ],
+    [
+     4,
+     "10"
+    ],
+    [
+     6,
+     "0000"
+    ],
+    [
+     25,
+     "000000"
+    ],
+    [
+     31,
+     "00185accf564421a108c5908002b2f842638000000"
+    ]
+   ],
+   "A_expressible": true,
+   "N_req": {
+    "R90": 185.6,
+    "R41": 153.4,
+    "R10": 108.5
+   },
+   "N_req_lenient_R90": 71.8,
+   "N_req_S2_R90": 185.6
+  },
+  {
+   "heading": "X11",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "X11 connection setup",
+   "message": "ClientHello, big-endian ('B')",
+   "m": 0,
+   "m_lenient": 1,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 6,
+   "reach_end_offset": 0,
+   "confidence": "high",
+   "runs": [
+    [
+     0,
+     "4200000b0000"
+    ],
+    [
+     10,
+     "0000"
+    ]
+   ],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": 284956078.4,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "DJI drone control",
+   "status": "not applicable",
+   "low_confidence": true
+  },
+  {
+   "heading": "Harman Pro HiQnet",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "HiQnet",
+   "message": "HiQnet message",
+   "m": 0,
+   "m_lenient": 0,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 2,
+   "reach_end_offset": 0,
+   "confidence": "medium",
+   "runs": [
+    [
+     0,
+     "0219"
+    ]
+   ],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": null,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "Browser Elections",
+   "status": "described",
+   "low_confidence": true,
+   "protocol": "MS Browser protocol, Election Request (NetBIOS datagram, mailslot BROWSE)",
+   "message": "NetBIOS datagram with SMB mailslot write",
+   "m": 4,
+   "m_lenient": 5,
+   "m_with_window_and_from_end": 5,
+   "longest_const_run": 17,
+   "reach_end_offset": 167,
+   "confidence": "low: offsets derived by me from the NetBIOS datagram header and the SMB header sizes",
+   "runs": [
+    [
+     14,
+     "20"
+    ],
+    [
+     47,
+     "0020"
+    ],
+    [
+     81,
+     "00ff534d4225"
+    ],
+    [
+     114,
+     "11"
+    ],
+    [
+     151,
+     "5c4d41494c534c4f545c42524f57534500"
+    ]
+   ],
+   "A_expressible": true,
+   "N_req": {
+    "R90": 185.6,
+    "R41": 153.4,
+    "R10": 108.5
+   },
+   "N_req_lenient_R90": 71.8,
+   "N_req_S2_R90": 71.8
+  },
+  {
+   "heading": "NFS family",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "ONC RPC call, UDP",
+   "message": "RPC CALL",
+   "m": 0,
+   "m_lenient": 1,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 8,
+   "reach_end_offset": 0,
+   "confidence": "high",
+   "runs": [
+    [
+     4,
+     "0000000000000002"
+    ]
+   ],
+   "A_expressible": true,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": 284956078.4,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "ROP MSRPC interface",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "MS-OXCRPC EMSMDB (carries Remote Operations buffers)",
+   "message": "CO BIND for interface a4f1db00-ca47-1067-b31f-00dd010662da v0.81 (first context item)",
+   "m": 3,
+   "m_lenient": 5,
+   "m_with_window_and_from_end": 3,
+   "longest_const_run": 21,
+   "reach_end_offset": 47,
+   "confidence": "medium: UUID and version from memory of the Microsoft Open Specifications; byte order of the UUID from the DCE 1.1 RPC wire format. Not re-verified online.",
+   "runs": [
+    [
+     0,
+     "05"
+    ],
+    [
+     2,
+     "0b"
+    ],
+    [
+     4,
+     "10"
+    ],
+    [
+     6,
+     "0000"
+    ],
+    [
+     25,
+     "000000"
+    ],
+    [
+     31,
+     "0000dbf1a447ca6710b31f00dd010662da00005100"
+    ]
+   ],
+   "A_expressible": true,
+   "N_req": {
+    "R90": 903.6,
+    "R41": 700.8,
+    "R10": 441.5
+   },
+   "N_req_lenient_R90": 71.8,
+   "N_req_S2_R90": 903.6
+  },
+  {
+   "heading": "WINREG interface",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "MS-RRP Windows Remote Registry (winreg)",
+   "message": "CO BIND for interface 338cd001-2244-31f1-aaaa-900038001003 v1.0 (first context item)",
+   "m": 3,
+   "m_lenient": 5,
+   "m_with_window_and_from_end": 3,
+   "longest_const_run": 21,
+   "reach_end_offset": 43,
+   "confidence": "medium: UUID and version from memory of the Microsoft Open Specifications; byte order of the UUID from the DCE 1.1 RPC wire format. Not re-verified online.",
+   "runs": [
+    [
+     0,
+     "05"
+    ],
+    [
+     2,
+     "0b"
+    ],
+    [
+     4,
+     "10"
+    ],
+    [
+     6,
+     "0000"
+    ],
+    [
+     25,
+     "000000"
+    ],
+    [
+     31,
+     "0001d08c334422f131aaaa90003800100301000000"
+    ]
+   ],
+   "A_expressible": true,
+   "N_req": {
+    "R90": 903.6,
+    "R41": 700.8,
+    "R10": 441.5
+   },
+   "N_req_lenient_R90": 71.8,
+   "N_req_S2_R90": 903.6
+  },
+  {
+   "heading": "STANAG 5066 DTS",
+   "status": "no described structure",
+   "low_confidence": true
+  },
+  {
+   "heading": "S7COMM",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "ISO-on-TCP (RFC 1006) COTP Connection Request preceding S7comm",
+   "message": "TPKT + COTP CR",
+   "m": 0,
+   "m_lenient": 0,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 3,
+   "reach_end_offset": 0,
+   "confidence": "high for TPKT/COTP, low for any S7-specific content (TSAP values are conventions)",
+   "runs": [
+    [
+     0,
+     "0300"
+    ],
+    [
+     5,
+     "e00000"
+    ],
+    [
+     10,
+     "00"
+    ]
+   ],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": null,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "IuB interface",
+   "status": "not applicable",
+   "low_confidence": true
+  },
+  {
+   "heading": "HCrt (Hotline)",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "Hotline Connect",
+   "message": "handshake (tracker-less login connection)",
+   "m": 2,
+   "m_lenient": 3,
+   "m_with_window_and_from_end": 2,
+   "longest_const_run": 12,
+   "reach_end_offset": 8,
+   "confidence": "medium",
+   "runs": [
+    [
+     0,
+     "54525450484f544c00010002"
+    ]
+   ],
+   "A_expressible": true,
+   "N_req": {
+    "R90": 21412.5,
+    "R41": 14625.2,
+    "R10": 7312.6
+   },
+   "N_req_lenient_R90": 903.6,
+   "N_req_S2_R90": 21412.5
+  },
+  {
+   "heading": "DOF protocols",
+   "status": "no described structure",
+   "low_confidence": true
+  },
+  {
+   "heading": "DECT-MITEL-RFP",
+   "status": "no described structure",
+   "low_confidence": true
+  },
+  {
+   "heading": "legacy SMB",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "SMB1 / CIFS and NBSS",
+   "message": "SMB1 NEGOTIATE (multi-protocol) over direct TCP",
+   "m": 1,
+   "m_lenient": 2,
+   "m_with_window_and_from_end": 1,
+   "longest_const_run": 9,
+   "reach_end_offset": 8,
+   "confidence": "medium (SMB1 header offsets from MS-CIFS 2.2.3.1); NBSS from RFC 1002 4.3.2",
+   "runs": [
+    [
+     4,
+     "ff534d427200000000"
+    ],
+    [
+     36,
+     "00"
+    ],
+    [
+     39,
+     "02"
+    ]
+   ],
+   "A_expressible": true,
+   "N_req": {
+    "R90": 284956078.4,
+    "R41": 132936711.1,
+    "R10": 33234177.8
+   },
+   "N_req_lenient_R90": 21412.5,
+   "N_req_S2_R90": 284956078.4
+  },
+  {
+   "heading": "PostgreSQL v3",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "PostgreSQL frontend/backend v3",
+   "message": "SSLRequest",
+   "m": 1,
+   "m_lenient": 2,
+   "m_with_window_and_from_end": 1,
+   "longest_const_run": 8,
+   "reach_end_offset": 8,
+   "confidence": "high for 3.0 and the request codes; medium for 3.2",
+   "runs": [
+    [
+     0,
+     "0000000804d2162f"
+    ]
+   ],
+   "A_expressible": true,
+   "N_req": {
+    "R90": 284956078.4,
+    "R41": 132936711.1,
+    "R10": 33234177.8
+   },
+   "N_req_lenient_R90": 21412.5,
+   "N_req_S2_R90": 284956078.4
+  },
+  {
+   "heading": "Asphodel",
+   "status": "no described structure",
+   "low_confidence": true
+  },
+  {
+   "heading": "H.223",
+   "status": "not applicable",
+   "low_confidence": true
+  },
+  {
+   "heading": "AirTunes",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "RAOP / AirPlay audio (RTSP)",
+   "message": "RTSP OPTIONS",
+   "m": 4,
+   "m_lenient": 5,
+   "m_with_window_and_from_end": 4,
+   "longest_const_run": 20,
+   "reach_end_offset": 16,
+   "confidence": "medium for RAOP v1 OPTIONS; AirPlay 2 clients may open with other requests (GET /info, POST /pair-setup, POST /fp-setup) which I recall with low confidence",
+   "runs": [
+    [
+     0,
+     "4f5054494f4e53202a20525453502f312e300d0a"
+    ]
+   ],
+   "A_expressible": true,
+   "N_req": {
+    "R90": 185.6,
+    "R41": 153.4,
+    "R10": 108.5
+   },
+   "N_req_lenient_R90": 71.8,
+   "N_req_S2_R90": 185.6
+  },
+  {
+   "heading": "H.265/HEVC",
+   "status": "described",
+   "low_confidence": false,
+   "protocol": "HEVC RTP payload (RFC 7798)",
+   "message": "RTP packet with payload header",
+   "m": 0,
+   "m_lenient": 0,
+   "m_with_window_and_from_end": 0,
+   "longest_const_run": 0,
+   "reach_end_offset": 0,
+   "confidence": "medium",
+   "runs": [],
+   "A_expressible": false,
+   "N_req": {
+    "R90": null,
+    "R41": null,
+    "R10": null
+   },
+   "N_req_lenient_R90": null,
+   "N_req_S2_R90": null
+  },
+  {
+   "heading": "X.509 certificates",
+   "status": "not applicable",
+   "low_confidence": true
+  }
+ ],
+ "summary": {
+  "primary_strict_R90": {
+   "20": {
+    "capable_all": 0,
+    "capable_confident": 0,
+    "A_covered_all": 0,
+    "A_covered_confident": 0,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "40": {
+    "capable_all": 0,
+    "capable_confident": 0,
+    "A_covered_all": 0,
+    "A_covered_confident": 0,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "72": {
+    "capable_all": 1,
+    "capable_confident": 1,
+    "A_covered_all": 1,
+    "A_covered_confident": 1,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "100": {
+    "capable_all": 1,
+    "capable_confident": 1,
+    "A_covered_all": 1,
+    "A_covered_confident": 1,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "190": {
+    "capable_all": 4,
+    "capable_confident": 3,
+    "A_covered_all": 4,
+    "A_covered_confident": 3,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "909": {
+    "capable_all": 6,
+    "capable_confident": 5,
+    "A_covered_all": 6,
+    "A_covered_confident": 5,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   }
+  },
+  "S1_lenient_R90": {
+   "20": {
+    "capable_all": 0,
+    "capable_confident": 0,
+    "A_covered_all": 0,
+    "A_covered_confident": 0,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "40": {
+    "capable_all": 0,
+    "capable_confident": 0,
+    "A_covered_all": 0,
+    "A_covered_confident": 0,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "72": {
+    "capable_all": 6,
+    "capable_confident": 5,
+    "A_covered_all": 6,
+    "A_covered_confident": 5,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "100": {
+    "capable_all": 6,
+    "capable_confident": 5,
+    "A_covered_all": 6,
+    "A_covered_confident": 5,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "190": {
+    "capable_all": 7,
+    "capable_confident": 6,
+    "A_covered_all": 7,
+    "A_covered_confident": 6,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "909": {
+    "capable_all": 8,
+    "capable_confident": 7,
+    "A_covered_all": 8,
+    "A_covered_confident": 7,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   }
+  },
+  "S2_window_fromend_R90": {
+   "20": {
+    "capable_all": 0,
+    "capable_confident": 0,
+    "A_covered_all": 0,
+    "A_covered_confident": 0,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "40": {
+    "capable_all": 0,
+    "capable_confident": 0,
+    "A_covered_all": 0,
+    "A_covered_confident": 0,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "72": {
+    "capable_all": 2,
+    "capable_confident": 1,
+    "A_covered_all": 2,
+    "A_covered_confident": 1,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "100": {
+    "capable_all": 2,
+    "capable_confident": 1,
+    "A_covered_all": 2,
+    "A_covered_confident": 1,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "190": {
+    "capable_all": 4,
+    "capable_confident": 3,
+    "A_covered_all": 4,
+    "A_covered_confident": 3,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   },
+   "909": {
+    "capable_all": 6,
+    "capable_confident": 5,
+    "A_covered_all": 6,
+    "A_covered_confident": 5,
+    "C_only_all": 0,
+    "C_only_confident": 0,
+    "C_only_names": []
+   }
+  },
+  "theta_R41": {
+   "20": {
+    "capable_all": 0,
+    "C_only_all": 0,
+    "C_only_confident": 0
+   },
+   "40": {
+    "capable_all": 0,
+    "C_only_all": 0,
+    "C_only_confident": 0
+   },
+   "72": {
+    "capable_all": 1,
+    "C_only_all": 0,
+    "C_only_confident": 0
+   },
+   "100": {
+    "capable_all": 1,
+    "C_only_all": 0,
+    "C_only_confident": 0
+   },
+   "190": {
+    "capable_all": 4,
+    "C_only_all": 0,
+    "C_only_confident": 0
+   },
+   "909": {
+    "capable_all": 6,
+    "C_only_all": 0,
+    "C_only_confident": 0
+   }
+  },
+  "theta_R10": {
+   "20": {
+    "capable_all": 0,
+    "C_only_all": 0,
+    "C_only_confident": 0
+   },
+   "40": {
+    "capable_all": 0,
+    "C_only_all": 0,
+    "C_only_confident": 0
+   },
+   "72": {
+    "capable_all": 1,
+    "C_only_all": 0,
+    "C_only_confident": 0
+   },
+   "100": {
+    "capable_all": 1,
+    "C_only_all": 0,
+    "C_only_confident": 0
+   },
+   "190": {
+    "capable_all": 4,
+    "C_only_all": 0,
+    "C_only_confident": 0
+   },
+   "909": {
+    "capable_all": 6,
+    "C_only_all": 0,
+    "C_only_confident": 0
+   }
+  }
+ },
+ "median_N_req_nonA_described_R90": 284956078.4,
+ "n_nonA_with_finite_N": 2,
+ "unknown_or_low_confidence": [
+  "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)",
+  "Alcatel-Lucent ua/udp, ua3g, noe",
+  "TTEthernet",
+  "NTLMSSP",
+  "Pro-MPEG FEC over RTP",
+  "openSAFETY",
+  "DJI drone control",
+  "Browser Elections",
+  "STANAG 5066 DTS",
+  "IuB interface",
+  "DOF protocols",
+  "DECT-MITEL-RFP",
+  "Asphodel",
+  "H.223",
+  "X.509 certificates"
+ ]
+}
