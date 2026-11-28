@@ -15,3 +15,46 @@ Pre-registered in `F8_PREREGISTRATION.md` (committed before the run). Script `f8
 **Limits.** C4 certificate check covers W <= 24 only; numbers for W > 24 are descriptive veto evidence. Fixtures are mutations of few seeds. No claim for any real traffic: that is D's role.
 
 **Process note.** While running this I found that `learner5._len_choice` inherited the module default `SET_RULE = "v1"` of `transferx/learner.py` instead of v2c. I fixed it (the v2c cost model is forced inside the LEN decision) and re-ran Stage B (PC1/PC2/scratch arms), the headroom analysis and this sweep: every number in `STAGE_B_RESULT.md` and `HEADROOM_ANALYSIS.md` is unchanged (max difference 0.0).
+
+## Effective-window table (`effective_window.py`, `results/effective_window.md`)
+The template is only as long as min(W, shortest training sample), and only identical positions can become constants. At n = 4 the effective window is therefore set by message length, not by W, beyond a few hundred bytes, and the number of identical positions is what the certificate can use.
+
+| family | messages | median length | shortest | W | byte share inside W | template length at n=4 (mean, = min(W, shortest sample)) | identical positions at n=4 (mean) |
+|---|---|---|---|---|---|---|---|
+| giop | 11 | 29 | 20 | 24 | 0.66 | 21.8 | 15.3 |
+| giop | 11 | 29 | 20 | 96 | 1.00 | 23.1 | 15.3 |
+| giop | 11 | 29 | 20 | 192 | 1.00 | 23.1 | 15.3 |
+| giop | 11 | 29 | 20 | 512 | 1.00 | 23.1 | 15.3 |
+| giop | 11 | 29 | 20 | 2000 | 1.00 | 23.1 | 15.3 |
+| kerberos | 25 | 107 | 94 | 24 | 0.18 | 24.0 | 4.2 |
+| kerberos | 25 | 107 | 94 | 96 | 0.73 | 95.9 | 5.2 |
+| kerberos | 25 | 107 | 94 | 192 | 1.00 | 106.5 | 5.2 |
+| kerberos | 25 | 107 | 94 | 512 | 1.00 | 106.5 | 5.2 |
+| kerberos | 25 | 107 | 94 | 2000 | 1.00 | 106.5 | 5.2 |
+| ldap | 64 | 60 | 14 | 24 | 0.16 | 21.0 | 4.5 |
+| ldap | 64 | 60 | 14 | 96 | 0.42 | 33.0 | 4.8 |
+| ldap | 64 | 60 | 14 | 192 | 0.53 | 33.4 | 4.8 |
+| ldap | 64 | 60 | 14 | 512 | 0.61 | 33.4 | 4.8 |
+| ldap | 64 | 60 | 14 | 2000 | 0.77 | 33.4 | 4.8 |
+| onc-rpc | 11 | 44 | 24 | 24 | 0.53 | 24.0 | 13.6 |
+| onc-rpc | 11 | 44 | 24 | 96 | 1.00 | 28.2 | 16.5 |
+| onc-rpc | 11 | 44 | 24 | 192 | 1.00 | 28.2 | 16.5 |
+| onc-rpc | 11 | 44 | 24 | 512 | 1.00 | 28.2 | 16.5 |
+| onc-rpc | 11 | 44 | 24 | 2000 | 1.00 | 28.2 | 16.5 |
+| rdp | 15 | 19 | 19 | 24 | 0.63 | 19.0 | 10.8 |
+| rdp | 15 | 19 | 19 | 96 | 1.00 | 19.0 | 10.8 |
+| rdp | 15 | 19 | 19 | 192 | 1.00 | 19.0 | 10.8 |
+| rdp | 15 | 19 | 19 | 512 | 1.00 | 19.0 | 10.8 |
+| rdp | 15 | 19 | 19 | 2000 | 1.00 | 19.0 | 10.8 |
+| smb1 | 31 | 159 | 41 | 24 | 0.15 | 24.0 | 22.6 |
+| smb1 | 31 | 159 | 41 | 96 | 0.56 | 87.8 | 53.9 |
+| smb1 | 31 | 159 | 41 | 192 | 0.88 | 99.5 | 60.9 |
+| smb1 | 31 | 159 | 41 | 512 | 1.00 | 99.5 | 60.9 |
+| smb1 | 31 | 159 | 41 | 2000 | 1.00 | 99.5 | 60.9 |
+| smb2 | 58 | 200 | 108 | 24 | 0.12 | 24.0 | 21.2 |
+| smb2 | 58 | 200 | 108 | 96 | 0.47 | 96.0 | 72.0 |
+| smb2 | 58 | 200 | 108 | 192 | 0.83 | 132.1 | 90.1 |
+| smb2 | 58 | 200 | 108 | 512 | 1.00 | 132.1 | 90.1 |
+| smb2 | 58 | 200 | 108 | 2000 | 1.00 | 132.1 | 90.1 |
+
+Reading: kerberos has 4.2 identical positions at W = 24 and 5.2 at any larger W (median length 107, template 106 bytes): the extra bytes are almost all variable, which is why abstention does not move. ldap's shortest message is 14 bytes, so its template stops at about 33 bytes at n = 4 whatever W; 4.5 to 4.8 identical positions. giop, rdp and onc-rpc are already fully covered at W = 96 (median length 29, 19 and 44). Only smb1 and smb2 gain many identical positions (21 to 90), and for them the oracle already reaches the ceiling at W = 24. F-13 (falsifier) rules the veto binding: F8 is a no-go and D is not run for transfer.
