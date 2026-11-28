@@ -1,0 +1,714 @@
+{
+ "cases": 7474,
+ "vs_R_base": {
+  "M_match_zeros": {
+   "examples": {
+    "datagram|observation": [
+     "datagram/kerberos-35-unknown-tag/whole",
+     "datagram/kerberos-35-unknown-tag/half",
+     "datagram/002-dhcp_4/half"
+    ],
+    "datagram|observation.status": [
+     "datagram/kerberos-35-unknown-tag/whole",
+     "datagram/kerberos-35-unknown-tag/half",
+     "datagram/002-dhcp_4/half"
+    ],
+    "session|records.signature_set_field(added)": [
+     "session/000-mqtt/plain",
+     "session/000-mqtt/split",
+     "session/000-mqtt/reordered"
+    ],
+    "unknown-path|events": [
+     "stream/007-memcached_binary/half",
+     "stream/046-tns/mutated",
+     "stream/047-tns/mutated"
+    ],
+    "unknown-path|final": [
+     "stream/007-memcached_binary/half",
+     "stream/046-tns/mutated",
+     "stream/047-tns/mutated"
+    ],
+    "unknown-path|final.status": [
+     "stream/007-memcached_binary/half",
+     "stream/046-tns/mutated",
+     "stream/047-tns/mutated"
+    ],
+    "unknown-path|metrics.bytes_inspected": [
+     "stream/011-bgp_4/mutated",
+     "stream/024-dcerpc_5.0/mutated",
+     "stream/041-kafka/mutated"
+    ],
+    "unknown-path|metrics.parser_calls": [
+     "stream/002-stun/mutated",
+     "stream/005-rfb/mutated",
+     "stream/011-bgp_4/mutated"
+    ],
+    "unknown-path|metrics.signature_candidates": [
+     "stream/002-stun/mutated",
+     "stream/004-postgresql/half",
+     "stream/005-rfb/half"
+    ],
+    "unknown-path|metrics.updates": [
+     "stream/tls-17-not-handshake/bytes",
+     "stream/tls-17-not-handshake/sevens",
+     "stream/framed-07-postgresql-bad-version/bytes"
+    ]
+   },
+   "tally": {
+    "datagram|identical": 1061,
+    "datagram|observation": 61,
+    "datagram|observation.status": 61,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 934,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4218,
+    "dispatched|total": 4218,
+    "session|records.signature_set_field(added)": 1055,
+    "session|total": 1055,
+    "unknown-path|events": 37,
+    "unknown-path|final": 37,
+    "unknown-path|final.status": 37,
+    "unknown-path|metrics.bytes_inspected": 51,
+    "unknown-path|metrics.parser_calls": 77,
+    "unknown-path|metrics.signature_candidates": 145,
+    "unknown-path|metrics.updates": 30,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "R_ret": {
+   "examples": {},
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 934,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4218,
+    "dispatched|total": 4218,
+    "session|identical": 1055,
+    "session|total": 1055,
+    "unknown-path|identical": 145,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "S0_empty": {
+   "examples": {},
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 934,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4218,
+    "dispatched|total": 4218,
+    "session|identical": 1055,
+    "session|total": 1055,
+    "unknown-path|identical": 145,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "S1all_never_both": {
+   "examples": {
+    "dispatched(hint)|metrics.signature_candidates": [
+     "stream/hint-dns/positive",
+     "stream/hint-dns/positive-bytes",
+     "stream/hint-http2/positive"
+    ],
+    "dispatched|metrics.signature_candidates": [
+     "stream/001-dns/whole",
+     "stream/001-dns/whole-fin",
+     "stream/001-dns/bytes"
+    ],
+    "session|records.signature_set_field(added)": [
+     "session/000-mqtt/plain",
+     "session/000-mqtt/split",
+     "session/000-mqtt/reordered"
+    ],
+    "unknown-path|metrics.bytes_inspected": [
+     "stream/011-bgp_4/mutated",
+     "stream/024-dcerpc_5.0/mutated",
+     "stream/041-kafka/mutated"
+    ],
+    "unknown-path|metrics.parser_calls": [
+     "stream/002-stun/mutated",
+     "stream/005-rfb/mutated",
+     "stream/011-bgp_4/mutated"
+    ],
+    "unknown-path|metrics.signature_candidates": [
+     "stream/002-stun/mutated",
+     "stream/004-postgresql/half",
+     "stream/005-rfb/half"
+    ],
+    "unknown-path|metrics.updates": [
+     "stream/tls-17-not-handshake/bytes",
+     "stream/tls-17-not-handshake/sevens",
+     "stream/framed-07-postgresql-bad-version/bytes"
+    ]
+   },
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 925,
+    "dispatched(hint)|metrics.signature_candidates": 9,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4050,
+    "dispatched|metrics.signature_candidates": 168,
+    "dispatched|total": 4218,
+    "session|records.signature_set_field(added)": 1055,
+    "session|total": 1055,
+    "unknown-path|metrics.bytes_inspected": 53,
+    "unknown-path|metrics.parser_calls": 77,
+    "unknown-path|metrics.signature_candidates": 145,
+    "unknown-path|metrics.updates": 32,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "S1f_never_family": {
+   "examples": {
+    "dispatched(hint)|metrics.signature_candidates": [
+     "stream/hint-dns/positive",
+     "stream/hint-dns/positive-bytes",
+     "stream/hint-http2/positive"
+    ],
+    "dispatched|metrics.signature_candidates": [
+     "stream/001-dns/whole",
+     "stream/001-dns/whole-fin",
+     "stream/001-dns/bytes"
+    ],
+    "session|records.signature_set_field(added)": [
+     "session/000-mqtt/plain",
+     "session/000-mqtt/split",
+     "session/000-mqtt/reordered"
+    ]
+   },
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 925,
+    "dispatched(hint)|metrics.signature_candidates": 9,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4050,
+    "dispatched|metrics.signature_candidates": 168,
+    "dispatched|total": 4218,
+    "session|records.signature_set_field(added)": 1055,
+    "session|total": 1055,
+    "unknown-path|identical": 145,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "S1u_never_unknown": {
+   "examples": {
+    "session|records.signature_set_field(added)": [
+     "session/000-mqtt/plain",
+     "session/000-mqtt/split",
+     "session/000-mqtt/reordered"
+    ],
+    "unknown-path|metrics.bytes_inspected": [
+     "stream/011-bgp_4/mutated",
+     "stream/024-dcerpc_5.0/mutated",
+     "stream/041-kafka/mutated"
+    ],
+    "unknown-path|metrics.parser_calls": [
+     "stream/002-stun/mutated",
+     "stream/005-rfb/mutated",
+     "stream/011-bgp_4/mutated"
+    ],
+    "unknown-path|metrics.signature_candidates": [
+     "stream/002-stun/mutated",
+     "stream/004-postgresql/half",
+     "stream/005-rfb/half"
+    ],
+    "unknown-path|metrics.updates": [
+     "stream/tls-17-not-handshake/bytes",
+     "stream/tls-17-not-handshake/sevens",
+     "stream/framed-07-postgresql-bad-version/bytes"
+    ]
+   },
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 934,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4218,
+    "dispatched|total": 4218,
+    "session|records.signature_set_field(added)": 1055,
+    "session|total": 1055,
+    "unknown-path|metrics.bytes_inspected": 53,
+    "unknown-path|metrics.parser_calls": 77,
+    "unknown-path|metrics.signature_candidates": 145,
+    "unknown-path|metrics.updates": 32,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "S2_heavy_abcdefg": {
+   "examples": {
+    "session|records.signature_set_field(added)": [
+     "session/000-mqtt/plain",
+     "session/000-mqtt/split",
+     "session/000-mqtt/reordered"
+    ],
+    "unknown-path|metrics.bytes_inspected": [
+     "stream/011-bgp_4/mutated",
+     "stream/024-dcerpc_5.0/mutated",
+     "stream/041-kafka/mutated"
+    ],
+    "unknown-path|metrics.parser_calls": [
+     "stream/002-stun/mutated",
+     "stream/005-rfb/mutated",
+     "stream/011-bgp_4/mutated"
+    ],
+    "unknown-path|metrics.signature_candidates": [
+     "stream/002-stun/mutated",
+     "stream/004-postgresql/half",
+     "stream/005-rfb/half"
+    ],
+    "unknown-path|metrics.updates": [
+     "stream/tls-17-not-handshake/bytes",
+     "stream/tls-17-not-handshake/sevens",
+     "stream/framed-07-postgresql-bad-version/bytes"
+    ]
+   },
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 934,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4218,
+    "dispatched|total": 4218,
+    "session|records.signature_set_field(added)": 1055,
+    "session|total": 1055,
+    "unknown-path|metrics.bytes_inspected": 53,
+    "unknown-path|metrics.parser_calls": 77,
+    "unknown-path|metrics.signature_candidates": 145,
+    "unknown-path|metrics.updates": 32,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "S2z_heavy_zeros": {
+   "examples": {
+    "session|records.signature_set_field(added)": [
+     "session/000-mqtt/plain",
+     "session/000-mqtt/split",
+     "session/000-mqtt/reordered"
+    ],
+    "unknown-path|events": [
+     "stream/database-11-tns-connect-version/bytes",
+     "stream/messaging-57-diameter-command/bytes"
+    ],
+    "unknown-path|final": [
+     "stream/database-11-tns-connect-version/bytes",
+     "stream/messaging-57-diameter-command/bytes"
+    ],
+    "unknown-path|final.status": [
+     "stream/database-11-tns-connect-version/bytes",
+     "stream/messaging-57-diameter-command/bytes"
+    ],
+    "unknown-path|metrics.bytes_inspected": [
+     "stream/011-bgp_4/mutated",
+     "stream/024-dcerpc_5.0/mutated",
+     "stream/041-kafka/mutated"
+    ],
+    "unknown-path|metrics.parser_calls": [
+     "stream/002-stun/mutated",
+     "stream/005-rfb/mutated",
+     "stream/011-bgp_4/mutated"
+    ],
+    "unknown-path|metrics.signature_candidates": [
+     "stream/002-stun/mutated",
+     "stream/004-postgresql/half",
+     "stream/005-rfb/half"
+    ],
+    "unknown-path|metrics.updates": [
+     "stream/tls-17-not-handshake/bytes",
+     "stream/tls-17-not-handshake/sevens",
+     "stream/framed-07-postgresql-bad-version/bytes"
+    ]
+   },
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 934,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4218,
+    "dispatched|total": 4218,
+    "session|records.signature_set_field(added)": 1055,
+    "session|total": 1055,
+    "unknown-path|events": 2,
+    "unknown-path|final": 2,
+    "unknown-path|final.status": 2,
+    "unknown-path|metrics.bytes_inspected": 53,
+    "unknown-path|metrics.parser_calls": 77,
+    "unknown-path|metrics.signature_candidates": 145,
+    "unknown-path|metrics.updates": 32,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  }
+ },
+ "vs_R_ret": {
+  "M_match_zeros": {
+   "examples": {
+    "datagram|observation": [
+     "datagram/kerberos-35-unknown-tag/whole",
+     "datagram/kerberos-35-unknown-tag/half",
+     "datagram/002-dhcp_4/half"
+    ],
+    "datagram|observation.status": [
+     "datagram/kerberos-35-unknown-tag/whole",
+     "datagram/kerberos-35-unknown-tag/half",
+     "datagram/002-dhcp_4/half"
+    ],
+    "session|records.signature_set_field(added)": [
+     "session/000-mqtt/plain",
+     "session/000-mqtt/split",
+     "session/000-mqtt/reordered"
+    ],
+    "unknown-path|events": [
+     "stream/007-memcached_binary/half",
+     "stream/046-tns/mutated",
+     "stream/047-tns/mutated"
+    ],
+    "unknown-path|final": [
+     "stream/007-memcached_binary/half",
+     "stream/046-tns/mutated",
+     "stream/047-tns/mutated"
+    ],
+    "unknown-path|final.status": [
+     "stream/007-memcached_binary/half",
+     "stream/046-tns/mutated",
+     "stream/047-tns/mutated"
+    ],
+    "unknown-path|metrics.bytes_inspected": [
+     "stream/011-bgp_4/mutated",
+     "stream/024-dcerpc_5.0/mutated",
+     "stream/041-kafka/mutated"
+    ],
+    "unknown-path|metrics.parser_calls": [
+     "stream/002-stun/mutated",
+     "stream/005-rfb/mutated",
+     "stream/011-bgp_4/mutated"
+    ],
+    "unknown-path|metrics.signature_candidates": [
+     "stream/002-stun/mutated",
+     "stream/004-postgresql/half",
+     "stream/005-rfb/half"
+    ],
+    "unknown-path|metrics.updates": [
+     "stream/tls-17-not-handshake/bytes",
+     "stream/tls-17-not-handshake/sevens",
+     "stream/framed-07-postgresql-bad-version/bytes"
+    ]
+   },
+   "tally": {
+    "datagram|identical": 1061,
+    "datagram|observation": 61,
+    "datagram|observation.status": 61,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 934,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4218,
+    "dispatched|total": 4218,
+    "session|records.signature_set_field(added)": 1055,
+    "session|total": 1055,
+    "unknown-path|events": 37,
+    "unknown-path|final": 37,
+    "unknown-path|final.status": 37,
+    "unknown-path|metrics.bytes_inspected": 51,
+    "unknown-path|metrics.parser_calls": 77,
+    "unknown-path|metrics.signature_candidates": 145,
+    "unknown-path|metrics.updates": 30,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "R_base": {
+   "examples": {},
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 934,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4218,
+    "dispatched|total": 4218,
+    "session|identical": 1055,
+    "session|total": 1055,
+    "unknown-path|identical": 145,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "S0_empty": {
+   "examples": {},
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 934,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4218,
+    "dispatched|total": 4218,
+    "session|identical": 1055,
+    "session|total": 1055,
+    "unknown-path|identical": 145,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "S1all_never_both": {
+   "examples": {
+    "dispatched(hint)|metrics.signature_candidates": [
+     "stream/hint-dns/positive",
+     "stream/hint-dns/positive-bytes",
+     "stream/hint-http2/positive"
+    ],
+    "dispatched|metrics.signature_candidates": [
+     "stream/001-dns/whole",
+     "stream/001-dns/whole-fin",
+     "stream/001-dns/bytes"
+    ],
+    "session|records.signature_set_field(added)": [
+     "session/000-mqtt/plain",
+     "session/000-mqtt/split",
+     "session/000-mqtt/reordered"
+    ],
+    "unknown-path|metrics.bytes_inspected": [
+     "stream/011-bgp_4/mutated",
+     "stream/024-dcerpc_5.0/mutated",
+     "stream/041-kafka/mutated"
+    ],
+    "unknown-path|metrics.parser_calls": [
+     "stream/002-stun/mutated",
+     "stream/005-rfb/mutated",
+     "stream/011-bgp_4/mutated"
+    ],
+    "unknown-path|metrics.signature_candidates": [
+     "stream/002-stun/mutated",
+     "stream/004-postgresql/half",
+     "stream/005-rfb/half"
+    ],
+    "unknown-path|metrics.updates": [
+     "stream/tls-17-not-handshake/bytes",
+     "stream/tls-17-not-handshake/sevens",
+     "stream/framed-07-postgresql-bad-version/bytes"
+    ]
+   },
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 925,
+    "dispatched(hint)|metrics.signature_candidates": 9,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4050,
+    "dispatched|metrics.signature_candidates": 168,
+    "dispatched|total": 4218,
+    "session|records.signature_set_field(added)": 1055,
+    "session|total": 1055,
+    "unknown-path|metrics.bytes_inspected": 53,
+    "unknown-path|metrics.parser_calls": 77,
+    "unknown-path|metrics.signature_candidates": 145,
+    "unknown-path|metrics.updates": 32,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "S1f_never_family": {
+   "examples": {
+    "dispatched(hint)|metrics.signature_candidates": [
+     "stream/hint-dns/positive",
+     "stream/hint-dns/positive-bytes",
+     "stream/hint-http2/positive"
+    ],
+    "dispatched|metrics.signature_candidates": [
+     "stream/001-dns/whole",
+     "stream/001-dns/whole-fin",
+     "stream/001-dns/bytes"
+    ],
+    "session|records.signature_set_field(added)": [
+     "session/000-mqtt/plain",
+     "session/000-mqtt/split",
+     "session/000-mqtt/reordered"
+    ]
+   },
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 925,
+    "dispatched(hint)|metrics.signature_candidates": 9,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4050,
+    "dispatched|metrics.signature_candidates": 168,
+    "dispatched|total": 4218,
+    "session|records.signature_set_field(added)": 1055,
+    "session|total": 1055,
+    "unknown-path|identical": 145,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "S1u_never_unknown": {
+   "examples": {
+    "session|records.signature_set_field(added)": [
+     "session/000-mqtt/plain",
+     "session/000-mqtt/split",
+     "session/000-mqtt/reordered"
+    ],
+    "unknown-path|metrics.bytes_inspected": [
+     "stream/011-bgp_4/mutated",
+     "stream/024-dcerpc_5.0/mutated",
+     "stream/041-kafka/mutated"
+    ],
+    "unknown-path|metrics.parser_calls": [
+     "stream/002-stun/mutated",
+     "stream/005-rfb/mutated",
+     "stream/011-bgp_4/mutated"
+    ],
+    "unknown-path|metrics.signature_candidates": [
+     "stream/002-stun/mutated",
+     "stream/004-postgresql/half",
+     "stream/005-rfb/half"
+    ],
+    "unknown-path|metrics.updates": [
+     "stream/tls-17-not-handshake/bytes",
+     "stream/tls-17-not-handshake/sevens",
+     "stream/framed-07-postgresql-bad-version/bytes"
+    ]
+   },
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 934,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4218,
+    "dispatched|total": 4218,
+    "session|records.signature_set_field(added)": 1055,
+    "session|total": 1055,
+    "unknown-path|metrics.bytes_inspected": 53,
+    "unknown-path|metrics.parser_calls": 77,
+    "unknown-path|metrics.signature_candidates": 145,
+    "unknown-path|metrics.updates": 32,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "S2_heavy_abcdefg": {
+   "examples": {
+    "session|records.signature_set_field(added)": [
+     "session/000-mqtt/plain",
+     "session/000-mqtt/split",
+     "session/000-mqtt/reordered"
+    ],
+    "unknown-path|metrics.bytes_inspected": [
+     "stream/011-bgp_4/mutated",
+     "stream/024-dcerpc_5.0/mutated",
+     "stream/041-kafka/mutated"
+    ],
+    "unknown-path|metrics.parser_calls": [
+     "stream/002-stun/mutated",
+     "stream/005-rfb/mutated",
+     "stream/011-bgp_4/mutated"
+    ],
+    "unknown-path|metrics.signature_candidates": [
+     "stream/002-stun/mutated",
+     "stream/004-postgresql/half",
+     "stream/005-rfb/half"
+    ],
+    "unknown-path|metrics.updates": [
+     "stream/tls-17-not-handshake/bytes",
+     "stream/tls-17-not-handshake/sevens",
+     "stream/framed-07-postgresql-bad-version/bytes"
+    ]
+   },
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 934,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4218,
+    "dispatched|total": 4218,
+    "session|records.signature_set_field(added)": 1055,
+    "session|total": 1055,
+    "unknown-path|metrics.bytes_inspected": 53,
+    "unknown-path|metrics.parser_calls": 77,
+    "unknown-path|metrics.signature_candidates": 145,
+    "unknown-path|metrics.updates": 32,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  },
+  "S2z_heavy_zeros": {
+   "examples": {
+    "session|records.signature_set_field(added)": [
+     "session/000-mqtt/plain",
+     "session/000-mqtt/split",
+     "session/000-mqtt/reordered"
+    ],
+    "unknown-path|events": [
+     "stream/database-11-tns-connect-version/bytes",
+     "stream/messaging-57-diameter-command/bytes"
+    ],
+    "unknown-path|final": [
+     "stream/database-11-tns-connect-version/bytes",
+     "stream/messaging-57-diameter-command/bytes"
+    ],
+    "unknown-path|final.status": [
+     "stream/database-11-tns-connect-version/bytes",
+     "stream/messaging-57-diameter-command/bytes"
+    ],
+    "unknown-path|metrics.bytes_inspected": [
+     "stream/011-bgp_4/mutated",
+     "stream/024-dcerpc_5.0/mutated",
+     "stream/041-kafka/mutated"
+    ],
+    "unknown-path|metrics.parser_calls": [
+     "stream/002-stun/mutated",
+     "stream/005-rfb/mutated",
+     "stream/011-bgp_4/mutated"
+    ],
+    "unknown-path|metrics.signature_candidates": [
+     "stream/002-stun/mutated",
+     "stream/004-postgresql/half",
+     "stream/005-rfb/half"
+    ],
+    "unknown-path|metrics.updates": [
+     "stream/tls-17-not-handshake/bytes",
+     "stream/tls-17-not-handshake/sevens",
+     "stream/framed-07-postgresql-bad-version/bytes"
+    ]
+   },
+   "tally": {
+    "datagram|identical": 1122,
+    "datagram|total": 1122,
+    "dispatched(hint)|identical": 934,
+    "dispatched(hint)|total": 934,
+    "dispatched|identical": 4218,
+    "dispatched|total": 4218,
+    "session|records.signature_set_field(added)": 1055,
+    "session|total": 1055,
+    "unknown-path|events": 2,
+    "unknown-path|final": 2,
+    "unknown-path|final.status": 2,
+    "unknown-path|metrics.bytes_inspected": 53,
+    "unknown-path|metrics.parser_calls": 77,
+    "unknown-path|metrics.signature_candidates": 145,
+    "unknown-path|metrics.updates": 32,
+    "unknown-path|total": 145
+   },
+   "unsupported_cases": 0
+  }
+ },
+ "wall_seconds": {
+  "M_match_zeros": 0.581454551,
+  "R_base": 0.55832474,
+  "R_ret": 0.468848737,
+  "S0_empty": 0.534380411,
+  "S1all_never_both": 0.426504935,
+  "S1f_never_family": 0.539548177,
+  "S1u_never_unknown": 0.46497768,
+  "S2_heavy_abcdefg": 0.570698556,
+  "S2z_heavy_zeros": 1.548863661
+ }
+}

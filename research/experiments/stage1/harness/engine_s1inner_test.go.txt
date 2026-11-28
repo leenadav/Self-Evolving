@@ -1,0 +1,188 @@
+package engine
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/leenadav/protocol-detector/go/internal/content"
+	"github.com/leenadav/protocol-detector/go/internal/contracts"
+	"github.com/leenadav/protocol-detector/go/internal/signatures"
+)
+
+const nv = "qzxkjvwmp"
+
+func setOf(t *testing.T, doc string) *signatures.Set {
+	pack, err := content.Load("../../../migration/fixtures/content.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := signatures.FromJSON([]byte(doc), pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+type snap struct {
+	Events  []string `json:"events"`
+	Final   string   `json:"final"`
+	Metrics string   `json:"metrics"`
+}
+
+func obsStr(o contracts.Observation) string {
+	b, _ := json.Marshal(o)
+	return string(b)
+}
+
+func TestS1Inner(t *testing.T) {
+	out := os.Getenv("S1I_OUT")
+	if out == "" {
+		t.Skip()
+	}
+	tlsServerHello := unhex("1603030038020000340303000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f00130200000c002b00020304002900020001")
+	hello := unhex("16030300" + "4b010000470303000000000000000000000000000000000000000000000000000000000000000000000613011302c02f0100001800000014001200000f7777772e6578616d706c652e636f6d")
+	unk := []byte("\x00\x00\x00\x00abcdefghijklmnopqrstuvwxyz")
+	httpReq := []byte("GET /" + nv + " HTTP/1.1\r\nHost: a.example\r\n\r\n")
+	upgrade := []byte("GET / HTTP/1.1\r\nHost: a.example\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+	connect := []byte("CONNECT a.example:443 HTTP/1.1\r\nHost: a.example:443\r\n\r\n")
+	type scen struct {
+		name string
+		run  func(in *Inspector) []contracts.Event
+	}
+	scens := []scen{
+		{"wire_pop3_stls_then_clienthello", func(in *Inspector) []contracts.Event {
+			var ev []contracts.Event
+			ev = append(ev, in.Feed([]byte("STLS\r\n"))...)
+			ev = append(ev, in.Feed(hello)...)
+			return ev
+		}},
+		{"wire_pop3_stls_then_unknown_bytes", func(in *Inspector) []contracts.Event {
+			var ev []contracts.Event
+			ev = append(ev, in.Feed([]byte("STLS\r\n"))...)
+			ev = append(ev, in.Feed(unk)...)
+			ev = append(ev, in.End("eof")...)
+			return ev
+		}},
+		{"wire_smtp_starttls_then_unknown_bytes", func(in *Inspector) []contracts.Event {
+			var ev []contracts.Event
+			ev = append(ev, in.Feed([]byte("EHLO a.example\r\nSTARTTLS\r\n"))...)
+			ev = append(ev, in.Feed(unk)...)
+			ev = append(ev, in.End("eof")...)
+			return ev
+		}},
+		{"wire_http_upgrade_then_unknown_bytes", func(in *Inspector) []contracts.Event {
+			var ev []contracts.Event
+			ev = append(ev, in.Feed(upgrade)...)
+			ev = append(ev, in.Feed(unk)...)
+			ev = append(ev, in.End("eof")...)
+			return ev
+		}},
+		{"host_http_connect_then_unknown_tunnel", func(in *Inspector) []contracts.Event {
+			var ev []contracts.Event
+			ev = append(ev, in.Feed(connect)...)
+			ok := in.OpenShift("connect", "")
+			ev = append(ev, in.Feed(unk)...)
+			ev = append(ev, in.End("eof")...)
+			ev = append(ev, contracts.Event{Kind: contracts.Kind(fmt.Sprintf("openshift=%v", ok))})
+			return ev
+		}},
+		{"host_http_connect_then_http_in_tunnel", func(in *Inspector) []contracts.Event {
+			var ev []contracts.Event
+			ev = append(ev, in.Feed(connect)...)
+			ok := in.OpenShift("connect", "")
+			ev = append(ev, in.Feed(httpReq)...)
+			ev = append(ev, in.End("eof")...)
+			ev = append(ev, contracts.Event{Kind: contracts.Kind(fmt.Sprintf("openshift=%v", ok))})
+			return ev
+		}},
+		{"decrypted_unknown_plaintext", func(in *Inspector) []contracts.Event {
+			in.Feed(tlsServerHello)
+			ev, err := in.FeedDecrypted(unk)
+			if err != nil {
+				return []contracts.Event{{Kind: contracts.Kind("err:" + err.Error())}}
+			}
+			return ev
+		}},
+		{"decrypted_http_plaintext", func(in *Inspector) []contracts.Event {
+			in.Feed(tlsServerHello)
+			ev, err := in.FeedDecrypted(httpReq)
+			if err != nil {
+				return []contracts.Event{{Kind: contracts.Kind("err:" + err.Error())}}
+			}
+			return ev
+		}},
+		{"decrypted_pop3_stls_then_clienthello", func(in *Inspector) []contracts.Event {
+			in.Feed(tlsServerHello)
+			var ev []contracts.Event
+			for _, c := range [][]byte{[]byte("STLS\r\n"), hello} {
+				e, _ := in.FeedDecrypted(c)
+				ev = append(ev, e...)
+			}
+			return ev
+		}},
+	}
+	nm := fmt.Sprintf(`{"name":"nm-tcp","conditions":[{"context":"unknown-req-tcp-payload","pattern":%q}]}`, nv)
+	nf := fmt.Sprintf(`{"name":"nf","conditions":[{"context":"http-req-uri-path","pattern":%q,"negate":true},{"context":"http-req-host-header","pattern":"qzx-no-such-host"}]}`, nv)
+	_ = nf
+	nf2 := fmt.Sprintf(`{"name":"nf2","conditions":[{"context":"http-req-uri-path","pattern":"%s-never"}]}`, nv)
+	nsni := `{"name":"nsni","conditions":[{"context":"ssl-req-chello-sni","pattern":"qzx-never-host"}]}`
+	variants := []struct{ name, doc string }{
+		{"none", ""}, {"S0_empty", `[]`},
+		{"S1u_never_unknown", "[" + nm + "]"},
+		{"S1f_never_family", "[" + nf2 + "," + nsni + "]"},
+		{"S1all", "[" + nm + "," + nf2 + "," + nsni + "]"},
+		{"M_match_inner_unknown", `[{"name":"mu","conditions":[{"context":"unknown-req-tcp-payload","pattern":"abcdefghijkl"}]}]`},
+		{"M_match_inner_http", fmt.Sprintf(`[{"name":"mh","conditions":[{"context":"http-req-uri-path","pattern":%q}]}]`, nv)},
+	}
+	res := map[string]map[string]snap{}
+	for _, s := range scens {
+		res[s.name] = map[string]snap{}
+		for _, v := range variants {
+			cfg := contracts.DefaultConfig()
+			cfg.RetainContexts = true
+			in, err := New(cfg, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v.doc != "" {
+				if err := in.SetSignatures(setOf(t, v.doc)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ev := s.run(in)
+			var es []string
+			for _, e := range ev {
+				b, _ := json.Marshal(e)
+				es = append(es, string(b))
+			}
+			m, _ := json.Marshal(in.Metrics)
+			res[s.name][v.name] = snap{es, obsStr(in.Observation), string(m)}
+		}
+	}
+	type row struct{ Scenario, Variant string; EventsSame, FinalSame, MetricsSame bool; FinalStatus, FinalApp, FinalScope, RefStatus, RefApp, RefScope string }
+	var rows []row
+	for _, s := range scens {
+		ref := res[s.name]["none"]
+		for _, v := range variants {
+			x := res[s.name][v.name]
+			r := row{Scenario: s.name, Variant: v.name, EventsSame: strings.Join(x.Events, "\n") == strings.Join(ref.Events, "\n"), FinalSame: x.Final == ref.Final, MetricsSame: x.Metrics == ref.Metrics}
+			var a, b contracts.Observation
+			json.Unmarshal([]byte(ref.Final), &a)
+			json.Unmarshal([]byte(x.Final), &b)
+			ds := func(p *string) string {
+				if p == nil {
+					return ""
+				}
+				return *p
+			}
+			r.RefStatus, r.RefApp, r.RefScope = string(a.Status), ds(a.Application), a.Scope
+			r.FinalStatus, r.FinalApp, r.FinalScope = string(b.Status), ds(b.Application), b.Scope
+			rows = append(rows, r)
+		}
+	}
+	buf, _ := json.MarshalIndent(rows, "", " ")
+	os.WriteFile(out, buf, 0o644)
+}

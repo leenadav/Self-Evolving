@@ -1,0 +1,147 @@
+// Stage 0 scratch extractor: first-message bytes per flow and direction from public pcaps, using the engine's own decoders.
+package main
+
+import (
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+
+	"github.com/leenadav/protocol-detector/go/internal/capture"
+	"github.com/leenadav/protocol-detector/go/internal/transport"
+)
+
+const maxBytes = 2000
+
+type dirState struct {
+	have   bool
+	next   uint32
+	stop   bool
+	data   []byte
+	grams  []string // udp: first datagrams, hex
+}
+
+type flow struct {
+	Pcap   string `json:"pcap"`
+	Proto  string `json:"proto"`
+	Client string `json:"client"`
+	Server string `json:"server"`
+	C2S    string `json:"c2s"` // tcp: first bytes (hex); udp: first datagram
+	S2C    string `json:"s2c"`
+	C2SG   []string `json:"c2s_grams,omitempty"`
+	S2CG   []string `json:"s2c_grams,omitempty"`
+	order  int
+	d      [2]dirState
+	client transport.Endpoint
+}
+
+func main() {
+	var out []*flow
+	files, _ := filepath.Glob(os.Args[1] + "/*")
+	sort.Strings(files)
+	skipped := 0
+	for _, f := range files {
+		flows := map[string]*flow{}
+		var order []string
+		err := capture.ReadFile(f, func(r capture.Record) error {
+			v, derr := transport.Decode(r.Data, r.Linktype, transport.Ignore)
+			if derr != nil {
+				skipped++
+				return nil
+			}
+			var src, dst transport.Endpoint
+			var proto string
+			var payload []byte
+			var seq uint32
+			var syn bool
+			switch p := v.(type) {
+			case *transport.TCP:
+				src, dst, proto, payload, seq, syn = p.Source, p.Destination, "tcp", p.Payload, p.Sequence, p.Flags&transport.SYN != 0 && p.Flags&transport.ACK == 0
+			case *transport.UDP:
+				src, dst, proto, payload = p.Source, p.Destination, "udp", p.Payload
+			default:
+				return nil
+			}
+			a, b := src, dst
+			if b.Less(a) {
+				a, b = b, a
+			}
+			key := proto + "|" + a.String() + "|" + b.String()
+			fl := flows[key]
+			if fl == nil {
+				fl = &flow{Pcap: filepath.Base(f), Proto: proto, Client: src.String(), Server: dst.String(), client: src}
+				flows[key] = fl
+				order = append(order, key)
+			}
+			if syn && proto == "tcp" && fl.d[0].data == nil && !fl.d[0].have && fl.Client != src.String() && len(fl.d[1].data) == 0 && !fl.d[1].have {
+				// a SYN from the other side before any data: it is the client
+				fl.Client, fl.Server, fl.client = src.String(), dst.String(), src
+			}
+			di := 0
+			if src != fl.client {
+				di = 1
+			}
+			ds := &fl.d[di]
+			if proto == "udp" {
+				if len(payload) > 0 && len(ds.grams) < 3 {
+					n := len(payload)
+					if n > maxBytes {
+						n = maxBytes
+					}
+					ds.grams = append(ds.grams, hex.EncodeToString(payload[:n]))
+				}
+				return nil
+			}
+			if syn {
+				ds.have, ds.next = true, seq+1
+				return nil
+			}
+			if len(payload) == 0 || ds.stop || len(ds.data) >= maxBytes {
+				return nil
+			}
+			if !ds.have {
+				ds.have, ds.next = true, seq
+			}
+			d := int32(seq - ds.next)
+			if d > 0 {
+				ds.stop = true // gap
+				return nil
+			}
+			skip := int(-d)
+			if skip >= len(payload) {
+				return nil
+			}
+			ds.data = append(ds.data, payload[skip:]...)
+			ds.next = seq + uint32(len(payload))
+			if len(ds.data) > maxBytes {
+				ds.data = ds.data[:maxBytes]
+			}
+			return nil
+		})
+		if err != nil {
+			fmt.Fprintln(os.Stderr, f, err)
+		}
+		for _, k := range order {
+			fl := flows[k]
+			if fl.Proto == "tcp" {
+				fl.C2S, fl.S2C = hex.EncodeToString(fl.d[0].data), hex.EncodeToString(fl.d[1].data)
+			} else {
+				fl.C2SG, fl.S2CG = fl.d[0].grams, fl.d[1].grams
+				if len(fl.C2SG) > 0 {
+					fl.C2S = fl.C2SG[0]
+				}
+				if len(fl.S2CG) > 0 {
+					fl.S2C = fl.S2CG[0]
+				}
+			}
+			out = append(out, fl)
+		}
+	}
+	enc := json.NewEncoder(os.Stdout)
+	for _, f := range out {
+		enc.Encode(f)
+	}
+	fmt.Fprintf(os.Stderr, "flows=%d skipped_frames=%d\n", len(out), skipped)
+}
