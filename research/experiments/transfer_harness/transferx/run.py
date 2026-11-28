@@ -61,13 +61,13 @@ def source_model(fam, msgs):
     return _src_cache[fam]
 
 
-def build_a1(sources, fams, fam2c, name="A1"):
+def build_a1(sources, fams, fam2c, name="A1", min_clusters=2):
     sm = []
     for f in sources:
         mod = source_model(f, fams[f])
         if mod is not None:
             sm.append((f, fam2c[f], mod))
-    return kbm.build_kb(sm, name)
+    return kbm.build_kb(sm, name, min_clusters)
 
 
 def run_scratch(fams, targets, grid=stats.GRID, order="uniform"):
@@ -97,6 +97,8 @@ ARMS = ("A1", "A2", "A2+", "A3", "A4", "A5", "A6", "A7")
 
 
 def _make_kb(arm, sources, fams, fam2c, rng):
+    if arm == "PC":      # positive control: KB built from the target's own model (leak on purpose)
+        return build_a1(sources, fams, fam2c, "PC", min_clusters=1)
     a1 = build_a1(sources, fams, fam2c, "A1")
     if arm == "A1":
         return a1
@@ -121,7 +123,7 @@ def run_arm(fams, fam2c, targets, m, arm="A1", grid=stats.GRID, order="uniform")
     out = {}
     for t in targets:
         pool = pool_for(t, fams, fam2c)
-        draws = R_DRAWS if (m is not None and m < len(pool) and arm != "A2") else 1
+        draws = R_DRAWS if (m is not None and m < len(pool) and arm not in ("A2", "PC")) else 1
         rec = {n: [] for n in grid}
         per_draw = []
         ab = {n: 0 for n in grid}
@@ -129,7 +131,7 @@ def run_arm(fams, fam2c, targets, m, arm="A1", grid=stats.GRID, order="uniform")
         ev = []
         cpu = 0.0
         for d in range(draws):
-            src = draw_sources(pool, fam2c, m, t, d)
+            src = [t] if arm == "PC" else draw_sources(pool, fam2c, m, t, d)
             rng = random.Random(seed_of("arm", arm, t, m, d))
             if arm == "A5":
                 smods = [source_model(f, fams[f]) for f in src]

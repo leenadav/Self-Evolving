@@ -135,7 +135,7 @@ def _tokens(model):
     return toks
 
 
-def build_kb(source_models, name="A1"):
+def build_kb(source_models, name="A1", min_clusters=2):
     """Greedy MDL library learning over source models.
 
     source_models: list of (family, cluster, model) where model comes from
@@ -202,7 +202,7 @@ def build_kb(source_models, name="A1"):
             if len(used) < 2:
                 continue
             cl = {clus[si] for si, _ in used}
-            if len(cl) < 2:
+            if len(cl) < min_clusters:
                 continue
             lam = 1.0 - math.log2(len(used) / float(total))
             inline = sum(tok_base_cost(t) + 1.0 for t in g)
