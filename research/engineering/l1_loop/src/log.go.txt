@@ -14,6 +14,9 @@ var (
 	ErrVersionCap  = errors.New("l1: version cap reached")
 	ErrTooMany     = errors.New("l1: rule cap reached")
 	ErrDuplicate   = errors.New("l1: rule id already admitted")
+	ErrAfterData   = errors.New("l1: weights must be fixed before the first observation, once")
+	ErrBadWeights  = errors.New("l1: weights must be non-negative and sum to the pool size")
+	ErrNoWeight    = errors.New("l1: risk-weighted loop: rule has no weight")
 )
 
 // Event kinds.
@@ -25,6 +28,8 @@ const (
 	EvRetire   = "retire"
 	EvRollback = "rollback"
 	EvHalt     = "halt"
+	EvUnitEnd  = "unit_end" // all evidence of one unit is in; decisions are taken here
+	EvWeights  = "weights"  // D2: the fixed risk weights were set (hash in Reason)
 )
 
 // Observation outcomes that change evidence.
@@ -52,12 +57,13 @@ type Event struct {
 	K, M     int     // promotions: e-BH rejection count k and family size m
 	Thresh   float64 // promotions: the e-BH threshold m/(alpha k) the e-value met
 	Label    string  // promotions: the fixed label, FDR set-level not per-rule
+	Weight   float64 // promotions: the D2 weight of the rule (1 when unweighted)
 	Prev     string
 	Hash     string
 }
 
 func (e *Event) seal() {
-	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s|%d|%d|%.17g|%s", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version, e.K, e.M, e.Thresh, e.Label)))
+	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s|%d|%d|%.17g|%s|%.17g", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version, e.K, e.M, e.Thresh, e.Label, e.Weight)))
 	e.Hash = hex.EncodeToString(s[:])
 }
 
@@ -98,7 +104,7 @@ func compareDecisions(a, b []Event) error {
 		return fmt.Errorf("replay: %d decisions logged, %d recomputed", len(x), len(y))
 	}
 	for i := range x {
-		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version || x[i].K != y[i].K || x[i].M != y[i].M || x[i].Thresh != y[i].Thresh || x[i].Label != y[i].Label {
+		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version || x[i].K != y[i].K || x[i].M != y[i].M || x[i].Thresh != y[i].Thresh || x[i].Label != y[i].Label || x[i].Weight != y[i].Weight {
 			return fmt.Errorf("replay: decision %d differs (%s %s)", i, x[i].Kind, x[i].Rule)
 		}
 	}

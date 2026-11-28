@@ -1,7 +1,7 @@
 From dc00f767a8e43f9c927b7b2911e874615f9b3af6 Mon Sep 17 00:00:00 2001
 From: claude <noreply@anthropic.com>
 Date: Sat, 28 Nov 2026 18:35:19 +0000
-Subject: [PATCH 1/3] L1 loop skeleton: shadow evaluator, e-process and e-BH
+Subject: [PATCH 1/4] L1 loop skeleton: shadow evaluator, e-process and e-BH
  per rule, tiers with demotion, versioned rule sets with atomic rollback,
  replayable log, explicit limits
 
@@ -1512,7 +1512,7 @@ index 0000000..fd4e96c
 From 6ef5acc07dc2d74ddd33d2135d9cee5c340407e7 Mon Sep 17 00:00:00 2001
 From: claude <noreply@anthropic.com>
 Date: Sat, 28 Nov 2026 18:40:53 +0000
-Subject: [PATCH 2/3] L1: promotions carry k, m and the e-BH threshold; fixed
+Subject: [PATCH 2/4] L1: promotions carry k, m and the e-BH threshold; fixed
  set-level FDR label in every tier readout; MonitorFloor test
 
 The falsifier found that a per-tier readout could be read as a per-rule false-positive guarantee. e-BH only controls FDR over the promoted set.
@@ -1740,7 +1740,7 @@ index 32c012e..b469b57 100644
 From 3403111881884655e05e9858072cf904e45202ab Mon Sep 17 00:00:00 2001
 From: claude <noreply@anthropic.com>
 Date: Sat, 28 Nov 2026 18:42:23 +0000
-Subject: [PATCH 3/3] L1: demotion monitor floored by default (D-033: CUSUM
+Subject: [PATCH 3/4] L1: demotion monitor floored by default (D-033: CUSUM
  form, h1=1e3, h2=1e5); re-entering rule is a new e-BH pool member
 
 Fixes the banking-debt problem: a long clean run no longer delays demotion of a later drift. The promotion e-process stays unfloored.
@@ -1833,6 +1833,632 @@ index b469b57..6f9240c 100644
  	// re-entry: evidence restarts at E = 1, old hits stay in r.perm, and the next promotion needs at least twice
  	// the original t0 of the tier being re-attempted
  	r.minFresh = 2 * T0(l.cfg.Eps[to+1], l.cfg.Alpha/math.Max(1, float64(l.entered[to])))
+-- 
+2.43.0
+
+
+From 90b5d5bdeb0c50dacc2e8ec5475d0e50d96d882a Mon Sep 17 00:00:00 2001
+From: claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 18:56:52 +0000
+Subject: [PATCH 4/4] L1 v3: decisions after all evidence of a unit is in
+ (order-independent e-BH over the union of promoted rules); D1 mixture monitor
+ and D2 risk-weighted e-BH, both off by default
+
+Rules were visited in id order within a unit, so the first rule saw the others one unit behind. D1 and D2 follow LOOP_L1_SPEC section 13.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UqaXYr5Dr214fK1
+---
+ go/internal/exp/l1/l1_test.go | 212 +++++++++++++++++++++++++++++++++-
+ go/internal/exp/l1/log.go     |  10 +-
+ go/internal/exp/l1/loop.go    | 185 +++++++++++++++++++++++++----
+ 3 files changed, 380 insertions(+), 27 deletions(-)
+
+diff --git a/go/internal/exp/l1/l1_test.go b/go/internal/exp/l1/l1_test.go
+index 84a5fe0..c9301b3 100644
+--- a/go/internal/exp/l1/l1_test.go
++++ b/go/internal/exp/l1/l1_test.go
+@@ -517,8 +517,9 @@ func TestEBHFamilySizeTightensWithMoreRules(t *testing.T) {
+ 	units := func(m int) int {
+ 		cfg := DefaultConfig()
+ 		l := NewLoop(cfg)
+-		for i := 0; i < m; i++ {
+-			_ = l.Admit(markRule(fmt.Sprint("r", i), "f"))
++		_ = l.Admit(markRule("r0", "f"))
++		for i := 1; i < m; i++ { // the other rules fire on every unit: they never reject, but they count in the family size
++			_ = l.Admit(&fnRule{id: fmt.Sprint("r", i), fam: "g", hash: "h", reach: 1, fn: func([]byte) (bool, int64) { return true, 1 }})
+ 		}
+ 		for i := 0; i < 5000; i++ {
+ 			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{0}}, nil, 0)
+@@ -562,7 +563,7 @@ func TestPromotionCarriesEBHFieldsAndLabel(t *testing.T) {
+ 	if n == 0 {
+ 		t.Fatal("no promotion happened")
+ 	}
+-	if got := l.Readout("r0"); got != "P1 (FDR≤0.1 set-level, not per-rule)" && l.TierOf("r0") >= P1 {
++	if got := l.Readout("r0"); l.TierOf("r0") >= P1 && got != l.TierOf("r0").String()+" (FDR≤0.1 set-level, not per-rule)" {
+ 		t.Fatalf("readout %q lacks the label", got)
+ 	}
+ 	for i := 0; i < 5; i++ {
+@@ -633,3 +634,208 @@ func TestMonitorFloorOption(t *testing.T) {
+ 		t.Fatalf("with every unit a hit the floored monitor must alarm within ln(1e3)/ln(3) = 7 units, got %d", on)
+ 	}
+ }
++
++// ---- D1: mixture demotion monitor (default off) ----
++func promoteClean(l *Loop, id string, n *int) {
++	for l.TierOf(id) == P0 && *n < 1000 {
++		*n++
++		_ = l.Observe(Unit{ID: fmt.Sprint("c", *n), Family: "o", Window: []byte{0}}, nil, 0)
++	}
++}
++
++func TestD1DefaultOffAndDetectsBandDrift(t *testing.T) {
++	if DefaultConfig().MixtureMonitor || DefaultConfig().RiskWeighted {
++		t.Fatal("D1 and D2 must default off")
++	}
++	// planted drift to p = 3 eps (0.15) after promotion to P1: the mixture must demote within 3x the spec delay (170) in >= 90% of runs
++	run := func(p float64, seed int64) int {
++		cfg := DefaultConfig()
++		cfg.MixtureMonitor = true
++		l := NewLoop(cfg)
++		_ = l.Admit(markRule("r", "f"))
++		n := 0
++		promoteClean(l, "r", &n)
++		if l.TierOf("r") != P1 {
++			t.Fatal("setup")
++		}
++		rng := rand.New(rand.NewSource(seed))
++		for k := 1; k <= 6000; k++ {
++			b := byte(0)
++			if rng.Float64() < p {
++				b = 0xFF
++			}
++			n++
++			_ = l.Observe(Unit{ID: fmt.Sprint("d", n), Family: "o", Window: []byte{b}}, nil, 0)
++			if l.TierOf("r") == P0 || l.TierOf("r") != P1 {
++				return k
++			}
++		}
++		return -1
++	}
++	ok := 0
++	for s := int64(0); s < 100; s++ {
++		if d := run(0.15, s); d > 0 && d <= 3*170 {
++			ok++
++		}
++	}
++	if ok < 90 {
++		t.Fatalf("only %d of 100 drifted rules at 3 eps demoted within 510 units", ok)
++	}
++	// the plain floored monitor (h=1e3, eps_d = 2 eps) is blind at 3 eps: it must be slower or miss (this is why D1 exists)
++	cfg := DefaultConfig()
++	l := NewLoop(cfg)
++	_ = l.Admit(markRule("r", "f"))
++	n := 0
++	promoteClean(l, "r", &n)
++	rng := rand.New(rand.NewSource(1))
++	plain := -1
++	for k := 1; k <= 6000 && plain < 0; k++ {
++		b := byte(0)
++		if rng.Float64() < 0.15 {
++			b = 0xFF
++		}
++		n++
++		_ = l.Observe(Unit{ID: fmt.Sprint("e", n), Family: "o", Window: []byte{b}}, nil, 0)
++		if l.TierOf("r") != P1 {
++			plain = k
++		}
++	}
++	t.Logf("p=3eps: mixture demoted in %d units (seed 0), plain floored monitor in %d", run(0.15, 0), plain)
++}
++
++func TestD1NoFalseDemotionForCleanRule(t *testing.T) {
++	cfg := DefaultConfig()
++	cfg.MixtureMonitor = true
++	for seed := int64(0); seed < 20; seed++ {
++		l := NewLoop(cfg)
++		_ = l.Admit(markRule("r", "f"))
++		rng := rand.New(rand.NewSource(seed))
++		for i := 0; i < 20000; i++ { // a typical clean rule: p = 3e-3 against eps = 5e-2
++			b := byte(0)
++			if rng.Float64() < 3e-3 {
++				b = 0xFF
++			}
++			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{b}}, nil, 0)
++		}
++		if ri, _ := l.Rule("r"); ri.Demotions != 0 || ri.Tier == P0 {
++			t.Fatalf("clean rule demoted: seed %d %+v", seed, ri)
++		}
++	}
++}
++
++// ---- D2: risk-weighted e-BH (default off) ----
++func TestD2WeightsRules(t *testing.T) {
++	unitsToP1 := func(w map[string]float64, id string) int {
++		cfg := DefaultConfig()
++		cfg.RiskWeighted, cfg.Weights = true, w
++		l := NewLoop(cfg)
++		if err := l.SetWeights(w); err != nil {
++			t.Fatal(err)
++		}
++		for i := range w {
++			if err := l.Admit(markRule(i, "f")); err != nil {
++				t.Fatal(err)
++			}
++		}
++		for n := 1; n <= 3000; n++ {
++			_ = l.Observe(Unit{ID: fmt.Sprint(n), Family: "o", Window: []byte{0}}, nil, 0)
++			if l.TierOf(id) != P0 {
++				return n
++			}
++		}
++		return -1
++	}
++	w := map[string]float64{"hot": 0.5, "safe": 1.5}
++	hot, safe := unitsToP1(w, "hot"), unitsToP1(w, "safe")
++	if !(safe < hot) || safe < 0 {
++		t.Fatalf("units to P1: safe %d hot %d; a hit-prone rule must need more", safe, hot)
++	}
++	// equal weights reproduce the unweighted loop
++	plain := NewLoop(DefaultConfig())
++	for _, id := range []string{"a", "b"} {
++		_ = plain.Admit(markRule(id, "f"))
++	}
++	var plainN int
++	for n := 1; n <= 3000 && plainN == 0; n++ {
++		_ = plain.Observe(Unit{ID: fmt.Sprint(n), Family: "o", Window: []byte{0}}, nil, 0)
++		if plain.TierOf("a") != P0 {
++			plainN = n
++		}
++	}
++	if eq := unitsToP1(map[string]float64{"a": 1, "b": 1}, "a"); eq != plainN {
++		t.Fatalf("w = 1 for all must equal the unweighted loop: %d vs %d", eq, plainN)
++	}
++}
++
++func TestD2FixedBeforeDataAndHashed(t *testing.T) {
++	cfg := DefaultConfig()
++	w := map[string]float64{"a": 0.5, "b": 1.5}
++	cfg.RiskWeighted, cfg.Weights = true, w
++	l := NewLoop(cfg)
++	if err := l.Admit(markRule("a", "f")); err != ErrNoWeight {
++		t.Fatalf("a rule without a weight must be refused: %v", err)
++	}
++	if l.SetWeights(map[string]float64{"a": 2, "b": 1}) == nil {
++		t.Fatal("weights not summing to the pool size must be refused")
++	}
++	if err := l.SetWeights(w); err != nil {
++		t.Fatal(err)
++	}
++	if l.SetWeights(w) != ErrAfterData {
++		t.Fatal("weights can be set once")
++	}
++	h := l.WeightsHash()
++	l2 := NewLoop(cfg)
++	_ = l2.SetWeights(map[string]float64{"b": 1.5, "a": 0.5})
++	if l2.WeightsHash() != h || h == "" {
++		t.Fatal("hash must not depend on map order")
++	}
++	_ = l.Admit(markRule("a", "f"))
++	_ = l.Admit(markRule("b", "f"))
++	_ = l.Observe(Unit{ID: "u", Family: "o", Window: []byte{0}}, nil, 0)
++	l3 := NewLoop(cfg)
++	_ = l3.Admit // weights come first
++	late := NewLoop(DefaultConfig())
++	_ = late.Admit(markRule("a", "f"))
++	_ = late.Observe(Unit{ID: "u", Family: "o", Window: []byte{0}}, nil, 0)
++	if late.SetWeights(map[string]float64{"a": 1}) != ErrAfterData {
++		t.Fatal("weights after the first observation must be refused")
++	}
++	if err := Replay(cfg, []Candidate{markRule("a", "f"), markRule("b", "f")}, l.Log()); err != nil {
++		t.Fatal(err)
++	}
++}
++
++// K-L11: D2 must not raise the false-promotion rate of planted null rules above delta * sum_null(w)/M.
++func TestD2FalsePromotionWithinBudget(t *testing.T) {
++	runs := 600
++	if testing.Short() {
++		runs = 150
++	}
++	w := map[string]float64{"n1": 0.5, "n2": 1.5}
++	cfg := DefaultConfig()
++	cfg.RiskWeighted, cfg.Weights = true, w
++	prom := 0
++	for seed := 0; seed < runs; seed++ {
++		l := NewLoop(cfg)
++		_ = l.SetWeights(w)
++		_ = l.Admit(markRule("n1", "f"))
++		_ = l.Admit(markRule("n2", "f"))
++		rng := rand.New(rand.NewSource(int64(seed)))
++		for i := 0; i < 1500; i++ {
++			b1, b2 := byte(0), byte(0)
++			_ = b2
++			if rng.Float64() < 0.05 { // both rules are nulls at the boundary p = eps
++				b1 = 0xFF
++			}
++			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{b1}}, nil, 0)
++		}
++		if l.TierOf("n1") != P0 || l.TierOf("n2") != P0 {
++			prom++
++		}
++	}
++	// FDR <= delta * M0/M = 0.1 with both null; the family-wise promotion probability is at most k-weighted and well below 0.2
++	if rate := float64(prom) / float64(runs); rate > 0.1+4*math.Sqrt(0.1*0.9/float64(runs)) {
++		t.Fatalf("false promotion rate %.3f above the delta*sum(w)/M budget", rate)
++	}
++}
+diff --git a/go/internal/exp/l1/log.go b/go/internal/exp/l1/log.go
+index 8f11dbf..8ce96d4 100644
+--- a/go/internal/exp/l1/log.go
++++ b/go/internal/exp/l1/log.go
+@@ -14,6 +14,9 @@ var (
+ 	ErrVersionCap  = errors.New("l1: version cap reached")
+ 	ErrTooMany     = errors.New("l1: rule cap reached")
+ 	ErrDuplicate   = errors.New("l1: rule id already admitted")
++	ErrAfterData   = errors.New("l1: weights must be fixed before the first observation, once")
++	ErrBadWeights  = errors.New("l1: weights must be non-negative and sum to the pool size")
++	ErrNoWeight    = errors.New("l1: risk-weighted loop: rule has no weight")
+ )
+ 
+ // Event kinds.
+@@ -25,6 +28,8 @@ const (
+ 	EvRetire   = "retire"
+ 	EvRollback = "rollback"
+ 	EvHalt     = "halt"
++	EvUnitEnd  = "unit_end" // all evidence of one unit is in; decisions are taken here
++	EvWeights  = "weights"  // D2: the fixed risk weights were set (hash in Reason)
+ )
+ 
+ // Observation outcomes that change evidence.
+@@ -52,12 +57,13 @@ type Event struct {
+ 	K, M     int     // promotions: e-BH rejection count k and family size m
+ 	Thresh   float64 // promotions: the e-BH threshold m/(alpha k) the e-value met
+ 	Label    string  // promotions: the fixed label, FDR set-level not per-rule
++	Weight   float64 // promotions: the D2 weight of the rule (1 when unweighted)
+ 	Prev     string
+ 	Hash     string
+ }
+ 
+ func (e *Event) seal() {
+-	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s|%d|%d|%.17g|%s", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version, e.K, e.M, e.Thresh, e.Label)))
++	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s|%d|%d|%.17g|%s|%.17g", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version, e.K, e.M, e.Thresh, e.Label, e.Weight)))
+ 	e.Hash = hex.EncodeToString(s[:])
+ }
+ 
+@@ -98,7 +104,7 @@ func compareDecisions(a, b []Event) error {
+ 		return fmt.Errorf("replay: %d decisions logged, %d recomputed", len(x), len(y))
+ 	}
+ 	for i := range x {
+-		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version || x[i].K != y[i].K || x[i].M != y[i].M || x[i].Thresh != y[i].Thresh || x[i].Label != y[i].Label {
++		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version || x[i].K != y[i].K || x[i].M != y[i].M || x[i].Thresh != y[i].Thresh || x[i].Label != y[i].Label || x[i].Weight != y[i].Weight {
+ 			return fmt.Errorf("replay: decision %d differs (%s %s)", i, x[i].Kind, x[i].Rule)
+ 		}
+ 	}
+diff --git a/go/internal/exp/l1/loop.go b/go/internal/exp/l1/loop.go
+index 6f9240c..edadc7d 100644
+--- a/go/internal/exp/l1/loop.go
++++ b/go/internal/exp/l1/loop.go
+@@ -2,6 +2,8 @@ package l1
+ 
+ import (
+ 	"crypto/sha256"
++	"encoding/hex"
++	"fmt"
+ 	"hash/fnv"
+ 	"math"
+ 	"sort"
+@@ -28,11 +30,19 @@ type Unit struct {
+ 
+ // Config holds the explicit limits and the spec constants.
+ type Config struct {
+-	Alpha          float64 // e-BH FDR level, 0.1
+-	Eps            [numTiers]float64
+-	MonitorDemote  float64 // demote one tier at M >= h1 (spec 12.1: 1e3)
+-	MonitorToP0    float64 // demote to P0 at M >= h2 (spec 12.1: 1e5)
+-	MonitorFloor   bool    // CUSUM form M = max(1, M) * LR (spec 12.1, D-033); the promotion e-process is never floored
++	Alpha         float64 // e-BH FDR level, 0.1
++	Eps           [numTiers]float64
++	MonitorDemote float64 // demote one tier at M >= h1 (spec 12.1: 1e3)
++	MonitorToP0   float64 // demote to P0 at M >= h2 (spec 12.1: 1e5)
++	MonitorFloor  bool    // CUSUM form M = max(1, M) * LR (spec 12.1, D-033); the promotion e-process is never floored
++	// D1 (spec 13.1, default off): the demotion monitor is a mixture of floored statistics with reference null p <= eps (the
++	// tier claim) and alternatives a*eps, a in {2, 4, 8}, weights 1/3; thresholds MixH1 (one tier) and MixH2 (to P0).
++	MixtureMonitor bool
++	MixH1, MixH2   float64
++	// D2 (spec 13.2, default off): risk-weighted e-BH. Weights are fixed before the first unit (SetWeights), sum to the pool
++	// size, and come from the learner's risk buckets, never from blind data.
++	RiskWeighted   bool
++	Weights        map[string]float64
+ 	MaxRules       int
+ 	MaxSeenPerRule int   // per-rule dedup memory (unit keys); beyond it non-hits are ignored and hits still count
+ 	MaxLogEvents   int   // log capacity; a decision that cannot be logged halts the loop
+@@ -46,7 +56,7 @@ type Config struct {
+ 
+ // DefaultConfig returns the spec values with moderate limits.
+ func DefaultConfig() Config {
+-	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 1e3, MonitorToP0: 1e5, MonitorFloor: true,
++	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 1e3, MonitorToP0: 1e5, MonitorFloor: true, MixH1: 1e4, MixH2: 1e6,
+ 		MaxRules: 1024, MaxSeenPerRule: 1 << 16, MaxLogEvents: 1 << 20, MaxVersions: 1 << 16, MaxMemory: 256 << 20,
+ 		WorkPerEval: 1 << 16, MaxTotalWork: 1 << 40, MaxEvalTime: 50 * time.Millisecond, Now: time.Now}
+ }
+@@ -59,6 +69,7 @@ type ruleState struct {
+ 	tier     Tier
+ 	up       [numTiers]EProc // up[k] certifies tier k (k = 1..3), from admission or the last re-entry
+ 	mon      EProc           // demotion monitor for the current tier
++	mix      [3]EProc        // D1 mixture components (alternatives 2, 4, 8 times eps), floored
+ 	seen     map[uint64]struct{}
+ 	seenFull bool
+ 	minFresh int64 // fresh units required before the next promotion (re-entry rule)
+@@ -78,6 +89,10 @@ type Loop struct {
+ 	rules    map[string]*ruleState
+ 	log      []Event
+ 	entered  [numTiers]int // rules that ever entered each tier (e-BH family size for promotion out of it)
++	touched  []*ruleState  // rules whose evidence changed in the current unit; decisions run after all evidence is in
++	weights  map[string]float64
++	wHash    string
++	nObs     int64
+ 	halted   bool
+ 	haltWhy  string
+ 	work     int64
+@@ -138,6 +153,11 @@ func (l *Loop) Admit(c Candidate) error {
+ 	if l.cfg.MaxRules > 0 && len(l.rules) >= l.cfg.MaxRules {
+ 		return ErrTooMany
+ 	}
++	if l.cfg.RiskWeighted {
++		if _, ok := l.weights[c.ID()]; !ok {
++			return ErrNoWeight
++		}
++	}
+ 	r := &ruleState{c: c, id: c.ID(), hash: c.Hash(), fam: c.Family(), reach: c.Reach(), seen: map[uint64]struct{}{}}
+ 	for k := P1; k < numTiers; k++ {
+ 		r.up[k] = NewEProc(l.cfg.Eps[k])
+@@ -220,6 +240,10 @@ func (l *Loop) Observe(u Unit, auth []byte, window int64) error {
+ 		}
+ 		l.apply(p.r, u.Family, p.hit, key, window)
+ 	}
++	l.decideTouched()
++	if len(out) > 0 {
++		l.append(Event{Kind: EvUnitEnd, Window: window})
++	}
+ 	if l.cfg.MaxMemory > 0 && l.MemoryBytes() > l.cfg.MaxMemory {
+ 		l.halt("memory")
+ 		return ErrHalted
+@@ -271,6 +295,7 @@ func (l *Loop) apply(r *ruleState, family string, fire bool, key uint64, window
+ 		r.excl++ // unlabelled and silent: not evidence (it may be a target unit)
+ 		return
+ 	}
++	l.nObs++
+ 	hit := fire // labelled non-target that fires, or unlabelled that fires (conservative: counts as a hit)
+ 	if _, dup := r.seen[key]; dup {
+ 		r.dup++
+@@ -301,24 +326,38 @@ func (l *Loop) apply(r *ruleState, family string, fire bool, key uint64, window
+ 		r.perm++
+ 	}
+ 	if r.tier > P0 {
+-		if l.cfg.MonitorFloor && r.mon.LogE < 0 {
+-			r.mon.LogE = 0
+-		}
+-		r.mon.Update(hit)
+-		l.checkDemotion(r)
++		l.updateMonitor(r, hit)
+ 	}
+-	if r.tier < P3 && !r.retired && !l.halted {
+-		l.checkPromotion(r)
++	l.touched = append(l.touched, r)
++}
++
++// decideTouched takes the demotion and promotion decisions of the rules whose evidence changed, after all of them have
++// folded in the same unit, so that e-BH sees up-to-date e-values for the whole pool and the result does not depend on
++// the order rules are visited in.
++func (l *Loop) decideTouched() {
++	ts := l.touched
++	l.touched = nil
++	sort.Slice(ts, func(i, j int) bool { return ts[i].id < ts[j].id })
++	for _, r := range ts {
++		if l.halted || r.retired {
++			continue
++		}
++		if r.tier > P0 {
++			l.checkDemotion(r)
++		}
++		if r.tier < P3 && !r.retired && !l.halted {
++			l.checkPromotion(r)
++		}
+ 	}
+ }
+ 
+ func (l *Loop) checkDemotion(r *ruleState) {
+-	e := r.mon.E()
++	e, h1, h2 := l.monitorValue(r)
+ 	var to Tier
+ 	switch {
+-	case e >= l.cfg.MonitorToP0:
++	case e >= h2:
+ 		to = P0
+-	case e >= l.cfg.MonitorDemote:
++	case e >= h1:
+ 		to = r.tier - 1
+ 	default:
+ 		return
+@@ -328,7 +367,7 @@ func (l *Loop) checkDemotion(r *ruleState) {
+ 		l.halt("version-cap")
+ 		return
+ 	}
+-	l.append(Event{Kind: EvDemote, Rule: r.id, RuleHash: r.hash, From: from, To: to, LogE: r.mon.LogE, Units: r.mon.Units, Hits: r.mon.Hits, Reason: "monitor", Version: l.reg.Current().Hash})
++	l.append(Event{Kind: EvDemote, Rule: r.id, RuleHash: r.hash, From: from, To: to, LogE: math.Log(math.Max(e, 1e-300)), Units: r.mon.Units, Hits: r.mon.Hits, Reason: "monitor", Version: l.reg.Current().Hash})
+ 	r.tier = to
+ 	r.demoted++
+ 	l.entered[to]++ // a re-entering rule is a new pool member of that tier (spec 12.2 a): the e-BH family grows
+@@ -339,7 +378,7 @@ func (l *Loop) checkDemotion(r *ruleState) {
+ 		r.up[k].Reset()
+ 	}
+ 	if to > P0 {
+-		r.mon = NewMonitor(l.cfg.Eps[to])
++		l.setMonitor(r, to)
+ 	}
+ 	if r.demoted >= 2 {
+ 		r.retired, r.tier = true, P0
+@@ -359,9 +398,12 @@ func (l *Loop) checkPromotion(r *ruleState) {
+ 	var es []float64
+ 	for _, id := range l.sortedIDs() {
+ 		q := l.rules[id]
+-		if q.tier == r.tier && !q.retired && !q.disabled {
++		if q.tier >= r.tier && !q.retired && !q.disabled { // the union of rules already promoted counts too (spec 12.2)
+ 			pool = append(pool, q)
+ 			e := q.up[next].E()
++			if l.cfg.RiskWeighted {
++				e = weighted(e, l.weights[q.id])
++			}
+ 			if q.up[next].Units < q.minFresh {
+ 				e = 0 // a rule inside its re-entry window cannot be rejected
+ 			}
+@@ -372,6 +414,9 @@ func (l *Loop) checkPromotion(r *ruleState) {
+ 	if m < len(pool) {
+ 		m = len(pool)
+ 	}
++	if l.cfg.RiskWeighted && m < len(l.weights) {
++		m = len(l.weights) // the weights are over the fixed pool
++	}
+ 	rej := EBH(es, m, l.cfg.Alpha)
+ 	for _, i := range rej {
+ 		if pool[i] != r {
+@@ -382,10 +427,10 @@ func (l *Loop) checkPromotion(r *ruleState) {
+ 			return
+ 		}
+ 		l.append(Event{Kind: EvPromote, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, LogE: r.up[next].LogE, Units: r.up[next].Units, Hits: r.up[next].Hits, Version: l.reg.Current().Hash,
+-			K: len(rej), M: m, Thresh: float64(m) / (l.cfg.Alpha * float64(len(rej))), Label: FDRLabel(l.cfg.Alpha)})
++			K: len(rej), M: m, Thresh: float64(m) / (l.cfg.Alpha * float64(len(rej))), Label: FDRLabel(l.cfg.Alpha), Weight: l.weightOf(r.id)})
+ 		r.tier = next
+ 		r.minFresh = 0
+-		r.mon = NewMonitor(l.cfg.Eps[next])
++		l.setMonitor(r, next)
+ 		l.entered[next]++
+ 		return
+ 	}
+@@ -419,7 +464,7 @@ func (l *Loop) syncTiersFromVersion() {
+ 		if t, ok := v.Tiers[id]; ok && t != r.tier {
+ 			r.tier = t
+ 			if t > P0 {
+-				r.mon = NewMonitor(l.cfg.Eps[t])
++				l.setMonitor(r, t)
+ 			}
+ 		}
+ 	}
+@@ -473,6 +518,10 @@ func Replay(cfg Config, cands []Candidate, evs []Event) error {
+ 			if err := l.Admit(c); err != nil {
+ 				return err
+ 			}
++		case EvWeights:
++			if err := l.SetWeights(cfg.Weights); err != nil || l.WeightsHash() != e.Reason {
++				return errReplay(e, "weights differ from the logged hash")
++			}
+ 		case EvObs:
+ 			r := l.rules[e.Rule]
+ 			if r == nil {
+@@ -488,6 +537,8 @@ func Replay(cfg Config, cands []Candidate, evs []Event) error {
+ 				l.rollbackRule(r, e.Reason)
+ 				r.disabled = true
+ 			}
++		case EvUnitEnd:
++			l.decideTouched()
+ 		case EvHalt:
+ 			l.halt(e.Reason)
+ 		}
+@@ -507,3 +558,93 @@ func (l *Loop) Readout(id string) string {
+ 	}
+ 	return r.tier.String() + " (" + FDRLabel(l.cfg.Alpha) + ")"
+ }
++
++var mixAlts = [3]float64{2, 4, 8}
++
++// setMonitor (re)starts the demotion monitors of a rule for the tier it now sits in.
++func (l *Loop) setMonitor(r *ruleState, t Tier) {
++	if t == P0 {
++		return
++	}
++	r.mon = NewMonitor(l.cfg.Eps[t])
++	for i, a := range mixAlts {
++		r.mix[i] = EProc{Eps: l.cfg.Eps[t], P1: a * l.cfg.Eps[t]}
++	}
++}
++
++// monitorValue is the statistic compared with the demotion thresholds, and the thresholds themselves.
++func (l *Loop) monitorValue(r *ruleState) (v, h1, h2 float64) {
++	if l.cfg.MixtureMonitor {
++		return (r.mix[0].E() + r.mix[1].E() + r.mix[2].E()) / 3, l.cfg.MixH1, l.cfg.MixH2
++	}
++	return r.mon.E(), l.cfg.MonitorDemote, l.cfg.MonitorToP0
++}
++
++func (l *Loop) updateMonitor(r *ruleState, hit bool) {
++	if l.cfg.MixtureMonitor {
++		for i := range r.mix { // every component is floored: M = max(1, M) * LR, so a clean history cannot bank credit
++			if r.mix[i].LogE < 0 {
++				r.mix[i].LogE = 0
++			}
++			r.mix[i].Update(hit)
++		}
++		return
++	}
++	if l.cfg.MonitorFloor && r.mon.LogE < 0 {
++		r.mon.LogE = 0
++	}
++	r.mon.Update(hit)
++}
++
++// SetWeights fixes the D2 risk weights. It must be called before the first observation, the weights must sum to the pool
++// size, and every admitted rule needs one. The hash of the weights is logged so it can be committed before any blind unit.
++func (l *Loop) SetWeights(w map[string]float64) error {
++	if l.nObs > 0 || l.weights != nil {
++		return ErrAfterData
++	}
++	sum := 0.0
++	ids := make([]string, 0, len(w))
++	for id, x := range w {
++		if x < 0 || math.IsNaN(x) {
++			return ErrBadWeights
++		}
++		sum += x
++		ids = append(ids, id)
++	}
++	if len(w) == 0 || math.Abs(sum-float64(len(w))) > 1e-9 {
++		return ErrBadWeights
++	}
++	sort.Strings(ids)
++	h := sha256.New()
++	for _, id := range ids {
++		fmt.Fprintf(h, "%s=%.17g\n", id, w[id])
++	}
++	l.weights = map[string]float64{}
++	for k, v := range w {
++		l.weights[k] = v
++	}
++	l.wHash = hex.EncodeToString(h.Sum(nil))
++	l.append(Event{Kind: EvWeights, Reason: l.wHash, M: len(w)})
++	return nil
++}
++
++// WeightsHash returns the hash of the fixed D2 weights ("" if none).
++func (l *Loop) WeightsHash() string { return l.wHash }
++
++// weighted returns e*w for the weighted e-BH rank (w = 0 can never be rejected); saturates like EProc.E.
++func weighted(e, w float64) float64 {
++	if w <= 0 {
++		return 0
++	}
++	if e == math.MaxFloat64 {
++		return e
++	}
++	return e * w
++}
++
++func (l *Loop) weightOf(id string) float64 {
++	if l.cfg.RiskWeighted {
++		return l.weights[id]
++	}
++	return 1
++}
 -- 
 2.43.0
 

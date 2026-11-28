@@ -2,6 +2,8 @@ package l1
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"hash/fnv"
 	"math"
 	"sort"
@@ -28,11 +30,19 @@ type Unit struct {
 
 // Config holds the explicit limits and the spec constants.
 type Config struct {
-	Alpha          float64 // e-BH FDR level, 0.1
-	Eps            [numTiers]float64
-	MonitorDemote  float64 // demote one tier at M >= h1 (spec 12.1: 1e3)
-	MonitorToP0    float64 // demote to P0 at M >= h2 (spec 12.1: 1e5)
-	MonitorFloor   bool    // CUSUM form M = max(1, M) * LR (spec 12.1, D-033); the promotion e-process is never floored
+	Alpha         float64 // e-BH FDR level, 0.1
+	Eps           [numTiers]float64
+	MonitorDemote float64 // demote one tier at M >= h1 (spec 12.1: 1e3)
+	MonitorToP0   float64 // demote to P0 at M >= h2 (spec 12.1: 1e5)
+	MonitorFloor  bool    // CUSUM form M = max(1, M) * LR (spec 12.1, D-033); the promotion e-process is never floored
+	// D1 (spec 13.1, default off): the demotion monitor is a mixture of floored statistics with reference null p <= eps (the
+	// tier claim) and alternatives a*eps, a in {2, 4, 8}, weights 1/3; thresholds MixH1 (one tier) and MixH2 (to P0).
+	MixtureMonitor bool
+	MixH1, MixH2   float64
+	// D2 (spec 13.2, default off): risk-weighted e-BH. Weights are fixed before the first unit (SetWeights), sum to the pool
+	// size, and come from the learner's risk buckets, never from blind data.
+	RiskWeighted   bool
+	Weights        map[string]float64
 	MaxRules       int
 	MaxSeenPerRule int   // per-rule dedup memory (unit keys); beyond it non-hits are ignored and hits still count
 	MaxLogEvents   int   // log capacity; a decision that cannot be logged halts the loop
@@ -46,7 +56,7 @@ type Config struct {
 
 // DefaultConfig returns the spec values with moderate limits.
 func DefaultConfig() Config {
-	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 1e3, MonitorToP0: 1e5, MonitorFloor: true,
+	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 1e3, MonitorToP0: 1e5, MonitorFloor: true, MixH1: 1e4, MixH2: 1e6,
 		MaxRules: 1024, MaxSeenPerRule: 1 << 16, MaxLogEvents: 1 << 20, MaxVersions: 1 << 16, MaxMemory: 256 << 20,
 		WorkPerEval: 1 << 16, MaxTotalWork: 1 << 40, MaxEvalTime: 50 * time.Millisecond, Now: time.Now}
 }
@@ -59,6 +69,7 @@ type ruleState struct {
 	tier     Tier
 	up       [numTiers]EProc // up[k] certifies tier k (k = 1..3), from admission or the last re-entry
 	mon      EProc           // demotion monitor for the current tier
+	mix      [3]EProc        // D1 mixture components (alternatives 2, 4, 8 times eps), floored
 	seen     map[uint64]struct{}
 	seenFull bool
 	minFresh int64 // fresh units required before the next promotion (re-entry rule)
@@ -78,6 +89,10 @@ type Loop struct {
 	rules    map[string]*ruleState
 	log      []Event
 	entered  [numTiers]int // rules that ever entered each tier (e-BH family size for promotion out of it)
+	touched  []*ruleState  // rules whose evidence changed in the current unit; decisions run after all evidence is in
+	weights  map[string]float64
+	wHash    string
+	nObs     int64
 	halted   bool
 	haltWhy  string
 	work     int64
@@ -137,6 +152,11 @@ func (l *Loop) Admit(c Candidate) error {
 	}
 	if l.cfg.MaxRules > 0 && len(l.rules) >= l.cfg.MaxRules {
 		return ErrTooMany
+	}
+	if l.cfg.RiskWeighted {
+		if _, ok := l.weights[c.ID()]; !ok {
+			return ErrNoWeight
+		}
 	}
 	r := &ruleState{c: c, id: c.ID(), hash: c.Hash(), fam: c.Family(), reach: c.Reach(), seen: map[uint64]struct{}{}}
 	for k := P1; k < numTiers; k++ {
@@ -220,6 +240,10 @@ func (l *Loop) Observe(u Unit, auth []byte, window int64) error {
 		}
 		l.apply(p.r, u.Family, p.hit, key, window)
 	}
+	l.decideTouched()
+	if len(out) > 0 {
+		l.append(Event{Kind: EvUnitEnd, Window: window})
+	}
 	if l.cfg.MaxMemory > 0 && l.MemoryBytes() > l.cfg.MaxMemory {
 		l.halt("memory")
 		return ErrHalted
@@ -271,6 +295,7 @@ func (l *Loop) apply(r *ruleState, family string, fire bool, key uint64, window 
 		r.excl++ // unlabelled and silent: not evidence (it may be a target unit)
 		return
 	}
+	l.nObs++
 	hit := fire // labelled non-target that fires, or unlabelled that fires (conservative: counts as a hit)
 	if _, dup := r.seen[key]; dup {
 		r.dup++
@@ -301,24 +326,38 @@ func (l *Loop) apply(r *ruleState, family string, fire bool, key uint64, window 
 		r.perm++
 	}
 	if r.tier > P0 {
-		if l.cfg.MonitorFloor && r.mon.LogE < 0 {
-			r.mon.LogE = 0
-		}
-		r.mon.Update(hit)
-		l.checkDemotion(r)
+		l.updateMonitor(r, hit)
 	}
-	if r.tier < P3 && !r.retired && !l.halted {
-		l.checkPromotion(r)
+	l.touched = append(l.touched, r)
+}
+
+// decideTouched takes the demotion and promotion decisions of the rules whose evidence changed, after all of them have
+// folded in the same unit, so that e-BH sees up-to-date e-values for the whole pool and the result does not depend on
+// the order rules are visited in.
+func (l *Loop) decideTouched() {
+	ts := l.touched
+	l.touched = nil
+	sort.Slice(ts, func(i, j int) bool { return ts[i].id < ts[j].id })
+	for _, r := range ts {
+		if l.halted || r.retired {
+			continue
+		}
+		if r.tier > P0 {
+			l.checkDemotion(r)
+		}
+		if r.tier < P3 && !r.retired && !l.halted {
+			l.checkPromotion(r)
+		}
 	}
 }
 
 func (l *Loop) checkDemotion(r *ruleState) {
-	e := r.mon.E()
+	e, h1, h2 := l.monitorValue(r)
 	var to Tier
 	switch {
-	case e >= l.cfg.MonitorToP0:
+	case e >= h2:
 		to = P0
-	case e >= l.cfg.MonitorDemote:
+	case e >= h1:
 		to = r.tier - 1
 	default:
 		return
@@ -328,7 +367,7 @@ func (l *Loop) checkDemotion(r *ruleState) {
 		l.halt("version-cap")
 		return
 	}
-	l.append(Event{Kind: EvDemote, Rule: r.id, RuleHash: r.hash, From: from, To: to, LogE: r.mon.LogE, Units: r.mon.Units, Hits: r.mon.Hits, Reason: "monitor", Version: l.reg.Current().Hash})
+	l.append(Event{Kind: EvDemote, Rule: r.id, RuleHash: r.hash, From: from, To: to, LogE: math.Log(math.Max(e, 1e-300)), Units: r.mon.Units, Hits: r.mon.Hits, Reason: "monitor", Version: l.reg.Current().Hash})
 	r.tier = to
 	r.demoted++
 	l.entered[to]++ // a re-entering rule is a new pool member of that tier (spec 12.2 a): the e-BH family grows
@@ -339,7 +378,7 @@ func (l *Loop) checkDemotion(r *ruleState) {
 		r.up[k].Reset()
 	}
 	if to > P0 {
-		r.mon = NewMonitor(l.cfg.Eps[to])
+		l.setMonitor(r, to)
 	}
 	if r.demoted >= 2 {
 		r.retired, r.tier = true, P0
@@ -359,9 +398,12 @@ func (l *Loop) checkPromotion(r *ruleState) {
 	var es []float64
 	for _, id := range l.sortedIDs() {
 		q := l.rules[id]
-		if q.tier == r.tier && !q.retired && !q.disabled {
+		if q.tier >= r.tier && !q.retired && !q.disabled { // the union of rules already promoted counts too (spec 12.2)
 			pool = append(pool, q)
 			e := q.up[next].E()
+			if l.cfg.RiskWeighted {
+				e = weighted(e, l.weights[q.id])
+			}
 			if q.up[next].Units < q.minFresh {
 				e = 0 // a rule inside its re-entry window cannot be rejected
 			}
@@ -371,6 +413,9 @@ func (l *Loop) checkPromotion(r *ruleState) {
 	m := l.entered[r.tier]
 	if m < len(pool) {
 		m = len(pool)
+	}
+	if l.cfg.RiskWeighted && m < len(l.weights) {
+		m = len(l.weights) // the weights are over the fixed pool
 	}
 	rej := EBH(es, m, l.cfg.Alpha)
 	for _, i := range rej {
@@ -382,10 +427,10 @@ func (l *Loop) checkPromotion(r *ruleState) {
 			return
 		}
 		l.append(Event{Kind: EvPromote, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, LogE: r.up[next].LogE, Units: r.up[next].Units, Hits: r.up[next].Hits, Version: l.reg.Current().Hash,
-			K: len(rej), M: m, Thresh: float64(m) / (l.cfg.Alpha * float64(len(rej))), Label: FDRLabel(l.cfg.Alpha)})
+			K: len(rej), M: m, Thresh: float64(m) / (l.cfg.Alpha * float64(len(rej))), Label: FDRLabel(l.cfg.Alpha), Weight: l.weightOf(r.id)})
 		r.tier = next
 		r.minFresh = 0
-		r.mon = NewMonitor(l.cfg.Eps[next])
+		l.setMonitor(r, next)
 		l.entered[next]++
 		return
 	}
@@ -419,7 +464,7 @@ func (l *Loop) syncTiersFromVersion() {
 		if t, ok := v.Tiers[id]; ok && t != r.tier {
 			r.tier = t
 			if t > P0 {
-				r.mon = NewMonitor(l.cfg.Eps[t])
+				l.setMonitor(r, t)
 			}
 		}
 	}
@@ -473,6 +518,10 @@ func Replay(cfg Config, cands []Candidate, evs []Event) error {
 			if err := l.Admit(c); err != nil {
 				return err
 			}
+		case EvWeights:
+			if err := l.SetWeights(cfg.Weights); err != nil || l.WeightsHash() != e.Reason {
+				return errReplay(e, "weights differ from the logged hash")
+			}
 		case EvObs:
 			r := l.rules[e.Rule]
 			if r == nil {
@@ -488,6 +537,8 @@ func Replay(cfg Config, cands []Candidate, evs []Event) error {
 				l.rollbackRule(r, e.Reason)
 				r.disabled = true
 			}
+		case EvUnitEnd:
+			l.decideTouched()
 		case EvHalt:
 			l.halt(e.Reason)
 		}
@@ -506,4 +557,94 @@ func (l *Loop) Readout(id string) string {
 		return "P0 (shadow, no claim)"
 	}
 	return r.tier.String() + " (" + FDRLabel(l.cfg.Alpha) + ")"
+}
+
+var mixAlts = [3]float64{2, 4, 8}
+
+// setMonitor (re)starts the demotion monitors of a rule for the tier it now sits in.
+func (l *Loop) setMonitor(r *ruleState, t Tier) {
+	if t == P0 {
+		return
+	}
+	r.mon = NewMonitor(l.cfg.Eps[t])
+	for i, a := range mixAlts {
+		r.mix[i] = EProc{Eps: l.cfg.Eps[t], P1: a * l.cfg.Eps[t]}
+	}
+}
+
+// monitorValue is the statistic compared with the demotion thresholds, and the thresholds themselves.
+func (l *Loop) monitorValue(r *ruleState) (v, h1, h2 float64) {
+	if l.cfg.MixtureMonitor {
+		return (r.mix[0].E() + r.mix[1].E() + r.mix[2].E()) / 3, l.cfg.MixH1, l.cfg.MixH2
+	}
+	return r.mon.E(), l.cfg.MonitorDemote, l.cfg.MonitorToP0
+}
+
+func (l *Loop) updateMonitor(r *ruleState, hit bool) {
+	if l.cfg.MixtureMonitor {
+		for i := range r.mix { // every component is floored: M = max(1, M) * LR, so a clean history cannot bank credit
+			if r.mix[i].LogE < 0 {
+				r.mix[i].LogE = 0
+			}
+			r.mix[i].Update(hit)
+		}
+		return
+	}
+	if l.cfg.MonitorFloor && r.mon.LogE < 0 {
+		r.mon.LogE = 0
+	}
+	r.mon.Update(hit)
+}
+
+// SetWeights fixes the D2 risk weights. It must be called before the first observation, the weights must sum to the pool
+// size, and every admitted rule needs one. The hash of the weights is logged so it can be committed before any blind unit.
+func (l *Loop) SetWeights(w map[string]float64) error {
+	if l.nObs > 0 || l.weights != nil {
+		return ErrAfterData
+	}
+	sum := 0.0
+	ids := make([]string, 0, len(w))
+	for id, x := range w {
+		if x < 0 || math.IsNaN(x) {
+			return ErrBadWeights
+		}
+		sum += x
+		ids = append(ids, id)
+	}
+	if len(w) == 0 || math.Abs(sum-float64(len(w))) > 1e-9 {
+		return ErrBadWeights
+	}
+	sort.Strings(ids)
+	h := sha256.New()
+	for _, id := range ids {
+		fmt.Fprintf(h, "%s=%.17g\n", id, w[id])
+	}
+	l.weights = map[string]float64{}
+	for k, v := range w {
+		l.weights[k] = v
+	}
+	l.wHash = hex.EncodeToString(h.Sum(nil))
+	l.append(Event{Kind: EvWeights, Reason: l.wHash, M: len(w)})
+	return nil
+}
+
+// WeightsHash returns the hash of the fixed D2 weights ("" if none).
+func (l *Loop) WeightsHash() string { return l.wHash }
+
+// weighted returns e*w for the weighted e-BH rank (w = 0 can never be rejected); saturates like EProc.E.
+func weighted(e, w float64) float64 {
+	if w <= 0 {
+		return 0
+	}
+	if e == math.MaxFloat64 {
+		return e
+	}
+	return e * w
+}
+
+func (l *Loop) weightOf(id string) float64 {
+	if l.cfg.RiskWeighted {
+		return l.weights[id]
+	}
+	return 1
 }

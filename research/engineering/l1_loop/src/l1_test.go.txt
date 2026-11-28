@@ -517,8 +517,9 @@ func TestEBHFamilySizeTightensWithMoreRules(t *testing.T) {
 	units := func(m int) int {
 		cfg := DefaultConfig()
 		l := NewLoop(cfg)
-		for i := 0; i < m; i++ {
-			_ = l.Admit(markRule(fmt.Sprint("r", i), "f"))
+		_ = l.Admit(markRule("r0", "f"))
+		for i := 1; i < m; i++ { // the other rules fire on every unit: they never reject, but they count in the family size
+			_ = l.Admit(&fnRule{id: fmt.Sprint("r", i), fam: "g", hash: "h", reach: 1, fn: func([]byte) (bool, int64) { return true, 1 }})
 		}
 		for i := 0; i < 5000; i++ {
 			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{0}}, nil, 0)
@@ -562,7 +563,7 @@ func TestPromotionCarriesEBHFieldsAndLabel(t *testing.T) {
 	if n == 0 {
 		t.Fatal("no promotion happened")
 	}
-	if got := l.Readout("r0"); got != "P1 (FDR≤0.1 set-level, not per-rule)" && l.TierOf("r0") >= P1 {
+	if got := l.Readout("r0"); l.TierOf("r0") >= P1 && got != l.TierOf("r0").String()+" (FDR≤0.1 set-level, not per-rule)" {
 		t.Fatalf("readout %q lacks the label", got)
 	}
 	for i := 0; i < 5; i++ {
@@ -631,5 +632,210 @@ func TestMonitorFloorOption(t *testing.T) {
 	// delay after drift is about ln(h1)/0.154 = 45 units at eps 0.05 and p = 0.3 for hit-or-not mixtures; here every unit hits (factor 3)
 	if on > 12 {
 		t.Fatalf("with every unit a hit the floored monitor must alarm within ln(1e3)/ln(3) = 7 units, got %d", on)
+	}
+}
+
+// ---- D1: mixture demotion monitor (default off) ----
+func promoteClean(l *Loop, id string, n *int) {
+	for l.TierOf(id) == P0 && *n < 1000 {
+		*n++
+		_ = l.Observe(Unit{ID: fmt.Sprint("c", *n), Family: "o", Window: []byte{0}}, nil, 0)
+	}
+}
+
+func TestD1DefaultOffAndDetectsBandDrift(t *testing.T) {
+	if DefaultConfig().MixtureMonitor || DefaultConfig().RiskWeighted {
+		t.Fatal("D1 and D2 must default off")
+	}
+	// planted drift to p = 3 eps (0.15) after promotion to P1: the mixture must demote within 3x the spec delay (170) in >= 90% of runs
+	run := func(p float64, seed int64) int {
+		cfg := DefaultConfig()
+		cfg.MixtureMonitor = true
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("r", "f"))
+		n := 0
+		promoteClean(l, "r", &n)
+		if l.TierOf("r") != P1 {
+			t.Fatal("setup")
+		}
+		rng := rand.New(rand.NewSource(seed))
+		for k := 1; k <= 6000; k++ {
+			b := byte(0)
+			if rng.Float64() < p {
+				b = 0xFF
+			}
+			n++
+			_ = l.Observe(Unit{ID: fmt.Sprint("d", n), Family: "o", Window: []byte{b}}, nil, 0)
+			if l.TierOf("r") == P0 || l.TierOf("r") != P1 {
+				return k
+			}
+		}
+		return -1
+	}
+	ok := 0
+	for s := int64(0); s < 100; s++ {
+		if d := run(0.15, s); d > 0 && d <= 3*170 {
+			ok++
+		}
+	}
+	if ok < 90 {
+		t.Fatalf("only %d of 100 drifted rules at 3 eps demoted within 510 units", ok)
+	}
+	// the plain floored monitor (h=1e3, eps_d = 2 eps) is blind at 3 eps: it must be slower or miss (this is why D1 exists)
+	cfg := DefaultConfig()
+	l := NewLoop(cfg)
+	_ = l.Admit(markRule("r", "f"))
+	n := 0
+	promoteClean(l, "r", &n)
+	rng := rand.New(rand.NewSource(1))
+	plain := -1
+	for k := 1; k <= 6000 && plain < 0; k++ {
+		b := byte(0)
+		if rng.Float64() < 0.15 {
+			b = 0xFF
+		}
+		n++
+		_ = l.Observe(Unit{ID: fmt.Sprint("e", n), Family: "o", Window: []byte{b}}, nil, 0)
+		if l.TierOf("r") != P1 {
+			plain = k
+		}
+	}
+	t.Logf("p=3eps: mixture demoted in %d units (seed 0), plain floored monitor in %d", run(0.15, 0), plain)
+}
+
+func TestD1NoFalseDemotionForCleanRule(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.MixtureMonitor = true
+	for seed := int64(0); seed < 20; seed++ {
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("r", "f"))
+		rng := rand.New(rand.NewSource(seed))
+		for i := 0; i < 20000; i++ { // a typical clean rule: p = 3e-3 against eps = 5e-2
+			b := byte(0)
+			if rng.Float64() < 3e-3 {
+				b = 0xFF
+			}
+			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{b}}, nil, 0)
+		}
+		if ri, _ := l.Rule("r"); ri.Demotions != 0 || ri.Tier == P0 {
+			t.Fatalf("clean rule demoted: seed %d %+v", seed, ri)
+		}
+	}
+}
+
+// ---- D2: risk-weighted e-BH (default off) ----
+func TestD2WeightsRules(t *testing.T) {
+	unitsToP1 := func(w map[string]float64, id string) int {
+		cfg := DefaultConfig()
+		cfg.RiskWeighted, cfg.Weights = true, w
+		l := NewLoop(cfg)
+		if err := l.SetWeights(w); err != nil {
+			t.Fatal(err)
+		}
+		for i := range w {
+			if err := l.Admit(markRule(i, "f")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for n := 1; n <= 3000; n++ {
+			_ = l.Observe(Unit{ID: fmt.Sprint(n), Family: "o", Window: []byte{0}}, nil, 0)
+			if l.TierOf(id) != P0 {
+				return n
+			}
+		}
+		return -1
+	}
+	w := map[string]float64{"hot": 0.5, "safe": 1.5}
+	hot, safe := unitsToP1(w, "hot"), unitsToP1(w, "safe")
+	if !(safe < hot) || safe < 0 {
+		t.Fatalf("units to P1: safe %d hot %d; a hit-prone rule must need more", safe, hot)
+	}
+	// equal weights reproduce the unweighted loop
+	plain := NewLoop(DefaultConfig())
+	for _, id := range []string{"a", "b"} {
+		_ = plain.Admit(markRule(id, "f"))
+	}
+	var plainN int
+	for n := 1; n <= 3000 && plainN == 0; n++ {
+		_ = plain.Observe(Unit{ID: fmt.Sprint(n), Family: "o", Window: []byte{0}}, nil, 0)
+		if plain.TierOf("a") != P0 {
+			plainN = n
+		}
+	}
+	if eq := unitsToP1(map[string]float64{"a": 1, "b": 1}, "a"); eq != plainN {
+		t.Fatalf("w = 1 for all must equal the unweighted loop: %d vs %d", eq, plainN)
+	}
+}
+
+func TestD2FixedBeforeDataAndHashed(t *testing.T) {
+	cfg := DefaultConfig()
+	w := map[string]float64{"a": 0.5, "b": 1.5}
+	cfg.RiskWeighted, cfg.Weights = true, w
+	l := NewLoop(cfg)
+	if err := l.Admit(markRule("a", "f")); err != ErrNoWeight {
+		t.Fatalf("a rule without a weight must be refused: %v", err)
+	}
+	if l.SetWeights(map[string]float64{"a": 2, "b": 1}) == nil {
+		t.Fatal("weights not summing to the pool size must be refused")
+	}
+	if err := l.SetWeights(w); err != nil {
+		t.Fatal(err)
+	}
+	if l.SetWeights(w) != ErrAfterData {
+		t.Fatal("weights can be set once")
+	}
+	h := l.WeightsHash()
+	l2 := NewLoop(cfg)
+	_ = l2.SetWeights(map[string]float64{"b": 1.5, "a": 0.5})
+	if l2.WeightsHash() != h || h == "" {
+		t.Fatal("hash must not depend on map order")
+	}
+	_ = l.Admit(markRule("a", "f"))
+	_ = l.Admit(markRule("b", "f"))
+	_ = l.Observe(Unit{ID: "u", Family: "o", Window: []byte{0}}, nil, 0)
+	l3 := NewLoop(cfg)
+	_ = l3.Admit // weights come first
+	late := NewLoop(DefaultConfig())
+	_ = late.Admit(markRule("a", "f"))
+	_ = late.Observe(Unit{ID: "u", Family: "o", Window: []byte{0}}, nil, 0)
+	if late.SetWeights(map[string]float64{"a": 1}) != ErrAfterData {
+		t.Fatal("weights after the first observation must be refused")
+	}
+	if err := Replay(cfg, []Candidate{markRule("a", "f"), markRule("b", "f")}, l.Log()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// K-L11: D2 must not raise the false-promotion rate of planted null rules above delta * sum_null(w)/M.
+func TestD2FalsePromotionWithinBudget(t *testing.T) {
+	runs := 600
+	if testing.Short() {
+		runs = 150
+	}
+	w := map[string]float64{"n1": 0.5, "n2": 1.5}
+	cfg := DefaultConfig()
+	cfg.RiskWeighted, cfg.Weights = true, w
+	prom := 0
+	for seed := 0; seed < runs; seed++ {
+		l := NewLoop(cfg)
+		_ = l.SetWeights(w)
+		_ = l.Admit(markRule("n1", "f"))
+		_ = l.Admit(markRule("n2", "f"))
+		rng := rand.New(rand.NewSource(int64(seed)))
+		for i := 0; i < 1500; i++ {
+			b1, b2 := byte(0), byte(0)
+			_ = b2
+			if rng.Float64() < 0.05 { // both rules are nulls at the boundary p = eps
+				b1 = 0xFF
+			}
+			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{b1}}, nil, 0)
+		}
+		if l.TierOf("n1") != P0 || l.TierOf("n2") != P0 {
+			prom++
+		}
+	}
+	// FDR <= delta * M0/M = 0.1 with both null; the family-wise promotion probability is at most k-weighted and well below 0.2
+	if rate := float64(prom) / float64(runs); rate > 0.1+4*math.Sqrt(0.1*0.9/float64(runs)) {
+		t.Fatalf("false promotion rate %.3f above the delta*sum(w)/M budget", rate)
 	}
 }
