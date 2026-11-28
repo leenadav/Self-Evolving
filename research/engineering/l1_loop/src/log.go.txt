@@ -61,6 +61,7 @@ type Event struct {
 	Version  string  // rule-set version hash after the event (decisions only)
 	K, M     int     // promotions: e-BH rejection count k and family size m
 	Thresh   float64 // promotions: the e-BH threshold m/(alpha k) the e-value met
+	Sig      string  // contract events: keyed MAC of the verdict (W6)
 	Label    string  // promotions: the fixed label, FDR set-level not per-rule
 	Weight   float64 // promotions: the D2 weight of the rule (1 when unweighted)
 	Prev     string
@@ -68,7 +69,7 @@ type Event struct {
 }
 
 func (e *Event) seal() {
-	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s|%d|%d|%.17g|%s|%.17g", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version, e.K, e.M, e.Thresh, e.Label, e.Weight)))
+	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s|%d|%d|%.17g|%s|%.17g|%s", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version, e.K, e.M, e.Thresh, e.Label, e.Weight, e.Sig)))
 	e.Hash = hex.EncodeToString(s[:])
 }
 
