@@ -158,6 +158,9 @@ func (t *Tap) Feed(p []byte) {
 	t.buf = append(t.buf, p[:g]...)
 }
 
+// Done reports whether the tap already evaluated (false on nil).
+func (t *Tap) Done() bool { return t != nil && t.done }
+
 // Finish evaluates once and frees the buffer. Safe on nil.
 func (t *Tap) Finish() ExpVerdict {
 	if t == nil || t.done {

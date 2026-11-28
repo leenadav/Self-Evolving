@@ -1,0 +1,28 @@
+package engine
+
+import (
+	"fmt"
+	"os"
+	"testing"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp"
+)
+
+// With PD_EXP_TAP=1 the whole package suite runs with the shadow tap on; the tap must never
+// change an authoritative result, so every existing assertion is the regression check.
+func TestMain(m *testing.M) {
+	var meter *exp.Meter
+	if exp.EnvEnabled() {
+		meter = exp.NewMeter(64, 1<<30, 1<<40)
+		exp.SetGlobal(func() *exp.Tap {
+			return exp.NewTap(64, meter, func(w []byte, tr bool, _ *exp.Meter) exp.ExpVerdict {
+				return exp.ExpVerdict{Kind: exp.Abstain, Reason: exp.ReasonNoRules, DecisionOffset: -1}
+			})
+		})
+	}
+	code := m.Run()
+	if meter != nil {
+		fmt.Fprintf(os.Stderr, "exp tap on: peak shadow bytes %d, unreleased at exit %d, flows released %d\n", meter.PeakEngine, meter.EngineBytes, len(meter.RetainedHist))
+	}
+	os.Exit(code)
+}
