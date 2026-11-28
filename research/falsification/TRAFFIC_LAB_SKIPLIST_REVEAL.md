@@ -4,13 +4,13 @@ Follows ECHO_NULL_PROTOCOL_AND_HOLDOUT.md. The pool is the engineer's (branch `c
 
 ## Seed
 
-`SEED = <revealed below>`; the commitment `2c6574dbb64e437350e3dd8928a6a32d8bb45b5cb31ffa07b0bc5577419b675d` is the sha256 of the seed file, which is the 64 hex characters followed by one newline.
+The commitment `2c6574dbb64e437350e3dd8928a6a32d8bb45b5cb31ffa07b0bc5577419b675d` is the sha256 of the seed file, which is the 64 hex characters followed by one newline.
 
 ```
-SEED = 9d1b8b3b5c0f4e3a7a6e2f11c8d94c1a0b77e5f3d2a6c48e19f0b3a57d6c2e84
+SEED = 1a7cffd08d836caf03bdd2f298d0194c3aae5bcfba5ff14d50f6bdbbfa7c4942
 ```
 
-(Reader check: `printf '%s\n' "$SEED" | sha256sum` must give the commitment above.)
+Reader check: `printf '%s\n' "$SEED" | sha256sum` must give the commitment above (I ran it: it does). Note: the first commit of this file carried a wrong placeholder seed value; ignore it, this is the real one.
 
 ## Rule (exactly as registered, with the separator fixed)
 
