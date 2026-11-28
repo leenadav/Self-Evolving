@@ -25,7 +25,7 @@ A small (about 600 lines of Go plus tests), dependency-light **registry validato
 - **Registry** (`contracts/registry.yaml`, `version: 1`): a list of `Contract` entries (id `AREA-NNN`, area, invariant text, authority,
   `code` globs, `configs`, `transitions.permitted/forbidden`, `tests` as `{file, name}`, `validation` in unit/integration/e2e,
   `compatibility`, `status` enforced|open, `owner_approved`, `question` for open entries), plus `protected` (the gate's own files),
-  `amended` and `retired` records (`{id, reason}`). At `0988e62`: 39 enforced, 13 open, 0 `owner_approved: true`.
+  `amended` and `retired` records (`{id, reason}`). At `0988e62`: 51 contracts, 38 enforced and 13 open (the Falsifier's count; my first count of 39 included a comment line), 0 `owner_approved: true`.
 - **`validate`**: parse with unknown fields rejected; ids unique and well-formed; an enforced entry needs at least one test, a valid
   `validation`, and at least one forbidden transition; every `code` glob matches a file; each named test must be in a `_test.go`
   file in the default linux/amd64 build (judged by `go/build`), parse as Go, be a top-level function with a body, and **not contain a

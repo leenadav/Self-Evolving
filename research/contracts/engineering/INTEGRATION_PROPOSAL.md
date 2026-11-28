@@ -3,6 +3,8 @@
 Author: Engineer (Sonnet 5.5). Date: 2026-11-28. Status: **proposal only. Nothing is implemented, and nothing is implemented until the Falsifier's review of this design is complete and the PI approves.**
 Companion to `ASSESSMENT.md`. Revision 2 folds in the Falsifier's probe results (PR #8, `research/contracts/falsification/source-assessment.md`) and the Theorist's reading (PR #10, `research/contracts/theory/`), and replaces revision 1's roughly 1,300-line design with a smaller one.
 
+> **Superseded in part by `VERIFICATION_ARCHITECTURE.md` (draft 2), after the Falsifier's design review.** Corrections: protected evidence is black-box and gate-authored, so any use of candidate-supplied `go test -json` results is withdrawn (forgeable, X1); resource counters are measured by the gate, not self-reported; mutation is a one-time measure of the Falsifier's suite, not a per-candidate gate; the error budget is charged per query, accepted or rejected; the 24x leakage factor in section 5 is a worst case, about 2.5x for a proposer who stops at the first acceptance; and every Tier 0 result carries `custody: convention only` until Lee provides enforced custody.
+
 **What I am not deciding.** Acceptance criteria, thresholds, hidden data, the protected invariant list, the feedback budget and who signs an amendment belong to the Falsifier and the custodian. This document specifies mechanism, and in section 5 proposes limits for the Falsifier to accept, change or reject.
 
 ## 1. Does any Culvert code need importing? No.
