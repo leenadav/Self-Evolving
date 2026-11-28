@@ -1,0 +1,847 @@
+{
+ "structures_sha256": "02c0ff2a666ae1a3ec23508b4ff0a73f5f414741a483be6402aee07b16027cbd",
+ "n_subprotocols": 37,
+ "n_headings_with_structure": 28,
+ "scores_primary": {
+  "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)|0": {
+   "a": 0,
+   "d": 0,
+   "b": 3.5,
+   "m1": 0,
+   "A": true
+  },
+  "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)|1": {
+   "a": 0,
+   "d": 0,
+   "b": 0.0,
+   "m1": 1,
+   "A": false
+  },
+  "OpenFlow|0": {
+   "a": 0,
+   "d": 0,
+   "b": 6.5,
+   "m1": 0,
+   "A": false
+  },
+  "NTP|0": {
+   "a": 0,
+   "d": 32.0,
+   "b": 3.0,
+   "m1": 0,
+   "A": false
+  },
+  "DHCPFO|0": {
+   "a": 0,
+   "d": 0,
+   "b": 3.5,
+   "m1": 0,
+   "A": false
+  },
+  "DCE/RPC and MSRPC|0": {
+   "a": 0,
+   "d": 0,
+   "b": 5.5,
+   "m1": 0,
+   "A": false
+  },
+  "DCE/RPC and MSRPC|1": {
+   "a": 0,
+   "d": 32.0,
+   "b": 3.5,
+   "m1": 0,
+   "A": false
+  },
+  "WITNESS interface|0": {
+   "a": 0,
+   "d": 0,
+   "b": 5.5,
+   "m1": 5,
+   "A": true
+  },
+  "NSPI MSRPC interface|0": {
+   "a": 0,
+   "d": 0,
+   "b": 5.5,
+   "m1": 4,
+   "A": true
+  },
+  "ROP MSRPC interface|0": {
+   "a": 0,
+   "d": 0,
+   "b": 5.5,
+   "m1": 3,
+   "A": true
+  },
+  "WINREG interface|0": {
+   "a": 0,
+   "d": 0,
+   "b": 5.5,
+   "m1": 3,
+   "A": true
+  },
+  "ACN|0": {
+   "a": 0,
+   "d": 0,
+   "b": 10.5,
+   "m1": 2,
+   "A": true
+  },
+  "Pro-MPEG FEC over RTP|0": {
+   "a": 0,
+   "d": 0,
+   "b": 0.0,
+   "m1": 0,
+   "A": false
+  },
+  "Nano/RaiBlocks|0": {
+   "a": 0,
+   "d": 0,
+   "b": 3.0,
+   "m1": 0,
+   "A": false
+  },
+  "Nano/RaiBlocks|1": {
+   "a": 0,
+   "d": 0,
+   "b": 3.0,
+   "m1": 0,
+   "A": false
+  },
+  "SMB3.1 handshake|0": {
+   "a": 0,
+   "d": 0,
+   "b": 20.0,
+   "m1": 1,
+   "A": true
+  },
+  "SIP and RTP|0": {
+   "a": 0,
+   "d": 32.0,
+   "b": 3.5,
+   "m1": 0,
+   "A": false
+  },
+  "SIP and RTP|1": {
+   "a": 0,
+   "d": 32.0,
+   "b": 3.5,
+   "m1": 0,
+   "A": false
+  },
+  "SIP and RTP|2": {
+   "a": 0,
+   "d": 0,
+   "b": 0.0,
+   "m1": 0,
+   "A": false
+  },
+  "SIP and RTP|3": {
+   "a": 0,
+   "d": 32.0,
+   "b": 8.5,
+   "m1": 0,
+   "A": false
+  },
+  "SNMP|0": {
+   "a": 0,
+   "d": 0,
+   "b": 14.0,
+   "m1": 0,
+   "A": false
+  },
+  "TDS (MS SQL)|0": {
+   "a": 0,
+   "d": 0,
+   "b": 19.5,
+   "m1": 0,
+   "A": false
+  },
+  "TDS (MS SQL)|1": {
+   "a": 0,
+   "d": 0,
+   "b": 3.0,
+   "m1": 0,
+   "A": false
+  },
+  "Gopher|0": {
+   "a": 0,
+   "d": 0,
+   "b": 0.0,
+   "m1": 0,
+   "A": false
+  },
+  "Netgear NSDP|0": {
+   "a": 0,
+   "d": 24,
+   "b": 3.0,
+   "m1": 1,
+   "A": false
+  },
+  "Harman Pro HiQnet|0": {
+   "a": 0,
+   "d": 0,
+   "b": 3.5,
+   "m1": 0,
+   "A": false
+  },
+  "Harman Pro HiQnet|1": {
+   "a": 0,
+   "d": 0,
+   "b": 3.5,
+   "m1": 0,
+   "A": false
+  },
+  "Browser Elections|0": {
+   "a": 0,
+   "d": 0,
+   "b": 7.5,
+   "m1": 4,
+   "A": true
+  },
+  "NFS family|0": {
+   "a": 0,
+   "d": 0,
+   "b": 0.0,
+   "m1": 0,
+   "A": true
+  },
+  "NFS family|1": {
+   "a": 0,
+   "d": 0,
+   "b": 3.5,
+   "m1": 0,
+   "A": true
+  },
+  "X11|0": {
+   "a": 0,
+   "d": 0,
+   "b": 3.0,
+   "m1": 0,
+   "A": false
+  },
+  "S7COMM|0": {
+   "a": 0,
+   "d": 0,
+   "b": 7.5,
+   "m1": 0,
+   "A": false
+  },
+  "HCrt (Hotline)|0": {
+   "a": 0,
+   "d": 0,
+   "b": 0.0,
+   "m1": 2,
+   "A": true
+  },
+  "legacy SMB|0": {
+   "a": 0,
+   "d": 0,
+   "b": 17.5,
+   "m1": 1,
+   "A": true
+  },
+  "PostgreSQL v3|0": {
+   "a": 0,
+   "d": 0,
+   "b": 5.5,
+   "m1": 1,
+   "A": true
+  },
+  "AirTunes|0": {
+   "a": 0,
+   "d": 0,
+   "b": 0.0,
+   "m1": 4,
+   "A": true
+  },
+  "H.265/HEVC|0": {
+   "a": 0,
+   "d": 0,
+   "b": 0.0,
+   "m1": 0,
+   "A": false
+  }
+ },
+ "tallies": {
+  "primary": {
+   "R1 eps0.001": {
+    "capable": 8,
+    "outside_A": 6,
+    "strict_outside_A": 6,
+    "theta": 10.97
+   },
+   "R1 eps0.0001": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 14.29
+   },
+   "R1 eps1e-06": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.93
+   },
+   "R10 eps0.001": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 14.29
+   },
+   "R10 eps0.0001": {
+    "capable": 6,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 17.61
+   },
+   "R10 eps1e-06": {
+    "capable": 3,
+    "outside_A": 3,
+    "strict_outside_A": 3,
+    "theta": 24.25
+   },
+   "R90 eps0.001": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 17.46
+   },
+   "R90 eps0.0001": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.78
+   },
+   "R90 eps1e-06": {
+    "capable": 3,
+    "outside_A": 3,
+    "strict_outside_A": 3,
+    "theta": 27.42
+   },
+   "20": {
+    "capable": 5,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.0
+   },
+   "27.4": {
+    "capable": 3,
+    "outside_A": 3,
+    "strict_outside_A": 3,
+    "theta": 27.4
+   }
+  },
+  "S-sum": {
+   "R1 eps0.001": {
+    "capable": 8,
+    "outside_A": 6,
+    "strict_outside_A": 6,
+    "theta": 10.97
+   },
+   "R1 eps0.0001": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 14.29
+   },
+   "R1 eps1e-06": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.93
+   },
+   "R10 eps0.001": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 14.29
+   },
+   "R10 eps0.0001": {
+    "capable": 6,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 17.61
+   },
+   "R10 eps1e-06": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 24.25
+   },
+   "R90 eps0.001": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 17.46
+   },
+   "R90 eps0.0001": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.78
+   },
+   "R90 eps1e-06": {
+    "capable": 3,
+    "outside_A": 3,
+    "strict_outside_A": 3,
+    "theta": 27.42
+   },
+   "20": {
+    "capable": 5,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.0
+   },
+   "27.4": {
+    "capable": 3,
+    "outside_A": 3,
+    "strict_outside_A": 3,
+    "theta": 27.4
+   }
+  },
+  "S-const": {
+   "R1 eps0.001": {
+    "capable": 17,
+    "outside_A": 6,
+    "strict_outside_A": 6,
+    "theta": 10.97
+   },
+   "R1 eps0.0001": {
+    "capable": 14,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 14.29
+   },
+   "R1 eps1e-06": {
+    "capable": 13,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.93
+   },
+   "R10 eps0.001": {
+    "capable": 14,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 14.29
+   },
+   "R10 eps0.0001": {
+    "capable": 14,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 17.61
+   },
+   "R10 eps1e-06": {
+    "capable": 13,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 24.25
+   },
+   "R90 eps0.001": {
+    "capable": 14,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 17.46
+   },
+   "R90 eps0.0001": {
+    "capable": 13,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.78
+   },
+   "R90 eps1e-06": {
+    "capable": 8,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 27.42
+   },
+   "20": {
+    "capable": 13,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.0
+   },
+   "27.4": {
+    "capable": 8,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 27.4
+   }
+  },
+  "S-low": {
+   "R1 eps0.001": {
+    "capable": 11,
+    "outside_A": 9,
+    "strict_outside_A": 8,
+    "theta": 10.97
+   },
+   "R1 eps0.0001": {
+    "capable": 9,
+    "outside_A": 7,
+    "strict_outside_A": 6,
+    "theta": 14.29
+   },
+   "R1 eps1e-06": {
+    "capable": 5,
+    "outside_A": 5,
+    "strict_outside_A": 4,
+    "theta": 20.93
+   },
+   "R10 eps0.001": {
+    "capable": 9,
+    "outside_A": 7,
+    "strict_outside_A": 6,
+    "theta": 14.29
+   },
+   "R10 eps0.0001": {
+    "capable": 7,
+    "outside_A": 6,
+    "strict_outside_A": 5,
+    "theta": 17.61
+   },
+   "R10 eps1e-06": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 3,
+    "theta": 24.25
+   },
+   "R90 eps0.001": {
+    "capable": 8,
+    "outside_A": 6,
+    "strict_outside_A": 5,
+    "theta": 17.46
+   },
+   "R90 eps0.0001": {
+    "capable": 5,
+    "outside_A": 5,
+    "strict_outside_A": 4,
+    "theta": 20.78
+   },
+   "R90 eps1e-06": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 3,
+    "theta": 27.42
+   },
+   "20": {
+    "capable": 6,
+    "outside_A": 5,
+    "strict_outside_A": 4,
+    "theta": 20.0
+   },
+   "27.4": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 3,
+    "theta": 27.4
+   }
+  },
+  "S-D": {
+   "R1 eps0.001": {
+    "capable": 17,
+    "outside_A": 9,
+    "strict_outside_A": 9,
+    "theta": 10.97
+   },
+   "R1 eps0.0001": {
+    "capable": 17,
+    "outside_A": 9,
+    "strict_outside_A": 9,
+    "theta": 14.29
+   },
+   "R1 eps1e-06": {
+    "capable": 14,
+    "outside_A": 7,
+    "strict_outside_A": 7,
+    "theta": 20.93
+   },
+   "R10 eps0.001": {
+    "capable": 17,
+    "outside_A": 9,
+    "strict_outside_A": 9,
+    "theta": 14.29
+   },
+   "R10 eps0.0001": {
+    "capable": 15,
+    "outside_A": 8,
+    "strict_outside_A": 8,
+    "theta": 17.61
+   },
+   "R10 eps1e-06": {
+    "capable": 13,
+    "outside_A": 6,
+    "strict_outside_A": 6,
+    "theta": 24.25
+   },
+   "R90 eps0.001": {
+    "capable": 16,
+    "outside_A": 8,
+    "strict_outside_A": 8,
+    "theta": 17.46
+   },
+   "R90 eps0.0001": {
+    "capable": 14,
+    "outside_A": 7,
+    "strict_outside_A": 7,
+    "theta": 20.78
+   },
+   "R90 eps1e-06": {
+    "capable": 13,
+    "outside_A": 6,
+    "strict_outside_A": 6,
+    "theta": 27.42
+   },
+   "20": {
+    "capable": 14,
+    "outside_A": 7,
+    "strict_outside_A": 7,
+    "theta": 20.0
+   },
+   "27.4": {
+    "capable": 13,
+    "outside_A": 6,
+    "strict_outside_A": 6,
+    "theta": 27.4
+   }
+  },
+  "S-turn": {
+   "R1 eps0.001": {
+    "capable": 9,
+    "outside_A": 7,
+    "strict_outside_A": 7,
+    "theta": 10.97
+   },
+   "R1 eps0.0001": {
+    "capable": 8,
+    "outside_A": 6,
+    "strict_outside_A": 6,
+    "theta": 14.29
+   },
+   "R1 eps1e-06": {
+    "capable": 5,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 20.93
+   },
+   "R10 eps0.001": {
+    "capable": 8,
+    "outside_A": 6,
+    "strict_outside_A": 6,
+    "theta": 14.29
+   },
+   "R10 eps0.0001": {
+    "capable": 7,
+    "outside_A": 6,
+    "strict_outside_A": 6,
+    "theta": 17.61
+   },
+   "R10 eps1e-06": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 24.25
+   },
+   "R90 eps0.001": {
+    "capable": 8,
+    "outside_A": 6,
+    "strict_outside_A": 6,
+    "theta": 17.46
+   },
+   "R90 eps0.0001": {
+    "capable": 5,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 20.78
+   },
+   "R90 eps1e-06": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 27.42
+   },
+   "20": {
+    "capable": 6,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 20.0
+   },
+   "27.4": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 27.4
+   }
+  },
+  "Hlen3": {
+   "R1 eps0.001": {
+    "capable": 8,
+    "outside_A": 6,
+    "strict_outside_A": 6,
+    "theta": 10.97
+   },
+   "R1 eps0.0001": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 14.29
+   },
+   "R1 eps1e-06": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.93
+   },
+   "R10 eps0.001": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 14.29
+   },
+   "R10 eps0.0001": {
+    "capable": 6,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 17.61
+   },
+   "R10 eps1e-06": {
+    "capable": 3,
+    "outside_A": 3,
+    "strict_outside_A": 3,
+    "theta": 24.25
+   },
+   "R90 eps0.001": {
+    "capable": 6,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 17.46
+   },
+   "R90 eps0.0001": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.78
+   },
+   "R90 eps1e-06": {
+    "capable": 3,
+    "outside_A": 3,
+    "strict_outside_A": 3,
+    "theta": 27.42
+   },
+   "20": {
+    "capable": 5,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.0
+   },
+   "27.4": {
+    "capable": 3,
+    "outside_A": 3,
+    "strict_outside_A": 3,
+    "theta": 27.4
+   }
+  },
+  "Hlen6": {
+   "R1 eps0.001": {
+    "capable": 9,
+    "outside_A": 6,
+    "strict_outside_A": 6,
+    "theta": 10.97
+   },
+   "R1 eps0.0001": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 14.29
+   },
+   "R1 eps1e-06": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.93
+   },
+   "R10 eps0.001": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 14.29
+   },
+   "R10 eps0.0001": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 17.61
+   },
+   "R10 eps1e-06": {
+    "capable": 3,
+    "outside_A": 3,
+    "strict_outside_A": 3,
+    "theta": 24.25
+   },
+   "R90 eps0.001": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 17.46
+   },
+   "R90 eps0.0001": {
+    "capable": 4,
+    "outside_A": 4,
+    "strict_outside_A": 4,
+    "theta": 20.78
+   },
+   "R90 eps1e-06": {
+    "capable": 3,
+    "outside_A": 3,
+    "strict_outside_A": 3,
+    "theta": 27.42
+   },
+   "20": {
+    "capable": 7,
+    "outside_A": 5,
+    "strict_outside_A": 5,
+    "theta": 20.0
+   },
+   "27.4": {
+    "capable": 3,
+    "outside_A": 3,
+    "strict_outside_A": 3,
+    "theta": 27.4
+   }
+  }
+ },
+ "kills": {
+  "K_A1": {
+   "n": 0,
+   "headings": [],
+   "killed": true
+  },
+  "K_D1": {
+   "n": 4,
+   "headings": [
+    "DCE/RPC and MSRPC",
+    "NTP",
+    "Netgear NSDP",
+    "SIP and RTP"
+   ],
+   "killed": false
+  },
+  "K_B1": {
+   "n": 1,
+   "headings": [
+    "SMB3.1 handshake"
+   ],
+   "killed": true
+  }
+ },
+ "K_AUTH": {
+  "cell_eps1e6_R10": {
+   "capable": 3,
+   "outside_A": 3,
+   "strict_outside_A": 3,
+   "theta": 24.25
+  },
+  "capable_lt_3": false,
+  "outside_A_zero": false,
+  "killed_v2": false
+ }
+}
