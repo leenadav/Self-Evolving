@@ -28,7 +28,7 @@ Tool digests (sha256): `gen_companion.py` `ffc7759d4c8226ea2993bd665436c0f8a3e63
 
 ## 3. Hidden regression companion (FC-27a), what it is
 
-4,898 stream cases made from the 5,297 public stream cases by seeded byte flips (1 to 3 bits), truncation or extension, splicing with another case, and alphanumeric rewriting, re-chunked at random, with the anchor binary's answers recorded. Selection: up to 80 per protocol/application group among anchor-identified cases (3,398 cases, 67 groups) plus 300 each of unknown, malformed, incomplete, detecting and budget_exhausted (1,500). 0 of 4,898 are byte-identical to any public stream input (1,734 of a first draft were and were removed). The anchor replays it deterministically (two identical runs). Scoring rule: `tools/score_companion.py` (counts only: wrong relabels, lost identifications, retention).
+4,898 stream cases made from the 5,297 public stream cases by seeded byte flips (1 to 3 bits), truncation or extension, splicing with another case, and alphanumeric rewriting, re-chunked at random, with the anchor binary's answers recorded. Selection: up to 80 per protocol/application group among anchor-identified cases (3,398 cases, 67 groups) plus 300 each of unknown, malformed, incomplete, detecting and budget_exhausted (1,500). 0 of 4,898 are byte-identical to any public stream input (1,734 of a first draw were and were removed). The anchor replays it deterministically (two identical runs). Scoring rule: `tools/score_companion.py` (counts only: wrong relabels, lost identifications, retention).
 
 Limits: stream only; near-duplicates of public inputs remain; expected answers are the anchor's, not ground truth.
 
@@ -40,14 +40,15 @@ Limits: stream only; near-duplicates of public inputs remain; expected answers a
 
 | Outcome | Mutants |
 |---|---:|
-| Changes some public or companion answer | 268 |
-| of which changes a verdict from identified to another verdict (loss) | 144 |
-| of which changes one family into another (relabel) | 7 |
-| of which adds an identification where the anchor had none | 32 |
+| Changes some public or companion answer | 269 |
+| of which relabel (one family into another) | 7 |
+| of which loses an identification (and no relabel) | 144 |
+| of which adds an identification where the anchor had none (and no loss) | 32 |
+| of which other status change | 86 |
 | Crashes or times out | 29 |
 | No observable difference on public or companion (unclassified; equivalent mutants and undetected defects cannot be told apart yet) | 301 |
 
-The public replay alone distinguishes about 294 of 599 mutants (49%) from the anchor. **Up to 301 of 599 single-condition mutants (50%) are invisible to the public parity suite**; some are semantically equivalent, and no triage has been done, so this is an upper bound on its blind spot, not a measured one. The companion found 2 mutants the public set did not and missed 108 that the public set found: it protects against memorisation, it is **not** a sensitivity tool. Any claim that A1 "detects behavioural regressions" must be read against this.
+The categories are exclusive in the order listed (a mutant is counted once, by the first that applies), so 7 + 144 + 32 + 86 = 269 and 269 + 29 + 301 = 599. The public replay alone distinguishes about 294 of 599 mutants (49%) from the anchor (267 by a changed answer, 27 by a crash). **Up to 303 of 599 single-condition mutants (51%) are not distinguished by the public parity suite alone** (301 invisible to both sets, plus 2 only the companion catches); some are semantically equivalent, and no triage has been done, so this is an upper bound on its blind spot, not a measured one. The companion found 2 mutants the public set did not and missed 108 that the public set found: it protects against memorisation, it is **not** a sensitivity tool. Any claim that A1 "detects behavioural regressions" must be read against this.
 
 **M3. Benign refactors.** 45 behaviour-preserving edits (operand swaps in `x == N` conditions: 10; added parentheses: 32; an unused helper function: 3) compiled and gave byte-identical results on all 7,474 public and 4,898 companion cases.
 
