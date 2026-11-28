@@ -1,0 +1,254 @@
+package fprim
+
+import "bytes"
+
+// Side says which message of a pair an atom reads.
+type Side uint8
+
+const (
+	Dst Side = iota // the response (or the later message of a pair); the only side of a single-message rule
+	Src             // the request (or the earlier message)
+)
+
+// ConstAtom is a masked constant at a fixed offset (the magic or signature of one message). Mask nil means all bits.
+type ConstAtom struct {
+	Side        Side
+	Offset      int
+	Value, Mask []byte
+	ClaimedBits float64 // empirical bits of the constant (learner's measurement), 0 if unmeasured
+}
+
+func (c *ConstAtom) match(w []byte) bool {
+	if c.Offset < 0 || c.Offset+len(c.Value) > len(w) {
+		return false
+	}
+	for i, v := range c.Value {
+		m := byte(0xFF)
+		if c.Mask != nil {
+			m = c.Mask[i]
+		}
+		if (w[c.Offset+i]^v)&m != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// SideCheck is a check atom on one message.
+type SideCheck struct {
+	Side Side
+	CheckAtom
+}
+
+// Selector picks the pair: the first message of turn FromTurn in direction FromDir (the source) and the first message of
+// turn ToTurn in direction ToDir (the destination); a turn is the maximal same-direction run of messages in a flow,
+// counted from 1. The zero value is request to first response.
+type Dir uint8
+
+const (
+	C2S Dir = iota
+	S2C
+)
+
+type Selector struct {
+	FromDir  Dir
+	FromTurn int
+	ToDir    Dir
+	ToTurn   int
+}
+
+// RequestResponse pairs the first message of the client with the first message of the server. The server answers in
+// its first turn, which is turn 2 of the flow when the client speaks first.
+var RequestResponse = Selector{FromDir: C2S, FromTurn: 1, ToDir: S2C, ToTurn: 2}
+
+// DTLSCookie pairs the server's turn 2 (HelloVerifyRequest) with the client's turn 3 (second ClientHello).
+var DTLSCookie = Selector{FromDir: S2C, FromTurn: 2, ToDir: C2S, ToTurn: 3}
+
+// Rule is ONE conjunction: constants, checks, echo and derive atoms together (echo ∧ const composition). All cheap
+// constants are tested first, then checks, then echo and derive atoms; each stage runs only if every earlier atom
+// matched, so work is spent only on near-candidates. A rule with no echo or derive atom is a single-message rule.
+type Rule struct {
+	ID      string
+	Consts  []ConstAtom
+	Checks  []SideCheck
+	Echos   []EchoAtom
+	Derives []DeriveAtom
+	Pair    Selector
+	MinDiff int // 0 = MinDiff (A_d5); the reflection screen applies to pair rules
+}
+
+// IsPair reports whether the rule needs two messages.
+func (r *Rule) IsPair() bool { return len(r.Echos)+len(r.Derives) > 0 }
+
+// ClaimedBits is the credited structural bits of the relational and check atoms (not of the constants, whose bits are
+// empirical and credited by the learner): the sum of the check claims, and the minimum-capped echo or derive claim
+// (one relation counts, the cap is on the rule's relational total).
+func (r *Rule) ClaimedBits() float64 {
+	var k float64
+	for i := range r.Checks {
+		b := r.Checks[i].Bits
+		if b == 0 {
+			b = ClaimBits(r.Checks[i].Alg)
+		}
+		k += b
+	}
+	var rel float64
+	for _, e := range r.Echos {
+		rel += Claim(e.Bits)
+	}
+	for _, d := range r.Derives {
+		rel += Claim(d.Bits)
+	}
+	return k + Claim(rel)
+}
+
+func (r *Rule) minDiff() int {
+	if r.MinDiff > 0 {
+		return r.MinDiff
+	}
+	return MinDiff
+}
+
+// Pending is the state kept for a source message: the precomputed source-side result, the extracted request fields
+// (at most MaxEchoBytes each) and a KeepWindow-byte prefix for the reflection screen. Never the whole message.
+type Pending struct {
+	Fields [][]byte // one per echo atom, then one per derive atom
+	Excl   [][2]int // source ranges of the extracted fields
+	Keep   []byte
+	Len    int
+}
+
+// Prepare evaluates the source side: source constants and checks first, then the request-field extraction. Outcome NoMatch
+// means the rule cannot fire on this source (nothing is kept); Ineligible means the unit is not an observation.
+func (r *Rule) Prepare(src []byte) (Pending, Outcome, int64) {
+	var p Pending
+	var work int64 = 1
+	for i := range r.Consts {
+		if r.Consts[i].Side == Src && !r.Consts[i].match(src) {
+			return p, NoMatch, work
+		}
+		work++
+	}
+	for i := range r.Checks {
+		if r.Checks[i].Side != Src {
+			continue
+		}
+		o, w := r.Checks[i].Eval(src)
+		work += w
+		if o != Match {
+			return p, o, work
+		}
+	}
+	for _, e := range r.Echos {
+		v, lo, hi, ok := e.Req.Extract(src)
+		if !ok || denied(v, e.Deny) {
+			return p, Ineligible, work
+		}
+		p.Fields = append(p.Fields, append([]byte(nil), v...))
+		p.Excl = append(p.Excl, [2]int{lo, hi})
+	}
+	for _, d := range r.Derives {
+		v, lo, hi, ok := d.Req.Extract(src)
+		if !ok || denied(v, d.Deny) {
+			return p, Ineligible, work
+		}
+		p.Fields = append(p.Fields, append([]byte(nil), v...))
+		p.Excl = append(p.Excl, [2]int{lo, hi})
+	}
+	n := len(src)
+	if n > KeepWindow {
+		n = KeepWindow
+	}
+	p.Keep = append([]byte(nil), src[:n]...)
+	p.Len = len(src)
+	return p, Match, work
+}
+
+// Finish evaluates the destination side against the kept source state: destination constants, destination checks, then
+// the echo and derive comparisons, then the non-reflection screen (A_d5).
+func (r *Rule) Finish(p Pending, dst []byte) (Outcome, int64) {
+	var work int64 = 1
+	for i := range r.Consts {
+		if r.Consts[i].Side == Dst && !r.Consts[i].match(dst) {
+			return NoMatch, work
+		}
+		work++
+	}
+	for i := range r.Checks {
+		if r.Checks[i].Side != Dst {
+			continue
+		}
+		o, w := r.Checks[i].Eval(dst)
+		work += w
+		if o != Match {
+			return o, work
+		}
+	}
+	var dstEx [][2]int
+	fi := 0
+	for _, e := range r.Echos {
+		v, lo, hi, ok := e.Resp.Extract(dst)
+		if !ok {
+			return Ineligible, work
+		}
+		work += 2
+		if !bytes.Equal(v, p.Fields[fi]) {
+			return NoMatch, work
+		}
+		dstEx = append(dstEx, [2]int{lo, hi})
+		fi++
+	}
+	for _, d := range r.Derives {
+		v, lo, hi, ok := d.Resp.Extract(dst)
+		if !ok {
+			return Ineligible, work
+		}
+		g, w, ok := derive(d.Fn, d.Const, p.Fields[fi])
+		if !ok {
+			return Ineligible, work
+		}
+		work += w
+		if !bytes.Equal(v, g) {
+			return NoMatch, work
+		}
+		dstEx = append(dstEx, [2]int{lo, hi})
+		fi++
+	}
+	if diffOutside(p.Keep, p.Len, dst, p.Excl, dstEx) < r.minDiff() {
+		return Ineligible, work // a reflected copy, mirror or duplicated frame
+	}
+	return Match, work
+}
+
+// EvalPair is Prepare then Finish on two whole messages (the unit tests and the falsifier's evaluator use it).
+func (r *Rule) EvalPair(src, dst []byte) (Outcome, int64) {
+	p, o, w := r.Prepare(src)
+	if o != Match {
+		return o, w
+	}
+	o2, w2 := r.Finish(p, dst)
+	return o2, w + w2
+}
+
+// EvalWindow evaluates a single-message rule (constants and checks on the one window). Rules with echo or derive atoms are
+// ineligible here.
+func (r *Rule) EvalWindow(w []byte) (Outcome, int64) {
+	if r.IsPair() {
+		return Ineligible, 1
+	}
+	var work int64 = 1
+	for i := range r.Consts {
+		if !r.Consts[i].match(w) {
+			return NoMatch, work
+		}
+		work++
+	}
+	for i := range r.Checks {
+		o, wk := r.Checks[i].Eval(w)
+		work += wk
+		if o != Match {
+			return o, work
+		}
+	}
+	return Match, work
+}

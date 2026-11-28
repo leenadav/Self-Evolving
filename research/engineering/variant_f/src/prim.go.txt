@@ -1,0 +1,375 @@
+// Package fprim is Variant F (experimental clone only, additive, nothing authoritative): the structural-check
+// primitives (`check`), the session-echo and derive atoms, the turn-pairing index and the rule composition that lets
+// echo, derive, check and constant atoms sit in ONE conjunctive rule. Design: research/engineering/variant_f/VARIANT_F_DESIGN.md.
+// Every limit is explicit; a cap, a missing field or an unknown function makes a unit ineligible, never a match.
+package fprim
+
+import (
+	"crypto/sha1"
+	"crypto/sha256"
+	"hash/crc32"
+	"math/bits"
+)
+
+// Limits (design section 2 and 12). MaxCover may be configured down, never up.
+const (
+	MaxCover     = 1500
+	MaxEchoBytes = 64
+	MinDiff      = 4
+	KeepWindow   = 64 // bytes of the source message kept for the reflection screen
+)
+
+// Outcome of one atom or rule on one unit.
+type Outcome uint8
+
+const (
+	Ineligible Outcome = iota // not an observation for the rule (abstain class)
+	NoMatch
+	Match
+)
+
+func (o Outcome) String() string { return [...]string{"ineligible", "nomatch", "match"}[o] }
+
+// Alg names the check algorithms (design section 1).
+type Alg string
+
+const (
+	AlgCRC16      Alg = "crc16"
+	AlgCRC32      Alg = "crc32"
+	AlgCRC32C     Alg = "crc32c"
+	AlgInet16     Alg = "inet16"
+	AlgFletcher16 Alg = "fletcher16"
+	AlgFletcher32 Alg = "fletcher32"
+	AlgSHA256d4   Alg = "sha256d4"
+	AlgSHA1       Alg = "sha1"
+)
+
+// Params are the CRC parameters (fixed in the rule, no search). Width is 16 for crc16.
+type Params struct {
+	Poly, Init, XorOut uint32
+	RefIn, RefOut      bool
+}
+
+// OutBytes is the number of output bytes of an algorithm (the width of the `at` field it is compared with).
+func OutBytes(a Alg) int {
+	switch a {
+	case AlgCRC16, AlgInet16, AlgFletcher16:
+		return 2
+	case AlgCRC32, AlgCRC32C, AlgFletcher32, AlgSHA256d4:
+		return 4
+	case AlgSHA1:
+		return 20
+	}
+	return 0
+}
+
+// ClaimBits is the a priori false-pass bits per algorithm (design section 3; the theorist's table governs).
+func ClaimBits(a Alg) float64 {
+	switch a {
+	case AlgCRC16:
+		return 16
+	case AlgCRC32, AlgCRC32C, AlgSHA256d4:
+		return 32
+	case AlgInet16:
+		return 15
+	case AlgFletcher16:
+		return 15.9
+	case AlgFletcher32:
+		return 31.9
+	case AlgSHA1:
+		return 32 // as used: a 4-byte prefix claim unless the rule says more
+	}
+	return 0
+}
+
+// Work is the abstract work of a check over n cover bytes (design section 2).
+func Work(a Alg, n int) int64 {
+	switch a {
+	case AlgSHA256d4:
+		return 2 * int64((n+63)/64)
+	case AlgSHA1:
+		return int64((n + 63) / 64)
+	}
+	return int64(n)
+}
+
+func reflect(v uint32, w int) uint32 {
+	return bits.Reverse32(v) >> (32 - uint(w))
+}
+
+// crcGeneric is a bitwise CRC of width 1..32 (reference implementation; the tests pin it to published vectors and
+// to the standard library). Check functions here are tiny on purpose: no tables, no allocation.
+func crcGeneric(w int, p Params, data []byte) uint32 {
+	mask := uint32(0xFFFFFFFF)
+	if w < 32 {
+		mask = 1<<uint(w) - 1
+	}
+	top := uint32(1) << uint(w-1)
+	crc := p.Init & mask
+	for _, b := range data {
+		if p.RefIn {
+			b = bits.Reverse8(b)
+		}
+		crc ^= uint32(b) << uint(w-8)
+		for i := 0; i < 8; i++ {
+			if crc&top != 0 {
+				crc = (crc<<1 ^ p.Poly) & mask
+			} else {
+				crc = crc << 1 & mask
+			}
+		}
+	}
+	if p.RefOut {
+		crc = reflect(crc, w)
+	}
+	return (crc ^ p.XorOut) & mask
+}
+
+// CRC16Of computes a CRC-16 with the given parameters.
+func CRC16Of(p Params, data []byte) uint16 { return uint16(crcGeneric(16, p, data)) }
+
+// InternetChecksum is RFC 1071: the ones-complement sum of 16-bit big-endian words, complemented.
+func InternetChecksum(data []byte) uint16 {
+	var s uint32
+	for i := 0; i+1 < len(data); i += 2 {
+		s += uint32(data[i])<<8 | uint32(data[i+1])
+	}
+	if len(data)%2 == 1 {
+		s += uint32(data[len(data)-1]) << 8
+	}
+	for s>>16 != 0 {
+		s = s&0xFFFF + s>>16
+	}
+	return ^uint16(s)
+}
+
+// Fletcher16 returns sum2<<8 | sum1 (mod 255).
+func Fletcher16(data []byte) uint16 {
+	var a, b uint32
+	for _, c := range data {
+		a = (a + uint32(c)) % 255
+		b = (b + a) % 255
+	}
+	return uint16(b<<8 | a)
+}
+
+// Fletcher32 over 16-bit little-endian words (the reference convention: "abcde" gives 0xF04FC729; a trailing odd byte
+// is padded with zero), mod 65535.
+func Fletcher32(data []byte) uint32 {
+	var a, b uint32
+	for i := 0; i < len(data); i += 2 {
+		w := uint32(data[i])
+		if i+1 < len(data) {
+			w |= uint32(data[i+1]) << 8
+		}
+		a = (a + w) % 65535
+		b = (b + a) % 65535
+	}
+	return b<<16 | a
+}
+
+// SHA256dPrefix is the first 4 bytes of SHA256(SHA256(data)), the Bitcoin message checksum.
+func SHA256dPrefix(data []byte) [4]byte {
+	h1 := sha256.Sum256(data)
+	h2 := sha256.Sum256(h1[:])
+	return [4]byte{h2[0], h2[1], h2[2], h2[3]}
+}
+
+// Compute returns the check value of cover as big-endian bytes (digest order for the hash algorithms); ok is false
+// for an unknown algorithm.
+func Compute(a Alg, p Params, cover []byte) (out []byte, ok bool) {
+	switch a {
+	case AlgCRC16:
+		v := CRC16Of(p, cover)
+		return []byte{byte(v >> 8), byte(v)}, true
+	case AlgCRC32:
+		v := crc32.ChecksumIEEE(cover)
+		return []byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}, true
+	case AlgCRC32C:
+		v := crc32.Checksum(cover, crc32.MakeTable(crc32.Castagnoli))
+		return []byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}, true
+	case AlgInet16:
+		v := InternetChecksum(cover)
+		return []byte{byte(v >> 8), byte(v)}, true
+	case AlgFletcher16:
+		v := Fletcher16(cover)
+		return []byte{byte(v >> 8), byte(v)}, true
+	case AlgFletcher32:
+		v := Fletcher32(cover)
+		return []byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}, true
+	case AlgSHA256d4:
+		d := SHA256dPrefix(cover)
+		return d[:], true
+	case AlgSHA1:
+		d := sha1.Sum(cover)
+		return d[:], true
+	}
+	return nil, false
+}
+
+// MatchBits is the number of leading bits (from the most significant) on which two equal-length byte strings agree.
+func MatchBits(a, b []byte) int {
+	n := 0
+	for i := range a {
+		if i >= len(b) {
+			break
+		}
+		x := a[i] ^ b[i]
+		if x == 0 {
+			n += 8
+			continue
+		}
+		return n + bits.LeadingZeros8(x)
+	}
+	return n
+}
+
+// uint reads width bytes as an unsigned integer in the given byte order and returns them as big-endian bytes, so
+// "le" fields are comparable with Compute output (hash digests are compared in digest order: use endian "be").
+func fieldBE(w []byte, off, width int, le bool) ([]byte, bool) {
+	if off < 0 || width <= 0 || off+width > len(w) {
+		return nil, false
+	}
+	f := make([]byte, width)
+	copy(f, w[off:off+width])
+	if le {
+		for i, j := 0, width-1; i < j; i, j = i+1, j-1 {
+			f[i], f[j] = f[j], f[i]
+		}
+	}
+	return f, true
+}
+
+func allEqual(b []byte) bool {
+	for _, c := range b {
+		if c != b[0] {
+			return false
+		}
+	}
+	return true
+}
+
+// degenerateField is the A_a3 field screen: an all-zero or all-0xFF field never counts.
+func degenerateField(f []byte) bool {
+	if len(f) == 0 {
+		return true
+	}
+	z, o := true, true
+	for _, c := range f {
+		if c != 0 {
+			z = false
+		}
+		if c != 0xFF {
+			o = false
+		}
+	}
+	return z || o
+}
+
+// LenField places the cover end by a length field in the window (design section 1).
+type LenField struct {
+	Offset, Width int
+	LE            bool
+	Plus          int
+}
+
+// CheckAtom is `check` (design section 1): one fixed placement, one algorithm, one test.
+type CheckAtom struct {
+	Alg      Alg
+	Params   Params
+	Start    int
+	End      int       // fixed end (exclusive); ignored when Len is set
+	Len      *LenField // end = Start + field + Plus
+	AtOffset int
+	AtWidth  int // 0 = OutBytes(Alg)
+	LE       bool
+	Bits     float64 // claimed bits (0 = ClaimBits(Alg))
+	MaxCover int     // 0 = MaxCover; configurable down only
+}
+
+// Eval runs the check on window w. Ineligible: window too short for the field or the cover, cover above the cap, an
+// unreadable length field, unknown algorithm, or the degenerate screen (cover shorter than ceil(2k/8) bytes or one repeated
+// byte, field all-zero or all-0xFF). The work charged is returned whatever the outcome.
+func (c *CheckAtom) Eval(w []byte) (Outcome, int64) {
+	maxc := c.MaxCover
+	if maxc <= 0 || maxc > MaxCover {
+		maxc = MaxCover
+	}
+	end := c.End
+	if c.Len != nil {
+		lf, ok := fieldBE(w, c.Len.Offset, c.Len.Width, c.Len.LE)
+		if !ok || c.Len.Width > 4 {
+			return Ineligible, 1
+		}
+		var v int
+		for _, b := range lf {
+			v = v<<8 | int(b)
+		}
+		end = c.Start + v + c.Len.Plus
+	}
+	if c.Start < 0 || end < c.Start || end-c.Start > maxc || end > len(w) {
+		return Ineligible, 1
+	}
+	width := c.AtWidth
+	if width == 0 {
+		width = OutBytes(c.Alg)
+	}
+	f, ok := fieldBE(w, c.AtOffset, width, c.LE)
+	if !ok || width != OutBytes(c.Alg) && c.Alg != AlgSHA1 {
+		return Ineligible, 1
+	}
+	cover := w[c.Start:end]
+	k := c.Bits
+	if k == 0 {
+		k = ClaimBits(c.Alg)
+	}
+	need := int((2*k + 7) / 8)
+	if len(cover) < need || allEqual(cover) || degenerateField(f) {
+		return Ineligible, 1
+	}
+	work := Work(c.Alg, len(cover))
+	v, ok := Compute(c.Alg, c.Params, cover)
+	if !ok {
+		return Ineligible, 1
+	}
+	if len(v) > width {
+		v = v[:width] // a hash prefix
+	}
+	if string(v) == string(f) {
+		return Match, work
+	}
+	return NoMatch, work
+}
+
+// CheckBits evaluates a check at its placement and reports the number of leading check bits that agree (the falsifier's
+// ladder format) without the eligibility screens beyond placement; -1 when the placement is not readable.
+func (c *CheckAtom) CheckBits(w []byte) int {
+	end := c.End
+	width := c.AtWidth
+	if width == 0 {
+		width = OutBytes(c.Alg)
+	}
+	if c.Len != nil {
+		lf, ok := fieldBE(w, c.Len.Offset, c.Len.Width, c.Len.LE)
+		if !ok {
+			return -1
+		}
+		var v int
+		for _, b := range lf {
+			v = v<<8 | int(b)
+		}
+		end = c.Start + v + c.Len.Plus
+	}
+	f, ok := fieldBE(w, c.AtOffset, width, c.LE)
+	if !ok || c.Start < 0 || end < c.Start || end > len(w) || end-c.Start > MaxCover {
+		return -1
+	}
+	v, ok := Compute(c.Alg, c.Params, w[c.Start:end])
+	if !ok {
+		return -1
+	}
+	if len(v) > width {
+		v = v[:width]
+	}
+	return MatchBits(v, f)
+}

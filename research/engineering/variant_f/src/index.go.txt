@@ -1,0 +1,169 @@
+package fprim
+
+// Pairing limits (design section 12). All explicit; exceeding any of them is counted, never a match.
+const (
+	MaxOutstanding = 8           // pending source messages per flow
+	MaxPending     = 65536       // pending entries, global
+	MaxFlows       = 65536       // tracked flows, global
+	TPair          = int64(10e9) // wait for the destination message, ns of capture time (UDP)
+)
+
+// Result is one paired evaluation produced by the index.
+type Result struct {
+	RuleID  string
+	Flow    string
+	Outcome Outcome
+	Work    int64
+}
+
+// Counters are the index's explicit accounting (nothing is silently dropped).
+type Counters struct {
+	Evicted, EvictedFlows, Expired, Paired, SrcIneligible, SrcNoMatch int64
+}
+
+type pendEntry struct {
+	rule int
+	turn int
+	at   int64
+	p    Pending
+	seq  int64
+	dead bool
+}
+
+type flowState struct {
+	lastDir Dir
+	turn    int
+	pend    []*pendEntry
+	seq     int64
+}
+
+// Index pairs messages of both directions of a flow into the units a rule evaluates: it tracks turns (maximal same-direction
+// runs, counted from 1), keeps the Pending state of source messages under the limits above, and emits a Result when the
+// destination message arrives. The index never mutates a packet, keeps no whole messages, and has no authoritative output.
+type Index struct {
+	Rules []*Rule
+	C     Counters
+
+	flows   map[string]*flowState
+	order   []string // flow creation order, for global eviction
+	pending int
+	seq     int64
+}
+
+func NewIndex(rules []*Rule) *Index { return &Index{Rules: rules, flows: map[string]*flowState{}} }
+
+// Pending is the number of source entries currently held.
+func (ix *Index) PendingCount() int { return ix.pending }
+
+// Flows is the number of flows currently tracked.
+func (ix *Index) Flows() int { return len(ix.flows) }
+
+func (ix *Index) evictFlowIfFull() {
+	for len(ix.flows) > MaxFlows && len(ix.order) > 0 {
+		k := ix.order[0]
+		ix.order = ix.order[1:]
+		if f, ok := ix.flows[k]; ok {
+			for _, e := range f.pend {
+				if !e.dead {
+					ix.pending--
+				}
+			}
+			delete(ix.flows, k)
+			ix.C.EvictedFlows++
+		}
+	}
+}
+
+func (ix *Index) drop(f *flowState, e *pendEntry) {
+	if !e.dead {
+		e.dead = true
+		ix.pending--
+	}
+	out := f.pend[:0]
+	for _, x := range f.pend {
+		if !x.dead {
+			out = append(out, x)
+		}
+	}
+	f.pend = out
+}
+
+// Feed offers one message of flow in direction dir at capture time ts (ns) and returns the paired results it completes.
+// Only the first message of each turn takes part in pairing; later messages of the same turn are not observations.
+func (ix *Index) Feed(flow string, dir Dir, ts int64, msg []byte) []Result {
+	f := ix.flows[flow]
+	first := false
+	if f == nil {
+		f = &flowState{lastDir: dir, turn: 1}
+		ix.flows[flow] = f
+		ix.order = append(ix.order, flow)
+		ix.evictFlowIfFull()
+		first = true
+	} else if dir != f.lastDir {
+		f.lastDir, f.turn, first = dir, f.turn+1, true
+	}
+	if !first {
+		return nil
+	}
+	// expire old entries of this flow (T_pair)
+	for _, e := range append([]*pendEntry(nil), f.pend...) {
+		if ts-e.at > TPair {
+			ix.drop(f, e)
+			ix.C.Expired++
+		}
+	}
+	var out []Result
+	for ri, r := range ix.Rules {
+		if !r.IsPair() {
+			continue
+		}
+		// destination side: complete a pending source
+		if r.Pair.ToDir == dir && r.Pair.ToTurn == f.turn {
+			for _, e := range f.pend {
+				if e.rule == ri && e.turn == r.Pair.FromTurn {
+					o, w := r.Finish(e.p, msg)
+					out = append(out, Result{r.ID, flow, o, w})
+					ix.C.Paired++
+					ix.drop(f, e)
+					break
+				}
+			}
+		}
+		// source side: keep the extracted state
+		if r.Pair.FromDir == dir && r.Pair.FromTurn == f.turn {
+			p, o, _ := r.Prepare(msg)
+			switch o {
+			case Match:
+				if len(f.pend) >= MaxOutstanding {
+					ix.drop(f, f.pend[0])
+					ix.C.Evicted++
+				}
+				for ix.pending >= MaxPending && ix.evictGlobal(flow) {
+				}
+				ix.seq++
+				f.pend = append(f.pend, &pendEntry{rule: ri, turn: f.turn, at: ts, p: p, seq: ix.seq})
+				ix.pending++
+			case NoMatch:
+				ix.C.SrcNoMatch++
+			default:
+				ix.C.SrcIneligible++
+			}
+		}
+	}
+	return out
+}
+
+// evictGlobal drops the oldest pending entry of another flow (the flow order is creation order); false when none exists.
+func (ix *Index) evictGlobal(keep string) bool {
+	for _, k := range ix.order {
+		if k == keep {
+			continue
+		}
+		if f := ix.flows[k]; f != nil && len(f.pend) > 0 {
+			ix.drop(f, f.pend[0])
+			ix.C.Evicted++
+			return true
+		}
+	}
+	return false
+}
