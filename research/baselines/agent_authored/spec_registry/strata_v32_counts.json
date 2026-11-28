@@ -1,0 +1,585 @@
+{
+ "counts": {
+  "v31|all": {
+   "udp": 538,
+   "tcp": 503,
+   "sctp": 41,
+   "unknown": 15,
+   "union": 879
+  },
+  "v31|excluding_old_carriers": {
+   "udp": 526,
+   "tcp": 493,
+   "sctp": 37,
+   "unknown": 15,
+   "union": 864
+  },
+  "v31|excluding_nondesigns": {
+   "udp": 532,
+   "tcp": 500,
+   "sctp": 40,
+   "unknown": 15,
+   "union": 873
+  },
+  "tight|all": {
+   "udp": 520,
+   "tcp": 493,
+   "sctp": 41,
+   "unknown": 16,
+   "union": 853
+  },
+  "tight|excluding_old_carriers": {
+   "udp": 508,
+   "tcp": 483,
+   "sctp": 36,
+   "unknown": 16,
+   "union": 838
+  },
+  "tight|excluding_nondesigns": {
+   "udp": 514,
+   "tcp": 490,
+   "sctp": 40,
+   "unknown": 16,
+   "union": 847
+  },
+  "full|all": {
+   "udp": 477,
+   "tcp": 461,
+   "sctp": 41,
+   "unknown": 14,
+   "union": 773
+  },
+  "full|excluding_old_carriers": {
+   "udp": 465,
+   "tcp": 451,
+   "sctp": 36,
+   "unknown": 14,
+   "union": 758
+  },
+  "full|excluding_nondesigns": {
+   "udp": 471,
+   "tcp": 458,
+   "sctp": 40,
+   "unknown": 14,
+   "union": 767
+  }
+ },
+ "mechanisms": {
+  "rides_added_dcerpc_uuid": 93,
+  "rides_added_table_owner": 163,
+  "direct_not_collapsed": 74,
+  "rides_added_sole_referrer": 68
+ },
+ "rows_flow_v31": 1111,
+ "rows_flow_v32": 1435,
+ "absorbed_stems": 373,
+ "absorb_examples": {
+  "file": [
+   "fileaccessinformation",
+   "filealignmentinformation",
+   "fileallinformation",
+   "filealternatenameinformation",
+   "filebasicinformation"
+  ],
+  "mip": [
+   "mip6",
+   "mip6mh",
+   "mip6optaltcoa",
+   "mip6optbindingauthdata",
+   "mip6optbradvice"
+  ],
+  "dsr": [
+   "dsraddresstositenamesexw",
+   "dsraddresstositenamesw",
+   "dsrderegisterdnshostrecords",
+   "dsrenumeratedomaintrusts",
+   "dsrgetdcname"
+  ],
+  "ieee": [
+   "ieee1609dot2",
+   "ieee1722",
+   "ieee17221",
+   "ieee1905",
+   "ieee802"
+  ],
+  "netflow": [
+   "netflowdataflowset",
+   "netflowflowset",
+   "netflowheader",
+   "netflowoptionsflowset",
+   "netflowoptionsflowset10"
+  ],
+  "mka": [
+   "mkabasicparamset",
+   "mkadistributedcakparamset",
+   "mkadistributedsakparamset",
+   "mkaicvset",
+   "mkalivepeerlistparamset"
+  ],
+  "sap": [
+   "sapdiag",
+   "sapenqueue",
+   "saphdb",
+   "sapigs",
+   "sapms"
+  ],
+  "server": [
+   "serveralive",
+   "serveralive2",
+   "serverdhparams",
+   "serverecdhexplicitchar2params",
+   "serverecdhexplicitprimeparams"
+  ],
+  "eth": [
+   "ether",
+   "ethereum",
+   "etherip",
+   "ethernet",
+   "ethersbus"
+  ],
+  "lin": [
+   "line",
+   "link16",
+   "linkstatusentry",
+   "linux",
+   "linuxtunifreq"
+  ],
+  "nbns": [
+   "nbnsheader",
+   "nbnsnodestatusresponse",
+   "nbnsqueryrequest",
+   "nbnsqueryresponse",
+   "nbnsregistrationrequest"
+  ],
+  "dce": [
+   "dcerpc",
+   "dcerpc5",
+   "dcerpc5bind",
+   "dcerpc5extendederrorinfo",
+   "dcerpcsecvt"
+  ],
+  "dis": [
+   "discard",
+   "discord",
+   "disk",
+   "disp",
+   "distcc"
+  ],
+  "lbm": [
+   "lbmc",
+   "lbmpdm",
+   "lbmpdmtcp",
+   "lbmr",
+   "lbmsrs"
+  ],
+  "lowpan": [
+   "lowpanbroadcast",
+   "lowpanfragmentationfirst",
+   "lowpanfragmentationsubsequent",
+   "lowpanmesh",
+   "lowpanuncompressedip"
+  ],
+  "smb": [
+   "smb2",
+   "smbgeneric",
+   "smbnegotiate",
+   "smbsession",
+   "smbtransaction"
+  ],
+  "tls13": [
+   "tls13certificate",
+   "tls13clienthello",
+   "tls13endofearlydata",
+   "tls13keyupdate",
+   "tls13newsessionticket"
+  ],
+  "dns": [
+   "dnscrypt",
+   "dnsrr",
+   "dnsrrnsec",
+   "dnsrrnsec3"
+  ],
+  "llt": [
+   "lltd",
+   "lltdattribute",
+   "lltdemit",
+   "lltdquerylargetlv"
+  ],
+  "mac": [
+   "maccontrol",
+   "macsec",
+   "macsecsci",
+   "mactelnet"
+  ],
+  "netrsharedel": [
+   "netrsharedelcommit",
+   "netrsharedelex",
+   "netrsharedelstart",
+   "netrsharedelsticky"
+  ],
+  "ntp": [
+   "ntpextension",
+   "ntpinfopeer",
+   "ntpinfosys",
+   "ntpprivate"
+  ],
+  "pac": [
+   "packclient",
+   "packetbb",
+   "packetlogger",
+   "pactype"
+  ],
+  "usb": [
+   "usbip",
+   "usbll",
+   "usbms",
+   "usbpcap"
+  ],
+  "x509": [
+   "x509af",
+   "x509ce",
+   "x509if",
+   "x509sat"
+  ]
+ },
+ "top30": [
+  {
+   "n": 97,
+   "family": "dce",
+   "members": [
+    "DceRpc",
+    "dce-rpc",
+    "dcerpc",
+    "dcerpc-atsvc",
+    "dcerpc-bossvr",
+    "dcerpc-browser"
+   ]
+  },
+  {
+   "n": 24,
+   "family": "rtp",
+   "members": [
+    "2dparityfec",
+    "evrc",
+    "evs",
+    "g723",
+    "h224",
+    "h263p"
+   ]
+  },
+  {
+   "n": 19,
+   "family": "gsm",
+   "members": [
+    "bicc_mst",
+    "gmr1_bcch",
+    "gmr1_dtap",
+    "gmr1_rach",
+    "gmr1_rr",
+    "gsm_abis_om2000"
+   ]
+  },
+  {
+   "n": 17,
+   "family": "mp2t",
+   "members": [
+    "dvb-ait",
+    "dvb-bat",
+    "dvb-data-mpe",
+    "dvb-eit",
+    "dvb-nit",
+    "dvb-sdt"
+   ]
+  },
+  {
+   "n": 15,
+   "family": "mpls",
+   "members": [
+    "bier",
+    "cfm",
+    "itdm",
+    "mpls",
+    "mpls-echo",
+    "mpls-mac"
+   ]
+  },
+  {
+   "n": 12,
+   "family": "ieee",
+   "members": [
+    "awdl",
+    "geonw",
+    "ieee-c37118",
+    "ieee1609dot2",
+    "ieee1722",
+    "ieee17221"
+   ]
+  },
+  {
+   "n": 9,
+   "family": "tali",
+   "members": [
+    "alcap",
+    "bssap",
+    "lnpdqp",
+    "mtp3",
+    "pcap",
+    "ranap"
+   ]
+  },
+  {
+   "n": 9,
+   "family": "llc",
+   "members": [
+    "3com-xns",
+    "at-ldf",
+    "hpext",
+    "llc",
+    "mesh",
+    "netbios"
+   ]
+  },
+  {
+   "n": 8,
+   "family": "sctp",
+   "members": [
+    "calcappprotocol",
+    "dua",
+    "fractalgeneratorprotocol",
+    "gdt",
+    "pingpongprotocol",
+    "rtcdc"
+   ]
+  },
+  {
+   "n": 8,
+   "family": "sap",
+   "members": [
+    "sap",
+    "sapdiag",
+    "saphdb",
+    "sapigs",
+    "sapms",
+    "sapni"
+   ]
+  },
+  {
+   "n": 8,
+   "family": "osi",
+   "members": [
+    "clnp",
+    "esis",
+    "isis",
+    "isis-hello",
+    "isis-lsp",
+    "isis-snp"
+   ]
+  },
+  {
+   "n": 7,
+   "family": "gre",
+   "members": [
+    "avsp",
+    "cisco-erspan",
+    "cisco-metadata",
+    "gre",
+    "grebonding",
+    "nhrp"
+   ]
+  },
+  {
+   "n": 6,
+   "family": "q931",
+   "members": [
+    "h460",
+    "isdn-sup",
+    "isup",
+    "q931",
+    "q932",
+    "qsig"
+   ]
+  },
+  {
+   "n": 6,
+   "family": "lapd",
+   "members": [
+    "gsm_abis_oml",
+    "gsm_abis_pgsl",
+    "gsm_abis_tfp",
+    "lapd",
+    "rsl",
+    "teimanagement"
+   ]
+  },
+  {
+   "n": 6,
+   "family": "eth",
+   "members": [
+    "eth",
+    "ethereum",
+    "ethernet_ip",
+    "ethersbus",
+    "ethersio",
+    "fw1"
+   ]
+  },
+  {
+   "n": 6,
+   "family": "dvb",
+   "members": [
+    "dvb-ipdc",
+    "dvb-s2-bb",
+    "dvb-s2-table",
+    "dvbci",
+    "oipf",
+    "vlan"
+   ]
+  },
+  {
+   "n": 5,
+   "family": "quic",
+   "members": [
+    "http3",
+    "moq-lite",
+    "moqt",
+    "quic",
+    "roq"
+   ]
+  },
+  {
+   "n": 5,
+   "family": "openflow",
+   "members": [
+    "openflow",
+    "openflow_v1",
+    "openflow_v4",
+    "openflow_v5",
+    "openflow_v6"
+   ]
+  },
+  {
+   "n": 5,
+   "family": "juniper",
+   "members": [
+    "aarp",
+    "bpdu",
+    "cdp",
+    "chdlc",
+    "juniper"
+   ]
+  },
+  {
+   "n": 5,
+   "family": "ipx",
+   "members": [
+    "ipx",
+    "ipxwan",
+    "nbipx",
+    "nlsp",
+    "smb"
+   ]
+  },
+  {
+   "n": 5,
+   "family": "dis",
+   "members": [
+    "dis",
+    "discard",
+    "discord",
+    "disp",
+    "distcc"
+   ]
+  },
+  {
+   "n": 5,
+   "family": "dec",
+   "members": [
+    "dect-dlc",
+    "dect-mitel-eth",
+    "dect-mitel-rfp",
+    "dect-nr",
+    "dect-nwk"
+   ]
+  },
+  {
+   "n": 4,
+   "family": "umts",
+   "members": [
+    "bmc",
+    "umts_fp",
+    "umts_mac",
+    "umts_rlc"
+   ]
+  },
+  {
+   "n": 4,
+   "family": "sccp",
+   "members": [
+    "camel",
+    "inap",
+    "sccpmg",
+    "tcap"
+   ]
+  },
+  {
+   "n": 4,
+   "family": "rip",
+   "members": [
+    "RIP",
+    "rip",
+    "ripe_atlas",
+    "ripng"
+   ]
+  },
+  {
+   "n": 4,
+   "family": "quake",
+   "members": [
+    "quake",
+    "quake2",
+    "quake3",
+    "quakeworld"
+   ]
+  },
+  {
+   "n": 4,
+   "family": "nas",
+   "members": [
+    "nas_5gs",
+    "nas_eps",
+    "nasdaq-itch",
+    "nasdaq-soup"
+   ]
+  },
+  {
+   "n": 4,
+   "family": "li5g",
+   "members": [
+    "HI2Operations",
+    "li-ps-pdu",
+    "li5g",
+    "lix2"
+   ]
+  },
+  {
+   "n": 4,
+   "family": "iax",
+   "members": [
+    "h261",
+    "iax",
+    "iax2",
+    "rfc2190"
+   ]
+  },
+  {
+   "n": 4,
+   "family": "h245",
+   "members": [
+    "h235",
+    "h245",
+    "h264",
+    "mp4ves"
+   ]
+  }
+ ]
+}
