@@ -157,11 +157,11 @@ The tagger is now frozen by hash, the same way as the proposer. The `obs` block 
 - `tagger_cmd` does not run that file.
 
 `run_config.example.json` carries the cycle-2 values:
-- `tagger.py` `a20160e4…e801`, which checks `space.json` `1e6bee80…731a` itself;
+- `tagger_v2.py` `fb8a0f17…6c27f8` (TAGGER_V2_FREEZE.md; it supersedes v1 `a20160e4…`). Exact bytes are canonical. A near-match exits 3, and the harness records that as `tag_error: tagger exit 3: …`;
 - taxonomy `c47380ba…04138`;
 - `rerun_failures: true`, which the falsifier requires so that K5 sees deterministic failures.
 
-I checked the frozen tagger against what the harness writes:
+I checked tagger v1 against what the harness writes (v2 is checked once its file is on a branch):
 - `notify-arm type=16384 side=request body=none` tags to `["tag:kind=no-data", "tag:site=late"]`;
 - the same text with a trailing newline tags to `[]`.
 

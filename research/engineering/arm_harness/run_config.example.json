@@ -104,16 +104,16 @@
  "obs": {
   "taxonomy": "/harness/space/taxonomy.json",
   "taxonomy_sha256": "c47380ba6149931961089fd01eeb0662d8c21e7ffbccedab4a207cd637d04138",
-  "tagger_file": "/harness/space/space_c2/tagger.py",
-  "tagger_sha256": "a20160e44ca1e086abf832bc330958fbee2599006bf8582b8dee72d2df17e801",
+  "tagger_file": "/harness/space/space_c2/tagger_v2.py",
+  "tagger_sha256": "fb8a0f171103f28eafe8c2c3b505130af6bc0ccb1b6d1aa4b02606cf256c27f8",
   "tagger_cmd": [
    "/usr/local/bin/python3",
    "-I",
    "-B",
-   "/harness/space/space_c2/tagger.py"
+   "/harness/space/space_c2/tagger_v2.py"
   ],
   "cycle": 2,
   "rerun_failures": true,
-  "_note": "Cycle-2 space (falsifier D-072, #109): space.json 1e6bee80...731a sits beside tagger.py, which checks it. rerun_failures must stay true (K5 needs deterministic failures). Superseded with a new freeze if P0 moves the first-failure site."
+  "_note": "Cycle-2 space (falsifier D-072; tagger v2, TAGGER_V2_FREEZE.md, supersedes v1 a20160e4...): exact bytes are canonical; a near-match exits 3 and is recorded as tag_error. space.json 1e6bee80...731a sits beside the tagger. rerun_failures must stay true (K5 needs deterministic failures). Superseded with a new freeze if P0 moves the first-failure site."
  }
 }
