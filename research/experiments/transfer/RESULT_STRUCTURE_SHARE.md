@@ -56,3 +56,12 @@ Proxy template from the first <= 24 bytes of the authors' fixtures, not a learne
 which pushes positions toward CONST and so toward content; text families excluded; VAR regions carry no model content by construction (their cost
 is on the data side), so s measures only L(M), not L(M) + L(D|M). Data bits/msg are listed for completeness and are dominated by VAR runs.
 Not tested: transfer itself. This measures the ceiling on one channel only.
+
+## Addendum (2026-11-28, after the falsifier's audit; analysis and numbers above unchanged)
+- **Headline wording:** the structure share is **about 0.2-0.3 depending on the integer code** (0.222 under the registered Elias-gamma code; 0.326 under fixed 8-bit integers). Always quote the code with the number.
+  The falsifier's decomposition attributes the 0.1 gap mainly to the integer code (Elias-gamma vs fixed 8-bit), not to the tag cost (2-4 bits moves it by about 0.05).
+- **Disclosure: the family cut was not blind.** I looked at per-family distinct-message counts before registering and then chose the cut of >= 10 distinct messages; I expected about 15-20 families and 11 were included.
+  The falsifier's independent re-implementation reproduced 0.222 and 0.326, and reports the median under other cuts: 3 -> 0.249 (35 families), 5 -> 0.253 (29), 8 -> 0.238 (18), 15 -> 0.189 (5), 25 -> 0.175 (4);
+  dropping lineage relatives gives 0.228 (9 families) and 0.239 (7). The band [0.30, 0.40] is not reached at any cut under the primary code. (Source: `research/falsification/transfer/RESPONSE_REVIEW.md`, section 4; not recomputed by me.)
+- The registered band was kept after the falsifier's correction of my illustration (0.50); it was a prediction already contradicted by a competing calculation, which is why the result should be read as the illustration being wrong.
+- Hygiene: a committed `__pycache__` was removed and ignored; the script and registration are unchanged since commit 37b25e6.

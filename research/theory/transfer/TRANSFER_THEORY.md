@@ -103,7 +103,7 @@ The illustration above is arithmetically inconsistent: the items it lists sum to
 numbers are illustrations. **Measured** (pre-registered method, unchanged after seeing data; `research/experiments/transfer/RESULT_STRUCTURE_SHARE.md`): median structure
 share over 11 binary engine families **0.222**, two-stage 95% CI [0.189, 0.278], stable across window, SET cap and LEN detection; **0.326** under an alternative code (3-bit tags, fixed 8-bit integers). The registered prediction (0.30-0.40) was not met under
 the primary code, and the share depends on the model code by about 0.1. Implied bounds: r_L >= 0.67-0.79 if all structure vanished (a ceiling) and about 0.84-0.89 if a codebook halves it, so
-macro-only transfer is expected to be small: **r_L of about 0.84-0.93, i.e. at most about 11-16% of model cost**. The earlier range 0.75-0.95 is withdrawn. These are measured on a proxy template of
+macro-only transfer is expected to be small (headline: **structure share about 0.2-0.3 depending on the integer code**; the registered code gives 0.222): **r_L of about 0.84-0.93, i.e. at most about 11-16% of model cost**. The earlier range 0.75-0.95 is withdrawn. These are measured on a proxy template of
 the first <= 24 bytes of the authors' fixtures, not on a learned model of whole messages (limits in the result file).
 
 ## 4. Sample-complexity predictions

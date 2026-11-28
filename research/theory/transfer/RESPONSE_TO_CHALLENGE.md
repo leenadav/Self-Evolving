@@ -70,3 +70,10 @@ Consequence: author-side LLM correlation cannot be removed, only measured: phi p
 | H-X-12, H-X-13 | new | 0.60 guard-free / 0.40 |
 
 Priors are mine, stated before any transfer data, and are not evidence.
+
+## Round 2: falsifier's review (RESPONSE_REVIEW.md) — R1-R4 adopted in design revision 3
+- **R1 (metric):** common subgrid {2, 3, 4, 6}; denominator floor 0.10 in rho; raw AULC difference always reported; ceiling cases (A0 AULC > 0.90) excluded and listed; abstention reported and the threshold evaluated on AULC alone; grid limit stated (nothing about n >= 12).
+- **R2 (thresholds):** 0.10 and 0.05 are floors; operative theta = max(floor, 95th percentile of rho over A3 and A4 on dev protocols); if above 0.10 the contrast is underpowered and reported inconclusive.
+- **R3 (negatives):** the untouched structured set excludes source families and anything the KB or tuning saw (falsifier look-alikes, independent real implementations outside the sources and the target's cluster, random bytes); engine-fixture negatives are kept as a labelled touched set, informational only. I was wrong to call them untouched.
+- **R4 (statistics):** decisive inference is an exact sign-flip randomisation test on paired cluster differences with the sign-flip interval; sign test descriptive; bootstrap not used for decisions. I stated the consequence: with about 8 clusters and Holm over 3 contrasts, only near-unanimous positive results pass, so "inconclusive" is the expected outcome unless the effect is large.
+- **Also adopted:** headline "about 0.2-0.3 depending on the integer code"; disclosure that the >= 10 cut was chosen after seeing counts (RESULT addendum); `__pycache__` removed; Tier 2 targets must lie outside the source set and its clusters; A2 results labelled "A2 (agent stand-in)" until Lee decides; loopback daemons as sources remain pending Lee's confirmation.

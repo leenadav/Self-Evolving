@@ -18,6 +18,7 @@ here modifies `protocol-detector`. I read `research/theory/` and `research/engin
 | `TRANSFER_ASSUMPTIONS.md` | A-X-nn assumptions and L-X-nn limitations |
 | `RESPONSE_TO_CHALLENGE.md` | Point-by-point reply to FX-11..22: concessions, narrowings, updated priors, LLM-use declaration |
 | `../../experiments/transfer/` | Pre-registered Step 0 (structure share): method, script, result (0.222, prediction not met) |
+| `DESIGN_FREEZE.md` | What is frozen, what awaits an external input, amendment log |
 | `SOURCE_POOL_PROPOSAL.md` | Proposal (not built) for growing the source pool with real independent protocols |
 | `TRANSFER_EXPERIMENT_DESIGN.md` (revision 2) | Scratch vs accumulated protocol under identical conditions: arms, leave-k-families-out curriculum, private synthetic target, metrics, statistics, leakage controls, hand-offs |
 
