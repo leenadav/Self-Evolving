@@ -1,0 +1,22 @@
+package cnull
+
+import "crypto/sha256"
+
+// PartitionSalt is frozen with the C gate. A unit belongs to S (fits nulls and miners) when the
+// first byte of sha256(salt || unit ID) is even, otherwise to V (confirms). One unit never sits in both.
+const PartitionSalt = "cgate-v1"
+
+func InS(unitID string) bool {
+	h := sha256.Sum256([]byte(PartitionSalt + "\x00" + unitID))
+	return h[0]&1 == 0
+}
+
+// CheckLoaded is the runtime form of "I_robust <= I_unif on every loaded rule".
+func CheckLoaded(reps []Report) bool {
+	for _, r := range reps {
+		if r.IRobust > r.IUnif+1e-9 {
+			return false
+		}
+	}
+	return true
+}

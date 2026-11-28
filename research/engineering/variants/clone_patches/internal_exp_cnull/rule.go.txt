@@ -1,0 +1,351 @@
+package cnull
+
+import (
+	"math"
+	"sort"
+)
+
+type AtomKind int
+
+const (
+	Const    AtomKind = iota // Bytes at Off
+	Set                      // one byte in Vals at Off
+	Window                   // literal Bytes starting anywhere in [Lo,Hi]
+	LenRel                   // big-endian W-byte field at Off == n - C
+	LenRange                 // Lo <= n <= Hi; 0 bits by default (null conditioned on n)
+)
+
+type Atom struct {
+	Kind        AtomKind
+	Off, W, C   int
+	Lo, Hi      int
+	Bytes, Vals []byte
+}
+type Rule struct{ Atoms []Atom }
+
+type CompStat struct {
+	Name     string
+	Nu, Ku   int
+	Mu       float64
+	Rejected bool
+	PA, PEv  float64
+}
+
+type Report struct {
+	IUnif, IPos, IBigram, IEvent, IRobust float64
+	PCert                                 float64
+	Binding                               string
+	Rejected                              int
+	Comps                                 []CompStat
+	Unsatisfiable                         bool
+}
+
+func bits(p float64) float64 {
+	if p <= 0 {
+		return math.Inf(1)
+	}
+	return -math.Log2(p)
+}
+
+type block struct {
+	kind AtomKind
+	off  int
+	b    []byte
+	at   *Atom
+}
+
+// runs splits Const bytes into maximal adjacent runs; returns false if two Const atoms disagree.
+func runs(r Rule) (rs []block, ok bool) {
+	by := map[int]byte{}
+	for _, a := range r.Atoms {
+		if a.Kind != Const {
+			continue
+		}
+		for j, b := range a.Bytes {
+			if v, dup := by[a.Off+j]; dup && v != b {
+				return nil, false
+			}
+			by[a.Off+j] = b
+		}
+	}
+	offs := make([]int, 0, len(by))
+	for o := range by {
+		offs = append(offs, o)
+	}
+	sort.Ints(offs)
+	for i := 0; i < len(offs); {
+		j := i
+		for j+1 < len(offs) && offs[j+1] == offs[j]+1 {
+			j++
+		}
+		bs := make([]byte, 0, j-i+1)
+		for k := i; k <= j; k++ {
+			bs = append(bs, by[offs[k]])
+		}
+		rs = append(rs, block{kind: Const, off: offs[i], b: bs})
+		i = j + 1
+	}
+	return rs, true
+}
+
+// eventP applies the cluster-robust excess test (spec section 2). elig/hit are per message.
+func (m *Model) eventP(name string, pa, dc float64, elig func([]byte) bool, hit func([]byte) bool) (float64, CompStat) {
+	cs := CompStat{Name: name, PA: pa}
+	var fr []float64
+	hits, tot := 0, 0
+	for _, u := range m.C.Units {
+		e, h := 0, 0
+		for _, x := range u.Msgs {
+			if elig(x) {
+				e++
+				if hit(x) {
+					h++
+				}
+			}
+		}
+		if e == 0 {
+			continue
+		}
+		cs.Nu++
+		if h > 0 {
+			cs.Ku++
+		}
+		cs.Mu += math.Min(1, float64(e)*pa)
+		hits += h
+		tot += e
+		fr = append(fr, float64(h)/float64(e))
+	}
+	cs.PEv = pa
+	if cs.Ku > 0 && PoissonTail(cs.Mu, cs.Ku) < AlphaX {
+		cs.Rejected = true
+		ucl := math.Max(WilsonUpper(hits, tot, dc), bootstrapUpper(fr, 1))
+		cs.PEv = math.Max(pa, ucl)
+	}
+	return cs.PEv, cs
+}
+
+func hasAt(x []byte, off int, lit []byte) bool {
+	if off < 0 || off+len(lit) > len(x) {
+		return false
+	}
+	for j, b := range lit {
+		if x[off+j] != b {
+			return false
+		}
+	}
+	return true
+}
+
+func field(x []byte, off, w int) int {
+	v := 0
+	for j := 0; j < w; j++ {
+		v = v<<8 | int(x[off+j])
+	}
+	return v
+}
+
+func (m *Model) lenRelPA(a Atom, dc float64) float64 {
+	k := float64(len(m.lenCount))
+	tot := 0.0
+	ns := make([]int, 0, len(m.lenCount))
+	for n := range m.lenCount {
+		ns = append(ns, n)
+	}
+	sort.Ints(ns) // fixed order: float sums must be reproducible
+	for _, n := range ns {
+		c := m.lenCount[n]
+		wgt := (float64(c) + 0.5) / (float64(m.nMsgs) + 0.5*k)
+		v := n - a.C
+		p := 1.0
+		for j := 0; j < a.W; j++ {
+			shift := uint(8 * (a.W - 1 - j))
+			if v < 0 || (a.W < 8 && v >= 1<<(8*uint(a.W))) {
+				p *= Floor
+			} else {
+				p *= m.qPos(a.Off+j, byte(v>>shift), dc)
+			}
+		}
+		tot += wgt * p
+	}
+	return fl(tot)
+}
+
+func (m *Model) windowSum(a Atom, f func(pos int) float64) float64 {
+	s := 0.0
+	for pos := a.Lo; pos <= a.Hi; pos++ {
+		s += f(pos)
+	}
+	return math.Min(1, s)
+}
+
+// Evaluate computes the four nulls and I_robust for a rule, from the corpus behind m only.
+func (m *Model) Evaluate(r Rule) Report {
+	rs, ok := runs(r)
+	if !ok {
+		return Report{Unsatisfiable: true, Binding: "unsatisfiable"}
+	}
+	var blocks []block
+	for _, x := range rs { // event blocks of <=4 bytes
+		for i := 0; i < len(x.b); i += 4 {
+			j := i + 4
+			if j > len(x.b) {
+				j = len(x.b)
+			}
+			blocks = append(blocks, block{Const, x.off + i, x.b[i:j], nil})
+		}
+	}
+	for i := range r.Atoms {
+		if r.Atoms[i].Kind != Const && r.Atoms[i].Kind != LenRange {
+			blocks = append(blocks, block{r.Atoms[i].Kind, 0, nil, &r.Atoms[i]})
+		}
+	}
+	dc := Delta / float64(len(blocks)+len(r.Atoms)+1)
+	pu, pp, pb, pe := 1.0, 1.0, 1.0, 1.0
+	var rep Report
+
+	for _, x := range rs { // Const runs
+		L := len(x.b)
+		pu *= math.Pow(Floor, float64(L))
+		pp1 := 1.0
+		for j, b := range x.b {
+			pp1 *= m.qPos(x.off+j, b, dc)
+		}
+		pp *= pp1
+		pb1 := m.qPos(x.off, x.b[0], dc)
+		for j := 1; j < L; j++ {
+			pb1 *= m.qBi(x.off+j, x.b[j-1], x.b[j], dc)
+		}
+		pb *= pb1
+	}
+	for _, bl := range blocks {
+		var p float64
+		var cs CompStat
+		switch bl.kind {
+		case Const:
+			lit, off := bl.b, bl.off
+			p, cs = m.eventP("const@"+itoa(off), math.Pow(Floor, float64(len(lit))), dc,
+				func(x []byte) bool { return len(x) >= off+len(lit) },
+				func(x []byte) bool { return hasAt(x, off, lit) })
+		case Set:
+			a := *bl.at
+			pa := math.Min(1, float64(len(a.Vals))/256)
+			pu *= pa
+			s1 := 0.0
+			for _, v := range a.Vals {
+				s1 += m.qPos(a.Off, v, dc)
+			}
+			pp *= math.Min(1, s1)
+			pb *= math.Min(1, s1)
+			p, cs = m.eventP("set@"+itoa(a.Off), pa, dc,
+				func(x []byte) bool { return len(x) > a.Off },
+				func(x []byte) bool {
+					for _, v := range a.Vals {
+						if x[a.Off] == v {
+							return true
+						}
+					}
+					return false
+				})
+		case Window:
+			a := *bl.at
+			L := len(a.Bytes)
+			wp := func(pos int, f func(int, int) float64) float64 {
+				q := 1.0
+				for j := 0; j < L; j++ {
+					q *= f(pos+j, j)
+				}
+				return q
+			}
+			pu *= math.Min(1, float64(a.Hi-a.Lo+1)*math.Pow(Floor, float64(L)))
+			pp *= m.windowSum(a, func(pos int) float64 {
+				return wp(pos, func(o, j int) float64 { return m.qPos(o, a.Bytes[j], dc) })
+			})
+			pb *= m.windowSum(a, func(pos int) float64 {
+				return wp(pos, func(o, j int) float64 {
+					if j == 0 {
+						return m.qPos(o, a.Bytes[0], dc)
+					}
+					return m.qBi(o, a.Bytes[j-1], a.Bytes[j], dc)
+				})
+			})
+			pa := m.windowSum(a, func(int) float64 {
+				q := m.qPos(PosMax, a.Bytes[0], dc)
+				for j := 1; j < L; j++ {
+					if j == 1 {
+						q *= m.qBi(PosMax, a.Bytes[0], a.Bytes[1], dc)
+					} else {
+						q *= m.qTri(a.Bytes[j-2], a.Bytes[j-1], a.Bytes[j], dc)
+					}
+				}
+				return q
+			})
+			pa = math.Max(pa, math.Min(1, float64(a.Hi-a.Lo+1)*math.Pow(Floor, float64(L))))
+			p, cs = m.eventP("window", pa, dc,
+				func(x []byte) bool { return len(x) >= a.Hi+L },
+				func(x []byte) bool {
+					for pos := a.Lo; pos <= a.Hi; pos++ {
+						if hasAt(x, pos, a.Bytes) {
+							return true
+						}
+					}
+					return false
+				})
+		case LenRel:
+			a := *bl.at
+			pa := m.lenRelPA(a, dc)
+			pu *= math.Pow(Floor, float64(a.W))
+			pp *= pa
+			pb *= pa
+			p, cs = m.eventP("lenrel@"+itoa(a.Off), pa, dc,
+				func(x []byte) bool { return len(x) >= a.Off+a.W },
+				func(x []byte) bool { return field(x, a.Off, a.W) == len(x)-a.C })
+		}
+		pe *= p
+		rep.Comps = append(rep.Comps, cs)
+		if cs.Rejected {
+			rep.Rejected++
+		}
+	}
+	// Window and set analytic values enter pe through eventP (>= analytic); Const through block events.
+	// Floor principle: no null may claim more bits than the uniform null.
+	pp, pb, pe = math.Max(pp, pu), math.Max(pb, pu), math.Max(pe, pu)
+	rep.IUnif, rep.IPos, rep.IBigram, rep.IEvent = bits(pu), bits(pp), bits(pb), bits(pe)
+	rep.PCert = math.Max(math.Max(pp, pb), pe)
+	rep.IRobust = bits(rep.PCert)
+	switch rep.PCert {
+	case pp:
+		rep.Binding = "pos"
+	case pb:
+		rep.Binding = "bigram"
+	default:
+		rep.Binding = "event"
+	}
+	return rep
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	s := ""
+	for ; n > 0; n /= 10 {
+		s = string(rune('0'+n%10)) + s
+	}
+	return s
+}
+
+// Theta is the admission threshold log2(2R/eps), recomputed per loaded set.
+func Theta(R int, eps float64) float64 { return math.Log2(2 * float64(R) / eps) }
+
+// Admissible applies the bits-side gate: every rule I_robust >= theta and sum p_cert <= eps/2.
+func Admissible(reps []Report, eps float64) (bool, float64) {
+	th, sum := Theta(len(reps), eps), 0.0
+	ok := true
+	for _, r := range reps {
+		sum += r.PCert
+		if r.Unsatisfiable || r.IRobust < th {
+			ok = false
+		}
+	}
+	return ok && sum <= eps/2, th
+}

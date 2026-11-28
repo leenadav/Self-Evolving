@@ -175,8 +175,8 @@ non-empty conflict list cannot be promoted. This replaces counting collisions em
 D-TCP, D-UDP, D-both: B's eligibility with C's matcher.
 - **Index (M6):** fixed-offset-only rules are grouped by their most selective constant atom `(off, value)` in a trie/hash; rules without any constant
   atom go to a scan list capped at 64 (more are rejected at load). Cost is reported at `R in {10, 100, 1000, 4096}` for both naive and indexed arms.
-- **Shadow-cost budget:** per flow `X_flow = 2^16` primitive evaluations and an engine-level rolling budget of **at most 10 % of the baseline per-flow CPU**
-  on the replay (measured against the A p50 of 2.6 to 3.5 us for the feed loop); beyond either, new flows are tapped with `abstain:"work"` and the event is counted.
+- **Shadow-cost budget:** work units only, no CPU fraction and no wall clock in the verdict path. Per flow `X_flow = 2^16` primitive evaluations; beyond it new
+  flows are tapped with `abstain:"work"` and the event is counted. C's per-direction worst case is bounded by `X_max = 2^20`; D's per-flow worst case by `X_flow = 2^16`. V19 states which cap bounds each measured worst case.
 - **D's measure (V-14), fixed now:** primary `M_D` = held-out protocol coverage (rule mined or compiled from training sources, tested on held-out sources)
   at a pre-registered empirical false-positive upper limit (CP 95 % <= 1e-3 where >= 3000 independent units exist, otherwise reported as untestable and the
   limit 1 % of units is used) **and** the cost ceiling (shadow p99 <= 20 us per flow, adversarial worst case <= 1 ms). Reported with the interaction
@@ -255,3 +255,28 @@ This addendum supersedes any conflicting text above.
 11. **Reporting requirement (PI, falsifier).** Every report states the unlabelled count next to the headline figure, and a
     worst-case FP figure that treats every unlabelled flow as a conflict (exact bound at the achieved unit count).
     A report without both is incomplete.
+
+## 12. C-gate freeze (implements `research/theory/C_GATE_NULL_SPEC.md`, PR #3)
+
+Code: `variants/clone_patches/internal_exp_cnull/*.txt` (package `exp/cnull`). Hash manifest `variants/C_GATE_FREEZE.sha256`
+(sha256 of the manifest: `4bc879b2bb640e3a2f3dc876c0c5f11d41d8c0d74e5aa76391f1bd6e3aac9988`).
+
+Worked checks (spec section 4), as unit tests, all passing under `-race`:
+1 seven zero bytes: I_unif 56, I_robust under 5 (rejected at theta 32.9); 2 never-seen 4-byte magic: exactly 32 bits, no rejection;
+3 windowed `GET`: 6.38 bits, bound by the event/trigram null (the order-2 model already absorbs the frequent `GE`→`T`, so the excess
+test itself does not fire; the spec's "about 6.3" holds); 4 rare 6-byte window: not rejected, at least 35 bits; 5 padding-then-field:
+under 2 bits against 24 uniform; 6 consistency: 300 random rules (const, set, window, length relation, two-atom), none with any null above I_unif, results deterministic.
+
+Implementation findings to carry into the review:
+- **Marginals use the section-2 excess test, not a bare upper limit.** A bare Wilson UCL on a never-rejected position marginal
+  costs about 3.6 bits on a 4-byte magic at N=3000 (28.4 instead of 32) purely from sampling noise, which would reject a legitimate rule. The spec's
+  "estimates by section 2" is implemented as written: 2^-8 stands unless the cluster Poisson tail over units is below 1e-3.
+- **Simplification.** For marginal/conditional cells a rejection takes the larger of the pooled-message Wilson limit and the unit-level
+  Wilson limit; the unit bootstrap (B=1000) is used for atom and block event rates only. This is the one departure from section 2 and is open to the theorist.
+- Independent-block multiplication is assumed (spec section 6, limit ii). Set atoms overlapping Const bytes are treated as independent.
+- `length_bits` (optional tier) is not implemented; `payload_length` ranges carry 0 bits.
+
+Freeze checklist: implemented 2-5 (done); six checks as tests (done); `I_robust <= I_unif` on every loaded rule: tested on 300 random rules,
+and enforced at run time by `CheckLoaded` (no mined rule set exists yet, so this check has not run on real rules); partition frozen as the
+function `InS` with salt `cgate-v1` (the corpus listing and the resulting S/V split are hashed when the first run is recorded, theta_used
+is recorded per loaded set); then the gate is frozen at the manifest hash above. Any later change to these files is a new gate version.

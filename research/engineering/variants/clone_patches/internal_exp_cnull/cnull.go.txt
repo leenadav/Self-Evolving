@@ -1,0 +1,135 @@
+// Package cnull implements C_GATE_NULL_SPEC.md: the robust-null bits I_robust of a rule,
+// computed from corpus S only. It never raises bits above the uniform null (floor 2^-8 per byte).
+package cnull
+
+import "math"
+
+const (
+	Floor  = 1.0 / 256
+	AlphaX = 1e-3
+	Delta  = 0.05
+	MinCtx = 30
+	PosMax = 64
+)
+
+type Unit struct {
+	ID   string
+	Msgs [][]byte
+}
+type Corpus struct{ Units []Unit }
+
+// Model holds cluster-aware counts behind the position, bigram and trigram nulls.
+// Every cell is estimated by the section-2 excess test: the analytic 2^-8 stands unless
+// the Poisson tail over units rejects it, in which case the UCL is used (floored at 2^-8).
+type Model struct {
+	C        *Corpus
+	cnt      map[uint64]int     // messages with the cell event
+	ucnt     map[uint64]int     // units with >=1 cell event
+	ctxN     map[uint64]int     // eligible messages in the context
+	ctxU     map[uint64]int     // units with >=1 eligible message
+	ctxMu    map[uint64]float64 // sum over units of min(1, e_u * 2^-8)
+	lenCount map[int]int
+	nMsgs    int
+}
+
+const (
+	tPos uint64 = iota + 1
+	tBi
+	tTri
+)
+
+func kPos(p int) uint64 {
+	if p >= PosMax {
+		p = PosMax
+	}
+	return tPos<<48 | uint64(p)
+}
+func kPosB(p int, b byte) uint64 { return kPos(p)<<8 | uint64(b) }
+func kBiCtx(p int, prev byte) uint64 {
+	if p >= PosMax {
+		p = PosMax
+	}
+	return tBi<<48 | uint64(p)<<8 | uint64(prev)
+}
+func kBi(p int, prev, b byte) uint64 { return kBiCtx(p, prev)<<8 | uint64(b) }
+func kTriCtx(a, b byte) uint64       { return tTri<<48 | uint64(a)<<8 | uint64(b) }
+func kTri(a, b, c byte) uint64       { return kTriCtx(a, b)<<8 | uint64(c) }
+
+func NewModel(c *Corpus) *Model {
+	m := &Model{C: c, cnt: map[uint64]int{}, ucnt: map[uint64]int{}, ctxN: map[uint64]int{}, ctxU: map[uint64]int{}, ctxMu: map[uint64]float64{}, lenCount: map[int]int{}}
+	for _, u := range c.Units {
+		cellU := map[uint64]struct{}{}
+		ctxE := map[uint64]int{}
+		ctxF := func(k uint64) { ctxE[k]++; m.ctxN[k]++ }
+		cellF := func(k uint64) { m.cnt[k]++; cellU[k] = struct{}{} }
+		for _, x := range u.Msgs {
+			m.nMsgs++
+			m.lenCount[len(x)]++
+			for p, b := range x {
+				ctxF(kPos(p))
+				cellF(kPosB(p, b))
+				if p > 0 {
+					ctxF(kBiCtx(p, x[p-1]))
+					cellF(kBi(p, x[p-1], b))
+					// pooled (position-agnostic) order-1, used as the trigram backoff
+					ctxF(kBiCtx(PosMax, x[p-1]))
+					cellF(kBi(PosMax, x[p-1], b))
+				}
+				if p > 1 {
+					ctxF(kTriCtx(x[p-2], x[p-1]))
+					cellF(kTri(x[p-2], x[p-1], b))
+				}
+			}
+		}
+		for k, e := range ctxE {
+			m.ctxU[k]++
+			m.ctxMu[k] += math.Min(1, float64(e)*Floor)
+		}
+		for k := range cellU {
+			m.ucnt[k]++
+		}
+	}
+	return m
+}
+
+func fl(x float64) float64 {
+	if x < Floor {
+		return Floor
+	}
+	if x > 1 {
+		return 1
+	}
+	return x
+}
+
+// cell is q~ for one cell: analytic 2^-8 unless rejected by the cluster excess test.
+func (m *Model) cell(ctx, cl uint64, dc float64) float64 {
+	n := m.ctxN[ctx]
+	ku := m.ucnt[cl]
+	if n == 0 || ku == 0 || PoissonTail(m.ctxMu[ctx], ku) >= AlphaX {
+		return Floor
+	}
+	return fl(math.Max(WilsonUpper(m.cnt[cl], n, dc), WilsonUpper(ku, m.ctxU[ctx], dc)))
+}
+
+// qPos is q~ for byte value b at position p (pooled for p>=64).
+func (m *Model) qPos(p int, b byte, dc float64) float64 { return m.cell(kPos(p), kPosB(p, b), dc) }
+
+// qBi is q~(b | prev) at position p; falls back to the marginal when the context is thin.
+func (m *Model) qBi(p int, prev, b byte, dc float64) float64 {
+	if m.ctxN[kBiCtx(p, prev)] < MinCtx {
+		return m.qPos(p, b, dc)
+	}
+	return m.cell(kBiCtx(p, prev), kBi(p, prev, b), dc)
+}
+
+// qTri is the pooled order-2 conditional with backoff to pooled order-1 then 2^-8.
+func (m *Model) qTri(a, b, c byte, dc float64) float64 {
+	if m.ctxN[kTriCtx(a, b)] >= MinCtx {
+		return m.cell(kTriCtx(a, b), kTri(a, b, c), dc)
+	}
+	if m.ctxN[kBiCtx(PosMax, b)] >= MinCtx {
+		return m.cell(kBiCtx(PosMax, b), kBi(PosMax, b, c), dc)
+	}
+	return Floor
+}
