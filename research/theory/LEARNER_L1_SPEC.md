@@ -1,6 +1,7 @@
 # LEARNER for loop L1: a mechanical proposer of likely zero-hit candidates (Sonnet 1, 2026-11-28)
 
 **Status: preregistered proposal (D-032).** No change to cgate-v1/v2, θ, hashes, tiers or any authoritative output. Labels: **[M]** measured by others, **[T]** derived here, **[G]** guess. Builds on LOOP_L1_SPEC.md §11 (D-031) and the falsifier's H7_RESULT.md / L1_REVIEW_AND_EL1.md (e098425).
+**Revision 2 (D-034) folds in the falsifier's L1–L6 (§10); where §10 differs from §1–§9, §10 wins.**
 **Honesty about blindness.** The theory author has read the H-7 hit list (Iu-UP, NTP, DCE/RPC-udp, RTCP, SMB1 second type, SSRP, OpenFlow). The features below come from the F2/header-atom reasoning of §11.4 and were fixed before any new unit is read, but **the V replay is not blind for this design**. Every test of ρ below uses units that neither the proposer's author nor the engineer has seen: loopback F_S, new public captures, and spec-conforming negatives.
 
 ## 1. What the proposer must achieve
@@ -51,3 +52,14 @@ N_req = 60 eligible units per rule at ε = 5·10⁻², FDR 0.1 (LOOP_L1_SPEC §1
 
 ## 9. Roles
 Falsifier: the spec reader's negatives (labelled), blind units, the ρ look, acceptance. Engineer: P1-P6 as experimental code (no authoritative path), the list hash, the reach table from the manifest (counts only). Theory: thresholds frozen here, analysis, review. PI: decision-log, merge of document PRs. Open for Lee: the public-capture licence ruling, which T-LP1 needs for units beyond loopback F_S.
+
+
+## 10. Revision 2 (D-034): falsifier's amendments L1–L6 (LEARNER_AND_L1_R3_REVIEW.md, 04d4b19), accepted
+- **L1 (F_S is not blind).** The 29 released F_S clusters (RELEASED_CLUSTERS.md) are a **development set** for the proposer's implementer. Blind units for T-LP1 are: F_V (29 clusters, falsifier custody, hash-committed), new public captures after global dedup against S6, and the held-out spec-negative test families. §2 and T-LP1 are read accordingly; F_S may be used to debug and to compute the reach table, never to report ρ.
+- **L2 (supply and common truncation).** F_V alone gives fewer than 60 eligible units per rule; 60 needs roughly 150 or more new public captures per stratum (about 0.4 clusters per capture, falling). Pre-specified fallback: if the eligible blind units per rule are below 60, **ρ is reported at a common truncation N**, the minimum eligible count across rules (at least 30), the same N for every rule. Per-rule truncation is forbidden: zero hits in 30 units occurs with probability 0.95³⁰ = 0.21 at p = ε, so a smaller N inflates ρ. Below 30 no ρ is reported.
+- **L3 (spec negatives split).** The 28 generator families are split by a hash into a **pruning half** (used by P4, visible to the engineer) and a **test half** (evaluation only, never released); a new seed alone is not enough because the generator structure is shared. ρ_spec is reported separately and never raises a tier or counts toward P1 units. T-LP3 is scored on the test half.
+- **L4 (power of K-P1 / K-P2).** Exact binomial, kill = ρ̂ ≤ 0.72: at n = 30, P(kill | ρ = 0.85) = 0.03, P(kill | 0.72) = 0.47, P(kill | 0.60) = 0.91; at n = 15: 0.06 / 0.42 / 0.78. K-P2 (upper 95 % limit < 0.80) needs ρ̂ ≲ 0.60 at n = 30. The kills are safe against false alarms but weak at the reference point 0.72: **a non-kill at n < 50 is not support for ρ = 0.85**, and no support claim is made below that.
+- **L5 (effective n).** M_s counts protocols, not rules (the E-L1b list's ~20 SIP variants of one source count as one). The Clopper-Pearson interval for ρ uses the number of protocols as n; shared units between candidates are allowed under e-BH but make the interval anti-conservative otherwise.
+- **L6 (mixture).** ρ on loopback-derived and spec units is likely higher than on natural traffic. T-LP1 reports natural-capture ρ separately from every other source; **the headline ρ is the natural one**.
+- **Reach cap (P3).** The eligibility counts used for the cap are decided from lengths before any hit is seen (as in the loop).
+- **New output of the proposer: risk weights for the loop (§11 of LOOP_L1_SPEC's §13).** From p̂_j of §4, S_learn only, the proposer assigns each candidate to a risk bucket (lowest third of p̂: w = 1.5; middle third: 1.0; highest third: 0.5), renormalised to sum M, hashed with the list before any blind unit. Used by the weighted e-BH of LOOP_L1_SPEC §13.2; it is a prior, not a result. Kill K-P7: the weights are changed after a blind unit or hit count is seen (hash check): the weighted promotion is void.
