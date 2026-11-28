@@ -55,8 +55,8 @@ The Occam ratio (0.61) is **not** a prediction (vacuous at these n, FX-17).
   high-phi end (disclosed); a second sealed set v2 with a documented OOV rate is recommended (PI/falsifier decision). Includes composition-novel targets (H-X-03), decoys
   and multiple implementations per protocol (H-X-05). Cleartext first message, loopback synthetic only (AGENTS.md).
 - **Tier 0 breadth**: held-out engine families (authors' fixtures, L-X-05); sign-test breadth only, not independent evidence.
-- **Tier 2 realism**: real protocols not in the engine fixtures and not by the engine's authors, as loopback traffic from independent implementations. **Requires a Lee decision**
-  (AGENTS.md); not assumed. Without it, no claim beyond mechanism.
+- **Tier 2 realism**: real protocols not in the engine fixtures and not by the engine's authors, as loopback traffic from independent implementations. **Approved by Lee on the same terms as the
+  main track (reported by the coordinator, 2026-11-28); the held-out data belongs to the falsifier** and is never a source or tuning set. Source growth is a separate proposal: `SOURCE_POOL_PROPOSAL.md`.
 - **Negative set (untouched)**: random bytes, **all non-target engine-family fixtures, length-prefixed decoys, the falsifier's look-alikes** (structured negatives, FX-19).
   Certified FP is called *uniform-null certified* everywhere.
 

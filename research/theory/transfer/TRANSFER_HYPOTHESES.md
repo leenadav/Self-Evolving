@@ -150,3 +150,9 @@ guarded KB still regresses an earlier source.
 ### H-X-13 Content-prior channel (new, FX-16), exploratory
 A7 (byte-value and small-integer priors only). Prediction: A7 captures >= half of A1's rho. If so, much of the gain is content-prior, not structural reuse, and
 H-X-02 must be interpreted accordingly; A7 is also a source of negative transfer on random-looking constants.
+
+## Pre-registered predictions outside the H-X set
+
+| ID | Prediction | Registered | Outcome |
+|---|---|---|---|
+| P-S0-01 | Median structure share of first-message model cost over engine binary families in [0.30, 0.40] (`research/experiments/transfer/PREREGISTRATION_STRUCTURE_SHARE.md`, commit 37b25e6) | 2026-11-28, before computing | **FALSIFIED.** Median 0.222, 95% CI [0.189, 0.278] (0 of 11 families in the band). Alternative code 0.326 (CI [0.284, 0.437]) is a sensitivity result, not a rescue: the registered primary code governs. |
