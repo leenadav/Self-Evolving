@@ -1,0 +1,5911 @@
+{
+ "label": "independently agent-authored (not human-authored)",
+ "version": 1,
+ "author_context": "fresh agent; read only public specifications from memory; no capture files, no theory/falsification/engine-detector files",
+ "format": "description format of RUNNER_README.md: protocols[].messages[].fields[] with kinds const/enum/mask/range/length_of/any/window; hex strings in wire order; offsets from message start; `values` for const/enum are hex (window values are hex of 3 to 6 bytes); `mask` fields: (byte & mask) == value; `length_of`: field value + c = message length; `from_end` offsets count from the end. Where the format cannot express a spec relation it is listed under `undetermined` instead of being guessed.",
+ "ports_note": "ports are metadata only; detectors never see ports",
+ "entries": [
+  {
+   "heading": "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "iSCSI",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      3260
+     ],
+     "confidence": "high for fields shown (RFC 7143 section 11.12)",
+     "source": "RFC 7143 (iSCSI), Login Request",
+     "messages": [
+      {
+       "name": "Login Request PDU (opcode 0x03, I bit set)",
+       "message_length": [
+        48,
+        8243
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "opcode_with_I",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "43"
+         ]
+        },
+        {
+         "name": "flags_reserved_bits_zero",
+         "offset": 1,
+         "length": 1,
+         "kind": "mask",
+         "mask": "30",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "version_max",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "version_min",
+         "offset": 3,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "total_ahs_length",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "dsl_high_byte",
+         "offset": 5,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "data_segment_length_low16",
+         "offset": 6,
+         "length": 2,
+         "kind": "range",
+         "width": 2,
+         "endian": "be",
+         "range": [
+          0,
+          8192
+         ]
+        },
+        {
+         "name": "isid_tsih",
+         "offset": 8,
+         "length": 8,
+         "kind": "any"
+        },
+        {
+         "name": "initiator_task_tag",
+         "offset": 16,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "cid",
+         "offset": 20,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "reserved",
+         "offset": 22,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "cmd_sn",
+         "offset": 24,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "exp_stat_sn",
+         "offset": 28,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "reserved2",
+         "offset": 32,
+         "length": 16,
+         "kind": "const",
+         "values": [
+          "00000000000000000000000000000000"
+         ]
+        }
+       ]
+      }
+     ],
+     "undetermined": [
+      {
+       "field": "ISID type bits / CSG / NSG",
+       "reason": "valid sets are not contiguous so a mask cannot express them"
+      },
+      {
+       "field": "TSIH",
+       "reason": "zero for a leading login, nonzero for an added connection: any"
+      },
+      {
+       "field": "data segment length top byte",
+       "reason": "constrained to zero through the 8192-octet login limit"
+      },
+      {
+       "field": "message_length",
+       "reason": "48 + padded data segment length: the DSL is a 24-bit field the description format cannot express as length_of"
+      }
+     ]
+    },
+    {
+     "protocol": "FCIP (Fibre Channel over TCP)",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      3225
+     ],
+     "confidence": "low: only the 4-byte start is recalled",
+     "source": "RFC 3821 / RFC 3643 encapsulation header",
+     "messages": [
+      {
+       "name": "FCIP Special Frame (FSF), first frame by the connecting side",
+       "message_length": null,
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "protocol_version_and_complements",
+         "offset": 0,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "0101fefe"
+         ]
+        }
+       ]
+      }
+     ],
+     "undetermined": [
+      {
+       "field": "words 1-3 of the encapsulation header (pFlags, flags/frame length with complements, time stamp, CRC) and the FSF payload",
+       "reason": "exact layout not recalled with enough confidence; the complement relation of word 0 is a 4-byte constant, but the frame-length field and its one's-complement cannot be expressed"
+      },
+      {
+       "field": "message_length",
+       "reason": "FSF length not recalled"
+      }
+     ]
+    }
+   ],
+   "notes": "ATAoE is Ethernet-only (EtherType 0x88A2) and SCSI-OSD is a command set carried inside iSCSI after login, so neither has its own IPv4 first message. Their entries are in `sub_not_applicable`.",
+   "sub_not_applicable": [
+    {
+     "heading": "ATAoE",
+     "applicability": "not applicable",
+     "reason": "Layer-2 only (EtherType 0x88A2), no IPv4"
+    },
+    {
+     "heading": "FC (native Fibre Channel)",
+     "applicability": "not applicable",
+     "reason": "Native FC is not IP; the IP carrier is FCIP, described above"
+    },
+    {
+     "heading": "SCSI-OSD",
+     "applicability": "not applicable",
+     "reason": "Command set carried inside iSCSI, never a transport's first message"
+    }
+   ]
+  },
+  {
+   "heading": "OpenFlow",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "OpenFlow",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      6653,
+      6633
+     ],
+     "confidence": "high for header; medium for version list",
+     "source": "OpenFlow Switch Specification 1.0 to 1.5 header",
+     "messages": [
+      {
+       "name": "OFPT_HELLO",
+       "message_length": [
+        8,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "version",
+         "offset": 0,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "01",
+          "02",
+          "03",
+          "04",
+          "05",
+          "06"
+         ]
+        },
+        {
+         "name": "type_hello",
+         "offset": 1,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "length",
+         "offset": 2,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "be",
+         "c": 0
+        },
+        {
+         "name": "xid",
+         "offset": 4,
+         "length": 4,
+         "kind": "any"
+        }
+       ]
+      }
+     ],
+     "port_note": "6653 IANA (openflow); 6633 legacy default",
+     "undetermined": [
+      {
+       "field": "hello elements (1.3+)",
+       "reason": "optional version bitmap; length 8 without, larger with it"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "NTP",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "NTP",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      123
+     ],
+     "confidence": "high for mode 3, medium for mode 1/6, low for mode 7",
+     "source": "RFC 5905 packet format; RFC 1305 appendix B for control; ntpd documentation for mode 7",
+     "messages": [
+      {
+       "name": "Mode 3 client request",
+       "message_length": [
+        48,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "li_vn_mode3",
+         "offset": 0,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "0b",
+          "13",
+          "1b",
+          "23",
+          "4b",
+          "53",
+          "5b",
+          "63",
+          "8b",
+          "93",
+          "9b",
+          "a3",
+          "cb",
+          "d3",
+          "db",
+          "e3"
+         ]
+        },
+        {
+         "name": "stratum",
+         "offset": 1,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "be",
+         "range": [
+          0,
+          16
+         ]
+        },
+        {
+         "name": "poll",
+         "offset": 2,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "precision",
+         "offset": 3,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "root_delay",
+         "offset": 4,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "root_dispersion",
+         "offset": 8,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "reference_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "reference_timestamp",
+         "offset": 16,
+         "length": 8,
+         "kind": "any"
+        },
+        {
+         "name": "origin_timestamp",
+         "offset": 24,
+         "length": 8,
+         "kind": "any"
+        },
+        {
+         "name": "receive_timestamp",
+         "offset": 32,
+         "length": 8,
+         "kind": "any"
+        },
+        {
+         "name": "transmit_timestamp",
+         "offset": 40,
+         "length": 8,
+         "kind": "any"
+        }
+       ]
+      },
+      {
+       "name": "Mode 1 symmetric active",
+       "message_length": [
+        48,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "li_vn_mode1",
+         "offset": 0,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "09",
+          "11",
+          "19",
+          "21",
+          "49",
+          "51",
+          "59",
+          "61",
+          "89",
+          "91",
+          "99",
+          "a1",
+          "c9",
+          "d1",
+          "d9",
+          "e1"
+         ]
+        },
+        {
+         "name": "stratum",
+         "offset": 1,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "be",
+         "range": [
+          0,
+          16
+         ]
+        }
+       ]
+      },
+      {
+       "name": "Mode 6 control (ntpq) request, RFC 9327 / RFC 1305 appendix B",
+       "message_length": [
+        12,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "vn_mode6",
+         "offset": 0,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "16",
+          "1e",
+          "26"
+         ]
+        },
+        {
+         "name": "r_e_m_clear_R_E",
+         "offset": 1,
+         "length": 1,
+         "kind": "mask",
+         "mask": "c0",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "sequence",
+         "offset": 2,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "status",
+         "offset": 4,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "association_id",
+         "offset": 6,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "offset",
+         "offset": 8,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "count",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        }
+       ]
+      },
+      {
+       "name": "Mode 7 private request (implementation-defined, ntpd; not in an RFC)",
+       "message_length": [
+        8,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "r_m_vn_mode7",
+         "offset": 0,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "17",
+          "1f",
+          "27"
+         ]
+        }
+       ]
+      }
+     ],
+     "undetermined": [
+      {
+       "field": "authenticator / extension fields",
+       "reason": "length beyond 48 depends on MAC (20 or 24 octets) and extension fields; upper bound only the UDP maximum"
+      },
+      {
+       "field": "mode 6 byte 1 low five bits",
+       "reason": "opcode, left open"
+      },
+      {
+       "field": "mode 7",
+       "reason": "byte 0 LI/VN encoding of the older ntpd private format recalled only for VN 2-4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "DHCPFO",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "DHCP failover (CONNECT)",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      647,
+      847
+     ],
+     "confidence": "medium",
+     "source": "draft-ietf-dhc-failover-12 (never published as an RFC), message header",
+     "messages": [
+      {
+       "name": "CONNECT",
+       "message_length": [
+        12,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "message_length",
+         "offset": 0,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "be",
+         "c": 0
+        },
+        {
+         "name": "message_type_connect",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "payload_offset",
+         "offset": 3,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "time",
+         "offset": 4,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "xid",
+         "offset": 8,
+         "length": 4,
+         "kind": "any"
+        }
+       ]
+      }
+     ],
+     "port_note": "647 IANA dhcp-failover; 847 dhcp-failover2; ISC peers use administrator-chosen ports (519/520 are common defaults)",
+     "undetermined": [
+      {
+       "field": "payload_offset",
+       "reason": "the fixed value is not recalled with confidence"
+      },
+      {
+       "field": "message type value 5",
+       "reason": "from memory of the draft's type table"
+      },
+      {
+       "field": "options",
+       "reason": "CONNECT carries addresses and options whose order is not recalled"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "DCE/RPC and MSRPC",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "DCE/RPC connection-oriented over TCP",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      135
+     ],
+     "confidence": "medium: UUID and version from memory of the Microsoft Open Specifications; byte order of the UUID from the DCE 1.1 RPC wire format. Not re-verified online.",
+     "source": "DCE 1.1 RPC (C706) chapter 12, [MS-RPCE]",
+     "messages": [
+      {
+       "name": "CO BIND, any interface",
+       "message_length": [
+        72,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "rpc_vers_minor",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "ptype_bind",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "0b"
+         ]
+        },
+        {
+         "name": "pfc_flags_first_and_last",
+         "offset": 3,
+         "length": 1,
+         "kind": "mask",
+         "mask": "03",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "drep_int_char_le_ascii",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "10"
+         ]
+        },
+        {
+         "name": "drep_float",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03"
+         ]
+        },
+        {
+         "name": "drep_reserved",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "frag_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "le",
+         "c": 0
+        },
+        {
+         "name": "auth_length",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "call_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "max_xmit_frag",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "max_recv_frag",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "assoc_group_id",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "n_context_elems",
+         "offset": 24,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "le",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 25,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        },
+        {
+         "name": "context_id_0",
+         "offset": 28,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "n_transfer_syntaxes_0",
+         "offset": 30,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "le",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad2",
+         "offset": 31,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "abstract_syntax_uuid_0",
+         "offset": 32,
+         "length": 16,
+         "kind": "any"
+        },
+        {
+         "name": "abstract_syntax_version_0",
+         "offset": 48,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "transfer_syntax_0",
+         "offset": 52,
+         "length": 20,
+         "kind": "any"
+        }
+       ]
+      },
+      {
+       "name": "CO BIND, big-endian drep (same layout, multi-byte fields big-endian)",
+       "message_length": [
+        72,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "rpc_vers_minor",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "ptype_bind",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "0b"
+         ]
+        },
+        {
+         "name": "pfc_flags",
+         "offset": 3,
+         "length": 1,
+         "kind": "mask",
+         "mask": "03",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "drep_be_ascii",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "drep_float",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03"
+         ]
+        },
+        {
+         "name": "drep_reserved",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "frag_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "be",
+         "c": 0
+        },
+        {
+         "name": "auth_length",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "call_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "max_xmit_frag",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "max_recv_frag",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "assoc_group_id",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "n_context_elems",
+         "offset": 24,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "be",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 25,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "135 (IANA epmap); target interfaces listen on dynamic TCP ports (Windows default 49152-65535) discovered via the endpoint mapper, or are reached through an SMB named pipe on 445 or RPC over HTTP; the endpoint mapper itself binds e1af8308-5d1f-11c9-91a4-08002b14a0c0 v3.0",
+     "undetermined": [
+      {
+       "field": "interface and transfer syntax",
+       "reason": "any interface"
+      },
+      {
+       "field": "pfc_flags",
+       "reason": "a fragmented BIND would not have both first and last set; the spec lets that happen for large binds with authentication"
+      }
+     ]
+    },
+    {
+     "protocol": "DCE/RPC connectionless over UDP",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      135
+     ],
+     "confidence": "medium",
+     "source": "DCE 1.1 RPC (C706) chapter 12 connectionless PDU header",
+     "messages": [
+      {
+       "name": "Connectionless (CL) request or ping, over UDP",
+       "message_length": [
+        80,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers_cl",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "04"
+         ]
+        },
+        {
+         "name": "ptype_request_or_ping",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "flags1",
+         "offset": 2,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "flags2",
+         "offset": 3,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "drep",
+         "offset": 4,
+         "length": 3,
+         "kind": "any"
+        },
+        {
+         "name": "serial_hi",
+         "offset": 7,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "object_uuid",
+         "offset": 8,
+         "length": 16,
+         "kind": "any"
+        },
+        {
+         "name": "interface_uuid",
+         "offset": 24,
+         "length": 16,
+         "kind": "any"
+        },
+        {
+         "name": "activity_uuid",
+         "offset": 40,
+         "length": 16,
+         "kind": "any"
+        },
+        {
+         "name": "server_boot",
+         "offset": 56,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "interface_version",
+         "offset": 60,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "sequence_number",
+         "offset": 64,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "opnum",
+         "offset": 68,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "interface_hint",
+         "offset": 70,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "activity_hint",
+         "offset": 72,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "fragment_length",
+         "offset": 74,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "fragment_number",
+         "offset": 76,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "auth_proto",
+         "offset": 78,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "serial_lo",
+         "offset": 79,
+         "length": 1,
+         "kind": "any"
+        }
+       ]
+      }
+     ],
+     "undetermined": [
+      {
+       "field": "ptype for a first client message",
+       "reason": "request (0) or ping (1) recalled; others are server or later-flow PDUs"
+      },
+      {
+       "field": "drep and flags",
+       "reason": "left open"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "WITNESS interface",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "MS-SWN Witness Protocol",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      135
+     ],
+     "confidence": "medium: UUID and version from memory of the Microsoft Open Specifications; byte order of the UUID from the DCE 1.1 RPC wire format. Not re-verified online.",
+     "source": "[MS-RPCE]/DCE 1.1 RPC CO PDU; interface identifier from the interface's Open Specification",
+     "messages": [
+      {
+       "name": "CO BIND for interface ccd8c074-d0e5-4a40-92b4-d074faa6ba28 v1.1 (first context item)",
+       "message_length": [
+        72,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "rpc_vers_minor",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "ptype_bind",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "0b"
+         ]
+        },
+        {
+         "name": "pfc_flags_first_and_last",
+         "offset": 3,
+         "length": 1,
+         "kind": "mask",
+         "mask": "03",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "drep_int_char_le_ascii",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "10"
+         ]
+        },
+        {
+         "name": "drep_float",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03"
+         ]
+        },
+        {
+         "name": "drep_reserved",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "frag_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "le",
+         "c": 0
+        },
+        {
+         "name": "auth_length",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "call_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "max_xmit_frag",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "max_recv_frag",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "assoc_group_id",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "n_context_elems",
+         "offset": 24,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "le",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 25,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        },
+        {
+         "name": "context_id_0",
+         "offset": 28,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "n_transfer_syntaxes_0",
+         "offset": 30,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "le",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad2",
+         "offset": 31,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "abstract_syntax_uuid_and_version_0",
+         "offset": 32,
+         "length": 20,
+         "kind": "const",
+         "values": [
+          "74c0d8cce5d0404a92b4d074faa6ba2801000100"
+         ]
+        },
+        {
+         "name": "transfer_syntax_0_ndr_or_ndr64",
+         "offset": 52,
+         "length": 20,
+         "kind": "enum",
+         "values": [
+          "045d888aeb1cc9119fe808002b10486002000000",
+          "33057171babe37498319b5dbef9ccc3601000000"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "CO BIND, big-endian drep (same layout, multi-byte fields big-endian)",
+       "message_length": [
+        72,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "rpc_vers_minor",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "ptype_bind",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "0b"
+         ]
+        },
+        {
+         "name": "pfc_flags",
+         "offset": 3,
+         "length": 1,
+         "kind": "mask",
+         "mask": "03",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "drep_be_ascii",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "drep_float",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03"
+         ]
+        },
+        {
+         "name": "drep_reserved",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "frag_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "be",
+         "c": 0
+        },
+        {
+         "name": "auth_length",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "call_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "max_xmit_frag",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "max_recv_frag",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "assoc_group_id",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "n_context_elems",
+         "offset": 24,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "be",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 25,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "135 (IANA epmap); target interfaces listen on dynamic TCP ports (Windows default 49152-65535) discovered via the endpoint mapper, or are reached through an SMB named pipe on 445 or RPC over HTTP",
+     "undetermined": [
+      {
+       "field": "first context item",
+       "reason": "a client may place a different interface first, or bind several contexts; only the first item is constrained"
+      },
+      {
+       "field": "assoc_group_id",
+       "reason": "zero on a new association is the usual case but the spec lets a client name an existing group, so left as any"
+      },
+      {
+       "field": "auth_length / authentication trailer",
+       "reason": "depends on the client's security provider"
+      }
+     ],
+     "notes": "The first TCP message to a dynamic port is the BIND. "
+    }
+   ]
+  },
+  {
+   "heading": "Alcatel-Lucent ua/udp, ua3g, noe",
+   "group": "H4",
+   "applicability": "applicable, but no spec-supported byte constraint available to the author",
+   "protocols": [
+    {
+     "protocol": "Alcatel-Lucent ua/udp, ua3g, noe",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      32512
+     ],
+     "confidence": "low",
+     "source": "no spec consulted",
+     "messages": [],
+     "undetermined": [
+      {
+       "field": "ua/udp header",
+       "reason": "opcode and length layout not recalled"
+      },
+      {
+       "field": "ua3g message",
+       "reason": "carried inside ua/udp; layout not recalled"
+      },
+      {
+       "field": "noe",
+       "reason": "New Office Environment IP phone protocol; layout not recalled"
+      },
+      {
+       "field": "port",
+       "reason": "32512 is recalled for UA/UDP and is low confidence"
+      }
+     ]
+    }
+   ],
+   "reason": "Proprietary Alcatel-Lucent protocols. I recall no public specification; recall of the Wireshark dissectors' field layouts is not reliable enough to state bytes."
+  },
+  {
+   "heading": "TTEthernet",
+   "group": "H4",
+   "applicability": "not applicable",
+   "reason": "Layer-2 only (EtherType 0x891D, SAE AS6802); no IPv4 TCP/UDP first message"
+  },
+  {
+   "heading": "NTLMSSP",
+   "group": "H4",
+   "applicability": "not applicable",
+   "reason": "A security provider token carried inside SMB, HTTP, RPC, LDAP and others. The first TCP/UDP message belongs to the carrier. (The token itself starts with 'NTLMSSP\\0' and message type 1, but never at a fixed offset of a stream.)"
+  },
+  {
+   "heading": "ACN",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "ACN root layer (ANSI E1.17 / E1.31 sACN)",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      5568
+     ],
+     "confidence": "high for bytes 0-15, medium for the flags nibble",
+     "source": "ANSI E1.31 section 5 (root layer); E1.17 packet identifier",
+     "messages": [
+      {
+       "name": "Root layer PDU",
+       "message_length": [
+        22,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "preamble_size",
+         "offset": 0,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0010"
+         ]
+        },
+        {
+         "name": "postamble_size",
+         "offset": 2,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "acn_packet_identifier",
+         "offset": 4,
+         "length": 12,
+         "kind": "const",
+         "values": [
+          "4153432d45312e3137000000"
+         ]
+        },
+        {
+         "name": "flags_0111",
+         "offset": 16,
+         "length": 2,
+         "kind": "mask",
+         "mask": "f000",
+         "values": [
+          "7000"
+         ]
+        }
+       ]
+      }
+     ],
+     "undetermined": [
+      {
+       "field": "root vector",
+       "reason": "E1.31 uses 0x00000004 (data) and 0x00000008 (extended), but E1.17 SDT uses other values not recalled, so left open"
+      },
+      {
+       "field": "length",
+       "reason": "12-bit PDU length inside the flags/length field; no byte-aligned length_of"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Pro-MPEG FEC over RTP",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "Pro-MPEG COP3 / SMPTE 2022-1 FEC",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [],
+     "confidence": "low",
+     "source": "Pro-MPEG Code of Practice 3 r4, SMPTE 2022-1, RFC 2733",
+     "messages": [
+      {
+       "name": "RTP packet carrying FEC",
+       "message_length": [
+        28,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rtp_version_2",
+         "offset": 0,
+         "length": 1,
+         "kind": "mask",
+         "mask": "c0",
+         "values": [
+          "80"
+         ]
+        },
+        {
+         "name": "payload_type_dynamic_96_to_127",
+         "offset": 1,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "be",
+         "range": [
+          96,
+          127
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "no assigned port",
+     "undetermined": [
+      {
+       "field": "FEC header fields (SN base, length recovery, E/PT recovery, mask, TS recovery, N/D/Type/Index, offset, NA)",
+       "reason": "bit positions and required values not recalled with confidence"
+      },
+      {
+       "field": "payload type byte",
+       "reason": "range 96-127 assumes a dynamic payload type with the marker bit clear (the marker shares byte 1); a set marker bit would add 128"
+      },
+      {
+       "field": "ports",
+       "reason": "FEC streams use media port + 2 (columns) and + 4 (rows) by convention, media port itself is arbitrary"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Nano/RaiBlocks",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "Nano node protocol",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      7075
+     ],
+     "confidence": "medium",
+     "source": "Nano protocol documentation (docs.nano.org, network protocol), from memory",
+     "messages": [
+      {
+       "name": "message header (TCP, first message is normally node_id_handshake = 0x0a)",
+       "message_length": [
+        8,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "magic",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "52"
+         ]
+        },
+        {
+         "name": "network_id",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "41",
+          "42",
+          "43"
+         ]
+        },
+        {
+         "name": "version_max",
+         "offset": 2,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "version_using",
+         "offset": 3,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "version_min",
+         "offset": 4,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "message_type",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "07",
+          "08",
+          "0a",
+          "0b",
+          "0c"
+         ]
+        },
+        {
+         "name": "extensions",
+         "offset": 6,
+         "length": 2,
+         "kind": "any"
+        }
+       ]
+      }
+     ],
+     "port_note": "live 7075, beta 54000, test 44000 (UDP uses the same numbers)",
+     "undetermined": [
+      {
+       "field": "network_id",
+       "reason": "A test, B beta, C live recalled; dev networks use other letters"
+      },
+      {
+       "field": "message_type list",
+       "reason": "recalled set, not exhaustive"
+      },
+      {
+       "field": "body",
+       "reason": "depends on message type"
+      }
+     ]
+    },
+    {
+     "protocol": "Nano node protocol",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      7075
+     ],
+     "confidence": "medium",
+     "source": "as above",
+     "messages": [
+      {
+       "name": "message header (UDP, first message e.g. keepalive 0x02)",
+       "message_length": [
+        8,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "magic",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "52"
+         ]
+        },
+        {
+         "name": "network_id",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "41",
+          "42",
+          "43"
+         ]
+        },
+        {
+         "name": "version_max",
+         "offset": 2,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "version_using",
+         "offset": 3,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "version_min",
+         "offset": 4,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "message_type",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "07",
+          "08",
+          "0a",
+          "0b",
+          "0c"
+         ]
+        },
+        {
+         "name": "extensions",
+         "offset": 6,
+         "length": 2,
+         "kind": "any"
+        }
+       ]
+      }
+     ],
+     "undetermined": [
+      {
+       "field": "body",
+       "reason": "depends on message type"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "SMB3.1 handshake",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "SMB2/3 NEGOTIATE",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      445
+     ],
+     "confidence": "medium",
+     "source": "[MS-SMB2] 2.2.1 (header), 2.2.3 (NEGOTIATE request), [MS-SMBD]/RFC 1002 direct TCP framing",
+     "messages": [
+      {
+       "name": "SMB2 NEGOTIATE request over direct-hosted TCP",
+       "message_length": [
+        104,
+        16777219
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "netbios_length_u32",
+         "offset": 0,
+         "length": 4,
+         "kind": "length_of",
+         "width": 4,
+         "endian": "be",
+         "c": 4
+        },
+        {
+         "name": "protocol_id",
+         "offset": 4,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "fe534d42"
+         ]
+        },
+        {
+         "name": "header_structure_size",
+         "offset": 8,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "4000"
+         ]
+        },
+        {
+         "name": "credit_charge",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "status_or_channel_sequence",
+         "offset": 12,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "00000000"
+         ]
+        },
+        {
+         "name": "command_negotiate",
+         "offset": 16,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "credit_request",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "flags_response_async_related_signed_clear",
+         "offset": 20,
+         "length": 1,
+         "kind": "mask",
+         "mask": "8f",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "flags_rest_clear",
+         "offset": 21,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        },
+        {
+         "name": "next_command",
+         "offset": 24,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "message_id",
+         "offset": 28,
+         "length": 8,
+         "kind": "const",
+         "values": [
+          "0000000000000000"
+         ]
+        },
+        {
+         "name": "reserved_or_process_id",
+         "offset": 36,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "tree_id",
+         "offset": 40,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "00000000"
+         ]
+        },
+        {
+         "name": "session_id",
+         "offset": 44,
+         "length": 8,
+         "kind": "const",
+         "values": [
+          "0000000000000000"
+         ]
+        },
+        {
+         "name": "signature",
+         "offset": 52,
+         "length": 16,
+         "kind": "const",
+         "values": [
+          "00000000000000000000000000000000"
+         ]
+        },
+        {
+         "name": "negotiate_structure_size",
+         "offset": 68,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "2400"
+         ]
+        },
+        {
+         "name": "dialect_count",
+         "offset": 70,
+         "length": 2,
+         "kind": "range",
+         "width": 2,
+         "endian": "le",
+         "range": [
+          1,
+          65535
+         ]
+        },
+        {
+         "name": "security_mode_bits_0_1_only",
+         "offset": 72,
+         "length": 2,
+         "kind": "mask",
+         "mask": "fcff",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "reserved",
+         "offset": 74,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "capabilities",
+         "offset": 76,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "client_guid",
+         "offset": 80,
+         "length": 16,
+         "kind": "any"
+        },
+        {
+         "name": "negotiate_context_offset_or_start_time",
+         "offset": 96,
+         "length": 8,
+         "kind": "any"
+        },
+        {
+         "name": "first_dialect",
+         "offset": 104,
+         "length": 2,
+         "kind": "enum",
+         "values": [
+          "0202",
+          "1002",
+          "0003",
+          "0203",
+          "1103"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "445 (IANA microsoft-ds); 139 for NetBIOS-session-framed SMB",
+     "undetermined": [
+      {
+       "field": "dialect order",
+       "reason": "not mandated; first dialect left as one of the five defined values"
+      },
+      {
+       "field": "capabilities / client_guid",
+       "reason": "client choice"
+      },
+      {
+       "field": "negotiate_context_offset (3.1.1)",
+       "reason": "overlaps the 8-byte client start time of older dialects, left open"
+      },
+      {
+       "field": "status_or_channel_sequence / flags",
+       "reason": "taken as zero for a first negotiate on a fresh connection; ChannelSequence rule recalled with medium confidence"
+      },
+      {
+       "field": "netbios length",
+       "reason": "24-bit; expressed as u32 whose top byte must be zero, which is what const+length_of together say"
+      },
+      {
+       "field": "legacy path",
+       "reason": "a client may instead send an SMB1 multi-protocol NEGOTIATE first; see 'legacy SMB'"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "SIP and RTP",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "SIP request",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      5060
+     ],
+     "confidence": "high for method list (14 RFC-defined methods)",
+     "source": "RFC 3261 and extension RFCs (3262 PRACK, 3265 SUBSCRIBE/NOTIFY, 3311 UPDATE, 3428 MESSAGE, 3515 REFER, 6086 INFO, 3903 PUBLISH)",
+     "messages": [
+      {
+       "name": "Request line start",
+       "message_length": [
+        16,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "method_and_space",
+         "offset": 0,
+         "length": null,
+         "kind": "enum",
+         "values": [
+          "494e5649544520",
+          "524547495354455220",
+          "4f5054494f4e5320",
+          "53554253435249424520",
+          "4d45535341474520",
+          "4e4f5449465920",
+          "41434b20",
+          "42594520",
+          "43414e43454c20",
+          "494e464f20",
+          "505241434b20",
+          "5055424c49534820",
+          "524546455220",
+          "55504441544520"
+         ],
+         "note": "values are ASCII method tokens plus one space (RFC 3261 section 7.1, 25.1 plus extension methods); lengths differ, so treat as a variable-length alternative"
+        },
+        {
+         "name": "sip_version_token",
+         "window": [
+          8,
+          2000
+         ],
+         "kind": "window",
+         "values": [
+          "5349502f322e30"
+         ]
+        },
+        {
+         "name": "end_of_header_block_if_no_body",
+         "offset": 0,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "0d0a0d0a"
+         ],
+         "from_end": true
+        }
+       ]
+      }
+     ],
+     "port_note": "5060 UDP/TCP; 5061 for TLS (carrier not parsed)",
+     "undetermined": [
+      {
+       "field": "request URI",
+       "reason": "free text, any length"
+      },
+      {
+       "field": "trailing CRLFCRLF",
+       "reason": "only when there is no body; a body (Content-Length > 0) follows the blank line, so the from_end constant holds for body-less requests only"
+      },
+      {
+       "field": "sip_version_token window",
+       "reason": "'SIP/2.0' appears after the URI; the window assumes the URI fits in 2000 bytes, which RFC 3261 does not bound"
+      }
+     ]
+    },
+    {
+     "protocol": "SIP request",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      5060
+     ],
+     "confidence": "high / medium",
+     "source": "as above and RFC 5626",
+     "messages": [
+      {
+       "name": "Request line start",
+       "message_length": [
+        16,
+        null
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "method_and_space",
+         "offset": 0,
+         "length": null,
+         "kind": "enum",
+         "values": [
+          "494e5649544520",
+          "524547495354455220",
+          "4f5054494f4e5320",
+          "53554253435249424520",
+          "4d45535341474520",
+          "4e4f5449465920",
+          "41434b20",
+          "42594520",
+          "43414e43454c20",
+          "494e464f20",
+          "505241434b20",
+          "5055424c49534820",
+          "524546455220",
+          "55504441544520"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "RFC 5626 keep-alive ping",
+       "message_length": 4,
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "double_crlf",
+         "offset": 0,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "0d0a0d0a"
+         ]
+        }
+       ]
+      }
+     ],
+     "undetermined": [
+      {
+       "field": "TCP message length",
+       "reason": "stream; message boundary is Content-Length framing, not observable"
+      }
+     ]
+    },
+    {
+     "protocol": "RTP",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      5004
+     ],
+     "confidence": "high",
+     "source": "RFC 3550 section 5.1",
+     "messages": [
+      {
+       "name": "RTP data packet",
+       "message_length": [
+        12,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "version_2",
+         "offset": 0,
+         "length": 1,
+         "kind": "mask",
+         "mask": "c0",
+         "values": [
+          "80"
+         ]
+        },
+        {
+         "name": "marker_payload_type",
+         "offset": 1,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "sequence",
+         "offset": 2,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "timestamp",
+         "offset": 4,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "ssrc",
+         "offset": 8,
+         "length": 4,
+         "kind": "any"
+        }
+       ]
+      }
+     ],
+     "port_note": "no required port",
+     "undetermined": [
+      {
+       "field": "payload type",
+       "reason": "dynamic (96-127) or static (0-34) assignments, left open"
+      },
+      {
+       "field": "CSRC list",
+       "reason": "4*CC bytes after byte 12; length floor 12 holds"
+      },
+      {
+       "field": "ports",
+       "reason": "negotiated by SDP; 5004 (RTP) and 5005 (RTCP) are the IANA avt-profile ports and the RFC 3551 defaults"
+      }
+     ]
+    },
+    {
+     "protocol": "RTCP (companion)",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      5005
+     ],
+     "confidence": "high",
+     "source": "RFC 3550 section 6",
+     "messages": [
+      {
+       "name": "RTCP compound packet",
+       "message_length": [
+        8,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "version_2",
+         "offset": 0,
+         "length": 1,
+         "kind": "mask",
+         "mask": "c0",
+         "values": [
+          "80"
+         ]
+        },
+        {
+         "name": "packet_type",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "c8",
+          "c9",
+          "ca",
+          "cb",
+          "cc"
+         ]
+        },
+        {
+         "name": "length_words_minus_one",
+         "offset": 2,
+         "length": 2,
+         "kind": "any"
+        }
+       ]
+      }
+     ],
+     "port_note": "RTP port + 1 by default",
+     "undetermined": [
+      {
+       "field": "length",
+       "reason": "count in 32-bit words minus 1: not expressible as bytes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "SNMP",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "SNMP (v1/v2c/v3) message",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      161,
+      162
+     ],
+     "confidence": "high for the tag and version encodings; offset 2-4 depends on the length form (short, 0x81, 0x82)",
+     "source": "RFC 3416 / RFC 3412 / RFC 1157 with BER (X.690)",
+     "messages": [
+      {
+       "name": "Message SEQUENCE with INTEGER version",
+       "message_length": [
+        10,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "sequence_tag",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "30"
+         ]
+        },
+        {
+         "name": "version_integer",
+         "window": [
+          2,
+          4
+         ],
+         "kind": "window",
+         "values": [
+          "020100",
+          "020101",
+          "020103"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "161 requests, 162 traps; RFC 3430 also defines SNMP over TCP on the same ports",
+     "undetermined": [
+      {
+       "field": "BER length",
+       "reason": "short form (1 byte), or 0x81 or 0x82 prefix; not a byte-aligned simple length_of"
+      },
+      {
+       "field": "pdu tag and community",
+       "reason": "PDU types: GetRequest A0, GetNextRequest A1, SetRequest A3, Trap-v1 A4, GetBulk A5, Inform A6, SNMPv2-Trap A7 (the tag sits at a variable offset after the community or the v3 headers)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "TDS (MS SQL)",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "TDS PRELOGIN",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      1433
+     ],
+     "confidence": "medium",
+     "source": "[MS-TDS] 2.2.3.? PRELOGIN, 2.2.3.1 packet header",
+     "messages": [
+      {
+       "name": "PRELOGIN packet",
+       "message_length": [
+        9,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "type_prelogin",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "12"
+         ]
+        },
+        {
+         "name": "status_eom",
+         "offset": 1,
+         "length": 1,
+         "kind": "mask",
+         "mask": "01",
+         "values": [
+          "01"
+         ]
+        },
+        {
+         "name": "length",
+         "offset": 2,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "be",
+         "c": 0
+        },
+        {
+         "name": "spid",
+         "offset": 4,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "packet_id",
+         "offset": 6,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "window",
+         "offset": 7,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "first_option_token",
+         "offset": 8,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03",
+          "04",
+          "05",
+          "06",
+          "07"
+         ]
+        }
+       ]
+      }
+     ],
+     "undetermined": [
+      {
+       "field": "status",
+       "reason": "EOM set assumed for a single-packet PRELOGIN; the other status bits' reserved values not recalled"
+      },
+      {
+       "field": "first option token",
+       "reason": "VERSION (0) is first in practice but the spec does not require it"
+      },
+      {
+       "field": "older clients",
+       "reason": "a TDS 4.2 or 7.0 client sending LOGIN (0x02/0x10) without PRELOGIN is not covered"
+      }
+     ]
+    },
+    {
+     "protocol": "SQL Server Browser (SSRP)",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      1434
+     ],
+     "confidence": "medium",
+     "source": "[MS-SQLR]",
+     "messages": [
+      {
+       "name": "CLNT_BCAST_EX or CLNT_UCAST_EX",
+       "message_length": 1,
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "opcode",
+         "offset": 0,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "02",
+          "03"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "CLNT_UCAST_INST or CLNT_UCAST_DAC",
+       "message_length": [
+        2,
+        34
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "opcode",
+         "offset": 0,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "04",
+          "0f"
+         ]
+        }
+       ]
+      }
+     ],
+     "undetermined": [
+      {
+       "field": "instance name",
+       "reason": "null-terminated, up to 32 characters; DAC form layout not recalled"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "openSAFETY",
+   "group": "H4",
+   "applicability": "applicable, but no spec-supported byte constraint available to the author",
+   "protocols": [
+    {
+     "protocol": "openSAFETY",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      9877
+     ],
+     "confidence": "low",
+     "source": "no spec consulted",
+     "messages": [],
+     "undetermined": [
+      {
+       "field": "frame fields",
+       "reason": "not recalled"
+      },
+      {
+       "field": "port",
+       "reason": "9877 recalled for openSAFETY over UDP; unverified"
+      }
+     ]
+    }
+   ],
+   "reason": "EPSG DS 304 frame layout (address, ID/type byte, length, data, CRC) is not recalled with confidence; it also runs over Ethernet POWERLINK at layer 2."
+  },
+  {
+   "heading": "Gopher",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "Gopher request",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      70
+     ],
+     "confidence": "high",
+     "source": "RFC 1436 section 2 (client sends selector, CRLF); RFC 4266 URI form",
+     "messages": [
+      {
+       "name": "selector line",
+       "message_length": [
+        2,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "crlf",
+         "offset": 0,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0d0a"
+         ],
+         "from_end": true
+        }
+       ]
+      }
+     ],
+     "undetermined": [
+      {
+       "field": "selector content",
+       "reason": "any octets except TAB/CR/LF before search or Gopher+ suffixes; no fixed byte"
+      },
+      {
+       "field": "Gopher+",
+       "reason": "selector TAB '+' or TAB '$' forms are still one CRLF-terminated line"
+      },
+      {
+       "field": "bare LF",
+       "reason": "some clients send LF only; RFC 1436 says CRLF"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Netgear NSDP",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "Netgear Switch Discovery Protocol",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      63322
+     ],
+     "confidence": "medium",
+     "source": "community reverse-engineering documentation (no vendor spec exists as far as I know)",
+     "messages": [
+      {
+       "name": "request",
+       "message_length": [
+        36,
+        1500
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "version",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "01"
+         ]
+        },
+        {
+         "name": "op_read_request_or_write_request",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "01",
+          "03"
+         ]
+        },
+        {
+         "name": "result",
+         "offset": 2,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "reserved",
+         "offset": 4,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "client_mac",
+         "offset": 8,
+         "length": 6,
+         "kind": "any"
+        },
+        {
+         "name": "server_mac",
+         "offset": 14,
+         "length": 6,
+         "kind": "any"
+        },
+        {
+         "name": "reserved2",
+         "offset": 20,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "sequence",
+         "offset": 22,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "signature_NSDP",
+         "offset": 24,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "4e534450"
+         ]
+        },
+        {
+         "name": "reserved3",
+         "offset": 28,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "end_marker",
+         "offset": 0,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "ffff0000"
+         ],
+         "from_end": true
+        }
+       ]
+      }
+     ],
+     "port_note": "switch listens on 63322; the client listens on 63321 for replies",
+     "undetermined": [
+      {
+       "field": "reserved/result fields",
+       "reason": "observed as zero in requests but not specified"
+      },
+      {
+       "field": "client UDP port",
+       "reason": "63321 recalled"
+      },
+      {
+       "field": "TLV types",
+       "reason": "vendor-defined, any"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "NSPI MSRPC interface",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "MS-NSPI Name Service Provider Interface",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      135
+     ],
+     "confidence": "medium: UUID and version from memory of the Microsoft Open Specifications; byte order of the UUID from the DCE 1.1 RPC wire format. Not re-verified online.",
+     "source": "[MS-RPCE]/DCE 1.1 RPC CO PDU; interface identifier from the interface's Open Specification",
+     "messages": [
+      {
+       "name": "CO BIND for interface f5cc5a18-4264-101a-8c59-08002b2f8426 v56.0 (first context item)",
+       "message_length": [
+        72,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "rpc_vers_minor",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "ptype_bind",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "0b"
+         ]
+        },
+        {
+         "name": "pfc_flags_first_and_last",
+         "offset": 3,
+         "length": 1,
+         "kind": "mask",
+         "mask": "03",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "drep_int_char_le_ascii",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "10"
+         ]
+        },
+        {
+         "name": "drep_float",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03"
+         ]
+        },
+        {
+         "name": "drep_reserved",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "frag_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "le",
+         "c": 0
+        },
+        {
+         "name": "auth_length",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "call_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "max_xmit_frag",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "max_recv_frag",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "assoc_group_id",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "n_context_elems",
+         "offset": 24,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "le",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 25,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        },
+        {
+         "name": "context_id_0",
+         "offset": 28,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "n_transfer_syntaxes_0",
+         "offset": 30,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "le",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad2",
+         "offset": 31,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "abstract_syntax_uuid_and_version_0",
+         "offset": 32,
+         "length": 20,
+         "kind": "const",
+         "values": [
+          "185accf564421a108c5908002b2f842638000000"
+         ]
+        },
+        {
+         "name": "transfer_syntax_0_ndr_or_ndr64",
+         "offset": 52,
+         "length": 20,
+         "kind": "enum",
+         "values": [
+          "045d888aeb1cc9119fe808002b10486002000000",
+          "33057171babe37498319b5dbef9ccc3601000000"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "CO BIND, big-endian drep (same layout, multi-byte fields big-endian)",
+       "message_length": [
+        72,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "rpc_vers_minor",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "ptype_bind",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "0b"
+         ]
+        },
+        {
+         "name": "pfc_flags",
+         "offset": 3,
+         "length": 1,
+         "kind": "mask",
+         "mask": "03",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "drep_be_ascii",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "drep_float",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03"
+         ]
+        },
+        {
+         "name": "drep_reserved",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "frag_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "be",
+         "c": 0
+        },
+        {
+         "name": "auth_length",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "call_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "max_xmit_frag",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "max_recv_frag",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "assoc_group_id",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "n_context_elems",
+         "offset": 24,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "be",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 25,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "135 (IANA epmap); target interfaces listen on dynamic TCP ports (Windows default 49152-65535) discovered via the endpoint mapper, or are reached through an SMB named pipe on 445 or RPC over HTTP",
+     "undetermined": [
+      {
+       "field": "first context item",
+       "reason": "a client may place a different interface first, or bind several contexts; only the first item is constrained"
+      },
+      {
+       "field": "assoc_group_id",
+       "reason": "zero on a new association is the usual case but the spec lets a client name an existing group, so left as any"
+      },
+      {
+       "field": "auth_length / authentication trailer",
+       "reason": "depends on the client's security provider"
+      }
+     ],
+     "notes": "The first TCP message to a dynamic port is the BIND. Exchange 2003 used static TCP ports 6001 (NSPI) and 6004 (referral); newer Exchange uses MAPI/HTTP."
+    }
+   ]
+  },
+  {
+   "heading": "X11",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "X11 connection setup",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      6000
+     ],
+     "confidence": "high",
+     "source": "X Window System Protocol (X11R7) section 'Connection Setup'",
+     "messages": [
+      {
+       "name": "ClientHello, big-endian ('B')",
+       "message_length": [
+        12,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "byte_order",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "42"
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 1,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "protocol_major_11",
+         "offset": 2,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "000b"
+         ]
+        },
+        {
+         "name": "protocol_minor_0",
+         "offset": 4,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "auth_proto_name_length",
+         "offset": 6,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "auth_data_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "pad2",
+         "offset": 10,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "ClientHello, little-endian ('l')",
+       "message_length": [
+        12,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "byte_order",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "6c"
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 1,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "protocol_major_11",
+         "offset": 2,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0b00"
+         ]
+        },
+        {
+         "name": "protocol_minor_0",
+         "offset": 4,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "auth_proto_name_length",
+         "offset": 6,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "auth_data_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "pad2",
+         "offset": 10,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "6000 + display number (IANA x11 6000-6063); Unix sockets are not IPv4",
+     "undetermined": [
+      {
+       "field": "message_length",
+       "reason": "12 + pad4(n) + pad4(d), a sum of two fields: not expressible"
+      },
+      {
+       "field": "authorization name/data",
+       "reason": "empty or MIT-MAGIC-COOKIE-1 etc, client's choice"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "DJI drone control",
+   "group": "H4",
+   "applicability": "not applicable",
+   "reason": "I know of no public specification of a DJI IPv4 TCP/UDP first message. The reverse-engineered DUML frames (0x55 start byte) travel over USB/serial and DJI's Wi-Fi/OcuSync links are not specified. Left undetermined rather than guessed."
+  },
+  {
+   "heading": "Harman Pro HiQnet",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "HiQnet",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      3804
+     ],
+     "confidence": "medium",
+     "source": "HiQnet Third Party Programmer Documentation (Harman)",
+     "messages": [
+      {
+       "name": "HiQnet message",
+       "message_length": [
+        25,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "version",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "02"
+         ]
+        },
+        {
+         "name": "header_length",
+         "offset": 1,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "19"
+         ]
+        },
+        {
+         "name": "message_length",
+         "offset": 2,
+         "length": 4,
+         "kind": "length_of",
+         "width": 4,
+         "endian": "be",
+         "c": 0
+        },
+        {
+         "name": "source_address",
+         "offset": 6,
+         "length": 6,
+         "kind": "any"
+        },
+        {
+         "name": "destination_address",
+         "offset": 12,
+         "length": 6,
+         "kind": "any"
+        },
+        {
+         "name": "message_id",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "flags",
+         "offset": 20,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "hop_count",
+         "offset": 22,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "sequence_number",
+         "offset": 23,
+         "length": 2,
+         "kind": "any"
+        }
+       ]
+      }
+     ],
+     "port_note": "3804 UDP and TCP",
+     "undetermined": [
+      {
+       "field": "message id values",
+       "reason": "DiscoInfo, GetAttributes and others; the first message of a session is not specified, so left open"
+      },
+      {
+       "field": "flags",
+       "reason": "reserved bits not recalled"
+      }
+     ]
+    },
+    {
+     "protocol": "HiQnet",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      3804
+     ],
+     "confidence": "medium",
+     "source": "as above",
+     "messages": [
+      {
+       "name": "HiQnet message",
+       "message_length": [
+        25,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "version",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "02"
+         ]
+        },
+        {
+         "name": "header_length",
+         "offset": 1,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "19"
+         ]
+        },
+        {
+         "name": "message_length",
+         "offset": 2,
+         "length": 4,
+         "kind": "length_of",
+         "width": 4,
+         "endian": "be",
+         "c": 0
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Browser Elections",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "MS Browser protocol, Election Request (NetBIOS datagram, mailslot BROWSE)",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      138
+     ],
+     "confidence": "low: offsets derived by me from the NetBIOS datagram header and the SMB header sizes",
+     "source": "RFC 1002 section 4.4 (datagram header), [MS-CIFS] transaction, [MS-BRWS] 2.2.1 / 2.2.? election request",
+     "messages": [
+      {
+       "name": "NetBIOS datagram with SMB mailslot write",
+       "message_length": [
+        170,
+        576
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "datagram_type",
+         "offset": 0,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "10",
+          "11",
+          "12"
+         ]
+        },
+        {
+         "name": "flags_reserved_zero",
+         "offset": 1,
+         "length": 1,
+         "kind": "mask",
+         "mask": "f0",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "source_name_length",
+         "offset": 14,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "20"
+         ]
+        },
+        {
+         "name": "source_name_terminator",
+         "offset": 47,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "dest_name_length",
+         "offset": 48,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "20"
+         ]
+        },
+        {
+         "name": "dest_name_terminator",
+         "offset": 81,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "smb_header",
+         "offset": 82,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "ff534d42"
+         ]
+        },
+        {
+         "name": "smb_command_transaction",
+         "offset": 86,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "25"
+         ]
+        },
+        {
+         "name": "mailslot_browse",
+         "window": [
+          114,
+          260
+         ],
+         "kind": "window",
+         "values": [
+          "42524f575345"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "138 UDP (NetBIOS datagram service)",
+     "undetermined": [
+      {
+       "field": "election opcode 0x08",
+       "reason": "its offset depends on the mailslot name length and SMB trans parameter offsets; not fixed here"
+      },
+      {
+       "field": "destination name",
+       "reason": "workgroup<1E>: encoded as 32 chars ending 'BO' (0x42 0x4f at 79-80) is derived, not constrained"
+      },
+      {
+       "field": "message_length",
+       "reason": "bounded by the 576-byte NetBIOS datagram limit"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "NFS family",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "ONC RPC call, UDP",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [
+      2049,
+      111
+     ],
+     "confidence": "high",
+     "source": "RFC 5531 (RPC), RFC 1813 / RFC 7530 (NFS), RFC 1833 (portmap); program numbers 100000 portmap, 100003 NFS, 100005 mount, 100021 NLM, 100024 NSM, 100227 NFS_ACL",
+     "messages": [
+      {
+       "name": "RPC CALL",
+       "message_length": [
+        40,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "xid",
+         "offset": 0,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "msg_type_call",
+         "offset": 4,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "00000000"
+         ]
+        },
+        {
+         "name": "rpc_version_2",
+         "offset": 8,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "00000002"
+         ]
+        },
+        {
+         "name": "program",
+         "offset": 12,
+         "length": 4,
+         "kind": "enum",
+         "values": [
+          "000186a0",
+          "000186a3",
+          "000186a5",
+          "000186b5",
+          "000186b8",
+          "000388e3"
+         ]
+        },
+        {
+         "name": "program_version",
+         "offset": 16,
+         "length": 4,
+         "kind": "range",
+         "width": 4,
+         "endian": "be",
+         "range": [
+          1,
+          4
+         ]
+        },
+        {
+         "name": "procedure",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        }
+       ]
+      }
+     ],
+     "port_note": "2049 NFS; 111 portmap/rpcbind; mountd/nlockmgr/statd use ports from portmap",
+     "undetermined": [
+      {
+       "field": "cred/verf",
+       "reason": "flavor and body variable"
+      }
+     ]
+    },
+    {
+     "protocol": "ONC RPC call, TCP",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      2049,
+      111
+     ],
+     "confidence": "high",
+     "source": "RFC 5531 section 11 record marking (bit 31 = last fragment, 31-bit length)",
+     "messages": [
+      {
+       "name": "record-marked RPC CALL",
+       "message_length": [
+        44,
+        null
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "record_mark",
+         "offset": 0,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "xid",
+         "offset": 4,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "msg_type_call",
+         "offset": 8,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "00000000"
+         ]
+        },
+        {
+         "name": "rpc_version_2",
+         "offset": 12,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "00000002"
+         ]
+        },
+        {
+         "name": "program",
+         "offset": 16,
+         "length": 4,
+         "kind": "enum",
+         "values": [
+          "000186a0",
+          "000186a3",
+          "000186a5",
+          "000186b5",
+          "000186b8",
+          "000388e3"
+         ]
+        },
+        {
+         "name": "program_version",
+         "offset": 20,
+         "length": 4,
+         "kind": "range",
+         "width": 4,
+         "endian": "be",
+         "range": [
+          1,
+          4
+         ]
+        },
+        {
+         "name": "procedure",
+         "offset": 24,
+         "length": 4,
+         "kind": "any"
+        }
+       ]
+      }
+     ],
+     "undetermined": [
+      {
+       "field": "record mark",
+       "reason": "a first call fits one fragment in practice, but the spec permits several, so the last-fragment bit and length are left open"
+      },
+      {
+       "field": "NFS NULL probes",
+       "reason": "procedure 0 is typical, left open"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "ROP MSRPC interface",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "MS-OXCRPC EMSMDB (carries Remote Operations buffers)",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      135
+     ],
+     "confidence": "medium: UUID and version from memory of the Microsoft Open Specifications; byte order of the UUID from the DCE 1.1 RPC wire format. Not re-verified online.",
+     "source": "[MS-RPCE]/DCE 1.1 RPC CO PDU; interface identifier from the interface's Open Specification",
+     "messages": [
+      {
+       "name": "CO BIND for interface a4f1db00-ca47-1067-b31f-00dd010662da v0.81 (first context item)",
+       "message_length": [
+        72,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "rpc_vers_minor",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "ptype_bind",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "0b"
+         ]
+        },
+        {
+         "name": "pfc_flags_first_and_last",
+         "offset": 3,
+         "length": 1,
+         "kind": "mask",
+         "mask": "03",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "drep_int_char_le_ascii",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "10"
+         ]
+        },
+        {
+         "name": "drep_float",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03"
+         ]
+        },
+        {
+         "name": "drep_reserved",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "frag_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "le",
+         "c": 0
+        },
+        {
+         "name": "auth_length",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "call_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "max_xmit_frag",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "max_recv_frag",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "assoc_group_id",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "n_context_elems",
+         "offset": 24,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "le",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 25,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        },
+        {
+         "name": "context_id_0",
+         "offset": 28,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "n_transfer_syntaxes_0",
+         "offset": 30,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "le",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad2",
+         "offset": 31,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "abstract_syntax_uuid_and_version_0",
+         "offset": 32,
+         "length": 20,
+         "kind": "const",
+         "values": [
+          "00dbf1a447ca6710b31f00dd010662da00005100"
+         ]
+        },
+        {
+         "name": "transfer_syntax_0_ndr_or_ndr64",
+         "offset": 52,
+         "length": 20,
+         "kind": "enum",
+         "values": [
+          "045d888aeb1cc9119fe808002b10486002000000",
+          "33057171babe37498319b5dbef9ccc3601000000"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "CO BIND, big-endian drep (same layout, multi-byte fields big-endian)",
+       "message_length": [
+        72,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "rpc_vers_minor",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "ptype_bind",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "0b"
+         ]
+        },
+        {
+         "name": "pfc_flags",
+         "offset": 3,
+         "length": 1,
+         "kind": "mask",
+         "mask": "03",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "drep_be_ascii",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "drep_float",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03"
+         ]
+        },
+        {
+         "name": "drep_reserved",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "frag_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "be",
+         "c": 0
+        },
+        {
+         "name": "auth_length",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "call_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "max_xmit_frag",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "max_recv_frag",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "assoc_group_id",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "n_context_elems",
+         "offset": 24,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "be",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 25,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "135 (IANA epmap); target interfaces listen on dynamic TCP ports (Windows default 49152-65535) discovered via the endpoint mapper, or are reached through an SMB named pipe on 445 or RPC over HTTP",
+     "undetermined": [
+      {
+       "field": "first context item",
+       "reason": "a client may place a different interface first, or bind several contexts; only the first item is constrained"
+      },
+      {
+       "field": "assoc_group_id",
+       "reason": "zero on a new association is the usual case but the spec lets a client name an existing group, so left as any"
+      },
+      {
+       "field": "auth_length / authentication trailer",
+       "reason": "depends on the client's security provider"
+      }
+     ],
+     "notes": "The first TCP message to a dynamic port is the BIND. ROP buffers travel in EcDoRpcExt2 (opnum 11) requests after the BIND, so the first message never contains ROPs; Exchange 2013+ uses RPC/HTTP or MAPI/HTTP."
+    }
+   ]
+  },
+  {
+   "heading": "WINREG interface",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "MS-RRP Windows Remote Registry (winreg)",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      135
+     ],
+     "confidence": "medium: UUID and version from memory of the Microsoft Open Specifications; byte order of the UUID from the DCE 1.1 RPC wire format. Not re-verified online.",
+     "source": "[MS-RPCE]/DCE 1.1 RPC CO PDU; interface identifier from the interface's Open Specification",
+     "messages": [
+      {
+       "name": "CO BIND for interface 338cd001-2244-31f1-aaaa-900038001003 v1.0 (first context item)",
+       "message_length": [
+        72,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "rpc_vers_minor",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "ptype_bind",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "0b"
+         ]
+        },
+        {
+         "name": "pfc_flags_first_and_last",
+         "offset": 3,
+         "length": 1,
+         "kind": "mask",
+         "mask": "03",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "drep_int_char_le_ascii",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "10"
+         ]
+        },
+        {
+         "name": "drep_float",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03"
+         ]
+        },
+        {
+         "name": "drep_reserved",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "frag_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "le",
+         "c": 0
+        },
+        {
+         "name": "auth_length",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "call_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "max_xmit_frag",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "max_recv_frag",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "assoc_group_id",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "n_context_elems",
+         "offset": 24,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "le",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 25,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        },
+        {
+         "name": "context_id_0",
+         "offset": 28,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "n_transfer_syntaxes_0",
+         "offset": 30,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "le",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad2",
+         "offset": 31,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "abstract_syntax_uuid_and_version_0",
+         "offset": 32,
+         "length": 20,
+         "kind": "const",
+         "values": [
+          "01d08c334422f131aaaa90003800100301000000"
+         ]
+        },
+        {
+         "name": "transfer_syntax_0_ndr_or_ndr64",
+         "offset": 52,
+         "length": 20,
+         "kind": "enum",
+         "values": [
+          "045d888aeb1cc9119fe808002b10486002000000",
+          "33057171babe37498319b5dbef9ccc3601000000"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "CO BIND, big-endian drep (same layout, multi-byte fields big-endian)",
+       "message_length": [
+        72,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "rpc_vers_minor",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "ptype_bind",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "0b"
+         ]
+        },
+        {
+         "name": "pfc_flags",
+         "offset": 3,
+         "length": 1,
+         "kind": "mask",
+         "mask": "03",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "drep_be_ascii",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "drep_float",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03"
+         ]
+        },
+        {
+         "name": "drep_reserved",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "frag_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "be",
+         "c": 0
+        },
+        {
+         "name": "auth_length",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "call_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "max_xmit_frag",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "max_recv_frag",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "assoc_group_id",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "n_context_elems",
+         "offset": 24,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "be",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 25,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "135 (IANA epmap); target interfaces listen on dynamic TCP ports (Windows default 49152-65535) discovered via the endpoint mapper, or are reached through an SMB named pipe on 445 or RPC over HTTP",
+     "undetermined": [
+      {
+       "field": "first context item",
+       "reason": "a client may place a different interface first, or bind several contexts; only the first item is constrained"
+      },
+      {
+       "field": "assoc_group_id",
+       "reason": "zero on a new association is the usual case but the spec lets a client name an existing group, so left as any"
+      },
+      {
+       "field": "auth_length / authentication trailer",
+       "reason": "depends on the client's security provider"
+      }
+     ],
+     "notes": "The first TCP message to a dynamic port is the BIND. Normally reached through the SMB named pipe \\\\winreg on 445, in which case the first TCP message is SMB, not this BIND."
+    }
+   ]
+  },
+  {
+   "heading": "STANAG 5066 DTS",
+   "group": "H4",
+   "applicability": "applicable, but no spec-supported byte constraint available to the author",
+   "protocols": [
+    {
+     "protocol": "STANAG 5066 DTS",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      5066
+     ],
+     "confidence": "low",
+     "source": "no spec consulted; Wireshark dissector name only",
+     "messages": [],
+     "undetermined": [
+      {
+       "field": "version/type/length fields after the preamble",
+       "reason": "not recalled"
+      },
+      {
+       "field": "whether DTS D_PDUs run over IPv4 at all",
+       "reason": "Annex F defines SIS over TCP (port 5066); D_PDUs are normally on a modem link"
+      }
+     ]
+    }
+   ],
+   "reason": "STANAG 5066 is a restricted-distribution NATO standard; beyond the 0x90 0xEB synchronisation preamble of S_PRIMITIVE/D_PDU frames I cannot recall the header layout with confidence."
+  },
+  {
+   "heading": "S7COMM",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "ISO-on-TCP (RFC 1006) COTP Connection Request preceding S7comm",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      102
+     ],
+     "confidence": "high for TPKT/COTP, low for any S7-specific content (TSAP values are conventions)",
+     "source": "RFC 1006, RFC 905 / ISO 8073 (CR TPDU); S7comm itself is Siemens-proprietary",
+     "messages": [
+      {
+       "name": "TPKT + COTP CR",
+       "message_length": [
+        11,
+        1024
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "tpkt_version",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "tpkt_reserved",
+         "offset": 1,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "tpkt_length",
+         "offset": 2,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "be",
+         "c": 0
+        },
+        {
+         "name": "cotp_length_indicator",
+         "offset": 4,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "cotp_pdu_type_cr",
+         "offset": 5,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "e0"
+         ]
+        },
+        {
+         "name": "dst_ref",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "src_ref",
+         "offset": 8,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "class_option",
+         "offset": 10,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "102 (IANA iso-tsap)",
+     "undetermined": [
+      {
+       "field": "cotp_length_indicator",
+       "reason": "equals message length - 5 (a relation to a length_of field the format cannot express)"
+      },
+      {
+       "field": "TPDU size / TSAP parameters",
+       "reason": "C0 (size), C1 (calling TSAP), C2 (called TSAP) TLVs; TSAP values are conventions (e.g. 0x0100, 0x0200, 0x0300), not spec"
+      },
+      {
+       "field": "S7 job (0x32)",
+       "reason": "only after the connection is confirmed and a COTP DT / S7 setup communication, never first"
+      },
+      {
+       "field": "class",
+       "reason": "S7 uses class 0; other ISO classes would differ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "IuB interface",
+   "group": "H4",
+   "applicability": "not applicable",
+   "reason": "NBAP control runs on SCTP (IP protocol 132), not TCP/UDP. The user plane (Frame Protocol 3GPP TS 25.427) rides UDP on negotiated ports, but its first byte holds a 7-bit header CRC computed over the header and a frame-type bit; the CRC makes the byte data-dependent and no constant exists."
+  },
+  {
+   "heading": "HCrt (Hotline)",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "Hotline Connect",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      5500,
+      5501
+     ],
+     "confidence": "medium",
+     "source": "Hotline Connect protocol description (community documentation of the original Hotline protocol)",
+     "messages": [
+      {
+       "name": "handshake (tracker-less login connection)",
+       "message_length": 12,
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "protocol_id_TRTP",
+         "offset": 0,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "54525450"
+         ]
+        },
+        {
+         "name": "sub_protocol_HOTL",
+         "offset": 4,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "484f544c"
+         ]
+        },
+        {
+         "name": "version",
+         "offset": 8,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0001"
+         ]
+        },
+        {
+         "name": "sub_version",
+         "offset": 10,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0002"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "file transfer handshake (port 5501, base+1)",
+       "message_length": 16,
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "protocol_id_HTXF",
+         "offset": 0,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "48545846"
+         ]
+        },
+        {
+         "name": "reference_number",
+         "offset": 4,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "data_size",
+         "offset": 8,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "reserved",
+         "offset": 12,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "00000000"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "5500 base port; 5501 file transfers; 5499 for the tracker listing in some versions",
+     "undetermined": [
+      {
+       "field": "version/sub-version",
+       "reason": "0x0001 / 0x0002 are what the original client sends; other versions may exist"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "DOF protocols",
+   "group": "H4",
+   "applicability": "applicable, but no spec-supported byte constraint available to the author",
+   "protocols": [
+    {
+     "protocol": "DOF protocols",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      3567
+     ],
+     "confidence": "low",
+     "source": "no spec consulted",
+     "messages": [],
+     "undetermined": [
+      {
+       "field": "DNP / DPS framing",
+       "reason": "not recalled"
+      },
+      {
+       "field": "port",
+       "reason": "3567 is recalled as the IANA registration for the DOF family, TCP and UDP; unverified"
+      },
+      {
+       "field": "transport",
+       "reason": "UDP and TCP both defined"
+      }
+     ]
+    }
+   ],
+   "reason": "The OpenDOF specifications define the network protocol, but their frame layout is not something I can recall with confidence."
+  },
+  {
+   "heading": "DECT-MITEL-RFP",
+   "group": "H4",
+   "applicability": "applicable, but no spec-supported byte constraint available to the author",
+   "protocols": [
+    {
+     "protocol": "DECT-MITEL-RFP",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [],
+     "confidence": "low",
+     "source": "none",
+     "messages": [],
+     "undetermined": [
+      {
+       "field": "everything",
+       "reason": "no public description"
+      }
+     ]
+    }
+   ],
+   "reason": "Mitel-proprietary RFP/OMM signalling. No public specification that I know of; transport and layout unknown to me."
+  },
+  {
+   "heading": "legacy SMB",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "SMB1 / CIFS and NBSS",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      445,
+      139
+     ],
+     "confidence": "medium (SMB1 header offsets from MS-CIFS 2.2.3.1); NBSS from RFC 1002 4.3.2",
+     "source": "[MS-CIFS], [MS-SMB], RFC 1002",
+     "messages": [
+      {
+       "name": "SMB1 NEGOTIATE (multi-protocol) over direct TCP",
+       "message_length": [
+        43,
+        16777219
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "netbios_length_u32",
+         "offset": 0,
+         "length": 4,
+         "kind": "length_of",
+         "width": 4,
+         "endian": "be",
+         "c": 4
+        },
+        {
+         "name": "protocol_id",
+         "offset": 4,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "ff534d42"
+         ]
+        },
+        {
+         "name": "command_negotiate",
+         "offset": 8,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "72"
+         ]
+        },
+        {
+         "name": "status",
+         "offset": 9,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "00000000"
+         ]
+        },
+        {
+         "name": "flags",
+         "offset": 13,
+         "length": 1,
+         "kind": "any"
+        },
+        {
+         "name": "flags2",
+         "offset": 14,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "pid_high",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "security_features",
+         "offset": 18,
+         "length": 8,
+         "kind": "any"
+        },
+        {
+         "name": "reserved",
+         "offset": 26,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "tid",
+         "offset": 28,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "pid_low",
+         "offset": 30,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "uid",
+         "offset": 32,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "mid",
+         "offset": 34,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "word_count",
+         "offset": 36,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "byte_count",
+         "offset": 37,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "le",
+         "c": 39
+        },
+        {
+         "name": "buffer_format_dialect",
+         "offset": 39,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "02"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "NetBIOS Session Request (port 139)",
+       "message_length": [
+        72,
+        null
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "type_session_request",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "81"
+         ]
+        },
+        {
+         "name": "flags_reserved_zero",
+         "offset": 1,
+         "length": 1,
+         "kind": "mask",
+         "mask": "fe",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "length",
+         "offset": 2,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "called_name_length",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "20"
+         ]
+        },
+        {
+         "name": "called_name_terminator",
+         "offset": 37,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "calling_name_length",
+         "offset": 38,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "20"
+         ]
+        },
+        {
+         "name": "calling_name_terminator",
+         "offset": 71,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "445 direct; 139 for NetBIOS session service",
+     "undetermined": [
+      {
+       "field": "dialect strings",
+       "reason": "the first string after the 0x02 buffer format is 'PC NETWORK PROGRAM 1.0' in Windows clients, but the spec does not require it"
+      },
+      {
+       "field": "flags / flags2 / pid_high / security_features",
+       "reason": "client choices"
+      },
+      {
+       "field": "NBSS names",
+       "reason": "encoded NetBIOS names: each character is 'A' + a nibble, so each of the 32 encoded bytes is in 0x41-0x50; not expressible per byte here; scope IDs lengthen the message"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "PostgreSQL v3",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "PostgreSQL frontend/backend v3",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      5432
+     ],
+     "confidence": "high for 3.0 and the request codes; medium for 3.2",
+     "source": "PostgreSQL documentation, Frontend/Backend Protocol, Message Formats",
+     "messages": [
+      {
+       "name": "StartupMessage",
+       "message_length": [
+        9,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "length",
+         "offset": 0,
+         "length": 4,
+         "kind": "length_of",
+         "width": 4,
+         "endian": "be",
+         "c": 0
+        },
+        {
+         "name": "protocol_version",
+         "offset": 4,
+         "length": 4,
+         "kind": "enum",
+         "values": [
+          "00030000",
+          "00030002"
+         ]
+        },
+        {
+         "name": "terminator",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ],
+         "from_end": true
+        }
+       ]
+      },
+      {
+       "name": "SSLRequest",
+       "message_length": 8,
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "length",
+         "offset": 0,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "00000008"
+         ]
+        },
+        {
+         "name": "code",
+         "offset": 4,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "04d2162f"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "GSSENCRequest",
+       "message_length": 8,
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "length",
+         "offset": 0,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "00000008"
+         ]
+        },
+        {
+         "name": "code",
+         "offset": 4,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "04d21630"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "CancelRequest (new connection)",
+       "message_length": 16,
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "length",
+         "offset": 0,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "00000010"
+         ]
+        },
+        {
+         "name": "code",
+         "offset": 4,
+         "length": 4,
+         "kind": "const",
+         "values": [
+          "04d2162e"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "5432",
+     "undetermined": [
+      {
+       "field": "parameter order",
+       "reason": "'user' is required but the order is not fixed"
+      },
+      {
+       "field": "protocol 3.2",
+       "reason": "introduced in a recent release; recalled with medium confidence"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Asphodel",
+   "group": "H4",
+   "applicability": "applicable, but no spec-supported byte constraint available to the author",
+   "protocols": [
+    {
+     "protocol": "Asphodel",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [],
+     "confidence": "low",
+     "source": "none",
+     "messages": [],
+     "undetermined": [
+      {
+       "field": "everything",
+       "reason": "not recalled"
+      }
+     ]
+    }
+   ],
+   "reason": "I know of no public specification with a recalled wire layout."
+  },
+  {
+   "heading": "H.223",
+   "group": "H4",
+   "applicability": "not applicable",
+   "reason": "ITU-T H.223 is a bit-oriented multiplex for circuit-switched video telephony (H.324/3G-324M); it has no IPv4 TCP/UDP first message of its own (Wireshark dissects it only under other carriers)."
+  },
+  {
+   "heading": "AirTunes",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "RAOP / AirPlay audio (RTSP)",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [],
+     "confidence": "medium for RAOP v1 OPTIONS; AirPlay 2 clients may open with other requests (GET /info, POST /pair-setup, POST /fp-setup) which I recall with low confidence",
+     "source": "community 'Unofficial AirPlay protocol specification' (RAOP) plus RTSP RFC 2326",
+     "messages": [
+      {
+       "name": "RTSP OPTIONS",
+       "message_length": [
+        20,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "request_line_start",
+         "offset": 0,
+         "length": 20,
+         "kind": "const",
+         "values": [
+          "4f5054494f4e53202a20525453502f312e300d0a"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "no assigned port",
+     "undetermined": [
+      {
+       "field": "which request comes first",
+       "reason": "RAOP v1 clients start with OPTIONS * RTSP/1.0; AirPlay 2 differs, left unconstrained here beyond the first message type assumed"
+      },
+      {
+       "field": "port",
+       "reason": "announced over mDNS (_raop._tcp), often 5000 or 7000 or ephemeral; none is assigned for AirTunes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "H.265/HEVC",
+   "group": "H4",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "HEVC RTP payload (RFC 7798)",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [],
+     "confidence": "medium",
+     "source": "RFC 7798 section 4.4 payload header (F=0, Type 6 bits, LayerId 6 bits, TID 3 bits; TID field is the temporal id + 1 so nonzero)",
+     "messages": [
+      {
+       "name": "RTP packet with payload header",
+       "message_length": [
+        14,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rtp_version_2",
+         "offset": 0,
+         "length": 1,
+         "kind": "mask",
+         "mask": "c0",
+         "values": [
+          "80"
+         ]
+        },
+        {
+         "name": "f_bit_zero",
+         "offset": 12,
+         "length": 1,
+         "kind": "mask",
+         "mask": "80",
+         "values": [
+          "00"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "dynamic (SDP)",
+     "undetermined": [
+      {
+       "field": "TID nonzero",
+       "reason": "byte 13 low three bits must not be 000; no mask kind expresses 'not zero'"
+      },
+      {
+       "field": "offset 12",
+       "reason": "assumes CC=0 (no CSRC entries)"
+      },
+      {
+       "field": "raw Annex B byte stream",
+       "reason": "H.265 itself defines no IPv4 transport; Annex B start codes 00 00 01 / 00 00 00 01 appear only in files or custom carriers"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "X.509 certificates",
+   "group": "H4",
+   "applicability": "not applicable",
+   "reason": "A data structure, carried by the server in TLS Certificate messages or fetched through HTTP, LDAP, OCSP. It never starts a client's first TCP/UDP message."
+  },
+  {
+   "heading": "STANAG-5602 SIMPLE",
+   "group": "fresh",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "SIMPLE (Link 16 over IP)",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [],
+     "confidence": "low",
+     "source": "STANAG 5602 (restricted); the 0x49 0xEC sync is recalled from the Wireshark dissector",
+     "messages": [
+      {
+       "name": "SIMPLE packet",
+       "message_length": [
+        null,
+        null
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "sync",
+         "offset": 0,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "49ec"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "no assigned port; UDP and TCP are both used",
+     "undetermined": [
+      {
+       "field": "length, packet type, sequence, ... after the sync",
+       "reason": "layout not recalled"
+      },
+      {
+       "field": "port",
+       "reason": "none assigned to my knowledge; deployments choose"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "MS-TSCH interface",
+   "group": "fresh",
+   "applicability": "applicable",
+   "protocols": [
+    {
+     "protocol": "MS-TSCH Task Scheduler (ITaskSchedulerService)",
+     "direction": "c2s",
+     "transport": "tcp",
+     "ports": [
+      135
+     ],
+     "confidence": "medium: UUID and version from memory of the Microsoft Open Specifications; byte order of the UUID from the DCE 1.1 RPC wire format. Not re-verified online.",
+     "source": "[MS-RPCE]/DCE 1.1 RPC CO PDU; interface identifier from the interface's Open Specification",
+     "messages": [
+      {
+       "name": "CO BIND for interface 86d35949-83c9-4044-b424-db363231fd0c v1.0 (first context item)",
+       "message_length": [
+        72,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "rpc_vers_minor",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "ptype_bind",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "0b"
+         ]
+        },
+        {
+         "name": "pfc_flags_first_and_last",
+         "offset": 3,
+         "length": 1,
+         "kind": "mask",
+         "mask": "03",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "drep_int_char_le_ascii",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "10"
+         ]
+        },
+        {
+         "name": "drep_float",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03"
+         ]
+        },
+        {
+         "name": "drep_reserved",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "frag_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "le",
+         "c": 0
+        },
+        {
+         "name": "auth_length",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "call_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "max_xmit_frag",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "max_recv_frag",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "assoc_group_id",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "n_context_elems",
+         "offset": 24,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "le",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 25,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        },
+        {
+         "name": "context_id_0",
+         "offset": 28,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "n_transfer_syntaxes_0",
+         "offset": 30,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "le",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad2",
+         "offset": 31,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "abstract_syntax_uuid_and_version_0",
+         "offset": 32,
+         "length": 20,
+         "kind": "const",
+         "values": [
+          "4959d386c9834440b424db363231fd0c01000000"
+         ]
+        },
+        {
+         "name": "transfer_syntax_0_ndr_or_ndr64",
+         "offset": 52,
+         "length": 20,
+         "kind": "enum",
+         "values": [
+          "045d888aeb1cc9119fe808002b10486002000000",
+          "33057171babe37498319b5dbef9ccc3601000000"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "CO BIND, big-endian drep (same layout, multi-byte fields big-endian)",
+       "message_length": [
+        72,
+        65535
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rpc_vers",
+         "offset": 0,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "05"
+         ]
+        },
+        {
+         "name": "rpc_vers_minor",
+         "offset": 1,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01"
+         ]
+        },
+        {
+         "name": "ptype_bind",
+         "offset": 2,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "0b"
+         ]
+        },
+        {
+         "name": "pfc_flags",
+         "offset": 3,
+         "length": 1,
+         "kind": "mask",
+         "mask": "03",
+         "values": [
+          "03"
+         ]
+        },
+        {
+         "name": "drep_be_ascii",
+         "offset": 4,
+         "length": 1,
+         "kind": "const",
+         "values": [
+          "00"
+         ]
+        },
+        {
+         "name": "drep_float",
+         "offset": 5,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03"
+         ]
+        },
+        {
+         "name": "drep_reserved",
+         "offset": 6,
+         "length": 2,
+         "kind": "const",
+         "values": [
+          "0000"
+         ]
+        },
+        {
+         "name": "frag_length",
+         "offset": 8,
+         "length": 2,
+         "kind": "length_of",
+         "width": 2,
+         "endian": "be",
+         "c": 0
+        },
+        {
+         "name": "auth_length",
+         "offset": 10,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "call_id",
+         "offset": 12,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "max_xmit_frag",
+         "offset": 16,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "max_recv_frag",
+         "offset": 18,
+         "length": 2,
+         "kind": "any"
+        },
+        {
+         "name": "assoc_group_id",
+         "offset": 20,
+         "length": 4,
+         "kind": "any"
+        },
+        {
+         "name": "n_context_elems",
+         "offset": 24,
+         "length": 1,
+         "kind": "range",
+         "width": 1,
+         "endian": "be",
+         "range": [
+          1,
+          255
+         ]
+        },
+        {
+         "name": "pad",
+         "offset": 25,
+         "length": 3,
+         "kind": "const",
+         "values": [
+          "000000"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "135 (IANA epmap); target interfaces listen on dynamic TCP ports (Windows default 49152-65535) discovered via the endpoint mapper, or are reached through an SMB named pipe on 445 or RPC over HTTP",
+     "undetermined": [
+      {
+       "field": "first context item",
+       "reason": "a client may place a different interface first, or bind several contexts; only the first item is constrained"
+      },
+      {
+       "field": "assoc_group_id",
+       "reason": "zero on a new association is the usual case but the spec lets a client name an existing group, so left as any"
+      },
+      {
+       "field": "auth_length / authentication trailer",
+       "reason": "depends on the client's security provider"
+      }
+     ],
+     "notes": "The first TCP message to a dynamic port is the BIND. Also the legacy interfaces ATSvc 1ff70682-0a51-30e8-076d-740be8cee98b v1.0 (wire 8206f71f510ae830076d740be8cee98b) and SASec 378e52b0-c0a9-11cf-822d-00aa0051e40f v1.0 (wire b052 8e37a9c0cf11822d00aa0051e40f, the spaces removed). Usually reached through the SMB pipe \\\\atsvc."
+    }
+   ]
+  },
+  {
+   "heading": "FreeBSD usbdump",
+   "group": "fresh",
+   "applicability": "not applicable",
+   "reason": "A USB capture format (pcap link type), not a network protocol"
+  },
+  {
+   "heading": "Iu-CS over IP",
+   "group": "fresh",
+   "applicability": "partially",
+   "reason": "RANAP is carried on SCTP (IP protocol 132): not applicable. The user plane is Iu UP inside RTP over UDP (3GPP TS 25.415 over RFC 3550); described below.",
+   "protocols": [
+    {
+     "protocol": "Iu UP over RTP",
+     "direction": "c2s",
+     "transport": "udp",
+     "ports": [],
+     "confidence": "low",
+     "source": "3GPP TS 25.415 PDU type (4 bits: 0, 1 data; 14 control) and RFC 3550",
+     "messages": [
+      {
+       "name": "RTP + Iu UP PDU",
+       "message_length": [
+        16,
+        65507
+       ],
+       "length_is_observable": true,
+       "fields": [
+        {
+         "name": "rtp_version_2_cc0",
+         "offset": 0,
+         "length": 1,
+         "kind": "mask",
+         "mask": "cf",
+         "values": [
+          "80"
+         ]
+        },
+        {
+         "name": "iu_up_pdu_type_nibble_and_ack_frame",
+         "offset": 12,
+         "length": 1,
+         "kind": "enum",
+         "values": [
+          "00",
+          "01",
+          "02",
+          "03",
+          "10",
+          "11",
+          "12",
+          "13",
+          "e0",
+          "e1",
+          "e2",
+          "e3"
+         ]
+        }
+       ]
+      }
+     ],
+     "port_note": "dynamic",
+     "undetermined": [
+      {
+       "field": "offset 12",
+       "reason": "CC=0 assumed"
+      },
+      {
+       "field": "ack/nack and frame-number bits",
+       "reason": "the low nibble is taken as 0-3 in the enum; the exact bit meaning was not recalled"
+      },
+      {
+       "field": "ports",
+       "reason": "negotiated by SDP/RANAP"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "SMB3.1.1 encryption",
+   "group": "fresh",
+   "applicability": "not applicable as a distinct first message",
+   "reason": "Encryption is negotiated in the NEGOTIATE request's Negotiate Contexts (ENCRYPTION_CAPABILITIES 0x0002, at the offset given by NegotiateContextOffset) and used from the Transform Header ('\\xfdSMB', ProtocolId 0xFD534D42) only after session setup. The first message is the SMB2 NEGOTIATE described under 'SMB3.1 handshake'. The context offset is client-determined, so the context type is at no fixed offset."
+  },
+  {
+   "heading": "RFID/NFC",
+   "group": "fresh",
+   "applicability": "not applicable",
+   "reason": "Proximity radio (ISO 14443/15693, NFC Forum), no IPv4"
+  },
+  {
+   "heading": "Wi-Fi 802.11",
+   "group": "fresh",
+   "applicability": "not applicable",
+   "reason": "Layer-2 frames; no IPv4 TCP/UDP first message"
+  },
+  {
+   "heading": "Kaspersky Update Protocol",
+   "group": "fresh",
+   "applicability": "not applicable as stated",
+   "protocols": [],
+   "reason": "Kaspersky update servers use HTTP(S) to public hosts; I know of no public specification of a separate wire format. If a proprietary format exists, I cannot recall it."
+  }
+ ]
+}
