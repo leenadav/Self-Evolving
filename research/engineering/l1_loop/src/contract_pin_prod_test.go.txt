@@ -1,0 +1,12 @@
+//go:build !l1testpin
+
+package l1
+
+import "testing"
+
+// In a production build the pin is the constant: verifierPin() has no override.
+func TestProductionPinIsTheConstant(t *testing.T) {
+	if verifierPin() != VerifierV3SHA256 {
+		t.Fatal("the production pin differs from the compiled constant")
+	}
+}
