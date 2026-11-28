@@ -55,6 +55,15 @@ def make_ctx(train):
 def _len_choice(ctx):
     """v2c MDL decision for the LEN field (empty KB)."""
     train, n, ell = ctx["train"], ctx["n"], ctx["ell"]
+    saved = (learner.SET_RULE, learner.VARIANT)
+    learner.SET_RULE, learner.VARIANT = "v2c", "v2c"     # the v2c cost model, whatever the caller left set
+    try:
+        return _len_choice_inner(train, n, ell)
+    finally:
+        learner.SET_RULE, learner.VARIANT = saved
+
+
+def _len_choice_inner(train, n, ell):
     kb = kbm.KB()
     cols = [tuple(s[i] for s in train) for i in range(ell)]
     consistent = []
