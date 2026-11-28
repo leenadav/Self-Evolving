@@ -1,0 +1,812 @@
+[
+ {
+  "id": "ATG#0/tcp",
+  "protocol": "ATG",
+  "transport": "tcp",
+  "extent": 2,
+  "diagnostic": {
+   "IUnif": 14,
+   "IRobust": 14,
+   "IReset64": 14,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "BFCP#0/tcp",
+  "protocol": "BFCP",
+  "transport": "tcp",
+  "extent": 2,
+  "diagnostic": {
+   "IUnif": 6.830074998557688,
+   "IRobust": 4.067313372649138,
+   "IReset64": 4.067313372649138,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "BFCP#0/udp",
+  "protocol": "BFCP",
+  "transport": "udp",
+  "extent": 2,
+  "diagnostic": {
+   "IUnif": 6.830074998557688,
+   "IRobust": 6.830074998557688,
+   "IReset64": 6.830074998557688,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 170,
+  "set": "frame"
+ },
+ {
+  "id": "BITCOIN#0/tcp",
+  "protocol": "BITCOIN",
+  "transport": "tcp",
+  "extent": 16,
+  "diagnostic": {
+   "IUnif": 126,
+   "IRobust": 81.7012813113125,
+   "IReset64": 81.7012813113125,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "BJNP#0/udp",
+  "protocol": "BJNP",
+  "transport": "udp",
+  "extent": 4,
+  "diagnostic": {
+   "IUnif": 32,
+   "IRobust": 32,
+   "IReset64": 32,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 170,
+  "set": "frame"
+ },
+ {
+  "id": "CAPWAP#0/udp",
+  "protocol": "CAPWAP",
+  "transport": "udp",
+  "extent": 2,
+  "diagnostic": {
+   "IUnif": 12,
+   "IRobust": 6.82012280510723,
+   "IReset64": 6.82012280510723,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 171,
+  "set": "frame"
+ },
+ {
+  "id": "CiscoSkinny#0/tcp",
+  "protocol": "CiscoSkinny",
+  "transport": "tcp",
+  "extent": 8,
+  "diagnostic": {
+   "IUnif": 61,
+   "IRobust": 17.47844191592747,
+   "IReset64": 17.47844191592747,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 195,
+  "set": "frame"
+ },
+ {
+  "id": "DICOM#0/tcp",
+  "protocol": "DICOM",
+  "transport": "tcp",
+  "extent": 8,
+  "diagnostic": {
+   "IUnif": 64,
+   "IRobust": 20.233361370564104,
+   "IReset64": 20.233361370564104,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "DLEP#0/udp",
+  "protocol": "DLEP",
+  "transport": "udp",
+  "extent": 6,
+  "diagnostic": {
+   "IUnif": 47,
+   "IRobust": 34.07300630594482,
+   "IReset64": 34.07300630594482,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 170,
+  "set": "frame"
+ },
+ {
+  "id": "Elasticsearch#0/tcp",
+  "protocol": "Elasticsearch",
+  "transport": "tcp",
+  "extent": 6,
+  "diagnostic": {
+   "IUnif": 48,
+   "IRobust": 28.546785947289543,
+   "IReset64": 28.546785947289543,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 197,
+  "set": "frame"
+ },
+ {
+  "id": "FIX#0/tcp",
+  "protocol": "FIX",
+  "transport": "tcp",
+  "extent": 17,
+  "diagnostic": {
+   "IUnif": 69.1926450779424,
+   "IRobust": 66.53754250983596,
+   "IReset64": 66.53754250983596,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "Gnutella#0/tcp",
+  "protocol": "Gnutella",
+  "transport": "tcp",
+  "extent": 19,
+  "diagnostic": {
+   "IUnif": 152,
+   "IRobust": 144.920168528491,
+   "IReset64": 144.920168528491,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 197,
+  "set": "frame"
+ },
+ {
+  "id": "Gnutella#0/udp",
+  "protocol": "Gnutella",
+  "transport": "udp",
+  "extent": 3,
+  "diagnostic": {
+   "IUnif": 24,
+   "IRobust": 24,
+   "IReset64": 24,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 171,
+  "set": "frame"
+ },
+ {
+  "id": "H323#0/tcp",
+  "protocol": "H323",
+  "transport": "tcp",
+  "extent": 5,
+  "diagnostic": {
+   "IUnif": 40,
+   "IRobust": 22.303579311299096,
+   "IReset64": 22.303579311299096,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "HAProxy#0/tcp",
+  "protocol": "HAProxy",
+  "transport": "tcp",
+  "extent": 9,
+  "diagnostic": {
+   "IUnif": 72,
+   "IRobust": 72,
+   "IReset64": 72,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 195,
+  "set": "frame"
+ },
+ {
+  "id": "HAProxy#1/tcp",
+  "protocol": "HAProxy",
+  "transport": "tcp",
+  "extent": 13,
+  "diagnostic": {
+   "IUnif": 103,
+   "IRobust": 96.31666893241064,
+   "IReset64": 96.31666893241064,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 195,
+  "set": "frame"
+ },
+ {
+  "id": "HART-IP#0/tcp",
+  "protocol": "HART-IP",
+  "transport": "tcp",
+  "extent": 8,
+  "diagnostic": {
+   "IUnif": 35.67807190511264,
+   "IRobust": 19.223509597601446,
+   "IReset64": 19.223509597601446,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "HART-IP#0/udp",
+  "protocol": "HART-IP",
+  "transport": "udp",
+  "extent": 8,
+  "diagnostic": {
+   "IUnif": 35.67807190511264,
+   "IRobust": 12.74841295469072,
+   "IReset64": 12.74841295469072,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 170,
+  "set": "frame"
+ },
+ {
+  "id": "HL7#0/tcp",
+  "protocol": "HL7",
+  "transport": "tcp",
+  "extent": 10,
+  "diagnostic": {
+   "IUnif": 80,
+   "IRobust": 80,
+   "IReset64": 80,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "HL7#1/tcp",
+  "protocol": "HL7",
+  "transport": "tcp",
+  "extent": 9,
+  "diagnostic": {
+   "IUnif": 72,
+   "IRobust": 72,
+   "IReset64": 72,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "HSRP#0/udp",
+  "protocol": "HSRP",
+  "transport": "udp",
+  "extent": 3,
+  "diagnostic": {
+   "IUnif": 19.830074998557688,
+   "IRobust": 3.723612665163614,
+   "IReset64": 3.723612665163614,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 171,
+  "set": "frame"
+ },
+ {
+  "id": "HiSLIP#0/tcp",
+  "protocol": "HiSLIP",
+  "transport": "tcp",
+  "extent": 2,
+  "diagnostic": {
+   "IUnif": 16,
+   "IRobust": 16,
+   "IReset64": 16,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "IEC62056#0/tcp",
+  "protocol": "IEC62056",
+  "transport": "tcp",
+  "extent": 8,
+  "diagnostic": {
+   "IUnif": 32,
+   "IRobust": 19.00675236280631,
+   "IReset64": 19.00675236280631,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 197,
+  "set": "frame"
+ },
+ {
+  "id": "IEC62056#0/udp",
+  "protocol": "IEC62056",
+  "transport": "udp",
+  "extent": 8,
+  "diagnostic": {
+   "IUnif": 32,
+   "IRobust": 9.783585128026958,
+   "IReset64": 9.783585128026958,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 171,
+  "set": "frame"
+ },
+ {
+  "id": "IEEE-C37118#0/tcp",
+  "protocol": "IEEE-C37118",
+  "transport": "tcp",
+  "extent": 4,
+  "diagnostic": {
+   "IUnif": 28.415037499278842,
+   "IRobust": 21.68796336104508,
+   "IReset64": 21.68796336104508,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 197,
+  "set": "frame"
+ },
+ {
+  "id": "IEEE-C37118#0/udp",
+  "protocol": "IEEE-C37118",
+  "transport": "udp",
+  "extent": 4,
+  "diagnostic": {
+   "IUnif": 28.415037499278842,
+   "IRobust": 21.346030877274877,
+   "IReset64": 21.346030877274877,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 171,
+  "set": "frame"
+ },
+ {
+  "id": "KNXnet_IP#0/tcp",
+  "protocol": "KNXnet_IP",
+  "transport": "tcp",
+  "extent": 6,
+  "diagnostic": {
+   "IUnif": 44.093109404391484,
+   "IRobust": 38.14872539781542,
+   "IReset64": 38.14872539781542,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "KNXnet_IP#0/udp",
+  "protocol": "KNXnet_IP",
+  "transport": "udp",
+  "extent": 6,
+  "diagnostic": {
+   "IUnif": 44.093109404391484,
+   "IRobust": 36.47377994415161,
+   "IReset64": 36.47377994415161,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 170,
+  "set": "frame"
+ },
+ {
+  "id": "LDP#0/tcp",
+  "protocol": "LDP",
+  "transport": "tcp",
+  "extent": 4,
+  "diagnostic": {
+   "IUnif": 32,
+   "IRobust": 19.303112515813392,
+   "IReset64": 19.303112515813392,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 197,
+  "set": "frame"
+ },
+ {
+  "id": "LDP#0/udp",
+  "protocol": "LDP",
+  "transport": "udp",
+  "extent": 4,
+  "diagnostic": {
+   "IUnif": 32,
+   "IRobust": 11.183578243329586,
+   "IReset64": 11.183578243329586,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 171,
+  "set": "frame"
+ },
+ {
+  "id": "MELSEC#0/tcp",
+  "protocol": "MELSEC",
+  "transport": "tcp",
+  "extent": 2,
+  "diagnostic": {
+   "IUnif": 14,
+   "IRobust": 14,
+   "IReset64": 14,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "MELSEC#0/udp",
+  "protocol": "MELSEC",
+  "transport": "udp",
+  "extent": 2,
+  "diagnostic": {
+   "IUnif": 14,
+   "IRobust": 14,
+   "IReset64": 14,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 170,
+  "set": "frame"
+ },
+ {
+  "id": "MGCP#0/udp",
+  "protocol": "MGCP",
+  "transport": "udp",
+  "extent": 86,
+  "diagnostic": {
+   "IUnif": 45.14981316235423,
+   "IRobust": 44.49402425309969,
+   "IReset64": 44.49402425309969,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 170,
+  "set": "frame"
+ },
+ {
+  "id": "Monero#0/tcp",
+  "protocol": "Monero",
+  "transport": "tcp",
+  "extent": 8,
+  "diagnostic": {
+   "IUnif": 64,
+   "IRobust": 33.629969790746195,
+   "IReset64": 33.629969790746195,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 197,
+  "set": "frame"
+ },
+ {
+  "id": "Munin#0/tcp",
+  "protocol": "Munin",
+  "transport": "tcp",
+  "extent": 14,
+  "diagnostic": {
+   "IUnif": 112,
+   "IRobust": 104.95227215270445,
+   "IReset64": 104.95227215270445,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "Munin#1/tcp",
+  "protocol": "Munin",
+  "transport": "tcp",
+  "extent": 4,
+  "diagnostic": {
+   "IUnif": 32,
+   "IRobust": 32,
+   "IReset64": 32,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "NAT-PMP#0/udp",
+  "protocol": "NAT-PMP",
+  "transport": "udp",
+  "extent": 2,
+  "diagnostic": {
+   "IUnif": 14.415037499278844,
+   "IRobust": 3.0062414724100313,
+   "IReset64": 3.0062414724100313,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 171,
+  "set": "frame"
+ },
+ {
+  "id": "RMCP#0/udp",
+  "protocol": "RMCP",
+  "transport": "udp",
+  "extent": 4,
+  "diagnostic": {
+   "IUnif": 31,
+   "IRobust": 24.383080874560928,
+   "IReset64": 24.383080874560928,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 170,
+  "set": "frame"
+ },
+ {
+  "id": "RX#0/udp",
+  "protocol": "RX",
+  "transport": "udp",
+  "extent": 24,
+  "diagnostic": {
+   "IUnif": 10.299560281858907,
+   "IRobust": 6.455078914549941,
+   "IReset64": 6.455078914549941,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 170,
+  "set": "frame"
+ },
+ {
+  "id": "SOMEIP#0/tcp",
+  "protocol": "SOMEIP",
+  "transport": "tcp",
+  "extent": 15,
+  "diagnostic": {
+   "IUnif": 45.192645077942394,
+   "IRobust": 22.073332160209432,
+   "IReset64": 22.073332160209432,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 197,
+  "set": "frame"
+ },
+ {
+  "id": "SOMEIP#0/udp",
+  "protocol": "SOMEIP",
+  "transport": "udp",
+  "extent": 15,
+  "diagnostic": {
+   "IUnif": 45.192645077942394,
+   "IRobust": 18.859848095271712,
+   "IReset64": 18.859848095271712,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 171,
+  "set": "frame"
+ },
+ {
+  "id": "Service_Location_Protocol#0/udp",
+  "protocol": "Service_Location_Protocol",
+  "transport": "udp",
+  "extent": 7,
+  "diagnostic": {
+   "IUnif": 25.540568381362704,
+   "IRobust": 14.966646520962241,
+   "IReset64": 14.966646520962241,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 170,
+  "set": "frame"
+ },
+ {
+  "id": "TINC#0/tcp",
+  "protocol": "TINC",
+  "transport": "tcp",
+  "extent": 83,
+  "diagnostic": {
+   "IUnif": 33.714597781137755,
+   "IRobust": 31.978458049971845,
+   "IReset64": 31.978458049971845,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "TRDP#0/udp",
+  "protocol": "TRDP",
+  "transport": "udp",
+  "extent": 8,
+  "diagnostic": {
+   "IUnif": 28.830074998557688,
+   "IRobust": 16.19542636908437,
+   "IReset64": 16.19542636908437,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 170,
+  "set": "frame"
+ },
+ {
+  "id": "Teredo#0/udp",
+  "protocol": "Teredo",
+  "transport": "udp",
+  "extent": 2,
+  "diagnostic": {
+   "IUnif": 15,
+   "IRobust": 2.8392590377515345,
+   "IReset64": 2.8392590377515345,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 171,
+  "set": "frame"
+ },
+ {
+  "id": "Thrift#0/tcp",
+  "protocol": "Thrift",
+  "transport": "tcp",
+  "extent": 4,
+  "diagnostic": {
+   "IUnif": 30,
+   "IRobust": 19.604280027853147,
+   "IReset64": 19.604280027853147,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "Usenet#0/tcp",
+  "protocol": "Usenet",
+  "transport": "tcp",
+  "extent": 11,
+  "diagnostic": {
+   "IUnif": 88,
+   "IRobust": 82.66691349860861,
+   "IReset64": 82.66691349860861,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 197,
+  "set": "frame"
+ },
+ {
+  "id": "Usenet#1/tcp",
+  "protocol": "Usenet",
+  "transport": "tcp",
+  "extent": 12,
+  "diagnostic": {
+   "IUnif": 96,
+   "IRobust": 96,
+   "IReset64": 96,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 197,
+  "set": "frame"
+ },
+ {
+  "id": "WSD#0/udp",
+  "protocol": "WSD",
+  "transport": "udp",
+  "extent": 282,
+  "diagnostic": {
+   "IUnif": 47.994375450806125,
+   "IRobust": 47.72517920514407,
+   "IReset64": 47.72517920514407,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 170,
+  "set": "frame"
+ },
+ {
+  "id": "Zabbix#0/tcp",
+  "protocol": "Zabbix",
+  "transport": "tcp",
+  "extent": 5,
+  "diagnostic": {
+   "IUnif": 40,
+   "IRobust": 40,
+   "IReset64": 40,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 196,
+  "set": "frame"
+ },
+ {
+  "id": "collectd#0/udp",
+  "protocol": "collectd",
+  "transport": "udp",
+  "extent": 4,
+  "diagnostic": {
+   "IUnif": 18.91519161219564,
+   "IRobust": 3.7308448012792983,
+   "IReset64": 3.7308448012792983,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 169,
+  "set": "frame"
+ },
+ {
+  "id": "DHCP#0/udp",
+  "protocol": "DHCP",
+  "transport": "udp",
+  "extent": 240,
+  "diagnostic": {
+   "IUnif": 47,
+   "IRobust": 35.73567185160539,
+   "IReset64": 35.78555442015565,
+   "NullConservatismLoss": 0.04988256855025952,
+   "HighAtoms": 1
+  },
+  "s_units": 171,
+  "set": "deep"
+ },
+ {
+  "id": "DNSSEC-EDNS#0/udp",
+  "protocol": "DNSSEC-EDNS",
+  "transport": "udp",
+  "extent": 0,
+  "diagnostic": {
+   "IUnif": 16,
+   "IRobust": 16,
+   "IReset64": 16,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 0
+  },
+  "s_units": 156,
+  "set": "deep"
+ },
+ {
+  "id": "SMB2#0/tcp",
+  "protocol": "SMB2",
+  "transport": "tcp",
+  "extent": 70,
+  "diagnostic": {
+   "IUnif": 72,
+   "IRobust": 40.42020681995223,
+   "IReset64": 40.42020681995223,
+   "NullConservatismLoss": 0,
+   "HighAtoms": 1
+  },
+  "s_units": 196,
+  "set": "deep"
+ }
+]

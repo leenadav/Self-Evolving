@@ -350,3 +350,10 @@ Tests that pass before any number is shown: cap-edge and meter exhaustion; trunc
 emission index (chunked, with and without End, tap on versus off: identical events and revisions on 153 flows); decrypted-golden replay (identical); cmatch truncation, from-end, endian, caps and index-equals-naive on 200 random sets;
 specc refusals; segmentation invariance of every experimental verdict (whole, 1, 7, random split). Whole Go suite: 47 packages pass with the tap off; the 44 packages under `internal/` pass with `PD_EXP_TAP=1` (the switch only affects the engine package's tests).
 Flag-off overhead: identical allocations per operation (4945) against the pinned base; time per operation is inside the machine noise (six interleaved runs each, medians 1.35 ms pinned and 1.26 ms clone, spread about 20%), so no overhead is resolvable here and none is claimed.
+
+## 17. v2 build: status fix, A-ANCH, ALL variants, dev evidence
+
+Build `variants/build/expvariant-linux-amd64-v2` (manifest `FREEZE_MANIFEST_v2.json`, clone commit 53cd65e). It
+fixes the stale TCP `Auth.Status` and the unarmed end paths found while reading the oracle run (v1 B-T2/B-T4/D
+TCP eligibility affected; H3 not re-run, falsifier to decide), and adds A-ANCH, C-ALL/D-ALL/NEG-ALL, `bench` and
+`diag`. Dev results, G4 tests and the deep-offset table: `research/results/dev_oracle_v2/RESULTS.md`.
