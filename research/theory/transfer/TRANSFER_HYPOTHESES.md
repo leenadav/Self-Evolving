@@ -139,8 +139,7 @@ Gate. The pre-registered limit applies to the Clopper-Pearson upper bound on a n
 fixtures, length-prefixed decoys, the falsifier's look-alikes). The uniform-null certificate is not evidence about structured benign traffic.
 
 ### H-X-10 (revision 2): confirmatory
-See registry margins. If A2 ties A1, the track's conclusion is that better priors suffice and accumulation machinery adds nothing at this scale. A2's author and LLM use are declared
-(`RESPONSE_TO_CHALLENGE.md`). A2+ is reporting only.
+See registry margins. If A2 ties A1, the track's conclusion is that better priors suffice and accumulation machinery adds nothing at this scale. A2 is A2-agent, authored by a fresh independent agent and labelled independently agent-authored, not human-authored (DESIGN 2.1); a later A2-human is a separate arm. A2+ is reporting only.
 
 ### H-X-12 Non-regression on earlier sources (new, FX-22)
 After each source is added, rerun frozen recall and uniform-null-certified FP on every earlier source; reject (roll back) a KB update that regresses any of them beyond its tolerance;

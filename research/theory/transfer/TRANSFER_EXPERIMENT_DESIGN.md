@@ -13,20 +13,27 @@ false positives and without regressing earlier sources, versus a scratch learner
 |---|---|---|---|---|
 | A0 scratch | empty (base B only), searched uniformly **and** frequency-ordered (both reported) | Comparator | no | learner code by Claude |
 | A1 accumulated | codebook learned from sources S (greedy MDL library learning, THEORY 2.1) | The hypothesis | no | algorithmic |
-| A2 authored | hand-written idiom codebook from a frozen list of published idioms, hashed and committed **before any target exists**, no target specs in the author's context | **Confirmatory comparator for A1** (FX-11) | no | LLM-drafted unless a human writes or audits it (PI to decide; human recommended) |
-| A2+ | A2 plus learned deltas | Reporting only | no | algorithmic |
+| A2-agent | hand-built idiom codebook (primitive library) and hand-built detector baselines, authored by a **fresh, independent agent** (see section 2.1); hashed and committed **before any target exists** | **Confirmatory comparator for A1** (FX-11) | no | **Independently agent-authored. Not a human-authored baseline.** A genuine human-authored baseline (A2-human) may be added later and is not substituted by this one |
+| A2+ | A2-agent plus learned deltas | Reporting only | no | algorithmic |
 | A3 shuffled | A1 with primitive parameter semantics permuted | Generic-prior control | no | algorithmic |
 | A4 random | random codebook of matched size, mixed with B | Chance-level KB | no | algorithmic |
 | A5 retrieval | **best-of-k** nearest source models with an edit budget equal to A1's search budget | Abstraction vs memorisation (H-X-03) | no | algorithmic |
 | A6 pooled data | source samples as extra context, no primitives | Is it just more data | no | algorithmic |
 | A7 content prior | byte-value and small-integer priors only, no composite primitives | Separates the content channel (FX-16, H-X-13) | no | algorithmic |
 
-A3, A4 must not beat A1. All arms are mixtures with B (A-X-02), so a flag bit bounds code-length negative transfer. **No arm calls an LLM at run time.**
+A3, A4 must not beat A1. Wherever "A2" appears below it means A2-agent. All arms are mixtures with B (A-X-02), so a flag bit bounds code-length negative transfer. **No arm calls an LLM at run time.**
+
+### 2.1 Construction of A2-agent (Lee, 2026-11-28)
+- Authored by a **fresh agent in a separate session**, with no access to: the learner's implementation or harness, this track's theoretical conclusions, hypotheses, priors, thresholds or results, the falsifier's material, or any held-out data. It receives only the base
+  vocabulary and representation interface it must emit (MF section 3 and the signature DSL limits), the arm's output format, and published, protocol-agnostic idiom literature; it does **not** read the engine's parsers (that would be arm S5, not A2).
+- Output: a primitive library plus hand-built detector baselines, with a log of sources consulted, hashed and committed before any target exists. Labelled everywhere "independently agent-authored", never "human" or "hand-written by a human".
+- Residual correlation with the other LLM-authored components (learner, generators) is not removed by independence of the session; it is reported (L-X-11). A human-authored baseline, when added, is a separate arm (A2-human) and is not retrofitted into the freeze.
 
 ## 3. Sources, clusters, curriculum
-- **Sources are engine families only**: the binary families with >= 10 distinct messages measured in `research/experiments/transfer/RESULT_STRUCTURE_SHARE.md`
-  (giop, kerberos, ldap, modbus, onc-rpc, opcua, postgresql, rdp, smb1, smb2, socks5), unless the falsifier adds more by an independent route.
-  **No source is ever drawn from a target generator and no synthetic source pool is used** (FX-13). Consequence: m <= 8 after leaving out the target and its lineage.
+- **Sources (revision 3, amended 2026-11-28 per Lee, see DESIGN_FREEZE amendments):** (i) the binary engine families with >= 10 distinct messages measured in `RESULT_STRUCTURE_SHARE.md` (giop, kerberos, ldap, modbus, onc-rpc, opcua, postgresql, rdp, smb1, smb2, socks5);
+  (ii) **real client and server software in an isolated loopback environment** and (iii) **public sample captures** (Wireshark's library and similar), under the rules and checks of `SOURCE_POOL_PLAN`/`SOURCE_POOL_PROPOSAL.md`. Independently generated real traffic is preferred to synthetic fixtures.
+  **No source is ever drawn from a target generator and no synthetic source pool is used** (FX-13). With engine families only, m <= 8 after leaving out the target and its lineage; real sources are expected to lift this and the cluster count, once the falsifier has extended the cluster map.
+- **Strict separation** between training and held-out of protocol families and lineage clusters, implementations (product and version), capture sessions and evaluation sources; the falsifier has exclusive control of held-out data; duplicate and leakage checks across all datasets run before KB entry (`SOURCE_POOL_PROPOSAL.md`). Captures are untrusted input.
 - **Clusters and lineage** are committed by the Falsifier *before* the KB is built: at least BER/ASN.1 (ldap, kerberos), SMB (smb1, smb2), and RPC/IDL encodings
   (onc-rpc, giop), plus the falsifier's additions. Hold out the target's whole lineage cluster. Expect about 7-8 independent clusters, which caps power (L-X-04).
 - Draws: m in {0, 1, 2, 4, 8}, R = 10 draws and R orderings per m; strata: mixed (>= 3 clusters), same-cluster only, other-cluster only.

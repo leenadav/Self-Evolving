@@ -1,5 +1,7 @@
 # DESIGN FREEZE: transfer track experiment (Sonnet 1, 2026-11-28)
 
+**Status:** frozen by the Theorist; the falsifier's confirmation that R1-R4 are applied as intended is **still awaited** (the falsifier accepted revision 2 conditionally on them; I applied them and have not been told they pass). Effective only on that confirmation.
+
 **Frozen** is the content of `TRANSFER_EXPERIMENT_DESIGN.md` (revision 3), `TRANSFER_HYPOTHESES.md` (registry, revision 2 cards, P-S0-01) and `RESPONSE_TO_CHALLENGE.md` at the commit that adds this file
 (the commit hash is reported in the PR thread; this file cannot contain its own hash). The falsifier accepted revision 2 conditionally on R1-R4 (`research/falsification/transfer/RESPONSE_REVIEW.md`); all four are applied.
 
@@ -11,13 +13,14 @@ difference reported); thresholds as floors 0.10 and 0.05 with the A3/A4 calibrat
 ## Not frozen, because they need an external input (the design does not proceed past these)
 | Item | Owner | Status |
 |---|---|---|
-| A2 author (human recommended; stand-in label until then) | Lee | open |
+| A2 author | A fresh independent agent (Lee, 2026-11-28); labelled independently agent-authored, not human-authored; a human-authored A2-human may be added later | assigned; not yet built |
 | Lineage and cluster map, committed before the KB is built | Falsifier | open |
 | Sealed target commitments: v1 `e752164907388f093b6dfa01441bdcd3d8a14e6ebbada9f44c99a76d033f4adf`, v2 `e1b8ce141725a7ea98764969d152552efd6a608700e9f39dc645e7fe7b84acc2` (as reported by the falsifier; unverifiable from this repository) | Falsifier | committed; durable private location for the reveal is Lee's decision |
 | Tier 2 targets (outside sources and their clusters) | Falsifier, approved by Lee | approved; targets not yet chosen |
-| Loopback daemons as **sources** (`SOURCE_POOL_PROPOSAL.md`, S2) | Lee | **pending confirmation** |
+| Loopback software (S2) and public captures (S4) as **sources** (`SOURCE_POOL_PROPOSAL.md`) | Lee | **approved** with separation, provenance and leakage checks; cluster map must be extended first |
 | A3/A4 threshold calibration on dev protocols | Engineer, after the harness exists | by rule, value not yet known |
 | Approval to build the learner and harness | PI | not requested; **nothing has been implemented** |
 
 ## Amendments
-After this point a change needs a dated amendment below with its reason, the version it applies to and who approved it. No silent edits to thresholds, metric, grid or exclusions. Amendments: none.
+After this point a change needs a dated amendment below with its reason, the version it applies to and who approved it. No silent edits to thresholds, metric, grid or exclusions. Amendments:
+1. 2026-11-28, Lee (via the coordinator): (a) A2 is authored by a fresh independent agent with no access to the learner, the theory's conclusions or held-out data, and labelled independently agent-authored, not human-authored (design 2.1); results previously labelled "agent stand-in" use this label. (b) Real client and server software in an isolated loopback environment and public sample captures are approved as training sources (design section 3, SOURCE_POOL_PROPOSAL.md), with strict separation of families, implementations, capture sessions and evaluation sources, the falsifier's exclusive control of held-out data, duplicate and leakage checks, and captures treated as untrusted input. Does not change the metric, thresholds, gates or statistics; those frozen items apply unchanged to the larger source pool.
