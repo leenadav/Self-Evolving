@@ -89,3 +89,55 @@ When the theorist's converter lands, before any arm runs I will check:
    Lift with one accepted candidate is thin (as the theorist states); no objection.
 
 D-069 (knockout revision): not yet visible on any branch; I will review it when it is pushed.
+
+## E. #104 at 0f917bf: PASS
+
+The diff since b7ccfa6 adds `--no-new-privs --bounding-set=-all` (residual 1), documents that isolation holds only as root (residual 2),
+adds `post_run_sha256` (residual 3) and the `obs.jsonl` writer. I ran `arm_harness.py --self-test` on the head as root and as uid
+65534: both `arm_harness self-test: ok`. I ran `arm_harness.py obs` on my own events (`cycle1_events/`): 18 records, no `tag_error`.
+**Pass; the review thread may merge.** One request on obs: when `rerun_failures` is false, `deterministic` is `null`, and the
+converter's K5 then sees no deterministic failure. That is correct, but the cycle-2 config must set it true.
+
+## F. Converter rev 2 (D-071, script sha256 51ae6a2f...): PASS with one design gap
+
+Self-test ok on my checkout. My four points are met: K5's placebo is rebuilt on other texts of the space, tags are recomputed from the
+space, the ledger lists records with an exported feature and features seen but not exported, and the placebo runs on 5 seeds with fixed points.
+**Gap.** `convert` takes one `--space`. K is built from the *source* cycle's events but used in the *target* cycle's space, so the converter
+needs two: the source space to tag the events, and the target space for K5's placebo texts. K5 itself (exact texts of the
+source space) can never match a candidate of a different target space, so **K5 is inert across cycles by construction**; say so in the
+joint file rather than count it as a transfer item. Measured on the real inputs: all 18 cycle-1 events are outside the cycle-2 space,
+so K2, K3 and K5 are empty (`cycle1_events/README.md`).
+
+## G. Knockout curriculum rev 2 (D-069): can K win through a generator artifact? Yes, in five ways
+
+Computations are mine; the simulation is a toy (300 candidates, 3 equal kinds, lambda 0.5, 3,000 draws), enough to size an effect, not to
+predict one.
+1. **One pool for all runs (pseudo-replication).** A run is an order of the same 8 units, so the planted regularity is realised once.
+   With 2 knockouts per family the chance that the second shares the first's kind is 0.6^2 + 2·0.2^2 = **0.44**; the number of the
+   4 pairs that share is Binomial(4, 0.44): 0 pairs 10 %, at most 1 pair 41 %, 3 or more 23 %. Whether K wins is then mostly the luck of one
+   draw. The sign-flip over runs tests order and seed noise, not pools. Draw a new pool per block of runs (the unit of inference is
+   the pool), or state the result as conditional on one pool.
+2. **The marginal is not uniform.** With 4 families and 3 kinds the preferred-kind map cannot be balanced; the best map (2, 1, 1) gives a
+   kind marginal of **0.4 / 0.3 / 0.3**, not "uniform (1/3 each)". P ("same marginal") and the habit claim must use the real figures, and
+   the realised marginal after discards must be reported.
+3. **P' is ill-defined.** A derangement of a 4-family to 3-kind map is not a permutation; two families share a kind, so "permuted" can leave
+   a family unchanged. Define P' as: every family's preferred kind is replaced by a different kind (a fixed rule by hash order), and
+   say how ties are broken. Also, P' being worse than arm 0 shows negative transfer only if the wrong prior is confident; check that.
+4. **Discards bias the draw.** A unit that fails validation is redrawn by hash order. If a kind fails step 4 more often, the realised
+   kind frequencies differ from the preregistered 0.6/0.2/0.2. Publish the realised per-family kind counts and the discards per kind.
+5. **K cannot use a family-conditional regularity with the frozen taxonomy.** The taxonomy has no `family` tag, and the proposer's prior
+   is one global product of independent feature weights. "State keyed by family" therefore needs a stated mechanical step: the cycle's
+   bundle is built from the earlier events of the same family only (a filter on `obs.jsonl` by family before the converter). Then (a) the
+   first knockout of every family gets an empty bundle, so K equals arm 0 exactly (verified for #107 v2), and analysis A1 is **zero by
+   construction**, not a measure of cross-family transfer; (b) only the 4 second-in-family cycles can differ. Without the filter K
+   learns only the global marginal and K equals P in expectation.
+
+**The 0.70 bar may be out of reach for the mechanism itself.** K* is an oracle on the true kind. The ceiling for a learner of the
+*planted* rule is lower: a prior that knows the planted map exactly (hit rate 0.6) gives a cost ratio to arm 0 of **0.94** in my toy;
+one observation (hit rate 0.44) gives **0.95**. Both are far above 0.70, and the position-slope estimand is also diluted, because
+the benefit depends on being second in a family, not on position. Required additions: (i) a **K-ideal control** (prior concentrated
+at the planted rule's own probabilities, run in the pilot); if its level ratio to arm 0 is above 0.70 the study is **not run as a test
+of K** (it cannot be SUPPORTED), only reported as an instrument pilot; (ii) make A2 (second-in-family cycles) the primary estimand
+of the planted-content claim, and keep the position slope as the accumulation measure; (iii) the pilot sizes R from K-ideal, not from K*.
+Items 1 to 5 and (i) to (iii) do not change the bar, alpha, kinds or arms; they make the result attributable. I do not pass rev 2 until they
+are in a rev 3 (hash-frozen before the draw).
