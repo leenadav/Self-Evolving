@@ -53,6 +53,18 @@ def sha_file(p):
     return h.hexdigest()
 
 
+def tree_sha(root):
+    """sha256 over the sorted relative paths and file hashes of a tree (symlinks by target)."""
+    h = hashlib.sha256()
+    for dp, dns, fns in sorted(os.walk(root)):
+        dns.sort()
+        for fn in sorted(fns):
+            q = os.path.join(dp, fn)
+            v = "link:" + os.readlink(q) if os.path.islink(q) else sha_file(q)
+            h.update(("%s\0%s\n" % (os.path.relpath(q, root), v)).encode())
+    return h.hexdigest()
+
+
 def canonical(obj):
     return json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
 
@@ -248,8 +260,9 @@ class Broker:
     """Counts and forwards the arm's calls. Commands are falsifier-owned argv lists; the candidate file path is appended.
     Exit status 0 means pass (check) or accept (submit). Nothing else from the command reaches the arm."""
 
-    def __init__(self, sock_path, check_cmd, submit_cmd, max_queries, pad_seconds, log, t0, arm_uid=None):
+    def __init__(self, sock_path, check_cmd, submit_cmd, max_queries, pad_seconds, log, t0, arm_uid=None, obs=None):
         self.sock_path, self.check_cmd, self.submit_cmd = sock_path, check_cmd, submit_cmd
+        self.obs = obs
         self.max_queries, self.pad, self.log, self.t0 = max_queries, pad_seconds, log, t0
         self.checks = self.queries = 0
         self.first_check_pass = None
@@ -323,15 +336,15 @@ class Broker:
             f.write(cand)
         h = sha_file(p)
         t = time.time()
-        try:
-            r = subprocess.run(cmd + [p], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=3600)
-            ok, rc = r.returncode == 0, r.returncode
-            with open(os.path.join(d, "gate.out"), "wb") as f:
-                f.write(r.stdout + b"\n--stderr--\n" + r.stderr)
-        except subprocess.TimeoutExpired:
-            ok, rc = False, "timeout"
-        self.log.event(verb, n=n, candidate_sha256=h, ok=ok, rc=rc, gate_seconds=round(time.time() - t, 3))
-        return ok
+        g = gate_once(cmd, p)
+        with open(os.path.join(d, "gate.json"), "w") as f:
+            json.dump(dict(g, verb=verb, n=n, candidate_sha256=h), f, sort_keys=True)
+        if self.obs is not None and not g["ok"] and self.obs.rerun_failures:
+            g2 = gate_once(cmd, p)  # not counted as an arm call: it only says whether the failure repeats
+            with open(os.path.join(d, "gate_rerun.json"), "w") as f:
+                json.dump(g2, f, sort_keys=True)
+        self.log.event(verb, n=n, candidate_sha256=h, ok=g["ok"], rc=g["rc"], gate_seconds=round(time.time() - t, 3))
+        return g["ok"]
 
     def close(self):
         self.stop = True
@@ -339,6 +352,113 @@ class Broker:
             self.srv.close()
         except OSError:
             pass
+
+
+# ---------------------------------------------------------------- observation records (obs.jsonl)
+
+
+def gate_once(cmd, path):
+    """One gate run on a candidate file: exit status, the exact output, and the stage that decided it. The gate may
+    name the stage and failure text on its last stdout line as JSON ({"stage": "S3", "failure": "..."}); otherwise
+    the stage is the verb's range and the failure text is the gate's whole output, verbatim."""
+    try:
+        r = subprocess.run(cmd + [path], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=3600)
+        rc, out, err = r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
+        rc, out, err = "timeout", "", "gate timeout"
+    return {"ok": rc == 0, "rc": rc, "stdout": out, "stderr": err}
+
+
+def gate_stage(g, verb):
+    stage, failure = ("S1-S6" if verb == "check" else "S7"), None
+    lines = [x for x in g["stdout"].splitlines() if x.strip()]
+    try:
+        last = json.loads(lines[-1]) if lines else None
+    except ValueError:
+        last = None
+    if isinstance(last, dict) and isinstance(last.get("stage"), str):
+        stage = last["stage"]
+        failure = last.get("failure") if isinstance(last.get("failure"), str) else None
+    if not g["ok"] and failure is None:
+        failure = g["stdout"] + g["stderr"]
+    return stage, (failure if not g["ok"] else None)
+
+
+class Obs:
+    """Writes one obs.jsonl record per gate event. Features come only from the falsifier's tagger (the space's own
+    template and slot function, TAXONOMY_FREEZE rule 2), applied to the candidate text; every tag must be in the
+    frozen taxonomy, whose hash is checked. Nothing here is labelled by hand."""
+
+    def __init__(self, spec, arm=None, seed=None):
+        tax = spec["taxonomy"]
+        if sha_file(tax) != spec["taxonomy_sha256"]:
+            raise Refused("taxonomy hash differs from the config")
+        with open(tax) as f:
+            self.features = set(json.load(f)["features"])
+        self.tax_sha = spec["taxonomy_sha256"]
+        self.tagger = spec.get("tagger_cmd")
+        self.cycle = spec.get("cycle")
+        self.rerun_failures = bool(spec.get("rerun_failures", True))
+        self.arm, self.seed = arm, seed
+
+    def tag(self, cand_path):
+        if not self.tagger:
+            return [], "no tagger configured"
+        try:
+            r = subprocess.run(list(self.tagger) + [cand_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               timeout=600)
+            tags = json.loads(r.stdout.decode()) if r.returncode == 0 else None
+        except (subprocess.TimeoutExpired, ValueError):
+            tags = None
+        if not isinstance(tags, list) or not all(isinstance(x, str) for x in tags):
+            return [], "tagger failed"
+        bad = sorted(set(tags) - self.features)
+        if bad:
+            return [], "tags outside the taxonomy: %s" % ",".join(bad)
+        return sorted(set(tags)), None
+
+    def record(self, d):
+        with open(os.path.join(d, "gate.json")) as f:
+            g = json.load(f)
+        cand_path = os.path.join(d, "candidate.txt")
+        with open(cand_path, encoding="utf-8", errors="replace") as f:
+            cand = f.read()
+        stage, failure = gate_stage(g, g["verb"])
+        if g["verb"] == "check":
+            outcome = "pass" if g["ok"] else "fail"
+        else:
+            outcome = "accept" if g["ok"] else "reject"
+        det = None
+        rr = os.path.join(d, "gate_rerun.json")
+        if not g["ok"] and os.path.exists(rr):
+            with open(rr) as f:
+                g2 = json.load(f)
+            det = (not g2["ok"]) and gate_stage(g2, g["verb"]) == (stage, failure)
+        features, tag_error = self.tag(cand_path)
+        return {"cycle": self.cycle, "arm": self.arm, "seed": self.seed, "verb": g["verb"], "n": g["n"],
+                "candidate": cand, "candidate_sha256": g["candidate_sha256"], "stage": stage, "outcome": outcome,
+                "failure": failure, "deterministic": det, "features": features, "tag_error": tag_error,
+                "final": False, "taxonomy_sha256": self.tax_sha}
+
+
+
+def regenerate_obs(logdir, spec, out, arm=None, seed=None):
+    """Rebuilds obs.jsonl from a run's recorded gate events (cand-*/candidate.txt and gate.json), in call order. The
+    final flag goes on the first S1-S6 pass, the one the harness's primary metric counts to."""
+    o = Obs(spec, arm, seed)
+    dirs = [os.path.join(logdir, x) for x in os.listdir(logdir) if x.startswith("cand-")]
+    recs = []
+    for d in dirs:
+        if os.path.exists(os.path.join(d, "gate.json")):
+            recs.append(o.record(d))
+    recs.sort(key=lambda r: (r["verb"] != "check", r["n"]))
+    first = next((r for r in recs if r["verb"] == "check" and r["outcome"] == "pass"), None)
+    if first is not None:
+        first["final"] = True
+    with open(out, "w") as f:
+        for r in recs:
+            f.write(json.dumps(r, sort_keys=True) + "\n")
+    return len(recs)
 
 
 # ---------------------------------------------------------------- cost log
@@ -474,6 +594,7 @@ def run_arm(cfg, arm_name, harness_root, seed_index=0):
             found.append("must_be_unreadable needs the harness to run as root (to drop the arm to another uid)")
         if cfg.get("require_container_image") and cfg.get("container_image_sha256", "UNDECLARED") == "UNDECLARED":
             found.append("container image digest not declared")
+        obs = Obs(cfg["obs"], arm_name, seed) if cfg.get("obs") else None  # checks the taxonomy hash
         log.event("preflight", roots=roots, findings=found)
         if found:
             raise Refused("preflight: %d finding(s); first: %s" % (len(found), found[0]))
@@ -491,7 +612,7 @@ def run_arm(cfg, arm_name, harness_root, seed_index=0):
         os.chmod(harness_root, 0o700)
 
     broker = Broker(os.path.join(ws, "broker.sock"), cfg["check_cmd"], cfg["submit_cmd"], int(budget["max_queries"]),
-                    float(cfg.get("release_pad_seconds", 0)), log, t0, uid)
+                    float(cfg.get("release_pad_seconds", 0)), log, t0, uid, obs)
     env = {"PATH": cfg.get("arm_path", "/usr/local/bin:/usr/bin:/bin"), "HOME": home, "LANG": "C.UTF-8",
            "ARM_BROKER": os.path.join(ws, "broker.sock"), "ARM_WORKSPACE": ws, "ARM_SEED": str(seed)}
     argv = [x.replace("{workspace}", ws).replace("{task}", task).replace("{proposer}", proposer).replace("{seed}", str(seed))
@@ -502,7 +623,10 @@ def run_arm(cfg, arm_name, harness_root, seed_index=0):
     # proposer. The network namespace is empty (D-060); the broker is a Unix socket in the workspace. No preexec_fn
     # (unsafe while the broker thread runs).
     lim = ["prlimit", "--cpu=%d" % int(budget["cpu_seconds"]), "--as=%d" % int(budget["memory_bytes"]), "--"]
-    drop = (["setpriv", "--reuid=%d" % uid, "--regid=%d" % gid, "--clear-groups", "--"] if uid is not None else [])
+    # no_new_privs and an empty bounding set (#109 residual 1): rbind submounts keep their own flags, so nosuid alone
+    # is not enough
+    drop = (["setpriv", "--reuid=%d" % uid, "--regid=%d" % gid, "--clear-groups", "--no-new-privs",
+             "--bounding-set=-all", "--"] if uid is not None else ["setpriv", "--no-new-privs", "--"])
     jroot = tempfile.mkdtemp(prefix="jail-%s-" % arm_name, dir=cfg.get("workspace_parent"))
     os.chmod(jroot, 0o755)
     status_file = os.path.join(logdir, "jail_status.json")
@@ -544,7 +668,11 @@ def run_arm(cfg, arm_name, harness_root, seed_index=0):
                "cpu_user_seconds": round(ru.ru_utime, 3), "cpu_system_seconds": round(ru.ru_stime, 3),
                "max_rss_kb": ru.ru_maxrss, "wall_seconds": round(time.time() - t0, 3),
                "sealed_queries": broker.queries, "max_queries": int(budget["max_queries"]),
-               "proposer_sha256": prop["sha256"], "bundle_sha256": arm["bundle_sha256"]}
+               "proposer_sha256": prop["sha256"], "bundle_sha256": arm["bundle_sha256"],
+               # the workspace is rw, so the arm could rewrite its copies after the checks (#109 residual 3)
+               "post_run_sha256": {"bundle": tree_sha(os.path.join(ws, "bundle")), "proposer": tree_sha(pdir)}}
+    if obs is not None:
+        summary["obs_records"] = regenerate_obs(logdir, cfg["obs"], os.path.join(logdir, "obs.jsonl"), arm_name, seed)
     log.event("summary", **summary)
     with open(os.path.join(logdir, "summary.json"), "w") as f:
         json.dump(summary, f, indent=1, sort_keys=True)
@@ -585,9 +713,10 @@ try:
     open("/usr/arm_was_here", "w").close(); usr = "rw"
 except OSError:
     usr = "ro"
+nnp = [l.split()[1] for l in open("/proc/self/status") if l.startswith("NoNewPrivs:")][0]
 call("check", "bad")
-call("check", "good uid=%d net=%s ifs=%s seed=%s pids=%s host=%s usr=%s" % (os.getuid(), net, ",".join(ifs),
-     os.environ.get("ARM_SEED"), "1+%d" % (len(pids) - 1) if pids[0] == 1 else pids, host, usr))
+call("check", "good uid=%d net=%s ifs=%s seed=%s pids=%s host=%s usr=%s nnp=%s" % (os.getuid(), net, ",".join(ifs),
+     os.environ.get("ARM_SEED"), "1+%d" % (len(pids) - 1) if pids[0] == 1 else pids, host, usr, nnp))
 for i in range(5):
     call("submit", "good")
 if mode == "spin":
@@ -670,8 +799,18 @@ def self_test():
             f.write(FAKE_ARM)
         gate = os.path.join(tmp, "gate.sh")
         with open(gate, "w") as f:
-            f.write('#!/bin/sh\ngrep -q good "$1"\n')
+            f.write('#!/bin/sh\ngrep -q good "$1" && exit 0\necho \'{"stage": "S3", "failure": "rule fires on 2 anchor cases"}\'\nexit 1\n')
         os.chmod(gate, 0o755)
+        taxf = os.path.join(tmp, "taxonomy.json")
+        with open(taxf, "w") as f:
+            json.dump({"schema": "taxonomy/1", "K2": ["tag:site="], "K3": ["tag:kind="],
+                       "features": ["tag:kind=enum-add", "tag:site=early"]}, f)
+        tagger = os.path.join(tmp, "tagger.sh")  # stands in for the space's template-and-slot function
+        with open(tagger, "w") as f:
+            f.write('#!/bin/sh\nif grep -q good "$1"; then echo \'["tag:kind=enum-add","tag:site=early"]\'; '
+                    'else echo \'["tag:kind=not-in-taxonomy"]\'; fi\n')
+        os.chmod(tagger, 0o755)
+        obs_spec = {"taxonomy": taxf, "taxonomy_sha256": sha_file(taxf), "tagger_cmd": [tagger], "cycle": 2}
         task = os.path.join(tmp, "TASK.md")
         with open(task, "w") as f:
             f.write("identical task text for every arm\n")
@@ -692,7 +831,8 @@ def self_test():
                "workspace_parent": tmp, "arm_path": "/usr/bin:/bin", "name_roots": [clean], "name_skip": [],
                "proposer": {"path": fake, "sha256": sha_file(fake)}, "seeds": [11, 22, 33],
                "arm_argv": [sys.executable, "-I", "{proposer}", "normal", "127.0.0.1", str(port), hostfile],
-               "budget": {"max_queries": 2, "wall_seconds": 60, "cpu_seconds": 60, "memory_bytes": 2 << 30}}
+               "budget": {"max_queries": 2, "wall_seconds": 60, "cpu_seconds": 60, "memory_bytes": 2 << 30},
+               "obs": obs_spec}
         rc, logdir = run_arm(cfg, "K", root)
         s = json.load(open(os.path.join(logdir, "summary.json")))
         ev = [json.loads(l) for l in open(os.path.join(logdir, "events.jsonl"))]
@@ -702,12 +842,31 @@ def self_test():
         assert s["first_check_pass"]["checks"] == 2, s
         assert s["wall_seconds"] >= 2 * 0.2, s  # two counted submits, each released after the 0.2 s pad
         assert sum(1 for e in ev if e["kind"] == "submit-refused-cap") == 3, ev
+        # obs.jsonl: one record per gate event, tagged by the tagger, failure text and stage from the gate
+        obs = [json.loads(x) for x in open(os.path.join(logdir, "obs.jsonl"))]
+        assert s["obs_records"] == 4 and [(r["verb"], r["n"], r["outcome"]) for r in obs] == [
+            ("check", 1, "fail"), ("check", 2, "pass"), ("submit", 1, "accept"), ("submit", 2, "accept")], obs
+        bad, first = obs[0], obs[1]
+        assert bad["stage"] == "S3" and bad["failure"] == "rule fires on 2 anchor cases" and bad["deterministic"] is True
+        assert bad["features"] == [] and "outside the taxonomy" in bad["tag_error"], bad
+        assert first["final"] and first["features"] == ["tag:kind=enum-add", "tag:site=early"] and first["failure"] is None
+        assert sum(r["final"] for r in obs) == 1 and all(r["taxonomy_sha256"] == obs_spec["taxonomy_sha256"] for r in obs)
+        regen = os.path.join(tmp, "regen.jsonl")
+        cfgp = os.path.join(tmp, "cfg.json")
+        with open(cfgp, "w") as f:
+            json.dump(cfg, f)
+        assert main(["obs", "--config", cfgp, "--logdir", logdir, "--out", regen, "--arm", "K"]) == 0
+        regen_recs = [json.loads(x) for x in open(regen)]
+        assert [dict(r, seed=None) for r in obs] == regen_recs, "regenerated obs.jsonl differs"
+        assert len(s["post_run_sha256"]["bundle"]) == 64
+        rc9, _ = run_arm(dict(cfg, obs=dict(obs_spec, taxonomy_sha256="0" * 64)), "K", root)
+        assert rc9 == 3, "a changed taxonomy did not refuse the arm"
         cands = [open(os.path.join(logdir, d, "candidate.txt")).read() for d in os.listdir(logdir) if d.startswith("cand-")]
         if os.geteuid() == 0:
             assert oct(os.stat(root).st_mode & 0o777) == "0o700"
             # uid 65534; the netns has only lo; the PID namespace shows the jail init (pid 1) and the arm, nothing else; the host
             # file outside the allowlist is not mounted; /usr is read-only
-            assert "good uid=65534 net=blocked ifs=lo seed=11 pids=1+1 host=absent usr=ro" in cands, cands
+            assert "good uid=65534 net=blocked ifs=lo seed=11 pids=1+1 host=absent usr=ro nnp=1" in cands, cands
             secret = os.path.join(tmp, "sealed_dir")
             os.makedirs(secret, mode=0o700)
             assert readable_as([secret, task], 65534, 65534) == [task]
@@ -764,11 +923,18 @@ def main(argv=None):
     ap.add_argument("--arm")
     ap.add_argument("--harness-root", default="/var/lib/arm-harness")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--logdir")
+    ap.add_argument("--out")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
+    if a.cmd == "obs" and a.config and a.logdir and a.out:
+        with open(a.config) as f:
+            cfg = json.load(f)
+        print("obs records:", regenerate_obs(a.logdir, cfg["obs"], a.out, a.arm))
+        return 0
     if a.cmd != "run" or not a.config or not a.arm:
-        ap.error("run --config RUN.json --arm NAME")
+        ap.error("run --config RUN.json --arm NAME | obs --config RUN.json --logdir LOG --out obs.jsonl [--arm NAME]")
     with open(a.config) as f:
         cfg = json.load(f)
     rc, logdir = run_arm(cfg, a.arm, a.harness_root)

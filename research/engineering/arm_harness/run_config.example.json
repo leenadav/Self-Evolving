@@ -100,5 +100,14 @@
   "{task}",
   "--seed",
   "{seed}"
- ]
+ ],
+ "obs": {
+  "taxonomy": "/harness/taxonomy/taxonomy.json",
+  "taxonomy_sha256": "c47380ba6149931961089fd01eeb0662d8c21e7ffbccedab4a207cd637d04138",
+  "tagger_cmd": [
+   "FALSIFIER-SUPPLIES: the proposer-space/1 template-and-slot tagger; candidate path appended; prints a JSON list of tags"
+  ],
+  "cycle": 2,
+  "rerun_failures": true
+ }
 }

@@ -107,3 +107,45 @@ The chain is now `unshare --mount --net --pid --fork --kill-child`, then the jai
 - `usr=ro`: `/usr` cannot be written.
 
 The earlier checks all still pass. Result: `arm_harness self-test: ok`, both as root and as uid 65534 without root.
+
+## Falsifier's pass (#109), and obs.jsonl
+
+The falsifier passed #104 at b7ccfa6 once residual 1 is applied. All three residuals are handled:
+
+1. **`no_new_privs`.** `setpriv` now also gets `--no-new-privs --bounding-set=-all`. The self-test's fake arm reads `NoNewPrivs: 1` from `/proc/self/status`.
+2. **Non-root mode.** In this mode the arm is root of a user namespace and could escape the chroot. **The isolation claims hold only when the harness runs as root.** The non-root mode is for development, and the arm runs there with `no_new_privs` only.
+3. **Post-run hashes.** The summary now carries `post_run_sha256` for the arm's `bundle/` and `proposer/` copies, beside the pre-run `bundle_sha256`, because the arm could rewrite those copies in its read-write workspace.
+
+**obs.jsonl.** With an `obs` block in the config, each run writes `obs.jsonl` to its log directory, with one record per gate event (`check` or `submit`, in call order). Each record holds:
+- the candidate's exact text and its sha256;
+- the stage and the outcome (`pass`/`fail` for S1–S6, `accept`/`reject` for S7);
+- the exact failure text;
+- `deterministic`: whether the failure repeats on one rerun of the gate. The harness makes that rerun, and it is not counted as an arm call;
+- `final`, set on the first S1–S6 pass, which is the event the primary metric counts to;
+- `features`, plus the hash of the frozen `taxonomy.json` (`c47380ba…04138`, #109).
+
+**How stage and failure text are read.** If the gate's last stdout line is JSON with `stage` (and `failure`), that is used. Otherwise the stage is `S1-S6` or `S7`, and the failure text is the gate's whole output, verbatim.
+
+**How features are assigned.** Features come only from `tagger_cmd`, the falsifier's template-and-slot function of the space (TAXONOMY_FREEZE rule 2), run on the candidate text:
+- A tag outside the taxonomy gives `features: []` and a `tag_error`. It is never dropped silently.
+- A taxonomy file whose hash differs from the config refuses the arm.
+- With no tagger configured, every record has `features: []`.
+- No record is labelled by hand.
+
+**Regenerating from a run's recorded gate events.** `arm_harness.py obs --config RUN.json --logdir LOG --out obs.jsonl [--arm K]` rebuilds the file from `LOG/cand-*/candidate.txt` and `gate.json`. The self-test checks that this rebuild equals the live file record for record.
+
+**Cycle 1 (NTP).** The engineering lane has no cycle-1 gate events recorded in this form.
+- My cycle-1 runs were tests and tampering scenarios. Their outcomes are in prose in `END_TO_END_VERIFICATION_REPORT.md` and were not persisted as gate records.
+- The learner-side gate runs, the first ACCEPT and the #83 mutants, are in the falsifier's records, which I do not read.
+- The S1–S6 command (`falsifier_gate check`) and the space's tagger do not exist yet.
+
+So I have not produced a cycle-1 `obs.jsonl`, because writing one from the prose would be hand labelling. If the falsifier's cycle-1 records are put into the `cand-*/` form, the `obs` command rebuilds the file mechanically. As the falsifier notes, the cycle-1 constants rule is probably outside the space and would carry no features.
+
+**Self-test** (as root, and without root as uid 65534): `arm_harness self-test: ok`. Beyond the earlier checks, it covers:
+- `nnp=1` in the fake arm;
+- 4 records for 2 checks and 2 counted submits;
+- the S3 failure text, exact and marked deterministic;
+- the tagger's features, and a tag outside the taxonomy becoming a `tag_error`;
+- `final` set on exactly one record;
+- the CLI rebuild being identical to the live file;
+- a changed taxonomy hash refusing the arm.
