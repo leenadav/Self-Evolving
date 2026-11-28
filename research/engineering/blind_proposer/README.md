@@ -26,8 +26,10 @@ knowledge. It has no socket code except the Unix-socket broker client.
 - `p_0(c)`: the space's documented initial prior. This is the product of `initial_weights` over the candidate's
   features, normalised, and uniform when no weights are given. It is the same for every arm, because it is part of the
   frozen task.
-- `p_K(c)`: the product of the knowledge files' `feature_weights` and `candidate_weights`, normalised. Several files
-  multiply.
+- `p_K(c)`: the initial prior's weight times the knowledge files' `feature_weights` and `candidate_weights`,
+  normalised. Several files multiply. Knowledge is applied on top of the initial prior, not instead of it, so a null
+  bundle (a prior file with no weights) gives `p_K = p_0` and arm 0's exact order for every seed (contract falsifier,
+  #109).
 - `p(c) = λ·p_K(c) + (1−λ)·p_0(c)`, with **λ = 0.5** (D-066). With no knowledge file, `p = p_0`. Because λ < 1,
   every candidate keeps at least half its initial mass, so wrong knowledge slows the arm down but never blocks it.
 - **Order:** Gumbel-top-k sampling without replacement, in proportion to `p`. The key is
@@ -80,6 +82,7 @@ Weights must be positive and finite. A space with more than 2,000,000 candidates
 - distinct orders across seeds;
 - arm 0 is exactly `p_0`, and the λ mixture is exact;
 - the bundle filter;
+- a null bundle gives arm 0's exact order for all 12 seeds, under uniform and non-uniform initial priors;
 - informative knowledge lowers the median checks-to-pass and misleading knowledge raises it (K 7.5, 0 30.0, P 37.0);
 - the broker protocol, with and without submit;
 - `TASK.md` parsing and spec refusals.
@@ -88,5 +91,5 @@ Healthy output: `proposer self-test: ok (58 candidates, 12 seeds; median rank K 
 
 **Integration.** The proposer was also run through the real `arm_harness.py` of #104 (head a4e1a0d), as root, with
 uid 65534, no network and the example forbidden set. It passed preflight and ran 10 seeds per arm against a
-synthetic gate. Median `primary_checks_to_first_pass`: K 6, 0 19, P 24. A rerun of the same seed gave the same count.
+synthetic gate. Median `primary_checks_to_first_pass`: K 6, 0 19, P 24. A rerun of the same seed gave the same count. The v2 file (after #109) gave the same counts, as expected with a uniform initial prior.
 The space and both bundles were synthetic, with no target data.

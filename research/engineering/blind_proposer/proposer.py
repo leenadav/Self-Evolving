@@ -18,7 +18,8 @@ harness broker (ARM_BROKER, a Unix socket): "check" (S1 to S6, one pass bit) and
 Proposal order (deterministic given the seed, the space and the bundle):
 
   p_0(c)  = the space's documented initial prior (initial_weights over features; uniform when none), normalised;
-  p_K(c)  = product of the knowledge files' feature weights (and exact-candidate weights), normalised;
+  p_K(c)  = p_0's unnormalised weight times the knowledge files' feature weights (and exact-candidate weights),
+            normalised, so a null bundle (no weights) gives p_K = p_0 and reproduces arm 0 exactly;
   p(c)    = LAMBDA * p_K(c) + (1 - LAMBDA) * p_0(c), LAMBDA = 0.5 (D-066); with no knowledge file, p = p_0.
 
 Candidates are drawn without replacement in proportion to p by Gumbel-top-k: key(c) = log p(c) + G(c), where G(c)
@@ -161,10 +162,12 @@ def _normalised(weights):
 
 def distribution(cands, space, fw, cw, have_knowledge):
     init = {k: _weight(v) for k, v in space.get("initial_weights", {}).items()}
-    p0 = _normalised([_prod(init, f) for _, _, f in cands])
+    base = [_prod(init, f) for _, _, f in cands]
+    p0 = _normalised(base)
     if not have_knowledge:
         return p0
-    pk = _normalised([_prod(fw, f) * cw.get(s, 1.0) for _, s, f in cands])
+    # knowledge multiplies the initial prior (contract falsifier, #109): a null bundle leaves p_K == p_0 exactly
+    pk = _normalised([b * _prod(fw, f) * cw.get(s, 1.0) for b, (_, s, f) in zip(base, cands)])
     return [LAMBDA * a + (1 - LAMBDA) * b for a, b in zip(pk, p0)]
 
 
@@ -270,6 +273,26 @@ def self_test():
     p = distribution(cands, space, fw, {}, True)
     pk = _normalised([_prod(fw, f) for _, _, f in cands])
     assert all(abs(x - (0.5 * k + 0.5 / len(cands))) < 1e-12 for x, k in zip(p, pk))
+    # a null bundle reproduces arm 0 exactly, for every seed, also under a non-uniform initial prior (#109)
+    nb = os.path.join(tmp, "null")
+    os.makedirs(nb)
+    with open(os.path.join(nb, "prior.json"), "w") as f:
+        json.dump({"schema": PRIOR_SCHEMA, "feature_weights": {}}, f)
+    for sp_ in (space, dict(space, initial_weights={"tag:f0": 9.0, "template:A": 0.3, "y=y2": 2.5})):
+        c_ = enumerate_space(sp_)
+        assert distribution(c_, sp_, {}, {}, True) == distribution(c_, sp_, {}, {}, False)
+        for s in seeds:
+            o0, f0 = plan(sp_, empty, s)
+            on, fn = plan(sp_, nb, s)
+            assert f0 == [] and fn == ["prior.json"] and on == o0, s
+    # knowledge is applied on top of the initial prior, not instead of it
+    sw = dict(space, initial_weights={"tag:f0": 9.0})
+    cw_ = enumerate_space(sw)
+    bw = [_prod(sw["initial_weights"], f) for _, _, f in cw_]
+    pw = distribution(cw_, sw, fw, {}, True)
+    pkw = _normalised([b * _prod(fw, f) for b, (_, _, f) in zip(bw, cw_)])
+    p0w = _normalised(bw)
+    assert all(abs(x - (0.5 * k + 0.5 * z)) < 1e-12 for x, k, z in zip(pw, pkw, p0w))
     assert abs(sum(p) - 1) < 1e-9 and min(p) >= 0.5 / len(cands) - 1e-15  # lambda < 1 keeps every candidate reachable
     # bundles: only proposer-prior/1 files count; MANIFEST and other files are ignored
     kb = os.path.join(tmp, "k")
