@@ -1,0 +1,16 @@
+{
+ "condition": "F-10 C4",
+ "status": "passed",
+ "date": "2026-11-28",
+ "code_checked": "PR #7 head dce4891255cd8a78c38a62a2f0307df5996fb580 (transferx/learner.py, v4b and v4c)",
+ "claim": "P_uniform(accept at fixed length) <= 2**-uniform_bits(template); RANGE contributes 8 - log2(hi - lo + 1)",
+ "checks": {
+  "own_exhaustive_models_up_to_2_slots": {"cases": 1368, "violations": 0},
+  "own_exhaustive_3_slot_sample_length_3": {"models": 250, "violations": 0},
+  "learner_fitted_range_models": {"models": 2904, "tiling_failures": 0, "bit_identity_failures": 0, "min_certified_bits": 20.0},
+  "accepts_cross_check": {"strings": 15000, "mismatches": 0}
+ },
+ "limits": "window <= 24 only; uniform-null certificate only (not the frequency null or look-alike traffic); a longer window needs a new check",
+ "evidence": "research/falsification/transfer/C4_RANGE_CERT_CHECK.md and tools/c4_check/ on branch claude/project-thread-a5evx2 of leenadav/Self-Evolving",
+ "written_by": "falsifier"
+}

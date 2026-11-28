@@ -1,0 +1,92 @@
+{
+ "arms": {
+  "PC1_aulc": {
+   "giop": 0.6226388888888889,
+   "kerberos": 0.7786911077099865,
+   "ldap": 0.37610582037114704,
+   "onc-rpc": 0.741641865079365,
+   "rdp": 0.6883134226884227,
+   "smb1": 0.8697191434044882,
+   "smb2": 0.8587817159692159
+  },
+  "PC1_evals_mean": {
+   "giop": 159.125,
+   "kerberos": 27.975,
+   "ldap": 321.275,
+   "onc-rpc": 26.6625,
+   "rdp": 149.65,
+   "smb1": 372.825,
+   "smb2": 382.65
+  },
+  "PC1_vs_A0e_freq": {
+   "PC1_pass": false,
+   "clusters_positive": 0,
+   "mean_cluster_rho": -0.03453039294001799,
+   "n_clusters": 4,
+   "per_cluster_rho": {
+    "C-BER": -0.04365277519138179,
+    "C-RPCIDL": -0.01910584638899512,
+    "C-SMB": 0.0,
+    "C-TPKT": -0.07536295017969505
+   }
+  },
+  "PC1_vs_A0e_uniform": {
+   "PC1_pass": false,
+   "clusters_positive": 1,
+   "mean_cluster_rho": 0.024558640293628378,
+   "n_clusters": 4,
+   "per_cluster_rho": {
+    "C-BER": -0.060571292715141174,
+    "C-RPCIDL": -0.005582433941198492,
+    "C-SMB": 0.0,
+    "C-TPKT": 0.16438828783085319
+   }
+  },
+  "PC2_aulc": {
+   "giop": 0.64625,
+   "kerberos": 0.7786911077099865,
+   "ldap": 0.37610582037114704,
+   "onc-rpc": 0.741641865079365,
+   "rdp": 0.6823013791763792,
+   "smb1": 0.8697191434044882,
+   "smb2": 0.8587817159692159
+  },
+  "PC2_evals_mean": {
+   "giop": 159.125,
+   "kerberos": 27.975,
+   "ldap": 321.275,
+   "onc-rpc": 26.6625,
+   "rdp": 149.65,
+   "smb1": 372.825,
+   "smb2": 382.65
+  },
+  "PC2_vs_A0e_freq": {
+   "PC1_pass": null,
+   "clusters_positive": 1,
+   "mean_cluster_rho": -0.03159600917636589,
+   "n_clusters": 4,
+   "per_cluster_rho": {
+    "C-BER": -0.04365277519138179,
+    "C-RPCIDL": 0.013374092472296477,
+    "C-SMB": 0.0,
+    "C-TPKT": -0.09610535398637825
+   }
+  },
+  "PC2_vs_A0e_uniform": {
+   "PC1_pass": null,
+   "clusters_positive": 2,
+   "mean_cluster_rho": 0.02843761266451118,
+   "n_clusters": 4,
+   "per_cluster_rho": {
+    "C-BER": -0.060571292715141174,
+    "C-RPCIDL": 0.026051358392258937,
+    "C-SMB": 0.0,
+    "C-TPKT": 0.14827038498092696
+   }
+  }
+ },
+ "ceiling_rule": "A0-expr AULC > 0.90 excluded",
+ "comparators": "A0-expr uniform (primary), A0-expr freq",
+ "half": "tuning",
+ "learner": "v3 (E)"
+}
