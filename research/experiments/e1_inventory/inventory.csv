@@ -1,0 +1,299 @@
+tier,family,cluster,impl,side,transport,peer,len_bin,sess,session_peer,risk,note
+A,HTTP/1.x,HTTP/1.x,curl 8.5.0,c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,wget 1.21.4,c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,Python 3.13 http.client,c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,requests 2.34 / urllib3,c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,httpx2 (h11),c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,httplib2 0.20.4,c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,Go 1.24.7 net/http,c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,Node 22 http,c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,Ruby 3.3.6 net/http,c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,Perl 5.38 HTTP::Tiny,c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,PHP 8.3 streams,c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,OpenJDK 21 HttpClient,c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,Chromium 1243,c2s,tcp,real,M,long,real,low,servers: 17 real HTTP servers installed; keep-alive and pipelining give many messages
+A,HTTP/1.x,HTTP/1.x,nginx proxy_pass,c2s,tcp,real,M,long,real,med,"reverse proxies are HTTP clients to an upstream real server (client side authentic, config needed)"
+A,HTTP/1.x,HTTP/1.x,haproxy,c2s,tcp,real,M,long,real,med,"reverse proxies are HTTP clients to an upstream real server (client side authentic, config needed)"
+A,HTTP/1.x,HTTP/1.x,squid,c2s,tcp,real,M,long,real,med,"reverse proxies are HTTP clients to an upstream real server (client side authentic, config needed)"
+A,HTTP/1.x,HTTP/1.x,apache2 mod_proxy,c2s,tcp,real,M,long,real,med,"reverse proxies are HTTP clients to an upstream real server (client side authentic, config needed)"
+A,HTTP/1.x,HTTP/1.x,caddy reverse_proxy,c2s,tcp,real,M,long,real,med,"reverse proxies are HTTP clients to an upstream real server (client side authentic, config needed)"
+A,HTTP/1.x,HTTP/1.x,lighttpd mod_proxy,c2s,tcp,real,M,long,real,med,"reverse proxies are HTTP clients to an upstream real server (client side authentic, config needed)"
+A,HTTP/1.x,HTTP/1.x,tinyproxy,c2s,tcp,real,M,long,real,med,"reverse proxies are HTTP clients to an upstream real server (client side authentic, config needed)"
+A,WebSocket (HTTP Upgrade),HTTP/1.x,Chromium 1243,c2s,tcp,real,L,long,real,med,"real WebSocket server: aria2c --enable-rpc, or websockets/Twisted (P)"
+A,WebSocket (HTTP Upgrade),HTTP/1.x,Node 22 WebSocket (undici),c2s,tcp,real,L,long,real,med,"real WebSocket server: aria2c --enable-rpc, or websockets/Twisted (P)"
+P,WebSocket (HTTP Upgrade),HTTP/1.x,websockets 15 (P),c2s,tcp,real,L,long,real,med,"real WebSocket server: aria2c --enable-rpc, or websockets/Twisted (P)"
+A,IPP (HTTP/1.1),HTTP/1.x,ipptool (cups-ipp-utils),c2s,tcp,real,L,rr,real,med,cupsd on loopback
+A,HTTP/2,HTTP/2,curl 8.5.0 (h2c),c2s,tcp,real,L,long,real,med,"servers: nginx, apache2, caddy, haproxy, hypercorn, Node, Go (cleartext h2c)"
+A,HTTP/2,HTTP/2,Go net/http (h2c),c2s,tcp,real,L,long,real,med,"servers: nginx, apache2, caddy, haproxy, hypercorn, Node, Go (cleartext h2c)"
+A,HTTP/2,HTTP/2,Node 22 http2,c2s,tcp,real,L,long,real,med,"servers: nginx, apache2, caddy, haproxy, hypercorn, Node, Go (cleartext h2c)"
+A,HTTP/2,HTTP/2,nginx (h2c upstream),c2s,tcp,real,L,long,real,med,"servers: nginx, apache2, caddy, haproxy, hypercorn, Node, Go (cleartext h2c)"
+A,HTTP/2,HTTP/2,haproxy,c2s,tcp,real,L,long,real,med,"servers: nginx, apache2, caddy, haproxy, hypercorn, Node, Go (cleartext h2c)"
+P,HTTP/2,HTTP/2,h2 4.4 (P),c2s,tcp,real,L,long,real,med,"servers: nginx, apache2, caddy, haproxy, hypercorn, Node, Go (cleartext h2c)"
+P,gRPC,HTTP/2,grpcio 1.85 (P),c2s,tcp,real,L,long,real,med,etcd server and grpcio server are real gRPC peers
+A,gRPC,HTTP/2,etcdctl 3.4 (Go grpc),c2s,tcp,real,L,long,real,med,etcd server and grpcio server are real gRPC peers
+A,gRPC,HTTP/2,grpcurl-less: Go grpc,c2s,tcp,real,L,long,real,med,etcd server and grpcio server are real gRPC peers
+A,TLS,TLS,OpenSSL 3.0.13 s_client,c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,curl (OpenSSL),c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,wget (GnuTLS),c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,git (libcurl-gnutls),c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,Python ssl,c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,Node tls,c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,Go crypto/tls,c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,OpenJDK JSSE,c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,Ruby openssl,c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,PHP openssl,c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,Chromium (BoringSSL),c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+P,TLS,TLS,pyOpenSSL (P),c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,stunnel4 client mode,c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,nginx upstream ssl,c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,haproxy ssl,c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,TLS,TLS,mbsync/isync (OpenSSL),c2s,tcp,real,X,hs,real,med,"ClientHello; real TLS servers: nginx, apache2, haproxy, stunnel4, caddy, s_server, dovecot, postfix, mosquitto"
+A,FTP,FTP,curl,c2s,tcp,real,S,long,real,med,"servers: vsftpd, proftpd, pure-ftpd (alt install), pyftpdlib (P); users and chroot config"
+A,FTP,FTP,wget,c2s,tcp,real,S,long,real,med,"servers: vsftpd, proftpd, pure-ftpd (alt install), pyftpdlib (P); users and chroot config"
+A,FTP,FTP,lftp,c2s,tcp,real,S,long,real,med,"servers: vsftpd, proftpd, pure-ftpd (alt install), pyftpdlib (P); users and chroot config"
+A,FTP,FTP,tnftp,c2s,tcp,real,S,long,real,med,"servers: vsftpd, proftpd, pure-ftpd (alt install), pyftpdlib (P); users and chroot config"
+A,FTP,FTP,Python ftplib,c2s,tcp,real,S,long,real,med,"servers: vsftpd, proftpd, pure-ftpd (alt install), pyftpdlib (P); users and chroot config"
+A,FTP,FTP,Perl Net::FTP,c2s,tcp,real,S,long,real,med,"servers: vsftpd, proftpd, pure-ftpd (alt install), pyftpdlib (P); users and chroot config"
+A,FTP,FTP,Ruby net-ftp,c2s,tcp,real,S,long,real,med,"servers: vsftpd, proftpd, pure-ftpd (alt install), pyftpdlib (P); users and chroot config"
+A,FTP,FTP,PHP ftp ext,c2s,tcp,real,S,long,real,med,"servers: vsftpd, proftpd, pure-ftpd (alt install), pyftpdlib (P); users and chroot config"
+A,SMTP,SMTP,curl,c2s,tcp,real,S,rr,real,med,"servers: postfix, exim4 (alt), OpenSMTPD (alt), aiosmtpd (P)"
+A,SMTP,SMTP,swaks,c2s,tcp,real,S,rr,real,med,"servers: postfix, exim4 (alt), OpenSMTPD (alt), aiosmtpd (P)"
+A,SMTP,SMTP,msmtp,c2s,tcp,real,S,rr,real,med,"servers: postfix, exim4 (alt), OpenSMTPD (alt), aiosmtpd (P)"
+A,SMTP,SMTP,Python smtplib,c2s,tcp,real,S,rr,real,med,"servers: postfix, exim4 (alt), OpenSMTPD (alt), aiosmtpd (P)"
+A,SMTP,SMTP,Perl Net::SMTP,c2s,tcp,real,S,rr,real,med,"servers: postfix, exim4 (alt), OpenSMTPD (alt), aiosmtpd (P)"
+A,SMTP,SMTP,Ruby net-smtp,c2s,tcp,real,S,rr,real,med,"servers: postfix, exim4 (alt), OpenSMTPD (alt), aiosmtpd (P)"
+A,SMTP,SMTP,Go net/smtp,c2s,tcp,real,S,rr,real,med,"servers: postfix, exim4 (alt), OpenSMTPD (alt), aiosmtpd (P)"
+A,SMTP,SMTP,OpenSSL -starttls smtp,c2s,tcp,real,S,rr,real,med,"servers: postfix, exim4 (alt), OpenSMTPD (alt), aiosmtpd (P)"
+A,SMTP,SMTP,postfix smtp client,c2s,tcp,real,S,rr,real,med,"servers: postfix, exim4 (alt), OpenSMTPD (alt), aiosmtpd (P)"
+A,SMTP,SMTP,exim4 smtp client,c2s,tcp,real,S,rr,real,med,"servers: postfix, exim4 (alt), OpenSMTPD (alt), aiosmtpd (P)"
+A,POP3,POP3,curl,c2s,tcp,real,S,rr,real,med,server: dovecot-pop3d; Twisted mail (P)
+A,POP3,POP3,Python poplib,c2s,tcp,real,S,rr,real,med,server: dovecot-pop3d; Twisted mail (P)
+A,POP3,POP3,Perl Net::POP3,c2s,tcp,real,S,rr,real,med,server: dovecot-pop3d; Twisted mail (P)
+A,POP3,POP3,Ruby net-pop,c2s,tcp,real,S,rr,real,med,server: dovecot-pop3d; Twisted mail (P)
+A,POP3,POP3,OpenSSL -starttls pop3,c2s,tcp,real,S,rr,real,med,server: dovecot-pop3d; Twisted mail (P)
+A,POP3,POP3,fetchmail,c2s,tcp,real,S,rr,real,med,server: dovecot-pop3d; Twisted mail (P)
+A,IMAP,IMAP,curl,c2s,tcp,real,S,long,real,med,server: dovecot-imapd
+A,IMAP,IMAP,Python imaplib,c2s,tcp,real,S,long,real,med,server: dovecot-imapd
+A,IMAP,IMAP,Ruby net-imap,c2s,tcp,real,S,long,real,med,server: dovecot-imapd
+A,IMAP,IMAP,git imap-send,c2s,tcp,real,S,long,real,med,server: dovecot-imapd
+A,IMAP,IMAP,OpenSSL -starttls imap,c2s,tcp,real,S,long,real,med,server: dovecot-imapd
+A,IMAP,IMAP,isync mbsync,c2s,tcp,real,S,long,real,med,server: dovecot-imapd
+A,IMAP,IMAP,fetchmail,c2s,tcp,real,S,long,real,med,server: dovecot-imapd
+A,NNTP,NNTP,Perl Net::NNTP,c2s,tcp,stub,S,rr,stub,low,"no real NNTP server could be installed (inn2 postinst failed, leafnode unusable): stub only"
+A,NNTP,NNTP,OpenSSL -starttls nntp,c2s,tcp,stub,S,rr,stub,low,"no real NNTP server could be installed (inn2 postinst failed, leafnode unusable): stub only"
+A,MySQL,MySQL,PHP mysqli/mysqlnd,c2s,tcp,real,M,long,real,med,server: mariadbd; client reply to the greeting
+A,MySQL,MySQL,mariadb client 10.11,c2s,tcp,real,M,long,real,med,server: mariadbd; client reply to the greeting
+P,MySQL,MySQL,PyMySQL (P),c2s,tcp,real,M,long,real,med,server: mariadbd; client reply to the greeting
+A,PostgreSQL,PostgreSQL,libpq 16,c2s,tcp,real,S,long,real,low,server: postgresql-16
+A,PostgreSQL,PostgreSQL,OpenSSL -starttls postgres,c2s,tcp,real,S,long,real,low,server: postgresql-16
+P,PostgreSQL,PostgreSQL,asyncpg (P),c2s,tcp,real,S,long,real,low,server: postgresql-16
+P,PostgreSQL,PostgreSQL,psycopg2 (P),c2s,tcp,real,S,long,real,low,server: postgresql-16
+A,Redis (RESP),Redis (RESP),redis-cli 7.0.15,c2s,tcp,real,S,long,real,low,server: redis-server
+A,Redis (RESP),Redis (RESP),PHP redis ext,c2s,tcp,real,S,long,real,low,server: redis-server
+P,Redis (RESP),Redis (RESP),redis-py 8 (P),c2s,tcp,real,S,long,real,low,server: redis-server
+A,Redis (RESP),Redis (RESP),redis-server as replica (PSYNC),c2s,tcp,real,S,long,real,low,server: redis-server
+A,Memcached,Memcached,memcached-tool,c2s,tcp,real,S,rr,real,low,server: memcached (ASCII protocol)
+P,Memcached,Memcached,pymemcache (P),c2s,tcp,real,S,rr,real,low,server: memcached (ASCII protocol)
+A,LDAP,LDAP,curl (OpenLDAP 2.6),c2s,tcp,real,S,rr,real,med,server: slapd 2.6.10 (config via slapadd)
+A,LDAP,LDAP,OpenJDK JNDI,c2s,tcp,real,S,rr,real,med,server: slapd 2.6.10 (config via slapadd)
+A,LDAP,LDAP,ldapsearch/ldapwhoami,c2s,tcp,real,S,rr,real,med,server: slapd 2.6.10 (config via slapadd)
+P,LDAP,LDAP,ldap3 (P),c2s,tcp,real,S,rr,real,med,server: slapd 2.6.10 (config via slapadd)
+A,Telnet,Telnet,curl,c2s,tcp,real,S,long,real,med,server: inetutils-telnetd via inetd/xinetd; login needs a user
+A,Telnet,Telnet,telnet (netkit),c2s,tcp,real,S,long,real,med,server: inetutils-telnetd via inetd/xinetd; login needs a user
+P,Telnet,Telnet,Twisted telnet (P),c2s,tcp,real,S,long,real,med,server: inetutils-telnetd via inetd/xinetd; login needs a user
+A,SSH,SSH,OpenSSH ssh 9.6,c2s,tcp,real,S,hs,real,med,"servers: sshd, dropbear, tinysshd, paramiko, asyncssh; host keys and a key-based user"
+A,SSH,SSH,dropbear dbclient,c2s,tcp,real,S,hs,real,med,"servers: sshd, dropbear, tinysshd, paramiko, asyncssh; host keys and a key-based user"
+A,SSH,SSH,libssh 0.10.6 (curl sftp),c2s,tcp,real,S,hs,real,med,"servers: sshd, dropbear, tinysshd, paramiko, asyncssh; host keys and a key-based user"
+P,SSH,SSH,paramiko (P),c2s,tcp,real,S,hs,real,med,"servers: sshd, dropbear, tinysshd, paramiko, asyncssh; host keys and a key-based user"
+P,SSH,SSH,asyncssh (P),c2s,tcp,real,S,hs,real,med,"servers: sshd, dropbear, tinysshd, paramiko, asyncssh; host keys and a key-based user"
+A,Gopher,Gopher,curl,c2s,tcp,real,S,1,n/a,med,server: gophernicus via xinetd
+A,RTSP,RTSP,curl,c2s,tcp,real,M,rr,real,med,peer: ffmpeg -rtsp_flags listen (limited server)
+A,RTSP,RTSP,ffmpeg,c2s,tcp,real,M,rr,real,med,peer: ffmpeg -rtsp_flags listen (limited server)
+A,MQTT,MQTT,curl,c2s,tcp,real,S,long,real,low,"servers: mosquitto, amqtt broker"
+A,MQTT,MQTT,mosquitto_pub/sub,c2s,tcp,real,S,long,real,low,"servers: mosquitto, amqtt broker"
+P,MQTT,MQTT,paho-mqtt 2.2 (P),c2s,tcp,real,S,long,real,low,"servers: mosquitto, amqtt broker"
+P,MQTT,MQTT,amqtt (P),c2s,tcp,real,S,long,real,low,"servers: mosquitto, amqtt broker"
+A,SMB,SMB,curl (smb),c2s,tcp,real,L,long,real,med,server: samba smbd; impacket smbserver (P)
+A,SMB,SMB,smbclient 4.19,c2s,tcp,real,L,long,real,med,server: samba smbd; impacket smbserver (P)
+A,SMB,SMB,rpcclient,c2s,tcp,real,L,long,real,med,server: samba smbd; impacket smbserver (P)
+P,SMB,SMB,impacket (P),c2s,tcp,real,L,long,real,med,server: samba smbd; impacket smbserver (P)
+A,NetBIOS session (NBSS),SMB,smbclient -p139,c2s,tcp,real,S,rr,real,med,smbd on 139 (privileged port: needs root or a redirect)
+A,RTMP,RTMP,curl (librtmp),c2s,tcp,real,X,hs,real,med,peer: ffmpeg -listen 1 (RTMP server)
+A,RTMP,RTMP,ffmpeg,c2s,tcp,real,X,hs,real,med,peer: ffmpeg -listen 1 (RTMP server)
+A,SOCKS4,SOCKS,curl --socks4,c2s,tcp,real,S,rr,real,low,server: ssh -D (OpenSSH speaks SOCKS4/4a/5)
+A,SOCKS5,SOCKS,curl --socks5,c2s,tcp,real,S,rr,real,low,server: ssh -D
+A,SOCKS5,SOCKS,OpenSSH ProxyCommand-less -D client,c2s,tcp,real,S,rr,real,low,server: ssh -D
+A,SOCKS5,SOCKS,Chromium --proxy-server=socks5,c2s,tcp,real,S,rr,real,low,server: ssh -D
+A,PROXY protocol v1,PROXY protocol v1,curl --haproxy-protocol,c2s,tcp,real,S,1,n/a,med,peer: nginx listen proxy_protocol
+A,PROXY protocol v1,PROXY protocol v1,haproxy send-proxy,c2s,tcp,real,S,1,n/a,med,peer: nginx listen proxy_protocol
+A,XMPP,XMPP,OpenSSL -starttls xmpp,c2s,tcp,real,M,long,real,high,"server: prosody (VirtualHost, TLS certs, accounts)"
+P,XMPP,XMPP,slixmpp 1.18 (P),c2s,tcp,real,M,long,real,high,"server: prosody (VirtualHost, TLS certs, accounts)"
+A,DICT,DICT,curl,c2s,tcp,real,S,rr,real,low,server: dictd
+A,DICT,DICT,dict client,c2s,tcp,real,S,rr,real,low,server: dictd
+A,rsync daemon,rsync daemon,rsync 3.2,c2s,tcp,real,S,long,real,low,rsync --daemon with a module
+A,BitTorrent peer wire,BitTorrent peer wire,transmission-daemon,c2s,tcp,real,M,long,real,med,each is the other's peer on loopback; tracker needs an HTTP tracker (small script or none)
+A,BitTorrent peer wire,BitTorrent peer wire,aria2c,c2s,tcp,real,M,long,real,med,each is the other's peer on loopback; tracker needs an HTTP tracker (small script or none)
+A,X11,X11,xdpyinfo,c2s,tcp,real,S,rr,real,low,server: Xvfb -listen tcp (setup request 12 B then replies)
+A,X11,X11,xlsfonts,c2s,tcp,real,S,rr,real,low,server: Xvfb -listen tcp (setup request 12 B then replies)
+A,X11,X11,xclock,c2s,tcp,real,S,rr,real,low,server: Xvfb -listen tcp (setup request 12 B then replies)
+A,IRC,IRC,irssi,c2s,tcp,real,S,long,real,low,"server: ngircd; ircd-hybrid (alt, refuses root)"
+P,IRC,IRC,Twisted words (P),c2s,tcp,real,S,long,real,low,"server: ngircd; ircd-hybrid (alt, refuses root)"
+A,BGP,BGP,bird 2.14,c2s,tcp,real,S,long,real,high,"two daemons on different loopback addresses (127.0.0.2); OPEN, KEEPALIVE, UPDATE"
+P,BGP,BGP,exabgp 5 (P),c2s,tcp,real,S,long,real,high,"two daemons on different loopback addresses (127.0.0.2); OPEN, KEEPALIVE, UPDATE"
+A,ZooKeeper,ZooKeeper,zkCli (Java),c2s,tcp,real,S,long,real,med,server: zookeeper 3.9.1
+P,AMQP 0-9-1,AMQP 0-9-1,pika 1.5 (P),c2s,tcp,real,S,long,real,high,"server: rabbitmq-server (Erlang boot, epmd, config)"
+P,NATS,NATS,nats-py 2.17 (P),c2s,tcp,real,S,long,real,low,server: nats-server 2.10
+A,iSCSI,iSCSI,iscsiadm (open-iscsi),c2s,tcp,real,L,hs,real,high,server: tgtd; discovery works without a kernel initiator; needs privileges
+P,Modbus/TCP,Modbus/TCP,pymodbus 3.16 (P),c2s,tcp,real,S,long,real,low,pymodbus server (P)
+P,ZeroMQ (ZMTP),ZeroMQ (ZMTP),pyzmq 27 (P),c2s,tcp,real,M,hs,real,low,pyzmq peer; the 64 B greeting is exchanged both ways
+P,Thrift,Thrift,thrift 0.25 (P),c2s,tcp,real,S,long,real,low,thrift server (P)
+A,ONC RPC (portmap),ONC RPC (portmap),rpcinfo,c2s,tcp,real,S,rr,real,low,server: rpcbind (privileged port 111: needs root)
+A,Kerberos,Kerberos,kinit (MIT krb5),c2s,tcp,real,M,rr,real,high,server: krb5kdc (realm database via kdb5_util)
+A,Syslog (TCP),Syslog (TCP),logger -T (util-linux),c2s,tcp,real,M,long,real,med,"receivers: rsyslog imtcp, syslog-ng"
+A,Syslog (TCP),Syslog (TCP),rsyslog omfwd,c2s,tcp,real,M,long,real,med,"receivers: rsyslog imtcp, syslog-ng"
+A,Syslog (TCP),Syslog (TCP),syslog-ng network(),c2s,tcp,real,M,long,real,med,"receivers: rsyslog imtcp, syslog-ng"
+A,OpenVPN (TCP),OpenVPN (TCP),openvpn 2.6 client,c2s,tcp,real,S,hs,real,high,"peer: openvpn server, static key or test PKI; may need a TUN device (--dev null avoids it)"
+A,Git (git://),Git (git://),git 2.43.0,c2s,tcp,real,M,rr,real,low,git-daemon
+A,Java RMI (JRMI),Java RMI (JRMI),OpenJDK 21 java.rmi,c2s,tcp,real,S,rr,real,low,
+A,DRb (Ruby),DRb (Ruby),Ruby 3.3.6 drb,c2s,tcp,real,S,long,real,low,
+A,D-Bus (TCP),D-Bus (TCP),dbus-python 1.3.2,c2s,tcp,real,S,long,real,low,dbus-daemon tcp:host=127.0.0.1
+A,D-Bus (TCP),D-Bus (TCP),PyGObject Gio,c2s,tcp,real,S,long,real,low,dbus-daemon tcp:host=127.0.0.1
+A,DNS (TCP),DNS,dig +tcp,c2s,tcp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq (2-byte length prefix)"
+A,DNS (TCP),DNS,kdig +tcp,c2s,tcp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq (2-byte length prefix)"
+P,DNS (TCP),DNS,dnspython (P),c2s,tcp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq (2-byte length prefix)"
+A,HTTP/1.x,HTTP/1.x,nginx,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,apache2,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,lighttpd,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,caddy 2.6.2,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,haproxy,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,squid,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,tinyproxy,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,Python 3.13 http.server,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,uvicorn+starlette (h11),s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,Go net/http,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,Node http,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,JDK com.sun.net.httpserver,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,PHP -S,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,npm http-server,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,npm serve,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,Flask 3.1 (werkzeug),s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,cupsd (IPP over HTTP),s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+P,HTTP/1.x,HTTP/1.x,hypercorn 0.18 (P),s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,aria2c RPC,s2c,tcp,real,L,long,real,low,first message is the response head; keep-alive gives many responses
+A,HTTP/2,HTTP/2,Node http2 server,s2c,tcp,real,S,long,real,med,server SETTINGS first
+A,HTTP/2,HTTP/2,Go h2c server,s2c,tcp,real,S,long,real,med,server SETTINGS first
+A,HTTP/2,HTTP/2,nginx,s2c,tcp,real,S,long,real,med,server SETTINGS first
+A,HTTP/2,HTTP/2,caddy,s2c,tcp,real,S,long,real,med,server SETTINGS first
+A,HTTP/2,HTTP/2,haproxy,s2c,tcp,real,S,long,real,med,server SETTINGS first
+A,HTTP/2,HTTP/2,apache2 mod_http2,s2c,tcp,real,S,long,real,med,server SETTINGS first
+P,HTTP/2,HTTP/2,hypercorn (P),s2c,tcp,real,S,long,real,med,server SETTINGS first
+A,gRPC,HTTP/2,etcd 3.4,s2c,tcp,real,S,long,real,med,
+P,gRPC,HTTP/2,grpcio server (P),s2c,tcp,real,S,long,real,med,
+A,TLS,TLS,OpenSSL s_server,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,Python ssl,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,Node tls,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,Go crypto/tls,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,OpenJDK JSSE,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,Ruby openssl,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,PHP stream ssl,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,nginx,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,apache2,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,haproxy,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,stunnel4,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,caddy (Go),s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,dovecot,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,postfix,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,TLS,TLS,mosquitto,s2c,tcp,real,X,hs,real,med,ServerHello..Finished flight; local self-signed certificate
+A,FTP,FTP,vsftpd,s2c,tcp,real,S,long,real,med,220 banner is the first message
+A,FTP,FTP,proftpd,s2c,tcp,real,S,long,real,med,220 banner is the first message
+A,FTP,FTP,pure-ftpd,s2c,tcp,real,S,long,real,med,220 banner is the first message
+P,FTP,FTP,pyftpdlib (P),s2c,tcp,real,S,long,real,med,220 banner is the first message
+A,SMTP,SMTP,postfix,s2c,tcp,real,S,rr,real,med,220 banner
+A,SMTP,SMTP,exim4,s2c,tcp,real,S,rr,real,med,220 banner
+A,SMTP,SMTP,OpenSMTPD,s2c,tcp,real,S,rr,real,med,220 banner
+P,SMTP,SMTP,aiosmtpd (P),s2c,tcp,real,S,rr,real,med,220 banner
+A,POP3,POP3,dovecot-pop3d,s2c,tcp,real,S,rr,real,med,+OK banner
+A,IMAP,IMAP,dovecot-imapd,s2c,tcp,real,M,long,real,med,* OK [CAPABILITY ...] banner
+A,SSH,SSH,OpenSSH sshd,s2c,tcp,real,S,hs,real,med,"version banner, then KEXINIT"
+A,SSH,SSH,dropbear,s2c,tcp,real,S,hs,real,med,"version banner, then KEXINIT"
+A,SSH,SSH,tinysshd,s2c,tcp,real,S,hs,real,med,"version banner, then KEXINIT"
+P,SSH,SSH,paramiko (P),s2c,tcp,real,S,hs,real,med,"version banner, then KEXINIT"
+P,SSH,SSH,asyncssh (P),s2c,tcp,real,S,hs,real,med,"version banner, then KEXINIT"
+A,MySQL,MySQL,mariadbd 10.11,s2c,tcp,real,M,long,real,med,server greeting
+A,PostgreSQL,PostgreSQL,postgresql-16,s2c,tcp,real,S,long,real,low,
+A,Redis (RESP),Redis (RESP),redis-server 7.0.15,s2c,tcp,real,S,long,real,low,
+A,Memcached,Memcached,memcached,s2c,tcp,real,S,rr,real,low,
+A,LDAP,LDAP,slapd 2.6.10,s2c,tcp,real,S,rr,real,med,
+A,Telnet,Telnet,inetutils-telnetd,s2c,tcp,real,S,long,real,med,option negotiation first
+A,MQTT,MQTT,mosquitto,s2c,tcp,real,S,long,real,low,CONNACK
+P,MQTT,MQTT,amqtt (P),s2c,tcp,real,S,long,real,low,CONNACK
+A,SMB,SMB,samba smbd,s2c,tcp,real,M,long,real,med,
+P,SMB,SMB,impacket smbserver (P),s2c,tcp,real,M,long,real,med,
+A,IRC,IRC,ngircd,s2c,tcp,real,M,long,real,low,
+A,IRC,IRC,ircd-hybrid (alt),s2c,tcp,real,M,long,real,low,
+A,XMPP,XMPP,prosody,s2c,tcp,real,L,long,real,high,
+A,BGP,BGP,bird 2.14,s2c,tcp,real,S,long,real,high,OPEN
+P,BGP,BGP,exabgp 5 (P),s2c,tcp,real,S,long,real,high,OPEN
+A,ZooKeeper,ZooKeeper,zookeeper 3.9.1,s2c,tcp,real,S,long,real,med,
+A,AMQP 0-9-1,AMQP 0-9-1,rabbitmq-server,s2c,tcp,real,X,long,real,high,Connection.Start
+A,NATS,NATS,nats-server 2.10,s2c,tcp,real,L,long,real,low,INFO is the first message (server speaks first)
+A,iSCSI,iSCSI,tgtd,s2c,tcp,real,M,hs,real,high,
+P,Modbus/TCP,Modbus/TCP,pymodbus (P),s2c,tcp,real,S,long,real,low,
+P,ZeroMQ (ZMTP),ZeroMQ (ZMTP),pyzmq (P),s2c,tcp,real,M,hs,real,low,
+P,Thrift,Thrift,thrift (P),s2c,tcp,real,S,long,real,low,
+A,rsync daemon,rsync daemon,rsync 3.2,s2c,tcp,real,S,long,real,low,@RSYNCD banner
+A,DICT,DICT,dictd,s2c,tcp,real,M,rr,real,low,
+A,Gopher,Gopher,gophernicus,s2c,tcp,real,M,1,n/a,med,
+A,X11,X11,Xvfb,s2c,tcp,real,L,rr,real,low,
+A,BitTorrent peer wire,BitTorrent peer wire,transmission,s2c,tcp,real,M,long,real,med,
+A,BitTorrent peer wire,BitTorrent peer wire,aria2c,s2c,tcp,real,M,long,real,med,
+A,ONC RPC (portmap),ONC RPC (portmap),rpcbind,s2c,tcp,real,S,rr,real,low,
+A,Kerberos,Kerberos,krb5kdc,s2c,tcp,real,L,rr,real,high,
+A,SOCKS,SOCKS,OpenSSH ssh -D,s2c,tcp,real,S,rr,real,low,
+A,RTMP,RTMP,ffmpeg -listen,s2c,tcp,real,X,hs,real,med,
+A,RFB (VNC),RFB (VNC),TigerVNC on Xvfb,s2c,tcp,real,S,hs,real,med,'RFB 003.008' banner
+A,Git (git://),Git (git://),git-daemon,s2c,tcp,real,L,rr,real,low,
+A,Java RMI (JRMI),Java RMI (JRMI),OpenJDK java.rmi registry,s2c,tcp,real,S,rr,real,low,
+A,DRb (Ruby),DRb (Ruby),Ruby drb server,s2c,tcp,real,S,long,real,low,
+A,D-Bus (TCP),D-Bus (TCP),dbus-daemon,s2c,tcp,real,S,long,real,low,
+A,DNS (TCP),DNS,bind9 named,s2c,tcp,real,S,rr,real,low,
+A,DNS (TCP),DNS,unbound,s2c,tcp,real,S,rr,real,low,
+A,DNS (TCP),DNS,knot,s2c,tcp,real,S,rr,real,low,
+A,DNS (TCP),DNS,nsd,s2c,tcp,real,S,rr,real,low,
+A,DNS (TCP),DNS,dnsmasq,s2c,tcp,real,S,rr,real,low,
+A,DNS,DNS,glibc resolver (getaddrinfo),c2s,udp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq"
+A,DNS,DNS,Node c-ares,c2s,udp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq"
+A,DNS,DNS,Go net.Resolver,c2s,udp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq"
+A,DNS,DNS,Ruby Resolv,c2s,udp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq"
+A,DNS,DNS,JNDI DNS,c2s,udp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq"
+A,DNS,DNS,Chromium resolver,c2s,udp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq"
+A,DNS,DNS,dig,c2s,udp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq"
+A,DNS,DNS,kdig,c2s,udp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq"
+A,DNS,DNS,drill (ldns),c2s,udp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq"
+P,DNS,DNS,dnspython (P),c2s,udp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq"
+P,DNS,DNS,dnslib (P),c2s,udp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq"
+P,DNS,DNS,aiodns (P),c2s,udp,real,S,rr,real,low,"servers: bind9, unbound, knot, nsd, dnsmasq"
+A,NTP,NTP,chronyd,c2s,udp,real,M,rr,real,med,chronyd or ntpsec as the server; poll gives repeated exchanges
+A,NTP,NTP,ntpsec ntpd (alt),c2s,udp,real,M,rr,real,med,chronyd or ntpsec as the server; poll gives repeated exchanges
+P,NTP,NTP,ntplib (P),c2s,udp,real,M,rr,real,med,chronyd or ntpsec as the server; poll gives repeated exchanges
+A,SNMP,SNMP,snmpget/snmpwalk 5.9,c2s,udp,real,M,rr,real,low,server: snmpd
+P,SNMP,SNMP,pysnmp (P),c2s,udp,real,M,rr,real,low,server: snmpd
+A,RADIUS,RADIUS,radclient,c2s,udp,real,M,rr,real,med,server: freeradius
+A,Kerberos,Kerberos,kinit,c2s,udp,real,M,rr,real,high,krb5kdc
+A,TFTP,TFTP,curl,c2s,udp,real,S,long,real,med,server: tftpd-hpa; RRQ then DATA/ACK
+A,TFTP,TFTP,tftp-hpa,c2s,udp,real,S,long,real,med,server: tftpd-hpa; RRQ then DATA/ACK
+A,Syslog (UDP),Syslog (UDP),Python SysLogHandler,c2s,udp,real,M,1,n/a,low,"receivers: rsyslog imudp, syslog-ng"
+A,Syslog (UDP),Syslog (UDP),Go log/syslog,c2s,udp,real,M,1,n/a,low,"receivers: rsyslog imudp, syslog-ng"
+A,Syslog (UDP),Syslog (UDP),logger (util-linux),c2s,udp,real,M,1,n/a,low,"receivers: rsyslog imudp, syslog-ng"
+A,Syslog (UDP),Syslog (UDP),rsyslog omfwd,c2s,udp,real,M,1,n/a,low,"receivers: rsyslog imudp, syslog-ng"
+A,STUN/TURN,STUN/TURN,Chromium,c2s,udp,real,M,rr,real,med,server: coturn
+A,STUN/TURN,STUN/TURN,stun-client 0.97,c2s,udp,real,M,rr,real,med,server: coturn
+A,QUIC,QUIC,Chromium (forced QUIC),c2s,udp,real,X,hs,real,high,"servers: caddy (HTTP/3), aioquic (P)"
+P,QUIC,QUIC,aioquic 1.9 (P),c2s,udp,real,X,hs,real,high,"servers: caddy (HTTP/3), aioquic (P)"
+A,DTLS,DTLS,OpenSSL s_client -dtls,c2s,udp,real,L,hs,real,low,s_server -dtls
+A,DTLS,DTLS,OpenJDK JSSE,c2s,udp,real,L,hs,real,low,s_server -dtls
+A,ONC RPC (portmap),ONC RPC (portmap),rpcinfo -u,c2s,udp,real,S,rr,real,low,rpcbind (privileged port)
+A,NetBIOS name (NBNS),NetBIOS name (NBNS),nmblookup,c2s,udp,real,S,rr,real,med,nmbd on 137 (privileged)
+A,IKEv2,IKEv2,strongSwan charon,c2s,udp,real,X,hs,real,high,two charon instances on distinct addresses and ports
+A,OpenVPN (UDP),OpenVPN (UDP),openvpn 2.6 client,c2s,udp,real,S,hs,real,high,peer: openvpn server
+P,CoAP,CoAP,aiocoap 0.4 (P),c2s,udp,real,S,rr,real,low,aiocoap server (P)
