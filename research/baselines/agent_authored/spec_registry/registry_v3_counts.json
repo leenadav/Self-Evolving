@@ -1,0 +1,148 @@
+{
+ "wireshark": {
+  "rows": 1721,
+  "flow_dissectors": 695,
+  "with_relation": 31,
+  "with_placed_relation": 7,
+  "with_constants": 0
+ },
+ "ndpi": {
+  "rows": 265,
+  "flow_dissectors": 262,
+  "with_relation": 0,
+  "with_placed_relation": 0,
+  "with_constants": 127
+ },
+ "scapy": {
+  "rows": 1951,
+  "flow_dissectors": 32,
+  "with_relation": 6,
+  "with_placed_relation": 2,
+  "with_constants": 17
+ },
+ "zeek": {
+  "rows": 122,
+  "flow_dissectors": 87,
+  "with_relation": 8,
+  "with_placed_relation": 0,
+  "with_constants": 23,
+  "flow_strict": 51
+ },
+ "distinct_flow_protocols": 888,
+ "distinct_flow_protocols_with_relation": 43,
+ "distinct_flow_protocols_with_placed_relation": 9,
+ "distinct_flow_protocols_with_source_constants": 150,
+ "distinct_flow_protocols_without_wireshark": 193,
+ "distinct_all_source_entries": 3256,
+ "port_inheritance": {
+  "v2_inherited": 287,
+  "v3_inherited": 229,
+  "skipped": {
+   "too_many_ports": 43,
+   "carrier": 13,
+   "ambiguous_no_name_match": 4
+  },
+  "examples": {
+   "too_many_ports": [
+    [
+     "domain",
+     "dns"
+    ],
+    [
+     "snmptrap",
+     "snmp"
+    ],
+    [
+     "smux",
+     "snmp"
+    ],
+    [
+     "sightline",
+     "radius"
+    ],
+    [
+     "samsgport",
+     "radius"
+    ],
+    [
+     "mpsraft",
+     "radius"
+    ],
+    [
+     "radiusacct",
+     "radius"
+    ],
+    [
+     "exlmagent",
+     "gsm_ipa"
+    ]
+   ],
+   "carrier": [
+    [
+     "www",
+     "http"
+    ],
+    [
+     "wwwhttp",
+     "http"
+    ],
+    [
+     "httpalt",
+     "http"
+    ],
+    [
+     "ssdp",
+     "http"
+    ],
+    [
+     "ssoservice",
+     "http"
+    ],
+    [
+     "icslap",
+     "http"
+    ],
+    [
+     "ndlaas",
+     "http"
+    ],
+    [
+     "msruleengine",
+     "http"
+    ]
+   ],
+   "ambiguous": [
+    [
+     "mswbtserver",
+     [
+      "rdpudp",
+      "tpkt"
+     ]
+    ],
+    [
+     "turn",
+     [
+      "classicstun",
+      "stun"
+     ]
+    ],
+    [
+     "commplexmain",
+     [
+      "cpfi",
+      "peekremote",
+      "tapa"
+     ]
+    ],
+    [
+     "adws",
+     [
+      "mc-nmf",
+      "nmf"
+     ]
+    ]
+   ]
+  }
+ },
+ "sha256_protocol_registry_v3": "447505290f6d0639ec60401b5e6749c0634e45f6e018035773270819159df0a0"
+}
