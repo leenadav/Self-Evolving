@@ -37,3 +37,15 @@ Counts of each mechanism (decode_as-added flow rows, rides rows by mechanism 1/2
 families. Lists: `strata_v32_designs.json` (family key -> member names, per stratum) with a hash, plus a `name_index.json` (every row name, normalized -> family key)
 so a name from a capture can be resolved without guessing. Lexical and source evidence only; no capture was used and a miss is a registry gap, not proof.
 Scripts: extract_v32.py (source scan), build_registry_v32.py (rows and strata). Any change after the first run is an addendum with both runs reported.
+
+## Addendum A (after the first run; the first run's outputs are kept in v32_run1/)
+The first run of build_registry_v32.py showed bacapp resolving to http, because (i) the parent chain was followed to its topmost ancestor
+(bacapp -> bacnet -> bvlc -> websocket -> http) instead of stopping at the first flow-capable ancestor, and (ii) rows that are already directly
+flow-capable (bvlc registers udp.port) were also collapsed into a parent. Both contradict the intent of C3 (a sub-dissector rides the
+parent it is called from). Corrected, declared before the second run:
+- C3.4: the root is the NEAREST flow-capable ancestor (<= 4 edges), not the topmost.
+- C3.5: a row that is directly flow-capable (port, decode_as or heuristic registration) is never collapsed by C3; it keeps its own family
+  (C4 still applies). Only rows whose flow status comes from ride are collapsed into their root.
+First-run counts (full|excluding_nondesigns): udp 457, tcp 448, sctp 39, union 746; first-run files sha256 are recorded by the committed v32_run1/.
+Everything else in the method is unchanged. build_registry_v32.py after the fix is the one reported; it replaces the first-run builder in the repo (the
+first-run code is the commit that precedes this addendum).
