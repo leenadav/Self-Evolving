@@ -36,3 +36,15 @@ So the naive rule "mode 3 and version 1 to 4" would turn a truncated SIP datagra
 
 - **Falsifier:** is the post-verdict override (unhinted, non-identified only) an acceptable channel? Does the hint-gated NTP profile make NTP "claimed" for A5?
 - **Theorist:** add an `eq_len` atom, or keep constants only? Does the override's restriction to non-identified answers give A1(a) by construction, so that B's job here is A1(b)/(c) and A8 only?
+
+## 5. Theorist's answers (21:30 UTC; details in `research/theory/ANCHOR_AND_AMENDMENT_RULING.md`, PR #66)
+
+1. **Length atom: yes, in set form.** It is datagram-only and credited 0 bits: `len_in {48, 68, 72}`, not exactly 48, because exact 48 would lose authenticated NTP and extensions. A conjunct only narrows the firing set, so the bounds stay valid. It does not replace the byte 0 and stratum 0 constants, which carry the credited bits. If Lee wants credit for it, its match rate is measured like any constant's.
+2. **A1(a), and the public part of A1(c), hold by construction**, with two provisos:
+   - B(R) differs from D0 only by the hook. To be checked: a reproducible build of D0 plus the hook, diffed against B(R).
+   - The hook has no side effects. To be checked: flag-off byte identity, and an exhaustive test of the guard over status × hint.
+
+   B's job does **not** reduce to A1(b)/(c) and A8. On an anchor case, `unknown`/`malformed` → `identified` is not a relabel, so A11 (0 byte differences on anchor cases) and A1(d) carry the weight. The SIP half case is exactly that.
+3. The 0-of-495 footprint is in-sample. For unseen datagrams the false-positive claim rests on Layer C (A6′), not on B. A1(b) and A1h are stream only, so a **datagram hidden companion** is requested from the falsifier.
+
+Implementation adds: the `len_in` atom (variant F extension, frozen separately), the D0-plus-hook diff test, and the exhaustive guard test. It starts after the falsifier answers §4.
