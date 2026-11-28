@@ -17,6 +17,11 @@ import (
 	"time"
 )
 
+// VerifierV3SHA256 is the freeze of the falsifier's verifier v3 (verify_retention_v3.py, PR #77; supersedes v2 2fe8f8ac...47bd and v1
+// 461a7f7b...9584). v3 turns a missing sibling content.json into an error (exit 2) and cleans up its scratch directory. Callers set
+// ExecChecker.PinSHA256 to this value; the checker still hashes the copied script against whatever pin it is given.
+const VerifierV3SHA256 = "4d9b257cb5494ba5f8fa51bad64cdeb4cb07a27146769935621d51e7fae56c38"
+
 // DefaultMaxQueries is the finite query cap used when MaxQueries is 0 (W8: no unlimited setting).
 const DefaultMaxQueries = 64
 

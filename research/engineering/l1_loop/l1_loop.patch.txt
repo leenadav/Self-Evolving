@@ -75,10 +75,10 @@ index 0000000..542994e
 +}
 diff --git a/go/internal/exp/l1/contract_exec.go b/go/internal/exp/l1/contract_exec.go
 new file mode 100644
-index 0000000..86b7f7e
+index 0000000..b8ced80
 --- /dev/null
 +++ b/go/internal/exp/l1/contract_exec.go
-@@ -0,0 +1,312 @@
+@@ -0,0 +1,317 @@
 +package l1
 +
 +import (
@@ -97,6 +97,11 @@ index 0000000..86b7f7e
 +	"syscall"
 +	"time"
 +)
++
++// VerifierV3SHA256 is the freeze of the falsifier's verifier v3 (verify_retention_v3.py, PR #77; supersedes v2 2fe8f8ac...47bd and v1
++// 461a7f7b...9584). v3 turns a missing sibling content.json into an error (exit 2) and cleans up its scratch directory. Callers set
++// ExecChecker.PinSHA256 to this value; the checker still hashes the copied script against whatever pin it is given.
++const VerifierV3SHA256 = "4d9b257cb5494ba5f8fa51bad64cdeb4cb07a27146769935621d51e7fae56c38"
 +
 +// DefaultMaxQueries is the finite query cap used when MaxQueries is 0 (W8: no unlimited setting).
 +const DefaultMaxQueries = 64
@@ -393,10 +398,10 @@ index 0000000..86b7f7e
 +}
 diff --git a/go/internal/exp/l1/contract_test.go b/go/internal/exp/l1/contract_test.go
 new file mode 100644
-index 0000000..01d1304
+index 0000000..707612f
 --- /dev/null
 +++ b/go/internal/exp/l1/contract_test.go
-@@ -0,0 +1,428 @@
+@@ -0,0 +1,434 @@
 +package l1
 +
 +import (
@@ -823,6 +828,12 @@ index 0000000..01d1304
 +	}
 +	if err := Replay(cfg, []Candidate{markRule("good", "famG")}, l.Log()); err != nil {
 +		t.Fatal(err)
++	}
++}
++
++func TestVerifierV3PinIsRecorded(t *testing.T) {
++	if len(VerifierV3SHA256) != 64 || !strings.HasPrefix(VerifierV3SHA256, "4d9b257c") || !strings.HasSuffix(VerifierV3SHA256, "e56c38") {
++		t.Fatalf("pin %q", VerifierV3SHA256)
 +	}
 +}
 diff --git a/go/internal/exp/l1/eprocess.go b/go/internal/exp/l1/eprocess.go

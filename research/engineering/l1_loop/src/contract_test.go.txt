@@ -426,3 +426,9 @@ func TestExecCheckerInsideTheLoop(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestVerifierV3PinIsRecorded(t *testing.T) {
+	if len(VerifierV3SHA256) != 64 || !strings.HasPrefix(VerifierV3SHA256, "4d9b257c") || !strings.HasSuffix(VerifierV3SHA256, "e56c38") {
+		t.Fatalf("pin %q", VerifierV3SHA256)
+	}
+}
