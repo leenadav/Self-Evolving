@@ -1,0 +1,136 @@
+tier,family,cluster,impl,side,transport,needs,len_bin,sess,session_peer,licence,note
+A,HTTP/1.x,HTTP/1.x,curl 8.5.0,c2s,tcp,sink,M,long,real,curl (MIT-style),"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,HTTP/1.x,HTTP/1.x,wget 1.21.4,c2s,tcp,sink,M,long,real,GPL-3+ with OpenSSL exception,"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,HTTP/1.x,HTTP/1.x,Python 3.13 http.client,c2s,tcp,sink,M,long,real,PSF-2.0,"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,HTTP/1.x,HTTP/1.x,requests 2.34 / urllib3 2.8,c2s,tcp,sink,M,long,real,BSD/MIT/Apache (upstream),"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,HTTP/1.x,HTTP/1.x,httpx2 2.13 (h11),c2s,tcp,sink,M,long,real,BSD/MIT/Apache (upstream),"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,HTTP/1.x,HTTP/1.x,httplib2 0.20.4,c2s,tcp,sink,M,long,real,BSD/MIT/Apache (upstream),"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,HTTP/1.x,HTTP/1.x,Go 1.24.7 net/http,c2s,tcp,sink,M,long,real,BSD-3,"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,HTTP/1.x,HTTP/1.x,Node 22.23.5 http,c2s,tcp,sink,M,long,real,MIT,"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,HTTP/1.x,HTTP/1.x,Ruby 3.3.6 net/http,c2s,tcp,sink,M,long,real,Ruby / BSD-2,"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,HTTP/1.x,HTTP/1.x,Perl 5.38 HTTP::Tiny,c2s,tcp,sink,M,long,real,Artistic / GPL,"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,HTTP/1.x,HTTP/1.x,PHP 8.3 streams,c2s,tcp,sink,M,long,real,PHP-3.01,"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,HTTP/1.x,HTTP/1.x,OpenJDK 21 HttpClient,c2s,tcp,sink,M,long,real,GPL-2 with Classpath exception,"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,HTTP/1.x,HTTP/1.x,Chromium 1243,c2s,tcp,sink,M,long,real,BSD-3 (and bundled),"keep-alive, pipelining, POST bodies, Range, auth, cookies: many messages per connection with a real server (Tier A has 8)"
+A,WebSocket (HTTP Upgrade),HTTP/1.x,Chromium 1243 (WebSocket),c2s,tcp,sink,L,long,stub,BSD-3 (and bundled),first message is the HTTP Upgrade request; frames follow with a real server (none installed: Tier B)
+A,WebSocket (HTTP Upgrade),HTTP/1.x,Node 22 WebSocket (undici),c2s,tcp,sink,L,long,stub,MIT,first message is the HTTP Upgrade request; frames follow with a real server (none installed: Tier B)
+A,HTTP/2,HTTP/2,curl 8.5.0 (h2c prior knowledge),c2s,tcp,sink,L,long,real,curl (MIT-style),connection preface + SETTINGS first; streams follow with a real server
+A,HTTP/2,HTTP/2,Go 1.24.7 net/http (unencrypted h2),c2s,tcp,sink,L,long,real,BSD-3,connection preface + SETTINGS first; streams follow with a real server
+A,HTTP/2,HTTP/2,Node 22 http2,c2s,tcp,sink,L,long,real,MIT,connection preface + SETTINGS first; streams follow with a real server
+A,TLS,TLS,OpenSSL 3.0.13 s_client,c2s,tcp,sink,X,hs,real,Apache-2.0,"ClientHello; with a real TLS server the handshake has 2-3 flights per direction, then application data (see HTTP). Stacks: OpenSSL x6, GnuTLS x2, Go, JSSE, BoringSSL"
+A,TLS,TLS,curl 8.5.0 (OpenSSL),c2s,tcp,sink,X,hs,real,curl (MIT-style),"ClientHello; with a real TLS server the handshake has 2-3 flights per direction, then application data (see HTTP). Stacks: OpenSSL x6, GnuTLS x2, Go, JSSE, BoringSSL"
+A,TLS,TLS,wget 1.21.4 (GnuTLS),c2s,tcp,sink,X,hs,real,GPL-3+ with OpenSSL exception,"ClientHello; with a real TLS server the handshake has 2-3 flights per direction, then application data (see HTTP). Stacks: OpenSSL x6, GnuTLS x2, Go, JSSE, BoringSSL"
+A,TLS,TLS,git 2.43 (libcurl-gnutls),c2s,tcp,sink,X,hs,real,curl (MIT-style),"ClientHello; with a real TLS server the handshake has 2-3 flights per direction, then application data (see HTTP). Stacks: OpenSSL x6, GnuTLS x2, Go, JSSE, BoringSSL"
+A,TLS,TLS,Python 3.13 ssl,c2s,tcp,sink,X,hs,real,PSF-2.0,"ClientHello; with a real TLS server the handshake has 2-3 flights per direction, then application data (see HTTP). Stacks: OpenSSL x6, GnuTLS x2, Go, JSSE, BoringSSL"
+A,TLS,TLS,Node 22 tls,c2s,tcp,sink,X,hs,real,MIT,"ClientHello; with a real TLS server the handshake has 2-3 flights per direction, then application data (see HTTP). Stacks: OpenSSL x6, GnuTLS x2, Go, JSSE, BoringSSL"
+A,TLS,TLS,Go 1.24.7 crypto/tls,c2s,tcp,sink,X,hs,real,BSD-3,"ClientHello; with a real TLS server the handshake has 2-3 flights per direction, then application data (see HTTP). Stacks: OpenSSL x6, GnuTLS x2, Go, JSSE, BoringSSL"
+A,TLS,TLS,OpenJDK 21 JSSE,c2s,tcp,sink,X,hs,real,GPL-2 with Classpath exception,"ClientHello; with a real TLS server the handshake has 2-3 flights per direction, then application data (see HTTP). Stacks: OpenSSL x6, GnuTLS x2, Go, JSSE, BoringSSL"
+A,TLS,TLS,Ruby 3.3.6 openssl,c2s,tcp,sink,X,hs,real,Apache-2.0,"ClientHello; with a real TLS server the handshake has 2-3 flights per direction, then application data (see HTTP). Stacks: OpenSSL x6, GnuTLS x2, Go, JSSE, BoringSSL"
+A,TLS,TLS,PHP 8.3 openssl,c2s,tcp,sink,X,hs,real,Apache-2.0,"ClientHello; with a real TLS server the handshake has 2-3 flights per direction, then application data (see HTTP). Stacks: OpenSSL x6, GnuTLS x2, Go, JSSE, BoringSSL"
+A,TLS,TLS,Chromium 1243 (BoringSSL),c2s,tcp,sink,X,hs,real,BSD-3 (and bundled),"ClientHello; with a real TLS server the handshake has 2-3 flights per direction, then application data (see HTTP). Stacks: OpenSSL x6, GnuTLS x2, Go, JSSE, BoringSSL"
+A,FTP,FTP,curl 8.5.0,c2s,tcp,stub,S,rr,stub,curl (MIT-style),"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,FTP,FTP,wget 1.21.4,c2s,tcp,stub,S,rr,stub,GPL-3+ with OpenSSL exception,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,FTP,FTP,Python ftplib,c2s,tcp,stub,S,rr,stub,PSF-2.0,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,FTP,FTP,Perl Net::FTP,c2s,tcp,stub,S,rr,stub,Artistic / GPL,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,FTP,FTP,Ruby net-ftp 0.3.4,c2s,tcp,stub,S,rr,stub,Ruby / BSD-2,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,FTP,FTP,PHP 8.3 ftp ext,c2s,tcp,stub,S,rr,stub,PHP-3.01,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,SMTP,SMTP,curl 8.5.0,c2s,tcp,stub,S,rr,stub,curl (MIT-style),"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,SMTP,SMTP,Python smtplib,c2s,tcp,stub,S,rr,stub,PSF-2.0,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,SMTP,SMTP,Perl Net::SMTP,c2s,tcp,stub,S,rr,stub,Artistic / GPL,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,SMTP,SMTP,Ruby net-smtp 0.4.0.1,c2s,tcp,stub,S,rr,stub,Ruby / BSD-2,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,SMTP,SMTP,Go 1.24.7 net/smtp,c2s,tcp,stub,S,rr,stub,BSD-3,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,SMTP,SMTP,OpenSSL 3.0.13 -starttls smtp,c2s,tcp,stub,S,rr,stub,Apache-2.0,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,POP3,POP3,curl 8.5.0,c2s,tcp,stub,S,rr,stub,curl (MIT-style),"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,POP3,POP3,Python poplib,c2s,tcp,stub,S,rr,stub,PSF-2.0,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,POP3,POP3,Perl Net::POP3,c2s,tcp,stub,S,rr,stub,Artistic / GPL,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,POP3,POP3,Ruby net-pop 0.1.2,c2s,tcp,stub,S,rr,stub,Ruby / BSD-2,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,POP3,POP3,OpenSSL 3.0.13 -starttls pop3,c2s,tcp,stub,S,rr,stub,Apache-2.0,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,IMAP,IMAP,curl 8.5.0,c2s,tcp,stub,S,rr,stub,curl (MIT-style),"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,IMAP,IMAP,Python imaplib,c2s,tcp,stub,S,rr,stub,PSF-2.0,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,IMAP,IMAP,Ruby net-imap 0.4.9.1,c2s,tcp,stub,S,rr,stub,Ruby / BSD-2,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,IMAP,IMAP,git 2.43 imap-send,c2s,tcp,stub,S,rr,stub,GPL-2,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,IMAP,IMAP,OpenSSL 3.0.13 -starttls imap,c2s,tcp,stub,S,rr,stub,Apache-2.0,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,NNTP,NNTP,Perl Net::NNTP,c2s,tcp,stub,S,rr,stub,Artistic / GPL,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,NNTP,NNTP,OpenSSL 3.0.13 -starttls nntp,c2s,tcp,stub,S,rr,stub,Apache-2.0,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,MySQL,MySQL,PHP 8.3 mysqli/mysqlnd,c2s,tcp,stub,M,rr,stub,PHP-3.01,"server greets first; the c2s first message is the client's reply, so a project-owned greeting stub is needed (no real server installed; Tier B has one). Command/response sessions of several messages are scriptable with the stub"
+A,DICT,DICT,curl 8.5.0,c2s,tcp,stub,S,rr,stub,curl (MIT-style),server banner first (stub)
+A,LDAP,LDAP,curl 8.5.0 (OpenLDAP 2.6.10),c2s,tcp,sink,S,rr,stub,curl (MIT-style),BindRequest first; search/unbind follow only with a server (none installed)
+A,LDAP,LDAP,OpenJDK 21 JNDI,c2s,tcp,sink,S,rr,stub,GPL-2 with Classpath exception,BindRequest first; search/unbind follow only with a server (none installed)
+A,Telnet,Telnet,curl 8.5.0,c2s,tcp,sink,S,rr,stub,curl (MIT-style),option negotiation; a stub would be needed for more
+A,SSH,SSH,libssh 0.10.6 via curl sftp/scp,c2s,tcp,stub,S,hs,stub,curl (MIT-style),"version banner first, KEXINIT after the server banner (stub gives 2-3 client messages; no real server installed)"
+A,Gopher,Gopher,curl 8.5.0,c2s,tcp,sink,S,1,n/a,curl (MIT-style),one selector line
+A,RTSP,RTSP,curl 8.5.0,c2s,tcp,sink,M,rr,stub,curl (MIT-style),OPTIONS/DESCRIBE; more with a stub
+A,MQTT,MQTT,curl 8.5.0,c2s,tcp,sink,S,rr,stub,curl (MIT-style),CONNECT then SUBSCRIBE/PUBLISH after CONNACK (stub)
+A,SMB,SMB,curl 8.5.0 (smb),c2s,tcp,sink,L,rr,stub,curl (MIT-style),Negotiate first; Session Setup after the response (stub)
+A,RTMP,RTMP,curl 8.5.0 (librtmp 2.3),c2s,tcp,sink,X,hs,stub,curl (MIT-style),"C0+C1 handshake (1537 B), C2 after S0S1S2 (stub)"
+A,SOCKS4,SOCKS,curl 8.5.0,c2s,tcp,sink,S,rr,stub,curl (MIT-style),request; payload after the reply (stub)
+A,SOCKS5,SOCKS,curl 8.5.0,c2s,tcp,sink,S,rr,stub,curl (MIT-style),"method selection, then request after the reply (stub)"
+A,PROXY protocol v1 (HAProxy),PROXY protocol v1 (HAProxy),curl 8.5.0 --haproxy-protocol,c2s,tcp,sink,S,1,n/a,curl (MIT-style),header line then the HTTP request
+A,XMPP,XMPP,OpenSSL 3.0.13 -starttls xmpp,c2s,tcp,sink,M,rr,stub,Apache-2.0,stream header first (stub for more)
+A,PostgreSQL,PostgreSQL,"libpq 16 (psql, pgbench, pg_dump)",c2s,tcp,real,S,long,real,PostgreSQL licence,"postgresql-16 server installed: startup, auth, simple and extended queries, COPY: many messages; replication protocol via pg_basebackup/pg_receivewal"
+A,PostgreSQL,PostgreSQL,OpenSSL 3.0.13 -starttls postgres (SSLRequest),c2s,tcp,real,S,long,real,Apache-2.0,"postgresql-16 server installed: startup, auth, simple and extended queries, COPY: many messages; replication protocol via pg_basebackup/pg_receivewal"
+A,Redis (RESP),Redis (RESP),redis-cli 7.0.15 (hiredis),c2s,tcp,real,S,long,real,BSD-3 (7.0.x),"pipelining, pub/sub, transactions, replication stream"
+A,Redis (RESP),Redis (RESP),PHP 8.3 redis ext,c2s,tcp,real,S,long,real,PHP-3.01,"pipelining, pub/sub, transactions, replication stream"
+A,Redis (RESP),Redis (RESP),redis-server 7.0.15 as replica (PSYNC),c2s,tcp,real,S,long,real,BSD-3 (7.0.x),"pipelining, pub/sub, transactions, replication stream"
+A,Git (git://),Git (git://),git 2.43.0,c2s,tcp,real,M,rr,real,GPL-2,"git-daemon installed: upload-pack negotiation (want/have), receive-pack; multi-flight"
+A,Java RMI (JRMI),Java RMI (JRMI),OpenJDK 21 java.rmi,c2s,tcp,real,S,rr,real,GPL-2 with Classpath exception,handshake then call/return messages; JMX-over-RMI too
+A,DRb (Ruby),DRb (Ruby),Ruby 3.3.6 drb 2.2.0,c2s,tcp,real,S,long,real,Ruby / BSD-2,length-prefixed Marshal call/return pairs
+A,D-Bus (TCP),D-Bus (TCP),dbus-python 1.3.2 (libdbus),c2s,tcp,real,S,long,real,PSF-2.0,dbus-daemon over tcp:host=127.0.0.1: SASL auth then Hello and method calls
+A,D-Bus (TCP),D-Bus (TCP),PyGObject 3.48 Gio,c2s,tcp,real,S,long,real,BSD-3,dbus-daemon over tcp:host=127.0.0.1: SASL auth then Hello and method calls
+A,HTTP/1.x,HTTP/1.x,Python 3.13 http.server,s2c,tcp,real,L,long,real,PSF-2.0,first server message is the response head after the client's request; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,uvicorn 0.54 + starlette (h11),s2c,tcp,real,L,long,real,BSD/MIT/Apache (upstream),first server message is the response head after the client's request; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,Go 1.24.7 net/http,s2c,tcp,real,L,long,real,BSD-3,first server message is the response head after the client's request; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,Node 22 http,s2c,tcp,real,L,long,real,MIT,first server message is the response head after the client's request; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,OpenJDK 21 com.sun.net.httpserver,s2c,tcp,real,L,long,real,GPL-2 with Classpath exception,first server message is the response head after the client's request; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,PHP 8.3 built-in server (php -S),s2c,tcp,real,L,long,real,PHP-3.01,first server message is the response head after the client's request; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,npm http-server 14.1.1 (Node http),s2c,tcp,real,L,long,real,MIT,first server message is the response head after the client's request; keep-alive gives many responses
+A,HTTP/1.x,HTTP/1.x,npm serve 14.2.6 (Node http),s2c,tcp,real,L,long,real,MIT,first server message is the response head after the client's request; keep-alive gives many responses
+A,HTTP/2,HTTP/2,Node 22 http2 server,s2c,tcp,real,S,long,real,MIT,server preface (SETTINGS) then frames
+A,HTTP/2,HTTP/2,Go 1.24.7 net/http (unencrypted h2),s2c,tcp,real,S,long,real,BSD-3,server preface (SETTINGS) then frames
+A,TLS,TLS,OpenSSL 3.0.13 s_server,s2c,tcp,real,X,hs,real,Apache-2.0,ServerHello..Finished flight (self-signed certificate made locally with openssl or keytool)
+A,TLS,TLS,Python 3.13 ssl,s2c,tcp,real,X,hs,real,PSF-2.0,ServerHello..Finished flight (self-signed certificate made locally with openssl or keytool)
+A,TLS,TLS,Node 22 tls,s2c,tcp,real,X,hs,real,MIT,ServerHello..Finished flight (self-signed certificate made locally with openssl or keytool)
+A,TLS,TLS,Go 1.24.7 crypto/tls,s2c,tcp,real,X,hs,real,BSD-3,ServerHello..Finished flight (self-signed certificate made locally with openssl or keytool)
+A,TLS,TLS,OpenJDK 21 JSSE (keytool keystore),s2c,tcp,real,X,hs,real,GPL-2 with Classpath exception,ServerHello..Finished flight (self-signed certificate made locally with openssl or keytool)
+A,TLS,TLS,Ruby 3.3.6 openssl,s2c,tcp,real,X,hs,real,Apache-2.0,ServerHello..Finished flight (self-signed certificate made locally with openssl or keytool)
+A,TLS,TLS,PHP 8.3 stream ssl,s2c,tcp,real,X,hs,real,PHP-3.01,ServerHello..Finished flight (self-signed certificate made locally with openssl or keytool)
+A,PostgreSQL,PostgreSQL,postgresql-16 server,s2c,tcp,real,S,long,real,PostgreSQL licence,first message is a one-byte SSL reply or an Authentication request
+A,Redis (RESP),Redis (RESP),redis-server 7.0.15,s2c,tcp,real,S,long,real,BSD-3 (7.0.x),first message is a reply to the client's command
+A,Git (git://),Git (git://),git-daemon 2.43.0,s2c,tcp,real,L,rr,real,GPL-2,ref advertisement after the request line
+A,Java RMI (JRMI),Java RMI (JRMI),OpenJDK 21 java.rmi registry,s2c,tcp,real,S,rr,real,GPL-2 with Classpath exception,ProtocolAck then returns
+A,DRb (Ruby),DRb (Ruby),Ruby 3.3.6 drb server,s2c,tcp,real,S,long,real,Ruby / BSD-2,reply messages
+A,RFB (VNC),RFB (VNC),TigerVNC x0tigervncserver on Xvfb,s2c,tcp,real,S,hs,real,GPL-2+,"'RFB 003.008' banner first, then security and init messages; framebuffer updates give long sessions"
+A,D-Bus (TCP),D-Bus (TCP),dbus-daemon (tcp:host=127.0.0.1),s2c,tcp,real,S,long,real,AFL-2.1 / GPL-2+,"auth replies, then messages"
+A,DNS,DNS,"glibc stub resolver (getaddrinfo: Python, curl, wget, PHP)",c2s,udp,sink,S,rr,stub,curl (MIT-style),"one query per datagram; a stub answer gives retries and follow-ups (qtype variety), not long sessions"
+A,DNS,DNS,Node 22 c-ares,c2s,udp,sink,S,rr,stub,MIT,"one query per datagram; a stub answer gives retries and follow-ups (qtype variety), not long sessions"
+A,DNS,DNS,Go 1.24.7 net.Resolver,c2s,udp,sink,S,rr,stub,BSD-3,"one query per datagram; a stub answer gives retries and follow-ups (qtype variety), not long sessions"
+A,DNS,DNS,Ruby 3.3.6 Resolv,c2s,udp,sink,S,rr,stub,Ruby / BSD-2,"one query per datagram; a stub answer gives retries and follow-ups (qtype variety), not long sessions"
+A,DNS,DNS,OpenJDK 21 JNDI DNS,c2s,udp,sink,S,rr,stub,GPL-2 with Classpath exception,"one query per datagram; a stub answer gives retries and follow-ups (qtype variety), not long sessions"
+A,DNS,DNS,Chromium 1243 built-in resolver,c2s,udp,sink,S,rr,stub,BSD-3 (and bundled),"one query per datagram; a stub answer gives retries and follow-ups (qtype variety), not long sessions"
+A,TFTP,TFTP,curl 8.5.0,c2s,udp,sink,S,rr,stub,curl (MIT-style),RRQ/WRQ; DATA/ACK exchange with a stub
+A,STUN (WebRTC ICE),STUN (WebRTC ICE),Chromium 1243,c2s,udp,sink,M,rr,stub,BSD-3 (and bundled),binding requests repeat; a stub reply moves ICE on
+A,QUIC,QUIC,Chromium 1243 (forced QUIC to 127.0.0.1),c2s,udp,sink,X,hs,stub,BSD-3 (and bundled),Initial (>=1200 B) then retransmissions; no real HTTP/3 server installed
+A,DTLS,DTLS,OpenSSL 3.0.13 s_client -dtls,c2s,udp,real,L,hs,real,Apache-2.0,"ClientHello, HelloVerifyRequest cookie round trip, flights (openssl s_server -dtls is a real peer)"
+A,DTLS,DTLS,OpenJDK 21 JSSE (SSLEngine DTLS),c2s,udp,real,L,hs,real,GPL-2 with Classpath exception,"ClientHello, HelloVerifyRequest cookie round trip, flights (openssl s_server -dtls is a real peer)"
+A,Syslog (UDP),Syslog (UDP),Python 3.13 logging.SysLogHandler,c2s,udp,sink,M,1,n/a,PSF-2.0,one datagram per message
+A,Syslog (UDP),Syslog (UDP),Go 1.24.7 log/syslog,c2s,udp,sink,M,1,n/a,BSD-3,one datagram per message
+A,DTLS,DTLS,OpenSSL 3.0.13 s_server -dtls,s2c,udp,real,S,hs,real,Apache-2.0,HelloVerifyRequest
+B,FTP,FTP,pyftpdlib 2.2.0 (server),s2c,tcp,real,S,long,real (tier B),MIT,not installed; PyPI index reachable
+B,SMTP,SMTP,aiosmtpd 1.4.6 (server),s2c,tcp,real,S,rr,real (tier B),Apache-2.0,not installed; PyPI index reachable
+B,SSH,SSH,paramiko 5.1.0 (client and server),c2s,tcp,real,S,hs,real (tier B),LGPL-2.1,not installed; PyPI index reachable
+B,SSH,SSH,paramiko 5.1.0 (client and server),s2c,tcp,real,S,hs,real (tier B),LGPL-2.1,not installed; PyPI index reachable
+B,Modbus/TCP,Modbus/TCP,pymodbus 3.16.2 (client and server),c2s,tcp,real,S,long,real (tier B),BSD-3,not installed; PyPI index reachable
+B,WebSocket,HTTP/1.x,websockets 17.4 (client and server),c2s,tcp,real,L,long,real (tier B),BSD-3,not installed; PyPI index reachable
+B,gRPC (HTTP/2),gRPC (HTTP/2),grpcio 1.85.4,c2s,tcp,real,L,long,real (tier B),Apache-2.0,not installed; PyPI index reachable
+B,Thrift,Thrift,thrift 0.25.0,c2s,tcp,real,S,long,real (tier B),Apache-2.0,not installed; PyPI index reachable
+B,ZeroMQ (ZMTP),ZeroMQ (ZMTP),pyzmq 27.3.0 (libzmq),c2s,tcp,real,S,long,real (tier B),BSD-3 (libzmq LGPL-3),not installed; PyPI index reachable
+B,MQTT,MQTT,paho-mqtt 2.2.0 client + amqtt 0.12.2 broker,c2s,tcp,real,S,long,real (tier B),EPL-2.0/EDL-1.0 and MIT,not installed; PyPI index reachable
+B,IRC,IRC,Twisted 26.10 (words/irc),c2s,tcp,real,S,long,real (tier B),MIT,not installed; PyPI index reachable
+B,Telnet,Telnet,Twisted 26.10,c2s,tcp,real,S,long,real (tier B),MIT,not installed; PyPI index reachable
+B,IMAP / POP3 / SMTP servers,IMAP / POP3 / SMTP servers,Twisted 26.10 mail,s2c,tcp,real,S,long,real (tier B),MIT,not installed; PyPI index reachable
+B,SMB / MSRPC,SMB / MSRPC,impacket 0.13.1 (client and server),c2s,tcp,real,L,long,real (tier B),custom Apache-1.1-based; licence needs review,not installed; PyPI index reachable
+B,LDAP,LDAP,ldap3 2.9.1 (client),c2s,tcp,sink,S,rr,stub,LGPL-3,not installed; PyPI index reachable
+B,Memcached,Memcached,pymemcache 4.0.0 (client),c2s,tcp,sink,S,rr,stub,Apache-2.0,not installed; PyPI index reachable
+B,SNMP,SNMP,pysnmp 7.1.34 (agent and manager),c2s,udp,real,M,rr,real (tier B),BSD-2,not installed; PyPI index reachable
+B,NTP,NTP,ntplib 0.4.0 (client),c2s,udp,sink,S,1,n/a,MIT,not installed; PyPI index reachable
+B,DNS,DNS,dnslib 0.9.26 / dnspython 2.9.2 (server and client),c2s,udp,real,S,rr,real (tier B),MIT / ISC,not installed; PyPI index reachable
