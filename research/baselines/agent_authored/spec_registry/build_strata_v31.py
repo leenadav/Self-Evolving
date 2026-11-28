@@ -55,6 +55,14 @@ def main():
     for f in members: first[re.split(r'[-_. ]', f)[0]].add(f)
     sens = sorted(((len(v), k, sorted(v)[:10]) for k, v in first.items() if len(v) >= 3 and len(k) >= 3), reverse=True)
     out['sensitivity_first_token_groups_ge3'] = dict(groups=len(sens), designs_removed_if_collapsed=sum(c - 1 for c, _, _ in sens), top20=[dict(token=k, n=c, members=m) for c, k, m in sens[:20]])
+    lists = {}
+    for sname in ('udp', 'tcp', 'sctp', 'unknown', 'union'):
+        ns = [n for n in fm if (not st[n] if sname == 'unknown' else sname == 'union' or sname in st[n])]
+        ns = [n for n in ns if norm(n) not in CARRIER and norm(fm[n]) not in CARRIER]
+        byf = collections.defaultdict(set)
+        for n in ns: byf[norm(fm[n])].add(n)
+        lists[sname] = {k: sorted(v) for k, v in sorted(byf.items())}
+    json.dump(dict(label='independently agent-authored, not human-authored; designs after collapse, carriers excluded; key = normalized family, value = member names (rows) of that family', registry='protocol_registry_v31.json sha256 860a646e1ec0cfd6172948f8d55821ada0c3a4dc825611c3149b547c7380573a', rule='STRATA_COLLAPSE_METHOD.md', counts={k: len(v) for k, v in lists.items()}, strata=lists), open(os.path.join(HERE, 'strata_v31_designs.json'), 'w'), indent=1, sort_keys=True)
     json.dump(out, open(os.path.join(HERE, 'strata_v31_counts.json'), 'w'), indent=1); print(json.dumps({k: out[k] for k in ('all', 'excluding_carriers', 'overlap', 'collapsed_families')}, indent=1)); print(json.dumps(out['sensitivity_first_token_groups_ge3'])[:600])
 if __name__ == '__main__':
     if '--self-test' in sys.argv: assert toks('gtpv2') == ('gtp',) and toks('gtp-v2') == ('gtp',) and toks('nfs-tcp') == ('nfs',); print('self-test ok')

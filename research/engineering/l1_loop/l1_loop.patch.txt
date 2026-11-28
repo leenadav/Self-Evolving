@@ -75,10 +75,10 @@ index 0000000..542994e
 +}
 diff --git a/go/internal/exp/l1/contract_exec.go b/go/internal/exp/l1/contract_exec.go
 new file mode 100644
-index 0000000..cd21fbe
+index 0000000..b4843af
 --- /dev/null
 +++ b/go/internal/exp/l1/contract_exec.go
-@@ -0,0 +1,317 @@
+@@ -0,0 +1,328 @@
 +package l1
 +
 +import (
@@ -94,7 +94,6 @@ index 0000000..cd21fbe
 +	"strconv"
 +	"strings"
 +	"sync"
-+	"syscall"
 +	"time"
 +)
 +
@@ -129,8 +128,10 @@ index 0000000..cd21fbe
 +//	    must equal the binary's hash (so the verdict is about this binary).
 +//	  - W5: exit 0 = accept, 1 = reject; exit 2, a signal, a timeout, a failure to start, or a reject/accept whose report is
 +//	    missing or not bound to the binary and anchor = error (the loop halts).
-+//	  - W7: PrivateDir (the hidden companion) must not be readable by the loop's own user, or the check is an error; RunAs
-+//	    runs the verifier under another uid.
++//	  - W7: PrivateDir (the hidden companion) must not be readable by the loop's own user, or the check is an error. Running the
++//	    verifier under another uid is the gate's job, outside the product tree (SR-60: the product never changes privileges):
++//	    the gate supplies PrepareCmd, which sets the credential on the command. The loop pre-creates report.json (0666) in a
++//	    directory it owns (0755), so the other uid can write the report and nothing else, and the loop can read it.
 +//	  - W8: the query count is persisted in LedgerPath before each run, with a finite cap.
 +//
 +// The report stays outside the loop's log; only its sha256 enters the log.
@@ -144,8 +145,8 @@ index 0000000..cd21fbe
 +	PublicCasesSHA256 string
 +	ContentPath       string // content.json: copied beside the cases file under that name (the verifier resolves session cases through it)
 +	ContentSHA256     string
-+	PrivateDir        string // exported to the verifier as VERIFIER_PRIVATE_DIR
-+	RunAs             *syscall.Credential
++	PrivateDir        string          // exported to the verifier as VERIFIER_PRIVATE_DIR
++	PrepareCmd        func(*exec.Cmd) // gate-side hook (outside go/): sets the credential or other process attributes before the run
 +	ReportDir         string
 +	Timeout           time.Duration
 +	MaxQueries        int    // 0 = DefaultMaxQueries
@@ -296,9 +297,6 @@ index 0000000..cd21fbe
 +			return x.fail(c.why) // a changed verifier, anchor or case file voids the freeze
 +		}
 +	}
-+	if why := x.spend(); why != "" {
-+		return x.fail(why)
-+	}
 +	res, err := x.Build(req)
 +	if res.Cleanup != nil {
 +		defer res.Cleanup()
@@ -333,11 +331,24 @@ index 0000000..cd21fbe
 +	if err := os.Mkdir(out, 0o700); err != nil {
 +		return x.fail("workdir-failed")
 +	}
-+	if x.RunAs != nil {
-+		_ = os.Chown(out, int(x.RunAs.Uid), int(x.RunAs.Gid))
++	// the report file exists before the run and anyone may write it (a verifier under another uid), but only the loop may add or replace files in out/
++	if f, err := os.OpenFile(filepath.Join(out, "report.json"), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600); err != nil {
++		return x.fail("workdir-failed")
++	} else {
++		_ = f.Close()
++	}
++	if err := os.Chmod(filepath.Join(out, "report.json"), 0o666); err != nil {
++		return x.fail("workdir-failed")
++	}
++	if err := os.Chmod(out, 0o755); err != nil {
++		return x.fail("workdir-failed")
 +	}
 +	if err := os.Chmod(work, 0o555); err != nil {
 +		return x.fail("workdir-failed")
++	}
++	// the query is spent after every check that does not touch the hidden data and before the verifier starts (W8); a build failure costs none
++	if why := x.spend(); why != "" {
++		return x.fail(why)
 +	}
 +	rep := filepath.Join(out, "report.json")
 +	to := x.Timeout
@@ -352,8 +363,8 @@ index 0000000..cd21fbe
 +	if x.PrivateDir != "" {
 +		cmd.Env = append(cmd.Env, "VERIFIER_PRIVATE_DIR="+x.PrivateDir)
 +	}
-+	if x.RunAs != nil {
-+		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: x.RunAs}
++	if x.PrepareCmd != nil {
++		x.PrepareCmd(cmd)
 +	}
 +	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
 +	err = cmd.Run()
@@ -458,10 +469,10 @@ index 0000000..5f07a80
 +}
 diff --git a/go/internal/exp/l1/contract_test.go b/go/internal/exp/l1/contract_test.go
 new file mode 100644
-index 0000000..33670af
+index 0000000..0c88367
 --- /dev/null
 +++ b/go/internal/exp/l1/contract_test.go
-@@ -0,0 +1,428 @@
+@@ -0,0 +1,469 @@
 +//go:build l1testpin
 +
 +package l1
@@ -469,8 +480,10 @@ index 0000000..33670af
 +import (
 +	"fmt"
 +	"os"
++	"os/exec"
 +	"path/filepath"
 +	"strings"
++	"syscall"
 +	"testing"
 +	"time"
 +)
@@ -888,6 +901,45 @@ index 0000000..33670af
 +func TestVerifierV3PinIsRecorded(t *testing.T) {
 +	if len(VerifierV3SHA256) != 64 || !strings.HasPrefix(VerifierV3SHA256, "4d9b257c") || !strings.HasSuffix(VerifierV3SHA256, "e56c38") {
 +		t.Fatalf("pin %q", VerifierV3SHA256)
++	}
++}
++
++func TestPreRunFailuresDoNotSpendAQuery(t *testing.T) { // the hidden data is only reachable at the run, so a build failure costs nothing
++	f := execChecker(t, "rep ACCEPT\nexit 0\n")
++	f.x.Build = func(r ContractRequest) (BuildResult, error) { return BuildResult{}, fmt.Errorf("no build") }
++	if v := f.x.Check(req()); v.Reason != "build-failed" || f.x.Queries() != 0 {
++		t.Fatalf("%+v queries %d", v, f.x.Queries())
++	}
++	f.x.Build = func(r ContractRequest) (BuildResult, error) {
++		return BuildResult{Binary: f.bin, RulesetSHA256: "other"}, nil
++	}
++	if v := f.x.Check(req()); v.Reason != "build-not-bound-to-ruleset" || f.x.Queries() != 0 {
++		t.Fatalf("%+v queries %d", v, f.x.Queries())
++	}
++	f.x.Build = func(r ContractRequest) (BuildResult, error) {
++		return BuildResult{Binary: f.anchor, RulesetSHA256: r.RulesetSHA256}, nil
++	}
++	if v := f.x.Check(req()); v.Reason != "candidate-is-anchor" || f.x.Queries() != 0 {
++		t.Fatalf("%+v queries %d", v, f.x.Queries())
++	}
++}
++
++// A verifier under another uid (the gate's PrepareCmd) writes the pre-created report.json; the loop reads it. The out/ directory stays owned
++// by the loop (falsifier finding on #80: with the directory owned by the other uid and 0700, the loop got report-missing-or-unbound).
++func TestPrepareCmdVerifierReportIsReadableByTheLoop(t *testing.T) {
++	if os.Geteuid() != 0 {
++		t.Skip("needs root to switch uid (the container runs the tests as root); not a quarantine")
++	}
++	// the mock fails unless the out/ directory and the report it just wrote are readable by another user (root reads anything,
++	// so the modes are what the test checks)
++	f := execChecker(t, "D=$(dirname \"$R\")\ncase $(stat -c %a \"$D\") in 755) ;; *) rep REJECT; exit 1;; esac\ncase $(stat -c %a \"$R\") in 666) ;; *) rep REJECT; exit 1;; esac\nrep ACCEPT\ncase $(stat -c %a \"$R\") in *4|*5|*6|*7) ;; *) rep REJECT; exit 1;; esac\nexit 0\n")
++	// the gate-side hook (here the test plays the gate; the product tree contains no credential code, SR-60)
++	f.x.PrepareCmd = func(c *exec.Cmd) {
++		c.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65534, Gid: 65534}}
++	}
++	v := f.x.Check(req())
++	if v.Outcome != ContractAccept || !strings.Contains(v.Reason, "report sha256:") {
++		t.Fatalf("a verifier under another uid's report was not read by the loop: %+v", v)
 +	}
 +}
 diff --git a/go/internal/exp/l1/eprocess.go b/go/internal/exp/l1/eprocess.go

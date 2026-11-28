@@ -84,3 +84,30 @@ Tests: run the contract tests with `go test -tags l1testpin ./internal/exp/l1` (
 The sources, patch and `L1_FREEZE.sha256` are refreshed; the other freeze entries are unchanged.
 Still open (not part of this change): a real end-to-end run through ExecChecker, the build step and canary, and custody of key,
 data and verifier outside the loop.
+
+## v6: the query is spent after the build
+
+Found by the integration thread: `ExecChecker` spent a ledger query before `Build`, so a build failure burned one of the finite queries
+although the hidden data is only reachable when the verifier runs. The spend now happens after the build, the ruleset binding and the
+candidate checks, and still before the verifier starts and still persisted first (W8). New test `TestPreRunFailuresDoNotSpendAQuery`
+(build failure, build not bound to the ruleset, candidate is the anchor: zero queries). Full package with `-tags l1testpin`: ok (64 s).
+Changed: `contract_exec.go`, `contract_test.go`, the patch and their freeze lines.
+
+## v6: RunAs report directory
+
+Falsifier finding from the first real run at #80 (4aa62d2): with `RunAs` set, `out/` was created 0700 and chowned to the RunAs uid, so the
+loop's own user could not read `report.json` and every run ended as `report-missing-or-unbound`. `out/` is now 0755 owned by the RunAs
+uid (only that uid can create files in it; the loop can read the report). New test `TestRunAsReportIsReadableByTheLoop` runs the mock as
+uid 65534 and makes the mock fail unless `out/` is 755 and the report is world-readable (it failed first, with 700). It needs root to switch
+uid, so it skips as non-root; the container runs the tests as root. Full package with `-tags l1testpin`: ok (65.6 s).
+
+## v6: no credential code in the product tree (SR-60)
+
+Found by the integration thread: `go test ./cmd/protodetect` failed `TestNoPrivilegeChangesAnywhereInTheProduct` because `contract_exec.go`
+held `os.Chown` and `SysProcAttr{Credential: ...}` (the `RunAs` field, which I added for W7 and then widened in the RunAs fix). The test is a
+security requirement and is not touched. `ExecChecker.RunAs` is removed. Replacement: the loop pre-creates `report.json` (0666) in an `out/` it owns
+(0755), so a verifier running under another uid can write the report and nothing else, and the loop reads it without any chown. The gate sets the
+credential itself through the new hook `PrepareCmd func(*exec.Cmd)`, supplied from code outside the product tree (the product contains no credential
+code). Anyone who used `RunAs` must move that line to their gate-side `PrepareCmd`. The test plays the gate with uid 65534
+(`TestPrepareCmdVerifierReportIsReadableByTheLoop`, which needs root and skips otherwise): the mock verifier fails unless `out/` is 755 and
+`report.json` is 666. Verified: `go test ./cmd/protodetect` ok (privilege guard passes), full l1 package with `-tags l1testpin` ok (76 s).

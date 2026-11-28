@@ -1,0 +1,288 @@
+[
+ {
+  "claim": "measured",
+  "claimed_bits": 2.19,
+  "consts": [
+   {
+    "negatives_reaching": 1460,
+    "offset": 1,
+    "rarity_upper": 0.0026,
+    "side": "src",
+    "value": "fe"
+   },
+   {
+    "negatives_reaching": 1460,
+    "offset": 2,
+    "rarity_upper": 0.0026,
+    "side": "src",
+    "value": "ff"
+   },
+   {
+    "negatives_reaching": 1400,
+    "offset": 13,
+    "rarity_upper": 0.0052,
+    "side": "src",
+    "value": "03"
+   },
+   {
+    "negatives_reaching": 1340,
+    "offset": 21,
+    "rarity_upper": 0.0077,
+    "side": "src",
+    "value": "00"
+   },
+   {
+    "negatives_reaching": 1340,
+    "offset": 25,
+    "rarity_upper": 0.0066,
+    "side": "src",
+    "value": "fe"
+   },
+   {
+    "negatives_reaching": 1300,
+    "offset": 26,
+    "rarity_upper": 0.0056,
+    "side": "src",
+    "value": "ff"
+   },
+   {
+    "negatives_reaching": 1460,
+    "offset": 1,
+    "rarity_upper": 0.0026,
+    "side": "dst",
+    "value": "fe"
+   },
+   {
+    "negatives_reaching": 1400,
+    "offset": 10,
+    "rarity_upper": 0.0228,
+    "side": "dst",
+    "value": "01"
+   },
+   {
+    "negatives_reaching": 1210,
+    "offset": 13,
+    "rarity_upper": 0.0032,
+    "side": "dst",
+    "value": "01"
+   },
+   {
+    "negatives_reaching": 910,
+    "offset": 18,
+    "rarity_upper": 0.0112,
+    "side": "dst",
+    "value": "01"
+   },
+   {
+    "negatives_reaching": 899,
+    "offset": 25,
+    "rarity_upper": 0.0114,
+    "side": "dst",
+    "value": "fe"
+   },
+   {
+    "negatives_reaching": 899,
+    "offset": 26,
+    "rarity_upper": 0.0081,
+    "side": "dst",
+    "value": "fd"
+   }
+  ],
+  "echo": {
+   "deny": [
+    "6f636f6c730d0a557067726164653a20",
+    "6f636f6c730d0a446174653a20536174",
+    "6f636f6c730d0a5365727665723a2041",
+    "6f636f6c730d0a5365727665723a2054"
+   ],
+   "req": {
+    "offset": 27,
+    "width": 16
+   },
+   "resp": {
+    "offset": 60,
+    "width": 16
+   }
+  },
+  "family": "DTLS",
+  "id": "DTLS/dtls_cookie/echo",
+  "selector": "dtls_cookie"
+ },
+ {
+  "claim": "measured",
+  "claimed_bits": 1.54,
+  "consts": [
+   {
+    "negatives_reaching": 2437,
+    "offset": 16,
+    "rarity_upper": 0.0242,
+    "side": "src",
+    "value": "00"
+   },
+   {
+    "negatives_reaching": 2188,
+    "offset": 31,
+    "rarity_upper": 0.0351,
+    "side": "src",
+    "value": "00"
+   },
+   {
+    "negatives_reaching": 2178,
+    "offset": 32,
+    "rarity_upper": 0.057,
+    "side": "src",
+    "value": "00"
+   },
+   {
+    "negatives_reaching": 2168,
+    "offset": 35,
+    "rarity_upper": 0.0181,
+    "side": "src",
+    "value": "00"
+   },
+   {
+    "negatives_reaching": 2128,
+    "offset": 37,
+    "rarity_upper": 0.0476,
+    "side": "src",
+    "value": "00"
+   },
+   {
+    "negatives_reaching": 2128,
+    "offset": 39,
+    "rarity_upper": 0.0476,
+    "side": "src",
+    "value": "00"
+   },
+   {
+    "negatives_reaching": 2532,
+    "offset": 0,
+    "rarity_upper": 0.0015,
+    "side": "dst",
+    "value": "e4"
+   },
+   {
+    "negatives_reaching": 2532,
+    "offset": 3,
+    "rarity_upper": 0.0015,
+    "side": "dst",
+    "value": "e9"
+   },
+   {
+    "negatives_reaching": 2472,
+    "offset": 11,
+    "rarity_upper": 0.0023,
+    "side": "dst",
+    "value": "18"
+   },
+   {
+    "negatives_reaching": 2472,
+    "offset": 14,
+    "rarity_upper": 0.0023,
+    "side": "dst",
+    "value": "49"
+   },
+   {
+    "negatives_reaching": 2298,
+    "offset": 32,
+    "rarity_upper": 0.0017,
+    "side": "dst",
+    "value": "ee"
+   },
+   {
+    "negatives_reaching": 2216,
+    "offset": 42,
+    "rarity_upper": 0.0026,
+    "side": "dst",
+    "value": "ba"
+   }
+  ],
+  "echo": {
+   "deny": [
+    "67726164653a2077"
+   ],
+   "req": {
+    "offset": 40,
+    "width": 8
+   },
+   "resp": {
+    "offset": 24,
+    "width": 8
+   }
+  },
+  "family": "NTP",
+  "id": "NTP/rr/echo",
+  "selector": "rr"
+ },
+ {
+  "claim": "measured",
+  "claimed_bits": 0.57,
+  "consts": [
+   {
+    "negatives_reaching": 2412,
+    "offset": 0,
+    "rarity_upper": 0.052,
+    "side": "src",
+    "value": "00"
+   },
+   {
+    "negatives_reaching": 2412,
+    "offset": 2,
+    "rarity_upper": 0.2158,
+    "side": "src",
+    "value": "00"
+   },
+   {
+    "negatives_reaching": 2412,
+    "offset": 0,
+    "rarity_upper": 0.0023,
+    "side": "dst",
+    "value": "01"
+   },
+   {
+    "negatives_reaching": 2412,
+    "offset": 2,
+    "rarity_upper": 0.1983,
+    "side": "dst",
+    "value": "00"
+   },
+   {
+    "negatives_reaching": 2282,
+    "offset": 20,
+    "rarity_upper": 0.1262,
+    "side": "dst",
+    "value": "00"
+   },
+   {
+    "negatives_reaching": 2282,
+    "offset": 22,
+    "rarity_upper": 0.129,
+    "side": "dst",
+    "value": "00"
+   },
+   {
+    "negatives_reaching": 2282,
+    "offset": 24,
+    "rarity_upper": 0.1037,
+    "side": "dst",
+    "value": "00"
+   }
+  ],
+  "echo": {
+   "deny": [
+    "2f20485454502f312e310d0a486f7374"
+   ],
+   "req": {
+    "offset": 4,
+    "width": 16
+   },
+   "resp": {
+    "offset": 4,
+    "width": 16
+   }
+  },
+  "family": "STUN/TURN",
+  "id": "STUN/TURN/rr/echo",
+  "selector": "rr"
+ }
+]

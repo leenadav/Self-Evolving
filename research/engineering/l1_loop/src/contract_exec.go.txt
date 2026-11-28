@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -48,8 +47,10 @@ type BuildResult struct {
 //	    must equal the binary's hash (so the verdict is about this binary).
 //	  - W5: exit 0 = accept, 1 = reject; exit 2, a signal, a timeout, a failure to start, or a reject/accept whose report is
 //	    missing or not bound to the binary and anchor = error (the loop halts).
-//	  - W7: PrivateDir (the hidden companion) must not be readable by the loop's own user, or the check is an error; RunAs
-//	    runs the verifier under another uid.
+//	  - W7: PrivateDir (the hidden companion) must not be readable by the loop's own user, or the check is an error. Running the
+//	    verifier under another uid is the gate's job, outside the product tree (SR-60: the product never changes privileges):
+//	    the gate supplies PrepareCmd, which sets the credential on the command. The loop pre-creates report.json (0666) in a
+//	    directory it owns (0755), so the other uid can write the report and nothing else, and the loop can read it.
 //	  - W8: the query count is persisted in LedgerPath before each run, with a finite cap.
 //
 // The report stays outside the loop's log; only its sha256 enters the log.
@@ -63,8 +64,8 @@ type ExecChecker struct {
 	PublicCasesSHA256 string
 	ContentPath       string // content.json: copied beside the cases file under that name (the verifier resolves session cases through it)
 	ContentSHA256     string
-	PrivateDir        string // exported to the verifier as VERIFIER_PRIVATE_DIR
-	RunAs             *syscall.Credential
+	PrivateDir        string          // exported to the verifier as VERIFIER_PRIVATE_DIR
+	PrepareCmd        func(*exec.Cmd) // gate-side hook (outside go/): sets the credential or other process attributes before the run
 	ReportDir         string
 	Timeout           time.Duration
 	MaxQueries        int    // 0 = DefaultMaxQueries
@@ -215,9 +216,6 @@ func (x *ExecChecker) Check(req ContractRequest) (verdict ContractVerdict) {
 			return x.fail(c.why) // a changed verifier, anchor or case file voids the freeze
 		}
 	}
-	if why := x.spend(); why != "" {
-		return x.fail(why)
-	}
 	res, err := x.Build(req)
 	if res.Cleanup != nil {
 		defer res.Cleanup()
@@ -252,11 +250,24 @@ func (x *ExecChecker) Check(req ContractRequest) (verdict ContractVerdict) {
 	if err := os.Mkdir(out, 0o700); err != nil {
 		return x.fail("workdir-failed")
 	}
-	if x.RunAs != nil {
-		_ = os.Chown(out, int(x.RunAs.Uid), int(x.RunAs.Gid))
+	// the report file exists before the run and anyone may write it (a verifier under another uid), but only the loop may add or replace files in out/
+	if f, err := os.OpenFile(filepath.Join(out, "report.json"), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600); err != nil {
+		return x.fail("workdir-failed")
+	} else {
+		_ = f.Close()
+	}
+	if err := os.Chmod(filepath.Join(out, "report.json"), 0o666); err != nil {
+		return x.fail("workdir-failed")
+	}
+	if err := os.Chmod(out, 0o755); err != nil {
+		return x.fail("workdir-failed")
 	}
 	if err := os.Chmod(work, 0o555); err != nil {
 		return x.fail("workdir-failed")
+	}
+	// the query is spent after every check that does not touch the hidden data and before the verifier starts (W8); a build failure costs none
+	if why := x.spend(); why != "" {
+		return x.fail(why)
 	}
 	rep := filepath.Join(out, "report.json")
 	to := x.Timeout
@@ -271,8 +282,8 @@ func (x *ExecChecker) Check(req ContractRequest) (verdict ContractVerdict) {
 	if x.PrivateDir != "" {
 		cmd.Env = append(cmd.Env, "VERIFIER_PRIVATE_DIR="+x.PrivateDir)
 	}
-	if x.RunAs != nil {
-		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: x.RunAs}
+	if x.PrepareCmd != nil {
+		x.PrepareCmd(cmd)
 	}
 	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
 	err = cmd.Run()

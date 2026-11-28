@@ -5,8 +5,10 @@ package l1
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -424,5 +426,44 @@ func TestExecCheckerInsideTheLoop(t *testing.T) {
 func TestVerifierV3PinIsRecorded(t *testing.T) {
 	if len(VerifierV3SHA256) != 64 || !strings.HasPrefix(VerifierV3SHA256, "4d9b257c") || !strings.HasSuffix(VerifierV3SHA256, "e56c38") {
 		t.Fatalf("pin %q", VerifierV3SHA256)
+	}
+}
+
+func TestPreRunFailuresDoNotSpendAQuery(t *testing.T) { // the hidden data is only reachable at the run, so a build failure costs nothing
+	f := execChecker(t, "rep ACCEPT\nexit 0\n")
+	f.x.Build = func(r ContractRequest) (BuildResult, error) { return BuildResult{}, fmt.Errorf("no build") }
+	if v := f.x.Check(req()); v.Reason != "build-failed" || f.x.Queries() != 0 {
+		t.Fatalf("%+v queries %d", v, f.x.Queries())
+	}
+	f.x.Build = func(r ContractRequest) (BuildResult, error) {
+		return BuildResult{Binary: f.bin, RulesetSHA256: "other"}, nil
+	}
+	if v := f.x.Check(req()); v.Reason != "build-not-bound-to-ruleset" || f.x.Queries() != 0 {
+		t.Fatalf("%+v queries %d", v, f.x.Queries())
+	}
+	f.x.Build = func(r ContractRequest) (BuildResult, error) {
+		return BuildResult{Binary: f.anchor, RulesetSHA256: r.RulesetSHA256}, nil
+	}
+	if v := f.x.Check(req()); v.Reason != "candidate-is-anchor" || f.x.Queries() != 0 {
+		t.Fatalf("%+v queries %d", v, f.x.Queries())
+	}
+}
+
+// A verifier under another uid (the gate's PrepareCmd) writes the pre-created report.json; the loop reads it. The out/ directory stays owned
+// by the loop (falsifier finding on #80: with the directory owned by the other uid and 0700, the loop got report-missing-or-unbound).
+func TestPrepareCmdVerifierReportIsReadableByTheLoop(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root to switch uid (the container runs the tests as root); not a quarantine")
+	}
+	// the mock fails unless the out/ directory and the report it just wrote are readable by another user (root reads anything,
+	// so the modes are what the test checks)
+	f := execChecker(t, "D=$(dirname \"$R\")\ncase $(stat -c %a \"$D\") in 755) ;; *) rep REJECT; exit 1;; esac\ncase $(stat -c %a \"$R\") in 666) ;; *) rep REJECT; exit 1;; esac\nrep ACCEPT\ncase $(stat -c %a \"$R\") in *4|*5|*6|*7) ;; *) rep REJECT; exit 1;; esac\nexit 0\n")
+	// the gate-side hook (here the test plays the gate; the product tree contains no credential code, SR-60)
+	f.x.PrepareCmd = func(c *exec.Cmd) {
+		c.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65534, Gid: 65534}}
+	}
+	v := f.x.Check(req())
+	if v.Outcome != ContractAccept || !strings.Contains(v.Reason, "report sha256:") {
+		t.Fatalf("a verifier under another uid's report was not read by the loop: %+v", v)
 	}
 }

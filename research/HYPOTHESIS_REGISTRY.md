@@ -35,3 +35,13 @@ Updated after Phase B (falsifier challenge C-01..C-14). No hypothesis has experi
 | H-R2 | Dependence: ≥ 70 % of component pairs have joint / cross-flow-shuffle ratio ≤ 2 on negative flows | 0.5 [G] | proposed | kill K-E2 |
 | H-R3 | Variant E-a passes isolation and bounds (zero authoritative difference, ≤ 512 B + 64 B per flow, work ≤ X_flow) | 0.9 [G] | proposed | K-E3, K-E4 |
 | H-R4 | After the E1 corpus, E-a has ≥ 3 more `verified` protocols than D (new falsifier commitment, one look) | 0.25 [G] | proposed | K-E5 |
+| H-DI-1 | Governance group (tiers, separation of authority, fail-closed admission, evidence binding, hash-chained log, mode labels) transfers to a second domain with only an adapter | 0.75 [G] | proposed | any core edit encoding a protocol or classification concept (DOMAIN_INDEPENDENCE_ASSESSMENT §5) |
+| H-DI-2 | Anchored comparison and query-budget accounting transfer (different behaviour metric) | 0.65 [G] | proposed | metric not a pseudometric on the domain |
+| H-DI-3 | E-process / e-BH promotion transfers where a per-unit hit event exists (WAF yes, scheduler no) | 0.50 [G] | proposed | unit independence cannot be stated on the WAF |
+| H-DI-4 | FP ledger and the θ law transfer | 0.35 [G] | proposed | no usable benign unit definition |
+| H-DI-5 | Behavioural verifier harness transfers (comparator changes) | 0.45 [G] | proposed | harness bakes in protocol-shaped answers |
+| H-DI-6 | Learner, atoms, cgate transfer | 0.10 [G] | proposed | (a transfer would be a surprise) |
+| H-DI-7 | Full cycle independence on a far domain (scheduler) with only an adapter | 0.20 [G] | proposed | A6-type claims have no analogue |
+| H-TB-1 | Authoritative admission R-adm (conjunction over complete bound evidence, absent or error = reject) is exhaustively testable (768 cases) and no experimental result can print the authoritative label | 0.9 [G] | proposed | TM-1 to TM-3 (TRUST_BOUNDARY_MODEL §8) |
+| H-TB-2 | The K-step scenario with an FP-budget ledger stops admission at the budget; without a ledger K valid rules can exceed it | 0.9 [G] | proposed | TM-6 |
+| H-TB-3 | Fable H8 ownership: for disjoint-region rules, installed FP error over T retries is at most g·ln(1+0.582T)/k independent of the rule count, valid only with fresh k-samples per try (our lab null is reused), random term only | 0.3 [G] | proposed, not adopted | E-FL-04 |
