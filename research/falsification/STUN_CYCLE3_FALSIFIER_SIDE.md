@@ -6,7 +6,7 @@ ESTIMATED, empirical, counts from the lab's coverage; no contract check applied.
 
 The clause is on the first condition of `stunDatagram` (`go/internal/protocols/framed/datagram_services.go`): `len>=20 && b[0]&0xc0==0 && b[4:8]==21 12 a4 42` (old). The generator takes the candidate's declared added set (default classic Binding request 0x0001, response 0x0101, error 0x0111, with length closure `be16(b[2:4])+20==len(b)`).
 
-Corpus (seed 20261128): 546,707 cases in 4 shards (the replay limit is 64 MiB per file): A. every 16-bit message type x {magic cookie, random 16-byte id} x {length closure ok, off by 4} x {empty body, one MAPPED-ADDRESS body}, 524,284 cases; B. bit-flip and truncation mutants of 2,441 open lab datagrams from all open UDP families, 21,969; C. 150 TFTP-shaped collision probes. Shard sha256 values (a regeneration with the same seed, the same lab file and the same generator must reproduce them): 9f1d53e1c7a3eed5…, 4de50d6ee00b90437…, efb70ec97349f043…, c74d444b1cb02472….
+Corpus (seed 20261128): 546,707 cases in 4 shards (the replay limit is 64 MiB per file): A. every 16-bit message type x {magic cookie, random 16-byte id} x {length closure ok, off by 4} x {empty body, one MAPPED-ADDRESS body}, 524,288 cases; B. bit-flip and truncation mutants of 2,441 open lab datagrams from all open UDP families, 21,969; C. 450 TFTP-shaped collision probes. Shard sha256 values (a regeneration with the same seed, the same lab file and the same generator must reproduce them): 9f1d53e1c7a3eed5…, 4de50d6ee00b90437…, efb70ec97349f043…, c74d444b1cb02472….
 
 Checker (counts only), rule M: D0-identified outputs identical; a D0-unidentified output may differ only by becoming `stun`-identified on an input with `added and not old`; every other output identical including the reason; a header failure replaced by a later failure on `added and not old` is listed in the reason ledger (S5), not counted as a violation. Converse C: every `added and not old` message with an empty or MAPPED-ADDRESS-only body is identified.
 
@@ -23,7 +23,7 @@ Limits: the oracle encodes the candidate's declared types, so a candidate whose 
 
 ## 2. Headroom pilot
 
-Question: with the minimal header change, how many classic sessions does D0 gain? Reference build above, open lab data only: all 1,817 open UDP lab files (batches 1 to 6 open, 10 open and 12), each replayed with and without the STUN hint.
+Question: with the minimal header change, how many classic sessions does D0 gain? Reference build above, open lab data only: the 1,817 open UDP lab files (every open lab manifest I had extracted, plus batch 10 open and batch 12), each replayed with and without the STUN hint.
 
 - Datagrams whose answer differs between D0 and the reference: 320, all in stun-client against coturn sessions (batches 4 and 12), all `malformed (Invalid STUN header)` becoming `identified stun`. Zero differences in every other lineage (DNS, DHCP, TFTP, RADIUS, Syslog, IKE, OpenVPN, QUIC, CoAP, SNMP, NTP, WireGuard and the rest).
 - Classic sessions: 121 (61 in batch 4, 60 in batch 12). D0 identifies 0 of 121. The reference identifies 120 of 121 (every datagram identified in those 120); 1 session stays malformed and I did not investigate why.
