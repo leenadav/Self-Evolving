@@ -66,4 +66,26 @@ When the theorist's converter lands, before any arm runs I will check:
 4. The K-null test of section B, and a grep of the converted files for the forbidden markers and for any target-specific
    candidate text.
 
+## D. K to prior converter (#108, D-070), review against my lossless criteria
+
+`k_to_prior.py` self-test passes on my checkout (`k_to_prior self-test: ok`). The taxonomy is published and frozen: see
+`taxonomy/TAXONOMY_FREEZE.md` (sha256 `c47380ba...d04138`). Findings:
+1. **K5 has no placebo.** The placebo permutes weights over the same keys, but every K5 weight is 1/16 on the exact failing
+   texts, so P's K5 file is byte-identical in content to K's (I checked). Either build P's K5 on an equal number of other texts
+   drawn from the space by the hash order, or drop K5 from both K and P and report it as unrepresented. Until then K5 is
+   not placebo-controlled.
+2. **Accounting is nearly a tautology.** `unaccounted` = records minus (S1-S6 plus S7 records), and every record is one of the
+   two, so it is 0 by construction. It does not show that each record influenced a weight. Add: the count of records with at least one
+   exported feature, and the list of features seen in records but absent from the K2/K3 prefixes (must be empty).
+3. **Tags must be mechanical.** `obs.jsonl` carries `features` written by whoever produced it. Rule 2 of the freeze record closes
+   this: `verify` recomputes them from the space. Cycle-1 candidates (a constants rule) are probably outside the space and
+   so contribute nothing; then K is empty for cycle 2 and, after the section B fix, equals arm 0 exactly. That is the honest result of a
+   two-cycle chain, and I will not count it as a failure of K.
+4. **P is one permutation.** A single hash-ordered permutation can by chance keep a high weight on a useful feature. Report its fixed
+   points and, for the gate, run P with 5 seeds (`sha256(inputs, j)`, j = 0..4) and use the median. Source difference: the
+   coordinator described P as built from another curriculum's state; this converter builds it by permutation. I accept the permutation
+   (same size and format) if rule 1 of this section is applied; say which one the joint file names.
+5. Weights are clamped to [1/16, 16] and the K2/K3 prefixes are disjoint, so the proposer's multiplicative merge cannot double count.
+   Lift with one accepted candidate is thin (as the theorist states); no objection.
+
 D-069 (knockout revision): not yet visible on any branch; I will review it when it is pushed.
