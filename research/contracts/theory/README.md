@@ -1,7 +1,7 @@
-# Contract-governed architecture evolution: theory (draft 1)
+# Contract-governed architecture evolution: theory (draft 3)
 
 Author: Theorist (Sonnet), track "Contract-Governed Architecture Evolution", 2026-11-28. Draft, theory only. **No implementation, no change to `KidCarmi/Culvert` or `leenadav/protocol-detector`.**
-I did not read `research/falsification/` or `research/contracts/falsification/`.
+**Independence.** For round 1 (and the written part of round 2) I did not read `research/falsification/` or `research/contracts/falsification/`, so those rounds are independent of the Falsifier's work. Round 3 is a *response* to the Falsifier's round-2 review (PR #8, `REVIEW_THEORY_ROUND2_AND_PLAN_RECONCILIATION.md`, the one file I was cleared to read): H-C-15(c) withdrawn, H-C-24 replaced by H-C-24b with a deferred H-C-24c, H-C-14 restated with lower-bound rules, Prop. 5.1 corrected (2.54x, not 24x, for a stop-at-first-accept gate), stages aligned to the merged plan. It is not independent of that review.
 
 | File | Content |
 |---|---|
@@ -25,5 +25,5 @@ I did not read `research/falsification/` or `research/contracts/falsification/`.
 
 ## Not established
 
-Nothing is tested. The claim that Culvert's gate would pass a weakening with an amendment record is read from source, not run. Literature is mostly from memory (four items checked by search summary only).
+Nothing is tested. The claim that Culvert's gate would pass a weakening with an amendment record was read from source by me, not run by me. Per the PI review, the Falsifier's probes E1 to E12 in PR #8 have since executed it; that result is **checked by the Falsifier, not by me**, and I have not read those probes. Literature is mostly from memory (four items checked by search summary only).
 The usefulness of the approach for the research is H-C-12 and is open; my prior that the full proposed gate beats the engine's existing lock-and-retire mechanism by at least 10 points is 0.35.
