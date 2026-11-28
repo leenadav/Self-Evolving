@@ -81,16 +81,18 @@ def analyse_scapy(path, text):
     return dict(module=os.path.basename(path), classes=out)
 # ---------- Zeek: analyzers and their binpac/scripts ----------
 ZK_CHECK = re.compile(r'&check\s*\(([^)]*)\)')
+ZK_FLOW = re.compile(r'TCP_ApplicationAnalyzer|analyzer::tcp::|tcp::TCP_|\bUDP_\w+|analyzer::udp::|ANALYZER_\w*UDP|\bover\s+(?:TCP|UDP)\b')
 ZK_PAIR = re.compile(r'\b(pending|trans_id|transaction_id|req_id|request_id|seq|reply|request|response|orig_h|resp_h)\b')
 def analyse_zeek(name, files):
-    checks = []; pair = {}; consts = 0
+    checks = []; pair = {}; consts = 0; strict = 0
     for fn, text in files:
+        strict += len(ZK_FLOW.findall(text))
         for i, l in enumerate(text.split('\n')):
             for m in ZK_CHECK.finditer(l): checks.append(dict(file=fn, line=i + 1, expr=m.group(1).strip()[:100]))
             if fn.endswith('.zeek') and ('pending' in l or 'trans_id' in l):
                 for w in ZK_PAIR.findall(l): pair[w] = pair.get(w, 0) + 1
             if fn.endswith('consts.zeek') and re.match(r'^\s*\[', l): consts += 1
-    return dict(name=name, files=[f for f, _ in files][:12], binpac_checks=checks[:20], n_checks=len(checks), const_table_rows=consts, pairing_words=pair)
+    return dict(name=name, files=[f for f, _ in files][:12], binpac_checks=checks[:20], n_checks=len(checks), const_table_rows=consts, pairing_words=pair, flow_strict_hits=strict, flow_strict=strict > 0)
 def main():
     mode, src, out = sys.argv[1:4]; res = {}
     if mode == 'ndpi':
@@ -113,7 +115,7 @@ def main():
                 files = []
                 for root, _, fs in os.walk(dd):
                     for f in sorted(fs):
-                        if f.endswith(('.pac', '.zeek', '.cc', '.h', '.spicy')): files.append((os.path.relpath(os.path.join(root, f), src), open(os.path.join(root, f), encoding='utf-8', errors='replace').read()))
+                        if f.endswith(('.pac', '.zeek', '.cc', '.h', '.spicy', '.evt')): files.append((os.path.relpath(os.path.join(root, f), src), open(os.path.join(root, f), encoding='utf-8', errors='replace').read()))
                 res['%s:%s' % (os.path.basename(os.path.dirname(dd)) + '/' + os.path.basename(os.path.dirname(os.path.dirname(dd))), n)] = analyse_zeek(n, files)
     json.dump(res, open(out, 'w'), separators=(',', ':'))
     print(mode, len(res))

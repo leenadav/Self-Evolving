@@ -1,0 +1,192 @@
+{
+ "wireshark": {
+  "rows": 1721,
+  "flow_dissectors": 695,
+  "with_relation": 40,
+  "with_placed_relation": 7,
+  "with_constants_strict": 74,
+  "with_constants_loose": 198,
+  "flow_added_by_heuristic_lists": 0
+ },
+ "ndpi": {
+  "rows": 265,
+  "flow_dissectors": 262,
+  "with_relation": 0,
+  "with_placed_relation": 0,
+  "with_constants_strict": 0,
+  "with_constants_loose": 127
+ },
+ "scapy": {
+  "rows": 1951,
+  "flow_dissectors": 32,
+  "with_relation": 6,
+  "with_placed_relation": 2,
+  "with_constants_strict": 0,
+  "with_constants_loose": 17
+ },
+ "zeek": {
+  "rows": 122,
+  "flow_dissectors": 87,
+  "with_relation": 37,
+  "with_placed_relation": 28,
+  "with_constants_strict": 0,
+  "with_constants_loose": 23
+ },
+ "suricata": {
+  "rows": 50,
+  "flow_dissectors": 35,
+  "with_relation": 5,
+  "with_placed_relation": 5,
+  "with_constants_strict": 10,
+  "with_constants_loose": 24
+ },
+ "distinct_flow_protocols": 892,
+ "distinct_flow_protocols_with_relation": 68,
+ "distinct_flow_protocols_with_placed_relation": 27,
+ "distinct_flow_protocols_with_wire_constants_strict": 217,
+ "distinct_flow_protocols_with_constants_loose": 332,
+ "distinct_flow_protocols_with_relation_or_strict_constant": 255,
+ "distinct_flow_protocols_non_wireshark_new_vs_wireshark": 197,
+ "suricata_new_vs_all_others": 4,
+ "v3_reference": {
+  "distinct_flow_protocols": 888,
+  "distinct_flow_protocols_with_relation": 43,
+  "distinct_flow_protocols_with_placed_relation": 9,
+  "distinct_flow_protocols_with_source_constants": 150,
+  "distinct_flow_protocols_without_wireshark": 193
+ },
+ "port_inheritance": {
+  "v3_inherited": 229,
+  "v31_inherited": 240,
+  "by_rule": {
+   "name": 85,
+   "alias": 3,
+   "v3": 152
+  },
+  "skipped": {
+   "carrier": 13,
+   "too_many_ports": 32,
+   "ambiguous_no_name_match": 4
+  },
+  "kept_aliases": {
+   "domain": [
+    "dns"
+   ],
+   "snmptrap": [
+    "snmp"
+   ],
+   "bootps": [
+    "dhcp"
+   ],
+   "bootpc": [
+    "dhcp"
+   ]
+  },
+  "regression_excluded": {
+   "hkp": null,
+   "radanhttp": null
+  },
+  "examples": {
+   "carrier": [
+    [
+     "www",
+     "http"
+    ],
+    [
+     "wwwhttp",
+     "http"
+    ],
+    [
+     "httpalt",
+     "http"
+    ],
+    [
+     "ssdp",
+     "http"
+    ],
+    [
+     "ssoservice",
+     "http"
+    ],
+    [
+     "icslap",
+     "http"
+    ],
+    [
+     "ndlaas",
+     "http"
+    ],
+    [
+     "msruleengine",
+     "http"
+    ]
+   ],
+   "too_many_ports": [
+    [
+     "smux",
+     "snmp"
+    ],
+    [
+     "sightline",
+     "radius"
+    ],
+    [
+     "samsgport",
+     "radius"
+    ],
+    [
+     "mpsraft",
+     "radius"
+    ],
+    [
+     "exlmagent",
+     "gsm_ipa"
+    ],
+    [
+     "remotewaresrv",
+     "gsm_ipa"
+    ],
+    [
+     "cgms",
+     "gsm_ipa"
+    ],
+    [
+     "iiadmin",
+     "gsm_ipa"
+    ]
+   ],
+   "ambiguous": [
+    [
+     "mswbtserver",
+     [
+      "rdpudp",
+      "tpkt"
+     ]
+    ],
+    [
+     "turn",
+     [
+      "classicstun",
+      "stun"
+     ]
+    ],
+    [
+     "commplexmain",
+     [
+      "cpfi",
+      "peekremote",
+      "tapa"
+     ]
+    ],
+    [
+     "adws",
+     [
+      "mc-nmf",
+      "nmf"
+     ]
+    ]
+   ]
+  }
+ },
+ "sha256_protocol_registry_v31": "860a646e1ec0cfd6172948f8d55821ada0c3a4dc825611c3149b547c7380573a"
+}
