@@ -1,0 +1,15 @@
+{
+  "about": "Allow-list for research/ci/check_no_hidden_data.py. Each entry is pinned by sha256, so a changed file must be reviewed again. Never allow-list hidden, held-out or sealed data itself: only hashes of it may be committed.",
+  "max_bytes": 1048576,
+  "allow_large": {
+    "research/baselines/agent_authored/spec_registry/protocol_registry.json": {"sha256": "c60af0f53cecedd1d37f2258800459768b34a91314850dc9f31f70e90849cbb4", "why": "public spec registry v1 built from Wireshark source"},
+    "research/baselines/agent_authored/spec_registry/protocol_registry_v2.json": {"sha256": "ab2a3c2cb9c4ae248058dad55667c71df3985599e54deaf9f612bb35edbe2a73", "why": "public spec registry v2 (R-5 audited)"},
+    "research/engineering/variants/build/expvariant-linux-amd64": {"sha256": "5e390c5ab2d982ba07cd7e80bacaae3868a747e67473f5e1e2c3109114201c07", "why": "frozen variant binary, FREEZE_MANIFEST.json"},
+    "research/engineering/variants/build/expvariant-linux-amd64-v2": {"sha256": "2196f20c87eb434b3360e9c701d06a0605734be19fbeea35adf7cb149b79c19c", "why": "frozen variant binary, FREEZE_MANIFEST_v2.json"},
+    "research/engineering/variants/build/expvariant-linux-amd64-cgv2": {"sha256": "0bfb334a40ebaf7609c4563e6f22fdcfc64a3fcdddbf22b5e705e87d3a82917c", "why": "frozen variant binary, CGATE_V2_MANIFEST.json"}
+  },
+  "allow_name": {
+    "research/results/stage0_heldout_expressibility.json": {"sha256": "a85a4e0d4ad8dc03b3fe201132c67f58a70757027fc3292c78231bf42858657e", "why": "aggregate expressibility counts per protocol from stage 0; no messages or payloads"}
+  },
+  "allow_blob": {}
+}

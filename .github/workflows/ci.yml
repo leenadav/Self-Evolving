@@ -1,0 +1,96 @@
+# Minimal CI for every pull request, on free GitHub-hosted runners. Adapted from leenadav/protocol-detector
+# @352b00c .github/workflows/ci.yml: actions pinned to the same full commit SHAs, a read-only token, no
+# persisted credentials, bash with pipefail, one run per change. It checks three things:
+#   1. pinned and frozen artifacts still match their committed sha256 hashes (research/ci/check_pins.py), and the
+#      Go clone rebuilt from the committed patches matches its freezes (research/ci/clone_check.py);
+#   2. no hidden, held-out or sealed data and no raw capture is committed, only hashes (check_no_hidden_data.py);
+#   3. the existing tests: the learner and transfer-harness Python suites, and the Go tests of the C gate, the L1
+#      loop with its contract-check hook, and variant F, in the clone.
+# protocol-detector is only read, at the pinned commit; nothing is ever pushed to it.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  # The pinned protocol-detector commit every freeze manifest names (pins.json pinned_base; check_pins.py and
+  # clone_check.py both fail if the two disagree).
+  PD_PINNED: 352b00cce317ec513494ce4ce0e93fc25643ba63
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    name: pins, hidden-data guard, Python tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Harden runner egress
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0   # a superseded sidecar is proved against the commit it was written for
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Self-tests of the CI tools
+        run: |
+          python -B research/ci/check_pins.py --self-test
+          python -B research/ci/check_no_hidden_data.py --self-test
+          python -B research/ci/run_tests_strict.py --self-test
+      - name: Pinned and frozen artifacts match their sha256
+        run: python -B research/ci/check_pins.py --summary "$GITHUB_STEP_SUMMARY"
+      - name: No hidden, held-out or sealed data and no raw captures (hashes only)
+        run: python -B research/ci/check_no_hidden_data.py --summary "$GITHUB_STEP_SUMMARY"
+      - name: Every Python file compiles
+        run: python -B -m compileall -q research
+      - name: Learner L1 tests (no skip allowed)
+        run: python -B research/ci/run_tests_strict.py --cwd research/experiments/learner_l1 --start . --summary "$GITHUB_STEP_SUMMARY"
+      - name: Transfer harness tests (no skip allowed)
+        run: python -B research/ci/run_tests_strict.py --cwd research/experiments/transfer_harness --start tests --summary "$GITHUB_STEP_SUMMARY"
+
+  go-clone:
+    name: clone freeze and Go tests (C gate, L1 loop and contract hook, variant F)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Harden runner egress
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out protocol-detector at the pinned commit (read only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: leenadav/protocol-detector
+          ref: ${{ env.PD_PINNED }}
+          path: pd
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Set up the pinned Go (protocol-detector's toolchain)
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+          cache: false
+      - name: Rebuild the clone from the committed patches, check its freezes, run its Go tests
+        run: python -B research/ci/clone_check.py --pd pd --test --summary "$GITHUB_STEP_SUMMARY"
