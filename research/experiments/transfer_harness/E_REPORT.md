@@ -39,3 +39,6 @@ Original text (retracted): why PC1 cannot respond, from the data: **the engine f
 
 ## Reading
 Two independent routes (P-E1a, PC1) say the same thing at this scale and on these fixtures: adding length, count and TLV structure to the template class does not change held-out recall enough to measure a KB effect. This is an instrument limit and is not evidence for or against cross-protocol transfer. Data of the kind that could change it: complete first messages (loopback software), which need a falsifier cluster assignment first.
+
+## Amendment after Stage 0 (2026-11-28)
+Stage 0 (`STAGE0_RESULT.md`) shows the dominant causes of A0's missed recall are constants that were constant in few training messages and abstention (uncertified templates), with length/E-field causes under 20 % on 10 of 11 families (v2c) and 8 of 11 (A0-expr uniform; marginal). This replaces the retracted 'initial chunks' explanation: E adds length, count and TLV structure, which are a minor share of the misses, so P-E1a and PC1 failed for that reason. The pre-registered stop condition holds, so T-2 capture is not worth running on the current learner; re-scoping is the PI's.
