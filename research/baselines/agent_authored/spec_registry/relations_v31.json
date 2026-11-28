@@ -1,0 +1,705 @@
+{
+ "label": "independently agent-authored, not human-authored; placed relations from registry v3.1; offsets relative to the start of the application payload (UDP datagram / first TCP payload of a direction)",
+ "relations": [
+  {
+   "proto": "drbd",
+   "source": "wireshark",
+   "field": "tid",
+   "width": 4,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "packet-drbd.c:1167",
+   "kind": "member_key"
+  },
+  {
+   "proto": "sbus",
+   "source": "wireshark",
+   "field": "request_key.sequence",
+   "width": 2,
+   "req_offset": 6,
+   "resp_offset": 6,
+   "ref": "packet-sbus.c:949",
+   "kind": "member_key"
+  },
+  {
+   "proto": "dhcp",
+   "source": "suricata",
+   "field": "txid",
+   "width": 4,
+   "req_offset": 4,
+   "resp_offset": 4,
+   "ref": "rust/src/dhcp/parser.rs:92",
+   "kind": "key_field"
+  },
+  {
+   "proto": "dns",
+   "source": "suricata",
+   "field": "tx_id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "rust/src/dns/parser.rs:417",
+   "kind": "key_field"
+  },
+  {
+   "proto": "ike",
+   "source": "suricata",
+   "field": "msg_id",
+   "width": 4,
+   "req_offset": 20,
+   "resp_offset": 20,
+   "ref": "rust/src/ike/parser.rs:239",
+   "kind": "key_field"
+  },
+  {
+   "proto": "mqtt",
+   "source": "suricata",
+   "field": "message_id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "rust/src/mqtt/parser.rs:334",
+   "kind": "key_field"
+  },
+  {
+   "proto": "mqtt",
+   "source": "suricata",
+   "field": "message_id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "rust/src/mqtt/parser.rs:374",
+   "kind": "key_field"
+  },
+  {
+   "proto": "nfs",
+   "source": "suricata",
+   "field": "cookie",
+   "width": 8,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "rust/src/nfs/nfs3_records.rs:317",
+   "kind": "key_field"
+  },
+  {
+   "proto": "nfs",
+   "source": "suricata",
+   "field": "seq_num",
+   "width": 4,
+   "req_offset": 8,
+   "resp_offset": 8,
+   "ref": "rust/src/nfs/rpc_records.rs:87",
+   "kind": "key_field"
+  },
+  {
+   "proto": "nfs",
+   "source": "suricata",
+   "field": "seq_num",
+   "width": 4,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "rust/src/nfs/rpc_records.rs:114",
+   "kind": "key_field"
+  },
+  {
+   "proto": "nfs",
+   "source": "suricata",
+   "field": "xid",
+   "width": 4,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "rust/src/nfs/rpc_records.rs:174",
+   "kind": "key_field"
+  },
+  {
+   "proto": "nfs",
+   "source": "suricata",
+   "field": "xid",
+   "width": 4,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "rust/src/nfs/rpc_records.rs:362",
+   "kind": "key_field"
+  },
+  {
+   "proto": "bittorrent",
+   "source": "zeek",
+   "field": "BitTorrent_MessageID.id",
+   "width": 1,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/bittorrent/bittorrent-protocol.pac:108",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dce-rpc",
+   "source": "zeek",
+   "field": "ContextRequest.id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/dce-rpc/dce_rpc-protocol.pac:95",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dce-rpc",
+   "source": "zeek",
+   "field": "ATSVC_JobID.id",
+   "width": 4,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/dce-rpc/endpoint-atsvc.pac:37",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dce-rpc",
+   "source": "zeek",
+   "field": "epm_twr_p.ref",
+   "width": 4,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/dce-rpc/endpoint-epmapper.pac:67",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dhcp",
+   "source": "zeek",
+   "field": "DHCP_Message.xid",
+   "width": 4,
+   "req_offset": 4,
+   "resp_offset": 4,
+   "ref": "src/analyzer/protocol/dhcp/dhcp-protocol.pac:37",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dhcp",
+   "source": "zeek",
+   "field": "DHCP_Message.cookie",
+   "width": 4,
+   "req_offset": 236,
+   "resp_offset": 236,
+   "ref": "src/analyzer/protocol/dhcp/dhcp-protocol.pac:49",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dhcpv6",
+   "source": "zeek",
+   "field": "ClientServerMessage.transaction_id",
+   "width": 1,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/dhcpv6/dhcpv6.spicy:187",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dnp3",
+   "source": "zeek",
+   "field": "File_Control_Cmd.req_id",
+   "width": 2,
+   "req_offset": 24,
+   "resp_offset": 24,
+   "ref": "src/analyzer/protocol/dnp3/dnp3-objects.pac:1227",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dnp3",
+   "source": "zeek",
+   "field": "File_Control_Cmd_Status.req_id",
+   "width": 2,
+   "req_offset": 10,
+   "resp_offset": 10,
+   "ref": "src/analyzer/protocol/dnp3/dnp3-objects.pac:1244",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dnp3",
+   "source": "zeek",
+   "field": "File_Desc.req_id",
+   "width": 2,
+   "req_offset": 18,
+   "resp_offset": 18,
+   "ref": "src/analyzer/protocol/dnp3/dnp3-objects.pac:1283",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dnp3",
+   "source": "zeek",
+   "field": "AuthError.id",
+   "width": 2,
+   "req_offset": 6,
+   "resp_offset": 6,
+   "ref": "src/analyzer/protocol/dnp3/dnp3-objects.pac:1438",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dnp3",
+   "source": "zeek",
+   "field": "UserStatusChange.seq_num",
+   "width": 4,
+   "req_offset": 2,
+   "resp_offset": 2,
+   "ref": "src/analyzer/protocol/dnp3/dnp3-objects.pac:1460",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dnp3",
+   "source": "zeek",
+   "field": "UpdateKeyRep.seq_num",
+   "width": 4,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/dnp3/dnp3-objects.pac:1482",
+   "kind": "record_field"
+  },
+  {
+   "proto": "dnp3",
+   "source": "zeek",
+   "field": "UpdateKey.seq_num",
+   "width": 4,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/dnp3/dnp3-objects.pac:1491",
+   "kind": "record_field"
+  },
+  {
+   "proto": "modbus",
+   "source": "zeek",
+   "field": "ModbusTCP_TransportHeader.tid",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/modbus/modbus-protocol.pac:77",
+   "kind": "record_field"
+  },
+  {
+   "proto": "mqtt",
+   "source": "zeek",
+   "field": "MQTT_puback.msg_id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/mqtt/commands/puback.pac:6",
+   "kind": "record_field"
+  },
+  {
+   "proto": "mqtt",
+   "source": "zeek",
+   "field": "MQTT_pubcomp.msg_id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/mqtt/commands/pubcomp.pac:6",
+   "kind": "record_field"
+  },
+  {
+   "proto": "mqtt",
+   "source": "zeek",
+   "field": "MQTT_pubrec.msg_id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/mqtt/commands/pubrec.pac:6",
+   "kind": "record_field"
+  },
+  {
+   "proto": "mqtt",
+   "source": "zeek",
+   "field": "MQTT_pubrel.msg_id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/mqtt/commands/pubrel.pac:6",
+   "kind": "record_field"
+  },
+  {
+   "proto": "mqtt",
+   "source": "zeek",
+   "field": "MQTT_suback.msg_id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/mqtt/commands/suback.pac:6",
+   "kind": "record_field"
+  },
+  {
+   "proto": "mqtt",
+   "source": "zeek",
+   "field": "MQTT_subscribe.msg_id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/mqtt/commands/subscribe.pac:15",
+   "kind": "record_field"
+  },
+  {
+   "proto": "mqtt",
+   "source": "zeek",
+   "field": "MQTT_unsuback.msg_id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/mqtt/commands/unsuback.pac:6",
+   "kind": "record_field"
+  },
+  {
+   "proto": "mqtt",
+   "source": "zeek",
+   "field": "MQTT_unsubscribe.msg_id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/mqtt/commands/unsubscribe.pac:6",
+   "kind": "record_field"
+  },
+  {
+   "proto": "ncp",
+   "source": "zeek",
+   "field": "ncp_frame.seq",
+   "width": 1,
+   "req_offset": 2,
+   "resp_offset": 2,
+   "ref": "src/analyzer/protocol/ncp/ncp.pac:26",
+   "kind": "record_field"
+  },
+  {
+   "proto": "ntlm",
+   "source": "zeek",
+   "field": "NTLM_AV_Pair.id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/ntlm/ntlm-protocol.pac:110",
+   "kind": "record_field"
+  },
+  {
+   "proto": "ntp",
+   "source": "zeek",
+   "field": "NTP_control_msg.sequence",
+   "width": 2,
+   "req_offset": 1,
+   "resp_offset": 1,
+   "ref": "src/analyzer/protocol/ntp/ntp-protocol.pac:75",
+   "kind": "record_field"
+  },
+  {
+   "proto": "radius",
+   "source": "zeek",
+   "field": "RADIUS_PDU.trans_id",
+   "width": 1,
+   "req_offset": 1,
+   "resp_offset": 1,
+   "ref": "src/analyzer/protocol/radius/radius-protocol.pac:4",
+   "kind": "record_field"
+  },
+  {
+   "proto": "rdp",
+   "source": "zeek",
+   "field": "RDPUDP2_ACK_PAYLOAD.SeqNum",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/rdp/rdpeudp-protocol.pac:205",
+   "kind": "record_field"
+  },
+  {
+   "proto": "smb",
+   "source": "zeek",
+   "field": "SMB_MailSlot_get_backup_list_request.token",
+   "width": 4,
+   "req_offset": 1,
+   "resp_offset": 1,
+   "ref": "src/analyzer/protocol/smb/smb-mailslot.pac:60",
+   "kind": "record_field"
+  },
+  {
+   "proto": "smb",
+   "source": "zeek",
+   "field": "SMB_MailSlot_get_backup_list_response.token",
+   "width": 4,
+   "req_offset": 1,
+   "resp_offset": 1,
+   "ref": "src/analyzer/protocol/smb/smb-mailslot.pac:65",
+   "kind": "record_field"
+  },
+  {
+   "proto": "smb",
+   "source": "zeek",
+   "field": "SMB1_echo_response.seq_num",
+   "width": 2,
+   "req_offset": 1,
+   "resp_offset": 1,
+   "ref": "src/analyzer/protocol/smb/smb1-com-echo.pac:36",
+   "kind": "record_field"
+  },
+  {
+   "proto": "smb",
+   "source": "zeek",
+   "field": "SMB_Header.tid",
+   "width": 2,
+   "req_offset": 13,
+   "resp_offset": 13,
+   "ref": "src/analyzer/protocol/smb/smb1-protocol.pac:306",
+   "kind": "record_field"
+  },
+  {
+   "proto": "smb",
+   "source": "zeek",
+   "field": "SMB_Header.mid",
+   "width": 2,
+   "req_offset": 19,
+   "resp_offset": 19,
+   "ref": "src/analyzer/protocol/smb/smb1-protocol.pac:309",
+   "kind": "record_field"
+  },
+  {
+   "proto": "smb",
+   "source": "zeek",
+   "field": "SMB2_transform_header.nonce",
+   "width": 16,
+   "req_offset": 16,
+   "resp_offset": 16,
+   "ref": "src/analyzer/protocol/smb/smb2-com-transform-header.pac:26",
+   "kind": "record_field"
+  },
+  {
+   "proto": "smb",
+   "source": "zeek",
+   "field": "SMB2_transform_header.session_id",
+   "width": 8,
+   "req_offset": 40,
+   "resp_offset": 40,
+   "ref": "src/analyzer/protocol/smb/smb2-com-transform-header.pac:30",
+   "kind": "record_field"
+  },
+  {
+   "proto": "smb",
+   "source": "zeek",
+   "field": "SMB2_Header.message_id",
+   "width": 8,
+   "req_offset": 20,
+   "resp_offset": 20,
+   "ref": "src/analyzer/protocol/smb/smb2-protocol.pac:358",
+   "kind": "record_field"
+  },
+  {
+   "proto": "smb",
+   "source": "zeek",
+   "field": "SMB2_Header.session_id",
+   "width": 8,
+   "req_offset": 36,
+   "resp_offset": 36,
+   "ref": "src/analyzer/protocol/smb/smb2-protocol.pac:361",
+   "kind": "record_field"
+  },
+  {
+   "proto": "ssh",
+   "source": "zeek",
+   "field": "SSH1_PUBLIC_KEY.cookie",
+   "width": 8,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/ssh/ssh-protocol.pac:80",
+   "kind": "record_field"
+  },
+  {
+   "proto": "ssh",
+   "source": "zeek",
+   "field": "SSH1_SESSION_KEY.cookie",
+   "width": 8,
+   "req_offset": 1,
+   "resp_offset": 1,
+   "ref": "src/analyzer/protocol/ssh/ssh-protocol.pac:94",
+   "kind": "record_field"
+  },
+  {
+   "proto": "ssh",
+   "source": "zeek",
+   "field": "SSH2_KEXINIT.cookie",
+   "width": 16,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/analyzer/protocol/ssh/ssh-protocol.pac:132",
+   "kind": "record_field"
+  },
+  {
+   "proto": "ssl",
+   "source": "zeek",
+   "field": "ServerHello.session_id",
+   "width": 1,
+   "req_offset": 33,
+   "resp_offset": 33,
+   "ref": "src/analyzer/protocol/ssl/tls-handshake-protocol.pac:126",
+   "kind": "record_field"
+  },
+  {
+   "proto": "gtpv1",
+   "source": "zeek",
+   "field": "GTPv1_Opt_Header.seq",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/packet_analysis/protocol/gtpv1/gtpv1-protocol.pac:40",
+   "kind": "record_field"
+  },
+  {
+   "proto": "gtpv1",
+   "source": "zeek",
+   "field": "PrivateExt.id",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "src/packet_analysis/protocol/gtpv1/gtpv1-protocol.pac:463",
+   "kind": "record_field"
+  },
+  {
+   "proto": "L2CAP_CmdHdr",
+   "source": "scapy",
+   "field": "id",
+   "width": 1,
+   "req_offset": 1,
+   "resp_offset": 1,
+   "ref": "scapy/layers/bluetooth.py:375",
+   "kind": "answers"
+  },
+  {
+   "proto": "L2CAP_ConnResp",
+   "source": "scapy",
+   "field": "scid",
+   "width": 2,
+   "req_offset": 2,
+   "resp_offset": 2,
+   "ref": "scapy/layers/bluetooth.py:417",
+   "kind": "answers"
+  },
+  {
+   "proto": "L2CAP_DisconnResp",
+   "source": "scapy",
+   "field": "scid",
+   "width": 2,
+   "req_offset": 2,
+   "resp_offset": 2,
+   "ref": "scapy/layers/bluetooth.py:501",
+   "kind": "answers"
+  },
+  {
+   "proto": "L2CAP_InfoResp",
+   "source": "scapy",
+   "field": "type",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "scapy/layers/bluetooth.py:528",
+   "kind": "answers"
+  },
+  {
+   "proto": "BOOTP",
+   "source": "scapy",
+   "field": "xid",
+   "width": 4,
+   "req_offset": 4,
+   "resp_offset": 4,
+   "ref": "scapy/layers/dhcp.py:131",
+   "kind": "answers"
+  },
+  {
+   "proto": "TCP",
+   "source": "scapy",
+   "field": "sport",
+   "width": 2,
+   "req_offset": 2,
+   "resp_offset": 0,
+   "ref": "scapy/layers/inet.py:817",
+   "kind": "answers"
+  },
+  {
+   "proto": "TCP",
+   "source": "scapy",
+   "field": "dport",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 2,
+   "ref": "scapy/layers/inet.py:818",
+   "kind": "answers"
+  },
+  {
+   "proto": "ICMPv6HAADReply",
+   "source": "scapy",
+   "field": "id",
+   "width": 2,
+   "req_offset": 4,
+   "resp_offset": 4,
+   "ref": "scapy/layers/inet6.py:2891",
+   "kind": "answers"
+  },
+  {
+   "proto": "PPP_LCP_Configure",
+   "source": "scapy",
+   "field": "id",
+   "width": 1,
+   "req_offset": 1,
+   "resp_offset": 1,
+   "ref": "scapy/layers/ppp.py:688",
+   "kind": "answers"
+  },
+  {
+   "proto": "PPP_PAP_Response",
+   "source": "scapy",
+   "field": "id",
+   "width": 1,
+   "req_offset": 1,
+   "resp_offset": 1,
+   "ref": "scapy/layers/ppp.py:810",
+   "kind": "answers"
+  },
+  {
+   "proto": "PPP_CHAP",
+   "source": "scapy",
+   "field": "id",
+   "width": 1,
+   "req_offset": 1,
+   "resp_offset": 1,
+   "ref": "scapy/layers/ppp.py:840",
+   "kind": "answers"
+  },
+  {
+   "proto": "PPP_CHAP_ChallengeResponse",
+   "source": "scapy",
+   "field": "id",
+   "width": 1,
+   "req_offset": 1,
+   "resp_offset": 1,
+   "ref": "scapy/layers/ppp.py:883",
+   "kind": "answers"
+  },
+  {
+   "proto": "SCTP",
+   "source": "scapy",
+   "field": "sport",
+   "width": 2,
+   "req_offset": 2,
+   "resp_offset": 0,
+   "ref": "scapy/layers/sctp.py:278",
+   "kind": "answers"
+  },
+  {
+   "proto": "SCTP",
+   "source": "scapy",
+   "field": "dport",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 2,
+   "ref": "scapy/layers/sctp.py:279",
+   "kind": "answers"
+  },
+  {
+   "proto": "TFTP_ACK",
+   "source": "scapy",
+   "field": "block",
+   "width": 2,
+   "req_offset": 0,
+   "resp_offset": 0,
+   "ref": "scapy/layers/tftp.py:95",
+   "kind": "answers"
+  }
+ ]
+}

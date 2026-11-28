@@ -1,0 +1,333 @@
+{
+ "all": {
+  "udp": {
+   "before_collapse": 547,
+   "after_collapse": 532
+  },
+  "tcp": {
+   "before_collapse": 500,
+   "after_collapse": 495
+  },
+  "sctp": {
+   "before_collapse": 40,
+   "after_collapse": 40
+  },
+  "unknown": {
+   "before_collapse": 19,
+   "after_collapse": 18
+  },
+  "union": {
+   "before_collapse": 892,
+   "after_collapse": 868
+  }
+ },
+ "excluding_carriers": {
+  "udp": {
+   "before_collapse": 534,
+   "after_collapse": 520
+  },
+  "tcp": {
+   "before_collapse": 490,
+   "after_collapse": 485
+  },
+  "sctp": {
+   "before_collapse": 36,
+   "after_collapse": 36
+  },
+  "unknown": {
+   "before_collapse": 19,
+   "after_collapse": 18
+  },
+  "union": {
+   "before_collapse": 876,
+   "after_collapse": 853
+  }
+ },
+ "overlap": {
+  "udp_and_tcp": 192,
+  "multi_transport": 201
+ },
+ "collapsed_families": 37,
+ "top30": [
+  {
+   "family": "steam",
+   "n": 3,
+   "members": [
+    "steam",
+    "steam-ihs-discovery",
+    "steam_datagram_relay"
+   ]
+  },
+  {
+   "family": "snmp",
+   "n": 3,
+   "members": [
+    "SNMP",
+    "snmp",
+    "snmp_proto"
+   ]
+  },
+  {
+   "family": "radius",
+   "n": 3,
+   "members": [
+    "Radius",
+    "radius",
+    "radius_proto"
+   ]
+  },
+  {
+   "family": "lisp",
+   "n": 3,
+   "members": [
+    "lisp",
+    "lisp-data",
+    "lisp-tcp"
+   ]
+  },
+  {
+   "family": "ipsec",
+   "n": 3,
+   "members": [
+    "ipsec",
+    "ipsec-tcp",
+    "ipsec-udp"
+   ]
+  },
+  {
+   "family": "ftp",
+   "n": 3,
+   "members": [
+    "ftp",
+    "ftp_control",
+    "ftp_data"
+   ]
+  },
+  {
+   "family": "dhcp",
+   "n": 3,
+   "members": [
+    "dhcp",
+    "dhcp-failover",
+    "dhcpv6"
+   ]
+  },
+  {
+   "family": "vxlan",
+   "n": 2,
+   "members": [
+    "VXLAN",
+    "vxlan"
+   ]
+  },
+  {
+   "family": "vmware",
+   "n": 2,
+   "members": [
+    "vmware",
+    "vmware-hb"
+   ]
+  },
+  {
+   "family": "tls",
+   "n": 2,
+   "members": [
+    "TLS",
+    "tls"
+   ]
+  },
+  {
+   "family": "tftp",
+   "n": 2,
+   "members": [
+    "TFTP",
+    "tftp"
+   ]
+  },
+  {
+   "family": "ssh",
+   "n": 2,
+   "members": [
+    "SSH",
+    "ssh"
+   ]
+  },
+  {
+   "family": "rip",
+   "n": 2,
+   "members": [
+    "RIP",
+    "rip"
+   ]
+  },
+  {
+   "family": "reload",
+   "n": 2,
+   "members": [
+    "reload",
+    "reload-framing"
+   ]
+  },
+  {
+   "family": "ptp",
+   "n": 2,
+   "members": [
+    "ptp",
+    "ptpv2"
+   ]
+  },
+  {
+   "family": "pptp",
+   "n": 2,
+   "members": [
+    "PPTP",
+    "pptp"
+   ]
+  },
+  {
+   "family": "ntp",
+   "n": 2,
+   "members": [
+    "NTP",
+    "ntp"
+   ]
+  },
+  {
+   "family": "mqtt",
+   "n": 2,
+   "members": [
+    "mqtt",
+    "mqtt-sn"
+   ]
+  },
+  {
+   "family": "mpls",
+   "n": 2,
+   "members": [
+    "mpls",
+    "mpls-echo"
+   ]
+  },
+  {
+   "family": "midi",
+   "n": 2,
+   "members": [
+    "midi",
+    "midi-network"
+   ]
+  },
+  {
+   "family": "mgcp",
+   "n": 2,
+   "members": [
+    "MGCP",
+    "mgcp"
+   ]
+  },
+  {
+   "family": "llmnr",
+   "n": 2,
+   "members": [
+    "_LLMNR",
+    "llmnr"
+   ]
+  },
+  {
+   "family": "ldap",
+   "n": 2,
+   "members": [
+    "LDAP",
+    "ldap"
+   ]
+  },
+  {
+   "family": "l2tp",
+   "n": 2,
+   "members": [
+    "L2TP",
+    "l2tp"
+   ]
+  },
+  {
+   "family": "kpasswd",
+   "n": 2,
+   "members": [
+    "Kpasswd",
+    "kpasswd"
+   ]
+  },
+  {
+   "family": "kerberos",
+   "n": 2,
+   "members": [
+    "Kerberos",
+    "kerberos"
+   ]
+  },
+  {
+   "family": "ip",
+   "n": 2,
+   "members": [
+    "ip",
+    "ipv6"
+   ]
+  },
+  {
+   "family": "http",
+   "n": 2,
+   "members": [
+    "HTTP",
+    "http"
+   ]
+  },
+  {
+   "family": "hsrp",
+   "n": 2,
+   "members": [
+    "HSRP",
+    "hsrp"
+   ]
+  },
+  {
+   "family": "dns",
+   "n": 2,
+   "members": [
+    "DNS",
+    "dns"
+   ]
+  }
+ ],
+ "sensitivity_first_token_groups_ge3": {
+  "groups": 3,
+  "designs_removed_if_collapsed": 6,
+  "top20": [
+   {
+    "token": "mail",
+    "n": 3,
+    "members": [
+     "mail-imap",
+     "mail-pop",
+     "mail-smtp"
+    ]
+   },
+   {
+    "token": "gsm",
+    "n": 3,
+    "members": [
+     "gsm-cbsp",
+     "gsm-ipa",
+     "gsm-osmux"
+    ]
+   },
+   {
+    "token": "aruba",
+    "n": 3,
+    "members": [
+     "aruba-adp",
+     "aruba-erm",
+     "aruba-papi"
+    ]
+   }
+  ]
+ }
+}
