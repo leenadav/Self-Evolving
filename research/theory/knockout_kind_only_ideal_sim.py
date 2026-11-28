@@ -31,7 +31,7 @@ def converter_weights(obs_kinds, Eperc=50):
     if nA==0: return w
     for k in range(K):
         a=sum(1 for x in obs_kinds if x==k); n=nE/K
-        w[k]=min(CLAMP,max(1/CLAMP,((a+1)/(nA+2))/((n+1)/(nE+2))))
+        b=1.0/K; w[k]=min(CLAMP,max(1/CLAMP,((a+2.0*b)/(nA+2.0))/b))  # shrunk lift, c=2 (converter rev 4)
     return w
 N=4000
 print("q   m  ideal   conv(K)  ceilingK*  (A2 cycles: ratio of mean candidates to arm 0; mean over cycles with >=1 prior obs)")

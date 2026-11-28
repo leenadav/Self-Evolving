@@ -14,9 +14,12 @@ Observation record (one JSON object per line):
    "final": true|false,                                 # on the S1-S6 "pass" record of the cycle's accepted candidate
    "deterministic": true|false}                         # a failure that repeated on rerun (K5 only)
 Items:
-  K2  feature weights over the K2 prefixes; K3 feature weights over the K3 prefixes; both are the smoothed lift
-      w_f = clamp( p_A(f) / p_E(f) ), p_A(f) = (a_f + 1)/(|A| + 2) over accepted candidates A (final records),
-      p_E(f) = (n_f + 1)/(|E| + 2) over every S1-S6 candidate evaluated E, clamp to [1/16, 16].
+  K2  feature weights over the K2 prefixes; K3 feature weights over the K3 prefixes; both are the SHRUNK lift
+      b_f = n_f / |E| (base rate of f among every S1-S6 candidate evaluated, E), a_f = accepted candidates (A, the final
+      records) carrying f, w_f = clamp( ((a_f + c*b_f) / (|A| + c)) / b_f ), c = 2, clamp [1/16, 16].
+      The accepted-rate is shrunk toward the base rate, so with no accepted candidate (|A| = 0) every weight is exactly 1,
+      a feature never accepted gets w <= 1, and a feature never seen is absent (the reader treats it as 1): no feature
+      can get weight above 1 without accepted evidence.
   K5  candidate_weights = 1/16 for the exact text of each deterministic S1-S6 failure (soft, never a block).
   K4  NOT representable in proposer-prior/1 (no promotion-rule field): recorded in the ledger as UNREPRESENTED.
   P   five placebos j = 0..4, seed sha256(inputs, j): K2/K3 keep their keys and the weights are permuted by hash order;
@@ -33,7 +36,7 @@ import argparse, hashlib, json, math, os, sys, tempfile
 SCHEMA = "proposer-prior/1"
 CLAMP = 16.0
 FAIL_WEIGHT = 1.0 / 16.0
-ALPHA = 1  # Laplace
+SHRINK_C = 2.0  # pseudo-count toward the base rate, fixed before any data (two accepted candidates' worth)
 
 
 def canon(o):
@@ -123,6 +126,11 @@ def check_records(recs, tax, space):
     return ins, outside, withf
 
 
+def weight(a, n, nA, nE):
+    b = n / nE
+    return round(min(CLAMP, max(1.0 / CLAMP, ((a + SHRINK_C * b) / (nA + SHRINK_C)) / b)), 12)
+
+
 def lifts(recs, tax, prefixes):
     allowed = set(tax["features"])
     E = [r for r in recs if r["outcome"] in ("pass", "fail")]
@@ -136,9 +144,7 @@ def lifts(recs, tax, prefixes):
     for f in feats:
         a = sum(1 for r in A if f in r["features"])
         n = sum(1 for r in E if f in r["features"])
-        pa = (a + ALPHA) / (len(A) + 2 * ALPHA)
-        pe = (n + ALPHA) / (len(E) + 2 * ALPHA)
-        w[f] = round(min(CLAMP, max(1.0 / CLAMP, pa / pe)), 12)
+        w[f] = weight(a, n, len(A), len(E))
         counts[f] = [a, n]
     return w, counts, len(A), len(E)
 
@@ -156,7 +162,7 @@ def build(allrecs, tax, space):
     for item in ("K2", "K3"):
         w, c, nA, nE = lifts(recs, tax, tax[item])
         out[item] = {"schema": SCHEMA, "item": item, "feature_weights": w, "candidate_weights": {},
-                     "counts_a_n": c, "n_accepted": nA, "n_evaluated": nE, "clamp": CLAMP, "alpha": ALPHA}
+                     "counts_a_n": c, "n_accepted": nA, "n_evaluated": nE, "clamp": CLAMP, "shrink_c": SHRINK_C}
     k5 = {r["candidate"] for r in recs if r["outcome"] == "fail" and r.get("deterministic")}
     out["K5"] = {"schema": SCHEMA, "item": "K5", "feature_weights": {},
                  "candidate_weights": {t: FAIL_WEIGHT for t in sorted(k5)}, "fail_weight": FAIL_WEIGHT}
@@ -223,9 +229,10 @@ def write(dirp, out, ledger, obs_hash, tax_hash, ps):
 
 
 NP = 5
+ALL_ITEMS = ('K2', 'K3', 'K5')
 
 
-def convert(obs, taxp, spacep, outdir, target_spacep=None):
+def convert(obs, taxp, spacep, outdir, target_spacep=None, items=ALL_ITEMS):
     """spacep: the SOURCE space (tags the events). target_spacep: the space K will be used in (K5 placebo texts); default = source."""
     recs, oh = load_obs(obs)
     tb = open(taxp, "rb").read()
@@ -233,20 +240,23 @@ def convert(obs, taxp, spacep, outdir, target_spacep=None):
     space = load_space(spacep)
     target = load_space(target_spacep) if target_spacep else space
     out, ledger = build(recs, tax, space)
+    ledger["items_exported"] = list(items)
+    out = {k: v for k, v in out.items() if k in items}
     ledger["source_space_sha256"] = sha(open(spacep, "rb").read())
     ledger["target_space_sha256"] = sha(open(target_spacep or spacep, "rb").read())
     ledger["K5_note"] = "K5 holds exact texts of the source space; across cycles it matches nothing in a different target space (inert by construction)"
-    ledger["K5_entries_present_in_target_space"] = sum(1 for t in out["K5"]["candidate_weights"] if t in target)
+    if "K5" in out:
+        ledger["K5_entries_present_in_target_space"] = sum(1 for t in out["K5"]["candidate_weights"] if t in target)
     if ledger["unaccounted"]:
         raise ValueError("records not accounted for: %d" % ledger["unaccounted"])
     ps = [placebo(out, sha(oh.encode() + tb + str(j).encode()), target) for j in range(NP)]
     return write(outdir, out, ledger, oh, sha(tb), ps), out
 
 
-def verify(obs, taxp, spacep, outdir, target_spacep=None):
+def verify(obs, taxp, spacep, outdir, target_spacep=None, items=ALL_ITEMS):
     """Re-derive everything and compare byte for byte; recompute each weight from its stored counts; check the 5 placebos."""
     tmp = tempfile.mkdtemp(prefix="prior-verify-")
-    h, out = convert(obs, taxp, spacep, tmp, target_spacep)
+    h, out = convert(obs, taxp, spacep, tmp, target_spacep, items)
     for root, _, fns in os.walk(tmp):
         for n in fns:
             rel = os.path.relpath(os.path.join(root, n), tmp)
@@ -254,17 +264,21 @@ def verify(obs, taxp, spacep, outdir, target_spacep=None):
     for item in ("K2", "K3"):
         d = json.load(open(os.path.join(outdir, "%s_prior.json" % item.lower())))
         for f, (a, n) in d["counts_a_n"].items():
-            w = round(min(CLAMP, max(1.0 / CLAMP, ((a + 1) / (d["n_accepted"] + 2)) / ((n + 1) / (d["n_evaluated"] + 2)))), 12)
-            assert w == d["feature_weights"][f], f
+            assert weight(a, n, d["n_accepted"], d["n_evaluated"]) == d["feature_weights"][f], f
+            assert d["n_accepted"] > 0 or d["feature_weights"][f] == 1.0, "weight above 1 without accepted evidence"
         for j in range(NP):
             P = json.load(open(os.path.join(outdir, "P%d" % j, "%s_prior.json" % item.lower())))
             assert sorted(P["feature_weights"]) == sorted(d["feature_weights"])
             assert sorted(P["feature_weights"].values()) == sorted(d["feature_weights"].values())
-    K5 = json.load(open(os.path.join(outdir, "k5_prior.json")))
-    for j in range(NP):
-        P5 = json.load(open(os.path.join(outdir, "P%d" % j, "k5_prior.json")))
-        assert not (set(P5["candidate_weights"]) & set(K5["candidate_weights"])), "P K5 overlaps K5"
-        assert len(P5["candidate_weights"]) + P5["shortfall"] == len(K5["candidate_weights"])
+    K5 = {"candidate_weights": {}}
+    if "K5" in items:
+        K5 = json.load(open(os.path.join(outdir, "k5_prior.json")))
+        for j in range(NP):
+            P5 = json.load(open(os.path.join(outdir, "P%d" % j, "k5_prior.json")))
+            assert not (set(P5["candidate_weights"]) & set(K5["candidate_weights"])), "P K5 overlaps K5"
+            assert len(P5["candidate_weights"]) + P5["shortfall"] == len(K5["candidate_weights"])
+    else:
+        assert not os.path.exists(os.path.join(outdir, "k5_prior.json")), "K5 written although not requested"
     L = json.load(open(os.path.join(outdir, "LEDGER.json")))
     assert L["unaccounted"] == 0 and L["features_seen_but_not_exported"] == []
     return "verify: ok (%d K2 + %d K3 features, %d K5 entries, %d S7 records unrepresented, %d placebos, %d records outside the space)" % (
@@ -302,6 +316,18 @@ def self_test():
     K5 = json.load(open(os.path.join(d, "o1", "k5_prior.json")))
     assert set(P0["candidate_weights"]).isdisjoint(K5["candidate_weights"]), "K5 placebo equals K5"
     print(verify(op, tp, spp, os.path.join(d, "o1")))
+    # shrinkage: unseen feature is absent (neutral), a feature evaluated but never accepted never gets w > 1,
+    # and with no accepted candidate every weight is exactly 1
+    assert "tag:kind=range-relax" in out["K3"]["feature_weights"] and out["K3"]["feature_weights"]["tag:kind=range-relax"] <= 1.0
+    assert weight(0, 3, 0, 10) == 1.0 and weight(0, 1, 5, 10) < 1.0 and weight(1, 1, 1, 100) <= CLAMP
+    noacc = [dict(r, final=False) for r in recs]
+    open(op, "w").write("\n".join(json.dumps(r) for r in noacc) + "\n")
+    _, o0 = convert(op, tp, spp, os.path.join(d, "o0"))
+    assert all(w == 1.0 for it in ("K2", "K3") for w in o0[it]["feature_weights"].values()), "weight != 1 with no accepted evidence"
+    open(op, "w").write("\n".join(json.dumps(r) for r in recs) + "\n")
+    _, o2 = convert(op, tp, spp, os.path.join(d, "o6"), None, ("K2", "K3"))
+    assert set(o2) == {"K2", "K3"} and not os.path.exists(os.path.join(d, "o6", "k5_prior.json"))
+    print(verify(op, tp, spp, os.path.join(d, "o6"), None, ("K2", "K3")))
     for name, mut in (("wrong tags", dict(recs[0], features=["tag:site=late"])),
                       ("unknown feature", dict(recs[0], features=["tag:unknown"])),
                       ("tags outside space", dict(recs[5], features=["tag:site=early"]))):
@@ -339,15 +365,15 @@ def self_test():
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", nargs="?", choices=["convert", "verify"])
-    ap.add_argument("--obs"); ap.add_argument("--taxonomy"); ap.add_argument("--space", help="source space (tags the events)"); ap.add_argument("--target-space"); ap.add_argument("--out")
+    ap.add_argument("--obs"); ap.add_argument("--taxonomy"); ap.add_argument("--space", help="source space (tags the events)"); ap.add_argument("--target-space"); ap.add_argument("--items", default="K2,K3,K5", help="K2,K3,K5 (knockout: K2,K3)"); ap.add_argument("--out")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
         self_test()
     elif a.cmd == "convert":
-        h, _ = convert(a.obs, a.taxonomy, a.space, a.out, a.target_space)
+        h, _ = convert(a.obs, a.taxonomy, a.space, a.out, a.target_space, tuple(a.items.split(',')))
         print(json.dumps(h, indent=1, sort_keys=True))
     elif a.cmd == "verify":
-        print(verify(a.obs, a.taxonomy, a.space, a.out, a.target_space))
+        print(verify(a.obs, a.taxonomy, a.space, a.out, a.target_space, tuple(a.items.split(','))))
     else:
         ap.error("command needed")

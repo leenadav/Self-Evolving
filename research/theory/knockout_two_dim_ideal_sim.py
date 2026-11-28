@@ -1,6 +1,6 @@
 import numpy as np, itertools
 rng=np.random.default_rng(11)
-LAM=0.5; CL=16.0
+LAM=0.5; CL=16.0; SC=2.0
 def run(dims,per,q,m,N=2500,Eperc=50):
     D=len(dims); combos=list(itertools.product(*[range(d) for d in dims])); C=len(combos)*per
     cf=np.array([c for c in combos for _ in range(per)])
@@ -33,7 +33,7 @@ def run(dims,per,q,m,N=2500,Eperc=50):
                 w=np.ones(d)
                 for v in range(d):
                     a=sum(1 for o in ks[:j] if o[k]==v); n=nE/d
-                    w[v]=min(CL,max(1/CL,((a+1)/(nA+2))/((n+1)/(nE+2))))
+                    b=1.0/d; w[v]=min(CL,max(1/CL,((a+SC*b)/(nA+SC))/b))  # shrunk lift, c=2 (converter rev 4)
                 lw+=np.log(w[cf[:,k]])
             cv.append(cost(lw,t))
     b=np.mean(base); return np.mean(ide)/b, np.mean(cv)/b, C

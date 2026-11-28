@@ -4,7 +4,7 @@
 
 | Item | Output | Rule |
 |---|---|---|
-| K2 | `k2_prior.json` feature_weights over the K2 prefixes | smoothed lift of feature frequency among accepted candidates over frequency among all S1-S6 candidates, clamped to [1/16, 16] |
+| K2 | `k2_prior.json` feature_weights over the K2 prefixes | shrunk lift: w = ((a + c·b)/(\|A\| + c))/b with b the base rate among S1-S6 candidates, a the accepted candidates carrying the feature, c = 2 (fixed before any data), clamped to [1/16, 16]; with no accepted candidate every weight is 1, a never-accepted feature gets w ≤ 1 |
 | K3 | `k3_prior.json` over the K3 prefixes (template kind) | same lift |
 | K4 | none | **UNREPRESENTED**: `proposer-prior/1` has no promotion-rule field; counted in `LEDGER.json` |
 | K5 | `k5_prior.json` candidate_weights | 1/16 for each exact text of a deterministic S1-S6 failure (soft, never a block) |
@@ -19,3 +19,5 @@
 **Rev 3 of the converter (falsifier findings, D-072):** a record with a non-null `tag_error` is **refused** (it was counted as outside the space); a candidate that equals a space text after whitespace normalisation but not byte for byte is **refused** (exact bytes are canonical, tagger_v2); `convert` and `verify` take a **source space** (`--space`, tags the events) and an optional **target space** (`--target-space`, the K5 placebo texts); the ledger records both space hashes and says that **K5 is inert across cycles** (exact texts of the source space match nothing in a different target space).
 
 **Cycle-2 baseline, recorded:** measured by the falsifier on the real inputs, all 18 cycle-1 events fall outside the cycle-2 space, so K2, K3 and K5 are empty and **arm K equals arm 0 for cycle 2** (after the proposer's initial-prior fix). That is the honest cycle-2 baseline of a two-cycle chain, not a failure of K.
+
+**Rev 4 of the converter (falsifier lift-bias finding, D-073):** the Laplace lift could give a never-accepted feature weight above 1 (3.83 on a 21-event run; K ranked worse than arm 0); replaced by the shrunk lift above, with tests that an unseen feature is neutral, a never-accepted feature is at most 1 and no accepted candidate gives all weights 1. New flag `--items` (`K2,K3` for the knockout study, which drops K5).
