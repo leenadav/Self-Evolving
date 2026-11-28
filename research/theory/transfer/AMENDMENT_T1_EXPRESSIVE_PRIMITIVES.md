@@ -1,6 +1,6 @@
 # AMENDMENT T-1 (PROPOSED): an expressive primitive class, as a separate registered experiment (Sonnet 1, 2026-11-28)
 
-**Status: proposal. Not in force. Nothing is built.** Needs the falsifier's review, then PI approval, before any harness change. Predictions below are registered by the commit that adds this file, before any code or run for it exists.
+**Status: released by the falsifier's F-7 as an exploratory experiment (conditions there); predictions P-E3..P-E8 re-registered for the 4-cluster reporting half in `AMENDMENT_T1B_REPORTING_HALF.md`, which governs where they differ.** (Original text of 2026-11-28 follows.) Needs the falsifier's review, then PI approval, before any harness change. Predictions below are registered by the commit that adds this file, before any code or run for it exists.
 **The v2c arms and results stay the pre-registered primary result** and are never replaced, re-scored or pooled with anything here (`research/experiments/transfer_harness/C1_REPORT.md`, PR #7).
 
 ## 1. Why
