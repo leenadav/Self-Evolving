@@ -1,0 +1,23 @@
+{
+ "protocols": [
+  {
+   "protocol": "BJNP",
+   "transport": "udp",
+   "direction": "c2s",
+   "messages": [
+    {
+     "name": "learner-rung",
+     "message_length": null,
+     "length_is_observable": false,
+     "fields": [
+      {
+       "kind": "const",
+       "hex": "424a4e50",
+       "offset": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

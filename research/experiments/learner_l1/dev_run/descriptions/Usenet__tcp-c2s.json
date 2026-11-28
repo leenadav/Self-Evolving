@@ -1,0 +1,23 @@
+{
+ "protocols": [
+  {
+   "protocol": "Usenet",
+   "transport": "tcp",
+   "direction": "c2s",
+   "messages": [
+    {
+     "name": "learner-rung",
+     "message_length": null,
+     "length_is_observable": false,
+     "fields": [
+      {
+       "kind": "const",
+       "hex": "4341504142494c4954494553",
+       "offset": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "protocols": [
+  {
+   "protocol": "KNXnet_IP",
+   "transport": "udp",
+   "direction": "c2s",
+   "messages": [
+    {
+     "name": "learner-rung",
+     "message_length": null,
+     "length_is_observable": false,
+     "fields": [
+      {
+       "kind": "const",
+       "hex": "0610",
+       "offset": 0
+      },
+      {
+       "kind": "enum",
+       "width": 2,
+       "endian": "be",
+       "offset": 2,
+       "values": [
+        513,
+        514,
+        515,
+        516,
+        517,
+        518,
+        519,
+        520,
+        521,
+        784,
+        785,
+        1056,
+        1057,
+        1328,
+        1329
+       ]
+      },
+      {
+       "kind": "length_of",
+       "width": 2,
+       "endian": "be",
+       "offset": 4,
+       "c": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

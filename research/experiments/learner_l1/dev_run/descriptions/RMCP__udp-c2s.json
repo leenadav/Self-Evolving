@@ -1,0 +1,33 @@
+{
+ "protocols": [
+  {
+   "protocol": "RMCP",
+   "transport": "udp",
+   "direction": "c2s",
+   "messages": [
+    {
+     "name": "learner-rung",
+     "message_length": null,
+     "length_is_observable": false,
+     "fields": [
+      {
+       "kind": "const",
+       "hex": "0600ff",
+       "offset": 0
+      },
+      {
+       "kind": "enum",
+       "width": 1,
+       "endian": "be",
+       "offset": 3,
+       "values": [
+        6,
+        7
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "protocols": [
+  {
+   "protocol": "Gnutella",
+   "transport": "udp",
+   "direction": "c2s",
+   "messages": [
+    {
+     "name": "learner-rung",
+     "message_length": null,
+     "length_is_observable": false,
+     "fields": [
+      {
+       "kind": "const",
+       "hex": "474e44",
+       "offset": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
