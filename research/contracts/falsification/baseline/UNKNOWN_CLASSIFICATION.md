@@ -1,6 +1,6 @@
 # Proposed essential/incidental classification of the 489 frozen `unknown` stream answers (Falsifier)
 
-Input: the Engineer's reason-code split (`research/contracts/baseline/UNKNOWN_SPLIT.md`: 16 ambiguous, 77 no-dispatch, 396 profile-unsupported). Method and rules: `unknown_classification.py` (this directory; standard library; reads `cases.json` read-only; deterministic). Status: **PROPOSED. The rules are the Falsifier's judgement from reason sentences and case labels; no domain owner has reviewed them. Items marked U are where I am not confident and Lee should decide.**
+Input: the Engineer's reason-code split (`research/contracts/baseline/UNKNOWN_SPLIT.md`: 16 ambiguous, 77 no-dispatch, 396 profile-unsupported). Method and rules: `unknown_classification.py` (this directory; standard library; reads `cases.json` read-only; deterministic; totals reproduce on `cases.json` at `352b00c`). Status: **PROPOSED. The rules are the Falsifier's judgement from reason sentences and case labels; no domain owner has reviewed them. Items marked U are where I am not confident and Lee should decide.**
 
 ## Principle
 
@@ -19,13 +19,13 @@ Input: the Engineer's reason-code split (`research/contracts/baseline/UNKNOWN_SP
 
 Seven payloads appeared under more than one label with different classes and took the most protective one. By the Engineer's three codes: all 16 `ambiguous` cases are N. `no-dispatch` (77): mutated variants are N, labels naming an invalid header field are N, `zmtp-v2` is I, the OpenVPN labels and bare family labels are U. `profile-unsupported` (396): mostly I (documented profile exclusions such as unsupported key-share groups, compression, authentication flavours, protocol levels), with N for invalid magic and fixed-field violations (FINS, SPICE, Bolt, X11, FastCGI, Diameter, S7, Kerberos pvno) and U for the cases below.
 
-## Items for Lee (U: 58 cases, 30 payloads, 10 reason sentences)
+## Items for Lee (U: 58 cases, 30 payloads, 11 reason sentences; counts are those the script prints)
 
-| Reason sentence (count of cases, after payload resolution) | Question |
+| Reason sentence (cases) | Question |
 |---|---|
-| X.224 request without TSAP parameters is outside the ISO-TSAP profile (17); X.224 confirm without parameters (1) | Is a bare X.224 request a valid ISO-TSAP/RDP opening that a better engine may identify, or too weak to identify? |
+| X.224 request without TSAP parameters is outside the ISO-TSAP profile (17) | Is a bare X.224 request a valid ISO-TSAP/RDP opening that a better engine may identify, or too weak to identify? |
 | Unsupported X.224 routing token or negotiation type (12); Unsupported X.224 confirm negotiation type (1) | Valid RDP variants (incidental) or invalid (protected)? |
-| Prefix outside supported protocol families, bare family labels or OpenVPN (6 + related) | Foreign traffic (should stay unknown) or a protocol a future detector may claim? |
+| Prefix outside supported protocol families: bare family labels and OpenVPN (6) | Foreign traffic (should stay unknown) or a protocol a future detector may claim? |
 | Unsupported RDP security offer flags (4) | Valid offer flags beyond the profile? |
 | Retry group outside supported named groups (3) | Valid TLS HelloRetryRequest with a new group? |
 | Memcached response status outside the known set (3) | Valid but unknown status or invalid? |
@@ -33,7 +33,7 @@ Seven payloads appeared under more than one label with different classes and too
 | RESP first bulk string is not a supported command token (3) | Any array of bulk strings looks like RESP; identification may be a false positive |
 | Nil DCE/RPC abstract syntax outside profile (3); bind_nak lists versions other than 5 (3) | Valid but exotic, or invalid? |
 
-Until Lee decides, U stays protected. The cost of that default is bounded: 58 of 489 cases.
+The 11 sentences sum to 58 cases (17+12+1+6+4+3+3+3+3+3+3 = 58). Until Lee decides, U stays protected. The cost of that default is bounded: 58 of 489 cases.
 
 ## Consequence for A1
 

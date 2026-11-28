@@ -1,3 +1,5 @@
+> **SUPERSEDED by `ACCEPTANCE_CRITERIA_v1_1.md`. Do not sign or cite this file.** (v1.1 rewrites A1 and A8 and adds A1h and A15.)
+
 # Protected acceptance criteria v1 (Falsifier)
 
 Status: PROPOSED for custodian (Lee) signature. Supersedes `acceptance-criteria.md` (draft 1). Not effective until signed. Learning and engineering agents may comment, not edit. Numbers below are pre-registered: changing one after the first evaluation is a signed amendment (see `custody.md`), never an in-tree record.
@@ -31,18 +33,4 @@ Status: PROPOSED for custodian (Lee) signature. Supersedes `acceptance-criteria.
 
 Tier 0 can be weakened only by a signed amendment. Tier 1 may be amended with a recorded reason and Falsifier concurrence. Tier 2 (everything else) is an ordinary contract with no special protection.
 
-## Explicitly not protected (incidental)
-
-The seven-literal signature floor, first-match-wins evaluation, the 24-byte lookahead table, TCP-only eligibility, the facade's four-family profile, the signature JSON format, categorical evidence strength, IPv4-only scope as a design (a scope change is Lee's decision, kept as an `open` entry), 100% frozen-corpus match as an accuracy claim, and any absolute latency. Where a removed mechanism served a real purpose (the seven-literal floor limits random matches), the replacement must supply the same guarantee through A6, not be exempt from it.
-
-## Statistical parameters and what they cost
-
-- Zero-failure certification at 1e-3 and 95% needs 2,995 clean independent draws; at 1e-4 it needs 29,957. These are minimum data volumes, which the held-out store must hold.
-- Error spending is indexed by gate queries, accepted or rejected (X2 in `CONTRACT_DESIGN_REVIEW.md`). Default schedule: total delta 0.05 over at most 100 queries per held-out set gives a per-query delta of 5e-4, raising the zero-failure requirement from 2,995 to about 5,300 draws at 1e-3. The ledger refuses query 101 and the set is retired.
-- Hidden sets burn: a set that has returned any per-candidate verdict more than its ledger allows is replaced, never reused.
-
-## Open items the custodian must settle before signature
-
-1. Choice of custody level (`CONTRACT_DESIGN_REVIEW.md` section 4) and the signer's key.
-2. Whether the margin 0.02 (A7) and the 1.10x (A8) are acceptable.
-3. The essential/incidental split of the frozen `unknown` answers by reason code (`docs/UNKNOWN-REASONS.md`); until then A1 treats every anchor `unknown` as unconstrained and every anchor identification as protected.
+This file's remaining sections (not protected items, statistical parameters, open items) are carried into v1.1.

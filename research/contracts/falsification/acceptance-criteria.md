@@ -1,3 +1,5 @@
+> **SUPERSEDED by `ACCEPTANCE_CRITERIA_v1_1.md`. Do not sign or cite this file.**
+
 # Protected acceptance criteria (draft 1)
 
 These are proposed, not adopted. They become protected only when the custodian signs them. The falsifier controls the hidden data that backs them.
