@@ -1,0 +1,21 @@
+package cnull
+
+import "testing"
+
+// TestKnownDepartureDoubleCountAtPosMax records a known departure of cgate-v1 (PI review of e198534, item 2): for a byte at
+// offset >= PosMax the positional order-1 context kBiCtx(p, prev) and the pooled order-1 backoff kBiCtx(PosMax, prev)
+// are the same key, so the byte is counted twice in ctxN and cnt (and in ctxMu). The test pins the measured counts so the
+// departure is visible; it is not a statement that the counting is right. cgate-v1 stays frozen.
+func TestKnownDepartureDoubleCountAtPosMax(t *testing.T) {
+	const n, length = 400, 100
+	m := NewModel(corpus(3, n, length, nil))
+	total := 0
+	for prev := 0; prev < 256; prev++ {
+		total += m.ctxN[kBiCtx(PosMax, byte(prev))]
+	}
+	once := n * (length - 1)       // every position p >= 1 once (the pooled backoff alone)
+	extra := n * (length - PosMax) // positions p >= PosMax, counted a second time through kBiCtx(p, prev)
+	if total != once+extra {
+		t.Fatalf("pooled order-1 context total %d, want %d (once) + %d (double count at p>=%d)", total, once, extra, PosMax)
+	}
+}

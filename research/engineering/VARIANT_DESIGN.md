@@ -367,3 +367,20 @@ multiplies in each field's robust probability and floors at the rule's uniform p
 the minimum of the displayed terms by exactly the fields' bits: a reporting artefact, not a gate defect (spec
 section 3 composes disjoint blocks by product). `EvaluateWithFieldsReport` (additive) adds the fields to each
 displayed term; on the 54 oracle rules IRobust, PCert and IUnif are identical, and min(terms) = IRobust for all 54.
+
+## 19. cgate-v1 known departure: double count at offsets >= 64 (PI review of e198534, item 2)
+
+Confirmed. For p >= PosMax, `kBiCtx(p, prev)` and the pooled backoff `kBiCtx(PosMax, prev)` are one key, so each such byte is
+counted twice in `ctxN`, `cnt` and `ctxMu` (`doublecount_test.go`: pooled order-1 total = n(L-1) + n(L-64) on a 100-byte
+corpus, not n(L-1)). `ucnt`/`ctxU` are sets and unaffected. A larger n tightens the Wilson term and a larger mu weakens the
+excess test, so the direction is anti-conservative (more bits), as the review says. Reach: bigram nulls at p >= 64 and the
+trigram backoff (the pooled order-1 key is shared). The point estimate cnt/n is unchanged.
+
+Effect measured on the 54 dev oracle rules with a candidate `cgate-v2` (patch in `clone_patches/cgate_v2_candidate/`, not
+frozen, not in any frozen identity): **2 of 54 rules change**, both downward: TINC#0/tcp 31.98 -> 29.04 bits and WSD#0/udp
+47.73 -> 41.64; both stay above theta 26.7, so no dev admission changes. The two deep-offset rules (DHCP, SMB2) are
+unchanged. Whether any H3 or H4 verdict moves is **not established here**: I do not hold those compiled sets or training
+corpora. In the falsifier's H4 table the 26 rules at theta have IRobust 32.8 or more (smallest margin 6.5 bits to theta
+26.3), the largest dev change is 6.1 bits, and most H4 binding terms are `pos`, which this does not touch; this makes a flip
+unlikely but it is a reading, not a result. To settle it the falsifier re-runs specc with the candidate on the H4
+description and training set. No in-place change to `cgate-v1`; adopting the fix is a `cgate-v2` decision (D-013 route).

@@ -1,0 +1,9 @@
+--- a/go/internal/exp/cnull/cnull.go
++++ b/go/internal/exp/cnull/cnull.go
+@@ NewModel, pooled order-1 counting @@
+-					ctxF(kBiCtx(PosMax, x[p-1]))
+-					cellF(kBi(PosMax, x[p-1], b))
++					if p < PosMax { // for p >= PosMax the positional key is already the pooled key
++						ctxF(kBiCtx(PosMax, x[p-1]))
++						cellF(kBi(PosMax, x[p-1], b))
++					}
