@@ -3,7 +3,7 @@ import hashlib
 import random
 import time
 
-from . import learner, kb as kbm, stats
+from . import arms, learner, kb as kbm, stats
 
 N_RESAMPLE = 20
 R_DRAWS = 10
@@ -50,6 +50,10 @@ def draw_sources(pool, fam2c, m, target, d):
 _src_cache = {}
 
 
+def clear_cache():
+    _src_cache.clear()
+
+
 def source_model(fam, msgs):
     if fam not in _src_cache:
         mod, _ = learner.learn(msgs, kbm.KB())
@@ -89,34 +93,72 @@ def run_scratch(fams, targets, grid=stats.GRID, order="uniform"):
     return out
 
 
-def run_a1(fams, fam2c, targets, m, grid=stats.GRID, order="uniform", arm="A1", make_kb=None):
-    """Per target: mean recall over R draws x N resamples. Paired with run_scratch by split seed."""
+ARMS = ("A1", "A2", "A2+", "A3", "A4", "A5", "A6", "A7")
+
+
+def _make_kb(arm, sources, fams, fam2c, rng):
+    a1 = build_a1(sources, fams, fam2c, "A1")
+    if arm == "A1":
+        return a1
+    if arm == "A2":
+        return arms.A2KB()
+    if arm == "A2+":
+        return arms.a2_plus(a1)
+    if arm == "A3":
+        return kbm.shuffled_kb(a1, rng)
+    if arm == "A4":
+        return arms.random_kb(a1, rng)
+    if arm == "A6":
+        return arms.a6_kb(sources, fams)
+    if arm == "A7":
+        return arms.a7_kb(a1)
+    raise ValueError(arm)
+
+
+def run_arm(fams, fam2c, targets, m, arm="A1", grid=stats.GRID, order="uniform"):
+    """Per target: mean recall over R draws x N resamples, paired with run_scratch by split seed.
+    A2 does not depend on sources (one draw). Also returns per-draw AULC for null calibration."""
     out = {}
     for t in targets:
         pool = pool_for(t, fams, fam2c)
-        draws = R_DRAWS if (m is not None and m < len(pool)) else 1
+        draws = R_DRAWS if (m is not None and m < len(pool) and arm != "A2") else 1
         rec = {n: [] for n in grid}
+        per_draw = []
         ab = {n: 0 for n in grid}
         cnt = {n: 0 for n in grid}
         ev = []
         cpu = 0.0
-        libs = []
         for d in range(draws):
             src = draw_sources(pool, fam2c, m, t, d)
-            kb = build_a1(src, fams, fam2c, arm)
-            if make_kb:
-                kb = make_kb(kb, random.Random(seed_of("kbtransform", arm, t, m, d)))
-            libs.append(len(kb.lib))
+            rng = random.Random(seed_of("arm", arm, t, m, d))
+            if arm == "A5":
+                smods = [source_model(f, fams[f]) for f in src]
+                smods = [x for x in smods if x is not None]
+                kb = None
+            else:
+                kb = _make_kb(arm, src, fams, fam2c, rng)
+            dr = {n: [] for n in grid}
             for n in grid:
                 for j in range(N_RESAMPLE):
                     train, test = split(fams[t], t, n, j)
-                    mod, st = learner.learn(train, kb, order)
-                    rec[n].append(recall(mod, test))
+                    if arm == "A5":
+                        mod, st = arms.a5_learn(train, smods)
+                    else:
+                        mod, st = learner.learn(train, kb, order)
+                    r = recall(mod, test)
+                    rec[n].append(r)
+                    dr[n].append(r)
                     ab[n] += mod is None
                     cnt[n] += 1
                     ev.append(st["evals"])
                     cpu += st.get("cpu", 0.0)
+            per_draw.append(stats.aulc({n: sum(v) / len(v) for n, v in dr.items()}))
         r = {n: sum(v) / len(v) for n, v in rec.items()}
-        out[t] = {"recall": r, "aulc": stats.aulc(r), "abstain": {n: ab[n] / float(cnt[n]) for n in grid},
-                  "evals_mean": sum(ev) / len(ev), "cpu_s": cpu, "lib_size_mean": sum(libs) / len(libs), "draws": draws}
+        out[t] = {"recall": r, "aulc": stats.aulc(r), "aulc_draws": per_draw,
+                  "abstain": {n: ab[n] / float(cnt[n]) for n in grid},
+                  "evals_mean": sum(ev) / len(ev), "cpu_s": cpu, "draws": draws}
     return out
+
+
+def run_a1(fams, fam2c, targets, m, grid=stats.GRID, order="uniform"):
+    return run_arm(fams, fam2c, targets, m, "A1", grid, order)

@@ -36,6 +36,10 @@ def main():
     a1_full = run.run_a1(fams, f2c, dev, None, order="uniform")
     a1_m4 = run.run_a1(fams, f2c, dev, 4, order="uniform")
     res["arms"] = {"A0_uniform": a0u, "A0_freq": a0f, "A1_full_pool": a1_full, "A1_m4_mixed": a1_m4}
+    extra = {}
+    for arm in ("A2", "A2+", "A3", "A4", "A5", "A6", "A7"):
+        extra[arm + "_m4_mixed"] = run.run_arm(fams, f2c, dev, 4, arm)
+    res["arms"].update(extra)
     low = [f for f in dev if a0u[f]["aulc"] < 0.02]
     res["c1"] = {"A0_uniform_below_0.02": low, "n_dev": len(dev),
                  "stop": 2 * len(low) >= len(dev),
@@ -52,6 +56,27 @@ def main():
         desc[name] = {"per_target": per_t, "per_cluster_rho": d_c,
                       "mean_over_clusters": sum(d_c.values()) / len(d_c),
                       "clusters_positive": sum(1 for v in d_c.values() if v > 0), "n_clusters": len(d_c)}
+    for name, a1 in extra.items():
+        by_c = {}
+        for f in dev:
+            by_c.setdefault(f2c[f], []).append(stats.rho(a1[f]["aulc"], a0u[f]["aulc"]))
+        d_c = {c: sum(v) / len(v) for c, v in by_c.items()}
+        desc[name] = {"per_cluster_rho": d_c, "mean_over_clusters": sum(d_c.values()) / len(d_c),
+                      "clusters_positive": sum(1 for v in d_c.values() if v > 0), "n_clusters": len(d_c)}
+    # R2 null calibration on dev: per (cluster, draw) rho of A3 and A4, 95th percentile
+    nulls = []
+    for arm in ("A3", "A4"):
+        a = extra[arm + "_m4_mixed"]
+        for c in sorted({f2c[f] for f in dev}):
+            fs = [f for f in dev if f2c[f] == c]
+            for d in range(run.R_DRAWS):
+                nulls.append(sum(stats.rho(a[f]["aulc_draws"][d], a0u[f]["aulc"]) for f in fs) / len(fs))
+    p95 = stats.percentile(nulls, 0.95)
+    res["null_calibration_dev"] = {"n_null_values": len(nulls), "p95_rho": p95,
+                                   "theta_01a": max(stats.RHO_FLOOR, p95), "theta_01b": max(0.05, p95),
+                                   "underpowered": p95 > stats.RHO_FLOOR,
+                                   "unit": "mean over a cluster's targets, per draw; A3 and A4 pooled; m=4 mixed",
+                                   "status": "dev calibration only, uses the provisional certificate"}
     res["descriptive_dev_rho_vs_A0_uniform"] = desc
     blob = json.dumps(res, sort_keys=True, indent=1)
     # cpu timings are not deterministic: hash without them

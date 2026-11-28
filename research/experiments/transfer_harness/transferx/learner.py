@@ -21,6 +21,22 @@ MAX_DELTA = 16
 CERT_BITS = math.log2(1000 / 1e-3)   # MF Lemma 3 with k = 1000 messages per flow, eps = 1e-3
 
 
+# Learner versions (AMENDMENTS.md 3, VARIANTS.md). The rule is a function of (r, n) only: it never reads the KB.
+SET_RULE = "v1"
+
+
+def set_allowed(r, n):
+    if SET_RULE == "v1":
+        return True            # v1: unfixed learner (r <= SET_CAP only)
+    if SET_RULE == "v2a":
+        return r <= n / 2.0    # step-0 rule: some value repeats on average
+    if SET_RULE == "v2b":
+        return r <= n / 3.0    # stricter: each kept value repeats about 3 times
+    if SET_RULE == "v2c":
+        return False           # no SET: positions are CONST or VAR
+    raise ValueError(SET_RULE)
+
+
 def order_candidates(ell, kb, order):
     if order == "uniform":
         base = [(o, w, e) for o in range(ell) for w in (1, 2, 4) for e in ("big", "little") if o + w <= ell]
@@ -53,7 +69,7 @@ def _decide(cols, n, kb, skip):
         opts = []
         if r == 1:
             opts.append((kb.kind_cost("C", i) + kb.byte_cost(distinct[0]), ("C", distinct[0])))
-        if 2 <= r <= SET_CAP:
+        if 2 <= r <= SET_CAP and set_allowed(r, n):
             opts.append((kb.kind_cost("S", i) + sum(kb.byte_cost(v) for v in distinct) + n * math.log2(r),
                          ("S", tuple(distinct))))
         opts.append((kb.kind_cost("V", i) + 8.0 * n, ("V", None)))
