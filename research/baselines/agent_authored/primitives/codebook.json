@@ -1,0 +1,413 @@
+{
+ "label": "independently agent-authored baseline (not human-authored)",
+ "version": 1,
+ "cost_bits_note": "author-assigned guesses, frozen at authoring; not measured",
+ "primitives": [
+  {
+   "id": "magic-prefix",
+   "kind": "header",
+   "description": "Fixed byte string at offset 0",
+   "params": {
+    "bytes": "hex, len>=1"
+   },
+   "dsl_template": "^(literal)",
+   "dsl_limits": "expressible only if literal >= 7 bytes in raw contexts; shorter magics need a second anchor",
+   "examples": [
+    "SMB1 (\\xffSMB)",
+    "TLS record 0x16 0x03"
+   ],
+   "cost_bits": 16
+  },
+  {
+   "id": "magic-at-offset",
+   "kind": "header",
+   "description": "Fixed bytes at fixed offset k",
+   "params": {
+    "offset": "int",
+    "bytes": "hex"
+   },
+   "dsl_template": "^.{k}(literal)",
+   "dsl_limits": "same 7-byte floor; offset <=4096",
+   "examples": [
+    "SMB2 (\\xfeSMB after 4-byte NetBIOS header)",
+    "PostgreSQL SSLRequest code at offset 4"
+   ],
+   "cost_bits": 24
+  },
+  {
+   "id": "version-byte",
+   "kind": "header",
+   "description": "One byte from a small allowed set",
+   "params": {
+    "offset": "int",
+    "allowed": "set<byte>"
+   },
+   "dsl_template": "^.{k}[allowed]",
+   "dsl_limits": "not a literal run; must pair with another primitive",
+   "examples": [
+    "TLS record version 0x03 0x01-0x04",
+    "SOCKS 0x04/0x05",
+    "MQTT protocol level"
+   ],
+   "cost_bits": 12
+  },
+  {
+   "id": "length-prefix-u8",
+   "kind": "framing",
+   "description": "Length field of that width equals remaining payload size minus adjust",
+   "params": {
+    "offset": "int",
+    "adjust": "int",
+    "max": "int"
+   },
+   "dsl_template": null,
+   "dsl_limits": "DSL has no arithmetic and cannot compare a field to the payload length; only greater-than/less-than on total length",
+   "examples": [
+    "SOCKS5 domain length"
+   ],
+   "cost_bits": 6
+  },
+  {
+   "id": "length-prefix-u16be",
+   "kind": "framing",
+   "description": "Length field of that width equals remaining payload size minus adjust",
+   "params": {
+    "offset": "int",
+    "adjust": "int",
+    "max": "int"
+   },
+   "dsl_template": null,
+   "dsl_limits": "DSL has no arithmetic and cannot compare a field to the payload length; only greater-than/less-than on total length",
+   "examples": [
+    "DNS over TCP (adjust 2)",
+    "TLS record length at offset 3"
+   ],
+   "cost_bits": 8
+  },
+  {
+   "id": "length-prefix-u32be",
+   "kind": "framing",
+   "description": "Length field of that width equals remaining payload size minus adjust",
+   "params": {
+    "offset": "int",
+    "adjust": "int",
+    "max": "int"
+   },
+   "dsl_template": null,
+   "dsl_limits": "DSL has no arithmetic and cannot compare a field to the payload length; only greater-than/less-than on total length",
+   "examples": [
+    "Kafka request size",
+    "PostgreSQL message length"
+   ],
+   "cost_bits": 8
+  },
+  {
+   "id": "length-prefix-u24le",
+   "kind": "framing",
+   "description": "Length field of that width equals remaining payload size minus adjust",
+   "params": {
+    "offset": "int",
+    "adjust": "int",
+    "max": "int"
+   },
+   "dsl_template": null,
+   "dsl_limits": "DSL has no arithmetic and cannot compare a field to the payload length; only greater-than/less-than on total length",
+   "examples": [
+    "MySQL packet header (3-byte length + sequence)"
+   ],
+   "cost_bits": 8
+  },
+  {
+   "id": "length-prefix-varint",
+   "kind": "framing",
+   "description": "LEB128/protobuf-style varint length",
+   "params": {
+    "offset": "int",
+    "max_bytes": "int"
+   },
+   "dsl_template": "approximate: ^[\\x80-\\xff]{0,4}[\\x00-\\x7f]",
+   "dsl_limits": "low selectivity; no literal run",
+   "examples": [
+    "MQTT remaining length",
+    "length-delimited protobuf"
+   ],
+   "cost_bits": 10
+  },
+  {
+   "id": "tlv",
+   "kind": "structure",
+   "description": "Repeating tag,length,value records whose lengths stay in bounds to message end",
+   "params": {
+    "tag_width": "1|2",
+    "len_width": "1|2|4",
+    "endian": "be|le",
+    "tag_set": "set"
+   },
+   "dsl_template": null,
+   "dsl_limits": "DSL cannot loop; only a fixed first record can be matched",
+   "examples": [
+    "TLS extensions",
+    "DHCP options",
+    "BER/LDAP",
+    "RADIUS attributes"
+   ],
+   "cost_bits": 14
+  },
+  {
+   "id": "type-code-enum",
+   "kind": "field",
+   "description": "Small enumerated opcode/type byte at fixed offset",
+   "params": {
+    "offset": "int",
+    "allowed": "set"
+   },
+   "dsl_template": "^.{k}[allowed]",
+   "dsl_limits": "low selectivity",
+   "examples": [
+    "MQTT packet type nibble",
+    "RADIUS code",
+    "NTP mode bits"
+   ],
+   "cost_bits": 10
+  },
+  {
+   "id": "flag-bitfield",
+   "kind": "field",
+   "description": "Bit-field with fixed bits and free bits",
+   "params": {
+    "offset": "int",
+    "mask": "byte",
+    "value": "byte"
+   },
+   "dsl_template": "^.{k}[class enumerating bytes matching mask]",
+   "dsl_limits": "char class must enumerate matching bytes (up to 256)",
+   "examples": [
+    "MQTT fixed header flags",
+    "NTP LI/VN/mode",
+    "DNS flags"
+   ],
+   "cost_bits": 12
+  },
+  {
+   "id": "ascii-token-start",
+   "kind": "delimited",
+   "description": "Starts with an ASCII keyword from a set followed by a delimiter",
+   "params": {
+    "words": "set<string>",
+    "delim": "space|colon|crlf"
+   },
+   "dsl_template": "^(WORD1|WORD2) ",
+   "dsl_limits": "short verbs fail the 7-byte floor in raw contexts",
+   "examples": [
+    "HTTP methods",
+    "SMTP/FTP verbs",
+    "SIP methods",
+    "RTSP"
+   ],
+   "cost_bits": 24
+  },
+  {
+   "id": "crlf-lines",
+   "kind": "delimited",
+   "description": "Message is CRLF-terminated lines",
+   "params": {
+    "min_lines": "int"
+   },
+   "dsl_template": "\\r\\n",
+   "dsl_limits": "literal run only 2 bytes: not expressible alone",
+   "examples": [
+    "HTTP",
+    "SMTP",
+    "FTP",
+    "SIP",
+    "RESP"
+   ],
+   "cost_bits": 5
+  },
+  {
+   "id": "key-colon-value",
+   "kind": "delimited",
+   "description": "Header lines of form Name: value",
+   "params": {
+    "names": "set<string>"
+   },
+   "dsl_template": "\\r\\nname: ",
+   "dsl_limits": "name plus delimiters must reach 7 bytes",
+   "examples": [
+    "HTTP",
+    "SIP",
+    "RTSP"
+   ],
+   "cost_bits": 30
+  },
+  {
+   "id": "resp-array",
+   "kind": "delimited",
+   "description": "RESP prefix *N CRLF $len CRLF",
+   "params": {},
+   "dsl_template": "^\\*[0-9]{1,3}\\r\\n\\$[0-9]{1,3}\\r\\n",
+   "dsl_limits": "literal run only 3-5 bytes; approximate",
+   "examples": [
+    "Redis"
+   ],
+   "cost_bits": 10
+  },
+  {
+   "id": "null-terminated-string",
+   "kind": "delimited",
+   "description": "C string ending in 0x00",
+   "params": {
+    "offset": "int",
+    "charset": "class"
+   },
+   "dsl_template": "^.{k}[charset]{1,64}\\x00",
+   "dsl_limits": "no 7-byte literal",
+   "examples": [
+    "PostgreSQL startup parameters",
+    "MySQL handshake server version"
+   ],
+   "cost_bits": 8
+  },
+  {
+   "id": "fixed-total-length",
+   "kind": "structure",
+   "description": "Whole payload has a fixed length N",
+   "params": {
+    "length": "int"
+   },
+   "dsl_template": "payload-length equal-to N (kind integer, equal-to)",
+   "dsl_limits": "expressible only via the payload-length context",
+   "examples": [
+    "NTP (48)",
+    "Modbus request short forms"
+   ],
+   "cost_bits": 6
+  },
+  {
+   "id": "length-range",
+   "kind": "structure",
+   "description": "Payload length within [a,b]",
+   "params": {
+    "min": "int",
+    "max": "int"
+   },
+   "dsl_template": "payload-length greater-than / less-than",
+   "dsl_limits": "weak evidence alone",
+   "examples": [
+    "DNS query",
+    "STUN"
+   ],
+   "cost_bits": 8
+  },
+  {
+   "id": "ascii-printable-run",
+   "kind": "statistical",
+   "description": "Leading run of printable ASCII of at least n bytes",
+   "params": {
+    "n": "int"
+   },
+   "dsl_template": "^[\\x20-\\x7e]{n}",
+   "dsl_limits": "no literal run; rejected by DSL unless combined with a literal",
+   "examples": [
+    "text protocols"
+   ],
+   "cost_bits": 6
+  },
+  {
+   "id": "zero-padding-run",
+   "kind": "statistical",
+   "description": "Run of zero bytes in a fixed region",
+   "params": {
+    "offset": "int",
+    "n": "int"
+   },
+   "dsl_template": "\\x00{n}",
+   "dsl_limits": "counts as literal only if n>=7",
+   "examples": [
+    "NTP reference fields",
+    "DHCP sname/file"
+   ],
+   "cost_bits": 6
+  },
+  {
+   "id": "session-constant-field",
+   "kind": "variability",
+   "description": "Field constant within a flow but varying across flows",
+   "params": {
+    "offset": "int",
+    "width": "int"
+   },
+   "dsl_template": null,
+   "dsl_limits": "must be wildcarded, never matched literally; trap for literal-run learners",
+   "examples": [
+    "DNS transaction id",
+    "STUN transaction id",
+    "TLS random",
+    "DHCP xid"
+   ],
+   "cost_bits": 4
+  },
+  {
+   "id": "echo-field",
+   "kind": "variability",
+   "description": "Reply copies a request field",
+   "params": {
+    "req_offset": "int",
+    "rsp_offset": "int"
+   },
+   "dsl_template": null,
+   "dsl_limits": "scope is the initial message only; not evaluable",
+   "examples": [
+    "DNS id",
+    "STUN",
+    "ICMP echo"
+   ],
+   "cost_bits": 6
+  },
+  {
+   "id": "checksum-field",
+   "kind": "integrity",
+   "description": "Checksum over a payload slice",
+   "params": {
+    "algo": "crc16|crc32|internet|adler",
+    "range": "slice"
+   },
+   "dsl_template": null,
+   "dsl_limits": "DSL has no computation",
+   "examples": [
+    "Modbus RTU CRC16",
+    "SCTP CRC32c"
+   ],
+   "cost_bits": 12
+  },
+  {
+   "id": "sequence",
+   "kind": "structure",
+   "description": "Concatenation of primitives at offsets derived from the previous one",
+   "params": {
+    "items": "list<primitive>"
+   },
+   "dsl_template": null,
+   "dsl_limits": "expressible as one regex only when offsets are fixed",
+   "examples": [
+    "most binary headers"
+   ],
+   "cost_bits": 4
+  },
+  {
+   "id": "alternation",
+   "kind": "structure",
+   "description": "Choice among N alternatives",
+   "params": {
+    "alts": "list"
+   },
+   "dsl_template": "(A|B|C)",
+   "dsl_limits": "regex alternation supported",
+   "examples": [
+    "TLS versions",
+    "HTTP methods"
+   ],
+   "cost_bits": 3
+  }
+ ]
+}
