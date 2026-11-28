@@ -426,3 +426,23 @@ func TestVerifierV3PinIsRecorded(t *testing.T) {
 		t.Fatalf("pin %q", VerifierV3SHA256)
 	}
 }
+
+func TestPreRunFailuresDoNotSpendAQuery(t *testing.T) { // the hidden data is only reachable at the run, so a build failure costs nothing
+	f := execChecker(t, "rep ACCEPT\nexit 0\n")
+	f.x.Build = func(r ContractRequest) (BuildResult, error) { return BuildResult{}, fmt.Errorf("no build") }
+	if v := f.x.Check(req()); v.Reason != "build-failed" || f.x.Queries() != 0 {
+		t.Fatalf("%+v queries %d", v, f.x.Queries())
+	}
+	f.x.Build = func(r ContractRequest) (BuildResult, error) {
+		return BuildResult{Binary: f.bin, RulesetSHA256: "other"}, nil
+	}
+	if v := f.x.Check(req()); v.Reason != "build-not-bound-to-ruleset" || f.x.Queries() != 0 {
+		t.Fatalf("%+v queries %d", v, f.x.Queries())
+	}
+	f.x.Build = func(r ContractRequest) (BuildResult, error) {
+		return BuildResult{Binary: f.anchor, RulesetSHA256: r.RulesetSHA256}, nil
+	}
+	if v := f.x.Check(req()); v.Reason != "candidate-is-anchor" || f.x.Queries() != 0 {
+		t.Fatalf("%+v queries %d", v, f.x.Queries())
+	}
+}

@@ -84,3 +84,11 @@ Tests: run the contract tests with `go test -tags l1testpin ./internal/exp/l1` (
 The sources, patch and `L1_FREEZE.sha256` are refreshed; the other freeze entries are unchanged.
 Still open (not part of this change): a real end-to-end run through ExecChecker, the build step and canary, and custody of key,
 data and verifier outside the loop.
+
+## v6: the query is spent after the build
+
+Found by the integration thread: `ExecChecker` spent a ledger query before `Build`, so a build failure burned one of the finite queries
+although the hidden data is only reachable when the verifier runs. The spend now happens after the build, the ruleset binding and the
+candidate checks, and still before the verifier starts and still persisted first (W8). New test `TestPreRunFailuresDoNotSpendAQuery`
+(build failure, build not bound to the ruleset, candidate is the anchor: zero queries). Full package with `-tags l1testpin`: ok (64 s).
+Changed: `contract_exec.go`, `contract_test.go`, the patch and their freeze lines.
