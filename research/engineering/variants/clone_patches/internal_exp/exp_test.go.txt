@@ -1,0 +1,73 @@
+package exp
+
+import "testing"
+
+func evLen(w []byte, trunc bool, m *Meter) ExpVerdict {
+	if trunc {
+		return ExpVerdict{Kind: Abstain, Reason: ReasonTruncated, DecisionOffset: -1}
+	}
+	return ExpVerdict{Kind: NoMatch, DecisionOffset: len(w) - 1}
+}
+
+// Cap edge: flow cap K with headroom 0,1,K-1,K,K+1,2K; never exceed the cap,
+// never match on a truncated window, and release returns the meter to zero.
+func TestCapEdge(t *testing.T) {
+	const K = 8
+	for _, fed := range []int{0, 1, K - 1, K, K + 1, 2 * K} {
+		m := NewMeter(K, 1<<20, 1<<20)
+		tp := NewTap(K, m, evLen)
+		tp.Feed(make([]byte, fed))
+		if len(tp.buf) > K {
+			t.Fatalf("fed %d: buffer %d exceeds cap", fed, len(tp.buf))
+		}
+		v := tp.Finish()
+		if fed > K && v.Reason != ReasonTruncated {
+			t.Fatalf("fed %d: truncated window must abstain, got %+v", fed, v)
+		}
+		if fed <= K && v.Kind != NoMatch && fed != 0 {
+			t.Fatalf("fed %d: unexpected %+v", fed, v)
+		}
+		if m.EngineBytes != 0 {
+			t.Fatalf("fed %d: meter leaked %d", fed, m.EngineBytes)
+		}
+	}
+}
+
+func TestExpMeterExhaustion(t *testing.T) {
+	m := NewMeter(64, 10, 100) // engine cap smaller than one window
+	a, b := NewTap(64, m, evLen), NewTap(64, m, evLen)
+	a.Feed(make([]byte, 8))
+	b.Feed(make([]byte, 8)) // only 2 granted
+	if m.EngineBytes > 10 {
+		t.Fatalf("engine cap exceeded: %d", m.EngineBytes)
+	}
+	if v := b.Finish(); v.Kind == Match {
+		t.Fatal("must not match under exhaustion")
+	}
+	a.Finish()
+	if m.EngineBytes != 0 {
+		t.Fatalf("leak %d", m.EngineBytes)
+	}
+	if !m.Exhausted {
+		t.Fatal("exhaustion not flagged")
+	}
+}
+
+func TestNilTapIsFlagOff(t *testing.T) {
+	var tp *Tap
+	tp.Feed([]byte("x"))
+	if v := tp.Finish(); v.Kind != Abstain {
+		t.Fatal("nil tap must abstain")
+	}
+	SetGlobal(nil)
+	if New() != nil {
+		t.Fatal("flag off must be nil")
+	}
+}
+
+func TestWorkBudget(t *testing.T) {
+	m := NewMeter(8, 8, 5)
+	if !m.Spend(5) || m.Spend(1) {
+		t.Fatal("work cap not enforced")
+	}
+}
