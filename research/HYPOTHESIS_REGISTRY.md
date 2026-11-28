@@ -25,5 +25,5 @@ Updated after Phase B (falsifier challenge C-01..C-14). No hypothesis has experi
 | F1-F10 | Fundamental limits (LIMITATION_CLASSIFICATION §2) | n/a | classification | F1 (bits floor) and F2 (tail of null unvalidatable) are the load-bearing ones |
 | V1,V3,V4,V5,V6 | priors rebased after Stage 0 follow-up (D-010): 0.5 / 0.4 / 0.3 / 0.4 / 0.3; new: any variant > 50 % held-out 0.05 | see VARIANT_DESIGN_REVIEW_R2 §5 | amended before any variant run | |
 
-| H-X / FX | Cross-protocol transfer and compositional learning (own registry) | see that registry | **concluded as an instrument limit**, not a negative result on transfer | `theory/transfer/` and `falsification/transfer/` on the transfer-track branches (PR #5), harness in `experiments/transfer_harness/` (PR #7); Phase F review |
-| H-C / FC | Contract-governed architecture evolution (own registry) | see that registry | in progress, own lanes | `contracts/theory`, `contracts/falsification`, `contracts/engineering`, `contracts/baseline` on their branches |
+| H-X / FX | Cross-protocol transfer and compositional learning (own registry) | see that registry | **concluded as an instrument limit**, not a negative result on transfer | `theory/transfer/` (PR #5), `falsification/transfer/` (PR #4), harness in `experiments/transfer_harness/` (PR #7); Phase F review |
+| H-C / FC | Contract-governed architecture evolution (own registry) | see that registry | in progress, own lanes | `contracts/theory` (PR #10), `contracts/falsification` (PR #8), `contracts/engineering` and `contracts/baseline` (PR #9) |

@@ -10,9 +10,9 @@ Shared index. Each lane edits only its own rows; add rows, do not rewrite others
 | Falsification (THEORY_CHALLENGE, MVE_REVIEW, VARIANT_REVIEW(_R2), held-out commitments 1-4 (hashes only), VARIANT_RESULTS_H3, _H3_V2, _H4, STAGE2_BASELINES, BAGENT_FREEZE) | `falsification/` (PR #1) | Sonnet 2 | Independent evaluation of variants A, A-ANCH, B, C, D done on H3 and H4: G-V2 not met; G0 inconclusive |
 | Engineering and experiments (Stage 0/1, variant design, expvariant builds, C-gate patches, dev oracles) | `engineering/`, `experiments/stage0/`, `results/` (PR #2) | Sonnet 3 | Stage 0 and 1 reported; variants B-D built; v2 build under H4 |
 | Evaluation (held-out sets, protocols) | held-out data is kept outside the repositories; only hashes are committed in `falsification/HELDOUT_COMMITMENT*.md` | Sonnet 2 | custody: convention only (Q-16) |
-| Transfer track (H-X / FX) | `theory/transfer/`, `falsification/transfer/` (PR #5 and the falsifier's branch), `experiments/transfer_harness/` (PR #7) | transfer theorist, falsifier, engineer | concluded as an instrument limit; harness paused; headroom-first rule adopted |
-| Contracts track (H-C / FC) | `contracts/theory`, `contracts/falsification`, `contracts/engineering`, `contracts/baseline` (own branches) | contract lanes | in progress; shared foundation for architecture evolution |
-| Baselines (agent-authored B-HUM, A2 library) | `baselines/agent_authored/` (own branch) | fresh independent agent | frozen; labelled "independently agent-authored, not human" |
+| Transfer track (H-X / FX) | `theory/transfer/` (PR #5), `falsification/transfer/` (PR #4), `experiments/transfer_harness/` (PR #7) | transfer theorist, falsifier, engineer | concluded as an instrument limit; harness paused; headroom-first rule adopted |
+| Contracts track (H-C / FC) | `contracts/theory` (PR #10), `contracts/falsification` (PR #8), `contracts/engineering` and `contracts/baseline` (PR #9) | contract lanes | in progress; shared foundation for architecture evolution |
+| Baselines (agent-authored B-HUM, A2 library) | `baselines/agent_authored/` (PR #6) | fresh independent agent | frozen; labelled "independently agent-authored, not human" |
 | Fable lab (inbound/outbound hand-offs, translations) | `fable-lab/` (on `main`) | PI | hand-off v002 written |
 
 Shared registers: `DECISION_LOG.md`, `HYPOTHESIS_REGISTRY.md`, `CLAIM_EVIDENCE_MATRIX.md`, `OPEN_QUESTIONS.md`.
