@@ -267,6 +267,8 @@ stay in a **separate channel** from authoritative verdicts until independently v
 variant** on held-out data. Synthesis (Stage 2) remains blocked by its own gates. Theory: `LIMITATION_CLASSIFICATION.md`
 (which limits are fundamental) and `BOUNDED_MATCHING_THEORY.md` (mechanisms, certificates, cost bounds).
 
+**Amendments before any variant run:** D-009 (V11, V12, V19) and D-010 (priors of V1, V3, V4, V5, V6 rebased on held-out coverage, table in `VARIANT_DESIGN_REVIEW_R2.md` §5; the V1 row above carries its new threshold, the others their new priors there).
+
 **Status of this section.** No variant has been measured. These predictions are fixed by the commit that adds this
 section; any later change needs a DECISION_LOG entry made before results are seen. The engineer records the pinned SHA
 and the tree hash of the clone in the DECISION_LOG before the first variant run.
@@ -310,7 +312,7 @@ weak (no measurement exists); they are priors with the stated confidence, and th
 
 | ID | Prediction | Prior | Refuted if |
 |---|---|---|---|
-| V1 | **Reach (B-TCP).** Δ_B(E3) ≥ +10 pp, mostly text-first protocols with a ≥ 7-byte literal; E1 alone adds ≤ +5 pp (failed parsers carry little *novel* traffic) | 0.6 / 0.6 | Δ_B(E3) < +5 pp with upper limit < 10 pp |
+| V1 | **Reach (B-TCP).** *(rebased D-010: 0.6 → 0.5, +10 → +5 pp)* Δ_B(E3) ≥ +5 pp, mostly text-first protocols with a ≥ 7-byte literal; E1 alone adds ≤ +5 pp (failed parsers carry little *novel* traffic) | 0.6 / 0.6 | Δ_B(E3) < +5 pp with upper limit < 10 pp |
 | V2 | **Reach (B-UDP).** Δ_B-UDP ≤ +5 pp (the UDP path already reaches signatures after `unknown` failures) | 0.6 | Δ_B-UDP ≥ +10 pp |
 | V3 | **Matching (C).** Δ_C ≥ +10 pp (typed-header binary protocols without a 7-byte run); C2 accounts for ≥ 70 % of Δ_C, C1 alone ≤ 30 % | 0.6 / 0.6 | Δ_C < +5 pp |
 | V4 | **Combined (D).** Δ_D ≥ max(Δ_B, Δ_C) + 5 pp; interaction term Δ_D − Δ_B − Δ_C ≥ 0 | 0.7 / 0.6 | Δ_D ≤ max(Δ_B, Δ_C) |

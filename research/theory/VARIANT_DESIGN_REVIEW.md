@@ -1,5 +1,7 @@
 # REVIEW OF `VARIANT_DESIGN.md` AGAINST THE THEORY (Sonnet 1)
 
+> **Erratum (see VARIANT_DESIGN_REVIEW_R2.md §5).** The "≈ 12.5 %" reading of the 227 Stage 0 flows in M8/§6 is withdrawn: 223 are carrier naming, 4 of 1 822 (0.22 %) are real errors.
+
 Reviewed: `research/engineering/VARIANT_DESIGN.md` (PR #2, branch head `8fc43e6`), `STAGE0_RESULTS.md`, `STAGE1_RESULTS.md`,
 against `BOUNDED_MATCHING_THEORY.md` (BMT), `LIMITATION_CLASSIFICATION.md` and MVE §10 predictions V1-V18. Design review
 only: I ran nothing and read no engine code this round. Where I rely on the engineer's numbers they are quoted, not verified.
