@@ -10,6 +10,8 @@ for a in pack["applications"]:
             inner[carrier_of.get(x, x)].add(a["name"])
 manual = [
     {"carrier": "dns", "inner": ["dnscrypt"], "basis": "certificate fetch is DNS TXT (337 of 337 messages checked)"},
+    {"carrier": "dce-rpc", "inner": ["WITNESS", "NSPI", "ROP", "WINREG", "MS-TSCH", "DSSETUP"],
+     "basis": "MS-RPC interfaces (MS-SWN witness, MS-OXNSPI, MS-OXCROPS ROP, MS-RRP winreg, MS-TSCH, MS-DSSP dssetup) are bound over a DCE/RPC bind; label names as given by the falsifier's H4 review, not in the content pack"},
     {"carrier": "iso-tsap", "inner": ["mms", "s7comm-plus"], "basis": "ride TPKT/COTP"},
 ]
 rows = list(manual)
