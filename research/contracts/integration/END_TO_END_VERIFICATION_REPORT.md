@@ -15,6 +15,8 @@ Setup: clone `352b00c` plus the integration gate (`0f9093f`, see that README). V
 | S14 snapshot signed by another key | valid Ed25519 signature, other key | **ERROR A:snapshot-signature-invalid** | 0 |
 | Custodian amendment v2 (signed, `prev` = v1 digest) | registry re-signed | accepted by A; then **ERROR B:verifier-error** (anchor pin) | 1 |
 | S13 rollback to the validly signed v1 | after v2 was seen | **ERROR A:snapshot-rollback** | 0 |
+| D-050 B pinned to a parent instead of D0 | `AnchorD0` ≠ ExecChecker's anchor pin | **ERROR anchor-not-d0** | 0 |
+| Tree pin stale (clone moved after pinning) | `TreeSHA` of an older commit | **ERROR build-failed** (builder refuses an unpinned tree) | 0 |
 | S6 no Layer A key | public key path missing | **ERROR gate-layer-missing** | 0 |
 
 Earlier runs, `ExecChecker` alone with the real verifier v2 and then v3:
