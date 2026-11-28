@@ -24,11 +24,11 @@ dispatch or expressibility outcome. Class assignment (below) is by protocol name
   - `EXCL`: not a wire protocol (encoding/payload label, cloud or service name, data channel, Unknown). Not in T.
   - `BROAD`: proprietary application, game or messenger protocol. In `T_broad` only.
   - `STRICT`: a named, documented wire protocol the engine does not implement. In `T_strict` and `T_broad`.
-- **Primary target set `T` = `T_strict`**: STRICT labels with at least 2 DPI-confident flows (**51 protocols**,
+- **Primary target set `T` = `T_strict`**: STRICT labels with at least 2 DPI-confident flows (**52 protocols**,
   see `frame.json`; `gen_frame.py` prints the counts). `T_broad` (STRICT + BROAD with at least 2 flows) is a
-  sensitivity analysis. 51 is at least 30, so the interval below is also reported but is not the only statement.
+  sensitivity analysis. 52 is at least 30, so the interval below is also reported but is not the only statement.
 - **Known weaknesses of the frame, stated in advance:** most protocols come from a single capture file (11 of
-  the 51 have 2 or more files), so within-protocol generalisation is not tested and the traces are not
+  the 52 have 2 or more files; `gen_frame.py` prints it), so within-protocol generalisation is not tested and the traces are not
   independent samples; the frame is what nDPI's authors chose to test, which favours widely documented protocols;
   nDPI's label can be an artefact of its own port or pattern rules.
 
@@ -65,3 +65,6 @@ A bug in extraction (flows mis-assembled), mislabelled flows, the catch-all prob
 would reach. The probe is cross-checked: reach must be false for every IMPL-class fixture flow that the engine
 identifies (a sanity check on the same extractor, reported), and the extractor's TCP bytes are compared with the
 engine's own `analyze` output on a sample of captures.
+
+## Amendment 1 (before any measurement)
+Typo correction only: the primary target set has **52** protocols, not 51 (the text said 51; `frame.json`, its hash in `FRAME.sha256` and `gen_frame.py` output were already 52 and are unchanged). The count of 11 protocols with two or more capture files is also from the frame, unchanged.
