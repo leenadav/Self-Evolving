@@ -93,7 +93,7 @@ func TestEBH(t *testing.T) {
 }
 
 func TestPlantedGoodRulePromotes(t *testing.T) {
-	cfg := DefaultConfig()
+	cfg := testConfig()
 	l := NewLoop(cfg)
 	if err := l.Admit(markRule("good", "famG")); err != nil {
 		t.Fatal(err)
@@ -128,7 +128,7 @@ func TestPlantedBadRuleNeverPromotes(t *testing.T) {
 	// true FP probability 3x eps and 20x eps and "fires on everything" (a common-framing rule): 300 seeds each
 	for _, p := range []float64{0.15, 0.3, 1.0} {
 		for seed := int64(0); seed < 300; seed++ {
-			l := NewLoop(DefaultConfig())
+			l := NewLoop(testConfig())
 			_ = l.Admit(markRule("bad", "famB"))
 			rng := rand.New(rand.NewSource(seed))
 			auth := []byte("x")
@@ -154,7 +154,7 @@ func TestFalsePromotionRateAtBoundary(t *testing.T) {
 	if testing.Short() {
 		runs = 200
 	}
-	cfg := DefaultConfig()
+	cfg := testConfig()
 	false1 := 0
 	for seed := int64(0); seed < int64(runs); seed++ {
 		l := NewLoop(cfg)
@@ -182,7 +182,7 @@ func TestShadowNeverAltersAuthoritativeOutput(t *testing.T) {
 	authCopy := append([]byte(nil), auth...)
 	win := []byte("GET / HTTP/1.1\r\n")
 	winCopy := append([]byte(nil), win...)
-	l := NewLoop(DefaultConfig())
+	l := NewLoop(testConfig())
 	evil := []*fnRule{
 		{id: "mutator", fam: "a", hash: "1", reach: 1, fn: func(w []byte) (bool, int64) { w[0] = 'X'; return true, 1 }},
 		{id: "panicker", fam: "b", hash: "2", reach: 1, fn: func([]byte) (bool, int64) { panic("boom") }},
@@ -217,7 +217,7 @@ func TestShadowNeverAltersAuthoritativeOutput(t *testing.T) {
 
 func TestAuthoritativeChangeHaltsAndRollsBack(t *testing.T) {
 	auth := []byte("verdict=HTTP")
-	l := NewLoop(DefaultConfig())
+	l := NewLoop(testConfig())
 	leak := &fnRule{id: "leak", fam: "a", hash: "1", reach: 1, fn: func([]byte) (bool, int64) { auth[0] = 'X'; return false, 1 }} // a rule with a side channel
 	_ = l.Admit(leak)
 	before := l.Registry().Current().Hash
@@ -243,7 +243,7 @@ func TestAuthoritativeChangeHaltsAndRollsBack(t *testing.T) {
 }
 
 func TestOwnFamilyReachDuplicatesUnlabelled(t *testing.T) {
-	l := NewLoop(DefaultConfig())
+	l := NewLoop(testConfig())
 	_ = l.Admit(&fnRule{id: "r", fam: "F", hash: "h", reach: 4, fn: func(w []byte) (bool, int64) { return w[0] == 0xFF, 1 }})
 	obs := func(id, fam string, win []byte) { _ = l.Observe(Unit{ID: id, Family: fam, Window: win}, nil, 0) }
 	obs("own", "F", []byte{0xFF, 0, 0, 0})     // own family: TP, not a hit
@@ -259,7 +259,7 @@ func TestOwnFamilyReachDuplicatesUnlabelled(t *testing.T) {
 }
 
 func TestDemotionRetirementAndReentry(t *testing.T) {
-	cfg := DefaultConfig()
+	cfg := testConfig()
 	l := NewLoop(cfg)
 	_ = l.Admit(markRule("r", "f"))
 	n := 0
@@ -322,7 +322,7 @@ func TestDemotionRetirementAndReentry(t *testing.T) {
 }
 
 func TestReplayRecomputesEveryDecision(t *testing.T) {
-	cfg := DefaultConfig()
+	cfg := testConfig()
 	mk := func() []*fnRule { return []*fnRule{markRule("a", "fa"), markRule("b", "fb"), markRule("c", "fc")} }
 	rules := mk()
 	l := NewLoop(cfg)
@@ -396,7 +396,7 @@ func TestRegistryRollbackAtomicUnderReaders(t *testing.T) {
 
 func TestLimits(t *testing.T) {
 	t.Run("max rules", func(t *testing.T) {
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		cfg.MaxRules = 2
 		l := NewLoop(cfg)
 		_ = l.Admit(markRule("a", "f"))
@@ -409,7 +409,7 @@ func TestLimits(t *testing.T) {
 		}
 	})
 	t.Run("seen cap: non-hits ignored, hits still counted", func(t *testing.T) {
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		cfg.MaxSeenPerRule = 10
 		l := NewLoop(cfg)
 		_ = l.Admit(markRule("r", "f"))
@@ -426,7 +426,7 @@ func TestLimits(t *testing.T) {
 		}
 	})
 	t.Run("log full halts", func(t *testing.T) {
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		cfg.MaxLogEvents = 20
 		l := NewLoop(cfg)
 		_ = l.Admit(markRule("r", "f"))
@@ -444,7 +444,7 @@ func TestLimits(t *testing.T) {
 		}
 	})
 	t.Run("memory limit halts", func(t *testing.T) {
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		cfg.MaxMemory = 20_000
 		l := NewLoop(cfg)
 		_ = l.Admit(markRule("r", "f"))
@@ -456,7 +456,7 @@ func TestLimits(t *testing.T) {
 		}
 	})
 	t.Run("total work halts", func(t *testing.T) {
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		cfg.MaxTotalWork = 5
 		l := NewLoop(cfg)
 		_ = l.Admit(markRule("r", "f"))
@@ -468,7 +468,7 @@ func TestLimits(t *testing.T) {
 		}
 	})
 	t.Run("time cap with an injected clock", func(t *testing.T) {
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		var now time.Time
 		cfg.Now = func() time.Time { return now }
 		cfg.MaxEvalTime = time.Millisecond
@@ -481,7 +481,7 @@ func TestLimits(t *testing.T) {
 		}
 	})
 	t.Run("version cap", func(t *testing.T) {
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		cfg.MaxVersions = 3
 		l := NewLoop(cfg)
 		_ = l.Admit(markRule("a", "f"))
@@ -494,7 +494,7 @@ func TestLimits(t *testing.T) {
 		}
 	})
 	t.Run("hash mismatch rolls back", func(t *testing.T) {
-		l := NewLoop(DefaultConfig())
+		l := NewLoop(testConfig())
 		r := markRule("r", "f")
 		_ = l.Admit(r)
 		r.hash = "changed"
@@ -515,7 +515,7 @@ func TestLimits(t *testing.T) {
 func TestEBHFamilySizeTightensWithMoreRules(t *testing.T) {
 	// the same clean evidence promotes a lone rule long before a rule that shares a family of 100
 	units := func(m int) int {
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		l := NewLoop(cfg)
 		_ = l.Admit(markRule("r0", "f"))
 		for i := 1; i < m; i++ { // the other rules fire on every unit: they never reject, but they count in the family size
@@ -536,7 +536,7 @@ func TestEBHFamilySizeTightensWithMoreRules(t *testing.T) {
 }
 
 func TestPromotionCarriesEBHFieldsAndLabel(t *testing.T) {
-	cfg := DefaultConfig()
+	cfg := testConfig()
 	l := NewLoop(cfg)
 	for i := 0; i < 5; i++ {
 		_ = l.Admit(markRule(fmt.Sprint("r", i), "f"))
@@ -597,7 +597,7 @@ func TestPromotionCarriesEBHFieldsAndLabel(t *testing.T) {
 func TestMonitorFloorOption(t *testing.T) {
 	// with the floor on, evidence banked while clean cannot hide a later drift: demotion comes sooner
 	run := func(floor bool) int {
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		cfg.MonitorFloor = floor
 		cfg.MonitorDemote, cfg.MonitorToP0 = 1e3, 1e5
 		l := NewLoop(cfg)
@@ -625,7 +625,7 @@ func TestMonitorFloorOption(t *testing.T) {
 	if on >= off {
 		t.Fatalf("floor must detect drift sooner: off=%d on=%d", off, on)
 	}
-	c := DefaultConfig()
+	c := testConfig()
 	if !c.MonitorFloor || c.MonitorDemote != 1e3 || c.MonitorToP0 != 1e5 {
 		t.Fatalf("defaults must be the D-033 ruling (floor on, h1=1e3, h2=1e5): %+v", c)
 	}
@@ -644,12 +644,12 @@ func promoteClean(l *Loop, id string, n *int) {
 }
 
 func TestD1DefaultOffAndDetectsBandDrift(t *testing.T) {
-	if DefaultConfig().MixtureMonitor || DefaultConfig().RiskWeighted {
+	if testConfig().MixtureMonitor || testConfig().RiskWeighted {
 		t.Fatal("D1 and D2 must default off")
 	}
 	// planted drift to p = 3 eps (0.15) after promotion to P1: the mixture must demote within 3x the spec delay (170) in >= 90% of runs
 	run := func(p float64, seed int64) int {
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		cfg.MixtureMonitor = true
 		l := NewLoop(cfg)
 		_ = l.Admit(markRule("r", "f"))
@@ -682,7 +682,7 @@ func TestD1DefaultOffAndDetectsBandDrift(t *testing.T) {
 		t.Fatalf("only %d of 100 drifted rules at 3 eps demoted within 510 units", ok)
 	}
 	// the plain floored monitor (h=1e3, eps_d = 2 eps) is blind at 3 eps: it must be slower or miss (this is why D1 exists)
-	cfg := DefaultConfig()
+	cfg := testConfig()
 	l := NewLoop(cfg)
 	_ = l.Admit(markRule("r", "f"))
 	n := 0
@@ -704,7 +704,7 @@ func TestD1DefaultOffAndDetectsBandDrift(t *testing.T) {
 }
 
 func TestD1NoFalseDemotionForCleanRule(t *testing.T) {
-	cfg := DefaultConfig()
+	cfg := testConfig()
 	cfg.MixtureMonitor = true
 	for seed := int64(0); seed < 20; seed++ {
 		l := NewLoop(cfg)
@@ -726,7 +726,7 @@ func TestD1NoFalseDemotionForCleanRule(t *testing.T) {
 // ---- D2: risk-weighted e-BH (default off) ----
 func TestD2WeightsRules(t *testing.T) {
 	unitsToP1 := func(w map[string]float64, id string) int {
-		cfg := DefaultConfig()
+		cfg := testConfig()
 		cfg.RiskWeighted, cfg.Weights = true, w
 		l := NewLoop(cfg)
 		if err := l.SetWeights(w); err != nil {
@@ -751,7 +751,7 @@ func TestD2WeightsRules(t *testing.T) {
 		t.Fatalf("units to P1: safe %d hot %d; a hit-prone rule must need more", safe, hot)
 	}
 	// equal weights reproduce the unweighted loop
-	plain := NewLoop(DefaultConfig())
+	plain := NewLoop(testConfig())
 	for _, id := range []string{"a", "b"} {
 		_ = plain.Admit(markRule(id, "f"))
 	}
@@ -768,7 +768,7 @@ func TestD2WeightsRules(t *testing.T) {
 }
 
 func TestD2FixedBeforeDataAndHashed(t *testing.T) {
-	cfg := DefaultConfig()
+	cfg := testConfig()
 	w := map[string]float64{"a": 0.5, "b": 1.5}
 	cfg.RiskWeighted, cfg.Weights = true, w
 	l := NewLoop(cfg)
@@ -795,7 +795,7 @@ func TestD2FixedBeforeDataAndHashed(t *testing.T) {
 	_ = l.Observe(Unit{ID: "u", Family: "o", Window: []byte{0}}, nil, 0)
 	l3 := NewLoop(cfg)
 	_ = l3.Admit // weights come first
-	late := NewLoop(DefaultConfig())
+	late := NewLoop(testConfig())
 	_ = late.Admit(markRule("a", "f"))
 	_ = late.Observe(Unit{ID: "u", Family: "o", Window: []byte{0}}, nil, 0)
 	if late.SetWeights(map[string]float64{"a": 1}) != ErrAfterData {
@@ -813,7 +813,7 @@ func TestD2FalsePromotionWithinBudget(t *testing.T) {
 		runs = 150
 	}
 	w := map[string]float64{"n1": 0.5, "n2": 1.5}
-	cfg := DefaultConfig()
+	cfg := testConfig()
 	cfg.RiskWeighted, cfg.Weights = true, w
 	prom := 0
 	for seed := 0; seed < runs; seed++ {
@@ -858,7 +858,7 @@ func (a *applierRule) Applies(u Unit) (string, bool) {
 }
 
 func TestApplierEligibilityAndCollapseKey(t *testing.T) {
-	l := NewLoop(DefaultConfig())
+	l := NewLoop(testConfig())
 	r := &applierRule{fnRule: fnRule{id: "r", fam: "x", hash: "h", reach: 1, fn: func([]byte) (bool, int64) { return false, 1 }}, stratum: "t", keyLen: 2}
 	plain := &fnRule{id: "p", fam: "y", hash: "h2", reach: 1, fn: func([]byte) (bool, int64) { return false, 1 }}
 	for _, c := range []Candidate{r, plain} {
@@ -886,7 +886,7 @@ func TestApplierEligibilityAndCollapseKey(t *testing.T) {
 }
 
 func TestWindowsAnyFiringWindowIsAHit(t *testing.T) {
-	l := NewLoop(DefaultConfig())
+	l := NewLoop(testConfig())
 	r := &fnRule{id: "w", fam: "x", hash: "h", reach: 3, fn: func(w []byte) (bool, int64) { return string(w) == "HIT", 1 }}
 	if err := l.Admit(r); err != nil {
 		t.Fatal(err)
@@ -910,7 +910,7 @@ func TestWindowsAnyFiringWindowIsAHit(t *testing.T) {
 }
 
 func TestWindowsDigestGuardCoversAllWindows(t *testing.T) {
-	l := NewLoop(DefaultConfig())
+	l := NewLoop(testConfig())
 	evil := &fnRule{id: "m", fam: "x", hash: "h", reach: 1, fn: func(w []byte) (bool, int64) { w[0] = 'X'; return false, 1 }}
 	if err := l.Admit(evil); err != nil {
 		t.Fatal(err)
@@ -922,4 +922,18 @@ func TestWindowsDigestGuardCoversAllWindows(t *testing.T) {
 	if string(second) != "second" {
 		t.Fatal("a rule modified a caller window: evaluation must be on private copies")
 	}
+}
+
+// acceptAll is a test-only checker for the statistics tests (never compiled into the package): the production gate
+// is mandatory, so tests that exercise e-values and tiers run behind an accepting mock.
+type acceptAll struct{}
+
+func (acceptAll) Check(ContractRequest) ContractVerdict {
+	return ContractVerdict{Outcome: ContractAccept, Reason: "test-accept"}
+}
+
+func testConfig() Config {
+	c := DefaultConfig()
+	c.Contract, c.Signer = acceptAll{}, HMACSigner{Key: []byte("test-key")}
+	return c
 }

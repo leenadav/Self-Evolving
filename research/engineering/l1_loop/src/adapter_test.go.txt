@@ -15,7 +15,7 @@ func TestEvaluatorAdapter(t *testing.T) {
 		return exp.ExpVerdict{Kind: exp.NoMatch, DecisionOffset: -1}
 	}
 	r := &EvaluatorRule{RuleID: "http-get", Proto: "HTTP", Version: "v1", NeedBytes: 3, Ev: ev, Meter: exp.NewMeter(64, 1<<20, 1<<20)}
-	l := NewLoop(DefaultConfig())
+	l := NewLoop(testConfig())
 	if err := l.Admit(r); err != nil {
 		t.Fatal(err)
 	}

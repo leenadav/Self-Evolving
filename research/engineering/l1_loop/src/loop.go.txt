@@ -1,6 +1,7 @@
 package l1
 
 import (
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -62,18 +63,22 @@ type Config struct {
 	WorkPerEval    int64 // work cap per candidate per unit; above it the rule goes to P0 and is disabled
 	MaxTotalWork   int64 // total work cap; above it the loop halts (shadow stops, engine is unaffected)
 	MaxEvalTime    time.Duration
-	// Contract is the external contract check (track 3): a promotion to a tier >= ContractFromTier is committed only
-	// after Contract.Check accepts. nil: no gate (v3 behaviour). The check runs on the loop's goroutine and blocks it
-	// (it executes a black-box verifier); a reject refuses the promotion and disables the rule, an error halts the loop.
-	Contract         ContractChecker
-	ContractFromTier Tier             // lowest target tier that is gated; default P1 (every promotion)
-	Now              func() time.Time // injected clock
+	// Contract is the external contract check (track 3), MANDATORY (v6): every promotion (to any tier above P0) is
+	// committed only after Contract.Check accepts. A nil Contract refuses every promotion and halts the loop (fail
+	// closed); the gated tier floor is the constant contractFromTier and is not configurable. The check runs on the
+	// loop's goroutine and blocks it (it executes a black-box verifier); a reject refuses the promotion and disables
+	// the rule, an error halts the loop.
+	Contract ContractChecker
+	// Signer makes each contract verdict tamper-evident: the loop signs (rule, hash, tiers, version, outcome, reason)
+	// and Replay verifies it. Its key must be held outside the party that can write the log. Required with Contract.
+	Signer VerdictSigner
+	Now    func() time.Time // injected clock
 }
 
 // DefaultConfig returns the spec values with moderate limits.
 func DefaultConfig() Config {
 	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 1e3, MonitorToP0: 1e5, MonitorFloor: true, MixH1: 1e4, MixH2: 1e6,
-		ContractFromTier: P1, MaxRules: 1024, MaxSeenPerRule: 1 << 16, MaxLogEvents: 1 << 20, MaxVersions: 1 << 16, MaxMemory: 256 << 20,
+		MaxRules: 1024, MaxSeenPerRule: 1 << 16, MaxLogEvents: 1 << 20, MaxVersions: 1 << 16, MaxMemory: 256 << 20,
 		WorkPerEval: 1 << 16, MaxTotalWork: 1 << 40, MaxEvalTime: 50 * time.Millisecond, Now: time.Now}
 }
 
@@ -126,6 +131,47 @@ type ContractRequest struct {
 	Version        string // current rule-set version hash (the promotion's parent)
 	Proposed       map[string]Tier
 	Hashes         map[string]string
+	RulesetSHA256  string // RulesetHash of Proposed and Hashes: what the built binary must embed (W4)
+	ParentRuleset  string // RulesetHash of the rule set before the promotion
+}
+
+// contractFromTier is the lowest gated target tier: every promotion (W1: not configurable).
+const contractFromTier = P1
+
+// RulesetHash is the canonical sha256 of a rule set (sorted id|tier|content hash lines).
+func RulesetHash(tiers map[string]Tier, hashes map[string]string) string {
+	ids := make([]string, 0, len(tiers))
+	for id := range tiers {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	h := sha256.New()
+	for _, id := range ids {
+		fmt.Fprintf(h, "%s|%d|%s\n", id, tiers[id], hashes[id])
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// VerdictSigner authenticates contract verdicts in the log (W6).
+type VerdictSigner interface {
+	Sign(msg []byte) string
+	Verify(msg []byte, sig string) bool
+}
+
+// HMACSigner is a keyed-MAC VerdictSigner (HMAC-SHA256). The key must not be readable by whoever can write the log.
+type HMACSigner struct{ Key []byte }
+
+func (s HMACSigner) Sign(msg []byte) string {
+	m := hmac.New(sha256.New, s.Key)
+	m.Write(msg)
+	return hex.EncodeToString(m.Sum(nil))
+}
+func (s HMACSigner) Verify(msg []byte, sig string) bool {
+	return len(s.Key) > 0 && hmac.Equal([]byte(s.Sign(msg)), []byte(sig))
+}
+
+func verdictMsg(r *ruleState, next Tier, version string, v ContractVerdict) []byte {
+	return []byte(fmt.Sprintf("contract-verdict|%s|%s|%d|%d|%s|%c|%s", r.id, r.hash, r.tier, next, version, v.Outcome, v.Reason))
 }
 
 // ContractVerdict is the answer of a contract check. Reason must not carry private verifier detail (it is logged).
@@ -142,6 +188,10 @@ type ContractChecker interface {
 // gateContract returns true when the promotion must not be committed (rejected, or the loop halted).
 func (l *Loop) gateContract(r *ruleState, next Tier) bool {
 	var v ContractVerdict
+	var sig string
+	if next < contractFromTier {
+		return false
+	}
 	if l.replaying {
 		i := -1
 		for j, e := range l.replayVerdicts {
@@ -150,19 +200,24 @@ func (l *Loop) gateContract(r *ruleState, next Tier) bool {
 				break
 			}
 		}
-		switch {
-		case i >= 0:
-			v = ContractVerdict{Outcome: l.replayVerdicts[i].Outcome, Reason: l.replayVerdicts[i].Reason}
-			l.replayVerdicts = append(l.replayVerdicts[:i], l.replayVerdicts[i+1:]...)
-		case l.cfg.Contract == nil:
-			return false
-		default:
+		if i < 0 {
 			l.halt("replay-contract-verdict-missing")
 			return true
 		}
+		ev := l.replayVerdicts[i]
+		l.replayVerdicts = append(l.replayVerdicts[:i], l.replayVerdicts[i+1:]...)
+		v = ContractVerdict{Outcome: ev.Outcome, Reason: ev.Reason}
+		sig = ev.Sig
+		if l.cfg.Signer == nil || !l.cfg.Signer.Verify(verdictMsg(r, next, ev.Version, v), sig) {
+			l.halt("replay-verdict-signature")
+			return true
+		}
 	} else {
-		if l.cfg.Contract == nil || next < l.cfg.ContractFromTier {
-			return false
+		if l.cfg.Contract == nil || l.cfg.Signer == nil {
+			// W1: no checker (or no signer) means no authoritative promotion; the loop halts, nothing is committed
+			l.append(Event{Kind: EvContract, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, Outcome: ContractError, Reason: "no-checker", Version: l.reg.Current().Hash})
+			l.halt("contract-error")
+			return true
 		}
 		cur := l.reg.Current()
 		req := ContractRequest{Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, Version: cur.Hash, Proposed: map[string]Tier{}, Hashes: map[string]string{}}
@@ -172,10 +227,13 @@ func (l *Loop) gateContract(r *ruleState, next Tier) bool {
 		for id, h := range cur.Hashes {
 			req.Hashes[id] = h
 		}
+		req.ParentRuleset = RulesetHash(req.Proposed, req.Hashes)
 		req.Proposed[r.id], req.Hashes[r.id] = next, r.hash
+		req.RulesetSHA256 = RulesetHash(req.Proposed, req.Hashes)
 		v = safeCheck(l.cfg.Contract, req)
+		sig = l.cfg.Signer.Sign(verdictMsg(r, next, cur.Hash, v))
 	}
-	l.append(Event{Kind: EvContract, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, Outcome: v.Outcome, Reason: v.Reason, Version: l.reg.Current().Hash})
+	l.append(Event{Kind: EvContract, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, Outcome: v.Outcome, Reason: v.Reason, Sig: sig, Version: l.reg.Current().Hash})
 	switch v.Outcome {
 	case ContractAccept:
 		return l.halted
