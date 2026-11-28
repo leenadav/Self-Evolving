@@ -2,6 +2,7 @@ package l1
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"hash/fnv"
@@ -26,6 +27,16 @@ type Unit struct {
 	ID     string
 	Family string
 	Window []byte
+	// Windows holds every message of a multi-message unit (optional; Window stays the longest message). A rule fires on a
+	// unit when any window fires (F-API, PORT_DIFF section 3). Empty: the unit is the single Window.
+	Windows [][]byte
+}
+
+// Applier is an optional Candidate interface: the rule decides, per unit, whether the unit is an observation for it
+// (stratum, reach) and under which collapse key. ok=false: not a unit for this rule. A candidate that is not an
+// Applier uses the unit ID as key and the Reach() length test. Replay is unaffected: it uses the logged key.
+type Applier interface {
+	Applies(u Unit) (key string, ok bool)
 }
 
 // Config holds the explicit limits and the spec constants.
@@ -184,9 +195,25 @@ func (l *Loop) TierOf(id string) Tier {
 
 func digest(b []byte) [32]byte { return sha256.Sum256(b) }
 
+// digestUnit covers every window of a unit (the authoritative-digest guard, K-L3).
+func digestUnit(u Unit) [32]byte {
+	h := sha256.New()
+	h.Write(u.Window)
+	for _, w := range u.Windows {
+		var n [8]byte
+		binary.BigEndian.PutUint64(n[:], uint64(len(w)))
+		h.Write(n[:])
+		h.Write(w)
+	}
+	var out [32]byte
+	copy(out[:], h.Sum(nil))
+	return out
+}
+
 type pending struct {
 	r   *ruleState
 	hit bool
+	key uint64
 }
 
 // Observe runs every live candidate on the unit on the shadow channel and folds the outcomes into the evidence.
@@ -198,7 +225,7 @@ func (l *Loop) Observe(u Unit, auth []byte, window int64) error {
 	if l.halted {
 		return ErrHalted
 	}
-	authBefore, winBefore := digest(auth), digest(u.Window)
+	authBefore, winBefore := digest(auth), digestUnit(u)
 	var out []pending
 	for _, id := range l.sortedIDs() {
 		r := l.rules[id]
@@ -210,35 +237,59 @@ func (l *Loop) Observe(u Unit, auth []byte, window int64) error {
 			r.disabled = true
 			continue
 		}
-		if len(u.Window) < r.reach {
-			continue // not a unit for this rule: it does not reach the rule's offset
+		key := u.ID
+		app, isApp := r.c.(Applier)
+		if isApp {
+			k, ok := app.Applies(u)
+			if !ok {
+				continue // not a unit for this rule (stratum, reach)
+			}
+			key = k
 		}
-		w := append([]byte(nil), u.Window...) // the candidate gets a private copy
-		fire, work, bust := l.evalGuarded(r, w)
+		wins := u.Windows
+		if len(wins) == 0 {
+			wins = [][]byte{u.Window}
+		}
+		fire, bust, eval := false, "", false
+		for _, win := range wins {
+			if !isApp && len(win) < r.reach {
+				continue // not a message for this rule: it does not reach the rule's offset
+			}
+			eval = true
+			w := append([]byte(nil), win...) // the candidate gets a private copy
+			f, work, b := l.evalGuarded(r, w)
+			if b != "" {
+				bust = b // a bust eval's work is not charged to the loop total (unchanged from v3)
+				break
+			}
+			l.work += work
+			fire = fire || f
+		}
 		if bust != "" {
 			l.rollbackRule(r, bust)
 			r.disabled = true
 			continue
 		}
-		l.work += work
-		out = append(out, pending{r: r, hit: fire})
+		if !eval {
+			continue
+		}
+		out = append(out, pending{r: r, hit: fire, key: unitKey(key)})
 	}
 	if l.work > l.cfg.MaxTotalWork {
 		l.halt("budget-total-work")
 		return ErrHalted
 	}
-	if digest(auth) != authBefore || digest(u.Window) != winBefore {
+	if digest(auth) != authBefore || digestUnit(u) != winBefore {
 		l.halt("authoritative-output-changed")
 		_, _ = l.reg.Rollback("authoritative-output-changed", "")
 		l.syncTiersFromVersion()
 		return ErrAuthChanged
 	}
-	key := unitKey(u.ID)
 	for _, p := range out {
 		if l.halted {
 			return ErrHalted
 		}
-		l.apply(p.r, u.Family, p.hit, key, window)
+		l.apply(p.r, u.Family, p.hit, p.key, window)
 	}
 	l.decideTouched()
 	if len(out) > 0 {

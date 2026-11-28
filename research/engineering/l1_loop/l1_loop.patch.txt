@@ -1,31 +1,3 @@
-From dc00f767a8e43f9c927b7b2911e874615f9b3af6 Mon Sep 17 00:00:00 2001
-From: claude <noreply@anthropic.com>
-Date: Sat, 28 Nov 2026 18:35:19 +0000
-Subject: [PATCH 1/4] L1 loop skeleton: shadow evaluator, e-process and e-BH
- per rule, tiers with demotion, versioned rule sets with atomic rollback,
- replayable log, explicit limits
-
-Additive only (new package go/internal/exp/l1, no engine file touched), so the loop can be certified without any authoritative behaviour change.
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqaXYr5Dr214fK1
----
- go/internal/exp/l1/adapter.go      |  31 ++
- go/internal/exp/l1/adapter_test.go |  32 ++
- go/internal/exp/l1/eprocess.go     |  91 +++++
- go/internal/exp/l1/l1_test.go      | 534 +++++++++++++++++++++++++++++
- go/internal/exp/l1/log.go          | 103 ++++++
- go/internal/exp/l1/loop.go         | 492 ++++++++++++++++++++++++++
- go/internal/exp/l1/registry.go     | 154 +++++++++
- 7 files changed, 1437 insertions(+)
- create mode 100644 go/internal/exp/l1/adapter.go
- create mode 100644 go/internal/exp/l1/adapter_test.go
- create mode 100644 go/internal/exp/l1/eprocess.go
- create mode 100644 go/internal/exp/l1/l1_test.go
- create mode 100644 go/internal/exp/l1/log.go
- create mode 100644 go/internal/exp/l1/loop.go
- create mode 100644 go/internal/exp/l1/registry.go
-
 diff --git a/go/internal/exp/l1/adapter.go b/go/internal/exp/l1/adapter.go
 new file mode 100644
 index 0000000..6dd7ad8
@@ -200,10 +172,10 @@ index 0000000..57021ef
 +}
 diff --git a/go/internal/exp/l1/l1_test.go b/go/internal/exp/l1/l1_test.go
 new file mode 100644
-index 0000000..1ad5910
+index 0000000..7c9de53
 --- /dev/null
 +++ b/go/internal/exp/l1/l1_test.go
-@@ -0,0 +1,534 @@
+@@ -0,0 +1,925 @@
 +package l1
 +
 +import (
@@ -211,6 +183,7 @@ index 0000000..1ad5910
 +	"fmt"
 +	"math"
 +	"math/rand"
++	"strings"
 +	"sync"
 +	"sync/atomic"
 +	"testing"
@@ -493,7 +466,7 @@ index 0000000..1ad5910
 +	if ri.Perm == 0 {
 +		t.Fatal("old hits must stay as a permanent count")
 +	}
-+	t0 := T0(cfg.Eps[P1], cfg.Alpha)
++	t0 := T0(cfg.Eps[P1], cfg.Alpha/2) // the re-entering rule is a new pool member: m = 2
 +	// re-entry: even all-clean evidence cannot promote before 2*t0 fresh units
 +	for i := 0; i < int(2*t0)-5; i++ {
 +		obs(false)
@@ -722,8 +695,9 @@ index 0000000..1ad5910
 +	units := func(m int) int {
 +		cfg := DefaultConfig()
 +		l := NewLoop(cfg)
-+		for i := 0; i < m; i++ {
-+			_ = l.Admit(markRule(fmt.Sprint("r", i), "f"))
++		_ = l.Admit(markRule("r0", "f"))
++		for i := 1; i < m; i++ { // the other rules fire on every unit: they never reject, but they count in the family size
++			_ = l.Admit(&fnRule{id: fmt.Sprint("r", i), fam: "g", hash: "h", reach: 1, fn: func([]byte) (bool, int64) { return true, 1 }})
 +		}
 +		for i := 0; i < 5000; i++ {
 +			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{0}}, nil, 0)
@@ -738,809 +712,6 @@ index 0000000..1ad5910
 +		t.Fatalf("units to P1: M=1 %d (spec ~45), M=100 %d (spec 154)", one, hundred)
 +	}
 +}
-diff --git a/go/internal/exp/l1/log.go b/go/internal/exp/l1/log.go
-new file mode 100644
-index 0000000..22ac8db
---- /dev/null
-+++ b/go/internal/exp/l1/log.go
-@@ -0,0 +1,103 @@
-+package l1
-+
-+import (
-+	"crypto/sha256"
-+	"encoding/hex"
-+	"errors"
-+	"fmt"
-+)
-+
-+// Errors returned by the loop.
-+var (
-+	ErrHalted      = errors.New("l1: loop halted")
-+	ErrAuthChanged = errors.New("l1: authoritative output changed during shadow evaluation (K-L3)")
-+	ErrVersionCap  = errors.New("l1: version cap reached")
-+	ErrTooMany     = errors.New("l1: rule cap reached")
-+	ErrDuplicate   = errors.New("l1: rule id already admitted")
-+)
-+
-+// Event kinds.
-+const (
-+	EvAdmit    = "admit"
-+	EvObs      = "obs" // a state-changing observation: Outcome is OutHit or OutNonHit
-+	EvPromote  = "promote"
-+	EvDemote   = "demote"
-+	EvRetire   = "retire"
-+	EvRollback = "rollback"
-+	EvHalt     = "halt"
-+)
-+
-+// Observation outcomes that change evidence.
-+const (
-+	OutHit    byte = 'h'
-+	OutNonHit byte = 'n'
-+)
-+
-+// Event is one entry of the append-only decision log, chained by hash. The log carries every state-changing
-+// observation, so the whole run can be replayed offline and every decision recomputed.
-+type Event struct {
-+	Seq      int64
-+	Kind     string
-+	Rule     string
-+	RuleHash string
-+	From, To Tier
-+	LogE     float64 // e-value (log) behind a promotion or demotion
-+	Units    int64   // units behind the decision
-+	Hits     int64
-+	Window   int64 // caller-supplied traffic window (sequence or time bucket) of the observation
-+	UnitKey  uint64
-+	Outcome  byte
-+	Reason   string
-+	Version  string // rule-set version hash after the event (decisions only)
-+	Prev     string
-+	Hash     string
-+}
-+
-+func (e *Event) seal() {
-+	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version)))
-+	e.Hash = hex.EncodeToString(s[:])
-+}
-+
-+// VerifyLog recomputes the hash chain of a log.
-+func VerifyLog(evs []Event) error {
-+	prev := ""
-+	for i := range evs {
-+		e := evs[i]
-+		h := e.Hash
-+		e.seal()
-+		if e.Seq != int64(i) || e.Prev != prev || e.Hash != h {
-+			return fmt.Errorf("log chain broken at event %d", i)
-+		}
-+		prev = h
-+	}
-+	return nil
-+}
-+
-+func errReplay(e *Event, why string) error {
-+	return fmt.Errorf("replay: event %d (%s %s): %s", e.Seq, e.Kind, e.Rule, why)
-+}
-+
-+// compareDecisions checks that the replayed log carries the same decisions (kind, rule, tiers, e-value, counts,
-+// version hash) in the same order as the original.
-+func compareDecisions(a, b []Event) error {
-+	pick := func(evs []Event) []Event {
-+		var o []Event
-+		for _, e := range evs {
-+			switch e.Kind {
-+			case EvPromote, EvDemote, EvRetire, EvRollback:
-+				o = append(o, e)
-+			}
-+		}
-+		return o
-+	}
-+	x, y := pick(a), pick(b)
-+	if len(x) != len(y) {
-+		return fmt.Errorf("replay: %d decisions logged, %d recomputed", len(x), len(y))
-+	}
-+	for i := range x {
-+		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version {
-+			return fmt.Errorf("replay: decision %d differs (%s %s)", i, x[i].Kind, x[i].Rule)
-+		}
-+	}
-+	return nil
-+}
-diff --git a/go/internal/exp/l1/loop.go b/go/internal/exp/l1/loop.go
-new file mode 100644
-index 0000000..32c012e
---- /dev/null
-+++ b/go/internal/exp/l1/loop.go
-@@ -0,0 +1,492 @@
-+package l1
-+
-+import (
-+	"crypto/sha256"
-+	"hash/fnv"
-+	"math"
-+	"sort"
-+	"time"
-+)
-+
-+// Candidate is a rule under shadow evaluation. Eval receives a private copy of the window and reports whether
-+// the rule fires on it plus the abstract work it spent. It must not be able to change anything the engine owns.
-+type Candidate interface {
-+	ID() string
-+	Hash() string   // content hash of the rule; a change after admission is a hash mismatch
-+	Family() string // the family the rule claims; units of this family are own-family
-+	Reach() int     // bytes needed before the rule can be decided; shorter units are not units for this rule
-+	Eval(window []byte) (fire bool, work int64)
-+}
-+
-+// Unit is one independent unit: a cluster or independent source, not a flow (spec section 2). Family is empty
-+// when the unit is unlabelled.
-+type Unit struct {
-+	ID     string
-+	Family string
-+	Window []byte
-+}
-+
-+// Config holds the explicit limits and the spec constants.
-+type Config struct {
-+	Alpha          float64 // e-BH FDR level, 0.1
-+	Eps            [numTiers]float64
-+	MonitorDemote  float64 // demote one tier at E' >= 20
-+	MonitorToP0    float64 // demote to P0 at E' >= 400
-+	MonitorFloor   bool    // false = spec as written; true = CUSUM floor E' = max(1, E')*factor (not preregistered)
-+	MaxRules       int
-+	MaxSeenPerRule int   // per-rule dedup memory (unit keys); beyond it non-hits are ignored and hits still count
-+	MaxLogEvents   int   // log capacity; a decision that cannot be logged halts the loop
-+	MaxVersions    int   // registry capacity
-+	MaxMemory      int64 // estimated bytes (MemoryBytes); above it the loop halts
-+	WorkPerEval    int64 // work cap per candidate per unit; above it the rule goes to P0 and is disabled
-+	MaxTotalWork   int64 // total work cap; above it the loop halts (shadow stops, engine is unaffected)
-+	MaxEvalTime    time.Duration
-+	Now            func() time.Time // injected clock
-+}
-+
-+// DefaultConfig returns the spec values with moderate limits.
-+func DefaultConfig() Config {
-+	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 20, MonitorToP0: 400,
-+		MaxRules: 1024, MaxSeenPerRule: 1 << 16, MaxLogEvents: 1 << 20, MaxVersions: 1 << 16, MaxMemory: 256 << 20,
-+		WorkPerEval: 1 << 16, MaxTotalWork: 1 << 40, MaxEvalTime: 50 * time.Millisecond, Now: time.Now}
-+}
-+
-+type ruleState struct {
-+	c        Candidate
-+	id, hash string
-+	fam      string
-+	reach    int
-+	tier     Tier
-+	up       [numTiers]EProc // up[k] certifies tier k (k = 1..3), from admission or the last re-entry
-+	mon      EProc           // demotion monitor for the current tier
-+	seen     map[uint64]struct{}
-+	seenFull bool
-+	minFresh int64 // fresh units required before the next promotion (re-entry rule)
-+	demoted  int
-+	retired  bool
-+	disabled bool
-+	perm     int64 // permanent hit count across re-entries
-+	tp, miss int64 // own-family fires and misses (reported, not evidence)
-+	excl     int64
-+	dup      int64
-+}
-+
-+// Loop is the shadow-tier loop. It is not safe for concurrent Observe calls (one writer); Registry.Current is.
-+type Loop struct {
-+	cfg      Config
-+	reg      *Registry
-+	rules    map[string]*ruleState
-+	log      []Event
-+	entered  [numTiers]int // rules that ever entered each tier (e-BH family size for promotion out of it)
-+	halted   bool
-+	haltWhy  string
-+	work     int64
-+	seenKeys int64
-+}
-+
-+func NewLoop(cfg Config) *Loop {
-+	return &Loop{cfg: cfg, reg: NewRegistry(cfg.MaxVersions), rules: map[string]*ruleState{}}
-+}
-+
-+func (l *Loop) Registry() *Registry    { return l.reg }
-+func (l *Loop) Log() []Event           { return append([]Event(nil), l.log...) }
-+func (l *Loop) Halted() (bool, string) { return l.halted, l.haltWhy }
-+func (l *Loop) TotalWork() int64       { return l.work }
-+
-+// MemoryBytes is a deterministic estimate (not a measurement) used for the memory limit.
-+func (l *Loop) MemoryBytes() int64 {
-+	return int64(len(l.rules))*1024 + l.seenKeys*24 + int64(len(l.log))*256 + int64(l.reg.Len())*(512+int64(len(l.rules))*64)
-+}
-+
-+func (l *Loop) append(e Event) bool {
-+	if l.cfg.MaxLogEvents > 0 && len(l.log) >= l.cfg.MaxLogEvents {
-+		l.halted, l.haltWhy = true, "log-full"
-+		return false
-+	}
-+	e.Seq = int64(len(l.log))
-+	if n := len(l.log); n > 0 {
-+		e.Prev = l.log[n-1].Hash
-+	}
-+	e.seal()
-+	l.log = append(l.log, e)
-+	return true
-+}
-+
-+func (l *Loop) halt(why string) {
-+	if l.halted {
-+		return
-+	}
-+	l.halted, l.haltWhy = true, why
-+	e := Event{Kind: EvHalt, Reason: why, Version: l.reg.Current().Hash}
-+	// a halt is always logged: it may use one slot over the cap
-+	e.Seq = int64(len(l.log))
-+	if n := len(l.log); n > 0 {
-+		e.Prev = l.log[n-1].Hash
-+	}
-+	e.seal()
-+	l.log = append(l.log, e)
-+}
-+
-+// Admit puts a candidate into P0 shadow. The rule enters with fresh evidence (E = 1) from this moment.
-+func (l *Loop) Admit(c Candidate) error {
-+	if l.halted {
-+		return ErrHalted
-+	}
-+	if _, ok := l.rules[c.ID()]; ok {
-+		return ErrDuplicate
-+	}
-+	if l.cfg.MaxRules > 0 && len(l.rules) >= l.cfg.MaxRules {
-+		return ErrTooMany
-+	}
-+	r := &ruleState{c: c, id: c.ID(), hash: c.Hash(), fam: c.Family(), reach: c.Reach(), seen: map[uint64]struct{}{}}
-+	for k := P1; k < numTiers; k++ {
-+		r.up[k] = NewEProc(l.cfg.Eps[k])
-+	}
-+	if _, err := l.reg.Commit("admit:"+r.id, func(t map[string]Tier, h map[string]string) { t[r.id], h[r.id] = P0, r.hash }); err != nil {
-+		l.halt("version-cap")
-+		return err
-+	}
-+	if !l.append(Event{Kind: EvAdmit, Rule: r.id, RuleHash: r.hash, Version: l.reg.Current().Hash}) {
-+		return ErrHalted
-+	}
-+	l.rules[r.id] = r
-+	l.entered[P0]++
-+	return nil
-+}
-+
-+// TierOf returns the current tier of a rule (P0 if unknown).
-+func (l *Loop) TierOf(id string) Tier {
-+	if r := l.rules[id]; r != nil {
-+		return r.tier
-+	}
-+	return P0
-+}
-+
-+func digest(b []byte) [32]byte { return sha256.Sum256(b) }
-+
-+type pending struct {
-+	r   *ruleState
-+	hit bool
-+}
-+
-+// Observe runs every live candidate on the unit on the shadow channel and folds the outcomes into the evidence.
-+// auth is the authoritative output for this unit as the engine produced it: Observe only reads it, and compares
-+// its digest before and after the candidates ran. A difference (or a change of the unit window) halts the loop
-+// and rolls the rule set back (K-L3); no evidence from that unit is used. window is a caller-supplied label for
-+// the traffic period, recorded in the log.
-+func (l *Loop) Observe(u Unit, auth []byte, window int64) error {
-+	if l.halted {
-+		return ErrHalted
-+	}
-+	authBefore, winBefore := digest(auth), digest(u.Window)
-+	var out []pending
-+	for _, id := range l.sortedIDs() {
-+		r := l.rules[id]
-+		if r.retired || r.disabled {
-+			continue
-+		}
-+		if r.c.Hash() != r.hash {
-+			l.rollbackRule(r, "hash-mismatch")
-+			r.disabled = true
-+			continue
-+		}
-+		if len(u.Window) < r.reach {
-+			continue // not a unit for this rule: it does not reach the rule's offset
-+		}
-+		w := append([]byte(nil), u.Window...) // the candidate gets a private copy
-+		fire, work, bust := l.evalGuarded(r, w)
-+		if bust != "" {
-+			l.rollbackRule(r, bust)
-+			r.disabled = true
-+			continue
-+		}
-+		l.work += work
-+		out = append(out, pending{r: r, hit: fire})
-+	}
-+	if l.work > l.cfg.MaxTotalWork {
-+		l.halt("budget-total-work")
-+		return ErrHalted
-+	}
-+	if digest(auth) != authBefore || digest(u.Window) != winBefore {
-+		l.halt("authoritative-output-changed")
-+		_, _ = l.reg.Rollback("authoritative-output-changed", "")
-+		l.syncTiersFromVersion()
-+		return ErrAuthChanged
-+	}
-+	key := unitKey(u.ID)
-+	for _, p := range out {
-+		if l.halted {
-+			return ErrHalted
-+		}
-+		l.apply(p.r, u.Family, p.hit, key, window)
-+	}
-+	if l.cfg.MaxMemory > 0 && l.MemoryBytes() > l.cfg.MaxMemory {
-+		l.halt("memory")
-+		return ErrHalted
-+	}
-+	return nil
-+}
-+
-+func (l *Loop) sortedIDs() []string {
-+	ids := make([]string, 0, len(l.rules))
-+	for id := range l.rules {
-+		ids = append(ids, id)
-+	}
-+	sort.Strings(ids)
-+	return ids
-+}
-+
-+func unitKey(id string) uint64 { h := fnv.New64a(); h.Write([]byte(id)); return h.Sum64() }
-+
-+// evalGuarded runs the candidate with panic recovery, the per-eval work cap and the wall-clock cap.
-+func (l *Loop) evalGuarded(r *ruleState, w []byte) (fire bool, work int64, bust string) {
-+	defer func() {
-+		if p := recover(); p != nil {
-+			fire, work, bust = false, 0, "panic"
-+		}
-+	}()
-+	t0 := l.cfg.Now()
-+	fire, work = r.c.Eval(w)
-+	if l.cfg.WorkPerEval > 0 && work > l.cfg.WorkPerEval {
-+		return false, work, "budget-work"
-+	}
-+	if l.cfg.MaxEvalTime > 0 && l.cfg.Now().Sub(t0) > l.cfg.MaxEvalTime {
-+		return false, work, "budget-time"
-+	}
-+	return fire, work, ""
-+}
-+
-+// apply folds one observation into a rule's evidence and takes any decision it triggers. It is also what Replay
-+// calls, so it depends only on its arguments and the loop state.
-+func (l *Loop) apply(r *ruleState, family string, fire bool, key uint64, window int64) {
-+	switch {
-+	case family != "" && family == r.fam:
-+		if fire {
-+			r.tp++
-+		} else {
-+			r.miss++
-+		}
-+		return
-+	case family == "" && !fire:
-+		r.excl++ // unlabelled and silent: not evidence (it may be a target unit)
-+		return
-+	}
-+	hit := fire // labelled non-target that fires, or unlabelled that fires (conservative: counts as a hit)
-+	if _, dup := r.seen[key]; dup {
-+		r.dup++
-+		return
-+	}
-+	if l.cfg.MaxSeenPerRule > 0 && len(r.seen) >= l.cfg.MaxSeenPerRule {
-+		r.seenFull = true
-+		if !hit {
-+			return // cannot tell whether this non-hit is a repeat: ignoring it is the conservative choice
-+		}
-+	} else {
-+		r.seen[key] = struct{}{}
-+		l.seenKeys++
-+	}
-+	out := OutNonHit
-+	if hit {
-+		out = OutHit
-+	}
-+	if l.cfg.MaxLogEvents > 0 && len(l.log)+4 > l.cfg.MaxLogEvents {
-+		l.halt("log-full")
-+		return
-+	}
-+	l.append(Event{Kind: EvObs, Rule: r.id, RuleHash: r.hash, Window: window, UnitKey: key, Outcome: out, Units: r.up[P1].Units + 1})
-+	for k := P1; k < numTiers; k++ {
-+		r.up[k].Update(hit)
-+	}
-+	if hit {
-+		r.perm++
-+	}
-+	if r.tier > P0 {
-+		if l.cfg.MonitorFloor && r.mon.LogE < 0 {
-+			r.mon.LogE = 0
-+		}
-+		r.mon.Update(hit)
-+		l.checkDemotion(r)
-+	}
-+	if r.tier < P3 && !r.retired && !l.halted {
-+		l.checkPromotion(r)
-+	}
-+}
-+
-+func (l *Loop) checkDemotion(r *ruleState) {
-+	e := r.mon.E()
-+	var to Tier
-+	switch {
-+	case e >= l.cfg.MonitorToP0:
-+		to = P0
-+	case e >= l.cfg.MonitorDemote:
-+		to = r.tier - 1
-+	default:
-+		return
-+	}
-+	from := r.tier
-+	if _, err := l.reg.Commit("demote:"+r.id, func(t map[string]Tier, h map[string]string) { t[r.id] = to }); err != nil {
-+		l.halt("version-cap")
-+		return
-+	}
-+	l.append(Event{Kind: EvDemote, Rule: r.id, RuleHash: r.hash, From: from, To: to, LogE: r.mon.LogE, Units: r.mon.Units, Hits: r.mon.Hits, Reason: "monitor", Version: l.reg.Current().Hash})
-+	r.tier = to
-+	r.demoted++
-+	// re-entry: evidence restarts at E = 1, old hits stay in r.perm, and the next promotion needs at least twice
-+	// the original t0 of the tier being re-attempted
-+	r.minFresh = 2 * T0(l.cfg.Eps[to+1], l.cfg.Alpha/math.Max(1, float64(l.entered[to])))
-+	for k := P1; k < numTiers; k++ {
-+		r.up[k].Reset()
-+	}
-+	if to > P0 {
-+		r.mon = NewMonitor(l.cfg.Eps[to])
-+	}
-+	if r.demoted >= 2 {
-+		r.retired, r.tier = true, P0
-+		_, _ = l.reg.Commit("retire:"+r.id, func(t map[string]Tier, h map[string]string) { t[r.id] = P0 })
-+		l.append(Event{Kind: EvRetire, Rule: r.id, RuleHash: r.hash, From: to, To: P0, Hits: r.perm, Reason: "demoted-twice", Version: l.reg.Current().Hash})
-+	}
-+}
-+
-+// checkPromotion applies e-BH over the rules in the same tier as r, testing promotion into the next tier. The
-+// family size is the number of rules that ever entered the tier (monotone, so adding rules only tightens it).
-+func (l *Loop) checkPromotion(r *ruleState) {
-+	next := r.tier + 1
-+	if r.up[next].Units < r.minFresh {
-+		return
-+	}
-+	var pool []*ruleState
-+	var es []float64
-+	for _, id := range l.sortedIDs() {
-+		q := l.rules[id]
-+		if q.tier == r.tier && !q.retired && !q.disabled {
-+			pool = append(pool, q)
-+			e := q.up[next].E()
-+			if q.up[next].Units < q.minFresh {
-+				e = 0 // a rule inside its re-entry window cannot be rejected
-+			}
-+			es = append(es, e)
-+		}
-+	}
-+	m := l.entered[r.tier]
-+	if m < len(pool) {
-+		m = len(pool)
-+	}
-+	for _, i := range EBH(es, m, l.cfg.Alpha) {
-+		if pool[i] != r {
-+			continue
-+		}
-+		if _, err := l.reg.Commit("promote:"+r.id, func(t map[string]Tier, h map[string]string) { t[r.id] = next }); err != nil {
-+			l.halt("version-cap")
-+			return
-+		}
-+		l.append(Event{Kind: EvPromote, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, LogE: r.up[next].LogE, Units: r.up[next].Units, Hits: r.up[next].Hits, Version: l.reg.Current().Hash})
-+		r.tier = next
-+		r.minFresh = 0
-+		r.mon = NewMonitor(l.cfg.Eps[next])
-+		l.entered[next]++
-+		return
-+	}
-+}
-+
-+// rollbackRule is the immediate rollback of spec section 4 for one rule: the rule set returns to the previous
-+// version content (rule at P0), no human needed. The rule is returned to P0.
-+func (l *Loop) rollbackRule(r *ruleState, why string) {
-+	from := r.tier
-+	if _, err := l.reg.Rollback(why, r.id); err != nil {
-+		l.halt("version-cap")
-+		return
-+	}
-+	l.syncTiersFromVersion()
-+	r.tier = P0
-+	l.append(Event{Kind: EvRollback, Rule: r.id, RuleHash: r.hash, From: from, To: P0, Reason: why, Version: l.reg.Current().Hash})
-+}
-+
-+// ContractViolation is the entry point for a failed contract check (track 3): the loop halts and the rule set
-+// rolls back to the previous version.
-+func (l *Loop) ContractViolation(why string) {
-+	l.halt("contract-violation:" + why)
-+	_, _ = l.reg.Rollback("contract-violation:"+why, "")
-+	l.syncTiersFromVersion()
-+}
-+
-+// syncTiersFromVersion makes the per-rule tiers equal the published version (tiers only; evidence is kept).
-+func (l *Loop) syncTiersFromVersion() {
-+	v := l.reg.Current()
-+	for id, r := range l.rules {
-+		if t, ok := v.Tiers[id]; ok && t != r.tier {
-+			r.tier = t
-+			if t > P0 {
-+				r.mon = NewMonitor(l.cfg.Eps[t])
-+			}
-+		}
-+	}
-+}
-+
-+// RuleInfo is a read-only view of a rule's state.
-+type RuleInfo struct {
-+	ID                string
-+	Tier              Tier
-+	Units, Hits, Perm int64
-+	LogE              [numTiers]float64
-+	TP, Miss          int64
-+	Demotions         int
-+	Retired, Disabled bool
-+	SeenFull          bool
-+}
-+
-+func (l *Loop) Rule(id string) (RuleInfo, bool) {
-+	r := l.rules[id]
-+	if r == nil {
-+		return RuleInfo{}, false
-+	}
-+	ri := RuleInfo{ID: id, Tier: r.tier, Units: r.up[P1].Units, Hits: r.up[P1].Hits, Perm: r.perm, TP: r.tp, Miss: r.miss, Demotions: r.demoted, Retired: r.retired, Disabled: r.disabled, SeenFull: r.seenFull}
-+	for k := P1; k < numTiers; k++ {
-+		ri.LogE[k] = r.up[k].LogE
-+	}
-+	return ri, true
-+}
-+
-+// Replay recomputes every decision from the logged observations alone and reports the first difference. cands
-+// must be the same rules (same ids and hashes) the live run admitted. Evaluation is not repeated: the logged
-+// outcomes are fed in directly.
-+func Replay(cfg Config, cands []Candidate, evs []Event) error {
-+	if err := VerifyLog(evs); err != nil {
-+		return err
-+	}
-+	byID := map[string]Candidate{}
-+	for _, c := range cands {
-+		byID[c.ID()] = c
-+	}
-+	l := NewLoop(cfg)
-+	for i := range evs {
-+		e := &evs[i]
-+		switch e.Kind {
-+		case EvAdmit:
-+			c := byID[e.Rule]
-+			if c == nil || c.Hash() != e.RuleHash {
-+				return errReplay(e, "unknown rule or hash")
-+			}
-+			if err := l.Admit(c); err != nil {
-+				return err
-+			}
-+		case EvObs:
-+			r := l.rules[e.Rule]
-+			if r == nil {
-+				return errReplay(e, "unknown rule")
-+			}
-+			before := len(l.log)
-+			l.apply(r, "\x00replay", e.Outcome == OutHit, e.UnitKey, e.Window) // a family no rule claims: pure non-target
-+			if len(l.log) <= before {
-+				return errReplay(e, "observation produced no log entry")
-+			}
-+		case EvRollback: // external event (budget, hash, contract): an input, not a recomputable decision
-+			if r := l.rules[e.Rule]; r != nil {
-+				l.rollbackRule(r, e.Reason)
-+				r.disabled = true
-+			}
-+		case EvHalt:
-+			l.halt(e.Reason)
-+		}
-+	}
-+	return compareDecisions(evs, l.log)
-+}
-diff --git a/go/internal/exp/l1/registry.go b/go/internal/exp/l1/registry.go
-new file mode 100644
-index 0000000..fd4e96c
---- /dev/null
-+++ b/go/internal/exp/l1/registry.go
-@@ -0,0 +1,154 @@
-+package l1
-+
-+import (
-+	"crypto/sha256"
-+	"encoding/hex"
-+	"fmt"
-+	"sort"
-+	"strings"
-+	"sync"
-+	"sync/atomic"
-+)
-+
-+// Tier is an advisory tier (spec section 3). There is no authoritative tier: P4 is not representable.
-+type Tier uint8
-+
-+const (
-+	P0 Tier = iota // shadow, collect only
-+	P1             // advisory-low
-+	P2             // advisory
-+	P3             // advisory-high
-+	numTiers
-+)
-+
-+func (t Tier) String() string { return [...]string{"P0", "P1", "P2", "P3"}[t] }
-+
-+// Version is an immutable snapshot of the rule set: which rule (by content hash) sits in which tier. Each
-+// version is chained to its parent by hash, so a rule set can be named, verified and rolled back by content.
-+type Version struct {
-+	Seq    int64
-+	Parent string
-+	Hash   string
-+	Tiers  map[string]Tier   // rule id -> tier
-+	Hashes map[string]string // rule id -> rule content hash
-+	Cause  string
-+}
-+
-+func versionHash(parent string, tiers map[string]Tier, hashes map[string]string, cause string) string {
-+	ids := make([]string, 0, len(tiers))
-+	for id := range tiers {
-+		ids = append(ids, id)
-+	}
-+	sort.Strings(ids)
-+	var b strings.Builder
-+	b.WriteString(parent)
-+	b.WriteString("|" + cause)
-+	for _, id := range ids {
-+		fmt.Fprintf(&b, "|%s:%s:%d", id, hashes[id], tiers[id])
-+	}
-+	s := sha256.Sum256([]byte(b.String()))
-+	return hex.EncodeToString(s[:])
-+}
-+
-+// Registry holds the chain of versions. Readers call Current without locking and always see a complete
-+// version; writers swap the pointer atomically. Versions are never modified after they are published.
-+type Registry struct {
-+	cur     atomic.Pointer[Version]
-+	mu      sync.Mutex
-+	history []*Version
-+	max     int
-+}
-+
-+func NewRegistry(maxVersions int) *Registry {
-+	r := &Registry{max: maxVersions}
-+	g := &Version{Seq: 0, Tiers: map[string]Tier{}, Hashes: map[string]string{}, Cause: "genesis"}
-+	g.Hash = versionHash("", g.Tiers, g.Hashes, g.Cause)
-+	r.history = []*Version{g}
-+	r.cur.Store(g)
-+	return r
-+}
-+
-+// Current returns the published version (lock-free).
-+func (r *Registry) Current() *Version { return r.cur.Load() }
-+
-+// Len returns the number of versions kept.
-+func (r *Registry) Len() int { r.mu.Lock(); defer r.mu.Unlock(); return len(r.history) }
-+
-+// Commit publishes a new version derived from the current one by apply, which edits copies of the tier and hash
-+// maps. It fails (publishing nothing) when the version cap is reached.
-+func (r *Registry) Commit(cause string, apply func(tiers map[string]Tier, hashes map[string]string)) (*Version, error) {
-+	r.mu.Lock()
-+	defer r.mu.Unlock()
-+	if r.max > 0 && len(r.history) >= r.max {
-+		return nil, ErrVersionCap
-+	}
-+	p := r.cur.Load()
-+	t := make(map[string]Tier, len(p.Tiers))
-+	h := make(map[string]string, len(p.Hashes))
-+	for k, v := range p.Tiers {
-+		t[k] = v
-+	}
-+	for k, v := range p.Hashes {
-+		h[k] = v
-+	}
-+	apply(t, h)
-+	v := &Version{Seq: p.Seq + 1, Parent: p.Hash, Tiers: t, Hashes: h, Cause: cause}
-+	v.Hash = versionHash(v.Parent, t, h, cause)
-+	r.history = append(r.history, v)
-+	r.cur.Store(v)
-+	return v, nil
-+}
-+
-+// Rollback publishes a new version whose content equals the previous version (the parent of the current one),
-+// except that rule (when non-empty and present) is forced to P0. The chain is append-only: a rollback is itself a
-+// version, so the hash chain records it. The swap is one atomic pointer store.
-+func (r *Registry) Rollback(cause, rule string) (*Version, error) {
-+	r.mu.Lock()
-+	defer r.mu.Unlock()
-+	if r.max > 0 && len(r.history) >= r.max {
-+		return nil, ErrVersionCap
-+	}
-+	cur := r.cur.Load()
-+	prev := r.history[0]
-+	for _, v := range r.history {
-+		if v.Hash == cur.Parent {
-+			prev = v
-+		}
-+	}
-+	t := make(map[string]Tier, len(prev.Tiers))
-+	h := make(map[string]string, len(prev.Hashes))
-+	for k, v := range prev.Tiers {
-+		t[k] = v
-+	}
-+	for k, v := range prev.Hashes {
-+		h[k] = v
-+	}
-+	// a rule admitted after prev stays known, at P0
-+	for k, v := range cur.Hashes {
-+		if _, ok := h[k]; !ok {
-+			h[k], t[k] = v, P0
-+		}
-+	}
-+	if _, ok := t[rule]; ok {
-+		t[rule] = P0
-+	}
-+	v := &Version{Seq: cur.Seq + 1, Parent: cur.Hash, Tiers: t, Hashes: h, Cause: "rollback:" + cause}
-+	v.Hash = versionHash(v.Parent, t, h, v.Cause)
-+	r.history = append(r.history, v)
-+	r.cur.Store(v)
-+	return v, nil
-+}
-+
-+// VerifyChain recomputes every hash and parent link from genesis.
-+func (r *Registry) VerifyChain() error {
-+	r.mu.Lock()
-+	defer r.mu.Unlock()
-+	prev := ""
-+	for i, v := range r.history {
-+		if v.Seq != int64(i) || v.Parent != prev || v.Hash != versionHash(v.Parent, v.Tiers, v.Hashes, v.Cause) {
-+			return fmt.Errorf("version chain broken at seq %d", i)
-+		}
-+		prev = v.Hash
-+	}
-+	return nil
-+}
--- 
-2.43.0
-
-
-From 6ef5acc07dc2d74ddd33d2135d9cee5c340407e7 Mon Sep 17 00:00:00 2001
-From: claude <noreply@anthropic.com>
-Date: Sat, 28 Nov 2026 18:40:53 +0000
-Subject: [PATCH 2/4] L1: promotions carry k, m and the e-BH threshold; fixed
- set-level FDR label in every tier readout; MonitorFloor test
-
-The falsifier found that a per-tier readout could be read as a per-rule false-positive guarantee. e-BH only controls FDR over the promoted set.
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqaXYr5Dr214fK1
----
- go/internal/exp/l1/l1_test.go | 95 +++++++++++++++++++++++++++++++++++
- go/internal/exp/l1/log.go     | 15 ++++--
- go/internal/exp/l1/loop.go    | 22 ++++++--
- 3 files changed, 126 insertions(+), 6 deletions(-)
-
-diff --git a/go/internal/exp/l1/l1_test.go b/go/internal/exp/l1/l1_test.go
-index 1ad5910..a7c8ba2 100644
---- a/go/internal/exp/l1/l1_test.go
-+++ b/go/internal/exp/l1/l1_test.go
-@@ -5,6 +5,7 @@ import (
- 	"fmt"
- 	"math"
- 	"math/rand"
-+	"strings"
- 	"sync"
- 	"sync/atomic"
- 	"testing"
-@@ -532,3 +533,97 @@ func TestEBHFamilySizeTightensWithMoreRules(t *testing.T) {
- 		t.Fatalf("units to P1: M=1 %d (spec ~45), M=100 %d (spec 154)", one, hundred)
- 	}
- }
 +
 +func TestPromotionCarriesEBHFieldsAndLabel(t *testing.T) {
 +	cfg := DefaultConfig()
@@ -1570,7 +741,7 @@ index 1ad5910..a7c8ba2 100644
 +	if n == 0 {
 +		t.Fatal("no promotion happened")
 +	}
-+	if got := l.Readout("r0"); got != "P1 (FDR≤0.1 set-level, not per-rule)" && l.TierOf("r0") >= P1 {
++	if got := l.Readout("r0"); l.TierOf("r0") >= P1 && got != l.TierOf("r0").String()+" (FDR≤0.1 set-level, not per-rule)" {
 +		t.Fatalf("readout %q lacks the label", got)
 +	}
 +	for i := 0; i < 5; i++ {
@@ -1606,6 +777,7 @@ index 1ad5910..a7c8ba2 100644
 +	run := func(floor bool) int {
 +		cfg := DefaultConfig()
 +		cfg.MonitorFloor = floor
++		cfg.MonitorDemote, cfg.MonitorToP0 = 1e3, 1e5
 +		l := NewLoop(cfg)
 +		_ = l.Admit(markRule("r", "f"))
 +		n := 0
@@ -1620,8 +792,8 @@ index 1ad5910..a7c8ba2 100644
 +				break
 +			}
 +		}
-+		start := n
-+		for l.TierOf("r") >= P1 && n-start < 300 {
++		start, tier0 := n, l.TierOf("r")
++		for l.TierOf("r") == tier0 && n-start < 300 {
 +			n++
 +			_ = l.Observe(Unit{ID: fmt.Sprint("c", n), Family: "o", Window: []byte{0xFF}}, nil, 0)
 +		}
@@ -1631,165 +803,6 @@ index 1ad5910..a7c8ba2 100644
 +	if on >= off {
 +		t.Fatalf("floor must detect drift sooner: off=%d on=%d", off, on)
 +	}
-+	if DefaultConfig().MonitorFloor {
-+		t.Fatal("MonitorFloor must default off until the theorist rules")
-+	}
-+}
-diff --git a/go/internal/exp/l1/log.go b/go/internal/exp/l1/log.go
-index 22ac8db..8f11dbf 100644
---- a/go/internal/exp/l1/log.go
-+++ b/go/internal/exp/l1/log.go
-@@ -48,13 +48,16 @@ type Event struct {
- 	UnitKey  uint64
- 	Outcome  byte
- 	Reason   string
--	Version  string // rule-set version hash after the event (decisions only)
-+	Version  string  // rule-set version hash after the event (decisions only)
-+	K, M     int     // promotions: e-BH rejection count k and family size m
-+	Thresh   float64 // promotions: the e-BH threshold m/(alpha k) the e-value met
-+	Label    string  // promotions: the fixed label, FDR set-level not per-rule
- 	Prev     string
- 	Hash     string
- }
- 
- func (e *Event) seal() {
--	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version)))
-+	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s|%d|%d|%.17g|%s", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version, e.K, e.M, e.Thresh, e.Label)))
- 	e.Hash = hex.EncodeToString(s[:])
- }
- 
-@@ -95,9 +98,15 @@ func compareDecisions(a, b []Event) error {
- 		return fmt.Errorf("replay: %d decisions logged, %d recomputed", len(x), len(y))
- 	}
- 	for i := range x {
--		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version {
-+		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version || x[i].K != y[i].K || x[i].M != y[i].M || x[i].Thresh != y[i].Thresh || x[i].Label != y[i].Label {
- 			return fmt.Errorf("replay: decision %d differs (%s %s)", i, x[i].Kind, x[i].Rule)
- 		}
- 	}
- 	return nil
- }
-+
-+// FDRLabel is the fixed statement that must accompany every promotion and every tier readout: e-BH controls the
-+// false discovery rate of the set of promoted rules, it is not a per-rule false-positive guarantee.
-+func FDRLabel(alpha float64) string {
-+	return fmt.Sprintf("FDR\u2264%.1f set-level, not per-rule", alpha)
-+}
-diff --git a/go/internal/exp/l1/loop.go b/go/internal/exp/l1/loop.go
-index 32c012e..b469b57 100644
---- a/go/internal/exp/l1/loop.go
-+++ b/go/internal/exp/l1/loop.go
-@@ -371,7 +371,8 @@ func (l *Loop) checkPromotion(r *ruleState) {
- 	if m < len(pool) {
- 		m = len(pool)
- 	}
--	for _, i := range EBH(es, m, l.cfg.Alpha) {
-+	rej := EBH(es, m, l.cfg.Alpha)
-+	for _, i := range rej {
- 		if pool[i] != r {
- 			continue
- 		}
-@@ -379,7 +380,8 @@ func (l *Loop) checkPromotion(r *ruleState) {
- 			l.halt("version-cap")
- 			return
- 		}
--		l.append(Event{Kind: EvPromote, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, LogE: r.up[next].LogE, Units: r.up[next].Units, Hits: r.up[next].Hits, Version: l.reg.Current().Hash})
-+		l.append(Event{Kind: EvPromote, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, LogE: r.up[next].LogE, Units: r.up[next].Units, Hits: r.up[next].Hits, Version: l.reg.Current().Hash,
-+			K: len(rej), M: m, Thresh: float64(m) / (l.cfg.Alpha * float64(len(rej))), Label: FDRLabel(l.cfg.Alpha)})
- 		r.tier = next
- 		r.minFresh = 0
- 		r.mon = NewMonitor(l.cfg.Eps[next])
-@@ -432,6 +434,7 @@ type RuleInfo struct {
- 	Demotions         int
- 	Retired, Disabled bool
- 	SeenFull          bool
-+	Label             string // FDR set-level label; shown with every tier above P0
- }
- 
- func (l *Loop) Rule(id string) (RuleInfo, bool) {
-@@ -439,7 +442,7 @@ func (l *Loop) Rule(id string) (RuleInfo, bool) {
- 	if r == nil {
- 		return RuleInfo{}, false
- 	}
--	ri := RuleInfo{ID: id, Tier: r.tier, Units: r.up[P1].Units, Hits: r.up[P1].Hits, Perm: r.perm, TP: r.tp, Miss: r.miss, Demotions: r.demoted, Retired: r.retired, Disabled: r.disabled, SeenFull: r.seenFull}
-+	ri := RuleInfo{Label: FDRLabel(l.cfg.Alpha), ID: id, Tier: r.tier, Units: r.up[P1].Units, Hits: r.up[P1].Hits, Perm: r.perm, TP: r.tp, Miss: r.miss, Demotions: r.demoted, Retired: r.retired, Disabled: r.disabled, SeenFull: r.seenFull}
- 	for k := P1; k < numTiers; k++ {
- 		ri.LogE[k] = r.up[k].LogE
- 	}
-@@ -490,3 +493,16 @@ func Replay(cfg Config, cands []Candidate, evs []Event) error {
- 	}
- 	return compareDecisions(evs, l.log)
- }
-+
-+// Readout is the text shown for a rule's tier. Every tier above P0 carries the FDR label: the tier comes from e-BH
-+// over a set of rules, so it is a set-level claim, not a per-rule false-positive guarantee.
-+func (l *Loop) Readout(id string) string {
-+	r := l.rules[id]
-+	if r == nil {
-+		return "unknown"
-+	}
-+	if r.tier == P0 {
-+		return "P0 (shadow, no claim)"
-+	}
-+	return r.tier.String() + " (" + FDRLabel(l.cfg.Alpha) + ")"
-+}
--- 
-2.43.0
-
-
-From 3403111881884655e05e9858072cf904e45202ab Mon Sep 17 00:00:00 2001
-From: claude <noreply@anthropic.com>
-Date: Sat, 28 Nov 2026 18:42:23 +0000
-Subject: [PATCH 3/4] L1: demotion monitor floored by default (D-033: CUSUM
- form, h1=1e3, h2=1e5); re-entering rule is a new e-BH pool member
-
-Fixes the banking-debt problem: a long clean run no longer delays demotion of a later drift. The promotion e-process stays unfloored.
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqaXYr5Dr214fK1
----
- go/internal/exp/l1/l1_test.go | 16 +++++++++++-----
- go/internal/exp/l1/loop.go    |  9 +++++----
- 2 files changed, 16 insertions(+), 9 deletions(-)
-
-diff --git a/go/internal/exp/l1/l1_test.go b/go/internal/exp/l1/l1_test.go
-index a7c8ba2..84a5fe0 100644
---- a/go/internal/exp/l1/l1_test.go
-+++ b/go/internal/exp/l1/l1_test.go
-@@ -288,7 +288,7 @@ func TestDemotionRetirementAndReentry(t *testing.T) {
- 	if ri.Perm == 0 {
- 		t.Fatal("old hits must stay as a permanent count")
- 	}
--	t0 := T0(cfg.Eps[P1], cfg.Alpha)
-+	t0 := T0(cfg.Eps[P1], cfg.Alpha/2) // the re-entering rule is a new pool member: m = 2
- 	// re-entry: even all-clean evidence cannot promote before 2*t0 fresh units
- 	for i := 0; i < int(2*t0)-5; i++ {
- 		obs(false)
-@@ -598,6 +598,7 @@ func TestMonitorFloorOption(t *testing.T) {
- 	run := func(floor bool) int {
- 		cfg := DefaultConfig()
- 		cfg.MonitorFloor = floor
-+		cfg.MonitorDemote, cfg.MonitorToP0 = 1e3, 1e5
- 		l := NewLoop(cfg)
- 		_ = l.Admit(markRule("r", "f"))
- 		n := 0
-@@ -612,8 +613,8 @@ func TestMonitorFloorOption(t *testing.T) {
- 				break
- 			}
- 		}
--		start := n
--		for l.TierOf("r") >= P1 && n-start < 300 {
-+		start, tier0 := n, l.TierOf("r")
-+		for l.TierOf("r") == tier0 && n-start < 300 {
- 			n++
- 			_ = l.Observe(Unit{ID: fmt.Sprint("c", n), Family: "o", Window: []byte{0xFF}}, nil, 0)
- 		}
-@@ -623,7 +624,12 @@ func TestMonitorFloorOption(t *testing.T) {
- 	if on >= off {
- 		t.Fatalf("floor must detect drift sooner: off=%d on=%d", off, on)
- 	}
--	if DefaultConfig().MonitorFloor {
--		t.Fatal("MonitorFloor must default off until the theorist rules")
 +	c := DefaultConfig()
 +	if !c.MonitorFloor || c.MonitorDemote != 1e3 || c.MonitorToP0 != 1e5 {
 +		t.Fatalf("defaults must be the D-033 ruling (floor on, h1=1e3, h2=1e5): %+v", c)
@@ -1797,92 +810,8 @@ index a7c8ba2..84a5fe0 100644
 +	// delay after drift is about ln(h1)/0.154 = 45 units at eps 0.05 and p = 0.3 for hit-or-not mixtures; here every unit hits (factor 3)
 +	if on > 12 {
 +		t.Fatalf("with every unit a hit the floored monitor must alarm within ln(1e3)/ln(3) = 7 units, got %d", on)
- 	}
- }
-diff --git a/go/internal/exp/l1/loop.go b/go/internal/exp/l1/loop.go
-index b469b57..6f9240c 100644
---- a/go/internal/exp/l1/loop.go
-+++ b/go/internal/exp/l1/loop.go
-@@ -30,9 +30,9 @@ type Unit struct {
- type Config struct {
- 	Alpha          float64 // e-BH FDR level, 0.1
- 	Eps            [numTiers]float64
--	MonitorDemote  float64 // demote one tier at E' >= 20
--	MonitorToP0    float64 // demote to P0 at E' >= 400
--	MonitorFloor   bool    // false = spec as written; true = CUSUM floor E' = max(1, E')*factor (not preregistered)
-+	MonitorDemote  float64 // demote one tier at M >= h1 (spec 12.1: 1e3)
-+	MonitorToP0    float64 // demote to P0 at M >= h2 (spec 12.1: 1e5)
-+	MonitorFloor   bool    // CUSUM form M = max(1, M) * LR (spec 12.1, D-033); the promotion e-process is never floored
- 	MaxRules       int
- 	MaxSeenPerRule int   // per-rule dedup memory (unit keys); beyond it non-hits are ignored and hits still count
- 	MaxLogEvents   int   // log capacity; a decision that cannot be logged halts the loop
-@@ -46,7 +46,7 @@ type Config struct {
- 
- // DefaultConfig returns the spec values with moderate limits.
- func DefaultConfig() Config {
--	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 20, MonitorToP0: 400,
-+	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 1e3, MonitorToP0: 1e5, MonitorFloor: true,
- 		MaxRules: 1024, MaxSeenPerRule: 1 << 16, MaxLogEvents: 1 << 20, MaxVersions: 1 << 16, MaxMemory: 256 << 20,
- 		WorkPerEval: 1 << 16, MaxTotalWork: 1 << 40, MaxEvalTime: 50 * time.Millisecond, Now: time.Now}
- }
-@@ -331,6 +331,7 @@ func (l *Loop) checkDemotion(r *ruleState) {
- 	l.append(Event{Kind: EvDemote, Rule: r.id, RuleHash: r.hash, From: from, To: to, LogE: r.mon.LogE, Units: r.mon.Units, Hits: r.mon.Hits, Reason: "monitor", Version: l.reg.Current().Hash})
- 	r.tier = to
- 	r.demoted++
-+	l.entered[to]++ // a re-entering rule is a new pool member of that tier (spec 12.2 a): the e-BH family grows
- 	// re-entry: evidence restarts at E = 1, old hits stay in r.perm, and the next promotion needs at least twice
- 	// the original t0 of the tier being re-attempted
- 	r.minFresh = 2 * T0(l.cfg.Eps[to+1], l.cfg.Alpha/math.Max(1, float64(l.entered[to])))
--- 
-2.43.0
-
-
-From 90b5d5bdeb0c50dacc2e8ec5475d0e50d96d882a Mon Sep 17 00:00:00 2001
-From: claude <noreply@anthropic.com>
-Date: Sat, 28 Nov 2026 18:56:52 +0000
-Subject: [PATCH 4/4] L1 v3: decisions after all evidence of a unit is in
- (order-independent e-BH over the union of promoted rules); D1 mixture monitor
- and D2 risk-weighted e-BH, both off by default
-
-Rules were visited in id order within a unit, so the first rule saw the others one unit behind. D1 and D2 follow LOOP_L1_SPEC section 13.
-
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01UqaXYr5Dr214fK1
----
- go/internal/exp/l1/l1_test.go | 212 +++++++++++++++++++++++++++++++++-
- go/internal/exp/l1/log.go     |  10 +-
- go/internal/exp/l1/loop.go    | 185 +++++++++++++++++++++++++----
- 3 files changed, 380 insertions(+), 27 deletions(-)
-
-diff --git a/go/internal/exp/l1/l1_test.go b/go/internal/exp/l1/l1_test.go
-index 84a5fe0..c9301b3 100644
---- a/go/internal/exp/l1/l1_test.go
-+++ b/go/internal/exp/l1/l1_test.go
-@@ -517,8 +517,9 @@ func TestEBHFamilySizeTightensWithMoreRules(t *testing.T) {
- 	units := func(m int) int {
- 		cfg := DefaultConfig()
- 		l := NewLoop(cfg)
--		for i := 0; i < m; i++ {
--			_ = l.Admit(markRule(fmt.Sprint("r", i), "f"))
-+		_ = l.Admit(markRule("r0", "f"))
-+		for i := 1; i < m; i++ { // the other rules fire on every unit: they never reject, but they count in the family size
-+			_ = l.Admit(&fnRule{id: fmt.Sprint("r", i), fam: "g", hash: "h", reach: 1, fn: func([]byte) (bool, int64) { return true, 1 }})
- 		}
- 		for i := 0; i < 5000; i++ {
- 			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{0}}, nil, 0)
-@@ -562,7 +563,7 @@ func TestPromotionCarriesEBHFieldsAndLabel(t *testing.T) {
- 	if n == 0 {
- 		t.Fatal("no promotion happened")
- 	}
--	if got := l.Readout("r0"); got != "P1 (FDR≤0.1 set-level, not per-rule)" && l.TierOf("r0") >= P1 {
-+	if got := l.Readout("r0"); l.TierOf("r0") >= P1 && got != l.TierOf("r0").String()+" (FDR≤0.1 set-level, not per-rule)" {
- 		t.Fatalf("readout %q lacks the label", got)
- 	}
- 	for i := 0; i < 5; i++ {
-@@ -633,3 +634,208 @@ func TestMonitorFloorOption(t *testing.T) {
- 		t.Fatalf("with every unit a hit the floored monitor must alarm within ln(1e3)/ln(3) = 7 units, got %d", on)
- 	}
- }
++	}
++}
 +
 +// ---- D1: mixture demotion monitor (default off) ----
 +func promoteClean(l *Loop, id string, n *int) {
@@ -2088,75 +1017,263 @@ index 84a5fe0..c9301b3 100644
 +		t.Fatalf("false promotion rate %.3f above the delta*sum(w)/M budget", rate)
 +	}
 +}
++
++// F-API (PORT_DIFF section 3): Applier keys, stratum eligibility and multi-window units.
++type applierRule struct {
++	fnRule
++	stratum string
++	keyLen  int
++}
++
++func (a *applierRule) Applies(u Unit) (string, bool) {
++	if len(u.ID) == 0 || u.ID[0] != a.stratum[0] {
++		return "", false
++	}
++	if len(u.Window) < a.keyLen {
++		return "", false
++	}
++	return string(u.Window[:a.keyLen]), true // collapse key: units identical over the rule's extent are one observation
++}
++
++func TestApplierEligibilityAndCollapseKey(t *testing.T) {
++	l := NewLoop(DefaultConfig())
++	r := &applierRule{fnRule: fnRule{id: "r", fam: "x", hash: "h", reach: 1, fn: func([]byte) (bool, int64) { return false, 1 }}, stratum: "t", keyLen: 2}
++	plain := &fnRule{id: "p", fam: "y", hash: "h2", reach: 1, fn: func([]byte) (bool, int64) { return false, 1 }}
++	for _, c := range []Candidate{r, plain} {
++		if err := l.Admit(c); err != nil {
++			t.Fatal(err)
++		}
++	}
++	obs := func(id, win string) {
++		if err := l.Observe(Unit{ID: id, Family: "z", Window: []byte(win)}, nil, 0); err != nil {
++			t.Fatal(err)
++		}
++	}
++	obs("t1", "ab11") // eligible, key "ab"
++	obs("t2", "ab22") // same key: collapsed for r, still counted by the plain rule (key = unit ID)
++	obs("t3", "cd33") // new key
++	obs("u1", "zz44") // other stratum: not a unit for r
++	ri, _ := l.Rule("r")
++	pi, _ := l.Rule("p")
++	if ri.Units != 2 {
++		t.Fatalf("applier rule units = %d, want 2 (collapse by key, stratum filter)", ri.Units)
++	}
++	if pi.Units != 4 {
++		t.Fatalf("plain rule units = %d, want 4 (unit ID keys)", pi.Units)
++	}
++}
++
++func TestWindowsAnyFiringWindowIsAHit(t *testing.T) {
++	l := NewLoop(DefaultConfig())
++	r := &fnRule{id: "w", fam: "x", hash: "h", reach: 3, fn: func(w []byte) (bool, int64) { return string(w) == "HIT", 1 }}
++	if err := l.Admit(r); err != nil {
++		t.Fatal(err)
++	}
++	// windows: a short one (below reach, not evaluated), a miss, a hit
++	if err := l.Observe(Unit{ID: "a", Family: "", Window: []byte("MISS"), Windows: [][]byte{[]byte("no"), []byte("MISS"), []byte("HIT")}}, nil, 0); err != nil {
++		t.Fatal(err)
++	}
++	ri, _ := l.Rule("w")
++	if ri.Units != 1 || ri.Hits != 1 {
++		t.Fatalf("units %d hits %d, want 1 and 1 (any window fires)", ri.Units, ri.Hits)
++	}
++	// all windows below reach: not a unit
++	if err := l.Observe(Unit{ID: "b", Windows: [][]byte{[]byte("x"), []byte("y")}, Window: []byte("x")}, nil, 0); err != nil {
++		t.Fatal(err)
++	}
++	ri, _ = l.Rule("w")
++	if ri.Units != 1 {
++		t.Fatalf("units %d, want 1: a unit with no message reaching the rule is not a unit", ri.Units)
++	}
++}
++
++func TestWindowsDigestGuardCoversAllWindows(t *testing.T) {
++	l := NewLoop(DefaultConfig())
++	evil := &fnRule{id: "m", fam: "x", hash: "h", reach: 1, fn: func(w []byte) (bool, int64) { w[0] = 'X'; return false, 1 }}
++	if err := l.Admit(evil); err != nil {
++		t.Fatal(err)
++	}
++	second := []byte("second")
++	if err := l.Observe(Unit{ID: "a", Window: []byte("first"), Windows: [][]byte{[]byte("first"), second}}, nil, 0); err != nil {
++		t.Fatal(err)
++	}
++	if string(second) != "second" {
++		t.Fatal("a rule modified a caller window: evaluation must be on private copies")
++	}
++}
 diff --git a/go/internal/exp/l1/log.go b/go/internal/exp/l1/log.go
-index 8f11dbf..8ce96d4 100644
---- a/go/internal/exp/l1/log.go
+new file mode 100644
+index 0000000..8ce96d4
+--- /dev/null
 +++ b/go/internal/exp/l1/log.go
-@@ -14,6 +14,9 @@ var (
- 	ErrVersionCap  = errors.New("l1: version cap reached")
- 	ErrTooMany     = errors.New("l1: rule cap reached")
- 	ErrDuplicate   = errors.New("l1: rule id already admitted")
+@@ -0,0 +1,118 @@
++package l1
++
++import (
++	"crypto/sha256"
++	"encoding/hex"
++	"errors"
++	"fmt"
++)
++
++// Errors returned by the loop.
++var (
++	ErrHalted      = errors.New("l1: loop halted")
++	ErrAuthChanged = errors.New("l1: authoritative output changed during shadow evaluation (K-L3)")
++	ErrVersionCap  = errors.New("l1: version cap reached")
++	ErrTooMany     = errors.New("l1: rule cap reached")
++	ErrDuplicate   = errors.New("l1: rule id already admitted")
 +	ErrAfterData   = errors.New("l1: weights must be fixed before the first observation, once")
 +	ErrBadWeights  = errors.New("l1: weights must be non-negative and sum to the pool size")
 +	ErrNoWeight    = errors.New("l1: risk-weighted loop: rule has no weight")
- )
- 
- // Event kinds.
-@@ -25,6 +28,8 @@ const (
- 	EvRetire   = "retire"
- 	EvRollback = "rollback"
- 	EvHalt     = "halt"
++)
++
++// Event kinds.
++const (
++	EvAdmit    = "admit"
++	EvObs      = "obs" // a state-changing observation: Outcome is OutHit or OutNonHit
++	EvPromote  = "promote"
++	EvDemote   = "demote"
++	EvRetire   = "retire"
++	EvRollback = "rollback"
++	EvHalt     = "halt"
 +	EvUnitEnd  = "unit_end" // all evidence of one unit is in; decisions are taken here
 +	EvWeights  = "weights"  // D2: the fixed risk weights were set (hash in Reason)
- )
- 
- // Observation outcomes that change evidence.
-@@ -52,12 +57,13 @@ type Event struct {
- 	K, M     int     // promotions: e-BH rejection count k and family size m
- 	Thresh   float64 // promotions: the e-BH threshold m/(alpha k) the e-value met
- 	Label    string  // promotions: the fixed label, FDR set-level not per-rule
++)
++
++// Observation outcomes that change evidence.
++const (
++	OutHit    byte = 'h'
++	OutNonHit byte = 'n'
++)
++
++// Event is one entry of the append-only decision log, chained by hash. The log carries every state-changing
++// observation, so the whole run can be replayed offline and every decision recomputed.
++type Event struct {
++	Seq      int64
++	Kind     string
++	Rule     string
++	RuleHash string
++	From, To Tier
++	LogE     float64 // e-value (log) behind a promotion or demotion
++	Units    int64   // units behind the decision
++	Hits     int64
++	Window   int64 // caller-supplied traffic window (sequence or time bucket) of the observation
++	UnitKey  uint64
++	Outcome  byte
++	Reason   string
++	Version  string  // rule-set version hash after the event (decisions only)
++	K, M     int     // promotions: e-BH rejection count k and family size m
++	Thresh   float64 // promotions: the e-BH threshold m/(alpha k) the e-value met
++	Label    string  // promotions: the fixed label, FDR set-level not per-rule
 +	Weight   float64 // promotions: the D2 weight of the rule (1 when unweighted)
- 	Prev     string
- 	Hash     string
- }
- 
- func (e *Event) seal() {
--	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s|%d|%d|%.17g|%s", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version, e.K, e.M, e.Thresh, e.Label)))
++	Prev     string
++	Hash     string
++}
++
++func (e *Event) seal() {
 +	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s|%d|%d|%.17g|%s|%.17g", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version, e.K, e.M, e.Thresh, e.Label, e.Weight)))
- 	e.Hash = hex.EncodeToString(s[:])
- }
- 
-@@ -98,7 +104,7 @@ func compareDecisions(a, b []Event) error {
- 		return fmt.Errorf("replay: %d decisions logged, %d recomputed", len(x), len(y))
- 	}
- 	for i := range x {
--		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version || x[i].K != y[i].K || x[i].M != y[i].M || x[i].Thresh != y[i].Thresh || x[i].Label != y[i].Label {
++	e.Hash = hex.EncodeToString(s[:])
++}
++
++// VerifyLog recomputes the hash chain of a log.
++func VerifyLog(evs []Event) error {
++	prev := ""
++	for i := range evs {
++		e := evs[i]
++		h := e.Hash
++		e.seal()
++		if e.Seq != int64(i) || e.Prev != prev || e.Hash != h {
++			return fmt.Errorf("log chain broken at event %d", i)
++		}
++		prev = h
++	}
++	return nil
++}
++
++func errReplay(e *Event, why string) error {
++	return fmt.Errorf("replay: event %d (%s %s): %s", e.Seq, e.Kind, e.Rule, why)
++}
++
++// compareDecisions checks that the replayed log carries the same decisions (kind, rule, tiers, e-value, counts,
++// version hash) in the same order as the original.
++func compareDecisions(a, b []Event) error {
++	pick := func(evs []Event) []Event {
++		var o []Event
++		for _, e := range evs {
++			switch e.Kind {
++			case EvPromote, EvDemote, EvRetire, EvRollback:
++				o = append(o, e)
++			}
++		}
++		return o
++	}
++	x, y := pick(a), pick(b)
++	if len(x) != len(y) {
++		return fmt.Errorf("replay: %d decisions logged, %d recomputed", len(x), len(y))
++	}
++	for i := range x {
 +		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version || x[i].K != y[i].K || x[i].M != y[i].M || x[i].Thresh != y[i].Thresh || x[i].Label != y[i].Label || x[i].Weight != y[i].Weight {
- 			return fmt.Errorf("replay: decision %d differs (%s %s)", i, x[i].Kind, x[i].Rule)
- 		}
- 	}
++			return fmt.Errorf("replay: decision %d differs (%s %s)", i, x[i].Kind, x[i].Rule)
++		}
++	}
++	return nil
++}
++
++// FDRLabel is the fixed statement that must accompany every promotion and every tier readout: e-BH controls the
++// false discovery rate of the set of promoted rules, it is not a per-rule false-positive guarantee.
++func FDRLabel(alpha float64) string {
++	return fmt.Sprintf("FDR\u2264%.1f set-level, not per-rule", alpha)
++}
 diff --git a/go/internal/exp/l1/loop.go b/go/internal/exp/l1/loop.go
-index 6f9240c..edadc7d 100644
---- a/go/internal/exp/l1/loop.go
+new file mode 100644
+index 0000000..3f94aea
+--- /dev/null
 +++ b/go/internal/exp/l1/loop.go
-@@ -2,6 +2,8 @@ package l1
- 
- import (
- 	"crypto/sha256"
+@@ -0,0 +1,701 @@
++package l1
++
++import (
++	"crypto/sha256"
++	"encoding/binary"
 +	"encoding/hex"
 +	"fmt"
- 	"hash/fnv"
- 	"math"
- 	"sort"
-@@ -28,11 +30,19 @@ type Unit struct {
- 
- // Config holds the explicit limits and the spec constants.
- type Config struct {
--	Alpha          float64 // e-BH FDR level, 0.1
--	Eps            [numTiers]float64
--	MonitorDemote  float64 // demote one tier at M >= h1 (spec 12.1: 1e3)
--	MonitorToP0    float64 // demote to P0 at M >= h2 (spec 12.1: 1e5)
--	MonitorFloor   bool    // CUSUM form M = max(1, M) * LR (spec 12.1, D-033); the promotion e-process is never floored
++	"hash/fnv"
++	"math"
++	"sort"
++	"time"
++)
++
++// Candidate is a rule under shadow evaluation. Eval receives a private copy of the window and reports whether
++// the rule fires on it plus the abstract work it spent. It must not be able to change anything the engine owns.
++type Candidate interface {
++	ID() string
++	Hash() string   // content hash of the rule; a change after admission is a hash mismatch
++	Family() string // the family the rule claims; units of this family are own-family
++	Reach() int     // bytes needed before the rule can be decided; shorter units are not units for this rule
++	Eval(window []byte) (fire bool, work int64)
++}
++
++// Unit is one independent unit: a cluster or independent source, not a flow (spec section 2). Family is empty
++// when the unit is unlabelled.
++type Unit struct {
++	ID     string
++	Family string
++	Window []byte
++	// Windows holds every message of a multi-message unit (optional; Window stays the longest message). A rule fires on a
++	// unit when any window fires (F-API, PORT_DIFF section 3). Empty: the unit is the single Window.
++	Windows [][]byte
++}
++
++// Applier is an optional Candidate interface: the rule decides, per unit, whether the unit is an observation for it
++// (stratum, reach) and under which collapse key. ok=false: not a unit for this rule. A candidate that is not an
++// Applier uses the unit ID as key and the Reach() length test. Replay is unaffected: it uses the logged key.
++type Applier interface {
++	Applies(u Unit) (key string, ok bool)
++}
++
++// Config holds the explicit limits and the spec constants.
++type Config struct {
 +	Alpha         float64 // e-BH FDR level, 0.1
 +	Eps           [numTiers]float64
 +	MonitorDemote float64 // demote one tier at M >= h1 (spec 12.1: 1e3)
@@ -2170,81 +1287,331 @@ index 6f9240c..edadc7d 100644
 +	// size, and come from the learner's risk buckets, never from blind data.
 +	RiskWeighted   bool
 +	Weights        map[string]float64
- 	MaxRules       int
- 	MaxSeenPerRule int   // per-rule dedup memory (unit keys); beyond it non-hits are ignored and hits still count
- 	MaxLogEvents   int   // log capacity; a decision that cannot be logged halts the loop
-@@ -46,7 +56,7 @@ type Config struct {
- 
- // DefaultConfig returns the spec values with moderate limits.
- func DefaultConfig() Config {
--	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 1e3, MonitorToP0: 1e5, MonitorFloor: true,
++	MaxRules       int
++	MaxSeenPerRule int   // per-rule dedup memory (unit keys); beyond it non-hits are ignored and hits still count
++	MaxLogEvents   int   // log capacity; a decision that cannot be logged halts the loop
++	MaxVersions    int   // registry capacity
++	MaxMemory      int64 // estimated bytes (MemoryBytes); above it the loop halts
++	WorkPerEval    int64 // work cap per candidate per unit; above it the rule goes to P0 and is disabled
++	MaxTotalWork   int64 // total work cap; above it the loop halts (shadow stops, engine is unaffected)
++	MaxEvalTime    time.Duration
++	Now            func() time.Time // injected clock
++}
++
++// DefaultConfig returns the spec values with moderate limits.
++func DefaultConfig() Config {
 +	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 1e3, MonitorToP0: 1e5, MonitorFloor: true, MixH1: 1e4, MixH2: 1e6,
- 		MaxRules: 1024, MaxSeenPerRule: 1 << 16, MaxLogEvents: 1 << 20, MaxVersions: 1 << 16, MaxMemory: 256 << 20,
- 		WorkPerEval: 1 << 16, MaxTotalWork: 1 << 40, MaxEvalTime: 50 * time.Millisecond, Now: time.Now}
- }
-@@ -59,6 +69,7 @@ type ruleState struct {
- 	tier     Tier
- 	up       [numTiers]EProc // up[k] certifies tier k (k = 1..3), from admission or the last re-entry
- 	mon      EProc           // demotion monitor for the current tier
++		MaxRules: 1024, MaxSeenPerRule: 1 << 16, MaxLogEvents: 1 << 20, MaxVersions: 1 << 16, MaxMemory: 256 << 20,
++		WorkPerEval: 1 << 16, MaxTotalWork: 1 << 40, MaxEvalTime: 50 * time.Millisecond, Now: time.Now}
++}
++
++type ruleState struct {
++	c        Candidate
++	id, hash string
++	fam      string
++	reach    int
++	tier     Tier
++	up       [numTiers]EProc // up[k] certifies tier k (k = 1..3), from admission or the last re-entry
++	mon      EProc           // demotion monitor for the current tier
 +	mix      [3]EProc        // D1 mixture components (alternatives 2, 4, 8 times eps), floored
- 	seen     map[uint64]struct{}
- 	seenFull bool
- 	minFresh int64 // fresh units required before the next promotion (re-entry rule)
-@@ -78,6 +89,10 @@ type Loop struct {
- 	rules    map[string]*ruleState
- 	log      []Event
- 	entered  [numTiers]int // rules that ever entered each tier (e-BH family size for promotion out of it)
++	seen     map[uint64]struct{}
++	seenFull bool
++	minFresh int64 // fresh units required before the next promotion (re-entry rule)
++	demoted  int
++	retired  bool
++	disabled bool
++	perm     int64 // permanent hit count across re-entries
++	tp, miss int64 // own-family fires and misses (reported, not evidence)
++	excl     int64
++	dup      int64
++}
++
++// Loop is the shadow-tier loop. It is not safe for concurrent Observe calls (one writer); Registry.Current is.
++type Loop struct {
++	cfg      Config
++	reg      *Registry
++	rules    map[string]*ruleState
++	log      []Event
++	entered  [numTiers]int // rules that ever entered each tier (e-BH family size for promotion out of it)
 +	touched  []*ruleState  // rules whose evidence changed in the current unit; decisions run after all evidence is in
 +	weights  map[string]float64
 +	wHash    string
 +	nObs     int64
- 	halted   bool
- 	haltWhy  string
- 	work     int64
-@@ -138,6 +153,11 @@ func (l *Loop) Admit(c Candidate) error {
- 	if l.cfg.MaxRules > 0 && len(l.rules) >= l.cfg.MaxRules {
- 		return ErrTooMany
- 	}
++	halted   bool
++	haltWhy  string
++	work     int64
++	seenKeys int64
++}
++
++func NewLoop(cfg Config) *Loop {
++	return &Loop{cfg: cfg, reg: NewRegistry(cfg.MaxVersions), rules: map[string]*ruleState{}}
++}
++
++func (l *Loop) Registry() *Registry    { return l.reg }
++func (l *Loop) Log() []Event           { return append([]Event(nil), l.log...) }
++func (l *Loop) Halted() (bool, string) { return l.halted, l.haltWhy }
++func (l *Loop) TotalWork() int64       { return l.work }
++
++// MemoryBytes is a deterministic estimate (not a measurement) used for the memory limit.
++func (l *Loop) MemoryBytes() int64 {
++	return int64(len(l.rules))*1024 + l.seenKeys*24 + int64(len(l.log))*256 + int64(l.reg.Len())*(512+int64(len(l.rules))*64)
++}
++
++func (l *Loop) append(e Event) bool {
++	if l.cfg.MaxLogEvents > 0 && len(l.log) >= l.cfg.MaxLogEvents {
++		l.halted, l.haltWhy = true, "log-full"
++		return false
++	}
++	e.Seq = int64(len(l.log))
++	if n := len(l.log); n > 0 {
++		e.Prev = l.log[n-1].Hash
++	}
++	e.seal()
++	l.log = append(l.log, e)
++	return true
++}
++
++func (l *Loop) halt(why string) {
++	if l.halted {
++		return
++	}
++	l.halted, l.haltWhy = true, why
++	e := Event{Kind: EvHalt, Reason: why, Version: l.reg.Current().Hash}
++	// a halt is always logged: it may use one slot over the cap
++	e.Seq = int64(len(l.log))
++	if n := len(l.log); n > 0 {
++		e.Prev = l.log[n-1].Hash
++	}
++	e.seal()
++	l.log = append(l.log, e)
++}
++
++// Admit puts a candidate into P0 shadow. The rule enters with fresh evidence (E = 1) from this moment.
++func (l *Loop) Admit(c Candidate) error {
++	if l.halted {
++		return ErrHalted
++	}
++	if _, ok := l.rules[c.ID()]; ok {
++		return ErrDuplicate
++	}
++	if l.cfg.MaxRules > 0 && len(l.rules) >= l.cfg.MaxRules {
++		return ErrTooMany
++	}
 +	if l.cfg.RiskWeighted {
 +		if _, ok := l.weights[c.ID()]; !ok {
 +			return ErrNoWeight
 +		}
 +	}
- 	r := &ruleState{c: c, id: c.ID(), hash: c.Hash(), fam: c.Family(), reach: c.Reach(), seen: map[uint64]struct{}{}}
- 	for k := P1; k < numTiers; k++ {
- 		r.up[k] = NewEProc(l.cfg.Eps[k])
-@@ -220,6 +240,10 @@ func (l *Loop) Observe(u Unit, auth []byte, window int64) error {
- 		}
- 		l.apply(p.r, u.Family, p.hit, key, window)
- 	}
++	r := &ruleState{c: c, id: c.ID(), hash: c.Hash(), fam: c.Family(), reach: c.Reach(), seen: map[uint64]struct{}{}}
++	for k := P1; k < numTiers; k++ {
++		r.up[k] = NewEProc(l.cfg.Eps[k])
++	}
++	if _, err := l.reg.Commit("admit:"+r.id, func(t map[string]Tier, h map[string]string) { t[r.id], h[r.id] = P0, r.hash }); err != nil {
++		l.halt("version-cap")
++		return err
++	}
++	if !l.append(Event{Kind: EvAdmit, Rule: r.id, RuleHash: r.hash, Version: l.reg.Current().Hash}) {
++		return ErrHalted
++	}
++	l.rules[r.id] = r
++	l.entered[P0]++
++	return nil
++}
++
++// TierOf returns the current tier of a rule (P0 if unknown).
++func (l *Loop) TierOf(id string) Tier {
++	if r := l.rules[id]; r != nil {
++		return r.tier
++	}
++	return P0
++}
++
++func digest(b []byte) [32]byte { return sha256.Sum256(b) }
++
++// digestUnit covers every window of a unit (the authoritative-digest guard, K-L3).
++func digestUnit(u Unit) [32]byte {
++	h := sha256.New()
++	h.Write(u.Window)
++	for _, w := range u.Windows {
++		var n [8]byte
++		binary.BigEndian.PutUint64(n[:], uint64(len(w)))
++		h.Write(n[:])
++		h.Write(w)
++	}
++	var out [32]byte
++	copy(out[:], h.Sum(nil))
++	return out
++}
++
++type pending struct {
++	r   *ruleState
++	hit bool
++	key uint64
++}
++
++// Observe runs every live candidate on the unit on the shadow channel and folds the outcomes into the evidence.
++// auth is the authoritative output for this unit as the engine produced it: Observe only reads it, and compares
++// its digest before and after the candidates ran. A difference (or a change of the unit window) halts the loop
++// and rolls the rule set back (K-L3); no evidence from that unit is used. window is a caller-supplied label for
++// the traffic period, recorded in the log.
++func (l *Loop) Observe(u Unit, auth []byte, window int64) error {
++	if l.halted {
++		return ErrHalted
++	}
++	authBefore, winBefore := digest(auth), digestUnit(u)
++	var out []pending
++	for _, id := range l.sortedIDs() {
++		r := l.rules[id]
++		if r.retired || r.disabled {
++			continue
++		}
++		if r.c.Hash() != r.hash {
++			l.rollbackRule(r, "hash-mismatch")
++			r.disabled = true
++			continue
++		}
++		key := u.ID
++		app, isApp := r.c.(Applier)
++		if isApp {
++			k, ok := app.Applies(u)
++			if !ok {
++				continue // not a unit for this rule (stratum, reach)
++			}
++			key = k
++		}
++		wins := u.Windows
++		if len(wins) == 0 {
++			wins = [][]byte{u.Window}
++		}
++		fire, bust, eval := false, "", false
++		for _, win := range wins {
++			if !isApp && len(win) < r.reach {
++				continue // not a message for this rule: it does not reach the rule's offset
++			}
++			eval = true
++			w := append([]byte(nil), win...) // the candidate gets a private copy
++			f, work, b := l.evalGuarded(r, w)
++			if b != "" {
++				bust = b // a bust eval's work is not charged to the loop total (unchanged from v3)
++				break
++			}
++			l.work += work
++			fire = fire || f
++		}
++		if bust != "" {
++			l.rollbackRule(r, bust)
++			r.disabled = true
++			continue
++		}
++		if !eval {
++			continue
++		}
++		out = append(out, pending{r: r, hit: fire, key: unitKey(key)})
++	}
++	if l.work > l.cfg.MaxTotalWork {
++		l.halt("budget-total-work")
++		return ErrHalted
++	}
++	if digest(auth) != authBefore || digestUnit(u) != winBefore {
++		l.halt("authoritative-output-changed")
++		_, _ = l.reg.Rollback("authoritative-output-changed", "")
++		l.syncTiersFromVersion()
++		return ErrAuthChanged
++	}
++	for _, p := range out {
++		if l.halted {
++			return ErrHalted
++		}
++		l.apply(p.r, u.Family, p.hit, p.key, window)
++	}
 +	l.decideTouched()
 +	if len(out) > 0 {
 +		l.append(Event{Kind: EvUnitEnd, Window: window})
 +	}
- 	if l.cfg.MaxMemory > 0 && l.MemoryBytes() > l.cfg.MaxMemory {
- 		l.halt("memory")
- 		return ErrHalted
-@@ -271,6 +295,7 @@ func (l *Loop) apply(r *ruleState, family string, fire bool, key uint64, window
- 		r.excl++ // unlabelled and silent: not evidence (it may be a target unit)
- 		return
- 	}
++	if l.cfg.MaxMemory > 0 && l.MemoryBytes() > l.cfg.MaxMemory {
++		l.halt("memory")
++		return ErrHalted
++	}
++	return nil
++}
++
++func (l *Loop) sortedIDs() []string {
++	ids := make([]string, 0, len(l.rules))
++	for id := range l.rules {
++		ids = append(ids, id)
++	}
++	sort.Strings(ids)
++	return ids
++}
++
++func unitKey(id string) uint64 { h := fnv.New64a(); h.Write([]byte(id)); return h.Sum64() }
++
++// evalGuarded runs the candidate with panic recovery, the per-eval work cap and the wall-clock cap.
++func (l *Loop) evalGuarded(r *ruleState, w []byte) (fire bool, work int64, bust string) {
++	defer func() {
++		if p := recover(); p != nil {
++			fire, work, bust = false, 0, "panic"
++		}
++	}()
++	t0 := l.cfg.Now()
++	fire, work = r.c.Eval(w)
++	if l.cfg.WorkPerEval > 0 && work > l.cfg.WorkPerEval {
++		return false, work, "budget-work"
++	}
++	if l.cfg.MaxEvalTime > 0 && l.cfg.Now().Sub(t0) > l.cfg.MaxEvalTime {
++		return false, work, "budget-time"
++	}
++	return fire, work, ""
++}
++
++// apply folds one observation into a rule's evidence and takes any decision it triggers. It is also what Replay
++// calls, so it depends only on its arguments and the loop state.
++func (l *Loop) apply(r *ruleState, family string, fire bool, key uint64, window int64) {
++	switch {
++	case family != "" && family == r.fam:
++		if fire {
++			r.tp++
++		} else {
++			r.miss++
++		}
++		return
++	case family == "" && !fire:
++		r.excl++ // unlabelled and silent: not evidence (it may be a target unit)
++		return
++	}
 +	l.nObs++
- 	hit := fire // labelled non-target that fires, or unlabelled that fires (conservative: counts as a hit)
- 	if _, dup := r.seen[key]; dup {
- 		r.dup++
-@@ -301,24 +326,38 @@ func (l *Loop) apply(r *ruleState, family string, fire bool, key uint64, window
- 		r.perm++
- 	}
- 	if r.tier > P0 {
--		if l.cfg.MonitorFloor && r.mon.LogE < 0 {
--			r.mon.LogE = 0
--		}
--		r.mon.Update(hit)
--		l.checkDemotion(r)
++	hit := fire // labelled non-target that fires, or unlabelled that fires (conservative: counts as a hit)
++	if _, dup := r.seen[key]; dup {
++		r.dup++
++		return
++	}
++	if l.cfg.MaxSeenPerRule > 0 && len(r.seen) >= l.cfg.MaxSeenPerRule {
++		r.seenFull = true
++		if !hit {
++			return // cannot tell whether this non-hit is a repeat: ignoring it is the conservative choice
++		}
++	} else {
++		r.seen[key] = struct{}{}
++		l.seenKeys++
++	}
++	out := OutNonHit
++	if hit {
++		out = OutHit
++	}
++	if l.cfg.MaxLogEvents > 0 && len(l.log)+4 > l.cfg.MaxLogEvents {
++		l.halt("log-full")
++		return
++	}
++	l.append(Event{Kind: EvObs, Rule: r.id, RuleHash: r.hash, Window: window, UnitKey: key, Outcome: out, Units: r.up[P1].Units + 1})
++	for k := P1; k < numTiers; k++ {
++		r.up[k].Update(hit)
++	}
++	if hit {
++		r.perm++
++	}
++	if r.tier > P0 {
 +		l.updateMonitor(r, hit)
- 	}
--	if r.tier < P3 && !r.retired && !l.halted {
--		l.checkPromotion(r)
++	}
 +	l.touched = append(l.touched, r)
 +}
 +
@@ -2265,110 +1632,216 @@ index 6f9240c..edadc7d 100644
 +		if r.tier < P3 && !r.retired && !l.halted {
 +			l.checkPromotion(r)
 +		}
- 	}
- }
- 
- func (l *Loop) checkDemotion(r *ruleState) {
--	e := r.mon.E()
++	}
++}
++
++func (l *Loop) checkDemotion(r *ruleState) {
 +	e, h1, h2 := l.monitorValue(r)
- 	var to Tier
- 	switch {
--	case e >= l.cfg.MonitorToP0:
++	var to Tier
++	switch {
 +	case e >= h2:
- 		to = P0
--	case e >= l.cfg.MonitorDemote:
++		to = P0
 +	case e >= h1:
- 		to = r.tier - 1
- 	default:
- 		return
-@@ -328,7 +367,7 @@ func (l *Loop) checkDemotion(r *ruleState) {
- 		l.halt("version-cap")
- 		return
- 	}
--	l.append(Event{Kind: EvDemote, Rule: r.id, RuleHash: r.hash, From: from, To: to, LogE: r.mon.LogE, Units: r.mon.Units, Hits: r.mon.Hits, Reason: "monitor", Version: l.reg.Current().Hash})
++		to = r.tier - 1
++	default:
++		return
++	}
++	from := r.tier
++	if _, err := l.reg.Commit("demote:"+r.id, func(t map[string]Tier, h map[string]string) { t[r.id] = to }); err != nil {
++		l.halt("version-cap")
++		return
++	}
 +	l.append(Event{Kind: EvDemote, Rule: r.id, RuleHash: r.hash, From: from, To: to, LogE: math.Log(math.Max(e, 1e-300)), Units: r.mon.Units, Hits: r.mon.Hits, Reason: "monitor", Version: l.reg.Current().Hash})
- 	r.tier = to
- 	r.demoted++
- 	l.entered[to]++ // a re-entering rule is a new pool member of that tier (spec 12.2 a): the e-BH family grows
-@@ -339,7 +378,7 @@ func (l *Loop) checkDemotion(r *ruleState) {
- 		r.up[k].Reset()
- 	}
- 	if to > P0 {
--		r.mon = NewMonitor(l.cfg.Eps[to])
++	r.tier = to
++	r.demoted++
++	l.entered[to]++ // a re-entering rule is a new pool member of that tier (spec 12.2 a): the e-BH family grows
++	// re-entry: evidence restarts at E = 1, old hits stay in r.perm, and the next promotion needs at least twice
++	// the original t0 of the tier being re-attempted
++	r.minFresh = 2 * T0(l.cfg.Eps[to+1], l.cfg.Alpha/math.Max(1, float64(l.entered[to])))
++	for k := P1; k < numTiers; k++ {
++		r.up[k].Reset()
++	}
++	if to > P0 {
 +		l.setMonitor(r, to)
- 	}
- 	if r.demoted >= 2 {
- 		r.retired, r.tier = true, P0
-@@ -359,9 +398,12 @@ func (l *Loop) checkPromotion(r *ruleState) {
- 	var es []float64
- 	for _, id := range l.sortedIDs() {
- 		q := l.rules[id]
--		if q.tier == r.tier && !q.retired && !q.disabled {
++	}
++	if r.demoted >= 2 {
++		r.retired, r.tier = true, P0
++		_, _ = l.reg.Commit("retire:"+r.id, func(t map[string]Tier, h map[string]string) { t[r.id] = P0 })
++		l.append(Event{Kind: EvRetire, Rule: r.id, RuleHash: r.hash, From: to, To: P0, Hits: r.perm, Reason: "demoted-twice", Version: l.reg.Current().Hash})
++	}
++}
++
++// checkPromotion applies e-BH over the rules in the same tier as r, testing promotion into the next tier. The
++// family size is the number of rules that ever entered the tier (monotone, so adding rules only tightens it).
++func (l *Loop) checkPromotion(r *ruleState) {
++	next := r.tier + 1
++	if r.up[next].Units < r.minFresh {
++		return
++	}
++	var pool []*ruleState
++	var es []float64
++	for _, id := range l.sortedIDs() {
++		q := l.rules[id]
 +		if q.tier >= r.tier && !q.retired && !q.disabled { // the union of rules already promoted counts too (spec 12.2)
- 			pool = append(pool, q)
- 			e := q.up[next].E()
++			pool = append(pool, q)
++			e := q.up[next].E()
 +			if l.cfg.RiskWeighted {
 +				e = weighted(e, l.weights[q.id])
 +			}
- 			if q.up[next].Units < q.minFresh {
- 				e = 0 // a rule inside its re-entry window cannot be rejected
- 			}
-@@ -372,6 +414,9 @@ func (l *Loop) checkPromotion(r *ruleState) {
- 	if m < len(pool) {
- 		m = len(pool)
- 	}
++			if q.up[next].Units < q.minFresh {
++				e = 0 // a rule inside its re-entry window cannot be rejected
++			}
++			es = append(es, e)
++		}
++	}
++	m := l.entered[r.tier]
++	if m < len(pool) {
++		m = len(pool)
++	}
 +	if l.cfg.RiskWeighted && m < len(l.weights) {
 +		m = len(l.weights) // the weights are over the fixed pool
 +	}
- 	rej := EBH(es, m, l.cfg.Alpha)
- 	for _, i := range rej {
- 		if pool[i] != r {
-@@ -382,10 +427,10 @@ func (l *Loop) checkPromotion(r *ruleState) {
- 			return
- 		}
- 		l.append(Event{Kind: EvPromote, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, LogE: r.up[next].LogE, Units: r.up[next].Units, Hits: r.up[next].Hits, Version: l.reg.Current().Hash,
--			K: len(rej), M: m, Thresh: float64(m) / (l.cfg.Alpha * float64(len(rej))), Label: FDRLabel(l.cfg.Alpha)})
++	rej := EBH(es, m, l.cfg.Alpha)
++	for _, i := range rej {
++		if pool[i] != r {
++			continue
++		}
++		if _, err := l.reg.Commit("promote:"+r.id, func(t map[string]Tier, h map[string]string) { t[r.id] = next }); err != nil {
++			l.halt("version-cap")
++			return
++		}
++		l.append(Event{Kind: EvPromote, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, LogE: r.up[next].LogE, Units: r.up[next].Units, Hits: r.up[next].Hits, Version: l.reg.Current().Hash,
 +			K: len(rej), M: m, Thresh: float64(m) / (l.cfg.Alpha * float64(len(rej))), Label: FDRLabel(l.cfg.Alpha), Weight: l.weightOf(r.id)})
- 		r.tier = next
- 		r.minFresh = 0
--		r.mon = NewMonitor(l.cfg.Eps[next])
++		r.tier = next
++		r.minFresh = 0
 +		l.setMonitor(r, next)
- 		l.entered[next]++
- 		return
- 	}
-@@ -419,7 +464,7 @@ func (l *Loop) syncTiersFromVersion() {
- 		if t, ok := v.Tiers[id]; ok && t != r.tier {
- 			r.tier = t
- 			if t > P0 {
--				r.mon = NewMonitor(l.cfg.Eps[t])
++		l.entered[next]++
++		return
++	}
++}
++
++// rollbackRule is the immediate rollback of spec section 4 for one rule: the rule set returns to the previous
++// version content (rule at P0), no human needed. The rule is returned to P0.
++func (l *Loop) rollbackRule(r *ruleState, why string) {
++	from := r.tier
++	if _, err := l.reg.Rollback(why, r.id); err != nil {
++		l.halt("version-cap")
++		return
++	}
++	l.syncTiersFromVersion()
++	r.tier = P0
++	l.append(Event{Kind: EvRollback, Rule: r.id, RuleHash: r.hash, From: from, To: P0, Reason: why, Version: l.reg.Current().Hash})
++}
++
++// ContractViolation is the entry point for a failed contract check (track 3): the loop halts and the rule set
++// rolls back to the previous version.
++func (l *Loop) ContractViolation(why string) {
++	l.halt("contract-violation:" + why)
++	_, _ = l.reg.Rollback("contract-violation:"+why, "")
++	l.syncTiersFromVersion()
++}
++
++// syncTiersFromVersion makes the per-rule tiers equal the published version (tiers only; evidence is kept).
++func (l *Loop) syncTiersFromVersion() {
++	v := l.reg.Current()
++	for id, r := range l.rules {
++		if t, ok := v.Tiers[id]; ok && t != r.tier {
++			r.tier = t
++			if t > P0 {
 +				l.setMonitor(r, t)
- 			}
- 		}
- 	}
-@@ -473,6 +518,10 @@ func Replay(cfg Config, cands []Candidate, evs []Event) error {
- 			if err := l.Admit(c); err != nil {
- 				return err
- 			}
++			}
++		}
++	}
++}
++
++// RuleInfo is a read-only view of a rule's state.
++type RuleInfo struct {
++	ID                string
++	Tier              Tier
++	Units, Hits, Perm int64
++	LogE              [numTiers]float64
++	TP, Miss          int64
++	Demotions         int
++	Retired, Disabled bool
++	SeenFull          bool
++	Label             string // FDR set-level label; shown with every tier above P0
++}
++
++func (l *Loop) Rule(id string) (RuleInfo, bool) {
++	r := l.rules[id]
++	if r == nil {
++		return RuleInfo{}, false
++	}
++	ri := RuleInfo{Label: FDRLabel(l.cfg.Alpha), ID: id, Tier: r.tier, Units: r.up[P1].Units, Hits: r.up[P1].Hits, Perm: r.perm, TP: r.tp, Miss: r.miss, Demotions: r.demoted, Retired: r.retired, Disabled: r.disabled, SeenFull: r.seenFull}
++	for k := P1; k < numTiers; k++ {
++		ri.LogE[k] = r.up[k].LogE
++	}
++	return ri, true
++}
++
++// Replay recomputes every decision from the logged observations alone and reports the first difference. cands
++// must be the same rules (same ids and hashes) the live run admitted. Evaluation is not repeated: the logged
++// outcomes are fed in directly.
++func Replay(cfg Config, cands []Candidate, evs []Event) error {
++	if err := VerifyLog(evs); err != nil {
++		return err
++	}
++	byID := map[string]Candidate{}
++	for _, c := range cands {
++		byID[c.ID()] = c
++	}
++	l := NewLoop(cfg)
++	for i := range evs {
++		e := &evs[i]
++		switch e.Kind {
++		case EvAdmit:
++			c := byID[e.Rule]
++			if c == nil || c.Hash() != e.RuleHash {
++				return errReplay(e, "unknown rule or hash")
++			}
++			if err := l.Admit(c); err != nil {
++				return err
++			}
 +		case EvWeights:
 +			if err := l.SetWeights(cfg.Weights); err != nil || l.WeightsHash() != e.Reason {
 +				return errReplay(e, "weights differ from the logged hash")
 +			}
- 		case EvObs:
- 			r := l.rules[e.Rule]
- 			if r == nil {
-@@ -488,6 +537,8 @@ func Replay(cfg Config, cands []Candidate, evs []Event) error {
- 				l.rollbackRule(r, e.Reason)
- 				r.disabled = true
- 			}
++		case EvObs:
++			r := l.rules[e.Rule]
++			if r == nil {
++				return errReplay(e, "unknown rule")
++			}
++			before := len(l.log)
++			l.apply(r, "\x00replay", e.Outcome == OutHit, e.UnitKey, e.Window) // a family no rule claims: pure non-target
++			if len(l.log) <= before {
++				return errReplay(e, "observation produced no log entry")
++			}
++		case EvRollback: // external event (budget, hash, contract): an input, not a recomputable decision
++			if r := l.rules[e.Rule]; r != nil {
++				l.rollbackRule(r, e.Reason)
++				r.disabled = true
++			}
 +		case EvUnitEnd:
 +			l.decideTouched()
- 		case EvHalt:
- 			l.halt(e.Reason)
- 		}
-@@ -507,3 +558,93 @@ func (l *Loop) Readout(id string) string {
- 	}
- 	return r.tier.String() + " (" + FDRLabel(l.cfg.Alpha) + ")"
- }
++		case EvHalt:
++			l.halt(e.Reason)
++		}
++	}
++	return compareDecisions(evs, l.log)
++}
++
++// Readout is the text shown for a rule's tier. Every tier above P0 carries the FDR label: the tier comes from e-BH
++// over a set of rules, so it is a set-level claim, not a per-rule false-positive guarantee.
++func (l *Loop) Readout(id string) string {
++	r := l.rules[id]
++	if r == nil {
++		return "unknown"
++	}
++	if r.tier == P0 {
++		return "P0 (shadow, no claim)"
++	}
++	return r.tier.String() + " (" + FDRLabel(l.cfg.Alpha) + ")"
++}
 +
 +var mixAlts = [3]float64{2, 4, 8}
 +
@@ -2459,6 +1932,163 @@ index 6f9240c..edadc7d 100644
 +	}
 +	return 1
 +}
--- 
-2.43.0
-
+diff --git a/go/internal/exp/l1/registry.go b/go/internal/exp/l1/registry.go
+new file mode 100644
+index 0000000..fd4e96c
+--- /dev/null
++++ b/go/internal/exp/l1/registry.go
+@@ -0,0 +1,154 @@
++package l1
++
++import (
++	"crypto/sha256"
++	"encoding/hex"
++	"fmt"
++	"sort"
++	"strings"
++	"sync"
++	"sync/atomic"
++)
++
++// Tier is an advisory tier (spec section 3). There is no authoritative tier: P4 is not representable.
++type Tier uint8
++
++const (
++	P0 Tier = iota // shadow, collect only
++	P1             // advisory-low
++	P2             // advisory
++	P3             // advisory-high
++	numTiers
++)
++
++func (t Tier) String() string { return [...]string{"P0", "P1", "P2", "P3"}[t] }
++
++// Version is an immutable snapshot of the rule set: which rule (by content hash) sits in which tier. Each
++// version is chained to its parent by hash, so a rule set can be named, verified and rolled back by content.
++type Version struct {
++	Seq    int64
++	Parent string
++	Hash   string
++	Tiers  map[string]Tier   // rule id -> tier
++	Hashes map[string]string // rule id -> rule content hash
++	Cause  string
++}
++
++func versionHash(parent string, tiers map[string]Tier, hashes map[string]string, cause string) string {
++	ids := make([]string, 0, len(tiers))
++	for id := range tiers {
++		ids = append(ids, id)
++	}
++	sort.Strings(ids)
++	var b strings.Builder
++	b.WriteString(parent)
++	b.WriteString("|" + cause)
++	for _, id := range ids {
++		fmt.Fprintf(&b, "|%s:%s:%d", id, hashes[id], tiers[id])
++	}
++	s := sha256.Sum256([]byte(b.String()))
++	return hex.EncodeToString(s[:])
++}
++
++// Registry holds the chain of versions. Readers call Current without locking and always see a complete
++// version; writers swap the pointer atomically. Versions are never modified after they are published.
++type Registry struct {
++	cur     atomic.Pointer[Version]
++	mu      sync.Mutex
++	history []*Version
++	max     int
++}
++
++func NewRegistry(maxVersions int) *Registry {
++	r := &Registry{max: maxVersions}
++	g := &Version{Seq: 0, Tiers: map[string]Tier{}, Hashes: map[string]string{}, Cause: "genesis"}
++	g.Hash = versionHash("", g.Tiers, g.Hashes, g.Cause)
++	r.history = []*Version{g}
++	r.cur.Store(g)
++	return r
++}
++
++// Current returns the published version (lock-free).
++func (r *Registry) Current() *Version { return r.cur.Load() }
++
++// Len returns the number of versions kept.
++func (r *Registry) Len() int { r.mu.Lock(); defer r.mu.Unlock(); return len(r.history) }
++
++// Commit publishes a new version derived from the current one by apply, which edits copies of the tier and hash
++// maps. It fails (publishing nothing) when the version cap is reached.
++func (r *Registry) Commit(cause string, apply func(tiers map[string]Tier, hashes map[string]string)) (*Version, error) {
++	r.mu.Lock()
++	defer r.mu.Unlock()
++	if r.max > 0 && len(r.history) >= r.max {
++		return nil, ErrVersionCap
++	}
++	p := r.cur.Load()
++	t := make(map[string]Tier, len(p.Tiers))
++	h := make(map[string]string, len(p.Hashes))
++	for k, v := range p.Tiers {
++		t[k] = v
++	}
++	for k, v := range p.Hashes {
++		h[k] = v
++	}
++	apply(t, h)
++	v := &Version{Seq: p.Seq + 1, Parent: p.Hash, Tiers: t, Hashes: h, Cause: cause}
++	v.Hash = versionHash(v.Parent, t, h, cause)
++	r.history = append(r.history, v)
++	r.cur.Store(v)
++	return v, nil
++}
++
++// Rollback publishes a new version whose content equals the previous version (the parent of the current one),
++// except that rule (when non-empty and present) is forced to P0. The chain is append-only: a rollback is itself a
++// version, so the hash chain records it. The swap is one atomic pointer store.
++func (r *Registry) Rollback(cause, rule string) (*Version, error) {
++	r.mu.Lock()
++	defer r.mu.Unlock()
++	if r.max > 0 && len(r.history) >= r.max {
++		return nil, ErrVersionCap
++	}
++	cur := r.cur.Load()
++	prev := r.history[0]
++	for _, v := range r.history {
++		if v.Hash == cur.Parent {
++			prev = v
++		}
++	}
++	t := make(map[string]Tier, len(prev.Tiers))
++	h := make(map[string]string, len(prev.Hashes))
++	for k, v := range prev.Tiers {
++		t[k] = v
++	}
++	for k, v := range prev.Hashes {
++		h[k] = v
++	}
++	// a rule admitted after prev stays known, at P0
++	for k, v := range cur.Hashes {
++		if _, ok := h[k]; !ok {
++			h[k], t[k] = v, P0
++		}
++	}
++	if _, ok := t[rule]; ok {
++		t[rule] = P0
++	}
++	v := &Version{Seq: cur.Seq + 1, Parent: cur.Hash, Tiers: t, Hashes: h, Cause: "rollback:" + cause}
++	v.Hash = versionHash(v.Parent, t, h, v.Cause)
++	r.history = append(r.history, v)
++	r.cur.Store(v)
++	return v, nil
++}
++
++// VerifyChain recomputes every hash and parent link from genesis.
++func (r *Registry) VerifyChain() error {
++	r.mu.Lock()
++	defer r.mu.Unlock()
++	prev := ""
++	for i, v := range r.history {
++		if v.Seq != int64(i) || v.Parent != prev || v.Hash != versionHash(v.Parent, v.Tiers, v.Hashes, v.Cause) {
++			return fmt.Errorf("version chain broken at seq %d", i)
++		}
++		prev = v.Hash
++	}
++	return nil
++}
