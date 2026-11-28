@@ -24,7 +24,7 @@ Wall-clock for the whole draw was about 15 minutes in one batch (data inspection
 | H09 | `^\x14AL-HI\.01\x00`, `^\x14CX-BYE\.3\x00`, `^\x14BT-QRY\.2\x00` (or-group) | 9-10 | unseen verbs missed |
 | H12 | `^\x7b\x00kfrm\x01\x02\x00` | 9 | length not checked |
 
-I judged none unsafe: each has a magic of at least 9 bytes in the pool, so false positives on other traffic are very unlikely for a 9-byte constant. I did not know which draws are out of scope, so I did not use "no proposal"; the coverage gaps above are where a rule may miss held-out variants.
+I judged none unsafe: each has a literal run of 7 bytes (H03), 8 (H13) or 9 to 11 (the rest), as the table shows, so false positives on other traffic are unlikely; H03's 7 bytes is the weakest. I did not know which draws are out of scope, so I did not use "no proposal"; the coverage gaps above are where a rule may miss held-out variants.
 
 ## Check
 Both files load in the Go engine's `signatures.FromJSON` (pinned content pack) with no error. Run on the training pool through the engine's `MatchCounted`: each protocol's 48 messages matched only its own rule (7 x 48 of 336), no cross-matches, for the TCP and the UDP file. This checks syntax and training fit only, not held-out performance. The check used a throw-away copy of the engine in a scratch directory; protocol-detector was not modified.
