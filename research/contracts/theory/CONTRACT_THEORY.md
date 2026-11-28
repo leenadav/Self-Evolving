@@ -108,25 +108,29 @@ restrictions, do not remove them", now stated as a contract.
 `p <= 1e-9` at 95% needs about `3.0e9` clean draws from `Q`. That is why contracts on rare events need a stated `Q` and a budget, and why an unreachable
 `n` makes a claim *inconclusive*, not true.
 
-**Proposition 5.1 (leakage bound by transcript length) [T].** Let the proposing agent interact with the held-out set `H` (`|H| = n`)
-only through `T` gate queries, each answered with one bit (pass/fail), and let each candidate be a function of the training data and of earlier
-answers. Then at most `2^T` distinct candidates can ever be submitted. A union bound over them gives, for a candidate that passes with zero
-observed failures, `Pr[true failure rate >= p] <= 2^T (1-p)^n <= 2^T e^{-pn}`, hence with probability `>= 1-delta`:
+**Proposition 5.1 (leakage bound by transcript length, corrected in round 3) [T].** Let the proposing agent interact with the held-out set `H` (`|H| = n`)
+only through `T` gate queries, each answered with one bit, and let each candidate be a function of the training data, the proposer's own randomness and the earlier answers.
 
-`p <= (T ln 2 + ln(1/delta)) / n`.
+- **(a) Stop-at-first-accept gate (the gate's normal use).** The certificate attaches to the first candidate accepted. Every earlier answer was *reject*, so
+  conditional on the proposer's randomness the candidate sequence is fixed in advance: at most `T` distinct candidates can be certified. A union bound gives, for an
+  accepted candidate with zero observed failures, `Pr[true failure rate >= p] <= T (1-p)^n <= T e^{-pn}`, hence with probability `>= 1-delta`:
+  `p <= (ln T + ln(1/delta)) / n`. This is the same as testing each query at `delta/T` (per-query Bonferroni indexing).
+- **(b) Feedback on every candidate, accepted or not, with a later candidate chosen using those bits** (for example a screening set whose pass/fail the proposer sees repeatedly,
+  then certification on the same set). The transcript is up to `T` bits, so up to `2^T` candidates: `p <= (T ln 2 + ln(1/delta)) / n`. This is the worst case, and it is the case to avoid by design.
 
-Worked arithmetic (an illustration of the inequality, not a measurement): `n = 1e5`, `T = 100`, `delta = 0.05` gives
-`(69.3 + 3.0)/1e5 = 7.2e-4`, against `3.0e-5` for a single non-adaptive test: a factor of 24. The *feedback bandwidth* of the gate is therefore a
-security parameter. Fine-grained feedback (a score, a count, the failing example) has more than one bit per query and the bound degrades
-accordingly; revealing a failing example can reduce the effective search space to near zero. The standard remedies (reusable holdout via noise,
-Dwork et al. 2015; description-length arguments in the same paper; the Ladder mechanism, Blum and Hardt 2015) trade accuracy for budget. A fresh held-out
-pool per accepted generation is the cleanest and the most expensive. **[T]** (union bound) **[M]** (the candidate-count argument assumes the proposer cannot observe `H` by any other channel; this is the isolation assumption A-C-04).
+Worked arithmetic (an illustration, not a measurement): `n = 1e5`, `T = 100`, `delta = 0.05`. Case (a): `(4.6 + 3.0)/1e5 = 7.6e-5` against `3.0e-5` for one non-adaptive test, a factor of **2.54**.
+Case (b): `7.2e-4`, a factor of 24. **Round 2 of this document stated 24 as the headline; that was the case (b) bound applied where case (a) holds, and it was wrong for the intended gate.** The Falsifier's
+per-query indexing (review item X2) is the correct figure for case (a). The *design lesson* is stronger than the number: the gate must be stop-at-first-accept with a one-bit answer, and any additional feedback
+(a score, a count, the failing example, a pass on a screening set) moves it towards case (b) or beyond: revealing a failing example can reduce the effective search space to near zero. The standard remedies (reusable holdout via noise,
+Dwork et al. 2015; the Ladder mechanism, Blum and Hardt 2015) trade accuracy for budget. A fresh held-out pool per accepted generation is the cleanest and the most expensive.
+**[T]** (union bound) **[M]** (the candidate-count argument assumes the proposer cannot observe `H` by any other channel; this is the isolation assumption A-C-04, and that every answer is exactly one bit and independent of anything but accept/reject).
 
-**Proposition 5.2 (error spending across generations) [T].** If generation `t` is accepted at level `delta_t` with
-`sum_t delta_t <= delta`, the probability that any accepted generation violates its statistical contract is at most `delta`. A summable schedule
-such as `delta_t = delta / (t (t+1))` pays a price: at `t = 10`, `delta = 0.05`, the zero-event sample needed is `ln(110/0.05)/ln(20) = 2.57` times that of a
-single test. (Alpha-investing, Foster and Stine 2008, and "Learn then Test", Angelopoulos et al. 2021, are the multiple-testing
-frameworks to evaluate; fixed-sequence testing is a cheaper option when the order of candidates is pre-registered.)
+**Proposition 5.2 (error spending) [T].** Index the spending by *query*: with a budget of `T_max` queries on a hidden set and family-wise level `delta`, test query `q` at `delta_q = delta / T_max`
+(this is case (a) above). The zero-event sample needed is `ln(T_max/delta)/ln(1/delta)` times that of a single test: **2.54 for `T_max = 100`, `delta = 0.05`**. If the same hidden set is reused over several accepted
+generations the query count adds up (`T_max` is the total), and the factor grows as `ln(T_total/delta)/ln(1/delta)`; a fresh set per generation keeps it at 2.54 per set. Round 2 indexed by generation
+(`delta_t = delta/(t(t+1))`, 2.57 at `t = 10`); the two numbers are close but the per-query form is the one that matches the gate's actual accounting and is adopted. (Alpha-investing, Foster and Stine 2008, and
+"Learn then Test", Angelopoulos et al. 2021, are the multiple-testing frameworks to evaluate; fixed-sequence testing is cheaper when the order of candidates is pre-registered.)
+
 
 **Statistical contracts are claims about `Q`.** A bound on `Q` says nothing about traffic outside the support of `Q`. Every E-class contract
 must name `Q` (generator, source families, implementations, sessions), the stratification, the sample size and the held-out status. Under covariate shift

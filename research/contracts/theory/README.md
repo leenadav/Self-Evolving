@@ -20,7 +20,7 @@ I did not read `research/falsification/` or `research/contracts/falsification/`.
 1. Contracts defined over the observable projection survive any internal architecture change; they do not survive a change to the projection or to the executor, which are specification changes (Tier 0).
 2. A gate that compares each change to its predecessor lets accepted drift accumulate to `K*eps`; every preservation contract must reference a pinned anchor (Prop. 3.2, 6.3).
 3. A gate constrains a proposer only through inputs the proposer cannot write; an amendment record alone cannot protect an invariant against an agent that can write the record (Prop. 6.1). Culvert's design is explicit that it does not try to.
-4. The feedback bandwidth of the gate is a security parameter: with `T` one-bit queries, a certified zero-failure bound inflates from `ln(1/delta)/n` to `(T ln 2 + ln(1/delta))/n` (a factor of 24 at `T = 100`, `n = 1e5`, `delta = 0.05`, worked arithmetic).
+4. The feedback bandwidth of the gate is a security parameter: for a stop-at-first-accept gate with one-bit answers, `T` queries inflate a certified zero-failure bound from `ln(1/delta)/n` to `(ln T + ln(1/delta))/n` (a factor of 2.54 at `T = 100`, `delta = 0.05`, worked arithmetic); any extra feedback moves it towards `(T ln 2 + ln(1/delta))/n` (a factor of 24). Round 2 stated 24 for the intended gate; that was an error, corrected in round 3 (Prop. 5.1).
 5. The repository already holds three of the needed mechanisms (lock-and-retire requirements, typed schema compatibility, frozen-anchor parity). The first question for the Engineer is whether importing anything from Culvert is necessary at all.
 
 ## Not established
