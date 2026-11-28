@@ -12,3 +12,7 @@
 | Q-08 | Landing format: signature JSON only (thin, reachable ∩ expressible) or a richer engine-lane change (route text/malformed outcomes into signatures; shorter literal run for raw contexts)? | Sonnet 1 | PI / Lee |
 | Q-09 | Is a loopback test bed of real client/server software an acceptable independent corpus, and who authorises it? | Sonnet 3 | Lee |
 | Q-10 | Stale doc-comment `inspector.go:637` says signatures are not ported; code does port them. Engine-lane cleanup. | Sonnet 1 | engine lane |
+| Q-11 | Pinned commit SHA and tree hash of the isolated clone (record in DECISION_LOG before any variant run). | Sonnet 1 | Sonnet 3 |
+| Q-12 | Spec-derived structural descriptions per target protocol (oracle rules) and the real-protocol sample frame/seed hash. | Sonnet 1 | Sonnet 2 |
+| Q-13 | Can a person (Lee or named reviewer) run B-HUM on ≥ 5 protocols? Otherwise B-AGENT, labelled. | Falsifier | Lee |
+| Q-14 | Which null corpora (position-specific marginals, bigrams) may be used to fit the robust null without capturing external traffic? Known-family loopback traffic is the proposed source. | Sonnet 1 | Lee / Sonnet 3 |

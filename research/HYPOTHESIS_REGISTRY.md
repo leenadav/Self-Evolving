@@ -21,3 +21,5 @@ Updated after Phase B (falsifier challenge C-01..C-14). No hypothesis has experi
 | H-T-13 | contribution claim withdrawn; open prior-art question | 0.3 | withdrawn / open (C-13) | falsifier owns |
 | H-COV | coverage of reach ∧ expr_spec among a pre-registered real-protocol sample (|T| ≥ 30) ≥ 30 % | 0.2 (stop prior 0.3) | proposed, rev 2 (MVE Stage 0) | G0 decided on the exact upper limit; expr_spec from public specs only |
 | H-B1 | learning value in S_B: lower limit of (M − best baseline) ≥ 0 and point ≥ 5 pp; "no value" only if upper limit < 5 pp; else inconclusive | 0.1 shown | proposed, rev 2 (Stage 2, blocked) | baselines incl. B1o, B2 full form, BM, BH |
+| V1-V18 | Variant predictions (MVE_PROPOSAL §10.4): reach (B), matching (C), combination (D), loss attribution, bits-predict-collisions, cost/memory/latency, isolation, abstention | see §10.4 | pre-registered (not measured) | oracle-rule architecture measurements; synthesis blocked |
+| F1-F10 | Fundamental limits (LIMITATION_CLASSIFICATION §2) | n/a | classification | F1 (bits floor) and F2 (tail of null unvalidatable) are the load-bearing ones |
