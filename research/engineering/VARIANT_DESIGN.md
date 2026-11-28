@@ -147,7 +147,7 @@ confidence limit** of the match probability under that null:
 - `I_marg`: per-position byte marginals for positions 0..63 estimated on corpus S, per transport and direction, with Laplace smoothing and the upper Wilson limit.
 - `I_bigram`: first-order transitions at consecutive positions, same estimation. Overlapping bytes are counted once. A windowed literal pays the union bound over `|W|` positions.
 - `length_rel` and enumerated primitives get their bits only from `I_marg`/`I_bigram` (the empirical background), since almost every length-prefixed message satisfies a length relation.
-Consequence (checked on Stage 0 data): a rule built from seven zero bytes has 56 uniform bits and about 0 robust bits, and is rejected.
+Expected consequence (**not yet computed**; the Stage 0 follow-up only shows that single 7-grams from zero runs hit up to 17 % of negatives): a rule built from seven zero bytes has 56 uniform bits and about 0 robust bits, and is rejected.
 
 ### 5.3 Threshold derived, not assumed (V-7, M2.2)
 `theta(R, ε) = log2( 2 · R / ε )`: `R` rules in the set (each rule can fire), factor 2 for two directions, `ε` the flow-level false-positive target,
