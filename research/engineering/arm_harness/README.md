@@ -52,3 +52,13 @@ None of these markers occurs in the D0 binary or the D0 source, which I checked,
 - **As root:** the arm runs as uid 65534; the harness root is 0700; a must-be-unreadable path that the arm can read refuses the arm.
 
 Result: `arm_harness self-test: ok`, run as root in this container.
+
+## Falsifier's answers (22:46 UTC), and what changed
+
+- **Query cap:** per arm, as built. For cycle 2 the submit cap is **0**, because there is no held-out IKE lineage and S7 cannot run. The self-test now covers cap 0: every submit is refused and checks still work.
+- **S1 to S6 command:** `falsifier_gate check CANDIDATE` (exit 0 means pass). The falsifier delivers it after the P0 first-failure run.
+- **Budgets and task text:** set by the PI, identical across arms.
+- **Placebo hash:** the falsifier produces it after the final K manifest.
+- **Added: egress.** The container's egress must be limited to the model API and the broker socket. The preflight probes every `egress_must_fail` host:port and refuses the arm if one accepts a connection. The probe runs as root, which is enough because the limit applies to the whole container.
+- **Added: container record.** Each run's first log event records the operator-declared `container_image_sha256`, the harness's own sha256 and the os-release sha256. With `require_container_image`, an undeclared digest refuses the arm.
+- **Launch model:** the PI launches each arm from a fresh thread, which acts only as a launcher. The arm itself is the harness's child, running as uid 65534.

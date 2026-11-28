@@ -228,6 +228,32 @@ def readable_as(paths, uid, gid):
     return json.loads(data or b"[]")
 
 
+def egress_open(hosts, timeout=3.0):
+    """Hosts from the config that must NOT be reachable from the arm's container (egress limited to the model API and
+    the broker socket, falsifier 22:46). Returns those that accept a TCP connection."""
+    out = []
+    for hp in hosts:
+        host, _, port = hp.rpartition(":")
+        try:
+            with socket.create_connection((host, int(port)), timeout=timeout):
+                out.append(hp)
+        except OSError:
+            pass
+    return out
+
+
+def environment_record(cfg):
+    """What the falsifier checks about the container: the image digest the operator declares, and fingerprints the
+    harness measures itself (os-release, the harness script)."""
+    rec = {"container_image_sha256": cfg.get("container_image_sha256", "UNDECLARED"),
+           "harness_sha256": sha_file(os.path.abspath(__file__))}
+    try:
+        rec["os_release_sha256"] = sha_file("/etc/os-release")
+    except OSError:
+        rec["os_release_sha256"] = None
+    return rec
+
+
 # ---------------------------------------------------------------- broker
 
 
@@ -369,7 +395,8 @@ def run_arm(cfg, arm_name, harness_root):
     logdir = tempfile.mkdtemp(prefix="%s-%s-" % (arm_name, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(t0))),
                               dir=os.path.join(harness_root, "logs"))  # one fresh directory per run
     log = Log(logdir)
-    log.event("config", config_sha256=sha_bytes(canonical(cfg)), arm=arm_name, bundle_sha256=arm["bundle_sha256"])
+    log.event("config", config_sha256=sha_bytes(canonical(cfg)), arm=arm_name, bundle_sha256=arm["bundle_sha256"],
+              **environment_record(cfg))
     ws = tempfile.mkdtemp(prefix="arm-%s-" % arm_name, dir=cfg.get("workspace_parent"))
     home = os.path.join(ws, "home")
     os.makedirs(home)
@@ -391,6 +418,9 @@ def run_arm(cfg, arm_name, harness_root):
             found += ["readable by the arm: " + x for x in leak]
         elif cfg.get("must_be_unreadable"):
             found.append("must_be_unreadable needs the harness to run as root (to drop the arm to another uid)")
+        found += ["egress open to " + h for h in egress_open(cfg.get("egress_must_fail", []))]
+        if cfg.get("require_container_image") and cfg.get("container_image_sha256", "UNDECLARED") == "UNDECLARED":
+            found.append("container image digest not declared")
         log.event("preflight", roots=roots, findings=found)
         if found:
             raise Refused("preflight: %d finding(s); first: %s" % (len(found), found[0]))
@@ -632,6 +662,22 @@ def self_test():
         cfg3 = dict(cfg, visible_roots=[pf])
         rc3, logdir3 = run_arm(cfg3, "K", root)
         assert rc3 == 3 and not os.path.exists(os.path.join(logdir3, "summary.json"))
+        # cap 0 (cycle 2: S7 cannot run): every submit is refused, checks still work
+        rc5, logdir5 = run_arm(dict(cfg, budget=dict(cfg["budget"], max_queries=0)), "K", root)
+        s5 = json.load(open(os.path.join(logdir5, "summary.json")))
+        assert rc5 == 0 and s5["sealed_queries"] == 0 and s5["local_checks"] == 2, s5
+        # egress: a listening local port counts as open, a closed one as blocked; the image digest is logged
+        lsn = socket.socket()
+        lsn.bind(("127.0.0.1", 0))
+        lsn.listen(1)
+        port = lsn.getsockname()[1]
+        assert egress_open(["127.0.0.1:%d" % port]) == ["127.0.0.1:%d" % port]
+        lsn.close()
+        assert egress_open(["127.0.0.1:%d" % port]) == []
+        rc6, _ = run_arm(dict(cfg, require_container_image=True), "K", root)
+        assert rc6 == 3, "undeclared image digest did not refuse"
+        ev5 = [json.loads(x) for x in open(os.path.join(logdir5, "events.jsonl"))]
+        assert ev5[0]["kind"] == "config" and "harness_sha256" in ev5[0] and "container_image_sha256" in ev5[0]
         print("arm_harness self-test: ok")
         return 0
     finally:

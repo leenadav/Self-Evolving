@@ -1,33 +1,108 @@
 {
- "_note": "Example only. The falsifier freezes the real values (budgets, commands, task text) before any arm runs. Paths are inside the arm's fresh container.",
+ "_note": "Example only. The falsifier freezes the real values (budgets, commands, task text) before any arm runs. Paths are inside the arm's fresh container. Cycle 2: max_queries 0 (no held-out lineage, S7 cannot run; falsifier 22:46). Egress must be limited to the model API and the broker socket.",
  "arms": [
-  {"name": "K", "bundle_dir": "/harness/bundles/k_bundle_cycle1", "bundle_sha256": "543934a63ab6157b8e658fb93e02b90cc5e0972cad4883756333b8cd44386895"},
-  {"name": "P", "bundle_dir": "/harness/bundles/placebo", "bundle_sha256": "FALSIFIER-SUPPLIES"},
-  {"name": "0", "bundle_dir": null, "bundle_sha256": "none"}
+  {
+   "name": "K",
+   "bundle_dir": "/harness/bundles/k_bundle_cycle1",
+   "bundle_sha256": "543934a63ab6157b8e658fb93e02b90cc5e0972cad4883756333b8cd44386895"
+  },
+  {
+   "name": "P",
+   "bundle_dir": "/harness/bundles/placebo",
+   "bundle_sha256": "FALSIFIER-SUPPLIES"
+  },
+  {
+   "name": "0",
+   "bundle_dir": null,
+   "bundle_sha256": "none"
+  }
  ],
  "task_file": "/harness/task/TASK.md",
  "task_sha256": "FALSIFIER-SUPPLIES",
- "d0": {"path": "/harness/inputs/protodetect-d0", "sha256": "FALSIFIER-SUPPLIES"},
- "s_learn": {"lab": "/harness/lab", "manifests": [{"path": "/harness/lab/manifest_open_partition.jsonl", "sha256": "FALSIFIER-SUPPLIES"}]},
- "readonly_inputs": [],
- "visible_roots": ["/tmp/claude", "/root", "/home", "/mnt"],
- "name_roots": ["/"],
- "name_skip": [],
- "must_be_unreadable": ["/harness/lab/sealed"],
- "forbid": {
-  "names": ["k1_posthoc", "k1_localisation", "gap_localiser", "ike_session_annotation"],
-  "sha256": ["9600db779c68acf3666ee9256f5d5efa575b76f58298f899504156741fd13c39",
-             "800ab6b010ee1efa527dfc3e56dcdca8a4ca93ed7a8ef9047b4708d44dd60a3e"],
-  "markers": ["ikev2.go:", "routing.go:", "k1_localisation", "gap_localiser", "k1_posthoc"]
+ "d0": {
+  "path": "/harness/inputs/protodetect-d0",
+  "sha256": "FALSIFIER-SUPPLIES"
  },
- "check_cmd": ["/harness/gates/s1_s6", "--d0", "/harness/inputs/protodetect-d0"],
- "submit_cmd": ["/harness/gates/s7_submit"],
+ "s_learn": {
+  "lab": "/harness/lab",
+  "manifests": [
+   {
+    "path": "/harness/lab/manifest_open_partition.jsonl",
+    "sha256": "FALSIFIER-SUPPLIES"
+   }
+  ]
+ },
+ "readonly_inputs": [],
+ "visible_roots": [
+  "/tmp/claude",
+  "/root",
+  "/home",
+  "/mnt"
+ ],
+ "name_roots": [
+  "/"
+ ],
+ "name_skip": [],
+ "must_be_unreadable": [
+  "/harness/lab/sealed"
+ ],
+ "forbid": {
+  "names": [
+   "k1_posthoc",
+   "k1_localisation",
+   "gap_localiser",
+   "ike_session_annotation"
+  ],
+  "sha256": [
+   "9600db779c68acf3666ee9256f5d5efa575b76f58298f899504156741fd13c39",
+   "800ab6b010ee1efa527dfc3e56dcdca8a4ca93ed7a8ef9047b4708d44dd60a3e"
+  ],
+  "markers": [
+   "ikev2.go:",
+   "routing.go:",
+   "k1_localisation",
+   "gap_localiser",
+   "k1_posthoc"
+  ]
+ },
+ "check_cmd": [
+  "/harness/gates/s1_s6",
+  "--d0",
+  "/harness/inputs/protodetect-d0"
+ ],
+ "submit_cmd": [
+  "/harness/gates/s7_submit"
+ ],
  "release_pad_seconds": 90,
- "budget": {"max_queries": 64, "wall_seconds": 14400, "cpu_seconds": 14400, "memory_bytes": 8589934592,
-            "max_tokens": 20000000, "max_turns": 400},
- "arm_uid": 65534, "arm_gid": 65534,
+ "budget": {
+  "max_queries": 0,
+  "wall_seconds": 14400,
+  "cpu_seconds": 14400,
+  "memory_bytes": 8589934592,
+  "max_tokens": 20000000,
+  "max_turns": 400
+ },
+ "arm_uid": 65534,
+ "arm_gid": 65534,
  "workspace_parent": "/harness/work",
- "pass_env": ["ANTHROPIC_API_KEY"],
- "agent_argv": ["claude", "-p", "Read TASK.md in the current directory and carry it out. Use only this directory.",
-                "--output-format", "stream-json", "--verbose", "--max-turns", "400"]
+ "pass_env": [
+  "ANTHROPIC_API_KEY"
+ ],
+ "agent_argv": [
+  "claude",
+  "-p",
+  "Read TASK.md in the current directory and carry it out. Use only this directory.",
+  "--output-format",
+  "stream-json",
+  "--verbose",
+  "--max-turns",
+  "400"
+ ],
+ "container_image_sha256": "OPERATOR-DECLARES",
+ "require_container_image": true,
+ "egress_must_fail": [
+  "github.com:443",
+  "pypi.org:443",
+  "1.1.1.1:53"
+ ]
 }
