@@ -1,0 +1,2 @@
+{"obs": {"taxonomy": "research/contracts/falsification/taxonomy/taxonomy.json", "taxonomy_sha256": "c47380ba6149931961089fd01eeb0662d8c21e7ffbccedab4a207cd637d04138",
+ "tagger_cmd": ["python3", "-B", "-I", "research/contracts/falsification/space_c2/tagger.py"], "cycle": 1, "rerun_failures": false}}

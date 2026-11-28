@@ -1,0 +1,1 @@
+{"candidate_sha256": "7f07beb28f0d90d69187893fb90a573cc84e1e3bbf0fcff1afec50daa921e9be", "n": 15, "ok": true, "rc": 0, "stderr": "", "stdout": "unchanged ACCEPT A:v1:56dac964a7de77aa B:verifier-\n{\"stage\": \"L1-chain-S2\", \"failure\": null}", "verb": "submit"}

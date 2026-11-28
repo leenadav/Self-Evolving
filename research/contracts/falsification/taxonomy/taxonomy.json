@@ -1,0 +1,28 @@
+{
+ "K2": [
+  "tag:site=",
+  "tag:reason=",
+  "tag:field="
+ ],
+ "K3": [
+  "tag:kind="
+ ],
+ "features": [
+  "tag:field=enum",
+  "tag:field=flag",
+  "tag:field=length",
+  "tag:field=pointer",
+  "tag:kind=bounded-opaque",
+  "tag:kind=enum-add",
+  "tag:kind=fixed-length",
+  "tag:kind=length-closure",
+  "tag:kind=list",
+  "tag:kind=no-data",
+  "tag:kind=range-relax",
+  "tag:reason=Malformed",
+  "tag:reason=Unsupported",
+  "tag:site=early",
+  "tag:site=late"
+ ],
+ "schema": "taxonomy/1"
+}

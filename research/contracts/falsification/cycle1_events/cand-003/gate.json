@@ -1,0 +1,1 @@
+{"candidate_sha256": "b97d8653114176af8a21181b62fc07d41c74f3beaee32ad9bd53106c6c4fb805", "n": 4, "ok": false, "rc": 1, "stderr": "", "stdout": "changing REJECT B:verifier-reject report sha256:5\n{\"stage\": \"L1-chain-S2\", \"failure\": \"changing REJECT B:verifier-reject report sha256:5\"}", "verb": "submit"}

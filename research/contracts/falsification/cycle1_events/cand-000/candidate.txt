@@ -1,0 +1,1 @@
+lab/ntp4-client authored rule (constants): {"ID":"lab/ntp4-client","Consts":[{"Side":0,"Offset":0,"Value":"Iw=="}]}
