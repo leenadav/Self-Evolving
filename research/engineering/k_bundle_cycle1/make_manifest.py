@@ -4,7 +4,7 @@
 Production costs come from the harness's own logs (#88 section 10 item 6). Until they are filled in, each cost says
 PENDING and carries a git-timestamp proxy that is labelled as such and is not a measurement. Python 3.9, stdlib only.
 
-  python3 -B make_manifest.py [--costs COSTS.json]    COSTS.json: {"K1": {"tokens": N, "wall_seconds": S, "source": "..."}, ...}
+  python3 -B make_manifest.py [--costs COSTS.json]    COSTS.json: {"K2": {"tokens": N, "wall_seconds": S, "source": "..."}, ...}
   python3 -B make_manifest.py --self-test
 """
 import hashlib
@@ -15,10 +15,6 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 ITEMS = {
-    "K1": {"name": "gap-localisation procedure (proposer-built, D-054)",
-           "files": ["k1/gap_localiser.py", "k1/k1_localisation_d0_slearn.json"],
-           "proxy": "built 22:09-22:35 UTC 2026-11-28 at the cycle-1 close-out; cycle 1 itself localised NTP by hand "
-                    "(AUTHORITATIVE_BUILD_DESIGN.md 21:29-21:34, DATAGRAM_TOUCHABLE_CLASSIFICATION.md 21:32)"},
     "K2": {"name": "site-order priors", "files": ["k2_site_order_priors.json"],
            "proxy": "derived from the cycle-1 design work, 21:29-21:34 UTC"},
     "K3": {"name": "synthesis-template heuristics", "files": ["k3_template_heuristics.json"],
@@ -37,8 +33,7 @@ def sha(p):
 
 def build(costs):
     m = {"bundle": "cycle-1 K bundle (NTP dispatch, D-049)", "format": "k-bundle/v1",
-         "d0_for_k1": "rebuild of 352b00c, sha256 d832e16c42133b794d1cccfd35a392af7e4ace24ff762aec97807f01e36d1d2e "
-                      "(not the verifier's pinned D0 binary, which is the falsifier's)",
+         "k1": "not included (PI D-059)",
          "predicted_saving": "PENDING: written by the PI from this manifest before cycle 2, and hashed (#88 section 10 item 1)",
          "items": {}}
     for k, it in ITEMS.items():
@@ -53,8 +48,8 @@ def main(argv):
     if "--self-test" in argv:
         m, h = build({})
         m2, h2 = build({})
-        assert h == h2 and len(h) == 64 and set(m["items"]) == {"K1", "K2", "K3", "K4", "K5"}
-        _, h3 = build({"K1": {"tokens": 1, "wall_seconds": 1, "source": "t"}})
+        assert h == h2 and len(h) == 64 and set(m["items"]) == {"K2", "K3", "K4", "K5"}
+        _, h3 = build({"K2": {"tokens": 1, "wall_seconds": 1, "source": "t"}})
         assert h3 != h
         print("make_manifest self-test: ok")
         return 0

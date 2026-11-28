@@ -7,12 +7,12 @@
   "3. Measure the same pair on the public anchor cases the guard could touch, before writing any rule",
   "4. Length-closure and checksum sites last (none was needed for NTP)"
  ],
-  "cycle1_counts": {
-  "ntp_client_unhinted_identified": "0 of 60 (detection audit B1/B2); 0 of 120 here (K1 on S_learn)",
-  "ntp_client_hinted_identified": "120 of 120",
-  "ntp_client_unhinted_reasons": {"malformed / QUIC Version Negotiation requires a list of 32-bit versions": 80, "unknown / No supported datagram structure selected": 40},
+ "cycle1_counts": {
+  "ntp_client_unhinted_identified": "0 of 60 (detection audit B1/B2)",
+  "ntp_client_hinted_identified": "120 of 120 client messages with the hint (detection audit B1/B2)",
+  "ntp_client_unhinted_reasons": "all-zero 0xe3 client: malformed / QUIC Version Negotiation requires a list of 32-bit versions; 0x23, 0x1b and a realistic 0xe3 client: unknown / No supported datagram structure selected (measured on the anchor build, AUTHORITATIVE_BUILD_DESIGN.md section 6)",
   "public_cases_inside_guard": 145,
   "public_cases_unhinted_not_identified": 495
  },
- "limit": "learned on a dispatch gap; IKEv2 (cycle 2) is a parser/profile gap, so items 2 and 3 do not apply unchanged"
+ "limit": "learned on a dispatch gap; for a parser or profile gap, items 2 and 3 do not apply unchanged"
 }
