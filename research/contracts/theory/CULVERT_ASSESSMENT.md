@@ -80,8 +80,8 @@ changes. Our requirement is different (an adversarial or merely over-optimising 
 | Everything that names Culvert's product areas (SWG, POL, AUTH, TLS, PKI, UPG...) | do not reuse | product-specific content; the *registry* of the detector's contracts is new work |
 
 **Licensing and reuse boundary [needs the Engineer's confirmation].** Culvert is MIT (copyright 2026 KidCarmi; `LICENSE` read). protocol-detector's `NOTICE` states Apache-2.0 for the whole repository. MIT is compatible with
-inclusion in an Apache-2.0 work provided the MIT notice and copyright are retained for the copied portions. Both repositories are the same owner's, so the licensing question is
-mostly a provenance one, but the research workspace `leenadav/Self-Evolving` has no `LICENSE` yet (the root README is a single heading). Any copied file needs a header naming its origin and licence. No code
+inclusion in an Apache-2.0 work provided the MIT notice and copyright are retained for the copied portions. The two repositories sit under different GitHub accounts (`KidCarmi` and `leenadav`) and I found no statement of their ownership relationship; the engine's own documents say it is built for
+embedding in Culvert and cite Culvert working plans. I therefore do not treat them as one legal party: the question is both a licence and a provenance one, and is for Lee. The research workspace `leenadav/Self-Evolving` has no `LICENSE` yet (the root README is a single heading). Any copied file needs a header naming its origin and licence. No code
 was copied in this draft.
 
 ## 5. Extensions the theory asks for (ordered by value per unit of complexity)

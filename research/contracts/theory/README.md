@@ -10,6 +10,10 @@ I did not read `research/falsification/` or `research/contracts/falsification/`.
 | [LITERATURE_AND_NOVELTY.md](LITERATURE_AND_NOVELTY.md) | field map, decomposition of the research hypothesis, novelty assessment, references to verify |
 | [HYPOTHESES.md](HYPOTHESES.md) | H-C-01 to H-C-13 with assumptions, predictions, refutation conditions and priors; the PI decision rule |
 | [ASSUMPTIONS_AND_LIMITS.md](ASSUMPTIONS_AND_LIMITS.md) | A-C-01 to A-C-10, L-C-01 to L-C-09 |
+| [PRIOR_ART_DEEPENED.md](PRIOR_ART_DEEPENED.md) | round 2: searched prior art on self-improving agents, test overfitting and harness bypass, adaptive holdout, translation validation, self-adaptive systems, Cedar/Zelkova, Batfish, one patent search; revised novelty assessment |
+| [FORMAL_VS_EMPIRICAL.md](FORMAL_VS_EMPIRICAL.md) | round 2: 20 candidate properties (FP-1 to FP-20) with the strongest realistic evidence rung, tools (Gobra, Lean model plus differential testing, SMT regex, in-repo automata, model checking) and what stays empirical |
+| [VERIFICATION_ARCHITECTURE_AND_STAGES.md](VERIFICATION_ARCHITECTURE_AND_STAGES.md) | round 2: four planes around one executor, the protected baseline, stages S0 to S7 with exit criteria, stop rules, approvals, open decisions for Lee |
+| [HYPOTHESES_STAGED.md](HYPOTHESES_STAGED.md) | round 2: H-C-14 to H-C-25: defect-suite rates, formal core, governance model, canaries, variants A to D, stage 6 autonomy, cross-product reuse |
 
 ## Five results to take away
 
