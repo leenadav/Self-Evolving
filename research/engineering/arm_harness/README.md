@@ -161,8 +161,8 @@ The tagger is now frozen by hash, the same way as the proposer. The `obs` block 
 - taxonomy `c47380ba…04138`;
 - `rerun_failures: true`, which the falsifier requires so that K5 sees deterministic failures.
 
-I checked tagger v1 against what the harness writes (v2 is checked once its file is on a branch):
+I checked tagger v2 against what the harness writes. The bytes are from #112, and both its sha256 and that of `space.json` match the freeze. I ran it through the harness's own `Obs.tag`:
 - `notify-arm type=16384 side=request body=none` tags to `["tag:kind=no-data", "tag:site=late"]`;
-- the same text with a trailing newline tags to `[]`.
+- the same text with a trailing newline, or with a doubled space, gives exit 3. It is recorded as `tag_error: tagger exit 3: non-canonical candidate: equals the space member … exact bytes required`, with no features.
 
-The harness stores the candidate exactly as the arm sent it, so a proposer that appends a newline gets no features. Arms do not run until P0 confirms the first-failure site.
+The harness stores the candidate exactly as the arm sent it, so a proposer that appends a newline gets no features, and the record says why. Arms do not run until P0 confirms the first-failure site.
