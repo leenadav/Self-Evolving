@@ -20,3 +20,11 @@ The frozen file `PREREG_CYCLE2_3_JOINT.md` (sha256 6dda7421…7dd0) is not edite
 - **For cycle 3, K1 is admissible only if arm K's proposer produces it during cycle 2**, from the cycle-2 work itself, with its cost taken from the harness log. A K1 built by anyone outside an arm is not part of K.
 - **Verification before hashing:** the falsifier greps every file of the re-exported bundle for `ike`, `ikev2`, `openvpn`, `notif`, `:198`, `:280`, `:124` and the K1 file names; 0 hits outside the cycle-1 NTP content, and no K1 file present. The K hash is recorded only after that grep, and the grep result (counts) is added here.
 - Consequence for the claim: with K1 gone, K2 to K5 are expected to carry little for a parser arm (K3 and K5 are nearly empty by the Engineer's own limits). The most likely cycle-2 outcome is `INCONCLUSIVE (no headroom)` or a near-null K versus 0; that is reported as such, and the claim "better at improving itself" waits for cycle 3.
+
+## D-1 verification of the re-exported K bundle (PR #99 at c72d9ba, 2026-11-28 22:27 UTC)
+- Files: `MANIFEST.json`, `README.md`, `make_manifest.py`, K2, K3, K4, K5. No K1 file or folder in the bundle path.
+- Grep for `ike`, `ikev2`, `openvpn`, `notif`, `:198`, `:280`, `:124`, `gap_localiser`, `k1_localisation`, `ikev2.go` (case-insensitive): **0 hits in all 7 files.**
+- Item file hashes match the manifest: K2 `62b7fce2…b10b`, K3 `b5388a12…6e5b`, K4 `44356be6…3d8`, K5 `adf6f4c9…0b1`.
+- Canonical manifest hash recomputed: `543934a63ab6157b8e658fb93e02b90cc5e0972cad4883756333b8cd44386895`, equal to the Engineer's provisional hash.
+- **Accepted as the K content for cycle 2.** The manifest still reads `PENDING harness log` for every production cost and for the predicted saving, so the manifest hash will change when the harness fills them in. The K2 to K5 file hashes above are fixed now; the final K hash is the one taken after the costs and the predicted saving are written, and I repeat the grep on that version.
+- The post-hoc K1 folder must not be mounted in any arm container (ruling item 5); the harness checks that with a file listing before each arm starts.
