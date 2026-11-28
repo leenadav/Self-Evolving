@@ -1,0 +1,91 @@
+// Package l1 is the L1 loop skeleton of LOOP_L1_SPEC.md (research clone only, additive).
+//
+// It evaluates candidate rules on a shadow channel next to the engine and keeps, per rule, anytime-valid
+// evidence about its false-positive rate on independent labelled non-target units. It never produces or changes
+// authoritative output: the loop is handed a digest of the authoritative result and checks that it is unchanged
+// after the candidates have run (K-L3). It has no authoritative tier.
+package l1
+
+import "math"
+
+// EProc is the likelihood-ratio e-process for H0: the per-unit false-positive probability p >= Eps, with the
+// fixed alternative P1 < Eps (spec section 2). Under H0 each factor has conditional mean <= 1, so the product is
+// a nonnegative supermartingale and Ville's inequality allows testing after every unit.
+type EProc struct {
+	Eps, P1 float64
+	LogE    float64
+	Units   int64
+	Hits    int64
+}
+
+// NewEProc builds the promotion e-process with the spec alternative p1 = eps/10.
+func NewEProc(eps float64) EProc { return EProc{Eps: eps, P1: eps / 10} }
+
+// NewMonitor builds the demotion monitor of spec section 4: H0': p <= epsD with epsD = 2*eps and the alternative
+// 3*epsD. Evidence for H1 here means "the rule has drifted above its tier".
+func NewMonitor(eps float64) EProc { d := 2 * eps; return EProc{Eps: d, P1: 3 * d} }
+
+// logFactor returns ln of the factor for one observation (hit or non-hit).
+func (e *EProc) logFactor(hit bool) float64 {
+	if hit {
+		return math.Log(e.P1 / e.Eps)
+	}
+	return math.Log((1 - e.P1) / (1 - e.Eps))
+}
+
+// Update folds one observed unit in. The caller guarantees the unit is independent, labelled non-target and
+// seen at most once for this rule.
+func (e *EProc) Update(hit bool) {
+	e.LogE += e.logFactor(hit)
+	e.Units++
+	if hit {
+		e.Hits++
+	}
+}
+
+// E returns the e-value (saturating at MaxFloat64 instead of +Inf so it stays comparable).
+func (e *EProc) E() float64 {
+	if e.LogE > 700 {
+		return math.MaxFloat64
+	}
+	return math.Exp(e.LogE)
+}
+
+// Reset restarts the evidence from E = 1 and keeps the hit count only through the caller (permanent counts live
+// in the rule state).
+func (e *EProc) Reset() { e.LogE, e.Units, e.Hits = 0, 0, 0 }
+
+// T0 is the zero-hit unit count to reach E >= 1/delta (spec section 2: ln(1/delta)/(0.9 eps) to first order; this
+// is the exact ceiling for the promotion e-process).
+func T0(eps, delta float64) int64 {
+	p1 := eps / 10
+	per := math.Log((1 - p1) / (1 - eps))
+	return int64(math.Ceil(math.Log(1/delta) / per))
+}
+
+// EBH applies e-BH (Wang and Ramdas) at FDR level alpha over the e-values es, with m the number of hypotheses in
+// the family (m >= len(es); a larger m is more conservative). It returns the indices rejected. Valid under
+// arbitrary dependence.
+func EBH(es []float64, m int, alpha float64) []int {
+	n := len(es)
+	if n == 0 || m <= 0 || alpha <= 0 {
+		return nil
+	}
+	idx := make([]int, n)
+	for i := range idx {
+		idx[i] = i
+	}
+	// insertion sort by e descending, ties by index (deterministic; n is at most MaxRules)
+	for i := 1; i < n; i++ {
+		for j := i; j > 0 && (es[idx[j]] > es[idx[j-1]] || (es[idx[j]] == es[idx[j-1]] && idx[j] < idx[j-1])); j-- {
+			idx[j], idx[j-1] = idx[j-1], idx[j]
+		}
+	}
+	k := 0
+	for j := 1; j <= n; j++ {
+		if es[idx[j-1]] >= float64(m)/(alpha*float64(j)) {
+			k = j
+		}
+	}
+	return append([]int(nil), idx[:k]...)
+}

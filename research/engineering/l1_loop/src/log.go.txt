@@ -1,0 +1,103 @@
+package l1
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+)
+
+// Errors returned by the loop.
+var (
+	ErrHalted      = errors.New("l1: loop halted")
+	ErrAuthChanged = errors.New("l1: authoritative output changed during shadow evaluation (K-L3)")
+	ErrVersionCap  = errors.New("l1: version cap reached")
+	ErrTooMany     = errors.New("l1: rule cap reached")
+	ErrDuplicate   = errors.New("l1: rule id already admitted")
+)
+
+// Event kinds.
+const (
+	EvAdmit    = "admit"
+	EvObs      = "obs" // a state-changing observation: Outcome is OutHit or OutNonHit
+	EvPromote  = "promote"
+	EvDemote   = "demote"
+	EvRetire   = "retire"
+	EvRollback = "rollback"
+	EvHalt     = "halt"
+)
+
+// Observation outcomes that change evidence.
+const (
+	OutHit    byte = 'h'
+	OutNonHit byte = 'n'
+)
+
+// Event is one entry of the append-only decision log, chained by hash. The log carries every state-changing
+// observation, so the whole run can be replayed offline and every decision recomputed.
+type Event struct {
+	Seq      int64
+	Kind     string
+	Rule     string
+	RuleHash string
+	From, To Tier
+	LogE     float64 // e-value (log) behind a promotion or demotion
+	Units    int64   // units behind the decision
+	Hits     int64
+	Window   int64 // caller-supplied traffic window (sequence or time bucket) of the observation
+	UnitKey  uint64
+	Outcome  byte
+	Reason   string
+	Version  string // rule-set version hash after the event (decisions only)
+	Prev     string
+	Hash     string
+}
+
+func (e *Event) seal() {
+	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version)))
+	e.Hash = hex.EncodeToString(s[:])
+}
+
+// VerifyLog recomputes the hash chain of a log.
+func VerifyLog(evs []Event) error {
+	prev := ""
+	for i := range evs {
+		e := evs[i]
+		h := e.Hash
+		e.seal()
+		if e.Seq != int64(i) || e.Prev != prev || e.Hash != h {
+			return fmt.Errorf("log chain broken at event %d", i)
+		}
+		prev = h
+	}
+	return nil
+}
+
+func errReplay(e *Event, why string) error {
+	return fmt.Errorf("replay: event %d (%s %s): %s", e.Seq, e.Kind, e.Rule, why)
+}
+
+// compareDecisions checks that the replayed log carries the same decisions (kind, rule, tiers, e-value, counts,
+// version hash) in the same order as the original.
+func compareDecisions(a, b []Event) error {
+	pick := func(evs []Event) []Event {
+		var o []Event
+		for _, e := range evs {
+			switch e.Kind {
+			case EvPromote, EvDemote, EvRetire, EvRollback:
+				o = append(o, e)
+			}
+		}
+		return o
+	}
+	x, y := pick(a), pick(b)
+	if len(x) != len(y) {
+		return fmt.Errorf("replay: %d decisions logged, %d recomputed", len(x), len(y))
+	}
+	for i := range x {
+		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version {
+			return fmt.Errorf("replay: decision %d differs (%s %s)", i, x[i].Kind, x[i].Rule)
+		}
+	}
+	return nil
+}

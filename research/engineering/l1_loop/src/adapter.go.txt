@@ -1,0 +1,31 @@
+package l1
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp"
+)
+
+// EvaluatorRule adapts an experimental exp.Evaluator (the shadow channel of the variants) into a Candidate: the
+// rule fires when the evaluator returns a Match for Protocol. The evaluator runs on a private meter, never on
+// the engine's.
+type EvaluatorRule struct {
+	RuleID, Proto, Version string
+	NeedBytes              int
+	Auth                   exp.Auth
+	Ev                     exp.Evaluator
+	Meter                  *exp.Meter
+}
+
+func (r *EvaluatorRule) ID() string     { return r.RuleID }
+func (r *EvaluatorRule) Family() string { return r.Proto }
+func (r *EvaluatorRule) Reach() int     { return r.NeedBytes }
+func (r *EvaluatorRule) Hash() string {
+	s := sha256.Sum256([]byte(r.RuleID + "|" + r.Proto + "|" + r.Version))
+	return hex.EncodeToString(s[:])
+}
+func (r *EvaluatorRule) Eval(w []byte) (bool, int64) {
+	v := r.Ev(w, false, r.Auth, r.Meter)
+	return v.Kind == exp.Match && v.Protocol == r.Proto, v.WorkUnits + 1
+}
