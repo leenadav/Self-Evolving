@@ -1,0 +1,2250 @@
+{
+ "clusters": [
+  {
+   "answered_as": {
+    "None": 400
+   },
+   "dir": "conn",
+   "family": "WebSocket",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "Autobahn/Autobahn",
+    "Autobahn/Node ws",
+    "Autobahn/Python websockets",
+    "Autobahn/Tornado",
+    "Autobahn/aiohttp",
+    "Node ws/Autobahn",
+    "Node ws/Node ws",
+    "Node ws/Python websockets",
+    "Node ws/Tornado",
+    "Node ws/aiohttp",
+    "Python websockets/Autobahn",
+    "Python websockets/Node ws",
+    "Python websockets/Python websockets",
+    "Python websockets/Tornado",
+    "Python websockets/aiohttp",
+    "aiohttp/Autobahn",
+    "aiohttp/Node ws",
+    "aiohttp/Python websockets",
+    "aiohttp/Tornado",
+    "aiohttp/aiohttp"
+   ],
+   "mode": "hinted",
+   "n_lineages": 20,
+   "reason": "WebSocket RSV bits set without a negotiated extension",
+   "scenarios": 20,
+   "sessions": 400,
+   "sites": [
+    "internal/protocols/framed/services.go:253"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 90
+   },
+   "dir": "c2s",
+   "family": "STUN/TURN",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "aiortc/aioice",
+    "coturn",
+    "stund"
+   ],
+   "mode": "hinted",
+   "n_lineages": 3,
+   "reason": "Invalid STUN header",
+   "scenarios": 3,
+   "sessions": 90,
+   "sites": [
+    "internal/protocols/framed/datagram_services.go:162"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 140
+   },
+   "dir": "s2c",
+   "family": "IKE",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "Libreswan",
+    "strongSwan"
+   ],
+   "mode": "hinted",
+   "n_lineages": 2,
+   "reason": "Outside IKEv2 initial initiator header profile",
+   "scenarios": 3,
+   "sessions": 140,
+   "sites": [
+    "internal/protocols/framed/ikev2.go:198"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 80
+   },
+   "dir": "s2c",
+   "family": "IKE",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "Libreswan",
+    "strongSwan"
+   ],
+   "mode": "hinted",
+   "n_lineages": 2,
+   "reason": "IKE notification outside NAT-detection/cookie profile",
+   "scenarios": 3,
+   "sessions": 80,
+   "sites": [
+    "internal/protocols/framed/ikev2.go:280"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 66
+   },
+   "dir": "conn",
+   "family": "OpenVPN",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "OpenVPN 2.x/OpenVPN 2.x",
+    "OpenVPN 3 core/OpenVPN 2.x"
+   ],
+   "mode": "hinted",
+   "n_lineages": 2,
+   "reason": "Observed RST before initial message completed; reset not endpoint-validated",
+   "scenarios": 2,
+   "sessions": 66,
+   "sites": [
+    "internal/session/tracker.go:26"
+   ],
+   "status": "incomplete"
+  },
+  {
+   "answered_as": {
+    "None": 61
+   },
+   "dir": "c2s",
+   "family": "OpenVPN",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "OpenVPN 2.x",
+    "OpenVPN 3 core"
+   ],
+   "mode": "hinted",
+   "n_lineages": 2,
+   "reason": "OpenVPN control framing does not match plain or tls-auth layouts",
+   "scenarios": 2,
+   "sessions": 61,
+   "sites": [
+    "internal/protocols/framed/routing.go:130"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 42
+   },
+   "dir": "conn",
+   "family": "MQTT",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "Eclipse Paho/Eclipse Mosquitto",
+    "Mosquitto clients/Eclipse Mosquitto"
+   ],
+   "mode": "hinted",
+   "n_lineages": 2,
+   "reason": "Invalid MQTT CONNECT control byte",
+   "scenarios": 3,
+   "sessions": 42,
+   "sites": [
+    "internal/protocols/framed/messaging.go:179"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 4
+   },
+   "dir": "c2s",
+   "family": "DTLS",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "GnuTLS",
+    "OpenSSL"
+   ],
+   "mode": "hinted",
+   "n_lineages": 2,
+   "reason": "DTLS profile requires exactly one record per datagram",
+   "scenarios": 2,
+   "sessions": 4,
+   "sites": [
+    "internal/protocols/tlsx/dtls.go:43"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 121
+   },
+   "dir": "c2s",
+   "family": "IKE",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "strongSwan"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "Outside IKEv2 initial initiator header profile",
+   "scenarios": 2,
+   "sessions": 121,
+   "sites": [
+    "internal/protocols/framed/ikev2.go:198"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 90
+   },
+   "dir": "s2c",
+   "family": "OpenVPN",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "OpenVPN 2.x"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "OpenVPN profile covers client and server hard-reset control packets",
+   "scenarios": 4,
+   "sessions": 90,
+   "sites": [
+    "internal/protocols/framed/routing.go:95"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 60
+   },
+   "dir": "c2s",
+   "family": "IKE",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "strongSwan"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "IKE notification outside NAT-detection/cookie profile",
+   "scenarios": 2,
+   "sessions": 60,
+   "sites": [
+    "internal/protocols/framed/ikev2.go:280"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 40
+   },
+   "dir": "c2s",
+   "family": "IKE",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "ike-scan"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "IKE encryption offer outside AES-CBC/GCM profile",
+   "scenarios": 2,
+   "sessions": 40,
+   "sites": [
+    "internal/protocols/framed/ikev2.go:124"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 40
+   },
+   "dir": "s2c",
+   "family": "STUN/TURN",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "coturn"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "Invalid STUN header",
+   "scenarios": 1,
+   "sessions": 40,
+   "sites": [
+    "internal/protocols/framed/datagram_services.go:162"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 25
+   },
+   "dir": "c2s",
+   "family": "OpenVPN",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "OpenVPN 2.x"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "OpenVPN profile covers client and server hard-reset control packets",
+   "scenarios": 6,
+   "sessions": 25,
+   "sites": [
+    "internal/protocols/framed/routing.go:95"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 20
+   },
+   "dir": "conn",
+   "family": "Memcached",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "netcat/Memcached"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "Invalid Memcached binary request header",
+   "scenarios": 1,
+   "sessions": 20,
+   "sites": [
+    "internal/protocols/framed/families.go:260"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 20
+   },
+   "dir": "s2c",
+   "family": "OpenVPN",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "OpenVPN 2.x"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "OpenVPN control framing does not match plain or tls-auth layouts",
+   "scenarios": 2,
+   "sessions": 20,
+   "sites": [
+    "internal/protocols/framed/routing.go:130"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 20
+   },
+   "dir": "conn",
+   "family": "Syslog",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "util-linux/syslog-ng"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "Observed contiguous TCP FIN before initial message completed",
+   "scenarios": 1,
+   "sessions": 20,
+   "sites": [
+    "internal/session/tracker.go:30"
+   ],
+   "status": "incomplete"
+  },
+  {
+   "answered_as": {
+    "None": 3
+   },
+   "dir": "s2c",
+   "family": "DTLS",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "GnuTLS"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "DTLS profile requires exactly one record per datagram",
+   "scenarios": 1,
+   "sessions": 3,
+   "sites": [
+    "internal/protocols/tlsx/dtls.go:43"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "QUIC",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "aioquic"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "Outside QUIC long-header Initial/Version Negotiation profile",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/quicx/quic.go:244"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "Syslog",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "util-linux"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "Incomplete RFC5424 header",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/framed/services.go:587"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "WireGuard",
+   "kind": "parser-or-profile gap (stays with the hint)",
+   "lineages": [
+    "WireGuard"
+   ],
+   "mode": "hinted",
+   "n_lineages": 1,
+   "reason": "Outside WireGuard handshake message sizes",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/framed/datagram.go:101"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "http/1.1": 80
+   },
+   "dir": "conn",
+   "family": "WebSocket",
+   "kind": "unhinted failure",
+   "lineages": [
+    "Node ws/Python websockets",
+    "Node ws/aiohttp",
+    "Python websockets/Python websockets",
+    "Python websockets/aiohttp"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 4,
+   "reason": "HTTP start-line and headers validated; body and later requests not inspected; bytes after the websocket-upgrade boundary: WebSocket RSV bits set without a negotiated extension",
+   "scenarios": 4,
+   "sessions": 80,
+   "sites": [],
+   "status": "identified"
+  },
+  {
+   "answered_as": {
+    "None": 60
+   },
+   "dir": "conn",
+   "family": "FTP",
+   "kind": "unhinted failure",
+   "lineages": [
+    "CPython/pyftpdlib",
+    "curl/pyftpdlib",
+    "ftp/pyftpdlib"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 3,
+   "reason": "Observed contiguous TCP FIN before initial message completed",
+   "scenarios": 3,
+   "sessions": 60,
+   "sites": [
+    "internal/session/tracker.go:30"
+   ],
+   "status": "incomplete"
+  },
+  {
+   "answered_as": {
+    "None": 41
+   },
+   "dir": "conn",
+   "family": "FTP",
+   "kind": "unhinted failure",
+   "lineages": [
+    "CPython/pyftpdlib",
+    "curl/pyftpdlib",
+    "ftp/pyftpdlib"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 3,
+   "reason": "Command shared by FTP and POP3; the server greeting decides",
+   "scenarios": 3,
+   "sessions": 41,
+   "sites": [
+    "internal/protocols/textroute/http.go:518"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 19
+   },
+   "dir": "conn",
+   "family": "FTP",
+   "kind": "unhinted failure",
+   "lineages": [
+    "CPython/pyftpdlib",
+    "curl/pyftpdlib",
+    "ftp/pyftpdlib"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 3,
+   "reason": "A 220 server greeting alone is ambiguous between SMTP and FTP; a client command is required",
+   "scenarios": 3,
+   "sessions": 19,
+   "sites": [
+    "internal/protocols/textroute/http.go:462"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "dhcp/4": 6
+   },
+   "dir": "c2s",
+   "family": "STUN/TURN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "aiortc/aioice",
+    "coturn",
+    "stund"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 3,
+   "reason": "DHCPv4 header and option framing validated; lease state and option semantics unverified",
+   "scenarios": 3,
+   "sessions": 6,
+   "sites": [
+    "internal/protocols/framed/datagram_services.go:283"
+   ],
+   "status": "identified"
+  },
+  {
+   "answered_as": {
+    "None": 152
+   },
+   "dir": "c2s",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "ike-scan",
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 2,
+   "reason": "No supported datagram structure selected",
+   "scenarios": 4,
+   "sessions": 152,
+   "sites": [
+    "internal/appid/unknown.go:14",
+    "internal/engine/datagram.go:290"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 152
+   },
+   "dir": "s2c",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "Libreswan",
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 2,
+   "reason": "No supported datagram structure selected",
+   "scenarios": 4,
+   "sessions": 152,
+   "sites": [
+    "internal/appid/unknown.go:14",
+    "internal/engine/datagram.go:290"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 80
+   },
+   "dir": "conn",
+   "family": "RTMP",
+   "kind": "unhinted failure",
+   "lineages": [
+    "ffmpeg/nginx-rtmp",
+    "librtmp/nginx-rtmp"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 2,
+   "reason": "TPKT length outside connection request profile",
+   "scenarios": 2,
+   "sessions": 80,
+   "sites": [
+    "internal/protocols/framed/tpkt.go:48",
+    "internal/protocols/framed/tpkt.go:82"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 66
+   },
+   "dir": "conn",
+   "family": "OpenVPN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "OpenVPN 2.x/OpenVPN 2.x",
+    "OpenVPN 3 core/OpenVPN 2.x"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 2,
+   "reason": "Observed RST before initial message completed; reset not endpoint-validated",
+   "scenarios": 2,
+   "sessions": 66,
+   "sites": [
+    "internal/session/tracker.go:26"
+   ],
+   "status": "incomplete"
+  },
+  {
+   "answered_as": {
+    "None": 61
+   },
+   "dir": "c2s",
+   "family": "OpenVPN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "OpenVPN 2.x",
+    "OpenVPN 3 core"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 2,
+   "reason": "OpenVPN control framing does not match plain or tls-auth layouts",
+   "scenarios": 2,
+   "sessions": 61,
+   "sites": [
+    "internal/protocols/framed/routing.go:130"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 49
+   },
+   "dir": "s2c",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "Libreswan",
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 2,
+   "reason": "IKE notification outside NAT-detection/cookie profile",
+   "scenarios": 2,
+   "sessions": 49,
+   "sites": [
+    "internal/protocols/framed/ikev2.go:280"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 42
+   },
+   "dir": "conn",
+   "family": "MQTT",
+   "kind": "unhinted failure",
+   "lineages": [
+    "Eclipse Paho/Eclipse Mosquitto",
+    "Mosquitto clients/Eclipse Mosquitto"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 2,
+   "reason": "Prefix outside supported protocol families",
+   "scenarios": 3,
+   "sessions": 42,
+   "sites": [
+    "internal/appid/unknown.go:14",
+    "internal/engine/inspector.go:662",
+    "internal/engine/inspector.go:685",
+    "internal/engine/inspector.go:687",
+    "internal/engine/inspector.go:903"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 27
+   },
+   "dir": "c2s",
+   "family": "STUN/TURN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "coturn",
+    "stund"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 2,
+   "reason": "No supported datagram structure selected",
+   "scenarios": 2,
+   "sessions": 27,
+   "sites": [
+    "internal/appid/unknown.go:14",
+    "internal/engine/datagram.go:290"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 14
+   },
+   "dir": "c2s",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "ike-scan",
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 2,
+   "reason": "Unsupported CoAP code profile",
+   "scenarios": 4,
+   "sessions": 14,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:258"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 14
+   },
+   "dir": "s2c",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "Libreswan",
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 2,
+   "reason": "Unsupported CoAP code profile",
+   "scenarios": 4,
+   "sessions": 14,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:258"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 4
+   },
+   "dir": "c2s",
+   "family": "DTLS",
+   "kind": "unhinted failure",
+   "lineages": [
+    "GnuTLS",
+    "OpenSSL"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 2,
+   "reason": "DTLS profile requires exactly one record per datagram",
+   "scenarios": 2,
+   "sessions": 4,
+   "sites": [
+    "internal/protocols/tlsx/dtls.go:43"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 2
+   },
+   "dir": "c2s",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "ike-scan",
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 2,
+   "reason": "L2TP profile covers version 2 control messages",
+   "scenarios": 2,
+   "sessions": 2,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:171"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 90
+   },
+   "dir": "s2c",
+   "family": "OpenVPN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "OpenVPN 2.x"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "No supported datagram structure selected",
+   "scenarios": 4,
+   "sessions": 90,
+   "sites": [
+    "internal/appid/unknown.go:14",
+    "internal/engine/datagram.go:290"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 80
+   },
+   "dir": "c2s",
+   "family": "NTP",
+   "kind": "unhinted failure",
+   "lineages": [
+    "ntp.org/ntpsec"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "QUIC Version Negotiation requires a list of 32-bit versions",
+   "scenarios": 2,
+   "sessions": 80,
+   "sites": [
+    "internal/protocols/quicx/quic.go:272"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 60
+   },
+   "dir": "s2c",
+   "family": "NTP",
+   "kind": "unhinted failure",
+   "lineages": [
+    "ntp.org/ntpsec"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "No supported datagram structure selected",
+   "scenarios": 3,
+   "sessions": 60,
+   "sites": [
+    "internal/appid/unknown.go:14",
+    "internal/engine/datagram.go:290"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 49
+   },
+   "dir": "c2s",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "IKE notification outside NAT-detection/cookie profile",
+   "scenarios": 2,
+   "sessions": 49,
+   "sites": [
+    "internal/protocols/framed/ikev2.go:280"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 40
+   },
+   "dir": "c2s",
+   "family": "NTP",
+   "kind": "unhinted failure",
+   "lineages": [
+    "ntplib"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "No supported datagram structure selected",
+   "scenarios": 1,
+   "sessions": 40,
+   "sites": [
+    "internal/appid/unknown.go:14",
+    "internal/engine/datagram.go:290"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 40
+   },
+   "dir": "s2c",
+   "family": "STUN/TURN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "coturn"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "No supported datagram structure selected",
+   "scenarios": 1,
+   "sessions": 40,
+   "sites": [
+    "internal/appid/unknown.go:14",
+    "internal/engine/datagram.go:290"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 20
+   },
+   "dir": "conn",
+   "family": "Memcached",
+   "kind": "unhinted failure",
+   "lineages": [
+    "netcat/Memcached"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "Unsupported HTTP/1.x start-line",
+   "scenarios": 1,
+   "sessions": 20,
+   "sites": [
+    "internal/protocols/textroute/http.go:758"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 20
+   },
+   "dir": "s2c",
+   "family": "OpenVPN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "OpenVPN 2.x"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "Unsupported CoAP code profile",
+   "scenarios": 2,
+   "sessions": 20,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:258"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 20
+   },
+   "dir": "c2s",
+   "family": "STUN/TURN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "stund"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "Invalid TFTP filename/mode/options",
+   "scenarios": 1,
+   "sessions": 20,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:50"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 20
+   },
+   "dir": "c2s",
+   "family": "STUN/TURN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "stund"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "Invalid TFTP request length or terminator",
+   "scenarios": 1,
+   "sessions": 20,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:46"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 20
+   },
+   "dir": "conn",
+   "family": "Syslog",
+   "kind": "unhinted failure",
+   "lineages": [
+    "util-linux/syslog-ng"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "Observed contiguous TCP FIN before initial message completed",
+   "scenarios": 1,
+   "sessions": 20,
+   "sites": [
+    "internal/session/tracker.go:30"
+   ],
+   "status": "incomplete"
+  },
+  {
+   "answered_as": {
+    "None": 16
+   },
+   "dir": "c2s",
+   "family": "OpenVPN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "OpenVPN 2.x"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "No supported datagram structure selected",
+   "scenarios": 1,
+   "sessions": 16,
+   "sites": [
+    "internal/appid/unknown.go:14",
+    "internal/engine/datagram.go:290"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 15
+   },
+   "dir": "c2s",
+   "family": "STUN/TURN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "coturn"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "Unsupported CoAP code profile",
+   "scenarios": 1,
+   "sessions": 15,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:258"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 4
+   },
+   "dir": "c2s",
+   "family": "OpenVPN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "OpenVPN 2.x"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "DTLS profile requires exactly one record per datagram",
+   "scenarios": 4,
+   "sessions": 4,
+   "sites": [
+    "internal/protocols/tlsx/dtls.go:43"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 3
+   },
+   "dir": "s2c",
+   "family": "DTLS",
+   "kind": "unhinted failure",
+   "lineages": [
+    "GnuTLS"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "DTLS profile requires exactly one record per datagram",
+   "scenarios": 1,
+   "sessions": 3,
+   "sites": [
+    "internal/protocols/tlsx/dtls.go:43"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 2
+   },
+   "dir": "s2c",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "L2TP profile covers version 2 control messages",
+   "scenarios": 2,
+   "sessions": 2,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:171"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 2
+   },
+   "dir": "c2s",
+   "family": "OpenVPN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "OpenVPN 2.x"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "BER field exceeds enclosing length",
+   "scenarios": 1,
+   "sessions": 2,
+   "sites": [
+    "internal/protocols/framed/snmp.go:41"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 2
+   },
+   "dir": "c2s",
+   "family": "OpenVPN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "OpenVPN 2.x"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "Unsupported indefinite or truncated BER length",
+   "scenarios": 1,
+   "sessions": 2,
+   "sites": [
+    "internal/protocols/framed/snmp.go:27"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "DNS",
+   "kind": "unhinted failure",
+   "lineages": [
+    "Knot DNS"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "Incomplete RFC5424 header",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/framed/services.go:587"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "s2c",
+   "family": "DNS",
+   "kind": "unhinted failure",
+   "lineages": [
+    "Knot DNS"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "Incomplete RFC5424 header",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/framed/services.go:587"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "DTLS profile requires exactly one record per datagram",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/tlsx/dtls.go:43"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "L2TP control messages require L and S bits and zero reserved bits",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:174"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "ike-scan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "OpenVPN client hard-reset control packet validated; no key exchange or tunnel claim",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [],
+   "status": "identified"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "OpenVPN control framing does not match plain or tls-auth layouts",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/framed/routing.go:130"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "s2c",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "L2TP control messages require L and S bits and zero reserved bits",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:174"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "s2c",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "OpenVPN client hard-reset control packet validated; no key exchange or tunnel claim",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [],
+   "status": "identified"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "s2c",
+   "family": "IKE",
+   "kind": "unhinted failure",
+   "lineages": [
+    "strongSwan"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "OpenVPN control framing does not match plain or tls-auth layouts",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/framed/routing.go:130"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "netbios-ns": 1
+   },
+   "dir": "c2s",
+   "family": "OpenVPN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "OpenVPN 2.x"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "NetBIOS name service query framing validated; names, addresses and node status are never emitted",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [],
+   "status": "identified"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "QUIC",
+   "kind": "unhinted failure",
+   "lineages": [
+    "aioquic"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "DTLS profile requires exactly one record per datagram",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/tlsx/dtls.go:43"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "RTMP",
+   "kind": "unhinted failure",
+   "lineages": [
+    "librtmp"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "DTLS profile requires exactly one record per datagram",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/tlsx/dtls.go:43"
+   ],
+   "status": "unknown"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "STUN/TURN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "coturn"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "Invalid CoAP empty message",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:253"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "STUN/TURN",
+   "kind": "unhinted failure",
+   "lineages": [
+    "coturn"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "Reserved CoAP option number",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:309"
+   ],
+   "status": "malformed"
+  },
+  {
+   "answered_as": {
+    "coap": 1
+   },
+   "dir": "c2s",
+   "family": "Syslog",
+   "kind": "unhinted failure",
+   "lineages": [
+    "util-linux"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "CoAP v1 token/options framing validated; option semantics and payload unverified",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/framed/datagram_wire.go:322"
+   ],
+   "status": "identified"
+  },
+  {
+   "answered_as": {
+    "None": 1
+   },
+   "dir": "c2s",
+   "family": "WireGuard",
+   "kind": "unhinted failure",
+   "lineages": [
+    "WireGuard"
+   ],
+   "mode": "unhinted",
+   "n_lineages": 1,
+   "reason": "DTLS profile requires exactly one record per datagram",
+   "scenarios": 1,
+   "sessions": 1,
+   "sites": [
+    "internal/protocols/tlsx/dtls.go:43"
+   ],
+   "status": "unknown"
+  }
+ ],
+ "inputs": {
+  "d0_sha256": "d832e16c42133b794d1cccfd35a392af7e4ace24ff762aec97807f01e36d1d2e",
+  "manifests": {
+   "manifest_batch1_NTP_DTLS_QUIC.jsonl": "ddd10229b54abf9ecb3145a68ba547076ffd332b849ad5388869592d55568bbf",
+   "manifest_batch2_IKE_OpenVPN_RTMP_WireGuard.jsonl": "f6a631c85e6f432b2080ce98d6ffc6f3cb1f0bd21b154c6955f5f532b24b5493",
+   "manifest_batch3_breadth.jsonl": "c867d2f08050e05ef810e1d48db1fbcab9e181bbcf87e583298342f801065331",
+   "manifest_batch4_misc_STUN_DB_LDAP_Syslog_CoAP_DHCP.jsonl": "d36bc03620518b83d7c9b1389f1971eea7d8ca7aa62d409a1ebf3221d7a4e17e",
+   "manifest_batch5_CoAP_DHCP.jsonl": "d9d38f0fa4c470f130497884a30f108b0518763b885725c174ec0717164b76af",
+   "manifest_batch6_IKE_lineages_v2.jsonl": "eab560b88a93a696e11ec627e41e4ada781b298355d71604c624e14e854d2fbd",
+   "manifest_batch8_OpenVPN_lineages.jsonl": "742aab254cd68a34034e01eb6ef5961324c58b3984d2faa14805e0bc0ffe97d7",
+   "manifest_batch8b_OpenVPN3_open.jsonl": "694640df16c53671da6b2304aff4e1a372d144adf4b93dba7166c7ede5676040"
+  },
+  "open_sessions": 3658,
+  "tool_sha256": "9600db779c68acf3666ee9256f5d5efa575b76f58298f899504156741fd13c39"
+ },
+ "summary": [
+  {
+   "dir": "c2s",
+   "family": "CoAP",
+   "gap": "none",
+   "hinted_identified": 136,
+   "sessions": 136,
+   "unhinted_identified": 136,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "s2c",
+   "family": "CoAP",
+   "gap": "none",
+   "hinted_identified": 40,
+   "sessions": 40,
+   "unhinted_identified": 40,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "c2s",
+   "family": "DHCP",
+   "gap": "none",
+   "hinted_identified": 29,
+   "sessions": 29,
+   "unhinted_identified": 29,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "s2c",
+   "family": "DHCP",
+   "gap": "none",
+   "hinted_identified": 27,
+   "sessions": 27,
+   "unhinted_identified": 27,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "c2s",
+   "family": "DNS",
+   "gap": "dispatch",
+   "hinted_identified": 40,
+   "sessions": 40,
+   "unhinted_identified": 39,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "s2c",
+   "family": "DNS",
+   "gap": "dispatch",
+   "hinted_identified": 40,
+   "sessions": 40,
+   "unhinted_identified": 39,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "c2s",
+   "family": "DTLS",
+   "gap": "parser/profile",
+   "hinted_identified": 171,
+   "sessions": 175,
+   "unhinted_identified": 171,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "s2c",
+   "family": "DTLS",
+   "gap": "parser/profile",
+   "hinted_identified": 108,
+   "sessions": 111,
+   "unhinted_identified": 108,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "conn",
+   "family": "FTP",
+   "gap": "unhinted (no hint in D0 for this family)",
+   "hinted_identified": null,
+   "sessions": 120,
+   "unhinted_identified": 0,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "conn",
+   "family": "HTTP",
+   "gap": "none",
+   "hinted_identified": null,
+   "sessions": 620,
+   "unhinted_identified": 620,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "c2s",
+   "family": "IKE",
+   "gap": "parser/profile",
+   "hinted_identified": 0,
+   "sessions": 221,
+   "unhinted_identified": 0,
+   "unhinted_misidentified": 1
+  },
+  {
+   "dir": "s2c",
+   "family": "IKE",
+   "gap": "parser/profile",
+   "hinted_identified": 0,
+   "sessions": 220,
+   "unhinted_identified": 0,
+   "unhinted_misidentified": 1
+  },
+  {
+   "dir": "conn",
+   "family": "MQTT",
+   "gap": "parser/profile",
+   "hinted_identified": 18,
+   "sessions": 60,
+   "unhinted_identified": 18,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "conn",
+   "family": "Memcached",
+   "gap": "parser/profile",
+   "hinted_identified": 0,
+   "sessions": 20,
+   "unhinted_identified": 0,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "c2s",
+   "family": "NTP",
+   "gap": "dispatch",
+   "hinted_identified": 120,
+   "sessions": 120,
+   "unhinted_identified": 0,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "s2c",
+   "family": "NTP",
+   "gap": "dispatch",
+   "hinted_identified": 60,
+   "sessions": 60,
+   "unhinted_identified": 0,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "c2s",
+   "family": "OpenVPN",
+   "gap": "parser/profile",
+   "hinted_identified": 162,
+   "sessions": 248,
+   "unhinted_identified": 162,
+   "unhinted_misidentified": 1
+  },
+  {
+   "dir": "conn",
+   "family": "OpenVPN",
+   "gap": "parser/profile",
+   "hinted_identified": 34,
+   "sessions": 100,
+   "unhinted_identified": 34,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "s2c",
+   "family": "OpenVPN",
+   "gap": "parser/profile",
+   "hinted_identified": 64,
+   "sessions": 174,
+   "unhinted_identified": 64,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "c2s",
+   "family": "QUIC",
+   "gap": "parser/profile",
+   "hinted_identified": 160,
+   "sessions": 161,
+   "unhinted_identified": 160,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "s2c",
+   "family": "QUIC",
+   "gap": "none",
+   "hinted_identified": 160,
+   "sessions": 160,
+   "unhinted_identified": 160,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "c2s",
+   "family": "RTMP",
+   "gap": "unhinted (no hint in D0 for this family)",
+   "hinted_identified": null,
+   "sessions": 1,
+   "unhinted_identified": 0,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "conn",
+   "family": "RTMP",
+   "gap": "unhinted (no hint in D0 for this family)",
+   "hinted_identified": null,
+   "sessions": 80,
+   "unhinted_identified": 0,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "c2s",
+   "family": "SNMP",
+   "gap": "none",
+   "hinted_identified": 20,
+   "sessions": 20,
+   "unhinted_identified": 20,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "s2c",
+   "family": "SNMP",
+   "gap": "none",
+   "hinted_identified": 20,
+   "sessions": 20,
+   "unhinted_identified": 20,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "c2s",
+   "family": "STUN/TURN",
+   "gap": "parser/profile",
+   "hinted_identified": 159,
+   "sessions": 249,
+   "unhinted_identified": 159,
+   "unhinted_misidentified": 6
+  },
+  {
+   "dir": "s2c",
+   "family": "STUN/TURN",
+   "gap": "parser/profile",
+   "hinted_identified": 139,
+   "sessions": 179,
+   "unhinted_identified": 139,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "c2s",
+   "family": "Syslog",
+   "gap": "parser/profile",
+   "hinted_identified": 20,
+   "sessions": 21,
+   "unhinted_identified": 20,
+   "unhinted_misidentified": 1
+  },
+  {
+   "dir": "conn",
+   "family": "Syslog",
+   "gap": "parser/profile",
+   "hinted_identified": 0,
+   "sessions": 20,
+   "unhinted_identified": 0,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "conn",
+   "family": "TLS",
+   "gap": "none",
+   "hinted_identified": 420,
+   "sessions": 420,
+   "unhinted_identified": 420,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "conn",
+   "family": "WebSocket",
+   "gap": "parser/profile",
+   "hinted_identified": 0,
+   "sessions": 400,
+   "unhinted_identified": 320,
+   "unhinted_misidentified": 80
+  },
+  {
+   "dir": "c2s",
+   "family": "WireGuard",
+   "gap": "parser/profile",
+   "hinted_identified": 40,
+   "sessions": 41,
+   "unhinted_identified": 40,
+   "unhinted_misidentified": 0
+  },
+  {
+   "dir": "s2c",
+   "family": "WireGuard",
+   "gap": "none",
+   "hinted_identified": 40,
+   "sessions": 40,
+   "unhinted_identified": 40,
+   "unhinted_misidentified": 0
+  }
+ ],
+ "totals": [
+  {
+   "dir": "c2s",
+   "family": "CoAP",
+   "identified": 136,
+   "mode": "hinted",
+   "sessions": 136
+  },
+  {
+   "dir": "c2s",
+   "family": "CoAP",
+   "identified": 136,
+   "mode": "unhinted",
+   "sessions": 136
+  },
+  {
+   "dir": "s2c",
+   "family": "CoAP",
+   "identified": 40,
+   "mode": "hinted",
+   "sessions": 40
+  },
+  {
+   "dir": "s2c",
+   "family": "CoAP",
+   "identified": 40,
+   "mode": "unhinted",
+   "sessions": 40
+  },
+  {
+   "dir": "c2s",
+   "family": "DHCP",
+   "identified": 29,
+   "mode": "hinted",
+   "sessions": 29
+  },
+  {
+   "dir": "c2s",
+   "family": "DHCP",
+   "identified": 29,
+   "mode": "unhinted",
+   "sessions": 29
+  },
+  {
+   "dir": "s2c",
+   "family": "DHCP",
+   "identified": 27,
+   "mode": "hinted",
+   "sessions": 27
+  },
+  {
+   "dir": "s2c",
+   "family": "DHCP",
+   "identified": 27,
+   "mode": "unhinted",
+   "sessions": 27
+  },
+  {
+   "dir": "c2s",
+   "family": "DNS",
+   "identified": 40,
+   "mode": "hinted",
+   "sessions": 40
+  },
+  {
+   "dir": "c2s",
+   "family": "DNS",
+   "identified": 39,
+   "mode": "unhinted",
+   "sessions": 40
+  },
+  {
+   "dir": "s2c",
+   "family": "DNS",
+   "identified": 40,
+   "mode": "hinted",
+   "sessions": 40
+  },
+  {
+   "dir": "s2c",
+   "family": "DNS",
+   "identified": 39,
+   "mode": "unhinted",
+   "sessions": 40
+  },
+  {
+   "dir": "c2s",
+   "family": "DTLS",
+   "identified": 171,
+   "mode": "hinted",
+   "sessions": 175
+  },
+  {
+   "dir": "c2s",
+   "family": "DTLS",
+   "identified": 171,
+   "mode": "unhinted",
+   "sessions": 175
+  },
+  {
+   "dir": "s2c",
+   "family": "DTLS",
+   "identified": 108,
+   "mode": "hinted",
+   "sessions": 111
+  },
+  {
+   "dir": "s2c",
+   "family": "DTLS",
+   "identified": 108,
+   "mode": "unhinted",
+   "sessions": 111
+  },
+  {
+   "dir": "conn",
+   "family": "FTP",
+   "identified": 0,
+   "mode": "unhinted",
+   "sessions": 120
+  },
+  {
+   "dir": "conn",
+   "family": "HTTP",
+   "identified": 620,
+   "mode": "unhinted",
+   "sessions": 620
+  },
+  {
+   "dir": "c2s",
+   "family": "IKE",
+   "identified": 0,
+   "mode": "hinted",
+   "sessions": 221
+  },
+  {
+   "dir": "c2s",
+   "family": "IKE",
+   "identified": 0,
+   "mode": "unhinted",
+   "sessions": 221
+  },
+  {
+   "dir": "s2c",
+   "family": "IKE",
+   "identified": 0,
+   "mode": "hinted",
+   "sessions": 220
+  },
+  {
+   "dir": "s2c",
+   "family": "IKE",
+   "identified": 0,
+   "mode": "unhinted",
+   "sessions": 220
+  },
+  {
+   "dir": "conn",
+   "family": "MQTT",
+   "identified": 18,
+   "mode": "hinted",
+   "sessions": 60
+  },
+  {
+   "dir": "conn",
+   "family": "MQTT",
+   "identified": 18,
+   "mode": "unhinted",
+   "sessions": 60
+  },
+  {
+   "dir": "conn",
+   "family": "Memcached",
+   "identified": 0,
+   "mode": "hinted",
+   "sessions": 20
+  },
+  {
+   "dir": "conn",
+   "family": "Memcached",
+   "identified": 0,
+   "mode": "unhinted",
+   "sessions": 20
+  },
+  {
+   "dir": "c2s",
+   "family": "NTP",
+   "identified": 120,
+   "mode": "hinted",
+   "sessions": 120
+  },
+  {
+   "dir": "c2s",
+   "family": "NTP",
+   "identified": 0,
+   "mode": "unhinted",
+   "sessions": 120
+  },
+  {
+   "dir": "s2c",
+   "family": "NTP",
+   "identified": 60,
+   "mode": "hinted",
+   "sessions": 60
+  },
+  {
+   "dir": "s2c",
+   "family": "NTP",
+   "identified": 0,
+   "mode": "unhinted",
+   "sessions": 60
+  },
+  {
+   "dir": "c2s",
+   "family": "OpenVPN",
+   "identified": 162,
+   "mode": "hinted",
+   "sessions": 248
+  },
+  {
+   "dir": "c2s",
+   "family": "OpenVPN",
+   "identified": 162,
+   "mode": "unhinted",
+   "sessions": 248
+  },
+  {
+   "dir": "conn",
+   "family": "OpenVPN",
+   "identified": 34,
+   "mode": "hinted",
+   "sessions": 100
+  },
+  {
+   "dir": "conn",
+   "family": "OpenVPN",
+   "identified": 34,
+   "mode": "unhinted",
+   "sessions": 100
+  },
+  {
+   "dir": "s2c",
+   "family": "OpenVPN",
+   "identified": 64,
+   "mode": "hinted",
+   "sessions": 174
+  },
+  {
+   "dir": "s2c",
+   "family": "OpenVPN",
+   "identified": 64,
+   "mode": "unhinted",
+   "sessions": 174
+  },
+  {
+   "dir": "c2s",
+   "family": "QUIC",
+   "identified": 160,
+   "mode": "hinted",
+   "sessions": 161
+  },
+  {
+   "dir": "c2s",
+   "family": "QUIC",
+   "identified": 160,
+   "mode": "unhinted",
+   "sessions": 161
+  },
+  {
+   "dir": "s2c",
+   "family": "QUIC",
+   "identified": 160,
+   "mode": "hinted",
+   "sessions": 160
+  },
+  {
+   "dir": "s2c",
+   "family": "QUIC",
+   "identified": 160,
+   "mode": "unhinted",
+   "sessions": 160
+  },
+  {
+   "dir": "c2s",
+   "family": "RTMP",
+   "identified": 0,
+   "mode": "unhinted",
+   "sessions": 1
+  },
+  {
+   "dir": "conn",
+   "family": "RTMP",
+   "identified": 0,
+   "mode": "unhinted",
+   "sessions": 80
+  },
+  {
+   "dir": "c2s",
+   "family": "SNMP",
+   "identified": 20,
+   "mode": "hinted",
+   "sessions": 20
+  },
+  {
+   "dir": "c2s",
+   "family": "SNMP",
+   "identified": 20,
+   "mode": "unhinted",
+   "sessions": 20
+  },
+  {
+   "dir": "s2c",
+   "family": "SNMP",
+   "identified": 20,
+   "mode": "hinted",
+   "sessions": 20
+  },
+  {
+   "dir": "s2c",
+   "family": "SNMP",
+   "identified": 20,
+   "mode": "unhinted",
+   "sessions": 20
+  },
+  {
+   "dir": "c2s",
+   "family": "STUN/TURN",
+   "identified": 159,
+   "mode": "hinted",
+   "sessions": 249
+  },
+  {
+   "dir": "c2s",
+   "family": "STUN/TURN",
+   "identified": 159,
+   "mode": "unhinted",
+   "sessions": 249
+  },
+  {
+   "dir": "s2c",
+   "family": "STUN/TURN",
+   "identified": 139,
+   "mode": "hinted",
+   "sessions": 179
+  },
+  {
+   "dir": "s2c",
+   "family": "STUN/TURN",
+   "identified": 139,
+   "mode": "unhinted",
+   "sessions": 179
+  },
+  {
+   "dir": "c2s",
+   "family": "Syslog",
+   "identified": 20,
+   "mode": "hinted",
+   "sessions": 21
+  },
+  {
+   "dir": "c2s",
+   "family": "Syslog",
+   "identified": 20,
+   "mode": "unhinted",
+   "sessions": 21
+  },
+  {
+   "dir": "conn",
+   "family": "Syslog",
+   "identified": 0,
+   "mode": "hinted",
+   "sessions": 20
+  },
+  {
+   "dir": "conn",
+   "family": "Syslog",
+   "identified": 0,
+   "mode": "unhinted",
+   "sessions": 20
+  },
+  {
+   "dir": "conn",
+   "family": "TLS",
+   "identified": 420,
+   "mode": "hinted",
+   "sessions": 420
+  },
+  {
+   "dir": "conn",
+   "family": "TLS",
+   "identified": 420,
+   "mode": "unhinted",
+   "sessions": 420
+  },
+  {
+   "dir": "conn",
+   "family": "WebSocket",
+   "identified": 0,
+   "mode": "hinted",
+   "sessions": 400
+  },
+  {
+   "dir": "conn",
+   "family": "WebSocket",
+   "identified": 320,
+   "mode": "unhinted",
+   "sessions": 400
+  },
+  {
+   "dir": "c2s",
+   "family": "WireGuard",
+   "identified": 40,
+   "mode": "hinted",
+   "sessions": 41
+  },
+  {
+   "dir": "c2s",
+   "family": "WireGuard",
+   "identified": 40,
+   "mode": "unhinted",
+   "sessions": 41
+  },
+  {
+   "dir": "s2c",
+   "family": "WireGuard",
+   "identified": 40,
+   "mode": "hinted",
+   "sessions": 40
+  },
+  {
+   "dir": "s2c",
+   "family": "WireGuard",
+   "identified": 40,
+   "mode": "unhinted",
+   "sessions": 40
+  }
+ ],
+ "wall_seconds": 119.2
+}
