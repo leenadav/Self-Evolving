@@ -3,25 +3,31 @@
 Each hypothesis: statement, assumptions (A-X / PR #3 A-nn), measurable predictions (P-X-nn.x), prior that it is
 supported *at the stated threshold*, the null, and what would falsify it. Priors are mine, stated before data, and
 are not evidence. Thresholds are **proposals** to be frozen by the PI before any experiment (pre-registration,
-EXPERIMENT_DESIGN 8). Primary metrics are defined in EXPERIMENT_DESIGN 4: r = n*_KB / n*_scratch per target,
-summarised by the geometric mean over targets with a clustered bootstrap CI.
+EXPERIMENT_DESIGN 8).
 
-## Registry
+> **Revision 2 (2026-11-28, after FX-11..22).** The primary metric is now rho, the fraction of the scratch learner's missing
+> recall-vs-n area that an arm closes (EXPERIMENT_DESIGN 4), not r = n*_KB / n*_scratch; the registry below and the
+> "Revision 2 cards" section govern. Where an original card text below (r thresholds, 0.61, U-shape, synthetic source pool,
+> m up to 16 or 30) conflicts, it is **superseded**. Rationale and prior changes: `RESPONSE_TO_CHALLENGE.md`.
+
+## Registry (revision 2)
 
 | ID | Short statement | Prior | Status |
 |---|---|---|---|
-| H-X-01a | KB cuts observations-to-criterion on related, lineage-distinct targets: geomean r <= 0.80 | 0.55 | proposed |
-| H-X-01b | Same on unrelated (cross-cluster) targets: geomean r <= 0.90 | 0.35 | proposed |
-| H-X-02 | >= 3 composite primitives are net-compressive and used by >= 3 lineage-distinct families | 0.55 | proposed |
-| H-X-03 | On novel *compositions* of seen primitives, learned KB beats retrieval | 0.50 | proposed |
-| H-X-04 | KB halves candidate evaluations to first feasible module; U-shape with m | 0.50 / 0.40 | proposed |
-| H-X-05 | Lower miss rate on unseen implementations at fixed small n | 0.40 | proposed |
-| H-X-06 | Certified FP unchanged (by construction); empirical FP unchanged; abstention reported | 0.90 | proposed |
+| H-X-01a | **Confirmatory.** A1 vs A0 on lineage-related clusters: rho >= 0.10, CI lower bound > 0 (macro-only theory predicts rho in [0.05, 0.20]) | 0.45 | proposed |
+| H-X-01b | **Confirmatory.** Same on unrelated clusters: rho >= 0.05 (Tier 1 only unless Tier 2 is approved) | 0.30 | proposed |
+| H-X-02 | >= 3 composite primitives net-compressive, used by >= 3 lineage-distinct families, re-found leave-one-out | 0.50 | proposed |
+| H-X-03 | On composition-novel targets learned KB beats **best-of-k** retrieval (A5) by 0.15 in rho | 0.40 | proposed |
+| H-X-04 | KB-ordered search reaches first feasible module in <= half the candidate evaluations **and** not more CPU-seconds, at m = 8; U-shape withdrawn (m <= 8) | 0.40 | proposed |
+| H-X-05 | Lower miss rate on unseen implementations at small n (Tier 1 only) | 0.35 | proposed |
+| H-X-06 | **Safety gate.** Empirical FP upper bound on structured negatives under the pre-registered limit; certified (uniform-null) bound unchanged by design; abstention reported | 0.70 | proposed |
 | H-X-07 | Negative transfer: 1-bit code bound holds; real harm in OOV/poisoned conditions; rollback repairs | see card | proposed |
-| H-X-08 | Gamma(m) concave and saturating, still rising over m = 1..8 | 0.60 | proposed |
-| H-X-09 | KB cuts field-role inference error at n <= 5 | 0.50 | proposed |
-| H-X-10 | Learned KB non-inferior to a hand-authored codebook | 0.40 / 0.20 superior | proposed |
-| H-X-11 | Contribution is the certified integration only; not generic novelty | 0.30 that a non-trivial novelty claim survives | proposed |
+| H-X-08 | Gain non-decreasing in m up to 8; the 1/m form is exploratory | 0.40 | proposed |
+| H-X-09 | KB cuts field-role inference error at n <= 5 | 0.45 | proposed |
+| H-X-10 | **Confirmatory.** A1 vs A2 (authored codebook): non-inferior (CI lower bound of rho diff > -0.03) / superior (>= +0.03) | 0.35 / 0.15 | proposed |
+| H-X-11 | Only a certified-integration novelty claim is plausible (cumulative library learning not found; scratch-control transfer is routine; TransRE exists) | 0.15 | proposed |
+| H-X-12 | **Safety gate.** Re-running earlier sources after each KB update shows no regression beyond tolerance; guard-free greedy KB monotone with prior 0.60, guarded 0.95 by construction | 0.60 / 0.95 | proposed |
+| H-X-13 | A content-prior-only KB (A7) achieves >= half of A1's gain, separating the content channel (exploratory) | 0.40 | proposed |
 
 ## Cards
 
@@ -116,3 +122,31 @@ scratch learner.
 **Prediction.** The falsifier's prior-art search finds neither (i) cumulative cross-protocol primitive learning in
 protocol inference nor (ii) transfer evaluated with a paired scratch control. Prior 0.30 that both are absent.
 **Null.** Prior art covers it; the track is then an engineering application, which is still a valid outcome.
+
+## Revision 2 cards (govern over conflicting text above)
+
+### H-X-01 (revision 2)
+Metric rho (EXPERIMENT_DESIGN 4). Thresholds are derived from the Step 0 measurement: structure share 0.222 (CI [0.189, 0.278]), implying macro-only r_L of
+about 0.84-0.93 and rho of about 0.05-0.20. P-X-01c becomes: Spearman(AULC-based difficulty, L_0) >= 0.5 as an ordering diagnostic only; the Occam ratio 0.61 is dropped as a
+quantitative prediction (the bound is vacuous at n <= 64, FX-17). P-X-01d (curves converge as n grows) retained. Falsified if the CI upper bound of rho is below 0.05 on 01a with
+>= 8 clusters. "Related" = same or adjacent cluster in the committed cluster map, not defined through phi.
+
+### H-X-04 (revision 2)
+No synthetic source pool; m <= 8. The U-shape (library bloat at m <= 30) is withdrawn as untestable; it needs an independent source generator.
+
+### H-X-06 (revision 2)
+Gate. The pre-registered limit applies to the Clopper-Pearson upper bound on a negative set that includes structured and look-alike traffic (all non-target engine-family
+fixtures, length-prefixed decoys, the falsifier's look-alikes). The uniform-null certificate is not evidence about structured benign traffic.
+
+### H-X-10 (revision 2): confirmatory
+See registry margins. If A2 ties A1, the track's conclusion is that better priors suffice and accumulation machinery adds nothing at this scale. A2's author and LLM use are declared
+(`RESPONSE_TO_CHALLENGE.md`). A2+ is reporting only.
+
+### H-X-12 Non-regression on earlier sources (new, FX-22)
+After each source is added, rerun frozen recall and uniform-null-certified FP on every earlier source; reject (roll back) a KB update that regresses any of them beyond its tolerance;
+randomise R source orderings to expose order dependence of greedy library learning. Prediction: a guard-free greedy KB is monotone with probability 0.60. Falsified (as a design claim) if the
+guarded KB still regresses an earlier source.
+
+### H-X-13 Content-prior channel (new, FX-16), exploratory
+A7 (byte-value and small-integer priors only). Prediction: A7 captures >= half of A1's rho. If so, much of the gain is content-prior, not structural reuse, and
+H-X-02 must be interpreted accordingly; A7 is also a source of negative transfer on random-looking constants.

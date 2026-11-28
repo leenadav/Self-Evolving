@@ -14,6 +14,9 @@ representability A-11, no live probing A-08, first-message scope). These are add
 | A-X-05 | The target generator is independent of the KB vocabulary and of the engine's parsers (authored by the falsifier, seed withheld) | all experimental claims | Vocabulary leakage: transfer is guaranteed by construction, result meaningless (L-X-01) |
 | A-X-06 | Same learner, same compression code, same candidate-evaluation budget and same samples in every arm | paired comparison | Differences are attributable to something other than the KB |
 | A-X-07 | Results are robust to the choice of model code (A-05); re-run under an alternative code | all code-length claims | Gains may be artefacts of the tag cost convention shared by KB and learner |
+| A-X-09 | The source set is the engine's binary families only (>= 10 distinct messages), never a target generator; lineage and clusters are committed by the falsifier first | accumulation, H-X-08 | Exchangeability and the accumulation curve reflect the generator, not protocols (FX-13) |
+| A-X-10 | No LLM is invoked at run time in any arm; authoring LLM use is declared (RESPONSE_TO_CHALLENGE) | all arms | Hidden prior knowledge enters the comparison (FX-06, FX-12) |
+| A-X-11 | The negative set includes structured and look-alike traffic; certified FP means uniform-null certified | H-X-06 | Safety claim unsupported (FX-19) |
 | A-X-08 | Per-target gains are independent enough across targets for the sign test and a clustered bootstrap with target as the unit | statistics | Effective sample size is smaller than the target count |
 
 ## Limitations
@@ -39,3 +42,5 @@ representability A-11, no live probing A-08, first-message scope). These are add
 - **L-X-08 No claim about multi-message or stateful protocols**; transfer of automaton fragments is out of scope for
   Phase A.
 - **L-X-09 Greedy library learning is order-dependent and has no optimality guarantee** (NP-hard underlying problem).
+- **L-X-10 Few clusters.** About 7-8 independent lineage clusters among 11 usable families; the sign test is limited (7 of 8 gives p = 0.035) and m <= 8 (FX-13, FX-21).
+- **L-X-11 Author-side LLM correlation** between theory, learner, A2 and the falsifier's generator cannot be removed, only measured through phi, tier 2 and v2 (FX-12).

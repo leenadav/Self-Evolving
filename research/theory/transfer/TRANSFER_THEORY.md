@@ -76,8 +76,10 @@ construction (it is what a synthesiser needs) and the Bayes form for the theory 
 3. **Search channel**: C orders candidate generation, reducing evaluations to a feasible module (H-X-04). Search can
    speed up with zero change in the argmin.
 
-Content (a specific magic value, a specific value set) is **not** a transferable channel except by ancestry, so the
-structure-only bound below holds.
+4. **Content-prior channel** (added after FX-16): a learned prior over literal bytes and small integers (zero padding, 0x00/0x01 versions, printable ASCII, CRLF) lowers
+   literal cost without ancestry. It is not covered by the structure-only bound below, and it is also a source of negative transfer on random-looking constants.
+
+A *specific* magic value or value set transfers only by ancestry; the macro-only bound below concerns channels 1-2 without a content prior.
 
 ## 3. Upper bound on structure transfer  [Derived, elementary]
 
@@ -96,6 +98,14 @@ primitives) saves ~5.7 bits per instance. **So macro-only transfer is predicted 
 cheap to measure on the existing fixtures before any learner exists (see EXPERIMENT_DESIGN, step 0). Large effects
 require the parameter or search channels, or expressive primitives.
 
+### 3.1 Correction and measurement (revision 2)
+The illustration above is arithmetically inconsistent: the items it lists sum to about 143 bits (71 structure + 72 named literal), a structure share of 0.50, not 0.35 (FX-15). Both
+numbers are illustrations. **Measured** (pre-registered method, unchanged after seeing data; `research/experiments/transfer/RESULT_STRUCTURE_SHARE.md`): median structure
+share over 11 binary engine families **0.222**, two-stage 95% CI [0.189, 0.278], stable across window, SET cap and LEN detection; **0.326** under an alternative code (3-bit tags, fixed 8-bit integers). The registered prediction (0.30-0.40) was not met under
+the primary code, and the share depends on the model code by about 0.1. Implied bounds: r_L >= 0.67-0.79 if all structure vanished (a ceiling) and about 0.84-0.89 if a codebook halves it, so
+macro-only transfer is expected to be small: **r_L of about 0.84-0.93, i.e. at most about 11-16% of model cost**. The earlier range 0.75-0.95 is withdrawn. These are measured on a proxy template of
+the first <= 24 bytes of the authors' fixtures, not on a learned model of whole messages (limits in the result file).
+
 ## 4. Sample-complexity predictions
 
 ### 4.1 Occam translation  [Established, realizable case; MF section 8]
@@ -105,7 +115,7 @@ target miss rate eps** scales as
 
   n*(C) / n*(empty) ≈ ( L_C ln2 + ln(1/delta) ) / ( L_0 ln2 + ln(1/delta) ).
 
-Example: L_0 = 200 bits, L_C = 120, delta = 0.05: (83.2+3.0)/(138.6+3.0) = 0.61. Caveats: the Occam bound is an
+Example (arithmetic only): L_0 = 200 bits, L_C = 120, delta = 0.05: (83.2+3.0)/(138.6+3.0) = 0.61. **Revision 2: this is not a prediction.** At miss rate 0.10 the bound needs about 1416 flows (L_0) and 862 (L_C), above any n measurable with 5-64 distinct messages per family, so it is vacuous there and learners sit far inside it (FX-17). Only the ordering (smaller L, faster learning) is kept; the metric is the area under the recall-vs-n curve (EXPERIMENT_DESIGN 4). Caveats: the Occam bound is an
 *upper* bound and a learner may be far inside it in both arms; the prediction is about the **ratio**, and holds only
 if the learner is Occam-limited. Diagnostic prediction (P-X-01c): across targets, log n*_scratch correlates
 positively with L_0 (Spearman >= 0.5). If it does not, the sample-complexity mechanism is wrong regardless of the

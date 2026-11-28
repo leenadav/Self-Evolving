@@ -1,104 +1,82 @@
-# TRANSFER EXPERIMENT DESIGN: scratch vs accumulated (Sonnet 1, track X)
+# TRANSFER EXPERIMENT DESIGN: scratch vs accumulated (Sonnet 1, track X) — revision 2
 
-Design only. No implementation until the PI approves. The approved POC is untouched; this track reuses its learner as a
-black box (or its successor), differing only in the knowledge base.
+Revision 2 (2026-11-28) responds to FX-11..22 (see `RESPONSE_TO_CHALLENGE.md`) and the PI rulings. Design only; no implementation until the PI
+approves. The approved POC is untouched. The learner is a black box shared by all arms, differing only in the knowledge base.
 
 ## 1. Question
-Does accumulated knowledge from sources S reduce observations, synthesis effort, and miss rate on an unseen target t,
-without raising certified false positives, versus a scratch learner under identical conditions?
+Does accumulated knowledge from sources S reduce the number of observations needed, the synthesis effort and the miss rate on an unseen target t, without raising
+false positives and without regressing earlier sources, versus a scratch learner and versus a hand-authored codebook, under identical conditions?
 
 ## 2. Arms (identical learner, budget, samples, seeds, compression code, negative set)
 
-| Arm | KB | Purpose |
-|---|---|---|
-| A0 scratch | empty (base B only) | The comparator for every claim |
-| A1 accumulated | codebook learned from sources S (greedy MDL library learning, THEORY 2.1) | The hypothesis |
-| A2 authored | hand-written RFC-idiom codebook (length prefix, TLV, header, delimiter, varint), written *before* seeing targets | Value of learning vs writing (H-X-10) |
-| A3 shuffled | A1 with primitive parameter semantics permuted (same size and weights) | Capacity/bias control: gain from having a prior at all? |
-| A4 random | random codebook of matched size, mixed with B | Chance-level KB |
-| A5 retrieval | store source models verbatim; target proposals = nearest source model, then edit | Abstraction vs memorisation (H-X-03) |
-| A6 pooled data | source *samples* added as extra context, no primitives | Whether any benefit is just more data |
+| Arm | KB | Purpose | LLM at run time | Authoring |
+|---|---|---|---|---|
+| A0 scratch | empty (base B only), searched uniformly **and** frequency-ordered (both reported) | Comparator | no | learner code by Claude |
+| A1 accumulated | codebook learned from sources S (greedy MDL library learning, THEORY 2.1) | The hypothesis | no | algorithmic |
+| A2 authored | hand-written idiom codebook from a frozen list of published idioms, hashed and committed **before any target exists**, no target specs in the author's context | **Confirmatory comparator for A1** (FX-11) | no | LLM-drafted unless a human writes or audits it (PI to decide; human recommended) |
+| A2+ | A2 plus learned deltas | Reporting only | no | algorithmic |
+| A3 shuffled | A1 with primitive parameter semantics permuted | Generic-prior control | no | algorithmic |
+| A4 random | random codebook of matched size, mixed with B | Chance-level KB | no | algorithmic |
+| A5 retrieval | **best-of-k** nearest source models with an edit budget equal to A1's search budget | Abstraction vs memorisation (H-X-03) | no | algorithmic |
+| A6 pooled data | source samples as extra context, no primitives | Is it just more data | no | algorithmic |
+| A7 content prior | byte-value and small-integer priors only, no composite primitives | Separates the content channel (FX-16, H-X-13) | no | algorithmic |
 
-A3, A4 must not beat A1 (else the benefit is a generic prior effect or noise). All arms are mixtures with B (A-X-02),
-so a flag bit bounds code-length negative transfer.
+A3, A4 must not beat A1. All arms are mixtures with B (A-X-02), so a flag bit bounds code-length negative transfer. **No arm calls an LLM at run time.**
 
-## 3. Curriculum: leave-k-families-out
+## 3. Sources, clusters, curriculum
+- **Sources are engine families only**: the binary families with >= 10 distinct messages measured in `research/experiments/transfer/RESULT_STRUCTURE_SHARE.md`
+  (giop, kerberos, ldap, modbus, onc-rpc, opcua, postgresql, rdp, smb1, smb2, socks5), unless the falsifier adds more by an independent route.
+  **No source is ever drawn from a target generator and no synthetic source pool is used** (FX-13). Consequence: m <= 8 after leaving out the target and its lineage.
+- **Clusters and lineage** are committed by the Falsifier *before* the KB is built: at least BER/ASN.1 (ldap, kerberos), SMB (smb1, smb2), and RPC/IDL encodings
+  (onc-rpc, giop), plus the falsifier's additions. Hold out the target's whole lineage cluster. Expect about 7-8 independent clusters, which caps power (L-X-04).
+- Draws: m in {0, 1, 2, 4, 8}, R = 10 draws and R orderings per m; strata: mixed (>= 3 clusters), same-cluster only, other-cluster only.
+- The unit of analysis is the lineage cluster (not the message, not the family).
 
-- **Pool.** Sources: engine families usable as KB inputs. FEASIBILITY_ASSESSMENT section 4 lists about 13 plausible
-  binary families (ldap, smb2, postgresql, kerberos, tacacs-plus, giop, cql, dcerpc, socks5, modbus, opcua, tns, kafka).
-  Plus a synthetic source pool from the generator (section 5) for scale.
-- **Clusters.** Fix *before* any run, by an a-priori framing class and lineage graph (fixed-header, BER/ASN.1,
-  type-length-prefixed, text-delimited), independent of learned similarity.
-- **Folds.** For each target t: hold out t and its lineage relatives (SMB1 with SMB2). Draw source sets of size
-  m in {0, 1, 2, 4, 8, 16} (16 only on the synthetic pool), R = 10 random draws per m, R orderings each.
-  Stratify draws: **mixed** (>= 3 clusters), **same-cluster only**, **other-cluster only**. k (families left out) is
-  the held-out fraction; k in {1, 2, 4} on the engine pool, larger on the synthetic pool.
-- **Unit of analysis is the target**, T targets (L-X-04). Recommended T >= 12: a sign test with 10 of 12 positive
-  has one-sided p = 0.019, with 9 of 12 p = 0.073. T = 8 needs 7 of 8 (p = 0.035).
+## 4. Metrics
 
-## 4. Metrics (primary pre-registered; others secondary)
+**Primary (FX-17): area under the held-out-recall-vs-n curve.** Grid n in {2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64} independent flows (distinct messages, split by seed,
+A-03; capped by the fixtures' diversity), recall measured at *certified* FP <= eps with the **uniform-null** certificate (MF Lemmas 2-3), 20 resamples per n.
+AULC is the mean recall over the grid on a log-n axis. **rho = (AULC_arm - AULC_A0) / (1 - AULC_A0)**: the fraction of the baseline's missing area the arm closes.
+Summary: mean rho over lineage clusters with a cluster-bootstrap 95% CI.
+**Secondary**: n* by interpolating a monotone fit of recall vs n (right-censored beyond the grid; survival-style estimator); never doubling and never a ratio of grid-quantised values.
+The Occam ratio (0.61) is **not** a prediction (vacuous at these n, FX-17).
 
-- **n\*(t, arm)**: smallest number of independent flows (distinct messages, split by seed, A-03) at which held-out recall
-  >= 0.90 at certified FP <= eps (eps = 1e-3 at k = 1000 messages/flow, which requires >= 20 bits, MF Lemma 3).
-  Bracketed by doubling n = 2, 4, 8, ..., 256 with 20 resamples each.
-  **Primary: r_t = n\*_arm / n\*_A0; summary: geometric mean over targets, clustered bootstrap CI (target as unit).**
 - Gamma(t | C) in bits (excludes L(C)); breakeven N_future = L(C)/Gamma.
-- Candidate evaluations to first feasible certified module (primary for search, H-X-04); wall-clock secondary.
-- Held-out recall vs n curves; miss rate on held-out *implementations* (H-X-05).
-- Abstention rate; empirical FP on the untouched negative set; certified FP bound (H-X-06).
-- Field-role error vs ground truth at n in {2, 3, 5, 10, 100} (H-X-09).
-- Per-primitive Delta, number of families using it, leave-one-family-out re-discovery (H-X-02).
-- **Lower tail**: worst-decile r_t across targets (negative transfer is a tail phenomenon).
-- Reported at two levels: **model level** (primary) and **landed signature JSON level** (L-X-06).
+- Search cost: candidate evaluations **and** CPU-seconds, reported together (FX-20).
+- Miss rate on held-out implementations (H-X-05); field-role error at n in {2, 3, 5, 10, 100} against generator ground truth (H-X-09).
+- Per-primitive Delta, families using it, leave-one-family-out re-discovery (H-X-02).
+- **Safety gates**: (a) empirical Clopper-Pearson FP upper bound on the structured-negative set (H-X-06); (b) non-regression on earlier sources (H-X-12); abstention reported.
+- Lower tail: worst-decile rho across clusters.
+- Two reporting levels: model level (primary) and landed signature JSON (secondary, L-X-06).
 
-## 5. Unseen target: private synthetic protocol generator
-
-Requirements, owned by the **falsifier**, not by the learner or by me:
-1. Authored independently, without reading the KB vocabulary or the engine parsers; seed withheld from the Theorist and
-   Engineer. Commitment: the falsifier publishes SHA-256 of (generator source, seed) before the KB is frozen; reveal
-   after results are recorded.
-2. Two knobs reported for every target: **structural overlap phi** (fraction of the target's structural cost expressible by
-   primitives in the KB) and **out-of-vocabulary rate** (bit-packed fields, non-1-byte BER-like tags, checksums,
-   non-linear dependencies). Dose-response over phi in {0, 0.25, 0.5, 0.75, 1}: gain must be monotone in phi (a check
-   that the effect is structural and not an artefact of the generator).
-3. **Composition-novel** targets for H-X-03: each primitive seen in sources, the combination never seen.
-4. **Decoys**: protocols with surface similarity (same magic or length field position) but different structure, to
-   exercise negative transfer (convention clash, 6.3 item 2).
-5. **Multiple implementations** per protocol (optional fields, versions, value distributions) for H-X-05, with
-   implementations unseen at training.
-6. Labelled flows, cleartext first-message, loopback synthetic only (AGENTS.md); no capture of real traffic.
-7. An untouched negative set (random bytes, known-family flows, other synthetic protocols) disjoint from anything the
-   learner or KB has touched (A-15).
-
-A second, weaker target family: held-out **engine families** (the real parsers' structure), clearly flagged as
-authors' fixtures (L-X-05), useful for sign-test breadth but not as independent evidence.
+## 5. Targets (tiers)
+- **Tier 1 mechanism**: falsifier-private synthetic protocols, seed withheld and committed by SHA-256 before the KB is frozen. phi (overlap with the **frozen** KB) and the
+  out-of-vocabulary rate are computed per target *before any run*; results are reported as a function of phi (dose-response). The falsifier's current sealed set is the
+  high-phi end (disclosed); a second sealed set v2 with a documented OOV rate is recommended (PI/falsifier decision). Includes composition-novel targets (H-X-03), decoys
+  and multiple implementations per protocol (H-X-05). Cleartext first message, loopback synthetic only (AGENTS.md).
+- **Tier 0 breadth**: held-out engine families (authors' fixtures, L-X-05); sign-test breadth only, not independent evidence.
+- **Tier 2 realism**: real protocols not in the engine fixtures and not by the engine's authors, as loopback traffic from independent implementations. **Requires a Lee decision**
+  (AGENTS.md); not assumed. Without it, no claim beyond mechanism.
+- **Negative set (untouched)**: random bytes, **all non-target engine-family fixtures, length-prefixed decoys, the falsifier's look-alikes** (structured negatives, FX-19).
+  Certified FP is called *uniform-null certified* everywhere.
 
 ## 6. Controls for leakage and confounds
-- Paired comparison: same samples, same seeds, same proposal tie-breaks, same budget B_eval and CPU limit in every arm.
-- Splits by distinct message and by seed, never by case (BASELINE_REPORT: mutations of few seeds).
-- KB frozen and hashed before targets are touched; targets never used for library learning; no hyperparameter tuning on
-  targets (tune on a disjoint dev protocol set).
-- Alternative model code (A-X-07) replicated for the headline numbers.
-- Positive control: a KB deliberately built from the target's own primitives must show large gain (power check);
-  negative control: a deliberately wrong KB must hurt (H-X-07 null interpretation).
-- Researcher degrees of freedom: thresholds, metrics and exclusion rules fixed in section 8; any deviation recorded.
+Paired comparison (same samples, seeds, tie-breaks, budget, CPU limit); splits by distinct message and seed, never by case; KB frozen and hashed before targets are touched,
+no tuning on targets (dev protocols disjoint); alternative model code (A-X-07) for headline numbers, since the structure share moves by about 0.1 with the code (RESULT);
+positive control (KB built from the target's own primitives must show a large gain) and negative control (a deliberately wrong KB must hurt); LLM-use declaration in
+`RESPONSE_TO_CHALLENGE.md` is part of the registration.
 
-## 7. Statistics
-- Primary: geometric mean of r_t over T targets, clustered bootstrap (resample targets, then draws), 95% CI; practical
-  equivalence region [0.95, 1.05].
-- Direction: one-sided sign test on r_t < 1 (T >= 12).
-- Dose-response and accumulation: mixed-effects regression of log n* on m, phi, arm, with target as random intercept;
-  model comparison for Gamma(m) = Gamma_inf - c/m vs linear vs constant by leave-one-target-out cross-validation.
-- Multiplicity: H-X-01a/b are the confirmatory family; others exploratory and labelled so. Holm correction across the
-  confirmatory family.
+## 7. Confirmatory family, safety gates, statistics
+- **Confirmatory contrasts** (Holm-corrected): H-X-01a (A1 vs A0, related clusters, rho >= 0.10, CI lower bound > 0), H-X-01b (unrelated clusters, rho >= 0.05), and
+  **H-X-10 (A1 vs A2)**: non-inferior if CI lower bound of rho_A1 - rho_A2 > -0.03, superior if >= +0.03 with CI lower bound > 0. Everything else is exploratory and labelled.
+- **Safety gates** (each must pass; they are requirements, not tests of an effect, so no correction): H-X-06 structured-negative FP bound under the pre-registered limit; H-X-12 non-regression on every earlier source.
+- Bootstrap clustered by lineage cluster (and by generator for Tier 1). Direction: one-sided sign test across clusters (about 8: 7 of 8 gives p = 0.035; this is the best case).
+  Mixed-effects regression of rho on m, phi and arm with cluster as a random intercept. Curve forms (1/m vs linear vs constant) are reported descriptively unless separated by a
+  mean cross-validated log-loss difference >= 0.05 with CI lower bound > 0; only five m values exist, so the 1/m form is exploratory.
 
 ## 8. Pre-registration, stopping, hand-offs
-- Step 0 (cheap, analysis only): decompose L_struct vs L_content on engine fixtures to test the structure-only bound
-  (THEORY 3) before building anything. If L_struct/L_0 < 0.15 macro transfer cannot exceed ~15% and the track should
-  say so early.
-- Freeze thresholds in TRANSFER_HYPOTHESES.md, the arms, the metrics and the exclusion rules *before* arm A1 is run.
-- Stop if A3/A4 match A1 (no structure-specific effect), or if the positive control fails (harness broken).
-- Hand-offs: falsifier owns generator, held-out implementations, negative set, and an independent evaluation of the
-  harness; engineer owns the learner and arms; PI decides whether macro-only results justify expressive primitives (which
-  need engine representability and are outside the approved POC).
-- Report negative results with the same prominence as positive ones.
+- Step 0 (done): `PREREGISTRATION_STRUCTURE_SHARE.md`, `RESULT_STRUCTURE_SHARE.md`: median structure share 0.222 under the primary code (CI [0.189, 0.278]), 0.326 under an alternative code; macro-only transfer is bounded to roughly 11-16% of model cost (half-structure case).
+- Freeze thresholds, arms, metrics and exclusion rules before A1 is run. Stop if A3/A4 match A1, or the positive control fails.
+- Hand-offs: falsifier owns generators, held-out implementations, negative set, lineage map and an independent harness evaluation; engineer owns the learner and arms;
+  the PI decides A2's author, Tier 2, v2, and whether macro-only results justify expressive primitives (outside the approved POC).
+- Negative results are reported with the same prominence as positive ones.

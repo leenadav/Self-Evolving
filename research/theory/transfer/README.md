@@ -16,7 +16,9 @@ here modifies `protocol-detector`. I read `research/theory/` and `research/engin
 | `TRANSFER_THEORY.md` | Primitives, knowledge base as MDL codebook / hierarchical prior, what transfers, sample-complexity predictions, accumulation curve, negative transfer, certification independence, limits |
 | `TRANSFER_HYPOTHESES.md` | Registry and per-hypothesis cards H-X-01..H-X-11: assumptions, measurable predictions, priors, nulls, what falsifies |
 | `TRANSFER_ASSUMPTIONS.md` | A-X-nn assumptions and L-X-nn limitations |
-| `TRANSFER_EXPERIMENT_DESIGN.md` | Scratch vs accumulated protocol under identical conditions: arms, leave-k-families-out curriculum, private synthetic target, metrics, statistics, leakage controls, hand-offs |
+| `RESPONSE_TO_CHALLENGE.md` | Point-by-point reply to FX-11..22: concessions, narrowings, updated priors, LLM-use declaration |
+| `../../experiments/transfer/` | Pre-registered Step 0 (structure share): method, script, result (0.222, prediction not met) |
+| `TRANSFER_EXPERIMENT_DESIGN.md` (revision 2) | Scratch vs accumulated protocol under identical conditions: arms, leave-k-families-out curriculum, private synthetic target, metrics, statistics, leakage controls, hand-offs |
 
 Relative links to `../MATHEMATICAL_FORMULATION.md` (and `A-nn`, `L-nn`, `H-T-nn`) refer to the Phase A theory of PR #3 and
 resolve once it is merged; this branch is cut from `main`.
@@ -32,7 +34,7 @@ verified in this session**; prior-art verification belongs to the falsifier.
 1. Transfer is not free: by a no-free-lunch argument it can only help where target protocols share structure with the
    sources, and that is an empirical question about how real protocols are designed.
 2. In description-length terms, *structure* transfer is bounded by the share of a protocol's model cost spent on
-   structure rather than on content (specific constants, value sets). That share is probably modest, so a large
+   structure rather than on content (specific constants, value sets). That share is modest (measured 0.22 on the engine fixtures, Step 0), so a large
    sample-complexity reduction from macro-primitives alone is **not** expected; larger effects, if any, come from
    ambiguity resolution at very small n, search guidance, and expressive primitives (TRANSFER_THEORY.md 3, 4).
 3. Negative transfer is bounded to 1 bit *in code length* by a one-line construction, but not in generalization or
