@@ -149,3 +149,20 @@ So I have not produced a cycle-1 `obs.jsonl`, because writing one from the prose
 - `final` set on exactly one record;
 - the CLI rebuild being identical to the live file;
 - a changed taxonomy hash refusing the arm.
+
+## Cycle-2 tagger (D-072, #109)
+
+The tagger is now frozen by hash, the same way as the proposer. The `obs` block names `tagger_file` and `tagger_sha256`, and the arm is refused in two cases:
+- the tagger file is missing, or its hash differs;
+- `tagger_cmd` does not run that file.
+
+`run_config.example.json` carries the cycle-2 values:
+- `tagger.py` `a20160e4…e801`, which checks `space.json` `1e6bee80…731a` itself;
+- taxonomy `c47380ba…04138`;
+- `rerun_failures: true`, which the falsifier requires so that K5 sees deterministic failures.
+
+I checked the frozen tagger against what the harness writes:
+- `notify-arm type=16384 side=request body=none` tags to `["tag:kind=no-data", "tag:site=late"]`;
+- the same text with a trailing newline tags to `[]`.
+
+The harness stores the candidate exactly as the arm sent it, so a proposer that appends a newline gets no features. Arms do not run until P0 confirms the first-failure site.

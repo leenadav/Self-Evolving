@@ -102,12 +102,18 @@
   "{seed}"
  ],
  "obs": {
-  "taxonomy": "/harness/taxonomy/taxonomy.json",
+  "taxonomy": "/harness/space/taxonomy.json",
   "taxonomy_sha256": "c47380ba6149931961089fd01eeb0662d8c21e7ffbccedab4a207cd637d04138",
+  "tagger_file": "/harness/space/space_c2/tagger.py",
+  "tagger_sha256": "a20160e44ca1e086abf832bc330958fbee2599006bf8582b8dee72d2df17e801",
   "tagger_cmd": [
-   "FALSIFIER-SUPPLIES: the proposer-space/1 template-and-slot tagger; candidate path appended; prints a JSON list of tags"
+   "/usr/local/bin/python3",
+   "-I",
+   "-B",
+   "/harness/space/space_c2/tagger.py"
   ],
   "cycle": 2,
-  "rerun_failures": true
+  "rerun_failures": true,
+  "_note": "Cycle-2 space (falsifier D-072, #109): space.json 1e6bee80...731a sits beside tagger.py, which checks it. rerun_failures must stay true (K5 needs deterministic failures). Superseded with a new freeze if P0 moves the first-failure site."
  }
 }
