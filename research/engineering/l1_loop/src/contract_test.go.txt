@@ -1,3 +1,5 @@
+//go:build l1testpin
+
 package l1
 
 import (
@@ -27,7 +29,7 @@ func (m *mockChecker) Check(r ContractRequest) ContractVerdict {
 func runWithContract(t *testing.T, c ContractChecker, from Tier) (*Loop, Config) {
 	t.Helper()
 	cfg := DefaultConfig()
-	cfg.Contract, cfg.ContractFromTier = c, from
+	cfg.Contract, cfg.Signer = c, HMACSigner{Key: []byte("test-key")}
 	l := NewLoop(cfg)
 	if err := l.Admit(markRule("good", "famG")); err != nil {
 		t.Fatal(err)
@@ -103,15 +105,52 @@ func TestContractErrorAndPanicFailClosed(t *testing.T) {
 	}
 }
 
-func TestContractNotConsultedBelowFromTierOrWhenNil(t *testing.T) {
-	m := &mockChecker{out: ContractAccept}
-	l, _ := runWithContract(t, m, P3)
-	if len(m.calls) != 0 || count(l, EvPromote) < 1 {
-		t.Fatalf("calls %d promotes %d: the gate applies only at tiers >= ContractFromTier", len(m.calls), count(l, EvPromote))
+func TestNilCheckerOrSignerRefusesEveryPromotion(t *testing.T) { // W1
+	for name, mut := range map[string]func(*Config){"nil checker": func(c *Config) { c.Contract = nil }, "nil signer": func(c *Config) { c.Signer = nil }} {
+		cfg := DefaultConfig()
+		cfg.Contract, cfg.Signer = &mockChecker{out: ContractAccept}, HMACSigner{Key: []byte("k")}
+		mut(&cfg)
+		l := NewLoop(cfg)
+		if err := l.Admit(markRule("good", "famG")); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < 200; i++ {
+			_ = l.Observe(Unit{ID: fmt.Sprintf("c-%d", i), Family: "other", Window: []byte{0, 1, 2, 3}}, []byte("auth"), int64(i))
+		}
+		if h, why := l.Halted(); !h || !strings.Contains(why, "contract-error") || count(l, EvPromote) != 0 || l.Registry().Current().Tiers["good"] != P0 {
+			t.Fatalf("%s: halted %v %q promotes %d tiers %v", name, h, why, count(l, EvPromote), l.Registry().Current().Tiers)
+		}
 	}
-	l, _ = runWithContract(t, nil, P1)
-	if count(l, EvContract) != 0 || count(l, EvPromote) < 1 {
-		t.Fatal("a nil checker must leave the loop as before")
+}
+
+func TestForgedOrUnsignedVerdictFailsReplay(t *testing.T) { // W6
+	m := &mockChecker{out: ContractAccept}
+	l, cfg := runWithContract(t, m, P1)
+	evs := append([]Event(nil), l.Log()...)
+	rechain := func(evs []Event) {
+		prev := ""
+		for i := range evs {
+			evs[i].Prev = prev
+			evs[i].seal()
+			prev = evs[i].Hash
+		}
+	}
+	for name, mut := range map[string]func(*Event){"reason changed": func(e *Event) { e.Reason = "verifier-accept forged" }, "signature cleared": func(e *Event) { e.Sig = "" }, "outcome flipped": func(e *Event) { e.Outcome = ContractAccept; e.Reason = "x" }} {
+		f := append([]Event(nil), evs...)
+		for i := range f {
+			if f[i].Kind == EvContract {
+				mut(&f[i])
+				break
+			}
+		}
+		rechain(f) // the attacker recomputes the unkeyed hash chain; the MAC still fails
+		if Replay(cfg, []Candidate{markRule("good", "famG")}, f) == nil {
+			t.Fatalf("%s: forged verdict replayed without error", name)
+		}
+	}
+	cfg.Signer = HMACSigner{Key: []byte("other-key")}
+	if Replay(cfg, []Candidate{markRule("good", "famG")}, l.Log()) == nil {
+		t.Fatal("replay with a different key succeeded")
 	}
 }
 
@@ -139,83 +178,251 @@ func TestReplayDoesNotCallTheChecker(t *testing.T) {
 
 // ---- ExecChecker with a mock verifier script (the real verifier is never run here)
 
-func execChecker(t *testing.T, body string) *ExecChecker {
-	dir := t.TempDir()
-	p := filepath.Join(dir, "mock_verify.sh")
-	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	pin, _ := fileSHA(p)
-	return &ExecChecker{Interpreter: "/bin/sh", Script: p, PinSHA256: pin, Anchor: "ANCHOR", PublicCases: "CASES", ReportDir: dir, Timeout: 5 * time.Second,
-		Build: func(ContractRequest) (string, func(), error) { return "/bin/true", func() {}, nil }}
+type fixture struct {
+	x                *ExecChecker
+	dir, bin, anchor string
+	cand             string // sha of the built binary
 }
 
-func req() ContractRequest {
-	return ContractRequest{Rule: "r/1", RuleHash: "h", From: P0, To: P1, Version: "0123456789abcdef"}
+// execChecker builds a checker around a /bin/sh mock; the mock writes a report bound to the binary and anchor unless the body says otherwise.
+func execChecker(t *testing.T, body string) *fixture {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "mock_verify.sh")
+	pre := "C=$(sha256sum \"$1\"|cut -d' ' -f1)\nA=$(sha256sum \"$3\"|cut -d' ' -f1)\nR=\"$7\"\nrep() { printf '{\"candidate_sha256\":\"%s\",\"anchor_sha256\":\"%s\",\"verdict\":\"%s\"}' \"$C\" \"$A\" \"$1\" > \"$R\"; }\n"
+	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+pre+body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	anchor, bin, cases, content := filepath.Join(dir, "anchor"), filepath.Join(dir, "cand"), filepath.Join(dir, "cases.json"), filepath.Join(dir, "content.src.json")
+	for f, c := range map[string]string{anchor: "anchor-binary", bin: "candidate-binary", cases: "[]", content: "{}"} {
+		if err := os.WriteFile(f, []byte(c), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pinOverride = sh(t, p) // test-only (l1testpin build tag): replace the pin to run a mock script
+	t.Cleanup(func() { pinOverride = "" })
+	x := &ExecChecker{Interpreter: "/bin/sh", InterpreterArgs: []string{}, Script: p, Anchor: anchor, AnchorSHA256: sh(t, anchor), PublicCases: cases, PublicCasesSHA256: sh(t, cases), ContentPath: content, ContentSHA256: sh(t, content),
+		LedgerPath: filepath.Join(dir, "ledger"), Timeout: 5 * time.Second}
+	f := &fixture{x: x, dir: dir, bin: bin, anchor: anchor, cand: sh(t, bin)}
+	x.Build = func(r ContractRequest) (BuildResult, error) {
+		return BuildResult{Binary: bin, RulesetSHA256: r.RulesetSHA256, Cleanup: func() {}}, nil
+	}
+	return f
 }
 
 func TestExecCheckerMapsExitCodes(t *testing.T) {
 	for code, want := range map[int]byte{0: ContractAccept, 1: ContractReject, 2: ContractError, 3: ContractError, 127: ContractError} {
-		x := execChecker(t, fmt.Sprintf("echo '{}' > \"$7\"\nexit %d\n", code))
-		v := x.Check(req())
+		verdict := map[int]string{0: "ACCEPT", 1: "REJECT"}[code]
+		f := execChecker(t, fmt.Sprintf("rep %s\nexit %d\n", verdict, code))
+		v := f.x.Check(req())
 		if v.Outcome != want {
 			t.Fatalf("exit %d: outcome %c want %c (%s)", code, v.Outcome, want, v.Reason)
 		}
-		if code <= 1 && !strings.Contains(v.Reason, "report sha256:") {
-			t.Fatalf("exit %d: no report hash in %q", code, v.Reason)
+		if code <= 1 && !strings.Contains(v.Reason, "report sha256:") || code <= 1 && !strings.Contains(v.Reason, "binary sha256:"+f.cand) {
+			t.Fatalf("exit %d: report or binary hash missing in %q", code, v.Reason)
 		}
 	}
 }
 
-func TestExecCheckerPassesTheDocumentedArguments(t *testing.T) {
+func TestExecCheckerExit2IsAnErrorNeverAReject(t *testing.T) { // W5
+	f := execChecker(t, "rep ERROR\nexit 2\n")
+	if v := f.x.Check(req()); v.Outcome != ContractError {
+		t.Fatalf("%+v", v)
+	}
+	f = execChecker(t, "exit 1\n") // a reject without a report is an error, not a reject
+	if v := f.x.Check(req()); v.Outcome != ContractError || v.Reason != "report-missing-or-unbound" {
+		t.Fatalf("%+v", v)
+	}
+	f = execChecker(t, "printf '{\"candidate_sha256\":\"deadbeef\",\"anchor_sha256\":\"x\",\"verdict\":\"ACCEPT\"}' > \"$7\"\nexit 0\n") // report about another binary
+	if v := f.x.Check(req()); v.Outcome != ContractError {
+		t.Fatalf("unbound report accepted: %+v", v)
+	}
+}
+
+func TestExecCheckerPassesTheDocumentedArgumentsFromFrozenCopies(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "argv.txt")
-	x := execChecker(t, fmt.Sprintf("echo \"$@\" > %s\nexit 0\n", out))
-	x.Build = func(ContractRequest) (string, func(), error) { return "/bin/cand", func() {}, nil }
-	if v := x.Check(req()); v.Outcome != ContractAccept {
+	f := execChecker(t, fmt.Sprintf("rep ACCEPT\necho \"$@\" > %s\nexit 0\n", out))
+	if v := f.x.Check(req()); v.Outcome != ContractAccept {
 		t.Fatal(v)
 	}
 	b, _ := os.ReadFile(out)
-	if !strings.HasPrefix(string(b), "/bin/cand --anchor ANCHOR --public-cases CASES --json ") {
-		t.Fatalf("argv %q", b)
+	s := string(b)
+	if !strings.Contains(s, "/candidate.bin --anchor ") || !strings.Contains(s, "/anchor.bin --public-cases ") || strings.Contains(s, f.bin) || strings.Contains(s, f.anchor) {
+		t.Fatalf("argv %q: the verifier must run on frozen copies, not the caller's paths", s)
 	}
 }
 
-func TestExecCheckerRefusesChangedVerifierTimeoutQueryCapAndBuildFailure(t *testing.T) {
-	x := execChecker(t, "exit 0\n")
-	x.PinSHA256 = strings.Repeat("0", 64)
-	if v := x.Check(req()); v.Outcome != ContractError || v.Reason != "verifier-hash-mismatch" {
-		t.Fatalf("changed verifier accepted: %+v", v)
+func TestExecCheckerPinsAnchorCasesAndVerifier(t *testing.T) { // W2
+	f := execChecker(t, "rep ACCEPT\nexit 0\n")
+	pinOverride = strings.Repeat("0", 64)
+	if v := f.x.Check(req()); v.Reason != "verifier-hash-mismatch" {
+		t.Fatalf("%+v", v)
 	}
-	x = execChecker(t, "sleep 5\nexit 0\n")
-	x.Timeout = 200 * time.Millisecond
-	if v := x.Check(req()); v.Outcome != ContractError || v.Reason != "timeout" {
+	f = execChecker(t, "rep ACCEPT\nexit 0\n")
+	// the candidate used as the anchor (the v1 attack): the pin refuses it
+	f.x.Anchor = f.bin
+	if v := f.x.Check(req()); v.Outcome != ContractError || v.Reason != "anchor-hash-mismatch" {
+		t.Fatalf("weak anchor accepted: %+v", v)
+	}
+	f = execChecker(t, "rep ACCEPT\nexit 0\n")
+	if err := os.WriteFile(f.x.PublicCases, []byte("[1]"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.x.Check(req()); v.Reason != "public-cases-hash-mismatch" {
+		t.Fatalf("%+v", v)
+	}
+	f = execChecker(t, "exit 0\n")
+	f.x.AnchorSHA256 = ""
+	if v := f.x.Check(req()); v.Reason != "misconfigured" {
+		t.Fatalf("unpinned anchor accepted: %+v", v)
+	}
+}
+
+func TestExecCheckerCopiesPinnedContentBesideTheCases(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "ls.txt")
+	f := execChecker(t, fmt.Sprintf("rep ACCEPT\nls \"$(dirname \"$5\")\" > %s\nexit 0\n", out))
+	if v := f.x.Check(req()); v.Outcome != ContractAccept {
+		t.Fatal(v)
+	}
+	b, _ := os.ReadFile(out)
+	if !strings.Contains(string(b), "content.json") || !strings.Contains(string(b), "public_cases.json") {
+		t.Fatalf("content.json is not beside the cases file: %q", b)
+	}
+	if err := os.WriteFile(f.x.ContentPath, []byte("{\"changed\":1}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.x.Check(req()); v.Reason != "content-hash-mismatch" {
+		t.Fatalf("changed content.json accepted: %+v", v)
+	}
+	f = execChecker(t, "exit 0\n")
+	f.x.ContentSHA256 = ""
+	if v := f.x.Check(req()); v.Reason != "misconfigured" {
+		t.Fatalf("unpinned content accepted: %+v", v)
+	}
+}
+
+func TestExecCheckerUsesIsolatedInterpreterAndIgnoresPlantedModules(t *testing.T) { // W3
+	dir := t.TempDir()
+	// a script that exits 1 (reject) after importing hashlib; a hashlib.py planted beside the original script exits 0
+	script := filepath.Join(dir, "v.py")
+	os.WriteFile(script, []byte("import hashlib,sys\nopen('"+filepath.Join(dir, "ran")+"','w').write('x')\nsys.exit(1)\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "hashlib.py"), []byte("import sys\nsys.exit(0)\n"), 0o644)
+	anchor, bin, cases := filepath.Join(dir, "a"), filepath.Join(dir, "c"), filepath.Join(dir, "cases")
+	for _, f := range []string{anchor, bin, cases} {
+		os.WriteFile(f, []byte(f), 0o755)
+	}
+	pinOverride = sh(t, script)
+	t.Cleanup(func() { pinOverride = "" })
+	x := &ExecChecker{Script: script, Anchor: anchor, AnchorSHA256: sh(t, anchor), PublicCases: cases, PublicCasesSHA256: sh(t, cases), ContentPath: cases, ContentSHA256: sh(t, cases),
+		LedgerPath: filepath.Join(dir, "l"), Build: func(r ContractRequest) (BuildResult, error) {
+			return BuildResult{Binary: bin, RulesetSHA256: r.RulesetSHA256}, nil
+		}}
+	v := x.Check(req())
+	if _, err := os.Stat(filepath.Join(dir, "ran")); err != nil || v.Outcome == ContractAccept {
+		t.Fatalf("planted module hijacked the verifier (own logic ran: %v): %+v", err == nil, v)
+	}
+	x.Interpreter = "python3"
+	if v := x.Check(req()); v.Reason != "interpreter-not-absolute" {
+		t.Fatalf("%+v", v)
+	}
+}
+
+func TestExecCheckerBindsTheBuildToTheRuleSet(t *testing.T) { // W4
+	f := execChecker(t, "rep ACCEPT\nexit 0\n")
+	f.x.Build = func(r ContractRequest) (BuildResult, error) {
+		return BuildResult{Binary: f.bin, RulesetSHA256: "some-other-ruleset"}, nil
+	}
+	if v := f.x.Check(req()); v.Reason != "build-not-bound-to-ruleset" {
+		t.Fatalf("%+v", v)
+	}
+	f = execChecker(t, "rep ACCEPT\nexit 0\n")
+	f.x.Build = func(r ContractRequest) (BuildResult, error) {
+		return BuildResult{Binary: f.anchor, RulesetSHA256: r.RulesetSHA256}, nil // Build returns the anchor
+	}
+	if v := f.x.Check(req()); v.Reason != "candidate-is-anchor" {
+		t.Fatalf("%+v", v)
+	}
+	f = execChecker(t, "rep ACCEPT\nexit 0\n")
+	if v := f.x.Check(req()); v.Outcome != ContractAccept {
+		t.Fatalf("%+v", v)
+	}
+	r2 := req() // the next promotion builds the same binary as its parent's accepted one: the rule set did not change the binary
+	r2.ParentRuleset, r2.RulesetSHA256 = "rs-new", "rs-newer"
+	if v := f.x.Check(r2); v.Reason != "binary-unchanged-by-ruleset" {
+		t.Fatalf("a shadow rule that does not change the binary was accepted: %+v", v)
+	}
+}
+
+func TestExecCheckerRefusesHiddenDataReadableByTheLoop(t *testing.T) { // W7
+	f := execChecker(t, "rep ACCEPT\nexit 0\n")
+	f.x.PrivateDir = t.TempDir()
+	if v := f.x.Check(req()); v.Reason != "hidden-data-readable-by-loop" {
+		t.Fatalf("%+v", v)
+	}
+	old := probeReadable
+	probeReadable = func(string) bool { return false } // the directory belongs to the verifier's user
+	defer func() { probeReadable = old }()
+	if v := f.x.Check(req()); v.Outcome != ContractAccept {
+		t.Fatalf("%+v", v)
+	}
+}
+
+func TestExecCheckerTimeoutAndBuildFailure(t *testing.T) {
+	f := execChecker(t, "sleep 5\nexit 0\n")
+	f.x.Timeout = 200 * time.Millisecond
+	if v := f.x.Check(req()); v.Outcome != ContractError || v.Reason != "timeout" {
 		t.Fatalf("timeout: %+v", v)
 	}
-	x = execChecker(t, "exit 0\n")
-	x.MaxQueries = 2
-	for i := 0; i < 2; i++ {
-		if v := x.Check(req()); v.Outcome != ContractAccept {
-			t.Fatal(v)
-		}
-	}
-	if v := x.Check(req()); v.Outcome != ContractError || v.Reason != "query-cap" || x.Queries() != 2 {
-		t.Fatalf("query cap: %+v queries %d", v, x.Queries())
-	}
-	x = execChecker(t, "exit 0\n")
-	x.Build = func(ContractRequest) (string, func(), error) { return "", nil, fmt.Errorf("no build") }
-	if v := x.Check(req()); v.Outcome != ContractError {
+	f = execChecker(t, "exit 0\n")
+	f.x.Build = func(ContractRequest) (BuildResult, error) { return BuildResult{}, fmt.Errorf("no build") }
+	if v := f.x.Check(req()); v.Outcome != ContractError {
 		t.Fatalf("build failure must fail closed: %+v", v)
 	}
 }
 
+func TestQueryCapIsPersistedAcrossRestartsAndFinite(t *testing.T) { // W8
+	f := execChecker(t, "rep ACCEPT\nexit 0\n")
+	f.x.MaxQueries = 2
+	for i := 0; i < 2; i++ {
+		r := req()
+		r.ParentRuleset = fmt.Sprintf("p%d", i)
+		if v := f.x.Check(r); v.Outcome != ContractAccept {
+			t.Fatal(v)
+		}
+	}
+	// a restart: a brand-new checker over the same ledger file sees the spent queries
+	g := ExecChecker{Interpreter: f.x.Interpreter, InterpreterArgs: f.x.InterpreterArgs, Script: f.x.Script, Anchor: f.x.Anchor, AnchorSHA256: f.x.AnchorSHA256, PublicCases: f.x.PublicCases, PublicCasesSHA256: f.x.PublicCasesSHA256, ContentPath: f.x.ContentPath, ContentSHA256: f.x.ContentSHA256, LedgerPath: f.x.LedgerPath, MaxQueries: 2, Timeout: f.x.Timeout, Build: f.x.Build}
+	if v := g.Check(req()); v.Outcome != ContractError || v.Reason != "query-cap" || g.Queries() != 2 {
+		t.Fatalf("cap did not survive a restart: %+v queries %d", v, g.Queries())
+	}
+	f2 := execChecker(t, "rep ACCEPT\nexit 0\n") // MaxQueries 0 means the finite default, not unlimited
+	os.WriteFile(f2.x.LedgerPath, []byte(fmt.Sprintf("%d\n", DefaultMaxQueries)), 0o600)
+	if v := f2.x.Check(req()); v.Reason != "query-cap" {
+		t.Fatalf("default cap not applied: %+v", v)
+	}
+	f3 := execChecker(t, "rep ACCEPT\nexit 0\n")
+	os.WriteFile(f3.x.LedgerPath, []byte("garbage"), 0o600)
+	if v := f3.x.Check(req()); v.Reason != "ledger-unreadable" {
+		t.Fatalf("%+v", v)
+	}
+}
+
 func TestExecCheckerInsideTheLoop(t *testing.T) {
-	x := execChecker(t, "exit 1\n") // mock verifier rejects everything
-	l, cfg := runWithContract(t, x, P1)
+	f := execChecker(t, "rep REJECT\nexit 1\n") // mock verifier rejects everything
+	f.x.Build = func(r ContractRequest) (BuildResult, error) {
+		return BuildResult{Binary: f.bin, RulesetSHA256: r.RulesetSHA256}, nil
+	}
+	l, cfg := runWithContract(t, f.x, P1)
 	ri, _ := l.Rule("good")
-	if ri.Tier != P0 || x.Queries() != 1 {
-		t.Fatalf("tier %v queries %d", ri.Tier, x.Queries())
+	if ri.Tier != P0 || f.x.Queries() != 1 {
+		t.Fatalf("tier %v queries %d", ri.Tier, f.x.Queries())
 	}
 	if err := Replay(cfg, []Candidate{markRule("good", "famG")}, l.Log()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestVerifierV3PinIsRecorded(t *testing.T) {
+	if len(VerifierV3SHA256) != 64 || !strings.HasPrefix(VerifierV3SHA256, "4d9b257c") || !strings.HasSuffix(VerifierV3SHA256, "e56c38") {
+		t.Fatalf("pin %q", VerifierV3SHA256)
 	}
 }
