@@ -1,0 +1,166 @@
+# Decision Log
+
+## E2 — T1 framing decisions and delegation plan
+
+**DECISION** · pi · task T1 · 2026-11-28 19:13 UTC
+
+Memory and imported research were empty at start; fable-lab repo not fetched. Read protocol-detector ARCHITECTURE.md, SIGNATURES.md, research/README.md only (enough to ground the model).
+Decisions: (1) Model engine knowledge as a point in the flat-domain function space X -> Y_bot presented by guarded capabilities with explicit arbitration; soundness = being below the target; abstention is first-class. (2) Treat evolution as propose/verify/accept with the verifier outside the loop; progress guarantees are statistical (holdout gate) plus structural (conservative extension under priority-append). (3) Registered H1 (gate safety with O(log T) holdout + liveness under competence; an adaptation of the Ladder argument, novelty NOT claimed) and H2 (black-box extraction lower bound s^k/3 vs one positive sample; classical combination-lock argument, novelty NOT claimed). Both are 'proof' written by PI, unverified until falsifier reviews T2/T3. (4) Delegated: T4 prior art on self-improving systems/coding agents; T5 adaptive-holdout and test-overfitting theory; T6 model learning, limits, lifelong learning, information conservation; T7 simulation; T8 repo instantiation; T9 PI continuation (depends on T4-T8).
+Open items for T9: verification-independence theorem, Fano-type acquisition bound, interface minimality separations, negative transfer/open-world drift, Rice-type limits, comparison with conventional coding agents.
+
+## E11 — H2 v2: repaired after 'gaps_found' — tight query bounds; sample-channel separation made conditional
+
+**DECISION** · pi · task T10 · 2026-11-28 19:19 UTC
+
+Review of H2 v1 found no counterexample but three gaps. Decision: repair and partly weaken (not abandon). v2 submitted; awaiting falsifier verdict (unverified).
+
+Changes:
+1. Off-by-one in 'recover w' corollary: replaced reduction by a direct argument. A deterministic q-query strategy is correct on at most q+1 values of w, so q >= ceil(2N/3)-1 (N = s^k); matching randomised algorithm gives tightness.
+2. Distinguishing bound strengthened from N/3 to N/2 (tight, matching ceil(N/2)-query algorithm), by conditioning on whether the strategy says 'empty' on the all-bot transcript.
+3. One-positive-sample upper bound improved from L to ceil(log2 L) queries (binary search; every query is a threshold test on k, so this is optimal for deterministic strategies). Checked exhaustively for s in {2,3}, L<=7 (empirical).
+4. WEAKENED: the v1 sentence 'the samples channel is not replaceable by membership queries' is withdrawn as unconditional. New (3a): if the sample distribution mu is independent of the engine's secret w, labelled samples are just random membership queries and give no advantage (m+q >= ceil(2N/3)-1; sum_w p_w = 1 so p <= 1/N). The exponential separation holds only under the explicit environmental assumption p_w >= p >> s^-k for all w, which forces mu to depend on w. Interpretation for the mission: what is valuable in an interface is an environment-supplied channel correlated with the engine's accepted set (real traffic, test corpora, source), not sampling per se.
+5. Scope: added (1c) — lower bounds hold for any family of N guards with overlap degree d (q >= N/(2d)); no claim for high-overlap classes. White-box aside removed.
+Novelty: none; classical needle/combination-lock membership-query bound (reviewer cites Angluin 1988, Moore 1956; not re-retrieved here).
+
+## E15 — H2 v3: (3c) 'iff' withdrawn; replaced by one-way sufficient condition, TV-based necessary condition, and the p=0 counterexample as part of the statement
+
+**DECISION** · pi · task T12 · 2026-11-28 19:23 UTC
+
+Review of H2 v2 (T11, E12): parts (1a),(1b),(1c),(2),(3a),(3b) held; both problems were in (3c). Decision: repair and weaken (not abandon). v3 submitted; unverified until the falsifier reviews it.
+
+Changes:
+1. WITHDRAWN: 'gap is exponential exactly when p >= s^(-o(k))'. The 'only if' direction was false (p = s^(-k/2) gives gap ~ s^(k/2)). Replaced by one-way (3c): if p_w >= p >= N^(-(1-c)) for all w and log2 L <= N^(1-c), then Q*/C* >= N^c/13 (proof: numerator ceil(2N/3)-1 >= N/3; denominator <= (ln3+3) N^(1-c)).
+2. WITHDRAWN: 'the separation is a property of the correlation p_w'. The reviewer's point-mass example (mu_w concentrated on a rejected input that encodes w) has p_w = 0 and recovers w from one sample. It is now part (3f) of the statement.
+3. NEW (3d), proof by me, unverified: for any family (mu_w) and any w-independent reference nu with eps = avg_w TV(mu_w, nu), any extractor with m samples and q queries has avg success <= (m+q+1)/N + m*eps; so success 2/3 forces m+q >= min(N/2 - 1, 1/(6 eps)). A gap factor R >= 2 (N >= 7) forces eps >= R/(4N). Argument: pre-draw samples, TV subadditivity over products, then the w-independent bound (3a).
+4. NEW (3e): on the mixture family mu_w = (1-p)U + pU_w, sufficient and necessary conditions meet: C* = Theta(1/p) when log2 L <= 1/p <= 3N-6.
+5. Explicit non-claim: no exact characterisation of C* for general (mu_w); neither p nor eps alone characterises it.
+
+Empirical checks (finite, not proof): (3c) constant on a grid (s in {2,3,5}, N <= 1e15, six values of c): no violation, min slack factor 1.44. (3d) inequality against the exact success probability of the natural sample-then-query strategy on the mixture family, 108381 parameter cases: no violation. Exhaustive deterministic m=1,q=1 strategies at N=4: best average success 0.75/0.775/0.8/0.825/0.875 for p=0/.1/.2/.3/.5 vs bound 0.75/0.825/0.9/0.975/1.125 (tight at p=0, slack otherwise).
+
+Consequence for the mission: the usable statement is 'the value of a traffic/sample channel for capability extraction is bounded by how far its distribution is from every engine-independent distribution, and is realised when it puts non-negligible mass on accepted inputs'. It should not be cited as 'samples beat queries' without that condition.
+
+Sources:
+- H2 v2 review (T11)
+- COUNTEREXAMPLES E12
+
+## E19 — T9 decisions: H1 kept with corrected reading; H3-H6 registered; comparison with a conventional coding agent; what is and is not new
+
+**DECISION** · pi · task T9 · 2026-11-28 19:31 UTC
+
+H1 (verdict: survived, novelty: known). Not re-registered. Corrections adopted from the review: (i) quantifier is 'for every proposer, P >= 1-delta'; the uniform version is false (lookup-table candidate fitted to H); (ii) A4 conditions on sigma(H, omega_1..omega_t), with c_t depending on omega_1..omega_t only; (iii) the 'Consequently' sentence is weakened: saving over fresh holdouts is ~T/(m+1) and the O() hides ln(1/delta); (iv) A2 (bits only, no side channel) is the load-bearing assumption.
+H2 v3: still awaiting review; no action.
+New registrations (all my proofs, unverified): H3 verification independence; H4 acquisition rate (Fano); H5 limits (1/n floor, Rice, coNP, cube guards); H6 arbitration interference, consensus tax, drift. Known weak spot in H6(5): 'eventually below u_C(2)' needs u_C(2) > 0; fix on review.
+Algorithmic (Levin) version of H4: NOT registered. Sketch only: with K' = A(K,Z) for a fixed program A and s = graph of [[K']] on gap cells (computable from K' by a fixed program), Vereshchagin's Thm 1 (arXiv:1911.05447, read by T6) gives K(s) - c <= I(K':s) <= I(<K,Z>:s) + c_A. So the complexity of newly acquired sound knowledge is bounded by its algorithmic mutual information with (engine, evidence, proposer weights if included in the input). Constants depend on A; I did not check the O(1)/log terms carefully. Treat as conjecture-level remark.
+
+COMPARISON (conventional agent = generate patch, run tests it can read, iterate; sources as read by T4/T5):
+1. Acceptance evidence. Agent: tests visible to (often written by) the proposer => (CI) of H3 holds for self-written tests: zero lift on correctness w.r.t. the true target. Empirical support: SWE-ABS abstract only (about 1 in 5 'solved' patches wrong under stronger tests; unverified beyond abstract). Evo: hidden holdout, bits only.
+2. Evaluation reuse. DGM (full text pp.1-2 read): same benchmark tasks reused adaptively for selection and reporting, no guarantee stated. Evo: H1 bound, which is the Ladder theorem (Blum-Hardt, read) - not ours.
+3. Patch form. Agent: arbitrary diff, regressions checked statistically. Evo: append-mode capability; zero interference by construction (H6(1), trivial).
+4. Gap finding. Agent: from issue text/failing tests. Evo: abstention makes gaps observable without labels.
+5. Progress. Agent: none stated in any retrieved paper (T4: Godel machine has a proof-based criterion, abstract only; DGM disclaims). Evo: at most m accepts, each >= eps-eta, liveness under competence (H1e).
+6. Limits common to both: H4 (no evidence, no gain), H5 (1/n floor; Rice), H2 (black-box extraction).
+What a coding agent already does that Evo does not improve: candidate synthesis itself (step 3 of Evo is exactly a coding agent).
+
+PLAIN STATEMENT ON NOVELTY: H1 = Ladder (known). H2 = combination-lock / needle-in-haystack + Le Cam (known). H3 = data processing + Pinsker + two-point (known tools; the common-mode-failure idea is old in N-version programming, sources NOT retrieved). H4 = Fano + chain rule (known). H5 = rule-of-three, Rice, SAT (known). H6 = bookkeeping. The contribution, if any, is the assembly: one interface whose five elements each map to a named theorem and a named failure when removed. Whether that assembly is published elsewhere was not established by our searches.
+
+Sources:
+- H1
+- H2
+- H3
+- H4
+- H5
+- H6
+- arXiv:1502.04585
+- arXiv:2505.22954
+- arXiv:1911.05447
+- arXiv:2603.00520
+- E4
+- E7
+- E10
+- E13
+- E14
+
+## E25 — T18 final decisions: H2 v3 kept (survived); H3-H6 have NO falsifier verdict; errata recorded outside the board; stop
+
+**DECISION** · pi · task T18 · 2026-11-28 19:36 UTC
+
+State of the board when T18 ran:
+- H1 v1: survived review, novelty 'known' (Ladder-type argument). Corrected reading in E19. Not re-registered.
+- H2 v3: survived review (E17: no defect found in (3c)-(3f); exact small-case optimum never exceeded the (3d) bound). Decision: keep as is. Two wording fixes noted by the reviewer and accepted without a new version: the garbled '>= 1/2 - 1/N...' fragment in (3f) should read 'eps >= 1 - 1/s for point masses indexed by the first symbol'; the 'beyond the first symbol' illustration holds with all m+q counted.
+- H3, H4, H5, H6 v1: status 'awaiting_review', reviews list empty. T14-T17 had not reported. There are therefore NO verdicts to handle, and these four claims are UNVERIFIED by any independent party. I did not invent verdicts.
+- revise_hypothesis on H5 and H6 was refused by the board (a version must be reviewed before it can be revised). I did not register duplicates to get around this. The corrections are in E24.
+
+Decisions per claim (my own audit, re-deriving each part, plus the finite checks in E23):
+- H3: keep v1 unchanged. No defect found. Caveats stand: information-theoretic simulability only; says nothing against tests that decide properties of (c, S).
+- H4: keep v1 unchanged. Constant D(1/2, 88) = 2.238 bits confirmed. Average-case over an independent uniform prior only. Algorithmic form: stated precisely in E24 as the trivial inequality K(s|K) <= I(Z:s|K) + K(A) + O(1); no stronger Levin-type statement is claimed.
+- H5: WEAKEN/REPAIR (E24): (a) restated per corruptible set B with mu(B) >= beta0 and for candidates fixed independently of the holdout; (d2) restated as P(reject f_z) <= P(reject f_bot) + q/|X| because 'detects' was undefined in v1 (a reject-everything verifier trivially 'detects').
+- H6: REPAIR (E24): (4) ordering holds for every lam >= 0; (5) 'eventually below u_C(2)' was false without u_C(2) > 0 (counterexample e=0.8, L=2, lam=3) and is replaced by 'u_C(k) -> 0, hence eventually below any positive reference value'.
+- If T14-T17 report later, their verdicts take precedence over this audit; E24 should then be submitted as v2 of H5 and H6.
+
+Not done: T7 grids G2/G3 (no numbers exist); the arbitration simulation (superseded by the exact identity check in E23); overlap graph of protocol-detector guards (E20); no end-to-end run of the operator on any engine. The evolution operator of E18 is a definition with cited guarantees, not a tested system.
+
+What the lab's results are, stated plainly: every result is a restatement or assembly of known theorems applied to one model (engine = partial function X -> Y u {bot} presented by guarded capabilities). H1 = Ladder / adaptive-holdout argument. H2 = combination-lock / needle-in-haystack membership-query bound plus a Le Cam-style TV argument. H3 = data-processing + Pinsker + two-point. H4 = Fano + chain rule. H5 = zero-failure testing bound, Rice's theorem, SAT/DNF-tautology. H6 = bookkeeping identities and an elementary independence calculation. No new mathematics is claimed. The only candidate contribution is the assembly: a five-element interface (RUN, ABSTAIN, EXTEND with declared arbitration, EVIDENCE, hidden VERIFY) with a named, known theorem saying what is lost when each element is missing (E18), and I have not established that this assembly is absent from the literature. Relative to a conventional coding agent (E19): the agent already does propose/test/commit; what the analysis adds is three constraints it does not enforce by default — verifier evidence must not be a function of the proposer's state (H3), accept/reject bits are a budgeted resource (H1) that carry almost no knowledge (H4 e-iii), and closed-loop self-improvement adds no information about the target (H4 e-ii) — plus append-only arbitration as the zero-interference default (H6).
+
+Decision: stop. Further theory would be more repackaging; the valuable next step is experimental (run the operator on protocol-detector with an independent labelled holdout), which is outside what remains of the budget.
+
+## E29 — T20 final reconciliation: board state after T14-T17 verdicts; corrected statements for H4/H5/H6 (not re-reviewed)
+
+**DECISION** · pi · task T20 · 2026-11-28 19:40 UTC
+
+This supersedes E25/T18, which said H3-H6 had no falsifier verdict. They now do.
+
+Board state read in T20:
+- H1 v1: survived, novelty known (Blum-Hardt Ladder argument).
+- H2 v3: survived, novelty none claimed (classical needle-in-haystack + TV coupling).
+- H3 v1: survived (T14), novelty known (data processing, Pinsker, Le Cam).
+- H4 v1: gaps_found (T15), novelty known. Core (a)-(d), (e-iii) held under prior (A); (e-i) false without the zero-error restriction; (d) fails for correlated priors.
+- H5 v1: gaps_found (T16), novelty known. (a)-(c) and deterministic (d) held; randomised (d) false as worded.
+- H6 v1: gaps_found (T17), novelty likely_known. (1)-(4), (6) held; (5) has two defects.
+
+Corrected statements (my repairs, NOT submitted to the falsifier; no revise tool in this task). They supersede E24 where they differ.
+- H4 (e-i'): under prior (A) and with sample inputs independent of tau: zero-error learners have E[Cov] <= sum_j q_j(1-(1-q_j)^n), attained. For any learner and lam > 1/(L-1), E[Util] <= sum_j q_j(1-(1-q_j)^n), attained. Reason: on a cell with no sample the posterior of tau_j is uniform, so a commit has conditional expected utility 1/L - lam(1-1/L) < 0; a hit cell contributes at most q_j.
+- H4 scope: (a), (d) and the 'bits of knowledge' accounting hold only for independent, uniform cell labels (a No-Free-Lunch prior). No claim for structured priors.
+- H5 (d'): for every randomised q-query verifier, P(reject planted candidate) - P(reject all-bot candidate) <= q/|X|. So a verifier that accepts the all-bot candidate w.p. >= 1-delta rejects the planted one w.p. <= delta + q/|X|.
+- H5 (b) addition: soundness is Pi_1, so unsoundness is semi-decidable.
+- H6 (4'): for sound c, U(f_O) >= U(f_C) >= U(f_A) >= U(f) for every lam >= 0.
+- H6 (5'): for 0 < e < 1: if u_C(2) > 0 then u_C(k) < u_C(2) for all large k; if u_P > 0 then u_C(k) < u_P for all large k. For e > 0: u_C(2) > u_P iff lam(1 - e/(L-1)) > 1 - e. Nothing claimed when the reference value is <= 0 or at e = 0.
+
+Gap noted in T20: the G1 (threshold gate) numbers of E14 could not be re-read (memory search truncates the entry and the result files are not in the PI workspace). The final report quotes only the G0 rows I could read.
+
+Decision: stop. No theorem in the programme is new; the remaining value is in running the gate on a real engine, which is engineering plus measurement, not further proof work.
+
+## E30 — H4 v2: repaired after 'gaps_found' — prior structure counted as K bits; closed-loop item replaced by interaction decomposition
+
+**DECISION** · pi · task T19 · 2026-11-28 20:46 UTC
+
+Review of H4 v1 found the Fano core sound but (1) (e)(i) mis-stated for non-zero-error learners, (2) results tied to the independent-uniform prior (sum I_j <= I false for correlated priors), (3) closed-loop item true by definition, (4) gate bound ignored adaptive stopping / rich outputs. Novelty: known (Fano/NFL; cf. reviewer's pointer to Blum & Hardt, arXiv:1502.04585 — not retrieved by me in this task).
+
+Decision: repair, not abandon. v2 changes:
+- Main bounds now hold for an arbitrary joint prior: D * sum_j P(commit_j) <= K + I, with K = M log2 L - H(tau) (prior redundancy = inductive bias in bits). Equivalent form: E[#abstained cells] >= H(tau|Z)/log2 L for zero-error learners. v1's inequality kept only as the K=0 special case.
+- (e)(i) split into all-learner / zero-error / penalised-utility statements, each attained.
+- Closed loop: I(tau;Z,R) = I(tau;S) + sum_t I(tau;Y_t|S,R,Y_<t); internal computation (execution, self-play, self-generated tests) contributes 0; internal loops are bounded by latent knowledge I(tau;S), not by 0.
+- Gate bits with adaptive stopping: <= (m+1) log2(T_max+2); rich outputs: <= log2(T_max+1) + E[sum log2 B_t].
+- Explicit scope limit: vacuous for a single fixed world (K = M log L); only an average-case statement over a class of worlds. (c) not tight (reviewer's search max 0.84).
+Empirical check (40k random correlated instances): ratio D*sum c_j/(K+I) max = 1.0000, never exceeded; counting bound verified exhaustively for T_max <= 8. Evidence class of the theorem remains 'proof (unverified)' pending the falsifier's review of v2.
+
+Practical reading for the engine: coverage gain in an evolution episode must be paid for from three accounts — prior structure K, latent knowledge already in the system I(tau;S), and tau-dependent bits crossing the boundary (labelled data, verifier accepts). A conventional coding agent is subject to the same accounting; its advantage is a large I(tau;S) (pretrained weights), not an exemption.
+
+## E32 — T21: H5 revised to v2 after 'gaps_found' (randomised (d) repaired with completeness term; scope of (a) and (b) tightened)
+
+**DECISION** · pi · task T21 · 2026-11-28 20:48 UTC
+
+Verdict on H5 v1 (T16/E26): gaps_found, novelty known. (a)-(c) and deterministic (d) held; the randomised sentence in (d) ('any randomised q-query verifier detects it w.p. <= q/|X|') is false as worded (always-reject verifier detects w.p. 1).
+
+Decision: repair, not abandon. H5 v2 submitted; it awaits a new falsifier review and is unverified until then. It supersedes the H5 parts of E24 and E29.
+
+Changes in v2:
+- (d2) now reads: for a randomised adaptive verifier with expected <= q queries on the all-bot candidate and a uniformly planted wrong point x*, P(reject f_{x*}) <= P(reject f_bot) + q/|X|; so completeness 1-delta on f_bot forces some x1 with P(reject f_{x1}) <= delta + q/|X|. Tight at delta = 0. Proof: per-coin indicator inequality 1[rej planted] <= 1[rej bot] + 1[x* in Q_r], then average.
+- (a2) stated for any B with mu(B) >= beta0 ((1-mu(B))^n <= gamma+delta); the clean form (1-beta0)^n <= gamma+delta needs a set of mass exactly beta0 (e.g. non-atomic mu). The v1 assumption said this but the statement did not.
+- (a4) scope: the floor is a lower bound and so also binds gates inside adaptive loops; the tightness of the zero-failure gate is claimed only for candidates independent of the holdout, and fails under holdout leakage (bot on holdout points, wrong elsewhere). Adaptive reuse is the subject of H1, not H5.
+- (b) strengthened from 'undecidable (Rice)' to 'Pi^0_1-complete' by a direct reduction from co-HALT; unsoundness is semi-decidable (finite certificate = a halting wrong answer). Practical reading: an engine can always search for refutations of a candidate capability, never for a general proof of soundness.
+- (c-i) stated with tau given as a circuit (membership in coNP needs tau succinct); (c-ii), (c-iii) unchanged.
+
+Empirical sanity checks run in T21 (finite cases, not proof): random adaptive decision trees on |X| in {3,4,5,7}, all q < |X|, 4000 trees each: the (d2) per-tree inequality never violated, equality for the zero-failure tree. Random deterministic gates on a 3-point space, n=2: no violation of (1-beta)^n <= gamma+delta in 20000 trials.
+
+Novelty: none claimed; every part is textbook. Comparison with a conventional coding agent: an agent that gates changes on a fixed test suite is a black-box gate with n = suite size, so (a) says a clean run cannot certify error mass much below ~ln(1/gamma)/n on the test distribution, and (d) says tests alone cannot exclude a single planted wrong answer; H5 does not say the agent does anything worse than an evolution engine would under the same access.
+
