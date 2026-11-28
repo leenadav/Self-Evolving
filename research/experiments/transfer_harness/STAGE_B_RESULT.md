@@ -1,0 +1,14 @@
+# T-3 Stage B result (tuning half): positive control fails, KB arms not run
+
+Learner v5p (`transferx/learner5.py`): v2c segments, LEN decision by the v2c MDL rule with an empty KB, constants chosen by rank until BOTH the uniform-null and the frequency-null certificates reach 19.93 bits (F-11 C1; frequency null from the pooled leave-cluster-out source messages, a LEN field priced at its worst case). Same code path for every arm. Run: `run_stage_b.py`, analysis `analyze_stage_b.py`; results `results/stage_b.json`, `results/stage_b_analysis_pc.json`. Tuning half only; the reporting half was not loaded.
+
+**F-8 positive control (rho against the stronger v5p scratch arm per cluster, chosen after the fact):**
+- PC1 (r from the target's own full message set, deliberate leak): mean cluster rho **0.069** (C-BER 0.023, C-RPCIDL 0.002, C-TPKT 0.182; C-SMB excluded, A0 above the 0.90 ceiling on both families). Required: mean >= 0.25. **PC1 fails.**
+- PC2 (the same r shuffled across positions): mean rho -0.062 (all three below 0); the rule asks for about 0 (+-0.05), so this is also outside the band.
+- Consequence under the registered rule: **v5p transfer arms (A1, A3, A4, offset-only) are not run: instrument insensitive.** No transfer claim. No tuning on these results.
+
+**Why the instrument is insensitive (descriptive, from `results/stage_b.json`):** a perfect oracle for which positions stay constant barely beats the lowest-offset hand rule (A0-first), so there is no headroom for a KB. Absolute AULC (A0-rand / A0-first / A0-run / PC1): giop .714/.812/.795/.812; kerberos .148/.149/.153/.177; ldap .276/.334/.276/.343; onc-rpc .133/.155/.151/.159; rdp .504/.560/.557/.640; smb1 .960/.879/.879/1.0; smb2 .927/.880/.880/1.0. With the frequency-null certificate the binding limit is abstention, which no ranking can remove: kerberos abstains in 90%, onc-rpc 80% to 100%, ldap 65-70% at n = 4-6, even under the oracle (the identical positions of the sample are too few or too common in bytes to reach 19.93 bits). Compare v2c A0 on the same families in `results/variant_selection_v4_a.json` (mean 0.696; v5p scratch is a different learner, no cross-learner contrast is a transfer claim; F-10 selected variant: none).
+
+**Permissiveness (F-11 C2), descriptive:** acceptance on the touched dev look-alike negatives at n = 4 (pooled over cross-cluster fixtures and three synthetic classes; false accepts / negatives, A0-first): giop 9076/21860, kerberos 447/2052, ldap 2990/7182, onc-rpc 1118/4372, rdp 5315/16500, smb1 15204/20520, smb2 16613/20520. Minimal templates accept most single-byte-mutated own messages, as the amendment warned; every recall figure here is "gate pending" (untouched F-5 set not yet run). Mean constants per template 2-8, mean frequency-null bits 21-26, uniform bits at least 19.93 by construction.
+
+**Registered predictions affected:** P-T3-2 (PC1 passes) not met. P-T3-3 to P-T3-11 not evaluated (arms not run).
