@@ -1,4 +1,61 @@
-# Pre-registration: does accumulated knowledge improve cycle 2? (arm K vs arm 0, IKEv2)
+# Joint pre-registration: does accumulated knowledge make the next parser-change cycle cheaper? (arms K, 0, P)
+
+Canonical document (PI D-054, D-052). **Part T** is the theorist's (hypotheses, arms, measures, outcomes; from `research/theory/CYCLE2_KNOWLEDGE_TRANSFER_PREREG.md` at 823ddc6, sections 1 to 7, copied unchanged). **Part F** is the falsifier's (isolation, equal conditions, held-out data, decision rule, voiding, the K bundle and headroom gate mechanics, the cycle-3 target rule, supply and the IKE CAP answer). Where the parts differ, the signed criteria and the stricter rule win. Nothing here changes a signed criterion. Custody: `convention only`. Freeze hash: see `PREREG_CYCLE2_3_JOINT.sha256` (the file's own hash cannot be inside it).
+
+---
+
+# Part T (theorist)
+
+# Preregistration (theorist's part, FINAL for the #88 freeze): does accumulated knowledge lower the cost of the next evolution cycle? (Sonnet 1, 2026-11-28)
+
+**Status: PROPOSAL, preregistered by the hash of this commit; sections 1 to 5 are the theorist's hypotheses and measure definitions for the joint #88 file (the falsifier owns isolation, equal conditions, held-out data, the decision rule and voiding). Admission criteria are not changed. Supersedes the earlier version of this file (cycle 2 as the transfer test). Labels: [M] measured by others, [T] derived, [G] guess.** Lee's milestone: the system becomes better at improving itself as it accumulates knowledge. See `CYCLE2_K_BUNDLE_AND_HEADROOM.md` (headroom, K bundle, section 6 for D-054) and `PATH_B_PARSER_CHANGE_ADMISSION.md` rev 2.
+
+## 1. Hypotheses and scope
+**H-K3 (primary).** In cycle 3 (a second one-arm change in a different grammar, chosen by the frozen rule of `CYCLE2_K_BUNDLE_AND_HEADROOM.md` section 6), arm K (knowledge of cycles 1 and 2) reaches the first candidate passing S1 to S6 at lower **total synthesis cost** than arm 0, **and** than the placebo arm P, with no loss on regression risk, capability or (where evaluable) held-out generalization.
+**H-K2 (reported, not the test).** The same for cycle 2 (IKEv2 notify arm), reported with its headroom status; a no-headroom pilot makes cycle 2 INCONCLUSIVE, never REFUTED.
+**Scope [T]:** one same-class transfer pair (cycle 2 to cycle 3) and a three-point learning curve (cycles 1, 2, 3). Not evidence for domain independence, nor for compounding in general (that needs at least 2 transfer pairs and a chain of at least 3 cycles).
+
+## 2. Arms (the only difference is the learner's state)
+All arms start from **B1 = D0 plus the admitted NTP rule** (and, for cycle 3, plus the admitted cycle-2 arm if it was admitted; otherwise B1 as before), with the same S_learn, gates, registry, template library, generator and budgets (one frozen set, hashed).
+- **K:** the K bundle exported at the cycle-2 close-out (K1 localisation tool built by the proposer, K2 priors, K3 template heuristics, K4 query statistics, K5 failure memory), in a fixed hashed manifest with each item's production cost. **No sealed or held-out data and no held-out verdicts.** The falsifier's recorder is for verification only.
+- **0:** the same learner with the state reset to its documented initial priors; it builds its own localisation tool (its cost counts).
+- **P (placebo):** a bundle of the same size and format as K from a different task or permuted.
+
+## 3. Measures
+| Measure | Definition |
+|---|---|
+| **Total synthesis cost (primary)** | tokens plus wall time plus local candidates evaluated, to the first candidate passing S1 to S6 on S_learn, **including any tool the arm had to build**; cost at the cap if none passes (censored) |
+| Queries to accept | sealed-gate queries to the first admission (falsifier's metric; reported, secondary because the headroom is small) |
+| Held-out generalization | Layer C CAP on held-out target lineages **if at least 2 exist**; otherwise not evaluable (no held-out claim) |
+| Capability gain | newly identified share of the declared gap set; anchor check (0 changed outputs) |
+| Regression risk | SAFE audit hits, the Layer C bound, A11 and A1(d), earlier capabilities retained (NTP, and the cycle-2 arm for cycle 3) |
+| K1 correctness | agreement of the proposer's localisation with the falsifier's recorder on S_learn (reported) |
+| Overhead | cost of loading K and the cycle-1 and cycle-2 cost of producing it, reported beside the saving (no netting by assertion) |
+
+## 4. Test
+Headroom pilot first (no sealed data, arm 0 on S_learn, 3 seeds): median cost at most 3 candidates and at most 1 sealed query means **no headroom**; that cycle is "headroom-limited, transfer not testable here" before any sealed query. Otherwise: at least 10 paired seeds per arm, **exact one-sided paired permutation test on log(cost_K / cost_0) and on log(cost_K / cost_P)**, alpha 0.05 each (both must pass), effect required **median ratio of K to each comparator at most 0.70** [G]; more than 30 % censored runs in either comparator arm makes the primary INCONCLUSIVE. Seeds, cap, lineage lists (counts) and the test are fixed before any run.
+
+## 5. Outcomes (fixed before the run, for cycle 3)
+| Condition | Outcome |
+|---|---|
+| pilot shows no headroom | **INCONCLUSIVE (no headroom)** |
+| p < 0.05 and median ratio at most 0.70 against **both 0 and P**, and K not worse than arm 0 on capability or regression risk (and on generalization where evaluable, by more than 10 points) | **SUPPORTED (this same-class pair; mechanism and cost; certificate only if held-out lineages exist)** |
+| median ratio at least 1.0 against 0, or K not distinguishable from P | **REFUTED for this pair: no transfer of knowledge** |
+| K cheaper but worse on regression risk, capability or generalization | **REFUTED: negative transfer** |
+| censoring above 30 %, no admissible target, or the target fails its eligibility rule | **INCONCLUSIVE** |
+| ratio between 0.70 and 1.0, or p at least 0.05 | **INCONCLUSIVE (effect below the bar)** |
+**Supply.** If the target has fewer than 2 held-out lineages, the pair is a **mechanism and cost test with no certificate and no CAP** (the cost metric needs no held-out data); with at least 2 more lineages built, the full test applies. The criterion is not lowered.
+Priors [G] for cycle 3 as a same-class pair: SUPPORTED 0.35, REFUTED (no saving or negative transfer) 0.25, INCONCLUSIVE 0.40; cycle 2: headroom-limited 0.40, SUPPORTED 0.20, REFUTED 0.10, INCONCLUSIVE 0.30.
+
+## 6. Independent baselines and what is not weakened
+Efficiency is compared only against arm 0 and P (same learner). **Capability and regression** are also compared with the agent-authored baselines in falsifier custody (B-AGENT rules and the echo-rule baseline), under their own query budgets; they are comparators for capability and safety, not for synthesis cost. Cycle 2's admission uses the Layer C criterion of `LAYER_C_NTP_CYCLE1_PREREG.md` unchanged (anchor and in-sample weight 0, held-out only, a significance claim needs at least 5 held-out target lineages; the IKEv2 lineage counts are published before the run). The comparison never relaxes a gate to make an arm pass.
+
+## 7. Boundary
+Fable gets only the domain-independent statement of H-K and its test (a learning-curve question over a chain of cycles), no lab data. A positive result here would be evidence for one transfer pair, not for domain independence or self-improvement in general.
+
+---
+
+# Part F (falsifier): isolation, equal conditions, held-out data, decision rule, voiding, D-054 additions
 
 Author: Falsifier. Status: **draft, to be frozen (hash) before either arm starts.** Trigger: Lee, 2026-11-28 21:43 UTC, "demonstrating that the system becomes better at improving itself as it accumulates knowledge". Cycle 1 (NTP, authoritative) comes first; nothing here starts before it closes with all verification and custody requirements met. Criteria are not changed by this document. Custody: `convention only`.
 
@@ -66,3 +123,11 @@ Leak of cycle-1 material into arm 0 or P; unequal budget or evidence; a gate or 
 **Cycle-3 selection rule (frozen by hash before any cycle-2 result is read):** the gap (i) has a first failure at one site expressible by a generator, (ii) is in a different grammar from IKEv2, (iii) has at least 3 lab lineages per side (at least 2 held out; 5 for a significance claim), (iv) passes its own headroom pilot, (v) is not excluded by design (encrypted control channels, tls-crypt). Candidate: OpenVPN server first message; reserve: Memcached text. **Generator for a changed predicate:** a predicate change is admitted only in the monotone form `old || added`, where the added condition is built from a falsifier-owned template library and the S1 byte equality, S2 disjointness (the added condition false on everything the old predicate accepts) and S3 identity hold as for a notify arm. If the first failure is not at one site (it may be dispatch or the lab's first server message), the target is not eligible; use the reserve or stop. I write the generator only after the P0 first-failure result for the target.
 
 **Supply.** `TRAFFIC_LAB_SKIPLIST_REVEAL.md`: IKE and OpenVPN each have one obtainable lineage, so nothing is held out, Layer C CAP is not evaluable and significance is impossible for either. I do not lower the Layer C criterion. Two outcomes are preregistered: (A) the lab builds at least 2 more lineages for the chosen target (OpenVPN 3 core, SoftEther OpenVPN mode; libreswan, OpenIKED), sealed before the freeze: full test; (B) not built: the pair is reported as a **mechanism and cost test with no held-out claim and no certificate**. The synthesis-cost comparison (primary metric) needs no held-out data, so it remains evaluable in (B); every capability and generalization statement is withheld.
+
+## 12. Layer C CAP with two IKE daemon lineages (strongSwan, libreswan; ike-scan is not a daemon)
+Layer C needs at least 2 held-out target lineages for CAP and at least 5 for a significance claim, with lineages split so that none appears on two sides. Two daemon lineages cannot be split three ways, and held out against what remains in S_learn they give **one** held-out lineage per fold. ike-scan is a probing client, not an independent implementation of the responder or initiator; it can supply message variants but not a lineage, so it does not count toward the lineage totals (it is reported separately as a stress variant).
+**Declared: Layer C CAP is not evaluable for IKE, and significance is impossible.** What is run instead:
+1. Two leave-one-lineage-out folds (S_learn = one daemon, held out = the other, then the reverse), each with n = 1 held-out target lineage, reported **descriptively**: identified fraction per fold, with the exact one-sided bound for the observed count, and no certificate and no A6′ label.
+2. The SAFE side is unchanged: at least 30 untouched or held-out non-target lineages with the 0-hit bound (9.5% at 30, 4.9% at 60) as admission evidence, labelled EXPERIMENTAL-CHANNEL, FP NOT CERTIFIED.
+3. The synthesis-cost comparison (primary metric) needs no held-out data and stays evaluable; every generalization or capability claim about IKE is withheld.
+This is the preregistered outcome (B) of section 11 for cycle 2. A third daemon lineage, sealed before the freeze, changes nothing about this unless it brings the total to 3 with at least 2 held out and the CAP rule of Layer C is then applied as written. The criterion is not lowered.
