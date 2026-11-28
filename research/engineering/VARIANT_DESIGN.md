@@ -330,3 +330,23 @@ No oracle rule set is loaded yet, so the diagnostic has been tested only on synt
    and C and D (decision offset by Kleene evaluation) are segmentation-invariant by construction. Any B-versus-A comparison on a non-monotone set must say which segmentation it used.
 4. Eligibility for B reads an `Auth` record (status, route, unknown-path flag, parser failure kind, datagram length) filled by the engine at the terminal event; nothing in it changes an authoritative result
    (the whole engine suite passes with the tap off and with `PD_EXP_TAP=1`).
+
+## 16. Frozen build (`variants/FREEZE_MANIFEST.json`, sha256 `62280918cd6d09c4a5409c0989caf78f4996cdceb44c166090aadb042fd7fd61`)
+
+One binary, `variants/build/expvariant-linux-amd64` (sha256 `5e390c5ab2d982ba07cd7e80bacaae3868a747e67473f5e1e2c3109114201c07`), two reproducible builds with the same hash. Each variant's identity is
+`sha256(binary hash, newline, variant name)`. Source: the clone commit in the manifest plus `clone_patches/full_clone.patch.txt` against the pinned base. Usage: `RUNNER_README.md`.
+Variants: A; B-T0..T4, B-U0..U2; C at W = 64, 128, 320, 1000; D; NEG (negative control).
+
+Choices made while building that the reviewers should check (nothing run on held-out data):
+- **C and D eligibility.** C fires where A's unknown path fires (T0, U0); D fires on B's production modes (T0 to T3, U0, U1) with the indexed matcher; the index groups rules by their first constant atom and refuses a scan list over 64.
+- **Window literals** are found by a direct scan, charged in work units (window width per literal), not by the multi-pattern prefilter of section 5.1. The hit cap (64), confirmation cap (256) and work cap (2^20) are enforced as designed; the prefilter is an optimisation, not a semantic difference, but it is a departure from the design text.
+- **Gate at load.** theta is recomputed from the number of candidate rules after the window cap; a rule is admitted only if I_robust is at least theta, it has no match among V negatives, and the sum of p_cert stays within eps/2. Rules beyond the window cap are reported `outside window`, rules the description cannot express are `unsupported`, and A and B report rules without a 7-byte run as `inexpressible`.
+- **NEG** is my reading of "negative-control variant": variant C with all three gates off. If the falsifier means a different control, it needs a different build before any run.
+- **Multi-byte fields and from-end atoms** are costed by the section-5 event-rate test in an additive file (`cnull/field.go`); the frozen C-gate files are unchanged (manifest hashes verified). Independence across blocks is assumed, as in the spec.
+- **A** is the authoritative engine with the compiled signatures; its experimental result is its own signature match. All variants run with `retain_contexts` on so authoritative results are comparable.
+- **Multiple protocols matching** abstain (`multi-protocol-match`) and list every matching rule.
+
+Tests that pass before any number is shown: cap-edge and meter exhaustion; truncation of 1 to 23 bytes through the engine for B, C, D and NEG (a rule matches exactly when the prefix holds what it needs); non-monotone sets (A is segmentation-dependent, B and C are not); STARTTLS engaged (the shift is asserted, the window holds bytes after it, the flow is ineligible for D);
+emission index (chunked, with and without End, tap on versus off: identical events and revisions on 153 flows); decrypted-golden replay (identical); cmatch truncation, from-end, endian, caps and index-equals-naive on 200 random sets;
+specc refusals; segmentation invariance of every experimental verdict (whole, 1, 7, random split). Whole Go suite: 47 packages pass with the tap off; the 44 packages under `internal/` pass with `PD_EXP_TAP=1` (the switch only affects the engine package's tests).
+Flag-off overhead: identical allocations per operation (4945) against the pinned base; time per operation is inside the machine noise (six interleaved runs each, medians 1.35 ms pinned and 1.26 ms clone, spread about 20%), so no overhead is resolvable here and none is claimed.
