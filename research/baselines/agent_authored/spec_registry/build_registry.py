@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Builds protocol_registry.json per REGISTRY_METHOD.md. Usage: build_registry.py IANA_CSV WS_NAMES_TXT [--self-test]. Python 3.9, stdlib only."""
+import csv, hashlib, json, os, re, sys, collections
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import annotations as A
+norm = lambda s: re.sub('[^a-z0-9]', '', s.lower())
+def sha(p): return hashlib.sha256(open(p, 'rb').read()).hexdigest()
+def load_iana(path):
+    ent = collections.OrderedDict(); dropped = 0
+    for r in csv.DictReader(open(path, encoding='utf-8')):
+        n = (r['Service Name'] or '').strip(); d = (r['Description'] or '').strip()
+        if not n or d.lower().startswith(('reserved', 'unassigned')):
+            dropped += 1; continue
+        e = ent.setdefault(n.lower(), dict(name=n.lower(), desc=d, ports=set(), transports=set(), ref=(r['Reference'] or '').strip()))
+        if (r['Port Number'] or '').strip(): e['ports'].add(r['Port Number'].strip())
+        if (r['Transport Protocol'] or '').strip(): e['transports'].add(r['Transport Protocol'].strip())
+    return ent, dropped
+def annotation_index():
+    idx = {}
+    for al, fam, rel in A.ECHO:
+        for a in al: idx[norm(a)] = dict(status='echo', family=fam, relations=rel)
+    for reason, al in A.NONE:
+        for a in al: idx.setdefault(norm(a), dict(status='none', reason=reason))
+    return idx
+def build(iana_path, ws_path):
+    iana, dropped = load_iana(iana_path)
+    ws = [l.strip() for l in open(ws_path) if l.strip()]
+    idx = annotation_index()
+    ents = collections.OrderedDict()
+    for k, e in iana.items():
+        key = norm(k)
+        d = ents.setdefault(key, dict(id=key, names=[], sources=[], ports=[], transports=[], description='', reference=''))
+        d['names'].append(k)
+        if 'S1' not in d['sources']: d['sources'].append('S1')
+        d['ports'] = sorted(set(d['ports']) | e['ports'], key=lambda x: (len(x), x))
+        d['transports'] = sorted(set(d['transports']) | e['transports'])
+        d['description'] = d['description'] or e['desc'][:120]; d['reference'] = d['reference'] or e['ref'][:60]
+    for w in ws:
+        key = norm(w)
+        d = ents.setdefault(key, dict(id=key, names=[], sources=[], ports=[], transports=[], description='', reference=''))
+        if w not in d['names']: d['names'].append(w)
+        if 'S2' not in d['sources']: d['sources'].append('S2'); d.setdefault('kind', 'dissector')
+    if 'wireguard' not in ents and 'wg' not in ents:
+        ents['wireguard'] = dict(id='wireguard', names=['wireguard'], sources=['S3'], ports=[], transports=['udp'], description='WireGuard (Noise-based VPN), vendor spec', reference='wireguard.com/papers/wireguard.pdf')
+    for key, d in ents.items():
+        a = idx.get(key)
+        if a: d.update(a)
+        else: d['status'] = 'not_assessed'
+        d['family'] = d.get('family', d['names'][0])
+    return list(ents.values()), dropped
+def pkey(rel):
+    m = re.match(r'^(udp|tcp|ip) c2s@(\d+)$', rel['req']); n = re.match(r'^s2c@(\d+)$', rel['resp']) if m else None
+    return (m.group(1), int(m.group(2)), int(n.group(1)), rel['width']) if n else (rel['req'], rel['resp'])
+def check(entries):
+    assert len(entries) >= 2000
+    ids = [e['id'] for e in entries]; assert len(ids) == len(set(ids))
+    for e in entries:
+        assert e['status'] in ('echo', 'none', 'not_assessed')
+        if e['status'] == 'echo':
+            for r in e['relations']:
+                assert r['req'] and r['resp'] and r['width'] > 0 and r['entropy'] in ('random', 'counter', 'derived', 'keyed') and r['conf'] in ('high', 'med', 'low')
+        if e['status'] == 'none': assert e['reason']
+def main():
+    iana_p, ws_p = sys.argv[1], sys.argv[2]
+    entries, dropped = build(iana_p, ws_p); check(entries)
+    out = dict(label='independently agent-authored (not human-authored) spec-side registry; see REGISTRY_METHOD.md (sha256 7b76a99a1fb19795eb13365ae80d85ff732c55b3d3d2462658c6cde020e1cb49)',
+               sources=dict(S1=dict(file='service-names-port-numbers.csv', sha256=sha(iana_p), fetched='2026-11-28', dropped_rows=dropped), S2=dict(file='ws_dissector_names.txt (packet-*.c names, epan/dissectors, master)', sha256=sha(ws_p), fetched='2026-11-28', n=sum(1 for l in open(ws_p) if l.strip()))), entries=entries)
+    p = os.path.join(HERE, 'protocol_registry.json')
+    json.dump(out, open(p, 'w'), separators=(',', ':'))
+    st = collections.Counter(e['status'] for e in entries); src = collections.Counter('+'.join(e['sources']) for e in entries)
+    echo = [e for e in entries if e['status'] == 'echo']
+    fams = collections.defaultdict(dict)
+    for e in echo:
+        for r in e['relations']: fams[pkey(r)][e['family']] = r['entropy']
+    shared = {k: v for k, v in fams.items() if len(v) >= 2}
+    ent = collections.Counter(r['entropy'] for e in echo for r in e['relations'])
+    S = ['# Spec registry summary', '', 'Independently agent-authored (not human-authored). Generated by `build_registry.py`.', '',
+         '- entries: **%d** (%s)' % (len(entries), ', '.join('%s %d' % (k, v) for k, v in sorted(src.items()))),
+         '- status: echo %d, none %d, not_assessed %d (%.1f %% not assessed)' % (st['echo'], st['none'], st['not_assessed'], 100.0 * st['not_assessed'] / len(entries)),
+         '- echo families: %d; relations by entropy class: %s' % (len(set(e['family'] for e in echo)), dict(ent)),
+         '- distinct echo placements: %d; placements shared by two or more families: %d' % (len(fams), len(shared)), '', '## Shared placements (collision list for A_d2)', '']
+    for k, v in sorted(shared.items(), key=lambda kv: str(kv[0])): S.append('- `%s`: %s' % (k, ', '.join('%s (%s)' % (f, c) for f, c in sorted(v.items()))))
+    S += ['', '## Echo families (name: relations)', '']
+    seen = set()
+    for e in echo:
+        if e['family'] in seen: continue
+        seen.add(e['family']); S.append('- %s: %s' % (e['family'], '; '.join('%s -> %s w%d %s %s' % (r['req'], r['resp'], r['width'], r['entropy'], r['conf']) for r in e['relations'])))
+    open(os.path.join(HERE, 'registry_summary.md'), 'w').write('\n'.join(S) + '\n')
+    print(len(entries), dict(st), dict(src), 'placements', len(fams), 'shared', len(shared), 'sha', sha(p))
+if __name__ == '__main__':
+    if '--self-test' in sys.argv:
+        assert norm('A-b_C.1') == 'abc1'
+        assert pkey(dict(req='udp c2s@4', resp='s2c@8', width=4)) == ('udp', 4, 8, 4)
+        e = [dict(id='x', status='none', reason='one_way')] * 1; print('self-test ok')
+    else: main()
