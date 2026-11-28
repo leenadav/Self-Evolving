@@ -116,3 +116,38 @@ Question (VARIANT_DESIGN §13.2): does the pooled, position-agnostic model for o
 
 ## Note (D-016): field atoms in the frozen gate (VARIANT_DESIGN §18)
 Field atoms are composed as in §3 (product over disjoint blocks, floored at the uniform probability). A field's probability is `max(analytic, UCL)` when the excess test rejects and the analytic value otherwise, so it is never below the analytic value. The code applies only the analytic and event nulls to field blocks (spec §3 also asks for the Q_pos/Q_bigram sums and the max over the four nulls); this is a property of gate version `cgate-v1` and is checked on the oracle rules by comparing the two values (see POC_PHASE_F_REVIEW §6).
+
+## cgate-v2 (specification, D-017; not frozen; `cgate-v1` results stay as recorded and are relabelled "assumed tier")
+**Ruling.** Both issues are `cgate-v1` defects, and both are defects of **this specification**, not of the engineer's implementation, which follows it.
+1. **No power requirement (my omission).** §2 was calibrated for about 3 000 units (the 4-byte-magic argument) and never stated the smallest N at which an analytic value may stand. At N = 14-19 the excess test needs 3 hit units (about 16-21 %), not half, by my calculation; the falsifier saw "about half", possibly because the engineer's μ counts messages per unit, so please report k\* per field. For a field with 5-10 % true prevalence at N = 19 the probability of rejection is 7-30 %. The analytic value therefore stands, and the field is effectively not robust.
+2. **Length relations (a contradiction I introduced).** Design §5.2 said length primitives earn bits only from the empirical background. My §5 replaced that with an analytic value under the measured length distribution plus an excess test, without saying it overrode §5.2. Framing conventions (a 4-byte length at offset 0, a 2-byte length at offset 3) are shared across protocol families, so the uniform-byte model is known to be misspecified, not merely unverified.
+3. **Length alone is not enough.** On P116-tcp#0 the single-byte part is 24.7 bits (assumed). Capping the length field at its zero-hit upper limit (about 2.8 bits at N = 19) still gives about 27.5 ≥ θ 26.3. The power rule is what rejects it: if the 24.7 comes from k byte cells, each is verified at only 2.2 bits at N = 19, so at most 2.2k.
+
+**v2-A: verified probability.** For every atom, cell, block or field that stands on its analytic value, compute from the quantities the test already has (N_eff eligible units, μ = Σ min(1, e_u·p_a), k\* = the smallest k with P(Pois(μ) ≥ k) < α_x):
+- λ₈₀ = the λ with P(Pois(λ) ≥ k\*) = 0.8, and p_ver = min(1, λ₈₀ / N_eff). This is the smallest unit-level prevalence the test would have flagged with 80 % power.
+- If the test rejected: p = max(p_a, UCL) as in v1. If not rejected: **p_ver-probability = max(p_a, p_ver)**.
+- Report `I_assumed` (the v1 value) and `I_verified` (every standing atom replaced by max(p_a, p_ver)), composed by the same product over disjoint blocks, floored at p_unif. Always I_verified ≤ I_assumed ≤ I_unif.
+- Labels: **verified** if I_verified ≥ θ; **assumed (advisory only)** if I_assumed ≥ θ > I_verified, flagged "unverified: N_eff < N_min". Authoritative-grade claims need `verified`.
+- An atom is adequately powered (analytic value kept) when p_ver / p_a ≤ ρ_max = 16 (4 bits). Required N_eff [T, α_x = 10⁻³, one message per unit]:
+
+| analytic p_a | N for ρ ≤ 16 | N for ρ ≤ 8 | p_ver (bits) at N = 19 / 77 / 300 / 3000 |
+|---|---|---|---|
+| 2⁻⁸ (a byte cell) | 89 | 253 | 2.2 / 3.8 / 5.0 / 6.7 |
+| 0.01 | 35 | 99 | 2.2 / 3.3 / 4.5 / 5.8 |
+| 2⁻¹⁰·⁶ (the P116 length field) | 535 | 1 534 | 2.7 / 4.2 / 5.8 / 8.2 |
+| 2⁻¹⁶ | not reachable below 3 000 | | 3.6 / 4.7 / 6.6 / 9.5 |
+
+  Consequence, stated plainly (F2): a *verified* certificate needs about log₂(N) bits per atom at most, so θ = 26.3 requires at least 12 independent byte cells at N = 19, 7 at N = 77 and 5 at N = 3 000. The remainder is assumption, not evidence. A bigger negative corpus (H-6) is the only way to raise the verified ceiling.
+
+**v2-B: length atoms.** A `length_rel` atom takes **p = max(p_a, UCL of its event rate)** whether or not the excess test rejected (Wilson at unit level, cluster bootstrap for the rate; α as in §2), i.e. it earns bits only from the empirical background, as design §5.2 says. A `payload_length` range stays at 0 bits. Zero hits therefore give about 14.6 % (2.8 bits) at N = 19 and 0.10 % (10 bits) at N = 3 000.
+
+**v2-C: field blocks use all four nulls.** For multi-byte enum, range, mask and set fields, p is the max over {analytic, Q_pos sum, Q_bigram, Q_event}, as §3 says. This closes the departure noted in D-016.
+
+**v2-D: no silent overrides.** Any later change to these rules is a numbered decision and is stated in the gate's version notes (including the engineer's `from_end` extension).
+
+**Effect on past results [T].** By construction p_v2 ≥ p_v1 for every atom, so the v2 admitted set is a subset of v1's and no coverage claim can rise; recorded false-positive counts can only fall.
+- **H4:** the falsifier reports no change, which I confirm by the same argument: rules rejected under v1 stay rejected, and the only recorded matches are ACN (a 16-byte run, about 35 bits verified at N = 19 under independence). P116-tcp#0 (PostgreSQL) leaves the admitted set; it is already identified by the authoritative engine and counted no coverage.
+- **H3:** unknown until the training-negative count for H3 and each rule's atom list are known. Rules whose bits come from short fields, positional SET/INT atoms or length relations (including the two positional protocols C and D admitted over A) are the ones at risk. The falsifier should re-score the recorded outputs with the v2 admitted set, labelled **post hoc, offline, no new look**, since removing a rule cannot add a match.
+- Variants, TCP/UDP splits, V-scores: V7, V11, V18, V19 are unaffected by shrinking the admitted set. V3, V4 and V5 are the ones that could move, in the direction of lower coverage.
+
+**Not claimed.** I have not computed v2 on any rule set; the table above is arithmetic on the test, with the independence assumption between cells still in force (spec limit ii). A v2 run needs its own freeze hash, engineer implementation, and a new held-out commitment from the falsifier.
