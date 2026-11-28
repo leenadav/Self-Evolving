@@ -1,0 +1,72 @@
+[
+ {
+  "clients": [
+   "paho-mqtt 2.2.0",
+   "mosquitto_pub 2.0.18"
+  ],
+  "id": "T2-MQTT",
+  "protocol": "MQTT 3.1.1/5",
+  "server": "mosquitto 2.0.18"
+ },
+ {
+  "clients": [
+   "dig (bind9-dnsutils)",
+   "dnspython 2.9.2"
+  ],
+  "id": "T2-DNSTCP",
+  "protocol": "DNS over TCP",
+  "server": "dnsmasq 2.91"
+ },
+ {
+  "clients": [
+   "python-binary-memcached"
+  ],
+  "id": "T2-MEMCB",
+  "protocol": "memcached binary",
+  "server": "memcached 1.6.24"
+ },
+ {
+  "clients": [
+   "curl (nghttp2)",
+   "python h2"
+  ],
+  "id": "T2-H2C",
+  "protocol": "HTTP/2 prior knowledge",
+  "server": "node 22 http2"
+ },
+ {
+  "clients": [
+   "kazoo 2.11.0"
+  ],
+  "id": "T2-ZK",
+  "protocol": "ZooKeeper client protocol",
+  "server": "zookeeper 3.9.1 (java)"
+ },
+ {
+  "clients": [
+   "node thrift",
+   "python thrift"
+  ],
+  "id": "T2-THRIFT",
+  "protocol": "Thrift binary framed",
+  "server": "python thrift 0.25 / node thrift"
+ },
+ {
+  "clients": [
+   "libtorrent 2.1.3",
+   "node bittorrent-protocol"
+  ],
+  "id": "T2-BT",
+  "protocol": "BitTorrent peer wire handshake",
+  "server": "node bittorrent-protocol"
+ },
+ {
+  "clients": [
+   "kafka java client",
+   "kafka-python 3.0.13 (not yet working)"
+  ],
+  "id": "T2-KAFKA",
+  "protocol": "Kafka wire",
+  "server": "kafka 4.2.2 (java, KRaft)"
+ }
+]
