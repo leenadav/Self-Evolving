@@ -1,0 +1,1820 @@
+diff --git a/go/internal/engine/datagram.go b/go/internal/engine/datagram.go
+index 8c0a9d0..31d8866 100644
+--- a/go/internal/engine/datagram.go
++++ b/go/internal/engine/datagram.go
+@@ -3,6 +3,7 @@ package engine
+ import (
+ 	"bytes"
+ 	"encoding/binary"
++	"github.com/leenadav/protocol-detector/go/internal/exp"
+ 
+ 	"github.com/leenadav/protocol-detector/go/internal/contracts"
+ 	"github.com/leenadav/protocol-detector/go/internal/errs"
+@@ -24,6 +25,8 @@ type Datagram struct {
+ 	sigs    *signatures.Set
+ 	// Assembler is the optional bounded cross-datagram QUIC CRYPTO store owned by the host (nil: none).
+ 	Assembler *quicx.Assembler
++	// ExpVerdict is the experimental shadow verdict of the last datagram (research clone; never authoritative).
++	ExpVerdict exp.ExpVerdict
+ }
+ 
+ // NewDatagram validates the options like New.
+@@ -274,6 +277,21 @@ func (d *Datagram) Inspect(data []byte, hint string) (contracts.Observation, err
+ // InspectFlow ports DatagramInspector.inspect with scope and now: scope names the datagram's flow for the QUIC
+ // CRYPTO store (the host passes its flow identity, hence direction); now drives the store's idle expiry.
+ func (d *Datagram) InspectFlow(data []byte, hint, scope string, now *float64) (contracts.Observation, error) {
++	t := exp.New() // flag off: nil, no allocation
++	t.Feed(data)
++	obs, err := d.inspectFlow(data, hint, scope, now)
++	if t != nil {
++		a := exp.Auth{Transport: "udp", Status: string(obs.Status), Kind: string(obs.Status), Len: len(data)}
++		a.Unknown = obs.Status == contracts.Unknown
++		if obs.Status == contracts.Identified && obs.Scope != "signature_match" {
++			a.Candidate = "validator"
++		}
++		d.ExpVerdict = t.FinishWith(a)
++	}
++	return obs, err
++}
++
++func (d *Datagram) inspectFlow(data []byte, hint, scope string, now *float64) (contracts.Observation, error) {
+ 	base := contracts.Initial("udp")
+ 	base.Scope = "datagram"
+ 	if hint != "" && !DatagramHints[hint] {
+diff --git a/go/internal/engine/dispatch_export.go b/go/internal/engine/dispatch_export.go
+new file mode 100644
+index 0000000..d4429e2
+--- /dev/null
++++ b/go/internal/engine/dispatch_export.go
+@@ -0,0 +1,8 @@
++package engine
++
++import "github.com/leenadav/protocol-detector/go/internal/signatures"
++
++// SignatureWorkLimitFor exposes A's per-direction unknown-payload work allowance so the shadow B-T0 control charges the same budget.
++func SignatureWorkLimitFor(set *signatures.Set, buffer int) int64 {
++	return signatureWorkLimit(set, buffer)
++}
+diff --git a/go/internal/engine/exp_tap_main_test.go b/go/internal/engine/exp_tap_main_test.go
+new file mode 100644
+index 0000000..5260aec
+--- /dev/null
++++ b/go/internal/engine/exp_tap_main_test.go
+@@ -0,0 +1,28 @@
++package engine
++
++import (
++	"fmt"
++	"os"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++)
++
++// With PD_EXP_TAP=1 the whole package suite runs with the shadow tap on; the tap must never
++// change an authoritative result, so every existing assertion is the regression check.
++func TestMain(m *testing.M) {
++	var meter *exp.Meter
++	if exp.EnvEnabled() {
++		meter = exp.NewMeter(64, 1<<30, 1<<40)
++		exp.SetGlobal(func() *exp.Tap {
++			return exp.NewTap(64, meter, func(w []byte, tr bool, _ exp.Auth, _ *exp.Meter) exp.ExpVerdict {
++				return exp.ExpVerdict{Kind: exp.Abstain, Reason: exp.ReasonNoRules, DecisionOffset: -1}
++			})
++		})
++	}
++	code := m.Run()
++	if meter != nil {
++		fmt.Fprintf(os.Stderr, "exp tap on: peak shadow bytes %d, unreleased at exit %d, flows released %d\n", meter.PeakEngine, meter.EngineBytes, len(meter.RetainedHist))
++	}
++	os.Exit(code)
++}
+diff --git a/go/internal/engine/inspector.go b/go/internal/engine/inspector.go
+index 68d17da..4512fcc 100644
+--- a/go/internal/engine/inspector.go
++++ b/go/internal/engine/inspector.go
+@@ -3,6 +3,7 @@ package engine
+ import (
+ 	"github.com/leenadav/protocol-detector/go/internal/contracts"
+ 	"github.com/leenadav/protocol-detector/go/internal/errs"
++	"github.com/leenadav/protocol-detector/go/internal/exp"
+ 	"github.com/leenadav/protocol-detector/go/internal/parsing"
+ 	"github.com/leenadav/protocol-detector/go/internal/protocols/dnsx"
+ 	"github.com/leenadav/protocol-detector/go/internal/protocols/framed"
+@@ -296,6 +297,11 @@ type Inspector struct {
+ 	// credit is the flow allowance the dispatch prefix and every credited parser's retained buffers grow from
+ 	// (integration work item #14); nil when the caller sets none, which leaves growth unlimited.
+ 	credit *parsing.Credit
++	// Tap is the experimental shadow tap (research clone); nil when the flag is off. ExpVerdict is its separate,
++	// never-authoritative verdict, set once when the inspection finishes.
++	Tap        *exp.Tap
++	expUnknown bool   // dispatch failed into the unknown-payload path
++	expKind    string // parser failure kind (budget, ambiguous, unsupported, malformed) that ended the direction
+ }
+ 
+ // SetCredit makes this inspector's retained buffers grow from c: the dispatch prefix, the buffers of every
+@@ -407,6 +413,7 @@ func (in *Inspector) continueFeed(chunk []byte) []contracts.Event {
+ 	if err != nil {
+ 		if np, ok := err.(*parsing.NotPorted); ok {
+ 			in.NotPorted, in.terminal = np, true
++			in.expFinish()
+ 			return nil
+ 		}
+ 		in.Metrics.BytesInspected += len(chunk)
+@@ -453,7 +460,7 @@ func New(cfg contracts.Config, hint string) (*Inspector, error) {
+ 	if hint != "" && !ported[hint] {
+ 		return nil, &parsing.NotPorted{What: "hint " + hint}
+ 	}
+-	in := &Inspector{cfg: cfg, hint: hint, hintSource: "caller", source: "wire", Observation: contracts.Initial("tcp"), shiftSource: "wire"}
++	in := &Inspector{cfg: cfg, hint: hint, hintSource: "caller", source: "wire", Observation: contracts.Initial("tcp"), shiftSource: "wire", Tap: exp.New()}
+ 	if cfg.Heuristics {
+ 		in.unknownLimit = cfg.HeuristicBytes
+ 	}
+@@ -506,6 +513,7 @@ func (in *Inspector) publish(obs contracts.Observation, kind contracts.Kind) []c
+ 
+ func (in *Inspector) finish(obs contracts.Observation, kind contracts.Kind) []contracts.Event {
+ 	in.terminal = true
++	in.expFinish()
+ 	in.continuing = false
+ 	if fr, ok := in.parser.(familyResolver); ok && in.parser != nil {
+ 		in.resolved = fr.ResolvedFamily()
+@@ -605,18 +613,23 @@ func (in *Inspector) failed(err error) ([]contracts.Event, bool) {
+ 	case *parsing.NotPorted:
+ 		in.NotPorted = e
+ 		in.terminal = true
++		in.expFinish()
+ 		return nil, true
+ 	case *parsing.Error:
+ 		switch e.Kind {
+ 		case "budget":
++			in.expKind = "budget"
+ 			return in.finish(in.observation(contracts.BudgetExhausted, e.Message), contracts.Updated), true
+ 		case "ambiguous":
++			in.expKind = "ambiguous"
+ 			o := in.observation(contracts.Unknown, e.Message)
+ 			o.Evidence = []contracts.Evidence{{Field: "ambiguous_candidates", Value: joinComma(e.Candidates), Source: in.source, Strength: "context"}}
+ 			return in.finish(o, contracts.Updated), true
+ 		case "unsupported":
++			in.expKind = "unsupported"
+ 			return in.finish(in.observation(contracts.Unknown, e.Message), contracts.Updated), true
+ 		default:
++			in.expKind = "malformed"
+ 			return in.finish(in.observation(contracts.Malformed, e.Message), contracts.Updated), true
+ 		}
+ 	}
+@@ -637,6 +650,7 @@ func joinComma(parts []string) string {
+ // Feed ports Inspector.feed (the unknown-payload buffer serves heuristics; signatures are not ported).
+ func (in *Inspector) Feed(data []byte) []contracts.Event {
+ 	in.Metrics.BytesReceived += len(data)
++	in.Tap.Feed(data) // live capture of the first W bytes, also after the authoritative terminal; nil tap is a no-op
+ 	if in.terminal || len(data) == 0 {
+ 		return nil
+ 	}
+@@ -675,6 +689,7 @@ func (in *Inspector) Feed(data []byte) []contracts.Event {
+ 			candidate = Select(probe)
+ 		}
+ 		if candidate == Unknown {
++			in.expUnknown = true
+ 			in.Metrics.BytesInspected += len(probe) - previous
+ 			if in.unknownLimit > 0 {
+ 				in.unknown = append(append([]byte{}, in.prefix...), pySlice(chunk, in.unknownLimit-previous)...)
+@@ -778,9 +793,11 @@ func (in *Inspector) beginShift(shift *parsing.Shift, rest []byte) []contracts.E
+ 	if err != nil {
+ 		if np, ok := err.(*parsing.NotPorted); ok {
+ 			in.NotPorted, in.terminal = np, true
++			in.expFinish()
+ 			return events
+ 		}
+ 		in.NotPorted, in.terminal = &parsing.NotPorted{What: "shift to " + shift.Expected}, true
++		in.expFinish()
+ 		return events
+ 	}
+ 	next.source, next.shiftSource = in.source, in.source // a shifted phase keeps the byte provenance (wire or decrypted)
+@@ -805,6 +822,7 @@ func (in *Inspector) forward(data []byte) []contracts.Event {
+ 	in.Metrics.ParserCalls += inner.Metrics.ParserCalls - callsBefore
+ 	if inner.NotPorted != nil {
+ 		in.NotPorted, in.terminal = inner.NotPorted, true
++		in.expFinish()
+ 		return nil
+ 	}
+ 	if len(events) > 0 || inner.terminal {
+@@ -866,12 +884,14 @@ func (in *Inspector) Invalidate(reason string) []contracts.Event {
+ 	in.next, in.carrier, in.parser, in.Announcement = nil, nil, nil, nil
+ 	in.inner, in.outer = nil, nil
+ 	in.terminal = true
++	in.expFinish()
+ 	in.prefix = in.prefix[:0]
+ 	return in.publish(in.observation(contracts.Invalidated, reason), contracts.Retracted)
+ }
+ 
+ // End ports Inspector.end for the ported paths.
+ func (in *Inspector) End(reason string) []contracts.Event {
++	defer in.Tap.EndStream()
+ 	if in.terminal {
+ 		if in.inner != nil {
+ 			if events := in.inner.End(reason); len(events) > 0 {
+@@ -884,6 +904,7 @@ func (in *Inspector) End(reason string) []contracts.Event {
+ 		events := in.next.End(reason)
+ 		if in.next.NotPorted != nil {
+ 			in.NotPorted, in.terminal = in.next.NotPorted, true
++			in.expFinish()
+ 			return nil
+ 		}
+ 		if len(events) > 0 || in.next.terminal {
+@@ -902,6 +923,9 @@ func (in *Inspector) End(reason string) []contracts.Event {
+ 	if in.hasUnknown {
+ 		return in.unknownObservation("Prefix outside supported protocol families", true)
+ 	}
++	if in.candidate == "" && len(in.prefix) > 0 {
++		in.expUnknown = true // dispatch never resolved: the short prefix is the unknown payload A would match
++	}
+ 	if in.candidate == "" && len(in.prefix) > 0 && in.sigs.Wants("unknown-tcp") {
+ 		// Dispatch never resolved; the short prefix may still name a custom application.
+ 		if events := in.unknownFrom(reason, false, in.prefix); events != nil {
+@@ -1127,3 +1151,13 @@ func (in *Inspector) DecryptedMetrics() *contracts.Metrics {
+ 	}
+ 	return &in.inner.Metrics
+ }
++
++// expFinish evaluates the shadow tap once and frees its window; a nil tap (flag off) does nothing.
++func (in *Inspector) expFinish() {
++	if in.Tap != nil {
++		in.Tap.Arm(exp.Auth{Transport: "tcp", Status: string(in.Observation.Status), Candidate: in.candidate, Unknown: in.expUnknown, Kind: in.expKind})
++	}
++}
++
++// ExpResult is the experimental verdict (abstain until the window is full or the stream has ended).
++func (in *Inspector) ExpResult() exp.ExpVerdict { return in.Tap.Verdict() }
+diff --git a/go/internal/engine/probe_reads_test.go b/go/internal/engine/probe_reads_test.go
+new file mode 100644
+index 0000000..056bf60
+--- /dev/null
++++ b/go/internal/engine/probe_reads_test.go
+@@ -0,0 +1,62 @@
++package engine
++
++import (
++	"bytes"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/contracts"
++)
++
++// TestProbeReadsFixed pins the max_read_offset of the fixed-class datagram probes in
++// research/engineering/variants/probe_reads.json: flipping any byte after that offset (length unchanged)
++// must not change whether the probe fires, and flipping the byte at the offset must stop it.
++func TestProbeReadsFixed(t *testing.T) {
++	d, err := NewDatagram(contracts.DefaultConfig())
++	if err != nil {
++		t.Fatal(err)
++	}
++	mk := func(n int, set map[int]byte) []byte {
++		x := bytes.Repeat([]byte{0x5a}, n)
++		for o, v := range set {
++			x[o] = v
++		}
++		return x
++	}
++	cases := []struct {
++		family string
++		max    int
++		msg    []byte
++	}{
++		{"quic", 4, mk(40, map[int]byte{0: 0xc0, 1: 0, 2: 0, 3: 0, 4: 1, 5: 0, 6: 0})},
++		{"dtls", 2, mk(30, map[int]byte{0: 0x16, 1: 0xfe, 2: 0xfd})},
++		{"stun", 7, mk(30, map[int]byte{0: 0x01, 4: 0x21, 5: 0x12, 6: 0xa4, 7: 0x42})},
++		{"dhcp", 239, func() []byte { x := mk(300, map[int]byte{0: 1, 236: 0x63, 237: 0x82, 238: 0x53, 239: 0x63}); return x }()},
++		{"syslog", 0, mk(30, map[int]byte{0: '<'})},
++		{"ssdp", 14, append([]byte("HTTP/1.1 200 OK"), bytes.Repeat([]byte{'x'}, 20)...)},
++	}
++	has := func(m []byte, fam string) bool {
++		for _, c := range d.candidates(m, "") {
++			if c == fam {
++				return true
++			}
++		}
++		return false
++	}
++	for _, c := range cases {
++		if !has(c.msg, c.family) {
++			t.Fatalf("%s: positive example not recognised", c.family)
++		}
++		for o := c.max + 1; o < len(c.msg); o++ {
++			m := append([]byte(nil), c.msg...)
++			m[o] ^= 0xff
++			if !has(m, c.family) {
++				t.Fatalf("%s: byte %d beyond max_read_offset %d changed the probe", c.family, o, c.max)
++			}
++		}
++		m := append([]byte(nil), c.msg...)
++		m[c.max] ^= 0xff
++		if has(m, c.family) {
++			t.Fatalf("%s: byte at max_read_offset %d is not read", c.family, c.max)
++		}
++	}
++}
+diff --git a/go/internal/exp/bvar/bvar.go b/go/internal/exp/bvar/bvar.go
+new file mode 100644
+index 0000000..4b92ee0
+--- /dev/null
++++ b/go/internal/exp/bvar/bvar.go
+@@ -0,0 +1,88 @@
++// Package bvar is variant B: widened eligibility with A's regex signature matcher, on the shadow meter.
++package bvar
++
++import (
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++	"github.com/leenadav/protocol-detector/go/internal/parsing"
++	"github.com/leenadav/protocol-detector/go/internal/signatures"
++)
++
++// Mode is an eligibility mode (VARIANT_DESIGN.md section 4).
++type Mode string
++
++const (
++	T0 Mode = "B-T0" // dispatch ended in the unknown path (control, equals A)
++	T1 Mode = "B-T1" // ambiguous route and every parser rejected
++	T2 Mode = "B-T2" // text route ended malformed, unsupported or incomplete
++	T3 Mode = "B-T3" // named parser ended malformed, unsupported or budget
++	T4 Mode = "B-T4" // a parser identified: collision measurement only
++	U0 Mode = "B-U0"
++	U1 Mode = "B-U1" // every datagram candidate malformed or budget_exhausted
++	U2 Mode = "B-U2" // a validator identified: collision measurement only
++)
++
++// MeasurementOnly modes are never a production configuration.
++func (m Mode) MeasurementOnly() bool { return m == T4 || m == U2 }
++
++// Eligible reports whether the mode fires for this authoritative outcome.
++func Eligible(m Mode, a exp.Auth) bool {
++	text := a.Candidate == "text" || a.Candidate == "git_text" || a.Candidate == "tpkt"
++	switch m {
++	case T0:
++		return a.Transport == "tcp" && a.Unknown
++	case T1:
++		return a.Transport == "tcp" && a.Kind == "ambiguous"
++	case T2:
++		return a.Transport == "tcp" && text && (a.Kind == "malformed" || a.Kind == "unsupported" || a.Status == "incomplete")
++	case T3:
++		return a.Transport == "tcp" && !text && a.Candidate != "" && a.Candidate != "ambiguous" &&
++			(a.Kind == "malformed" || a.Kind == "unsupported" || a.Kind == "budget")
++	case T4:
++		return a.Transport == "tcp" && a.Status == "identified"
++	case U0:
++		return a.Transport == "udp" && a.Unknown
++	case U1:
++		return a.Transport == "udp" && (a.Status == "malformed" || a.Status == "budget_exhausted")
++	case U2:
++		return a.Transport == "udp" && a.Candidate == "validator"
++	}
++	return false
++}
++
++// New returns the evaluator for mode m. buffer is the signature buffer (A's signature_bytes, 2000); work is the
++// per-direction allowance in signatures.Work units (A's value for T0, or the 2^24 ceiling for production modes).
++// The matcher, contexts and truncation are A's: B ignores the truncated flag so that B-T0 equals A on the same bytes.
++func New(set *signatures.Set, m Mode, work int64) exp.Evaluator {
++	return func(w []byte, _ bool, a exp.Auth, _ *exp.Meter) exp.ExpVerdict {
++		if !Eligible(m, a) {
++			return exp.ExpVerdict{Kind: exp.Abstain, Reason: "ineligible", DecisionOffset: -1}
++		}
++		fam, payload, length := "unknown-tcp", "unknown-req-tcp-payload", "unknown-req-tcp-payload-length"
++		if a.Transport == "udp" {
++			fam, payload, length = "unknown-udp", "unknown-req-udp-payload", "unknown-req-udp-payload-length"
++		}
++		if set == nil || !set.Wants(fam) {
++			return exp.ExpVerdict{Kind: exp.NoMatch, Reason: exp.ReasonNoRules, DecisionOffset: -1}
++		}
++		wk := signatures.Work{Limit: work}
++		if !wk.Charge(int64(len(w))) { // A charges the copy of the buffer first
++			return exp.ExpVerdict{Kind: exp.Abstain, Reason: exp.ReasonMeter, DecisionOffset: -1}
++		}
++		n := int64(len(w))
++		if a.Len > 0 {
++			n = int64(a.Len)
++		}
++		ctx := parsing.Contexts{payload: append([]byte{}, w...), length: n}
++		match, _ := set.MatchBudgeted(fam, ctx, &wk)
++		v := exp.ExpVerdict{WorkUnits: wk.Used, DecisionOffset: -1, BitsRobust: -1} // -1: not applicable, A's R4 gate stays
++		switch {
++		case wk.Exhausted:
++			v.Kind, v.Reason = exp.Abstain, exp.ReasonMeter
++		case match != nil:
++			v.Kind, v.Protocol = exp.Match, match.Name
++		default:
++			v.Kind = exp.NoMatch
++		}
++		return v
++	}
++}
+diff --git a/go/internal/exp/bvar/bvar_test.go b/go/internal/exp/bvar/bvar_test.go
+new file mode 100644
+index 0000000..28c23fb
+--- /dev/null
++++ b/go/internal/exp/bvar/bvar_test.go
+@@ -0,0 +1,184 @@
++package bvar
++
++import (
++	"math/rand"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/content"
++	"github.com/leenadav/protocol-detector/go/internal/contracts"
++	"github.com/leenadav/protocol-detector/go/internal/engine"
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++	"github.com/leenadav/protocol-detector/go/internal/signatures"
++)
++
++const monotone = `[
++ {"name":"magic-app","conditions":[{"context":"unknown-req-tcp-payload","pattern":"ZQ-MAGIC-7"}]},
++ {"name":"udp-app","conditions":[{"context":"unknown-req-udp-payload","pattern":"UDPMAGIC!"}]}
++]`
++
++const sigs = `[
++ {"name":"magic-app","conditions":[{"context":"unknown-req-tcp-payload","pattern":"ZQ-MAGIC-7"}]},
++ {"name":"len-app","conditions":[{"context":"unknown-req-tcp-payload-length","operator":"equal-to","value":37}]},
++ {"name":"udp-app","conditions":[{"context":"unknown-req-udp-payload","pattern":"UDPMAGIC!"}]}
++]`
++
++func load(t *testing.T) *signatures.Set { return loadSet(t, sigs) }
++
++func loadSet(t *testing.T, sigs string) *signatures.Set {
++	pack, err := content.Load("../../../../migration/fixtures/content.json")
++	if err != nil {
++		t.Fatal(err)
++	}
++	s, err := signatures.FromJSON([]byte(sigs), pack)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return s
++}
++
++func cfg() contracts.Config {
++	c := contracts.DefaultConfig()
++	c.RetainContexts = true
++	return c
++}
++
++func messages() [][]byte {
++	r := rand.New(rand.NewSource(11))
++	var out [][]byte
++	for i := 0; i < 400; i++ {
++		x := make([]byte, 1+r.Intn(120))
++		r.Read(x)
++		x[0] = 0x01 // routes to Unknown, not a named family
++		if i%4 == 0 && len(x) > 20 {
++			copy(x[5:], "ZQ-MAGIC-7")
++		}
++		if i%9 == 0 {
++			x = append(x[:0:0], make([]byte, 37)...)
++			x[0] = 0x01
++		}
++		out = append(out, x)
++	}
++	return out
++}
++
++// B-T0 is the control: with no signatures loaded in the engine, the shadow must give the verdict A gives with them loaded,
++// for every message and every segmentation.
++func TestBT0EqualsA(t *testing.T) {
++	set := loadSet(t, monotone)
++	win := cfg().SignatureBytes
++	for _, seg := range []int{1 << 20, 7, 1} {
++		agree, matches := 0, 0
++		for _, m := range messages() {
++			a, err := engine.New(cfg(), "")
++			if err != nil {
++				t.Fatal(err)
++			}
++			if err := a.SetSignatures(set); err != nil {
++				t.Fatal(err)
++			}
++			feed(a, m, seg)
++			want := ""
++			if o := a.Observation; o.Application != nil && o.Scope == "signature_match" {
++				want = *o.Application
++			}
++
++			meter := exp.NewMeter(win, 1<<30, 1<<40)
++			exp.SetGlobal(func() *exp.Tap { return exp.NewTap(win, meter, New(set, T0, engine.SignatureWorkLimitFor(set, win))) })
++			b, _ := engine.New(cfg(), "")
++			feed(b, m, seg)
++			exp.SetGlobal(nil)
++			got := ""
++			if b.ExpResult().Kind == exp.Match {
++				got = b.ExpResult().Protocol
++			}
++			if b.Observation.Application != nil {
++				t.Fatalf("authoritative output changed by the shadow: %v", *b.Observation.Application)
++			}
++			if got != want {
++				t.Fatalf("seg %d len %d: A %q, B-T0 %q (%+v)", seg, len(m), want, got, b.ExpResult())
++			}
++			agree++
++			if want != "" {
++				matches++
++			}
++		}
++		if matches < 50 {
++			t.Fatalf("test has too few matches to be meaningful: %d", matches)
++		}
++		t.Logf("segment %d: %d messages agree, %d matched", seg, agree, matches)
++	}
++}
++
++func feed(in *engine.Inspector, m []byte, seg int) {
++	for i := 0; i < len(m); i += seg {
++		j := i + seg
++		if j > len(m) {
++			j = len(m)
++		}
++		in.Feed(m[i:j])
++	}
++	in.End("test end")
++}
++
++func TestEligibilityModes(t *testing.T) {
++	cases := []struct {
++		m Mode
++		a exp.Auth
++		w bool
++	}{
++		{T0, exp.Auth{Transport: "tcp", Unknown: true}, true},
++		{T0, exp.Auth{Transport: "tcp", Status: "identified", Candidate: "ssh"}, false},
++		{T1, exp.Auth{Transport: "tcp", Kind: "ambiguous"}, true},
++		{T2, exp.Auth{Transport: "tcp", Candidate: "text", Kind: "malformed"}, true},
++		{T3, exp.Auth{Transport: "tcp", Candidate: "ssh", Kind: "malformed"}, true},
++		{T3, exp.Auth{Transport: "tcp", Candidate: "text", Kind: "malformed"}, false},
++		{T4, exp.Auth{Transport: "tcp", Status: "identified"}, true},
++		{U1, exp.Auth{Transport: "udp", Status: "malformed"}, true},
++		{U2, exp.Auth{Transport: "udp", Candidate: "validator"}, true},
++		{U0, exp.Auth{Transport: "tcp", Unknown: true}, false},
++	}
++	for i, c := range cases {
++		if Eligible(c.m, c.a) != c.w {
++			t.Fatalf("case %d: %s %+v", i, c.m, c.a)
++		}
++	}
++	if !T4.MeasurementOnly() || T1.MeasurementOnly() {
++		t.Fatal("measurement-only flags")
++	}
++}
++
++// A non-monotone set (an exact-length rule) makes A's own verdict depend on how the stream is segmented, because A
++// evaluates the growing buffer after every update and the first match is terminal. B evaluates the window once.
++// Whole-message feeding must agree; the other segmentations are measured and reported, not asserted equal.
++func TestNonMonotoneSegmentationFinding(t *testing.T) {
++	set := load(t)
++	win := cfg().SignatureBytes
++	for _, seg := range []int{1 << 20, 7, 1} {
++		differ := 0
++		for _, m := range messages() {
++			a, _ := engine.New(cfg(), "")
++			_ = a.SetSignatures(set)
++			feed(a, m, seg)
++			want := ""
++			if o := a.Observation; o.Application != nil && o.Scope == "signature_match" {
++				want = *o.Application
++			}
++			meter := exp.NewMeter(win, 1<<30, 1<<40)
++			exp.SetGlobal(func() *exp.Tap { return exp.NewTap(win, meter, New(set, T0, engine.SignatureWorkLimitFor(set, win))) })
++			b, _ := engine.New(cfg(), "")
++			feed(b, m, seg)
++			exp.SetGlobal(nil)
++			got := ""
++			if v := b.ExpResult(); v.Kind == exp.Match {
++				got = v.Protocol
++			}
++			if got != want {
++				differ++
++			}
++		}
++		t.Logf("segment %d: A and B-T0 differ on %d of %d messages", seg, differ, len(messages()))
++		if seg == 1<<20 && differ != 0 {
++			t.Fatalf("whole-message feeding must agree, %d differ", differ)
++		}
++	}
++}
+diff --git a/go/internal/exp/cnull/cnull.go b/go/internal/exp/cnull/cnull.go
+new file mode 100644
+index 0000000..adb2a86
+--- /dev/null
++++ b/go/internal/exp/cnull/cnull.go
+@@ -0,0 +1,135 @@
++// Package cnull implements C_GATE_NULL_SPEC.md: the robust-null bits I_robust of a rule,
++// computed from corpus S only. It never raises bits above the uniform null (floor 2^-8 per byte).
++package cnull
++
++import "math"
++
++const (
++	Floor  = 1.0 / 256
++	AlphaX = 1e-3
++	Delta  = 0.05
++	MinCtx = 30
++	PosMax = 64
++)
++
++type Unit struct {
++	ID   string
++	Msgs [][]byte
++}
++type Corpus struct{ Units []Unit }
++
++// Model holds cluster-aware counts behind the position, bigram and trigram nulls.
++// Every cell is estimated by the section-2 excess test: the analytic 2^-8 stands unless
++// the Poisson tail over units rejects it, in which case the UCL is used (floored at 2^-8).
++type Model struct {
++	C        *Corpus
++	cnt      map[uint64]int     // messages with the cell event
++	ucnt     map[uint64]int     // units with >=1 cell event
++	ctxN     map[uint64]int     // eligible messages in the context
++	ctxU     map[uint64]int     // units with >=1 eligible message
++	ctxMu    map[uint64]float64 // sum over units of min(1, e_u * 2^-8)
++	lenCount map[int]int
++	nMsgs    int
++}
++
++const (
++	tPos uint64 = iota + 1
++	tBi
++	tTri
++)
++
++func kPos(p int) uint64 {
++	if p >= PosMax {
++		p = PosMax
++	}
++	return tPos<<48 | uint64(p)
++}
++func kPosB(p int, b byte) uint64 { return kPos(p)<<8 | uint64(b) }
++func kBiCtx(p int, prev byte) uint64 {
++	if p >= PosMax {
++		p = PosMax
++	}
++	return tBi<<48 | uint64(p)<<8 | uint64(prev)
++}
++func kBi(p int, prev, b byte) uint64 { return kBiCtx(p, prev)<<8 | uint64(b) }
++func kTriCtx(a, b byte) uint64       { return tTri<<48 | uint64(a)<<8 | uint64(b) }
++func kTri(a, b, c byte) uint64       { return kTriCtx(a, b)<<8 | uint64(c) }
++
++func NewModel(c *Corpus) *Model {
++	m := &Model{C: c, cnt: map[uint64]int{}, ucnt: map[uint64]int{}, ctxN: map[uint64]int{}, ctxU: map[uint64]int{}, ctxMu: map[uint64]float64{}, lenCount: map[int]int{}}
++	for _, u := range c.Units {
++		cellU := map[uint64]struct{}{}
++		ctxE := map[uint64]int{}
++		ctxF := func(k uint64) { ctxE[k]++; m.ctxN[k]++ }
++		cellF := func(k uint64) { m.cnt[k]++; cellU[k] = struct{}{} }
++		for _, x := range u.Msgs {
++			m.nMsgs++
++			m.lenCount[len(x)]++
++			for p, b := range x {
++				ctxF(kPos(p))
++				cellF(kPosB(p, b))
++				if p > 0 {
++					ctxF(kBiCtx(p, x[p-1]))
++					cellF(kBi(p, x[p-1], b))
++					// pooled (position-agnostic) order-1, used as the trigram backoff
++					ctxF(kBiCtx(PosMax, x[p-1]))
++					cellF(kBi(PosMax, x[p-1], b))
++				}
++				if p > 1 {
++					ctxF(kTriCtx(x[p-2], x[p-1]))
++					cellF(kTri(x[p-2], x[p-1], b))
++				}
++			}
++		}
++		for k, e := range ctxE {
++			m.ctxU[k]++
++			m.ctxMu[k] += math.Min(1, float64(e)*Floor)
++		}
++		for k := range cellU {
++			m.ucnt[k]++
++		}
++	}
++	return m
++}
++
++func fl(x float64) float64 {
++	if x < Floor {
++		return Floor
++	}
++	if x > 1 {
++		return 1
++	}
++	return x
++}
++
++// cell is q~ for one cell: analytic 2^-8 unless rejected by the cluster excess test.
++func (m *Model) cell(ctx, cl uint64, dc float64) float64 {
++	n := m.ctxN[ctx]
++	ku := m.ucnt[cl]
++	if n == 0 || ku == 0 || PoissonTail(m.ctxMu[ctx], ku) >= AlphaX {
++		return Floor
++	}
++	return fl(math.Max(WilsonUpper(m.cnt[cl], n, dc), WilsonUpper(ku, m.ctxU[ctx], dc)))
++}
++
++// qPos is q~ for byte value b at position p (pooled for p>=64).
++func (m *Model) qPos(p int, b byte, dc float64) float64 { return m.cell(kPos(p), kPosB(p, b), dc) }
++
++// qBi is q~(b | prev) at position p; falls back to the marginal when the context is thin.
++func (m *Model) qBi(p int, prev, b byte, dc float64) float64 {
++	if m.ctxN[kBiCtx(p, prev)] < MinCtx {
++		return m.qPos(p, b, dc)
++	}
++	return m.cell(kBiCtx(p, prev), kBi(p, prev, b), dc)
++}
++
++// qTri is the pooled order-2 conditional with backoff to pooled order-1 then 2^-8.
++func (m *Model) qTri(a, b, c byte, dc float64) float64 {
++	if m.ctxN[kTriCtx(a, b)] >= MinCtx {
++		return m.cell(kTriCtx(a, b), kTri(a, b, c), dc)
++	}
++	if m.ctxN[kBiCtx(PosMax, b)] >= MinCtx {
++		return m.cell(kBiCtx(PosMax, b), kBi(PosMax, b, c), dc)
++	}
++	return Floor
++}
+diff --git a/go/internal/exp/cnull/cnull_test.go b/go/internal/exp/cnull/cnull_test.go
+new file mode 100644
+index 0000000..e06e049
+--- /dev/null
++++ b/go/internal/exp/cnull/cnull_test.go
+@@ -0,0 +1,183 @@
++package cnull
++
++import (
++	"math"
++	"math/rand"
++	"testing"
++)
++
++func corpus(seed int64, n, length int, mut func(i int, x []byte)) *Corpus {
++	r := rand.New(rand.NewSource(seed))
++	c := &Corpus{}
++	for i := 0; i < n; i++ {
++		x := make([]byte, length)
++		r.Read(x)
++		if mut != nil {
++			mut(i, x)
++		}
++		c.Units = append(c.Units, Unit{ID: itoa(i), Msgs: [][]byte{x}})
++	}
++	return c
++}
++
++func zeros(x []byte, a, b int) {
++	for i := a; i < b; i++ {
++		x[i] = 0
++	}
++}
++
++// Check 1: seven zero bytes at offset 0 are common in negatives.
++func TestCheck1SevenZeros(t *testing.T) {
++	m := NewModel(corpus(1, 3000, 64, func(i int, x []byte) {
++		if i%10 != 0 {
++			zeros(x, 0, 8)
++		}
++	}))
++	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Const, Off: 0, Bytes: make([]byte, 7)}}})
++	if r.IUnif != 56 || r.IRobust >= 5 || r.IRobust >= Theta(4096, 1e-6) {
++		t.Fatalf("%+v", r)
++	}
++}
++
++// Check 2: a 4-byte magic never seen in 3000 negatives keeps its 32 bits.
++func TestCheck2MagicNeverSeen(t *testing.T) {
++	m := NewModel(corpus(2, 3000, 64, nil))
++	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Const, Off: 0, Bytes: []byte{0xDE, 0xAD, 0xBE, 0xEF}}}})
++	if math.Abs(r.IRobust-32) > 1e-9 || r.Rejected != 0 {
++		t.Fatalf("%+v", r)
++	}
++}
++
++// Check 3: windowed GET seen in 40 of 3000 units is rejected and cannot carry a rule.
++func TestCheck3WindowedGET(t *testing.T) {
++	m := NewModel(corpus(3, 3000, 300, func(i int, x []byte) {
++		if i < 40 {
++			copy(x[10+i:], "GET")
++		}
++	}))
++	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Window, Lo: 0, Hi: 255, Bytes: []byte("GET")}}})
++	if r.IRobust > 8 || r.IRobust < 4 || r.Binding != "event" {
++		t.Fatalf("%+v", r)
++	}
++}
++
++// Check 4: a rare 6-byte windowed literal with no hits is not rejected and keeps ~40 bits.
++func TestCheck4RareWindow(t *testing.T) {
++	m := NewModel(corpus(4, 3000, 300, nil))
++	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Window, Lo: 0, Hi: 255, Bytes: []byte{1, 2, 3, 4, 5, 6}}}})
++	if r.Rejected != 0 || r.IRobust < 35 || r.IRobust > r.IUnif {
++		t.Fatalf("%+v", r)
++	}
++}
++
++// Check 5: padding-then-field is one block; its bits are those of the block, not 24.
++func TestCheck5PaddingField(t *testing.T) {
++	m := NewModel(corpus(5, 3000, 64, func(i int, x []byte) {
++		if i%5 != 0 {
++			zeros(x, 4, 7)
++		}
++	}))
++	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Const, Off: 4, Bytes: []byte{0, 0}}, {Kind: Const, Off: 6, Bytes: []byte{0}}}})
++	if r.IUnif != 24 || r.IRobust >= 2 {
++		t.Fatalf("%+v", r)
++	}
++}
++
++// Check 6: I_robust <= I_unif for every rule; a rule's report does not depend on other rules in the set.
++func TestCheck6Consistency(t *testing.T) {
++	m := NewModel(corpus(6, 1500, 120, func(i int, x []byte) {
++		if i%3 != 0 {
++			zeros(x, 0, 4)
++		}
++		if i%50 == 0 {
++			copy(x[20:], "HTTP")
++		}
++		n := len(x)
++		x[8], x[9] = byte((n-2)>>8), byte(n-2)
++	}))
++	r := rand.New(rand.NewSource(7))
++	var reps []Report
++	for k := 0; k < 300; k++ {
++		var a Atom
++		switch r.Intn(5) {
++		case 0:
++			b := make([]byte, 1+r.Intn(8))
++			r.Read(b)
++			if r.Intn(2) == 0 {
++				b = make([]byte, 1+r.Intn(8))
++			}
++			a = Atom{Kind: Const, Off: r.Intn(40), Bytes: b}
++		case 1:
++			a = Atom{Kind: Set, Off: r.Intn(40), Vals: []byte{byte(r.Intn(256)), 0}}
++		case 2:
++			b := make([]byte, 2+r.Intn(5))
++			r.Read(b)
++			a = Atom{Kind: Window, Lo: r.Intn(10), Hi: 10 + r.Intn(100), Bytes: b}
++		case 3:
++			a = Atom{Kind: LenRel, Off: 8, W: 2, C: 2}
++		default:
++			a = Atom{Kind: Const, Off: 20, Bytes: []byte("HTTP")}
++		}
++		rule := Rule{Atoms: []Atom{a}}
++		if k%4 == 0 {
++			rule.Atoms = append(rule.Atoms, Atom{Kind: Const, Off: 30 + r.Intn(10), Bytes: []byte{byte(r.Intn(256))}})
++		}
++		rep := m.Evaluate(rule)
++		if rep.IRobust > rep.IUnif+1e-9 || rep.IPos > rep.IUnif+1e-9 || rep.IBigram > rep.IUnif+1e-9 || rep.IEvent > rep.IUnif+1e-9 {
++			t.Fatalf("rule %d exceeds uniform: %+v", k, rep)
++		}
++		if again := m.Evaluate(rule); again.IRobust != rep.IRobust {
++			t.Fatalf("not deterministic: %+v vs %+v rule %+v", rep, again, rule)
++		}
++		reps = append(reps, rep)
++	}
++	// Adding rules only raises theta, never any rule's own bits (rule bits are set-independent).
++	if Theta(10, 1e-6) >= Theta(4096, 1e-6) {
++		t.Fatal("theta must grow with R")
++	}
++	if th := Theta(4096, 1e-6); math.Abs(th-32.9) > 0.1 {
++		t.Fatalf("theta %v", th)
++	}
++	_, _ = Admissible(reps, 1e-6)
++}
++
++func TestLengthRelationRejected(t *testing.T) {
++	// A length-prefixed negative class: nearly every message satisfies the relation.
++	m := NewModel(corpus(8, 3000, 80, func(i int, x []byte) {
++		n := 20 + i%60
++		_ = n
++		x[0], x[1] = 0, byte(len(x)-2)
++	}))
++	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: LenRel, Off: 0, W: 2, C: 2}}})
++	if r.IRobust > 2 || r.IUnif != 16 {
++		t.Fatalf("%+v", r)
++	}
++}
++
++func TestStats(t *testing.T) {
++	if p := PoissonTail(0.05, 1); math.Abs(p-0.04877) > 1e-4 {
++		t.Fatal(p)
++	}
++	if PoissonTail(0.05, 40) > 1e-30 {
++		t.Fatal("tail")
++	}
++	if u := WilsonUpper(0, 3000, 0.05); u < 5e-4 || u > 1e-3 {
++		t.Fatal(u)
++	}
++}
++
++func TestPartitionDisjointAndStable(t *testing.T) {
++	s := 0
++	for i := 0; i < 2000; i++ {
++		id := "unit-" + itoa(i)
++		if InS(id) != InS(id) {
++			t.Fatal("unstable")
++		}
++		if InS(id) {
++			s++
++		}
++	}
++	if s < 900 || s > 1100 {
++		t.Fatalf("unbalanced %d", s)
++	}
++}
+diff --git a/go/internal/exp/cnull/diagnostic.go b/go/internal/exp/cnull/diagnostic.go
+new file mode 100644
+index 0000000..fdfd13f
+--- /dev/null
++++ b/go/internal/exp/cnull/diagnostic.go
+@@ -0,0 +1,51 @@
++package cnull
++
++// Diagnostic is the theorist's pre-registered null-conservatism diagnostic (D-013): for a rule, the uniform bits,
++// the robust bits, and the robust bits with every atom at offset 64 or beyond reset to the uniform null.
++// NullConservatismLoss = IReset64 - IRobust is the bits the pooled (position-agnostic) model beyond 63 costs; it is reported
++// apart from fundamental loss (information the data really lacks) and mechanism loss (what the matcher cannot express).
++type Diagnostic struct {
++	IUnif, IRobust, IReset64, NullConservatismLoss float64
++	HighAtoms                                      int
++}
++
++func atomLow(a Atom) bool {
++	switch a.Kind {
++	case Window:
++		return a.Lo < PosMax
++	default:
++		return a.Off < PosMax
++	}
++}
++
++// Diagnose evaluates the rule as is, then with high atoms (start offset >= 64) charged at their uniform bits.
++func (m *Model) Diagnose(r Rule) Diagnostic {
++	full := m.Evaluate(r)
++	var low, high Rule
++	for _, a := range r.Atoms {
++		if atomLow(a) {
++			low.Atoms = append(low.Atoms, a)
++		} else {
++			high.Atoms = append(high.Atoms, a)
++		}
++	}
++	d := Diagnostic{IUnif: full.IUnif, IRobust: full.IRobust, HighAtoms: len(high.Atoms)}
++	if len(high.Atoms) == 0 {
++		d.IReset64 = full.IRobust
++		return d
++	}
++	hu := m.Evaluate(high).IUnif
++	lr := 0.0
++	if len(low.Atoms) > 0 {
++		lr = m.Evaluate(low).IRobust
++	}
++	d.IReset64 = lr + hu
++	if d.IReset64 > d.IUnif {
++		d.IReset64 = d.IUnif
++	}
++	if d.IReset64 < d.IRobust {
++		d.IReset64 = d.IRobust
++	}
++	d.NullConservatismLoss = d.IReset64 - d.IRobust
++	return d
++}
+diff --git a/go/internal/exp/cnull/diagnostic_test.go b/go/internal/exp/cnull/diagnostic_test.go
+new file mode 100644
+index 0000000..0876c84
+--- /dev/null
++++ b/go/internal/exp/cnull/diagnostic_test.go
+@@ -0,0 +1,26 @@
++package cnull
++
++import "testing"
++
++func TestDiagnoseNullConservatism(t *testing.T) {
++	// Position-specific structure at offset 70: byte is 0x00 in 90% of messages, so the pooled model sees a common byte.
++	m := NewModel(corpus(9, 3000, 120, func(i int, x []byte) {
++		if i%10 != 0 {
++			x[70] = 0
++		}
++		for j := 64; j < 120; j++ {
++			if j%2 == 0 && j != 70 {
++				x[j] = 0 // pooled marginal for >=64 is zero-heavy, unlike offset 71
++			}
++		}
++	}))
++	hi := Rule{Atoms: []Atom{{Kind: Const, Off: 71, Bytes: []byte{0x17}}, {Kind: Const, Off: 0, Bytes: []byte{0xAB, 0xCD}}}}
++	d := m.Diagnose(hi)
++	if d.HighAtoms != 1 || d.IReset64 < d.IRobust-1e-9 || d.IReset64 > d.IUnif+1e-9 || d.NullConservatismLoss < 0 {
++		t.Fatalf("%+v", d)
++	}
++	lo := m.Diagnose(Rule{Atoms: []Atom{{Kind: Const, Off: 0, Bytes: []byte{1, 2, 3, 4}}}})
++	if lo.HighAtoms != 0 || lo.NullConservatismLoss != 0 {
++		t.Fatalf("%+v", lo)
++	}
++}
+diff --git a/go/internal/exp/cnull/partition.go b/go/internal/exp/cnull/partition.go
+new file mode 100644
+index 0000000..b494860
+--- /dev/null
++++ b/go/internal/exp/cnull/partition.go
+@@ -0,0 +1,22 @@
++package cnull
++
++import "crypto/sha256"
++
++// PartitionSalt is frozen with the C gate. A unit belongs to S (fits nulls and miners) when the
++// first byte of sha256(salt || unit ID) is even, otherwise to V (confirms). One unit never sits in both.
++const PartitionSalt = "cgate-v1"
++
++func InS(unitID string) bool {
++	h := sha256.Sum256([]byte(PartitionSalt + "\x00" + unitID))
++	return h[0]&1 == 0
++}
++
++// CheckLoaded is the runtime form of "I_robust <= I_unif on every loaded rule".
++func CheckLoaded(reps []Report) bool {
++	for _, r := range reps {
++		if r.IRobust > r.IUnif+1e-9 {
++			return false
++		}
++	}
++	return true
++}
+diff --git a/go/internal/exp/cnull/rule.go b/go/internal/exp/cnull/rule.go
+new file mode 100644
+index 0000000..e537ee3
+--- /dev/null
++++ b/go/internal/exp/cnull/rule.go
+@@ -0,0 +1,351 @@
++package cnull
++
++import (
++	"math"
++	"sort"
++)
++
++type AtomKind int
++
++const (
++	Const    AtomKind = iota // Bytes at Off
++	Set                      // one byte in Vals at Off
++	Window                   // literal Bytes starting anywhere in [Lo,Hi]
++	LenRel                   // big-endian W-byte field at Off == n - C
++	LenRange                 // Lo <= n <= Hi; 0 bits by default (null conditioned on n)
++)
++
++type Atom struct {
++	Kind        AtomKind
++	Off, W, C   int
++	Lo, Hi      int
++	Bytes, Vals []byte
++}
++type Rule struct{ Atoms []Atom }
++
++type CompStat struct {
++	Name     string
++	Nu, Ku   int
++	Mu       float64
++	Rejected bool
++	PA, PEv  float64
++}
++
++type Report struct {
++	IUnif, IPos, IBigram, IEvent, IRobust float64
++	PCert                                 float64
++	Binding                               string
++	Rejected                              int
++	Comps                                 []CompStat
++	Unsatisfiable                         bool
++}
++
++func bits(p float64) float64 {
++	if p <= 0 {
++		return math.Inf(1)
++	}
++	return -math.Log2(p)
++}
++
++type block struct {
++	kind AtomKind
++	off  int
++	b    []byte
++	at   *Atom
++}
++
++// runs splits Const bytes into maximal adjacent runs; returns false if two Const atoms disagree.
++func runs(r Rule) (rs []block, ok bool) {
++	by := map[int]byte{}
++	for _, a := range r.Atoms {
++		if a.Kind != Const {
++			continue
++		}
++		for j, b := range a.Bytes {
++			if v, dup := by[a.Off+j]; dup && v != b {
++				return nil, false
++			}
++			by[a.Off+j] = b
++		}
++	}
++	offs := make([]int, 0, len(by))
++	for o := range by {
++		offs = append(offs, o)
++	}
++	sort.Ints(offs)
++	for i := 0; i < len(offs); {
++		j := i
++		for j+1 < len(offs) && offs[j+1] == offs[j]+1 {
++			j++
++		}
++		bs := make([]byte, 0, j-i+1)
++		for k := i; k <= j; k++ {
++			bs = append(bs, by[offs[k]])
++		}
++		rs = append(rs, block{kind: Const, off: offs[i], b: bs})
++		i = j + 1
++	}
++	return rs, true
++}
++
++// eventP applies the cluster-robust excess test (spec section 2). elig/hit are per message.
++func (m *Model) eventP(name string, pa, dc float64, elig func([]byte) bool, hit func([]byte) bool) (float64, CompStat) {
++	cs := CompStat{Name: name, PA: pa}
++	var fr []float64
++	hits, tot := 0, 0
++	for _, u := range m.C.Units {
++		e, h := 0, 0
++		for _, x := range u.Msgs {
++			if elig(x) {
++				e++
++				if hit(x) {
++					h++
++				}
++			}
++		}
++		if e == 0 {
++			continue
++		}
++		cs.Nu++
++		if h > 0 {
++			cs.Ku++
++		}
++		cs.Mu += math.Min(1, float64(e)*pa)
++		hits += h
++		tot += e
++		fr = append(fr, float64(h)/float64(e))
++	}
++	cs.PEv = pa
++	if cs.Ku > 0 && PoissonTail(cs.Mu, cs.Ku) < AlphaX {
++		cs.Rejected = true
++		ucl := math.Max(WilsonUpper(hits, tot, dc), bootstrapUpper(fr, 1))
++		cs.PEv = math.Max(pa, ucl)
++	}
++	return cs.PEv, cs
++}
++
++func hasAt(x []byte, off int, lit []byte) bool {
++	if off < 0 || off+len(lit) > len(x) {
++		return false
++	}
++	for j, b := range lit {
++		if x[off+j] != b {
++			return false
++		}
++	}
++	return true
++}
++
++func field(x []byte, off, w int) int {
++	v := 0
++	for j := 0; j < w; j++ {
++		v = v<<8 | int(x[off+j])
++	}
++	return v
++}
++
++func (m *Model) lenRelPA(a Atom, dc float64) float64 {
++	k := float64(len(m.lenCount))
++	tot := 0.0
++	ns := make([]int, 0, len(m.lenCount))
++	for n := range m.lenCount {
++		ns = append(ns, n)
++	}
++	sort.Ints(ns) // fixed order: float sums must be reproducible
++	for _, n := range ns {
++		c := m.lenCount[n]
++		wgt := (float64(c) + 0.5) / (float64(m.nMsgs) + 0.5*k)
++		v := n - a.C
++		p := 1.0
++		for j := 0; j < a.W; j++ {
++			shift := uint(8 * (a.W - 1 - j))
++			if v < 0 || (a.W < 8 && v >= 1<<(8*uint(a.W))) {
++				p *= Floor
++			} else {
++				p *= m.qPos(a.Off+j, byte(v>>shift), dc)
++			}
++		}
++		tot += wgt * p
++	}
++	return fl(tot)
++}
++
++func (m *Model) windowSum(a Atom, f func(pos int) float64) float64 {
++	s := 0.0
++	for pos := a.Lo; pos <= a.Hi; pos++ {
++		s += f(pos)
++	}
++	return math.Min(1, s)
++}
++
++// Evaluate computes the four nulls and I_robust for a rule, from the corpus behind m only.
++func (m *Model) Evaluate(r Rule) Report {
++	rs, ok := runs(r)
++	if !ok {
++		return Report{Unsatisfiable: true, Binding: "unsatisfiable"}
++	}
++	var blocks []block
++	for _, x := range rs { // event blocks of <=4 bytes
++		for i := 0; i < len(x.b); i += 4 {
++			j := i + 4
++			if j > len(x.b) {
++				j = len(x.b)
++			}
++			blocks = append(blocks, block{Const, x.off + i, x.b[i:j], nil})
++		}
++	}
++	for i := range r.Atoms {
++		if r.Atoms[i].Kind != Const && r.Atoms[i].Kind != LenRange {
++			blocks = append(blocks, block{r.Atoms[i].Kind, 0, nil, &r.Atoms[i]})
++		}
++	}
++	dc := Delta / float64(len(blocks)+len(r.Atoms)+1)
++	pu, pp, pb, pe := 1.0, 1.0, 1.0, 1.0
++	var rep Report
++
++	for _, x := range rs { // Const runs
++		L := len(x.b)
++		pu *= math.Pow(Floor, float64(L))
++		pp1 := 1.0
++		for j, b := range x.b {
++			pp1 *= m.qPos(x.off+j, b, dc)
++		}
++		pp *= pp1
++		pb1 := m.qPos(x.off, x.b[0], dc)
++		for j := 1; j < L; j++ {
++			pb1 *= m.qBi(x.off+j, x.b[j-1], x.b[j], dc)
++		}
++		pb *= pb1
++	}
++	for _, bl := range blocks {
++		var p float64
++		var cs CompStat
++		switch bl.kind {
++		case Const:
++			lit, off := bl.b, bl.off
++			p, cs = m.eventP("const@"+itoa(off), math.Pow(Floor, float64(len(lit))), dc,
++				func(x []byte) bool { return len(x) >= off+len(lit) },
++				func(x []byte) bool { return hasAt(x, off, lit) })
++		case Set:
++			a := *bl.at
++			pa := math.Min(1, float64(len(a.Vals))/256)
++			pu *= pa
++			s1 := 0.0
++			for _, v := range a.Vals {
++				s1 += m.qPos(a.Off, v, dc)
++			}
++			pp *= math.Min(1, s1)
++			pb *= math.Min(1, s1)
++			p, cs = m.eventP("set@"+itoa(a.Off), pa, dc,
++				func(x []byte) bool { return len(x) > a.Off },
++				func(x []byte) bool {
++					for _, v := range a.Vals {
++						if x[a.Off] == v {
++							return true
++						}
++					}
++					return false
++				})
++		case Window:
++			a := *bl.at
++			L := len(a.Bytes)
++			wp := func(pos int, f func(int, int) float64) float64 {
++				q := 1.0
++				for j := 0; j < L; j++ {
++					q *= f(pos+j, j)
++				}
++				return q
++			}
++			pu *= math.Min(1, float64(a.Hi-a.Lo+1)*math.Pow(Floor, float64(L)))
++			pp *= m.windowSum(a, func(pos int) float64 {
++				return wp(pos, func(o, j int) float64 { return m.qPos(o, a.Bytes[j], dc) })
++			})
++			pb *= m.windowSum(a, func(pos int) float64 {
++				return wp(pos, func(o, j int) float64 {
++					if j == 0 {
++						return m.qPos(o, a.Bytes[0], dc)
++					}
++					return m.qBi(o, a.Bytes[j-1], a.Bytes[j], dc)
++				})
++			})
++			pa := m.windowSum(a, func(int) float64 {
++				q := m.qPos(PosMax, a.Bytes[0], dc)
++				for j := 1; j < L; j++ {
++					if j == 1 {
++						q *= m.qBi(PosMax, a.Bytes[0], a.Bytes[1], dc)
++					} else {
++						q *= m.qTri(a.Bytes[j-2], a.Bytes[j-1], a.Bytes[j], dc)
++					}
++				}
++				return q
++			})
++			pa = math.Max(pa, math.Min(1, float64(a.Hi-a.Lo+1)*math.Pow(Floor, float64(L))))
++			p, cs = m.eventP("window", pa, dc,
++				func(x []byte) bool { return len(x) >= a.Hi+L },
++				func(x []byte) bool {
++					for pos := a.Lo; pos <= a.Hi; pos++ {
++						if hasAt(x, pos, a.Bytes) {
++							return true
++						}
++					}
++					return false
++				})
++		case LenRel:
++			a := *bl.at
++			pa := m.lenRelPA(a, dc)
++			pu *= math.Pow(Floor, float64(a.W))
++			pp *= pa
++			pb *= pa
++			p, cs = m.eventP("lenrel@"+itoa(a.Off), pa, dc,
++				func(x []byte) bool { return len(x) >= a.Off+a.W },
++				func(x []byte) bool { return field(x, a.Off, a.W) == len(x)-a.C })
++		}
++		pe *= p
++		rep.Comps = append(rep.Comps, cs)
++		if cs.Rejected {
++			rep.Rejected++
++		}
++	}
++	// Window and set analytic values enter pe through eventP (>= analytic); Const through block events.
++	// Floor principle: no null may claim more bits than the uniform null.
++	pp, pb, pe = math.Max(pp, pu), math.Max(pb, pu), math.Max(pe, pu)
++	rep.IUnif, rep.IPos, rep.IBigram, rep.IEvent = bits(pu), bits(pp), bits(pb), bits(pe)
++	rep.PCert = math.Max(math.Max(pp, pb), pe)
++	rep.IRobust = bits(rep.PCert)
++	switch rep.PCert {
++	case pp:
++		rep.Binding = "pos"
++	case pb:
++		rep.Binding = "bigram"
++	default:
++		rep.Binding = "event"
++	}
++	return rep
++}
++
++func itoa(n int) string {
++	if n == 0 {
++		return "0"
++	}
++	s := ""
++	for ; n > 0; n /= 10 {
++		s = string(rune('0'+n%10)) + s
++	}
++	return s
++}
++
++// Theta is the admission threshold log2(2R/eps), recomputed per loaded set.
++func Theta(R int, eps float64) float64 { return math.Log2(2 * float64(R) / eps) }
++
++// Admissible applies the bits-side gate: every rule I_robust >= theta and sum p_cert <= eps/2.
++func Admissible(reps []Report, eps float64) (bool, float64) {
++	th, sum := Theta(len(reps), eps), 0.0
++	ok := true
++	for _, r := range reps {
++		sum += r.PCert
++		if r.Unsatisfiable || r.IRobust < th {
++			ok = false
++		}
++	}
++	return ok && sum <= eps/2, th
++}
+diff --git a/go/internal/exp/cnull/stats.go b/go/internal/exp/cnull/stats.go
+new file mode 100644
+index 0000000..129ea10
+--- /dev/null
++++ b/go/internal/exp/cnull/stats.go
+@@ -0,0 +1,92 @@
++package cnull
++
++import (
++	"math"
++	"math/rand"
++	"sort"
++)
++
++// zOneSided returns z with P(Z>z)=delta, by bisection on Erfc (no tables).
++func zOneSided(delta float64) float64 {
++	lo, hi := 0.0, 40.0
++	for i := 0; i < 200; i++ {
++		mid := (lo + hi) / 2
++		if 0.5*math.Erfc(mid/math.Sqrt2) > delta {
++			lo = mid
++		} else {
++			hi = mid
++		}
++	}
++	return (lo + hi) / 2
++}
++
++// WilsonUpper is the one-sided Wilson upper limit for k events in n trials at level delta.
++func WilsonUpper(k, n int, delta float64) float64 {
++	if n <= 0 {
++		return 1
++	}
++	z := zOneSided(delta)
++	nf, p := float64(n), float64(k)/float64(n)
++	z2 := z * z
++	c := p + z2/(2*nf)
++	d := z * math.Sqrt(p*(1-p)/nf+z2/(4*nf*nf))
++	u := (c + d) / (1 + z2/nf)
++	if u > 1 {
++		u = 1
++	}
++	return u
++}
++
++func lgammaInt(k float64) float64 { v, _ := math.Lgamma(k + 1); return v }
++
++// PoissonTail returns P(Pois(mu) >= k).
++func PoissonTail(mu float64, k int) float64 {
++	if k <= 0 {
++		return 1
++	}
++	if mu <= 0 {
++		return 0
++	}
++	pmf := func(i int) float64 { return math.Exp(float64(i)*math.Log(mu) - mu - lgammaInt(float64(i))) }
++	if float64(k) <= mu {
++		s := 0.0
++		for i := 0; i < k; i++ {
++			s += pmf(i)
++		}
++		if t := 1 - s; t > 0 {
++			return t
++		}
++		return 0
++	}
++	s := 0.0
++	for i := k; i < k+100000; i++ {
++		t := pmf(i)
++		s += t
++		if t < 1e-300 || (i > k+5 && t < 1e-18*s) {
++			break
++		}
++	}
++	if s > 1 {
++		s = 1
++	}
++	return s
++}
++
++// bootstrapUpper is the 95th percentile of the mean of per-unit event fractions over B resamples.
++func bootstrapUpper(fr []float64, seed int64) float64 {
++	if len(fr) == 0 {
++		return 1
++	}
++	r := rand.New(rand.NewSource(seed))
++	const B = 1000
++	means := make([]float64, B)
++	for b := range means {
++		s := 0.0
++		for range fr {
++			s += fr[r.Intn(len(fr))]
++		}
++		means[b] = s / float64(len(fr))
++	}
++	sort.Float64s(means)
++	return means[int(0.95*float64(B))-1]
++}
+diff --git a/go/internal/exp/exp.go b/go/internal/exp/exp.go
+new file mode 100644
+index 0000000..87f1456
+--- /dev/null
++++ b/go/internal/exp/exp.go
+@@ -0,0 +1,234 @@
++// Package exp is the experimental shadow channel (research clone only).
++// It never influences authoritative verdicts: it has its own meter, its own
++// caps and its own verdict type. A nil *Tap is the "flag off" state.
++package exp
++
++import (
++	"os"
++	"sync"
++)
++
++// Verdict kinds. Abstain is the default; a match needs evidence.
++type Kind uint8
++
++const (
++	Abstain Kind = iota
++	Match
++	NoMatch
++)
++
++// Abstain reasons.
++const (
++	ReasonNone      = ""
++	ReasonShort     = "short-window"       // fewer than needed bytes captured
++	ReasonMeter     = "expmeter-exhausted" // shadow budget ran out
++	ReasonTruncated = "window-truncated"   // decision needs bytes beyond W
++	ReasonNoRules   = "no-rules"
++)
++
++// ExpVerdict is the experimental verdict. It is never merged into engine output.
++type ExpVerdict struct {
++	Kind           Kind
++	Protocol       string
++	Reason         string
++	DecisionOffset int     // highest byte offset the decision depended on (Kleene), -1 if none
++	BitsRobust     float64 // required on Match
++	Theta          float64 // required on Match
++	WorkUnits      int64
++}
++
++// Meter is the shadow resource meter, independent of parsing.Credit and
++// signatures.Work. All limits are in bytes or abstract work units, never time.
++type Meter struct {
++	mu           sync.Mutex
++	FlowBytesCap int
++	EngineBytes  int64
++	EngineCap    int64
++	WorkCap      int64
++	work         int64
++	Exhausted    bool
++	PeakEngine   int64
++	RetainedHist []int // per-flow retained bytes at terminal (distribution source)
++}
++
++func NewMeter(flowCap int, engineCap, workCap int64) *Meter {
++	return &Meter{FlowBytesCap: flowCap, EngineCap: engineCap, WorkCap: workCap}
++}
++
++// Reserve asks for n bytes for a flow already holding have bytes. It returns
++// how many bytes were granted (0..n); a partial grant marks truncation.
++func (m *Meter) Reserve(have, n int) int {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	g := n
++	if room := m.FlowBytesCap - have; g > room {
++		g = room
++	}
++	if g < 0 {
++		g = 0
++	}
++	if rem := m.EngineCap - m.EngineBytes; int64(g) > rem {
++		g = int(rem)
++		if g < 0 {
++			g = 0
++		}
++	}
++	if g < n {
++		m.Exhausted = true
++	}
++	m.EngineBytes += int64(g)
++	if m.EngineBytes > m.PeakEngine {
++		m.PeakEngine = m.EngineBytes
++	}
++	return g
++}
++
++func (m *Meter) Release(n int, retained int) {
++	m.mu.Lock()
++	m.EngineBytes -= int64(n)
++	m.RetainedHist = append(m.RetainedHist, retained)
++	m.mu.Unlock()
++}
++
++// Spend charges work units; false means the budget is exhausted (abstain).
++func (m *Meter) Spend(u int64) bool {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	if m.work+u > m.WorkCap {
++		m.Exhausted = true
++		return false
++	}
++	m.work += u
++	return true
++}
++
++// Evaluator decides a verdict from the captured window.
++// Auth is what the authoritative engine concluded for this direction; eligibility modes read it, nothing here changes it.
++type Auth struct {
++	Transport string // tcp or udp
++	Status    string // authoritative status at the terminal event
++	Candidate string // dispatch route or family (text, ambiguous, a family name, or empty)
++	Unknown   bool   // dispatch ended in the unknown-payload path
++	Kind      string // parser failure kind: budget, ambiguous, unsupported, malformed, or empty
++	Len       int    // full datagram length (udp); 0 for tcp, where A's length context is the buffered window
++}
++
++type Evaluator func(window []byte, truncated bool, a Auth, m *Meter) ExpVerdict
++
++// Tap captures the first W bytes of one message direction live during Feed, and keeps capturing after the
++// authoritative engine has finished with the direction (A's unknown-payload buffer is also filled up to
++// signature_bytes, which is what B-T0 must equal). The window is evaluated once: when it is full, or at the end of
++// the stream, but only after the authoritative outcome has been armed. Evaluation then frees the buffer.
++type Tap struct {
++	W         int
++	m         *Meter
++	ev        Evaluator
++	buf       []byte
++	truncated bool
++	armed     bool
++	ended     bool
++	done      bool
++	auth      Auth
++	verdict   ExpVerdict
++}
++
++// Factory builds a tap per flow direction; nil means flag off.
++type Factory func() *Tap
++
++var global Factory
++
++// SetGlobal installs the process-wide factory (tests, env var).
++func SetGlobal(f Factory) { global = f }
++
++// New returns a tap from the global factory, or nil (flag off).
++func New() *Tap {
++	if global == nil {
++		return nil
++	}
++	return global()
++}
++
++// EnvEnabled reports whether PD_EXP_TAP=1, used to run the full suite with the tap on.
++func EnvEnabled() bool { return os.Getenv("PD_EXP_TAP") == "1" }
++
++func NewTap(w int, m *Meter, ev Evaluator) *Tap {
++	return &Tap{W: w, m: m, ev: ev, verdict: ExpVerdict{Kind: Abstain, DecisionOffset: -1}}
++}
++
++// Feed copies bytes live. Safe on a nil receiver (flag off).
++func (t *Tap) Feed(p []byte) {
++	if t == nil || t.done || len(p) == 0 {
++		return
++	}
++	want := t.W - len(t.buf)
++	if want <= 0 {
++		t.truncated = true
++		t.maybe()
++		return
++	}
++	n := len(p)
++	if n > want {
++		n = want
++		t.truncated = true
++	}
++	g := t.m.Reserve(len(t.buf), n)
++	if g < n {
++		t.truncated = true
++	}
++	t.buf = append(t.buf, p[:g]...)
++	t.maybe()
++}
++
++// Arm records the authoritative outcome; the verdict is computed when the window is full or the stream has ended.
++func (t *Tap) Arm(a Auth) {
++	if t == nil || t.done || t.armed {
++		return
++	}
++	t.armed, t.auth = true, a
++	t.maybe()
++}
++
++// EndStream says no more bytes will arrive (flow close).
++func (t *Tap) EndStream() {
++	if t == nil || t.done {
++		return
++	}
++	t.ended = true
++	t.maybe()
++}
++
++func (t *Tap) maybe() {
++	if t.done || !t.armed || !(t.ended || len(t.buf) >= t.W) {
++		return
++	}
++	t.done = true
++	held := len(t.buf)
++	if t.m.Exhausted && held == 0 {
++		t.verdict = ExpVerdict{Kind: Abstain, Reason: ReasonMeter, DecisionOffset: -1}
++	} else {
++		t.verdict = t.ev(t.buf, t.truncated, t.auth, t.m)
++	}
++	t.buf = nil
++	t.m.Release(held, held)
++}
++
++// Done reports whether the tap already evaluated (false on nil).
++func (t *Tap) Done() bool { return t != nil && t.done }
++
++// Verdict is the experimental verdict; abstain until evaluated.
++func (t *Tap) Verdict() ExpVerdict {
++	if t == nil {
++		return ExpVerdict{Kind: Abstain, DecisionOffset: -1}
++	}
++	return t.verdict
++}
++
++// Finish arms with no outcome, ends the stream and returns the verdict (single-shot users and tests).
++func (t *Tap) Finish() ExpVerdict { return t.FinishWith(Auth{}) }
++
++// FinishWith arms with a, ends the stream and returns the verdict.
++func (t *Tap) FinishWith(a Auth) ExpVerdict {
++	t.Arm(a)
++	t.EndStream()
++	return t.Verdict()
++}
+diff --git a/go/internal/exp/exp_test.go b/go/internal/exp/exp_test.go
+new file mode 100644
+index 0000000..272f2e1
+--- /dev/null
++++ b/go/internal/exp/exp_test.go
+@@ -0,0 +1,73 @@
++package exp
++
++import "testing"
++
++func evLen(w []byte, trunc bool, _ Auth, m *Meter) ExpVerdict {
++	if trunc {
++		return ExpVerdict{Kind: Abstain, Reason: ReasonTruncated, DecisionOffset: -1}
++	}
++	return ExpVerdict{Kind: NoMatch, DecisionOffset: len(w) - 1}
++}
++
++// Cap edge: flow cap K with headroom 0,1,K-1,K,K+1,2K; never exceed the cap,
++// never match on a truncated window, and release returns the meter to zero.
++func TestCapEdge(t *testing.T) {
++	const K = 8
++	for _, fed := range []int{0, 1, K - 1, K, K + 1, 2 * K} {
++		m := NewMeter(K, 1<<20, 1<<20)
++		tp := NewTap(K, m, evLen)
++		tp.Feed(make([]byte, fed))
++		if len(tp.buf) > K {
++			t.Fatalf("fed %d: buffer %d exceeds cap", fed, len(tp.buf))
++		}
++		v := tp.Finish()
++		if fed > K && v.Reason != ReasonTruncated {
++			t.Fatalf("fed %d: truncated window must abstain, got %+v", fed, v)
++		}
++		if fed <= K && v.Kind != NoMatch && fed != 0 {
++			t.Fatalf("fed %d: unexpected %+v", fed, v)
++		}
++		if m.EngineBytes != 0 {
++			t.Fatalf("fed %d: meter leaked %d", fed, m.EngineBytes)
++		}
++	}
++}
++
++func TestExpMeterExhaustion(t *testing.T) {
++	m := NewMeter(64, 10, 100) // engine cap smaller than one window
++	a, b := NewTap(64, m, evLen), NewTap(64, m, evLen)
++	a.Feed(make([]byte, 8))
++	b.Feed(make([]byte, 8)) // only 2 granted
++	if m.EngineBytes > 10 {
++		t.Fatalf("engine cap exceeded: %d", m.EngineBytes)
++	}
++	if v := b.Finish(); v.Kind == Match {
++		t.Fatal("must not match under exhaustion")
++	}
++	a.Finish()
++	if m.EngineBytes != 0 {
++		t.Fatalf("leak %d", m.EngineBytes)
++	}
++	if !m.Exhausted {
++		t.Fatal("exhaustion not flagged")
++	}
++}
++
++func TestNilTapIsFlagOff(t *testing.T) {
++	var tp *Tap
++	tp.Feed([]byte("x"))
++	if v := tp.Finish(); v.Kind != Abstain {
++		t.Fatal("nil tap must abstain")
++	}
++	SetGlobal(nil)
++	if New() != nil {
++		t.Fatal("flag off must be nil")
++	}
++}
++
++func TestWorkBudget(t *testing.T) {
++	m := NewMeter(8, 8, 5)
++	if !m.Spend(5) || m.Spend(1) {
++		t.Fatal("work cap not enforced")
++	}
++}

@@ -316,3 +316,17 @@ which over-reports potential collisions and never hides one; end-anchored and sc
 **Diagnostic.** For each oracle rule the harness reports I_unif, I_robust, and I_robust with atoms starting at offset 64 or beyond reset to uniform (`cnull.Diagnose`, additive file,
 frozen gate files unchanged: all five manifest hashes verified). `null-conservatism loss = I_reset64 − I_robust` is reported separately from fundamental loss (what the data lacks) and mechanism loss (what the matcher cannot express).
 No oracle rule set is loaded yet, so the diagnostic has been tested only on synthetic corpora.
+
+## 15. Findings from building the B evaluator (supersedes section 11 item 1 where they differ)
+
+1. **The tap evaluates when the window is full or the stream ends, after the authoritative outcome is armed, not at the authoritative terminal.** With no
+   signatures loaded the engine reaches Unknown at byte 24 and stops reading, whereas A's unknown buffer keeps filling to `signature_bytes` (2000). Evaluating at the
+   authoritative terminal gave B-T0 only 24 bytes and made it disagree with A on 7-byte segments. The tap now keeps capturing after the authoritative terminal. Consequence for
+   cost: a tapped flow holds up to W bytes of shadow memory until the window fills or the flow ends, and `ExpRetainedBytes` must be reported as a distribution over flow lifetimes.
+2. **B-T0 equals A** (400 of 400 messages, 73 to 118 matches depending on the set, whole-message, 7-byte and 1-byte segments) for monotone sets; the shadow never changed an authoritative
+   result. The first version of the T0 rule missed A's short-prefix-at-End path (dispatch never resolved); fixed and covered by the test.
+3. **A is segmentation-dependent for a non-monotone set.** With an exact-length rule A matched on an intermediate buffer length: A and B-T0 differ on 191 of 400 messages under 1-byte segments,
+   0 of 400 under whole-message and 7-byte segments. This is a property of A's evaluate-after-every-update, first-match-terminal semantics, not a shadow defect; B's single evaluation removes it
+   and C and D (decision offset by Kleene evaluation) are segmentation-invariant by construction. Any B-versus-A comparison on a non-monotone set must say which segmentation it used.
+4. Eligibility for B reads an `Auth` record (status, route, unknown-path flag, parser failure kind, datagram length) filled by the engine at the terminal event; nothing in it changes an authoritative result
+   (the whole engine suite passes with the tap off and with `PD_EXP_TAP=1`).
