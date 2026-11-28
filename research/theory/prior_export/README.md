@@ -8,8 +8,10 @@
 | K3 | `k3_prior.json` over the K3 prefixes (template kind) | same lift |
 | K4 | none | **UNREPRESENTED**: `proposer-prior/1` has no promotion-rule field; counted in `LEDGER.json` |
 | K5 | `k5_prior.json` candidate_weights | 1/16 for each exact text of a deterministic S1-S6 failure (soft, never a block) |
-| P | `P/*_prior.json` | same keys, the weight multiset permuted by sha256 order (seed = hash of the inputs), so same size and format, wrong content |
+| P | `P0..P4/*_prior.json` (5 placebos, seed sha256(inputs, j)) | K2/K3: same keys, weight multiset permuted by hash order; **K5: rebuilt on the same number of other candidate texts from the space** (never equal to K5); the gate uses the median over the 5; fixed points are in `LEDGER.json` |
 
 **Lossless means:** (1) every observation record is in `LEDGER.json` (unaccounted must be 0); (2) the counts behind every weight are stored in the file and `verify` recomputes each weight from them and re-derives the whole output byte for byte; (3) a feature not in the taxonomy is an error, never dropped; (4) what the format cannot carry (K4) is named in the ledger.
 
-**Inputs the script needs and that do not exist yet:** `obs.jsonl` (gate/harness event records of cycle 1, tagged with the fixed taxonomy) and `taxonomy.json` (the tag names the falsifier's space uses). The prose files in `engineering/k_bundle_cycle1/` carry no machine-readable observations, so they cannot be converted; with them the export would be empty and arm K would equal arm 0.
+**Added after the falsifier review (#109):** `verify` recomputes every record's tags from the space (a mismatch, an unknown tag, or tags on a candidate outside the space is an error; outside-space records contribute nothing and are counted); the ledger lists records with at least one exported feature and the features seen but under no K2/K3 prefix (must be empty); the taxonomy must put every feature under a K2 or K3 prefix and K2/K3 prefixes must not overlap (one prior file per item, no double counting).
+
+**Inputs the script needs and that do not exist yet:** `obs.jsonl` (gate/harness event records of cycle 1, tagged with the fixed taxonomy) and `taxonomy.json` (frozen by the falsifier, sha256 c47380ba…d04138) and `space.json` (the falsifier's proposer-space/1). The prose files in `engineering/k_bundle_cycle1/` carry no machine-readable observations, so they cannot be converted; with them the export would be empty and arm K would equal arm 0.

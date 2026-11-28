@@ -3,7 +3,8 @@
 
 No hand-tuning: every constant is below and frozen by this file's hash; the only inputs are
   obs.jsonl      harness/gate event records of earlier cycles (written by the gate, not by hand)
-  taxonomy.json  the fixed feature taxonomy the space uses: {"features": [...], "K2": [prefix, ...], "K3": [prefix, ...]}
+  taxonomy.json  the frozen feature taxonomy (taxonomy/1): {"features": [...], "K2": [prefix, ...], "K3": [prefix, ...]}
+  space.json     the falsifier's proposer-space/1 (template library); candidates and their tags are recomputed from it
 Observation record (one JSON object per line):
   {"cycle": 1, "candidate": "<exact text>", "features": ["tag:kind=...", ...],
    "outcome": "pass" | "fail" | "accept" | "reject",   # S1-S6 pass/fail; S7 accept/reject
@@ -15,11 +16,13 @@ Items:
       p_E(f) = (n_f + 1)/(|E| + 2) over every S1-S6 candidate evaluated E, clamp to [1/16, 16].
   K5  candidate_weights = 1/16 for the exact text of each deterministic S1-S6 failure (soft, never a block).
   K4  NOT representable in proposer-prior/1 (no promotion-rule field): recorded in the ledger as UNREPRESENTED.
-  P   the same keys with the weights permuted by a fixed hash order (same size, same format, wrong content).
+  P   five placebos j = 0..4, seed sha256(inputs, j): K2/K3 keep their keys and the weights are permuted by hash order;
+      K5 is rebuilt on the same number of OTHER candidate texts drawn from the space by hash order (so its content differs).
+      Joint file wording for P: "same size and format ... or shuffled"; the gate uses the median over the 5.
 Every record is accounted for in LEDGER.json; counts needed to recompute each weight are stored in the prior file
 (extra keys are ignored by a reader of feature_weights and candidate_weights).
-  python3 -B -I k_to_prior.py convert --obs obs.jsonl --taxonomy taxonomy.json --out DIR
-  python3 -B -I k_to_prior.py verify  --obs obs.jsonl --taxonomy taxonomy.json --out DIR
+  python3 -B -I k_to_prior.py convert --obs obs.jsonl --taxonomy taxonomy.json --space space.json --out DIR
+  python3 -B -I k_to_prior.py verify  --obs obs.jsonl --taxonomy taxonomy.json --space space.json --out DIR
   python3 -B -I k_to_prior.py --self-test
 """
 import argparse, hashlib, json, math, os, sys, tempfile
@@ -54,6 +57,61 @@ def load_obs(path):
     return recs, sha(raw)
 
 
+def load_space(path):
+    """{candidate text: sorted taxonomy tags} for every candidate of the space (first template wins on duplicates).
+    Format only: templates with {slot} text; slot values are strings or {"v":..., "tags":[...]}."""
+    import itertools
+    sp = json.load(open(path, "rb"))
+    if sp.get("schema") != "proposer-space/1":
+        raise ValueError("space schema must be proposer-space/1")
+    out = {}
+    for t in sp["templates"]:
+        names = sorted(t.get("slots", {}))
+        doms = []
+        for n in names:
+            d = []
+            for v in t["slots"][n]:
+                d.append((v, []) if isinstance(v, str) else (v["v"], ["tag:" + x for x in v.get("tags", [])]))
+            doms.append(d)
+        for combo in itertools.product(*doms):
+            text, tags = t["text"], []
+            for n, (v, tg) in zip(names, combo):
+                text = text.replace("{%s}" % n, v)
+                tags += tg
+            out.setdefault(text, sorted(set(tags)))
+    return out
+
+
+def check_taxonomy(tax):
+    pre = tuple(tax["K2"]) + tuple(tax["K3"])
+    if set(tax["K2"]) & set(tax["K3"]) or any(a != b and (a.startswith(b) or b.startswith(a)) for a in tax["K2"] for b in tax["K3"]):
+        raise ValueError("K2 and K3 prefixes overlap")
+    for f in tax["features"]:
+        if not f.startswith(pre):
+            raise ValueError("taxonomy feature %r is under no K2/K3 prefix" % f)
+
+
+def check_records(recs, tax, space):
+    """Recompute every record's tags from the space; return (in_space_records, outside_count, with_feature_count)."""
+    allowed = set(tax["features"])
+    ins, outside, withf = [], 0, 0
+    for r in recs:
+        tags = sorted(f for f in r["features"] if f.startswith("tag:"))
+        if r["candidate"] in space:
+            if tags != space[r["candidate"]]:
+                raise ValueError("tags of %r differ from the space: %r vs %r" % (r["candidate"], tags, space[r["candidate"]]))
+            for f in tags:
+                if f not in allowed:
+                    raise ValueError("feature %r is not in the taxonomy" % f)
+            ins.append(r)
+            withf += 1 if tags else 0
+        else:
+            if tags:
+                raise ValueError("candidate outside the space carries features: %r" % r["candidate"])
+            outside += 1
+    return ins, outside, withf
+
+
 def lifts(recs, tax, prefixes):
     allowed = set(tax["features"])
     E = [r for r in recs if r["outcome"] in ("pass", "fail")]
@@ -74,8 +132,16 @@ def lifts(recs, tax, prefixes):
     return w, counts, len(A), len(E)
 
 
-def build(recs, tax):
-    out, ledger = {}, {"records": len(recs)}
+def build(allrecs, tax, space):
+    check_taxonomy(tax)
+    recs, outside, withf = check_records(allrecs, tax, space)
+    seen = {f for r in recs for f in r["features"] if f.startswith("tag:")}
+    pre = tuple(tax["K2"]) + tuple(tax["K3"])
+    absent = sorted(f for f in seen if not f.startswith(pre))
+    if absent:
+        raise ValueError("features seen but under no K2/K3 prefix: %r" % absent)
+    out, ledger = {}, {"records": len(allrecs), "records_outside_space_contribute_nothing": outside,
+                       "records_with_at_least_one_exported_feature": withf, "features_seen_but_not_exported": absent}
     for item in ("K2", "K3"):
         w, c, nA, nE = lifts(recs, tax, tax[item])
         out[item] = {"schema": SCHEMA, "item": item, "feature_weights": w, "candidate_weights": {},
@@ -83,116 +149,154 @@ def build(recs, tax):
     k5 = {r["candidate"] for r in recs if r["outcome"] == "fail" and r.get("deterministic")}
     out["K5"] = {"schema": SCHEMA, "item": "K5", "feature_weights": {},
                  "candidate_weights": {t: FAIL_WEIGHT for t in sorted(k5)}, "fail_weight": FAIL_WEIGHT}
-    s7 = sum(1 for r in recs if r["outcome"] in ("accept", "reject"))
-    ledger.update({"S1_S6_records_used_by_K2_K3": sum(1 for r in recs if r["outcome"] in ("pass", "fail")),
-                   "final_accepted_used_by_K2_K3": out["K2"]["n_accepted"],
+    s7 = sum(1 for r in recs if r["outcome"] in ("accept", "reject"))  # in-space S7 records (outside ones are counted as outside)
+    ledger.update({"S1_S6_records_in_space": sum(1 for r in recs if r["outcome"] in ("pass", "fail")),
+                   "final_accepted_in_space": out["K2"]["n_accepted"],
                    "K5_deterministic_failures": len(k5),
                    "S7_records_K4_UNREPRESENTED": s7})
-    ledger["unaccounted"] = ledger["records"] - ledger["S1_S6_records_used_by_K2_K3"] - s7
+    # independent of the category split: a record that is in the space and S1-S6 must either carry a feature or be
+    # counted as feature-free; nothing may be both dropped and unlisted
+    ledger["in_space_without_features"] = sum(1 for r in recs if not any(f.startswith("tag:") for f in r["features"]))
+    ledger["unaccounted"] = ledger["records"] - outside - ledger["S1_S6_records_in_space"] - s7 \
+        + (withf + ledger["in_space_without_features"] - len(recs))  # last term: with-feature + feature-free must equal in-space
     return out, ledger
 
 
-def placebo(out, seed):
+def placebo(out, seed, space):
     p = {}
     for item, d in out.items():
         q = json.loads(json.dumps(d))
         q["item"] = item + "-P"
-        for field in ("feature_weights", "candidate_weights"):
-            keys = sorted(d[field])
-            order = sorted(keys, key=lambda k: sha(("%s\0%s\0%s" % (seed, item, k)).encode()))
-            vals = [d[field][k] for k in order]  # same multiset, assigned by hash rank to the sorted keys
-            q[field] = dict(zip(keys, vals))
-        q.pop("counts_a_n", None)
         q["placebo_of"] = item
+        q.pop("counts_a_n", None)
+        keys = sorted(d["feature_weights"])
+        order = sorted(keys, key=lambda k: sha(("%s\0%s\0%s" % (seed, item, k)).encode()))
+        q["feature_weights"] = dict(zip(keys, [d["feature_weights"][k] for k in order]))
+        if item == "K5":
+            n = len(d["candidate_weights"])
+            others = sorted((t for t in space if t not in d["candidate_weights"]),
+                            key=lambda t: sha(("%s\0K5\0%s" % (seed, t)).encode()))[:n]
+            q["candidate_weights"] = {t: FAIL_WEIGHT for t in sorted(others)}
+            q["shortfall"] = n - len(others)
         p[item] = q
     return p
 
 
-def write(dirp, out, ledger, obs_hash, tax_hash, pdir_out):
+def fixed_points(out, p):
+    r = {}
+    for item in ("K2", "K3"):
+        k, q = out[item]["feature_weights"], p[item]["feature_weights"]
+        r[item] = {"keys": len(k), "same_weight_and_informative": sum(1 for f in k if q[f] == k[f] and k[f] != 1.0),
+                   "uninformative_all_weights_1": all(v == 1.0 for v in k.values())}
+    return r
+
+
+def write(dirp, out, ledger, obs_hash, tax_hash, ps):
     os.makedirs(dirp, exist_ok=True)
     files = {}
     for item, d in out.items():
-        name = "%s_prior.json" % item.lower()
-        files[name] = canon(d)
-    files["LEDGER.json"] = canon(dict(ledger, obs_sha256=obs_hash, taxonomy_sha256=tax_hash,
+        files["%s_prior.json" % item.lower()] = canon(d)
+    fp = {str(j): fixed_points(out, p) for j, p in enumerate(ps)}
+    files["LEDGER.json"] = canon(dict(ledger, obs_sha256=obs_hash, taxonomy_sha256=tax_hash, placebo_fixed_points=fp,
                                       script_sha256=sha(open(__file__, "rb").read())))
     for name, text in files.items():
         with open(os.path.join(dirp, name), "w") as f:
             f.write(text)
-    pd = os.path.join(dirp, "P")
-    os.makedirs(pd, exist_ok=True)
-    for item, d in pdir_out.items():
-        with open(os.path.join(pd, "%s_prior.json" % item.lower()), "w") as f:
-            f.write(canon(d))
+    for j, p in enumerate(ps):
+        pd = os.path.join(dirp, "P%d" % j)
+        os.makedirs(pd, exist_ok=True)
+        for item, d in p.items():
+            with open(os.path.join(pd, "%s_prior.json" % item.lower()), "w") as f:
+                f.write(canon(d))
     return {n: sha(t.encode()) for n, t in files.items()}
 
 
-def convert(obs, taxp, outdir):
+NP = 5
+
+
+def convert(obs, taxp, spacep, outdir):
     recs, oh = load_obs(obs)
     tb = open(taxp, "rb").read()
     tax = json.loads(tb)
-    out, ledger = build(recs, tax)
+    space = load_space(spacep)
+    out, ledger = build(recs, tax, space)
     if ledger["unaccounted"]:
         raise ValueError("records not accounted for: %d" % ledger["unaccounted"])
-    seed = sha(oh.encode() + tb)  # the placebo seed is a function of the inputs, never chosen
-    return write(outdir, out, ledger, oh, sha(tb), placebo(out, seed)), out
+    ps = [placebo(out, sha(oh.encode() + tb + str(j).encode()), space) for j in range(NP)]
+    return write(outdir, out, ledger, oh, sha(tb), ps), out
 
 
-def verify(obs, taxp, outdir):
-    """Re-derive everything and compare byte for byte; recompute each weight from its stored counts; check P."""
+def verify(obs, taxp, spacep, outdir):
+    """Re-derive everything and compare byte for byte; recompute each weight from its stored counts; check the 5 placebos."""
     tmp = tempfile.mkdtemp(prefix="prior-verify-")
-    h, out = convert(obs, taxp, tmp)
-    for n in sorted(os.listdir(tmp)):
-        p = os.path.join(tmp, n)
-        if os.path.isfile(p):
-            assert open(p, "rb").read() == open(os.path.join(outdir, n), "rb").read(), "differs: " + n
+    h, out = convert(obs, taxp, spacep, tmp)
+    for root, _, fns in os.walk(tmp):
+        for n in fns:
+            rel = os.path.relpath(os.path.join(root, n), tmp)
+            assert open(os.path.join(root, n), "rb").read() == open(os.path.join(outdir, rel), "rb").read(), "differs: " + rel
     for item in ("K2", "K3"):
         d = json.load(open(os.path.join(outdir, "%s_prior.json" % item.lower())))
         for f, (a, n) in d["counts_a_n"].items():
             w = round(min(CLAMP, max(1.0 / CLAMP, ((a + 1) / (d["n_accepted"] + 2)) / ((n + 1) / (d["n_evaluated"] + 2)))), 12)
             assert w == d["feature_weights"][f], f
-            assert 0 < w < math.inf
-        P = json.load(open(os.path.join(outdir, "P", "%s_prior.json" % item.lower())))
-        assert sorted(P["feature_weights"]) == sorted(d["feature_weights"])
-        assert sorted(P["feature_weights"].values()) == sorted(d["feature_weights"].values())
-    K5, P5 = (json.load(open(os.path.join(outdir, x))) for x in ("k5_prior.json", "P/k5_prior.json"))
-    assert sorted(P5["candidate_weights"]) == sorted(K5["candidate_weights"])
+        for j in range(NP):
+            P = json.load(open(os.path.join(outdir, "P%d" % j, "%s_prior.json" % item.lower())))
+            assert sorted(P["feature_weights"]) == sorted(d["feature_weights"])
+            assert sorted(P["feature_weights"].values()) == sorted(d["feature_weights"].values())
+    K5 = json.load(open(os.path.join(outdir, "k5_prior.json")))
+    for j in range(NP):
+        P5 = json.load(open(os.path.join(outdir, "P%d" % j, "k5_prior.json")))
+        assert not (set(P5["candidate_weights"]) & set(K5["candidate_weights"])), "P K5 overlaps K5"
+        assert len(P5["candidate_weights"]) + P5["shortfall"] == len(K5["candidate_weights"])
     L = json.load(open(os.path.join(outdir, "LEDGER.json")))
-    assert L["unaccounted"] == 0
-    return "verify: ok (%d K2 + %d K3 features, %d K5 entries, %d S7 records unrepresented)" % (
+    assert L["unaccounted"] == 0 and L["features_seen_but_not_exported"] == []
+    return "verify: ok (%d K2 + %d K3 features, %d K5 entries, %d S7 records unrepresented, %d placebos, %d records outside the space)" % (
         len(json.load(open(os.path.join(outdir, "k2_prior.json")))["feature_weights"]),
         len(json.load(open(os.path.join(outdir, "k3_prior.json")))["feature_weights"]),
-        len(K5["candidate_weights"]), L["S7_records_K4_UNREPRESENTED"])
+        len(K5["candidate_weights"]), L["S7_records_K4_UNREPRESENTED"], NP, L["records_outside_space_contribute_nothing"])
 
 
 def self_test():
     d = tempfile.mkdtemp(prefix="prior-selftest-")
-    tax = {"features": ["tag:site=early", "tag:site=late", "tag:field=enum", "tag:field=len", "tag:kind=accept", "tag:kind=range"],
+    tax = {"features": ["tag:site=early", "tag:site=late", "tag:field=enum", "tag:field=length", "tag:kind=enum-add", "tag:kind=range-relax"],
            "K2": ["tag:site=", "tag:field="], "K3": ["tag:kind="]}
-    recs = [
-        {"cycle": 1, "candidate": "c%d" % i, "features": f, "outcome": o, "final": fin, "deterministic": det}
-        for i, (f, o, fin, det) in enumerate([
-            (["tag:site=early", "tag:field=enum", "tag:kind=accept"], "pass", True, False),
-            (["tag:site=late", "tag:field=len", "tag:kind=range"], "fail", False, True),
-            (["tag:site=late", "tag:field=enum", "tag:kind=range"], "fail", False, False),
-            (["tag:site=early", "tag:field=len", "tag:kind=accept"], "fail", False, True)])]
-    recs.append({"cycle": 1, "candidate": "c0", "features": ["tag:kind=accept"], "outcome": "accept", "final": False})
-    tp, op = os.path.join(d, "tax.json"), os.path.join(d, "obs.jsonl")
-    open(tp, "w").write(json.dumps(tax))
+    sp = {"schema": "proposer-space/1", "templates": [
+        {"id": "A", "text": "A({s},{f},{k})", "slots": {
+            "s": [{"v": "e", "tags": ["site=early"]}, {"v": "l", "tags": ["site=late"]}],
+            "f": [{"v": "n", "tags": ["field=enum"]}, {"v": "x", "tags": ["field=length"]}],
+            "k": [{"v": "a", "tags": ["kind=enum-add"]}, {"v": "r", "tags": ["kind=range-relax"]}]}}]}
+    tp, op, spp = (os.path.join(d, n) for n in ("tax.json", "obs.jsonl", "space.json"))
+    open(tp, "w").write(json.dumps(tax)); open(spp, "w").write(json.dumps(sp))
+    space = load_space(spp)
+    def rec(c, o, fin=False, det=False):
+        return {"cycle": 1, "candidate": c, "features": space.get(c, []), "outcome": o, "final": fin, "deterministic": det}
+    recs = [rec("A(e,n,a)", "pass", True), rec("A(l,x,r)", "fail", False, True), rec("A(l,n,r)", "fail"),
+            rec("A(e,x,a)", "fail", False, True), rec("A(e,n,a)", "accept"), rec("outside-cycle1-rule", "fail", False, True)]
     open(op, "w").write("\n".join(json.dumps(r) for r in recs) + "\n")
-    h1, out = convert(op, tp, os.path.join(d, "o1"))
-    h2, _ = convert(op, tp, os.path.join(d, "o2"))
+    h1, out = convert(op, tp, spp, os.path.join(d, "o1"))
+    h2, _ = convert(op, tp, spp, os.path.join(d, "o2"))
     assert h1 == h2, "not deterministic"
     k2 = out["K2"]["feature_weights"]
-    assert k2["tag:site=early"] > 1 > k2["tag:site=late"], k2  # the accepted candidate's features are favoured
-    assert set(out["K5"]["candidate_weights"]) == {"c1", "c3"}
-    assert all(0 < w < math.inf for it in out.values() for w in list(it["feature_weights"].values()) + list(it["candidate_weights"].values()))
-    print(verify(op, tp, os.path.join(d, "o1")))
-    bad = dict(recs[0], features=["tag:unknown"])
-    open(op, "w").write(json.dumps(bad) + "\n")
+    assert k2["tag:site=early"] > 1 > k2["tag:site=late"], k2
+    assert set(out["K5"]["candidate_weights"]) == {"A(l,x,r)", "A(e,x,a)"}
+    L = json.load(open(os.path.join(d, "o1", "LEDGER.json")))
+    assert L["records_outside_space_contribute_nothing"] == 1 and L["unaccounted"] == 0
+    P0 = json.load(open(os.path.join(d, "o1", "P0", "k5_prior.json")))
+    K5 = json.load(open(os.path.join(d, "o1", "k5_prior.json")))
+    assert set(P0["candidate_weights"]).isdisjoint(K5["candidate_weights"]), "K5 placebo equals K5"
+    print(verify(op, tp, spp, os.path.join(d, "o1")))
+    for name, mut in (("wrong tags", dict(recs[0], features=["tag:site=late"])),
+                      ("unknown feature", dict(recs[0], features=["tag:unknown"])),
+                      ("tags outside space", dict(recs[5], features=["tag:site=early"]))):
+        open(op, "w").write(json.dumps(mut) + "\n")
+        try:
+            convert(op, tp, spp, os.path.join(d, "o3"))
+            raise SystemExit(name + " accepted")
+        except ValueError:
+            pass
+    badtax = dict(tax, features=tax["features"] + ["tag:orphan=1"])
     try:
-        convert(op, tp, os.path.join(d, "o3"))
-        raise SystemExit("unknown feature accepted")
+        check_taxonomy(badtax); raise SystemExit("orphan taxonomy feature accepted")
     except ValueError:
         pass
     print("k_to_prior self-test: ok")
@@ -201,15 +305,15 @@ def self_test():
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", nargs="?", choices=["convert", "verify"])
-    ap.add_argument("--obs"); ap.add_argument("--taxonomy"); ap.add_argument("--out")
+    ap.add_argument("--obs"); ap.add_argument("--taxonomy"); ap.add_argument("--space"); ap.add_argument("--out")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
         self_test()
     elif a.cmd == "convert":
-        h, _ = convert(a.obs, a.taxonomy, a.out)
+        h, _ = convert(a.obs, a.taxonomy, a.space, a.out)
         print(json.dumps(h, indent=1, sort_keys=True))
     elif a.cmd == "verify":
-        print(verify(a.obs, a.taxonomy, a.out))
+        print(verify(a.obs, a.taxonomy, a.space, a.out))
     else:
         ap.error("command needed")
