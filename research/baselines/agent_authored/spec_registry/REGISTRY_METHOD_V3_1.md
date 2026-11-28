@@ -54,3 +54,19 @@ Distinct flow-capable protocols (v3 definition, now with Suricata app-layers and
 with a placed relation; with a source constant (>=2 B, >=7 B); non-port-inherited (own evidence); each against v3 numbers and
 the 2,000 bar. Entries are not counted (D-046). Extractor: extract_v31.py sha256 9f075d7429428250d545778154897c1f7621e7d6fbba233d7a945e41962d1e15.
 Any extractor change after the first run is an addendum with both runs reported.
+
+## Addendum A (written after the first extractor run, before any count was computed)
+First `wsconst` run crashed (`int('00000001', 0)` on a leading-zero #define) and wrote no output; the other three modes ran
+and wrote output. Fix: `_int()` falls back to base 10. extract_v31.py sha256 after the fix:
+9f55d3133e89adc171692609a6bbce6faa5965669ada81d53f949c749c158f14 (first version: 9f075d74...). All four outputs
+come from this fixed file (re-run). Reading the output schemas (not counts) showed that constants must be split, so
+the "source constant" count is reported twice, declared here:
+- STRICT: Wireshark kinds `bytes`/`word` with >=2 bytes (memeql / tvb_get compare); Suricata `tag` with >=2 bytes and
+  `const_bytes` except PARSER_NAME, PARSER_ALIAS, LABEL_PREFIX (they are the protocol's own name, not wire bytes).
+- LOOSE: STRICT plus Wireshark `define` kinds (flag/magic-named defines, many are flag values) and Suricata `magic` kinds
+  (status-code names). Reported for transparency, not used as the headline.
+Relations: Wireshark `extra_keys` (member-assigned keys) count as relation; placed only when `offset_literal`.
+Suricata `keys` count as relation and are placed when offset is not null. Zeek records: relation if any key-named field,
+placed when offset not null. Scapy2: a class relation is resolved when width and both offsets are not null.
+Heuristic list: a Wireshark dissector with a heuristic table in {udp, tcp, sctp} is flow-capable (union with v3 flow).
+Port-inheritance counts are reported on the IANA-entry layer only; they do not enter the distinct-protocol counts.

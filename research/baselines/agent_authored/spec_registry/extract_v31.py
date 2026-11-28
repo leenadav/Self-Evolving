@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Registry v3.1 extractors (REGISTRY_METHOD_V3_1.md). Usage: extract_v31.py wsconst|suricata|zeekrec|scapy2 SRC OUT | --self-test. stdlib only; reads text, never executes it."""
 import ast, json, os, re, sys
+
+def _int(v):
+    try: return int(v, 0)
+    except ValueError:
+        try: return int(v, 10)
+        except ValueError: return None
 KEY = re.compile(r'^(?:(?:req|request|resp|response|trans|transaction|msg|message|call|invoke|session|conv|stream|seq|sequence|tx|rx|pkt|packet|dialog|op|operation|cmd|command)_)?(xid|txid|trans_?id|transaction_?id|trans_?num|tid|seq|seqno|seq_?n(?:um|o)|sequence|sequence_?n(?:um|o)|msg_?id|message_?id|request_?id|req_?id|call_?id|invoke_?id|session_?id|cookie|token|nonce|mid|ident|identifier|id|conv_?id|stream_?id|ref|reference)$', re.I)
 # ---------------- Wireshark: constants, member-assignment keys, inline lookup keys, heuristic tables ----------------
 W = {'guint8': 1, 'ntohs': 2, 'ntohl': 4, 'ntoh24': 3, 'ntoh64': 8, 'letohs': 2, 'letohl': 4, 'letoh24': 3, 'letoh64': 8}
@@ -15,12 +21,12 @@ def esc(s):
     try: return s.encode('latin-1', 'backslashreplace').decode('unicode_escape', 'ignore').encode('latin-1', 'ignore').hex()
     except Exception: return ''
 def analyse_wsconst(name, text):
-    lines = text.split('\n'); defs = {m.group(1): int(m.group(2), 0) for m in DEFV.finditer(text)}
+    lines = text.split('\n'); defs = {m.group(1): _int(m.group(2)) for m in DEFV.finditer(text)}
     cons = []; keys = []; heur = []
     for i, l in enumerate(lines):
         for m in MEMEQL.finditer(l): cons.append(dict(kind='bytes', offset_expr=m.group(1).strip(), hex=esc(m.group(2)), len=int(m.group(3)), line=i + 1))
         for m in CMP.finditer(l):
-            v = m.group(4); v = int(v, 0) if re.match(r'^(0x[0-9a-fA-F]+|\d+)$', v) else defs.get(v)
+            v = m.group(4); v = _int(v) if re.match(r'^(0x[0-9a-fA-F]+|\d+)$', v) else defs.get(v)
             if v is None: continue
             w = W[m.group(1)]
             cons.append(dict(kind='word' if w > 1 else 'byte', op=m.group(3), offset_expr=m.group(2), len=w, hex=('%0' + str(2 * w) + 'x') % v, line=i + 1))
