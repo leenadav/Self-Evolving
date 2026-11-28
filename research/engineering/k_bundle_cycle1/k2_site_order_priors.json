@@ -1,0 +1,18 @@
+{
+ "item": "K2",
+ "what": "Order in which cycle 1 localised the NTP gap, with the counts that decided it",
+ "order": [
+  "1. Run D0 unhinted and hinted on the target family's S_learn sessions: a failure that disappears with the hint is dispatch, one that stays is a parser or profile site",
+  "2. For dispatch: read the exact (status, reason) D0 gives unhinted; that pair is the guard allowlist entry",
+  "3. Measure the same pair on the public anchor cases the guard could touch, before writing any rule",
+  "4. Length-closure and checksum sites last (none was needed for NTP)"
+ ],
+ "cycle1_counts": {
+  "ntp_client_unhinted_identified": "0 of 60 (detection audit B1/B2)",
+  "ntp_client_hinted_identified": "120 of 120 client messages with the hint (detection audit B1/B2)",
+  "ntp_client_unhinted_reasons": "all-zero 0xe3 client: malformed / QUIC Version Negotiation requires a list of 32-bit versions; 0x23, 0x1b and a realistic 0xe3 client: unknown / No supported datagram structure selected (measured on the anchor build, AUTHORITATIVE_BUILD_DESIGN.md section 6)",
+  "public_cases_inside_guard": 145,
+  "public_cases_unhinted_not_identified": 495
+ },
+ "limit": "learned on a dispatch gap; for a parser or profile gap, items 2 and 3 do not apply unchanged"
+}

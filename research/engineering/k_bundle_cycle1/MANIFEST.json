@@ -1,0 +1,48 @@
+{
+ "bundle": "cycle-1 K bundle (NTP dispatch, D-049)",
+ "format": "k-bundle/v1",
+ "items": {
+  "K2": {
+   "files": {
+    "k2_site_order_priors.json": "62b7fce281d878c1022a1be44a652de68a38dfb1b73616206f80cc12c925b10b"
+   },
+   "name": "site-order priors",
+   "production_cost": {
+    "git_timestamp_proxy": "derived from the cycle-1 design work, 21:29-21:34 UTC",
+    "status": "PENDING harness log"
+   }
+  },
+  "K3": {
+   "files": {
+    "k3_template_heuristics.json": "b5388a12b4529d8b2920fac535cb00e564a8ee58bfba5a694a9a5bb3ec996e5b"
+   },
+   "name": "synthesis-template heuristics",
+   "production_cost": {
+    "git_timestamp_proxy": "derived from the cycle-1 design and build, 21:29-21:50 UTC",
+    "status": "PENDING harness log"
+   }
+  },
+  "K4": {
+   "files": {
+    "k4_query_and_evidence_stats.json": "44356be678872a285ad4c8734f18b750eac2a9c893ab21d12f20e3524f3bf3d8"
+   },
+   "name": "query and evidence statistics",
+   "production_cost": {
+    "git_timestamp_proxy": "collected from the gate runs 21:10-22:00 UTC",
+    "status": "PENDING harness log"
+   }
+  },
+  "K5": {
+   "files": {
+    "k5_failure_memory.json": "adf6f4c917f7687dac7f8b2d03565ef6b78cf40704f4319d1ac2348803a430b1"
+   },
+   "name": "failure memory",
+   "production_cost": {
+    "git_timestamp_proxy": "collected over the integration work 21:00-22:00 UTC",
+    "status": "PENDING harness log"
+   }
+  }
+ },
+ "k1": "not included (PI D-059)",
+ "predicted_saving": "PENDING: written by the PI from this manifest before cycle 2, and hashed (#88 section 10 item 1)"
+}

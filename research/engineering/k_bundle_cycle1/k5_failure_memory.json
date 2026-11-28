@@ -1,0 +1,18 @@
+{
+ "item": "K5",
+ "what": "What failed in cycle 1 and why, so a later cycle does not repeat it",
+ "rule_level": [
+  {"candidate": "naive NTP rule (mode 3, version 1-4, >=48 bytes)", "failure": "would identify the truncated SIP datagram datagram/udp5-12-sip/half as ntp (a new identification on an anchor case, rejected by verifier v3)", "fix": "reason-code guard plus exact constants"},
+  {"candidate": "NTP mode-3-only rule", "failure": "8 anchor cases inside the guard change (6 Kerberos halves, 1 WireGuard half, 1 mutated SNMP)", "fix": "exact first-byte constants"},
+  {"candidate": "any shadow (P1-P3) rule", "failure": "never reaches replay, so Layer B is nearly vacuous; cannot fix an authoritative gap", "fix": "authoritative channel above L1"},
+  {"candidate": "authoritative rule for a family the anchor identifies with a hint", "failure": "A5 treats it as claimed and needs B:collision evidence that no layer produces yet (falsifier, 21:39)", "fix": "none yet: v4 plus a datagram companion"}
+ ],
+ "mechanism_level": [
+  {"failure": "second build of the same set could not rewrite the 0444 record without DAC override", "fix": "rename instead of rewrite"},
+  {"failure": "ExecChecker spent a query before Build", "fix": "build first (#82)"},
+  {"failure": "credential code (RunAs) under go/ broke SR-60", "fix": "PrepareCmd outside the product (#95); gaterun holds none"},
+  {"failure": "exported mutable maps (guard allowlist, layer kinds) broke the repository's registry test, and an exported allowlist could be widened by any package", "fix": "unexported with copy accessors"},
+  {"failure": "stale tree pin after new clone commits", "fix": "re-derive TreeSHA from the pinned rev at config time"},
+  {"failure": "first written claim that all 8 control cases were Kerberos AS-REP halves", "fix": "measure on a real build before writing; the test pins the exact list"}
+ ]
+}

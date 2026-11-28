@@ -1,0 +1,27 @@
+{
+ "item": "K4",
+ "what": "Verifier queries and run statistics recorded in cycle 1 (from END_TO_END_VERIFICATION_REPORT.md and the falsifier's #83 and #95 reports)",
+ "queries": {
+  "budget_per_ledger": 64,
+  "engineer_runs_reaching_B": 2,
+  "engineer_runs_halted_before_B": "9 tampering scenarios, 0 queries each",
+  "falsifier_first_accept": "ACCEPT at 4aa62d2 (query count not in the engineer's records)",
+  "falsifier_mutants_through_gate": "5 unchanged mutants: 0 lost; 12 changing mutants: 11 rejected (#83)",
+  "query_spent_on_build_failure": "ExecChecker before #82 spent one query per build failure; the Chain builds first",
+  "falsifier_reverify_95": "ACCEPT, 1 query (PI note, 21:57 UTC)"
+ },
+ "timing": {
+  "accept_seconds": 2.4,
+  "reject_seconds": [
+   33,
+   70
+  ],
+  "learner_release_pad": "fixed, longer than the longest verifier run (TM-5)"
+ },
+ "resources": {
+  "rss_ratio": 0.98,
+  "cpu_ratio": 1.04
+ },
+ "layer_c_requirements_known": "at least 30 sessions per lineage and at least 30 non-target lineages (Layer C); at least 2 held-out target lineages for CAP, 5 for significance",
+ "limit": "no verifier run on the authoritative NTP binaries yet (falsifier's run pending): accept or reject counts for authoritative candidates are 0 and 0"
+}

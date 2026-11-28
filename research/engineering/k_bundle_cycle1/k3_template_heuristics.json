@@ -1,0 +1,15 @@
+{
+ "item": "K3",
+ "what": "How cycle 1 chose the rule body, and the controls that went with it",
+ "heuristics": [
+  "Prefer exact constants of the client's fixed fields (byte 0 exactly 0xe3, 0x23 or 0x1b; stratum 0) over a masked field (mode 3 only): the masked rule fired on 8 anchor cases, the exact one on 0",
+  "One conjunction per exact first-byte value, not a mask that also admits other values",
+  "Length as a set of the family's real sizes (len_in {48, 68, 72}), never a single size, and credited 0 bits",
+  "Write the deliberately loose rule next to the real one as a positive control that the verifier must reject"
+ ],
+ "rules": {
+  "accepted_candidate": "lab/ntp-client-{e3,23,1b}: consts [b0, 00] at offset 0, len_in {48,68,72}",
+  "controls": {"naive mode-3 version 1-4 >=48 bytes": "fires on 1 public case before the reason guard (SIP half), 0 inside it", "mode-3 only": "fires on 8 public cases inside the guard"}
+ },
+ "limit": "datagram constants rules only; a parser arm (cycle 2) needs the falsifier's generator and template library"
+}
