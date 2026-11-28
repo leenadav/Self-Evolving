@@ -1,0 +1,497 @@
+// Package specc is the spec-derived rule compiler (frozen and hashed). It reads structured protocol descriptions
+// written by the falsifier and training negatives released as hex, and emits per-rule robust bits (C and D) and a
+// signature set for the 7-byte-run mechanism (A and B). It never sees held-out data.
+package specc
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"math"
+	"sort"
+	"strings"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp/cmatch"
+	"github.com/leenadav/protocol-detector/go/internal/exp/cnull"
+)
+
+const Version = "specc-1"
+
+// VersionV2 is the compiler version under cgate-v2 (CompileGate with gate "v2").
+const VersionV2 = "specc-2"
+const Eps = 1e-6
+
+// ---- description format ----
+
+type Description struct {
+	Protocols []ProtocolDesc `json:"protocols"`
+}
+type ProtocolDesc struct {
+	Protocol  string    `json:"protocol"`
+	Transport string    `json:"transport"`
+	Direction string    `json:"direction"`
+	Messages  []MsgDesc `json:"messages"`
+}
+type MsgDesc struct {
+	Name          string          `json:"name"`
+	MessageLen    json.RawMessage `json:"message_length"` // int, [lo,hi] or null
+	LenObservable bool            `json:"length_is_observable"`
+	Fields        []FieldDesc     `json:"fields"`
+}
+type FieldDesc struct {
+	Kind    string   `json:"kind"` // const, mask, range, enum, length_of, any, window
+	Offset  *int     `json:"offset"`
+	FromEnd bool     `json:"from_end"`
+	Length  int      `json:"length"` // any
+	Width   int      `json:"width"`
+	Endian  string   `json:"endian"` // be (default) or le
+	Hex     string   `json:"hex"`
+	Mask    uint64   `json:"mask"`
+	Value   uint64   `json:"value"`
+	Lo      uint64   `json:"lo"`
+	Hi      uint64   `json:"hi"`
+	Values  []uint64 `json:"values"`
+	C       int      `json:"c"`
+	Window  []int    `json:"window"`
+}
+
+// ---- compiled output ----
+
+type RuleOut struct {
+	cmatch.Rule
+	Report      cnull.Report   `json:"report"`
+	VHits       int            `json:"v_hits"`
+	VUnits      int            `json:"v_units"`
+	VUpper95    float64        `json:"v_upper95"`
+	SUnits      int            `json:"s_units"`
+	Extent      int            `json:"extent"`
+	FromEnd     bool           `json:"from_end"`
+	Unsupported string         `json:"unsupported,omitempty"`
+	V2          *cnull.Report2 `json:"v2,omitempty"`   // cgate-v2 report (Report carries the verified values)
+	Tier        string         `json:"tier,omitempty"` // verified, cell-verified, assumed or below-theta, at ThetaTier
+}
+type SigOut struct {
+	Name, Context, Pattern string
+}
+type Compiled struct {
+	Version       string    `json:"version"`
+	DescSHA256    string    `json:"desc_sha256"`
+	TrainSHA256   string    `json:"train_sha256"`
+	PartitionSalt string    `json:"partition_salt"`
+	Eps           float64   `json:"eps"`
+	Rules         []RuleOut `json:"rules"`
+	ASignatures   []SigOut  `json:"a_signatures"`
+	Inexpressible []string  `json:"a_inexpressible"`
+	GateVersion   string    `json:"gate_version,omitempty"`
+	ThetaTier     float64   `json:"theta_tier,omitempty"`
+	GateNotes     []string  `json:"gate_notes,omitempty"`
+}
+
+// TrainMsg is one released training negative.
+type TrainMsg struct {
+	Unit      string `json:"unit"`
+	Transport string `json:"transport"`
+	Direction string `json:"direction"`
+	Hex       string `json:"hex"`
+}
+
+func parseLen(raw json.RawMessage) (lo, hi int, set bool, err error) {
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" {
+		return 0, 0, false, nil
+	}
+	var n int
+	if json.Unmarshal(raw, &n) == nil {
+		return n, n, true, nil
+	}
+	var p []int
+	if json.Unmarshal(raw, &p) == nil && len(p) == 2 && p[0] <= p[1] {
+		return p[0], p[1], true, nil
+	}
+	return 0, 0, false, fmt.Errorf("message_length must be an int or [lo,hi]")
+}
+
+type built struct {
+	rule   cmatch.Rule
+	fields []cnull.Field // atoms for the field estimator
+	base   cnull.Rule    // single-byte machinery atoms
+	err    string
+	runs   [][]byte // contiguous literal runs from the start, for A
+}
+
+func compileMessage(p ProtocolDesc, idx int, m MsgDesc) built {
+	b := built{rule: cmatch.Rule{ID: fmt.Sprintf("%s#%d", p.Protocol, idx), Protocol: p.Protocol, Transport: p.Transport, Direction: p.Direction}}
+	lo, hi, set, err := parseLen(m.MessageLen)
+	if err != nil {
+		b.err = err.Error()
+		return b
+	}
+	if set && m.LengthObservable() {
+		b.rule.LenLo, b.rule.LenHi, b.rule.LenObservable = lo, hi, true
+	}
+	cursor := 0
+	var run []byte
+	runStart := -1
+	flush := func() {
+		if len(run) > 0 {
+			b.runs = append(b.runs, run)
+		}
+		run, runStart = nil, -1
+	}
+	for _, f := range m.Fields {
+		little := f.Endian == "le"
+		if f.Endian != "" && f.Endian != "le" && f.Endian != "be" {
+			b.err = "endian must be be or le"
+			return b
+		}
+		off := cursor
+		if f.Offset != nil {
+			off = *f.Offset
+		}
+		if f.Kind == "any" {
+			if f.Length < 1 {
+				b.err = "any needs a length"
+				return b
+			}
+			cursor = off + f.Length
+			flush()
+			continue
+		}
+		if f.Width != 0 && f.Width != 1 && f.Width != 2 && f.Width != 4 {
+			b.err = "width must be 1, 2 or 4"
+			return b
+		}
+		a := cmatch.Atom{Kind: f.Kind, Off: off, FromEnd: f.FromEnd, Width: f.Width, Little: little, Mask: f.Mask, Value: f.Value, Lo: f.Lo, Hi: f.Hi, Vals: f.Values, C: f.C}
+		fd := cnull.Field{Kind: f.Kind, Off: off, FromEnd: f.FromEnd, Width: f.Width, Little: little, Mask: f.Mask, Value: f.Value, Lo: f.Lo, Hi: f.Hi, Vals: f.Values, C: f.C}
+		switch f.Kind {
+		case "const":
+			bs, err := hex.DecodeString(f.Hex)
+			if err != nil || len(bs) == 0 {
+				b.err = "const needs hex bytes"
+				return b
+			}
+			a.Bytes, fd.Bytes = bs, bs
+			if f.FromEnd {
+				b.fields = append(b.fields, fd)
+				flush()
+			} else {
+				b.base.Atoms = append(b.base.Atoms, cnull.Atom{Kind: cnull.Const, Off: off, Bytes: bs})
+				if runStart >= 0 && runStart+len(run) == off {
+					run = append(run, bs...)
+				} else {
+					flush()
+					run, runStart = append([]byte(nil), bs...), off
+				}
+			}
+			cursor = off + len(bs)
+		case "window":
+			bs, err := hex.DecodeString(f.Hex)
+			if err != nil || len(bs) < 3 || len(bs) > 6 || len(f.Window) != 2 || f.Window[0] > f.Window[1] || f.Window[1]-f.Window[0] > 256 {
+				b.err = "window needs 3-6 hex bytes and [a,b] with b-a <= 256"
+				return b
+			}
+			if f.FromEnd {
+				b.err = "from_end windows are not supported"
+				return b
+			}
+			a = cmatch.Atom{Kind: "window", Bytes: bs, Lo: uint64(f.Window[0]), Hi: uint64(f.Window[1])}
+			b.base.Atoms = append(b.base.Atoms, cnull.Atom{Kind: cnull.Window, Lo: f.Window[0], Hi: f.Window[1], Bytes: bs})
+			flush()
+		case "mask", "range", "enum", "length_of":
+			if f.Width == 0 {
+				b.err = f.Kind + " needs a width"
+				return b
+			}
+			if f.Kind == "enum" && (len(f.Values) == 0 || len(f.Values) > 16) {
+				b.err = "enum allows 1 to 16 values"
+				return b
+			}
+			if f.Kind == "length_of" {
+				a.Kind, fd.Kind = "lenrel", "lenrel"
+			}
+			if f.Kind == "range" && f.Lo > f.Hi {
+				b.err = "range lo > hi"
+				return b
+			}
+			b.fields = append(b.fields, fd)
+			cursor = off + f.Width
+			flush()
+		default:
+			b.err = "unknown kind " + f.Kind
+			return b
+		}
+		b.rule.Atoms = append(b.rule.Atoms, a)
+	}
+	flush()
+	if len(b.rule.Atoms) == 0 && !b.rule.LenObservable {
+		b.err = "message has no checkable atom"
+	}
+	return b
+}
+
+// LengthObservable reads the flag with its documented default (false).
+func (m MsgDesc) LengthObservable() bool { return m.LenObservable }
+
+func escape(bs []byte) string {
+	var sb strings.Builder
+	for _, c := range bs {
+		fmt.Fprintf(&sb, "\\x%02x", c)
+	}
+	return sb.String()
+}
+
+// CPUpper is the exact one-sided Clopper-Pearson upper limit at confidence 1-alpha for k hits in n units.
+func CPUpper(k, n int, alpha float64) float64 {
+	if n <= 0 {
+		return 1
+	}
+	if k >= n {
+		return 1
+	}
+	lo, hi := 0.0, 1.0
+	for i := 0; i < 200; i++ {
+		p := (lo + hi) / 2
+		// P(X <= k | p) > alpha  => p can still be larger
+		if binomCDF(k, n, p) > alpha {
+			lo = p
+		} else {
+			hi = p
+		}
+	}
+	return hi
+}
+
+func binomCDF(k, n int, p float64) float64 {
+	if p <= 0 {
+		return 1
+	}
+	if p >= 1 {
+		return 0
+	}
+	s := 0.0
+	for i := 0; i <= k; i++ {
+		lg := lgam(n) - lgam(i) - lgam(n-i) + float64(i)*math.Log(p) + float64(n-i)*math.Log(1-p)
+		s += math.Exp(lg)
+	}
+	return s
+}
+func lgam(n int) float64 { v, _ := math.Lgamma(float64(n) + 1); return v }
+
+// Compile builds the compiled set. train are released negatives; their S/V split is the frozen partition.
+func Compile(descJSON []byte, train []TrainMsg, trainHash string) (*Compiled, error) {
+	return CompileGate(descJSON, train, trainHash, "v1")
+}
+
+// CompileGate compiles under cgate-v1 ("v1", byte-identical to Compile before v2) or cgate-v2 ("v2").
+func CompileGate(descJSON []byte, train []TrainMsg, trainHash, gate string) (*Compiled, error) {
+	if gate != "v1" && gate != "v2" {
+		return nil, fmt.Errorf("unknown gate %q (v1 or v2)", gate)
+	}
+	v2 := gate == "v2"
+	var d Description
+	dec := json.NewDecoder(strings.NewReader(string(descJSON)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&d); err != nil {
+		return nil, fmt.Errorf("description: %v", err)
+	}
+	h := sha256.Sum256(descJSON)
+	out := &Compiled{Version: Version, DescSHA256: hex.EncodeToString(h[:]), TrainSHA256: trainHash, PartitionSalt: cnull.PartitionSalt, Eps: Eps}
+	if v2 {
+		out.Version, out.GateVersion, out.GateNotes = VersionV2, cnull.GateV2, cnull.V2Notes()
+	}
+
+	type key struct{ t, d string }
+	sCorp, vUnits := map[key]*cnull.Corpus{}, map[key][]cnull.Unit{}
+	sIdx := map[key]map[string]int{}
+	for _, m := range train {
+		raw, err := hex.DecodeString(m.Hex)
+		if err != nil {
+			return nil, fmt.Errorf("train: bad hex in unit %q", m.Unit)
+		}
+		k := key{m.Transport, m.Direction}
+		if cnull.InS(m.Unit) {
+			if sCorp[k] == nil {
+				sCorp[k], sIdx[k] = &cnull.Corpus{}, map[string]int{}
+			}
+			i, ok := sIdx[k][m.Unit]
+			if !ok {
+				i = len(sCorp[k].Units)
+				sIdx[k][m.Unit] = i
+				sCorp[k].Units = append(sCorp[k].Units, cnull.Unit{ID: m.Unit})
+			}
+			sCorp[k].Units[i].Msgs = append(sCorp[k].Units[i].Msgs, raw)
+		} else {
+			vUnits[k] = append(vUnits[k], cnull.Unit{ID: m.Unit, Msgs: [][]byte{raw}})
+		}
+	}
+	models := map[key]*cnull.Model{}
+	models2 := map[key]*cnull.Model2{}
+	for k, c := range sCorp {
+		if v2 {
+			models2[k] = cnull.NewModel2(c)
+		} else {
+			models[k] = cnull.NewModel(c)
+		}
+	}
+	sort.SliceStable(d.Protocols, func(i, j int) bool { return d.Protocols[i].Protocol < d.Protocols[j].Protocol })
+	for _, p := range d.Protocols {
+		for i, m := range p.Messages {
+			b := compileMessage(p, i, m)
+			ro := RuleOut{Rule: b.rule}
+			ro.Extent = b.rule.Extent()
+			for _, f := range b.fields {
+				if f.FromEnd {
+					ro.FromEnd = true
+				}
+			}
+			for _, a := range b.rule.Atoms {
+				if a.FromEnd {
+					ro.FromEnd = true
+				}
+			}
+			if b.err != "" {
+				ro.Unsupported = b.err
+				out.Rules = append(out.Rules, ro)
+				continue
+			}
+			k := key{p.Transport, p.Direction}
+			if md2 := models2[k]; md2 != nil {
+				r2 := md2.EvaluateWithFields2(b.base, b.fields)
+				ro.Report, ro.V2 = r2.Report, &r2
+				ro.SUnits = len(sCorp[k].Units)
+			} else if md := models[k]; md != nil {
+				ro.Report = md.EvaluateWithFieldsReport(b.base, b.fields)
+				ro.SUnits = len(sCorp[k].Units)
+			} else {
+				ro.Unsupported = "no training negatives for " + p.Transport + "/" + p.Direction
+			}
+			if math.IsInf(ro.Report.IRobust, 0) || math.IsNaN(ro.Report.IRobust) || ro.Report.Unsatisfiable {
+				ro.Report = cnull.Report{Unsatisfiable: true, Binding: "unsatisfiable"}
+				ro.V2 = nil
+				ro.Unsupported = "unsatisfiable rule"
+			}
+			ro.Bits = ro.Report.IRobust
+			// empirical side on V (disjoint from S): the rule's own matcher over the full messages
+			mt := cmatch.NewMatcher([]*cmatch.Rule{&b.rule}, false)
+			for _, u := range vUnits[k] {
+				ro.VUnits++
+				for _, raw := range u.Msgs {
+					if r := mt.Eval(raw, len(raw)); len(r.Matches) > 0 {
+						ro.VHits++
+						break
+					}
+				}
+			}
+			ro.VUpper95 = CPUpper(ro.VHits, ro.VUnits, 0.05)
+			out.Rules = append(out.Rules, ro)
+			if runs := longest(b.runs); len(runs) >= 7 && !ro.FromEnd {
+				ctx := "unknown-req-tcp-payload"
+				if p.Transport == "udp" {
+					ctx = "unknown-req-udp-payload"
+				}
+				out.ASignatures = append(out.ASignatures, SigOut{Name: b.rule.ID, Context: ctx, Pattern: escape(runs)})
+			} else {
+				out.Inexpressible = append(out.Inexpressible, b.rule.ID)
+			}
+		}
+	}
+	if v2 { // tiers at the theta the set implies (R = supported rules, as the loader counts candidates)
+		R := 0
+		for _, r := range out.Rules {
+			if r.Unsupported == "" {
+				R++
+			}
+		}
+		out.ThetaTier = cnull.Theta(R, Eps)
+		for i := range out.Rules {
+			r := &out.Rules[i]
+			switch {
+			case r.V2 != nil:
+				r.Tier = r.V2.TierOf(out.ThetaTier)
+			default:
+				r.Tier = cnull.TierNone
+			}
+		}
+	}
+	return out, nil
+}
+
+func longest(runs [][]byte) []byte {
+	var best []byte
+	for _, r := range runs {
+		if len(r) > len(best) {
+			best = r
+		}
+	}
+	return best
+}
+
+// Marshal gives the deterministic bytes whose SHA-256 identifies the compiled set.
+func (c *Compiled) Marshal() []byte {
+	b, _ := json.MarshalIndent(c, "", " ")
+	return append(b, '\n')
+}
+
+func (c *Compiled) Hash() string { h := sha256.Sum256(c.Marshal()); return hex.EncodeToString(h[:]) }
+
+// DiagRow is the deep-offset diagnostic of one rule (theorist D-013): I_unif, I_robust, I_robust with atoms at offset 64 or beyond reset to uniform.
+type DiagRow struct {
+	ID          string           `json:"id"`
+	Protocol    string           `json:"protocol"`
+	Transport   string           `json:"transport"`
+	Extent      int              `json:"extent"`
+	Diagnostic  cnull.Diagnostic `json:"diagnostic"`
+	SUnits      int              `json:"s_units"`
+	Unsupported string           `json:"unsupported,omitempty"`
+}
+
+// Diagnose runs the diagnostic on every rule of the description with the same training split as Compile.
+func Diagnose(descJSON []byte, train []TrainMsg) ([]DiagRow, error) {
+	var d Description
+	dec := json.NewDecoder(strings.NewReader(string(descJSON)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&d); err != nil {
+		return nil, fmt.Errorf("description: %v", err)
+	}
+	type key struct{ t, d string }
+	sCorp, sIdx := map[key]*cnull.Corpus{}, map[key]map[string]int{}
+	for _, m := range train {
+		raw, err := hex.DecodeString(m.Hex)
+		if err != nil || !cnull.InS(m.Unit) {
+			continue
+		}
+		k := key{m.Transport, m.Direction}
+		if sCorp[k] == nil {
+			sCorp[k], sIdx[k] = &cnull.Corpus{}, map[string]int{}
+		}
+		i, ok := sIdx[k][m.Unit]
+		if !ok {
+			i = len(sCorp[k].Units)
+			sIdx[k][m.Unit] = i
+			sCorp[k].Units = append(sCorp[k].Units, cnull.Unit{ID: m.Unit})
+		}
+		sCorp[k].Units[i].Msgs = append(sCorp[k].Units[i].Msgs, raw)
+	}
+	models := map[key]*cnull.Model{}
+	for k, c := range sCorp {
+		models[k] = cnull.NewModel(c)
+	}
+	var out []DiagRow
+	for _, p := range d.Protocols {
+		for i, m := range p.Messages {
+			b := compileMessage(p, i, m)
+			row := DiagRow{ID: b.rule.ID, Protocol: p.Protocol, Transport: p.Transport, Extent: b.rule.Extent(), Unsupported: b.err}
+			if b.err == "" {
+				if md := models[key{p.Transport, p.Direction}]; md != nil {
+					row.Diagnostic = md.DiagnoseWithFields(b.base, b.fields)
+					row.SUnits = len(sCorp[key{p.Transport, p.Direction}].Units)
+				} else {
+					row.Unsupported = "no training negatives"
+				}
+			}
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}

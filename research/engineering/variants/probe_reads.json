@@ -1,0 +1,31 @@
+{
+ "note": "Maximum read offset of each router probe, read from the pinned source 352b00c (engine/dispatch.go Select, engine/datagram.go candidates). class: fixed = constant offsets only (plus a minimum length); length = also compares the message length (equality, modulus or a BER length field); end = also reads bytes anchored at the end; scan = scans for a delimiter. Hand-extracted; the fixed-class entries are pinned by TestProbeReadsFixed in the clone.",
+ "tcp_select": {"source": "engine.Select over a prefix of Lookahead = 24 bytes", "max_read_offset": 23, "class": "fixed (all reads, including the CRLF index, are inside the prefix)"},
+ "udp_candidates": [
+  {"family": "quic", "max_read_offset": 4, "class": "fixed", "detail": "minimum length 7 (found by TestProbeReadsFixed: the first extraction said 6)"},
+  {"family": "wireguard", "max_read_offset": 3, "class": "length", "detail": "length must equal 148, 92 or 64 by first byte"},
+  {"family": "ssdp", "max_read_offset": 14, "class": "fixed"},
+  {"family": "dtls", "max_read_offset": 2, "class": "fixed"},
+  {"family": "stun", "max_read_offset": 7, "class": "fixed"},
+  {"family": "dhcp", "max_read_offset": 239, "class": "fixed"},
+  {"family": "syslog", "max_read_offset": 0, "class": "fixed"},
+  {"family": "sip", "max_read_offset": 8191, "class": "scan", "detail": "scans the first max_line (8192) bytes for CRLF and checks the 8 bytes before it; guard: byte 0 in 65..90"},
+  {"family": "snmp", "max_read_offset": 0, "class": "fixed"},
+  {"family": "tftp", "max_read_offset": 1, "class": "fixed"},
+  {"family": "dns", "max_read_offset": 12, "class": "fixed", "detail": "header bytes 2..7 and byte 12; minimum length 12 or 13"},
+  {"family": "coap", "max_read_offset": 0, "class": "length", "detail": "length greater than 4 + (byte 0 & 15)"},
+  {"family": "netflow", "max_read_offset": 1, "class": "fixed"},
+  {"family": "sflow", "max_read_offset": 3, "class": "fixed"},
+  {"family": "bacnet", "max_read_offset": 3, "class": "length", "detail": "bytes 2..3 must equal the message length"},
+  {"family": "kerberos", "max_read_offset": 5, "class": "length", "detail": "BER length field must equal the remaining length"},
+  {"family": "openvpn", "max_read_offset": 0, "class": "fixed"},
+  {"family": "l2tp", "max_read_offset": 0, "class": "fixed"},
+  {"family": "ethernet-ip", "max_read_offset": 3, "class": "fixed"},
+  {"family": "onc-rpc", "max_read_offset": 11, "class": "fixed"},
+  {"family": "rip", "max_read_offset": 3, "class": "length", "detail": "(length - 4) % 20 == 0"},
+  {"family": "lifx-lan", "max_read_offset": 3, "class": "length", "detail": "bytes 0..1 must equal the message length"},
+  {"family": "tuya-lan", "max_read_offset": 3, "class": "end", "detail": "also reads the last 4 bytes"},
+  {"family": "tplink-smarthome", "max_read_offset": 1, "class": "fixed"},
+  {"family": "ikev2", "max_read_offset": 27, "class": "length", "detail": "length at least 352; header at offset 0 or 4"}
+ ]
+}

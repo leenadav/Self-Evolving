@@ -1,0 +1,92 @@
+package cnull
+
+import (
+	"math"
+	"math/rand"
+	"sort"
+)
+
+// zOneSided returns z with P(Z>z)=delta, by bisection on Erfc (no tables).
+func zOneSided(delta float64) float64 {
+	lo, hi := 0.0, 40.0
+	for i := 0; i < 200; i++ {
+		mid := (lo + hi) / 2
+		if 0.5*math.Erfc(mid/math.Sqrt2) > delta {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return (lo + hi) / 2
+}
+
+// WilsonUpper is the one-sided Wilson upper limit for k events in n trials at level delta.
+func WilsonUpper(k, n int, delta float64) float64 {
+	if n <= 0 {
+		return 1
+	}
+	z := zOneSided(delta)
+	nf, p := float64(n), float64(k)/float64(n)
+	z2 := z * z
+	c := p + z2/(2*nf)
+	d := z * math.Sqrt(p*(1-p)/nf+z2/(4*nf*nf))
+	u := (c + d) / (1 + z2/nf)
+	if u > 1 {
+		u = 1
+	}
+	return u
+}
+
+func lgammaInt(k float64) float64 { v, _ := math.Lgamma(k + 1); return v }
+
+// PoissonTail returns P(Pois(mu) >= k).
+func PoissonTail(mu float64, k int) float64 {
+	if k <= 0 {
+		return 1
+	}
+	if mu <= 0 {
+		return 0
+	}
+	pmf := func(i int) float64 { return math.Exp(float64(i)*math.Log(mu) - mu - lgammaInt(float64(i))) }
+	if float64(k) <= mu {
+		s := 0.0
+		for i := 0; i < k; i++ {
+			s += pmf(i)
+		}
+		if t := 1 - s; t > 0 {
+			return t
+		}
+		return 0
+	}
+	s := 0.0
+	for i := k; i < k+100000; i++ {
+		t := pmf(i)
+		s += t
+		if t < 1e-300 || (i > k+5 && t < 1e-18*s) {
+			break
+		}
+	}
+	if s > 1 {
+		s = 1
+	}
+	return s
+}
+
+// bootstrapUpper is the 95th percentile of the mean of per-unit event fractions over B resamples.
+func bootstrapUpper(fr []float64, seed int64) float64 {
+	if len(fr) == 0 {
+		return 1
+	}
+	r := rand.New(rand.NewSource(seed))
+	const B = 1000
+	means := make([]float64, B)
+	for b := range means {
+		s := 0.0
+		for range fr {
+			s += fr[r.Intn(len(fr))]
+		}
+		means[b] = s / float64(len(fr))
+	}
+	sort.Float64s(means)
+	return means[int(0.95*float64(B))-1]
+}

@@ -1,0 +1,141 @@
+package engine
+
+import (
+	"bufio"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"testing"
+
+	"github.com/leenadav/protocol-detector/go/internal/content"
+	"github.com/leenadav/protocol-detector/go/internal/contracts"
+	"github.com/leenadav/protocol-detector/go/internal/signatures"
+)
+
+type s0flow struct {
+	Pcap, Proto, Client, Server, C2S, S2C, Label, Confidence string
+}
+
+type s0out struct {
+	Idx       int    `json:"idx"`
+	Dir       string `json:"dir"`
+	Proto     string `json:"proto"`
+	Len       int    `json:"len"`
+	Stratum   string `json:"stratum"`
+	Base      string `json:"base_status"`
+	BaseScope string `json:"base_scope"`
+	BaseReason string `json:"base_reason"`
+	Reach     bool   `json:"reach"`
+	Family    string `json:"family,omitempty"`
+	App       string `json:"app,omitempty"`
+}
+
+const probe = `[{"name":"probe-tcp","conditions":[{"context":"unknown-req-tcp-payload-length","operator":"greater-than","value":0}]},
+{"name":"probe-udp","conditions":[{"context":"unknown-req-udp-payload-length","operator":"greater-than","value":0}]}]`
+
+func TestS0Reach(t *testing.T) {
+	in := os.Getenv("S0_IN")
+	if in == "" {
+		t.Skip("scratch experiment")
+	}
+	pack, err := content.Load("../../../migration/fixtures/content.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := signatures.FromJSON([]byte(probe), pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := contracts.DefaultConfig()
+	cfg.RetainContexts = true
+	f, _ := os.Open(in)
+	out, _ := os.Create(os.Getenv("S0_OUT"))
+	defer out.Close()
+	enc := json.NewEncoder(out)
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 1<<20), 1<<24)
+	idx := -1
+	for sc.Scan() {
+		idx++
+		var fl s0flow
+		if err := json.Unmarshal(sc.Bytes(), &fl); err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range []struct{ name, hexs string }{{"c2s", fl.C2S}, {"s2c", fl.S2C}} {
+			data, _ := hex.DecodeString(d.hexs)
+			if len(data) == 0 {
+				continue
+			}
+			r := s0out{Idx: idx, Dir: d.name, Proto: fl.Proto, Len: len(data)}
+			if fl.Proto == "tcp" {
+				pre := data
+				if len(pre) > Lookahead {
+					pre = pre[:Lookahead]
+				}
+				sel := selectOrig(pre)
+				switch sel {
+				case Unknown:
+					r.Stratum = "tcp-unknown"
+				case Wait:
+					r.Stratum = "tcp-wait"
+				case "text":
+					r.Stratum = "tcp-text"
+				case "ambiguous":
+					r.Stratum = "tcp-ambiguous"
+				default:
+					r.Stratum = "tcp-named"
+					r.Family = sel
+				}
+				run := func(s *signatures.Set) contracts.Observation {
+					i, err := New(cfg, "")
+					if err != nil {
+						t.Fatal(err)
+					}
+					if s != nil {
+						if err := i.SetSignatures(s); err != nil {
+							t.Fatal(err)
+						}
+					}
+					i.Feed(data)
+					i.End("eof")
+					return i.Observation
+				}
+				b := run(nil)
+				r.Base, r.BaseReason = string(b.Status), b.Reason
+				if b.ApplicationProtocol != nil {
+					r.App = *b.ApplicationProtocol
+				}
+				if b.Scope != "" {
+					r.BaseScope = b.Scope
+				}
+				p := run(set)
+				r.Reach = p.Scope == "signature_match"
+			} else {
+				d1, err := NewDatagram(cfg)
+				if err != nil {
+					t.Fatal(err)
+				}
+				b, _ := d1.Inspect(data, "")
+				r.Base, r.BaseReason, r.BaseScope = string(b.Status), b.Reason, b.Scope
+				if b.ApplicationProtocol != nil {
+					r.App = *b.ApplicationProtocol
+				}
+				switch {
+				case b.Status == contracts.Unknown:
+					r.Stratum = "udp-unknown"
+				case b.Status == contracts.Identified:
+					r.Stratum = "udp-validated"
+				default:
+					r.Stratum = "udp-" + string(b.Status)
+				}
+				d2, _ := NewDatagram(cfg)
+				if err := d2.SetSignatures(set); err != nil {
+					t.Fatal(err)
+				}
+				p, _ := d2.Inspect(data, "")
+				r.Reach = p.Scope == "signature_match"
+			}
+			enc.Encode(r)
+		}
+	}
+}

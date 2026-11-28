@@ -1,0 +1,13 @@
+package engine
+
+// HeldOut simulates a family the engine has never been taught: dispatch routes it to Unknown.
+var HeldOut string
+
+// Select wraps the real dispatch with the leave-one-out switch (scratch experiment only).
+func Select(prefix []byte) string {
+	r := selectOrig(prefix)
+	if HeldOut != "" && r == HeldOut {
+		return Unknown
+	}
+	return r
+}

@@ -1,0 +1,93 @@
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"sort"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp/cnull"
+	"github.com/leenadav/protocol-detector/go/internal/exp/specc"
+)
+
+// cmdGateCheck verifies the cgate-v2 freeze invariants (condition 4) on compiled sets: for every rule
+// I_verified <= I_assumed <= I_unif, I_verified = min of the three readings, and v2 never exceeds v1 (so the v2 admitted set is a subset of v1's),
+// and prints the tier counts and the per-rule table. Exit 1 on any violation.
+func cmdGateCheck(args []string) {
+	fs := flag.NewFlagSet("gatecheck", flag.ExitOnError)
+	a := fs.String("v1", "", "compiled set from specc -gate v1")
+	b := fs.String("v2", "", "compiled set from specc -gate v2 (same description and training)")
+	fs.Parse(args)
+	load := func(p string) *specc.Compiled {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			fatal("%v", err)
+		}
+		var c specc.Compiled
+		if err := json.Unmarshal(raw, &c); err != nil {
+			fatal("%s: %v", p, err)
+		}
+		return &c
+	}
+	c1, c2 := load(*a), load(*b)
+	if c2.GateVersion != cnull.GateV2 {
+		fatal("%s is not a cgate-v2 compiled set", *b)
+	}
+	v1 := map[string]specc.RuleOut{}
+	for _, r := range c1.Rules {
+		v1[r.ID] = r
+	}
+	const tol = 1e-9
+	bad, n := 0, 0
+	tiers := map[string]int{}
+	var ids []string
+	byID := map[string]specc.RuleOut{}
+	for _, r := range c2.Rules {
+		ids = append(ids, r.ID)
+		byID[r.ID] = r
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		r := byID[id]
+		o, ok := v1[id]
+		if r.Unsupported != "" || r.V2 == nil {
+			continue
+		}
+		n++
+		x := r.V2
+		fail := func(why string) { bad++; fmt.Printf("VIOLATION %s: %s\n", id, why) }
+		if x.IVerified > x.IAssumed+tol {
+			fail(fmt.Sprintf("I_verified %.4f > I_assumed %.4f", x.IVerified, x.IAssumed))
+		}
+		if x.IAssumed > x.IUnif+tol {
+			fail(fmt.Sprintf("I_assumed %.4f > I_unif %.4f", x.IAssumed, x.IUnif))
+		}
+		if m := minf(x.IPosVer, minf(x.IBigramVer, x.IEventVer)); m-x.IVerified > tol || x.IVerified-m > tol {
+			fail("I_verified is not the min of the three readings")
+		}
+		if ok && o.Unsupported == "" {
+			if x.IAssumed > o.Report.IRobust+tol {
+				fail(fmt.Sprintf("I_assumed(v2) %.4f > I_robust(v1) %.4f", x.IAssumed, o.Report.IRobust))
+			}
+		}
+		tiers[r.Tier]++
+		v1b := -1.0
+		if ok {
+			v1b = o.Report.IRobust
+		}
+		fmt.Printf("%-28s v1 %7.2f | assumed %7.2f verified %7.2f cell %7.2f bigram %7.2f block %7.2f unif %7.2f | %s\n",
+			id, v1b, x.IAssumed, x.IVerified, x.IPosVer, x.IBigramVer, x.IEventVer, x.IUnif, r.Tier)
+	}
+	fmt.Printf("gatecheck: %d rules, theta(v2 tier) %.2f, tiers %v, violations %d\n", n, c2.ThetaTier, tiers, bad)
+	if bad > 0 {
+		os.Exit(1)
+	}
+}
+
+func minf(a, b float64) float64 {
+	if a < b {
+		return a
+	}
+	return b
+}

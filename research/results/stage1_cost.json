@@ -1,0 +1,86 @@
+[
+ {
+  "Set": "none",
+  "Workload": "http_small_dispatched",
+  "NsPerFlow": 6073.786666666667,
+  "AllocsPerFlow": 39,
+  "Final": "identified"
+ },
+ {
+  "Set": "none",
+  "Workload": "unknown_benign_64B",
+  "NsPerFlow": 409.7366666666667,
+  "AllocsPerFlow": 2,
+  "Final": "unknown"
+ },
+ {
+  "Set": "none",
+  "Workload": "unknown_anchor_then_1500B_one_chunk",
+  "NsPerFlow": 868.7,
+  "AllocsPerFlow": 4,
+  "Final": "unknown"
+ },
+ {
+  "Set": "none",
+  "Workload": "unknown_anchor_then_1byte_updates_200",
+  "NsPerFlow": 633.75,
+  "AllocsPerFlow": 2,
+  "Final": "unknown"
+ },
+ {
+  "Set": "S1_never_1sig",
+  "Workload": "http_small_dispatched",
+  "NsPerFlow": 9557.83,
+  "AllocsPerFlow": 39,
+  "Final": "identified"
+ },
+ {
+  "Set": "S1_never_1sig",
+  "Workload": "unknown_benign_64B",
+  "NsPerFlow": 1217.6266666666668,
+  "AllocsPerFlow": 9,
+  "Final": "unknown"
+ },
+ {
+  "Set": "S1_never_1sig",
+  "Workload": "unknown_anchor_then_1500B_one_chunk",
+  "NsPerFlow": 1704.6166666666666,
+  "AllocsPerFlow": 13,
+  "Final": "unknown"
+ },
+ {
+  "Set": "S1_never_1sig",
+  "Workload": "unknown_anchor_then_1byte_updates_200",
+  "NsPerFlow": 67643.2,
+  "AllocsPerFlow": 813,
+  "Final": "unknown"
+ },
+ {
+  "Set": "S2_heavy_12tcp",
+  "Workload": "http_small_dispatched",
+  "NsPerFlow": 5556.986666666667,
+  "AllocsPerFlow": 39,
+  "Final": "identified"
+ },
+ {
+  "Set": "S2_heavy_12tcp",
+  "Workload": "unknown_benign_64B",
+  "NsPerFlow": 2979.55,
+  "AllocsPerFlow": 9,
+  "Final": "unknown"
+ },
+ {
+  "Set": "S2_heavy_12tcp",
+  "Workload": "unknown_anchor_then_1500B_one_chunk",
+  "NsPerFlow": 1193106311.09,
+  "AllocsPerFlow": 55,
+  "Final": "budget_exhausted"
+ },
+ {
+  "Set": "S2_heavy_12tcp",
+  "Workload": "unknown_anchor_then_1byte_updates_200",
+  "NsPerFlow": 54701760.2,
+  "AllocsPerFlow": 1801,
+  "Final": "budget_exhausted"
+ }
+]

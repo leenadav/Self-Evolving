@@ -1,0 +1,13 @@
+diff --git a/go/internal/exp/specc/specc.go b/go/internal/exp/specc/specc.go
+index cda6e2d..db402b1 100644
+--- a/go/internal/exp/specc/specc.go
++++ b/go/internal/exp/specc/specc.go
+@@ -332,7 +332,7 @@ func Compile(descJSON []byte, train []TrainMsg, trainHash string) (*Compiled, er
+ 			}
+ 			k := key{p.Transport, p.Direction}
+ 			if md := models[k]; md != nil {
+-				ro.Report = md.EvaluateWithFields(b.base, b.fields)
++				ro.Report = md.EvaluateWithFieldsReport(b.base, b.fields)
+ 				ro.SUnits = len(sCorp[k].Units)
+ 			} else {
+ 				ro.Unsupported = "no training negatives for " + p.Transport + "/" + p.Direction

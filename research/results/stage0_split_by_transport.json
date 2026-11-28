@@ -1,0 +1,45 @@
+{
+ "tcp": {
+  "n_units": 21,
+  "reach": 11,
+  "covered": 6,
+  "frac": 0.286,
+  "ci95": [
+   0.113,
+   0.522
+  ],
+  "covered_labels": [
+   "ATG",
+   "BITCOIN",
+   "CiscoSkinny",
+   "HL7",
+   "Monero",
+   "RSH"
+  ]
+ },
+ "udp": {
+  "n_units": 31,
+  "reach": 26,
+  "covered": 13,
+  "frac": 0.419,
+  "ci95": [
+   0.245,
+   0.609
+  ],
+  "covered_labels": [
+   "BJNP",
+   "CAPWAP",
+   "DLEP",
+   "H323",
+   "HART-IP",
+   "HSRP",
+   "LISP",
+   "MGCP",
+   "Mikrotik",
+   "RX",
+   "RipeAtlas",
+   "TRDP",
+   "collectd"
+  ]
+ }
+}

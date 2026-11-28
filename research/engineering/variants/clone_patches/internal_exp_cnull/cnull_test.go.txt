@@ -1,0 +1,183 @@
+package cnull
+
+import (
+	"math"
+	"math/rand"
+	"testing"
+)
+
+func corpus(seed int64, n, length int, mut func(i int, x []byte)) *Corpus {
+	r := rand.New(rand.NewSource(seed))
+	c := &Corpus{}
+	for i := 0; i < n; i++ {
+		x := make([]byte, length)
+		r.Read(x)
+		if mut != nil {
+			mut(i, x)
+		}
+		c.Units = append(c.Units, Unit{ID: itoa(i), Msgs: [][]byte{x}})
+	}
+	return c
+}
+
+func zeros(x []byte, a, b int) {
+	for i := a; i < b; i++ {
+		x[i] = 0
+	}
+}
+
+// Check 1: seven zero bytes at offset 0 are common in negatives.
+func TestCheck1SevenZeros(t *testing.T) {
+	m := NewModel(corpus(1, 3000, 64, func(i int, x []byte) {
+		if i%10 != 0 {
+			zeros(x, 0, 8)
+		}
+	}))
+	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Const, Off: 0, Bytes: make([]byte, 7)}}})
+	if r.IUnif != 56 || r.IRobust >= 5 || r.IRobust >= Theta(4096, 1e-6) {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// Check 2: a 4-byte magic never seen in 3000 negatives keeps its 32 bits.
+func TestCheck2MagicNeverSeen(t *testing.T) {
+	m := NewModel(corpus(2, 3000, 64, nil))
+	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Const, Off: 0, Bytes: []byte{0xDE, 0xAD, 0xBE, 0xEF}}}})
+	if math.Abs(r.IRobust-32) > 1e-9 || r.Rejected != 0 {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// Check 3: windowed GET seen in 40 of 3000 units is rejected and cannot carry a rule.
+func TestCheck3WindowedGET(t *testing.T) {
+	m := NewModel(corpus(3, 3000, 300, func(i int, x []byte) {
+		if i < 40 {
+			copy(x[10+i:], "GET")
+		}
+	}))
+	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Window, Lo: 0, Hi: 255, Bytes: []byte("GET")}}})
+	if r.IRobust > 8 || r.IRobust < 4 || r.Binding != "event" {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// Check 4: a rare 6-byte windowed literal with no hits is not rejected and keeps ~40 bits.
+func TestCheck4RareWindow(t *testing.T) {
+	m := NewModel(corpus(4, 3000, 300, nil))
+	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Window, Lo: 0, Hi: 255, Bytes: []byte{1, 2, 3, 4, 5, 6}}}})
+	if r.Rejected != 0 || r.IRobust < 35 || r.IRobust > r.IUnif {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// Check 5: padding-then-field is one block; its bits are those of the block, not 24.
+func TestCheck5PaddingField(t *testing.T) {
+	m := NewModel(corpus(5, 3000, 64, func(i int, x []byte) {
+		if i%5 != 0 {
+			zeros(x, 4, 7)
+		}
+	}))
+	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Const, Off: 4, Bytes: []byte{0, 0}}, {Kind: Const, Off: 6, Bytes: []byte{0}}}})
+	if r.IUnif != 24 || r.IRobust >= 2 {
+		t.Fatalf("%+v", r)
+	}
+}
+
+// Check 6: I_robust <= I_unif for every rule; a rule's report does not depend on other rules in the set.
+func TestCheck6Consistency(t *testing.T) {
+	m := NewModel(corpus(6, 1500, 120, func(i int, x []byte) {
+		if i%3 != 0 {
+			zeros(x, 0, 4)
+		}
+		if i%50 == 0 {
+			copy(x[20:], "HTTP")
+		}
+		n := len(x)
+		x[8], x[9] = byte((n-2)>>8), byte(n-2)
+	}))
+	r := rand.New(rand.NewSource(7))
+	var reps []Report
+	for k := 0; k < 300; k++ {
+		var a Atom
+		switch r.Intn(5) {
+		case 0:
+			b := make([]byte, 1+r.Intn(8))
+			r.Read(b)
+			if r.Intn(2) == 0 {
+				b = make([]byte, 1+r.Intn(8))
+			}
+			a = Atom{Kind: Const, Off: r.Intn(40), Bytes: b}
+		case 1:
+			a = Atom{Kind: Set, Off: r.Intn(40), Vals: []byte{byte(r.Intn(256)), 0}}
+		case 2:
+			b := make([]byte, 2+r.Intn(5))
+			r.Read(b)
+			a = Atom{Kind: Window, Lo: r.Intn(10), Hi: 10 + r.Intn(100), Bytes: b}
+		case 3:
+			a = Atom{Kind: LenRel, Off: 8, W: 2, C: 2}
+		default:
+			a = Atom{Kind: Const, Off: 20, Bytes: []byte("HTTP")}
+		}
+		rule := Rule{Atoms: []Atom{a}}
+		if k%4 == 0 {
+			rule.Atoms = append(rule.Atoms, Atom{Kind: Const, Off: 30 + r.Intn(10), Bytes: []byte{byte(r.Intn(256))}})
+		}
+		rep := m.Evaluate(rule)
+		if rep.IRobust > rep.IUnif+1e-9 || rep.IPos > rep.IUnif+1e-9 || rep.IBigram > rep.IUnif+1e-9 || rep.IEvent > rep.IUnif+1e-9 {
+			t.Fatalf("rule %d exceeds uniform: %+v", k, rep)
+		}
+		if again := m.Evaluate(rule); again.IRobust != rep.IRobust {
+			t.Fatalf("not deterministic: %+v vs %+v rule %+v", rep, again, rule)
+		}
+		reps = append(reps, rep)
+	}
+	// Adding rules only raises theta, never any rule's own bits (rule bits are set-independent).
+	if Theta(10, 1e-6) >= Theta(4096, 1e-6) {
+		t.Fatal("theta must grow with R")
+	}
+	if th := Theta(4096, 1e-6); math.Abs(th-32.9) > 0.1 {
+		t.Fatalf("theta %v", th)
+	}
+	_, _ = Admissible(reps, 1e-6)
+}
+
+func TestLengthRelationRejected(t *testing.T) {
+	// A length-prefixed negative class: nearly every message satisfies the relation.
+	m := NewModel(corpus(8, 3000, 80, func(i int, x []byte) {
+		n := 20 + i%60
+		_ = n
+		x[0], x[1] = 0, byte(len(x)-2)
+	}))
+	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: LenRel, Off: 0, W: 2, C: 2}}})
+	if r.IRobust > 2 || r.IUnif != 16 {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestStats(t *testing.T) {
+	if p := PoissonTail(0.05, 1); math.Abs(p-0.04877) > 1e-4 {
+		t.Fatal(p)
+	}
+	if PoissonTail(0.05, 40) > 1e-30 {
+		t.Fatal("tail")
+	}
+	if u := WilsonUpper(0, 3000, 0.05); u < 5e-4 || u > 1e-3 {
+		t.Fatal(u)
+	}
+}
+
+func TestPartitionDisjointAndStable(t *testing.T) {
+	s := 0
+	for i := 0; i < 2000; i++ {
+		id := "unit-" + itoa(i)
+		if InS(id) != InS(id) {
+			t.Fatal("unstable")
+		}
+		if InS(id) {
+			s++
+		}
+	}
+	if s < 900 || s > 1100 {
+		t.Fatalf("unbalanced %d", s)
+	}
+}

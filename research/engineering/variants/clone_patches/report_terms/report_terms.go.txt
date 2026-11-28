@@ -1,0 +1,37 @@
+package cnull
+
+import "math"
+
+// EvaluateWithFieldsReport is EvaluateWithFields with the displayed terms made consistent: IPos, IBigram and IEvent
+// include the field atoms' robust probabilities (each floored at the rule's uniform probability, as the gate does), and
+// Binding names the term that equals IRobust. IRobust, PCert and IUnif are exactly those of EvaluateWithFields
+// (TestReportTermsKeepGate); only the report changes. Additive file: the gate files are untouched.
+func (m *Model) EvaluateWithFieldsReport(r Rule, fields []Field) Report {
+	rep := m.EvaluateWithFields(r, fields)
+	if rep.Unsatisfiable || len(fields) == 0 {
+		return rep
+	}
+	base := m.Evaluate(r)
+	dc := Delta / float64(len(fields)+len(r.Atoms)+1)
+	f := 1.0
+	for _, fl := range fields {
+		p, _ := m.FieldP(fl, dc)
+		f *= p
+	}
+	pu := math.Pow(2, -rep.IUnif)
+	pp := math.Max(math.Pow(2, -base.IPos)*f, pu)
+	pb := math.Max(math.Pow(2, -base.IBigram)*f, pu)
+	pe := math.Max(math.Pow(2, -base.IEvent)*f, pu)
+	rep.IPos, rep.IBigram, rep.IEvent = bits_(pp), bits_(pb), bits_(pe)
+	switch rep.PCert {
+	case pp:
+		rep.Binding = "pos"
+	case pb:
+		rep.Binding = "bigram"
+	case pe:
+		rep.Binding = "event"
+	default:
+		rep.Binding = "event"
+	}
+	return rep
+}

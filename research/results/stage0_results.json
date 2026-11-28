@@ -1,0 +1,4354 @@
+{
+ "primary_T_strict": {
+  "set": "T_strict",
+  "n": 52,
+  "reach": {
+   "k": 40,
+   "frac": 0.769,
+   "ci95": [
+    0.632,
+    0.875
+   ]
+  },
+  "covered": {
+   "k": 17,
+   "frac": 0.327,
+   "ci95": [
+    0.203,
+    0.471
+   ]
+  },
+  "covered_literal_only": {
+   "k": 17,
+   "frac": 0.327,
+   "ci95": [
+    0.203,
+    0.471
+   ]
+  },
+  "covered_any_dir": {
+   "k": 19,
+   "frac": 0.365,
+   "ci95": [
+    0.236,
+    0.51
+   ]
+  },
+  "sufficient_n": 51,
+  "flow_weighted_covered": 0.041,
+  "multi_pcap_subset": {
+   "n": 11,
+   "covered": 3
+  }
+ },
+ "T_broad": {
+  "set": "T_broad",
+  "n": 110,
+  "reach": {
+   "k": 91,
+   "frac": 0.827,
+   "ci95": [
+    0.743,
+    0.893
+   ]
+  },
+  "covered": {
+   "k": 40,
+   "frac": 0.364,
+   "ci95": [
+    0.274,
+    0.461
+   ]
+  },
+  "covered_literal_only": {
+   "k": 34,
+   "frac": 0.309,
+   "ci95": [
+    0.224,
+    0.404
+   ]
+  },
+  "covered_any_dir": {
+   "k": 46,
+   "frac": 0.418,
+   "ci95": [
+    0.325,
+    0.516
+   ]
+  },
+  "sufficient_n": 108,
+  "flow_weighted_covered": 0.204,
+  "multi_pcap_subset": {
+   "n": 22,
+   "covered": 7
+  }
+ },
+ "protocols": [
+  {
+   "label": "ANSI_C1222",
+   "class": "STRICT",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 1,
+    "tcp-text": 2
+   }
+  },
+  {
+   "label": "ATG",
+   "class": "STRICT",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-unknown": 3
+   }
+  },
+  {
+   "label": "AVAST",
+   "class": "BROAD",
+   "flows": 10,
+   "pcaps": 1,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 8,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 20
+   }
+  },
+  {
+   "label": "AVASTSecureDNS",
+   "class": "BROAD",
+   "flows": 39,
+   "pcaps": 1,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 77,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-validated": 75,
+    "udp-unknown": 2
+   }
+  },
+  {
+   "label": "Activision",
+   "class": "BROAD",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 8,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 4,
+    "literal80": false,
+    "literal100": false,
+    "length": true,
+    "best_frac": 0.25
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 4,
+    "literal80": false,
+    "literal100": false,
+    "length": true,
+    "best_frac": 0.25
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": false,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 8
+   }
+  },
+  {
+   "label": "Armagetron",
+   "class": "BROAD",
+   "flows": 50,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 55,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 6,
+    "literal80": true,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.833
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 44,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "s2c",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 94,
+    "udp-malformed": 5
+   }
+  },
+  {
+   "label": "BFCP",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 6,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.333
+   },
+   "primary_dir": "s2c",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-malformed": 1,
+    "udp-unknown": 3,
+    "tcp-unknown": 2
+   }
+  },
+  {
+   "label": "BITCOIN",
+   "class": "STRICT",
+   "flows": 6,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 12,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 6,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 6,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-unknown": 12
+   }
+  },
+  {
+   "label": "BJNP",
+   "class": "STRICT",
+   "flows": 10,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 10,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 10,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 10
+   }
+  },
+  {
+   "label": "Blizzard",
+   "class": "BROAD",
+   "flows": 8,
+   "pcaps": 1,
+   "flow_reach_frac": 0.625,
+   "reach": true,
+   "distinct_payloads": 15,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 5,
+    "literal80": true,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.8
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 4,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": false,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-text": 6,
+    "tcp-unknown": 1,
+    "tcp-named": 1,
+    "udp-unknown": 8
+   }
+  },
+  {
+   "label": "CAPWAP",
+   "class": "STRICT",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 6,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.333
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": true,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 5,
+    "udp-malformed": 1
+   }
+  },
+  {
+   "label": "CiscoSkinny",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 2,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 6,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 3,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "s2c",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-named": 2,
+    "tcp-unknown": 4
+   }
+  },
+  {
+   "label": "CoD_Mobile",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 4
+   }
+  },
+  {
+   "label": "Controller_Area_Network",
+   "class": "STRICT",
+   "flows": 8,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 1,
+   "sufficient": false,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 8
+   }
+  },
+  {
+   "label": "Crossfire",
+   "class": "BROAD",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 6,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.667
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.333
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-unknown": 2,
+    "udp-unknown": 4
+   }
+  },
+  {
+   "label": "CryNetwork",
+   "class": "BROAD",
+   "flows": 16,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 28,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 9,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.556
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 16,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.75
+   },
+   "primary_dir": "s2c",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-malformed": 7,
+    "udp-unknown": 25
+   }
+  },
+  {
+   "label": "DICOM",
+   "class": "STRICT",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-named": 2,
+    "tcp-unknown": 2
+   }
+  },
+  {
+   "label": "DLEP",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 2,
+    "tcp-unknown": 1,
+    "tcp-named": 1
+   }
+  },
+  {
+   "label": "DNScrypt",
+   "class": "STRICT",
+   "flows": 236,
+   "pcaps": 3,
+   "flow_reach_frac": 0.064,
+   "reach": false,
+   "distinct_payloads": 367,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 11,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.636
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 15,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "s2c",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-validated": 337,
+    "udp-unknown": 26,
+    "udp-malformed": 4
+   }
+  },
+  {
+   "label": "Discord",
+   "class": "BROAD",
+   "flows": 36,
+   "pcaps": 3,
+   "flow_reach_frac": 0.222,
+   "reach": false,
+   "distinct_payloads": 62,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 6,
+    "literal80": false,
+    "literal100": false,
+    "length": true,
+    "best_frac": 0.167
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 6,
+    "literal80": false,
+    "literal100": false,
+    "length": true,
+    "best_frac": 0.167
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 16,
+    "udp-malformed": 56
+   }
+  },
+  {
+   "label": "Dofus",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "s2c",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-text": 2,
+    "tcp-unknown": 2
+   }
+  },
+  {
+   "label": "Dropbox",
+   "class": "BROAD",
+   "flows": 29,
+   "pcaps": 14,
+   "flow_reach_frac": 0.724,
+   "reach": true,
+   "distinct_payloads": 20,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 12,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 21,
+    "udp-validated": 16
+   }
+  },
+  {
+   "label": "EAQ",
+   "class": "BROAD",
+   "flows": 29,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 37,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 29,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 8,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 37
+   }
+  },
+  {
+   "label": "ETHEREUM",
+   "class": "STRICT",
+   "flows": 71,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 127,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 66,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.121
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 61,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.115
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 30,
+    "tcp-unknown": 102
+   }
+  },
+  {
+   "label": "Elasticsearch",
+   "class": "STRICT",
+   "flows": 7,
+   "pcaps": 1,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 9,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 9
+   }
+  },
+  {
+   "label": "EpicGames",
+   "class": "BROAD",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 8,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 4,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 4,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 8
+   }
+  },
+  {
+   "label": "FIX",
+   "class": "STRICT",
+   "flows": 14,
+   "pcaps": 2,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 23,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 28
+   }
+  },
+  {
+   "label": "FreeFire",
+   "class": "BROAD",
+   "flows": 3,
+   "pcaps": 2,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 6,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.667
+   },
+   "primary_dir": "s2c",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 2,
+    "tcp-unknown": 2,
+    "udp-unknown": 2
+   }
+  },
+  {
+   "label": "GLBP",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.667
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 4
+   }
+  },
+  {
+   "label": "GaijinEntertainment",
+   "class": "BROAD",
+   "flows": 3,
+   "pcaps": 2,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.667
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 4
+   }
+  },
+  {
+   "label": "GearUP_Booster",
+   "class": "BROAD",
+   "flows": 187,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 182,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 181,
+    "literal80": false,
+    "literal100": false,
+    "length": true,
+    "best_frac": 0.006
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 158,
+    "literal80": false,
+    "literal100": false,
+    "length": true,
+    "best_frac": 0.006
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": false,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 349,
+    "tcp-unknown": 2
+   }
+  },
+  {
+   "label": "GenshinImpact",
+   "class": "BROAD",
+   "flows": 6,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 11,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 5,
+    "literal80": true,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.8
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 6,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "primary_dir": "s2c",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": true,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 6,
+    "tcp-unknown": 6
+   }
+  },
+  {
+   "label": "Gnutella",
+   "class": "STRICT",
+   "flows": 631,
+   "pcaps": 1,
+   "flow_reach_frac": 0.897,
+   "reach": true,
+   "distinct_payloads": 783,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 565,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.52
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 106,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.311
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 97,
+    "udp-unknown": 671,
+    "udp-malformed": 16
+   }
+  },
+  {
+   "label": "H323",
+   "class": "STRICT",
+   "flows": 6,
+   "pcaps": 1,
+   "flow_reach_frac": 0.333,
+   "reach": false,
+   "distinct_payloads": 12,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": true,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-named": 8,
+    "udp-unknown": 4
+   }
+  },
+  {
+   "label": "HAProxy",
+   "class": "STRICT",
+   "flows": 2,
+   "pcaps": 2,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 2,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 1,
+    "tcp-unknown": 1
+   }
+  },
+  {
+   "label": "HART-IP",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 0.667,
+   "reach": true,
+   "distinct_payloads": 5,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 3,
+    "tcp-named": 2
+   }
+  },
+  {
+   "label": "HL7",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 6,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 3,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-unknown": 6
+   }
+  },
+  {
+   "label": "HP_VIRTGRP",
+   "class": "STRICT",
+   "flows": 9,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 18,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 9,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.111
+   },
+   "primary_dir": "s2c",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-named": 9,
+    "tcp-unknown": 9
+   }
+  },
+  {
+   "label": "HSRP",
+   "class": "STRICT",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 2,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 2
+   }
+  },
+  {
+   "label": "Hamachi",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-named": 1,
+    "udp-unknown": 2
+   }
+  },
+  {
+   "label": "Heroes_of_the_Storm",
+   "class": "BROAD",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.667
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 4
+   }
+  },
+  {
+   "label": "HiSLIP",
+   "class": "STRICT",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 8,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 8
+   }
+  },
+  {
+   "label": "IEC62056",
+   "class": "STRICT",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 2,
+    "udp-unknown": 1
+   }
+  },
+  {
+   "label": "IEEE-C37118",
+   "class": "STRICT",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": true,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-unknown": 2,
+    "udp-unknown": 2
+   }
+  },
+  {
+   "label": "IMO",
+   "class": "BROAD",
+   "flows": 3,
+   "pcaps": 2,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 6,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.333
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.333
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 6
+   }
+  },
+  {
+   "label": "Iris",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-unknown": 4
+   }
+  },
+  {
+   "label": "KNXnet_IP",
+   "class": "STRICT",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 2,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 1,
+    "tcp-unknown": 1
+   }
+  },
+  {
+   "label": "KakaoTalk_Voice",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": true,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": false,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 4
+   }
+  },
+  {
+   "label": "LDP",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 0.333,
+   "reach": false,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-malformed": 2,
+    "tcp-unknown": 2
+   }
+  },
+  {
+   "label": "LISP",
+   "class": "STRICT",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 8,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 2,
+    "udp-malformed": 2,
+    "tcp-named": 4
+   }
+  },
+  {
+   "label": "LagoFast",
+   "class": "BROAD",
+   "flows": 17,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 18,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 14,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.143
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 4,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.25
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 22
+   }
+  },
+  {
+   "label": "LineCall",
+   "class": "BROAD",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 6,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.333
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 3,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": true,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 6
+   }
+  },
+  {
+   "label": "LoLWildRift",
+   "class": "BROAD",
+   "flows": 5,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 8,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": true,
+    "best_frac": 0.333
+   },
+   "primary_dir": "s2c",
+   "literal80": false,
+   "literal100": false,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": false,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-malformed": 3,
+    "udp-unknown": 5
+   }
+  },
+  {
+   "label": "Lustre",
+   "class": "STRICT",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-unknown": 1,
+    "tcp-text": 1,
+    "tcp-named": 2
+   }
+  },
+  {
+   "label": "MELSEC",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 0.667,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 1,
+    "tcp-unknown": 1,
+    "udp-validated": 1,
+    "udp-unknown": 1
+   }
+  },
+  {
+   "label": "MGCP",
+   "class": "STRICT",
+   "flows": 5,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 5,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 7
+   }
+  },
+  {
+   "label": "Meshtastic",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 2,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-unknown": 2
+   }
+  },
+  {
+   "label": "Mikrotik",
+   "class": "STRICT",
+   "flows": 4,
+   "pcaps": 2,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 2,
+    "udp-malformed": 2
+   }
+  },
+  {
+   "label": "Monero",
+   "class": "STRICT",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 5,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 4,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "primary_dir": "s2c",
+   "literal80": true,
+   "literal100": true,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-unknown": 8
+   }
+  },
+  {
+   "label": "Mudfish",
+   "class": "BROAD",
+   "flows": 11,
+   "pcaps": 1,
+   "flow_reach_frac": 0.909,
+   "reach": true,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 2,
+    "udp-unknown": 20
+   }
+  },
+  {
+   "label": "Mumble",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": true,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": false,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 2,
+    "udp-malformed": 2
+   }
+  },
+  {
+   "label": "Munin",
+   "class": "STRICT",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 8,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 8
+   }
+  },
+  {
+   "label": "NAT-PMP",
+   "class": "STRICT",
+   "flows": 8,
+   "pcaps": 2,
+   "flow_reach_frac": 0.75,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 7,
+    "udp-malformed": 2
+   }
+  },
+  {
+   "label": "NestLogSink",
+   "class": "BROAD",
+   "flows": 12,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 24,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 4,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 12,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "s2c",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-unknown": 16,
+    "tcp-named": 8
+   }
+  },
+  {
+   "label": "NetEaseGames",
+   "class": "BROAD",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 6,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.333
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.333
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 6
+   }
+  },
+  {
+   "label": "Nexon",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "primary_dir": "s2c",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-unknown": 3,
+    "tcp-named": 1
+   }
+  },
+  {
+   "label": "Nintendo",
+   "class": "BROAD",
+   "flows": 7,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 13,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 7,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.571
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 6,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 13
+   }
+  },
+  {
+   "label": "NoMachine",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 2,
+    "udp-unknown": 2
+   }
+  },
+  {
+   "label": "OICQ",
+   "class": "BROAD",
+   "flows": 29,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 29,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 29,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 29
+   }
+  },
+  {
+   "label": "Ookla",
+   "class": "BROAD",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 6,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 4,
+    "tcp-named": 2
+   }
+  },
+  {
+   "label": "Paltalk",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 2,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-named": 1,
+    "tcp-unknown": 1
+   }
+  },
+  {
+   "label": "PathofExile",
+   "class": "BROAD",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 4,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.25
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-unknown": 4
+   }
+  },
+  {
+   "label": "RMCP",
+   "class": "STRICT",
+   "flows": 6,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 2,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 6
+   }
+  },
+  {
+   "label": "RSH",
+   "class": "STRICT",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "s2c",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-text": 2,
+    "tcp-unknown": 2
+   }
+  },
+  {
+   "label": "RX",
+   "class": "STRICT",
+   "flows": 5,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 10,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 5,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 5,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 10
+   }
+  },
+  {
+   "label": "Radmin",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-wait": 1,
+    "tcp-unknown": 3
+   }
+  },
+  {
+   "label": "RakNet",
+   "class": "BROAD",
+   "flows": 13,
+   "pcaps": 2,
+   "flow_reach_frac": 0.923,
+   "reach": true,
+   "distinct_payloads": 17,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 10,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.6
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 6,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.667
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 18,
+    "udp-malformed": 1
+   }
+  },
+  {
+   "label": "RiotGames",
+   "class": "BROAD",
+   "flows": 7,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 14,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 7,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.714
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 6,
+    "literal80": true,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.833
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": true,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 13,
+    "udp-malformed": 1
+   }
+  },
+  {
+   "label": "RipeAtlas",
+   "class": "STRICT",
+   "flows": 7,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 5,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 5,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 7
+   }
+  },
+  {
+   "label": "Roughtime",
+   "class": "BROAD",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 4
+   }
+  },
+  {
+   "label": "SD-RTN",
+   "class": "BROAD",
+   "flows": 26,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 49,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 26,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 22,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 48,
+    "udp-budget_exhausted": 1
+   }
+  },
+  {
+   "label": "SOMEIP",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 2,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.667
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 4
+   }
+  },
+  {
+   "label": "Service_Location_Protocol",
+   "class": "STRICT",
+   "flows": 622,
+   "pcaps": 2,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 13,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 13,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.462
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 622
+   }
+  },
+  {
+   "label": "Softether",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 5,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.667
+   },
+   "primary_dir": "s2c",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 6
+   }
+  },
+  {
+   "label": "Source_Engine",
+   "class": "BROAD",
+   "flows": 17,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 1,
+   "sufficient": false,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 17
+   }
+  },
+  {
+   "label": "Spotify",
+   "class": "BROAD",
+   "flows": 16,
+   "pcaps": 11,
+   "flow_reach_frac": 0.875,
+   "reach": true,
+   "distinct_payloads": 16,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 11,
+    "literal80": true,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.909
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": false,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 13,
+    "tcp-text": 4,
+    "tcp-unknown": 2
+   }
+  },
+  {
+   "label": "Syncthing",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 2,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 2
+   }
+  },
+  {
+   "label": "TES_Online",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 2,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-named": 2
+   }
+  },
+  {
+   "label": "TINC",
+   "class": "STRICT",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 8,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 4,
+    "udp-unknown": 4
+   }
+  },
+  {
+   "label": "TRDP",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 5,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-unknown": 2,
+    "udp-unknown": 3
+   }
+  },
+  {
+   "label": "TeamSpeak",
+   "class": "BROAD",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.5
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 3
+   }
+  },
+  {
+   "label": "TeamViewer",
+   "class": "BROAD",
+   "flows": 3,
+   "pcaps": 2,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 4,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 2,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "tcp-unknown": 4,
+    "udp-unknown": 2
+   }
+  },
+  {
+   "label": "Telegram",
+   "class": "BROAD",
+   "flows": 13,
+   "pcaps": 2,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 26,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 13,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 13,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 26
+   }
+  },
+  {
+   "label": "TencentGames",
+   "class": "BROAD",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 7,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 5,
+    "tcp-unknown": 2
+   }
+  },
+  {
+   "label": "Teredo",
+   "class": "STRICT",
+   "flows": 5,
+   "pcaps": 1,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 10,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-malformed": 10
+   }
+  },
+  {
+   "label": "Threema",
+   "class": "BROAD",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 8,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.667
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 3,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.333
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-named": 1,
+    "tcp-unknown": 6,
+    "tcp-text": 1
+   }
+  },
+  {
+   "label": "Thrift",
+   "class": "STRICT",
+   "flows": 2,
+   "pcaps": 1,
+   "flow_reach_frac": 0.5,
+   "reach": true,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-named": 2,
+    "udp-unknown": 1
+   }
+  },
+  {
+   "label": "TocaBoca",
+   "class": "BROAD",
+   "flows": 17,
+   "pcaps": 1,
+   "flow_reach_frac": 0.941,
+   "reach": true,
+   "distinct_payloads": 21,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 16,
+    "literal80": true,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.875
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 4,
+    "literal80": true,
+    "literal100": true,
+    "length": true,
+    "best_frac": 1.0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": false,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 20,
+    "udp-malformed": 1
+   }
+  },
+  {
+   "label": "TriStation",
+   "class": "STRICT",
+   "flows": 11,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 12,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 11,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.455
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 1,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 12
+   }
+  },
+  {
+   "label": "UBNTAC2",
+   "class": "BROAD",
+   "flows": 12,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 12,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 12,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.75
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-unknown": 12
+   }
+  },
+  {
+   "label": "UFTP",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 1,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-malformed": 3
+   }
+  },
+  {
+   "label": "Usenet",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 2,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 5,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 6
+   }
+  },
+  {
+   "label": "Viber",
+   "class": "BROAD",
+   "flows": 7,
+   "pcaps": 1,
+   "flow_reach_frac": 0.857,
+   "reach": true,
+   "distinct_payloads": 13,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 5,
+    "literal80": true,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.8
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 5,
+    "literal80": true,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.8
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": false,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 8,
+    "tcp-text": 2,
+    "tcp-unknown": 2,
+    "tcp-named": 1
+   }
+  },
+  {
+   "label": "WSD",
+   "class": "STRICT",
+   "flows": 3,
+   "pcaps": 2,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 3,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-malformed": 3
+   }
+  },
+  {
+   "label": "WhatsApp",
+   "class": "BROAD",
+   "flows": 95,
+   "pcaps": 6,
+   "flow_reach_frac": 0.095,
+   "reach": false,
+   "distinct_payloads": 104,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 9,
+    "literal80": true,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.889
+   },
+   "primary_dir": "s2c",
+   "literal80": true,
+   "literal100": false,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 95,
+    "tcp-unknown": 9
+   }
+  },
+  {
+   "label": "ZUG",
+   "class": "BROAD",
+   "flows": 6,
+   "pcaps": 1,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 5,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 5,
+    "literal80": false,
+    "literal100": false,
+    "length": true,
+    "best_frac": 0.2
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": true,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": false,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 6
+   }
+  },
+  {
+   "label": "Zabbix",
+   "class": "STRICT",
+   "flows": 24,
+   "pcaps": 1,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 41,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "tcp-text": 45
+   }
+  },
+  {
+   "label": "Zoom",
+   "class": "BROAD",
+   "flows": 10,
+   "pcaps": 3,
+   "flow_reach_frac": 1.0,
+   "reach": true,
+   "distinct_payloads": 17,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 10,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.6
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 7,
+    "literal80": true,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0.857
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": true,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 17
+   }
+  },
+  {
+   "label": "collectd",
+   "class": "STRICT",
+   "flows": 7,
+   "pcaps": 2,
+   "flow_reach_frac": 0.714,
+   "reach": true,
+   "distinct_payloads": 7,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 5,
+    "literal80": true,
+    "literal100": true,
+    "length": false,
+    "best_frac": 1.0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": true,
+   "literal100": true,
+   "length": false,
+   "expr": true,
+   "expr_any_dir": true,
+   "covered": true,
+   "covered_literal_only": true,
+   "covered_any_dir": true,
+   "strata": {
+    "udp-unknown": 5,
+    "udp-malformed": 2
+   }
+  },
+  {
+   "label": "i3D",
+   "class": "BROAD",
+   "flows": 4,
+   "pcaps": 1,
+   "flow_reach_frac": 0.0,
+   "reach": false,
+   "distinct_payloads": 8,
+   "sufficient": true,
+   "res_c2s": {
+    "dir": "c2s",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "res_s2c": {
+    "dir": "s2c",
+    "reaching_distinct": 0,
+    "literal80": false,
+    "literal100": false,
+    "length": false,
+    "best_frac": 0
+   },
+   "primary_dir": "c2s",
+   "literal80": false,
+   "literal100": false,
+   "length": false,
+   "expr": false,
+   "expr_any_dir": false,
+   "covered": false,
+   "covered_literal_only": false,
+   "covered_any_dir": false,
+   "strata": {
+    "udp-malformed": 8
+   }
+  }
+ ],
+ "strata_messages_T_strict": {
+  "udp-unknown": 1472,
+  "udp-malformed": 48,
+  "tcp-unknown": 161,
+  "tcp-text": 214,
+  "tcp-named": 32,
+  "udp-validated": 338
+ },
+ "sanity_impl": {
+  "identified": 4769,
+  "impl_msgs": 6100,
+  "impl_reach_any": 673
+ }
+}

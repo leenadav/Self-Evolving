@@ -1,0 +1,180 @@
+// Package exp is the experimental shadow channel (research clone only).
+// It never influences authoritative verdicts: it has its own meter, its own
+// caps and its own verdict type. A nil *Tap is the "flag off" state.
+package exp
+
+import (
+	"os"
+	"sync"
+)
+
+// Verdict kinds. Abstain is the default; a match needs evidence.
+type Kind uint8
+
+const (
+	Abstain Kind = iota
+	Match
+	NoMatch
+)
+
+// Abstain reasons.
+const (
+	ReasonNone      = ""
+	ReasonShort     = "short-window"       // fewer than needed bytes captured
+	ReasonMeter     = "expmeter-exhausted" // shadow budget ran out
+	ReasonTruncated = "window-truncated"   // decision needs bytes beyond W
+	ReasonNoRules   = "no-rules"
+)
+
+// ExpVerdict is the experimental verdict. It is never merged into engine output.
+type ExpVerdict struct {
+	Kind           Kind
+	Protocol       string
+	Reason         string
+	DecisionOffset int     // highest byte offset the decision depended on (Kleene), -1 if none
+	BitsRobust     float64 // required on Match
+	Theta          float64 // required on Match
+	WorkUnits      int64
+}
+
+// Meter is the shadow resource meter, independent of parsing.Credit and
+// signatures.Work. All limits are in bytes or abstract work units, never time.
+type Meter struct {
+	mu           sync.Mutex
+	FlowBytesCap int
+	EngineBytes  int64
+	EngineCap    int64
+	WorkCap      int64
+	work         int64
+	Exhausted    bool
+	PeakEngine   int64
+	RetainedHist []int // per-flow retained bytes at terminal (distribution source)
+}
+
+func NewMeter(flowCap int, engineCap, workCap int64) *Meter {
+	return &Meter{FlowBytesCap: flowCap, EngineCap: engineCap, WorkCap: workCap}
+}
+
+// Reserve asks for n bytes for a flow already holding have bytes. It returns
+// how many bytes were granted (0..n); a partial grant marks truncation.
+func (m *Meter) Reserve(have, n int) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	g := n
+	if room := m.FlowBytesCap - have; g > room {
+		g = room
+	}
+	if g < 0 {
+		g = 0
+	}
+	if rem := m.EngineCap - m.EngineBytes; int64(g) > rem {
+		g = int(rem)
+		if g < 0 {
+			g = 0
+		}
+	}
+	if g < n {
+		m.Exhausted = true
+	}
+	m.EngineBytes += int64(g)
+	if m.EngineBytes > m.PeakEngine {
+		m.PeakEngine = m.EngineBytes
+	}
+	return g
+}
+
+func (m *Meter) Release(n int, retained int) {
+	m.mu.Lock()
+	m.EngineBytes -= int64(n)
+	m.RetainedHist = append(m.RetainedHist, retained)
+	m.mu.Unlock()
+}
+
+// Spend charges work units; false means the budget is exhausted (abstain).
+func (m *Meter) Spend(u int64) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.work+u > m.WorkCap {
+		m.Exhausted = true
+		return false
+	}
+	m.work += u
+	return true
+}
+
+// Evaluator decides a verdict from the captured window.
+type Evaluator func(window []byte, truncated bool, m *Meter) ExpVerdict
+
+// Tap captures the first W bytes of one message direction live during Feed.
+type Tap struct {
+	W         int
+	m         *Meter
+	ev        Evaluator
+	buf       []byte
+	truncated bool
+	done      bool
+}
+
+// Factory builds a tap per flow direction; nil means flag off.
+type Factory func() *Tap
+
+var global Factory
+
+// SetGlobal installs the process-wide factory (tests, env var).
+func SetGlobal(f Factory) { global = f }
+
+// New returns a tap from the global factory, or nil (flag off).
+func New() *Tap {
+	if global == nil {
+		return nil
+	}
+	return global()
+}
+
+// EnvEnabled reports whether PD_EXP_TAP=1, used to run the full suite with the tap on.
+func EnvEnabled() bool { return os.Getenv("PD_EXP_TAP") == "1" }
+
+func NewTap(w int, m *Meter, ev Evaluator) *Tap { return &Tap{W: w, m: m, ev: ev} }
+
+// Feed copies bytes live. Safe on a nil receiver (flag off).
+func (t *Tap) Feed(p []byte) {
+	if t == nil || t.done || len(p) == 0 {
+		return
+	}
+	want := t.W - len(t.buf)
+	if want <= 0 {
+		t.truncated = true
+		return
+	}
+	n := len(p)
+	if n > want {
+		n = want
+		t.truncated = true
+	}
+	g := t.m.Reserve(len(t.buf), n)
+	if g < n {
+		t.truncated = true
+	}
+	t.buf = append(t.buf, p[:g]...)
+}
+
+// Done reports whether the tap already evaluated (false on nil).
+func (t *Tap) Done() bool { return t != nil && t.done }
+
+// Finish evaluates once and frees the buffer. Safe on nil.
+func (t *Tap) Finish() ExpVerdict {
+	if t == nil || t.done {
+		return ExpVerdict{Kind: Abstain, Reason: ReasonNone, DecisionOffset: -1}
+	}
+	t.done = true
+	held := len(t.buf)
+	var v ExpVerdict
+	if t.m.Exhausted && held == 0 {
+		v = ExpVerdict{Kind: Abstain, Reason: ReasonMeter, DecisionOffset: -1}
+	} else {
+		v = t.ev(t.buf, t.truncated, t.m)
+	}
+	t.buf = nil
+	t.m.Release(held, held)
+	return v
+}

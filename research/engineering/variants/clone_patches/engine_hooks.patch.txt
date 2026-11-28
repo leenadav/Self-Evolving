@@ -1,0 +1,179 @@
+diff --git a/go/internal/engine/datagram.go b/go/internal/engine/datagram.go
+index 8c0a9d0..2684739 100644
+--- a/go/internal/engine/datagram.go
++++ b/go/internal/engine/datagram.go
+@@ -3,6 +3,7 @@ package engine
+ import (
+ 	"bytes"
+ 	"encoding/binary"
++	"github.com/leenadav/protocol-detector/go/internal/exp"
+ 
+ 	"github.com/leenadav/protocol-detector/go/internal/contracts"
+ 	"github.com/leenadav/protocol-detector/go/internal/errs"
+@@ -24,6 +25,8 @@ type Datagram struct {
+ 	sigs    *signatures.Set
+ 	// Assembler is the optional bounded cross-datagram QUIC CRYPTO store owned by the host (nil: none).
+ 	Assembler *quicx.Assembler
++	// ExpVerdict is the experimental shadow verdict of the last datagram (research clone; never authoritative).
++	ExpVerdict exp.ExpVerdict
+ }
+ 
+ // NewDatagram validates the options like New.
+@@ -274,6 +277,10 @@ func (d *Datagram) Inspect(data []byte, hint string) (contracts.Observation, err
+ // InspectFlow ports DatagramInspector.inspect with scope and now: scope names the datagram's flow for the QUIC
+ // CRYPTO store (the host passes its flow identity, hence direction); now drives the store's idle expiry.
+ func (d *Datagram) InspectFlow(data []byte, hint, scope string, now *float64) (contracts.Observation, error) {
++	if t := exp.New(); t != nil { // flag off: nil, no allocation
++		t.Feed(data)
++		d.ExpVerdict = t.Finish()
++	}
+ 	base := contracts.Initial("udp")
+ 	base.Scope = "datagram"
+ 	if hint != "" && !DatagramHints[hint] {
+diff --git a/go/internal/engine/exp_tap_main_test.go b/go/internal/engine/exp_tap_main_test.go
+new file mode 100644
+index 0000000..c602811
+--- /dev/null
++++ b/go/internal/engine/exp_tap_main_test.go
+@@ -0,0 +1,28 @@
++package engine
++
++import (
++	"fmt"
++	"os"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++)
++
++// With PD_EXP_TAP=1 the whole package suite runs with the shadow tap on; the tap must never
++// change an authoritative result, so every existing assertion is the regression check.
++func TestMain(m *testing.M) {
++	var meter *exp.Meter
++	if exp.EnvEnabled() {
++		meter = exp.NewMeter(64, 1<<30, 1<<40)
++		exp.SetGlobal(func() *exp.Tap {
++			return exp.NewTap(64, meter, func(w []byte, tr bool, _ *exp.Meter) exp.ExpVerdict {
++				return exp.ExpVerdict{Kind: exp.Abstain, Reason: exp.ReasonNoRules, DecisionOffset: -1}
++			})
++		})
++	}
++	code := m.Run()
++	if meter != nil {
++		fmt.Fprintf(os.Stderr, "exp tap on: peak shadow bytes %d, unreleased at exit %d, flows released %d\n", meter.PeakEngine, meter.EngineBytes, len(meter.RetainedHist))
++	}
++	os.Exit(code)
++}
+diff --git a/go/internal/engine/inspector.go b/go/internal/engine/inspector.go
+index 68d17da..f59b925 100644
+--- a/go/internal/engine/inspector.go
++++ b/go/internal/engine/inspector.go
+@@ -3,6 +3,7 @@ package engine
+ import (
+ 	"github.com/leenadav/protocol-detector/go/internal/contracts"
+ 	"github.com/leenadav/protocol-detector/go/internal/errs"
++	"github.com/leenadav/protocol-detector/go/internal/exp"
+ 	"github.com/leenadav/protocol-detector/go/internal/parsing"
+ 	"github.com/leenadav/protocol-detector/go/internal/protocols/dnsx"
+ 	"github.com/leenadav/protocol-detector/go/internal/protocols/framed"
+@@ -296,6 +297,10 @@ type Inspector struct {
+ 	// credit is the flow allowance the dispatch prefix and every credited parser's retained buffers grow from
+ 	// (integration work item #14); nil when the caller sets none, which leaves growth unlimited.
+ 	credit *parsing.Credit
++	// Tap is the experimental shadow tap (research clone); nil when the flag is off. ExpVerdict is its separate,
++	// never-authoritative verdict, set once when the inspection finishes.
++	Tap        *exp.Tap
++	ExpVerdict exp.ExpVerdict
+ }
+ 
+ // SetCredit makes this inspector's retained buffers grow from c: the dispatch prefix, the buffers of every
+@@ -407,6 +412,7 @@ func (in *Inspector) continueFeed(chunk []byte) []contracts.Event {
+ 	if err != nil {
+ 		if np, ok := err.(*parsing.NotPorted); ok {
+ 			in.NotPorted, in.terminal = np, true
++			in.expFinish()
+ 			return nil
+ 		}
+ 		in.Metrics.BytesInspected += len(chunk)
+@@ -453,7 +459,7 @@ func New(cfg contracts.Config, hint string) (*Inspector, error) {
+ 	if hint != "" && !ported[hint] {
+ 		return nil, &parsing.NotPorted{What: "hint " + hint}
+ 	}
+-	in := &Inspector{cfg: cfg, hint: hint, hintSource: "caller", source: "wire", Observation: contracts.Initial("tcp"), shiftSource: "wire"}
++	in := &Inspector{cfg: cfg, hint: hint, hintSource: "caller", source: "wire", Observation: contracts.Initial("tcp"), shiftSource: "wire", Tap: exp.New()}
+ 	if cfg.Heuristics {
+ 		in.unknownLimit = cfg.HeuristicBytes
+ 	}
+@@ -506,6 +512,7 @@ func (in *Inspector) publish(obs contracts.Observation, kind contracts.Kind) []c
+ 
+ func (in *Inspector) finish(obs contracts.Observation, kind contracts.Kind) []contracts.Event {
+ 	in.terminal = true
++	in.expFinish()
+ 	in.continuing = false
+ 	if fr, ok := in.parser.(familyResolver); ok && in.parser != nil {
+ 		in.resolved = fr.ResolvedFamily()
+@@ -605,6 +612,7 @@ func (in *Inspector) failed(err error) ([]contracts.Event, bool) {
+ 	case *parsing.NotPorted:
+ 		in.NotPorted = e
+ 		in.terminal = true
++		in.expFinish()
+ 		return nil, true
+ 	case *parsing.Error:
+ 		switch e.Kind {
+@@ -637,6 +645,9 @@ func joinComma(parts []string) string {
+ // Feed ports Inspector.feed (the unknown-payload buffer serves heuristics; signatures are not ported).
+ func (in *Inspector) Feed(data []byte) []contracts.Event {
+ 	in.Metrics.BytesReceived += len(data)
++	if !in.terminal {
++		in.Tap.Feed(data) // live capture of the first W bytes; nil tap is a no-op
++	}
+ 	if in.terminal || len(data) == 0 {
+ 		return nil
+ 	}
+@@ -778,9 +789,11 @@ func (in *Inspector) beginShift(shift *parsing.Shift, rest []byte) []contracts.E
+ 	if err != nil {
+ 		if np, ok := err.(*parsing.NotPorted); ok {
+ 			in.NotPorted, in.terminal = np, true
++			in.expFinish()
+ 			return events
+ 		}
+ 		in.NotPorted, in.terminal = &parsing.NotPorted{What: "shift to " + shift.Expected}, true
++		in.expFinish()
+ 		return events
+ 	}
+ 	next.source, next.shiftSource = in.source, in.source // a shifted phase keeps the byte provenance (wire or decrypted)
+@@ -805,6 +818,7 @@ func (in *Inspector) forward(data []byte) []contracts.Event {
+ 	in.Metrics.ParserCalls += inner.Metrics.ParserCalls - callsBefore
+ 	if inner.NotPorted != nil {
+ 		in.NotPorted, in.terminal = inner.NotPorted, true
++		in.expFinish()
+ 		return nil
+ 	}
+ 	if len(events) > 0 || inner.terminal {
+@@ -866,6 +880,7 @@ func (in *Inspector) Invalidate(reason string) []contracts.Event {
+ 	in.next, in.carrier, in.parser, in.Announcement = nil, nil, nil, nil
+ 	in.inner, in.outer = nil, nil
+ 	in.terminal = true
++	in.expFinish()
+ 	in.prefix = in.prefix[:0]
+ 	return in.publish(in.observation(contracts.Invalidated, reason), contracts.Retracted)
+ }
+@@ -884,6 +899,7 @@ func (in *Inspector) End(reason string) []contracts.Event {
+ 		events := in.next.End(reason)
+ 		if in.next.NotPorted != nil {
+ 			in.NotPorted, in.terminal = in.next.NotPorted, true
++			in.expFinish()
+ 			return nil
+ 		}
+ 		if len(events) > 0 || in.next.terminal {
+@@ -1127,3 +1143,10 @@ func (in *Inspector) DecryptedMetrics() *contracts.Metrics {
+ 	}
+ 	return &in.inner.Metrics
+ }
++
++// expFinish evaluates the shadow tap once and frees its window; a nil tap (flag off) does nothing.
++func (in *Inspector) expFinish() {
++	if in.Tap != nil && !in.Tap.Done() {
++		in.ExpVerdict = in.Tap.Finish()
++	}
++}

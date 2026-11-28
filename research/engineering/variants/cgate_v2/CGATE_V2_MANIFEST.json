@@ -1,0 +1,26 @@
+{
+ "frozen_by": "Sonnet 3 (Experimental Engineer)",
+ "gate": "cgate-v2",
+ "spec": "C_GATE_NULL_SPEC.md on main (v2-A..v2-E) + v2-F (D-026) + D-025",
+ "pinned_base": "352b00cce317ec513494ce4ce0e93fc25643ba63",
+ "clone_branch": "cgate-v2 (isolated clone, never pushed)",
+ "clone_commit": "cd59946",
+ "toolchain": "go1.27.4 linux/amd64, GOFLAGS=-mod=vendor, GOPROXY=off, go build -trimpath -buildvcs=false ./cmd/expvariant (two builds, same hash)",
+ "binary": "research/engineering/variants/build/expvariant-linux-amd64-cgv2",
+ "binary_sha256": "0bfb334a40ebaf7609c4563e6f22fdcfc64a3fcdddbf22b5e705e87d3a82917c",
+ "patch_vs_pinned": "research/engineering/variants/cgate_v2/full_clone_cgv2.patch.txt",
+ "patch_sha256": "f4531262c3743fd7fefd58cd7bc56bb64c279d8287c86aab6ad34eb74ac1817c",
+ "gate_files_sha256": "research/engineering/variants/cgate_v2/CGATE_V2_FREEZE.sha256",
+ "gate_files_list_sha256": "6536e6dca2ae2d05c6c949206272dec099c792b095e257d16dcd4ce18fe3d13d",
+ "v1_gate_files_unchanged": "cnull.go c4973ae8\u2026, rule.go a1ebcaf8\u2026, stats.go 6af62468\u2026, partition.go debd728d\u2026 equal C_GATE_FREEZE.sha256",
+ "label_thresholds": {
+  "tiers": "verified: I_verified>=theta; cell-verified: I_pos,ver>=theta>I_verified; assumed: I_assumed>=theta only",
+  "theta": "log2(2R/eps), R = supported rules of the compiled set, eps 1e-6",
+  "rho_max": 16,
+  "alpha_x": 0.001,
+  "power": 0.8,
+  "admission": "verified tier only (Bits = I_verified)"
+ },
+ "v1_default_unchanged": "specc without -gate is cgate-v1; its compiled output is byte-identical to the pre-v2 build on 50 of 50 dev descriptions",
+ "notes": "see VARIANT_DESIGN.md section 20; version notes N1..N6 are in every v2 compiled set (gate_notes)"
+}

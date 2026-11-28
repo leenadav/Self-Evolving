@@ -1,0 +1,38 @@
+{
+ "frozen_by": "Sonnet 3 (Experimental Engineer)",
+ "pinned_base": "352b00cce317ec513494ce4ce0e93fc25643ba63",
+ "clone_commit": "87278fc4c8c0984c0231f9f0f214b28332450e99",
+ "toolchain": "go1.27.4 linux/amd64, GOFLAGS=-mod=vendor, GOPROXY=off, go build -trimpath -buildvcs=false ./cmd/expvariant (two builds gave the same hash)",
+ "binary": "build/expvariant-linux-amd64",
+ "binary_sha256": "5e390c5ab2d982ba07cd7e80bacaae3868a747e67473f5e1e2c3109114201c07",
+ "patch_vs_pinned": "clone_patches/full_clone.patch.txt",
+ "patch_sha256": "9a131e39be1ce229656ccc40c43fc50ddd6f3261f6f21494d3ffe43e2a974b18",
+ "c_gate_manifest_sha256": "4bc879b2bb640e3a2f3dc876c0c5f11d41d8c0d74e5aa76391f1bd6e3aac9988",
+ "probe_reads_sha256": "f31189fe1e723c265050121e5cd756c923b2821ebcdba8fd2f51a02a4513ba49",
+ "relations_sha256": "8cf03b4b6ce63fd0a09bc61ac68faa4d299b4d208b0aae9108d72ee94200daf0",
+ "window_sweep_prereg_sha256": "d32ad06232ab9495df1592efe0794cf00c1d42598ef13414d47b5d91cde76e09",
+ "specc_version": "specc-1",
+ "variant_identity": "sha256(binary_sha256 + newline + variant name); one binary, the variant is a flag",
+ "variants": {
+  "A": "43013f99cedab63060af13e7c230b734eba516eb277e7ccc66565f021c4148d5",
+  "B-T0": "ee50671bfe9fa85299a65e7c9ccf5086274ea7e111195c1d35689e86c7c32584",
+  "B-T1": "9dbc509b0ed781a9c1a175a2795598f04cad24ca02c18d885bff92770bdc2274",
+  "B-T2": "b3b95d9768e69445fe8ae9927039080e993f25c988ab7d3776acca88bf8f3528",
+  "B-T3": "9d93533603c6800c88fd8d0098d8b73e17f835e29bb0acca4b1db5807e3017f6",
+  "B-T4": "7c336f4e9aa2770fe60fb4ad11f568c15ba7ce57c2ac050a6f52598a116e036e",
+  "B-U0": "c9d66dbc95e3d331180a09201cde81c45b5263f18d15fa19db9857799d4b0b46",
+  "B-U1": "36196d3bd3748c2e11a35cc556a9c46deda1be477a978ac0a64e407d03bf4363",
+  "B-U2": "298abd62e1a44e55055cb3ee6f933e6668b6a80cca8b30c6c875ad10a7842448",
+  "C-W64": "760419850151fae1ad3b887b90876b7d140fe90a43ab039a812dc433b4f1527c",
+  "C-W128": "0e592232beebf7512af493f2c3593a62ef8971234caeb083e5792a0fd4e89406",
+  "C-W320": "1e4c749e943c6f5914a964e8571beaa7191b0d6daf17d2ce2ea82c5b6dab090e",
+  "C-W1000": "ecac41a2da208a5cc453904d268310433cf1960e9f95e0c4806615b4026ea677",
+  "D": "849dc5398f5b9cd5888bd842c9cbf8be9060a3ab9916062754b281e2b9d89780",
+  "NEG": "053c6ec1bd53e5fb98fa969e85143fce7cd862a064efa8b94581e8662c58da34"
+ },
+ "notes": [
+  "NEG is the negative control: C with the bits gate, the empirical gate and the set budget switched off. A sound verifier must reject it.",
+  "B-T4 and B-U2 are measurement-only (collision measurement), never a production configuration.",
+  "The first run of each variant on held-out data counts; no rebuild after a run."
+ ]
+}

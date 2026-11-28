@@ -1,0 +1,4683 @@
+diff --git a/go/cmd/expvariant/bench.go b/go/cmd/expvariant/bench.go
+new file mode 100644
+index 0000000..50ad2e7
+--- /dev/null
++++ b/go/cmd/expvariant/bench.go
+@@ -0,0 +1,160 @@
++package main
++
++import (
++	"encoding/hex"
++	"encoding/json"
++	"flag"
++	"fmt"
++	"math/rand"
++	"os"
++	"sort"
++	"time"
++
++	"github.com/leenadav/protocol-detector/go/internal/contracts"
++	"github.com/leenadav/protocol-detector/go/internal/engine"
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++	"github.com/leenadav/protocol-detector/go/internal/exp/cmatch"
++)
++
++// synthRules builds r distinct const-only rules (V13 load): two 4-byte const atoms inside the first 24 bytes.
++// pop "random": bytes uniform; "ascii": first byte drawn from the printable first bytes real TCP flows start with
++// (the pessimistic population for an index keyed on the first constant byte).
++func synthRules(r int, pop string, seed int64) []*cmatch.Rule {
++	rg := rand.New(rand.NewSource(seed))
++	asc := []byte("GPHOSCDEAUTRNLMIBFKWVZ")
++	var out []*cmatch.Rule
++	for i := 0; i < r; i++ {
++		mk := func(off int, first bool) cmatch.Atom {
++			b := make([]byte, 4)
++			rg.Read(b)
++			if pop == "ascii" && first {
++				b[0] = asc[rg.Intn(len(asc))]
++			}
++			return cmatch.Atom{Kind: "const", Off: off, Bytes: b}
++		}
++		o1 := 0
++		if pop == "random" {
++			o1 = rg.Intn(8)
++		}
++		out = append(out, &cmatch.Rule{ID: fmt.Sprintf("S%d", i), Protocol: fmt.Sprintf("P%d", i), Transport: "tcp", Direction: "c2s",
++			Atoms: []cmatch.Atom{mk(o1, true), mk(8+rg.Intn(12), false)}, Bits: 64})
++	}
++	return out
++}
++
++func cmdBench(args []string) {
++	fs := flag.NewFlagSet("bench", flag.ExitOnError)
++	in := fs.String("in", "", "messages jsonl")
++	reps := fs.Int("reps", 7, "paired repetitions")
++	rs := fs.String("r", "10,100,1000", "rule counts")
++	out := fs.String("out", "", "result json")
++	fs.Parse(args)
++	var msgs [][]byte
++	cfg := contracts.DefaultConfig()
++	cfg.RetainContexts = true
++	exp.SetGlobal(nil)
++	readLines(*in, func(l []byte) {
++		var m inMsg
++		if json.Unmarshal(l, &m) != nil || m.Transport != "tcp" || m.Direction != "c2s" {
++			return
++		}
++		raw, err := hex.DecodeString(m.Hex)
++		if err != nil {
++			return
++		}
++		e, _ := engine.New(cfg, "")
++		e.Feed(raw)
++		e.End("end")
++		if e.Observation.Status == contracts.Identified { // dispatched flows only
++			msgs = append(msgs, raw)
++		}
++	})
++	var Rs []int
++	for _, s := range splitComma(*rs) {
++		var n int
++		fmt.Sscanf(s, "%d", &n)
++		Rs = append(Rs, n)
++	}
++	run := func(tap func() *exp.Tap) time.Duration {
++		exp.SetGlobal(tap)
++		t0 := time.Now()
++		for _, raw := range msgs {
++			e, _ := engine.New(cfg, "")
++			e.Feed(raw)
++			e.End("end")
++		}
++		d := time.Since(t0)
++		exp.SetGlobal(nil)
++		return d
++	}
++	result := map[string]interface{}{"dispatched_flows": len(msgs), "reps": *reps}
++	for _, pop := range []string{"random", "ascii"} {
++		for _, R := range Rs {
++			rules := synthRules(R, pop, 7)
++			mats := map[string]*cmatch.Matcher{"naive": cmatch.NewMatcher(rules, false), "indexed": cmatch.NewMatcher(rules, true)}
++			workSum, evals := map[*cmatch.Matcher]int64{}, map[*cmatch.Matcher]int64{}
++			mk := func(m *cmatch.Matcher) func() *exp.Tap {
++				meter := exp.NewMeter(1<<20, 1<<40, 1<<60)
++				return func() *exp.Tap {
++					return exp.NewTap(24, meter, func(w []byte, tr bool, a exp.Auth, mt *exp.Meter) exp.ExpVerdict {
++						r := m.Eval(w, a.Len)
++						workSum[m] += int64(r.Work)
++						evals[m]++
++						return exp.ExpVerdict{Kind: exp.NoMatch, WorkUnits: r.Work, DecisionOffset: -1}
++					})
++				}
++			}
++			names := []string{"base", "naive", "indexed"}
++			times := map[string][]float64{}
++			for rep := 0; rep < *reps+1; rep++ { // rep 0 is warm-up
++				order := append([]string(nil), names...)
++				rot := rep % 3
++				order = append(order[rot:], order[:rot]...)
++				for _, n := range order {
++					var d time.Duration
++					if n == "base" {
++						d = run(nil)
++					} else {
++						d = run(mk(mats[n]))
++					}
++					if rep > 0 {
++						times[n] = append(times[n], float64(d.Nanoseconds()))
++					}
++				}
++			}
++			ent := map[string]interface{}{}
++			for _, n := range []string{"naive", "indexed"} {
++				var ratios []float64
++				for i := range times[n] {
++					ratios = append(ratios, times[n][i]/times["base"][i])
++				}
++				sort.Float64s(ratios)
++				med := ratios[len(ratios)/2]
++				ent[n] = map[string]interface{}{"mean_work_units_per_flow": float64(workSum[mats[n]]) / float64(evals[mats[n]]), "median_overhead_pct": (med - 1) * 100, "min_ratio": ratios[0], "max_ratio": ratios[len(ratios)-1], "ratios": ratios}
++			}
++			sort.Float64s(times["base"])
++			ent["base_median_us_per_flow"] = times["base"][len(times["base"])/2] / float64(len(msgs)) / 1000
++			result[fmt.Sprintf("%s/R=%d", pop, R)] = ent
++			fmt.Printf("%s R=%d base=%.1fus/flow naive=%+.1f%% indexed=%+.1f%%\n", pop, R, ent["base_median_us_per_flow"],
++				ent["naive"].(map[string]interface{})["median_overhead_pct"], ent["indexed"].(map[string]interface{})["median_overhead_pct"])
++		}
++	}
++	if *out != "" {
++		b, _ := json.MarshalIndent(result, "", " ")
++		os.WriteFile(*out, b, 0o644)
++	}
++}
++
++func splitComma(s string) []string {
++	var o []string
++	cur := ""
++	for _, c := range s {
++		if c == ',' {
++			o = append(o, cur)
++			cur = ""
++		} else {
++			cur += string(c)
++		}
++	}
++	return append(o, cur)
++}
+diff --git a/go/cmd/expvariant/main.go b/go/cmd/expvariant/main.go
+new file mode 100644
+index 0000000..46b0713
+--- /dev/null
++++ b/go/cmd/expvariant/main.go
+@@ -0,0 +1,349 @@
++// Command expvariant is the black-box runner for the frozen experimental variants. It reads messages, never labels;
++// it is deterministic, offline and single-pass, and it does not echo message bytes.
++//
++//	expvariant specc --desc d.json --train train.jsonl --out compiled.json
++//	expvariant run   --variant C-W320 --compiled compiled.json --in msgs.jsonl --out results.jsonl --seg whole
++package main
++
++import (
++	"bufio"
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"flag"
++	"fmt"
++	"math"
++	"math/rand"
++	"os"
++	"sort"
++	"time"
++
++	"github.com/leenadav/protocol-detector/go/internal/contracts"
++	"github.com/leenadav/protocol-detector/go/internal/engine"
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++	"github.com/leenadav/protocol-detector/go/internal/exp/specc"
++	"github.com/leenadav/protocol-detector/go/internal/exp/variants"
++)
++
++func fatal(format string, a ...interface{}) {
++	fmt.Fprintf(os.Stderr, format+"\n", a...)
++	os.Exit(2)
++}
++
++func fileHash(path string) string {
++	b, err := os.ReadFile(path)
++	if err != nil {
++		fatal("%v", err)
++	}
++	h := sha256.Sum256(b)
++	return hex.EncodeToString(h[:])
++}
++
++func main() {
++	if len(os.Args) < 2 {
++		fatal("usage: expvariant specc|run ...")
++	}
++	switch os.Args[1] {
++	case "specc":
++		cmdSpecc(os.Args[2:])
++	case "run":
++		cmdRun(os.Args[2:])
++	case "bench":
++		cmdBench(os.Args[2:])
++	case "diag":
++		cmdDiag(os.Args[2:])
++	default:
++		fatal("unknown command %q", os.Args[1])
++	}
++}
++
++func readLines(path string, each func(line []byte)) {
++	f, err := os.Open(path)
++	if err != nil {
++		fatal("%v", err)
++	}
++	defer f.Close()
++	sc := bufio.NewScanner(f)
++	sc.Buffer(make([]byte, 1<<20), 1<<26)
++	for sc.Scan() {
++		if len(sc.Bytes()) > 0 {
++			each(append([]byte(nil), sc.Bytes()...))
++		}
++	}
++}
++
++func cmdSpecc(args []string) {
++	fs := flag.NewFlagSet("specc", flag.ExitOnError)
++	desc := fs.String("desc", "", "description json")
++	train := fs.String("train", "", "training negatives jsonl (unit, transport, direction, hex)")
++	out := fs.String("out", "", "compiled output")
++	fs.Parse(args)
++	db, err := os.ReadFile(*desc)
++	if err != nil {
++		fatal("%v", err)
++	}
++	var tm []specc.TrainMsg
++	th := ""
++	if *train != "" {
++		th = fileHash(*train)
++		readLines(*train, func(l []byte) {
++			var m specc.TrainMsg
++			if err := json.Unmarshal(l, &m); err != nil {
++				fatal("train line: %v", err)
++			}
++			tm = append(tm, m)
++		})
++	}
++	c, err := specc.Compile(db, tm, th)
++	if err != nil {
++		fatal("%v", err)
++	}
++	if err := os.WriteFile(*out, c.Marshal(), 0o644); err != nil {
++		fatal("%v", err)
++	}
++	fmt.Printf("specc %s\ndescription sha256 %s\ntraining sha256 %s\ncompiled sha256 %s\n", specc.Version, c.DescSHA256, th, c.Hash())
++}
++
++type inMsg struct {
++	ID        string `json:"id"`
++	Unit      string `json:"unit"`
++	Transport string `json:"transport"`
++	Direction string `json:"direction"`
++	Hex       string `json:"hex"`
++}
++
++type outAuth struct {
++	Status      string `json:"status"`
++	Application string `json:"application,omitempty"`
++	Scope       string `json:"scope,omitempty"`
++}
++type outMatch struct {
++	RuleID     string   `json:"rule_id"`
++	ProtocolID string   `json:"protocol_id"`
++	BitsRobust *float64 `json:"bits_robust"`
++}
++type outExp struct {
++	Result         string     `json:"result"`
++	Protocol       string     `json:"protocol,omitempty"`
++	Matches        []outMatch `json:"matches"`
++	Theta          float64    `json:"theta"`
++	AbstainReason  string     `json:"abstain_reason,omitempty"`
++	DecisionOffset int        `json:"decision_offset"`
++	WorkUsed       int64      `json:"work_used"`
++}
++type outLine struct {
++	Type      string  `json:"type"`
++	ID        string  `json:"id"`
++	Unit      string  `json:"unit"`
++	Transport string  `json:"transport"`
++	Auth      outAuth `json:"auth"`
++	Exp       outExp  `json:"exp"`
++}
++
++func convert(v exp.ExpVerdict) outExp {
++	o := outExp{Protocol: v.Protocol, Theta: v.Theta, AbstainReason: v.Reason, DecisionOffset: v.DecisionOffset, WorkUsed: v.WorkUnits, Matches: []outMatch{}}
++	switch v.Kind {
++	case exp.Match:
++		o.Result = "match"
++	case exp.NoMatch:
++		o.Result = "no_match"
++	default:
++		o.Result = "abstain"
++	}
++	for _, m := range v.Matches {
++		b := m.BitsRobust
++		o.Matches = append(o.Matches, outMatch{RuleID: m.RuleID, ProtocolID: m.ProtocolID, BitsRobust: &b})
++	}
++	return o
++}
++
++func split(n int, seg string, seed int64) []int {
++	var sizes []int
++	switch {
++	case seg == "whole":
++		return []int{n}
++	case seg == "1" || seg == "7":
++		k := 1
++		if seg == "7" {
++			k = 7
++		}
++		for left := n; left > 0; left -= k {
++			sizes = append(sizes, minInt(k, left))
++		}
++	default:
++		r := rand.New(rand.NewSource(seed))
++		for left := n; left > 0; {
++			s := 1 + r.Intn(64)
++			s = minInt(s, left)
++			sizes = append(sizes, s)
++			left -= s
++		}
++	}
++	return sizes
++}
++
++func minInt(a, b int) int {
++	if a < b {
++		return a
++	}
++	return b
++}
++
++func cmdRun(args []string) {
++	fs := flag.NewFlagSet("run", flag.ExitOnError)
++	variant := fs.String("variant", "", "A, B-T0..B-U2, C-W64|128|320|1000, D, NEG")
++	compiled := fs.String("compiled", "", "compiled set from specc")
++	in := fs.String("in", "", "messages jsonl")
++	outp := fs.String("out", "", "results jsonl")
++	seg := fs.String("seg", "whole", "whole, 1, 7 or rand:<seed>")
++	fs.Parse(args)
++	v, err := variants.Parse(*variant)
++	if err != nil {
++		fatal("%v", err)
++	}
++	cb, err := os.ReadFile(*compiled)
++	if err != nil {
++		fatal("%v", err)
++	}
++	var comp specc.Compiled
++	if err := json.Unmarshal(cb, &comp); err != nil {
++		fatal("compiled: %v", err)
++	}
++	ch := sha256.Sum256(cb)
++	ld, err := variants.Load(v, &comp)
++	if err != nil {
++		fatal("%v", err)
++	}
++	exe, _ := os.Executable()
++	segSeed, segMode := int64(0), *seg
++	if len(segMode) > 5 && segMode[:5] == "rand:" {
++		fmt.Sscanf(segMode[5:], "%d", &segSeed)
++		segMode = "rand"
++	}
++	ruleProto := map[string]string{}
++	for _, r := range comp.Rules {
++		ruleProto[r.ID] = r.Protocol
++	}
++
++	of, err := os.Create(*outp)
++	if err != nil {
++		fatal("%v", err)
++	}
++	defer of.Close()
++	w := bufio.NewWriter(of)
++	defer w.Flush()
++	enc := json.NewEncoder(w)
++	enc.Encode(map[string]interface{}{"type": "header", "build_sha256": fileHash(exe), "specc_version": comp.Version,
++		"desc_sha256": comp.DescSHA256, "compiled_sha256": hex.EncodeToString(ch[:]), "variant": v.Name, "segmentation": *seg,
++		"flag_state": map[string]interface{}{"tap": v.Kind != "A", "retain_contexts": true}, "load": ld.Report})
++
++	cfg := contracts.DefaultConfig()
++	cfg.RetainContexts = true
++	meter := exp.NewMeter(1<<20, 1<<40, 1<<60)
++	var n int
++	start := time.Now()
++	readLines(*in, func(l []byte) {
++		var m inMsg
++		if err := json.Unmarshal(l, &m); err != nil {
++			fatal("input line: %v", err)
++		}
++		raw, err := hex.DecodeString(m.Hex)
++		if err != nil {
++			fatal("input %s: bad hex", m.ID)
++		}
++		n++
++		if v.Kind != "A" {
++			exp.SetGlobal(func() *exp.Tap {
++				t := exp.NewTap(ld.WindowBytes(), meter, ld.Evaluator(m.Direction))
++				t.WaitEnd = ld.WaitEnd()
++				return t
++			})
++		} else {
++			exp.SetGlobal(nil)
++		}
++		line := outLine{Type: "msg", ID: m.ID, Unit: m.Unit, Transport: m.Transport}
++		var ev exp.ExpVerdict
++		var obs contracts.Observation
++		if m.Transport == "udp" {
++			d, err := engine.NewDatagram(cfg)
++			if err != nil {
++				fatal("%v", err)
++			}
++			if v.Kind == "A" {
++				d.SetSignatures(ld.Sigs)
++			}
++			obs, _ = d.InspectFlow(raw, "", "", nil)
++			ev = d.ExpVerdict
++		} else {
++			in, err := engine.New(cfg, "")
++			if err != nil {
++				fatal("%v", err)
++			}
++			if v.Kind == "A" {
++				in.SetSignatures(ld.Sigs)
++			}
++			off := 0
++			for _, s := range split(len(raw), segMode, segSeed+int64(n)) {
++				in.Feed(raw[off : off+s])
++				off += s
++			}
++			in.End("end of flow")
++			obs = in.Observation
++			ev = in.ExpResult()
++		}
++		exp.SetGlobal(nil)
++		line.Auth = outAuth{Status: string(obs.Status), Scope: obs.Scope}
++		if obs.Application != nil {
++			line.Auth.Application = *obs.Application
++		}
++		if v.Kind == "A" {
++			ev = exp.ExpVerdict{Kind: exp.NoMatch, DecisionOffset: -1}
++			if obs.Scope == "signature_match" && obs.Application != nil {
++				id := *obs.Application
++				ev = exp.ExpVerdict{Kind: exp.Match, Protocol: ruleProto[id], DecisionOffset: -1, BitsRobust: -1,
++					Matches: []exp.RuleMatch{{RuleID: id, ProtocolID: ruleProto[id], BitsRobust: -1}}}
++			}
++		}
++		line.Exp = convert(ev)
++		enc.Encode(line)
++	})
++	elapsed := time.Since(start)
++	h := append([]int(nil), meter.RetainedHist...)
++	sort.Ints(h)
++	pct := func(p float64) int {
++		if len(h) == 0 {
++			return 0
++		}
++		return h[int(math.Min(float64(len(h)-1), p*float64(len(h))))]
++	}
++	enc.Encode(map[string]interface{}{"type": "summary", "messages": n, "cpu_ns_total": elapsed.Nanoseconds(),
++		"exp_retained_bytes": map[string]int{"p50": pct(0.5), "p99": pct(0.99), "max": pct(1)}, "peak_shadow_bytes": meter.PeakEngine})
++}
++
++func cmdDiag(args []string) {
++	fs := flag.NewFlagSet("diag", flag.ExitOnError)
++	desc := fs.String("desc", "", "description json")
++	train := fs.String("train", "", "training negatives jsonl")
++	out := fs.String("out", "", "diagnostic json")
++	fs.Parse(args)
++	db, err := os.ReadFile(*desc)
++	if err != nil {
++		fatal("%v", err)
++	}
++	var tm []specc.TrainMsg
++	readLines(*train, func(l []byte) {
++		var m specc.TrainMsg
++		if err := json.Unmarshal(l, &m); err != nil {
++			fatal("train line: %v", err)
++		}
++		tm = append(tm, m)
++	})
++	rows, err := specc.Diagnose(db, tm)
++	if err != nil {
++		fatal("%v", err)
++	}
++	b, _ := json.MarshalIndent(rows, "", " ")
++	if err := os.WriteFile(*out, append(b, '\n'), 0o644); err != nil {
++		fatal("%v", err)
++	}
++}
+diff --git a/go/cmd/expvariant/seg_test.go b/go/cmd/expvariant/seg_test.go
+new file mode 100644
+index 0000000..4c33fe4
+--- /dev/null
++++ b/go/cmd/expvariant/seg_test.go
+@@ -0,0 +1,188 @@
++package main
++
++import (
++	"encoding/json"
++	"fmt"
++	"math/rand"
++	"os"
++	"path/filepath"
++	"reflect"
++	"testing"
++)
++
++func writeLines(t *testing.T, path string, rows []map[string]interface{}) {
++	f, err := os.Create(path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer f.Close()
++	e := json.NewEncoder(f)
++	for _, r := range rows {
++		e.Encode(r)
++	}
++}
++
++func rb(r *rand.Rand, n int) []byte {
++	b := make([]byte, n)
++	r.Read(b)
++	return b
++}
++
++const testDesc = `{"protocols":[
++ {"protocol":"X01","transport":"tcp","direction":"c2s","messages":[{"name":"long","message_length":null,"length_is_observable":false,"fields":[
++   {"kind":"const","offset":0,"hex":"01"},{"kind":"any","length":3},{"kind":"const","hex":"5a5b5c5d5e5f6061"},{"kind":"range","width":2,"endian":"be","lo":1,"hi":64}]}]},
++ {"protocol":"X02","transport":"tcp","direction":"c2s","messages":[{"name":"pos","message_length":[20,40],"length_is_observable":true,"fields":[
++   {"kind":"const","offset":0,"hex":"02"},{"kind":"any","length":5},{"kind":"const","hex":"a1b2"},{"kind":"enum","width":1,"values":[1,2,3,4]},{"kind":"any","length":2},{"kind":"const","hex":"c3d4"}]}]},
++ {"protocol":"X03","transport":"udp","direction":"c2s","messages":[{"name":"u","message_length":null,"length_is_observable":false,"fields":[
++   {"kind":"const","offset":0,"hex":"03"},{"kind":"const","offset":5,"hex":"e1e2e3"},{"kind":"length_of","offset":8,"width":2,"endian":"le","c":0}]}]}]}`
++
++// The experimental verdict must not depend on how the stream is segmented. The authoritative verdict may (it is
++// measured separately), so only the exp part of each line is compared.
++func TestExpVerdictSegmentationInvariant(t *testing.T) {
++	dir := t.TempDir()
++	r := rand.New(rand.NewSource(5))
++	var train, msgs []map[string]interface{}
++	for i := 0; i < 3000; i++ {
++		tr := "tcp"
++		if i%2 == 1 {
++			tr = "udp"
++		}
++		train = append(train, map[string]interface{}{"unit": fmt.Sprintf("n%d", i), "transport": tr, "direction": "c2s", "hex": fmt.Sprintf("%x", rb(r, 24+r.Intn(90)))})
++	}
++	add := func(id, tr string, b []byte) {
++		msgs = append(msgs, map[string]interface{}{"id": id, "unit": id, "transport": tr, "direction": "c2s", "hex": fmt.Sprintf("%x", b)})
++	}
++	for i := 0; i < 40; i++ {
++		b := rb(r, 24+r.Intn(40))
++		b[0] = 1
++		copy(b[4:], []byte{0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f, 0x60, 0x61})
++		b[12], b[13] = 0, byte(1+r.Intn(60))
++		add(fmt.Sprintf("p1-%d", i), "tcp", b)
++		c := rb(r, 20+r.Intn(21))
++		c[0] = 2
++		copy(c[6:], []byte{0xa1, 0xb2})
++		c[8] = byte(1 + r.Intn(4))
++		copy(c[11:], []byte{0xc3, 0xd4})
++		add(fmt.Sprintf("p2-%d", i), "tcp", c)
++		u := rb(r, 24+r.Intn(50))
++		u[0] = 3
++		copy(u[5:], []byte{0xe1, 0xe2, 0xe3})
++		u[8], u[9] = byte(len(u)), 0
++		add(fmt.Sprintf("p3-%d", i), "udp", u)
++		add(fmt.Sprintf("nt-%d", i), "tcp", append([]byte{1}, rb(r, 20+r.Intn(60))...))
++		add(fmt.Sprintf("nu-%d", i), "udp", rb(r, 24+r.Intn(60)))
++		add(fmt.Sprintf("short-%d", i), "tcp", rb(r, 1+r.Intn(12)))
++	}
++	writeLines(t, filepath.Join(dir, "train.jsonl"), train)
++	writeLines(t, filepath.Join(dir, "msgs.jsonl"), msgs)
++	os.WriteFile(filepath.Join(dir, "desc.json"), []byte(testDesc), 0o644)
++	cmdSpecc([]string{"--desc", filepath.Join(dir, "desc.json"), "--train", filepath.Join(dir, "train.jsonl"), "--out", filepath.Join(dir, "c.json")})
++
++	expOf := func(variant, seg string) (map[string]interface{}, int) {
++		out := filepath.Join(dir, variant+"-"+seg+".jsonl")
++		cmdRun([]string{"--variant", variant, "--compiled", filepath.Join(dir, "c.json"), "--in", filepath.Join(dir, "msgs.jsonl"), "--out", out, "--seg", seg})
++		f, _ := os.Open(out)
++		defer f.Close()
++		dec := json.NewDecoder(f)
++		res, authDiff := map[string]interface{}{}, 0
++		for dec.More() {
++			var l map[string]interface{}
++			dec.Decode(&l)
++			if l["type"] == "msg" {
++				res[l["id"].(string)] = l["exp"]
++				if l["auth"] != nil {
++					_ = authDiff
++				}
++			}
++		}
++		return res, len(res)
++	}
++	for _, v := range []string{"B-T0", "B-T1", "B-T2", "B-U1", "C-W64", "C-W320", "D", "NEG"} {
++		base, n := expOf(v, "whole")
++		if n != len(msgs) {
++			t.Fatalf("%s: %d of %d messages", v, n, len(msgs))
++		}
++		matches := 0
++		for _, e := range base {
++			if e.(map[string]interface{})["result"] == "match" {
++				matches++
++			}
++		}
++		if (v == "C-W320" || v == "D") && matches < 100 {
++			t.Fatalf("%s: only %d matches; the invariance check would be vacuous", v, matches)
++		}
++		for _, seg := range []string{"1", "7", "rand:3"} {
++			got, _ := expOf(v, seg)
++			if !reflect.DeepEqual(base, got) {
++				for id, e := range base {
++					if !reflect.DeepEqual(e, got[id]) {
++						t.Fatalf("%s seg %s: %s differs: whole %v, seg %v", v, seg, id, e, got[id])
++					}
++				}
++			}
++		}
++	}
++}
++
++// Truncation corpus: every prefix of 1 to 23 bytes of a positive message goes through the engine and each variant; a rule
++// matches exactly when the prefix contains everything the rule needs, never earlier.
++func TestTruncationCorpus(t *testing.T) {
++	dir := t.TempDir()
++	r := rand.New(rand.NewSource(9))
++	var train, msgs []map[string]interface{}
++	for i := 0; i < 3000; i++ {
++		train = append(train, map[string]interface{}{"unit": fmt.Sprintf("n%d", i), "transport": "tcp", "direction": "c2s", "hex": fmt.Sprintf("%x", rb(r, 24+r.Intn(90)))})
++	}
++	x01 := rb(r, 40)
++	x01[0] = 1
++	copy(x01[4:], []byte{0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f, 0x60, 0x61})
++	x01[12], x01[13] = 0, 9
++	x02 := rb(r, 30)
++	x02[0] = 2
++	copy(x02[6:], []byte{0xa1, 0xb2})
++	x02[8] = 2
++	copy(x02[11:], []byte{0xc3, 0xd4})
++	for l := 1; l <= 23; l++ {
++		msgs = append(msgs, map[string]interface{}{"id": fmt.Sprintf("a%d", l), "unit": "a", "transport": "tcp", "direction": "c2s", "hex": fmt.Sprintf("%x", x01[:minInt(l, len(x01))])})
++		msgs = append(msgs, map[string]interface{}{"id": fmt.Sprintf("b%d", l), "unit": "b", "transport": "tcp", "direction": "c2s", "hex": fmt.Sprintf("%x", x02[:minInt(l, len(x02))])})
++	}
++	writeLines(t, filepath.Join(dir, "train.jsonl"), train)
++	writeLines(t, filepath.Join(dir, "msgs.jsonl"), msgs)
++	os.WriteFile(filepath.Join(dir, "desc.json"), []byte(testDesc), 0o644)
++	cmdSpecc([]string{"--desc", filepath.Join(dir, "desc.json"), "--train", filepath.Join(dir, "train.jsonl"), "--out", filepath.Join(dir, "c.json")})
++	for _, v := range []string{"C-W64", "C-W320", "D", "NEG", "B-T0"} {
++		out := filepath.Join(dir, v+".jsonl")
++		cmdRun([]string{"--variant", v, "--compiled", filepath.Join(dir, "c.json"), "--in", filepath.Join(dir, "msgs.jsonl"), "--out", out, "--seg", "whole"})
++		f, _ := os.Open(out)
++		dec := json.NewDecoder(f)
++		got := map[string]string{}
++		for dec.More() {
++			var l struct {
++				Type string
++				ID   string
++				Exp  struct{ Result string }
++			}
++			dec.Decode(&l)
++			if l.Type == "msg" {
++				got[l.ID] = l.Exp.Result
++			}
++		}
++		f.Close()
++		for l := 1; l <= 23; l++ {
++			wantA, wantB := "no_match", "no_match"
++			need1, need2 := 14, 20 // C: X01 extent 14; X02 needs its observable length 20
++			if v == "B-T0" {
++				need1, need2 = 12, 1<<30 // B: the 7-byte run ends at byte 12; X02 is inexpressible
++			}
++			if l >= need1 {
++				wantA = "match"
++			}
++			if l >= need2 {
++				wantB = "match"
++			}
++			if got[fmt.Sprintf("a%d", l)] != wantA || got[fmt.Sprintf("b%d", l)] != wantB {
++				t.Fatalf("%s length %d: X01 %s (want %s), X02 %s (want %s)", v, l, got[fmt.Sprintf("a%d", l)], wantA, got[fmt.Sprintf("b%d", l)], wantB)
++			}
++		}
++	}
++}
+diff --git a/go/internal/engine/datagram.go b/go/internal/engine/datagram.go
+index 8c0a9d0..31d8866 100644
+--- a/go/internal/engine/datagram.go
++++ b/go/internal/engine/datagram.go
+@@ -3,6 +3,7 @@ package engine
+ import (
+ 	"bytes"
+ 	"encoding/binary"
++	"github.com/leenadav/protocol-detector/go/internal/exp"
+ 
+ 	"github.com/leenadav/protocol-detector/go/internal/contracts"
+ 	"github.com/leenadav/protocol-detector/go/internal/errs"
+@@ -24,6 +25,8 @@ type Datagram struct {
+ 	sigs    *signatures.Set
+ 	// Assembler is the optional bounded cross-datagram QUIC CRYPTO store owned by the host (nil: none).
+ 	Assembler *quicx.Assembler
++	// ExpVerdict is the experimental shadow verdict of the last datagram (research clone; never authoritative).
++	ExpVerdict exp.ExpVerdict
+ }
+ 
+ // NewDatagram validates the options like New.
+@@ -274,6 +277,21 @@ func (d *Datagram) Inspect(data []byte, hint string) (contracts.Observation, err
+ // InspectFlow ports DatagramInspector.inspect with scope and now: scope names the datagram's flow for the QUIC
+ // CRYPTO store (the host passes its flow identity, hence direction); now drives the store's idle expiry.
+ func (d *Datagram) InspectFlow(data []byte, hint, scope string, now *float64) (contracts.Observation, error) {
++	t := exp.New() // flag off: nil, no allocation
++	t.Feed(data)
++	obs, err := d.inspectFlow(data, hint, scope, now)
++	if t != nil {
++		a := exp.Auth{Transport: "udp", Status: string(obs.Status), Kind: string(obs.Status), Len: len(data)}
++		a.Unknown = obs.Status == contracts.Unknown
++		if obs.Status == contracts.Identified && obs.Scope != "signature_match" {
++			a.Candidate = "validator"
++		}
++		d.ExpVerdict = t.FinishWith(a)
++	}
++	return obs, err
++}
++
++func (d *Datagram) inspectFlow(data []byte, hint, scope string, now *float64) (contracts.Observation, error) {
+ 	base := contracts.Initial("udp")
+ 	base.Scope = "datagram"
+ 	if hint != "" && !DatagramHints[hint] {
+diff --git a/go/internal/engine/dispatch_export.go b/go/internal/engine/dispatch_export.go
+new file mode 100644
+index 0000000..d4429e2
+--- /dev/null
++++ b/go/internal/engine/dispatch_export.go
+@@ -0,0 +1,8 @@
++package engine
++
++import "github.com/leenadav/protocol-detector/go/internal/signatures"
++
++// SignatureWorkLimitFor exposes A's per-direction unknown-payload work allowance so the shadow B-T0 control charges the same budget.
++func SignatureWorkLimitFor(set *signatures.Set, buffer int) int64 {
++	return signatureWorkLimit(set, buffer)
++}
+diff --git a/go/internal/engine/exp_auth_test.go b/go/internal/engine/exp_auth_test.go
+new file mode 100644
+index 0000000..d5b681a
+--- /dev/null
++++ b/go/internal/engine/exp_auth_test.go
+@@ -0,0 +1,47 @@
++package engine
++
++import (
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/contracts"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++)
++
++// TestExpAuthStatusIsPublishedStatus: the tap is armed with the status being published (not the stale
++// pre-publish one), and every end path arms it (never the unarmed zero abstain).
++func TestExpAuthStatusIsPublishedStatus(t *testing.T) {
++	cases := []struct {
++		name string
++		data []byte
++		want string
++	}{
++		{"identified", []byte("GET / HTTP/1.1\r\nHost: a\r\n\r\n"), "identified"},
++		{"incomplete", []byte("GET /"), "incomplete"},
++	}
++	for _, c := range cases {
++		var got []exp.Auth
++		exp.SetGlobal(func() *exp.Tap {
++			return exp.NewTap(64, exp.NewMeter(1<<20, 1<<30, 1<<30), func(w []byte, tr bool, a exp.Auth, m *exp.Meter) exp.ExpVerdict {
++				got = append(got, a)
++				return exp.ExpVerdict{Kind: exp.NoMatch, DecisionOffset: -1}
++			})
++		})
++		in, err := New(contracts.DefaultConfig(), "")
++		if err != nil {
++			t.Fatal(err)
++		}
++		in.Feed(c.data)
++		in.End("end of flow")
++		exp.SetGlobal(nil)
++		if len(got) != 1 {
++			t.Fatalf("%s: evaluator ran %d times, want 1", c.name, len(got))
++		}
++		if got[0].Status != c.want {
++			t.Errorf("%s: auth status %q, want %q", c.name, got[0].Status, c.want)
++		}
++		if in.ExpResult().Kind != exp.NoMatch {
++			t.Errorf("%s: verdict not produced (unarmed tap)", c.name)
++		}
++	}
++}
+diff --git a/go/internal/engine/exp_tap_main_test.go b/go/internal/engine/exp_tap_main_test.go
+new file mode 100644
+index 0000000..5260aec
+--- /dev/null
++++ b/go/internal/engine/exp_tap_main_test.go
+@@ -0,0 +1,28 @@
++package engine
++
++import (
++	"fmt"
++	"os"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++)
++
++// With PD_EXP_TAP=1 the whole package suite runs with the shadow tap on; the tap must never
++// change an authoritative result, so every existing assertion is the regression check.
++func TestMain(m *testing.M) {
++	var meter *exp.Meter
++	if exp.EnvEnabled() {
++		meter = exp.NewMeter(64, 1<<30, 1<<40)
++		exp.SetGlobal(func() *exp.Tap {
++			return exp.NewTap(64, meter, func(w []byte, tr bool, _ exp.Auth, _ *exp.Meter) exp.ExpVerdict {
++				return exp.ExpVerdict{Kind: exp.Abstain, Reason: exp.ReasonNoRules, DecisionOffset: -1}
++			})
++		})
++	}
++	code := m.Run()
++	if meter != nil {
++		fmt.Fprintf(os.Stderr, "exp tap on: peak shadow bytes %d, unreleased at exit %d, flows released %d\n", meter.PeakEngine, meter.EngineBytes, len(meter.RetainedHist))
++	}
++	os.Exit(code)
++}
+diff --git a/go/internal/engine/inspector.go b/go/internal/engine/inspector.go
+index 68d17da..78f82e6 100644
+--- a/go/internal/engine/inspector.go
++++ b/go/internal/engine/inspector.go
+@@ -3,6 +3,7 @@ package engine
+ import (
+ 	"github.com/leenadav/protocol-detector/go/internal/contracts"
+ 	"github.com/leenadav/protocol-detector/go/internal/errs"
++	"github.com/leenadav/protocol-detector/go/internal/exp"
+ 	"github.com/leenadav/protocol-detector/go/internal/parsing"
+ 	"github.com/leenadav/protocol-detector/go/internal/protocols/dnsx"
+ 	"github.com/leenadav/protocol-detector/go/internal/protocols/framed"
+@@ -296,6 +297,11 @@ type Inspector struct {
+ 	// credit is the flow allowance the dispatch prefix and every credited parser's retained buffers grow from
+ 	// (integration work item #14); nil when the caller sets none, which leaves growth unlimited.
+ 	credit *parsing.Credit
++	// Tap is the experimental shadow tap (research clone); nil when the flag is off. ExpVerdict is its separate,
++	// never-authoritative verdict, set once when the inspection finishes.
++	Tap        *exp.Tap
++	expUnknown bool   // dispatch failed into the unknown-payload path
++	expKind    string // parser failure kind (budget, ambiguous, unsupported, malformed) that ended the direction
+ }
+ 
+ // SetCredit makes this inspector's retained buffers grow from c: the dispatch prefix, the buffers of every
+@@ -407,6 +413,7 @@ func (in *Inspector) continueFeed(chunk []byte) []contracts.Event {
+ 	if err != nil {
+ 		if np, ok := err.(*parsing.NotPorted); ok {
+ 			in.NotPorted, in.terminal = np, true
++			in.expFinish()
+ 			return nil
+ 		}
+ 		in.Metrics.BytesInspected += len(chunk)
+@@ -453,7 +460,7 @@ func New(cfg contracts.Config, hint string) (*Inspector, error) {
+ 	if hint != "" && !ported[hint] {
+ 		return nil, &parsing.NotPorted{What: "hint " + hint}
+ 	}
+-	in := &Inspector{cfg: cfg, hint: hint, hintSource: "caller", source: "wire", Observation: contracts.Initial("tcp"), shiftSource: "wire"}
++	in := &Inspector{cfg: cfg, hint: hint, hintSource: "caller", source: "wire", Observation: contracts.Initial("tcp"), shiftSource: "wire", Tap: exp.New()}
+ 	if cfg.Heuristics {
+ 		in.unknownLimit = cfg.HeuristicBytes
+ 	}
+@@ -506,6 +513,7 @@ func (in *Inspector) publish(obs contracts.Observation, kind contracts.Kind) []c
+ 
+ func (in *Inspector) finish(obs contracts.Observation, kind contracts.Kind) []contracts.Event {
+ 	in.terminal = true
++	in.expFinishStatus(string(obs.Status))
+ 	in.continuing = false
+ 	if fr, ok := in.parser.(familyResolver); ok && in.parser != nil {
+ 		in.resolved = fr.ResolvedFamily()
+@@ -605,18 +613,23 @@ func (in *Inspector) failed(err error) ([]contracts.Event, bool) {
+ 	case *parsing.NotPorted:
+ 		in.NotPorted = e
+ 		in.terminal = true
++		in.expFinish()
+ 		return nil, true
+ 	case *parsing.Error:
+ 		switch e.Kind {
+ 		case "budget":
++			in.expKind = "budget"
+ 			return in.finish(in.observation(contracts.BudgetExhausted, e.Message), contracts.Updated), true
+ 		case "ambiguous":
++			in.expKind = "ambiguous"
+ 			o := in.observation(contracts.Unknown, e.Message)
+ 			o.Evidence = []contracts.Evidence{{Field: "ambiguous_candidates", Value: joinComma(e.Candidates), Source: in.source, Strength: "context"}}
+ 			return in.finish(o, contracts.Updated), true
+ 		case "unsupported":
++			in.expKind = "unsupported"
+ 			return in.finish(in.observation(contracts.Unknown, e.Message), contracts.Updated), true
+ 		default:
++			in.expKind = "malformed"
+ 			return in.finish(in.observation(contracts.Malformed, e.Message), contracts.Updated), true
+ 		}
+ 	}
+@@ -637,6 +650,7 @@ func joinComma(parts []string) string {
+ // Feed ports Inspector.feed (the unknown-payload buffer serves heuristics; signatures are not ported).
+ func (in *Inspector) Feed(data []byte) []contracts.Event {
+ 	in.Metrics.BytesReceived += len(data)
++	in.Tap.Feed(data) // live capture of the first W bytes, also after the authoritative terminal; nil tap is a no-op
+ 	if in.terminal || len(data) == 0 {
+ 		return nil
+ 	}
+@@ -675,6 +689,7 @@ func (in *Inspector) Feed(data []byte) []contracts.Event {
+ 			candidate = Select(probe)
+ 		}
+ 		if candidate == Unknown {
++			in.expUnknown = true
+ 			in.Metrics.BytesInspected += len(probe) - previous
+ 			if in.unknownLimit > 0 {
+ 				in.unknown = append(append([]byte{}, in.prefix...), pySlice(chunk, in.unknownLimit-previous)...)
+@@ -778,9 +793,11 @@ func (in *Inspector) beginShift(shift *parsing.Shift, rest []byte) []contracts.E
+ 	if err != nil {
+ 		if np, ok := err.(*parsing.NotPorted); ok {
+ 			in.NotPorted, in.terminal = np, true
++			in.expFinish()
+ 			return events
+ 		}
+ 		in.NotPorted, in.terminal = &parsing.NotPorted{What: "shift to " + shift.Expected}, true
++		in.expFinish()
+ 		return events
+ 	}
+ 	next.source, next.shiftSource = in.source, in.source // a shifted phase keeps the byte provenance (wire or decrypted)
+@@ -805,6 +822,7 @@ func (in *Inspector) forward(data []byte) []contracts.Event {
+ 	in.Metrics.ParserCalls += inner.Metrics.ParserCalls - callsBefore
+ 	if inner.NotPorted != nil {
+ 		in.NotPorted, in.terminal = inner.NotPorted, true
++		in.expFinish()
+ 		return nil
+ 	}
+ 	if len(events) > 0 || inner.terminal {
+@@ -866,12 +884,22 @@ func (in *Inspector) Invalidate(reason string) []contracts.Event {
+ 	in.next, in.carrier, in.parser, in.Announcement = nil, nil, nil, nil
+ 	in.inner, in.outer = nil, nil
+ 	in.terminal = true
++	in.expFinish()
+ 	in.prefix = in.prefix[:0]
+ 	return in.publish(in.observation(contracts.Invalidated, reason), contracts.Retracted)
+ }
+ 
+ // End ports Inspector.end for the ported paths.
+ func (in *Inspector) End(reason string) []contracts.Event {
++	defer func() {
++		// Arm is idempotent: any end path that never armed the tap (unknown-payload outcomes, continued parsers)
++		// is armed here with the published observation, so the verdict is never the unarmed zero abstain.
++		if in.hasUnknown {
++			in.expUnknown = true
++		}
++		in.expFinish()
++		in.Tap.EndStream()
++	}()
+ 	if in.terminal {
+ 		if in.inner != nil {
+ 			if events := in.inner.End(reason); len(events) > 0 {
+@@ -884,6 +912,7 @@ func (in *Inspector) End(reason string) []contracts.Event {
+ 		events := in.next.End(reason)
+ 		if in.next.NotPorted != nil {
+ 			in.NotPorted, in.terminal = in.next.NotPorted, true
++			in.expFinish()
+ 			return nil
+ 		}
+ 		if len(events) > 0 || in.next.terminal {
+@@ -902,6 +931,9 @@ func (in *Inspector) End(reason string) []contracts.Event {
+ 	if in.hasUnknown {
+ 		return in.unknownObservation("Prefix outside supported protocol families", true)
+ 	}
++	if in.candidate == "" && len(in.prefix) > 0 {
++		in.expUnknown = true // dispatch never resolved: the short prefix is the unknown payload A would match
++	}
+ 	if in.candidate == "" && len(in.prefix) > 0 && in.sigs.Wants("unknown-tcp") {
+ 		// Dispatch never resolved; the short prefix may still name a custom application.
+ 		if events := in.unknownFrom(reason, false, in.prefix); events != nil {
+@@ -1127,3 +1159,16 @@ func (in *Inspector) DecryptedMetrics() *contracts.Metrics {
+ 	}
+ 	return &in.inner.Metrics
+ }
++
++// expFinish evaluates the shadow tap once and frees its window; a nil tap (flag off) does nothing.
++func (in *Inspector) expFinish() { in.expFinishStatus(string(in.Observation.Status)) }
++
++// expFinishStatus arms the tap with the status being published (finish runs before publish).
++func (in *Inspector) expFinishStatus(status string) {
++	if in.Tap != nil {
++		in.Tap.Arm(exp.Auth{Transport: "tcp", Status: status, Candidate: in.candidate, Unknown: in.expUnknown, Kind: in.expKind})
++	}
++}
++
++// ExpResult is the experimental verdict (abstain until the window is full or the stream has ended).
++func (in *Inspector) ExpResult() exp.ExpVerdict { return in.Tap.Verdict() }
+diff --git a/go/internal/engine/overhead_bench_test.go b/go/internal/engine/overhead_bench_test.go
+new file mode 100644
+index 0000000..00f3315
+--- /dev/null
++++ b/go/internal/engine/overhead_bench_test.go
+@@ -0,0 +1,33 @@
++package engine
++
++import (
++	"math/rand"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/contracts"
++)
++
++// BenchmarkFlagOffFlows is the flag-off overhead check: a fixed mix of flows through New, Feed and End.
++func BenchmarkFlagOffFlows(b *testing.B) {
++	r := rand.New(rand.NewSource(1))
++	var msgs [][]byte
++	for i := 0; i < 2000; i++ {
++		m := make([]byte, 20+r.Intn(400))
++		r.Read(m)
++		if i%2 == 0 {
++			m[0] = 1
++		}
++		msgs = append(msgs, m)
++	}
++	msgs = append(msgs, []byte("GET / HTTP/1.1\r\nHost: a\r\n\r\n"), []byte("EHLO a.example\r\n"))
++	cfg := contracts.DefaultConfig()
++	b.ReportAllocs()
++	b.ResetTimer()
++	for n := 0; n < b.N; n++ {
++		for _, m := range msgs {
++			in, _ := New(cfg, "")
++			in.Feed(m)
++			in.End("end")
++		}
++	}
++}
+diff --git a/go/internal/engine/probe_reads_test.go b/go/internal/engine/probe_reads_test.go
+new file mode 100644
+index 0000000..056bf60
+--- /dev/null
++++ b/go/internal/engine/probe_reads_test.go
+@@ -0,0 +1,62 @@
++package engine
++
++import (
++	"bytes"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/contracts"
++)
++
++// TestProbeReadsFixed pins the max_read_offset of the fixed-class datagram probes in
++// research/engineering/variants/probe_reads.json: flipping any byte after that offset (length unchanged)
++// must not change whether the probe fires, and flipping the byte at the offset must stop it.
++func TestProbeReadsFixed(t *testing.T) {
++	d, err := NewDatagram(contracts.DefaultConfig())
++	if err != nil {
++		t.Fatal(err)
++	}
++	mk := func(n int, set map[int]byte) []byte {
++		x := bytes.Repeat([]byte{0x5a}, n)
++		for o, v := range set {
++			x[o] = v
++		}
++		return x
++	}
++	cases := []struct {
++		family string
++		max    int
++		msg    []byte
++	}{
++		{"quic", 4, mk(40, map[int]byte{0: 0xc0, 1: 0, 2: 0, 3: 0, 4: 1, 5: 0, 6: 0})},
++		{"dtls", 2, mk(30, map[int]byte{0: 0x16, 1: 0xfe, 2: 0xfd})},
++		{"stun", 7, mk(30, map[int]byte{0: 0x01, 4: 0x21, 5: 0x12, 6: 0xa4, 7: 0x42})},
++		{"dhcp", 239, func() []byte { x := mk(300, map[int]byte{0: 1, 236: 0x63, 237: 0x82, 238: 0x53, 239: 0x63}); return x }()},
++		{"syslog", 0, mk(30, map[int]byte{0: '<'})},
++		{"ssdp", 14, append([]byte("HTTP/1.1 200 OK"), bytes.Repeat([]byte{'x'}, 20)...)},
++	}
++	has := func(m []byte, fam string) bool {
++		for _, c := range d.candidates(m, "") {
++			if c == fam {
++				return true
++			}
++		}
++		return false
++	}
++	for _, c := range cases {
++		if !has(c.msg, c.family) {
++			t.Fatalf("%s: positive example not recognised", c.family)
++		}
++		for o := c.max + 1; o < len(c.msg); o++ {
++			m := append([]byte(nil), c.msg...)
++			m[o] ^= 0xff
++			if !has(m, c.family) {
++				t.Fatalf("%s: byte %d beyond max_read_offset %d changed the probe", c.family, o, c.max)
++			}
++		}
++		m := append([]byte(nil), c.msg...)
++		m[c.max] ^= 0xff
++		if has(m, c.family) {
++			t.Fatalf("%s: byte at max_read_offset %d is not read", c.family, c.max)
++		}
++	}
++}
+diff --git a/go/internal/exp/bvar/bvar.go b/go/internal/exp/bvar/bvar.go
+new file mode 100644
+index 0000000..4b92ee0
+--- /dev/null
++++ b/go/internal/exp/bvar/bvar.go
+@@ -0,0 +1,88 @@
++// Package bvar is variant B: widened eligibility with A's regex signature matcher, on the shadow meter.
++package bvar
++
++import (
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++	"github.com/leenadav/protocol-detector/go/internal/parsing"
++	"github.com/leenadav/protocol-detector/go/internal/signatures"
++)
++
++// Mode is an eligibility mode (VARIANT_DESIGN.md section 4).
++type Mode string
++
++const (
++	T0 Mode = "B-T0" // dispatch ended in the unknown path (control, equals A)
++	T1 Mode = "B-T1" // ambiguous route and every parser rejected
++	T2 Mode = "B-T2" // text route ended malformed, unsupported or incomplete
++	T3 Mode = "B-T3" // named parser ended malformed, unsupported or budget
++	T4 Mode = "B-T4" // a parser identified: collision measurement only
++	U0 Mode = "B-U0"
++	U1 Mode = "B-U1" // every datagram candidate malformed or budget_exhausted
++	U2 Mode = "B-U2" // a validator identified: collision measurement only
++)
++
++// MeasurementOnly modes are never a production configuration.
++func (m Mode) MeasurementOnly() bool { return m == T4 || m == U2 }
++
++// Eligible reports whether the mode fires for this authoritative outcome.
++func Eligible(m Mode, a exp.Auth) bool {
++	text := a.Candidate == "text" || a.Candidate == "git_text" || a.Candidate == "tpkt"
++	switch m {
++	case T0:
++		return a.Transport == "tcp" && a.Unknown
++	case T1:
++		return a.Transport == "tcp" && a.Kind == "ambiguous"
++	case T2:
++		return a.Transport == "tcp" && text && (a.Kind == "malformed" || a.Kind == "unsupported" || a.Status == "incomplete")
++	case T3:
++		return a.Transport == "tcp" && !text && a.Candidate != "" && a.Candidate != "ambiguous" &&
++			(a.Kind == "malformed" || a.Kind == "unsupported" || a.Kind == "budget")
++	case T4:
++		return a.Transport == "tcp" && a.Status == "identified"
++	case U0:
++		return a.Transport == "udp" && a.Unknown
++	case U1:
++		return a.Transport == "udp" && (a.Status == "malformed" || a.Status == "budget_exhausted")
++	case U2:
++		return a.Transport == "udp" && a.Candidate == "validator"
++	}
++	return false
++}
++
++// New returns the evaluator for mode m. buffer is the signature buffer (A's signature_bytes, 2000); work is the
++// per-direction allowance in signatures.Work units (A's value for T0, or the 2^24 ceiling for production modes).
++// The matcher, contexts and truncation are A's: B ignores the truncated flag so that B-T0 equals A on the same bytes.
++func New(set *signatures.Set, m Mode, work int64) exp.Evaluator {
++	return func(w []byte, _ bool, a exp.Auth, _ *exp.Meter) exp.ExpVerdict {
++		if !Eligible(m, a) {
++			return exp.ExpVerdict{Kind: exp.Abstain, Reason: "ineligible", DecisionOffset: -1}
++		}
++		fam, payload, length := "unknown-tcp", "unknown-req-tcp-payload", "unknown-req-tcp-payload-length"
++		if a.Transport == "udp" {
++			fam, payload, length = "unknown-udp", "unknown-req-udp-payload", "unknown-req-udp-payload-length"
++		}
++		if set == nil || !set.Wants(fam) {
++			return exp.ExpVerdict{Kind: exp.NoMatch, Reason: exp.ReasonNoRules, DecisionOffset: -1}
++		}
++		wk := signatures.Work{Limit: work}
++		if !wk.Charge(int64(len(w))) { // A charges the copy of the buffer first
++			return exp.ExpVerdict{Kind: exp.Abstain, Reason: exp.ReasonMeter, DecisionOffset: -1}
++		}
++		n := int64(len(w))
++		if a.Len > 0 {
++			n = int64(a.Len)
++		}
++		ctx := parsing.Contexts{payload: append([]byte{}, w...), length: n}
++		match, _ := set.MatchBudgeted(fam, ctx, &wk)
++		v := exp.ExpVerdict{WorkUnits: wk.Used, DecisionOffset: -1, BitsRobust: -1} // -1: not applicable, A's R4 gate stays
++		switch {
++		case wk.Exhausted:
++			v.Kind, v.Reason = exp.Abstain, exp.ReasonMeter
++		case match != nil:
++			v.Kind, v.Protocol = exp.Match, match.Name
++		default:
++			v.Kind = exp.NoMatch
++		}
++		return v
++	}
++}
+diff --git a/go/internal/exp/bvar/bvar_test.go b/go/internal/exp/bvar/bvar_test.go
+new file mode 100644
+index 0000000..28c23fb
+--- /dev/null
++++ b/go/internal/exp/bvar/bvar_test.go
+@@ -0,0 +1,184 @@
++package bvar
++
++import (
++	"math/rand"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/content"
++	"github.com/leenadav/protocol-detector/go/internal/contracts"
++	"github.com/leenadav/protocol-detector/go/internal/engine"
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++	"github.com/leenadav/protocol-detector/go/internal/signatures"
++)
++
++const monotone = `[
++ {"name":"magic-app","conditions":[{"context":"unknown-req-tcp-payload","pattern":"ZQ-MAGIC-7"}]},
++ {"name":"udp-app","conditions":[{"context":"unknown-req-udp-payload","pattern":"UDPMAGIC!"}]}
++]`
++
++const sigs = `[
++ {"name":"magic-app","conditions":[{"context":"unknown-req-tcp-payload","pattern":"ZQ-MAGIC-7"}]},
++ {"name":"len-app","conditions":[{"context":"unknown-req-tcp-payload-length","operator":"equal-to","value":37}]},
++ {"name":"udp-app","conditions":[{"context":"unknown-req-udp-payload","pattern":"UDPMAGIC!"}]}
++]`
++
++func load(t *testing.T) *signatures.Set { return loadSet(t, sigs) }
++
++func loadSet(t *testing.T, sigs string) *signatures.Set {
++	pack, err := content.Load("../../../../migration/fixtures/content.json")
++	if err != nil {
++		t.Fatal(err)
++	}
++	s, err := signatures.FromJSON([]byte(sigs), pack)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return s
++}
++
++func cfg() contracts.Config {
++	c := contracts.DefaultConfig()
++	c.RetainContexts = true
++	return c
++}
++
++func messages() [][]byte {
++	r := rand.New(rand.NewSource(11))
++	var out [][]byte
++	for i := 0; i < 400; i++ {
++		x := make([]byte, 1+r.Intn(120))
++		r.Read(x)
++		x[0] = 0x01 // routes to Unknown, not a named family
++		if i%4 == 0 && len(x) > 20 {
++			copy(x[5:], "ZQ-MAGIC-7")
++		}
++		if i%9 == 0 {
++			x = append(x[:0:0], make([]byte, 37)...)
++			x[0] = 0x01
++		}
++		out = append(out, x)
++	}
++	return out
++}
++
++// B-T0 is the control: with no signatures loaded in the engine, the shadow must give the verdict A gives with them loaded,
++// for every message and every segmentation.
++func TestBT0EqualsA(t *testing.T) {
++	set := loadSet(t, monotone)
++	win := cfg().SignatureBytes
++	for _, seg := range []int{1 << 20, 7, 1} {
++		agree, matches := 0, 0
++		for _, m := range messages() {
++			a, err := engine.New(cfg(), "")
++			if err != nil {
++				t.Fatal(err)
++			}
++			if err := a.SetSignatures(set); err != nil {
++				t.Fatal(err)
++			}
++			feed(a, m, seg)
++			want := ""
++			if o := a.Observation; o.Application != nil && o.Scope == "signature_match" {
++				want = *o.Application
++			}
++
++			meter := exp.NewMeter(win, 1<<30, 1<<40)
++			exp.SetGlobal(func() *exp.Tap { return exp.NewTap(win, meter, New(set, T0, engine.SignatureWorkLimitFor(set, win))) })
++			b, _ := engine.New(cfg(), "")
++			feed(b, m, seg)
++			exp.SetGlobal(nil)
++			got := ""
++			if b.ExpResult().Kind == exp.Match {
++				got = b.ExpResult().Protocol
++			}
++			if b.Observation.Application != nil {
++				t.Fatalf("authoritative output changed by the shadow: %v", *b.Observation.Application)
++			}
++			if got != want {
++				t.Fatalf("seg %d len %d: A %q, B-T0 %q (%+v)", seg, len(m), want, got, b.ExpResult())
++			}
++			agree++
++			if want != "" {
++				matches++
++			}
++		}
++		if matches < 50 {
++			t.Fatalf("test has too few matches to be meaningful: %d", matches)
++		}
++		t.Logf("segment %d: %d messages agree, %d matched", seg, agree, matches)
++	}
++}
++
++func feed(in *engine.Inspector, m []byte, seg int) {
++	for i := 0; i < len(m); i += seg {
++		j := i + seg
++		if j > len(m) {
++			j = len(m)
++		}
++		in.Feed(m[i:j])
++	}
++	in.End("test end")
++}
++
++func TestEligibilityModes(t *testing.T) {
++	cases := []struct {
++		m Mode
++		a exp.Auth
++		w bool
++	}{
++		{T0, exp.Auth{Transport: "tcp", Unknown: true}, true},
++		{T0, exp.Auth{Transport: "tcp", Status: "identified", Candidate: "ssh"}, false},
++		{T1, exp.Auth{Transport: "tcp", Kind: "ambiguous"}, true},
++		{T2, exp.Auth{Transport: "tcp", Candidate: "text", Kind: "malformed"}, true},
++		{T3, exp.Auth{Transport: "tcp", Candidate: "ssh", Kind: "malformed"}, true},
++		{T3, exp.Auth{Transport: "tcp", Candidate: "text", Kind: "malformed"}, false},
++		{T4, exp.Auth{Transport: "tcp", Status: "identified"}, true},
++		{U1, exp.Auth{Transport: "udp", Status: "malformed"}, true},
++		{U2, exp.Auth{Transport: "udp", Candidate: "validator"}, true},
++		{U0, exp.Auth{Transport: "tcp", Unknown: true}, false},
++	}
++	for i, c := range cases {
++		if Eligible(c.m, c.a) != c.w {
++			t.Fatalf("case %d: %s %+v", i, c.m, c.a)
++		}
++	}
++	if !T4.MeasurementOnly() || T1.MeasurementOnly() {
++		t.Fatal("measurement-only flags")
++	}
++}
++
++// A non-monotone set (an exact-length rule) makes A's own verdict depend on how the stream is segmented, because A
++// evaluates the growing buffer after every update and the first match is terminal. B evaluates the window once.
++// Whole-message feeding must agree; the other segmentations are measured and reported, not asserted equal.
++func TestNonMonotoneSegmentationFinding(t *testing.T) {
++	set := load(t)
++	win := cfg().SignatureBytes
++	for _, seg := range []int{1 << 20, 7, 1} {
++		differ := 0
++		for _, m := range messages() {
++			a, _ := engine.New(cfg(), "")
++			_ = a.SetSignatures(set)
++			feed(a, m, seg)
++			want := ""
++			if o := a.Observation; o.Application != nil && o.Scope == "signature_match" {
++				want = *o.Application
++			}
++			meter := exp.NewMeter(win, 1<<30, 1<<40)
++			exp.SetGlobal(func() *exp.Tap { return exp.NewTap(win, meter, New(set, T0, engine.SignatureWorkLimitFor(set, win))) })
++			b, _ := engine.New(cfg(), "")
++			feed(b, m, seg)
++			exp.SetGlobal(nil)
++			got := ""
++			if v := b.ExpResult(); v.Kind == exp.Match {
++				got = v.Protocol
++			}
++			if got != want {
++				differ++
++			}
++		}
++		t.Logf("segment %d: A and B-T0 differ on %d of %d messages", seg, differ, len(messages()))
++		if seg == 1<<20 && differ != 0 {
++			t.Fatalf("whole-message feeding must agree, %d differ", differ)
++		}
++	}
++}
+diff --git a/go/internal/exp/cmatch/cmatch.go b/go/internal/exp/cmatch/cmatch.go
+new file mode 100644
+index 0000000..316442c
+--- /dev/null
++++ b/go/internal/exp/cmatch/cmatch.go
+@@ -0,0 +1,310 @@
++// Package cmatch is variant C's matcher: bounded, deterministic primitives with no backtracking and no
++// 7-byte literal requirement. Evaluation is three-valued (Kleene) over the captured window, so a rule whose
++// decision needs bytes beyond the window abstains rather than guessing.
++package cmatch
++
++import "sort"
++
++const (
++	HMax = 64      // window-literal hits per direction
++	CMax = 256     // rule confirmations per direction
++	XMax = 1 << 20 // primitive evaluations per direction
++	// ScanCap is the largest scan list the index accepts (rules without a constant atom).
++	ScanCap = 64
++)
++
++type Atom struct {
++	Kind    string // const, mask, range, enum, lenrel, window
++	Off     int
++	FromEnd bool
++	Width   int
++	Little  bool
++	Bytes   []byte // const, window literal
++	Mask    uint64
++	Value   uint64
++	Lo, Hi  uint64 // range; window start-offset bounds
++	Vals    []uint64
++	C       int // lenrel: field + C == message length
++}
++
++type Rule struct {
++	ID, Protocol, Transport, Direction string
++	Atoms                              []Atom
++	LenLo, LenHi                       int // message length bounds; enforced only when LenObservable
++	LenObservable                      bool
++	Bits                               float64 // I_robust, carried into every match
++}
++
++type Tri int8
++
++const (
++	False Tri = iota
++	True
++	Unknown
++)
++
++func (a Atom) extent() int { // bytes needed from the start (not from-end atoms)
++	switch a.Kind {
++	case "const":
++		return a.Off + len(a.Bytes)
++	case "window":
++		return int(a.Hi) + len(a.Bytes)
++	default:
++		return a.Off + a.Width
++	}
++}
++
++// Extent is the longest read from the start of the message of any atom of the rule.
++func (r Rule) Extent() int {
++	m := 0
++	for _, a := range r.Atoms {
++		if !a.FromEnd && a.extent() > m {
++			m = a.extent()
++		}
++	}
++	return m
++}
++
++func load(w []byte, off, width int, little bool) uint64 {
++	var v uint64
++	for j := 0; j < width; j++ {
++		b := uint64(w[off+j])
++		if little {
++			v |= b << (8 * uint(j))
++		} else {
++			v = v<<8 | b
++		}
++	}
++	return v
++}
++
++// evalAtom reports the atom's value over window w of a message of total length n, and the end offset it read.
++func evalAtom(a Atom, w []byte, n int) (Tri, int) {
++	trunc := n > len(w)
++	start := a.Off
++	if a.FromEnd {
++		start = n - a.Off
++		if start < 0 {
++			return False, 0
++		}
++	}
++	span := a.Width
++	switch a.Kind {
++	case "const":
++		span = len(a.Bytes)
++	case "window":
++		lo, hi := int(a.Lo), int(a.Hi)
++		if a.FromEnd {
++			lo, hi = n-int(a.Hi)-len(a.Bytes), n-int(a.Lo)-len(a.Bytes)
++		}
++		sawBeyond := false
++		for p := lo; p <= hi; p++ {
++			if p < 0 || p+len(a.Bytes) > n {
++				continue
++			}
++			if p+len(a.Bytes) > len(w) {
++				sawBeyond = true
++				continue
++			}
++			ok := true
++			for j, b := range a.Bytes {
++				if w[p+j] != b {
++					ok = false
++					break
++				}
++			}
++			if ok {
++				return True, p + len(a.Bytes)
++			}
++		}
++		if sawBeyond && trunc {
++			return Unknown, len(w)
++		}
++		return False, minI(hi+len(a.Bytes), len(w))
++	}
++	if start+span > n {
++		return False, start + span
++	}
++	if start+span > len(w) {
++		return Unknown, len(w)
++	}
++	switch a.Kind {
++	case "const":
++		for j, b := range a.Bytes {
++			if w[start+j] != b {
++				return False, start + j + 1
++			}
++		}
++		return True, start + span
++	case "mask":
++		return b2t(load(w, start, a.Width, a.Little)&a.Mask == a.Value), start + span
++	case "range":
++		v := load(w, start, a.Width, a.Little)
++		return b2t(v >= a.Lo && v <= a.Hi), start + span
++	case "enum":
++		v := load(w, start, a.Width, a.Little)
++		for _, x := range a.Vals {
++			if x == v {
++				return True, start + span
++			}
++		}
++		return False, start + span
++	case "lenrel":
++		return b2t(int64(load(w, start, a.Width, a.Little))+int64(a.C) == int64(n)), start + span
++	}
++	return False, 0
++}
++
++func b2t(b bool) Tri {
++	if b {
++		return True
++	}
++	return False
++}
++
++func minI(a, b int) int {
++	if a < b {
++		return a
++	}
++	return b
++}
++
++// Result of evaluating the whole set on one message.
++type Result struct {
++	Matches        []*Rule
++	Unknown        bool // some rule could not be decided inside the window
++	DecisionOffset int
++	Work           int64
++	Abstain        string // "" or a cap reason
++	Hits           int
++}
++
++// Matcher evaluates a rule set. Indexed matchers group rules by their first constant single-byte atom (D).
++type Matcher struct {
++	Rules    []*Rule
++	Indexed  bool
++	byOff    map[int]map[byte][]*Rule
++	offs     []int
++	scan     []*Rule
++	Rejected int // rules refused at load (scan list over the cap)
++}
++
++// NewMatcher builds the matcher; with idx, rules lacking a constant atom beyond ScanCap are refused (counted, never silently dropped).
++func NewMatcher(rules []*Rule, idx bool) *Matcher {
++	m := &Matcher{Indexed: idx}
++	if !idx {
++		m.Rules = rules
++		return m
++	}
++	m.byOff = map[int]map[byte][]*Rule{}
++	for _, r := range rules {
++		key := -1
++		for i, a := range r.Atoms {
++			if a.Kind == "const" && !a.FromEnd {
++				key = i
++				break
++			}
++		}
++		if key < 0 {
++			if len(m.scan) >= ScanCap {
++				m.Rejected++
++				continue
++			}
++			m.scan = append(m.scan, r)
++		} else {
++			a := r.Atoms[key]
++			if m.byOff[a.Off] == nil {
++				m.byOff[a.Off] = map[byte][]*Rule{}
++			}
++			m.byOff[a.Off][a.Bytes[0]] = append(m.byOff[a.Off][a.Bytes[0]], r)
++		}
++		m.Rules = append(m.Rules, r)
++	}
++	for o := range m.byOff {
++		m.offs = append(m.offs, o)
++	}
++	sort.Ints(m.offs)
++	return m
++}
++
++func (m *Matcher) evalRule(r *Rule, w []byte, n int, res *Result) Tri {
++	if r.LenObservable && (n < r.LenLo || n > r.LenHi) {
++		res.Work++
++		return False
++	}
++	out := True
++	dec := 0
++	for _, a := range r.Atoms {
++		res.Work++
++		if a.Kind == "window" {
++			res.Work += int64(a.Hi-a.Lo) + 1
++		}
++		t, end := evalAtom(a, w, n)
++		if a.Kind == "window" && t == True {
++			res.Hits++
++			if res.Hits > HMax {
++				res.Abstain = "cap-hits"
++			}
++		}
++		if t == False { // a refutation decides the rule; the offset is the farthest byte read to get there
++			if end > dec {
++				dec = end
++			}
++			if dec > res.DecisionOffset {
++				res.DecisionOffset = dec
++			}
++			return False
++		}
++		if end > dec {
++			dec = end
++		}
++		if t == Unknown {
++			out = Unknown
++		}
++	}
++	if dec > res.DecisionOffset {
++		res.DecisionOffset = dec
++	}
++	return out
++}
++
++// Eval evaluates the set over window w of a message of total length n. All work is in primitive evaluations.
++func (m *Matcher) Eval(w []byte, n int) Result {
++	var res Result
++	cand := m.Rules
++	if m.Indexed {
++		cand = append([]*Rule(nil), m.scan...)
++		for _, o := range m.offs {
++			res.Work++
++			if o < len(w) {
++				cand = append(cand, m.byOff[o][w[o]]...)
++			} else if n > len(w) {
++				for _, rs := range m.byOff[o] { // byte not captured: every rule keyed here stays possible
++					cand = append(cand, rs...)
++				}
++			}
++		}
++	}
++	if m.Indexed && len(cand) > CMax { // confirmations: candidates the index lets through
++		res.Abstain = "cap-confirm"
++		return res
++	}
++	for _, r := range cand { // a naive scan evaluates every rule; the cap that binds there is XMax
++		if res.Work >= XMax {
++			res.Abstain = "cap-work"
++			res.Matches = nil
++			return res
++		}
++		if res.Abstain != "" {
++			res.Matches = nil
++			return res
++		}
++		switch m.evalRule(r, w, n, &res) {
++		case True:
++			res.Matches = append(res.Matches, r)
++		case Unknown:
++			res.Unknown = true
++		}
++	}
++	return res
++}
+diff --git a/go/internal/exp/cmatch/cmatch_test.go b/go/internal/exp/cmatch/cmatch_test.go
+new file mode 100644
+index 0000000..de9e446
+--- /dev/null
++++ b/go/internal/exp/cmatch/cmatch_test.go
+@@ -0,0 +1,153 @@
++package cmatch
++
++import (
++	"math/rand"
++	"testing"
++)
++
++func c(off int, hexb ...byte) Atom { return Atom{Kind: "const", Off: off, Bytes: hexb} }
++
++func eval(r *Rule, w []byte, n int) Result { return NewMatcher([]*Rule{r}, false).Eval(w, n) }
++
++// Truncation: a window shorter than the rule's extent, with more message behind it, must abstain, never match or refute on bytes it did not read.
++func TestTruncationAbstains(t *testing.T) {
++	r := &Rule{ID: "r", Atoms: []Atom{c(0, 1), c(10, 9)}}
++	msg := make([]byte, 30)
++	msg[0], msg[10] = 1, 9
++	for n := 1; n <= 30; n++ {
++		w := msg[:n]
++		got := eval(r, w, 30) // message length 30, window n
++		switch {
++		case n >= 11 && len(got.Matches) != 1:
++			t.Fatalf("window %d: want match, got %+v", n, got)
++		case n < 11 && (len(got.Matches) != 0 || !got.Unknown):
++			t.Fatalf("window %d: must abstain (unknown), got %+v", n, got)
++		}
++	}
++	// a refutation inside the window stands even when the window is short
++	bad := make([]byte, 30)
++	bad[0] = 2
++	if got := eval(r, bad[:4], 30); len(got.Matches) != 0 || got.Unknown {
++		t.Fatalf("byte 0 refutes; got %+v", got)
++	}
++	// short message: the window is the whole message, so a missing byte is a no-match, not unknown
++	if got := eval(r, msg[:5], 5); len(got.Matches) != 0 || got.Unknown {
++		t.Fatalf("short message: %+v", got)
++	}
++}
++
++func TestFromEndAndLength(t *testing.T) {
++	r := &Rule{ID: "r", LenObservable: true, LenLo: 8, LenHi: 8, Atoms: []Atom{{Kind: "const", Off: 2, FromEnd: true, Bytes: []byte{0xAA, 0xBB}}}}
++	m := []byte{0, 0, 0, 0, 0, 0, 0xAA, 0xBB}
++	if got := eval(r, m, 8); len(got.Matches) != 1 {
++		t.Fatalf("%+v", got)
++	}
++	if got := eval(r, append(m, 0), 9); len(got.Matches) != 0 {
++		t.Fatalf("length 9 must fail the length bound: %+v", got)
++	}
++	// from_end with a truncated window cannot be decided
++	r2 := &Rule{ID: "r2", Atoms: []Atom{{Kind: "const", Off: 2, FromEnd: true, Bytes: []byte{0xAA, 0xBB}}}}
++	if got := eval(r2, m[:4], 8); len(got.Matches) != 0 || !got.Unknown {
++		t.Fatalf("%+v", got)
++	}
++}
++
++func TestLengthOfEndianAndWindow(t *testing.T) {
++	r := &Rule{ID: "r", Atoms: []Atom{{Kind: "lenrel", Off: 0, Width: 2, Little: true, C: 2}, {Kind: "window", Bytes: []byte("GET"), Lo: 4, Hi: 20}}}
++	m := make([]byte, 30)
++	m[0], m[1] = 28, 0 // 28 + 2 == 30
++	copy(m[9:], "GET")
++	if got := eval(r, m, 30); len(got.Matches) != 1 {
++		t.Fatalf("%+v", got)
++	}
++	m[0] = 27
++	if got := eval(r, m, 30); len(got.Matches) != 0 {
++		t.Fatalf("%+v", got)
++	}
++}
++
++func TestEnumMaskRange(t *testing.T) {
++	m := []byte{0x12, 0x34, 0, 5}
++	for _, tc := range []struct {
++		a Atom
++		w bool
++	}{
++		{Atom{Kind: "range", Off: 0, Width: 2, Lo: 0x1200, Hi: 0x12ff}, true},
++		{Atom{Kind: "range", Off: 0, Width: 2, Little: true, Lo: 0x3412, Hi: 0x3412}, true},
++		{Atom{Kind: "mask", Off: 1, Width: 1, Mask: 0xf0, Value: 0x30}, true},
++		{Atom{Kind: "enum", Off: 3, Width: 1, Vals: []uint64{4, 5}}, true},
++		{Atom{Kind: "enum", Off: 3, Width: 1, Vals: []uint64{1, 2}}, false},
++	} {
++		got := eval(&Rule{ID: "r", Atoms: []Atom{tc.a}}, m, 4)
++		if (len(got.Matches) == 1) != tc.w {
++			t.Fatalf("%+v", tc.a)
++		}
++	}
++}
++
++// Caps: more than HMax window hits abstain; the indexed matcher refuses more than CMax confirmations; work stops at XMax.
++func TestCaps(t *testing.T) {
++	var rs []*Rule
++	for i := 0; i < HMax+5; i++ {
++		rs = append(rs, &Rule{ID: "w", Atoms: []Atom{{Kind: "window", Bytes: []byte("abc"), Lo: 0, Hi: 20}}})
++	}
++	m := []byte("xxabcxxxxxxxxxxxxxxxxxxxxxxx")
++	if got := NewMatcher(rs, false).Eval(m, len(m)); got.Abstain != "cap-hits" || len(got.Matches) != 0 {
++		t.Fatalf("%+v", got)
++	}
++	var many []*Rule
++	for i := 0; i < CMax+10; i++ {
++		many = append(many, &Rule{ID: "k", Atoms: []Atom{c(0, 7), c(1+i%5, byte(i))}})
++	}
++	if got := NewMatcher(many, true).Eval([]byte{7, 1, 2, 3}, 4); got.Abstain != "cap-confirm" {
++		t.Fatalf("%+v", got)
++	}
++	var huge []*Rule
++	for i := 0; i < XMax+10; i++ {
++		huge = append(huge, &Rule{ID: "h", Atoms: []Atom{c(0, 9)}})
++	}
++	if got := NewMatcher(huge, false).Eval([]byte{1}, 1); got.Abstain != "cap-work" || got.Work > XMax+1 {
++		t.Fatalf("work %d abstain %q", got.Work, got.Abstain)
++	}
++	// scan list cap at load
++	var noconst []*Rule
++	for i := 0; i < ScanCap+3; i++ {
++		noconst = append(noconst, &Rule{ID: "n", Atoms: []Atom{{Kind: "range", Off: 0, Width: 1, Lo: 0, Hi: 255}}})
++	}
++	if mm := NewMatcher(noconst, true); mm.Rejected != 3 {
++		t.Fatalf("rejected %d", mm.Rejected)
++	}
++}
++
++// The index is an optimisation: on random rule sets it must return exactly the matches the naive scan returns.
++func TestIndexedEqualsNaive(t *testing.T) {
++	r := rand.New(rand.NewSource(3))
++	for round := 0; round < 200; round++ {
++		var rs []*Rule
++		for i := 0; i < 20; i++ {
++			rule := &Rule{ID: string(rune('a' + i))}
++			for j := 0; j < 1+r.Intn(3); j++ {
++				rule.Atoms = append(rule.Atoms, c(r.Intn(6), byte(r.Intn(3))))
++			}
++			rs = append(rs, rule)
++		}
++		msg := make([]byte, 4+r.Intn(8))
++		for i := range msg {
++			msg[i] = byte(r.Intn(3))
++		}
++		a := NewMatcher(rs, false).Eval(msg, len(msg))
++		b := NewMatcher(rs, true).Eval(msg, len(msg))
++		if len(a.Matches) != len(b.Matches) {
++			t.Fatalf("round %d: naive %d, indexed %d", round, len(a.Matches), len(b.Matches))
++		}
++		ids := map[*Rule]bool{}
++		for _, m := range a.Matches {
++			ids[m] = true
++		}
++		for _, m := range b.Matches {
++			if !ids[m] {
++				t.Fatalf("round %d: indexed matched a rule the scan did not", round)
++			}
++		}
++	}
++}
+diff --git a/go/internal/exp/cnull/cnull.go b/go/internal/exp/cnull/cnull.go
+new file mode 100644
+index 0000000..adb2a86
+--- /dev/null
++++ b/go/internal/exp/cnull/cnull.go
+@@ -0,0 +1,135 @@
++// Package cnull implements C_GATE_NULL_SPEC.md: the robust-null bits I_robust of a rule,
++// computed from corpus S only. It never raises bits above the uniform null (floor 2^-8 per byte).
++package cnull
++
++import "math"
++
++const (
++	Floor  = 1.0 / 256
++	AlphaX = 1e-3
++	Delta  = 0.05
++	MinCtx = 30
++	PosMax = 64
++)
++
++type Unit struct {
++	ID   string
++	Msgs [][]byte
++}
++type Corpus struct{ Units []Unit }
++
++// Model holds cluster-aware counts behind the position, bigram and trigram nulls.
++// Every cell is estimated by the section-2 excess test: the analytic 2^-8 stands unless
++// the Poisson tail over units rejects it, in which case the UCL is used (floored at 2^-8).
++type Model struct {
++	C        *Corpus
++	cnt      map[uint64]int     // messages with the cell event
++	ucnt     map[uint64]int     // units with >=1 cell event
++	ctxN     map[uint64]int     // eligible messages in the context
++	ctxU     map[uint64]int     // units with >=1 eligible message
++	ctxMu    map[uint64]float64 // sum over units of min(1, e_u * 2^-8)
++	lenCount map[int]int
++	nMsgs    int
++}
++
++const (
++	tPos uint64 = iota + 1
++	tBi
++	tTri
++)
++
++func kPos(p int) uint64 {
++	if p >= PosMax {
++		p = PosMax
++	}
++	return tPos<<48 | uint64(p)
++}
++func kPosB(p int, b byte) uint64 { return kPos(p)<<8 | uint64(b) }
++func kBiCtx(p int, prev byte) uint64 {
++	if p >= PosMax {
++		p = PosMax
++	}
++	return tBi<<48 | uint64(p)<<8 | uint64(prev)
++}
++func kBi(p int, prev, b byte) uint64 { return kBiCtx(p, prev)<<8 | uint64(b) }
++func kTriCtx(a, b byte) uint64       { return tTri<<48 | uint64(a)<<8 | uint64(b) }
++func kTri(a, b, c byte) uint64       { return kTriCtx(a, b)<<8 | uint64(c) }
++
++func NewModel(c *Corpus) *Model {
++	m := &Model{C: c, cnt: map[uint64]int{}, ucnt: map[uint64]int{}, ctxN: map[uint64]int{}, ctxU: map[uint64]int{}, ctxMu: map[uint64]float64{}, lenCount: map[int]int{}}
++	for _, u := range c.Units {
++		cellU := map[uint64]struct{}{}
++		ctxE := map[uint64]int{}
++		ctxF := func(k uint64) { ctxE[k]++; m.ctxN[k]++ }
++		cellF := func(k uint64) { m.cnt[k]++; cellU[k] = struct{}{} }
++		for _, x := range u.Msgs {
++			m.nMsgs++
++			m.lenCount[len(x)]++
++			for p, b := range x {
++				ctxF(kPos(p))
++				cellF(kPosB(p, b))
++				if p > 0 {
++					ctxF(kBiCtx(p, x[p-1]))
++					cellF(kBi(p, x[p-1], b))
++					// pooled (position-agnostic) order-1, used as the trigram backoff
++					ctxF(kBiCtx(PosMax, x[p-1]))
++					cellF(kBi(PosMax, x[p-1], b))
++				}
++				if p > 1 {
++					ctxF(kTriCtx(x[p-2], x[p-1]))
++					cellF(kTri(x[p-2], x[p-1], b))
++				}
++			}
++		}
++		for k, e := range ctxE {
++			m.ctxU[k]++
++			m.ctxMu[k] += math.Min(1, float64(e)*Floor)
++		}
++		for k := range cellU {
++			m.ucnt[k]++
++		}
++	}
++	return m
++}
++
++func fl(x float64) float64 {
++	if x < Floor {
++		return Floor
++	}
++	if x > 1 {
++		return 1
++	}
++	return x
++}
++
++// cell is q~ for one cell: analytic 2^-8 unless rejected by the cluster excess test.
++func (m *Model) cell(ctx, cl uint64, dc float64) float64 {
++	n := m.ctxN[ctx]
++	ku := m.ucnt[cl]
++	if n == 0 || ku == 0 || PoissonTail(m.ctxMu[ctx], ku) >= AlphaX {
++		return Floor
++	}
++	return fl(math.Max(WilsonUpper(m.cnt[cl], n, dc), WilsonUpper(ku, m.ctxU[ctx], dc)))
++}
++
++// qPos is q~ for byte value b at position p (pooled for p>=64).
++func (m *Model) qPos(p int, b byte, dc float64) float64 { return m.cell(kPos(p), kPosB(p, b), dc) }
++
++// qBi is q~(b | prev) at position p; falls back to the marginal when the context is thin.
++func (m *Model) qBi(p int, prev, b byte, dc float64) float64 {
++	if m.ctxN[kBiCtx(p, prev)] < MinCtx {
++		return m.qPos(p, b, dc)
++	}
++	return m.cell(kBiCtx(p, prev), kBi(p, prev, b), dc)
++}
++
++// qTri is the pooled order-2 conditional with backoff to pooled order-1 then 2^-8.
++func (m *Model) qTri(a, b, c byte, dc float64) float64 {
++	if m.ctxN[kTriCtx(a, b)] >= MinCtx {
++		return m.cell(kTriCtx(a, b), kTri(a, b, c), dc)
++	}
++	if m.ctxN[kBiCtx(PosMax, b)] >= MinCtx {
++		return m.cell(kBiCtx(PosMax, b), kBi(PosMax, b, c), dc)
++	}
++	return Floor
++}
+diff --git a/go/internal/exp/cnull/cnull_test.go b/go/internal/exp/cnull/cnull_test.go
+new file mode 100644
+index 0000000..e06e049
+--- /dev/null
++++ b/go/internal/exp/cnull/cnull_test.go
+@@ -0,0 +1,183 @@
++package cnull
++
++import (
++	"math"
++	"math/rand"
++	"testing"
++)
++
++func corpus(seed int64, n, length int, mut func(i int, x []byte)) *Corpus {
++	r := rand.New(rand.NewSource(seed))
++	c := &Corpus{}
++	for i := 0; i < n; i++ {
++		x := make([]byte, length)
++		r.Read(x)
++		if mut != nil {
++			mut(i, x)
++		}
++		c.Units = append(c.Units, Unit{ID: itoa(i), Msgs: [][]byte{x}})
++	}
++	return c
++}
++
++func zeros(x []byte, a, b int) {
++	for i := a; i < b; i++ {
++		x[i] = 0
++	}
++}
++
++// Check 1: seven zero bytes at offset 0 are common in negatives.
++func TestCheck1SevenZeros(t *testing.T) {
++	m := NewModel(corpus(1, 3000, 64, func(i int, x []byte) {
++		if i%10 != 0 {
++			zeros(x, 0, 8)
++		}
++	}))
++	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Const, Off: 0, Bytes: make([]byte, 7)}}})
++	if r.IUnif != 56 || r.IRobust >= 5 || r.IRobust >= Theta(4096, 1e-6) {
++		t.Fatalf("%+v", r)
++	}
++}
++
++// Check 2: a 4-byte magic never seen in 3000 negatives keeps its 32 bits.
++func TestCheck2MagicNeverSeen(t *testing.T) {
++	m := NewModel(corpus(2, 3000, 64, nil))
++	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Const, Off: 0, Bytes: []byte{0xDE, 0xAD, 0xBE, 0xEF}}}})
++	if math.Abs(r.IRobust-32) > 1e-9 || r.Rejected != 0 {
++		t.Fatalf("%+v", r)
++	}
++}
++
++// Check 3: windowed GET seen in 40 of 3000 units is rejected and cannot carry a rule.
++func TestCheck3WindowedGET(t *testing.T) {
++	m := NewModel(corpus(3, 3000, 300, func(i int, x []byte) {
++		if i < 40 {
++			copy(x[10+i:], "GET")
++		}
++	}))
++	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Window, Lo: 0, Hi: 255, Bytes: []byte("GET")}}})
++	if r.IRobust > 8 || r.IRobust < 4 || r.Binding != "event" {
++		t.Fatalf("%+v", r)
++	}
++}
++
++// Check 4: a rare 6-byte windowed literal with no hits is not rejected and keeps ~40 bits.
++func TestCheck4RareWindow(t *testing.T) {
++	m := NewModel(corpus(4, 3000, 300, nil))
++	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Window, Lo: 0, Hi: 255, Bytes: []byte{1, 2, 3, 4, 5, 6}}}})
++	if r.Rejected != 0 || r.IRobust < 35 || r.IRobust > r.IUnif {
++		t.Fatalf("%+v", r)
++	}
++}
++
++// Check 5: padding-then-field is one block; its bits are those of the block, not 24.
++func TestCheck5PaddingField(t *testing.T) {
++	m := NewModel(corpus(5, 3000, 64, func(i int, x []byte) {
++		if i%5 != 0 {
++			zeros(x, 4, 7)
++		}
++	}))
++	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: Const, Off: 4, Bytes: []byte{0, 0}}, {Kind: Const, Off: 6, Bytes: []byte{0}}}})
++	if r.IUnif != 24 || r.IRobust >= 2 {
++		t.Fatalf("%+v", r)
++	}
++}
++
++// Check 6: I_robust <= I_unif for every rule; a rule's report does not depend on other rules in the set.
++func TestCheck6Consistency(t *testing.T) {
++	m := NewModel(corpus(6, 1500, 120, func(i int, x []byte) {
++		if i%3 != 0 {
++			zeros(x, 0, 4)
++		}
++		if i%50 == 0 {
++			copy(x[20:], "HTTP")
++		}
++		n := len(x)
++		x[8], x[9] = byte((n-2)>>8), byte(n-2)
++	}))
++	r := rand.New(rand.NewSource(7))
++	var reps []Report
++	for k := 0; k < 300; k++ {
++		var a Atom
++		switch r.Intn(5) {
++		case 0:
++			b := make([]byte, 1+r.Intn(8))
++			r.Read(b)
++			if r.Intn(2) == 0 {
++				b = make([]byte, 1+r.Intn(8))
++			}
++			a = Atom{Kind: Const, Off: r.Intn(40), Bytes: b}
++		case 1:
++			a = Atom{Kind: Set, Off: r.Intn(40), Vals: []byte{byte(r.Intn(256)), 0}}
++		case 2:
++			b := make([]byte, 2+r.Intn(5))
++			r.Read(b)
++			a = Atom{Kind: Window, Lo: r.Intn(10), Hi: 10 + r.Intn(100), Bytes: b}
++		case 3:
++			a = Atom{Kind: LenRel, Off: 8, W: 2, C: 2}
++		default:
++			a = Atom{Kind: Const, Off: 20, Bytes: []byte("HTTP")}
++		}
++		rule := Rule{Atoms: []Atom{a}}
++		if k%4 == 0 {
++			rule.Atoms = append(rule.Atoms, Atom{Kind: Const, Off: 30 + r.Intn(10), Bytes: []byte{byte(r.Intn(256))}})
++		}
++		rep := m.Evaluate(rule)
++		if rep.IRobust > rep.IUnif+1e-9 || rep.IPos > rep.IUnif+1e-9 || rep.IBigram > rep.IUnif+1e-9 || rep.IEvent > rep.IUnif+1e-9 {
++			t.Fatalf("rule %d exceeds uniform: %+v", k, rep)
++		}
++		if again := m.Evaluate(rule); again.IRobust != rep.IRobust {
++			t.Fatalf("not deterministic: %+v vs %+v rule %+v", rep, again, rule)
++		}
++		reps = append(reps, rep)
++	}
++	// Adding rules only raises theta, never any rule's own bits (rule bits are set-independent).
++	if Theta(10, 1e-6) >= Theta(4096, 1e-6) {
++		t.Fatal("theta must grow with R")
++	}
++	if th := Theta(4096, 1e-6); math.Abs(th-32.9) > 0.1 {
++		t.Fatalf("theta %v", th)
++	}
++	_, _ = Admissible(reps, 1e-6)
++}
++
++func TestLengthRelationRejected(t *testing.T) {
++	// A length-prefixed negative class: nearly every message satisfies the relation.
++	m := NewModel(corpus(8, 3000, 80, func(i int, x []byte) {
++		n := 20 + i%60
++		_ = n
++		x[0], x[1] = 0, byte(len(x)-2)
++	}))
++	r := m.Evaluate(Rule{Atoms: []Atom{{Kind: LenRel, Off: 0, W: 2, C: 2}}})
++	if r.IRobust > 2 || r.IUnif != 16 {
++		t.Fatalf("%+v", r)
++	}
++}
++
++func TestStats(t *testing.T) {
++	if p := PoissonTail(0.05, 1); math.Abs(p-0.04877) > 1e-4 {
++		t.Fatal(p)
++	}
++	if PoissonTail(0.05, 40) > 1e-30 {
++		t.Fatal("tail")
++	}
++	if u := WilsonUpper(0, 3000, 0.05); u < 5e-4 || u > 1e-3 {
++		t.Fatal(u)
++	}
++}
++
++func TestPartitionDisjointAndStable(t *testing.T) {
++	s := 0
++	for i := 0; i < 2000; i++ {
++		id := "unit-" + itoa(i)
++		if InS(id) != InS(id) {
++			t.Fatal("unstable")
++		}
++		if InS(id) {
++			s++
++		}
++	}
++	if s < 900 || s > 1100 {
++		t.Fatalf("unbalanced %d", s)
++	}
++}
+diff --git a/go/internal/exp/cnull/diagnostic.go b/go/internal/exp/cnull/diagnostic.go
+new file mode 100644
+index 0000000..fdfd13f
+--- /dev/null
++++ b/go/internal/exp/cnull/diagnostic.go
+@@ -0,0 +1,51 @@
++package cnull
++
++// Diagnostic is the theorist's pre-registered null-conservatism diagnostic (D-013): for a rule, the uniform bits,
++// the robust bits, and the robust bits with every atom at offset 64 or beyond reset to the uniform null.
++// NullConservatismLoss = IReset64 - IRobust is the bits the pooled (position-agnostic) model beyond 63 costs; it is reported
++// apart from fundamental loss (information the data really lacks) and mechanism loss (what the matcher cannot express).
++type Diagnostic struct {
++	IUnif, IRobust, IReset64, NullConservatismLoss float64
++	HighAtoms                                      int
++}
++
++func atomLow(a Atom) bool {
++	switch a.Kind {
++	case Window:
++		return a.Lo < PosMax
++	default:
++		return a.Off < PosMax
++	}
++}
++
++// Diagnose evaluates the rule as is, then with high atoms (start offset >= 64) charged at their uniform bits.
++func (m *Model) Diagnose(r Rule) Diagnostic {
++	full := m.Evaluate(r)
++	var low, high Rule
++	for _, a := range r.Atoms {
++		if atomLow(a) {
++			low.Atoms = append(low.Atoms, a)
++		} else {
++			high.Atoms = append(high.Atoms, a)
++		}
++	}
++	d := Diagnostic{IUnif: full.IUnif, IRobust: full.IRobust, HighAtoms: len(high.Atoms)}
++	if len(high.Atoms) == 0 {
++		d.IReset64 = full.IRobust
++		return d
++	}
++	hu := m.Evaluate(high).IUnif
++	lr := 0.0
++	if len(low.Atoms) > 0 {
++		lr = m.Evaluate(low).IRobust
++	}
++	d.IReset64 = lr + hu
++	if d.IReset64 > d.IUnif {
++		d.IReset64 = d.IUnif
++	}
++	if d.IReset64 < d.IRobust {
++		d.IReset64 = d.IRobust
++	}
++	d.NullConservatismLoss = d.IReset64 - d.IRobust
++	return d
++}
+diff --git a/go/internal/exp/cnull/diagnostic_fields.go b/go/internal/exp/cnull/diagnostic_fields.go
+new file mode 100644
+index 0000000..2875559
+--- /dev/null
++++ b/go/internal/exp/cnull/diagnostic_fields.go
+@@ -0,0 +1,46 @@
++package cnull
++
++// DiagnoseWithFields is Diagnose for a rule that also has field atoms (multi-byte fields, length_of): atoms and fields that start at
++// offset 64 or beyond are charged at their uniform bits in the reset arm. From-end atoms count as low (their offset is not from the start).
++// Additive file: the frozen gate files are unchanged.
++func (m *Model) DiagnoseWithFields(r Rule, fields []Field) Diagnostic {
++	full := m.EvaluateWithFields(r, fields)
++	var lowR, highR Rule
++	var lowF, highF []Field
++	for _, a := range r.Atoms {
++		if atomLow(a) {
++			lowR.Atoms = append(lowR.Atoms, a)
++		} else {
++			highR.Atoms = append(highR.Atoms, a)
++		}
++	}
++	for _, f := range fields {
++		if f.FromEnd || f.Off < PosMax {
++			lowF = append(lowF, f)
++		} else {
++			highF = append(highF, f)
++		}
++	}
++	d := Diagnostic{IUnif: full.IUnif, IRobust: full.IRobust, HighAtoms: len(highR.Atoms) + len(highF)}
++	if d.HighAtoms == 0 {
++		d.IReset64 = full.IRobust
++		return d
++	}
++	hu := m.Evaluate(highR).IUnif
++	for _, f := range highF {
++		hu += bits_(f.pUnif())
++	}
++	lr := 0.0
++	if len(lowR.Atoms)+len(lowF) > 0 {
++		lr = m.EvaluateWithFields(lowR, lowF).IRobust
++	}
++	d.IReset64 = lr + hu
++	if d.IReset64 > d.IUnif {
++		d.IReset64 = d.IUnif
++	}
++	if d.IReset64 < d.IRobust {
++		d.IReset64 = d.IRobust
++	}
++	d.NullConservatismLoss = d.IReset64 - d.IRobust
++	return d
++}
+diff --git a/go/internal/exp/cnull/diagnostic_test.go b/go/internal/exp/cnull/diagnostic_test.go
+new file mode 100644
+index 0000000..0876c84
+--- /dev/null
++++ b/go/internal/exp/cnull/diagnostic_test.go
+@@ -0,0 +1,26 @@
++package cnull
++
++import "testing"
++
++func TestDiagnoseNullConservatism(t *testing.T) {
++	// Position-specific structure at offset 70: byte is 0x00 in 90% of messages, so the pooled model sees a common byte.
++	m := NewModel(corpus(9, 3000, 120, func(i int, x []byte) {
++		if i%10 != 0 {
++			x[70] = 0
++		}
++		for j := 64; j < 120; j++ {
++			if j%2 == 0 && j != 70 {
++				x[j] = 0 // pooled marginal for >=64 is zero-heavy, unlike offset 71
++			}
++		}
++	}))
++	hi := Rule{Atoms: []Atom{{Kind: Const, Off: 71, Bytes: []byte{0x17}}, {Kind: Const, Off: 0, Bytes: []byte{0xAB, 0xCD}}}}
++	d := m.Diagnose(hi)
++	if d.HighAtoms != 1 || d.IReset64 < d.IRobust-1e-9 || d.IReset64 > d.IUnif+1e-9 || d.NullConservatismLoss < 0 {
++		t.Fatalf("%+v", d)
++	}
++	lo := m.Diagnose(Rule{Atoms: []Atom{{Kind: Const, Off: 0, Bytes: []byte{1, 2, 3, 4}}}})
++	if lo.HighAtoms != 0 || lo.NullConservatismLoss != 0 {
++		t.Fatalf("%+v", lo)
++	}
++}
+diff --git a/go/internal/exp/cnull/field.go b/go/internal/exp/cnull/field.go
+new file mode 100644
+index 0000000..6bb3d82
+--- /dev/null
++++ b/go/internal/exp/cnull/field.go
+@@ -0,0 +1,176 @@
++package cnull
++
++import (
++	"math"
++	mbits "math/bits"
++	"sort"
++)
++
++// Field is an atom the frozen single-byte machinery does not cover: multi-byte mask, range, enum and
++// length_of fields, either endian, and any atom counted from the end of the message. Its robust probability is the
++// section-5 event-rate test against the analytic value (accepted values / 2^8w); length_of uses the measured length
++// distribution. Additive file: the frozen gate files are untouched.
++type Field struct {
++	Kind    string // const, mask, range, enum, lenrel
++	Off     int
++	FromEnd bool
++	Width   int
++	Little  bool
++	Bytes   []byte
++	Mask    uint64
++	Value   uint64
++	Lo, Hi  uint64
++	Vals    []uint64
++	C       int
++}
++
++func fieldVal(x []byte, start, w int, little bool) uint64 {
++	var v uint64
++	for j := 0; j < w; j++ {
++		b := uint64(x[start+j])
++		if little {
++			v |= b << (8 * uint(j))
++		} else {
++			v = v<<8 | b
++		}
++	}
++	return v
++}
++
++func (f Field) span() int {
++	if f.Kind == "const" {
++		return len(f.Bytes)
++	}
++	return f.Width
++}
++
++// uniform probability of acceptance.
++func (f Field) pUnif() float64 {
++	w := f.span()
++	full := math.Pow(2, float64(8*w))
++	switch f.Kind {
++	case "const", "lenrel":
++		return 1 / full
++	case "mask":
++		return math.Pow(2, float64(-mbits.OnesCount64(f.Mask)))
++	case "range":
++		return math.Min(1, float64(f.Hi-f.Lo+1)/full)
++	case "enum":
++		return math.Min(1, float64(len(f.Vals))/full)
++	}
++	return 1
++}
++
++func (f Field) accepts(x []byte) (eligible, hit bool) {
++	n := len(x)
++	start := f.Off
++	if f.FromEnd {
++		start = n - f.Off
++	}
++	if start < 0 || start+f.span() > n {
++		return false, false
++	}
++	switch f.Kind {
++	case "const":
++		for j, b := range f.Bytes {
++			if x[start+j] != b {
++				return true, false
++			}
++		}
++		return true, true
++	case "mask":
++		return true, fieldVal(x, start, f.Width, f.Little)&f.Mask == f.Value
++	case "range":
++		v := fieldVal(x, start, f.Width, f.Little)
++		return true, v >= f.Lo && v <= f.Hi
++	case "enum":
++		v := fieldVal(x, start, f.Width, f.Little)
++		for _, e := range f.Vals {
++			if e == v {
++				return true, true
++			}
++		}
++		return true, false
++	case "lenrel":
++		return true, int64(fieldVal(x, start, f.Width, f.Little))+int64(f.C) == int64(n)
++	}
++	return false, false
++}
++
++// lenRelPA is the analytic probability under the measured length distribution, endian-aware, floors applied.
++func (m *Model) lenRelPAField(f Field, dc float64) float64 {
++	ns := make([]int, 0, len(m.lenCount))
++	for n := range m.lenCount {
++		ns = append(ns, n)
++	}
++	sort.Ints(ns)
++	k, tot := float64(len(ns)), 0.0
++	for _, n := range ns {
++		wgt := (float64(m.lenCount[n]) + 0.5) / (float64(m.nMsgs) + 0.5*k)
++		v := n - f.C
++		p := 1.0
++		for j := 0; j < f.Width; j++ {
++			shift := uint(8 * (f.Width - 1 - j))
++			if f.Little {
++				shift = uint(8 * j)
++			}
++			pos := f.Off + j
++			if f.FromEnd {
++				pos = n - f.Off + j
++			}
++			if v < 0 || (f.Width < 8 && v >= 1<<(8*uint(f.Width))) || pos < 0 {
++				p *= Floor
++			} else {
++				p *= m.qPos(pos, byte(v>>shift), dc)
++			}
++		}
++		tot += wgt * p
++	}
++	floor := math.Pow(Floor, float64(f.Width))
++	return math.Max(tot, floor)
++}
++
++// FieldP returns the robust acceptance probability of the field and its test record.
++func (m *Model) FieldP(f Field, dc float64) (float64, CompStat) {
++	pa := f.pUnif()
++	if f.Kind == "lenrel" {
++		pa = m.lenRelPAField(f, dc)
++	}
++	name := "field:" + f.Kind + "@" + itoa(f.Off)
++	return m.eventP(name, pa, dc,
++		func(x []byte) bool { e, _ := f.accepts(x); return e },
++		func(x []byte) bool { _, h := f.accepts(x); return h })
++}
++
++// EvaluateWithFields combines the frozen single-byte evaluation of r with the field atoms (independence across blocks, spec section 3).
++func (m *Model) EvaluateWithFields(r Rule, fields []Field) Report {
++	rep := m.Evaluate(r)
++	if rep.Unsatisfiable || len(fields) == 0 {
++		return rep
++	}
++	dc := Delta / float64(len(fields)+len(r.Atoms)+1)
++	pu := math.Pow(2, -rep.IUnif)
++	pc := rep.PCert
++	for _, f := range fields {
++		p, cs := m.FieldP(f, dc)
++		pu *= math.Min(1, f.pUnif())
++		pc *= p
++		rep.Comps = append(rep.Comps, cs)
++		if cs.Rejected {
++			rep.Rejected++
++		}
++	}
++	pc = math.Max(pc, pu)
++	rep.IUnif = bits_(pu)
++	rep.PCert = pc
++	rep.IRobust = bits_(pc)
++	rep.Binding = "event"
++	return rep
++}
++
++func bits_(p float64) float64 {
++	if p <= 0 {
++		return math.Inf(1)
++	}
++	return -math.Log2(p)
++}
+diff --git a/go/internal/exp/cnull/partition.go b/go/internal/exp/cnull/partition.go
+new file mode 100644
+index 0000000..b494860
+--- /dev/null
++++ b/go/internal/exp/cnull/partition.go
+@@ -0,0 +1,22 @@
++package cnull
++
++import "crypto/sha256"
++
++// PartitionSalt is frozen with the C gate. A unit belongs to S (fits nulls and miners) when the
++// first byte of sha256(salt || unit ID) is even, otherwise to V (confirms). One unit never sits in both.
++const PartitionSalt = "cgate-v1"
++
++func InS(unitID string) bool {
++	h := sha256.Sum256([]byte(PartitionSalt + "\x00" + unitID))
++	return h[0]&1 == 0
++}
++
++// CheckLoaded is the runtime form of "I_robust <= I_unif on every loaded rule".
++func CheckLoaded(reps []Report) bool {
++	for _, r := range reps {
++		if r.IRobust > r.IUnif+1e-9 {
++			return false
++		}
++	}
++	return true
++}
+diff --git a/go/internal/exp/cnull/rule.go b/go/internal/exp/cnull/rule.go
+new file mode 100644
+index 0000000..e537ee3
+--- /dev/null
++++ b/go/internal/exp/cnull/rule.go
+@@ -0,0 +1,351 @@
++package cnull
++
++import (
++	"math"
++	"sort"
++)
++
++type AtomKind int
++
++const (
++	Const    AtomKind = iota // Bytes at Off
++	Set                      // one byte in Vals at Off
++	Window                   // literal Bytes starting anywhere in [Lo,Hi]
++	LenRel                   // big-endian W-byte field at Off == n - C
++	LenRange                 // Lo <= n <= Hi; 0 bits by default (null conditioned on n)
++)
++
++type Atom struct {
++	Kind        AtomKind
++	Off, W, C   int
++	Lo, Hi      int
++	Bytes, Vals []byte
++}
++type Rule struct{ Atoms []Atom }
++
++type CompStat struct {
++	Name     string
++	Nu, Ku   int
++	Mu       float64
++	Rejected bool
++	PA, PEv  float64
++}
++
++type Report struct {
++	IUnif, IPos, IBigram, IEvent, IRobust float64
++	PCert                                 float64
++	Binding                               string
++	Rejected                              int
++	Comps                                 []CompStat
++	Unsatisfiable                         bool
++}
++
++func bits(p float64) float64 {
++	if p <= 0 {
++		return math.Inf(1)
++	}
++	return -math.Log2(p)
++}
++
++type block struct {
++	kind AtomKind
++	off  int
++	b    []byte
++	at   *Atom
++}
++
++// runs splits Const bytes into maximal adjacent runs; returns false if two Const atoms disagree.
++func runs(r Rule) (rs []block, ok bool) {
++	by := map[int]byte{}
++	for _, a := range r.Atoms {
++		if a.Kind != Const {
++			continue
++		}
++		for j, b := range a.Bytes {
++			if v, dup := by[a.Off+j]; dup && v != b {
++				return nil, false
++			}
++			by[a.Off+j] = b
++		}
++	}
++	offs := make([]int, 0, len(by))
++	for o := range by {
++		offs = append(offs, o)
++	}
++	sort.Ints(offs)
++	for i := 0; i < len(offs); {
++		j := i
++		for j+1 < len(offs) && offs[j+1] == offs[j]+1 {
++			j++
++		}
++		bs := make([]byte, 0, j-i+1)
++		for k := i; k <= j; k++ {
++			bs = append(bs, by[offs[k]])
++		}
++		rs = append(rs, block{kind: Const, off: offs[i], b: bs})
++		i = j + 1
++	}
++	return rs, true
++}
++
++// eventP applies the cluster-robust excess test (spec section 2). elig/hit are per message.
++func (m *Model) eventP(name string, pa, dc float64, elig func([]byte) bool, hit func([]byte) bool) (float64, CompStat) {
++	cs := CompStat{Name: name, PA: pa}
++	var fr []float64
++	hits, tot := 0, 0
++	for _, u := range m.C.Units {
++		e, h := 0, 0
++		for _, x := range u.Msgs {
++			if elig(x) {
++				e++
++				if hit(x) {
++					h++
++				}
++			}
++		}
++		if e == 0 {
++			continue
++		}
++		cs.Nu++
++		if h > 0 {
++			cs.Ku++
++		}
++		cs.Mu += math.Min(1, float64(e)*pa)
++		hits += h
++		tot += e
++		fr = append(fr, float64(h)/float64(e))
++	}
++	cs.PEv = pa
++	if cs.Ku > 0 && PoissonTail(cs.Mu, cs.Ku) < AlphaX {
++		cs.Rejected = true
++		ucl := math.Max(WilsonUpper(hits, tot, dc), bootstrapUpper(fr, 1))
++		cs.PEv = math.Max(pa, ucl)
++	}
++	return cs.PEv, cs
++}
++
++func hasAt(x []byte, off int, lit []byte) bool {
++	if off < 0 || off+len(lit) > len(x) {
++		return false
++	}
++	for j, b := range lit {
++		if x[off+j] != b {
++			return false
++		}
++	}
++	return true
++}
++
++func field(x []byte, off, w int) int {
++	v := 0
++	for j := 0; j < w; j++ {
++		v = v<<8 | int(x[off+j])
++	}
++	return v
++}
++
++func (m *Model) lenRelPA(a Atom, dc float64) float64 {
++	k := float64(len(m.lenCount))
++	tot := 0.0
++	ns := make([]int, 0, len(m.lenCount))
++	for n := range m.lenCount {
++		ns = append(ns, n)
++	}
++	sort.Ints(ns) // fixed order: float sums must be reproducible
++	for _, n := range ns {
++		c := m.lenCount[n]
++		wgt := (float64(c) + 0.5) / (float64(m.nMsgs) + 0.5*k)
++		v := n - a.C
++		p := 1.0
++		for j := 0; j < a.W; j++ {
++			shift := uint(8 * (a.W - 1 - j))
++			if v < 0 || (a.W < 8 && v >= 1<<(8*uint(a.W))) {
++				p *= Floor
++			} else {
++				p *= m.qPos(a.Off+j, byte(v>>shift), dc)
++			}
++		}
++		tot += wgt * p
++	}
++	return fl(tot)
++}
++
++func (m *Model) windowSum(a Atom, f func(pos int) float64) float64 {
++	s := 0.0
++	for pos := a.Lo; pos <= a.Hi; pos++ {
++		s += f(pos)
++	}
++	return math.Min(1, s)
++}
++
++// Evaluate computes the four nulls and I_robust for a rule, from the corpus behind m only.
++func (m *Model) Evaluate(r Rule) Report {
++	rs, ok := runs(r)
++	if !ok {
++		return Report{Unsatisfiable: true, Binding: "unsatisfiable"}
++	}
++	var blocks []block
++	for _, x := range rs { // event blocks of <=4 bytes
++		for i := 0; i < len(x.b); i += 4 {
++			j := i + 4
++			if j > len(x.b) {
++				j = len(x.b)
++			}
++			blocks = append(blocks, block{Const, x.off + i, x.b[i:j], nil})
++		}
++	}
++	for i := range r.Atoms {
++		if r.Atoms[i].Kind != Const && r.Atoms[i].Kind != LenRange {
++			blocks = append(blocks, block{r.Atoms[i].Kind, 0, nil, &r.Atoms[i]})
++		}
++	}
++	dc := Delta / float64(len(blocks)+len(r.Atoms)+1)
++	pu, pp, pb, pe := 1.0, 1.0, 1.0, 1.0
++	var rep Report
++
++	for _, x := range rs { // Const runs
++		L := len(x.b)
++		pu *= math.Pow(Floor, float64(L))
++		pp1 := 1.0
++		for j, b := range x.b {
++			pp1 *= m.qPos(x.off+j, b, dc)
++		}
++		pp *= pp1
++		pb1 := m.qPos(x.off, x.b[0], dc)
++		for j := 1; j < L; j++ {
++			pb1 *= m.qBi(x.off+j, x.b[j-1], x.b[j], dc)
++		}
++		pb *= pb1
++	}
++	for _, bl := range blocks {
++		var p float64
++		var cs CompStat
++		switch bl.kind {
++		case Const:
++			lit, off := bl.b, bl.off
++			p, cs = m.eventP("const@"+itoa(off), math.Pow(Floor, float64(len(lit))), dc,
++				func(x []byte) bool { return len(x) >= off+len(lit) },
++				func(x []byte) bool { return hasAt(x, off, lit) })
++		case Set:
++			a := *bl.at
++			pa := math.Min(1, float64(len(a.Vals))/256)
++			pu *= pa
++			s1 := 0.0
++			for _, v := range a.Vals {
++				s1 += m.qPos(a.Off, v, dc)
++			}
++			pp *= math.Min(1, s1)
++			pb *= math.Min(1, s1)
++			p, cs = m.eventP("set@"+itoa(a.Off), pa, dc,
++				func(x []byte) bool { return len(x) > a.Off },
++				func(x []byte) bool {
++					for _, v := range a.Vals {
++						if x[a.Off] == v {
++							return true
++						}
++					}
++					return false
++				})
++		case Window:
++			a := *bl.at
++			L := len(a.Bytes)
++			wp := func(pos int, f func(int, int) float64) float64 {
++				q := 1.0
++				for j := 0; j < L; j++ {
++					q *= f(pos+j, j)
++				}
++				return q
++			}
++			pu *= math.Min(1, float64(a.Hi-a.Lo+1)*math.Pow(Floor, float64(L)))
++			pp *= m.windowSum(a, func(pos int) float64 {
++				return wp(pos, func(o, j int) float64 { return m.qPos(o, a.Bytes[j], dc) })
++			})
++			pb *= m.windowSum(a, func(pos int) float64 {
++				return wp(pos, func(o, j int) float64 {
++					if j == 0 {
++						return m.qPos(o, a.Bytes[0], dc)
++					}
++					return m.qBi(o, a.Bytes[j-1], a.Bytes[j], dc)
++				})
++			})
++			pa := m.windowSum(a, func(int) float64 {
++				q := m.qPos(PosMax, a.Bytes[0], dc)
++				for j := 1; j < L; j++ {
++					if j == 1 {
++						q *= m.qBi(PosMax, a.Bytes[0], a.Bytes[1], dc)
++					} else {
++						q *= m.qTri(a.Bytes[j-2], a.Bytes[j-1], a.Bytes[j], dc)
++					}
++				}
++				return q
++			})
++			pa = math.Max(pa, math.Min(1, float64(a.Hi-a.Lo+1)*math.Pow(Floor, float64(L))))
++			p, cs = m.eventP("window", pa, dc,
++				func(x []byte) bool { return len(x) >= a.Hi+L },
++				func(x []byte) bool {
++					for pos := a.Lo; pos <= a.Hi; pos++ {
++						if hasAt(x, pos, a.Bytes) {
++							return true
++						}
++					}
++					return false
++				})
++		case LenRel:
++			a := *bl.at
++			pa := m.lenRelPA(a, dc)
++			pu *= math.Pow(Floor, float64(a.W))
++			pp *= pa
++			pb *= pa
++			p, cs = m.eventP("lenrel@"+itoa(a.Off), pa, dc,
++				func(x []byte) bool { return len(x) >= a.Off+a.W },
++				func(x []byte) bool { return field(x, a.Off, a.W) == len(x)-a.C })
++		}
++		pe *= p
++		rep.Comps = append(rep.Comps, cs)
++		if cs.Rejected {
++			rep.Rejected++
++		}
++	}
++	// Window and set analytic values enter pe through eventP (>= analytic); Const through block events.
++	// Floor principle: no null may claim more bits than the uniform null.
++	pp, pb, pe = math.Max(pp, pu), math.Max(pb, pu), math.Max(pe, pu)
++	rep.IUnif, rep.IPos, rep.IBigram, rep.IEvent = bits(pu), bits(pp), bits(pb), bits(pe)
++	rep.PCert = math.Max(math.Max(pp, pb), pe)
++	rep.IRobust = bits(rep.PCert)
++	switch rep.PCert {
++	case pp:
++		rep.Binding = "pos"
++	case pb:
++		rep.Binding = "bigram"
++	default:
++		rep.Binding = "event"
++	}
++	return rep
++}
++
++func itoa(n int) string {
++	if n == 0 {
++		return "0"
++	}
++	s := ""
++	for ; n > 0; n /= 10 {
++		s = string(rune('0'+n%10)) + s
++	}
++	return s
++}
++
++// Theta is the admission threshold log2(2R/eps), recomputed per loaded set.
++func Theta(R int, eps float64) float64 { return math.Log2(2 * float64(R) / eps) }
++
++// Admissible applies the bits-side gate: every rule I_robust >= theta and sum p_cert <= eps/2.
++func Admissible(reps []Report, eps float64) (bool, float64) {
++	th, sum := Theta(len(reps), eps), 0.0
++	ok := true
++	for _, r := range reps {
++		sum += r.PCert
++		if r.Unsatisfiable || r.IRobust < th {
++			ok = false
++		}
++	}
++	return ok && sum <= eps/2, th
++}
+diff --git a/go/internal/exp/cnull/stats.go b/go/internal/exp/cnull/stats.go
+new file mode 100644
+index 0000000..129ea10
+--- /dev/null
++++ b/go/internal/exp/cnull/stats.go
+@@ -0,0 +1,92 @@
++package cnull
++
++import (
++	"math"
++	"math/rand"
++	"sort"
++)
++
++// zOneSided returns z with P(Z>z)=delta, by bisection on Erfc (no tables).
++func zOneSided(delta float64) float64 {
++	lo, hi := 0.0, 40.0
++	for i := 0; i < 200; i++ {
++		mid := (lo + hi) / 2
++		if 0.5*math.Erfc(mid/math.Sqrt2) > delta {
++			lo = mid
++		} else {
++			hi = mid
++		}
++	}
++	return (lo + hi) / 2
++}
++
++// WilsonUpper is the one-sided Wilson upper limit for k events in n trials at level delta.
++func WilsonUpper(k, n int, delta float64) float64 {
++	if n <= 0 {
++		return 1
++	}
++	z := zOneSided(delta)
++	nf, p := float64(n), float64(k)/float64(n)
++	z2 := z * z
++	c := p + z2/(2*nf)
++	d := z * math.Sqrt(p*(1-p)/nf+z2/(4*nf*nf))
++	u := (c + d) / (1 + z2/nf)
++	if u > 1 {
++		u = 1
++	}
++	return u
++}
++
++func lgammaInt(k float64) float64 { v, _ := math.Lgamma(k + 1); return v }
++
++// PoissonTail returns P(Pois(mu) >= k).
++func PoissonTail(mu float64, k int) float64 {
++	if k <= 0 {
++		return 1
++	}
++	if mu <= 0 {
++		return 0
++	}
++	pmf := func(i int) float64 { return math.Exp(float64(i)*math.Log(mu) - mu - lgammaInt(float64(i))) }
++	if float64(k) <= mu {
++		s := 0.0
++		for i := 0; i < k; i++ {
++			s += pmf(i)
++		}
++		if t := 1 - s; t > 0 {
++			return t
++		}
++		return 0
++	}
++	s := 0.0
++	for i := k; i < k+100000; i++ {
++		t := pmf(i)
++		s += t
++		if t < 1e-300 || (i > k+5 && t < 1e-18*s) {
++			break
++		}
++	}
++	if s > 1 {
++		s = 1
++	}
++	return s
++}
++
++// bootstrapUpper is the 95th percentile of the mean of per-unit event fractions over B resamples.
++func bootstrapUpper(fr []float64, seed int64) float64 {
++	if len(fr) == 0 {
++		return 1
++	}
++	r := rand.New(rand.NewSource(seed))
++	const B = 1000
++	means := make([]float64, B)
++	for b := range means {
++		s := 0.0
++		for range fr {
++			s += fr[r.Intn(len(fr))]
++		}
++		means[b] = s / float64(len(fr))
++	}
++	sort.Float64s(means)
++	return means[int(0.95*float64(B))-1]
++}
+diff --git a/go/internal/exp/exp.go b/go/internal/exp/exp.go
+new file mode 100644
+index 0000000..b7ca975
+--- /dev/null
++++ b/go/internal/exp/exp.go
+@@ -0,0 +1,249 @@
++// Package exp is the experimental shadow channel (research clone only).
++// It never influences authoritative verdicts: it has its own meter, its own
++// caps and its own verdict type. A nil *Tap is the "flag off" state.
++package exp
++
++import (
++	"os"
++	"sync"
++)
++
++// Verdict kinds. Abstain is the default; a match needs evidence.
++type Kind uint8
++
++const (
++	Abstain Kind = iota
++	Match
++	NoMatch
++)
++
++// Abstain reasons.
++const (
++	ReasonNone      = ""
++	ReasonShort     = "short-window"       // fewer than needed bytes captured
++	ReasonMeter     = "expmeter-exhausted" // shadow budget ran out
++	ReasonTruncated = "window-truncated"   // decision needs bytes beyond W
++	ReasonNoRules   = "no-rules"
++)
++
++// ExpVerdict is the experimental verdict. It is never merged into engine output.
++type ExpVerdict struct {
++	Kind           Kind
++	Protocol       string
++	Reason         string
++	DecisionOffset int     // highest byte offset the decision depended on (Kleene), -1 if none
++	BitsRobust     float64 // required on Match
++	Theta          float64 // required on Match
++	WorkUnits      int64
++	Matches        []RuleMatch // every rule that matched (C, D); Protocol is set only when they agree
++}
++
++// RuleMatch is one matching rule.
++type RuleMatch struct {
++	RuleID, ProtocolID string
++	BitsRobust         float64
++}
++
++// Meter is the shadow resource meter, independent of parsing.Credit and
++// signatures.Work. All limits are in bytes or abstract work units, never time.
++type Meter struct {
++	mu           sync.Mutex
++	FlowBytesCap int
++	EngineBytes  int64
++	EngineCap    int64
++	WorkCap      int64
++	work         int64
++	Exhausted    bool
++	PeakEngine   int64
++	RetainedHist []int // per-flow retained bytes at terminal (distribution source)
++}
++
++func NewMeter(flowCap int, engineCap, workCap int64) *Meter {
++	return &Meter{FlowBytesCap: flowCap, EngineCap: engineCap, WorkCap: workCap}
++}
++
++// Reserve asks for n bytes for a flow already holding have bytes. It returns
++// how many bytes were granted (0..n); a partial grant marks truncation.
++func (m *Meter) Reserve(have, n int) int {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	g := n
++	if room := m.FlowBytesCap - have; g > room {
++		g = room
++	}
++	if g < 0 {
++		g = 0
++	}
++	if rem := m.EngineCap - m.EngineBytes; int64(g) > rem {
++		g = int(rem)
++		if g < 0 {
++			g = 0
++		}
++	}
++	if g < n {
++		m.Exhausted = true
++	}
++	m.EngineBytes += int64(g)
++	if m.EngineBytes > m.PeakEngine {
++		m.PeakEngine = m.EngineBytes
++	}
++	return g
++}
++
++func (m *Meter) Release(n int, retained int) {
++	m.mu.Lock()
++	m.EngineBytes -= int64(n)
++	m.RetainedHist = append(m.RetainedHist, retained)
++	m.mu.Unlock()
++}
++
++// Spend charges work units; false means the budget is exhausted (abstain).
++func (m *Meter) Spend(u int64) bool {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	if m.work+u > m.WorkCap {
++		m.Exhausted = true
++		return false
++	}
++	m.work += u
++	return true
++}
++
++// Evaluator decides a verdict from the captured window.
++// Auth is what the authoritative engine concluded for this direction; eligibility modes read it, nothing here changes it.
++type Auth struct {
++	Transport string // tcp or udp
++	Status    string // authoritative status at the terminal event
++	Candidate string // dispatch route or family (text, ambiguous, a family name, or empty)
++	Unknown   bool   // dispatch ended in the unknown-payload path
++	Kind      string // parser failure kind: budget, ambiguous, unsupported, malformed, or empty
++	Len       int    // full datagram length (udp); 0 for tcp, where A's length context is the buffered window
++}
++
++type Evaluator func(window []byte, truncated bool, a Auth, m *Meter) ExpVerdict
++
++// Tap captures the first W bytes of one message direction live during Feed, and keeps capturing after the
++// authoritative engine has finished with the direction (A's unknown-payload buffer is also filled up to
++// signature_bytes, which is what B-T0 must equal). The window is evaluated once: when it is full, or at the end of
++// the stream, but only after the authoritative outcome has been armed. Evaluation then frees the buffer.
++type Tap struct {
++	W         int
++	m         *Meter
++	ev        Evaluator
++	buf       []byte
++	truncated bool
++	armed     bool
++	// WaitEnd defers evaluation to the end of the stream (C and D need the total length for length and from-end atoms).
++	WaitEnd bool
++	total   int // all bytes seen, including those beyond the window
++	ended   bool
++	done    bool
++	auth    Auth
++	verdict ExpVerdict
++}
++
++// Factory builds a tap per flow direction; nil means flag off.
++type Factory func() *Tap
++
++var global Factory
++
++// SetGlobal installs the process-wide factory (tests, env var).
++func SetGlobal(f Factory) { global = f }
++
++// New returns a tap from the global factory, or nil (flag off).
++func New() *Tap {
++	if global == nil {
++		return nil
++	}
++	return global()
++}
++
++// EnvEnabled reports whether PD_EXP_TAP=1, used to run the full suite with the tap on.
++func EnvEnabled() bool { return os.Getenv("PD_EXP_TAP") == "1" }
++
++func NewTap(w int, m *Meter, ev Evaluator) *Tap {
++	return &Tap{W: w, m: m, ev: ev, verdict: ExpVerdict{Kind: Abstain, DecisionOffset: -1}}
++}
++
++// Feed copies bytes live. Safe on a nil receiver (flag off).
++func (t *Tap) Feed(p []byte) {
++	if t == nil || t.done || len(p) == 0 {
++		return
++	}
++	t.total += len(p)
++	want := t.W - len(t.buf)
++	if want <= 0 {
++		t.truncated = true
++		t.maybe()
++		return
++	}
++	n := len(p)
++	if n > want {
++		n = want
++		t.truncated = true
++	}
++	g := t.m.Reserve(len(t.buf), n)
++	if g < n {
++		t.truncated = true
++	}
++	t.buf = append(t.buf, p[:g]...)
++	t.maybe()
++}
++
++// Arm records the authoritative outcome; the verdict is computed when the window is full or the stream has ended.
++func (t *Tap) Arm(a Auth) {
++	if t == nil || t.done || t.armed {
++		return
++	}
++	t.armed, t.auth = true, a
++	t.maybe()
++}
++
++// EndStream says no more bytes will arrive (flow close).
++func (t *Tap) EndStream() {
++	if t == nil || t.done {
++		return
++	}
++	t.ended = true
++	t.maybe()
++}
++
++func (t *Tap) maybe() {
++	if t.done || !t.armed || !(t.ended || (!t.WaitEnd && len(t.buf) >= t.W)) {
++		return
++	}
++	t.done = true
++	held := len(t.buf)
++	if t.m.Exhausted && held == 0 {
++		t.verdict = ExpVerdict{Kind: Abstain, Reason: ReasonMeter, DecisionOffset: -1}
++	} else {
++		a := t.auth
++		if a.Len == 0 {
++			a.Len = t.total
++		}
++		t.verdict = t.ev(t.buf, t.truncated || t.total > len(t.buf), a, t.m)
++	}
++	t.buf = nil
++	t.m.Release(held, held)
++}
++
++// Done reports whether the tap already evaluated (false on nil).
++func (t *Tap) Done() bool { return t != nil && t.done }
++
++// Verdict is the experimental verdict; abstain until evaluated.
++func (t *Tap) Verdict() ExpVerdict {
++	if t == nil {
++		return ExpVerdict{Kind: Abstain, DecisionOffset: -1}
++	}
++	return t.verdict
++}
++
++// Finish arms with no outcome, ends the stream and returns the verdict (single-shot users and tests).
++func (t *Tap) Finish() ExpVerdict { return t.FinishWith(Auth{}) }
++
++// FinishWith arms with a, ends the stream and returns the verdict.
++func (t *Tap) FinishWith(a Auth) ExpVerdict {
++	t.Arm(a)
++	t.EndStream()
++	return t.Verdict()
++}
+diff --git a/go/internal/exp/exp_test.go b/go/internal/exp/exp_test.go
+new file mode 100644
+index 0000000..272f2e1
+--- /dev/null
++++ b/go/internal/exp/exp_test.go
+@@ -0,0 +1,73 @@
++package exp
++
++import "testing"
++
++func evLen(w []byte, trunc bool, _ Auth, m *Meter) ExpVerdict {
++	if trunc {
++		return ExpVerdict{Kind: Abstain, Reason: ReasonTruncated, DecisionOffset: -1}
++	}
++	return ExpVerdict{Kind: NoMatch, DecisionOffset: len(w) - 1}
++}
++
++// Cap edge: flow cap K with headroom 0,1,K-1,K,K+1,2K; never exceed the cap,
++// never match on a truncated window, and release returns the meter to zero.
++func TestCapEdge(t *testing.T) {
++	const K = 8
++	for _, fed := range []int{0, 1, K - 1, K, K + 1, 2 * K} {
++		m := NewMeter(K, 1<<20, 1<<20)
++		tp := NewTap(K, m, evLen)
++		tp.Feed(make([]byte, fed))
++		if len(tp.buf) > K {
++			t.Fatalf("fed %d: buffer %d exceeds cap", fed, len(tp.buf))
++		}
++		v := tp.Finish()
++		if fed > K && v.Reason != ReasonTruncated {
++			t.Fatalf("fed %d: truncated window must abstain, got %+v", fed, v)
++		}
++		if fed <= K && v.Kind != NoMatch && fed != 0 {
++			t.Fatalf("fed %d: unexpected %+v", fed, v)
++		}
++		if m.EngineBytes != 0 {
++			t.Fatalf("fed %d: meter leaked %d", fed, m.EngineBytes)
++		}
++	}
++}
++
++func TestExpMeterExhaustion(t *testing.T) {
++	m := NewMeter(64, 10, 100) // engine cap smaller than one window
++	a, b := NewTap(64, m, evLen), NewTap(64, m, evLen)
++	a.Feed(make([]byte, 8))
++	b.Feed(make([]byte, 8)) // only 2 granted
++	if m.EngineBytes > 10 {
++		t.Fatalf("engine cap exceeded: %d", m.EngineBytes)
++	}
++	if v := b.Finish(); v.Kind == Match {
++		t.Fatal("must not match under exhaustion")
++	}
++	a.Finish()
++	if m.EngineBytes != 0 {
++		t.Fatalf("leak %d", m.EngineBytes)
++	}
++	if !m.Exhausted {
++		t.Fatal("exhaustion not flagged")
++	}
++}
++
++func TestNilTapIsFlagOff(t *testing.T) {
++	var tp *Tap
++	tp.Feed([]byte("x"))
++	if v := tp.Finish(); v.Kind != Abstain {
++		t.Fatal("nil tap must abstain")
++	}
++	SetGlobal(nil)
++	if New() != nil {
++		t.Fatal("flag off must be nil")
++	}
++}
++
++func TestWorkBudget(t *testing.T) {
++	m := NewMeter(8, 8, 5)
++	if !m.Spend(5) || m.Spend(1) {
++		t.Fatal("work cap not enforced")
++	}
++}
+diff --git a/go/internal/exp/specc/specc.go b/go/internal/exp/specc/specc.go
+new file mode 100644
+index 0000000..cda6e2d
+--- /dev/null
++++ b/go/internal/exp/specc/specc.go
+@@ -0,0 +1,449 @@
++// Package specc is the spec-derived rule compiler (frozen and hashed). It reads structured protocol descriptions
++// written by the falsifier and training negatives released as hex, and emits per-rule robust bits (C and D) and a
++// signature set for the 7-byte-run mechanism (A and B). It never sees held-out data.
++package specc
++
++import (
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"fmt"
++	"math"
++	"sort"
++	"strings"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp/cmatch"
++	"github.com/leenadav/protocol-detector/go/internal/exp/cnull"
++)
++
++const Version = "specc-1"
++const Eps = 1e-6
++
++// ---- description format ----
++
++type Description struct {
++	Protocols []ProtocolDesc `json:"protocols"`
++}
++type ProtocolDesc struct {
++	Protocol  string    `json:"protocol"`
++	Transport string    `json:"transport"`
++	Direction string    `json:"direction"`
++	Messages  []MsgDesc `json:"messages"`
++}
++type MsgDesc struct {
++	Name          string          `json:"name"`
++	MessageLen    json.RawMessage `json:"message_length"` // int, [lo,hi] or null
++	LenObservable bool            `json:"length_is_observable"`
++	Fields        []FieldDesc     `json:"fields"`
++}
++type FieldDesc struct {
++	Kind    string   `json:"kind"` // const, mask, range, enum, length_of, any, window
++	Offset  *int     `json:"offset"`
++	FromEnd bool     `json:"from_end"`
++	Length  int      `json:"length"` // any
++	Width   int      `json:"width"`
++	Endian  string   `json:"endian"` // be (default) or le
++	Hex     string   `json:"hex"`
++	Mask    uint64   `json:"mask"`
++	Value   uint64   `json:"value"`
++	Lo      uint64   `json:"lo"`
++	Hi      uint64   `json:"hi"`
++	Values  []uint64 `json:"values"`
++	C       int      `json:"c"`
++	Window  []int    `json:"window"`
++}
++
++// ---- compiled output ----
++
++type RuleOut struct {
++	cmatch.Rule
++	Report      cnull.Report `json:"report"`
++	VHits       int          `json:"v_hits"`
++	VUnits      int          `json:"v_units"`
++	VUpper95    float64      `json:"v_upper95"`
++	SUnits      int          `json:"s_units"`
++	Extent      int          `json:"extent"`
++	FromEnd     bool         `json:"from_end"`
++	Unsupported string       `json:"unsupported,omitempty"`
++}
++type SigOut struct {
++	Name, Context, Pattern string
++}
++type Compiled struct {
++	Version       string    `json:"version"`
++	DescSHA256    string    `json:"desc_sha256"`
++	TrainSHA256   string    `json:"train_sha256"`
++	PartitionSalt string    `json:"partition_salt"`
++	Eps           float64   `json:"eps"`
++	Rules         []RuleOut `json:"rules"`
++	ASignatures   []SigOut  `json:"a_signatures"`
++	Inexpressible []string  `json:"a_inexpressible"`
++}
++
++// TrainMsg is one released training negative.
++type TrainMsg struct {
++	Unit      string `json:"unit"`
++	Transport string `json:"transport"`
++	Direction string `json:"direction"`
++	Hex       string `json:"hex"`
++}
++
++func parseLen(raw json.RawMessage) (lo, hi int, set bool, err error) {
++	s := strings.TrimSpace(string(raw))
++	if s == "" || s == "null" {
++		return 0, 0, false, nil
++	}
++	var n int
++	if json.Unmarshal(raw, &n) == nil {
++		return n, n, true, nil
++	}
++	var p []int
++	if json.Unmarshal(raw, &p) == nil && len(p) == 2 && p[0] <= p[1] {
++		return p[0], p[1], true, nil
++	}
++	return 0, 0, false, fmt.Errorf("message_length must be an int or [lo,hi]")
++}
++
++type built struct {
++	rule   cmatch.Rule
++	fields []cnull.Field // atoms for the field estimator
++	base   cnull.Rule    // single-byte machinery atoms
++	err    string
++	runs   [][]byte // contiguous literal runs from the start, for A
++}
++
++func compileMessage(p ProtocolDesc, idx int, m MsgDesc) built {
++	b := built{rule: cmatch.Rule{ID: fmt.Sprintf("%s#%d", p.Protocol, idx), Protocol: p.Protocol, Transport: p.Transport, Direction: p.Direction}}
++	lo, hi, set, err := parseLen(m.MessageLen)
++	if err != nil {
++		b.err = err.Error()
++		return b
++	}
++	if set && m.LengthObservable() {
++		b.rule.LenLo, b.rule.LenHi, b.rule.LenObservable = lo, hi, true
++	}
++	cursor := 0
++	var run []byte
++	runStart := -1
++	flush := func() {
++		if len(run) > 0 {
++			b.runs = append(b.runs, run)
++		}
++		run, runStart = nil, -1
++	}
++	for _, f := range m.Fields {
++		little := f.Endian == "le"
++		if f.Endian != "" && f.Endian != "le" && f.Endian != "be" {
++			b.err = "endian must be be or le"
++			return b
++		}
++		off := cursor
++		if f.Offset != nil {
++			off = *f.Offset
++		}
++		if f.Kind == "any" {
++			if f.Length < 1 {
++				b.err = "any needs a length"
++				return b
++			}
++			cursor = off + f.Length
++			flush()
++			continue
++		}
++		if f.Width != 0 && f.Width != 1 && f.Width != 2 && f.Width != 4 {
++			b.err = "width must be 1, 2 or 4"
++			return b
++		}
++		a := cmatch.Atom{Kind: f.Kind, Off: off, FromEnd: f.FromEnd, Width: f.Width, Little: little, Mask: f.Mask, Value: f.Value, Lo: f.Lo, Hi: f.Hi, Vals: f.Values, C: f.C}
++		fd := cnull.Field{Kind: f.Kind, Off: off, FromEnd: f.FromEnd, Width: f.Width, Little: little, Mask: f.Mask, Value: f.Value, Lo: f.Lo, Hi: f.Hi, Vals: f.Values, C: f.C}
++		switch f.Kind {
++		case "const":
++			bs, err := hex.DecodeString(f.Hex)
++			if err != nil || len(bs) == 0 {
++				b.err = "const needs hex bytes"
++				return b
++			}
++			a.Bytes, fd.Bytes = bs, bs
++			if f.FromEnd {
++				b.fields = append(b.fields, fd)
++				flush()
++			} else {
++				b.base.Atoms = append(b.base.Atoms, cnull.Atom{Kind: cnull.Const, Off: off, Bytes: bs})
++				if runStart >= 0 && runStart+len(run) == off {
++					run = append(run, bs...)
++				} else {
++					flush()
++					run, runStart = append([]byte(nil), bs...), off
++				}
++			}
++			cursor = off + len(bs)
++		case "window":
++			bs, err := hex.DecodeString(f.Hex)
++			if err != nil || len(bs) < 3 || len(bs) > 6 || len(f.Window) != 2 || f.Window[0] > f.Window[1] || f.Window[1]-f.Window[0] > 256 {
++				b.err = "window needs 3-6 hex bytes and [a,b] with b-a <= 256"
++				return b
++			}
++			if f.FromEnd {
++				b.err = "from_end windows are not supported"
++				return b
++			}
++			a = cmatch.Atom{Kind: "window", Bytes: bs, Lo: uint64(f.Window[0]), Hi: uint64(f.Window[1])}
++			b.base.Atoms = append(b.base.Atoms, cnull.Atom{Kind: cnull.Window, Lo: f.Window[0], Hi: f.Window[1], Bytes: bs})
++			flush()
++		case "mask", "range", "enum", "length_of":
++			if f.Width == 0 {
++				b.err = f.Kind + " needs a width"
++				return b
++			}
++			if f.Kind == "enum" && (len(f.Values) == 0 || len(f.Values) > 16) {
++				b.err = "enum allows 1 to 16 values"
++				return b
++			}
++			if f.Kind == "length_of" {
++				a.Kind, fd.Kind = "lenrel", "lenrel"
++			}
++			if f.Kind == "range" && f.Lo > f.Hi {
++				b.err = "range lo > hi"
++				return b
++			}
++			b.fields = append(b.fields, fd)
++			cursor = off + f.Width
++			flush()
++		default:
++			b.err = "unknown kind " + f.Kind
++			return b
++		}
++		b.rule.Atoms = append(b.rule.Atoms, a)
++	}
++	flush()
++	if len(b.rule.Atoms) == 0 && !b.rule.LenObservable {
++		b.err = "message has no checkable atom"
++	}
++	return b
++}
++
++// LengthObservable reads the flag with its documented default (false).
++func (m MsgDesc) LengthObservable() bool { return m.LenObservable }
++
++func escape(bs []byte) string {
++	var sb strings.Builder
++	for _, c := range bs {
++		fmt.Fprintf(&sb, "\\x%02x", c)
++	}
++	return sb.String()
++}
++
++// CPUpper is the exact one-sided Clopper-Pearson upper limit at confidence 1-alpha for k hits in n units.
++func CPUpper(k, n int, alpha float64) float64 {
++	if n <= 0 {
++		return 1
++	}
++	if k >= n {
++		return 1
++	}
++	lo, hi := 0.0, 1.0
++	for i := 0; i < 200; i++ {
++		p := (lo + hi) / 2
++		// P(X <= k | p) > alpha  => p can still be larger
++		if binomCDF(k, n, p) > alpha {
++			lo = p
++		} else {
++			hi = p
++		}
++	}
++	return hi
++}
++
++func binomCDF(k, n int, p float64) float64 {
++	if p <= 0 {
++		return 1
++	}
++	if p >= 1 {
++		return 0
++	}
++	s := 0.0
++	for i := 0; i <= k; i++ {
++		lg := lgam(n) - lgam(i) - lgam(n-i) + float64(i)*math.Log(p) + float64(n-i)*math.Log(1-p)
++		s += math.Exp(lg)
++	}
++	return s
++}
++func lgam(n int) float64 { v, _ := math.Lgamma(float64(n) + 1); return v }
++
++// Compile builds the compiled set. train are released negatives; their S/V split is the frozen partition.
++func Compile(descJSON []byte, train []TrainMsg, trainHash string) (*Compiled, error) {
++	var d Description
++	dec := json.NewDecoder(strings.NewReader(string(descJSON)))
++	dec.DisallowUnknownFields()
++	if err := dec.Decode(&d); err != nil {
++		return nil, fmt.Errorf("description: %v", err)
++	}
++	h := sha256.Sum256(descJSON)
++	out := &Compiled{Version: Version, DescSHA256: hex.EncodeToString(h[:]), TrainSHA256: trainHash, PartitionSalt: cnull.PartitionSalt, Eps: Eps}
++
++	type key struct{ t, d string }
++	sCorp, vUnits := map[key]*cnull.Corpus{}, map[key][]cnull.Unit{}
++	sIdx := map[key]map[string]int{}
++	for _, m := range train {
++		raw, err := hex.DecodeString(m.Hex)
++		if err != nil {
++			return nil, fmt.Errorf("train: bad hex in unit %q", m.Unit)
++		}
++		k := key{m.Transport, m.Direction}
++		if cnull.InS(m.Unit) {
++			if sCorp[k] == nil {
++				sCorp[k], sIdx[k] = &cnull.Corpus{}, map[string]int{}
++			}
++			i, ok := sIdx[k][m.Unit]
++			if !ok {
++				i = len(sCorp[k].Units)
++				sIdx[k][m.Unit] = i
++				sCorp[k].Units = append(sCorp[k].Units, cnull.Unit{ID: m.Unit})
++			}
++			sCorp[k].Units[i].Msgs = append(sCorp[k].Units[i].Msgs, raw)
++		} else {
++			vUnits[k] = append(vUnits[k], cnull.Unit{ID: m.Unit, Msgs: [][]byte{raw}})
++		}
++	}
++	models := map[key]*cnull.Model{}
++	for k, c := range sCorp {
++		models[k] = cnull.NewModel(c)
++	}
++	sort.SliceStable(d.Protocols, func(i, j int) bool { return d.Protocols[i].Protocol < d.Protocols[j].Protocol })
++	for _, p := range d.Protocols {
++		for i, m := range p.Messages {
++			b := compileMessage(p, i, m)
++			ro := RuleOut{Rule: b.rule}
++			ro.Extent = b.rule.Extent()
++			for _, f := range b.fields {
++				if f.FromEnd {
++					ro.FromEnd = true
++				}
++			}
++			for _, a := range b.rule.Atoms {
++				if a.FromEnd {
++					ro.FromEnd = true
++				}
++			}
++			if b.err != "" {
++				ro.Unsupported = b.err
++				out.Rules = append(out.Rules, ro)
++				continue
++			}
++			k := key{p.Transport, p.Direction}
++			if md := models[k]; md != nil {
++				ro.Report = md.EvaluateWithFields(b.base, b.fields)
++				ro.SUnits = len(sCorp[k].Units)
++			} else {
++				ro.Unsupported = "no training negatives for " + p.Transport + "/" + p.Direction
++			}
++			if math.IsInf(ro.Report.IRobust, 0) || math.IsNaN(ro.Report.IRobust) || ro.Report.Unsatisfiable {
++				ro.Report = cnull.Report{Unsatisfiable: true, Binding: "unsatisfiable"}
++				ro.Unsupported = "unsatisfiable rule"
++			}
++			ro.Bits = ro.Report.IRobust
++			// empirical side on V (disjoint from S): the rule's own matcher over the full messages
++			mt := cmatch.NewMatcher([]*cmatch.Rule{&b.rule}, false)
++			for _, u := range vUnits[k] {
++				ro.VUnits++
++				for _, raw := range u.Msgs {
++					if r := mt.Eval(raw, len(raw)); len(r.Matches) > 0 {
++						ro.VHits++
++						break
++					}
++				}
++			}
++			ro.VUpper95 = CPUpper(ro.VHits, ro.VUnits, 0.05)
++			out.Rules = append(out.Rules, ro)
++			if runs := longest(b.runs); len(runs) >= 7 && !ro.FromEnd {
++				ctx := "unknown-req-tcp-payload"
++				if p.Transport == "udp" {
++					ctx = "unknown-req-udp-payload"
++				}
++				out.ASignatures = append(out.ASignatures, SigOut{Name: b.rule.ID, Context: ctx, Pattern: escape(runs)})
++			} else {
++				out.Inexpressible = append(out.Inexpressible, b.rule.ID)
++			}
++		}
++	}
++	return out, nil
++}
++
++func longest(runs [][]byte) []byte {
++	var best []byte
++	for _, r := range runs {
++		if len(r) > len(best) {
++			best = r
++		}
++	}
++	return best
++}
++
++// Marshal gives the deterministic bytes whose SHA-256 identifies the compiled set.
++func (c *Compiled) Marshal() []byte {
++	b, _ := json.MarshalIndent(c, "", " ")
++	return append(b, '\n')
++}
++
++func (c *Compiled) Hash() string { h := sha256.Sum256(c.Marshal()); return hex.EncodeToString(h[:]) }
++
++// DiagRow is the deep-offset diagnostic of one rule (theorist D-013): I_unif, I_robust, I_robust with atoms at offset 64 or beyond reset to uniform.
++type DiagRow struct {
++	ID          string           `json:"id"`
++	Protocol    string           `json:"protocol"`
++	Transport   string           `json:"transport"`
++	Extent      int              `json:"extent"`
++	Diagnostic  cnull.Diagnostic `json:"diagnostic"`
++	SUnits      int              `json:"s_units"`
++	Unsupported string           `json:"unsupported,omitempty"`
++}
++
++// Diagnose runs the diagnostic on every rule of the description with the same training split as Compile.
++func Diagnose(descJSON []byte, train []TrainMsg) ([]DiagRow, error) {
++	var d Description
++	dec := json.NewDecoder(strings.NewReader(string(descJSON)))
++	dec.DisallowUnknownFields()
++	if err := dec.Decode(&d); err != nil {
++		return nil, fmt.Errorf("description: %v", err)
++	}
++	type key struct{ t, d string }
++	sCorp, sIdx := map[key]*cnull.Corpus{}, map[key]map[string]int{}
++	for _, m := range train {
++		raw, err := hex.DecodeString(m.Hex)
++		if err != nil || !cnull.InS(m.Unit) {
++			continue
++		}
++		k := key{m.Transport, m.Direction}
++		if sCorp[k] == nil {
++			sCorp[k], sIdx[k] = &cnull.Corpus{}, map[string]int{}
++		}
++		i, ok := sIdx[k][m.Unit]
++		if !ok {
++			i = len(sCorp[k].Units)
++			sIdx[k][m.Unit] = i
++			sCorp[k].Units = append(sCorp[k].Units, cnull.Unit{ID: m.Unit})
++		}
++		sCorp[k].Units[i].Msgs = append(sCorp[k].Units[i].Msgs, raw)
++	}
++	models := map[key]*cnull.Model{}
++	for k, c := range sCorp {
++		models[k] = cnull.NewModel(c)
++	}
++	var out []DiagRow
++	for _, p := range d.Protocols {
++		for i, m := range p.Messages {
++			b := compileMessage(p, i, m)
++			row := DiagRow{ID: b.rule.ID, Protocol: p.Protocol, Transport: p.Transport, Extent: b.rule.Extent(), Unsupported: b.err}
++			if b.err == "" {
++				if md := models[key{p.Transport, p.Direction}]; md != nil {
++					row.Diagnostic = md.DiagnoseWithFields(b.base, b.fields)
++					row.SUnits = len(sCorp[key{p.Transport, p.Direction}].Units)
++				} else {
++					row.Unsupported = "no training negatives"
++				}
++			}
++			out = append(out, row)
++		}
++	}
++	return out, nil
++}
+diff --git a/go/internal/exp/specc/specc_test.go b/go/internal/exp/specc/specc_test.go
+new file mode 100644
+index 0000000..37b47b0
+--- /dev/null
++++ b/go/internal/exp/specc/specc_test.go
+@@ -0,0 +1,42 @@
++package specc
++
++import (
++	"math"
++	"testing"
++)
++
++func TestCPUpperZeroHitsIsAboutThreeOverN(t *testing.T) {
++	for _, n := range []int{100, 1468, 5000} {
++		u := CPUpper(0, n, 0.05)
++		if math.Abs(u-(1-math.Pow(0.05, 1/float64(n)))) > 1e-9 || u > 3.1/float64(n) || u < 2.9/float64(n) {
++			t.Fatalf("n=%d upper %v", n, u)
++		}
++	}
++	if u := CPUpper(5, 100, 0.05); u < 0.09 || u > 0.11 {
++		t.Fatalf("5/100 upper %v", u)
++	}
++}
++
++func TestBadDescriptionsAreRejectedNotGuessed(t *testing.T) {
++	cases := map[string]string{
++		"enum>16":  `{"kind":"enum","width":1,"values":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]}`,
++		"width3":   `{"kind":"range","width":3,"lo":0,"hi":1}`,
++		"window2":  `{"kind":"window","window":[0,10],"hex":"aabb"}`,
++		"wide":     `{"kind":"window","window":[0,400],"hex":"aabbcc"}`,
++		"endian":   `{"kind":"range","width":2,"endian":"mid","lo":0,"hi":1}`,
++		"noanyLen": `{"kind":"any"}`,
++	}
++	for name, f := range cases {
++		d := `{"protocols":[{"protocol":"P","transport":"tcp","direction":"c2s","messages":[{"name":"m","fields":[` + f + `]}]}]}`
++		c, err := Compile([]byte(d), nil, "")
++		if err != nil {
++			t.Fatal(err)
++		}
++		if len(c.Rules) != 1 || c.Rules[0].Unsupported == "" {
++			t.Fatalf("%s: accepted: %+v", name, c.Rules)
++		}
++	}
++	if _, err := Compile([]byte(`{"protocols":[],"extra":1}`), nil, ""); err == nil {
++		t.Fatal("unknown fields must be an error")
++	}
++}
+diff --git a/go/internal/exp/variants/anch.go b/go/internal/exp/variants/anch.go
+new file mode 100644
+index 0000000..b30ec8a
+--- /dev/null
++++ b/go/internal/exp/variants/anch.go
+@@ -0,0 +1,161 @@
++package variants
++
++import (
++	"encoding/json"
++	"fmt"
++	"sort"
++	"strings"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp/cmatch"
++	"github.com/leenadav/protocol-detector/go/internal/exp/specc"
++)
++
++// A-ANCH: the anchored-conjunction arm of A. It gives A's regex signature DSL the whole conjunction of a rule that the DSL can say
++// (constants at their offsets, small enums, single-byte masks and ranges, gaps as byte wildcards), anchored at the start of the payload, plus the
++// observable message-length bounds. Fields the DSL cannot say (multi-byte masks and ranges, length_of, windows, from-end atoms) are relaxed to
++// wildcards or dropped, which only widens the match: A-ANCH is never stricter than the rule. A's own load rule stays: the pattern must contain
++// a literal run of at least 7 bytes, otherwise the rule is inexpressible here exactly as in A.
++const wild = `[\x00-\xff]`
++
++func hx(b byte) string { return fmt.Sprintf(`\x%02x`, b) }
++
++func class(vals []byte) string {
++	var sb strings.Builder
++	sb.WriteString("[")
++	for _, v := range vals {
++		sb.WriteString(hx(v))
++	}
++	sb.WriteString("]")
++	return sb.String()
++}
++
++func valBytes(v uint64, w int, little bool) string {
++	var sb strings.Builder
++	for i := 0; i < w; i++ {
++		shift := uint(8 * (w - 1 - i))
++		if little {
++			shift = uint(8 * i)
++		}
++		sb.WriteString(hx(byte(v >> shift)))
++	}
++	return sb.String()
++}
++
++// AnchPattern builds the anchored regex for a rule, or says why it cannot.
++func AnchPattern(r cmatch.Rule) (pattern string, relaxed int, ok bool, why string) {
++	atoms := append([]cmatch.Atom(nil), r.Atoms...)
++	sort.SliceStable(atoms, func(i, j int) bool { return atoms[i].Off < atoms[j].Off })
++	var sb strings.Builder
++	sb.WriteString("^")
++	cursor, run, best := 0, 0, 0
++	gap := func(n int) {
++		if n > 0 {
++			fmt.Fprintf(&sb, "%s{%d}", wild, n)
++		}
++		run = 0
++	}
++	for _, a := range atoms {
++		if a.FromEnd || a.Kind == "window" {
++			relaxed++
++			continue
++		}
++		if a.Off < cursor {
++			return "", 0, false, "overlapping atoms"
++		}
++		if a.Off > cursor {
++			gap(a.Off - cursor)
++		}
++		switch a.Kind {
++		case "const":
++			for _, b := range a.Bytes {
++				sb.WriteString(hx(b))
++			}
++			run += len(a.Bytes)
++			if run > best {
++				best = run
++			}
++			cursor = a.Off + len(a.Bytes)
++			continue
++		case "enum":
++			if a.Width == 1 {
++				var vs []byte
++				for _, v := range a.Vals {
++					vs = append(vs, byte(v))
++				}
++				sb.WriteString(class(vs))
++			} else {
++				alts := make([]string, 0, len(a.Vals))
++				for _, v := range a.Vals {
++					alts = append(alts, valBytes(v, a.Width, a.Little))
++				}
++				sb.WriteString("(?:" + strings.Join(alts, "|") + ")")
++			}
++		case "mask", "range":
++			if a.Width == 1 {
++				var vs []byte
++				for v := 0; v < 256; v++ {
++					if (a.Kind == "mask" && uint64(v)&a.Mask == a.Value) || (a.Kind == "range" && uint64(v) >= a.Lo && uint64(v) <= a.Hi) {
++						vs = append(vs, byte(v))
++					}
++				}
++				if len(vs) == 0 {
++					return "", 0, false, "empty class"
++				}
++				sb.WriteString(class(vs))
++			} else {
++				fmt.Fprintf(&sb, "%s{%d}", wild, a.Width)
++				relaxed++
++			}
++		default: // lenrel and anything else: relaxed to a wildcard of its width
++			fmt.Fprintf(&sb, "%s{%d}", wild, a.Width)
++			relaxed++
++		}
++		run = 0
++		cursor = a.Off + a.Width
++	}
++	if best < 7 {
++		return "", relaxed, false, "no literal run of 7 bytes (A's rule)"
++	}
++	return sb.String(), relaxed, true, ""
++}
++
++// AnchSigJSON builds the A-ANCH signature set from the compiled rules; skipped rules are reported with the reason.
++func AnchSigJSON(c *specc.Compiled) ([]byte, map[string]string, int) {
++	type cond struct {
++		Context  string      `json:"context"`
++		Pattern  string      `json:"pattern,omitempty"`
++		Operator string      `json:"operator,omitempty"`
++		Value    interface{} `json:"value,omitempty"`
++	}
++	type sig struct {
++		Name       string `json:"name"`
++		Conditions []cond `json:"conditions"`
++	}
++	var out []sig
++	skipped, relaxedRules := map[string]string{}, 0
++	for _, ro := range c.Rules {
++		if ro.Unsupported != "" {
++			skipped[ro.ID] = "unsupported: " + ro.Unsupported
++			continue
++		}
++		p, rel, ok, why := AnchPattern(ro.Rule)
++		if !ok {
++			skipped[ro.ID] = why
++			continue
++		}
++		if rel > 0 {
++			relaxedRules++
++		}
++		pc, lc := "unknown-req-tcp-payload", "unknown-req-tcp-payload-length"
++		if ro.Transport == "udp" {
++			pc, lc = "unknown-req-udp-payload", "unknown-req-udp-payload-length"
++		}
++		s := sig{Name: ro.ID, Conditions: []cond{{Context: pc, Pattern: p}}}
++		if ro.LenObservable {
++			s.Conditions = append(s.Conditions, cond{Context: lc, Operator: "greater-than", Value: ro.LenLo - 1}, cond{Context: lc, Operator: "less-than", Value: ro.LenHi + 1})
++		}
++		out = append(out, s)
++	}
++	b, _ := json.Marshal(out)
++	return b, skipped, relaxedRules
++}
+diff --git a/go/internal/exp/variants/anch_test.go b/go/internal/exp/variants/anch_test.go
+new file mode 100644
+index 0000000..ee08af8
+--- /dev/null
++++ b/go/internal/exp/variants/anch_test.go
+@@ -0,0 +1,72 @@
++package variants
++
++import (
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/content"
++	"github.com/leenadav/protocol-detector/go/internal/engine"
++	"github.com/leenadav/protocol-detector/go/internal/exp/cmatch"
++	"github.com/leenadav/protocol-detector/go/internal/exp/specc"
++	"github.com/leenadav/protocol-detector/go/internal/signatures"
++)
++
++func TestAnchoredConjunctionRejectsPlantedLiteral(t *testing.T) {
++	lit := []byte{0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f, 0x60, 0x61}
++	r := cmatch.Rule{ID: "X#0", Protocol: "X", Transport: "tcp", Direction: "c2s", Atoms: []cmatch.Atom{
++		{Kind: "const", Off: 0, Bytes: []byte{0x01}},
++		{Kind: "const", Off: 4, Bytes: lit},
++		{Kind: "enum", Off: 12, Width: 1, Vals: []uint64{1, 2}},
++		{Kind: "range", Off: 13, Width: 2, Lo: 1, Hi: 64}, // multi-byte range: relaxed to a wildcard
++	}}
++	p, rel, ok, why := AnchPattern(r)
++	if !ok || rel != 1 {
++		t.Fatalf("%q %d %v %s", p, rel, ok, why)
++	}
++	c := &specc.Compiled{Rules: []specc.RuleOut{{Rule: r}}}
++	js, skipped, _ := AnchSigJSON(c)
++	if len(skipped) != 0 {
++		t.Fatal(skipped)
++	}
++	pack, err := content.Embedded()
++	if err != nil {
++		t.Fatal(err)
++	}
++	set, err := signatures.FromJSON(js, pack)
++	if err != nil {
++		t.Fatalf("A's own loader refused the pattern: %v\n%s", err, js)
++	}
++	cfg := cfg()
++	match := func(m []byte) bool {
++		in, _ := engine.New(cfg, "")
++		_ = in.SetSignatures(set)
++		in.Feed(m)
++		in.End("end")
++		return in.Observation.Application != nil && *in.Observation.Application == "X#0"
++	}
++	good := make([]byte, 40)
++	good[0] = 1
++	copy(good[4:], lit)
++	good[12] = 2
++	good[14] = 9
++	planted := make([]byte, 60)
++	planted[0] = 1
++	copy(planted[30:], lit) // the literal is present, but not at its anchored offset
++	planted[12] = 2
++	unanchored := make([]byte, 60)
++	copy(unanchored[30:], lit) // A without the anchor would match this
++	if !match(good) {
++		t.Fatal("A-ANCH must match the message the rule describes")
++	}
++	if match(planted) || match(unanchored) {
++		t.Fatal("A-ANCH matched a planted literal at the wrong offset")
++	}
++	// the same literal alone, as plain A would compile it, does match the planted message
++	plain, _ := signatures.FromJSON([]byte(`[{"name":"X#0","conditions":[{"context":"unknown-req-tcp-payload","pattern":"\\x5a\\x5b\\x5c\\x5d\\x5e\\x5f\\x60\\x61"}]}]`), pack)
++	in, _ := engine.New(cfg, "")
++	_ = in.SetSignatures(plain)
++	in.Feed(unanchored)
++	in.End("end")
++	if in.Observation.Application == nil {
++		t.Fatal("control: the unanchored literal should match the planted message")
++	}
++}
+diff --git a/go/internal/exp/variants/g4_test.go b/go/internal/exp/variants/g4_test.go
+new file mode 100644
+index 0000000..482b9dc
+--- /dev/null
++++ b/go/internal/exp/variants/g4_test.go
+@@ -0,0 +1,93 @@
++package variants
++
++import (
++	"fmt"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++	"github.com/leenadav/protocol-detector/go/internal/exp/cmatch"
++)
++
++func g4Loaded(naive bool, rules ...*cmatch.Rule) *Loaded {
++	l := &Loaded{V: Variant{Name: "C-ALL", Kind: "C", Naive: naive, All: true}, byKey: map[[2]string]*cmatch.Matcher{}}
++	l.byKey[[2]string{"tcp", "c2s"}] = cmatch.NewMatcher(rules, !naive)
++	return l
++}
++
++func g4Rule(id, proto string, atoms ...cmatch.Atom) *cmatch.Rule {
++	return &cmatch.Rule{ID: id, Protocol: proto, Transport: "tcp", Direction: "c2s", Atoms: atoms, Bits: 40}
++}
++
++func c(off int, b ...byte) cmatch.Atom { return cmatch.Atom{Kind: "const", Off: off, Bytes: b} }
++
++func eval(l *Loaded, w []byte, n int) exp.ExpVerdict {
++	return l.Evaluator("c2s")(w, n > len(w), exp.Auth{Transport: "tcp", Len: n}, nil)
++}
++
++// G4: two identical prefix-only rules of different protocols must abstain, naming both rules, never pick one.
++func TestG4IdenticalPrefixRulesAbstain(t *testing.T) {
++	for _, naive := range []bool{true, false} {
++		l := g4Loaded(naive, g4Rule("X#0", "X", c(0, 0x16, 0x03)), g4Rule("Y#0", "Y", c(0, 0x16, 0x03)))
++		v := eval(l, []byte{0x16, 0x03, 1, 2}, 4)
++		if v.Kind != exp.Abstain || v.Reason != "multi-protocol-match" || len(v.Matches) != 2 {
++			t.Fatalf("naive=%v: %+v", naive, v)
++		}
++		ids := map[string]bool{v.Matches[0].RuleID: true, v.Matches[1].RuleID: true}
++		if !ids["X#0"] || !ids["Y#0"] {
++			t.Fatalf("matches do not list both rules: %+v", v.Matches)
++		}
++	}
++	// two rules of the same protocol are one family, not an ambiguity
++	l := g4Loaded(false, g4Rule("X#0", "X", c(0, 0x16)), g4Rule("X#1", "X", c(0, 0x16, 0x03)))
++	if v := eval(l, []byte{0x16, 0x03}, 2); v.Kind != exp.Match || v.Protocol != "X" {
++		t.Fatalf("%+v", v)
++	}
++}
++
++// G4: truncation, caps and budget exhaustion never turn into a match.
++func TestG4InjectionNeverConvertsToMatch(t *testing.T) {
++	// decisive byte beyond the captured window: abstain (U), never match and never no_match
++	r := g4Rule("X#0", "X", c(0, 0x01), c(10, 0xAA))
++	l := g4Loaded(false, r)
++	if v := eval(l, []byte{0x01, 0, 0, 0}, 20); v.Kind != exp.Abstain || v.Reason != exp.ReasonTruncated {
++		t.Fatalf("U must abstain: %+v", v)
++	}
++	// the same message seen in full is decided: match when the byte agrees, no_match when it does not
++	full := make([]byte, 20)
++	full[0], full[10] = 0x01, 0xAA
++	if v := eval(l, full, 20); v.Kind != exp.Match {
++		t.Fatalf("T match: %+v", v)
++	}
++	full[10] = 0xBB
++	if v := eval(l, full, 20); v.Kind != exp.NoMatch {
++		t.Fatalf("T no_match: %+v", v)
++	}
++	// a definite mismatch inside the window stays no_match even when the message is longer (U != T only where undecided)
++	if v := eval(l, []byte{0x02, 0, 0, 0}, 20); v.Kind != exp.NoMatch {
++		t.Fatalf("early mismatch: %+v", v)
++	}
++	// confirmation cap: more than CMax candidates the index lets through abstain
++	var many []*cmatch.Rule
++	for i := 0; i <= cmatch.CMax; i++ {
++		many = append(many, g4Rule(fmt.Sprintf("M%d#0", i), fmt.Sprintf("M%d", i), c(0, 0x41), c(1, byte(i), byte(i>>8))))
++	}
++	if v := eval(g4Loaded(false, many...), []byte{0x41, 0, 0}, 3); v.Kind != exp.Abstain || v.Reason != "cap-confirm" || len(v.Matches) != 0 {
++		t.Fatalf("cap-confirm: %+v", v)
++	}
++	// work cap on a naive scan: a matching rule placed after XMax evaluations is never reported
++	big := make([]*cmatch.Rule, 0, cmatch.XMax+2)
++	for i := 0; i < cmatch.XMax+1; i++ {
++		big = append(big, g4Rule("N", "N", c(0, 0xEE)))
++	}
++	big = append(big, g4Rule("Z#0", "Z", c(0, 0x41)))
++	if v := eval(g4Loaded(true, big...), []byte{0x41}, 1); v.Kind != exp.Abstain || v.Reason != "cap-work" {
++		t.Fatalf("cap-work: %+v", v)
++	}
++	// shadow meter exhausted before any byte is held: abstain, not a match
++	m := exp.NewMeter(0, 0, 0)
++	tp := exp.NewTap(8, m, g4Loaded(false, g4Rule("X#0", "X", c(0, 0x41))).Evaluator("c2s"))
++	tp.Feed([]byte{0x41})
++	if v := tp.FinishWith(exp.Auth{Transport: "tcp"}); v.Kind == exp.Match {
++		t.Fatalf("meter exhaustion produced a match: %+v", v)
++	}
++}
+diff --git a/go/internal/exp/variants/pre_test.go b/go/internal/exp/variants/pre_test.go
+new file mode 100644
+index 0000000..5e142cb
+--- /dev/null
++++ b/go/internal/exp/variants/pre_test.go
+@@ -0,0 +1,167 @@
++package variants
++
++import (
++	"encoding/hex"
++	"encoding/json"
++	"math/rand"
++	"reflect"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/contracts"
++	"github.com/leenadav/protocol-detector/go/internal/engine"
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++)
++
++func cfg() contracts.Config { c := contracts.DefaultConfig(); c.RetainContexts = true; return c }
++
++func tapOn(w int, wait bool, ev exp.Evaluator) func() {
++	m := exp.NewMeter(1<<20, 1<<40, 1<<60)
++	exp.SetGlobal(func() *exp.Tap { t := exp.NewTap(w, m, ev); t.WaitEnd = wait; return t })
++	return func() { exp.SetGlobal(nil) }
++}
++
++func pickAll(a exp.Auth) bool { return true }
++
++func nopEval(w []byte, tr bool, a exp.Auth, m *exp.Meter) exp.ExpVerdict {
++	return exp.ExpVerdict{Kind: exp.NoMatch, DecisionOffset: -1}
++}
++
++type trace struct {
++	Kinds []string
++	Revs  []int
++	Obs   string
++}
++
++func run(t *testing.T, chunks [][]byte, end bool) trace {
++	in, err := engine.New(cfg(), "")
++	if err != nil {
++		t.Fatal(err)
++	}
++	var tr trace
++	for _, c := range chunks {
++		for _, e := range in.Feed(c) {
++			tr.Kinds = append(tr.Kinds, string(e.Kind))
++			tr.Revs = append(tr.Revs, e.Revision)
++		}
++	}
++	if end {
++		for _, e := range in.End("end") {
++			tr.Kinds = append(tr.Kinds, string(e.Kind))
++			tr.Revs = append(tr.Revs, e.Revision)
++		}
++	}
++	b, _ := json.Marshal(in.Observation)
++	tr.Obs = string(b)
++	return tr
++}
++
++func corpus() [][][]byte {
++	r := rand.New(rand.NewSource(21))
++	h := func(s string) []byte { b, _ := hex.DecodeString(s); return b }
++	out := [][][]byte{
++		{[]byte("EHLO mail.example.com\r\nSTARTTLS\r\n"), h("1603010200010001fc0303"), make([]byte, 300)}, // STARTTLS then TLS bytes
++		{[]byte("GET / HTTP/1.1\r\nHost: a\r\n\r\n")},
++		{h("1603030038020000340303000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f00130200000c002b00020304002900020001")},
++	}
++	for i := 0; i < 150; i++ {
++		var chunks [][]byte
++		for j := 0; j < 1+r.Intn(5); j++ {
++			b := make([]byte, 1+r.Intn(70))
++			r.Read(b)
++			if i%3 == 0 {
++				b[0] = 1
++			}
++			chunks = append(chunks, b)
++		}
++		out = append(out, chunks)
++	}
++	return out
++}
++
++// Emission index: events (kinds and revisions) and the observation are identical with the tap on and off, chunked and with no End.
++func TestEmissionIndexUnchanged(t *testing.T) {
++	for i, chunks := range corpus() {
++		for _, end := range []bool{false, true} {
++			off := run(t, chunks, end)
++			stop := tapOn(2000, false, nopEval)
++			on := run(t, chunks, end)
++			stop()
++			if !reflect.DeepEqual(off, on) {
++				t.Fatalf("case %d end=%v: tap changed the authoritative trace:\n off %+v\n on  %+v", i, end, off, on)
++			}
++		}
++	}
++}
++
++// STARTTLS: the engine opens a shifted phase on the SMTP flow; the shadow must leave the authoritative trace untouched, keep the
++// first W bytes including bytes after the shift, and be ineligible for C and D (the direction is identified).
++func TestStarttlsEngaged(t *testing.T) {
++	chunks := corpus()[0]
++	off := run(t, chunks, true)
++	probe, _ := engine.New(cfg(), "")
++	for _, c := range chunks {
++		probe.Feed(c)
++	}
++	probe.End("end")
++	engaged := false
++	for _, e := range probe.Observation.Evidence {
++		if e.Field == "shift" && e.Value == "starttls" {
++			engaged = true
++		}
++	}
++	if !engaged {
++		t.Fatalf("the STARTTLS shift was not engaged; the test would be vacuous: %+v", probe.Observation.Evidence)
++	}
++	var seen exp.Auth
++	var window int
++	stop := tapOn(2000, true, func(w []byte, tr bool, a exp.Auth, m *exp.Meter) exp.ExpVerdict {
++		seen, window = a, len(w)
++		return exp.ExpVerdict{Kind: exp.NoMatch, DecisionOffset: -1}
++	})
++	on := run(t, chunks, true)
++	stop()
++	if !reflect.DeepEqual(off, on) {
++		t.Fatalf("tap changed the STARTTLS trace")
++	}
++	if window < 33+11 || seen.Candidate == "" || seen.Unknown {
++		t.Fatalf("window %d (want bytes after the shift), auth %+v", window, seen)
++	}
++	for _, m := range []string{"T0", "T1", "T2", "T3"} {
++		_ = m
++	}
++	if dEligible(seen) {
++		t.Fatalf("an identified STARTTLS flow must not be eligible for D")
++	}
++}
++
++// Decrypted golden: feeding decrypted plaintext gives the same events and metrics with the tap on and off.
++func TestDecryptedGoldenUnchanged(t *testing.T) {
++	h := func(s string) []byte { b, _ := hex.DecodeString(s); return b }
++	do := func() string {
++		in, _ := engine.New(cfg(), "")
++		in.Feed(h("1603030038020000340303000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f00130200000c002b00020304002900020001"))
++		var kinds []string
++		for _, c := range []string{"53544c530d0a16", "030300", "4b010000470303000000000000000000000000000000000000000000000000000000000000000000000613011302c02f0100001800000014001200000f7777772e6578616d706c652e636f6d"} {
++			ev, err := in.FeedDecrypted(h(c))
++			if err != nil {
++				t.Fatal(err)
++			}
++			for _, e := range ev {
++				kinds = append(kinds, string(e.Kind))
++			}
++		}
++		b, _ := json.Marshal(struct {
++			K []string
++			O contracts.Observation
++			M *contracts.Metrics
++		}{kinds, in.Observation, in.DecryptedMetrics()})
++		return string(b)
++	}
++	off := do()
++	stop := tapOn(2000, false, nopEval)
++	on := do()
++	stop()
++	if off != on {
++		t.Fatalf("tap changed the decrypted replay:\n%s\n%s", off, on)
++	}
++}
+diff --git a/go/internal/exp/variants/variants.go b/go/internal/exp/variants/variants.go
+new file mode 100644
+index 0000000..ef146ca
+--- /dev/null
++++ b/go/internal/exp/variants/variants.go
+@@ -0,0 +1,295 @@
++// Package variants builds the frozen experimental variants A, B (modes), C (window sweep), D and the negative control
++// from a compiled set. Acceptance logic is not here: this package only produces verdicts.
++package variants
++
++import (
++	"encoding/json"
++	"fmt"
++	"math"
++	"sort"
++	"strings"
++
++	"github.com/leenadav/protocol-detector/go/internal/content"
++	"github.com/leenadav/protocol-detector/go/internal/engine"
++	"github.com/leenadav/protocol-detector/go/internal/exp"
++	"github.com/leenadav/protocol-detector/go/internal/exp/bvar"
++	"github.com/leenadav/protocol-detector/go/internal/exp/cmatch"
++	"github.com/leenadav/protocol-detector/go/internal/exp/specc"
++	"github.com/leenadav/protocol-detector/go/internal/signatures"
++)
++
++const SignatureBytes = 2000
++
++// Variant is one frozen configuration.
++type Variant struct {
++	Name   string
++	Kind   string // A, B, C, D, NEG
++	Mode   bvar.Mode
++	Cap    int // C, D, NEG: rule-extent cap (window P)
++	Naive  bool
++	NoGate bool
++	Anch   bool // A-ANCH: A with the anchored conjunction
++	All    bool // measurement only: shadow every flow, dispatched or not (V13, V15)
++}
++
++// Names lists every variant the runner accepts.
++func Names() []string {
++	n := []string{"A", "A-ANCH"}
++	for _, m := range []bvar.Mode{bvar.T0, bvar.T1, bvar.T2, bvar.T3, bvar.T4, bvar.U0, bvar.U1, bvar.U2} {
++		n = append(n, string(m))
++	}
++	return append(n, "C-W64", "C-W128", "C-W320", "C-W1000", "D", "NEG", "C-ALL", "D-ALL", "NEG-ALL")
++}
++
++func Parse(name string) (Variant, error) {
++	switch {
++	case name == "A":
++		return Variant{Name: name, Kind: "A"}, nil
++	case name == "A-ANCH":
++		return Variant{Name: name, Kind: "A", Anch: true}, nil
++	case strings.HasPrefix(name, "B-"):
++		return Variant{Name: name, Kind: "B", Mode: bvar.Mode(name)}, nil
++	case strings.HasPrefix(name, "C-W"):
++		var w int
++		if _, err := fmt.Sscanf(name, "C-W%d", &w); err != nil || (w != 64 && w != 128 && w != 320 && w != 1000) {
++			return Variant{}, fmt.Errorf("unknown variant %q", name)
++		}
++		return Variant{Name: name, Kind: "C", Cap: w, Naive: true}, nil
++	case name == "D":
++		return Variant{Name: name, Kind: "D", Cap: 320}, nil
++	case name == "C-ALL":
++		return Variant{Name: name, Kind: "C", Cap: 320, Naive: true, All: true}, nil
++	case name == "D-ALL":
++		return Variant{Name: name, Kind: "D", Cap: 320, All: true}, nil
++	case name == "NEG-ALL":
++		return Variant{Name: name, Kind: "NEG", Cap: 320, Naive: true, NoGate: true, All: true}, nil
++	case name == "NEG": // negative control: C with both gates off; a sound verifier must reject it
++		return Variant{Name: name, Kind: "NEG", Cap: 320, Naive: true, NoGate: true}, nil
++	}
++	return Variant{}, fmt.Errorf("unknown variant %q", name)
++}
++
++// LoadReport records what the gate did at load, per rule.
++type LoadReport struct {
++	Variant      string            `json:"variant"`
++	Candidates   int               `json:"candidates"`
++	Admitted     int               `json:"admitted"`
++	Theta        float64           `json:"theta"`
++	SumPCert     float64           `json:"sum_p_cert"`
++	Rejected     map[string]string `json:"rejected,omitempty"`
++	Extent       int               `json:"window_p"`
++	IndexRefused int               `json:"index_refused"`
++	Relaxed      int               `json:"relaxed_rules,omitempty"`
++}
++
++// Loaded is a variant bound to a compiled set.
++type Loaded struct {
++	V      Variant
++	Sigs   *signatures.Set
++	Rules  []*cmatch.Rule
++	Report LoadReport
++	byKey  map[[2]string]*cmatch.Matcher
++	bits   map[string]float64
++	proto  map[string]string
++	W      int
++	work   int64
++}
++
++// SigJSON renders the A/B signature set.
++func SigJSON(c *specc.Compiled) []byte {
++	type cond struct {
++		Context string `json:"context"`
++		Pattern string `json:"pattern"`
++	}
++	type sig struct {
++		Name       string `json:"name"`
++		Conditions []cond `json:"conditions"`
++	}
++	var out []sig
++	for _, s := range c.ASignatures {
++		out = append(out, sig{s.Name, []cond{{s.Context, s.Pattern}}})
++	}
++	b, _ := json.Marshal(out)
++	return b
++}
++
++// Load applies the variant's gate to the compiled set (theta is recomputed for the loaded set).
++func Load(v Variant, c *specc.Compiled) (*Loaded, error) {
++	l := &Loaded{V: v, byKey: map[[2]string]*cmatch.Matcher{}, bits: map[string]float64{}, proto: map[string]string{}}
++	for _, r := range c.Rules {
++		l.proto[r.ID] = r.Protocol
++	}
++	l.Report = LoadReport{Variant: v.Name, Rejected: map[string]string{}}
++	switch v.Kind {
++	case "A", "B":
++		pack, err := content.Embedded()
++		if err != nil {
++			return nil, err
++		}
++		js := SigJSON(c)
++		if v.Anch {
++			var skipped map[string]string
++			var relaxed int
++			js, skipped, relaxed = AnchSigJSON(c)
++			for id, why := range skipped {
++				l.Report.Rejected[id] = "inexpressible in A-ANCH: " + why
++			}
++			l.Report.Relaxed = relaxed
++		}
++		set, err := signatures.FromJSON(js, pack)
++		if err != nil {
++			return nil, fmt.Errorf("signature set: %v", err)
++		}
++		l.Sigs = set
++		l.W = SignatureBytes
++		l.work = engine.SignatureWorkLimitFor(set, SignatureBytes)
++		if v.Kind == "B" && !v.Mode.MeasurementOnly() {
++			if l.work > 1<<24 {
++				l.work = 1 << 24 // E_work for production modes
++			}
++		}
++		if v.Anch {
++			l.Report.Candidates = len(c.Rules)
++			l.Report.Admitted = len(c.Rules) - len(l.Report.Rejected)
++			return l, nil
++		}
++		l.Report.Candidates, l.Report.Admitted = len(c.ASignatures)+len(c.Inexpressible), len(c.ASignatures)
++		for _, id := range c.Inexpressible {
++			l.Report.Rejected[id] = "inexpressible: no 7-byte literal run"
++		}
++		return l, nil
++	}
++	// C, D, NEG
++	var cands []specc.RuleOut
++	for _, r := range c.Rules {
++		l.Report.Candidates++
++		switch {
++		case r.Unsupported != "":
++			l.Report.Rejected[r.ID] = "unsupported: " + r.Unsupported
++		case r.Extent > v.Cap:
++			l.Report.Rejected[r.ID] = fmt.Sprintf("outside window: extent %d > P %d", r.Extent, v.Cap)
++		default:
++			cands = append(cands, r)
++		}
++	}
++	R := len(cands)
++	theta := math.Log2(2 * math.Max(1, float64(R)) / c.Eps)
++	l.Report.Theta = theta
++	sort.SliceStable(cands, func(i, j int) bool { return cands[i].Bits > cands[j].Bits })
++	for _, r := range cands {
++		if !v.NoGate {
++			if r.Bits < theta {
++				l.Report.Rejected[r.ID] = fmt.Sprintf("bits gate: I_robust %.1f < theta %.1f", r.Bits, theta)
++				continue
++			}
++			if r.VHits > 0 {
++				l.Report.Rejected[r.ID] = fmt.Sprintf("empirical gate: %d of %d held-out negatives matched", r.VHits, r.VUnits)
++				continue
++			}
++			if l.Report.SumPCert+r.Report.PCert > c.Eps/2 {
++				l.Report.Rejected[r.ID] = "set budget: sum of p_cert would exceed eps/2"
++				continue
++			}
++		}
++		l.Report.SumPCert += r.Report.PCert
++		rr := r.Rule
++		rr.Bits = r.Bits
++		l.Rules = append(l.Rules, &rr)
++		if e := rr.Extent(); e > l.Report.Extent {
++			l.Report.Extent = e
++		}
++	}
++	l.Report.Admitted = len(l.Rules)
++	l.W = l.Report.Extent
++	if l.W < 1 {
++		l.W = 1
++	}
++	for _, tr := range []string{"tcp", "udp"} {
++		for _, dir := range []string{"", "c2s", "s2c"} {
++			var rs []*cmatch.Rule
++			for _, r := range l.Rules {
++				if r.Transport == tr && (dir == "" || r.Direction == dir || r.Direction == "") {
++					rs = append(rs, r)
++				}
++			}
++			m := cmatch.NewMatcher(rs, v.Kind == "D")
++			l.Report.IndexRefused += m.Rejected
++			l.byKey[[2]string{tr, dir}] = m
++		}
++	}
++	return l, nil
++}
++
++// WindowBytes is the tap window of this variant.
++func (l *Loaded) WindowBytes() int { return l.W }
++
++// WaitEnd reports that evaluation waits for the stream end (C, D, NEG need the total length).
++func (l *Loaded) WaitEnd() bool { return l.V.Kind == "C" || l.V.Kind == "D" || l.V.Kind == "NEG" }
++
++func dEligible(a exp.Auth) bool {
++	for _, m := range []bvar.Mode{bvar.T0, bvar.T1, bvar.T2, bvar.T3, bvar.U0, bvar.U1} {
++		if bvar.Eligible(m, a) {
++			return true
++		}
++	}
++	return false
++}
++
++// Evaluator returns the evaluator for messages of the given transport and direction.
++func (l *Loaded) Evaluator(direction string) exp.Evaluator {
++	switch l.V.Kind {
++	case "B":
++		inner := bvar.New(l.Sigs, l.V.Mode, l.work)
++		return func(w []byte, t bool, a exp.Auth, m *exp.Meter) exp.ExpVerdict {
++			v := inner(w, t, a, m)
++			if v.Kind == exp.Match { // rule ids name the signatures; report the protocol they stand for
++				id := v.Protocol
++				v.Protocol = l.proto[id]
++				v.Matches = []exp.RuleMatch{{RuleID: id, ProtocolID: l.proto[id], BitsRobust: -1}}
++			}
++			return v
++		}
++	case "A":
++		return func([]byte, bool, exp.Auth, *exp.Meter) exp.ExpVerdict { return exp.ExpVerdict{DecisionOffset: -1} }
++	}
++	return func(w []byte, trunc bool, a exp.Auth, _ *exp.Meter) exp.ExpVerdict {
++		elig := bvar.Eligible(bvar.T0, a) || bvar.Eligible(bvar.U0, a)
++		if l.V.Kind == "D" {
++			elig = dEligible(a)
++		}
++		if l.V.All {
++			elig = true
++		}
++		if !elig {
++			return exp.ExpVerdict{Kind: exp.Abstain, Reason: "ineligible", DecisionOffset: -1}
++		}
++		m := l.byKey[[2]string{a.Transport, direction}]
++		if m == nil || len(m.Rules) == 0 {
++			return exp.ExpVerdict{Kind: exp.NoMatch, Reason: exp.ReasonNoRules, DecisionOffset: -1, Theta: l.Report.Theta}
++		}
++		res := m.Eval(w, a.Len)
++		v := exp.ExpVerdict{DecisionOffset: res.DecisionOffset, WorkUnits: res.Work, Theta: l.Report.Theta, BitsRobust: -1}
++		if res.Abstain != "" {
++			v.Kind, v.Reason, v.DecisionOffset = exp.Abstain, res.Abstain, -1
++			return v
++		}
++		protos := map[string]bool{}
++		minBits := math.Inf(1)
++		for _, r := range res.Matches {
++			v.Matches = append(v.Matches, exp.RuleMatch{RuleID: r.ID, ProtocolID: r.Protocol, BitsRobust: r.Bits})
++			protos[r.Protocol] = true
++			minBits = math.Min(minBits, r.Bits)
++		}
++		switch {
++		case len(protos) == 1:
++			v.Kind, v.Protocol, v.BitsRobust = exp.Match, v.Matches[0].ProtocolID, minBits
++		case len(protos) > 1:
++			v.Kind, v.Reason = exp.Abstain, "multi-protocol-match"
++		case res.Unknown:
++			v.Kind, v.Reason = exp.Abstain, exp.ReasonTruncated
++		default:
++			v.Kind = exp.NoMatch
++		}
++		return v
++	}
++}

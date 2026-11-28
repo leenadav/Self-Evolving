@@ -1,0 +1,148 @@
+package cnull
+
+import (
+	"math"
+	"sync"
+)
+
+// cgate-v2 (C_GATE_NULL_SPEC.md v2-A..v2-F, D-025, D-026). Additive files: the v1 gate files and field.go are unchanged.
+// Version notes (v2-D, no silent overrides): see V2Notes.
+const (
+	GateV2 = "cgate-v2"
+	RhoMax = 16.0 // an atom is adequately powered when p_ver / p_a <= RhoMax
+)
+
+// V2Notes returns (a copy of) the list of every departure of the implementation from a plain reading of the spec, each one numbered.
+var v2Notes = []string{
+	"N1 (v2-E, D-025): every (message, position) observation increments a key at most once; for positions >= PosMax the positional order-1 key is the pooled key and is counted once.",
+	"N2 (v2-A): a cell or block that stands on its analytic value is verified at max(p_a, p_ver), p_ver = min(1, lambda80/N_eff); N_eff = 0 gives p_ver = 1 (nothing verified). Rejected components keep the v1 value.",
+	"N3 (v2-B): a length_rel atom is max(p_a, UCL) whether or not the excess test rejected, in both readings; UCL = max(unit-level Wilson, message-level Wilson, cluster bootstrap) at the rule's delta share.",
+	"N4 (v2-C): a multi-byte enum/mask/range/const field takes the max over {analytic, Q_pos sum, Q_bigram sum, Q_event}. Ranges wider than 4096 values and from_end fields have no positional sums (analytic and event only).",
+	"N5 (v2-F, D-026): I_verified = min(I_unif, I_pos,ver (cell reading), I_bigram,ver, I_event,ver (block reading)); tiers verified / cell-verified / assumed; only `verified` admits a rule.",
+	"N6: I_rule,event (the rule's own event rate on S, diagnostic, no gate role) is not implemented.",
+}
+
+// kStar is the smallest k with P(Pois(mu) >= k) < AlphaX (the excess test's rejection count).
+func kStar(mu float64) int {
+	for k := 1; k < 100000; k++ {
+		if PoissonTail(mu, k) < AlphaX {
+			return k
+		}
+	}
+	return 100000
+}
+
+// lambda80 is the lambda with P(Pois(lambda) >= k) = 0.8 (the unit-level event count the test detects with 80% power).
+func lambda80(k int) float64 {
+	lo, hi := 0.0, float64(k)+20*math.Sqrt(float64(k)+1)+50
+	for i := 0; i < 200; i++ {
+		mid := (lo + hi) / 2
+		if PoissonTail(mid, k) < 0.8 {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return (lo + hi) / 2
+}
+
+// PVer is the verified probability of a component that stands on its analytic value: the smallest unit-level prevalence the
+// excess test would have flagged with 80% power. nEff <= 0 verifies nothing (p = 1).
+func PVer(nEff int, mu float64) (p float64, k int, lam float64) {
+	if nEff <= 0 {
+		return 1, 0, 0
+	}
+	key := pverKey{nEff, math.Float64bits(mu)}
+	pverMu.Lock()
+	if r, ok := pverCache[key]; ok {
+		pverMu.Unlock()
+		return math.Min(1, r.lam/float64(nEff)), r.k, r.lam
+	}
+	pverMu.Unlock()
+	k = kStar(mu)
+	lam = lambda80(k)
+	pverMu.Lock()
+	pverCache[key] = pverVal{k, lam}
+	pverMu.Unlock()
+	return math.Min(1, lam/float64(nEff)), k, lam
+}
+
+type pverKey struct {
+	n  int
+	mu uint64
+}
+type pverVal struct {
+	k   int
+	lam float64
+}
+
+var (
+	pverMu    sync.Mutex
+	pverCache = map[pverKey]pverVal{}
+)
+
+// Bits is -log2(p) (+Inf at 0).
+func Bits(p float64) float64 { return bits_(p) }
+
+// CompStat2 is CompStat plus the per-component quantities of the v2 report (freeze condition 3).
+type CompStat2 struct {
+	CompStat
+	Neff     int     `json:"n_eff"`
+	KStar    int     `json:"k_star"`
+	Lambda80 float64 `json:"lambda80"`
+	PVer     float64 `json:"p_ver"`
+	Powered  bool    `json:"powered"` // p_ver / p_a <= RhoMax
+	Label    string  `json:"label"`   // assumed, verified-bound or empirical
+}
+
+// CellStat is one byte cell of a constant run: its N_eff, mu, k*, lambda80 and p_ver.
+type CellStat struct {
+	Off      int     `json:"off"`
+	Neff     int     `json:"n_eff"`
+	Mu       float64 `json:"mu"`
+	KStar    int     `json:"k_star"`
+	Lambda80 float64 `json:"lambda80"`
+	PVer     float64 `json:"p_ver"`
+	Rejected bool    `json:"rejected"`
+}
+
+// Report2 is the cgate-v2 report of one rule. Report carries the verified-mode values (IRobust = IVerified), so a consumer
+// that reads Report.IRobust and Report.PCert applies the authoritative tier.
+type Report2 struct {
+	Report
+	Comps2     []CompStat2 `json:"comps2"`
+	Cells      []CellStat  `json:"cells"`
+	IAssumed   float64     `json:"i_assumed"`
+	IVerified  float64     `json:"i_verified"`
+	IPosVer    float64     `json:"i_pos_ver"`    // cell reading
+	IBigramVer float64     `json:"i_bigram_ver"` // adjacency is not covered (D-026)
+	IEventVer  float64     `json:"i_event_ver"`  // block reading
+	Tier       string      `json:"tier"`
+	PAssumed   float64     `json:"p_assumed"`
+}
+
+// Tier labels (D-026). Only `verified` is authoritative-grade.
+const (
+	TierVerified     = "verified"
+	TierCellVerified = "cell-verified"
+	TierAssumed      = "assumed"
+	TierNone         = "below-theta"
+)
+
+// TierOf assigns the label at threshold theta.
+func (r Report2) TierOf(theta float64) string {
+	switch {
+	case r.Unsatisfiable:
+		return TierNone
+	case r.IVerified >= theta:
+		return TierVerified
+	case r.IPosVer >= theta:
+		return TierCellVerified
+	case r.IAssumed >= theta:
+		return TierAssumed
+	}
+	return TierNone
+}
+
+// V2Notes returns a copy of the numbered version notes of cgate-v2.
+func V2Notes() []string { return append([]string(nil), v2Notes...) }

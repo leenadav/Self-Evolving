@@ -1,0 +1,191 @@
+package cnull
+
+import (
+	"math"
+	"sort"
+)
+
+func fbyte(v uint64, j, w int, little bool) byte {
+	if little {
+		return byte(v >> (8 * uint(j)))
+	}
+	return byte(v >> (8 * uint(w-1-j)))
+}
+
+// lenRelPAField2 is lenRelPAField on the v2 model (endian-aware, floors applied).
+func (m *Model2) lenRelPAField2(f Field, dc float64) float64 {
+	ns := make([]int, 0, len(m.lenCount))
+	for n := range m.lenCount {
+		ns = append(ns, n)
+	}
+	sort.Ints(ns)
+	k, tot := float64(len(ns)), 0.0
+	for _, n := range ns {
+		wgt := (float64(m.lenCount[n]) + 0.5) / (float64(m.nMsgs) + 0.5*k)
+		v := n - f.C
+		p := 1.0
+		for j := 0; j < f.Width; j++ {
+			shift := uint(8 * (f.Width - 1 - j))
+			if f.Little {
+				shift = uint(8 * j)
+			}
+			pos := f.Off + j
+			if f.FromEnd {
+				pos = n - f.Off + j
+			}
+			if v < 0 || (f.Width < 8 && v >= 1<<(8*uint(f.Width))) || pos < 0 {
+				p *= Floor
+			} else {
+				p *= m.qPos(pos, byte(v>>shift), dc)
+			}
+		}
+		tot += wgt * p
+	}
+	return math.Max(tot, math.Pow(Floor, float64(f.Width)))
+}
+
+// maxRangeValues bounds the enumeration of a range field's accepted values for the positional sums (note N4).
+const maxRangeValues = 4096
+
+// posBiSums are the Q_pos and Q_bigram acceptance probabilities of a field (sums over its accepted byte strings).
+func (m *Model2) posBiSums(f Field, dc float64) (pos, bi float64, ok bool) {
+	if f.FromEnd {
+		return 0, 0, false
+	}
+	w := f.span()
+	str := func(bs []byte) (float64, float64) {
+		p, b := 1.0, m.qPos(f.Off, bs[0], dc)
+		for j, x := range bs {
+			p *= m.qPos(f.Off+j, x, dc)
+			if j > 0 {
+				b *= m.qBi(f.Off+j, bs[j-1], x, dc)
+			}
+		}
+		return p, b
+	}
+	valBytes := func(v uint64) []byte {
+		bs := make([]byte, w)
+		for j := range bs {
+			bs[j] = fbyte(v, j, w, f.Little)
+		}
+		return bs
+	}
+	switch f.Kind {
+	case "const":
+		pos, bi = str(f.Bytes)
+	case "enum":
+		for _, v := range f.Vals {
+			p, b := str(valBytes(v))
+			pos += p
+			bi += b
+		}
+	case "range":
+		if f.Hi < f.Lo || f.Hi-f.Lo+1 > maxRangeValues {
+			return 0, 0, false
+		}
+		for v := f.Lo; v <= f.Hi; v++ {
+			p, b := str(valBytes(v))
+			pos += p
+			bi += b
+		}
+	case "mask":
+		// per byte, the bytes b with b&m == v; positional product, bigram by a forward pass over the previous byte
+		pos = 1
+		alpha := make([]float64, 256)
+		for j := 0; j < w; j++ {
+			mj, vj := fbyte(f.Mask, j, w, f.Little), fbyte(f.Value, j, w, f.Little)
+			sum := 0.0
+			next := make([]float64, 256)
+			for b := 0; b < 256; b++ {
+				if byte(b)&mj != vj {
+					continue
+				}
+				sum += m.qPos(f.Off+j, byte(b), dc)
+				if j == 0 {
+					next[b] = m.qPos(f.Off, byte(b), dc)
+					continue
+				}
+				for pv := 0; pv < 256; pv++ {
+					if alpha[pv] > 0 {
+						next[b] += alpha[pv] * m.qBi(f.Off+j, byte(pv), byte(b), dc)
+					}
+				}
+			}
+			pos *= math.Min(1, sum)
+			alpha = next
+		}
+		for _, a := range alpha {
+			bi += a
+		}
+	default:
+		return 0, 0, false
+	}
+	return math.Min(1, pos), math.Min(1, bi), true
+}
+
+// FieldP2 is the v2-C probability of a field block: the max over {analytic, Q_pos sum, Q_bigram sum, Q_event}; a length_of
+// field is max(p_a, UCL) (v2-B).
+func (m *Model2) FieldP2(f Field, dc float64) (float64, CompStat2) {
+	pa := f.pUnif()
+	if f.Kind == "lenrel" {
+		pa = m.lenRelPAField2(f, dc)
+	}
+	name := "field:" + f.Kind + "@" + itoa(f.Off)
+	pe, cs := m.eventP2(name, pa, dc, f.Kind == "lenrel",
+		func(x []byte) bool { e, _ := f.accepts(x); return e },
+		func(x []byte) bool { _, h := f.accepts(x); return h })
+	p := math.Max(pa, pe)
+	if f.Kind != "lenrel" {
+		if ps, pb, ok := m.posBiSums(f, dc); ok {
+			p = math.Max(p, math.Max(ps, pb))
+		}
+	}
+	cs.PEv = p
+	return p, cs
+}
+
+// EvaluateWithFields2 is the cgate-v2 evaluation of a rule with field atoms: both modes, the three readings and the tier inputs.
+func (m *Model2) EvaluateWithFields2(r Rule, fields []Field) Report2 {
+	run := func(ver bool) (Report, []CompStat2, []CellStat) {
+		mm := &Model2{Model: m.Model, ver: ver}
+		rep, comps, cells := mm.evaluate2(r)
+		if rep.Unsatisfiable || len(fields) == 0 {
+			return rep, comps, cells
+		}
+		dc := Delta / float64(len(fields)+len(r.Atoms)+1)
+		F, puF := 1.0, 1.0
+		for _, f := range fields {
+			p, cs := mm.FieldP2(f, dc)
+			F *= p
+			puF *= math.Min(1, f.pUnif())
+			comps = append(comps, cs)
+			if cs.Rejected {
+				rep.Rejected++
+			}
+		}
+		pu := math.Pow(2, -rep.IUnif) * puF
+		pp := math.Max(math.Pow(2, -rep.IPos)*F, pu)
+		pb := math.Max(math.Pow(2, -rep.IBigram)*F, pu)
+		pe := math.Max(math.Pow(2, -rep.IEvent)*F, pu)
+		rep.IUnif, rep.IPos, rep.IBigram, rep.IEvent = bits_(pu), bits_(pp), bits_(pb), bits_(pe)
+		rep.PCert = math.Max(math.Max(pp, pb), pe)
+		rep.IRobust = bits_(rep.PCert)
+		switch rep.PCert {
+		case pp:
+			rep.Binding = "pos"
+		case pb:
+			rep.Binding = "bigram"
+		default:
+			rep.Binding = "event"
+		}
+		return rep, comps, cells
+	}
+	ra, _, _ := run(false)
+	rv, comps, cells := run(true)
+	out := Report2{Report: rv, Comps2: comps, Cells: cells, IAssumed: ra.IRobust, PAssumed: ra.PCert,
+		IVerified: rv.IRobust, IPosVer: rv.IPos, IBigramVer: rv.IBigram, IEventVer: rv.IEvent}
+	if rv.Unsatisfiable {
+		out.IAssumed, out.IVerified = 0, 0
+	}
+	return out
+}

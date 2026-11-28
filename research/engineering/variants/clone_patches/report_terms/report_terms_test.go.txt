@@ -1,0 +1,23 @@
+package cnull
+
+import (
+	"math"
+	"testing"
+)
+
+func TestReportTermsKeepGate(t *testing.T) {
+	m := NewModel(corpus(5, 2000, 40, func(i int, x []byte) {
+		if i%3 == 0 {
+			x[4], x[5] = 0, byte(1+i%2)
+		}
+	}))
+	r := Rule{Atoms: []Atom{{Kind: Const, Off: 0, Bytes: []byte{0x16, 0x03}}}}
+	fl := []Field{{Kind: "enum", Off: 4, Width: 2, Vals: []uint64{1, 2}}}
+	a, b := m.EvaluateWithFields(r, fl), m.EvaluateWithFieldsReport(r, fl)
+	if a.IRobust != b.IRobust || a.PCert != b.PCert || a.IUnif != b.IUnif {
+		t.Fatalf("gate values changed: %+v %+v", a, b)
+	}
+	if mn := math.Min(b.IPos, math.Min(b.IBigram, b.IEvent)); math.Abs(mn-b.IRobust) > 1e-9 {
+		t.Fatalf("IRobust %v is not the minimum of the displayed terms %v", b.IRobust, mn)
+	}
+}

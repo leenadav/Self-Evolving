@@ -1,0 +1,280 @@
+package replay
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/leenadav/protocol-detector/go/internal/content"
+	"github.com/leenadav/protocol-detector/go/internal/engine"
+	"github.com/leenadav/protocol-detector/go/internal/signatures"
+	"github.com/leenadav/protocol-detector/go/internal/parity"
+)
+
+const never = "qzxkjvwmp"
+
+func neverTCPUDP() string {
+	return fmt.Sprintf(`{"name":"nm-tcp","conditions":[{"context":"unknown-req-tcp-payload","pattern":%q}]},{"name":"nm-udp","conditions":[{"context":"unknown-req-udp-payload","pattern":%q}]}`, never, never)
+}
+
+func neverFamilies() string {
+	var b []string
+	for i, c := range []string{"http-req-uri-path", "http-req-host-header", "http-req-user-agent-header", "ssl-req-chello-sni", "ssh-req-banner", "smtp-req-argument", "dns-req-query-name", "http2-req-uri-path", "socks-req-target"} {
+		b = append(b, fmt.Sprintf(`{"name":"nf%d","conditions":[{"context":%q,"pattern":%q}]}`, i, c, never))
+	}
+	return strings.Join(b, ",")
+}
+
+func heavy(anchor string, nt, nu int) string {
+	var b []string
+	for i := 0; i < nt; i++ {
+		b = append(b, fmt.Sprintf(`{"name":"ht%d","conditions":[{"context":"unknown-req-tcp-payload","pattern":"%s.{0,4096}zz%d"}]}`, i, anchor, i))
+	}
+	for i := 0; i < nu; i++ {
+		b = append(b, fmt.Sprintf(`{"name":"hu%d","conditions":[{"context":"unknown-req-udp-payload","pattern":"%s.{0,4096}yy%d"}]}`, i, anchor, i))
+	}
+	return strings.Join(b, ",")
+}
+
+type variant struct {
+	name   string
+	set    *string
+	retain bool
+}
+
+func ptr(s string) *string { return &s }
+
+// maxHeavy returns the largest k (k tcp + k udp patterns) the loader accepts: the maximal admissible set of this shape.
+func maxHeavy(t *testing.T, anchor string) (string, int) {
+	pack, err := content.Load("../../../migration/fixtures/content.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k := 12; k > 0; k-- {
+		doc := "[" + heavy(anchor, k, k) + "]"
+		if _, err := signatures.FromJSON([]byte(doc), pack); err == nil {
+			return doc, k
+		}
+	}
+	t.Fatal("no admissible heavy set")
+	return "", 0
+}
+
+func TestS1Differential(t *testing.T) {
+	if os.Getenv("S1_OUT") == "" {
+		t.Skip("scratch experiment")
+	}
+	doc, err := parity.Load(context.Background(), "../../../migration/fixtures/cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// dispatch status of each stream case by the real router
+	disp := map[string]string{}
+	for i := range doc.Cases {
+		c := &doc.Cases[i]
+		switch c.Kind {
+		case "stream":
+			var all []byte
+			for _, ch := range c.Chunks {
+				d, _ := hex.DecodeString(ch)
+				all = append(all, d...)
+			}
+			if len(all) > engine.Lookahead {
+				all = all[:engine.Lookahead]
+			}
+			sel := engine.Select(all)
+			if c.Hint != nil {
+				disp[c.ID] = "dispatched(hint)"
+			} else if sel == engine.Unknown || sel == engine.Wait {
+				disp[c.ID] = "unknown-path"
+			} else {
+				disp[c.ID] = "dispatched"
+			}
+		}
+	}
+	s2, k2 := maxHeavy(t, "abcdefg")
+	s2z, _ := maxHeavy(t, `\\x00\\x00\\x00\\x00\\x00\\x00\\x00`)
+	t.Logf("maximal admissible heavy set: %d tcp + %d udp patterns", k2, k2)
+	variants := []variant{
+		{"R_base", nil, false}, {"R_ret", nil, true},
+		{"S0_empty", ptr(`[]`), true},
+		{"S1u_never_unknown", ptr("[" + neverTCPUDP() + "]"), true},
+		{"S1f_never_family", ptr("[" + neverFamilies() + "]"), true},
+		{"S1all_never_both", ptr("[" + neverTCPUDP() + "," + neverFamilies() + "]"), true},
+		{"S2_heavy_abcdefg", ptr(s2), true},
+		{"S2z_heavy_zeros", ptr(s2z), true},
+		{"M_match_zeros", ptr(`[{"name":"mz","conditions":[{"context":"unknown-req-tcp-payload","pattern":"\\x00\\x00\\x00\\x00\\x00\\x00\\x00"}]},{"name":"mzu","conditions":[{"context":"unknown-req-udp-payload","pattern":"\\x00\\x00\\x00\\x00\\x00\\x00\\x00"}]}]`), true},
+	}
+	res := map[string]map[string]json.RawMessage{}
+	wall := map[string]float64{}
+	for _, v := range variants {
+		ForceRetain = v.retain
+		if v.set == nil {
+			sigText = nil
+		} else {
+			SetSignatures([]byte(*v.set))
+		}
+		start := time.Now()
+		out, err := Run(context.Background(), doc)
+		if err != nil {
+			t.Fatalf("%s: %v", v.name, err)
+		}
+		wall[v.name] = time.Since(start).Seconds()
+		res[v.name] = out.Results
+	}
+	ForceRetain = false
+	sigText = nil
+	report := map[string]interface{}{"cases": len(doc.Cases), "wall_seconds": wall}
+	type tally map[string]int
+	compare := func(refName string) map[string]interface{} {
+		out := map[string]interface{}{}
+		for _, v := range variants {
+			if v.name == refName {
+				continue
+			}
+			tl := tally{}
+			examples := map[string][]string{}
+			unsupported := 0
+			for i := range doc.Cases {
+				c := &doc.Cases[i]
+				var a, b map[string]interface{}
+				json.Unmarshal(res[refName][c.ID], &a)
+				json.Unmarshal(res[v.name][c.ID], &b)
+				if _, ok := b["unsupported"]; ok {
+					unsupported++
+				}
+				d := "n/a"
+				if c.Kind == "stream" {
+					d = disp[c.ID]
+				} else {
+					d = c.Kind
+				}
+				var extra []string
+				if c.Kind == "session" {
+					for _, side := range []map[string]interface{}{a, b} {
+						recs, _ := side["records"].([]interface{})
+						for _, r := range recs {
+							if m, ok := r.(map[string]interface{}); ok {
+								if _, has := m["signature_set"]; has {
+									delete(m, "signature_set")
+									if len(extra) == 0 {
+										extra = append(extra, "records.signature_set_field(added)")
+									}
+								}
+							}
+						}
+					}
+				}
+				cats := append(categories(c.Kind, a, b), extra...)
+				key := d + "|total"
+				tl[key]++
+				for _, cat := range cats {
+					k := d + "|" + cat
+					tl[k]++
+					if len(examples[k]) < 3 {
+						examples[k] = append(examples[k], c.ID)
+					}
+				}
+				if len(cats) == 0 {
+					tl[d+"|identical"]++
+				}
+			}
+			out[v.name] = map[string]interface{}{"tally": tl, "examples": examples, "unsupported_cases": unsupported}
+		}
+		return out
+	}
+	report["vs_R_base"] = compare("R_base")
+	report["vs_R_ret"] = compare("R_ret")
+	buf, _ := json.MarshalIndent(report, "", " ")
+	os.WriteFile(os.Getenv("S1_OUT"), buf, 0o644)
+}
+
+func keysDiff(a, b map[string]interface{}, prefix string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for k := range a {
+		seen[k] = true
+	}
+	for k := range b {
+		seen[k] = true
+	}
+	var ks []string
+	for k := range seen {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	for _, k := range ks {
+		x, _ := json.Marshal(a[k])
+		y, _ := json.Marshal(b[k])
+		if string(x) != string(y) {
+			out = append(out, prefix+k)
+		}
+	}
+	return out
+}
+
+func categories(kind string, a, b map[string]interface{}) []string {
+	var out []string
+	if _, ok := b["unsupported"]; ok {
+		return []string{"unsupported"}
+	}
+	switch kind {
+	case "stream":
+		for _, k := range []string{"events", "final"} {
+			x, _ := json.Marshal(a[k])
+			y, _ := json.Marshal(b[k])
+			if string(x) != string(y) {
+				out = append(out, k)
+			}
+		}
+		am, _ := a["metrics"].(map[string]interface{})
+		bm, _ := b["metrics"].(map[string]interface{})
+		for _, k := range keysDiff(am, bm, "metrics.") {
+			out = append(out, k)
+		}
+		// final status separately
+		af, _ := a["final"].(map[string]interface{})
+		bf, _ := b["final"].(map[string]interface{})
+		if af["status"] != bf["status"] {
+			out = append(out, "final.status")
+		}
+	case "datagram":
+		x, _ := json.Marshal(a["observation"])
+		y, _ := json.Marshal(b["observation"])
+		if string(x) != string(y) {
+			out = append(out, "observation")
+		}
+		am, _ := a["metrics"].(map[string]interface{})
+		bm, _ := b["metrics"].(map[string]interface{})
+		out = append(out, keysDiff(am, bm, "metrics.")...)
+		ao, _ := a["observation"].(map[string]interface{})
+		bo, _ := b["observation"].(map[string]interface{})
+		if ao["status"] != bo["status"] {
+			out = append(out, "observation.status")
+		}
+	default:
+		out = append(out, keysDiff(a, b, "")...)
+		ap, _ := a["packets"].([]interface{})
+		bp, _ := b["packets"].([]interface{})
+		if len(ap) == len(bp) {
+			cat := map[string]bool{}
+			for i := range ap {
+				pa, _ := ap[i].(map[string]interface{})
+				pb, _ := bp[i].(map[string]interface{})
+				for _, k := range keysDiff(pa, pb, "packets.") {
+					cat[k] = true
+				}
+			}
+			for k := range cat {
+				out = append(out, k)
+			}
+		}
+	}
+	return out
+}

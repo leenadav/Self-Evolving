@@ -1,0 +1,21 @@
+{
+ "frozen_by": "Sonnet 3 (Experimental Engineer)",
+ "supersedes": "none: FREEZE_MANIFEST.json (build 5e390c5a\u2026) stays the identity used for H3",
+ "pinned_base": "352b00cce317ec513494ce4ce0e93fc25643ba63",
+ "clone_commit": "53cd65e (local clone, never pushed)",
+ "toolchain": "go1.27.4 linux/amd64, GOFLAGS=-mod=vendor, GOPROXY=off, go build -trimpath -buildvcs=false ./cmd/expvariant (two builds, same hash)",
+ "binary": "build/expvariant-linux-amd64-v2",
+ "binary_sha256": "2196f20c87eb434b3360e9c701d06a0605734be19fbeea35adf7cb149b79c19c",
+ "patch_vs_pinned": "clone_patches/full_clone_v2.patch.txt",
+ "patch_sha256": "916fe79a65bec24041a0b21c2e434d010668b23db899932cb0cb8fe5e1b2c871",
+ "adds": [
+  "A-ANCH",
+  "C-ALL",
+  "D-ALL",
+  "NEG-ALL",
+  "bench (V13)",
+  "diag (deep-offset)"
+ ],
+ "behaviour_change_vs_v1": "TCP tap Auth.Status is the status being published (was the stale pre-publish status), and every End path arms the tap. Affects B-T2 (incomplete branch), B-T4 and D eligibility on TCP, and flows that ended with an unarmed tap. A, C-W64..C-W1000 and NEG production eligibility T0/U0 are unaffected except flows that were unarmed.",
+ "specc_compiled_output_unchanged": true
+}

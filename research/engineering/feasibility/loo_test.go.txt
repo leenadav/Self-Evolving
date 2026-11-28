@@ -1,0 +1,139 @@
+package engine
+
+import (
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/leenadav/protocol-detector/go/internal/contracts"
+)
+
+type lcase struct {
+	ID     string           `json:"id"`
+	Kind   string           `json:"kind"`
+	Hint   *string          `json:"hint"`
+	Config contracts.Config `json:"config"`
+	Chunks []string         `json:"chunks"`
+	End    *string          `json:"end"`
+	Exp    struct {
+		Final contracts.Observation `json:"final"`
+	} `json:"expected"`
+}
+
+func run(c *lcase) contracts.Observation {
+	in, err := New(c.Config, "")
+	if err != nil {
+		return contracts.Observation{}
+	}
+	for _, ch := range c.Chunks {
+		d, _ := hex.DecodeString(ch)
+		in.Feed(d)
+	}
+	if c.End != nil {
+		in.End(*c.End)
+	}
+	return in.Observation
+}
+
+func fam(o contracts.Observation) string {
+	if o.ApplicationProtocol == nil {
+		return ""
+	}
+	return strings.SplitN(*o.ApplicationProtocol, "/", 2)[0]
+}
+
+func TestLeaveOneOut(t *testing.T) {
+	raw, err := os.ReadFile("../../../migration/fixtures/cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct{ Cases []*lcase }
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var pos []*lcase // clean positives: stream, no hint, default config, identified
+	for _, c := range doc.Cases {
+		if c.Kind != "stream" || c.Hint != nil || c.Exp.Final.Status != contracts.Identified || fam(c.Exp.Final) == "" {
+			continue
+		}
+		pos = append(pos, c)
+	}
+	byFam := map[string][]*lcase{}
+	for _, c := range pos {
+		d, _ := hex.DecodeString(c.Chunks[0])
+		if len(d) > Lookahead {
+			d = d[:Lookahead]
+		}
+		f := fam(c.Exp.Final)
+		if selectOrig(d) == f { // directly dispatched: the held-out switch is meaningful
+			byFam[f] = append(byFam[f], c)
+		}
+	}
+	// sanity: baseline accuracy on all clean positives
+	ok := 0
+	for _, c := range pos {
+		if fam(run(c)) == fam(c.Exp.Final) {
+			ok++
+		}
+	}
+	fmt.Printf("BASELINE positives=%d correct=%d\n", len(pos), ok)
+	var fams []string
+	for f := range byFam {
+		fams = append(fams, f)
+	}
+	sort.Strings(fams)
+	type row struct{ n, unknown, other, malformed, incomplete, budget, still int }
+	fmt.Println("family,fixtures,flagged_unknown,identified_as_other,malformed,incomplete,budget,still_identified_same,other_labels")
+	tot := row{}
+	for _, f := range fams {
+		HeldOut = f
+		r := row{}
+		others := map[string]int{}
+		for _, c := range byFam[f] {
+			o := run(c)
+			r.n++
+			switch {
+			case o.Status == contracts.Identified && fam(o) == f:
+				r.still++
+			case o.Status == contracts.Identified:
+				r.other++
+				others[fam(o)]++
+			case o.Status == contracts.Unknown:
+				r.unknown++
+			case o.Status == contracts.Malformed:
+				r.malformed++
+			case o.Status == contracts.Incomplete:
+				r.incomplete++
+			default:
+				r.budget++
+			}
+		}
+		HeldOut = ""
+		var ol []string
+		for k, v := range others {
+			ol = append(ol, fmt.Sprintf("%s:%d", k, v))
+		}
+		fmt.Printf("%s,%d,%d,%d,%d,%d,%d,%d,%s\n", f, r.n, r.unknown, r.other, r.malformed, r.incomplete, r.budget, r.still, strings.Join(ol, "|"))
+		tot.n += r.n; tot.unknown += r.unknown; tot.other += r.other; tot.malformed += r.malformed; tot.incomplete += r.incomplete; tot.budget += r.budget; tot.still += r.still
+	}
+	fmt.Printf("TOTAL,%d,%d,%d,%d,%d,%d,%d\n", tot.n, tot.unknown, tot.other, tot.malformed, tot.incomplete, tot.budget, tot.still)
+	// non-regression: removing F must not change any other family's positives
+	changed := 0
+	for _, f := range fams {
+		HeldOut = f
+		for _, c := range pos {
+			if fam(c.Exp.Final) == f {
+				continue
+			}
+			if fam(run(c)) != fam(c.Exp.Final) {
+				changed++
+			}
+		}
+		HeldOut = ""
+	}
+	fmt.Printf("NONREGRESSION families_tested=%d positives_other_changed=%d\n", len(fams), changed)
+}
