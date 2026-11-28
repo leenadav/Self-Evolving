@@ -1,0 +1,23 @@
+{
+ "protocols": [
+  {
+   "protocol": "HL7",
+   "transport": "tcp",
+   "direction": "c2s",
+   "messages": [
+    {
+     "name": "learner-rung",
+     "message_length": null,
+     "length_is_observable": false,
+     "fields": [
+      {
+       "kind": "const",
+       "hex": "4d53487c5e7e5c267c",
+       "offset": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

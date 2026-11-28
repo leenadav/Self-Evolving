@@ -1,0 +1,23 @@
+{
+ "protocols": [
+  {
+   "protocol": "HAProxy",
+   "transport": "tcp",
+   "direction": "c2s",
+   "messages": [
+    {
+     "name": "learner-rung",
+     "message_length": null,
+     "length_is_observable": false,
+     "fields": [
+      {
+       "kind": "const",
+       "hex": "0d0a0d0a000d0a515549540a",
+       "offset": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

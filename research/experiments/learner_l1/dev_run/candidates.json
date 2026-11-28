@@ -1,0 +1,674 @@
+{
+ "config": {
+  "nreq": 60,
+  "cap": 30,
+  "freq_floor": 0.00390625,
+  "near_miss_max": 1,
+  "frequent_cell_share": 0.5,
+  "header_bytes": 4,
+  "header_values": 16,
+  "header_rare_blocks": 2,
+  "salt": "cgate-v1"
+ },
+ "strata": {
+  "tcp-c2s": {
+   "M": 13,
+   "candidates": [
+    {
+     "protocol": "Usenet",
+     "stratum": "tcp-c2s",
+     "rung": 1,
+     "base_rung": 1,
+     "margin": false,
+     "jmin": 1,
+     "jmax": 1,
+     "extent": 12,
+     "phat": 0.00198,
+     "S": 0.99802,
+     "reach_share": 0.9898,
+     "near_miss": 0,
+     "bucket": "low",
+     "weight": 1.444444,
+     "n_negatives": 1970,
+     "source": "NNTP RFC 3977 client commands",
+     "atoms": [
+      [
+       "const",
+       0,
+       12,
+       {
+        "bytes": "4341504142494c4954494553"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "HAProxy",
+     "stratum": "tcp-c2s",
+     "rung": 1,
+     "base_rung": 1,
+     "margin": false,
+     "jmin": 1,
+     "jmax": 1,
+     "extent": 12,
+     "phat": 0.001982,
+     "S": 0.998018,
+     "reach_share": 0.9898,
+     "near_miss": 0,
+     "bucket": "low",
+     "weight": 1.444444,
+     "n_negatives": 1968,
+     "source": "PROXY protocol v1: 'PROXY TCP'",
+     "atoms": [
+      [
+       "const",
+       0,
+       12,
+       {
+        "bytes": "0d0a0d0a000d0a515549540a"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "Munin",
+     "stratum": "tcp-c2s",
+     "rung": 1,
+     "base_rung": 1,
+     "margin": false,
+     "jmin": 1,
+     "jmax": 1,
+     "extent": 14,
+     "phat": 0.001986,
+     "S": 0.998014,
+     "reach_share": 0.9848,
+     "near_miss": 0,
+     "bucket": "low",
+     "weight": 1.444444,
+     "n_negatives": 1966,
+     "source": "Munin node protocol client commands",
+     "atoms": [
+      [
+       "const",
+       0,
+       14,
+       {
+        "bytes": "636170206d756c74696772617068"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "Gnutella",
+     "stratum": "tcp-c2s",
+     "rung": 1,
+     "base_rung": 1,
+     "margin": false,
+     "jmin": 1,
+     "jmax": 1,
+     "extent": 19,
+     "phat": 0.002046,
+     "S": 0.997954,
+     "reach_share": 0.9797,
+     "near_miss": 0,
+     "bucket": "low",
+     "weight": 1.444444,
+     "n_negatives": 1918,
+     "source": "Gnutella 0.6 handshake: GNUTELLA CONNECT/0.",
+     "atoms": [
+      [
+       "const",
+       0,
+       19,
+       {
+        "bytes": "474e5554454c4c4120434f4e4e4543542f302e"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "BITCOIN",
+     "stratum": "tcp-c2s",
+     "rung": 2,
+     "base_rung": 2,
+     "margin": false,
+     "jmin": 2,
+     "jmax": 2,
+     "extent": 16,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9797,
+     "near_miss": 0,
+     "bucket": "low",
+     "weight": 1.444444,
+     "n_negatives": 1964,
+     "source": "Bitcoin protocol documentation, message header: magic, 12-byte command",
+     "atoms": [
+      [
+       "enum",
+       0,
+       4,
+       {
+        "endian": "be",
+        "values": [
+         185665799,
+         3669344250,
+         4190024921,
+         4206867930
+        ]
+       }
+      ],
+      [
+       "const",
+       4,
+       12,
+       {
+        "bytes": "76657273696f6e0000000000"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "DICOM",
+     "stratum": "tcp-c2s",
+     "rung": 3,
+     "base_rung": 3,
+     "margin": false,
+     "jmin": 3,
+     "jmax": 3,
+     "extent": 8,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9898,
+     "near_miss": 0,
+     "bucket": "mid",
+     "weight": 0.962963,
+     "n_negatives": 1966,
+     "source": "DICOM PS3.8 A-ASSOCIATE-RQ PDU: type 1, reserved 0, length, protocol version 1",
+     "atoms": [
+      [
+       "const",
+       0,
+       2,
+       {
+        "bytes": "0100"
+       }
+      ],
+      [
+       "length_of",
+       2,
+       4,
+       {
+        "c": 6,
+        "endian": "be"
+       }
+      ],
+      [
+       "const",
+       6,
+       2,
+       {
+        "bytes": "0001"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "Elasticsearch",
+     "stratum": "tcp-c2s",
+     "rung": 2,
+     "base_rung": 2,
+     "margin": false,
+     "jmin": 2,
+     "jmax": 2,
+     "extent": 6,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9949,
+     "near_miss": 0,
+     "bucket": "mid",
+     "weight": 0.962963,
+     "n_negatives": 1970,
+     "source": "Elasticsearch transport header: ES marker and 4-byte length of the rest",
+     "atoms": [
+      [
+       "const",
+       0,
+       2,
+       {
+        "bytes": "4553"
+       }
+      ],
+      [
+       "length_of",
+       2,
+       4,
+       {
+        "c": 6,
+        "endian": "be"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "FIX",
+     "stratum": "tcp-c2s",
+     "rung": 1,
+     "base_rung": 1,
+     "margin": false,
+     "jmin": 1,
+     "jmax": 1,
+     "extent": 6,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9949,
+     "near_miss": 0,
+     "bucket": "mid",
+     "weight": 0.962963,
+     "n_negatives": 1958,
+     "source": "FIX tag-value: 8=FIX.x as the first field, 9=BodyLength second",
+     "atoms": [
+      [
+       "const",
+       0,
+       6,
+       {
+        "bytes": "383d4649582e"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "H323",
+     "stratum": "tcp-c2s",
+     "rung": 3,
+     "base_rung": 3,
+     "margin": false,
+     "jmin": 3,
+     "jmax": 3,
+     "extent": 5,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9949,
+     "near_miss": 0,
+     "bucket": "mid",
+     "weight": 0.962963,
+     "n_negatives": 1966,
+     "source": "RFC 1006/TPKT: version 3, reserved 0, length including header; Q.931 protocol discriminator 8",
+     "atoms": [
+      [
+       "const",
+       0,
+       2,
+       {
+        "bytes": "0300"
+       }
+      ],
+      [
+       "length_of",
+       2,
+       2,
+       {
+        "c": 0,
+        "endian": "be"
+       }
+      ],
+      [
+       "const",
+       4,
+       1,
+       {
+        "bytes": "08"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "HL7",
+     "stratum": "tcp-c2s",
+     "rung": 1,
+     "base_rung": 1,
+     "margin": false,
+     "jmin": 1,
+     "jmax": 1,
+     "extent": 9,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9898,
+     "near_miss": 0,
+     "bucket": "high",
+     "weight": 0.481481,
+     "n_negatives": 1967,
+     "source": "HL7 v2 MLLP: <VT> then an MSH segment with the standard encoding characters",
+     "atoms": [
+      [
+       "const",
+       0,
+       9,
+       {
+        "bytes": "4d53487c5e7e5c267c"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "Monero",
+     "stratum": "tcp-c2s",
+     "rung": 1,
+     "base_rung": 1,
+     "margin": false,
+     "jmin": 1,
+     "jmax": 1,
+     "extent": 8,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9898,
+     "near_miss": 0,
+     "bucket": "high",
+     "weight": 0.481481,
+     "n_negatives": 1970,
+     "source": "Levin header: 8-byte signature 0x0101010101012101 (little-endian bytes 01 21 01 ...)",
+     "atoms": [
+      [
+       "const",
+       0,
+       8,
+       {
+        "bytes": "0121010101010101"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "Zabbix",
+     "stratum": "tcp-c2s",
+     "rung": 1,
+     "base_rung": 1,
+     "margin": false,
+     "jmin": 1,
+     "jmax": 1,
+     "extent": 5,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9949,
+     "near_miss": 0,
+     "bucket": "high",
+     "weight": 0.481481,
+     "n_negatives": 1946,
+     "source": "Zabbix protocol header: ZBXD then flags byte 1",
+     "atoms": [
+      [
+       "const",
+       0,
+       5,
+       {
+        "bytes": "5a42584401"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "KNXnet_IP",
+     "stratum": "tcp-c2s",
+     "rung": 2,
+     "base_rung": 1,
+     "margin": true,
+     "jmin": 1,
+     "jmax": 3,
+     "extent": 6,
+     "phat": 0.007797,
+     "S": 0.992203,
+     "reach_share": 0.9949,
+     "near_miss": 0,
+     "bucket": "high",
+     "weight": 0.481481,
+     "n_negatives": 1969,
+     "source": "KNXnet/IP header: length 6, version 0x10, service type, total length",
+     "atoms": [
+      [
+       "const",
+       0,
+       2,
+       {
+        "bytes": "0610"
+       }
+      ],
+      [
+       "length_of",
+       4,
+       2,
+       {
+        "c": 0,
+        "endian": "be"
+       }
+      ]
+     ]
+    }
+   ],
+   "rho_testable": true,
+   "weights_informative": true
+  },
+  "udp-c2s": {
+   "M": 5,
+   "candidates": [
+    {
+     "protocol": "BJNP",
+     "stratum": "udp-c2s",
+     "rung": 1,
+     "base_rung": 1,
+     "margin": false,
+     "jmin": 1,
+     "jmax": 1,
+     "extent": 4,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9883,
+     "near_miss": 0,
+     "bucket": "low",
+     "weight": 1.363636,
+     "n_negatives": 2417,
+     "source": "Canon BJNP header, ASCII magic BJNP",
+     "atoms": [
+      [
+       "const",
+       0,
+       4,
+       {
+        "bytes": "424a4e50"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "DLEP",
+     "stratum": "udp-c2s",
+     "rung": 1,
+     "base_rung": 1,
+     "margin": false,
+     "jmin": 1,
+     "jmax": 1,
+     "extent": 4,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9883,
+     "near_miss": 0,
+     "bucket": "low",
+     "weight": 1.363636,
+     "n_negatives": 2425,
+     "source": "RFC 8175 section 11.1: signal prefix DLEP, signal type, length",
+     "atoms": [
+      [
+       "const",
+       0,
+       4,
+       {
+        "bytes": "444c4550"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "Gnutella",
+     "stratum": "udp-c2s",
+     "rung": 1,
+     "base_rung": 1,
+     "margin": false,
+     "jmin": 1,
+     "jmax": 1,
+     "extent": 3,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9883,
+     "near_miss": 0,
+     "bucket": "mid",
+     "weight": 0.909091,
+     "n_negatives": 1848,
+     "source": "Gnutella2 UDP datagram header: GND marker",
+     "atoms": [
+      [
+       "const",
+       0,
+       3,
+       {
+        "bytes": "474e44"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "KNXnet_IP",
+     "stratum": "udp-c2s",
+     "rung": 3,
+     "base_rung": 2,
+     "margin": true,
+     "jmin": 2,
+     "jmax": 3,
+     "extent": 6,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9825,
+     "near_miss": 0,
+     "bucket": "mid",
+     "weight": 0.909091,
+     "n_negatives": 2426,
+     "source": "KNXnet/IP header over UDP",
+     "atoms": [
+      [
+       "const",
+       0,
+       2,
+       {
+        "bytes": "0610"
+       }
+      ],
+      [
+       "enum",
+       2,
+       2,
+       {
+        "endian": "be",
+        "values": [
+         513,
+         514,
+         515,
+         516,
+         517,
+         518,
+         519,
+         520,
+         521,
+         784,
+         785,
+         1056,
+         1057,
+         1328,
+         1329
+        ]
+       }
+      ],
+      [
+       "length_of",
+       4,
+       2,
+       {
+        "c": 0,
+        "endian": "be"
+       }
+      ]
+     ]
+    },
+    {
+     "protocol": "RMCP",
+     "stratum": "udp-c2s",
+     "rung": 2,
+     "base_rung": 2,
+     "margin": false,
+     "jmin": 2,
+     "jmax": 2,
+     "extent": 4,
+     "phat": 0.003906,
+     "S": 0.996094,
+     "reach_share": 0.9883,
+     "near_miss": 0,
+     "bucket": "high",
+     "weight": 0.454545,
+     "n_negatives": 2421,
+     "source": "RMCP header: version 6, reserved, sequence 0xFF, class 6 (ASF) or 7 (IPMI)",
+     "atoms": [
+      [
+       "const",
+       0,
+       3,
+       {
+        "bytes": "0600ff"
+       }
+      ],
+      [
+       "enum",
+       3,
+       1,
+       {
+        "endian": "be",
+        "values": [
+         6,
+         7
+        ]
+       }
+      ]
+     ]
+    }
+   ],
+   "rho_testable": false,
+   "weights_informative": false
+  }
+ },
+ "notes": [
+  "rarity on eligible negatives, thin (<30 eligible) uses Wilson upper (D-036 item 2)",
+  "near-miss counted as distinct units (D-036 item 4); dev units are capture files, the real run uses clusters/lineages",
+  "N_cert in the dev run is the capture-file count (lineage-inflated); the real run must pass --ncert-tcp/--ncert-udp (D-036 item 3)",
+  "pruning sees DPI-labelled negatives only, certification counts unlabelled fires as hits: expect real rho below the dev run (D-036 item 9)"
+ ],
+ "yield_ceiling": 18,
+ "stats": {
+  "tcp-c2s": {
+   "protocols_described": 25,
+   "rungs_cut_hits": 8,
+   "rungs_cut_near_miss": 21,
+   "protocols_no_surviving_rung": 12,
+   "rungs_cut_frequent_cell": 3
+  },
+  "udp-c2s": {
+   "protocols_described": 22,
+   "rungs_cut_hits": 24,
+   "protocols_no_surviving_rung": 17,
+   "rungs_cut_frequent_cell": 1,
+   "rungs_cut_near_miss": 14
+  }
+ },
+ "cert_units_count_only": {
+  "tcp": 177,
+  "udp": 128
+ },
+ "list_sha256": "aaf59a00075680dae75d2d8ed17682a019d186c6daa04a063b2e7d1070cad587",
+ "weights_sha256": "e10daef7bf062509d96635c4478817d020fe1f80592ba7252e79b9feede222c6"
+}

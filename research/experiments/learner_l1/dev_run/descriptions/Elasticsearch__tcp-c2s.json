@@ -1,0 +1,30 @@
+{
+ "protocols": [
+  {
+   "protocol": "Elasticsearch",
+   "transport": "tcp",
+   "direction": "c2s",
+   "messages": [
+    {
+     "name": "learner-rung",
+     "message_length": null,
+     "length_is_observable": false,
+     "fields": [
+      {
+       "kind": "const",
+       "hex": "4553",
+       "offset": 0
+      },
+      {
+       "kind": "length_of",
+       "width": 4,
+       "endian": "be",
+       "offset": 2,
+       "c": 6
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

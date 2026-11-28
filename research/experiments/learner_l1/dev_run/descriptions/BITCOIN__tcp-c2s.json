@@ -1,0 +1,35 @@
+{
+ "protocols": [
+  {
+   "protocol": "BITCOIN",
+   "transport": "tcp",
+   "direction": "c2s",
+   "messages": [
+    {
+     "name": "learner-rung",
+     "message_length": null,
+     "length_is_observable": false,
+     "fields": [
+      {
+       "kind": "enum",
+       "width": 4,
+       "endian": "be",
+       "offset": 0,
+       "values": [
+        185665799,
+        3669344250,
+        4190024921,
+        4206867930
+       ]
+      },
+      {
+       "kind": "const",
+       "hex": "76657273696f6e0000000000",
+       "offset": 4
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

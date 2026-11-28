@@ -1,0 +1,35 @@
+{
+ "protocols": [
+  {
+   "protocol": "H323",
+   "transport": "tcp",
+   "direction": "c2s",
+   "messages": [
+    {
+     "name": "learner-rung",
+     "message_length": null,
+     "length_is_observable": false,
+     "fields": [
+      {
+       "kind": "const",
+       "hex": "0300",
+       "offset": 0
+      },
+      {
+       "kind": "length_of",
+       "width": 2,
+       "endian": "be",
+       "offset": 2,
+       "c": 0
+      },
+      {
+       "kind": "const",
+       "hex": "08",
+       "offset": 4
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
