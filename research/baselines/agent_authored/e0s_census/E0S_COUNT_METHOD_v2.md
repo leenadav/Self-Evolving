@@ -1,0 +1,25 @@
+# E0-S / E0-I / E0-D / E0-G count method, v2 (registered BEFORE structures and tally)
+
+Independently agent-authored (not human-authored). **v2 supersedes v1** (`E0S_COUNT_METHOD.md`, commit bacfec9, sha256 3f18478ad8fa9aa83be1deb0a6527d2e0668223d59e00fedf2c4abbd1bd437ab). v1 was registered before the PI relayed the alignment with `AUTHORITATIVE_CERTIFICATION_PATHS.md` (PR #27, 93c3dfa, D-036); no structure file or tally existed at either time, so nothing was seen between v1 and v2. Where they differ, v2 governs. The disclosure from v1 stands: I had thought about which protocols have integrity fields before registering.
+
+Inputs: my merged descriptions (`../descriptions/agent_descriptions.json`, sha256 f7aae5705ecaa17162998682556ec7056230100a243ad764054a09697a262a5c) and a structure file `e0s_structures.json` written after this registration (specs from memory, per-item confidence). No held-out data, no traffic, no B-AGENT rule files. `specc` not used.
+
+## Population and scoring
+The 40 H4 headings, scored per sub-protocol (the best sub-protocol and best message type represents a heading). Headings without an IPv4 TCP/UDP first message and sub-protocols with no usable spec structure are listed and never counted.
+
+## The three censuses, per PR #27
+**E0-I (integrity, path a).** Per sub-protocol and direction: any keyless verifiable check in the first message: algorithm, width k, coverage, whether the primitive is bounded, and the A-expressible flag (a check itself is never A-expressible; the protocol may still be A-covered through constants). Keyed checks (HMAC, CMAC, MAC with a key, signatures needing a key outside the message) are excluded and listed. Bits: k per check (CRC-k: k; ones'-complement checksum: k - 1; additive checksum: k - 2; Adler: k - 8; unkeyed digest prefix: its width; public-key AEAD tag with publicly derivable keys: its width, cap 128), independent checks add, fixed placement and algorithm. A_a3: a check counts only if the covered range is at least ceil(2k/8) bytes. Output counts: k >= 28, 16 <= k < 28, k < 16. **K-A1:** fewer than 3 protocols with k >= 28, or with k >= 16 and at least 2 fresh rare blocks left (E0 strict rare blocks of the same message type).
+
+**E0-D (session echo, path d).** Per sub-protocol: echo or ID relations from E0-E, width, placement (offset in turn i, offset in turn j, width), and whether another sample protocol echoes at the same placement (enumeration collision, computed over all items in the structure file). Bits: min(8w, 32) per relation; one per turn pair and one per field name (E0-E merge rule); total capped at 32; a relation with a collision, or with a source that is not high-entropy by spec, counts 0 in the primary (and is counted in sensitivity S-D). Note whether the engine would need to pair directions (always yes) and that corpus availability of both directions is not assessed. **K-D1:** fewer than 2 protocols with a relation of at least 24 bits and a clean enumeration.
+
+**E0-G (grammar, path b).** Non-redundant relation bits beyond constant atoms: first length equality at the **empirical** length-distribution entropy, **H_len = 3.5 bits** (PR #27: 5-15 % per stratum, 3-4 bits; sensitivities 3 and 6), minus log2(s) for s accepted lengths (padding or rounding); each further length relation or additional tiling record 2 bits, class sum capped at 8; enum-validity of a b-bit field with k valid values min(b - log2 k, 0.375 b), class cap 12; redundancy (complement or duplicate) min(b, 16) per relation, cap 32. Constants and reserved-zero fields are not counted (zeros are frequent values; constants belong to E0). Overall cap 32. **K-B1:** fewer than 2 protocols with at least 20 non-redundant bits.
+
+## Thresholds (PR #27 section 1)
+theta(R, eps) = log2(2R / eps): R = 1: 11.0 (1e-3), 14.3 (1e-4), 20.9 (1e-6); R = 10: 14.3, 17.6, 24.3; R = 90: 17.5, 20.8, 27.4. Also report the PI's earlier thresholds 20 and 27.4.
+
+## K-AUTH and the tally
+A sub-protocol is **authoritative-capable at (eps, R)** iff the maximum of its three path scores (bits_a, bits_d, bits_b; each alone) is at least theta(R, eps). **K-AUTH primary:** fewer than 3 of the 40 headings authoritative-capable at (eps = 1e-6, R = 10), i.e. theta 24.3, **and** none of them outside what A already admits. Reported for every cell of the theta table (counts overall, and outside A by the E0 definition: no constant run of at least 7 bytes at a fixed offset in the best turn-1 initiator message), plus counts at 20 and 27.4.
+Sensitivities, none replacing the primary: S-sum (the three path scores added: they are different mechanisms but may share coverage, so a loose upper reading), S-const (S-sum plus E0 rare constant blocks at 6.88 bits each, a mixed-unit figure), S-low (items I recall with low confidence counted), S-D (echo collisions ignored), H_len in {3, 6}.
+
+## Reading the result
+Modelled chance-match bits under stated assumptions A, not measured false-positive rates; all of PR #27's universal limits apply (benign traffic only; adversarial messages can pass any public check). No traffic was used to estimate any null; H_len is an assumption.

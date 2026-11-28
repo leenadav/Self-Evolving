@@ -1,0 +1,1113 @@
+{
+ "label": "independently agent-authored (not human-authored); written after E0S_COUNT_METHOD_v2.md was registered (commit 9b78f32); specs from memory; no traffic, no held-out data, no rules, no learner or theory material beyond the PI-named PR #27 definitions",
+ "a_flag_source": "A_primary_covered per sub-protocol from the E0-E census (claude/project-thread-wxylly-e0e e0e_tally.json): constant run >=7 bytes at a fixed offset in the best turn-1 initiator message",
+ "conf_levels": "high/med counted in the primary; low only in S-low",
+ "turn_note": "integrity checks beyond the first message (turn>1) are counted only in S-turn (a sensitivity added while writing this file, before the tally)",
+ "structures": {
+  "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)|0": {
+   "a_turn1": true,
+   "items": [
+    {
+     "cls": "length",
+     "name": "DataSegmentLength vs segment length",
+     "slack": 4,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "key=value text pairs, NUL-terminated",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "ITT",
+     "w": 4,
+     "placement": "tcp c2s@16->s2c@16",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "high"
+    },
+    {
+     "cls": "echo",
+     "name": "ISID",
+     "w": 6,
+     "placement": "tcp c2s@8->s2c@8",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "med"
+    }
+   ],
+   "keyed_excluded": [
+    "header/data digests (CRC32C) negotiated only after login: not in the first login PDU"
+   ],
+   "note": ""
+  },
+  "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)|1": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "FC frame length (words) in encapsulation word 3",
+     "slack": 1,
+     "conf": "low",
+     "turn": 1
+    },
+    {
+     "cls": "redundancy",
+     "name": "word-3 flags/length complement pair",
+     "b": 16,
+     "conf": "low",
+     "turn": 1
+    },
+    {
+     "cls": "redundancy",
+     "name": "word-1 pFlags/reserved complement pair",
+     "b": 16,
+     "conf": "low",
+     "turn": 1
+    }
+   ],
+   "keyed_excluded": [],
+   "note": "RFC 3643 complement pairs recalled now; E0 recalled only the 4-byte start"
+  },
+  "OpenFlow|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "header length",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "version byte",
+     "b": 8,
+     "k": 6,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "xid",
+     "w": 4,
+     "placement": "tcp c2s@4->s2c@4",
+     "pair": "3-4",
+     "high_entropy": false,
+     "conf": "med"
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "NTP|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "enum",
+     "name": "LI/VN/mode byte (VN 1-4, mode 3)",
+     "b": 8,
+     "k": 16,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "poll (4-17)",
+     "b": 8,
+     "k": 14,
+     "conf": "low",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "origin timestamp = request transmit timestamp",
+     "w": 8,
+     "placement": "udp c2s@40->s2c@24",
+     "pair": "1-2",
+     "high_entropy": true,
+     "conf": "med",
+     "eff_bits": 32
+    }
+   ],
+   "keyed_excluded": [
+    "NTP MAC / NTS (keyed)"
+   ],
+   "note": ""
+  },
+  "DHCPFO|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "payload length",
+     "slack": 1,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "option TLVs",
+     "conf": "low",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "option codes",
+     "b": 16,
+     "k": 12,
+     "conf": "low",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "xid",
+     "w": 4,
+     "placement": "tcp c2s@7->s2c@7",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "low"
+    }
+   ],
+   "keyed_excluded": [
+    "Message-Digest option (keyed HMAC)"
+   ],
+   "note": ""
+  },
+  "DCE/RPC and MSRPC|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "frag_len",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "context items",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "call_id",
+     "w": 4,
+     "placement": "tcp c2s@12->s2c@12",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "high"
+    }
+   ],
+   "keyed_excluded": [
+    "auth verifier (NTLM/Kerberos, keyed)"
+   ],
+   "note": ""
+  },
+  "DCE/RPC and MSRPC|1": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "body length (offset 74)",
+     "slack": 1,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "activity UUID",
+     "w": 16,
+     "placement": "udp c2s@40->s2c@40",
+     "pair": "1-2",
+     "high_entropy": true,
+     "conf": "med"
+    }
+   ],
+   "keyed_excluded": [
+    "auth verifier (keyed)"
+   ],
+   "note": ""
+  },
+  "WITNESS interface|0": {
+   "a_turn1": true,
+   "items": [
+    {
+     "cls": "length",
+     "name": "frag_len",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "context items",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "call_id",
+     "w": 4,
+     "placement": "tcp c2s@12->s2c@12",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "high"
+    }
+   ],
+   "keyed_excluded": [
+    "auth verifier (keyed)"
+   ],
+   "note": ""
+  },
+  "NSPI MSRPC interface|0": {
+   "a_turn1": true,
+   "items": [
+    {
+     "cls": "length",
+     "name": "frag_len",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "context items",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "call_id",
+     "w": 4,
+     "placement": "tcp c2s@12->s2c@12",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "high"
+    }
+   ],
+   "keyed_excluded": [
+    "auth verifier (keyed)"
+   ],
+   "note": ""
+  },
+  "ROP MSRPC interface|0": {
+   "a_turn1": true,
+   "items": [
+    {
+     "cls": "length",
+     "name": "frag_len",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "context items",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "call_id",
+     "w": 4,
+     "placement": "tcp c2s@12->s2c@12",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "high"
+    }
+   ],
+   "keyed_excluded": [
+    "auth verifier (keyed)"
+   ],
+   "note": ""
+  },
+  "WINREG interface|0": {
+   "a_turn1": true,
+   "items": [
+    {
+     "cls": "length",
+     "name": "frag_len",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "context items",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "call_id",
+     "w": 4,
+     "placement": "tcp c2s@12->s2c@12",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "high"
+    }
+   ],
+   "keyed_excluded": [
+    "auth verifier (keyed)"
+   ],
+   "note": ""
+  },
+  "ACN|0": {
+   "a_turn1": true,
+   "items": [
+    {
+     "cls": "length",
+     "name": "root PDU flags+length",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "length",
+     "name": "framing PDU flags+length",
+     "slack": 1,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "length",
+     "name": "DMP PDU flags+length",
+     "slack": 1,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "root vector (1 significant byte)",
+     "b": 8,
+     "k": 2,
+     "conf": "med",
+     "turn": 1
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "Pro-MPEG FEC over RTP|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "enum",
+     "name": "RTP payload type in dynamic range",
+     "b": 7,
+     "k": 32,
+     "conf": "low",
+     "turn": 1
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "Nano/RaiBlocks|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "enum",
+     "name": "network id byte A/B/C",
+     "b": 8,
+     "k": 3,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "integrity",
+     "name": "node_id_handshake response signature (Ed25519/blake2b over the peer cookie, public key in the message)",
+     "algo": "pk-signature",
+     "k": 128,
+     "coverage_bytes": 64,
+     "conf": "med",
+     "turn": 2,
+     "keyed": false
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "Nano/RaiBlocks|1": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "enum",
+     "name": "network id byte A/B/C",
+     "b": 8,
+     "k": 3,
+     "conf": "high",
+     "turn": 1
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "SMB3.1 handshake|0": {
+   "a_turn1": true,
+   "items": [
+    {
+     "cls": "length",
+     "name": "direct-TCP/NBSS length",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "length",
+     "name": "DialectCount vs dialect array",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "length",
+     "name": "NegotiateContextCount/Offset",
+     "slack": 1,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "negotiate context records",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "dialect[0]",
+     "b": 16,
+     "k": 5,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "dialect[1]",
+     "b": 16,
+     "k": 5,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "dialect[2]",
+     "b": 16,
+     "k": 5,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "MessageId",
+     "w": 8,
+     "placement": "tcp c2s@28->s2c@28",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "high"
+    }
+   ],
+   "keyed_excluded": [
+    "SMB2 signature (keyed)"
+   ],
+   "note": ""
+  },
+  "SIP and RTP|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "Content-Length vs body",
+     "slack": 1,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "Call-ID / Via branch / From tag",
+     "w": 16,
+     "placement": "hdr Call-ID",
+     "pair": "1-2",
+     "high_entropy": true,
+     "conf": "med"
+    }
+   ],
+   "keyed_excluded": [
+    "Digest auth (keyed)"
+   ],
+   "note": "header-anchored, not fixed placement"
+  },
+  "SIP and RTP|1": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "Content-Length vs body",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "Call-ID / Via branch / From tag",
+     "w": 16,
+     "placement": "hdr Call-ID",
+     "pair": "1-2",
+     "high_entropy": true,
+     "conf": "med"
+    }
+   ],
+   "keyed_excluded": [
+    "Digest auth (keyed)"
+   ],
+   "note": ""
+  },
+  "SIP and RTP|2": {
+   "a_turn1": false,
+   "items": [],
+   "keyed_excluded": [
+    "SRTP tag (keyed)"
+   ],
+   "note": ""
+  },
+  "SIP and RTP|3": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "RTCP length (words)",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "compound packet tiling",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "RTCP packet type 200-204",
+     "b": 8,
+     "k": 5,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "SSRC (SR sender SSRC at 4 = RR report-block SSRC at 8)",
+     "w": 4,
+     "placement": "udp c2s@4->s2c@8",
+     "pair": "1-2",
+     "high_entropy": true,
+     "conf": "med"
+    }
+   ],
+   "keyed_excluded": [
+    "SRTCP auth tag (keyed)"
+   ],
+   "note": ""
+  },
+  "SNMP|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "outer BER SEQUENCE length",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "community length",
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "PDU length",
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "varbind list length",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "version INTEGER (0,1,3)",
+     "b": 8,
+     "k": 3,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "PDU tag a0-a8",
+     "b": 8,
+     "k": 9,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "request-id (BER INTEGER, variable offset)",
+     "w": 4,
+     "placement": "hdr snmp-request-id",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "med"
+    }
+   ],
+   "keyed_excluded": [
+    "SNMPv3 USM auth (keyed)"
+   ],
+   "note": ""
+  },
+  "TDS (MS SQL)|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "TDS packet length",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "PRELOGIN option token (offset,length) records",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "token record 2",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "option token type 0",
+     "b": 8,
+     "k": 9,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "option token type 1",
+     "b": 8,
+     "k": 9,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "option token type 2",
+     "b": 8,
+     "k": 9,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "option token type 3",
+     "b": 8,
+     "k": 9,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "option token type 4",
+     "b": 8,
+     "k": 9,
+     "conf": "med",
+     "turn": 1
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "TDS (MS SQL)|1": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "enum",
+     "name": "SSRP request byte (1,2,3,4,15)",
+     "b": 8,
+     "k": 5,
+     "conf": "med",
+     "turn": 1
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "Gopher|0": {
+   "a_turn1": false,
+   "items": [],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "Netgear NSDP|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "enum",
+     "name": "operation code",
+     "b": 8,
+     "k": 4,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "client MAC (NIC-specific 24 bits)",
+     "w": 6,
+     "placement": "udp c2s@8->s2c@8",
+     "pair": "1-2",
+     "high_entropy": true,
+     "conf": "med",
+     "eff_bits": 24
+    },
+    {
+     "cls": "echo",
+     "name": "sequence number",
+     "w": 2,
+     "placement": "udp c2s@22->s2c@22",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "med"
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "Harman Pro HiQnet|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "message length",
+     "slack": 1,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "integrity",
+     "name": "optional trailing CRC-16 (flag-controlled)",
+     "algo": "crc",
+     "k": 16,
+     "coverage_bytes": 20,
+     "conf": "low",
+     "turn": 1,
+     "keyed": false
+    },
+    {
+     "cls": "echo",
+     "name": "dest = request source address",
+     "w": 6,
+     "placement": "udp c2s@6->s2c@12",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "med"
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "Harman Pro HiQnet|1": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "message length",
+     "slack": 1,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "integrity",
+     "name": "optional trailing CRC-16 (flag-controlled)",
+     "algo": "crc",
+     "k": 16,
+     "coverage_bytes": 20,
+     "conf": "low",
+     "turn": 1,
+     "keyed": false
+    },
+    {
+     "cls": "echo",
+     "name": "dest = request source address",
+     "w": 6,
+     "placement": "tcp c2s@6->s2c@12",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "med"
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "Browser Elections|0": {
+   "a_turn1": true,
+   "items": [
+    {
+     "cls": "length",
+     "name": "NetBIOS DGM_Length",
+     "slack": 1,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "SMB trans parameter/data count relations",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "SMB trans data offset relations",
+     "conf": "med",
+     "turn": 1
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "NFS family|0": {
+   "a_turn1": true,
+   "items": [
+    {
+     "cls": "echo",
+     "name": "xid",
+     "w": 4,
+     "placement": "udp c2s@0->s2c@0",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "high"
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "NFS family|1": {
+   "a_turn1": true,
+   "items": [
+    {
+     "cls": "length",
+     "name": "record mark length",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "xid",
+     "w": 4,
+     "placement": "tcp c2s@4->s2c@4",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "high"
+    }
+   ],
+   "keyed_excluded": [
+    "AUTH_GSS verifier (keyed)"
+   ],
+   "note": ""
+  },
+  "X11|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "12+pad(n)+pad(d) vs length",
+     "slack": 16,
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "byte-order byte l/B",
+     "b": 8,
+     "k": 2,
+     "conf": "high",
+     "turn": 1
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "S7COMM|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "length",
+     "name": "TPKT length",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "length",
+     "name": "COTP length indicator",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "COTP parameter records",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "echo",
+     "name": "COTP src-ref -> dst-ref",
+     "w": 2,
+     "placement": "tcp c2s@8->s2c@6",
+     "pair": "1-2",
+     "high_entropy": false,
+     "conf": "med"
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "HCrt (Hotline)|0": {
+   "a_turn1": true,
+   "items": [],
+   "keyed_excluded": [],
+   "note": ""
+  },
+  "legacy SMB|0": {
+   "a_turn1": true,
+   "items": [
+    {
+     "cls": "length",
+     "name": "NBSS length",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "called/calling name length bytes",
+     "conf": "med",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "NetBIOS half-ASCII name byte 0 (A-P)",
+     "b": 8,
+     "k": 16,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "NetBIOS half-ASCII name byte 1 (A-P)",
+     "b": 8,
+     "k": 16,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "NetBIOS half-ASCII name byte 2 (A-P)",
+     "b": 8,
+     "k": 16,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "enum",
+     "name": "NetBIOS half-ASCII name byte 3 (A-P)",
+     "b": 8,
+     "k": 16,
+     "conf": "high",
+     "turn": 1
+    }
+   ],
+   "keyed_excluded": [],
+   "note": "NBSS session request is the best message type; SMB1 NEGOTIATE alternative scores lower"
+  },
+  "PostgreSQL v3|0": {
+   "a_turn1": true,
+   "items": [
+    {
+     "cls": "length",
+     "name": "Int32 message length",
+     "slack": 1,
+     "conf": "high",
+     "turn": 1
+    },
+    {
+     "cls": "tiling",
+     "name": "key/value parameter list closed by NUL",
+     "conf": "med",
+     "turn": 1
+    }
+   ],
+   "keyed_excluded": [
+    "SCRAM/MD5 (password-keyed)"
+   ],
+   "note": ""
+  },
+  "AirTunes|0": {
+   "a_turn1": true,
+   "items": [],
+   "keyed_excluded": [
+    "Apple-Response RSA (needs Apple private key)"
+   ],
+   "note": ""
+  },
+  "H.265/HEVC|0": {
+   "a_turn1": false,
+   "items": [
+    {
+     "cls": "enum",
+     "name": "NAL unit type 0-50",
+     "b": 8,
+     "k": 51,
+     "conf": "low",
+     "turn": 1
+    }
+   ],
+   "keyed_excluded": [],
+   "note": ""
+  }
+ },
+ "no_spec": {
+  "Alcatel-Lucent ua/udp, ua3g, noe|0": "no usable spec",
+  "openSAFETY|0": "no usable spec; low-confidence lead only: CRC-8/16/24 with a redundant inverted second subframe, algorithm details not recalled",
+  "STANAG 5066 DTS|0": "no usable spec; low-confidence lead only: D_PDU header CRC-16 and payload CRC-32, polynomials not recalled",
+  "DOF protocols|0": "no usable spec",
+  "DECT-MITEL-RFP|0": "no usable spec",
+  "Asphodel|0": "no usable spec"
+ },
+ "not_applicable": [
+  "TTEthernet",
+  "NTLMSSP",
+  "DJI drone control",
+  "IuB interface",
+  "H.223",
+  "X.509 certificates"
+ ],
+ "unregistered_leads_not_counted": [
+  "NetBIOS datagram source-IP field equals the IPv4 source address (32 bits, cross-layer, broken by NAT): not a registered path",
+  "Iub frame protocol header CRC-7 and payload CRC-16 if carried over UDP: applicability was judged n/a at E0 time, kept",
+  "ROP RPC_HEADER_EXT Size==SizeActual: not in the first message"
+ ]
+}
