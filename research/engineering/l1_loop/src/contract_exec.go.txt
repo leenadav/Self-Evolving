@@ -19,8 +19,12 @@ import (
 
 // VerifierV3SHA256 is the freeze of the falsifier's verifier v3 (verify_retention_v3.py, PR #77; supersedes v2 2fe8f8ac...47bd and v1
 // 461a7f7b...9584). v3 turns a missing sibling content.json into an error (exit 2) and cleans up its scratch directory. Callers set
-// ExecChecker.PinSHA256 to this value; the checker still hashes the copied script against whatever pin it is given.
+// The pin is compiled in: ExecChecker has no pin field, so a caller (or whoever writes the configuration) cannot pin another script
+// (falsifier finding S2 on PR #58). A later root of trust from protected configuration belongs to the integration step.
 const VerifierV3SHA256 = "4d9b257cb5494ba5f8fa51bad64cdeb4cb07a27146769935621d51e7fae56c38"
+
+// verifierPin is the pin the checker enforces. Unexported: only this package's tests replace it (to run a mock script), no caller can.
+var verifierPin = VerifierV3SHA256
 
 // DefaultMaxQueries is the finite query cap used when MaxQueries is 0 (W8: no unlimited setting).
 const DefaultMaxQueries = 64
@@ -56,7 +60,6 @@ type ExecChecker struct {
 	Interpreter       string   // absolute path, default /usr/bin/python3
 	InterpreterArgs   []string // default -I -B; set to an empty non-nil slice only for non-Python mock verifiers
 	Script            string
-	PinSHA256         string
 	Anchor            string
 	AnchorSHA256      string
 	PublicCases       string
@@ -176,7 +179,7 @@ func (x *ExecChecker) spend() string {
 }
 
 func (x *ExecChecker) Check(req ContractRequest) (verdict ContractVerdict) {
-	if x.Build == nil || x.Script == "" || x.PinSHA256 == "" || x.Anchor == "" || x.AnchorSHA256 == "" || x.PublicCases == "" || x.PublicCasesSHA256 == "" || x.ContentPath == "" || x.ContentSHA256 == "" || x.LedgerPath == "" || req.RulesetSHA256 == "" {
+	if x.Build == nil || x.Script == "" || x.Anchor == "" || x.AnchorSHA256 == "" || x.PublicCases == "" || x.PublicCasesSHA256 == "" || x.ContentPath == "" || x.ContentSHA256 == "" || x.LedgerPath == "" || req.RulesetSHA256 == "" {
 		return x.fail("misconfigured")
 	}
 	interp := x.Interpreter
@@ -207,7 +210,7 @@ func (x *ExecChecker) Check(req ContractRequest) (verdict ContractVerdict) {
 		src, dst, pin string
 		mode          os.FileMode
 		why           string
-	}{{x.Script, script, x.PinSHA256, 0o444, "verifier-hash-mismatch"}, {x.Anchor, anchor, x.AnchorSHA256, 0o555, "anchor-hash-mismatch"}, {x.PublicCases, cases, x.PublicCasesSHA256, 0o444, "public-cases-hash-mismatch"}, {x.ContentPath, content, x.ContentSHA256, 0o444, "content-hash-mismatch"}} {
+	}{{x.Script, script, verifierPin, 0o444, "verifier-hash-mismatch"}, {x.Anchor, anchor, x.AnchorSHA256, 0o555, "anchor-hash-mismatch"}, {x.PublicCases, cases, x.PublicCasesSHA256, 0o444, "public-cases-hash-mismatch"}, {x.ContentPath, content, x.ContentSHA256, 0o444, "content-hash-mismatch"}} {
 		if err := copyFile(c.src, c.dst, c.mode); err != nil {
 			return x.fail("copy-failed")
 		}
