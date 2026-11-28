@@ -1,0 +1,14 @@
+//go:build l1testpin
+
+package l1
+
+// pinOverride lets the contract tests run a mock script. This file is compiled only under the l1testpin build tag, never in a
+// production build, so no production binary contains a way to replace the pin.
+var pinOverride string
+
+func verifierPin() string {
+	if pinOverride != "" {
+		return pinOverride
+	}
+	return VerifierV3SHA256
+}

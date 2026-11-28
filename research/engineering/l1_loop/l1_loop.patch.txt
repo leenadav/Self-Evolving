@@ -75,10 +75,10 @@ index 0000000..542994e
 +}
 diff --git a/go/internal/exp/l1/contract_exec.go b/go/internal/exp/l1/contract_exec.go
 new file mode 100644
-index 0000000..8e5aef0
+index 0000000..cd21fbe
 --- /dev/null
 +++ b/go/internal/exp/l1/contract_exec.go
-@@ -0,0 +1,320 @@
+@@ -0,0 +1,317 @@
 +package l1
 +
 +import (
@@ -103,9 +103,6 @@ index 0000000..8e5aef0
 +// The pin is compiled in: ExecChecker has no pin field, so a caller (or whoever writes the configuration) cannot pin another script
 +// (falsifier finding S2 on PR #58). A later root of trust from protected configuration belongs to the integration step.
 +const VerifierV3SHA256 = "4d9b257cb5494ba5f8fa51bad64cdeb4cb07a27146769935621d51e7fae56c38"
-+
-+// verifierPin is the pin the checker enforces. Unexported: only this package's tests replace it (to run a mock script), no caller can.
-+var verifierPin = VerifierV3SHA256
 +
 +// DefaultMaxQueries is the finite query cap used when MaxQueries is 0 (W8: no unlimited setting).
 +const DefaultMaxQueries = 64
@@ -291,7 +288,7 @@ index 0000000..8e5aef0
 +		src, dst, pin string
 +		mode          os.FileMode
 +		why           string
-+	}{{x.Script, script, verifierPin, 0o444, "verifier-hash-mismatch"}, {x.Anchor, anchor, x.AnchorSHA256, 0o555, "anchor-hash-mismatch"}, {x.PublicCases, cases, x.PublicCasesSHA256, 0o444, "public-cases-hash-mismatch"}, {x.ContentPath, content, x.ContentSHA256, 0o444, "content-hash-mismatch"}} {
++	}{{x.Script, script, verifierPin(), 0o444, "verifier-hash-mismatch"}, {x.Anchor, anchor, x.AnchorSHA256, 0o555, "anchor-hash-mismatch"}, {x.PublicCases, cases, x.PublicCasesSHA256, 0o444, "public-cases-hash-mismatch"}, {x.ContentPath, content, x.ContentSHA256, 0o444, "content-hash-mismatch"}} {
 +		if err := copyFile(c.src, c.dst, c.mode); err != nil {
 +			return x.fail("copy-failed")
 +		}
@@ -399,12 +396,74 @@ index 0000000..8e5aef0
 +	x.mu.Unlock()
 +	return ContractVerdict{Outcome: ContractAccept, Reason: "verifier-accept" + tag}
 +}
+diff --git a/go/internal/exp/l1/contract_helpers_test.go b/go/internal/exp/l1/contract_helpers_test.go
+new file mode 100644
+index 0000000..f97456b
+--- /dev/null
++++ b/go/internal/exp/l1/contract_helpers_test.go
+@@ -0,0 +1,36 @@
++package l1
++
++import (
++	"os"
++	"path/filepath"
++	"testing"
++)
++
++func sh(t *testing.T, p string) string {
++	h, err := fileSHA(p)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return h
++}
++
++func req() ContractRequest {
++	return ContractRequest{Rule: "r/1", RuleHash: "h", From: P0, To: P1, Version: "0123456789abcdef", RulesetSHA256: "rs-new", ParentRuleset: "rs-old"}
++}
++
++func TestCallerCannotPinAnotherScript(t *testing.T) { // S2: no pin field exists; a trivial exit-0 script never matches the compiled pin
++	dir := t.TempDir()
++	script := filepath.Join(dir, "v.py")
++	os.WriteFile(script, []byte("import sys\nsys.exit(0)\n"), 0o644)
++	anchor, bin, cases, content := filepath.Join(dir, "a"), filepath.Join(dir, "c"), filepath.Join(dir, "cases"), filepath.Join(dir, "content")
++	for _, f := range []string{anchor, bin, cases, content} {
++		os.WriteFile(f, []byte(f), 0o755)
++	}
++	x := &ExecChecker{Script: script, Anchor: anchor, AnchorSHA256: sh(t, anchor), PublicCases: cases, PublicCasesSHA256: sh(t, cases), ContentPath: content, ContentSHA256: sh(t, content),
++		LedgerPath: filepath.Join(dir, "l"), Build: func(r ContractRequest) (BuildResult, error) {
++			return BuildResult{Binary: bin, RulesetSHA256: r.RulesetSHA256}, nil
++		}}
++	if v := x.Check(req()); v.Outcome == ContractAccept || v.Reason != "verifier-hash-mismatch" {
++		t.Fatalf("a script other than verifier v3 was run: %+v", v)
++	}
++}
+diff --git a/go/internal/exp/l1/contract_pin_prod_test.go b/go/internal/exp/l1/contract_pin_prod_test.go
+new file mode 100644
+index 0000000..5f07a80
+--- /dev/null
++++ b/go/internal/exp/l1/contract_pin_prod_test.go
+@@ -0,0 +1,12 @@
++//go:build !l1testpin
++
++package l1
++
++import "testing"
++
++// In a production build the pin is the constant: verifierPin() has no override.
++func TestProductionPinIsTheConstant(t *testing.T) {
++	if verifierPin() != VerifierV3SHA256 {
++		t.Fatal("the production pin differs from the compiled constant")
++	}
++}
 diff --git a/go/internal/exp/l1/contract_test.go b/go/internal/exp/l1/contract_test.go
 new file mode 100644
-index 0000000..0d6cb0e
+index 0000000..33670af
 --- /dev/null
 +++ b/go/internal/exp/l1/contract_test.go
-@@ -0,0 +1,460 @@
+@@ -0,0 +1,428 @@
++//go:build l1testpin
++
 +package l1
 +
 +import (
@@ -589,14 +648,6 @@ index 0000000..0d6cb0e
 +	cand             string // sha of the built binary
 +}
 +
-+func sh(t *testing.T, p string) string {
-+	h, err := fileSHA(p)
-+	if err != nil {
-+		t.Fatal(err)
-+	}
-+	return h
-+}
-+
 +// execChecker builds a checker around a /bin/sh mock; the mock writes a report bound to the binary and anchor unless the body says otherwise.
 +func execChecker(t *testing.T, body string) *fixture {
 +	dir := t.TempDir()
@@ -611,9 +662,8 @@ index 0000000..0d6cb0e
 +			t.Fatal(err)
 +		}
 +	}
-+	old := verifierPin
-+	verifierPin = sh(t, p) // test-only: the package-private pin is replaced to run a mock script
-+	t.Cleanup(func() { verifierPin = old })
++	pinOverride = sh(t, p) // test-only (l1testpin build tag): replace the pin to run a mock script
++	t.Cleanup(func() { pinOverride = "" })
 +	x := &ExecChecker{Interpreter: "/bin/sh", InterpreterArgs: []string{}, Script: p, Anchor: anchor, AnchorSHA256: sh(t, anchor), PublicCases: cases, PublicCasesSHA256: sh(t, cases), ContentPath: content, ContentSHA256: sh(t, content),
 +		LedgerPath: filepath.Join(dir, "ledger"), Timeout: 5 * time.Second}
 +	f := &fixture{x: x, dir: dir, bin: bin, anchor: anchor, cand: sh(t, bin)}
@@ -621,10 +671,6 @@ index 0000000..0d6cb0e
 +		return BuildResult{Binary: bin, RulesetSHA256: r.RulesetSHA256, Cleanup: func() {}}, nil
 +	}
 +	return f
-+}
-+
-+func req() ContractRequest {
-+	return ContractRequest{Rule: "r/1", RuleHash: "h", From: P0, To: P1, Version: "0123456789abcdef", RulesetSHA256: "rs-new", ParentRuleset: "rs-old"}
 +}
 +
 +func TestExecCheckerMapsExitCodes(t *testing.T) {
@@ -671,7 +717,7 @@ index 0000000..0d6cb0e
 +
 +func TestExecCheckerPinsAnchorCasesAndVerifier(t *testing.T) { // W2
 +	f := execChecker(t, "rep ACCEPT\nexit 0\n")
-+	verifierPin = strings.Repeat("0", 64)
++	pinOverride = strings.Repeat("0", 64)
 +	if v := f.x.Check(req()); v.Reason != "verifier-hash-mismatch" {
 +		t.Fatalf("%+v", v)
 +	}
@@ -728,9 +774,8 @@ index 0000000..0d6cb0e
 +	for _, f := range []string{anchor, bin, cases} {
 +		os.WriteFile(f, []byte(f), 0o755)
 +	}
-+	oldPin := verifierPin
-+	verifierPin = sh(t, script)
-+	t.Cleanup(func() { verifierPin = oldPin })
++	pinOverride = sh(t, script)
++	t.Cleanup(func() { pinOverride = "" })
 +	x := &ExecChecker{Script: script, Anchor: anchor, AnchorSHA256: sh(t, anchor), PublicCases: cases, PublicCasesSHA256: sh(t, cases), ContentPath: cases, ContentSHA256: sh(t, cases),
 +		LedgerPath: filepath.Join(dir, "l"), Build: func(r ContractRequest) (BuildResult, error) {
 +			return BuildResult{Binary: bin, RulesetSHA256: r.RulesetSHA256}, nil
@@ -843,26 +888,6 @@ index 0000000..0d6cb0e
 +func TestVerifierV3PinIsRecorded(t *testing.T) {
 +	if len(VerifierV3SHA256) != 64 || !strings.HasPrefix(VerifierV3SHA256, "4d9b257c") || !strings.HasSuffix(VerifierV3SHA256, "e56c38") {
 +		t.Fatalf("pin %q", VerifierV3SHA256)
-+	}
-+}
-+
-+func TestCallerCannotPinAnotherScript(t *testing.T) { // S2: no pin field exists; a trivial exit-0 script never matches the compiled pin
-+	dir := t.TempDir()
-+	script := filepath.Join(dir, "v.py")
-+	os.WriteFile(script, []byte("import sys\nsys.exit(0)\n"), 0o644)
-+	anchor, bin, cases, content := filepath.Join(dir, "a"), filepath.Join(dir, "c"), filepath.Join(dir, "cases"), filepath.Join(dir, "content")
-+	for _, f := range []string{anchor, bin, cases, content} {
-+		os.WriteFile(f, []byte(f), 0o755)
-+	}
-+	x := &ExecChecker{Script: script, Anchor: anchor, AnchorSHA256: sh(t, anchor), PublicCases: cases, PublicCasesSHA256: sh(t, cases), ContentPath: content, ContentSHA256: sh(t, content),
-+		LedgerPath: filepath.Join(dir, "l"), Build: func(r ContractRequest) (BuildResult, error) {
-+			return BuildResult{Binary: bin, RulesetSHA256: r.RulesetSHA256}, nil
-+		}}
-+	if v := x.Check(req()); v.Outcome == ContractAccept || v.Reason != "verifier-hash-mismatch" {
-+		t.Fatalf("a script other than verifier v3 was run: %+v", v)
-+	}
-+	if verifierPin != VerifierV3SHA256 {
-+		t.Fatal("the compiled pin was replaced outside a test")
 +	}
 +}
 diff --git a/go/internal/exp/l1/eprocess.go b/go/internal/exp/l1/eprocess.go
@@ -2899,6 +2924,39 @@ index 0000000..310d44a
 +		return l.weights[id]
 +	}
 +	return 1
++}
+diff --git a/go/internal/exp/l1/pin_prod.go b/go/internal/exp/l1/pin_prod.go
+new file mode 100644
+index 0000000..24c96fc
+--- /dev/null
++++ b/go/internal/exp/l1/pin_prod.go
+@@ -0,0 +1,7 @@
++//go:build !l1testpin
++
++package l1
++
++// verifierPin is the pin the checker enforces: the constant, with no variable to reassign (falsifier finding S3 on PR #58).
++// The mock-script override exists only in pin_testhook.go, which is compiled only under the l1testpin build tag.
++func verifierPin() string { return VerifierV3SHA256 }
+diff --git a/go/internal/exp/l1/pin_testhook.go b/go/internal/exp/l1/pin_testhook.go
+new file mode 100644
+index 0000000..e7ecd6f
+--- /dev/null
++++ b/go/internal/exp/l1/pin_testhook.go
+@@ -0,0 +1,14 @@
++//go:build l1testpin
++
++package l1
++
++// pinOverride lets the contract tests run a mock script. This file is compiled only under the l1testpin build tag, never in a
++// production build, so no production binary contains a way to replace the pin.
++var pinOverride string
++
++func verifierPin() string {
++	if pinOverride != "" {
++		return pinOverride
++	}
++	return VerifierV3SHA256
 +}
 diff --git a/go/internal/exp/l1/registry.go b/go/internal/exp/l1/registry.go
 new file mode 100644

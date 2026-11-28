@@ -1,0 +1,7 @@
+//go:build !l1testpin
+
+package l1
+
+// verifierPin is the pin the checker enforces: the constant, with no variable to reassign (falsifier finding S3 on PR #58).
+// The mock-script override exists only in pin_testhook.go, which is compiled only under the l1testpin build tag.
+func verifierPin() string { return VerifierV3SHA256 }

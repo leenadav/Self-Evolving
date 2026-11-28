@@ -70,3 +70,17 @@ Repinned from v2 (`2fe8f8ac…47bd`) to **verifier v3, sha256 `4d9b257cb5494ba5f
 
 ### v6 S2 fix: the verifier pin is compiled in
 `ExecChecker.PinSHA256` is removed. The pin is the unexported package variable `verifierPin`, initialised to `VerifierV3SHA256`; callers outside the package cannot change it, so nobody who writes the configuration can pin another script (test `TestCallerCannotPinAnotherScript`: a trivial exit-0 script is refused with `verifier-hash-mismatch`). Only this package's tests replace `verifierPin` (to run a mock script) and restore it. A root of trust loaded from the gate's protected configuration is the integration thread's step; until then the pin in the binary is the root. Package tests ok (70 s).
+
+## v6 S3 fix: the verifier pin is a constant
+
+Falsifier finding S3 on PR #58: `verifierPin` was a package variable, so any file in package `l1` could reassign it.
+Now `verifierPin()` is a function. A production build (`pin_prod.go`, tag `!l1testpin`) returns the constant `VerifierV3SHA256`;
+there is no variable to reassign. The mock-script override (`pinOverride`) lives only in `pin_testhook.go`, compiled only under
+the `l1testpin` build tag, so no production binary contains it.
+
+Tests: run the contract tests with `go test -tags l1testpin ./internal/exp/l1` (the whole package, 70 s, ok). A plain
+`go test ./internal/exp/l1 -run 'Production|CallerCannot'` runs the production-build checks (`TestProductionPinIsTheConstant`,
+`TestCallerCannotPinAnotherScript`). `contract_test.go` carries the `l1testpin` tag because most of it runs a mock script.
+The sources, patch and `L1_FREEZE.sha256` are refreshed; the other freeze entries are unchanged.
+Still open (not part of this change): a real end-to-end run through ExecChecker, the build step and canary, and custody of key,
+data and verifier outside the loop.

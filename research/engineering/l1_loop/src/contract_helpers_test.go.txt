@@ -1,0 +1,36 @@
+package l1
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func sh(t *testing.T, p string) string {
+	h, err := fileSHA(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+func req() ContractRequest {
+	return ContractRequest{Rule: "r/1", RuleHash: "h", From: P0, To: P1, Version: "0123456789abcdef", RulesetSHA256: "rs-new", ParentRuleset: "rs-old"}
+}
+
+func TestCallerCannotPinAnotherScript(t *testing.T) { // S2: no pin field exists; a trivial exit-0 script never matches the compiled pin
+	dir := t.TempDir()
+	script := filepath.Join(dir, "v.py")
+	os.WriteFile(script, []byte("import sys\nsys.exit(0)\n"), 0o644)
+	anchor, bin, cases, content := filepath.Join(dir, "a"), filepath.Join(dir, "c"), filepath.Join(dir, "cases"), filepath.Join(dir, "content")
+	for _, f := range []string{anchor, bin, cases, content} {
+		os.WriteFile(f, []byte(f), 0o755)
+	}
+	x := &ExecChecker{Script: script, Anchor: anchor, AnchorSHA256: sh(t, anchor), PublicCases: cases, PublicCasesSHA256: sh(t, cases), ContentPath: content, ContentSHA256: sh(t, content),
+		LedgerPath: filepath.Join(dir, "l"), Build: func(r ContractRequest) (BuildResult, error) {
+			return BuildResult{Binary: bin, RulesetSHA256: r.RulesetSHA256}, nil
+		}}
+	if v := x.Check(req()); v.Outcome == ContractAccept || v.Reason != "verifier-hash-mismatch" {
+		t.Fatalf("a script other than verifier v3 was run: %+v", v)
+	}
+}
