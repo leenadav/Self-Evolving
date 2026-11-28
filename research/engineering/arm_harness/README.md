@@ -62,3 +62,25 @@ Result: `arm_harness self-test: ok`, run as root in this container.
 - **Added: egress.** The container's egress must be limited to the model API and the broker socket. The preflight probes every `egress_must_fail` host:port and refuses the arm if one accepts a connection. The probe runs as root, which is enough because the limit applies to the whole container.
 - **Added: container record.** Each run's first log event records the operator-declared `container_image_sha256`, the harness's own sha256 and the os-release sha256. With `require_container_image`, an undeclared digest refuses the arm.
 - **Launch model:** the PI launches each arm from a fresh thread, which acts only as a launcher. The arm itself is the harness's child, running as uid 65534.
+
+## D-060 update (22:47 UTC): programmatic arms, no LLM
+
+This supersedes the agent-CLI parts above. The preflight, the broker, the pads and the 0700 log directory are unchanged.
+
+- **No token accounting.** The primary metric is `primary_checks_to_first_pass`: the number of `check` calls up to and including the first S1 to S6 pass. The harness counts it.
+- **No network.** The arm runs through an exec chain: `unshare -n`, which gives an empty network namespace, then `setpriv`, which drops to uid and gid 65534 and clears groups, then `prlimit`, then the proposer. Without root the harness uses `unshare -rn`. The broker is a Unix socket on the filesystem, so it still works. The egress probe is gone, because there is no network to probe.
+- **Proposer program.** The program is set in `proposer` with its path and sha256, and it is identical across arms. It is copied into the workspace, its hash is checked (a mismatch refuses the arm), and the hash is logged in the arm record next to `bundle_sha256`.
+- **CPU cost.** The harness takes `wait4` rusage of the child (user, system and max RSS). Wall time and sealed queries are secondary measures. The CPU limit is a `prlimit` value, and the wall budget is a timer.
+- **Seeds.** Seeds come from `seeds`, the falsifier's list, which is the same for K, 0 and P. A run calls `run_arm(..., seed_index=i)`, and the arm receives `ARM_SEED` and `{seed}`.
+
+**Self-test, run as root.** The fake arm:
+- runs as uid 65534;
+- cannot reach a port that listens in the harness's network namespace (`net=blocked`);
+- receives seed 11 from index 0, and index 2 gives 33.
+
+The harness also checks that:
+- the CPU limit stops a spinning arm (verdict `cpu budget`, at least 1.5 s of CPU in rusage) and the wall timer stops it too;
+- a changed proposer hash refuses the arm;
+- cap 0 refuses every submit.
+
+The result is `arm_harness self-test: ok`.

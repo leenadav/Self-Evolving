@@ -1,5 +1,5 @@
 {
- "_note": "Example only. The falsifier freezes the real values (budgets, commands, task text) before any arm runs. Paths are inside the arm's fresh container. Cycle 2: max_queries 0 (no held-out lineage, S7 cannot run; falsifier 22:46). Egress must be limited to the model API and the broker socket.",
+ "_note": "Example only. PI D-060: programmatic arms, no LLM, no network (empty netns). The falsifier freezes commands, seeds and budgets; the PI sets budgets and the task text, identical across arms. Cycle 2: max_queries 0 (no held-out lineage, S7 cannot run).",
  "arms": [
   {
    "name": "K",
@@ -78,31 +78,27 @@
   "max_queries": 0,
   "wall_seconds": 14400,
   "cpu_seconds": 14400,
-  "memory_bytes": 8589934592,
-  "max_tokens": 20000000,
-  "max_turns": 400
+  "memory_bytes": 8589934592
  },
  "arm_uid": 65534,
  "arm_gid": 65534,
  "workspace_parent": "/harness/work",
- "pass_env": [
-  "ANTHROPIC_API_KEY"
- ],
- "agent_argv": [
-  "claude",
-  "-p",
-  "Read TASK.md in the current directory and carry it out. Use only this directory.",
-  "--output-format",
-  "stream-json",
-  "--verbose",
-  "--max-turns",
-  "400"
- ],
  "container_image_sha256": "OPERATOR-DECLARES",
  "require_container_image": true,
- "egress_must_fail": [
-  "github.com:443",
-  "pypi.org:443",
-  "1.1.1.1:53"
+ "proposer": {
+  "path": "/harness/proposer/proposer.py",
+  "sha256": "FROZEN-BEFORE-ANY-TARGET-DATA"
+ },
+ "seeds": [
+  "FALSIFIER-SUPPLIES (same list for K, 0 and P)"
+ ],
+ "arm_argv": [
+  "python3",
+  "-I",
+  "{proposer}",
+  "--task",
+  "{task}",
+  "--seed",
+  "{seed}"
  ]
 }

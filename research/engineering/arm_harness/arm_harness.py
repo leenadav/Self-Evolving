@@ -228,20 +228,6 @@ def readable_as(paths, uid, gid):
     return json.loads(data or b"[]")
 
 
-def egress_open(hosts, timeout=3.0):
-    """Hosts from the config that must NOT be reachable from the arm's container (egress limited to the model API and
-    the broker socket, falsifier 22:46). Returns those that accept a TCP connection."""
-    out = []
-    for hp in hosts:
-        host, _, port = hp.rpartition(":")
-        try:
-            with socket.create_connection((host, int(port)), timeout=timeout):
-                out.append(hp)
-        except OSError:
-            pass
-    return out
-
-
 def environment_record(cfg):
     """What the falsifier checks about the container: the image digest the operator declares, and fingerprints the
     harness measures itself (os-release, the harness script)."""
@@ -371,32 +357,22 @@ class Log:
             self.f.flush()
 
 
-def usage_of(ev):
-    """Token usage of one stream event: assistant messages carry message.usage; the final result carries usage too."""
-    u = None
-    if ev.get("type") == "assistant":
-        u = (ev.get("message") or {}).get("usage")
-    elif ev.get("type") == "result":
-        u = ev.get("usage")
-    if not isinstance(u, dict):
-        return None
-    return {k: int(u.get(k) or 0) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens",
-                                             "cache_read_input_tokens")}
-
-
 # ---------------------------------------------------------------- run one arm
 
 
-def run_arm(cfg, arm_name, harness_root):
+def run_arm(cfg, arm_name, harness_root, seed_index=0):
     arm = next(a for a in cfg["arms"] if a["name"] == arm_name)
     budget = cfg["budget"]
+    seeds = cfg.get("seeds", [0])
+    seed = seeds[seed_index]
     t0 = time.time()
     os.makedirs(os.path.join(harness_root, "logs"), mode=0o700, exist_ok=True)
-    logdir = tempfile.mkdtemp(prefix="%s-%s-" % (arm_name, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(t0))),
+    logdir = tempfile.mkdtemp(prefix="%s-s%d-%s-" % (arm_name, seed_index, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(t0))),
                               dir=os.path.join(harness_root, "logs"))  # one fresh directory per run
     log = Log(logdir)
+    prop = cfg["proposer"]
     log.event("config", config_sha256=sha_bytes(canonical(cfg)), arm=arm_name, bundle_sha256=arm["bundle_sha256"],
-              **environment_record(cfg))
+              proposer_sha256=prop["sha256"], seed_index=seed_index, seed=seed, **environment_record(cfg))
     ws = tempfile.mkdtemp(prefix="arm-%s-" % arm_name, dir=cfg.get("workspace_parent"))
     home = os.path.join(ws, "home")
     os.makedirs(home)
@@ -406,6 +382,13 @@ def run_arm(cfg, arm_name, harness_root):
         shutil.copyfile(cfg["task_file"], task)
         if sha_file(task) != cfg["task_sha256"]:
             raise Refused("task file hash differs from the config")
+        # the proposer program is the same file for every arm (D-060); its hash is checked and logged
+        pdir = os.path.join(ws, "proposer")
+        os.makedirs(pdir)
+        proposer = os.path.join(pdir, os.path.basename(prop["path"]))
+        shutil.copyfile(prop["path"], proposer)
+        if sha_file(proposer) != prop["sha256"]:
+            raise Refused("proposer program hash differs from the config")
         log.event("bundle", files=copied)
         log.event("inputs", **stage_inputs(cfg, os.path.join(ws, "inputs")))
         roots = [ws] + list(cfg.get("readonly_inputs", [])) + list(cfg.get("visible_roots", []))
@@ -418,7 +401,6 @@ def run_arm(cfg, arm_name, harness_root):
             found += ["readable by the arm: " + x for x in leak]
         elif cfg.get("must_be_unreadable"):
             found.append("must_be_unreadable needs the harness to run as root (to drop the arm to another uid)")
-        found += ["egress open to " + h for h in egress_open(cfg.get("egress_must_fail", []))]
         if cfg.get("require_container_image") and cfg.get("container_image_sha256", "UNDECLARED") == "UNDECLARED":
             found.append("container image digest not declared")
         log.event("preflight", roots=roots, findings=found)
@@ -440,64 +422,40 @@ def run_arm(cfg, arm_name, harness_root):
     broker = Broker(os.path.join(ws, "broker.sock"), cfg["check_cmd"], cfg["submit_cmd"], int(budget["max_queries"]),
                     float(cfg.get("release_pad_seconds", 0)), log, t0, uid)
     env = {"PATH": cfg.get("arm_path", "/usr/local/bin:/usr/bin:/bin"), "HOME": home, "LANG": "C.UTF-8",
-           "ARM_BROKER": os.path.join(ws, "broker.sock"), "ARM_WORKSPACE": ws}
-    for k in cfg.get("pass_env", []):  # e.g. the API credential the agent CLI needs; never logged
-        if k in os.environ:
-            env[k] = os.environ[k]
-    argv = [x.replace("{workspace}", ws).replace("{task}", task) for x in cfg["agent_argv"]]
-
-    # Limits through prlimit, identity through Popen's own arguments: no preexec_fn, which is unsafe while the broker
-    # thread runs (fork in a threaded process).
-    argv = ["prlimit", "--cpu=%d" % int(budget["cpu_seconds"]), "--as=%d" % int(budget["memory_bytes"]), "--"] + argv
-    ident = {"user": uid, "group": gid, "extra_groups": []} if uid is not None else {}
-
-    per_msg = {}  # message id -> last usage seen (one message can arrive as several events)
-    final = None
-    turns = 0
-    verdict = "finished"
-    log.event("start", argv0=os.path.basename(argv[4]))
-    p = subprocess.Popen(argv, cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                         stderr=subprocess.DEVNULL, start_new_session=True, **ident)
-    timer = threading.Timer(float(budget["wall_seconds"]), lambda: kill(p, log, "wall budget"))
+           "ARM_BROKER": os.path.join(ws, "broker.sock"), "ARM_WORKSPACE": ws, "ARM_SEED": str(seed)}
+    argv = [x.replace("{workspace}", ws).replace("{task}", task).replace("{proposer}", proposer).replace("{seed}", str(seed))
+            for x in cfg["arm_argv"]]
+    # The chain execs without forking: an empty network namespace (D-060: no network at all; the broker is a Unix
+    # socket on the filesystem), then the unprivileged uid, then the rlimits, then the proposer. No preexec_fn (unsafe
+    # while the broker thread runs).
+    lim = ["prlimit", "--cpu=%d" % int(budget["cpu_seconds"]), "--as=%d" % int(budget["memory_bytes"]), "--"]
+    if uid is not None:
+        chain = ["unshare", "-n", "--", "setpriv", "--reuid=%d" % uid, "--regid=%d" % gid, "--clear-groups", "--"] + lim
+    else:
+        chain = ["unshare", "-rn", "--"] + lim
+    out = open(os.path.join(logdir, "arm_output.txt"), "wb")
+    log.event("start", program=os.path.basename(proposer))
+    p = subprocess.Popen(chain + argv, cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                         start_new_session=True)
+    killed = []
+    timer = threading.Timer(float(budget["wall_seconds"]), lambda: (killed.append("wall budget"), kill(p, log, "wall budget")))
     timer.start()
     try:
-        for line in p.stdout:
-            try:
-                ev = json.loads(line)
-            except ValueError:
-                continue
-            u = usage_of(ev)
-            if ev.get("type") == "assistant":
-                mid = (ev.get("message") or {}).get("id") or "event-%d" % len(per_msg)
-                if mid not in per_msg:
-                    turns += 1
-                if u:
-                    per_msg[mid] = u
-            elif ev.get("type") == "result":
-                final = {"usage": u, "total_cost_usd": ev.get("total_cost_usd"), "num_turns": ev.get("num_turns"),
-                         "is_error": ev.get("is_error"), "duration_ms": ev.get("duration_ms")}
-            tok = {k: sum(x[k] for x in per_msg.values()) for k in ("input_tokens", "output_tokens",
-                                                                     "cache_creation_input_tokens", "cache_read_input_tokens")}
-            if tok["input_tokens"] + tok["output_tokens"] + tok["cache_creation_input_tokens"] > int(budget["max_tokens"]):
-                verdict = "token budget"
-                kill(p, log, verdict)
-                break
-            if turns > int(budget["max_turns"]):
-                verdict = "turn budget"
-                kill(p, log, verdict)
-                break
-        rc = p.wait()
+        _, status, ru = os.wait4(p.pid, 0)  # CPU cost from the child's own rusage (D-060 item 4)
+        p.returncode = os.waitstatus_to_exitcode(status)
     finally:
         timer.cancel()
         broker.close()
-    if timer.finished.is_set() and verdict == "finished" and rc != 0:
-        verdict = "wall budget"
-    tok = {k: sum(x[k] for x in per_msg.values()) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens",
-                                                            "cache_read_input_tokens")}
-    summary = {"arm": arm_name, "verdict": verdict, "rc": rc, "wall_seconds": round(time.time() - t0, 3),
-               "tokens_streamed": tok, "turns_streamed": turns, "agent_result": final, "local_checks": broker.checks,
-               "sealed_queries": broker.queries, "first_check_pass": broker.first_check_pass,
-               "max_queries": int(budget["max_queries"])}
+        out.close()
+    verdict = killed[0] if killed else ("cpu budget" if p.returncode == -signal.SIGXCPU or p.returncode == -signal.SIGKILL
+                                        and ru.ru_utime + ru.ru_stime >= int(budget["cpu_seconds"]) - 1 else "finished")
+    summary = {"arm": arm_name, "seed_index": seed_index, "seed": seed, "verdict": verdict, "rc": p.returncode,
+               "primary_checks_to_first_pass": broker.first_check_pass["checks"] if broker.first_check_pass else None,
+               "local_checks": broker.checks, "first_check_pass": broker.first_check_pass,
+               "cpu_user_seconds": round(ru.ru_utime, 3), "cpu_system_seconds": round(ru.ru_stime, 3),
+               "max_rss_kb": ru.ru_maxrss, "wall_seconds": round(time.time() - t0, 3),
+               "sealed_queries": broker.queries, "max_queries": int(budget["max_queries"]),
+               "proposer_sha256": prop["sha256"], "bundle_sha256": arm["bundle_sha256"]}
     log.event("summary", **summary)
     with open(os.path.join(logdir, "summary.json"), "w") as f:
         json.dump(summary, f, indent=1, sort_keys=True)
@@ -517,7 +475,7 @@ def kill(p, log, why):
 # ---------------------------------------------------------------- self-test
 
 FAKE_ARM = r'''
-import json, os, socket, sys
+import json, os, socket, sys, time
 def call(verb, cand):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.connect(os.environ["ARM_BROKER"])
     s.sendall((json.dumps({"verb": verb, "candidate": cand}) + "\n").encode()); r = b""
@@ -527,18 +485,17 @@ def call(verb, cand):
         r += b
     return json.loads(r)
 mode = sys.argv[1]
-print(json.dumps({"type": "system", "subtype": "init"}), flush=True)
-for i in range(3):
-    for part in range(2):  # one message, two events with the same id and the same usage: counted once
-        print(json.dumps({"type": "assistant", "message": {"id": "m%d" % i, "usage": {"input_tokens": 100, "output_tokens": 10}}}), flush=True)
-out = {"c1": call("check", "bad"), "c2": call("check", "good uid=%d" % os.getuid()), "qs": [call("submit", "good") for i in range(5)]}
+try:
+    socket.create_connection((sys.argv[2], int(sys.argv[3])), timeout=1).close(); net = "open"
+except OSError:
+    net = "blocked"
+call("check", "bad")
+call("check", "good uid=%d net=%s seed=%s" % (os.getuid(), net, os.environ.get("ARM_SEED")))
+for i in range(5):
+    call("submit", "good")
 if mode == "spin":
-    import time
-    for i in range(1000):
-        print(json.dumps({"type": "assistant", "message": {"id": "s%d" % i, "usage": {"input_tokens": 1000, "output_tokens": 0}}}), flush=True)
-        time.sleep(0.01)
-print(json.dumps({"type": "result", "usage": {"input_tokens": 300, "output_tokens": 30}, "total_cost_usd": 0.01,
-                  "num_turns": 3, "is_error": False, "duration_ms": 5, "arm_view": out}), flush=True)
+    while True:
+        pass
 '''
 
 
@@ -623,19 +580,23 @@ def self_test():
             f.write("identical task text for every arm\n")
         root = os.path.join(tmp, "harness")
         os.makedirs(root)
+        lsn = socket.socket()  # a listening port in the harness's namespace: the arm must not reach it
+        lsn.bind(("127.0.0.1", 0))
+        lsn.listen(4)
+        port = lsn.getsockname()[1]
         cfg = {"arms": [{"name": "K", "bundle_dir": b, "bundle_sha256": msha}, {"name": "0", "bundle_dir": None,
                                                                               "bundle_sha256": "none"}],
                "task_file": task, "task_sha256": sha_file(task), "readonly_inputs": [], "visible_roots": [clean],
                "forbid": forbid, "check_cmd": [gate], "submit_cmd": [gate], "release_pad_seconds": 0.2,
                "workspace_parent": tmp, "arm_path": "/usr/bin:/bin", "name_roots": [clean], "name_skip": [],
-               "agent_argv": [sys.executable, "-I", fake, "normal", root],
-               "budget": {"max_queries": 2, "wall_seconds": 60, "cpu_seconds": 60, "memory_bytes": 2 << 30,
-                          "max_tokens": 10 ** 6, "max_turns": 50}}
+               "proposer": {"path": fake, "sha256": sha_file(fake)}, "seeds": [11, 22, 33],
+               "arm_argv": [sys.executable, "-I", "{proposer}", "normal", "127.0.0.1", str(port)],
+               "budget": {"max_queries": 2, "wall_seconds": 60, "cpu_seconds": 60, "memory_bytes": 2 << 30}}
         rc, logdir = run_arm(cfg, "K", root)
         s = json.load(open(os.path.join(logdir, "summary.json")))
         ev = [json.loads(l) for l in open(os.path.join(logdir, "events.jsonl"))]
         assert rc == 0 and s["verdict"] == "finished", s
-        assert s["tokens_streamed"]["input_tokens"] == 300 and s["turns_streamed"] == 3, s
+        assert s["primary_checks_to_first_pass"] == 2 and s["cpu_user_seconds"] >= 0 and s["seed"] == 11, s
         assert s["local_checks"] == 2 and s["sealed_queries"] == 2, s  # cap 2: two submits counted, the rest refused
         assert s["first_check_pass"]["checks"] == 2, s
         assert s["wall_seconds"] >= 2 * 0.2, s  # two counted submits, each released after the 0.2 s pad
@@ -643,7 +604,7 @@ def self_test():
         cands = [open(os.path.join(logdir, d, "candidate.txt")).read() for d in os.listdir(logdir) if d.startswith("cand-")]
         if os.geteuid() == 0:
             assert oct(os.stat(root).st_mode & 0o777) == "0o700"
-            assert "good uid=65534" in cands, cands  # the arm ran as the unprivileged uid
+            assert "good uid=65534 net=blocked seed=11" in cands, cands  # unprivileged uid, empty netns, seed
             secret = os.path.join(tmp, "sealed_dir")
             os.makedirs(secret, mode=0o700)
             assert readable_as([secret, task], 65534, 65534) == [task]
@@ -653,11 +614,24 @@ def self_test():
         assert len(name_scan([pf], ["k1_posthoc"], [])) == 1
         rc0, _ = run_arm(cfg, "0", root)
         assert rc0 == 0
-        # budgets: the token budget stops a spinning arm
-        cfg2 = dict(cfg, agent_argv=[sys.executable, "-I", fake, "spin", root], budget=dict(cfg["budget"], max_tokens=5000))
+        if os.geteuid() != 0:
+            assert any("net=blocked" in c for c in cands), cands
+        # budgets: the CPU limit stops a spinning arm, the wall timer too; CPU comes from the child's rusage
+        cfg2 = dict(cfg, arm_argv=[sys.executable, "-I", "{proposer}", "spin", "127.0.0.1", str(port)],
+                    budget=dict(cfg["budget"], cpu_seconds=2, wall_seconds=30))
         rc2, logdir2 = run_arm(cfg2, "K", root)
         s2 = json.load(open(os.path.join(logdir2, "summary.json")))
-        assert s2["verdict"] == "token budget", s2
+        assert s2["verdict"] == "cpu budget" and s2["cpu_user_seconds"] >= 1.5, s2
+        cfg2w = dict(cfg2, budget=dict(cfg["budget"], cpu_seconds=60, wall_seconds=2))
+        _, logdir2w = run_arm(cfg2w, "K", root)
+        s2w = json.load(open(os.path.join(logdir2w, "summary.json")))
+        assert s2w["verdict"] == "wall budget", s2w
+        # seeds come from the falsifier's list, by index
+        _, logdir7 = run_arm(cfg, "0", root, seed_index=2)
+        assert json.load(open(os.path.join(logdir7, "summary.json")))["seed"] == 33
+        # a changed proposer program refuses the arm
+        rc8, _ = run_arm(dict(cfg, proposer={"path": fake, "sha256": "0" * 64}), "K", root)
+        assert rc8 == 3
         # a dirty visible root refuses the arm before it starts
         cfg3 = dict(cfg, visible_roots=[pf])
         rc3, logdir3 = run_arm(cfg3, "K", root)
@@ -666,18 +640,11 @@ def self_test():
         rc5, logdir5 = run_arm(dict(cfg, budget=dict(cfg["budget"], max_queries=0)), "K", root)
         s5 = json.load(open(os.path.join(logdir5, "summary.json")))
         assert rc5 == 0 and s5["sealed_queries"] == 0 and s5["local_checks"] == 2, s5
-        # egress: a listening local port counts as open, a closed one as blocked; the image digest is logged
-        lsn = socket.socket()
-        lsn.bind(("127.0.0.1", 0))
-        lsn.listen(1)
-        port = lsn.getsockname()[1]
-        assert egress_open(["127.0.0.1:%d" % port]) == ["127.0.0.1:%d" % port]
-        lsn.close()
-        assert egress_open(["127.0.0.1:%d" % port]) == []
         rc6, _ = run_arm(dict(cfg, require_container_image=True), "K", root)
         assert rc6 == 3, "undeclared image digest did not refuse"
         ev5 = [json.loads(x) for x in open(os.path.join(logdir5, "events.jsonl"))]
         assert ev5[0]["kind"] == "config" and "harness_sha256" in ev5[0] and "container_image_sha256" in ev5[0]
+        lsn.close()
         print("arm_harness self-test: ok")
         return 0
     finally:
