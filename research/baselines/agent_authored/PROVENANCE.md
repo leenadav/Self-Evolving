@@ -17,3 +17,6 @@ Not read: research/theory, research/experiments, research/engineering, other fal
 
 ## Time per protocol
 Draw H03 H05 H06 H08 H09 H12 H13 handled in one batch of about 15 minutes total; not timed per protocol (see rules/README.md). Primitive library: about 10 minutes.
+
+## Descriptions task (2026-11-28 ~17:00 UTC)
+Sources: RUNNER_README.md from the PR #2 branch (format only); public specifications from memory (no retrieval). Not read: research/falsification H4 files, research/theory, engine detectors, capture files. Time: one batch of roughly 25 minutes.
