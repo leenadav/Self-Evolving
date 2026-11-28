@@ -31,4 +31,4 @@ Typical failures: a 7-gram mined from zero runs hits 17 % of negatives (HSRP: 49
 - 2.4 (direction): the primary figure remains the pre-registered "best direction"; the any-direction figure is 19 of 52. No new choice was made.
 - 2.5: 52 is a census of nDPI's test library for STRICT protocols with at least 2 flows; intervals describe sampling noise inside it. No seed.
 - 2.7 (per protocol, not per message): of the 32 target protocols with TCP messages, the **dominant TCP stratum** is text for 13 (41 %), Unknown for 12 (38 %), named for 7 (22 %), against 53 % of messages being text.
-- 2.9: the pre-registration is commit `e2996fc`, parent of the first results commit `b468083`; reach results were first produced after it.
+- 2.9: the pre-registration is commit `e2996fc`, which precedes the first results commit `b468083` in history; the reach results were first produced after it.

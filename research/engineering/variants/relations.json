@@ -1,0 +1,9 @@
+{
+ "note": "Frozen carrier relation table for the conflict taxonomy (VARIANT_DESIGN.md 2.7). refinement = experimental protocol rides inside the carrier family. Any pair not listed is a conflict. Awaiting falsifier sign-off.",
+ "refinements": [
+  {"carrier": "dns", "inner": ["dnscrypt"], "basis": "certificate fetch is DNS TXT for <n>.dnscrypt-cert.<provider> (337 of 337 messages checked)"},
+  {"carrier": "iso-tsap", "inner": ["mms", "s7comm-plus"], "basis": "ride TPKT/COTP"},
+  {"carrier": "tls", "inner": ["any application over TLS"], "basis": "catalog parent relation"},
+  {"carrier": "http", "inner": ["any application over HTTP"], "basis": "catalog parent relation"}
+ ]
+}

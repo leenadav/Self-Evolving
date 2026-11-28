@@ -1,158 +1,225 @@
-# Variant design: A (baseline), B (eligibility), C (matching), D (B + C)
+# Variant design, revision 2: A (baseline), B (eligibility), C (matching), D (B + C)
 
-Sonnet 3, 2026-11-28. **Design only. Nothing in B, C or D is implemented until the theorist and falsifier review this.**
-Authorisation: Lee, 2026-11-28 (local research clone, pinned SHA, never push to the original). Evidence base:
-`research/results/STAGE0_RESULTS.md`, `STAGE1_RESULTS.md`.
+Sonnet 3, 2026-11-28. Revision 1 was `8fc43e6`. Revision 2 answers the falsifier's `VARIANT_REVIEW.md` (V-1..V-16, section 3.4, 3.5) and the
+theorist's `VARIANT_DESIGN_REVIEW.md` (M1..M9), and the coordinator's list. **Design only; no B, C or D code exists.**
+Authorisation: Lee, 2026-11-28 (local clone pinned to `352b00cce317ec513494ce4ce0e93fc25643ba63`, `/home/user/research-clone-352b00c`,
+remote removed, never pushed to the original). Evidence: `research/results/STAGE0_RESULTS.md`, `STAGE0_FOLLOWUP.md`, `STAGE1_RESULTS.md`.
 
-## 0. Ground rules
+## 0. What changed, and where each review item is handled
 
-- **Clone:** `/home/user/research-clone-352b00c`, a copy of `protocol-detector` pinned to `352b00cce317ec513494ce4ce0e93fc25643ba63`, branch
-  `research/variants`, **remote removed** (it cannot push). Only patches (`git format-patch`) and results enter this repository,
-  under `research/engineering/variants/`. The original repository is never modified.
-- **Two output channels.** The authoritative verdict path (`Observation`, events, session records, parity) is unchanged
-  in every variant. Experimental detectors write only to a separate `Experimental` result (`ExpVerdict`: rule ids, bits,
-  stratum, abstain reason, work used, collisions). It is never merged into an `Observation`, an event, a record or a metric of
-  the authoritative path, and cannot change `Terminal()`, budgets or status. A flag (`Config.Experimental`, default off,
-  absent from the frozen cases' config) enables it.
-- **Hard regression gate for every variant:** with the flag off, the frozen cases (7474) and the Go parity gates are
-  byte-identical to A. With the flag on, the **authoritative** channel is byte-identical to A on the same inputs, including
-  inner phases (Stage 1 showed the existing signature path breaks this for decrypted plaintext; the experimental path must not).
-  Any difference is a defect in the variant, not a result.
-- **Dev versus held-out data.** My Stage 0 frame (52 protocols from the public nDPI captures) and the fixtures are **development
-  data**. Thresholds are fixed a priori from null-model arithmetic (section 5), **not tuned on the frame**. Every reported
-  variant number is flagged "dev"; the falsifier's held-out set produces the claims. I do not see it.
-
-## 1. What each restriction is, and whether it is artificial
-
-| # | Restriction (verified) | Where | Kind | Replacement |
-|---|---|---|---|---|
-| R1 | Signatures run only when `Select` returns `Unknown` (TCP), or no candidate validated or all returned `unknown` (UDP) | `inspector.go` `unknownObservation`, `datagram.go` | **Artificial** (implementation choice to keep verdicts stable) | Variant B: shadow evaluation at more points |
-| R2 | 53 % of unimplemented TCP first messages are routed to the `text` parser; 8 % to a named parser that then rejects | Stage 0 strata | Artificial | B-T1..B-T3 |
-| R3 | UDP candidates that fail as `malformed` or `budget_exhausted` never reach rules | `datagram.go` | Artificial | B-U1 |
-| R4 | A raw-payload pattern needs a literal run of at least 7 bytes (about 56 bits) | `signatures/pattern.go` | Artificial as a gate; the **underlying need for bits is fundamental** (section 6) | Variant C: information-bits gate |
-| R5 | Only first-message bytes, buffer capped at `signature_bytes` (2000) | config | Design scope, not fundamental | unchanged in all variants (state machines are out of scope) |
-| R6 | First match wins, terminal | `unknownFrom` | Artificial, hazardous for learning | Variants B, C: all matches collected, abstain on conflict |
-| R7 | Matching rule changes the outer flow in inner phases; never-matching set changes decrypted-unknown verdict (Stage 1) | `shift`, `mergeInner` | Artificial defect | experimental path has no merge into the authoritative observation |
-
-## 2. Variant A: unmodified baseline
-The engine as built, with the existing signature mechanism (custom signatures, literal run >= 7, unknown-path only). Stage 0
-and Stage 1 results are variant A. A is the control for every comparison; the PI's 10 % threshold applies to A only.
-
-## 3. Variant B: expanded eligibility (TCP and UDP evaluated separately)
-
-Mechanism: a **shadow tap** that gives the experimental rule engine a bounded copy of the first bytes at the moment a direction
-reaches a terminal state, for the following eligibility modes. The existing signature set (R4 intact) is the matching
-engine in B, so B isolates eligibility from matching.
-
-| Mode | Fires when (TCP) | Why |
-|---|---|---|
-| B-T0 | Select returned `Unknown` (existing eligibility, through the shadow channel; checks that shadow = A) | control |
-| B-T1 | Select returned `ambiguous` and the parsers all rejected | 27 of 256 first bytes |
-| B-T2 | Select returned `text` and the text route ended `malformed`, `unsupported` or `incomplete` (not `identified`) | 53 % of Stage 0 TCP messages |
-| B-T3 | A named parser selected by Select ended `malformed`, `unsupported`, `budget` | 8 % |
-| B-T4 | Parser **identified** the flow (authoritative verdict stands) | measures **collisions** only; experimental result recorded as `collision`, never reported as a detection |
-
-| Mode | Fires when (UDP) |
+| Item | Handled in |
 |---|---|
-| B-U0 | existing path (control) |
-| B-U1 | every candidate ended `malformed` or `budget_exhausted` (Teredo, UFTP, WSD in Stage 0) |
-| B-U2 | a validator **identified** the datagram: collision measurement only (DNScrypt vs DNS) |
+| V-1, M1: shadow has its own meter and credit; cap-edge test | 2.2 |
+| V-2, M4: same capture window as A (2000); K sweep separate | 2.3, 4 |
+| V-3: B-T4 / B-U2 are measurement modes with a low ceiling | 4 |
+| V-4: direction-specific rules, flow-level FP for both directions; server direction yes | 2.5 |
+| V-5, M8: refinement / conflict / duplicate taxonomy; adjudication against labels | 2.7 |
+| V-6: per-mode negative classes | 2.8 |
+| V-7, M2: robust null (min of uniform, marginal, bigram), window positions, set-level budget, derived theta | 5.2, 5.3 |
+| V-8, M2.3, M7: gates in independent units; selection and confirmation corpora disjoint | 2.9, 5.4 |
+| V-9: hit and confirmation caps and the resulting worst case | 5.5 |
+| V-10, M9: `SET` and `CLS` primitives; disjunction only as several rules | 5.1 |
+| V-11: exhaustive disjointness against the router's probes | 5.6 |
+| V-12: abstention tests; M9 Kleene short-circuit | 2.6 |
+| V-13: held-out coverage at a fixed empirical FP limit, per protocol | 7 |
+| V-14: D's measure and interaction term; M6 index; shadow-cost budget | 6 |
+| V-15, M5: flag-off overhead; byte-identical including emission index; `decision_offset`, eager mode | 2.1, 2.4 |
+| V-16: Stage 1 reruns (truncation, non-monotone, STARTTLS engagement, emission index, decrypted goldens) | 8 |
+| M3: deterministic rule source (spec-derived compiler) | 3 |
+| Falsifier 3.8: any Stage 2 rule restricted to forms with a small static cost bound | 3.3 |
+| Coordinator Stage 0 follow-ups 1 to 3 | `STAGE0_FOLLOWUP.md`; numbers used in 7 |
 
-TCP and UDP are run as separate variants (B-TCP, B-UDP) and reported separately. A, B-TCP, B-UDP, and B-both are four columns.
+## 1. Ground rules (unchanged in substance)
+- **Two channels.** Authoritative path (`Observation`, events, records, parity, metrics) is untouched. Experimental detectors write only
+  to `ExpVerdict` (section 2.4). It is never merged into an `Observation`, event, record or authoritative metric, cannot change `Terminal()`,
+  authoritative budgets or status, and exists only when `Config.Experimental` is on (default off, absent from the frozen cases' config).
+- **Hard regression gate for every variant.** Flag off: the 7474 frozen cases, the Go tests and the parity gates are byte-identical to A and
+  the benchmarks show no measurable overhead (V-15: p50 and p99 within the run-to-run spread of three repeats). Flag on: the **authoritative
+  channel is byte-identical to A, including the emission index** (which `Feed` call produced each event), the decrypted goldens, the Stage 1
+  inner-phase scenarios (`stage1_inner_phases.json`, where the existing signature path is known to diverge) and flows at the credit cap edge.
+  A difference is a defect of the variant.
+- **Dev versus held-out.** My Stage 0 frame, the fixtures and the public captures are **development data**. Thresholds are derived (5.3), not
+  tuned. Claims come from the falsifier's held-out sets, which I do not see.
 
-- **Bounded cost:** the shadow runs only at terminal states (one evaluation per direction per flow), never per update; work is
-  charged to the existing `signatures.Work` meter with a per-direction ceiling `MaxSignatureWorkCeiling` (2^28 units) and a
-  flow ceiling of its own that is not shared with the authoritative path. Exhaustion produces `ExpVerdict{abstain:"work"}`
-  only. No effect on `Terminal()`.
-- **Memory safety:** a fixed per-direction capture of at most `K = 256` first bytes (configurable up to 2000), allocated
-  once at admission, **charged to `parsing.Credit` / `MaxRetainedPerFlow`**; a refused charge disables the tap for that
-  flow (`abstain:"memory"`) and never ends authoritative inspection. Without the flag no byte is copied.
-- **Collision handling:** (i) experimental vs authoritative: authoritative wins, collision counted per (rule, family);
-  (ii) experimental vs experimental: all matching rules reported (no first-match); two or more distinct protocol ids =
-  `abstain:"ambiguous"`.
-- **Abstention:** `ExpVerdict` always has one of `match`, or `abstain` with reason in {`not_eligible`, `too_short`,
-  `work`, `memory`, `ambiguous`, `authoritative`}. "No rule matched" is distinct from abstention and is reported as `no_match`.
+## 2. Shared shadow infrastructure (B, C, D all use it)
 
-## 4. Variant C: matching without a 7-byte literal run
+### 2.1 Tap
+At the moment a direction reaches a terminal state (or, in eager test mode, on every update), the engine hands the shadow a read-only view of
+the captured bytes. Flag off: no byte is copied and no code runs.
 
-The seven-byte rule is a proxy for "the match carries enough bits that a random buffer will not match." C replaces the proxy
-with the quantity itself, and adds field-aware primitives so that short magics plus typed fields can be expressed.
+### 2.2 Independent meters (V-1, M1)
+- A separate `expmeter` with its own per-flow cap `E_flow` (bytes captured and work units) and an engine-level cap `E_total`. It is **not**
+  `parsing.Credit`, `MaxRetainedPerFlow` or `signatures.Work`. A refused charge on `expmeter` disables the tap for that flow
+  (`abstain:"memory"`); it can never end authoritative inspection and never changes the authoritative credit.
+- **Cap-edge test (must pass before B is accepted):** construct flows whose authoritative credit leaves 0, 1, K-1, K, K+1 and 2K bytes of headroom
+  (parser buffers filled by the dispatch prefix and by HTTP, DNS-over-TCP and LDAP framing), run with the flag off and on, and require byte-identical
+  authoritative results and emission indices. A second test exhausts `expmeter` and requires the same.
+- Memory of the experimental path is reported on its own line (`ExpRetainedBytes`) beside the authoritative `RetainedBytes`.
 
-Primitives (all deterministic, no backtracking, O(conditions) per message, bounded number of conditions):
-1. **Fixed-offset constants** `bytes[off:off+len] == value` (len 1..8, `off` 0..63 or from the end).
-2. **Masked fields** `(u8|u16|u32 at off) & mask == value`, big or little endian; **range** `lo <= u16 at off <= hi`.
-3. **Length relations** `u16|u32 at off + c == payload_length` (framing fields), and `payload_length in [lo,hi]`.
-4. **Bounded short literals** (3 to 6 bytes) searched in a window `[a,b]` with `b - a <= 256`, via a hashed multi-pattern
-   prefilter (Aho-Corasick over all rules, built once, immutable); each hit must be confirmed by 2. or 3.
-5. **Conjunction only** (no regex alternation or repeats): a rule is a list of primitives, all of which must hold.
+### 2.3 Capture window (V-2, M4)
+B uses `W = 2000` (the same as A's `signature_bytes`) so that B-T0 equals A. A sweep over `W in {64, 256, 512, 1000, 2000}` is a separate result.
+C and D use `W = P`, the longest offset-plus-length of the loaded rule set (at most 320 without windows), reported against A's 2000.
 
-Gate (replaces R4): a rule is **admissible only if its information content `I(rule) >= theta_bits`**, where
-`I = -log2 P_null(match)` computed exactly by composing the independent per-primitive probabilities under a uniform byte null
-at the message length (no hidden independence between overlapping primitives: overlapping bytes counted once), **and**
-the rule's match count on a supplied negative corpus is at most `ceil(f * n_neg)` (the empirical bound, with Clopper-Pearson
-upper bound recorded). `theta_bits = 32` (a priori: P_null <= 2.3e-10 per message; one fewer byte of constant than the
-current 56 bits, so any C rule matching more often than an A rule must carry field structure, not luck). Rules between 32
-and 56 bits are marked `tier:"experimental_c"` in the result.
-The current regex mechanism stays available (so C is a superset of A) with its instruction caps.
+### 2.4 `ExpVerdict` (separate output channel)
+`{ direction, mode, matches:[{rule_id, protocol_id, tier, bits_robust}], result: match | no_match | abstain, abstain_reason, work_used,
+decision_offset, eager_decision_offset, conflicts:[...] }`.
+- `decision_offset` (M5): the smallest number of bytes after which the rule set's verdict is **determinable** under three-valued (Kleene)
+  evaluation of the rules on the prefix (true, false or unknown). In production mode evaluation happens at the terminal state but still records it.
+- **Eager mode** (tests only): evaluate after every update; used for the segmentation-invariance test (1-byte feeding versus whole feeding must
+  give the same `result` and the same `decision_offset`) and for time-to-decision.
+- `abstain_reason` in {`not_eligible`, `too_short`, `work`, `memory`, `ambiguous`, `authoritative`, `below_bits`}.
 
-- **Bounded cost:** at most 64 primitives per rule, 4096 rules (the existing cap), prefilter built once; per message the work is
-  `bytes_scanned` (one pass of the Aho-Corasick automaton over at most `K` bytes) plus `sum(conditions evaluated)`; both
-  are charged to the same meter. There are no unbounded constructs, so the worst case is a **static** function of rule-set
-  size and K (no 1.2 s amplification as in Stage 1's S2); this is measurable and will be reported (benign and adversarial).
-- **Memory safety:** automaton and rule tables immutable and bounded at load (`maxSetBytes` 4 MiB like the signature
-  file); per-flow state is only the K-byte capture.
-- **Collision handling:** two rules with the same fingerprint (same primitives) are rejected at load as duplicates; two
-  rules whose match sets cannot be separated by their primitives (one subsumes the other) produce a load-time warning and
-  both-match reporting at run time; a protocol id appears at most once per verdict.
-- **Abstention:** below `theta_bits`, shorter than the longest `off+len` in the rule, or work exhausted, the rule is not
-  evaluated and the verdict reports `abstain`, never `no_match` (a distinction the current mechanism does not make).
+### 2.5 Direction (V-4, M9)
+Each direction is an independent tap with direction-specific rules (a rule names `c2s` or `s2c`). Flow-level false-positive probability is
+reported as `1 - (1-p_c)(1-p_s)` (about `2p`). UDP: each datagram is a unit; flow-level is the OR over datagrams (harness aggregation).
+Cross-direction conjunction is not in this round.
 
-## 5. Variant D: B + C
-B's eligibility modes (TCP and UDP separately, plus B-both) using C's matching. Reported as D-TCP, D-UDP, D-both. D must beat
-both B and C on a pre-registered measure to be called better than either; otherwise the simpler variant is preferred.
+### 2.6 Abstention and short-circuit (V-12, M9)
+`no_match` (the rule set is determinably false on the evaluated bytes) is distinct from `abstain`. A rule whose evaluable primitive already
+fails returns `no_match`, not `too_short`. **Pre-registered abstention tests:** (a) a pair of protocols with identical first-message bytes,
+(b) encrypted-like (uniform random) input of 50 lengths, (c) inputs shorter than every rule's `P`: each must **abstain or no_match**, never
+`match`; report abstention precision and recall on the falsifier's labelled sets and on the equivalent pairs in the fixtures.
 
-## 6. Fundamental versus artificial limits (to be tested, not assumed)
+### 2.7 Conflicts versus refinements (V-5, M8)
+Taxonomy fixed before any result: **refinement** (the authoritative family is a carrier the catalog places the experimental protocol inside:
+`dns` ⊃ DNSCrypt certificate exchange, `iso-tsap` ⊃ MMS and S7CommPlus, `tls`/`http` ⊃ applications; table in `research/engineering/variants/relations.json`
+and frozen), **conflict** (different families, no carrier relation), **duplicate** (same rule fingerprint). Each conflict is adjudicated against
+the independent labels into exp-correct/auth-wrong, exp-wrong/auth-right, both-wrong, unlabelled; **a false positive of the experimental channel is
+only exp-wrong/auth-right.** Stage 0 shows what to expect: 223 of 227 authoritative identifications on unimplemented-protocol flows were carrier naming, 4 were errors.
 
-| Limit | Claim | Test |
+### 2.8 Negatives per mode (V-6)
+Eligibility modes get matched negative classes: for B-T1..B-T3 and B-U1 the negatives are messages the parser **rejected** (the 673 unidentified
+implemented-class messages, the malformed fixtures of implemented families, and the falsifier's malformed-known class); for the unknown path, unknown-path
+negatives (known-family fixtures cut or mutated so they route to Unknown); for B-T4 and B-U2, identified messages (measurement mode).
+
+### 2.9 Units, corpora, bounds (V-8, M7)
+Counts are in **independent units**: capture file or source implementation for public traffic, parent message for mutated fixtures. Two bounds are
+reported (real units, synthetic clusters), exact one-sided Clopper-Pearson at the set level with Bonferroni over the set's rules and variants.
+**Selection and confirmation corpora are disjoint:** load-time gates and rule selection use corpus S (fixtures by parent message and public captures
+split by capture hash); the quoted bound uses corpus V that was not used for selection; the falsifier's negatives are used once, after freeze.
+With `n` independent units the best statement is about `ln(1/delta)/n`; with fewer than 3000 units 1e-3 is **untestable and reported as such**.
+
+## 3. Rule source (M3)
+### 3.1 Spec-derived compiler
+Rules come from a deterministic compiler `specc` (frozen and hashed) over **structured protocol descriptions** written by the falsifier, never from
+captures I hold: `{protocol, direction, transport, fields:[{offset|window, length, kind: const|enum|mask|range|length_of, value(s)}], message_length}`.
+The compiler emits, per mechanism: A: a signature JSON (a literal run of at least 7 bytes if one exists in the description, else `inexpressible`),
+C and D: a primitive rule with its robust bits under each null (5.2). This yields `b_spec` (bits the spec itself carries) so loss can be attributed to
+the mechanism, the router, or the language (theorist V5, V6, V9).
+### 3.2 Interim dev miner
+Offset-wise constancy and range miner over my dev messages, labelled **dev**, never used for a claim (the Stage 0 follow-up shows why: it finds header
+constants of one capture).
+### 3.3 Static cost bound for any later synthesised rule (falsifier 3.8)
+Any rule a learner proposes in a later stage must be expressible in the C primitive language (no unbounded repeats, at most 64 primitives, no regex
+alternation). The 1.2 s amplification found in Stage 1 is a property of the `.{0,4096}` regex form, and is excluded by construction.
+
+## 4. Variant B: eligibility (matching engine = A's regex signatures, R4 intact)
+Modes (TCP and UDP separately: B-TCP, B-UDP, B-both):
+| Mode | Fires when | Status |
 |---|---|---|
-| Information needed for a bounded FP | a rule that must have P(FP per message) <= p needs about `log2(1/p)` bits of evidence in that message; the 7-byte rule (56 bits) is conservative by about 30 to 40 bits for p = 1e-6 | compute `I(rule)` for the best rule per protocol; fraction of protocols with `I >= 20, 32, 56` |
-| Short messages carry few bits | a message of n bytes cannot carry more than 8n bits | share of Stage 0 protocols whose first messages have fewer than 32 bits of constant structure under C's primitives |
-| Encrypted or high-entropy first messages | no constant structure beyond framing; no passive rule can separate them from random with the bits available | entropy per byte of unreachable protocols; coverage of encrypted protocols stays at ~0 under B, C, D (prediction) |
-| Observational equivalence | two protocols with identical first-message bytes cannot be separated without state | measure how many frame protocols share their best rule with another (collisions) |
-| Text routing, malformed rejection, first-match semantics, never-matching-set side effects | artificial | removed by B and C (prediction: reach rises from 40/52 mostly through the 53 % text TCP share) |
+| B-T0 | Select returned `Unknown` | control; must equal A through the shadow (same window) |
+| B-T1 | Select returned `ambiguous` and all parsers rejected | production candidate |
+| B-T2 | `text` route ended `malformed`, `unsupported`, `incomplete` | production candidate |
+| B-T3 | named parser ended `malformed`, `unsupported`, `budget` | production candidate |
+| B-T4 | parser identified (collision measurement) | **measurement only**, ceiling `2^20` units per direction, never a production configuration (V-3) |
+| B-U0 | existing UDP unknown path | control |
+| B-U1 | all candidates `malformed` or `budget_exhausted` | production candidate |
+| B-U2 | a validator identified (collision measurement) | **measurement only** |
+Cost: one evaluation per direction per flow at the terminal state; work on `expmeter`; ceiling `E_work = 2^24` units per direction for production modes
+(the engine's old ceiling of `2^28` is far too large for a path that runs on many flows). Because B uses A's regex engine, the **anchor amplification
+(Stage 1: 1.2 s) applies to B** and is reported as B's worst case; B does not claim a cost bound better than A's, only an isolation guarantee.
+Memory: `W = 2000` bytes per tapped direction on `expmeter`, allocated at the terminal state, freed on flow close.
 
-Predictions (priors written now, before any variant runs): B-TCP raises T_strict **reach** from 40 of 52 to at least 46 (0.7);
-C raises **expressible** share among reaching protocols from 17/40 to at least 28/40 (0.5); D covers at least 30 of 52 (0.45);
-no variant covers any of the high-entropy/encrypted protocols (0.9); collisions with authoritative verdicts in B-T4/B-U2 are at
-least 100 messages (the DNScrypt-as-DNS case alone is 337) (0.9); and C's per-message cost for the maximal admissible set
-is at least 100 times lower than A's worst case at equal rule count (0.8).
+## 5. Variant C: matching without a 7-byte literal run
 
-## 7. Measurements per variant (all with TCP and UDP split)
+### 5.1 Primitives (deterministic, no backtracking)
+1. `const`: `bytes[off:off+len] == value`, len 1..8, `off` 0..63 or from the end.
+2. `mask`: `(u8|u16|u32 at off) & mask == value`, either endianness. `range`: `lo <= field <= hi` (over-approximation: the certificate uses the **actual accepted set size**, not the range).
+3. **`SET`** (V-10): `u8|u16 at off` in a set of at most 16 values. **`CLS`**: byte class at off. Bits `log2(2^w / |S|)`.
+4. `length_rel`: `u16|u32 at off + c == payload_length`. `payload_length in [lo, hi]` carries **0 bits** under the length-conditioned null.
+5. Windowed literal (3 to 6 bytes) in `[a, b]`, `b - a <= 256`, found by a hashed multi-pattern prefilter built once (immutable), each hit confirmed by 1 to 4.
+A rule is a **conjunction** of primitives; disjunction is expressed as several rules, each counted in `R`.
 
-1. **Reachable space:** Stage 0 frame protocol coverage (reach, expressible, covered), by transport, per variant, with exact
-   intervals. Rerun on the falsifier's held-out set for the claims.
-2. **False positives:** on (a) frozen-case negatives (all fixtures of implemented families), (b) implemented-class public
-   flows (4769 identified messages), (c) the falsifier's negatives; counts, Clopper-Pearson bounds, per-rule collision table.
-3. **Detection coverage:** as in 1, plus per-rule recall by source capture (leave-one-capture-out where a protocol has
-   at least 2 captures; otherwise reported "not assessable").
-4. **CPU and latency:** the Stage 1 workloads plus the 7474-case replay: p50/p99 per flow, adversarial anchor flows, whole
-   replay wall time, versus A and versus the baseline bench numbers; local CPU only.
-5. **Memory:** `RetainedBytes` with and without the flag, peak RSS on the replay, rule-set bytes.
-6. **Regression:** the hard gate in section 0, on the 7474 frozen cases, the decrypted goldens (**not replayed in Stage 1**; added),
-   the inner-phase scenarios of Stage 1 (authoritative channel must be identical in all of them), the Go tests, and the
-   parity gates; any difference blocks the variant.
+### 5.2 Robust null (V-7, M2)
+`I_unif`, `I_marg`, `I_bigram` are computed separately and reported; the gate uses `I_robust = min(I_unif, I_marg, I_bigram)`, each `-log2` of an **upper
+confidence limit** of the match probability under that null:
+- `I_unif`: uniform bytes at the message length `n` (the length primitive contributes 0).
+- `I_marg`: per-position byte marginals for positions 0..63 estimated on corpus S, per transport and direction, with Laplace smoothing and the upper Wilson limit.
+- `I_bigram`: first-order transitions at consecutive positions, same estimation. Overlapping bytes are counted once. A windowed literal pays the union bound over `|W|` positions.
+- `length_rel` and enumerated primitives get their bits only from `I_marg`/`I_bigram` (the empirical background), since almost every length-prefixed message satisfies a length relation.
+Consequence (checked on Stage 0 data): a rule built from seven zero bytes has 56 uniform bits and about 0 robust bits, and is rejected.
 
-## 8. Order of work after review
-1. Apply review comments to this document (no code).
-2. Variant B (smallest): tap, modes, collision log; Stage 0 and 1 reruns.
-3. Variant C primitives and gate in the clone; unit tests for exact `I(rule)`, no-backtracking property, cost bounds.
-4. D = B + C. Reports per variant with TCP and UDP columns.
-5. Hand the rule interface and measurement scripts to the falsifier; I do not see the held-out data.
-**Synthesis stays gated.** None of the above learns rules; it provides a safe place for rules to land and measures how much
-protocol space each landing format can reach.
+### 5.3 Threshold derived, not assumed (V-7, M2.2)
+`theta(R, ε) = log2( 2 · R / ε )`: `R` rules in the set (each rule can fire), factor 2 for two directions, `ε` the flow-level false-positive target,
+single message (`N_states = 1`). For `R = 4096` and `ε = 1e-6` this is **32.9 bits (gate 33)**; for `R = 100`, 27.6. Windows are already in the bits
+(union over positions). The set-level budget is the sum of the rules' robust null probabilities, required `<= ε/2` per direction (V-7). Revision 1's text
+"one fewer byte than 56" was wrong (32 bits is three bytes fewer than seven); it is removed.
 
-## 9. Open questions for the reviewers
-1. Is `theta_bits = 32` acceptable as an a priori admissibility gate, or should it be the empirical-FP bound alone?
-2. Should B's shadow tap also receive the server direction when only the client direction is eligible (current design: each direction independent)?
-3. Is a conjunction-only rule language enough for the theory's synthesis step, or does the theorist need disjunctions?
-4. Which negative corpus does the falsifier want the C gate to use at load time?
+### 5.4 Two gates, independent
+(a) **Bits gate:** `I_robust >= theta` (and the set-level budget). (b) **Empirical gate:** zero hits (or at most `ceil(f · n_units)` with `f` fixed per variant)
+on corpus S in independent units, then a Clopper-Pearson confirmation on the **disjoint** corpus V. Neither substitutes for the other (theorist answer to the
+open question: use both). Rules between the bits gate and 56 uniform bits are tagged `tier:"experimental_c"`.
+
+### 5.5 Bounded cost (V-9)
+Per direction caps: `H_max = 64` prefilter hits, `C_max = 256` confirmations, `X_max = 2^20` primitive evaluations; reaching any cap returns
+`abstain:"work"`. Static worst case is the product of those caps (about `2^20` primitive evaluations, expected below one millisecond; **measured, not assumed**)
+independent of rule count beyond the prefilter pass over `W` bytes. Tests: inputs built to maximise prefilter hits (many rules sharing one 3-byte literal,
+a window full of that literal), the zero-run input, and 4096 rules with 64 primitives each.
+
+### 5.6 Disjointness from the router (V-11)
+Promotion condition: an exhaustive symbolic check of every fixed-offset rule against the router's first-24-byte probes (`Select`) lists every byte
+pattern routed to a named family that the rule also accepts; a non-empty list is reported as potential refinement or conflict, and rules with a
+non-empty conflict list cannot be promoted. This replaces counting collisions empirically only.
+
+## 6. Variant D: B + C
+D-TCP, D-UDP, D-both: B's eligibility with C's matcher.
+- **Index (M6):** fixed-offset-only rules are grouped by their most selective constant atom `(off, value)` in a trie/hash; rules without any constant
+  atom go to a scan list capped at 64 (more are rejected at load). Cost is reported at `R in {10, 100, 1000, 4096}` for both naive and indexed arms.
+- **Shadow-cost budget:** per flow `X_flow = 2^16` primitive evaluations and an engine-level rolling budget of **at most 10 % of the baseline per-flow CPU**
+  on the replay (measured against the A p50 of 2.6 to 3.5 us for the feed loop); beyond either, new flows are tapped with `abstain:"work"` and the event is counted.
+- **D's measure (V-14), fixed now:** primary `M_D` = held-out protocol coverage (rule mined or compiled from training sources, tested on held-out sources)
+  at a pre-registered empirical false-positive upper limit (CP 95 % <= 1e-3 where >= 3000 independent units exist, otherwise reported as untestable and the
+  limit 1 % of units is used) **and** the cost ceiling (shadow p99 <= 20 us per flow, adversarial worst case <= 1 ms). Reported with the interaction
+  `Cov_D - Cov_B - Cov_C + Cov_A`. D is better than B or C only if `M_D` exceeds both by the margin set in section 7.
+
+## 7. Limits (fundamental versus artificial), measurements and revised priors
+
+| Limit | Kind | What Stage 0 follow-up adds |
+|---|---|---|
+| Text routing, malformed rejection, first-match terminal semantics, never-matching-set side effects (including the decrypted inner-phase verdict change) | artificial | B removes the first three; the experimental channel never produces the last |
+| 7-byte run as the only specificity proxy | artificial gate; **the need for bits is fundamental** | on a single-7-gram miner, held-out coverage with 0 negative hits is **6 of 52 (11.5 %)** (aware miner, disjoint negatives) and **2 of 52 (3.8 %)** (naive miner), against 17 of 52 on the same-data check: much of the "reachable" space is header constants that do not generalise or are not specific |
+| Information needed for a bounded FP | fundamental | `I >= log2(2R/ε)`; 33 bits at `R = 4096`, `ε = 1e-6` |
+| Short or high-entropy first messages; observational equivalence (e.g. NNTP vs FTP, MELSEC vs CoAP: the 4 real errors) | fundamental | to be measured per protocol, not assumed |
+
+**Measurement, per variant, TCP and UDP split:** (1) coverage per protocol: reach, expressible (training sources) and held-out recall at the FP limit; (2) FP per
+mode with the matched negatives; (3) cost, memory and latency (flag off, flag on, adversarial); (4) regression gate; (5) abstention tests; (6) collisions by taxonomy.
+Rule source: the compiler (3.1) for claims; the dev miner only for development.
+
+**Revised pre-registered priors** (written before any variant runs; they replace revision 1's):
+- B-TCP reach rises from 40 to at least 46 of 52: 0.6; **B-TCP held-out coverage at the FP limit rises by at least 5 percentage points** over A's 3.8 to 11.5 %: 0.5.
+- C raises held-out coverage at the FP limit by at least 10 percentage points over the aware single-7-gram baseline: 0.4 (Stage 0 follow-up lowers my earlier 0.5).
+- D exceeds both B and C by at least 3 percentage points of `M_D`: 0.3.
+- Any variant exceeds 50 % held-out coverage at the FP limit on the 52-protocol frame: 0.05 (falsifier: 0.1).
+- No variant covers the encrypted or high-entropy protocols: 0.9.
+- Experimental-channel conflicts (exp-wrong, auth-right) on the frame: at most 10 messages of the 4769 identified implemented-class messages: 0.6.
+- C's measured worst-case cost is at least 100 times below A's measured anchor amplification (1.2 s) at equal rule count: 0.8.
+- The cap-edge test finds an authoritative difference in the **revision 1** shared-credit design (not in this revision): 0.8 (this is why the meter is separate).
+
+## 8. Stage 1 reruns required (V-16)
+Added to the harness and run before B is accepted: (i) **truncation corpus**: every `Wait`-capable family cut at 1 to 23 bytes; (ii) **non-monotone sets**:
+`$`-anchored, `less-than`/`equal-to` on length, negated conditions; (iii) **STARTTLS/STLS engagement check** (assert the inner phase actually ran: look for the
+`shift` evidence and inner events), plus the 3 wire scenarios redone; (iv) **emission index**: record which `Feed` call produced each event and compare,
+with a chunked-delivery streaming test and no `End`; (v) replay the **decrypted goldens** (`migration/fixtures/golden/decrypt.json.gz`, live-decrypt).
+Failure to engage in (iii) is reported as "not exercised", never as zero difference.
+
+## 9. Order of work
+1. Review of revision 2 (theorist, falsifier); falsifier supplies structured spec descriptions and the relation table sign-off.
+2. Implement `expmeter`, the tap, `ExpVerdict`, cap-edge test and the Stage 1 reruns in the clone (no matcher yet; B-T0 equals A).
+3. B modes, then `specc` and C primitives with unit tests (exact `I_robust`, no-backtracking, cap behaviour), then D.
+4. Per-variant reports with TCP and UDP columns; hand the interface and scripts to the falsifier.
+Synthesis stays gated.
+
+## 10. Open questions
+1. Falsifier: format and delivery of the structured protocol descriptions for `specc`; who signs off `relations.json`?
+2. Both: `ε = 1e-6` and `f` for the empirical gate; the cost ceilings in section 6 (10 % of baseline CPU, 20 us p99): acceptable or too loose?
+3. Theorist: is the length-conditioned null (length primitive = 0 bits) the right convention for UDP datagrams of fixed size?
