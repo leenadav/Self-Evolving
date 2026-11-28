@@ -1,0 +1,1149 @@
+{
+ "brute_force": [
+  {
+   "L": 1,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 1, 'big', 1, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 1, 'big', 1, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E1', 1, 'big', 1, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 1, 'big', 1, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 1, 'big', 1, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E1', 1, 'big', 1, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 1, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 1, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E1', 1, 'big', 1, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 1, 'big', 1, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 1, 'big', 1, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E1', 1, 'big', 1, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 1, 'big', 1, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 1, 'big', 1, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E1', 1, 'big', 1, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 1, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 1, 'big', 1, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E1', 1, 'big', 1, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 1, 'big', 2, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 2, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E1', 1, 'big', 2, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 1, 'big', 2, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 2, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E1', 1, 'big', 2, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 2, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 2, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 2, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 2, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 1, 'big', 2, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 2, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 2, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 1, 'big', 2, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 2, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 2, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 2, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 1, 'big', 2, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'big', 1, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 2, 'big', 1, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'big', 1, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 2, 'big', 1, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'big', 1, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'big', 1, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'big', 1, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 2, 'big', 1, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'big', 1, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 2, 'big', 1, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'big', 1, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 2, 'big', 1, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'big', 2, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'big', 2, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'big', 2, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'big', 2, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'big', 2, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'big', 2, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'big', 2, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'big', 2, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'big', 2, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'big', 2, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'big', 2, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'big', 2, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'little', 1, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 2, 'little', 1, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'little', 1, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 2, 'little', 1, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'little', 1, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'little', 1, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'little', 1, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 2, 'little', 1, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'little', 1, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 2, 'little', 1, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'little', 1, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 2, 'little', 1, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'little', 2, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'little', 2, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'little', 2, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'little', 2, 'end', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'little', 2, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'little', 2, 'end', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'little', 2, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'little', 2, 'start', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 2, 'little', 2, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'little', 2, 'start', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'little', 2, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E1', 2, 'little', 2, 'start', -2)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('C', b'\\x01'), ('E1', 1, 'big', 1, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('C', b'\\x01'), ('E1', 1, 'big', 1, 'end', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E1', 1, 'big', 1, 'end', 0), ('E1', 1, 'big', 1, 'start', -1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E1', 1, 'big', 1, 'end', 0), ('E1', 1, 'big', 1, 'start', -1)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E4', 1, 'big', 1, 0, b'')]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E4', 1, 'big', 1, 0, b'')]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E4', 1, 'big', 1, 0, b'')]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E4', 1, 'big', 2, 0, b'')]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 0,
+   "formula": 0.0,
+   "model": "[('E4', 1, 'big', 2, 0, b'')]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E4', 1, 'big', 2, 0, b'')]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E4', 1, 'big', 1, 1, b'\\x00')]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E4', 1, 'big', 1, 1, b'\\x00')]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E4', 2, 'big', 1, 0, b'')]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E4', 2, 'big', 1, 0, b'')]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E3', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E3', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E3', 0)]",
+   "ok": true
+  },
+  {
+   "L": 1,
+   "enumerated": 1,
+   "formula": 1.0,
+   "model": "[('E3', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E3', 1)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E3', 1)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('V', 1), ('E3', 0)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('V', 1), ('E3', 0)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E2', 1, 1, 'big', False)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E2', 1, 1, 'big', False)]",
+   "ok": true
+  },
+  {
+   "L": 2,
+   "enumerated": 256,
+   "formula": 256.0,
+   "model": "[('E2', 1, 1, 'big', True)]",
+   "ok": true
+  },
+  {
+   "L": 3,
+   "enumerated": 65536,
+   "formula": 65536.0,
+   "model": "[('E2', 1, 1, 'big', True)]",
+   "ok": true
+  }
+ ],
+ "cross_check": {
+  "mismatches": 0,
+  "positives_checked": 351487,
+  "strings": 832000
+ },
+ "monte_carlo": [
+  {
+   "L": 257,
+   "N": 10000000,
+   "expected": 104752.644689539,
+   "hits": 105038,
+   "model": "[('E2', 1, 1, 'big', False)]",
+   "p_formula": 0.0104752644689539,
+   "role": "worst-case length",
+   "z": 0.8863191513424654
+  },
+  {
+   "L": 9,
+   "N": 1000000,
+   "expected": 3998.3997121453285,
+   "hits": 3943,
+   "model": "[('E2', 1, 1, 'big', False)]",
+   "p_formula": 0.0039983997121453285,
+   "role": "other length",
+   "z": -0.8778784461998357
+  },
+  {
+   "L": 64,
+   "N": 1000000,
+   "expected": 4950.506654180212,
+   "hits": 4922,
+   "model": "[('E2', 1, 1, 'big', False)]",
+   "p_formula": 0.004950506654180211,
+   "role": "other length",
+   "z": -0.4061618060036834
+  },
+  {
+   "L": 512,
+   "N": 10000000,
+   "expected": 153.772874623035,
+   "hits": 161,
+   "model": "[('E2', 1, 2, 'big', True)]",
+   "p_formula": 1.53772874623035e-05,
+   "role": "worst-case length",
+   "z": 0.5828127734240984
+  },
+  {
+   "L": 9,
+   "N": 1000000,
+   "expected": 15.25972038862733,
+   "hits": 12,
+   "model": "[('E2', 1, 2, 'big', True)]",
+   "p_formula": 1.525972038862733e-05,
+   "role": "other length",
+   "z": -0.8344693209001736
+  },
+  {
+   "L": 64,
+   "N": 1000000,
+   "expected": 15.272531742029052,
+   "hits": 14,
+   "model": "[('E2', 1, 2, 'big', True)]",
+   "p_formula": 1.5272531742029052e-05,
+   "role": "other length",
+   "z": -0.3256240115965592
+  },
+  {
+   "L": 258,
+   "N": 10000000,
+   "expected": 409.1900183185117,
+   "hits": 384,
+   "model": "[('C', b'0'), ('E2', 1, 1, 'big', False)]",
+   "p_formula": 4.091900183185117e-05,
+   "role": "worst-case length",
+   "z": -1.2453024811917195
+  },
+  {
+   "L": 9,
+   "N": 1000000,
+   "expected": 15.558210179733578,
+   "hits": 20,
+   "model": "[('C', b'0'), ('E2', 1, 1, 'big', False)]",
+   "p_formula": 1.5558210179733578e-05,
+   "role": "other length",
+   "z": 1.1261119466004683
+  },
+  {
+   "L": 64,
+   "N": 1000000,
+   "expected": 19.262962326640423,
+   "hits": 9,
+   "model": "[('C', b'0'), ('E2', 1, 1, 'big', False)]",
+   "p_formula": 1.9262962326640422e-05,
+   "role": "other length",
+   "z": -2.3383815728987747
+  },
+  {
+   "L": 512,
+   "N": 10000000,
+   "expected": 153.7634718180399,
+   "hits": 148,
+   "model": "[('V', 2), ('E2', 2, 2, 'little', False)]",
+   "p_formula": 1.537634718180399e-05,
+   "role": "worst-case length",
+   "z": -0.4647944404579523
+  },
+  {
+   "L": 9,
+   "N": 1000000,
+   "expected": 15.2587890625,
+   "hits": 13,
+   "model": "[('V', 2), ('E2', 2, 2, 'little', False)]",
+   "p_formula": 1.52587890625e-05,
+   "role": "other length",
+   "z": -0.5782544117478762
+  },
+  {
+   "L": 64,
+   "N": 1000000,
+   "expected": 15.271599459798203,
+   "hits": 16,
+   "model": "[('V', 2), ('E2', 2, 2, 'little', False)]",
+   "p_formula": 1.5271599459798203e-05,
+   "role": "other length",
+   "z": 0.18639373587148583
+  },
+  {
+   "L": 1,
+   "N": 10000000,
+   "expected": 39062.5,
+   "hits": 39131,
+   "model": "[('E1', 1, 'big', 1, 'end', 0)]",
+   "p_formula": 0.00390625,
+   "role": "worst-case length",
+   "z": 0.34726454627277925
+  },
+  {
+   "L": 9,
+   "N": 1000000,
+   "expected": 3906.25,
+   "hits": 3848,
+   "model": "[('E1', 1, 'big', 1, 'end', 0)]",
+   "p_formula": 0.00390625,
+   "role": "other length",
+   "z": -0.9338256628661749
+  },
+  {
+   "L": 64,
+   "N": 1000000,
+   "expected": 3906.25,
+   "hits": 3987,
+   "model": "[('E1', 1, 'big', 1, 'end', 0)]",
+   "p_formula": 0.00390625,
+   "role": "other length",
+   "z": 1.294530854531221
+  },
+  {
+   "L": 2,
+   "N": 10000000,
+   "expected": 152.587890625,
+   "hits": 152,
+   "model": "[('E1', 2, 'big', 1, 'end', 0)]",
+   "p_formula": 1.52587890625e-05,
+   "role": "worst-case length",
+   "z": -0.047592641889961006
+  },
+  {
+   "L": 9,
+   "N": 1000000,
+   "expected": 15.2587890625,
+   "hits": 15,
+   "model": "[('E1', 2, 'big', 1, 'end', 0)]",
+   "p_formula": 1.52587890625e-05,
+   "role": "other length",
+   "z": -0.06625050545317215
+  },
+  {
+   "L": 64,
+   "N": 1000000,
+   "expected": 15.2587890625,
+   "hits": 13,
+   "model": "[('E1', 2, 'big', 1, 'end', 0)]",
+   "p_formula": 1.52587890625e-05,
+   "role": "other length",
+   "z": -0.5782544117478762
+  },
+  {
+   "L": 6,
+   "N": 10000000,
+   "expected": 0.0023283064365386963,
+   "hits": 0,
+   "model": "[('C', b'\\x00\\x00'), ('E1', 2, 'big', 1, 'end', -2)]",
+   "p_formula": 2.3283064365386963e-10,
+   "role": "worst-case length",
+   "z": -0.04825252777918269
+  },
+  {
+   "L": 9,
+   "N": 1000000,
+   "expected": 0.00023283064365386963,
+   "hits": 0,
+   "model": "[('C', b'\\x00\\x00'), ('E1', 2, 'big', 1, 'end', -2)]",
+   "p_formula": 2.3283064365386963e-10,
+   "role": "other length",
+   "z": -0.015258789064276357
+  },
+  {
+   "L": 64,
+   "N": 1000000,
+   "expected": 0.00023283064365386963,
+   "hits": 0,
+   "model": "[('C', b'\\x00\\x00'), ('E1', 2, 'big', 1, 'end', -2)]",
+   "p_formula": 2.3283064365386963e-10,
+   "role": "other length",
+   "z": -0.015258789064276357
+  },
+  {
+   "L": 8,
+   "N": 10000000,
+   "expected": 152.587890625,
+   "hits": 138,
+   "model": "[('E1', 2, 'little', 4, 'start', 3), ('V', 4)]",
+   "p_formula": 1.52587890625e-05,
+   "role": "worst-case length",
+   "z": -1.1809616022462417
+  },
+  {
+   "L": 9,
+   "N": 1000000,
+   "expected": 0.0,
+   "hits": 0,
+   "model": "[('E1', 2, 'little', 4, 'start', 3), ('V', 4)]",
+   "p_formula": 0.0,
+   "role": "other length",
+   "z": 0.0
+  },
+  {
+   "L": 64,
+   "N": 1000000,
+   "expected": 15.2587890625,
+   "hits": 7,
+   "model": "[('E1', 2, 'little', 4, 'start', 3), ('V', 4)]",
+   "p_formula": 1.52587890625e-05,
+   "role": "other length",
+   "z": -2.1142661306319885
+  },
+  {
+   "L": 1,
+   "N": 10000000,
+   "expected": 39062.5,
+   "hits": 39422,
+   "model": "[('E4', 1, 'big', 1, 0, b'')]",
+   "p_formula": 0.00390625,
+   "role": "worst-case length",
+   "z": 1.8225051735045859
+  },
+  {
+   "L": 9,
+   "N": 1000000,
+   "expected": 3906.25,
+   "hits": 3817,
+   "model": "[('E4', 1, 'big', 1, 0, b'')]",
+   "p_formula": 0.00390625,
+   "role": "other length",
+   "z": -1.4307972602713495
+  },
+  {
+   "L": 64,
+   "N": 1000000,
+   "expected": 3906.25,
+   "hits": 4017,
+   "model": "[('E4', 1, 'big', 1, 0, b'')]",
+   "p_formula": 0.00390625,
+   "role": "other length",
+   "z": 1.7754711100846157
+  },
+  {
+   "L": 2,
+   "N": 10000000,
+   "expected": 152.587890625,
+   "hits": 163,
+   "model": "[('E4', 1, 'big', 8, 1, b'\\x00')]",
+   "p_formula": 1.52587890625e-05,
+   "role": "worst-case length",
+   "z": 0.8429115412471168
+  },
+  {
+   "L": 9,
+   "N": 1000000,
+   "expected": 0.0,
+   "hits": 0,
+   "model": "[('E4', 1, 'big', 8, 1, b'\\x00')]",
+   "p_formula": 0.0,
+   "role": "other length",
+   "z": 0.0
+  },
+  {
+   "L": 64,
+   "N": 1000000,
+   "expected": 0.0,
+   "hits": 0,
+   "model": "[('E4', 1, 'big', 8, 1, b'\\x00')]",
+   "p_formula": 0.0,
+   "role": "other length",
+   "z": 0.0
+  },
+  {
+   "L": 1,
+   "N": 10000000,
+   "expected": 39062.5,
+   "hits": 38977,
+   "model": "[('E3', 0)]",
+   "p_formula": 0.00390625,
+   "role": "worst-case length",
+   "z": -0.43344698841346896
+  },
+  {
+   "L": 9,
+   "N": 1000000,
+   "expected": 3906.25,
+   "hits": 3881,
+   "model": "[('E3', 0)]",
+   "p_formula": 0.00390625,
+   "role": "other length",
+   "z": -0.4047913817574406
+  },
+  {
+   "L": 64,
+   "N": 1000000,
+   "expected": 3906.25,
+   "hits": 3923,
+   "model": "[('E3', 0)]",
+   "p_formula": 0.00390625,
+   "role": "other length",
+   "z": 0.26852497601731207
+  },
+  {
+   "L": 2,
+   "N": 10000000,
+   "expected": 152.587890625,
+   "hits": 138,
+   "model": "[('C', b'\\x01'), ('E3', 2)]",
+   "p_formula": 1.52587890625e-05,
+   "role": "worst-case length",
+   "z": -1.1809616022462417
+  },
+  {
+   "L": 9,
+   "N": 1000000,
+   "expected": 15.2587890625,
+   "hits": 19,
+   "model": "[('C', b'\\x01'), ('E3', 2)]",
+   "p_formula": 1.52587890625e-05,
+   "role": "other length",
+   "z": 0.957757307136236
+  },
+  {
+   "L": 64,
+   "N": 1000000,
+   "expected": 15.2587890625,
+   "hits": 15,
+   "model": "[('C', b'\\x01'), ('E3', 2)]",
+   "p_formula": 1.52587890625e-05,
+   "role": "other length",
+   "z": -0.06625050545317215
+  }
+ ],
+ "summary": {
+  "brute_force_all_ok": true,
+  "cross_check_mismatches": 0,
+  "mc_N_per_template_at_worst_case_length": 10000000,
+  "mc_max_abs_z_other": 2.3383815728987747,
+  "mc_max_abs_z_worst_case": 1.8225051735045859,
+  "mc_templates": 12
+ }
+}

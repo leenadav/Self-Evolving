@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "clusters": {
+    "C-BER": ["ldap", "kerberos"],
+    "C-SMB": ["smb1", "smb2"],
+    "C-RPCIDL": ["onc-rpc", "giop"],
+    "C-TPKT": ["rdp"],
+    "C-DBWIRE": ["postgresql"],
+    "C-MBAP": ["modbus"],
+    "C-OPCUA": ["opcua"],
+    "C-SOCKS": ["socks5"]
+  },
+  "adjacency": [
+    ["C-BER", "C-SMB"],
+    ["C-SMB", "C-TPKT"],
+    ["C-BER", "C-TPKT"],
+    ["C-SMB", "C-RPCIDL"]
+  ],
+  "conditional_adjacency": [
+    {"clusters": ["C-BER", "C-RPCIDL"], "when": "target is DCE/RPC or CORBA-over-LDAP style"}
+  ],
+  "assign_before_ingest": true
+}

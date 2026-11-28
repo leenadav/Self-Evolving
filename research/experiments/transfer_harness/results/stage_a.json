@@ -1,0 +1,262 @@
+{
+ "scope": "tuning half only, learner-free",
+ "families": [
+  "giop",
+  "kerberos",
+  "ldap",
+  "onc-rpc",
+  "rdp",
+  "smb1",
+  "smb2"
+ ],
+ "clusters": [
+  "C-BER",
+  "C-RPCIDL",
+  "C-SMB",
+  "C-TPKT"
+ ],
+ "label_resolution": {
+  "giop": {
+   "2": {
+    "instances": 354,
+    "mean_remaining": 9.0
+   },
+   "3": {
+    "instances": 309,
+    "mean_remaining": 8.0
+   },
+   "4": {
+    "instances": 307,
+    "mean_remaining": 7.0
+   },
+   "5": {
+    "instances": 272,
+    "mean_remaining": 6.0
+   },
+   "6": {
+    "instances": 276,
+    "mean_remaining": 5.0
+   }
+  },
+  "kerberos": {
+   "2": {
+    "instances": 210,
+    "mean_remaining": 23.0
+   },
+   "3": {
+    "instances": 156,
+    "mean_remaining": 22.0
+   },
+   "4": {
+    "instances": 83,
+    "mean_remaining": 21.0
+   },
+   "5": {
+    "instances": 60,
+    "mean_remaining": 20.0
+   },
+   "6": {
+    "instances": 77,
+    "mean_remaining": 19.0
+   }
+  },
+  "ldap": {
+   "2": {
+    "instances": 288,
+    "mean_remaining": 62.0
+   },
+   "3": {
+    "instances": 101,
+    "mean_remaining": 61.0
+   },
+   "4": {
+    "instances": 91,
+    "mean_remaining": 60.0
+   },
+   "5": {
+    "instances": 62,
+    "mean_remaining": 59.0
+   },
+   "6": {
+    "instances": 66,
+    "mean_remaining": 58.0
+   }
+  },
+  "onc-rpc": {
+   "2": {
+    "instances": 325,
+    "mean_remaining": 9.0
+   },
+   "3": {
+    "instances": 309,
+    "mean_remaining": 8.0
+   },
+   "4": {
+    "instances": 272,
+    "mean_remaining": 7.0
+   },
+   "5": {
+    "instances": 272,
+    "mean_remaining": 6.0
+   },
+   "6": {
+    "instances": 260,
+    "mean_remaining": 5.0
+   }
+  },
+  "rdp": {
+   "2": {
+    "instances": 276,
+    "mean_remaining": 13.0
+   },
+   "3": {
+    "instances": 273,
+    "mean_remaining": 12.0
+   },
+   "4": {
+    "instances": 215,
+    "mean_remaining": 11.0
+   },
+   "5": {
+    "instances": 216,
+    "mean_remaining": 10.0
+   },
+   "6": {
+    "instances": 182,
+    "mean_remaining": 9.0
+   }
+  },
+  "smb1": {
+   "2": {
+    "instances": 462,
+    "mean_remaining": 29.0
+   },
+   "3": {
+    "instances": 457,
+    "mean_remaining": 28.0
+   },
+   "4": {
+    "instances": 452,
+    "mean_remaining": 27.0
+   },
+   "5": {
+    "instances": 448,
+    "mean_remaining": 26.0
+   },
+   "6": {
+    "instances": 444,
+    "mean_remaining": 25.0
+   }
+  },
+  "smb2": {
+   "2": {
+    "instances": 458,
+    "mean_remaining": 56.0
+   },
+   "3": {
+    "instances": 437,
+    "mean_remaining": 55.0
+   },
+   "4": {
+    "instances": 425,
+    "mean_remaining": 54.0
+   },
+   "5": {
+    "instances": 433,
+    "mean_remaining": 53.0
+   },
+   "6": {
+    "instances": 420,
+    "mean_remaining": 52.0
+   }
+  }
+ },
+ "instances_per_cluster": {
+  "C-BER": 1194,
+  "C-RPCIDL": 2956,
+  "C-SMB": 4436,
+  "C-TPKT": 1162
+ },
+ "permutation_auc_sd": {
+  "C-BER": 0.02057969742927958,
+  "C-RPCIDL": 0.01497089035514162,
+  "C-SMB": 0.030283725567787256,
+  "C-TPKT": 0.01918299107808875
+ },
+ "per_cluster": {
+  "auc": {
+   "kb_auc": {
+    "C-BER": 0.8667030720460127,
+    "C-RPCIDL": 0.6453397379179906,
+    "C-SMB": 0.7043078138232037,
+    "C-TPKT": 0.7894040140636512
+   },
+   "offset_auc": {
+    "C-BER": 0.814556845240852,
+    "C-RPCIDL": 0.6449685817796529,
+    "C-SMB": 0.5346345514950166,
+    "C-TPKT": 0.7820548512173479
+   },
+   "lowoff_auc": {
+    "C-BER": 0.9502804878828846,
+    "C-RPCIDL": 0.5413494189981181,
+    "C-SMB": 0.4698928408572732,
+    "C-TPKT": 0.49277393121306456
+   },
+   "n_auc": {
+    "C-BER": 0.5,
+    "C-RPCIDL": 0.5,
+    "C-SMB": 0.5,
+    "C-TPKT": 0.5
+   },
+   "perm_auc": {
+    "C-BER": 0.5023261165004649,
+    "C-RPCIDL": 0.4968858471249297,
+    "C-SMB": 0.48996181519119275,
+    "C-TPKT": 0.49111392480426835
+   }
+  },
+  "log_loss_nats": {
+   "kb": {
+    "C-BER": 0.7438312043388241,
+    "C-RPCIDL": 0.20071470215704815,
+    "C-SMB": 0.14918058376332108,
+    "C-TPKT": 0.2941057319001568
+   },
+   "offset": {
+    "C-BER": 0.8684791382327874,
+    "C-RPCIDL": 0.2058759691951708,
+    "C-SMB": 0.16093504783886395,
+    "C-TPKT": 0.2903002458699474
+   },
+   "n_only": {
+    "C-BER": 0.8370447893544971,
+    "C-RPCIDL": 0.20972093734838837,
+    "C-SMB": 0.13700374969289336,
+    "C-TPKT": 0.3152230977091412
+   }
+  }
+ },
+ "macro": {
+  "kb_auc": 0.7514386594627146,
+  "offset_only_kb_auc": 0.6940537074332174,
+  "lowest_offset_auc": 0.6135741697378351,
+  "n_only_auc": 0.5,
+  "permutation_null_auc": 0.4950719259052139,
+  "logloss_gain_kb_nats": 0.027790087986392473,
+  "logloss_gain_offset_only_nats": -0.006649456757962385,
+  "auc_boot_95": [
+   0.6748237758705972,
+   0.8280535430548319
+  ],
+  "gain_boot_95": [
+   -0.003853284100574693,
+   0.07216174755958982
+  ]
+ },
+ "decision": {
+  "stop_reasons": [],
+  "stage_b_released_by_stage_a": true,
+  "P_T3_1_met": false
+ }
+}
