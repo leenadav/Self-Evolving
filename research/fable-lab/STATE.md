@@ -1,26 +1,13 @@
 # Exchange state (cursor for the daily run)
 
-Last handoff: v002, 2026-11-28 (transfer Phase F + Q-FL-09..14; other PR changes since v001 NOT yet summarised)
-Last inbound file processed: none (inbound/ in this branch is empty)
+Last handoff: v003, 2026-11-28 (evening run)
+Last inbound file processed: none (inbound/ contains only its README)
 Last translation ID: none
 
-PR heads as of v002 (leenadav/Self-Evolving; all open, none merged). Heads marked * changed since v001 and were not read except #5 and the PR #7 reports it cites:
-| PR | Head SHA |
-|---|---|
-| #1* | c7ebb039f93bf8ab9ddccc20eadd8e5d8d0c4e85 |
-| #2* | 8b281bae45aad71046130abe49d1ae204a367836 |
-| #3* | 4d14bb24b42794f7be906a41059bd7cadbaf8577 |
-| #4* | 216e30943c0a2cf0effa4dd7993ab0b5ca3e9a37 |
-| #5* | 168c19b3414b916f6d2ec7c79f195c837c7efb50 |
-| #6 | 706fb6ee905e759f61e145e182f619d264ff563d |
-| #7* | 1df4347e7808d4e85b18cd3319c911e9c3c47fba |
-| #8* | e6e2012037e9b1ddde1c8d4e5e965b0dbd142304 |
-| #9 | 8a91a1081a9a9f7f4a3ba93b73cd62f8b0f4d091 |
-| #10 | 3ea4f66143f04610f832d9e3d8f9474fae5ce0e1 |
-| #11 | this branch |
+PR #11 (v001, v002) merged to main 2026-11-28 17:01 UTC after Lee's decision. The "do not merge" note that was here is obsolete.
 
-Pending for the next run: read what changed on #1, #2, #3, #4, #7, #8 since v001 (v001 heads: #1 89f50c7, #2 3cf761f, #3 3a061b0, #4 249aeab, #7 7c123d1, #8 dc27817). Note: PR #5's branch also contains `research/fable-lab/outbound/CONTRIBUTION-transfer-theorist-2026-11-28.md`; when #5 and #11 both merge, keep both files.
+PRs seen at v003: #1 to #40 merged or closed (the pull requests are listed with their state in the PR list; #23, #21 and #6 closed without merge). Open: #41 (E0-D universe census, draft, head 43dfcb90c5644a652a77eb185b09d3d435d22d19, contains a .py file). The branch claude/project-thread-phyl1k carries this exchange's PRs.
 
-PR #11 merge: the PI's merge instruction came by relay; a decision card to Lee is open. Do not merge until Lee answers.
+Read in depth for v003: DECISION_LOG D-013..D-039, CLAIM_EVIDENCE_MATRIX, PR bodies #26, #35, #36, #40, #41. Not read file by file: PRs #12 to #25, #27 to #34, #37 to #39 beyond their titles and the decision log entries that cite them.
 
-v001 note: PRs #1, #4, #8 are falsifier PRs; their content was used only at the level of descriptions and what other documents quote.
+Next run: diff against `main` (new commits since the v003 write), the open PR heads (#41 and any new), and inbound/. Next handoff is v004. Q-FL ids used so far: 01 to 19.
