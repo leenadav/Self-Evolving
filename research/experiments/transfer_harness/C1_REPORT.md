@@ -48,3 +48,8 @@ The sign of A1's effect does not change across 14, 19.93 and 28 bits under v1 (n
 Certificate k = 1000, eps = 1e-3 (19.93 bits), ratified by the falsifier (F-1). Dev set confirmed (F-2). Window 24, one LEN field (width 1/2/4), evaluation budget 400, stop after 3 consistent LEN candidates, SET cap 16. Recall is over the remaining distinct messages; abstention scores 0; families with 10 to 11 messages use 4 to 5 held-out messages at n = 6.
 
 Inputs: cases.json sha256 in each result file; run hashes (without CPU time) are reproducible. Pre-fix (v1) numbers: `results/c1_v1_cert19.93.json` and the original `results/c1_result_prefix.json`.
+
+## Addendum: positive control under v2c (rule registered before the run, `GATE_REGISTRATION.md`)
+KB built from the target family's own model, dev, grid {2,3,4,6}, 19.93 bits. Result: mean cluster rho **+0.001**, 1 of 8 clusters positive (C-TPKT +0.011, all others 0.000). **The control fails** (rule: mean >= 0.10 and >= 6 of 8 positive).
+Record: **confirmatory family on this harness under v2c: not run, instrument insensitive to the KB.** The F-4 vacuity guard applies: no non-inferiority or equivalence statement from v2c arms (for example A1 vs A2) counts. No target was run. Data: `results/positive_control_v2c.json`.
+The v2c C1 numbers above remain the pre-registered primary descriptive result; the v1 negative transfer remains a reported finding.

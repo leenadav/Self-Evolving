@@ -12,7 +12,10 @@ No model call runs inside any arm. It reads `protocol-detector` fixtures at `352
 | `transferx/stats.py` | Frozen metric (grid {2,3,4,6}, rho with floor 0.10), exact sign-flip test, Holm |
 | `transferx/run.py` | Splits by distinct message and seed, paired draws, A0/A1 runners |
 | `run_c1.py` | Gate C1 driver; `results/c1_result.json` |
-| `tests/test_harness.py` | Unit tests (`python3 -B tests/test_harness.py`) |
+| `transferx/gate.py` | H-X-06 / H-X-12 gate machinery (F-5 limits), evaluates a set it is handed; registered in `GATE_REGISTRATION.md` |
+| `transferx/split.py` | Dev split (tuning / reporting halves) and the one-reporting-run-per-learner-hash ledger |
+| `run_pc.py` | Positive control |
+| `tests/test_harness.py`, `tests/test_gate.py` | Unit tests (`python3 -B tests/test_harness.py`) |
 
 ## Status
 Built: A0 (uniform and frequency-ordered), A1, A2-agent adapter (7 of 25 primitives map), A2+, A3, A4, A5, A6, A7, metric, statistics, gate C1, learner versions v1 and v2a-c.
