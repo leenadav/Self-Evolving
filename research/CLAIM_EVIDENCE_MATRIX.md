@@ -1,7 +1,7 @@
 # Claim / evidence matrix
 
 Evidence types: M = mathematical argument (conditional), L = literature, E = experiment, F = falsification attempt.
-No experiment has run. "Support" is only what exists today.
+Experiments run so far: Stage 0 (coverage on the unchanged engine), Stage 1 (safety differential), the variant first looks H3 (12 synthetic protocols, spec-derived rules) and H4 (14 labelled real protocols). **Stage 2 (learning) has not run and stays blocked.** "Support" is only what exists today; rows for variants A-D are in `theory/VARIANT_SCORING_H3.md` and `theory/POC_PHASE_F_REVIEW.md`.
 
 | Claim | Hypothesis | Support today | Strength | Missing |
 |---|---|---|---|---|
@@ -18,3 +18,6 @@ No experiment has run. "Support" is only what exists today.
 | Authoritative gap channel misses false identifications (L-16) | F/I | Stage 0 (engineer): corrected by the engineer's follow-up: 223 of 227 are carrier naming (DNScrypt certificate fetch is DNS), 4 of 1 822 (0.22 %) real errors, nDPI labels unverified | empirical, dev frame, small effect | falsifier held-out |
 | Outer-phase dispatched flows unchanged by signature sets (H-T-10 (i)) | H-T-10 | Stage 1: 0 differences in 4 218 dispatched, 934 hinted, 1 122 datagrams (Bonferroni 0.16 % at most); decrypted-plaintext inner phase changes the outer verdict even with a never-matching set | held as restated; inner effect demonstrated | inner-phase cases for every variant |
 | Uniform-null certificate does not bound real FP (H-T-11b′) | H-T-11 | Stage 0 follow-up: a 7-gram from zero runs (uniform FP 2^-56) hits up to 17 % of negatives (HSRP 493/2911); held-out specific coverage 3.8-11.5 % vs 32.7 % same-data | dev support, one miner | held-out, robust-null comparison (V7, V8) |
+| Alternative matching (C, D) adds covered protocols over A | V3, V4, G-V2 | H3: +2 of 12 synthetic protocols (positional, no literal run), 0 FP on 760 negatives; H4: 0 of 14 real, 6 rejected for too few bits, 8 already identified or expressed in A | weak, synthetic H3 / no power on H4 | descriptions with full structure (H-2), more negatives (H-6), real T |
+| Bits gate refuses weak rules for a fundamental reason at ε = 1e-6 | H-T-05, V7 | R explains ≤ 5.4 of 10-13 missing bits; gates off, labelled S7COMM messages matched another rule (8) vs 0 gated | aggregate, one capture | per-rule null table, ε sensitivity (Q-15) |
+| A-ANCH (anchored conjunction) removes A's planted forgeries | V15 direction | H3: 11/20 planted forgeries in A, 0 in A-ANCH; H4: no change | synthetic | real planted/known-family units |
