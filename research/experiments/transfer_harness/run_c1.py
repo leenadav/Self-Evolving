@@ -4,7 +4,7 @@
 Feasibility check of the frozen metric, not a confirmatory result and not a hypothesis test.
 Stop rule: A0 AULC < 0.02 on at least half of the dev protocols -> stop, amendment needed.
 
-usage: run_c1.py CASES_JSON OUT_JSON
+usage: run_c1.py CASES_JSON OUT_JSON [LEARNER_VERSION [CERT_BITS]]   (default v2c, 19.93)
 """
 import hashlib
 import json
@@ -17,12 +17,17 @@ from transferx import data, run, stats, learner  # noqa: E402
 
 def main():
     cases, out = sys.argv[1], sys.argv[2]
+    ver = sys.argv[3] if len(sys.argv) > 3 else "v2c"
+    learner.SET_RULE = ver
+    if len(sys.argv) > 4:
+        learner.CERT_BITS = float(sys.argv[4])
+    run.clear_cache()
     fams = data.load_families(cases)
     cm, f2c = data.load_clusters()
     dev = sorted(fams)
     assert all(f in f2c for f in dev), "unassigned family: needs a falsifier cluster before use"
     res = {
-        "gate": "C1", "scope": "dev protocols only; no targets, no held-out data, no confirmatory inference",
+        "gate": "C1", "learner_version": ver, "cert_bits": learner.CERT_BITS, "scope": "dev protocols only; no targets, no held-out data, no confirmatory inference",
         "inputs": {"cases_sha256": data.sha256_file(cases), "cluster_map": "config/cluster_map_v1.json (falsifier, version 1)",
                    "protocol_detector_commit": "352b00c"},
         "implementation_parameters_not_in_freeze": {
