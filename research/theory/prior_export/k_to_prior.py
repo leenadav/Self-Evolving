@@ -4,7 +4,10 @@
 No hand-tuning: every constant is below and frozen by this file's hash; the only inputs are
   obs.jsonl      harness/gate event records of earlier cycles (written by the gate, not by hand)
   taxonomy.json  the frozen feature taxonomy (taxonomy/1): {"features": [...], "K2": [prefix, ...], "K3": [prefix, ...]}
-  space.json     the falsifier's proposer-space/1 (template library); candidates and their tags are recomputed from it
+  space.json     the falsifier's proposer-space/1 (template library) of the SOURCE cycle: candidates and their tags are recomputed
+                 from it. A record with a non-null tag_error, or a candidate that equals a space text after whitespace
+                 normalisation but not byte for byte, is REFUSED (never counted as outside the space).
+  --target-space the space the bundle will be used in (K5 placebo texts are drawn from it); default = the source space
 Observation record (one JSON object per line):
   {"cycle": 1, "candidate": "<exact text>", "features": ["tag:kind=...", ...],
    "outcome": "pass" | "fail" | "accept" | "reject",   # S1-S6 pass/fail; S7 accept/reject
@@ -21,7 +24,7 @@ Items:
       Joint file wording for P: "same size and format ... or shuffled"; the gate uses the median over the 5.
 Every record is accounted for in LEDGER.json; counts needed to recompute each weight are stored in the prior file
 (extra keys are ignored by a reader of feature_weights and candidate_weights).
-  python3 -B -I k_to_prior.py convert --obs obs.jsonl --taxonomy taxonomy.json --space space.json --out DIR
+  python3 -B -I k_to_prior.py convert --obs obs.jsonl --taxonomy taxonomy.json --space SOURCE_space.json [--target-space TARGET_space.json] --out DIR
   python3 -B -I k_to_prior.py verify  --obs obs.jsonl --taxonomy taxonomy.json --space space.json --out DIR
   python3 -B -I k_to_prior.py --self-test
 """
@@ -94,8 +97,16 @@ def check_taxonomy(tax):
 def check_records(recs, tax, space):
     """Recompute every record's tags from the space; return (in_space_records, outside_count, with_feature_count)."""
     allowed = set(tax["features"])
+    norm = lambda t: " ".join(t.split())
+    nspace = {}
+    for t in space:
+        nspace.setdefault(norm(t), t)
     ins, outside, withf = [], 0, 0
     for r in recs:
+        if r.get("tag_error") is not None:
+            raise ValueError("record has a non-null tag_error (refused, never counted as outside the space): %r" % (r.get("tag_error"),))
+        if r["candidate"] not in space and norm(r["candidate"]) in nspace:
+            raise ValueError("candidate %r is a near-match (whitespace) of space text %r: refused" % (r["candidate"], nspace[norm(r["candidate"])]))
         tags = sorted(f for f in r["features"] if f.startswith("tag:"))
         if r["candidate"] in space:
             if tags != space[r["candidate"]]:
@@ -214,22 +225,28 @@ def write(dirp, out, ledger, obs_hash, tax_hash, ps):
 NP = 5
 
 
-def convert(obs, taxp, spacep, outdir):
+def convert(obs, taxp, spacep, outdir, target_spacep=None):
+    """spacep: the SOURCE space (tags the events). target_spacep: the space K will be used in (K5 placebo texts); default = source."""
     recs, oh = load_obs(obs)
     tb = open(taxp, "rb").read()
     tax = json.loads(tb)
     space = load_space(spacep)
+    target = load_space(target_spacep) if target_spacep else space
     out, ledger = build(recs, tax, space)
+    ledger["source_space_sha256"] = sha(open(spacep, "rb").read())
+    ledger["target_space_sha256"] = sha(open(target_spacep or spacep, "rb").read())
+    ledger["K5_note"] = "K5 holds exact texts of the source space; across cycles it matches nothing in a different target space (inert by construction)"
+    ledger["K5_entries_present_in_target_space"] = sum(1 for t in out["K5"]["candidate_weights"] if t in target)
     if ledger["unaccounted"]:
         raise ValueError("records not accounted for: %d" % ledger["unaccounted"])
-    ps = [placebo(out, sha(oh.encode() + tb + str(j).encode()), space) for j in range(NP)]
+    ps = [placebo(out, sha(oh.encode() + tb + str(j).encode()), target) for j in range(NP)]
     return write(outdir, out, ledger, oh, sha(tb), ps), out
 
 
-def verify(obs, taxp, spacep, outdir):
+def verify(obs, taxp, spacep, outdir, target_spacep=None):
     """Re-derive everything and compare byte for byte; recompute each weight from its stored counts; check the 5 placebos."""
     tmp = tempfile.mkdtemp(prefix="prior-verify-")
-    h, out = convert(obs, taxp, spacep, tmp)
+    h, out = convert(obs, taxp, spacep, tmp, target_spacep)
     for root, _, fns in os.walk(tmp):
         for n in fns:
             rel = os.path.relpath(os.path.join(root, n), tmp)
@@ -294,6 +311,23 @@ def self_test():
             raise SystemExit(name + " accepted")
         except ValueError:
             pass
+    for name, mut in (("tag_error", dict(recs[0], tag_error="candidate not found")),
+                      ("near match", dict(recs[0], candidate="A(e,n,a) ", features=[]))):
+        open(op, "w").write(json.dumps(mut) + "\n")
+        try:
+            convert(op, tp, spp, os.path.join(d, "o4"))
+            raise SystemExit(name + " accepted")
+        except ValueError:
+            pass
+    open(op, "w").write("\n".join(json.dumps(r) for r in recs) + "\n")
+    tgt = os.path.join(d, "target.json")
+    open(tgt, "w").write(json.dumps({"schema": "proposer-space/1", "templates": [
+        {"id": "B", "text": "B({z})", "slots": {"z": [{"v": "%d" % i, "tags": ["kind=enum-add"]} for i in range(9)]}}]}))
+    _, o5 = convert(op, tp, spp, os.path.join(d, "o5"), tgt)
+    L5 = json.load(open(os.path.join(d, "o5", "LEDGER.json")))
+    assert L5["K5_entries_present_in_target_space"] == 0
+    assert all(t.startswith("B(") for t in json.load(open(os.path.join(d, "o5", "P0", "k5_prior.json")))["candidate_weights"])
+    print(verify(op, tp, spp, os.path.join(d, "o5"), tgt))
     badtax = dict(tax, features=tax["features"] + ["tag:orphan=1"])
     try:
         check_taxonomy(badtax); raise SystemExit("orphan taxonomy feature accepted")
@@ -305,15 +339,15 @@ def self_test():
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", nargs="?", choices=["convert", "verify"])
-    ap.add_argument("--obs"); ap.add_argument("--taxonomy"); ap.add_argument("--space"); ap.add_argument("--out")
+    ap.add_argument("--obs"); ap.add_argument("--taxonomy"); ap.add_argument("--space", help="source space (tags the events)"); ap.add_argument("--target-space"); ap.add_argument("--out")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
     if a.self_test:
         self_test()
     elif a.cmd == "convert":
-        h, _ = convert(a.obs, a.taxonomy, a.space, a.out)
+        h, _ = convert(a.obs, a.taxonomy, a.space, a.out, a.target_space)
         print(json.dumps(h, indent=1, sort_keys=True))
     elif a.cmd == "verify":
-        print(verify(a.obs, a.taxonomy, a.space, a.out))
+        print(verify(a.obs, a.taxonomy, a.space, a.out, a.target_space))
     else:
         ap.error("command needed")
