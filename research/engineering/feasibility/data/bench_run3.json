@@ -1,0 +1,147 @@
+{
+ "backend": "go",
+ "cases": {
+  "http_after_identification": {
+   "flow": {
+    "p50_us": 4.097,
+    "p95_us": 8.146,
+    "p99_us": 37.73
+   },
+   "round_p50_us": [
+    2.624,
+    4.57,
+    4.123,
+    4.262,
+    4.236
+   ],
+   "allocs_per_flow": 26.03,
+   "alloc_bytes_per_flow": 2940.726,
+   "metrics": {
+    "bytes_received": 65573,
+    "bytes_inspected": 37,
+    "updates": 1,
+    "parser_calls": 1,
+    "candidates_selected": 1,
+    "events_emitted": 1,
+    "signature_candidates": 0
+   },
+   "input_bytes": 65573,
+   "chunks": 65
+  },
+  "http_fragmented": {
+   "flow": {
+    "p50_us": 20.016,
+    "p95_us": 110.924,
+    "p99_us": 285.892
+   },
+   "round_p50_us": [
+    22.177,
+    20.958,
+    18.327,
+    19.755,
+    19.745
+   ],
+   "allocs_per_flow": 38.138,
+   "alloc_bytes_per_flow": 34256.68,
+   "metrics": {
+    "bytes_received": 6050,
+    "bytes_inspected": 6050,
+    "updates": 190,
+    "parser_calls": 190,
+    "candidates_selected": 1,
+    "events_emitted": 1,
+    "signature_candidates": 0
+   },
+   "input_bytes": 6050,
+   "chunks": 190
+  },
+  "http_small": {
+   "flow": {
+    "p50_us": 2.634,
+    "p95_us": 7.295,
+    "p99_us": 27.609
+   },
+   "round_p50_us": [
+    2.886,
+    2.715,
+    2.561,
+    2.673,
+    2.494
+   ],
+   "allocs_per_flow": 26.027,
+   "alloc_bytes_per_flow": 2919.128,
+   "metrics": {
+    "bytes_received": 37,
+    "bytes_inspected": 37,
+    "updates": 1,
+    "parser_calls": 1,
+    "candidates_selected": 1,
+    "events_emitted": 1,
+    "signature_candidates": 0
+   },
+   "input_bytes": 37,
+   "chunks": 1
+  },
+  "tls_fragmented": {
+   "flow": {
+    "p50_us": 3.484,
+    "p95_us": 9.177,
+    "p99_us": 51.22
+   },
+   "round_p50_us": [
+    3.406,
+    3.546,
+    3.394,
+    3.491,
+    3.559
+   ],
+   "allocs_per_flow": 38.028,
+   "alloc_bytes_per_flow": 4306.222,
+   "metrics": {
+    "bytes_received": 517,
+    "bytes_inspected": 517,
+    "updates": 17,
+    "parser_calls": 17,
+    "candidates_selected": 1,
+    "events_emitted": 1,
+    "signature_candidates": 0
+   },
+   "input_bytes": 517,
+   "chunks": 17
+  },
+  "tls_whole": {
+   "flow": {
+    "p50_us": 2.931,
+    "p95_us": 6.927,
+    "p99_us": 53.798
+   },
+   "round_p50_us": [
+    2.896,
+    2.999,
+    2.947,
+    2.907,
+    2.917
+   ],
+   "allocs_per_flow": 34.027,
+   "alloc_bytes_per_flow": 3818.65,
+   "metrics": {
+    "bytes_received": 517,
+    "bytes_inspected": 517,
+    "updates": 1,
+    "parser_calls": 1,
+    "candidates_selected": 1,
+    "events_emitted": 1,
+    "signature_candidates": 0
+   },
+   "input_bytes": 517,
+   "chunks": 1
+  }
+ },
+ "go": "go1.27.4",
+ "goarch": "amd64",
+ "goos": "linux",
+ "iterations_per_round": 1000,
+ "rounds": 5,
+ "scope": "Feed loop including events; excludes Inspector construction, capture, TCP, output and concurrency",
+ "warmup": 50
+}
