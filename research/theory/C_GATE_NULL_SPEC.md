@@ -94,3 +94,8 @@ blocks is assumed. (iii) Estimates use S only; V confirms (C6).
 **Freeze checklist (before any C number):** implement §2-§5; reproduce the six checks in §4 as unit tests; show
 `I_robust ≤ I_unif` on every loaded rule; freeze and hash S's partition; record θ_used; then the C gate may be frozen.
 **Not required for the freeze:** order-3 or higher Markov models, cross-direction nulls, optional `length_bits`.
+
+## Note (D-012): corrections after the engineer's freeze (243a17e)
+- Check 3 (windowed `GET`, 6.38 bits) is bound by the order-2 trigram null, which absorbs the frequent `GE`→`T`; the excess test is not what binds it. The attribution above is corrected here.
+- §2 prescribed Wilson plus bootstrap for every cell. The frozen gate uses max(message-level Wilson, unit-level Wilson) for marginal and conditional cells and the bootstrap only for atom and block event rates. This can only lower bits, so it is conservative; it is part of gate version `cgate-v1`.
+- Remaining limits: per-cell α_x = 10⁻³ is not corrected across cells (false rejections only lower bits); `CheckLoaded` has not run on real mined rules; cross-block independence and Set/Const overlap are treated as independent; `length_bits` is not implemented.
