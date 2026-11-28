@@ -1,0 +1,88 @@
+package l1
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"os"
+	"testing"
+)
+
+type dRule struct {
+	ID    string `json:"id"`
+	Fam   string `json:"fam"`
+	Reach int    `json:"reach"`
+}
+type dUnit struct {
+	Idx  int    `json:"idx"`
+	ID   string `json:"id"`
+	Fam  string `json:"fam"`
+	Len  int    `json:"len"`
+	Fire []bool `json:"fire"`
+}
+type dStream struct {
+	Rules []dRule `json:"rules"`
+	Units []dUnit `json:"units"`
+}
+type dCand struct {
+	r    dRule
+	j    int
+	fire *[][]bool
+}
+
+func (c dCand) ID() string     { return c.r.ID }
+func (c dCand) Hash() string   { return "h-" + c.r.ID }
+func (c dCand) Family() string { return c.r.Fam }
+func (c dCand) Reach() int     { return c.r.Reach }
+func (c dCand) Eval(w []byte) (bool, int64) {
+	idx := int(binary.BigEndian.Uint32(w[:4]))
+	return (*c.fire)[idx][c.j], 1
+}
+
+func TestDiffStream(t *testing.T) {
+	path := os.Getenv("L1_DIFF_STREAM")
+	if path == "" {
+		t.Skip("no stream")
+	}
+	var s dStream
+	b, _ := os.ReadFile(path)
+	if err := json.Unmarshal(b, &s); err != nil {
+		t.Fatal(err)
+	}
+	fire := make([][]bool, len(s.Units))
+	for i, u := range s.Units {
+		fire[i] = u.Fire
+	}
+	l := NewLoop(DefaultConfig())
+	for j, r := range s.Rules {
+		if err := l.Admit(dCand{r: r, j: j, fire: &fire}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var snaps []map[string][]float64
+	for _, u := range s.Units {
+		w := make([]byte, u.Len)
+		binary.BigEndian.PutUint32(w[:4], uint32(u.Idx))
+		if err := l.Observe(Unit{ID: u.ID, Family: u.Fam, Window: w}, []byte("auth"), int64(u.Idx)); err != nil {
+			t.Fatal(err)
+		}
+		m := map[string][]float64{}
+		for _, r := range s.Rules {
+			ri, _ := l.Rule(r.ID)
+			ret := 0.0
+			if ri.Retired {
+				ret = 1
+			}
+			m[r.ID] = []float64{float64(ri.Tier), float64(ri.Units), float64(ri.Hits), float64(ri.Perm), ri.LogE[1], ri.LogE[2], ri.LogE[3], float64(ri.Demotions), ret, float64(ri.TP), float64(ri.Miss)}
+		}
+		snaps = append(snaps, m)
+	}
+	var evs []map[string]interface{}
+	for _, e := range l.Log() {
+		if e.Kind == EvObs {
+			continue
+		}
+		evs = append(evs, map[string]interface{}{"kind": e.Kind, "rule": e.Rule, "from": int(e.From), "to": int(e.To), "units": e.Units, "k": e.K, "m": e.M})
+	}
+	out, _ := json.Marshal(map[string]interface{}{"snaps": snaps, "events": evs})
+	os.WriteFile(os.Getenv("L1_DIFF_OUT"), out, 0o644)
+}
