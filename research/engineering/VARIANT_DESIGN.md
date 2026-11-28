@@ -357,3 +357,13 @@ Build `variants/build/expvariant-linux-amd64-v2` (manifest `FREEZE_MANIFEST_v2.j
 fixes the stale TCP `Auth.Status` and the unarmed end paths found while reading the oracle run (v1 B-T2/B-T4/D
 TCP eligibility affected; H3 not re-run, falsifier to decide), and adds A-ANCH, C-ALL/D-ALL/NEG-ALL, `bench` and
 `diag`. Dev results, G4 tests and the deep-offset table: `research/results/dev_oracle_v2/RESULTS.md`.
+
+## 18. IRobust and the displayed terms (H4 per-rule table anomaly)
+
+`IRobust = -log2 max(p_pos, p_bigram, p_event)` over the single-byte atoms (rule.go `Evaluate`; `IUnif` enters only as
+a floor). For a rule that also has field atoms (multi-byte enum/range/mask, length_of, from_end), `EvaluateWithFields`
+multiplies in each field's robust probability and floors at the rule's uniform probability. It updated `IUnif` and
+`IRobust` but left `IPos/IBigram/IEvent` as the single-byte parts and forced `Binding="event"`. So IRobust exceeded
+the minimum of the displayed terms by exactly the fields' bits: a reporting artefact, not a gate defect (spec
+section 3 composes disjoint blocks by product). `EvaluateWithFieldsReport` (additive) adds the fields to each
+displayed term; on the 54 oracle rules IRobust, PCert and IUnif are identical, and min(terms) = IRobust for all 54.
