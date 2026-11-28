@@ -1,6 +1,6 @@
 # Cross-protocol transfer harness: closeout (PI decision: pause here; no further learner work)
 
-Branch `claude/project-thread-xusm4x`, draft PR #7 (leenadav/Self-Evolving), directory `research/experiments/transfer_harness/`. Pinned engine: protocol-detector 352b00c, read-only clone, never modified or pushed. Stdlib Python, deterministic, no LLM inside any arm, no paid infrastructure. Dev data = the 11 engine fixture families (cases.json sha256 a8e34746...bdd7), cluster map v1 from the falsifier. The reporting half (C-DBWIRE, C-MBAP, C-OPCUA, C-SOCKS) was never run: `results/run_ledger.json` has no entry. Held-out data was never touched. Custody: convention only.
+Branch `claude/project-thread-xusm4x`, draft PR #7 (leenadav/Self-Evolving), directory `research/experiments/transfer_harness/`. Pinned engine: protocol-detector 352b00c, read-only clone, never modified or pushed. Stdlib Python, deterministic, no LLM inside any arm, no paid infrastructure. Dev data = the 11 engine fixture families (cases.json sha256 a8e34746...bdd7), cluster map v1 from the falsifier. The reporting half (C-DBWIRE, C-MBAP, C-OPCUA, C-SOCKS) was never run: no ledger file exists (`results/run_ledger.json` was never created, so no reporting-half run was ever recorded). Held-out data was never touched. Custody: convention only.
 
 **Bottom line.** Nothing here tests transfer. Every gated route ended at an instrument-insensitive stop or a pre-registered veto. The only effect observed is negative (v1 byte-value content prior, 8 of 8 clusters). The binding limits are the first-message constants-only template together with the certificate, not missing knowledge.
 
@@ -34,7 +34,7 @@ Branch `claude/project-thread-xusm4x`, draft PR #7 (leenadav/Self-Evolving), dir
 ## Reproduce (from `research/experiments/transfer_harness/`; CASES = protocol-detector/migration/fixtures/cases.json at 352b00c)
 ```
 for t in test_harness test_gate test_e test_v4; do python3 -B tests/$t.py; done
-python3 run_c1.py CASES results/c1_v1_cert19.93.json v1            # gate C1 (v1); v2c: ... v2c ; sensitivity: 14 / 28 as 4th arg
+python3 run_c1.py CASES results/c1_v1_cert19.93.json v1 19.93     # gate C1 (v1); the 4th arg 19.93 matches the committed file (default is 19.9316); v2c: ... v2c 19.93 ; sensitivity: 14 / 28
 python3 run_pc.py CASES results/positive_control_v2c.json v2c
 python3 run_e_tuning.py CASES results/e_tuning_p_e1a.json
 python3 run_e_pc.py CASES results/e_tuning_pc.json
@@ -48,3 +48,5 @@ python3 headroom.py CASES results/headroom.json && python3 headroom_v2c_freq.py 
 python3 f8_sweep.py CASES results/f8_sweep.json && python3 effective_window.py CASES results/effective_window.md
 ```
 Files outside this directory used: the falsifier's amendments (F-1 to F-13) on PR #4, the theorist's T-1/T-2/T-3 and Phase F documents on PR #5.
+
+Note for reuse: `stats.holm` rejects on `p < alpha/(m-k)` (strict); the usual form is `<=`. It cannot matter for the exact sign-flip p-values this track would produce (minimum 1/16 on 4 clusters), and no confirmatory test was run.

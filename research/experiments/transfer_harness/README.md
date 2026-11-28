@@ -22,7 +22,7 @@ No model call runs inside any arm. It reads `protocol-detector` fixtures at `352
 
 ## Status
 Built: A0 (uniform and frequency-ordered), A1, A2-agent adapter (7 of 25 primitives map), A2+, A3, A4, A5, A6, A7, metric, statistics, gate C1, learner versions v1 and v2a-c.
-Not built: the H-X-06 and H-X-12 gates
+Built, not run: the H-X-06 and H-X-12 gates (`transferx/gate.py`; no untouched negative set exists)
 (need the falsifier's untouched negative set and a decision on earlier-source regression), target tiers, any source
 beyond the engine fixtures. No loopback or public capture has been ingested; each needs a falsifier cluster first.
 The `cluster_map_v1.json` copy is verbatim from the falsifier's PR #4.
