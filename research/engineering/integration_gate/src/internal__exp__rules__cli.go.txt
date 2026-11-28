@@ -1,0 +1,100 @@
+package rules
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+)
+
+// Intercept handles the experimental sub-commands of a candidate binary and reports whether it did. Any other argument
+// list is left to the engine's own main, unchanged:
+//
+//	exp-ruleset-hash                     print RulesetSHA256 of the embedded set (canary excluded)
+//	exp-rule-ids                         print the embedded rule ids with tier and content hash, one per line
+//	exp-shadow --in UNITS --out RESULTS  JSON lines {"unit":..,"fired":[..],"budget":bool} for each input unit
+func Intercept(args []string) (handled bool, code int) {
+	if len(args) == 0 {
+		return false, 0
+	}
+	switch args[0] {
+	case "exp-ruleset-hash", "exp-rule-ids", "exp-shadow":
+	default:
+		return false, 0
+	}
+	s, err := Load()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "exp rules:", err)
+		return true, 2
+	}
+	switch args[0] {
+	case "exp-ruleset-hash":
+		fmt.Println(s.RulesetSHA256())
+		return true, 0
+	case "exp-rule-ids":
+		for _, r := range s.Rules {
+			fmt.Printf("%s|%d|%s\n", r.ID, r.Tier, r.SHA256)
+		}
+		return true, 0
+	}
+	if len(args) != 5 || args[1] != "--in" || args[3] != "--out" {
+		fmt.Fprintln(os.Stderr, "usage: exp-shadow --in UNITS --out RESULTS")
+		return true, 2
+	}
+	if err := shadowFile(s, args[2], args[4]); err != nil {
+		fmt.Fprintln(os.Stderr, "exp-shadow:", err)
+		return true, 2
+	}
+	return true, 0
+}
+
+type result struct {
+	Unit   string   `json:"unit"`
+	Fired  []string `json:"fired"`
+	Budget bool     `json:"budget,omitempty"`
+}
+
+func shadowFile(s *Set, in, out string) error {
+	f, err := os.Open(in)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	o, err := os.Create(out)
+	if err != nil {
+		return err
+	}
+	w := bufio.NewWriter(o)
+	if err := Shadow(s, f, w); err != nil {
+		o.Close()
+		return err
+	}
+	if err := w.Flush(); err != nil {
+		o.Close()
+		return err
+	}
+	return o.Close()
+}
+
+// Shadow reads JSON-lines units from r and writes one result line per unit to w.
+func Shadow(s *Set, r io.Reader, w io.Writer) error {
+	d := json.NewDecoder(r)
+	d.DisallowUnknownFields()
+	e := json.NewEncoder(w)
+	for {
+		var u Unit
+		if err := d.Decode(&u); err == io.EOF {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		fired, b := s.Shadow(u)
+		if fired == nil {
+			fired = []string{}
+		}
+		if err := e.Encode(result{u.ID, fired, b}); err != nil {
+			return err
+		}
+	}
+}

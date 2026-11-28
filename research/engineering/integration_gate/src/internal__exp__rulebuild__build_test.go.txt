@@ -1,0 +1,189 @@
+package rulebuild
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
+	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
+)
+
+// ntpLike is a single-message rule: NTP v4 client mode (LI=0, VN=4, mode=3) in byte 0, as a const atom.
+var ntpLike = []byte(`{"ID":"t/ntp4","Consts":[{"Side":0,"Offset":0,"Value":"Iw=="}]}`) // 0x23
+
+var other = []byte(`{"ID":"t/other","Consts":[{"Side":0,"Offset":0,"Value":"/v4="}]}`) // fe fe
+
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		t.Fatalf("not in the clone: %v", err)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func newBuilder(t *testing.T, store map[string][]byte) *Builder {
+	t.Helper()
+	repo := repoRoot(t)
+	tree, err := exec.Command("git", "-C", repo, "rev-parse", "HEAD^{tree}").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	gobin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	return &Builder{Repo: repo, Rev: "HEAD", TreeSHA: strings.TrimSpace(string(tree)), GoBin: gobin,
+		CacheDir: filepath.Join(os.TempDir(), "rulebuild-test-cache"), OutDir: t.TempDir(), Offline: true,
+		Rules: func(id, h string) ([]byte, error) {
+			if b, ok := store[id]; ok {
+				return b, nil
+			}
+			return nil, os.ErrNotExist
+		},
+		Witness: func(req l1.ContractRequest) (rules.Unit, error) {
+			return rules.Unit{ID: "w", Windows: [][]byte{{0x23, 0, 0, 0}}}, nil
+		}}
+}
+
+func request(rule string, from, to l1.Tier, set map[string][]byte, tiers map[string]l1.Tier) l1.ContractRequest {
+	h := map[string]string{}
+	for id, b := range set {
+		h[id] = sha(b)
+	}
+	pt := map[string]l1.Tier{}
+	for k, v := range tiers {
+		pt[k] = v
+	}
+	pt[rule] = from
+	return l1.ContractRequest{Rule: rule, RuleHash: h[rule], From: from, To: to, Proposed: tiers, Hashes: h,
+		RulesetSHA256: l1.RulesetHash(tiers, h), ParentRuleset: l1.RulesetHash(pt, h)}
+}
+
+func TestPromotionBuildAttestCanaryWitness(t *testing.T) {
+	set := map[string][]byte{"t/ntp4": ntpLike, "t/other": other}
+	b := newBuilder(t, set)
+	req := request("t/ntp4", l1.P0, l1.P1, set, map[string]l1.Tier{"t/ntp4": l1.P1, "t/other": l1.P0})
+	res, err := b.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.RulesetSHA256 != req.RulesetSHA256 {
+		t.Fatalf("attested %s want %s", res.RulesetSHA256, req.RulesetSHA256)
+	}
+	var rec Record
+	rb, err := os.ReadFile(res.Binary + ".record.json")
+	if err != nil || json.Unmarshal(rb, &rec) != nil {
+		t.Fatalf("record: %v", err)
+	}
+	if !rec.WitnessFired || rec.ParentFire || rec.Rules != 2 {
+		t.Fatalf("record %+v", rec)
+	}
+	// reproducible: a fresh builder (no cache of binaries) gives the same bytes
+	b2 := newBuilder(t, set)
+	res2, err := b2.Build(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h1, _ := fileSHA(res.Binary)
+	h2, _ := fileSHA(res2.Binary)
+	if h1 != h2 {
+		t.Fatalf("build not reproducible: %s vs %s", h1, h2)
+	}
+	// P0 rules are not evaluated: t/other's marker fires nothing but the canary check is separate
+	fired, err := shadowOne(res.Binary, rules.Unit{ID: "x", Windows: [][]byte{{0xfe, 0xfe}}})
+	if err != nil || len(fired) != 0 {
+		t.Fatalf("P0 rule evaluated: %v %v", fired, err)
+	}
+}
+
+func TestBuildErrorsAreErrors(t *testing.T) {
+	set := map[string][]byte{"t/ntp4": ntpLike}
+	tiers := map[string]l1.Tier{"t/ntp4": l1.P1}
+	cases := map[string]func(*Builder, *l1.ContractRequest){
+		"store bytes differ": func(b *Builder, r *l1.ContractRequest) {
+			r.Hashes["t/ntp4"] = sha([]byte("x"))
+			r.RuleHash = r.Hashes["t/ntp4"]
+			r.RulesetSHA256 = l1.RulesetHash(r.Proposed, r.Hashes)
+			r.ParentRuleset = l1.RulesetHash(map[string]l1.Tier{"t/ntp4": l1.P0}, r.Hashes)
+		},
+		"request hash forged": func(b *Builder, r *l1.ContractRequest) { r.RulesetSHA256 = strings.Repeat("0", 64) },
+		"parent unknown":      func(b *Builder, r *l1.ContractRequest) { r.ParentRuleset = strings.Repeat("1", 64) },
+		"tree pin":            func(b *Builder, r *l1.ContractRequest) { b.TreeSHA = strings.Repeat("2", 40) },
+		"no witness":          func(b *Builder, r *l1.ContractRequest) { b.Witness = nil },
+		"witness does not fire": func(b *Builder, r *l1.ContractRequest) {
+			b.Witness = func(l1.ContractRequest) (rules.Unit, error) {
+				return rules.Unit{ID: "w", Windows: [][]byte{{0x24}}}, nil
+			}
+		},
+	}
+	for name, mut := range cases {
+		t.Run(name, func(t *testing.T) {
+			b := newBuilder(t, set)
+			req := request("t/ntp4", l1.P0, l1.P1, set, map[string]l1.Tier{"t/ntp4": tiers["t/ntp4"]})
+			mut(b, &req)
+			if _, err := b.Build(req); err == nil {
+				t.Fatal("want an error")
+			}
+		})
+	}
+}
+
+func TestMalformedRuleIsBuildError(t *testing.T) {
+	for name, rb := range map[string][]byte{
+		"unknown fn":    []byte(`{"ID":"t/bad","Derives":[{"Fn":"md5"}]}`),
+		"unknown field": []byte(`{"ID":"t/bad","Consts":[{"Offset":0,"Value":"Iw=="}],"Exec":"x"}`),
+		"no atom":       []byte(`{"ID":"t/bad"}`),
+		"id mismatch":   []byte(`{"ID":"t/other","Consts":[{"Offset":0,"Value":"Iw=="}]}`),
+	} {
+		t.Run(name, func(t *testing.T) {
+			set := map[string][]byte{"t/bad": rb}
+			b := newBuilder(t, set)
+			if _, err := b.Build(request("t/bad", l1.P0, l1.P1, set, map[string]l1.Tier{"t/bad": l1.P1})); err == nil {
+				t.Fatal("want an error")
+			}
+		})
+	}
+}
+
+// TestShadowLeavesAuthoritativeReplayIdentical is K-L3 on a real binary: the candidate's replay output over the 7,474
+// frozen cases equals that of a binary built from the same tree with no rules.
+func TestShadowLeavesAuthoritativeReplayIdentical(t *testing.T) {
+	if testing.Short() {
+		t.Log("short mode: replay comparison runs in the full suite")
+		return
+	}
+	set := map[string][]byte{"t/ntp4": ntpLike}
+	b := newBuilder(t, set)
+	res, err := b.Build(request("t/ntp4", l1.P0, l1.P1, set, map[string]l1.Tier{"t/ntp4": l1.P1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty, _, _, err := b.buildSet(map[string]l1.Tier{}, map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := filepath.Join(repoRoot(t), "migration", "fixtures", "cases.json")
+	run := func(bin string) []byte {
+		out := filepath.Join(t.TempDir(), "out.json")
+		if o, err := exec.Command(bin, "replay", "--cases", cases, "--out", out).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, o)
+		}
+		rb, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rb
+	}
+	a, c := run(empty), run(res.Binary)
+	if !bytes.Equal(a, c) {
+		t.Fatal("shadow rule changed the authoritative replay output")
+	}
+	var r struct{ Results map[string]json.RawMessage }
+	if err := json.Unmarshal(a, &r); err != nil || len(r.Results) != 7474 {
+		t.Fatalf("replay results: %d (%v)", len(r.Results), err)
+	}
+}

@@ -1,0 +1,142 @@
+package gate
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
+)
+
+// Evidence kinds each layer can produce. A contract whose evidence no configured layer produces makes the promotion a
+// reject ("evidence-unavailable"), decided before any verifier query is spent.
+var (
+	BKinds = []string{"B:retention", "B:resources"} // verifier v2: A1 (public + hidden companion) and A8 (RSS, CPU)
+	CKinds = []string{"C:ebh"}                      // the loop calls the gate only after its own e-BH promotion decision
+)
+
+// Chain is the integrated gate: Layer A, then the build, then Layer B, with Layer C's evidence checked against the
+// obligations Layer A computed. Every part is required; a nil part is an error, never a skip.
+type Chain struct {
+	A     *Governance
+	Build func(l1.ContractRequest) (l1.BuildResult, error) // the same builder ExecChecker uses (cached by rule set)
+	B     l1.ContractChecker                               // l1.ExecChecker running the falsifier's verifier
+	// Certificate returns the digest of a Layer C certificate bound to the request (E-AUTH1 / A6′), for contracts
+	// that require "C:certificate". Nil: no such evidence exists yet, so those contracts reject.
+	Certificate func(l1.ContractRequest) (digest string, ok bool)
+}
+
+func errv(why string) l1.ContractVerdict {
+	return l1.ContractVerdict{Outcome: l1.ContractError, Reason: why}
+}
+
+// Check implements l1.ContractChecker.
+func (c *Chain) Check(req l1.ContractRequest) (v l1.ContractVerdict) {
+	defer func() {
+		if r := recover(); r != nil {
+			v = errv(fmt.Sprintf("gate-panic: %v", r))
+		}
+	}()
+	if c == nil || c.A == nil || c.Build == nil || c.B == nil {
+		return errv("gate-layer-missing")
+	}
+	// C7: the chain derives the rule-set hash itself; a request whose hash does not match its own set is not bound
+	if l1.RulesetHash(req.Proposed, req.Hashes) != req.RulesetSHA256 || req.Proposed[req.Rule] != req.To || req.Hashes[req.Rule] != req.RuleHash {
+		return errv("request-not-bound")
+	}
+	a := c.A.Check(req.Rule)
+	if a.Err != "" {
+		return errv("A:" + a.Err)
+	}
+	if a.Reject != "" {
+		return l1.ContractVerdict{Outcome: l1.ContractReject, Reason: "A:" + a.Reject}
+	}
+	have := map[string]bool{"build:attested": true, "A:manifest": true}
+	for _, k := range BKinds {
+		have[k] = true
+	}
+	for _, k := range CKinds {
+		have[k] = true
+	}
+	var cert string
+	if c.Certificate != nil {
+		if d, ok := c.Certificate(req); ok && d != "" {
+			have["C:certificate"], cert = true, d
+		}
+	}
+	var missing []string
+	for _, o := range a.Obligations {
+		for _, k := range o.Evidence {
+			if !have[k] {
+				missing = append(missing, o.Contract+":"+k)
+			}
+		}
+	}
+	if len(missing) > 0 {
+		sort.Strings(missing)
+		return l1.ContractVerdict{Outcome: l1.ContractReject, Reason: "A:evidence-unavailable " + strings.Join(missing, ",")}
+	}
+	// build before B, so a build failure halts without spending a verifier query
+	res, err := c.Build(req)
+	if err != nil {
+		return errv("build-failed")
+	}
+	if res.Cleanup != nil {
+		res.Cleanup()
+	}
+	if res.RulesetSHA256 != req.RulesetSHA256 {
+		return errv("build-not-bound-to-ruleset")
+	}
+	b := c.B.Check(req)
+	switch b.Outcome {
+	case l1.ContractAccept:
+	case l1.ContractReject:
+		return l1.ContractVerdict{Outcome: l1.ContractReject, Reason: "B:" + b.Reason}
+	default:
+		return errv("B:" + b.Reason)
+	}
+	why := fmt.Sprintf("A:v%d:%s B:%s C:ebh", a.Version, a.Digest[:16], b.Reason)
+	if cert != "" {
+		why += " C:cert:" + cert
+	}
+	return l1.ContractVerdict{Outcome: l1.ContractAccept, Reason: why}
+}
+
+// LearnerView is what the outcome ledger releases to the learner for its next cycle (falsifier, 21:05): the verdict bit,
+// and the reason class for Layer A and the build only. Every Layer B reason is "rejected by B"; no counts, no report hash.
+func LearnerView(v l1.ContractVerdict) string {
+	switch {
+	case v.Outcome == l1.ContractAccept:
+		return "accept"
+	case strings.HasPrefix(v.Reason, "B:"):
+		if v.Outcome == l1.ContractReject {
+			return "reject: rejected by B"
+		}
+		return "error: B"
+	}
+	cls := v.Reason
+	if i := strings.IndexAny(cls, " "); i > 0 {
+		cls = cls[:i]
+	}
+	if v.Outcome == l1.ContractReject {
+		return "reject: " + cls
+	}
+	return "error: " + cls
+}
+
+// ReleaseToLearner returns LearnerView(v) no earlier than started+pad (TM-5: an accept takes about 2.4 s and a reject
+// 33 to 70 s, so the wall time of a verdict leaks the bit the ledger charges for, and more). pad must exceed the longest
+// verifier run; a verdict that took longer than pad is released at once, and the overrun is reported to the gate's owner,
+// never to the learner. Report hashes are never part of the release.
+func ReleaseToLearner(v l1.ContractVerdict, started time.Time, pad time.Duration, sleep func(time.Duration)) (view string, overrun bool) {
+	if sleep == nil {
+		sleep = time.Sleep
+	}
+	if d := time.Until(started.Add(pad)); d > 0 {
+		sleep(d)
+	} else {
+		overrun = true
+	}
+	return LearnerView(v), overrun
+}

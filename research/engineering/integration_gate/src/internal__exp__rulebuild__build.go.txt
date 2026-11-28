@@ -1,0 +1,379 @@
+// Package rulebuild is the gate-owned rule-set-to-binary builder of Self-Evolving PR #63, the implementation of
+// l1.ExecChecker.Build (L1 v6, W4). Given a ContractRequest it builds cmd/protodetect from a pinned tree with exactly the
+// proposed rule set embedded (package rules), then proves, by running the binary, that it embeds that set (attestation),
+// that embedded rules reach the shadow channel (canary) and that the promoted rule is wired in (witness).
+//
+// Every failure is an error (the loop halts); none is a reject. The only caller input is data: rule bytes from the
+// gate's rule store, checked against the loop's content hashes.
+package rulebuild
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
+	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
+)
+
+// Builder holds the pinned inputs. Zero values of the limits mean the PR #63 defaults.
+type Builder struct {
+	Repo     string // git repository of the experimental clone
+	Rev      string // commit to build from
+	TreeSHA  string // pinned tree hash of Rev; a different tree is an error
+	GoBin    string // absolute path of the pinned go toolchain binary
+	CacheDir string // builder-owned GOCACHE (shared between builds; content-addressed)
+	WorkDir  string // parent of the per-build temporary trees; "" = os.TempDir()
+	OutDir   string // where accepted binaries and build records are kept
+	Offline  bool   // run go build inside an empty network namespace (unshare -rn)
+
+	// Rules returns the bytes of rule id; their sha256 must equal the loop's content hash.
+	Rules func(id, sha string) ([]byte, error)
+	// Witness returns a unit the promoted rule must fire on. Nil, or an error, makes every promotion a no-witness error.
+	Witness func(req l1.ContractRequest) (rules.Unit, error)
+
+	Timeout   time.Duration // per build; 0 = 10 min
+	MaxBinary int64         // 0 = 64 MiB
+
+	mu    sync.Mutex
+	built map[string]string // ruleset hash (with canary) -> binary path
+}
+
+// Record is the build record kept beside the binary (the loop logs its sha256 only).
+type Record struct {
+	Rev, TreeSHA, GoVersion  string
+	BinarySHA256             string
+	RulesetSHA256            string
+	Rules                    int
+	CanarySHA256             string // content hash of the canary rule; the marker itself is not recorded
+	ParentRulesetSHA256      string `json:",omitempty"`
+	WitnessFired, ParentFire bool
+}
+
+func sha(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
+
+func fileSHA(p string) (string, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// canary derives the per-set canary rule: a 16-byte constant at offset 0 that depends on the rule-set hash, so it cannot
+// be pre-recognised and differs for every set.
+func canary(set string) (id string, rule []byte, marker []byte) {
+	m := sha256.Sum256([]byte("self-evolving/canary-marker/v1\x00" + set))
+	id = "canary/" + set[:16]
+	marker = m[:16]
+	b, _ := json.Marshal(map[string]any{"ID": id, "Consts": []map[string]any{{"Side": 0, "Offset": 0, "Value": marker}}})
+	return id, b, marker
+}
+
+func (b *Builder) timeout() time.Duration {
+	if b.Timeout > 0 {
+		return b.Timeout
+	}
+	return 10 * time.Minute
+}
+
+func (b *Builder) maxBinary() int64 {
+	if b.MaxBinary > 0 {
+		return b.MaxBinary
+	}
+	return 64 << 20
+}
+
+// Build implements l1.ExecChecker.Build.
+func (b *Builder) Build(req l1.ContractRequest) (l1.BuildResult, error) {
+	b.mu.Lock() // builds are serialised (PR #63 section 6)
+	defer b.mu.Unlock()
+	if b.Rules == nil || b.GoBin == "" || b.Repo == "" || b.TreeSHA == "" || b.OutDir == "" {
+		return l1.BuildResult{}, errors.New("builder not configured")
+	}
+	if len(req.Proposed) > rules.MaxRules {
+		return l1.BuildResult{}, fmt.Errorf("%d rules > %d", len(req.Proposed), rules.MaxRules)
+	}
+	if len(req.Proposed) != len(req.Hashes) {
+		return l1.BuildResult{}, errors.New("proposed tiers and hashes differ in size")
+	}
+	if got := l1.RulesetHash(req.Proposed, req.Hashes); got != req.RulesetSHA256 {
+		return l1.BuildResult{}, fmt.Errorf("request ruleset hash %s != recomputed %s", req.RulesetSHA256, got)
+	}
+	if _, ok := req.Proposed[req.Rule]; !ok || req.Proposed[req.Rule] != req.To {
+		return l1.BuildResult{}, errors.New("promoted rule not in the proposed set at its target tier")
+	}
+	if req.Hashes[req.Rule] != req.RuleHash {
+		return l1.BuildResult{}, errors.New("promoted rule hash differs from the proposed set")
+	}
+	bin, rec, marker, err := b.buildSet(req.Proposed, req.Hashes)
+	if err != nil {
+		return l1.BuildResult{}, err
+	}
+	// canary: the per-set marker must reach the shadow channel of this exact binary
+	fired, err := shadowOne(bin, rules.Unit{ID: "canary", Windows: [][]byte{marker}})
+	if err != nil {
+		return l1.BuildResult{}, fmt.Errorf("canary run: %v", err)
+	}
+	cid, _, _ := canary(req.RulesetSHA256)
+	if !contains(fired, cid) {
+		return l1.BuildResult{}, errors.New("canary did not fire: embedded rules do not reach the shadow channel")
+	}
+	// parent: the same set with the promoted rule at its previous tier; its hash must be the request's parent
+	pt := map[string]l1.Tier{}
+	for k, v := range req.Proposed {
+		pt[k] = v
+	}
+	pt[req.Rule] = req.From
+	if got := l1.RulesetHash(pt, req.Hashes); got != req.ParentRuleset {
+		return l1.BuildResult{}, fmt.Errorf("parent ruleset %s cannot be reconstructed (got %s)", req.ParentRuleset, got)
+	}
+	pbin, _, _, err := b.buildSet(pt, req.Hashes)
+	if err != nil {
+		return l1.BuildResult{}, fmt.Errorf("parent build: %v", err)
+	}
+	if b.Witness == nil {
+		return l1.BuildResult{}, errors.New("no-witness")
+	}
+	w, err := b.Witness(req)
+	if err != nil {
+		return l1.BuildResult{}, fmt.Errorf("no-witness: %v", err)
+	}
+	cf, err := shadowOne(bin, w)
+	if err != nil {
+		return l1.BuildResult{}, fmt.Errorf("witness run: %v", err)
+	}
+	pf, err := shadowOne(pbin, w)
+	if err != nil {
+		return l1.BuildResult{}, fmt.Errorf("parent witness run: %v", err)
+	}
+	rec.WitnessFired, rec.ParentFire, rec.ParentRulesetSHA256 = contains(cf, req.Rule), contains(pf, req.Rule), req.ParentRuleset
+	if !rec.WitnessFired {
+		return l1.BuildResult{}, errors.New("witness does not fire the promoted rule in the candidate binary")
+	}
+	// From P0 the rule is embedded but not evaluated in the parent, so it must not fire there; from P1 up it is
+	// evaluated in both, and the binaries differ only by its tier.
+	if req.From == l1.P0 && rec.ParentFire {
+		return l1.BuildResult{}, errors.New("witness fires in the parent binary: the promotion is not what changes the shadow output")
+	}
+	rb, _ := json.MarshalIndent(rec, "", " ")
+	if err := os.WriteFile(bin+".record.json", rb, 0o444); err != nil {
+		return l1.BuildResult{}, err
+	}
+	return l1.BuildResult{Binary: bin, RulesetSHA256: rec.RulesetSHA256, Cleanup: func() {}}, nil
+}
+
+func contains(xs []string, x string) bool {
+	for _, y := range xs {
+		if y == x {
+			return true
+		}
+	}
+	return false
+}
+
+// buildSet builds (or returns the cached) binary for one rule set and attests it by running it.
+func (b *Builder) buildSet(tiers map[string]l1.Tier, hashes map[string]string) (string, Record, []byte, error) {
+	set := l1.RulesetHash(tiers, hashes)
+	cid, cbytes, marker := canary(set)
+	if b.built == nil {
+		b.built = map[string]string{}
+	}
+	if p, ok := b.built[set]; ok {
+		var rec Record
+		rb, err := os.ReadFile(p + ".build.json")
+		if err == nil {
+			err = json.Unmarshal(rb, &rec)
+		}
+		if err == nil {
+			if s, err2 := fileSHA(p); err2 != nil || s != rec.BinarySHA256 {
+				err = fmt.Errorf("cached binary changed")
+			}
+		}
+		if err == nil {
+			return p, rec, marker, nil
+		}
+		delete(b.built, set)
+	}
+	if out, err := exec.Command("git", "-C", b.Repo, "rev-parse", b.Rev+"^{tree}").Output(); err != nil || strings.TrimSpace(string(out)) != b.TreeSHA {
+		return "", Record{}, nil, fmt.Errorf("tree of %s is not the pinned %s", b.Rev, b.TreeSHA)
+	}
+	tmp, err := os.MkdirTemp(b.WorkDir, "rulebuild-")
+	if err != nil {
+		return "", Record{}, nil, err
+	}
+	defer os.RemoveAll(tmp)
+	src := filepath.Join(tmp, "src")
+	if err := os.Mkdir(src, 0o700); err != nil {
+		return "", Record{}, nil, err
+	}
+	arch := exec.Command("sh", "-c", `git -C "$1" archive --format=tar "$2" | tar -x -C "$3"`, "sh", b.Repo, b.Rev, src)
+	if out, err := arch.CombinedOutput(); err != nil {
+		return "", Record{}, nil, fmt.Errorf("export tree: %v: %s", err, out)
+	}
+	emb := filepath.Join(src, "go", "internal", "exp", "rules", "embedded")
+	ids := make([]string, 0, len(tiers))
+	for id := range tiers {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	m := rules.Manifest{Rules: []rules.Entry{}}
+	for i, id := range ids {
+		rb, err := b.Rules(id, hashes[id])
+		if err != nil {
+			return "", Record{}, nil, fmt.Errorf("rule %s: %v", id, err)
+		}
+		if sha(rb) != hashes[id] {
+			return "", Record{}, nil, fmt.Errorf("rule %s: store bytes hash %s != %s", id, sha(rb), hashes[id])
+		}
+		if _, err := rules.DecodeRule(rb, id); err != nil {
+			return "", Record{}, nil, err
+		}
+		f := fmt.Sprintf("r%04d.json", i)
+		if err := os.WriteFile(filepath.Join(emb, f), rb, 0o644); err != nil {
+			return "", Record{}, nil, err
+		}
+		m.Rules = append(m.Rules, rules.Entry{ID: id, Tier: tiers[id], File: f})
+	}
+	if err := os.WriteFile(filepath.Join(emb, "canary.json"), cbytes, 0o644); err != nil {
+		return "", Record{}, nil, err
+	}
+	m.Canary = &rules.Entry{ID: cid, File: "canary.json"}
+	mb, _ := json.Marshal(m)
+	if err := os.WriteFile(filepath.Join(emb, "manifest.json"), mb, 0o644); err != nil {
+		return "", Record{}, nil, err
+	}
+	hook := "// Code generated by rulebuild. DO NOT EDIT.\n\npackage main\n\nimport (\n\t\"os\"\n\n\t\"github.com/leenadav/protocol-detector/go/internal/exp/rules\"\n)\n\nfunc init() {\n\tif ok, code := rules.Intercept(os.Args[1:]); ok {\n\t\tos.Exit(code)\n\t}\n}\n"
+	if err := os.WriteFile(filepath.Join(src, "go", "cmd", "protodetect", "zz_exp_rules_hook.go"), []byte(hook), 0o644); err != nil {
+		return "", Record{}, nil, err
+	}
+	outBin := filepath.Join(tmp, "protodetect")
+	ctx, cancel := context.WithTimeout(context.Background(), b.timeout())
+	defer cancel()
+	args := []string{b.GoBin, "build", "-trimpath", "-buildvcs=false", "-o", outBin, "./cmd/protodetect"}
+	if b.Offline {
+		args = append([]string{"unshare", "-rn"}, args...)
+	}
+	// No build tags, ever (falsifier: -tags l1testpin must never reach a production build). The environment below is the
+	// whole environment, so a caller cannot inject GOFLAGS=-tags=... either.
+	for _, a := range args {
+		if strings.Contains(a, "-tags") {
+			return "", Record{}, nil, errors.New("build tags are forbidden in gate builds")
+		}
+	}
+	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	cmd.Dir = filepath.Join(src, "go")
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + tmp, "GOCACHE=" + b.CacheDir, "GOPATH=" + filepath.Join(tmp, "gopath"),
+		"GOMODCACHE=" + filepath.Join(tmp, "modcache"), "GOFLAGS=-mod=vendor", "GOPROXY=off", "GOTOOLCHAIN=local",
+		"CGO_ENABLED=0", "GOENV=off", "GOWORK=off"}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return "", Record{}, nil, fmt.Errorf("go build: %v: %s", err, bytes.TrimSpace(out))
+	}
+	st, err := os.Stat(outBin)
+	if err != nil {
+		return "", Record{}, nil, err
+	}
+	if st.Size() > b.maxBinary() {
+		return "", Record{}, nil, fmt.Errorf("binary %d bytes > %d", st.Size(), b.maxBinary())
+	}
+	bs, err := fileSHA(outBin)
+	if err != nil {
+		return "", Record{}, nil, err
+	}
+	if err := os.MkdirAll(b.OutDir, 0o755); err != nil {
+		return "", Record{}, nil, err
+	}
+	final := filepath.Join(b.OutDir, "protodetect-"+bs[:16])
+	if err := copyExec(outBin, final); err != nil {
+		return "", Record{}, nil, err
+	}
+	// attestation: the binary itself must print the set's hash and ids, computed from its embedded bytes
+	out, err := exec.Command(final, "exp-ruleset-hash").Output()
+	if err != nil || strings.TrimSpace(string(out)) != set {
+		return "", Record{}, nil, fmt.Errorf("attestation: binary prints %q, want %s (%v)", strings.TrimSpace(string(out)), set, err)
+	}
+	out, err = exec.Command(final, "exp-rule-ids").Output()
+	if err != nil {
+		return "", Record{}, nil, fmt.Errorf("attestation ids: %v", err)
+	}
+	var want strings.Builder
+	for _, id := range ids {
+		fmt.Fprintf(&want, "%s|%d|%s\n", id, tiers[id], hashes[id])
+	}
+	if string(out) != want.String() {
+		return "", Record{}, nil, errors.New("attestation: embedded ids, tiers or hashes differ from the request")
+	}
+	gv, _ := exec.Command(b.GoBin, "env", "GOVERSION").Output()
+	rec := Record{Rev: b.Rev, TreeSHA: b.TreeSHA, GoVersion: strings.TrimSpace(string(gv)), BinarySHA256: bs, RulesetSHA256: set,
+		Rules: len(ids), CanarySHA256: sha(cbytes)}
+	rb, _ := json.Marshal(rec)
+	if err := os.WriteFile(final+".build.json", rb, 0o444); err != nil && !os.IsPermission(err) {
+		return "", Record{}, nil, err
+	}
+	b.built[set] = final
+	return final, rec, marker, nil
+}
+
+func copyExec(src, dst string) error {
+	in, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	tmp := dst + ".tmp"
+	if err := os.WriteFile(tmp, in, 0o555); err != nil {
+		return err
+	}
+	return os.Rename(tmp, dst)
+}
+
+// shadowOne runs the binary's shadow channel on one unit and returns the fired rule ids.
+func shadowOne(bin string, u rules.Unit) ([]string, error) {
+	dir, err := os.MkdirTemp("", "shadow-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	in, out := filepath.Join(dir, "in.jsonl"), filepath.Join(dir, "out.jsonl")
+	ub, _ := json.Marshal(u)
+	if err := os.WriteFile(in, append(ub, '\n'), 0o600); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if o, err := exec.CommandContext(ctx, bin, "exp-shadow", "--in", in, "--out", out).CombinedOutput(); err != nil {
+		return nil, fmt.Errorf("%v: %s", err, bytes.TrimSpace(o))
+	}
+	rb, err := os.ReadFile(out)
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		Unit   string
+		Fired  []string
+		Budget bool
+	}
+	if err := json.Unmarshal(rb, &r); err != nil {
+		return nil, err
+	}
+	if r.Budget {
+		return nil, errors.New("shadow budget exhausted on one unit")
+	}
+	return r.Fired, nil
+}

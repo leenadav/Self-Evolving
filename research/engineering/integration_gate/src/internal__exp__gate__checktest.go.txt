@@ -1,0 +1,104 @@
+// Adapted from KidCarmi/Culvert internal/contracts/contracts.go at 05976791 (checkTest, inDefaultBuild, testDecl,
+// callsSkip), selective adaptation per research/contracts/integration/CONTRACTCHECK_REUSE_ASSESSMENT.md section 3(b).
+// Changes: none in logic; renamed into this package.
+//
+// MIT License
+//
+// Copyright (c) 2026 KidCarmi
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+// documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+// persons to whom the Software is furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+// Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+// WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+// COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+// OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+package gate
+
+import (
+	"fmt"
+	"go/ast"
+	"go/build"
+	"go/parser"
+	"go/token"
+	"io"
+	"io/fs"
+	"path"
+	"strings"
+)
+
+// TestRef names one Go test that a contract registers.
+type TestRef struct {
+	File string `json:"file"`
+	Name string `json:"name"`
+}
+
+// checkTest returns "" when the test is a top-level function with a body in a _test.go file of the default
+// linux/amd64 build and contains no Skip call; otherwise the reason. It does not run the test: that is Layer B's job.
+func checkTest(tree fs.FS, t TestRef) string {
+	if !strings.HasSuffix(t.File, "_test.go") {
+		return fmt.Sprintf("test file %q is not a _test.go file", t.File)
+	}
+	src, err := fs.ReadFile(tree, path.Clean(t.File))
+	if err != nil {
+		return fmt.Sprintf("test file %q is missing", t.File)
+	}
+	if ok, err := inDefaultBuild(tree, t.File); err != nil {
+		return fmt.Sprintf("test file %q: %v", t.File, err)
+	} else if !ok {
+		return fmt.Sprintf("test file %q is excluded from the default build (build constraint or filename suffix): its tests do not run", t.File)
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), t.File, src, parser.SkipObjectResolution)
+	if err != nil {
+		return fmt.Sprintf("test file %q does not parse: %v", t.File, err)
+	}
+	decl := testDecl(file, t.Name)
+	if decl == nil {
+		return fmt.Sprintf("test %s is not defined in %s", t.Name, t.File)
+	}
+	if callsSkip(decl) {
+		return fmt.Sprintf("test %s in %s can skip itself (t.Skip): a contract test must run", t.Name, t.File)
+	}
+	return ""
+}
+
+func inDefaultBuild(tree fs.FS, file string) (bool, error) {
+	ctx := build.Default
+	ctx.GOOS, ctx.GOARCH, ctx.CgoEnabled, ctx.BuildTags = "linux", "amd64", true, nil
+	ctx.JoinPath = path.Join
+	ctx.OpenFile = func(name string) (io.ReadCloser, error) { return tree.Open(name) }
+	return ctx.MatchFile(path.Dir(file), path.Base(file))
+}
+
+func testDecl(file *ast.File, name string) *ast.FuncDecl {
+	for _, d := range file.Decls {
+		if fd, ok := d.(*ast.FuncDecl); ok && fd.Recv == nil && fd.Name.Name == name && fd.Body != nil {
+			return fd
+		}
+	}
+	return nil
+}
+
+func callsSkip(fd *ast.FuncDecl) bool {
+	found := false
+	ast.Inspect(fd.Body, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return !found
+		}
+		if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
+			switch sel.Sel.Name {
+			case "Skip", "Skipf", "SkipNow":
+				found = true
+			}
+		}
+		return !found
+	})
+	return found
+}

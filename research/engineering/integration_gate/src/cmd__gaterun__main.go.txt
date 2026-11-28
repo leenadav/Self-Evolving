@@ -1,0 +1,114 @@
+// Command gaterun runs one promotion request through the real integrated gate (gate.Chain: Layer A governance,
+// rulebuild.Builder, l1.ExecChecker running the falsifier's verifier as a black box) and prints only the verdict and its reason, for the end-to-end scenarios of the
+// integration directive (S1, S2, S7, S9, S11). It never prints report contents or counts: the report stays in ReportDir,
+// owned by whoever runs this (the falsifier), and only its sha256 is in the verdict reason.
+//
+//	gaterun -config gate.json -request request.json
+//
+// gate.json holds the ExecChecker and Builder fields (paths and pins); request.json is an l1.ContractRequest. The rule
+// store is a directory of <sha256>.json files; the witness file is JSON lines rules.Unit keyed by rule id.
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp/gate"
+	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
+	"github.com/leenadav/protocol-detector/go/internal/exp/rulebuild"
+	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
+)
+
+type config struct {
+	Interpreter, Script, PinSHA256                       string
+	Anchor, AnchorSHA256, PublicCases, PublicCasesSHA256 string
+	ContentPath, ContentSHA256, PrivateDir, ReportDir    string
+	LedgerPath                                           string
+	MaxQueries                                           int
+	TimeoutSeconds                                       int
+	Repo, Rev, TreeSHA, GoBin, CacheDir, OutDir          string
+	RuleStore                                            string // dir of <sha256>.json
+	Witnesses                                            string // JSON object: rule id -> rules.Unit
+	Offline                                              bool
+	// Layer A (mandatory): the public key must live outside the tree a proposer can write (falsifier C2).
+	PublicKeyPath, SnapshotPath, SigPath, StatePath, GovRoot, RegistryPath string
+}
+
+func strict(path string, v any) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	return d.Decode(v)
+}
+
+func main() {
+	cfgPath := flag.String("config", "", "gate config (JSON)")
+	reqPath := flag.String("request", "", "l1.ContractRequest (JSON)")
+	flag.Parse()
+	var c config
+	var req l1.ContractRequest
+	if err := strict(*cfgPath, &c); err != nil {
+		fmt.Println("ERROR config:", err)
+		os.Exit(2)
+	}
+	if err := strict(*reqPath, &req); err != nil {
+		fmt.Println("ERROR request:", err)
+		os.Exit(2)
+	}
+	wit := map[string]rules.Unit{}
+	if c.Witnesses != "" {
+		if err := strict(c.Witnesses, &wit); err != nil {
+			fmt.Println("ERROR witnesses:", err)
+			os.Exit(2)
+		}
+	}
+	b := &rulebuild.Builder{Repo: c.Repo, Rev: c.Rev, TreeSHA: c.TreeSHA, GoBin: c.GoBin, CacheDir: c.CacheDir, OutDir: c.OutDir,
+		Offline: c.Offline,
+		Rules: func(id, h string) ([]byte, error) {
+			return os.ReadFile(filepath.Join(c.RuleStore, filepath.Base(h)+".json"))
+		},
+		Witness: func(r l1.ContractRequest) (rules.Unit, error) {
+			u, ok := wit[r.Rule]
+			if !ok {
+				return rules.Unit{}, fmt.Errorf("no witness for %s", r.Rule)
+			}
+			return u, nil
+		}}
+	x := &l1.ExecChecker{Interpreter: c.Interpreter, Script: c.Script, PinSHA256: c.PinSHA256, Anchor: c.Anchor,
+		AnchorSHA256: c.AnchorSHA256, PublicCases: c.PublicCases, PublicCasesSHA256: c.PublicCasesSHA256,
+		ContentPath: c.ContentPath, ContentSHA256: c.ContentSHA256, PrivateDir: c.PrivateDir, ReportDir: c.ReportDir,
+		LedgerPath: c.LedgerPath, MaxQueries: c.MaxQueries, Timeout: time.Duration(c.TimeoutSeconds) * time.Second,
+		Build: b.Build}
+	var gov *gate.Governance
+	if pb, err := os.ReadFile(c.PublicKeyPath); err == nil {
+		if pk, err := gate.ParsePublicKey(pb); err == nil {
+			gov = &gate.Governance{PublicKey: pk, SnapshotPath: c.SnapshotPath, SigPath: c.SigPath, StatePath: c.StatePath,
+				Root: c.GovRoot, RegistryPath: c.RegistryPath}
+		}
+	}
+	var ch *gate.Chain
+	if gov != nil {
+		ch = &gate.Chain{A: gov, Build: b.Build, B: x}
+	}
+	v := ch.Check(req) // a nil chain (no key) is an error verdict, never a skip
+	name := map[byte]string{l1.ContractAccept: "ACCEPT", l1.ContractReject: "REJECT"}[v.Outcome]
+	if name == "" {
+		name = "ERROR"
+	}
+	fmt.Println(name, v.Reason)
+	switch name {
+	case "ACCEPT":
+		os.Exit(0)
+	case "REJECT":
+		os.Exit(1)
+	}
+	os.Exit(2)
+}

@@ -1,0 +1,301 @@
+// Package gate is the integrated admission gate of research/contracts/integration/INTEGRATED_VERIFICATION_ARCHITECTURE.md:
+// Layer A (contract governance, adapted from Culvert's ContractCheck), the PR #63 builder, Layer B (the falsifier's
+// verifier through l1.ExecChecker) and Layer C (the loop's own e-BH decision; certificates for an authoritative tier),
+// composed into one l1.ContractChecker for L1 v6's Config.Contract slot. No layer substitutes for another.
+package gate
+
+import (
+	"bytes"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+// Contract is one registry entry. Tier 0 and 1 entries change only through a new custodian-signed snapshot; Tier 2
+// follows Culvert's rule (a new amended record with a non-blank reason in the working registry).
+type Contract struct {
+	ID        string    `json:"id"`
+	Tier      int       `json:"tier"`
+	Criterion string    `json:"criterion"`
+	Applies   []string  `json:"applies"`  // rule-id patterns (path.Match) the contract governs; "*" = every rule
+	Evidence  []string  `json:"evidence"` // evidence kinds a promotion under this contract must carry, e.g. "B:retention"
+	Tests     []TestRef `json:"tests,omitempty"`
+	Status    string    `json:"status"` // enforced | open
+}
+
+// Record is a Culvert-style amendment record. It excuses a change of a Tier 2 entry only.
+type Record struct {
+	ID     string `json:"id"`
+	Reason string `json:"reason"`
+}
+
+// Registry is the contract registry.
+type Registry struct {
+	Contracts []Contract `json:"contracts"`
+	Amended   []Record   `json:"amended,omitempty"`
+}
+
+// Snapshot is the custodian-signed reference: registry, the digests of every protected file, a monotone version and
+// the hash of the previous snapshot (theorist's ruling: no rollback, no fork).
+type Snapshot struct {
+	Context  string            `json:"context"` // must be SnapshotContext (domain separation, falsifier C4)
+	Version  uint64            `json:"version"`
+	Prev     string            `json:"prev"`
+	Registry Registry          `json:"registry"`
+	Manifest map[string]string `json:"manifest"` // path relative to Root -> sha256
+}
+
+// SnapshotContext separates a Tier 0 snapshot signature from any other object signed with the same key.
+const SnapshotContext = "self-evolving/tier0-snapshot/v1"
+
+func strictJSON(b []byte, v any) error {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		return err
+	}
+	if d.More() {
+		return errors.New("trailing data")
+	}
+	return nil
+}
+
+func sha(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
+
+// ParsePublicKey reads an Ed25519 public key in PEM (openssl pkey -pubout) form.
+func ParsePublicKey(pemBytes []byte) (ed25519.PublicKey, error) {
+	blk, _ := pem.Decode(pemBytes)
+	if blk == nil {
+		return nil, errors.New("no PEM block")
+	}
+	k, err := x509.ParsePKIXPublicKey(blk.Bytes)
+	if err != nil {
+		return nil, err
+	}
+	pk, ok := k.(ed25519.PublicKey)
+	if !ok {
+		return nil, errors.New("not an Ed25519 key")
+	}
+	return pk, nil
+}
+
+// Governance is Layer A. Every field is set by the gate's owner; none comes from a candidate.
+type Governance struct {
+	PublicKey    ed25519.PublicKey // custodian key (Lee, offline); the private half is never in this process
+	SnapshotPath string            // snapshot.json, signed byte for byte
+	SigPath      string            // raw 64-byte Ed25519 signature (openssl pkeyutl -sign -rawin)
+	StatePath    string            // last accepted "version sha"; rollback and forks are errors
+	Root         string            // root of the protected files and of the registered tests
+	RegistryPath string            // working registry, relative to Root (what a change could edit)
+
+	mu sync.Mutex
+}
+
+// Obligation is one contract a promotion falls under, with the evidence it needs.
+type Obligation struct {
+	Contract string
+	Evidence []string
+}
+
+// Result is Layer A's answer. Err != "" means halt (the judge or its reference is not intact); Reject != "" means
+// this rule is refused; otherwise Obligations lists what the other layers must show and Digest binds the snapshot.
+type Result struct {
+	Err, Reject string
+	Obligations []Obligation
+	Digest      string // sha256 of the signed snapshot bytes
+	Version     uint64
+}
+
+func canon(c Contract) string { b, _ := json.Marshal(c); return sha(b) }
+
+// Check runs Layer A for one promotion of rule id.
+func (g *Governance) Check(rule string) Result {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if len(g.PublicKey) != ed25519.PublicKeySize || g.SnapshotPath == "" || g.SigPath == "" || g.StatePath == "" || g.Root == "" || g.RegistryPath == "" {
+		return Result{Err: "governance-misconfigured"}
+	}
+	sb, err := os.ReadFile(g.SnapshotPath)
+	if err != nil {
+		return Result{Err: "snapshot-unreadable"}
+	}
+	sig, err := os.ReadFile(g.SigPath)
+	if err != nil || len(sig) != ed25519.SignatureSize || !ed25519.Verify(g.PublicKey, sb, sig) {
+		return Result{Err: "snapshot-signature-invalid"}
+	}
+	var s Snapshot
+	if err := strictJSON(sb, &s); err != nil {
+		return Result{Err: "snapshot-malformed"}
+	}
+	if s.Context != SnapshotContext {
+		return Result{Err: "snapshot-wrong-context"}
+	}
+	digest := sha(sb)
+	if why := g.advance(s, digest); why != "" {
+		return Result{Err: why}
+	}
+	// protected manifest: every listed file must hash to the signed digest (verifier, anchor, cases, criteria, ...)
+	paths := make([]string, 0, len(s.Manifest))
+	for p := range s.Manifest {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	if len(paths) == 0 {
+		return Result{Err: "manifest-empty"}
+	}
+	for _, p := range paths {
+		if !filepath.IsLocal(p) {
+			return Result{Err: "manifest-path-not-local: " + p}
+		}
+		b, err := os.ReadFile(filepath.Join(g.Root, p))
+		if err != nil || sha(b) != s.Manifest[p] {
+			return Result{Err: "protected-file-changed: " + p}
+		}
+	}
+	// the registry the change could edit, against the signed one
+	hb, err := os.ReadFile(filepath.Join(g.Root, g.RegistryPath))
+	if err != nil {
+		return Result{Err: "registry-unreadable"}
+	}
+	var head Registry
+	if err := strictJSON(hb, &head); err != nil {
+		return Result{Err: "registry-malformed"}
+	}
+	if why := weakened(s.Registry, head); why != "" {
+		return Result{Err: why}
+	}
+	tree := os.DirFS(g.Root)
+	var obl []Obligation
+	for _, c := range s.Registry.Contracts {
+		for _, t := range c.Tests { // existence pre-filter only (Culvert's checks); running them is Layer B's job
+			if why := checkTest(tree, t); why != "" {
+				return Result{Err: "contract " + c.ID + ": " + why}
+			}
+		}
+		if c.Status != "enforced" || !applies(c.Applies, rule) {
+			continue
+		}
+		obl = append(obl, Obligation{Contract: c.ID, Evidence: append([]string(nil), c.Evidence...)})
+	}
+	if len(obl) == 0 {
+		return Result{Reject: "no-contract-governs-rule", Digest: digest, Version: s.Version} // impact cannot be computed
+	}
+	return Result{Obligations: obl, Digest: digest, Version: s.Version}
+}
+
+func applies(pats []string, rule string) bool {
+	for _, p := range pats {
+		if ok, _ := path.Match(p, rule); ok || p == "*" {
+			return true
+		}
+	}
+	return false
+}
+
+// weakened compares the working registry with the signed one. For Tier 0 and 1 any byte change of an entry, a removal
+// or an addition is a change the custodian has not signed, whatever amended records say (F1). Duplicate ids are an
+// error before any comparison (a weakened copy could shadow the base entry).
+func weakened(ref, head Registry) string {
+	idx := func(r Registry) (map[string]Contract, string) {
+		m := map[string]Contract{}
+		for _, c := range r.Contracts {
+			if _, dup := m[c.ID]; dup || c.ID == "" {
+				return nil, "registry-duplicate-or-empty-id: " + c.ID
+			}
+			m[c.ID] = c
+		}
+		return m, ""
+	}
+	rm, why := idx(ref)
+	if why != "" {
+		return why
+	}
+	hm, why := idx(head)
+	if why != "" {
+		return why
+	}
+	recorded := map[string]bool{}
+	for _, r := range head.Amended {
+		if strings.TrimSpace(r.Reason) != "" {
+			recorded[r.ID] = true
+		}
+	}
+	for id, rc := range rm {
+		hc, ok := hm[id]
+		switch {
+		case !ok:
+			return "contract-removed-unsigned: " + id
+		case canon(rc) == canon(hc):
+		case rc.Tier <= 1:
+			return "contract-changed-unsigned: " + id
+		case !recorded[id] || hc.Tier != rc.Tier:
+			return "contract-changed-unrecorded: " + id
+		}
+	}
+	for id, hc := range hm {
+		if _, ok := rm[id]; !ok && hc.Tier <= 1 {
+			return "contract-added-unsigned: " + id
+		}
+	}
+	return ""
+}
+
+// advance enforces the monotone version: lower is a rollback, equal with another digest is a fork, higher must name
+// the previous digest.
+func (g *Governance) advance(s Snapshot, digest string) string {
+	var lastV uint64
+	var lastD string
+	if b, err := os.ReadFile(g.StatePath); err == nil {
+		f := strings.Fields(string(b))
+		if len(f) != 2 {
+			return "governance-state-corrupt"
+		}
+		v, err := strconv.ParseUint(f[0], 10, 64)
+		if err != nil {
+			return "governance-state-corrupt"
+		}
+		lastV, lastD = v, f[1]
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "governance-state-unreadable"
+	}
+	switch {
+	case lastD == "":
+	case s.Version < lastV:
+		return "snapshot-rollback"
+	case s.Version == lastV && digest != lastD:
+		return "snapshot-fork"
+	case s.Version == lastV:
+		return ""
+	case s.Prev != lastD:
+		return "snapshot-chain-broken"
+	}
+	tmp := g.StatePath + ".tmp"
+	f, err := os.Create(tmp)
+	if err != nil {
+		return "governance-state-unwritable"
+	}
+	_, err = io.WriteString(f, fmt.Sprintf("%d %s\n", s.Version, digest))
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil || os.Rename(tmp, g.StatePath) != nil {
+		return "governance-state-unwritable"
+	}
+	return ""
+}

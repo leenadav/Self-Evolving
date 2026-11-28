@@ -1,0 +1,41 @@
+package gate
+
+import (
+	"errors"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp/fprim"
+	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
+)
+
+// ConstWitness derives, gate-side, a witness unit for a single-message const-only rule: a window holding every constant
+// at its offset (masked bits set from the value), zero elsewhere. It answers PR #63 Q1 for that rule class without
+// trusting a proposer-supplied witness; other rule classes return an error (no-witness), never a guess.
+func ConstWitness(ruleBytes []byte, id string) (rules.Unit, error) {
+	r, err := rules.DecodeRule(ruleBytes, id)
+	if err != nil {
+		return rules.Unit{}, err
+	}
+	if r.IsPair() || len(r.Checks) > 0 || len(r.Consts) == 0 {
+		return rules.Unit{}, errors.New("no gate-side witness for this rule class")
+	}
+	n := 0
+	for _, c := range r.Consts {
+		if c.Side != fprim.Dst || c.Offset < 0 {
+			return rules.Unit{}, errors.New("const on a source side")
+		}
+		if e := c.Offset + len(c.Value); e > n {
+			n = e
+		}
+	}
+	w := make([]byte, n)
+	for _, c := range r.Consts {
+		for i, v := range c.Value {
+			m := byte(0xFF)
+			if c.Mask != nil {
+				m = c.Mask[i]
+			}
+			w[c.Offset+i] = (w[c.Offset+i] &^ m) | (v & m)
+		}
+	}
+	return rules.Unit{ID: "witness/" + id, Windows: [][]byte{w}}, nil
+}
