@@ -141,3 +141,47 @@ of K** (it cannot be SUPPORTED), only reported as an instrument pilot; (ii) make
 of the planted-content claim, and keep the position slope as the accumulation measure; (iii) the pilot sizes R from K-ideal, not from K*.
 Items 1 to 5 and (i) to (iii) do not change the bar, alpha, kinds or arms; they make the result attributable. I do not pass rev 2 until they
 are in a rev 3 (hash-frozen before the draw).
+
+## H. Converter rev 3 (#108 at 9f6f4c4, script 68a6db4b...): the refusals work; the estimator has a bias
+
+I ran it against the real tagger v2 and the real harness `obs` path, on a 21-candidate run drawn from my cycle-2 space (20 failing
+candidates and one pass).
+- **Refusals: PASS.** The v2 tagger's exit 3 on a trailing-newline text reaches `obs.jsonl` as `tag_error`; `convert` raises "record has a
+  non-null tag_error (refused, never counted as outside the space)". Without that record, `convert` and `verify` pass
+  (`2 K2 + 4 K3 features, 0 K5 entries, 5 placebos, 0 records outside the space`), and the ledger counts 21 records with an exported feature.
+  Self-test ok. Source and target spaces are separate arguments.
+- **Estimator bias (new, measured).** The lift is `((a+1)/(|A|+2)) / ((n+1)/(|E|+2))` with `a` accepted and `n` evaluated hits. For a
+  feature never accepted (a = 0) it is above 1 whenever `n + 1 < (|E|+2)/(|A|+2)`. With one accepted candidate and 21 evaluated, any
+  feature seen up to 6 times without acceptance is **boosted**; with 100 evaluated, up to 33 times. In my run `kind=no-data`,
+  seen about once, got weight **3.83**, and `kind=list` (the accepted kind, seen about twice) got 3.07: the evidence against the unseen
+  kind was turned into a boost, so K's weights were mostly smoothing, not knowledge. The proposer fed this K bundle ranked the
+  accepted candidate **worse** than arm 0 (median rank 1,787 against 1,380 over 100 seeds). The effect is largest where K is
+  meant to work, a handful of accepted candidates against few evaluated, and the knockout toy hides it because it evaluates 50 per cycle.
+  **Required before the converter is frozen:** shrink toward the base rate, so that unseen and thinly seen features are neutral:
+  `w_f = ((a + c·b)/(n + c)) / b` with `b = |A|/|E|` and a fixed pseudo-count c (say 2), still clamped to [1/16, 16]. Then `n = 0` gives
+  exactly 1 and a feature seen often without acceptance goes below 1. (The theorist chooses c; the rule must not depend on any outcome.)
+
+## I. Knockout curriculum rev 3 (66b840a7...): conditional pass, five conditions
+
+Reproduced: kind-by-field at q = 0.9 gives a K-ideal ratio of **0.41** in my toy (theirs 0.42); kind alone at q = 0.9 gives 0.69. So the
+bar is reachable only with two planted dimensions; the gate on r_I and the f = (1 - B)/(1 - r_I) rule are sound. Routes 1 to 4 and
+items i to iii are answered. Remaining points:
+1. **Taxonomy v2: acceptable, and frozen** (`taxonomy/TAXONOMY_V2_FREEZE.md`, sha256 `620c15d9...a3aaf44dd`): v1 plus `kind=accept-arm`
+   (v1 lacked it) and the 12 `fam_kind` and 16 `fam_field` tags. v1 stays the cycle-2/3 file.
+2. **K5 is not inert inside the knockout, and it is harmful.** Every cycle of a run uses one space, so K5's texts match. A text that failed
+   for unit 1 is a *wrong answer for unit 1* and may be the *right answer for a later unit of the same cell*; K5 cuts its weight to 1/16.
+   That is negative transfer by construction and unfairly handicaps K against K-I. **Drop K5 from the knockout K bundle** (keep it in the
+   converter for the real cycles, where spaces differ and it is inert).
+3. **"K equals arm 0 on a family's first cycle, exactly" is false as written.** The global `kind=` and `field=` features stay in the bundle
+   (K2 and K3 prefixes), so their weights act on a first cycle. Either drop the global features from the knockout bundle (K3/K2 prefixes
+   `fam_kind=`/`fam_field=` only, a conversion option) or say "equal in distribution". With the section H bias those global weights are not
+   noise but a systematic push toward rarely evaluated values, so I prefer dropping them.
+4. **Runs still share one inventory.** Preferred cells are drawn per run, which fixes the preferred-map pseudo-replication, but the clauses
+   come from a finite inventory, so clause difficulty is common to all runs. Report the number of distinct clauses per cell and state the result as
+   conditional on the inventory (or require at least as many clauses per cell as R·m).
+5. **P′ (reciprocal weights).** It is a fair **negative-transfer probe** but an **easy win for K**: if K's weights are informative at all, the
+   reciprocal is informative in the opposite direction, so K beats P′ whenever K beats 0 (the pair is symmetric about uniform). It cannot
+   show attribution. Keep it as a robustness reading, **not a SUPPORTED condition**; the attribution contrast is K against P. For P, say how
+   the median of 5 is used per cycle (median of the 5 costs of that cycle), because the A2 statistic is built on it.
+Not blocking: the power tables are guesses until the pilot, as stated; the pilot's r_I is measured on first-in-family cycles (no A2 exist in
+a pilot), which is the right ideal. With 1 to 5 in a rev 4 (and section H applied), I will pass it.
