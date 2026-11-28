@@ -100,3 +100,14 @@ loop's own user could not read `report.json` and every run ended as `report-miss
 uid (only that uid can create files in it; the loop can read the report). New test `TestRunAsReportIsReadableByTheLoop` runs the mock as
 uid 65534 and makes the mock fail unless `out/` is 755 and the report is world-readable (it failed first, with 700). It needs root to switch
 uid, so it skips as non-root; the container runs the tests as root. Full package with `-tags l1testpin`: ok (65.6 s).
+
+## v6: no credential code in the product tree (SR-60)
+
+Found by the integration thread: `go test ./cmd/protodetect` failed `TestNoPrivilegeChangesAnywhereInTheProduct` because `contract_exec.go`
+held `os.Chown` and `SysProcAttr{Credential: ...}` (the `RunAs` field, which I added for W7 and then widened in the RunAs fix). The test is a
+security requirement and is not touched. `ExecChecker.RunAs` is removed. Replacement: the loop pre-creates `report.json` (0666) in an `out/` it owns
+(0755), so a verifier running under another uid can write the report and nothing else, and the loop reads it without any chown. The gate sets the
+credential itself through the new hook `PrepareCmd func(*exec.Cmd)`, supplied from code outside the product tree (the product contains no credential
+code). Anyone who used `RunAs` must move that line to their gate-side `PrepareCmd`. The test plays the gate with uid 65534
+(`TestPrepareCmdVerifierReportIsReadableByTheLoop`, which needs root and skips otherwise): the mock verifier fails unless `out/` is 755 and
+`report.json` is 666. Verified: `go test ./cmd/protodetect` ok (privilege guard passes), full l1 package with `-tags l1testpin` ok (76 s).
