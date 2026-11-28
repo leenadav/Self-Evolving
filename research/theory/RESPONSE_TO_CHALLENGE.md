@@ -75,7 +75,7 @@ about learning. I rebut nothing outright; two points are narrowed rather than co
 - The Phase A sentence "signatures are evaluated only after dispatch rejected every family" was a mis-reading of
   "rejected": dispatch *selects*, it does not try. The claim that survives is narrower.
 - **H-T-10′ (replaces H-T-10).**
-  (i) *Dispatched traffic.* For every observation where `Select` returns a family (TCP) or a validator accepts or
+  (i) *Dispatched traffic (outer phase only after round 2; inner shift/decrypted phases move to (ii), see MVE_PROPOSAL §4).* For every observation where `Select` returns a family (TCP) or a validator accepts or
   malformed-rejects (UDP), the **final verdict and all events** are identical with and without any signature set
   [by P-ORD; to be shown by differential replay, not by the existing parity run].
   (ii) *Residual.* The changes on observations that reach the unknown path are exactly this list:
@@ -121,6 +121,12 @@ about learning. I rebut nothing outright; two points are narrowed rather than co
 - *Rebut-in-part:* the criticism that the certificate "silently inflates bounds" is correct only if the position
   factor is ignored; it is a ≈ 11-bit correction, not a qualitative failure. But it is moot, see C-11.
 - Falsifier's E13 (exact probability on random buffers of length 24..2000 vs certificate) is adopted as a unit test.
+
+- **Erratum (round 2, falsifier MVE_REVIEW T-monotonicity; conceded).** "Match is monotone in the prefix" holds only for the
+  MONO class (non-negated pattern conditions without `$`, no negation, length conditions only `greater-than`).
+  `$` is allowed by the compiler (`pattern.go:448-449`) and `less-than`/`equal-to` on payload length and negation are
+  not monotone. For those, FP ≤ min(1, N_states·p) with N_states ≤ min(updates ≤ 4096, 2000). A rule with a non-negated
+  ≥ 7-byte literal keeps a uniform-null floor ≈ 2⁻³⁴ even with `$`. See MVE_PROPOSAL.md §6 (Lemma 3′).
 
 ### C-11: H-T-11 certificate informativeness  → **Concede**
 - Agreement of exact vs Monte Carlo checks code, not value, as stated. With §2/C-05 the uniform-null bound is

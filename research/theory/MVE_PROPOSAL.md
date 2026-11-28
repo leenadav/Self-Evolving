@@ -1,146 +1,228 @@
-# MINIMUM VIABLE EXPERIMENT: proposal for the Phase C decision (Sonnet 1)
+# MINIMUM VIABLE EXPERIMENT: proposal for the Phase C decision (Sonnet 1), revision 2
 
-Status: **proposal**, not a plan of record. Inputs: RESPONSE_TO_CHALLENGE.md (verified engine facts §1), the falsifier's
-THEORY_CHALLENGE.md, the engineer's FEASIBILITY_ASSESSMENT.md. All thresholds below are fixed **before** any run
-and may be changed only by a DECISION_LOG entry made before results are seen.
+Status: **proposal**, revised after the falsifier's `research/falsification/MVE_REVIEW.md` (items T1-T10, and the
+monotonicity objection to C-05). Revision 1 is in git history (`02a3dba`). All thresholds are fixed **before** any run
+and may be changed only by a DECISION_LOG entry made before results are seen. Stage 2 stays **blocked** until the
+PI/falsifier accept this revision.
+
+## 0. Revision log (what changed and why)
+
+| Review item | Disposition | Where |
+|---|---|---|
+| T1 inner phases (`SetSignatures` on shift/decrypted inner inspectors) | **Concede, verified** `inspector.go:344, 788, 1080`. (i) restated as outer-phase-only; inner effects moved to (ii); prior 0.95 → 0.7 | §4 |
+| T2 `End()` path / truncated `Wait` prefixes | **Accept**: truncation corpus added | §4 |
+| T3 negatives that cannot fail; n_neg ≠ flows | **Concede**: unknown-path negatives only, counted in independent units, bounds stated at that n | §5.2 |
+| T4 scope defined by what B1 extracts; selection leak | **Concede**: scope fixed from public specifications before sampling; nothing computed on test messages; learning value claimed only against the best baseline | §5.1, §5.4 |
+| T5 coverage depends on a falsifier-built T; G0 at small |T| | **Concede**: pre-registered real-protocol sample, \|T\| ≥ 30, gate on the exact upper limit | §3 |
+| T6 absence of a difference counted as equivalence | **Concede**: decisions by confidence limits; `inconclusive` is a result | §5.5 |
+| T7 ratio with zero empirical FP | **Concede**: H-T-11b replaced | §5.6 |
+| T8 3σ over 500 patterns fails ≈ 74 % of runs | **Concede**: exact cross-check + corrected global test | §5.6 |
+| T9 weak/missing baselines | **Accept**: human-written rule, memorization, oracle-cluster B1, full-form B2 | §5.3 |
+| T10 harness comparison | **Accept**: recorded before any run; final-status-only equality is non-evidence | §4 |
+| C-05 monotonicity (`$`, `less-than`, negation) | **Concede**: Lemma 3′ replaces the "one final evaluation" claim | §6 |
+| UDP path needs a code check | I read it (`datagram.go:289-291, 430-437`); engineer must re-verify independently | §4 |
 
 ## 1. What question the experiment answers
 
-> Within the part of the protocol space that the engine's signature landing format can actually reach and express,
-> does passive synthesis from unlabelled first messages produce rules that (a) meet an empirical false-positive
-> bound on independent negatives, (b) generalise to held-out sources, (c) leave dispatched traffic's verdicts
-> unchanged, and (d) beat simple baselines, **and how large is that part?**
+> Within the part of the protocol space that the engine's signature landing format can reach and express, can
+> passive synthesis from unlabelled first messages produce rules with a stated, honestly-bounded false-positive rate
+> on **unknown-path** traffic, that generalise to held-out sources, leave dispatched traffic unchanged, and beat the
+> best simple baseline, **and how large is that part?**
 
-It deliberately does **not** test: state machines, encrypted protocols, drift, open-set scoring, conformal
-prediction, commercial value, or anything needing an engine change.
+Not tested: state machines, encrypted protocols, drift, open-set scoring, conformal prediction, commercial value
+(except through the human-rule baseline, §5.3), anything needing an engine change.
 
 ## 2. Design principle
 
-Run the cheapest, most decisive measurements first and let their outcome gate the expensive ones.
-Three stages, each with a stop rule.
+Cheapest decisive measurements first; each stage has a stop rule; **an `inconclusive` outcome is reported as
+inconclusive and never rounded to a conclusion.**
 
 ```
-Stage 0  engine facts (no learning)      →  gate G0: is the landing slice big enough to matter?
-Stage 1  safety differential (no learning) →  gate G1: are residual-side effects acceptable?
-Stage 2  synthesis vs baselines (learning)  →  report; stop or continue by G2
+Stage 0  coverage of the landing format (no learning)  →  G0 (decided on an exact upper limit)
+Stage 1  safety differential (no learning)             →  G1
+Stage 2  synthesis vs baselines (learning)             →  BLOCKED until this revision is accepted
 ```
 
-## 3. Stage 0: coverage of the landing format  (H-T-06′, new H-COV)
+## 3. Stage 0: coverage of the landing format (H-COV)
 
-**H-COV.** Let T be a target set of protocols **not implemented by the engine** (chosen and held by the falsifier;
-public binary and text protocols, TCP and UDP). Define `reach(p)` = first message routes to `Unknown` via `Select`
-(TCP) or the unknown datagram path (UDP), and `expr(p)` = the protocol's first message has a ≥ 7-byte constant
-literal run common to its messages, or is separable by payload length alone. Coverage = |{p ∈ T : reach ∧ expr}| / |T|.
-- **Measured by:** feeding each target's first messages (from the falsifier's loopback test bed and private synthetic
-  protocols) through an *unmodified* engine build in a scratch harness, recording the dispatch outcome and computing
-  the longest common literal run across the target's own messages. No learning involved.
-- **Strata reported separately:** TCP direct-Unknown / TCP text-route / TCP ambiguous / TCP named-family / UDP
-  unknown-path; × (≥ 7-byte run present or not).
-- **Prior:** coverage ≥ 30 % of T: **0.3**. Text-first protocols (57 first bytes) contribute 0 by construction.
-- **Gate G0.** If coverage < 10 % of T, **stop the signature-landing line**: report that the landing format cannot
-  host a meaningful share of novel protocols, state which engine change (route text/malformed outcomes into
-  signatures, or shorter literal run for raw contexts) would be needed, and send that to the engine lane as a
-  proposal. That is a complete, publishable negative result. If coverage ≥ 10 %, continue.
+**Definitions.** `reach(p)`: the protocol's first message routes to `Unknown` via `Select` (TCP) or reaches the
+unknown datagram path (UDP: no candidate selected, or every candidate failed `unknown` and no hint). `expr_spec(p)`:
+the protocol's **public specification** defines a constant byte sequence of ≥ 7 contiguous bytes in the first message of
+at least one message type (or the protocol is separable by payload length alone). `expr_spec` is read off the spec
+by the falsifier; **no message is consulted**.
 
-Cost: small. Needs T and its traces; no synthesis code.
+**Sample (T5).** T is a random sample of **real** protocols from an externally defined frame (a public protocol list
+named in advance, minus the engine's families). The frame, the sampling rule and the random seed are committed as a
+hash **before** drawing. |T| ≥ 30. Protocols for which no server/client can be run on loopback are recorded as
+*unobtainable* and **reported**, not silently dropped; the obtainable fraction is stated, so the selection effect is
+visible. Coverage is **unweighted** unless a prevalence source is committed in advance.
+Synthetic protocols (the falsifier's private set) may test the *mechanism* (strata sanity) and are reported
+separately; they carry **no** gate.
 
-## 4. Stage 1: safety differential  (H-T-10′)
+**Measurement.** Feed each target's first messages through an unmodified engine build in a scratch harness; record
+the dispatch outcome. `reach` is measured; `expr_spec` is read from the spec; an *empirical* `expr` (longest common
+literal run) is computed **on training sources only** and reported next to `expr_spec`, with the number of distinct
+sessions sharing the run (session-constant trap).
 
-**H-T-10′.** (i) final verdict **and** the event stream of every dispatched observation are identical with and
-without any signature set; (ii) the residual-side differences are exactly: unknown buffering to `signature_bytes`,
-`BytesInspected`/intermediate events, `budget_exhausted` from the work limit, terminal `signature_match`.
-- **Corpus:** the frozen cases (7 474 compared in the engineer's baseline: 5 297 stream, 1 122 datagram, 1 055
-  session), the engineer's 1 828 clean positives, plus the falsifier's negative set.
-- **Sets:** S0 empty; S1 never-matching set wanting `unknown-tcp` and `unknown-udp`; S2 maximal admissible cost;
-  S3 any synthesized set from Stage 2 (run again once it exists).
-- **Compare:** per-event streams and metrics, and final status separately. Both counts reported.
-- **Pass:** (i) holds exactly (0 differences, hard). (ii) no difference outside the listed four kinds. Under S1,
-  differences in intermediate events/`BytesInspected` for unknown prefixes are *expected* (prior 0.85); a zero
-  per-event difference would refute my reading of the code and is reported as such.
-- **Also report** CPU/alloc cost of S1/S2 against the engineer's baseline bench numbers (2.6-20 µs/flow p50 on its
-  VM), as measured by the engineer, local-CPU only.
-- **Gate G1.** Any difference on dispatched traffic → defect to engine lane; stop Stage 2 until explained. Residual-
-  side changes are accepted if documented and bounded; if S2 produces `budget_exhausted` on ≥ 1 % of unknown flows
-  at the default config, require a cost cap in (C2) before any synthesized set is proposed.
+**Report.** Per-stratum counts (TCP direct-Unknown / text-route / ambiguous / named-family / UDP unknown path) ×
+(`expr_spec`), each with an exact Clopper-Pearson interval.
 
-Cost: low; reuses the replay machinery. Unusually valuable: it fixes the meaning of "no regression".
+**Gate G0 (decided on the interval, not the point estimate).**
+- *Stop* the signature-landing line if the **upper 95 % limit** of coverage = |reach ∧ expr_spec|/|T| is < 10 %.
+  (With |T| = 30: 0 hits gives upper limit 9.5 % → stop; 1 hit gives 15.7 % → not stop.)
+- *Proceed* if the point estimate ≥ 10 % and |T| ≥ 30.
+- Otherwise *inconclusive*: enlarge T once (to ≤ 60, same frame, same pre-committed rule) and re-evaluate; if still
+  inconclusive, the decision goes to Lee with the interval stated.
+**Priors (accepting the falsifier's lower numbers):** coverage ≥ 30 %: **0.2**; coverage upper limit < 10 % (stop): **0.3**.
 
-## 5. Stage 2: synthesis versus baselines  (H-T-06′, H-T-02′, H-T-11′/b, H-T-09′ optional)
+## 4. Stage 1: safety differential (H-T-10′, revised)
 
-Runs **only** inside the stratum `S_A` found in Stage 0 (reachable ∩ expressible), only for protocols the falsifier
-supplies, and never sees held-out data.
+**H-T-10′.**
+(i) **Outer-phase equivalence.** For every flow whose outer protocol dispatches and that contains **no shift,
+STARTTLS-style, CONNECT-tunnel or decrypted inner phase**, the final verdict **and** the complete event stream are
+identical with and without any signature set.
+(ii) **Enumerated effects.** The *only* differences, anywhere, are: (a) unknown-path buffering to `signature_bytes`
+instead of finishing at 0/512 bytes; `BytesInspected`/intermediate events; (b) `budget_exhausted` from the signature
+work limit; (c) terminal `signature_match` (first match wins); (d) **inner-phase effects**: `beginShift`, `OpenShift`
+and `FeedDecrypted` create inner inspectors with `SetSignatures` (`inspector.go:344, 788, 1080`), so an inner payload
+dispatching to `Unknown` is buffered and may match, and a match is merged into the outer observation (`mergeInner`),
+changing `application`/`reason` of a flow whose outer protocol dispatched; (e) the `End()` path: a flow that ends
+while `Select` still returns `Wait` with a held prefix consults signatures (`inspector.go:905-910`).
+**Priors:** (i) holds as restated: **0.7** (falsifier's number; I lowered from 0.95). Under a never-matching set,
+(ii)(a) differences occur on unknown prefixes at default config: 0.9.
 
-**Task.** Input: an unlabelled pool of first messages from one target protocol plus distractors (known-family
-messages, random bytes). Output: a signature document in the engine's DSL (or "no proposal").
+**Corpus (additions per T1, T2).** The frozen cases (7 474 in the engineer's baseline: 5 297 stream, 1 122 datagram,
+1 055 session) plus the engineer's 1 828 clean positives, **plus**: (1) shifted/CONNECT/STARTTLS/decrypted cases whose
+inner payload dispatches to `Unknown`; (2) every `Wait`-capable family truncated at every prefix length 1..23 (the
+frozen cases may contain none; count them); (3) the falsifier's unknown-path negatives.
 
-**Systems compared (all emit the same DSL, all evaluated by the same harness):**
+**Sets.** S0 empty; S1 never-matching, wants `unknown-tcp` and `unknown-udp`; S2 maximal-cost admissible; S3 any
+synthesized set (re-run once it exists); S4 **non-monotone rules**: `$`-anchored patterns (allowed by the compiler,
+`pattern.go:448-449`), `less-than` and `equal-to` on payload length, negated conditions with ≥ 1 non-negated condition.
 
+**Harness record (T10), written before any run.** Exactly what the Go parity/replay harness compares with a set
+installed (per-event stream, metrics incl. `BytesInspected`, final status). **If it compares final status only,
+"0 differences" is non-evidence** and the experiment must add its own per-event comparison; both counts are reported
+separately.
+
+**Gate G1.** Any difference on outer-phase dispatched flows (i) → defect to the engine lane; Stage 2 waits. Inner-
+phase effects and (ii)(a)-(c),(e) are accepted if documented and bounded; if S2 produces `budget_exhausted` on ≥ 1 %
+of unknown flows at default config, a cost cap in (C2) is required before any synthesized set is proposed. CPU/alloc
+numbers come from the engineer against the baseline bench (local-CPU only).
+
+## 5. Stage 2: synthesis versus baselines (blocked pending acceptance)
+
+### 5.1 Scope (T4): fixed from specifications, never from test messages
+Two strata, both assigned **by the falsifier from public specifications, hashed before data is collected**:
+- **S_A (single-run):** reachable, and one ≥ 7-byte constant run is common to every first-message type. B1 is
+  expected to succeed here, by construction. Results in S_A are a **deployability** statement about *every* system
+  and give **no credit to learning**.
+- **S_B (multi-type / non-global-run):** reachable, ≥ 2 first-message types and no single run shared by all, but each
+  type has a ≥ 7-byte run (expressible as a rule *set*, one rule per type), plus **session-constant traps**
+  (long runs constant within a session, different across sessions). B1-global is expected to fail here; **this is
+  where learning could add value** and where H-B1 is decided.
+Nothing is computed on held-out messages to assign a protocol to a stratum. An empirical `expr` computed on training
+sources is reported but never used to select protocols.
+
+### 5.2 Negatives (T3): unknown-path only, independent units
+- Only traffic that **reaches the unknown path** can false-positive. Known-family dispatched traffic is excluded
+  from FP counting (it cannot fail by construction; it belongs to Stage 1).
+- Classes: **N1** first messages of *other* novel protocols (leave-one-protocol-out cross negatives); **N2** near-miss
+  structured traffic (mutated or truncated known-family messages that dispatch to `Unknown`); **N3** high-entropy
+  prefixes (random bytes, ciphertext behind an envelope that dispatches `Unknown`); **N4** scanner/garbage prefixes.
+- **Unit = independent source/cluster**, not flow (A-03). Report n_units per class and pooled.
+- **Bound at that n** (one-sided Clopper-Pearson, 0 failures, δ = 0.05): n = 50 → 5.8 %, 100 → 2.9 %, 300 → 0.99 %,
+  1 000 → 0.30 %, 3 000 → 0.10 %. The FP claim is whatever the bound at the achieved n_units supports; nothing stronger.
+  **A "supported" verdict on H-T-06′ requires n_units ≥ 300 unknown-path negatives (bound ≤ 1 %); below that the
+  verdict is `inconclusive`**, with the bound stated. Selection and confirmation use disjoint units (A-15).
+
+### 5.3 Systems compared (T9)
 | ID | System | Note |
 |---|---|---|
-| B0 | do nothing | recall 0, FP 0 by definition |
-| B1 | longest common substring ≥ 7 bytes, anchored and unanchored variants | Autograph-style |
-| B2 | Hamsa-style noise-tolerant token conjunction | fair baseline for poisoning (C-09) |
-| B5 | template class, model chosen by cross-validation / BIC | same class as MDL, no MDL |
-| M  | template class, model chosen by two-part MDL with escape code (MATH §3) | the hypothesis |
-| B6 | LLM-proposed rule from the same samples | optional, reproducibility caveats |
+| B0 | do nothing | |
+| B1g | longest common substring ≥ 7 bytes, anchored/unanchored, global | Autograph-style |
+| B1o | B1 applied **per oracle cluster** (true message types given) | upper bound for the B1 family; fair in S_B |
+| B2 | Hamsa-style noise-tolerant token conjunction **including regex tail and alternation forms the DSL allows** | |
+| B5 | template class, model by cross-validation/BIC | |
+| M | template class, two-part MDL with escape code | the hypothesis |
+| BM | **memorization**: one `equal-to`/literal rule per distinct training prefix, within the DSL caps | leakage detector |
+| BH | **human-written rule**: a person given the same samples and a fixed time limit writes the rule | answers the commercial question; **if no human is available it is reported "not run" and the commercial question stays open; never substituted** |
+| B6 | LLM-proposed rule, same samples | optional; reproducibility caveats |
 
-**Splits.** Leave-one-implementation-out and leave-one-session-out (A-03). Report n_eff (distinct sources) and
-n_distinct messages with every number. Never random message splits (engineer: mutation-seeded fixtures leak).
+**Leakage rule.** If BM's held-out recall is ≥ 50 % of M's on held-out sources, the split is flagged leaky and is
+re-done by implementation; no result from a flagged split is reported as evidence.
 
-**Primary metrics, per system, per protocol, per split:**
-1. held-out recall (by source);
-2. false positives on the negative set (count, n_neg independent units) with the one-sided Clopper-Pearson upper
-   bound at δ = 0.05, and the selection/confirmation split (A-15);
-3. DSL-expressible fraction of the learned model (model-recall vs DSL-recall);
-4. rule size: RE2 instruction estimate and `signatures` work per byte (`WorkPerByte`);
-5. training samples to reach 90 % held-out recall (n90);
-6. Stage-1 differential (G1) on the final set.
+### 5.4 Splits and metrics
+Leave-one-implementation-out and leave-one-session-out; never random message splits. With every number: n_eff
+(distinct sources), n_distinct messages. Metrics per system, protocol, split: held-out recall (by source);
+unknown-path FP count and CP upper bound on independent units (§5.2); DSL-expressible fraction; rule size (RE2
+instruction estimate, `WorkPerByte`); training samples to 90 % held-out recall; Stage-1 differential on the final set.
 
-**Hypotheses and pre-registered thresholds.**
+### 5.5 Decisions by confidence limits (T6); `inconclusive` is a result
+Unit of analysis: (protocol, held-out source); paired differences with a cluster bootstrap over protocols.
+- **Deployability (H-T-06′).** Supported iff, **for the system tested**, held-out recall ≥ 90 % (lower 95 % limit
+  ≥ 80 %), FP bound ≤ 1 % at n_units ≥ 300, rule ≤ 2 000 RE2 instructions, for ≥ 70 % of S_A ∪ S_B protocols. Refuted if
+  < 40 % qualify. Otherwise inconclusive. **Stated for each system separately**; the supported statement for M in S_A
+  is "M ≥ B1", never "M works".
+- **Learning value (H-B1).** Δ = M − max(B1g, B1o, B2, B5, BH where run). *Learning value shown* iff the **lower** 95 %
+  limit of Δ ≥ 0 and point Δ ≥ 5 pp, robust across ≥ 2 codes, in S_B. *No learning value shown* iff the **upper**
+  95 % limit of Δ < 5 pp. **Anything else is inconclusive** and the decision rule records "inconclusive", not "MDL adds
+  nothing". Units needed for the upper limit to fall below 5 pp when the true Δ = 0, with σ_d = 0.1: n ≈
+  (1.645·0.1/0.05)² ≈ 11 independent units; for ±2 pp equivalence (TOST, power 0.8): ≈ 214 units (compute σ_d from a pilot).
+- **Equivalence (H-T-02′).** TOST at ±2 pp, α = 0.05, power ≥ 0.8; below the required units: report the difference and
+  CI, **no equivalence claim**.
+**Decision rule after Stage 2 (Phase D, PI/Lee).** Only a *decided* outcome moves the project: learning value shown;
+no learning value shown (then the next question is a richer landing format, an engine-lane decision); or "need ≥ N
+more independent units", with N computed. **Prior that learning value is shown: 0.1** (the falsifier's number; mine
+was "expected no").
 
-| H | Statement | Pass (hypothesis supported) | Refute | Prior |
-|---|---|---|---|---|
-| H-T-06′ | In `S_A`, M yields ≥ 90 % held-out recall with empirical FP upper bound ≤ the level the negatives support (≤ 10⁻³ at n_neg ≥ 3 000) and rule ≤ 2 000 RE2 instructions, for ≥ 70 % of `S_A` protocols | ≥ 70 % of protocols meet all three | < 40 % meet them | 0.6 |
-| H-T-02′ | M and B5 are equivalent within ±2 pp held-out recall at matched empirical FP (TOST α = 0.05, power ≥ 0.8) | both one-sided tests reject, power met | M better by ≥ 5 pp with CI excluding 0 across ≥ 2 codes | 0.35 testable & equivalent |
-| H-B1 | M is not better than B1 or B2 by ≥ 5 pp in `S_A` | difference < 5 pp | ≥ 5 pp with CI excluding 0 | 0.6 (the DSL ≈ the Autograph/Polygraph space) |
-| H-T-11′ | Exact uniform-null acceptance probability equals Monte Carlo for ≥ 500 random patterns, unanchored, n ∈ [24, 2000] | all within 3σ | any beyond 3σ | 0.85 |
-| H-T-11b | The certified uniform-null FP is uninformative: ratio to empirical FP on structured negatives ≥ 10³ for ≥ 80 % of rules | as stated | ratio ≤ 10 for ≥ 50 % | 0.85 |
-| H-T-09′ (optional) | With poison fractions 0.5/2/10 % (random) M with escape ≥ B2 − 2 pp; consistent mimicry from ≥ n_min apparent sources is accepted by **all** systems | as stated | any system rejects consistent poison | 0.8 / 0.9 |
+### 5.6 Certificate checks (T7, T8), repaired
+- **H-T-11′ (code check).** (a) *Exact* agreement, 0 mismatches, between the DP and a second, independent exact
+  computation (brute-force enumeration over a small alphabet/length grid, and the autocorrelation/KMP-DP formula for
+  literal occurrence in n random bytes), relative tolerance 10⁻¹². (b) For relaxed test patterns where
+  p ∈ [10⁻⁴, 10⁻¹] (the compiler's 7-byte rule bypassed; the real patterns have p ≤ 2⁻³⁰ and Monte Carlo cannot reach
+  them), a **global** χ² test over the m sampled patterns (Σz² ~ χ²_m) at α = 0.01, plus Bonferroni |z| < 4.
+  Prior 0.85. (Per-pattern "3σ for all 500" would fail by chance ~74 % of runs.)
+- **H-T-11b′ (informativeness, replaces the ratio).** Among rules whose certified uniform-null FP ≤ 10⁻⁹, count those
+  with **≥ 1 empirical false positive** on unknown-path negatives (N2 especially). Hypothesis: ≥ 10 % of B1g rules do
+  (e.g. 7-byte zero/padding runs that are common in structured binary data, absent under the uniform null).
+  Prior **0.6**. The comparison to an empirical *upper limit* is reported per rule but is not a pass/fail ratio.
 
-**Power rule (H-T-02′).** n ≈ (z_{0.95}+z_{0.9})²·σ_d²/δ², δ = 0.02. For σ_d = 0.1 that is ≈ 214 independent
-held-out units; compute from a pilot. If n_eff is lower, report the difference and CI and **make no equivalence claim**.
+## 6. Lemma 3′ (replaces "one final evaluation", per C-05 and T-monotonicity)
+Let a rule be a conjunction with ≥ 1 non-negated `pattern-match` on the raw payload. The engine re-evaluates it on the
+growing TCP buffer after each update, terminating at the first match.
+- **MONO class:** every non-negated condition is a `pattern-match` **without `$`** or an integer condition of the
+  form `greater-than`, and no condition is negated. Truth is monotone in the prefix, so the flow-level uniform-null FP
+  equals one evaluation on the final buffer.
+- **Non-MONO** (any `$`, `less-than`, `equal-to` on length, or negation): a prefix can match and terminate the flow
+  before later bytes would have falsified it. The multiplicity is the number of **distinct buffer states**
+  ≤ min(#nonempty updates ≤ `MaxUpdates` = 4096, `signature_bytes` = 2000), so FP ≤ min(1, N_states · p_eval).
+- **Uniform-null floor still holds** for any conjunction containing a non-negated pattern with a ≥ 7-byte literal run:
+  a match implies that literal occurs in some prefix, so FP ≤ 2000 · 2000 · 2⁻⁵⁶ ≈ 2⁻³⁴ even for `$`-anchored forms.
+  The loss is the *constant*, not the order of magnitude. Rules whose only non-negated condition is a length condition
+  have no literal floor and fall outside the claim.
+- **UDP:** one evaluation per datagram; flows with k inspected datagrams see 1 − (1−p)^k (repository measurement).
+This only matters for the uniform-null part (H-T-05); it does not change that the empirical negative set binds.
 
-**Decision rule after Stage 2 (for Phase D, PI/Lee).**
-- *Learning adds value in this DSL* only if M beats **both** B1/B2 and B5 by ≥ 5 pp with CI excluding 0, robust across ≥ 2 codes.
-- If H-B1 and H-T-02′ both hold (expected), the honest conclusion is: **the signature DSL reduces synthesis to
-  known signature generation; MDL/templates add nothing measurable here.** Then the question moves to a
-  richer landing format (engine-lane decision), not to more learning research.
-- If H-COV < 10 % (G0), none of Stage 2 runs.
+## 7. What the experiment cannot show (before running)
+- Anything about protocols outside the reachable ∩ expressible region, encrypted payloads, multi-message state.
+- A false-positive bound better than ln(1/δ)/n_units (§5.2). The loopback test bed may supply few units; then claims
+  are `inconclusive` rather than weakened.
+- Transfer to real traffic: sources are loopback implementations.
+- Human-rule value if no human runs BH.
+- Production latency/throughput (local CPU only).
 
-## 6. What the experiment cannot show (state before running)
+## 8. Roles (lane independence kept)
+- **Falsifier:** the real-protocol frame/hash, spec-derived strata, negatives (units), held-out manifest hash;
+  does not modify engineer code or criteria; sees results after the engineer freezes them.
+- **Engineer:** Stage 0 harness, Stage 1 differential (per-event and final reported separately), Stage 2 synthesizer
+  and B0-BM baselines in a scratch workspace; never edits `leenadav/protocol-detector`; independently re-verifies
+  the UDP path and the three inner-phase `SetSignatures` sites.
+- **Theorist:** pre-registration (this file), analysis formulas, review against priors. No implementation.
+- **PI/Lee decisions:** (1) loopback test bed as the independent corpus; (2) landing format = signature JSON only
+  vs an engine-lane extension; (3) whether a G0 stop is an acceptable end; (4) whether a human is available for BH.
 
-- Anything about protocols outside `S_A` (text-routed, short-magic binary), encrypted payloads, multi-message state.
-- Certified FP better than ≈ ln(1/δ)/n_neg. With n_neg = 3 000: ≈ 10⁻³; 10⁻⁴ needs ≈ 3·10⁴ independent negatives which
-  loopback cannot supply (C-14); this is reported as *untested*.
-- Transfer to real traffic: sources are loopback implementations; n_eff is bounded by implementation count.
-- Production latency/throughput; the engine bench numbers are local CPU only (AGENTS.md).
-
-## 7. Roles (keeps the lanes independent)
-
-- **Falsifier (Sonnet 2):** owns T, the traces, the negative set and the held-out manifest hash; does not modify
-  engineer code or criteria; receives results only after the engineer freezes them.
-- **Engineer (Sonnet 3):** Stage 0 harness (reach/expr), Stage 1 differential, Stage 2 synthesizer and baselines
-  B0-B5, in a scratch workspace; never edits `leenadav/protocol-detector`; reports per-stratum numbers.
-- **Theorist (me):** pre-registration (this file), analysis plan (TOST/Clopper-Pearson formulas), review of results
-  against priors, error analysis. No implementation.
-- **PI/Lee decisions needed:** (1) approval of the loopback test bed as the "independent corpus" (engineer's open
-  question 1); (2) landing format = signature JSON only (this proposal) vs a richer engine-lane change; (3) whether a
-  negative result at G0 is an acceptable stopping point.
-
-## 8. Order and rough size
-
-1. Stage 0 (days not weeks): needs T and traces first, so it is bottlenecked by the falsifier's test bed.
-2. Stage 1 (short): can start now with fixtures and synthetic sets (S0-S2), independent of T.
-3. Stage 2 (largest): only after G0/G1.
-
-**Recommendation:** approve Stages 0 and 1 now; decide on Stage 2 from their results.
+## 9. Order and recommendation
+Stage 1 can start now (fixtures + synthetic sets, no T needed). Stage 0 is bottlenecked by the pre-registered
+real-protocol sample. Stage 2 waits for both gates and for acceptance of this revision.
+**Recommendation:** run Stages 0 and 1 as revised; decide Stage 2 from their results.
