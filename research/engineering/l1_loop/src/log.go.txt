@@ -48,13 +48,16 @@ type Event struct {
 	UnitKey  uint64
 	Outcome  byte
 	Reason   string
-	Version  string // rule-set version hash after the event (decisions only)
+	Version  string  // rule-set version hash after the event (decisions only)
+	K, M     int     // promotions: e-BH rejection count k and family size m
+	Thresh   float64 // promotions: the e-BH threshold m/(alpha k) the e-value met
+	Label    string  // promotions: the fixed label, FDR set-level not per-rule
 	Prev     string
 	Hash     string
 }
 
 func (e *Event) seal() {
-	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version)))
+	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s|%d|%d|%.17g|%s", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version, e.K, e.M, e.Thresh, e.Label)))
 	e.Hash = hex.EncodeToString(s[:])
 }
 
@@ -95,9 +98,15 @@ func compareDecisions(a, b []Event) error {
 		return fmt.Errorf("replay: %d decisions logged, %d recomputed", len(x), len(y))
 	}
 	for i := range x {
-		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version {
+		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version || x[i].K != y[i].K || x[i].M != y[i].M || x[i].Thresh != y[i].Thresh || x[i].Label != y[i].Label {
 			return fmt.Errorf("replay: decision %d differs (%s %s)", i, x[i].Kind, x[i].Rule)
 		}
 	}
 	return nil
+}
+
+// FDRLabel is the fixed statement that must accompany every promotion and every tier readout: e-BH controls the
+// false discovery rate of the set of promoted rules, it is not a per-rule false-positive guarantee.
+func FDRLabel(alpha float64) string {
+	return fmt.Sprintf("FDR\u2264%.1f set-level, not per-rule", alpha)
 }

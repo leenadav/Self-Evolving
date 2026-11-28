@@ -1,7 +1,7 @@
 # L1 loop skeleton (Sonnet 3, Engineer)
 
 Implements the engineering part of `LOOP_L1_SPEC.md` (theorist, commit 1471426) in the isolated clone, additive only:
-clone commit `dc00f76` on branch `l1-loop` (cut from `cgate-v2` @ cd59946), new package `go/internal/exp/l1`, no engine file touched.
+clone commits `dc00f76`, `6ef5acc`, and the monitor-floor commit (see `git log` in the patch) on branch `l1-loop` (cut from `cgate-v2` @ cd59946), new package `go/internal/exp/l1`, no engine file touched.
 Sources are `src/*.txt` (copy, strip `.txt`), the format-patch is `l1_loop.patch.txt`, hashes are in `L1_FREEZE.sha256`.
 Built with `GOTOOLCHAIN=go1.27.4 GOPROXY=off GOFLAGS=-mod=vendor`.
 
@@ -9,7 +9,7 @@ Built with `GOTOOLCHAIN=go1.27.4 GOPROXY=off GOFLAGS=-mod=vendor`.
 |---|---|---|
 | e-process | `eprocess.go` | LR e-process per rule and tier eps (P1 5e-2, P2 1e-2, P3 1e-3), alternative eps/10; exact `T0`; e-BH with family size m |
 | Shadow evaluator | `loop.go` `Observe`, `adapter.go` | candidates get a private window copy, panic/work/time caps; authoritative output and window are digested before and after: a change halts, rolls back, takes no evidence (K-L3) |
-| Promotion, demotion | `loop.go` | e-BH over rules in the tier, family size = rules that ever entered the tier; monitor (eps_d = 2 eps, alt 3 eps_d, demote at 20, to P0 at 400), re-entry (fresh E, permanent hit count, needs 2 t0 fresh units), retire after 2 demotions |
+| Promotion, demotion | `loop.go` | e-BH over rules in the tier, family size = rules that ever entered the tier; monitor (eps_d = 2 eps, alt 3 eps_d; CUSUM floor M = max(1,M)*LR, D-033 / spec 12.1: demote one tier at h1 = 1e3, to P0 at h2 = 1e5; the promotion e-process is never floored), re-entry (fresh E, permanent hit count, needs 2 t0 fresh units), retire after 2 demotions |
 | Versions, rollback | `registry.go` | immutable versions chained by hash, lock-free `Current`, rollback is a new version equal to the previous content with the rule at P0 |
 | Log, replay | `log.go`, `Replay` | hash-chained, every state-changing observation logged; `Replay` recomputes all decisions from the log and fails on tamper |
 | Limits | `Config` | MaxRules, MaxSeenPerRule, MaxLogEvents, MaxVersions, MaxMemory (estimate), WorkPerEval, MaxTotalWork, MaxEvalTime (injected clock) |
@@ -22,6 +22,10 @@ atomic rollback under concurrent readers; each limit.
 
 Decisions I took where the spec is silent (the falsifier may change them): unlabelled silent units are not evidence; unlabelled fires are hits;
 units that do not reach a rule's offset are not units for it; hits beyond the dedup cap still count, non-hits do not; the e-BH family size is
-monotone (rules that ever entered the tier); the demotion monitor is the spec as written (no CUSUM floor, `MonitorFloor` off): E' can bank credit
-while the rule is clean, which delays detection of a later drift. Not done: the contract-check (track 3) is a hook (`ContractViolation`), not wired.
+monotone (rules that ever entered the tier); a rule re-entering after demotion is a new e-BH pool member (m grows), but the 2^-k budget split of spec 12.2(a) is NOT implemented. Not done: the contract-check (track 3) is a hook (`ContractViolation`), not wired.
 Dev tests only; no S6 or held-out data was touched, no acceptance claim.
+
+## Revision v2 (falsifier review and D-033)
+- Promote events carry `K` (rejections), `M` (family size), `Thresh` = m/(alpha k) and `Label` = "FDR\u22640.1 set-level, not per-rule"; they are in the hash chain and in replay. `Loop.Readout(id)` and `RuleInfo.Label` carry the label for every tier above P0 (test `TestPromotionCarriesEBHFieldsAndLabel`).
+- `MonitorFloor` is on by default, h1 = 1e3, h2 = 1e5 (test `TestMonitorFloorOption`: alarm within 7 units of all-hit drift regardless of the clean history).
+- Tests: 20 s full, `-race -short` 26 s, both ok.

@@ -30,9 +30,9 @@ type Unit struct {
 type Config struct {
 	Alpha          float64 // e-BH FDR level, 0.1
 	Eps            [numTiers]float64
-	MonitorDemote  float64 // demote one tier at E' >= 20
-	MonitorToP0    float64 // demote to P0 at E' >= 400
-	MonitorFloor   bool    // false = spec as written; true = CUSUM floor E' = max(1, E')*factor (not preregistered)
+	MonitorDemote  float64 // demote one tier at M >= h1 (spec 12.1: 1e3)
+	MonitorToP0    float64 // demote to P0 at M >= h2 (spec 12.1: 1e5)
+	MonitorFloor   bool    // CUSUM form M = max(1, M) * LR (spec 12.1, D-033); the promotion e-process is never floored
 	MaxRules       int
 	MaxSeenPerRule int   // per-rule dedup memory (unit keys); beyond it non-hits are ignored and hits still count
 	MaxLogEvents   int   // log capacity; a decision that cannot be logged halts the loop
@@ -46,7 +46,7 @@ type Config struct {
 
 // DefaultConfig returns the spec values with moderate limits.
 func DefaultConfig() Config {
-	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 20, MonitorToP0: 400,
+	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 1e3, MonitorToP0: 1e5, MonitorFloor: true,
 		MaxRules: 1024, MaxSeenPerRule: 1 << 16, MaxLogEvents: 1 << 20, MaxVersions: 1 << 16, MaxMemory: 256 << 20,
 		WorkPerEval: 1 << 16, MaxTotalWork: 1 << 40, MaxEvalTime: 50 * time.Millisecond, Now: time.Now}
 }
@@ -331,6 +331,7 @@ func (l *Loop) checkDemotion(r *ruleState) {
 	l.append(Event{Kind: EvDemote, Rule: r.id, RuleHash: r.hash, From: from, To: to, LogE: r.mon.LogE, Units: r.mon.Units, Hits: r.mon.Hits, Reason: "monitor", Version: l.reg.Current().Hash})
 	r.tier = to
 	r.demoted++
+	l.entered[to]++ // a re-entering rule is a new pool member of that tier (spec 12.2 a): the e-BH family grows
 	// re-entry: evidence restarts at E = 1, old hits stay in r.perm, and the next promotion needs at least twice
 	// the original t0 of the tier being re-attempted
 	r.minFresh = 2 * T0(l.cfg.Eps[to+1], l.cfg.Alpha/math.Max(1, float64(l.entered[to])))
@@ -371,7 +372,8 @@ func (l *Loop) checkPromotion(r *ruleState) {
 	if m < len(pool) {
 		m = len(pool)
 	}
-	for _, i := range EBH(es, m, l.cfg.Alpha) {
+	rej := EBH(es, m, l.cfg.Alpha)
+	for _, i := range rej {
 		if pool[i] != r {
 			continue
 		}
@@ -379,7 +381,8 @@ func (l *Loop) checkPromotion(r *ruleState) {
 			l.halt("version-cap")
 			return
 		}
-		l.append(Event{Kind: EvPromote, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, LogE: r.up[next].LogE, Units: r.up[next].Units, Hits: r.up[next].Hits, Version: l.reg.Current().Hash})
+		l.append(Event{Kind: EvPromote, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, LogE: r.up[next].LogE, Units: r.up[next].Units, Hits: r.up[next].Hits, Version: l.reg.Current().Hash,
+			K: len(rej), M: m, Thresh: float64(m) / (l.cfg.Alpha * float64(len(rej))), Label: FDRLabel(l.cfg.Alpha)})
 		r.tier = next
 		r.minFresh = 0
 		r.mon = NewMonitor(l.cfg.Eps[next])
@@ -432,6 +435,7 @@ type RuleInfo struct {
 	Demotions         int
 	Retired, Disabled bool
 	SeenFull          bool
+	Label             string // FDR set-level label; shown with every tier above P0
 }
 
 func (l *Loop) Rule(id string) (RuleInfo, bool) {
@@ -439,7 +443,7 @@ func (l *Loop) Rule(id string) (RuleInfo, bool) {
 	if r == nil {
 		return RuleInfo{}, false
 	}
-	ri := RuleInfo{ID: id, Tier: r.tier, Units: r.up[P1].Units, Hits: r.up[P1].Hits, Perm: r.perm, TP: r.tp, Miss: r.miss, Demotions: r.demoted, Retired: r.retired, Disabled: r.disabled, SeenFull: r.seenFull}
+	ri := RuleInfo{Label: FDRLabel(l.cfg.Alpha), ID: id, Tier: r.tier, Units: r.up[P1].Units, Hits: r.up[P1].Hits, Perm: r.perm, TP: r.tp, Miss: r.miss, Demotions: r.demoted, Retired: r.retired, Disabled: r.disabled, SeenFull: r.seenFull}
 	for k := P1; k < numTiers; k++ {
 		ri.LogE[k] = r.up[k].LogE
 	}
@@ -489,4 +493,17 @@ func Replay(cfg Config, cands []Candidate, evs []Event) error {
 		}
 	}
 	return compareDecisions(evs, l.log)
+}
+
+// Readout is the text shown for a rule's tier. Every tier above P0 carries the FDR label: the tier comes from e-BH
+// over a set of rules, so it is a set-level claim, not a per-rule false-positive guarantee.
+func (l *Loop) Readout(id string) string {
+	r := l.rules[id]
+	if r == nil {
+		return "unknown"
+	}
+	if r.tier == P0 {
+		return "P0 (shadow, no claim)"
+	}
+	return r.tier.String() + " (" + FDRLabel(l.cfg.Alpha) + ")"
 }
