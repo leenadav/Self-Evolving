@@ -1,0 +1,119 @@
+// fladder is the stand-alone evaluator of the Variant F primitives for the falsifier's ladders (differential test and
+// placebo or true-placement ladder). It reads one JSON object per line on stdin and writes one JSON object per line.
+//
+// check line:  {"alg":"crc16","params":{"poly":"0x3d65","init":"0","xorout":"0xffff","refin":true,"refout":true},
+//
+//	"cover":"<hex>","field":"<hex>","endian":"be|le"}                       -> {"match_bits":m}
+//
+// echo line:   {"mode":"echo","req":"<hex>","resp":"<hex>","req_at":{"offset":40,"width":8},"resp_at":{"offset":24,"width":8}}
+//
+//	(or "req_header":"Call-ID","resp_header":"Call-ID")                    -> {"match_bits":m,"eligible":true}
+//
+// match_bits is the number of leading bits that agree. It reads nothing but stdin and holds no data of its own.
+package main
+
+import (
+	"bufio"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strconv"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp/fprim"
+)
+
+type num string
+
+func (n *num) UnmarshalJSON(b []byte) error {
+	var s string
+	if json.Unmarshal(b, &s) == nil {
+		*n = num(s)
+		return nil
+	}
+	*n = num(string(b))
+	return nil
+}
+func (n num) u() uint32 {
+	if n == "" {
+		return 0
+	}
+	v, _ := strconv.ParseUint(string(n), 0, 32)
+	return uint32(v)
+}
+
+type place struct {
+	Offset int `json:"offset"`
+	Width  int `json:"width"`
+}
+
+type line struct {
+	Mode   string `json:"mode"`
+	Alg    string `json:"alg"`
+	Params struct {
+		Poly, Init, XorOut num
+		RefIn, RefOut      bool
+	} `json:"params"`
+	Cover      string `json:"cover"`
+	Field      string `json:"field"`
+	Endian     string `json:"endian"`
+	Req        string `json:"req"`
+	Resp       string `json:"resp"`
+	ReqAt      *place `json:"req_at"`
+	RespAt     *place `json:"resp_at"`
+	ReqHeader  string `json:"req_header"`
+	RespHeader string `json:"resp_header"`
+}
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 1<<20), 1<<24)
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush()
+	for sc.Scan() {
+		var l line
+		if err := json.Unmarshal(sc.Bytes(), &l); err != nil {
+			fmt.Fprintf(out, "{\"error\":%q}\n", "bad json")
+			continue
+		}
+		if l.Mode == "echo" {
+			req, _ := hex.DecodeString(l.Req)
+			resp, _ := hex.DecodeString(l.Resp)
+			rp, sp := fprim.Placement{}, fprim.Placement{}
+			if l.ReqHeader != "" {
+				rp, sp = fprim.Placement{Name: l.ReqHeader}, fprim.Placement{Name: l.RespHeader}
+			} else if l.ReqAt != nil && l.RespAt != nil {
+				rp, sp = fprim.Placement{Offset: l.ReqAt.Offset, Width: l.ReqAt.Width}, fprim.Placement{Offset: l.RespAt.Offset, Width: l.RespAt.Width}
+			}
+			a, _, _, ok1 := rp.Extract(req)
+			b, _, _, ok2 := sp.Extract(resp)
+			if !ok1 || !ok2 || len(a) != len(b) {
+				fmt.Fprintln(out, `{"match_bits":-1,"eligible":false}`)
+				continue
+			}
+			fmt.Fprintf(out, "{\"match_bits\":%d,\"eligible\":true}\n", fprim.MatchBits(a, b))
+			continue
+		}
+		cover, _ := hex.DecodeString(l.Cover)
+		field, _ := hex.DecodeString(l.Field)
+		p := fprim.Params{Poly: l.Params.Poly.u(), Init: l.Params.Init.u(), XorOut: l.Params.XorOut.u(), RefIn: l.Params.RefIn, RefOut: l.Params.RefOut}
+		v, ok := fprim.Compute(fprim.Alg(l.Alg), p, cover)
+		if !ok {
+			fmt.Fprintln(out, `{"error":"unknown alg"}`)
+			continue
+		}
+		if len(v) > len(field) {
+			v = v[:len(field)]
+		}
+		if l.Endian == "le" {
+			for i, j := 0, len(field)-1; i < j; i, j = i+1, j-1 {
+				field[i], field[j] = field[j], field[i]
+			}
+		}
+		if len(v) != len(field) {
+			fmt.Fprintln(out, `{"match_bits":-1}`)
+			continue
+		}
+		fmt.Fprintf(out, "{\"match_bits\":%d}\n", fprim.MatchBits(v, field))
+	}
+}

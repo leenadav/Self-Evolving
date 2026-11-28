@@ -1,0 +1,1546 @@
+diff --git a/go/cmd/fladder/main.go b/go/cmd/fladder/main.go
+new file mode 100644
+index 0000000..e463eec
+--- /dev/null
++++ b/go/cmd/fladder/main.go
+@@ -0,0 +1,119 @@
++// fladder is the stand-alone evaluator of the Variant F primitives for the falsifier's ladders (differential test and
++// placebo or true-placement ladder). It reads one JSON object per line on stdin and writes one JSON object per line.
++//
++// check line:  {"alg":"crc16","params":{"poly":"0x3d65","init":"0","xorout":"0xffff","refin":true,"refout":true},
++//
++//	"cover":"<hex>","field":"<hex>","endian":"be|le"}                       -> {"match_bits":m}
++//
++// echo line:   {"mode":"echo","req":"<hex>","resp":"<hex>","req_at":{"offset":40,"width":8},"resp_at":{"offset":24,"width":8}}
++//
++//	(or "req_header":"Call-ID","resp_header":"Call-ID")                    -> {"match_bits":m,"eligible":true}
++//
++// match_bits is the number of leading bits that agree. It reads nothing but stdin and holds no data of its own.
++package main
++
++import (
++	"bufio"
++	"encoding/hex"
++	"encoding/json"
++	"fmt"
++	"os"
++	"strconv"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp/fprim"
++)
++
++type num string
++
++func (n *num) UnmarshalJSON(b []byte) error {
++	var s string
++	if json.Unmarshal(b, &s) == nil {
++		*n = num(s)
++		return nil
++	}
++	*n = num(string(b))
++	return nil
++}
++func (n num) u() uint32 {
++	if n == "" {
++		return 0
++	}
++	v, _ := strconv.ParseUint(string(n), 0, 32)
++	return uint32(v)
++}
++
++type place struct {
++	Offset int `json:"offset"`
++	Width  int `json:"width"`
++}
++
++type line struct {
++	Mode   string `json:"mode"`
++	Alg    string `json:"alg"`
++	Params struct {
++		Poly, Init, XorOut num
++		RefIn, RefOut      bool
++	} `json:"params"`
++	Cover      string `json:"cover"`
++	Field      string `json:"field"`
++	Endian     string `json:"endian"`
++	Req        string `json:"req"`
++	Resp       string `json:"resp"`
++	ReqAt      *place `json:"req_at"`
++	RespAt     *place `json:"resp_at"`
++	ReqHeader  string `json:"req_header"`
++	RespHeader string `json:"resp_header"`
++}
++
++func main() {
++	sc := bufio.NewScanner(os.Stdin)
++	sc.Buffer(make([]byte, 1<<20), 1<<24)
++	out := bufio.NewWriter(os.Stdout)
++	defer out.Flush()
++	for sc.Scan() {
++		var l line
++		if err := json.Unmarshal(sc.Bytes(), &l); err != nil {
++			fmt.Fprintf(out, "{\"error\":%q}\n", "bad json")
++			continue
++		}
++		if l.Mode == "echo" {
++			req, _ := hex.DecodeString(l.Req)
++			resp, _ := hex.DecodeString(l.Resp)
++			rp, sp := fprim.Placement{}, fprim.Placement{}
++			if l.ReqHeader != "" {
++				rp, sp = fprim.Placement{Name: l.ReqHeader}, fprim.Placement{Name: l.RespHeader}
++			} else if l.ReqAt != nil && l.RespAt != nil {
++				rp, sp = fprim.Placement{Offset: l.ReqAt.Offset, Width: l.ReqAt.Width}, fprim.Placement{Offset: l.RespAt.Offset, Width: l.RespAt.Width}
++			}
++			a, _, _, ok1 := rp.Extract(req)
++			b, _, _, ok2 := sp.Extract(resp)
++			if !ok1 || !ok2 || len(a) != len(b) {
++				fmt.Fprintln(out, `{"match_bits":-1,"eligible":false}`)
++				continue
++			}
++			fmt.Fprintf(out, "{\"match_bits\":%d,\"eligible\":true}\n", fprim.MatchBits(a, b))
++			continue
++		}
++		cover, _ := hex.DecodeString(l.Cover)
++		field, _ := hex.DecodeString(l.Field)
++		p := fprim.Params{Poly: l.Params.Poly.u(), Init: l.Params.Init.u(), XorOut: l.Params.XorOut.u(), RefIn: l.Params.RefIn, RefOut: l.Params.RefOut}
++		v, ok := fprim.Compute(fprim.Alg(l.Alg), p, cover)
++		if !ok {
++			fmt.Fprintln(out, `{"error":"unknown alg"}`)
++			continue
++		}
++		if len(v) > len(field) {
++			v = v[:len(field)]
++		}
++		if l.Endian == "le" {
++			for i, j := 0, len(field)-1; i < j; i, j = i+1, j-1 {
++				field[i], field[j] = field[j], field[i]
++			}
++		}
++		if len(v) != len(field) {
++			fmt.Fprintln(out, `{"match_bits":-1}`)
++			continue
++		}
++		fmt.Fprintf(out, "{\"match_bits\":%d}\n", fprim.MatchBits(v, field))
++	}
++}
+diff --git a/go/internal/exp/fprim/echo.go b/go/internal/exp/fprim/echo.go
+new file mode 100644
+index 0000000..bcc6e22
+--- /dev/null
++++ b/go/internal/exp/fprim/echo.go
+@@ -0,0 +1,171 @@
++package fprim
++
++import (
++	"bytes"
++	"crypto/sha1"
++	"crypto/sha256"
++	"encoding/base64"
++	"hash/crc32"
++)
++
++// WSGUID is the RFC 6455 constant of Sec-WebSocket-Accept.
++const WSGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
++
++// Placement locates a field in a message: bytes at an offset, or a header value by case-insensitive name (SIP Call-ID
++// with its compact alias "i") up to the end of the line. Fixed per rule: one test, no search over placements.
++type Placement struct {
++	Offset, Width int
++	Name          string
++	Aliases       []string
++}
++
++// Extract returns the field and its byte range in msg. Not ok (ineligible): window too short, field above MaxEchoBytes,
++// header missing, empty or longer than the cap.
++func (p Placement) Extract(msg []byte) (val []byte, lo, hi int, ok bool) {
++	if p.Name == "" {
++		if p.Width <= 0 || p.Width > MaxEchoBytes || p.Offset < 0 || p.Offset+p.Width > len(msg) {
++			return nil, 0, 0, false
++		}
++		return msg[p.Offset : p.Offset+p.Width], p.Offset, p.Offset + p.Width, true
++	}
++	if len(msg) > MaxCover {
++		msg = msg[:MaxCover]
++	}
++	names := append([]string{p.Name}, p.Aliases...)
++	pos := 0
++	for pos < len(msg) {
++		eol := bytes.IndexByte(msg[pos:], '\n')
++		end := len(msg)
++		if eol >= 0 {
++			end = pos + eol
++		}
++		line := msg[pos:end]
++		if c := bytes.IndexByte(line, ':'); c > 0 {
++			key := bytes.TrimSpace(line[:c])
++			for _, n := range names {
++				if len(key) == len(n) && bytes.EqualFold(key, []byte(n)) {
++					vs, ve := pos+c+1, end
++					for vs < ve && (msg[vs] == ' ' || msg[vs] == '\t') {
++						vs++
++					}
++					for ve > vs && (msg[ve-1] == '\r' || msg[ve-1] == ' ' || msg[ve-1] == '\t') {
++						ve--
++					}
++					if ve == vs || ve-vs > MaxEchoBytes {
++						return nil, 0, 0, false
++					}
++					return msg[vs:ve], vs, ve, true
++				}
++			}
++		}
++		pos = end + 1
++	}
++	return nil, 0, 0, false
++}
++
++// EchoAtom says F_resp (extracted from the destination message) equals F_req (from the source message): design section 10.
++// Deny lists frequent values (the learner's frequent-value region) that never count.
++type EchoAtom struct {
++	Req, Resp Placement
++	Bits      float64 // claimed bits, capped at 32 (design section 11)
++	Deny      [][]byte
++}
++
++// DeriveAtom says F_resp = g(F_req [, Const]) for a fixed public g (design section 16, A_d6).
++type DeriveAtom struct {
++	Req, Resp Placement
++	Fn        string // ws_accept | b64 | sha1 | sha256 | crc32
++	Const     string
++	Bits      float64
++	Deny      [][]byte
++}
++
++// ClaimCap is the cap on any echo or derive claim (design sections 11 and 16).
++const ClaimCap = 32.0
++
++// Claim is the credited bits of an echo or derive atom: the stated bits capped at ClaimCap, zero when not stated.
++func Claim(bits float64) float64 {
++	if bits > ClaimCap {
++		return ClaimCap
++	}
++	if bits < 0 {
++		return 0
++	}
++	return bits
++}
++
++func denied(v []byte, deny [][]byte) bool {
++	if degenerateField(v) || allEqual(v) {
++		return true
++	}
++	for _, d := range deny {
++		if bytes.Equal(v, d) {
++			return true
++		}
++	}
++	return false
++}
++
++// derive computes g(req); ok false for an unknown function or an over-cap input.
++func derive(fn, c string, req []byte) ([]byte, int64, bool) {
++	if len(req) > MaxEchoBytes {
++		return nil, 0, false
++	}
++	switch fn {
++	case "ws_accept":
++		g := c
++		if g == "" {
++			g = WSGUID
++		}
++		h := sha1.Sum(append(append([]byte{}, req...), g...))
++		out := make([]byte, base64.StdEncoding.EncodedLen(len(h)))
++		base64.StdEncoding.Encode(out, h[:])
++		return out, 2, true
++	case "b64":
++		out := make([]byte, base64.StdEncoding.EncodedLen(len(req)))
++		base64.StdEncoding.Encode(out, req)
++		return out, 1, true
++	case "sha1":
++		h := sha1.Sum(append(append([]byte{}, req...), c...))
++		return h[:], 2, true
++	case "sha256":
++		h := sha256.Sum256(append(append([]byte{}, req...), c...))
++		return h[:], 2, true
++	case "crc32":
++		v := crc32.ChecksumIEEE(append(append([]byte{}, req...), c...))
++		return []byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}, 1, true
++	}
++	return nil, 0, false
++}
++
++// diffOutside counts the bytes that differ between the kept source window and the destination outside the echoed
++// fields, plus the length difference: the A_d5 non-reflection measure over the first KeepWindow bytes.
++func diffOutside(keep []byte, srcLen int, dst []byte, srcEx, dstEx [][2]int) int {
++	n := len(keep)
++	if len(dst) < n {
++		n = len(dst)
++	}
++	if n > KeepWindow {
++		n = KeepWindow
++	}
++	in := func(ex [][2]int, i int) bool {
++		for _, r := range ex {
++			if i >= r[0] && i < r[1] {
++				return true
++			}
++		}
++		return false
++	}
++	d := 0
++	for i := 0; i < n; i++ {
++		if keep[i] != dst[i] && !in(srcEx, i) && !in(dstEx, i) {
++			d++
++		}
++	}
++	if srcLen > len(dst) {
++		d += srcLen - len(dst)
++	} else {
++		d += len(dst) - srcLen
++	}
++	return d
++}
+diff --git a/go/internal/exp/fprim/fprim_test.go b/go/internal/exp/fprim/fprim_test.go
+new file mode 100644
+index 0000000..7f026d9
+--- /dev/null
++++ b/go/internal/exp/fprim/fprim_test.go
+@@ -0,0 +1,422 @@
++package fprim
++
++import (
++	"bytes"
++	"encoding/binary"
++	"encoding/hex"
++	"fmt"
++	"testing"
++)
++
++func h(s string) []byte { b, _ := hex.DecodeString(s); return b }
++
++// ---- K-F1: published test vectors
++func TestPublishedVectors(t *testing.T) {
++	d := []byte("123456789")
++	if v, _ := Compute(AlgCRC32, Params{}, d); hex.EncodeToString(v) != "cbf43926" {
++		t.Fatalf("crc32 %x", v)
++	}
++	if v, _ := Compute(AlgCRC32C, Params{}, d); hex.EncodeToString(v) != "e3069283" {
++		t.Fatalf("crc32c %x", v)
++	}
++	dnp := Params{Poly: 0x3D65, Init: 0, XorOut: 0xFFFF, RefIn: true, RefOut: true}
++	if v := CRC16Of(dnp, d); v != 0xEA82 {
++		t.Fatalf("crc16/dnp %04x", v)
++	}
++	// other catalogue CRC-16 checks: ARC 0xBB3D, CCITT-FALSE 0x29B1, MODBUS 0x4B37, XMODEM 0x31C3
++	for name, c := range map[string]struct {
++		p    Params
++		want uint16
++	}{"arc": {Params{0x8005, 0, 0, true, true}, 0xBB3D}, "ccitt-false": {Params{0x1021, 0xFFFF, 0, false, false}, 0x29B1}, "modbus": {Params{0x8005, 0xFFFF, 0, true, true}, 0x4B37}, "xmodem": {Params{0x1021, 0, 0, false, false}, 0x31C3}} {
++		if v := CRC16Of(c.p, d); v != c.want {
++			t.Fatalf("%s %04x want %04x", name, v, c.want)
++		}
++	}
++	// generic 32-bit engine against the standard library
++	if v := crcGeneric(32, Params{0x04C11DB7, 0xFFFFFFFF, 0xFFFFFFFF, true, true}, d); v != 0xCBF43926 {
++		t.Fatalf("generic crc32 %08x", v)
++	}
++	// RFC 1071 example: 00 01 f2 03 f4 f5 f6 f7 sums to ddf2, checksum 220d
++	if v := InternetChecksum(h("0001f203f4f5f6f7")); v != 0x220d {
++		t.Fatalf("inet %04x", v)
++	}
++	if v := Fletcher16([]byte("abcde")); v != 0xC8F0 {
++		t.Fatalf("fletcher16 %04x", v)
++	}
++	if v := Fletcher16([]byte("abcdef")); v != 0x2057 {
++		t.Fatalf("fletcher16 abcdef %04x", v)
++	}
++	if v := Fletcher32([]byte("abcde")); v != 0xF04FC729 {
++		t.Fatalf("fletcher32 %08x", v)
++	}
++	// Bitcoin: checksum of the empty payload (verack) is 5df6e0e2
++	if v := SHA256dPrefix(nil); hex.EncodeToString(v[:]) != "5df6e0e2" {
++		t.Fatalf("sha256d empty %x", v)
++	}
++	if v, _ := Compute(AlgSHA1, Params{}, []byte("abc")); hex.EncodeToString(v) != "a9993e364706816aba3e25717850c26c9cd0d89d" {
++		t.Fatalf("sha1 %x", v)
++	}
++}
++
++// ---- Bitcoin version-style message: magic(4) command(12) length LE32 checksum(4) payload
++func btc(magic string, payload []byte, flip int) []byte {
++	m := make([]byte, 24+len(payload))
++	copy(m, h(magic))
++	copy(m[4:], "version\x00\x00\x00\x00\x00")
++	binary.LittleEndian.PutUint32(m[16:], uint32(len(payload)))
++	c := SHA256dPrefix(payload)
++	copy(m[20:], c[:])
++	copy(m[24:], payload)
++	if flip >= 0 {
++		m[flip] ^= 0x01
++	}
++	return m
++}
++
++func btcRule() *Rule {
++	return &Rule{ID: "bitcoin", Consts: []ConstAtom{{Offset: 0, Value: h("f9beb4d9")}, {Offset: 4, Value: []byte("version\x00\x00\x00\x00\x00")}},
++		Checks: []SideCheck{{Dst, CheckAtom{Alg: AlgSHA256d4, Start: 24, Len: &LenField{Offset: 16, Width: 4, LE: true}, AtOffset: 20}}}}
++}
++
++func payload(n int) []byte {
++	p := make([]byte, n)
++	for i := range p {
++		p[i] = byte(i*7 + 3)
++	}
++	return p
++}
++
++func TestCheckAtomPlants(t *testing.T) {
++	r := btcRule()
++	for _, n := range []int{8, 85, 100, 500, 1400} {
++		if o, _ := r.EvalWindow(btc("f9beb4d9", payload(n), -1)); o != Match {
++			t.Fatalf("valid message of %d payload bytes: %v", n, o)
++		}
++	}
++	// flip tests: one bit in the covered bytes, or in the 4-byte field, fails
++	for _, pos := range []int{24, 30, 90, 20, 21, 22, 23} {
++		if o, _ := r.EvalWindow(btc("f9beb4d9", payload(100), pos)); o != NoMatch {
++			t.Fatalf("flip at %d: %v", pos, o)
++		}
++	}
++	// hard negatives: valid checksum under a wrong magic; the checksum over the wrong window
++	if o, _ := r.EvalWindow(btc("0b110907", payload(100), -1)); o != NoMatch {
++		t.Fatalf("wrong magic fired: %v", o)
++	}
++	m := btc("f9beb4d9", payload(100), -1)
++	r2 := btcRule()
++	r2.Checks[0].Start = 23 // off by one byte
++	r2.Checks[0].Len.Plus = 0
++	if o, _ := r2.EvalWindow(m); o == Match {
++		t.Fatal("checksum over the wrong window fired")
++	}
++	// empty payload: claim 0, screened (the constant-checksum case)
++	if o, _ := r.EvalWindow(btc("f9beb4d9", nil, -1)); o != Ineligible {
++		t.Fatalf("empty payload: %v", o)
++	}
++	// degenerate screen: all-zero cover and field, repeated byte cover
++	z := make([]byte, 24+64)
++	copy(z, h("f9beb4d9"))
++	copy(z[4:], "version\x00\x00\x00\x00\x00")
++	binary.LittleEndian.PutUint32(z[16:], 64)
++	if o, _ := r.EvalWindow(z); o != Ineligible {
++		t.Fatalf("degenerate: %v", o)
++	}
++	// eligibility: cover above the cap, window too short, truncated
++	big := btc("f9beb4d9", payload(1600), -1)
++	if o, _ := r.EvalWindow(big); o != Ineligible {
++		t.Fatalf("cover above MaxCover must be ineligible, got %v", o)
++	}
++	if o, _ := r.EvalWindow(btc("f9beb4d9", payload(100), -1)[:60]); o != Ineligible {
++		t.Fatal("truncated window not ineligible")
++	}
++	// MaxCover can be configured down, never up
++	c := CheckAtom{Alg: AlgCRC32, Start: 0, End: 1600, AtOffset: 1600, MaxCover: 99999}
++	if o, _ := c.Eval(make([]byte, 1700)); o != Ineligible {
++		t.Fatal("MaxCover raised above the cap")
++	}
++}
++
++func TestRandomChecksumNegativesNeverPass(t *testing.T) {
++	r := btcRule()
++	pass := 0
++	for i := 0; i < 20000; i++ {
++		m := btc("f9beb4d9", payload(40+i%60), -1)
++		binary.BigEndian.PutUint32(m[20:], uint32(i*2654435761)^0x9e3779b9)
++		if bytes.Equal(m[20:24], func() []byte { c := SHA256dPrefix(m[24:]); return c[:] }()) {
++			continue
++		}
++		if o, _ := r.EvalWindow(m); o == Match {
++			pass++
++		}
++	}
++	if pass != 0 {
++		t.Fatalf("%d random fields passed a 32-bit check", pass)
++	}
++}
++
++func TestWorkAndLimits(t *testing.T) {
++	if Work(AlgSHA256d4, 100) != 4 || Work(AlgSHA1, 100) != 2 || Work(AlgCRC32, 100) != 100 {
++		t.Fatal("work accounting")
++	}
++	if ClaimBits(AlgFletcher16) != 15.9 || ClaimBits(AlgInet16) != 15 {
++		t.Fatal("claim table")
++	}
++}
++
++// ---- echo atoms, NTP-shaped pair: req transmit timestamp at 40 (8 bytes) equals resp origin timestamp at 24
++func ntp(mode byte, li int, origin, xmit []byte) []byte {
++	m := make([]byte, 48)
++	m[0] = byte(li<<6) | 4<<3 | mode
++	copy(m[24:], origin)
++	copy(m[40:], xmit)
++	if mode == 4 {
++		m[1] = 2
++		copy(m[32:], h("e8a1b2c3d4e5f607"))
++		copy(m[16:], h("e8a1b2c3aabbccdd"))
++	}
++	return m
++}
++
++func ntpRule() *Rule {
++	return &Rule{ID: "ntp-echo", Pair: RequestResponse,
++		Consts: []ConstAtom{{Side: Src, Offset: 0, Value: []byte{0x03}, Mask: []byte{0x07}}, {Side: Dst, Offset: 0, Value: []byte{0x04}, Mask: []byte{0x07}}},
++		Echos:  []EchoAtom{{Req: Placement{Offset: 40, Width: 8}, Resp: Placement{Offset: 24, Width: 8}, Bits: 64}}}
++}
++
++func TestEchoWithConstantsInOneRule(t *testing.T) {
++	r := ntpRule()
++	ts := h("e8a1b2c3d4e5f60a")
++	req, resp := ntp(3, 0, nil, ts), ntp(4, 0, ts, h("e8a1b2c3d4e5f777"))
++	if o, _ := r.EvalPair(req, resp); o != Match {
++		t.Fatalf("valid echo with both constants: %v", o)
++	}
++	// each conjunct is necessary
++	bad := ntp(3, 0, nil, ts)
++	bad[0] = 0x1c // mode 4 request: the source constant fails
++	if o, _ := r.EvalPair(bad, resp); o != NoMatch {
++		t.Fatalf("source constant broken: %v", o)
++	}
++	badresp := append([]byte(nil), resp...)
++	badresp[0] = 0x1c&^0x07 | 0x05 // mode 5
++	if o, _ := r.EvalPair(req, badresp); o != NoMatch {
++		t.Fatalf("destination constant broken: %v", o)
++	}
++	// echo broken: the response of another flow (mispaired) and a one-bit-flipped echo
++	other := ntp(4, 0, h("e8a1b2c3d4e5f60b"), h("e8a1b2c3d4e5f777"))
++	if o, _ := r.EvalPair(req, other); o != NoMatch {
++		t.Fatalf("mispaired: %v", o)
++	}
++	flip := append([]byte(nil), resp...)
++	flip[31] ^= 1
++	if o, _ := r.EvalPair(req, flip); o != NoMatch {
++		t.Fatalf("flipped echo: %v", o)
++	}
++	// reflected copy (byte-identical) and a copy differing in fewer than MinDiff bytes: ineligible, never a match
++	refl := append([]byte(nil), req...)
++	copy(refl[24:], ts) // a reflector that also puts the timestamp at the origin offset
++	if o, _ := r.EvalPair(req, req); o == Match {
++		t.Fatal("byte-identical reflection matched")
++	}
++	rule2 := ntpRule()
++	rule2.Consts = nil // without constants a reflected copy still must not pass the screen
++	if o, _ := rule2.EvalPair(req, refl); o != Ineligible {
++		t.Fatalf("reflected copy: %v", o)
++	}
++	// zero transmit timestamp and all-0xFF: degenerate, ineligible
++	for _, v := range [][]byte{make([]byte, 8), bytes.Repeat([]byte{0xFF}, 8)} {
++		if o, _ := r.EvalPair(ntp(3, 0, nil, v), ntp(4, 0, v, h("e8a1b2c3d4e5f777"))); o != Ineligible {
++			t.Fatalf("degenerate echo value %x: %v", v, o)
++		}
++	}
++	// a denied (frequent) value never counts
++	r3 := ntpRule()
++	r3.Echos[0].Deny = [][]byte{ts}
++	if o, _ := r3.EvalPair(req, resp); o != Ineligible {
++		t.Fatalf("denied value: %v", o)
++	}
++	// short windows: ineligible
++	if o, _ := r.EvalPair(req[:30], resp); o != Ineligible {
++		t.Fatalf("short request: %v", o)
++	}
++}
++
++func TestEchoConstOrderIsCostOrdered(t *testing.T) {
++	r := ntpRule()
++	ts := h("e8a1b2c3d4e5f60a")
++	req, resp := ntp(3, 0, nil, ts), ntp(4, 0, ts, h("e8a1b2c3d4e5f777"))
++	_, wOK := r.EvalPair(req, resp)
++	bad := append([]byte(nil), req...)
++	bad[0] = 0x1c
++	_, wBad := r.EvalPair(bad, resp)
++	if wBad >= wOK {
++		t.Fatalf("a failed cheap constant must cost less than a full evaluation: %d vs %d", wBad, wOK)
++	}
++}
++
++// ---- SIP Call-ID header echo, with the compact alias
++func TestSIPHeaderEcho(t *testing.T) {
++	r := &Rule{ID: "sip", Pair: RequestResponse,
++		Consts: []ConstAtom{{Side: Src, Offset: 0, Value: []byte("INVITE ")}, {Side: Dst, Offset: 0, Value: []byte("SIP/2.0 ")}},
++		Echos:  []EchoAtom{{Req: Placement{Name: "Call-ID", Aliases: []string{"i"}}, Resp: Placement{Name: "Call-ID", Aliases: []string{"i"}}, Bits: 128}}}
++	req := []byte("INVITE sip:b@lab SIP/2.0\r\nVia: SIP/2.0/UDP 10.0.0.2:5060;branch=z9hG4bK77\r\nCall-ID: a84b4c76e66710@10.0.0.2\r\nCSeq: 1 INVITE\r\n\r\n")
++	resp := []byte("SIP/2.0 100 Trying\r\nVia: SIP/2.0/UDP 10.0.0.2:5060;branch=z9hG4bK77\r\ni: A84B4C76E66710@10.0.0.2\r\nCSeq: 1 INVITE\r\n\r\n")
++	// header names are case-insensitive but the value must be equal: upper-cased value differs
++	if o, _ := r.EvalPair(req, resp); o != NoMatch {
++		t.Fatalf("value comparison must be exact: %v", o)
++	}
++	resp = []byte("SIP/2.0 100 Trying\r\nVia: SIP/2.0/UDP 10.0.0.2:5060;branch=z9hG4bK77\r\ni: a84b4c76e66710@10.0.0.2\r\nCSeq: 1 INVITE\r\n\r\n")
++	if o, _ := r.EvalPair(req, resp); o != Match {
++		t.Fatalf("compact-form echo: %v", o)
++	}
++	if o, _ := r.EvalPair(req, []byte("SIP/2.0 100 Trying\r\nCSeq: 1 INVITE\r\n\r\n")); o != Ineligible {
++		t.Fatalf("missing header must be ineligible: %v", o)
++	}
++	long := append([]byte("SIP/2.0 100 Trying\r\nCall-ID: "), bytes.Repeat([]byte("x"), 100)...)
++	if o, _ := r.EvalPair(req, long); o != Ineligible {
++		t.Fatalf("over-cap value must be ineligible: %v", o)
++	}
++}
++
++// ---- derive: RFC 6455 example
++func TestDeriveWebSocketAccept(t *testing.T) {
++	r := &Rule{ID: "ws", Pair: RequestResponse,
++		Consts:  []ConstAtom{{Side: Src, Offset: 0, Value: []byte("GET ")}, {Side: Dst, Offset: 0, Value: []byte("HTTP/1.1 101")}},
++		Derives: []DeriveAtom{{Req: Placement{Name: "Sec-WebSocket-Key"}, Resp: Placement{Name: "Sec-WebSocket-Accept"}, Fn: "ws_accept", Bits: 160}}}
++	req := []byte("GET /chat HTTP/1.1\r\nHost: server.example.com\r\nUpgrade: websocket\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
++	resp := []byte("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n")
++	if o, _ := r.EvalPair(req, resp); o != Match {
++		t.Fatalf("RFC 6455 example: %v", o)
++	}
++	bad := bytes.Replace(resp, []byte("s3pP"), []byte("s3pQ"), 1)
++	if o, _ := r.EvalPair(req, bad); o != NoMatch {
++		t.Fatalf("%v", o)
++	}
++	r.Derives[0].Fn = "rot13"
++	if o, _ := r.EvalPair(req, resp); o != Ineligible {
++		t.Fatalf("unknown fn must be ineligible: %v", o)
++	}
++	if got := Claim(160); got != 32 {
++		t.Fatalf("claim cap %v", got)
++	}
++}
++
++// ---- pairing index: turn selectors, limits
++func TestIndexRequestResponseAndLimits(t *testing.T) {
++	r := ntpRule()
++	ix := NewIndex([]*Rule{r})
++	ts := h("e8a1b2c3d4e5f60a")
++	if res := ix.Feed("f1", C2S, 0, ntp(3, 0, nil, ts)); len(res) != 0 {
++		t.Fatal("no result at the request")
++	}
++	res := ix.Feed("f1", S2C, 1e6, ntp(4, 0, ts, h("e8a1b2c3d4e5f777")))
++	if len(res) != 1 || res[0].Outcome != Match || ix.PendingCount() != 0 {
++		t.Fatalf("%+v pending %d", res, ix.PendingCount())
++	}
++	// a second request in the same turn is not an observation; the first one is
++	ix.Feed("f2", C2S, 0, ntp(3, 0, nil, ts))
++	ix.Feed("f2", C2S, 1, ntp(3, 0, nil, h("e8a1b2c3d4e5f6ff")))
++	if r := ix.Feed("f2", S2C, 2, ntp(4, 0, ts, h("e8a1b2c3d4e5f777"))); len(r) != 1 || r[0].Outcome != Match {
++		t.Fatalf("first message of the turn must be the one paired: %+v", r)
++	}
++	// expiry: a response after T_pair finds nothing
++	ix.Feed("f3", C2S, 0, ntp(3, 0, nil, ts))
++	ix.Feed("f3", S2C, TPair+1, ntp(4, 0, ts, h("e8a1b2c3d4e5f777")))
++	// the destination arrives after expiry: expired entry is dropped, counted, never a match
++	if ix.C.Expired < 1 {
++		t.Fatalf("expiry not counted: %+v", ix.C)
++	}
++	// mispaired: response with another flow's origin
++	ix.Feed("f4", C2S, 0, ntp(3, 0, nil, ts))
++	if r := ix.Feed("f4", S2C, 1, ntp(4, 0, h("e8a1b2c3d4e5f60b"), h("e8a1b2c3d4e5f777"))); len(r) != 1 || r[0].Outcome != NoMatch {
++		t.Fatalf("%+v", r)
++	}
++}
++
++func TestIndexEvictionCapsAreEnforced(t *testing.T) {
++	r := ntpRule()
++	ix := NewIndex([]*Rule{r})
++	// per flow: at most MaxOutstanding pending sources (alternating direction creates new turns; here only client turn 1 exists,
++	// so use the global cap with many flows)
++	n := MaxPending + 500
++	for i := 0; i < n; i++ {
++		ts := make([]byte, 8)
++		binary.BigEndian.PutUint64(ts, uint64(i)+0x1000000000000)
++		ix.Feed(fmt.Sprintf("flow-%d", i), C2S, int64(i), ntp(3, 0, nil, ts))
++	}
++	if ix.PendingCount() > MaxPending || ix.Flows() > MaxFlows {
++		t.Fatalf("caps exceeded: pending %d flows %d", ix.PendingCount(), ix.Flows())
++	}
++	if ix.C.EvictedFlows == 0 {
++		t.Fatal("flow evictions not counted")
++	}
++}
++
++func TestPerFlowOutstandingCap(t *testing.T) {
++	var rules []*Rule
++	for i := 0; i < MaxOutstanding+2; i++ {
++		r := ntpRule()
++		r.ID = fmt.Sprintf("r%d", i)
++		rules = append(rules, r)
++	}
++	ix := NewIndex(rules)
++	ix.Feed("f", C2S, 0, ntp(3, 0, nil, h("e8a1b2c3d4e5f60a")))
++	if ix.PendingCount() != MaxOutstanding || ix.C.Evicted != 2 {
++		t.Fatalf("pending %d evicted %d", ix.PendingCount(), ix.C.Evicted)
++	}
++}
++
++// ---- DTLS cookie: server turn 2 (HelloVerifyRequest) to client turn 3 (second ClientHello)
++func dtlsCH(cookie []byte, random byte) []byte {
++	m := []byte{0x16, 0xfe, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01} // record + ClientHello type at 13
++	m = append(m, bytes.Repeat([]byte{random}, 40)...)                // header/random/session id region, fixed offsets
++	m = append(m, byte(len(cookie)))
++	return append(m, cookie...)
++}
++func dtlsHVR(cookie []byte) []byte {
++	m := []byte{0x16, 0xfe, 0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x03, 0xfe, 0xff}
++	m = append(m, byte(len(cookie)))
++	return append(m, cookie...)
++}
++
++func TestDTLSCookieTurnPairing(t *testing.T) {
++	cookie := h("0f1e2d3c4b5a69788796a5b4c3d2e1f0")
++	r := &Rule{ID: "dtls-cookie", Pair: DTLSCookie,
++		Consts: []ConstAtom{{Side: Src, Offset: 13, Value: []byte{0x03}}, {Side: Dst, Offset: 13, Value: []byte{0x01}}},
++		Echos:  []EchoAtom{{Req: Placement{Offset: 17, Width: 16}, Resp: Placement{Offset: 55, Width: 16}, Bits: 128}}}
++	ix := NewIndex([]*Rule{r})
++	ix.Feed("d1", C2S, 0, dtlsCH(nil, 7))           // turn 1 client
++	ix.Feed("d1", S2C, 1, dtlsHVR(cookie))          // turn 2 server: the source
++	res := ix.Feed("d1", C2S, 2, dtlsCH(cookie, 9)) // turn 3 client: the destination
++	if len(res) != 1 || res[0].Outcome != Match {
++		t.Fatalf("cookie echo: %+v", res)
++	}
++	// a client that sends another cookie
++	ix.Feed("d2", C2S, 0, dtlsCH(nil, 7))
++	ix.Feed("d2", S2C, 1, dtlsHVR(cookie))
++	if res := ix.Feed("d2", C2S, 2, dtlsCH(h("ffeeddccbbaa99887766554433221100"), 9)); len(res) != 1 || res[0].Outcome != NoMatch {
++		t.Fatalf("wrong cookie: %+v", res)
++	}
++	// a retransmitted ClientHello within the same turn is not a second observation
++	ix.Feed("d3", C2S, 0, dtlsCH(nil, 7))
++	ix.Feed("d3", S2C, 1, dtlsHVR(cookie))
++	a := ix.Feed("d3", C2S, 2, dtlsCH(cookie, 9))
++	b := ix.Feed("d3", C2S, 3, dtlsCH(cookie, 9))
++	if len(a) != 1 || len(b) != 0 {
++		t.Fatalf("retransmission counted: %d %d", len(a), len(b))
++	}
++}
++
++func TestSingleMessageRuleNotEvaluatedAsPair(t *testing.T) {
++	r := ntpRule()
++	if o, _ := r.EvalWindow(ntp(4, 0, nil, nil)); o != Ineligible {
++		t.Fatal("a pair rule on one window must be ineligible")
++	}
++	if got := r.ClaimedBits(); got != 32 {
++		t.Fatalf("echo claim cap: %v", got)
++	}
++	b := btcRule()
++	if got := b.ClaimedBits(); got != 32 {
++		t.Fatalf("check claim: %v", got)
++	}
++}
+diff --git a/go/internal/exp/fprim/index.go b/go/internal/exp/fprim/index.go
+new file mode 100644
+index 0000000..b6e7b70
+--- /dev/null
++++ b/go/internal/exp/fprim/index.go
+@@ -0,0 +1,169 @@
++package fprim
++
++// Pairing limits (design section 12). All explicit; exceeding any of them is counted, never a match.
++const (
++	MaxOutstanding = 8           // pending source messages per flow
++	MaxPending     = 65536       // pending entries, global
++	MaxFlows       = 65536       // tracked flows, global
++	TPair          = int64(10e9) // wait for the destination message, ns of capture time (UDP)
++)
++
++// Result is one paired evaluation produced by the index.
++type Result struct {
++	RuleID  string
++	Flow    string
++	Outcome Outcome
++	Work    int64
++}
++
++// Counters are the index's explicit accounting (nothing is silently dropped).
++type Counters struct {
++	Evicted, EvictedFlows, Expired, Paired, SrcIneligible, SrcNoMatch int64
++}
++
++type pendEntry struct {
++	rule int
++	turn int
++	at   int64
++	p    Pending
++	seq  int64
++	dead bool
++}
++
++type flowState struct {
++	lastDir Dir
++	turn    int
++	pend    []*pendEntry
++	seq     int64
++}
++
++// Index pairs messages of both directions of a flow into the units a rule evaluates: it tracks turns (maximal same-direction
++// runs, counted from 1), keeps the Pending state of source messages under the limits above, and emits a Result when the
++// destination message arrives. The index never mutates a packet, keeps no whole messages, and has no authoritative output.
++type Index struct {
++	Rules []*Rule
++	C     Counters
++
++	flows   map[string]*flowState
++	order   []string // flow creation order, for global eviction
++	pending int
++	seq     int64
++}
++
++func NewIndex(rules []*Rule) *Index { return &Index{Rules: rules, flows: map[string]*flowState{}} }
++
++// Pending is the number of source entries currently held.
++func (ix *Index) PendingCount() int { return ix.pending }
++
++// Flows is the number of flows currently tracked.
++func (ix *Index) Flows() int { return len(ix.flows) }
++
++func (ix *Index) evictFlowIfFull() {
++	for len(ix.flows) > MaxFlows && len(ix.order) > 0 {
++		k := ix.order[0]
++		ix.order = ix.order[1:]
++		if f, ok := ix.flows[k]; ok {
++			for _, e := range f.pend {
++				if !e.dead {
++					ix.pending--
++				}
++			}
++			delete(ix.flows, k)
++			ix.C.EvictedFlows++
++		}
++	}
++}
++
++func (ix *Index) drop(f *flowState, e *pendEntry) {
++	if !e.dead {
++		e.dead = true
++		ix.pending--
++	}
++	out := f.pend[:0]
++	for _, x := range f.pend {
++		if !x.dead {
++			out = append(out, x)
++		}
++	}
++	f.pend = out
++}
++
++// Feed offers one message of flow in direction dir at capture time ts (ns) and returns the paired results it completes.
++// Only the first message of each turn takes part in pairing; later messages of the same turn are not observations.
++func (ix *Index) Feed(flow string, dir Dir, ts int64, msg []byte) []Result {
++	f := ix.flows[flow]
++	first := false
++	if f == nil {
++		f = &flowState{lastDir: dir, turn: 1}
++		ix.flows[flow] = f
++		ix.order = append(ix.order, flow)
++		ix.evictFlowIfFull()
++		first = true
++	} else if dir != f.lastDir {
++		f.lastDir, f.turn, first = dir, f.turn+1, true
++	}
++	if !first {
++		return nil
++	}
++	// expire old entries of this flow (T_pair)
++	for _, e := range append([]*pendEntry(nil), f.pend...) {
++		if ts-e.at > TPair {
++			ix.drop(f, e)
++			ix.C.Expired++
++		}
++	}
++	var out []Result
++	for ri, r := range ix.Rules {
++		if !r.IsPair() {
++			continue
++		}
++		// destination side: complete a pending source
++		if r.Pair.ToDir == dir && r.Pair.ToTurn == f.turn {
++			for _, e := range f.pend {
++				if e.rule == ri && e.turn == r.Pair.FromTurn {
++					o, w := r.Finish(e.p, msg)
++					out = append(out, Result{r.ID, flow, o, w})
++					ix.C.Paired++
++					ix.drop(f, e)
++					break
++				}
++			}
++		}
++		// source side: keep the extracted state
++		if r.Pair.FromDir == dir && r.Pair.FromTurn == f.turn {
++			p, o, _ := r.Prepare(msg)
++			switch o {
++			case Match:
++				if len(f.pend) >= MaxOutstanding {
++					ix.drop(f, f.pend[0])
++					ix.C.Evicted++
++				}
++				for ix.pending >= MaxPending && ix.evictGlobal(flow) {
++				}
++				ix.seq++
++				f.pend = append(f.pend, &pendEntry{rule: ri, turn: f.turn, at: ts, p: p, seq: ix.seq})
++				ix.pending++
++			case NoMatch:
++				ix.C.SrcNoMatch++
++			default:
++				ix.C.SrcIneligible++
++			}
++		}
++	}
++	return out
++}
++
++// evictGlobal drops the oldest pending entry of another flow (the flow order is creation order); false when none exists.
++func (ix *Index) evictGlobal(keep string) bool {
++	for _, k := range ix.order {
++		if k == keep {
++			continue
++		}
++		if f := ix.flows[k]; f != nil && len(f.pend) > 0 {
++			ix.drop(f, f.pend[0])
++			ix.C.Evicted++
++			return true
++		}
++	}
++	return false
++}
+diff --git a/go/internal/exp/fprim/prim.go b/go/internal/exp/fprim/prim.go
+new file mode 100644
+index 0000000..68f735c
+--- /dev/null
++++ b/go/internal/exp/fprim/prim.go
+@@ -0,0 +1,375 @@
++// Package fprim is Variant F (experimental clone only, additive, nothing authoritative): the structural-check
++// primitives (`check`), the session-echo and derive atoms, the turn-pairing index and the rule composition that lets
++// echo, derive, check and constant atoms sit in ONE conjunctive rule. Design: research/engineering/variant_f/VARIANT_F_DESIGN.md.
++// Every limit is explicit; a cap, a missing field or an unknown function makes a unit ineligible, never a match.
++package fprim
++
++import (
++	"crypto/sha1"
++	"crypto/sha256"
++	"hash/crc32"
++	"math/bits"
++)
++
++// Limits (design section 2 and 12). MaxCover may be configured down, never up.
++const (
++	MaxCover     = 1500
++	MaxEchoBytes = 64
++	MinDiff      = 4
++	KeepWindow   = 64 // bytes of the source message kept for the reflection screen
++)
++
++// Outcome of one atom or rule on one unit.
++type Outcome uint8
++
++const (
++	Ineligible Outcome = iota // not an observation for the rule (abstain class)
++	NoMatch
++	Match
++)
++
++func (o Outcome) String() string { return [...]string{"ineligible", "nomatch", "match"}[o] }
++
++// Alg names the check algorithms (design section 1).
++type Alg string
++
++const (
++	AlgCRC16      Alg = "crc16"
++	AlgCRC32      Alg = "crc32"
++	AlgCRC32C     Alg = "crc32c"
++	AlgInet16     Alg = "inet16"
++	AlgFletcher16 Alg = "fletcher16"
++	AlgFletcher32 Alg = "fletcher32"
++	AlgSHA256d4   Alg = "sha256d4"
++	AlgSHA1       Alg = "sha1"
++)
++
++// Params are the CRC parameters (fixed in the rule, no search). Width is 16 for crc16.
++type Params struct {
++	Poly, Init, XorOut uint32
++	RefIn, RefOut      bool
++}
++
++// OutBytes is the number of output bytes of an algorithm (the width of the `at` field it is compared with).
++func OutBytes(a Alg) int {
++	switch a {
++	case AlgCRC16, AlgInet16, AlgFletcher16:
++		return 2
++	case AlgCRC32, AlgCRC32C, AlgFletcher32, AlgSHA256d4:
++		return 4
++	case AlgSHA1:
++		return 20
++	}
++	return 0
++}
++
++// ClaimBits is the a priori false-pass bits per algorithm (design section 3; the theorist's table governs).
++func ClaimBits(a Alg) float64 {
++	switch a {
++	case AlgCRC16:
++		return 16
++	case AlgCRC32, AlgCRC32C, AlgSHA256d4:
++		return 32
++	case AlgInet16:
++		return 15
++	case AlgFletcher16:
++		return 15.9
++	case AlgFletcher32:
++		return 31.9
++	case AlgSHA1:
++		return 32 // as used: a 4-byte prefix claim unless the rule says more
++	}
++	return 0
++}
++
++// Work is the abstract work of a check over n cover bytes (design section 2).
++func Work(a Alg, n int) int64 {
++	switch a {
++	case AlgSHA256d4:
++		return 2 * int64((n+63)/64)
++	case AlgSHA1:
++		return int64((n + 63) / 64)
++	}
++	return int64(n)
++}
++
++func reflect(v uint32, w int) uint32 {
++	return bits.Reverse32(v) >> (32 - uint(w))
++}
++
++// crcGeneric is a bitwise CRC of width 1..32 (reference implementation; the tests pin it to published vectors and
++// to the standard library). Check functions here are tiny on purpose: no tables, no allocation.
++func crcGeneric(w int, p Params, data []byte) uint32 {
++	mask := uint32(0xFFFFFFFF)
++	if w < 32 {
++		mask = 1<<uint(w) - 1
++	}
++	top := uint32(1) << uint(w-1)
++	crc := p.Init & mask
++	for _, b := range data {
++		if p.RefIn {
++			b = bits.Reverse8(b)
++		}
++		crc ^= uint32(b) << uint(w-8)
++		for i := 0; i < 8; i++ {
++			if crc&top != 0 {
++				crc = (crc<<1 ^ p.Poly) & mask
++			} else {
++				crc = crc << 1 & mask
++			}
++		}
++	}
++	if p.RefOut {
++		crc = reflect(crc, w)
++	}
++	return (crc ^ p.XorOut) & mask
++}
++
++// CRC16Of computes a CRC-16 with the given parameters.
++func CRC16Of(p Params, data []byte) uint16 { return uint16(crcGeneric(16, p, data)) }
++
++// InternetChecksum is RFC 1071: the ones-complement sum of 16-bit big-endian words, complemented.
++func InternetChecksum(data []byte) uint16 {
++	var s uint32
++	for i := 0; i+1 < len(data); i += 2 {
++		s += uint32(data[i])<<8 | uint32(data[i+1])
++	}
++	if len(data)%2 == 1 {
++		s += uint32(data[len(data)-1]) << 8
++	}
++	for s>>16 != 0 {
++		s = s&0xFFFF + s>>16
++	}
++	return ^uint16(s)
++}
++
++// Fletcher16 returns sum2<<8 | sum1 (mod 255).
++func Fletcher16(data []byte) uint16 {
++	var a, b uint32
++	for _, c := range data {
++		a = (a + uint32(c)) % 255
++		b = (b + a) % 255
++	}
++	return uint16(b<<8 | a)
++}
++
++// Fletcher32 over 16-bit little-endian words (the reference convention: "abcde" gives 0xF04FC729; a trailing odd byte
++// is padded with zero), mod 65535.
++func Fletcher32(data []byte) uint32 {
++	var a, b uint32
++	for i := 0; i < len(data); i += 2 {
++		w := uint32(data[i])
++		if i+1 < len(data) {
++			w |= uint32(data[i+1]) << 8
++		}
++		a = (a + w) % 65535
++		b = (b + a) % 65535
++	}
++	return b<<16 | a
++}
++
++// SHA256dPrefix is the first 4 bytes of SHA256(SHA256(data)), the Bitcoin message checksum.
++func SHA256dPrefix(data []byte) [4]byte {
++	h1 := sha256.Sum256(data)
++	h2 := sha256.Sum256(h1[:])
++	return [4]byte{h2[0], h2[1], h2[2], h2[3]}
++}
++
++// Compute returns the check value of cover as big-endian bytes (digest order for the hash algorithms); ok is false
++// for an unknown algorithm.
++func Compute(a Alg, p Params, cover []byte) (out []byte, ok bool) {
++	switch a {
++	case AlgCRC16:
++		v := CRC16Of(p, cover)
++		return []byte{byte(v >> 8), byte(v)}, true
++	case AlgCRC32:
++		v := crc32.ChecksumIEEE(cover)
++		return []byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}, true
++	case AlgCRC32C:
++		v := crc32.Checksum(cover, crc32.MakeTable(crc32.Castagnoli))
++		return []byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}, true
++	case AlgInet16:
++		v := InternetChecksum(cover)
++		return []byte{byte(v >> 8), byte(v)}, true
++	case AlgFletcher16:
++		v := Fletcher16(cover)
++		return []byte{byte(v >> 8), byte(v)}, true
++	case AlgFletcher32:
++		v := Fletcher32(cover)
++		return []byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}, true
++	case AlgSHA256d4:
++		d := SHA256dPrefix(cover)
++		return d[:], true
++	case AlgSHA1:
++		d := sha1.Sum(cover)
++		return d[:], true
++	}
++	return nil, false
++}
++
++// MatchBits is the number of leading bits (from the most significant) on which two equal-length byte strings agree.
++func MatchBits(a, b []byte) int {
++	n := 0
++	for i := range a {
++		if i >= len(b) {
++			break
++		}
++		x := a[i] ^ b[i]
++		if x == 0 {
++			n += 8
++			continue
++		}
++		return n + bits.LeadingZeros8(x)
++	}
++	return n
++}
++
++// uint reads width bytes as an unsigned integer in the given byte order and returns them as big-endian bytes, so
++// "le" fields are comparable with Compute output (hash digests are compared in digest order: use endian "be").
++func fieldBE(w []byte, off, width int, le bool) ([]byte, bool) {
++	if off < 0 || width <= 0 || off+width > len(w) {
++		return nil, false
++	}
++	f := make([]byte, width)
++	copy(f, w[off:off+width])
++	if le {
++		for i, j := 0, width-1; i < j; i, j = i+1, j-1 {
++			f[i], f[j] = f[j], f[i]
++		}
++	}
++	return f, true
++}
++
++func allEqual(b []byte) bool {
++	for _, c := range b {
++		if c != b[0] {
++			return false
++		}
++	}
++	return true
++}
++
++// degenerateField is the A_a3 field screen: an all-zero or all-0xFF field never counts.
++func degenerateField(f []byte) bool {
++	if len(f) == 0 {
++		return true
++	}
++	z, o := true, true
++	for _, c := range f {
++		if c != 0 {
++			z = false
++		}
++		if c != 0xFF {
++			o = false
++		}
++	}
++	return z || o
++}
++
++// LenField places the cover end by a length field in the window (design section 1).
++type LenField struct {
++	Offset, Width int
++	LE            bool
++	Plus          int
++}
++
++// CheckAtom is `check` (design section 1): one fixed placement, one algorithm, one test.
++type CheckAtom struct {
++	Alg      Alg
++	Params   Params
++	Start    int
++	End      int       // fixed end (exclusive); ignored when Len is set
++	Len      *LenField // end = Start + field + Plus
++	AtOffset int
++	AtWidth  int // 0 = OutBytes(Alg)
++	LE       bool
++	Bits     float64 // claimed bits (0 = ClaimBits(Alg))
++	MaxCover int     // 0 = MaxCover; configurable down only
++}
++
++// Eval runs the check on window w. Ineligible: window too short for the field or the cover, cover above the cap, an
++// unreadable length field, unknown algorithm, or the degenerate screen (cover shorter than ceil(2k/8) bytes or one repeated
++// byte, field all-zero or all-0xFF). The work charged is returned whatever the outcome.
++func (c *CheckAtom) Eval(w []byte) (Outcome, int64) {
++	maxc := c.MaxCover
++	if maxc <= 0 || maxc > MaxCover {
++		maxc = MaxCover
++	}
++	end := c.End
++	if c.Len != nil {
++		lf, ok := fieldBE(w, c.Len.Offset, c.Len.Width, c.Len.LE)
++		if !ok || c.Len.Width > 4 {
++			return Ineligible, 1
++		}
++		var v int
++		for _, b := range lf {
++			v = v<<8 | int(b)
++		}
++		end = c.Start + v + c.Len.Plus
++	}
++	if c.Start < 0 || end < c.Start || end-c.Start > maxc || end > len(w) {
++		return Ineligible, 1
++	}
++	width := c.AtWidth
++	if width == 0 {
++		width = OutBytes(c.Alg)
++	}
++	f, ok := fieldBE(w, c.AtOffset, width, c.LE)
++	if !ok || width != OutBytes(c.Alg) && c.Alg != AlgSHA1 {
++		return Ineligible, 1
++	}
++	cover := w[c.Start:end]
++	k := c.Bits
++	if k == 0 {
++		k = ClaimBits(c.Alg)
++	}
++	need := int((2*k + 7) / 8)
++	if len(cover) < need || allEqual(cover) || degenerateField(f) {
++		return Ineligible, 1
++	}
++	work := Work(c.Alg, len(cover))
++	v, ok := Compute(c.Alg, c.Params, cover)
++	if !ok {
++		return Ineligible, 1
++	}
++	if len(v) > width {
++		v = v[:width] // a hash prefix
++	}
++	if string(v) == string(f) {
++		return Match, work
++	}
++	return NoMatch, work
++}
++
++// CheckBits evaluates a check at its placement and reports the number of leading check bits that agree (the falsifier's
++// ladder format) without the eligibility screens beyond placement; -1 when the placement is not readable.
++func (c *CheckAtom) CheckBits(w []byte) int {
++	end := c.End
++	width := c.AtWidth
++	if width == 0 {
++		width = OutBytes(c.Alg)
++	}
++	if c.Len != nil {
++		lf, ok := fieldBE(w, c.Len.Offset, c.Len.Width, c.Len.LE)
++		if !ok {
++			return -1
++		}
++		var v int
++		for _, b := range lf {
++			v = v<<8 | int(b)
++		}
++		end = c.Start + v + c.Len.Plus
++	}
++	f, ok := fieldBE(w, c.AtOffset, width, c.LE)
++	if !ok || c.Start < 0 || end < c.Start || end > len(w) || end-c.Start > MaxCover {
++		return -1
++	}
++	v, ok := Compute(c.Alg, c.Params, w[c.Start:end])
++	if !ok {
++		return -1
++	}
++	if len(v) > width {
++		v = v[:width]
++	}
++	return MatchBits(v, f)
++}
+diff --git a/go/internal/exp/fprim/rule.go b/go/internal/exp/fprim/rule.go
+new file mode 100644
+index 0000000..064f657
+--- /dev/null
++++ b/go/internal/exp/fprim/rule.go
+@@ -0,0 +1,254 @@
++package fprim
++
++import "bytes"
++
++// Side says which message of a pair an atom reads.
++type Side uint8
++
++const (
++	Dst Side = iota // the response (or the later message of a pair); the only side of a single-message rule
++	Src             // the request (or the earlier message)
++)
++
++// ConstAtom is a masked constant at a fixed offset (the magic or signature of one message). Mask nil means all bits.
++type ConstAtom struct {
++	Side        Side
++	Offset      int
++	Value, Mask []byte
++	ClaimedBits float64 // empirical bits of the constant (learner's measurement), 0 if unmeasured
++}
++
++func (c *ConstAtom) match(w []byte) bool {
++	if c.Offset < 0 || c.Offset+len(c.Value) > len(w) {
++		return false
++	}
++	for i, v := range c.Value {
++		m := byte(0xFF)
++		if c.Mask != nil {
++			m = c.Mask[i]
++		}
++		if (w[c.Offset+i]^v)&m != 0 {
++			return false
++		}
++	}
++	return true
++}
++
++// SideCheck is a check atom on one message.
++type SideCheck struct {
++	Side Side
++	CheckAtom
++}
++
++// Selector picks the pair: the first message of turn FromTurn in direction FromDir (the source) and the first message of
++// turn ToTurn in direction ToDir (the destination); a turn is the maximal same-direction run of messages in a flow,
++// counted from 1. The zero value is request to first response.
++type Dir uint8
++
++const (
++	C2S Dir = iota
++	S2C
++)
++
++type Selector struct {
++	FromDir  Dir
++	FromTurn int
++	ToDir    Dir
++	ToTurn   int
++}
++
++// RequestResponse pairs the first message of the client with the first message of the server. The server answers in
++// its first turn, which is turn 2 of the flow when the client speaks first.
++var RequestResponse = Selector{FromDir: C2S, FromTurn: 1, ToDir: S2C, ToTurn: 2}
++
++// DTLSCookie pairs the server's turn 2 (HelloVerifyRequest) with the client's turn 3 (second ClientHello).
++var DTLSCookie = Selector{FromDir: S2C, FromTurn: 2, ToDir: C2S, ToTurn: 3}
++
++// Rule is ONE conjunction: constants, checks, echo and derive atoms together (echo ∧ const composition). All cheap
++// constants are tested first, then checks, then echo and derive atoms; each stage runs only if every earlier atom
++// matched, so work is spent only on near-candidates. A rule with no echo or derive atom is a single-message rule.
++type Rule struct {
++	ID      string
++	Consts  []ConstAtom
++	Checks  []SideCheck
++	Echos   []EchoAtom
++	Derives []DeriveAtom
++	Pair    Selector
++	MinDiff int // 0 = MinDiff (A_d5); the reflection screen applies to pair rules
++}
++
++// IsPair reports whether the rule needs two messages.
++func (r *Rule) IsPair() bool { return len(r.Echos)+len(r.Derives) > 0 }
++
++// ClaimedBits is the credited structural bits of the relational and check atoms (not of the constants, whose bits are
++// empirical and credited by the learner): the sum of the check claims, and the minimum-capped echo or derive claim
++// (one relation counts, the cap is on the rule's relational total).
++func (r *Rule) ClaimedBits() float64 {
++	var k float64
++	for i := range r.Checks {
++		b := r.Checks[i].Bits
++		if b == 0 {
++			b = ClaimBits(r.Checks[i].Alg)
++		}
++		k += b
++	}
++	var rel float64
++	for _, e := range r.Echos {
++		rel += Claim(e.Bits)
++	}
++	for _, d := range r.Derives {
++		rel += Claim(d.Bits)
++	}
++	return k + Claim(rel)
++}
++
++func (r *Rule) minDiff() int {
++	if r.MinDiff > 0 {
++		return r.MinDiff
++	}
++	return MinDiff
++}
++
++// Pending is the state kept for a source message: the precomputed source-side result, the extracted request fields
++// (at most MaxEchoBytes each) and a KeepWindow-byte prefix for the reflection screen. Never the whole message.
++type Pending struct {
++	Fields [][]byte // one per echo atom, then one per derive atom
++	Excl   [][2]int // source ranges of the extracted fields
++	Keep   []byte
++	Len    int
++}
++
++// Prepare evaluates the source side: source constants and checks first, then the request-field extraction. Outcome NoMatch
++// means the rule cannot fire on this source (nothing is kept); Ineligible means the unit is not an observation.
++func (r *Rule) Prepare(src []byte) (Pending, Outcome, int64) {
++	var p Pending
++	var work int64 = 1
++	for i := range r.Consts {
++		if r.Consts[i].Side == Src && !r.Consts[i].match(src) {
++			return p, NoMatch, work
++		}
++		work++
++	}
++	for i := range r.Checks {
++		if r.Checks[i].Side != Src {
++			continue
++		}
++		o, w := r.Checks[i].Eval(src)
++		work += w
++		if o != Match {
++			return p, o, work
++		}
++	}
++	for _, e := range r.Echos {
++		v, lo, hi, ok := e.Req.Extract(src)
++		if !ok || denied(v, e.Deny) {
++			return p, Ineligible, work
++		}
++		p.Fields = append(p.Fields, append([]byte(nil), v...))
++		p.Excl = append(p.Excl, [2]int{lo, hi})
++	}
++	for _, d := range r.Derives {
++		v, lo, hi, ok := d.Req.Extract(src)
++		if !ok || denied(v, d.Deny) {
++			return p, Ineligible, work
++		}
++		p.Fields = append(p.Fields, append([]byte(nil), v...))
++		p.Excl = append(p.Excl, [2]int{lo, hi})
++	}
++	n := len(src)
++	if n > KeepWindow {
++		n = KeepWindow
++	}
++	p.Keep = append([]byte(nil), src[:n]...)
++	p.Len = len(src)
++	return p, Match, work
++}
++
++// Finish evaluates the destination side against the kept source state: destination constants, destination checks, then
++// the echo and derive comparisons, then the non-reflection screen (A_d5).
++func (r *Rule) Finish(p Pending, dst []byte) (Outcome, int64) {
++	var work int64 = 1
++	for i := range r.Consts {
++		if r.Consts[i].Side == Dst && !r.Consts[i].match(dst) {
++			return NoMatch, work
++		}
++		work++
++	}
++	for i := range r.Checks {
++		if r.Checks[i].Side != Dst {
++			continue
++		}
++		o, w := r.Checks[i].Eval(dst)
++		work += w
++		if o != Match {
++			return o, work
++		}
++	}
++	var dstEx [][2]int
++	fi := 0
++	for _, e := range r.Echos {
++		v, lo, hi, ok := e.Resp.Extract(dst)
++		if !ok {
++			return Ineligible, work
++		}
++		work += 2
++		if !bytes.Equal(v, p.Fields[fi]) {
++			return NoMatch, work
++		}
++		dstEx = append(dstEx, [2]int{lo, hi})
++		fi++
++	}
++	for _, d := range r.Derives {
++		v, lo, hi, ok := d.Resp.Extract(dst)
++		if !ok {
++			return Ineligible, work
++		}
++		g, w, ok := derive(d.Fn, d.Const, p.Fields[fi])
++		if !ok {
++			return Ineligible, work
++		}
++		work += w
++		if !bytes.Equal(v, g) {
++			return NoMatch, work
++		}
++		dstEx = append(dstEx, [2]int{lo, hi})
++		fi++
++	}
++	if diffOutside(p.Keep, p.Len, dst, p.Excl, dstEx) < r.minDiff() {
++		return Ineligible, work // a reflected copy, mirror or duplicated frame
++	}
++	return Match, work
++}
++
++// EvalPair is Prepare then Finish on two whole messages (the unit tests and the falsifier's evaluator use it).
++func (r *Rule) EvalPair(src, dst []byte) (Outcome, int64) {
++	p, o, w := r.Prepare(src)
++	if o != Match {
++		return o, w
++	}
++	o2, w2 := r.Finish(p, dst)
++	return o2, w + w2
++}
++
++// EvalWindow evaluates a single-message rule (constants and checks on the one window). Rules with echo or derive atoms are
++// ineligible here.
++func (r *Rule) EvalWindow(w []byte) (Outcome, int64) {
++	if r.IsPair() {
++		return Ineligible, 1
++	}
++	var work int64 = 1
++	for i := range r.Consts {
++		if !r.Consts[i].match(w) {
++			return NoMatch, work
++		}
++		work++
++	}
++	for i := range r.Checks {
++		o, wk := r.Checks[i].Eval(w)
++		work += wk
++		if o != Match {
++			return o, work
++		}
++	}
++	return Match, work
++}
