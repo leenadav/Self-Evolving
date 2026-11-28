@@ -15,3 +15,5 @@ No experiment has run. "Support" is only what exists today.
 | Commercial advantage | n/a | none | none | beyond this program |
 | Landing format reaches a useful share of novel protocols | H-COV | code read: 161/256 first bytes direct-Unknown; text-first unreachable; raw patterns need ≥ 7-byte literal | structural limits proven; share unmeasured | E (MVE Stage 0) |
 | Certified uniform-null FP is informative | H-T-11b | derived: ≥ 7-byte literal ⇒ ≤ 2^-45 floor | predicted uninformative | E |
+| Authoritative gap channel misses false identifications (L-16) | F/I | Stage 0 (engineer): 227 of 1 822 nDPI-labelled unimplemented-protocol flows identified as an implemented family (about 12.5 %, labels unverified; DNScrypt as DNS dominates) | empirical, dev frame, unverified labels | falsifier held-out |
+| Outer-phase dispatched flows unchanged by signature sets (H-T-10 (i)) | H-T-10 | Stage 1: 0 differences in 4 218 dispatched, 934 hinted, 1 122 datagrams (Bonferroni 0.16 % at most); decrypted-plaintext inner phase changes the outer verdict even with a never-matching set | held as restated; inner effect demonstrated | inner-phase cases for every variant |

@@ -11,8 +11,9 @@ only: I ran nothing and read no engine code this round. Where I rely on the engi
   rule count/evaluations/target FP, and the empirical gate is stated in messages, not independent units. As written it *lowers*
   the guard from 56 to 32 uniform bits and relies on an empirical bound that cannot be strong (M2).
 - **D** inherits both and lacks the index the cost predictions assume (M6).
-- **Measurability:** 9 of my 18 predictions are measurable as built, 4 need small additions, 5 need the missing rule source
-  or the robust-null computation (§4). No mismatch is a theory refutation; all are fixable before any variant runs.
+- **Measurability (§4):** of my 18 predictions, 8 are measurable as built (V14 compromised by M1), 2 partly (V13, V18), and 8 need
+  the missing rule source, the spec bit counts, the robust-null computation or `decision_offset`. No mismatch is a theory
+  refutation; all are fixable before any variant runs.
 
 ## 2. Does each variant keep a bounded, certified guard instead of removing it?
 

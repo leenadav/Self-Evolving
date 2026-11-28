@@ -320,14 +320,15 @@ weak (no measurement exists); they are priors with the stated confidence, and th
 | V8 | **Robust null beats uniform null.** Number of rules with a certified-uniform FP ≤ 1e-9 that show an empirical FP drops by ≥ 3× when the robust null is the gate | 0.7 | < 1.5× |
 | V9 | **Efficiency.** Among protocols expressible in both A and C3, median η_A ≤ 0.6 and median η_C3 ≥ 0.85 | 0.6 | η_C3 − η_A < 0.1 |
 | V10 | **CPU, unknown path.** Per flow, A/C2 cost ratio ≥ 3 with whole-segment feeding and ≥ 20 with 1-byte feeding; segmentation sensitivity (1-byte vs whole) ≤ 1.5× for C2, ≥ 20× for A | 0.65 / 0.8 | ratio < 1.2 |
-| V11 | **Memory.** Retained bytes per unknown flow: C ≤ 64 vs A 2 000 (≥ 30× lower); D adds ≤ 64 retained bytes per live dispatched flow | 0.9 / 0.7 | C > 256 B |
-| V12 | **Latency.** Bytes-to-decision p50 for flows with an expressible rule: C ≤ 64 vs A = buffer-full/End; time-to-decision ≤ A | 0.85 / 0.8 | C worse than A |
+| V11 | **Memory.** *(amended D-009 before any run: design allows offsets ≤ 63 and windows ≤ 256, so P_max ≈ 320)* Retained bytes per unknown flow = P of the rule set: ≤ 320 (≤ 256 without windows) vs A 2 000 (≥ 6× lower); D adds ≤ P per live dispatched flow | 0.9 / 0.7 | C > 320 B |
+| V12 | **Latency.** *(needs `ExpVerdict.decision_offset`, see VARIANT_DESIGN_REVIEW M5)* Bytes-to-decision p50 for flows with an expressible rule: C ≤ P (≤ 320) vs A = buffer-full/End; time-to-decision ≤ A | 0.85 / 0.8 | C worse than A |
 | V13 | **Overhead on dispatched flows (D, shadow all).** Naive per-rule evaluation at R = 100 adds ≥ +30 % to the baseline p50 per flow; the **indexed** prefilter adds ≤ +10 % at R = 100 and ≤ +25 % at R = 1 000 | 0.6 / 0.55 / 0.5 | indexed > +25 % at R = 100 |
 | V14 | **Authoritative isolation.** Authoritative event streams byte-identical in A vs B, C, D with the experimental channel on, over the whole corpus: 0 differences | 0.95 | any difference (an implementation defect, to the clone's owner) |
 | V15 | **Conflicts.** ≤ 0.5 % of known-family units trigger any conflicting admissible rule at R = 100; forced sub-threshold rules ≥ 5× higher | 0.7 / 0.7 | > 2 % |
 | V16 | **Abstention.** Ambiguity abstentions ≤ 1 % of matches; budget abstentions ≤ 0.1 % at default caps; insufficient-bytes abstention costs ≤ 2 pp recall | 0.7 / 0.8 / 0.7 | any exceeds twice its bound |
 | V17 | **UDP multiplicity.** Measured flow-level FP of UDP rules vs 1 − (1 − p)^k within a factor 2 for k up to 1 000 (random payloads) | 0.8 | factor > 5 |
 | V18 | **Stable evaluation.** For fixed-offset atoms the verdict is independent of segmentation (0 differences between 1-byte and whole feeding); for the legacy regex it is not required | 0.95 | any difference for C |
+| V19 | **Worst-case cost (added with the engineer's prior).** For the maximal admissible rule set at equal rule count, the C per-message worst-case CPU is ≥ 100× lower than A's measured worst case (Stage 1: ≈ 1.2 s, `budget_exhausted`) | 0.8 | ratio < 10 |
 
 ### 10.5 Variant gates
 - **G-V1 safety (hard):** V14 must hold; ambiguity/budget abstention must not convert to a match (U ≠ T, tested by
