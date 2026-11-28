@@ -1,0 +1,35 @@
+rows 248 clusters 29
+cluster                impls  ops  sess both-dir turns>=2  maxc2s
+AMQP 0-9-1                 1    7     7        7        7       8
+CoAP                       1    7     7        7        7      32
+D-Bus (TCP)                1    5     5        5        5      19
+DICT                       1    6     6        6        6      73
+DNS                        2   13    13       13       13      53
+DRb (Ruby)                 1    6     6        6        6     356
+Gopher                     1    7     7        7        7      11
+HTTP/1.x                   4   24    24       24       24     206
+HTTP/2                     1    6     6        6        6     151
+Java RMI (JRMI)            1    6     6        6        6       7
+LDAP                       1    7     7        7        7      46
+Memcached                  2   11    11       10       10      57
+Modbus/TCP                 1    6     6        6        6      19
+MySQL                      1    6     6        6        6     192
+NTP                        1    6     6        6        6      48
+NetBIOS name (NBNS)        1    2     2        0        0     100
+RADIUS                     1    6     6        5        5     118
+Redis (RESP)               2   14    15       15       15      36
+SMTP                       2   11    11       11       11      18
+SNMP                       1    7     7        6        6      48
+SSH                        2   11    11       11       11      43
+STUN/TURN                  1    4    10       10       10      60
+Syslog (TCP)               1    6     6        0        0     691
+Syslog (UDP)               1    7     7        0        0     101
+TFTP                       2   11    11       11       11      48
+Telnet                     1    6     6        6        6      27
+ZeroMQ (ZMTP)              3   13    13       13       13      10
+iSCSI                      1    7    14       14       14     492
+rsync daemon               1    6     6        6        6      41
+tcp first_c2s clusters 19 {'64': 6, '128': 5, '256': 2}
+tcp first_s2c clusters 19 {'64': 11, '128': 10, '256': 9}
+udp first_c2s clusters 7 {'64': 1, '128': 0, '256': 0}
+udp first_s2c clusters 7 {'64': 5, '128': 2, '256': 1}
