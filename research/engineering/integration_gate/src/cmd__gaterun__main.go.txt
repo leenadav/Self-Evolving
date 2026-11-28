@@ -16,7 +16,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"syscall"
 	"time"
 
 	"github.com/leenadav/protocol-detector/go/internal/exp/gate"
@@ -38,10 +37,9 @@ type config struct {
 	Offline                                              bool
 	// Layer A (mandatory): the public key must live outside the tree a proposer can write (falsifier C2).
 	PublicKeyPath, SnapshotPath, SigPath, StatePath, GovRoot, RegistryPath string
-	// RunAs (optional): run the verifier under this uid/gid (W7). Both must be set; the loop must hold no DAC override and
-	// the private directory must belong to that uid (falsifier, #80 at 4aa62d2).
-	RunAsUID, RunAsGID *uint32
-	AnchorD0           string // sha256 of the original anchor (D-050)
+	// No RunAs: SR-60 forbids credential code in the product tree (go/). The uid boundary between the loop and the
+	// verifier is set by the gate-side harness through l1.ExecChecker.PrepareCmd (L1 #95), outside this command.
+	AnchorD0 string // sha256 of the original anchor (D-050)
 }
 
 func strict(path string, v any) error {
@@ -92,13 +90,6 @@ func main() {
 		ContentPath: c.ContentPath, ContentSHA256: c.ContentSHA256, PrivateDir: c.PrivateDir, ReportDir: c.ReportDir,
 		LedgerPath: c.LedgerPath, MaxQueries: c.MaxQueries, Timeout: time.Duration(c.TimeoutSeconds) * time.Second,
 		Build: b.Build}
-	if (c.RunAsUID == nil) != (c.RunAsGID == nil) {
-		fmt.Println("ERROR config: RunAsUID and RunAsGID must be set together")
-		os.Exit(2)
-	}
-	if c.RunAsUID != nil {
-		x.RunAs = &syscall.Credential{Uid: *c.RunAsUID, Gid: *c.RunAsGID}
-	}
 	var gov *gate.Governance
 	if pb, err := os.ReadFile(c.PublicKeyPath); err == nil {
 		if pk, err := gate.ParsePublicKey(pb); err == nil {

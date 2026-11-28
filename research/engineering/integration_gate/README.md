@@ -12,6 +12,8 @@ This implements `research/contracts/integration/INTEGRATED_VERIFICATION_ARCHITEC
 | `cmd/gaterun` | clone | Runs one request through the full chain with the real verifier and prints only the verdict and its reason. This is the harness the falsifier asked for (S7). |
 | `e2e/make_config.py`, `e2e/make_snapshot.py`, `registry/registry_v1.json` | here | `make_config.py` writes a config, rule store, witnesses and request; it refuses any verifier that is not v3 `4d9b257c…56c38`. `make_snapshot.py` writes the unsigned snapshot, and the custodian signs it with the openssl lines in its header. The registry has A1, A8, A10 and A5. A5 needs `B:collision`, which no layer produces yet, so a `claimed/*` rule is refused. |
 
+**Base update (after #95):** apply on top of L1 v6 with #95, as on main (PrepareCmd, no RunAs). The patch leaves out `exp/l1`. `gaterun` holds no credential code (SR-60). The uid boundary between the loop and the verifier is the gate-side harness's `PrepareCmd`, outside the product tree. With #95 applied, `go test ./cmd/protodetect` passes (clone `f811ed2`).
+
 **Authoritative channel (experimental, `2fdfb28`/`0a81dc8`).** `rules/auth.go` and `rulebuild/auth.go`, plus an 8-line engine hook. Design, tests and limits are in `AUTHORITATIVE_BUILD_DESIGN.md` §8. The new commits run `974c447..0a81dc8`.
 
 **Tests.** 65 pass in `gate` and `rulebuild`, `-race` is clean, and gofmt and vet are clean. `l1` still passes, both in the production build (58 s) and with `-tags l1testpin` (62 s, which adds the contract tests).

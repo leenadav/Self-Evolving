@@ -60,3 +60,5 @@ All of these halt.
 - (b) ExecChecker makes its out/ directory 0700, chowned to RunAs, so the loop cannot read report.json and the result is `report-missing-or-unbound`. **Open, in L1's code (engineer's lane)**: the directory needs 0755, and RunAs has no end-to-end test.
 
 No datagram hidden companion exists (A1h is 100% stream). For the NTP override, the false-positive claim on unseen datagrams therefore rests on Layer C.
+
+**Update, 22:00 UTC (SR-60).** The product's SR-60 test forbids credential code under `go/`, so (b) and (c) are superseded. L1 #95 removed `RunAs` in favour of a gate-side `PrepareCmd`, and the loop now pre-creates `report.json`. `gaterun` no longer sets a credential. A run with uid separation now needs a gate harness that supplies `PrepareCmd` from outside the product tree. `go test ./cmd/protodetect` passes in the clone at `f811ed2`.
