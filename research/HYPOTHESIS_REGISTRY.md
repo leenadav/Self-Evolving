@@ -31,3 +31,7 @@ Updated after Phase B (falsifier challenge C-01..C-14). No hypothesis has experi
 | H-N1 | Feasibility: ≥ 72 TCP c2s and ≥ 40 UDP c2s family-units from licence-clear loopback software | 0.35 / 0.3 [G] | proposed (E1) | a miss is "data-limited", not a protocol result |
 | H-N2 | Scaling: `verified` count follows m_fresh·log₂(N/1.609) ≥ θ; (a) none above the formula, (b) ≥ 80 % of the formula's rules verified | (b) 0.6 [G] | proposed (E2) | |
 | H-N3 | Calibration of the verification procedure: ≤ 25 % of ~300 short calibration rules exceed `p_cert` on held-out families | 0.6 [G] | proposed (E2) | failure → gate v3 |
+| H-R1 | Extended census (E0b): ≥ 3 of 40 protocols C-only `verified`-capable at N ≤ 190 at κ = 0.5 once relations, server first-turn and echo/seq components are counted | 0.4 [G] | proposed (REDIRECT_PROPOSAL §6) | kill K-E1 |
+| H-R2 | Dependence: ≥ 70 % of component pairs have joint / cross-flow-shuffle ratio ≤ 2 on negative flows | 0.5 [G] | proposed | kill K-E2 |
+| H-R3 | Variant E-a passes isolation and bounds (zero authoritative difference, ≤ 512 B + 64 B per flow, work ≤ X_flow) | 0.9 [G] | proposed | K-E3, K-E4 |
+| H-R4 | After the E1 corpus, E-a has ≥ 3 more `verified` protocols than D (new falsifier commitment, one look) | 0.25 [G] | proposed | K-E5 |
