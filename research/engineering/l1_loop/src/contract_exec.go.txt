@@ -215,9 +215,6 @@ func (x *ExecChecker) Check(req ContractRequest) (verdict ContractVerdict) {
 			return x.fail(c.why) // a changed verifier, anchor or case file voids the freeze
 		}
 	}
-	if why := x.spend(); why != "" {
-		return x.fail(why)
-	}
 	res, err := x.Build(req)
 	if res.Cleanup != nil {
 		defer res.Cleanup()
@@ -254,9 +251,17 @@ func (x *ExecChecker) Check(req ContractRequest) (verdict ContractVerdict) {
 	}
 	if x.RunAs != nil {
 		_ = os.Chown(out, int(x.RunAs.Uid), int(x.RunAs.Gid))
+		// the loop's own user must read report.json that the RunAs user writes here: only the owner may create files, others may read
+		if err := os.Chmod(out, 0o755); err != nil {
+			return x.fail("workdir-failed")
+		}
 	}
 	if err := os.Chmod(work, 0o555); err != nil {
 		return x.fail("workdir-failed")
+	}
+	// the query is spent after every check that does not touch the hidden data and before the verifier starts (W8); a build failure costs none
+	if why := x.spend(); why != "" {
+		return x.fail(why)
 	}
 	rep := filepath.Join(out, "report.json")
 	to := x.Timeout
