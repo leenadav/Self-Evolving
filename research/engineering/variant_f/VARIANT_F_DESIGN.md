@@ -178,3 +178,23 @@ Q6 theorist: Renyi-2 with the 2^-4 frequent-cell screen and the cap of 32, or mi
 Q8 falsifier: confirm the three relations and their placements from the specs, and which non-target lineages echo at those placements (A_d2 list). Q9 falsifier: the
 cross-pair placebo as an evaluator tool on your alignments, same format as the check placebo? Q10 both: is a reflected copy (A_d5, MinDiff = 4) the right screen, and is the
 `PairWindows`/`PairCandidate` shape acceptable for the loop?
+
+## 16. Addendum 2 (coordinator): the `derive` relation and turn-2 to turn-3 pairing
+Both are spec-public facts, so no secret is involved; both stay design only.
+
+**derive atom.** `echo` says F_resp = F_req. `derive` says F_resp = g(F_req [, public constant]) for a fixed public function g:
+```json
+{"kind":"derive","req":{...placement...},"resp":{...placement...},"fn":"ws_accept|b64|sha1|sha256|crc32|...","const":"258EAFA5-E914-47DA-95CA-C5AB0DC85B11","claim":{...}}
+```
+First instance: WebSocket (RFC 6455), `Sec-WebSocket-Accept` = base64(SHA-1(`Sec-WebSocket-Key` value || GUID)), 160 bits of output (28 base64 characters).
+- **Bit claim.** The relation holds for a non-target pair with probability about 2^-min(160, H) where H is the Renyi-2 entropy of the response value, never more than the entropy of the *request key* (a client that sends a fixed key, or a server that answers a fixed value, gives 0 bits: screened as a frequent value). Cap 32 as for echo, label `assumed` until measured; the cross-pair placebo is the same (response of flow i against request of flow j, derived with g) and tests the null directly.
+- **Assumptions** A_d1 to A_d5 as for echo, plus **A_d6**: g is public and total, the function and its constants are fixed in the rule (no search), and the extraction handles the encoding exactly (header value trimmed, base64 canonical).
+- **Limits.** `fn` is chosen from a closed list; input bytes at most `MaxEchoBytes` (64); work = one hash compression per 64 bytes, at most 2; no allocation beyond the stack buffer. An unknown `fn`, a malformed encoding or an over-cap input makes the unit ineligible, never a match.
+- **Spoofing.** The universal limit applies: anyone who sees the request can compute the answer (public function, public key), so this is a benign-traffic discriminator, not authentication.
+
+**Turn-2 to turn-3 pairing (DTLS and other multi-round handshakes).** The echo carries a value that is first created by the server in turn 2 (the cookie of a HelloVerifyRequest) and is echoed by the client in turn 3 (the second ClientHello). So the pair is (server message of turn 2, client message of turn 3) instead of (request, first response). The atom gets an explicit pairing selector: `pair:{"from":{"dir":"s2c","turn":2},"to":{"dir":"c2s","turn":3}}`, where a turn is the maximal same-direction run (the loopback definition), counted per flow.
+- Pairing memory: the pending table keeps at most the extracted field of the *source* message per flow and per selector, under the same global cap, outstanding limit and `T_pair` as section 12; a source message older than `T_pair` expires.
+- The null differs: the value is server-generated, so the independence assumption becomes "the server cookie is unpredictable to a client of a different session"; the cross-pair placebo pairs a cookie of one session with the turn-3 message of another. A server that uses a fixed or counter cookie gives 0 bits (frequent-value screen).
+- Loop interface: the paired unit holds `Pair{Src, Dst []byte}` and turn labels; `PairCandidate.EvalPair(src, dst)` is unchanged in shape.
+- Not claimed: reassembly of fragmented DTLS handshake messages (a cookie split across datagrams makes the unit ineligible), and retransmitted ClientHellos (the first copy at turn 3 is used; duplicates are one observation by the collapse key).
+- Open questions: Q11 theorist, cap 32 for `derive` as well? Q12 falsifier, which sealed lineages carry DTLS and WebSocket for the cross-pair placebo, and are the turn definitions of the loopback corpus (maximal same-direction run) the right ones for DTLS flights?
