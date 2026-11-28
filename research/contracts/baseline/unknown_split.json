@@ -1,0 +1,505 @@
+{
+ "codes": {
+  "ambiguous": {
+   "cases": 16,
+   "distinct_payloads": 5,
+   "families": [
+    [
+     "text-21-smtp-220-ambiguous",
+     3
+    ],
+    [
+     "text-36-imap-untagged-plain",
+     3
+    ],
+    [
+     "text-60-ftp-user-ambiguous",
+     3
+    ],
+    [
+     "text-61-ftp-pass-ambiguous",
+     3
+    ],
+    [
+     "text-65-irc-user",
+     3
+    ],
+    [
+     "hint-text",
+     1
+    ]
+   ],
+   "mutated_variants": 0,
+   "reason_sentences": 4,
+   "top_reasons": [
+    [
+     "Command shared by FTP and POP3; the server greeting decides",
+     6
+    ],
+    [
+     "A 220 server greeting alone is ambiguous between SMTP and FTP; a client command is required",
+     4
+    ],
+    [
+     "Untagged text without explicit IMAP revision capabilities is ambiguous",
+     3
+    ],
+    [
+     "USER with four parameters is valid for FTP and IRC; the server direction decides",
+     3
+    ]
+   ],
+   "variants": [
+    [
+     "whole",
+     5
+    ],
+    [
+     "bytes",
+     5
+    ],
+    [
+     "sevens",
+     5
+    ],
+    [
+     "greeting",
+     1
+    ]
+   ],
+   "with_hint": 1
+  },
+  "no-dispatch": {
+   "cases": 77,
+   "distinct_payloads": 43,
+   "families": [
+    [
+     "tls-17-not-handshake",
+     4
+    ],
+    [
+     "framed-07-postgresql-bad-version",
+     4
+    ],
+    [
+     "framed-45-zmtp-v2",
+     4
+    ],
+    [
+     "desktop-26-x11-setup-version",
+     4
+    ],
+    [
+     "database-11-tns-connect-version",
+     4
+    ],
+    [
+     "messaging-29-amqp-start-method",
+     4
+    ],
+    [
+     "messaging-41-onc-fragment",
+     4
+    ],
+    [
+     "messaging-57-diameter-command",
+     4
+    ],
+    [
+     "tunnel-08-bgp-marker",
+     4
+    ],
+    [
+     "tunnel-37-fastcgi-version",
+     4
+    ],
+    [
+     "session-14-tacacs-version",
+     4
+    ],
+    [
+     "kerberos-35-unknown-tag",
+     4
+    ],
+    [
+     "kerberos-36-trailing",
+     4
+    ],
+    [
+     "tpkt-52-tpkt-version",
+     4
+    ],
+    [
+     "database-18-tns-checksum",
+     3
+    ],
+    [
+     "tunnel-15-openvpn-data",
+     3
+    ],
+    [
+     "tunnel-17-openvpn-key-id",
+     3
+    ],
+    [
+     "tns",
+     2
+    ],
+    [
+     "stun",
+     1
+    ],
+    [
+     "rfb",
+     1
+    ],
+    [
+     "bgp",
+     1
+    ],
+    [
+     "dcerpc",
+     1
+    ],
+    [
+     "kafka",
+     1
+    ],
+    [
+     "modbus",
+     1
+    ],
+    [
+     "amqp",
+     1
+    ],
+    [
+     "xmpp",
+     1
+    ],
+    [
+     "x11",
+     1
+    ],
+    [
+     "afp",
+     1
+    ]
+   ],
+   "mutated_variants": 12,
+   "reason_sentences": 1,
+   "top_reasons": [
+    [
+     "Prefix outside supported protocol families",
+     77
+    ]
+   ],
+   "variants": [
+    [
+     "whole",
+     17
+    ],
+    [
+     "bytes",
+     17
+    ],
+    [
+     "sevens",
+     17
+    ],
+    [
+     "half",
+     14
+    ],
+    [
+     "mutated",
+     12
+    ]
+   ],
+   "with_hint": 0
+  },
+  "profile-unsupported": {
+   "cases": 396,
+   "distinct_payloads": 146,
+   "families": [
+    [
+     "hint-dcerpc",
+     6
+    ],
+    [
+     "hint-fins",
+     6
+    ],
+    [
+     "hint-onc-rpc",
+     6
+    ],
+    [
+     "hint-rfb",
+     6
+    ],
+    [
+     "hint-afp",
+     5
+    ],
+    [
+     "hint-fastcgi",
+     5
+    ],
+    [
+     "hint-mongodb",
+     5
+    ],
+    [
+     "hint-spice",
+     5
+    ],
+    [
+     "hint-x11-server",
+     5
+    ],
+    [
+     "tpkt-12-rdp-offer-flags",
+     5
+    ],
+    [
+     "tpkt-14-rdp-routing-token",
+     5
+    ],
+    [
+     "tpkt-29-rdp-confirm-alone",
+     5
+    ],
+    [
+     "tpkt-30-rdp-request-alone",
+     5
+    ],
+    [
+     "tpkt-36-iso-tsap-no-tsap",
+     5
+    ],
+    [
+     "desktop-09-giop-version-10",
+     4
+    ],
+    [
+     "desktop-10-giop-fragment",
+     4
+    ],
+    [
+     "desktop-36-spice-version",
+     4
+    ],
+    [
+     "database-hinted-31-mongodb-flags",
+     4
+    ],
+    [
+     "ics-hinted-11-s7comm-cotp",
+     4
+    ],
+    [
+     "tunnel-09-bgp-update",
+     4
+    ],
+    [
+     "tunnel-25-pptp-call",
+     4
+    ],
+    [
+     "service-09-dcerpc-auth",
+     4
+    ],
+    [
+     "service-10-dcerpc-fragment",
+     4
+    ],
+    [
+     "service-25-xmpp-prolog",
+     4
+    ],
+    [
+     "session-24-socks5-auth-only",
+     4
+    ],
+    [
+     "hint-amqp",
+     4
+    ],
+    [
+     "hint-bolt",
+     4
+    ],
+    [
+     "hint-cql",
+     4
+    ],
+    [
+     "hint-diameter",
+     4
+    ],
+    [
+     "hint-ethernet-ip",
+     4
+    ],
+    [
+     "hint-tds",
+     4
+    ],
+    [
+     "hint-x11",
+     4
+    ],
+    [
+     "smb-007-smb2-request-command",
+     4
+    ],
+    [
+     "smb-032-smb2-response-unknown-dialect",
+     4
+    ],
+    [
+     "smb-035-smb2-response-status",
+     4
+    ],
+    [
+     "smb-074-smb1-request-other-command",
+     4
+    ],
+    [
+     "smb-078-smb1-response-words",
+     4
+    ],
+    [
+     "smb-083-smb1-response-status",
+     4
+    ],
+    [
+     "tls-23-server12-unknown-ext",
+     3
+    ],
+    [
+     "tls-24-server12-bad-cipher",
+     3
+    ]
+   ],
+   "mutated_variants": 27,
+   "reason_sentences": 102,
+   "top_reasons": [
+    [
+     "Server key share group outside supported profile",
+     21
+    ],
+    [
+     "X.224 request without TSAP parameters is outside the ISO-TSAP profile",
+     18
+    ],
+    [
+     "Unsupported X.224 routing token or negotiation type",
+     12
+    ],
+    [
+     "Only uncompressed MongoDB OP_MSG is supported",
+     8
+    ],
+    [
+     "RPC authentication flavor outside the profile",
+     8
+    ],
+    [
+     "LDAP controls are outside the initial bind profile",
+     6
+    ],
+    [
+     "FINS/TCP magic expected",
+     6
+    ],
+    [
+     "Unsupported RFB version banner",
+     6
+    ],
+    [
+     "SOCKS5 authentication subnegotiation is not supported",
+     5
+    ],
+    [
+     "SMB1 negotiate response profile covers STATUS_SUCCESS",
+     5
+    ],
+    [
+     "Fragmented GIOP and reserved flags outside profile",
+     5
+    ],
+    [
+     "X11 setup reply status must be 0, 1 or 2",
+     5
+    ]
+   ],
+   "variants": [
+    [
+     "whole",
+     85
+    ],
+    [
+     "sevens",
+     85
+    ],
+    [
+     "bytes",
+     84
+    ],
+    [
+     "zeros",
+     18
+    ],
+    [
+     "http-request",
+     17
+    ],
+    [
+     "tls-hello",
+     17
+    ],
+    [
+     "greeting",
+     17
+    ],
+    [
+     "hint-rdp",
+     16
+    ],
+    [
+     "hint-iso-tsap",
+     13
+    ],
+    [
+     "mutated-2",
+     12
+    ],
+    [
+     "half",
+     11
+    ],
+    [
+     "mutated-1",
+     9
+    ],
+    [
+     "mutated",
+     6
+    ],
+    [
+     "open",
+     6
+    ]
+   ],
+   "with_hint": 153
+  }
+ },
+ "source": {
+  "file": "migration/fixtures/cases.json",
+  "sha256": "a8e34746940e8e2a575c9099247389760c0bfab91831cb727c7fad3a5440bdd7"
+ },
+ "stream_cases": 5297,
+ "stream_unknown_cases": 489
+}
