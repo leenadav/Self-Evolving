@@ -30,12 +30,17 @@ const (
 	EvHalt     = "halt"
 	EvUnitEnd  = "unit_end" // all evidence of one unit is in; decisions are taken here
 	EvWeights  = "weights"  // D2: the fixed risk weights were set (hash in Reason)
+	EvContract = "contract" // an external contract-check verdict on a promotion (Outcome ContractAccept/Reject/Error); an input to Replay
 )
 
 // Observation outcomes that change evidence.
 const (
 	OutHit    byte = 'h'
 	OutNonHit byte = 'n'
+
+	ContractAccept byte = 'A'
+	ContractReject byte = 'R'
+	ContractError  byte = 'E'
 )
 
 // Event is one entry of the append-only decision log, chained by hash. The log carries every state-changing
@@ -93,7 +98,7 @@ func compareDecisions(a, b []Event) error {
 		var o []Event
 		for _, e := range evs {
 			switch e.Kind {
-			case EvPromote, EvDemote, EvRetire, EvRollback:
+			case EvPromote, EvDemote, EvRetire, EvRollback, EvContract:
 				o = append(o, e)
 			}
 		}
@@ -104,7 +109,7 @@ func compareDecisions(a, b []Event) error {
 		return fmt.Errorf("replay: %d decisions logged, %d recomputed", len(x), len(y))
 	}
 	for i := range x {
-		if x[i].Kind != y[i].Kind || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version || x[i].K != y[i].K || x[i].M != y[i].M || x[i].Thresh != y[i].Thresh || x[i].Label != y[i].Label || x[i].Weight != y[i].Weight {
+		if x[i].Kind != y[i].Kind || x[i].Outcome != y[i].Outcome || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version || x[i].K != y[i].K || x[i].M != y[i].M || x[i].Thresh != y[i].Thresh || x[i].Label != y[i].Label || x[i].Weight != y[i].Weight {
 			return fmt.Errorf("replay: decision %d differs (%s %s)", i, x[i].Kind, x[i].Rule)
 		}
 	}
