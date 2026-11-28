@@ -1,0 +1,506 @@
+{
+ "vsftpd": {
+  "present": true,
+  "path": "/usr/sbin/vsftpd",
+  "missing_libs": [],
+  "version": "(present; no version flag run)"
+ },
+ "proftpd": {
+  "present": true,
+  "path": "/opt/e1alt/root/usr/sbin/proftpd",
+  "missing_libs": [],
+  "version": "ProFTPD Version 1.3.8b"
+ },
+ "pure-ftpd": {
+  "present": true,
+  "path": "/opt/e1alt/root/usr/sbin/pure-ftpd",
+  "missing_libs": [],
+  "version": "pure-ftpd v1.0.50 [privsep]"
+ },
+ "lftp": {
+  "present": true,
+  "path": "/usr/bin/lftp",
+  "missing_libs": [],
+  "version": "LFTP | Version 4.9.2 | Copyright (c) 1996-2020 Alexander V. Lukyanov"
+ },
+ "postfix": {
+  "present": true,
+  "path": "/usr/sbin/postfix",
+  "missing_libs": [],
+  "version": "(present; no version flag run)"
+ },
+ "exim4": {
+  "present": true,
+  "path": "/opt/e1alt/root/usr/sbin/exim4",
+  "missing_libs": [],
+  "version": "exim: failed to find uid for user name \"Debian-exim\""
+ },
+ "opensmtpd(smtpd)": {
+  "present": true,
+  "path": "/opt/e1alt/root/usr/sbin/smtpd",
+  "missing_libs": [],
+  "version": "version: OpenSMTPD 7.4.0-portable"
+ },
+ "swaks": {
+  "present": true,
+  "path": "/usr/bin/swaks",
+  "missing_libs": [],
+  "version": "swaks version 20240103.0"
+ },
+ "dovecot": {
+  "present": true,
+  "path": "/usr/sbin/dovecot",
+  "missing_libs": [],
+  "version": "2.3.21 (47349e2482)"
+ },
+ "named": {
+  "present": true,
+  "path": "/usr/sbin/named",
+  "missing_libs": [],
+  "version": "BIND 9.18.39-0ubuntu0.24.04.9-Ubuntu (Extended Support Version) <id:>"
+ },
+ "unbound": {
+  "present": true,
+  "path": "/usr/sbin/unbound",
+  "missing_libs": [],
+  "version": "Version 1.19.2"
+ },
+ "dnsmasq": {
+  "present": true,
+  "path": "/usr/sbin/dnsmasq",
+  "missing_libs": [],
+  "version": "Dnsmasq version 2.91  Copyright (c) 2000-2025 Simon Kelley"
+ },
+ "knotd": {
+  "present": true,
+  "path": "/usr/sbin/knotd",
+  "missing_libs": [],
+  "version": "knotd (Knot DNS), version 3.3.4"
+ },
+ "nsd": {
+  "present": true,
+  "path": "/usr/sbin/nsd",
+  "missing_libs": [],
+  "version": "NSD version 4.8.0"
+ },
+ "dig": {
+  "present": true,
+  "path": "/usr/bin/dig",
+  "missing_libs": [],
+  "version": "DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu"
+ },
+ "kdig": {
+  "present": true,
+  "path": "/usr/bin/kdig",
+  "missing_libs": [],
+  "version": "kdig (Knot DNS), version 3.3.4"
+ },
+ "sshd": {
+  "present": true,
+  "path": "/usr/sbin/sshd",
+  "missing_libs": [],
+  "version": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024"
+ },
+ "ssh": {
+  "present": true,
+  "path": "/usr/bin/ssh",
+  "missing_libs": [],
+  "version": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024"
+ },
+ "dropbear": {
+  "present": true,
+  "path": "/usr/sbin/dropbear",
+  "missing_libs": [],
+  "version": "Dropbear v2022.83"
+ },
+ "dbclient": {
+  "present": true,
+  "path": "/usr/bin/dbclient",
+  "missing_libs": [],
+  "version": "Dropbear v2022.83"
+ },
+ "tinysshd": {
+  "present": true,
+  "path": "/usr/sbin/tinysshd",
+  "missing_libs": [],
+  "version": "(present; no version flag run)"
+ },
+ "mosquitto": {
+  "present": true,
+  "path": "/usr/sbin/mosquitto",
+  "missing_libs": [],
+  "version": "mosquitto version 2.0.18"
+ },
+ "mosquitto_pub": {
+  "present": true,
+  "path": "/usr/bin/mosquitto_pub",
+  "missing_libs": [],
+  "version": "mosquitto_pub is a simple mqtt client that will publish a message on a single topic and exit."
+ },
+ "slapd": {
+  "present": true,
+  "path": "/usr/sbin/slapd",
+  "missing_libs": [],
+  "version": "@(#) $OpenLDAP: slapd 2.6.10+dfsg-0ubuntu0.24.04.1 (Sep 23 2025 16:26:39) $"
+ },
+ "ldapsearch": {
+  "present": true,
+  "path": "/usr/bin/ldapsearch",
+  "missing_libs": [],
+  "version": "ldapsearch: @(#) $OpenLDAP: ldapsearch 2.6.10+dfsg-0ubuntu0.24.04.1 (Sep 23 2025 16:26:39) $"
+ },
+ "smbd": {
+  "present": true,
+  "path": "/usr/sbin/smbd",
+  "missing_libs": [],
+  "version": "Version 4.19.5-Ubuntu"
+ },
+ "smbclient": {
+  "present": true,
+  "path": "/usr/bin/smbclient",
+  "missing_libs": [],
+  "version": "Version 4.19.5-Ubuntu"
+ },
+ "chronyd": {
+  "present": true,
+  "path": "/usr/sbin/chronyd",
+  "missing_libs": [],
+  "version": "chronyd (chrony) version 4.5 (+CMDMON +NTP +REFCLOCK +RTC +PRIVDROP +SCFILTER +SIGND +ASYNCDNS +NTS +SECHASH +"
+ },
+ "ntpd(ntpsec)": {
+  "present": true,
+  "path": "/opt/e1alt/root/usr/sbin/ntpd",
+  "missing_libs": [],
+  "version": "ntpd ntpsec-1.2.2"
+ },
+ "snmpd": {
+  "present": true,
+  "path": "/usr/sbin/snmpd",
+  "missing_libs": [],
+  "version": "NET-SNMP version:  5.9.4.pre2"
+ },
+ "snmpget": {
+  "present": true,
+  "path": "/usr/bin/snmpget",
+  "missing_libs": [],
+  "version": "NET-SNMP version: 5.9.4.pre2"
+ },
+ "rpcbind": {
+  "present": true,
+  "path": "/usr/sbin/rpcbind",
+  "missing_libs": [],
+  "version": "/usr/sbin/rpcbind: option requires an argument -- 'h'"
+ },
+ "telnet": {
+  "present": true,
+  "path": "/usr/bin/telnet",
+  "missing_libs": [],
+  "version": "/usr/bin/telnet: invalid option -- 'h'"
+ },
+ "telnetd": {
+  "present": true,
+  "path": "/usr/sbin/telnetd",
+  "missing_libs": [],
+  "version": "telnetd (GNU inetutils) 2.5"
+ },
+ "nginx": {
+  "present": true,
+  "path": "/usr/sbin/nginx",
+  "missing_libs": [],
+  "version": "nginx version: nginx/1.24.0 (Ubuntu)"
+ },
+ "apache2": {
+  "present": true,
+  "path": "/usr/sbin/apache2",
+  "missing_libs": [],
+  "version": "Server version: Apache/2.4.58 (Ubuntu)"
+ },
+ "lighttpd": {
+  "present": true,
+  "path": "/usr/sbin/lighttpd",
+  "missing_libs": [],
+  "version": "lighttpd/1.4.74 (ssl) - a light and fast webserver"
+ },
+ "haproxy": {
+  "present": true,
+  "path": "/usr/sbin/haproxy",
+  "missing_libs": [],
+  "version": "HAProxy version 2.8.30-0ubuntu0.24.04.2 2026/10/27 - https://haproxy.org/"
+ },
+ "squid": {
+  "present": true,
+  "path": "/usr/sbin/squid",
+  "missing_libs": [],
+  "version": "Squid Cache: Version 6.14"
+ },
+ "tinyproxy": {
+  "present": true,
+  "path": "/usr/bin/tinyproxy",
+  "missing_libs": [],
+  "version": "tinyproxy 1.11.1"
+ },
+ "memcached": {
+  "present": true,
+  "path": "/usr/bin/memcached",
+  "missing_libs": [],
+  "version": "memcached 1.6.24"
+ },
+ "mariadbd": {
+  "present": true,
+  "path": "/usr/sbin/mariadbd",
+  "missing_libs": [],
+  "version": "/usr/sbin/mariadbd  Ver 10.11.14-MariaDB-0ubuntu0.24.04.1 for debian-linux-gnu on x86_64 (Ubuntu 24.04)"
+ },
+ "mysql": {
+  "present": true,
+  "path": "/usr/bin/mariadb",
+  "missing_libs": [],
+  "version": "/usr/bin/mariadb  Ver 15.1 Distrib 10.11.14-MariaDB, for debian-linux-gnu (x86_64) using  EditLine wrapper"
+ },
+ "ngircd": {
+  "present": true,
+  "path": "/usr/sbin/ngircd",
+  "missing_libs": [],
+  "version": "ngIRCd 26.1-IDENT+IPv6+IRCPLUS+PAM+SSL+SYSLOG+ZLIB-x86_64/pc/linux-gnu"
+ },
+ "ircd-hybrid": {
+  "present": true,
+  "path": "/opt/e1alt/root/usr/sbin/ircd-hybrid",
+  "missing_libs": [],
+  "version": "ERROR: This server won't run as root/superuser"
+ },
+ "irssi": {
+  "present": true,
+  "path": "/usr/bin/irssi",
+  "missing_libs": [],
+  "version": "irssi 1.4.5 (20231003 1405)"
+ },
+ "prosody": {
+  "present": true,
+  "path": "/usr/bin/prosody",
+  "missing_libs": [],
+  "version": "ERR Command '['/usr/bin/prosody', '--version']' timed out after "
+ },
+ "rsyslogd": {
+  "present": true,
+  "path": "/usr/sbin/rsyslogd",
+  "missing_libs": [],
+  "version": "rsyslogd  8.2312.0 (aka 2023.12) compiled with:"
+ },
+ "syslog-ng": {
+  "present": true,
+  "path": "/opt/e1alt/root/usr/sbin/syslog-ng",
+  "missing_libs": [],
+  "version": "syslog-ng 4 (4.3.1)"
+ },
+ "freeradius": {
+  "present": true,
+  "path": "/usr/sbin/freeradius",
+  "missing_libs": [],
+  "version": "radiusd: FreeRADIUS Version 3.2.5, for host x86_64-pc-linux-gnu, built on Mar 28 2025 at 17:03:23"
+ },
+ "radclient": {
+  "present": true,
+  "path": "/usr/bin/radclient",
+  "missing_libs": [],
+  "version": "radclient version 3.2.5, built on Mar 28 2025 at 17:03:23"
+ },
+ "krb5kdc": {
+  "present": true,
+  "path": "/usr/sbin/krb5kdc",
+  "missing_libs": [],
+  "version": "krb5kdc: invalid option -- 'h'"
+ },
+ "kinit": {
+  "present": true,
+  "path": "/usr/bin/kinit",
+  "missing_libs": [],
+  "version": "Using default cache: /tmp/krb5cc_0"
+ },
+ "in.tftpd": {
+  "present": true,
+  "path": "/usr/sbin/in.tftpd",
+  "missing_libs": [],
+  "version": "tftp-hpa 5.2, with remap, with tcpwrappers"
+ },
+ "tftp": {
+  "present": true,
+  "path": "/usr/bin/tftp",
+  "missing_libs": [],
+  "version": "tftp-hpa 5.2, without readline"
+ },
+ "rsync": {
+  "present": true,
+  "path": "/usr/bin/rsync",
+  "missing_libs": [],
+  "version": "rsync  version 3.2.7  protocol version 31"
+ },
+ "tgtd": {
+  "present": true,
+  "path": "/usr/sbin/tgtd",
+  "missing_libs": [],
+  "version": "1.0.85"
+ },
+ "iscsiadm": {
+  "present": true,
+  "path": "/usr/sbin/iscsiadm",
+  "missing_libs": [],
+  "version": "iscsiadm version 2.1.9"
+ },
+ "xdpyinfo": {
+  "present": true,
+  "path": "/usr/bin/xdpyinfo",
+  "missing_libs": [],
+  "version": "xdpyinfo 1.3.4"
+ },
+ "cupsd": {
+  "present": true,
+  "path": "/usr/sbin/cupsd",
+  "missing_libs": [],
+  "version": "Usage: cupsd [options]"
+ },
+ "ipptool": {
+  "present": true,
+  "path": "/usr/bin/ipptool",
+  "missing_libs": [],
+  "version": "CUPS v2.4.7"
+ },
+ "nrpe": {
+  "present": true,
+  "path": "/usr/sbin/nrpe",
+  "missing_libs": [],
+  "version": "Incorrect command line arguments supplied"
+ },
+ "munin-node": {
+  "present": true,
+  "path": "/usr/sbin/munin-node",
+  "missing_libs": [],
+  "version": "Usage:"
+ },
+ "transmission-daemon": {
+  "present": true,
+  "path": "/usr/bin/transmission-daemon",
+  "missing_libs": [],
+  "version": "transmission-daemon 4.0.5 (a6fe2a64aa)"
+ },
+ "aria2c": {
+  "present": true,
+  "path": "/usr/bin/aria2c",
+  "missing_libs": [],
+  "version": "aria2 version 1.37.0"
+ },
+ "ffmpeg": {
+  "present": true,
+  "path": "/usr/bin/ffmpeg",
+  "missing_libs": [],
+  "version": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers"
+ },
+ "caddy": {
+  "present": true,
+  "path": "/usr/bin/caddy",
+  "missing_libs": [],
+  "version": "2.6.2"
+ },
+ "etcd": {
+  "present": true,
+  "path": "/usr/bin/etcd",
+  "missing_libs": [],
+  "version": "etcd Version: 3.4.30"
+ },
+ "nats-server": {
+  "present": true,
+  "path": "/usr/sbin/nats-server",
+  "missing_libs": [],
+  "version": "nats-server: v2.10.7"
+ },
+ "rabbitmq-server": {
+  "present": true,
+  "path": "/usr/lib/rabbitmq/bin/rabbitmq-server",
+  "missing_libs": [],
+  "version": "(present; no version flag run)"
+ },
+ "gophernicus": {
+  "present": true,
+  "path": "/usr/sbin/gophernicus",
+  "missing_libs": [],
+  "version": "# Gophernicus"
+ },
+ "afpd": {
+  "present": true,
+  "path": "/usr/sbin/afpd",
+  "missing_libs": [],
+  "version": "afpd 3.1.18 - Apple Filing Protocol (AFP) daemon of Netatalk"
+ },
+ "xinetd": {
+  "present": true,
+  "path": "/usr/sbin/xinetd",
+  "missing_libs": [],
+  "version": "2.3.15.4 libwrap loadavg"
+ },
+ "collectd": {
+  "present": true,
+  "path": "/usr/sbin/collectd",
+  "missing_libs": [],
+  "version": "Usage: collectd [OPTIONS]"
+ },
+ "openvpn": {
+  "present": true,
+  "path": "/usr/sbin/openvpn",
+  "missing_libs": [],
+  "version": "OpenVPN 2.6.19 x86_64-pc-linux-gnu [SSL (OpenSSL)] [LZO] [LZ4] [EPOLL] [PKCS11] [MH/PKTINFO] [AEAD] [DCO]"
+ },
+ "charon": {
+  "present": true,
+  "path": "/usr/lib/ipsec/charon",
+  "missing_libs": [],
+  "version": "Linux strongSwan 5.9.13"
+ },
+ "leafnode": {
+  "present": false,
+  "note": "package left in 'rc' state, not usable"
+ },
+ "inn2": {
+  "present": false,
+  "note": "postinst failed, purged"
+ },
+ "dictd": {
+  "present": true,
+  "version": "dictd 1.13.1"
+ },
+ "bird": {
+  "present": true,
+  "version": "BIRD 2.14"
+ },
+ "turnserver": {
+  "present": true,
+  "version": "coturn 4.6.1"
+ },
+ "lldpd": {
+  "present": true,
+  "version": "1.0.18"
+ },
+ "nbd-server": {
+  "present": true,
+  "version": "3.26.1"
+ },
+ "ypserv": {
+  "present": true,
+  "version": "4.2"
+ },
+ "stunnel4": {
+  "present": true,
+  "version": "present"
+ },
+ "stun": {
+  "present": true,
+  "version": "stun-client 0.97"
+ },
+ "bacula-fd": {
+  "present": true,
+  "version": "2023"
+ },
+ "zookeeper": {
+  "present": true,
+  "version": "3.9.1"
+ }
+}
