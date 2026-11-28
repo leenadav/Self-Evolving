@@ -20,7 +20,7 @@ Sessions: open lab IKE (batch 2 strongSwan 121, batch 6 open 100), plus the 80 l
 
 First rejected notify type in every request and response above except ike-scan's: 16430 (it follows the accepted 16388/16389 in the strongSwan messages and comes first in the libreswan ones). In the ike-scan session the first rejected type is 14 on the response.
 
-Counts: 80 INIT request sessions and 100 INIT responder datagrams with r280 as first failure, over 2 initiator implementations and 2 responder implementations (one code base each), plus the ike-scan probe whose responses fail at r280.
+Counts: 100 INIT request sessions and 100 INIT responder datagrams (plus 20 ike-scan error responses) with r280 as first failure, over 2 initiator implementations and 2 responder implementations (one code base each).
 
 ## Not G2
 
@@ -29,7 +29,7 @@ Counts: 80 INIT request sessions and 100 INIT responder datagrams with r280 as f
 | ike-scan request to either responder | `IKE encryption offer outside AES-CBC/GCM profile` (not r280) | 40 |
 | ike-scan INIT error response from strongSwan | `Outside IKEv2 initial initiator header profile` | 20 |
 | port 4500 datagrams (IKE_AUTH exchange 35, INFORMATIONAL 37, NAT-T) | `Outside IKEv2 initial initiator header profile` | 120 sessions (both directions) |
-| libreswan-initiated sessions starting with exchange 37 on port 500 | same header reason | 40 sessions |
+| sessions starting with exchange 37 on port 500 (libreswan-initiated, dev) | same header reason | 40 sessions |
 
 These are different arms (header profile, encryption-offer profile) and are out of scope for the notify arm.
 
@@ -39,5 +39,5 @@ These are different arms (header profile, encryption-offer profile) and are out 
 
 ## Reading for Layer C
 - Implementations in G2: strongSwan and libreswan, so two initiator lineages and two responder lineages, not the five held-out lineages the design asks for. As agreed, this is reported as "1 held-out lineage" for libreswan (the sealed batch 7) if the held-out set is libreswan only.
-- The added set is small: types 16430 and 16431 (and 16406 in a request, 14 in an error response), all of which appear in every INIT of these implementations. A single arm could cover all G2 sessions, so Δ would be near-universal on these lineages, which is itself a reason to require the non-target pool count of r280 hits (design section 4).
+- The added set is small: types 16430 and 16431 (and 16406 in a request, 14 in an error response), all of which appear in every INIT of these implementations. A single arm could cover all G2 sessions, so the difference set would be near-universal on these lineages; the non-target pool count of r280 hits (design section 4) is then the evidence that matters.
 - Order dependence: "first rejected type" assumes tshark lists notify types in payload order. This was not checked against the raw bytes.
