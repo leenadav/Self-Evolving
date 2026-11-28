@@ -1,0 +1,379 @@
+{
+ "ANSI_C1222": {
+  "flows": 2,
+  "agree": 2,
+  "frac": 1.0,
+  "other": {}
+ },
+ "BFCP": {
+  "flows": 3,
+  "agree": 0,
+  "frac": 0.0,
+  "other": {
+   "data-only": 3
+  }
+ },
+ "BITCOIN": {
+  "flows": 6,
+  "agree": 6,
+  "frac": 1.0,
+  "other": {}
+ },
+ "BJNP": {
+  "flows": 10,
+  "agree": 10,
+  "frac": 1.0,
+  "other": {}
+ },
+ "BeckhoffADS": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "CAPWAP": {
+  "flows": 4,
+  "agree": 3,
+  "frac": 0.75,
+  "other": {
+   "arp:capwap.data:icmpv6:ipv6:ipv6.hopopts": 1
+  }
+ },
+ "Ceph": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "CiscoSkinny": {
+  "flows": 3,
+  "agree": 3,
+  "frac": 1.0,
+  "other": {}
+ },
+ "DICOM": {
+  "flows": 4,
+  "agree": 4,
+  "frac": 1.0,
+  "other": {}
+ },
+ "DLEP": {
+  "flows": 3,
+  "agree": 3,
+  "frac": 1.0,
+  "other": {}
+ },
+ "DRDA": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "FIX": {
+  "flows": 14,
+  "agree": 14,
+  "frac": 1.0,
+  "other": {}
+ },
+ "FLUTE": {
+  "flows": 1,
+  "agree": 0,
+  "frac": 0.0,
+  "other": {
+   "data-only": 1
+  }
+ },
+ "GLBP": {
+  "flows": 3,
+  "agree": 3,
+  "frac": 1.0,
+  "other": {}
+ },
+ "GTP": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "Gearman": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "Gnutella": {
+  "flows": 631,
+  "agree": 4,
+  "frac": 0.006,
+  "other": {
+   "data-only": 540,
+   "mojito": 78,
+   "tls:x509ce:x509sat": 4
+  }
+ },
+ "H323": {
+  "flows": 6,
+  "agree": 6,
+  "frac": 1.0,
+  "other": {}
+ },
+ "HAProxy": {
+  "flows": 2,
+  "agree": 0,
+  "frac": 0.0,
+  "other": {
+   "proxy:tls": 1,
+   "proxy": 1
+  }
+ },
+ "HART-IP": {
+  "flows": 3,
+  "agree": 0,
+  "frac": 0.0,
+  "other": {
+   "hart_ip": 3
+  }
+ },
+ "HL7": {
+  "flows": 3,
+  "agree": 3,
+  "frac": 1.0,
+  "other": {}
+ },
+ "HSRP": {
+  "flows": 2,
+  "agree": 2,
+  "frac": 1.0,
+  "other": {}
+ },
+ "HiSLIP": {
+  "flows": 4,
+  "agree": 4,
+  "frac": 1.0,
+  "other": {}
+ },
+ "IAX": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "IEEE-C37118": {
+  "flows": 2,
+  "agree": 2,
+  "frac": 1.0,
+  "other": {}
+ },
+ "ISO9506-1-MMS": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "JRMI": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "KNXnet_IP": {
+  "flows": 2,
+  "agree": 0,
+  "frac": 0.0,
+  "other": {
+   "kip": 2
+  }
+ },
+ "LDP": {
+  "flows": 3,
+  "agree": 3,
+  "frac": 1.0,
+  "other": {}
+ },
+ "LISP": {
+  "flows": 4,
+  "agree": 2,
+  "frac": 0.5,
+  "other": {
+   "lisp-tcp": 2
+  }
+ },
+ "Lustre": {
+  "flows": 2,
+  "agree": 1,
+  "frac": 0.5,
+  "other": {
+   "data-only": 1
+  }
+ },
+ "MELSEC": {
+  "flows": 3,
+  "agree": 0,
+  "frac": 0.0,
+  "other": {
+   "data-only": 3
+  }
+ },
+ "MGCP": {
+  "flows": 5,
+  "agree": 5,
+  "frac": 1.0,
+  "other": {}
+ },
+ "Megaco": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "Mikrotik": {
+  "flows": 4,
+  "agree": 4,
+  "frac": 1.0,
+  "other": {}
+ },
+ "NAT-PMP": {
+  "flows": 8,
+  "agree": 0,
+  "frac": 0.0,
+  "other": {
+   "portcontrol": 8
+  }
+ },
+ "OpenFlow": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "PFCP": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "RMCP": {
+  "flows": 6,
+  "agree": 6,
+  "frac": 1.0,
+  "other": {}
+ },
+ "RSH": {
+  "flows": 2,
+  "agree": 2,
+  "frac": 1.0,
+  "other": {}
+ },
+ "RTMP": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "RTPS": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "RX": {
+  "flows": 5,
+  "agree": 5,
+  "frac": 1.0,
+  "other": {}
+ },
+ "S7CommPlus": {
+  "flows": 1,
+  "agree": 0,
+  "frac": 0.0,
+  "other": {
+   "cotp:tpkt": 1
+  }
+ },
+ "SMPP": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "SOMEIP": {
+  "flows": 3,
+  "agree": 0,
+  "frac": 0.0,
+  "other": {
+   "data-only": 3
+  }
+ },
+ "Service_Location_Protocol": {
+  "flows": 622,
+  "agree": 622,
+  "frac": 1.0,
+  "other": {}
+ },
+ "TRDP": {
+  "flows": 3,
+  "agree": 2,
+  "frac": 0.667,
+  "other": {
+   "data-only": 1
+  }
+ },
+ "Teredo": {
+  "flows": 5,
+  "agree": 5,
+  "frac": 1.0,
+  "other": {}
+ },
+ "Thrift": {
+  "flows": 2,
+  "agree": 2,
+  "frac": 1.0,
+  "other": {}
+ },
+ "UFTP": {
+  "flows": 3,
+  "agree": 3,
+  "frac": 1.0,
+  "other": {}
+ },
+ "Usenet": {
+  "flows": 3,
+  "agree": 3,
+  "frac": 1.0,
+  "other": {}
+ },
+ "XDMCP": {
+  "flows": 1,
+  "agree": 1,
+  "frac": 1.0,
+  "other": {}
+ },
+ "Z3950": {
+  "flows": 1,
+  "agree": 0,
+  "frac": 0.0,
+  "other": {
+   "data-only": 1
+  }
+ },
+ "Zabbix": {
+  "flows": 24,
+  "agree": 24,
+  "frac": 1.0,
+  "other": {}
+ },
+ "collectd": {
+  "flows": 7,
+  "agree": 7,
+  "frac": 1.0,
+  "other": {}
+ },
+ "eDonkey": {
+  "flows": 1,
+  "agree": 0,
+  "frac": 0.0,
+  "other": {
+   "data-only": 1
+  }
+ }
+}
