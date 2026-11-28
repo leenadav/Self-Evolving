@@ -489,8 +489,9 @@ try:
     socket.create_connection((sys.argv[2], int(sys.argv[3])), timeout=1).close(); net = "open"
 except OSError:
     net = "blocked"
+ifs = sorted(l.split(":")[0].strip() for l in open("/proc/net/dev").read().splitlines()[2:])  # not /sys/class/net
 call("check", "bad")
-call("check", "good uid=%d net=%s seed=%s" % (os.getuid(), net, os.environ.get("ARM_SEED")))
+call("check", "good uid=%d net=%s ifs=%s seed=%s" % (os.getuid(), net, ",".join(ifs), os.environ.get("ARM_SEED")))
 for i in range(5):
     call("submit", "good")
 if mode == "spin":
@@ -604,7 +605,7 @@ def self_test():
         cands = [open(os.path.join(logdir, d, "candidate.txt")).read() for d in os.listdir(logdir) if d.startswith("cand-")]
         if os.geteuid() == 0:
             assert oct(os.stat(root).st_mode & 0o777) == "0o700"
-            assert "good uid=65534 net=blocked seed=11" in cands, cands  # unprivileged uid, empty netns, seed
+            assert "good uid=65534 net=blocked ifs=lo seed=11" in cands, cands  # uid 65534; netns has only lo
             secret = os.path.join(tmp, "sealed_dir")
             os.makedirs(secret, mode=0o700)
             assert readable_as([secret, task], 65534, 65534) == [task]
