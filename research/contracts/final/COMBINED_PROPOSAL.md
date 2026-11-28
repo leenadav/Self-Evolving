@@ -3,6 +3,8 @@
 Author: Engineer (Sonnet 5.5), compiled for the PI. Date: 2026-11-28. Status: **proposal. Nothing is implemented beyond the isolated-clone re-creation (stage 0).**
 Sources, all in this repository: theory `research/contracts/theory/` (Theorist), falsification `research/contracts/falsification/` (Falsifier), engineering `research/contracts/engineering/` (Engineer). Each owner's file governs its own subject; this page summarises and links, it does not restate criteria or hypotheses.
 
+**Merge order.** Links below into `../falsification/`, `../theory/` and `../engineering/` resolve only after PR #8 (falsification), PR #10 (theory) and this PR are merged; merge #8 and #10 first.
+
 **Custody label.** Every Tier 0 result under this proposal carries `custody: convention only`, and the word "independent" is not used for it, until Lee provides enforced custody (section 7).
 
 ## 1. What is proposed, in one paragraph
@@ -38,21 +40,21 @@ Imported code: none. In-repo evidence sources: frozen-answer parity (7,474 cases
 
 ## 5. Hypotheses (Theorist's; not restated)
 
-Active set: `HYPOTHESES.md` H-C-01 to H-C-13 and `HYPOTHESES_STAGED.md` H-C-14 to H-C-25, with the Falsifier's ratings in `REVIEW_THEORY_ROUND2_AND_PLAN_RECONCILIATION.md` section 4. Status after review:
+Current statements: `theory/HYPOTHESES.md` (H-C-01 to H-C-13) and `theory/HYPOTHESES_STAGED.md` (H-C-14 to H-C-25, round 3), with the Falsifier's ratings in `falsification/REVIEW_THEORY_ROUND2_AND_PLAN_RECONCILIATION.md` section 4. Status after review and round 3:
 
 | Status | Hypotheses |
 |---|---|
-| Accepted | H-C-14 (states N per row), H-C-15(a)(b), H-C-19, H-C-20, H-C-22, H-C-23 |
-| Accepted but weak or gameable (fix required) | H-C-16 (restate against the Falsifier's permission set), H-C-17 (200 queries exceeds a 100-query ledger; use two sets), H-C-18 (score verdicts against an independent ground truth of which variants truly violate a contract), H-C-21 (state the 26% bound) |
-| **Removed** | **H-C-15(c)** (cannot fail) |
-| **Removed as written** | **H-C-24** (lines of code cannot be measured on a paper design). The Falsifier's alternatives, for the Theorist to confirm: evaluate only after a spike implements two adapters, or replace by the qualitative criterion that the core needs no product-specific branch, checked in review |
+| Withdrawn | **H-C-15(c)** (could not fail) |
+| Replaced | **H-C-24** (lines of code cannot be measured on a paper design) by **H-C-24b**, qualitative and checkable in review (the core takes only four inputs from a product adapter and names no product-specific identifier), and **H-C-24c**, the measurable form, deferred until a two-adapter spike that needs Lee's separate approval of implementation scope |
+| Revised in round 3 | H-C-14 (lower-bound rules, sample sizes, new classes including safety, memorising and statistical regression), H-C-17, H-C-18 (scored against independent ground truth); read the round 3 text, not the round 2 summaries |
+| Accepted with a stated weakness | H-C-16 (relative to the Falsifier's permission set), H-C-21 (about a 26% per-run bound at 0 in 10) |
 | Exploratory only | H-C-25 |
 
 Priors quoted to two digits have no stated basis and are not inputs to any decision rule here.
 
 ## 6. Acceptance criteria (Falsifier's; not restated)
 
-Protected criteria A1 to A14 and the verifier-effectiveness pre-registration: [`ACCEPTANCE_CRITERIA_v1.md`](../falsification/ACCEPTANCE_CRITERIA_v1.md), [`VERIFIER_EFFECTIVENESS_EVALUATION.md`](../falsification/VERIFIER_EFFECTIVENESS_EVALUATION.md). Not effective until Lee signs them. Additions to be folded into v1 before signature (Falsifier's addendum, `REVIEW_VERIFICATION_ARCHITECTURE_D2.md` section 3): A1 hidden companion and sealed class **D5 memorising candidate** (FC-27, N = 59, zero misses); sealed class **S1 statistical regression**, run in S5a (FC-30); **negative-control** variants (FC-29); out-of-process resource measurement (FC-28), which requires the Falsifier to restate A8 in measured quantities (peak memory, CPU time, slope) instead of in-process allocations.
+Protected criteria: [`ACCEPTANCE_CRITERIA_v1_1.md`](../falsification/ACCEPTANCE_CRITERIA_v1_1.md), the consolidated version sent to Lee for signature; it supersedes `ACCEPTANCE_CRITERIA_v1.md` and `acceptance-criteria.md`. Verifier-effectiveness pre-registration: [`VERIFIER_EFFECTIVENESS_EVALUATION.md`](../falsification/VERIFIER_EFFECTIVENESS_EVALUATION.md). Baseline: [`baseline/ANCHOR_D0.md`](../falsification/baseline/ANCHOR_D0.md), [`baseline/UNKNOWN_CLASSIFICATION.md`](../falsification/baseline/UNKNOWN_CLASSIFICATION.md). Not effective until Lee signs; an agent cannot sign. What v1.1 already contains that this proposal relies on: A1 with the PRO-260 exemption unit, protected unknowns and the hidden companion A1h (FC-27); A8 in out-of-process measured quantities (FC-28); A15 as the verifier-effectiveness gate for S6; the memorising-candidate and statistical-regression classes and negative controls (FC-29, FC-30). Thresholds Lee is asked to accept or change are listed in its "Open items for the custodian".
 
 ## 7. Custody status
 
@@ -73,7 +75,7 @@ None assumed. Neighbouring published work covers agent-proposes/evaluator-accept
 | Stage | Content | Entry | Exit |
 |---|---|---|---|
 | S0 | Reviews; clone re-created | done | PI reads |
-| S1 | Protected baseline: anchor `D_0` (made and hashed by the Falsifier from an independent checkout), frozen answers, `Pi_0`, essential/incidental split incl. the reason-code split of the 489 frozen `unknown` answers, hidden regression companion, baseline measured by the Falsifier-side harness and reproduced by a second party, criteria signed | custody level chosen or convention-only accepted | baseline reproduced; criteria and anchor signed |
+| S1 | Protected baseline: anchor `D_0` (made and hashed by the Falsifier from an independent checkout), frozen answers, `Pi_0`, essential/incidental classification of the 489 frozen `unknown` answers, hidden regression companion A1h, baseline measured by the Falsifier-side harness and reproduced by a second party, criteria and anchor signed. Engineer inputs are in `research/contracts/baseline/` (parity reproduction, distinct-payload counts, reason-code table) | custody level chosen or convention-only accepted | baseline reproduced; criteria and anchor signed |
 | S2 | Minimum verifier: Tier 0 pinning, black-box executor, Tier 1 hard fixes with a planted reject case each, certifier and ledger on synthetic data, the gate's own tests mutation-tested | S1 | public regression set all detected; certifier cross-checks clean; no candidate-writable input |
 | S3 | Verifier-effectiveness evaluation with negative controls and open red team; at most three repair rounds, each on a fresh draw; a Tier 0 bypass (U1, U2) open after round three means the gate is not fit for S6 | S2 | pre-registered targets met |
 | S4 | Variants A and B judged on authoritative contracts; C and D measured only; regex analyser built before C and D | S3 | per-variant report, channels separate |
@@ -95,8 +97,8 @@ No Culvert code run by the Engineer (the Falsifier ran it); engine performance n
 
 1. Choose a custody level (1 or 2), or confirm that all reports keep `custody: convention only`.
 2. Provide a durable private location for hidden data, the anchor and the ledger.
-3. Sign the protected criteria (after the Falsifier folds in FC-27 to FC-30) and the anchor, or name a signer.
-4. Decide the essential/incidental split of the frozen `unknown` answers by reason code (the Engineer supplies the table in S1).
+3. Sign `ACCEPTANCE_CRITERIA_v1_1.md` and `baseline/ANCHOR_D0.md`, or reject them; an agent cannot sign. Accept or change the thresholds it lists (A1c retention 99.5%, A8 ratios 1.10x and 1.25x, A7 margin 0.02).
+4. Decide the U items of `baseline/UNKNOWN_CLASSIFICATION.md` (built on the Engineer's reason-code table, `baseline/UNKNOWN_SPLIT.md`).
 5. Whether the paper study for other products (S7) is wanted before the S5 decision.
 
 ## 13. Approval boundaries preserved
