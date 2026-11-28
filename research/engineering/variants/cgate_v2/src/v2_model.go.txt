@@ -1,0 +1,176 @@
+package cnull
+
+import (
+	"math"
+	"sort"
+)
+
+// Model2 is the cgate-v2 model: counts built once per key (v2-E) and a verified mode.
+type Model2 struct {
+	*Model
+	ver bool
+}
+
+// NewModel2 builds the counts as NewModel does, except that each observation increments a key at most once (v2-E).
+func NewModel2(c *Corpus) *Model2 {
+	m := &Model{C: c, cnt: map[uint64]int{}, ucnt: map[uint64]int{}, ctxN: map[uint64]int{}, ctxU: map[uint64]int{}, ctxMu: map[uint64]float64{}, lenCount: map[int]int{}}
+	for _, u := range c.Units {
+		cellU := map[uint64]struct{}{}
+		ctxE := map[uint64]int{}
+		ctxF := func(k uint64) { ctxE[k]++; m.ctxN[k]++ }
+		cellF := func(k uint64) { m.cnt[k]++; cellU[k] = struct{}{} }
+		for _, x := range u.Msgs {
+			m.nMsgs++
+			m.lenCount[len(x)]++
+			for p, b := range x {
+				ctxF(kPos(p))
+				cellF(kPosB(p, b))
+				if p > 0 {
+					ctxF(kBiCtx(p, x[p-1]))
+					cellF(kBi(p, x[p-1], b))
+					if p < PosMax { // for p >= PosMax the positional key above already is the pooled key
+						ctxF(kBiCtx(PosMax, x[p-1]))
+						cellF(kBi(PosMax, x[p-1], b))
+					}
+				}
+				if p > 1 {
+					ctxF(kTriCtx(x[p-2], x[p-1]))
+					cellF(kTri(x[p-2], x[p-1], b))
+				}
+			}
+		}
+		for k, e := range ctxE {
+			m.ctxU[k]++
+			m.ctxMu[k] += math.Min(1, float64(e)*Floor)
+		}
+		for k := range cellU {
+			m.ucnt[k]++
+		}
+	}
+	return &Model2{Model: m}
+}
+
+// PooledTotals returns the totals the counting invariant is stated on: the marginal total over all positions (n*L),
+// the pooled order-1 total (n*(L-1)) and the order-2 total (n*(L-2)).
+func (m *Model2) PooledTotals() (marginal, order1, order2 int) {
+	for p := 0; p <= PosMax; p++ {
+		marginal += m.ctxN[kPos(p)]
+	}
+	for a := 0; a < 256; a++ {
+		order1 += m.ctxN[kBiCtx(PosMax, byte(a))]
+		for b := 0; b < 256; b++ {
+			order2 += m.ctxN[kTriCtx(byte(a), byte(b))]
+		}
+	}
+	return
+}
+
+func (m *Model2) cell(ctx, cl uint64, dc float64) float64 {
+	n := m.ctxN[ctx]
+	ku := m.ucnt[cl]
+	if n > 0 && ku > 0 && PoissonTail(m.ctxMu[ctx], ku) < AlphaX { // rejected: the v1 estimate
+		return fl(math.Max(WilsonUpper(m.cnt[cl], n, dc), WilsonUpper(ku, m.ctxU[ctx], dc)))
+	}
+	p := Floor
+	if m.ver {
+		pv, _, _ := PVer(m.ctxU[ctx], m.ctxMu[ctx])
+		p = math.Max(p, pv)
+	}
+	return p
+}
+
+func (m *Model2) qPos(p int, b byte, dc float64) float64 { return m.cell(kPos(p), kPosB(p, b), dc) }
+
+func (m *Model2) qBi(p int, prev, b byte, dc float64) float64 {
+	if m.ctxN[kBiCtx(p, prev)] < MinCtx {
+		return m.qPos(p, b, dc)
+	}
+	return m.cell(kBiCtx(p, prev), kBi(p, prev, b), dc)
+}
+
+func (m *Model2) qTri(a, b, c byte, dc float64) float64 {
+	if m.ctxN[kTriCtx(a, b)] >= MinCtx {
+		return m.cell(kTriCtx(a, b), kTri(a, b, c), dc)
+	}
+	if m.ctxN[kBiCtx(PosMax, b)] >= MinCtx {
+		return m.cell(kBiCtx(PosMax, b), kBi(PosMax, b, c), dc)
+	}
+	return Floor
+}
+
+// eventP2 is the section-2 event test with the verified mode. forceUCL (length_rel, v2-B) takes max(p_a, UCL) always.
+func (m *Model2) eventP2(name string, pa, dc float64, forceUCL bool, elig func([]byte) bool, hit func([]byte) bool) (float64, CompStat2) {
+	cs := CompStat2{CompStat: CompStat{Name: name, PA: pa}}
+	var fr []float64
+	hits, tot := 0, 0
+	for _, u := range m.C.Units {
+		e, h := 0, 0
+		for _, x := range u.Msgs {
+			if elig(x) {
+				e++
+				if hit(x) {
+					h++
+				}
+			}
+		}
+		if e == 0 {
+			continue
+		}
+		cs.Nu++
+		if h > 0 {
+			cs.Ku++
+		}
+		cs.Mu += math.Min(1, float64(e)*pa)
+		hits += h
+		tot += e
+		fr = append(fr, float64(h)/float64(e))
+	}
+	cs.PEv = pa
+	ucl := func() float64 {
+		return math.Max(math.Max(WilsonUpper(hits, tot, dc), WilsonUpper(cs.Ku, cs.Nu, dc)), bootstrapUpper(fr, 1))
+	}
+	rejected := cs.Ku > 0 && PoissonTail(cs.Mu, cs.Ku) < AlphaX
+	cs.PVer, cs.KStar, cs.Lambda80 = PVer(cs.Nu, cs.Mu)
+	cs.Neff = cs.Nu
+	if cs.PVer > 0 {
+		cs.Powered = cs.PVer/pa <= RhoMax
+	}
+	switch {
+	case rejected || forceUCL:
+		cs.Rejected = rejected
+		cs.PEv = math.Max(pa, ucl())
+		cs.Label = "empirical"
+	case m.ver:
+		cs.PEv = math.Max(pa, cs.PVer)
+		cs.Label = "verified-bound"
+	default:
+		cs.Label = "assumed"
+	}
+	return cs.PEv, cs
+}
+
+func (m *Model2) lenRelPA(a Atom, dc float64) float64 {
+	k := float64(len(m.lenCount))
+	tot := 0.0
+	ns := make([]int, 0, len(m.lenCount))
+	for n := range m.lenCount {
+		ns = append(ns, n)
+	}
+	sort.Ints(ns)
+	for _, n := range ns {
+		c := m.lenCount[n]
+		wgt := (float64(c) + 0.5) / (float64(m.nMsgs) + 0.5*k)
+		v := n - a.C
+		p := 1.0
+		for j := 0; j < a.W; j++ {
+			shift := uint(8 * (a.W - 1 - j))
+			if v < 0 || (a.W < 8 && v >= 1<<(8*uint(a.W))) {
+				p *= Floor
+			} else {
+				p *= m.qPos(a.Off+j, byte(v>>shift), dc)
+			}
+		}
+		tot += wgt * p
+	}
+	return fl(tot)
+}

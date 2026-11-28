@@ -384,3 +384,50 @@ corpora. In the falsifier's H4 table the 26 rules at theta have IRobust 32.8 or 
 26.3), the largest dev change is 6.1 bits, and most H4 binding terms are `pos`, which this does not touch; this makes a flip
 unlikely but it is a reading, not a result. To settle it the falsifier re-runs specc with the candidate on the H4
 description and training set. No in-place change to `cgate-v1`; adopting the fix is a `cgate-v2` decision (D-013 route).
+
+## 20. cgate-v2 freeze (D-025, D-026; falsifier's eight conditions, PR #12)
+
+Implemented in the isolated clone on branch `cgate-v2` (commit cd59946), as **additive files**: the v1 gate files are
+byte-identical to `C_GATE_FREEZE.sha256`. `specc -gate v1` (the default) is byte-identical to the pre-v2 compiler on
+50 of 50 dev descriptions; `specc -gate v2` selects cgate-v2. Hashes: `variants/cgate_v2/CGATE_V2_MANIFEST.json`
+(binary 0bfb334a…917c, gate-file list 6536e6dc…3d6d, patch f4531262…817c). The freeze record is published before any
+v2 score on H3, H4 or H-2 exists; I have scored nothing on those sets.
+
+**What the gate does.** Counts once per key (v2-E). Each rule is evaluated twice: assumed (v1 values with v2-B, v2-C)
+and verified (every standing component at max(p_a, p_ver), p_ver = min(1, lambda80 / N_eff), N_eff = 0 gives p = 1).
+`I_verified = min(I_unif, I_pos,ver (cell reading), I_bigram,ver, I_event,ver (block reading))`; all are reported with
+per-component N_eff, mu, k*, lambda80, p_ver and the label. Tiers: `verified` (I_verified >= theta), `cell-verified`
+(I_pos,ver >= theta > I_verified), `assumed` (only I_assumed >= theta). Admission by the variants uses I_verified only.
+
+**Conditions.**
+1. Ruling: v2-F (spec, D-026); implemented as above, readings and I_bigram,ver reported.
+2. Double count: v2-E; `TestV2CountingInvariant` pins pooled marginal = nL, order-1 = n(L-1), order-2 = n(L-2) and that
+   v1 differs by exactly n(L-64) at order 1.
+3. Per component report: `Comps2` (components) and `Cells` (byte cells) in every v2 rule; tier per rule.
+4. Unit tests: the six checks (`TestV2SixChecks`, both modes); k* and p_ver pinned: N=19 k*=3 2.15 bits, N=14 k*=3
+   1.71, N=10 k*=2 1.74, rare 2^-32 atom at N=19 k*=1 3.56 (`TestV2PVerPinned`; these equal the falsifier's own
+   reproduction); `TestV2OrderingOfBits` (I_verified <= I_assumed <= I_unif, I_verified = min of readings).
+   **For the 90 H-2 and 41 H4 rules** the same invariants plus v2 <= v1 are checked by `expvariant gatecheck -v1
+   <compiled v1> -v2 <compiled v2>` (exit 1 on a violation). I hold neither set, so the falsifier runs it; on the 54
+   dev oracle rules it reports 0 violations (counts only, no bit values published here).
+5. Controls (`TestV2Controls`, with the theorist's correction): at N = 19 a 16-byte planted constant is `cell-verified`
+   and not `verified`; a 36-byte constant is `verified`; the common-framing rule (shared 4-byte header plus a length
+   prefix) is rejected at both tiers; a 16-byte constant at N = 200 is `verified`. **Borderline, not as D-026 says:** at
+   N = 184 four blocks give I_verified 27.35 against theta 27.42 (R = 90), so a 16-byte constant is `cell-verified`
+   there, not `verified`; N = 190 or more is needed. The arithmetic is 4 x -log2(1.609/184).
+6. Sensitivity statement: as D-026 item 6; unchanged by the implementation.
+7. Predictions: registered by the falsifier and the theorist before this freeze; none altered.
+8. Hash: this section and the manifest.
+
+**Version notes (v2-D, each numbered; also embedded in every v2 compiled set as `gate_notes`).**
+N1 count once per key. N2 a standing component is verified at max(p_a, p_ver); N_eff = 0 verifies nothing (a rule whose
+atoms lie where S has no data gets 0 verified bits there, which is the formula, not an addition). N3 length_rel is
+max(p_a, UCL) in both modes, UCL = max(unit-level Wilson, message-level Wilson, bootstrap); the spec's "about 14.6 %"
+at N = 19 is the exact zero-hit bound, Wilson at the rule's delta share gives a somewhat larger p (fewer bits).
+N4 multi-byte fields take the max over analytic, Q_pos sum, Q_bigram sum and Q_event; ranges wider than 4096 values and
+from_end fields have only the analytic and event nulls. N5 the I_verified and tier rules. N6 `I_rule,event` (the
+rule's own event rate on S, diagnostic, no gate role) is **not implemented**.
+
+**Disclosure.** Before the hashes were taken I ran the invariant check on the 54 dev oracle rules (to find defects, not
+to score). The gate code did not change after that run. The only edit before the freeze was making the notes list
+unexported (a repository test forbids exported slices). No v2 number on H3, H4 or H-2 exists.

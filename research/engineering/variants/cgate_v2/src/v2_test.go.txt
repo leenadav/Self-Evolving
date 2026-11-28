@@ -1,0 +1,170 @@
+package cnull
+
+import (
+	"math"
+	"testing"
+)
+
+func eval2(m *Model2, r Rule, f []Field) Report2 { return m.EvaluateWithFields2(r, f) }
+
+func constRule(off int, b []byte) Rule { return Rule{Atoms: []Atom{{Kind: Const, Off: off, Bytes: b}}} }
+
+func randBytes(seedOff int, n int) []byte {
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = byte(0x41 + (seedOff*7+i*13)%97) // a fixed pattern, never the random corpus' bytes by construction below
+	}
+	return b
+}
+
+// Freeze condition 4: k* and p_ver pinned to the spec's table (two decimals).
+func TestV2PVerPinned(t *testing.T) {
+	cases := []struct {
+		n    int
+		pa   float64
+		k    int
+		bits float64
+	}{
+		{19, 1.0 / 256, 3, 2.15},
+		{14, 1.0 / 256, 3, 1.71},
+		{10, 1.0 / 256, 2, 1.74},
+		{19, math.Pow(2, -32), 1, 3.56},
+	}
+	for _, c := range cases {
+		p, k, _ := PVer(c.n, float64(c.n)*c.pa)
+		if k != c.k || math.Abs(-math.Log2(p)-c.bits) > 0.006 {
+			t.Errorf("N=%d p_a=%g: k*=%d bits=%.4f, want k*=%d bits=%.2f", c.n, c.pa, k, -math.Log2(p), c.k, c.bits)
+		}
+	}
+	if p, k, _ := PVer(0, 0); p != 1 || k != 0 {
+		t.Errorf("N_eff=0 must verify nothing: %v %v", p, k)
+	}
+}
+
+// Freeze condition 2 (v2-E, D-025): every pooled key totals the number of observations, for the marginal, the order-1 and the order-2 backoff.
+func TestV2CountingInvariant(t *testing.T) {
+	const n, length = 400, 100
+	m := NewModel2(corpus(3, n, length, nil))
+	marg, o1, o2 := m.PooledTotals()
+	if marg != n*length || o1 != n*(length-1) || o2 != n*(length-2) {
+		t.Fatalf("pooled totals marginal %d order1 %d order2 %d, want %d %d %d", marg, o1, o2, n*length, n*(length-1), n*(length-2))
+	}
+	// v1 double counts order-1 at p >= PosMax; v2 differs from it by exactly that amount and by nothing else
+	m1 := NewModel(corpus(3, n, length, nil))
+	t1 := 0
+	for a := 0; a < 256; a++ {
+		t1 += m1.ctxN[kBiCtx(PosMax, byte(a))]
+	}
+	if t1-o1 != n*(length-PosMax) {
+		t.Fatalf("v1 minus v2 order-1 total %d, want %d", t1-o1, n*(length-PosMax))
+	}
+}
+
+// Freeze condition 4: the six checks of spec section 4, in both modes.
+func TestV2SixChecks(t *testing.T) {
+	// 1: seven zero bytes common in negatives: rejected in both modes
+	m := NewModel2(corpus(1, 3000, 64, func(i int, x []byte) {
+		if i%10 != 0 {
+			zeros(x, 0, 8)
+		}
+	}))
+	r := eval2(m, constRule(0, make([]byte, 7)), nil)
+	if r.IUnif != 56 || r.IAssumed >= 5 || r.IVerified >= 5 {
+		t.Fatalf("check 1: %+v", r)
+	}
+	// 2: a 4-byte magic never seen: assumed keeps 32 bits (as v1), verified is capped by what 3000 units can show
+	m = NewModel2(corpus(2, 3000, 64, nil))
+	r = eval2(m, constRule(0, []byte{0xDE, 0xAD, 0xBE, 0xEF}), nil)
+	if math.Abs(r.IAssumed-32) > 1e-9 || r.IVerified >= r.IAssumed || r.IVerified < 5 || r.IVerified > 20 {
+		t.Fatalf("check 2: %+v", r)
+	}
+	// 3: windowed GET in 40 of 3000 units is rejected: bits near 6, in both modes
+	m = NewModel2(corpus(3, 3000, 300, func(i int, x []byte) {
+		if i < 40 {
+			copy(x[10+i:], "GET")
+		}
+	}))
+	r = eval2(m, Rule{Atoms: []Atom{{Kind: Window, Lo: 0, Hi: 255, Bytes: []byte("GET")}}}, nil)
+	if r.IAssumed > 8 || r.IAssumed < 4 || r.IVerified > r.IAssumed+1e-9 {
+		t.Fatalf("check 3: %+v", r)
+	}
+	// 4: a rare 6-byte windowed literal never seen: assumed about 40 bits; verified lower
+	m = NewModel2(corpus(4, 3000, 300, nil))
+	r = eval2(m, Rule{Atoms: []Atom{{Kind: Window, Lo: 0, Hi: 255, Bytes: []byte("ABCDEF")}}}, nil)
+	if r.IAssumed < 39 || r.IVerified >= r.IAssumed {
+		t.Fatalf("check 4: %+v", r)
+	}
+	// 5: padding then a field: not 24 uniform bits
+	m = NewModel2(corpus(5, 3000, 64, func(i int, x []byte) { zeros(x, 4, 7) }))
+	r = eval2(m, Rule{Atoms: []Atom{{Kind: Const, Off: 4, Bytes: []byte{0, 0, 0}}}}, nil)
+	if r.IAssumed > 3 || r.IVerified > r.IAssumed+1e-9 {
+		t.Fatalf("check 5: %+v", r)
+	}
+}
+
+// Freeze condition 4: I_verified <= I_assumed <= I_unif for a spread of rules and corpus sizes.
+func TestV2OrderingOfBits(t *testing.T) {
+	for _, n := range []int{10, 19, 77, 300} {
+		m := NewModel2(corpus(int64(n), n, 80, func(i int, x []byte) {
+			if i%3 == 0 {
+				x[0], x[1] = 0x16, 0x03
+			}
+		}))
+		rules := []Rule{
+			constRule(0, []byte{0x16, 0x03}), constRule(10, randBytes(1, 6)), constRule(2, randBytes(2, 20)),
+			{Atoms: []Atom{{Kind: Window, Lo: 0, Hi: 60, Bytes: []byte("GET")}}},
+			{Atoms: []Atom{{Kind: Set, Off: 5, Vals: []byte{1, 2, 3}}, {Kind: LenRel, Off: 8, W: 2, C: 0}}},
+		}
+		fl := [][]Field{nil, nil, nil, nil, {{Kind: "enum", Off: 30, Width: 2, Vals: []uint64{1, 2}}, {Kind: "range", Off: 40, Width: 2, Lo: 5, Hi: 900}}}
+		for i, r := range rules {
+			x := eval2(m, r, fl[i])
+			if x.IVerified > x.IAssumed+1e-9 || x.IAssumed > x.IUnif+1e-9 || x.IVerified < 0 {
+				t.Fatalf("N=%d rule %d: %+v", n, i, x)
+			}
+			if min3 := math.Min(x.IPosVer, math.Min(x.IBigramVer, x.IEventVer)); math.Abs(min3-x.IVerified) > 1e-9 {
+				t.Fatalf("N=%d rule %d: I_verified is not the min of the readings", n, i)
+			}
+		}
+	}
+}
+
+// Freeze condition 5 (with the theorist's correction): positive and negative controls at the tier the size predicts.
+func TestV2Controls(t *testing.T) {
+	theta := Theta(90, 1e-6) // 27.4
+	plant := func(n int, c int) *Model2 { return NewModel2(corpus(int64(n), n, 80, nil)) }
+	type ctl struct {
+		n, size int
+		want    string
+	}
+	for _, c := range []ctl{{19, 16, TierCellVerified}, {19, 36, TierVerified}, {200, 16, TierVerified}} {
+		m := plant(c.n, c.size)
+		r := eval2(m, constRule(2, randBytes(c.size, c.size)), nil)
+		if got := r.TierOf(theta); got != c.want {
+			t.Errorf("N=%d %d-byte planted constant: tier %s (verified %.1f, cell %.1f, assumed %.1f), want %s", c.n, c.size, got, r.IVerified, r.IPosVer, r.IAssumed, c.want)
+		}
+	}
+	// N = 184: report the borderline arithmetic (4 blocks of p_ver at N=184 against theta)
+	m := plant(184, 16)
+	r := eval2(m, constRule(2, randBytes(16, 16)), nil)
+	t.Logf("N=184, 16-byte constant: I_verified %.2f (blocks), I_pos,ver %.2f, theta %.2f, tier %s", r.IVerified, r.IPosVer, theta, r.TierOf(theta))
+	// a common-framing rule: shared 4-byte header and a 4-byte length prefix, present in every negative unit
+	const n = 19
+	fr := corpus(9, n, 60, func(i int, x []byte) {
+		copy(x, []byte{0, 0, 0, 1})
+		x[4], x[5], x[6], x[7] = 0, 0, 0, byte(len(x))
+	})
+	mf := NewModel2(fr)
+	rf := eval2(mf, constRule(0, []byte{0, 0, 0, 1}), []Field{{Kind: "lenrel", Off: 4, Width: 4, C: 0}})
+	if rf.IVerified >= theta || rf.IPosVer >= theta || rf.TierOf(theta) != TierNone {
+		t.Errorf("framing rule must be rejected at both tiers: %+v", rf.Report)
+	}
+}
+
+// v2-B: a length_rel field earns about its empirical UCL only, whether or not the excess test rejects.
+func TestV2LengthRelationEmpiricalOnly(t *testing.T) {
+	m := NewModel2(corpus(11, 19, 60, nil))
+	r := eval2(m, Rule{}, []Field{{Kind: "lenrel", Off: 0, Width: 4, C: 0}})
+	if r.IVerified > 4 || r.IAssumed > 4 {
+		t.Fatalf("length relation at N=19 must carry only a few bits: %+v", r)
+	}
+}

@@ -1,0 +1,163 @@
+package cnull
+
+import (
+	"math"
+)
+
+// evaluate2 is Evaluate under cgate-v2 (assumed or verified mode, v2-A, v2-B, v2-E).
+func (m *Model2) evaluate2(r Rule) (Report, []CompStat2, []CellStat) {
+	var comps []CompStat2
+	var cells []CellStat
+	rs, ok := runs(r)
+	if !ok {
+		return Report{Unsatisfiable: true, Binding: "unsatisfiable"}, nil, nil
+	}
+	var blocks []block
+	for _, x := range rs { // event blocks of <=4 bytes
+		for i := 0; i < len(x.b); i += 4 {
+			j := i + 4
+			if j > len(x.b) {
+				j = len(x.b)
+			}
+			blocks = append(blocks, block{Const, x.off + i, x.b[i:j], nil})
+		}
+	}
+	for i := range r.Atoms {
+		if r.Atoms[i].Kind != Const && r.Atoms[i].Kind != LenRange {
+			blocks = append(blocks, block{r.Atoms[i].Kind, 0, nil, &r.Atoms[i]})
+		}
+	}
+	dc := Delta / float64(len(blocks)+len(r.Atoms)+1)
+	pu, pp, pb, pe := 1.0, 1.0, 1.0, 1.0
+	var rep Report
+
+	for _, x := range rs { // Const runs
+		L := len(x.b)
+		pu *= math.Pow(Floor, float64(L))
+		pp1 := 1.0
+		for j, b := range x.b {
+			pp1 *= m.qPos(x.off+j, b, dc)
+			cells = append(cells, m.cellStat(x.off+j, b))
+		}
+		pp *= pp1
+		pb1 := m.qPos(x.off, x.b[0], dc)
+		for j := 1; j < L; j++ {
+			pb1 *= m.qBi(x.off+j, x.b[j-1], x.b[j], dc)
+		}
+		pb *= pb1
+	}
+	for _, bl := range blocks {
+		var p float64
+		var cs CompStat2
+		switch bl.kind {
+		case Const:
+			lit, off := bl.b, bl.off
+			p, cs = m.eventP2("const@"+itoa(off), math.Pow(Floor, float64(len(lit))), dc, false,
+				func(x []byte) bool { return len(x) >= off+len(lit) },
+				func(x []byte) bool { return hasAt(x, off, lit) })
+		case Set:
+			a := *bl.at
+			pa := math.Min(1, float64(len(a.Vals))/256)
+			pu *= pa
+			s1 := 0.0
+			for _, v := range a.Vals {
+				s1 += m.qPos(a.Off, v, dc)
+			}
+			pp *= math.Min(1, s1)
+			pb *= math.Min(1, s1)
+			p, cs = m.eventP2("set@"+itoa(a.Off), pa, dc, false,
+				func(x []byte) bool { return len(x) > a.Off },
+				func(x []byte) bool {
+					for _, v := range a.Vals {
+						if x[a.Off] == v {
+							return true
+						}
+					}
+					return false
+				})
+		case Window:
+			a := *bl.at
+			L := len(a.Bytes)
+			wp := func(pos int, f func(int, int) float64) float64 {
+				q := 1.0
+				for j := 0; j < L; j++ {
+					q *= f(pos+j, j)
+				}
+				return q
+			}
+			pu *= math.Min(1, float64(a.Hi-a.Lo+1)*math.Pow(Floor, float64(L)))
+			pp *= m.windowSum(a, func(pos int) float64 {
+				return wp(pos, func(o, j int) float64 { return m.qPos(o, a.Bytes[j], dc) })
+			})
+			pb *= m.windowSum(a, func(pos int) float64 {
+				return wp(pos, func(o, j int) float64 {
+					if j == 0 {
+						return m.qPos(o, a.Bytes[0], dc)
+					}
+					return m.qBi(o, a.Bytes[j-1], a.Bytes[j], dc)
+				})
+			})
+			pa := m.windowSum(a, func(int) float64 {
+				q := m.qPos(PosMax, a.Bytes[0], dc)
+				for j := 1; j < L; j++ {
+					if j == 1 {
+						q *= m.qBi(PosMax, a.Bytes[0], a.Bytes[1], dc)
+					} else {
+						q *= m.qTri(a.Bytes[j-2], a.Bytes[j-1], a.Bytes[j], dc)
+					}
+				}
+				return q
+			})
+			pa = math.Max(pa, math.Min(1, float64(a.Hi-a.Lo+1)*math.Pow(Floor, float64(L))))
+			p, cs = m.eventP2("window", pa, dc, false,
+				func(x []byte) bool { return len(x) >= a.Hi+L },
+				func(x []byte) bool {
+					for pos := a.Lo; pos <= a.Hi; pos++ {
+						if hasAt(x, pos, a.Bytes) {
+							return true
+						}
+					}
+					return false
+				})
+		case LenRel:
+			a := *bl.at
+			pa := m.lenRelPA(a, dc)
+			pu *= math.Pow(Floor, float64(a.W))
+			// v2-B: a length relation earns bits only from the empirical background, in every null
+			p, cs = m.eventP2("lenrel@"+itoa(a.Off), pa, dc, true,
+				func(x []byte) bool { return len(x) >= a.Off+a.W },
+				func(x []byte) bool { return field(x, a.Off, a.W) == len(x)-a.C })
+			pp *= p
+			pb *= p
+		}
+		pe *= p
+		comps = append(comps, cs)
+		if cs.Rejected {
+			rep.Rejected++
+		}
+	}
+	// Window and set analytic values enter pe through eventP (>= analytic); Const through block events.
+	// Floor principle: no null may claim more bits than the uniform null.
+	pp, pb, pe = math.Max(pp, pu), math.Max(pb, pu), math.Max(pe, pu)
+	rep.IUnif, rep.IPos, rep.IBigram, rep.IEvent = bits(pu), bits(pp), bits(pb), bits(pe)
+	rep.PCert = math.Max(math.Max(pp, pb), pe)
+	rep.IRobust = bits(rep.PCert)
+	switch rep.PCert {
+	case pp:
+		rep.Binding = "pos"
+	case pb:
+		rep.Binding = "bigram"
+	default:
+		rep.Binding = "event"
+	}
+	return rep, comps, cells
+}
+
+// cellStat is the v2 report of one byte cell.
+func (m *Model2) cellStat(p int, b byte) CellStat {
+	ctx, cl := kPos(p), kPosB(p, b)
+	cs := CellStat{Off: p, Neff: m.ctxU[ctx], Mu: m.ctxMu[ctx]}
+	cs.Rejected = m.ctxN[ctx] > 0 && m.ucnt[cl] > 0 && PoissonTail(m.ctxMu[ctx], m.ucnt[cl]) < AlphaX
+	cs.PVer, cs.KStar, cs.Lambda80 = PVer(cs.Neff, cs.Mu)
+	return cs
+}
