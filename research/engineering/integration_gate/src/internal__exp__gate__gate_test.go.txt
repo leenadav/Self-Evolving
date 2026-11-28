@@ -490,3 +490,18 @@ func TestReleaseToLearnerPadsToFixedDelay(t *testing.T) {
 		t.Fatal("overrun not reported")
 	}
 }
+
+func TestBIsAlwaysComparedWithTheOriginalAnchor(t *testing.T) {
+	f := newFx(t)
+	d0 := strings.Repeat("d", 64)
+	for name, tc := range map[string]struct {
+		pin, d0 string
+		ok      bool
+	}{"d0": {d0, d0, true}, "parent as anchor": {strings.Repeat("e", 64), d0, false}, "no d0 pinned": {d0, "", false}} {
+		x := &l1.ExecChecker{AnchorSHA256: tc.pin} // misconfigured otherwise: reaching it is an ExecChecker error, not anchor-not-d0
+		v := (&Chain{A: f.g, Build: okBuild, B: x, AnchorD0: tc.d0}).Check(req)
+		if (v.Reason != "anchor-not-d0") != tc.ok || v.Outcome == l1.ContractAccept {
+			t.Fatalf("%s: %+v", name, v)
+		}
+	}
+}

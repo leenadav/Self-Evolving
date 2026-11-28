@@ -25,6 +25,10 @@ type Chain struct {
 	// Certificate returns the digest of a Layer C certificate bound to the request (E-AUTH1 / A6′), for contracts
 	// that require "C:certificate". Nil: no such evidence exists yet, so those contracts reject.
 	Certificate func(l1.ContractRequest) (digest string, ok bool)
+	// AnchorD0 is the sha256 of the ORIGINAL anchor (D-050, falsifier TM-7): every candidate of every cycle is compared
+	// with it, never with the previous accepted step, so per-step losses cannot add up unseen. When B is an
+	// *l1.ExecChecker its anchor pin must equal AnchorD0, or the check is an error.
+	AnchorD0 string
 }
 
 func errv(why string) l1.ContractVerdict {
@@ -40,6 +44,9 @@ func (c *Chain) Check(req l1.ContractRequest) (v l1.ContractVerdict) {
 	}()
 	if c == nil || c.A == nil || c.Build == nil || c.B == nil {
 		return errv("gate-layer-missing")
+	}
+	if x, ok := c.B.(*l1.ExecChecker); ok && (c.AnchorD0 == "" || x.AnchorSHA256 != c.AnchorD0) {
+		return errv("anchor-not-d0")
 	}
 	// C7: the chain derives the rule-set hash itself; a request whose hash does not match its own set is not bound
 	if l1.RulesetHash(req.Proposed, req.Hashes) != req.RulesetSHA256 || req.Proposed[req.Rule] != req.To || req.Hashes[req.Rule] != req.RuleHash {

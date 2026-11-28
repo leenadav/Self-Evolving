@@ -1,7 +1,7 @@
 From 47c780f312acf7f0b2ea3bfd4e73d38364a79d2d Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:10:30 +0000
-Subject: [PATCH 1/5] exp/rules (embedded shadow rule set, exp-* subcommands)
+Subject: [PATCH 1/6] exp/rules (embedded shadow rule set, exp-* subcommands)
  and exp/rulebuild (PR #63 builder)
 
 ---
@@ -738,7 +738,7 @@ index 0000000..54be91e
 From 3cd63f8eb19185f5f584ffda063d37564aceaac6 Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:10:59 +0000
-Subject: [PATCH 2/5] rulebuild tests
+Subject: [PATCH 2/6] rulebuild tests
 
 ---
  go/internal/exp/rulebuild/build_test.go | 189 ++++++++++++++++++++++++
@@ -947,7 +947,7 @@ index 0000000..a6bad6d
 From 8877f7e9a30ea79ab9073db4c74156928c41b5af Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:16:30 +0000
-Subject: [PATCH 3/5] exp/gate: Layer A governance, Chain, witness, tests
+Subject: [PATCH 3/6] exp/gate: Layer A governance, Chain, witness, tests
 
 ---
  go/cmd/gaterun/main.go             | 100 +++++++
@@ -2127,7 +2127,7 @@ index 0000000..3f0d06f
 From 2dd2b10f27f24b7a6588f496f764eb2761067052 Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:21:44 +0000
-Subject: [PATCH 4/5] gate: snapshot context, chain re-derives the rule-set
+Subject: [PATCH 4/6] gate: snapshot context, chain re-derives the rule-set
  hash (C4, C7); gaterun runs the full chain
 
 ---
@@ -2311,7 +2311,7 @@ index 5e47457..065559e 100644
 From cd032a8ae4c49cc1f0cc7b02767df9f4432ed449 Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:24:32 +0000
-Subject: [PATCH 5/5] gate: padded learner release (TM-5); builder forbids
+Subject: [PATCH 5/6] gate: padded learner release (TM-5); builder forbids
  build tags
 
 ---
@@ -2401,6 +2401,90 @@ index b69fedd..547bd85 100644
  	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
  	cmd.Dir = filepath.Join(src, "go")
  	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + tmp, "GOCACHE=" + b.CacheDir, "GOPATH=" + filepath.Join(tmp, "gopath"),
+-- 
+2.43.0
+
+
+From 0f9093ff104c284c234b13d2c5d3f5037b34d6a7 Mon Sep 17 00:00:00 2001
+From: eng <eng@local>
+Date: Sat, 28 Nov 2026 21:26:02 +0000
+Subject: [PATCH 6/6] gate: B pinned to the original anchor D0 (D-050, TM-7)
+
+---
+ go/cmd/gaterun/main.go            |  3 ++-
+ go/internal/exp/gate/chain.go     |  7 +++++++
+ go/internal/exp/gate/gate_test.go | 15 +++++++++++++++
+ 3 files changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/go/cmd/gaterun/main.go b/go/cmd/gaterun/main.go
+index 3586a0d..d77ca08 100644
+--- a/go/cmd/gaterun/main.go
++++ b/go/cmd/gaterun/main.go
+@@ -37,6 +37,7 @@ type config struct {
+ 	Offline                                              bool
+ 	// Layer A (mandatory): the public key must live outside the tree a proposer can write (falsifier C2).
+ 	PublicKeyPath, SnapshotPath, SigPath, StatePath, GovRoot, RegistryPath string
++	AnchorD0                                                               string // sha256 of the original anchor (D-050)
+ }
+ 
+ func strict(path string, v any) error {
+@@ -96,7 +97,7 @@ func main() {
+ 	}
+ 	var ch *gate.Chain
+ 	if gov != nil {
+-		ch = &gate.Chain{A: gov, Build: b.Build, B: x}
++		ch = &gate.Chain{A: gov, Build: b.Build, B: x, AnchorD0: c.AnchorD0}
+ 	}
+ 	v := ch.Check(req) // a nil chain (no key) is an error verdict, never a skip
+ 	name := map[byte]string{l1.ContractAccept: "ACCEPT", l1.ContractReject: "REJECT"}[v.Outcome]
+diff --git a/go/internal/exp/gate/chain.go b/go/internal/exp/gate/chain.go
+index 822380d..5e1ce62 100644
+--- a/go/internal/exp/gate/chain.go
++++ b/go/internal/exp/gate/chain.go
+@@ -25,6 +25,10 @@ type Chain struct {
+ 	// Certificate returns the digest of a Layer C certificate bound to the request (E-AUTH1 / A6′), for contracts
+ 	// that require "C:certificate". Nil: no such evidence exists yet, so those contracts reject.
+ 	Certificate func(l1.ContractRequest) (digest string, ok bool)
++	// AnchorD0 is the sha256 of the ORIGINAL anchor (D-050, falsifier TM-7): every candidate of every cycle is compared
++	// with it, never with the previous accepted step, so per-step losses cannot add up unseen. When B is an
++	// *l1.ExecChecker its anchor pin must equal AnchorD0, or the check is an error.
++	AnchorD0 string
+ }
+ 
+ func errv(why string) l1.ContractVerdict {
+@@ -41,6 +45,9 @@ func (c *Chain) Check(req l1.ContractRequest) (v l1.ContractVerdict) {
+ 	if c == nil || c.A == nil || c.Build == nil || c.B == nil {
+ 		return errv("gate-layer-missing")
+ 	}
++	if x, ok := c.B.(*l1.ExecChecker); ok && (c.AnchorD0 == "" || x.AnchorSHA256 != c.AnchorD0) {
++		return errv("anchor-not-d0")
++	}
+ 	// C7: the chain derives the rule-set hash itself; a request whose hash does not match its own set is not bound
+ 	if l1.RulesetHash(req.Proposed, req.Hashes) != req.RulesetSHA256 || req.Proposed[req.Rule] != req.To || req.Hashes[req.Rule] != req.RuleHash {
+ 		return errv("request-not-bound")
+diff --git a/go/internal/exp/gate/gate_test.go b/go/internal/exp/gate/gate_test.go
+index 5714365..a6f9413 100644
+--- a/go/internal/exp/gate/gate_test.go
++++ b/go/internal/exp/gate/gate_test.go
+@@ -490,3 +490,18 @@ func TestReleaseToLearnerPadsToFixedDelay(t *testing.T) {
+ 		t.Fatal("overrun not reported")
+ 	}
+ }
++
++func TestBIsAlwaysComparedWithTheOriginalAnchor(t *testing.T) {
++	f := newFx(t)
++	d0 := strings.Repeat("d", 64)
++	for name, tc := range map[string]struct {
++		pin, d0 string
++		ok      bool
++	}{"d0": {d0, d0, true}, "parent as anchor": {strings.Repeat("e", 64), d0, false}, "no d0 pinned": {d0, "", false}} {
++		x := &l1.ExecChecker{AnchorSHA256: tc.pin} // misconfigured otherwise: reaching it is an ExecChecker error, not anchor-not-d0
++		v := (&Chain{A: f.g, Build: okBuild, B: x, AnchorD0: tc.d0}).Check(req)
++		if (v.Reason != "anchor-not-d0") != tc.ok || v.Outcome == l1.ContractAccept {
++			t.Fatalf("%s: %+v", name, v)
++		}
++	}
++}
 -- 
 2.43.0
 

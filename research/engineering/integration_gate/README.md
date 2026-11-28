@@ -1,6 +1,6 @@
 # Integrated admission gate: Layer A, the PR #63 builder, the chain (Engineer)
 
-This implements `research/contracts/integration/INTEGRATED_VERIFICATION_ARCHITECTURE.md` (PR #68, merged). The contract falsifier accepted it in #77, and the theorist accepted it the same evening. It lives in the experimental clone only: `protocol-detector` at `352b00c` (tree `502424a0`), with the cgate-v2 patch, L1 v6 (#58 at `c3942a7`) and variant F (`d432fde`) applied. The new clone commits are `47c780f..cd032a8`, local only. To reproduce: apply `integration_gate.patch.txt` on top of those, or copy `src/*.txt` (strip `.txt`; `__` is `/`, under `go/`). The hashes are in `INTEGRATION_GATE_FREEZE.sha256`. Nothing in `loop.go`, the verifier, Culvert or protocol-detector was changed.
+This implements `research/contracts/integration/INTEGRATED_VERIFICATION_ARCHITECTURE.md` (PR #68, merged). The contract falsifier accepted it in #77, and the theorist accepted it the same evening. It lives in the experimental clone only: `protocol-detector` at `352b00c` (tree `502424a0`), with the cgate-v2 patch, L1 v6 (#58 at `c3942a7`) and variant F (`d432fde`) applied. The new clone commits are `47c780f..0f9093f`, local only. To reproduce: apply `integration_gate.patch.txt` on top of those, or copy `src/*.txt` (strip `.txt`; `__` is `/`, under `go/`). The hashes are in `INTEGRATION_GATE_FREEZE.sha256`. Nothing in `loop.go`, the verifier, Culvert or protocol-detector was changed.
 
 | Piece | Package | What it does |
 |---|---|---|
@@ -12,7 +12,7 @@ This implements `research/contracts/integration/INTEGRATED_VERIFICATION_ARCHITEC
 | `cmd/gaterun` | clone | Runs one request through the full chain with the real verifier and prints only the verdict and its reason. This is the harness the falsifier asked for (S7). |
 | `e2e/make_config.py`, `e2e/make_snapshot.py`, `registry/registry_v1.json` | here | `make_config.py` writes a config, rule store, witnesses and request; it refuses any verifier that is not v3 `4d9b257c…56c38`. `make_snapshot.py` writes the unsigned snapshot, and the custodian signs it with the openssl lines in its header. The registry has A1, A8, A10 and A5. A5 needs `B:collision`, which no layer produces yet, so a `claimed/*` rule is refused. |
 
-**Tests.** 62 pass in `gate` and `rulebuild`, `-race` is clean, and gofmt and vet are clean. `l1` still passes (60 s).
+**Tests.** 63 pass in `gate` and `rulebuild`, `-race` is clean, and gofmt and vet are clean. `l1` still passes (60 s).
 - Real L1 v6 loop with the real builder and real Layer A: three consecutive lab rules each promote through a real build and attestation, and the log replays with no checker.
 - A tampered criteria file halts the loop before any build or query.
 - The 7,474-case `replay` output of B(R) is byte-identical to an empty-set build (K-L3 on a real binary).
@@ -25,3 +25,5 @@ Layer B is a stub in those Go tests. The real-verifier runs are in `END_TO_END_V
 - C2 and custody: the public key is a config path, and in this container nothing stops a proposer from writing it. Everything is labelled `custody: convention only`.
 - JSON duplicate keys inside one object are accepted by Go's decoder (last one wins). The signature is over the exact bytes, so this matters only if another reader parses them differently. Open, C4.
 - `Offline` needs `unshare` (user namespaces).
+
+**D-050 (falsifier TM-7): always the original anchor.** `Chain.AnchorD0` pins the sha256 of D0. If B is an `ExecChecker`, its anchor pin must equal that value, or the check is an error (`anchor-not-d0`). Pinning the previous accepted step as the anchor is therefore refused, and per-step losses cannot add up across cycles. The consecutive-promotions test runs every cycle against the same D0. A run against a parent pin gives `ERROR anchor-not-d0`, with 0 queries spent.

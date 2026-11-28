@@ -72,7 +72,8 @@ def main():
                ContentPath=content, ContentSHA256=fsha(content), PrivateDir=a.private, ReportDir=os.path.join(w, 'reports'),
                LedgerPath=os.path.join(w, 'ledger'), MaxQueries=8, TimeoutSeconds=1800, Repo=c, Rev='HEAD', TreeSHA=tree,
                GoBin=os.path.abspath(a.gobin), CacheDir=os.path.join(w, 'gocache'), OutDir=os.path.join(w, 'out'),
-               RuleStore=os.path.join(w, 'store'), Witnesses=os.path.join(w, 'witness.json'), Offline=True)
+               RuleStore=os.path.join(w, 'store'), Witnesses=os.path.join(w, 'witness.json'), Offline=True,
+               AnchorD0=fsha(a.anchor))  # D-050: B always compares with the original anchor
     json.dump(cfg, open(os.path.join(w, 'gate.json'), 'w'), indent=1)
     print(os.path.join(w, 'gate.json'), os.path.join(w, 'request.json'))
 

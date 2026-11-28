@@ -37,6 +37,7 @@ type config struct {
 	Offline                                              bool
 	// Layer A (mandatory): the public key must live outside the tree a proposer can write (falsifier C2).
 	PublicKeyPath, SnapshotPath, SigPath, StatePath, GovRoot, RegistryPath string
+	AnchorD0                                                               string // sha256 of the original anchor (D-050)
 }
 
 func strict(path string, v any) error {
@@ -96,7 +97,7 @@ func main() {
 	}
 	var ch *gate.Chain
 	if gov != nil {
-		ch = &gate.Chain{A: gov, Build: b.Build, B: x}
+		ch = &gate.Chain{A: gov, Build: b.Build, B: x, AnchorD0: c.AnchorD0}
 	}
 	v := ch.Check(req) // a nil chain (no key) is an error verdict, never a skip
 	name := map[byte]string{l1.ContractAccept: "ACCEPT", l1.ContractReject: "REJECT"}[v.Outcome]
