@@ -23,6 +23,31 @@ CERT_BITS = math.log2(1000 / 1e-3)   # MF Lemma 3 with k = 1000 messages per flo
 
 # Learner versions (AMENDMENTS.md 3, VARIANTS.md). The rule is a function of (r, n) only: it never reads the KB.
 SET_RULE = "v1"
+# v4 variants for the constant-versus-variable decision (VARIANTS_CONST_VAR.md, F-10); all on top of SET_RULE v2c.
+VARIANT = "v2c"           # v2c | v4a | v4b | v4c
+RANGE_MAX_SPREAD = 64
+
+
+def set_variant(tag):
+    global VARIANT
+    assert tag in ("v2c", "v4a", "v4b", "v4c")
+    VARIANT = tag
+
+
+def _v4a():
+    return VARIANT in ("v4a", "v4c")
+
+
+def _v4b():
+    return VARIANT in ("v4b", "v4c")
+
+
+def range_of(vals, n):
+    """RANGE bounds from observed values: margin m = ceil(spread / (n - 1)), clipped to [0, 255]."""
+    lo, hi = min(vals), max(vals)
+    spread = hi - lo
+    m = -(-spread // (n - 1)) if n > 1 else 0
+    return max(0, lo - m), min(255, hi + m)
 
 
 def set_allowed(r, n):
@@ -59,6 +84,21 @@ def _decide(cols, n, kb, skip):
     """Per-position kind decision. Returns (list of (kind, payload), cost bits)."""
     out = []
     total = 0.0
+    ell = len(cols)
+    const_ok = [False] * ell
+    if _v4a():
+        # v4a: a constant needs run evidence at small n: n >= 4, or a maximal run of >= 2 constant positions
+        i = 0
+        while i < ell:
+            if i not in skip and len(set(cols[i])) == 1:
+                j = i
+                while j < ell and j not in skip and len(set(cols[j])) == 1:
+                    j += 1
+                for q in range(i, j):
+                    const_ok[q] = (n >= 4) or (j - i >= 2)
+                i = j
+            else:
+                i += 1
     for i, vals in enumerate(cols):
         if i in skip:
             out.append(("L", None))
@@ -67,11 +107,15 @@ def _decide(cols, n, kb, skip):
         distinct = sorted(set(vals))
         r = len(distinct)
         opts = []
-        if r == 1:
+        if r == 1 and (not _v4a() or const_ok[i]):
             opts.append((kb.kind_cost("C", i) + kb.byte_cost(distinct[0]), ("C", distinct[0])))
         if 2 <= r <= SET_CAP and set_allowed(r, n):
             opts.append((kb.kind_cost("S", i) + sum(kb.byte_cost(v) for v in distinct) + n * math.log2(r),
                          ("S", tuple(distinct))))
+        if _v4b() and r >= 2 and distinct[-1] - distinct[0] <= RANGE_MAX_SPREAD:
+            lo, hi = range_of(distinct, n)
+            opts.append((kb.kind_cost("S", i) + kb.byte_cost(lo) + kb.byte_cost(hi) + n * math.log2(hi - lo + 1),
+                         ("R", (lo, hi))))
         opts.append((kb.kind_cost("V", i) + 8.0 * n, ("V", None)))
         c, k = min(opts, key=lambda x: (x[0], x[1][0]))
         out.append(k)
@@ -128,6 +172,9 @@ def _build_model(kinds, ell, lenf):
                 j += 1
             segs.append(("V", j - i))
             i = j
+        elif k == "R":
+            segs.append(("R", pay[0], pay[1]))
+            i += 1
         else:
             segs.append(("S", pay))
             i += 1
@@ -143,6 +190,8 @@ def _tokens(segs):
             t.append(("S", len(s[1])))
         elif s[0] == "V":
             t.append(("V", s[1]))
+        elif s[0] == "R":
+            t.append(("R", 1))
         else:
             t.append(("L", s[1], s[2]))
     return t
@@ -165,6 +214,8 @@ def uniform_bits(model):
             b += 8.0 * len(s[1])
         elif s[0] == "S":
             b += 8.0 - math.log2(len(s[1]))
+        elif s[0] == "R":
+            b += 8.0 - math.log2(s[2] - s[1] + 1)
         elif s[0] == "L":
             b += 8.0 * s[1]
     return b
@@ -182,6 +233,10 @@ def accepts(model, m):
             o += len(s[1])
         elif k == "S":
             if m[o] not in s[1]:
+                return False
+            o += 1
+        elif k == "R":
+            if not (s[1] <= m[o] <= s[2]):
                 return False
             o += 1
         elif k == "V":

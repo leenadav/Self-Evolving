@@ -1,0 +1,11 @@
+# Selection analysis for v4a/v4b/v4c: pre-registration (written before any v4 run)
+
+Rules from VARIANTS_CONST_VAR.md and F-10 (AMENDMENT_F10_V4_VARIANTS.md). This file fixes the details those leave open.
+
+- **Data and arm.** Tuning half only (ldap, kerberos, smb1, smb2, rdp, onc-rpc, giop). A0, uniform order, grid {2,3,4,6}, 20 resamples, 19.93 bits, abstention counts as recall 0. The reporting half is not touched.
+- **Candidates.** v2c (reference), v4a, v4b, v4c. v4b and v4c are not run until `config/f10_c4_passed.json` (written by the falsifier after the RANGE certificate brute-force check) exists; the script refuses otherwise. v4a is run alone first, then all four once C4 passes.
+- **Criterion.** Highest mean AULC over the 7 families, provided (i) no family falls by more than 0.05 against v2c, (ii) the gain over v2c is at least 0.02 and exceeds 2 paired standard errors, (iii) the specificity veto below passes. Otherwise "no variant selected", v2c stays.
+- **Paired SE.** Conservative family-level SE: sd of the 7 per-family AULC differences divided by sqrt(7). Also logged: a (family, resample)-level SE. Both must be exceeded by the 2-SE rule only for the family-level one (the stricter).
+- **Specificity veto (dev only).** Negatives per target family t: (a) fixtures of tuning-half families in other clusters than t, all distinct messages; (b) seeded synthetic look-alikes made from t's own messages, 300 each: one random byte replaced, a random 4-byte window replaced, truncation to a random length >= 4 plus random tail. Models learned at n=4 (20 resamples) are tested; false-accept counts are pooled over families. A variant is vetoed if its Clopper-Pearson 95% upper bound on the false-accept rate exceeds that of v2c.
+- **Logged for every candidate.** Per family and per n recall, AULC, abstention; RANGE share per n (R / (R + V) among non-CONST positions of accepted models); number of extra ceiling exclusions (A0 AULC > 0.90); false-accept counts per negative class.
+- **Limits.** The tuning half is a single adjacency component (C2 split limit): a win here is a tuning result, confirmed only by the single reporting-half run under the ledger. Results go to `results/variant_selection_v4.json`.

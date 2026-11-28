@@ -28,6 +28,8 @@ def tok_base_cost(tok):
         return math.log2(6) + gamma(tok[1])
     if k == "L":                       # ('L', w, endian)
         return math.log2(6) + gamma(tok[1]) + 1
+    if k == "R":                       # ('R', 1): one RANGE position (v4b); lo/hi bytes are costed per position
+        return math.log2(6) + gamma(tok[1])
     raise ValueError(tok)
 
 
