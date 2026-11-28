@@ -1,5 +1,5 @@
 {
- "label": "independently agent-authored baseline (not human-authored)",
+ "label": "A2-agent: independently agent-authored, not human-authored",
  "version": 1,
  "cost_bits_note": "author-assigned guesses, frozen at authoring; not measured",
  "primitives": [
@@ -409,5 +409,6 @@
    ],
    "cost_bits": 3
   }
- ]
+ ],
+ "arm": "A2-agent"
 }

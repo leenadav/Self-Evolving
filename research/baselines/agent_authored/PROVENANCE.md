@@ -9,9 +9,11 @@ Started 2026-11-28 by a fresh agent context.
 | 2026-11-28 ~15:05 | Listing of leenadav/Self-Evolving PRs (titles/bodies shown by the API; not used for content) | locating the file above |
 | 2026-11-28 ~15:07 | protocol-detector `SIGNATURES.md` | DSL limits |
 | 2026-11-28 ~15:08 | protocol-detector directory listing, `migration/fixtures/` names, shape of `cases.json` (frozen answers; not used) | locating fixtures |
+| 2026-11-28 ~15:20 | `/mnt/project-files/heldout_training/B-HUM/{H03,H05,H06,H08,H09,H12,H13}.jsonl` (training pools only) | B-AGENT rules |
+| 2026-11-28 ~15:25 | Go engine `internal/signatures` (library, run on a scratch copy) | compile and fit check of the rules |
 | ongoing | General protocol knowledge (author's own, no documents retrieved) | primitive library |
 
 Not read: research/theory, research/experiments, research/engineering, other falsification files, learner code, held-out data.
 
 ## Time per protocol
-No protocols drawn yet. Primitive library: about 10 minutes of authoring.
+Draw H03 H05 H06 H08 H09 H12 H13 handled in one batch of about 15 minutes total; not timed per protocol (see rules/README.md). Primitive library: about 10 minutes.

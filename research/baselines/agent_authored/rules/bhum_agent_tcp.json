@@ -1,0 +1,108 @@
+{
+ "version": 1,
+ "signatures": [
+  {
+   "name": "agent-baseline-H03",
+   "description": "independently agent-authored, not human-authored (tcp, rule for H03)",
+   "scope": "transaction",
+   "conditions": [
+    {
+     "context": "unknown-req-tcp-payload",
+     "operator": "pattern-match",
+     "pattern": "^WHSP/3 (get|put|ping) [0-9]{1,3}\\n"
+    }
+   ]
+  },
+  {
+   "name": "agent-baseline-H13",
+   "description": "independently agent-authored, not human-authored (tcp, rule for H13)",
+   "scope": "transaction",
+   "conditions": [
+    {
+     "context": "unknown-req-tcp-payload",
+     "operator": "pattern-match",
+     "pattern": "^FUZZ-V1 (get|put|ping) [0-9]{1,3}\\n"
+    }
+   ]
+  },
+  {
+   "name": "agent-baseline-H05",
+   "description": "independently agent-authored, not human-authored (tcp, rule for H05)",
+   "scope": "transaction",
+   "conditions": {
+    "or": [
+     {
+      "context": "unknown-req-tcp-payload",
+      "operator": "pattern-match",
+      "pattern": "^\\xa5MX-INIT\\x00"
+     },
+     {
+      "context": "unknown-req-tcp-payload",
+      "operator": "pattern-match",
+      "pattern": "^\\xa5MX-PUSH\\x00"
+     }
+    ]
+   }
+  },
+  {
+   "name": "agent-baseline-H06",
+   "description": "independently agent-authored, not human-authored (tcp, rule for H06)",
+   "scope": "transaction",
+   "conditions": [
+    {
+     "context": "unknown-req-tcp-payload",
+     "operator": "pattern-match",
+     "pattern": "^\\x11~~vortex~\\x00"
+    }
+   ]
+  },
+  {
+   "name": "agent-baseline-H08",
+   "description": "independently agent-authored, not human-authored (tcp, rule for H08)",
+   "scope": "transaction",
+   "conditions": [
+    {
+     "context": "unknown-req-tcp-payload",
+     "operator": "pattern-match",
+     "pattern": "^,NODE-REG\\x01\\x00"
+    }
+   ]
+  },
+  {
+   "name": "agent-baseline-H09",
+   "description": "independently agent-authored, not human-authored (tcp, rule for H09)",
+   "scope": "transaction",
+   "conditions": {
+    "or": [
+     {
+      "context": "unknown-req-tcp-payload",
+      "operator": "pattern-match",
+      "pattern": "^\\x14AL-HI\\.01\\x00"
+     },
+     {
+      "context": "unknown-req-tcp-payload",
+      "operator": "pattern-match",
+      "pattern": "^\\x14CX-BYE\\.3\\x00"
+     },
+     {
+      "context": "unknown-req-tcp-payload",
+      "operator": "pattern-match",
+      "pattern": "^\\x14BT-QRY\\.2\\x00"
+     }
+    ]
+   }
+  },
+  {
+   "name": "agent-baseline-H12",
+   "description": "independently agent-authored, not human-authored (tcp, rule for H12)",
+   "scope": "transaction",
+   "conditions": [
+    {
+     "context": "unknown-req-tcp-payload",
+     "operator": "pattern-match",
+     "pattern": "^\\x7b\\x00kfrm\\x01\\x02\\x00"
+    }
+   ]
+  }
+ ]
+}

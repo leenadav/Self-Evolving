@@ -12,6 +12,6 @@ protocol-detector was not modified.
 ## Contents
 - `primitives/codebook.json`: hand-authored primitive library (transfer-track arm A2), see `primitives/README.md`.
 - `PROVENANCE.md`: every source consulted and time per protocol.
-- `rules/`: B-HUM-style rules (added once the PI supplies the protocol draw; none yet).
+- `rules/`: B-AGENT rules for the draw H03 H05 H06 H08 H09 H12 H13 (reported as agent-written, never as B-HUM), see `rules/README.md`.
 
-Status: draft. Rules pending the draw.
+Status: draft.
