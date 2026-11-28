@@ -397,6 +397,11 @@ class Obs:
             self.features = set(json.load(f)["features"])
         self.tax_sha = spec["taxonomy_sha256"]
         self.tagger = spec.get("tagger_cmd")
+        if self.tagger:  # the tagger is frozen by hash like the proposer (SPACE_FREEZE): a mismatch refuses the arm
+            if not spec.get("tagger_file") or sha_file(spec["tagger_file"]) != spec.get("tagger_sha256"):
+                raise Refused("tagger file missing or its hash differs from the config")
+            if spec["tagger_file"] not in self.tagger:
+                raise Refused("tagger_cmd does not run the hash-checked tagger_file")
         self.cycle = spec.get("cycle")
         self.rerun_failures = bool(spec.get("rerun_failures", True))
         self.arm, self.seed = arm, seed
@@ -407,11 +412,16 @@ class Obs:
         try:
             r = subprocess.run(list(self.tagger) + [cand_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                timeout=600)
-            tags = json.loads(r.stdout.decode()) if r.returncode == 0 else None
-        except (subprocess.TimeoutExpired, ValueError):
+        except subprocess.TimeoutExpired:
+            return [], "tagger timeout"
+        if r.returncode != 0:  # e.g. tagger v2 exits 3 on a near-match of a space text: recorded, never retagged
+            return [], "tagger exit %d: %s" % (r.returncode, r.stderr.decode("utf-8", "replace").strip()[:500])
+        try:
+            tags = json.loads(r.stdout.decode())
+        except ValueError:
             tags = None
         if not isinstance(tags, list) or not all(isinstance(x, str) for x in tags):
-            return [], "tagger failed"
+            return [], "tagger output is not a JSON list of strings"
         bad = sorted(set(tags) - self.features)
         if bad:
             return [], "tags outside the taxonomy: %s" % ",".join(bad)
@@ -808,9 +818,11 @@ def self_test():
         tagger = os.path.join(tmp, "tagger.sh")  # stands in for the space's template-and-slot function
         with open(tagger, "w") as f:
             f.write('#!/bin/sh\nif grep -q good "$1"; then echo \'["tag:kind=enum-add","tag:site=early"]\'; '
+                    'elif grep -q near "$1"; then echo "near-match of a space text" >&2; exit 3; '
                     'else echo \'["tag:kind=not-in-taxonomy"]\'; fi\n')
         os.chmod(tagger, 0o755)
-        obs_spec = {"taxonomy": taxf, "taxonomy_sha256": sha_file(taxf), "tagger_cmd": [tagger], "cycle": 2}
+        obs_spec = {"taxonomy": taxf, "taxonomy_sha256": sha_file(taxf), "tagger_cmd": [tagger], "tagger_file": tagger,
+                    "tagger_sha256": sha_file(tagger), "cycle": 2, "rerun_failures": True}
         task = os.path.join(tmp, "TASK.md")
         with open(task, "w") as f:
             f.write("identical task text for every arm\n")
@@ -861,6 +873,12 @@ def self_test():
         assert len(s["post_run_sha256"]["bundle"]) == 64
         rc9, _ = run_arm(dict(cfg, obs=dict(obs_spec, taxonomy_sha256="0" * 64)), "K", root)
         assert rc9 == 3, "a changed taxonomy did not refuse the arm"
+        rc10, _ = run_arm(dict(cfg, obs=dict(obs_spec, tagger_sha256="0" * 64)), "K", root)
+        assert rc10 == 3, "a changed tagger did not refuse the arm"
+        near = os.path.join(tmp, "near.txt")
+        with open(near, "w") as f:
+            f.write("near miss")
+        assert Obs(obs_spec).tag(near) == ([], "tagger exit 3: near-match of a space text")
         cands = [open(os.path.join(logdir, d, "candidate.txt")).read() for d in os.listdir(logdir) if d.startswith("cand-")]
         if os.geteuid() == 0:
             assert oct(os.stat(root).st_mode & 0o777) == "0o700"
