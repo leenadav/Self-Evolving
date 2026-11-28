@@ -1,10 +1,10 @@
 {
  "counts": {
-  "sctp": 39,
-  "tcp": 448,
-  "udp": 457,
-  "union": 746,
-  "unknown": 15
+  "sctp": 40,
+  "tcp": 458,
+  "udp": 471,
+  "union": 767,
+  "unknown": 14
  },
  "label": "independently agent-authored, not human-authored; v3.2 designs after collapse, non-designs {xml,json,media,data,tcp,udp,sctp,ip,ipv6} excluded; key = family, value = member names",
  "rule": "REGISTRY_METHOD_V3_2.md",
@@ -14,7 +14,9 @@
     "asap"
    ],
    "diameter": [
-    "diameter"
+    "diameter",
+    "diameter_3gpp",
+    "gtpv2"
    ],
    "dlm3": [
     "dlm3"
@@ -22,7 +24,8 @@
    "dns": [
     "DNS",
     "dns",
-    "dnscrypt"
+    "dnscrypt",
+    "gssapi"
    ],
    "dtls": [
     "dtls"
@@ -42,13 +45,34 @@
    "forces": [
     "forces"
    ],
+   "gsm": [
+    "bicc_mst",
+    "gmr1_bcch",
+    "gmr1_dtap",
+    "gmr1_rach",
+    "gmr1_rr",
+    "gsm_abis_om2000",
+    "gsm_cbsp",
+    "gsm_gsup",
+    "gsm_ipa",
+    "gsm_l2rcop",
+    "gsm_osmux",
+    "gsm_r_uus1",
+    "gsm_rlp",
+    "gsmtap",
+    "gsmtap_log",
+    "lapsat",
+    "mac-lte-framed",
+    "qcdiag",
+    "x75"
+   ],
    "hnbap": [
     "hnbap"
    ],
    "http": [
     "HTTP",
-    "bacapp",
-    "http"
+    "http",
+    "sstp"
    ],
    "iua": [
     "iua"
@@ -59,38 +83,11 @@
    "knet": [
     "knet"
    ],
-   "l2tp": [
-    "L2TP",
-    "bfd",
-    "bier",
-    "cfm",
-    "ehdlc",
-    "gsm_abis_om2000",
+   "lapd": [
     "gsm_abis_oml",
     "gsm_abis_pgsl",
     "gsm_abis_tfp",
-    "h460",
-    "isdn-sup",
-    "isup",
-    "itdm",
-    "l2tp",
     "lapd",
-    "mpls",
-    "mpls-echo",
-    "mpls-mac",
-    "mpls-pm",
-    "mpls-psc",
-    "mpls-y1711",
-    "mplstp-oam",
-    "pw-atm",
-    "pw-eth",
-    "pw-fr",
-    "pw-hdlc",
-    "pw-oam",
-    "q931",
-    "q932",
-    "q932-ros",
-    "qsig",
     "rsl",
     "teimanagement"
    ],
@@ -129,7 +126,8 @@
     "nfapi"
    ],
    "ngap": [
-    "ngap"
+    "ngap",
+    "nrppa"
    ],
    "rua": [
     "rua"
@@ -148,6 +146,7 @@
    ],
    "ssh": [
     "SSH",
+    "sftp",
     "ssh"
    ],
    "sua": [
@@ -170,7 +169,8 @@
   },
   "tcp": {
    "3com": [
-    "3com-njack"
+    "3com-njack",
+    "retix-bpdu"
    ],
    "5co": [
     "5co-legacy",
@@ -287,6 +287,11 @@
    "bmp": [
     "bmp"
    ],
+   "bssap": [
+    "gsm_a_bssmap",
+    "gsm_a_dtap",
+    "gsm_bssmap_le"
+   ],
    "bzr": [
     "bzr"
    ],
@@ -321,6 +326,9 @@
    "cimd": [
     "cimd"
    ],
+   "cip": [
+    "cipsafety"
+   ],
    "citp": [
     "citp"
    ],
@@ -330,13 +338,17 @@
    "classicstun": [
     "classicstun"
    ],
+   "clnp": [
+    "idrp"
+   ],
    "cmp": [
     "cmp",
     "cmpp"
    ],
    "coap": [
     "coap",
-    "coap-eap"
+    "coap-eap",
+    "oscore"
    ],
    "cola": [
     "cola"
@@ -496,7 +508,9 @@
     "dhcpv6"
    ],
    "diameter": [
-    "diameter"
+    "diameter",
+    "diameter_3gpp",
+    "gtpv2"
    ],
    "dicom": [
     "dicom"
@@ -508,6 +522,7 @@
     "dis",
     "discard",
     "discord",
+    "disp",
     "distcc"
    ],
    "dji": [
@@ -532,7 +547,8 @@
    "dns": [
     "DNS",
     "dns",
-    "dnscrypt"
+    "dnscrypt",
+    "gssapi"
    ],
    "do": [
     "do-irp"
@@ -545,7 +561,6 @@
     "doip"
    ],
    "dop": [
-    "disp",
     "dop"
    ],
    "dplay": [
@@ -573,7 +588,10 @@
    "dvb": [
     "dvb-ipdc",
     "dvb-s2-bb",
-    "dvbci"
+    "dvb-s2-table",
+    "dvbci",
+    "oipf",
+    "vlan"
    ],
    "e1ap": [
     "e1ap"
@@ -597,7 +615,6 @@
    "enip": [
     "cip",
     "cipmotion",
-    "cipsafety",
     "enip"
    ],
    "enttec": [
@@ -617,7 +634,8 @@
     "ethereum",
     "ethernet_ip",
     "ethersbus",
-    "ethersio"
+    "ethersio",
+    "fw1"
    ],
    "eti": [
     "eti"
@@ -706,11 +724,25 @@
     "gopher"
    ],
    "gsm": [
+    "bicc_mst",
+    "gmr1_bcch",
+    "gmr1_dtap",
+    "gmr1_rach",
+    "gmr1_rr",
+    "gsm_abis_om2000",
     "gsm_cbsp",
     "gsm_gsup",
     "gsm_ipa",
+    "gsm_l2rcop",
     "gsm_osmux",
-    "gsmtap"
+    "gsm_r_uus1",
+    "gsm_rlp",
+    "gsmtap",
+    "gsmtap_log",
+    "lapsat",
+    "mac-lte-framed",
+    "qcdiag",
+    "x75"
    ],
    "gtp": [
     "gtp"
@@ -722,7 +754,8 @@
     "h1"
    ],
    "h223": [
-    "h223"
+    "h223",
+    "srp"
    ],
    "h225": [
     "h221_nonstd",
@@ -731,11 +764,13 @@
     "h450"
    ],
    "h245": [
-    "amr",
     "h235",
     "h245",
     "h264",
     "mp4ves"
+   ],
+   "h248": [
+    "h248"
    ],
    "h501": [
     "h501"
@@ -796,8 +831,8 @@
    ],
    "http": [
     "HTTP",
-    "bacapp",
-    "http"
+    "http",
+    "sstp"
    ],
    "http2": [
     "http2"
@@ -821,12 +856,18 @@
     "iec62056"
    ],
    "ieee": [
+    "awdl",
+    "geonw",
     "ieee-c37118",
     "ieee1609dot2",
     "ieee1722",
     "ieee17221",
     "ieee80211",
-    "maap"
+    "maap",
+    "wifi-display",
+    "wifi-nan",
+    "wifi-p2p",
+    "wsa"
    ],
    "ifcp": [
     "ifcp"
@@ -867,6 +908,13 @@
    ],
    "ipsi": [
     "ipsi-ctl"
+   ],
+   "ipx": [
+    "ipx",
+    "ipxwan",
+    "nbipx",
+    "nlsp",
+    "smb"
    ],
    "irc": [
     "irc"
@@ -939,41 +987,6 @@
    "kt": [
     "kt"
    ],
-   "l2tp": [
-    "L2TP",
-    "bfd",
-    "bier",
-    "cfm",
-    "ehdlc",
-    "gsm_abis_om2000",
-    "gsm_abis_oml",
-    "gsm_abis_pgsl",
-    "gsm_abis_tfp",
-    "h460",
-    "isdn-sup",
-    "isup",
-    "itdm",
-    "l2tp",
-    "lapd",
-    "mpls",
-    "mpls-echo",
-    "mpls-mac",
-    "mpls-pm",
-    "mpls-psc",
-    "mpls-y1711",
-    "mplstp-oam",
-    "pw-atm",
-    "pw-eth",
-    "pw-fr",
-    "pw-hdlc",
-    "pw-oam",
-    "q931",
-    "q932",
-    "q932-ros",
-    "qsig",
-    "rsl",
-    "teimanagement"
-   ],
    "lanforge": [
     "lanforge"
    ],
@@ -990,7 +1003,8 @@
    ],
    "lda": [
     "LDAP",
-    "ldap"
+    "ldap",
+    "x509af"
    ],
    "ldp": [
     "ldp"
@@ -1019,6 +1033,17 @@
    ],
    "lixer": [
     "lixer"
+   ],
+   "llc": [
+    "3com-xns",
+    "at-ldf",
+    "hpext",
+    "llc",
+    "mesh",
+    "netbios",
+    "rpl",
+    "sna",
+    "turbocell"
    ],
    "llrp": [
     "llrp"
@@ -1091,7 +1116,23 @@
     "mongodb"
    ],
    "mp2t": [
-    "mp2t"
+    "dvb-ait",
+    "dvb-bat",
+    "dvb-data-mpe",
+    "dvb-eit",
+    "dvb-nit",
+    "dvb-sdt",
+    "dvb-sit",
+    "dvb-tdt",
+    "dvb-tot",
+    "eiss",
+    "etv",
+    "mp2t",
+    "mpeg-ca",
+    "mpeg-pat",
+    "mpeg-pmt",
+    "mpeg-sect",
+    "scte35"
    ],
    "mpeg": [
     "mpeg-dsmcc",
@@ -1100,6 +1141,10 @@
    ],
    "mq": [
     "mq"
+   ],
+   "mqtt": [
+    "mqtt",
+    "mqtt-sn"
    ],
    "mrcp": [
     "mrcpv2"
@@ -1126,6 +1171,9 @@
    "mssql": [
     "mssql_tds"
    ],
+   "mtp3": [
+    "mtp3mg"
+   ],
    "mudfish": [
     "mudfish"
    ],
@@ -1147,7 +1195,6 @@
     "nasdaq-soup"
    ],
    "nat": [
-    "json",
     "nat-pmp",
     "natpmp",
     "nats"
@@ -1160,7 +1207,8 @@
    ],
    "nbt": [
     "NBTDatagram",
-    "NBTSession"
+    "NBTSession",
+    "nbt"
    ],
    "ncp": [
     "ncp"
@@ -1174,12 +1222,12 @@
    "nest": [
     "nest_log_sink"
    ],
-   "netbios": [
-    "netbios"
-   ],
    "netflow": [
     "NetflowHeader",
     "netflow"
+   ],
+   "netperfmeter": [
+    "netperfmeter"
    ],
    "netsync": [
     "netsync"
@@ -1206,6 +1254,10 @@
     "ns-ha",
     "ns-mep",
     "ns-rpc"
+   ],
+   "ntp": [
+    "NTP",
+    "ntp"
    ],
    "nvme": [
     "nvme-tcp"
@@ -1260,6 +1312,12 @@
     "osc"
    ],
    "osi": [
+    "clnp",
+    "esis",
+    "isis",
+    "isis-hello",
+    "isis-lsp",
+    "isis-snp",
     "osi",
     "ositp"
    ],
@@ -1331,7 +1389,6 @@
     "proxy"
    ],
    "ptp": [
-    "ntp",
     "ptp",
     "ptpip",
     "ptpv2"
@@ -1339,15 +1396,16 @@
    "pvfs2": [
     "pvfs2"
    ],
-   "quic": [
-    "http3",
-    "moq-lite",
-    "moqt",
-    "mqtt",
-    "nbt",
-    "netperfmeter",
-    "quic",
-    "roq"
+   "q931": [
+    "h460",
+    "isdn-sup",
+    "isup",
+    "q931",
+    "q932",
+    "qsig"
+   ],
+   "q932": [
+    "q932-ros"
    ],
    "radius": [
     "Radius",
@@ -1362,6 +1420,7 @@
    ],
    "rdp": [
     "rdp",
+    "rdp_conctrl",
     "rdpudp"
    ],
    "reload": [
@@ -1413,9 +1472,30 @@
     "rtmpt"
    ],
    "rtp": [
+    "2dparityfec",
+    "evrc",
+    "evs",
+    "g723",
+    "h224",
+    "h263p",
+    "h265",
+    "ismacryp",
+    "iuup",
+    "jpeg",
+    "mpeg1",
+    "mtp2",
+    "opus",
     "rtp",
+    "rtp-ed137",
+    "rtp-events",
+    "rtp-midi",
     "rtpproxy",
-    "rtps"
+    "rtps",
+    "smpte-2110-20",
+    "smpte-2110-40",
+    "v150fw",
+    "vp8",
+    "vp9"
    ],
    "rtsp": [
     "rtsp"
@@ -1428,8 +1508,6 @@
     "s5066dts"
    ],
    "s5066sis": [
-    "dmp",
-    "p_mul",
     "s5066sis"
    ],
    "s7comm": [
@@ -1459,6 +1537,12 @@
    ],
    "sbe": [
     "sbe"
+   ],
+   "sccp": [
+    "camel",
+    "inap",
+    "sccpmg",
+    "tcap"
    ],
    "scop": [
     "scop"
@@ -1492,9 +1576,6 @@
    ],
    "slsk": [
     "slsk"
-   ],
-   "smb": [
-    "smb"
    ],
    "smc": [
     "smc"
@@ -1549,6 +1630,7 @@
    ],
    "ssh": [
     "SSH",
+    "sftp",
     "ssh"
    ],
    "ssl": [
@@ -1576,35 +1658,27 @@
     "syslog"
    ],
    "t38": [
+    "t30",
     "t38"
    ],
    "tacacs": [
     "tacacs"
    ],
    "tali": [
-    "ain",
     "alcap",
-    "ansi_map",
-    "ansi_tcap",
-    "bicc_mst",
     "bssap",
-    "camel",
-    "gsm_a_bssmap",
-    "gsm_a_dtap",
-    "gsm_bssmap_le",
-    "gsm_r_uus1",
-    "h248",
-    "inap",
     "lnpdqp",
     "mtp3",
-    "mtp3mg",
     "pcap",
     "ranap",
     "rnsap",
     "sccp",
-    "sccpmg",
-    "tali",
-    "tcap"
+    "tali"
+   ],
+   "tcap": [
+    "ain",
+    "ansi_map",
+    "ansi_tcap"
    ],
    "tcpcl": [
     "tcpcl"
@@ -1626,7 +1700,9 @@
     "telegram"
    ],
    "telnet": [
-    "telnet"
+    "telnet",
+    "tn3270",
+    "tn5250"
    ],
    "tencent": [
     "tencent_games"
@@ -1734,6 +1810,7 @@
     "vsomeip"
    ],
    "websocket": [
+    "blip",
     "websocket"
    ],
    "whatsapp": [
@@ -1820,7 +1897,8 @@
   },
   "udp": {
    "3com": [
-    "3com-njack"
+    "3com-njack",
+    "retix-bpdu"
    ],
    "3g": [
     "3g-a11"
@@ -1859,6 +1937,12 @@
    ],
    "among": [
     "among_us"
+   ],
+   "amp": [
+    "amp"
+   ],
+   "amr": [
+    "amr"
    ],
    "amt": [
     "amt"
@@ -1902,7 +1986,8 @@
     "asterix"
    ],
    "atalk": [
-    "atalk"
+    "atalk",
+    "eigrp"
    ],
    "ath": [
     "ath"
@@ -1925,7 +2010,7 @@
     "babel"
    ],
    "bacnet": [
-    "bacnet"
+    "bacapp"
    ],
    "bat": [
     "bat"
@@ -1935,6 +2020,9 @@
    ],
    "bfcp": [
     "bfcp"
+   ],
+   "bfd": [
+    "bfd"
    ],
    "bittorrent": [
     "bittorrent",
@@ -1952,6 +2040,10 @@
    "bp": [
     "bpv6"
    ],
+   "bpdu": [
+    "gmrp",
+    "gvrp"
+   ],
    "brp": [
     "brp"
    ],
@@ -1964,6 +2056,7 @@
     "busmirroring"
    ],
    "bvlc": [
+    "bacnet",
     "bvlc"
    ],
    "c1222": [
@@ -1983,15 +2076,25 @@
     "cattp"
    ],
    "ccsds": [
-    "amp",
-    "ccsds-sp",
+    "ccsds-sp"
+   ],
+   "cfdp": [
     "cfdp"
    ],
    "chargen": [
     "chargen"
    ],
+   "chdlc": [
+    "dec-bpdu",
+    "dec-dnart",
+    "idp",
+    "udld"
+   ],
    "cigi": [
     "cigi"
+   ],
+   "cip": [
+    "cipsafety"
    ],
    "cisco": [
     "cisco-marker",
@@ -2022,7 +2125,8 @@
    ],
    "coap": [
     "coap",
-    "coap-eap"
+    "coap-eap",
+    "oscore"
    ],
    "cod": [
     "cod_mobile"
@@ -2186,12 +2290,15 @@
     "dhcpv6"
    ],
    "diameter": [
-    "diameter"
+    "diameter",
+    "diameter_3gpp",
+    "gtpv2"
    ],
    "dis": [
     "dis",
     "discard",
     "discord",
+    "disp",
     "distcc"
    ],
    "dlep": [
@@ -2203,6 +2310,9 @@
    "dlt": [
     "dlt"
    ],
+   "dmp": [
+    "dmp"
+   ],
    "dnp": [
     "dnp",
     "dnp3"
@@ -2210,7 +2320,8 @@
    "dns": [
     "DNS",
     "dns",
-    "dnscrypt"
+    "dnscrypt",
+    "gssapi"
    ],
    "do": [
     "do-irp"
@@ -2237,7 +2348,10 @@
    "dvb": [
     "dvb-ipdc",
     "dvb-s2-bb",
-    "dvbci"
+    "dvb-s2-table",
+    "dvbci",
+    "oipf",
+    "vlan"
    ],
    "e100": [
     "e100"
@@ -2274,7 +2388,6 @@
    "enip": [
     "cip",
     "cipmotion",
-    "cipsafety",
     "enip"
    ],
    "enrp": [
@@ -2303,7 +2416,8 @@
     "ethereum",
     "ethernet_ip",
     "ethersbus",
-    "ethersio"
+    "ethersio",
+    "fw1"
    ],
    "f5ethtrailer": [
     "f5ethtrailer"
@@ -2369,11 +2483,25 @@
     "nsh"
    ],
    "gsm": [
+    "bicc_mst",
+    "gmr1_bcch",
+    "gmr1_dtap",
+    "gmr1_rach",
+    "gmr1_rr",
+    "gsm_abis_om2000",
     "gsm_cbsp",
     "gsm_gsup",
     "gsm_ipa",
+    "gsm_l2rcop",
     "gsm_osmux",
-    "gsmtap"
+    "gsm_r_uus1",
+    "gsm_rlp",
+    "gsmtap",
+    "gsmtap_log",
+    "lapsat",
+    "mac-lte-framed",
+    "qcdiag",
+    "x75"
    ],
    "gtp": [
     "gtp"
@@ -2394,11 +2522,13 @@
     "h450"
    ],
    "h245": [
-    "amr",
     "h235",
     "h245",
     "h264",
     "mp4ves"
+   ],
+   "h248": [
+    "h248"
    ],
    "h283": [
     "h282",
@@ -2433,6 +2563,10 @@
    "hp": [
     "hp-erm"
    ],
+   "hpext": [
+    "hpsw",
+    "rmp"
+   ],
    "hsfz": [
     "hsfz"
    ],
@@ -2442,8 +2576,8 @@
    ],
    "http": [
     "HTTP",
-    "bacapp",
-    "http"
+    "http",
+    "sstp"
    ],
    "hyperdht": [
     "hyperdht"
@@ -2472,16 +2606,25 @@
    "idn": [
     "idn"
    ],
+   "idp": [
+    "spp"
+   ],
    "iec62056": [
     "iec62056"
    ],
    "ieee": [
+    "awdl",
+    "geonw",
     "ieee-c37118",
     "ieee1609dot2",
     "ieee1722",
     "ieee17221",
     "ieee80211",
-    "maap"
+    "maap",
+    "wifi-display",
+    "wifi-nan",
+    "wifi-p2p",
+    "wsa"
    ],
    "ike": [
     "ike"
@@ -2512,7 +2655,11 @@
     "ipvs-syncd"
    ],
    "ipx": [
-    "ipx"
+    "ipx",
+    "ipxwan",
+    "nbipx",
+    "nlsp",
+    "smb"
    ],
    "iqiyi": [
     "iqiyi"
@@ -2524,16 +2671,17 @@
     "isns"
    ],
    "its": [
-    "its"
+    "its",
+    "r09"
    ],
    "jmirror": [
     "jmirror"
    ],
    "juniper": [
-    "idrp",
-    "isis-hello",
-    "isis-lsp",
-    "isis-snp",
+    "aarp",
+    "bpdu",
+    "cdp",
+    "chdlc",
     "juniper"
    ],
    "jxta": [
@@ -2578,44 +2726,22 @@
    ],
    "l2tp": [
     "L2TP",
-    "bfd",
-    "bier",
-    "cfm",
     "ehdlc",
-    "gsm_abis_om2000",
-    "gsm_abis_oml",
-    "gsm_abis_pgsl",
-    "gsm_abis_tfp",
-    "h460",
-    "isdn-sup",
-    "isup",
-    "itdm",
-    "l2tp",
-    "lapd",
-    "mpls",
-    "mpls-echo",
-    "mpls-mac",
-    "mpls-pm",
-    "mpls-psc",
-    "mpls-y1711",
-    "mplstp-oam",
-    "pw-atm",
-    "pw-eth",
-    "pw-fr",
-    "pw-hdlc",
-    "pw-oam",
-    "q931",
-    "q932",
-    "q932-ros",
-    "qsig",
-    "rsl",
-    "teimanagement"
+    "l2tp"
    ],
    "lagofast": [
     "lagofast"
    ],
    "lanforge": [
     "lanforge"
+   ],
+   "lapd": [
+    "gsm_abis_oml",
+    "gsm_abis_pgsl",
+    "gsm_abis_tfp",
+    "lapd",
+    "rsl",
+    "teimanagement"
    ],
    "laplink": [
     "laplink"
@@ -2633,7 +2759,8 @@
    ],
    "lda": [
     "LDAP",
-    "ldap"
+    "ldap",
+    "x509af"
    ],
    "ldp": [
     "ldp"
@@ -2667,7 +2794,15 @@
     "livewire"
    ],
    "llc": [
-    "llc"
+    "3com-xns",
+    "at-ldf",
+    "hpext",
+    "llc",
+    "mesh",
+    "netbios",
+    "rpl",
+    "sna",
+    "turbocell"
    ],
    "llmnr": [
     "_LLMNR",
@@ -2787,14 +2922,48 @@
     "moldudp64"
    ],
    "mp2t": [
-    "mp2t"
+    "dvb-ait",
+    "dvb-bat",
+    "dvb-data-mpe",
+    "dvb-eit",
+    "dvb-nit",
+    "dvb-sdt",
+    "dvb-sit",
+    "dvb-tdt",
+    "dvb-tot",
+    "eiss",
+    "etv",
+    "mp2t",
+    "mpeg-ca",
+    "mpeg-pat",
+    "mpeg-pmt",
+    "mpeg-sect",
+    "scte35"
    ],
    "mpeg": [
     "mpeg-dsmcc",
     "mpegdash",
     "mpegts"
    ],
+   "mpls": [
+    "bier",
+    "cfm",
+    "itdm",
+    "mpls",
+    "mpls-echo",
+    "mpls-mac",
+    "mpls-pm",
+    "mpls-psc",
+    "mpls-y1711",
+    "mplstp-oam",
+    "pw-atm",
+    "pw-eth",
+    "pw-fr",
+    "pw-hdlc",
+    "pw-oam"
+   ],
    "mqtt": [
+    "mqtt",
     "mqtt-sn"
    ],
    "ms": [
@@ -2827,7 +2996,6 @@
     "nasdaq-soup"
    ],
    "nat": [
-    "json",
     "nat-pmp",
     "natpmp",
     "nats"
@@ -2840,16 +3008,14 @@
    ],
    "nbt": [
     "NBTDatagram",
-    "NBTSession"
+    "NBTSession",
+    "nbt"
    ],
    "ncp": [
     "ncp"
    ],
    "nebula": [
     "nebula"
-   ],
-   "netbios": [
-    "netbios"
    ],
    "netdump": [
     "netdump"
@@ -2866,6 +3032,9 @@
    ],
    "netmotion": [
     "netmotion"
+   ],
+   "netperfmeter": [
+    "netperfmeter"
    ],
    "newmail": [
     "newmail"
@@ -2903,7 +3072,8 @@
     "nt-tpcp"
    ],
    "ntp": [
-    "NTP"
+    "NTP",
+    "ntp"
    ],
    "nwmtp": [
     "nwmtp"
@@ -2945,6 +3115,12 @@
     "osc"
    ],
    "osi": [
+    "clnp",
+    "esis",
+    "isis",
+    "isis-hello",
+    "isis-lsp",
+    "isis-snp",
     "osi",
     "ositp"
    ],
@@ -2953,6 +3129,9 @@
    ],
    "otp": [
     "otp"
+   ],
+   "p": [
+    "p_mul"
    ],
    "pac": [
     "packclient",
@@ -3007,7 +3186,6 @@
     "psn"
    ],
    "ptp": [
-    "ntp",
     "ptp",
     "ptpip",
     "ptpv2"
@@ -3018,6 +3196,9 @@
    "pw": [
     "pw-cesopsn",
     "pw-satop"
+   ],
+   "qcdiag": [
+    "qcdiag_log"
    ],
    "qq": [
     "qq"
@@ -3032,9 +3213,6 @@
     "http3",
     "moq-lite",
     "moqt",
-    "mqtt",
-    "nbt",
-    "netperfmeter",
     "quic",
     "roq"
    ],
@@ -3048,6 +3226,7 @@
    ],
    "rdp": [
     "rdp",
+    "rdp_conctrl",
     "rdpudp"
    ],
    "rdt": [
@@ -3115,9 +3294,30 @@
     "rtls"
    ],
    "rtp": [
+    "2dparityfec",
+    "evrc",
+    "evs",
+    "g723",
+    "h224",
+    "h263p",
+    "h265",
+    "ismacryp",
+    "iuup",
+    "jpeg",
+    "mpeg1",
+    "mtp2",
+    "opus",
     "rtp",
+    "rtp-ed137",
+    "rtp-events",
+    "rtp-midi",
     "rtpproxy",
-    "rtps"
+    "rtps",
+    "smpte-2110-20",
+    "smpte-2110-40",
+    "v150fw",
+    "vp8",
+    "vp9"
    ],
    "rtsp": [
     "rtsp"
@@ -3132,11 +3332,6 @@
    "rx": [
     "afs",
     "rx"
-   ],
-   "s5066sis": [
-    "dmp",
-    "p_mul",
-    "s5066sis"
    ],
    "sabp": [
     "sabp"
@@ -3172,8 +3367,7 @@
    "sflow": [
     "fddi",
     "sflow",
-    "tr",
-    "trmac"
+    "tr"
    ],
    "shicp": [
     "shicp"
@@ -3233,6 +3427,7 @@
     "srvloc"
    ],
    "sscop": [
+    "q2931",
     "sscop"
    ],
    "ssdp": [
@@ -3263,6 +3458,7 @@
     "syslog"
    ],
    "t38": [
+    "t30",
     "t38"
    ],
    "tacacs": [
@@ -3270,31 +3466,6 @@
    ],
    "tailscale": [
     "tailscale"
-   ],
-   "tali": [
-    "ain",
-    "alcap",
-    "ansi_map",
-    "ansi_tcap",
-    "bicc_mst",
-    "bssap",
-    "camel",
-    "gsm_a_bssmap",
-    "gsm_a_dtap",
-    "gsm_bssmap_le",
-    "gsm_r_uus1",
-    "h248",
-    "inap",
-    "lnpdqp",
-    "mtp3",
-    "mtp3mg",
-    "pcap",
-    "ranap",
-    "rnsap",
-    "sccp",
-    "sccpmg",
-    "tali",
-    "tcap"
    ],
    "tapa": [
     "tapa"
@@ -3351,6 +3522,9 @@
    ],
    "tpncp": [
     "tpncp"
+   ],
+   "tr": [
+    "trmac"
    ],
    "trdp": [
     "trdp"
@@ -3414,6 +3588,7 @@
    "umts": [
     "bmc",
     "umts_fp",
+    "umts_mac",
     "umts_rlc"
    ],
    "user": [
@@ -3532,7 +3707,8 @@
   },
   "union": {
    "3com": [
-    "3com-njack"
+    "3com-njack",
+    "retix-bpdu"
    ],
    "3g": [
     "3g-a11"
@@ -3598,8 +3774,14 @@
    "among": [
     "among_us"
    ],
+   "amp": [
+    "amp"
+   ],
    "amqp": [
     "amqp"
+   ],
+   "amr": [
+    "amr"
    ],
    "amt": [
     "amt"
@@ -3658,7 +3840,8 @@
     "asterix"
    ],
    "atalk": [
-    "atalk"
+    "atalk",
+    "eigrp"
    ],
    "atg": [
     "atg"
@@ -3687,7 +3870,7 @@
     "babel"
    ],
    "bacnet": [
-    "bacnet"
+    "bacapp"
    ],
    "banana": [
     "banana"
@@ -3706,6 +3889,9 @@
    ],
    "bfcp": [
     "bfcp"
+   ],
+   "bfd": [
+    "bfd"
    ],
    "bgp": [
     "bgp"
@@ -3732,11 +3918,20 @@
    "bp": [
     "bpv6"
    ],
+   "bpdu": [
+    "gmrp",
+    "gvrp"
+   ],
    "brotli": [
     "brotli"
    ],
    "brp": [
     "brp"
+   ],
+   "bssap": [
+    "gsm_a_bssmap",
+    "gsm_a_dtap",
+    "gsm_bssmap_le"
    ],
    "bt": [
     "bt-dht",
@@ -3747,6 +3942,7 @@
     "busmirroring"
    ],
    "bvlc": [
+    "bacnet",
     "bvlc"
    ],
    "bzr": [
@@ -3775,9 +3971,7 @@
     "cattp"
    ],
    "ccsds": [
-    "amp",
-    "ccsds-sp",
-    "cfdp"
+    "ccsds-sp"
    ],
    "celestron": [
     "celestron-aux"
@@ -3785,8 +3979,17 @@
    "ceph": [
     "ceph"
    ],
+   "cfdp": [
+    "cfdp"
+   ],
    "chargen": [
     "chargen"
+   ],
+   "chdlc": [
+    "dec-bpdu",
+    "dec-dnart",
+    "idp",
+    "udld"
    ],
    "checkmk": [
     "checkmk"
@@ -3796,6 +3999,9 @@
    ],
    "cimd": [
     "cimd"
+   ],
+   "cip": [
+    "cipsafety"
    ],
    "cisco": [
     "cisco-marker",
@@ -3817,6 +4023,9 @@
    "clique": [
     "clique-rm"
    ],
+   "clnp": [
+    "idrp"
+   ],
    "cloudflare": [
     "cloudflare_warp"
    ],
@@ -3833,7 +4042,8 @@
    ],
    "coap": [
     "coap",
-    "coap-eap"
+    "coap-eap",
+    "oscore"
    ],
    "cod": [
     "cod_mobile"
@@ -4031,7 +4241,9 @@
     "dhcpv6"
    ],
    "diameter": [
-    "diameter"
+    "diameter",
+    "diameter_3gpp",
+    "gtpv2"
    ],
    "dicom": [
     "dicom"
@@ -4043,6 +4255,7 @@
     "dis",
     "discard",
     "discord",
+    "disp",
     "distcc"
    ],
    "dji": [
@@ -4060,6 +4273,9 @@
    "dlt": [
     "dlt"
    ],
+   "dmp": [
+    "dmp"
+   ],
    "dnp": [
     "dnp",
     "dnp3"
@@ -4067,7 +4283,8 @@
    "dns": [
     "DNS",
     "dns",
-    "dnscrypt"
+    "dnscrypt",
+    "gssapi"
    ],
    "do": [
     "do-irp"
@@ -4080,7 +4297,6 @@
     "doip"
    ],
    "dop": [
-    "disp",
     "dop"
    ],
    "dplay": [
@@ -4117,7 +4333,10 @@
    "dvb": [
     "dvb-ipdc",
     "dvb-s2-bb",
-    "dvbci"
+    "dvb-s2-table",
+    "dvbci",
+    "oipf",
+    "vlan"
    ],
    "e100": [
     "e100"
@@ -4163,7 +4382,6 @@
    "enip": [
     "cip",
     "cipmotion",
-    "cipsafety",
     "enip"
    ],
    "enrp": [
@@ -4201,7 +4419,8 @@
     "ethereum",
     "ethernet_ip",
     "ethersbus",
-    "ethersio"
+    "ethersio",
+    "fw1"
    ],
    "eti": [
     "eti"
@@ -4332,14 +4551,25 @@
     "nsh"
    ],
    "gsm": [
+    "bicc_mst",
+    "gmr1_bcch",
+    "gmr1_dtap",
+    "gmr1_rach",
+    "gmr1_rr",
+    "gsm_abis_om2000",
     "gsm_cbsp",
     "gsm_gsup",
     "gsm_ipa",
+    "gsm_l2rcop",
     "gsm_osmux",
-    "gsmtap"
-   ],
-   "gssapi": [
-    "gssapi"
+    "gsm_r_uus1",
+    "gsm_rlp",
+    "gsmtap",
+    "gsmtap_log",
+    "lapsat",
+    "mac-lte-framed",
+    "qcdiag",
+    "x75"
    ],
    "gtp": [
     "gtp"
@@ -4360,7 +4590,8 @@
     "h1"
    ],
    "h223": [
-    "h223"
+    "h223",
+    "srp"
    ],
    "h225": [
     "h221_nonstd",
@@ -4369,11 +4600,13 @@
     "h450"
    ],
    "h245": [
-    "amr",
     "h235",
     "h245",
     "h264",
     "mp4ves"
+   ],
+   "h248": [
+    "h248"
    ],
    "h283": [
     "h282",
@@ -4433,6 +4666,10 @@
    "hp": [
     "hp-erm"
    ],
+   "hpext": [
+    "hpsw",
+    "rmp"
+   ],
    "hpfeeds": [
     "hpfeeds"
    ],
@@ -4454,8 +4691,8 @@
    ],
    "http": [
     "HTTP",
-    "bacapp",
-    "http"
+    "http",
+    "sstp"
    ],
    "http2": [
     "http2"
@@ -4496,6 +4733,9 @@
    "idn": [
     "idn"
    ],
+   "idp": [
+    "spp"
+   ],
    "iec104": [
     "iec104"
    ],
@@ -4506,12 +4746,18 @@
     "iec62056"
    ],
    "ieee": [
+    "awdl",
+    "geonw",
     "ieee-c37118",
     "ieee1609dot2",
     "ieee1722",
     "ieee17221",
     "ieee80211",
-    "maap"
+    "maap",
+    "wifi-display",
+    "wifi-nan",
+    "wifi-p2p",
+    "wsa"
    ],
    "ifcp": [
     "ifcp"
@@ -4566,7 +4812,11 @@
     "ipvs-syncd"
    ],
    "ipx": [
-    "ipx"
+    "ipx",
+    "ipxwan",
+    "nbipx",
+    "nlsp",
+    "smb"
    ],
    "iqiyi": [
     "iqiyi"
@@ -4593,7 +4843,8 @@
     "iso9506-1-mms"
    ],
    "its": [
-    "its"
+    "its",
+    "r09"
    ],
    "iua": [
     "iua"
@@ -4615,10 +4866,10 @@
     "jrmi"
    ],
    "juniper": [
-    "idrp",
-    "isis-hello",
-    "isis-lsp",
-    "isis-snp",
+    "aarp",
+    "bpdu",
+    "cdp",
+    "chdlc",
     "juniper"
    ],
    "jxta": [
@@ -4675,44 +4926,22 @@
    ],
    "l2tp": [
     "L2TP",
-    "bfd",
-    "bier",
-    "cfm",
     "ehdlc",
-    "gsm_abis_om2000",
-    "gsm_abis_oml",
-    "gsm_abis_pgsl",
-    "gsm_abis_tfp",
-    "h460",
-    "isdn-sup",
-    "isup",
-    "itdm",
-    "l2tp",
-    "lapd",
-    "mpls",
-    "mpls-echo",
-    "mpls-mac",
-    "mpls-pm",
-    "mpls-psc",
-    "mpls-y1711",
-    "mplstp-oam",
-    "pw-atm",
-    "pw-eth",
-    "pw-fr",
-    "pw-hdlc",
-    "pw-oam",
-    "q931",
-    "q932",
-    "q932-ros",
-    "qsig",
-    "rsl",
-    "teimanagement"
+    "l2tp"
    ],
    "lagofast": [
     "lagofast"
    ],
    "lanforge": [
     "lanforge"
+   ],
+   "lapd": [
+    "gsm_abis_oml",
+    "gsm_abis_pgsl",
+    "gsm_abis_tfp",
+    "lapd",
+    "rsl",
+    "teimanagement"
    ],
    "laplink": [
     "laplink"
@@ -4736,7 +4965,8 @@
    ],
    "lda": [
     "LDAP",
-    "ldap"
+    "ldap",
+    "x509af"
    ],
    "ldp": [
     "ldp"
@@ -4776,7 +5006,15 @@
     "lixer"
    ],
    "llc": [
-    "llc"
+    "3com-xns",
+    "at-ldf",
+    "hpext",
+    "llc",
+    "mesh",
+    "netbios",
+    "rpl",
+    "sna",
+    "turbocell"
    ],
    "llmnr": [
     "_LLMNR",
@@ -4961,17 +5199,51 @@
     "mongodb"
    ],
    "mp2t": [
-    "mp2t"
+    "dvb-ait",
+    "dvb-bat",
+    "dvb-data-mpe",
+    "dvb-eit",
+    "dvb-nit",
+    "dvb-sdt",
+    "dvb-sit",
+    "dvb-tdt",
+    "dvb-tot",
+    "eiss",
+    "etv",
+    "mp2t",
+    "mpeg-ca",
+    "mpeg-pat",
+    "mpeg-pmt",
+    "mpeg-sect",
+    "scte35"
    ],
    "mpeg": [
     "mpeg-dsmcc",
     "mpegdash",
     "mpegts"
    ],
+   "mpls": [
+    "bier",
+    "cfm",
+    "itdm",
+    "mpls",
+    "mpls-echo",
+    "mpls-mac",
+    "mpls-pm",
+    "mpls-psc",
+    "mpls-y1711",
+    "mplstp-oam",
+    "pw-atm",
+    "pw-eth",
+    "pw-fr",
+    "pw-hdlc",
+    "pw-oam"
+   ],
    "mq": [
     "mq"
    ],
    "mqtt": [
+    "mqtt",
     "mqtt-sn"
    ],
    "mrcp": [
@@ -5005,6 +5277,9 @@
    "mssql": [
     "mssql_tds"
    ],
+   "mtp3": [
+    "mtp3mg"
+   ],
    "mudfish": [
     "mudfish"
    ],
@@ -5029,7 +5304,6 @@
     "nasdaq-soup"
    ],
    "nat": [
-    "json",
     "nat-pmp",
     "natpmp",
     "nats"
@@ -5051,7 +5325,8 @@
    ],
    "nbt": [
     "NBTDatagram",
-    "NBTSession"
+    "NBTSession",
+    "nbt"
    ],
    "ncp": [
     "ncp"
@@ -5068,9 +5343,6 @@
    "nest": [
     "nest_log_sink"
    ],
-   "netbios": [
-    "netbios"
-   ],
    "netdump": [
     "netdump"
    ],
@@ -5086,6 +5358,9 @@
    ],
    "netmotion": [
     "netmotion"
+   ],
+   "netperfmeter": [
+    "netperfmeter"
    ],
    "netsync": [
     "netsync"
@@ -5106,7 +5381,8 @@
     "nfs"
    ],
    "ngap": [
-    "ngap"
+    "ngap",
+    "nrppa"
    ],
    "nintendo": [
     "nintendo"
@@ -5144,7 +5420,8 @@
     "ntlm"
    ],
    "ntp": [
-    "NTP"
+    "NTP",
+    "ntp"
    ],
    "nvme": [
     "nvme-tcp"
@@ -5217,6 +5494,12 @@
     "osc"
    ],
    "osi": [
+    "clnp",
+    "esis",
+    "isis",
+    "isis-hello",
+    "isis-lsp",
+    "isis-snp",
     "osi",
     "ositp"
    ],
@@ -5228,6 +5511,9 @@
    ],
    "ouch": [
     "ouch"
+   ],
+   "p": [
+    "p_mul"
    ],
    "p1": [
     "p1"
@@ -5327,7 +5613,6 @@
     "psn"
    ],
    "ptp": [
-    "ntp",
     "ptp",
     "ptpip",
     "ptpv2"
@@ -5342,6 +5627,20 @@
     "pw-cesopsn",
     "pw-satop"
    ],
+   "q931": [
+    "h460",
+    "isdn-sup",
+    "isup",
+    "q931",
+    "q932",
+    "qsig"
+   ],
+   "q932": [
+    "q932-ros"
+   ],
+   "qcdiag": [
+    "qcdiag_log"
+   ],
    "qq": [
     "qq"
    ],
@@ -5355,9 +5654,6 @@
     "http3",
     "moq-lite",
     "moqt",
-    "mqtt",
-    "nbt",
-    "netperfmeter",
     "quic",
     "roq"
    ],
@@ -5377,6 +5673,7 @@
    ],
    "rdp": [
     "rdp",
+    "rdp_conctrl",
     "rdpudp"
    ],
    "rdt": [
@@ -5478,9 +5775,30 @@
     "rtmpt"
    ],
    "rtp": [
+    "2dparityfec",
+    "evrc",
+    "evs",
+    "g723",
+    "h224",
+    "h263p",
+    "h265",
+    "ismacryp",
+    "iuup",
+    "jpeg",
+    "mpeg1",
+    "mtp2",
+    "opus",
     "rtp",
+    "rtp-ed137",
+    "rtp-events",
+    "rtp-midi",
     "rtpproxy",
-    "rtps"
+    "rtps",
+    "smpte-2110-20",
+    "smpte-2110-40",
+    "v150fw",
+    "vp8",
+    "vp9"
    ],
    "rtsp": [
     "rtsp"
@@ -5510,8 +5828,6 @@
     "s5066dts"
    ],
    "s5066sis": [
-    "dmp",
-    "p_mul",
     "s5066sis"
    ],
    "s7comm": [
@@ -5551,6 +5867,12 @@
    "sbus": [
     "sbus"
    ],
+   "sccp": [
+    "camel",
+    "inap",
+    "sccpmg",
+    "tcap"
+   ],
    "scop": [
     "scop"
    ],
@@ -5569,8 +5891,7 @@
    "sflow": [
     "fddi",
     "sflow",
-    "tr",
-    "trmac"
+    "tr"
    ],
    "sgsap": [
     "sgsap"
@@ -5604,9 +5925,6 @@
    ],
    "slsk": [
     "slsk"
-   ],
-   "smb": [
-    "smb"
    ],
    "smc": [
     "smc"
@@ -5675,6 +5993,7 @@
     "srvloc"
    ],
    "sscop": [
+    "q2931",
     "sscop"
    ],
    "ssdp": [
@@ -5682,6 +6001,7 @@
    ],
    "ssh": [
     "SSH",
+    "sftp",
     "ssh"
    ],
    "ssl": [
@@ -5727,6 +6047,7 @@
     "syslog"
    ],
    "t38": [
+    "t30",
     "t38"
    ],
    "tacacs": [
@@ -5736,32 +6057,23 @@
     "tailscale"
    ],
    "tali": [
-    "ain",
     "alcap",
-    "ansi_map",
-    "ansi_tcap",
-    "bicc_mst",
     "bssap",
-    "camel",
-    "gsm_a_bssmap",
-    "gsm_a_dtap",
-    "gsm_bssmap_le",
-    "gsm_r_uus1",
-    "h248",
-    "inap",
     "lnpdqp",
     "mtp3",
-    "mtp3mg",
     "pcap",
     "ranap",
     "rnsap",
     "sccp",
-    "sccpmg",
-    "tali",
-    "tcap"
+    "tali"
    ],
    "tapa": [
     "tapa"
+   ],
+   "tcap": [
+    "ain",
+    "ansi_map",
+    "ansi_tcap"
    ],
    "tcpcl": [
     "tcpcl"
@@ -5786,7 +6098,9 @@
     "telegram"
    ],
    "telnet": [
-    "telnet"
+    "telnet",
+    "tn3270",
+    "tn5250"
    ],
    "tencent": [
     "tencent_games"
@@ -5851,6 +6165,9 @@
    ],
    "tpncp": [
     "tpncp"
+   ],
+   "tr": [
+    "trmac"
    ],
    "trdp": [
     "trdp"
@@ -5935,6 +6252,7 @@
    "umts": [
     "bmc",
     "umts_fp",
+    "umts_mac",
     "umts_rlc"
    ],
    "usb": [
@@ -5997,6 +6315,7 @@
     "wccp"
    ],
    "websocket": [
+    "blip",
     "websocket"
    ],
    "whatsapp": [
@@ -6152,9 +6471,6 @@
    ],
    "file": [
     "file"
-   ],
-   "gssapi": [
-    "gssapi"
    ],
    "ident": [
     "ident"
