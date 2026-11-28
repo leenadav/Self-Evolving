@@ -48,3 +48,22 @@ So the naive rule "mode 3 and version 1 to 4" would turn a truncated SIP datagra
 3. The 0-of-495 footprint is in-sample. For unseen datagrams the false-positive claim rests on Layer C (A6′), not on B. A1(b) and A1h are stream only, so a **datagram hidden companion** is requested from the falsifier.
 
 Implementation adds: the `len_in` atom (variant F extension, frozen separately), the D0-plus-hook diff test, and the exhaustive guard test. It starts after the falsifier answers §4.
+
+## 6. Theorist's change request (addendum 2): the guard becomes an allowlist of reason codes
+
+The override fires only on these `(status, reason)` pairs, with no hint:
+- `(unknown, "No supported datagram structure selected")`, which is no-dispatch;
+- `(malformed, "QUIC Version Negotiation requires a list of 32-bit versions")`, which is the QUIC misreading.
+
+I measured both on the anchor build: an all-zero NTPv4 client datagram starting with `0xe3` gives the QUIC VN reason, while `0x23`, `0x1b` and a realistic `0xe3` datagram give no-dispatch.
+
+Excluded explicitly: `unknown/ambiguous` (A2), and every other `malformed` or profile-unsupported reason. On an anchor case those need a signed delta in the authoritative fields.
+
+The touchable public cases drop from 495 to **145**, all of them no-dispatch; no public case carries the QUIC VN reason. The full 495 by status and reason is in `DATAGRAM_TOUCHABLE_CLASSIFICATION.md`, for the Falsifier's N/U/I classes.
+
+Footprint on the 145:
+- The constants rule fires on 0.
+- The naive "mode 3, version 1 to 4, at least 48 bytes" rule now fires on 0. The SIP half case is outside the guard.
+- A mode-3-only rule with no length or version fires on **8**, all of them truncated Kerberos AS-REP halves. That is the new positive control for A11 and A1(d): v3 must reject it.
+
+The guard test is exhaustive over (status × reason class × hint).
