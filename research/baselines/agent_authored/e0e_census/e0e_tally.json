@@ -1,0 +1,1205 @@
+{
+ "inputs": {
+  "descriptions_sha256": "f7aae5705ecaa17162998682556ec7056230100a243ad764054a09697a262a5c",
+  "structures_sha256": "bfba5165812e529ebd65d59f5b7d48698922694f63710001e273937839a182a9"
+ },
+ "n_headings_h4": 40,
+ "headings_without_ip_first_message": [
+  "TTEthernet",
+  "NTLMSSP",
+  "DJI drone control",
+  "IuB interface",
+  "H.223",
+  "X.509 certificates"
+ ],
+ "unknown_subprotocols": [
+  "Alcatel-Lucent ua/udp, ua3g, noe|0",
+  "openSAFETY|0",
+  "STANAG 5066 DTS|0",
+  "DOF protocols|0",
+  "DECT-MITEL-RFP|0",
+  "Asphodel|0"
+ ],
+ "rows": [
+  {
+   "key": "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)|0",
+   "heading": "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)",
+   "protocol": "iSCSI",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 16,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 2.0,
+    "S2_text_echo": 2.0,
+    "S3_low_conf": 2.0
+   },
+   "turns": [
+    "1 c2s Login Request (BHS 48 B)",
+    "2 s2c Login Response: opcode 0x23, ISID (bytes 8-13) and ITT (16-19) copied from the request, ExpCmdSN equal to the request CmdSN, StatSN, MaxCmdSN, status class/detail 0000",
+    "3 c2s next Login Request: ExpStatSN follows the response StatSN",
+    "4 s2c Login Response"
+   ]
+  },
+  {
+   "key": "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)|1",
+   "heading": "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)",
+   "protocol": "FCIP (Fibre Channel over TCP)",
+   "status": "scored",
+   "m1": 1,
+   "longest_run_turn1": 4,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": true,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s FCIP Special Frame (encapsulation header)",
+    "2 s2c FSF reply (same four-byte start)",
+    "3-4 FC frames (ELS) whose layout I do not recall with confidence"
+   ]
+  },
+  {
+   "key": "OpenFlow|0",
+   "heading": "OpenFlow",
+   "protocol": "OpenFlow",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 1,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s HELLO",
+    "2 s2c HELLO",
+    "3 c2s FEATURES_REQUEST (type 5)",
+    "4 s2c FEATURES_REPLY (type 6): xid copied from the request"
+   ]
+  },
+  {
+   "key": "NTP|0",
+   "heading": "NTP",
+   "protocol": "NTP",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 0,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s mode 3 request (transmit timestamp at 40-47)",
+    "2 s2c mode 4 reply: origin timestamp (24-31) equals the request transmit timestamp",
+    "3 c2s next poll",
+    "4 s2c reply"
+   ]
+  },
+  {
+   "key": "DHCPFO|0",
+   "heading": "DHCPFO",
+   "protocol": "DHCP failover (CONNECT)",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 1,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s CONNECT",
+    "2 s2c CONNECTACK: xid copied",
+    "3-4 STATE / update messages with options whose order I do not recall"
+   ]
+  },
+  {
+   "key": "DCE/RPC and MSRPC|0",
+   "heading": "DCE/RPC and MSRPC",
+   "protocol": "DCE/RPC connection-oriented over TCP",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 3,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s BIND",
+    "2 s2c BIND_ACK: call_id copied; transfer-syntax result at a variable offset (secondary address length varies)",
+    "3 c2s REQUEST",
+    "4 s2c RESPONSE: call_id copied from the request"
+   ]
+  },
+  {
+   "key": "DCE/RPC and MSRPC|1",
+   "heading": "DCE/RPC and MSRPC",
+   "protocol": "DCE/RPC connectionless over UDP",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 1,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s connectionless REQUEST or PING",
+    "2 s2c RESPONSE/WORKING/FACK: activity UUID, interface UUID and sequence number copied",
+    "3-4 further fragments/acks"
+   ]
+  },
+  {
+   "key": "WITNESS interface|0",
+   "heading": "WITNESS interface",
+   "protocol": "MS-SWN Witness Protocol",
+   "status": "scored",
+   "m1": 5,
+   "longest_run_turn1": 21,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s BIND for the interface",
+    "2 s2c BIND_ACK: call_id copied",
+    "3 c2s REQUEST (opnum)",
+    "4 s2c RESPONSE"
+   ]
+  },
+  {
+   "key": "Alcatel-Lucent ua/udp, ua3g, noe|0",
+   "heading": "Alcatel-Lucent ua/udp, ua3g, noe",
+   "protocol": "Alcatel-Lucent ua/udp, ua3g, noe",
+   "status": "unknown"
+  },
+  {
+   "key": "ACN|0",
+   "heading": "ACN",
+   "protocol": "ACN root layer (ANSI E1.17 / E1.31 sACN)",
+   "status": "scored",
+   "m1": 2,
+   "longest_run_turn1": 16,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "1 c2s (multicast) root-layer PDU; sACN is one-way, no reply turn"
+   ]
+  },
+  {
+   "key": "Pro-MPEG FEC over RTP|0",
+   "heading": "Pro-MPEG FEC over RTP",
+   "protocol": "Pro-MPEG COP3 / SMPTE 2022-1 FEC",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 0,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": true,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "one-way RTP stream; repetition between datagrams is not counted"
+   ]
+  },
+  {
+   "key": "Nano/RaiBlocks|0",
+   "heading": "Nano/RaiBlocks",
+   "protocol": "Nano node protocol",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 1,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "1 c2s node_id_handshake (header + query cookie)",
+    "2 s2c node_id_handshake (same header, own cookie, signature over the client's cookie: no equality)",
+    "3 c2s signature response",
+    "4 s2c first request"
+   ]
+  },
+  {
+   "key": "Nano/RaiBlocks|1",
+   "heading": "Nano/RaiBlocks",
+   "protocol": "Nano node protocol",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 1,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "1 c2s keepalive (header + 8 peer slots)",
+    "2 s2c keepalive"
+   ]
+  },
+  {
+   "key": "SMB3.1 handshake|0",
+   "heading": "SMB3.1 handshake",
+   "protocol": "SMB2/3 NEGOTIATE",
+   "status": "scored",
+   "m1": 1,
+   "longest_run_turn1": 30,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "1 c2s NEGOTIATE",
+    "2 s2c NEGOTIATE response (ProtocolId and StructureSize repeat the request's; ServerGuid random)",
+    "3 c2s SESSION_SETUP (MessageId 1)",
+    "4 s2c STATUS_MORE_PROCESSING_REQUIRED with a server-assigned SessionId (copied only from turn 5)"
+   ]
+  },
+  {
+   "key": "SIP and RTP|0",
+   "heading": "SIP and RTP",
+   "protocol": "SIP request",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 0,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": true,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 2.0,
+    "S2_text_echo": 3.0,
+    "S3_low_conf": 2.0
+   },
+   "turns": [
+    "1 c2s request",
+    "2 s2c response starting 'SIP/2.0 ' at offset 0; Call-ID, From tag, Via branch and CSeq copied (variable offsets)",
+    "3 c2s ACK or the next request, same Call-ID",
+    "4 s2c"
+   ]
+  },
+  {
+   "key": "SIP and RTP|1",
+   "heading": "SIP and RTP",
+   "protocol": "SIP request",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 4,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": true,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 2.0,
+    "S2_text_echo": 3.0,
+    "S3_low_conf": 2.0
+   },
+   "turns": [
+    "TCP: same as UDP; RFC 5626 CRLFCRLF ping/pong are 2-4 byte messages"
+   ]
+  },
+  {
+   "key": "SIP and RTP|2",
+   "heading": "SIP and RTP",
+   "protocol": "RTP",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 0,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "RTP is a one-way stream per direction; no reply turn"
+   ]
+  },
+  {
+   "key": "SIP and RTP|3",
+   "heading": "SIP and RTP",
+   "protocol": "RTCP (companion)",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 0,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s RTCP sender report (SSRC at 4-7)",
+    "2 s2c receiver report: the report block's source SSRC (offset 8) equals the sender SSRC"
+   ]
+  },
+  {
+   "key": "SNMP|0",
+   "heading": "SNMP",
+   "protocol": "SNMP (v1/v2c/v3) message",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 1,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "1 c2s request",
+    "2 s2c GetResponse: request-id and community copied (BER, variable offsets)",
+    "UDP: no turns 3-4 in one exchange"
+   ]
+  },
+  {
+   "key": "TDS (MS SQL)|0",
+   "heading": "TDS (MS SQL)",
+   "protocol": "TDS PRELOGIN",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 2,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "1 c2s PRELOGIN",
+    "2 s2c PRELOGIN response (type 0x04, options)",
+    "3 c2s TLS ClientHello in TDS packets or LOGIN7",
+    "4 s2c LOGINACK (0xAD token) or TLS ServerHello"
+   ]
+  },
+  {
+   "key": "TDS (MS SQL)|1",
+   "heading": "TDS (MS SQL)",
+   "protocol": "SQL Server Browser (SSRP)",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 0,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": true,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 2.0,
+    "S2_text_echo": 2.0,
+    "S3_low_conf": 2.0
+   },
+   "turns": [
+    "1 c2s CLNT_UCAST_EX / INST",
+    "2 s2c SVR_RESP: 0x05, 2-byte length, then 'ServerName;' at offset 3"
+   ]
+  },
+  {
+   "key": "openSAFETY|0",
+   "heading": "openSAFETY",
+   "protocol": "openSAFETY",
+   "status": "unknown"
+  },
+  {
+   "key": "Gopher|0",
+   "heading": "Gopher",
+   "protocol": "Gopher request",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 0,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "1 c2s selector CRLF",
+    "2 s2c menu lines or document; menu ends '.\\r\\n' at a variable offset"
+   ]
+  },
+  {
+   "key": "Netgear NSDP|0",
+   "heading": "Netgear NSDP",
+   "protocol": "Netgear Switch Discovery Protocol",
+   "status": "scored",
+   "m1": 1,
+   "longest_run_turn1": 4,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s read request (header 32 B, signature 'NSDP' at 24)",
+    "2 s2c read response: client MAC (8-13) copied; 'NSDP' signature repeats"
+   ]
+  },
+  {
+   "key": "NSPI MSRPC interface|0",
+   "heading": "NSPI MSRPC interface",
+   "protocol": "MS-NSPI Name Service Provider Interface",
+   "status": "scored",
+   "m1": 4,
+   "longest_run_turn1": 21,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s BIND for the interface",
+    "2 s2c BIND_ACK: call_id copied",
+    "3 c2s REQUEST",
+    "4 s2c RESPONSE"
+   ]
+  },
+  {
+   "key": "X11|0",
+   "heading": "X11",
+   "protocol": "X11 connection setup",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 6,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "1 c2s setup request",
+    "2 s2c reply: status 1, protocol 11.0 in the client's byte order (byte order is the only copied value, 1 bit)",
+    "3 c2s first request",
+    "4 s2c reply with sequence number 1 (16 bits)"
+   ]
+  },
+  {
+   "key": "Harman Pro HiQnet|0",
+   "heading": "Harman Pro HiQnet",
+   "protocol": "HiQnet",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 2,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s message",
+    "2 s2c reply: destination address = request source address (6 bytes); sequence number copied (2 bytes)"
+   ]
+  },
+  {
+   "key": "Harman Pro HiQnet|1",
+   "heading": "Harman Pro HiQnet",
+   "protocol": "HiQnet",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 2,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "TCP: same as UDP"
+   ]
+  },
+  {
+   "key": "Browser Elections|0",
+   "heading": "Browser Elections",
+   "protocol": "MS Browser protocol, Election Request (NetBIOS datagram, mailslot BROWSE)",
+   "status": "scored",
+   "m1": 4,
+   "longest_run_turn1": 17,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": true,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "1 c2s broadcast datagram; one-way"
+   ]
+  },
+  {
+   "key": "NFS family|0",
+   "heading": "NFS family",
+   "protocol": "ONC RPC call, UDP",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 8,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s RPC CALL",
+    "2 s2c REPLY: xid copied (offset 0), msg_type 1, reply_stat 0 (zeros)"
+   ]
+  },
+  {
+   "key": "NFS family|1",
+   "heading": "NFS family",
+   "protocol": "ONC RPC call, TCP",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 8,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "TCP: record mark then the same; xid copied at offset 4"
+   ]
+  },
+  {
+   "key": "ROP MSRPC interface|0",
+   "heading": "ROP MSRPC interface",
+   "protocol": "MS-OXCRPC EMSMDB (carries Remote Operations buffers)",
+   "status": "scored",
+   "m1": 3,
+   "longest_run_turn1": 21,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s BIND",
+    "2 s2c BIND_ACK: call_id copied",
+    "3 c2s REQUEST (EcDoRpcExt2)",
+    "4 s2c RESPONSE"
+   ]
+  },
+  {
+   "key": "WINREG interface|0",
+   "heading": "WINREG interface",
+   "protocol": "MS-RRP Windows Remote Registry (winreg)",
+   "status": "scored",
+   "m1": 3,
+   "longest_run_turn1": 21,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s BIND",
+    "2 s2c BIND_ACK: call_id copied",
+    "3-4 REQUEST/RESPONSE"
+   ]
+  },
+  {
+   "key": "STANAG 5066 DTS|0",
+   "heading": "STANAG 5066 DTS",
+   "protocol": "STANAG 5066 DTS",
+   "status": "unknown"
+  },
+  {
+   "key": "S7COMM|0",
+   "heading": "S7COMM",
+   "protocol": "ISO-on-TCP (RFC 1006) COTP Connection Request preceding S7comm",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 3,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": true,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 1.0,
+    "S2_text_echo": 1.0,
+    "S3_low_conf": 1.0
+   },
+   "turns": [
+    "1 c2s COTP CR",
+    "2 s2c COTP CC: destination reference copied from the CR source reference (2 bytes only)",
+    "3 c2s COTP DT + S7 setup communication: bytes 4-10 are 02 f0 80 32 01 00 00",
+    "4 s2c same bytes with ROSCTR 03 at 8"
+   ]
+  },
+  {
+   "key": "HCrt (Hotline)|0",
+   "heading": "HCrt (Hotline)",
+   "protocol": "Hotline Connect",
+   "status": "scored",
+   "m1": 2,
+   "longest_run_turn1": 12,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": true,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "1 c2s 'TRTP' 'HOTL' 0001 0002",
+    "2 s2c 'TRTP' + 4-byte error code 0",
+    "3-4 transactions (not recalled)"
+   ]
+  },
+  {
+   "key": "DOF protocols|0",
+   "heading": "DOF protocols",
+   "protocol": "DOF protocols",
+   "status": "unknown"
+  },
+  {
+   "key": "DECT-MITEL-RFP|0",
+   "heading": "DECT-MITEL-RFP",
+   "protocol": "DECT-MITEL-RFP",
+   "status": "unknown"
+  },
+  {
+   "key": "legacy SMB|0",
+   "heading": "legacy SMB",
+   "protocol": "SMB1 / CIFS and NBSS",
+   "status": "scored",
+   "m1": 1,
+   "longest_run_turn1": 9,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "1 c2s SMB1 NEGOTIATE or NBSS session request",
+    "2 s2c NBSS positive response 82 00 00 00 or NEGOTIATE response (ff534d42 72 repeated)",
+    "3-4 SESSION_SETUP (PID/MID are 2 bytes)"
+   ]
+  },
+  {
+   "key": "PostgreSQL v3|0",
+   "heading": "PostgreSQL v3",
+   "protocol": "PostgreSQL frontend/backend v3",
+   "status": "scored",
+   "m1": 1,
+   "longest_run_turn1": 8,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": true,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "1 c2s StartupMessage / SSLRequest",
+    "2 s2c 'S' or 'N' (SSL) or 'R' authentication request: 52 00 00 00 08 00 00 00 00",
+    "3 c2s startup or password",
+    "4 s2c ParameterStatus 'S' messages"
+   ]
+  },
+  {
+   "key": "Asphodel|0",
+   "heading": "Asphodel",
+   "protocol": "Asphodel",
+   "status": "unknown"
+  },
+  {
+   "key": "AirTunes|0",
+   "heading": "AirTunes",
+   "protocol": "RAOP / AirPlay audio (RTSP)",
+   "status": "scored",
+   "m1": 4,
+   "longest_run_turn1": 20,
+   "A_primary_covered": true,
+   "other_const_runs_ge7": true,
+   "low_confidence_description": false,
+   "A_strict_covered": true,
+   "m_other": {
+    "primary": 2.0,
+    "S2_text_echo": 2.0,
+    "S3_low_conf": 2.0
+   },
+   "turns": [
+    "1 c2s OPTIONS * RTSP/1.0",
+    "2 s2c 'RTSP/1.0 ' status line at offset 0; CSeq copied (1-2 digits only)",
+    "3 c2s ANNOUNCE",
+    "4 s2c response"
+   ]
+  },
+  {
+   "key": "H.265/HEVC|0",
+   "heading": "H.265/HEVC",
+   "protocol": "HEVC RTP payload (RFC 7798)",
+   "status": "scored",
+   "m1": 0,
+   "longest_run_turn1": 0,
+   "A_primary_covered": false,
+   "other_const_runs_ge7": false,
+   "low_confidence_description": false,
+   "A_strict_covered": false,
+   "m_other": {
+    "primary": 0.0,
+    "S2_text_echo": 0.0,
+    "S3_low_conf": 0.0
+   },
+   "turns": [
+    "one-way RTP; no reply turn"
+   ]
+  }
+ ],
+ "summary": {
+  "primary|A_primary|theta=27.4|kappa=1.0": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_primary|theta=27.4|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_primary|theta=27.4|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_primary|theta=17.6|kappa=1.0": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_primary|theta=17.6|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_primary|theta=17.6|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_primary|theta=11.0|kappa=1.0": {
+   "count": 3,
+   "headings": [
+    "Netgear NSDP",
+    "SIP and RTP",
+    "TDS (MS SQL)"
+   ]
+  },
+  "primary|A_primary|theta=11.0|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_primary|theta=11.0|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_strict|theta=27.4|kappa=1.0": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_strict|theta=27.4|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_strict|theta=27.4|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_strict|theta=17.6|kappa=1.0": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_strict|theta=17.6|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_strict|theta=17.6|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_strict|theta=11.0|kappa=1.0": {
+   "count": 1,
+   "headings": [
+    "Netgear NSDP"
+   ]
+  },
+  "primary|A_strict|theta=11.0|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "primary|A_strict|theta=11.0|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_primary|theta=27.4|kappa=1.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_primary|theta=27.4|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_primary|theta=27.4|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_primary|theta=17.6|kappa=1.0": {
+   "count": 1,
+   "headings": [
+    "SIP and RTP"
+   ]
+  },
+  "S2_text_echo|A_primary|theta=17.6|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_primary|theta=17.6|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_primary|theta=11.0|kappa=1.0": {
+   "count": 3,
+   "headings": [
+    "Netgear NSDP",
+    "SIP and RTP",
+    "TDS (MS SQL)"
+   ]
+  },
+  "S2_text_echo|A_primary|theta=11.0|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_primary|theta=11.0|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_strict|theta=27.4|kappa=1.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_strict|theta=27.4|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_strict|theta=27.4|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_strict|theta=17.6|kappa=1.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_strict|theta=17.6|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_strict|theta=17.6|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_strict|theta=11.0|kappa=1.0": {
+   "count": 1,
+   "headings": [
+    "Netgear NSDP"
+   ]
+  },
+  "S2_text_echo|A_strict|theta=11.0|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "S2_text_echo|A_strict|theta=11.0|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_primary|theta=27.4|kappa=1.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_primary|theta=27.4|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_primary|theta=27.4|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_primary|theta=17.6|kappa=1.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_primary|theta=17.6|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_primary|theta=17.6|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_primary|theta=11.0|kappa=1.0": {
+   "count": 4,
+   "headings": [
+    "Netgear NSDP",
+    "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)",
+    "SIP and RTP",
+    "TDS (MS SQL)"
+   ]
+  },
+  "S3_low_conf|A_primary|theta=11.0|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_primary|theta=11.0|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_strict|theta=27.4|kappa=1.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_strict|theta=27.4|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_strict|theta=27.4|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_strict|theta=17.6|kappa=1.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_strict|theta=17.6|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_strict|theta=17.6|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_strict|theta=11.0|kappa=1.0": {
+   "count": 2,
+   "headings": [
+    "Netgear NSDP",
+    "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)"
+   ]
+  },
+  "S3_low_conf|A_strict|theta=11.0|kappa=0.5": {
+   "count": 0,
+   "headings": []
+  },
+  "S3_low_conf|A_strict|theta=11.0|kappa=0.0": {
+   "count": 0,
+   "headings": []
+  }
+ },
+ "N_grid_primary_theta27.4": {
+  "kappa=1.0|N=20": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=1.0|N=40": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=1.0|N=72": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=1.0|N=100": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=1.0|N=190": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=1.0|N=909": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=0.5|N=20": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=0.5|N=40": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=0.5|N=72": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=0.5|N=100": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=0.5|N=190": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=0.5|N=909": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=0.0|N=20": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=0.0|N=40": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=0.0|N=72": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=0.0|N=100": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=0.0|N=190": {
+   "count": 0,
+   "headings": []
+  },
+  "kappa=0.0|N=909": {
+   "count": 0,
+   "headings": []
+  }
+ },
+ "max_m_eff_among_C_only_primary": {
+  "1.0": [
+   2.0,
+   [
+    "SIP and RTP|0",
+    "SIP and RTP|1",
+    "TDS (MS SQL)|1",
+    "Netgear NSDP|0"
+   ]
+  ],
+  "0.5": [
+   1.5,
+   [
+    "Netgear NSDP|0"
+   ]
+  ],
+  "0.0": [
+   1.0,
+   [
+    "SAN protocols (iSCSI, ATAoE, FC, SCSI-OSD)|1",
+    "Netgear NSDP|0"
+   ]
+  ]
+ }
+}
