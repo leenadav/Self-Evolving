@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "note": "Loopback source clusters (amendment F-9). Sources and Tier 2 targets are disjoint by protocol and by adjacency.",
+  "source_clusters_in_vocabulary": {
+    "C-TLS": ["TLS ClientHello (openssl s_client, python ssl, node tls, go, java; server nginx or openssl s_server; ALPN none or http/1.1 only; no curl)"],
+    "C-BGP": ["BGP OPEN (bird2, exabgp)"],
+    "C-GEARMAN": ["Gearman (gearmand, gear client)"],
+    "C-IPROTO": ["Tarantool IProto (tarantool 2.6, python client)"]
+  },
+  "source_clusters_out_of_vocabulary_controls": {
+    "C-MYSQL": ["MariaDB client login"],
+    "C-RESP": ["Redis RESP"],
+    "C-SYSLOG": ["rsyslog octet-counted syslog"],
+    "C-X11": ["X11 connection setup (optional)"]
+  },
+  "adjacency": [
+    ["C-GEARMAN", "T2-MEMCB"],
+    ["C-MYSQL", "C-DBWIRE"]
+  ],
+  "tier2_targets": ["T2-MQTT", "T2-DNSTCP", "T2-MEMCB", "T2-H2C", "T2-ZK", "T2-THRIFT", "T2-BT", "T2-KAFKA"],
+  "diagnostic_set_D_not_a_source_not_a_target": ["smb2 direct TCP (samba)", "ldap (slapd)", "kerberos (krb5-kdc)"],
+  "removed_from_source_candidates": ["DNS over TCP", "Kafka", "MQTT", "memcached binary", "HTTP/2", "ZooKeeper", "Thrift", "MongoDB", "AMQP 0-9-1", "Cassandra", "NTP", "ZeroMQ", "FastCGI", "Zabbix", "OpenVPN"]
+}
