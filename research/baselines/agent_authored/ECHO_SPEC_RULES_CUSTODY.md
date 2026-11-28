@@ -12,5 +12,5 @@ Custody: the rule files are in a handoff folder for the falsifier (name sent to 
 | echo_spec_rules_README.md | 60a559a385a8e44d02a96957cbc2d51a6b8ac1fc331f42c129031e0c0db8051f |
 
 Spec texts (public): rfc5905.txt 8b7abd90…, rfc7296.txt b6c1bf39…, rfc3489.txt 2d696278…, memcached doc/protocol.txt (master, fetched 2026-11-28) fbd6f3ac….
-Counts: 13 rules (NTP 2, IKEv2 5 including one boundary note without an echo, STUN 2, Memcached 4); none is a 7-byte constant run, the echo carries the claim. Labels: high 8, medium 4, low 1.
+Counts: 13 rules (NTP 2, IKEv2 5 including one boundary note without an echo, STUN 2, Memcached 4); none is a 7-byte constant run, the echo carries the claim. Labels: high 6, medium 6, low 1.
 Not echo and not credited, recorded for the falsifier: the IKEv2 COOKIE and INVALID_KE_PAYLOAD chain relations (response to next request), NAT-detection hashes, Message ID and exchange-type echoes (low entropy).
