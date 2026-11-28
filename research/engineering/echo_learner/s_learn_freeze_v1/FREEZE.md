@@ -1,9 +1,9 @@
 # Echo learner: frozen rule output on S_learn (open lab batches 1 to 5), v1
 
-Frozen before the falsifier compares it with the author's spec-derived rules. The rules are what the learner (`echo_learner.py`, sha256 `5120ee6275c651610028e9e21d6015cda313059aea480070a43bc17eed0b3ebd`, config sha256 `5a73a7b0…aa823`) wrote, unedited.
+Frozen before the falsifier compares it with the author's spec-derived rules. The rules are what the learner (`echo_learner.py`, sha256 `5120ee6275c651610028e9e21d6015cda313059aea480070a43bc17eed0b3ebd`, config sha256 `5a73a7b0e985831d90102d736098b85c5883c2daea6eb4910e9a0a3eebeaa823`) wrote, unedited.
 
 ## Input (S_learn)
-Open rows (`sealed:false`) of the five lab batches in `/mnt/project-files/e1_corpus/traffic_lab/` (the learner skips sealed rows and refuses sealed, handoff, agent, baseline, custody and held-out paths): 3,269 open sessions of 19 families. Batch 4 DHCP rows are left out (superseded by batch 5). The concatenated manifest has sha256 `c1d36c6d242c7c807ab6f75116e83cd6a492a23e19502921197db9c59a7d63ea`; batch manifests: b1 `ddd10229…568bbf`, b2 `f6a631c8…b5493`, b3 `c867d2f0…65331`, b4 `d36bc036…17e4d`, b5 `d9d38f0f…b76af`. Seed `echo-learner-v1`. Command: `python3 -B echo_learner.py --manifest MANIFEST --base traffic_lab --out OUT`.
+Open rows (`sealed:false`) of the five lab batches in `/mnt/project-files/e1_corpus/traffic_lab/` (the learner skips sealed rows and refuses sealed, handoff, agent, baseline, custody and held-out paths): 3,269 open sessions of 19 families. Batch 4 DHCP rows are left out (superseded by batch 5). The concatenated manifest has sha256 `c1d36c6d242c7c807ab6f75116e83cd6a492a23e19502921197db9c59a7d63ea`; batch manifests: b1 `ddd10229b54abf9ecb3145a68ba547076ffd332b849ad5388869592d55568bbf`, b2 `f6a631c85e6f432b2080ce98d6ffc6f3cb1f0bd21b154c6955f5f532b24b5493`, b3 `c867d2f08050e05ef810e1d48db1fbcab9e181bbcf87e583298342f801065331`, b4 `d36bc03620518b83d7c9b1389f1971eea7d8ca7aa62d409a1ebf3221d7a4e17e`, b5 `d9d38f0fa4c470f130497884a30f108b0518763b885725c174ec0717164b76af`. Seed `echo-learner-v1`. Command: `python3 -B echo_learner.py --manifest MANIFEST --base traffic_lab --out OUT`.
 
 ## Output hashes
 | File | sha256 |
