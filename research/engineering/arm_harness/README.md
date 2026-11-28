@@ -37,7 +37,7 @@ None of these markers occurs in the D0 binary or the D0 source, which I checked,
 
 - **Fresh containers.** The harness cannot create a container itself. The operator starts one fresh container per arm, with no Self-Evolving checkout, no project memory and no access to this project's threads, and runs the harness in it as root. The preflight is the check that the container really is fresh: any copy of the post-hoc folder, its files or the localisation markers in a visible location refuses the arm.
 - **Token count.** Tokens are what the agent CLI reports in its stream. The harness trusts the CLI, not the arm's own text. If the CLI's format changes, the counts drop to 0, and the CLI's final result record is kept beside them for comparison.
-- **Scope of the scan.** Content scanning covers only the configured roots. The name scan covers the whole visible filesystem except `/proc`, `/sys`, `/dev`, `/run` and the harness itself.
+- **Scope of the scan.** Content scanning covers only the configured roots. The name scan covers every root the jail mounts (see the #106 section below).
 - **Gate commands.** The S1 to S6 and S7 commands, the task text and the budget values belong to the falsifier, and are frozen before any arm runs. The example config has placeholders for them.
 - **Query cap.** The cap is per arm and the same for every arm, 64 in the example. If the preregistration means one cap shared by all arms, that is a one-line change, and I would make it on the falsifier's word.
 
@@ -84,3 +84,26 @@ The harness also checks that:
 - cap 0 refuses every submit.
 
 The result is `arm_harness self-test: ok`.
+
+## Contract falsifier's review (#106), and what changed
+
+The review accepted the harness with two required changes. Both are in `arm_harness.py`.
+
+- **Mount allowlist.** With only an empty network namespace and uid 65534, the arm could still read every world-readable host path. The arm now starts in its own mount namespace. A jail helper builds a new root on a tmpfs and chroots into it. The root holds only:
+  - the system directories in `system_ro` (default `/usr`, `/bin`, `/sbin`, `/lib`, `/lib64`, `/etc/ld.so.cache`), read-only, nosuid and nodev;
+  - `readonly_inputs` and `visible_roots`, read-only;
+  - the workspace, read-write, where the broker socket lives;
+  - a private `/proc`, a fresh `/tmp`, and `/dev/null`, `/dev/zero`, `/dev/random` and `/dev/urandom`.
+
+  Nothing else of the host is mounted. The default name scan now covers exactly these mounted roots, and the content scan covers the workspace, the inputs and `visible_roots`, as before. To have a system directory's contents scanned too, the operator lists it in `visible_roots`.
+- **PID namespace.** The jail helper is pid 1 of a new PID namespace, so the arm sees only its own processes. It reaps every process, and it records the arm's exit status for the harness. `unshare --kill-child` ends the whole namespace if the harness kills the launcher. CPU still comes from `wait4` rusage, which includes the processes the helper reaped.
+- **Network check.** The self-test reads `/proc/net/dev`, which shows only `lo`, rather than `/sys/class/net`.
+
+The chain is now `unshare --mount --net --pid --fork --kill-child`, then the jail helper (this file, `--jail`), then the chroot, then `setpriv` to uid 65534, then `prlimit`, then the proposer. Without root, `unshare -r` adds a user namespace, and the same chain works without `setpriv`.
+
+**Self-test.** The fake arm reports `uid=65534 net=blocked ifs=lo pids=1+1 host=absent usr=ro`:
+- `pids=1+1`: the PID namespace holds the helper and the arm, nothing else.
+- `host=absent`: a world-readable host file outside the allowlist cannot be seen.
+- `usr=ro`: `/usr` cannot be written.
+
+The earlier checks all still pass. Result: `arm_harness self-test: ok`, both as root and as uid 65534 without root.

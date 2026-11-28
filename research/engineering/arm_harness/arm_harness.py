@@ -9,8 +9,9 @@ them to the falsifier-owned check commands. For each arm it:
   2. runs a preflight over everything the arm can read (workspace, HOME, the read-only inputs and the configured
      visible roots) and refuses to start if any forbidden path name, forbidden file hash or forbidden text marker is
      visible (the post-hoc K1 folder, its files, IKE/OpenVPN localisation);
-  3. starts the arm's agent command as an unprivileged uid when run as root, under CPU, memory and wall limits, with
-     a stripped environment;
+  3. starts the arm in fresh mount, network and PID namespaces, chrooted into a root that holds only the mount
+     allowlist (system directories and inputs read-only, the workspace read-write), as an unprivileged uid when run
+     as root, under CPU, memory and wall limits, with a stripped environment;
   4. serves a broker on a Unix socket in the workspace. The arm sends "check" (the falsifier's local gates, S1 to S6,
      no sealed data) or "submit" (a sealed query through the gate, S7). The harness counts every call, enforces the
      query cap, and returns to the arm only what the learner may see: for "check", the gate's pass bit; for "submit",
@@ -360,6 +361,74 @@ class Log:
 # ---------------------------------------------------------------- run one arm
 
 
+SYSTEM_RO = ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/ld.so.cache"]
+
+
+def mount_allow(cfg, ws=None):
+    """Every path the arm's root holds besides /proc, /tmp and /dev: the system directories (config "system_ro"),
+    the read-only inputs and visible roots, and the workspace. Nothing else of the host is mounted."""
+    out = list(cfg.get("system_ro", SYSTEM_RO)) + list(cfg.get("readonly_inputs", [])) + list(cfg.get("visible_roots", []))
+    return [x for x in out if os.path.lexists(x)] + ([ws] if ws else [])
+
+
+def jail(spec_path, argv):
+    """Runs as pid 1 of the arm's PID namespace, inside its own mount namespace: builds the root, forks the arm into
+    it, reaps every process, and records the arm's exit status for the harness."""
+    with open(spec_path) as f:
+        spec = json.load(f)
+    new = spec["root"]
+
+    def mnt(*a):
+        subprocess.run(["mount"] + list(a), check=True)
+
+    def place(src, ro):
+        dst = new + src
+        if os.path.islink(src):  # merged-usr links (/bin -> usr/bin) stay links
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            if not os.path.lexists(dst):
+                os.symlink(os.readlink(src), dst)
+            return
+        if os.path.isdir(src):
+            os.makedirs(dst, exist_ok=True)
+        else:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            open(dst, "a").close()
+        mnt("--rbind", src, dst)
+        if ro:
+            mnt("-o", "remount,bind,ro,nosuid,nodev", dst)
+
+    mnt("--make-rprivate", "/")
+    mnt("-t", "tmpfs", "-o", "mode=0755,nosuid,nodev", "tmpfs", new)
+    for d in ("proc", "tmp"):
+        os.makedirs(os.path.join(new, d), exist_ok=True)
+    mnt("-t", "proc", "-o", "nosuid,nodev,noexec", "proc", os.path.join(new, "proc"))
+    mnt("-t", "tmpfs", "-o", "mode=1777,nosuid,nodev", "tmpfs", os.path.join(new, "tmp"))  # first: binds may sit under it
+    for src in spec["ro"]:
+        place(src, True)
+    for src in spec["rw"]:
+        place(src, False)
+    os.makedirs(os.path.join(new, "dev"), exist_ok=True)
+    for n in ("null", "zero", "random", "urandom"):
+        open(os.path.join(new, "dev", n), "a").close()
+        mnt("--bind", "/dev/" + n, os.path.join(new, "dev", n))
+    pid = os.fork()
+    if pid == 0:
+        os.chroot(new)
+        os.chdir(spec["cwd"])
+        os.execvp(argv[0], argv)
+    rc = None
+    while True:  # pid 1 reaps everything; it ends when the arm's last process is gone
+        try:
+            w, st = os.waitpid(-1, 0)
+        except ChildProcessError:
+            break
+        if w == pid:
+            rc = os.waitstatus_to_exitcode(st)
+    with open(spec["status"], "w") as f:
+        json.dump({"rc": rc}, f)
+    return 128 - rc if rc is not None and rc < 0 else (rc or 0)
+
+
 def run_arm(cfg, arm_name, harness_root, seed_index=0):
     arm = next(a for a in cfg["arms"] if a["name"] == arm_name)
     budget = cfg["budget"]
@@ -393,7 +462,9 @@ def run_arm(cfg, arm_name, harness_root, seed_index=0):
         log.event("inputs", **stage_inputs(cfg, os.path.join(ws, "inputs")))
         roots = [ws] + list(cfg.get("readonly_inputs", [])) + list(cfg.get("visible_roots", []))
         found = preflight(roots, cfg["forbid"])
-        found += name_scan(cfg.get("name_roots", ["/"]), cfg["forbid"].get("names", []),
+        # the name scan covers everything the jail mounts (system directories included); contents are checked on the
+        # roots above
+        found += name_scan(cfg.get("name_roots", mount_allow(cfg, ws)), cfg["forbid"].get("names", []),
                            [harness_root, os.path.dirname(os.path.abspath(__file__))] + list(cfg.get("name_skip", [])))
         if os.geteuid() == 0:
             leak = readable_as(cfg.get("must_be_unreadable", []), int(cfg.get("arm_uid", 65534)),
@@ -425,14 +496,23 @@ def run_arm(cfg, arm_name, harness_root, seed_index=0):
            "ARM_BROKER": os.path.join(ws, "broker.sock"), "ARM_WORKSPACE": ws, "ARM_SEED": str(seed)}
     argv = [x.replace("{workspace}", ws).replace("{task}", task).replace("{proposer}", proposer).replace("{seed}", str(seed))
             for x in cfg["arm_argv"]]
-    # The chain execs without forking: an empty network namespace (D-060: no network at all; the broker is a Unix
-    # socket on the filesystem), then the unprivileged uid, then the rlimits, then the proposer. No preexec_fn (unsafe
-    # while the broker thread runs).
+    # The chain (PR #106 review): fresh mount, network and PID namespaces, then the jail helper, which builds a new root
+    # holding only the mount allowlist (system directories read-only, the inputs read-only, the workspace read-write,
+    # a private /proc, /tmp and four /dev nodes) and chroots into it; then the unprivileged uid, the rlimits and the
+    # proposer. The network namespace is empty (D-060); the broker is a Unix socket in the workspace. No preexec_fn
+    # (unsafe while the broker thread runs).
     lim = ["prlimit", "--cpu=%d" % int(budget["cpu_seconds"]), "--as=%d" % int(budget["memory_bytes"]), "--"]
-    if uid is not None:
-        chain = ["unshare", "-n", "--", "setpriv", "--reuid=%d" % uid, "--regid=%d" % gid, "--clear-groups", "--"] + lim
-    else:
-        chain = ["unshare", "-rn", "--"] + lim
+    drop = (["setpriv", "--reuid=%d" % uid, "--regid=%d" % gid, "--clear-groups", "--"] if uid is not None else [])
+    jroot = tempfile.mkdtemp(prefix="jail-%s-" % arm_name, dir=cfg.get("workspace_parent"))
+    os.chmod(jroot, 0o755)
+    status_file = os.path.join(logdir, "jail_status.json")
+    spec = os.path.join(logdir, "jail_spec.json")
+    with open(spec, "w") as f:
+        json.dump({"root": jroot, "cwd": ws, "status": status_file, "rw": [ws],
+                   "ro": [x for x in mount_allow(cfg) if x != ws]}, f, sort_keys=True)
+    chain = (["unshare"] + ([] if uid is not None else ["-r"]) +
+             ["--mount", "--net", "--pid", "--fork", "--kill-child", "--", sys.executable, "-I", "-B",
+              os.path.abspath(__file__), "--jail", spec, "--"] + drop + lim)
     out = open(os.path.join(logdir, "arm_output.txt"), "wb")
     log.event("start", program=os.path.basename(proposer))
     p = subprocess.Popen(chain + argv, cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
@@ -447,6 +527,15 @@ def run_arm(cfg, arm_name, harness_root, seed_index=0):
         timer.cancel()
         broker.close()
         out.close()
+        try:
+            os.rmdir(jroot)  # only a mount point; the mounts lived in the arm's own namespace
+        except OSError:
+            pass
+    try:  # the proposer's own exit status, as the jail's init saw it
+        with open(status_file) as f:
+            p.returncode = int(json.load(f)["rc"])
+    except (OSError, ValueError, KeyError):
+        pass
     verdict = killed[0] if killed else ("cpu budget" if p.returncode == -signal.SIGXCPU or p.returncode == -signal.SIGKILL
                                         and ru.ru_utime + ru.ru_stime >= int(budget["cpu_seconds"]) - 1 else "finished")
     summary = {"arm": arm_name, "seed_index": seed_index, "seed": seed, "verdict": verdict, "rc": p.returncode,
@@ -490,8 +579,15 @@ try:
 except OSError:
     net = "blocked"
 ifs = sorted(l.split(":")[0].strip() for l in open("/proc/net/dev").read().splitlines()[2:])  # not /sys/class/net
+pids = sorted(int(x) for x in os.listdir("/proc") if x.isdigit())  # its own PID namespace: the jail init and itself
+host = "visible" if os.path.exists(sys.argv[4]) else "absent"  # a world-readable host file outside the allowlist
+try:
+    open("/usr/arm_was_here", "w").close(); usr = "rw"
+except OSError:
+    usr = "ro"
 call("check", "bad")
-call("check", "good uid=%d net=%s ifs=%s seed=%s" % (os.getuid(), net, ",".join(ifs), os.environ.get("ARM_SEED")))
+call("check", "good uid=%d net=%s ifs=%s seed=%s pids=%s host=%s usr=%s" % (os.getuid(), net, ",".join(ifs),
+     os.environ.get("ARM_SEED"), "1+%d" % (len(pids) - 1) if pids[0] == 1 else pids, host, usr))
 for i in range(5):
     call("submit", "good")
 if mode == "spin":
@@ -581,6 +677,10 @@ def self_test():
             f.write("identical task text for every arm\n")
         root = os.path.join(tmp, "harness")
         os.makedirs(root)
+        hostfile = os.path.join(tmp, "host_world_readable.txt")  # readable by anyone, but not in the allowlist
+        with open(hostfile, "w") as f:
+            f.write("host data\n")
+        os.chmod(hostfile, 0o644)
         lsn = socket.socket()  # a listening port in the harness's namespace: the arm must not reach it
         lsn.bind(("127.0.0.1", 0))
         lsn.listen(4)
@@ -591,7 +691,7 @@ def self_test():
                "forbid": forbid, "check_cmd": [gate], "submit_cmd": [gate], "release_pad_seconds": 0.2,
                "workspace_parent": tmp, "arm_path": "/usr/bin:/bin", "name_roots": [clean], "name_skip": [],
                "proposer": {"path": fake, "sha256": sha_file(fake)}, "seeds": [11, 22, 33],
-               "arm_argv": [sys.executable, "-I", "{proposer}", "normal", "127.0.0.1", str(port)],
+               "arm_argv": [sys.executable, "-I", "{proposer}", "normal", "127.0.0.1", str(port), hostfile],
                "budget": {"max_queries": 2, "wall_seconds": 60, "cpu_seconds": 60, "memory_bytes": 2 << 30}}
         rc, logdir = run_arm(cfg, "K", root)
         s = json.load(open(os.path.join(logdir, "summary.json")))
@@ -605,7 +705,9 @@ def self_test():
         cands = [open(os.path.join(logdir, d, "candidate.txt")).read() for d in os.listdir(logdir) if d.startswith("cand-")]
         if os.geteuid() == 0:
             assert oct(os.stat(root).st_mode & 0o777) == "0o700"
-            assert "good uid=65534 net=blocked ifs=lo seed=11" in cands, cands  # uid 65534; netns has only lo
+            # uid 65534; the netns has only lo; the PID namespace shows the jail init (pid 1) and the arm, nothing else; the host
+            # file outside the allowlist is not mounted; /usr is read-only
+            assert "good uid=65534 net=blocked ifs=lo seed=11 pids=1+1 host=absent usr=ro" in cands, cands
             secret = os.path.join(tmp, "sealed_dir")
             os.makedirs(secret, mode=0o700)
             assert readable_as([secret, task], 65534, 65534) == [task]
@@ -616,9 +718,9 @@ def self_test():
         rc0, _ = run_arm(cfg, "0", root)
         assert rc0 == 0
         if os.geteuid() != 0:
-            assert any("net=blocked" in c for c in cands), cands
+            assert any("net=blocked" in c and "pids=1+1" in c and "host=absent" in c for c in cands), cands
         # budgets: the CPU limit stops a spinning arm, the wall timer too; CPU comes from the child's rusage
-        cfg2 = dict(cfg, arm_argv=[sys.executable, "-I", "{proposer}", "spin", "127.0.0.1", str(port)],
+        cfg2 = dict(cfg, arm_argv=[sys.executable, "-I", "{proposer}", "spin", "127.0.0.1", str(port), hostfile],
                     budget=dict(cfg["budget"], cpu_seconds=2, wall_seconds=30))
         rc2, logdir2 = run_arm(cfg2, "K", root)
         s2 = json.load(open(os.path.join(logdir2, "summary.json")))
@@ -653,6 +755,9 @@ def self_test():
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["--jail"]:
+        return jail(argv[1], argv[3:])
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", nargs="?")
     ap.add_argument("--config")
