@@ -4,7 +4,7 @@ Shared index. Each lane edits only its own rows; add rows, do not rewrite others
 
 | Area | Folder | Owner | Status |
 |---|---|---|---|
-| Theory (THEORY, MATHEMATICAL_FORMULATION, LITERATURE_REVIEW, ASSUMPTIONS, RESEARCH_HYPOTHESES, THEORETICAL_LIMITATIONS) | `theory/` | Sonnet 1 (Theorist) | Phase A delivered, awaiting review |
+| Theory (THEORY, MATHEMATICAL_FORMULATION, LITERATURE_REVIEW, ASSUMPTIONS, RESEARCH_HYPOTHESES, THEORETICAL_LIMITATIONS) | `theory/` | Sonnet 1 (Theorist) | Phase A delivered; Phase B response and MVE proposal delivered |
 | Falsification (FALSIFICATION_REPORT, PRIOR_ART_ANALYSIS, COUNTEREXAMPLES, THREAT_MODEL, BENCHMARK_CRITIQUE, INDEPENDENT_EVALUATION) | `falsification/` | Sonnet 2 (Falsifier) | not started here |
 | Experiments (implementation, results) | `experiments/` | Sonnet 3 (Engineer) | not started |
 | Evaluation (held-out sets, protocols) | `evaluation/` | Sonnet 2 | not started |

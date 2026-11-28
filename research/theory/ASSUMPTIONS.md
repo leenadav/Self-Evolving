@@ -1,5 +1,8 @@
 # ASSUMPTIONS (Sonnet 1, Phase A)
 
+> **Phase B amendment.** Parts of this file were challenged and conceded; see `RESPONSE_TO_CHALLENGE.md` and `../HYPOTHESIS_REGISTRY.md` for the current statements (notably H-T-10, H-T-06, H-T-05, H-T-11, H-T-02, H-T-01, H-T-03, H-T-08, H-T-12, H-T-13, A-11 and MATH Lemma 3 for TCP). Text below is the Phase A record and is **not** edited.
+
+
 Every assumption the theory relies on, with the hypotheses that depend on it and how it can fail. IDs are `A-nn`.
 "Status" is one of **given** (stated by the repository or brief), **modelling** (a choice made here, open to
 challenge), **empirical** (must be measured before relying on it).

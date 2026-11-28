@@ -1,5 +1,8 @@
 # RESEARCH HYPOTHESES (Sonnet 1, Phase A)
 
+> **Phase B amendment.** Parts of this file were challenged and conceded; see `RESPONSE_TO_CHALLENGE.md` and `../HYPOTHESIS_REGISTRY.md` for the current statements (notably H-T-10, H-T-06, H-T-05, H-T-11, H-T-02, H-T-01, H-T-03, H-T-08, H-T-12, H-T-13, A-11 and MATH Lemma 3 for TCP). Text below is the Phase A record and is **not** edited.
+
+
 Each hypothesis has an ID `H-T-nn`, explicit assumptions (`A-nn`, ASSUMPTIONS.md), measurable predictions with
 thresholds fixed **before** any experiment, a *refutation condition*, and a prior probability that the prediction
 holds (my honest forecast, recorded so later results can be scored against it). "Expected null" marks hypotheses

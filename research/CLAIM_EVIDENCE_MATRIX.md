@@ -9,7 +9,9 @@ No experiment has run. "Support" is only what exists today.
 | Specificity of a rule can be computed exactly under uniform null | H-T-11 | M: DFA counting; repo's CoAP 1.35e-4 ≈ 12.9 bits is consistent in magnitude | conditional | E |
 | Flow-level FP grows as 1-(1-p)^k | H-T-05 | M + repository measurement (udp-flow-decision.md) | strong for uniform payload | E on real traffic |
 | MDL beats CV/BIC for template selection | H-T-02 | none (theory predicts tie) | none | E, F |
-| Synthesized rules cannot change known-family verdicts | H-T-10 | doc-level ordering statement (SIGNATURES.md) | unverified in code | E (parity replay) |
+| Synthesized rules cannot change verdicts of dispatched traffic | H-T-10′ | code read: signatures reached only on TCP `Unknown` / UDP no-candidate or all-`unknown` (inspector.go, datagram.go @ 352b00c) | code-verified by reading, not by test | E (differential replay, MVE Stage 1); residual-side effects exist and are listed |
 | First message is enough | H-T-07 | none | none | E |
 | The integration is novel | H-T-13 | shallow search only | weak | F (prior art) |
 | Commercial advantage | n/a | none | none | beyond this program |
+| Landing format reaches a useful share of novel protocols | H-COV | code read: 161/256 first bytes direct-Unknown; text-first unreachable; raw patterns need ≥ 7-byte literal | structural limits proven; share unmeasured | E (MVE Stage 0) |
+| Certified uniform-null FP is informative | H-T-11b | derived: ≥ 7-byte literal ⇒ ≤ 2^-45 floor | predicted uninformative | E |
