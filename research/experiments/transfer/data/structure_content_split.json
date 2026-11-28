@@ -1,0 +1,524 @@
+{
+ "excluded": {
+  "git": "text",
+  "http": "text",
+  "irc": "text",
+  "smtp": "text",
+  "ssh": "text"
+ },
+ "families_loaded": 16,
+ "fixtures": "/home/user/protocol-detector/migration/fixtures/cases.json",
+ "included": {
+  "giop": 11,
+  "kerberos": 25,
+  "ldap": 64,
+  "modbus": 12,
+  "onc-rpc": 11,
+  "opcua": 10,
+  "postgresql": 14,
+  "rdp": 15,
+  "smb1": 31,
+  "smb2": 58,
+  "socks5": 12
+ },
+ "variants": {
+  "W16": {
+   "ci95_family_only": [
+    0.19567600448486142,
+    0.24787749608668944
+   ],
+   "ci95_two_stage": [
+    0.19567600448486142,
+    0.2915640218800847
+   ],
+   "frac_in_band_0.30_0.40": 0.0,
+   "implied_r_L_if_half_structure_removed": 0.8858046045365358,
+   "implied_r_L_lower_bound": 0.7716092090730715,
+   "mean_share": 0.22228761518363627,
+   "median_share": 0.22839079092692854,
+   "per_family": {
+    "giop": {
+     "content_bits": 192.0,
+     "data_bits_per_msg": 15.0,
+     "share": 0.24189976564504087,
+     "struct_bits": 61.264662506490396
+    },
+    "kerberos": {
+     "content_bits": 312.0,
+     "data_bits_per_msg": 33.66177809777198,
+     "share": 0.22504594383369023,
+     "struct_bits": 90.60451250937504
+    },
+    "ldap": {
+     "content_bits": 360.0,
+     "data_bits_per_msg": 66.14720492494223,
+     "share": 0.18922488887486227,
+     "struct_bits": 84.01955000865388
+    },
+    "modbus": {
+     "content_bits": 128.0,
+     "data_bits_per_msg": 6.906890595608518,
+     "share": 0.262289401292763,
+     "struct_bits": 45.50977500432693
+    },
+    "onc-rpc": {
+     "content_bits": 168.0,
+     "data_bits_per_msg": 6.584962500721156,
+     "share": 0.2815896112947834,
+     "struct_bits": 65.84962500721156
+    },
+    "opcua": {
+     "content_bits": 296.0,
+     "data_bits_per_msg": 16.339850002884624,
+     "share": 0.24139419703122192,
+     "struct_bits": 94.1894750100962
+    },
+    "postgresql": {
+     "content_bits": 176.0,
+     "data_bits_per_msg": 18.0,
+     "share": 0.22839079092692854,
+     "struct_bits": 52.09473750504809
+    },
+    "rdp": {
+     "content_bits": 312.0,
+     "data_bits_per_msg": 15.562242424221072,
+     "share": 0.20412132508923966,
+     "struct_bits": 80.01955000865388
+    },
+    "smb1": {
+     "content_bits": 160.0,
+     "data_bits_per_msg": 3.0,
+     "share": 0.19567600448486142,
+     "struct_bits": 38.92481250360578
+    },
+    "smb2": {
+     "content_bits": 176.0,
+     "data_bits_per_msg": 2.807354922057604,
+     "share": 0.12765434245991833,
+     "struct_bits": 25.75488750216347
+    },
+    "socks5": {
+     "content_bits": 152.0,
+     "data_bits_per_msg": 56.906890595608516,
+     "share": 0.24787749608668944,
+     "struct_bits": 50.09473750504809
+    }
+   }
+  },
+  "W32": {
+   "ci95_family_only": [
+    0.18922488887486227,
+    0.24787749608668944
+   ],
+   "ci95_two_stage": [
+    0.18575842721104913,
+    0.2777247397576242
+   ],
+   "frac_in_band_0.30_0.40": 0.0,
+   "implied_r_L_if_half_structure_removed": 0.8934627306813211,
+   "implied_r_L_lower_bound": 0.7869254613626422,
+   "mean_share": 0.21094207165702222,
+   "median_share": 0.21307453863735784,
+   "per_family": {
+    "giop": {
+     "content_bits": 248.0,
+     "data_bits_per_msg": 17.584962500721154,
+     "share": 0.2393094218017997,
+     "struct_bits": 78.01955000865388
+    },
+    "kerberos": {
+     "content_bits": 832.0,
+     "data_bits_per_msg": 80.08519976342586,
+     "share": 0.19688322156375893,
+     "struct_bits": 203.96391252091362
+    },
+    "ldap": {
+     "content_bits": 360.0,
+     "data_bits_per_msg": 66.14720492494223,
+     "share": 0.18922488887486227,
+     "struct_bits": 84.01955000865388
+    },
+    "modbus": {
+     "content_bits": 128.0,
+     "data_bits_per_msg": 6.906890595608518,
+     "share": 0.262289401292763,
+     "struct_bits": 45.50977500432693
+    },
+    "onc-rpc": {
+     "content_bits": 288.0,
+     "data_bits_per_msg": 20.07681559705083,
+     "share": 0.2565044245952953,
+     "struct_bits": 99.35940001153853
+    },
+    "opcua": {
+     "content_bits": 656.0,
+     "data_bits_per_msg": 38.5686686933805,
+     "share": 0.21307453863735784,
+     "struct_bits": 177.62406251802898
+    },
+    "postgresql": {
+     "content_bits": 176.0,
+     "data_bits_per_msg": 18.0,
+     "share": 0.22839079092692854,
+     "struct_bits": 52.09473750504809
+    },
+    "rdp": {
+     "content_bits": 360.0,
+     "data_bits_per_msg": 18.562242424221072,
+     "share": 0.2118648277215065,
+     "struct_bits": 96.77443751081736
+    },
+    "smb1": {
+     "content_bits": 288.0,
+     "data_bits_per_msg": 3.0,
+     "share": 0.13493981468599375,
+     "struct_bits": 44.92481250360578
+    },
+    "smb2": {
+     "content_bits": 320.0,
+     "data_bits_per_msg": 4.807354922057604,
+     "share": 0.1400039620402891,
+     "struct_bits": 52.09473750504809
+    },
+    "socks5": {
+     "content_bits": 152.0,
+     "data_bits_per_msg": 56.906890595608516,
+     "share": 0.24787749608668944,
+     "struct_bits": 50.09473750504809
+    }
+   }
+  },
+  "altcode": {
+   "ci95_family_only": [
+    0.28,
+    0.36082474226804123
+   ],
+   "ci95_two_stage": [
+    0.28421052631578947,
+    0.43703703703703706
+   ],
+   "frac_in_band_0.30_0.40": 0.6363636363636364,
+   "implied_r_L_if_half_structure_removed": 0.8371647509578544,
+   "implied_r_L_lower_bound": 0.6743295019157088,
+   "mean_share": 0.3243456477557239,
+   "median_share": 0.32567049808429116,
+   "per_family": {
+    "giop": {
+     "content_bits": 248.0,
+     "data_bits_per_msg": 17.584962500721154,
+     "share": 0.36082474226804123,
+     "struct_bits": 140.0
+    },
+    "kerberos": {
+     "content_bits": 512.0,
+     "data_bits_per_msg": 61.568668693380495,
+     "share": 0.3272010512483574,
+     "struct_bits": 249.0
+    },
+    "ldap": {
+     "content_bits": 360.0,
+     "data_bits_per_msg": 66.14720492494223,
+     "share": 0.28,
+     "struct_bits": 140.0
+    },
+    "modbus": {
+     "content_bits": 128.0,
+     "data_bits_per_msg": 6.906890595608518,
+     "share": 0.39622641509433965,
+     "struct_bits": 84.0
+    },
+    "onc-rpc": {
+     "content_bits": 288.0,
+     "data_bits_per_msg": 20.07681559705083,
+     "share": 0.4024896265560166,
+     "struct_bits": 194.0
+    },
+    "opcua": {
+     "content_bits": 544.0,
+     "data_bits_per_msg": 31.92481250360578,
+     "share": 0.32338308457711445,
+     "struct_bits": 260.0
+    },
+    "postgresql": {
+     "content_bits": 176.0,
+     "data_bits_per_msg": 18.0,
+     "share": 0.32567049808429116,
+     "struct_bits": 85.0
+    },
+    "rdp": {
+     "content_bits": 360.0,
+     "data_bits_per_msg": 18.562242424221072,
+     "share": 0.324577861163227,
+     "struct_bits": 173.0
+    },
+    "smb1": {
+     "content_bits": 224.0,
+     "data_bits_per_msg": 3.0,
+     "share": 0.21951219512195122,
+     "struct_bits": 63.0
+    },
+    "smb2": {
+     "content_bits": 256.0,
+     "data_bits_per_msg": 4.807354922057604,
+     "share": 0.24926686217008798,
+     "struct_bits": 85.0
+    },
+    "socks5": {
+     "content_bits": 152.0,
+     "data_bits_per_msg": 56.906890595608516,
+     "share": 0.35864978902953587,
+     "struct_bits": 85.0
+    }
+   }
+  },
+  "nolen": {
+   "ci95_family_only": [
+    0.18922488887486227,
+    0.2393094218017997
+   ],
+   "ci95_two_stage": [
+    0.18575842721104913,
+    0.2612499311868123
+   ],
+   "frac_in_band_0.30_0.40": 0.0,
+   "implied_r_L_if_half_structure_removed": 0.8940675861392468,
+   "implied_r_L_lower_bound": 0.7881351722784935,
+   "mean_share": 0.2091534646298612,
+   "median_share": 0.2118648277215065,
+   "per_family": {
+    "giop": {
+     "content_bits": 248.0,
+     "data_bits_per_msg": 17.584962500721154,
+     "share": 0.2393094218017997,
+     "struct_bits": 78.01955000865388
+    },
+    "kerberos": {
+     "content_bits": 536.0,
+     "data_bits_per_msg": 69.56866869338052,
+     "share": 0.20928695424533067,
+     "struct_bits": 141.8691750158655
+    },
+    "ldap": {
+     "content_bits": 360.0,
+     "data_bits_per_msg": 66.14720492494223,
+     "share": 0.18922488887486227,
+     "struct_bits": 84.01955000865388
+    },
+    "modbus": {
+     "content_bits": 192.0,
+     "data_bits_per_msg": 9.22881869049588,
+     "share": 0.20031566707719645,
+     "struct_bits": 48.09473750504809
+    },
+    "onc-rpc": {
+     "content_bits": 296.0,
+     "data_bits_per_msg": 28.07681559705083,
+     "share": 0.24172442115842316,
+     "struct_bits": 94.35940001153851
+    },
+    "opcua": {
+     "content_bits": 544.0,
+     "data_bits_per_msg": 39.92481250360578,
+     "share": 0.2137241842180274,
+     "struct_bits": 147.8691750158655
+    },
+    "postgresql": {
+     "content_bits": 176.0,
+     "data_bits_per_msg": 18.0,
+     "share": 0.22839079092692854,
+     "struct_bits": 52.09473750504809
+    },
+    "rdp": {
+     "content_bits": 360.0,
+     "data_bits_per_msg": 18.562242424221072,
+     "share": 0.2118648277215065,
+     "struct_bits": 96.77443751081736
+    },
+    "smb1": {
+     "content_bits": 224.0,
+     "data_bits_per_msg": 3.0,
+     "share": 0.16081237297123108,
+     "struct_bits": 42.92481250360578
+    },
+    "smb2": {
+     "content_bits": 256.0,
+     "data_bits_per_msg": 4.807354922057604,
+     "share": 0.158157085846478,
+     "struct_bits": 48.09473750504809
+    },
+    "socks5": {
+     "content_bits": 152.0,
+     "data_bits_per_msg": 56.906890595608516,
+     "share": 0.24787749608668944,
+     "struct_bits": 50.09473750504809
+    }
+   }
+  },
+  "primary": {
+   "ci95_family_only": [
+    0.18922488887486227,
+    0.24787749608668944
+   ],
+   "ci95_two_stage": [
+    0.18896389087154,
+    0.2777247397576242
+   ],
+   "frac_in_band_0.30_0.40": 0.0,
+   "implied_r_L_if_half_structure_removed": 0.8892001675332514,
+   "implied_r_L_lower_bound": 0.7784003350665026,
+   "mean_share": 0.2176990926254337,
+   "median_share": 0.22159966493349734,
+   "per_family": {
+    "giop": {
+     "content_bits": 248.0,
+     "data_bits_per_msg": 17.584962500721154,
+     "share": 0.2393094218017997,
+     "struct_bits": 78.01955000865388
+    },
+    "kerberos": {
+     "content_bits": 512.0,
+     "data_bits_per_msg": 61.568668693380495,
+     "share": 0.2186596438287194,
+     "struct_bits": 143.28421251514433
+    },
+    "ldap": {
+     "content_bits": 360.0,
+     "data_bits_per_msg": 66.14720492494223,
+     "share": 0.18922488887486227,
+     "struct_bits": 84.01955000865388
+    },
+    "modbus": {
+     "content_bits": 128.0,
+     "data_bits_per_msg": 6.906890595608518,
+     "share": 0.262289401292763,
+     "struct_bits": 45.50977500432693
+    },
+    "onc-rpc": {
+     "content_bits": 288.0,
+     "data_bits_per_msg": 20.07681559705083,
+     "share": 0.2565044245952953,
+     "struct_bits": 99.35940001153853
+    },
+    "opcua": {
+     "content_bits": 544.0,
+     "data_bits_per_msg": 31.92481250360578,
+     "share": 0.22159966493349734,
+     "struct_bits": 154.8691750158655
+    },
+    "postgresql": {
+     "content_bits": 176.0,
+     "data_bits_per_msg": 18.0,
+     "share": 0.22839079092692854,
+     "struct_bits": 52.09473750504809
+    },
+    "rdp": {
+     "content_bits": 360.0,
+     "data_bits_per_msg": 18.562242424221072,
+     "share": 0.2118648277215065,
+     "struct_bits": 96.77443751081736
+    },
+    "smb1": {
+     "content_bits": 224.0,
+     "data_bits_per_msg": 3.0,
+     "share": 0.16081237297123108,
+     "struct_bits": 42.92481250360578
+    },
+    "smb2": {
+     "content_bits": 256.0,
+     "data_bits_per_msg": 4.807354922057604,
+     "share": 0.158157085846478,
+     "struct_bits": 48.09473750504809
+    },
+    "socks5": {
+     "content_bits": 152.0,
+     "data_bits_per_msg": 56.906890595608516,
+     "share": 0.24787749608668944,
+     "struct_bits": 50.09473750504809
+    }
+   }
+  },
+  "setcap16": {
+   "ci95_family_only": [
+    0.16081237297123108,
+    0.24787749608668944
+   ],
+   "ci95_two_stage": [
+    0.1683840042447,
+    0.2777247397576242
+   ],
+   "frac_in_band_0.30_0.40": 0.0,
+   "implied_r_L_if_half_structure_removed": 0.8892001675332514,
+   "implied_r_L_lower_bound": 0.7784003350665026,
+   "mean_share": 0.20808404533653369,
+   "median_share": 0.22159966493349734,
+   "per_family": {
+    "giop": {
+     "content_bits": 248.0,
+     "data_bits_per_msg": 17.584962500721154,
+     "share": 0.2393094218017997,
+     "struct_bits": 78.01955000865388
+    },
+    "kerberos": {
+     "content_bits": 872.0,
+     "data_bits_per_msg": 43.51995340834747,
+     "share": 0.16096098689915075,
+     "struct_bits": 167.28421251514436
+    },
+    "ldap": {
+     "content_bits": 640.0,
+     "data_bits_per_msg": 52.73591956052449,
+     "share": 0.14115802562653082,
+     "struct_bits": 105.1894750100962
+    },
+    "modbus": {
+     "content_bits": 128.0,
+     "data_bits_per_msg": 6.906890595608518,
+     "share": 0.262289401292763,
+     "struct_bits": 45.50977500432693
+    },
+    "onc-rpc": {
+     "content_bits": 288.0,
+     "data_bits_per_msg": 20.07681559705083,
+     "share": 0.2565044245952953,
+     "struct_bits": 99.35940001153853
+    },
+    "opcua": {
+     "content_bits": 544.0,
+     "data_bits_per_msg": 31.92481250360578,
+     "share": 0.22159966493349734,
+     "struct_bits": 154.8691750158655
+    },
+    "postgresql": {
+     "content_bits": 176.0,
+     "data_bits_per_msg": 18.0,
+     "share": 0.22839079092692854,
+     "struct_bits": 52.09473750504809
+    },
+    "rdp": {
+     "content_bits": 360.0,
+     "data_bits_per_msg": 18.562242424221072,
+     "share": 0.2118648277215065,
+     "struct_bits": 96.77443751081736
+    },
+    "smb1": {
+     "content_bits": 224.0,
+     "data_bits_per_msg": 3.0,
+     "share": 0.16081237297123108,
+     "struct_bits": 42.92481250360578
+    },
+    "smb2": {
+     "content_bits": 256.0,
+     "data_bits_per_msg": 4.807354922057604,
+     "share": 0.158157085846478,
+     "struct_bits": 48.09473750504809
+    },
+    "socks5": {
+     "content_bits": 152.0,
+     "data_bits_per_msg": 56.906890595608516,
+     "share": 0.24787749608668944,
+     "struct_bits": 50.09473750504809
+    }
+   }
+  }
+ }
+}
