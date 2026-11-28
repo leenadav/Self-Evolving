@@ -1,0 +1,126 @@
+package l1
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+	"time"
+)
+
+// ExecChecker runs the falsifier's retention and resource verifier as an external black box:
+//
+//	<Interpreter> <Script> <candidate-binary> --anchor <Anchor> --public-cases <PublicCases> --json <report>
+//
+// Exit status 0 = accept, 1 = reject, anything else (2, a signal, a timeout, a failure to start) = error. The verifier
+// is neither imported nor modified; its file must hash to PinSHA256 (the freeze) or the check is an error. The
+// candidate binary comes from Build, supplied by the caller (L1 candidates are shadow rules, so some build step turns
+// the proposed rule set into an engine binary; that step is outside this package).
+//
+// Leakage control: the verifier's report is kept in ReportDir and only its sha256 enters the loop log; the number of
+// queries is capped by MaxQueries (every query leaks bits of the hidden companion).
+type ExecChecker struct {
+	Interpreter string // default "python3"
+	Script      string
+	PinSHA256   string
+	Anchor      string
+	PublicCases string
+	Env         []string // extra environment, e.g. VERIFIER_PRIVATE_DIR=...
+	ReportDir   string   // default os.TempDir()
+	Timeout     time.Duration
+	MaxQueries  int // 0 = no cap
+	Build       func(ContractRequest) (binary string, cleanup func(), err error)
+
+	mu      sync.Mutex
+	queries int
+}
+
+// Queries is the number of verifier runs started so far.
+func (x *ExecChecker) Queries() int { x.mu.Lock(); defer x.mu.Unlock(); return x.queries }
+
+func (x *ExecChecker) fail(why string) ContractVerdict {
+	return ContractVerdict{Outcome: ContractError, Reason: why}
+}
+
+func fileSHA(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func (x *ExecChecker) Check(req ContractRequest) ContractVerdict {
+	if x.Build == nil || x.Script == "" || x.PinSHA256 == "" {
+		return x.fail("misconfigured")
+	}
+	got, err := fileSHA(x.Script)
+	if err != nil || got != x.PinSHA256 {
+		return x.fail("verifier-hash-mismatch") // a changed verifier voids the freeze
+	}
+	x.mu.Lock()
+	if x.MaxQueries > 0 && x.queries >= x.MaxQueries {
+		x.mu.Unlock()
+		return x.fail("query-cap")
+	}
+	x.queries++
+	x.mu.Unlock()
+	bin, cleanup, err := x.Build(req)
+	if cleanup != nil {
+		defer cleanup()
+	}
+	if err != nil || bin == "" {
+		return x.fail("build-failed")
+	}
+	dir := x.ReportDir
+	if dir == "" {
+		dir = os.TempDir()
+	}
+	rs := sha256.Sum256([]byte(req.Rule))
+	rep := filepath.Join(dir, fmt.Sprintf("contract_%x_%d.json", rs[:4], x.Queries()))
+	interp := x.Interpreter
+	if interp == "" {
+		interp = "python3"
+	}
+	to := x.Timeout
+	if to <= 0 {
+		to = 30 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), to)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, interp, x.Script, bin, "--anchor", x.Anchor, "--public-cases", x.PublicCases, "--json", rep)
+	cmd.Env = append([]string{"PATH=/usr/bin:/bin"}, x.Env...)
+	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
+	err = cmd.Run()
+	if ctx.Err() != nil {
+		return x.fail("timeout")
+	}
+	tag := ""
+	if h, e := fileSHA(rep); e == nil {
+		tag = " report sha256:" + h
+	}
+	switch {
+	case err == nil:
+		return ContractVerdict{Outcome: ContractAccept, Reason: "verifier-accept" + tag}
+	default:
+		if ee, ok := err.(*exec.ExitError); ok {
+			switch ee.ExitCode() {
+			case 1:
+				return ContractVerdict{Outcome: ContractReject, Reason: "verifier-reject" + tag}
+			case 2:
+				return x.fail("verifier-error" + tag)
+			}
+		}
+		return x.fail("verifier-failed-to-run")
+	}
+}

@@ -1,0 +1,221 @@
+package l1
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// mockChecker is a mock verifier: it never runs a binary.
+type mockChecker struct {
+	out   byte
+	calls []ContractRequest
+	panic bool
+}
+
+func (m *mockChecker) Check(r ContractRequest) ContractVerdict {
+	m.calls = append(m.calls, r)
+	if m.panic {
+		panic("boom")
+	}
+	return ContractVerdict{Outcome: m.out, Reason: "mock"}
+}
+
+func runWithContract(t *testing.T, c ContractChecker, from Tier) (*Loop, Config) {
+	t.Helper()
+	cfg := DefaultConfig()
+	cfg.Contract, cfg.ContractFromTier = c, from
+	l := NewLoop(cfg)
+	if err := l.Admit(markRule("good", "famG")); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 200; i++ {
+		if err := l.Observe(Unit{ID: fmt.Sprintf("c-%d", i), Family: "other", Window: []byte{0, 1, 2, 3}}, []byte("auth"), int64(i)); err != nil && err != ErrHalted {
+			t.Fatal(err)
+		}
+	}
+	return l, cfg
+}
+
+func count(l *Loop, kind string) (n int) {
+	for _, e := range l.Log() {
+		if e.Kind == kind {
+			n++
+		}
+	}
+	return
+}
+
+func TestContractAcceptPromotesAndSeesProposedSet(t *testing.T) {
+	m := &mockChecker{out: ContractAccept}
+	l, cfg := runWithContract(t, m, P1)
+	ri, _ := l.Rule("good")
+	if ri.Tier != P1 {
+		t.Fatalf("tier %v, want P1 after 200 clean units", ri.Tier)
+	}
+	if len(m.calls) < 1 || m.calls[0].To != P1 || m.calls[0].From != P0 {
+		t.Fatalf("calls %+v", m.calls)
+	}
+	if m.calls[0].Proposed["good"] != P1 || m.calls[0].Hashes["good"] != "h-good" || m.calls[0].Version == "" {
+		t.Fatalf("request does not carry the proposed set: %+v", m.calls[0])
+	}
+	if count(l, EvContract) != count(l, EvPromote) || count(l, EvPromote) < 1 {
+		t.Fatalf("log: contract %d promote %d", count(l, EvContract), count(l, EvPromote))
+	}
+	if err := Replay(cfg, []Candidate{markRule("good", "famG")}, l.Log()); err != nil {
+		t.Fatalf("replay with logged verdicts: %v", err)
+	}
+}
+
+func TestContractRejectRefusesPromotionAndLeavesRuleSetUnchanged(t *testing.T) {
+	m := &mockChecker{out: ContractReject}
+	l, cfg := runWithContract(t, m, P1)
+	ri, _ := l.Rule("good")
+	if ri.Tier != P0 || !ri.Disabled {
+		t.Fatalf("tier %v disabled %v, want P0 and disabled", ri.Tier, ri.Disabled)
+	}
+	if len(m.calls) != 1 || count(l, EvPromote) != 0 || l.Registry().Current().Tiers["good"] != P0 {
+		t.Fatalf("calls %d promote %d tiers %v", len(m.calls), count(l, EvPromote), l.Registry().Current().Tiers)
+	}
+	if h, _ := l.Halted(); h {
+		t.Fatal("a reject must not halt the loop")
+	}
+	if err := Replay(cfg, []Candidate{markRule("good", "famG")}, l.Log()); err != nil {
+		t.Fatalf("replay: %v", err)
+	}
+}
+
+func TestContractErrorAndPanicFailClosed(t *testing.T) {
+	for name, m := range map[string]*mockChecker{"error": {out: ContractError}, "unknown outcome": {out: 'x'}, "panic": {panic: true}} {
+		l, cfg := runWithContract(t, m, P1)
+		if h, why := l.Halted(); !h || !strings.Contains(why, "contract-error") {
+			t.Fatalf("%s: halted %v %q", name, h, why)
+		}
+		if count(l, EvPromote) != 0 {
+			t.Fatalf("%s: promoted despite an error", name)
+		}
+		if err := Replay(cfg, []Candidate{markRule("good", "famG")}, l.Log()); err != nil {
+			t.Fatalf("%s: replay: %v", name, err)
+		}
+	}
+}
+
+func TestContractNotConsultedBelowFromTierOrWhenNil(t *testing.T) {
+	m := &mockChecker{out: ContractAccept}
+	l, _ := runWithContract(t, m, P3)
+	if len(m.calls) != 0 || count(l, EvPromote) < 1 {
+		t.Fatalf("calls %d promotes %d: the gate applies only at tiers >= ContractFromTier", len(m.calls), count(l, EvPromote))
+	}
+	l, _ = runWithContract(t, nil, P1)
+	if count(l, EvContract) != 0 || count(l, EvPromote) < 1 {
+		t.Fatal("a nil checker must leave the loop as before")
+	}
+}
+
+func TestReplayDoesNotCallTheChecker(t *testing.T) {
+	m := &mockChecker{out: ContractAccept}
+	l, cfg := runWithContract(t, m, P1)
+	m2 := &mockChecker{out: ContractReject} // a different checker at replay: never called, verdicts come from the log
+	cfg.Contract = m2
+	if err := Replay(cfg, []Candidate{markRule("good", "famG")}, l.Log()); err != nil {
+		t.Fatal(err)
+	}
+	if len(m2.calls) != 0 {
+		t.Fatal("Replay called the verifier")
+	}
+	var evs []Event
+	for _, e := range l.Log() {
+		if e.Kind != EvContract {
+			evs = append(evs, e)
+		}
+	}
+	if Replay(cfg, []Candidate{markRule("good", "famG")}, evs) == nil {
+		t.Fatal("log with the verdicts removed replayed without error")
+	}
+}
+
+// ---- ExecChecker with a mock verifier script (the real verifier is never run here)
+
+func execChecker(t *testing.T, body string) *ExecChecker {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "mock_verify.sh")
+	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	pin, _ := fileSHA(p)
+	return &ExecChecker{Interpreter: "/bin/sh", Script: p, PinSHA256: pin, Anchor: "ANCHOR", PublicCases: "CASES", ReportDir: dir, Timeout: 5 * time.Second,
+		Build: func(ContractRequest) (string, func(), error) { return "/bin/true", func() {}, nil }}
+}
+
+func req() ContractRequest {
+	return ContractRequest{Rule: "r/1", RuleHash: "h", From: P0, To: P1, Version: "0123456789abcdef"}
+}
+
+func TestExecCheckerMapsExitCodes(t *testing.T) {
+	for code, want := range map[int]byte{0: ContractAccept, 1: ContractReject, 2: ContractError, 3: ContractError, 127: ContractError} {
+		x := execChecker(t, fmt.Sprintf("echo '{}' > \"$7\"\nexit %d\n", code))
+		v := x.Check(req())
+		if v.Outcome != want {
+			t.Fatalf("exit %d: outcome %c want %c (%s)", code, v.Outcome, want, v.Reason)
+		}
+		if code <= 1 && !strings.Contains(v.Reason, "report sha256:") {
+			t.Fatalf("exit %d: no report hash in %q", code, v.Reason)
+		}
+	}
+}
+
+func TestExecCheckerPassesTheDocumentedArguments(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "argv.txt")
+	x := execChecker(t, fmt.Sprintf("echo \"$@\" > %s\nexit 0\n", out))
+	x.Build = func(ContractRequest) (string, func(), error) { return "/bin/cand", func() {}, nil }
+	if v := x.Check(req()); v.Outcome != ContractAccept {
+		t.Fatal(v)
+	}
+	b, _ := os.ReadFile(out)
+	if !strings.HasPrefix(string(b), "/bin/cand --anchor ANCHOR --public-cases CASES --json ") {
+		t.Fatalf("argv %q", b)
+	}
+}
+
+func TestExecCheckerRefusesChangedVerifierTimeoutQueryCapAndBuildFailure(t *testing.T) {
+	x := execChecker(t, "exit 0\n")
+	x.PinSHA256 = strings.Repeat("0", 64)
+	if v := x.Check(req()); v.Outcome != ContractError || v.Reason != "verifier-hash-mismatch" {
+		t.Fatalf("changed verifier accepted: %+v", v)
+	}
+	x = execChecker(t, "sleep 5\nexit 0\n")
+	x.Timeout = 200 * time.Millisecond
+	if v := x.Check(req()); v.Outcome != ContractError || v.Reason != "timeout" {
+		t.Fatalf("timeout: %+v", v)
+	}
+	x = execChecker(t, "exit 0\n")
+	x.MaxQueries = 2
+	for i := 0; i < 2; i++ {
+		if v := x.Check(req()); v.Outcome != ContractAccept {
+			t.Fatal(v)
+		}
+	}
+	if v := x.Check(req()); v.Outcome != ContractError || v.Reason != "query-cap" || x.Queries() != 2 {
+		t.Fatalf("query cap: %+v queries %d", v, x.Queries())
+	}
+	x = execChecker(t, "exit 0\n")
+	x.Build = func(ContractRequest) (string, func(), error) { return "", nil, fmt.Errorf("no build") }
+	if v := x.Check(req()); v.Outcome != ContractError {
+		t.Fatalf("build failure must fail closed: %+v", v)
+	}
+}
+
+func TestExecCheckerInsideTheLoop(t *testing.T) {
+	x := execChecker(t, "exit 1\n") // mock verifier rejects everything
+	l, cfg := runWithContract(t, x, P1)
+	ri, _ := l.Rule("good")
+	if ri.Tier != P0 || x.Queries() != 1 {
+		t.Fatalf("tier %v queries %d", ri.Tier, x.Queries())
+	}
+	if err := Replay(cfg, []Candidate{markRule("good", "famG")}, l.Log()); err != nil {
+		t.Fatal(err)
+	}
+}

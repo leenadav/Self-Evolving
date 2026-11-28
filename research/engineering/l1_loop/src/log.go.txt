@@ -1,0 +1,123 @@
+package l1
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+)
+
+// Errors returned by the loop.
+var (
+	ErrHalted      = errors.New("l1: loop halted")
+	ErrAuthChanged = errors.New("l1: authoritative output changed during shadow evaluation (K-L3)")
+	ErrVersionCap  = errors.New("l1: version cap reached")
+	ErrTooMany     = errors.New("l1: rule cap reached")
+	ErrDuplicate   = errors.New("l1: rule id already admitted")
+	ErrAfterData   = errors.New("l1: weights must be fixed before the first observation, once")
+	ErrBadWeights  = errors.New("l1: weights must be non-negative and sum to the pool size")
+	ErrNoWeight    = errors.New("l1: risk-weighted loop: rule has no weight")
+)
+
+// Event kinds.
+const (
+	EvAdmit    = "admit"
+	EvObs      = "obs" // a state-changing observation: Outcome is OutHit or OutNonHit
+	EvPromote  = "promote"
+	EvDemote   = "demote"
+	EvRetire   = "retire"
+	EvRollback = "rollback"
+	EvHalt     = "halt"
+	EvUnitEnd  = "unit_end" // all evidence of one unit is in; decisions are taken here
+	EvWeights  = "weights"  // D2: the fixed risk weights were set (hash in Reason)
+	EvContract = "contract" // an external contract-check verdict on a promotion (Outcome ContractAccept/Reject/Error); an input to Replay
+)
+
+// Observation outcomes that change evidence.
+const (
+	OutHit    byte = 'h'
+	OutNonHit byte = 'n'
+
+	ContractAccept byte = 'A'
+	ContractReject byte = 'R'
+	ContractError  byte = 'E'
+)
+
+// Event is one entry of the append-only decision log, chained by hash. The log carries every state-changing
+// observation, so the whole run can be replayed offline and every decision recomputed.
+type Event struct {
+	Seq      int64
+	Kind     string
+	Rule     string
+	RuleHash string
+	From, To Tier
+	LogE     float64 // e-value (log) behind a promotion or demotion
+	Units    int64   // units behind the decision
+	Hits     int64
+	Window   int64 // caller-supplied traffic window (sequence or time bucket) of the observation
+	UnitKey  uint64
+	Outcome  byte
+	Reason   string
+	Version  string  // rule-set version hash after the event (decisions only)
+	K, M     int     // promotions: e-BH rejection count k and family size m
+	Thresh   float64 // promotions: the e-BH threshold m/(alpha k) the e-value met
+	Label    string  // promotions: the fixed label, FDR set-level not per-rule
+	Weight   float64 // promotions: the D2 weight of the rule (1 when unweighted)
+	Prev     string
+	Hash     string
+}
+
+func (e *Event) seal() {
+	s := sha256.Sum256([]byte(fmt.Sprintf("%s|%d|%s|%s|%s|%d|%d|%.17g|%d|%d|%d|%d|%d|%s|%s|%d|%d|%.17g|%s|%.17g", e.Prev, e.Seq, e.Kind, e.Rule, e.RuleHash, e.From, e.To, e.LogE, e.Units, e.Hits, e.Window, e.UnitKey, e.Outcome, e.Reason, e.Version, e.K, e.M, e.Thresh, e.Label, e.Weight)))
+	e.Hash = hex.EncodeToString(s[:])
+}
+
+// VerifyLog recomputes the hash chain of a log.
+func VerifyLog(evs []Event) error {
+	prev := ""
+	for i := range evs {
+		e := evs[i]
+		h := e.Hash
+		e.seal()
+		if e.Seq != int64(i) || e.Prev != prev || e.Hash != h {
+			return fmt.Errorf("log chain broken at event %d", i)
+		}
+		prev = h
+	}
+	return nil
+}
+
+func errReplay(e *Event, why string) error {
+	return fmt.Errorf("replay: event %d (%s %s): %s", e.Seq, e.Kind, e.Rule, why)
+}
+
+// compareDecisions checks that the replayed log carries the same decisions (kind, rule, tiers, e-value, counts,
+// version hash) in the same order as the original.
+func compareDecisions(a, b []Event) error {
+	pick := func(evs []Event) []Event {
+		var o []Event
+		for _, e := range evs {
+			switch e.Kind {
+			case EvPromote, EvDemote, EvRetire, EvRollback, EvContract:
+				o = append(o, e)
+			}
+		}
+		return o
+	}
+	x, y := pick(a), pick(b)
+	if len(x) != len(y) {
+		return fmt.Errorf("replay: %d decisions logged, %d recomputed", len(x), len(y))
+	}
+	for i := range x {
+		if x[i].Kind != y[i].Kind || x[i].Outcome != y[i].Outcome || x[i].Rule != y[i].Rule || x[i].From != y[i].From || x[i].To != y[i].To || x[i].Units != y[i].Units || x[i].Hits != y[i].Hits || x[i].LogE != y[i].LogE || x[i].Version != y[i].Version || x[i].K != y[i].K || x[i].M != y[i].M || x[i].Thresh != y[i].Thresh || x[i].Label != y[i].Label || x[i].Weight != y[i].Weight {
+			return fmt.Errorf("replay: decision %d differs (%s %s)", i, x[i].Kind, x[i].Rule)
+		}
+	}
+	return nil
+}
+
+// FDRLabel is the fixed statement that must accompany every promotion and every tier readout: e-BH controls the
+// false discovery rate of the set of promoted rules, it is not a per-rule false-positive guarantee.
+func FDRLabel(alpha float64) string {
+	return fmt.Sprintf("FDR\u2264%.1f set-level, not per-rule", alpha)
+}

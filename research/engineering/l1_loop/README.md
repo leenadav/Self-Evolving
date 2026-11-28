@@ -1,0 +1,51 @@
+# L1 loop skeleton (Sonnet 3, Engineer)
+
+Implements the engineering part of `LOOP_L1_SPEC.md` (theorist, commit 1471426) in the isolated clone, additive only:
+clone commits `dc00f76`, `6ef5acc`, and the monitor-floor commit (see `git log` in the patch) on branch `l1-loop` (cut from `cgate-v2` @ cd59946), new package `go/internal/exp/l1`, no engine file touched.
+Sources are `src/*.txt` (copy, strip `.txt`), the format-patch is `l1_loop.patch.txt`, hashes are in `L1_FREEZE.sha256`.
+Built with `GOTOOLCHAIN=go1.27.4 GOPROXY=off GOFLAGS=-mod=vendor`.
+
+| Piece | Where | What it does |
+|---|---|---|
+| e-process | `eprocess.go` | LR e-process per rule and tier eps (P1 5e-2, P2 1e-2, P3 1e-3), alternative eps/10; exact `T0`; e-BH with family size m |
+| Shadow evaluator | `loop.go` `Observe`, `adapter.go` | candidates get a private window copy, panic/work/time caps; authoritative output and window are digested before and after: a change halts, rolls back, takes no evidence (K-L3) |
+| Promotion, demotion | `loop.go` | e-BH over rules in the tier, family size = rules that ever entered the tier; monitor (eps_d = 2 eps, alt 3 eps_d; CUSUM floor M = max(1,M)*LR, D-033 / spec 12.1: demote one tier at h1 = 1e3, to P0 at h2 = 1e5; the promotion e-process is never floored), re-entry (fresh E, permanent hit count, needs 2 t0 fresh units), retire after 2 demotions |
+| Versions, rollback | `registry.go` | immutable versions chained by hash, lock-free `Current`, rollback is a new version equal to the previous content with the rule at P0 |
+| Log, replay | `log.go`, `Replay` | hash-chained, every state-changing observation logged; `Replay` recomputes all decisions from the log and fails on tamper |
+| Limits | `Config` | MaxRules, MaxSeenPerRule, MaxLogEvents, MaxVersions, MaxMemory (estimate), WorkPerEval, MaxTotalWork, MaxEvalTime (injected clock) |
+
+Tests (`go test ./internal/exp/l1`, 18.9 s; `-race -short` 27 s, both ok): planted good rule promotes to P1 after ~45 units (M=1, spec) and P2;
+M=100 needs ~154 units to P1 (spec 154); planted bad rules (p = 3 eps, 6 eps, 20 eps, "fires on everything") never promote in 900 runs;
+false-promotion rate at p = eps exactly under peeking is within the 0.1 level (2000 runs x 3000 units); malicious candidates (mutator, panicker, hog)
+leave authoritative bytes and window unchanged; a side-channel leak halts and rolls back; demotion, retirement, re-entry; replay and tamper;
+atomic rollback under concurrent readers; each limit.
+
+Decisions I took where the spec is silent (the falsifier may change them): unlabelled silent units are not evidence; unlabelled fires are hits;
+units that do not reach a rule's offset are not units for it; hits beyond the dedup cap still count, non-hits do not; the e-BH family size is
+monotone (rules that ever entered the tier); a rule re-entering after demotion is a new e-BH pool member (m grows), but the 2^-k budget split of spec 12.2(a) is NOT implemented. Not done: the contract-check (track 3) is a hook (`ContractViolation`), not wired.
+Dev tests only; no S6 or held-out data was touched, no acceptance claim.
+
+## Revision v2 (falsifier review and D-033)
+- Promote events carry `K` (rejections), `M` (family size), `Thresh` = m/(alpha k) and `Label` = "FDR\u22640.1 set-level, not per-rule"; they are in the hash chain and in replay. `Loop.Readout(id)` and `RuleInfo.Label` carry the label for every tier above P0 (test `TestPromotionCarriesEBHFieldsAndLabel`).
+- `MonitorFloor` is on by default, h1 = 1e3, h2 = 1e5 (test `TestMonitorFloorOption`: alarm within 7 units of all-hit drift regardless of the clean history).
+- Tests: 20 s full, `-race -short` 26 s, both ok.
+
+## Revision v3 (D1, D2, order fix)
+- **Order fix.** Evidence of one unit is folded into every rule first; demotion and promotion decisions are then taken (`decideTouched`, logged as `unit_end`), so e-BH sees up-to-date e-values for the whole pool and the result no longer depends on the order rules are visited in. e-BH for promotion into tier k+1 now ranks all rules at tier k or above (the union already promoted counts, spec 12.2). Consequence: with M identical clean rules all promote together at E >= 10 (k = M); the "one promotion out of M needs E >= M/0.1" figure holds when the others stay in the family but do not reject (test `TestEBHFamilySizeTightensWithMoreRules` uses junk rules).
+- **D1** (`Config.MixtureMonitor`, default off): demotion monitor = mean of three floored components, reference null p <= eps, alternatives 2 eps, 4 eps, 8 eps; thresholds `MixH1 = 1e4` (one tier) and `MixH2 = 1e6` (to P0). Tests: a rule drifting to 3 eps is demoted within 3 x 170 units in >= 90 of 100 runs (K-L10 style); a clean rule (p = 3e-3) is not demoted in 20 runs of 20 000 units.
+- **D2** (`Config.RiskWeighted`, `SetWeights`, default off): weights fixed before the first observation, sum to the pool size, logged as a `weights` event with their hash; rank by e x w, threshold m/(alpha k). Test: a w = 0.5 rule needs more units than a w = 1.5 rule; equal weights equal the unweighted loop; weights after data, or not summing to the pool, are refused; K-L11 style test: false promotion of boundary nulls stays within the budget. Promotion events carry the weight.
+- Tests: full 56 s, `-race -short` 87 s, both ok.
+
+## Revision v4 (F-API, PORT_DIFF section 3, falsifier PR #28)
+- **`Applier`** (optional interface): `Applies(Unit) (key string, ok bool)`. `Observe` calls it after the hash check; `ok = false` means the unit is not an observation for that rule (stratum, reach); `key` is that rule's own dedup/collapse key, logged as the observation's `UnitKey`, so `Replay` is unchanged. A candidate that is not an `Applier` behaves as before (key = unit ID, `Reach()` length test), so existing candidates and logs are unaffected.
+- **`Unit.Windows [][]byte`** (optional; `Window` stays the longest message): each message is evaluated on a private copy and the unit is a hit when any window fires. Non-Applier rules skip windows shorter than `Reach()`, and a unit with no message reaching the rule is not a unit for it. The authoritative-digest guard (K-L3) covers `Window` and every element of `Windows`. A busted evaluation's work is not charged to the loop total (unchanged from v3).
+- Tests added: `TestApplierEligibilityAndCollapseKey`, `TestWindowsAnyFiringWindowIsAHit`, `TestWindowsDigestGuardCoversAllWindows`. Full package `ok` in 61 s; vet and gofmt clean. Not done: the six-stream Go-side copy of the falsifier's diff test (needs their generator; the streams are theirs).
+- Clone commit e8c89b4 (local only). Sources and patch re-frozen in `L1_FREEZE.sha256`.
+
+## Revision v5 (contract-check hook, falsifier verifier of PR #33)
+- `Config.Contract` (`ContractChecker`, nil = off) and `Config.ContractFromTier` (default P1: every promotion). Before a promotion commits, the checker gets a `ContractRequest` (rule, from/to, parent version, the proposed full rule set with hashes) and answers accept, reject or error. **Reject**: the promotion is refused, the rule gets no further evidence (disabled), the rule set is unchanged, the loop continues. **Error, unknown outcome or panic**: fail closed, the loop halts (`contract-error`). Every verdict is an `contract` event in the hash chain.
+- `Replay` never calls the checker: it re-applies the logged verdicts, so a log is replayable with any `cfg.Contract` (tested), and a log with verdicts removed fails to replay.
+- `ExecChecker` runs the verifier as a black box only: `<interpreter> <script> <candidate-binary> --anchor A --public-cases C --json REPORT`, exit 0 accept, 1 reject, anything else error. It does not import or modify the verifier; the script must hash to the pinned sha256 (the freeze `461a7f7b...9584`) or the check is an error; the candidate binary comes from a caller-supplied `Build` (turning the proposed set into an engine binary is outside this package). Leakage control: only the sha256 of the verifier's report enters the loop log, and `MaxQueries` caps the number of runs (each leaks bits of the hidden companion).
+- Tests (mock verifier only; the real verifier and its private data are never touched): accept, reject, error/panic/unknown outcome fail closed, not consulted below `ContractFromTier` or when nil, replay never calls the checker, exit-code mapping, documented argv, changed-verifier refusal, timeout, query cap, build failure, ExecChecker inside the loop. Full package `ok` (67 s), `-race -short` ok, vet and gofmt clean.
+- Design choice for the falsifier to check: a reject disables the rule instead of halting the whole loop (the failure is attributable to one rule), an error halts. Not done: the build step that makes a candidate binary from a rule set.
+- Clone commit (local only). Sources, tests and patch re-frozen in `L1_FREEZE.sha256`.

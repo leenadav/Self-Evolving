@@ -1,0 +1,32 @@
+package l1
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp"
+)
+
+func TestEvaluatorAdapter(t *testing.T) {
+	ev := func(w []byte, _ bool, _ exp.Auth, _ *exp.Meter) exp.ExpVerdict {
+		if len(w) >= 3 && string(w[:3]) == "GET" {
+			return exp.ExpVerdict{Kind: exp.Match, Protocol: "HTTP", DecisionOffset: 2, WorkUnits: 3}
+		}
+		return exp.ExpVerdict{Kind: exp.NoMatch, DecisionOffset: -1}
+	}
+	r := &EvaluatorRule{RuleID: "http-get", Proto: "HTTP", Version: "v1", NeedBytes: 3, Ev: ev, Meter: exp.NewMeter(64, 1<<20, 1<<20)}
+	l := NewLoop(DefaultConfig())
+	if err := l.Admit(r); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 60; i++ {
+		if err := l.Observe(Unit{ID: fmt.Sprint("n", i), Family: "SMTP", Window: []byte("EHLO x")}, []byte("auth"), 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = l.Observe(Unit{ID: "own", Family: "HTTP", Window: []byte("GET /")}, []byte("auth"), 0)
+	ri, _ := l.Rule("http-get")
+	if ri.Tier != P1 || ri.TP != 1 || ri.Hits != 0 {
+		t.Fatalf("%+v", ri)
+	}
+}

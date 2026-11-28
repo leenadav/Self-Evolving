@@ -1,0 +1,925 @@
+package l1
+
+import (
+	"bytes"
+	"fmt"
+	"math"
+	"math/rand"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// fnRule is a test candidate with a programmable decision.
+type fnRule struct {
+	id, fam, hash string
+	reach         int
+	fn            func(w []byte) (bool, int64)
+}
+
+func (r *fnRule) ID() string     { return r.id }
+func (r *fnRule) Hash() string   { return r.hash }
+func (r *fnRule) Family() string { return r.fam }
+func (r *fnRule) Reach() int     { return r.reach }
+func (r *fnRule) Eval(w []byte) (bool, int64) {
+	return r.fn(w)
+}
+
+// fires on windows whose first byte is 0xFF (the stream generator marks "this unit is a hit for the rule" so
+// the planted false-positive probability is exactly the marked rate).
+func markRule(id, fam string) *fnRule {
+	return &fnRule{id: id, fam: fam, hash: "h-" + id, reach: 1, fn: func(w []byte) (bool, int64) { return w[0] == 0xFF, 1 }}
+}
+
+func feed(t *testing.T, l *Loop, n int, p float64, rng *rand.Rand, prefix string) {
+	t.Helper()
+	auth := []byte("auth-output")
+	for i := 0; i < n; i++ {
+		b := byte(0)
+		if rng.Float64() < p {
+			b = 0xFF
+		}
+		u := Unit{ID: fmt.Sprintf("%s-%d", prefix, i), Family: "other", Window: []byte{b, 1, 2, 3}}
+		if err := l.Observe(u, auth, int64(i)); err != nil {
+			t.Fatalf("observe %d: %v", i, err)
+		}
+	}
+}
+
+func TestEProcessFactorsAndT0(t *testing.T) {
+	e := NewEProc(0.01)
+	e.Update(true)
+	if math.Abs(e.E()-0.1) > 1e-12 {
+		t.Fatalf("one hit must multiply E by 0.1, got %v", e.E())
+	}
+	e = NewEProc(0.01)
+	n := T0(0.01, 0.001)
+	for i := int64(0); i < n-1; i++ {
+		e.Update(false)
+	}
+	if e.E() >= 1000 {
+		t.Fatalf("E reached 1/delta one unit early")
+	}
+	e.Update(false)
+	if e.E() < 1000 {
+		t.Fatalf("E=%v below 1/delta after T0=%d units", e.E(), n)
+	}
+	// spec first-order figure ln(1/delta)/(0.9 eps) = 767.5
+	if n < 760 || n > 775 {
+		t.Fatalf("T0 %d far from spec 767", n)
+	}
+	if T0(0.05, 0.1/100) < 150 || T0(0.05, 0.1/100) > 158 {
+		t.Fatalf("P1 M=100 T0 %d, spec says 154", T0(0.05, 0.1/100))
+	}
+}
+
+func TestEBH(t *testing.T) {
+	got := EBH([]float64{100, 5, 1}, 3, 0.1)
+	if len(got) != 1 || got[0] != 0 {
+		t.Fatalf("got %v, want [0]", got)
+	}
+	got = EBH([]float64{1000, 400, 1}, 3, 0.1) // thresholds 30, 15: both pass
+	if len(got) != 2 {
+		t.Fatalf("got %v, want two rejections", got)
+	}
+	if len(EBH([]float64{29}, 3, 0.1)) != 0 || len(EBH([]float64{30}, 3, 0.1)) != 1 {
+		t.Fatal("single-rule threshold must be m/alpha")
+	}
+	if len(EBH([]float64{1e9, 1e9}, 1000, 0.1)) != 2 || len(EBH([]float64{9e3}, 1000, 0.1)) != 0 {
+		t.Fatal("larger family must be stricter")
+	}
+}
+
+func TestPlantedGoodRulePromotes(t *testing.T) {
+	cfg := DefaultConfig()
+	l := NewLoop(cfg)
+	if err := l.Admit(markRule("good", "famG")); err != nil {
+		t.Fatal(err)
+	}
+	feed(t, l, 1500, 0, rand.New(rand.NewSource(1)), "g")
+	ri, _ := l.Rule("good")
+	if ri.Tier != P2 {
+		t.Fatalf("a rule with p=0 over 3000 units should reach P2 within 1500 units (P3 needs about 2560), got %v", ri.Tier)
+	}
+	var promos []Event
+	for _, e := range l.Log() {
+		if e.Kind == EvPromote {
+			promos = append(promos, e)
+		}
+	}
+	if len(promos) != 2 || promos[0].To != P1 || promos[1].To != P2 {
+		t.Fatalf("promotions %+v", promos)
+	}
+	// M = 1 at alpha 0.1: needs E >= 10, i.e. ln(10)/0.0517 ~ 45 units at eps 0.05
+	if promos[0].Units < 40 || promos[0].Units > 50 {
+		t.Fatalf("P1 after %d units, expected about 45", promos[0].Units)
+	}
+	if err := l.Registry().VerifyChain(); err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifyLog(l.Log()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPlantedBadRuleNeverPromotes(t *testing.T) {
+	// true FP probability 3x eps and 20x eps and "fires on everything" (a common-framing rule): 300 seeds each
+	for _, p := range []float64{0.15, 0.3, 1.0} {
+		for seed := int64(0); seed < 300; seed++ {
+			l := NewLoop(DefaultConfig())
+			_ = l.Admit(markRule("bad", "famB"))
+			rng := rand.New(rand.NewSource(seed))
+			auth := []byte("x")
+			for i := 0; i < 400; i++ {
+				b := byte(0)
+				if rng.Float64() < p {
+					b = 0xFF
+				}
+				if err := l.Observe(Unit{ID: fmt.Sprintf("u%d", i), Family: "other", Window: []byte{b}}, auth, 0); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if ri, _ := l.Rule("bad"); ri.Tier != P0 {
+				t.Fatalf("p=%v seed=%d promoted to %v", p, seed, ri.Tier)
+			}
+		}
+	}
+}
+
+// Validity under peeking: p = eps exactly (the boundary of H0) must promote to P1 in at most delta of the runs.
+func TestFalsePromotionRateAtBoundary(t *testing.T) {
+	runs, units := 2000, 3000
+	if testing.Short() {
+		runs = 200
+	}
+	cfg := DefaultConfig()
+	false1 := 0
+	for seed := int64(0); seed < int64(runs); seed++ {
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("b", "f"))
+		rng := rand.New(rand.NewSource(seed))
+		for i := 0; i < units && l.TierOf("b") == P0; i++ {
+			b := byte(0)
+			if rng.Float64() < cfg.Eps[P1] {
+				b = 0xFF
+			}
+			_ = l.Observe(Unit{ID: fmt.Sprintf("u%d", i), Family: "o", Window: []byte{b}}, nil, 0)
+		}
+		if l.TierOf("b") != P0 {
+			false1++
+		}
+	}
+	// single rule, alpha 0.1: Ville bound is 0.1; allow sampling slack
+	if rate := float64(false1) / float64(runs); rate > 0.1+3*math.Sqrt(0.1*0.9/float64(runs)) {
+		t.Fatalf("false promotion rate %.4f exceeds the 0.1 level", rate)
+	}
+}
+
+func TestShadowNeverAltersAuthoritativeOutput(t *testing.T) {
+	auth := []byte("verdict=HTTP")
+	authCopy := append([]byte(nil), auth...)
+	win := []byte("GET / HTTP/1.1\r\n")
+	winCopy := append([]byte(nil), win...)
+	l := NewLoop(DefaultConfig())
+	evil := []*fnRule{
+		{id: "mutator", fam: "a", hash: "1", reach: 1, fn: func(w []byte) (bool, int64) { w[0] = 'X'; return true, 1 }},
+		{id: "panicker", fam: "b", hash: "2", reach: 1, fn: func([]byte) (bool, int64) { panic("boom") }},
+		{id: "hog", fam: "c", hash: "3", reach: 1, fn: func([]byte) (bool, int64) { return false, 1 << 40 }},
+	}
+	for _, r := range evil {
+		if err := l.Admit(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 20; i++ {
+		if err := l.Observe(Unit{ID: fmt.Sprint(i), Family: "z", Window: win}, auth, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !bytes.Equal(auth, authCopy) || !bytes.Equal(win, winCopy) {
+		t.Fatal("authoritative output or unit window was modified")
+	}
+	for _, id := range []string{"panicker", "hog"} {
+		ri, _ := l.Rule(id)
+		if !ri.Disabled || ri.Tier != P0 {
+			t.Fatalf("%s should be disabled at P0: %+v", id, ri)
+		}
+	}
+	if ri, _ := l.Rule("mutator"); ri.Disabled {
+		t.Fatal("mutating its private copy is harmless and must not disable the rule")
+	}
+	if h, _ := l.Halted(); h {
+		t.Fatal("loop must not halt for contained rule failures")
+	}
+}
+
+func TestAuthoritativeChangeHaltsAndRollsBack(t *testing.T) {
+	auth := []byte("verdict=HTTP")
+	l := NewLoop(DefaultConfig())
+	leak := &fnRule{id: "leak", fam: "a", hash: "1", reach: 1, fn: func([]byte) (bool, int64) { auth[0] = 'X'; return false, 1 }} // a rule with a side channel
+	_ = l.Admit(leak)
+	before := l.Registry().Current().Hash
+	err := l.Observe(Unit{ID: "u", Family: "z", Window: []byte{1}}, auth, 0)
+	if err != ErrAuthChanged {
+		t.Fatalf("got %v, want ErrAuthChanged", err)
+	}
+	if h, why := l.Halted(); !h || why != "authoritative-output-changed" {
+		t.Fatalf("halted=%v why=%q", h, why)
+	}
+	if err := l.Observe(Unit{ID: "v", Family: "z", Window: []byte{1}}, auth, 0); err != ErrHalted {
+		t.Fatal("a halted loop must refuse further work")
+	}
+	if ri, _ := l.Rule("leak"); ri.Units != 0 {
+		t.Fatal("no evidence may be taken from the tainted unit")
+	}
+	if l.Registry().Current().Hash == before {
+		t.Fatal("rollback must publish a version")
+	}
+	if err := l.Registry().VerifyChain(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOwnFamilyReachDuplicatesUnlabelled(t *testing.T) {
+	l := NewLoop(DefaultConfig())
+	_ = l.Admit(&fnRule{id: "r", fam: "F", hash: "h", reach: 4, fn: func(w []byte) (bool, int64) { return w[0] == 0xFF, 1 }})
+	obs := func(id, fam string, win []byte) { _ = l.Observe(Unit{ID: id, Family: fam, Window: win}, nil, 0) }
+	obs("own", "F", []byte{0xFF, 0, 0, 0})     // own family: TP, not a hit
+	obs("short", "x", []byte{0xFF})            // does not reach: not a unit
+	obs("neg", "x", []byte{0, 0, 0, 0})        // non-hit
+	obs("neg", "x", []byte{0xFF, 0, 0, 0})     // same unit id again: ignored
+	obs("unl-silent", "", []byte{0, 0, 0, 0})  // unlabelled silent: no evidence
+	obs("unl-fire", "", []byte{0xFF, 0, 0, 0}) // unlabelled fire: counts as a hit
+	ri, _ := l.Rule("r")
+	if ri.Units != 2 || ri.Hits != 1 || ri.TP != 1 {
+		t.Fatalf("%+v", ri)
+	}
+}
+
+func TestDemotionRetirementAndReentry(t *testing.T) {
+	cfg := DefaultConfig()
+	l := NewLoop(cfg)
+	_ = l.Admit(markRule("r", "f"))
+	n := 0
+	obs := func(hit bool) {
+		b := byte(0)
+		if hit {
+			b = 0xFF
+		}
+		n++
+		_ = l.Observe(Unit{ID: fmt.Sprint("u", n), Family: "o", Window: []byte{b}}, nil, int64(n))
+	}
+	for l.TierOf("r") == P0 && n < 500 {
+		obs(false)
+	}
+	if l.TierOf("r") != P1 {
+		t.Fatal("setup: no promotion")
+	}
+	// drift: hit rate 50% against epsD = 0.1: monitor must demote
+	for l.TierOf("r") == P1 && n < 2000 {
+		obs(n%2 == 0)
+	}
+	ri, _ := l.Rule("r")
+	if ri.Tier != P0 || ri.Demotions != 1 || ri.Retired {
+		t.Fatalf("after first drift %+v", ri)
+	}
+	if ri.Perm == 0 {
+		t.Fatal("old hits must stay as a permanent count")
+	}
+	t0 := T0(cfg.Eps[P1], cfg.Alpha/2) // the re-entering rule is a new pool member: m = 2
+	// re-entry: even all-clean evidence cannot promote before 2*t0 fresh units
+	for i := 0; i < int(2*t0)-5; i++ {
+		obs(false)
+	}
+	if l.TierOf("r") != P0 {
+		t.Fatalf("re-promoted before 2*t0 = %d fresh units", 2*t0)
+	}
+	for i := 0; i < 20 && l.TierOf("r") == P0; i++ {
+		obs(false)
+	}
+
+	if l.TierOf("r") != P1 {
+		t.Fatal("must re-promote after the re-entry window")
+	}
+	// second demotion retires
+	for l.TierOf("r") == P1 && n < 8000 {
+		obs(n%2 == 0)
+	}
+	ri, _ = l.Rule("r")
+	if !ri.Retired || ri.Tier != P0 {
+		t.Fatalf("demoted twice must retire: %+v", ri)
+	}
+	u0 := ri.Units
+	obs(false)
+	if ri2, _ := l.Rule("r"); ri2.Units != u0 {
+		t.Fatal("a retired rule gets no more evidence")
+	}
+	if err := l.Registry().VerifyChain(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReplayRecomputesEveryDecision(t *testing.T) {
+	cfg := DefaultConfig()
+	mk := func() []*fnRule { return []*fnRule{markRule("a", "fa"), markRule("b", "fb"), markRule("c", "fc")} }
+	rules := mk()
+	l := NewLoop(cfg)
+	for _, r := range rules {
+		_ = l.Admit(r)
+	}
+	rng := rand.New(rand.NewSource(7))
+	for i := 0; i < 4000; i++ {
+		// a is clean, b drifts to 40% hits after unit 1500, c is clean for a while then fires
+		w := []byte{0}
+		if i > 1500 && rng.Float64() < 0.4 {
+			w[0] = 0xFF
+		}
+		_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "x", Window: w}, nil, int64(i))
+	}
+	decisions := 0
+	for _, e := range l.Log() {
+		if e.Kind == EvPromote || e.Kind == EvDemote {
+			decisions++
+		}
+	}
+	if decisions < 3 {
+		t.Fatalf("scenario too tame: %d decisions", decisions)
+	}
+	cands := []Candidate{rules[0], rules[1], rules[2]}
+	if err := Replay(cfg, cands, l.Log()); err != nil {
+		t.Fatal(err)
+	}
+	// tampering is detected
+	bad := l.Log()
+	bad[len(bad)/2].Outcome = OutHit
+	if Replay(cfg, cands, bad) == nil {
+		t.Fatal("tampered log must not replay")
+	}
+}
+
+func TestRegistryRollbackAtomicUnderReaders(t *testing.T) {
+	reg := NewRegistry(0)
+	var wg sync.WaitGroup
+	var stop atomic.Bool
+	var bad atomic.Int32
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for !stop.Load() {
+				v := reg.Current()
+				// every published version is internally consistent: its hash matches its content
+				if v.Hash != versionHash(v.Parent, v.Tiers, v.Hashes, v.Cause) {
+					bad.Add(1)
+				}
+			}
+		}()
+	}
+	for i := 0; i < 300; i++ {
+		id := fmt.Sprint("r", i%5)
+		_, _ = reg.Commit("p", func(t map[string]Tier, h map[string]string) { t[id], h[id] = P1, "h" })
+		if i%3 == 0 {
+			_, _ = reg.Rollback("x", id)
+		}
+	}
+	stop.Store(true)
+	wg.Wait()
+	if bad.Load() != 0 {
+		t.Fatal("a reader saw an inconsistent version")
+	}
+	if err := reg.VerifyChain(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLimits(t *testing.T) {
+	t.Run("max rules", func(t *testing.T) {
+		cfg := DefaultConfig()
+		cfg.MaxRules = 2
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("a", "f"))
+		_ = l.Admit(markRule("b", "f"))
+		if err := l.Admit(markRule("c", "f")); err != ErrTooMany {
+			t.Fatalf("got %v", err)
+		}
+		if err := l.Admit(markRule("a", "f")); err != ErrDuplicate {
+			t.Fatalf("got %v", err)
+		}
+	})
+	t.Run("seen cap: non-hits ignored, hits still counted", func(t *testing.T) {
+		cfg := DefaultConfig()
+		cfg.MaxSeenPerRule = 10
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("r", "f"))
+		for i := 0; i < 50; i++ {
+			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{0}}, nil, 0)
+		}
+		ri, _ := l.Rule("r")
+		if ri.Units != 10 || !ri.SeenFull {
+			t.Fatalf("%+v", ri)
+		}
+		_ = l.Observe(Unit{ID: "hit", Family: "o", Window: []byte{0xFF}}, nil, 0)
+		if ri, _ = l.Rule("r"); ri.Hits != 1 {
+			t.Fatal("a hit beyond the cap must still count")
+		}
+	})
+	t.Run("log full halts", func(t *testing.T) {
+		cfg := DefaultConfig()
+		cfg.MaxLogEvents = 20
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("r", "f"))
+		for i := 0; i < 100; i++ {
+			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{0}}, nil, 0)
+		}
+		if h, why := l.Halted(); !h || why != "log-full" {
+			t.Fatalf("%v %q", h, why)
+		}
+		if len(l.Log()) > cfg.MaxLogEvents+1 {
+			t.Fatalf("log grew to %d", len(l.Log()))
+		}
+		if err := VerifyLog(l.Log()); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("memory limit halts", func(t *testing.T) {
+		cfg := DefaultConfig()
+		cfg.MaxMemory = 20_000
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("r", "f"))
+		for i := 0; i < 1000; i++ {
+			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{0}}, nil, 0)
+		}
+		if h, why := l.Halted(); !h || why != "memory" {
+			t.Fatalf("%v %q", h, why)
+		}
+	})
+	t.Run("total work halts", func(t *testing.T) {
+		cfg := DefaultConfig()
+		cfg.MaxTotalWork = 5
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("r", "f"))
+		for i := 0; i < 10; i++ {
+			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{0}}, nil, 0)
+		}
+		if h, why := l.Halted(); !h || why != "budget-total-work" {
+			t.Fatalf("%v %q", h, why)
+		}
+	})
+	t.Run("time cap with an injected clock", func(t *testing.T) {
+		cfg := DefaultConfig()
+		var now time.Time
+		cfg.Now = func() time.Time { return now }
+		cfg.MaxEvalTime = time.Millisecond
+		l := NewLoop(cfg)
+		slow := &fnRule{id: "slow", fam: "f", hash: "h", reach: 1, fn: func([]byte) (bool, int64) { now = now.Add(time.Second); return false, 1 }}
+		_ = l.Admit(slow)
+		_ = l.Observe(Unit{ID: "u", Family: "o", Window: []byte{0}}, nil, 0)
+		if ri, _ := l.Rule("slow"); !ri.Disabled || ri.Tier != P0 {
+			t.Fatalf("%+v", ri)
+		}
+	})
+	t.Run("version cap", func(t *testing.T) {
+		cfg := DefaultConfig()
+		cfg.MaxVersions = 3
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("a", "f"))
+		_ = l.Admit(markRule("b", "f"))
+		if err := l.Admit(markRule("c", "f")); err == nil {
+			t.Fatal("expected version cap")
+		}
+		if h, _ := l.Halted(); !h {
+			t.Fatal("must halt")
+		}
+	})
+	t.Run("hash mismatch rolls back", func(t *testing.T) {
+		l := NewLoop(DefaultConfig())
+		r := markRule("r", "f")
+		_ = l.Admit(r)
+		r.hash = "changed"
+		_ = l.Observe(Unit{ID: "u", Family: "o", Window: []byte{0}}, nil, 0)
+		if ri, _ := l.Rule("r"); !ri.Disabled || ri.Tier != P0 {
+			t.Fatalf("%+v", ri)
+		}
+		var found bool
+		for _, e := range l.Log() {
+			found = found || (e.Kind == EvRollback && e.Reason == "hash-mismatch")
+		}
+		if !found {
+			t.Fatal("rollback not logged")
+		}
+	})
+}
+
+func TestEBHFamilySizeTightensWithMoreRules(t *testing.T) {
+	// the same clean evidence promotes a lone rule long before a rule that shares a family of 100
+	units := func(m int) int {
+		cfg := DefaultConfig()
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("r0", "f"))
+		for i := 1; i < m; i++ { // the other rules fire on every unit: they never reject, but they count in the family size
+			_ = l.Admit(&fnRule{id: fmt.Sprint("r", i), fam: "g", hash: "h", reach: 1, fn: func([]byte) (bool, int64) { return true, 1 }})
+		}
+		for i := 0; i < 5000; i++ {
+			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{0}}, nil, 0)
+			if l.TierOf("r0") != P0 {
+				return i + 1
+			}
+		}
+		return -1
+	}
+	one, hundred := units(1), units(100)
+	if one < 40 || one > 50 || hundred < 150 || hundred > 165 {
+		t.Fatalf("units to P1: M=1 %d (spec ~45), M=100 %d (spec 154)", one, hundred)
+	}
+}
+
+func TestPromotionCarriesEBHFieldsAndLabel(t *testing.T) {
+	cfg := DefaultConfig()
+	l := NewLoop(cfg)
+	for i := 0; i < 5; i++ {
+		_ = l.Admit(markRule(fmt.Sprint("r", i), "f"))
+	}
+	for i := 0; i < 400; i++ {
+		_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{0}}, nil, 0)
+	}
+	n := 0
+	for _, e := range l.Log() {
+		if e.Kind != EvPromote {
+			continue
+		}
+		n++
+		if e.K < 1 || e.M < 5 || e.Label != "FDR≤0.1 set-level, not per-rule" {
+			t.Fatalf("promotion without k, m or label: %+v", e)
+		}
+		if want := float64(e.M) / (cfg.Alpha * float64(e.K)); e.Thresh != want {
+			t.Fatalf("threshold %v want %v", e.Thresh, want)
+		}
+		if math.Exp(e.LogE) < e.Thresh {
+			t.Fatalf("promoted below its threshold: E=%v thr=%v", math.Exp(e.LogE), e.Thresh)
+		}
+	}
+	if n == 0 {
+		t.Fatal("no promotion happened")
+	}
+	if got := l.Readout("r0"); l.TierOf("r0") >= P1 && got != l.TierOf("r0").String()+" (FDR≤0.1 set-level, not per-rule)" {
+		t.Fatalf("readout %q lacks the label", got)
+	}
+	for i := 0; i < 5; i++ {
+		id := fmt.Sprint("r", i)
+		if l.TierOf(id) != P0 && !strings.Contains(l.Readout(id), "set-level, not per-rule") {
+			t.Fatalf("readout of %s lacks the label: %q", id, l.Readout(id))
+		}
+		if ri, _ := l.Rule(id); ri.Label == "" {
+			t.Fatal("RuleInfo lacks the label")
+		}
+	}
+	if l.Readout("none") != "unknown" {
+		t.Fatal("unknown rule readout")
+	}
+	if err := VerifyLog(l.Log()); err != nil {
+		t.Fatal(err)
+	}
+	// k, m, threshold and label are part of the hash chain and of replay
+	bad := l.Log()
+	for i := range bad {
+		if bad[i].Kind == EvPromote {
+			bad[i].M++
+			break
+		}
+	}
+	if VerifyLog(bad) == nil {
+		t.Fatal("changing m must break the chain")
+	}
+}
+
+func TestMonitorFloorOption(t *testing.T) {
+	// with the floor on, evidence banked while clean cannot hide a later drift: demotion comes sooner
+	run := func(floor bool) int {
+		cfg := DefaultConfig()
+		cfg.MonitorFloor = floor
+		cfg.MonitorDemote, cfg.MonitorToP0 = 1e3, 1e5
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("r", "f"))
+		n := 0
+		for l.TierOf("r") == P0 && n < 500 {
+			n++
+			_ = l.Observe(Unit{ID: fmt.Sprint("a", n), Family: "o", Window: []byte{0}}, nil, 0)
+		}
+		for i := 0; i < 400; i++ { // a long clean stretch at P1 banks negative evidence for the monitor
+			n++
+			_ = l.Observe(Unit{ID: fmt.Sprint("b", n), Family: "o", Window: []byte{0}}, nil, 0)
+			if l.TierOf("r") != P1 && l.TierOf("r") != P2 {
+				break
+			}
+		}
+		start, tier0 := n, l.TierOf("r")
+		for l.TierOf("r") == tier0 && n-start < 300 {
+			n++
+			_ = l.Observe(Unit{ID: fmt.Sprint("c", n), Family: "o", Window: []byte{0xFF}}, nil, 0)
+		}
+		return n - start
+	}
+	off, on := run(false), run(true)
+	if on >= off {
+		t.Fatalf("floor must detect drift sooner: off=%d on=%d", off, on)
+	}
+	c := DefaultConfig()
+	if !c.MonitorFloor || c.MonitorDemote != 1e3 || c.MonitorToP0 != 1e5 {
+		t.Fatalf("defaults must be the D-033 ruling (floor on, h1=1e3, h2=1e5): %+v", c)
+	}
+	// delay after drift is about ln(h1)/0.154 = 45 units at eps 0.05 and p = 0.3 for hit-or-not mixtures; here every unit hits (factor 3)
+	if on > 12 {
+		t.Fatalf("with every unit a hit the floored monitor must alarm within ln(1e3)/ln(3) = 7 units, got %d", on)
+	}
+}
+
+// ---- D1: mixture demotion monitor (default off) ----
+func promoteClean(l *Loop, id string, n *int) {
+	for l.TierOf(id) == P0 && *n < 1000 {
+		*n++
+		_ = l.Observe(Unit{ID: fmt.Sprint("c", *n), Family: "o", Window: []byte{0}}, nil, 0)
+	}
+}
+
+func TestD1DefaultOffAndDetectsBandDrift(t *testing.T) {
+	if DefaultConfig().MixtureMonitor || DefaultConfig().RiskWeighted {
+		t.Fatal("D1 and D2 must default off")
+	}
+	// planted drift to p = 3 eps (0.15) after promotion to P1: the mixture must demote within 3x the spec delay (170) in >= 90% of runs
+	run := func(p float64, seed int64) int {
+		cfg := DefaultConfig()
+		cfg.MixtureMonitor = true
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("r", "f"))
+		n := 0
+		promoteClean(l, "r", &n)
+		if l.TierOf("r") != P1 {
+			t.Fatal("setup")
+		}
+		rng := rand.New(rand.NewSource(seed))
+		for k := 1; k <= 6000; k++ {
+			b := byte(0)
+			if rng.Float64() < p {
+				b = 0xFF
+			}
+			n++
+			_ = l.Observe(Unit{ID: fmt.Sprint("d", n), Family: "o", Window: []byte{b}}, nil, 0)
+			if l.TierOf("r") == P0 || l.TierOf("r") != P1 {
+				return k
+			}
+		}
+		return -1
+	}
+	ok := 0
+	for s := int64(0); s < 100; s++ {
+		if d := run(0.15, s); d > 0 && d <= 3*170 {
+			ok++
+		}
+	}
+	if ok < 90 {
+		t.Fatalf("only %d of 100 drifted rules at 3 eps demoted within 510 units", ok)
+	}
+	// the plain floored monitor (h=1e3, eps_d = 2 eps) is blind at 3 eps: it must be slower or miss (this is why D1 exists)
+	cfg := DefaultConfig()
+	l := NewLoop(cfg)
+	_ = l.Admit(markRule("r", "f"))
+	n := 0
+	promoteClean(l, "r", &n)
+	rng := rand.New(rand.NewSource(1))
+	plain := -1
+	for k := 1; k <= 6000 && plain < 0; k++ {
+		b := byte(0)
+		if rng.Float64() < 0.15 {
+			b = 0xFF
+		}
+		n++
+		_ = l.Observe(Unit{ID: fmt.Sprint("e", n), Family: "o", Window: []byte{b}}, nil, 0)
+		if l.TierOf("r") != P1 {
+			plain = k
+		}
+	}
+	t.Logf("p=3eps: mixture demoted in %d units (seed 0), plain floored monitor in %d", run(0.15, 0), plain)
+}
+
+func TestD1NoFalseDemotionForCleanRule(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.MixtureMonitor = true
+	for seed := int64(0); seed < 20; seed++ {
+		l := NewLoop(cfg)
+		_ = l.Admit(markRule("r", "f"))
+		rng := rand.New(rand.NewSource(seed))
+		for i := 0; i < 20000; i++ { // a typical clean rule: p = 3e-3 against eps = 5e-2
+			b := byte(0)
+			if rng.Float64() < 3e-3 {
+				b = 0xFF
+			}
+			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{b}}, nil, 0)
+		}
+		if ri, _ := l.Rule("r"); ri.Demotions != 0 || ri.Tier == P0 {
+			t.Fatalf("clean rule demoted: seed %d %+v", seed, ri)
+		}
+	}
+}
+
+// ---- D2: risk-weighted e-BH (default off) ----
+func TestD2WeightsRules(t *testing.T) {
+	unitsToP1 := func(w map[string]float64, id string) int {
+		cfg := DefaultConfig()
+		cfg.RiskWeighted, cfg.Weights = true, w
+		l := NewLoop(cfg)
+		if err := l.SetWeights(w); err != nil {
+			t.Fatal(err)
+		}
+		for i := range w {
+			if err := l.Admit(markRule(i, "f")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for n := 1; n <= 3000; n++ {
+			_ = l.Observe(Unit{ID: fmt.Sprint(n), Family: "o", Window: []byte{0}}, nil, 0)
+			if l.TierOf(id) != P0 {
+				return n
+			}
+		}
+		return -1
+	}
+	w := map[string]float64{"hot": 0.5, "safe": 1.5}
+	hot, safe := unitsToP1(w, "hot"), unitsToP1(w, "safe")
+	if !(safe < hot) || safe < 0 {
+		t.Fatalf("units to P1: safe %d hot %d; a hit-prone rule must need more", safe, hot)
+	}
+	// equal weights reproduce the unweighted loop
+	plain := NewLoop(DefaultConfig())
+	for _, id := range []string{"a", "b"} {
+		_ = plain.Admit(markRule(id, "f"))
+	}
+	var plainN int
+	for n := 1; n <= 3000 && plainN == 0; n++ {
+		_ = plain.Observe(Unit{ID: fmt.Sprint(n), Family: "o", Window: []byte{0}}, nil, 0)
+		if plain.TierOf("a") != P0 {
+			plainN = n
+		}
+	}
+	if eq := unitsToP1(map[string]float64{"a": 1, "b": 1}, "a"); eq != plainN {
+		t.Fatalf("w = 1 for all must equal the unweighted loop: %d vs %d", eq, plainN)
+	}
+}
+
+func TestD2FixedBeforeDataAndHashed(t *testing.T) {
+	cfg := DefaultConfig()
+	w := map[string]float64{"a": 0.5, "b": 1.5}
+	cfg.RiskWeighted, cfg.Weights = true, w
+	l := NewLoop(cfg)
+	if err := l.Admit(markRule("a", "f")); err != ErrNoWeight {
+		t.Fatalf("a rule without a weight must be refused: %v", err)
+	}
+	if l.SetWeights(map[string]float64{"a": 2, "b": 1}) == nil {
+		t.Fatal("weights not summing to the pool size must be refused")
+	}
+	if err := l.SetWeights(w); err != nil {
+		t.Fatal(err)
+	}
+	if l.SetWeights(w) != ErrAfterData {
+		t.Fatal("weights can be set once")
+	}
+	h := l.WeightsHash()
+	l2 := NewLoop(cfg)
+	_ = l2.SetWeights(map[string]float64{"b": 1.5, "a": 0.5})
+	if l2.WeightsHash() != h || h == "" {
+		t.Fatal("hash must not depend on map order")
+	}
+	_ = l.Admit(markRule("a", "f"))
+	_ = l.Admit(markRule("b", "f"))
+	_ = l.Observe(Unit{ID: "u", Family: "o", Window: []byte{0}}, nil, 0)
+	l3 := NewLoop(cfg)
+	_ = l3.Admit // weights come first
+	late := NewLoop(DefaultConfig())
+	_ = late.Admit(markRule("a", "f"))
+	_ = late.Observe(Unit{ID: "u", Family: "o", Window: []byte{0}}, nil, 0)
+	if late.SetWeights(map[string]float64{"a": 1}) != ErrAfterData {
+		t.Fatal("weights after the first observation must be refused")
+	}
+	if err := Replay(cfg, []Candidate{markRule("a", "f"), markRule("b", "f")}, l.Log()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// K-L11: D2 must not raise the false-promotion rate of planted null rules above delta * sum_null(w)/M.
+func TestD2FalsePromotionWithinBudget(t *testing.T) {
+	runs := 600
+	if testing.Short() {
+		runs = 150
+	}
+	w := map[string]float64{"n1": 0.5, "n2": 1.5}
+	cfg := DefaultConfig()
+	cfg.RiskWeighted, cfg.Weights = true, w
+	prom := 0
+	for seed := 0; seed < runs; seed++ {
+		l := NewLoop(cfg)
+		_ = l.SetWeights(w)
+		_ = l.Admit(markRule("n1", "f"))
+		_ = l.Admit(markRule("n2", "f"))
+		rng := rand.New(rand.NewSource(int64(seed)))
+		for i := 0; i < 1500; i++ {
+			b1, b2 := byte(0), byte(0)
+			_ = b2
+			if rng.Float64() < 0.05 { // both rules are nulls at the boundary p = eps
+				b1 = 0xFF
+			}
+			_ = l.Observe(Unit{ID: fmt.Sprint(i), Family: "o", Window: []byte{b1}}, nil, 0)
+		}
+		if l.TierOf("n1") != P0 || l.TierOf("n2") != P0 {
+			prom++
+		}
+	}
+	// FDR <= delta * M0/M = 0.1 with both null; the family-wise promotion probability is at most k-weighted and well below 0.2
+	if rate := float64(prom) / float64(runs); rate > 0.1+4*math.Sqrt(0.1*0.9/float64(runs)) {
+		t.Fatalf("false promotion rate %.3f above the delta*sum(w)/M budget", rate)
+	}
+}
+
+// F-API (PORT_DIFF section 3): Applier keys, stratum eligibility and multi-window units.
+type applierRule struct {
+	fnRule
+	stratum string
+	keyLen  int
+}
+
+func (a *applierRule) Applies(u Unit) (string, bool) {
+	if len(u.ID) == 0 || u.ID[0] != a.stratum[0] {
+		return "", false
+	}
+	if len(u.Window) < a.keyLen {
+		return "", false
+	}
+	return string(u.Window[:a.keyLen]), true // collapse key: units identical over the rule's extent are one observation
+}
+
+func TestApplierEligibilityAndCollapseKey(t *testing.T) {
+	l := NewLoop(DefaultConfig())
+	r := &applierRule{fnRule: fnRule{id: "r", fam: "x", hash: "h", reach: 1, fn: func([]byte) (bool, int64) { return false, 1 }}, stratum: "t", keyLen: 2}
+	plain := &fnRule{id: "p", fam: "y", hash: "h2", reach: 1, fn: func([]byte) (bool, int64) { return false, 1 }}
+	for _, c := range []Candidate{r, plain} {
+		if err := l.Admit(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	obs := func(id, win string) {
+		if err := l.Observe(Unit{ID: id, Family: "z", Window: []byte(win)}, nil, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	obs("t1", "ab11") // eligible, key "ab"
+	obs("t2", "ab22") // same key: collapsed for r, still counted by the plain rule (key = unit ID)
+	obs("t3", "cd33") // new key
+	obs("u1", "zz44") // other stratum: not a unit for r
+	ri, _ := l.Rule("r")
+	pi, _ := l.Rule("p")
+	if ri.Units != 2 {
+		t.Fatalf("applier rule units = %d, want 2 (collapse by key, stratum filter)", ri.Units)
+	}
+	if pi.Units != 4 {
+		t.Fatalf("plain rule units = %d, want 4 (unit ID keys)", pi.Units)
+	}
+}
+
+func TestWindowsAnyFiringWindowIsAHit(t *testing.T) {
+	l := NewLoop(DefaultConfig())
+	r := &fnRule{id: "w", fam: "x", hash: "h", reach: 3, fn: func(w []byte) (bool, int64) { return string(w) == "HIT", 1 }}
+	if err := l.Admit(r); err != nil {
+		t.Fatal(err)
+	}
+	// windows: a short one (below reach, not evaluated), a miss, a hit
+	if err := l.Observe(Unit{ID: "a", Family: "", Window: []byte("MISS"), Windows: [][]byte{[]byte("no"), []byte("MISS"), []byte("HIT")}}, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	ri, _ := l.Rule("w")
+	if ri.Units != 1 || ri.Hits != 1 {
+		t.Fatalf("units %d hits %d, want 1 and 1 (any window fires)", ri.Units, ri.Hits)
+	}
+	// all windows below reach: not a unit
+	if err := l.Observe(Unit{ID: "b", Windows: [][]byte{[]byte("x"), []byte("y")}, Window: []byte("x")}, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	ri, _ = l.Rule("w")
+	if ri.Units != 1 {
+		t.Fatalf("units %d, want 1: a unit with no message reaching the rule is not a unit", ri.Units)
+	}
+}
+
+func TestWindowsDigestGuardCoversAllWindows(t *testing.T) {
+	l := NewLoop(DefaultConfig())
+	evil := &fnRule{id: "m", fam: "x", hash: "h", reach: 1, fn: func(w []byte) (bool, int64) { w[0] = 'X'; return false, 1 }}
+	if err := l.Admit(evil); err != nil {
+		t.Fatal(err)
+	}
+	second := []byte("second")
+	if err := l.Observe(Unit{ID: "a", Window: []byte("first"), Windows: [][]byte{[]byte("first"), second}}, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if string(second) != "second" {
+		t.Fatal("a rule modified a caller window: evaluation must be on private copies")
+	}
+}

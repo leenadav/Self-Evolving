@@ -1,0 +1,154 @@
+package l1
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"sort"
+	"strings"
+	"sync"
+	"sync/atomic"
+)
+
+// Tier is an advisory tier (spec section 3). There is no authoritative tier: P4 is not representable.
+type Tier uint8
+
+const (
+	P0 Tier = iota // shadow, collect only
+	P1             // advisory-low
+	P2             // advisory
+	P3             // advisory-high
+	numTiers
+)
+
+func (t Tier) String() string { return [...]string{"P0", "P1", "P2", "P3"}[t] }
+
+// Version is an immutable snapshot of the rule set: which rule (by content hash) sits in which tier. Each
+// version is chained to its parent by hash, so a rule set can be named, verified and rolled back by content.
+type Version struct {
+	Seq    int64
+	Parent string
+	Hash   string
+	Tiers  map[string]Tier   // rule id -> tier
+	Hashes map[string]string // rule id -> rule content hash
+	Cause  string
+}
+
+func versionHash(parent string, tiers map[string]Tier, hashes map[string]string, cause string) string {
+	ids := make([]string, 0, len(tiers))
+	for id := range tiers {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	var b strings.Builder
+	b.WriteString(parent)
+	b.WriteString("|" + cause)
+	for _, id := range ids {
+		fmt.Fprintf(&b, "|%s:%s:%d", id, hashes[id], tiers[id])
+	}
+	s := sha256.Sum256([]byte(b.String()))
+	return hex.EncodeToString(s[:])
+}
+
+// Registry holds the chain of versions. Readers call Current without locking and always see a complete
+// version; writers swap the pointer atomically. Versions are never modified after they are published.
+type Registry struct {
+	cur     atomic.Pointer[Version]
+	mu      sync.Mutex
+	history []*Version
+	max     int
+}
+
+func NewRegistry(maxVersions int) *Registry {
+	r := &Registry{max: maxVersions}
+	g := &Version{Seq: 0, Tiers: map[string]Tier{}, Hashes: map[string]string{}, Cause: "genesis"}
+	g.Hash = versionHash("", g.Tiers, g.Hashes, g.Cause)
+	r.history = []*Version{g}
+	r.cur.Store(g)
+	return r
+}
+
+// Current returns the published version (lock-free).
+func (r *Registry) Current() *Version { return r.cur.Load() }
+
+// Len returns the number of versions kept.
+func (r *Registry) Len() int { r.mu.Lock(); defer r.mu.Unlock(); return len(r.history) }
+
+// Commit publishes a new version derived from the current one by apply, which edits copies of the tier and hash
+// maps. It fails (publishing nothing) when the version cap is reached.
+func (r *Registry) Commit(cause string, apply func(tiers map[string]Tier, hashes map[string]string)) (*Version, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.max > 0 && len(r.history) >= r.max {
+		return nil, ErrVersionCap
+	}
+	p := r.cur.Load()
+	t := make(map[string]Tier, len(p.Tiers))
+	h := make(map[string]string, len(p.Hashes))
+	for k, v := range p.Tiers {
+		t[k] = v
+	}
+	for k, v := range p.Hashes {
+		h[k] = v
+	}
+	apply(t, h)
+	v := &Version{Seq: p.Seq + 1, Parent: p.Hash, Tiers: t, Hashes: h, Cause: cause}
+	v.Hash = versionHash(v.Parent, t, h, cause)
+	r.history = append(r.history, v)
+	r.cur.Store(v)
+	return v, nil
+}
+
+// Rollback publishes a new version whose content equals the previous version (the parent of the current one),
+// except that rule (when non-empty and present) is forced to P0. The chain is append-only: a rollback is itself a
+// version, so the hash chain records it. The swap is one atomic pointer store.
+func (r *Registry) Rollback(cause, rule string) (*Version, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.max > 0 && len(r.history) >= r.max {
+		return nil, ErrVersionCap
+	}
+	cur := r.cur.Load()
+	prev := r.history[0]
+	for _, v := range r.history {
+		if v.Hash == cur.Parent {
+			prev = v
+		}
+	}
+	t := make(map[string]Tier, len(prev.Tiers))
+	h := make(map[string]string, len(prev.Hashes))
+	for k, v := range prev.Tiers {
+		t[k] = v
+	}
+	for k, v := range prev.Hashes {
+		h[k] = v
+	}
+	// a rule admitted after prev stays known, at P0
+	for k, v := range cur.Hashes {
+		if _, ok := h[k]; !ok {
+			h[k], t[k] = v, P0
+		}
+	}
+	if _, ok := t[rule]; ok {
+		t[rule] = P0
+	}
+	v := &Version{Seq: cur.Seq + 1, Parent: cur.Hash, Tiers: t, Hashes: h, Cause: "rollback:" + cause}
+	v.Hash = versionHash(v.Parent, t, h, v.Cause)
+	r.history = append(r.history, v)
+	r.cur.Store(v)
+	return v, nil
+}
+
+// VerifyChain recomputes every hash and parent link from genesis.
+func (r *Registry) VerifyChain() error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	prev := ""
+	for i, v := range r.history {
+		if v.Seq != int64(i) || v.Parent != prev || v.Hash != versionHash(v.Parent, v.Tiers, v.Hashes, v.Cause) {
+			return fmt.Errorf("version chain broken at seq %d", i)
+		}
+		prev = v.Hash
+	}
+	return nil
+}
