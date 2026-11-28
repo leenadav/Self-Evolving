@@ -41,3 +41,11 @@ Efficiency is compared only against arm 0 and P (same learner). **Capability and
 
 ## 7. Boundary
 Fable gets only the domain-independent statement of H-K and its test (a learning-curve question over a chain of cycles), no lab data. A positive result here would be evidence for one transfer pair, not for domain independence or self-improvement in general.
+
+## 8. Reconciliation with the falsifier's part (PR #88, `contracts/falsification/PREREG_K_VS_0_CYCLE2.md`)
+Joint document: the theorist owns the hypotheses and the measure definitions (sections 1 to 5 here), the falsifier owns isolation, equal conditions, held-out data and the decision rule. Five points to settle before the freeze hash:
+1. **Equal capability.** Their arm 0 is "the D0 engine" (no NTP rule) and K carries "the accepted NTP rule set". That confounds capability with knowledge, and arm 0 cannot satisfy their own "NTP retained" check. Proposal: **all three arms start from B1 (D0 plus the admitted NTP rule)**; K and P differ from 0 only in learner knowledge (priors, ledger, proposal policy, cost model). K never carries sealed or held-out verdicts.
+2. **Placebo and attribution.** Both documents require P. "K better" means beating **both 0 and P** by the same test (agreed).
+3. **Primary metric.** Their queries-to-accept (cap plus one for failures) is the sealed-gate version of my synthesis cost. Use theirs as the primary on the sealed development half and mine (candidates evaluated, CPU) as secondary; with at least 10 paired seeds an exact one-sided permutation test, minimum p about 1/1024.
+4. **Leakage and reuse.** 10 seeds times 3 arms times a cap of 64 queries is about 1,900 queries on the sealed development half: at up to 1.58 bits per query it is **burnt** after the study (acceptable if it is disposable, and stated). The **test half is used once per arm** (one pre-declared final candidate per arm, for example the seed-median by development rank); if all 30 final candidates are tested, the certificate must be charged T = 30 (Prop 5.1: (ln 30 + ln 20)/n).
+5. **Gap class.** See `IKEV2_INIT_EXPRESSIBILITY.md`: on Path A the gap is recogniser-class, the same class as NTP, so transfer is easy and "structurally different" must not be claimed; Path B needs its own design before the freeze.

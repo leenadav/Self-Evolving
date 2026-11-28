@@ -44,3 +44,4 @@ Updated after Phase B (falsifier challenge C-01..C-14). No hypothesis has experi
 | H-DI-7 | Full cycle independence on a far domain (scheduler) with only an adapter | 0.20 [G] | proposed | A6-type claims have no analogue |
 | H-TB-1 | Authoritative admission R-adm (conjunction over complete bound evidence, absent or error = reject) is exhaustively testable (768 cases) and no experimental result can print the authoritative label | 0.9 [G] | proposed | TM-1 to TM-3 (TRUST_BOUNDARY_MODEL §8) |
 | H-TB-2 | The K-step scenario with an FP-budget ledger stops admission at the budget; without a ledger K valid rules can exceed it | 0.9 [G] | proposed | TM-6 |
+| H-TB-3 | Fable H8 ownership: for disjoint-region rules, installed FP error over T retries is at most g·ln(1+0.582T)/k independent of the rule count, valid only with fresh k-samples per try (our lab null is reused), random term only | 0.3 [G] | proposed, not adopted | E-FL-04 |
