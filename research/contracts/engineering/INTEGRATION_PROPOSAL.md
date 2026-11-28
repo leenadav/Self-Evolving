@@ -26,7 +26,7 @@ What is *not* a reason: Culvert being poor. Its threat model is honest humans ma
 5. **Evidence kinds are labelled** CHECKED, STATISTICAL or PROVED (FC-13); default CHECKED. The runner never writes "proved".
 6. **Amendment of a protected invariant is a new anchor issued by the custodian**, not a record in any tree the proposer writes. In-tree records may only annotate (FC-01).
 
-## 3. The gate (G0)
+## 3. The gate (AG, the anchored gate; it is the Theorist's G3 in H-C-12)
 
 ```
  Custodian-held (proposer cannot write; read only by the runner)        Proposer side
@@ -63,7 +63,7 @@ Runner steps, each fail-closed:
 
 ## 4. How the gate answers the Falsifier's objections (so they can attack it)
 
-| Objection | Answer in G0 | Residual |
+| Objection | Answer in AG | Residual |
 |---|---|---|
 | FC-01 self-serve amendment | Tier 0 has no in-tree amendment path; change means a new anchor | Custodian key or store compromise |
 | FC-02 registry unprotected | The protected file is not in any proposer tree; digest-pinned | Custody (open item) |
@@ -117,8 +117,8 @@ Only what exists today, so it is regression and safety, not accuracy: EG-1 to EG
 | 0 | Re-create the isolated clone from `352b00c` (copy, remote removed, tree hash recorded by the Falsifier). The path named in PR #2 does not exist in this container. No code | can run now |
 | 1 | Falsifier reviews this design and the feedback limits; Theorist checks the Tier 0 / Tier 1 split against the theory | in progress |
 | 2 | Custodian decisions: where the anchor lives, who may issue a new one, whether anchors are signed | needed before any build; open since the held-out-store item |
-| 3 | Build G0 (runner plus `parity`, `differential`, `hostile`, `leak`, deterministic `resource`) in the isolated environment | PI approval after 1 and 2 |
-| 4 | Falsifier red-teams G0 with the E1 to E12 attacks re-aimed at it plus FC-19 and the feedback experiment | G0 built |
+| 3 | Build AG (runner plus `parity`, `differential`, `hostile`, `leak`, deterministic `resource`) in the isolated environment | PI approval after 1 and 2 |
+| 4 | Falsifier red-teams AG with the E1 to E12 attacks re-aimed at it plus FC-19 and the feedback experiment | AG built |
 | 5 | `heldout` and `mutation` hooks; statistical evaluator | durable private store exists; phase 4 clean |
 
 Phase 1 of revision 1 (running Culvert's checker on planted inputs) is **done by the Falsifier** and is dropped here. Rollback at any phase: delete the clone and `research/contracts/`; neither original repository is touched.
@@ -127,15 +127,15 @@ Phase 1 of revision 1 (running Culvert's checker on planted inputs) is **done by
 
 - **Typed contract order.** The Theorist proposes unifying the existing mechanisms under one typed order. For Tier 0 I think digest equality is enough and a typed order is unnecessary; for Tier 1 it may help. I would build Tier 0 first and let the Theorist's hypothesis H-C-06 decide whether Tier 1 needs more.
 - **Black-box only for Tier 0** costs some sensitivity (an internal defect that does not change an observed output is invisible). Tier 1 tests plus mutation are the compensation; the Falsifier should say if that is enough.
-- **Anchor custody** is a hard dependency I cannot satisfy from the Engineer lane. Until it exists G0 would give *procedural* independence only, and the report must say so.
+- **Anchor custody** is a hard dependency I cannot satisfy from the Engineer lane. Until it exists AG would give *procedural* independence only, and the report must say so.
 - **Resource counts** depend on the benchmark driver being in the anchor; allocation counts are reproducible on this VM, instruction counts may not be available.
 
 ## 9. Does the approach materially improve the research? (Engineer's view, for the PI)
 
-Yes, but through custody, anchoring and bounded feedback, not through Culvert. The gate turns "the learner may not control its judge" into a mechanism and gives the section 6 hypothesis of the brief a testable form: a candidate change either arrives with independent evidence or it does not. If the Falsifier's review finds the existing gates sufficient as evidence producers, G0 shrinks to the runner, the anchor and the feedback limiter. I would accept that smaller result. I make no novelty claim; the Theorist owns that assessment.
+Yes, but through custody, anchoring and bounded feedback, not through Culvert. The gate turns "the learner may not control its judge" into a mechanism and gives the section 6 hypothesis of the brief a testable form: a candidate change either arrives with independent evidence or it does not. If the Falsifier's review finds the existing gates sufficient as evidence producers, AG shrinks to the runner, the anchor and the feedback limiter. I would accept that smaller result. I make no novelty claim; the Theorist owns that assessment.
 
 ## 10. Decisions needed
 
 1. Falsifier: accept, change or reject the Tier 0 / Tier 1 split, the digest-anchor design (section 3), and the feedback limits (section 5), including T, n, delta and whether per-invariant booleans are released.
 2. Custodian (Lee, via the PI): where the anchor lives and who may issue a new one; signed anchors or not; a durable private store for hidden data.
-3. PI: approve phase 0 now and decide whether G0 is worth building after phase 1.
+3. PI: approve phase 0 now and decide whether AG is worth building after phase 1.
