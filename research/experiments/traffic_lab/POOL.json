@@ -1,0 +1,1026 @@
+{
+ "pool": [
+  {
+   "family": "AMQP",
+   "lineage": "RabbitMQ",
+   "role": "server",
+   "version": "3.12.1-1ubuntu1.7"
+  },
+  {
+   "family": "AMQP",
+   "lineage": "amqp-tools",
+   "role": "client",
+   "version": "unavailable"
+  },
+  {
+   "family": "AMQP",
+   "lineage": "pika",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "BGP",
+   "lineage": "BIRD",
+   "role": "client",
+   "version": "2.14-1build2"
+  },
+  {
+   "family": "BGP",
+   "lineage": "BIRD",
+   "role": "server",
+   "version": "2.14-1build2"
+  },
+  {
+   "family": "BGP",
+   "lineage": "FRRouting",
+   "role": "client",
+   "version": "8.4.4-1.1ubuntu6.8"
+  },
+  {
+   "family": "BGP",
+   "lineage": "FRRouting",
+   "role": "server",
+   "version": "8.4.4-1.1ubuntu6.8"
+  },
+  {
+   "family": "CoAP",
+   "lineage": "CoAPthon3",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "CoAP",
+   "lineage": "CoAPthon3",
+   "role": "server",
+   "version": "pip"
+  },
+  {
+   "family": "CoAP",
+   "lineage": "libcoap",
+   "role": "client",
+   "version": "4.3.4-1.1build4"
+  },
+  {
+   "family": "CoAP",
+   "lineage": "libcoap",
+   "role": "server",
+   "version": "4.3.4-1.1build4"
+  },
+  {
+   "family": "DHCP",
+   "lineage": "ISC Kea",
+   "role": "server",
+   "version": "2.4.1-3ubuntu0.2"
+  },
+  {
+   "family": "DHCP",
+   "lineage": "ISC dhclient",
+   "role": "client",
+   "version": "4.4.3-P1-4ubuntu2"
+  },
+  {
+   "family": "DHCP",
+   "lineage": "ISC dhcpd",
+   "role": "server",
+   "version": "4.4.3-P1-4ubuntu2"
+  },
+  {
+   "family": "DHCP",
+   "lineage": "busybox udhcpc",
+   "role": "client",
+   "version": "1:1.36.1-6ubuntu3.1"
+  },
+  {
+   "family": "DHCP",
+   "lineage": "dhcpcd",
+   "role": "client",
+   "version": "1:10.0.6-1ubuntu3.2"
+  },
+  {
+   "family": "DHCP",
+   "lineage": "dnsmasq",
+   "role": "server",
+   "version": "2.91-0ubuntu0.24.04.2"
+  },
+  {
+   "family": "DNS",
+   "lineage": "ISC BIND",
+   "role": "client",
+   "version": "1:9.18.39-0ubuntu0.24.04.9"
+  },
+  {
+   "family": "DNS",
+   "lineage": "ISC BIND",
+   "role": "server",
+   "version": "1:9.18.39-0ubuntu0.24.04.9"
+  },
+  {
+   "family": "DNS",
+   "lineage": "Knot DNS",
+   "role": "client",
+   "version": "3.3.4-1.1build2"
+  },
+  {
+   "family": "DNS",
+   "lineage": "Knot DNS",
+   "role": "server",
+   "version": "3.3.4-1.1build2"
+  },
+  {
+   "family": "DNS",
+   "lineage": "NLnet Unbound",
+   "role": "server",
+   "version": "1.19.2-1ubuntu3.12"
+  },
+  {
+   "family": "DNS",
+   "lineage": "NLnet ldns",
+   "role": "client",
+   "version": "1.8.3-2build1"
+  },
+  {
+   "family": "DNS",
+   "lineage": "PowerDNS",
+   "role": "server",
+   "version": "4.8.3-4build3"
+  },
+  {
+   "family": "DNS",
+   "lineage": "dnsmasq",
+   "role": "server",
+   "version": "2.91-0ubuntu0.24.04.2"
+  },
+  {
+   "family": "DNS",
+   "lineage": "dnspython",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "DNS",
+   "lineage": "miekg/dns",
+   "role": "client",
+   "version": "go"
+  },
+  {
+   "family": "FTP",
+   "lineage": "Pure-FTPd",
+   "role": "server",
+   "version": "1.0.50-2.2build2"
+  },
+  {
+   "family": "FTP",
+   "lineage": "lftp",
+   "role": "client",
+   "version": "4.9.2-2ubuntu1.1"
+  },
+  {
+   "family": "FTP",
+   "lineage": "libcurl",
+   "role": "client",
+   "version": "8.5.0-2ubuntu10.16"
+  },
+  {
+   "family": "FTP",
+   "lineage": "pyftpdlib",
+   "role": "server",
+   "version": "pip"
+  },
+  {
+   "family": "FTP",
+   "lineage": "python ftplib",
+   "role": "client",
+   "version": "3.12.3-0ubuntu2.1"
+  },
+  {
+   "family": "FTP",
+   "lineage": "vsftpd",
+   "role": "server",
+   "version": "3.0.5-0ubuntu3.1"
+  },
+  {
+   "family": "Git",
+   "lineage": "git",
+   "role": "client",
+   "version": "1:2.43.0-1ubuntu7.4"
+  },
+  {
+   "family": "Git",
+   "lineage": "git-daemon",
+   "role": "server",
+   "version": "1:2.43.0-1ubuntu7.4"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "Apache httpd",
+   "role": "server",
+   "version": "2.4.58-1ubuntu8.20"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "Caddy",
+   "role": "server",
+   "version": "2.6.2-6ubuntu0.24.04.3"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "GNU wget",
+   "role": "client",
+   "version": "1.21.4-1ubuntu4.5"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "Go net/http",
+   "role": "client",
+   "version": "go"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "Go net/http",
+   "role": "server",
+   "version": "go"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "HAProxy",
+   "role": "server",
+   "version": "2.8.30-0ubuntu0.24.04.2"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "Node fetch",
+   "role": "client",
+   "version": "npm"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "Node http",
+   "role": "server",
+   "version": "npm"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "Squid",
+   "role": "server",
+   "version": "6.14-0ubuntu0.24.04.5"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "Tornado",
+   "role": "server",
+   "version": "pip"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "aiohttp",
+   "role": "server",
+   "version": "pip"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "httpx",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "lftp",
+   "role": "client",
+   "version": "4.9.2-2ubuntu1.1"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "libcurl",
+   "role": "client",
+   "version": "8.5.0-2ubuntu10.16"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "lighttpd",
+   "role": "server",
+   "version": "1.4.74-1ubuntu3"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "nginx",
+   "role": "server",
+   "version": "1.24.0-2ubuntu7.21"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "python http.server",
+   "role": "server",
+   "version": "3.12.3-0ubuntu2.1"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "python urllib",
+   "role": "client",
+   "version": "3.12.3-0ubuntu2.1"
+  },
+  {
+   "family": "HTTP",
+   "lineage": "tinyproxy",
+   "role": "server",
+   "version": "1.11.1-3ubuntu0.1"
+  },
+  {
+   "family": "HTTP2",
+   "lineage": "Caddy",
+   "role": "server",
+   "version": "2.6.2-6ubuntu0.24.04.3"
+  },
+  {
+   "family": "HTTP2",
+   "lineage": "Go net/http",
+   "role": "server",
+   "version": "go"
+  },
+  {
+   "family": "HTTP2",
+   "lineage": "hypercorn/h2",
+   "role": "server",
+   "version": "pip"
+  },
+  {
+   "family": "HTTP2",
+   "lineage": "nghttp2",
+   "role": "client",
+   "version": "1.59.0-1ubuntu0.4"
+  },
+  {
+   "family": "HTTP2",
+   "lineage": "nghttp2",
+   "role": "server",
+   "version": "1.59.0-1ubuntu0.4"
+  },
+  {
+   "family": "HTTP2",
+   "lineage": "nginx",
+   "role": "server",
+   "version": "1.24.0-2ubuntu7.21"
+  },
+  {
+   "family": "IKE",
+   "lineage": "libreswan",
+   "role": "client",
+   "version": "unavailable"
+  },
+  {
+   "family": "IKE",
+   "lineage": "libreswan",
+   "role": "server",
+   "version": "unavailable"
+  },
+  {
+   "family": "IKE",
+   "lineage": "strongSwan",
+   "role": "client",
+   "version": "5.9.13-2ubuntu4.24.04.5"
+  },
+  {
+   "family": "IKE",
+   "lineage": "strongSwan",
+   "role": "server",
+   "version": "5.9.13-2ubuntu4.24.04.5"
+  },
+  {
+   "family": "IMAP-POP3",
+   "lineage": "Dovecot",
+   "role": "server",
+   "version": "1:2.3.21+dfsg1-2ubuntu6.5"
+  },
+  {
+   "family": "IMAP-POP3",
+   "lineage": "libcurl",
+   "role": "client",
+   "version": "8.5.0-2ubuntu10.16"
+  },
+  {
+   "family": "IMAP-POP3",
+   "lineage": "python imaplib",
+   "role": "client",
+   "version": "3.12.3-0ubuntu2.1"
+  },
+  {
+   "family": "IMAP-POP3",
+   "lineage": "python poplib",
+   "role": "client",
+   "version": "3.12.3-0ubuntu2.1"
+  },
+  {
+   "family": "IPP",
+   "lineage": "CUPS",
+   "role": "server",
+   "version": "2.4.7-1.2ubuntu7.14"
+  },
+  {
+   "family": "IPP",
+   "lineage": "CUPS ipptool",
+   "role": "client",
+   "version": "2.4.7-1.2ubuntu7.14"
+  },
+  {
+   "family": "IRC",
+   "lineage": "ircd-hybrid",
+   "role": "server",
+   "version": "1:8.2.43+dfsg.1-1build2"
+  },
+  {
+   "family": "IRC",
+   "lineage": "irssi",
+   "role": "client",
+   "version": "1.4.5-1ubuntu5"
+  },
+  {
+   "family": "IRC",
+   "lineage": "ngIRCd",
+   "role": "server",
+   "version": "26.1-2build1"
+  },
+  {
+   "family": "Kerberos",
+   "lineage": "Heimdal",
+   "role": "client",
+   "version": "unavailable"
+  },
+  {
+   "family": "Kerberos",
+   "lineage": "Heimdal",
+   "role": "server",
+   "version": "unavailable"
+  },
+  {
+   "family": "Kerberos",
+   "lineage": "MIT krb5",
+   "role": "client",
+   "version": "1.20.1-6ubuntu2.12"
+  },
+  {
+   "family": "Kerberos",
+   "lineage": "MIT krb5",
+   "role": "server",
+   "version": "1.20.1-6ubuntu2.12"
+  },
+  {
+   "family": "LDAP",
+   "lineage": "OpenLDAP",
+   "role": "client",
+   "version": "2.6.10+dfsg-0ubuntu0.24.04.1"
+  },
+  {
+   "family": "LDAP",
+   "lineage": "OpenLDAP",
+   "role": "server",
+   "version": "2.6.10+dfsg-0ubuntu0.24.04.1"
+  },
+  {
+   "family": "LDAP",
+   "lineage": "python-ldap3",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "MQTT",
+   "lineage": "Eclipse paho python",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "MQTT",
+   "lineage": "MQTT.js",
+   "role": "client",
+   "version": "npm"
+  },
+  {
+   "family": "MQTT",
+   "lineage": "Mosquitto",
+   "role": "client",
+   "version": "2.0.18-1build3"
+  },
+  {
+   "family": "MQTT",
+   "lineage": "Mosquitto",
+   "role": "server",
+   "version": "2.0.18-1build3"
+  },
+  {
+   "family": "MQTT",
+   "lineage": "RabbitMQ MQTT",
+   "role": "server",
+   "version": "3.12.1-1ubuntu1.7"
+  },
+  {
+   "family": "Memcached",
+   "lineage": "memcached",
+   "role": "server",
+   "version": "1.6.24-1ubuntu0.3"
+  },
+  {
+   "family": "Memcached",
+   "lineage": "pymemcache",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "Modbus",
+   "lineage": "pymodbus",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "Modbus",
+   "lineage": "pymodbus",
+   "role": "server",
+   "version": "pip"
+  },
+  {
+   "family": "MySQL",
+   "lineage": "MariaDB",
+   "role": "client",
+   "version": "1:10.11.14-0ubuntu0.24.04.1"
+  },
+  {
+   "family": "MySQL",
+   "lineage": "MariaDB",
+   "role": "server",
+   "version": "1:10.11.14-0ubuntu0.24.04.1"
+  },
+  {
+   "family": "MySQL",
+   "lineage": "PyMySQL",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "NATS",
+   "lineage": "nats-server",
+   "role": "server",
+   "version": "2.10.7-1ubuntu0.3"
+  },
+  {
+   "family": "NATS",
+   "lineage": "nats.py",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "OpenVPN",
+   "lineage": "OpenVPN",
+   "role": "client",
+   "version": "2.6.19-0ubuntu0.24.04.5"
+  },
+  {
+   "family": "OpenVPN",
+   "lineage": "OpenVPN",
+   "role": "server",
+   "version": "2.6.19-0ubuntu0.24.04.5"
+  },
+  {
+   "family": "PostgreSQL",
+   "lineage": "PostgreSQL",
+   "role": "server",
+   "version": "16+257build1.1"
+  },
+  {
+   "family": "PostgreSQL",
+   "lineage": "libpq psql",
+   "role": "client",
+   "version": "16+257build1.1"
+  },
+  {
+   "family": "PostgreSQL",
+   "lineage": "psycopg2",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "RADIUS",
+   "lineage": "FreeRADIUS",
+   "role": "client",
+   "version": "3.2.5+dfsg-3~ubuntu24.04.3"
+  },
+  {
+   "family": "RADIUS",
+   "lineage": "FreeRADIUS",
+   "role": "server",
+   "version": "3.2.5+dfsg-3~ubuntu24.04.3"
+  },
+  {
+   "family": "RADIUS",
+   "lineage": "pyrad",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "RDP",
+   "lineage": "aardwolf/rdp python",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "RDP",
+   "lineage": "xrdp",
+   "role": "server",
+   "version": "0.9.24-4ubuntu0.1"
+  },
+  {
+   "family": "Redis",
+   "lineage": "Redis",
+   "role": "server",
+   "version": "5:7.0.15-1ubuntu0.24.04.5"
+  },
+  {
+   "family": "Redis",
+   "lineage": "redis-cli",
+   "role": "client",
+   "version": "5:7.0.15-1ubuntu0.24.04.5"
+  },
+  {
+   "family": "Redis",
+   "lineage": "redis-py",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "Rsync",
+   "lineage": "rsync",
+   "role": "client",
+   "version": "3.2.7-1ubuntu1.5"
+  },
+  {
+   "family": "Rsync",
+   "lineage": "rsync",
+   "role": "server",
+   "version": "3.2.7-1ubuntu1.5"
+  },
+  {
+   "family": "SMB",
+   "lineage": "Samba",
+   "role": "client",
+   "version": "2:4.19.5+dfsg-4ubuntu9.8"
+  },
+  {
+   "family": "SMB",
+   "lineage": "Samba",
+   "role": "server",
+   "version": "2:4.19.5+dfsg-4ubuntu9.8"
+  },
+  {
+   "family": "SMB",
+   "lineage": "impacket",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "SMTP",
+   "lineage": "Exim",
+   "role": "server",
+   "version": "4.97-4ubuntu4.8"
+  },
+  {
+   "family": "SMTP",
+   "lineage": "Postfix",
+   "role": "server",
+   "version": "3.8.6-1ubuntu0.1"
+  },
+  {
+   "family": "SMTP",
+   "lineage": "aiosmtpd",
+   "role": "server",
+   "version": "pip"
+  },
+  {
+   "family": "SMTP",
+   "lineage": "libcurl",
+   "role": "client",
+   "version": "8.5.0-2ubuntu10.16"
+  },
+  {
+   "family": "SMTP",
+   "lineage": "msmtp",
+   "role": "client",
+   "version": "1.8.24-1build2"
+  },
+  {
+   "family": "SMTP",
+   "lineage": "python smtplib",
+   "role": "client",
+   "version": "3.12.3-0ubuntu2.1"
+  },
+  {
+   "family": "SMTP",
+   "lineage": "swaks",
+   "role": "client",
+   "version": "20240103.0-1"
+  },
+  {
+   "family": "SNMP",
+   "lineage": "gosnmp",
+   "role": "client",
+   "version": "go"
+  },
+  {
+   "family": "SNMP",
+   "lineage": "net-snmp",
+   "role": "client",
+   "version": "5.9.4+dfsg-1.1ubuntu3.3"
+  },
+  {
+   "family": "SNMP",
+   "lineage": "net-snmp",
+   "role": "server",
+   "version": "5.9.4+dfsg-1.1ubuntu3.3"
+  },
+  {
+   "family": "SNMP",
+   "lineage": "pysnmp",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "SSDP-UPnP",
+   "lineage": "miniupnpc",
+   "role": "client",
+   "version": "unavailable"
+  },
+  {
+   "family": "SSDP-UPnP",
+   "lineage": "miniupnpd",
+   "role": "server",
+   "version": "2.3.4-1"
+  },
+  {
+   "family": "SSH",
+   "lineage": "Dropbear",
+   "role": "client",
+   "version": "2022.83-4"
+  },
+  {
+   "family": "SSH",
+   "lineage": "Dropbear",
+   "role": "server",
+   "version": "2022.83-4"
+  },
+  {
+   "family": "SSH",
+   "lineage": "Go x/crypto/ssh",
+   "role": "client",
+   "version": "go"
+  },
+  {
+   "family": "SSH",
+   "lineage": "Go x/crypto/ssh",
+   "role": "server",
+   "version": "go"
+  },
+  {
+   "family": "SSH",
+   "lineage": "OpenSSH",
+   "role": "client",
+   "version": "1:9.6p1-3ubuntu13.20"
+  },
+  {
+   "family": "SSH",
+   "lineage": "OpenSSH",
+   "role": "server",
+   "version": "1:9.6p1-3ubuntu13.20"
+  },
+  {
+   "family": "SSH",
+   "lineage": "Paramiko",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "SVN",
+   "lineage": "svn",
+   "role": "client",
+   "version": "1.14.3-1build4"
+  },
+  {
+   "family": "SVN",
+   "lineage": "svnserve",
+   "role": "server",
+   "version": "1.14.3-1build4"
+  },
+  {
+   "family": "Syslog",
+   "lineage": "python logging",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "Syslog",
+   "lineage": "rsyslog",
+   "role": "server",
+   "version": "8.2312.0-3ubuntu9.4"
+  },
+  {
+   "family": "Syslog",
+   "lineage": "syslog-ng",
+   "role": "server",
+   "version": "4.3.1-2build5"
+  },
+  {
+   "family": "Syslog",
+   "lineage": "util-linux logger",
+   "role": "client",
+   "version": "2.39.3-9ubuntu6.6"
+  },
+  {
+   "family": "TFTP",
+   "lineage": "atftp",
+   "role": "server",
+   "version": "0.8.0-3ubuntu3"
+  },
+  {
+   "family": "TFTP",
+   "lineage": "libcurl",
+   "role": "client",
+   "version": "8.5.0-2ubuntu10.16"
+  },
+  {
+   "family": "TFTP",
+   "lineage": "tftp-hpa",
+   "role": "client",
+   "version": "5.2+20150808-1.4build1"
+  },
+  {
+   "family": "TFTP",
+   "lineage": "tftp-hpa",
+   "role": "server",
+   "version": "5.2+20150808-1.4build1"
+  },
+  {
+   "family": "TLS",
+   "lineage": "GnuTLS",
+   "role": "client",
+   "version": "3.8.3-1.1ubuntu3.6"
+  },
+  {
+   "family": "TLS",
+   "lineage": "GnuTLS",
+   "role": "server",
+   "version": "3.8.3-1.1ubuntu3.6"
+  },
+  {
+   "family": "TLS",
+   "lineage": "Go crypto/tls",
+   "role": "client",
+   "version": "go"
+  },
+  {
+   "family": "TLS",
+   "lineage": "Go crypto/tls",
+   "role": "server",
+   "version": "go"
+  },
+  {
+   "family": "TLS",
+   "lineage": "Node tls",
+   "role": "client",
+   "version": "npm"
+  },
+  {
+   "family": "TLS",
+   "lineage": "Node tls",
+   "role": "server",
+   "version": "npm"
+  },
+  {
+   "family": "TLS",
+   "lineage": "OpenSSL",
+   "role": "client",
+   "version": "3.0.13-0ubuntu3.16"
+  },
+  {
+   "family": "TLS",
+   "lineage": "OpenSSL",
+   "role": "server",
+   "version": "3.0.13-0ubuntu3.16"
+  },
+  {
+   "family": "TLS",
+   "lineage": "python ssl",
+   "role": "client",
+   "version": "3.12.3-0ubuntu2.1"
+  },
+  {
+   "family": "TLS",
+   "lineage": "stunnel",
+   "role": "server",
+   "version": "3:5.72-1build2"
+  },
+  {
+   "family": "Telnet",
+   "lineage": "inetutils",
+   "role": "client",
+   "version": "0.17+2.5-3ubuntu4.2"
+  },
+  {
+   "family": "Telnet",
+   "lineage": "inetutils",
+   "role": "server",
+   "version": "2:2.5-3ubuntu4.2"
+  },
+  {
+   "family": "VNC",
+   "lineage": "TigerVNC",
+   "role": "server",
+   "version": "1.13.1+dfsg-2build2"
+  },
+  {
+   "family": "VNC",
+   "lineage": "vncdotool",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "VNC",
+   "lineage": "x11vnc",
+   "role": "server",
+   "version": "0.9.16-10"
+  },
+  {
+   "family": "WireGuard",
+   "lineage": "wireguard-go",
+   "role": "client",
+   "version": "0.0.20230223-1ubuntu0.24.04.2"
+  },
+  {
+   "family": "WireGuard",
+   "lineage": "wireguard-go",
+   "role": "server",
+   "version": "0.0.20230223-1ubuntu0.24.04.2"
+  },
+  {
+   "family": "XMPP",
+   "lineage": "Prosody",
+   "role": "server",
+   "version": "0.12.4-1build3"
+  },
+  {
+   "family": "XMPP",
+   "lineage": "ejabberd",
+   "role": "server",
+   "version": "23.10-1"
+  },
+  {
+   "family": "XMPP",
+   "lineage": "slixmpp",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "ZeroMQ",
+   "lineage": "libzmq",
+   "role": "client",
+   "version": "pip"
+  },
+  {
+   "family": "ZeroMQ",
+   "lineage": "libzmq",
+   "role": "server",
+   "version": "pip"
+  },
+  {
+   "family": "etcd-gRPC",
+   "lineage": "etcd",
+   "role": "server",
+   "version": "3.4.30-1ubuntu0.24.04.3"
+  },
+  {
+   "family": "etcd-gRPC",
+   "lineage": "etcdctl",
+   "role": "client",
+   "version": "3.4.30-1ubuntu0.24.04.3"
+  },
+  {
+   "family": "iperf3",
+   "lineage": "iperf3",
+   "role": "client",
+   "version": "3.16-1build2"
+  },
+  {
+   "family": "iperf3",
+   "lineage": "iperf3",
+   "role": "server",
+   "version": "3.16-1build2"
+  },
+  {
+   "family": "mDNS",
+   "lineage": "Avahi",
+   "role": "client",
+   "version": "0.8-13ubuntu6.2"
+  },
+  {
+   "family": "mDNS",
+   "lineage": "Avahi",
+   "role": "server",
+   "version": "0.8-13ubuntu6.2"
+  }
+ ],
+ "sha256": "b1ea2a9e131fc410e4355fd63e3d9c95284b8854ed6994e9af93437c69cf7aa6",
+ "note": "canonical form: json.dumps(pool, sort_keys=True, separators=(',',':')); an entry that cannot be built is reported as 'not built', never replaced"
+}
