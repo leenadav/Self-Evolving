@@ -34,7 +34,7 @@ Primary: a **paired exact one-sided Wilcoxon signed-rank test on log(cost_K / co
 | K better on cost but worse on regression risk (any SAFE hit absent in arm 0), generalization (> 10 points) or capability | **REFUTED: negative transfer** |
 | censoring > 30 %, fewer than 2 held-out IKEv2 target lineages, or the sealed run unavailable | **INCONCLUSIVE** |
 | ratio between 0.70 and 1.0, or p >= 0.05 | **INCONCLUSIVE (effect below the bar)** |
-Priors [G]: SUPPORTED 0.25, REFUTED no transfer 0.35, negative transfer 0.10, INCONCLUSIVE 0.30.
+Priors [G] (updated for Path B, `PATH_B_PARSER_CHANGE_ADMISSION.md`: a parser arm shares little object content with the NTP rule): SUPPORTED 0.15, REFUTED no transfer 0.40, negative transfer 0.10, INCONCLUSIVE 0.35.
 
 ## 6. Independent baselines and what is not weakened
 Efficiency is compared only against arm 0 and P (same learner). **Capability and regression** are also compared with the agent-authored baselines in falsifier custody (B-AGENT rules and the echo-rule baseline), under their own query budgets; they are comparators for capability and safety, not for synthesis cost. Cycle 2's admission uses the Layer C criterion of `LAYER_C_NTP_CYCLE1_PREREG.md` unchanged (anchor and in-sample weight 0, held-out only, a significance claim needs at least 5 held-out target lineages; the IKEv2 lineage counts are published before the run). The comparison never relaxes a gate to make an arm pass.
@@ -48,4 +48,4 @@ Joint document: the theorist owns the hypotheses and the measure definitions (se
 2. **Placebo and attribution.** Both documents require P. "K better" means beating **both 0 and P** by the same test (agreed).
 3. **Primary metric.** Their queries-to-accept (cap plus one for failures) is the sealed-gate version of my synthesis cost. Use theirs as the primary on the sealed development half and mine (candidates evaluated, CPU) as secondary; with at least 10 paired seeds an exact one-sided permutation test, minimum p about 1/1024.
 4. **Leakage and reuse.** 10 seeds times 3 arms times a cap of 64 queries is about 1,900 queries on the sealed development half: at up to 1.58 bits per query it is **burnt** after the study (acceptable if it is disposable, and stated). The **test half is used once per arm** (one pre-declared final candidate per arm, for example the seed-median by development rank); if all 30 final candidates are tested, the certificate must be charged T = 30 (Prop 5.1: (ln 30 + ln 20)/n).
-5. **Gap class.** See `IKEV2_INIT_EXPRESSIBILITY.md`: on Path A the gap is recogniser-class, the same class as NTP, so transfer is easy and "structurally different" must not be claimed; Path B needs its own design before the freeze.
+5. **Gap class (PI D-053: Path B).** Cycle 2 is a faithful one-arm parser change, `PATH_B_PARSER_CHANGE_ADMISSION.md`; all arms share the same registry and body-template library; the gap set G2 (first failure r280) is published before the freeze.
