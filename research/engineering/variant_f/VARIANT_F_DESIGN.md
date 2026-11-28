@@ -92,3 +92,89 @@ Q1 theorist: 15 bits for the Internet checksum and 15.9 for Fletcher-16 acceptab
 DNP3 CRCs count as independent 16-bit checks (they cover different bytes) for the same message, or only the first? Q3 falsifier: which non-target
 lineages should the spec reader list as CRC-32 holders at the Bitcoin placement (offset 20)? Q4 falsifier: do you want the primitives as a standalone
 Go/Python tool for the placebo ladder, and in which alignment format? Q5 both: the loop's collapse key for check rules (hash of covered bytes plus field): agree?
+
+---
+
+# Addendum (coordinator redirect, after the E0-S census, PR #35): the `echo` atom
+
+**Why.** The census finds integrity checks supply 0 of 40 headings at theta = 24.3 and session echo the only 3 that reach it (NTP origin
+timestamp, DCE/RPC-UDP activity UUID, SIP Call-ID), with Netgear NSDP (client MAC) a fourth at 24 bits for eps = 1e-4. So the `check` atoms of
+sections 1 to 8 stay as designed but are not where authority comes from; echo is. Design only. Nothing here runs until the falsifier confirms
+the relations and the theorist signs the bit table. Facts about the three protocols are from spec memory (offsets unverified): the census
+itself is from memory, so the falsifier's spec reader is the arbiter.
+
+## 10. The atom
+An `echo` atom is evaluated on a **paired unit** (one request message, the first response of the same flow) and says: the field F_resp
+extracted from the response equals the field F_req extracted from the request.
+```json
+{"kind":"echo",
+ "req": {"extract":"bytes|header","offset":o1,"width":w,"endian":"be|le"  |  "name":"Call-ID","aliases":["i"],"until":"CRLF"},
+ "resp":{"extract":"bytes|header", ... same placement semantics ...},
+ "claim":{"bits":k,"assumption":["A_d1","A_d2","A_d3","A_d4","A_d5"]}}
+```
+Placement is fixed per rule (one test, no search over offsets). Header extraction (SIP) is a case-insensitive name match up to the delimiter, value
+capped at `MaxEchoBytes`; a missing header, or a value longer than the cap, makes the unit ineligible (not a mismatch).
+Candidates of the three kinds known so far: NTP request transmit timestamp (client packet offset 40, 8 bytes) = response origin timestamp (offset 24);
+DCE/RPC-UDP activity UUID (offset 40, 16 bytes in the connectionless header, same in request and response); SIP Call-ID, with Via branch and From tag as
+further relations. All unverified here.
+
+## 11. Bit claim and its null
+The claim is the entropy of the echoed field **under the null of non-target traffic**, not the field width.
+- Null model: for a non-target request/response pair, F_req and F_resp are independent, so P(pass) = sum_v p(v)^2, the collision probability of the
+  field's value distribution at that placement. Claim k = -log2 of it (Renyi-2 entropy), estimated on S_learn request fields only, with the Wilson upper
+  limit on the top-value share and a floor so that counters, small values and all-zero or all-0xFF values count **zero**: a value cell holding at least
+  2^-4 of the non-target requests contributes q = 1 (the same screen as the learner's frequent-value region).
+- Cap: k <= 32 for every echo atom, as the census assumes; a 64-bit NTP timestamp or a 128-bit UUID is not credited beyond 32, because Renyi-2
+  estimated on a few clusters cannot support more.
+- Where the estimate is thin (fewer than 30 non-target request samples at the placement) the claim is labelled `assumed` with the spec bits, never
+  `verified`; the label prints on the rule (mechanism-bound under assumptions, as in the paths doc).
+
+Named assumptions (printed with every echo rule):
+- **A_d1** the field is high-entropy in non-target requests at this placement (Renyi-2 on S_learn, counters and small values screened);
+- **A_d2** no non-target lineage echoes at the same (offset_req, offset_resp, width) placement. Echo is common across request/response protocols, so
+  the spec reader enumerates the lineages that do, and the placebo ladder below catches those present in the data; unseen mass is bounded by Good-Turing;
+- **A_d3** pairing is reliable: same 5-tuple (or the protocol's own connection identity), request strictly before response, direction known, one
+  outstanding request per key unless the rule names the key;
+- **A_d4** benign traffic only: an echo is craftable by anyone who has seen the request (the paths doc's universal limit);
+- **A_d5** **non-reflection**: the response is not a copy of the request. A reflector, port mirror, NAT hairpin or duplicated capture frame satisfies
+  every echo atom for free; the rule requires at least `MinDiff` = 4 bytes of the response to differ from the request outside the echoed field, and the
+  eligibility screen drops byte-identical pairs.
+Not claimed: SIP over TCP needs stream reassembly; the claim there is conditional on the engine delivering the reassembled first response.
+NSDP echo of the client MAC is a **4th relation, 24 bits at best** (a MAC's OUI is low entropy): it stays at the census figure and is not part of the authority set.
+
+## 12. Pairing, memory and time limits (every one explicit)
+The engine today inspects one direction of one ordered stream; the pairing is the Manager-level piece of variant E. In the isolated clone it is a
+`PairIndex` that sits next to the loop and is fed packets of both directions; it produces paired units. Limits:
+| Limit | Value | On exceeding |
+|---|---|---|
+| bytes kept per pending request | `MaxEchoBytes` = 64 (only the extracted field, never the whole message) | ineligible |
+| outstanding requests per flow | 8 | the oldest is evicted, counted as `evicted`, never a match |
+| pending entries, global | 65 536 (about 8 MB worst case at 64 B + 64 B overhead) | evict oldest first; counted |
+| wait for the response | `T_pair` = 10 s capture time for UDP, first 8 KB of the reverse stream for TCP | the request expires: ineligible, counted |
+| compare work per pair | at most 8 x 64 byte compares | cap-work abstain |
+| flows tracked | bounded by the same global pending cap; no unbounded per-flow state | oldest flow state dropped |
+No data crosses the pair index except the extracted field and flow identity; the index never mutates the packets and never writes to the authoritative path.
+Time added to the identification: a rule decides at the first response, not at the request. That is a recall and latency cost, reported, never hidden.
+
+## 13. Loop interface
+The v4 `Applier` gives the per-rule eligibility and collapse key; echo needs one more optional piece, **a paired unit**: `Unit.Pair *PairWindows{Req,
+Resp []byte}` and an optional `PairCandidate{ EvalPair(req, resp []byte) (fire bool, work int64) }`, used when `Pair != nil` and the candidate implements it.
+A non-pair candidate sees `Window` as before. Collapse key: hash of the echoed value (units with the same ID are one observation). The authoritative digest
+guard covers both windows. This is an additive change on top of v4; it is not built until the falsifier agrees the shape.
+
+## 14. Calibration and kills (to be agreed, then fixed before any data)
+- **Cross-pair placebo** (tests A_d1 and the null): pair each response with a request of a different flow at the correct placement; the pass rate of the first j bits
+  must follow 2^-j, j = 1..12, except for degenerate values. **K-D2** (mine, mirroring K-A2): deviation by more than a factor of 3 at two or more j in 4..10
+  after the degenerate screen voids the claim for that placement.
+- **Within-pair on non-target flows** (tests A_d2): the echo rule evaluated at its own placement on genuinely paired non-target flows of the corpus; any pass is a
+  structural collision to list. The falsifier holds that data; I supply the evaluator as a stand-alone tool, as for the checks.
+- **K-D1 (census):** fewer than 2 of the 3 relations confirmed by the spec reader, or both directions absent in the corpus for them: no echo prototype.
+- **K-D3** the A_d5 screen removes more than 10 % of genuine target pairs on the planted set (a screen that eats the recall).
+- Prototype scope when cleared: the three relations, on planted synthetic pairs (valid echo, one-bit-flipped echo, mispaired, reflected copy) and the loopback
+  sessions that contain both directions (the loopback corpus carries turns for NTP is NOT guaranteed, a count is needed). No number is claimed from real traffic by me.
+
+## 15. Open questions for sign-off
+Q6 theorist: Renyi-2 with the 2^-4 frequent-cell screen and the cap of 32, or min-entropy? Q7 theorist: is the 32-bit cap consistent with the census (NTP 32, DCE/RPC 32, SIP 32)?
+Q8 falsifier: confirm the three relations and their placements from the specs, and which non-target lineages echo at those placements (A_d2 list). Q9 falsifier: the
+cross-pair placebo as an evaluator tool on your alignments, same format as the check placebo? Q10 both: is a reflected copy (A_d5, MinDiff = 4) the right screen, and is the
+`PairWindows`/`PairCandidate` shape acceptable for the loop?
