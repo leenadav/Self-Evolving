@@ -31,7 +31,7 @@ rule added nothing); allowing either direction instead of the best one gives 19 
   UDP messages without a 7-byte constant run (SLP, RMCP, TriStation, GLBP, SOMEIP); UDP messages the engine rejects as
   `malformed` rather than `unknown` (Teredo, UFTP, WSD).
 - **Strata of the T_strict first messages:** `udp-unknown` 1472, `udp-malformed` 48, `udp-validated` 338, `tcp-unknown` 161,
-  `tcp-text` 214, `tcp-named` 32. About 15 percent of TCP messages go to the text route and 7 percent to a named family.
+  `tcp-text` 214, `tcp-named` 32. Of the 407 TCP first messages, 214 (53 %) go to the text route, 32 (8 %) to a named family and 161 (40 %) to `Unknown`.
 - **Open-set false identifications on independently labelled traffic.** 227 of the 1822 DPI-labelled flows of
   unimplemented (STRICT-class) protocols are **identified by the engine as some implemented family**: 337 UDP messages of
   DNScrypt are validated as DNS, plus a handful of TCP messages (ISO9506-1-MMS, S7CommPlus, SMPP, Usenet, MELSEC). These
@@ -45,6 +45,5 @@ rule added nothing); allowing either direction instead of the best one gives 19 
 ## Weaknesses of the frame (stated in advance, still true)
 Most protocols come from one capture file (11 of 52 from two or more; 3 of those 11 covered, so no cross-capture
 generalisation can be claimed); nDPI labels are not ground truth; the frame is what nDPI's authors chose to test;
-flows from files with unsupported link types (7 files) or non-IPv4 traffic are not in it; 5 of 252 labels dropped
-because of the DPI-confidence filter are not examined. Direction choice for expressibility (best direction of the
+flows from the 9 files the engine's decoders reject (unsupported link types, odd pcap versions, fuzz files) and non-IPv4 traffic are not in it. Direction choice for expressibility (best direction of the
 protocol) is my reading of the pre-registered text, which does not say; the any-direction variant is reported above.
