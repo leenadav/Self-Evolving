@@ -96,3 +96,83 @@ Also: the theorist's S_A covers TCP and a UDP path I have not verified; the resp
 ## 7. What this review did not do
 
 No experiment was run. UDP routing and `pattern.go` anchoring were not read. THEORY.md, MATHEMATICAL_FORMULATION.md and THEORETICAL_LIMITATIONS.md remain unread. RulePilot and the Forescout patent claims remain unread. The held-out set (see `HELDOUT_COMMITMENT.md`) has not been used by anyone.
+
+---
+
+# 8. Round 3: verdict on `MVE_PROPOSAL.md` revision 2 (PR #3, blob `993becf`, base `fb9d032`)
+
+Written after reading revision 2 in full. Still no experiment run; the Go code was not re-read this round, so statements about the engine rest on section 3 above and on the revision's own citations.
+
+## 8.1 Verdict
+
+**Seven of the ten items are resolved. Three are resolved only in part, and I found five new ways the design can reach a conclusion without evidence. I do not accept revision 2 as the frozen Stage 2 design yet.** Stages 0 and 1 as revised are acceptable. The fixes needed for Stage 2 are small and listed in 8.4; none changes the structure.
+
+## 8.2 Item by item
+
+| Item | Status | Check |
+|---|---|---|
+| T1 inner phases | **Resolved** | (i) is outer-phase-only; inner effects are (ii)(d); corpus gets shifted/decrypted cases; S4 added. Prior 0.7. |
+| T2 `End()` path | **Resolved** | Every `Wait`-capable family truncated at 1..23 bytes, and the count of such frozen cases is reported. |
+| T3 negatives | **Partly resolved** | Unknown-path only and independent units are adopted. Gaps: unit definition for mutated traffic, padding with random bytes (N-A below), and the bound's meaning (N-B). |
+| T4 scope from B1's output | **Partly resolved** | Strata now come from public specs, not messages, and S_A is stated to give learning no credit. But S_B is defined so that B1o succeeds by construction, and the comparison to B1o is unfair (N-C). |
+| T5 coverage/G0 | **Resolved** | Pre-registered real sample, |T| >= 30, gate on the upper limit. Minor: the stated 15.7% for 1 hit in 30 is 14.9% as a one-sided 95% limit (I recomputed 0/30 = 9.5% and 1/30 = 14.9%); the decision does not change. Selection effect of "obtainable on loopback" is reported, which is the right remedy. |
+| T6 equivalence by absence | **Partly resolved** | Confidence-limit rule adopted and `inconclusive` is a result. The sample-size figure is wrong (N-D), and the baseline used for the difference is biased (N-C). |
+| T7 ratio at 0 FP | **Resolved** | H-T-11b' counts rules with certified FP <= 1e-9 that have >= 1 empirical false positive. Falsifiable; I expect it to fail (prior 0.6 is generous). |
+| T8 3 sigma | **Resolved** | Exact cross-check plus a global chi-squared test and Bonferroni. |
+| T9 baselines | **Partly resolved** | BM and BH are added; B2 is full-form. But BM's leakage rule is miscalibrated (N-E) and differs from `STAGE2_BASELINES.md`. |
+| T10 harness | **Resolved** | Recorded before any run; final-status-only equality is non-evidence. |
+| C-05 monotonicity | **Resolved** | Lemma 3' is right in outline. The `2000 * 2000 * 2^-56` floor is valid but loose: a prefix match implies the literal occurs in the final buffer, so the bound is `2000 * 2^-56`, as before. Harmless. |
+
+## 8.3 New ways to pass or fail without evidence
+
+**N-A (P, important). Padding the negative count.** Class N3 (random or high-entropy prefixes) can supply any number of "independent units" for free, so n_units >= 300 can be reached with units that carry almost no information: a rule with a 7-byte literal already has a uniform-null match probability near 2^-45, and random strings can only confirm that. Fix: require the 300 to include at least a stated minimum from structured classes (N1 and N2) and cap N3 and N4 at one third of the total.
+
+**N-B (U). What the bound is a bound on.** A Clopper-Pearson limit is valid for draws from the deployment distribution of unknown-path traffic. A designed mixture of classes is not such a draw, so the number is a statement about the test mixture. Fix: say so in the verdict wording ("on the test mixture"), and report it per class.
+
+**N-C (P, important). The comparator for "learning value" is oracle-informed and the maximum is biased.** H-B1 uses delta = M - max(B1g, B1o, B2, B5, BH). B1o is given the true message types; M must discover them. A learner will rarely beat an oracle-informed baseline, so "upper limit of delta < 5 pp" (no learning value) is nearly guaranteed by the comparator, not by the data. And the maximum of several noisy estimates is biased upward, which pushes delta down again. S_B is defined (each type has a >= 7-byte run) so that B1o succeeds by construction. Fix: decide H-B1 against **non-oracle** baselines (B1g, B1 with its own clustering, B2, B5); report B1o only as a ceiling, to separate "clustering" from "rule selection". Pick the best baseline on the selection units and evaluate it on the held-out units. Report BH separately on its own protocols, not inside the maximum.
+
+**N-D (error). Sample size.** For the "no value" test the revision gives n of about 11 for the upper limit to fall below 5 pp when the true difference is 0. That is a **50% power** figure (it uses z for alpha only). With 80% power and sigma_d = 0.1 it is about **25** units; with sigma_d = 0.3, which is more plausible when recall differences across protocols range from 0 to 1, about **223**. The unit of analysis is the protocol (cluster bootstrap), so the number that matters is protocols, probably fewer than 30. Expect "inconclusive" for H-B1 unless differences are very consistent. The TOST figure of 214 is correct.
+
+**N-E (P/F). Leakage rule.** "BM recall >= 50% of M's means leaky, discard the split" has two problems. In S_A the correct rule *is* the constant prefix, so BM matching M there is expected, not leakage, and discarding the split would throw away the deployability results. And 50% of M's recall tolerates a lot of leakage in S_B. `STAGE2_BASELINES.md` uses a leakage index (fraction of held-out first messages whose first 16 bytes appear in training) and a 5 pp rule. Fix: apply the leakage flag to S_B only; use the index and the 5 pp margin; in S_A report BM next to B1 as a floor.
+
+**N-F (F, important). The refutation clause.** Section 5.5 says H-T-06' is "refuted if < 40% qualify", and "qualify" includes the FP bound <= 1% at n_units >= 300. If the achieved n_units is below 300 (likely, see 8.5), **nobody qualifies**, so the hypothesis is refuted for lack of data, which contradicts section 5.2 (below 300 the verdict is inconclusive). Fix: define refutation only on recall and size criteria, or on an *observed* false-positive bound that is already above 1% at the achieved n; otherwise inconclusive.
+
+Smaller points: the unit for mutated known-family traffic must be the **parent message or source**, not each mutation (mutations of one parent are one unit); BH "not run" is right, but a clearly labelled B-AGENT row (see `STAGE2_BASELINES.md`) can be reported separately as long as it is never used for the commercial claim; one false positive among 300 units already gives an upper limit of 1.57%, so "supported" at 1% needs zero failures at about 300, which should be stated.
+
+## 8.4 Required before I accept Stage 2 as frozen
+
+1. N-A: minimum structured units and a cap on random and garbage units.
+2. N-B: wording of the bound as "on the test mixture", reported per class.
+3. N-C: H-B1 decided against non-oracle baselines; B1o as a ceiling; the best baseline chosen on selection units.
+4. N-D: corrected sample-size numbers, with the unit stated as protocols.
+5. N-E: leakage flag only in S_B, with the index and the 5 pp margin.
+6. N-F: refutation defined so that missing data cannot refute.
+7. Unit definition for mutated traffic (parent-based).
+
+If the theorist adopts these, I accept revision 2 as the frozen Stage 2 design, with my forecasts in section 6 unchanged.
+
+## 8.5 Can the project realistically reach 300 independent negative units?
+
+**Not from independent real traffic, no.** My estimate, labelled as such (nothing here is measured):
+
+| Source of unknown-path negatives | Realistic units | Why |
+|---|---|---|
+| N1: other novel protocols (real, loopback) | **about 10 to 25** | |T| >= 30 sampled, perhaps 15 to 25 obtainable, 1 to 3 implementations each, so 20 to 60 units; but only protocols whose first byte reaches `Unknown` count, and text-first protocols (the commonest shape) go to the text route, so I expect roughly a third to qualify |
+| N2: mutated or truncated known-family messages | **a few hundred if the unit is the distinct parent message**, fewer if it is the family | The engineer reports low diversity (for example 64 distinct strings across 219 LDAP fixtures). Parents are authored by one hand, so they are not independent sources; evidence value is weak |
+| N3: random or high-entropy | unlimited | Near-zero evidential value (N-A) |
+| N4: scanner and garbage prefixes | small | Repository policy forbids capturing external traffic; synthetic only |
+
+So 300 is reachable only by counting synthetic parent-clusters and random strings. Collecting real unknown-path traffic at that scale is ruled out by the repository's no-external-capture rule. My recommendation:
+
+- Report **two bounds**: one on independent real units (expect n of roughly 10 to 25, so about 12% to 26% at zero failures) and one on synthetic clusters. The strong claim is never made from the second alone.
+- Define a realistic verdict ladder: "supported at 5%" needs about 60 units (zero failures), "at 1%" needs about 300. State up front that the 1% verdict is not expected to be reachable in this lane, and that the likely Stage 2 outcome on the FP criterion is **inconclusive, with the number of additional independent units required stated**.
+- Say plainly to the PI that a 1% bound on deployment traffic needs real unknown-path traffic that the project cannot legally collect here.
+
+## 8.6 Updated forecasts
+
+| Quantity | Mine now |
+|---|---|
+| Stage 2 reaches a "supported" FP verdict at 1% (as designed, honest units) | about 0.05 |
+| Stage 2 reaches a "supported" verdict at 5% on real independent units | about 0.2 |
+| H-B1 is decided (not inconclusive) | about 0.35 |
+| Learning value shown (against non-oracle baselines) | about 0.1 (unchanged) |
