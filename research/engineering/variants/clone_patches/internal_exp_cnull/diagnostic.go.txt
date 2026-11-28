@@ -1,0 +1,51 @@
+package cnull
+
+// Diagnostic is the theorist's pre-registered null-conservatism diagnostic (D-013): for a rule, the uniform bits,
+// the robust bits, and the robust bits with every atom at offset 64 or beyond reset to the uniform null.
+// NullConservatismLoss = IReset64 - IRobust is the bits the pooled (position-agnostic) model beyond 63 costs; it is reported
+// apart from fundamental loss (information the data really lacks) and mechanism loss (what the matcher cannot express).
+type Diagnostic struct {
+	IUnif, IRobust, IReset64, NullConservatismLoss float64
+	HighAtoms                                      int
+}
+
+func atomLow(a Atom) bool {
+	switch a.Kind {
+	case Window:
+		return a.Lo < PosMax
+	default:
+		return a.Off < PosMax
+	}
+}
+
+// Diagnose evaluates the rule as is, then with high atoms (start offset >= 64) charged at their uniform bits.
+func (m *Model) Diagnose(r Rule) Diagnostic {
+	full := m.Evaluate(r)
+	var low, high Rule
+	for _, a := range r.Atoms {
+		if atomLow(a) {
+			low.Atoms = append(low.Atoms, a)
+		} else {
+			high.Atoms = append(high.Atoms, a)
+		}
+	}
+	d := Diagnostic{IUnif: full.IUnif, IRobust: full.IRobust, HighAtoms: len(high.Atoms)}
+	if len(high.Atoms) == 0 {
+		d.IReset64 = full.IRobust
+		return d
+	}
+	hu := m.Evaluate(high).IUnif
+	lr := 0.0
+	if len(low.Atoms) > 0 {
+		lr = m.Evaluate(low).IRobust
+	}
+	d.IReset64 = lr + hu
+	if d.IReset64 > d.IUnif {
+		d.IReset64 = d.IUnif
+	}
+	if d.IReset64 < d.IRobust {
+		d.IReset64 = d.IRobust
+	}
+	d.NullConservatismLoss = d.IReset64 - d.IRobust
+	return d
+}

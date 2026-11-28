@@ -1,0 +1,26 @@
+package cnull
+
+import "testing"
+
+func TestDiagnoseNullConservatism(t *testing.T) {
+	// Position-specific structure at offset 70: byte is 0x00 in 90% of messages, so the pooled model sees a common byte.
+	m := NewModel(corpus(9, 3000, 120, func(i int, x []byte) {
+		if i%10 != 0 {
+			x[70] = 0
+		}
+		for j := 64; j < 120; j++ {
+			if j%2 == 0 && j != 70 {
+				x[j] = 0 // pooled marginal for >=64 is zero-heavy, unlike offset 71
+			}
+		}
+	}))
+	hi := Rule{Atoms: []Atom{{Kind: Const, Off: 71, Bytes: []byte{0x17}}, {Kind: Const, Off: 0, Bytes: []byte{0xAB, 0xCD}}}}
+	d := m.Diagnose(hi)
+	if d.HighAtoms != 1 || d.IReset64 < d.IRobust-1e-9 || d.IReset64 > d.IUnif+1e-9 || d.NullConservatismLoss < 0 {
+		t.Fatalf("%+v", d)
+	}
+	lo := m.Diagnose(Rule{Atoms: []Atom{{Kind: Const, Off: 0, Bytes: []byte{1, 2, 3, 4}}}})
+	if lo.HighAtoms != 0 || lo.NullConservatismLoss != 0 {
+		t.Fatalf("%+v", lo)
+	}
+}

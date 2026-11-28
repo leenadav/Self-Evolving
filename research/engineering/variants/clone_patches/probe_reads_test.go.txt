@@ -1,0 +1,62 @@
+package engine
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/leenadav/protocol-detector/go/internal/contracts"
+)
+
+// TestProbeReadsFixed pins the max_read_offset of the fixed-class datagram probes in
+// research/engineering/variants/probe_reads.json: flipping any byte after that offset (length unchanged)
+// must not change whether the probe fires, and flipping the byte at the offset must stop it.
+func TestProbeReadsFixed(t *testing.T) {
+	d, err := NewDatagram(contracts.DefaultConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mk := func(n int, set map[int]byte) []byte {
+		x := bytes.Repeat([]byte{0x5a}, n)
+		for o, v := range set {
+			x[o] = v
+		}
+		return x
+	}
+	cases := []struct {
+		family string
+		max    int
+		msg    []byte
+	}{
+		{"quic", 4, mk(40, map[int]byte{0: 0xc0, 1: 0, 2: 0, 3: 0, 4: 1, 5: 0, 6: 0})},
+		{"dtls", 2, mk(30, map[int]byte{0: 0x16, 1: 0xfe, 2: 0xfd})},
+		{"stun", 7, mk(30, map[int]byte{0: 0x01, 4: 0x21, 5: 0x12, 6: 0xa4, 7: 0x42})},
+		{"dhcp", 239, func() []byte { x := mk(300, map[int]byte{0: 1, 236: 0x63, 237: 0x82, 238: 0x53, 239: 0x63}); return x }()},
+		{"syslog", 0, mk(30, map[int]byte{0: '<'})},
+		{"ssdp", 14, append([]byte("HTTP/1.1 200 OK"), bytes.Repeat([]byte{'x'}, 20)...)},
+	}
+	has := func(m []byte, fam string) bool {
+		for _, c := range d.candidates(m, "") {
+			if c == fam {
+				return true
+			}
+		}
+		return false
+	}
+	for _, c := range cases {
+		if !has(c.msg, c.family) {
+			t.Fatalf("%s: positive example not recognised", c.family)
+		}
+		for o := c.max + 1; o < len(c.msg); o++ {
+			m := append([]byte(nil), c.msg...)
+			m[o] ^= 0xff
+			if !has(m, c.family) {
+				t.Fatalf("%s: byte %d beyond max_read_offset %d changed the probe", c.family, o, c.max)
+			}
+		}
+		m := append([]byte(nil), c.msg...)
+		m[c.max] ^= 0xff
+		if has(m, c.family) {
+			t.Fatalf("%s: byte at max_read_offset %d is not read", c.family, c.max)
+		}
+	}
+}

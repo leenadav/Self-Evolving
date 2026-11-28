@@ -258,7 +258,7 @@ This addendum supersedes any conflicting text above.
 
 ## 12. C-gate freeze (implements `research/theory/C_GATE_NULL_SPEC.md`, PR #3)
 
-Code: `variants/clone_patches/internal_exp_cnull/*.txt` (package `exp/cnull`). Hash manifest `variants/C_GATE_FREEZE.sha256`
+Code: `variants/clone_patches/internal_exp_cnull/*.txt` (package `exp/cnull`). Hash manifest `variants/clone_patches/C_GATE_FREEZE.sha256`
 (sha256 of the manifest: `4bc879b2bb640e3a2f3dc876c0c5f11d41d8c0d74e5aa76391f1bd6e3aac9988`).
 
 Worked checks (spec section 4), as unit tests, all passing under `-race`:
@@ -301,3 +301,18 @@ Checked against the design and the frozen C gate; no code or gate file was touch
    distinguishing structure lies beyond 320 bytes are unreachable for C and D by construction. Proposed (not done): add a C sweep over `P` in {64, 128, 320, 1000},
    at a cost of more atoms per rule and more work units, reported as a separate result.
 5. **Theta and the bits side** do not depend on the window except through the union bound for windowed literals, which already charges for `|W|` positions.
+
+## 14. Collision marking beyond the probe window, and the null-conservatism diagnostic (rulings: falsifier on item 2, theorist D-013 on item 1)
+
+**Probe reads.** `variants/probe_reads.json` (sha256 `f31189fe1e723c265050121e5cd756c923b2821ebcdba8fd2f51a02a4513ba49`) lists the maximum read offset of every router
+probe, extracted by hand from the pinned source: the TCP router reads at most byte 23 (`Lookahead = 24`); the datagram probes range from byte 0 to byte 239
+(dhcp), with `sip` scanning up to 8192 bytes, `tuya-lan` also reading the last 4 bytes, and several probes also comparing the message length. The fixed-class entries are pinned
+by `TestProbeReadsFixed` (flipping a byte after the stated offset must not change the probe; flipping the byte at it must). That test already corrected one entry: `quic` reads up to byte 4 with a
+minimum length of 7, not byte 6.
+**Marking rule.** A rule is marked `collision: symbolic` only if, for every probe, either the rule's fixed bytes contradict the probe's guard (the probe cannot fire on any
+message the rule accepts) or the probe is fixed-class and the symbolic check ran up to the larger of the probe's and the rule's maximum offset. Every other rule is marked
+`collision: empirical-only`, and a rule with an atom past the probe window of any probe it is not excluded from cannot be promoted. Length-class probes are checked with the message length free,
+which over-reports potential collisions and never hides one; end-anchored and scan probes are never discharged symbolically.
+**Diagnostic.** For each oracle rule the harness reports I_unif, I_robust, and I_robust with atoms starting at offset 64 or beyond reset to uniform (`cnull.Diagnose`, additive file,
+frozen gate files unchanged: all five manifest hashes verified). `null-conservatism loss = I_reset64 − I_robust` is reported separately from fundamental loss (what the data lacks) and mechanism loss (what the matcher cannot express).
+No oracle rule set is loaded yet, so the diagnostic has been tested only on synthetic corpora.

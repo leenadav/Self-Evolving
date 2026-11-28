@@ -9,7 +9,7 @@ change a frozen gate.
 set to 64, 128, 320 or 1000 bytes. `C-W320` is the primary variant C of VARIANT_DESIGN.md. Nothing else differs between arms.
 
 ## Fixed (not tuned per arm)
-- The C gate as frozen at the manifest hash in `C_GATE_FREEZE.sha256` (nulls, theta recomputed per loaded set, the empirical gate on V, partition salt `cgate-v1`).
+- The C gate as frozen at the manifest hash in `clone_patches/C_GATE_FREEZE.sha256` (nulls, theta recomputed per loaded set, the empirical gate on V, partition salt `cgate-v1`).
 - The same miner, training and evaluation data, labels, relations table (`relations.json`, sha256 `8cf03b4b…daf0`) and the same held-out commitment for all four arms.
 - Windowed literals span at most 256 positions at every W.
 
