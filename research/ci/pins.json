@@ -1,0 +1,101 @@
+{
+  "about": "What research/ci/check_pins.py verifies besides every tracked *.sha256 sidecar. Hashes are never edited here to match a file: a mismatch is a broken freeze to report, not to paper over.",
+  "pinned_base": "352b00cce317ec513494ce4ce0e93fc25643ba63",
+  "sidecar_aliases": {
+    "research/engineering/variants/cgate_v2/CGATE_V2_FREEZE.sha256": {
+      "cnull.go": "research/engineering/variants/clone_patches/internal_exp_cnull/cnull.go.txt",
+      "rule.go": "research/engineering/variants/clone_patches/internal_exp_cnull/rule.go.txt",
+      "stats.go": "research/engineering/variants/clone_patches/internal_exp_cnull/stats.go.txt",
+      "partition.go": "research/engineering/variants/clone_patches/internal_exp_cnull/partition.go.txt",
+      "cnull_test.go": "research/engineering/variants/clone_patches/internal_exp_cnull/cnull_test.go.txt",
+      "report_terms.go": "research/engineering/variants/clone_patches/report_terms/report_terms.go.txt",
+      "doublecount_test.go": "research/engineering/variants/clone_patches/cgate_v2_candidate/doublecount_test.go.txt",
+      "field.go": "clone:go/internal/exp/cnull/field.go"
+    },
+    "research/engineering/variants/clone_patches/C_GATE_FREEZE.sha256": {
+      "cnull.go.txt": "research/engineering/variants/clone_patches/internal_exp_cnull/cnull.go.txt",
+      "cnull_test.go.txt": "research/engineering/variants/clone_patches/internal_exp_cnull/cnull_test.go.txt",
+      "partition.go.txt": "research/engineering/variants/clone_patches/internal_exp_cnull/partition.go.txt",
+      "rule.go.txt": "research/engineering/variants/clone_patches/internal_exp_cnull/rule.go.txt",
+      "stats.go.txt": "research/engineering/variants/clone_patches/internal_exp_cnull/stats.go.txt"
+    },
+    "research/engineering/variant_f/FPRIM_FREEZE.sha256": {
+      "cmd/fladder/main.go": "research/engineering/variant_f/src/fladder_main.go.txt"
+    }
+  },
+  "sidecar_superseded": [
+    {
+      "sidecar": "research/engineering/variants/C_WINDOW_SWEEP_PREREG.sha256",
+      "entry": "C_WINDOW_SWEEP_PREREG.md",
+      "pinned_at_commit": "ddff95fdc2d67143041d66ac57edd7f9d8b88f5d",
+      "current_pin": {"manifest": "research/engineering/variants/FREEZE_MANIFEST.json", "field": "window_sweep_prereg_sha256"},
+      "note": "c85bc2c changed one path reference in the pre-registration after the sidecar was written and did not update the sidecar; FREEZE_MANIFEST.json pins the current text. The check proves the sidecar hash is the file at ddff95f and the manifest hash is the file now."
+    }
+  ],
+  "manifests": [
+    {
+      "file": "research/engineering/variants/FREEZE_MANIFEST.json",
+      "base": "research/engineering/variants",
+      "pairs": {
+        "binary_sha256": "build/expvariant-linux-amd64",
+        "patch_sha256": "clone_patches/full_clone.patch.txt",
+        "c_gate_manifest_sha256": "clone_patches/C_GATE_FREEZE.sha256",
+        "probe_reads_sha256": "probe_reads.json",
+        "relations_sha256": "relations.json",
+        "window_sweep_prereg_sha256": "C_WINDOW_SWEEP_PREREG.md"
+      }
+    },
+    {
+      "file": "research/engineering/variants/FREEZE_MANIFEST_v2.json",
+      "base": "research/engineering/variants",
+      "pairs": {
+        "binary_sha256": "build/expvariant-linux-amd64-v2",
+        "patch_sha256": "clone_patches/full_clone_v2.patch.txt"
+      }
+    },
+    {
+      "file": "research/engineering/variants/cgate_v2/CGATE_V2_MANIFEST.json",
+      "base": "",
+      "pairs": {
+        "binary_sha256": "research/engineering/variants/build/expvariant-linux-amd64-cgv2",
+        "patch_sha256": "research/engineering/variants/cgate_v2/full_clone_cgv2.patch.txt",
+        "gate_files_list_sha256": "research/engineering/variants/cgate_v2/CGATE_V2_FREEZE.sha256"
+      }
+    }
+  ],
+  "declared": [
+    {
+      "file": "research/contracts/falsification/verifier/verify_retention_v2.py",
+      "sha256": "2fe8f8acc077cad8757f6a0446e790b8ec77fe74e2cf0180389a633a5a9047bd",
+      "declared_in": "research/contracts/falsification/verifier/WIRING_REVIEW_L1_V5.md",
+      "what": "contract verifier v2 (current pin)"
+    },
+    {
+      "file": "research/contracts/falsification/verifier/verify_retention.py",
+      "sha256": "461a7f7b3c19fb62f774e205295082f0e144397cd65da78983c6395c158d9584",
+      "declared_in": "research/contracts/falsification/verifier/README.md",
+      "what": "contract verifier v1 (superseded freeze, kept byte-identical)"
+    },
+    {
+      "file": "research/baselines/agent_authored/spec_registry/protocol_registry_v2.json",
+      "sha256": "ab2a3c2cb9c4ae248058dad55667c71df3985599e54deaf9f612bb35edbe2a73",
+      "declared_in": "research/falsification/R5_REGISTRY_V2_AUDIT.md",
+      "what": "spec registry v2 as audited (R-5)"
+    }
+  ],
+  "clone": {
+    "about": "research/ci/clone_check.py applies these patches, in order, to protocol-detector at pinned_base and checks the frozen files in the result.",
+    "patches": [
+      "research/engineering/variants/cgate_v2/full_clone_cgv2.patch.txt",
+      "research/engineering/l1_loop/l1_loop.patch.txt",
+      "research/engineering/variant_f/fprim.patch.txt"
+    ],
+    "freezes": [
+      {"sidecar": "research/engineering/variants/cgate_v2/CGATE_V2_FREEZE.sha256", "root": "go/internal/exp/cnull"},
+      {"sidecar": "research/engineering/variants/clone_patches/C_GATE_FREEZE.sha256", "root": "go/internal/exp/cnull", "strip_suffix": ".txt"},
+      {"sidecar": "research/engineering/l1_loop/L1_FREEZE.sha256", "root": "go/internal/exp/l1", "strip_prefix": "src/", "skip": ["l1_loop.patch.txt"]},
+      {"sidecar": "research/engineering/variant_f/FPRIM_FREEZE.sha256", "root": "go", "skip": ["fprim.patch.txt"]}
+    ],
+    "go_packages": ["./internal/exp/l1", "./internal/exp/fprim", "./internal/exp/cnull", "./cmd/fladder"]
+  }
+}
