@@ -78,7 +78,7 @@ def _len_choice(ctx):
     return best[1]
 
 
-def learn5(train, rank, q, cert_bits=None):
+def learn5(train, rank, q, cert_bits=None, use_freq=True):
     cb = CERT_BITS if cert_bits is None else cert_bits
     st = {"abstain": None}
     ctx = make_ctx(train)
@@ -94,12 +94,12 @@ def learn5(train, rank, q, cert_bits=None):
     keyed = sorted(cand, key=lambda i: (-rank(ctx, i)[0], rank(ctx, i)[1]))
     chosen = []
     for i in keyed:
-        if bu >= cb and bf >= cb:
+        if bu >= cb and (bf >= cb or not use_freq):
             break
         chosen.append(i)
         bu += 8.0
         bf += -math.log2(q[train[0][i]])
-    if bu < cb or bf < cb:
+    if bu < cb or (use_freq and bf < cb):
         st["abstain"] = "uncertified"
         return None, st
     cs = set(chosen)

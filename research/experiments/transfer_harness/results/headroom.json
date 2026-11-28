@@ -1,0 +1,1475 @@
+{
+ "scope": "tuning half, 20 resamples per n, 19.93 bits",
+ "families": {
+  "giop": {
+   "2": {
+    "messages": 11,
+    "oracle_uniform": {
+     "recall": 0.7777777777777778,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6865,
+      "window4": 0.6198333333333333,
+      "trunc_tail": 0.11283333333333333
+     }
+    },
+    "oracle_both": {
+     "recall": 0.7777777777777778,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6421666666666667,
+      "window4": 0.5666666666666667,
+      "trunc_tail": 0.11283333333333333
+     }
+    },
+    "first_uniform": {
+     "recall": 0.7777777777777778,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6865,
+      "window4": 0.6198333333333333,
+      "trunc_tail": 0.11283333333333333
+     }
+    },
+    "first_both": {
+     "recall": 0.7777777777777778,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6421666666666667,
+      "window4": 0.5666666666666667,
+      "trunc_tail": 0.11283333333333333
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.35,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 1.0
+    }
+   },
+   "3": {
+    "messages": 11,
+    "oracle_uniform": {
+     "recall": 0.83125,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.745,
+      "window4": 0.6843333333333333,
+      "trunc_tail": 0.206
+     }
+    },
+    "oracle_both": {
+     "recall": 0.83125,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.7066666666666667,
+      "window4": 0.6376666666666667,
+      "trunc_tail": 0.206
+     }
+    },
+    "first_uniform": {
+     "recall": 0.83125,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.745,
+      "window4": 0.6843333333333333,
+      "trunc_tail": 0.206
+     }
+    },
+    "first_both": {
+     "recall": 0.83125,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.7066666666666667,
+      "window4": 0.6376666666666667,
+      "trunc_tail": 0.206
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.675,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 1.0
+    }
+   },
+   "4": {
+    "messages": 11,
+    "oracle_uniform": {
+     "recall": 0.7785714285714286,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.7285,
+      "window4": 0.6698333333333333,
+      "trunc_tail": 0.19683333333333333
+     }
+    },
+    "oracle_both": {
+     "recall": 0.7785714285714286,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6911666666666667,
+      "window4": 0.6246666666666667,
+      "trunc_tail": 0.19683333333333333
+     }
+    },
+    "first_uniform": {
+     "recall": 0.7785714285714286,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.7285,
+      "window4": 0.6698333333333333,
+      "trunc_tail": 0.19683333333333333
+     }
+    },
+    "first_both": {
+     "recall": 0.7785714285714286,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6911666666666667,
+      "window4": 0.6246666666666667,
+      "trunc_tail": 0.19683333333333333
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.65,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 1.0
+    }
+   },
+   "6": {
+    "messages": 11,
+    "oracle_uniform": {
+     "recall": 0.86,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.8003333333333333,
+      "window4": 0.737,
+      "trunc_tail": 0.25316666666666665
+     }
+    },
+    "oracle_both": {
+     "recall": 0.86,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.7613333333333333,
+      "window4": 0.6885,
+      "trunc_tail": 0.25316666666666665
+     }
+    },
+    "first_uniform": {
+     "recall": 0.86,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.8003333333333333,
+      "window4": 0.737,
+      "trunc_tail": 0.25316666666666665
+     }
+    },
+    "first_both": {
+     "recall": 0.86,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.7613333333333333,
+      "window4": 0.6885,
+      "trunc_tail": 0.25316666666666665
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.86,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 1.0
+    }
+   }
+  },
+  "kerberos": {
+   "2": {
+    "messages": 25,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.19047619047619047,
+      "flip1": 0.9666666666666667,
+      "window4": 0.98,
+      "trunc_tail": 0.006666666666666667
+     }
+    },
+    "oracle_both": {
+     "recall": 0.3652173913043478,
+     "abstain": 0.35,
+     "structural_cap": 0.65,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.536923076923077,
+      "window4": 0.5587179487179487,
+      "trunc_tail": 0.0010256410256410256
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.19047619047619047,
+      "flip1": 0.9666666666666667,
+      "window4": 0.98,
+      "trunc_tail": 0.006666666666666667
+     }
+    },
+    "first_both": {
+     "recall": 0.30869565217391304,
+     "abstain": 0.35,
+     "structural_cap": 0.65,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.4674358974358974,
+      "window4": 0.48743589743589744,
+      "trunc_tail": 0.0007692307692307692
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.5369565217391304,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.65
+    }
+   },
+   "3": {
+    "messages": 25,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.19047619047619047,
+      "flip1": 0.9666666666666667,
+      "window4": 0.98,
+      "trunc_tail": 0.006666666666666667
+     }
+    },
+    "oracle_both": {
+     "recall": 0.25,
+     "abstain": 0.55,
+     "structural_cap": 0.44999999999999996,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.5451851851851852,
+      "window4": 0.5692592592592592,
+      "trunc_tail": 0.0007407407407407407
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.19047619047619047,
+      "flip1": 0.9666666666666667,
+      "window4": 0.98,
+      "trunc_tail": 0.006666666666666667
+     }
+    },
+    "first_both": {
+     "recall": 0.20909090909090908,
+     "abstain": 0.55,
+     "structural_cap": 0.44999999999999996,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.4774074074074074,
+      "window4": 0.5025925925925926,
+      "trunc_tail": 0.0007407407407407407
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.7068181818181818,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.45
+    }
+   },
+   "4": {
+    "messages": 25,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.19047619047619047,
+      "flip1": 0.9666666666666667,
+      "window4": 0.98,
+      "trunc_tail": 0.006666666666666667
+     }
+    },
+    "oracle_both": {
+     "recall": 0.04047619047619048,
+     "abstain": 0.9,
+     "structural_cap": 0.09999999999999998,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.47,
+      "window4": 0.47333333333333333,
+      "trunc_tail": 0.0033333333333333335
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.19047619047619047,
+      "flip1": 0.9666666666666667,
+      "window4": 0.98,
+      "trunc_tail": 0.006666666666666667
+     }
+    },
+    "first_both": {
+     "recall": 0.026190476190476188,
+     "abstain": 0.9,
+     "structural_cap": 0.09999999999999998,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.36833333333333335,
+      "window4": 0.37333333333333335,
+      "trunc_tail": 0.0033333333333333335
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.9261904761904762,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.1
+    }
+   },
+   "6": {
+    "messages": 25,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.19047619047619047,
+      "flip1": 0.9666666666666667,
+      "window4": 0.98,
+      "trunc_tail": 0.006666666666666667
+     }
+    },
+    "oracle_both": {
+     "recall": 0.05263157894736842,
+     "abstain": 0.9,
+     "structural_cap": 0.09999999999999998,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.5666666666666667,
+      "window4": 0.5966666666666667,
+      "trunc_tail": 0.0
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.19047619047619047,
+      "flip1": 0.9666666666666667,
+      "window4": 0.98,
+      "trunc_tail": 0.006666666666666667
+     }
+    },
+    "first_both": {
+     "recall": 0.05263157894736842,
+     "abstain": 0.9,
+     "structural_cap": 0.09999999999999998,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.5666666666666667,
+      "window4": 0.5966666666666667,
+      "trunc_tail": 0.0
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.9473684210526315,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.1
+    }
+   }
+  },
+  "ldap": {
+   "2": {
+    "messages": 64,
+    "oracle_uniform": {
+     "recall": 0.6758064516129032,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6603333333333333,
+      "window4": 0.5853333333333334,
+      "trunc_tail": 0.03883333333333333
+     }
+    },
+    "oracle_both": {
+     "recall": 0.5693548387096774,
+     "abstain": 0.15,
+     "structural_cap": 0.85,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6309803921568627,
+      "window4": 0.5776470588235294,
+      "trunc_tail": 0.04274509803921569
+     }
+    },
+    "first_uniform": {
+     "recall": 0.6556451612903225,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6236666666666667,
+      "window4": 0.5953333333333334,
+      "trunc_tail": 0.017333333333333333
+     }
+    },
+    "first_both": {
+     "recall": 0.5354838709677419,
+     "abstain": 0.15,
+     "structural_cap": 0.85,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.5947058823529412,
+      "window4": 0.5447058823529412,
+      "trunc_tail": 0.017450980392156864
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.4911290322580645,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.85
+    }
+   },
+   "3": {
+    "messages": 64,
+    "oracle_uniform": {
+     "recall": 0.4229508196721311,
+     "abstain": 0.35,
+     "structural_cap": 0.65,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6430769230769231,
+      "window4": 0.5671794871794872,
+      "trunc_tail": 0.1464102564102564
+     }
+    },
+    "oracle_both": {
+     "recall": 0.3508196721311475,
+     "abstain": 0.5,
+     "structural_cap": 0.5,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6616666666666666,
+      "window4": 0.5966666666666667,
+      "trunc_tail": 0.126
+     }
+    },
+    "first_uniform": {
+     "recall": 0.43360655737704923,
+     "abstain": 0.35,
+     "structural_cap": 0.65,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6376923076923077,
+      "window4": 0.6041025641025641,
+      "trunc_tail": 0.1476923076923077
+     }
+    },
+    "first_both": {
+     "recall": 0.3508196721311475,
+     "abstain": 0.5,
+     "structural_cap": 0.5,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6616666666666666,
+      "window4": 0.5966666666666667,
+      "trunc_tail": 0.126
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.38114754098360654,
+     "abstain": 0.35,
+     "pass_freq_cert_share": 0.5
+    }
+   },
+   "4": {
+    "messages": 64,
+    "oracle_uniform": {
+     "recall": 0.29500000000000004,
+     "abstain": 0.55,
+     "structural_cap": 0.44999999999999996,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6537037037037037,
+      "window4": 0.5796296296296296,
+      "trunc_tail": 0.22777777777777777
+     }
+    },
+    "oracle_both": {
+     "recall": 0.24166666666666664,
+     "abstain": 0.65,
+     "structural_cap": 0.35,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.659047619047619,
+      "window4": 0.5938095238095238,
+      "trunc_tail": 0.17095238095238094
+     }
+    },
+    "first_uniform": {
+     "recall": 0.30166666666666664,
+     "abstain": 0.55,
+     "structural_cap": 0.44999999999999996,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6492592592592593,
+      "window4": 0.6144444444444445,
+      "trunc_tail": 0.22962962962962963
+     }
+    },
+    "first_both": {
+     "recall": 0.24166666666666664,
+     "abstain": 0.65,
+     "structural_cap": 0.35,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.659047619047619,
+      "window4": 0.5938095238095238,
+      "trunc_tail": 0.17095238095238094
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.25833333333333336,
+     "abstain": 0.55,
+     "pass_freq_cert_share": 0.35
+    }
+   },
+   "6": {
+    "messages": 64,
+    "oracle_uniform": {
+     "recall": 0.26724137931034486,
+     "abstain": 0.6,
+     "structural_cap": 0.4,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6766666666666666,
+      "window4": 0.5925,
+      "trunc_tail": 0.07041666666666667
+     }
+    },
+    "oracle_both": {
+     "recall": 0.20862068965517241,
+     "abstain": 0.7,
+     "structural_cap": 0.30000000000000004,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.665,
+      "window4": 0.5983333333333334,
+      "trunc_tail": 0.02
+     }
+    },
+    "first_uniform": {
+     "recall": 0.275,
+     "abstain": 0.6,
+     "structural_cap": 0.4,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.6708333333333333,
+      "window4": 0.6325,
+      "trunc_tail": 0.07041666666666667
+     }
+    },
+    "first_both": {
+     "recall": 0.20862068965517241,
+     "abstain": 0.7,
+     "structural_cap": 0.30000000000000004,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.665,
+      "window4": 0.5983333333333334,
+      "trunc_tail": 0.02
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.24568965517241378,
+     "abstain": 0.6,
+     "pass_freq_cert_share": 0.3
+    }
+   }
+  },
+  "onc-rpc": {
+   "2": {
+    "messages": 11,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.9328333333333333,
+      "window4": 0.8913333333333333,
+      "trunc_tail": 0.052333333333333336
+     }
+    },
+    "oracle_both": {
+     "recall": 0.32222222222222224,
+     "abstain": 0.25,
+     "structural_cap": 0.75,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.31577777777777777,
+      "window4": 0.20644444444444446,
+      "trunc_tail": 0.022
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.9328333333333333,
+      "window4": 0.8913333333333333,
+      "trunc_tail": 0.052333333333333336
+     }
+    },
+    "first_both": {
+     "recall": 0.3055555555555555,
+     "abstain": 0.25,
+     "structural_cap": 0.75,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.3877777777777778,
+      "window4": 0.37377777777777776,
+      "trunc_tail": 0.018666666666666668
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.48888888888888893,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.75
+    }
+   },
+   "3": {
+    "messages": 11,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.9333333333333333,
+      "window4": 0.89,
+      "trunc_tail": 0.03
+     }
+    },
+    "oracle_both": {
+     "recall": 0.24375,
+     "abstain": 0.4,
+     "structural_cap": 0.6,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.33611111111111114,
+      "window4": 0.225,
+      "trunc_tail": 0.019166666666666665
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.9333333333333333,
+      "window4": 0.89,
+      "trunc_tail": 0.03
+     }
+    },
+    "first_both": {
+     "recall": 0.24375,
+     "abstain": 0.4,
+     "structural_cap": 0.6,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.4247222222222222,
+      "window4": 0.42194444444444446,
+      "trunc_tail": 0.019166666666666665
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.60625,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.6
+    }
+   },
+   "4": {
+    "messages": 11,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.9333333333333333,
+      "window4": 0.89,
+      "trunc_tail": 0.03
+     }
+    },
+    "oracle_both": {
+     "recall": 0.07142857142857142,
+     "abstain": 0.8,
+     "structural_cap": 0.19999999999999996,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.37166666666666665,
+      "window4": 0.2966666666666667,
+      "trunc_tail": 0.018333333333333333
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.9333333333333333,
+      "window4": 0.89,
+      "trunc_tail": 0.03
+     }
+    },
+    "first_both": {
+     "recall": 0.07142857142857142,
+     "abstain": 0.8,
+     "structural_cap": 0.19999999999999996,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.44333333333333336,
+      "window4": 0.47,
+      "trunc_tail": 0.018333333333333333
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.8714285714285713,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.2
+    }
+   },
+   "6": {
+    "messages": 11,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.9333333333333333,
+      "window4": 0.89,
+      "trunc_tail": 0.03
+     }
+    },
+    "oracle_both": {
+     "recall": 0.0,
+     "abstain": 1.0,
+     "structural_cap": 0.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": null,
+      "flip1": null,
+      "window4": null,
+      "trunc_tail": null
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.9333333333333333,
+      "window4": 0.89,
+      "trunc_tail": 0.03
+     }
+    },
+    "first_both": {
+     "recall": 0.0,
+     "abstain": 1.0,
+     "structural_cap": 0.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": null,
+      "flip1": null,
+      "window4": null,
+      "trunc_tail": null
+     }
+    },
+    "v2c_scratch": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.0
+    }
+   }
+  },
+  "rdp": {
+   "2": {
+    "messages": 15,
+    "oracle_uniform": {
+     "recall": 0.8692307692307691,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.7863333333333333,
+      "window4": 0.757,
+      "trunc_tail": 0.295
+     }
+    },
+    "oracle_both": {
+     "recall": 0.7076923076923077,
+     "abstain": 0.05,
+     "structural_cap": 0.95,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.4903508771929825,
+      "window4": 0.24087719298245613,
+      "trunc_tail": 0.18842105263157893
+     }
+    },
+    "first_uniform": {
+     "recall": 0.8692307692307691,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.7863333333333333,
+      "window4": 0.757,
+      "trunc_tail": 0.295
+     }
+    },
+    "first_both": {
+     "recall": 0.6076923076923078,
+     "abstain": 0.05,
+     "structural_cap": 0.95,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.5391228070175439,
+      "window4": 0.4968421052631579,
+      "trunc_tail": 0.21350877192982456
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.4807692307692307,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.95
+    }
+   },
+   "3": {
+    "messages": 15,
+    "oracle_uniform": {
+     "recall": 0.8916666666666666,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.8058333333333333,
+      "window4": 0.7776666666666666,
+      "trunc_tail": 0.28583333333333333
+     }
+    },
+    "oracle_both": {
+     "recall": 0.7708333333333333,
+     "abstain": 0.05,
+     "structural_cap": 0.95,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.5045614035087719,
+      "window4": 0.1975438596491228,
+      "trunc_tail": 0.17719298245614035
+     }
+    },
+    "first_uniform": {
+     "recall": 0.8916666666666666,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.8058333333333333,
+      "window4": 0.7776666666666666,
+      "trunc_tail": 0.28583333333333333
+     }
+    },
+    "first_both": {
+     "recall": 0.65,
+     "abstain": 0.05,
+     "structural_cap": 0.95,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.5496491228070175,
+      "window4": 0.4392982456140351,
+      "trunc_tail": 0.20684210526315788
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.5791666666666667,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.95
+    }
+   },
+   "4": {
+    "messages": 15,
+    "oracle_uniform": {
+     "recall": 0.9181818181818182,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.8253333333333334,
+      "window4": 0.7983333333333333,
+      "trunc_tail": 0.27666666666666667
+     }
+    },
+    "oracle_both": {
+     "recall": 0.6,
+     "abstain": 0.25,
+     "structural_cap": 0.75,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.518,
+      "window4": 0.22155555555555556,
+      "trunc_tail": 0.17466666666666666
+     }
+    },
+    "first_uniform": {
+     "recall": 0.9181818181818182,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.8253333333333334,
+      "window4": 0.7983333333333333,
+      "trunc_tail": 0.27666666666666667
+     }
+    },
+    "first_both": {
+     "recall": 0.5227272727272727,
+     "abstain": 0.25,
+     "structural_cap": 0.75,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.554,
+      "window4": 0.43,
+      "trunc_tail": 0.1971111111111111
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.6954545454545455,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.75
+    }
+   },
+   "6": {
+    "messages": 15,
+    "oracle_uniform": {
+     "recall": 0.9222222222222222,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.8426666666666667,
+      "window4": 0.815,
+      "trunc_tail": 0.31666666666666665
+     }
+    },
+    "oracle_both": {
+     "recall": 0.4833333333333333,
+     "abstain": 0.4,
+     "structural_cap": 0.6,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.5422222222222223,
+      "window4": 0.23083333333333333,
+      "trunc_tail": 0.21861111111111112
+     }
+    },
+    "first_uniform": {
+     "recall": 0.9222222222222222,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.8426666666666667,
+      "window4": 0.815,
+      "trunc_tail": 0.31666666666666665
+     }
+    },
+    "first_both": {
+     "recall": 0.4611111111111111,
+     "abstain": 0.4,
+     "structural_cap": 0.6,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.5561111111111111,
+      "window4": 0.30277777777777776,
+      "trunc_tail": 0.2263888888888889
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.8166666666666667,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 0.6
+    }
+   }
+  },
+  "smb1": {
+   "2": {
+    "messages": 31,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.98,
+      "window4": 0.96,
+      "trunc_tail": 0.8566666666666667
+     }
+    },
+    "oracle_both": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.98,
+      "window4": 0.9433333333333334,
+      "trunc_tail": 0.8566666666666667
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.98,
+      "window4": 0.96,
+      "trunc_tail": 0.8566666666666667
+     }
+    },
+    "first_both": {
+     "recall": 0.810344827586207,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.8168333333333333,
+      "window4": 0.7728333333333334,
+      "trunc_tail": 0.7393333333333333
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.810344827586207,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 1.0
+    }
+   },
+   "3": {
+    "messages": 31,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.98,
+      "window4": 0.96,
+      "trunc_tail": 0.8566666666666667
+     }
+    },
+    "oracle_both": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.98,
+      "window4": 0.9433333333333334,
+      "trunc_tail": 0.8566666666666667
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.98,
+      "window4": 0.96,
+      "trunc_tail": 0.8566666666666667
+     }
+    },
+    "first_both": {
+     "recall": 0.8571428571428571,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.8613333333333333,
+      "window4": 0.8193333333333334,
+      "trunc_tail": 0.7713333333333333
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.8196428571428571,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 1.0
+    }
+   },
+   "4": {
+    "messages": 31,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.98,
+      "window4": 0.96,
+      "trunc_tail": 0.8566666666666667
+     }
+    },
+    "oracle_both": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.98,
+      "window4": 0.9433333333333334,
+      "trunc_tail": 0.8566666666666667
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.98,
+      "window4": 0.96,
+      "trunc_tail": 0.8566666666666667
+     }
+    },
+    "first_both": {
+     "recall": 0.888888888888889,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.891,
+      "window4": 0.8503333333333334,
+      "trunc_tail": 0.7926666666666666
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.888888888888889,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 1.0
+    }
+   },
+   "6": {
+    "messages": 31,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.98,
+      "window4": 0.96,
+      "trunc_tail": 0.8566666666666667
+     }
+    },
+    "oracle_both": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.98,
+      "window4": 0.9433333333333334,
+      "trunc_tail": 0.8566666666666667
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.98,
+      "window4": 0.96,
+      "trunc_tail": 0.8566666666666667
+     }
+    },
+    "first_both": {
+     "recall": 0.96,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.9503333333333334,
+      "window4": 0.9123333333333333,
+      "trunc_tail": 0.8353333333333334
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.96,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 1.0
+    }
+   }
+  },
+  "smb2": {
+   "2": {
+    "messages": 58,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.9833333333333333,
+      "window4": 0.9733333333333334,
+      "trunc_tail": 0.91
+     }
+    },
+    "oracle_both": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.97,
+      "window4": 0.9566666666666667,
+      "trunc_tail": 0.91
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.9833333333333333,
+      "window4": 0.9733333333333334,
+      "trunc_tail": 0.91
+     }
+    },
+    "first_both": {
+     "recall": 0.6910714285714286,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.689,
+      "window4": 0.6733333333333333,
+      "trunc_tail": 0.6365
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.6633928571428571,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 1.0
+    }
+   },
+   "3": {
+    "messages": 58,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.9833333333333333,
+      "window4": 0.9733333333333334,
+      "trunc_tail": 0.91
+     }
+    },
+    "oracle_both": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.97,
+      "window4": 0.9566666666666667,
+      "trunc_tail": 0.91
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.9833333333333333,
+      "window4": 0.9733333333333334,
+      "trunc_tail": 0.91
+     }
+    },
+    "first_both": {
+     "recall": 0.8545454545454545,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.8386666666666667,
+      "window4": 0.827,
+      "trunc_tail": 0.7841666666666667
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.8263636363636364,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 1.0
+    }
+   },
+   "4": {
+    "messages": 58,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.9833333333333333,
+      "window4": 0.9733333333333334,
+      "trunc_tail": 0.91
+     }
+    },
+    "oracle_both": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.97,
+      "window4": 0.9566666666666667,
+      "trunc_tail": 0.91
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.9833333333333333,
+      "window4": 0.9733333333333334,
+      "trunc_tail": 0.91
+     }
+    },
+    "first_both": {
+     "recall": 0.9740740740740741,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.9473333333333334,
+      "window4": 0.9336666666666666,
+      "trunc_tail": 0.8878333333333334
+     }
+    },
+    "v2c_scratch": {
+     "recall": 0.9453703703703704,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 1.0
+    }
+   },
+   "6": {
+    "messages": 58,
+    "oracle_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.9833333333333333,
+      "window4": 0.9733333333333334,
+      "trunc_tail": 0.91
+     }
+    },
+    "oracle_both": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.97,
+      "window4": 0.9566666666666667,
+      "trunc_tail": 0.91
+     }
+    },
+    "first_uniform": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.1984126984126984,
+      "flip1": 0.9833333333333333,
+      "window4": 0.9733333333333334,
+      "trunc_tail": 0.91
+     }
+    },
+    "first_both": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "structural_cap": 1.0,
+     "lookalike_accept_rate_given_certified": {
+      "cross_cluster": 0.0,
+      "flip1": 0.97,
+      "window4": 0.9566666666666667,
+      "trunc_tail": 0.91
+     }
+    },
+    "v2c_scratch": {
+     "recall": 1.0,
+     "abstain": 0.0,
+     "pass_freq_cert_share": 1.0
+    }
+   }
+  }
+ }
+}

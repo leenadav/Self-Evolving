@@ -12,3 +12,5 @@ Learner v5p (`transferx/learner5.py`): v2c segments, LEN decision by the v2c MDL
 **Permissiveness (F-11 C2), descriptive:** acceptance on the touched dev look-alike negatives at n = 4 (pooled over cross-cluster fixtures and three synthetic classes; false accepts / negatives, A0-first): giop 9076/21860, kerberos 447/2052, ldap 2990/7182, onc-rpc 1118/4372, rdp 5315/16500, smb1 15204/20520, smb2 16613/20520. Minimal templates accept most single-byte-mutated own messages, as the amendment warned; every recall figure here is "gate pending" (untouched F-5 set not yet run). Mean constants per template 2-8, mean frequency-null bits 21-26, uniform bits at least 19.93 by construction.
 
 **Registered predictions affected:** P-T3-2 (PC1 passes) not met. P-T3-3 to P-T3-11 not evaluated (arms not run).
+
+**Correction (see HEADROOM_ANALYSIS.md, point 4):** the look-alike mutations hit any byte of the message but templates see only the first 24 bytes (80-87% of message bytes are outside the window in kerberos, smb1, smb2), so the high acceptance of single-byte mutations is largely a window effect, not permissiveness of the chosen constants.
