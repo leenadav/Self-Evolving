@@ -11,6 +11,6 @@ Open classic sessions: 61 stun-client (Vovida stund client) sessions against cot
 
 All 101 first datagrams fail at the same single site. Source: `go/internal/protocols/framed/datagram_services.go`, function `stunDatagram`, the first condition: `len(data) < 20 || data[0]&0xc0 != 0 || !bytes.Equal(data[4:8], {0x21,0x12,0xa4,0x42})`. Classic RFC 3489 messages satisfy the length and top-bits conditions; they fail the magic-cookie comparison, because bytes 4 to 7 are the first four bytes of the transaction id. So the first failure is that one comparison, for requests and replies alike, and no later check is reached.
 
-Other classic-looking datagrams in the same lab pool (coturn clients, aioice) that fail the same site are RFC 5389 server replies to classic requests (0x0101) and TURN ChannelData frames (types 0x4000 to 0x7FFF), which are not classic STUN; they are excluded from the counts above.
+Not covered: other cookie-less datagrams exist in the open STUN pool under coturn client lineages and aioice (type 0x0101 and values in 0x4000 to 0x7FFF). They fail at the same site, but I did not classify what they are, so they are not counted here.
 
-Limits: one classic client code base (stun-client) and one server (coturn) in the open set; one lineage cluster. The 0/40 identification result of the earlier audit is explained entirely by this one condition.
+Limits: one classic client code base (stun-client) and one server (coturn) in the open set; one lineage cluster. The 0/40 identification result of the earlier audit is explained by this one condition for these sessions.
