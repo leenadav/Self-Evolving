@@ -1,0 +1,172 @@
+package rules
+
+import (
+	"encoding/json"
+	"os"
+	"reflect"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/leenadav/protocol-detector/go/internal/contracts"
+)
+
+var allStatuses = []contracts.Status{contracts.Detecting, contracts.Identified, contracts.Unknown, contracts.Malformed,
+	contracts.Incomplete, contracts.BudgetExhausted, contracts.Invalidated, ""}
+
+const (
+	reasonNoDispatch = "No supported datagram structure selected"
+	reasonQUICVN     = "QUIC Version Negotiation requires a list of 32-bit versions"
+)
+
+// datagramReasons is every distinct reason the frozen datagram answers carry, the two allowed ones, the ambiguity reason
+// (A2) and near-misses of the allowed ones (case, whitespace, prefix, suffix).
+func datagramReasons(t *testing.T) []string {
+	t.Helper()
+	b, err := os.ReadFile("../../../../migration/fixtures/cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Cases []struct {
+			Kind     string
+			Expected json.RawMessage
+		}
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	set := map[string]bool{"": true, "Ambiguous datagram matches multiple supported structures": true}
+	for _, r := range []string{reasonNoDispatch, reasonQUICVN} {
+		set[r], set[strings.ToLower(r)], set[r+" "], set[" "+r], set[r+"."], set[r[:len(r)-1]] = true, true, true, true, true, true
+	}
+	for _, c := range doc.Cases {
+		if c.Kind != "datagram" {
+			continue
+		}
+		var e struct{ Observation struct{ Reason string } }
+		if json.Unmarshal(c.Expected, &e) == nil {
+			set[e.Observation.Reason] = true
+		}
+	}
+	out := make([]string, 0, len(set))
+	for r := range set {
+		out = append(out, r)
+	}
+	sort.Strings(out)
+	if len(out) < 50 {
+		t.Fatalf("only %d reasons", len(out))
+	}
+	return out
+}
+
+var hints = []string{"", "ntp", "quic", "dns", "stun", " ", "x"}
+
+func alwaysSet(t *testing.T) *Set {
+	t.Helper()
+	// fires on any datagram of at least one byte: mask 0 at offset 0
+	r, err := DecodeRule([]byte(`{"ID":"t/any","Consts":[{"Side":0,"Offset":0,"Value":"AA==","Mask":"AA=="}]}`), "t/any")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &Set{Auth: []AuthRule{{AuthEntry: AuthEntry{ID: "t/any", Family: "ntp"}, SHA256: "x", R: r}}}
+}
+
+// TestGuardExhaustive covers status x reason x hint: the guard is true for exactly the two allowlisted pairs with no hint.
+func TestGuardExhaustive(t *testing.T) {
+	reasons := datagramReasons(t)
+	n, yes := 0, 0
+	for _, st := range allStatuses {
+		for _, r := range reasons {
+			for _, h := range hints {
+				n++
+				got := Guard(h, contracts.Observation{Status: st, Reason: r})
+				want := h == "" && ((st == contracts.Unknown && r == reasonNoDispatch) || (st == contracts.Malformed && r == reasonQUICVN))
+				if got != want {
+					t.Fatalf("Guard(%q, %s/%q) = %v", h, st, r, got)
+				}
+				if got {
+					yes++
+				}
+			}
+		}
+	}
+	if yes != 2 {
+		t.Fatalf("guard true on %d of %d combinations, want 2", yes, n)
+	}
+	t.Logf("%d combinations (%d statuses x %d reasons x %d hints), guard true on 2", n, len(allStatuses), len(reasons), len(hints))
+}
+
+// TestOverrideNoSideEffects: with a rule that fires on everything, every observation outside the guard comes back deeply
+// equal (identified answers above all); inside it the result is an evolved identification and the input is not mutated.
+func TestOverrideNoSideEffects(t *testing.T) {
+	s := alwaysSet(t)
+	reasons := datagramReasons(t)
+	data := []byte{0xe3, 0, 0, 0}
+	for _, st := range allStatuses {
+		for _, r := range reasons {
+			for _, h := range hints {
+				proto := "dns"
+				in := contracts.Observation{Status: st, Reason: r, Transport: "udp", Scope: "datagram", OfferedALPN: []string{},
+					Evidence: []contracts.Evidence{{Field: "f", Value: "v", Source: "wire", Strength: "structural"}}, ApplicationProtocol: &proto}
+				keep := in
+				keep.Evidence = append([]contracts.Evidence(nil), in.Evidence...)
+				out := s.Override(data, h, in)
+				if !reflect.DeepEqual(in, keep) {
+					t.Fatal("input mutated")
+				}
+				if !Guard(h, in) {
+					if !reflect.DeepEqual(out, in) {
+						t.Fatalf("changed outside the guard: %s/%q hint %q", st, r, h)
+					}
+					continue
+				}
+				if out.Status != contracts.Identified || out.ApplicationProtocol == nil || *out.ApplicationProtocol != "ntp" ||
+					out.Scope != "evolved_rule" || len(out.Evidence) != 1 || out.Evidence[0].Strength != "heuristic" ||
+					out.Evidence[0].Source != "evolved_rule:t/any" || !strings.Contains(out.Reason, r) {
+					t.Fatalf("evolved answer: %+v", out)
+				}
+			}
+		}
+	}
+}
+
+func TestOverrideRespectsLenInAndEmptySet(t *testing.T) {
+	s := alwaysSet(t)
+	s.Auth[0].LenIn = []int{48, 68, 72}
+	g := contracts.Observation{Status: contracts.Unknown, Reason: reasonNoDispatch}
+	for _, n := range []int{1, 47, 49, 67, 71, 73} {
+		if out := s.Override(make([]byte, n), "", g); out.Status != contracts.Unknown {
+			t.Fatalf("len %d fired", n)
+		}
+	}
+	for _, n := range []int{48, 68, 72} {
+		if out := s.Override(make([]byte, n), "", g); out.Status != contracts.Identified {
+			t.Fatalf("len %d did not fire", n)
+		}
+	}
+	if out := (&Set{}).Override(make([]byte, 48), "", g); !reflect.DeepEqual(out, g) {
+		t.Fatal("empty set changed the answer")
+	}
+}
+
+func TestAuthHashBindsEveryField(t *testing.T) {
+	base := alwaysSet(t)
+	h0 := base.AuthSHA256()
+	muts := []func(*AuthRule){
+		func(a *AuthRule) { a.ID = "t/other" },
+		func(a *AuthRule) { a.Family = "quic" },
+		func(a *AuthRule) { a.LenIn = []int{48} },
+		func(a *AuthRule) { a.SHA256 = "y" },
+	}
+	for i, m := range muts {
+		s := alwaysSet(t)
+		m(&s.Auth[0])
+		if s.AuthSHA256() == h0 {
+			t.Fatalf("mutation %d keeps the hash", i)
+		}
+	}
+	if (&Set{}).AuthSHA256() == h0 {
+		t.Fatal("empty set hash equals a non-empty one")
+	}
+}

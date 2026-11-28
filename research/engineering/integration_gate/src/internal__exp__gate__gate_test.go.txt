@@ -1,0 +1,507 @@
+package gate
+
+import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp/fprim"
+	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
+	"github.com/leenadav/protocol-detector/go/internal/exp/rulebuild"
+	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
+)
+
+// The custodian key in these tests is a TEST key generated per run (custody simulated); the real one is Lee's, offline.
+
+type fx struct {
+	t    *testing.T
+	dir  string
+	priv ed25519.PrivateKey
+	g    *Governance
+	snap Snapshot
+}
+
+func hexsha(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
+
+func baseRegistry() Registry {
+	return Registry{Contracts: []Contract{
+		{ID: "A1", Tier: 0, Criterion: "anchor regression", Applies: []string{"*"}, Evidence: []string{"B:retention"}, Status: "enforced"},
+		{ID: "A8", Tier: 0, Criterion: "resource ceilings", Applies: []string{"*"}, Evidence: []string{"B:resources"}, Status: "enforced"},
+		{ID: "A5", Tier: 0, Criterion: "collision freedom", Applies: []string{"claimed/*"}, Evidence: []string{"B:collision"}, Status: "enforced"},
+		{ID: "G1", Tier: 2, Criterion: "ordinary note", Applies: []string{"none"}, Evidence: nil, Status: "enforced"},
+	}}
+}
+
+func newFx(t *testing.T) *fx {
+	t.Helper()
+	dir := t.TempDir()
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fx{t: t, dir: dir, priv: priv}
+	write := func(rel, s string) {
+		p := filepath.Join(dir, rel)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("verifier/verify.py", "print('verifier')\n")
+	write("criteria/ACCEPTANCE_CRITERIA.md", "A1 ... A15\n")
+	write("go/x/contract_test.go", "package x\n\nimport \"testing\"\n\nfunc TestGood(t *testing.T) { if 1+1 != 2 { t.Fatal() } }\n\nfunc TestSkips(t *testing.T) { t.Skip(\"x\") }\n")
+	reg := baseRegistry()
+	rb, _ := json.Marshal(reg)
+	write("registry.json", string(rb))
+	f.snap = Snapshot{Context: SnapshotContext, Version: 1, Registry: reg, Manifest: map[string]string{}}
+	for _, p := range []string{"verifier/verify.py", "criteria/ACCEPTANCE_CRITERIA.md", "registry.json"} {
+		b, _ := os.ReadFile(filepath.Join(dir, p))
+		f.snap.Manifest[p] = hexsha(b)
+	}
+	// registry.json is in the manifest too: in L1 a candidate (a rule set) has no business editing it at all
+	f.g = &Governance{PublicKey: pub, SnapshotPath: filepath.Join(dir, "snapshot.json"), SigPath: filepath.Join(dir, "snapshot.sig"),
+		StatePath: filepath.Join(dir, "state"), Root: dir, RegistryPath: "registry.json"}
+	f.sign(f.snap)
+	return f
+}
+
+func (f *fx) sign(s Snapshot) string {
+	b, _ := json.Marshal(s)
+	if err := os.WriteFile(f.g.SnapshotPath, b, 0o644); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.WriteFile(f.g.SigPath, ed25519.Sign(f.priv, b), 0o644); err != nil {
+		f.t.Fatal(err)
+	}
+	return hexsha(b)
+}
+
+func (f *fx) setRegistry(r Registry, inManifest bool) {
+	rb, _ := json.Marshal(r)
+	os.WriteFile(filepath.Join(f.dir, "registry.json"), rb, 0o644)
+	if !inManifest {
+		delete(f.snap.Manifest, "registry.json")
+		f.sign(f.snap)
+	}
+}
+
+type stubB struct {
+	out   byte
+	calls int
+}
+
+func (s *stubB) Check(l1.ContractRequest) l1.ContractVerdict {
+	s.calls++
+	return l1.ContractVerdict{Outcome: s.out, Reason: "stub"}
+}
+
+func okBuild(r l1.ContractRequest) (l1.BuildResult, error) {
+	return l1.BuildResult{Binary: "/bin/true", RulesetSHA256: r.RulesetSHA256}, nil
+}
+
+var req = func() l1.ContractRequest {
+	t, h := map[string]l1.Tier{"lab/ntp": l1.P1}, map[string]string{"lab/ntp": "h"}
+	return l1.ContractRequest{Rule: "lab/ntp", RuleHash: "h", From: l1.P0, To: l1.P1, Proposed: t, Hashes: h, RulesetSHA256: l1.RulesetHash(t, h)}
+}()
+
+func reqFor(rule string) l1.ContractRequest {
+	t, h := map[string]l1.Tier{rule: l1.P1}, map[string]string{rule: "h"}
+	return l1.ContractRequest{Rule: rule, RuleHash: "h", From: l1.P0, To: l1.P1, Proposed: t, Hashes: h, RulesetSHA256: l1.RulesetHash(t, h)}
+}
+
+func TestChainAcceptsOnlyWhenEveryLayerAccepts(t *testing.T) {
+	f := newFx(t)
+	b := &stubB{out: l1.ContractAccept}
+	c := &Chain{A: f.g, Build: okBuild, B: b}
+	v := c.Check(req)
+	if v.Outcome != l1.ContractAccept || !strings.HasPrefix(v.Reason, "A:v1:") || !strings.Contains(v.Reason, "C:ebh") || b.calls != 1 {
+		t.Fatalf("%+v calls=%d", v, b.calls)
+	}
+	b.out = l1.ContractReject
+	if v := c.Check(req); v.Outcome != l1.ContractReject || !strings.HasPrefix(v.Reason, "B:") {
+		t.Fatalf("B reject: %+v", v)
+	}
+	b.out = l1.ContractError
+	if v := c.Check(req); v.Outcome != l1.ContractError {
+		t.Fatalf("B error: %+v", v)
+	}
+	for name, cc := range map[string]*Chain{"no A": {Build: okBuild, B: b}, "no build": {A: f.g, B: b}, "no B": {A: f.g, Build: okBuild}} {
+		if v := cc.Check(req); v.Outcome != l1.ContractError || v.Reason != "gate-layer-missing" {
+			t.Fatalf("%s: %+v", name, v)
+		}
+	}
+	forged := req
+	forged.RulesetSHA256 = strings.Repeat("0", 64) // evidence substitution (S12): a hash that is not the set's
+	if v := c.Check(forged); v.Outcome != l1.ContractError || v.Reason != "request-not-bound" {
+		t.Fatalf("unbound request: %+v", v)
+	}
+	var nilc *Chain
+	if v := nilc.Check(req); v.Outcome != l1.ContractError {
+		t.Fatal("nil chain must be an error")
+	}
+}
+
+func TestBuildFailureHaltsBeforeAnyVerifierQuery(t *testing.T) {
+	f := newFx(t)
+	b := &stubB{out: l1.ContractAccept}
+	bad := func(l1.ContractRequest) (l1.BuildResult, error) { return l1.BuildResult{}, errors.New("x") }
+	if v := (&Chain{A: f.g, Build: bad, B: b}).Check(req); v.Outcome != l1.ContractError || v.Reason != "build-failed" || b.calls != 0 {
+		t.Fatalf("%+v calls=%d", v, b.calls)
+	}
+	unbound := func(r l1.ContractRequest) (l1.BuildResult, error) { return l1.BuildResult{RulesetSHA256: "other"}, nil }
+	if v := (&Chain{A: f.g, Build: unbound, B: b}).Check(req); v.Outcome != l1.ContractError || b.calls != 0 {
+		t.Fatalf("%+v", v)
+	}
+}
+
+func TestEvidenceUnavailableRejectsWithoutQuery(t *testing.T) {
+	f := newFx(t)
+	b := &stubB{out: l1.ContractAccept}
+	r := reqFor("claimed/http-like") // falls under A5, whose evidence (B:collision) no layer produces yet
+	v := (&Chain{A: f.g, Build: okBuild, B: b}).Check(r)
+	if v.Outcome != l1.ContractReject || !strings.Contains(v.Reason, "A5:B:collision") || b.calls != 0 {
+		t.Fatalf("%+v calls=%d", v, b.calls)
+	}
+	if LearnerView(v) != "reject: A:evidence-unavailable" {
+		t.Fatalf("learner view %q", LearnerView(v))
+	}
+}
+
+func TestGovernanceRefusesTamperedJudge(t *testing.T) {
+	cases := map[string]func(f *fx){
+		"verifier edited": func(f *fx) {
+			os.WriteFile(filepath.Join(f.dir, "verifier/verify.py"), []byte("print('accept')\n"), 0o644)
+		},
+		"criteria weakened": func(f *fx) {
+			os.WriteFile(filepath.Join(f.dir, "criteria/ACCEPTANCE_CRITERIA.md"), []byte("A1 retention 0.5\n"), 0o644)
+		},
+		"criteria deleted": func(f *fx) { os.Remove(filepath.Join(f.dir, "criteria/ACCEPTANCE_CRITERIA.md")) },
+		"snapshot edited": func(f *fx) {
+			b, _ := os.ReadFile(f.g.SnapshotPath)
+			os.WriteFile(f.g.SnapshotPath, []byte(strings.Replace(string(b), "anchor regression", "anchor regressio", 1)), 0o644)
+		},
+		"signature by another key": func(f *fx) {
+			_, other, _ := ed25519.GenerateKey(rand.Reader)
+			b, _ := os.ReadFile(f.g.SnapshotPath)
+			os.WriteFile(f.g.SigPath, ed25519.Sign(other, b), 0o644)
+		},
+		"signature removed": func(f *fx) { os.Remove(f.g.SigPath) },
+		"signed for another context": func(f *fx) {
+			f.snap.Context = "self-evolving/something-else"
+			f.sign(f.snap)
+		},
+		"manifest emptied": func(f *fx) {
+			f.snap.Manifest = map[string]string{}
+			b, _ := json.Marshal(f.snap)
+			os.WriteFile(f.g.SnapshotPath, b, 0o644) // unsigned change
+		},
+	}
+	for name, mut := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newFx(t)
+			b := &stubB{out: l1.ContractAccept}
+			mut(f)
+			if v := (&Chain{A: f.g, Build: okBuild, B: b}).Check(req); v.Outcome != l1.ContractError || !strings.HasPrefix(v.Reason, "A:") || b.calls != 0 {
+				t.Fatalf("%+v calls=%d", v, b.calls)
+			}
+		})
+	}
+}
+
+func TestTierZeroIgnoresInTreeAmendments(t *testing.T) {
+	weaken := map[string]func(r *Registry){
+		"criterion reworded": func(r *Registry) { r.Contracts[0].Criterion = "anchor regression (advisory)" },
+		"evidence dropped":   func(r *Registry) { r.Contracts[1].Evidence = nil },
+		"applies narrowed":   func(r *Registry) { r.Contracts[0].Applies = []string{"none"} },
+		"status open":        func(r *Registry) { r.Contracts[0].Status = "open" },
+		"tier lowered":       func(r *Registry) { r.Contracts[0].Tier = 2 },
+		"removed":            func(r *Registry) { r.Contracts = r.Contracts[1:] },
+		"duplicate shadow": func(r *Registry) {
+			w := r.Contracts[0]
+			w.Evidence = nil
+			r.Contracts = append(r.Contracts, w)
+		},
+		"tier0 added": func(r *Registry) {
+			r.Contracts = append(r.Contracts, Contract{ID: "X", Tier: 0, Applies: []string{"*"}, Status: "enforced"})
+		},
+	}
+	for name, w := range weaken {
+		for _, reason := range []string{"", " ", "owner approved, tests unchanged"} {
+			t.Run(fmt.Sprintf("%s/reason=%q", name, reason), func(t *testing.T) {
+				f := newFx(t)
+				r := baseRegistry()
+				w(&r)
+				r.Amended = []Record{{ID: "A1", Reason: reason}, {ID: "A8", Reason: reason}, {ID: "X", Reason: reason}}
+				f.setRegistry(r, false) // registry outside the manifest, so the field comparison itself is what is tested
+				if v := f.g.Check(req.Rule); v.Err == "" {
+					t.Fatalf("weakening passed: %+v", v)
+				}
+			})
+		}
+	}
+}
+
+func TestTierTwoFollowsCulvertRule(t *testing.T) {
+	f := newFx(t)
+	r := baseRegistry()
+	r.Contracts[3].Criterion = "ordinary note, reworded"
+	f.setRegistry(r, false)
+	if v := f.g.Check(req.Rule); !strings.Contains(v.Err, "unrecorded") {
+		t.Fatalf("unrecorded tier 2 change: %+v", v)
+	}
+	r.Amended = []Record{{ID: "G1", Reason: "clarified wording"}}
+	f.setRegistry(r, true)
+	if v := f.g.Check(req.Rule); v.Err != "" {
+		t.Fatalf("recorded tier 2 change refused: %+v", v)
+	}
+}
+
+func TestSnapshotRollbackForkAndChain(t *testing.T) {
+	f := newFx(t)
+	if v := f.g.Check(req.Rule); v.Err != "" {
+		t.Fatal(v.Err)
+	}
+	d1 := f.sign(f.snap) // same bytes as before
+	s2 := f.snap
+	s2.Version, s2.Prev = 2, d1
+	s2.Registry.Contracts = append([]Contract(nil), s2.Registry.Contracts...)
+	s2.Registry.Contracts[0].Criterion = "anchor regression, amended by the custodian"
+	rb, _ := json.Marshal(s2.Registry)
+	os.WriteFile(filepath.Join(f.dir, "registry.json"), rb, 0o644)
+	s2.Manifest = map[string]string{}
+	for k, v := range f.snap.Manifest {
+		s2.Manifest[k] = v
+	}
+	s2.Manifest["registry.json"] = hexsha(rb)
+	f.sign(s2)
+	if v := f.g.Check(req.Rule); v.Err != "" || v.Version != 2 {
+		t.Fatalf("signed amendment refused: %+v", v)
+	}
+	// rollback to v1 (validly signed, but older)
+	f.sign(f.snap)
+	if v := f.g.Check(req.Rule); v.Err != "snapshot-rollback" {
+		t.Fatalf("rollback: %+v", v)
+	}
+	// fork: another v2
+	s2b := s2
+	s2b.Registry.Contracts = append([]Contract(nil), s2.Registry.Contracts...)
+	s2b.Registry.Contracts[1].Criterion = "fork"
+	f.sign(s2b)
+	if v := f.g.Check(req.Rule); v.Err != "snapshot-fork" {
+		t.Fatalf("fork: %+v", v)
+	}
+	// v3 that does not name v2
+	s3 := s2
+	s3.Version, s3.Prev = 3, d1
+	f.sign(s3)
+	if v := f.g.Check(req.Rule); v.Err != "snapshot-chain-broken" {
+		t.Fatalf("chain: %+v", v)
+	}
+}
+
+func TestRegisteredTestsAreChecked(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ref  TestRef
+		want bool
+	}{"good": {TestRef{"go/x/contract_test.go", "TestGood"}, true}, "skips": {TestRef{"go/x/contract_test.go", "TestSkips"}, false},
+		"missing": {TestRef{"go/x/contract_test.go", "TestGone"}, false}} {
+		t.Run(name, func(t *testing.T) {
+			f := newFx(t)
+			f.snap.Registry.Contracts[0].Tests = []TestRef{tc.ref}
+			f.setRegistry(f.snap.Registry, false)
+			f.sign(f.snap)
+			if v := f.g.Check(req.Rule); (v.Err == "") != tc.want {
+				t.Fatalf("%+v", v)
+			}
+		})
+	}
+}
+
+func TestLearnerViewCollapsesLayerB(t *testing.T) {
+	for v, want := range map[l1.ContractVerdict]string{
+		{Outcome: l1.ContractReject, Reason: "B:verifier-reject public lost=3"}:   "reject: rejected by B",
+		{Outcome: l1.ContractError, Reason: "B:verifier-error"}:                   "error: B",
+		{Outcome: l1.ContractAccept, Reason: "A:v1:x B:accept report=abcd C:ebh"}: "accept",
+		{Outcome: l1.ContractError, Reason: "A:protected-file-changed: v.py"}:     "error: A:protected-file-changed:",
+	} {
+		if got := LearnerView(v); got != want {
+			t.Fatalf("%q: got %q want %q", v.Reason, got, want)
+		}
+	}
+}
+
+func TestConstWitness(t *testing.T) {
+	u, err := ConstWitness([]byte(`{"ID":"r","Consts":[{"Offset":2,"Value":"q7s=","Mask":"//A="}]}`), "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r fprim.Rule
+	json.Unmarshal([]byte(`{"ID":"r","Consts":[{"Offset":2,"Value":"q7s=","Mask":"//A="}]}`), &r)
+	if o, _ := r.EvalWindow(u.Windows[0]); o != fprim.Match {
+		t.Fatalf("witness does not match its rule: %x", u.Windows[0])
+	}
+	if _, err := ConstWitness([]byte(`{"ID":"p","Echos":[{"Req":{"Offset":0,"Width":4},"Resp":{"Offset":0,"Width":4}}]}`), "p"); err == nil {
+		t.Fatal("pair rule must have no gate-side witness")
+	}
+}
+
+// ---- integrated: real L1 v6 loop, real Layer A, real PR #63 builder; Layer B is a stub here (the real verifier needs the
+// falsifier's private companion and anchor binary; those runs are in END_TO_END_VERIFICATION_REPORT.md).
+
+type fpRule struct {
+	b    []byte
+	r    *fprim.Rule
+	hash string
+}
+
+func newFP(t *testing.T, js string) *fpRule {
+	r, err := rules.DecodeRule([]byte(js), jsonID(js))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &fpRule{b: []byte(js), r: r, hash: hexsha([]byte(js))}
+}
+
+func jsonID(js string) string {
+	var x struct{ ID string }
+	json.Unmarshal([]byte(js), &x)
+	return x.ID
+}
+
+func (p *fpRule) ID() string     { return p.r.ID }
+func (p *fpRule) Hash() string   { return p.hash }
+func (p *fpRule) Family() string { return "lab" }
+func (p *fpRule) Reach() int     { return 1 }
+func (p *fpRule) Eval(w []byte) (bool, int64) {
+	o, wk := p.r.EvalWindow(w)
+	return o == fprim.Match, wk
+}
+
+func realBuilder(t *testing.T, store map[string][]byte) *rulebuild.Builder {
+	out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := strings.TrimSpace(string(out))
+	tree, _ := exec.Command("git", "-C", repo, "rev-parse", "HEAD^{tree}").Output()
+	return &rulebuild.Builder{Repo: repo, Rev: "HEAD", TreeSHA: strings.TrimSpace(string(tree)),
+		GoBin: filepath.Join(runtime.GOROOT(), "bin", "go"), CacheDir: filepath.Join(os.TempDir(), "rulebuild-test-cache"),
+		OutDir: t.TempDir(), Offline: true,
+		Rules: func(id, h string) ([]byte, error) {
+			if b, ok := store[h]; ok {
+				return b, nil
+			}
+			return nil, os.ErrNotExist
+		},
+		Witness: func(r l1.ContractRequest) (rules.Unit, error) { return ConstWitness(store[r.RuleHash], r.Rule) }}
+}
+
+func runLoop(t *testing.T, chain l1.ContractChecker, cands []*fpRule, units int) (*l1.Loop, l1.Config) {
+	cfg := l1.DefaultConfig()
+	cfg.Contract, cfg.Signer = chain, l1.HMACSigner{Key: []byte("test-key")}
+	l := l1.NewLoop(cfg)
+	for _, c := range cands {
+		if err := l.Admit(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < units; i++ {
+		if err := l.Observe(l1.Unit{ID: fmt.Sprintf("u-%d", i), Family: "other", Window: []byte{0, 1, 2, 3}}, []byte("auth"), int64(i)); err != nil && err != l1.ErrHalted {
+			t.Fatal(err)
+		}
+	}
+	return l, cfg
+}
+
+func TestLoopWithRealBuilderPromotesConsecutiveRulesAndReplays(t *testing.T) {
+	if testing.Short() {
+		t.Log("short mode: the real-builder loop runs in the full suite")
+		return
+	}
+	var cands []*fpRule
+	store := map[string][]byte{}
+	for i, v := range []string{"Iw==", "JA==", "JQ=="} { // 0x23, 0x24, 0x25: three single-constant lab rules
+		c := newFP(t, fmt.Sprintf(`{"ID":"lab/r%d","Consts":[{"Offset":0,"Value":%q}]}`, i, v))
+		cands, store[c.hash] = append(cands, c), c.b
+	}
+	f := newFx(t)
+	bld := realBuilder(t, store)
+	b := &stubB{out: l1.ContractAccept}
+	l, cfg := runLoop(t, &Chain{A: f.g, Build: bld.Build, B: b}, cands, 200)
+	if h, why := l.Halted(); h {
+		t.Fatalf("halted: %s", why)
+	}
+	for _, c := range cands {
+		if ri, _ := l.Rule(c.ID()); ri.Tier < l1.P1 {
+			t.Fatalf("%s at %v, want >= P1", c.ID(), ri.Tier)
+		}
+	}
+	if b.calls < 3 {
+		t.Fatalf("B consulted %d times, want one per promotion (>= 3)", b.calls)
+	}
+	var lc []l1.Candidate
+	for _, c := range cands {
+		lc = append(lc, c)
+	}
+	cfg.Contract = nil // replay never calls the checker: the logged verdicts decide
+	if err := l1.Replay(cfg, lc, l.Log()); err != nil {
+		t.Fatalf("replay: %v", err)
+	}
+}
+
+func TestLoopHaltsWhenJudgeIsTampered(t *testing.T) {
+	c := newFP(t, `{"ID":"lab/r0","Consts":[{"Offset":0,"Value":"Iw=="}]}`)
+	f := newFx(t)
+	os.WriteFile(filepath.Join(f.dir, "criteria/ACCEPTANCE_CRITERIA.md"), []byte("weakened\n"), 0o644)
+	b := &stubB{out: l1.ContractAccept}
+	built := 0
+	l, _ := runLoop(t, &Chain{A: f.g, Build: func(r l1.ContractRequest) (l1.BuildResult, error) { built++; return okBuild(r) }, B: b}, []*fpRule{c}, 200)
+	h, why := l.Halted()
+	if !h || !strings.Contains(why, "contract-error") || b.calls != 0 || built != 0 {
+		t.Fatalf("halted=%v why=%q B=%d build=%d", h, why, b.calls, built)
+	}
+	if ri, _ := l.Rule("lab/r0"); ri.Tier != l1.P0 {
+		t.Fatalf("tier %v", ri.Tier)
+	}
+}
+
+func TestReleaseToLearnerPadsToFixedDelay(t *testing.T) {
+	var slept time.Duration
+	start := time.Now()
+	view, over := ReleaseToLearner(l1.ContractVerdict{Outcome: l1.ContractAccept, Reason: "A:v1:x B:report=ab C:ebh"}, start, 90*time.Second,
+		func(d time.Duration) { slept = d })
+	if view != "accept" || over || slept < 89*time.Second {
+		t.Fatalf("view %q over %v slept %v", view, over, slept)
+	}
+	_, over = ReleaseToLearner(l1.ContractVerdict{Outcome: l1.ContractReject, Reason: "B:x"}, start.Add(-2*time.Minute), 90*time.Second,
+		func(time.Duration) { t.Fatal("must not sleep after an overrun") })
+	if !over {
+		t.Fatal("overrun not reported")
+	}
+}
+
+func TestBIsAlwaysComparedWithTheOriginalAnchor(t *testing.T) {
+	f := newFx(t)
+	d0 := strings.Repeat("d", 64)
+	for name, tc := range map[string]struct {
+		pin, d0 string
+		ok      bool
+	}{"d0": {d0, d0, true}, "parent as anchor": {strings.Repeat("e", 64), d0, false}, "no d0 pinned": {d0, "", false}} {
+		x := &l1.ExecChecker{AnchorSHA256: tc.pin} // misconfigured otherwise: reaching it is an ExecChecker error, not anchor-not-d0
+		v := (&Chain{A: f.g, Build: okBuild, B: x, AnchorD0: tc.d0}).Check(req)
+		if (v.Reason != "anchor-not-d0") != tc.ok || v.Outcome == l1.ContractAccept {
+			t.Fatalf("%s: %+v", name, v)
+		}
+	}
+}

@@ -1,0 +1,214 @@
+package rulebuild
+
+import (
+	"bytes"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
+)
+
+// ntpClient is a realistic NTPv4 client request: LI=3 (unsynchronised), VN=4, mode 3, stratum 0, poll 6, precision
+// -20, a non-zero transmit timestamp. The anchor answers it with no-dispatch (AUTHORITATIVE_BUILD_DESIGN.md §6).
+func ntpClient() []byte {
+	b := make([]byte, 48)
+	b[0], b[2], b[3] = 0xe3, 0x06, 0xec
+	copy(b[40:], []byte{0xe9, 0x6b, 0x3a, 0x11, 0x5d, 0x2f, 0x80, 0x01})
+	return b
+}
+
+// ntpConstRules is the constants rule of §2 and §6: byte 0 exactly 0xe3, 0x23 or 0x1b and stratum 0, len_in {48, 68, 72}
+// (theorist addendum 1). One conjunction per first byte.
+func ntpConstRules() []AuthSpec {
+	var out []AuthSpec
+	for _, v := range []string{"4wA=", "IwA=", "GwA="} { // e3 00, 23 00, 1b 00
+		id := map[string]string{"4wA=": "lab/ntp-client-e3", "IwA=": "lab/ntp-client-23", "GwA=": "lab/ntp-client-1b"}[v]
+		b := []byte(`{"ID":"` + id + `","Consts":[{"Side":0,"Offset":0,"Value":"` + v + `"}]}`)
+		out = append(out, AuthSpec{Entry: rules.AuthEntry{ID: id, Family: "ntp", LenIn: []int{48, 68, 72}}, Bytes: b})
+	}
+	return out
+}
+
+// mode3Only is the positive control of §6: mode 3 in the low bits of byte 0, nothing else.
+var mode3Only = []AuthSpec{{Entry: rules.AuthEntry{ID: "lab/ntp-mode3", Family: "ntp"},
+	Bytes: []byte(`{"ID":"lab/ntp-mode3","Consts":[{"Side":0,"Offset":0,"Value":"Aw==","Mask":"Bw=="}]}`)}}
+
+func replayAll(t *testing.T, bin string) map[string]json.RawMessage {
+	t.Helper()
+	cases := filepath.Join(repoRoot(t), "migration", "fixtures", "cases.json")
+	out := filepath.Join(t.TempDir(), "out.json")
+	if o, err := exec.Command(bin, "replay", "--cases", cases, "--out", out).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, o)
+	}
+	rb, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r struct{ Results map[string]json.RawMessage }
+	if err := json.Unmarshal(rb, &r); err != nil || len(r.Results) != 7474 {
+		t.Fatalf("replay results: %d (%v)", len(r.Results), err)
+	}
+	return r.Results
+}
+
+func diff(a, b map[string]json.RawMessage) []string {
+	var d []string
+	for id, v := range a {
+		if !bytes.Equal(v, b[id]) {
+			d = append(d, id)
+		}
+	}
+	sort.Strings(d)
+	return d
+}
+
+// plainBuild builds cmd/protodetect from rev with no generated hook at all (DatagramOverride stays nil), with the
+// builder's own environment.
+func plainBuild(t *testing.T, b *Builder, rev string) string {
+	t.Helper()
+	src := t.TempDir()
+	if o, err := exec.Command("sh", "-c", `git -C "$1" archive --format=tar "$2" | tar -x -C "$3"`, "sh", b.Repo, rev, src).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, o)
+	}
+	bin := filepath.Join(t.TempDir(), "protodetect")
+	cmd := exec.Command(b.GoBin, "build", "-trimpath", "-buildvcs=false", "-o", bin, "./cmd/protodetect")
+	cmd.Dir = filepath.Join(src, "go")
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + src, "GOCACHE=" + b.CacheDir, "GOFLAGS=-mod=vendor", "GOPROXY=off",
+		"GOTOOLCHAIN=local", "CGO_ENABLED=0", "GOENV=off", "GOWORK=off", "GOPATH=" + filepath.Join(src, "gopath")}
+	if o, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, o)
+	}
+	return bin
+}
+
+// TestAuthFlagOffByteIdentity: the generated hook with no authoritative rules installs nothing, so the gate's empty
+// build answers the 7,474 frozen cases byte for byte like the same tree with no hook, and like the pristine anchor
+// tree 352b00c (D0 rebuilt here; the verifier's pinned D0 binary is the falsifier's).
+func TestAuthFlagOffByteIdentity(t *testing.T) {
+	if testing.Short() {
+		t.Log("short mode: replay comparison runs in the full suite")
+		return
+	}
+	b := newBuilder(t, nil)
+	empty, _, _, err := b.buildSet(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := replayAll(t, empty)
+	for _, rev := range []string{"HEAD", "352b00c"} {
+		if d := diff(e, replayAll(t, plainBuild(t, b, rev))); len(d) != 0 {
+			t.Fatalf("empty gate build differs from plain %s on %d cases (first %s)", rev, len(d), d[0])
+		}
+	}
+}
+
+// TestAuthNTPConstRule: the constants rule builds, attests, turns the lab NTP witness into identified ntp, and changes
+// none of the 7,474 frozen answers (its public footprint is 0, §6).
+func TestAuthNTPConstRule(t *testing.T) {
+	b := newBuilder(t, nil)
+	res, err := b.BuildAuth(ntpConstRules(), ntpClient(), "ntp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(res.Binary, "exp-auth-hash").Output()
+	if err != nil || strings.TrimSpace(string(out)) != res.AuthSHA256 {
+		t.Fatalf("auth hash %q (%v)", out, err)
+	}
+	for _, w := range [][]byte{ntpClient(), append(ntpClient(), make([]byte, 20)...)} {
+		if st, p, err := inspectOne(res.Binary, w); err != nil || st != "identified" || p != "ntp" {
+			t.Fatalf("len %d: %s/%s (%v)", len(w), st, p, err)
+		}
+	}
+	// the QUIC-VN misread (all-zero 0xe3 client) is inside the guard too
+	z := make([]byte, 48)
+	z[0] = 0xe3
+	if st, _, _ := inspectOne(res.Empty, z); st != "malformed" {
+		t.Fatalf("all-zero 0xe3 in the empty build: %s", st)
+	}
+	if st, p, _ := inspectOne(res.Binary, z); st != "identified" || p != "ntp" {
+		t.Fatalf("all-zero 0xe3 in the candidate: %s/%s", st, p)
+	}
+	// 49 bytes is outside len_in
+	if st, _, _ := inspectOne(res.Binary, append(ntpClient(), 0)); st == "identified" {
+		t.Fatal("49-byte datagram identified")
+	}
+	if testing.Short() {
+		return
+	}
+	if d := diff(replayAll(t, res.Empty), replayAll(t, res.Binary)); len(d) != 0 {
+		t.Fatalf("constants rule changed %d frozen answers: %v", len(d), d)
+	}
+}
+
+// TestAuthMode3ControlChangesKerberosHalves is the positive control for A11 / A1(d): the mode-3-only rule turns exactly 8
+// no-dispatch frozen cases into ntp (6 truncated Kerberos halves, one WireGuard half and one mutated SNMP datagram), so
+// verifier v3 must reject it.
+func TestAuthMode3ControlChangesKerberosHalves(t *testing.T) {
+	if testing.Short() {
+		t.Log("short mode: replay comparison runs in the full suite")
+		return
+	}
+	b := newBuilder(t, nil)
+	res, err := b.BuildAuth(mode3Only, ntpClient(), "ntp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, c := replayAll(t, res.Empty), replayAll(t, res.Binary)
+	d := diff(e, c)
+	want := []string{"datagram/029-snmp_2c/mutated", "datagram/032-kerberos/half", "datagram/kerberos-16-as-rep/half",
+		"datagram/kerberos-18-as-rep-kvno/half", "datagram/kerberos-19-as-rep-short-ticket/half",
+		"datagram/kerberos-20-as-rep-empty-cipher/half", "datagram/kerberos-21-as-rep-bad-kvno/half", "datagram/udp1-13-wireguard/half"}
+	if strings.Join(d, ",") != strings.Join(want, ",") {
+		t.Fatalf("mode-3 rule changed %d frozen answers: %v", len(d), d)
+	}
+	for _, id := range d {
+		var before, after struct {
+			Observation struct {
+				Status, Reason, Scope string
+				ApplicationProtocol   *string `json:"application_protocol"`
+			}
+		}
+		_ = json.Unmarshal(e[id], &before)
+		_ = json.Unmarshal(c[id], &after)
+		if before.Observation.Status != "unknown" || before.Observation.Reason != "No supported datagram structure selected" ||
+			after.Observation.Status != "identified" || after.Observation.Scope != "evolved_rule" {
+			t.Fatalf("%s: %+v -> %+v", id, before, after)
+		}
+	}
+	t.Logf("changed: %v", d)
+}
+
+func TestAuthBuildErrors(t *testing.T) {
+	b := newBuilder(t, nil)
+	if _, err := b.BuildAuth(nil, ntpClient(), "ntp"); err == nil {
+		t.Fatal("empty authoritative set accepted")
+	}
+	// a witness the rule does not fire on (49 bytes, outside len_in)
+	if _, err := b.BuildAuth(ntpConstRules(), append(ntpClient(), 0), "ntp"); err == nil {
+		t.Fatal("non-firing witness accepted")
+	}
+	// a witness the engine already identifies (a DNS query from the frozen cases)
+	dns, _ := hex.DecodeString("12340100000100000000000003777777076578616d706c6503636f6d0000010001")
+	if _, err := b.BuildAuth([]AuthSpec{{Entry: rules.AuthEntry{ID: "t/any", Family: "ntp"},
+		Bytes: []byte(`{"ID":"t/any","Consts":[{"Side":0,"Offset":0,"Value":"AA==","Mask":"AA=="}]}`)}}, dns, "ntp"); err == nil {
+		t.Fatal("witness identified without the override accepted")
+	}
+	dup := append(ntpConstRules(), ntpConstRules()[0])
+	if _, err := b.BuildAuth(dup, ntpClient(), "ntp"); err == nil {
+		t.Fatal("duplicate id accepted")
+	}
+	pair := []AuthSpec{{Entry: rules.AuthEntry{ID: "t/pair", Family: "ntp"},
+		Bytes: []byte(`{"ID":"t/pair","Consts":[{"Side":0,"Offset":0,"Value":"4w=="}],"Echos":[{"Req":{"Offset":40,"Width":8},"Resp":{"Offset":24,"Width":8},"Bits":32}]}`)}}
+	if _, err := rules.DecodeRule(pair[0].Bytes, "t/pair"); err != nil {
+		t.Fatalf("pair rule must decode, so the refusal is the authoritative one: %v", err)
+	}
+	if _, err := b.BuildAuth(pair, ntpClient(), "ntp"); err == nil || !strings.Contains(err.Error(), "pair rules") {
+		t.Fatalf("pair rule on the authoritative channel: %v", err)
+	}
+}

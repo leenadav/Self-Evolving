@@ -1,0 +1,138 @@
+package rulebuild
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"time"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
+)
+
+// AuthSpec is one authoritative-channel rule for an experimental build (AUTHORITATIVE_BUILD_DESIGN.md §1): the manifest
+// entry (its File is assigned by the builder) and the rule bytes.
+type AuthSpec struct {
+	Entry rules.AuthEntry
+	Bytes []byte
+}
+
+// authSHA checks the specs as the candidate will load them and returns the hash the binary must print (exp-auth-hash).
+func authSHA(auth []AuthSpec) (string, error) {
+	s := &rules.Set{}
+	seen := map[string]bool{}
+	for _, a := range auth {
+		if seen[a.Entry.ID] || a.Entry.Family == "" {
+			return "", fmt.Errorf("auth rule %s: duplicate id or empty family", a.Entry.ID)
+		}
+		seen[a.Entry.ID] = true
+		r, err := rules.DecodeRule(a.Bytes, a.Entry.ID)
+		if err != nil {
+			return "", err
+		}
+		if r.IsPair() {
+			return "", fmt.Errorf("auth rule %s: pair rules have no authoritative datagram form", a.Entry.ID)
+		}
+		e := a.Entry
+		e.File = ""
+		s.Auth = append(s.Auth, rules.AuthRule{AuthEntry: e, SHA256: sha(a.Bytes), R: r})
+	}
+	return rules.SortedAuth(s).AuthSHA256(), nil
+}
+
+// AuthResult is an experimental authoritative candidate and the empty-set build it is compared with.
+type AuthResult struct {
+	Binary, Empty string
+	AuthSHA256    string
+}
+
+// BuildAuth builds the candidate with no L1 rules and the given authoritative set, and the same tree with no rules at all
+// (B(∅): the same hook, no override installed). The authoritative witness, one unhinted datagram, must be identified as
+// family in the candidate and must not be identified in B(∅). Every failure is an error. The result is experimental:
+// nothing here labels it authoritative (that needs C:certificate, D-044).
+func (b *Builder) BuildAuth(auth []AuthSpec, witness []byte, family string) (AuthResult, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(auth) == 0 {
+		return AuthResult{}, errors.New("no authoritative rules")
+	}
+	h, err := authSHA(auth)
+	if err != nil {
+		return AuthResult{}, err
+	}
+	bin, rec, _, err := b.buildWith(nil, nil, auth)
+	if err != nil {
+		return AuthResult{}, err
+	}
+	empty, _, _, err := b.buildWith(nil, nil, nil)
+	if err != nil {
+		return AuthResult{}, fmt.Errorf("empty build: %v", err)
+	}
+	cs, cp, err := inspectOne(bin, witness)
+	if err != nil {
+		return AuthResult{}, fmt.Errorf("witness run: %v", err)
+	}
+	es, _, err := inspectOne(empty, witness)
+	if err != nil {
+		return AuthResult{}, fmt.Errorf("empty witness run: %v", err)
+	}
+	if cs != "identified" || cp != family {
+		return AuthResult{}, fmt.Errorf("authoritative witness: candidate answers %s/%s, want identified/%s", cs, cp, family)
+	}
+	if es == "identified" {
+		return AuthResult{}, errors.New("authoritative witness is already identified without the override")
+	}
+	if rec.AuthSHA256 != h {
+		return AuthResult{}, errors.New("build record auth hash differs from the request")
+	}
+	return AuthResult{Binary: bin, Empty: empty, AuthSHA256: h}, nil
+}
+
+// inspectOne runs the binary's own replay command (the verifier's entry point) on one unhinted datagram and returns the
+// published status and application_protocol.
+func inspectOne(bin string, data []byte) (status, proto string, err error) {
+	dir, err := os.MkdirTemp("", "auth-witness-")
+	if err != nil {
+		return "", "", err
+	}
+	defer os.RemoveAll(dir)
+	exp := `{"metrics":{"bytes_inspected":0,"bytes_received":0,"candidates_selected":0,"events_emitted":0,"parser_calls":0,"signature_candidates":0,"updates":0},"observation":{"application":null,"application_protocol":null,"encryption":null,"evidence":[],"hostname":null,"offered_alpn":[],"reason":"","scope":"datagram","status":"unknown","transport":"udp"}}`
+	doc := fmt.Sprintf(`{"schema":1,"canonicalization":{},"reference":{},"cases":[{"id":"witness","kind":"datagram","label":"witness","hint":null,"config":{},"payload":%q,"expected":%s}]}`,
+		hex.EncodeToString(data), exp)
+	in, out := filepath.Join(dir, "cases.json"), filepath.Join(dir, "out.json")
+	if err := os.WriteFile(in, []byte(doc), 0o600); err != nil {
+		return "", "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if o, err := exec.CommandContext(ctx, bin, "replay", "--cases", in, "--out", out).CombinedOutput(); err != nil {
+		return "", "", fmt.Errorf("%v: %s", err, o)
+	}
+	rb, err := os.ReadFile(out)
+	if err != nil {
+		return "", "", err
+	}
+	var r struct {
+		Results map[string]struct {
+			Observation struct {
+				Status              string  `json:"status"`
+				ApplicationProtocol *string `json:"application_protocol"`
+			} `json:"observation"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(rb, &r); err != nil {
+		return "", "", err
+	}
+	w, ok := r.Results["witness"]
+	if !ok || w.Observation.Status == "" {
+		return "", "", errors.New("no witness result")
+	}
+	if w.Observation.ApplicationProtocol != nil {
+		proto = *w.Observation.ApplicationProtocol
+	}
+	return w.Observation.Status, proto, nil
+}

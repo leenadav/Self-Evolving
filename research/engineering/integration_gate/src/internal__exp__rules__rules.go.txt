@@ -1,0 +1,238 @@
+// Package rules is the embedded rule set of a candidate engine binary (rule-set-to-binary build, Self-Evolving PR #63).
+//
+// The builder (package rulebuild) writes the rule files and manifest.json into embedded/ of a fresh copy of the tree and
+// builds cmd/protodetect with a one-line hook that calls Intercept. In the source tree the set is empty, so a binary built
+// from the tree behaves exactly like the anchor. Rules are evaluated only in the shadow channel (exp-shadow); the engine's
+// authoritative commands (replay, detect, ...) never see them, so every L1 tier (P0 to P3, all advisory) leaves the
+// authoritative output byte-identical.
+package rules
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"path"
+	"sort"
+
+	"github.com/leenadav/protocol-detector/go/internal/exp/fprim"
+	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
+)
+
+//go:embed embedded
+var files embed.FS
+
+// Limits shared with the builder (PR #63 section 6).
+const (
+	MaxRules     = 1024
+	MaxRuleBytes = 64 << 10
+)
+
+// Entry is one manifest line. File is relative to embedded/. Tier is the L1 tier the loop proposed.
+type Entry struct {
+	ID   string  `json:"id"`
+	Tier l1.Tier `json:"tier"`
+	File string  `json:"file"`
+}
+
+// Manifest lists the rule set. Canary is the builder's synthetic rule: embedded and evaluated, but never part of the
+// rule-set hash or the printed ids.
+type Manifest struct {
+	Rules  []Entry     `json:"rules"`
+	Canary *Entry      `json:"canary,omitempty"`
+	Auth   []AuthEntry `json:"auth,omitempty"`
+}
+
+// Rule is one loaded rule with its content hash (sha256 of the file bytes, the loop's rule hash).
+type Rule struct {
+	Entry
+	SHA256 string
+	R      *fprim.Rule
+}
+
+// Set is the loaded, validated embedded set.
+type Set struct {
+	Rules  []Rule
+	Canary *Rule
+	Auth   []AuthRule
+}
+
+// DecodeRule parses a rule file strictly: unknown fields, trailing data, an empty id or an id different from want are
+// errors, never a skipped rule.
+func DecodeRule(b []byte, want string) (*fprim.Rule, error) {
+	if len(b) > MaxRuleBytes {
+		return nil, fmt.Errorf("rule %s: %d bytes > %d", want, len(b), MaxRuleBytes)
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	var r fprim.Rule
+	if err := d.Decode(&r); err != nil {
+		return nil, fmt.Errorf("rule %s: %v", want, err)
+	}
+	if d.More() {
+		return nil, fmt.Errorf("rule %s: trailing data", want)
+	}
+	if r.ID == "" || r.ID != want {
+		return nil, fmt.Errorf("rule %s: file id %q", want, r.ID)
+	}
+	for _, x := range r.Derives {
+		switch x.Fn {
+		case "ws_accept", "b64", "sha1", "sha256", "crc32":
+		default:
+			return nil, fmt.Errorf("rule %s: unknown derive fn %q", want, x.Fn)
+		}
+	}
+	if len(r.Consts)+len(r.Checks)+len(r.Echos)+len(r.Derives) == 0 {
+		return nil, fmt.Errorf("rule %s: no atom", want)
+	}
+	return &r, nil
+}
+
+func sum(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
+
+func load(fsys embed.FS) (*Set, error) {
+	mb, err := fsys.ReadFile("embedded/manifest.json")
+	if err != nil {
+		return nil, err
+	}
+	d := json.NewDecoder(bytes.NewReader(mb))
+	d.DisallowUnknownFields()
+	var m Manifest
+	if err := d.Decode(&m); err != nil {
+		return nil, fmt.Errorf("manifest: %v", err)
+	}
+	if len(m.Rules) > MaxRules {
+		return nil, fmt.Errorf("manifest: %d rules > %d", len(m.Rules), MaxRules)
+	}
+	one := func(e Entry) (Rule, error) {
+		if path.Base(e.File) != e.File || e.File == "manifest.json" {
+			return Rule{}, fmt.Errorf("rule %s: bad file name %q", e.ID, e.File)
+		}
+		b, err := fsys.ReadFile("embedded/" + e.File)
+		if err != nil {
+			return Rule{}, err
+		}
+		r, err := DecodeRule(b, e.ID)
+		if err != nil {
+			return Rule{}, err
+		}
+		return Rule{Entry: e, SHA256: sum(b), R: r}, nil
+	}
+	s := &Set{}
+	seen := map[string]bool{}
+	for _, e := range m.Rules {
+		if seen[e.ID] {
+			return nil, fmt.Errorf("manifest: duplicate id %s", e.ID)
+		}
+		seen[e.ID] = true
+		if e.Tier > l1.P3 {
+			return nil, fmt.Errorf("rule %s: tier %d", e.ID, e.Tier)
+		}
+		r, err := one(e)
+		if err != nil {
+			return nil, err
+		}
+		s.Rules = append(s.Rules, r)
+	}
+	if m.Canary != nil {
+		if seen[m.Canary.ID] {
+			return nil, fmt.Errorf("manifest: canary id %s collides", m.Canary.ID)
+		}
+		r, err := one(*m.Canary)
+		if err != nil {
+			return nil, err
+		}
+		s.Canary = &r
+	}
+	for _, a := range m.Auth {
+		if seen[a.ID] || a.Family == "" {
+			return nil, fmt.Errorf("auth rule %s: duplicate id or empty family", a.ID)
+		}
+		seen[a.ID] = true
+		r, err := one(Entry{ID: a.ID, File: a.File})
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range a.LenIn {
+			if n <= 0 || n > 65535 {
+				return nil, fmt.Errorf("auth rule %s: len_in %d", a.ID, n)
+			}
+		}
+		s.Auth = append(s.Auth, AuthRule{AuthEntry: a, SHA256: r.SHA256, R: r.R})
+	}
+	sortAuth(s.Auth)
+	sort.Slice(s.Rules, func(i, j int) bool { return s.Rules[i].ID < s.Rules[j].ID })
+	return s, nil
+}
+
+// Load reads the set embedded in this binary. It is recomputed from the embedded bytes at every call, never from a
+// constant, so a stale manifest cannot pass attestation.
+func Load() (*Set, error) { return load(files) }
+
+// RulesetSHA256 is l1.RulesetHash over the embedded rules (canary excluded): the value the builder must attest equals
+// ContractRequest.RulesetSHA256.
+func (s *Set) RulesetSHA256() string {
+	t, h := map[string]l1.Tier{}, map[string]string{}
+	for _, r := range s.Rules {
+		t[r.ID], h[r.ID] = r.Tier, r.SHA256
+	}
+	return l1.RulesetHash(t, h)
+}
+
+// Unit is one shadow input: single-message windows, or a src/dst pair for pair rules.
+type Unit struct {
+	ID      string   `json:"unit"`
+	Windows [][]byte `json:"windows,omitempty"`
+	Src     []byte   `json:"src,omitempty"`
+	Dst     []byte   `json:"dst,omitempty"`
+}
+
+// MaxUnitWork caps the work of all rules on one unit; a unit over the cap reports budget instead of fired ids.
+const MaxUnitWork = 1 << 22
+
+// Shadow evaluates every rule at tier P1 or above, and the canary, on u. P0 rules are embedded (their bytes are hashed)
+// but not evaluated (PR #63 section 3).
+func (s *Set) Shadow(u Unit) (fired []string, budget bool) {
+	var work int64
+	eval := func(r *Rule) {
+		if work > MaxUnitWork {
+			budget = true
+			return
+		}
+		if r.R.IsPair() {
+			if u.Src == nil || u.Dst == nil {
+				return
+			}
+			o, w := r.R.EvalPair(u.Src, u.Dst)
+			work += w
+			if o == fprim.Match {
+				fired = append(fired, r.ID)
+			}
+			return
+		}
+		ws := u.Windows
+		if len(ws) == 0 && u.Dst != nil {
+			ws = [][]byte{u.Dst}
+		}
+		for _, x := range ws {
+			o, w := r.R.EvalWindow(x)
+			work += w
+			if o == fprim.Match {
+				fired = append(fired, r.ID)
+				return
+			}
+		}
+	}
+	for i := range s.Rules {
+		if s.Rules[i].Tier >= l1.P1 {
+			eval(&s.Rules[i])
+		}
+	}
+	if s.Canary != nil {
+		eval(s.Canary)
+	}
+	sort.Strings(fired)
+	return fired, budget
+}

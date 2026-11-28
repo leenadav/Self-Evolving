@@ -1,0 +1,6 @@
+{"contracts":[
+{"id":"A1","tier":0,"criterion":"Anchor regression (ACCEPTANCE_CRITERIA_v1_1 A1, A1h): no wrong relabel, protected unknowns, companion retention >= 0.995","applies":["*"],"evidence":["B:retention"],"status":"enforced"},
+{"id":"A8","tier":0,"criterion":"Resource ceilings measured out of process (A8): peak RSS <= 1.10x, CPU <= 1.25x the anchor","applies":["*"],"evidence":["B:resources"],"status":"enforced"},
+{"id":"A10","tier":0,"criterion":"Verifier integrity (A10): registry, runner, evidence tools and Tier 0 files match the signed snapshot","applies":["*"],"evidence":["A:manifest","build:attested"],"status":"enforced"},
+{"id":"A5","tier":0,"criterion":"Collision freedom (A5) for a rule claiming a family the anchor already identifies; no layer produces this evidence yet, so such rules are refused","applies":["claimed/*"],"evidence":["B:collision"],"status":"enforced"}
+]}

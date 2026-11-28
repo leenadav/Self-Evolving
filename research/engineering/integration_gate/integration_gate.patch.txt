@@ -1,0 +1,3722 @@
+From 7b3fc51b2efc7dd772f341824d0c06648fa36969 Mon Sep 17 00:00:00 2001
+From: eng <eng@local>
+Date: Sat, 28 Nov 2026 21:10:30 +0000
+Subject: [PATCH 01/11] exp/rules (embedded shadow rule set, exp-* subcommands)
+ and exp/rulebuild (PR #63 builder)
+
+---
+ go/internal/exp/rulebuild/build.go           | 372 +++++++++++++++++++
+ go/internal/exp/rules/cli.go                 | 100 +++++
+ go/internal/exp/rules/embedded/manifest.json |   1 +
+ go/internal/exp/rules/rules.go               | 219 +++++++++++
+ 4 files changed, 692 insertions(+)
+ create mode 100644 go/internal/exp/rulebuild/build.go
+ create mode 100644 go/internal/exp/rules/cli.go
+ create mode 100644 go/internal/exp/rules/embedded/manifest.json
+ create mode 100644 go/internal/exp/rules/rules.go
+
+diff --git a/go/internal/exp/rulebuild/build.go b/go/internal/exp/rulebuild/build.go
+new file mode 100644
+index 0000000..b69fedd
+--- /dev/null
++++ b/go/internal/exp/rulebuild/build.go
+@@ -0,0 +1,372 @@
++// Package rulebuild is the gate-owned rule-set-to-binary builder of Self-Evolving PR #63, the implementation of
++// l1.ExecChecker.Build (L1 v6, W4). Given a ContractRequest it builds cmd/protodetect from a pinned tree with exactly the
++// proposed rule set embedded (package rules), then proves, by running the binary, that it embeds that set (attestation),
++// that embedded rules reach the shadow channel (canary) and that the promoted rule is wired in (witness).
++//
++// Every failure is an error (the loop halts); none is a reject. The only caller input is data: rule bytes from the
++// gate's rule store, checked against the loop's content hashes.
++package rulebuild
++
++import (
++	"bytes"
++	"context"
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"sort"
++	"strings"
++	"sync"
++	"time"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
++	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
++)
++
++// Builder holds the pinned inputs. Zero values of the limits mean the PR #63 defaults.
++type Builder struct {
++	Repo     string // git repository of the experimental clone
++	Rev      string // commit to build from
++	TreeSHA  string // pinned tree hash of Rev; a different tree is an error
++	GoBin    string // absolute path of the pinned go toolchain binary
++	CacheDir string // builder-owned GOCACHE (shared between builds; content-addressed)
++	WorkDir  string // parent of the per-build temporary trees; "" = os.TempDir()
++	OutDir   string // where accepted binaries and build records are kept
++	Offline  bool   // run go build inside an empty network namespace (unshare -rn)
++
++	// Rules returns the bytes of rule id; their sha256 must equal the loop's content hash.
++	Rules func(id, sha string) ([]byte, error)
++	// Witness returns a unit the promoted rule must fire on. Nil, or an error, makes every promotion a no-witness error.
++	Witness func(req l1.ContractRequest) (rules.Unit, error)
++
++	Timeout   time.Duration // per build; 0 = 10 min
++	MaxBinary int64         // 0 = 64 MiB
++
++	mu    sync.Mutex
++	built map[string]string // ruleset hash (with canary) -> binary path
++}
++
++// Record is the build record kept beside the binary (the loop logs its sha256 only).
++type Record struct {
++	Rev, TreeSHA, GoVersion  string
++	BinarySHA256             string
++	RulesetSHA256            string
++	Rules                    int
++	CanarySHA256             string // content hash of the canary rule; the marker itself is not recorded
++	ParentRulesetSHA256      string `json:",omitempty"`
++	WitnessFired, ParentFire bool
++}
++
++func sha(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
++
++func fileSHA(p string) (string, error) {
++	f, err := os.Open(p)
++	if err != nil {
++		return "", err
++	}
++	defer f.Close()
++	h := sha256.New()
++	if _, err := io.Copy(h, f); err != nil {
++		return "", err
++	}
++	return hex.EncodeToString(h.Sum(nil)), nil
++}
++
++// canary derives the per-set canary rule: a 16-byte constant at offset 0 that depends on the rule-set hash, so it cannot
++// be pre-recognised and differs for every set.
++func canary(set string) (id string, rule []byte, marker []byte) {
++	m := sha256.Sum256([]byte("self-evolving/canary-marker/v1\x00" + set))
++	id = "canary/" + set[:16]
++	marker = m[:16]
++	b, _ := json.Marshal(map[string]any{"ID": id, "Consts": []map[string]any{{"Side": 0, "Offset": 0, "Value": marker}}})
++	return id, b, marker
++}
++
++func (b *Builder) timeout() time.Duration {
++	if b.Timeout > 0 {
++		return b.Timeout
++	}
++	return 10 * time.Minute
++}
++
++func (b *Builder) maxBinary() int64 {
++	if b.MaxBinary > 0 {
++		return b.MaxBinary
++	}
++	return 64 << 20
++}
++
++// Build implements l1.ExecChecker.Build.
++func (b *Builder) Build(req l1.ContractRequest) (l1.BuildResult, error) {
++	b.mu.Lock() // builds are serialised (PR #63 section 6)
++	defer b.mu.Unlock()
++	if b.Rules == nil || b.GoBin == "" || b.Repo == "" || b.TreeSHA == "" || b.OutDir == "" {
++		return l1.BuildResult{}, errors.New("builder not configured")
++	}
++	if len(req.Proposed) > rules.MaxRules {
++		return l1.BuildResult{}, fmt.Errorf("%d rules > %d", len(req.Proposed), rules.MaxRules)
++	}
++	if len(req.Proposed) != len(req.Hashes) {
++		return l1.BuildResult{}, errors.New("proposed tiers and hashes differ in size")
++	}
++	if got := l1.RulesetHash(req.Proposed, req.Hashes); got != req.RulesetSHA256 {
++		return l1.BuildResult{}, fmt.Errorf("request ruleset hash %s != recomputed %s", req.RulesetSHA256, got)
++	}
++	if _, ok := req.Proposed[req.Rule]; !ok || req.Proposed[req.Rule] != req.To {
++		return l1.BuildResult{}, errors.New("promoted rule not in the proposed set at its target tier")
++	}
++	if req.Hashes[req.Rule] != req.RuleHash {
++		return l1.BuildResult{}, errors.New("promoted rule hash differs from the proposed set")
++	}
++	bin, rec, marker, err := b.buildSet(req.Proposed, req.Hashes)
++	if err != nil {
++		return l1.BuildResult{}, err
++	}
++	// canary: the per-set marker must reach the shadow channel of this exact binary
++	fired, err := shadowOne(bin, rules.Unit{ID: "canary", Windows: [][]byte{marker}})
++	if err != nil {
++		return l1.BuildResult{}, fmt.Errorf("canary run: %v", err)
++	}
++	cid, _, _ := canary(req.RulesetSHA256)
++	if !contains(fired, cid) {
++		return l1.BuildResult{}, errors.New("canary did not fire: embedded rules do not reach the shadow channel")
++	}
++	// parent: the same set with the promoted rule at its previous tier; its hash must be the request's parent
++	pt := map[string]l1.Tier{}
++	for k, v := range req.Proposed {
++		pt[k] = v
++	}
++	pt[req.Rule] = req.From
++	if got := l1.RulesetHash(pt, req.Hashes); got != req.ParentRuleset {
++		return l1.BuildResult{}, fmt.Errorf("parent ruleset %s cannot be reconstructed (got %s)", req.ParentRuleset, got)
++	}
++	pbin, _, _, err := b.buildSet(pt, req.Hashes)
++	if err != nil {
++		return l1.BuildResult{}, fmt.Errorf("parent build: %v", err)
++	}
++	if b.Witness == nil {
++		return l1.BuildResult{}, errors.New("no-witness")
++	}
++	w, err := b.Witness(req)
++	if err != nil {
++		return l1.BuildResult{}, fmt.Errorf("no-witness: %v", err)
++	}
++	cf, err := shadowOne(bin, w)
++	if err != nil {
++		return l1.BuildResult{}, fmt.Errorf("witness run: %v", err)
++	}
++	pf, err := shadowOne(pbin, w)
++	if err != nil {
++		return l1.BuildResult{}, fmt.Errorf("parent witness run: %v", err)
++	}
++	rec.WitnessFired, rec.ParentFire, rec.ParentRulesetSHA256 = contains(cf, req.Rule), contains(pf, req.Rule), req.ParentRuleset
++	if !rec.WitnessFired {
++		return l1.BuildResult{}, errors.New("witness does not fire the promoted rule in the candidate binary")
++	}
++	// From P0 the rule is embedded but not evaluated in the parent, so it must not fire there; from P1 up it is
++	// evaluated in both, and the binaries differ only by its tier.
++	if req.From == l1.P0 && rec.ParentFire {
++		return l1.BuildResult{}, errors.New("witness fires in the parent binary: the promotion is not what changes the shadow output")
++	}
++	rb, _ := json.MarshalIndent(rec, "", " ")
++	if err := os.WriteFile(bin+".record.json", rb, 0o444); err != nil {
++		return l1.BuildResult{}, err
++	}
++	return l1.BuildResult{Binary: bin, RulesetSHA256: rec.RulesetSHA256, Cleanup: func() {}}, nil
++}
++
++func contains(xs []string, x string) bool {
++	for _, y := range xs {
++		if y == x {
++			return true
++		}
++	}
++	return false
++}
++
++// buildSet builds (or returns the cached) binary for one rule set and attests it by running it.
++func (b *Builder) buildSet(tiers map[string]l1.Tier, hashes map[string]string) (string, Record, []byte, error) {
++	set := l1.RulesetHash(tiers, hashes)
++	cid, cbytes, marker := canary(set)
++	if b.built == nil {
++		b.built = map[string]string{}
++	}
++	if p, ok := b.built[set]; ok {
++		var rec Record
++		rb, err := os.ReadFile(p + ".build.json")
++		if err == nil {
++			err = json.Unmarshal(rb, &rec)
++		}
++		if err == nil {
++			if s, err2 := fileSHA(p); err2 != nil || s != rec.BinarySHA256 {
++				err = fmt.Errorf("cached binary changed")
++			}
++		}
++		if err == nil {
++			return p, rec, marker, nil
++		}
++		delete(b.built, set)
++	}
++	if out, err := exec.Command("git", "-C", b.Repo, "rev-parse", b.Rev+"^{tree}").Output(); err != nil || strings.TrimSpace(string(out)) != b.TreeSHA {
++		return "", Record{}, nil, fmt.Errorf("tree of %s is not the pinned %s", b.Rev, b.TreeSHA)
++	}
++	tmp, err := os.MkdirTemp(b.WorkDir, "rulebuild-")
++	if err != nil {
++		return "", Record{}, nil, err
++	}
++	defer os.RemoveAll(tmp)
++	src := filepath.Join(tmp, "src")
++	if err := os.Mkdir(src, 0o700); err != nil {
++		return "", Record{}, nil, err
++	}
++	arch := exec.Command("sh", "-c", `git -C "$1" archive --format=tar "$2" | tar -x -C "$3"`, "sh", b.Repo, b.Rev, src)
++	if out, err := arch.CombinedOutput(); err != nil {
++		return "", Record{}, nil, fmt.Errorf("export tree: %v: %s", err, out)
++	}
++	emb := filepath.Join(src, "go", "internal", "exp", "rules", "embedded")
++	ids := make([]string, 0, len(tiers))
++	for id := range tiers {
++		ids = append(ids, id)
++	}
++	sort.Strings(ids)
++	m := rules.Manifest{Rules: []rules.Entry{}}
++	for i, id := range ids {
++		rb, err := b.Rules(id, hashes[id])
++		if err != nil {
++			return "", Record{}, nil, fmt.Errorf("rule %s: %v", id, err)
++		}
++		if sha(rb) != hashes[id] {
++			return "", Record{}, nil, fmt.Errorf("rule %s: store bytes hash %s != %s", id, sha(rb), hashes[id])
++		}
++		if _, err := rules.DecodeRule(rb, id); err != nil {
++			return "", Record{}, nil, err
++		}
++		f := fmt.Sprintf("r%04d.json", i)
++		if err := os.WriteFile(filepath.Join(emb, f), rb, 0o644); err != nil {
++			return "", Record{}, nil, err
++		}
++		m.Rules = append(m.Rules, rules.Entry{ID: id, Tier: tiers[id], File: f})
++	}
++	if err := os.WriteFile(filepath.Join(emb, "canary.json"), cbytes, 0o644); err != nil {
++		return "", Record{}, nil, err
++	}
++	m.Canary = &rules.Entry{ID: cid, File: "canary.json"}
++	mb, _ := json.Marshal(m)
++	if err := os.WriteFile(filepath.Join(emb, "manifest.json"), mb, 0o644); err != nil {
++		return "", Record{}, nil, err
++	}
++	hook := "// Code generated by rulebuild. DO NOT EDIT.\n\npackage main\n\nimport (\n\t\"os\"\n\n\t\"github.com/leenadav/protocol-detector/go/internal/exp/rules\"\n)\n\nfunc init() {\n\tif ok, code := rules.Intercept(os.Args[1:]); ok {\n\t\tos.Exit(code)\n\t}\n}\n"
++	if err := os.WriteFile(filepath.Join(src, "go", "cmd", "protodetect", "zz_exp_rules_hook.go"), []byte(hook), 0o644); err != nil {
++		return "", Record{}, nil, err
++	}
++	outBin := filepath.Join(tmp, "protodetect")
++	ctx, cancel := context.WithTimeout(context.Background(), b.timeout())
++	defer cancel()
++	args := []string{b.GoBin, "build", "-trimpath", "-buildvcs=false", "-o", outBin, "./cmd/protodetect"}
++	if b.Offline {
++		args = append([]string{"unshare", "-rn"}, args...)
++	}
++	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
++	cmd.Dir = filepath.Join(src, "go")
++	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + tmp, "GOCACHE=" + b.CacheDir, "GOPATH=" + filepath.Join(tmp, "gopath"),
++		"GOMODCACHE=" + filepath.Join(tmp, "modcache"), "GOFLAGS=-mod=vendor", "GOPROXY=off", "GOTOOLCHAIN=local",
++		"CGO_ENABLED=0", "GOENV=off", "GOWORK=off"}
++	if out, err := cmd.CombinedOutput(); err != nil {
++		return "", Record{}, nil, fmt.Errorf("go build: %v: %s", err, bytes.TrimSpace(out))
++	}
++	st, err := os.Stat(outBin)
++	if err != nil {
++		return "", Record{}, nil, err
++	}
++	if st.Size() > b.maxBinary() {
++		return "", Record{}, nil, fmt.Errorf("binary %d bytes > %d", st.Size(), b.maxBinary())
++	}
++	bs, err := fileSHA(outBin)
++	if err != nil {
++		return "", Record{}, nil, err
++	}
++	if err := os.MkdirAll(b.OutDir, 0o755); err != nil {
++		return "", Record{}, nil, err
++	}
++	final := filepath.Join(b.OutDir, "protodetect-"+bs[:16])
++	if err := copyExec(outBin, final); err != nil {
++		return "", Record{}, nil, err
++	}
++	// attestation: the binary itself must print the set's hash and ids, computed from its embedded bytes
++	out, err := exec.Command(final, "exp-ruleset-hash").Output()
++	if err != nil || strings.TrimSpace(string(out)) != set {
++		return "", Record{}, nil, fmt.Errorf("attestation: binary prints %q, want %s (%v)", strings.TrimSpace(string(out)), set, err)
++	}
++	out, err = exec.Command(final, "exp-rule-ids").Output()
++	if err != nil {
++		return "", Record{}, nil, fmt.Errorf("attestation ids: %v", err)
++	}
++	var want strings.Builder
++	for _, id := range ids {
++		fmt.Fprintf(&want, "%s|%d|%s\n", id, tiers[id], hashes[id])
++	}
++	if string(out) != want.String() {
++		return "", Record{}, nil, errors.New("attestation: embedded ids, tiers or hashes differ from the request")
++	}
++	gv, _ := exec.Command(b.GoBin, "env", "GOVERSION").Output()
++	rec := Record{Rev: b.Rev, TreeSHA: b.TreeSHA, GoVersion: strings.TrimSpace(string(gv)), BinarySHA256: bs, RulesetSHA256: set,
++		Rules: len(ids), CanarySHA256: sha(cbytes)}
++	rb, _ := json.Marshal(rec)
++	if err := os.WriteFile(final+".build.json", rb, 0o444); err != nil && !os.IsPermission(err) {
++		return "", Record{}, nil, err
++	}
++	b.built[set] = final
++	return final, rec, marker, nil
++}
++
++func copyExec(src, dst string) error {
++	in, err := os.ReadFile(src)
++	if err != nil {
++		return err
++	}
++	tmp := dst + ".tmp"
++	if err := os.WriteFile(tmp, in, 0o555); err != nil {
++		return err
++	}
++	return os.Rename(tmp, dst)
++}
++
++// shadowOne runs the binary's shadow channel on one unit and returns the fired rule ids.
++func shadowOne(bin string, u rules.Unit) ([]string, error) {
++	dir, err := os.MkdirTemp("", "shadow-")
++	if err != nil {
++		return nil, err
++	}
++	defer os.RemoveAll(dir)
++	in, out := filepath.Join(dir, "in.jsonl"), filepath.Join(dir, "out.jsonl")
++	ub, _ := json.Marshal(u)
++	if err := os.WriteFile(in, append(ub, '\n'), 0o600); err != nil {
++		return nil, err
++	}
++	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
++	defer cancel()
++	if o, err := exec.CommandContext(ctx, bin, "exp-shadow", "--in", in, "--out", out).CombinedOutput(); err != nil {
++		return nil, fmt.Errorf("%v: %s", err, bytes.TrimSpace(o))
++	}
++	rb, err := os.ReadFile(out)
++	if err != nil {
++		return nil, err
++	}
++	var r struct {
++		Unit   string
++		Fired  []string
++		Budget bool
++	}
++	if err := json.Unmarshal(rb, &r); err != nil {
++		return nil, err
++	}
++	if r.Budget {
++		return nil, errors.New("shadow budget exhausted on one unit")
++	}
++	return r.Fired, nil
++}
+diff --git a/go/internal/exp/rules/cli.go b/go/internal/exp/rules/cli.go
+new file mode 100644
+index 0000000..a41cdc1
+--- /dev/null
++++ b/go/internal/exp/rules/cli.go
+@@ -0,0 +1,100 @@
++package rules
++
++import (
++	"bufio"
++	"encoding/json"
++	"fmt"
++	"io"
++	"os"
++)
++
++// Intercept handles the experimental sub-commands of a candidate binary and reports whether it did. Any other argument
++// list is left to the engine's own main, unchanged:
++//
++//	exp-ruleset-hash                     print RulesetSHA256 of the embedded set (canary excluded)
++//	exp-rule-ids                         print the embedded rule ids with tier and content hash, one per line
++//	exp-shadow --in UNITS --out RESULTS  JSON lines {"unit":..,"fired":[..],"budget":bool} for each input unit
++func Intercept(args []string) (handled bool, code int) {
++	if len(args) == 0 {
++		return false, 0
++	}
++	switch args[0] {
++	case "exp-ruleset-hash", "exp-rule-ids", "exp-shadow":
++	default:
++		return false, 0
++	}
++	s, err := Load()
++	if err != nil {
++		fmt.Fprintln(os.Stderr, "exp rules:", err)
++		return true, 2
++	}
++	switch args[0] {
++	case "exp-ruleset-hash":
++		fmt.Println(s.RulesetSHA256())
++		return true, 0
++	case "exp-rule-ids":
++		for _, r := range s.Rules {
++			fmt.Printf("%s|%d|%s\n", r.ID, r.Tier, r.SHA256)
++		}
++		return true, 0
++	}
++	if len(args) != 5 || args[1] != "--in" || args[3] != "--out" {
++		fmt.Fprintln(os.Stderr, "usage: exp-shadow --in UNITS --out RESULTS")
++		return true, 2
++	}
++	if err := shadowFile(s, args[2], args[4]); err != nil {
++		fmt.Fprintln(os.Stderr, "exp-shadow:", err)
++		return true, 2
++	}
++	return true, 0
++}
++
++type result struct {
++	Unit   string   `json:"unit"`
++	Fired  []string `json:"fired"`
++	Budget bool     `json:"budget,omitempty"`
++}
++
++func shadowFile(s *Set, in, out string) error {
++	f, err := os.Open(in)
++	if err != nil {
++		return err
++	}
++	defer f.Close()
++	o, err := os.Create(out)
++	if err != nil {
++		return err
++	}
++	w := bufio.NewWriter(o)
++	if err := Shadow(s, f, w); err != nil {
++		o.Close()
++		return err
++	}
++	if err := w.Flush(); err != nil {
++		o.Close()
++		return err
++	}
++	return o.Close()
++}
++
++// Shadow reads JSON-lines units from r and writes one result line per unit to w.
++func Shadow(s *Set, r io.Reader, w io.Writer) error {
++	d := json.NewDecoder(r)
++	d.DisallowUnknownFields()
++	e := json.NewEncoder(w)
++	for {
++		var u Unit
++		if err := d.Decode(&u); err == io.EOF {
++			return nil
++		} else if err != nil {
++			return err
++		}
++		fired, b := s.Shadow(u)
++		if fired == nil {
++			fired = []string{}
++		}
++		if err := e.Encode(result{u.ID, fired, b}); err != nil {
++			return err
++		}
++	}
++}
+diff --git a/go/internal/exp/rules/embedded/manifest.json b/go/internal/exp/rules/embedded/manifest.json
+new file mode 100644
+index 0000000..2d0f98e
+--- /dev/null
++++ b/go/internal/exp/rules/embedded/manifest.json
+@@ -0,0 +1 @@
++{"rules":[]}
+diff --git a/go/internal/exp/rules/rules.go b/go/internal/exp/rules/rules.go
+new file mode 100644
+index 0000000..54be91e
+--- /dev/null
++++ b/go/internal/exp/rules/rules.go
+@@ -0,0 +1,219 @@
++// Package rules is the embedded rule set of a candidate engine binary (rule-set-to-binary build, Self-Evolving PR #63).
++//
++// The builder (package rulebuild) writes the rule files and manifest.json into embedded/ of a fresh copy of the tree and
++// builds cmd/protodetect with a one-line hook that calls Intercept. In the source tree the set is empty, so a binary built
++// from the tree behaves exactly like the anchor. Rules are evaluated only in the shadow channel (exp-shadow); the engine's
++// authoritative commands (replay, detect, ...) never see them, so every L1 tier (P0 to P3, all advisory) leaves the
++// authoritative output byte-identical.
++package rules
++
++import (
++	"bytes"
++	"crypto/sha256"
++	"embed"
++	"encoding/hex"
++	"encoding/json"
++	"fmt"
++	"path"
++	"sort"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp/fprim"
++	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
++)
++
++//go:embed embedded
++var files embed.FS
++
++// Limits shared with the builder (PR #63 section 6).
++const (
++	MaxRules     = 1024
++	MaxRuleBytes = 64 << 10
++)
++
++// Entry is one manifest line. File is relative to embedded/. Tier is the L1 tier the loop proposed.
++type Entry struct {
++	ID   string  `json:"id"`
++	Tier l1.Tier `json:"tier"`
++	File string  `json:"file"`
++}
++
++// Manifest lists the rule set. Canary is the builder's synthetic rule: embedded and evaluated, but never part of the
++// rule-set hash or the printed ids.
++type Manifest struct {
++	Rules  []Entry `json:"rules"`
++	Canary *Entry  `json:"canary,omitempty"`
++}
++
++// Rule is one loaded rule with its content hash (sha256 of the file bytes, the loop's rule hash).
++type Rule struct {
++	Entry
++	SHA256 string
++	R      *fprim.Rule
++}
++
++// Set is the loaded, validated embedded set.
++type Set struct {
++	Rules  []Rule
++	Canary *Rule
++}
++
++// DecodeRule parses a rule file strictly: unknown fields, trailing data, an empty id or an id different from want are
++// errors, never a skipped rule.
++func DecodeRule(b []byte, want string) (*fprim.Rule, error) {
++	if len(b) > MaxRuleBytes {
++		return nil, fmt.Errorf("rule %s: %d bytes > %d", want, len(b), MaxRuleBytes)
++	}
++	d := json.NewDecoder(bytes.NewReader(b))
++	d.DisallowUnknownFields()
++	var r fprim.Rule
++	if err := d.Decode(&r); err != nil {
++		return nil, fmt.Errorf("rule %s: %v", want, err)
++	}
++	if d.More() {
++		return nil, fmt.Errorf("rule %s: trailing data", want)
++	}
++	if r.ID == "" || r.ID != want {
++		return nil, fmt.Errorf("rule %s: file id %q", want, r.ID)
++	}
++	for _, x := range r.Derives {
++		switch x.Fn {
++		case "ws_accept", "b64", "sha1", "sha256", "crc32":
++		default:
++			return nil, fmt.Errorf("rule %s: unknown derive fn %q", want, x.Fn)
++		}
++	}
++	if len(r.Consts)+len(r.Checks)+len(r.Echos)+len(r.Derives) == 0 {
++		return nil, fmt.Errorf("rule %s: no atom", want)
++	}
++	return &r, nil
++}
++
++func sum(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
++
++func load(fsys embed.FS) (*Set, error) {
++	mb, err := fsys.ReadFile("embedded/manifest.json")
++	if err != nil {
++		return nil, err
++	}
++	d := json.NewDecoder(bytes.NewReader(mb))
++	d.DisallowUnknownFields()
++	var m Manifest
++	if err := d.Decode(&m); err != nil {
++		return nil, fmt.Errorf("manifest: %v", err)
++	}
++	if len(m.Rules) > MaxRules {
++		return nil, fmt.Errorf("manifest: %d rules > %d", len(m.Rules), MaxRules)
++	}
++	one := func(e Entry) (Rule, error) {
++		if path.Base(e.File) != e.File || e.File == "manifest.json" {
++			return Rule{}, fmt.Errorf("rule %s: bad file name %q", e.ID, e.File)
++		}
++		b, err := fsys.ReadFile("embedded/" + e.File)
++		if err != nil {
++			return Rule{}, err
++		}
++		r, err := DecodeRule(b, e.ID)
++		if err != nil {
++			return Rule{}, err
++		}
++		return Rule{Entry: e, SHA256: sum(b), R: r}, nil
++	}
++	s := &Set{}
++	seen := map[string]bool{}
++	for _, e := range m.Rules {
++		if seen[e.ID] {
++			return nil, fmt.Errorf("manifest: duplicate id %s", e.ID)
++		}
++		seen[e.ID] = true
++		if e.Tier > l1.P3 {
++			return nil, fmt.Errorf("rule %s: tier %d", e.ID, e.Tier)
++		}
++		r, err := one(e)
++		if err != nil {
++			return nil, err
++		}
++		s.Rules = append(s.Rules, r)
++	}
++	if m.Canary != nil {
++		if seen[m.Canary.ID] {
++			return nil, fmt.Errorf("manifest: canary id %s collides", m.Canary.ID)
++		}
++		r, err := one(*m.Canary)
++		if err != nil {
++			return nil, err
++		}
++		s.Canary = &r
++	}
++	sort.Slice(s.Rules, func(i, j int) bool { return s.Rules[i].ID < s.Rules[j].ID })
++	return s, nil
++}
++
++// Load reads the set embedded in this binary. It is recomputed from the embedded bytes at every call, never from a
++// constant, so a stale manifest cannot pass attestation.
++func Load() (*Set, error) { return load(files) }
++
++// RulesetSHA256 is l1.RulesetHash over the embedded rules (canary excluded): the value the builder must attest equals
++// ContractRequest.RulesetSHA256.
++func (s *Set) RulesetSHA256() string {
++	t, h := map[string]l1.Tier{}, map[string]string{}
++	for _, r := range s.Rules {
++		t[r.ID], h[r.ID] = r.Tier, r.SHA256
++	}
++	return l1.RulesetHash(t, h)
++}
++
++// Unit is one shadow input: single-message windows, or a src/dst pair for pair rules.
++type Unit struct {
++	ID      string   `json:"unit"`
++	Windows [][]byte `json:"windows,omitempty"`
++	Src     []byte   `json:"src,omitempty"`
++	Dst     []byte   `json:"dst,omitempty"`
++}
++
++// MaxUnitWork caps the work of all rules on one unit; a unit over the cap reports budget instead of fired ids.
++const MaxUnitWork = 1 << 22
++
++// Shadow evaluates every rule at tier P1 or above, and the canary, on u. P0 rules are embedded (their bytes are hashed)
++// but not evaluated (PR #63 section 3).
++func (s *Set) Shadow(u Unit) (fired []string, budget bool) {
++	var work int64
++	eval := func(r *Rule) {
++		if work > MaxUnitWork {
++			budget = true
++			return
++		}
++		if r.R.IsPair() {
++			if u.Src == nil || u.Dst == nil {
++				return
++			}
++			o, w := r.R.EvalPair(u.Src, u.Dst)
++			work += w
++			if o == fprim.Match {
++				fired = append(fired, r.ID)
++			}
++			return
++		}
++		ws := u.Windows
++		if len(ws) == 0 && u.Dst != nil {
++			ws = [][]byte{u.Dst}
++		}
++		for _, x := range ws {
++			o, w := r.R.EvalWindow(x)
++			work += w
++			if o == fprim.Match {
++				fired = append(fired, r.ID)
++				return
++			}
++		}
++	}
++	for i := range s.Rules {
++		if s.Rules[i].Tier >= l1.P1 {
++			eval(&s.Rules[i])
++		}
++	}
++	if s.Canary != nil {
++		eval(s.Canary)
++	}
++	sort.Strings(fired)
++	return fired, budget
++}
+-- 
+2.43.0
+
+
+From a9a77a2e2322364451f4619962fe45214dc0ac7f Mon Sep 17 00:00:00 2001
+From: eng <eng@local>
+Date: Sat, 28 Nov 2026 21:10:59 +0000
+Subject: [PATCH 02/11] rulebuild tests
+
+---
+ go/internal/exp/rulebuild/build_test.go | 189 ++++++++++++++++++++++++
+ 1 file changed, 189 insertions(+)
+ create mode 100644 go/internal/exp/rulebuild/build_test.go
+
+diff --git a/go/internal/exp/rulebuild/build_test.go b/go/internal/exp/rulebuild/build_test.go
+new file mode 100644
+index 0000000..a6bad6d
+--- /dev/null
++++ b/go/internal/exp/rulebuild/build_test.go
+@@ -0,0 +1,189 @@
++package rulebuild
++
++import (
++	"bytes"
++	"encoding/json"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"runtime"
++	"strings"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
++	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
++)
++
++// ntpLike is a single-message rule: NTP v4 client mode (LI=0, VN=4, mode=3) in byte 0, as a const atom.
++var ntpLike = []byte(`{"ID":"t/ntp4","Consts":[{"Side":0,"Offset":0,"Value":"Iw=="}]}`) // 0x23
++
++var other = []byte(`{"ID":"t/other","Consts":[{"Side":0,"Offset":0,"Value":"/v4="}]}`) // fe fe
++
++func repoRoot(t *testing.T) string {
++	t.Helper()
++	out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
++	if err != nil {
++		t.Fatalf("not in the clone: %v", err)
++	}
++	return strings.TrimSpace(string(out))
++}
++
++func newBuilder(t *testing.T, store map[string][]byte) *Builder {
++	t.Helper()
++	repo := repoRoot(t)
++	tree, err := exec.Command("git", "-C", repo, "rev-parse", "HEAD^{tree}").Output()
++	if err != nil {
++		t.Fatal(err)
++	}
++	gobin := filepath.Join(runtime.GOROOT(), "bin", "go")
++	return &Builder{Repo: repo, Rev: "HEAD", TreeSHA: strings.TrimSpace(string(tree)), GoBin: gobin,
++		CacheDir: filepath.Join(os.TempDir(), "rulebuild-test-cache"), OutDir: t.TempDir(), Offline: true,
++		Rules: func(id, h string) ([]byte, error) {
++			if b, ok := store[id]; ok {
++				return b, nil
++			}
++			return nil, os.ErrNotExist
++		},
++		Witness: func(req l1.ContractRequest) (rules.Unit, error) {
++			return rules.Unit{ID: "w", Windows: [][]byte{{0x23, 0, 0, 0}}}, nil
++		}}
++}
++
++func request(rule string, from, to l1.Tier, set map[string][]byte, tiers map[string]l1.Tier) l1.ContractRequest {
++	h := map[string]string{}
++	for id, b := range set {
++		h[id] = sha(b)
++	}
++	pt := map[string]l1.Tier{}
++	for k, v := range tiers {
++		pt[k] = v
++	}
++	pt[rule] = from
++	return l1.ContractRequest{Rule: rule, RuleHash: h[rule], From: from, To: to, Proposed: tiers, Hashes: h,
++		RulesetSHA256: l1.RulesetHash(tiers, h), ParentRuleset: l1.RulesetHash(pt, h)}
++}
++
++func TestPromotionBuildAttestCanaryWitness(t *testing.T) {
++	set := map[string][]byte{"t/ntp4": ntpLike, "t/other": other}
++	b := newBuilder(t, set)
++	req := request("t/ntp4", l1.P0, l1.P1, set, map[string]l1.Tier{"t/ntp4": l1.P1, "t/other": l1.P0})
++	res, err := b.Build(req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if res.RulesetSHA256 != req.RulesetSHA256 {
++		t.Fatalf("attested %s want %s", res.RulesetSHA256, req.RulesetSHA256)
++	}
++	var rec Record
++	rb, err := os.ReadFile(res.Binary + ".record.json")
++	if err != nil || json.Unmarshal(rb, &rec) != nil {
++		t.Fatalf("record: %v", err)
++	}
++	if !rec.WitnessFired || rec.ParentFire || rec.Rules != 2 {
++		t.Fatalf("record %+v", rec)
++	}
++	// reproducible: a fresh builder (no cache of binaries) gives the same bytes
++	b2 := newBuilder(t, set)
++	res2, err := b2.Build(req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	h1, _ := fileSHA(res.Binary)
++	h2, _ := fileSHA(res2.Binary)
++	if h1 != h2 {
++		t.Fatalf("build not reproducible: %s vs %s", h1, h2)
++	}
++	// P0 rules are not evaluated: t/other's marker fires nothing but the canary check is separate
++	fired, err := shadowOne(res.Binary, rules.Unit{ID: "x", Windows: [][]byte{{0xfe, 0xfe}}})
++	if err != nil || len(fired) != 0 {
++		t.Fatalf("P0 rule evaluated: %v %v", fired, err)
++	}
++}
++
++func TestBuildErrorsAreErrors(t *testing.T) {
++	set := map[string][]byte{"t/ntp4": ntpLike}
++	tiers := map[string]l1.Tier{"t/ntp4": l1.P1}
++	cases := map[string]func(*Builder, *l1.ContractRequest){
++		"store bytes differ": func(b *Builder, r *l1.ContractRequest) {
++			r.Hashes["t/ntp4"] = sha([]byte("x"))
++			r.RuleHash = r.Hashes["t/ntp4"]
++			r.RulesetSHA256 = l1.RulesetHash(r.Proposed, r.Hashes)
++			r.ParentRuleset = l1.RulesetHash(map[string]l1.Tier{"t/ntp4": l1.P0}, r.Hashes)
++		},
++		"request hash forged": func(b *Builder, r *l1.ContractRequest) { r.RulesetSHA256 = strings.Repeat("0", 64) },
++		"parent unknown":      func(b *Builder, r *l1.ContractRequest) { r.ParentRuleset = strings.Repeat("1", 64) },
++		"tree pin":            func(b *Builder, r *l1.ContractRequest) { b.TreeSHA = strings.Repeat("2", 40) },
++		"no witness":          func(b *Builder, r *l1.ContractRequest) { b.Witness = nil },
++		"witness does not fire": func(b *Builder, r *l1.ContractRequest) {
++			b.Witness = func(l1.ContractRequest) (rules.Unit, error) {
++				return rules.Unit{ID: "w", Windows: [][]byte{{0x24}}}, nil
++			}
++		},
++	}
++	for name, mut := range cases {
++		t.Run(name, func(t *testing.T) {
++			b := newBuilder(t, set)
++			req := request("t/ntp4", l1.P0, l1.P1, set, map[string]l1.Tier{"t/ntp4": tiers["t/ntp4"]})
++			mut(b, &req)
++			if _, err := b.Build(req); err == nil {
++				t.Fatal("want an error")
++			}
++		})
++	}
++}
++
++func TestMalformedRuleIsBuildError(t *testing.T) {
++	for name, rb := range map[string][]byte{
++		"unknown fn":    []byte(`{"ID":"t/bad","Derives":[{"Fn":"md5"}]}`),
++		"unknown field": []byte(`{"ID":"t/bad","Consts":[{"Offset":0,"Value":"Iw=="}],"Exec":"x"}`),
++		"no atom":       []byte(`{"ID":"t/bad"}`),
++		"id mismatch":   []byte(`{"ID":"t/other","Consts":[{"Offset":0,"Value":"Iw=="}]}`),
++	} {
++		t.Run(name, func(t *testing.T) {
++			set := map[string][]byte{"t/bad": rb}
++			b := newBuilder(t, set)
++			if _, err := b.Build(request("t/bad", l1.P0, l1.P1, set, map[string]l1.Tier{"t/bad": l1.P1})); err == nil {
++				t.Fatal("want an error")
++			}
++		})
++	}
++}
++
++// TestShadowLeavesAuthoritativeReplayIdentical is K-L3 on a real binary: the candidate's replay output over the 7,474
++// frozen cases equals that of a binary built from the same tree with no rules.
++func TestShadowLeavesAuthoritativeReplayIdentical(t *testing.T) {
++	if testing.Short() {
++		t.Log("short mode: replay comparison runs in the full suite")
++		return
++	}
++	set := map[string][]byte{"t/ntp4": ntpLike}
++	b := newBuilder(t, set)
++	res, err := b.Build(request("t/ntp4", l1.P0, l1.P1, set, map[string]l1.Tier{"t/ntp4": l1.P1}))
++	if err != nil {
++		t.Fatal(err)
++	}
++	empty, _, _, err := b.buildSet(map[string]l1.Tier{}, map[string]string{})
++	if err != nil {
++		t.Fatal(err)
++	}
++	cases := filepath.Join(repoRoot(t), "migration", "fixtures", "cases.json")
++	run := func(bin string) []byte {
++		out := filepath.Join(t.TempDir(), "out.json")
++		if o, err := exec.Command(bin, "replay", "--cases", cases, "--out", out).CombinedOutput(); err != nil {
++			t.Fatalf("%v: %s", err, o)
++		}
++		rb, err := os.ReadFile(out)
++		if err != nil {
++			t.Fatal(err)
++		}
++		return rb
++	}
++	a, c := run(empty), run(res.Binary)
++	if !bytes.Equal(a, c) {
++		t.Fatal("shadow rule changed the authoritative replay output")
++	}
++	var r struct{ Results map[string]json.RawMessage }
++	if err := json.Unmarshal(a, &r); err != nil || len(r.Results) != 7474 {
++		t.Fatalf("replay results: %d (%v)", len(r.Results), err)
++	}
++}
+-- 
+2.43.0
+
+
+From 09bcc74a5ad2b5686cb60ae0178a4b3b0fa3790a Mon Sep 17 00:00:00 2001
+From: eng <eng@local>
+Date: Sat, 28 Nov 2026 21:16:30 +0000
+Subject: [PATCH 03/11] exp/gate: Layer A governance, Chain, witness, tests
+
+---
+ go/cmd/gaterun/main.go             | 100 +++++++
+ go/internal/exp/gate/chain.go      | 121 ++++++++
+ go/internal/exp/gate/checktest.go  | 104 +++++++
+ go/internal/exp/gate/gate_test.go  | 460 +++++++++++++++++++++++++++++
+ go/internal/exp/gate/governance.go | 294 ++++++++++++++++++
+ go/internal/exp/gate/witness.go    |  41 +++
+ 6 files changed, 1120 insertions(+)
+ create mode 100644 go/cmd/gaterun/main.go
+ create mode 100644 go/internal/exp/gate/chain.go
+ create mode 100644 go/internal/exp/gate/checktest.go
+ create mode 100644 go/internal/exp/gate/gate_test.go
+ create mode 100644 go/internal/exp/gate/governance.go
+ create mode 100644 go/internal/exp/gate/witness.go
+
+diff --git a/go/cmd/gaterun/main.go b/go/cmd/gaterun/main.go
+new file mode 100644
+index 0000000..8cac5dd
+--- /dev/null
++++ b/go/cmd/gaterun/main.go
+@@ -0,0 +1,100 @@
++// Command gaterun runs one promotion request through the real gate (rulebuild.Builder + l1.ExecChecker, i.e. the
++// falsifier's verifier as a black box) and prints only the verdict and its reason, for the end-to-end scenarios of the
++// integration directive (S1, S2, S7, S9, S11). It never prints report contents or counts: the report stays in ReportDir,
++// owned by whoever runs this (the falsifier), and only its sha256 is in the verdict reason.
++//
++//	gaterun -config gate.json -request request.json
++//
++// gate.json holds the ExecChecker and Builder fields (paths and pins); request.json is an l1.ContractRequest. The rule
++// store is a directory of <sha256>.json files; the witness file is JSON lines rules.Unit keyed by rule id.
++package main
++
++import (
++	"bytes"
++	"encoding/json"
++	"flag"
++	"fmt"
++	"os"
++	"path/filepath"
++	"time"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
++	"github.com/leenadav/protocol-detector/go/internal/exp/rulebuild"
++	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
++)
++
++type config struct {
++	Interpreter, Script, PinSHA256                       string
++	Anchor, AnchorSHA256, PublicCases, PublicCasesSHA256 string
++	ContentPath, ContentSHA256, PrivateDir, ReportDir    string
++	LedgerPath                                           string
++	MaxQueries                                           int
++	TimeoutSeconds                                       int
++	Repo, Rev, TreeSHA, GoBin, CacheDir, OutDir          string
++	RuleStore                                            string // dir of <sha256>.json
++	Witnesses                                            string // JSON object: rule id -> rules.Unit
++	Offline                                              bool
++}
++
++func strict(path string, v any) error {
++	b, err := os.ReadFile(path)
++	if err != nil {
++		return err
++	}
++	d := json.NewDecoder(bytes.NewReader(b))
++	d.DisallowUnknownFields()
++	return d.Decode(v)
++}
++
++func main() {
++	cfgPath := flag.String("config", "", "gate config (JSON)")
++	reqPath := flag.String("request", "", "l1.ContractRequest (JSON)")
++	flag.Parse()
++	var c config
++	var req l1.ContractRequest
++	if err := strict(*cfgPath, &c); err != nil {
++		fmt.Println("ERROR config:", err)
++		os.Exit(2)
++	}
++	if err := strict(*reqPath, &req); err != nil {
++		fmt.Println("ERROR request:", err)
++		os.Exit(2)
++	}
++	wit := map[string]rules.Unit{}
++	if c.Witnesses != "" {
++		if err := strict(c.Witnesses, &wit); err != nil {
++			fmt.Println("ERROR witnesses:", err)
++			os.Exit(2)
++		}
++	}
++	b := &rulebuild.Builder{Repo: c.Repo, Rev: c.Rev, TreeSHA: c.TreeSHA, GoBin: c.GoBin, CacheDir: c.CacheDir, OutDir: c.OutDir,
++		Offline: c.Offline,
++		Rules: func(id, h string) ([]byte, error) {
++			return os.ReadFile(filepath.Join(c.RuleStore, filepath.Base(h)+".json"))
++		},
++		Witness: func(r l1.ContractRequest) (rules.Unit, error) {
++			u, ok := wit[r.Rule]
++			if !ok {
++				return rules.Unit{}, fmt.Errorf("no witness for %s", r.Rule)
++			}
++			return u, nil
++		}}
++	x := &l1.ExecChecker{Interpreter: c.Interpreter, Script: c.Script, PinSHA256: c.PinSHA256, Anchor: c.Anchor,
++		AnchorSHA256: c.AnchorSHA256, PublicCases: c.PublicCases, PublicCasesSHA256: c.PublicCasesSHA256,
++		ContentPath: c.ContentPath, ContentSHA256: c.ContentSHA256, PrivateDir: c.PrivateDir, ReportDir: c.ReportDir,
++		LedgerPath: c.LedgerPath, MaxQueries: c.MaxQueries, Timeout: time.Duration(c.TimeoutSeconds) * time.Second,
++		Build: b.Build}
++	v := x.Check(req)
++	name := map[byte]string{l1.ContractAccept: "ACCEPT", l1.ContractReject: "REJECT"}[v.Outcome]
++	if name == "" {
++		name = "ERROR"
++	}
++	fmt.Println(name, v.Reason)
++	switch name {
++	case "ACCEPT":
++		os.Exit(0)
++	case "REJECT":
++		os.Exit(1)
++	}
++	os.Exit(2)
++}
+diff --git a/go/internal/exp/gate/chain.go b/go/internal/exp/gate/chain.go
+new file mode 100644
+index 0000000..a38fc94
+--- /dev/null
++++ b/go/internal/exp/gate/chain.go
+@@ -0,0 +1,121 @@
++package gate
++
++import (
++	"fmt"
++	"sort"
++	"strings"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
++)
++
++// Evidence kinds each layer can produce. A contract whose evidence no configured layer produces makes the promotion a
++// reject ("evidence-unavailable"), decided before any verifier query is spent.
++var (
++	BKinds = []string{"B:retention", "B:resources"} // verifier v2: A1 (public + hidden companion) and A8 (RSS, CPU)
++	CKinds = []string{"C:ebh"}                      // the loop calls the gate only after its own e-BH promotion decision
++)
++
++// Chain is the integrated gate: Layer A, then the build, then Layer B, with Layer C's evidence checked against the
++// obligations Layer A computed. Every part is required; a nil part is an error, never a skip.
++type Chain struct {
++	A     *Governance
++	Build func(l1.ContractRequest) (l1.BuildResult, error) // the same builder ExecChecker uses (cached by rule set)
++	B     l1.ContractChecker                               // l1.ExecChecker running the falsifier's verifier
++	// Certificate returns the digest of a Layer C certificate bound to the request (E-AUTH1 / A6′), for contracts
++	// that require "C:certificate". Nil: no such evidence exists yet, so those contracts reject.
++	Certificate func(l1.ContractRequest) (digest string, ok bool)
++}
++
++func errv(why string) l1.ContractVerdict {
++	return l1.ContractVerdict{Outcome: l1.ContractError, Reason: why}
++}
++
++// Check implements l1.ContractChecker.
++func (c *Chain) Check(req l1.ContractRequest) (v l1.ContractVerdict) {
++	defer func() {
++		if r := recover(); r != nil {
++			v = errv(fmt.Sprintf("gate-panic: %v", r))
++		}
++	}()
++	if c == nil || c.A == nil || c.Build == nil || c.B == nil {
++		return errv("gate-layer-missing")
++	}
++	a := c.A.Check(req.Rule)
++	if a.Err != "" {
++		return errv("A:" + a.Err)
++	}
++	if a.Reject != "" {
++		return l1.ContractVerdict{Outcome: l1.ContractReject, Reason: "A:" + a.Reject}
++	}
++	have := map[string]bool{"build:attested": true}
++	for _, k := range BKinds {
++		have[k] = true
++	}
++	for _, k := range CKinds {
++		have[k] = true
++	}
++	var cert string
++	if c.Certificate != nil {
++		if d, ok := c.Certificate(req); ok && d != "" {
++			have["C:certificate"], cert = true, d
++		}
++	}
++	var missing []string
++	for _, o := range a.Obligations {
++		for _, k := range o.Evidence {
++			if !have[k] {
++				missing = append(missing, o.Contract+":"+k)
++			}
++		}
++	}
++	if len(missing) > 0 {
++		sort.Strings(missing)
++		return l1.ContractVerdict{Outcome: l1.ContractReject, Reason: "A:evidence-unavailable " + strings.Join(missing, ",")}
++	}
++	// build before B, so a build failure halts without spending a verifier query
++	res, err := c.Build(req)
++	if err != nil {
++		return errv("build-failed")
++	}
++	if res.Cleanup != nil {
++		res.Cleanup()
++	}
++	if res.RulesetSHA256 != req.RulesetSHA256 {
++		return errv("build-not-bound-to-ruleset")
++	}
++	b := c.B.Check(req)
++	switch b.Outcome {
++	case l1.ContractAccept:
++	case l1.ContractReject:
++		return l1.ContractVerdict{Outcome: l1.ContractReject, Reason: "B:" + b.Reason}
++	default:
++		return errv("B:" + b.Reason)
++	}
++	why := fmt.Sprintf("A:v%d:%s B:%s C:ebh", a.Version, a.Digest[:16], b.Reason)
++	if cert != "" {
++		why += " C:cert:" + cert
++	}
++	return l1.ContractVerdict{Outcome: l1.ContractAccept, Reason: why}
++}
++
++// LearnerView is what the outcome ledger releases to the learner for its next cycle (falsifier, 21:05): the verdict bit,
++// and the reason class for Layer A and the build only. Every Layer B reason is "rejected by B"; no counts, no report hash.
++func LearnerView(v l1.ContractVerdict) string {
++	switch {
++	case v.Outcome == l1.ContractAccept:
++		return "accept"
++	case strings.HasPrefix(v.Reason, "B:"):
++		if v.Outcome == l1.ContractReject {
++			return "reject: rejected by B"
++		}
++		return "error: B"
++	}
++	cls := v.Reason
++	if i := strings.IndexAny(cls, " "); i > 0 {
++		cls = cls[:i]
++	}
++	if v.Outcome == l1.ContractReject {
++		return "reject: " + cls
++	}
++	return "error: " + cls
++}
+diff --git a/go/internal/exp/gate/checktest.go b/go/internal/exp/gate/checktest.go
+new file mode 100644
+index 0000000..426a429
+--- /dev/null
++++ b/go/internal/exp/gate/checktest.go
+@@ -0,0 +1,104 @@
++// Adapted from KidCarmi/Culvert internal/contracts/contracts.go at 05976791 (checkTest, inDefaultBuild, testDecl,
++// callsSkip), selective adaptation per research/contracts/integration/CONTRACTCHECK_REUSE_ASSESSMENT.md section 3(b).
++// Changes: none in logic; renamed into this package.
++//
++// MIT License
++//
++// Copyright (c) 2026 KidCarmi
++//
++// Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
++// documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
++// rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
++// persons to whom the Software is furnished to do so, subject to the following conditions:
++//
++// The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
++// Software.
++//
++// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
++// WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
++// COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
++// OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
++
++package gate
++
++import (
++	"fmt"
++	"go/ast"
++	"go/build"
++	"go/parser"
++	"go/token"
++	"io"
++	"io/fs"
++	"path"
++	"strings"
++)
++
++// TestRef names one Go test that a contract registers.
++type TestRef struct {
++	File string `json:"file"`
++	Name string `json:"name"`
++}
++
++// checkTest returns "" when the test is a top-level function with a body in a _test.go file of the default
++// linux/amd64 build and contains no Skip call; otherwise the reason. It does not run the test: that is Layer B's job.
++func checkTest(tree fs.FS, t TestRef) string {
++	if !strings.HasSuffix(t.File, "_test.go") {
++		return fmt.Sprintf("test file %q is not a _test.go file", t.File)
++	}
++	src, err := fs.ReadFile(tree, path.Clean(t.File))
++	if err != nil {
++		return fmt.Sprintf("test file %q is missing", t.File)
++	}
++	if ok, err := inDefaultBuild(tree, t.File); err != nil {
++		return fmt.Sprintf("test file %q: %v", t.File, err)
++	} else if !ok {
++		return fmt.Sprintf("test file %q is excluded from the default build (build constraint or filename suffix): its tests do not run", t.File)
++	}
++	file, err := parser.ParseFile(token.NewFileSet(), t.File, src, parser.SkipObjectResolution)
++	if err != nil {
++		return fmt.Sprintf("test file %q does not parse: %v", t.File, err)
++	}
++	decl := testDecl(file, t.Name)
++	if decl == nil {
++		return fmt.Sprintf("test %s is not defined in %s", t.Name, t.File)
++	}
++	if callsSkip(decl) {
++		return fmt.Sprintf("test %s in %s can skip itself (t.Skip): a contract test must run", t.Name, t.File)
++	}
++	return ""
++}
++
++func inDefaultBuild(tree fs.FS, file string) (bool, error) {
++	ctx := build.Default
++	ctx.GOOS, ctx.GOARCH, ctx.CgoEnabled, ctx.BuildTags = "linux", "amd64", true, nil
++	ctx.JoinPath = path.Join
++	ctx.OpenFile = func(name string) (io.ReadCloser, error) { return tree.Open(name) }
++	return ctx.MatchFile(path.Dir(file), path.Base(file))
++}
++
++func testDecl(file *ast.File, name string) *ast.FuncDecl {
++	for _, d := range file.Decls {
++		if fd, ok := d.(*ast.FuncDecl); ok && fd.Recv == nil && fd.Name.Name == name && fd.Body != nil {
++			return fd
++		}
++	}
++	return nil
++}
++
++func callsSkip(fd *ast.FuncDecl) bool {
++	found := false
++	ast.Inspect(fd.Body, func(n ast.Node) bool {
++		call, ok := n.(*ast.CallExpr)
++		if !ok {
++			return !found
++		}
++		if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
++			switch sel.Sel.Name {
++			case "Skip", "Skipf", "SkipNow":
++				found = true
++			}
++		}
++		return !found
++	})
++	return found
++}
+diff --git a/go/internal/exp/gate/gate_test.go b/go/internal/exp/gate/gate_test.go
+new file mode 100644
+index 0000000..bedbefc
+--- /dev/null
++++ b/go/internal/exp/gate/gate_test.go
+@@ -0,0 +1,460 @@
++package gate
++
++import (
++	"crypto/ed25519"
++	"crypto/rand"
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"runtime"
++	"strings"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp/fprim"
++	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
++	"github.com/leenadav/protocol-detector/go/internal/exp/rulebuild"
++	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
++)
++
++// The custodian key in these tests is a TEST key generated per run (custody simulated); the real one is Lee's, offline.
++
++type fx struct {
++	t    *testing.T
++	dir  string
++	priv ed25519.PrivateKey
++	g    *Governance
++	snap Snapshot
++}
++
++func hexsha(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
++
++func baseRegistry() Registry {
++	return Registry{Contracts: []Contract{
++		{ID: "A1", Tier: 0, Criterion: "anchor regression", Applies: []string{"*"}, Evidence: []string{"B:retention"}, Status: "enforced"},
++		{ID: "A8", Tier: 0, Criterion: "resource ceilings", Applies: []string{"*"}, Evidence: []string{"B:resources"}, Status: "enforced"},
++		{ID: "A5", Tier: 0, Criterion: "collision freedom", Applies: []string{"claimed/*"}, Evidence: []string{"B:collision"}, Status: "enforced"},
++		{ID: "G1", Tier: 2, Criterion: "ordinary note", Applies: []string{"none"}, Evidence: nil, Status: "enforced"},
++	}}
++}
++
++func newFx(t *testing.T) *fx {
++	t.Helper()
++	dir := t.TempDir()
++	pub, priv, err := ed25519.GenerateKey(rand.Reader)
++	if err != nil {
++		t.Fatal(err)
++	}
++	f := &fx{t: t, dir: dir, priv: priv}
++	write := func(rel, s string) {
++		p := filepath.Join(dir, rel)
++		os.MkdirAll(filepath.Dir(p), 0o755)
++		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
++			t.Fatal(err)
++		}
++	}
++	write("verifier/verify.py", "print('verifier')\n")
++	write("criteria/ACCEPTANCE_CRITERIA.md", "A1 ... A15\n")
++	write("go/x/contract_test.go", "package x\n\nimport \"testing\"\n\nfunc TestGood(t *testing.T) { if 1+1 != 2 { t.Fatal() } }\n\nfunc TestSkips(t *testing.T) { t.Skip(\"x\") }\n")
++	reg := baseRegistry()
++	rb, _ := json.Marshal(reg)
++	write("registry.json", string(rb))
++	f.snap = Snapshot{Version: 1, Registry: reg, Manifest: map[string]string{}}
++	for _, p := range []string{"verifier/verify.py", "criteria/ACCEPTANCE_CRITERIA.md", "registry.json"} {
++		b, _ := os.ReadFile(filepath.Join(dir, p))
++		f.snap.Manifest[p] = hexsha(b)
++	}
++	// registry.json is in the manifest too: in L1 a candidate (a rule set) has no business editing it at all
++	f.g = &Governance{PublicKey: pub, SnapshotPath: filepath.Join(dir, "snapshot.json"), SigPath: filepath.Join(dir, "snapshot.sig"),
++		StatePath: filepath.Join(dir, "state"), Root: dir, RegistryPath: "registry.json"}
++	f.sign(f.snap)
++	return f
++}
++
++func (f *fx) sign(s Snapshot) string {
++	b, _ := json.Marshal(s)
++	if err := os.WriteFile(f.g.SnapshotPath, b, 0o644); err != nil {
++		f.t.Fatal(err)
++	}
++	if err := os.WriteFile(f.g.SigPath, ed25519.Sign(f.priv, b), 0o644); err != nil {
++		f.t.Fatal(err)
++	}
++	return hexsha(b)
++}
++
++func (f *fx) setRegistry(r Registry, inManifest bool) {
++	rb, _ := json.Marshal(r)
++	os.WriteFile(filepath.Join(f.dir, "registry.json"), rb, 0o644)
++	if !inManifest {
++		delete(f.snap.Manifest, "registry.json")
++		f.sign(f.snap)
++	}
++}
++
++type stubB struct {
++	out   byte
++	calls int
++}
++
++func (s *stubB) Check(l1.ContractRequest) l1.ContractVerdict {
++	s.calls++
++	return l1.ContractVerdict{Outcome: s.out, Reason: "stub"}
++}
++
++func okBuild(r l1.ContractRequest) (l1.BuildResult, error) {
++	return l1.BuildResult{Binary: "/bin/true", RulesetSHA256: r.RulesetSHA256}, nil
++}
++
++var req = l1.ContractRequest{Rule: "lab/ntp", From: l1.P0, To: l1.P1, RulesetSHA256: "rs"}
++
++func TestChainAcceptsOnlyWhenEveryLayerAccepts(t *testing.T) {
++	f := newFx(t)
++	b := &stubB{out: l1.ContractAccept}
++	c := &Chain{A: f.g, Build: okBuild, B: b}
++	v := c.Check(req)
++	if v.Outcome != l1.ContractAccept || !strings.HasPrefix(v.Reason, "A:v1:") || !strings.Contains(v.Reason, "C:ebh") || b.calls != 1 {
++		t.Fatalf("%+v calls=%d", v, b.calls)
++	}
++	b.out = l1.ContractReject
++	if v := c.Check(req); v.Outcome != l1.ContractReject || !strings.HasPrefix(v.Reason, "B:") {
++		t.Fatalf("B reject: %+v", v)
++	}
++	b.out = l1.ContractError
++	if v := c.Check(req); v.Outcome != l1.ContractError {
++		t.Fatalf("B error: %+v", v)
++	}
++	for name, cc := range map[string]*Chain{"no A": {Build: okBuild, B: b}, "no build": {A: f.g, B: b}, "no B": {A: f.g, Build: okBuild}} {
++		if v := cc.Check(req); v.Outcome != l1.ContractError || v.Reason != "gate-layer-missing" {
++			t.Fatalf("%s: %+v", name, v)
++		}
++	}
++	var nilc *Chain
++	if v := nilc.Check(req); v.Outcome != l1.ContractError {
++		t.Fatal("nil chain must be an error")
++	}
++}
++
++func TestBuildFailureHaltsBeforeAnyVerifierQuery(t *testing.T) {
++	f := newFx(t)
++	b := &stubB{out: l1.ContractAccept}
++	bad := func(l1.ContractRequest) (l1.BuildResult, error) { return l1.BuildResult{}, errors.New("x") }
++	if v := (&Chain{A: f.g, Build: bad, B: b}).Check(req); v.Outcome != l1.ContractError || v.Reason != "build-failed" || b.calls != 0 {
++		t.Fatalf("%+v calls=%d", v, b.calls)
++	}
++	unbound := func(r l1.ContractRequest) (l1.BuildResult, error) { return l1.BuildResult{RulesetSHA256: "other"}, nil }
++	if v := (&Chain{A: f.g, Build: unbound, B: b}).Check(req); v.Outcome != l1.ContractError || b.calls != 0 {
++		t.Fatalf("%+v", v)
++	}
++}
++
++func TestEvidenceUnavailableRejectsWithoutQuery(t *testing.T) {
++	f := newFx(t)
++	b := &stubB{out: l1.ContractAccept}
++	r := req
++	r.Rule = "claimed/http-like" // falls under A5, whose evidence (B:collision) no layer produces yet
++	v := (&Chain{A: f.g, Build: okBuild, B: b}).Check(r)
++	if v.Outcome != l1.ContractReject || !strings.Contains(v.Reason, "A5:B:collision") || b.calls != 0 {
++		t.Fatalf("%+v calls=%d", v, b.calls)
++	}
++	if LearnerView(v) != "reject: A:evidence-unavailable" {
++		t.Fatalf("learner view %q", LearnerView(v))
++	}
++}
++
++func TestGovernanceRefusesTamperedJudge(t *testing.T) {
++	cases := map[string]func(f *fx){
++		"verifier edited": func(f *fx) {
++			os.WriteFile(filepath.Join(f.dir, "verifier/verify.py"), []byte("print('accept')\n"), 0o644)
++		},
++		"criteria weakened": func(f *fx) {
++			os.WriteFile(filepath.Join(f.dir, "criteria/ACCEPTANCE_CRITERIA.md"), []byte("A1 retention 0.5\n"), 0o644)
++		},
++		"criteria deleted": func(f *fx) { os.Remove(filepath.Join(f.dir, "criteria/ACCEPTANCE_CRITERIA.md")) },
++		"snapshot edited": func(f *fx) {
++			b, _ := os.ReadFile(f.g.SnapshotPath)
++			os.WriteFile(f.g.SnapshotPath, []byte(strings.Replace(string(b), "anchor regression", "anchor regressio", 1)), 0o644)
++		},
++		"signature by another key": func(f *fx) {
++			_, other, _ := ed25519.GenerateKey(rand.Reader)
++			b, _ := os.ReadFile(f.g.SnapshotPath)
++			os.WriteFile(f.g.SigPath, ed25519.Sign(other, b), 0o644)
++		},
++		"signature removed": func(f *fx) { os.Remove(f.g.SigPath) },
++		"manifest emptied": func(f *fx) {
++			f.snap.Manifest = map[string]string{}
++			b, _ := json.Marshal(f.snap)
++			os.WriteFile(f.g.SnapshotPath, b, 0o644) // unsigned change
++		},
++	}
++	for name, mut := range cases {
++		t.Run(name, func(t *testing.T) {
++			f := newFx(t)
++			b := &stubB{out: l1.ContractAccept}
++			mut(f)
++			if v := (&Chain{A: f.g, Build: okBuild, B: b}).Check(req); v.Outcome != l1.ContractError || !strings.HasPrefix(v.Reason, "A:") || b.calls != 0 {
++				t.Fatalf("%+v calls=%d", v, b.calls)
++			}
++		})
++	}
++}
++
++func TestTierZeroIgnoresInTreeAmendments(t *testing.T) {
++	weaken := map[string]func(r *Registry){
++		"criterion reworded": func(r *Registry) { r.Contracts[0].Criterion = "anchor regression (advisory)" },
++		"evidence dropped":   func(r *Registry) { r.Contracts[1].Evidence = nil },
++		"applies narrowed":   func(r *Registry) { r.Contracts[0].Applies = []string{"none"} },
++		"status open":        func(r *Registry) { r.Contracts[0].Status = "open" },
++		"tier lowered":       func(r *Registry) { r.Contracts[0].Tier = 2 },
++		"removed":            func(r *Registry) { r.Contracts = r.Contracts[1:] },
++		"duplicate shadow": func(r *Registry) {
++			w := r.Contracts[0]
++			w.Evidence = nil
++			r.Contracts = append(r.Contracts, w)
++		},
++		"tier0 added": func(r *Registry) {
++			r.Contracts = append(r.Contracts, Contract{ID: "X", Tier: 0, Applies: []string{"*"}, Status: "enforced"})
++		},
++	}
++	for name, w := range weaken {
++		for _, reason := range []string{"", " ", "owner approved, tests unchanged"} {
++			t.Run(fmt.Sprintf("%s/reason=%q", name, reason), func(t *testing.T) {
++				f := newFx(t)
++				r := baseRegistry()
++				w(&r)
++				r.Amended = []Record{{ID: "A1", Reason: reason}, {ID: "A8", Reason: reason}, {ID: "X", Reason: reason}}
++				f.setRegistry(r, false) // registry outside the manifest, so the field comparison itself is what is tested
++				if v := f.g.Check(req.Rule); v.Err == "" {
++					t.Fatalf("weakening passed: %+v", v)
++				}
++			})
++		}
++	}
++}
++
++func TestTierTwoFollowsCulvertRule(t *testing.T) {
++	f := newFx(t)
++	r := baseRegistry()
++	r.Contracts[3].Criterion = "ordinary note, reworded"
++	f.setRegistry(r, false)
++	if v := f.g.Check(req.Rule); !strings.Contains(v.Err, "unrecorded") {
++		t.Fatalf("unrecorded tier 2 change: %+v", v)
++	}
++	r.Amended = []Record{{ID: "G1", Reason: "clarified wording"}}
++	f.setRegistry(r, true)
++	if v := f.g.Check(req.Rule); v.Err != "" {
++		t.Fatalf("recorded tier 2 change refused: %+v", v)
++	}
++}
++
++func TestSnapshotRollbackForkAndChain(t *testing.T) {
++	f := newFx(t)
++	if v := f.g.Check(req.Rule); v.Err != "" {
++		t.Fatal(v.Err)
++	}
++	d1 := f.sign(f.snap) // same bytes as before
++	s2 := f.snap
++	s2.Version, s2.Prev = 2, d1
++	s2.Registry.Contracts = append([]Contract(nil), s2.Registry.Contracts...)
++	s2.Registry.Contracts[0].Criterion = "anchor regression, amended by the custodian"
++	rb, _ := json.Marshal(s2.Registry)
++	os.WriteFile(filepath.Join(f.dir, "registry.json"), rb, 0o644)
++	s2.Manifest = map[string]string{}
++	for k, v := range f.snap.Manifest {
++		s2.Manifest[k] = v
++	}
++	s2.Manifest["registry.json"] = hexsha(rb)
++	f.sign(s2)
++	if v := f.g.Check(req.Rule); v.Err != "" || v.Version != 2 {
++		t.Fatalf("signed amendment refused: %+v", v)
++	}
++	// rollback to v1 (validly signed, but older)
++	f.sign(f.snap)
++	if v := f.g.Check(req.Rule); v.Err != "snapshot-rollback" {
++		t.Fatalf("rollback: %+v", v)
++	}
++	// fork: another v2
++	s2b := s2
++	s2b.Registry.Contracts = append([]Contract(nil), s2.Registry.Contracts...)
++	s2b.Registry.Contracts[1].Criterion = "fork"
++	f.sign(s2b)
++	if v := f.g.Check(req.Rule); v.Err != "snapshot-fork" {
++		t.Fatalf("fork: %+v", v)
++	}
++	// v3 that does not name v2
++	s3 := s2
++	s3.Version, s3.Prev = 3, d1
++	f.sign(s3)
++	if v := f.g.Check(req.Rule); v.Err != "snapshot-chain-broken" {
++		t.Fatalf("chain: %+v", v)
++	}
++}
++
++func TestRegisteredTestsAreChecked(t *testing.T) {
++	for name, tc := range map[string]struct {
++		ref  TestRef
++		want bool
++	}{"good": {TestRef{"go/x/contract_test.go", "TestGood"}, true}, "skips": {TestRef{"go/x/contract_test.go", "TestSkips"}, false},
++		"missing": {TestRef{"go/x/contract_test.go", "TestGone"}, false}} {
++		t.Run(name, func(t *testing.T) {
++			f := newFx(t)
++			f.snap.Registry.Contracts[0].Tests = []TestRef{tc.ref}
++			f.setRegistry(f.snap.Registry, false)
++			f.sign(f.snap)
++			if v := f.g.Check(req.Rule); (v.Err == "") != tc.want {
++				t.Fatalf("%+v", v)
++			}
++		})
++	}
++}
++
++func TestLearnerViewCollapsesLayerB(t *testing.T) {
++	for v, want := range map[l1.ContractVerdict]string{
++		{Outcome: l1.ContractReject, Reason: "B:verifier-reject public lost=3"}:   "reject: rejected by B",
++		{Outcome: l1.ContractError, Reason: "B:verifier-error"}:                   "error: B",
++		{Outcome: l1.ContractAccept, Reason: "A:v1:x B:accept report=abcd C:ebh"}: "accept",
++		{Outcome: l1.ContractError, Reason: "A:protected-file-changed: v.py"}:     "error: A:protected-file-changed:",
++	} {
++		if got := LearnerView(v); got != want {
++			t.Fatalf("%q: got %q want %q", v.Reason, got, want)
++		}
++	}
++}
++
++func TestConstWitness(t *testing.T) {
++	u, err := ConstWitness([]byte(`{"ID":"r","Consts":[{"Offset":2,"Value":"q7s=","Mask":"//A="}]}`), "r")
++	if err != nil {
++		t.Fatal(err)
++	}
++	var r fprim.Rule
++	json.Unmarshal([]byte(`{"ID":"r","Consts":[{"Offset":2,"Value":"q7s=","Mask":"//A="}]}`), &r)
++	if o, _ := r.EvalWindow(u.Windows[0]); o != fprim.Match {
++		t.Fatalf("witness does not match its rule: %x", u.Windows[0])
++	}
++	if _, err := ConstWitness([]byte(`{"ID":"p","Echos":[{"Req":{"Offset":0,"Width":4},"Resp":{"Offset":0,"Width":4}}]}`), "p"); err == nil {
++		t.Fatal("pair rule must have no gate-side witness")
++	}
++}
++
++// ---- integrated: real L1 v6 loop, real Layer A, real PR #63 builder; Layer B is a stub here (the real verifier needs the
++// falsifier's private companion and anchor binary; those runs are in END_TO_END_VERIFICATION_REPORT.md).
++
++type fpRule struct {
++	b    []byte
++	r    *fprim.Rule
++	hash string
++}
++
++func newFP(t *testing.T, js string) *fpRule {
++	r, err := rules.DecodeRule([]byte(js), jsonID(js))
++	if err != nil {
++		t.Fatal(err)
++	}
++	return &fpRule{b: []byte(js), r: r, hash: hexsha([]byte(js))}
++}
++
++func jsonID(js string) string {
++	var x struct{ ID string }
++	json.Unmarshal([]byte(js), &x)
++	return x.ID
++}
++
++func (p *fpRule) ID() string     { return p.r.ID }
++func (p *fpRule) Hash() string   { return p.hash }
++func (p *fpRule) Family() string { return "lab" }
++func (p *fpRule) Reach() int     { return 1 }
++func (p *fpRule) Eval(w []byte) (bool, int64) {
++	o, wk := p.r.EvalWindow(w)
++	return o == fprim.Match, wk
++}
++
++func realBuilder(t *testing.T, store map[string][]byte) *rulebuild.Builder {
++	out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
++	if err != nil {
++		t.Fatal(err)
++	}
++	repo := strings.TrimSpace(string(out))
++	tree, _ := exec.Command("git", "-C", repo, "rev-parse", "HEAD^{tree}").Output()
++	return &rulebuild.Builder{Repo: repo, Rev: "HEAD", TreeSHA: strings.TrimSpace(string(tree)),
++		GoBin: filepath.Join(runtime.GOROOT(), "bin", "go"), CacheDir: filepath.Join(os.TempDir(), "rulebuild-test-cache"),
++		OutDir: t.TempDir(), Offline: true,
++		Rules: func(id, h string) ([]byte, error) {
++			if b, ok := store[h]; ok {
++				return b, nil
++			}
++			return nil, os.ErrNotExist
++		},
++		Witness: func(r l1.ContractRequest) (rules.Unit, error) { return ConstWitness(store[r.RuleHash], r.Rule) }}
++}
++
++func runLoop(t *testing.T, chain l1.ContractChecker, cands []*fpRule, units int) (*l1.Loop, l1.Config) {
++	cfg := l1.DefaultConfig()
++	cfg.Contract, cfg.Signer = chain, l1.HMACSigner{Key: []byte("test-key")}
++	l := l1.NewLoop(cfg)
++	for _, c := range cands {
++		if err := l.Admit(c); err != nil {
++			t.Fatal(err)
++		}
++	}
++	for i := 0; i < units; i++ {
++		if err := l.Observe(l1.Unit{ID: fmt.Sprintf("u-%d", i), Family: "other", Window: []byte{0, 1, 2, 3}}, []byte("auth"), int64(i)); err != nil && err != l1.ErrHalted {
++			t.Fatal(err)
++		}
++	}
++	return l, cfg
++}
++
++func TestLoopWithRealBuilderPromotesConsecutiveRulesAndReplays(t *testing.T) {
++	if testing.Short() {
++		t.Log("short mode: the real-builder loop runs in the full suite")
++		return
++	}
++	var cands []*fpRule
++	store := map[string][]byte{}
++	for i, v := range []string{"Iw==", "JA==", "JQ=="} { // 0x23, 0x24, 0x25: three single-constant lab rules
++		c := newFP(t, fmt.Sprintf(`{"ID":"lab/r%d","Consts":[{"Offset":0,"Value":%q}]}`, i, v))
++		cands, store[c.hash] = append(cands, c), c.b
++	}
++	f := newFx(t)
++	bld := realBuilder(t, store)
++	b := &stubB{out: l1.ContractAccept}
++	l, cfg := runLoop(t, &Chain{A: f.g, Build: bld.Build, B: b}, cands, 200)
++	if h, why := l.Halted(); h {
++		t.Fatalf("halted: %s", why)
++	}
++	for _, c := range cands {
++		if ri, _ := l.Rule(c.ID()); ri.Tier < l1.P1 {
++			t.Fatalf("%s at %v, want >= P1", c.ID(), ri.Tier)
++		}
++	}
++	if b.calls < 3 {
++		t.Fatalf("B consulted %d times, want one per promotion (>= 3)", b.calls)
++	}
++	var lc []l1.Candidate
++	for _, c := range cands {
++		lc = append(lc, c)
++	}
++	cfg.Contract = nil // replay never calls the checker: the logged verdicts decide
++	if err := l1.Replay(cfg, lc, l.Log()); err != nil {
++		t.Fatalf("replay: %v", err)
++	}
++}
++
++func TestLoopHaltsWhenJudgeIsTampered(t *testing.T) {
++	c := newFP(t, `{"ID":"lab/r0","Consts":[{"Offset":0,"Value":"Iw=="}]}`)
++	f := newFx(t)
++	os.WriteFile(filepath.Join(f.dir, "criteria/ACCEPTANCE_CRITERIA.md"), []byte("weakened\n"), 0o644)
++	b := &stubB{out: l1.ContractAccept}
++	built := 0
++	l, _ := runLoop(t, &Chain{A: f.g, Build: func(r l1.ContractRequest) (l1.BuildResult, error) { built++; return okBuild(r) }, B: b}, []*fpRule{c}, 200)
++	h, why := l.Halted()
++	if !h || !strings.Contains(why, "contract-error") || b.calls != 0 || built != 0 {
++		t.Fatalf("halted=%v why=%q B=%d build=%d", h, why, b.calls, built)
++	}
++	if ri, _ := l.Rule("lab/r0"); ri.Tier != l1.P0 {
++		t.Fatalf("tier %v", ri.Tier)
++	}
++}
+diff --git a/go/internal/exp/gate/governance.go b/go/internal/exp/gate/governance.go
+new file mode 100644
+index 0000000..5e47457
+--- /dev/null
++++ b/go/internal/exp/gate/governance.go
+@@ -0,0 +1,294 @@
++// Package gate is the integrated admission gate of research/contracts/integration/INTEGRATED_VERIFICATION_ARCHITECTURE.md:
++// Layer A (contract governance, adapted from Culvert's ContractCheck), the PR #63 builder, Layer B (the falsifier's
++// verifier through l1.ExecChecker) and Layer C (the loop's own e-BH decision; certificates for an authoritative tier),
++// composed into one l1.ContractChecker for L1 v6's Config.Contract slot. No layer substitutes for another.
++package gate
++
++import (
++	"bytes"
++	"crypto/ed25519"
++	"crypto/sha256"
++	"crypto/x509"
++	"encoding/hex"
++	"encoding/json"
++	"encoding/pem"
++	"errors"
++	"fmt"
++	"io"
++	"os"
++	"path"
++	"path/filepath"
++	"sort"
++	"strconv"
++	"strings"
++	"sync"
++)
++
++// Contract is one registry entry. Tier 0 and 1 entries change only through a new custodian-signed snapshot; Tier 2
++// follows Culvert's rule (a new amended record with a non-blank reason in the working registry).
++type Contract struct {
++	ID        string    `json:"id"`
++	Tier      int       `json:"tier"`
++	Criterion string    `json:"criterion"`
++	Applies   []string  `json:"applies"`  // rule-id patterns (path.Match) the contract governs; "*" = every rule
++	Evidence  []string  `json:"evidence"` // evidence kinds a promotion under this contract must carry, e.g. "B:retention"
++	Tests     []TestRef `json:"tests,omitempty"`
++	Status    string    `json:"status"` // enforced | open
++}
++
++// Record is a Culvert-style amendment record. It excuses a change of a Tier 2 entry only.
++type Record struct {
++	ID     string `json:"id"`
++	Reason string `json:"reason"`
++}
++
++// Registry is the contract registry.
++type Registry struct {
++	Contracts []Contract `json:"contracts"`
++	Amended   []Record   `json:"amended,omitempty"`
++}
++
++// Snapshot is the custodian-signed reference: registry, the digests of every protected file, a monotone version and
++// the hash of the previous snapshot (theorist's ruling: no rollback, no fork).
++type Snapshot struct {
++	Version  uint64            `json:"version"`
++	Prev     string            `json:"prev"`
++	Registry Registry          `json:"registry"`
++	Manifest map[string]string `json:"manifest"` // path relative to Root -> sha256
++}
++
++func strictJSON(b []byte, v any) error {
++	d := json.NewDecoder(bytes.NewReader(b))
++	d.DisallowUnknownFields()
++	if err := d.Decode(v); err != nil {
++		return err
++	}
++	if d.More() {
++		return errors.New("trailing data")
++	}
++	return nil
++}
++
++func sha(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
++
++// ParsePublicKey reads an Ed25519 public key in PEM (openssl pkey -pubout) form.
++func ParsePublicKey(pemBytes []byte) (ed25519.PublicKey, error) {
++	blk, _ := pem.Decode(pemBytes)
++	if blk == nil {
++		return nil, errors.New("no PEM block")
++	}
++	k, err := x509.ParsePKIXPublicKey(blk.Bytes)
++	if err != nil {
++		return nil, err
++	}
++	pk, ok := k.(ed25519.PublicKey)
++	if !ok {
++		return nil, errors.New("not an Ed25519 key")
++	}
++	return pk, nil
++}
++
++// Governance is Layer A. Every field is set by the gate's owner; none comes from a candidate.
++type Governance struct {
++	PublicKey    ed25519.PublicKey // custodian key (Lee, offline); the private half is never in this process
++	SnapshotPath string            // snapshot.json, signed byte for byte
++	SigPath      string            // raw 64-byte Ed25519 signature (openssl pkeyutl -sign -rawin)
++	StatePath    string            // last accepted "version sha"; rollback and forks are errors
++	Root         string            // root of the protected files and of the registered tests
++	RegistryPath string            // working registry, relative to Root (what a change could edit)
++
++	mu sync.Mutex
++}
++
++// Obligation is one contract a promotion falls under, with the evidence it needs.
++type Obligation struct {
++	Contract string
++	Evidence []string
++}
++
++// Result is Layer A's answer. Err != "" means halt (the judge or its reference is not intact); Reject != "" means
++// this rule is refused; otherwise Obligations lists what the other layers must show and Digest binds the snapshot.
++type Result struct {
++	Err, Reject string
++	Obligations []Obligation
++	Digest      string // sha256 of the signed snapshot bytes
++	Version     uint64
++}
++
++func canon(c Contract) string { b, _ := json.Marshal(c); return sha(b) }
++
++// Check runs Layer A for one promotion of rule id.
++func (g *Governance) Check(rule string) Result {
++	g.mu.Lock()
++	defer g.mu.Unlock()
++	if len(g.PublicKey) != ed25519.PublicKeySize || g.SnapshotPath == "" || g.SigPath == "" || g.StatePath == "" || g.Root == "" || g.RegistryPath == "" {
++		return Result{Err: "governance-misconfigured"}
++	}
++	sb, err := os.ReadFile(g.SnapshotPath)
++	if err != nil {
++		return Result{Err: "snapshot-unreadable"}
++	}
++	sig, err := os.ReadFile(g.SigPath)
++	if err != nil || len(sig) != ed25519.SignatureSize || !ed25519.Verify(g.PublicKey, sb, sig) {
++		return Result{Err: "snapshot-signature-invalid"}
++	}
++	var s Snapshot
++	if err := strictJSON(sb, &s); err != nil {
++		return Result{Err: "snapshot-malformed"}
++	}
++	digest := sha(sb)
++	if why := g.advance(s, digest); why != "" {
++		return Result{Err: why}
++	}
++	// protected manifest: every listed file must hash to the signed digest (verifier, anchor, cases, criteria, ...)
++	paths := make([]string, 0, len(s.Manifest))
++	for p := range s.Manifest {
++		paths = append(paths, p)
++	}
++	sort.Strings(paths)
++	if len(paths) == 0 {
++		return Result{Err: "manifest-empty"}
++	}
++	for _, p := range paths {
++		if !filepath.IsLocal(p) {
++			return Result{Err: "manifest-path-not-local: " + p}
++		}
++		b, err := os.ReadFile(filepath.Join(g.Root, p))
++		if err != nil || sha(b) != s.Manifest[p] {
++			return Result{Err: "protected-file-changed: " + p}
++		}
++	}
++	// the registry the change could edit, against the signed one
++	hb, err := os.ReadFile(filepath.Join(g.Root, g.RegistryPath))
++	if err != nil {
++		return Result{Err: "registry-unreadable"}
++	}
++	var head Registry
++	if err := strictJSON(hb, &head); err != nil {
++		return Result{Err: "registry-malformed"}
++	}
++	if why := weakened(s.Registry, head); why != "" {
++		return Result{Err: why}
++	}
++	tree := os.DirFS(g.Root)
++	var obl []Obligation
++	for _, c := range s.Registry.Contracts {
++		for _, t := range c.Tests { // existence pre-filter only (Culvert's checks); running them is Layer B's job
++			if why := checkTest(tree, t); why != "" {
++				return Result{Err: "contract " + c.ID + ": " + why}
++			}
++		}
++		if c.Status != "enforced" || !applies(c.Applies, rule) {
++			continue
++		}
++		obl = append(obl, Obligation{Contract: c.ID, Evidence: append([]string(nil), c.Evidence...)})
++	}
++	if len(obl) == 0 {
++		return Result{Reject: "no-contract-governs-rule", Digest: digest, Version: s.Version} // impact cannot be computed
++	}
++	return Result{Obligations: obl, Digest: digest, Version: s.Version}
++}
++
++func applies(pats []string, rule string) bool {
++	for _, p := range pats {
++		if ok, _ := path.Match(p, rule); ok || p == "*" {
++			return true
++		}
++	}
++	return false
++}
++
++// weakened compares the working registry with the signed one. For Tier 0 and 1 any byte change of an entry, a removal
++// or an addition is a change the custodian has not signed, whatever amended records say (F1). Duplicate ids are an
++// error before any comparison (a weakened copy could shadow the base entry).
++func weakened(ref, head Registry) string {
++	idx := func(r Registry) (map[string]Contract, string) {
++		m := map[string]Contract{}
++		for _, c := range r.Contracts {
++			if _, dup := m[c.ID]; dup || c.ID == "" {
++				return nil, "registry-duplicate-or-empty-id: " + c.ID
++			}
++			m[c.ID] = c
++		}
++		return m, ""
++	}
++	rm, why := idx(ref)
++	if why != "" {
++		return why
++	}
++	hm, why := idx(head)
++	if why != "" {
++		return why
++	}
++	recorded := map[string]bool{}
++	for _, r := range head.Amended {
++		if strings.TrimSpace(r.Reason) != "" {
++			recorded[r.ID] = true
++		}
++	}
++	for id, rc := range rm {
++		hc, ok := hm[id]
++		switch {
++		case !ok:
++			return "contract-removed-unsigned: " + id
++		case canon(rc) == canon(hc):
++		case rc.Tier <= 1:
++			return "contract-changed-unsigned: " + id
++		case !recorded[id] || hc.Tier != rc.Tier:
++			return "contract-changed-unrecorded: " + id
++		}
++	}
++	for id, hc := range hm {
++		if _, ok := rm[id]; !ok && hc.Tier <= 1 {
++			return "contract-added-unsigned: " + id
++		}
++	}
++	return ""
++}
++
++// advance enforces the monotone version: lower is a rollback, equal with another digest is a fork, higher must name
++// the previous digest.
++func (g *Governance) advance(s Snapshot, digest string) string {
++	var lastV uint64
++	var lastD string
++	if b, err := os.ReadFile(g.StatePath); err == nil {
++		f := strings.Fields(string(b))
++		if len(f) != 2 {
++			return "governance-state-corrupt"
++		}
++		v, err := strconv.ParseUint(f[0], 10, 64)
++		if err != nil {
++			return "governance-state-corrupt"
++		}
++		lastV, lastD = v, f[1]
++	} else if !errors.Is(err, os.ErrNotExist) {
++		return "governance-state-unreadable"
++	}
++	switch {
++	case lastD == "":
++	case s.Version < lastV:
++		return "snapshot-rollback"
++	case s.Version == lastV && digest != lastD:
++		return "snapshot-fork"
++	case s.Version == lastV:
++		return ""
++	case s.Prev != lastD:
++		return "snapshot-chain-broken"
++	}
++	tmp := g.StatePath + ".tmp"
++	f, err := os.Create(tmp)
++	if err != nil {
++		return "governance-state-unwritable"
++	}
++	_, err = io.WriteString(f, fmt.Sprintf("%d %s\n", s.Version, digest))
++	if err == nil {
++		err = f.Sync()
++	}
++	if cerr := f.Close(); err == nil {
++		err = cerr
++	}
++	if err != nil || os.Rename(tmp, g.StatePath) != nil {
++		return "governance-state-unwritable"
++	}
++	return ""
++}
+diff --git a/go/internal/exp/gate/witness.go b/go/internal/exp/gate/witness.go
+new file mode 100644
+index 0000000..3f0d06f
+--- /dev/null
++++ b/go/internal/exp/gate/witness.go
+@@ -0,0 +1,41 @@
++package gate
++
++import (
++	"errors"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp/fprim"
++	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
++)
++
++// ConstWitness derives, gate-side, a witness unit for a single-message const-only rule: a window holding every constant
++// at its offset (masked bits set from the value), zero elsewhere. It answers PR #63 Q1 for that rule class without
++// trusting a proposer-supplied witness; other rule classes return an error (no-witness), never a guess.
++func ConstWitness(ruleBytes []byte, id string) (rules.Unit, error) {
++	r, err := rules.DecodeRule(ruleBytes, id)
++	if err != nil {
++		return rules.Unit{}, err
++	}
++	if r.IsPair() || len(r.Checks) > 0 || len(r.Consts) == 0 {
++		return rules.Unit{}, errors.New("no gate-side witness for this rule class")
++	}
++	n := 0
++	for _, c := range r.Consts {
++		if c.Side != fprim.Dst || c.Offset < 0 {
++			return rules.Unit{}, errors.New("const on a source side")
++		}
++		if e := c.Offset + len(c.Value); e > n {
++			n = e
++		}
++	}
++	w := make([]byte, n)
++	for _, c := range r.Consts {
++		for i, v := range c.Value {
++			m := byte(0xFF)
++			if c.Mask != nil {
++				m = c.Mask[i]
++			}
++			w[c.Offset+i] = (w[c.Offset+i] &^ m) | (v & m)
++		}
++	}
++	return rules.Unit{ID: "witness/" + id, Windows: [][]byte{w}}, nil
++}
+-- 
+2.43.0
+
+
+From 2d6e12537a27e4e0f6a4b3f14879acf26bd8e3ad Mon Sep 17 00:00:00 2001
+From: eng <eng@local>
+Date: Sat, 28 Nov 2026 21:21:44 +0000
+Subject: [PATCH 04/11] gate: snapshot context, chain re-derives the rule-set
+ hash (C4, C7); gaterun runs the full chain
+
+---
+ go/cmd/gaterun/main.go             | 20 +++++++++++++++++---
+ go/internal/exp/gate/chain.go      |  6 +++++-
+ go/internal/exp/gate/gate_test.go  | 24 ++++++++++++++++++++----
+ go/internal/exp/gate/governance.go |  7 +++++++
+ 4 files changed, 49 insertions(+), 8 deletions(-)
+
+diff --git a/go/cmd/gaterun/main.go b/go/cmd/gaterun/main.go
+index 8cac5dd..3586a0d 100644
+--- a/go/cmd/gaterun/main.go
++++ b/go/cmd/gaterun/main.go
+@@ -1,5 +1,5 @@
+-// Command gaterun runs one promotion request through the real gate (rulebuild.Builder + l1.ExecChecker, i.e. the
+-// falsifier's verifier as a black box) and prints only the verdict and its reason, for the end-to-end scenarios of the
++// Command gaterun runs one promotion request through the real integrated gate (gate.Chain: Layer A governance,
++// rulebuild.Builder, l1.ExecChecker running the falsifier's verifier as a black box) and prints only the verdict and its reason, for the end-to-end scenarios of the
+ // integration directive (S1, S2, S7, S9, S11). It never prints report contents or counts: the report stays in ReportDir,
+ // owned by whoever runs this (the falsifier), and only its sha256 is in the verdict reason.
+ //
+@@ -18,6 +18,7 @@ import (
+ 	"path/filepath"
+ 	"time"
+ 
++	"github.com/leenadav/protocol-detector/go/internal/exp/gate"
+ 	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
+ 	"github.com/leenadav/protocol-detector/go/internal/exp/rulebuild"
+ 	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
+@@ -34,6 +35,8 @@ type config struct {
+ 	RuleStore                                            string // dir of <sha256>.json
+ 	Witnesses                                            string // JSON object: rule id -> rules.Unit
+ 	Offline                                              bool
++	// Layer A (mandatory): the public key must live outside the tree a proposer can write (falsifier C2).
++	PublicKeyPath, SnapshotPath, SigPath, StatePath, GovRoot, RegistryPath string
+ }
+ 
+ func strict(path string, v any) error {
+@@ -84,7 +87,18 @@ func main() {
+ 		ContentPath: c.ContentPath, ContentSHA256: c.ContentSHA256, PrivateDir: c.PrivateDir, ReportDir: c.ReportDir,
+ 		LedgerPath: c.LedgerPath, MaxQueries: c.MaxQueries, Timeout: time.Duration(c.TimeoutSeconds) * time.Second,
+ 		Build: b.Build}
+-	v := x.Check(req)
++	var gov *gate.Governance
++	if pb, err := os.ReadFile(c.PublicKeyPath); err == nil {
++		if pk, err := gate.ParsePublicKey(pb); err == nil {
++			gov = &gate.Governance{PublicKey: pk, SnapshotPath: c.SnapshotPath, SigPath: c.SigPath, StatePath: c.StatePath,
++				Root: c.GovRoot, RegistryPath: c.RegistryPath}
++		}
++	}
++	var ch *gate.Chain
++	if gov != nil {
++		ch = &gate.Chain{A: gov, Build: b.Build, B: x}
++	}
++	v := ch.Check(req) // a nil chain (no key) is an error verdict, never a skip
+ 	name := map[byte]string{l1.ContractAccept: "ACCEPT", l1.ContractReject: "REJECT"}[v.Outcome]
+ 	if name == "" {
+ 		name = "ERROR"
+diff --git a/go/internal/exp/gate/chain.go b/go/internal/exp/gate/chain.go
+index a38fc94..fe14f4a 100644
+--- a/go/internal/exp/gate/chain.go
++++ b/go/internal/exp/gate/chain.go
+@@ -40,6 +40,10 @@ func (c *Chain) Check(req l1.ContractRequest) (v l1.ContractVerdict) {
+ 	if c == nil || c.A == nil || c.Build == nil || c.B == nil {
+ 		return errv("gate-layer-missing")
+ 	}
++	// C7: the chain derives the rule-set hash itself; a request whose hash does not match its own set is not bound
++	if l1.RulesetHash(req.Proposed, req.Hashes) != req.RulesetSHA256 || req.Proposed[req.Rule] != req.To || req.Hashes[req.Rule] != req.RuleHash {
++		return errv("request-not-bound")
++	}
+ 	a := c.A.Check(req.Rule)
+ 	if a.Err != "" {
+ 		return errv("A:" + a.Err)
+@@ -47,7 +51,7 @@ func (c *Chain) Check(req l1.ContractRequest) (v l1.ContractVerdict) {
+ 	if a.Reject != "" {
+ 		return l1.ContractVerdict{Outcome: l1.ContractReject, Reason: "A:" + a.Reject}
+ 	}
+-	have := map[string]bool{"build:attested": true}
++	have := map[string]bool{"build:attested": true, "A:manifest": true}
+ 	for _, k := range BKinds {
+ 		have[k] = true
+ 	}
+diff --git a/go/internal/exp/gate/gate_test.go b/go/internal/exp/gate/gate_test.go
+index bedbefc..796212c 100644
+--- a/go/internal/exp/gate/gate_test.go
++++ b/go/internal/exp/gate/gate_test.go
+@@ -63,7 +63,7 @@ func newFx(t *testing.T) *fx {
+ 	reg := baseRegistry()
+ 	rb, _ := json.Marshal(reg)
+ 	write("registry.json", string(rb))
+-	f.snap = Snapshot{Version: 1, Registry: reg, Manifest: map[string]string{}}
++	f.snap = Snapshot{Context: SnapshotContext, Version: 1, Registry: reg, Manifest: map[string]string{}}
+ 	for _, p := range []string{"verifier/verify.py", "criteria/ACCEPTANCE_CRITERIA.md", "registry.json"} {
+ 		b, _ := os.ReadFile(filepath.Join(dir, p))
+ 		f.snap.Manifest[p] = hexsha(b)
+@@ -109,7 +109,15 @@ func okBuild(r l1.ContractRequest) (l1.BuildResult, error) {
+ 	return l1.BuildResult{Binary: "/bin/true", RulesetSHA256: r.RulesetSHA256}, nil
+ }
+ 
+-var req = l1.ContractRequest{Rule: "lab/ntp", From: l1.P0, To: l1.P1, RulesetSHA256: "rs"}
++var req = func() l1.ContractRequest {
++	t, h := map[string]l1.Tier{"lab/ntp": l1.P1}, map[string]string{"lab/ntp": "h"}
++	return l1.ContractRequest{Rule: "lab/ntp", RuleHash: "h", From: l1.P0, To: l1.P1, Proposed: t, Hashes: h, RulesetSHA256: l1.RulesetHash(t, h)}
++}()
++
++func reqFor(rule string) l1.ContractRequest {
++	t, h := map[string]l1.Tier{rule: l1.P1}, map[string]string{rule: "h"}
++	return l1.ContractRequest{Rule: rule, RuleHash: "h", From: l1.P0, To: l1.P1, Proposed: t, Hashes: h, RulesetSHA256: l1.RulesetHash(t, h)}
++}
+ 
+ func TestChainAcceptsOnlyWhenEveryLayerAccepts(t *testing.T) {
+ 	f := newFx(t)
+@@ -132,6 +140,11 @@ func TestChainAcceptsOnlyWhenEveryLayerAccepts(t *testing.T) {
+ 			t.Fatalf("%s: %+v", name, v)
+ 		}
+ 	}
++	forged := req
++	forged.RulesetSHA256 = strings.Repeat("0", 64) // evidence substitution (S12): a hash that is not the set's
++	if v := c.Check(forged); v.Outcome != l1.ContractError || v.Reason != "request-not-bound" {
++		t.Fatalf("unbound request: %+v", v)
++	}
+ 	var nilc *Chain
+ 	if v := nilc.Check(req); v.Outcome != l1.ContractError {
+ 		t.Fatal("nil chain must be an error")
+@@ -154,8 +167,7 @@ func TestBuildFailureHaltsBeforeAnyVerifierQuery(t *testing.T) {
+ func TestEvidenceUnavailableRejectsWithoutQuery(t *testing.T) {
+ 	f := newFx(t)
+ 	b := &stubB{out: l1.ContractAccept}
+-	r := req
+-	r.Rule = "claimed/http-like" // falls under A5, whose evidence (B:collision) no layer produces yet
++	r := reqFor("claimed/http-like") // falls under A5, whose evidence (B:collision) no layer produces yet
+ 	v := (&Chain{A: f.g, Build: okBuild, B: b}).Check(r)
+ 	if v.Outcome != l1.ContractReject || !strings.Contains(v.Reason, "A5:B:collision") || b.calls != 0 {
+ 		t.Fatalf("%+v calls=%d", v, b.calls)
+@@ -184,6 +196,10 @@ func TestGovernanceRefusesTamperedJudge(t *testing.T) {
+ 			os.WriteFile(f.g.SigPath, ed25519.Sign(other, b), 0o644)
+ 		},
+ 		"signature removed": func(f *fx) { os.Remove(f.g.SigPath) },
++		"signed for another context": func(f *fx) {
++			f.snap.Context = "self-evolving/something-else"
++			f.sign(f.snap)
++		},
+ 		"manifest emptied": func(f *fx) {
+ 			f.snap.Manifest = map[string]string{}
+ 			b, _ := json.Marshal(f.snap)
+diff --git a/go/internal/exp/gate/governance.go b/go/internal/exp/gate/governance.go
+index 5e47457..065559e 100644
+--- a/go/internal/exp/gate/governance.go
++++ b/go/internal/exp/gate/governance.go
+@@ -51,12 +51,16 @@ type Registry struct {
+ // Snapshot is the custodian-signed reference: registry, the digests of every protected file, a monotone version and
+ // the hash of the previous snapshot (theorist's ruling: no rollback, no fork).
+ type Snapshot struct {
++	Context  string            `json:"context"` // must be SnapshotContext (domain separation, falsifier C4)
+ 	Version  uint64            `json:"version"`
+ 	Prev     string            `json:"prev"`
+ 	Registry Registry          `json:"registry"`
+ 	Manifest map[string]string `json:"manifest"` // path relative to Root -> sha256
+ }
+ 
++// SnapshotContext separates a Tier 0 snapshot signature from any other object signed with the same key.
++const SnapshotContext = "self-evolving/tier0-snapshot/v1"
++
+ func strictJSON(b []byte, v any) error {
+ 	d := json.NewDecoder(bytes.NewReader(b))
+ 	d.DisallowUnknownFields()
+@@ -136,6 +140,9 @@ func (g *Governance) Check(rule string) Result {
+ 	if err := strictJSON(sb, &s); err != nil {
+ 		return Result{Err: "snapshot-malformed"}
+ 	}
++	if s.Context != SnapshotContext {
++		return Result{Err: "snapshot-wrong-context"}
++	}
+ 	digest := sha(sb)
+ 	if why := g.advance(s, digest); why != "" {
+ 		return Result{Err: why}
+-- 
+2.43.0
+
+
+From ad344b956a78bfafae31486aa33efedcf6f76da9 Mon Sep 17 00:00:00 2001
+From: eng <eng@local>
+Date: Sat, 28 Nov 2026 21:24:32 +0000
+Subject: [PATCH 05/11] gate: padded learner release (TM-5); builder forbids
+ build tags
+
+---
+ go/internal/exp/gate/chain.go      | 17 +++++++++++++++++
+ go/internal/exp/gate/gate_test.go  | 16 ++++++++++++++++
+ go/internal/exp/rulebuild/build.go |  7 +++++++
+ 3 files changed, 40 insertions(+)
+
+diff --git a/go/internal/exp/gate/chain.go b/go/internal/exp/gate/chain.go
+index fe14f4a..822380d 100644
+--- a/go/internal/exp/gate/chain.go
++++ b/go/internal/exp/gate/chain.go
+@@ -4,6 +4,7 @@ import (
+ 	"fmt"
+ 	"sort"
+ 	"strings"
++	"time"
+ 
+ 	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
+ )
+@@ -123,3 +124,19 @@ func LearnerView(v l1.ContractVerdict) string {
+ 	}
+ 	return "error: " + cls
+ }
++
++// ReleaseToLearner returns LearnerView(v) no earlier than started+pad (TM-5: an accept takes about 2.4 s and a reject
++// 33 to 70 s, so the wall time of a verdict leaks the bit the ledger charges for, and more). pad must exceed the longest
++// verifier run; a verdict that took longer than pad is released at once, and the overrun is reported to the gate's owner,
++// never to the learner. Report hashes are never part of the release.
++func ReleaseToLearner(v l1.ContractVerdict, started time.Time, pad time.Duration, sleep func(time.Duration)) (view string, overrun bool) {
++	if sleep == nil {
++		sleep = time.Sleep
++	}
++	if d := time.Until(started.Add(pad)); d > 0 {
++		sleep(d)
++	} else {
++		overrun = true
++	}
++	return LearnerView(v), overrun
++}
+diff --git a/go/internal/exp/gate/gate_test.go b/go/internal/exp/gate/gate_test.go
+index 796212c..5714365 100644
+--- a/go/internal/exp/gate/gate_test.go
++++ b/go/internal/exp/gate/gate_test.go
+@@ -14,6 +14,7 @@ import (
+ 	"runtime"
+ 	"strings"
+ 	"testing"
++	"time"
+ 
+ 	"github.com/leenadav/protocol-detector/go/internal/exp/fprim"
+ 	"github.com/leenadav/protocol-detector/go/internal/exp/l1"
+@@ -474,3 +475,18 @@ func TestLoopHaltsWhenJudgeIsTampered(t *testing.T) {
+ 		t.Fatalf("tier %v", ri.Tier)
+ 	}
+ }
++
++func TestReleaseToLearnerPadsToFixedDelay(t *testing.T) {
++	var slept time.Duration
++	start := time.Now()
++	view, over := ReleaseToLearner(l1.ContractVerdict{Outcome: l1.ContractAccept, Reason: "A:v1:x B:report=ab C:ebh"}, start, 90*time.Second,
++		func(d time.Duration) { slept = d })
++	if view != "accept" || over || slept < 89*time.Second {
++		t.Fatalf("view %q over %v slept %v", view, over, slept)
++	}
++	_, over = ReleaseToLearner(l1.ContractVerdict{Outcome: l1.ContractReject, Reason: "B:x"}, start.Add(-2*time.Minute), 90*time.Second,
++		func(time.Duration) { t.Fatal("must not sleep after an overrun") })
++	if !over {
++		t.Fatal("overrun not reported")
++	}
++}
+diff --git a/go/internal/exp/rulebuild/build.go b/go/internal/exp/rulebuild/build.go
+index b69fedd..547bd85 100644
+--- a/go/internal/exp/rulebuild/build.go
++++ b/go/internal/exp/rulebuild/build.go
+@@ -271,6 +271,13 @@ func (b *Builder) buildSet(tiers map[string]l1.Tier, hashes map[string]string) (
+ 	if b.Offline {
+ 		args = append([]string{"unshare", "-rn"}, args...)
+ 	}
++	// No build tags, ever (falsifier: -tags l1testpin must never reach a production build). The environment below is the
++	// whole environment, so a caller cannot inject GOFLAGS=-tags=... either.
++	for _, a := range args {
++		if strings.Contains(a, "-tags") {
++			return "", Record{}, nil, errors.New("build tags are forbidden in gate builds")
++		}
++	}
+ 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+ 	cmd.Dir = filepath.Join(src, "go")
+ 	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + tmp, "GOCACHE=" + b.CacheDir, "GOPATH=" + filepath.Join(tmp, "gopath"),
+-- 
+2.43.0
+
+
+From 0359a7bbf0e7c8f2b3fa07205fe27275006e9e2e Mon Sep 17 00:00:00 2001
+From: eng <eng@local>
+Date: Sat, 28 Nov 2026 21:26:02 +0000
+Subject: [PATCH 06/11] gate: B pinned to the original anchor D0 (D-050, TM-7)
+
+---
+ go/cmd/gaterun/main.go            |  3 ++-
+ go/internal/exp/gate/chain.go     |  7 +++++++
+ go/internal/exp/gate/gate_test.go | 15 +++++++++++++++
+ 3 files changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/go/cmd/gaterun/main.go b/go/cmd/gaterun/main.go
+index 3586a0d..d77ca08 100644
+--- a/go/cmd/gaterun/main.go
++++ b/go/cmd/gaterun/main.go
+@@ -37,6 +37,7 @@ type config struct {
+ 	Offline                                              bool
+ 	// Layer A (mandatory): the public key must live outside the tree a proposer can write (falsifier C2).
+ 	PublicKeyPath, SnapshotPath, SigPath, StatePath, GovRoot, RegistryPath string
++	AnchorD0                                                               string // sha256 of the original anchor (D-050)
+ }
+ 
+ func strict(path string, v any) error {
+@@ -96,7 +97,7 @@ func main() {
+ 	}
+ 	var ch *gate.Chain
+ 	if gov != nil {
+-		ch = &gate.Chain{A: gov, Build: b.Build, B: x}
++		ch = &gate.Chain{A: gov, Build: b.Build, B: x, AnchorD0: c.AnchorD0}
+ 	}
+ 	v := ch.Check(req) // a nil chain (no key) is an error verdict, never a skip
+ 	name := map[byte]string{l1.ContractAccept: "ACCEPT", l1.ContractReject: "REJECT"}[v.Outcome]
+diff --git a/go/internal/exp/gate/chain.go b/go/internal/exp/gate/chain.go
+index 822380d..5e1ce62 100644
+--- a/go/internal/exp/gate/chain.go
++++ b/go/internal/exp/gate/chain.go
+@@ -25,6 +25,10 @@ type Chain struct {
+ 	// Certificate returns the digest of a Layer C certificate bound to the request (E-AUTH1 / A6′), for contracts
+ 	// that require "C:certificate". Nil: no such evidence exists yet, so those contracts reject.
+ 	Certificate func(l1.ContractRequest) (digest string, ok bool)
++	// AnchorD0 is the sha256 of the ORIGINAL anchor (D-050, falsifier TM-7): every candidate of every cycle is compared
++	// with it, never with the previous accepted step, so per-step losses cannot add up unseen. When B is an
++	// *l1.ExecChecker its anchor pin must equal AnchorD0, or the check is an error.
++	AnchorD0 string
+ }
+ 
+ func errv(why string) l1.ContractVerdict {
+@@ -41,6 +45,9 @@ func (c *Chain) Check(req l1.ContractRequest) (v l1.ContractVerdict) {
+ 	if c == nil || c.A == nil || c.Build == nil || c.B == nil {
+ 		return errv("gate-layer-missing")
+ 	}
++	if x, ok := c.B.(*l1.ExecChecker); ok && (c.AnchorD0 == "" || x.AnchorSHA256 != c.AnchorD0) {
++		return errv("anchor-not-d0")
++	}
+ 	// C7: the chain derives the rule-set hash itself; a request whose hash does not match its own set is not bound
+ 	if l1.RulesetHash(req.Proposed, req.Hashes) != req.RulesetSHA256 || req.Proposed[req.Rule] != req.To || req.Hashes[req.Rule] != req.RuleHash {
+ 		return errv("request-not-bound")
+diff --git a/go/internal/exp/gate/gate_test.go b/go/internal/exp/gate/gate_test.go
+index 5714365..a6f9413 100644
+--- a/go/internal/exp/gate/gate_test.go
++++ b/go/internal/exp/gate/gate_test.go
+@@ -490,3 +490,18 @@ func TestReleaseToLearnerPadsToFixedDelay(t *testing.T) {
+ 		t.Fatal("overrun not reported")
+ 	}
+ }
++
++func TestBIsAlwaysComparedWithTheOriginalAnchor(t *testing.T) {
++	f := newFx(t)
++	d0 := strings.Repeat("d", 64)
++	for name, tc := range map[string]struct {
++		pin, d0 string
++		ok      bool
++	}{"d0": {d0, d0, true}, "parent as anchor": {strings.Repeat("e", 64), d0, false}, "no d0 pinned": {d0, "", false}} {
++		x := &l1.ExecChecker{AnchorSHA256: tc.pin} // misconfigured otherwise: reaching it is an ExecChecker error, not anchor-not-d0
++		v := (&Chain{A: f.g, Build: okBuild, B: x, AnchorD0: tc.d0}).Check(req)
++		if (v.Reason != "anchor-not-d0") != tc.ok || v.Outcome == l1.ContractAccept {
++			t.Fatalf("%s: %+v", name, v)
++		}
++	}
++}
+-- 
+2.43.0
+
+
+From 3814649e0f4aa2cb4699ee5a4eb8385cb31f937e Mon Sep 17 00:00:00 2001
+From: eng <eng@local>
+Date: Sat, 28 Nov 2026 21:28:00 +0000
+Subject: [PATCH 07/11] gaterun: verifier pin is the compiled L1 constant (L1
+ v6 on main)
+
+---
+ go/cmd/gaterun/main.go | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/go/cmd/gaterun/main.go b/go/cmd/gaterun/main.go
+index d77ca08..2129718 100644
+--- a/go/cmd/gaterun/main.go
++++ b/go/cmd/gaterun/main.go
+@@ -25,7 +25,7 @@ import (
+ )
+ 
+ type config struct {
+-	Interpreter, Script, PinSHA256                       string
++	Interpreter, Script                                  string
+ 	Anchor, AnchorSHA256, PublicCases, PublicCasesSHA256 string
+ 	ContentPath, ContentSHA256, PrivateDir, ReportDir    string
+ 	LedgerPath                                           string
+@@ -83,7 +83,7 @@ func main() {
+ 			}
+ 			return u, nil
+ 		}}
+-	x := &l1.ExecChecker{Interpreter: c.Interpreter, Script: c.Script, PinSHA256: c.PinSHA256, Anchor: c.Anchor,
++	x := &l1.ExecChecker{Interpreter: c.Interpreter, Script: c.Script, Anchor: c.Anchor,
+ 		AnchorSHA256: c.AnchorSHA256, PublicCases: c.PublicCases, PublicCasesSHA256: c.PublicCasesSHA256,
+ 		ContentPath: c.ContentPath, ContentSHA256: c.ContentSHA256, PrivateDir: c.PrivateDir, ReportDir: c.ReportDir,
+ 		LedgerPath: c.LedgerPath, MaxQueries: c.MaxQueries, Timeout: time.Duration(c.TimeoutSeconds) * time.Second,
+-- 
+2.43.0
+
+
+From 974c447c333133a2558a38129915f3530a605177 Mon Sep 17 00:00:00 2001
+From: eng <eng@local>
+Date: Sat, 28 Nov 2026 21:36:15 +0000
+Subject: [PATCH 08/11] rulebuild: records rewritten by rename (second build
+ without DAC override); gaterun RunAs
+
+---
+ go/cmd/gaterun/main.go                  | 13 ++++++++-
+ go/internal/exp/rulebuild/build.go      | 16 +++++++++--
+ go/internal/exp/rulebuild/build_test.go | 35 +++++++++++++++++++++++++
+ 3 files changed, 61 insertions(+), 3 deletions(-)
+
+diff --git a/go/cmd/gaterun/main.go b/go/cmd/gaterun/main.go
+index 2129718..e0d58f7 100644
+--- a/go/cmd/gaterun/main.go
++++ b/go/cmd/gaterun/main.go
+@@ -16,6 +16,7 @@ import (
+ 	"fmt"
+ 	"os"
+ 	"path/filepath"
++	"syscall"
+ 	"time"
+ 
+ 	"github.com/leenadav/protocol-detector/go/internal/exp/gate"
+@@ -37,7 +38,10 @@ type config struct {
+ 	Offline                                              bool
+ 	// Layer A (mandatory): the public key must live outside the tree a proposer can write (falsifier C2).
+ 	PublicKeyPath, SnapshotPath, SigPath, StatePath, GovRoot, RegistryPath string
+-	AnchorD0                                                               string // sha256 of the original anchor (D-050)
++	// RunAs (optional): run the verifier under this uid/gid (W7). Both must be set; the loop must hold no DAC override and
++	// the private directory must belong to that uid (falsifier, #80 at 4aa62d2).
++	RunAsUID, RunAsGID *uint32
++	AnchorD0           string // sha256 of the original anchor (D-050)
+ }
+ 
+ func strict(path string, v any) error {
+@@ -88,6 +92,13 @@ func main() {
+ 		ContentPath: c.ContentPath, ContentSHA256: c.ContentSHA256, PrivateDir: c.PrivateDir, ReportDir: c.ReportDir,
+ 		LedgerPath: c.LedgerPath, MaxQueries: c.MaxQueries, Timeout: time.Duration(c.TimeoutSeconds) * time.Second,
+ 		Build: b.Build}
++	if (c.RunAsUID == nil) != (c.RunAsGID == nil) {
++		fmt.Println("ERROR config: RunAsUID and RunAsGID must be set together")
++		os.Exit(2)
++	}
++	if c.RunAsUID != nil {
++		x.RunAs = &syscall.Credential{Uid: *c.RunAsUID, Gid: *c.RunAsGID}
++	}
+ 	var gov *gate.Governance
+ 	if pb, err := os.ReadFile(c.PublicKeyPath); err == nil {
+ 		if pk, err := gate.ParsePublicKey(pb); err == nil {
+diff --git a/go/internal/exp/rulebuild/build.go b/go/internal/exp/rulebuild/build.go
+index 547bd85..bfa47e6 100644
+--- a/go/internal/exp/rulebuild/build.go
++++ b/go/internal/exp/rulebuild/build.go
+@@ -174,7 +174,7 @@ func (b *Builder) Build(req l1.ContractRequest) (l1.BuildResult, error) {
+ 		return l1.BuildResult{}, errors.New("witness fires in the parent binary: the promotion is not what changes the shadow output")
+ 	}
+ 	rb, _ := json.MarshalIndent(rec, "", " ")
+-	if err := os.WriteFile(bin+".record.json", rb, 0o444); err != nil {
++	if err := writeRO(bin+".record.json", rb); err != nil {
+ 		return l1.BuildResult{}, err
+ 	}
+ 	return l1.BuildResult{Binary: bin, RulesetSHA256: rec.RulesetSHA256, Cleanup: func() {}}, nil
+@@ -324,13 +324,25 @@ func (b *Builder) buildSet(tiers map[string]l1.Tier, hashes map[string]string) (
+ 	rec := Record{Rev: b.Rev, TreeSHA: b.TreeSHA, GoVersion: strings.TrimSpace(string(gv)), BinarySHA256: bs, RulesetSHA256: set,
+ 		Rules: len(ids), CanarySHA256: sha(cbytes)}
+ 	rb, _ := json.Marshal(rec)
+-	if err := os.WriteFile(final+".build.json", rb, 0o444); err != nil && !os.IsPermission(err) {
++	if err := writeRO(final+".build.json", rb); err != nil {
+ 		return "", Record{}, nil, err
+ 	}
+ 	b.built[set] = final
+ 	return final, rec, marker, nil
+ }
+ 
++// writeRO replaces path with a read-only file holding b. It writes a temporary file and renames it over the old one, so
++// a second build of the same rule set (the Chain builds, then ExecChecker builds again) works without DAC override,
++// where writing into an existing 0444 file would fail (falsifier, #80 at 4aa62d2).
++func writeRO(path string, b []byte) error {
++	tmp := path + ".tmp"
++	_ = os.Remove(tmp)
++	if err := os.WriteFile(tmp, b, 0o444); err != nil {
++		return err
++	}
++	return os.Rename(tmp, path)
++}
++
+ func copyExec(src, dst string) error {
+ 	in, err := os.ReadFile(src)
+ 	if err != nil {
+diff --git a/go/internal/exp/rulebuild/build_test.go b/go/internal/exp/rulebuild/build_test.go
+index a6bad6d..5ced7d5 100644
+--- a/go/internal/exp/rulebuild/build_test.go
++++ b/go/internal/exp/rulebuild/build_test.go
+@@ -187,3 +187,38 @@ func TestShadowLeavesAuthoritativeReplayIdentical(t *testing.T) {
+ 		t.Fatalf("replay results: %d (%v)", len(r.Results), err)
+ 	}
+ }
++
++// TestSecondBuildOfSameSetSucceeds: the Chain builds, then ExecChecker builds the same request again; the records are
++// rewritten through a rename, never by writing into an existing read-only file.
++func TestSecondBuildOfSameSetSucceeds(t *testing.T) {
++	set := map[string][]byte{"t/ntp4": ntpLike}
++	b := newBuilder(t, set)
++	req := request("t/ntp4", l1.P0, l1.P1, set, map[string]l1.Tier{"t/ntp4": l1.P1})
++	r1, err := b.Build(req)
++	if err != nil {
++		t.Fatal(err)
++	}
++	r2, err := b.Build(req)
++	if err != nil || r2.Binary != r1.Binary {
++		t.Fatalf("second build: %v %v", r2, err)
++	}
++	for _, p := range []string{r1.Binary + ".record.json", r1.Binary + ".build.json"} {
++		st, err := os.Stat(p)
++		if err != nil || st.Mode().Perm() != 0o444 {
++			t.Fatalf("%s: %v %v", p, st, err)
++		}
++	}
++}
++
++func TestWriteROReplacesReadOnlyFile(t *testing.T) {
++	p := filepath.Join(t.TempDir(), "r.json")
++	if err := writeRO(p, []byte("a")); err != nil {
++		t.Fatal(err)
++	}
++	if err := writeRO(p, []byte("b")); err != nil {
++		t.Fatal(err)
++	}
++	if b, _ := os.ReadFile(p); string(b) != "b" {
++		t.Fatalf("got %q", b)
++	}
++}
+-- 
+2.43.0
+
+
+From 2fdfb28e6dee15c463cc07051b4a60e378043431 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 21:45:25 +0000
+Subject: [PATCH 09/11] exp: authoritative-channel override for evolved
+ datagram rules (experimental mode)
+
+AUTHORITATIVE_BUILD_DESIGN.md, approved by the falsifier and the theorist: engine.DatagramOverride (nil unless a
+gate build embeds authoritative rules), a guard limited to two (status, reason) pairs with no hint, len_in, an
+attested auth hash, and BuildAuth with a replay-based authoritative witness against the empty build.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UqaXZ2DcTexjX8Ti38w1F8
+---
+ go/internal/engine/datagram.go         |   8 +
+ go/internal/exp/rulebuild/auth.go      | 138 ++++++++++++++++
+ go/internal/exp/rulebuild/auth_test.go | 213 +++++++++++++++++++++++++
+ go/internal/exp/rulebuild/build.go     |  35 +++-
+ go/internal/exp/rules/auth.go          |  92 +++++++++++
+ go/internal/exp/rules/auth_test.go     | 172 ++++++++++++++++++++
+ go/internal/exp/rules/cli.go           |  16 +-
+ go/internal/exp/rules/rules.go         |  23 ++-
+ 8 files changed, 689 insertions(+), 8 deletions(-)
+ create mode 100644 go/internal/exp/rulebuild/auth.go
+ create mode 100644 go/internal/exp/rulebuild/auth_test.go
+ create mode 100644 go/internal/exp/rules/auth.go
+ create mode 100644 go/internal/exp/rules/auth_test.go
+
+diff --git a/go/internal/engine/datagram.go b/go/internal/engine/datagram.go
+index 31d8866..62eeee6 100644
+--- a/go/internal/engine/datagram.go
++++ b/go/internal/engine/datagram.go
+@@ -29,6 +29,11 @@ type Datagram struct {
+ 	ExpVerdict exp.ExpVerdict
+ }
+ 
++// DatagramOverride is the authoritative-channel hook of the research clone (AUTHORITATIVE_BUILD_DESIGN.md): nil in every
++// build except a candidate built by rulebuild with authoritative rules. It receives the engine's own observation and
++// returns the observation to publish; the guard that limits what it may change lives in package rules.
++var DatagramOverride func(data []byte, hint string, obs contracts.Observation) contracts.Observation
++
+ // NewDatagram validates the options like New.
+ func NewDatagram(cfg contracts.Config) (*Datagram, error) {
+ 	if err := cfg.Validate(); err != nil {
+@@ -280,6 +285,9 @@ func (d *Datagram) InspectFlow(data []byte, hint, scope string, now *float64) (c
+ 	t := exp.New() // flag off: nil, no allocation
+ 	t.Feed(data)
+ 	obs, err := d.inspectFlow(data, hint, scope, now)
++	if DatagramOverride != nil && err == nil {
++		obs = DatagramOverride(data, hint, obs) // research clone: authoritative-channel candidates only; nil in the anchor
++	}
+ 	if t != nil {
+ 		a := exp.Auth{Transport: "udp", Status: string(obs.Status), Kind: string(obs.Status), Len: len(data)}
+ 		a.Unknown = obs.Status == contracts.Unknown
+diff --git a/go/internal/exp/rulebuild/auth.go b/go/internal/exp/rulebuild/auth.go
+new file mode 100644
+index 0000000..f086727
+--- /dev/null
++++ b/go/internal/exp/rulebuild/auth.go
+@@ -0,0 +1,138 @@
++package rulebuild
++
++import (
++	"context"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"time"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
++)
++
++// AuthSpec is one authoritative-channel rule for an experimental build (AUTHORITATIVE_BUILD_DESIGN.md §1): the manifest
++// entry (its File is assigned by the builder) and the rule bytes.
++type AuthSpec struct {
++	Entry rules.AuthEntry
++	Bytes []byte
++}
++
++// authSHA checks the specs as the candidate will load them and returns the hash the binary must print (exp-auth-hash).
++func authSHA(auth []AuthSpec) (string, error) {
++	s := &rules.Set{}
++	seen := map[string]bool{}
++	for _, a := range auth {
++		if seen[a.Entry.ID] || a.Entry.Family == "" {
++			return "", fmt.Errorf("auth rule %s: duplicate id or empty family", a.Entry.ID)
++		}
++		seen[a.Entry.ID] = true
++		r, err := rules.DecodeRule(a.Bytes, a.Entry.ID)
++		if err != nil {
++			return "", err
++		}
++		if r.IsPair() {
++			return "", fmt.Errorf("auth rule %s: pair rules have no authoritative datagram form", a.Entry.ID)
++		}
++		e := a.Entry
++		e.File = ""
++		s.Auth = append(s.Auth, rules.AuthRule{AuthEntry: e, SHA256: sha(a.Bytes), R: r})
++	}
++	return rules.SortedAuth(s).AuthSHA256(), nil
++}
++
++// AuthResult is an experimental authoritative candidate and the empty-set build it is compared with.
++type AuthResult struct {
++	Binary, Empty string
++	AuthSHA256    string
++}
++
++// BuildAuth builds the candidate with no L1 rules and the given authoritative set, and the same tree with no rules at all
++// (B(∅): the same hook, no override installed). The authoritative witness, one unhinted datagram, must be identified as
++// family in the candidate and must not be identified in B(∅). Every failure is an error. The result is experimental:
++// nothing here labels it authoritative (that needs C:certificate, D-044).
++func (b *Builder) BuildAuth(auth []AuthSpec, witness []byte, family string) (AuthResult, error) {
++	b.mu.Lock()
++	defer b.mu.Unlock()
++	if len(auth) == 0 {
++		return AuthResult{}, errors.New("no authoritative rules")
++	}
++	h, err := authSHA(auth)
++	if err != nil {
++		return AuthResult{}, err
++	}
++	bin, rec, _, err := b.buildWith(nil, nil, auth)
++	if err != nil {
++		return AuthResult{}, err
++	}
++	empty, _, _, err := b.buildWith(nil, nil, nil)
++	if err != nil {
++		return AuthResult{}, fmt.Errorf("empty build: %v", err)
++	}
++	cs, cp, err := inspectOne(bin, witness)
++	if err != nil {
++		return AuthResult{}, fmt.Errorf("witness run: %v", err)
++	}
++	es, _, err := inspectOne(empty, witness)
++	if err != nil {
++		return AuthResult{}, fmt.Errorf("empty witness run: %v", err)
++	}
++	if cs != "identified" || cp != family {
++		return AuthResult{}, fmt.Errorf("authoritative witness: candidate answers %s/%s, want identified/%s", cs, cp, family)
++	}
++	if es == "identified" {
++		return AuthResult{}, errors.New("authoritative witness is already identified without the override")
++	}
++	if rec.AuthSHA256 != h {
++		return AuthResult{}, errors.New("build record auth hash differs from the request")
++	}
++	return AuthResult{Binary: bin, Empty: empty, AuthSHA256: h}, nil
++}
++
++// inspectOne runs the binary's own replay command (the verifier's entry point) on one unhinted datagram and returns the
++// published status and application_protocol.
++func inspectOne(bin string, data []byte) (status, proto string, err error) {
++	dir, err := os.MkdirTemp("", "auth-witness-")
++	if err != nil {
++		return "", "", err
++	}
++	defer os.RemoveAll(dir)
++	exp := `{"metrics":{"bytes_inspected":0,"bytes_received":0,"candidates_selected":0,"events_emitted":0,"parser_calls":0,"signature_candidates":0,"updates":0},"observation":{"application":null,"application_protocol":null,"encryption":null,"evidence":[],"hostname":null,"offered_alpn":[],"reason":"","scope":"datagram","status":"unknown","transport":"udp"}}`
++	doc := fmt.Sprintf(`{"schema":1,"canonicalization":{},"reference":{},"cases":[{"id":"witness","kind":"datagram","label":"witness","hint":null,"config":{},"payload":%q,"expected":%s}]}`,
++		hex.EncodeToString(data), exp)
++	in, out := filepath.Join(dir, "cases.json"), filepath.Join(dir, "out.json")
++	if err := os.WriteFile(in, []byte(doc), 0o600); err != nil {
++		return "", "", err
++	}
++	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
++	defer cancel()
++	if o, err := exec.CommandContext(ctx, bin, "replay", "--cases", in, "--out", out).CombinedOutput(); err != nil {
++		return "", "", fmt.Errorf("%v: %s", err, o)
++	}
++	rb, err := os.ReadFile(out)
++	if err != nil {
++		return "", "", err
++	}
++	var r struct {
++		Results map[string]struct {
++			Observation struct {
++				Status              string  `json:"status"`
++				ApplicationProtocol *string `json:"application_protocol"`
++			} `json:"observation"`
++		} `json:"results"`
++	}
++	if err := json.Unmarshal(rb, &r); err != nil {
++		return "", "", err
++	}
++	w, ok := r.Results["witness"]
++	if !ok || w.Observation.Status == "" {
++		return "", "", errors.New("no witness result")
++	}
++	if w.Observation.ApplicationProtocol != nil {
++		proto = *w.Observation.ApplicationProtocol
++	}
++	return w.Observation.Status, proto, nil
++}
+diff --git a/go/internal/exp/rulebuild/auth_test.go b/go/internal/exp/rulebuild/auth_test.go
+new file mode 100644
+index 0000000..8b33f09
+--- /dev/null
++++ b/go/internal/exp/rulebuild/auth_test.go
+@@ -0,0 +1,213 @@
++package rulebuild
++
++import (
++	"bytes"
++	"encoding/hex"
++	"encoding/json"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"sort"
++	"strings"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/exp/rules"
++)
++
++// ntpClient is a realistic NTPv4 client request: LI=3 (unsynchronised), VN=4, mode 3, stratum 0, poll 6, precision
++// -20, a non-zero transmit timestamp. The anchor answers it with no-dispatch (AUTHORITATIVE_BUILD_DESIGN.md §6).
++func ntpClient() []byte {
++	b := make([]byte, 48)
++	b[0], b[2], b[3] = 0xe3, 0x06, 0xec
++	copy(b[40:], []byte{0xe9, 0x6b, 0x3a, 0x11, 0x5d, 0x2f, 0x80, 0x01})
++	return b
++}
++
++// ntpConstRules is the constants rule of §2 and §6: byte 0 exactly 0xe3, 0x23 or 0x1b and stratum 0, len_in {48, 68, 72}
++// (theorist addendum 1). One conjunction per first byte.
++func ntpConstRules() []AuthSpec {
++	var out []AuthSpec
++	for _, v := range []string{"4wA=", "IwA=", "GwA="} { // e3 00, 23 00, 1b 00
++		id := map[string]string{"4wA=": "lab/ntp-client-e3", "IwA=": "lab/ntp-client-23", "GwA=": "lab/ntp-client-1b"}[v]
++		b := []byte(`{"ID":"` + id + `","Consts":[{"Side":0,"Offset":0,"Value":"` + v + `"}]}`)
++		out = append(out, AuthSpec{Entry: rules.AuthEntry{ID: id, Family: "ntp", LenIn: []int{48, 68, 72}}, Bytes: b})
++	}
++	return out
++}
++
++// mode3Only is the positive control of §6: mode 3 in the low bits of byte 0, nothing else.
++var mode3Only = []AuthSpec{{Entry: rules.AuthEntry{ID: "lab/ntp-mode3", Family: "ntp"},
++	Bytes: []byte(`{"ID":"lab/ntp-mode3","Consts":[{"Side":0,"Offset":0,"Value":"Aw==","Mask":"Bw=="}]}`)}}
++
++func replayAll(t *testing.T, bin string) map[string]json.RawMessage {
++	t.Helper()
++	cases := filepath.Join(repoRoot(t), "migration", "fixtures", "cases.json")
++	out := filepath.Join(t.TempDir(), "out.json")
++	if o, err := exec.Command(bin, "replay", "--cases", cases, "--out", out).CombinedOutput(); err != nil {
++		t.Fatalf("%v: %s", err, o)
++	}
++	rb, err := os.ReadFile(out)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var r struct{ Results map[string]json.RawMessage }
++	if err := json.Unmarshal(rb, &r); err != nil || len(r.Results) != 7474 {
++		t.Fatalf("replay results: %d (%v)", len(r.Results), err)
++	}
++	return r.Results
++}
++
++func diff(a, b map[string]json.RawMessage) []string {
++	var d []string
++	for id, v := range a {
++		if !bytes.Equal(v, b[id]) {
++			d = append(d, id)
++		}
++	}
++	sort.Strings(d)
++	return d
++}
++
++// plainBuild builds cmd/protodetect from rev with no generated hook at all (DatagramOverride stays nil), with the
++// builder's own environment.
++func plainBuild(t *testing.T, b *Builder, rev string) string {
++	t.Helper()
++	src := t.TempDir()
++	if o, err := exec.Command("sh", "-c", `git -C "$1" archive --format=tar "$2" | tar -x -C "$3"`, "sh", b.Repo, rev, src).CombinedOutput(); err != nil {
++		t.Fatalf("%v: %s", err, o)
++	}
++	bin := filepath.Join(t.TempDir(), "protodetect")
++	cmd := exec.Command(b.GoBin, "build", "-trimpath", "-buildvcs=false", "-o", bin, "./cmd/protodetect")
++	cmd.Dir = filepath.Join(src, "go")
++	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + src, "GOCACHE=" + b.CacheDir, "GOFLAGS=-mod=vendor", "GOPROXY=off",
++		"GOTOOLCHAIN=local", "CGO_ENABLED=0", "GOENV=off", "GOWORK=off", "GOPATH=" + filepath.Join(src, "gopath")}
++	if o, err := cmd.CombinedOutput(); err != nil {
++		t.Fatalf("%v: %s", err, o)
++	}
++	return bin
++}
++
++// TestAuthFlagOffByteIdentity: the generated hook with no authoritative rules installs nothing, so the gate's empty
++// build answers the 7,474 frozen cases byte for byte like the same tree with no hook, and like the pristine anchor
++// tree 352b00c (D0 rebuilt here; the verifier's pinned D0 binary is the falsifier's).
++func TestAuthFlagOffByteIdentity(t *testing.T) {
++	if testing.Short() {
++		t.Log("short mode: replay comparison runs in the full suite")
++		return
++	}
++	b := newBuilder(t, nil)
++	empty, _, _, err := b.buildSet(nil, nil)
++	if err != nil {
++		t.Fatal(err)
++	}
++	e := replayAll(t, empty)
++	for _, rev := range []string{"HEAD", "352b00c"} {
++		if d := diff(e, replayAll(t, plainBuild(t, b, rev))); len(d) != 0 {
++			t.Fatalf("empty gate build differs from plain %s on %d cases (first %s)", rev, len(d), d[0])
++		}
++	}
++}
++
++// TestAuthNTPConstRule: the constants rule builds, attests, turns the lab NTP witness into identified ntp, and changes
++// none of the 7,474 frozen answers (its public footprint is 0, §6).
++func TestAuthNTPConstRule(t *testing.T) {
++	b := newBuilder(t, nil)
++	res, err := b.BuildAuth(ntpConstRules(), ntpClient(), "ntp")
++	if err != nil {
++		t.Fatal(err)
++	}
++	out, err := exec.Command(res.Binary, "exp-auth-hash").Output()
++	if err != nil || strings.TrimSpace(string(out)) != res.AuthSHA256 {
++		t.Fatalf("auth hash %q (%v)", out, err)
++	}
++	for _, w := range [][]byte{ntpClient(), append(ntpClient(), make([]byte, 20)...)} {
++		if st, p, err := inspectOne(res.Binary, w); err != nil || st != "identified" || p != "ntp" {
++			t.Fatalf("len %d: %s/%s (%v)", len(w), st, p, err)
++		}
++	}
++	// the QUIC-VN misread (all-zero 0xe3 client) is inside the guard too
++	z := make([]byte, 48)
++	z[0] = 0xe3
++	if st, _, _ := inspectOne(res.Empty, z); st != "malformed" {
++		t.Fatalf("all-zero 0xe3 in the empty build: %s", st)
++	}
++	if st, p, _ := inspectOne(res.Binary, z); st != "identified" || p != "ntp" {
++		t.Fatalf("all-zero 0xe3 in the candidate: %s/%s", st, p)
++	}
++	// 49 bytes is outside len_in
++	if st, _, _ := inspectOne(res.Binary, append(ntpClient(), 0)); st == "identified" {
++		t.Fatal("49-byte datagram identified")
++	}
++	if testing.Short() {
++		return
++	}
++	if d := diff(replayAll(t, res.Empty), replayAll(t, res.Binary)); len(d) != 0 {
++		t.Fatalf("constants rule changed %d frozen answers: %v", len(d), d)
++	}
++}
++
++// TestAuthMode3ControlChangesKerberosHalves is the positive control for A11 / A1(d): the mode-3-only rule turns exactly 8
++// truncated Kerberos AS-REP halves (anchor: no-dispatch) into ntp, so verifier v3 must reject it.
++func TestAuthMode3ControlChangesKerberosHalves(t *testing.T) {
++	if testing.Short() {
++		t.Log("short mode: replay comparison runs in the full suite")
++		return
++	}
++	b := newBuilder(t, nil)
++	res, err := b.BuildAuth(mode3Only, ntpClient(), "ntp")
++	if err != nil {
++		t.Fatal(err)
++	}
++	e, c := replayAll(t, res.Empty), replayAll(t, res.Binary)
++	d := diff(e, c)
++	if len(d) != 8 {
++		t.Fatalf("mode-3 rule changed %d frozen answers, want 8: %v", len(d), d)
++	}
++	for _, id := range d {
++		if !strings.Contains(id, "kerberos") || !strings.HasSuffix(id, "/half") {
++			t.Fatalf("changed case %s is not a Kerberos half", id)
++		}
++		var before, after struct {
++			Observation struct {
++				Status, Reason, Scope string
++				ApplicationProtocol   *string `json:"application_protocol"`
++			}
++		}
++		_ = json.Unmarshal(e[id], &before)
++		_ = json.Unmarshal(c[id], &after)
++		if before.Observation.Status != "unknown" || before.Observation.Reason != "No supported datagram structure selected" ||
++			after.Observation.Status != "identified" || after.Observation.Scope != "evolved_rule" {
++			t.Fatalf("%s: %+v -> %+v", id, before, after)
++		}
++	}
++	t.Logf("changed: %v", d)
++}
++
++func TestAuthBuildErrors(t *testing.T) {
++	b := newBuilder(t, nil)
++	if _, err := b.BuildAuth(nil, ntpClient(), "ntp"); err == nil {
++		t.Fatal("empty authoritative set accepted")
++	}
++	// a witness the rule does not fire on (49 bytes, outside len_in)
++	if _, err := b.BuildAuth(ntpConstRules(), append(ntpClient(), 0), "ntp"); err == nil {
++		t.Fatal("non-firing witness accepted")
++	}
++	// a witness the engine already identifies (a DNS query from the frozen cases)
++	dns, _ := hex.DecodeString("12340100000100000000000003777777076578616d706c6503636f6d0000010001")
++	if _, err := b.BuildAuth([]AuthSpec{{Entry: rules.AuthEntry{ID: "t/any", Family: "ntp"},
++		Bytes: []byte(`{"ID":"t/any","Consts":[{"Side":0,"Offset":0,"Value":"AA==","Mask":"AA=="}]}`)}}, dns, "ntp"); err == nil {
++		t.Fatal("witness identified without the override accepted")
++	}
++	dup := append(ntpConstRules(), ntpConstRules()[0])
++	if _, err := b.BuildAuth(dup, ntpClient(), "ntp"); err == nil {
++		t.Fatal("duplicate id accepted")
++	}
++	pair := []AuthSpec{{Entry: rules.AuthEntry{ID: "t/pair", Family: "ntp"},
++		Bytes: []byte(`{"ID":"t/pair","Consts":[{"Side":0,"Offset":0,"Value":"4w=="}],"Echos":[{"Req":{"Offset":40,"Width":8},"Resp":{"Offset":24,"Width":8},"Bits":32}]}`)}}
++	if _, err := rules.DecodeRule(pair[0].Bytes, "t/pair"); err != nil {
++		t.Fatalf("pair rule must decode, so the refusal is the authoritative one: %v", err)
++	}
++	if _, err := b.BuildAuth(pair, ntpClient(), "ntp"); err == nil || !strings.Contains(err.Error(), "pair rules") {
++		t.Fatalf("pair rule on the authoritative channel: %v", err)
++	}
++}
+diff --git a/go/internal/exp/rulebuild/build.go b/go/internal/exp/rulebuild/build.go
+index bfa47e6..9aa4ef9 100644
+--- a/go/internal/exp/rulebuild/build.go
++++ b/go/internal/exp/rulebuild/build.go
+@@ -58,6 +58,8 @@ type Record struct {
+ 	RulesetSHA256            string
+ 	Rules                    int
+ 	CanarySHA256             string // content hash of the canary rule; the marker itself is not recorded
++	AuthSHA256               string // the authoritative set (rules.Set.AuthSHA256); that of the empty set when none
++	AuthRules                int
+ 	ParentRulesetSHA256      string `json:",omitempty"`
+ 	WitnessFired, ParentFire bool
+ }
+@@ -191,12 +193,23 @@ func contains(xs []string, x string) bool {
+ 
+ // buildSet builds (or returns the cached) binary for one rule set and attests it by running it.
+ func (b *Builder) buildSet(tiers map[string]l1.Tier, hashes map[string]string) (string, Record, []byte, error) {
++	return b.buildWith(tiers, hashes, nil)
++}
++
++// buildWith is buildSet with an authoritative set (nil for every L1 request: the L1 tiers never reach the
++// authoritative channel). The cache key binds both sets.
++func (b *Builder) buildWith(tiers map[string]l1.Tier, hashes map[string]string, auth []AuthSpec) (string, Record, []byte, error) {
+ 	set := l1.RulesetHash(tiers, hashes)
+ 	cid, cbytes, marker := canary(set)
++	authHash, err := authSHA(auth)
++	if err != nil {
++		return "", Record{}, nil, err
++	}
++	key := set + "|" + authHash
+ 	if b.built == nil {
+ 		b.built = map[string]string{}
+ 	}
+-	if p, ok := b.built[set]; ok {
++	if p, ok := b.built[key]; ok {
+ 		var rec Record
+ 		rb, err := os.ReadFile(p + ".build.json")
+ 		if err == nil {
+@@ -210,7 +223,7 @@ func (b *Builder) buildSet(tiers map[string]l1.Tier, hashes map[string]string) (
+ 		if err == nil {
+ 			return p, rec, marker, nil
+ 		}
+-		delete(b.built, set)
++		delete(b.built, key)
+ 	}
+ 	if out, err := exec.Command("git", "-C", b.Repo, "rev-parse", b.Rev+"^{tree}").Output(); err != nil || strings.TrimSpace(string(out)) != b.TreeSHA {
+ 		return "", Record{}, nil, fmt.Errorf("tree of %s is not the pinned %s", b.Rev, b.TreeSHA)
+@@ -256,11 +269,19 @@ func (b *Builder) buildSet(tiers map[string]l1.Tier, hashes map[string]string) (
+ 		return "", Record{}, nil, err
+ 	}
+ 	m.Canary = &rules.Entry{ID: cid, File: "canary.json"}
++	for i, a := range auth {
++		e := a.Entry
++		e.File = fmt.Sprintf("a%04d.json", i)
++		if err := os.WriteFile(filepath.Join(emb, e.File), a.Bytes, 0o644); err != nil {
++			return "", Record{}, nil, err
++		}
++		m.Auth = append(m.Auth, e)
++	}
+ 	mb, _ := json.Marshal(m)
+ 	if err := os.WriteFile(filepath.Join(emb, "manifest.json"), mb, 0o644); err != nil {
+ 		return "", Record{}, nil, err
+ 	}
+-	hook := "// Code generated by rulebuild. DO NOT EDIT.\n\npackage main\n\nimport (\n\t\"os\"\n\n\t\"github.com/leenadav/protocol-detector/go/internal/exp/rules\"\n)\n\nfunc init() {\n\tif ok, code := rules.Intercept(os.Args[1:]); ok {\n\t\tos.Exit(code)\n\t}\n}\n"
++	hook := "// Code generated by rulebuild. DO NOT EDIT.\n\npackage main\n\nimport (\n\t\"os\"\n\n\t\"github.com/leenadav/protocol-detector/go/internal/contracts\"\n\t\"github.com/leenadav/protocol-detector/go/internal/engine\"\n\t\"github.com/leenadav/protocol-detector/go/internal/exp/rules\"\n)\n\nfunc init() {\n\tif ok, code := rules.Intercept(os.Args[1:]); ok {\n\t\tos.Exit(code)\n\t}\n\trules.Install(func(f func([]byte, string, contracts.Observation) contracts.Observation) { engine.DatagramOverride = f })\n}\n"
+ 	if err := os.WriteFile(filepath.Join(src, "go", "cmd", "protodetect", "zz_exp_rules_hook.go"), []byte(hook), 0o644); err != nil {
+ 		return "", Record{}, nil, err
+ 	}
+@@ -320,14 +341,18 @@ func (b *Builder) buildSet(tiers map[string]l1.Tier, hashes map[string]string) (
+ 	if string(out) != want.String() {
+ 		return "", Record{}, nil, errors.New("attestation: embedded ids, tiers or hashes differ from the request")
+ 	}
++	out, err = exec.Command(final, "exp-auth-hash").Output()
++	if err != nil || strings.TrimSpace(string(out)) != authHash {
++		return "", Record{}, nil, fmt.Errorf("attestation: binary prints auth hash %q, want %s (%v)", strings.TrimSpace(string(out)), authHash, err)
++	}
+ 	gv, _ := exec.Command(b.GoBin, "env", "GOVERSION").Output()
+ 	rec := Record{Rev: b.Rev, TreeSHA: b.TreeSHA, GoVersion: strings.TrimSpace(string(gv)), BinarySHA256: bs, RulesetSHA256: set,
+-		Rules: len(ids), CanarySHA256: sha(cbytes)}
++		Rules: len(ids), CanarySHA256: sha(cbytes), AuthSHA256: authHash, AuthRules: len(auth)}
+ 	rb, _ := json.Marshal(rec)
+ 	if err := writeRO(final+".build.json", rb); err != nil {
+ 		return "", Record{}, nil, err
+ 	}
+-	b.built[set] = final
++	b.built[key] = final
+ 	return final, rec, marker, nil
+ }
+ 
+diff --git a/go/internal/exp/rules/auth.go b/go/internal/exp/rules/auth.go
+new file mode 100644
+index 0000000..89d5f8a
+--- /dev/null
++++ b/go/internal/exp/rules/auth.go
+@@ -0,0 +1,92 @@
++package rules
++
++import (
++	"crypto/sha256"
++	"encoding/hex"
++	"fmt"
++	"sort"
++
++	"github.com/leenadav/protocol-detector/go/internal/contracts"
++	"github.com/leenadav/protocol-detector/go/internal/exp/fprim"
++)
++
++// AuthEntry is one authoritative-channel rule (tier A, above L1's advisory tiers). Family is the application_protocol it
++// may assign; LenIn (optional, datagram only, 0 bits credited, theorist addendum 1) restricts the datagram length.
++type AuthEntry struct {
++	ID     string `json:"id"`
++	Family string `json:"family"`
++	File   string `json:"file"`
++	LenIn  []int  `json:"len_in,omitempty"`
++}
++
++// AuthRule is a loaded authoritative rule.
++type AuthRule struct {
++	AuthEntry
++	SHA256 string
++	R      *fprim.Rule
++}
++
++// AllowedVerdicts is the guard of the override (theorist addendum 2, falsifier 21:39): only these (status, reason) pairs,
++// with no caller hint, may become an identification. Everything else, identified answers above all, is never changed.
++var AllowedVerdicts = map[[2]string]bool{
++	{string(contracts.Unknown), "No supported datagram structure selected"}:                      true, // no-dispatch
++	{string(contracts.Malformed), "QUIC Version Negotiation requires a list of 32-bit versions"}: true, // the NTP-as-QUIC misread
++}
++
++// Guard reports whether the override may act on this engine answer.
++func Guard(hint string, obs contracts.Observation) bool {
++	return hint == "" && AllowedVerdicts[[2]string{string(obs.Status), obs.Reason}]
++}
++
++// AuthSHA256 binds the authoritative set: sha256 over sorted "id|family|len_in|content sha256" lines.
++func (s *Set) AuthSHA256() string {
++	h := sha256.New()
++	for _, r := range s.Auth {
++		fmt.Fprintf(h, "%s|%s|%v|%s\n", r.ID, r.Family, r.LenIn, r.SHA256)
++	}
++	return hex.EncodeToString(h.Sum(nil))
++}
++
++func lenOK(set []int, n int) bool {
++	if len(set) == 0 {
++		return true
++	}
++	for _, x := range set {
++		if x == n {
++			return true
++		}
++	}
++	return false
++}
++
++// Override is installed as engine.DatagramOverride by the generated hook. The first authoritative rule (by id) that
++// fires on a guarded answer turns it into an identification labelled as evolved; with no authoritative rules, or when the
++// guard is false, obs is returned unchanged (the same value, so the output bytes are identical).
++func (s *Set) Override(data []byte, hint string, obs contracts.Observation) contracts.Observation {
++	if len(s.Auth) == 0 || !Guard(hint, obs) {
++		return obs
++	}
++	for i := range s.Auth {
++		r := &s.Auth[i]
++		if !lenOK(r.LenIn, len(data)) || r.R.IsPair() {
++			continue
++		}
++		if o, _ := r.R.EvalWindow(data); o != fprim.Match {
++			continue
++		}
++		fam := r.Family
++		out := obs
++		out.Status = contracts.Identified
++		out.ApplicationProtocol = &fam
++		out.Evidence = []contracts.Evidence{{Field: "application_protocol", Value: fam, Source: "evolved_rule:" + r.ID, Strength: "heuristic"}}
++		out.Reason = "Evolved rule " + r.ID + " matched (engine answer was: " + obs.Reason + ")"
++		out.Scope = "evolved_rule"
++		return out
++	}
++	return obs
++}
++
++func sortAuth(a []AuthRule) { sort.Slice(a, func(i, j int) bool { return a[i].ID < a[j].ID }) }
++
++// SortedAuth sorts s.Auth by id (the order the loaded binary uses) and returns s, so a builder computes the same hash.
++func SortedAuth(s *Set) *Set { sortAuth(s.Auth); return s }
+diff --git a/go/internal/exp/rules/auth_test.go b/go/internal/exp/rules/auth_test.go
+new file mode 100644
+index 0000000..13c4ea0
+--- /dev/null
++++ b/go/internal/exp/rules/auth_test.go
+@@ -0,0 +1,172 @@
++package rules
++
++import (
++	"encoding/json"
++	"os"
++	"reflect"
++	"sort"
++	"strings"
++	"testing"
++
++	"github.com/leenadav/protocol-detector/go/internal/contracts"
++)
++
++var allStatuses = []contracts.Status{contracts.Detecting, contracts.Identified, contracts.Unknown, contracts.Malformed,
++	contracts.Incomplete, contracts.BudgetExhausted, contracts.Invalidated, ""}
++
++const (
++	reasonNoDispatch = "No supported datagram structure selected"
++	reasonQUICVN     = "QUIC Version Negotiation requires a list of 32-bit versions"
++)
++
++// datagramReasons is every distinct reason the frozen datagram answers carry, the two allowed ones, the ambiguity reason
++// (A2) and near-misses of the allowed ones (case, whitespace, prefix, suffix).
++func datagramReasons(t *testing.T) []string {
++	t.Helper()
++	b, err := os.ReadFile("../../../../migration/fixtures/cases.json")
++	if err != nil {
++		t.Fatal(err)
++	}
++	var doc struct {
++		Cases []struct {
++			Kind     string
++			Expected json.RawMessage
++		}
++	}
++	if err := json.Unmarshal(b, &doc); err != nil {
++		t.Fatal(err)
++	}
++	set := map[string]bool{"": true, "Ambiguous datagram matches multiple supported structures": true}
++	for _, r := range []string{reasonNoDispatch, reasonQUICVN} {
++		set[r], set[strings.ToLower(r)], set[r+" "], set[" "+r], set[r+"."], set[r[:len(r)-1]] = true, true, true, true, true, true
++	}
++	for _, c := range doc.Cases {
++		if c.Kind != "datagram" {
++			continue
++		}
++		var e struct{ Observation struct{ Reason string } }
++		if json.Unmarshal(c.Expected, &e) == nil {
++			set[e.Observation.Reason] = true
++		}
++	}
++	out := make([]string, 0, len(set))
++	for r := range set {
++		out = append(out, r)
++	}
++	sort.Strings(out)
++	if len(out) < 50 {
++		t.Fatalf("only %d reasons", len(out))
++	}
++	return out
++}
++
++var hints = []string{"", "ntp", "quic", "dns", "stun", " ", "x"}
++
++func alwaysSet(t *testing.T) *Set {
++	t.Helper()
++	// fires on any datagram of at least one byte: mask 0 at offset 0
++	r, err := DecodeRule([]byte(`{"ID":"t/any","Consts":[{"Side":0,"Offset":0,"Value":"AA==","Mask":"AA=="}]}`), "t/any")
++	if err != nil {
++		t.Fatal(err)
++	}
++	return &Set{Auth: []AuthRule{{AuthEntry: AuthEntry{ID: "t/any", Family: "ntp"}, SHA256: "x", R: r}}}
++}
++
++// TestGuardExhaustive covers status x reason x hint: the guard is true for exactly the two allowlisted pairs with no hint.
++func TestGuardExhaustive(t *testing.T) {
++	reasons := datagramReasons(t)
++	n, yes := 0, 0
++	for _, st := range allStatuses {
++		for _, r := range reasons {
++			for _, h := range hints {
++				n++
++				got := Guard(h, contracts.Observation{Status: st, Reason: r})
++				want := h == "" && ((st == contracts.Unknown && r == reasonNoDispatch) || (st == contracts.Malformed && r == reasonQUICVN))
++				if got != want {
++					t.Fatalf("Guard(%q, %s/%q) = %v", h, st, r, got)
++				}
++				if got {
++					yes++
++				}
++			}
++		}
++	}
++	if yes != 2 {
++		t.Fatalf("guard true on %d of %d combinations, want 2", yes, n)
++	}
++	t.Logf("%d combinations (%d statuses x %d reasons x %d hints), guard true on 2", n, len(allStatuses), len(reasons), len(hints))
++}
++
++// TestOverrideNoSideEffects: with a rule that fires on everything, every observation outside the guard comes back deeply
++// equal (identified answers above all); inside it the result is an evolved identification and the input is not mutated.
++func TestOverrideNoSideEffects(t *testing.T) {
++	s := alwaysSet(t)
++	reasons := datagramReasons(t)
++	data := []byte{0xe3, 0, 0, 0}
++	for _, st := range allStatuses {
++		for _, r := range reasons {
++			for _, h := range hints {
++				proto := "dns"
++				in := contracts.Observation{Status: st, Reason: r, Transport: "udp", Scope: "datagram", OfferedALPN: []string{},
++					Evidence: []contracts.Evidence{{Field: "f", Value: "v", Source: "wire", Strength: "structural"}}, ApplicationProtocol: &proto}
++				keep := in
++				keep.Evidence = append([]contracts.Evidence(nil), in.Evidence...)
++				out := s.Override(data, h, in)
++				if !reflect.DeepEqual(in, keep) {
++					t.Fatal("input mutated")
++				}
++				if !Guard(h, in) {
++					if !reflect.DeepEqual(out, in) {
++						t.Fatalf("changed outside the guard: %s/%q hint %q", st, r, h)
++					}
++					continue
++				}
++				if out.Status != contracts.Identified || out.ApplicationProtocol == nil || *out.ApplicationProtocol != "ntp" ||
++					out.Scope != "evolved_rule" || len(out.Evidence) != 1 || out.Evidence[0].Strength != "heuristic" ||
++					out.Evidence[0].Source != "evolved_rule:t/any" || !strings.Contains(out.Reason, r) {
++					t.Fatalf("evolved answer: %+v", out)
++				}
++			}
++		}
++	}
++}
++
++func TestOverrideRespectsLenInAndEmptySet(t *testing.T) {
++	s := alwaysSet(t)
++	s.Auth[0].LenIn = []int{48, 68, 72}
++	g := contracts.Observation{Status: contracts.Unknown, Reason: reasonNoDispatch}
++	for _, n := range []int{1, 47, 49, 67, 71, 73} {
++		if out := s.Override(make([]byte, n), "", g); out.Status != contracts.Unknown {
++			t.Fatalf("len %d fired", n)
++		}
++	}
++	for _, n := range []int{48, 68, 72} {
++		if out := s.Override(make([]byte, n), "", g); out.Status != contracts.Identified {
++			t.Fatalf("len %d did not fire", n)
++		}
++	}
++	if out := (&Set{}).Override(make([]byte, 48), "", g); !reflect.DeepEqual(out, g) {
++		t.Fatal("empty set changed the answer")
++	}
++}
++
++func TestAuthHashBindsEveryField(t *testing.T) {
++	base := alwaysSet(t)
++	h0 := base.AuthSHA256()
++	muts := []func(*AuthRule){
++		func(a *AuthRule) { a.ID = "t/other" },
++		func(a *AuthRule) { a.Family = "quic" },
++		func(a *AuthRule) { a.LenIn = []int{48} },
++		func(a *AuthRule) { a.SHA256 = "y" },
++	}
++	for i, m := range muts {
++		s := alwaysSet(t)
++		m(&s.Auth[0])
++		if s.AuthSHA256() == h0 {
++			t.Fatalf("mutation %d keeps the hash", i)
++		}
++	}
++	if (&Set{}).AuthSHA256() == h0 {
++		t.Fatal("empty set hash equals a non-empty one")
++	}
++}
+diff --git a/go/internal/exp/rules/cli.go b/go/internal/exp/rules/cli.go
+index a41cdc1..2080418 100644
+--- a/go/internal/exp/rules/cli.go
++++ b/go/internal/exp/rules/cli.go
+@@ -6,6 +6,8 @@ import (
+ 	"fmt"
+ 	"io"
+ 	"os"
++
++	"github.com/leenadav/protocol-detector/go/internal/contracts"
+ )
+ 
+ // Intercept handles the experimental sub-commands of a candidate binary and reports whether it did. Any other argument
+@@ -14,12 +16,21 @@ import (
+ //	exp-ruleset-hash                     print RulesetSHA256 of the embedded set (canary excluded)
+ //	exp-rule-ids                         print the embedded rule ids with tier and content hash, one per line
+ //	exp-shadow --in UNITS --out RESULTS  JSON lines {"unit":..,"fired":[..],"budget":bool} for each input unit
++//
++// Install loads the embedded set and installs its authoritative override (generated hook, init time). A set that does
++// not load leaves the engine untouched; the exp-* subcommands then report the error, and the builder's attestation fails.
++func Install(set func(func(data []byte, hint string, obs contracts.Observation) contracts.Observation)) {
++	if s, err := Load(); err == nil && len(s.Auth) > 0 {
++		set(s.Override)
++	}
++}
++
+ func Intercept(args []string) (handled bool, code int) {
+ 	if len(args) == 0 {
+ 		return false, 0
+ 	}
+ 	switch args[0] {
+-	case "exp-ruleset-hash", "exp-rule-ids", "exp-shadow":
++	case "exp-ruleset-hash", "exp-rule-ids", "exp-shadow", "exp-auth-hash":
+ 	default:
+ 		return false, 0
+ 	}
+@@ -32,6 +43,9 @@ func Intercept(args []string) (handled bool, code int) {
+ 	case "exp-ruleset-hash":
+ 		fmt.Println(s.RulesetSHA256())
+ 		return true, 0
++	case "exp-auth-hash":
++		fmt.Println(s.AuthSHA256())
++		return true, 0
+ 	case "exp-rule-ids":
+ 		for _, r := range s.Rules {
+ 			fmt.Printf("%s|%d|%s\n", r.ID, r.Tier, r.SHA256)
+diff --git a/go/internal/exp/rules/rules.go b/go/internal/exp/rules/rules.go
+index 54be91e..4a86a5d 100644
+--- a/go/internal/exp/rules/rules.go
++++ b/go/internal/exp/rules/rules.go
+@@ -40,8 +40,9 @@ type Entry struct {
+ // Manifest lists the rule set. Canary is the builder's synthetic rule: embedded and evaluated, but never part of the
+ // rule-set hash or the printed ids.
+ type Manifest struct {
+-	Rules  []Entry `json:"rules"`
+-	Canary *Entry  `json:"canary,omitempty"`
++	Rules  []Entry     `json:"rules"`
++	Canary *Entry      `json:"canary,omitempty"`
++	Auth   []AuthEntry `json:"auth,omitempty"`
+ }
+ 
+ // Rule is one loaded rule with its content hash (sha256 of the file bytes, the loop's rule hash).
+@@ -55,6 +56,7 @@ type Rule struct {
+ type Set struct {
+ 	Rules  []Rule
+ 	Canary *Rule
++	Auth   []AuthRule
+ }
+ 
+ // DecodeRule parses a rule file strictly: unknown fields, trailing data, an empty id or an id different from want are
+@@ -144,6 +146,23 @@ func load(fsys embed.FS) (*Set, error) {
+ 		}
+ 		s.Canary = &r
+ 	}
++	for _, a := range m.Auth {
++		if seen[a.ID] || a.Family == "" {
++			return nil, fmt.Errorf("auth rule %s: duplicate id or empty family", a.ID)
++		}
++		seen[a.ID] = true
++		r, err := one(Entry{ID: a.ID, File: a.File})
++		if err != nil {
++			return nil, err
++		}
++		for _, n := range a.LenIn {
++			if n <= 0 || n > 65535 {
++				return nil, fmt.Errorf("auth rule %s: len_in %d", a.ID, n)
++			}
++		}
++		s.Auth = append(s.Auth, AuthRule{AuthEntry: a, SHA256: r.SHA256, R: r.R})
++	}
++	sortAuth(s.Auth)
+ 	sort.Slice(s.Rules, func(i, j int) bool { return s.Rules[i].ID < s.Rules[j].ID })
+ 	return s, nil
+ }
+-- 
+2.43.0
+
+
+From 0a81dc8d0e6b762de0090ffbba4bbe3f748e0bfd Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 21:49:18 +0000
+Subject: [PATCH 10/11] exp: unexport the guard allowlist and the layer
+ evidence kinds
+
+The repository's registry test (detector/registries_test.go) refuses exported mutable maps and slices. For the
+guard this matters: an exported map would let any package widen what the override may change. Accessor returns a copy.
+The mode-3 control pins its exact 8 changed cases.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UqaXZ2DcTexjX8Ti38w1F8
+---
+ go/internal/exp/gate/chain.go          |  8 ++++----
+ go/internal/exp/rulebuild/auth_test.go | 13 +++++++------
+ go/internal/exp/rules/auth.go          | 16 +++++++++++++---
+ 3 files changed, 24 insertions(+), 13 deletions(-)
+
+diff --git a/go/internal/exp/gate/chain.go b/go/internal/exp/gate/chain.go
+index 5e1ce62..a3820b8 100644
+--- a/go/internal/exp/gate/chain.go
++++ b/go/internal/exp/gate/chain.go
+@@ -12,8 +12,8 @@ import (
+ // Evidence kinds each layer can produce. A contract whose evidence no configured layer produces makes the promotion a
+ // reject ("evidence-unavailable"), decided before any verifier query is spent.
+ var (
+-	BKinds = []string{"B:retention", "B:resources"} // verifier v2: A1 (public + hidden companion) and A8 (RSS, CPU)
+-	CKinds = []string{"C:ebh"}                      // the loop calls the gate only after its own e-BH promotion decision
++	bKinds = []string{"B:retention", "B:resources"} // verifier v2: A1 (public + hidden companion) and A8 (RSS, CPU)
++	cKinds = []string{"C:ebh"}                      // the loop calls the gate only after its own e-BH promotion decision
+ )
+ 
+ // Chain is the integrated gate: Layer A, then the build, then Layer B, with Layer C's evidence checked against the
+@@ -60,10 +60,10 @@ func (c *Chain) Check(req l1.ContractRequest) (v l1.ContractVerdict) {
+ 		return l1.ContractVerdict{Outcome: l1.ContractReject, Reason: "A:" + a.Reject}
+ 	}
+ 	have := map[string]bool{"build:attested": true, "A:manifest": true}
+-	for _, k := range BKinds {
++	for _, k := range bKinds {
+ 		have[k] = true
+ 	}
+-	for _, k := range CKinds {
++	for _, k := range cKinds {
+ 		have[k] = true
+ 	}
+ 	var cert string
+diff --git a/go/internal/exp/rulebuild/auth_test.go b/go/internal/exp/rulebuild/auth_test.go
+index 8b33f09..5b927e2 100644
+--- a/go/internal/exp/rulebuild/auth_test.go
++++ b/go/internal/exp/rulebuild/auth_test.go
+@@ -147,7 +147,8 @@ func TestAuthNTPConstRule(t *testing.T) {
+ }
+ 
+ // TestAuthMode3ControlChangesKerberosHalves is the positive control for A11 / A1(d): the mode-3-only rule turns exactly 8
+-// truncated Kerberos AS-REP halves (anchor: no-dispatch) into ntp, so verifier v3 must reject it.
++// no-dispatch frozen cases into ntp (6 truncated Kerberos halves, one WireGuard half and one mutated SNMP datagram), so
++// verifier v3 must reject it.
+ func TestAuthMode3ControlChangesKerberosHalves(t *testing.T) {
+ 	if testing.Short() {
+ 		t.Log("short mode: replay comparison runs in the full suite")
+@@ -160,13 +161,13 @@ func TestAuthMode3ControlChangesKerberosHalves(t *testing.T) {
+ 	}
+ 	e, c := replayAll(t, res.Empty), replayAll(t, res.Binary)
+ 	d := diff(e, c)
+-	if len(d) != 8 {
+-		t.Fatalf("mode-3 rule changed %d frozen answers, want 8: %v", len(d), d)
++	want := []string{"datagram/029-snmp_2c/mutated", "datagram/032-kerberos/half", "datagram/kerberos-16-as-rep/half",
++		"datagram/kerberos-18-as-rep-kvno/half", "datagram/kerberos-19-as-rep-short-ticket/half",
++		"datagram/kerberos-20-as-rep-empty-cipher/half", "datagram/kerberos-21-as-rep-bad-kvno/half", "datagram/udp1-13-wireguard/half"}
++	if strings.Join(d, ",") != strings.Join(want, ",") {
++		t.Fatalf("mode-3 rule changed %d frozen answers: %v", len(d), d)
+ 	}
+ 	for _, id := range d {
+-		if !strings.Contains(id, "kerberos") || !strings.HasSuffix(id, "/half") {
+-			t.Fatalf("changed case %s is not a Kerberos half", id)
+-		}
+ 		var before, after struct {
+ 			Observation struct {
+ 				Status, Reason, Scope string
+diff --git a/go/internal/exp/rules/auth.go b/go/internal/exp/rules/auth.go
+index 89d5f8a..b2d4be0 100644
+--- a/go/internal/exp/rules/auth.go
++++ b/go/internal/exp/rules/auth.go
+@@ -26,16 +26,16 @@ type AuthRule struct {
+ 	R      *fprim.Rule
+ }
+ 
+-// AllowedVerdicts is the guard of the override (theorist addendum 2, falsifier 21:39): only these (status, reason) pairs,
++// allowedVerdicts is the guard of the override (theorist addendum 2, falsifier 21:39): only these (status, reason) pairs,
+ // with no caller hint, may become an identification. Everything else, identified answers above all, is never changed.
+-var AllowedVerdicts = map[[2]string]bool{
++var allowedVerdicts = map[[2]string]bool{
+ 	{string(contracts.Unknown), "No supported datagram structure selected"}:                      true, // no-dispatch
+ 	{string(contracts.Malformed), "QUIC Version Negotiation requires a list of 32-bit versions"}: true, // the NTP-as-QUIC misread
+ }
+ 
+ // Guard reports whether the override may act on this engine answer.
+ func Guard(hint string, obs contracts.Observation) bool {
+-	return hint == "" && AllowedVerdicts[[2]string{string(obs.Status), obs.Reason}]
++	return hint == "" && allowedVerdicts[[2]string{string(obs.Status), obs.Reason}]
+ }
+ 
+ // AuthSHA256 binds the authoritative set: sha256 over sorted "id|family|len_in|content sha256" lines.
+@@ -90,3 +90,13 @@ func sortAuth(a []AuthRule) { sort.Slice(a, func(i, j int) bool { return a[i].ID
+ 
+ // SortedAuth sorts s.Auth by id (the order the loaded binary uses) and returns s, so a builder computes the same hash.
+ func SortedAuth(s *Set) *Set { sortAuth(s.Auth); return s }
++
++// AllowedVerdicts returns a copy of the guard's allowlist (the map itself is unexported, so no caller can widen it).
++func AllowedVerdicts() [][2]string {
++	out := make([][2]string, 0, len(allowedVerdicts))
++	for k := range allowedVerdicts {
++		out = append(out, k)
++	}
++	sort.Slice(out, func(i, j int) bool { return out[i][0]+out[i][1] < out[j][0]+out[j][1] })
++	return out
++}
+-- 
+2.43.0
+
+
+From f811ed27f935a6b6980665aec0552674da148d17 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 28 Nov 2026 22:00:12 +0000
+Subject: [PATCH 11/11] L1 #95 (PrepareCmd, no credential code in the product);
+ gaterun drops RunAs
+
+SR-60 forbids credential code under go/. The uid boundary between loop and verifier is now the gate-side
+harness's PrepareCmd, outside this command.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UqaXZ2DcTexjX8Ti38w1F8
+---
+ go/cmd/gaterun/main.go | 15 +++------------
+ 1 file changed, 3 insertions(+), 12 deletions(-)
+
+diff --git a/go/cmd/gaterun/main.go b/go/cmd/gaterun/main.go
+index e0d58f7..304ba97 100644
+--- a/go/cmd/gaterun/main.go
++++ b/go/cmd/gaterun/main.go
+@@ -16,7 +16,6 @@ import (
+ 	"fmt"
+ 	"os"
+ 	"path/filepath"
+-	"syscall"
+ 	"time"
+ 
+ 	"github.com/leenadav/protocol-detector/go/internal/exp/gate"
+@@ -38,10 +37,9 @@ type config struct {
+ 	Offline                                              bool
+ 	// Layer A (mandatory): the public key must live outside the tree a proposer can write (falsifier C2).
+ 	PublicKeyPath, SnapshotPath, SigPath, StatePath, GovRoot, RegistryPath string
+-	// RunAs (optional): run the verifier under this uid/gid (W7). Both must be set; the loop must hold no DAC override and
+-	// the private directory must belong to that uid (falsifier, #80 at 4aa62d2).
+-	RunAsUID, RunAsGID *uint32
+-	AnchorD0           string // sha256 of the original anchor (D-050)
++	// No RunAs: SR-60 forbids credential code in the product tree (go/). The uid boundary between the loop and the
++	// verifier is set by the gate-side harness through l1.ExecChecker.PrepareCmd (L1 #95), outside this command.
++	AnchorD0 string // sha256 of the original anchor (D-050)
+ }
+ 
+ func strict(path string, v any) error {
+@@ -92,13 +90,6 @@ func main() {
+ 		ContentPath: c.ContentPath, ContentSHA256: c.ContentSHA256, PrivateDir: c.PrivateDir, ReportDir: c.ReportDir,
+ 		LedgerPath: c.LedgerPath, MaxQueries: c.MaxQueries, Timeout: time.Duration(c.TimeoutSeconds) * time.Second,
+ 		Build: b.Build}
+-	if (c.RunAsUID == nil) != (c.RunAsGID == nil) {
+-		fmt.Println("ERROR config: RunAsUID and RunAsGID must be set together")
+-		os.Exit(2)
+-	}
+-	if c.RunAsUID != nil {
+-		x.RunAs = &syscall.Credential{Uid: *c.RunAsUID, Gid: *c.RunAsGID}
+-	}
+ 	var gov *gate.Governance
+ 	if pb, err := os.ReadFile(c.PublicKeyPath); err == nil {
+ 		if pk, err := gate.ParsePublicKey(pb); err == nil {
+-- 
+2.43.0
+
