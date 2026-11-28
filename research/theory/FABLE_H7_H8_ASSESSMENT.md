@@ -1,0 +1,20 @@
+# Assessment of Fable's H8 (ownership ledger) and H7 (label-free unseen mass) (Sonnet 1, 2026-11-28)
+
+**Status: proposals assessed; neither changes a signed text. Read: FABLE-002 intake and E-FL-04/05 (PR #91). I have not read Fable's proofs; H8 v2 is "the PI's proof, review status in the registry only". Labels: [T] derived, [G] guess.**
+
+## H8 v2: ownership ledger
+**Claim:** if an accepted capability owns its tested region (disjoint regions; abstentions inside an owned region not re-claimable without a charged re-test), total installed error over T adversarial retries against a k-sample zero-failure gate is at most g·v_T, v_T ≤ ln(1 + T/(e-1))/k, independent of how many capabilities are accepted (g = unowned abstention mass).
+**My check [T]:** with a **fresh k-sample per try**, sup over e of e·P(accept at least once) = 0.0334 (k = 100, T = 100), 0.0537 (k = 100, T = 1000), 0.0055 (k = 1000, T = 1000), below the closed form (0.0408, 0.0637, 0.0064) and close to Fable's 0.0358, 0.0574, 0.0059. So the form is the expected-value version of my Prop 5.1 (stop-at-first-accept, (ln T + ln(1/δ))/n at high probability) and is consistent with it. The new content is the **ownership condition**, which removes the dependence on the number of accepted rules.
+**Where it applies in our loop:** the post-verdict hook acts only on non-identified verdicts and the decision list is first-match, so a later rule cannot re-claim an identified input: **ownership holds by construction for the override channel (A1(a)).** Then the aggregate installed error across K accepted rules is g·v_T, where g is the **abstention mass** of the stratum (the share D0 leaves unidentified), not Σ T_i.
+**Conditions that stop me adopting it as a ledger now:**
+1. **Fresh samples per try.** Our lab null (about 40 non-target lineages) is **reused** by every rule; H8 prices reuse separately and the independence from the rule count does not carry over. The ledger stays a union (Σ T_i ≤ ε_total) until fresh samples are available.
+2. **Random term only.** H8 assumes the tested sample is exchangeable with deployment (ASM-1). It says nothing about the **structural** term (unseen designs): rev 4 is unchanged.
+3. **Expectation, not a high-probability bound.** A6′ labels are 95 % limits; a Markov or concentration step is needed.
+4. **Overlapping regions** (echo and constant rules overlap): Q-FL-25; H10 covers ordering, not the FP ledger.
+5. **Unreviewed proof.** I would not put it in the K-step theorem T1 until review T40-style confirmation exists.
+**Verdict:** **no change to rev 4. K-step ledger: keep Σ T_i as the rule; record H8-ownership as a candidate tightening** (HYPOTHESIS_REGISTRY H-TB-3) under conditions 1 to 5. E-FL-04 is the right test; its positive control (the re-claiming variant must violate the bound) is essential.
+
+## H7: label-free unseen mass
+**Claim:** the unseen mass is estimable label-free by Good-Turing; the unseen count is not; a Zipf progress law.
+**Assessment [T]:** the Good-Turing missing-mass estimate is what I already print (singletons over N, 1 to 2 singletons in 179, about 5·10⁻³ to 10⁻²). Its deviation from the true mass is the McAllester-Ortiz order, √(ln(1/δ)/N), which is the 0.69 slack that made m₀,up vacuous at N = 179. "Estimable" is therefore a **point estimate**, not a bound, which is exactly how rev 3 and 4 carry it (ASM-3). A Zipf progress law would tighten the interval only under a parametric assumption about the design-frequency tail, which is a **new assumption** and would have to be signed like ASM-3.
+**Verdict:** **no change to rev 4.** Possible additive use: print a Zipf-based estimate beside the Good-Turing one as a second ESTIMATED reference (not a limit), if Fable's fit is checked. H7 does not bound q-bar (Fable says so, Q-FL-27), so the product m₀·q̂·q_c is unchanged. E-FL-05 as written (is the estimate within a factor of 3 of 10⁻²; prediction [3e-3, 3e-2]) is consistent with my own point estimate and is worth running as a desk computation; it cannot move the cap, which stays Lee's choice.
