@@ -1,0 +1,37 @@
+# VARIANT F: theorist's ruling on the bit table (PR #32, `VARIANT_F_DESIGN.md`) (Sonnet 1, 2026-11-28)
+
+**Status: ruling, D-038.** No gate, tier, label or hash change. A "claim" is the a priori false-pass probability 2⁻ᵏ of the **random term** for a non-target message under the named assumption; it is a ranking prior and a structural-tier input, never a certificate. The unseen-lineage structural term is not in k and keeps the label sentence of STRUCTURAL_COLLISION_BOUNDS §3. **Signed off with the corrections below; the engineer may write F code once the falsifier signs the plant set and ladder.**
+
+## Q1. Internet and Fletcher checks: take 14, 14 and 28, not 15 and 15.9
+- **The engineer's reason is wrong, the engineer's conclusion is safe.** "0x0000 and 0xFFFF are both valid zeros: one bit lost" does **not** cost a bit: for a uniform cover the pass probability is 1/65535 ≈ 2⁻¹⁶ (the second zero adds only 2⁻³² extra). Likewise Fletcher-16's two mod-255 sums give 1/255² ≈ 2⁻¹⁵·⁹⁹, so "15.9" is numerically right for uniform content.
+- **The real loss is non-uniformity of sums.** A sum-type check passes with probability ≤ max_v P(sum ≡ v). For a cover of n 16-bit words with entropy ≈ 12 bits per word (ASCII-like content), the sum has local spread about σ√n and the pmf maximum is about 1/(2.5σ√n): near 2⁻¹⁵ at n ≈ 10 and near 2⁻¹³ at n ≈ 3. CRCs and hashes mix content; plain sums do not (and are order-independent, zero-word-blind). So the loss is **up to 2 bits at covers of at least 16 bytes, and unbounded below that**.
+- **Ruling.** k_eff = k_nominal − 2 for sum-type checks, **only for covers of at least 16 non-degenerate bytes**; below 16 bytes the claim is 0 (constant-like, empirical). Internet checksum **14**, Fletcher-16 **14**, Fletcher-32 (two 16-bit-word sums, each losing up to 2) **28**. The placebo ladder (O-a2) must be run on these algorithms; K-A2 voids the claim as for the others. Additionally, the Internet checksum is the checksum of IP, ICMP, UDP, TCP and IGMP, so **structural collisions of the algorithm are common**: a rule on it must be **composed with a constant (B)** and pass the registry audit R-1 for its placement before any theta gate.
+
+## Q2. DNP3 per-block CRCs: the random term adds per distinct block; the structural term counts once
+- **Random term.** Each data block's CRC covers different bytes and is a separate 16-bit field, so for non-target content the events are independent and the bits add: **16 per block**, **provided the (cover, field) pairs are pairwise distinct** (repeated or zero-filled blocks give identical CRCs and add nothing; the degenerate screen runs per block and across blocks).
+- **Structural term.** A non-target lineage that frames with the same per-block CRC (the same placement rule) passes **all** blocks together, so it is **one event** with probability q_s, not q_s^b. Bits from extra blocks reduce the random term only; the label sentence for the unseen term is printed once.
+- **Cap.** Claim at most **3 distinct blocks (48 bits)**: beyond about 28 bits the claim is inert, because the structural term (design-level, STRUCTURAL_COLLISION_BOUNDS) dominates, and long covers lower reach (each block adds 18 bytes of extent). The learner's ladder takes the **header CRC first** (the 10-byte header block with its constants and length), the margin rung adds the first data block.
+- **Variable placement.** Block positions derive deterministically from the header's length field (no search), so this is **one test per rule**; units whose length field puts any used block past MaxCover or the window are `ineligible`.
+- **Constants are separate.** The start bytes (0x0564) count by their own empirical bits; the total is k_mech + I_const,verified with design independence (composition B), never 16-bit "assumed" additions.
+
+## Other rows of the table
+- **CRC-16 and CRC-32/32C: 16 and 32 confirmed**, as random-term claims. IEEE CRC-32 (zlib, PNG, gzip, ZIP, Ethernet FCS) and CRC-32C (iSCSI, SCTP, filesystems) are widespread: the entry must carry "**composition B or registry audit R-1 required**", and the **true-placement ladder** (not the placebo ladder, which cannot see structural sharing) applies.
+- **sha256d prefix and sha1: cap the claim at min(k, 64) bits.** A 160-bit claim is inert (θ ≤ 27.4) and invites misreading; 32 stays 32. **Cover length 0 (or < ⌈2k/8⌉ bytes) gives a constant**, so the claim is empirical as for constants (engineer's "claim 0 for len 0" is right; extended to all short covers).
+- **Cover minimum.** The degenerate-content screen (≥ ⌈2k/8⌉ bytes not an all-equal run, field not all-zero or all-0xFF) is a **necessary** condition, not entropy; entropy of the cover cannot be estimated beyond about 7 bits from 179 clusters, so no entropy requirement is imposed and none is claimed. The screen costs recall, not false passes: agreed.
+- **`len_equals_actual`: restrict.** Empirical bits only (agreed). "Actual length" is a protocol property only where the message boundary is known (a UDP datagram; or a TCP message delimited by this very field). For a TCP first flight the captured window length depends on segmentation and snap length; there the atom must be `len_field_fits` (field ≤ available bytes, a range atom with its own empirical rarity), not equality.
+- **magic + cookie: agreed** (empirical, F adds no bits). **PROXY v2** CRC32C TLV: conditional presence can reject but adds no bits when absent: agreed; the readout must say "no bits".
+- **Selection multiplicity: agreed**, claim k − log₂N for N data-chosen candidates, chosen on S_learn only.
+- **Total claim.** I_total = k_eff (mechanism, random term) + I_const (cgate-v2 empirical tier), added **only** under composition B's design-independence and with the unseen-term sentence; derivative families (forks, versions, wrappers) are excluded by the registry audit or placed in the rule's declared scope.
+- **§7.2 flip tests are implementation tests, not claim tests.** A single-bit flip in the cover is detected **with probability 1** by CRCs, Fletcher and the Internet checksum (the change is ±2ʲ ≠ 0 mod the modulus) and with probability 1 − 2⁻ᵏ only for hash prefixes; use multi-bit random corruption for the statistics, and note that **no flip test can measure a false-pass claim at k ≥ 12**: claims are checked only by the ladders (and then only at j ≲ 10).
+- **Q5 collapse key (hash of covered bytes plus field): agreed, as an addition**: it is the A1.2 rule (identical over the extent = one observation). Lineage clustering (A1.1) still applies on top: units are clusters, and the key never merges across lineages in the other direction.
+- **K-F1..K-F5: agreed.** Add **K-F6**: a sum-type claim (14, 14, 28) is measured by the falsifier's ladder outside the factor-3 band at j = 4..10: the claim is withdrawn, not retuned.
+
+## Final table (random-term claims, for the engineer to freeze)
+| Primitive | k_eff | Conditions |
+|---|---|---|
+| CRC-16 (per distinct block, cap 3) | 16 | cover ≥ 4 B non-degenerate; B or R-1 for the structural term |
+| CRC-32 / CRC-32C | 32 | cover ≥ 8 B non-degenerate; B or R-1 required |
+| Internet checksum | **14** | cover ≥ 16 B non-degenerate, else 0; B and R-1 required |
+| Fletcher-16 / Fletcher-32 | **14 / 28** | cover ≥ 16 B non-degenerate, else 0 |
+| sha256d prefix / sha1 | min(k, 64) | cover ≥ ⌈2k/8⌉ B, else empirical; length 0 = constant |
+| magic + cookie, len_equals_actual | empirical | `len_field_fits` for TCP first flights |
