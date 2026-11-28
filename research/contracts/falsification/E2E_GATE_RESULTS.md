@@ -34,3 +34,6 @@ The Chain refuses this request at Layer A (NTP is claimed for A5; `B:collision` 
 | Mode-3-only control | **REJECT** | `public other_diff=8` (positive control for B on the authoritative channel) |
 
 Limit: the companion is 100% stream, so for a datagram rule the ACCEPT only shows 0 change on the 7,474 public cases and no harm to streams. It says nothing about unseen datagrams. Label stays EXPERIMENTAL-CHANNEL; no authoritative label without Layer C and a datagram companion.
+
+## Residual risk found while setting up uid separation
+`verify_retention_v3.py` runs the candidate binary as a child of the verifier, so the candidate runs under the same uid that owns the hidden companion directory. A candidate that is arbitrary code (not just a gate-built binary from a closed rule or arm library) could read the hidden data. Today every candidate is built by the gate from rule or arm data, so the exposure is closed by construction; it reopens for any path that admits proposer-written code. Mitigation for a later verifier version: run the candidate under a third uid (or a sandbox with the private directory not mounted) and keep the verifier as the only reader of the hidden data. Not fixed in v3 (frozen).
