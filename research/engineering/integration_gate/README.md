@@ -12,7 +12,7 @@ This implements `research/contracts/integration/INTEGRATED_VERIFICATION_ARCHITEC
 | `cmd/gaterun` | clone | Runs one request through the full chain with the real verifier and prints only the verdict and its reason. This is the harness the falsifier asked for (S7). |
 | `e2e/make_config.py`, `e2e/make_snapshot.py`, `registry/registry_v1.json` | here | `make_config.py` writes a config, rule store, witnesses and request; it refuses any verifier that is not v3 `4d9b257c…56c38`. `make_snapshot.py` writes the unsigned snapshot, and the custodian signs it with the openssl lines in its header. The registry has A1, A8, A10 and A5. A5 needs `B:collision`, which no layer produces yet, so a `claimed/*` rule is refused. |
 
-**Tests.** 63 pass in `gate` and `rulebuild`, `-race` is clean, and gofmt and vet are clean. `l1` still passes (60 s).
+**Tests.** 63 pass in `gate` and `rulebuild`, `-race` is clean, and gofmt and vet are clean. `l1` still passes, both in the production build (58 s) and with `-tags l1testpin` (62 s, which adds the contract tests).
 - Real L1 v6 loop with the real builder and real Layer A: three consecutive lab rules each promote through a real build and attestation, and the log replays with no checker.
 - A tampered criteria file halts the loop before any build or query.
 - The 7,474-case `replay` output of B(R) is byte-identical to an empty-set build (K-L3 on a real binary).
