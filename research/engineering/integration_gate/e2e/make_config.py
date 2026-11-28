@@ -67,7 +67,7 @@ def main():
     c = os.path.abspath(a.clone)
     tree = subprocess.check_output(['git', '-C', c, 'rev-parse', 'HEAD^{tree}']).decode().strip()
     cases, content = os.path.join(c, 'migration/fixtures/cases.json'), os.path.join(c, 'migration/fixtures/content.json')
-    cfg = dict(Interpreter='/usr/bin/python3', Script=os.path.abspath(a.verifier), PinSHA256=V3,
+    cfg = dict(Interpreter='/usr/bin/python3', Script=os.path.abspath(a.verifier),
                Anchor=os.path.abspath(a.anchor), AnchorSHA256=fsha(a.anchor), PublicCases=cases, PublicCasesSHA256=fsha(cases),
                ContentPath=content, ContentSHA256=fsha(content), PrivateDir=a.private, ReportDir=os.path.join(w, 'reports'),
                LedgerPath=os.path.join(w, 'ledger'), MaxQueries=8, TimeoutSeconds=1800, Repo=c, Rev='HEAD', TreeSHA=tree,

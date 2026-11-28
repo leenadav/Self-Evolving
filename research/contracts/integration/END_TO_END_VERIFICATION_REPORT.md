@@ -2,7 +2,7 @@
 
 Status: **interim**. These are the runs the Engineer can make without hidden data. The runs that need the private companion and the falsifier's pinned anchor binary (`64606189…`) are the falsifier's: S1 accept, S2, S4 and S11 with the real verifier. They are pending, using the kit in `research/engineering/integration_gate/`. Custody: `convention only`. The Tier 0 key below is a **test key** generated in this container. Lee's offline key (his decision of 21:07 UTC) replaces it for any non-test run.
 
-Setup: clone `352b00c` plus the integration gate (`0f9093f`, see that README). Verifier **v3** `4d9b257c…56c38` (real file, unmodified). Public cases `a8e34746…` with `content.json` `8c14b627…` pinned beside them. The anchor is my own rebuild of `352b00c` (sha256 `453994e0…`), which is **not** the verifier's pinned anchor. So every run that reaches Layer B ends in the verifier's own `pin mismatch: anchor` error, and the loop halts. That is the expected fail-closed behaviour, and it is also why an accept can only come from the falsifier's environment.
+Setup: clone `352b00c` plus the integration gate (`3814649`, rebased on L1 v6 as merged, see that README). Verifier **v3** `4d9b257c…56c38` (real file, unmodified). Public cases `a8e34746…` with `content.json` `8c14b627…` pinned beside them. The anchor is my own rebuild of `352b00c` (sha256 `453994e0…`), which is **not** the verifier's pinned anchor. So every run that reaches Layer B ends in the verifier's own `pin mismatch: anchor` error, and the loop halts. That is the expected fail-closed behaviour, and it is also why an accept can only come from the falsifier's environment.
 
 ## Runs through the real chain (`gaterun`: Layer A, then the real builder, then ExecChecker, then the real verifier v3)
 

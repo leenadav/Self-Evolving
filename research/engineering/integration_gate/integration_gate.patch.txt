@@ -1,7 +1,7 @@
-From 47c780f312acf7f0b2ea3bfd4e73d38364a79d2d Mon Sep 17 00:00:00 2001
+From 7b3fc51b2efc7dd772f341824d0c06648fa36969 Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:10:30 +0000
-Subject: [PATCH 1/6] exp/rules (embedded shadow rule set, exp-* subcommands)
+Subject: [PATCH 1/7] exp/rules (embedded shadow rule set, exp-* subcommands)
  and exp/rulebuild (PR #63 builder)
 
 ---
@@ -735,10 +735,10 @@ index 0000000..54be91e
 2.43.0
 
 
-From 3cd63f8eb19185f5f584ffda063d37564aceaac6 Mon Sep 17 00:00:00 2001
+From a9a77a2e2322364451f4619962fe45214dc0ac7f Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:10:59 +0000
-Subject: [PATCH 2/6] rulebuild tests
+Subject: [PATCH 2/7] rulebuild tests
 
 ---
  go/internal/exp/rulebuild/build_test.go | 189 ++++++++++++++++++++++++
@@ -944,10 +944,10 @@ index 0000000..a6bad6d
 2.43.0
 
 
-From 8877f7e9a30ea79ab9073db4c74156928c41b5af Mon Sep 17 00:00:00 2001
+From 09bcc74a5ad2b5686cb60ae0178a4b3b0fa3790a Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:16:30 +0000
-Subject: [PATCH 3/6] exp/gate: Layer A governance, Chain, witness, tests
+Subject: [PATCH 3/7] exp/gate: Layer A governance, Chain, witness, tests
 
 ---
  go/cmd/gaterun/main.go             | 100 +++++++
@@ -2124,10 +2124,10 @@ index 0000000..3f0d06f
 2.43.0
 
 
-From 2dd2b10f27f24b7a6588f496f764eb2761067052 Mon Sep 17 00:00:00 2001
+From 2d6e12537a27e4e0f6a4b3f14879acf26bd8e3ad Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:21:44 +0000
-Subject: [PATCH 4/6] gate: snapshot context, chain re-derives the rule-set
+Subject: [PATCH 4/7] gate: snapshot context, chain re-derives the rule-set
  hash (C4, C7); gaterun runs the full chain
 
 ---
@@ -2308,10 +2308,10 @@ index 5e47457..065559e 100644
 2.43.0
 
 
-From cd032a8ae4c49cc1f0cc7b02767df9f4432ed449 Mon Sep 17 00:00:00 2001
+From ad344b956a78bfafae31486aa33efedcf6f76da9 Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:24:32 +0000
-Subject: [PATCH 5/6] gate: padded learner release (TM-5); builder forbids
+Subject: [PATCH 5/7] gate: padded learner release (TM-5); builder forbids
  build tags
 
 ---
@@ -2405,10 +2405,10 @@ index b69fedd..547bd85 100644
 2.43.0
 
 
-From 0f9093ff104c284c234b13d2c5d3f5037b34d6a7 Mon Sep 17 00:00:00 2001
+From 0359a7bbf0e7c8f2b3fa07205fe27275006e9e2e Mon Sep 17 00:00:00 2001
 From: eng <eng@local>
 Date: Sat, 28 Nov 2026 21:26:02 +0000
-Subject: [PATCH 6/6] gate: B pinned to the original anchor D0 (D-050, TM-7)
+Subject: [PATCH 6/7] gate: B pinned to the original anchor D0 (D-050, TM-7)
 
 ---
  go/cmd/gaterun/main.go            |  3 ++-
@@ -2485,6 +2485,42 @@ index 5714365..a6f9413 100644
 +		}
 +	}
 +}
+-- 
+2.43.0
+
+
+From 3814649e0f4aa2cb4699ee5a4eb8385cb31f937e Mon Sep 17 00:00:00 2001
+From: eng <eng@local>
+Date: Sat, 28 Nov 2026 21:28:00 +0000
+Subject: [PATCH 7/7] gaterun: verifier pin is the compiled L1 constant (L1 v6
+ on main)
+
+---
+ go/cmd/gaterun/main.go | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/go/cmd/gaterun/main.go b/go/cmd/gaterun/main.go
+index d77ca08..2129718 100644
+--- a/go/cmd/gaterun/main.go
++++ b/go/cmd/gaterun/main.go
+@@ -25,7 +25,7 @@ import (
+ )
+ 
+ type config struct {
+-	Interpreter, Script, PinSHA256                       string
++	Interpreter, Script                                  string
+ 	Anchor, AnchorSHA256, PublicCases, PublicCasesSHA256 string
+ 	ContentPath, ContentSHA256, PrivateDir, ReportDir    string
+ 	LedgerPath                                           string
+@@ -83,7 +83,7 @@ func main() {
+ 			}
+ 			return u, nil
+ 		}}
+-	x := &l1.ExecChecker{Interpreter: c.Interpreter, Script: c.Script, PinSHA256: c.PinSHA256, Anchor: c.Anchor,
++	x := &l1.ExecChecker{Interpreter: c.Interpreter, Script: c.Script, Anchor: c.Anchor,
+ 		AnchorSHA256: c.AnchorSHA256, PublicCases: c.PublicCases, PublicCasesSHA256: c.PublicCasesSHA256,
+ 		ContentPath: c.ContentPath, ContentSHA256: c.ContentSHA256, PrivateDir: c.PrivateDir, ReportDir: c.ReportDir,
+ 		LedgerPath: c.LedgerPath, MaxQueries: c.MaxQueries, Timeout: time.Duration(c.TimeoutSeconds) * time.Second,
 -- 
 2.43.0
 
