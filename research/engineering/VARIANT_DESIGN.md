@@ -280,3 +280,24 @@ Freeze checklist: implemented 2-5 (done); six checks as tests (done); `I_robust 
 and enforced at run time by `CheckLoaded` (no mined rule set exists yet, so this check has not run on real rules); partition frozen as the
 function `InS` with salt `cgate-v1` (the corpus listing and the resulting S/V split are hashed when the first run is recorded, theta_used
 is recorded per loaded set); then the gate is frozen at the manifest hash above. Any later change to these files is a new gate version.
+
+## 13. Window-size interaction note (transfer-track finding: 24-byte template window binds; analysis only, nothing changed)
+
+Checked against the design and the frozen C gate; no code or gate file was touched.
+
+1. **No 24-byte limit in B, C or the null spec.** B captures `W = 2000` (equal to A's `signature_bytes`); C and D use `W = P`, the longest
+   offset-plus-length of the loaded rules, at most 320 without windows; windowed literals span at most 256 positions. The Stage 0 7-gram measurement
+   searched the whole payload. The 24 bytes are the router's `Select` probe window, which B's eligibility modes bypass.
+2. **Null spec and position 64.** Position-specific marginals and bigrams cover positions 0 to 63; positions at or beyond 64 use a pooled,
+   position-agnostic model. That is conservative (it can only lower bits, never above the uniform null), but it can under-credit a genuine fixed-offset
+   constant at offset 64 or beyond (a kerberos or smb field deep in the message), which would then fail the 33-bit gate although it is specific. This is
+   a limit of the null, not of the matcher, and it is open: a per-offset model beyond 63 needs more units per offset than a pooled one. Not changed.
+3. **Router-disjointness check is a 24-byte check.** The promotion condition (section 5) enumerates byte patterns over the router's first-24-byte probes. For
+   a rule whose atoms lie beyond byte 24, that symbolic check is vacuous, because the router does not read those bytes, so a collision with a named
+   family is detectable only through the empirical conflict taxonomy (section 2.7) on labelled data. Datagram probes read further than 24 bytes for some
+   families (for example SIP and QUIC), and those are not covered by the symbolic check either. Any C or D result for rules with atoms beyond byte 24
+   must say that its collision evidence is empirical only.
+4. **C's own ceiling.** `P <= 320` is a design cap of C, not a mathematical limit, and C has no window sweep; B has one (`W` in 64 to 2000). Protocols whose
+   distinguishing structure lies beyond 320 bytes are unreachable for C and D by construction. Proposed (not done): add a C sweep over `P` in {64, 128, 320, 1000},
+   at a cost of more atoms per rule and more work units, reported as a separate result.
+5. **Theta and the bits side** do not depend on the window except through the union bound for windowed literals, which already charges for `|W|` positions.
