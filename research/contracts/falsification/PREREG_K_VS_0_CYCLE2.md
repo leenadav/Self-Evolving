@@ -2,6 +2,8 @@
 
 Author: Falsifier. Status: **draft, to be frozen (hash) before either arm starts.** Trigger: Lee, 2026-11-28 21:43 UTC, "demonstrating that the system becomes better at improving itself as it accumulates knowledge". Cycle 1 (NTP, authoritative) comes first; nothing here starts before it closes with all verification and custody requirements met. Criteria are not changed by this document. Custody: `convention only`.
 
+Canonical document: this file is the falsifier's part of one joint pre-registration with the theorist's. The theorist owns the hypotheses and the definitions of the efficiency and generalization measures; the falsifier owns sections 3 to 8 (isolation, equal conditions, held-out data, decision rule, voiding). Where they differ, the signed criteria and the stricter rule win. To be merged into one file before the freeze hash.
+
 ## 1. Question and claim limit
 Does a system that carries the products of cycle 1 reach a verified IKEv2 capability with less synthesis cost, better generalization or lower regression risk than an equivalent system that starts without them? The result applies to this domain, this proposer and this pair of tasks only. It is not evidence for other domains (ASM-1, ASM-2 of A6′).
 
@@ -10,9 +12,9 @@ Does a system that carries the products of cycle 1 reach a verified IKEv2 capabi
 |---|---|
 | K | cycle-1 knowledge: the accepted NTP rule set and its evidence, the ledger of accepted and rejected proposals as the learner view released it, learned priors and tooling the proposer wrote |
 | 0 | empty: the D0 engine, the signed criteria, the same tools the cycle-1 system had on day one |
-| P (placebo, recommended) | knowledge of the same size and format as K but from an unrelated source (cycle-1 outputs for a different, already-rejected target, or shuffled). It separates "accumulated knowledge" from "a longer prompt or more material". |
+| P (placebo, required, PI ruling D-052) | knowledge of the same size and format as K but from an unrelated source (cycle-1 outputs for a different, already-rejected target, or shuffled). It separates "accumulated knowledge" from "a longer prompt or more material". |
 
-Without arm P a K-over-0 gain cannot be attributed to knowledge. If Lee drops P, the claim is weakened to "K differs from 0".
+Arm P is required (D-052): without it a K-over-0 gain cannot be attributed to accumulated knowledge. "K better" additionally requires K to beat P on the primary metric by the same test (section 7); K over 0 with K not over P means the gain is not due to the knowledge.
 
 ## 3. Isolation (the falsifier checks these before the run)
 1. Arm 0 and P run in fresh containers built from a recorded image hash. No cycle-1 rule store, ledger, log, report, proposer transcript, memory file or learner view is mounted. The check is a file listing and a search of the container for the cycle-1 rule ids and hashes (0 hits).
@@ -36,7 +38,7 @@ IKE lineages are split by the falsifier into S_learn (given to all arms), a seal
 | Regression risk | D0 retention on public and companion (A1), wrong relabels (must be 0), A8 ratios, and cycle-1 NTP capability retained (the NTP held-out lineages re-run against the final candidate) |
 
 ## 7. Decision rule (fixed before data)
-Primary: the paired difference in queries-to-accept (K minus 0, with failures to accept counted at the cap plus one), paired permutation test over seeds, one-sided alpha 0.05, plus a 95% bootstrap interval of the median difference. Secondary: the same for generalization (test-half identified fraction). A result counts as "K better" only if the primary passes and regression risk is no worse than arm 0 on every item (wrong relabels 0, A1, A8, NTP retained). The result is reported either way: no effect and a negative effect are published with the same detail. No peeking, no replicate dropped, no change to N after the first run; a failed run is reported and kept (crashes counted).
+Primary: the paired difference in queries-to-accept (K minus 0 and K minus P, both must pass; with failures to accept counted at the cap plus one), paired permutation test over seeds, one-sided alpha 0.05, plus a 95% bootstrap interval of the median difference. Secondary: the same for generalization (test-half identified fraction). A result counts as "K better" only if the primary passes and regression risk is no worse than arm 0 on every item (wrong relabels 0, A1, A8, NTP retained). The result is reported either way: no effect and a negative effect are published with the same detail. No peeking, no replicate dropped, no change to N after the first run; a failed run is reported and kept (crashes counted).
 
 ## 8. What would void the comparison
 Leak of cycle-1 material into arm 0 or P; unequal budget or evidence; a gate or verifier change mid-study; the proposer seeing counts or report hashes; a candidate that edits the tools or criteria; fewer than N completed replicates per arm. Any of these is reported as "comparison void", not as a null result.
@@ -46,4 +48,5 @@ Leak of cycle-1 material into arm 0 or P; unequal budget or evidence; a gate or 
 - IKEv2 lineages exist in the lab (Engineer) and enough of them to split (target: >= 3 lineages per side per IKE variant; to be counted).
 - The rule language needs IKEv2's structure (the length-in-set atom, echo-free derives); the theorist must say whether the target is expressible. If it is not, cycle 2 is a parser change, not a rule, and goes through a different admission path that must be designed first.
 - Verifier v4: relax "0 new identification" for the I-class only; datagram and session companions (IKE runs over UDP 500 and 4500). Required before the test half exists.
-- Arm P source to be chosen by the falsifier and recorded.
+- Arm P source to be chosen by the falsifier and recorded before the first run (same size and format as K; the bundle hash is published, its contents stay private).
+- Verifier v4 (I-class relaxation, datagram and session companions) is on the falsifier path (D-052).
