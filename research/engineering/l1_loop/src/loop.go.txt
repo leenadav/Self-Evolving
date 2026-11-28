@@ -62,13 +62,18 @@ type Config struct {
 	WorkPerEval    int64 // work cap per candidate per unit; above it the rule goes to P0 and is disabled
 	MaxTotalWork   int64 // total work cap; above it the loop halts (shadow stops, engine is unaffected)
 	MaxEvalTime    time.Duration
-	Now            func() time.Time // injected clock
+	// Contract is the external contract check (track 3): a promotion to a tier >= ContractFromTier is committed only
+	// after Contract.Check accepts. nil: no gate (v3 behaviour). The check runs on the loop's goroutine and blocks it
+	// (it executes a black-box verifier); a reject refuses the promotion and disables the rule, an error halts the loop.
+	Contract         ContractChecker
+	ContractFromTier Tier             // lowest target tier that is gated; default P1 (every promotion)
+	Now              func() time.Time // injected clock
 }
 
 // DefaultConfig returns the spec values with moderate limits.
 func DefaultConfig() Config {
 	return Config{Alpha: 0.1, Eps: [numTiers]float64{0, 5e-2, 1e-2, 1e-3}, MonitorDemote: 1e3, MonitorToP0: 1e5, MonitorFloor: true, MixH1: 1e4, MixH2: 1e6,
-		MaxRules: 1024, MaxSeenPerRule: 1 << 16, MaxLogEvents: 1 << 20, MaxVersions: 1 << 16, MaxMemory: 256 << 20,
+		ContractFromTier: P1, MaxRules: 1024, MaxSeenPerRule: 1 << 16, MaxLogEvents: 1 << 20, MaxVersions: 1 << 16, MaxMemory: 256 << 20,
 		WorkPerEval: 1 << 16, MaxTotalWork: 1 << 40, MaxEvalTime: 50 * time.Millisecond, Now: time.Now}
 }
 
@@ -95,19 +100,101 @@ type ruleState struct {
 
 // Loop is the shadow-tier loop. It is not safe for concurrent Observe calls (one writer); Registry.Current is.
 type Loop struct {
-	cfg      Config
-	reg      *Registry
-	rules    map[string]*ruleState
-	log      []Event
-	entered  [numTiers]int // rules that ever entered each tier (e-BH family size for promotion out of it)
-	touched  []*ruleState  // rules whose evidence changed in the current unit; decisions run after all evidence is in
-	weights  map[string]float64
-	wHash    string
-	nObs     int64
-	halted   bool
-	haltWhy  string
-	work     int64
-	seenKeys int64
+	replaying      bool
+	replayVerdicts []Event
+	cfg            Config
+	reg            *Registry
+	rules          map[string]*ruleState
+	log            []Event
+	entered        [numTiers]int // rules that ever entered each tier (e-BH family size for promotion out of it)
+	touched        []*ruleState  // rules whose evidence changed in the current unit; decisions run after all evidence is in
+	weights        map[string]float64
+	wHash          string
+	nObs           int64
+	halted         bool
+	haltWhy        string
+	work           int64
+	seenKeys       int64
+}
+
+// ContractRequest describes a promotion the contract check must clear. Proposed is the full rule-set content (rule id
+// to tier) as it would be after the promotion, Hashes the rule content hashes; a builder uses them to assemble the
+// candidate engine. Maps are copies.
+type ContractRequest struct {
+	Rule, RuleHash string
+	From, To       Tier
+	Version        string // current rule-set version hash (the promotion's parent)
+	Proposed       map[string]Tier
+	Hashes         map[string]string
+}
+
+// ContractVerdict is the answer of a contract check. Reason must not carry private verifier detail (it is logged).
+type ContractVerdict struct {
+	Outcome byte // ContractAccept, ContractReject or ContractError (anything else is treated as an error)
+	Reason  string
+}
+
+// ContractChecker is the hook for the external retention and resource verifier. It is a black box to the loop.
+type ContractChecker interface {
+	Check(ContractRequest) ContractVerdict
+}
+
+// gateContract returns true when the promotion must not be committed (rejected, or the loop halted).
+func (l *Loop) gateContract(r *ruleState, next Tier) bool {
+	var v ContractVerdict
+	if l.replaying {
+		i := -1
+		for j, e := range l.replayVerdicts {
+			if e.Rule == r.id && e.To == next {
+				i = j
+				break
+			}
+		}
+		switch {
+		case i >= 0:
+			v = ContractVerdict{Outcome: l.replayVerdicts[i].Outcome, Reason: l.replayVerdicts[i].Reason}
+			l.replayVerdicts = append(l.replayVerdicts[:i], l.replayVerdicts[i+1:]...)
+		case l.cfg.Contract == nil:
+			return false
+		default:
+			l.halt("replay-contract-verdict-missing")
+			return true
+		}
+	} else {
+		if l.cfg.Contract == nil || next < l.cfg.ContractFromTier {
+			return false
+		}
+		cur := l.reg.Current()
+		req := ContractRequest{Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, Version: cur.Hash, Proposed: map[string]Tier{}, Hashes: map[string]string{}}
+		for id, t := range cur.Tiers {
+			req.Proposed[id] = t
+		}
+		for id, h := range cur.Hashes {
+			req.Hashes[id] = h
+		}
+		req.Proposed[r.id], req.Hashes[r.id] = next, r.hash
+		v = safeCheck(l.cfg.Contract, req)
+	}
+	l.append(Event{Kind: EvContract, Rule: r.id, RuleHash: r.hash, From: r.tier, To: next, Outcome: v.Outcome, Reason: v.Reason, Version: l.reg.Current().Hash})
+	switch v.Outcome {
+	case ContractAccept:
+		return l.halted
+	case ContractReject:
+		r.disabled = true // the promotion is refused and the rule gets no further evidence; the rule set is unchanged
+		return true
+	default:
+		l.halt("contract-error")
+		return true
+	}
+}
+
+func safeCheck(c ContractChecker, req ContractRequest) (v ContractVerdict) {
+	defer func() {
+		if p := recover(); p != nil {
+			v = ContractVerdict{Outcome: ContractError, Reason: "checker-panic"}
+		}
+	}()
+	return c.Check(req)
 }
 
 func NewLoop(cfg Config) *Loop {
@@ -473,6 +560,9 @@ func (l *Loop) checkPromotion(r *ruleState) {
 		if pool[i] != r {
 			continue
 		}
+		if l.gateContract(r, next) {
+			return // refused (reject) or the loop halted (error)
+		}
 		if _, err := l.reg.Commit("promote:"+r.id, func(t map[string]Tier, h map[string]string) { t[r.id] = next }); err != nil {
 			l.halt("version-cap")
 			return
@@ -558,6 +648,12 @@ func Replay(cfg Config, cands []Candidate, evs []Event) error {
 		byID[c.ID()] = c
 	}
 	l := NewLoop(cfg)
+	l.replaying = true
+	for i := range evs {
+		if evs[i].Kind == EvContract {
+			l.replayVerdicts = append(l.replayVerdicts, evs[i])
+		}
+	}
 	for i := range evs {
 		e := &evs[i]
 		switch e.Kind {
@@ -591,7 +687,9 @@ func Replay(cfg Config, cands []Candidate, evs []Event) error {
 		case EvUnitEnd:
 			l.decideTouched()
 		case EvHalt:
-			l.halt(e.Reason)
+			if e.Reason != "contract-error" { // a contract-error halt is recomputed from the logged verdict at its unit_end
+				l.halt(e.Reason)
+			}
 		}
 	}
 	return compareDecisions(evs, l.log)
