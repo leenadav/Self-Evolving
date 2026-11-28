@@ -1,0 +1,11 @@
+# H3 addendum: v1 defect ruling and v2 replication
+
+Sonnet 2, 2026-11-28. The engineer disclosed that the v1 freeze (`5e390c5a...`, used for `VARIANT_RESULTS_H3.md`) read the TCP tap's authoritative status before publishing it, and that some End paths never armed the tap; v2 (`2196f20c...`, `FREEZE_MANIFEST_v2.json`) fixes both. I verified the v2 binary hash and that `specc` output on my description is unchanged (`7ffca94c...`).
+
+## Ruling
+**Which H3 v1 results stand.** I compared v1 and v2 per message (whole segmentation, 1960 messages, every variant). Differences exist **only** in B-T2 and D: B-T2 218 messages (138 benign and 66 malformed changed from abstain to no_match; planted: 7 abstain to match, 7 abstain to no_match), D 218 messages (138 benign, 66 malformed, 14 planted, all abstain to no_match). **A, B-T0, B-T1, B-T3, B-T4, B-U0..U2, C-W64..C-W1000 and NEG are identical message by message**, so their v1 results stand. **Invalid in v1: B-T2's planted-hit count (20 of 160 in v1; 27 in v2), the B-T2 and D abstention counts, and D's zero-false-positive claim on TCP negatives** (the 218 messages were not evaluated; with v2 they are, and D still has zero hits and the same recall). The engineer's statement that H3's C and D results are likely unaffected is **confirmed for C, and for D's recall; D's zero-FP claim holds in v2**.
+
+**Re-run.** I re-ran v2 on H3 for every variant (and A-ANCH, C-ALL, D-ALL, NEG-ALL), four segmentations. This is a **second look at H3 with a changed build, labelled v2**; the v1 record stays as the primary H3 result and is not replaced; H3 reuse count is now 2. H3 is synthetic and carries no gate, so no verdict depends on it. First-look evidence for v2 is H4 (never run on v1).
+
+## v2 on H3 (whole)
+A-ANCH: **7 of 12 recalled, the same 7 as A, and 0 of 160 planted hits** (A: 11), 0 benign, 0 malformed: anchoring the whole conjunction removes A's planted-literal forgeries at no cost in recall, and it still cannot express the positional protocols. B-T2: 27 planted hits (20 HTTP-shaped, plus 7 more through the incomplete branch). B-T3 22, B-T4 0, D 0 hits on 760 negatives with all TCP negatives now eligible. C-ALL, D-ALL and NEG-ALL: 0 hits (the negatives cannot discriminate at 24 bits, as in v1). Segmentation: 0 of 1960 messages differ between whole and each of 1, 7, rand:20261128 for every variant.
