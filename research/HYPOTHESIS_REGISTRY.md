@@ -27,3 +27,7 @@ Updated after Phase B (falsifier challenge C-01..C-14). No hypothesis has experi
 
 | H-X / FX | Cross-protocol transfer and compositional learning (own registry) | see that registry | **concluded as an instrument limit**, not a negative result on transfer | `theory/transfer/` (PR #5), `falsification/transfer/` (PR #4), harness in `experiments/transfer_harness/` (PR #7); Phase F review |
 | H-C / FC | Contract-governed architecture evolution (own registry) | see that registry | in progress, own lanes | `contracts/theory` (PR #10), `contracts/falsification` (PR #8), `contracts/engineering` and `contracts/baseline` (PR #9) |
+| H-N0 | Structural census: ≥ 3 of 40 real protocols are C-only (no 7-byte run) and `verified`-capable at some N ≤ 190; median needed N of the non-A-covered ones ≤ 909 | 0.35 [G] | proposed (NEXT_STEP_PLAN_NEGATIVES §4 E0) | kill: < 3 C-only at N ≤ 909 → structure-limited, redirect |
+| H-N1 | Feasibility: ≥ 72 TCP c2s and ≥ 40 UDP c2s family-units from licence-clear loopback software | 0.35 / 0.3 [G] | proposed (E1) | a miss is "data-limited", not a protocol result |
+| H-N2 | Scaling: `verified` count follows m_fresh·log₂(N/1.609) ≥ θ; (a) none above the formula, (b) ≥ 80 % of the formula's rules verified | (b) 0.6 [G] | proposed (E2) | |
+| H-N3 | Calibration of the verification procedure: ≤ 25 % of ~300 short calibration rules exceed `p_cert` on held-out families | 0.6 [G] | proposed (E2) | failure → gate v3 |
