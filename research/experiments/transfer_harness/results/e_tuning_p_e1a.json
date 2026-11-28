@@ -1,0 +1,89 @@
+{
+ "A0_v2c": {
+  "giop": 0.63375,
+  "kerberos": 0.779333400200105,
+  "ldap": 0.3440748904368545,
+  "onc-rpc": 0.741641865079365,
+  "rdp": 0.6430142773892774,
+  "smb1": 0.8697191434044882,
+  "smb2": 0.8587817159692159
+ },
+ "A0e_freq": {
+  "giop": 0.6365277777777778,
+  "kerberos": 0.779333400200105,
+  "ldap": 0.4246614369639612,
+  "onc-rpc": 0.741641865079365,
+  "rdp": 0.710156857031857,
+  "smb1": 0.8697191434044882,
+  "smb2": 0.8587817159692159
+ },
+ "A0e_uniform": {
+  "giop": 0.6268055555555556,
+  "kerberos": 0.8026041511882474,
+  "ldap": 0.37610582037114704,
+  "onc-rpc": 0.741641865079365,
+  "rdp": 0.6269959207459207,
+  "smb1": 0.8697191434044882,
+  "smb2": 0.8587817159692159
+ },
+ "P_E1a_met_freq": false,
+ "P_E1a_met_uniform": false,
+ "P_E1a_rule": "mean AULC(A0-expr) - AULC(A0 v2c) >= +0.05 over the tuning families; comparator order: uniform (primary), freq beside it",
+ "abstain_max": {
+  "giop": 0.0,
+  "kerberos": 0.0,
+  "ldap": 0.45,
+  "onc-rpc": 0.0,
+  "rdp": 0.0,
+  "smb1": 0.0,
+  "smb2": 0.0
+ },
+ "diff_freq": {
+  "giop": 0.002777777777777768,
+  "kerberos": 0.0,
+  "ldap": 0.08058654652710667,
+  "onc-rpc": 0.0,
+  "rdp": 0.06714257964257964,
+  "smb1": 0.0,
+  "smb2": 0.0
+ },
+ "diff_uniform": {
+  "giop": -0.00694444444444442,
+  "kerberos": 0.023270750988142352,
+  "ldap": 0.03203092993429252,
+  "onc-rpc": 0.0,
+  "rdp": -0.016018356643356713,
+  "smb1": 0.0,
+  "smb2": 0.0
+ },
+ "evals_mean_freq": {
+  "giop": 317.9,
+  "kerberos": 44.325,
+  "ldap": 195.8625,
+  "onc-rpc": 42.4625,
+  "rdp": 143.6375,
+  "smb1": 323.4375,
+  "smb2": 306.75
+ },
+ "evals_mean_uniform": {
+  "giop": 212.575,
+  "kerberos": 86.625,
+  "ldap": 321.275,
+  "onc-rpc": 79.15,
+  "rdp": 277.2,
+  "smb1": 395.0,
+  "smb2": 385.0
+ },
+ "families": [
+  "giop",
+  "kerberos",
+  "ldap",
+  "onc-rpc",
+  "rdp",
+  "smb1",
+  "smb2"
+ ],
+ "half": "tuning",
+ "mean_diff_freq": 0.021500986278209153,
+ "mean_diff_uniform": 0.004619839976376249
+}

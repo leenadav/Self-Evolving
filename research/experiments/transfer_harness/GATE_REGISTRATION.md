@@ -16,3 +16,9 @@ The design says only that a KB built from the target's own primitives "must show
 - **Learner v2c, dev (all 11 families, 8 clusters), m = target only, grid {2,3,4,6}, 19.93 bits:** pass iff the mean over clusters of rho(PC, A0) >= 0.10 **and** at least 6 of 8 clusters have rho > 0.
 - **Learner v3 (E), tuning half (4 clusters):** pass iff mean cluster rho >= 0.10 and at least 3 of 4 clusters positive. The thresholds are ones I chose (0.10 is the registered rho floor); the Falsifier can replace them before the E run.
 - If a control fails: the instrument is insensitive to the KB, and the corresponding confirmatory family is recorded as "not run: instrument insensitive". No target is run. The vacuity guard (F-4) voids any non-inferiority or equivalence statement.
+
+## 4. Experiment E positive control (registered 2026-11-28, before any E code runs; T-1b P-E9)
+- Learner v3 on the tuning half (ldap, kerberos, smb1, smb2, rdp, onc-rpc, giop; 4 clusters), grid {2,3,4,6}, 19.93 bits, abstention = recall 0.
+- KB (arm PC-expr): built from the target family's own v3 model (all its messages, exhaustive search, no budget), same KB form as A1-expr, no byte prior. Deliberate leak.
+- Comparator: **A0-expr with uniform search order** (the primary scratch comparator, as in every rho so far); the A0-expr frequency-ordered result is reported beside it. Pass iff mean cluster rho >= 0.10 and >= 3 of 4 clusters positive. If it fails: E is "not run: instrument insensitive"; no reporting-half run.
+- Order of events: P-E1a on the tuning half (A0-expr vs A0 v2c, no KB arm) -> hash freeze -> certificate validation -> this control -> only then one reporting-half run per hash.

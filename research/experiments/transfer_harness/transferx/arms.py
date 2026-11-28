@@ -21,8 +21,11 @@ A2_MAP = {
     "length-prefix-u8": ("L", 1, "big"), "length-prefix-u16be": ("L", 2, "big"),
     "length-prefix-u32be": ("L", 4, "big"),
     "magic-prefix": ("C", None, None), "magic-at-offset": ("C", None, None),
-    "type-code-enum": ("S", None, None), "version-byte": ("S", None, None),
 }
+# The Falsifier's A2_MAPPING_TABLE.md governs (F-7.4): v2c maps 8 of 25 (magic-prefix, magic-at-offset, the three
+# length prefixes u8/u16be/u32be, zero-padding-run, session-constant-field, sequence), E maps 9 (adds tlv). The
+# SET primitives (version-byte, type-code-enum) are inert with SET disabled and are not priced here. Only id,
+# params and cost_bits of a primitive are read (F-8 note); descriptions and examples are never read.
 A2_UNMAPPED_REASON = "no counterpart in the first-message template class (u24le: width 3 not in the learner)"
 
 

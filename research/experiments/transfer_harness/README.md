@@ -14,7 +14,10 @@ No model call runs inside any arm. It reads `protocol-detector` fixtures at `352
 | `run_c1.py` | Gate C1 driver; `results/c1_result.json` |
 | `transferx/gate.py` | H-X-06 / H-X-12 gate machinery (F-5 limits), evaluates a set it is handed; registered in `GATE_REGISTRATION.md` |
 | `transferx/split.py` | Dev split (tuning / reporting halves) and the one-reporting-run-per-learner-hash ledger |
-| `run_pc.py` | Positive control |
+| `run_pc.py` | Positive control (v2c) |
+| `transferx/ecert.py`, `learner3.py`, `kb3.py`, `run3.py` | Experiment E: matcher and exact certificate, learner v3, E KB, driver (`E_REPORT.md`) |
+| `tools/validate_cert.py` | Brute-force and Monte Carlo validation of the E certificate (numpy; validation only) |
+| `run_e_tuning.py`, `run_e_pc.py` | P-E1a and PC1/PC2 on the tuning half |
 | `tests/test_harness.py`, `tests/test_gate.py` | Unit tests (`python3 -B tests/test_harness.py`) |
 
 ## Status
