@@ -48,6 +48,8 @@ def atoms_of(message):
         elif k == "window": skipped += 1  # window atoms float; not a fixed-offset rung
     return out, skipped
 
+THIN_N = 30
+
 def wilson_upper(k, n, z=1.959964):
     if n <= 0: return 1.0
     p = k / n; d = 1 + z * z / n
@@ -69,6 +71,8 @@ def run(args):
     S = [f for f in flows if in_s(f["unit"])]
     certN = collections.Counter()
     for tr in ("tcp", "udp"): certN[tr] = len({f["unit"] for f in flows if f["tr"] == tr and not in_s(f["unit"])})  # counts only
+    if args.ncert_tcp: certN["tcp"] = args.ncert_tcp   # real run: falsifier cluster units eligible for the extent (D-036 item 3)
+    if args.ncert_udp: certN["udp"] = args.ncert_udp
     cfg = dict(nreq=args.nreq, cap=args.cap, freq_floor=FREQ, near_miss_max=1, frequent_cell_share=0.5, header_bytes=4, header_values=16, header_rare_blocks=2, salt=SALT)
     stats = collections.defaultdict(collections.Counter)
     cands = collections.defaultdict(list)   # stratum -> candidates
@@ -84,10 +88,13 @@ def run(args):
             for mi, message in enumerate(msgs):
                 atoms, skipped = atoms_of(message)
                 if not atoms: stats[stratum]["messages_without_fixed_atoms"] += 1; continue
-                fa = []
+                fa = []; qa = []; thin = []
                 for a in atoms:
-                    k = sum(a.match(f["msg"]) for f in neg); fa.append(k)
-                order = sorted(range(len(atoms)), key=lambda i: (fa[i] / max(n, 1), atoms[i].off, i))   # rarest first, ties by offset
+                    elig = [f for f in neg if len(f["msg"]) >= a.ext]        # D-036 item 2: negatives that reach the atom's position
+                    k = sum(a.match(f["msg"]) for f in elig); fa.append(k); ne = len(elig)
+                    is_thin = ne < THIN_N; thin.append(is_thin)
+                    qa.append(wilson_upper(k, ne) if is_thin else k / ne)  # thin: Wilson upper limit, rung flagged
+                order = sorted(range(len(atoms)), key=lambda i: (qa[i], atoms[i].off, i))   # rarest first, ties by offset
                 reach_units = lambda e: len({f["unit"] for f in S if f["tr"] == tr and len(f["msg"]) >= e}) / max(len(units), 1)
                 rungs = []
                 for j in range(1, len(order) + 1):
@@ -99,7 +106,7 @@ def run(args):
                     if R * certN[tr] < args.nreq: stats[stratum]["rungs_cut_reach"] += 1; continue
                     hits = [f for f in neg if all(a.match(f["msg"]) for a in ra)]
                     if hits: stats[stratum]["rungs_cut_hits"] += 1; continue
-                    nm = 0
+                    nm_units = set()      # D-036 item 4: distinct units (clusters/lineages), not flows
                     cu = sum(len(a.spec["bytes"]) if a.kind == "const" else 1 for a in ra)
                     for f in neg:
                         mism = 0
@@ -110,14 +117,15 @@ def run(args):
                                 else: mism += sum(x != y for x, y in zip(seg, a.spec["bytes"]))
                             else: mism += 0 if a.match(f["msg"]) else 1
                             if mism > 1: break
-                        nm += (mism == 1)
+                        if mism == 1: nm_units.add(f["unit"])
+                    nm = len(nm_units)
                     if nm > 1: stats[stratum]["rungs_cut_near_miss"] += 1; continue
-                    cells = [fa[atoms.index(a)] / max(n, 1) for a in ra]
+                    cells = [qa[atoms.index(a)] for a in ra]
                     if sum(c >= FREQ for c in cells) / len(cells) >= 0.5: stats[stratum]["rungs_cut_frequent_cell"] += 1; continue
                     hdr = [a for a in ra if a.ext <= cfg["header_bytes"]]
                     if hdr:
                         vals = {tuple(f["msg"][a.off:a.ext] for a in hdr) for f in neg if len(f["msg"]) >= max(a.ext for a in hdr)}
-                        rare_out = sum(1 for a in ra if a.ext > cfg["header_bytes"] and fa[atoms.index(a)] / max(n, 1) < FREQ)
+                        rare_out = sum(1 for a in ra if a.ext > cfg["header_bytes"] and qa[atoms.index(a)] < FREQ)
                         if len(vals) <= cfg["header_values"] and rare_out < cfg["header_rare_blocks"]: stats[stratum]["rungs_cut_header"] += 1; continue
                     # risk score: merge adjacent atoms into one cell (joint frequency, no double count), Wilson upper, floors
                     ras = sorted(ra, key=lambda a: a.off); groups = [[ras[0]]]
@@ -125,17 +133,19 @@ def run(args):
                         (groups[-1].append(a) if a.off == groups[-1][-1].ext else groups.append([a]))
                     prod = 1.0
                     for g in groups:
-                        k = sum(all(a.match(f["msg"]) for a in g) for f in neg); q = wilson_upper(k, n)
+                        el = [f for f in neg if len(f["msg"]) >= g[-1].ext]; ng = len(el)   # eligible negatives for the cell
+                        k = sum(all(a.match(f["msg"]) for a in g) for f in el); q = wilson_upper(k, ng)
                         if any(a.ext <= cfg["header_bytes"] for a in g): q = max(q, FREQ)
                         else:
                             pos_vals = collections.Counter(f["msg"][g[0].off:g[-1].ext] for f in neg if len(f["msg"]) >= g[-1].ext)
-                            if pos_vals and max(pos_vals.values()) / max(n, 1) >= 2 ** -4: q = max(q, FREQ)   # frequent-value region
+                            if pos_vals and max(pos_vals.values()) / max(ng, 1) >= 2 ** -4: q = max(q, FREQ)   # frequent-value region
                         prod *= (1 - q)
                     phat = 1 - prod
-                    kept.append(dict(j=j, atoms=ra, ext=ext, phat=phat, S=1 - phat, reach=R, near_miss=nm))
+                    kept.append(dict(j=j, atoms=ra, ext=ext, phat=phat, S=1 - phat, reach=R, near_miss=nm, thin=any(thin[atoms.index(a)] for a in ra)))
                 if not kept: continue
-                # P5: best S, ties to the smaller extent, then one margin rung if it also survived
-                kept.sort(key=lambda r: (-r["S"], r["ext"], r["j"]))
+                # P5 (D-036 item 7): j_min = smallest surviving reachable rung; margin rung j_min+1 if it also survives.
+                # S = 1 - p-hat of the proposed rung is used only to rank protocols for the M_s cut (P6).
+                kept.sort(key=lambda r: r["j"])
                 top = kept[0]
                 cand = dict(top); margin = next((r for r in sorted(kept, key=lambda r: r["j"]) if r["j"] == top["j"] + 1), None)
                 if margin: cand = dict(margin, base_j=top["j"], margin=True)
@@ -159,6 +169,14 @@ def run(args):
         out["strata"][stratum] = dict(M=Ms, candidates=[dict(protocol=c["protocol"], stratum=stratum, rung=c["j"], base_rung=c["base_j"], margin=c["margin"], jmin=c["jmin"], jmax=c["jmax"], extent=c["ext"],
             phat=round(c["phat"], 6), S=round(c["S"], 6), reach_share=round(c["reach"], 4), near_miss=c["near_miss"], bucket=c["bucket"], weight=round(c["weight"], 6), n_negatives=c["n_negatives"],
             source=c["source"], atoms=[json.loads(a.key()) for a in sorted(c["atoms"], key=lambda a: a.off)]) for c in cs])
+    for stratum, v in out["strata"].items():
+        v["rho_testable"] = v["M"] >= 8      # T-LP1 needs M_s >= 8; below it no rho and no limits, hit counts only (D-036 UDP ruling)
+        v["weights_informative"] = v["M"] >= 6   # D-036 item 8: below 6 the buckets are degenerate and weighted e-BH reduces to e-BH
+    out["yield_ceiling"] = sum(v["M"] for v in out["strata"].values())   # D-036 UDP (iv): GO bar P >= 8 is reachable from at most this many candidates
+    out["notes"] += ["rarity on eligible negatives, thin (<%d eligible) uses Wilson upper (D-036 item 2)" % THIN_N,
+        "near-miss counted as distinct units (D-036 item 4); dev units are capture files, the real run uses clusters/lineages",
+        "N_cert in the dev run is the capture-file count (lineage-inflated); the real run must pass --ncert-tcp/--ncert-udp (D-036 item 3)",
+        "pruning sees DPI-labelled negatives only, certification counts unlabelled fires as hits: expect real rho below the dev run (D-036 item 9)"]
     out["stats"] = {k: dict(v) for k, v in stats.items()}
     out["cert_units_count_only"] = dict(certN)
     canon = json.dumps({"config": cfg, "strata": out["strata"]}, sort_keys=True).encode()
@@ -187,6 +205,7 @@ def run(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--labelled", required=True); ap.add_argument("--descriptions-module", required=True)
     ap.add_argument("--out", required=True); ap.add_argument("--nreq", type=int, default=60); ap.add_argument("--cap", type=int, default=30)
+    ap.add_argument("--ncert-tcp", type=int, default=0); ap.add_argument("--ncert-udp", type=int, default=0)
     o = run(ap.parse_args())
     print("list", o["list_sha256"]); print("cert units (counts only)", o["cert_units_count_only"])
     for s, v in o["strata"].items(): print(s, "M =", v["M"])

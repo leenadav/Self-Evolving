@@ -23,8 +23,8 @@
      "jmin": 1,
      "jmax": 1,
      "extent": 12,
-     "phat": 0.001946,
-     "S": 0.998054,
+     "phat": 0.00198,
+     "S": 0.99802,
      "reach_share": 0.9898,
      "near_miss": 0,
      "bucket": "low",
@@ -51,8 +51,8 @@
      "jmin": 1,
      "jmax": 1,
      "extent": 12,
-     "phat": 0.001948,
-     "S": 0.998052,
+     "phat": 0.001982,
+     "S": 0.998018,
      "reach_share": 0.9898,
      "near_miss": 0,
      "bucket": "low",
@@ -79,8 +79,8 @@
      "jmin": 1,
      "jmax": 1,
      "extent": 14,
-     "phat": 0.00195,
-     "S": 0.99805,
+     "phat": 0.001986,
+     "S": 0.998014,
      "reach_share": 0.9848,
      "near_miss": 0,
      "bucket": "low",
@@ -107,8 +107,8 @@
      "jmin": 1,
      "jmax": 1,
      "extent": 19,
-     "phat": 0.001999,
-     "S": 0.998001,
+     "phat": 0.002046,
+     "S": 0.997954,
      "reach_share": 0.9797,
      "near_miss": 0,
      "bucket": "low",
@@ -444,7 +444,9 @@
       ]
      ]
     }
-   ]
+   ],
+   "rho_testable": true,
+   "weights_informative": true
   },
   "udp-c2s": {
    "M": 5,
@@ -537,8 +539,8 @@
      "protocol": "KNXnet_IP",
      "stratum": "udp-c2s",
      "rung": 3,
-     "base_rung": 3,
-     "margin": false,
+     "base_rung": 2,
+     "margin": true,
      "jmin": 2,
      "jmax": 3,
      "extent": 6,
@@ -635,10 +637,18 @@
       ]
      ]
     }
-   ]
+   ],
+   "rho_testable": false,
+   "weights_informative": false
   }
  },
- "notes": [],
+ "notes": [
+  "rarity on eligible negatives, thin (<30 eligible) uses Wilson upper (D-036 item 2)",
+  "near-miss counted as distinct units (D-036 item 4); dev units are capture files, the real run uses clusters/lineages",
+  "N_cert in the dev run is the capture-file count (lineage-inflated); the real run must pass --ncert-tcp/--ncert-udp (D-036 item 3)",
+  "pruning sees DPI-labelled negatives only, certification counts unlabelled fires as hits: expect real rho below the dev run (D-036 item 9)"
+ ],
+ "yield_ceiling": 18,
  "stats": {
   "tcp-c2s": {
    "protocols_described": 25,
@@ -659,6 +669,6 @@
   "tcp": 177,
   "udp": 128
  },
- "list_sha256": "8f49cd7995e04bd430ec1aa400cff617e8a072007800749fca7f37a3119d03e1",
+ "list_sha256": "aaf59a00075680dae75d2d8ed17682a019d186c6daa04a063b2e7d1070cad587",
  "weights_sha256": "e10daef7bf062509d96635c4478817d020fe1f80592ba7252e79b9feede222c6"
 }

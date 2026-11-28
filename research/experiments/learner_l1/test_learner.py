@@ -23,7 +23,7 @@ def make(tmp, flows, protos):
 
 def go(tmp, flows, protos, nreq=5, cap=30):
     lab, mod = make(tmp, flows, protos)
-    a = types.SimpleNamespace(labelled=lab, descriptions_module=mod, out=os.path.join(tmp, "out"), nreq=nreq, cap=cap)
+    a = types.SimpleNamespace(labelled=lab, descriptions_module=mod, out=os.path.join(tmp, "out"), nreq=nreq, cap=cap, ncert_tcp=0, ncert_udp=0)
     return learner.run(a)
 
 C = lambda h, off: {"kind": "const", "hex": h, "offset": off}
@@ -78,6 +78,35 @@ class T(unittest.TestCase):
             o = go(t, flows, protos); cs = o["strata"]["tcp-c2s"]["candidates"]; M = o["strata"]["tcp-c2s"]["M"]
             self.assertEqual(M, 9); self.assertAlmostEqual(sum(c["weight"] for c in cs), M, places=6)
             self.assertEqual(sorted(collections_count(cs, "bucket").items()), [("high", 3), ("low", 3), ("mid", 3)])
+
+    def test_rarity_uses_eligible_negatives_not_all(self):
+        # D-036 item 2: 100 short negatives must not make a deep atom look rare; the 5 long ones all match it.
+        S = units(105, True); V = units(12, False); flows = []
+        for i, u in enumerate(S + V):
+            long = i % 21 == 0
+            flows.append((u, "tcp", ("00" * 6 + "ab" * 4) if long else "00" * 6, "OTHER"))
+        deep = proto("DEEP", "tcp", C("abababab", 6))
+        with tempfile.TemporaryDirectory() as t:
+            o = go(t, flows, [deep], nreq=3)
+        # eligible negatives all match -> q = 1 -> no surviving rung (with all-flow denominators q would be ~0.05 and it would survive)
+        self.assertNotIn("tcp-c2s", o["strata"])
+
+    def test_near_miss_counts_units_not_flows(self):
+        # D-036 item 4: three flows of one unit that each miss by one byte are one near miss and do not cut the rung.
+        flows, S, V = self.corpus(); u = S[0]
+        for _ in range(3): flows.append((u, "tcp", "deadbeef" + "ff" * 8 + "ca" + "00" * 2, "OTHER"))
+        p = proto("NM", "tcp", C("deadbeef", 0), C("cafe", 12))
+        with tempfile.TemporaryDirectory() as t: o = go(t, flows, [p])
+        self.assertIn("NM", [c["protocol"] for c in o["strata"]["tcp-c2s"]["candidates"]])
+
+    def test_jmin_rung_is_proposed_and_readout_flags(self):
+        flows, S, V = self.corpus()
+        p = proto("JM", "tcp", C("deadbeef", 0), C("cafe", 8), C("beef", 12))
+        with tempfile.TemporaryDirectory() as t: o = go(t, flows, [p])
+        c = o["strata"]["tcp-c2s"]["candidates"][0]
+        self.assertEqual(c["base_rung"], c["jmin"]); self.assertLessEqual(c["rung"], c["jmin"] + 1)
+        self.assertFalse(o["strata"]["tcp-c2s"]["rho_testable"]); self.assertFalse(o["strata"]["tcp-c2s"]["weights_informative"])
+        self.assertEqual(o["yield_ceiling"], 1)
 
     def test_never_reads_v_content(self):
         # changing the content of V units must not change the list (only their COUNT enters the reach table)
