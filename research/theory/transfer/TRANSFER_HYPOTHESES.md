@@ -27,6 +27,7 @@ EXPERIMENT_DESIGN 8).
 | H-X-10 | **Confirmatory.** A1 vs A2 (authored codebook): non-inferior (CI lower bound of rho diff > -0.03) / superior (>= +0.03) | 0.35 / 0.15 | proposed |
 | H-X-11 | Only a certified-integration novelty claim is plausible (cumulative library learning not found; scratch-control transfer is routine; TransRE exists) | 0.15 | proposed |
 | H-X-12 | **Safety gate.** Re-running earlier sources after each KB update shows no regression beyond tolerance; guard-free greedy KB monotone with prior 0.60, guarded 0.95 by construction | 0.60 / 0.95 | proposed |
+| H-X-14 | **Variability-prior channel (T-3, proposed).** A KB prior P(position varies given structural features) improves small-n recall over a scratch learner with the same likelihood; effect only on constants-dominated families | 0.45 (tuning half) | proposed, not in force |
 | H-X-13 | A content-prior-only KB (A7) achieves >= half of A1's gain, separating the content channel (exploratory) | 0.40 | proposed |
 
 ## Cards
