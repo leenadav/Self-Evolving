@@ -56,6 +56,8 @@ type ExecChecker struct {
 	AnchorSHA256      string
 	PublicCases       string
 	PublicCasesSHA256 string
+	ContentPath       string // content.json: copied beside the cases file under that name (the verifier resolves session cases through it)
+	ContentSHA256     string
 	PrivateDir        string // exported to the verifier as VERIFIER_PRIVATE_DIR
 	RunAs             *syscall.Credential
 	ReportDir         string
@@ -169,7 +171,7 @@ func (x *ExecChecker) spend() string {
 }
 
 func (x *ExecChecker) Check(req ContractRequest) (verdict ContractVerdict) {
-	if x.Build == nil || x.Script == "" || x.PinSHA256 == "" || x.Anchor == "" || x.AnchorSHA256 == "" || x.PublicCases == "" || x.PublicCasesSHA256 == "" || x.LedgerPath == "" || req.RulesetSHA256 == "" {
+	if x.Build == nil || x.Script == "" || x.PinSHA256 == "" || x.Anchor == "" || x.AnchorSHA256 == "" || x.PublicCases == "" || x.PublicCasesSHA256 == "" || x.ContentPath == "" || x.ContentSHA256 == "" || x.LedgerPath == "" || req.RulesetSHA256 == "" {
 		return x.fail("misconfigured")
 	}
 	interp := x.Interpreter
@@ -195,12 +197,12 @@ func (x *ExecChecker) Check(req ContractRequest) (verdict ContractVerdict) {
 		_ = os.Chmod(work, 0o700)
 		_ = os.RemoveAll(work)
 	}()
-	script, anchor, cases := filepath.Join(work, "verify.py"), filepath.Join(work, "anchor.bin"), filepath.Join(work, "public_cases.json")
+	script, anchor, cases, content := filepath.Join(work, "verify.py"), filepath.Join(work, "anchor.bin"), filepath.Join(work, "public_cases.json"), filepath.Join(work, "content.json")
 	for _, c := range []struct {
 		src, dst, pin string
 		mode          os.FileMode
 		why           string
-	}{{x.Script, script, x.PinSHA256, 0o444, "verifier-hash-mismatch"}, {x.Anchor, anchor, x.AnchorSHA256, 0o555, "anchor-hash-mismatch"}, {x.PublicCases, cases, x.PublicCasesSHA256, 0o444, "public-cases-hash-mismatch"}} {
+	}{{x.Script, script, x.PinSHA256, 0o444, "verifier-hash-mismatch"}, {x.Anchor, anchor, x.AnchorSHA256, 0o555, "anchor-hash-mismatch"}, {x.PublicCases, cases, x.PublicCasesSHA256, 0o444, "public-cases-hash-mismatch"}, {x.ContentPath, content, x.ContentSHA256, 0o444, "content-hash-mismatch"}} {
 		if err := copyFile(c.src, c.dst, c.mode); err != nil {
 			return x.fail("copy-failed")
 		}

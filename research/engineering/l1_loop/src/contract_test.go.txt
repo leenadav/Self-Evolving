@@ -198,13 +198,13 @@ func execChecker(t *testing.T, body string) *fixture {
 	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+pre+body), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	anchor, bin, cases := filepath.Join(dir, "anchor"), filepath.Join(dir, "cand"), filepath.Join(dir, "cases.json")
-	for f, c := range map[string]string{anchor: "anchor-binary", bin: "candidate-binary", cases: "[]"} {
+	anchor, bin, cases, content := filepath.Join(dir, "anchor"), filepath.Join(dir, "cand"), filepath.Join(dir, "cases.json"), filepath.Join(dir, "content.src.json")
+	for f, c := range map[string]string{anchor: "anchor-binary", bin: "candidate-binary", cases: "[]", content: "{}"} {
 		if err := os.WriteFile(f, []byte(c), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	x := &ExecChecker{Interpreter: "/bin/sh", InterpreterArgs: []string{}, Script: p, PinSHA256: sh(t, p), Anchor: anchor, AnchorSHA256: sh(t, anchor), PublicCases: cases, PublicCasesSHA256: sh(t, cases),
+	x := &ExecChecker{Interpreter: "/bin/sh", InterpreterArgs: []string{}, Script: p, PinSHA256: sh(t, p), Anchor: anchor, AnchorSHA256: sh(t, anchor), PublicCases: cases, PublicCasesSHA256: sh(t, cases), ContentPath: content, ContentSHA256: sh(t, content),
 		LedgerPath: filepath.Join(dir, "ledger"), Timeout: 5 * time.Second}
 	f := &fixture{x: x, dir: dir, bin: bin, anchor: anchor, cand: sh(t, bin)}
 	x.Build = func(r ContractRequest) (BuildResult, error) {
@@ -285,6 +285,29 @@ func TestExecCheckerPinsAnchorCasesAndVerifier(t *testing.T) { // W2
 	}
 }
 
+func TestExecCheckerCopiesPinnedContentBesideTheCases(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "ls.txt")
+	f := execChecker(t, fmt.Sprintf("rep ACCEPT\nls \"$(dirname \"$5\")\" > %s\nexit 0\n", out))
+	if v := f.x.Check(req()); v.Outcome != ContractAccept {
+		t.Fatal(v)
+	}
+	b, _ := os.ReadFile(out)
+	if !strings.Contains(string(b), "content.json") || !strings.Contains(string(b), "public_cases.json") {
+		t.Fatalf("content.json is not beside the cases file: %q", b)
+	}
+	if err := os.WriteFile(f.x.ContentPath, []byte("{\"changed\":1}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.x.Check(req()); v.Reason != "content-hash-mismatch" {
+		t.Fatalf("changed content.json accepted: %+v", v)
+	}
+	f = execChecker(t, "exit 0\n")
+	f.x.ContentSHA256 = ""
+	if v := f.x.Check(req()); v.Reason != "misconfigured" {
+		t.Fatalf("unpinned content accepted: %+v", v)
+	}
+}
+
 func TestExecCheckerUsesIsolatedInterpreterAndIgnoresPlantedModules(t *testing.T) { // W3
 	dir := t.TempDir()
 	// a script that exits 1 (reject) after importing hashlib; a hashlib.py planted beside the original script exits 0
@@ -295,7 +318,7 @@ func TestExecCheckerUsesIsolatedInterpreterAndIgnoresPlantedModules(t *testing.T
 	for _, f := range []string{anchor, bin, cases} {
 		os.WriteFile(f, []byte(f), 0o755)
 	}
-	x := &ExecChecker{Script: script, PinSHA256: sh(t, script), Anchor: anchor, AnchorSHA256: sh(t, anchor), PublicCases: cases, PublicCasesSHA256: sh(t, cases),
+	x := &ExecChecker{Script: script, PinSHA256: sh(t, script), Anchor: anchor, AnchorSHA256: sh(t, anchor), PublicCases: cases, PublicCasesSHA256: sh(t, cases), ContentPath: cases, ContentSHA256: sh(t, cases),
 		LedgerPath: filepath.Join(dir, "l"), Build: func(r ContractRequest) (BuildResult, error) {
 			return BuildResult{Binary: bin, RulesetSHA256: r.RulesetSHA256}, nil
 		}}
@@ -373,7 +396,7 @@ func TestQueryCapIsPersistedAcrossRestartsAndFinite(t *testing.T) { // W8
 		}
 	}
 	// a restart: a brand-new checker over the same ledger file sees the spent queries
-	g := ExecChecker{Interpreter: f.x.Interpreter, InterpreterArgs: f.x.InterpreterArgs, Script: f.x.Script, PinSHA256: f.x.PinSHA256, Anchor: f.x.Anchor, AnchorSHA256: f.x.AnchorSHA256, PublicCases: f.x.PublicCases, PublicCasesSHA256: f.x.PublicCasesSHA256, LedgerPath: f.x.LedgerPath, MaxQueries: 2, Timeout: f.x.Timeout, Build: f.x.Build}
+	g := ExecChecker{Interpreter: f.x.Interpreter, InterpreterArgs: f.x.InterpreterArgs, Script: f.x.Script, PinSHA256: f.x.PinSHA256, Anchor: f.x.Anchor, AnchorSHA256: f.x.AnchorSHA256, PublicCases: f.x.PublicCases, PublicCasesSHA256: f.x.PublicCasesSHA256, ContentPath: f.x.ContentPath, ContentSHA256: f.x.ContentSHA256, LedgerPath: f.x.LedgerPath, MaxQueries: 2, Timeout: f.x.Timeout, Build: f.x.Build}
 	if v := g.Check(req()); v.Outcome != ContractError || v.Reason != "query-cap" || g.Queries() != 2 {
 		t.Fatalf("cap did not survive a restart: %+v queries %d", v, g.Queries())
 	}
