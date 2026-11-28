@@ -839,3 +839,87 @@ func TestD2FalsePromotionWithinBudget(t *testing.T) {
 		t.Fatalf("false promotion rate %.3f above the delta*sum(w)/M budget", rate)
 	}
 }
+
+// F-API (PORT_DIFF section 3): Applier keys, stratum eligibility and multi-window units.
+type applierRule struct {
+	fnRule
+	stratum string
+	keyLen  int
+}
+
+func (a *applierRule) Applies(u Unit) (string, bool) {
+	if len(u.ID) == 0 || u.ID[0] != a.stratum[0] {
+		return "", false
+	}
+	if len(u.Window) < a.keyLen {
+		return "", false
+	}
+	return string(u.Window[:a.keyLen]), true // collapse key: units identical over the rule's extent are one observation
+}
+
+func TestApplierEligibilityAndCollapseKey(t *testing.T) {
+	l := NewLoop(DefaultConfig())
+	r := &applierRule{fnRule: fnRule{id: "r", fam: "x", hash: "h", reach: 1, fn: func([]byte) (bool, int64) { return false, 1 }}, stratum: "t", keyLen: 2}
+	plain := &fnRule{id: "p", fam: "y", hash: "h2", reach: 1, fn: func([]byte) (bool, int64) { return false, 1 }}
+	for _, c := range []Candidate{r, plain} {
+		if err := l.Admit(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	obs := func(id, win string) {
+		if err := l.Observe(Unit{ID: id, Family: "z", Window: []byte(win)}, nil, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	obs("t1", "ab11") // eligible, key "ab"
+	obs("t2", "ab22") // same key: collapsed for r, still counted by the plain rule (key = unit ID)
+	obs("t3", "cd33") // new key
+	obs("u1", "zz44") // other stratum: not a unit for r
+	ri, _ := l.Rule("r")
+	pi, _ := l.Rule("p")
+	if ri.Units != 2 {
+		t.Fatalf("applier rule units = %d, want 2 (collapse by key, stratum filter)", ri.Units)
+	}
+	if pi.Units != 4 {
+		t.Fatalf("plain rule units = %d, want 4 (unit ID keys)", pi.Units)
+	}
+}
+
+func TestWindowsAnyFiringWindowIsAHit(t *testing.T) {
+	l := NewLoop(DefaultConfig())
+	r := &fnRule{id: "w", fam: "x", hash: "h", reach: 3, fn: func(w []byte) (bool, int64) { return string(w) == "HIT", 1 }}
+	if err := l.Admit(r); err != nil {
+		t.Fatal(err)
+	}
+	// windows: a short one (below reach, not evaluated), a miss, a hit
+	if err := l.Observe(Unit{ID: "a", Family: "", Window: []byte("MISS"), Windows: [][]byte{[]byte("no"), []byte("MISS"), []byte("HIT")}}, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	ri, _ := l.Rule("w")
+	if ri.Units != 1 || ri.Hits != 1 {
+		t.Fatalf("units %d hits %d, want 1 and 1 (any window fires)", ri.Units, ri.Hits)
+	}
+	// all windows below reach: not a unit
+	if err := l.Observe(Unit{ID: "b", Windows: [][]byte{[]byte("x"), []byte("y")}, Window: []byte("x")}, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	ri, _ = l.Rule("w")
+	if ri.Units != 1 {
+		t.Fatalf("units %d, want 1: a unit with no message reaching the rule is not a unit", ri.Units)
+	}
+}
+
+func TestWindowsDigestGuardCoversAllWindows(t *testing.T) {
+	l := NewLoop(DefaultConfig())
+	evil := &fnRule{id: "m", fam: "x", hash: "h", reach: 1, fn: func(w []byte) (bool, int64) { w[0] = 'X'; return false, 1 }}
+	if err := l.Admit(evil); err != nil {
+		t.Fatal(err)
+	}
+	second := []byte("second")
+	if err := l.Observe(Unit{ID: "a", Window: []byte("first"), Windows: [][]byte{[]byte("first"), second}}, nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if string(second) != "second" {
+		t.Fatal("a rule modified a caller window: evaluation must be on private copies")
+	}
+}
