@@ -67,3 +67,9 @@ Footprint on the 145:
 - A mode-3-only rule with no length or version fires on **8**, all of them truncated Kerberos AS-REP halves. That is the new positive control for A11 and A1(d): v3 must reject it.
 
 The guard test is exhaustive over (status × reason class × hint).
+
+## 7. Target backlog after NTP (PI, from the falsifier's audits #76 and #78)
+
+In order: IKEv2 INIT with standard extra notifies (0 of 40); classic STUN per RFC 3489, with no magic cookie, read as malformed TFTP (0 of 40); IKE over 4500 with the non-ESP marker; Memcached text read as HTTP; the OpenVPN server. FTP and MQTT-server are left out.
+
+Each target needs its own guard allowlist entry: the exact `(status, reason)` the anchor gives on that family's lab messages, measured as in §6. Classic STUN, for example, needs the malformed-TFTP reason. Each target also needs its own footprint on the touchable public cases before any build. The zero-misidentification condition holds by construction, because the guard never touches an identified answer.
