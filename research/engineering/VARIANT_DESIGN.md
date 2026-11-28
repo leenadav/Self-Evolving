@@ -252,3 +252,6 @@ This addendum supersedes any conflicting text above.
 9. **Evaluation data.** Variants run only on the falsifier's third held-out commitment after it is published.
 10. **Separability.** Acceptance logic lives in `exp/accept` with no dependency on variant code, so a contract-track verifier
     can reuse it.
+11. **Reporting requirement (PI, falsifier).** Every report states the unlabelled count next to the headline figure, and a
+    worst-case FP figure that treats every unlabelled flow as a conflict (exact bound at the achieved unit count).
+    A report without both is incomplete.
