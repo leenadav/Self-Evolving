@@ -37,3 +37,4 @@ Unspecified admissions on open lab data are listed in `results/open_scan.json` a
 - Sub-window and super-window ambiguity: a field and its constant neighbour bytes can explain the same relation; the greedy overlap rule keeps the highest gain, so the reported window can be wider than the true field (DTLS, M3 L2).
 - It says nothing yet about the downstream value: whether acquired relation types help the repair search (A2 versus this) is not measured; no M3 gate or M2 harness is wired to it.
 - XOR with a constant is the same function in either endianness once the constant is byte-reversed, so the synthetic matcher accepts both.
+- The held-out guard counts distinct predicted values, so a held-out half whose target varies only in the constant neighbour bytes of a covering window (the DTLS case) can still count as informative. Window width is therefore a weakness of the guard as well as of the greedy overlap rule.
