@@ -8,7 +8,8 @@ found by:
   - a directory that holds a tracked test_*.py file (a unittest suite, run with run_tests_strict.py, where a
     skipped test fails the run);
   - a tracked .py file whose source holds the string "--self-test" (run as `python -B FILE --self-test`);
-  - a tracked *selftest*.py file (run as a script with the registry's args).
+  - a tracked *selftest*.py file, or a test_*.py file that does not use unittest (run as a script with the
+    registry's args).
 A suite that must not run in CI goes in "not_run" with its reason. Standard library only, Python 3.9 syntax.
 
 Usage (from the repository root):
@@ -98,14 +99,18 @@ def discover(root):
     dirs, selftests, scripts = set(), set(), set()
     for f in tracked_py(root):
         name = os.path.basename(f)
-        if name.startswith("test_"):
-            dirs.add(os.path.dirname(f))
-        if "selftest" in name.lower() or "self_test" in name.lower():
-            scripts.add(f)
-            continue
         try:
             text = (root / f).read_text(encoding="utf-8", errors="replace")
         except OSError:
+            continue
+        if name.startswith("test_"):
+            if re.search(r"\bunittest\b|\bpytest\b|TestCase", text):
+                dirs.add(os.path.dirname(f))
+            else:   # a plain script named test_*.py (run as `python -B FILE`)
+                scripts.add(f)
+            continue
+        if "selftest" in name.lower() or "self_test" in name.lower():
+            scripts.add(f)
             continue
         if "--self-test" in text:
             selftests.add(f)
@@ -150,6 +155,8 @@ def auto_suites(reg, root):
                 entry.update(kind="unittest", cwd=path, start=".")
         elif "selftest" in os.path.basename(path).lower() or "self_test" in os.path.basename(path).lower():
             entry.update(kind="script", path=path, args=[], tier="nightly")
+        elif os.path.basename(path).startswith("test_"):
+            entry.update(kind="script", path=path, args=[])
         else:
             entry.update(kind="selftest", path=path)
         out.append(entry)
@@ -235,10 +242,13 @@ def self_test():
         (root / "research/b/tool.py").write_text("import sys\nassert sys.argv[1:] == ['--self-test']\nprint('ok')\n")
         (root / "research/b/my_selftest.py").write_text("print('ok')\n")
         (root / "research/b/plain.py").write_text("print('no tests here')\n")
+        (root / "research/c").mkdir(parents=True)
+        (root / "research/c/test_script.py").write_text("print('a plain test script')\n")
         reg = {"shards": ["s"], "suites": [
             {"id": "a", "kind": "unittest", "cwd": "research/a", "start": "tests", "shard": "s"},
             {"id": "b", "kind": "selftest", "path": "research/b/tool.py", "shard": "s"},
-            {"id": "c", "kind": "script", "path": "research/b/my_selftest.py", "args": [], "shard": "s", "tier": "nightly"}],
+            {"id": "c", "kind": "script", "path": "research/b/my_selftest.py", "args": [], "shard": "s", "tier": "nightly"},
+            {"id": "d", "kind": "script", "path": "research/c/test_script.py", "args": [], "shard": "s"}],
             "not_run": {}, "auto_shard": "s"}
         assert validate(reg, root) == [], validate(reg, root)
         assert registry_gaps(reg, root) == [], registry_gaps(reg, root)
@@ -260,6 +270,7 @@ def self_test():
         assert by_id["auto:research/a/tests"]["cwd"] == "research/a" and by_id["auto:research/a/tests"]["start"] == "tests"
         assert by_id["auto:research/b/tool.py"]["kind"] == "selftest" and by_id["auto:research/b/tool.py"].get("tier", "pr") == "pr"
         assert by_id["auto:research/b/my_selftest.py"]["tier"] == "nightly"
+        assert by_id["auto:research/c/test_script.py"]["kind"] == "script" and "tier" not in by_id["auto:research/c/test_script.py"]
         assert validate(dict(reg, suites=auto), root) == [], validate(dict(reg, suites=auto), root)
         devnull = open(os.devnull, "w")
         old, sys.stdout = sys.stdout, devnull
@@ -274,7 +285,7 @@ def self_test():
         assert validate(r, root) == ["auto_shard 'fast' is not in shards"]
         # Registry errors: repeated id, unknown shard, kind or tier, missing path, selftest without --self-test.
         bad = [dict(reg["suites"][0]), dict(reg["suites"][0], id="g", shard="nope"), dict(reg["suites"][1], id="h", kind="x"),
-               dict(reg["suites"][1], id="d", tier="weekly"), dict(reg["suites"][1], id="e", path="research/b/none.py"),
+               dict(reg["suites"][1], id="dd", tier="weekly"), dict(reg["suites"][1], id="e", path="research/b/none.py"),
                dict(reg["suites"][1], id="f", path="research/b/plain.py")]
         assert len(validate(dict(reg, suites=reg["suites"] + bad), root)) == 6, validate(dict(reg, suites=reg["suites"] + bad), root)
         wf = root / "ci.yml"
@@ -285,8 +296,8 @@ def self_test():
         assert (argv[0] == "sudo") == (os.geteuid() != 0), argv
         assert validate(dict(reg, suites=[dict(reg["suites"][1], root="yes")]), root)
         # Tiers: pr runs pr only, nightly runs both.
-        assert [s["id"] for s in selected(reg, "pr")] == ["a", "b"]
-        assert [s["id"] for s in selected(reg, "nightly")] == ["a", "b", "c"]
+        assert [s["id"] for s in selected(reg, "pr")] == ["a", "b", "d"]
+        assert [s["id"] for s in selected(reg, "nightly")] == ["a", "b", "c", "d"]
         # Running: all pass; a failing suite fails the run; an empty selection fails.
         devnull = open(os.devnull, "w")
         old, sys.stdout = sys.stdout, devnull
