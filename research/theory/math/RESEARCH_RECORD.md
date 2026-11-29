@@ -258,8 +258,8 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
 | H-M-07 | Gain correlates with typed-signature overlap (Spearman ≥ 0.5) | open [P] | R9 |
 | H-M-08 | ≤ 20 queries per field recover out-of-family relations at precision ≥ 0.9; traffic alone does not | open [P] | R10 |
 | H-M-09 | On M3, a K-prior store clears "0.7 of fresh" on the recipe layer after about 10 accepted fixes (table learning); ~~an E1-learned store loses 1.76 bits on E3 (pure) and 0.32 bits (w = ½)~~ | first half supported (#229, +2.1 bits at 200 fixes); the shift half **falsified** (#229: +0.58 on E3), explained in M11 | M10, M11 |
-| H-M-10 | A store's shift robustness is set by its factorisation: on M3, the factorised K-prior keeps +0.41 bits on E3 at infinite data, while a joint-table store loses 0.59; a K-typed store without applicability will be net harmful on E3 at ≥ 800 fixes | open [P]; the factorised half measured | M11 |
-| H-M-11 | The Q-M-27 learned site prior gains mostly through the traffic-minus-ordinary difference (a planted-mixture signature); without mass, ord and ord0 its ratio is 0.71 to 0.79 | open [P] | M11 |
+| H-M-10 | A store's shift robustness is set by its factorisation: on M3, the factorised K-prior keeps +0.41 bits on E3 at infinite data, while a joint-table store loses 0.59; a K-typed store without applicability will be net harmful on E3 at ≥ 800 fixes | **supported** (prereg `research/rnd/knowledge_store/joint_vs_factorised`, 800 fixes: JOINT −0.45 on E3 against FACT +0.43, Δ UB −0.61; on E1 JOINT +0.45 better) | M11 |
+| H-M-11 | ~~The Q-M-27 learned site prior gains mostly through the traffic-minus-ordinary difference; without mass, ord and ord0 its ratio is 0.71 to 0.79~~ | **missed** (refits at 0ccf76a: 0.682 without them; code-only 0.738 against predicted 0.85 to 0.9; near + depth 0.870 against predicted 0.7). Revised: the site rank is mostly a plant prior read through code shape; the traffic route acts on π (value choice, mass-first π̂ 0.87 against 0.58) | M11 |
 | C-M-01 | No traffic-only learner certifies a relation grammar (Gold-type) | conjecture | R6 |
 | C-M-02 | A system cannot certify an improvement of its own acceptance criterion from within | conjecture | R6 |
 
@@ -299,6 +299,8 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
 - **Counterexample to "the sampled w = ½ mixture bounds harm" (#229).** Mixing with a uniform order lost 0.475 bits on E3. Only the deterministic interleave with COLD's order has the 1-bit bound (worst task −1.00 in all four conditions, M11).
 - **Counterexample to "η > 1 means a leak" (M11).** In rank units the K-prior's E1 gain (2.105) exceeds the recipe-only ceiling (1.90) with no leak. The leak rule must use the all-table-layer ceiling (2.81 to 2.90) and fire per layer.
 
+- **My refit predictions for Q-M-27 missed in both directions (M11 part B).** Code shape carries more and near carries less than I predicted. The planted-mixture share of the site rank was overstated; the artefact enters through the value order instead.
+
 ## 7. Open questions
 
 - Q-M-01 to Q-M-20 are in `README.md`.
@@ -321,6 +323,8 @@ Ranked by expected impact.
 | 5 | Anti-unification of accepted fixes | Engineer | medium | 3 |
 
 ## 9. Log
+
+- **2026-11-29, round 6.** H-M-10 preregistered and run: SUPPORTED (a joint store loses 0.88 bits against the factorised one on E3 and gains 0.45 on E1). H-M-11 missed and revised (site rank = plant prior; artefact via π).
 
 - **2026-11-29, round 5.** M11, on the measured K-prior transfer (#229) and the learned site prior (#234). Factor ablation: E3's gain is the invariant layers. The robustness comes from the factorisation; a joint store would lose 0.59. Rulings: no harm under shift per layer, the leak rule per layer against the all-layer ceiling, and the interleave as the guard. #234: the features re-encode the mixture's traffic-minus-ordinary signature (a V11 item); for calls the binding term is π, not ρ. End-to-end prereg proposed, predicting no detectable gain from the site prior alone.
 
