@@ -390,6 +390,9 @@ No list is tuned on a knockout or on a system's output.
   input, or used to build an output byte that is compared against input, even when it equals a family name or a
   reason text (for example a protocol keyword or magic string). An occurrence that is both behaviour and a family
   name stays unchanged, and the protocol falsifier records its site (count only in public reports).
+- **Outside the module, never renamed.** Import paths and identifiers that resolve outside the module's own
+  packages (standard library, vendor/) are never renamed; module-local package paths and identifiers are. A family
+  name such as `http`, `tls` or `dns` therefore never rewrites `net/http`, `crypto/tls` or vendored code.
 - **Collisions.** New names are drawn so that no new token equals an existing identifier, keyword, reason text or
   family name of the tree, and no two old names share a new name.
 - **Projection check.** The projection of a renamed copy on an input must equal, byte for byte, the projection of
