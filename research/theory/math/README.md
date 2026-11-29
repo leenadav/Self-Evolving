@@ -31,6 +31,7 @@ These map to v008's labels as follows: [P] and [K] are T (argued), [N] is M (mea
 | [M03_SPACE_CONSTRUCTION_BITS.md](M03_SPACE_CONSTRUCTION_BITS.md) | Q-FL-37 | List Fano: I ≥ c·log₂(N/m) − 1. A hazard rule gives the cost-optimal space size. Rejection-adaptive construction costs only ln T per gap under a one-bit gate with stop-at-first-accept, where T counts submissions, not space size. One-at-a-time ablation misattributes bits, so the full subset lattice is needed. |
 | [M04_INSTRUMENT_VALIDITY.md](M04_INSTRUMENT_VALIDITY.md) | Q-FL-41; sharpens Q-FL-12, Q-FL-33 | "Identical by construction" is checkable before the run from frozen proposers. Counterfactual rank lets one gate run per task give a paired comparison. Sample size is a paired test in bits: about 14 to 25 tasks for 1 to 2 bits of effect, if the pilot σ is 2 to 3 bits. |
 | [M05_SELF_IMPROVEMENT_AND_LIMITS.md](M05_SELF_IMPROVEMENT_AND_LIMITS.md) | Q-FL-39, Q-FL-40, Q-FL-38 (rest) | Self-improvement is certified under W1 to W4 (acceptance outside the write set, frozen edits, fresh batches, bounded scores) and saturates at (headroom)/m. Reusing a meta-batch costs a·log₂(E + 1) + log₂ E bits per test, but uses about E times fewer tasks than fresh batches. Goodhart onset on a reused k-point gate is between about ε·k and k·log₂(M/k) bits, with a group-testing attack. Any test needs about n ≳ 2σ²·d(β ‖ 1 − α)/μ² tasks for power 1 − β: 30 for a 0.357-nat shift at σ = 1. Acquired information ≤ reference + gate transcript. Generator-to-real is guaranteed if 2·TV < m (sufficient). A fresh referee found 10 issues in M05, including two errors (the reuse-versus-fresh comparison and the chain-rule order in Thm 8); all were fixed. |
+| [M06_ENGINE_KNOWLEDGE_AND_ROOT_CAUSES.md](M06_ENGINE_KNOWLEDGE_AND_ROOT_CAUSES.md) | Q-FL-34, Q-FL-36 (rest) | Knowledge is a relation (engine, target), not a property of the engine. The canonical object given a reference is the identifiable correct region c_*, dual to g_*; under R-none it is empty. Bits need a declared prior: chain-rule or Shapley credit, and the prior-free candidate is uncomputable. The manifest audit: zero target-specific researcher bytes give zero supplied bits, and compressed length bounds the rest (algorithmically, or on average). Root causes are unique iff the closing family is intersection-closed. Minimum root cause is NP-hard (vertex cover). Under unique per-input fixes the causes are canonical, and their count has no finite-sample upper bound. A fresh referee found 11 issues, including two errors (c_* under R-none, and the pointwise manifest bound); all were fixed. |
 
 ## Proposals to the plan that follow from these notes
 
@@ -39,6 +40,8 @@ These map to v008's labels as follows: [P] and [K] are T (argued), [N] is M (mea
 3. **For proposers that expose probabilities, consider Bayesian mixing** of the K proposer and the cold start (M01 Proposition 7): at most 1 bit of loss in code length over the whole sequence, against the better single proposer. For rank cost, the theorist's interleave (Thm 9c) is the right guarantee, and this note does not replace it.
 4. **Require proposers to expose a ranking, and if possible probabilities**, so that S1 and S2 (M04) and the counterfactual paired comparison are available.
 5. **Pre-registration criteria IC-1 to IC-5** (M04) for every knowledge-versus-cold comparison, including M3.
+7. **G-KO keys should list every minimal closer of a knockout**, not only the deleted site (M06 Prop 5). Localisation scoring then accepts any of them.
+8. **Register the edit language with any root-cause count** (M06 Prop 7, granularity).
 6. **The M3 task generator should vary the fix within each archetype** (M01 section 9), otherwise transfer has no headroom to act on.
 
 ## Review
@@ -47,4 +50,4 @@ Before the PR, a fresh Opus reviewer refereed M01 to M04 adversarially, with no 
 
 ## Open questions raised here
 
-Q-M-01 to Q-M-07, listed at the end of each note. Round 2 (M05) addresses Q-FL-38 (rest), Q-FL-39 and Q-FL-40. Q-FL-34 (formal engine knowledge) and Q-FL-36 (rest) are next.
+Q-M-01 to Q-M-07, listed at the end of each note. Round 2 (M05) addresses Q-FL-38 (rest), Q-FL-39 and Q-FL-40. Round 3 (M06) addresses Q-FL-34 and Q-FL-36. With that, every v008 question has a first answer; the open items are Q-M-01 to Q-M-14.
