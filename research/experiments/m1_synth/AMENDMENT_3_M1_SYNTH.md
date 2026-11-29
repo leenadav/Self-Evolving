@@ -12,7 +12,7 @@ Draft by the Theorist, rewritten to the contract falsifier's ruling (adopted by 
 
 - **Binding.** The sensitivity check of the amended V12 is **the planted-leak positive control**: real-gap inputs carrying a planted surface marker must **fail** V12 (type-agnostic lower bound above 0.03). It did on 4103 (0.216), and it is rerun on fresh seeds.
 - **Non-binding.** The old constructive `_gap_input` sampler run (real gap from the old sampler, placebo from the conditioned sampler) is **kept as a reported diagnostic and does not decide acceptance.** **Reason, written now:** V12 differences the gap against a placebo; a sampler difference that the gap and its placebo share cancels in the difference by design, so a differenced test cannot be required to flag it. A1's requirement that the old sampler fail V12 is withdrawn.
-- **Caveat that binds this note.** In `v12_placebo.py` as read in PR #245, the old-sampler run uses the old sampler for the **real gap only** and the conditioned sampler for the placebos. **If the Engineer confirms that**, the earlier effect attributed to the sampler (the 0.636 type-agnostic accuracy of the original V12, measured against ordinary traffic with no placebo) was a **conditioning effect** (inputs selected for reaching a gap against ordinary traffic), not a sampler artefact, and this amendment says that the stated reason in A1 and in the §8.1 note was **wrong**; the wording of those places is corrected at the freeze. Until the Engineer confirms, this paragraph is marked UNCONFIRMED.
+- **Confirmed (Engineer, from the code of PR #245: `v12_placebo.py` line 109 draws the real gap from the old sampler only, line 116 draws the placebos from the conditioned sampler).** A1's stated reason, a **sampler artefact**, was **wrong**: the earlier effect (the 0.636 type-agnostic accuracy of the original V12, measured against ordinary traffic with no placebo) was a **conditioning effect against ordinary inputs** (inputs selected for reaching a gap against traffic that was not). The wording of A1 and of the §8.1 note is corrected at the freeze.
 
 ## C2. The qualifying window
 
@@ -25,8 +25,8 @@ This is the one redesign. It is run once, on fresh seeds. **If V12 fails again (
 ## C4. Incident note and the seed registry
 
 - **Seeds 4101 to 4103 are burned.** They are not reused.
-- The seeds file was overwritten by overlapping runs and 4102 and 4103 were restored by hand. **The restored registry lines are checked against the V12 run logs** (the Engineer reports the comparison) before the next run.
-- **The registry becomes append-only and is committed before the run.**
+- The seeds file was overwritten by overlapping runs and 4102 and 4103 were restored by hand. **The restored registry lines were checked against the V12 run logs and match, but **only by construction: both came from the same launch commands, so the check is not an independent record** and is not read as one.**
+- **The registry becomes append-only (now `results/v12_seeds_used.jsonl`, PR #245) and is committed before the run.**
 - **Seeds 4201 (main), 4202 (old-sampler diagnostic) and 4203 (leak control) are committed by hash first**, before any of the three runs. One run at a time, one registry line per run, all three reports hashed with the V-test report.
 
 ## C5. S-c, decoys and scope
