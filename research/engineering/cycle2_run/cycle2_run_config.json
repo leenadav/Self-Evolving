@@ -1,5 +1,5 @@
 {
- "_note": "Cycle-2 run config (IKEv2, Path B notify-arm space, D-072). The falsifier runs P0 and the arms (D-059); the Engineer does not. Every value marked MISSING is supplied by its owner before launch_cycle2.sh will start; the launcher refuses while any remains. Budgets: PI, 2026-11-29 01:13 UTC. Bundles: research/engineering/cycle2_run/bundles/ (make_bundles.py from theory/prior_export/cycle2_bundle, MANIFEST aab3c462..., D-079T); all empty, so K and P0-P4 equal arm 0 by construction. Cycle 2 runs arms 0, K and P0 only (falsifier, #119 review): the five placebos are empty and byte-identical in order, so P1-P4 would repeat P0; the prereg's five-placebo median applies from cycle 3, when K is non-empty. P1-P4 bundles stay in bundles/ for the record.",
+ "_note": "Cycle-2 run config (IKEv2, Path B notify-arm space, D-072). The falsifier runs P0 and the arms (D-059); the Engineer does not. Every value marked MISSING is supplied by its owner before launch_cycle2.sh will start; the launcher refuses while any remains. Budgets: PI, 2026-11-29 01:13 UTC. Bundles: research/engineering/cycle2_run/bundles/ (make_bundles.py from theory/prior_export/cycle2_bundle, MANIFEST aab3c462..., D-079T); all empty, so K and P0-P4 equal arm 0 by construction. Cycle 2 runs arms 0, K and P0 only (falsifier, #119 review): the five placebos are empty and byte-identical in order, so P1-P4 would repeat P0; the prereg's five-placebo median applies from cycle 3, when K is non-empty. P1-P4 bundles stay in bundles/ for the record. Operator inputs (falsifier, D-080, PR #120): gate falsifier_gate.py 70028862..., TASK.md 909b8c36..., D0 fa75138c..., S_learn manifest 0d66188a..., P0 report a2f26027..., 12 seeds sha256('cycle2-ikev2-notify-seeds-v1/<i>'). FGATE_HOME and FGATE_GOBIN are the operator's paths for gate_home and the Go 1.27.4 toolchain; the launcher checks every file in check_cmd_sha256 before any run.",
  "cycle": 2,
  "arms": [
   {
@@ -19,17 +19,17 @@
   }
  ],
  "task_file": "/harness/task/TASK.md",
- "task_sha256": "MISSING: falsifier/PI: TASK.md with the fenced proposer-space block of space_c2/space.json 1e6bee80...731a; identical for every arm",
+ "task_sha256": "909b8c36213c885922b4fa4cb42533b092dcffd73e5bc490a598de963898a4ec",
  "d0": {
   "path": "/harness/inputs/protodetect-d0",
-  "sha256": "MISSING: falsifier: pinned D0 binary (64606189...)"
+  "sha256": "fa75138c9d17d7472f24cbcfa74f0a8c60bf4f67de1ebade0c980f640888fc48"
  },
  "s_learn": {
   "lab": "/harness/lab",
   "manifests": [
    {
-    "path": "/harness/lab/manifest_open_partition.jsonl",
-    "sha256": "MISSING: falsifier: open S_learn manifest"
+    "path": "/harness/lab/manifest_c2_s_learn.jsonl",
+    "sha256": "0d66188a9ba6258ec55f3ba1cb59aa86f0130a6eaebab632efcc013334806d04"
    }
   ]
  },
@@ -67,7 +67,14 @@
   ]
  },
  "check_cmd": [
-  "MISSING: falsifier: the falsifier_gate check command (S1-S6; exit 0 = pass; last stdout line may be {\"stage\",\"failure\"} JSON)"
+  "/usr/bin/env",
+  "FGATE_HOME=/harness/gate_home",
+  "FGATE_GOBIN=/harness/go/bin",
+  "/usr/local/bin/python3",
+  "-I",
+  "-B",
+  "/harness/gate/falsifier_gate.py",
+  "check"
  ],
  "submit_cmd": [
   "/bin/false"
@@ -83,14 +90,25 @@
  "arm_uid": 65534,
  "arm_gid": 65534,
  "workspace_parent": "/harness/work",
- "container_image_sha256": "MISSING: operator: digest of the fresh container image",
+ "container_image_sha256": "61332de8866199f3875f2d36e2fdb1772f33892f6c744feff1ec37b118be23d7",
  "require_container_image": true,
  "proposer": {
   "path": "/harness/proposer/proposer.py",
   "sha256": "053af32e284ef61660bb470394ff50fc59e89035c4bb82d54f954780c9d9e56b"
  },
  "seeds": [
-  "MISSING: falsifier: at least 10 seeds, the same list for 0, K and P"
+  1154526246,
+  4216554498,
+  4022639358,
+  3169416380,
+  2618692209,
+  4180210818,
+  2238203648,
+  3760461062,
+  3667925492,
+  1801975641,
+  2029231349,
+  4286350440
  ],
  "arm_argv": [
   "python3",
@@ -114,5 +132,20 @@
   ],
   "cycle": 2,
   "rerun_failures": true
+ },
+ "check_cmd_sha256": {
+  "/harness/gate/falsifier_gate.py": "70028862b8b61a985870915282faa2c895048491907b3f24ebb021c77f5e67e2"
+ },
+ "p0_report": {
+  "path": "/harness/gate/P0_REPORT.md",
+  "sha256": "a2f26027acd5691cc4246ece42b7f5cb3c3a9f678e38b6303ce752a26231b58f"
+ },
+ "container_image_note": "DISCLOSED SUBSTITUTE: no OCI image digest is readable in this environment; container_image_sha256 holds the operator's environment fingerprint, computed by env_fingerprint.sh (93f6e8cd..., PR #120). The launcher checks the script's hash and re-computes the fingerprint before every launch, and refuses on a mismatch.",
+ "environment_fingerprint": {
+  "script": "/harness/gate/env_fingerprint.sh",
+  "script_sha256": "93f6e8cddbb0192c666f50395c98b64e93c77c48e2789ff825f2dff3d0b038bc",
+  "env": {
+   "FGATE_GOBIN": "/harness/go/bin"
+  }
  }
 }
