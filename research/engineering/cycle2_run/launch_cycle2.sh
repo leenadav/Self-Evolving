@@ -3,7 +3,7 @@
 #   P0_REPORT_SHA256=<sha256 of the falsifier's P0 pass report> sh launch_cycle2.sh CONFIG HARNESS_ROOT [--preflight-only]
 # It refuses unless: it runs as root; no MISSING value is left in CONFIG; a P0 report hash is given (arms run only
 # after P0 confirms the first-failure site; a preflight-only dry run does not need one). Runs go in a fixed order,
-# seed-major and arms 0, K, P within a seed, one harness run each; nothing is chosen or skipped by the operator.
+# seed-major and the config's arms in config order (0, K, P0..P4) within a seed, one harness run each; nothing is chosen or skipped by the operator.
 set -eu
 CONFIG=$1
 ROOT=$2
@@ -19,6 +19,7 @@ if [ "$MODE" != "--preflight-only" ] && [ -z "${P0_REPORT_SHA256:-}" ]; then
 fi
 mkdir -p "$ROOT"; chmod 700 "$ROOT"
 N=$(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["seeds"]))' "$CONFIG")
+ARMS=$(python3 -I -c 'import json,sys; print(" ".join(a["name"] for a in json.load(open(sys.argv[1]))["arms"]))' "$CONFIG")
 [ "$MODE" = "--preflight-only" ] || [ "$N" -ge 10 ] || { echo "REFUSED: at least 10 seeds required, got $N"; exit 3; }
 INDEX="$ROOT/cycle2_index.jsonl"
 python3 -I -c 'import json,sys,time,hashlib
@@ -27,7 +28,7 @@ print(json.dumps({"kind":"launch","at":round(time.time(),3),"config_sha256":h(sy
  "p0_report_sha256":sys.argv[3],"mode":sys.argv[4] or "run"},sort_keys=True))' "$CONFIG" "$HARNESS" "${P0_REPORT_SHA256:-}" "$MODE" >> "$INDEX"
 i=0
 while [ "$i" -lt "$N" ]; do
-  for ARM in 0 K P; do
+  for ARM in $ARMS; do
     set +e
     OUT=$(python3 -B "$HARNESS" run --config "$CONFIG" --arm "$ARM" --seed-index "$i" --harness-root "$ROOT" $MODE 2>&1)
     RC=$?
