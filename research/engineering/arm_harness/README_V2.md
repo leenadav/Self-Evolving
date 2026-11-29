@@ -242,7 +242,7 @@ The self-test uses a fake gate_submit.py. It checks:
 
 **Stripper.** After every run, the harness strips each M1 report under `out/` (any `report.json` whose schema starts with `m1-report/`) into `stripped/`, at the same relative path. The summary records the sha256 of each stripped file in `stripped_reports`.
 
-The stripper is a whitelist. It keeps only each gap's `rank`, its cluster's `input_ids` (sorted) and each site's `file`, `start_line` and `end_line` (sites sorted), so list order cannot tell the arms apart either. Everything else is dropped: `declaration`, `capability_model`, its artifacts with any graph hash, run ids, roles, confidences and free text. Blinded scoring reads only `stripped/`.
+The stripper is a whitelist. It keeps only each gap's `rank`, its cluster's `input_ids` (sorted, so their order cannot tell the arms apart), and each site's `file`, `start_line` and `end_line`. Sites keep their reported order, because that order is the localisation rank that site accuracy scores (the top 3 sites). Everything else is dropped: `declaration`, `capability_model`, its artifacts with any graph hash, run ids, roles, confidences and free text. Blinded scoring reads only `stripped/`.
 
 The self-test checks that an A0 `m1-report/1` and an A2 `m1-report/2` with the same gaps strip to the identical file.
 
