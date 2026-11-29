@@ -143,7 +143,7 @@ def rule_values(model, site, spec_table, symptom_fields):
 
 
 # ------------------------------------------------------------ planting
-def plant(family, seed, key, recipe, relabel=False):
+def plant(family, seed, key, recipe, relabel=False, site_id=None):
     """Build E*, the spec table and the inverse (T). Returns a dict with models, the gap site, truth value c and the gap description."""
     kind_r, vrule = recipe
     if (kind_r, vrule) not in admissible(key):
@@ -157,6 +157,10 @@ def plant(family, seed, key, recipe, relabel=False):
     if not cand:
         raise Infeasible("no site of this key")
     site = rng.choice(cand)
+    if site_id is not None:  # placebo planting (V12): the same recipe at a chosen site of the same key; the draw above is still consumed, so a default plant is unchanged
+        site = next((s for s in cand if s["id"] == site_id), None)
+        if site is None:
+            raise Infeasible("placebo site is not a site of this key")
     kd = mE["kinds"][site["kind_i"]]
     spec_table = {}
     info = {"key": key, "recipe": list(recipe), "site": site["id"], "form": kind_r}
