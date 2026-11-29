@@ -101,3 +101,34 @@ python3 -I -B lab_engine_adapter.py --self-test   # needs go on PATH for the tar
 The decisive-run guard in `harness_v2.py` stays until the falsifier has audited this head.
 - strace sees file opens and execs, not reads through file descriptors the arm inherited (the jail passes none but stdio).
 - The relay accepts any loopback connection inside the arm's own network namespace, which holds only the arm.
+
+## Local provider (llama.cpp on 127.0.0.1)
+
+`local_llm_server.sh DIR PORT THREADS` builds llama.cpp at tag b12798 (commit
+98cc730cc8f8f798cf83d22c23a072c205b0e510), downloads Qwen2.5-Coder-7B-Instruct Q4_K_M, refuses unless its sha256 is
+509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c (4,683,073,536 bytes), writes its own pid to
+`DIR/llama-server.pid` and execs `llama-server` bound to 127.0.0.1 only. No code or data leaves the container.
+
+Its role is narrow: internal helpers such as summarising code regions or proposing candidate value sets. It is never
+the evolution engine's acceptance and never a researcher.
+
+The gateway meters it as provider `local`: input, output and cached tokens, wall seconds, the server's CPU seconds
+(from the pid file), usd 0, and `model_file_sha256` in every `llm_calls.jsonl` row and in `model_ids`.
+
+Decisive runs with an `llm` section are refused unless every provider is `local` with a declared
+`model_file_sha256`; hosted providers still need Lee's pilot card and a fresh gateway audit.
+
+Measured on this 4-core, 15 GB container (CPU only, 4 threads):
+
+| measurement | prompt processing | generation |
+|---|---|---|
+| llama-bench (pp512 / tg64) | 50.1 tok/s | 5.08 tok/s |
+| through the gateway | 44.4 to 44.8 tok/s | 4.4 to 4.7 tok/s |
+
+A 1,536-token prompt with 110 output tokens took 58.9 s wall and 225.7 CPU-s. Generation is above the 3 tok/s
+floor, so no fallback to a 1.5B or 3B model is needed.
+
+The gateway socket now lives in a short `/tmp/gw-*` directory (AF_UNIX path limit), and the in-jail relay socket is
+bound before pid 1 forks while its thread starts only after the fork, so no thread exists across `os.fork`.
+Smoke: a jailed arm got the reply "ready" from the 7B model, and the run was valid with 36 tokens in, 2 out and
+2.11 CPU-s metered.
