@@ -6,6 +6,8 @@ ESTIMATED. Theorist, 2026-11-29, for the Engineer to build and the protocol fals
 
 **Purpose.** Produce an unlimited supply of small, self-contained *engines* that carry one planted capability gap each, with a perfect oracle and with a **planted regularity linking the shape of the gap site to the kind of fix that closes it**, so that cumulative knowledge (K), cold start (0) and a key-permuted placebo (P) *can* differ, and so that negative transfer can occur and be measured. It tests the mechanism of cumulative learning, nothing about real engines.
 
+**Scope of the claim (PI note, 2026-11-29).** M3 as specified here uses a **fixed, tagged candidate space** (Section 5) so that it isolates *transfer*: whether retained knowledge changes the cost of searching a given space. It does **not** test space construction, which is M2's claim; a positive M3 result says nothing about whether the system can build a space that contains the fix. Section 12 specifies the later variant M3-b in which the space comes from the M2 constructor.
+
 **It is not** a test of M1 (gap discovery) and not an engine of any real protocol. The gap is *known to the harness* and its symptom (the failing input cluster ids) is given to the system exactly as in the plan's component diagnostic; any M1-style use is out of scope here.
 
 **Hard constraints.**
@@ -225,4 +227,5 @@ From the foundations note and this design, before any run: (i) in E1 K should re
 
 - The final text of G1 to G8 (the math lane's M07) may refine Section 7; the pilot's parameters (Section 9) absorb any numeric change, but any structural change (a ninth alignment setting) goes to this spec as a revision.
 - Whether the O (second implementation) part and the M1-style reference-class switches are built in the first version or deferred: they are not needed for M3, so I recommend deferring them to a second version and building only inputs, `space.json`, the gate and the controls first.
+- **M3-b (later variant): the space comes from the M2 constructor.** Same engines, tasks, conditions, controls and gate; `space.json` is withdrawn from the bundle and the system's own constructor builds the space from the bundle's `engine.py`, `inputs/` and the reference parts of Section 3.1 (labels, spec). Cost then includes construction (the four-term cost of the plan), coverage is measured (the space contains an accepted candidate), and K now has two places to help: ordering and construction. The oracle-K ratio gate G-r must be recomputed against the constructor's cold behaviour, so M3-b follows the pilot of M2 and is not run before M2's H-M2-a gate. M3 and M3-b together separate "knowledge helps search" from "knowledge helps construction".
 - A real-code task source (G-KO on D0, G-HIST) is outside this spec by design; the generator provides the synthetic population only.
