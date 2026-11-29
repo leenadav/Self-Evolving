@@ -246,7 +246,8 @@ def strip_report(rep):
             continue
         ids = (g.get("input_cluster") or {}).get("input_ids") or []
         sites = [{k: s[k] for k in SITE_KEYS if k in s} for s in (g.get("sites") or []) if isinstance(s, dict)]
-        gaps.append({"rank": g.get("rank"), "input_cluster": {"input_ids": [str(x) for x in ids]}, "sites": sites})
+        sites.sort(key=lambda s: json.dumps(s, sort_keys=True))  # list order must not tell the arms apart either
+        gaps.append({"rank": g.get("rank"), "input_cluster": {"input_ids": sorted(str(x) for x in ids)}, "sites": sites})
     gaps.sort(key=lambda g: (g["rank"] if isinstance(g["rank"], int) else 1 << 30))
     return {"schema": STRIPPED_SCHEMA, "gaps": gaps}
 
@@ -1255,6 +1256,7 @@ def _strip_and_system_id_self_test(base, cfg, hroot):
     r2 = {"schema": "m1-report/2", "run": {"system_id": "A2-P", "pipeline_sha256": "1" * 64}, "gaps": [g2],
           "capability_model": {"summary": "graph", "artifacts": [{"path": "artifacts/host_graph.json",
                                                                   "sha256": "2" * 64, "kind": "other"}]}}
+    g2["input_cluster"] = dict(g2["input_cluster"], input_ids=["b", "a"])  # order differs: must not show
     s1, s2 = strip_report(r1), strip_report(r2)
     assert s1 == s2 and json.dumps(s1, sort_keys=True) == json.dumps(s2, sort_keys=True), (s1, s2)
     assert s1 == {"schema": STRIPPED_SCHEMA, "gaps": [{"rank": 1, "input_cluster": {"input_ids": ["a", "b"]},
