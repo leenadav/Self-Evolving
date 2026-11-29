@@ -45,9 +45,20 @@ class Placebo(unittest.TestCase):
         old = V.REGISTRY
         V.REGISTRY = os.path.join(tempfile.mkdtemp(), "r.json")
         try:
-            json.dump({"77": "x"}, open(V.REGISTRY, "w"))
+            V.register(77, "x")
             with self.assertRaises(SystemExit):
                 V.run("main", 77, 1, 50, 0.05, 500)
+        finally:
+            V.REGISTRY = old
+
+    def test_registry_is_append_only_and_written_before_the_run(self):
+        old = V.REGISTRY
+        V.REGISTRY = os.path.join(tempfile.mkdtemp(), "r.jsonl")
+        try:
+            V.register(1, "a")
+            V.register(2, "b")
+            self.assertEqual(sorted(V.load_registry()), ["1", "2"])
+            self.assertEqual(len(open(V.REGISTRY).read().splitlines()), 2)
         finally:
             V.REGISTRY = old
 

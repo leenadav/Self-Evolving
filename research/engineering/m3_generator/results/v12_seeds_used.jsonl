@@ -1,0 +1,9 @@
+{"note": "tests/examples", "seed": 3}
+{"note": "tests/examples", "seed": 5}
+{"note": "selftest dev_tasks / ACQ-1", "seed": 11}
+{"note": "discovery pilot", "seed": 31}
+{"note": "v12 main run, 200 tasks", "seed": 4101}
+{"note": "v12 sensitivity run, 200 tasks (entry restored by hand: overlapping runs overwrote it)", "seed": 4102}
+{"note": "v12 leak run, 200 tasks (entry restored by hand: overlapping runs overwrote it)", "seed": 4103}
+{"note": "v12 smoke, 6 tasks (not a verdict run)", "seed": 9001}
+{"note": "v12 smoke, 20 tasks (not a verdict run)", "seed": 9002}

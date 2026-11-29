@@ -21,7 +21,7 @@ import discover as D
 import m3_engine as E
 import m3_task as T
 
-REGISTRY = os.path.join(HERE, "results", "v12_seeds_used.json")
+REGISTRY = os.path.join(HERE, "results", "v12_seeds_used.jsonl")  # append-only, one line per seed, written BEFORE the run and committed before any run
 MARKER = 0xA7
 RELABEL_SHARE = 0.4
 
@@ -149,16 +149,22 @@ def summarise(rows):
 
 
 def load_registry():
-    if os.path.exists(REGISTRY):
-        with open(REGISTRY) as f:
-            return json.load(f)
-    return {}
+    if not os.path.exists(REGISTRY):
+        return {}
+    with open(REGISTRY) as f:
+        return {str(json.loads(x)["seed"]): json.loads(x)["note"] for x in f if x.strip()}
+
+
+def register(seed, note):
+    with open(REGISTRY, "a") as f:  # append only: a line is never rewritten, so overlapping runs cannot lose one
+        f.write(json.dumps({"seed": seed, "note": note}, sort_keys=True) + "\n")
 
 
 def run(mode, seed, tasks, n, beta, tn):
     reg = load_registry()
     if str(seed) in reg:
         raise SystemExit("seed %s was already used (%s): V12 runs need fresh seeds" % (seed, reg[str(seed)]))
+    register(seed, "v12 %s run, %d tasks (registered before the run)" % (mode, tasks))
     rows, excluded = [], []
     i = 0
     built = 0
@@ -188,10 +194,6 @@ def run(mode, seed, tasks, n, beta, tn):
     else:
         failed = not all(s["passes_v12"] for s in summ.values())
         verdict = {"leak_detected_(positive control fails V12)": failed}
-    reg = load_registry()  # re-read: runs may overlap
-    with open(REGISTRY, "w") as f:
-        reg[str(seed)] = "v12 %s run, %d tasks" % (mode, tasks)
-        json.dump(reg, f, indent=1, sort_keys=True)
     doc = {"mode": mode, "seed": seed, "tasks_drawn": tasks, "evaluated": ev, "n_per_class": n, "beta": beta, "traffic_n": tn, "relabel_share": RELABEL_SHARE,
            "scope": "constructs 3, 4, 5, 7 and 8 only (decorrelated draw)", "summary": summ, "verdict": verdict, "excluded": excluded, "rows": rows}
     doc["report_sha256"] = hashlib.sha256(json.dumps(dict(doc), sort_keys=True).encode()).hexdigest()
