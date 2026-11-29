@@ -1,6 +1,6 @@
 # Knockout study: the space, the generators, the pilot and the lab supply (Sonnet 1, 2026-11-28)
 
-**Status: SPECIFICATION for the falsifier to build under custody, companion to `KNOCKOUT_CURRICULUM_PREREG.md` rev 4 (sha256 59b1a788…). It changes no bar, alpha, lambda or arm. Every number marked [G] is a sizing guess that the inventory or the pilot replaces, never a threshold that can move a result. Labels: [M] measured, [T] derived, [G] guess.**
+**Status: SPECIFICATION (rev 2, with the three changes of PI D-075 after the falsifier review in PR #115), companion to `KNOCKOUT_CURRICULUM_PREREG.md` rev 4 (sha256 59b1a788…). The falsifier builds it under custody that is **hash-only with a re-derivable build** (section D). It changes no bar, alpha, lambda or arm. Every number marked [G] is a sizing guess that the inventory or the pilot replaces, never a threshold that can move a result. Labels: [M] measured, [T] derived, [G] guess.**
 
 ## A. The knockout space and the per-kind generators
 
@@ -11,10 +11,10 @@ A **clause** is one syntactically delimited unit of a family's recogniser source
 | **accept-arm** | remove one `case` or `if` arm that returns an accept for a message class | the arm |
 | **enum-add** | remove one value from an accepted enum set, table or switch list | the value (monotone `old \|\| added`) |
 | **range-relax** | move one bound of a field range inward by one boundary step | the original bound (monotone) |
-Constants and dispatch entries stay out (rev 2, K-6). Each kind has **its own generator** G_kind(family, site). Each generator is a falsifier-owned program with a recorded hash that emits, per knockout: the edit (diff), the whole-tree hash of D0−X, S1 byte equality against the independent generator, S2 disjointness of the recognised set the restoring edit adds, and the four validation steps (byte equality, recall at most 10 % on X_clause without the clause, at least 95 % with it, the K\* oracle candidate passes S1 to S6 from S_learn alone). **A generator that is not delivered and validated is not drawn.**
+Constants and dispatch entries stay out (rev 2, K-6). Each kind has **its own generator** G_kind(family, site). Each generator is a falsifier-owned program with a recorded hash that emits, per knockout: the edit (diff), the whole-tree hash of D0−X, **S1 byte equality against a second applier written by the Engineer** (it receives only the diff and the D0 revision, never the generator, applies the edit to a clean D0 and compares the whole-tree hash; any difference voids the knockout), S2 disjointness of the recognised set the restoring edit adds, and the four validation steps (byte equality, recall at most 10 % on X_clause without the clause, at least 95 % with it, the K\* oracle candidate passes S1 to S6 from S_learn alone). **A generator that is not delivered and validated is not drawn.**
 
 ### A2. The mechanical classifier (kind and field tags)
-Tags are assigned by a **fixed classifier of the edited site**, hashed and frozen before the inventory, never by hand:
+Tags are assigned by a **fixed classifier of the edited site**. **The field classifier (and the kind map) is frozen and its sha256 recorded before the inventory pass runs** (D-075 item 2); a classifier change after any inventory output exists is a new version that voids that inventory. Never by hand:
 - **kind** = the generator that produced the knockout (`accept-arm`, `enum-add`, `range-relax`);
 - **field** = the type of the variable the edited site tests: compared against a declared enum or code point set → `enum`; tested with a bit mask → `flag`; compared with a length or count expression → `length`; an offset, compression pointer or index → `pointer`; a site matching none is **not inventoried** (never given a tag by judgement).
 Tags used in the space are `tag:fam_kind=<family>:<kind>` and `tag:fam_field=<family>:<field>` of taxonomy v2 (`620c15d9…44dd`); **no other tag** (rev 4).
@@ -28,7 +28,8 @@ Tags used in the space are `tag:fam_kind=<family>:<kind>` and `tag:fam_field=<fa
 - **Converter inputs per cycle:** source space = the union of the spaces of the run's earlier cycles (template ids prefixed by cycle), target space = the current cycle's space; texts must be byte-exact (tagger_v2), a near-match is refused.
 
 ### A4. The inventory pass (run once, before any pool is drawn)
-Enumerate **every** clause site of the four families, apply the generators, run the four steps, publish **counts per (family, kind, field) cell** and their hash. A cell is **feasible** when it holds at least m = 3 validated clauses (drawn without replacement inside a pool). Also publish X_clause size (open sessions affected) per clause, and the number of clauses lost at each step per kind (the discard report, for transparency only: draws never discard).
+Enumerate **every** clause site of the four families, apply the generators, run the four steps, publish **counts per (family, kind, field) cell** and their hash. A cell is **feasible** when it holds at least m = 3 validated clauses (drawn without replacement inside a pool). **Supply minimum (D-075 item 1): per family the number of feasible kinds times the number of feasible fields is at least 9** (for example 3 × 3 or 3 × 4), with the preferred draw restricted to feasible cells. A 2 × 2 grid is below the minimum: its K-ideal ratio is **0.73** in the toy, which fails the 0.60 gate by construction. **Pre-draw toy on the real grid.** Before any pool is drawn, the theorist runs the K-ideal toy (`theory/knockout_two_dim_ideal_sim.py`) on the **real inventory**: each family's feasible kind and field counts and the real candidate-space size |C| of its spaces, q = 0.9, m = 3. **A predicted r_I above 0.55 means INCONCLUSIVE (supply)** and no pilot is run (0.55 leaves a margin below the pilot gate of 0.60). Toy values at |C| about 300, q 0.9, m 3: 2 × 2 → 0.73; 3 × 3 → 0.49; 2 × 5 → 0.47; 3 × 4 → 0.44; 3 × 5 → 0.37 (K as built: 0.87, 0.74, 0.70, 0.68, 0.63).
+Also publish X_clause size (open sessions affected) per clause, and the number of clauses lost at each step per kind (the discard report, for transparency only: draws never discard).
 
 ### A5. Clause-level supply for the measures
 - **Primary (A2 cost):** needs only S_learn and S1 to S6. Per clause: at least **20 affected open sessions in S_learn** [G] (below that the localisation signal is too thin to learn from); a clause with fewer is not inventoried.
@@ -59,17 +60,18 @@ The falsifier publishes the pilot summary and its hash **before** the main pools
 **Needed beyond family-level counts (the real constraint is clause-level):**
 | Requirement | Per family | Total | Status |
 |---|---|---|---|
-| Validated clauses in feasible cells (at least 3 each) | at least **4 cells (2 kinds × 2 fields) = 12 clauses**; a full 3 × 4 grid = 36 | **at least 48; full grid 144** | **unknown until the inventory** |
+| Feasible kinds × feasible fields (cells with at least 3 validated clauses) | **product at least 9** (3 × 3 or 3 × 4); minimum **27 validated clauses in the preferred cells** if only the 9 cells are feasible; a full 3 × 4 grid = 36 | **at least 108; full grid 144** | **unknown until the inventory**; the pre-draw toy must predict r_I at most 0.55 |
 | Affected open sessions per clause in S_learn | at least 20 | 20 × the clause count | probably short for `pointer` and `flag` fields (rare in the lab); to be counted |
 | Sealed unseen code bases per clause with at least 10 affected sessions (secondary only) | at least 2 | n/a | TLS has 2 family-wide, so per-clause generalisation will often be "not evaluated" |
 | Cell fallback rate | at most 10 % | n/a | computed by simulation from the inventory before the draw |
-| Durable falsifier-controlled store with a hash per record (K-7) | n/a | 1 | **does not exist today; no cycle runs without it** |
-**Decision rule for expansion:** after the inventory the falsifier reports, per family, the shortfall against the first three rows. The **lab-expansion request is that shortfall**, and the most likely items are (i) session coverage of rare field classes (pointer, flag) for DNS, STUN/TURN and TLS, (ii) a third sealed code base for TLS, (iii) clause-level sealed sessions where the secondary measure is wanted. If fewer than 4 families reach the minimum, the study is **INCONCLUSIVE (supply)** and is not shrunk.
+| Custody (K-7): **hash-only** with a **re-derivable build** (D0 revision, generator hash, classifier hash and seed regenerate every knockout and record byte for byte; the store holds hashes, never clause contents) | n/a | 1 | the build script and hash list do not exist yet; no cycle runs without them |
+| Second S1 applier (Engineer): diff plus D0 revision in, whole-tree hash out, never sees the generator | n/a | 1 | to be written |
+**Decision rule for expansion:** after the inventory the falsifier reports, per family, the shortfall against the first three rows and the toy's predicted r_I. The **lab-expansion request is that shortfall**, and the most likely items are (i) session coverage of rare field classes (pointer, flag) for DNS, STUN/TURN and TLS, (ii) a third sealed code base for TLS, (iii) clause-level sealed sessions where the secondary measure is wanted. If fewer than 4 families reach the minimum, the study is **INCONCLUSIVE (supply)** and is not shrunk.
 **What stays out:** compute (about 4,800 main cycles at R = 40 plus 1,080 pilot cycles is cheap; supply and generators are binding), and any change to the real-target lab (rev 2 section 0, Lee's cost decision).
 
 ## E. Order of work
-1. Falsifier: classifier and generators (kind by kind, starting with enum-add and accept-arm), the durable store, the recall check.
-2. Falsifier: inventory pass and its hash; theorist computes the fallback rate and the draw rule check from it.
+1. Falsifier: **freeze the field classifier and record its hash**, the generators (kind by kind, starting with enum-add and accept-arm), the hash-only custody list and re-derivable build script, the recall check. Engineer: the second S1 applier.
+2. Falsifier: inventory pass and its hash; theorist computes the **pre-draw toy r_I** (above 0.55: INCONCLUSIVE, supply) and the fallback rate from it.
 3. Falsifier and engineer: K-null test (section B) on the real space.
 4. Falsifier: pilot (section C); publish summary and hash.
 5. Main draw (pools per run), arms 0, K, P0 to P4, P′, K-I, K\*, harness as root; sealed results withheld until all arms finish.
