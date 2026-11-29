@@ -62,7 +62,7 @@ The interface manifest gives each reference as its path string; this is what the
 - **Run:** the merged M1 pipeline (#137) inside the jail, under strace.
 - **Result:** exit 0 and a `report.json` with schema `m1-report/1`, in 4 s wall. Provenance found 0 researcher-authored reads (482 interface, 7 arm_program, 95 platform, 190 system_generated). The only invalid reason was the intended restart of the same run id.
 - **What it checks:** plumbing only. I did not look at or share the report's gaps.
-- **Program directory:** the M1 builder's freeze hash covers the whole `m1_pipeline` directory, tests included, so the program directory given to the harness must be that directory unchanged.
+- **Program directory:** the M1 freeze hash (`pipeline_sha256`) covers the top-level `.py` files and `LOCK.txt` only. A decisive arm gives `program_include: ["*.py", "LOCK.txt"]`, so `tests/` stays out of the jail (see "What of the arm program enters the jail" below).
 
 **Validity.** `summary.json` has `valid`: the steering chain is intact with no intervention, the trace exists, and no researcher-authored file was read. Its `invalid_reasons` give the cause. Cost comes from the harness logs only: CPU from the child's rusage (strace overhead included, the same for every arm), wall time, the LLM meter and the broker counts.
 
