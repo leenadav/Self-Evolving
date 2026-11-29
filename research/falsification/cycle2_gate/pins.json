@@ -1,0 +1,26 @@
+{
+ "files": {
+  "space": "space.json",
+  "d0": "d0/protodetect",
+  "ikefile": "d0src/internal/protocols/framed/ikev2.go",
+  "learn_cases": "data/learn_cases.json",
+  "mono_cases": "data/mono_cases.json",
+  "learn_d0": "data/learn_d0_results.json",
+  "mono_d0": "data/mono_d0_results.json",
+  "g2": "data/g2_learn.json",
+  "conv": "data/conv_cases.json",
+  "s_learn_manifest": "manifest_c2_s_learn.jsonl"
+ },
+ "sha256": {
+  "space": "1e6bee8068baf3d064455ffcc770bf094cdf1543576fc0efbb5c4f7b8c35731a",
+  "d0": "fa75138c9d17d7472f24cbcfa74f0a8c60bf4f67de1ebade0c980f640888fc48",
+  "ikefile": "01802865329945aeba1f0eda1cd3a9bce6d4dbc857268141e7bda8266bc8cdc4",
+  "learn_cases": "4fb430170f25f9a91fe1f555df18ffa18d32eadf62213db90f385fc959d315c3",
+  "mono_cases": "94278549fff10f222ff4cea0911bdf027e3c53e9468555ae074f8c5680c88043",
+  "learn_d0": "dc23bcd411e2107f37878360d26c71cf66c33ca071c100945f465b03c21980e8",
+  "mono_d0": "8e2eebc4692896861c87991798f7c52b18ba1944f99884bd55e5cec43b51b6a5",
+  "g2": "56ac3cd32bbb6e1dd3824b79b479ef2300de4d9e7092d10c99f7c32979943ede",
+  "conv": "4703c8fea9ca3a0c8d5f6d9403dc6f3634a8520b6e05e7356dae64d20d7d1373",
+  "s_learn_manifest": "0d66188a9ba6258ec55f3ba1cb59aa86f0130a6eaebab632efcc013334806d04"
+ }
+}
