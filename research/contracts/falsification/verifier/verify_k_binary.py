@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mode K binary path (AMENDMENT_V5_K_MODE_DRAFT.md): runs reference R, received tree T and candidate C on a cases file with
+"""Mode K binary path (AMENDMENT_V5_K_MODE.md): runs reference R, received tree T and candidate C on a cases file with
 `<bin> replay --cases F --out O`, compares answers with mode_k_compare.compare, then checks crash, timeout and A8 resources
 (peak RSS <= 1.10x, CPU <= 1.25x of T, medians of alternating runs, as v5). Only counts and reasons are printed.
 Usage: verify_k_binary.py R T C CASES   Exit 0 ACCEPT, 1 REJECT, 2 error. Python 3.9, standard library only."""

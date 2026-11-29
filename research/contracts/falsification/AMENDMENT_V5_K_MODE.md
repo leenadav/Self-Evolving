@@ -1,7 +1,7 @@
-# Verifier v5 amendment, mode K (knockout and history targets): DRAFT for Lee's signature
+# Verifier v5 amendment, mode K (knockout and history targets): for Lee's signature
 
-ESTIMATED, empirical; no contract check applied. Custody: convention only. Status: DRAFT. Nothing here is in force
-until Lee signs it and it is merged with a sha256 sidecar. It is needed by M2 only (PREREG_M1_M2_OUTPUT_AND_SCOPE §5.1,
+ESTIMATED, empirical; no contract check applied. Custody: convention only. Status: READY FOR SIGNATURE. Nothing here is in force
+until Lee signs the sha256 sidecar `AMENDMENT_V5_K_MODE.sha256` (Ed25519, offline Tier-0 key) and the signature is merged beside it. It is needed by M2 only (PREREG_M1_M2_OUTPUT_AND_SCOPE §5.1,
 plan CF-16). It changes no existing mode: with VERIFIER_MODE unset, v5 is bit-for-bit what is frozen (18cc6add...).
 
 ## Why

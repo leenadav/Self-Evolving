@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mode K comparison (AMENDMENT_V5_K_MODE_DRAFT.md), logic only, Python 3.9, standard library.
+"""Mode K comparison (AMENDMENT_V5_K_MODE.md), logic only, Python 3.9, standard library.
 Inputs are answer maps unit_id -> family string or None (None = not identified), for R (reference), T (received tree), C (candidate).
 Returns (verdict, reasons, counts). Resource and crash checks are the caller's, as in v5. --self-test runs the planted-defect control."""
 import random, sys
