@@ -67,11 +67,11 @@ def draw_key_recipe(cond, stage, index, seed):
     return key, recipe, rng
 
 
-def draw(cond, stage, index, seed, part="D", tries_per_recipe=40):
+def draw(cond, stage, index, seed, part="D", tries_per_recipe=40, size_max=None):
     """A task for the condition. If the drawn (key, recipe) is infeasible for a family and seed, only family and seed are redrawn, never the recipe,
     so the realised (key, recipe) distribution equals the table (V7)."""
     key, recipe, rng = draw_key_recipe(cond, stage, index, seed)
-    fams = [f for f in all_families() if family_part(f) == part and family_compatible(f, key)]
+    fams = [f for f in all_families() if family_part(f) == part and family_compatible(f, key) and (size_max is None or f[3] <= size_max)]
     for attempt in range(tries_per_recipe):
         fam = fams[rng.randrange(len(fams))]
         tseed = rng.randrange(1 << 40)
