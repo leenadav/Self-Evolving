@@ -150,3 +150,9 @@ very inode that was hashed. Every call also records `server_pid` and `server_sta
 The self-test covers a swapped file, a restart, a server started on another file, and a missing pid file.
 Smoke against the real server: start and end snapshots match (exe 3627b982…, the model inode is mapped), and the
 run is valid.
+
+Follow-up residuals from the contract falsifier's #150 review are now closed:
+
+- **In-place overwrite.** The end snapshot re-hashes the model file as `model_file_sha256_now`. An overwrite that keeps the same inode makes the run invalid. The re-hash adds about 4 s to a run.
+- **Server flags.** llama-server's argv must stay inside an allowlist (`SERVER_FLAGS`, `SERVER_SWITCHES`): the flags of `local_llm_server.sh`, with `--host` equal to 127.0.0.1 and numeric values. Anything else fails closed. That covers `--lora`, `--control-vector`, a draft model and any other model-altering flag.
+- **Pinned build.** A decisive run needs `server_exe_sha256`, and `/proc/<pid>/exe` must equal it at every snapshot. The build uses `GGML_NATIVE`, so the pin is this container's build of b12798 (3627b982…). The script writes it to `DIR/llama-server.sha256`. It is not a cross-machine reproducible hash.
