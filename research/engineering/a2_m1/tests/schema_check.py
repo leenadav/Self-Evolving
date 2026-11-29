@@ -5,8 +5,11 @@ import json, os, re
 SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "experiments", "m1_discovery", "m1_report.v2.schema.json")
 
 
-def load():
-    return json.load(open(SCHEMA))
+SCHEMA_V1 = os.path.join(os.path.dirname(SCHEMA), "m1_report.schema.json")
+
+
+def load(path=None):
+    return json.load(open(path or SCHEMA))
 
 
 def _type_ok(v, t):
@@ -62,5 +65,12 @@ def validate(v, s, root, path="$"):
 
 
 def check_report(rep):
+    """A report/2 against m1_report.v2.schema.json."""
     root = load()
+    return validate(rep, root, root)
+
+
+def check_report_v1(rep):
+    """A0's report/1 against m1_report.schema.json."""
+    root = load(SCHEMA_V1)
     return validate(rep, root, root)

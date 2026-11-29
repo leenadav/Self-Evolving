@@ -153,6 +153,7 @@ class T(unittest.TestCase):
         import m1
         a = Args(); a.interface, a.out, a.run_id, a.system_id, a.arm, a.seed, a.llm = ip, tmp2 + "/out", "t", "A0", "R-label", 0, "off"
         r0 = m1.run(a)
+        self.assertEqual(schema_check.check_report_v1(r0), [])                # A0's output passes through here: report/1 validates against its own schema
         ids2 = [sorted(g["input_cluster"]["input_ids"]) for g in rep["gaps"]]
         ids0 = [sorted(g["input_cluster"]["input_ids"]) for g in r0["gaps"]]
         self.assertEqual(ids2, ids0)
@@ -249,6 +250,8 @@ class T(unittest.TestCase):
         bad = json.loads(json.dumps(rep))
         bad["capability_model"]["artifacts"][1]["kind"] = "host_graph"          # the earlier mistake: a kind outside the enum
         self.assertTrue(schema_check.check_report(bad))
+        badv1 = json.loads(json.dumps(rep)); badv1["schema"] = "m1-report/2"
+        self.assertTrue(schema_check.check_report_v1(badv1))                 # report/2 is not a report/1
         bad2 = json.loads(json.dumps(rep)); bad2["gaps"][0]["declaration"]["tag"] = "excused"
         self.assertTrue(schema_check.check_report(bad2))
         shutil.rmtree(tmp)
