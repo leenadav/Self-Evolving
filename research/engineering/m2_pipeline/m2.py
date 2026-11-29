@@ -26,8 +26,10 @@ Stage 6, search. Each candidate is applied to a scratch copy of the tree and jud
   gain = gap inputs whose projection moves off the gap's bad projection (to the label when labels are usable),
   harm = sampled non-gap inputs whose projection changes. Order: harm ascending, gain descending, edit size
   ascending, then candidate id. If ARM_BROKER is set, the top candidates are also sent to its check verb (S1-S6).
-  A compiled target is rebuilt with the interface's optional "rebuild" entry {argv, cwd, artifact}; an interpreted
-  target is run by rewriting executor elements that point into target_source to the scratch copy.
+  A compiled target is rebuilt with the interface's optional "rebuild" entry (prereg rev 6: argv with {tree}, {out}
+  and {cache}, artifact, received_artifact, timeout_seconds), and the executor element equal to received_artifact
+  is swapped for the candidate's build; an interpreted target is run by rewriting executor elements that point into
+  target_source to the scratch copy.
 """
 import argparse
 import collections
@@ -51,7 +53,9 @@ SRC_EXT = (".go", ".py", ".c", ".h", ".cc", ".cpp", ".rs", ".java", ".js", ".ts"
 ARMS = {"R-none": [], "R-label": ["labels"], "R-spec": ["spec"], "R-diff": ["second_implementation"],
         "R-all": ["labels", "spec", "second_implementation", "tests_docs"]}
 LIT = r"(?:0[xX][0-9a-fA-F]+|\d+)"
-NOT_EDITABLE = re.compile(r"(^|/)(vendor|testdata|tests?|node_modules)(/|$)|_test\.[a-z]+$|(^|/)test_[^/]*$|(^|/)\.")
+NOT_EDITABLE = re.compile(r"(^|/)(vendor|testdata|tests?|node_modules)(/|$)|_test\.[a-z]+$|(^|/)test_[^/]*$|(^|/)\."
+                          r"|(^|/)(go\.mod|go\.sum|Makefile|CMakeLists\.txt|setup\.py|build\.sh)$")
+BUILD_LINE = re.compile(r"^\s*(//go:build|// \+build|#!)")  # build tags and interpreter lines are build configuration
 WINDOW = 6  # lines of context around each M1 site that the acquire stage also reads
 
 
@@ -221,6 +225,8 @@ def edits_for(rel, lines, it, v, expect=None):
     n = it["line"]
     line = lines[n - 1]
     out = []
+    if BUILD_LINE.match(line):
+        return out
     if it["kind"] == "cmp":
         a, b = it["span"]
         x, op, lit = it["x"], it["op"], it["lit"]
@@ -310,24 +316,37 @@ def scratch_tree(src, work, rel=None, new_lines=None):
     return d, dst
 
 
-def candidate_executor(iface, src, tree, tmpdir):
-    """The executor for a candidate tree, or None when it cannot be built. Elements that point into target_source are
-    rewritten to the copy; a compiled target is rebuilt with iface["rebuild"] = {argv, cwd, artifact}."""
+def subst(a, tree, out, cache):
+    """Replace the rebuild placeholders, as whole elements or as path prefixes ({tree}/go)."""
+    for k, v in (("{tree}", tree), ("{out}", out), ("{cache}", cache)):
+        if a == k or a.startswith(k + "/") or ("=" in a and a.split("=", 1)[1].startswith(k)):
+            a = a.replace(k, v, 1)
+    return a
+
+
+def candidate_executor(iface, src, tree, tmpdir, cache):
+    """The executor for a candidate tree, or None when it does not build (prereg rev 6). For a compiled target, rebuild
+    = {argv, artifact, received_artifact, timeout_seconds}: argv runs with {tree}, {out} and {cache} substituted, and the
+    executor element equal to received_artifact is swapped for {out}/artifact. For an interpreted target, executor
+    elements that point into target_source are rewritten to the copy."""
     srcr = os.path.realpath(src)
     rb = iface.get("rebuild")
     argv = list(iface["executor"])
     if rb:
-        cwd = os.path.join(tree, rb.get("cwd", "."))
-        art = os.path.join(tmpdir, "artifact")
-        cmd = [a.replace("{artifact}", art) for a in rb["argv"]]
+        out = os.path.join(tmpdir, "out")
+        os.makedirs(out, exist_ok=True)
+        art = os.path.join(out, rb["artifact"])
+        cmd = [subst(a, tree, out, cache) for a in rb["argv"]]
         try:
-            r = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=rb.get("timeout_seconds", 600),
+            r = subprocess.run(cmd, cwd=tree, capture_output=True, timeout=rb.get("timeout_seconds", 600),
                                stdin=subprocess.DEVNULL)
-        except subprocess.TimeoutExpired:
+        except (subprocess.TimeoutExpired, OSError):
             return None
-        if r.returncode != 0 or not os.path.exists(art):
+        if r.returncode != 0 or not os.path.isfile(art):
             return None
-        argv = [art if os.path.realpath(a) == os.path.realpath(rb["artifact"]) else a for a in argv]
+        if sum(1 for a in argv if a == rb["received_artifact"]) != 1:
+            return None
+        return [art if a == rb["received_artifact"] else a for a in argv]
     out = []
     for a in argv:
         ra = os.path.realpath(a) if os.path.isabs(a) else None
@@ -359,9 +378,11 @@ def broker_check(sock, diff):
 
 def search(iface, src, cands, gap_items, keep_items, bad, expect, timeout, workers, work, broker, broker_top):
     scored = []
+    cache = os.path.join(work, "build-cache")  # private to this run, starts empty, keyed by content (prereg rev 6)
+    os.makedirs(cache, exist_ok=True)
     for c in cands:
         d, tree = scratch_tree(src, work, c["rel"], c["new_lines"])
-        argv = candidate_executor(iface, src, tree, d)
+        argv = candidate_executor(iface, src, tree, d, cache)
         if argv is None:
             c.update(gain=0, harm=len(keep_items) + 1, built=False)
         else:

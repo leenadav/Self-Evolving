@@ -23,11 +23,14 @@ It writes the following files to OUTDIR:
 The search runs candidates in one of two ways:
 
 - **Interpreted targets.** The search rewrites any executor element that points into `target_source` so that it points to the scratch copy.
-- **Compiled targets.** These need an optional interface entry, `"rebuild": {"argv": [..., "{artifact}", ...], "cwd": "<rel>", "artifact": "<the executor's binary path>"}`. The pipeline runs that command in the copy and swaps the built artifact into the executor.
+- **Compiled targets** (prereg rev 6). The interface carries `rebuild` = `{argv, artifact, received_artifact, timeout_seconds}`.
+  - The pipeline runs `argv` with `{tree}`, `{out}` and `{cache}` substituted. They may appear as whole elements or as path prefixes, and `{cache}` is a build cache private to the run that starts empty.
+  - It then swaps the executor element equal to `received_artifact` for `{out}/artifact`.
+  - It never edits build configuration: go.mod, go.sum, vendor, build scripts, build-tag or interpreter lines.
 
 ## Not done yet (stated, not hidden)
 
-- `rebuild` is not part of the frozen interface/1 (prereg section 3). Without it, a compiled target gets a space ordered by edit size only, with gain and harm unmeasured. Adding the entry needs the adapter (`arm_harness/lab_engine_adapter.py`, which knows the build command) and a note in the prereg. I am raising this with the PI and the contract falsifier.
+- Without `rebuild`, a compiled target's candidates do not build, so they are ordered by edit size only.
 - The search applies diffs with its own writer, not with `patch`. The gate's own diff checks (prereg 5.2) are the authority. Sites in tests, vendored code and fixtures are skipped so that no such diff is built.
 - The templates are single-line, single-site edits. Fixes that need a new function, a new parser or edits at two sites are out of reach.
 - The traffic acquisition reads fixed offsets. A field behind a variable-length header will not be found.
@@ -36,8 +39,9 @@ The search runs candidates in one of two ways:
 
 ## Tests
 
-`python3 -B tests/test_m2.py` runs three tests:
+`python3 -B tests/test_m2.py` runs four tests:
 
 1. End to end with the frozen M1 pipeline on an interpreted toy with a knocked-out branch. The planted fix ranks first, with gain 10 and harm 0. The record validates against `m2_space.schema.json` when `jsonschema` is installed, and applying the diff with `patch` gives the right answer.
 2. A compiled Go toy rebuilt through `rebuild`. The lost case value comes back as `case_add` at rank 1.
 3. Without usable labels, no `clone_arm` is built, and the fix still forms from code and traffic.
+4. Build configuration lines and files are never edited.

@@ -2,8 +2,8 @@
 
 1. End to end with the frozen M1 pipeline on an interpreted toy whose 0x12 branch is knocked out: M1's gap goes to
    M2, whose space must hold the planted fix at rank 1 (gain on every gap input, no harm), with a valid m2-space/1.
-2. A compiled toy (Go, rebuilt through the interface's "rebuild" entry) whose case list lost one value: the case_add
-   candidate must rank first.
+2. A compiled toy (Go, rebuilt through the interface's rev-6 "rebuild" entry, with a run-private build cache) whose
+   case list lost one value: the case_add candidate must rank first; go.mod and build-tag lines are never edited.
 3. Without labels (R-none) no clone_arm is written; the space still forms from code and traffic.
 """
 import json
@@ -147,7 +147,9 @@ class T(unittest.TestCase):
         inputs(tmp, (1, 2, 3, 5, 9, 10, 11), lambda b: lab.get(b, "unknown"))
         iface = {"target_source": "src", "executor": [art, "{input}"], "projection": "one word", "inputs": "inputs.jsonl",
                  "references": {"labels": "labels.jsonl"}, "budget": {"executor_timeout_seconds": 10},
-                 "rebuild": {"argv": ["go", "build", "-o", "{artifact}", "."], "cwd": ".", "artifact": art}}
+                 "rebuild": {"argv": ["env", "GOCACHE={cache}", "GOPROXY=off", "CGO_ENABLED=0", "go", "-C", "{tree}",
+                                      "build", "-trimpath", "-o", "{out}/engine", "."],
+                             "artifact": "engine", "received_artifact": art, "timeout_seconds": 300}}
         json.dump(iface, open(tmp + "/interface.json", "w"))
         report = {"schema": "m1-report/1", "gaps": [{"gap_id": "g01", "rank": 1,
                                                      "input_cluster": {"input_ids": ["i03_%d" % k for k in range(10)]},
@@ -157,6 +159,15 @@ class T(unittest.TestCase):
         m2run(tmp + "/interface.json", tmp + "/report.json", tmp + "/m2", "R-label")
         log = [json.loads(x) for x in open(tmp + "/m2/spaces/g01/search_log.jsonl")]
         self.assertEqual((log[0]["template"], log[0]["value"], log[0]["gain"], log[0]["harm"]), ("case_add", 3, 10, 0), log[:3])
+        cands = [json.loads(x) for x in open(tmp + "/m2/spaces/g01/candidates.jsonl")]
+        self.assertFalse(any("go.mod" in c["diff"] or "go:build" in c["diff"] for c in cands))
+
+    def test_build_configuration_is_never_edited(self):
+        lines = ["//go:build x == 1", "package p", "func f(b int) bool { return b == 1 }"]
+        self.assertEqual(m2.edits_for("p.go", lines, m2.code_items(lines, 1, 1)[0], 2), []) if m2.code_items(lines, 1, 1) else None
+        self.assertTrue(m2.edits_for("p.go", lines, m2.code_items(lines, 3, 3)[0], 2))
+        self.assertTrue(m2.NOT_EDITABLE.search("go/go.mod") and m2.NOT_EDITABLE.search("vendor/x/y.go"))
+        self.assertFalse(m2.NOT_EDITABLE.search("go/internal/p/p.go"))
 
     def test_no_labels_no_clone(self):
         tmp = tempfile.mkdtemp()

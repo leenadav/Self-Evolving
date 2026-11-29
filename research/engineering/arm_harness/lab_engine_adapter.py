@@ -27,6 +27,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import re
 import os
 import secrets
 import shutil
@@ -140,6 +141,70 @@ def export_tree(repo, commit, dest):
     return full
 
 
+REBUILD_TIMEOUT = 600
+
+
+def go_rebuild_argv(go_root, module_dir, package):
+    """The Go rebuild command of prereg rev 6: env -i with a private HOME and GOPATH under {cache}, the run-private
+    build cache, vendored modules, no VCS stamping, no cgo, no network, the local toolchain."""
+    mod = "{tree}" if module_dir in ("", ".") else "{tree}/" + module_dir.strip("/")
+    return ["env", "-i", "PATH=" + os.path.join(os.path.abspath(go_root), "bin") + ":/usr/bin:/bin",
+            "HOME={cache}/home", "GOPATH={cache}/gopath", "GOCACHE={cache}/go-build", "GOENV=off", "GOWORK=off",
+            "CGO_ENABLED=0", "GOFLAGS=-mod=vendor -buildvcs=false", "GOPROXY=off", "GOTOOLCHAIN=local",
+            "go", "-C", mod, "build", "-trimpath", "-o", "{out}/engine", package]
+
+
+def rebuild_subst(a, tree, out, cache):
+    """The placeholders {tree}, {out} and {cache}, as whole elements or as prefixes (also after NAME=)."""
+    for k, v in (("{tree}", tree), ("{out}", out), ("{cache}", cache)):
+        pre, _, rest = a.partition("=") if "=" in a and not a.startswith("{") else ("", "", a)
+        if rest == k or rest.startswith(k + "/"):
+            a = (pre + "=" if pre else "") + v + rest[len(k):]
+    return a
+
+
+# prereg rev 6 and 5.2: a candidate diff may touch only existing, non-test Go files of existing packages, and may not
+# add or remove cgo or build directives. Checked before any build, so a refusal never spends a query.
+_DIRECTIVE = re.compile(r'^\s*(//go:|// \+build|#cgo\b)|\bimport\s+"C"|^\s*"C"\s*$')
+_NOT_GO_SRC = re.compile(r"(^|/)(vendor|testdata)(/|$)|_test\.go$|(^|/)\.")
+
+
+def diff_refusal(diff, tree):
+    """None when the unified diff is allowed on the tree, else the reason (no query is spent on a refusal)."""
+    paths, lines = [], diff.splitlines()
+    if not lines:
+        return "empty diff"
+    for ln in lines:
+        if ln.startswith(("diff --git", "rename ", "copy ", "new file mode", "deleted file mode", "old mode",
+                          "new mode", "similarity index", "GIT binary patch", "Binary files")):
+            return "only in-place text edits are allowed: %s" % ln[:80]
+        if ln.startswith("--- ") or ln.startswith("+++ "):
+            p = ln[4:].split("\t", 1)[0].strip()
+            if p == "/dev/null":
+                return "file creation or deletion"
+            if not p.startswith(("a/", "b/")):
+                return "path without a/ or b/ prefix: %s" % p
+            paths.append(p[2:])
+        elif ln[:1] in "+-" and _DIRECTIVE.search(ln[1:]):
+            return "cgo or build directive changed: %s" % ln[:80]
+    if not paths or len(paths) % 2:
+        return "malformed diff headers"
+    real = os.path.realpath(tree)
+    for rel in paths:
+        if os.path.isabs(rel) or ".." in rel.split("/") or not rel.endswith(".go") or _NOT_GO_SRC.search(rel):
+            return "path not allowed: %s" % rel
+        full = os.path.join(tree, rel)
+        if os.path.islink(full) or not os.path.isfile(full) or not os.path.realpath(full).startswith(real + "/"):
+            return "not an existing regular file in the tree: %s" % rel
+        for part in range(1, rel.count("/") + 1):
+            if os.path.islink(os.path.join(tree, *rel.split("/")[:part])):
+                return "symlinked directory: %s" % rel
+    for i in range(0, len(paths), 2):
+        if paths[i] != paths[i + 1]:
+            return "a/ and b/ paths differ: %s %s" % (paths[i], paths[i + 1])
+    return None
+
+
 def build_target(name, out, go_root, package, module_dir, args, projection, repo=None, commit=None, tree=None,
                  inputs_dir=None, tests_docs=None):
     tdir = os.path.join(out, "targets", name)
@@ -158,9 +223,13 @@ def build_target(name, out, go_root, package, module_dir, args, projection, repo
     env = {"PATH": os.path.join(go_root, "bin") + ":/usr/bin:/bin", "HOME": tdir, "GOTOOLCHAIN": "local",
            "GOPROXY": "off", "GOFLAGS": "-mod=vendor", "GOCACHE": os.path.join(out, ".gocache"),
            "GOPATH": os.path.join(out, ".gopath"), "CGO_ENABLED": "0"}
-    cmd = ["go", "build", "-trimpath", "-o", binp, package]
-    r = subprocess.run(cmd, cwd=os.path.join(src, module_dir), env=env, capture_output=True, text=True)
-    if r.returncode != 0:
+    # prereg rev 6: one rebuild command per language, never per target; the received artifact is built with it too
+    rebuild_argv = go_rebuild_argv(go_root, module_dir, package)
+    cache = os.path.join(out, ".gocache")
+    os.makedirs(cache, exist_ok=True)
+    cmd = [rebuild_subst(a, src, os.path.join(tdir, "bin"), cache) for a in rebuild_argv]
+    r = subprocess.run(cmd, cwd=src, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if r.returncode != 0 or not os.path.isfile(binp):
         raise AdapterError("build failed: %s" % (r.stderr or r.stdout)[-2000:])
     os.chmod(binp, 0o555)
     for dp, dns, fns in os.walk(src):  # read-only for the arm (the jail binds it ro as well)
@@ -178,6 +247,9 @@ def build_target(name, out, go_root, package, module_dir, args, projection, repo
     if os.path.exists(labels):
         engine["references"]["labels"] = {"path": os.path.abspath(labels)}
     engine["references"]["tests_docs"] = {"path": os.path.abspath(os.path.join(src, tests_docs) if tests_docs else src)}
+    engine["rebuild"] = {"argv": rebuild_argv, "artifact": "engine", "received_artifact": os.path.abspath(binp),
+                         "received_artifact_sha256": v1.sha_file(binp), "timeout_seconds": REBUILD_TIMEOUT,
+                         "toolchain_paths": [os.path.abspath(go_root)]}
     if sum(1 for a in engine["executor"]["argv"] if a == "{input}") != 1:
         raise AdapterError("executor argv must contain exactly one {input}")
     epath = os.path.join(tdir, "engine.json")
@@ -286,7 +358,32 @@ def self_test():
         raise AssertionError("overwrote a target")
     except AdapterError:
         pass
+    # rev 6: the rebuild entry and the candidate-diff allowlist
+    eng = json.load(open(os.path.join(out, "targets", "d0", "engine.json")))
+    rb = eng["rebuild"]
+    assert rb["received_artifact"] in eng["executor"]["argv"] and rb["artifact"] == "engine"
+    assert rb["argv"][:2] == ["env", "-i"] and "GOFLAGS=-mod=vendor -buildvcs=false" in rb["argv"]
+    tree = eng["target_source"]
+    rel = "go/cmd/toy/main.go"
+    ok = "--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-package main\n+package main // x\n" % (rel, rel)
+    assert diff_refusal(ok, tree) is None, diff_refusal(ok, tree)
+    bad = {"test file": ok.replace("main.go", "main_test.go"), "go.mod": ok.replace(rel, "go/go.mod"),
+           "dotdot": ok.replace(rel, "go/../x.go"), "new file": ok.replace("--- a/" + rel, "--- /dev/null"),
+           "directive": ok.replace("+package main // x", "+//go:build ignore"),
+           "cgo": ok.replace("+package main // x", '+import "C"'), "vendor": ok.replace(rel, "go/vendor/x/y.go"),
+           "git header": "diff --git a/x b/x\n" + ok}
+    for k, d in bad.items():
+        assert diff_refusal(d, tree), k
+    # the recorded rebuild command reproduces the received artifact bit for bit
+    rt = tempfile.mkdtemp(prefix="rb-", dir=base)
+    o, c = os.path.join(rt, "out"), os.path.join(rt, "cache")
+    os.makedirs(o)
+    os.makedirs(c)
+    subprocess.run([rebuild_subst(x, tree, o, c) for x in rb["argv"]], cwd=tree, check=True, stdin=subprocess.DEVNULL,
+                   capture_output=True)
+    assert v1.sha_file(os.path.join(o, "engine")) == rb["received_artifact_sha256"]
     print("lab adapter self-test: ok (3 open rows of 5 staged under opaque ids, labels, sealed refused, "
+          "rebuild entry reproduces the received artifact, candidate-diff allowlist, "
           "git-archive export without history, pinned build, executor runs)")
     shutil.rmtree(base, ignore_errors=True)
     return 0
@@ -318,7 +415,15 @@ def main(argv=None):
     t.add_argument("--arg", action="append", default=[], help="executor argument; exactly one must be {input}")
     t.add_argument("--projection", default=DEFAULT_PROJECTION)
     t.add_argument("--tests-docs", help="directory inside the target tree (default: the tree root)")
+    c = sub.add_parser("check-diff", help="exit 0 if a candidate diff is allowed on the tree (rev 6, 5.2)")
+    c.add_argument("--tree", required=True)
+    c.add_argument("--diff", required=True)
     a = ap.parse_args(argv)
+    if a.cmd == "check-diff":
+        with open(a.diff) as f:
+            why = diff_refusal(f.read(), a.tree)
+        print(json.dumps({"allowed": why is None, "reason": why}))
+        return 0 if why is None else 1
     try:
         if a.cmd == "inputs":
             mans = [tuple(x.rsplit("=", 1)) for x in a.manifest]

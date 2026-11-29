@@ -182,3 +182,25 @@ That folder is mounted noexec, so `run` executes a local copy of `--engine`. Tod
   - So does any `LD_PRELOAD` or `LD_AUDIT`. All `LD_*` variables are recorded.
   - `python3 llm_gateway.py --server-identity PID_FILE MODEL_FILE` prints the values to pin. This container's build maps 15 libraries, with digest d635e81b….
   - A static build (`-DBUILD_SHARED_LIBS=OFF`) would still load libc, libstdc++, libgomp and libssl dynamically, so the server is pinned by its mapped libraries instead.
+
+## Rebuild entry for compiled targets (prereg rev 6, #160)
+
+`lab_engine_adapter.py target` writes `rebuild` into engine.json.
+
+- **The command.** `argv` is one command per language, never per target. For Go it is:
+
+      env -i PATH=<GOROOT>/bin:/usr/bin:/bin HOME={cache}/home GOPATH={cache}/gopath GOCACHE={cache}/go-build \
+        GOENV=off GOWORK=off CGO_ENABLED=0 "GOFLAGS=-mod=vendor -buildvcs=false" GOPROXY=off GOTOOLCHAIN=local \
+        go -C {tree}/<module_dir> build -trimpath -o {out}/engine <package>
+
+- **The received artifact.** The adapter builds the received artifact with this same command, outside the arm's writable area. It records the artifact as `received_artifact` with its `received_artifact_sha256`, and adds `toolchain_paths`, which the harness mounts read-only.
+- **The candidate-diff allowlist.** `check-diff --tree T --diff D` (`diff_refusal`) implements the gate's allowlist (rev 6 and §5.2). A diff may only edit existing, non-test `.go` files outside `vendor/` and `testdata/`. It may not create, delete, rename or change the mode of a file, and it may not add or remove cgo or build directives.
+- **Harness checks.** At load, the harness refuses a descriptor in any of these cases:
+  - `rebuild` is incomplete;
+  - the artifact path is absolute or contains `..`;
+  - `{tree}`, `{out}` or `{cache}` is missing;
+  - the executor does not hold `received_artifact` exactly once;
+  - the received artifact's hash does not match.
+
+  The manifest carries `rebuild` without the hash. The run summary records `received_artifact_sha256`.
+- **Measured on D0 at 352b00c.** The recorded command reproduces the received binary bit for bit (d832e16c…). A cold build takes 10.7 s and a warm one 0.5 s.

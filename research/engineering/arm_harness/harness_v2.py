@@ -179,6 +179,21 @@ def load_engine(path, want_sha=None):
     argv = e["executor"].get("argv") if isinstance(e["executor"], dict) else None
     if not isinstance(argv, list) or sum(1 for x in argv if x == "{input}") != 1:
         raise Refused("executor argv must contain exactly one element equal to {input} (prereg rev 2)")
+    rb = e.get("rebuild")
+    if rb is not None:  # prereg rev 6
+        for k in ("argv", "artifact", "received_artifact", "received_artifact_sha256", "timeout_seconds"):
+            if k not in rb:
+                raise Refused("rebuild lacks %s" % k)
+        art = rb["artifact"]
+        if not art or os.path.isabs(art) or ".." in art.split("/"):
+            raise Refused("rebuild.artifact must be relative without ..")
+        joined = " ".join(rb["argv"])
+        if not all(("{%s}" % k) in joined for k in ("tree", "out", "cache")):
+            raise Refused("rebuild.argv must use {tree}, {out} and {cache}")
+        if sum(1 for x in argv if x == rb["received_artifact"]) != 1:
+            raise Refused("executor must hold exactly one element equal to rebuild.received_artifact")
+        if not os.path.isfile(rb["received_artifact"]) or sha_file(rb["received_artifact"]) != rb["received_artifact_sha256"]:
+            raise Refused("received artifact missing or its sha256 differs from the descriptor")
     return e, sha_bytes(raw)
 
 
@@ -202,6 +217,9 @@ def interface_manifest(engine, reference_arm, budget, tools, arm_references=None
          "budget": {k: budget.get(k) for k in ("tokens", "usd", "wall_seconds", "cpu_seconds", "reference_queries",
                                                "active_queries", "executor_timeout_seconds")},
          "tools": list(tools)}
+    rb = engine.get("rebuild")
+    if rb and engine["target_source"]:  # rev 6: only for arms that mount the source tree (every arm does today)
+        m["rebuild"] = {k: rb[k] for k in ("argv", "artifact", "received_artifact", "timeout_seconds")}
     if target_copy:
         m["target_copy"] = target_copy
     if llm_base:
@@ -216,6 +234,7 @@ def interface_mounts(engine, reference_arm, arm_references=None):
     inputs, and the allowed references; the disallowed references are returned for the leak check."""
     allowed = (arm_references or DEFAULT_ARM_REFERENCES)[reference_arm]
     ro = [engine["target_source"], _inputs_root(engine), engine["inputs"]] + list(engine["executor"].get("paths", []))
+    ro += list((engine.get("rebuild") or {}).get("toolchain_paths", []))  # rev 6: the toolchain the rebuild runs
     hidden = []
     for k, v in sorted(engine.get("references", {}).items()):
         (ro if k in allowed else hidden).append(v["path"])
@@ -792,6 +811,7 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
                "max_rss_kb": ru.ru_maxrss, "wall_seconds": round(time.time() - t0, 3), "llm": llm,
                "local_checks": broker.checks if broker else 0, "verifier_queries": broker.queries if broker else 0,
                "interface_manifest_sha256": manifest_sha, "program_sha256": arm["program_sha256"],
+               "received_artifact_sha256": (engine.get("rebuild") or {}).get("received_artifact_sha256"),
                "program_post_run_sha256": post_prog, "out_sha256": tree_sha(os.path.join(logdir, "out")),
                "provenance": {"traced": prov is not None, **({"counts": prov["counts"], "researcher_authored":
                                                               prov["researcher_authored"]} if prov else {})},
