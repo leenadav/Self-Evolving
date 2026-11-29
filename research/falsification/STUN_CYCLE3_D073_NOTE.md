@@ -1,0 +1,7 @@
+# Cycle 3 (classic STUN): D-073 readings of STUN_CYCLE3_FALSIFIER_SIDE.md
+
+No contract check applied. These are rulings of the PI relayed to the falsifier; they change how the numbers in STUN_CYCLE3_FALSIFIER_SIDE.md are read, not the numbers.
+
+1. **Headroom** is counted in lineage clusters, as q_c is. The open pilot has 1 classic cluster (one client code base against one server), so it cannot establish headroom: recorded as "open-side headroom: lineage-limited". The cycle 3 verdict is decided only on the sealed k = 2 request clusters at evaluation; without headroom there, the result is INCONCLUSIVE, as preregistered.
+2. **Harm-audit floor.** An open-but-unused batch 10 cluster counts as untouched only if access logs show that no learner-side or engineering session read its contents. The falsifier has no such logs, so the floor is 30 sealed clusters. Sealed non-target-for-all-cycles clusters by (family, server, client): batch 10 sealed 14, batch 14 sealed 21 scenarios (TFTP: Erlang/OTP tftp and py3tftp servers, Erlang/OTP client; DHCP: CoreDHCP server, Go dhcp client4), 35 in total (batches 7, 9 and 13 are sealed for other cycles and are not counted here). Batch 14 hashes (verified, not decrypted): manifest 4d49914f05d70adb789ec1ed4426c430cdb99fd76ccce458b3279e79fd8398e1, sealed list 45a5ad0ea21229aed99c737e67ba96609713257b2e412867afccb7d24563649e.
+3. **TFTP and DHCP length-closure exclusion** stays as a derived argument and is also measured on the sealed TFTP and DHCP lineages at evaluation.
