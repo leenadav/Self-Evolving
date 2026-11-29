@@ -1,7 +1,7 @@
 # PREREG_M1_SYNTH: the synthetic twin of G-KO for M1 (option C)
 
 
-DRAFT, revision 3 (2026-11-29, after the contract falsifier's review of revision 1 at 6dc4eb7 and the math lane's power referee of revision 2; the changes are listed in section 12). Theorist, for the PI. **Not decisive.** It becomes decisive only after the PI's review, the protocol falsifier's review, the contract falsifier's re-read and Lee's approval on a card, and after the freeze of section 10. Zero LLM spend, no hidden data, no key, no sealed seed, salt or table seen. Computed numbers [T] come from `theory/foundations/m1_synth_power.py` (self-test passes; section 6). Labels: **[T]** computed, **[G]** judgement, **[D]** a dependency owned by someone else.
+DRAFT, revision 4 (2026-11-29, after the contract falsifier's reviews and the math lane's power referee; the changes are listed in section 12). Theorist, for the PI. **Not decisive.** It becomes decisive only after the PI's review, the protocol falsifier's review, the contract falsifier's re-read and Lee's approval on a card, and after the freeze of section 10. Zero LLM spend, no hidden data, no key, no sealed seed, salt or table seen. Computed numbers [T] come from `theory/foundations/m1_synth_power.py` (self-test passes; section 6). Labels: **[T]** computed, **[G]** judgement, **[D]** a dependency owned by someone else.
 
 Context: `theory/GKO_FALLBACK_OPTIONS.md` (option C, #204) and `GKO_V3_DECISION_TABLE.md` (#205, committed before the G-KO v3 count). **This study runs as that table says (option C runs whatever the walk's count is) and never fills, replaces, pads or relabels any G-KO stratum or result.** The math lane's `GKO_V3_SUPPLY_RISK.md` had not landed when this was written; the design here does not depend on D0's supply.
 
@@ -27,11 +27,11 @@ Context: `theory/GKO_FALLBACK_OPTIONS.md` (option C, #204) and `GKO_V3_DECISION_
 
   No point-estimate rule. **S-c is read only if declared-limit decoys exist in the frozen generator build (M3-c, section 2); if they do not, S-c is NOT TESTED and is reported so, never as falsified.** **S-c is sized for a true Δ of about 0.30** (section 6.2): a true Δ between about 0.05 and 0.25 will most often be inconclusive for the material line. The placebos A2-P and A2-L run beside it and are descriptive only (section 6.3). A hybrid or coding-agent arm is not part of S-c (section 4).
 - **S-th** (a tightness check of the budget law, **not** a test of Theorem 2), **read on system A0 with reference arm R-label (LLM off)**. Labels come as nested seeded subsets (prefixes of a fixed seeded order) of each task's label sample with n_L ∈ {8, 16, 32, 64, 128}; n_L = 0 is A0-R-none, reported as C(0).
-  - **Curve.** The **pooled normalised gain** G(n) = (C(n) − C(0)) / (1 − C(0)), where C(n) is A0-R-label's recall pooled over all valid tasks (all strata) and C(0) the pooled A0-R-none recall. (Abstain tasks that R-none already solves would otherwise pull n_half down, and a recall ceiling would push it up. The alternative of restricting to tasks that A0-R-none fails is **not** used. If C(0) ≥ 0.9, S-th is NOT TESTED.)
+  - **Curve.** The **pooled normalised gain** G(n) = (C(n) − C(0)) / (1 − C(0)), where C(n) is A0-R-label's recall pooled over all valid tasks (all strata) and C(0) the pooled A0-R-none recall. (Abstain tasks that R-none already solves would otherwise pull n_half down, and a recall ceiling would push it up. The alternative of restricting to tasks that A0-R-none fails is **not** used. If C(0) ≥ 0.9 the normalised gain is uninformative (a ceiling) and S-th is reported as a result, "uninformative: ceiling", **not** as NOT TESTED: a NOT TESTED call is never made from a decisive result, section 10.3.)
   - **n_half** is the smallest n_L at which G ≥ 0.5, interpolated linearly in log₂ n_L between grid points. It is **censored at both ends of the grid**: "≤ 8" if G(8) ≥ 0.5 and "> 128" if G(128) < 0.5. A censored n_half enters the interval as a one-sided bound and the reading follows only what that bound decides.
-  - **n\*.** n\*_task = max( log₂M / h(β′), ln(1/δ) / β′ ), δ = 1/2, where M is the number of candidate sites of that engine and **β′ is the mass of the largest hypothesis** (the candidate with the largest mass among the M, from the key), **not the realised gap mass**. The exact form is the math lane's statement of Thm 2 and is fixed by hash before the freeze; where it differs from this line, theirs governs. n\*_pooled is the geometric mean of n\*_task over valid tasks. **S-th is NOT TESTED when n\*_pooled < 4 or > 64** (the grid cannot resolve the window: at n\* < 2 the window [0.5, 2]·n\* lies below the grid and would "falsify" mechanically; at n\* > 64 it lies above it).
+  - **n\*.** n\*_task = max( log₂M / h(β′), ln(1/δ) / β′ ), δ = 1/2, where M is the number of candidate sites of that engine and **β′ is the mass of the largest hypothesis** (the candidate with the largest mass among the M, from the key), **not the realised gap mass**. This form is the one used; it is stated in full here and is not replaced by another text. n\*_pooled is the geometric mean of n\*_task over valid tasks. **S-th is NOT TESTED when n\*_pooled < 4 or > 64** (the grid cannot resolve the window: at n\* < 2 the window [0.5, 2]·n\* lies below the grid and would "falsify" mechanically; at n\* > 64 it lies above it).
   - **Statistic and readings.** ρ = n_half / n\*_pooled with a family-bootstrap interval (n_half and n\*_pooled recomputed per resample). **"A0 near the budget law"** (a [G] tightness window, not a theorem): the interval lies inside [0.5, 2]. **"A0 label-inefficient":** the lower bound of ρ exceeds 4; **this is reported as such, never as a falsification of anything.** Otherwise "order of magnitude only".
-  - **The line that would contradict the theorem.** The theorem's lower bound says no estimator can have ρ below ρ_min(M) (list-Fano at the operating point: about 0.17 at M = 256 and 0.23 at M = 1024, vacuous below M ≈ 40; the exact table is the math lane's, hashed before the freeze). The reading: pooled ρ over tasks with M ≥ 40, with ρ_min taken at the smallest M among them (conservative), whose family-bootstrap **upper** bound is below ρ_min. That would mean either a leak in the generator or an error in the theorem, and it is investigated, not reported as a result. [G] for the window, [T from the math lane] for ρ_min.
+  - **The line that would contradict the theorem.** The theorem's lower bound says no estimator can have ρ below ρ_min(M) (list-Fano at the operating point: about 0.17 at M = 256 and 0.23 at M = 1024, vacuous below M ≈ 40). **The ρ_min(M) table is the math lane's committed file, and its sha256 is in the freeze list (section 10.2); the contradiction reading is made with that table only. If the table is not committed by the freeze, the contradiction reading is NOT TESTED**, never replaced by a table written afterwards. The reading: pooled ρ over tasks with M ≥ 40, with ρ_min taken at the smallest M among them (conservative), whose family-bootstrap **upper** bound is below ρ_min. That would mean either a leak in the generator or an error in the theorem, and it is investigated, not reported as a result. [G] for the window, [T from the math lane] for ρ_min.
 
 ## 2. The tasks (discovery variant, M3-D)
 
@@ -41,16 +41,26 @@ Generator defaults are those of the M3 spec; only these change, and **all are fi
 |---|---|---|
 | engines | **held-out (H) families only**, 64 of the 192, defined by the **salted split of section 10.1**; the development (D) families, public, are used for the pilot, the adapter and the audits; the source (S) part is not used | no overlap between pilot and decisive families; custody of H |
 | gap | one planted removal per engine, kind and shape from the sealed tables P_k | as M3 |
-| β range | log-uniform in [1e-3, 5e-2] of the traffic, as M3 | gap mass in ordinary traffic |
-| traffic size | **T = 20,000 messages** per task | at β = 1e-3 the gap kind appears about 20 times, enough for a cluster to be identified; at 5e-2, about 1,000 |
+| β range | **log-uniform in [1e-2, 5e-2]** of the traffic (M3's floor of 1e-3 is raised, see below) | gap mass in ordinary traffic; keeps n\*_pooled inside S-th's testable range |
+| traffic size | **T = 20,000 messages** per task | at β = 1e-2 the gap kind appears about 200 times, enough for a cluster to be identified; at 5e-2, about 1,000 |
 | symptom | **withdrawn**: no failing-input ids are given | discovery, not repair |
 | interface | **no query interface**: the arm reads the bundle and writes its ranked report | G-KO's gate and its 20 submissions do not exist here |
-| reference parts | R-none: traffic only. R-label: + n_L oracle labels from the traffic (n_L = 64 for the decisive reading of S-ref, S-a and S-c; the sweep is S-th's). R-spec: + `SPEC.md`. R-all: both | as G-KO's reference classes |
+| reference parts | R-none: traffic only. R-label: + n_L oracle labels **drawn iid from the traffic** (n_L = 64 where a fixed R-label arm is read; S-th sweeps n_L). R-spec: + `SPEC.md`. R-all: both | as G-KO's reference classes |
 | spec text | describes the oracle engine's behaviour for **all** branches, without naming the missing one | a spec naming the gap would make R-spec trivial |
 | strata | abstain: the removal makes T answer neutral where the oracle answers a label; relabel: T answers a wrong label; mixed: both. Computed by the harness from the key. **Natural, not drawn to quota:** the stratum split is whatever the sealed tables produce | same typing as G-KO |
 | decoys (M3-c) | traffic and engine also contain **declared-limit** branches (intentional, documented limits that are not gaps), if the frozen generator build has them. **S-c needs them**; if absent, S-c is NOT TESTED | the host knowledge needs something to separate |
 
 If a stratum is empty by construction, it is reported as untested and nothing is substituted.
+
+### 2.1 Why the β floor is 1e-2 and labels are not enriched (the R3 measurement)
+
+With β log-uniform in [1e-3, 5e-2], the budget term ln(1/δ)/β′ with δ = ½ is about 100 at β ≈ 7e-3 and about 700 at 1e-3. **Measured on the public development families** (`dev_measure.py`, `dev_measure_result.txt`; 120 D tasks from 30 families, M the number of distinct candidate sites, β′ = β, which makes n\* an *upper* bound because β′ ≥ β): **n\*_pooled = 113.2 for β in [1e-3, 5e-2] (65 % of tasks above 64), so S-th would be NOT TESTED mechanically; and 38.2 for β in [1e-2, 5e-2]** (12.5 % of tasks above 64), inside the testable range [4, 64]. The math lane is asked to confirm n\* with the true β′. The β floor is therefore raised to 1e-2.
+
+R-label is then deliberately weakly informed: 64 iid labels hold on average about 64 × 0.022 ≈ 1.4 gap inputs, and 128 about 2.9. That is the regime Thm 2 describes (draws from the traffic distribution), and it is why **the fixed-arm readings S-ref, S-a and S-c use R-all** (whose specification part carries the information) and R-label is read only through S-th's sweep and descriptively. **Enriching the labels to a fixed number of gap inputs is rejected**: it would change the sampling model that n\* is defined for, and S-th would then test a different quantity.
+
+### 2.2 The effect strata the generator can produce today (a finding, and a precondition)
+
+In the public development build, **all 120 sampled D tasks are abstain-only** (the engine answers *neutral* on every gap input sampled; `dev_measure_result.txt`). The relabel stratum is empty by construction, so with the build as it is **S-ref's relabel reading, its central one, is NOT TESTED**. Precondition (f) of section 8 requires relabel-capable recipes; the sealed tables are then built so that the **expected share of relabel recipes is at least 0.35** (the abstain share at least 0.35, mixed the rest), which makes fewer than 30 valid relabel tasks of 128 improbable (below 1 %, binomial). The realised counts are not drawn to quota; they are whatever the sealed tables produce, and the 30-task rule applies mechanically (section 10.3).
 
 ## 3. Arms
 
@@ -113,6 +123,8 @@ At N = 128 the comparisons of A2-P and A2-L against A2 have power about 0.5 at a
 ## 7. Scoring, stopping, validity
 
 - Scoring by the sealed scoring script of the falsifier: cluster overlap (recall at 10), site accuracy, precision, blind to the arm. Bootstrap seed and resample count committed by hash with the script.
+- **A per-task timeout scores recall 0 and is reported; it is not a validity exclusion**, so no arm can lose tasks selectively. The timeout is the one frozen by the pilot (section 10.2).
+- **Interval convention (scoring-script specification; nobody may swap it).** Every bound in section 1 is a **one-sided 95 % percentile bound** of the family-level bootstrap (the 5th percentile for a lower bound, the 95th for an upper bound). The G-KO tool reports two-sided intervals; **the two conventions are never exchanged**, and the scoring script of this study names its convention in its hashed header and refuses to run another.
 - Every started run is reported; a harness resume from its own checkpoint is not an intervention and is logged (as G-KO's CF-7).
 - A run is invalid only for a steering-log intervention, a provenance violation, or a harness failure that cannot be repaired from the checkpoint, never for an unfavourable outcome.
 - A negative or null result is a result: it stays on the record and no later change relabels it. At most one amendment round before the first sealed seed, none after.
@@ -130,15 +142,17 @@ The generator in `engineering/m3_generator/` today builds repair tasks (a sympto
 7. **V-tests for the variant**, all must pass on 200 development tasks before any seed: V1 determinism, V4 no-leak of the key through traffic, labels, spec and tests (a trace scan), V5 (a surface classifier cannot predict the gap site from dispatch alone above chance + 5 pp), V7a/V7b, and a new **V11: no-reference floor**: an LLM-free arm with traffic only and no analysis of the engine's source reaches at most chance recall on the relabel stratum (if the generator leaks the gap through traffic alone, S-ref is void).
 8. **The salted split (section 10.1):** a `--family-salt` input.
 
-**Preconditions of the generator freeze** (from the contract falsifier's review of the Engineer's discovery build in #207; **no seed is issued until all five are merged and verified on development data**):
+**Preconditions of the generator freeze** (from the contract falsifier's review of the Engineer's discovery build in #207; **no seed is issued until (a) to (g) are merged and verified on development data**):
 
 - (a) **The `docs/constants.md` target leak.** The discovery bundle's `docs/constants.md` lists all 30 kinds while the engine handles 29, so R-none can read the gap straight off the set difference. Fix: no `constants.md` (or any table of the engine's constants) outside the R-spec reference arm, plus a **V4 bundle-scan regression test** that fails if any bundle file outside R-spec lets the gap be read off a set difference between a document and the engine.
 - (b) **Labels are subsampled from the traffic**, never drawn separately, and **n_L is fixed by the harness** (not by the system or the bundle author), as items 3 and the S-th grid require.
 - (c) **`TASK.md` wording is aligned with ranked-site recall** (the output is a ranked list of sites scored at recall at 10, with no gate and no submissions), not with the repair variant's wording.
 - (d) **A V5/V11 surface-separability test of gap inputs against ordinary ones**: no surface classifier (length, byte histogram, field shape, dispatch tag) separates the traffic messages of the gap kind from ordinary messages above chance + 5 pp on development tasks.
 - (e) **`--family-salt`** (section 10.1).
+- (f) **Relabel-capable recipes** (section 2.2): the generator can plant gaps whose removal makes the engine answer a *wrong valid label* (not neutral), and the key records the stratum; the development build has none.
+- (g) **The key records M and β′** (the mass of the largest hypothesis) per task, for S-th; and the β range of section 2 (floor 1e-2).
 
-None of this is built beyond what #207 has; the dates are the Engineer's. No seed is issued until items 1 to 8 and preconditions (a) to (e) are done and verified on development data.
+None of this is built beyond what #207 has; the dates are the Engineer's. No seed is issued until items 1 to 8 and preconditions (a) to (g) are done and verified on development data.
 
 ## 9. What this study cannot claim [G]
 
@@ -162,15 +176,30 @@ None of this is built beyond what #207 has; the dates are the Engineer's. No see
 ### 10.2 Freeze
 
 - **Before any seed:** the PI, the protocol falsifier and the contract falsifier review this document; Lee approves it on a card. The falsifier seals: the tables P_k, the HMAC secret and the family salt (hashes only in the repository), the ordered list of the 128 bundle hashes, and the scoring script with its bootstrap seed. The hashes of this document, the adapter (**and the harness tree**), every arm pipeline, the generator build and the V-test report are committed in the freeze file before the first sealed bundle is opened.
-- **Hash-freeze list:** this file; the pinned generator commit; the adapter; the harness tree; the pipeline hashes of A0, A1, A2, A2-P, A2-L; the scoring script; the pilot report; the salt hash; the H family-list hash; the bundle-list hash.
+- **Hash-freeze list:** this file; the pinned generator commit; the adapter; the harness tree; the pipeline hashes of A0, A1, A2, A2-P, A2-L; the scoring script; the pilot report; the salt hash; the H family-list hash; the bundle-list hash; **the sha256 of the math lane's ρ_min(M) table file**; the adapter audit report; the seal list of section 10.3.
 - **Pilot (spec section 9, first part):** 60 development tasks per reference arm, **development families and public seeds only**. **The pilot's runtime parameters, enumerated, are the only things it may set:** (a) the per-task wall-clock timeout of each arm (3 × the pilot's 95th percentile of that arm's run time, then frozen); (b) the number of parallel workers; (c) the traffic chunk size the harness reads; (d) the arm execution order (a seeded permutation, seed committed by hash). **N is not a runtime parameter; it is the whole 128-bundle list (section 5), frozen before the pilot.** The pilot may not change a table, a threshold, a V criterion, a family, a hypothesis, an analysis, the n_L grid or the formula of any statistic.
 - **Pilot readings that are measured and reported, never acted on:** the between-arm correlation (the phi coefficient of the paired 0/1 success of A2 and A0 on the pilot's R-all tasks, pooled, estimator `phi` in `m1_synth_power.py`), the realised β on traffic, the stratum split, the generation time and the cost per arm. **The decisive run proceeds regardless of the pilot's A2 − A0 difference, in either direction, and regardless of the pilot's correlation.** The pilot's A2 − A0 is not evidence for or against S-c.
 - **Amendments:** only before the first sealed seed, each listed with its date and reason and committed by hash. After that, a change is a new study.
 
+### 10.3 Mechanical determinations, sealed before any arm runs (R1)
+
+Every exclusion and every NOT TESTED call is a mechanical function of the sealed bundles and keys, computed by the falsifier and **committed by hash in the seal list before any arm runs**. Nothing is decided after an arm result exists. The seal list holds:
+
+1. **The V4/V11 exclusion list**, with the time it was computed (UTC) and the bundle-list hash it applies to; the rule is section 5 (excluded, listed with the reason, never replaced).
+2. **The stratum counts** (abstain, relabel, mixed) of the valid bundles and the resulting call under the 30-task rule (section 6.5): each stratum reading is "read" or "NOT TESTED".
+3. **n\*_pooled** computed from the keys' M and β′ with the form of section 1, and the resulting S-th call ("read" or "NOT TESTED": n\*_pooled below 4 or above 64; this is the only NOT TESTED condition for S-th, and it depends on the keys alone).
+4. **The presence of declared-limit decoys** in the frozen build, and the resulting S-c call ("read" or "NOT TESTED").
+5. **N**, after exclusions, and whether the floor of 90 is met.
+
+The result document quotes this list, and a reading that the list calls NOT TESTED is reported NOT TESTED whatever the arms did.
+
 ## 11. Open items for the reviewers
 
 1. **Falsifier:** the family-level bootstrap in the scoring script; the abstention-count baseline definition; the sealed list format; the salt and offline build procedure of section 10.1.
-2. **Contract falsifier:** the adapter audit plan (part 1 scan, part 2 renamed-engine audit on development families) and whether it needs more than section 3 states.
+2. **Contract falsifier: the adapter audit plan** (to be confirmed or amended by the contract falsifier):
+   - **(i) Part-1 token scan.** The scan tokens are the vocabulary words, family names and shape names of **all 160 non-D families**, plus the generator's idiom names. It runs on the adapter and on **every file an arm reads**; any hit fails the audit.
+   - **(ii) Part-2 renamed-engine metamorphic check, on D families only.** The projection the arm reads must be **byte-identical via the template map** after renaming, and the arm's **macro recall within 0.15** of its unrenamed run.
+   - **(iii) Order and reason.** The adapter is developed and tested on D only, then **frozen and hashed before the sealed bundles are built**; the audit report goes in the freeze list. The reason: the generator can build all 192 engines, so the salt protects *which 64 are H*, not *what can be generated*.
 3. **PI:** whether S-th belongs in this study or in a separate theory check (the same tasks give it for free, and it is the only place Thm 2's n\* is tested directly).
 4. **Engineer:** items 1 to 8 of section 8 (the salt input, the burned public H set), and a date; whether the declared-limit decoys (M3-c) can exist in M3-D (otherwise S-c is NOT TESTED).
 5. **Math lane:** whether the harm conditions or the learned-K bound change anything for LLM-off arms (I think not; this study has no K).
@@ -183,3 +212,5 @@ Optional stopping removed: the decisive set is the whole hashed 128-list, no reg
 Revision 2 also records, in section 8, the generator-freeze preconditions (a) to (e) from the review of #207.
 
 **Revision 3** (math lane's referee of revision 2): the power claim built on the exact sign test is removed in favour of the S-c rule's own power (N = 128, N = 90, clustered), stating that S-c is sized for a true Δ of about 0.30; S-c now has three nested readings of one interval (material advantage ≥ 0.15 is the verdict; "better" > 0 is a pre-declared secondary reading; falsified < 0.15); the strata are stated as underpowered and read only at 30 or more valid tasks, else NOT TESTED (section 6.5); S-th uses the pooled normalised gain, is censored at 8 and 128, is NOT TESTED for n\*_pooled < 4 or > 64, is renamed a tightness check, reports ρ > 4 as "label-inefficient", adds the list-Fano contradiction line, and defines n\* with the max and β′.
+
+**Revision 4** (contract falsifier's delta read): R3 measured on the public D families (n\*_pooled 113 at the old β floor, 38 at 1e-2) and the β floor raised to 1e-2, with labels not enriched (section 2.1); the same measurement found **every D task abstain-only**, so S-ref's relabel reading is NOT TESTED until the generator has relabel-capable recipes (section 2.2, precondition (f)), and the sealed tables must target at least 0.35 relabel; R1 all NOT TESTED and exclusion calls are mechanical and sealed before any arm (10.3); R2 the n\* form is stated in full and the ρ_min table is a committed file in the freeze list, with no "theirs governs"; R4 a timeout scores 0 and is not an exclusion; R5 the one-sided percentile convention is named and never swapped for G-KO's two-sided one; R6 the adapter audit plan is in section 11.
