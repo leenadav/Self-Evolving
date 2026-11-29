@@ -37,3 +37,11 @@ same ledger. The cost is generator runs, not a change of the 20.
 ## Open for signature (Lee)
 (a) Adopt mode K as written. (b) The sensitivity control above is the entry condition. (c) The hidden companion for each
 set is built after the freeze, with a seed and salt that no builder sees.
+
+## Mutation control, logic level (2026-11-29)
+`verifier/mode_k_compare.py --self-test`: 13 planted classes, 40 seeded worlds each (4,000 units, 120 flipped). 10 defect classes
+rejected 40/40 (no gain, retention loss above the floor, wrong relabel, new identification, wrong gain, wrong answer
+elsewhere, identify-everything, the received tree unchanged, changed unit set, flipped units dropped); 3 benign classes
+accepted 40/40 (full restoration, partial gain, loss under the floor). This tests the accept rule on answer maps. It does not
+test the binary path (build, crash, timeout, A8 resources), which reuses v5's code and still needs a control on a disposable
+knockout of D0 that is not one of the keys. That run is the remaining entry condition.
