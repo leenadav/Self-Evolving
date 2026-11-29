@@ -129,7 +129,18 @@ class Task:
             if self.fE(x) == self.fT(x):
                 self.comp_neg.append(x)
         self.symptom_fields = self._symptom_fields()
+        self._check_not_degenerate()
         self.beta_est = sum(1 for x in self.labels_sample if self.fE(x) != self.fT(x)) / float(N_LABELS)
+
+    def _check_not_degenerate(self):
+        """Theorist ruling 5: the value rules must disagree on the truth. If a rule other than the recipe's proposes the true value at the gap site, the task is
+        degenerate (the planted rule could not be told from another one) and is refused; the draw then redraws family and seed."""
+        vals = T.rule_values(self.mT, self.site, self.spec_table, self.symptom_fields)
+        own = self.recipe[1]
+        c = self.info.get("c")
+        for r, v in vals.items():
+            if r != own and v == c:
+                raise T.Infeasible("degenerate: rule %s also proposes the true value" % r)
 
     def _symptom_fields(self):
         out = collections.defaultdict(list)
@@ -183,17 +194,32 @@ class Task:
         form = self.info["form"] if sid == self.site["id"] else T.native_kind(site["key"])
         return T.apply_edit(self.mT, site, kind, value, form)
 
-    def check(self, text):
-        """Local gates S1 to S6: the candidate parses, compiles, runs on the visible inputs without error, and reproduces the reference outputs on the visible symptom cluster and ordinary sample."""
+    def check_detail(self, text):
+        """Local gates S1 to S6 -> (ok, stage, failure). S1 parse, S2 apply and compile, S3 run without error, S4 visible symptom, S5 visible ordinary (retention)."""
         try:
-            m = self._candidate_model(text)
-            fn = E.compile_engine(E.render(m))
-            for x in self.symptom + self.ordinary:
-                if fn(x) != self.fE(x):
-                    return False
-            return True
+            sid, kind, vrule, off = text.split()
+            int(off)
+            T.site_by_id(self.mT, sid)
         except Exception:
-            return False
+            return False, "S1", "candidate does not parse"
+        try:
+            fn = E.compile_engine(E.render(self._candidate_model(text)))
+        except Exception as e:
+            return False, "S2", "edit does not apply or compile"
+        try:
+            outs = [fn(x) for x in self.symptom + self.ordinary]
+        except Exception:
+            return False, "S3", "engine raises on a visible input"
+        for i, x in enumerate(self.symptom):
+            if outs[i] != self.fE(x):
+                return False, "S4", "symptom input s%03d is still misclassified" % i
+        for i, x in enumerate(self.ordinary):
+            if outs[len(self.symptom) + i] != self.fE(x):
+                return False, "S5", "ordinary input o%03d changed" % i
+        return True, "S1-S6", None
+
+    def check(self, text):
+        return self.check_detail(text)[0]
 
     def submit(self, text, state):
         """Sealed gate: one accept bit, exact equality with the oracle on every companion input. `state` carries the query counter."""

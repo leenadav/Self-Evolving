@@ -101,6 +101,19 @@ def family_compatible(fam, key):
     return True
 
 
+def plantable(key):
+    return [x for x in admissible(key) if (key, x) not in NON_PLANTABLE]
+
+
+def r_def(key):
+    """The default recipe at a key: the plantable recipe with the highest cold weight under p_0 (add-literal x4, v-next x2; ties in admissible order).
+    R_DEF itself where it is plantable (Theorist ruling: r_def(k) replaces the global default at the threshold keys)."""
+    def w0(x):
+        return (4.0 if x[0] == "add-literal" else 1.0) * (2.0 if x[1] == "v-next" else 1.0)
+    pl = plantable(key)
+    return max(pl, key=lambda x: (w0(x), -pl.index(x)))
+
+
 # ---- development tables P_k (same form as the spec, 4.3) ----
 def dev_tables(seed=1, d0=0.25, zipf=1.0):
     r = rng_for("dev-tables", seed)
@@ -109,20 +122,28 @@ def dev_tables(seed=1, d0=0.25, zipf=1.0):
     r.shuffle(qs)
     P, modes = {}, {}
     for idx, k in enumerate(keys):
-        adm = admissible(k)
-        cands = [x for x in adm if x != R_DEF and x[1] != "v-sibling"]
+        adm = plantable(k)
+        rd = r_def(k)
+        cands = [x for x in adm if x != rd and x[1] != "v-sibling"]
         mode = r.choice(cands)
         modes[k] = mode
-        others = [x for x in adm if x not in (mode, R_DEF)]
+        others = [x for x in adm if x not in (mode, rd)]
         r.shuffle(others)
         # v-sibling recipes are pushed to the tail of the Zipf order so their total stays under 10 % (spec decision 4)
         others.sort(key=lambda x: x[1] == "v-sibling")
         q = qs[idx % 4]
         w = [1.0 / (i + 1) ** zipf for i in range(len(others))]
         sw = sum(w)
-        p = {R_DEF: d0}
+        p = {rd: d0}
         p[mode] = p.get(mode, 0) + (1 - d0) * q
         for x, wi in zip(others, w):
             p[x] = p.get(x, 0) + (1 - d0) * (1 - q) * wi / sw
         P[k] = p
     return P
+
+
+# ---- non-plantable (key, recipe) pairs (Theorist ruling 5) ----
+# At the threshold keys the symptom cluster sits on the single gap value, so the rules v-mode and v-extreme propose the truth whichever rule is planted, and v-next
+# (delta 1) proposes it too: no draw can make the value rules disagree on the truth. A scan of all admissible recipes (12 families and seeds each) found 0 buildable tasks for
+# exactly these pairs at keys 3, 5, 7, 8 and 12, and no other pair with fewer than 3 of 12. They stay in the candidate space but are dropped from the tables, which are renormalised.
+NON_PLANTABLE = frozenset((k, r) for k in THRESH_KEYS for r in admissible(k) if r[1] in ("v-next", "v-mode"))
