@@ -50,6 +50,25 @@ class TestTemplates(unittest.TestCase):
         self.assertEqual(a1.rule_swap(lines, 1)[0], ["\tcase 2:", "\t\tb()", "\tcase 1:", "\t\ta()"])
 
 
+class TestVersionBranch(unittest.TestCase):
+    def it(self, lines):
+        return a1.m2.code_items(lines, 1, 1)[0]
+
+    def test_python_arm_copied_as_elif(self):
+        lines = ["if ver >= 3:", "    f()", "    g()", "x = 1"]
+        new = a1.version_branch("a.py", lines, self.it(lines), 5)[0]
+        self.assertEqual(new, ["if ver >= 3:", "    f()", "    g()", "elif ver >= 5:", "    f()", "    g()", "x = 1"])
+
+    def test_brace_arm_copied_before_closing_brace(self):
+        lines = ["\tif ver >= 3 {", "\t\tf()", "\t}", "\tx()"]
+        new = a1.version_branch("a.go", lines, self.it(lines), 5)[0]
+        self.assertEqual(new, ["\tif ver >= 3 {", "\t\tf()", "\t} else if ver >= 5 {", "\t\tf()", "\t}", "\tx()"])
+
+    def test_equality_and_same_value_refused(self):
+        self.assertEqual(a1.version_branch("a.py", ["if v == 3:", "    f()"], self.it(["if v == 3:", "    f()"]), 5), [])
+        self.assertEqual(a1.version_branch("a.py", ["if v >= 3:", "    f()"], self.it(["if v >= 3:", "    f()"]), 3), [])
+
+
 class TestEndToEnd(unittest.TestCase):
     def test_mask_repair_found_after_a0_templates(self):
         tmp = tempfile.mkdtemp()

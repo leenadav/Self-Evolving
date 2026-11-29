@@ -8,6 +8,7 @@ bound, clone_arm and clone_dispatch candidates. A1 adds the recipe kinds of the 
 section 4.2) that A0 lacks, as fixed syntactic templates applied to the same decision sites with the same acquired values:
   mask_clear  clear one bit of a `& MASK` literal on a decision line, for a bit that some gap value carries  (clear-mask-bit)
   rule_swap   swap an if/elif or case arm with the next arm of the same block                                   (reorder-rules)
+  version_branch  copy an arm guarded by an ordered test (<, <=, >, >=) as a new arm with the threshold set to a gap value  (add-version-branch)
 add-literal, add-arm, widen-bound, add-table-entry and add-version-branch are A0's disjunct, clone_arm, bound, set_add/case_add and
 clone_arm. raise-limit is A0's bound; a limit the host declares is not identified here (that is what A2 adds).
 A1 has no host graph, no declaration routing and no field typing: it reads exactly what A0 reads and nothing else, so H-A2-2 compares
@@ -99,6 +100,35 @@ def rule_swap(lines, n):
     return [new] if new != lines else []
 
 
+def version_branch(rel, lines, it, v):
+    """[new_lines]: a copy of the arm headed on it["line"] (ordered comparison) as the next arm, tested against v."""
+    n = it["line"]
+    head = lines[n - 1]
+    if it["kind"] != "cmp" or it["op"] not in ("<", "<=", ">", ">=") or not ARM_RX.match(head) or v is None or v == it["value"]:
+        return []
+    if m2.BUILD_LINE.match(head) or v < 0:
+        return []
+    a, b = it["span"]
+    cond = "%s %s %s" % (it["x"], it["op"], m2.fmt_like(v, it["lit"]))
+    ind = head[:len(head) - len(head.lstrip())]
+    if head.rstrip().endswith("{"):  # brace languages: the copy goes before the closing brace of the arm
+        k = n
+        while k < len(lines) and not (lines[k].strip().startswith("}") and _indent(lines[k]) == len(ind)):
+            k += 1
+        if k >= len(lines) or lines[k].strip() != "}" or k - n > 12:
+            return []
+        new_head = ind + "} else if " + cond + " {"
+        return [lines[:k] + [new_head] + lines[n:k] + lines[k:]]
+    if rel.endswith(m2.WORD_BOOL):
+        a0, k = arm_span(lines, n)
+        if k - n > 12:
+            return []
+        new_head = head[:a] + cond + head[b:]
+        new_head = re.sub(r"^(\s*)if\b", r"\1elif", new_head, count=1)
+        return [lines[:k] + [new_head] + lines[n:k] + lines[k:]]
+    return []
+
+
 class A1Hooks:
     schema = SCHEMA
 
@@ -111,12 +141,16 @@ class A1Hooks:
 
     def construct(self, src, gap, knowledge, max_candidates):
         cands, seen = [], set()
-        note = self.notes.setdefault(gap["gap_id"], {"mask_clear": 0, "rule_swap": 0})
+        note = self.notes.setdefault(gap["gap_id"], {"mask_clear": 0, "rule_swap": 0, "version_branch": 0})
         for site in knowledge["sites"]:
             rel, lines = site["rel"], site["lines"]
             for line_no in sorted({it["line"] for it in site["items"]}):
                 variants = [("mask_clear", new, b, v) for new, b, v in mask_clear(lines, line_no, knowledge["values"])]
                 variants += [("rule_swap", new, 0, 0) for new in rule_swap(lines, line_no)]
+                for it in site["items"]:
+                    if it["line"] == line_no:
+                        for v, _ in knowledge["values"][:8]:
+                            variants += [("version_branch", new, 0, v) for new in version_branch(rel, lines, it, v)]
                 for tmpl, new, bit, v in variants:
                     diff = m2.unified(rel, lines, new)
                     h = m2.sha(diff.encode())
@@ -137,7 +171,7 @@ class A1Hooks:
         pass
 
     def finish_record(self, rec, gdir, routed, art, comps):
-        rec["a1"] = {"templates": ["mask_clear", "rule_swap"], "host_graph": False}
+        rec["a1"] = {"templates": ["mask_clear", "rule_swap", "version_branch"], "host_graph": False}
 
 
 def main(argv=None):
