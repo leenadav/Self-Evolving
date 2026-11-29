@@ -111,24 +111,35 @@ Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns th
     command and replaces that one element with its own artifact's path.
 - **Rebuild convention** [R6].
   - Placeholders in `rebuild.argv`: `{tree}` (the absolute path of a writable copy of the tree), `{out}` (the
-    directory where the artifact must be written, as `{out}/` + `rebuild.artifact`) and optionally `{cache}`. Each
+    directory where the artifact must be written, as `{out}/` + `rebuild.artifact`; it is created empty, and
+    `rebuild.artifact` is a relative path with no `..`) and optionally `{cache}`. Each
     may stand as a whole element or as the prefix of an element (for example `{tree}/go`). `{tree}` and `{out}`
     each occur at least once.
   - `{cache}` is a build cache private to the run. It starts empty, is shared only across that run's own builds,
     and is deleted after the run. It may be used only for a content-addressed cache, such as Go's `GOCACHE`, which
     cannot change what is built.
   - The command is the language's standard offline build, from a per-language recipe. For Go:
-    `env GOFLAGS=-mod=vendor GOPROXY=off GOTOOLCHAIN=local CGO_ENABLED=0 GOCACHE={cache} go -C {tree}/<module dir>
-    build -trimpath -o {out}/<artifact> <main package>`, with no network. The adapter fills only the module
+    `env -i PATH=<toolchain bin> HOME=<private> GOPATH=<private> GOENV=off GOWORK=off CGO_ENABLED=0
+    GOFLAGS="-mod=vendor -buildvcs=false" GOPROXY=off GOTOOLCHAIN=local GOCACHE={cache} go -C {tree}/<module dir>
+    build -trimpath -o {out}/<artifact> <main package>`. The environment is scrubbed (`env -i`), there is no
+    network, and no hidden path is readable during any build. The adapter fills only the module
     directory and the main package, mechanically from the tree. No researcher writes a build step for a target.
     The command is identical across systems, arms and seeds, and it is part of the interface manifest and its hash.
   - stdin is `/dev/null`. A non-zero exit, a missing artifact or a run past `rebuild.timeout_seconds` is a build
     failure. Locally, a candidate that fails to build has failed. At the gate, a build failure is the hidden-free
     ERROR of section 5.3, raised before any hidden evaluation.
-  - Rebuild time and CPU count toward the run's budget, and the harness logs each rebuild.
+  - Rebuild time and CPU count toward the run's budget, measured, and the harness logs each rebuild.
+  - The harness records the sha256 of `received_artifact` in the run provenance. It builds that artifact outside
+    the system's writable area, so the audit can check what the system observed.
+  - A system's swapped executor element is for its own local checks only. It never reaches the gate, which builds
+    every tree it evaluates itself.
+  - `rebuild` is present only in arms that mount the target's source tree.
+  - **At the gate.** The gate builds each tree it needs (the candidate tree and any reference trees) once, with the
+    same command, inside the hidden-free pre-check of section 5.3 and before any hidden data is readable. The hidden
+    evaluation uses those artifacts byte for byte; there is no second build. The padded return time covers the
+    build.
   - The system may not change the rebuild command, the toolchain or the vendored dependencies. A candidate diff
-    that touches the build configuration (`go.mod`, `go.sum`, `vendor/`, build tags or build scripts) is rejected
-    without spending a query, as in section 5.2.
+    outside the allowlist of section 5.2 is rejected without spending a query.
 - **Reference file formats.** All JSON Lines files are UTF-8, with one object per line and no other keys.
   - `labels`: `{"input_id": "<opaque id>", "label": "<string>"}`. At most one line per input. An input with no
     line is unlabelled.
@@ -279,7 +290,10 @@ The gate applies a diff only inside the target tree. It rejects, without spendin
 
 - touches a path outside the target tree;
 - touches test files, vendored code or the verifier;
-- touches the build configuration (`go.mod`, `go.sum`, build tags or build scripts) [R6];
+- for a compiled target [R6], changes anything other than non-test source files of the language in the target's
+  existing packages (for Go: non-`_test.go` `.go` files). It rejects in particular any added `import "C"`,
+  `//go:build`, `// +build`, `//go:embed` or `//go:linkname` line; any `.c`, `.h`, `.s`, `.S`, `.syso`, `.cc`,
+  `.cpp`, `.m` or `.f` file; and `go.mod`, `go.sum`, `go.work`, `go.env` or anything under `vendor/`;
 - uses symlinks or `..`.
 
 ### 5.3 Scoring
