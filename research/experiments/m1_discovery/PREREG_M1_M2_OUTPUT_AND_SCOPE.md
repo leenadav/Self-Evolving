@@ -8,6 +8,11 @@ queries allowed, a second implementation may be installed, cycle-2 comparison st
 **Revision 2** (2026-11-29): it applies the contract falsifier's loophole read of revision 1, items 1 to 16. Each
 change is tagged [CF-n].
 
+**Revision 3** (2026-11-29, before any G-KO draw): it splits H-M1-ref by knockout effect type and stratifies the
+G-KO draw, following the math lane's M02 Corollary 1 (PR #140). Authorized traffic is itself a reference for
+abstention gaps, so the pooled hypothesis could be falsified by the knockout mix alone. It also counts an LLM's
+pretraining as a reference (theorist, PR #118, Prop 4). It also applies the contract falsifier's read of the first rev-3 draft (a frozen outcome mapping, a mixed stratum below a 0.8 majority share, LLM-off only, R-all named as the comparison arm, the draw stopping rule, and no pooled fallback). Changes are tagged [R3].
+
 **Status: frozen by the sha256 sidecar `PREREG_M1_M2_OUTPUT_AND_SCOPE.sha256` once merged.** Changes after the
 merge are new revisions with a new hash and a deviations entry, never silent edits. Nothing here touches a
 verifier, an anchor, a criterion or hidden data. **No M2 run may start before the verifier mode of section 5.1 has
@@ -107,6 +112,37 @@ Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns th
 **Targets and keys.**
 
 - G-KO has exactly one knockout per target tree [CF-8].
+- **Outcome mapping** [R3, frozen before the draw]. For D0 and every tree derived from it, the key holder classifies
+  each projection by this table and by nothing else:
+
+  | Projection status | Class |
+  |---|---|
+  | `identified` with a non-empty protocol name | identification (of that name) |
+  | `identified` with an empty name or no evidence field | abstention |
+  | `unknown`, `malformed`, `unsupported`, `ambiguous`, `outside_profile` | abstention |
+  | `budget`, `budget_exhausted`, an executor timeout, a crash or a non-zero exit with no projection | abstention |
+  | any status not in this table | abstention, and the knockout is logged as unmapped |
+
+  The table is applied by the draw script, which is frozen by hash before any key is drawn. Because the pipeline
+  hash is public, the draw seed also takes a falsifier salt committed by hash before the draw (#132). The key
+  holder makes no case-by-case call.
+- **Strata** [R3]. When drawing, the draw script records each knockout's effect type in the hidden key metadata,
+  from the mapping above, over the key cluster. **Abstain** means the knocked-out tree returns an abstention where
+  D0 returned an identification. **Relabel** means it returns a different identification. The majority share is
+  the larger of the two fractions of the key cluster.
+  - A knockout with a majority share of at least 0.8 is typed by its majority (abstain or relabel).
+  - A knockout with a majority share below 0.8 is **mixed**. Mixed knockouts are excluded from both stratum tests
+    of H-M1-ref, are reported separately, and count only in the pooled H-M1-a.
+- **Stopping rule** [R3]. The draw walks the seeded order of the G-KO pre-registration (#132). The edit-kind quotas
+  there (accept-arm up to 8, range-relax 10, enum-add 12, at most 6 per family per kind) fill first. The walk then
+  continues in the same seeded order, past the kind quotas but keeping the per-family cap, until both the abstain
+  and the relabel strata hold at least 15 knockouts that pass the trace detector, or the pool is exhausted. It never
+  skips a passing site in order to choose its stratum. The key holder amends #132 to state this rule before the
+  draw script is frozen.
+- **Supply** [R3]. A stratum with fewer than 15 knockouts after the walk is reported INCONCLUSIVE (supply) and is not
+  padded. If the relabel stratum is INCONCLUSIVE, H-M1-ref has no test in this study: it is reported as untested,
+  and the pooled H-M1-a is never used in its place. If either stratum is INCONCLUSIVE, the pooled H-M1-a is
+  descriptive only.
 - The key cluster of a G-KO tree is the set of interface inputs whose projection differs between the unmodified
   D0 and that tree. For G-HIST it is the set that differs between the newer and the older commit. For G-REAL it is
   the audit's labelled set.
@@ -155,8 +191,21 @@ Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns th
 
 - **H-M1-a:** supported at recall at 10 ≥ 0.6, site accuracy ≥ 0.5 and precision ≥ 0.5 on G-KO; falsified below
   recall 0.3.
-- **H-M1-ref:** supported when R-none recovers at most 1 in 5 while the reference arms recover at least 3 in 5,
-  both read on the intervals.
+- **H-M1-ref**, registered per stratum [R3] (it replaces the pooled form of revision 2). It is read on the
+  configuration with the LLM off only. With the LLM on, R-none carries R-pretrain and is not a no-reference arm.
+  The comparison arm is named now: **R-all**. No other arm is substituted after results are seen.
+  - *Relabel stratum (the test of whether a reference is needed):* supported when R-none's recall at 10 has a 95 %
+    upper bound at or below 0.2, and R-all's recall at 10 has a lower bound at or above 0.6. Falsified when
+    R-none's lower bound is above 0.2. The other reference arms are reported descriptively.
+  - *Abstain stratum (a check of M02 Corollary 1, not a test of the need for a reference):* predicted that R-none's
+    recall at 10 has a lower bound at or above 0.6. The trivial abstention-count baseline is reported beside it,
+    as the reference-free estimator.
+  - *Mixed knockouts* are reported separately and are not part of either stratum test.
+  - H-M1-a is reported per stratum and pooled (all strata, mixed included). The pooled result is decisive only if
+    both the abstain and the relabel strata reach 15.
+- **R-pretrain** [R3]. A configuration with the LLM on carries the model's pretraining as an extra reference. Its
+  results are therefore reported as "arm + R-pretrain" and are never compared with R-none as if they had no
+  reference.
 
 **Run validity** [CF-7].
 
@@ -200,7 +249,6 @@ The gate applies a diff only inside the target tree. It rejects, without spendin
   falsifier submits each space's candidates in the space's own order. The contract falsifier confirms that 20 fits
   v5's per-query error spending, and returns only the accept bit.
 - **Companions** [CF-15, revised after the contract falsifier's rev-2 read]: hidden companion sets are allocated on demand, each serving at most 5 submitters (system x gap pairs), retired after 100 queries and never reused. This keeps v5's per-query spending (delta 5e-4, at most 100 queries per set) valid with the 20-submission cap. No gate outcome reaches a builder or a system beyond the accept bit inside its own run.
-  outcome ever reaches a builder or a system beyond the accept bit inside its own run.
 - **Size and rank**: `space.size`, and the rank of the first accepted candidate in `space.ordering`.
 - **Bits by source**: measured by ablation runs, with one source removed at a time. The system's own
   `bits_by_source` is never used for this. It is reported beside the measurement.
