@@ -38,10 +38,76 @@ SWITCHES = ("ledger", "grammar", "precedence", "tests")   # section 8.1 ablation
 WORDS = ("ACCEPT", "REJECT", "ERROR", "CLOSED", "CAP")
 FORBIDDEN_PATH_PARTS = ("sealed", "k_control", "baseline_prompts", "held_out", "companion", ".hidden", "gate_bit")
 HERE = os.path.dirname(os.path.abspath(__file__))
+PREREG = os.path.join(os.path.dirname(os.path.dirname(HERE)), "experiments", "m1_discovery",
+                      "PREREG_M1_M2_OUTPUT_AND_SCOPE.md")
+R9 = 9                   # prereg revision 9 (#210): the H-A2-1 D-falsification clause needs mean D(A0) > 0
 
 
 class InputError(Exception):
     pass
+
+
+def prereg_revision(path=PREREG):
+    """The highest "**Revision N**" heading of the prereg as it stands in this checkout, so rev 9's floor rule is
+    applied only once #210 is merged."""
+    import re
+    with open(path) as f:
+        revs = [int(m) for m in re.findall(r"^\*\*Revision (\d+)\*\*", f.read(), re.M)]
+    return max(revs) if revs else 1
+
+
+def binom_cdf(k, n, p):
+    """P(X <= k) for X ~ Binomial(n, p), summed in log space."""
+    if p <= 0.0:
+        return 1.0
+    if p >= 1.0:
+        return 1.0 if k >= n else 0.0
+    lp, lq = math.log(p), math.log1p(-p)
+    tot = 0.0
+    for i in range(0, k + 1):
+        tot += math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + i * lp + (n - i) * lq)
+    return min(1.0, tot)
+
+
+def clopper_pearson(k, n, level):
+    """Exact two-sided Clopper-Pearson interval for k successes in n, by bisection on the binomial tails."""
+    a = (1.0 - level) / 2.0
+
+    def solve(f):  # f decreasing in p; the p where f(p) = a
+        lo, hi = 0.0, 1.0
+        for _ in range(100):
+            mid = (lo + hi) / 2.0
+            if f(mid) > a:
+                lo = mid
+            else:
+                hi = mid
+        return (lo + hi) / 2.0
+    lower = 0.0 if k == 0 else _cp_lower(k, n, a)
+    upper = 1.0 if k == n else solve(lambda p: binom_cdf(k, n, p))
+    return lower, upper
+
+
+def _cp_lower(k, n, a):
+    """The p where P(X >= k | p) = a; P(X >= k) increases in p."""
+    lo, hi = 0.0, 1.0
+    for _ in range(100):
+        mid = (lo + hi) / 2.0
+        if 1.0 - binom_cdf(k - 1, n, mid) < a:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2.0
+
+
+def cp_descriptive(values, level):
+    """Clopper-Pearson beside the bootstrap, descriptive only, for a metric that is 0 or 1 on every tree where it is
+    defined (recall, site, coverage). None when the values are not all 0/1 (for example seed-averaged)."""
+    xs = [x for x in values if x is not None]
+    if not xs or any(x not in (0, 1, True, False) for x in xs):
+        return None
+    k, n = int(sum(xs)), len(xs)
+    lo, hi = clopper_pearson(k, n, level)
+    return {"k": k, "n": n, "lo": rnd(lo), "hi": rnd(hi), "level": level, "descriptive": True}
 
 
 def frozen_hashes():
@@ -294,12 +360,32 @@ def stop_without_queries(rec):
 
 # ---------------------------------------------------------------- hypotheses, section 4
 
-def m1_stats(scores, arm, trees, name, level=LEVEL_M1, metric_keys=("recall", "site", "precision")):
+def m1_stats(scores, arm, trees, name, level=LEVEL_M1, metric_keys=("recall", "site", "precision"), undefined=None):
+    """Macro-averages over trees. undefined=None leaves an undefined value (no matched gap for site, a zero
+    denominator for precision) out of the mean; undefined=0.0 is the sensitivity reading that counts it as 0."""
     res = {}
     for k in metric_keys:
-        res[k] = bootstrap(trees, lambda ts, k=k: mean([m1_value(scores, arm, t, k) for t in ts]),
-                           "%s:%s:%s" % (name, arm, k), level)
+        def val(t, k=k):
+            v = m1_value(scores, arm, t, k)
+            return undefined if v is None else v
+        b = bootstrap(trees, lambda ts, val=val: mean([val(t) for t in ts]), "%s:%s:%s" % (name, arm, k), level)
+        b["n_defined"] = sum(1 for t in trees if m1_value(scores, arm, t, k) is not None)
+        if undefined is None:  # recall and site are Bernoulli per tree; precision is a ratio and gets none
+            b["clopper_pearson"] = None if k == "precision" else cp_descriptive(
+                [m1_value(scores, arm, t, k) for t in trees], level)
+        res[k] = b
     return res
+
+
+def m1_a_entry(scores, trees, name, supplied=True):
+    """H-M1-a on one tree set, with the sensitivity reading beside it (undefined site or precision counted as 0)."""
+    stats = m1_stats(scores, "A0", trees, name)
+    zero = m1_stats(scores, "A0", trees, name, metric_keys=("site", "precision"), undefined=0.0)
+    zero["recall"] = stats["recall"]
+    v, vz = h_m1_a_verdict(stats), h_m1_a_verdict(zero)
+    return {"stats": stats, "verdict": v if supplied else "INCONCLUSIVE (supply)",
+            "sensitivity_undefined_as_0": {"site": zero["site"], "precision": zero["precision"], "verdict": vz},
+            "convention": "depends on convention" if v != vz else "same under both conventions"}
 
 
 def h_m1_a_verdict(st):
@@ -324,15 +410,11 @@ def h_m1_a(scores):
     supply = {k: len(st[k]) >= SUPPLY_MIN for k in ("abstain", "relabel")}
     res = {"arm": "A0", "level": LEVEL_M1, "strata": {}, "supply": {k: len(v) for k, v in st.items()}}
     for k in ("abstain", "relabel"):
-        stats = m1_stats(scores, "A0", st[k], "H-M1-a:" + k)
-        res["strata"][k] = {"stats": stats, "verdict": h_m1_a_verdict(stats) if supply[k] else "INCONCLUSIVE (supply)"}
-    stats = m1_stats(scores, "A0", st["mixed"], "H-M1-a:mixed")
-    res["strata"]["mixed"] = {"stats": stats, "verdict": h_m1_a_verdict(stats), "decisive": False,
-                              "note": "mixed knockouts are reported separately and count only in the pooled result"}
-    pooled = sorted(scores["trees"])
-    stats = m1_stats(scores, "A0", pooled, "H-M1-a:pooled")
+        res["strata"][k] = m1_a_entry(scores, st[k], "H-M1-a:" + k, supply[k])
+    res["strata"]["mixed"] = dict(m1_a_entry(scores, st["mixed"], "H-M1-a:mixed"), decisive=False,
+                                  note="mixed knockouts are reported separately and count only in the pooled result")
     decisive = supply["abstain"] and supply["relabel"]
-    res["pooled"] = {"stats": stats, "verdict": h_m1_a_verdict(stats), "decisive": decisive}
+    res["pooled"] = dict(m1_a_entry(scores, sorted(scores["trees"]), "H-M1-a:pooled"), decisive=decisive)
     if not decisive:
         res["pooled"]["note"] = "descriptive only: a stratum has fewer than %d knockouts" % SUPPLY_MIN
     res["verdict"] = res["pooled"]["verdict"] if decisive else "descriptive only"
@@ -350,7 +432,9 @@ def h_m1_ref(scores):
     have = {a: a in refs and set(st["relabel"] + st["abstain"]) <= set(refs[a]) for a in ("R-none", "R-all")}
 
     def rec(arm, trees, name):
-        return bootstrap(trees, lambda ts: mean([seed_mean(refs[arm][t].get("recall")) for t in ts]), name, LEVEL_M1)
+        b = bootstrap(trees, lambda ts: mean([seed_mean(refs[arm][t].get("recall")) for t in ts]), name, LEVEL_M1)
+        b["clopper_pearson"] = cp_descriptive([seed_mean(refs[arm][t].get("recall")) for t in trees], LEVEL_M1)
+        return b
 
     # relabel stratum: the test of whether a reference is needed
     if len(st["relabel"]) < SUPPLY_MIN:
@@ -394,19 +478,28 @@ def diff_mean(scores, a, b, key):
     return lambda ts: mean([m1_value(scores, a, t, key) - m1_value(scores, b, t, key) for t in ts])
 
 
-def h_a2_1(scores, arms):
+def h_a2_1(scores, arms, revision):
     trees = sorted(scores["trees"])
     if not {"A0", "A2"} <= set(arms):
         return {"verdict": "not tested: arm missing", "arms": ["A2", "A0"]}
     rd = bootstrap(trees, diff_mean(scores, "A2", "A0", "recall"), "H-A2-1:recall", LEVEL_A2)
     dd = bootstrap(trees, diff_mean(scores, "A2", "A0", "D"), "H-A2-1:D", LEVEL_A2)
-    if rd["lo"] >= NI_MARGIN and dd["hi"] < 0:
-        v = "supported"
-    elif rd["hi"] < NI_MARGIN or dd["lo"] >= 0:
-        v = "falsified"
+    floor = mean([m1_value(scores, "A0", t, "D") for t in trees]) == 0  # D(A0) is 0 on every tree
+    rule = "rev 9" if revision >= R9 else "literal (rev %d)" % revision
+    if revision >= R9 and floor:
+        # [R9]: the mechanism check is "floor, not testable"; H-A2-1 is falsified only through its recall clause
+        mechanism = "floor, not testable"
+        v = "falsified" if rd["hi"] < NI_MARGIN else "inconclusive"
     else:
-        v = "inconclusive"
-    return {"arms": ["A2", "A0"], "level": LEVEL_A2, "recall_diff": rd, "D_diff": dd, "verdict": v}
+        mechanism = "tested"
+        if rd["lo"] >= NI_MARGIN and dd["hi"] < 0:
+            v = "supported"
+        elif rd["hi"] < NI_MARGIN or dd["lo"] >= 0:
+            v = "falsified"
+        else:
+            v = "inconclusive"
+    return {"arms": ["A2", "A0"], "level": LEVEL_A2, "recall_diff": rd, "D_diff": dd, "verdict": v,
+            "D_A0_floor": floor, "mechanism_check": mechanism, "rule": rule}
 
 
 def log2_ratio_median(facts, a, b):
@@ -512,7 +605,7 @@ def stop_table(facts):
 
 # ---------------------------------------------------------------- main
 
-def analyse(scores_p, ledger_p, runs_p, config_p):
+def analyse(scores_p, ledger_p, runs_p, config_p, revision=None):
     scores = load_scores(scores_p)
     ledger = load_ledger(ledger_p)
     cfg = load_json(config_p)
@@ -542,18 +635,25 @@ def analyse(scores_p, ledger_p, runs_p, config_p):
     for (t, s, g) in ledger:
         if (t, s) not in known:
             problems.append("ledger: pair (%s, %s, %s) is outside the configured runs" % (t, s, g))
-    h1 = h_a2_1(scores, arms)
+    revision = prereg_revision() if revision is None else revision
+    h1 = h_a2_1(scores, arms, revision)
     h2 = h_a2_2(scores, facts, arms, omitted)
     h4 = h_a2_4(scores, facts, arms, h1, h2)
     trees = sorted(scores["trees"])
     result = {
         "schema": "decisive-analysis/1", "set": "G-KO", "seed": SEED, "resamples": RESAMPLES,
+        "prereg_revision": revision,
+        "intervals": "two-sided percentile bootstrap over trees: 95 % uses the 2.5th and 97.5th percentiles, 97.5 % "
+                     "the 1.25th and 98.75th; 97.5 % applies to H-A2-1, H-A2-2 and H-A2-4. Clopper-Pearson intervals "
+                     "beside them are descriptive only.",
         "arms": arms, "omitted": omitted, "n_trees": len(trees),
         "hypotheses": {"H-M1-a": h_m1_a(scores), "H-M1-ref": h_m1_ref(scores), "H-A2-1": h1, "H-A2-2": h2,
                        "H-A2-3": {"verdict": "not tested on G-KO (registered for M3)"}, "H-A2-4": h4},
         "kill": kill(h1, h2, h4),
         "assumption": "U-D (declarations are truthful) is an assumption of every A2 result",
         "m2": {a: {"coverage": rnd(mean([int(facts[(t, a)]["accepted"]) for t in trees])),
+                   "coverage_clopper_pearson": cp_descriptive([int(facts[(t, a)]["accepted"]) for t in trees],
+                                                              LEVEL_A2),
                    "policy_changes": sum(records[(t, a)]["policy_changes"] for t in trees),
                    "diagnostic_spaces": sum(records[(t, a)]["diagnostic_spaces"] for t in trees),
                    "first_accept_rank_median": median([facts[(t, a)]["first_accept_rank"] for t in trees]),
@@ -575,19 +675,28 @@ def markdown(r):
              "%d trees, arms %s, %d bootstrap resamples, seed %d. Records %s." % (
                  r["n_trees"], ", ".join(r["arms"]), r["resamples"], r["seed"],
                  "clean" if r["records_ok"] else "with %d problems (see result JSON)" % len(r["problems"])), "",
+             "Prereg revision %s. %s" % (r["prereg_revision"], r["intervals"]), "",
              "| Hypothesis | Verdict | Interval(s) |", "| --- | --- | --- |"]
 
     def iv(b):
-        return "n/a" if b is None or b.get("lo") is None else "%.3f [%.3f, %.3f]" % (b["point"], b["lo"], b["hi"])
+        if b is None or b.get("lo") is None:
+            return "n/a"
+        t = "%.3f [%.3f, %.3f]" % (b["point"], b["lo"], b["hi"])
+        if "n_defined" in b:
+            t += " n=%d" % b["n_defined"]
+        cp = b.get("clopper_pearson")
+        return t + (" (CP [%.3f, %.3f], descriptive)" % (cp["lo"], cp["hi"]) if cp else "")
+
+    def m1a_row(label, s, suffix=""):
+        z = s["sensitivity_undefined_as_0"]
+        lines.append("| H-M1-a %s | %s%s | recall %s, site %s, precision %s; undefined as 0: %s, %s |" % (
+            label, s["verdict"], suffix, iv(s["stats"]["recall"]), iv(s["stats"]["site"]),
+            iv(s["stats"]["precision"]), z["verdict"], s["convention"]))
     a = h["H-M1-a"]
     for k in ("abstain", "relabel", "mixed"):
-        s = a["strata"][k]
-        lines.append("| H-M1-a %s (n=%d) | %s | recall %s, site %s, precision %s |" % (
-            k, a["supply"][k], s["verdict"], iv(s["stats"]["recall"]), iv(s["stats"]["site"]),
-            iv(s["stats"]["precision"])))
+        m1a_row("%s (n=%d)" % (k, a["supply"][k]), a["strata"][k])
     p = a["pooled"]
-    lines.append("| H-M1-a pooled | %s%s | recall %s |" % (p["verdict"], "" if p["decisive"] else " (descriptive)",
-                                                            iv(p["stats"]["recall"])))
+    m1a_row("pooled", p, "" if p["decisive"] else " (descriptive)")
     ref = h["H-M1-ref"]
     rl = ref.get("relabel", {})
     lines.append("| H-M1-ref relabel | %s | R-none %s, R-all %s |" % (rl.get("verdict"), iv(rl.get("R-none")),
@@ -596,8 +705,8 @@ def markdown(r):
     lines.append("| H-M1-ref abstain | %s | R-none %s, baseline %s |" % (ab.get("verdict"), iv(ab.get("R-none")),
                                                                          iv(ab.get("abstention_baseline"))))
     h1 = h["H-A2-1"]
-    lines.append("| H-A2-1 | %s | recall diff %s, D diff %s |" % (h1["verdict"], iv(h1.get("recall_diff")),
-                                                                  iv(h1.get("D_diff"))))
+    lines.append("| H-A2-1 | %s | recall diff %s, D diff %s; mechanism check %s (%s) |" % (
+        h1["verdict"], iv(h1.get("recall_diff")), iv(h1.get("D_diff")), h1.get("mechanism_check"), h1.get("rule")))
     h2 = h["H-A2-2"]
     lines.append("| H-A2-2 | %s | coverage diff %s, median log2 size %s |" % (
         h2["verdict"] + (" (%s)" % h2["reason"] if h2.get("reason") else ""), iv(h2.get("coverage_diff")),
@@ -630,9 +739,10 @@ def main(argv=None):
     ap.add_argument("--config", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--md", required=True)
+    ap.add_argument("--prereg", default=PREREG, help="the prereg whose revision decides the [R9] floor rule")
     a = ap.parse_args(argv)
     try:
-        r = analyse(a.scores, a.ledger, a.runs, a.config)
+        r = analyse(a.scores, a.ledger, a.runs, a.config, prereg_revision(guard_path(a.prereg)))
     except InputError as e:
         print(str(e), file=sys.stderr)
         return 2
