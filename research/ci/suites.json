@@ -5,8 +5,7 @@
     {"id": "decisive_analysis", "kind": "unittest", "cwd": "research/engineering/decisive_analysis", "start": "tests", "shard": "slow-a", "secs": 102},
     {"id": "relation_learner", "kind": "unittest", "cwd": "research/engineering/relation_learner", "start": "tests", "shard": "slow-a", "secs": 100},
 
-    {"id": "harness_v2", "kind": "selftest", "path": "research/engineering/arm_harness/harness_v2.py", "root": true, "shard": "slow-b", "secs": 47,
-     "known_issue": "test 3b (planted file) is timing-flaky on slow runners: the workspace is staged after preflight, so a file planted before staging is classed system_generated (PR #219 comment 7262872561). The Engineer fixes it via the contract falsifier: signal-based plant and refusal of unexpected files. Not skipped."},
+    {"id": "harness_v2", "kind": "selftest", "path": "research/engineering/arm_harness/harness_v2.py", "root": true, "shard": "slow-b", "secs": 47},
     {"id": "gko_supply_power", "kind": "selftest", "path": "research/theory/foundations/gko_supply_power.py", "shard": "slow-b", "secs": 42},
     {"id": "a2_m1", "kind": "unittest", "cwd": "research/engineering/a2_m1", "start": "tests", "shard": "slow-b", "secs": 31},
     {"id": "a2_m1_selftest", "kind": "selftest", "path": "research/engineering/a2_m1/a2.py", "shard": "slow-b", "secs": 33},
