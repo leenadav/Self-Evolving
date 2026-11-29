@@ -2,7 +2,8 @@
 # leenadav/protocol-detector @352b00c .github/workflows/ci.yml (read only): actions pinned to full commit SHAs, a
 # read-only token, no persisted credentials, bash with pipefail, one run per change. Jobs:
 #   static   pins and freezes (check_pins.py), the hidden-data guard, compile, ruff (correctness rules,
-#            research/ci/ruff.toml), the workflow policy, and the suite registry (every suite in research/ is run);
+#            research/ci/ruff.toml), the workflow policy, R&D isolation (MF10, check_rnd_isolation.py), and the
+#            suite registry (every suite in research/ is run);
 #   suites   every unittest suite and --self-test listed in research/ci/suites.json, in parallel shards;
 #   go       the clone rebuilt from the committed patches against its freezes, its Go tests, and gofmt, vet and
 #            build of the falsifier's Go tools (knockout classifier, G-KO kinds_v3);
@@ -78,6 +79,9 @@ jobs:
           echo "ruff: no findings ($(ruff --version))" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Workflow policy
         run: python -B research/ci/check_workflow_policy.py --summary "$GITHUB_STEP_SUMMARY"
+      - name: R&D isolation (MF10)
+        # On a pull request HEAD is the merge commit and HEAD^1 the base tip; on a push to main, the previous main.
+        run: python -B research/ci/check_rnd_isolation.py --summary "$GITHUB_STEP_SUMMARY"
       - name: Suite registry valid; unregistered suites listed (they still run)
         run: python -B research/ci/run_suites.py --check-registry --summary "$GITHUB_STEP_SUMMARY"
 

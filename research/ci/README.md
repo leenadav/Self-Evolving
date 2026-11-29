@@ -9,6 +9,7 @@ when every job is, so it is the one check to require on `main`.
 | `static` | No hidden, held-out or sealed data, raw capture (by name or magic bytes, also inside `.gz`), TLS key log, raw byte strings in data files, or file over 1 MiB | `check_no_hidden_data.py`, `data_guard.json` |
 | `static` | Every Python file compiles; ruff with correctness rules only (no style, no formatter: that would rewrite frozen files) | `ruff.toml` |
 | `static` | Workflow policy: actions pinned to full SHAs, read-only token, no persisted credentials, job timeouts, no secrets, no `pull_request_target`, no template injection in `run:` | `check_workflow_policy.py` |
+| `static` | R&D isolation (MF10): a change under `research/rnd/` touches no protected file; no `research/rnd/` file enters a decisive arm's `program_include`; the decisive arms' tree hashes match `decisive_tree_hashes.json` | `check_rnd_isolation.py` |
 | `static` | The registry is valid, the ci.yml matrix lists its shards, and unregistered suites are listed (they still run, with defaults) | `run_suites.py --check-registry`, `suites.json` |
 | `suites` | Every registered suite, in four parallel shards (`slow-a`, `slow-b`, `mid`, `fast`); a skipped test fails. The nightly run adds the `nightly` tier (the M3 generator's V1 to V10, about 7 minutes) | `run_suites.py`, `run_tests_strict.py` |
 | `go` | Applies the committed patches (C gate v2, L1 loop, variant F) to protocol-detector at `352b00c`, checks the 35 frozen files of the result, runs `go test -short` on `exp/l1`, `exp/fprim`, `exp/cnull`; gofmt, vet and build of the knockout classifier and G-KO `kinds_v3` | `clone_check.py` |
@@ -24,6 +25,7 @@ python3 -B research/ci/check_pins.py
 python3 -B research/ci/check_no_hidden_data.py
 ruff check --config research/ci/ruff.toml research
 python3 -B research/ci/check_workflow_policy.py
+python3 -B research/ci/check_rnd_isolation.py            # --base REV to compare with another base
 python3 -B research/ci/run_suites.py --check-registry
 python3 -B research/ci/run_suites.py --shard fast          # or slow-a, slow-b, mid; --only ID for one suite
 git -C ../protocol-detector worktree add /tmp/pd 352b00cce317ec513494ce4ce0e93fc25643ba63
@@ -48,3 +50,6 @@ Rules:
 Known item found by the first run: `research/engineering/variants/C_WINDOW_SWEEP_PREREG.sha256` pins the
 pre-registration as of `ddff95f`; `c85bc2c` changed one path reference in it without updating the sidecar.
 `FREEZE_MANIFEST.json` pins the current text, so the check proves both (`pins.json` `sidecar_superseded`).
+- A deliberate change to a decisive arm's code (A0, A1, A2 and its P/L variants) updates
+  `decisive_tree_hashes.json` (`pin_config.py --hashes`) in the same reviewed change; R&D work under
+  `research/rnd/` goes in its own pull request, apart from protected files.

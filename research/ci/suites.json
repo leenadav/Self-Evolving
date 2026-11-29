@@ -17,6 +17,7 @@
     {"id": "m3_generator", "kind": "unittest", "cwd": "research/engineering/m3_generator", "start": "tests", "shard": "mid", "secs": 16},
     {"id": "llm_gateway", "kind": "selftest", "path": "research/engineering/arm_harness/llm_gateway.py", "shard": "mid", "secs": 10},
     {"id": "m1_pipeline", "kind": "unittest", "cwd": "research/engineering/m1_pipeline", "start": "tests", "shard": "mid", "secs": 8},
+    {"id": "e1_runs", "kind": "unittest", "cwd": "research/engineering/e1_runs", "start": "tests", "root": true, "shard": "fast", "secs": 1},
     {"id": "lab_engine_adapter", "kind": "selftest", "path": "research/engineering/arm_harness/lab_engine_adapter.py", "root": true, "shard": "mid", "secs": 8},
     {"id": "arm_harness", "kind": "selftest", "path": "research/engineering/arm_harness/arm_harness.py", "root": true, "python": "/usr/bin/python3", "shard": "mid", "secs": 7},
     {"id": "m2_a1", "kind": "unittest", "cwd": "research/engineering/m2_a1", "start": "tests", "shard": "mid", "secs": 3},
