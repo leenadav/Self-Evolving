@@ -173,6 +173,19 @@ An edit to the constructor (plan M4) is admitted only if it improves the system 
 | 0.5 | 1.0 | 0.05 | 20 | 32 |
 | 0.5 | 1.0 | 3.0·10⁻⁴ | 52 | 75 |
 
+**Like-for-like comparison with a lower bound (math lane's M05, recomputed under this exact setup)** [N, `eprocess_sizing.py`, 400 repetitions per row]. The same clipped score (L = ln 4), bet λ = min(½, μ/σ²) from the clipped score's own mean μ and variance σ², null mean 0. "Both nulls" is the maximum of two independent crossing times (frozen and placebo comparisons with the same score law; perfectly correlated scores would give the one-null column). Bounds use KL = μ²/(2σ²) of the clipped score (a Gaussian small-shift approximation): a level-α test that has stopped by time n with probability ≥ b needs n ≥ d(b‖α)/KL, and any level-α sequential test needs E[τ] ≥ ln(1/α)/KL (Wald).
+
+| ratio | sd | α | clipped μ, σ | e-process mean / median / 80th / 90th (one null) | both nulls median / 90th | bound at power 0.5 / 0.8 / 0.9 | Wald bound on the mean |
+|---|---|---|---|---|---|---|---|
+| 0.7 | 1.0 | 0.05 | 0.214, 0.603 | 57 / 43 / 78 / 111 | 65 / 128 | 13 / 30 / 38 | 48 |
+| 0.7 | 1.0 | 3.0·10⁻⁴ | 0.214, 0.599 | 143 / 133 / 193 / 239 | 167 / 276 | 53 / 94 / 109 | 127 |
+| 0.7 | 1.5 | 0.05 | 0.164, 0.729 | 129 / 100 / 177 / 251 | 138 / 328 | 33 / 76 / 94 | 119 |
+| 0.7 | 1.5 | 3.0·10⁻⁴ | 0.165, 0.728 | 314 / 281 / 422 / 531 | 414 / 684 | 131 / 234 / 272 | 317 |
+| 0.5 | 1.0 | 0.05 | 0.401, 0.561 | 21 / 20 / 27 / 32 | 23 / 36 | 3 / 7 / 9 | 12 |
+| 0.5 | 1.0 | 3.0·10⁻⁴ | 0.402, 0.560 | 55 / 53 / 65 / 73 | 61 / 78 | 13 / 23 / 27 | 31 |
+
+Reading. (i) The math lane's 30 tasks (and 94 at the 10th edit) is the fixed-horizon bound at **power 0.8**, which my table did not report; the like-for-like quantity for my medians is the power-0.5 bound (13 and 53) and for the 80th percentile the power-0.8 bound (30 and 94). (ii) The sequential e-process is within about 1.2× of the Wald lower bound on its **mean** stopping time (57 against 48; 143 against 127; the 314 against 317 row is inside the approximation of KL by μ²/2σ²), so the betting rule leaves little to gain; the larger gap to the fixed-horizon bounds at power 0.8 and 0.9 is the price of anytime validity (the e-process must cross 1/α, not reach power b at a fixed n). (iii) Requiring both nulls adds 15 to 30% to the median and up to 30% to the 90th percentile.
+
 **What follows.** The generator must supply a few hundred fresh tasks per *tested edit* (not per run), and the dominant parameter is the sd of the paired log-ratio. That sd is measurable from the M3 curriculum before any edit is tested, and the sizing should be fixed from it. A shrinking effect is the reason to keep edits large: a 0.9 ratio at sd 1 needs about 10 times more tasks than 0.7.
 
 ## 8. Impossibility and limit results, domain-free
