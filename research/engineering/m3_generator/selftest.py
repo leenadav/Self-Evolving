@@ -14,6 +14,8 @@ SIZES = {"quick": dict(v1=3, v2=12, v2_inputs=20000, v3=24, v3_alt=100, v4=24, v
 
 
 def dev_tasks(n, cond="E1", part="D", offset=0, stage=1):
+    if part == "H":
+        C.allow_burned_public_h(True)  # development self-test on the public (burned) H set; never decisive
     out = []
     i = offset
     while len(out) < n:

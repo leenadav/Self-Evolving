@@ -39,7 +39,25 @@ The O arm (second implementation) is deferred, as agreed. The real tables, the H
 
 ## Discovery variant (option C, the synthetic G-KO twin)
 
-`discover.py` writes the same engine, seeds and docs as `generate.py`, with the visible symptom withdrawn (no `inputs/symptom.jsonl`, no `space.json`, a `TASK.md` that states no failure) and an unlabelled `inputs/traffic.jsonl` in which each input is a gap input with probability beta and otherwise an ordinary input of D. `--beta` and `--traffic-n` are required, with no defaults: their range is fixed in `PREREG_M1_SYNTH.md`. `--with-labels` (L) and `--with-spec` (S) are the optional reference switches. Part D only (the CLI refuses other parts); no decisive seed is issued here. `DIR.hidden/key.json` adds the realised gap count and indices. `generate.py` is unchanged, and its bundles are byte-identical (checked by the self-test against `write_bundle`).
+`discover.py` writes the same engine and seeds as `generate.py` with the symptom withdrawn and an unlabelled `inputs/traffic.jsonl` (each input is a gap input with probability beta, else an ordinary input of D). Built to PREREG_M1_SYNTH section 8:
 
-    python3 discover.py --condition E1 --stage 1 --index 3 --seed 5 --beta 0.02 --traffic-n 2000 --out DIR [--with-labels] [--with-spec]
-    python3 -B -m unittest tests/test_discovery.py      # 6 tests, about 12 s
+| Prereg item | Where |
+|---|---|
+| 1 symptom withdrawn | no `inputs/symptom.jsonl`, no `space.json`; `TASK.md` asks for ranked sites and traffic ids, not a repair |
+| 2 traffic, beta realised on it | `--beta` and `--traffic-n` required (no defaults); `beta_est` in the key is the mass realised on the traffic (`beta_est_repair_variant` is the old figure) |
+| 3 L | `--with-labels --n-labels N`: a seeded subsample of the traffic, joined by id; N is the harness's (64 in the prereg), required |
+| 4 S | `--with-spec`: `SPEC.md` lists every branch of the oracle engine in one uniform list, none marked. Under `--with-spec` only, `docs/constants.md` is also written (it lists every oracle site, so without S it would name the planted one by set difference) |
+| 5 strata, decoys | key: `stratum` (abstain, relabel, mixed, from the 200 companion gap inputs), `relabel`, `decoys_supported: false` (no declared-limit decoys exist in M3-D). **Relabel mode** (`--relabel-share`, default 0 = abstain-only as before): with that probability per task (seeded) the engine has a default class and every failed check, unknown type and handler fall-through answers it instead of None, so with the capability knocked out T answers a wrong identified label; default engines and bundle hashes are unchanged |
+| (g) | key: `beta_true`, `beta_est` (realised on the traffic), `M` (sites of the oracle's engine), `site_masses` (per site: traffic share of the kind that reaches it), `beta_prime_nongap`, `beta_prime = max(beta, beta_prime_nongap)` |
+| 6 scoring | `score_discovery.py`: `score(ranked_sites, cluster_ids, key)` gives cluster overlap (Jaccard, precision, recall) and site top-1, hit@k, precision against `gap_site_lines` and `gap_input_ids`; it reads the key, so it is sealed with it |
+| 7 V-tests | `discovery_selftest.py` (V1, V4, V5, V11, V12); V7 is the generator's own, unchanged (same draw). Results: `results/discovery_selftest_dev200.json` |
+
+Gap inputs of the traffic are drawn from D's own sampling process conditioned on reaching the gap (rejection), not by the constructive gap sampler. The key is drawn only among the keys feasible in every dispatch style (`--no-decorrelate` restores the public draw), so the key is independent of dispatch style.
+
+`docs/ENGINE.md` is regenerated without a kind that `engine.py` no longer mentions.
+
+**Held-out custody (`--family-salt`).** `m3_common.py` makes S and D from public constants, as before. The H set as those constants define it is **burned: public**: part H is refused without a salt, a development tool can opt in with `allow_burned_public_h()` (the self-tests do), and what it builds is marked `h_status: "burned: public"` and is never decisive. With a salt (the protocol falsifier's, never committed) H tasks take their words from 400 words generated from the salt, none of them a public word, and their family choice and seeds from the salt; S and D are identical under any salt, and the key records only the salt's sha256.
+
+    python3 discover.py --condition E1 --stage 1 --index 3 --seed 5 --beta 0.02 --traffic-n 2000 --out DIR [--with-labels --n-labels 64] [--with-spec] [--part H --family-salt SALT]
+    python3 -B -m unittest tests/test_discovery.py      # 11 tests, about 45 s
+    python3 discovery_selftest.py --n 200 --beta 0.02 --traffic-n 2000

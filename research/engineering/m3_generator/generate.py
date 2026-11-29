@@ -72,17 +72,47 @@ def draw_key_recipe(cond, stage, index, seed):
     return key, recipe, rng
 
 
-def draw(cond, stage, index, seed, part="D", tries_per_recipe=40, size_max=None):
+def unbound_keys():
+    """Construct keys that work in every dispatch style (keys 1, 2 and 6 are bound to styles by family_compatible)."""
+    return [k for k in SOURCE_KEYS + NEW_KEYS if all(family_compatible(f, k) for f in all_families())]
+
+
+def draw_key_recipe_decorrelated(cond, stage, index, seed):
+    """Like draw_key_recipe, but the key is drawn only among the keys that are feasible in every dispatch style, with the condition's key weights renormalised on them. The cells
+    that the family constraint makes infeasible (keys 1, 2, 6 outside their styles) are dropped, so the key is independent of the dispatch style (V5 of the discovery variant)."""
+    tables, kw = condition_tables(cond)
+    ok = set(unbound_keys())
+    kw2 = {k: w for k, w in kw.items() if k in ok}
+    rng = rng_for("draw-dec", cond, stage, index, seed)
+    key = rng.choices(list(kw2), list(kw2.values()))[0]
+    P = tables[key]
+    recs = list(P)
+    return key, rng.choices(recs, [P[r] for r in recs])[0], rng
+
+
+def draw(cond, stage, index, seed, part="D", tries_per_recipe=40, size_max=None, relabel_share=0.0, decorrelate_dispatch=False):
     """A task for the condition. If the drawn (key, recipe) is infeasible for a family and seed, only family and seed are redrawn, never the recipe,
     so the realised (key, recipe) distribution equals the table (V7)."""
-    key, recipe, rng = draw_key_recipe(cond, stage, index, seed)
+    key, recipe, rng = (draw_key_recipe_decorrelated if decorrelate_dispatch else draw_key_recipe)(cond, stage, index, seed)
+    if part == "H":
+        import m3_common
+        m3_common.require_h_allowed()
+        if m3_common._SALT is not None:  # the H family choice and task seeds come from the salt; key and recipe stay the public draw
+            rng = rng_for("draw-H", m3_common._SALT, cond, stage, index, seed)
+    # relabel mode (discovery variant): with probability relabel_share the engine has a default class, so the knocked-out capability is answered with a wrong identified label
+    # instead of None. The flag comes from its own seeded stream; share 0 leaves every engine, and every default bundle hash, as before.
+    relabel = relabel_share > 0.0 and rng_for("relabel-flag", cond, stage, index, seed).random() < relabel_share
     fams = [f for f in all_families() if family_part(f) == part and family_compatible(f, key) and (size_max is None or f[3] <= size_max)]
     for attempt in range(tries_per_recipe):
         fam = fams[rng.randrange(len(fams))]
         tseed = rng.randrange(1 << 40)
         try:
-            task = Task(fam, tseed, key, recipe)
+            task = Task(fam, tseed, key, recipe, relabel)
             task.draw_info = {"condition": cond, "stage": stage, "index": index, "seed": seed, "part": part, "attempt": attempt}
+            if part == "H":
+                import m3_common
+                task.draw_info["h_status"] = m3_common.h_status()
+                task.draw_info["family_salt_sha256"] = m3_common.family_salt_digest()
             return task
         except T.Infeasible:
             continue
@@ -190,7 +220,11 @@ def main():
     ap.add_argument("--index", type=int, default=0); ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--part", default="D", choices=["S", "H", "D"]); ap.add_argument("--out", required=True)
     ap.add_argument("--with-labels", action="store_true"); ap.add_argument("--with-spec", action="store_true")
+    ap.add_argument("--family-salt", default=None, help="the falsifier's sealed salt (required for part H; never commit one)")
     a = ap.parse_args()
+    if a.family_salt:
+        import m3_common
+        m3_common.set_family_salt(a.family_salt)
     task = draw(a.condition, a.stage, a.index, a.seed, a.part)
     print(json.dumps(write_bundle(task, a.out, a.with_labels, a.with_spec), sort_keys=True))
 
