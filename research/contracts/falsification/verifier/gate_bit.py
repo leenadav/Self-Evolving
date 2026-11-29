@@ -16,7 +16,7 @@ def main(a):
         fcntl.flock(lk, fcntl.LOCK_EX)
         L = json.load(open(ledger)) if os.path.exists(ledger) else {'sets': {}, 'closed': {}}
         s = L['sets'].setdefault(set_id, {'queries': 0})
-        key = set_id + '/' + gap
+        key = set_id + '/' + gap + '/' + system
         if L['closed'].get(key): return 'CLOSED'
         if s['queries'] >= CAP: return 'CAP'
         s['queries'] += 1

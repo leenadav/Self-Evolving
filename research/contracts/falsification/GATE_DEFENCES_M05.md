@@ -5,7 +5,7 @@ ESTIMATED, empirical; no contract check applied. Custody: convention only. Revie
 | Defence | State | How |
 |---|---|---|
 | (a) exactly one bit | Enforced for M2 by the operator wrapper | `verifier/gate_bit.py` prints one word (ACCEPT, REJECT, ERROR, CLOSED, CAP); reasons, counts and ratios go only to the private ledger. A fixed pad (`PAD_SECONDS`) hides run time. v5 and mode K themselves still print counts for my own use; they are not exposed to the protocol falsifier or any system. |
-| (b) stop at the first accept per gap | Enforced | the ledger closes (set, gap) at the first ACCEPT; later queries return CLOSED and are not charged |
+| (b) stop at the first accept per (gap, system) | Enforced | the ledger closes (set, gap, system) at the first ACCEPT, so one system accepting does not close the gap for another; later queries return CLOSED and are not charged |
 | (c) cap per hidden set well below k | Enforced | at most 100 queries per set (hidden set holds at least 5,300 units), charged before the run so a crash counts; a set is never reused after the cap; prereg §5.3 allocates a set to at most 5 submitters |
 | (d) disjointness companion vs constructor data, seeds fixed first | NOT YET IMPLEMENTED | to do when the mode-K companion is built: sha256 of every companion unit payload against the interface inputs, the spec corpus and any active-query trace, 0 overlaps required, recorded; the seed is created after the freeze and its hash committed before the run |
 
