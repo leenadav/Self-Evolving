@@ -21,6 +21,15 @@ if [ "$MODE" != "--preflight-only" ]; then
   GOT=$(sha256sum "$P0_REPORT" | cut -d' ' -f1)
   [ "$GOT" = "$P0_REPORT_SHA256" ] || { echo "REFUSED: P0 report hash $GOT != P0_REPORT_SHA256 $P0_REPORT_SHA256"; exit 3; }
 fi
+# The environment fingerprint stands in for an OCI digest (disclosed). With FINGERPRINT_CMD set (a command printing
+# the fingerprint's sha256), the launcher re-checks it against the config before any run.
+if [ -n "${FINGERPRINT_CMD:-}" ]; then
+  WANT=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["container_image_sha256"])' "$CONFIG")
+  GOTF=$(sh -c "$FINGERPRINT_CMD" | tr -d '[:space:]')
+  [ "$GOTF" = "$WANT" ] || { echo "REFUSED: environment fingerprint $GOTF != config $WANT"; exit 3; }
+elif [ "$MODE" != "--preflight-only" ]; then
+  echo "NOTE: FINGERPRINT_CMD not set; the environment fingerprint is recorded but not re-checked"
+fi
 mkdir -p "$ROOT"; chmod 700 "$ROOT"
 N=$(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["seeds"]))' "$CONFIG")
 ARMS=$(python3 -I -c 'import json,sys; print(" ".join(a["name"] for a in json.load(open(sys.argv[1]))["arms"]))' "$CONFIG")

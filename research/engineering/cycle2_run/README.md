@@ -73,3 +73,19 @@ Without a P0 hash the launcher refuses. With the committed config it refuses and
 `python3 -B make_bundles.py --self-test` checks that a changed file is refused.
 
 **Placebo arms.** Cycle 2 runs a single placebo, P0, on the falsifier's #119 review. All five placebos are empty, and they are byte-identical in proposal order, so P1 to P4 would only repeat P0. The prereg's median over five placebos applies from cycle 3, when K is non-empty. The P1 to P4 bundles stay in `bundles/` for the record. With 10 seeds, the run is 3 arms × 10 = 30 harness runs, each at most 2 h.
+
+## Operator inputs filled (D-080, PR #120)
+
+| Item | Value |
+|---|---|
+| Gate | `falsifier_gate.py` `70028862…`, run as `env FGATE_HOME=… FGATE_GOBIN=… python3 -I -B falsifier_gate.py check CANDIDATE` |
+| TASK.md | `909b8c36…`. Its `proposer-space` block equals `space.json` `1e6bee80…`, which I checked. |
+| D0 binary | `fa75138c…` |
+| S_learn manifest | `0d66188a…` |
+| P0 report | `a2f26027…`, recorded under `p0_report` and passed to the launcher as `P0_REPORT` and `P0_REPORT_SHA256` |
+| Seeds | 12 seeds, the falsifier's list |
+| Image slot | `61332de8…`. **This is a disclosed substitute.** It is the operator's environment fingerprint, because no OCI digest is readable. With `FINGERPRINT_CMD` set, the launcher re-checks it before any run. Until the fingerprint's recipe is written down, the fingerprint is only recorded. |
+
+**Gate hash.** The harness does not hash the gate. `check_cmd_sha256` records the gate's hash for the operator, who checks it before launch.
+
+**Preflight dry run (config-only change).** I took `falsifier_gate.py`, TASK.md and the P0 report from #120, and each matched its config hash. The D0 binary and the S_learn manifest are the operator's data files and are not committed, so they were stand-ins. Result: **PREFLIGHT OK on 36 of 36** (arms 0, K and P0 × 12 seeds). No arm process ran.
