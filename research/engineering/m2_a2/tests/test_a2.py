@@ -134,8 +134,10 @@ class T(unittest.TestCase):
         g = json.loads(json.dumps(GRAPH))
         g["nodes"].append({"id": "D1", "type": "Declaration", "source": "code", "site": "toy.py:6", "family": None,
                            "text": "declared", "flag": None})
-        g["nodes"].append({"id": "R1", "type": "Relation", "tier": "correlated", "fields": ["F0"], "predicates": [],
-                           "state": "absent"})
+        g["nodes"].append({"id": "R1", "type": "Relation", "tier": "correlated", "fields": [], "predicates": [],
+                           "state": "absent", "function": "<module>", "site": "toy.py:1"})
+        g["nodes"].append({"id": "R2", "type": "Relation", "tier": "correlated", "fields": [], "predicates": [],
+                           "state": "absent", "function": "elsewhere", "site": "other.py:1"})  # not near: not listed
         build(tmp, g, decl_sites=["toy.py:4"])
         run(tmp)
         gdir = tmp + "/m2/spaces/g01"
