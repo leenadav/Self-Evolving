@@ -112,7 +112,15 @@ The generator in `engineering/m3_generator/` today builds repair tasks (a sympto
 7. **V-tests for the variant**, all must pass on 200 development tasks before any seed: V1 determinism, V4 no-leak of the key through traffic, labels, spec and tests (a trace scan), V5 (a surface classifier cannot predict the gap site from dispatch alone above chance + 5 pp), V7a/V7b, and a new **V11: no-reference floor**: an LLM-free arm with traffic only and no analysis of the engine's source reaches at most chance recall on the relabel stratum (if the generator leaks the gap through traffic alone, S-ref is void).
 8. **The salted split (section 10.1):** a `--family-salt` input.
 
-None of this is built; the dates are the Engineer's. No seed is issued until items 1 to 8 are done and verified on development data.
+**Preconditions of the generator freeze** (from the contract falsifier's review of the Engineer's discovery build in #207; **no seed is issued until all five are merged and verified on development data**):
+
+- (a) **The `docs/constants.md` target leak.** The discovery bundle's `docs/constants.md` lists all 30 kinds while the engine handles 29, so R-none can read the gap straight off the set difference. Fix: no `constants.md` (or any table of the engine's constants) outside the R-spec reference arm, plus a **V4 bundle-scan regression test** that fails if any bundle file outside R-spec lets the gap be read off a set difference between a document and the engine.
+- (b) **Labels are subsampled from the traffic**, never drawn separately, and **n_L is fixed by the harness** (not by the system or the bundle author), as items 3 and the S-th grid require.
+- (c) **`TASK.md` wording is aligned with ranked-site recall** (the output is a ranked list of sites scored at recall at 10, with no gate and no submissions), not with the repair variant's wording.
+- (d) **A V5/V11 surface-separability test of gap inputs against ordinary ones**: no surface classifier (length, byte histogram, field shape, dispatch tag) separates the traffic messages of the gap kind from ordinary messages above chance + 5 pp on development tasks.
+- (e) **`--family-salt`** (section 10.1).
+
+None of this is built beyond what #207 has; the dates are the Engineer's. No seed is issued until items 1 to 8 and preconditions (a) to (e) are done and verified on development data.
 
 ## 9. What this study cannot claim [G]
 
@@ -153,3 +161,5 @@ None of this is built; the dates are the Engineer's. No seed is issued until ite
 ## 12. Changes from revision 1 (6dc4eb7)
 
 Optional stopping removed: the decisive set is the whole hashed 128-list, no regeneration or replacement, N_max stated (M1). S-c: NOT TESTED without decoys; falsified only by an upper bound < 0.15; the point-estimate rule dropped (M2). S-a, S-ref, S-th name their system and reference arm; n_half defined on the pooled curve; S-c's statistic and bound stated; mixed is in the pooled N; strata natural; pilot parameters enumerated and N frozen; "regardless of the pilot's A2 − A0" added (M3). Adapter audit and freeze (M4). Held-out family definitions sealed by a falsifier-held salt; the current public H set burned (M5). No query interface; the C-versus-G-KO rule; the placebo conclusion descriptive only; no multiplicity claim; the shared-author statement in section 9.
+
+Revision 2 also records, in section 8, the generator-freeze preconditions (a) to (e) from the review of #207.
