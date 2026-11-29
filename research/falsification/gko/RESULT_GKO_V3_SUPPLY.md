@@ -1,6 +1,6 @@
 # G-KO v3: walk result (counts only)
 
-Status: **INCONCLUSIVE (supply, visit cap)**. The walk ran to its pre-registered caps; no test, quota, threshold or cap was changed after seeing counts, and the caps are final. WALK_CONFIG sha256 dff62d2e8dc63871cb8bcebdf1a99b8b00a29bf8a76f0f9f87256d4ea50b11d7; code at main 06b576e; seed sha256("GKO-v2" + A0 pipeline 4d17b18b... + salt) (salt hash 719ae5f2...); walk start 18:32:18Z, end 21:2xZ (three chunks, the first two stopped at the 6,600 s timeout and resumed from the cache). Visit log sha256 (ordered list of site-key hashes with outcome pass, fail, hang or rejected): 88adfafb6315dc029655a559846cffa6b64bbf3263cb3e287f4c64d86fd27e97.
+Status: **INCONCLUSIVE (supply, visit cap)**. The walk ran to its pre-registered caps; no test, quota, threshold or cap was changed after seeing counts, and the caps are final. WALK_CONFIG sha256 dff62d2e8dc63871cb8bcebdf1a99b8b00a29bf8a76f0f9f87256d4ea50b11d7; code at main 06b576e; seed sha256("GKO-v2" + A0 pipeline 4d17b18b... + salt) (salt hash 719ae5f2...); walk start 18:32:18Z, end about 20:28Z (three chunks, the first two stopped at the 6,600 s timeout and resumed from the cache). Visit log sha256 (ordered list of site-key hashes with outcome pass, fail, hang or rejected): 88adfafb6315dc029655a559846cffa6b64bbf3263cb3e287f4c64d86fd27e97.
 
 ## Visits and passes per kind (424 sites tested; 424 = 274 phase 1 + 150 phase 2)
 | kind | tested | passing | hang |
