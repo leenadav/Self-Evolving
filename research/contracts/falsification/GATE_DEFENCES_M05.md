@@ -23,3 +23,7 @@ output, resource failure, even a verifier exception) is REJECT, so the answer be
 The approved, hashed scripts (`verify_k_binary.py`, `mode_k_compare.py`) are unchanged, so no new amendment is needed: the rule lives in the unhashed operator wrapper.
 Control on the disposable TFTP knockout: restore ACCEPT; unchanged tree REJECT; crash only on hidden cases REJECT (it passes the public pre-check); garbage output on the public
 cases ERROR; garbage output only on the hidden cases REJECT.
+
+## Custody of the operator wrapper
+`GATE_OPERATOR_V1.sha256` lists the hashes of `verifier/gate_bit.py`, this file, and the two approved scripts. It is a PROPOSAL for Lee's single approval before the first decisive M2 run.
+It is revision 1 and is incomplete: defence (d), the disjointness check, is not yet written. Adding it is a new revision with a new sidecar and a new approval; nothing here is in force until approved.
