@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ADAPTER_DIR = os.path.join(os.path.dirname(HERE), "arm_harness")
 sys.path.insert(0, ADAPTER_DIR)
 
+ALL_TREES = ["tree_%02d" % i for i in range(1, 13)]  # forbidden by name in each run except the run's own tree (the full names, never the generic prefix, which matches Go source files)
 RELEASE_UNREADABLE = ["/mnt/project-files", "/mnt/project-files/gko_v3_release_e1"]  # the harness proves the arm cannot read these (plus the other trees' work dirs, --other-work)
 M1 = {"A0": ("m1_pipeline/m1.py", []), "A2": ("a2_m1/a2.py", [])}
 REFS = {"R-none": ("tests_docs",), "R-label": ("labels", "tests_docs"), "R-spec": ("spec", "tests_docs"), "R-2nd": ("second_implementation", "tests_docs"), "R-all": ("labels", "spec", "second_implementation", "tests_docs")}
@@ -138,7 +139,7 @@ def run_config(a):
            "arms": [{"name": a.system, "system_id": a.system, "program_dir": a.program_dir, "program_include": inc, "program_sha256": a.program_sha256, "argv": argv}],
            "budget": json.loads(a.budget), "tools": ["python3"], "system_ro": ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/ld.so.cache", "/usr/local"],
            "arm_path": "/usr/local/bin:/usr/bin:/bin", "arm_uid": 65534, "arm_gid": 65534,
-           "forbid": {"names": ["baseline_prompts", "k1_posthoc", "held_out", "sealed", "companion", "gko_v3_release", "release_e1", "tree_"], "sha256": [], "markers": []},
+           "forbid": {"names": ["baseline_prompts", "k1_posthoc", "held_out", "sealed", "companion", "gko_v3_release", "release_e1"] + [t for t in ALL_TREES if t != os.path.basename(work)], "sha256": [], "markers": []},
            "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
     print(json.dumps(cfg, indent=1, sort_keys=True))
 

@@ -26,7 +26,7 @@ def one(a, cfg, tree, system, seed, ref):
     doc = json.loads(r.stdout)
     doc["arms"][0]["program_include"] = s["program_include"]
     json.dump(doc, open(cpath, "w"), indent=1, sort_keys=True)
-    hroot = os.path.join(work, "harness")  # inside the tree's own 0700 work dir
+    hroot = os.path.join(work, a.harness_dir)  # inside the tree's own 0700 work dir
     os.makedirs(hroot, mode=0o700, exist_ok=True)
     t0 = time.time()
     cmd = "mount -t tmpfs tmpfs /mnt && exec python3 -I -B %s run --config %s --arm %s --harness-root %s" % (a.harness, cpath, system, hroot)
@@ -49,6 +49,7 @@ def main():
     ap.add_argument("--seeds-file", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--parallel", type=int, default=3)
+    ap.add_argument("--harness-dir", default="harness", help="a fresh dir name per attempt: a refused attempt stays on record and must not look like a restart")
     ap.add_argument("--reference-arm", default="R-none")
     ap.add_argument("--only", action="append", help="tree:system:seed_index")
     a = ap.parse_args()
