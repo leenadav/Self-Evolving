@@ -24,18 +24,48 @@
  "m2": "not run",
  "purpose": "E1 non-decisive M1-only arm runs on the received G-KO v3 trees",
  "reference_arms": {
-  "R-all": [
-   "labels",
-   "spec",
-   "second_implementation",
-   "tests_docs"
-  ],
-  "R-all_status": "waits for the frozen reference files (integration engineer); R-none runs first",
-  "R-none": [
-   "tests_docs"
-  ]
+  "R-2nd": {
+   "files_sha256": null,
+   "references": [
+    "second_implementation",
+    "tests_docs"
+   ],
+   "status": "PENDING (same)"
+  },
+  "R-all": {
+   "files_sha256": null,
+   "references": [
+    "labels",
+    "spec",
+    "second_implementation",
+    "tests_docs"
+   ],
+   "status": "PENDING (same)"
+  },
+  "R-label": {
+   "files_sha256": null,
+   "references": [
+    "labels",
+    "tests_docs"
+   ],
+   "status": "PENDING: pin by hash when the files land under /mnt/project-files/engineering/interface_refs/ and the CF has read them"
+  },
+  "R-none": {
+   "references": [
+    "tests_docs"
+   ],
+   "status": "FROZEN: tests_docs is inside each tree; launches first"
+  },
+  "R-spec": {
+   "files_sha256": null,
+   "references": [
+    "spec",
+    "tests_docs"
+   ],
+   "status": "PENDING (same)"
+  }
  },
- "runs": "4 configs (A0/A2 x R-none/R-all) x 10 trees x 3 seeds = 120",
+ "runs": "R-none first: 2 systems (A0, A2) x 10 trees x 3 seeds = 60 runs. Each reference arm that is pinned later adds 60 runs (a new pin goes in a new version of this file, hash re-frozen by the PI).",
  "schema": "e1-run-config/1",
  "seeds": {
   "commit_format": "sha256('e1-seed|<index>|<seed>|<salt>'), seed and salt revealed to the PI at launch",

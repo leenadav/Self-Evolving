@@ -20,7 +20,7 @@ sys.path.insert(0, ADAPTER_DIR)
 
 RELEASE_UNREADABLE = ["/mnt/project-files", "/mnt/project-files/gko_v3_release_e1"]  # the harness proves the arm cannot read these (plus the other trees' work dirs, --other-work)
 M1 = {"A0": ("m1_pipeline/m1.py", []), "A2": ("a2_m1/a2.py", [])}
-REFS = {"R-none": ("tests_docs",), "R-all": ("labels", "spec", "second_implementation", "tests_docs")}
+REFS = {"R-none": ("tests_docs",), "R-label": ("labels", "tests_docs"), "R-spec": ("spec", "tests_docs"), "R-2nd": ("second_implementation", "tests_docs"), "R-all": ("labels", "spec", "second_implementation", "tests_docs")}
 
 
 class Refuse(Exception):
