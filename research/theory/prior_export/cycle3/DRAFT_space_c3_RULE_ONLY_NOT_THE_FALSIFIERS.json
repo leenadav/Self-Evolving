@@ -1,0 +1,102 @@
+{
+ "initial_weights": {},
+ "max_checks": 5000,
+ "schema": "proposer-space/1",
+ "submit": false,
+ "templates": [
+  {
+   "id": "H1",
+   "slots": {
+    "attrs": [
+     {
+      "tags": [
+       "kind=list"
+      ],
+      "v": "walk-all"
+     },
+     {
+      "tags": [
+       "kind=no-data"
+      ],
+      "v": "no-attrs"
+     },
+     {
+      "tags": [
+       "kind=fixed-length"
+      ],
+      "v": "fixed-attr"
+     }
+    ],
+    "closure": [
+     {
+      "tags": [
+       "field=length"
+      ],
+      "v": "exact"
+     },
+     {
+      "tags": [
+       "field=length"
+      ],
+      "v": "mod4"
+     },
+     {
+      "tags": [],
+      "v": "none"
+     }
+    ],
+    "types": [
+     {
+      "tags": [
+       "site=early",
+       "reason=Malformed",
+       "field=enum"
+      ],
+      "v": "0001"
+     },
+     {
+      "tags": [
+       "site=early",
+       "reason=Malformed",
+       "field=enum"
+      ],
+      "v": "0001,0101"
+     },
+     {
+      "tags": [
+       "site=early",
+       "reason=Malformed",
+       "field=enum"
+      ],
+      "v": "0001,0101,0111"
+     },
+     {
+      "tags": [
+       "site=early",
+       "reason=Malformed",
+       "field=enum"
+      ],
+      "v": "0101"
+     },
+     {
+      "tags": [
+       "site=early",
+       "reason=Malformed",
+       "field=enum"
+      ],
+      "v": "0111"
+     },
+     {
+      "tags": [
+       "site=early",
+       "reason=Malformed",
+       "field=enum"
+      ],
+      "v": "0001,0111"
+     }
+    ]
+   },
+   "text": "hdr-clause types={types} closure={closure} attrs={attrs}"
+  }
+ ]
+}
