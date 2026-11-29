@@ -49,7 +49,61 @@ def run(arm):
     return tmp, m1.run(a)
 
 
+TOY_JSON = '''import sys, json
+d = open(sys.argv[1], "rb").read()
+b = d[0] if d else 0
+names = {0x10: ("alpha", 1), 0x11: ("beta", 2), 0x13: ("gamma", 4), 0x14: ("delta", 5)}
+if b in names:
+    print(json.dumps({"service": {"name": names[b][0], "rev": names[b][1]}, "flags": 0}))
+else:
+    print(json.dumps({"service": {"name": "none", "rev": 0}, "flags": 0}))
+'''
+
+
+def build_aligned(tmp):
+    """Labels are free text in another format than the JSON projection (every label unique, so no value-to-value map exists)."""
+    os.makedirs(tmp + "/src"); os.makedirs(tmp + "/in")
+    open(tmp + "/src/toy.py", "w").write(TOY_JSON)
+    rows, labels = [], []
+    nm = {0x10: ("alpha", 1), 0x11: ("beta", 2), 0x12: ("beta2", 3), 0x13: ("gamma", 4), 0x14: ("delta", 5)}
+    for b in (0x10, 0x11, 0x12, 0x13, 0x14) + tuple(range(0x30, 0x40)):
+        for k in range(10):
+            iid = "i%02x_%d" % (b, k)
+            open("%s/in/%s.bin" % (tmp, iid), "wb").write(bytes([b]) + bytes((b * 7 + k * 13 + j) % 251 for j in range(12)))
+            rows.append({"input_id": iid, "path": "in/%s.bin" % iid})
+            lab = "%s version %d / client build %d.%d" % (nm[b][0], nm[b][1], b, k) if b in nm else "none unlisted / client build %d.%d" % (b, k)
+            labels.append({"input_id": iid, "label": lab})
+    open(tmp + "/inputs.jsonl", "w").write("\n".join(json.dumps(r) for r in rows))
+    open(tmp + "/labels.jsonl", "w").write("\n".join(json.dumps(r) for r in labels))
+    json.dump({"target_source": "src", "executor": [sys.executable, tmp + "/src/toy.py", "{input}"], "projection": "a JSON object",
+               "inputs": "inputs.jsonl", "references": {"labels": "labels.jsonl"}, "budget": {"wall_seconds": 120, "reference_queries": 0}}, open(tmp + "/interface.json", "w"))
+    return tmp + "/interface.json"
+
+
 class T(unittest.TestCase):
+    def test_alignment_finds_relabel_when_formats_differ(self):
+        tmp = tempfile.mkdtemp(); ip = build_aligned(tmp)
+        a = Args(); a.interface, a.out, a.run_id, a.system_id, a.arm, a.seed, a.llm = ip, tmp + "/out", "t", "m1-det", "R-label", 0, "off"
+        rep = m1.run(a)
+        ids = set()
+        for g in rep["gaps"]:
+            self.assertEqual(g["evidence"][0]["kind"], "reference_disagreement")
+            ids |= set(g["input_cluster"]["input_ids"])
+        self.assertEqual(ids, {"i12_%d" % k for k in range(10)})   # the planted relabel (the label names a service the target projects as none), nothing else
+        shutil.rmtree(tmp)
+
+    def test_alignment_quiet_when_nothing_is_planted(self):
+        tmp = tempfile.mkdtemp(); ip = build_aligned(tmp)
+        lab = [json.loads(l) for l in open(tmp + "/labels.jsonl")]
+        for r in lab:
+            if r["input_id"].startswith("i12_"):
+                r["label"] = "none unlisted / client build 18.0"
+        open(tmp + "/labels.jsonl", "w").write("\n".join(json.dumps(r) for r in lab))
+        a = Args(); a.interface, a.out, a.run_id, a.system_id, a.arm, a.seed, a.llm = ip, tmp + "/out", "t", "m1-det", "R-label", 0, "off"
+        rep = m1.run(a)
+        self.assertEqual([g for g in rep["gaps"] if g["evidence"][0]["kind"] == "reference_disagreement"], [])
+        shutil.rmtree(tmp)
+
     def test_label_arm_finds_the_missing_branch(self):
         tmp, rep = run("R-label")
         g = rep["gaps"][0]
