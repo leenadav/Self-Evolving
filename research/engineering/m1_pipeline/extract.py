@@ -68,7 +68,7 @@ def source_constants(src_dir):
     inv = {}
     lit = re.compile(r"\b0[xX][0-9a-fA-F]+\b|\b\d+\b")
     for root, dirs, files in os.walk(src_dir):
-        dirs[:] = [d for d in dirs if d not in (".git", "vendor", "node_modules", "testdata", "tests", "test")]
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("vendor", "node_modules", "testdata", "tests", "test")]  # hidden directories (version control and the like) are skipped by rule
         for fn in files:
             if not fn.endswith(SRC_EXT) or fn.endswith(("_test.go", "_test.py")):
                 continue

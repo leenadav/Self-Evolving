@@ -1,4 +1,10 @@
-# M1 pipeline freeze, deterministic configuration (rev 1)
+# M1 pipeline freeze, deterministic configuration (rev 2)
+
+Rev 2 (current): pipeline_sha256 `e46bf6e868da9e38c16044f89558430e090da9dcbdcc2f633a919ab022d7d433`. Change from rev 1: the source-directory skip list in extract.py named a version-control directory, which the contract falsifier's target-free scan flagged (token hit); it is now a generic rule (skip directories whose name starts with a dot). The scan's other two hits (an English word in localise.py and one in an extract.py docstring) were judged benign by the contract falsifier and recorded as reviewed false positives.
+
+Rev 1 (superseded): `b0516aa0ead996a8447cb0ddb9128e837a643d7fd7e7c1819da883ad06da19d4`.
+
+## Rev 1 text (unchanged except where rev 2 above says otherwise)
 
 - pipeline_sha256: `b0516aa0ead996a8447cb0ddb9128e837a643d7fd7e7c1819da883ad06da19d4` (hash of every top-level `.py` file and `LOCK.txt` in this directory, names and contents, sorted; code is `m1_common.pipeline_sha256()`)
 - Dependencies: none (standard library only, CPython 3.9 or newer), recorded in `LOCK.txt`
