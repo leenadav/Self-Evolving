@@ -17,8 +17,9 @@ Residuals: the pad hides timing only if it exceeds the slowest honest run; ERROR
 fresh batches, task-count floor of about 30 per tested edit) is for the M4 review.
 
 ## ERROR rule (math lane M03 Thm 5, prereg rev 5)
-ERROR may come only from checks that never touch hidden data and run before any hidden evaluation: the candidate's public pre-check
-(`verify_k_binary.py ... PUBLIC_CASES`, exit 3) and infrastructure failures of the fixed R or T binaries (exit 2, independent of the candidate). A crash, timeout,
-unparsable or incomplete output or resource failure of the candidate on the hidden cases is REJECT. CLOSED and CAP are functions of the ledger count only.
-Control on the disposable TFTP knockout (gate_bit.py with a public cases file): restore ACCEPT; unchanged tree REJECT; crash only on hidden cases REJECT (it passes the public
-pre-check); endless loop on hidden cases REJECT; garbage output on the public cases ERROR; garbage output only on the hidden cases REJECT.
+ERROR may come only from checks that never touch hidden data and run before any hidden evaluation: `gate_bit.py` first runs R, T and the candidate on a PUBLIC cases file
+and answers ERROR if any of them fails or the candidate's output does not parse. After that, whatever happens on the hidden evaluation (crash, timeout, unparsable or incomplete
+output, resource failure, even a verifier exception) is REJECT, so the answer before the first accept is one bit. CLOSED and CAP are functions of the ledger count only.
+The approved, hashed scripts (`verify_k_binary.py`, `mode_k_compare.py`) are unchanged, so no new amendment is needed: the rule lives in the unhashed operator wrapper.
+Control on the disposable TFTP knockout: restore ACCEPT; unchanged tree REJECT; crash only on hidden cases REJECT (it passes the public pre-check); garbage output on the public
+cases ERROR; garbage output only on the hidden cases REJECT.
