@@ -134,6 +134,12 @@ def pin(template, repo, values, omit=()):
         problems.append("system ids must be distinct: %s" % sids)
     if not [p for p in problems if p.startswith("placeholder left")]:
         problems += fill_checks(cfg, checks)
+        decisive = cfg.get("decisive", True)
+        extra = values.get("PIN_FORBID_NAMES_EXTRA")
+        if decisive and not (isinstance(extra, list) and [x for x in extra if str(x).strip()]):
+            problems.append("decisive config: PIN_FORBID_NAMES_EXTRA (the key holder's custody names) is empty")
+        if decisive and values.get("_scan_host", True) is not True:
+            problems.append("decisive config: _scan_host may not be turned off")
         if values.get("_scan_host", True):
             problems += name_false_positives(cfg)
     return cfg, problems
