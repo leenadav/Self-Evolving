@@ -21,6 +21,10 @@ from its companion sets, with seeds committed by hash only. M1 rules are unchang
 **Revision 5** (2026-11-29, before any M2 run): the gate's ERROR answer comes only from checks that never touch
 hidden data, and a hidden-input crash is a REJECT, so the one-bit bound of M03 Thm 5 holds. Tagged [R5].
 
+**Revision 6** (2026-11-29, before any M2 run on a compiled target): it adds the optional `rebuild` entry to
+`interface/1` and the `{artifact}` executor placeholder, so that an M2 system can measure a candidate's gain and harm
+on a compiled engine. Tagged [R6].
+
 **Status: frozen by the sha256 sidecar `PREREG_M1_M2_OUTPUT_AND_SCOPE.sha256` once merged.** Changes after the
 merge are new revisions with a new hash and a deviations entry, never silent edits. Nothing here touches a
 verifier, an anchor, a criterion or hidden data. **No M2 run may start before the verifier mode of section 5.1 has
@@ -86,6 +90,8 @@ The harness writes this JSON object. No builder ever writes one for a specific t
   present only if the arm allows it.
 - `active_query`: an optional broker socket, present only if the arm allows it.
 - `budget`: tokens, wall seconds, CPU seconds, reference queries, active queries and `executor_timeout_seconds`.
+- `rebuild` [R6]: optional, present only for a compiled target. An object `{argv, artifact, timeout_seconds}`
+  that turns a source tree into the executable the `executor` runs. See the rebuild convention below.
 
 Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns the adapter that writes it.
 
@@ -97,6 +103,23 @@ Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns th
   - Each call is killed at the per-call wall limit in `budget` (`executor_timeout_seconds`). A kill is reported as
     a timeout, not as a projection.
   - One input per call. There is no batch mode.
+  - For a compiled target, `executor` contains exactly one element equal to `{artifact}` [R6]. The harness replaces
+    it with the path of the artifact built from the tree under test: the received tree for the system's own
+    observations, and a candidate's tree for its local checks.
+- **Rebuild convention** [R6].
+  - `rebuild.argv` contains exactly one element equal to `{tree}` and one equal to `{out}`. The harness or the
+    system's sandbox replaces them with the absolute path of a writable copy of the tree and the path where the
+    artifact must be written (`{out}/` + `rebuild.artifact`).
+  - The command is the language's standard offline build (for Go: `go build -trimpath` with `GOFLAGS=-mod=vendor`,
+    `GOPROXY=off`, `GOTOOLCHAIN=local`, network off). It is written by the adapter per language, never per target,
+    and it is identical across systems, arms and seeds. It is part of the interface manifest and its hash.
+  - stdin is `/dev/null`. A non-zero exit, a missing artifact or a run past `rebuild.timeout_seconds` is a build
+    failure. Locally, a candidate that fails to build has failed. At the gate, a build failure is the hidden-free
+    ERROR of section 5.3, raised before any hidden evaluation.
+  - Rebuild time and CPU count toward the run's budget, and the harness logs each rebuild.
+  - The system may not change the rebuild command, the toolchain or the vendored dependencies. A candidate diff
+    that touches the build configuration (`go.mod`, `go.sum`, `vendor/`, build tags or build scripts) is rejected
+    without spending a query, as in section 5.2.
 - **Reference file formats.** All JSON Lines files are UTF-8, with one object per line and no other keys.
   - `labels`: `{"input_id": "<opaque id>", "label": "<string>"}`. At most one line per input. An input with no
     line is unlabelled.
@@ -247,6 +270,7 @@ The gate applies a diff only inside the target tree. It rejects, without spendin
 
 - touches a path outside the target tree;
 - touches test files, vendored code or the verifier;
+- touches the build configuration (`go.mod`, `go.sum`, build tags or build scripts) [R6];
 - uses symlinks or `..`.
 
 ### 5.3 Scoring
