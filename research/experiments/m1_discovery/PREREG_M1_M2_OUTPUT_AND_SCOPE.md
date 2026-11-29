@@ -22,7 +22,7 @@ from its companion sets, with seeds committed by hash only. M1 rules are unchang
 hidden data, and a hidden-input crash is a REJECT, so the one-bit bound of M03 Thm 5 holds. Tagged [R5].
 
 **Revision 6** (2026-11-29, before any M2 run on a compiled target): it adds the optional `rebuild` entry to
-`interface/1` and the `{artifact}` executor placeholder, so that an M2 system can measure a candidate's gain and harm
+`interface/1`, with a harness-built received artifact named in the executor, so that an M2 system can measure a candidate's gain and harm
 on a compiled engine. Tagged [R6].
 
 **Status: frozen by the sha256 sidecar `PREREG_M1_M2_OUTPUT_AND_SCOPE.sha256` once merged.** Changes after the
@@ -90,8 +90,9 @@ The harness writes this JSON object. No builder ever writes one for a specific t
   present only if the arm allows it.
 - `active_query`: an optional broker socket, present only if the arm allows it.
 - `budget`: tokens, wall seconds, CPU seconds, reference queries, active queries and `executor_timeout_seconds`.
-- `rebuild` [R6]: optional, present only for a compiled target. An object `{argv, artifact, timeout_seconds}`
-  that turns a source tree into the executable the `executor` runs. See the rebuild convention below.
+- `rebuild` [R6]: optional, present only for a compiled target. An object
+  `{argv, artifact, received_artifact, timeout_seconds}` that turns a source tree into the executable the
+  `executor` runs. See the rebuild convention below.
 
 Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns the adapter that writes it.
 
@@ -103,9 +104,11 @@ Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns th
   - Each call is killed at the per-call wall limit in `budget` (`executor_timeout_seconds`). A kill is reported as
     a timeout, not as a projection.
   - One input per call. There is no batch mode.
-  - For a compiled target, `executor` contains exactly one element equal to `{artifact}` [R6]. The harness replaces
-    it with the path of the artifact built from the tree under test: the received tree for the system's own
-    observations, and a candidate's tree for its local checks.
+  - For a compiled target [R6], the harness builds the received tree once, before the run, with the rebuild command,
+    and writes the result read-only at the absolute path `rebuild.received_artifact`. `executor` contains exactly
+    one element equal to that path, so the executor runs as written with only `{input}` substituted, and the M1
+    pipeline needs no change. For a candidate's local checks, a system builds the candidate tree with the rebuild
+    command and replaces that one element with its own artifact's path.
 - **Rebuild convention** [R6].
   - `rebuild.argv` contains exactly one element equal to `{tree}` and one equal to `{out}`. The harness or the
     system's sandbox replaces them with the absolute path of a writable copy of the tree and the path where the
