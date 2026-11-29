@@ -1,6 +1,6 @@
 # M11. What the measured K-prior transfer (#229) and the learned site prior (#234) actually show
 
-Mathematical research lane (Opus), 2026-11-29, at the PI's request. Public development data only: the committed rows of #229 (`research/rnd/knowledge_store/kprior/results/rows*.json`), its store, the public generator tables, and the committed results of #234. No sealed table, salt, key or `*.hidden` directory was read. Zero LLM spend. Labels as in `README.md`. Scripts in the lane's scratchpad (`m11/abl.py`, `oracle.py`, `inf.py`, `evalsize.py`).
+Mathematical research lane (Opus), 2026-11-29, at the PI's request. Public development data only: the committed rows of #229 (`research/rnd/knowledge_store/kprior/results/rows*.json`), its store, the public generator tables, and the committed results of #234. No sealed table, salt, key or `*.hidden` directory was read. Zero LLM spend. Labels as in `README.md`. Scripts: `scripts/m11/oracle.py` (the ceilings), `abl.py` (the layer ablation and interleave) and `inf.py` (the infinite-data stores).
 
 ## 0. Answer first
 
