@@ -15,7 +15,7 @@ ROOT = os.path.dirname(HERE)
 import hashlib
 import json
 
-FROZEN = {  # pipeline_sha256 each arm's M1 report and M2 spaces must carry (PI, contract falsifier's point 7)
+FROZEN = {  # run.pipeline_sha256 each arm's M1 report and M2 spaces must carry (PI, contract falsifier's point 7)
     "A0": ("4d17b18bdc530ab831d34cb318c301962c8fe8c2f5b75a62b12059681ff4585d",
            "62abaf5f0103e1f6735df526b2be9caf030fc87d2195bc77b32f199b306a2ddc"),
     "A2": ("703c685b426303e82d9cfde849c276cfe00d760ebdcb8789f8cd40832e06a8c1",
@@ -59,7 +59,7 @@ def check_record(arm, out):
            "m1_expected": m1_want, "m2_expected": m2_want, "m1": None, "m2": []}
     problems = []
     try:
-        rec["m1"] = json.load(open(os.path.join(out, "m1", "report.json"))).get("pipeline_sha256")
+        rec["m1"] = (json.load(open(os.path.join(out, "m1", "report.json"))).get("run") or {}).get("pipeline_sha256")
     except (OSError, ValueError):
         pass
     if rec["m1"] != m1_want:
@@ -68,7 +68,7 @@ def check_record(arm, out):
     for fn in sorted(os.listdir(sp)) if os.path.isdir(sp) else []:
         if fn.endswith(".json"):
             try:
-                h = json.load(open(os.path.join(sp, fn))).get("pipeline_sha256")
+                h = (json.load(open(os.path.join(sp, fn))).get("run") or {}).get("pipeline_sha256")
             except (OSError, ValueError):
                 h = None
             rec["m2"].append([fn, h])
