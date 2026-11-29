@@ -158,12 +158,48 @@ SERVER_SWITCHES = {"--no-webui", "--jinja"}
 SERVER_ENV_ALLOWED = set()
 
 
+# Shared libraries may come only from the server's build directory or the system loader paths.
+SYSTEM_LIB_DIRS = ("/lib/", "/lib64/", "/usr/lib/", "/usr/lib64/", "/usr/local/lib/")
+
+
+def libs_digest(libs):
+    """One sha256 over the sorted [path, sha256] pairs: the value pinned as server_libs_sha256."""
+    return hashlib.sha256(json.dumps(sorted(libs), separators=(",", ":")).encode()).hexdigest()
+
+
+def server_libs(pid, exe):
+    """Every file-backed shared object mapped by the server, with its sha256, and the paths outside the allowed
+    directories. Hashing goes through /proc/PID/map_files when readable, so a library replaced on disk after load
+    is hashed as mapped."""
+    build = os.path.dirname(os.path.realpath(exe)) + "/"
+    seen = {}
+    with open("/proc/%d/maps" % pid) as f:
+        for line in f:
+            parts = line.split(None, 5)
+            if len(parts) < 6:
+                continue
+            path = parts[5].strip()
+            base = os.path.basename(path.replace(" (deleted)", ""))
+            if not path.startswith("/") or not (".so" in base) or path in seen:
+                continue
+            mf = "/proc/%d/map_files/%s" % (pid, parts[0])
+            try:
+                seen[path] = _sha_path(mf)
+            except OSError:
+                seen[path] = _sha_path(path) if os.path.exists(path) else None
+    libs = sorted([p, h] for p, h in seen.items())
+    bad = [p for p, h in libs if h is None or p.endswith("(deleted)")
+           or not (os.path.realpath(p).startswith(build) or os.path.realpath(p).startswith(SYSTEM_LIB_DIRS))]
+    return libs, bad
+
+
 def server_env(pid):
     """(recorded LLAMA_*/GGML_* variables, disallowed LLAMA_ARG_* names) from /proc/PID/environ."""
     with open("/proc/%d/environ" % pid, "rb") as f:
         pairs = [x.decode("utf-8", "replace").split("=", 1) for x in f.read().split(b"\0") if b"=" in x]
-    rec = {k: v for k, v in pairs if k.startswith(("LLAMA_", "GGML_"))}
-    return rec, sorted(k for k in rec if k.startswith("LLAMA_ARG_") and k not in SERVER_ENV_ALLOWED)
+    rec = {k: v for k, v in pairs if k.startswith(("LLAMA_", "GGML_", "LD_"))}
+    return rec, sorted(k for k in rec if (k.startswith("LLAMA_ARG_") and k not in SERVER_ENV_ALLOWED)
+                       or k in ("LD_PRELOAD", "LD_AUDIT"))
 
 
 def server_argv_problems(argv):
@@ -229,6 +265,8 @@ def server_identity(pid, model_file):
             for b in iter(lambda: f.read(1 << 22), b""):
                 h.update(b)
         r["exe_sha256"] = h.hexdigest()
+        r["libs"], r["libs_disallowed"] = server_libs(pid, r["exe"])
+        r["libs_sha256"] = libs_digest(r["libs"])
         mf = os.path.realpath(model_file)
         st = os.stat(mf)
         r["model_file_realpath"], r["model_file_inode"] = mf, [st.st_dev, st.st_ino]
@@ -249,7 +287,7 @@ def server_identity(pid, model_file):
     return r
 
 
-def identity_problems(name, snaps, call_ids, exe_sha256=None, model_sha256=None):
+def identity_problems(name, snaps, call_ids, exe_sha256=None, model_sha256=None, libs_sha256=None):
     """Reasons a decisive run with this local provider is invalid: an unreadable or mismatched server identity,
     or a server whose pid, start time or executable changed between the start, any call and the end."""
     out = []
@@ -266,6 +304,11 @@ def identity_problems(name, snaps, call_ids, exe_sha256=None, model_sha256=None)
             out.append("local provider %s: server environment sets %s" % (name, " ".join(s["env_disallowed"])))
         if s.get("env") != s0.get("env"):
             out.append("local provider %s: server environment changed between start and %s" % (name, s.get("at")))
+        if s.get("libs_disallowed"):
+            out.append("local provider %s: shared library outside the build and system dirs: %s"
+                       % (name, " ".join(s["libs_disallowed"])))
+        if libs_sha256 and s.get("libs_sha256") != libs_sha256:
+            out.append("local provider %s: server shared libraries are not the pinned set at %s" % (name, s.get("at")))
         if exe_sha256 and s.get("exe_sha256") != exe_sha256:
             out.append("local provider %s: server executable is not the pinned build at %s" % (name, s.get("at")))
         if model_sha256 and "model_file_sha256_now" in s and s["model_file_sha256_now"] != model_sha256:
@@ -678,10 +721,11 @@ class Gateway:
         out = []
         for name in sorted(self.server_snaps):
             q = self.providers[name]
-            if not q.get("server_exe_sha256"):
-                out.append("local provider %s: no pinned server_exe_sha256" % name)
+            for k in ("server_exe_sha256", "server_libs_sha256"):
+                if not q.get(k):
+                    out.append("local provider %s: no pinned %s" % (name, k))
             out += identity_problems(name, self.server_snaps[name], self.server_calls.get(name, []),
-                                     q.get("server_exe_sha256"), q.get("model_file_sha256"))
+                                     q.get("server_exe_sha256"), q.get("model_file_sha256"), q.get("server_libs_sha256"))
         return out
 
     def close(self):
@@ -938,6 +982,7 @@ def _identity_self_test(d):
     """A fake local server that maps its -m file: clean identity; a file swapped on disk, a restarted server and
     a wrong -m path each make the run invalid."""
     import subprocess
+    import tempfile
     model = os.path.join(d, "model.gguf")
     with open(model, "wb") as f:
         f.write(b"GGUF" + b"\0" * 8188)
@@ -951,6 +996,7 @@ def _identity_self_test(d):
     subprocess.run(["cc", "-O0", "-o", fake, src], check=True)
     pidf = os.path.join(d, "srv.pid")
     exe_pin = [_sha_path(fake)]
+    libs_pin = [None]  # set from the first clean snapshot below
 
     def start(path, extra=(), env=None):
         pr = subprocess.Popen([fake, "-m", path, "--host", "127.0.0.1", "--jinja"] + list(extra), stdout=subprocess.PIPE,
@@ -962,11 +1008,17 @@ def _identity_self_test(d):
 
     def gwy(tag):
         cfg = {"providers": {"loc": {"kind": "openai", "local": True, "base": "http://127.0.0.1:9", "pid_file": pidf,
-                                     "model_file": model, "models": {"x": {}}, "server_exe_sha256": exe_pin[0]}}}
+                                     "model_file": model, "models": {"x": {}}, "server_exe_sha256": exe_pin[0],
+                                     "server_libs_sha256": libs_pin[0]}}}
         return Gateway(os.path.join(d, tag + ".sock"), cfg, {}, os.path.join(d, tag))
 
     pr = start(model)
     g = gwy("id-ok")
+    g.close()
+    libs_pin[0] = g.server_snaps["loc"][0]["libs_sha256"]
+    assert any(p.endswith("libc.so.6") for p, _ in g.server_snaps["loc"][0]["libs"])
+    assert g.local_server_problems() == ["local provider loc: no pinned server_libs_sha256"], g.local_server_problems()
+    g = gwy("id-ok2")
     g.close()
     assert g.local_server_problems() == [], g.local_server_problems()
     snap = g.server_snaps["loc"][0]
@@ -1030,6 +1082,23 @@ def _identity_self_test(d):
     g.close()
     assert any("environment sets LLAMA_ARG_LORA" in x for x in g.local_server_problems()), g.local_server_problems()
     assert g.server_snaps["loc"][0]["env"]["GGML_SCHED_DEBUG"] == "0"
+    pr.kill(); pr.wait()
+    # LD_PRELOAD of a library copied outside the allowed directories; a different library set
+    libc = [p for p, _ in g.server_snaps["loc"][0]["libs"] if p.endswith("libc.so.6")][0]
+    pre = os.path.join(tempfile.mkdtemp(prefix="gw-pre-"), "libpre.so")  # outside the fake's build dir d
+    with open(libc, "rb") as a, open(pre, "wb") as b:
+        b.write(a.read())
+    pr = start(model, env={"LD_PRELOAD": pre})
+    g = gwy("id-preload")
+    g.close()
+    probs = g.local_server_problems()
+    assert any("environment sets LD_PRELOAD" in x for x in probs) and any("outside the build" in x for x in probs), probs
+    pr.kill(); pr.wait()
+    libs_pin[0] = "0" * 64
+    pr = start(model)
+    g = gwy("id-libs")
+    g.close()
+    assert any("not the pinned set" in x for x in g.local_server_problems()), g.local_server_problems()
     pr.kill(); pr.wait()
     # no pid file at all
     os.unlink(pidf)
@@ -1179,5 +1248,12 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:] == ["--self-test"]:
         sys.exit(self_test())
+    if len(sys.argv) == 4 and sys.argv[1] == "--server-identity":  # PID_FILE MODEL_FILE: the values to pin
+        with open(sys.argv[2]) as f:
+            ident = server_identity(int(f.read().strip()), sys.argv[3])
+        print(json.dumps({k: ident.get(k) for k in ("exe", "exe_sha256", "libs", "libs_sha256", "libs_disallowed",
+                                                    "argv_disallowed", "env", "env_disallowed", "model_arg_matches",
+                                                    "model_inode_mapped", "error")}, indent=1, sort_keys=True))
+        sys.exit(0)
     print(__doc__)
     sys.exit(2)
