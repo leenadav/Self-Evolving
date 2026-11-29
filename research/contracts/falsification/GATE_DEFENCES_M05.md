@@ -15,3 +15,10 @@ in 809 queries (ideal 384); with a cap of 100 it recovers 9 of 64, with a cap of
 
 Residuals: the pad hides timing only if it exceeds the slowest honest run; ERROR is a fourth outcome and costs a query; a gate-operator mistake that prints a reason leaks bits (the wrapper makes this structural, not a promise). M4 (meta-gate in separate custody, edits frozen before the batch is drawn,
 fresh batches, task-count floor of about 30 per tested edit) is for the M4 review.
+
+## ERROR rule (math lane M03 Thm 5, prereg rev 5)
+ERROR may come only from checks that never touch hidden data and run before any hidden evaluation: the candidate's public pre-check
+(`verify_k_binary.py ... PUBLIC_CASES`, exit 3) and infrastructure failures of the fixed R or T binaries (exit 2, independent of the candidate). A crash, timeout,
+unparsable or incomplete output or resource failure of the candidate on the hidden cases is REJECT. CLOSED and CAP are functions of the ledger count only.
+Control on the disposable TFTP knockout (gate_bit.py with a public cases file): restore ACCEPT; unchanged tree REJECT; crash only on hidden cases REJECT (it passes the public
+pre-check); endless loop on hidden cases REJECT; garbage output on the public cases ERROR; garbage output only on the hidden cases REJECT.
