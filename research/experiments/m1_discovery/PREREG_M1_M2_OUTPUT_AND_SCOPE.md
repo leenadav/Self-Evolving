@@ -8,6 +8,11 @@ queries allowed, a second implementation may be installed, cycle-2 comparison st
 **Revision 2** (2026-11-29): it applies the contract falsifier's loophole read of revision 1, items 1 to 16. Each
 change is tagged [CF-n].
 
+**Revision 3** (2026-11-29, before any G-KO draw): it splits H-M1-ref by knockout effect type and stratifies the
+G-KO draw, following the math lane's M02 Corollary 1 (PR #140). Authorized traffic is itself a reference for
+abstention gaps, so the pooled hypothesis could be falsified by the knockout mix alone. It also counts an LLM's
+pretraining as a reference (theorist, PR #118, Prop 4). Changes are tagged [R3].
+
 **Status: frozen by the sha256 sidecar `PREREG_M1_M2_OUTPUT_AND_SCOPE.sha256` once merged.** Changes after the
 merge are new revisions with a new hash and a deviations entry, never silent edits. Nothing here touches a
 verifier, an anchor, a criterion or hidden data. **No M2 run may start before the verifier mode of section 5.1 has
@@ -107,6 +112,12 @@ Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns th
 **Targets and keys.**
 
 - G-KO has exactly one knockout per target tree [CF-8].
+- **Strata** [R3]. When drawing, the protocol falsifier records each knockout's effect type in the hidden key
+  metadata. **Abstain** means that on the key cluster, the knocked-out tree returns an abstention (unknown,
+  malformed or a budget stop) where D0 returned an identification. **Relabel** means it returns a different
+  identification. A knockout that mixes both is typed by its majority, with the share recorded. The draw takes at
+  least 15 knockouts per stratum. If D0 cannot supply 15 relabel knockouts that pass the trace detector, that
+  stratum is reported INCONCLUSIVE (supply) and is not padded.
 - The key cluster of a G-KO tree is the set of interface inputs whose projection differs between the unmodified
   D0 and that tree. For G-HIST it is the set that differs between the newer and the older commit. For G-REAL it is
   the audit's labelled set.
@@ -155,8 +166,17 @@ Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns th
 
 - **H-M1-a:** supported at recall at 10 ≥ 0.6, site accuracy ≥ 0.5 and precision ≥ 0.5 on G-KO; falsified below
   recall 0.3.
-- **H-M1-ref:** supported when R-none recovers at most 1 in 5 while the reference arms recover at least 3 in 5,
-  both read on the intervals.
+- **H-M1-ref**, registered per stratum [R3] (it replaces the pooled form of revision 2):
+  - *Relabel stratum (the test of whether a reference is needed):* supported when R-none's recall at 10 has a 95 %
+    upper bound at or below 0.2, and the best reference arm's recall at 10 has a lower bound at or above 0.6.
+    Falsified when R-none's lower bound is above 0.2.
+  - *Abstain stratum (a check of M02 Corollary 1, not a test of the need for a reference):* predicted that R-none's
+    recall at 10 has a lower bound at or above 0.6. The trivial abstention-count baseline is reported beside it,
+    as the reference-free estimator.
+  - H-M1-a is reported per stratum and pooled. The pooled result is decisive only if both strata reach 15.
+- **R-pretrain** [R3]. A configuration with the LLM on carries the model's pretraining as an extra reference. Its
+  results are therefore reported as "arm + R-pretrain" and are never compared with R-none as if they had no
+  reference.
 
 **Run validity** [CF-7].
 
@@ -200,7 +220,6 @@ The gate applies a diff only inside the target tree. It rejects, without spendin
   falsifier submits each space's candidates in the space's own order. The contract falsifier confirms that 20 fits
   v5's per-query error spending, and returns only the accept bit.
 - **Companions** [CF-15, revised after the contract falsifier's rev-2 read]: hidden companion sets are allocated on demand, each serving at most 5 submitters (system x gap pairs), retired after 100 queries and never reused. This keeps v5's per-query spending (delta 5e-4, at most 100 queries per set) valid with the 20-submission cap. No gate outcome reaches a builder or a system beyond the accept bit inside its own run.
-  outcome ever reaches a builder or a system beyond the accept bit inside its own run.
 - **Size and rank**: `space.size`, and the rank of the first accepted candidate in `space.ordering`.
 - **Bits by source**: measured by ablation runs, with one source removed at a time. The system's own
   `bits_by_source` is never used for this. It is reported beside the measurement.
