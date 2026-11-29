@@ -105,6 +105,11 @@ class T(unittest.TestCase):
         self.assertEqual(r2["gaps"][0]["sites"][0]["file"], "toy.py")
         shutil.rmtree(t1); shutil.rmtree(t2)
 
+    def test_frozen_hash(self):
+        import m1_common
+        text = open(os.path.join(os.path.dirname(HERE), "FROZEN_DETERMINISTIC.md")).read()
+        self.assertIn(m1_common.pipeline_sha256(), text)
+
     def test_llm_on_refuses(self):
         from localise import llm_name
         with self.assertRaises(NotImplementedError):
