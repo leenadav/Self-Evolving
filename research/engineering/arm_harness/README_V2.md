@@ -86,5 +86,17 @@ python3 -I -B lab_engine_adapter.py --self-test   # needs go on PATH for the tar
 - The provenance class of a mounted root is the operator's declaration (interface, platform, or neither), so the audit is only as good as the engine descriptor and `system_ro` / `tools_ro`.
 - Interface roots and staged files are hashed at start and at end. A file swapped and restored before the end is not detected (accepted residual, contract falsifier review of #139).
 - A decisive run whose config has an `llm` section is refused until the gateway audit (G1 to G4) is closed and merged; LLM-on runs then need a new audit.
+
+## Gateway fixes from the contract falsifier's audit (G1 to G4)
+
+| Item | Fix in `llm_gateway.py` |
+|---|---|
+| G1, unmetered streams | When the arm hangs up mid-stream, the gateway stops writing to it but keeps reading upstream to the end, so the provider's final usage is still metered. The record says `upstream drained for usage`. |
+| G2, concurrent overshoot | Admission reserves each call's worst case: every request byte counted as a token, plus the output bound, priced. A call that would take used plus reserved past a cap is refused (429). The output bound is `max_tokens`: required for Anthropic-style requests, injected when absent for OpenAI-style ones, and capped at the provider's `max_output_tokens` (default 8192). Concurrency is capped at `max_concurrent` (default 2). |
+| G3, network and knowledge bypass | Only allowlisted request fields are forwarded; anything else (`mcp_servers`, `container`, `betas`, ...) is refused. Only client-side custom tools (Anthropic) or `function` tools (OpenAI) are accepted, so server-side web search, code execution or file tools are refused. `n` must be 1. `anthropic-version` is pinned. `anthropic-beta` is sent only from a fixed per-provider `betas` list, never from the arm. The body is re-serialised from the checked object, and its hash is logged as `forwarded_sha256`. |
+| G4, dated ids | Every hosted model in a price table must be a dated snapshot id. With `frozen_models` set, it must also be on that list. Aliases are rejected at config load. A local provider must name its `model_file`; the file's sha256 is checked against `model_file_sha256` when declared and recorded on every call and in `model_ids`. |
+| Smaller | Requests over 4 MiB get 413, and a malformed Content-Length gets 400. |
+
+The decisive-run guard in `harness_v2.py` stays until the falsifier has audited this head.
 - strace sees file opens and execs, not reads through file descriptors the arm inherited (the jail passes none but stdio).
 - The relay accepts any loopback connection inside the arm's own network namespace, which holds only the arm.
