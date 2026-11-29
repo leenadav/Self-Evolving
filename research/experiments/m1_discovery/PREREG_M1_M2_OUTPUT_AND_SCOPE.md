@@ -34,6 +34,12 @@ names the metamorphic copies of section 6 rename (section 6.1), as the protocol 
 the byte-identical projection check of section 6 reads a projection whose reason and family text was renamed. No
 criterion, threshold or key changes. Tagged [R8].
 
+**Revision 9** (2026-11-29, before any G-KO draw is used and before any score exists): it removes a conflict between
+the H-A2-1 falsification rule and the power note of section 8.4. When D is 0 for A0 on every tree, the D difference
+is a floor, so its interval is [0,0], and the literal rule would read that as falsified. The D-falsification clause
+now fires only when mean D(A0) > 0 on the released scores. H-A2-2 and every other rule are unchanged. Raised by the
+integration engineer (#209), worded by the contract falsifier. It takes effect only once Lee approves it. Tagged [R9].
+
 **Status: frozen by the sha256 sidecar `PREREG_M1_M2_OUTPUT_AND_SCOPE.sha256` once merged.** Changes after the
 merge are new revisions with a new hash and a deviations entry, never silent edits. Nothing here touches a
 verifier, an anchor, a criterion or hidden data. **No M2 run may start before the verifier mode of section 5.1 has
@@ -507,6 +513,10 @@ Intervals are paired bootstraps over trees (10,000 resamples), at 97.5 %, Bonfer
   declared clusters cost real gaps? Supported when the lower bound of recall-at-10(A2) − recall-at-10(A0) is at
   least −0.05 (primary) and the upper bound of mean(D_A2 − D_A0) is below 0 (mechanism check). Falsified when the
   upper bound of the recall difference is below −0.05, or the lower bound of mean(D_A2 − D_A0) is at least 0.
+  [R9] The D-falsification clause applies only when mean D(A0) > 0 on the released scores. When D(A0) is 0 on every
+  tree, the mechanism check is reported as "floor, not testable": H-A2-1 can then be neither supported nor falsified
+  through D, and it is falsified only through its recall clause. Otherwise it is inconclusive. H-A2-2 stays literal:
+  equal sizes on every tree are a measured absence of reduction, not a floor, so that falsification stands.
 - **H-A2-2** (M2). Supported when the lower bound of coverage(A2) − coverage(A1) is at least −0.05 and the upper bound
   of the median of log2(size_A2 / size_A1), over gaps both arms covered, is below 0. Falsified when the lower bound of
   that median is at least 0.
