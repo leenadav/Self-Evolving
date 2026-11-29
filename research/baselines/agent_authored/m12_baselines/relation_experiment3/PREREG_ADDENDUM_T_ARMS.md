@@ -29,3 +29,9 @@ As REL-3 (`PREREG_RELATION_EXPERIMENT3.md`, section 4), applied to T's L4 traili
 - The vocabulary covers only trailing-byte relations built from sums, xors, even or odd positions, length and one constant; a T dependency outside it (CRC, a checksum in the middle of a message, 16-bit words) will not be found, as K9 showed. The key holder should report how many L4 tasks are trailing-byte tasks.
 - The runner takes one task's valid traffic at a time; lineage labels must be real lineages, else the held-out check is weak.
 - The counted comparison is only as good as the key holder's gate charges; I accept their numbers.
+
+## 6. Amendment: source of `lineage` (key holder's condition, before any run)
+`lineage` in VIEWS.jsonl must come from a field visible in T's public bundle (the traffic the arms may see), never
+from the key, the sealed metadata or the labels. If no such public field exists, the runner is fixed first and the
+run waits. arms.json stays in custody; only coverage counts are released. Fewer than 20 tasks is descriptive only.
+Where the REL-2 post hoc table is quoted later, it keeps the label "NOT registered".
