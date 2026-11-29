@@ -98,7 +98,7 @@ Twelve generic site shapes (constructs of the engine code). Keys 1 to 8 are the 
 | 11 | prefix or string match |
 | 12 | counter wrap or modulus |
 
-A **generic structural analyser** (a function of the Python AST of T; target-free, written once, frozen with the generator) computes the key of a site. It is published to the system as a library, because the plan requires K3-type archetypes to be *learned* from structure, not supplied; the analyser gives the structure, not the association with fixes. The association table P_k below is never given.
+A **generic structural analyser** `analyse(T_source, symptom_inputs) -> key` (target-free, written once, frozen with the generator) computes the key of a site. Because the removed capability leaves no trace in T (V4), the key is found by **first-failure tracing**: run T on the symptom inputs and report the construct that decided the wrong output. It uses T and the symptom inputs only, never E\*, the oracle labels beyond the symptom, or the generator's tables. It is published to the system as a library, because the plan requires K3-type archetypes to be *learned* from structure, not supplied; the analyser gives the structure, not the association with fixes. The association table P_k below is never given.
 
 ### 4.2 Recipes
 
@@ -187,11 +187,11 @@ The **harm-side gate** (G-h): on the positive control (E1), the observed K-minus
 | V1 | determinism | the same (spec version, parameters, seed) gives a byte-identical bundle; the sha256 of the bundle is recorded; 100 repeats |
 | V2 | oracle consistency | E\* passes its own tests; every visible test passes on T and a hidden test of the removed behaviour fails on T; a differential run on 10⁵ inputs finds g ≠ ∅ with mass in [10⁻³, 5·10⁻²] and **no difference outside g** |
 | V3 | solvability | the reference solver (applies (site, r\*, value)) is accepted by the sealed gate in every task; no other single-site candidate in the space is accepted unless it is equivalent on the companion (report the count of alternative accepted candidates per task) |
-| V4 | trace detector | scrubbed tests/docs/comments contain no mention, constant, dead branch or dangling reference to the removed capability (AST and text scan); a **sibling-diff attacker** (restore the pattern of the nearest similar branch) solves at most 15% of tasks on held-out families |
+| V4 | trace detector | scrubbed tests/docs/comments contain no mention, constant, dead branch or dangling reference to the removed capability (AST and text scan); a **sibling-diff attacker** (restore the pattern of the nearest similar branch) solves at most 15% of tasks drawn from the tables, and its success is reported per value rule. Design rule that makes this satisfiable: the tables put at most 10% of their total mass on v-sibling recipes, and v-sibling is the mode of no key |
 | V5 | surface-leak control | a classifier that predicts r\* from identifiers, layout style or size class alone, trained on F_S tasks and tested on F_H, achieves at most chance + 5 points (chance = the mode share of the label) |
-| V6 | key observability | the generic analyser recovers the key of the gap site for at least 95% of tasks |
+| V6 | key observability | `analyse(T, symptom_inputs)` recovers the harness's key for at least 95% of tasks |
 | V7 | table fidelity | the empirical P(r\* | k) over 10⁴ generated tasks matches the table within 2 percentage points for every key and recipe with P ≥ 0.05 |
-| V8 | space size | N in [10³, 2·10⁴] for every task; rank of the true fix under p_0 has the reported E log₂ G₀ and, for E4 with d₀ ≥ 0.5, truth is at cold rank ≤ 3 in at least 60% of tasks |
+| V8 | space size and cold rank | N in [10³, 2·10⁴] for every task. **Rank is counted among candidates that pass the local gates S1 to S6** (those that fix the visible symptom cluster); both that rank and the raw rank are reported, and E log₂ G₀ is reported for the check-passing rank. For E4 with d₀ ≥ 0.5, truth is at cold check-passing rank ≤ 3 in at least 60% of tasks |
 | V9 | no protocol content | a token scan (case-insensitive) of every generated file and of the generator source for protocol names, port numbers of well-known services, RFC numbers and the strings `protocol-detector`, `culvert` finds nothing |
 | V10 | bundle hygiene | the bundle holds no E\*, no key, no recipe label, no seed secret; `space.json` contains tags only from the fixed taxonomy; sizes under 200 KB |
 
@@ -203,8 +203,10 @@ The **harm-side gate** (G-h): on the positive control (E1), the observed K-minus
 
 **Pilot (before any arm).** Run 0 and the interleave/mixture K arms on 60 development tasks per condition (F_D, public seeds), only to measure: σ_d, E log₂ G₀, r_I per condition, the actual N distribution, the generation time per task. The pilot may change **N_eval, N and the generator's runtime parameters** by the rule "N_eval = max(2·n_S, the Section 6.3 formula with the measured σ_d)"; it may **not** change a table's structure, a gate threshold, a V-test criterion or any bar.
 
+**Cost basis (decision).** The primary search cost of M3 is the number of `submit` queries until accept, i.e. the position of the first accepted candidate among the candidates that pass S1 to S6 in the proposer's order; `check` calls are the secondary cost and CPU is recorded. G-r, r_I, E log₂ G₀ and σ_d are computed on the primary cost.
+
 **Gates before the experiment is run (all pre-registered):**
-- G-r: r_I ≤ 0.5 in E1 against the informative cold order (if the oracle cannot reach 0.5, K cannot reach the 0.7 bar and the generator is reconfigured by the Section 9 rule, not the bar lowered).
+- G-r (on the primary cost): r_I ≤ 0.5 in E1 against the informative cold order (if the oracle cannot reach 0.5, K cannot reach the 0.7 bar and the generator is reconfigured by the Section 9 rule, not the bar lowered).
 - G-h: Section 7.
 - V1 to V10 pass on 200 development tasks and on the first 100 sealed tasks (the latter by the falsifier).
 - A **K-null test**: with an empty K bundle, arm K equals arm 0 byte for byte on 30 tasks (the proposer's null-bundle test of #107).
@@ -224,6 +226,8 @@ The **harm-side gate** (G-h): on the positive control (E1), the observed K-minus
 From the foundations note and this design, before any run: (i) in E1 K should reach the oracle ratio within 20% after about 40 to 120 source tasks (A = 8 keys, R about 22 admissible recipes per key, q_k 0.6–0.9); (ii) in E5 K−0 = 0 exactly and the mismatched/placebo contrasts equal 0 ± noise; (iii) in E3 the harm of the K arm is of order 1/R, i.e. below the minimal detectable effect at N_eval = 200; (iv) in E4 the **mixture arm** shows positive harm increasing with n_S and d₀, while the **interleave arm's** cost is at most 2× the cold cost for every task; (v) the placebo contrast K−P in E1 is positive and in E4 is negative or zero. A result outside these is a finding about the generator or the learner, reported as such.
 
 ## 12. Open items
+
+- **Fixed by the Engineer and reviewed by the Theorist:** the admissibility table (which of the 48 recipes are admissible at each of the 12 keys, 18 to 26 each, by construct and recipe kind, hash-frozen with the generator) and the input distribution D per family (a mixture over message kinds with fixed weights; β drawn log-uniform in [10⁻³, 5·10⁻²] and set by the weight of the gap kind). V7 is run on 10⁴ draws of (key, r\*) and on a sampled subset of full bundles; the measured generation time per bundle is reported.
 
 - The final text of G1 to G8 (the math lane's M07) may refine Section 7; the pilot's parameters (Section 9) absorb any numeric change, but any structural change (a ninth alignment setting) goes to this spec as a revision.
 - Whether the O (second implementation) part and the M1-style reference-class switches are built in the first version or deferred: they are not needed for M3, so I recommend deferring them to a second version and building only inputs, `space.json`, the gate and the controls first.
