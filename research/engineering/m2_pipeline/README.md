@@ -57,3 +57,7 @@ The M3 development split may shape M2. The test split is never looked at. Each a
 | Addition | Prompted by | Note |
 | --- | --- | --- |
 | **length** values for site bounds, least bound move first among equals, and `gaps_without_space.json` | M3 dev split, condition E1, stage 1, index 17, seed 5 (`engine.py` sha256 `5e7852db…`) | [PRACTICE_M3_DEV.md](PRACTICE_M3_DEV.md) |
+
+## Hooks for derived systems
+
+`m2.run(a, hooks=None)` takes an optional hooks object, which the A2 M2 in `../m2_a2/` uses to add knowledge and candidates and to route candidates out of the space. With `hooks=None`, which is this pipeline's own CLI, behaviour is unchanged. On the M3 practice task, the ordering is byte-identical to the run before the hooks existed.
