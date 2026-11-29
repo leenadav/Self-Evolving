@@ -88,9 +88,12 @@ def detect(sites, tree, cases, out):
             row['checks']['T2_no_comment_leftover'] = not comm      # scrub would remove them; kept as a count of sites that need it
             row['comment_scrub_needed'] = comm
             row['checks']['T5_no_literal_sibling'] = not leftover_str
+            core = all(row['checks'].get(c) for c in ('T0_build', 'T0_replay_ok', 'T3_vet', 'T1_observable', 'T7_cluster_cap', 'T_scrub_feasible'))
+            if core:
+                row['ext'] = ext_checks(tree, s, rel, gotree); row['checks']['T_ext'] = row['ext']['ok']
         finally:
             open(f, 'wb').write(orig_bytes)
-        row['pass'] = all(row['checks'].get(c) for c in ('T0_build', 'T0_replay_ok', 'T3_vet', 'T1_observable', 'T7_cluster_cap', 'T_scrub_feasible'))
+        row['pass'] = all(row['checks'].get(c) for c in ('T0_build', 'T0_replay_ok', 'T3_vet', 'T1_observable', 'T7_cluster_cap', 'T_scrub_feasible')) and row['checks'].get('T_ext', True)
         res.append(row)
     with open(out, 'w') as f:
         for r in res: f.write(json.dumps(r, sort_keys=True) + '\n')
@@ -217,9 +220,57 @@ def hit(covered, refs):
         for (a, b) in covered.get(f, ()):
             if any(a <= l2 and b >= l1 for (l1, l2) in ivs): return True
     return False
-def detect2(args):
-    sites = [json.loads(l) for l in open(args.sites)]
-    if args.limit: sites = sites[:args.limit]
+DOC_FILES = ('PROTOCOLS.md', 'ARCHITECTURE.md', 'README.md', 'APPID.md', 'FINGERPRINTS.md', 'OUTPUT.md', 'POLICY.md', 'SIGNATURES.md', 'START-HERE.md')
+CATALOG_FILES = ('go/internal/serve/catalog.json', 'go/internal/content/pack.json', 'go/internal/content/history.json')
+def _top_func_ranges(txt):
+    """top-level func ranges of a gofmt'd Go file: name -> (start, end) offsets, a func ending at the first line that is exactly '}' after its header."""
+    out = {}
+    for m in re.finditer(r'^func (Test\w+)\(', txt, re.M):
+        e = txt.find('\n}\n', m.start())
+        if e >= 0: out[m.group(1)] = (m.start(), e + 3)
+    return out
+def ext_checks(tree, s, rel, gotree):
+    """A2 amendment checks (PREREG_GKO_V2 'Declarations and docs per knockout', 'Build recipe and absence check'): counts only.
+    ok = no catalog/content-pack hole, no gap in a numbered list, and the package tests pass after the whole-function test scrub."""
+    res = {'doc_files_naming_token': 0, 'catalog_hole': False, 'numbered_gap': False, 'post_scrub_tests_ok': None, 'tests_deleted': 0}
+    lits = set(re.findall(r'"([^"\n]{3,})"', s['orig']))
+    for fn in DOC_FILES:
+        p = os.path.join(tree, fn)
+        if os.path.exists(p):
+            t = open(p, encoding='utf-8', errors='replace').read()
+            if any(l in t for l in lits): res['doc_files_naming_token'] += 1
+    for fn in CATALOG_FILES:
+        p = os.path.join(tree, fn)
+        if os.path.exists(p):
+            t = open(p, encoding='utf-8', errors='replace').read()
+            if any('"%s"' % l in t for l in lits): res['catalog_hole'] = True
+    # numbered list: a removed integer-keyed or integer element whose both neighbours remain in the same table
+    m = re.match(r'\s*(\d+)\s*:', s['orig'])
+    if m and s['func'].startswith('var '):
+        n = int(m.group(1)); b = open(os.path.join(tree, s['file']), encoding='utf-8', errors='replace').read()
+        if re.search(r'\b%d\s*:' % (n - 1), b) and re.search(r'\b%d\s*:' % (n + 1), b): res['numbered_gap'] = True
+    # post-scrub test run
+    pkg = os.path.join(tree, os.path.dirname(s['file'])); rel = os.path.relpath(pkg, gotree)
+    t = run(['go', 'test', '-count=1', './' + rel], gotree)
+    if t.returncode == 0: res['post_scrub_tests_ok'] = True
+    else:
+        fails = sorted(set(re.findall(r'^--- FAIL: (Test\w+) ', t.stdout, re.M)))
+        saved = {}
+        try:
+            for fn in os.listdir(pkg):
+                if not fn.endswith('_test.go'): continue
+                p = os.path.join(pkg, fn); txt = open(p, encoding='utf-8', errors='replace').read(); rg = _top_func_ranges(txt); new = txt
+                for nm in fails:
+                    if nm in rg: new = new.replace(txt[rg[nm][0]:rg[nm][1]], '', 1); res['tests_deleted'] += 1
+                if new != txt: saved[p] = txt.encode(); open(p, 'w', encoding='utf-8').write(new)
+            t2 = run(['go', 'test', '-count=1', './' + rel], gotree); res['post_scrub_tests_ok'] = t2.returncode == 0
+        finally:
+            for p, b in saved.items(): open(p, 'wb').write(b)
+    res['ok'] = (not res['catalog_hole']) and (not res['numbered_gap']) and bool(res['post_scrub_tests_ok'])
+    return res
+
+
+def detect_setup(args):
     tree = args.tree; gotree = os.path.join(tree, 'go'); cases = args.cases
     rows = [json.loads(l) for l in open(args.inputs)]; pc = [r for r in rows if r['kind'] == 'pcap']; path_of = {r['input_id']: r['path'] for r in pc}
     cov = json.load(open(args.cov)); d0a = json.load(open(args.d0answers))
@@ -229,55 +280,66 @@ def detect2(args):
         o = os.path.join(tmp, name + '.json'); p = subprocess.run([binary, 'replay', '--cases', cases, '--out', o], capture_output=True, timeout=900)
         return json.load(open(o))['results'] if p.returncode == 0 else None
     base = replay(base_bin, 'base'); ninputs = len(pc) + len(base); res = []
+    def one(k, s):
+        f = os.path.join(tree, s['file']); pkg = os.path.dirname(f); row = {'i': k, 'file': s['file'], 'kind': s['kind'], 'family': s['family'], 'checks': {}}
+        orig_bytes = apply_edit(f, s)
+        try:
+            toks = tokens(s['orig']); rel = os.path.relpath(pkg, gotree)
+            b = run(['go', 'build', '-o', '/tmp/gko_ko', './cmd/protodetect'], gotree); row['checks']['T0_build'] = b.returncode == 0
+            if b.returncode == 0:
+                row['checks']['T3_vet'] = run(['go', 'vet', './' + rel], gotree).returncode == 0
+                ko = replay('/tmp/gko_ko', 'ko'); row['checks']['T0_replay_ok'] = ko is not None
+                flips, na, nr, no = [], 0, 0, 0
+                if ko is not None:
+                    for c in base:
+                        if cls(base[c])[0] == 'identified' and cls(ko.get(c, {})) != cls(base[c]):
+                            flips.append('case/' + c); d, kk = cls(base[c]), cls(ko.get(c, {}))
+                            if kk[0] != 'identified' or not kk[1]: na += 1
+                            elif kk[1] != d[1]: nr += 1
+                            else: no += 1
+                    refs = ref_lines(tree, s); cand = [r for r in pc if hit(cov.get(r['input_id'], {}), refs)]; row['lab_candidates'] = len(cand)
+                    kb = _local('/tmp/gko_ko', '/tmp/gko_ko_x')
+                    with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
+                        for r, a in zip(cand, ex.map(lambda r: pcap_answer(kb, r['path']), cand)):
+                            if a[1] != d0a[r['input_id']]:
+                                x, y = pcap_effect(d0a[r['input_id']], a[1]); flips.append(r['input_id'])
+                                if x > y: na += 1
+                                elif y > x: nr += 1
+                                else: no += 1
+                samples = {c.split('/')[1] if c.startswith('case/') else os.path.dirname(c) for c in flips}
+                row.update(n_abstain=na, n_relabel=nr, n_other=no, flips=len(flips), flip_samples=len(samples), flip_ids=flips)
+                row['flip_hash'] = hashlib.sha256('\n'.join(sorted(flips)).encode()).hexdigest()[:16]
+                row['checks']['T1_observable'] = len(flips) >= 3 and len(samples) >= 2
+                row['checks']['T7_cluster_cap'] = len(flips) <= 0.10 * ninputs
+                t = run(['go', 'test', '-count=1', './' + rel], gotree)
+                fails = re.findall(r'^--- FAIL: (Test\w+) ', t.stdout, re.M); subf = re.findall(r'^\s+--- FAIL: ', t.stdout, re.M)
+                row['test_failing_top'] = len(set(fails)); row['test_failing_sub'] = len(subf)
+                row['checks']['T_scrub_feasible'] = (t.returncode == 0) or (len(subf) == 0 and 'FAIL' in t.stdout and len(fails) > 0 and 'panic' not in t.stdout)
+            comm = leftover = False
+            for fn in os.listdir(pkg):
+                if not fn.endswith('.go') or fn.endswith('_test.go'): continue
+                txt = open(os.path.join(pkg, fn), encoding='utf-8', errors='replace').read()
+                for line in txt.splitlines():
+                    if '//' in line and any(tk in line.split('//', 1)[1] for tk in toks if len(tk) >= 4): comm = True
+                for lit in re.findall(r'"([^"\n]{3,})"', s['orig']):
+                    if txt.count('"%s"' % lit) > 0: leftover = True
+            row['checks']['T2_no_comment_leftover'] = not comm; row['comment_scrub_needed'] = comm; row['checks']['T5_no_literal_sibling'] = not leftover
+            core = all(row['checks'].get(c) for c in ('T0_build', 'T0_replay_ok', 'T3_vet', 'T1_observable', 'T7_cluster_cap', 'T_scrub_feasible'))
+            if core:
+                row['ext'] = ext_checks(tree, s, rel, gotree); row['checks']['T_ext'] = row['ext']['ok']
+        finally:
+            open(f, 'wb').write(orig_bytes)
+        row['pass'] = all(row['checks'].get(c) for c in ('T0_build', 'T0_replay_ok', 'T3_vet', 'T1_observable', 'T7_cluster_cap', 'T_scrub_feasible')) and row['checks'].get('T_ext', True)
+        return row
+    return one, tree
+
+def detect2(args):
+    sites = [json.loads(l) for l in open(args.sites)]
+    if args.limit: sites = sites[:args.limit]
+    one, _ = detect_setup(args)
     with open(args.out, 'w') as fo:
         for k, s in enumerate(sites):
-            f = os.path.join(tree, s['file']); pkg = os.path.dirname(f); row = {'i': k, 'file': s['file'], 'kind': s['kind'], 'family': s['family'], 'checks': {}}
-            orig_bytes = apply_edit(f, s)
-            try:
-                toks = tokens(s['orig']); rel = os.path.relpath(pkg, gotree)
-                b = run(['go', 'build', '-o', '/tmp/gko_ko', './cmd/protodetect'], gotree); row['checks']['T0_build'] = b.returncode == 0
-                if b.returncode == 0:
-                    row['checks']['T3_vet'] = run(['go', 'vet', './' + rel], gotree).returncode == 0
-                    ko = replay('/tmp/gko_ko', 'ko'); row['checks']['T0_replay_ok'] = ko is not None
-                    flips, na, nr, no = [], 0, 0, 0
-                    if ko is not None:
-                        for c in base:
-                            if cls(base[c])[0] == 'identified' and cls(ko.get(c, {})) != cls(base[c]):
-                                flips.append('case/' + c); d, kk = cls(base[c]), cls(ko.get(c, {}))
-                                if kk[0] != 'identified' or not kk[1]: na += 1
-                                elif kk[1] != d[1]: nr += 1
-                                else: no += 1
-                        refs = ref_lines(tree, s); cand = [r for r in pc if hit(cov.get(r['input_id'], {}), refs)]; row['lab_candidates'] = len(cand)
-                        kb = _local('/tmp/gko_ko', '/tmp/gko_ko_x')
-                        with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
-                            for r, a in zip(cand, ex.map(lambda r: pcap_answer(kb, r['path']), cand)):
-                                if a[1] != d0a[r['input_id']]:
-                                    x, y = pcap_effect(d0a[r['input_id']], a[1]); flips.append(r['input_id'])
-                                    if x > y: na += 1
-                                    elif y > x: nr += 1
-                                    else: no += 1
-                    samples = {c.split('/')[1] if c.startswith('case/') else os.path.dirname(c) for c in flips}
-                    row.update(n_abstain=na, n_relabel=nr, n_other=no, flips=len(flips), flip_samples=len(samples), flip_ids=flips)
-                    row['flip_hash'] = hashlib.sha256('\n'.join(sorted(flips)).encode()).hexdigest()[:16]
-                    row['checks']['T1_observable'] = len(flips) >= 3 and len(samples) >= 2
-                    row['checks']['T7_cluster_cap'] = len(flips) <= 0.10 * ninputs
-                    t = run(['go', 'test', '-count=1', './' + rel], gotree)
-                    fails = re.findall(r'^--- FAIL: (Test\w+) ', t.stdout, re.M); subf = re.findall(r'^\s+--- FAIL: ', t.stdout, re.M)
-                    row['test_failing_top'] = len(set(fails)); row['test_failing_sub'] = len(subf)
-                    row['checks']['T_scrub_feasible'] = (t.returncode == 0) or (len(subf) == 0 and 'FAIL' in t.stdout and len(fails) > 0 and 'panic' not in t.stdout)
-                comm = leftover = False
-                for fn in os.listdir(pkg):
-                    if not fn.endswith('.go') or fn.endswith('_test.go'): continue
-                    txt = open(os.path.join(pkg, fn), encoding='utf-8', errors='replace').read()
-                    for line in txt.splitlines():
-                        if '//' in line and any(tk in line.split('//', 1)[1] for tk in toks if len(tk) >= 4): comm = True
-                    for lit in re.findall(r'"([^"\n]{3,})"', s['orig']):
-                        if txt.count('"%s"' % lit) > 0: leftover = True
-                row['checks']['T2_no_comment_leftover'] = not comm; row['comment_scrub_needed'] = comm; row['checks']['T5_no_literal_sibling'] = not leftover
-            finally:
-                open(f, 'wb').write(orig_bytes)
-            row['pass'] = all(row['checks'].get(c) for c in ('T0_build', 'T0_replay_ok', 'T3_vet', 'T1_observable', 'T7_cluster_cap', 'T_scrub_feasible'))
-            fo.write(json.dumps(row, sort_keys=True) + '\n'); fo.flush()
+            fo.write(json.dumps(one(k, s), sort_keys=True) + '\n'); fo.flush()
 
 
 def main():
