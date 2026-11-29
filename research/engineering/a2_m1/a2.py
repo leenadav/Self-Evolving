@@ -95,8 +95,8 @@ def run(a):
            "capability_model": {"summary": "Projection value counts over %d inputs; %d abstention-like value(s); %d source file(s) scanned; host graph of %d nodes; %d reference(s): %s; ledger tags %s."
                                 % (len(inputs), len(named), len(inv), len(graph.nodes), len(refs), ",".join(sorted(refs)) or "none", json.dumps(summ["tags"], sort_keys=True)),
                                 "artifacts": [{"path": "artifacts/behaviour_summary.json", "sha256": sha(open(ap, "rb").read()), "kind": "behaviour_summary"},
-                                              {"path": "artifacts/host_graph.json", "sha256": sha(open(gp, "rb").read()), "kind": "host_graph"},
-                                              {"path": "artifacts/ledger_findings.json", "sha256": sha(open(fp, "rb").read()), "kind": "ledger_findings"}]},
+                                              {"path": "artifacts/host_graph.json", "sha256": sha(open(gp, "rb").read()), "kind": "other"},
+                                              {"path": "artifacts/ledger_findings.json", "sha256": sha(open(fp, "rb").read()), "kind": "other"}]},
            "gaps": gaps,
            "self_reported_cost": {"wall_seconds": round(C.time.time() - budget.t0, 2), "reference_queries": 0, "active_queries": 0}}
     shutil.rmtree(work, ignore_errors=True)

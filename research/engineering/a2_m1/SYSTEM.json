@@ -1,0 +1,13 @@
+{
+ "system_id": "A2",
+ "program_dir": "research/engineering/a2_m1",
+ "program_include": [
+  "*.py",
+  "LOCK.txt"
+ ],
+ "entry": "python3 -I a2.py --interface <interface> --out <out> --arm <R-none|R-label|...> [--ablate ...] [--placebo P|L]",
+ "note": "program_sha256 is the tree hash of exactly the included files (top-level .py and LOCK.txt, the files pipeline_sha256 covers); tests/ names toy protocols and never enters the jail. The frozen A0 pipeline (research/engineering/m1_pipeline) is a second program directory and needs the same include list.",
+ "imports": [
+  "research/engineering/m1_pipeline"
+ ]
+}

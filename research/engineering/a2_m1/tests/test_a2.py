@@ -232,6 +232,9 @@ class T(unittest.TestCase):
         schema = os.path.join(ROOT, "..", "..", "experiments", "m1_discovery", "m1_report.v2.schema.json")
         if os.path.exists(schema):
             s = json.load(open(schema))
+            kinds = s["$defs"] and s["properties"]["capability_model"]["properties"]["artifacts"]["items"]["properties"]["kind"]["enum"]
+            for art in r1["capability_model"]["artifacts"]:
+                self.assertIn(art["kind"], kinds)
             for g in r1["gaps"]:
                 self.assertIn(g["declaration"]["tag"], s["$defs"]["gap"]["properties"]["declaration"]["properties"]["tag"]["enum"])
         shutil.rmtree(t1); shutil.rmtree(t2)

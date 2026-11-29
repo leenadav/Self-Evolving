@@ -6,6 +6,10 @@ A0 (frozen M1 rev 3, `4d17b18b…`) is imported unchanged and is not modified. A
 `python3 -I a2.py --interface I --out DIR --arm R-label [--ablate ledger,grammar,precedence,tests] [--placebo P|L]` (Python 3.9, standard library only).
 `python3 -B a2.py --self-test` runs the 9 tests.
 
+**Scope: not engine-agnostic.** `go_lift.py` encodes the conventions of the D0 host: callee names ending in `Unsupported`, `Malformed`, `Budget` or `Ambiguous` that carry a reason argument, a package variable named `…noDispatch…`, and a catalog flag named `requires_hint` beside a `family` key. A2 results hold for hosts that follow those conventions; a host that does not gives an empty ledger (every cluster undeclared, so A2 equals A0), which is the safe failure but no evidence for or against the arm.
+
+`SYSTEM.json` is the system declaration for the harness: `system_id` A2, `program_include` `["*.py","LOCK.txt"]` (the files the pipeline hash covers; `tests/` stays out of the jail).
+
 ## Components (labelled core or Go adapter)
 
 | file | label | what |
