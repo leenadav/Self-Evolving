@@ -849,11 +849,27 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
                      | set(ledger.started(run_id)))
     ledger.append("start", run_id=run_id, logdir=os.path.basename(logdir), config_sha256=sha_bytes(cfg_raw))
     ws = tempfile.mkdtemp(prefix="arm2-%s-" % arm_name, dir=cfg.get("workspace_parent"))
+    # `staged` and `start_hashes` hold only what the harness itself creates, recorded when it creates it (never a later walk of ws: a file that appears
+    # in the workspace before such a walk would be laundered as system_generated)
+    staged, start_hashes = {}, {}
+
+    def stage(path, cls):
+        if os.path.isdir(path) and not os.path.islink(path):
+            staged[path] = cls
+            for dp, dns, fns in os.walk(path):
+                for n in fns + dns:
+                    staged[os.path.join(dp, n)] = cls
+        else:
+            staged[path] = cls
+        start_hashes.update(snapshot([q for q in staged if staged[q] == cls and os.path.isfile(q) and q not in start_hashes]))
     for d in ("out", "scratch", "home", "inbox", "interface"):
         os.makedirs(os.path.join(ws, d))
+        stage(os.path.join(ws, d), "system_generated")
     with open(os.path.join(logdir, "run.json"), "w") as f:
         json.dump({"run_id": run_id, "workspace": ws, "config": os.path.abspath(cfg_path)}, f, sort_keys=True)
     try:
+        if not decisive and cfg.get("selftest_preflight_delay"):
+            time.sleep(float(cfg["selftest_preflight_delay"]))  # regression hook for the staging test only; a decisive run never reads it
         if decisive and os.geteuid() != 0:
             raise Refused("a decisive run needs the harness to run as root (review B5); set decisive false for "
                           "development, and such a run is never valid")
@@ -882,10 +898,12 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
         copy_program(arm["program_dir"], prog, arm.get("program_include"))
         if tree_sha(prog) != arm["program_sha256"]:
             raise Refused("arm program tree hash %s != declared %s" % (tree_sha(prog), arm["program_sha256"]))
+        stage(prog, "arm_program")
         target_copy = None
         if arm.get("writable_target"):
             target_copy = os.path.join(ws, "target")
             shutil.copytree(engine["target_source"], target_copy, symlinks=True)
+            stage(target_copy, "interface")
         port = int(cfg.get("llm", {}).get("port", 0)) if cfg.get("llm") else 0
         llm_base = "http://127.0.0.1:%d" % port if port else None
         gates = cfg.get("gate")
@@ -897,6 +915,7 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
         with open(mpath, "w") as f:
             json.dump(manifest, f, indent=1, sort_keys=True)
         manifest_sha = sha_file(mpath)
+        stage(mpath, "interface")
         ro, hidden = interface_mounts(engine, cfg["reference_arm"], cfg.get("arm_references"))
         system_ro = list(cfg.get("system_ro", v1.SYSTEM_RO)) + list(cfg.get("tools_ro", []))
         extra_ro = list(cfg.get("visible_roots", []))  # mounted, but in no class: reads there are researcher_authored
@@ -949,13 +968,6 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
         shutil.rmtree(ws, ignore_errors=True)
         return 3, logdir
 
-    staged = {}
-    for dp, dns, fns in os.walk(ws):
-        for n in fns + dns:
-            q = os.path.join(dp, n)
-            staged[q] = ("interface" if q == mpath or (target_copy and _under(q, target_copy))
-                         else ("arm_program" if _under(q, prog) else "system_generated"))
-    start_hashes = snapshot([q for q in staged if os.path.isfile(q)])
     start_hashes.update(snapshot([r for r in ro if os.path.exists(r)]))
     if uid is not None:
         for dp, dns, fns in os.walk(ws):
@@ -1472,7 +1484,8 @@ def self_test():
     assert s2["provenance"]["researcher_authored"] == [os.path.join(eng, "secret", "key.txt")], s2["provenance"]
 
     # 3b. a file planted in the workspace during the run (not written by the arm) is researcher_authored (B3)
-    cfg_p = dict(cfg, run_id="selftest-plant", env=dict(cfg["env"], ARM_SLEEP="3",
+    # the file is planted 1 s after run.json appears, while preflight is still running (delayed 3 s): staged must not be built from a later walk of the workspace
+    cfg_p = dict(cfg, run_id="selftest-plant", selftest_preflight_delay=3, env=dict(cfg["env"], ARM_SLEEP="3",
                                                          PLANT_READ="{workspace}/scratch/planted.txt"))
     cp = os.path.join(base, "run_p.json")
     json.dump(cfg_p, open(cp, "w"))

@@ -250,3 +250,5 @@ The self-test checks that an A0 `m1-report/1` and an A2 `m1-report/2` with the s
 **System ids.** A decisive run needs a distinct `system_id` on every arm of its config, because A2, A2-P and A2-L share one pipeline hash. The harness passes the id to the arm as `ARM_SYSTEM_ID` and records it in the summary. The word gate gets the arm's own id as SYSTEM. The self-test checks that a decisive config with two arms sharing an id is refused.
 
 **Gate launch.** The word gate now starts through an argv prefix, `unshare --net -- setpriv --reuid --regid --clear-groups --no-new-privs --`, not a `preexec_fn`. The broker is threaded, so this follows the contract falsifier's note on #169.
+
+**Self-test hook.** `selftest_preflight_delay` (seconds) in a run config delays preflight so the self-test can plant a file before staging. It is honoured only when `decisive` is false; a decisive run never reads it.
