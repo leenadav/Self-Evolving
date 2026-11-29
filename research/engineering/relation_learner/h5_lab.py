@@ -36,11 +36,12 @@ def main():
         sub = [(v[0], v[1], v[2], i) for i, v in enumerate(sub)]
         rels = R.mine(sub, intra, return_rejected=True)
         hit = [r for r in rels if r["status"] == "admitted" and it["want"](r["spec"], r["constant"])]
+        weak = [r for r in rels if r["status"] == "weak" and it["want"](r["spec"], r["constant"])]
         wrong = [r for r in rels if r["status"] == "admitted" and not it["want"](r["spec"], r["constant"])]
         ex = it.get("exact")
         res.append(dict(name=it["name"], exact_window=bool(ex and any(ex(r["spec"], r["constant"]) for r in rels if r["status"] == "admitted")) if ex else None, found_status=[(r["status"], r["reasons"]) for r in rels if it["want"](r["spec"], r["constant"])][:2], dataset=it["ds"], views_all=n_all, views_used=len(sub), lineages=len(set(v[0] for v in sub)), conditioned=it["cond"] is not None,
-                        recovered=bool(hit), admitted_other=[(r["spec"], r["constant"]) for r in wrong][:6], found=hit[:1]))
-        print(it["name"], "views", len(sub), "of", n_all, "recovered", bool(hit), flush=True)
+                        recovered=bool(hit), recovered_weak_only=bool(weak) and not hit, admitted_other=[(r["spec"], r["constant"]) for r in wrong][:6], found=hit[:1]))
+        print(it["name"], "views", len(sub), "of", n_all, "recovered", bool(hit), "weak-only", bool(weak) and not hit, flush=True)
     json.dump(res, open(out, "w"), indent=1)
 
 

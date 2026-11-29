@@ -23,23 +23,28 @@
      "constant": -25,
      "support": 1.0,
      "views": 111,
-     "gain_bits": 241.6,
+     "gain_bits": 239.0,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 140.9,
-       "views": 50
+       "views": 50,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 32.0,
-       "views": 61
+       "views": 61,
+       "informative": false
       }
      ],
      "control_support": 0.0,
      "control_pairs": 336,
-     "status": "admitted",
-     "reasons": [],
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
      "provenance": {
       "acquired_from": "observation",
       "host_extracted": false,
@@ -61,23 +66,329 @@
      "constant": 4294967042,
      "support": 1.0,
      "views": 111,
-     "gain_bits": 237.5,
+     "gain_bits": 235.0,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 140.9,
-       "views": 50
+       "views": 50,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 32.0,
-       "views": 61
+       "views": 61,
+       "informative": false
       }
      ],
      "control_support": 0.0,
      "control_pairs": 336,
-     "status": "admitted",
-     "reasons": [],
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": 14,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 22
+      }
+     },
+     "constant": 254,
+     "support": 1.0,
+     "views": 111,
+     "gain_bits": 235.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 140.9,
+       "views": 50,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 61,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 336,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 22,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 14
+      }
+     },
+     "constant": 254,
+     "support": 1.0,
+     "views": 111,
+     "gain_bits": 235.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 140.9,
+       "views": 50,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 61,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 336,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": 22,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 14
+      }
+     },
+     "constant": 254,
+     "support": 1.0,
+     "views": 111,
+     "gain_bits": 235.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 140.9,
+       "views": 50,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 61,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 336,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 14,
+       "width": 4,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 22
+      }
+     },
+     "constant": 33554432,
+     "support": 1.0,
+     "views": 111,
+     "gain_bits": 235.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 140.9,
+       "views": 50,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 61,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 336,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": 14,
+       "width": 4,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 22
+      }
+     },
+     "constant": 4261412864,
+     "support": 1.0,
+     "views": 111,
+     "gain_bits": 235.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 140.9,
+       "views": 50,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 61,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 336,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 22,
+       "width": 4,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 14
+      }
+     },
+     "constant": 4261412864,
+     "support": 1.0,
+     "views": 111,
+     "gain_bits": 235.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 140.9,
+       "views": 50,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 61,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 336,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": 22,
+       "width": 4,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 14
+      }
+     },
+     "constant": 4261412864,
+     "support": 1.0,
+     "views": 111,
+     "gain_bits": 235.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 140.9,
+       "views": 50,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 61,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 336,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
      "provenance": {
       "acquired_from": "observation",
       "host_extracted": false,
@@ -97,23 +408,28 @@
      "constant": -13,
      "support": 0.964,
      "views": 111,
-     "gain_bits": 193.6,
+     "gain_bits": 191.0,
      "heldout": [
       {
        "support": 0.92,
        "gain_bits": 97.7,
-       "views": 50
+       "views": 50,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 32.0,
-       "views": 61
+       "views": 61,
+       "informative": false
       }
      ],
      "control_support": 0.0,
      "control_pairs": 336,
-     "status": "admitted",
-     "reasons": [],
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
      "provenance": {
       "acquired_from": "observation",
       "host_extracted": false,
@@ -122,534 +438,78 @@
     },
     {
      "spec": {
-      "type": "affine",
+      "type": "length",
       "target": {
-       "offset": 18,
+       "offset": 11,
        "width": 2,
        "endian": "be"
       },
-      "source": {
-       "offset": 13
-      }
+      "multiplier": 1
      },
-     "constant": 65280,
+     "constant": -13,
      "support": 1.0,
      "views": 111,
-     "gain_bits": 22.3,
+     "gain_bits": 191.0,
      "heldout": [
       {
        "support": 1.0,
-       "gain_bits": 48.4,
-       "views": 50
+       "gain_bits": 92.9,
+       "views": 50,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 16.0,
-       "views": 61
+       "views": 61,
+       "informative": false
       }
      ],
      "control_support": 0.0,
-     "control_pairs": 66,
-     "status": "admitted",
-     "reasons": [],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "affine",
-      "target": {
-       "offset": 13,
-       "width": 1,
-       "endian": "be"
-      },
-      "source": {
-       "offset": 18
-      }
-     },
-     "constant": 1,
-     "support": 1.0,
-     "views": 111,
-     "gain_bits": 14.3,
-     "heldout": [
-      {
-       "support": 1.0,
-       "gain_bits": 32.4,
-       "views": 50
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 8.0,
-       "views": 61
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 66,
-     "status": "admitted",
-     "reasons": [],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 2,
-       "width": 1,
-       "endian": "be"
-      }
-     },
-     "constant": 0,
-     "support": 0.9908,
-     "views": 109,
-     "gain_bits": 86.4,
-     "heldout": [
-      {
-       "support": 0.9796,
-       "gain_bits": 36.7,
-       "views": 49
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 8.0,
-       "views": 60
-      }
-     ],
-     "control_support": 0.9908,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 1,
-       "width": 2,
-       "endian": "be"
-      }
-     },
-     "constant": 0,
-     "support": 0.9908,
-     "views": 109,
-     "gain_bits": 86.4,
-     "heldout": [
-      {
-       "support": 0.9796,
-       "gain_bits": 44.7,
-       "views": 49
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 16.0,
-       "views": 60
-      }
-     ],
-     "control_support": 0.9908,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 2,
-       "width": 2,
-       "endian": "be"
-      }
-     },
-     "constant": 0,
-     "support": 0.9908,
-     "views": 109,
-     "gain_bits": 86.4,
-     "heldout": [
-      {
-       "support": 0.9796,
-       "gain_bits": 44.7,
-       "views": 49
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 16.0,
-       "views": 60
-      }
-     ],
-     "control_support": 0.9908,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 1,
-       "width": 2,
-       "endian": "le"
-      }
-     },
-     "constant": 0,
-     "support": 0.9908,
-     "views": 109,
-     "gain_bits": 86.4,
-     "heldout": [
-      {
-       "support": 0.9796,
-       "gain_bits": 44.7,
-       "views": 49
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 16.0,
-       "views": 60
-      }
-     ],
-     "control_support": 0.9908,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 2,
-       "width": 2,
-       "endian": "le"
-      }
-     },
-     "constant": 0,
-     "support": 0.9908,
-     "views": 109,
-     "gain_bits": 86.4,
-     "heldout": [
-      {
-       "support": 0.9796,
-       "gain_bits": 44.7,
-       "views": 49
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 16.0,
-       "views": 60
-      }
-     ],
-     "control_support": 0.9908,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 0,
-       "width": 4,
-       "endian": "be"
-      }
-     },
-     "constant": 0,
-     "support": 0.9908,
-     "views": 109,
-     "gain_bits": 86.4,
-     "heldout": [
-      {
-       "support": 0.9796,
-       "gain_bits": 60.7,
-       "views": 49
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 32.0,
-       "views": 60
-      }
-     ],
-     "control_support": 0.9908,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 1,
-       "width": 4,
-       "endian": "be"
-      }
-     },
-     "constant": 0,
-     "support": 0.9908,
-     "views": 109,
-     "gain_bits": 86.4,
-     "heldout": [
-      {
-       "support": 0.9796,
-       "gain_bits": 60.7,
-       "views": 49
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 32.0,
-       "views": 60
-      }
-     ],
-     "control_support": 0.9908,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 2,
-       "width": 4,
-       "endian": "be"
-      }
-     },
-     "constant": 0,
-     "support": 0.9908,
-     "views": 109,
-     "gain_bits": 86.4,
-     "heldout": [
-      {
-       "support": 0.9796,
-       "gain_bits": 60.7,
-       "views": 49
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 32.0,
-       "views": 60
-      }
-     ],
-     "control_support": 0.9908,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 0,
-       "width": 4,
-       "endian": "le"
-      }
-     },
-     "constant": 0,
-     "support": 0.9908,
-     "views": 109,
-     "gain_bits": 86.4,
-     "heldout": [
-      {
-       "support": 0.9796,
-       "gain_bits": 60.7,
-       "views": 49
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 32.0,
-       "views": 60
-      }
-     ],
-     "control_support": 0.9908,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 1,
-       "width": 4,
-       "endian": "le"
-      }
-     },
-     "constant": 0,
-     "support": 0.9908,
-     "views": 109,
-     "gain_bits": 86.4,
-     "heldout": [
-      {
-       "support": 0.9796,
-       "gain_bits": 60.7,
-       "views": 49
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 32.0,
-       "views": 60
-      }
-     ],
-     "control_support": 0.9908,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 2,
-       "width": 4,
-       "endian": "le"
-      }
-     },
-     "constant": 0,
-     "support": 0.9908,
-     "views": 109,
-     "gain_bits": 86.4,
-     "heldout": [
-      {
-       "support": 0.9796,
-       "gain_bits": 60.7,
-       "views": 49
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 32.0,
-       "views": 60
-      }
-     ],
-     "control_support": 0.9908,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "table",
-      "target": {
-       "offset": 2,
-       "width": 1,
-       "endian": "be"
-      },
-      "selector_offset": 12
-     },
-     "constant": {
-      "192": 255,
-      "206": 253,
-      "123": 253,
-      "99": 253
-     },
-     "support": 1.0,
-     "views": 111,
-     "gain_bits": 43.9,
-     "heldout": [
-      {
-       "support": 0.0,
-       "gain_bits": -347.9,
-       "views": 50
-      },
-      {
-       "support": 0.0,
-       "gain_bits": -480.0,
-       "views": 61
-      }
-     ],
-     "control_support": 0.2083,
      "control_pairs": 336,
-     "control_gain_bits": -2098.7,
-     "status": "rejected",
+     "status": "weak",
      "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 15,
+       "width": 2,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": -25,
+     "support": 1.0,
+     "views": 111,
+     "gain_bits": 191.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 92.9,
+       "views": 50,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 61,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 336,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
       "heldout"
      ],
      "provenance": {
@@ -659,7 +519,7 @@
      }
     }
    ],
-   "secs": 25.4
+   "secs": 20.5
   },
   "DTLS:c2s1->s2c1": {
    "views": 111,
@@ -672,36 +532,158 @@
    "relations": [
     {
      "spec": {
-      "type": "affine",
+      "type": "counter",
       "target": {
-       "offset": 26,
+       "offset": 12,
        "width": 1,
        "endian": "be"
-      },
-      "source": {
-       "offset": 13
       }
      },
-     "constant": 254,
-     "support": 1.0,
-     "views": 111,
-     "gain_bits": 14.3,
+     "constant": 0,
+     "support": 0.9817,
+     "views": 109,
+     "gain_bits": 81.7,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 8.0,
-       "views": 80
+       "views": 79,
+       "informative": false
       },
       {
-       "support": 1.0,
-       "gain_bits": 30.2,
-       "views": 31
+       "support": 0.9333,
+       "gain_bits": 3.5,
+       "views": 30,
+       "informative": true
       }
      ],
-     "control_support": 0.0,
-     "control_pairs": 66,
-     "status": "admitted",
-     "reasons": [],
+     "control_support": 0.9817,
+     "control_pairs": 111,
+     "status": "rejected",
+     "reasons": [
+      "control",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "counter",
+      "target": {
+       "offset": 16,
+       "width": 1,
+       "endian": "be"
+      }
+     },
+     "constant": 0,
+     "support": 0.9817,
+     "views": 109,
+     "gain_bits": 81.7,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 79,
+       "informative": false
+      },
+      {
+       "support": 0.9333,
+       "gain_bits": 3.5,
+       "views": 30,
+       "informative": true
+      }
+     ],
+     "control_support": 0.9817,
+     "control_pairs": 111,
+     "status": "rejected",
+     "reasons": [
+      "control",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "counter",
+      "target": {
+       "offset": 24,
+       "width": 1,
+       "endian": "be"
+      }
+     },
+     "constant": 0,
+     "support": 0.9817,
+     "views": 109,
+     "gain_bits": 81.7,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 79,
+       "informative": false
+      },
+      {
+       "support": 0.9333,
+       "gain_bits": 3.5,
+       "views": 30,
+       "informative": true
+      }
+     ],
+     "control_support": 0.9817,
+     "control_pairs": 111,
+     "status": "rejected",
+     "reasons": [
+      "control",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "counter",
+      "target": {
+       "offset": 27,
+       "width": 1,
+       "endian": "be"
+      }
+     },
+     "constant": 0,
+     "support": 0.9817,
+     "views": 109,
+     "gain_bits": 81.7,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 79,
+       "informative": false
+      },
+      {
+       "support": 0.9333,
+       "gain_bits": 3.5,
+       "views": 30,
+       "informative": true
+      }
+     ],
+     "control_support": 0.9817,
+     "control_pairs": 111,
+     "status": "rejected",
+     "reasons": [
+      "control",
+      "heldout"
+     ],
      "provenance": {
       "acquired_from": "observation",
       "host_extracted": false,
@@ -720,17 +702,19 @@
      "constant": 0,
      "support": 0.9817,
      "views": 109,
-     "gain_bits": 84.2,
+     "gain_bits": 81.7,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 16.0,
-       "views": 79
+       "views": 79,
+       "informative": false
       },
       {
        "support": 0.9333,
        "gain_bits": 3.5,
-       "views": 30
+       "views": 30,
+       "informative": true
       }
      ],
      "control_support": 0.9817,
@@ -758,17 +742,19 @@
      "constant": 0,
      "support": 0.9817,
      "views": 109,
-     "gain_bits": 84.2,
+     "gain_bits": 81.7,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 16.0,
-       "views": 79
+       "views": 79,
+       "informative": false
       },
       {
        "support": 0.9333,
        "gain_bits": 3.5,
-       "views": 30
+       "views": 30,
+       "informative": true
       }
      ],
      "control_support": 0.9817,
@@ -796,17 +782,19 @@
      "constant": 0,
      "support": 0.9817,
      "views": 109,
-     "gain_bits": 84.2,
+     "gain_bits": 81.7,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 16.0,
-       "views": 79
+       "views": 79,
+       "informative": false
       },
       {
        "support": 0.9333,
        "gain_bits": 3.5,
-       "views": 30
+       "views": 30,
+       "informative": true
       }
      ],
      "control_support": 0.9817,
@@ -834,17 +822,19 @@
      "constant": 0,
      "support": 0.9817,
      "views": 109,
-     "gain_bits": 84.2,
+     "gain_bits": 81.7,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 16.0,
-       "views": 79
+       "views": 79,
+       "informative": false
       },
       {
        "support": 0.9333,
        "gain_bits": 3.5,
-       "views": 30
+       "views": 30,
+       "informative": true
       }
      ],
      "control_support": 0.9817,
@@ -872,17 +862,19 @@
      "constant": 0,
      "support": 0.9817,
      "views": 109,
-     "gain_bits": 84.2,
+     "gain_bits": 81.7,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 16.0,
-       "views": 79
+       "views": 79,
+       "informative": false
       },
       {
        "support": 0.9333,
        "gain_bits": 3.5,
-       "views": 30
+       "views": 30,
+       "informative": true
       }
      ],
      "control_support": 0.9817,
@@ -910,17 +902,19 @@
      "constant": 0,
      "support": 0.9817,
      "views": 109,
-     "gain_bits": 84.2,
+     "gain_bits": 81.7,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 16.0,
-       "views": 79
+       "views": 79,
+       "informative": false
       },
       {
        "support": 0.9333,
        "gain_bits": 3.5,
-       "views": 30
+       "views": 30,
+       "informative": true
       }
      ],
      "control_support": 0.9817,
@@ -948,17 +942,19 @@
      "constant": 0,
      "support": 0.9817,
      "views": 109,
-     "gain_bits": 84.2,
+     "gain_bits": 81.7,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 16.0,
-       "views": 79
+       "views": 79,
+       "informative": false
       },
       {
        "support": 0.9333,
        "gain_bits": 3.5,
-       "views": 30
+       "views": 30,
+       "informative": true
       }
      ],
      "control_support": 0.9817,
@@ -986,169 +982,19 @@
      "constant": 0,
      "support": 0.9817,
      "views": 109,
-     "gain_bits": 84.2,
+     "gain_bits": 81.7,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 16.0,
-       "views": 79
+       "views": 79,
+       "informative": false
       },
       {
        "support": 0.9333,
        "gain_bits": 3.5,
-       "views": 30
-      }
-     ],
-     "control_support": 0.9817,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 12,
-       "width": 2,
-       "endian": "le"
-      }
-     },
-     "constant": 0,
-     "support": 0.9817,
-     "views": 109,
-     "gain_bits": 84.2,
-     "heldout": [
-      {
-       "support": 1.0,
-       "gain_bits": 16.0,
-       "views": 79
-      },
-      {
-       "support": 0.9333,
-       "gain_bits": 3.5,
-       "views": 30
-      }
-     ],
-     "control_support": 0.9817,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 15,
-       "width": 2,
-       "endian": "le"
-      }
-     },
-     "constant": 0,
-     "support": 0.9817,
-     "views": 109,
-     "gain_bits": 84.2,
-     "heldout": [
-      {
-       "support": 1.0,
-       "gain_bits": 16.0,
-       "views": 79
-      },
-      {
-       "support": 0.9333,
-       "gain_bits": 3.5,
-       "views": 30
-      }
-     ],
-     "control_support": 0.9817,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 16,
-       "width": 2,
-       "endian": "le"
-      }
-     },
-     "constant": 0,
-     "support": 0.9817,
-     "views": 109,
-     "gain_bits": 84.2,
-     "heldout": [
-      {
-       "support": 1.0,
-       "gain_bits": 16.0,
-       "views": 79
-      },
-      {
-       "support": 0.9333,
-       "gain_bits": 3.5,
-       "views": 30
-      }
-     ],
-     "control_support": 0.9817,
-     "control_pairs": 111,
-     "status": "rejected",
-     "reasons": [
-      "control",
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "counter",
-      "target": {
-       "offset": 23,
-       "width": 2,
-       "endian": "le"
-      }
-     },
-     "constant": 0,
-     "support": 0.9817,
-     "views": 109,
-     "gain_bits": 84.2,
-     "heldout": [
-      {
-       "support": 1.0,
-       "gain_bits": 16.0,
-       "views": 79
-      },
-      {
-       "support": 0.9333,
-       "gain_bits": 3.5,
-       "views": 30
+       "views": 30,
+       "informative": true
       }
      ],
      "control_support": 0.9817,
@@ -1180,6 +1026,426 @@
      "spec": {
       "type": "affine",
       "target": {
+       "offset": -4,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 44
+      }
+     },
+     "constant": 0,
+     "support": 0.9639,
+     "views": 83,
+     "gain_bits": 2493.2,
+     "heldout": [
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 80,
+       "informative": true
+      },
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 3,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 356,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     }
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": -4,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 44
+      }
+     },
+     "constant": 0,
+     "support": 0.9639,
+     "views": 83,
+     "gain_bits": 2493.2,
+     "heldout": [
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 80,
+       "informative": true
+      },
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 3,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 356,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": -4,
+       "width": 4,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 44
+      }
+     },
+     "constant": 0,
+     "support": 0.9639,
+     "views": 83,
+     "gain_bits": 2493.2,
+     "heldout": [
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 80,
+       "informative": true
+      },
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 3,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 356,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     }
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": -4,
+       "width": 4,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 44
+      }
+     },
+     "constant": 0,
+     "support": 0.9639,
+     "views": 83,
+     "gain_bits": 2493.2,
+     "heldout": [
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 80,
+       "informative": true
+      },
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 3,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 356,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": -2,
+       "width": 2,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 46
+      }
+     },
+     "constant": 0,
+     "support": 0.9639,
+     "views": 83,
+     "gain_bits": 1229.2,
+     "heldout": [
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 80,
+       "informative": true
+      },
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 3,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 356,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     }
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": -2,
+       "width": 2,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 46
+      }
+     },
+     "constant": 0,
+     "support": 0.9639,
+     "views": 83,
+     "gain_bits": 1229.2,
+     "heldout": [
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 80,
+       "informative": true
+      },
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 3,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 356,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": -2,
+       "width": 2,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 46
+      }
+     },
+     "constant": 0,
+     "support": 0.9639,
+     "views": 83,
+     "gain_bits": 1229.2,
+     "heldout": [
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 80,
+       "informative": true
+      },
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 3,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 356,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     }
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": -2,
+       "width": 2,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 46
+      }
+     },
+     "constant": 0,
+     "support": 0.9639,
+     "views": 83,
+     "gain_bits": 1229.2,
+     "heldout": [
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 80,
+       "informative": true
+      },
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 3,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 356,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": -1,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 47
+      }
+     },
+     "constant": 0,
+     "support": 0.9639,
+     "views": 83,
+     "gain_bits": 597.2,
+     "heldout": [
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 80,
+       "informative": true
+      },
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 3,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 353,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     }
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": -1,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 47
+      }
+     },
+     "constant": 0,
+     "support": 0.9639,
+     "views": 83,
+     "gain_bits": 597.2,
+     "heldout": [
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 80,
+       "informative": true
+      },
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 3,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 353,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
        "offset": 11,
        "width": 2,
        "endian": "be"
@@ -1191,23 +1457,28 @@
      "constant": 12,
      "support": 1.0,
      "views": 111,
-     "gain_bits": 127.5,
+     "gain_bits": 124.9,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 16.0,
-       "views": 80
+       "views": 80,
+       "informative": false
       },
       {
        "support": 1.0,
        "gain_bits": 46.2,
-       "views": 31
+       "views": 31,
+       "informative": true
       }
      ],
      "control_support": 0.0,
      "control_pairs": 309,
-     "status": "admitted",
-     "reasons": [],
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
      "provenance": {
       "acquired_from": "observation",
       "host_extracted": false,
@@ -1218,622 +1489,37 @@
      "spec": {
       "type": "affine",
       "target": {
-       "offset": 15,
+       "offset": 11,
        "width": 2,
        "endian": "be"
       },
       "source": {
-       "offset": 11
+       "offset": 23
       }
      },
-     "constant": 65524,
+     "constant": 12,
      "support": 1.0,
      "views": 111,
-     "gain_bits": 127.5,
+     "gain_bits": 124.9,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 16.0,
-       "views": 80
+       "views": 80,
+       "informative": false
       },
       {
        "support": 1.0,
        "gain_bits": 46.2,
-       "views": 31
+       "views": 31,
+       "informative": true
       }
      ],
      "control_support": 0.0,
      "control_pairs": 309,
-     "status": "admitted",
-     "reasons": [],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "affine",
-      "target": {
-       "offset": 23,
-       "width": 2,
-       "endian": "be"
-      },
-      "source": {
-       "offset": 11
-      }
-     },
-     "constant": 65524,
-     "support": 1.0,
-     "views": 111,
-     "gain_bits": 127.5,
-     "heldout": [
-      {
-       "support": 1.0,
-       "gain_bits": 16.0,
-       "views": 80
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 46.2,
-       "views": 31
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 309,
-     "status": "admitted",
-     "reasons": [],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "affine",
-      "target": {
-       "offset": 27,
-       "width": 1,
-       "endian": "be"
-      },
-      "source": {
-       "offset": 12
-      }
-     },
-     "constant": 241,
-     "support": 1.0,
-     "views": 111,
-     "gain_bits": 111.5,
-     "heldout": [
-      {
-       "support": 1.0,
-       "gain_bits": 8.0,
-       "views": 80
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 30.2,
-       "views": 31
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 309,
-     "status": "admitted",
-     "reasons": [],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "xor",
-      "target": {
-       "offset": 1,
-       "width": 4,
-       "endian": "be"
-      },
-      "source": {
-       "offset": 17
-      }
-     },
-     "constant": 4278124544,
-     "support": 1.0,
-     "views": 111,
-     "gain_bits": 38.3,
-     "heldout": [
-      {
-       "support": 1.0,
-       "gain_bits": 32.0,
-       "views": 80
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 78.2,
-       "views": 31
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 66,
-     "status": "admitted",
-     "reasons": [],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "xor",
-      "target": {
-       "offset": 17,
-       "width": 4,
-       "endian": "be"
-      },
-      "source": {
-       "offset": 1
-      }
-     },
-     "constant": 4278124544,
-     "support": 1.0,
-     "views": 111,
-     "gain_bits": 38.3,
-     "heldout": [
-      {
-       "support": 1.0,
-       "gain_bits": 32.0,
-       "views": 80
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 78.2,
-       "views": 31
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 66,
-     "status": "admitted",
-     "reasons": [],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "affine",
-      "target": {
-       "offset": 25,
-       "width": 2,
-       "endian": "le"
-      },
-      "source": {
-       "offset": 18
-      }
-     },
-     "constant": 65534,
-     "support": 1.0,
-     "views": 111,
-     "gain_bits": 22.3,
-     "heldout": [
-      {
-       "support": 1.0,
-       "gain_bits": 16.0,
-       "views": 80
-      },
-      {
-       "support": 1.0,
-       "gain_bits": 46.2,
-       "views": 31
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 66,
-     "status": "admitted",
-     "reasons": [],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "affine",
-      "target": {
-       "offset": -4,
-       "width": 4,
-       "endian": "be"
-      },
-      "source": {
-       "offset": 44
-      }
-     },
-     "constant": 0,
-     "support": 0.9639,
-     "views": 83,
-     "gain_bits": 2495.8,
-     "heldout": [
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 80
-      },
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 3
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 356,
-     "status": "rejected",
+     "status": "weak",
      "reasons": [
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "echo-baseline"
-     }
-    },
-    {
-     "spec": {
-      "type": "xor",
-      "target": {
-       "offset": -4,
-       "width": 4,
-       "endian": "be"
-      },
-      "source": {
-       "offset": 44
-      }
-     },
-     "constant": 0,
-     "support": 0.9639,
-     "views": 83,
-     "gain_bits": 2495.8,
-     "heldout": [
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 80
-      },
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 3
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 356,
-     "status": "rejected",
-     "reasons": [
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "affine",
-      "target": {
-       "offset": -4,
-       "width": 4,
-       "endian": "le"
-      },
-      "source": {
-       "offset": 44
-      }
-     },
-     "constant": 0,
-     "support": 0.9639,
-     "views": 83,
-     "gain_bits": 2495.8,
-     "heldout": [
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 80
-      },
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 3
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 356,
-     "status": "rejected",
-     "reasons": [
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "echo-baseline"
-     }
-    },
-    {
-     "spec": {
-      "type": "xor",
-      "target": {
-       "offset": -4,
-       "width": 4,
-       "endian": "le"
-      },
-      "source": {
-       "offset": 44
-      }
-     },
-     "constant": 0,
-     "support": 0.9639,
-     "views": 83,
-     "gain_bits": 2495.8,
-     "heldout": [
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 80
-      },
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 3
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 356,
-     "status": "rejected",
-     "reasons": [
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "affine",
-      "target": {
-       "offset": -2,
-       "width": 2,
-       "endian": "be"
-      },
-      "source": {
-       "offset": 46
-      }
-     },
-     "constant": 0,
-     "support": 0.9639,
-     "views": 83,
-     "gain_bits": 1231.8,
-     "heldout": [
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 80
-      },
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 3
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 356,
-     "status": "rejected",
-     "reasons": [
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "echo-baseline"
-     }
-    },
-    {
-     "spec": {
-      "type": "xor",
-      "target": {
-       "offset": -2,
-       "width": 2,
-       "endian": "be"
-      },
-      "source": {
-       "offset": 46
-      }
-     },
-     "constant": 0,
-     "support": 0.9639,
-     "views": 83,
-     "gain_bits": 1231.8,
-     "heldout": [
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 80
-      },
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 3
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 356,
-     "status": "rejected",
-     "reasons": [
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "affine",
-      "target": {
-       "offset": -2,
-       "width": 2,
-       "endian": "le"
-      },
-      "source": {
-       "offset": 46
-      }
-     },
-     "constant": 0,
-     "support": 0.9639,
-     "views": 83,
-     "gain_bits": 1231.8,
-     "heldout": [
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 80
-      },
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 3
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 356,
-     "status": "rejected",
-     "reasons": [
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "echo-baseline"
-     }
-    },
-    {
-     "spec": {
-      "type": "xor",
-      "target": {
-       "offset": -2,
-       "width": 2,
-       "endian": "le"
-      },
-      "source": {
-       "offset": 46
-      }
-     },
-     "constant": 0,
-     "support": 0.9639,
-     "views": 83,
-     "gain_bits": 1231.8,
-     "heldout": [
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 80
-      },
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 3
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 356,
-     "status": "rejected",
-     "reasons": [
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "acquired-new-type"
-     }
-    },
-    {
-     "spec": {
-      "type": "affine",
-      "target": {
-       "offset": -1,
-       "width": 1,
-       "endian": "be"
-      },
-      "source": {
-       "offset": 47
-      }
-     },
-     "constant": 0,
-     "support": 0.9639,
-     "views": 83,
-     "gain_bits": 599.8,
-     "heldout": [
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 80
-      },
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 3
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 353,
-     "status": "rejected",
-     "reasons": [
-      "heldout"
-     ],
-     "provenance": {
-      "acquired_from": "observation",
-      "host_extracted": false,
-      "relation_type_origin": "echo-baseline"
-     }
-    },
-    {
-     "spec": {
-      "type": "xor",
-      "target": {
-       "offset": -1,
-       "width": 1,
-       "endian": "be"
-      },
-      "source": {
-       "offset": 47
-      }
-     },
-     "constant": 0,
-     "support": 0.9639,
-     "views": 83,
-     "gain_bits": 599.8,
-     "heldout": [
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 80
-      },
-      {
-       "support": 0.0,
-       "gain_bits": 0.0,
-       "views": 3
-      }
-     ],
-     "control_support": 0.0,
-     "control_pairs": 353,
-     "status": "rejected",
-     "reasons": [
+      "held-out-uninformative",
       "heldout"
      ],
      "provenance": {
@@ -1843,7 +1529,7 @@
      }
     }
    ],
-   "secs": 8.1
+   "secs": 8.0
   },
   "IKE:c2s1": {
    "views": 220,
@@ -1877,12 +1563,14 @@
       {
        "support": 0.0,
        "gain_bits": -312.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1130.7,
-       "views": 180
+       "views": 180,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -1921,12 +1609,14 @@
       {
        "support": 0.0,
        "gain_bits": -312.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1130.7,
-       "views": 180
+       "views": 180,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -1965,12 +1655,14 @@
       {
        "support": 0.0,
        "gain_bits": -312.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1130.7,
-       "views": 180
+       "views": 180,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -2009,12 +1701,14 @@
       {
        "support": 0.0,
        "gain_bits": -312.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1130.7,
-       "views": 180
+       "views": 180,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -2053,12 +1747,14 @@
       {
        "support": 0.0,
        "gain_bits": -312.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1130.7,
-       "views": 180
+       "views": 180,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -2097,12 +1793,14 @@
       {
        "support": 0.0,
        "gain_bits": -312.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1130.7,
-       "views": 180
+       "views": 180,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -2141,12 +1839,14 @@
       {
        "support": 0.0,
        "gain_bits": -624.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -2546.7,
-       "views": 180
+       "views": 180,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -2185,12 +1885,14 @@
       {
        "support": 0.0,
        "gain_bits": -624.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -2546.7,
-       "views": 180
+       "views": 180,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -2229,12 +1931,14 @@
       {
        "support": 0.0,
        "gain_bits": -624.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -2546.7,
-       "views": 180
+       "views": 180,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -2273,12 +1977,14 @@
       {
        "support": 0.0,
        "gain_bits": -624.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -2546.7,
-       "views": 180
+       "views": 180,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -2317,12 +2023,14 @@
       {
        "support": 0.0,
        "gain_bits": -624.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -2546.7,
-       "views": 180
+       "views": 180,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -2361,12 +2069,14 @@
       {
        "support": 0.0,
        "gain_bits": -624.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -2546.7,
-       "views": 180
+       "views": 180,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -2383,7 +2093,7 @@
      }
     }
    ],
-   "secs": 25.9
+   "secs": 24.9
   },
   "IKE:c2s1->s2c1": {
    "views": 220,
@@ -2409,17 +2119,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 220,
-     "gain_bits": 6666.3,
+     "gain_bits": 6663.7,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 4118.1,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 2385.8,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -2447,17 +2159,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 220,
-     "gain_bits": 3490.4,
+     "gain_bits": 3487.8,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 2240.0,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 1280.0,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -2485,17 +2199,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 220,
-     "gain_bits": 2469.5,
+     "gain_bits": 2466.9,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 1468.3,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 948.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -2523,17 +2239,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 220,
-     "gain_bits": 1873.9,
+     "gain_bits": 1871.3,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 1219.7,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 588.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -2561,17 +2279,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 220,
-     "gain_bits": 357.1,
+     "gain_bits": 354.5,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 265.9,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 168.0,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -2599,17 +2319,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 220,
-     "gain_bits": 213.1,
+     "gain_bits": 210.5,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 153.9,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 96.0,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -2637,17 +2359,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 220,
-     "gain_bits": 213.1,
+     "gain_bits": 210.5,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 153.9,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 96.0,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -2682,17 +2406,19 @@
       {
        "support": 1.0,
        "gain_bits": 136.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 80.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
-     "control_support": 0.3388,
-     "control_pairs": 366,
-     "control_gain_bits": -1971.0,
+     "control_support": 0.0,
+     "control_pairs": 362,
+     "control_gain_bits": -2566.0,
      "status": "admitted",
      "reasons": [],
      "provenance": {
@@ -2724,17 +2450,19 @@
       {
        "support": 1.0,
        "gain_bits": 136.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 80.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
-     "control_support": 0.3529,
-     "control_pairs": 374,
-     "control_gain_bits": -1994.7,
+     "control_support": 0.0,
+     "control_pairs": 362,
+     "control_gain_bits": -2582.0,
      "status": "admitted",
      "reasons": [],
      "provenance": {
@@ -2766,17 +2494,19 @@
       {
        "support": 1.0,
        "gain_bits": 136.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 80.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
-     "control_support": 0.3529,
-     "control_pairs": 374,
-     "control_gain_bits": -1994.7,
+     "control_support": 0.0,
+     "control_pairs": 362,
+     "control_gain_bits": -2582.0,
      "status": "admitted",
      "reasons": [],
      "provenance": {
@@ -2808,12 +2538,14 @@
       {
        "support": 0.7143,
        "gain_bits": -135.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -32.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -2852,12 +2584,14 @@
       {
        "support": 0.7143,
        "gain_bits": -135.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -32.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -2896,12 +2630,14 @@
       {
        "support": 0.7143,
        "gain_bits": -135.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -32.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -2940,12 +2676,14 @@
       {
        "support": 0.7143,
        "gain_bits": -135.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -32.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -2984,12 +2722,14 @@
       {
        "support": 0.7143,
        "gain_bits": -135.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -32.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3028,12 +2768,14 @@
       {
        "support": 0.7143,
        "gain_bits": -135.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -32.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3072,12 +2814,14 @@
       {
        "support": 0.7143,
        "gain_bits": -135.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -32.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3116,12 +2860,14 @@
       {
        "support": 0.7143,
        "gain_bits": -135.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -32.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3160,12 +2906,14 @@
       {
        "support": 0.7143,
        "gain_bits": -135.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -32.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3204,12 +2952,14 @@
       {
        "support": 0.7143,
        "gain_bits": -423.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -160.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3248,12 +2998,14 @@
       {
        "support": 0.7143,
        "gain_bits": -423.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -160.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3292,12 +3044,14 @@
       {
        "support": 0.7143,
        "gain_bits": -423.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -160.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3340,17 +3094,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 220,
-     "gain_bits": 213.1,
+     "gain_bits": 210.5,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 153.9,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 96.0,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3378,17 +3134,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 220,
-     "gain_bits": 213.1,
+     "gain_bits": 210.5,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 153.9,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 96.0,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3422,12 +3180,14 @@
       {
        "support": 1.0,
        "gain_bits": 153.9,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 96.0,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3462,12 +3222,14 @@
       {
        "support": 1.0,
        "gain_bits": 136.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 80.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3502,12 +3264,14 @@
       {
        "support": 1.0,
        "gain_bits": 136.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 80.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3543,17 +3307,19 @@
       {
        "support": 1.0,
        "gain_bits": 136.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 80.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
-     "control_support": 0.3388,
-     "control_pairs": 366,
-     "control_gain_bits": -1971.0,
+     "control_support": 0.0,
+     "control_pairs": 362,
+     "control_gain_bits": -2566.0,
      "status": "admitted",
      "reasons": [],
      "provenance": {
@@ -3586,12 +3352,14 @@
       {
        "support": 0.7143,
        "gain_bits": -135.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -32.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3631,12 +3399,14 @@
       {
        "support": 0.7143,
        "gain_bits": -135.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -32.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3676,12 +3446,14 @@
       {
        "support": 0.7143,
        "gain_bits": -423.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -160.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3721,12 +3493,14 @@
       {
        "support": 0.7143,
        "gain_bits": -423.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -160.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3766,12 +3540,14 @@
       {
        "support": 0.7143,
        "gain_bits": -423.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -160.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3811,12 +3587,14 @@
       {
        "support": 0.7143,
        "gain_bits": -423.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -160.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3856,12 +3634,14 @@
       {
        "support": 0.7143,
        "gain_bits": -423.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -160.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3901,12 +3681,14 @@
       {
        "support": 0.7143,
        "gain_bits": -423.8,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -160.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -3946,17 +3728,19 @@
       {
        "support": 0.7143,
        "gain_bits": -198.9,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -80.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
-     "control_support": 0.024,
-     "control_pairs": 375,
-     "control_gain_bits": -2451.4,
+     "control_support": 0.0,
+     "control_pairs": 366,
+     "control_gain_bits": -2403.9,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -3991,17 +3775,19 @@
       {
        "support": 0.7143,
        "gain_bits": -198.9,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -80.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
-     "control_support": 0.024,
-     "control_pairs": 375,
-     "control_gain_bits": -2451.3,
+     "control_support": 0.0,
+     "control_pairs": 366,
+     "control_gain_bits": -2403.9,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -4036,17 +3822,19 @@
       {
        "support": 0.7143,
        "gain_bits": -198.9,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -80.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
-     "control_support": 0.024,
-     "control_pairs": 375,
-     "control_gain_bits": -2451.3,
+     "control_support": 0.0,
+     "control_pairs": 366,
+     "control_gain_bits": -2403.9,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -4081,17 +3869,19 @@
       {
        "support": 0.7143,
        "gain_bits": -494.9,
-       "views": 140
+       "views": 140,
+       "informative": true
       },
       {
        "support": 0.75,
        "gain_bits": -216.9,
-       "views": 80
+       "views": 80,
+       "informative": true
       }
      ],
-     "control_support": 0.024,
-     "control_pairs": 375,
-     "control_gain_bits": -5395.4,
+     "control_support": 0.0,
+     "control_pairs": 366,
+     "control_gain_bits": -5347.9,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -4103,7 +3893,7 @@
      }
     }
    ],
-   "secs": 26.4
+   "secs": 23.3
   },
   "OpenVPN:c2s1": {
    "views": 208,
@@ -4127,17 +3917,19 @@
      "constant": 0,
      "support": 0.9805,
      "views": 205,
-     "gain_bits": 72.5,
+     "gain_bits": 69.9,
      "heldout": [
       {
        "support": 0.9829,
        "gain_bits": 71.1,
-       "views": 117
+       "views": 117,
+       "informative": true
       },
       {
        "support": 0.9773,
        "gain_bits": 31.2,
-       "views": 88
+       "views": 88,
+       "informative": true
       }
      ],
      "control_support": 0.9805,
@@ -4154,7 +3946,7 @@
      }
     }
    ],
-   "secs": 5.7
+   "secs": 5.1
   },
   "OpenVPN:c2s1->s2c1": {
    "views": 208,
@@ -4177,17 +3969,19 @@
      "constant": 0,
      "support": 0.932,
      "views": 206,
-     "gain_bits": 143.0,
+     "gain_bits": 140.4,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 8.0,
-       "views": 19
+       "views": 19,
+       "informative": false
       },
       {
        "support": 0.9251,
        "gain_bits": 133.6,
-       "views": 187
+       "views": 187,
+       "informative": true
       }
      ],
      "control_support": 0.932,
@@ -4204,7 +3998,7 @@
      }
     }
    ],
-   "secs": 1.9
+   "secs": 1.3
   },
   "OpenVPN:s2c1": {
    "views": 208,
@@ -4227,17 +4021,19 @@
      "constant": 0,
      "support": 0.932,
      "views": 206,
-     "gain_bits": 143.0,
+     "gain_bits": 140.4,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 8.0,
-       "views": 19
+       "views": 19,
+       "informative": false
       },
       {
        "support": 0.9251,
        "gain_bits": 133.6,
-       "views": 187
+       "views": 187,
+       "informative": true
       }
      ],
      "control_support": 0.932,
@@ -4254,7 +4050,7 @@
      }
     }
    ],
-   "secs": 14.5
+   "secs": 12.0
   },
   "STUN/TURN:c2s1": {
    "views": 301,
@@ -4280,17 +4076,19 @@
      "constant": -20,
      "support": 0.9967,
      "views": 301,
-     "gain_bits": 652.5,
+     "gain_bits": 650.0,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 159.8,
-       "views": 159
+       "views": 159,
+       "informative": true
       },
       {
        "support": 0.993,
        "gain_bits": 316.0,
-       "views": 142
+       "views": 142,
+       "informative": true
       }
      ],
      "control_support": 0.0023,
@@ -4327,17 +4125,19 @@
       {
        "support": 0.2453,
        "gain_bits": -1079.8,
-       "views": 159
+       "views": 159,
+       "informative": false
       },
       {
        "support": 0.2887,
        "gain_bits": -670.8,
-       "views": 142
+       "views": 142,
+       "informative": false
       }
      ],
-     "control_support": 0.4562,
-     "control_pairs": 434,
-     "control_gain_bits": -1676.5,
+     "control_support": 0.0,
+     "control_pairs": 326,
+     "control_gain_bits": -2182.3,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -4372,17 +4172,19 @@
       {
        "support": 0.2453,
        "gain_bits": -2031.8,
-       "views": 159
+       "views": 159,
+       "informative": false
       },
       {
        "support": 0.2887,
        "gain_bits": -1446.8,
-       "views": 142
+       "views": 142,
+       "informative": false
       }
      ],
-     "control_support": 0.4562,
-     "control_pairs": 434,
-     "control_gain_bits": -3572.5,
+     "control_support": 0.0,
+     "control_pairs": 326,
+     "control_gain_bits": -4806.3,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -4417,17 +4219,19 @@
       {
        "support": 0.2453,
        "gain_bits": -2031.8,
-       "views": 159
+       "views": 159,
+       "informative": false
       },
       {
        "support": 0.2887,
        "gain_bits": -1446.8,
-       "views": 142
+       "views": 142,
+       "informative": false
       }
      ],
-     "control_support": 0.4562,
-     "control_pairs": 434,
-     "control_gain_bits": -3572.5,
+     "control_support": 0.0,
+     "control_pairs": 326,
+     "control_gain_bits": -4806.3,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -4461,12 +4265,14 @@
       {
        "support": 0.0,
        "gain_bits": -952.0,
-       "views": 120
+       "views": 120,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -678.8,
-       "views": 101
+       "views": 101,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -4505,12 +4311,14 @@
       {
        "support": 0.0,
        "gain_bits": -952.0,
-       "views": 120
+       "views": 120,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -678.8,
-       "views": 101
+       "views": 101,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -4549,12 +4357,14 @@
       {
        "support": 0.0,
        "gain_bits": -1904.0,
-       "views": 120
+       "views": 120,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1462.8,
-       "views": 101
+       "views": 101,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -4593,12 +4403,14 @@
       {
        "support": 0.0,
        "gain_bits": -1904.0,
-       "views": 120
+       "views": 120,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1462.8,
-       "views": 101
+       "views": 101,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -4637,12 +4449,14 @@
       {
        "support": 0.0,
        "gain_bits": -1904.0,
-       "views": 120
+       "views": 120,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1462.8,
-       "views": 101
+       "views": 101,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -4681,12 +4495,14 @@
       {
        "support": 0.0,
        "gain_bits": -1904.0,
-       "views": 120
+       "views": 120,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1462.8,
-       "views": 101
+       "views": 101,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -4725,12 +4541,14 @@
       {
        "support": 0.0,
        "gain_bits": -1904.0,
-       "views": 120
+       "views": 120,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1462.8,
-       "views": 101
+       "views": 101,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -4769,12 +4587,14 @@
       {
        "support": 0.0,
        "gain_bits": -1904.0,
-       "views": 120
+       "views": 120,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1462.8,
-       "views": 101
+       "views": 101,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -4814,17 +4634,19 @@
       {
        "support": 0.0,
        "gain_bits": -952.0,
-       "views": 120
+       "views": 120,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -678.8,
-       "views": 101
+       "views": 101,
+       "informative": false
       }
      ],
-     "control_support": 0.2219,
-     "control_pairs": 434,
-     "control_gain_bits": -2040.9,
+     "control_support": 0.0,
+     "control_pairs": 353,
+     "control_gain_bits": -1856.3,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -4836,7 +4658,7 @@
      }
     }
    ],
-   "secs": 8.3
+   "secs": 6.9
   },
   "STUN/TURN:c2s1->s2c1": {
    "views": 301,
@@ -4862,17 +4684,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 301,
-     "gain_bits": 9586.4,
+     "gain_bits": 9583.8,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 7040.0,
-       "views": 220
+       "views": 220,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 2592.0,
-       "views": 81
+       "views": 81,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -4900,17 +4724,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 301,
-     "gain_bits": 9586.4,
+     "gain_bits": 9583.8,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 7040.0,
-       "views": 220
+       "views": 220,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 2592.0,
-       "views": 81
+       "views": 81,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -4938,17 +4764,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 301,
-     "gain_bits": 9586.4,
+     "gain_bits": 9583.8,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 7040.0,
-       "views": 220
+       "views": 220,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 2592.0,
-       "views": 81
+       "views": 81,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -4976,17 +4804,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 301,
-     "gain_bits": 4786.4,
+     "gain_bits": 4783.8,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 3520.0,
-       "views": 220
+       "views": 220,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 1296.0,
-       "views": 81
+       "views": 81,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -5014,17 +4844,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 301,
-     "gain_bits": 2386.4,
+     "gain_bits": 2383.8,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 1760.0,
-       "views": 220
+       "views": 220,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 648.0,
-       "views": 81
+       "views": 81,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -5052,17 +4884,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 301,
-     "gain_bits": 448.3,
+     "gain_bits": 445.7,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 328.6,
-       "views": 220
+       "views": 220,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 159.8,
-       "views": 81
+       "views": 81,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -5098,17 +4932,19 @@
       {
        "support": 0.5409,
        "gain_bits": -687.2,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 1.0,
        "gain_bits": 8.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
-     "control_support": 0.0269,
-     "control_pairs": 335,
-     "control_gain_bits": -2203.4,
+     "control_support": 0.0,
+     "control_pairs": 326,
+     "control_gain_bits": -2166.3,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -5143,17 +4979,19 @@
       {
        "support": 0.5455,
        "gain_bits": -678.9,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 1.0,
        "gain_bits": 8.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
-     "control_support": 0.4631,
-     "control_pairs": 434,
-     "control_gain_bits": -1682.2,
+     "control_support": 0.0,
+     "control_pairs": 326,
+     "control_gain_bits": -2182.3,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -5187,17 +5025,19 @@
       {
        "support": 0.442,
        "gain_bits": -686.6,
-       "views": 181
+       "views": 181,
+       "informative": false
       },
       {
        "support": 1.0,
        "gain_bits": 8.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       }
      ],
-     "control_support": 0.0134,
-     "control_pairs": 374,
-     "control_gain_bits": -2444.5,
+     "control_support": 0.0,
+     "control_pairs": 369,
+     "control_gain_bits": -2416.0,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -5220,17 +5060,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 299,
-     "gain_bits": 250.6,
+     "gain_bits": 248.0,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 8.0,
-       "views": 219
+       "views": 219,
+       "informative": false
       },
       {
        "support": 1.0,
        "gain_bits": 8.0,
-       "views": 80
+       "views": 80,
+       "informative": false
       }
      ],
      "control_support": 1.0,
@@ -5258,17 +5100,19 @@
      "constant": 0,
      "support": 1.0,
      "views": 299,
-     "gain_bits": 250.6,
+     "gain_bits": 248.0,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 8.0,
-       "views": 219
+       "views": 219,
+       "informative": false
       },
       {
        "support": 1.0,
        "gain_bits": 8.0,
-       "views": 80
+       "views": 80,
+       "informative": false
       }
      ],
      "control_support": 1.0,
@@ -5307,17 +5151,19 @@
       {
        "support": 0.442,
        "gain_bits": -833.3,
-       "views": 181
+       "views": 181,
+       "informative": false
       },
       {
        "support": 1.0,
        "gain_bits": 8.0,
-       "views": 40
+       "views": 40,
+       "informative": false
       }
      ],
-     "control_support": 0.1791,
-     "control_pairs": 374,
-     "control_gain_bits": -2397.4,
+     "control_support": 0.0,
+     "control_pairs": 307,
+     "control_gain_bits": -2197.7,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -5349,12 +5195,14 @@
       {
        "support": 0.0,
        "gain_bits": -1000000000.0,
-       "views": 0
+       "views": 0,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1000000000.0,
-       "views": 0
+       "views": 0,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -5391,12 +5239,14 @@
       {
        "support": 0.0,
        "gain_bits": -1000000000.0,
-       "views": 0
+       "views": 0,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1000000000.0,
-       "views": 0
+       "views": 0,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -5433,12 +5283,14 @@
       {
        "support": 0.0,
        "gain_bits": -1000000000.0,
-       "views": 0
+       "views": 0,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1000000000.0,
-       "views": 0
+       "views": 0,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -5475,12 +5327,14 @@
       {
        "support": 0.0,
        "gain_bits": -1000000000.0,
-       "views": 0
+       "views": 0,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1000000000.0,
-       "views": 0
+       "views": 0,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -5517,12 +5371,14 @@
       {
        "support": 0.0,
        "gain_bits": -1000000000.0,
-       "views": 0
+       "views": 0,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1000000000.0,
-       "views": 0
+       "views": 0,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -5560,12 +5416,14 @@
       {
        "support": 0.0,
        "gain_bits": -1000000000.0,
-       "views": 0
+       "views": 0,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1000000000.0,
-       "views": 0
+       "views": 0,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -5582,7 +5440,7 @@
      }
     }
    ],
-   "secs": 3.6
+   "secs": 2.9
   },
   "STUN/TURN:s2c1": {
    "views": 301,
@@ -5606,17 +5464,19 @@
      "constant": -20,
      "support": 0.9967,
      "views": 301,
-     "gain_bits": 810.3,
+     "gain_bits": 807.7,
      "heldout": [
       {
        "support": 0.9955,
        "gain_bits": 470.4,
-       "views": 220
+       "views": 220,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 113.0,
-       "views": 81
+       "views": 81,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -5655,17 +5515,19 @@
       {
        "support": 0.0,
        "gain_bits": -1287.3,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -551.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
-     "control_support": 0.1845,
-     "control_pairs": 439,
-     "control_gain_bits": -2240.5,
+     "control_support": 0.0,
+     "control_pairs": 358,
+     "control_gain_bits": -2055.9,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -5702,17 +5564,19 @@
       {
        "support": 0.0,
        "gain_bits": -3007.3,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1183.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
-     "control_support": 0.1845,
-     "control_pairs": 439,
-     "control_gain_bits": -5104.5,
+     "control_support": 0.0,
+     "control_pairs": 358,
+     "control_gain_bits": -4919.9,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -5749,17 +5613,19 @@
       {
        "support": 0.0,
        "gain_bits": -3007.3,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1183.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
-     "control_support": 0.1845,
-     "control_pairs": 439,
-     "control_gain_bits": -5104.5,
+     "control_support": 0.0,
+     "control_pairs": 358,
+     "control_gain_bits": -4919.9,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -5796,17 +5662,19 @@
       {
        "support": 0.0,
        "gain_bits": -3007.3,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1183.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
-     "control_support": 0.1845,
-     "control_pairs": 439,
-     "control_gain_bits": -5104.5,
+     "control_support": 0.0,
+     "control_pairs": 358,
+     "control_gain_bits": -4919.9,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -5843,17 +5711,19 @@
       {
        "support": 0.0,
        "gain_bits": -3007.3,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1183.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
-     "control_support": 0.1845,
-     "control_pairs": 439,
-     "control_gain_bits": -5104.5,
+     "control_support": 0.0,
+     "control_pairs": 358,
+     "control_gain_bits": -4919.9,
      "status": "rejected",
      "reasons": [
       "heldout"
@@ -5889,12 +5759,14 @@
       {
        "support": 0.0,
        "gain_bits": -1287.3,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -640.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -5935,12 +5807,14 @@
       {
        "support": 0.0,
        "gain_bits": -1287.3,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -640.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -5981,12 +5855,14 @@
       {
        "support": 0.0,
        "gain_bits": -1287.3,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -640.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -6027,12 +5903,14 @@
       {
        "support": 0.0,
        "gain_bits": -1287.3,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -640.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -6073,12 +5951,14 @@
       {
        "support": 0.0,
        "gain_bits": -1287.3,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -640.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -6119,12 +5999,14 @@
       {
        "support": 0.0,
        "gain_bits": -1287.3,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -640.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -6165,12 +6047,14 @@
       {
        "support": 0.0,
        "gain_bits": -3007.3,
-       "views": 220
+       "views": 220,
+       "informative": false
       },
       {
        "support": 0.0,
        "gain_bits": -1280.0,
-       "views": 81
+       "views": 81,
+       "informative": false
       }
      ],
      "control_support": 0.0,
@@ -6187,7 +6071,7 @@
      }
     }
    ],
-   "secs": 14.8
+   "secs": 12.5
   },
   "WireGuard:c2s1": {
    "views": 40,
@@ -6197,7 +6081,7 @@
    "n_lineages": 1,
    "intra": true,
    "relations": [],
-   "secs": 15.7
+   "secs": 13.7
   },
   "WireGuard:c2s1->s2c1": {
    "views": 40,
@@ -6222,7 +6106,7 @@
      "constant": 0,
      "support": 1.0,
      "views": 40,
-     "gain_bits": 1234.4,
+     "gain_bits": 1231.8,
      "heldout": "single-lineage",
      "control_support": 0.0,
      "control_pairs": 320,
@@ -6251,7 +6135,7 @@
      "constant": 0,
      "support": 1.0,
      "views": 40,
-     "gain_bits": 1234.4,
+     "gain_bits": 1231.8,
      "heldout": "single-lineage",
      "control_support": 0.0,
      "control_pairs": 320,
@@ -6280,7 +6164,7 @@
      "constant": 0,
      "support": 1.0,
      "views": 40,
-     "gain_bits": 1234.4,
+     "gain_bits": 1231.8,
      "heldout": "single-lineage",
      "control_support": 0.0,
      "control_pairs": 320,
@@ -6309,7 +6193,7 @@
      "constant": 0,
      "support": 1.0,
      "views": 40,
-     "gain_bits": 1234.4,
+     "gain_bits": 1231.8,
      "heldout": "single-lineage",
      "control_support": 0.0,
      "control_pairs": 320,
@@ -6338,7 +6222,7 @@
      "constant": 0,
      "support": 1.0,
      "views": 40,
-     "gain_bits": 610.4,
+     "gain_bits": 607.8,
      "heldout": "single-lineage",
      "control_support": 0.0,
      "control_pairs": 320,
@@ -6367,7 +6251,7 @@
      "constant": 0,
      "support": 1.0,
      "views": 40,
-     "gain_bits": 610.4,
+     "gain_bits": 607.8,
      "heldout": "single-lineage",
      "control_support": 0.0,
      "control_pairs": 320,
@@ -6396,7 +6280,7 @@
      "constant": 0,
      "support": 1.0,
      "views": 40,
-     "gain_bits": 610.4,
+     "gain_bits": 607.8,
      "heldout": "single-lineage",
      "control_support": 0.0,
      "control_pairs": 320,
@@ -6425,7 +6309,7 @@
      "constant": 0,
      "support": 1.0,
      "views": 40,
-     "gain_bits": 610.4,
+     "gain_bits": 607.8,
      "heldout": "single-lineage",
      "control_support": 0.0,
      "control_pairs": 320,
@@ -6454,7 +6338,7 @@
      "constant": 0,
      "support": 1.0,
      "views": 40,
-     "gain_bits": 610.4,
+     "gain_bits": 607.8,
      "heldout": "single-lineage",
      "control_support": 0.0,
      "control_pairs": 320,
@@ -6483,7 +6367,7 @@
      "constant": 0,
      "support": 1.0,
      "views": 40,
-     "gain_bits": 610.4,
+     "gain_bits": 607.8,
      "heldout": "single-lineage",
      "control_support": 0.0,
      "control_pairs": 320,
@@ -6512,7 +6396,7 @@
      "constant": 0,
      "support": 1.0,
      "views": 40,
-     "gain_bits": 610.4,
+     "gain_bits": 607.8,
      "heldout": "single-lineage",
      "control_support": 0.0,
      "control_pairs": 320,
@@ -6541,7 +6425,7 @@
      "constant": 0,
      "support": 1.0,
      "views": 40,
-     "gain_bits": 610.4,
+     "gain_bits": 607.8,
      "heldout": "single-lineage",
      "control_support": 0.0,
      "control_pairs": 320,
@@ -6566,7 +6450,7 @@
    "n_lineages": 1,
    "intra": true,
    "relations": [],
-   "secs": 10.2
+   "secs": 9.0
   },
   "m3-L2": {
    "views": 480,
@@ -6596,17 +6480,19 @@
      "constant": 1012,
      "support": 1.0,
      "views": 480,
-     "gain_bits": 3048.2,
+     "gain_bits": 3045.6,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 1502.3,
-       "views": 180
+       "views": 180,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 2155.9,
-       "views": 300
+       "views": 300,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -6620,7 +6506,7 @@
      }
     }
    ],
-   "secs": 7.7
+   "secs": 6.8
   },
   "m3-L4": {
    "views": 480,
@@ -6650,17 +6536,19 @@
      "constant": -1,
      "support": 1.0,
      "views": 480,
-     "gain_bits": 2749.8,
+     "gain_bits": 2747.2,
      "heldout": [
       {
        "support": 1.0,
        "gain_bits": 1850.7,
-       "views": 300
+       "views": 300,
+       "informative": true
       },
       {
        "support": 1.0,
        "gain_bits": 1189.3,
-       "views": 180
+       "views": 180,
+       "informative": true
       }
      ],
      "control_support": 0.0,
@@ -6674,7 +6562,7 @@
      }
     }
    ],
-   "secs": 7.5
+   "secs": 6.1
   }
  },
  "schema": "relation-learner/1"

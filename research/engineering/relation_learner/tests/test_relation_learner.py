@@ -66,6 +66,31 @@ class Planted(unittest.TestCase):
                 views.append((li, x, bytes(y), len(views)))
         self.assertEqual([r for r in R.mine(views, False) if r["spec"]["type"] in ("affine", "xor")], [])
 
+    def test_uninformative_held_out_half_is_weak_not_admitted(self):
+        rng = random.Random(9)
+        views = []
+        for li, lens in (("A", range(20, 60)), ("B", [30] * 40)):
+            for L in lens:
+                m = bytes([L - 1]) + bytes(rng.randrange(256) for _ in range(L - 1))
+                views.append((li, m, m, len(views)))
+        rel = R.mine(views, True, return_rejected=True)
+        got = [r for r in rel if r["spec"]["type"] == "length" and r["spec"]["target"]["offset"] == 0 and r["spec"]["target"]["width"] == 1]
+        self.assertTrue(got)
+        self.assertTrue(all(r["status"] == "weak" for r in got))
+        self.assertIn("held-out-uninformative", got[0]["reasons"])
+
+    def test_many_to_one_table_passes_the_prediction_based_control(self):
+        rng = random.Random(4)
+        views = []
+        for li in range(4):
+            for i in range(40):
+                sel = rng.choice([1, 2, 3, 4])
+                x = bytes(rng.randrange(256) for _ in range(10)); x = x[:5] + bytes([sel]) + x[6:]
+                y = bytearray(rng.randrange(256) for _ in range(10)); y[3] = {1: 7, 2: 7, 3: 9, 4: 9}[sel]
+                views.append((li, x, bytes(y), len(views)))
+        rel = [r for r in R.mine(views, False) if r["spec"]["type"] == "table" and r["spec"]["selector_offset"] == 5 and r["spec"]["target"]["offset"] == 3]
+        self.assertTrue(rel)
+
     def test_noise(self):
         _, ok = recovered("affine", 2, noise=0.05)
         self.assertTrue(ok)
