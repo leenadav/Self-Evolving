@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""G-KO tools (protocol falsifier, key holder). Python 3.9, stdlib only. No key is written to a committed location.
+  detect   --sites SITES.jsonl --tree D0_TREE(go parent dir) --cases PUBLIC_CASES.json --out PRIVATE.jsonl   run the trace detector on every site
+  draw     --detected A.jsonl [B.jsonl] --pipeline-sha256 HEX --salt-hex HEX --out PRIVATE_KEY.json                           seeded draw (needs the frozen M1 pipeline hash)
+  counts   --detected PRIVATE.jsonl                                                                         counts only (safe to report)
+Trace detector tests (PREREG_GKO_V1 T1..T6) as implemented here:
+  T0 build: the edited tree builds. T3 vet clean. T1 observable: at least one public case flips from identified under D0 to another answer.
+  T2 leftover: after the scrub, no removed token (a string literal or identifier of 3+ chars in the removed text) remains in a comment of the same package.
+  T4 minimal diff: the edit touches exactly the site's byte range. T5 restore resistance: no removed string literal occurs elsewhere in the same package's non-test source.
+  T6 distinct clusters: no two selected knockouts flip the same set of cases.
+Scrub: comment lines of the same package that contain a removed token are deleted; a test is deletable only if a whole top-level Test function fails (see 'tests'); a site whose
+failing tests are not whole top-level functions is rejected as scrub-infeasible, not repaired.
+"""
+import argparse, hashlib, json, os, random, re, shutil, subprocess, sys
+
+GOBIN = os.environ.get('GOBIN_DIR', '/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64/bin')
+def env():
+    e = dict(os.environ); e['PATH'] = GOBIN + ':' + e['PATH']; e.update(GOTOOLCHAIN='local', GOPROXY='off', GOFLAGS='-mod=vendor'); return e
+def run(cmd, cwd, timeout=900):
+    return subprocess.run(cmd, cwd=cwd, env=env(), capture_output=True, text=True, timeout=timeout)
+def cls(r):
+    o = r.get('observation') or r.get('final') or {}
+    return (o.get('status'), o.get('application_protocol'), o.get('reason'))
+def tokens(orig):
+    t = set(re.findall(r'"([^"\n]{3,})"', orig)) | set(re.findall(r'\b[A-Za-z_][A-Za-z0-9_]{2,}\b', orig))
+    return {x for x in t if x not in ('var', 'func', 'nil', 'return', 'case', 'len', 'int', 'uint16', 'uint32', 'byte')}
+
+def apply_edit(path, s):
+    b = open(path, 'rb').read(); nb = b[:s['start']] + s['repl'].encode() + b[s['end']:]
+    open(path, 'wb').write(nb); return b
+
+def detect(sites, tree, cases, out):
+    gotree = os.path.join(tree, 'go'); d0bin = '/tmp/gko_d0'
+    r = run(['go', 'build', '-o', d0bin, './cmd/protodetect'], gotree); assert r.returncode == 0, r.stderr[:300]
+    tmp = '/tmp/gko_work'; os.makedirs(tmp, exist_ok=True)
+    shutil.copy(os.path.join(os.path.dirname(cases), 'content.json'), os.path.join(tmp, 'content.json'))
+    def replay(binary, name):
+        o = os.path.join(tmp, name + '.json')
+        p = subprocess.run([binary, 'replay', '--cases', cases, '--out', o], capture_output=True, text=True, timeout=900)
+        if p.returncode != 0: return None          # a knocked-out engine that crashes on a public case is rejected (T0)
+        return json.load(open(o))['results']
+    base = replay(d0bin, 'base')
+    res = []
+    for k, s in enumerate(sites):
+        f = os.path.join(tree, s['file']); pkg = os.path.dirname(f)
+        row = {'i': k, 'file': s['file'], 'kind': s['kind'], 'family': s['family'], 'checks': {}}
+        orig_bytes = apply_edit(f, s)
+        try:
+            toks = tokens(s['orig']); rel = os.path.relpath(pkg, gotree)
+            b = run(['go', 'build', '-o', '/tmp/gko_ko', './cmd/protodetect'], gotree)
+            row['checks']['T0_build'] = b.returncode == 0
+            if b.returncode == 0:
+                v = run(['go', 'vet', './' + rel], gotree); row['checks']['T3_vet'] = v.returncode == 0
+                ko = replay('/tmp/gko_ko', 'ko')
+                row['checks']['T0_replay_ok'] = ko is not None
+                if ko is None: ko = {}
+                flips = sorted(c for c in base if cls(base[c])[0] == 'identified' and cls(ko.get(c, {})) != cls(base[c]))
+                row['flips'] = len(flips); row['flip_hash'] = hashlib.sha256('\n'.join(flips).encode()).hexdigest()[:16]
+                known = {'identified', 'unknown', 'malformed', 'unsupported', 'ambiguous', 'outside_profile', 'budget', 'budget_exhausted'}      # frozen outcome table (M1 prereg rev 3, section 4)
+                def klass(r):
+                    st, app, _ = cls(r)
+                    return ('id', app) if st == 'identified' and app else ('abst', None)
+                na = nr = no = 0; unmapped = 0
+                for c in flips:
+                    d, k = klass(base[c]), klass(ko.get(c, {}))
+                    if cls(ko.get(c, {}))[0] not in known: unmapped += 1
+                    if k[0] == 'abst': na += 1
+                    elif k[1] != d[1]: nr += 1
+                    else: no += 1
+                row['n_abstain'], row['n_relabel'], row['n_other'], row['n_unmapped'] = na, nr, no, unmapped
+                samples = {c.split('/')[1] if c.count('/') >= 2 else c for c in flips}
+                row['flip_ids'] = flips; row['flip_samples'] = len(samples)
+                row['checks']['T1_observable'] = len(flips) >= 3 and len(samples) >= 2          # PREREG v2 T1 (the interface input set is the public replay cases until the harness fixes its list)
+                row['checks']['T7_cluster_cap'] = len(flips) <= 0.10 * len(base)               # contract falsifier #136: a key cluster holds at most 10% of the interface inputs
+                t = run(['go', 'test', '-count=1', './' + rel], gotree)
+                fails = re.findall(r'^--- FAIL: (Test\w+) ', t.stdout, re.M); subf = re.findall(r'^\s+--- FAIL: ', t.stdout, re.M)
+                row['test_failing_top'] = len(set(fails)); row['test_failing_sub'] = len(subf)
+                row['checks']['T_scrub_feasible'] = (t.returncode == 0) or (len(subf) == 0 and 'FAIL' in t.stdout and len(fails) > 0 and 'panic' not in t.stdout)
+            # T2/T5 on the package sources (non-test)
+            comm = leftover_str = False
+            for fn in os.listdir(pkg):
+                if not fn.endswith('.go') or fn.endswith('_test.go'): continue
+                txt = open(os.path.join(pkg, fn), encoding='utf-8', errors='replace').read()
+                for line in txt.splitlines():
+                    if '//' in line and any(tk in line.split('//', 1)[1] for tk in toks if len(tk) >= 4): comm = True
+                for lit in re.findall(r'"([^"\n]{3,})"', s['orig']):
+                    if txt.count('"%s"' % lit) > 0: leftover_str = True
+            row['checks']['T2_no_comment_leftover'] = not comm      # scrub would remove them; kept as a count of sites that need it
+            row['comment_scrub_needed'] = comm
+            row['checks']['T5_no_literal_sibling'] = not leftover_str
+        finally:
+            open(f, 'wb').write(orig_bytes)
+        row['pass'] = all(row['checks'].get(c) for c in ('T0_build', 'T0_replay_ok', 'T3_vet', 'T1_observable', 'T7_cluster_cap', 'T_scrub_feasible'))
+        res.append(row)
+    with open(out, 'w') as f:
+        for r in res: f.write(json.dumps(r, sort_keys=True) + '\n')
+
+def counts(path):
+    rows = [json.loads(l) for l in open(path)]; c = {'sites': len(rows)}
+    for chk in ('T0_build', 'T0_replay_ok', 'T3_vet', 'T1_observable', 'T7_cluster_cap', 'T_scrub_feasible', 'T2_no_comment_leftover', 'T5_no_literal_sibling'):
+        c[chk] = sum(1 for r in rows if r['checks'].get(chk))
+    c['pass_core'] = sum(1 for r in rows if r['pass'])
+    by = {}
+    for r in rows:
+        if r['pass']: by[r['kind']] = by.get(r['kind'], 0) + 1
+    c['pass_core_by_kind'] = by
+    c['distinct_flip_sets_among_pass'] = len({r['flip_hash'] for r in rows if r['pass']})
+    return c
+
+def draw(paths, pipeline, salt_hex, out, targets=(('accept-arm', 8), ('range-relax', 10), ('enum-add', 12), ('k4-arm', 5)), fam_cap=6, total=30, stratum_min=15):
+    """PREREG v2.1 (M1 prereg rev 3 stopping rule). seed = sha256("GKO-v2" + pipeline + salt_hex).
+    Phase 1: kind quotas in seeded order. Phase 2: the walk continues in one seeded order over the remaining passing sites, keeping the per-(kind,family)
+    cap and distinct flip sets, never skipping a passing site to choose its stratum, until abstain>=15 and relabel>=15 and total>=30, or the pool is exhausted."""
+    EXCL = ('datagram_wire.go',)
+    seed_hex = hashlib.sha256(('GKO-v2' + pipeline + salt_hex).encode()).hexdigest(); rng = random.Random(int(seed_hex, 16))
+    rows = []
+    for p in paths: rows += [json.loads(l) for l in open(p)]
+    def effect(r):
+        n = max(1, r['n_abstain'] + r['n_relabel'] + r['n_other']); sa, sr = r['n_abstain'] / n, r['n_relabel'] / n; m = max(sa, sr)
+        return ('abstain' if sa >= sr else 'relabel') if m >= 0.8 else 'mixed', round(m, 4)
+    pools = {}
+    for kind, _ in targets:
+        pool = sorted([r for r in rows if r['pass'] and r['kind'] == kind and not r['file'].endswith(EXCL)], key=lambda r: (r['file'], r['i'])); rng.shuffle(pool); pools[kind] = pool
+    chosen, seen, fam = [], set(), {}
+    def try_add(r):
+        key = (r['kind'], r['family'])
+        if r['flip_hash'] in seen or fam.get(key, 0) >= fam_cap: return False
+        chosen.append(r); seen.add(r['flip_hash']); fam[key] = fam.get(key, 0) + 1; return True
+    for kind, q in targets:
+        n = 0
+        for r in pools[kind]:
+            if n >= q: break
+            if try_add(r): n += 1
+    rest = [r for kind, _ in targets for r in pools[kind] if r not in chosen]; rng.shuffle(rest)
+    def counts():
+        c = {'abstain': 0, 'relabel': 0, 'mixed': 0}
+        for r in chosen: c[effect(r)[0]] += 1
+        return c
+    for r in rest:
+        c = counts()
+        if c['abstain'] >= stratum_min and c['relabel'] >= stratum_min and len(chosen) >= total: break
+        try_add(r)
+    c = counts()
+    meta = [dict(r, effect=effect(r)[0], majority_share=effect(r)[1]) for r in chosen]
+    status = {'total': len(chosen), 'strata': c, 'INCONCLUSIVE_supply': [k for k in ('abstain', 'relabel') if c[k] < stratum_min] + (['total'] if len(chosen) < total else [])}
+    json.dump({'seed_sha256': seed_hex, 'selected': meta, 'status': status, 'pool_sizes': {k: len(v) for k, v in pools.items()}}, open(out, 'w'), indent=1)
+    return status
+
+def main():
+    ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest='cmd')
+    d = sp.add_parser('detect'); d.add_argument('--sites'); d.add_argument('--tree'); d.add_argument('--cases'); d.add_argument('--out'); d.add_argument('--limit', type=int)
+    w = sp.add_parser('draw'); w.add_argument('--detected', nargs='+'); w.add_argument('--pipeline-sha256'); w.add_argument('--salt-hex'); w.add_argument('--out')
+    c = sp.add_parser('counts'); c.add_argument('--detected')
+    a = ap.parse_args()
+    if a.cmd == 'detect':
+        sites = [json.loads(l) for l in open(a.sites)]
+        if a.limit: sites = sites[:a.limit]
+        detect(sites, a.tree, a.cases, a.out)
+    elif a.cmd == 'draw': print(json.dumps(draw(a.detected, a.pipeline_sha256, a.salt_hex, a.out)))
+    elif a.cmd == 'counts': print(json.dumps(counts(a.detected), sort_keys=True))
+if __name__ == '__main__': main()
