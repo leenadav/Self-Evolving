@@ -339,11 +339,16 @@ def _controls(sp, views, intra, k, want=300):
 
 
 def _split(views, seed="rl"):
-    lins = sorted(set(v[0] for v in views))
-    a = set(l for l in lins if hashlib.sha256((seed + "|" + str(l)).encode()).digest()[0] % 2 == 0)
-    if len(a) in (0, len(lins)) and len(lins) >= 2:
-        a = set(lins[: len(lins) // 2])
-    return [v for v in views if v[0] in a], [v for v in views if v[0] not in a]
+    """Two halves of the lineages, balanced by view count: lineages in decreasing size (ties by a seeded hash) go to the half with fewer views so far."""
+    cnt = collections.Counter(v[0] for v in views)
+    order = sorted(cnt, key=lambda l: (-cnt[l], hashlib.sha256((seed + "|" + str(l)).encode()).digest()))
+    a, b, na, nb = set(), set(), 0, 0
+    for l in order:
+        if na <= nb:
+            a.add(l); na += cnt[l]
+        else:
+            b.add(l); nb += cnt[l]
+    return [v for v in views if v[0] in a], [v for v in views if v[0] in b]
 
 
 def _prune(sp, views, intra, k0=8, keep=0.6):
@@ -381,51 +386,57 @@ def mine(views, intra, types=TYPES, min_views=MIN_VIEWS, min_support=MIN_SUPPORT
         lo = _tstart_nominal(sp)
         if any(_overlap(lo, sp.w, u) for u in used):
             continue
-        rec = {"spec": sp.describe(), "constant": _jsonable(k), "support": round(p, 4), "views": n, "gain_bits": round(g, 1), "heldout": None, "control_support": None}
-        ok = True
-        reason, weak = [], False
-        if control:
-            ctrl_views, nctrl = _controls(sp, views, intra, k)
-            rec["control_pairs"] = nctrl
-            cs = _ctrl_support(sp, ctrl_views, intra, k)
-            rec["control_support"] = round(cs, 4)
-            if nctrl < MIN_CTRL:
-                ok = False; reason.append("unidentifiable: the source feature barely varies")
-            if sp.type == "table":    # a table has chance support (the modal share), so its control is the MDL gain on the mismatched views, which must be <= 0
-                rec["control_gain_bits"] = round(_table_fit(sp, ctrl_views, mapping=k)[4], 1)
-                ok = ok and rec["control_gain_bits"] <= 0
-                if rec["control_gain_bits"] > 0: reason.append("control")
-            else:
-                ok = ok and cs <= CTRL_MAX
-                if cs > CTRL_MAX: reason.append("control")
-        if heldout:
-            if len(lins) < 2:
-                rec["heldout"] = "single-lineage"
-                ok = False; reason.append("single-lineage")
-            else:
-                ho = []
-                for tr, te in ((A, B), (B, A)):
-                    if not tr or not te:
-                        ok = False
-                        continue
-                    ho.append(_heldout(sp, tr, te, intra, ntype))
-                rec["heldout"] = ho
-                floor = HO_SUPPORT if HO_SUPPORT is not None else min_support
-                ok = ok and len(ho) == 2 and all(x["support"] >= floor and x["gain_bits"] > 0 for x in ho)
-                if ok and not all(x["informative"] for x in ho):
-                    ok = False; weak = True; reason.append("held-out-uninformative")
-        rec["status"] = "admitted" if ok else ("weak" if weak else "rejected")      # weak: passes everything but a held-out half is uninformative, so not lineage-validated
-        if not ok and "heldout" not in "".join(reason) and isinstance(rec["heldout"], list):
-            reason.append("heldout")
-        rec["reasons"] = reason
-        rec["provenance"] = {"acquired_from": "observation", "host_extracted": False,
-                             "relation_type_origin": "echo-baseline" if (sp.type == "affine" and k == 0) else "acquired-new-type"}
+        rec, ok = _validate(sp, views, intra, k, p, n, g, ntype, A, B, lins, control, heldout, min_support)
         if ok:
             kept.append(rec)
             used.append((lo, sp.w))
         elif return_rejected and len(rejected) < 12:
             rejected.append(rec)
     return kept + rejected if return_rejected else kept
+
+
+def _validate(sp, views, intra, k, p, n, g, ntype, A, B, lins, control=True, heldout=True, min_support=MIN_SUPPORT):
+    """Control, held-out lineage split and provenance for one candidate. Returns (record, admitted)."""
+    rec = {"spec": sp.describe(), "constant": _jsonable(k), "support": round(p, 4), "views": n, "gain_bits": round(g, 1), "heldout": None, "control_support": None}
+    ok = True
+    reason, weak = [], False
+    if control:
+        ctrl_views, nctrl = _controls(sp, views, intra, k)
+        rec["control_pairs"] = nctrl
+        cs = _ctrl_support(sp, ctrl_views, intra, k)
+        rec["control_support"] = round(cs, 4)
+        if nctrl < MIN_CTRL:
+            ok = False; reason.append("unidentifiable: the source feature barely varies")
+        if sp.type == "table":    # a table has chance support (the modal share), so its control is the MDL gain on the mismatched views, which must be <= 0
+            rec["control_gain_bits"] = round(_table_fit(sp, ctrl_views, mapping=k)[4], 1)
+            ok = ok and rec["control_gain_bits"] <= 0
+            if rec["control_gain_bits"] > 0: reason.append("control")
+        else:
+            ok = ok and cs <= CTRL_MAX
+            if cs > CTRL_MAX: reason.append("control")
+    if heldout:
+        if len(lins) < 2:
+            rec["heldout"] = "single-lineage"
+            ok = False; reason.append("single-lineage")
+        else:
+            ho = []
+            for tr, te in ((A, B), (B, A)):
+                if not tr or not te:
+                    ok = False
+                    continue
+                ho.append(_heldout(sp, tr, te, intra, ntype))
+            rec["heldout"] = ho
+            floor = HO_SUPPORT if HO_SUPPORT is not None else min_support
+            ok = ok and len(ho) == 2 and all(x["support"] >= floor and x["gain_bits"] > 0 for x in ho)
+            if ok and not all(x["informative"] for x in ho):
+                ok = False; weak = True; reason.append("held-out-uninformative")
+    rec["status"] = "admitted" if ok else ("weak" if weak else "rejected")      # weak: passes everything but a held-out half is uninformative, so not lineage-validated
+    if not ok and "heldout" not in "".join(reason) and isinstance(rec["heldout"], list):
+        reason.append("heldout")
+    rec["reasons"] = reason
+    rec["provenance"] = {"acquired_from": "observation", "host_extracted": False,
+                         "relation_type_origin": "echo-baseline" if (sp.type == "affine" and k == 0) else "acquired-new-type"}
+    return rec, ok
 
 
 def _tstart_nominal(sp):

@@ -185,14 +185,14 @@
     "heldout": [
      {
       "support": 1.0,
-      "gain_bits": 1850.7,
-      "views": 300,
+      "gain_bits": 1529.5,
+      "views": 240,
       "informative": true
      },
      {
       "support": 1.0,
-      "gain_bits": 1189.3,
-      "views": 180,
+      "gain_bits": 1537.3,
+      "views": 240,
       "informative": true
      }
     ],

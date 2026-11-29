@@ -114,3 +114,56 @@ def matches(rel, truth):
     if truth["type"] == "table" and s["selector_offset"] != truth["src_off"]:
         return False
     return True
+
+
+def plant_conditional(kind, seed, lineages=4, per=40, null=False, whole=False, one_lineage=False):
+    """A relation (affine, xor, length or checksum) that holds only where a selector byte is one of 1 or 2 values (25 % to 60 % of views); the target is random elsewhere.
+    whole=True plants it on all views (vacuous condition); one_lineage=True makes it hold in the first lineage only. Returns (views, intra, truth, cond)."""
+    rng = random.Random("cond|%s|%d" % (kind, seed))
+    w = rng.choice([2, 4]) if kind == "checksum" else rng.choice([1, 2, 4])
+    e = "be" if w == 1 else rng.choice(["be", "le"])
+    toff = rng.randrange(0, 6) if kind != "checksum" else rng.choice([-w, rng.randrange(0, 6)])
+    src_off = 8 + rng.randrange(0, 8)
+    sel_off = 20 + rng.randrange(0, 6)
+    vals = rng.sample(range(0, 256), rng.choice([1, 2]))
+    k0 = rng.randrange(1, 1 << (8 * w))
+    fam = rng.choice([f for f, (fw, _) in R.FAMILIES.items() if fw == w]) if kind == "checksum" else None
+    sp, en = (0, "field") if toff < 0 else (rng.choice([0, 1, 2]), "end")
+    views = []
+    for li in range(lineages):
+        for i in range(per):
+            L = rng.randrange(30, 80)
+            x = bytearray(rng.randrange(256) for _ in range(L))
+            inside = whole or (rng.random() < 0.45)
+            if one_lineage and li > 0:
+                inside = False
+            x[sel_off] = rng.choice(vals) if inside else rng.choice([v for v in range(256) if v not in vals])
+            y = bytearray(rng.randrange(256) for _ in range(rng.randrange(30, 80)))
+            if kind in ("affine", "xor"):
+                if inside and not null:
+                    s = int.from_bytes(bytes(x[src_off:src_off + w]), "big" if e == "be" else "little")
+                    y = bytearray(_put(bytes(y), toff, w, e, (s + k0) if kind == "affine" else (s ^ k0)))
+                views.append((li, bytes(x), bytes(y), len(views)))
+            else:
+                if kind == "length":
+                    if inside and not null:
+                        x = bytearray(_put(bytes(x), toff, w, e, L - 3))
+                else:
+                    if inside and not null:
+                        z = _put(bytes(x), toff, w, e, 0)
+                        ts = len(z) + toff if toff < 0 else toff
+                        seg = R._span(z, ts, w, sp, en)
+                        x = bytearray(_put(z, toff, w, e, R.FAMILIES[fam][1](seg) ^ (k0 if fam == "crc32" else 0)))
+                views.append((li, bytes(x), bytes(x), len(views)))
+    intra = kind in ("length", "checksum")
+    truth = {"type": kind, "toff": toff, "w": w, "e": e, "src_off": src_off if kind in ("affine", "xor") else None, "family": fam, "k": k0 if kind in ("affine", "xor") else 0, "span": (sp, en) if kind == "checksum" else None}
+    return views, intra, truth, {"selector_offset": sel_off, "values": sorted(vals)}
+
+
+def matches_conditional(rel, truth, cond):
+    if not rel.get("conditional"):
+        return False
+    c = rel["condition"]
+    if c["selector_offset"] != cond["selector_offset"] or c["values"] != cond["values"]:
+        return False
+    return matches(rel, truth)

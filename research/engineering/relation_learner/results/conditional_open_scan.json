@@ -1,0 +1,3420 @@
+{
+ "selector_disjoint_from_target": true,
+ "datasets": {
+  "DTLS:c2s1": {
+   "views": 111,
+   "n_lineages": 2,
+   "unconditional_admitted": 0,
+   "conditional": [
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": -1,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 2
+      }
+     },
+     "constant": 3,
+     "support": 1.0,
+     "views": 92,
+     "gain_bits": 70.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 42,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 52.1,
+       "views": 50,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 314,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": -4,
+      "values": [
+       0,
+       5
+      ],
+      "inside_views": 92,
+      "inside_support": 1.0,
+      "outside_views": 19,
+      "outside_support": 0.2632,
+      "condition_cost_bits": 12.5,
+      "selector_value_pairs_examined": 76,
+      "gain_before_condition_cost": 82.7
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": -1,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 2
+      }
+     },
+     "constant": 253,
+     "support": 1.0,
+     "views": 92,
+     "gain_bits": 70.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 42,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 52.1,
+       "views": 50,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 314,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": -4,
+      "values": [
+       0,
+       5
+      ],
+      "inside_views": 92,
+      "inside_support": 1.0,
+      "outside_views": 19,
+      "outside_support": 0.2632,
+      "condition_cost_bits": 12.5,
+      "selector_value_pairs_examined": 76,
+      "gain_before_condition_cost": 82.7
+     },
+     "conditional": true
+    }
+   ],
+   "secs": 66.5
+  },
+  "DTLS:c2s1->s2c1": {
+   "views": 111,
+   "n_lineages": 2,
+   "unconditional_admitted": 0,
+   "conditional": [],
+   "secs": 9.7
+  },
+  "DTLS:s2c1": {
+   "views": 111,
+   "n_lineages": 2,
+   "unconditional_admitted": 0,
+   "conditional": [],
+   "secs": 29.7
+  },
+  "IKE:c2s1": {
+   "views": 220,
+   "n_lineages": 2,
+   "unconditional_admitted": 0,
+   "conditional": [
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 22,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 32
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 160,
+     "gain_bits": 132.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 40,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 136.0,
+       "views": 120,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 360,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 32,
+      "values": [
+       0,
+       35
+      ],
+      "inside_views": 160,
+      "inside_support": 1.0,
+      "outside_views": 60,
+      "outside_support": 0.0,
+      "condition_cost_bits": 12.5,
+      "selector_value_pairs_examined": 77,
+      "gain_before_condition_cost": 144.5
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": 22,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 32
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 160,
+     "gain_bits": 132.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 40,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 136.0,
+       "views": 120,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 360,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 32,
+      "values": [
+       0,
+       35
+      ],
+      "inside_views": 160,
+      "inside_support": 1.0,
+      "outside_views": 60,
+      "outside_support": 0.0,
+      "condition_cost_bits": 12.5,
+      "selector_value_pairs_examined": 77,
+      "gain_before_condition_cost": 144.5
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 32,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 22
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 160,
+     "gain_bits": 132.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 40,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 136.0,
+       "views": 120,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 360,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 22,
+      "values": [
+       0,
+       35
+      ],
+      "inside_views": 160,
+      "inside_support": 1.0,
+      "outside_views": 60,
+      "outside_support": 0.0,
+      "condition_cost_bits": 12.5,
+      "selector_value_pairs_examined": 77,
+      "gain_before_condition_cost": 144.5
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": 32,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 22
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 160,
+     "gain_bits": 132.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 40,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 136.0,
+       "views": 120,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 360,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 22,
+      "values": [
+       0,
+       35
+      ],
+      "inside_views": 160,
+      "inside_support": 1.0,
+      "outside_views": 60,
+      "outside_support": 0.0,
+      "condition_cost_bits": 12.5,
+      "selector_value_pairs_examined": 77,
+      "gain_before_condition_cost": 144.5
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 24,
+       "width": 4,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": 0,
+     "support": 0.9804,
+     "views": 102,
+     "gain_bits": 112.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 40,
+       "informative": false
+      },
+      {
+       "support": 0.9677,
+       "gain_bits": 34.0,
+       "views": 62,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 357,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 8,
+      "values": [
+       0
+      ],
+      "inside_views": 102,
+      "inside_support": 0.9804,
+      "outside_views": 118,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.2,
+      "selector_value_pairs_examined": 72,
+      "gain_before_condition_cost": 119.0
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 27,
+       "width": 4,
+       "endian": "le"
+      },
+      "multiplier": 1
+     },
+     "constant": 8448,
+     "support": 0.9804,
+     "views": 102,
+     "gain_bits": 112.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 40,
+       "informative": false
+      },
+      {
+       "support": 0.9677,
+       "gain_bits": 34.0,
+       "views": 62,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 357,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 8,
+      "values": [
+       0
+      ],
+      "inside_views": 102,
+      "inside_support": 0.9804,
+      "outside_views": 118,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.2,
+      "selector_value_pairs_examined": 72,
+      "gain_before_condition_cost": 119.0
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 29,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 33
+      }
+     },
+     "constant": 1023,
+     "support": 0.9804,
+     "views": 102,
+     "gain_bits": 108.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 40,
+       "informative": false
+      },
+      {
+       "support": 0.9677,
+       "gain_bits": 34.0,
+       "views": 62,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 357,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 8,
+      "values": [
+       0
+      ],
+      "inside_views": 102,
+      "inside_support": 0.9804,
+      "outside_views": 118,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.1,
+      "selector_value_pairs_examined": 71,
+      "gain_before_condition_cost": 114.9
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 30,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 34
+      }
+     },
+     "constant": 261887,
+     "support": 0.9804,
+     "views": 102,
+     "gain_bits": 108.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 40,
+       "informative": false
+      },
+      {
+       "support": 0.9677,
+       "gain_bits": 34.0,
+       "views": 62,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 357,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 8,
+      "values": [
+       0
+      ],
+      "inside_views": 102,
+      "inside_support": 0.9804,
+      "outside_views": 118,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.1,
+      "selector_value_pairs_examined": 71,
+      "gain_before_condition_cost": 114.9
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 31,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 35
+      }
+     },
+     "constant": 67043072,
+     "support": 0.9804,
+     "views": 102,
+     "gain_bits": 108.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 40,
+       "informative": false
+      },
+      {
+       "support": 0.9677,
+       "gain_bits": 34.0,
+       "views": 62,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 357,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 8,
+      "values": [
+       0
+      ],
+      "inside_views": 102,
+      "inside_support": 0.9804,
+      "outside_views": 118,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.1,
+      "selector_value_pairs_examined": 71,
+      "gain_before_condition_cost": 114.9
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 32,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 28
+      }
+     },
+     "constant": 3724541948,
+     "support": 0.9804,
+     "views": 102,
+     "gain_bits": 108.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 40,
+       "informative": false
+      },
+      {
+       "support": 0.9677,
+       "gain_bits": 34.0,
+       "views": 62,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 357,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 8,
+      "values": [
+       0
+      ],
+      "inside_views": 102,
+      "inside_support": 0.9804,
+      "outside_views": 118,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.1,
+      "selector_value_pairs_examined": 71,
+      "gain_before_condition_cost": 114.9
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 29,
+       "width": 4,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 33
+      }
+     },
+     "constant": 4278452224,
+     "support": 0.9804,
+     "views": 102,
+     "gain_bits": 108.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 40,
+       "informative": false
+      },
+      {
+       "support": 0.9677,
+       "gain_bits": 34.0,
+       "views": 62,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 357,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 8,
+      "values": [
+       0
+      ],
+      "inside_views": 102,
+      "inside_support": 0.9804,
+      "outside_views": 118,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.1,
+      "selector_value_pairs_examined": 71,
+      "gain_before_condition_cost": 114.9
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 30,
+       "width": 4,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 34
+      }
+     },
+     "constant": 4278125568,
+     "support": 0.9804,
+     "views": 102,
+     "gain_bits": 108.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 40,
+       "informative": false
+      },
+      {
+       "support": 0.9677,
+       "gain_bits": 34.0,
+       "views": 62,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 357,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 8,
+      "values": [
+       0
+      ],
+      "inside_views": 102,
+      "inside_support": 0.9804,
+      "outside_views": 118,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.1,
+      "selector_value_pairs_examined": 71,
+      "gain_before_condition_cost": 114.9
+     },
+     "conditional": true
+    }
+   ],
+   "secs": 187.3
+  },
+  "IKE:c2s1->s2c1": {
+   "views": 220,
+   "n_lineages": 2,
+   "unconditional_admitted": 10,
+   "conditional": [
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 8,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 8
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 120,
+     "gain_bits": 2574.3,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 812.9,
+       "views": 40,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1705.8,
+       "views": 80,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 300,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 0,
+      "values": [
+       0
+      ],
+      "inside_views": 120,
+      "inside_support": 1.0,
+      "outside_views": 100,
+      "outside_support": 0.2,
+      "condition_cost_bits": 6.3,
+      "selector_value_pairs_examined": 80,
+      "gain_before_condition_cost": 2580.7
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 12,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 12
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 120,
+     "gain_bits": 2574.3,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 812.9,
+       "views": 40,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1705.8,
+       "views": 80,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 300,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 0,
+      "values": [
+       0
+      ],
+      "inside_views": 120,
+      "inside_support": 1.0,
+      "outside_views": 100,
+      "outside_support": 0.2,
+      "condition_cost_bits": 6.3,
+      "selector_value_pairs_examined": 80,
+      "gain_before_condition_cost": 2580.7
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 16,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 16
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 180,
+     "gain_bits": 1232.0,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 396.0,
+       "views": 60,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 800.9,
+       "views": 120,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 419,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 27,
+      "values": [
+       1,
+       2,
+       206
+      ],
+      "inside_views": 180,
+      "inside_support": 1.0,
+      "outside_views": 40,
+      "outside_support": 0.0,
+      "condition_cost_bits": 19.0,
+      "selector_value_pairs_examined": 80,
+      "gain_before_condition_cost": 1250.9
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 19,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 19
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 120,
+     "gain_bits": 929.5,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 320.0,
+       "views": 40,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 640.0,
+       "views": 80,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 300,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 0,
+      "values": [
+       0
+      ],
+      "inside_views": 120,
+      "inside_support": 1.0,
+      "outside_views": 100,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.3,
+      "selector_value_pairs_examined": 80,
+      "gain_before_condition_cost": 935.8
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 30,
+       "width": 2,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 30
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 120,
+     "gain_bits": 107.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 72.0,
+       "views": 40,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 112.0,
+       "views": 80,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 360,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 27,
+      "values": [
+       2,
+       206
+      ],
+      "inside_views": 120,
+      "inside_support": 1.0,
+      "outside_views": 100,
+      "outside_support": 0.0,
+      "condition_cost_bits": 12.6,
+      "selector_value_pairs_examined": 80,
+      "gain_before_condition_cost": 119.8
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 34,
+       "width": 2,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 34
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 120,
+     "gain_bits": 107.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 72.0,
+       "views": 40,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 112.0,
+       "views": 80,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 360,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 27,
+      "values": [
+       2,
+       206
+      ],
+      "inside_views": 120,
+      "inside_support": 1.0,
+      "outside_views": 100,
+      "outside_support": 0.0,
+      "condition_cost_bits": 12.6,
+      "selector_value_pairs_examined": 80,
+      "gain_before_condition_cost": 119.8
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 27,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 27
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 120,
+     "gain_bits": 105.5,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 56.0,
+       "views": 40,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 96.0,
+       "views": 80,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 360,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 0,
+      "values": [
+       0
+      ],
+      "inside_views": 120,
+      "inside_support": 1.0,
+      "outside_views": 100,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.3,
+      "selector_value_pairs_examined": 80,
+      "gain_before_condition_cost": 111.8
+     },
+     "conditional": true
+    }
+   ],
+   "secs": 91.8
+  },
+  "IKE:s2c1": {
+   "views": 220,
+   "n_lineages": 2,
+   "unconditional_admitted": 6,
+   "conditional": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 34,
+       "width": 2,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": -32,
+     "support": 1.0,
+     "views": 120,
+     "gain_bits": 188.6,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 72.0,
+       "views": 40,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 112.0,
+       "views": 80,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 360,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 0,
+      "values": [
+       0
+      ],
+      "inside_views": 120,
+      "inside_support": 1.0,
+      "outside_views": 100,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.3,
+      "selector_value_pairs_examined": 81,
+      "gain_before_condition_cost": 195.0
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 30,
+       "width": 2,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": -4,
+     "support": 1.0,
+     "views": 120,
+     "gain_bits": 188.6,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 72.0,
+       "views": 40,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 112.0,
+       "views": 80,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 360,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 0,
+      "values": [
+       0
+      ],
+      "inside_views": 120,
+      "inside_support": 1.0,
+      "outside_views": 100,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.4,
+      "selector_value_pairs_examined": 83,
+      "gain_before_condition_cost": 195.0
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 27,
+       "width": 1,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": -256,
+     "support": 1.0,
+     "views": 60,
+     "gain_bits": 44.6,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 40,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 270,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 16,
+      "values": [
+       33
+      ],
+      "inside_views": 60,
+      "inside_support": 1.0,
+      "outside_views": 160,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.4,
+      "selector_value_pairs_examined": 83,
+      "gain_before_condition_cost": 51.0
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 16,
+       "width": 2,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 21
+      }
+     },
+     "constant": 8480,
+     "support": 1.0,
+     "views": 61,
+     "gain_bits": 0.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 38.8,
+       "views": 41,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 24,
+     "status": "rejected",
+     "reasons": [
+      "unidentifiable: the source feature barely varies",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": -2,
+      "values": [
+       64
+      ],
+      "inside_views": 61,
+      "inside_support": 1.0,
+      "outside_views": 159,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.4,
+      "selector_value_pairs_examined": 86,
+      "gain_before_condition_cost": 7.2
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 16,
+       "width": 2,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 21
+      }
+     },
+     "constant": 8225,
+     "support": 1.0,
+     "views": 61,
+     "gain_bits": 0.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 38.8,
+       "views": 41,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 24,
+     "status": "rejected",
+     "reasons": [
+      "unidentifiable: the source feature barely varies",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": -2,
+      "values": [
+       64
+      ],
+      "inside_views": 61,
+      "inside_support": 1.0,
+      "outside_views": 159,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.4,
+      "selector_value_pairs_examined": 86,
+      "gain_before_condition_cost": 7.2
+     },
+     "conditional": true
+    }
+   ],
+   "secs": 119.7
+  },
+  "OpenVPN:c2s1": {
+   "views": 208,
+   "n_lineages": 3,
+   "unconditional_admitted": 0,
+   "conditional": [],
+   "secs": 10.5
+  },
+  "OpenVPN:c2s1->s2c1": {
+   "views": 208,
+   "n_lineages": 2,
+   "unconditional_admitted": 0,
+   "conditional": [
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 12,
+       "width": 2,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 12
+      }
+     },
+     "constant": 0,
+     "support": 0.907,
+     "views": 172,
+     "gain_bits": 147.3,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.8947,
+       "gain_bits": 180.4,
+       "views": 152,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 310,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 11,
+      "values": [
+       0
+      ],
+      "inside_views": 172,
+      "inside_support": 0.907,
+      "outside_views": 36,
+      "outside_support": 0.0,
+      "condition_cost_bits": 5.5,
+      "selector_value_pairs_examined": 45,
+      "gain_before_condition_cost": 152.7
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": 12,
+       "width": 2,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 12
+      }
+     },
+     "constant": 0,
+     "support": 0.907,
+     "views": 172,
+     "gain_bits": 147.3,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.8947,
+       "gain_bits": 180.4,
+       "views": 152,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 310,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 11,
+      "values": [
+       0
+      ],
+      "inside_views": 172,
+      "inside_support": 0.907,
+      "outside_views": 36,
+      "outside_support": 0.0,
+      "condition_cost_bits": 5.5,
+      "selector_value_pairs_examined": 45,
+      "gain_before_condition_cost": 152.7
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 12,
+       "width": 2,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 12
+      }
+     },
+     "constant": 0,
+     "support": 0.907,
+     "views": 172,
+     "gain_bits": 147.3,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.8947,
+       "gain_bits": 180.4,
+       "views": 152,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 310,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 11,
+      "values": [
+       0
+      ],
+      "inside_views": 172,
+      "inside_support": 0.907,
+      "outside_views": 36,
+      "outside_support": 0.0,
+      "condition_cost_bits": 5.5,
+      "selector_value_pairs_examined": 45,
+      "gain_before_condition_cost": 152.7
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": 12,
+       "width": 2,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 12
+      }
+     },
+     "constant": 0,
+     "support": 0.907,
+     "views": 172,
+     "gain_bits": 147.3,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.8947,
+       "gain_bits": 180.4,
+       "views": 152,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 310,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 11,
+      "values": [
+       0
+      ],
+      "inside_views": 172,
+      "inside_support": 0.907,
+      "outside_views": 36,
+      "outside_support": 0.0,
+      "condition_cost_bits": 5.5,
+      "selector_value_pairs_examined": 45,
+      "gain_before_condition_cost": 152.7
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 12,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 12
+      }
+     },
+     "constant": 0,
+     "support": 0.907,
+     "views": 172,
+     "gain_bits": 139.3,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.8947,
+       "gain_bits": 164.4,
+       "views": 152,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 310,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 11,
+      "values": [
+       0
+      ],
+      "inside_views": 172,
+      "inside_support": 0.907,
+      "outside_views": 36,
+      "outside_support": 0.0,
+      "condition_cost_bits": 5.5,
+      "selector_value_pairs_examined": 45,
+      "gain_before_condition_cost": 144.7
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": 12,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 12
+      }
+     },
+     "constant": 0,
+     "support": 0.907,
+     "views": 172,
+     "gain_bits": 139.3,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.8947,
+       "gain_bits": 164.4,
+       "views": 152,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 310,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 11,
+      "values": [
+       0
+      ],
+      "inside_views": 172,
+      "inside_support": 0.907,
+      "outside_views": 36,
+      "outside_support": 0.0,
+      "condition_cost_bits": 5.5,
+      "selector_value_pairs_examined": 45,
+      "gain_before_condition_cost": 144.7
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 13,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 13
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 172,
+     "gain_bits": 115.5,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 137.7,
+       "views": 152,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 310,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 11,
+      "values": [
+       0
+      ],
+      "inside_views": 172,
+      "inside_support": 1.0,
+      "outside_views": 36,
+      "outside_support": 0.0,
+      "condition_cost_bits": 5.5,
+      "selector_value_pairs_examined": 45,
+      "gain_before_condition_cost": 121.0
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": 13,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 13
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 172,
+     "gain_bits": 115.5,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 137.7,
+       "views": 152,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 310,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 11,
+      "values": [
+       0
+      ],
+      "inside_views": 172,
+      "inside_support": 1.0,
+      "outside_views": 36,
+      "outside_support": 0.0,
+      "condition_cost_bits": 5.5,
+      "selector_value_pairs_examined": 45,
+      "gain_before_condition_cost": 121.0
+     },
+     "conditional": true
+    }
+   ],
+   "secs": 4.8
+  },
+  "OpenVPN:s2c1": {
+   "views": 208,
+   "n_lineages": 2,
+   "unconditional_admitted": 0,
+   "conditional": [
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": -4,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 22
+      }
+     },
+     "constant": 0,
+     "support": 0.9804,
+     "views": 102,
+     "gain_bits": 2228.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.9756,
+       "gain_bits": 2259.7,
+       "views": 82,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 357,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 9,
+      "values": [
+       1,
+       2
+      ],
+      "inside_views": 102,
+      "inside_support": 0.9804,
+      "outside_views": 106,
+      "outside_support": 0.0,
+      "condition_cost_bits": 12.7,
+      "selector_value_pairs_examined": 81,
+      "gain_before_condition_cost": 2240.9
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": -4,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 22
+      }
+     },
+     "constant": 0,
+     "support": 0.9804,
+     "views": 102,
+     "gain_bits": 2228.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.9756,
+       "gain_bits": 2259.7,
+       "views": 82,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 357,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 9,
+      "values": [
+       1,
+       2
+      ],
+      "inside_views": 102,
+      "inside_support": 0.9804,
+      "outside_views": 106,
+      "outside_support": 0.0,
+      "condition_cost_bits": 12.7,
+      "selector_value_pairs_examined": 81,
+      "gain_before_condition_cost": 2240.9
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": -4,
+       "width": 4,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 22
+      }
+     },
+     "constant": 0,
+     "support": 0.9804,
+     "views": 102,
+     "gain_bits": 2228.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.9756,
+       "gain_bits": 2259.7,
+       "views": 82,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 357,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 9,
+      "values": [
+       1,
+       2
+      ],
+      "inside_views": 102,
+      "inside_support": 0.9804,
+      "outside_views": 106,
+      "outside_support": 0.0,
+      "condition_cost_bits": 12.7,
+      "selector_value_pairs_examined": 81,
+      "gain_before_condition_cost": 2240.9
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": -4,
+       "width": 4,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 22
+      }
+     },
+     "constant": 0,
+     "support": 0.9804,
+     "views": 102,
+     "gain_bits": 2228.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 32.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.9756,
+       "gain_bits": 2259.7,
+       "views": 82,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 357,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 9,
+      "values": [
+       1,
+       2
+      ],
+      "inside_views": 102,
+      "inside_support": 0.9804,
+      "outside_views": 106,
+      "outside_support": 0.0,
+      "condition_cost_bits": 12.7,
+      "selector_value_pairs_examined": 81,
+      "gain_before_condition_cost": 2240.9
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": -2,
+       "width": 2,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 24
+      }
+     },
+     "constant": 0,
+     "support": 0.9926,
+     "views": 135,
+     "gain_bits": 1377.4,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.9913,
+       "gain_bits": 1397.7,
+       "views": 115,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 368,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 12,
+      "values": [
+       0
+      ],
+      "inside_views": 135,
+      "inside_support": 0.9926,
+      "outside_views": 73,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.4,
+      "selector_value_pairs_examined": 87,
+      "gain_before_condition_cost": 1383.8
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": -2,
+       "width": 2,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 24
+      }
+     },
+     "constant": 0,
+     "support": 0.9926,
+     "views": 135,
+     "gain_bits": 1377.4,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.9913,
+       "gain_bits": 1397.7,
+       "views": 115,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 368,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 12,
+      "values": [
+       0
+      ],
+      "inside_views": 135,
+      "inside_support": 0.9926,
+      "outside_views": 73,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.4,
+      "selector_value_pairs_examined": 87,
+      "gain_before_condition_cost": 1383.8
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": -2,
+       "width": 2,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 24
+      }
+     },
+     "constant": 0,
+     "support": 0.9926,
+     "views": 135,
+     "gain_bits": 1377.4,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.9913,
+       "gain_bits": 1397.7,
+       "views": 115,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 368,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 12,
+      "values": [
+       0
+      ],
+      "inside_views": 135,
+      "inside_support": 0.9926,
+      "outside_views": 73,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.4,
+      "selector_value_pairs_examined": 87,
+      "gain_before_condition_cost": 1383.8
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": -2,
+       "width": 2,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 24
+      }
+     },
+     "constant": 0,
+     "support": 0.9926,
+     "views": 135,
+     "gain_bits": 1377.4,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.9913,
+       "gain_bits": 1397.7,
+       "views": 115,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 368,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 12,
+      "values": [
+       0
+      ],
+      "inside_views": 135,
+      "inside_support": 0.9926,
+      "outside_views": 73,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.4,
+      "selector_value_pairs_examined": 87,
+      "gain_before_condition_cost": 1383.8
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": -1,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 25
+      }
+     },
+     "constant": 0,
+     "support": 0.9926,
+     "views": 135,
+     "gain_bits": 832.6,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.9913,
+       "gain_bits": 845.0,
+       "views": 115,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 367,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 12,
+      "values": [
+       0
+      ],
+      "inside_views": 135,
+      "inside_support": 0.9926,
+      "outside_views": 73,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.5,
+      "selector_value_pairs_examined": 89,
+      "gain_before_condition_cost": 839.1
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": -1,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 25
+      }
+     },
+     "constant": 0,
+     "support": 0.9926,
+     "views": 135,
+     "gain_bits": 832.6,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 20,
+       "informative": false
+      },
+      {
+       "support": 0.9913,
+       "gain_bits": 845.0,
+       "views": 115,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 367,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 12,
+      "values": [
+       0
+      ],
+      "inside_views": 135,
+      "inside_support": 0.9926,
+      "outside_views": 73,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.5,
+      "selector_value_pairs_examined": 89,
+      "gain_before_condition_cost": 839.1
+     },
+     "conditional": true
+    }
+   ],
+   "secs": 51.7
+  },
+  "STUN/TURN:c2s1": {
+   "views": 301,
+   "n_lineages": 4,
+   "unconditional_admitted": 1,
+   "conditional": [
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": -4,
+       "width": 4,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 16
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 81,
+     "gain_bits": 2537.6,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1280.0,
+       "views": 40,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1312.0,
+       "views": 41,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 324,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 3,
+      "values": [
+       0
+      ],
+      "inside_views": 81,
+      "inside_support": 1.0,
+      "outside_views": 220,
+      "outside_support": 0.0,
+      "condition_cost_bits": 6.2,
+      "selector_value_pairs_examined": 73,
+      "gain_before_condition_cost": 2543.8
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "checksum",
+      "target": {
+       "offset": -4,
+       "width": 4,
+       "endian": "be"
+      },
+      "family": "crc32",
+      "span": {
+       "start": 0,
+       "end": "end-8"
+      }
+     },
+     "constant": 1398035790,
+     "support": 0.9709,
+     "views": 103,
+     "gain_bits": 3118.1,
+     "heldout": [
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 2,
+       "informative": false
+      },
+      {
+       "support": 0.0,
+       "gain_bits": 0.0,
+       "views": 101,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 309,
+     "status": "rejected",
+     "reasons": [
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": -12,
+      "values": [
+       0,
+       1
+      ],
+      "inside_views": 103,
+      "inside_support": 0.9709,
+      "outside_views": 198,
+      "outside_support": 0.0,
+      "condition_cost_bits": 12.4,
+      "selector_value_pairs_examined": 73,
+      "gain_before_condition_cost": 3130.4
+     },
+     "conditional": true
+    }
+   ],
+   "secs": 23.8
+  },
+  "STUN/TURN:c2s1->s2c1": {
+   "views": 301,
+   "n_lineages": 2,
+   "unconditional_admitted": 6,
+   "conditional": [],
+   "secs": 25.9
+  },
+  "STUN/TURN:s2c1": {
+   "views": 301,
+   "n_lineages": 2,
+   "unconditional_admitted": 1,
+   "conditional": [
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 38,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 32
+      }
+     },
+     "constant": 13,
+     "support": 1.0,
+     "views": 161,
+     "gain_bits": 137.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 80,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 81,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 428,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 21,
+      "values": [
+       1,
+       34
+      ],
+      "inside_views": 161,
+      "inside_support": 1.0,
+      "outside_views": 140,
+      "outside_support": 0.0,
+      "condition_cost_bits": 15.0,
+      "selector_value_pairs_examined": 183,
+      "gain_before_condition_cost": 152.8
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 39,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 35
+      }
+     },
+     "constant": 142,
+     "support": 1.0,
+     "views": 161,
+     "gain_bits": 137.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 80,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 81,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 428,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 21,
+      "values": [
+       1,
+       34
+      ],
+      "inside_views": 161,
+      "inside_support": 1.0,
+      "outside_views": 140,
+      "outside_support": 0.0,
+      "condition_cost_bits": 15.0,
+      "selector_value_pairs_examined": 183,
+      "gain_before_condition_cost": 152.8
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 32,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 38
+      }
+     },
+     "constant": 243,
+     "support": 1.0,
+     "views": 161,
+     "gain_bits": 137.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 80,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 81,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 428,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 21,
+      "values": [
+       1,
+       34
+      ],
+      "inside_views": 161,
+      "inside_support": 1.0,
+      "outside_views": 140,
+      "outside_support": 0.0,
+      "condition_cost_bits": 15.0,
+      "selector_value_pairs_examined": 184,
+      "gain_before_condition_cost": 152.8
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 35,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 39
+      }
+     },
+     "constant": 114,
+     "support": 1.0,
+     "views": 161,
+     "gain_bits": 137.8,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 80,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 81,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 428,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 21,
+      "values": [
+       1,
+       34
+      ],
+      "inside_views": 161,
+      "inside_support": 1.0,
+      "outside_views": 140,
+      "outside_support": 0.0,
+      "condition_cost_bits": 15.0,
+      "selector_value_pairs_examined": 184,
+      "gain_before_condition_cost": 152.8
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 42,
+       "width": 2,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 22
+      }
+     },
+     "constant": 65529,
+     "support": 1.0,
+     "views": 121,
+     "gain_bits": 96.7,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 41,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 80,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 352,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 45,
+      "values": [
+       1,
+       5
+      ],
+      "inside_views": 121,
+      "inside_support": 1.0,
+      "outside_views": 180,
+      "outside_support": 0.0,
+      "condition_cost_bits": 14.9,
+      "selector_value_pairs_examined": 177,
+      "gain_before_condition_cost": 111.6
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 42,
+       "width": 2,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 22
+      }
+     },
+     "constant": 63744,
+     "support": 1.0,
+     "views": 121,
+     "gain_bits": 96.7,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 41,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 80,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 352,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 45,
+      "values": [
+       1,
+       5
+      ],
+      "inside_views": 121,
+      "inside_support": 1.0,
+      "outside_views": 180,
+      "outside_support": 0.0,
+      "condition_cost_bits": 14.9,
+      "selector_value_pairs_examined": 177,
+      "gain_before_condition_cost": 111.6
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 22,
+       "width": 2,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 42
+      }
+     },
+     "constant": 7,
+     "support": 1.0,
+     "views": 121,
+     "gain_bits": 96.6,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 41,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 80,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 352,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 43,
+      "values": [
+       1,
+       8
+      ],
+      "inside_views": 121,
+      "inside_support": 1.0,
+      "outside_views": 180,
+      "outside_support": 0.0,
+      "condition_cost_bits": 15.0,
+      "selector_value_pairs_examined": 183,
+      "gain_before_condition_cost": 111.6
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 22,
+       "width": 2,
+       "endian": "le"
+      },
+      "source": {
+       "offset": 42
+      }
+     },
+     "constant": 1792,
+     "support": 1.0,
+     "views": 121,
+     "gain_bits": 96.6,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 41,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 16.0,
+       "views": 80,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 352,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 43,
+      "values": [
+       1,
+       8
+      ],
+      "inside_views": 121,
+      "inside_support": 1.0,
+      "outside_views": 180,
+      "outside_support": 0.0,
+      "condition_cost_bits": 15.0,
+      "selector_value_pairs_examined": 183,
+      "gain_before_condition_cost": 111.6
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 43,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 23
+      }
+     },
+     "constant": 249,
+     "support": 1.0,
+     "views": 121,
+     "gain_bits": 88.6,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 41,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 80,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 352,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 45,
+      "values": [
+       1,
+       5
+      ],
+      "inside_views": 121,
+      "inside_support": 1.0,
+      "outside_views": 180,
+      "outside_support": 0.0,
+      "condition_cost_bits": 15.0,
+      "selector_value_pairs_examined": 180,
+      "gain_before_condition_cost": 103.6
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 23,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 43
+      }
+     },
+     "constant": 7,
+     "support": 1.0,
+     "views": 121,
+     "gain_bits": 88.6,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 41,
+       "informative": false
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 80,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 352,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 43,
+      "values": [
+       1,
+       8
+      ],
+      "inside_views": 121,
+      "inside_support": 1.0,
+      "outside_views": 180,
+      "outside_support": 0.0,
+      "condition_cost_bits": 15.0,
+      "selector_value_pairs_examined": 184,
+      "gain_before_condition_cost": 103.6
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "affine",
+      "target": {
+       "offset": 40,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 42
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 122,
+     "gain_bits": 88.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 22.8,
+       "views": 41,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 81,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 346,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "echo-baseline"
+     },
+     "condition": {
+      "selector_offset": 25,
+      "values": [
+       0,
+       49
+      ],
+      "inside_views": 122,
+      "inside_support": 1.0,
+      "outside_views": 179,
+      "outside_support": 0.0,
+      "condition_cost_bits": 15.0,
+      "selector_value_pairs_examined": 182,
+      "gain_before_condition_cost": 103.2
+     },
+     "conditional": true
+    },
+    {
+     "spec": {
+      "type": "xor",
+      "target": {
+       "offset": 40,
+       "width": 1,
+       "endian": "be"
+      },
+      "source": {
+       "offset": 42
+      }
+     },
+     "constant": 0,
+     "support": 1.0,
+     "views": 122,
+     "gain_bits": 88.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 22.8,
+       "views": 41,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 8.0,
+       "views": 81,
+       "informative": false
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 346,
+     "status": "weak",
+     "reasons": [
+      "held-out-uninformative",
+      "heldout"
+     ],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     },
+     "condition": {
+      "selector_offset": 25,
+      "values": [
+       0,
+       49
+      ],
+      "inside_views": 122,
+      "inside_support": 1.0,
+      "outside_views": 179,
+      "outside_support": 0.0,
+      "condition_cost_bits": 15.0,
+      "selector_value_pairs_examined": 182,
+      "gain_before_condition_cost": 103.2
+     },
+     "conditional": true
+    }
+   ],
+   "secs": 106.6
+  },
+  "WireGuard:c2s1": {
+   "views": 40,
+   "n_lineages": 1,
+   "unconditional_admitted": 0,
+   "conditional": [],
+   "secs": 35.0
+  },
+  "WireGuard:c2s1->s2c1": {
+   "views": 40,
+   "n_lineages": 1,
+   "unconditional_admitted": 0,
+   "conditional": [],
+   "secs": 0.9
+  },
+  "WireGuard:s2c1": {
+   "views": 40,
+   "n_lineages": 1,
+   "unconditional_admitted": 0,
+   "conditional": [],
+   "secs": 24.1
+  },
+  "m3-L2": {
+   "views": 480,
+   "n_lineages": 8,
+   "unconditional_admitted": 1,
+   "conditional": [],
+   "secs": 11.9
+  },
+  "m3-L4": {
+   "views": 480,
+   "n_lineages": 8,
+   "unconditional_admitted": 1,
+   "conditional": [],
+   "secs": 9.7
+  }
+ }
+}
