@@ -1,0 +1,45 @@
+# G-KO v3 pre-registration (delta over PREREG_GKO_V2; draft until frozen by hash and merged)
+
+Date 2026-11-29. Lee chose v3 on the 11:19 card. Everything in PREREG_GKO_V2 stands (T0 to T7, effect typing, the 0.8 mixed threshold, the stopping rule and strata minimum 15 and total 30, the family cap 6 per kind, one knockout per tree, the consistent-tree declarations rule, mode K coverage, key escrow, the seed construction sha256("GKO-v2" + A0 pipeline hash + salt) with A0 pipeline hash 4d17b18b...) except as stated here. A short stratum stays INCONCLUSIVE (supply), never padded.
+
+## 1. New kinds (committed by hash before measuring)
+K6 to K11 as in KINDS_V3.md (sha256 8dc19f7f...). The inventory program (kinds_v3/main.go) and the hash of its private site list (5395a4d0..., 1,727 sites) are in INVENTORY_V3.md. Sites are drawn from the 628 v2 sites (kclass, K4, K5) plus these 1,727.
+
+## 2. Lazy seeded walk (replaces "test every site, then draw")
+Testing every site costs about 95 s per site in shared code (about 45 hours for the v3 list). The detector therefore tests a site only when the seeded walk reaches it. The seed fixes each kind's walk order (sites sorted by file and offset, then shuffled by the seed's RNG), and the pass rules are deterministic, so the chosen set equals the set that testing every site first would give for that order. Phase 1 walks each kind in its order until its quota of passing, family-capped, distinct-cluster sites. Phase 2 walks one seeded order over all unvisited sites of all kinds, never skipping a passing site, until abstain 15, relabel 15 and total 30 are met.
+Cost bounds, stated before any run: at most 30 tested sites per kind in phase 1 and at most 150 tested sites in phase 2. If a bound is reached before a quota or stratum is met, that quota or stratum is reported short (INCONCLUSIVE (supply), with "visit cap" as the reason), not padded. Results are cached by site, so a run that dies resumes without re-testing. Each cache row is bound to sha256(gko_tools.py + gko_walk.py + the received tree's sha); a row bound to any other code or tree is re-tested, failures included (the v2 rows predate the rev 6 recipe and the amendment checks, so the start cache is empty: sha256 e3b0c442...b855). An infrastructure fault (a process killed by a signal, a timeout, a failing baseline replay) stops the walk and is never cached as a site failure; a knocked-out engine that fails a public replay with a panic or error is a result (T0_replay_ok false). On resume a truncated tail line of the cache is dropped. Sites are ordered by their full key (file, start, end, kind, family, replacement, line) before the seeded shuffle.
+
+## 3. Phase-1 quotas
+accept-arm 8, range-relax 10, enum-add 12, K4 5, K5 8 (as v2); K6 6, K7 6, K8 2, K9 4, K10 3, K11 6.
+
+## 4. Amendment checks in the detector (T_ext, run on core-passing sites with the knockout applied)
+Counts only are reported. A site is rejected when: (a) a catalog, content-pack or history entry names a removed literal as a whole quoted value (a catalog hole: the scrub would need a family or mode removed); (b) an integer-keyed table loses an element whose both neighbours remain (a gap in a numbered list); (c) the whole module's tests (go test ./...) do not pass after deleting whole failing top-level test functions (no test in any package may fail because of the knockout). Per site it also records how many repository doc files name a removed literal (these are scrubbed by edit, not rejected). Dangling references in code are caught by T0 and T3. T0 builds with the rev 6 recipe, now in the detector: env -i with only PATH, HOME, GOCACHE and GOPATH, plus GOENV=off, GOWORK=off, CGO_ENABLED=0, GOFLAGS="-mod=vendor -buildvcs=false -trimpath", GOPROXY=off, GOTOOLCHAIN=local. Vet and tests use the same environment.
+
+## 5. Rejection after selection
+If a chosen site is later rejected by the scrub or by an audit, the rejection is recorded (count and test name) and the walk continues in the same seeded order. No site replaces it by judgement.
+
+## 6. Freeze list
+WALK_CONFIG (walk_config.py output; it fixes the ordered targets and quotas, the family cap, both visit caps, the ordered sites files with their sha256, the A0 pipeline hash, the salt hash, the Python major.minor, the sha256 of gko_tools.py and gko_walk.py, and the received tree sha), this file, KINDS_V3.md, INVENTORY_V3.md, kinds_v3/main.go, gko_tools.py, gko_walk.py, the salt hash (719ae5f2...), the E0 list hashes of PREREG_GKO_V2, and the sealed policy pre-check script (precheck/policy_precheck.py, sha256 77cdae7cbf3f6ccd1d76127fa2d03fc0430b605638a430206f01f01730254efd; exit 0 clear, exit 10 policy change, anything else a fault; its input is a private per-tree E0 file) are frozen by hash before the walk starts. precheck/COMPANION_MANIFEST_FORMAT.md gives the field names and types of the mode-K companion manifest. The draw (the walk) uses the A0 pipeline hash 4d17b18b... for the seed.
+
+## 7. Disclosures and limits added after the contract falsifier's read of #189
+- **Kinds designed after the shortfall.** K6 to K11 were designed after the v2 supply came out short (relabel 0). They were chosen for what they remove and hash-committed before any supply was measured, but they are not blind to that shortfall. The 34 v2 sites carry over only if they pass the amendment checks (T_ext) and are reached by the walk.
+- **Host conventions.** The idioms the kclass and kinds inventories recognise (the parsing outcome constructors Unsupported, Malformed, Budget and Ambiguous, and the guard shapes around them, cited as main.go:35 in the review) are conventions of the host engine, not knockout-specific; they are listed as such.
+- **Never skip a passing site** is subject to the per-(kind, family) cap of 6 and the global flip-hash dedupe (T6): a passing site that duplicates a chosen cluster or exceeds the cap is not chosen, and the walk continues in its order. The walk's visit log (the sha256 of the ordered list of site-key hashes it visited) is committed after the walk.
+- **Shortfall reasons.** Each short stratum is reported as "visit cap" or "pool exhausted", with the chosen count per kind. The caps are final once the walk starts.
+- **T_ext limits.** The amendment checks see only what text matching can see: quoted literals of 3 or more characters, integer keys, numbers of 3 or more digits in catalog files, count statements like "N entries" in the listed docs, and reason strings in the package that contain a removed literal. Counts are recorded; a catalog hole, a numbered-list gap or a failing module test rejects. Docs and reason strings are scrubbed by edit. A pre-freeze audit of each chosen tree (removed tokens, family name, numbers and counts across docs, catalog, tests and fixtures; counts only) covers what matching cannot.
+
+## 8. Sealed pre-check controls (precheck/)
+- E0_DIR is required, absolute and outside any git checkout; there is no default. check_no_e0.py is a CI guard against committing an E0 list (the CI lane wires it).
+- Before the first gate call I commit, by hash, each e0/<tree>.json (e0_commit.py) and INPUT_LIST_SHA256 (10cf81ce...).
+- control.py runs, on the real E0 and counts only: T against a rebuild of T must return 0, and a known policy-changing candidate must return 10.
+- A crash or hang of the script exits 2, a fault, which the gate charges to the pair only.
+- T_ART is the gate's own T build, so the E0 key is the sha256 of the artifact the candidate is compared against.
+
+## 9. Additions after re-read 1 of 2 (R1 to R6)
+- **R1.** Every go build, vet and test call raises an infrastructure fault when the process is killed by a signal or reports "signal: killed" or "out of memory"; the walk stops and nothing is cached as a site failure.
+- **R2.** At setup the unmodified tree runs `go test -count=1 ./...` three times; all three must pass or the walk stops. Residual flakiness: a test that passes three times in a row on the unmodified tree can still fail intermittently on a knocked-out tree; such a site is treated as the first result observed and is not re-run, per AGENTS.md (no retries to get green).
+- **R3.** Numeric catalog hits are parsed with int(x, 0), so hex such as 0x05 matches decimal 5; only values of 100 or more count. The check is count-only and the pre-freeze audit covers what it misses.
+- **R4.** Section 5 means a re-run from scratch with the rejected sites marked as failing, caps unchanged; the list of rejected site keys is in WALK_CONFIG ("rejected_sites") and so in its hash. The first walk has an empty list.
+- **R5.** A walk is labelled "pool exhausted" only when every unvisited site was visited before the cap; a pool that ends exactly at the cap is reported as "visit cap".
+- **R6.** control.py also runs a byte-different, E0-neutral candidate, which must return 0.
+- **Environment note.** The recipe also sets GOROOT to the pinned toolchain root: a module test (internal/content) type-checks packages from source and needs it. Without GOROOT the unmodified tree failed that one test under env -i, which R2 caught.
