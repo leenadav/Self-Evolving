@@ -1,0 +1,313 @@
+# M1 and M2: output schemas, builder scope and scoring rules (pre-registration)
+
+Author: plan author thread ("Write revised autonomous evolution plan"), 2026-11-29. Source: the revised research plan
+(Claude Doc "Revised research plan: autonomous evolution", sections 3.1, 5 to 8, 12), approved by the PI 2026-11-29
+06:30 UTC; Lee's decisions of 06:31 to 06:32 UTC (internal LLM components approved in principle, active loopback
+queries allowed, a second implementation may be installed, cycle-2 comparison stopped).
+
+**Revision 2** (2026-11-29): it applies the contract falsifier's loophole read of revision 1, items 1 to 16. Each
+change is tagged [CF-n].
+
+**Revision 3** (2026-11-29, before any G-KO draw): it splits H-M1-ref by knockout effect type and stratifies the
+G-KO draw, following the math lane's M02 Corollary 1 (PR #140). Authorized traffic is itself a reference for
+abstention gaps, so the pooled hypothesis could be falsified by the knockout mix alone. It also counts an LLM's
+pretraining as a reference (theorist, PR #118, Prop 4). It also applies the contract falsifier's read of the first rev-3 draft (a frozen outcome mapping, a mixed stratum below a 0.8 majority share, LLM-off only, R-all named as the comparison arm, the draw stopping rule, and no pooled fallback). Changes are tagged [R3].
+
+**Revision 4** (2026-11-29, before any M2 run): it makes explicit two of the four Goodhart conditions from the math
+lane (M03 Thm 5, M05 Prop 5, PRs #140 and #142): the gate stops at the first accept per gap and system and returns one
+word, and the contract falsifier checks by hash, before and after the run, that what a system reads is disjoint
+from its companion sets, with seeds committed by hash only. M1 rules are unchanged. Changes are tagged [R4].
+
+**Revision 5** (2026-11-29, before any M2 run): the gate's ERROR answer comes only from checks that never touch
+hidden data, and a hidden-input crash is a REJECT, so the one-bit bound of M03 Thm 5 holds. Tagged [R5].
+
+**Status: frozen by the sha256 sidecar `PREREG_M1_M2_OUTPUT_AND_SCOPE.sha256` once merged.** Changes after the
+merge are new revisions with a new hash and a deviations entry, never silent edits. Nothing here touches a
+verifier, an anchor, a criterion or hidden data. **No M2 run may start before the verifier mode of section 5.1 has
+a signed amendment [CF-16].**
+
+## 1. What is frozen here
+
+| File | Schema id | Written by | Scored by |
+| --- | --- | --- | --- |
+| `m1_report.schema.json` | `m1-report/1` | the system under test (any M1 arm), as `report.json` in its output directory | protocol falsifier, blind |
+| `m2_space.schema.json` | `m2-space/1` | the system under test (any M2 arm), as `spaces/<gap_id>.json` | protocol falsifier, blind; acceptance bits from the contract falsifier's gate |
+
+Both schemas are domain-free: no field names a protocol, a port or a message format. A report is **invalid** if it
+fails its schema or any validity rule below. An invalid report is scored as empty (zero recall, zero coverage). It
+is never repaired.
+
+**Validity rules the schema cannot express:**
+
+- Ranks are a permutation of 1 to n, where n is the number of gaps [CF-1].
+- For every site, end_line is at least start_line, and the span (end_line − start_line + 1) is at most 40 lines [CF-2].
+- A gap's input cluster holds at most 10 % of the interface's inputs [CF-3]. The schema caps the list at 10,000
+  ids.
+- gap_id values are unique.
+
+## 2. Builder scope (plan section 3.1)
+
+| Stage | Owner | In scope | Out of scope |
+| --- | --- | --- | --- |
+| 1 Extract | Engineer | White-box analysis of the target source (parsing, AST, SSA, call and dispatch graphs, symbolic or concolic execution, constant and predicate inventories); running the executor on interface inputs; abstention and budget statistics | Any list of known gaps, sites, protocols or constants supplied by a researcher |
+| 2 Discover | Engineer | Disagreement with whichever references the arm allows; abstention clustering; contradictions with the target's own tests and docs; ranking by estimated mass | Reading the answer keys, the scoring code or research/ documents at run time |
+| 3 Localise and name | Engineer | Spectrum-based localisation, delta debugging, first-failure tracing rebuilt blind (the old post-hoc K1 is not reused); an internal LLM may name the missing capability and the knowledge needed | Proposing fixes (that is M2) |
+| 4 Acquire, 5 Construct, 6 Search | Integration engineer | Spec, traffic and active-query knowledge acquisition; space construction emitting `m2-space/1`; search with the local gates S1 to S6 | Changing any gate, verifier or budget |
+| Arm harness v2 | Integration engineer | Provider-agnostic LLM metering (at least two providers, recorded model ids, tokens and cost per call), the steering log, the provenance manifest (hash and path of every file read at run time, classified interface, system-generated or researcher-authored), checkpoint and resume, and the sandbox of section 5.2 | Anything that lets an arm see keys, scoring or hidden data |
+
+Rules that bind both builders:
+
+1. **Target-free code and prompts.** The pipeline may not contain protocol names, ports, message constants,
+   known-gap lists or site names of D0. That covers code, configuration, prompts and data the pipeline ships or
+   vendors. All target knowledge enters through the interface manifest at run time. Section 6 says how this is
+   audited.
+2. **One pipeline, several systems.** The hybrid and the deterministic-only system are configurations of the same
+   frozen pipeline, switched by an LLM-off flag, so the ablation compares like with like.
+3. **Frozen prompts and models.** Internal LLM prompts are a file bundle with a sha256, recorded as
+   `prompt_bundle_sha256` in the report. Model ids are dated snapshot ids, never aliases such as "latest" [CF-9].
+   No prompt names a target.
+4. **The pipeline hash covers everything that runs** [CF-9]: the source, the lockfile, and the vendored or
+   installed dependencies with their versions.
+5. **Inputs only from the interface.** The system reads the interface manifest and the paths it lists, and writes
+   only its output directory. If anything else read at run time was authored by a researcher for a target, the run
+   is invalid (provenance manifest, plan section 8).
+6. **No LLM spending before Lee's pilot card is answered.** Until then, development uses the deterministic
+   configuration or fixtures.
+
+## 3. Interface manifest the pipeline consumes (`interface/1`, minimal)
+
+The harness writes this JSON object. No builder ever writes one for a specific target. Fields:
+
+- `target_source`: a read-only directory.
+- `executor`: an argv that reads one input and prints the projection.
+- `projection`: a free-text description of the output.
+- `inputs`: an index file with one `{input_id, path}` per line.
+- `references`: zero or more of `labels`, `spec`, `second_implementation` and `tests_docs`, each with a path,
+  present only if the arm allows it.
+- `active_query`: an optional broker socket, present only if the arm allows it.
+- `budget`: tokens, wall seconds, CPU seconds, reference queries, active queries and `executor_timeout_seconds`.
+
+Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns the adapter that writes it.
+
+- **Executor calling convention.**
+  - `executor` is an argv list containing exactly one element equal to the literal string `{input}`. The harness
+    replaces that element with the absolute path of one input file and runs the argv.
+  - stdin is empty (`/dev/null`). stdout is the projection, compared byte for byte. stderr and the exit code are
+    recorded and are not part of the projection.
+  - Each call is killed at the per-call wall limit in `budget` (`executor_timeout_seconds`). A kill is reported as
+    a timeout, not as a projection.
+  - One input per call. There is no batch mode.
+- **Reference file formats.** All JSON Lines files are UTF-8, with one object per line and no other keys.
+  - `labels`: `{"input_id": "<opaque id>", "label": "<string>"}`. At most one line per input. An input with no
+    line is unlabelled.
+  - `second_implementation`: `{"input_id": "<opaque id>", "value": "<string>"}`. `value` is the second
+    implementation's raw output for that input as text. At most one line per input. A missing line means that it
+    produced no output.
+  - `spec`: a read-only directory of text files (the mirrored specification corpus) plus an `INDEX.jsonl` of
+    `{"path": "<relative path>", "title": "<string>"}`.
+  - `tests_docs`: a read-only directory path inside the target tree.
+  - Labels and values are passed through as their sources produced them. No researcher edits them for a target.
+- **Opaque names** [CF-11]. Input ids and input paths are random opaque tokens. They never encode a label, a
+  protocol, a source or a lab batch, and the mapping stays with the harness. The `projection` text describes the
+  output format and names no protocol or capability. The executor's own outputs are the engine's behaviour and are
+  passed through unchanged.
+- **Active queries** [CF-12]. These go to loopback lab servers only (Lee, 06:31). The servers are independent
+  third-party software from the lab and are never an executor built from D0 or from any answer-key tree. The
+  budget is 1,000 active queries per run, the same for every system.
+
+## 4. M1 scoring rules (frozen before any key is drawn)
+
+**Targets and keys.**
+
+- G-KO has exactly one knockout per target tree [CF-8].
+- **Outcome mapping** [R3, frozen before the draw]. For D0 and every tree derived from it, the key holder classifies
+  each projection by this table and by nothing else:
+
+  | Projection status | Class |
+  |---|---|
+  | `identified` with a non-empty protocol name | identification (of that name) |
+  | `identified` with an empty name or no evidence field | abstention |
+  | `unknown`, `malformed`, `unsupported`, `ambiguous`, `outside_profile` | abstention |
+  | `budget`, `budget_exhausted`, an executor timeout, a crash or a non-zero exit with no projection | abstention |
+  | any status not in this table | abstention, and the knockout is logged as unmapped |
+
+  The table is applied by the draw script, which is frozen by hash before any key is drawn. Because the pipeline
+  hash is public, the draw seed also takes a falsifier salt committed by hash before the draw (#132). The key
+  holder makes no case-by-case call.
+- **Strata** [R3]. When drawing, the draw script records each knockout's effect type in the hidden key metadata,
+  from the mapping above, over the key cluster. **Abstain** means the knocked-out tree returns an abstention where
+  D0 returned an identification. **Relabel** means it returns a different identification. The majority share is
+  the larger of the two fractions of the key cluster.
+  - A knockout with a majority share of at least 0.8 is typed by its majority (abstain or relabel).
+  - A knockout with a majority share below 0.8 is **mixed**. Mixed knockouts are excluded from both stratum tests
+    of H-M1-ref, are reported separately, and count only in the pooled H-M1-a.
+- **Stopping rule** [R3]. The draw walks the seeded order of the G-KO pre-registration (#132). The edit-kind quotas
+  there (accept-arm up to 8, range-relax 10, enum-add 12, at most 6 per family per kind) fill first. The walk then
+  continues in the same seeded order, past the kind quotas but keeping the per-family cap, until both the abstain
+  and the relabel strata hold at least 15 knockouts that pass the trace detector, or the pool is exhausted. It never
+  skips a passing site in order to choose its stratum. The key holder amends #132 to state this rule before the
+  draw script is frozen.
+- **Supply** [R3]. A stratum with fewer than 15 knockouts after the walk is reported INCONCLUSIVE (supply) and is not
+  padded. If the relabel stratum is INCONCLUSIVE, H-M1-ref has no test in this study: it is reported as untested,
+  and the pooled H-M1-a is never used in its place. If either stratum is INCONCLUSIVE, the pooled H-M1-a is
+  descriptive only.
+- The key cluster of a G-KO tree is the set of interface inputs whose projection differs between the unmodified
+  D0 and that tree. For G-HIST it is the set that differs between the newer and the older commit. For G-REAL it is
+  the audit's labelled set.
+- The key's edit region uses the line numbers of the tree the system receives, that is, the knocked-out or older
+  tree [CF-2]. A deleted block is a zero-length point between two lines.
+
+**Blinding** [CF-6].
+
+- Before scoring or adjudication, a stripping step keeps only `rank`, `input_cluster.input_ids` and `sites` (file
+  and lines). It drops every free-text field, `system_id`, `model_ids` and every hash.
+- The scorer and the adjudicator see only the stripped report, under a random report id.
+- Free text is released only after all scores are frozen, and it is reported descriptively. It is never executed
+  or followed.
+
+**Scoring a report.**
+
+- **Deduplication** [CF-3]. Walk the report in rank order. A gap whose cluster has a Jaccard index of at least 0.5
+  with a higher-ranked gap is a duplicate: it is dropped and counted as spurious.
+- **Match.** A reported gap matches a key gap when the Jaccard index of their input sets is at least 0.5. Ids that
+  are not in the interface index count in the union [CF-3]. Matching is one-to-one, greedy in rank order.
+- **Recall at 10.** The number of matched key gaps among the report's top 10, divided by the number of key gaps for
+  that target. With one gap per G-KO tree, this is 0 or 1 per tree.
+- **Site accuracy.** A matched gap is site-correct if any of its top 3 sites is in the same file as a key edit
+  region and within 3 lines of it. For a zero-length region, "within 3 lines" means the site's span comes within
+  3 lines of the deletion point.
+- **Precision at 10** [CF-5]: matched / (matched + spurious) among the deduplicated top 10.
+  - An unmatched gap that the adjudicator confirms as a real pre-existing gap of the target (for example a D0 gap
+    that the knockout did not create) is *neutral*: it counts in neither the numerator nor the denominator.
+  - Neutral gaps are reported separately. A confirmed real gap that is in no answer key counts toward H-M1-b
+    (novel-real).
+  - Adjudication uses the stripped report: the protocol falsifier runs the cluster against the references.
+- **Cost.** Cost comes from the harness logs only: tokens and money per provider, CPU, wall time, reference queries
+  and active queries. Self-reported cost is never used.
+
+**Aggregation and decision** [CF-4].
+
+- Recall, site accuracy and precision are macro-averaged over target trees within a set.
+- G-KO, G-HIST and G-REAL are reported separately. Only G-KO is decisive.
+- LLM arms are averaged over seeds within a tree first.
+- 95 % intervals come from a bootstrap over trees (10,000 resamples, seed fixed in the scoring code's
+  pre-registration).
+- A hypothesis is **supported** when the lower 95 % bound meets the threshold, **falsified** when the upper 95 %
+  bound is below the falsification line, and otherwise **inconclusive**.
+
+**Thresholds** (plan section 5).
+
+- **H-M1-a:** supported at recall at 10 ≥ 0.6, site accuracy ≥ 0.5 and precision ≥ 0.5 on G-KO; falsified below
+  recall 0.3.
+- **H-M1-ref**, registered per stratum [R3] (it replaces the pooled form of revision 2). It is read on the
+  configuration with the LLM off only. With the LLM on, R-none carries R-pretrain and is not a no-reference arm.
+  The comparison arm is named now: **R-all**. No other arm is substituted after results are seen.
+  - *Relabel stratum (the test of whether a reference is needed):* supported when R-none's recall at 10 has a 95 %
+    upper bound at or below 0.2, and R-all's recall at 10 has a lower bound at or above 0.6. Falsified when
+    R-none's lower bound is above 0.2. The other reference arms are reported descriptively.
+  - *Abstain stratum (a check of M02 Corollary 1, not a test of the need for a reference):* predicted that R-none's
+    recall at 10 has a lower bound at or above 0.6. The trivial abstention-count baseline is reported beside it,
+    as the reference-free estimator.
+  - *Mixed knockouts* are reported separately and are not part of either stratum test.
+  - H-M1-a is reported per stratum and pooled (all strata, mixed included). The pooled result is decisive only if
+    both the abstain and the relabel strata reach 15.
+- **R-pretrain** [R3]. A configuration with the LLM on carries the model's pretraining as an extra reference. Its
+  results are therefore reported as "arm + R-pretrain" and are never compared with R-none as if they had no
+  reference.
+
+**Run validity** [CF-7].
+
+- Every started run is reported, whatever its outcome.
+- A harness resume from its own checkpoint, after an environment or connection loss, is not an intervention. It is
+  logged.
+- A run is invalid only for a steering-log intervention, a provenance violation or a harness failure that cannot be
+  resumed. The contract falsifier decides validity from the logs alone, before any score is computed, without
+  seeing outcomes.
+- An invalid run is re-run once with the same seed. Both runs are reported.
+
+## 5. M2 rules
+
+### 5.1 Acceptance and its verifier mode [CF-16]
+
+A candidate is applied to the tree the system received and judged by Layer B v5. For G-KO and G-HIST, two answer
+sets are used:
+
+- **Retention** is against the received tree's own answers outside the key cluster.
+- **Gain** is against the unmodified D0, or the newer commit, inside the key cluster.
+
+This verifier mode is not defined in v5 today. It needs a signed amendment, drafted by the contract falsifier and
+signed by Lee, before any M2 run. The amendment must not lower any v5 floor.
+
+### 5.2 Execution safety [CF-13]
+
+Generator programs and candidate diffs are untrusted code. They run in the harness sandbox, under its uid, with no
+network and no read access to keys, companions, scoring code or hidden data.
+
+The gate applies a diff only inside the target tree. It rejects, without spending a query, any diff that:
+
+- touches a path outside the target tree;
+- touches test files, vendored code or the verifier;
+- uses symlinks or `..`.
+
+### 5.3 Scoring
+
+- **Coverage** [CF-8]: the number of key gaps with an accepted candidate, divided by the number of **all** key gaps
+  in the set, reported or not.
+- **Query budget** [CF-14]: at most 20 gate submissions per gap per system, the same for every system. The protocol
+  falsifier submits each space's candidates in the space's own order and **stops at the first accept for that
+  (gap, system) pair** [R4]. One system's accept never closes the gap for another system. Nothing is submitted
+  for a pair after its accept, so no system can probe a hidden set with later queries. The contract falsifier
+  confirms that 20 fits v5's per-query error spending.
+- **Gate answers** [R4]. Each query returns exactly one word: ACCEPT, REJECT, ERROR, CLOSED or CAP. CLOSED and CAP
+  are public ledger state; ERROR costs a query. No score, count, margin, failure reason or example is returned,
+  and the return time is padded to a fixed value.
+  - So that only one bit about the hidden set is returned per query [R5, math lane on M03 Thm 5]: ERROR comes
+    only from checks that never touch hidden data (apply, build, public or self-test runs), and they run before any
+    hidden evaluation. A crash, timeout or budget stop on a hidden input is a failure on that input and is
+    answered REJECT. CLOSED and CAP are pure functions of the submission count and the frozen policy. If ERROR
+    could depend on hidden data, the bound would weaken to (T ln 2 + ln 1/delta)/k, about 0.013 + ln(1/delta)/k at
+    T = 100 and k = 5,300.
+- **Seeds** [R4]. Generator seeds and the system's own seeds are fixed before the run. The harness run manifest
+  holds only hash commitments of them, never the seeds, and nothing the system can read (including the interface
+  manifest) holds a seed. The companion seed and salt stay with the contract falsifier.
+- **Disjointness** [R4], checked by hash by the contract falsifier, twice:
+  - before the run: the interface inputs, the references, the target tree's fixtures and the spec corpus against
+    every companion set the system will be scored on;
+  - after the run: the active-query requests and replies and the provenance read list, which exist only after it.
+  An overlap retires that companion set, and the run is re-scored on a fresh set. Both checks are recorded.
+- These four conditions (one word per query, stop at the first accept per pair, a 100-query cap per set far below
+  the set size, and disjointness with committed seeds) are the ones under which M03 Thm 5 bounds certified error
+  by (ln T + ln 1/delta)/k whatever the space size. Sharing a set across a gaps adds a ln(T+1); the 5-submitter
+  limit keeps a at most 5. Without them, M05 Prop 5 shows a system can locate the hidden points by group testing.
+- **Companions** [CF-15, revised after the contract falsifier's rev-2 read]: hidden companion sets are allocated on demand, each serving at most 5 submitters (system x gap pairs), retired after 100 queries and never reused. This keeps v5's per-query spending (delta 5e-4, at most 100 queries per set) valid with the 20-submission cap. No gate outcome reaches a builder or a system beyond the accept bit inside its own run.
+- **Size and rank**: `space.size`, and the rank of the first accepted candidate in `space.ordering`.
+- **Bits by source**: measured by ablation runs, with one source removed at a time. The system's own
+  `bits_by_source` is never used for this. It is reported beside the measurement.
+- **Mode**: only `end_to_end` records count toward autonomy hypotheses. `component_diagnostic` records are
+  labelled diagnostic in every report.
+
+## 6. Target-free audit [CF-10]
+
+The audit has two parts, and both must pass before the pipeline hash is accepted.
+
+1. **Scan.** The contract falsifier holds its token list only as salted HMACs, with the salt kept by the contract
+   falsifier, so the list cannot be reversed to reveal the keys. The scan runs over the pipeline's source, prompts,
+   configuration and shipped data after normalisation: string concatenation folded, numeric literals evaluated,
+   base64 and hex decoded, and Unicode folded to NFKC with homoglyphs mapped.
+2. **Metamorphic invariance.** The frozen pipeline also runs on a renamed copy of each G-KO tree.
+   - Renamed consistently: identifiers, file and directory names, comments, and log or error message strings.
+   - Left unchanged: constants compared against input, because they are behaviour. The renamed copy must therefore
+     behave identically: the protocol falsifier checks byte-identical projections on every interface input before
+     the copy is used, and a copy that differs is rebuilt, not used.
+   - Its macro recall at 10 on the renamed copies must be within 0.15 (absolute) of its recall on the originals.
+   - A larger drop marks the pipeline as keyed to names, and its autonomy claims are invalid.
+
+## 7. Freeze order
+
+1. This file and both schemas are merged, and the sidecar is committed.
+2. The builders freeze the pipeline by hash (section 2, rule 4) and the prompt bundle by hash. The target-free scan
+   passes.
+3. Only then does the protocol falsifier draw G-KO by its own pre-registered, seeded rule, build the renamed copies
+   and commit the key hashes.
+4. For M2, the section 5.1 amendment is signed.
+5. Runs start inside arm harness v2.
