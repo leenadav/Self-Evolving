@@ -50,7 +50,7 @@ def attempt(a, cfg, tree, system, seed, idx, ref, hdir):
 
 def one(a, cfg, tree, system, seed, idx, ref):
     out = []
-    for n, hdir in enumerate((a.harness_dir, a.harness_dir + "_retry")):  # an invalid run (trace lost or no report) is re-run once in a fresh root, same seed
+    for n, hdir in enumerate((a.harness_dir,) if a.no_retry else (a.harness_dir, a.harness_dir + "_retry")):  # an invalid run (trace lost or no report) is re-run once in a fresh root, same seed
         tag, rd, res = attempt(a, cfg, tree, system, seed, idx, ref, hdir)
         out.append("[%s] %s" % (hdir, res))
         if res.startswith("VALID") or res.startswith("config refused"):
@@ -70,6 +70,7 @@ def main():
     ap.add_argument("--harness-dir", default="harness", help="a fresh dir name per attempt: a refused attempt stays on record and must not look like a restart")
     ap.add_argument("--reference-arm", default="R-none")
     ap.add_argument("--only", action="append", help="tree:system:seed_index")
+    ap.add_argument("--no-retry", action="store_true", help="this run is itself the one allowed re-run of an earlier invalid attempt")
     ap.add_argument("--exclude", action="append", help="tree:system:seed_index already run")
     a = ap.parse_args()
     cfg = json.load(open(a.config))
