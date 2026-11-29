@@ -13,11 +13,12 @@ import pin_config as P  # noqa: E402
 import run_arm  # noqa: E402
 
 T = json.load(open(os.path.join(HERE, "decisive_config.template.json")))
+T["system_ro"] = []  # the tests scan CLEAN_ROOT (below) instead of this host
 VALS = {"DRAW_RUN_ID": "r", "DRAW_ENGINE_JSON": "/e.json", "DRAW_ENGINE_SHA256": "0" * 64, "PIN_GATE_PYTHON": "/usr/bin/python3",
         "PIN_GATE_SUBMIT_PY": "/g/gate_submit.py", "PIN_GATE_CONFIG": "/g/c.json", "PIN_GATE_UID": 991, "PIN_GATE_GID": 991,
         "PIN_GATE_DROP_DIR": "/g/drop", "PIN_GATE_PRIVATE_PATHS": ["/g/ledger"], "PIN_MUST_BE_UNREADABLE": ["/g"],
-        "PIN_FORBID_SHA256": ["ab" * 32], "PIN_FORBID_MARKERS": ["MARKER-X"], "PIN_FORBID_NAMES_EXTRA": ["gko_keys"],
-        "_scan_host": False}
+        "PIN_FORBID_SHA256": ["ab" * 32], "PIN_FORBID_MARKERS": ["MARKER-X"], "PIN_FORBID_NAMES_EXTRA": ["gko_keys"]}
+CLEAN_ROOT = tempfile.mkdtemp()  # a system root with nothing in it, so the host scan runs and finds nothing
 T_BUILD = "cd" * 32
 
 
@@ -28,6 +29,7 @@ def engine_values(recv=T_BUILD, e0=None, **over):
         json.dump({"schema": "engine/1", "rebuild": {"received_artifact_sha256": recv}}, f)
     v = dict(VALS, DRAW_ENGINE_JSON=p, DRAW_ENGINE_SHA256=hashlib.sha256(open(p, "rb").read()).hexdigest())
     v["_checks"] = {"gate_t_build_sha256": T_BUILD, "e0_file": e0 or "e0/%s.json" % T_BUILD}
+    T["system_ro"] = [CLEAN_ROOT]
     v.update(over)
     return v
 
@@ -79,10 +81,10 @@ class TestTemplate(unittest.TestCase):
         open(os.path.join(root, "zoneinfo", "Asia", "Bangkok"), "w").close()
         t = json.loads(json.dumps(T))
         t["system_ro"] = [root]
-        v = engine_values(PIN_FORBID_NAMES_EXTRA=["gko"], _scan_host=True)
+        v = engine_values(PIN_FORBID_NAMES_EXTRA=["gko"])
         probs = P.pin(t, REPO, v, omit={"A1": P.A1_DEFERRED})[1]
         self.assertTrue(any("'gko' matches a host system path" in p and "Bangkok" in p for p in probs), probs)
-        v = engine_values(PIN_FORBID_NAMES_EXTRA=["gko_keys"], _scan_host=True)
+        v = engine_values(PIN_FORBID_NAMES_EXTRA=["gko_keys"])
         self.assertEqual(P.pin(t, REPO, v, omit={"A1": P.A1_DEFERRED})[1], [])
 
     def test_gate_engine_e0_agree(self):  # (6)
@@ -108,6 +110,19 @@ class TestTemplate(unittest.TestCase):
         self.assertEqual(probs, [])
         self.assertEqual(len(rec["driver_sha256"]), 64)
         self.assertTrue(run_arm.check_record("A0", out)[1])  # A2 hashes are not A0's
+
+    def test_extra_names_required(self):  # (i)
+        for extra in ([], [""], None):
+            v = engine_values(PIN_FORBID_NAMES_EXTRA=extra)
+            if extra is None:
+                del v["PIN_FORBID_NAMES_EXTRA"]
+            probs = P.pin(T, REPO, v, omit={"A1": P.A1_DEFERRED})[1]
+            self.assertTrue(any("PIN_FORBID_NAMES_EXTRA" in p for p in probs), (extra, probs))
+
+    def test_host_scan_cannot_be_turned_off(self):  # (ii)
+        for off in (False, 0, None):
+            probs = P.pin(T, REPO, engine_values(_scan_host=off), omit={"A1": P.A1_DEFERRED})[1]
+            self.assertTrue(any("_scan_host may not be turned off" in p for p in probs), (off, probs))
 
     def test_driver_commands(self):
         c = run_arm.commands("A2-L", "R-label", "/i", "/o", "0", "A2-L", 2)
