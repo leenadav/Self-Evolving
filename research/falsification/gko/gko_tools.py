@@ -15,7 +15,10 @@ import argparse, hashlib, json, os, random, re, shutil, subprocess, sys
 
 GOBIN = os.environ.get('GOBIN_DIR', '/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64/bin')
 def env():
-    e = dict(os.environ); e['PATH'] = GOBIN + ':' + e['PATH']; e.update(GOTOOLCHAIN='local', GOPROXY='off', GOFLAGS='-mod=vendor'); return e
+    """rev 6 build recipe (env -i): only PATH, HOME, GOCACHE and GOPATH survive from the caller; CGO off, offline, vendored, no VCS stamping."""
+    home = '/tmp/gko_home'; os.makedirs(home, exist_ok=True)
+    return {'PATH': GOBIN + ':/usr/local/bin:/usr/bin:/bin', 'HOME': home, 'GOCACHE': home + '/cache', 'GOPATH': home + '/gopath', 'GOENV': 'off', 'GOWORK': 'off',
+            'CGO_ENABLED': '0', 'GOFLAGS': '-mod=vendor -buildvcs=false', 'GOPROXY': 'off', 'GOTOOLCHAIN': 'local'}
 def run(cmd, cwd, timeout=900):
     return subprocess.run(cmd, cwd=cwd, env=env(), capture_output=True, text=True, timeout=timeout)
 def cls(r):
