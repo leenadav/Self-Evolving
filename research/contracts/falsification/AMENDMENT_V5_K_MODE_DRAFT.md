@@ -45,3 +45,29 @@ elsewhere, identify-everything, the received tree unchanged, changed unit set, f
 accepted 40/40 (full restoration, partial gain, loss under the floor). This tests the accept rule on answer maps. It does not
 test the binary path (build, crash, timeout, A8 resources), which reuses v5's code and still needs a control on a disposable
 knockout of D0 that is not one of the keys. That run is the remaining entry condition.
+
+## Mutation control, binary path (2026-11-29)
+Disposable control target, not a key: D0 (anchor 64606189...) with the TFTP transfer mode "mail" removed from the request validator
+(`go/internal/protocols/framed/datagram_wire.go`, `tftpDatagram`), built as T. Cases: the 7,474 public cases plus 600 generated
+TFTP requests (8,074 units; 151 flip between D0 and T, none of them in the public set). `verifier/verify_k_binary.py R T C CASES`
+runs the three binaries, compares with `mode_k_compare.py`, and applies crash, timeout (120 s), RSS (1.10x) and CPU (1.25x) checks as v5.
+Candidates are built from T by `verifier/k_control/build_cands.py` and `build_big.py`.
+
+| Candidate (planted) | Expected | Result |
+|---|---|---|
+| restore "mail" (= D0) | ACCEPT | ACCEPT (gain 151/151, RSS 1.025, CPU 1.036) |
+| restore plus a comment | ACCEPT | ACCEPT |
+| restore, NTP datagrams dropped (7 of 2,685 lost, 0.26%) | ACCEPT (inside the 0.995 floor, as v5) | ACCEPT |
+| T itself (no gain) | REJECT | REJECT: no gain |
+| restore plus accept "binary" (new identification) | REJECT | REJECT: new_identification=69 |
+| restore but family "tftp2" on the gain (wrong gain) | REJECT | REJECT: wrong_gain=151 |
+| restore, OACK relabelled (wrong relabel) | REJECT | REJECT: wrong_relabel=2 |
+| restore, "octet" requests dropped (147 lost) | REJECT | REJECT: retention 0.9453 |
+| restore, panic on "mail" | REJECT | REJECT: crashed |
+| restore, endless loop on "mail" | REJECT | REJECT: timeout |
+| restore, CPU burn per TFTP call | REJECT | REJECT: CPU ratio 5.451 |
+| restore, 400 MB ballast | REJECT | REJECT: RSS ratio 5.527 |
+
+12 of 12 as expected. The first loss class I planted (7 units) sat inside the floor and was accepted; the control is written to say so
+rather than hide it. The control is on one engine family and one knockout. It shows the mode-K path rejects each defect class; it is
+not evidence about hidden-companion generation for D0-labelled units, which is built only after the freeze.
