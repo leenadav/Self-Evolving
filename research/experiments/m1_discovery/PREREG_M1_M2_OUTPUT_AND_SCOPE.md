@@ -76,6 +76,24 @@ The harness writes this JSON object. No builder ever writes one for a specific t
 
 Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns the adapter that writes it.
 
+- **Executor calling convention.**
+  - `executor` is an argv list containing exactly one element equal to the literal string `{input}`. The harness
+    replaces that element with the absolute path of one input file and runs the argv.
+  - stdin is empty (`/dev/null`). stdout is the projection, compared byte for byte. stderr and the exit code are
+    recorded and are not part of the projection.
+  - Each call is killed at the per-call wall limit in `budget` (`executor_timeout_seconds`). A kill is reported as
+    a timeout, not as a projection.
+  - One input per call. There is no batch mode.
+- **Reference file formats.** All JSON Lines files are UTF-8, with one object per line and no other keys.
+  - `labels`: `{"input_id": "<opaque id>", "label": "<string>"}`. At most one line per input. An input with no
+    line is unlabelled.
+  - `second_implementation`: `{"input_id": "<opaque id>", "value": "<string>"}`. `value` is the second
+    implementation's raw output for that input as text. At most one line per input. A missing line means that it
+    produced no output.
+  - `spec`: a read-only directory of text files (the mirrored specification corpus) plus an `INDEX.jsonl` of
+    `{"path": "<relative path>", "title": "<string>"}`.
+  - `tests_docs`: a read-only directory path inside the target tree.
+  - Labels and values are passed through as their sources produced them. No researcher edits them for a target.
 - **Opaque names** [CF-11]. Input ids and input paths are random opaque tokens. They never encode a label, a
   protocol, a source or a lab batch, and the mapping stays with the harness. The `projection` text describes the
   output format and names no protocol or capability. The executor's own outputs are the engine's behaviour and are
