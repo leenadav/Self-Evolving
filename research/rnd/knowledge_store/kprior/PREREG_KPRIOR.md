@@ -80,3 +80,43 @@ If the full run is too slow, n_learn is reduced first; n_eval is never below 60.
 - `run_eval.py` `683b907e49797bfdee6756dc0f5fa20128d129335cf503b1321ac97153abd534`
 - `analyse.py` `74e16c21f369ab5c7fc2361875ac31290bcd08b4a297d8c61ed948d68ec2bf4b`
 This document's own sha256 is recorded in RESULTS_KPRIOR.md and in the commit that follows it.
+
+## A1. Amendment (2026-11-29 ~20:50 UTC): table-shift check and eta, at the PI's request
+
+Requested by the PI through the coordinator after v1 was committed (`f56bc09`), while the seed-11 **learning** run was in progress (it runs the
+v1 code unchanged; the edits below are additive and keep the E1 path identical). Written and committed **before any seed-13 task was built or
+run in any condition**, and before any E2, E3 or E4 task of seed 13 existed. The predictions are the math lane's (M10, PR #221), relayed by the PI;
+I have not read PR #221 and copy the numbers as given. The v1 decision rule (section 5, E1) is unchanged and remains the only verdict.
+
+**A1.1 eta.** Ceiling per key from the generator's public development tables, computed before any evaluation run by `ceiling.py` ->
+`results/ceiling.json`: ceiling(k) = KL(P_k || uniform over the plantable recipes at k), bits, P_k = `generate.condition_tables(cond)[k]`.
+Expected over the key weights: E1 2.263, E2 2.315, E3 2.411, E4 2.051 bits (the PI's figure for E1 is "about 2.3"). Per task,
+eta = (log2 cost(COLD) - log2 cost(KPRIOR)) / ceiling(key of the task) under the evaluated condition's own table. Reported: mean and median per-task
+eta, and mean gain / mean ceiling; also for MIXTURE. Caveat fixed now: the store also learns the offset slot and the key (the template factor), which
+the recipe-only ceiling does not count, so eta can exceed 1.
+
+**A1.2 shift arms.** The same store (learned on E1, seed 11) and the same four arms, run on seed 13, 100 tasks each, under conditions **E3** (fresh
+tables for all keys), **E2** (keys 5 to 8 fresh) and **E4** (key swap with the broad-lift setting), via `run_eval.py --condition`. These are the
+public generator's development conditions; no sealed table or seed is used. If time runs short, E3 is run first, then E2, then E4, never below 60 tasks.
+
+**A1.3 predictions (M10), observed against predicted.** In bits of d(COLD, X) = log2 cost(COLD) - log2 cost(X) (positive = X cheaper):
+| condition | quantity | predicted |
+|---|---|---|
+| E1 | d(COLD, KPRIOR) | +0.94 (M10's figure is "after 10 fixes"; this store has up to 200, so this is not like for like) |
+| E3 | d(COLD, KPRIOR) | -1.76 |
+| E3 | d(COLD, MIXTURE), w = 0.5 | -0.32 |
+| E2 | d(COLD, KPRIOR) | +1.37 |
+| E4 | d(COLD, KPRIOR) | -0.39 |
+A prediction is reported "consistent" if it lies inside the observed 95 % bootstrap CI, otherwise "INCONSISTENT" (`analyse.py --predict`). The v1
+rule's label is also printed per shift condition, descriptively. Caveat fixed now: M10's mixture may be defined on probabilities; this MIXTURE is the
+stochastic one of section 3.
+
+**A1.4 disclosure.** After v1 and before this amendment I ran only: `ceiling.py` (table arithmetic, no task built), the analysis self-test, and a
+2-task smoke of `run_eval.py --condition E3` on the throwaway seed 998 with the seed-999 smoke store (to test the code path; the one line I saw: KPRIOR 99 vs COLD 112 checks
+on one task, not informative). No seed-13 task, no seed-11 output beyond the progress log of the learning run.
+
+**A1.5 files frozen with this amendment (sha256).** `kp_common.py` `33dd0f1b1a3a0dc305d288cd793e252562d0ed5337f699317a0f72d636925f64`,
+`run_eval.py` `3a74333e18b5c7deda4056adbb22e67c2a7f7caf7814b7e14902237e8e269473`, `analyse.py`
+`0fc093e8f2bba0608fcc2e50548303f6f48e19ba5a8d7f371fe302c4accd4771`, `ceiling.py`
+`805e01c5dde9afc1c9a0cf7324c49c0f75da4022eba2c34c5d96a04efd1ba382`, `results/ceiling.json`
+`a5a67ba291f14e807a18d4878c66a516197e68ad1fde11b6948307a8a531e3db`. `learn_store.py` is unchanged from v1.

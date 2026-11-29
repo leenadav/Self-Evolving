@@ -38,8 +38,8 @@ VOCAB_OFF = [str(o) for o in OFFSETS]
 
 
 # ------------------------------------------------------------------ tasks and candidates
-def draw(idx, seed):
-    return G.draw(COND, STAGE, idx, seed, PART)
+def draw(idx, seed, cond=COND):
+    return G.draw(cond, STAGE, idx, seed, PART)
 
 
 def candidates(sp):

@@ -2,7 +2,8 @@
 """Run the four arms (COLD, KPRIOR, SHUFFLED, MIXTURE) on the evaluation seed. Phase 1 builds every evaluation task and runs the IC-1 identity
 check (does KPRIOR's order differ from COLD's?) before any check or submit call; it stops if the orders are identical on every task.
 Phase 2 walks each arm's order with the task's own check and submit gates (cached: both are deterministic). Harm is computed on the analysis side.
-  python3 -B run_eval.py --store store.json --seed 13 --n-eval 100 --out results/rows.json --ic1-out results/ic1.json"""
+  python3 -B run_eval.py --store store.json --seed 13 --n-eval 100 --out results/rows.json --ic1-out results/ic1.json [--condition E3]
+The store is always learned on E1; --condition E2, E3 or E4 is the table-shift check (prereg amendment A1)."""
 import argparse, json, math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kp_common as K
@@ -15,6 +16,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--store", required=True); ap.add_argument("--seed", type=int, required=True); ap.add_argument("--n-eval", type=int, required=True)
     ap.add_argument("--out", required=True); ap.add_argument("--ic1-out", required=True)
+    ap.add_argument("--condition", default=K.COND, choices=("E1", "E2", "E3", "E4"))
     a = ap.parse_args()
     store = json.load(open(a.store)); counts = store["counts"]
     assert a.seed != store["learn"]["seed"], "evaluation seed must differ from the learning seed"
@@ -26,7 +28,7 @@ def main():
     while len(tasks) < a.n_eval and idx < 4 * a.n_eval:
         idx += 1
         try:
-            t = K.draw(idx, a.seed)
+            t = K.draw(idx, a.seed, a.condition)
         except K.T.Infeasible:
             infeasible += 1; continue
         if (tuple(t.family), t.seed) in seen:
@@ -66,7 +68,7 @@ def main():
         rows.append(row)
         print(idx, t.key, list(t.recipe), len(cands), {k: [x["check_calls"] if x["accepted"] else "cens" for x in v] for k, v in row["arms"].items()},
               round(K.now() - t0), flush=True)
-    out = {"schema": "kprior-eval/1", "condition": K.COND, "stage": K.STAGE, "part": K.PART, "seed": a.seed, "store_sha256": K.sha256_file(a.store),
+    out = {"schema": "kprior-eval/1", "condition": a.condition, "stage": K.STAGE, "part": K.PART, "seed": a.seed, "store_sha256": K.sha256_file(a.store),
            "check_cap": K.CHECK_CAP, "submit_budget": K.G.QUERY_BUDGET, "mixture": {"w": MIX_W, "seeds": MIX_SEEDS}, "shuffle_seed": SHUFFLE_SEED,
            "infeasible_draws": infeasible, "overlap_with_learning_skipped": overlap, "eval_started_at": t_eval0, "wall_seconds": round(K.now() - t0, 1),
            "rows": rows}

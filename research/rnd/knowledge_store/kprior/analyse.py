@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Analysis of the K-prior experiment, exactly as pre-registered in PREREG_KPRIOR.md. Standard library only.
-  python3 -B analyse.py results/rows.json --store store.json > results/analysis.txt   |   python3 -B analyse.py --self-test"""
+  python3 -B analyse.py results/rows.json --store store.json [--ceiling results/ceiling.json] [--predict COLD-KPRIOR=-1.76 ...] > results/analysis.txt   |   python3 -B analyse.py --self-test"""
 import json, math, random, statistics as st, sys
 
 ARMS = ("COLD", "KPRIOR", "SHUFFLED", "MIXTURE")
@@ -79,6 +79,25 @@ def analyse(doc, store=None):
     return "\n".join(out), v, res, table
 
 
+def eta(rows, ceil_cond, cap, arm="KPRIOR"):
+    """Amendment A1: per-task eta = (log2 cost(COLD) - log2 cost(arm)) / ceiling(key of the task) under the evaluated condition's public table."""
+    L = lambda x: math.log2(cost(x, cap))
+    g = [p - q for p, q in zip(per_task(rows, "COLD", L), per_task(rows, arm, L))]
+    c = [ceil_cond["per_key_bits"][str(r["key"])] for r in rows]
+    e = [a / b for a, b in zip(g, c)]
+    return {"mean_eta": st.mean(e), "median_eta": st.median(e), "ratio_of_means": st.mean(g) / st.mean(c), "mean_gain": st.mean(g), "mean_ceiling": st.mean(c)}
+
+
+def predictions(res, preds):
+    """Amendment A1: observed paired difference against a predicted value; consistent if the prediction lies inside the 95 % CI."""
+    out = []
+    for name, val in preds:
+        p = res[name]
+        out.append("prediction %s = %+.2f bits: observed %+.3f [%.3f, %.3f] -> %s" % (name, val, p["mean"], p["lo"], p["hi"],
+                                                                                       "consistent" if p["lo"] <= val <= p["hi"] else "INCONSISTENT"))
+    return out
+
+
 def self_test():
     def mk(c, k, s, m):
         arm = lambda v: [{"check_calls": v, "accepted": v <= 100, "submit_calls": 1, "harm_first_wrong_pass": 0.0, "true_fix_position": v}]
@@ -93,13 +112,30 @@ def self_test():
     assert analyse(doc([mk(10, 9 - i % 2, 64, 8) for i in range(30)]))[1] == "NO DETECTABLE EFFECT"
     # censoring: an unaccepted run counts at the cap
     assert cost({"check_calls": 7, "accepted": False}, 100) == 100
+    rows = [dict(mk(64, 16, 64, 8), key=1) for _ in range(10)]
+    e = eta(rows, {"per_key_bits": {"1": 2.0}}, 100)
+    assert abs(e["mean_eta"] - 1.0) < 1e-9 and abs(e["ratio_of_means"] - 1.0) < 1e-9
+    _, _, res, _ = analyse(doc(rows))
+    assert predictions(res, [("COLD-KPRIOR", 2.0)])[0].endswith("consistent")
+    assert predictions(res, [("COLD-KPRIOR", -1.0)])[0].endswith("INCONSISTENT")
     print("self-test ok")
 
 
 def main(argv):
     path = argv[0]
     store = json.load(open(argv[argv.index("--store") + 1])) if "--store" in argv else None
-    print(analyse(json.load(open(path)), store)[0])
+    doc = json.load(open(path))
+    txt, v, res, _ = analyse(doc, store)
+    print(txt)
+    if "--ceiling" in argv:
+        cc = json.load(open(argv[argv.index("--ceiling") + 1]))["conditions"][doc.get("condition", "E1")]
+        for arm in ("KPRIOR", "MIXTURE"):
+            e = eta(doc["rows"], cc, doc["check_cap"], arm)
+            print("eta (%s, %s): mean per-task %.3f, median %.3f, mean gain / mean ceiling = %.3f / %.3f = %.3f" % (
+                arm, doc.get("condition", "E1"), e["mean_eta"], e["median_eta"], e["mean_gain"], e["mean_ceiling"], e["ratio_of_means"]))
+    preds = [(a.split("=")[0], float(a.split("=")[1])) for a in argv[argv.index("--predict") + 1:]] if "--predict" in argv else []
+    for line in predictions(res, preds):
+        print(line)
 
 
 if __name__ == "__main__":
