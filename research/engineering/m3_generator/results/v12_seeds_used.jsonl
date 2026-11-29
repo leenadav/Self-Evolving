@@ -7,3 +7,6 @@
 {"note": "v12 leak run, 200 tasks (entry restored by hand: overlapping runs overwrote it)", "seed": 4103}
 {"note": "v12 smoke, 6 tasks (not a verdict run)", "seed": 9001}
 {"note": "v12 smoke, 20 tasks (not a verdict run)", "seed": 9002}
+{"note": "reserved for the amended V12 run (main); registered before any data", "plan_sha256": "af24cb6f84101bdd9ce45d1961dd9cc5acd48a63a365bf5e9f29de69bf3fffdf", "seed": 4201}
+{"note": "reserved for the amended V12 run (leak); registered before any data", "plan_sha256": "fd0ef7fc1b15f8ee1a0a9670814c0599ce0bc54ce99b4a2fa6bb0a37cc967a5a", "seed": 4202}
+{"note": "reserved for the amended V12 run (graded_leak_and_old_sampler_diagnostic); registered before any data", "plan_sha256": "ebc97b22de566e110dedd00f9a4cc23886b90935a33f568d0cacd2d7455cb03e", "seed": 4203}

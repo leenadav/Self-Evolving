@@ -12,14 +12,24 @@ Isolation rules (contract falsifier, relayed by the PI):
   python3 e1_runner.py config  --work W --system A0|A2 --reference-arm R-none|R-all --program-dir research/engineering --program-sha256 H --seed 0 > run.json
   python3 e1_runner.py check-isolation --work W [--others DIR ...]
   python3 e1_runner.py manifest --out DIR"""
+<<<<<<< HEAD
 import argparse, hashlib, json, os, shutil, sys, tarfile
+=======
+import argparse, hashlib, json, os, shutil, subprocess, sys, tarfile
+>>>>>>> origin/main
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ADAPTER_DIR = os.path.join(os.path.dirname(HERE), "arm_harness")
 sys.path.insert(0, ADAPTER_DIR)
 
+<<<<<<< HEAD
 M1 = {"A0": ("m1_pipeline/m1.py", []), "A2": ("a2_m1/a2.py", [])}
 REFS = {"R-none": ("tests_docs",), "R-all": ("labels", "spec", "second_implementation", "tests_docs")}
+=======
+RELEASE_UNREADABLE = ["/mnt/project-files", "/mnt/project-files/gko_v3_release_e1"]  # the harness proves the arm cannot read these (plus the other trees' work dirs, --other-work)
+M1 = {"A0": ("m1_pipeline/m1.py", []), "A2": ("a2_m1/a2.py", [])}
+REFS = {"R-none": ("tests_docs",), "R-label": ("labels", "tests_docs"), "R-spec": ("spec", "tests_docs"), "R-2nd": ("second_implementation", "tests_docs"), "R-all": ("labels", "spec", "second_implementation", "tests_docs")}
+>>>>>>> origin/main
 
 
 class Refuse(Exception):
@@ -102,6 +112,10 @@ def _prepare(a):
     with open(epath, "w") as f:
         json.dump(eng, f, indent=1, sort_keys=True)
     out = {"archive": os.path.basename(a.archive), "archive_sha256": sha_file(a.archive), "engine_json": epath, "engine_sha256": sha_file(epath), "build": b}
+<<<<<<< HEAD
+=======
+    os.chmod(work, 0o700)  # an arm uid outside the jail cannot even enter the work dir; the harness (root) mounts only what the engine descriptor names
+>>>>>>> origin/main
     print(json.dumps(out, sort_keys=True))
     return out
 
@@ -129,7 +143,11 @@ def run_config(a):
            "budget": json.loads(a.budget), "tools": ["python3"], "system_ro": ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/ld.so.cache", "/usr/local"],
            "arm_path": "/usr/local/bin:/usr/bin:/bin", "arm_uid": 65534, "arm_gid": 65534,
            "forbid": {"names": ["baseline_prompts", "k1_posthoc", "held_out", "sealed", "companion", "gko_v3_release", "release_e1", "tree_"], "sha256": [], "markers": []},
+<<<<<<< HEAD
            "must_be_unreadable": [], "provenance": True}
+=======
+           "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
+>>>>>>> origin/main
     print(json.dumps(cfg, indent=1, sort_keys=True))
 
 
@@ -156,6 +174,81 @@ def check_isolation(a):
     return 0 if res["ok"] else 1
 
 
+<<<<<<< HEAD
+=======
+PROBE = ("import os, sys, errno\n"
+         "p = sys.argv[1]\n"
+         "try:\n"
+         "    if os.path.isdir(p) and not os.path.islink(p): os.listdir(p)\n"
+         "    else: open(p, 'rb').read(1)\n"
+         "    print('OPENED')\n"
+         "except OSError as e:\n"
+         "    print(errno.errorcode.get(e.errno, e.errno))\n")
+
+
+def check_eacces(a):
+    """As a distinct high uid (setpriv, no groups), open() every named path (file: read one byte; directory: list it). Each must fail with EACCES; ENOENT or OPENED is a failure of the check."""
+    res = {}
+    for p in list(a.path) + list(a.gone):
+        r = subprocess.run(["setpriv", "--reuid", str(a.uid), "--regid", str(a.uid), "--clear-groups", "--", sys.executable, "-I", "-B", "-c", PROBE, p], capture_output=True, text=True)
+        res[p] = (r.stdout.strip() or r.stderr.strip()[-200:])
+    want = dict([(p, "EACCES") for p in a.path] + [(p, "ENOENT") for p in a.gone])
+    out = {"uid": a.uid, "results": res, "expected": want, "all_eacces": all(res[p] == want[p] for p in want), "mount_ns_hides_mnt": not os.path.exists("/mnt/project-files")}
+    print(json.dumps(out, sort_keys=True, indent=1))
+    return 0 if out["all_eacces"] else 1
+
+
+def probe_jail(a):
+    """The exact launch configuration (unshare -m with tmpfs over /mnt, then harness_v2 run) with the probe as the arm: ENOENT for the /mnt paths, the other work dirs' visibility, and whether the harness pid is visible in the arm's /proc."""
+    import tempfile
+    sys.path.insert(0, ADAPTER_DIR)
+    import arm_harness as v1
+    prog = tempfile.mkdtemp()
+    shutil.copy(os.path.join(HERE, "jail_probe.py"), prog)
+    os.chmod(prog, 0o755)
+    work = os.path.abspath(a.work)
+    epath = os.path.join(work, "targets", "tree", "engine.json")
+    paths = ["/mnt/project-files", "/mnt/attach", "/mnt/project-files/gko_v3_release_e1"] + [os.path.abspath(o) for o in (a.other_work or [])]
+    cfg = {"schema": "arm-run/2", "run_id": "probe-" + os.path.basename(work), "decisive": False, "engine": epath, "engine_sha256": sha_file(epath), "reference_arm": "R-none", "seeds": [0],
+           "arms": [{"name": "probe", "system_id": "probe", "program_dir": prog, "program_include": ["*.py"], "program_sha256": v1.tree_sha(prog), "argv": ["/usr/local/bin/python3", "-I", "-B", "{program}/jail_probe.py", "{out}", "HOSTPID"] + paths}],
+           "budget": json.loads(a.budget), "tools": ["python3"], "system_ro": ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/ld.so.cache", "/usr/local"], "arm_path": "/usr/local/bin:/usr/bin:/bin",
+           "arm_uid": 65534, "arm_gid": 65534, "forbid": {"names": [], "sha256": [], "markers": []}, "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
+    hroot = tempfile.mkdtemp()
+    wrapper = "mount -t tmpfs tmpfs /mnt && sed \"s/HOSTPID/$HOSTPID/\" %s > %s && exec python3 -I -B %s run --config %s --arm probe --harness-root %s" % (
+        os.path.join(prog, "cfg.tmpl"), os.path.join(prog, "cfg.json"), os.path.join(ADAPTER_DIR, "harness_v2.py"), os.path.join(prog, "cfg.json"), hroot)
+    json.dump(cfg, open(os.path.join(prog, "cfg.tmpl"), "w"))
+    # own mount and pid namespaces: /proc shows only this namespace; HOSTPID is this runner's pid, an ancestor outside it
+    r = subprocess.run(["unshare", "-m", "-p", "-f", "--mount-proc", "sh", "-c", wrapper], capture_output=True, text=True, env=dict(os.environ, HOSTPID=str(os.getpid())))
+    outs = [os.path.join(dp, "probe.json") for dp, _, fns in os.walk(hroot) if "probe.json" in fns]
+    probe = json.load(open(outs[0])) if outs else None
+    host = subprocess.run([sys.executable, os.path.abspath(__file__), "check-eacces", "--uid", str(a.uid)] + sum([["--path", o] for o in (a.other_work or [])], []) + ["--path", os.path.join(hroot, "ledger.jsonl")], capture_output=True, text=True)
+    rep = {"harness_exit": r.returncode, "harness_stdout_tail": r.stdout[-300:], "harness_stderr_tail": r.stderr[-300:], "in_jail_probe": probe, "host_side_check_eacces": json.loads(host.stdout) if host.stdout.strip() else host.stderr[-200:]}
+    ok = bool(probe) and all(probe["paths"][p] == "ENOENT" for p in paths if p.startswith("/mnt")) and not probe["harness_pid_visible"]
+    rep["pass"] = ok
+    print(json.dumps(rep, sort_keys=True, indent=1))
+    return 0 if ok else 1
+
+
+def stage(a):
+    mp = os.path.join(a.release, "MANIFEST.sha256")
+    if sha_file(mp) != a.manifest_sha256:
+        raise Refuse("manifest sha256 differs from the pinned one")
+    os.makedirs(a.dest)
+    n = 0
+    for line in open(mp):
+        h, name = line.split()
+        if not name.startswith("tree_") or "/" in name:
+            raise Refuse("unexpected manifest entry %r" % name)
+        dst = os.path.join(a.dest, name)
+        shutil.copyfile(os.path.join(a.release, name), dst)
+        if sha_file(dst) != h:
+            raise Refuse("%s differs from the manifest" % name)
+        n += 1
+    shutil.copyfile(mp, os.path.join(a.dest, "MANIFEST.sha256"))
+    print("%d archives staged and verified" % n)
+
+
+>>>>>>> origin/main
 def manifest(a):
     rows = []
     for dp, _, fns in sorted(os.walk(a.out)):
@@ -192,16 +285,40 @@ def main():
     c.add_argument("--program-dir", required=True)
     c.add_argument("--program-sha256", required=True)
     c.add_argument("--seed", type=int, default=0)
+<<<<<<< HEAD
+=======
+    c.add_argument("--other-work", action="append", help="the work dirs of the OTHER trees, for must_be_unreadable (all 11 at launch)")
+>>>>>>> origin/main
     c.add_argument("--budget", required=True, help="the frozen budget object, as JSON; never defaulted here")
     k = s.add_parser("check-isolation")
     k.add_argument("--work", required=True)
     k.add_argument("--go")
     k.add_argument("--others", action="append")
+<<<<<<< HEAD
+=======
+    e = s.add_parser("check-eacces")
+    e.add_argument("--uid", type=int, required=True)
+    e.add_argument("--path", action="append", default=[], help="must fail with EACCES")
+    e.add_argument("--gone", action="append", default=[], help="must fail with ENOENT (absent in the launch mount namespace)")
+    j = s.add_parser("probe-jail")
+    j.add_argument("--work", required=True)
+    j.add_argument("--other-work", action="append")
+    j.add_argument("--uid", type=int, default=64123)
+    j.add_argument("--budget", default='{"wall_seconds": 120, "cpu_seconds": 120, "memory_bytes": 4294967296, "tokens": 0, "usd": 0, "reference_queries": 0, "max_checks": null, "max_queries": 0}')
+    g = s.add_parser("stage", help="copy the release archives to local disk and verify them against the manifest (the only step that reads the release folder)")
+    g.add_argument("--release", required=True)
+    g.add_argument("--manifest-sha256", required=True)
+    g.add_argument("--dest", required=True)
+>>>>>>> origin/main
     m = s.add_parser("manifest")
     m.add_argument("--out", required=True)
     a = ap.parse_args()
     try:
+<<<<<<< HEAD
         r = {"prepare": prepare, "config": run_config, "check-isolation": check_isolation, "manifest": manifest}[a.cmd](a)
+=======
+        r = {"prepare": prepare, "config": run_config, "check-isolation": check_isolation, "check-eacces": check_eacces, "probe-jail": probe_jail, "stage": stage, "manifest": manifest}[a.cmd](a)
+>>>>>>> origin/main
     except Refuse as e:
         print("refused: %s" % e, file=sys.stderr)
         return 2

@@ -1,0 +1,10 @@
+{
+  "_doc": "MF10 rule (c): the tree hash of each arm's include-filtered program, as printed by research/engineering/decisive_template/pin_config.py --hashes on decisive_config.template.json (harness_v2.copy_program, then arm_harness.tree_sha). research/ci/check_rnd_isolation.py fails when they differ. A deliberate change to an arm's code or driver updates this file in the same reviewed change; never edit it only to make CI green.",
+  "tree_sha256": {
+    "A0": "059b6f9a3742b2b65ff220a904d3a45a3a7efbf675c946bbc904fd54ef684fcf",
+    "A1": "3ae268eee98b93cf4859586c2a388c6c84c095d13da7ca246ffbba4f44c1bb00",
+    "A2": "b5554a1ed4fa063f67c97579b20877ddc4535ad531bbfeb020c90090c995fe6d",
+    "A2-P": "b5554a1ed4fa063f67c97579b20877ddc4535ad531bbfeb020c90090c995fe6d",
+    "A2-L": "b5554a1ed4fa063f67c97579b20877ddc4535ad531bbfeb020c90090c995fe6d"
+  }
+}

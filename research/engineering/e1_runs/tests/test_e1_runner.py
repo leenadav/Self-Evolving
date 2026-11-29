@@ -65,6 +65,10 @@ class Config(unittest.TestCase):
         class A:
             work, reference_arm, program_dir, program_sha256, seed = w, ref, "research/engineering", "x", 0
             budget = '{"wall_seconds": 1}'
+<<<<<<< HEAD
+=======
+            other_work = ["/tmp/other_w"]
+>>>>>>> origin/main
         A.system = system
         old, buf = sys.stdout, io.StringIO()
         sys.stdout = buf
@@ -79,11 +83,41 @@ class Config(unittest.TestCase):
         self.assertFalse(c["decisive"])
         self.assertEqual(len(c["arms"]), 1)
         self.assertNotIn("m2_pipeline/*.py", c["arms"][0]["program_include"])
+<<<<<<< HEAD
+=======
+        for p in ("/mnt/project-files", "/mnt/project-files/gko_v3_release_e1", "/tmp/other_w"):
+            self.assertIn(p, c["must_be_unreadable"])
+>>>>>>> origin/main
 
     def test_r_all_needs_all_four_references(self):
         with self.assertRaises(R.Refuse):
             self.cfg("A2", "R-all", {"tests_docs": {"path": "/w"}})
 
 
+<<<<<<< HEAD
+=======
+class Eacces(unittest.TestCase):
+    @unittest.skipUnless(os.geteuid() == 0 and __import__("shutil").which("setpriv"), "needs root and setpriv")
+    def test_private_paths_are_eacces_and_public_is_not(self):
+        d = tempfile.mkdtemp()
+        os.chmod(d, 0o755)
+        priv = os.path.join(d, "priv")
+        os.makedirs(priv, mode=0o700)
+        os.chmod(priv, 0o700)
+        open(os.path.join(priv, "f"), "w").write("x")
+        pub = os.path.join(d, "pub")
+        open(pub, "w").write("x")
+        os.chmod(pub, 0o644)
+
+        class A:
+            uid = 64123
+            gone = []
+            path = [os.path.join(priv, "f")]
+        self.assertEqual(R.check_eacces(A), 0)
+        A.path = [pub]
+        self.assertEqual(R.check_eacces(A), 1)
+
+
+>>>>>>> origin/main
 if __name__ == "__main__":
     unittest.main()

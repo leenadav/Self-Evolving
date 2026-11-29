@@ -257,7 +257,9 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
 | H-M-06 | A meta-learned search order gains ≥ 0.5 bits after 30 families; 0 under a placebo | open [P] | R8 |
 | H-M-07 | Gain correlates with typed-signature overlap (Spearman ≥ 0.5) | open [P] | R9 |
 | H-M-08 | ≤ 20 queries per field recover out-of-family relations at precision ≥ 0.9; traffic alone does not | open [P] | R10 |
-| H-M-09 | On M3, a K-prior store clears "0.7 of fresh" on the recipe layer after about 10 accepted fixes (table learning); an E1-learned store loses 1.76 bits on E3 (pure) and 0.32 bits (w = ½) | open [P], from computed tables | M10 |
+| H-M-09 | On M3, a K-prior store clears "0.7 of fresh" on the recipe layer after about 10 accepted fixes (table learning); ~~an E1-learned store loses 1.76 bits on E3 (pure) and 0.32 bits (w = ½)~~ | first half supported (#229, +2.1 bits at 200 fixes); the shift half **falsified** (#229: +0.58 on E3), explained in M11 | M10, M11 |
+| H-M-10 | A store's shift robustness is set by its factorisation: on M3, the factorised K-prior keeps +0.41 bits on E3 at infinite data, while a joint-table store loses 0.59; a K-typed store without applicability will be net harmful on E3 at ≥ 800 fixes | open [P]; the factorised half measured | M11 |
+| H-M-11 | The Q-M-27 learned site prior gains mostly through the traffic-minus-ordinary difference (a planted-mixture signature); without mass, ord and ord0 its ratio is 0.71 to 0.79 | open [P] | M11 |
 | C-M-01 | No traffic-only learner certifies a relation grammar (Gold-type) | conjecture | R6 |
 | C-M-02 | A system cannot certify an improvement of its own acceptance criterion from within | conjecture | R6 |
 
@@ -285,6 +287,18 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
 
 - **Naive no-label planner (29 Nov, 30 D tasks).** Candidates are (offset, value) pairs that are frequent in traffic and absent from T's source literals. A ≥ 50 %-pure candidate is ranked first on 1/30 tasks and within the top 10 on 10/30. This confirms M09: without features aligned with the gap, active gain is small (P(10) about 0.33 against passive 0.20).
 
+- **Self-correction (M10, section 0b).** The E1 → E3 harm of −1.76 bits is code length. In rank cost it is only +0.1 to +0.3 bits, so it is not a usable selection test at pilot size.
+- **First empirical check of M09 Prop 2 (integration engineer, 29 Nov; M3 part D, seed 5, 30 tasks per build).**
+  - H_eff ≈ 37 against 1/β ≈ 42.
+  - Relabel build, median calls to the first disagreement: A-pool 37, passive 32, A-rand 47.
+  - Paired A-pool against passive: 10 wins, 16 losses.
+  - **Prediction confirmed: with H_eff ≈ 1/β, active acquisition gives no gain.**
+- **Guessing bound for Q-M-27.** E[log₂ rank_q] ≤ H(p) + D(p ‖ q), because rank_q(x) ≤ 1/q(x). A learned prior beats the uniform order only if its held-out cross-entropy is below log₂H_eff − 1.44 bits.
+
+- **Counterexample to M10's shift prediction (#229, M11).** The E1 store gained +0.58 bits on E3, where M10 predicted a loss. M10 modelled the recipe layer only. The invariant key and offset layers give +0.48, and the shifted recipe layers −0.15.
+- **Counterexample to "the sampled w = ½ mixture bounds harm" (#229).** Mixing with a uniform order lost 0.475 bits on E3. Only the deterministic interleave with COLD's order has the 1-bit bound (worst task −1.00 in all four conditions, M11).
+- **Counterexample to "η > 1 means a leak" (M11).** In rank units the K-prior's E1 gain (2.105) exceeds the recipe-only ceiling (1.90) with no leak. The leak rule must use the all-table-layer ceiling (2.81 to 2.90) and fire per layer.
+
 ## 7. Open questions
 
 - Q-M-01 to Q-M-20 are in `README.md`.
@@ -307,6 +321,14 @@ Ranked by expected impact.
 | 5 | Anti-unification of accepted fixes | Engineer | medium | 3 |
 
 ## 9. Log
+
+- **2026-11-29, round 5.** M11, on the measured K-prior transfer (#229) and the learned site prior (#234). Factor ablation: E3's gain is the invariant layers. The robustness comes from the factorisation; a joint store would lose 0.59. Rulings: no harm under shift per layer, the leak rule per layer against the all-layer ceiling, and the interleave as the guard. #234: the features re-encode the mixture's traffic-minus-ordinary signature (a V11 item); for calls the binding term is π, not ρ. End-to-end prereg proposed, predicting no detectable gain from the site prior alone.
+
+- **2026-11-29, round 4.**
+  - Referee of E-CUM rev 4: interleave confirmed; charges must be excluded from the 1-bit bound; store-first order; the stand-down criterion is inverted and underpowered.
+  - Referee of Amendment 1 V12: balanced accuracy and a confident sensitivity check.
+  - M10 corrected (rank against code length).
+  - The ACQ-1 empirical confirmation recorded.
 
 - **2026-11-29, round 3 (own initiative).** M10: E-CUM's recipe-layer ceiling on M3 is KL(P ‖ q₀), 2.15 to 2.71 bits. K-prior reaches 0.94 bits at 10 fixes and 1.67 at 40. A table shift (E1 → E3) costs −1.76 bits pure and −0.32 with w = ½. Run the naive no-label planner experiment.
 
