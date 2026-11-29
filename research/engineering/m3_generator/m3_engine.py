@@ -1,13 +1,13 @@
 """M3 generator: engine models, source rendering (4 layouts x 4 dispatch styles x 3 naming styles), input encoders and samplers.
 An engine model is a plain dict; render(model) gives the Python source of a module with classify(data) -> label or None."""
-from m3_common import (rng_for, vocabulary, vocab_part, family_part, SOURCE_KEYS, NEW_KEYS)
+from m3_common import (rng_for, vocabulary, vocab_part, part_words, family_part, SOURCE_KEYS, NEW_KEYS)
 
 SHAPE_POOL = (3, 4, 5, 7, 8)
 NEW_POOL = (9, 10, 11, 12)
 
 
 def _words(part, rng, n):
-    pool = [w for w in vocabulary() if vocab_part(w) == part]
+    pool = part_words(part)
     rng.shuffle(pool)
     return pool[:n]
 
@@ -49,7 +49,7 @@ def _new_guard(rng, key):
     raise ValueError(key)
 
 
-def build_model(family, seed, key):
+def build_model(family, seed, key, relabel=False):
     """An engine of the given family. `key` only decides which constructs must exist (dispatch shape, new-key guard shapes); the gap is planted later."""
     L, D, N, S = family
     rng = rng_for("engine", family, seed)
@@ -75,7 +75,10 @@ def build_model(family, seed, key):
             if _n_ok(guards):
                 break
         kinds.append({"i": i, "label": labels[i], "types": sorted(ts), "guards": guards})
-    return {"family": list(family), "seed": seed, "kinds": kinds, "name_words": nm_words, "multi_d1": multi}
+    model = {"family": list(family), "seed": seed, "kinds": kinds, "name_words": nm_words, "multi_d1": multi}
+    if relabel:  # relabel mode (discovery variant): the engine has a default class, so a failed check returns a wrong identified label instead of None
+        model["default_label"] = model["name_words"].pop()
+    return model
 
 
 def _names(model, rng):
@@ -135,7 +138,7 @@ def _guard_code(g, m):
     if k == 7:
         return [], "%s >= %d" % (v, g["ver"])
     if k == 8:
-        return ["for %s in range(%s):" % (m["i"], n), "    if %s >= %d:" % (m["i"], g["max"]), "        return None"], None
+        return ["for %s in range(%s):" % (m["i"], n), "    if %s >= %d:" % (m["i"], g["max"]), "        return " + m["_none"]], None
     if k == 9:
         return [], "sum(%s) %% 251 in %s" % (b, _tup(g["set"]))
     if k == 10:
@@ -156,7 +159,7 @@ def _handler_body(kd, m, ind):
             exprs.append(e)
     lines = [ind + s for s in pre]
     if exprs:
-        lines += [ind + "if " + " and ".join(exprs) + ":", ind + "    return %r" % kd["label"], ind + "return None"]
+        lines += [ind + "if " + " and ".join(exprs) + ":", ind + "    return %r" % kd["label"], ind + "return " + m["_none"]]
     else:
         lines += [ind + "return %r" % kd["label"]]
     return lines
@@ -170,6 +173,7 @@ def render(model):
     L, D, N, S = model["family"]
     rng = rng_for("names", model["family"], model["seed"])
     m = _names(model, rng)
+    m["_none"] = repr(model["default_label"]) if model.get("default_label") else "None"  # relabel mode: a failed check answers the default class
     out = ["# generated engine; synthetic"]
     if N == "N3":
         out.append("# fields: f2 = type, f3 = version, f4 = flags, f5 = count, f6 = body")
@@ -189,16 +193,16 @@ def render(model):
         out += [""] + head
         call = "(%s, %s, %s, %s)" % (m["v"], m["f"], m["n"], m["body"])
         if D == "D2":
-            out += ["    %s = %s.get(%s)" % (m["h"], m["HANDLERS"], m["t"]), "    if %s is None:" % m["h"], "        return None", "    return %s%s" % (m["h"], call)]
+            out += ["    %s = %s.get(%s)" % (m["h"], m["HANDLERS"], m["t"]), "    if %s is None:" % m["h"], "        return " + m["_none"], "    return %s%s" % (m["h"], call)]
         else:
-            out += ["    for %s, %s in %s:" % (m["c"], m["h"], m["RULES"]), "        if %s == %s:" % (m["t"], m["c"]), "            return %s%s" % (m["h"], call), "    return None"]
+            out += ["    for %s, %s in %s:" % (m["c"], m["h"], m["RULES"]), "        if %s == %s:" % (m["t"], m["c"]), "            return %s%s" % (m["h"], call), "    return " + m["_none"]]
     else:
         out += head
         if D == "D1":
             for kd in kinds:
                 if kd["types"]:
                     out += ["    if %s:" % _tcond(kd["types"], m)] + _handler_body(kd, m, "        ")
-            out += ["    return None"]
+            out += ["    return " + m["_none"]]
         else:
             groups = {}
             for kd in kinds:
@@ -209,8 +213,8 @@ def render(model):
                 out += ["    if %s == %d:" % (m["g"], g)]
                 for t, kd in sorted(groups[g], key=lambda x: x[0]):
                     out += ["        if %s == %d:" % (m["t"], t)] + _handler_body(kd, m, "            ")
-                out += ["        return None"]
-            out += ["    return None"]
+                out += ["        return " + m["_none"]]
+            out += ["    return " + m["_none"]]
     return "\n".join(out) + "\n"
 
 
