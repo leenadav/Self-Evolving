@@ -249,7 +249,7 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
 
 | Id | Statement | Status | Source |
 |---|---|---|---|
-| H-M-01 | Active acquisition needs ≤ 10 oracle calls for recall ½ on D families at every β in [10⁻³, 5·10⁻²] | open [P] | R1 |
+| H-M-01 | ~~Active acquisition needs ≤ 10 oracle calls for recall ½ on D families at every β in [10⁻³, 5·10⁻²]~~ **Revised (M09):** with single-candidate queries, P_active(k) = min(1, k/H_eff); active beats passive iff H_eff < 1/β | revised; surface-feature pool selection measured as no better than passive | R1, M09 |
 | H-M-02 | Template M2 gains are confined to layers L0 and L1 | open [P] | R2 |
 | H-M-03 | A carried store lowers held-out search cost; a placebo store does not; the worst loss is < log₂(1/w) | open [P] | R3, M07 |
 | H-M-04 | A fallback hypothesis detects out-of-space gaps at false-"solved" rate ≤ ε(1 − coverage) + test error | open [T sketch] | R4 |
@@ -277,6 +277,11 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
 - **Counterexample to "β′ ≥ β gives an upper bound on n\*":** in the discovery mixture β′ = β exactly, so it is not merely a bound (S_TH_THM2_FLOOR).
 - **Counterexample to "each labelled draw carries at most h(β′) bits":** under the mixture, a gap input can carry log₂M bits (S_TH_THM2_FLOOR, section 2).
 
+- **Counterexample to H-M-01 as first stated (M09, section 3).** log₂M needs group tests. This generator has one value per input, so the cost is (H_eff + 1)/2. Pool selection by surface features gave a median of 46 calls against passive 44 (12 D tasks), and rarest-first was much worse (260).
+- **Plan v2's H-CUM bars (measured against power, 29 Nov).** Read as one-sided bounds at 64 paired late tasks with σ = 1 to 3 bits of log-cost:
+  - "Cost at most 0.7 of fresh" needs a true ratio of 0.37 to 0.56 for 80 % power.
+  - "Negative transfer at most 1.1" has power only 0.10 to 0.29 even when the true transfer is zero, and needs 327 to 2,900 tasks.
+
 ## 7. Open questions
 
 - Q-M-01 to Q-M-20 are in `README.md`.
@@ -299,5 +304,7 @@ Ranked by expected impact.
 | 5 | Anti-unification of accepted fixes | Engineer | medium | 3 |
 
 ## 9. Log
+
+- **2026-11-29, round 2.** M09 (active acquisition, for an ACQ-1 prereg): Props 1 to 3, the surface-feature measurement, and the dependency on relabel recipes and V11. H-M-01 revised. Plan v2's H-CUM bars were checked against power (section 6).
 
 - **2026-11-29.** The record was opened. Agenda R1 to R10, the six-point critique, the representation comparison, and H-M-01 to H-M-08 with C-M-01 and C-M-02. All literature is "mem" so far: checking it against free copies is the next step, before any of R1 to R10 is written up as a note.
