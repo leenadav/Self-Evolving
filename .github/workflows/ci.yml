@@ -64,7 +64,7 @@ jobs:
           cache: pip
           cache-dependency-path: research/ci/requirements-ci.txt
       - name: Install the pinned CI packages (hashes required)
-        run: python -m pip install --require-hashes --only-binary :all: -r research/ci/requirements-ci.txt
+        run: python -m pip install --require-hashes --only-binary ":all:" -r research/ci/requirements-ci.txt
       - name: Pinned and frozen artifacts match their sha256
         run: python -B research/ci/check_pins.py --summary "$GITHUB_STEP_SUMMARY"
       - name: No hidden, held-out or sealed data and no raw captures (hashes only)
@@ -106,7 +106,7 @@ jobs:
           cache: pip
           cache-dependency-path: research/ci/requirements-ci.txt
       - name: Install the pinned CI packages (hashes required)
-        run: python -m pip install --require-hashes --only-binary :all: -r research/ci/requirements-ci.txt
+        run: python -m pip install --require-hashes --only-binary ":all:" -r research/ci/requirements-ci.txt
       - name: Set up Go (m2_pipeline and the lab adapter build Go; a missing toolchain is a skip, which fails)
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:

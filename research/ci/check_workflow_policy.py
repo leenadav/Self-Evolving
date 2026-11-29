@@ -7,6 +7,8 @@ parser: the rules are line based and the workflows are written to keep them so. 
   - check out with `persist-credentials: false` (one per actions/checkout);
   - give every job a `timeout-minutes`;
   - not use `pull_request_target` or `secrets.` (CI here needs no secret and runs untrusted pull requests);
+  - not hold an unquoted ": " in a one-line `run:` (YAML reads a mapping and the whole workflow fails to load,
+    with no job run and no check reported);
   - not expand `${{ github.event.* }}` or `${{ github.head_ref }}` inside a `run:` script (template injection:
     a branch name or title would become shell code); pass them through `env:` instead.
 Usage: check_workflow_policy.py [--dir .github/workflows] [--summary FILE] | --self-test
@@ -71,6 +73,9 @@ def check_text(name, text):
             run_indent = len(m.group(1))
             body = m.group(2)
             in_run = body.strip() in ("|", ">", "|-", ">-")
+            if not in_run and body[:1] not in ("'", '"') and ": " in body.split(" #", 1)[0]:
+                problems.append("%s:%d: unquoted ': ' in a one-line run: (YAML reads it as a mapping; the workflow "
+                                "fails to load)" % (name, n))
             if not in_run and INJECT.search(body):
                 problems.append("%s:%d: ${{ github.event / head_ref }} in a run: script" % (name, n))
             continue
@@ -123,6 +128,7 @@ def self_test():
         "target": (GOOD.replace("on: [pull_request]", "on: [pull_request_target]"), "pull_request_target"),
         "secret": (GOOD.replace("echo \"$TITLE\"", "echo ${{ secrets.X }}"), "uses a secret"),
         "inject": (GOOD.replace("echo \"$TITLE\"", "echo \"${{ github.event.pull_request.title }}\""), "in a run: script"),
+        "yaml": (GOOD.replace("      - run: |\n          echo \"$TITLE\"", "      - run: pip install --only-binary :all: x"), "unquoted"),
         "inject1": (GOOD.replace("      - run: |\n          echo \"$TITLE\"", "      - run: echo ${{ github.head_ref }}"), "in a run: script"),
     }
     for label, (text, want) in cases.items():
