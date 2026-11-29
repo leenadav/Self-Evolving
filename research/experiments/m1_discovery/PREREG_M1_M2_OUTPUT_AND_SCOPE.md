@@ -72,7 +72,7 @@ The harness writes this JSON object. No builder ever writes one for a specific t
 - `references`: zero or more of `labels`, `spec`, `second_implementation` and `tests_docs`, each with a path,
   present only if the arm allows it.
 - `active_query`: an optional broker socket, present only if the arm allows it.
-- `budget`: tokens, wall seconds, CPU seconds, reference queries and active queries.
+- `budget`: tokens, wall seconds, CPU seconds, reference queries, active queries and `executor_timeout_seconds`.
 
 Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns the adapter that writes it.
 
