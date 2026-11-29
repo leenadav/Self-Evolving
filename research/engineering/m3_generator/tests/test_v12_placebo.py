@@ -62,8 +62,28 @@ class Placebo(unittest.TestCase):
         finally:
             V.REGISTRY = old
 
+    def test_a_reserved_seed_runs_once(self):
+        old = V.REGISTRY
+        V.REGISTRY = os.path.join(tempfile.mkdtemp(), "r.jsonl")
+        try:
+            V.register(5, "reserved for the amended run")
+            V.run("main", 5, 1, 30, 0.05, 400)
+            with self.assertRaises(SystemExit):
+                V.run("main", 5, 1, 30, 0.05, 400)
+        finally:
+            V.REGISTRY = old
+
+    def test_window_counts_and_modes(self):
+        t = task(0)
+        for mode in ("main", "leak", "diag"):
+            r = V.one_task(t, mode, 40, 0.05, 800, 4.0)
+            if "excluded" in r:
+                continue
+            self.assertGreaterEqual(r["n_controls"], r["n_controls_window2"])
+            self.assertEqual(sorted(k for k in r if k in ("real", "graded_leak", "old_sampler")), ["graded_leak", "old_sampler"] if mode == "diag" else ["real"])
+
     def test_summarise_passes_only_below_thresholds(self):
-        mk = lambda d: [{n: {"A_gap": 0.5 + d, "median_A_ctrl": 0.5} for n in ("agnostic", "with_type")} for _ in range(10)]
+        mk = lambda d: [{"real": {n: {"A_gap": 0.5 + d, "median_A_ctrl": 0.5} for n in ("agnostic", "with_type")}} for _ in range(10)]
         self.assertTrue(all(s["passes_v12"] for s in V.summarise(mk(0.0)).values()))
         self.assertFalse(any(s["passes_v12"] for s in V.summarise(mk(0.1)).values()))
 

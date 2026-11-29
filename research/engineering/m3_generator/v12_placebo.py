@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
-"""V12 of PREREG_M1_SYNTH as amended (AMENDMENT_1_M1_SYNTH.md, A1): a placebo-gap control, like for like. Development tasks only; fresh seeds every run.
+"""V12 of PREREG_M1_SYNTH as amended (AMENDMENT_1, then AMENDMENT_3_M1_SYNTH.md): a placebo-gap control, like for like. Development tasks only; fresh seeds every run, one run per seed.
 
-  python3 v12_placebo.py --mode main|sensitivity|leak --seed S [--tasks 200] [--n 300] [--beta 0.05] [--traffic-n 4000] [--out FILE]
+  python3 v12_placebo.py --mode main|leak|diag --seed S [--tasks 200] [--n 300] [--beta 0.05] [--traffic-n 4000] [--window 4] [--out FILE]
 
-Per task: the real gap's inputs and, for each control kind whose traffic mass is within a factor of 2 of the gap kind's and which has a site of the gap's construct key, the inputs
-of a PLACEBO gap (the same recipe planted at that site of the same engine, `plant(..., site_id=...)`) are drawn by the same conditioned sampler (D's own process for that kind,
-rejected until the placebo engines differ), at the same n. A naive Bayes classifier on the V5 surface features separates each of them from ordinary inputs (balanced accuracy,
-first half of each class trains, second half tests). d = A_gap - median(A_ctrl). Pass: mean(d) <= 0.03 and its 95 % upper bound <= 0.05, for the type-agnostic features
-(the first two bytes dropped) and for the features with the type bytes; both must pass. A task with no qualifying control is excluded and listed, never padded; at least 150
-of 200 tasks must be evaluated.
+Per task: the real gap's inputs and, for each control kind whose traffic mass is within a factor `window` (A3 C2: 4; the factor-2 count is reported alongside) of the gap kind's and which has a site of the gap's
+construct key, the inputs of a PLACEBO gap (the same recipe planted at that site, `plant(..., site_id=...)`) are drawn by the same conditioned sampler, at the same n. A naive Bayes classifier on the
+V5 surface features separates each from ordinary inputs (balanced accuracy). d = A_gap - median(A_ctrl). Pass: mean(d) <= 0.03 and its 95 % upper bound <= 0.05, type-agnostic and with type bytes; at least
+150 of 200 tasks evaluated on the window-4 count; a task with no control is excluded and listed.
 
-Modes (each its own fresh seed): main (real gap from the conditioned sampler), sensitivity (real gap from the old constructive sampler `_gap_input`; the type-agnostic 95 % lower
-bound of mean(d) must be above 0.03, else V12 cannot detect a sampler artefact), leak (real gap inputs carry a planted surface marker, the last byte 0xA7; must FAIL V12).
-Seeds already used are in results/v12_seeds_used.json; a seed in it is refused, and a run records its seed there."""
+Modes: main (real gap from the conditioned sampler); leak (the binding sensitivity control: marker 0xA7 on every real input; must FAIL V12 with the type-agnostic lower bound above 0.03 on at least 150
+evaluated tasks); diag (non-binding, reported only: a graded leak with the marker on 25 % of the gap inputs, and the old constructive `_gap_input` sampler for the real gap, placebos conditioned).
+The seed registry results/v12_seeds_used.jsonl is append-only; a seed whose latest line is not a reservation is refused, and a run turns its reservation into a started line first."""
 import argparse, collections, hashlib, json, math, os, random, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -85,7 +83,10 @@ def balanced_accuracy(pos, neg, with_type):
     return (hit[1] / float(max(1, len(pos) - hp)) + hit[0] / float(max(1, len(neg) - hn))) / 2.0
 
 
-def one_task(task, mode, n, beta, tn):
+def one_task(task, mode, n, beta, tn, window=4.0):
+    """mode: main (real gap from the conditioned sampler), leak (marker on every real input), diag (non-binding: a graded leak, the marker on 25 % of the gap inputs, and the old
+    constructive sampler for the real gap; the placebos are always conditioned). A control is a site of the gap's construct key on a different kind whose traffic mass is within `window`
+    of the gap's (AMENDMENT_3 C2: 4; the factor-2 count is reported alongside)."""
     rng = random.Random("v12|%s|%s|%s" % (task.family, task.seed, mode))
     xs, gap_idx = D.traffic_for(task, beta, tn)
     g = set(gap_idx)
@@ -93,57 +94,63 @@ def one_task(task, mode, n, beta, tn):
     masses = D.site_masses(task, xs)
     m_gap = masses[task.site["id"]]
     kind_mass = {s["kind_i"]: masses[s["id"]] for s in T.sites_of(task.mE)}
-    cands = [s for s in T.sites_of(task.mE) if s["key"] == task.key and s["kind_i"] != task.site["kind_i"] and m_gap / 2.0 <= kind_mass[s["kind_i"]] <= m_gap * 2.0]
+
+    def ratio(k):
+        lo, hi = sorted((kind_mass[k], m_gap))
+        return float("inf") if lo <= 0 else hi / lo
+    cands = [s for s in T.sites_of(task.mE) if s["key"] == task.key and s["kind_i"] != task.site["kind_i"] and ratio(s["kind_i"]) <= window]
     seen, controls = set(), []
     for s in cands:  # one placebo per control kind
         if s["kind_i"] in seen:
             continue
         seen.add(s["kind_i"])
         try:
-            controls.append(Placebo(task, s["id"]))
+            controls.append((Placebo(task, s["id"]), ratio(s["kind_i"])))
         except T.Infeasible:
             continue
-    if mode == "main" or mode == "leak":
-        real = conditioned(task, rng, n)
+    if mode == "diag":
+        base = conditioned(task, rng, n)
+        old = [task._gap_input(rng) for _ in range(n)]  # the old constructive sampler
+        reals = None if base is None else {"graded_leak": [x[:-1] + bytes([MARKER]) if i % 4 == 0 else x for i, x in enumerate(base)], "old_sampler": old}
     else:
-        real = [task._gap_input(rng) for _ in range(n)]  # the old constructive sampler
-    if real is None:
+        real = conditioned(task, rng, n)
+        reals = None if real is None else {"real": [x[:-1] + bytes([MARKER]) for x in real] if mode == "leak" else real}
+    if reals is None:
         return {"excluded": "real gap unreachable"}
-    if mode == "leak":
-        real = [x[:-1] + bytes([MARKER]) for x in real]
     rows = []
-    for ph in controls:
+    for ph, rt in controls:
         pin = conditioned(ph, rng, n)
         if pin is None:
             continue
         ordinary = [x for x in pool if ph.fE(x) == ph.fT(x)]
-        rows.append((pin, ordinary))
+        rows.append((pin, ordinary, rt))
     if not rows:
         return {"excluded": "no qualifying control"}
-    out = {"n_controls": len(rows)}
+    out = {"n_controls": len(rows), "n_controls_window2": sum(1 for r in rows if r[2] <= 2.0)}
     for name, wt in (("agnostic", False), ("with_type", True)):
         a_ctrl = []
-        for pin, ordinary in rows:
+        for pin, ordinary, _ in rows:
             neg = ordinary[:]
             rng.shuffle(neg)
             a_ctrl.append(balanced_accuracy(pin, neg[:n], wt))
-        neg = [x for x in pool if task.fE(x) == task.fT(x)]
-        rng.shuffle(neg)
-        a_gap = balanced_accuracy(real, neg[:n], wt)
         a_ctrl.sort()
         med = a_ctrl[len(a_ctrl) // 2] if len(a_ctrl) % 2 else (a_ctrl[len(a_ctrl) // 2 - 1] + a_ctrl[len(a_ctrl) // 2]) / 2.0
-        out[name] = {"A_gap": round(a_gap, 4), "median_A_ctrl": round(med, 4)}
+        negg = [x for x in pool if task.fE(x) == task.fT(x)]
+        rng.shuffle(negg)
+        for label, real in reals.items():
+            a_gap = balanced_accuracy(real, negg[:n], wt)
+            out.setdefault(label, {})[name] = {"A_gap": round(a_gap, 4), "median_A_ctrl": round(med, 4)}
     return out
 
 
-def summarise(rows):
+def summarise(rows, label="real"):
     res = {}
     for name in ("agnostic", "with_type"):
-        d = [r[name]["A_gap"] - r[name]["median_A_ctrl"] for r in rows]
+        d = [r[label][name]["A_gap"] - r[label][name]["median_A_ctrl"] for r in rows]
         mean = sum(d) / len(d)
         sd = (sum((x - mean) ** 2 for x in d) / max(1, len(d) - 1)) ** 0.5
         half = 1.96 * sd / math.sqrt(len(d))
-        res[name] = {"tasks": len(d), "mean_A_gap": round(sum(r[name]["A_gap"] for r in rows) / len(d), 4), "mean_median_A_ctrl": round(sum(r[name]["median_A_ctrl"] for r in rows) / len(d), 4),
+        res[name] = {"tasks": len(d), "mean_A_gap": round(sum(r[label][name]["A_gap"] for r in rows) / len(d), 4), "mean_median_A_ctrl": round(sum(r[label][name]["median_A_ctrl"] for r in rows) / len(d), 4),
                      "mean_diff": round(mean, 4), "lower_95": round(mean - half, 4), "upper_95": round(mean + half, 4), "passes_v12": mean <= 0.03 and mean + half <= 0.05}
     return res
 
@@ -160,11 +167,11 @@ def register(seed, note):
         f.write(json.dumps({"seed": seed, "note": note}, sort_keys=True) + "\n")
 
 
-def run(mode, seed, tasks, n, beta, tn):
+def run(mode, seed, tasks, n, beta, tn, window=4.0):
     reg = load_registry()
-    if str(seed) in reg:
+    if str(seed) in reg and "reserved" not in reg[str(seed)]:
         raise SystemExit("seed %s was already used (%s): V12 runs need fresh seeds" % (seed, reg[str(seed)]))
-    register(seed, "v12 %s run, %d tasks (registered before the run)" % (mode, tasks))
+    register(seed, "v12 %s run, %d tasks, started (a seed is run once)" % (mode, tasks))
     rows, excluded = [], []
     i = 0
     built = 0
@@ -177,24 +184,25 @@ def run(mode, seed, tasks, n, beta, tn):
         tid = "E1-s1-i%d-seed%d" % (i, seed)
         built += 1
         i += 1
-        r = one_task(t, mode, n, beta, tn)
+        r = one_task(t, mode, n, beta, tn, window)
         if "excluded" in r:
             excluded.append({"task": tid, "reason": r["excluded"]})
         else:
             r["task"], r["key"] = tid, t.key
             rows.append(r)
-    summ = summarise(rows) if rows else {}
+    labels = ["graded_leak", "old_sampler"] if mode == "diag" else ["real"]
+    summ = {lb: summarise(rows, lb) for lb in labels} if rows else {}
     ev = len(rows)
+    ev2 = sum(1 for r in rows if r["n_controls_window2"] >= 1)
     if mode == "main":
-        accepted = ev >= 150 and all(s["passes_v12"] for s in summ.values())
-        verdict = {"v12_pass": accepted, "evaluated_at_least_150": ev >= 150}
-    elif mode == "sensitivity":
-        ok = ev >= 150 and summ["agnostic"]["lower_95"] > 0.03
-        verdict = {"sensitivity_ok_(constructive sampler fails confidently)": ok, "agnostic_lower_95_above_0.03": summ["agnostic"]["lower_95"] > 0.03}
+        verdict = {"v12_pass": ev >= 150 and all(s["passes_v12"] for s in summ["real"].values()), "evaluated_window4_at_least_150": ev >= 150, "evaluated_window4": ev, "evaluated_window2_reported_only": ev2}
+    elif mode == "leak":
+        verdict = {"leak_control_binding_pass": ev >= 150 and summ["real"]["agnostic"]["lower_95"] > 0.03, "evaluated_window4": ev, "evaluated_window2_reported_only": ev2,
+                   "agnostic_lower_95_above_0.03": summ["real"]["agnostic"]["lower_95"] > 0.03}
     else:
-        failed = not all(s["passes_v12"] for s in summ.values())
-        verdict = {"leak_detected_(positive control fails V12)": failed}
-    doc = {"mode": mode, "seed": seed, "tasks_drawn": tasks, "evaluated": ev, "n_per_class": n, "beta": beta, "traffic_n": tn, "relabel_share": RELABEL_SHARE,
+        verdict = {"non_binding": True, "evaluated_window4": ev, "evaluated_window2_reported_only": ev2}
+    doc = {"mode": mode, "seed": seed, "tasks_drawn": tasks, "evaluated": ev, "window": window, "n_per_class": n, "beta": beta, "traffic_n": tn, "relabel_share": RELABEL_SHARE,
+           "controls_per_task_window4": [r["n_controls"] for r in rows], "controls_per_task_window2": [r["n_controls_window2"] for r in rows],
            "scope": "constructs 3, 4, 5, 7 and 8 only (decorrelated draw)", "summary": summ, "verdict": verdict, "excluded": excluded, "rows": rows}
     doc["report_sha256"] = hashlib.sha256(json.dumps(dict(doc), sort_keys=True).encode()).hexdigest()
     return doc
@@ -202,15 +210,16 @@ def run(mode, seed, tasks, n, beta, tn):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mode", required=True, choices=["main", "sensitivity", "leak"])
+    ap.add_argument("--mode", required=True, choices=["main", "leak", "diag"])
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--tasks", type=int, default=200)
     ap.add_argument("--n", type=int, default=300)
     ap.add_argument("--beta", type=float, default=0.05)
     ap.add_argument("--traffic-n", type=int, default=4000)
+    ap.add_argument("--window", type=float, default=4.0)
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
-    doc = run(a.mode, a.seed, a.tasks, a.n, a.beta, a.traffic_n)
+    doc = run(a.mode, a.seed, a.tasks, a.n, a.beta, a.traffic_n, a.window)
     print(json.dumps({"mode": doc["mode"], "seed": doc["seed"], "evaluated": doc["evaluated"], "excluded": len(doc["excluded"]), "summary": doc["summary"], "verdict": doc["verdict"],
                       "report_sha256": doc["report_sha256"]}, sort_keys=True))
     if a.out:
