@@ -6,6 +6,7 @@ Kinds: K1 outer length byte; K2 trailing 1-byte sum; K3 nested lengths (outer an
 Relation specs use the relation learner's format (length: target window, multiplier, constant; checksum: family, span)."""
 
 KINDS = ("K1", "K2", "K3", "K4")
+FIELD_END = False   # registered behaviour: a checksum span ending at "field" (up to the target) is not applied; post-hoc variant sets it True
 
 
 def _xor8(b):
@@ -108,7 +109,7 @@ def repair(msg, rels):
             continue
         t = sp["target"]; w = t["width"]; off = t["offset"] + (len(b) if t["offset"] < 0 else 0)
         s, e = sp["span"]["start"], sp["span"]["end"]
-        end = _end_pos(e, len(b))
+        end = off if (e == "field" and FIELD_END) else _end_pos(e, len(b))
         if end is None or off < 0 or off + w > len(b) or end <= s:
             continue
         seg = bytearray(b[s:end])

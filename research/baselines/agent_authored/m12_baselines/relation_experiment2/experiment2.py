@@ -127,7 +127,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--relations", required=True); ap.add_argument("--seed", type=int, default=11); ap.add_argument("--tasks", type=int, default=120)
     ap.add_argument("--probe-seeds", type=int, default=3); ap.add_argument("--out", required=True)
+    ap.add_argument("--posthoc-field-end", action="store_true", help="NOT registered: apply a checksum span that ends at the target field")
     a = ap.parse_args()
+    F.FIELD_END = a.posthoc_field_end
     rl = json.load(open(a.relations))
     rel_by = {k: v["relations"] for k, v in rl["datasets"].items()}
     rows, idx, fails, t0 = [], 0, 0, time.time()
