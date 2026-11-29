@@ -385,7 +385,8 @@ No list is tuned on a knockout or on a system's output.
     `-`, `.`, `/`, camelCase boundaries and digits) has that component renamed. This is part of the identifier
     mapping of section 6, which must be consistent with this list;
   - the `labels` and `second_implementation` references of section 3, where an arm has them, are mapped the same
-    way, so that a renamed copy carries no family name of D0 anywhere the system can read.
+    way, so that a renamed copy carries no family name of D0 anywhere the system can read, except at the recorded
+    behaviour sites below.
 - **Never renamed** (behaviour, as section 6 already says): any byte, string or numeric constant compared against
   input, or used to build an output byte that is compared against input, even when it equals a family name or a
   reason text (for example a protocol keyword or magic string). An occurrence that is both behaviour and a family
@@ -395,10 +396,20 @@ No list is tuned on a knockout or on a system's output.
   name such as `http`, `tls` or `dns` therefore never rewrites `net/http`, `crypto/tls` or vendored code.
 - **Collisions.** New names are drawn so that no new token equals an existing identifier, keyword, reason text or
   family name of the tree, and no two old names share a new name.
+- **Names the harness and the key carry.** Interface input ids, input file names and paths, case-id stems and
+  manifest paths are either opaque (section 3) or mapped with the same mapping. Site file paths in the key are
+  mapped with the same mapping: family components of file and directory names are renamed, so paths change, while
+  line numbers do not.
 - **Projection check.** The projection of a renamed copy on an input must equal, byte for byte, the projection of
-  the original with the same mapping applied to its reason and family text. Any other difference means the copy
-  changed behaviour, and the copy is rebuilt, not used.
+  the original with the same mapping applied to its reason and family text. The mapping is applied by template:
+  each entry of R is read as a pattern in which every format verb matches a value, the longest template is tried
+  first, and the matched values are carried over unchanged. A reason in a projection with no unique template match
+  counts as a difference (fail closed). Any difference means the copy changed behaviour, and the copy is rebuilt,
+  not used.
 - **Scoring.** The key holder scores the renamed copies with its keys mapped through the same mapping.
+- **What a pass shows.** The copies keep the engine's own conventions (the outcome constructor names, the
+  `requires_hint` flag) and the behaviour bytes. A pass of part 2 therefore shows independence from D0's names,
+  not from the behaviour bytes or from those conventions, and is reported that way.
 
 ## 7. Freeze order
 
