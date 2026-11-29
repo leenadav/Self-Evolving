@@ -95,8 +95,9 @@ class Release:
             with open(os.path.join(d, rel), "w") as f:
                 json.dump(obj, f)
 
-    def run(self):
-        return A.analyse(self.scores, self.ledger, self.runs, self.config)
+    def run(self, revision=8):
+        # the tests fix the prereg revision; rev 9 behaviour is tested explicitly (class HA21Rev9)
+        return A.analyse(self.scores, self.ledger, self.runs, self.config, revision)
 
     def close(self):
         shutil.rmtree(self.d, ignore_errors=True)
@@ -107,10 +108,10 @@ def read(p):
         return f.read()
 
 
-def run(*a, **k):
+def run(*a, revision=8, **k):
     r = Release(*a, **k)
     try:
-        return r.run()
+        return r.run(revision)
     finally:
         r.close()
 
@@ -241,6 +242,77 @@ class HA21(unittest.TestCase):
     def test_level_is_bonferroni(self):
         r = run(trees(), m1={"A0": lambda t: hit(D=2), "A2": lambda t: hit(D=0)})
         self.assertEqual(r["hypotheses"]["H-A2-1"]["recall_diff"]["level"], 0.975)
+
+
+class HA21Rev9(unittest.TestCase):
+    """[R9] (#210): the D-falsification clause applies only when mean D(A0) > 0."""
+
+    def test_floor_is_not_testable_and_inconclusive(self):
+        h = run(trees(), revision=9)["hypotheses"]["H-A2-1"]
+        self.assertTrue(h["D_A0_floor"])
+        self.assertEqual(h["mechanism_check"], "floor, not testable")
+        self.assertEqual(h["verdict"], "inconclusive")
+        self.assertEqual(h["rule"], "rev 9")
+
+    def test_D_A0_positive_applies_the_literal_clause(self):
+        h = run(trees(), m1={"A0": lambda t: hit(D=1), "A2": lambda t: hit(D=1)}, revision=9)["hypotheses"]["H-A2-1"]
+        self.assertFalse(h["D_A0_floor"])
+        self.assertEqual(h["mechanism_check"], "tested")
+        self.assertEqual(h["verdict"], "falsified")  # lower bound of the D difference is 0, so "at least 0"
+        h = run(trees(), m1={"A0": lambda t: hit(D=2), "A2": lambda t: hit(D=0)}, revision=9)["hypotheses"]["H-A2-1"]
+        self.assertEqual(h["verdict"], "supported")
+
+    def test_recall_still_falsifies_at_the_floor(self):
+        h = run(trees(), m1={"A2": lambda t: hit(recall=0, precision=0.0)}, revision=9)["hypotheses"]["H-A2-1"]
+        self.assertEqual((h["mechanism_check"], h["verdict"]), ("floor, not testable", "falsified"))
+
+    def test_one_positive_tree_lifts_the_floor(self):
+        h = run(trees(), m1={"A0": lambda t: hit(D=1 if t == "a00" else 0)}, revision=9)["hypotheses"]["H-A2-1"]
+        self.assertFalse(h["D_A0_floor"])
+
+    def test_revision_is_read_from_the_prereg_headings(self):
+        d = tempfile.mkdtemp()
+        try:
+            p = os.path.join(d, "prereg.md")
+            with open(p, "w") as f:
+                f.write("**Revision 2** (x)\n\n**Revision 9** (y)\ntext **Revision 12** inline\n")
+            self.assertEqual(A.prereg_revision(p), 9)
+        finally:
+            shutil.rmtree(d)
+        self.assertGreaterEqual(A.prereg_revision(), 8)
+
+
+class Conventions(unittest.TestCase):
+    def test_n_defined_and_clopper_pearson(self):
+        m1 = {"A0": alt(None, hit(), hit(recall=0, precision=None))}
+        st = run(trees(), m1=m1)["hypotheses"]["H-M1-a"]["pooled"]["stats"]
+        self.assertEqual(st["recall"]["n_defined"], 40)
+        self.assertEqual(st["site"]["n_defined"], 20)
+        self.assertEqual(st["precision"]["n_defined"], 20)
+        cp = st["recall"]["clopper_pearson"]
+        self.assertEqual((cp["k"], cp["n"], cp["descriptive"]), (20, 40, True))
+        self.assertIsNone(st["precision"]["clopper_pearson"])  # precision is not a 0/1 metric
+
+    def test_clopper_pearson_known_values(self):
+        lo, hi = A.clopper_pearson(5, 10, 0.95)
+        self.assertAlmostEqual(lo, 0.187086, places=5)
+        self.assertAlmostEqual(hi, 0.812914, places=5)
+        lo, hi = A.clopper_pearson(40, 40, 0.95)
+        self.assertAlmostEqual(lo, 0.025 ** (1 / 40.0), places=6)
+        self.assertEqual(hi, 1.0)
+
+    def test_verdict_that_flips_says_depends_on_convention(self):
+        # precision defined (1.0) on 10 trees and undefined on 30: supported when undefined is left out,
+        # inconclusive when it is counted as 0
+        m1 = {"A0": lambda t: hit(precision=1.0 if int(t[1:]) < 5 else None)}
+        p = run(trees(), m1=m1)["hypotheses"]["H-M1-a"]["pooled"]
+        self.assertEqual(p["verdict"], "supported")
+        self.assertEqual(p["sensitivity_undefined_as_0"]["verdict"], "inconclusive")
+        self.assertEqual(p["convention"], "depends on convention")
+
+    def test_same_under_both(self):
+        p = run(trees())["hypotheses"]["H-M1-a"]["pooled"]
+        self.assertEqual(p["convention"], "same under both conventions")
 
 
 class HA22(unittest.TestCase):

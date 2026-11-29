@@ -84,8 +84,9 @@ It also checks:
 
 ## Rules as implemented
 
-Intervals are percentile bootstraps over trees with 10,000 resamples. Quantiles use linear interpolation between
-order statistics (type 7). Each statistic draws from its own `random.Random("20261129:<name>")`, so a result does
+Intervals are **two-sided percentile** bootstraps over trees with 10,000 resamples. A 95 % interval runs from the
+2.5th to the 97.5th percentile. A 97.5 % interval runs from the 1.25th to the 98.75th, and that level applies to
+H-A2-1, H-A2-2 **and H-A2-4**. Quantiles use linear interpolation between order statistics (type 7). Each statistic draws from its own `random.Random("20261129:<name>")`, so a result does
 not depend on evaluation order. A paired difference resamples trees once and takes both arms on the same trees.
 
 | Hypothesis | Level | Supported | Falsified | Otherwise |
@@ -120,19 +121,43 @@ not depend on evaluation order. A paired difference resamples trees once and tak
 - **Ablation lattice.** Each cell gets its mean recall, mean D, coverage and median accepted size. The report also
   lists which of the 16 switch settings are missing. No verdict is read on any cell.
 
+Beside the bootstraps the tool also gives these, which are descriptive only:
+
+- **Clopper–Pearson.** Exact two-sided intervals at the same level, for every metric that is 0 or 1 on each tree
+  where it is defined: recall, site, H-M1-ref recall and each arm's coverage. Precision is not such a metric, so it
+  gets none. They are marked `"descriptive": true`, and no verdict reads them.
+- **`n_defined`.** Every macro-average gives the number of trees where its value is defined.
+- **Sensitivity reading.** Each H-M1-a entry also carries a reading where an undefined site or precision counts as
+  0 (`sensitivity_undefined_as_0`). When the two readings give different verdicts, `convention` says "depends on
+  convention".
+
+**[R9] floor rule (#210).**
+
+- The tool reads the highest `**Revision N**` heading in the checked-in prereg. It applies rev 9 only from N ≥ 9,
+  that is, once #210 is merged. Until then it applies the literal rule. The result names the rule it used
+  (`"rule"`).
+- Under rev 9, when D(A0) is 0 on every tree (`D_A0_floor`):
+  - the mechanism check reads "floor, not testable";
+  - H-A2-1 can be falsified only through its recall clause, and is otherwise inconclusive.
+- When mean D(A0) > 0, the literal rule applies.
+- H-A2-2 stays literal under both revisions.
+
 ## Readings for the contract falsifier to confirm
 
 These choices are where the prereg text admits more than one reading. They are flagged here and not decided.
 
 1. **Site and precision when undefined.** A tree with no matched gap has no site bit, and a report with no counted
    gap has no precision. Both are left out of the macro-average (mean over trees where the value is defined). The
-   other reading counts them as 0.
+   other reading counts them as 0. Both are now reported, with `n_defined`, and a verdict that differs between them
+   is marked "depends on convention".
 2. **D = 0 everywhere.** If D is 0 for A2 and A0 on every tree, the bootstrap interval of the D difference is
    [0, 0]. Its lower bound 0 is "at least 0", so the rule as written says H-A2-1 is **falsified**. The power note in
-   section 8.4 says "With D near 0 for both arms, H-A2-1 can only come out inconclusive". The tool applies the rule
-   as written, and the test `test_D_zero_everywhere_reads_falsified_literally` pins that. The same holds for H-A2-2
+   section 8.4 says "With D near 0 for both arms, H-A2-1 can only come out inconclusive". Before rev 9 the tool
+   applies the rule as written, and `test_D_zero_everywhere_reads_falsified_literally` pins that. Rev 9 (#210)
+   resolves it, as described above. The same holds for H-A2-2
    when the sizes are equal on every tree: the median is [0, 0], so it reads falsified.
-3. **Level of H-A2-4.** The 97.5 % level in the opening sentence of section 8.4 is read as applying to H-A2-4 too.
+3. **Level of H-A2-4.** The 97.5 % level in the opening sentence of section 8.4 applies to H-A2-4 too. The contract
+   falsifier has confirmed this reading.
 
 ## Tests
 
@@ -140,7 +165,7 @@ These choices are where the prereg text admits more than one reading. They are f
 cd research/engineering/decisive_analysis && python3 -B -m unittest discover -s tests
 ```
 
-The suite has 42 tests and takes about 80 s, because every bootstrap uses 10,000 resamples. All data is synthetic.
+The suite has 51 tests and takes about 140 s, because every bootstrap uses 10,000 resamples. All data is synthetic.
 
 - Golden cases with a known answer:
   - H-M1-a: supported, falsified, inconclusive, site blocks support, supply;
@@ -149,6 +174,10 @@ The suite has 42 tests and takes about 80 s, because every bootstrap uses 10,000
   - H-A2-2: supported, falsified, inconclusive on coverage, unreported key gap;
   - H-A2-4: route both, route recall, route D, placebo equal (fails, kill), A2-P holds;
   - kill rule when nothing is supported.
+  - [R9]: the floor case gives "floor, not testable" and inconclusive; with D(A0) > 0 the literal D clause applies;
+    recall still falsifies at the floor; one positive tree lifts the floor; the revision is read from the headings;
+  - conventions: `n_defined`, Clopper–Pearson known values (5/10 gives [0.1871, 0.8129]), a verdict that depends on
+    the convention, and one that does not.
 - **A1 omitted gives H-A2-2 "not tested"** (`test_A1_omitted_is_not_tested`).
 - Stop reasons, record checks (a wrong pipeline hash, a diagnostic space, a ledger disagreement), missing lattice
   cells, custody-path refusal, missing scores, and a byte-identical repeat CLI run.
