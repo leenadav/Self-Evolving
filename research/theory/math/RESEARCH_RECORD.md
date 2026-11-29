@@ -285,6 +285,14 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
 
 - **Naive no-label planner (29 Nov, 30 D tasks).** Candidates are (offset, value) pairs that are frequent in traffic and absent from T's source literals. A ≥ 50 %-pure candidate is ranked first on 1/30 tasks and within the top 10 on 10/30. This confirms M09: without features aligned with the gap, active gain is small (P(10) about 0.33 against passive 0.20).
 
+- **Self-correction (M10, section 0b).** The E1 → E3 harm of −1.76 bits is code length. In rank cost it is only +0.1 to +0.3 bits, so it is not a usable selection test at pilot size.
+- **First empirical check of M09 Prop 2 (integration engineer, 29 Nov; M3 part D, seed 5, 30 tasks per build).**
+  - H_eff ≈ 37 against 1/β ≈ 42.
+  - Relabel build, median calls to the first disagreement: A-pool 37, passive 32, A-rand 47.
+  - Paired A-pool against passive: 10 wins, 16 losses.
+  - **Prediction confirmed: with H_eff ≈ 1/β, active acquisition gives no gain.**
+- **Guessing bound for Q-M-27.** E[log₂ rank_q] ≤ H(p) + D(p ‖ q), because rank_q(x) ≤ 1/q(x). A learned prior beats the uniform order only if its held-out cross-entropy is below log₂H_eff − 1.44 bits.
+
 ## 7. Open questions
 
 - Q-M-01 to Q-M-20 are in `README.md`.
@@ -307,6 +315,12 @@ Ranked by expected impact.
 | 5 | Anti-unification of accepted fixes | Engineer | medium | 3 |
 
 ## 9. Log
+
+- **2026-11-29, round 4.**
+  - Referee of E-CUM rev 4: interleave confirmed; charges must be excluded from the 1-bit bound; store-first order; the stand-down criterion is inverted and underpowered.
+  - Referee of Amendment 1 V12: balanced accuracy and a confident sensitivity check.
+  - M10 corrected (rank against code length).
+  - The ACQ-1 empirical confirmation recorded.
 
 - **2026-11-29, round 3 (own initiative).** M10: E-CUM's recipe-layer ceiling on M3 is KL(P ‖ q₀), 2.15 to 2.71 bits. K-prior reaches 0.94 bits at 10 fixes and 1.67 at 40. A table shift (E1 → E3) costs −1.76 bits pure and −0.32 with w = ½. Run the naive no-label planner experiment.
 
