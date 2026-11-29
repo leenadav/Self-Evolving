@@ -18,6 +18,9 @@ lane (M03 Thm 5, M05 Prop 5, PRs #140 and #142): the gate stops at the first acc
 word, and the contract falsifier checks by hash, before and after the run, that what a system reads is disjoint
 from its companion sets, with seeds committed by hash only. M1 rules are unchanged. Changes are tagged [R4].
 
+**Revision 5** (2026-11-29, before any M2 run): the gate's ERROR answer comes only from checks that never touch
+hidden data, and a hidden-input crash is a REJECT, so the one-bit bound of M03 Thm 5 holds. Tagged [R5].
+
 **Status: frozen by the sha256 sidecar `PREREG_M1_M2_OUTPUT_AND_SCOPE.sha256` once merged.** Changes after the
 merge are new revisions with a new hash and a deviations entry, never silent edits. Nothing here touches a
 verifier, an anchor, a criterion or hidden data. **No M2 run may start before the verifier mode of section 5.1 has
@@ -258,6 +261,12 @@ The gate applies a diff only inside the target tree. It rejects, without spendin
 - **Gate answers** [R4]. Each query returns exactly one word: ACCEPT, REJECT, ERROR, CLOSED or CAP. CLOSED and CAP
   are public ledger state; ERROR costs a query. No score, count, margin, failure reason or example is returned,
   and the return time is padded to a fixed value.
+  - So that only one bit about the hidden set is returned per query [R5, math lane on M03 Thm 5]: ERROR comes
+    only from checks that never touch hidden data (apply, build, public or self-test runs), and they run before any
+    hidden evaluation. A crash, timeout or budget stop on a hidden input is a failure on that input and is
+    answered REJECT. CLOSED and CAP are pure functions of the submission count and the frozen policy. If ERROR
+    could depend on hidden data, the bound would weaken to (T ln 2 + ln 1/delta)/k, about 0.013 + ln(1/delta)/k at
+    T = 100 and k = 5,300.
 - **Seeds** [R4]. Generator seeds and the system's own seeds are fixed before the run. The harness run manifest
   holds only hash commitments of them, never the seeds, and nothing the system can read (including the interface
   manifest) holds a seed. The companion seed and salt stay with the contract falsifier.
