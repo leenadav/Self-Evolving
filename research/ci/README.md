@@ -37,7 +37,9 @@ Rules:
   manifest fails until it is mapped.
 - A new test suite or `--self-test` runs automatically (unittest and `--self-test` in the `fast` shard,
   `*selftest*.py` nightly, 15-minute timeout). Add it to `suites.json` to give it a shard, tier, timeout or
-  `root`. A suite that cannot run in CI goes in `not_run` with the reason.
+  `root` (run under sudo), or `python` (an absolute interpreter, for a jail that mounts only /usr). A suite that
+  cannot run in CI goes in `not_run` with the reason. `known_issue` records a tracked failure next to the suite;
+  the suite still runs and still fails the shard.
 - `data_guard.json` exceptions are pinned by sha256 with a reason. Never add one for hidden data: commit its
   hash only.
 - Reused from protocol-detector at `352b00c` (read only): the action SHAs and workflow hardening of `ci.yml`,

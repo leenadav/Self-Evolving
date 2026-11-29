@@ -59,6 +59,8 @@ def validate(reg, root):
             problems.append("%s: shard %r is not in shards" % (sid, s.get("shard")))
         if "python" in s and not (isinstance(s["python"], str) and os.path.isabs(s["python"])):
             problems.append("%s: python must be an absolute path" % sid)
+        if "known_issue" in s and not (isinstance(s["known_issue"], str) and s["known_issue"].strip()):
+            problems.append("%s: known_issue must be a non-empty reason (it never turns a failure into a pass)" % sid)
         if not isinstance(s.get("root", False), bool):
             problems.append("%s: root must be true or false" % sid)
         if s.get("tier", "pr") not in TIERS:
@@ -225,6 +227,8 @@ def run(suites, root, summary=None, gh=False, quiet=False):
             failed.append(s["id"])
             if gh:
                 print("::error title=suite failed::%s (%s) exited %s" % (s["id"], s.get("path") or s.get("cwd"), rc))
+            if s.get("known_issue"):
+                print("known issue (still a failure): %s: %s" % (s["id"], s["known_issue"]), flush=True)
         rows.append((s["id"], s["kind"], "pass" if ok else "**FAIL**", "%.0f" % dt))
     if summary:
         with open(summary, "a", encoding="utf-8") as f:
@@ -267,6 +271,10 @@ def self_test():
         assert registry_gaps(r, root) == [] and validate(r, root) == []
         assert validate(dict(r, not_run={"research/a/tests": " "}), root)
         assert validate(dict(r, not_run={"research/zz": "gone"}), root)
+        bad = [dict(x, known_issue=" ") if i == 0 else x for i, x in enumerate(reg["suites"])]
+        assert any("known_issue" in p for p in validate(dict(reg, suites=bad), root))
+        ok_ki = [dict(x, known_issue="tracked") if i == 0 else x for i, x in enumerate(reg["suites"])]
+        assert validate(dict(reg, suites=ok_ki), root) == []
         # Suites left out of the registry still run, from auto_suites: a unittest directory and a --self-test on
         # every change, a *selftest* script nightly.
         auto = auto_suites(dict(reg, suites=[]), root)
