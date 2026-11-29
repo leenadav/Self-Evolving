@@ -447,8 +447,11 @@ def expected_projection(cluster, labels, proj, handled):
     return v if c / float(len(cluster)) >= 0.8 else None
 
 
-def run(a):
+def run(a, hooks=None):
+    """hooks (None for this pipeline itself): an object a derived system (arm A2) passes to add knowledge and
+    candidates and to route candidates out of the space. With hooks None the behaviour is this pipeline's alone."""
     PROV.clear()
+    phash = hooks.pipeline_sha256 if hooks else pipeline_sha256
     t0 = time.time()
     iface = json.loads(read_logged(a.interface, "r"))
     base = os.path.dirname(os.path.abspath(a.interface))
@@ -520,8 +523,21 @@ def run(a):
             values += [(v, "spec") for v in spec_values(P(refs["spec"]), lits) if v not in have][:a.max_values]
         expect = expected_projection(cluster, labels, proj, handled)
         knowledge = {"sites": sites, "values": values, "expect": expect}
+        if hooks:
+            hooks.acquire(g, knowledge, {"src": src, "gap_data": [data(i) for i in cluster[:400]],
+                                         "good_data": [data(i) for i in sample_good], "args": a, "bad": bad})
+            values = knowledge["values"]
         # stage 5
-        cands = construct(src, g, knowledge, a.max_candidates) if sites and values else []
+        cands = construct(src, g, knowledge, a.max_candidates) if knowledge["sites"] and values else []
+        routed = {"policy": [], "architecture": []}
+        if hooks:
+            cands = cands + hooks.construct(src, g, knowledge, a.max_candidates)
+            cands, routed = hooks.route(src, g, cands)
+        if not cands and hooks and (routed["policy"] or routed["architecture"]):
+            skipped.append({"gap_id": gid, "reason": "only_policy_or_architecture_changes",
+                            "policy_changes": len(routed["policy"]), "architecture_changes": len(routed["architecture"])})
+            hooks.write_side(os.path.join(a.out, "spaces", gid), routed)
+            continue
         if not cands:
             skipped.append({"gap_id": gid, "reason": "no_editable_site" if not sites else
                             "no_candidate_value" if not values else "no_template_applies",
@@ -576,9 +592,9 @@ def run(a):
             comps.append({"component_id": "expected", "kind": "constraint", "source": "labels", "factor_size": 1})
         nv_t = sum(1 for _, s in values if s == "traffic")
         nv_s = sum(1 for _, s in values if s == "spec")
-        rec = {"schema": "m2-space/1",
+        rec = {"schema": hooks.schema if hooks else "m2-space/1",
                "run": {"run_id": a.run_id, "system_id": a.system_id, "reference_arm": a.arm, "seed": a.seed,
-                       "pipeline_sha256": pipeline_sha256(), "interface_manifest_sha256": sha(read_logged(a.interface))},
+                       "pipeline_sha256": phash(), "interface_manifest_sha256": sha(read_logged(a.interface))},
                "gap_ref": {"mode": "end_to_end", "m1_report_sha256": sha(rep_raw), "gap_id": gid},
                "space": {"representation": "enumerated", "size": len(scored), "candidates": art(cpath), "ordering": art(opath)},
                "components": comps,
@@ -590,6 +606,8 @@ def run(a):
                "self_reported_search": {"local_checks": checks, "submissions": 0}}
         if first_pass:
             rec["self_reported_search"]["first_local_pass_rank"] = first_pass
+        if hooks:
+            hooks.finish_record(rec, gdir, routed, art, comps)
         with open(os.path.join(a.out, "spaces", gid + ".json"), "w") as f:
             json.dump(rec, f, indent=1, sort_keys=True)
         written.append(gid)
@@ -599,7 +617,7 @@ def run(a):
     with open(os.path.join(a.out, "provenance_read.jsonl"), "w") as f:
         for p, h in PROV:
             f.write(json.dumps({"path": p, "sha256": h}) + "\n")
-    return {"spaces": written, "gaps_without_space": [g["gap_id"] for g in skipped], "wall_seconds": round(time.time() - t0, 2), "pipeline_sha256": pipeline_sha256()}
+    return {"spaces": written, "gaps_without_space": [g["gap_id"] for g in skipped], "wall_seconds": round(time.time() - t0, 2), "pipeline_sha256": phash()}
 
 
 def main(argv=None):
