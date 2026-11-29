@@ -605,9 +605,9 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
             # model file hash is declared; a hosted provider still needs Lee's pilot card and a fresh audit
             for pname, pc in sorted(cfg["llm"].get("providers", {}).items()):
                 if not (pc.get("local") and pc.get("model_file_sha256") and pc.get("pid_file")
-                        and pc.get("server_exe_sha256")):
+                        and pc.get("server_exe_sha256") and pc.get("server_libs_sha256")):
                     raise Refused("decisive run: provider %s is not a local provider with a declared model_file_sha256 "
-                                  "a pid_file and a pinned server_exe_sha256 "
+                                  "a pid_file and pinned server_exe_sha256 and server_libs_sha256 "
                                   "(hosted providers need Lee's pilot card and a fresh gateway audit)" % pname)
         if decisive and not cfg.get("engine_sha256"):
             raise Refused("a decisive run needs engine_sha256 (review B4)")
