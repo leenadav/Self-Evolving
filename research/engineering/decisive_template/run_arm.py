@@ -2,8 +2,8 @@
 
   python3 -I -B {program}/decisive_template/run_arm.py ARM REFERENCE_ARM
 
-ARM is A0, A2, A2-P or A2-L (A1 is refused: no A1 system exists yet). The program tree is research/engineering copied
-through program_include, so m1_pipeline, a2_m1, m2_pipeline and m2_a2 are the include-filtered siblings of this file
+ARM is A0, A1, A2, A2-P or A2-L. A1 is A0's M1 followed by m2_a1 (A0 M2 plus the fixed repair-template spaces). The program tree is research/engineering copied
+through program_include, so m1_pipeline, a2_m1, m2_pipeline, m2_a1 and m2_a2 are the include-filtered siblings of this file
 (never the raw directories with their tests/ and practice/). Environment from the harness: ARM_INTERFACE (the
 interface manifest), ARM_OUT, ARM_SEED, ARM_SYSTEM_ID. M1 writes ARM_OUT/m1, M2 writes ARM_OUT/m2."""
 import os
@@ -18,12 +18,15 @@ import json
 FROZEN = {  # run.pipeline_sha256 each arm's M1 report and M2 spaces must carry (PI, contract falsifier's point 7)
     "A0": ("4d17b18bdc530ab831d34cb318c301962c8fe8c2f5b75a62b12059681ff4585d",
            "62abaf5f0103e1f6735df526b2be9caf030fc87d2195bc77b32f199b306a2ddc"),
+    "A1": ("4d17b18bdc530ab831d34cb318c301962c8fe8c2f5b75a62b12059681ff4585d",
+           "8246c7f9359051f1e60c7ad1c8359299f34af999bf0dbe4750956f787c905728"),
     "A2": ("703c685b426303e82d9cfde849c276cfe00d760ebdcb8789f8cd40832e06a8c1",
            "2c8ae3cfe7d1ad9a6e42a0f0d52c0047a5ce0956c5565fe231e14a524a91cd0d"),
 }
 FROZEN["A2-P"] = FROZEN["A2-L"] = FROZEN["A2"]
 ARMS = {
     "A0": ("m1_pipeline/m1.py", [], "m2_pipeline/m2.py"),
+    "A1": ("m1_pipeline/m1.py", [], "m2_a1/a1.py"),
     "A2": ("a2_m1/a2.py", [], "m2_a2/a2.py"),
     "A2-P": ("a2_m1/a2.py", ["--placebo", "P"], "m2_a2/a2.py"),
     "A2-L": ("a2_m1/a2.py", ["--placebo", "L"], "m2_a2/a2.py"),
@@ -32,7 +35,7 @@ ARMS = {
 
 def commands(arm, ref, iface, out, seed, system_id, workers):
     if arm not in ARMS:
-        raise SystemExit("unknown or unbuilt arm %r (A1 has no system yet)" % arm)
+        raise SystemExit("unknown arm %r" % arm)
     m1, extra, m2 = ARMS[arm]
     py = [sys.executable, "-I", "-B"]
     common = ["--interface", iface, "--run-id", "%s-s%s" % (system_id, seed), "--arm", ref, "--seed", str(seed)]
