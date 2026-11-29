@@ -14,11 +14,14 @@ failing tests are not whole top-level functions is rejected as scrub-infeasible,
 import argparse, hashlib, json, os, random, re, shutil, subprocess, sys
 
 GOBIN = os.environ.get('GOBIN_DIR', '/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64/bin')
+class Infra(Exception):
+    """an infrastructure fault (killed process, timeout, missing baseline): the walk stops; it is never cached as a site failure."""
+
 def env():
     """rev 6 build recipe (env -i): only PATH, HOME, GOCACHE and GOPATH survive from the caller; CGO off, offline, vendored, no VCS stamping."""
     home = '/tmp/gko_home'; os.makedirs(home, exist_ok=True)
     return {'PATH': GOBIN + ':/usr/local/bin:/usr/bin:/bin', 'HOME': home, 'GOCACHE': home + '/cache', 'GOPATH': home + '/gopath', 'GOENV': 'off', 'GOWORK': 'off',
-            'CGO_ENABLED': '0', 'GOFLAGS': '-mod=vendor -buildvcs=false', 'GOPROXY': 'off', 'GOTOOLCHAIN': 'local'}
+            'CGO_ENABLED': '0', 'GOFLAGS': '-mod=vendor -buildvcs=false -trimpath', 'GOPROXY': 'off', 'GOTOOLCHAIN': 'local'}
 def run(cmd, cwd, timeout=900):
     return subprocess.run(cmd, cwd=cwd, env=env(), capture_output=True, text=True, timeout=timeout)
 def cls(r):
@@ -159,7 +162,11 @@ def _local(binary, dst):
     shutil.copy(binary, dst); os.chmod(dst, 0o755); return dst
 def pcap_answer(binary, path, extra_env=None):
     e = dict(os.environ); e.update(extra_env or {})
-    p = subprocess.run([binary, 'analyze', os.path.join(LAB, path), '--sessions', '--json', '--events-only'], stdin=subprocess.DEVNULL, capture_output=True, env=e, timeout=120)
+    try:
+        p = subprocess.run([binary, 'analyze', os.path.join(LAB, path), '--sessions', '--json', '--events-only'], stdin=subprocess.DEVNULL, capture_output=True, env=e, timeout=120)
+    except subprocess.TimeoutExpired:
+        raise Infra('analyze timeout')
+    if p.returncode < 0: raise Infra('analyze killed by signal %d' % -p.returncode)
     return p.returncode, p.stdout.decode('utf-8', 'replace')
 def frames(ans):
     out = []
@@ -247,26 +254,66 @@ def ext_checks(tree, s, rel, gotree):
         if os.path.exists(p):
             t = open(p, encoding='utf-8', errors='replace').read()
             if any('"%s"' % l in t for l in lits): res['catalog_hole'] = True
+    # S2 (contract falsifier's read of #189): numeric and int-key edits, count statements in docs, reason strings tied to the removed token. Counts only; a scrub edit
+    # handles docs and reason strings (not rejecting), a catalog hole rejects. These checks are limited to what text matching can see; the pre-freeze audit covers the rest.
+    nums = {x for x in re.findall(r'\b(\d{2,})\b', s['orig'])}
+    res['catalog_numeric_hits'] = 0
+    for fn in CATALOG_FILES:
+        p = os.path.join(tree, fn)
+        if os.path.exists(p) and nums:
+            t = open(p, encoding='utf-8', errors='replace').read()
+            res['catalog_numeric_hits'] += sum(1 for n in nums if len(n) >= 3 and re.search(r'(?<![\w.])%s(?![\w.])' % n, t))
+    try:
+        b0 = open(os.path.join(tree, s['file']), encoding='utf-8', errors='replace').read()
+        cnt = len(re.findall(r'^\s*(?:"[^"\n]+"|\w+)\s*:', b0, re.M))
+    except Exception: cnt = 0
+    res['doc_count_statements'] = 0
+    if cnt > 3:
+        for fn in DOC_FILES:
+            p = os.path.join(tree, fn)
+            if os.path.exists(p):
+                t = open(p, encoding='utf-8', errors='replace').read()
+                res['doc_count_statements'] += len(re.findall(r'\b%d\s+(?:entries|families|values|types|arms|protocols|modes|cases|codes|names|labels)\b' % cnt, t))
+    res['reason_string_hits'] = 0
+    for fn in os.listdir(os.path.join(tree, os.path.dirname(s['file']))):
+        if fn.endswith('.go') and not fn.endswith('_test.go'):
+            t = open(os.path.join(tree, os.path.dirname(s['file']), fn), encoding='utf-8', errors='replace').read()
+            for m2 in re.finditer(r'(?:Unsupported|Malformed|Budget|Ambiguous)\([^\n]*"([^"\n]{3,})"', t):
+                if any(l in m2.group(1) for l in lits): res['reason_string_hits'] += 1
     # numbered list: a removed integer-keyed or integer element whose both neighbours remain in the same table
     m = re.match(r'\s*(\d+)\s*:', s['orig'])
     if m and s['func'].startswith('var '):
         n = int(m.group(1)); b = open(os.path.join(tree, s['file']), encoding='utf-8', errors='replace').read()
         if re.search(r'\b%d\s*:' % (n - 1), b) and re.search(r'\b%d\s*:' % (n + 1), b): res['numbered_gap'] = True
-    # post-scrub test run
-    pkg = os.path.join(tree, os.path.dirname(s['file'])); rel = os.path.relpath(pkg, gotree)
-    t = run(['go', 'test', '-count=1', './' + rel], gotree)
-    if t.returncode == 0: res['post_scrub_tests_ok'] = True
+    # post-scrub test run over the whole module (a dependent package must not fail either)
+    def mod_tests():
+        t = run(['go', 'test', '-count=1', '-json', './...'], gotree, timeout=3000)
+        bad = {}
+        for ln in t.stdout.splitlines():
+            try: ev = json.loads(ln)
+            except Exception: continue
+            if ev.get('Action') == 'fail' and ev.get('Test') and '/' not in ev['Test']: bad.setdefault(ev['Package'], set()).add(ev['Test'])
+            elif ev.get('Action') == 'fail' and not ev.get('Test'): bad.setdefault(ev['Package'], set())
+        return t.returncode == 0, bad
+    ok, bad = mod_tests()
+    if ok: res['post_scrub_tests_ok'] = True
     else:
-        fails = sorted(set(re.findall(r'^--- FAIL: (Test\w+) ', t.stdout, re.M)))
         saved = {}
         try:
-            for fn in os.listdir(pkg):
-                if not fn.endswith('_test.go'): continue
-                p = os.path.join(pkg, fn); txt = open(p, encoding='utf-8', errors='replace').read(); rg = _top_func_ranges(txt); new = txt
-                for nm in fails:
-                    if nm in rg: new = new.replace(txt[rg[nm][0]:rg[nm][1]], '', 1); res['tests_deleted'] += 1
-                if new != txt: saved[p] = txt.encode(); open(p, 'w', encoding='utf-8').write(new)
-            t2 = run(['go', 'test', '-count=1', './' + rel], gotree); res['post_scrub_tests_ok'] = t2.returncode == 0
+            # map a package import path to its directory by suffix match on the module-relative directory
+            dirs = {}
+            for dp, dn, fns in os.walk(os.path.join(gotree, 'internal')):
+                if any(f.endswith('_test.go') for f in fns): dirs[dp] = fns
+            for pk, names in bad.items():
+                cand = [dp for dp in dirs if pk.endswith(os.path.relpath(dp, gotree))] or []
+                for dp in cand[:1]:
+                    for fn in dirs[dp]:
+                        if not fn.endswith('_test.go'): continue
+                        p = os.path.join(dp, fn); txt = open(p, encoding='utf-8', errors='replace').read(); rg = _top_func_ranges(txt); new = txt
+                        for nm in sorted(names):
+                            if nm in rg: new = new.replace(txt[rg[nm][0]:rg[nm][1]], '', 1); res['tests_deleted'] += 1
+                        if new != txt: saved[p] = txt.encode(); open(p, 'w', encoding='utf-8').write(new)
+            ok2, _ = mod_tests(); res['post_scrub_tests_ok'] = ok2
         finally:
             for p, b in saved.items(): open(p, 'wb').write(b)
     res['ok'] = (not res['catalog_hole']) and (not res['numbered_gap']) and bool(res['post_scrub_tests_ok'])
@@ -280,8 +327,16 @@ def detect_setup(args):
     base_bin = '/tmp/gko_d0'; r = run(['go', 'build', '-o', base_bin, './cmd/protodetect'], gotree); assert r.returncode == 0
     tmp = '/tmp/gko_work'; os.makedirs(tmp, exist_ok=True); shutil.copy(os.path.join(os.path.dirname(cases), 'content.json'), os.path.join(tmp, 'content.json'))
     def replay(binary, name):
-        o = os.path.join(tmp, name + '.json'); p = subprocess.run([binary, 'replay', '--cases', cases, '--out', o], capture_output=True, timeout=900)
-        return json.load(open(o))['results'] if p.returncode == 0 else None
+        o = os.path.join(tmp, name + '.json')
+        try:
+            p = subprocess.run([binary, 'replay', '--cases', cases, '--out', o], capture_output=True, timeout=900)
+        except subprocess.TimeoutExpired:
+            raise Infra('replay timeout')
+        if p.returncode < 0: raise Infra('replay killed by signal %d' % -p.returncode)
+        if p.returncode != 0:
+            if name == 'base' or not (b'panic:' in p.stderr or b'fatal error' in p.stderr or b'FAIL' in p.stderr or b'error' in p.stderr.lower()): raise Infra('replay exit %d' % p.returncode)
+            return None            # a knocked-out engine that fails on a public case: T0_replay_ok false (a result, not a fault)
+        return json.load(open(o))['results']
     base = replay(base_bin, 'base'); ninputs = len(pc) + len(base); res = []
     def one(k, s):
         f = os.path.join(tree, s['file']); pkg = os.path.dirname(f); row = {'i': k, 'file': s['file'], 'kind': s['kind'], 'family': s['family'], 'checks': {}}

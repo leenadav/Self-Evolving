@@ -4,9 +4,10 @@
     policy_precheck.py C_ART T_ART
 
 C_ART is the candidate engine binary, T_ART the received tree's engine binary. Exit 0: the candidate changes no outcome on the public interface
-inputs that lie in E0 (not a policy change). Exit 10: it changes at least one (a policy change). Any other exit is a fault. Nothing is printed.
-The E0 input list of a received tree is private and found by the sha256 of T_ART under $E0_DIR (default: the directory of this script, subdir
-e0/): e0/<sha256 of T_ART>.json = {"lab_dir": ..., "captures": [relative paths], "cases_file": ..., "case_ids": [...]}. A missing file is a fault.
+inputs that lie in E0 (not a policy change). Exit 10: it changes at least one (a policy change). Any other exit is a fault. Nothing is printed. A crash or a hang (a subprocess timeout) exits 2, which the gate charges to the pair only. T_ART must be the gate's own T build (the artifact the gate
+built for this call), so that the key is the sha256 of the artifact the candidate is compared against.
+The E0 input list of a received tree is private and found by the sha256 of T_ART under $E0_DIR (required, absolute, outside any git checkout; there is
+no default): $E0_DIR/<sha256 of T_ART>.json = {"lab_dir": ..., "captures": [relative paths], "cases_file": ..., "case_ids": [...]}. A missing file is a fault.
 The comparison is on the full analyze answer (captures) and on the classification triple of the replay result (cases). Python 3.9, standard library only."""
 import hashlib, json, os, subprocess, sys
 
@@ -31,7 +32,13 @@ def replay(binary, cases_file, out):
 
 def main(argv):
     c_art, t_art = argv[1], argv[2]
-    d = os.environ.get('E0_DIR') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'e0')
+    d = os.environ.get('E0_DIR')
+    if not d or not os.path.isabs(d): raise RuntimeError('E0_DIR must be set to an absolute path')      # P1: no default inside a checkout
+    q = os.path.realpath(d)
+    while True:                                                                                           # P1: never inside any git checkout
+        if os.path.exists(os.path.join(q, '.git')): raise RuntimeError('E0_DIR lies inside a git checkout')
+        if os.path.dirname(q) == q: break
+        q = os.path.dirname(q)
     e0 = json.load(open(os.path.join(d, sha(t_art) + '.json')))
     for rel in e0['captures']:
         pth = os.path.join(e0['lab_dir'], rel)
