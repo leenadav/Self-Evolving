@@ -14,6 +14,17 @@ python3 -I -B analyse.py --scores SCORES.json --ledger LEDGER.json --runs RUNS_D
     --out result.json --md result.md
 ```
 
+For the decisive run, add `--decisive`. Decisive mode is refused (exit 2) in three cases:
+
+- the prereg is not the checked-in `PREREG_M1_M2_OUTPUT_AND_SCOPE.md`;
+- its sha256 differs from the one in its sidecar;
+- its revision is below 9.
+
+Without `--decisive`, a revision below 9 prints a `NOT DECISIVE` warning to stderr and puts it in the JSON
+(`warnings`) and at the top of the markdown. The result always records `prereg_sha256`, `prereg_path`,
+`prereg_revision` and `decisive_mode`, because `--prereg` lets the caller choose the file. The release record carries
+that hash.
+
 It exits with 0 when the records are clean, 3 when the result was written but some records have problems (listed in
 `problems`), and 2 when an input is refused (wrong schema, missing tree scores, or a custody path).
 
@@ -165,7 +176,7 @@ These choices are where the prereg text admits more than one reading. They are f
 cd research/engineering/decisive_analysis && python3 -B -m unittest discover -s tests
 ```
 
-The suite has 51 tests and takes about 140 s, because every bootstrap uses 10,000 resamples. All data is synthetic.
+The suite has 56 tests and takes about 140 s, because every bootstrap uses 10,000 resamples. All data is synthetic.
 
 - Golden cases with a known answer:
   - H-M1-a: supported, falsified, inconclusive, site blocks support, supply;
@@ -176,6 +187,8 @@ The suite has 51 tests and takes about 140 s, because every bootstrap uses 10,00
   - kill rule when nothing is supported.
   - [R9]: the floor case gives "floor, not testable" and inconclusive; with D(A0) > 0 the literal D clause applies;
     recall still falsifies at the floor; one positive tree lifts the floor; the revision is read from the headings;
+  - decisive mode: the hash is recorded and a warning is given below rev 9; refused below rev 9, off the checked-in
+    file, or with a sidecar mismatch; runs at rev 9;
   - conventions: `n_defined`, Clopper–Pearson known values (5/10 gives [0.1871, 0.8129]), a verdict that depends on
     the convention, and one that does not.
 - **A1 omitted gives H-A2-2 "not tested"** (`test_A1_omitted_is_not_tested`).

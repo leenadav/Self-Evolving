@@ -484,5 +484,61 @@ class Inputs(unittest.TestCase):
             rel.close()
 
 
+class DecisiveMode(unittest.TestCase):
+    """The prereg's sha256 is recorded; --decisive is refused below revision 9, off the checked-in file, or when the
+    file does not match its sidecar."""
+
+    def setUp(self):
+        self.rel = Release(trees(abstain=2, relabel=0), arms=("A0",))
+        self.o, self.m = os.path.join(self.rel.d, "r.json"), os.path.join(self.rel.d, "r.md")
+        self.saved = A.PREREG
+
+    def tearDown(self):
+        A.PREREG = self.saved
+        self.rel.close()
+
+    def cli(self, *extra):
+        return A.main(["--scores", self.rel.scores, "--ledger", self.rel.ledger, "--runs", self.rel.runs, "--config",
+                       self.rel.config, "--out", self.o, "--md", self.m] + list(extra))
+
+    def prereg(self, rev, sidecar_ok=True):
+        p = os.path.join(self.rel.d, "PREREG_X.md")
+        with open(p, "w") as f:
+            f.write("**Revision %d** (t)\n" % rev)
+        with open(os.path.join(self.rel.d, "PREREG_X.sha256"), "w") as f:
+            f.write("%s  PREREG_X.md\n" % (A.sha256_file(p) if sidecar_ok else "0" * 64))
+        return p
+
+    def test_sha_recorded_and_warning_below_rev9(self):
+        p = self.prereg(8)
+        self.assertEqual(self.cli("--prereg", p), 0)
+        r = json.loads(read(self.o))
+        self.assertEqual(r["prereg_sha256"], A.sha256_file(p))
+        self.assertFalse(r["decisive_mode"])
+        self.assertTrue(r["warnings"] and r["warnings"][0].startswith("NOT DECISIVE"))
+        self.assertIn("**WARNING: NOT DECISIVE", read(self.m))
+
+    def test_decisive_refused_below_rev9(self):
+        A.PREREG = self.prereg(8)
+        self.assertEqual(self.cli("--prereg", A.PREREG, "--decisive"), 2)
+        self.assertFalse(os.path.exists(self.o))
+
+    def test_decisive_refused_off_the_checked_in_prereg(self):
+        A.PREREG = self.prereg(9)
+        other = os.path.join(self.rel.d, "other.md")
+        shutil.copy(A.PREREG, other)
+        self.assertEqual(self.cli("--prereg", other, "--decisive"), 2)
+
+    def test_decisive_refused_when_sidecar_disagrees(self):
+        A.PREREG = self.prereg(9, sidecar_ok=False)
+        self.assertEqual(self.cli("--prereg", A.PREREG, "--decisive"), 2)
+
+    def test_decisive_runs_at_rev9(self):
+        A.PREREG = self.prereg(9)
+        self.assertEqual(self.cli("--prereg", A.PREREG, "--decisive"), 0)
+        r = json.loads(read(self.o))
+        self.assertEqual((r["decisive_mode"], r["prereg_revision"], r["warnings"]), (True, 9, []))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -40,11 +40,32 @@ FORBIDDEN_PATH_PARTS = ("sealed", "k_control", "baseline_prompts", "held_out", "
 HERE = os.path.dirname(os.path.abspath(__file__))
 PREREG = os.path.join(os.path.dirname(os.path.dirname(HERE)), "experiments", "m1_discovery",
                       "PREREG_M1_M2_OUTPUT_AND_SCOPE.md")
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 R9 = 9                   # prereg revision 9 (#210): the H-A2-1 D-falsification clause needs mean D(A0) > 0
 
 
 class InputError(Exception):
     pass
+
+
+def sha256_file(p):
+    import hashlib
+    with open(guard_path(p), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def sidecar_sha256(path):
+    """The sha256 the prereg's sidecar (same name, .sha256) records for it, or None."""
+    side = os.path.splitext(path)[0] + ".sha256"
+    try:
+        with open(guard_path(side)) as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) == 2 and parts[1] == os.path.basename(path):
+                    return parts[0]
+    except OSError:
+        pass
+    return None
 
 
 def prereg_revision(path=PREREG):
@@ -671,7 +692,9 @@ def analyse(scores_p, ledger_p, runs_p, config_p, revision=None):
 
 def markdown(r):
     h = r["hypotheses"]
-    lines = ["# Decisive G-KO analysis", "",
+    lines = ["# Decisive G-KO analysis", ""] + ["**WARNING: %s**" % w for w in r.get("warnings", [])] + [
+             "Prereg sha256 %s%s." % (r.get("prereg_sha256", "not recorded"),
+                                      ", decisive mode" if r.get("decisive_mode") else ", not decisive mode"), "",
              "%d trees, arms %s, %d bootstrap resamples, seed %d. Records %s." % (
                  r["n_trees"], ", ".join(r["arms"]), r["resamples"], r["seed"],
                  "clean" if r["records_ok"] else "with %d problems (see result JSON)" % len(r["problems"])), "",
@@ -740,12 +763,32 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--md", required=True)
     ap.add_argument("--prereg", default=PREREG, help="the prereg whose revision decides the [R9] floor rule")
+    ap.add_argument("--decisive", action="store_true",
+                    help="the decisive analysis: refused unless the prereg is the checked-in file at revision >= 9")
     a = ap.parse_args(argv)
     try:
-        r = analyse(a.scores, a.ledger, a.runs, a.config, prereg_revision(guard_path(a.prereg)))
+        rev, sha = prereg_revision(guard_path(a.prereg)), sha256_file(a.prereg)
+        warnings = []
+        if a.decisive and os.path.realpath(a.prereg) != os.path.realpath(PREREG):
+            raise InputError("refused: --decisive reads the checked-in prereg only (%s), not %s" % (PREREG, a.prereg))
+        if a.decisive and sidecar_sha256(PREREG) != sha:
+            raise InputError("refused: --decisive: the prereg's sha256 %s is not the one in its sidecar (%s)"
+                             % (sha, sidecar_sha256(PREREG)))
+        if rev < R9:
+            if a.decisive:
+                raise InputError("refused: --decisive needs prereg revision >= %d; the prereg read is revision %d"
+                                 % (R9, rev))
+            warnings.append("NOT DECISIVE: prereg revision %d < %d; no decisive analysis runs before rev 9 is in force"
+                            % (rev, R9))
+        r = analyse(a.scores, a.ledger, a.runs, a.config, rev)
+        r.update(decisive_mode=a.decisive, prereg_path=os.path.relpath(os.path.realpath(a.prereg), REPO)
+                 if os.path.realpath(a.prereg).startswith(REPO + os.sep) else a.prereg, prereg_sha256=sha,
+                 warnings=warnings)
     except InputError as e:
         print(str(e), file=sys.stderr)
         return 2
+    for w in warnings:
+        print("WARNING: " + w, file=sys.stderr)
     with open(a.out, "w") as f:
         json.dump(r, f, indent=1, sort_keys=True)
         f.write("\n")
