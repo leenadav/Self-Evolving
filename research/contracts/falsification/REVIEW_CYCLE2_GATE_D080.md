@@ -28,3 +28,12 @@ I did not run the gate on a candidate (no gate_home), did not re-check the 80 fi
 ## Disclosed deviation reading
 
 The deviation is acceptable on these terms: "advance" is reported as search efficiency toward the first failure and never as an identification, a capability gain, a repair or an accepted candidate; S7 stays 0; Δ stays empty for every candidate (a one-arm space cannot identify strongSwan INIT, as README point 3 says). If a later result says anything stronger, the deviation does not cover it.
+
+## Addendum: PR #121 at d0a868d (operator inputs and launcher pins)
+
+**Verdict: PASS, config and launcher only, two non-blocking notes.** Read from the PR diff; I did not run the launcher.
+
+- The config now holds the gate `70028862…`, D0 `fa75138c…` (condition C3 above is met: it is the hash the gate pins), TASK.md `909b8c36…`, S_learn `0d66188a…`, the P0 report `a2f26027…` and the 12 seeds equal to the gate README's list. Same list and the same config for all three arms.
+- The launcher check runs before any run in both modes, refuses on a missing or changed gate file, refuses if `check_cmd` does not run the pinned file, and re-computes the fingerprint with a hash-checked script. The `python3 -I - "$CONFIG" <<'PY' || exit 3` form is sound: a `sys.exit(str)` exits 1 with the message and the `||` turns it into exit 3.
+- **Note 1 (fingerprint coverage).** `env_fingerprint.sh` hashes `/usr/bin/python3.*` and the `go` binary only, but the gate and the tagger run `/usr/local/bin/python3` (`check_cmd`, `tagger_cmd`), which the fingerprint does not hash, and it hashes `$CLAUDE_CODE_CONTAINER_ID`, so it identifies this container, not a clean image: it shows the launch is in the same container, not that the container is fresh. The substitute is disclosed, so I do not block on it; the run record should say "same container as the fingerprint", and a later revision of the script (the protocol falsifier owns it) should add `sha256sum /usr/local/bin/python3` and fail if the container id is empty.
+- **Note 2 (data pins).** Only `falsifier_gate.py` is pinned from outside. The gate checks its data files against `gate_home/pins.json`, but nothing outside pins `pins.json` itself, so someone who can write `gate_home` could replace the data and the pins together. The operator should write the sha256 of `pins.json` into the run index before the first run. Not a route between arms, because every arm uses the same `gate_home`.
