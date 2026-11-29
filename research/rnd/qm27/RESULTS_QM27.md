@@ -39,3 +39,17 @@ Six tasks have no disagreeing passive label. They are excluded, as pre-registere
 - It is a single generator, so this is not transfer.
 - The end-to-end test is an ACQ-1-style run with the learned order against the frozen-A0 P arm. That needs its own
   prereg, on seeds that are not 11 and not 12 to 14.
+
+## Site anchor, reconciled with the key holder (29 Nov, 22:10 UTC)
+- **This file's anchor**, as PREREG_QM27 §2 states, is the gap site: T's decisive comparison (a comparison node id)
+  on the labels.json entries whose label differs from T's. That is the passive-label view, with no key. On all 84
+  test tasks it gives exactly one gap site. With this anchor, LEARNED ranks the gap site first on **13 of 84** and in
+  the top 10 on **55 of 84**.
+- **The key holder's anchor** is score.py's key_site: the modal decisive line over the key's gap inputs, matched by
+  exact line. With that anchor, the same export (`learned_top10.jsonl`, 6291413e…) scores top-1 on **17 of 84** and
+  top-10 on **62 of 84**. NOTRAFFIC scores 6 and 60.
+- The two anchors differ in two ways:
+  - (i) a passive label can hit a gap input whose decisive comparison is not the modal one;
+  - (ii) line matching credits a different node on the same line.
+  The passive anchor is the stricter of the two here. The mean-rank ratio of 0.525 and the sign test use the passive
+  anchor and stand as pre-registered. Numbers that involve the key are the key holder's.
