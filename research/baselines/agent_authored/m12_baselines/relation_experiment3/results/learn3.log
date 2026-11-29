@@ -1,0 +1,20 @@
+K5|L1 480 learner: [] | search: [(-1, ('none', ('S', 0, 'field'), None, ('+', 90)))] 5934 | placebo: 0
+K5|L2 480 learner: [('admitted', 'length', None)] | search: [(-1, ('none', ('S', 0, 'field'), None, ('+', 90)))] 7388 | placebo: 0
+K5|L3 480 learner: [] | search: [(-1, ('none', ('S', 0, 'field'), None, ('+', 90)))] 5934 | placebo: 0
+K5|L4 480 learner: [('admitted', 'length', None)] | search: [(-1, ('none', ('S', 0, 'field'), None, ('+', 90)))] 6661 | placebo: 0
+K6|L1 480 learner: [] | search: [(-1, ('none', ('E', 0, 0, 'field'), None, None))] 5933 | placebo: 0
+K6|L2 480 learner: [('admitted', 'length', None)] | search: [(-1, ('none', ('E', 0, 0, 'field'), None, None))] 5933 | placebo: 0
+K6|L3 480 learner: [] | search: [(-1, ('none', ('E', 0, 0, 'field'), None, None))] 5933 | placebo: 0
+K6|L4 480 learner: [('admitted', 'length', None)] | search: [(-1, ('none', ('E', 0, 0, 'field'), None, None))] 7385 | placebo: 0
+K7|L1 480 learner: [] | search: [(-1, ('^', ('S', 0, 'field'), ('L',), None))] 5934 | placebo: 0
+K7|L2 480 learner: [('admitted', 'length', None)] | search: [(-1, ('^', ('S', 0, 'field'), ('L',), None))] 5933 | placebo: 0
+K7|L3 480 learner: [] | search: [(-1, ('^', ('S', 0, 'field'), ('L',), None))] 5933 | placebo: 0
+K7|L4 480 learner: [('admitted', 'length', None)] | search: [(-1, ('^', ('S', 0, 'field'), ('L',), None))] 5934 | placebo: 0
+K8|L1 480 learner: [] | search: [(-1, ('none', ('X', 0, 'field'), None, ('+', 33)))] 4482 | placebo: 0
+K8|L2 480 learner: [('admitted', 'length', None)] | search: [(-1, ('none', ('X', 0, 'field'), None, ('+', 33)))] 4482 | placebo: 0
+K8|L3 480 learner: [] | search: [(-1, ('none', ('X', 0, 'field'), None, ('+', 33)))] 4483 | placebo: 0
+K8|L4 480 learner: [('admitted', 'length', None)] | search: [(-1, ('none', ('X', 0, 'field'), None, ('+', 33)))] 4482 | placebo: 0
+K9|L1 480 learner: [] | search: [] 3756 | placebo: 0
+K9|L2 480 learner: [('admitted', 'length', None)] | search: [] 3757 | placebo: 0
+K9|L3 480 learner: [] | search: [] 3756 | placebo: 0
+K9|L4 480 learner: [('admitted', 'length', None)] | search: [] 3756 | placebo: 0

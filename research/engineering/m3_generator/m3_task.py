@@ -143,7 +143,7 @@ def rule_values(model, site, spec_table, symptom_fields):
 
 
 # ------------------------------------------------------------ planting
-def plant(family, seed, key, recipe):
+def plant(family, seed, key, recipe, relabel=False):
     """Build E*, the spec table and the inverse (T). Returns a dict with models, the gap site, truth value c and the gap description."""
     kind_r, vrule = recipe
     if (kind_r, vrule) not in admissible(key):
@@ -151,7 +151,7 @@ def plant(family, seed, key, recipe):
     if not family_compatible(family, key):
         raise Infeasible("family not compatible with key")
     rng = rng_for("plant", family, seed, key, recipe)
-    mE = E.build_model(family, seed, key)
+    mE = E.build_model(family, seed, key, relabel)
     sites = sites_of(mE)
     cand = [s for s in sites if s["key"] == key]
     if not cand:

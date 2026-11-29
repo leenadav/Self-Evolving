@@ -23,9 +23,10 @@ def _gap_values(info):
 
 
 class Task:
-    def __init__(self, family, seed, key, recipe):
+    def __init__(self, family, seed, key, recipe, relabel=False):
         self.family, self.seed, self.key, self.recipe = tuple(family), seed, key, tuple(recipe)
-        p = T.plant(self.family, seed, key, self.recipe)
+        self.relabel = bool(relabel)
+        p = T.plant(self.family, seed, key, self.recipe, self.relabel)
         self.mE, self.mT, self.site, self.spec_table, self.info = p["E"], p["T"], p["site"], p["spec_table"], p["info"]
         self.srcE, self.srcT = E.render(self.mE), E.render(self.mT)
         self.fE, self.fT = E.compile_engine(self.srcE), E.compile_engine(self.srcT)
