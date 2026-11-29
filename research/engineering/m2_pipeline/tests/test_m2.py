@@ -8,6 +8,10 @@
 4. A length bound set one too tight (the gap inputs carry no field value, only a longer body): the bound candidate
    built from length knowledge ranks first, moving the bound by the least amount; a gap with no candidate is
    reported with its reason instead of vanishing.
+6. Hardening round (PRACTICE_M3_BATCH.md): a family the engine lacks entirely (no handler, no dispatch entry), whose
+   symptom inputs carry no labels while labelled examples of it exist elsewhere. The gap's label comes from linked
+   examples (shared byte signature), and clone_dispatch (a copied handler plus a new table entry, two sites) ranks
+   first with full gain and no harm. Also: end-relative field offsets.
 """
 import json
 import os
@@ -219,6 +223,87 @@ class T(unittest.TestCase):
         self.assertEqual((log[0]["template"], log[0]["value"], log[0]["gain"], log[0]["harm"]), ("bound", 22, 12, 0), log[:3])
         skipped = json.load(open(tmp + "/m2/gaps_without_space.json"))
         self.assertEqual([(g["gap_id"], g["reason"]) for g in skipped], [("g02", "no_editable_site")])
+
+    def test_missing_family_clone_dispatch_with_linked_labels(self):
+        tmp = tempfile.mkdtemp()
+        os.makedirs(tmp + "/src")
+        open(tmp + "/src/eng.py", "w").write(DISPATCH_TOY)
+        os.makedirs(tmp + "/in")
+        rows, labels = [], []
+        fam = {0x21: "red", 0x22: "blue", 0x2c: "green"}  # 0x2c has no handler: the missing family
+        for k in range(90):
+            t = (0x21, 0x22, 0x2c)[k % 3]
+            body = bytes([7, t]) + bytes((k * 5 + j) % 200 for j in range(6))
+            iid = ("s%02d" if t == 0x2c and k < 60 else "o%02d") % k
+            open("%s/in/%s.bin" % (tmp, iid), "wb").write(body)
+            rows.append({"input_id": iid, "path": "in/%s.bin" % iid})
+            if not iid.startswith("s"):  # symptom inputs carry no label; three labelled examples of 0x2c do
+                labels.append({"input_id": iid, "label": fam[t]})
+        open(tmp + "/inputs.jsonl", "w").write("\n".join(json.dumps(r) for r in rows))
+        open(tmp + "/labels.jsonl", "w").write("\n".join(json.dumps(r) for r in labels))
+        iface = {"target_source": "src", "executor": [sys.executable, tmp + "/src/eng.py", "{input}"], "projection": "w",
+                 "inputs": "inputs.jsonl", "references": {"labels": "labels.jsonl"}, "budget": {}}
+        json.dump(iface, open(tmp + "/interface.json", "w"))
+        gap_ids = [r["input_id"] for r in rows if r["input_id"].startswith("s")]
+        report = {"schema": "m1-report/1", "gaps": [{"gap_id": "g01", "rank": 1, "input_cluster": {"input_ids": gap_ids},
+                  "sites": [{"file": "eng.py", "start_line": 12, "end_line": 16, "role": "dispatch", "confidence": 0.5}]}]}
+        json.dump(report, open(tmp + "/report.json", "w"))
+        m2run(tmp + "/interface.json", tmp + "/report.json", tmp + "/m2", "R-label")
+        k = json.load(open(tmp + "/m2/spaces/g01/knowledge.json"))
+        self.assertEqual(k["expected_projection_source"], "linked_labels")
+        log = [json.loads(x) for x in open(tmp + "/m2/spaces/g01/search_log.jsonl")]
+        self.assertEqual((log[0]["template"], log[0]["value"], log[0]["gain"], log[0]["harm"]),
+                         ("clone_dispatch", 0x2c, len(gap_ids), 0), log[:3])
+        cands = {json.loads(x)["candidate_id"]: json.loads(x)["diff"] for x in open(tmp + "/m2/spaces/g01/candidates.jsonl")}
+        tree = tmp + "/applied"
+        shutil.copytree(tmp + "/src", tree)
+        self.assertTrue(apply_diff(tree, cands[log[0]["candidate_id"]]))
+        out = subprocess.run([sys.executable, tree + "/eng.py", "%s/in/%s.bin" % (tmp, gap_ids[0])], capture_output=True).stdout
+        self.assertEqual(out.strip(), b"green")
+
+    def test_end_relative_fields(self):
+        d = bytes([1, 2, 3, 4, 5])
+        self.assertEqual((m2.read_field(d, -1, 1, "big"), m2.read_field(d, -2, 2, "big"), m2.read_field(d, -9, 1, "big")),
+                         (5, 0x0405, None))
+        self.assertEqual(m2.signature([b"\x07\x2cab", b"\x07\x2ccd"])[:2], [(0, 7), (1, 0x2c)])
+
+
+    def test_field_bound_values(self):
+        # a count field at offset 4 holds 44..49 in every gap input; the site bound is "<= 43": the covering value 49
+        gap = [bytes([9, 0, 0, 0, 44 + k % 6, 1, 2]) for k in range(12)]
+        items = [{"kind": "cmp", "op": "<=", "value": 43}, {"kind": "cmp", "op": "==", "value": 14}]
+        vals = dict(m2.field_bound_values(gap, items))
+        self.assertIn(49, vals)
+        self.assertEqual(vals[49], 1.0)
+        self.assertEqual(m2.field_bound_values(gap, [{"kind": "cmp", "op": "==", "value": 43}]), [])
+
+    def test_linked_label_one_position(self):
+        cluster = [bytes([0xe0, k, 10 + k] + [k] * k) for k in range(5)]  # only byte 0 is constant
+        self.assertEqual(m2.signature(cluster), [(0, 0xe0)])
+        labelled = [(bytes([0xe0, 9, 1]), "hata"), (bytes([0xe0, 3, 2]), "hata"), (bytes([0x10, 3, 2]), "other")]
+        self.assertEqual(m2.linked_label(cluster, labelled, True), "hata")
+        self.assertIsNone(m2.linked_label(cluster, labelled, False))
+
+DISPATCH_TOY = '''import sys
+d = open(sys.argv[1], "rb").read()
+
+def h_red(b):
+    return "red"
+
+def h_blue(b):
+    return "blue"
+
+def classify(b):
+    if len(b) < 2:
+        return None
+    t = b[1]
+    TABLE = {0x21: h_red, 0x22: h_blue}
+    f = TABLE.get(t)
+    return f(b) if f else None
+
+r = classify(d)
+print(r if r else "none")
+'''
 
 
 LEN_TOY = '''import sys
