@@ -35,5 +35,22 @@ def test_pkg_dir_exact():
     assert G.pkg_dir('m', '/t', 'm') == '/t' and G.pkg_dir('m', '/t', 'm/internal/serve') == '/t/internal/serve'
     assert G.pkg_dir('m', '/t', 'other/serve') is None and G.pkg_dir('m', '/t', 'mx/serve') is None     # suffix matches must not pick a directory
 
+def test_hang_with_control_is_a_result():
+    import tempfile, stat
+    with tempfile.TemporaryDirectory() as td:
+        def fake(name, body):
+            p = os.path.join(td, name); open(p, 'w').write('#!/bin/bash\n' + body + '\n'); os.chmod(p, 0o755); return p
+        hang, ok = fake('hang', 'sleep 5'), fake('ok', 'echo "{}"')
+        G.LAB = td; open(os.path.join(td, 'x'), 'w').write('x')
+        old = G.subprocess.run
+        def quick(*a, **k):
+            k['timeout'] = 1; return old(*a, **k)
+        G.subprocess.run = quick
+        try:
+            assert G.pcap_answer_ctl(hang, ok, 'x') == (-9, 'TIMEOUT')                 # hang, healthy control: a result
+            try: G.pcap_answer_ctl(hang, hang, 'x'); raise SystemExit('control that also hangs must stay Infra')
+            except G.Infra: pass
+        finally: G.subprocess.run = old
+
 if __name__ == '__main__':
-    test_go_int(); test_ext_numbers_do_not_raise(); test_run_infra(); test_subtest_failure_is_infeasible(); test_pkg_dir_exact(); print('gko selftest ok')
+    test_go_int(); test_ext_numbers_do_not_raise(); test_run_infra(); test_subtest_failure_is_infeasible(); test_pkg_dir_exact(); test_hang_with_control_is_a_result(); print('gko selftest ok')

@@ -17,6 +17,9 @@ GOBIN = os.environ.get('GOBIN_DIR', '/root/go/pkg/mod/golang.org/toolchain@v0.0.
 class Infra(Exception):
     """an infrastructure fault (killed process, timeout, missing baseline): the walk stops; it is never cached as a site failure."""
 
+class InfraTimeout(Infra):
+    """a timeout. It is a site result (a hang) only when the D0 control run on the same input finishes in time; otherwise it stays an infrastructure fault."""
+
 def env():
     """rev 6 build recipe (env -i): only PATH, HOME, GOCACHE and GOPATH survive from the caller; CGO off, offline, vendored, no VCS stamping."""
     home = '/tmp/gko_home'; os.makedirs(home, exist_ok=True)
@@ -163,12 +166,19 @@ import concurrent.futures, tempfile
 LAB = '/mnt/project-files/e1_corpus/traffic_lab'
 def _local(binary, dst):
     shutil.copy(binary, dst); os.chmod(dst, 0o755); return dst
+HANG_REPLAY_TIMEOUT = 60
+def pcap_answer_ctl(kb, base_bin, path):
+    """the knocked-out engine's analyze answer; a timeout with a healthy D0 control on the same capture is the answer 'TIMEOUT' (differs from D0, an abstention)."""
+    try: return pcap_answer(kb, path)
+    except InfraTimeout:
+        pcap_answer(base_bin, path)              # a control that also times out raises InfraTimeout: stays an infrastructure fault
+        return -9, 'TIMEOUT'
 def pcap_answer(binary, path, extra_env=None):
     e = dict(os.environ); e.update(extra_env or {})
     try:
         p = subprocess.run([binary, 'analyze', os.path.join(LAB, path), '--sessions', '--json', '--events-only'], stdin=subprocess.DEVNULL, capture_output=True, env=e, timeout=120)
     except subprocess.TimeoutExpired:
-        raise Infra('analyze timeout')
+        raise InfraTimeout('analyze timeout')
     if p.returncode < 0: raise Infra('analyze killed by signal %d' % -p.returncode)
     return p.returncode, p.stdout.decode('utf-8', 'replace')
 def frames(ans):
@@ -369,12 +379,19 @@ def detect_setup(args):
     cov = json.load(open(args.cov)); d0a = json.load(open(args.d0answers))
     base_bin = '/tmp/gko_d0'; r = run(['go', 'build', '-o', base_bin, './cmd/protodetect'], gotree); assert r.returncode == 0
     tmp = '/tmp/gko_work'; os.makedirs(tmp, exist_ok=True); shutil.copy(os.path.join(os.path.dirname(cases), 'content.json'), os.path.join(tmp, 'content.json'))
+    state = {'hang': False}
     def replay(binary, name):
-        o = os.path.join(tmp, name + '.json')
+        o = os.path.join(tmp, name + '.json'); state['hang'] = False
         try:
-            p = subprocess.run([binary, 'replay', '--cases', cases, '--out', o], capture_output=True, timeout=900)
+            p = subprocess.run([binary, 'replay', '--cases', cases, '--out', o], capture_output=True, timeout=(HANG_REPLAY_TIMEOUT if name == 'ko' else 900))
         except subprocess.TimeoutExpired:
-            raise Infra('replay timeout')
+            if name != 'ko': raise Infra('replay timeout')
+            try:                                  # the knocked-out engine hangs: a site result if the D0 control replay finishes in time
+                c = subprocess.run([base_bin, 'replay', '--cases', cases, '--out', os.path.join(tmp, 'ctl.json')], capture_output=True, timeout=HANG_REPLAY_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                raise Infra('replay timeout (control also timed out)')
+            if c.returncode != 0: raise Infra('control replay exit %d' % c.returncode)
+            state['hang'] = True; return None
         if p.returncode < 0: raise Infra('replay killed by signal %d' % -p.returncode)
         if p.returncode != 0:
             if name == 'base' or not (b'panic:' in p.stderr or b'fatal error' in p.stderr or b'FAIL' in p.stderr or b'error' in p.stderr.lower()): raise Infra('replay exit %d' % p.returncode)
@@ -392,7 +409,7 @@ def detect_setup(args):
             b = run(['go', 'build', '-o', '/tmp/gko_ko', './cmd/protodetect'], gotree); row['checks']['T0_build'] = b.returncode == 0
             if b.returncode == 0:
                 row['checks']['T3_vet'] = run(['go', 'vet', './' + rel], gotree).returncode == 0
-                ko = replay('/tmp/gko_ko', 'ko'); row['checks']['T0_replay_ok'] = ko is not None
+                ko = replay('/tmp/gko_ko', 'ko'); row['checks']['T0_replay_ok'] = ko is not None; row['hang'] = state['hang']
                 flips, na, nr, no = [], 0, 0, 0
                 if ko is not None:
                     for c in base:
@@ -404,7 +421,7 @@ def detect_setup(args):
                     refs = ref_lines(tree, s); cand = [r for r in pc if hit(cov.get(r['input_id'], {}), refs)]; row['lab_candidates'] = len(cand)
                     kb = _local('/tmp/gko_ko', '/tmp/gko_ko_x')
                     with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
-                        for r, a in zip(cand, ex.map(lambda r: pcap_answer(kb, r['path']), cand)):
+                        for r, a in zip(cand, ex.map(lambda r: pcap_answer_ctl(kb, base_bin, r['path']), cand)):
                             if a[1] != d0a[r['input_id']]:
                                 x, y = pcap_effect(d0a[r['input_id']], a[1]); flips.append(r['input_id'])
                                 if x > y: na += 1
