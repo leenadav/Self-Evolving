@@ -35,6 +35,7 @@
     {"id": "e0d_universe_tally", "kind": "selftest", "path": "research/baselines/agent_authored/e0d_universe/e0d_universe_tally.py", "shard": "fast", "secs": 1},
     {"id": "e0s_tally", "kind": "selftest", "path": "research/baselines/agent_authored/e0s_census/e0s_tally.py", "shard": "fast", "secs": 1},
     {"id": "relation_experiment_analyse", "kind": "selftest", "path": "research/baselines/agent_authored/m12_baselines/relation_experiment/analyse.py", "shard": "fast", "secs": 1},
+    {"id": "relation_experiment2_analyse2", "kind": "selftest", "path": "research/baselines/agent_authored/m12_baselines/relation_experiment2/analyse2.py", "shard": "fast", "secs": 1},
     {"id": "build_registry", "kind": "selftest", "path": "research/baselines/agent_authored/spec_registry/build_registry.py", "shard": "fast", "secs": 1},
     {"id": "build_registry_v2", "kind": "selftest", "path": "research/baselines/agent_authored/spec_registry/build_registry_v2.py", "shard": "fast", "secs": 1},
     {"id": "build_registry_v3", "kind": "selftest", "path": "research/baselines/agent_authored/spec_registry/build_registry_v3.py", "shard": "fast", "secs": 1},
