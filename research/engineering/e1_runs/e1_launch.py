@@ -50,10 +50,10 @@ def attempt(a, cfg, tree, system, seed, idx, ref, hdir):
 
 def one(a, cfg, tree, system, seed, idx, ref):
     out = []
-    for n, hdir in enumerate((a.harness_dir,) if a.no_retry else (a.harness_dir, a.harness_dir + "_retry")):  # an invalid run (trace lost or no report) is re-run once in a fresh root, same seed
+    for n, hdir in enumerate([a.harness_dir] + ["%s_retry%d" % (a.harness_dir, k) for k in range(1, 0 if a.no_retry else a.max_attempts)][: 0 if a.no_retry else a.max_attempts - 1]):  # an invalid run (trace lost or no report) is re-run once in a fresh root, same seed
         tag, rd, res = attempt(a, cfg, tree, system, seed, idx, ref, hdir)
         out.append("[%s] %s" % (hdir, res))
-        if res.startswith("VALID") or res.startswith("config refused"):
+        if res.startswith("VALID") or res.startswith("config refused") or "trace incomplete" not in res:  # retry only on no report plus the tracer error (CF)
             break
     return tag, " | ".join(out)
 
@@ -70,6 +70,7 @@ def main():
     ap.add_argument("--harness-dir", default="harness", help="a fresh dir name per attempt: a refused attempt stays on record and must not look like a restart")
     ap.add_argument("--reference-arm", default="R-none")
     ap.add_argument("--only", action="append", help="tree:system:seed_index")
+    ap.add_argument("--max-attempts", type=int, default=3, help="attempts per cell in this call (CF: at most 3 in all, counting earlier attempts)")
     ap.add_argument("--no-retry", action="store_true", help="this run is itself the one allowed re-run of an earlier invalid attempt")
     ap.add_argument("--exclude", action="append", help="tree:system:seed_index already run")
     a = ap.parse_args()
