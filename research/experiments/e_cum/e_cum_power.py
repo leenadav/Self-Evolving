@@ -4,7 +4,7 @@
   python3 -I e_cum_power.py                 (prints the tables)
 Setting: D_t = log2(cost_SELF_t) - log2(cost_FRESH_t) over N paired late tasks (cost censored at the cap Q, so |D_t| <= log2 Q), sd sigma (in bits). The one-sided 95 %
 bound of the mean is mean +- 1.645 sigma sqrt(DE / N), DE = design effect of family clustering (1 = independent tasks).
-Primary: supported when the UPPER bound of the mean D is below 0. Material secondary: supported when the upper bound is at most log2(0.7) = -0.515."""
+Primary, one interval [LB, UB] read four ways: supported UB < 0; material UB <= m; real but immaterial UB < 0 and LB > m; falsified LB > m and UB >= 0, with m = log2(0.7) = -0.515."""
 import math, sys
 Z = 1.645
 MATERIAL = math.log2(0.7)
@@ -18,6 +18,12 @@ def power_upper_below(n, sigma, mu, de=1.0, line=0.0):
     """P(upper bound of the mean D < line) when the true mean is mu (bits)."""
     se = sigma * math.sqrt(de / n)
     return phi((line - Z * se - mu) / se)
+
+
+def power_lower_above(n, sigma, mu, de=1.0, line=MATERIAL):
+    """P(lower bound of the mean D > line) when the true mean is mu (bits): the power to falsify 'no material gain'."""
+    se = sigma * math.sqrt(de / n)
+    return 1 - phi((line + Z * se - mu) / se)
 
 
 def n_needed(sigma, mu, de=1.0, line=0.0, power=0.8):
@@ -46,6 +52,7 @@ def self_test():
     assert abs(power_upper_below(64, 1.44, 0.0) - 0.05) < 0.005            # size at no effect
     assert abs(power_upper_below(64, 1.44, math.log2(0.5), 1.0, MATERIAL) - 0.85) < 0.03
     assert power_upper_below(64, 1.44, math.log2(0.5), 2.0, MATERIAL) < power_upper_below(64, 1.44, math.log2(0.5), 1.0, MATERIAL)
+    assert abs(power_lower_above(64, 1.5, 0.0, 2.0) - 0.62) < 0.02          # falsify "no material gain" at no true effect
     n = n_needed(1.44, math.log2(0.7))
     assert power_upper_below(n, 1.44, math.log2(0.7)) >= 0.8 > power_upper_below(n - 1, 1.44, math.log2(0.7))
     print("ok")
