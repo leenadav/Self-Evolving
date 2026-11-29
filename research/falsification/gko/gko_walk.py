@@ -28,6 +28,8 @@ def check_config(cfg, a):
     me = {'gko_tools_sha256': sha_file(os.path.join(HERE, 'gko_tools.py')), 'gko_walk_sha256': sha_file(os.path.join(HERE, 'gko_walk.py')), 'tree_sha': tree_sha(a.tree),
           'python': '%d.%d' % sys.version_info[:2]}
     for k, v in me.items(): assert cfg[k] == v, 'WALK_CONFIG mismatch on %s' % k
+    assert cfg['jobs'] == a.jobs, 'worker count differs from WALK_CONFIG'
+    assert cfg['replay_timeout'] == G.HANG_REPLAY_TIMEOUT and cfg['analyze_timeout'] == G.ANALYZE_TIMEOUT, 'timeout constants differ from WALK_CONFIG'
     for p, h in cfg['sites']: assert sha_file(p) == h, 'sites file hash mismatch: %s' % p
     assert hashlib.sha256(bytes.fromhex(open(a.salt).read().strip())).hexdigest() == cfg['salt_sha256'], 'salt hash mismatch'      # the committed salt hash is sha256 of the 32 raw bytes
     return me
@@ -54,11 +56,13 @@ def walk(a):
         pool = sorted([s for s in sites if s['kind'] == kind and not s['file'].endswith(EXCL)], key=full_order); rng.shuffle(pool); pools[kind] = pool
     def test(s):
         k = site_key(s)
-        vlog.append(hashlib.sha256(k.encode()).hexdigest()[:16])
-        if k in rejected: return {'pass': False, 'checks': {'rejected_after_selection': True}, 'flip_hash': '', 'n_abstain': 0, 'n_relabel': 0, 'n_other': 0}
-        if k in cache: return cache[k]['row']
+        kh = hashlib.sha256(k.encode()).hexdigest()[:16]
+        if k in rejected:
+            vlog.append(kh + ':rejected'); return {'pass': False, 'checks': {'rejected_after_selection': True}, 'flip_hash': '', 'n_abstain': 0, 'n_relabel': 0, 'n_other': 0}
+        if k in cache:
+            r0 = cache[k]['row']; vlog.append(kh + (':hang' if r0.get('hang') else (':pass' if r0['pass'] else ':fail'))); return r0
         r = one(0, s)                                    # Infra propagates and stops the walk
-        cache[k] = {'key': k, 'bind': bind, 'row': r}
+        cache[k] = {'key': k, 'bind': bind, 'row': r}; vlog.append(kh + (':hang' if r.get('hang') else (':pass' if r['pass'] else ':fail')))      # the hang outcome of each site is in the visit log
         with open(a.cache, 'a') as f: f.write(json.dumps(cache[k], sort_keys=True) + '\n'); f.flush(); os.fsync(f.fileno())
         return r
     chosen, seen, fam, visited, vlog = [], set(), {}, set(), []

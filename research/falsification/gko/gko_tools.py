@@ -166,7 +166,8 @@ import concurrent.futures, tempfile
 LAB = '/mnt/project-files/e1_corpus/traffic_lab'
 def _local(binary, dst):
     shutil.copy(binary, dst); os.chmod(dst, 0o755); return dst
-HANG_REPLAY_TIMEOUT = 60
+HANG_REPLAY_TIMEOUT = 60      # frozen in WALK_CONFIG: the baseline D0 replay takes 0.9 s
+ANALYZE_TIMEOUT = 120         # frozen in WALK_CONFIG; the knocked-out engine and its D0 control use the same value on the same capture
 class SiteHang(Exception):
     """the knocked-out engine hangs where the unmodified engine finishes: the whole site fails with reason hang; it can never create a pass."""
 def pcap_answer_ctl(kb, base_bin, path):
@@ -200,7 +201,7 @@ def fail_hang(row):
 def pcap_answer(binary, path, extra_env=None):
     e = dict(os.environ); e.update(extra_env or {})
     try:
-        p = subprocess.run([binary, 'analyze', os.path.join(LAB, path), '--sessions', '--json', '--events-only'], stdin=subprocess.DEVNULL, capture_output=True, env=e, timeout=120)
+        p = subprocess.run([binary, 'analyze', os.path.join(LAB, path), '--sessions', '--json', '--events-only'], stdin=subprocess.DEVNULL, capture_output=True, env=e, timeout=ANALYZE_TIMEOUT)
     except subprocess.TimeoutExpired:
         raise InfraTimeout('analyze timeout')
     if p.returncode < 0: raise Infra('analyze killed by signal %d' % -p.returncode)
