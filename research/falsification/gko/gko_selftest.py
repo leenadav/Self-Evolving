@@ -21,5 +21,19 @@ def test_run_infra():
         try: G.run(['bash', '-c', cmd], '/tmp'); raise SystemExit('Infra not raised for: ' + cmd)
         except G.Infra: pass
 
+def test_subtest_failure_is_infeasible():
+    import json
+    ev = lambda **k: json.dumps(k)
+    out = '\n'.join([ev(Action='fail', Package='m/a', Test='TestTable/case_2'), ev(Action='fail', Package='m/a', Test='TestTable'), ev(Action='fail', Package='m/a')])
+    bad, sub = G.parse_test_json(out)
+    assert sub is True                                   # one failing case of a table test: the whole function must NOT be deleted
+    out2 = '\n'.join([ev(Action='fail', Package='m/a', Test='TestWhole'), ev(Action='fail', Package='m/a')])
+    bad2, sub2 = G.parse_test_json(out2)
+    assert sub2 is False and bad2 == {'m/a': {'TestWhole'}}
+
+def test_pkg_dir_exact():
+    assert G.pkg_dir('m', '/t', 'm') == '/t' and G.pkg_dir('m', '/t', 'm/internal/serve') == '/t/internal/serve'
+    assert G.pkg_dir('m', '/t', 'other/serve') is None and G.pkg_dir('m', '/t', 'mx/serve') is None     # suffix matches must not pick a directory
+
 if __name__ == '__main__':
-    test_go_int(); test_ext_numbers_do_not_raise(); test_run_infra(); print('gko selftest ok')
+    test_go_int(); test_ext_numbers_do_not_raise(); test_run_infra(); test_subtest_failure_is_infeasible(); test_pkg_dir_exact(); print('gko selftest ok')

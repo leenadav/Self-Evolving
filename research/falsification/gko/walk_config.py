@@ -12,6 +12,8 @@ def main(a):
            'salt_sha256': hashlib.sha256(bytes.fromhex(open(salt).read().strip())).hexdigest(), 'python': '%d.%d' % sys.version_info[:2],
            'gko_tools_sha256': W.sha_file(os.path.join(W.HERE, 'gko_tools.py')), 'gko_walk_sha256': W.sha_file(os.path.join(W.HERE, 'gko_walk.py')), 'tree_sha': W.tree_sha(tree),
            'argv_note': 'gko_walk.py --config CONFIG --tree TREE --cases CASES --inputs INPUTS --cov COV --d0answers D0ANS --cache CACHE --salt SALT --out OUT'}
+    print('salt_sha256 ' + cfg['salt_sha256'] + ' (committed in PREREG_GKO_V2: 719ae5f2d2db92046132965442d24a8c094907cb34336a38704dd3ecacebd2bf)')
+    assert cfg['salt_sha256'] == '719ae5f2d2db92046132965442d24a8c094907cb34336a38704dd3ecacebd2bf' or os.environ.get('WALK_TEST'), 'salt does not reproduce the committed hash'
     json.dump(cfg, open(out, 'w'), indent=1, sort_keys=True)
     print(W.sha_file(out))
 if __name__ == '__main__': main(sys.argv)
