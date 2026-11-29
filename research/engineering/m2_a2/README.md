@@ -4,6 +4,10 @@
 
     python3 a2.py --interface interface.json --m1-report report.json --out OUTDIR --arm R-label --seed 0
 
+The graph format is `a2-host-graph/1`, as written by the A2 M1 at main `b5ad2cc` (A2 M1 pipeline `eb13648d05266708201247e0441e5549c2da7da450fa3d05010e326c81fe4d6a`, `host_graph.py` and `go_lift.py`). `args.literal` is a list of literal texts. The loader accepts the artifact kind `host_graph` or `other`.
+
+Keys this M2 uses that the lifter does not yet write: `stmt_span` on a Validator, and `state` and `fields` on a Relation. Without them `compose_validator` and the architecture list stay empty. This is stated here, not hidden. Field-typed values and policy routing work on the current output.
+
 ## What A2 adds to A0
 
 | Stage | Addition |

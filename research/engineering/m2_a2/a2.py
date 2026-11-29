@@ -212,8 +212,7 @@ class A2Hooks:
             strs = [x for line in block for x in _strings(line)]
             if len(strs) != 1 or any(q in expect for q in "\"'\n\\"):
                 continue
-            for p in consts:
-                lit = (p.get("args") or {}).get("literal")
+            for p, lit in [(p, x) for p in consts for x in _literals(p)]:
                 prel, pln = site_split(p.get("site"))
                 if not lit or prel != rel or not (a <= pln <= b) or lit not in lines[pln - 1]:
                     continue
@@ -295,6 +294,13 @@ class A2Hooks:
             if note.get("field_values"):
                 comps.append({"component_id": "field_values", "kind": "value_set", "source": "traffic",
                               "factor_size": len(note["field_values"])})
+
+
+def _literals(p):
+    """The predicate's literal texts: a2-host-graph/1 (A2 M1, b5ad2cc) gives args.literal as a list; a string is
+    accepted too."""
+    lit = (p.get("args") or {}).get("literal")
+    return [x for x in (lit if isinstance(lit, list) else [lit]) if isinstance(x, str) and x]
 
 
 def _strings(line):
