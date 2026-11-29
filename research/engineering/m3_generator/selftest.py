@@ -416,12 +416,13 @@ def v8(n, v8_full, **kw):
         if t.draw_info["condition"] == "E4":
             tier_in.append(t.recipe == C.r_def(t.key)); tier_sz.append(_tier_size(sp))
     shutil.rmtree(empty, ignore_errors=True)
-    return result("V8 space size and cold cost", all(1000 <= s <= 20000 for s in sizes),
+    tier_ok = len(tier_in) < 10 or sum(tier_in) >= 0.6 * len(tier_in)   # decided only with at least 10 E4 tasks (default and full sizes)
+    return result("V8 space size and cold cost", all(1000 <= s <= 20000 for s in sizes) and tier_ok,
                   {"tasks_sized": len(sizes), "N_min": min(sizes), "N_median": sorted(sizes)[len(sizes) // 2], "N_max": max(sizes), "tasks_costed": len(full),
                    "E_log2_G0_primary_(position_of_first_check_passing)": round(sum(prim) / len(prim), 2), "E_log2_submits_secondary_(among_check_passing)": round(sum(sec) / len(sec), 2),
                    "E4_truth_in_cold_favoured_tier": "%d/%d" % (sum(tier_in), len(tier_in)), "E4_tier_size_mean": round(sum(tier_sz) / max(1, len(tier_sz)), 1),
-                   "note": "the broad-lift requirement (tier share >= 0.6) needs d0 >= about 0.6 in the tables; the development tables use d0 = 0.25, so the share is informative only"},
-                  "N in [1e3, 2e4] for every task (pass criterion); the primary cold cost, the secondary cost, and for E4 the share of tasks whose truth is in the tier of candidates carrying r_def(k), with the tier size, are reported")
+                   "note": "E4 uses d0 = 0.6 (broad-lift setting); the tier share is a pass criterion (>= 0.6) only with at least 10 E4 tasks, informative below that"},
+                  "N in [1e3, 2e4] for every task and, with at least 10 E4 tasks, the truth in the cold-favoured tier in at least 60 % of them (pass criteria); the primary cold cost, the secondary cost, and for E4 the share of tasks whose truth is in the tier of candidates carrying r_def(k), with the tier size, are reported")
 
 
 def _expected_rank(w, fix):

@@ -97,9 +97,13 @@ def run(n, conditions, out, size_max=None, use_key=True):
         l0 = sum(math.log2(r["c0"]) for r in rows) / len(rows); lI = sum(math.log2(r["cI"]) for r in rows) / len(rows)
         s0 = sum(math.log2(r["sub0"]) for r in rows) / len(rows); sI = sum(math.log2(r["subI"]) for r in rows) / len(rows)
         Ns = sorted(r["N"] for r in rows)
-        res[cond] = {"tasks": len(rows), "failed_builds": fails, "E_log2_G0": round(l0, 3), "E_log2_GI": round(lI, 3), "r_I": round(lI / l0, 3) if l0 > 0 else None,
+        c0s = [r["c0"] for r in rows]; cIs = [r["cI"] for r in rows]
+        r_geo = math.exp(-mean_d)                                  # the gate's ratio: exp of the mean ln(cost_K / cost_0)
+        r_ari = sum(cIs) / float(sum(c0s))                         # mean cost K / mean cost 0; must also be <= 0.5
+        res[cond] = {"tasks": len(rows), "failed_builds": fails, "E_log2_G0": round(l0, 3), "E_log2_GI": round(lI, 3),
+                     "r_I_geometric_(gate)": round(r_geo, 3), "r_I_arithmetic_(also_<=_0.5)": round(r_ari, 3), "r_I_bits_ratio_(not_the_gate)": round(lI / l0, 3) if l0 > 0 else None,
                      "secondary_E_log2_submits_0": round(s0, 3), "secondary_E_log2_submits_I": round(sI, 3),
-                     "paired_mean_ln_ratio_0_over_I": round(mean_d, 3), "sigma_d": round(sd, 3), "N_min": Ns[0], "N_median": Ns[len(Ns) // 2], "N_max": Ns[-1],
+                     "paired_mean_ln_ratio_0_over_I": round(mean_d, 3), "median_cost_0": sorted(c0s)[len(c0s) // 2], "median_cost_I": sorted(cIs)[len(cIs) // 2], "sigma_d": round(sd, 3), "N_min": Ns[0], "N_median": Ns[len(Ns) // 2], "N_max": Ns[-1],
                      "sites_mean": round(sum(r["sites"] for r in rows) / len(rows), 1), "gen_seconds_mean": round(sum(r["gen_s"] for r in rows) / len(rows), 3), "rows": rows}
         print(cond, {k: v for k, v in res[cond].items() if k != "rows"}, flush=True)
     doc = {"schema": "m3-pilot/2", "tasks_per_condition": n, "size_max": size_max, "primary_cost": "position of the first candidate passing S1 to S6 (check calls)",

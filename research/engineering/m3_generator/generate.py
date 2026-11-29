@@ -5,11 +5,12 @@ Library: draw(condition, stage, index, seed, part) -> Task; write_bundle(task, o
 Development use only (public seeds, family part D by default, development tables). The sealed run uses the falsifier's tables and HMAC seeds."""
 import argparse, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from m3_common import (rng_for, admissible, all_families, family_part, family_compatible, dev_tables, NON_PLANTABLE, PI, SOURCE_KEYS, NEW_KEYS, SPEC_VERSION, sha256_hex, SET_KEYS)
+from m3_common import (rng_for, admissible, all_families, family_part, family_compatible, dev_tables, NON_PLANTABLE, plantable, r_def, PI, SOURCE_KEYS, NEW_KEYS, SPEC_VERSION, sha256_hex, SET_KEYS)
 import m3_task as T
 from m3_bundle import Task, QUERY_BUDGET, N_COMPANION_POS, N_COMPANION_NEG
 
 SRC_TABLES = dev_tables(1)
+D0_E4 = 0.6   # E4 broad-lift setting (Theorist ruling): the cold-favoured recipe carries 0.6 of the mass; the sealed E4 tables use the same d0
 CONDITIONS = ("E1", "E2", "E3", "E4", "E5")
 
 
@@ -40,15 +41,19 @@ def _raw_condition_tables(cond):
         fresh = dev_tables(3)
         return {k: fresh[k] for k in keys8}, dict(zip(keys8, PI))
     if cond == "E4":
+        # key swap with the broad-lift setting (Theorist): d0 = D0_E4 on the cold-favoured recipe r_def(k) and the rest on the swapped source modes
         out = {}
         for k in keys8:
             src = ((k - 1 + 3) % 8) + 1                      # fixed derangement: shift by 3
-            adm = set(admissible(k))
+            rd = r_def(k)
+            adm = set(plantable(k)) - {rd}
             p = {r: x for r, x in SRC_TABLES[src].items() if r in adm}
             s = sum(p.values())
             if s <= 0:
                 p = {r: 1.0 / len(adm) for r in adm}; s = 1.0
-            out[k] = {r: x / s for r, x in p.items()}
+            q = {r: (1 - D0_E4) * x / s for r, x in p.items()}
+            q[rd] = D0_E4
+            out[k] = q
         return out, dict(zip(keys8, PI))
     if cond == "E5":
         fresh = dev_tables(4)
