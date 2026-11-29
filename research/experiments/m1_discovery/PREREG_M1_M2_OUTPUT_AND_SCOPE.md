@@ -29,6 +29,11 @@ on a compiled engine. Tagged [R6].
 and its hypotheses (section 8), with version-2 report schemas, as Lee approved at 08:45 UTC. No existing criterion
 changes. Tagged [R7].
 
+**Revision 8** (2026-11-29, before any G-KO draw is used): it freezes the rule for which reason strings and family
+names the metamorphic copies of section 6 rename (section 6.1), as the protocol falsifier asked. It also states how
+the byte-identical projection check of section 6 reads a projection whose reason and family text was renamed. No
+criterion, threshold or key changes. Tagged [R8].
+
 **Status: frozen by the sha256 sidecar `PREREG_M1_M2_OUTPUT_AND_SCOPE.sha256` once merged.** Changes after the
 merge are new revisions with a new hash and a deviations entry, never silent edits. Nothing here touches a
 verifier, an anchor, a criterion or hidden data. **No M2 run may start before the verifier mode of section 5.1 has
@@ -352,6 +357,45 @@ The audit has two parts, and both must pass before the pipeline hash is accepted
      the copy is used, and a copy that differs is rebuilt, not used.
    - Its macro recall at 10 on the renamed copies must be within 0.15 (absolute) of its recall on the originals.
    - A larger drop marks the pipeline as keyed to names, and its autonomy claims are invalid.
+
+### 6.1 Rename rule for reason strings and family names [R8]
+
+The protocol falsifier builds the rename lists mechanically from the unmodified D0 (commit `352b00c`, or the older
+commit for G-HIST), freezes them by hash before the copies are built, and keeps the mapping private (hash only).
+No list is tuned on a knockout or on a system's output.
+
+- **Reason string.** The set R holds every reason text of D0:
+  - the reason argument of each call to an outcome constructor of `go/internal/parsing` (`Unsupported`, `Malformed`,
+    `Budget`, `Ambiguous` and any other constructor of that package that takes a reason) in non-test, non-vendor,
+    non-testdata Go source. A string-literal argument is one entry. For a non-literal argument (for example
+    `framed/ics.go:381`), each string literal inside the expression is one entry, and format verbs (`%d`, `%s`,
+    `%q`, `%v` and the like) are kept unchanged inside the renamed text;
+  - every other string literal that the engine returns or prints as the reason of an outcome, including the two
+    no-dispatch reasons of `a2_declared/no_dispatch_reasons.json`. The test is mechanical: a literal belongs to R
+    when it reaches the reason field of the projection on some interface input of D0, or is passed directly to
+    a function whose parameter becomes that field.
+  - Each entry of R is renamed to one new text, the same everywhere. The rename applies to every exact occurrence
+    of that text in the tree: code, comments, docs, tests, fixtures, golden files and the catalog.
+- **Family name.** The set F holds the 88 `family` values of `go/internal/serve/catalog.json` in D0 (the list of
+  `a2_declared/requires_hint_flags.json`). Each family name is renamed to one new token, the same everywhere:
+  - every whole-token occurrence in code, comments, docs, tests, fixtures, golden files and the catalog, in each
+    case form in which it appears (lower, upper, title), each case form mapped to the same case form of the new
+    token;
+  - every identifier, file name and directory name that contains the family name as a component (split at `_`,
+    `-`, `.`, `/`, camelCase boundaries and digits) has that component renamed. This is part of the identifier
+    mapping of section 6, which must be consistent with this list;
+  - the `labels` and `second_implementation` references of section 3, where an arm has them, are mapped the same
+    way, so that a renamed copy carries no family name of D0 anywhere the system can read.
+- **Never renamed** (behaviour, as section 6 already says): any byte, string or numeric constant compared against
+  input, or used to build an output byte that is compared against input, even when it equals a family name or a
+  reason text (for example a protocol keyword or magic string). An occurrence that is both behaviour and a family
+  name stays unchanged, and the protocol falsifier records its site (count only in public reports).
+- **Collisions.** New names are drawn so that no new token equals an existing identifier, keyword, reason text or
+  family name of the tree, and no two old names share a new name.
+- **Projection check.** The projection of a renamed copy on an input must equal, byte for byte, the projection of
+  the original with the same mapping applied to its reason and family text. Any other difference means the copy
+  changed behaviour, and the copy is rebuilt, not used.
+- **Scoring.** The key holder scores the renamed copies with its keys mapped through the same mapping.
 
 ## 7. Freeze order
 
