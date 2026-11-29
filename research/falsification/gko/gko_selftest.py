@@ -35,22 +35,31 @@ def test_pkg_dir_exact():
     assert G.pkg_dir('m', '/t', 'm') == '/t' and G.pkg_dir('m', '/t', 'm/internal/serve') == '/t/internal/serve'
     assert G.pkg_dir('m', '/t', 'other/serve') is None and G.pkg_dir('m', '/t', 'mx/serve') is None     # suffix matches must not pick a directory
 
-def test_hang_with_control_is_a_result():
-    import tempfile, stat
+def test_hang_rules():
+    import tempfile
     with tempfile.TemporaryDirectory() as td:
         def fake(name, body):
             p = os.path.join(td, name); open(p, 'w').write('#!/bin/bash\n' + body + '\n'); os.chmod(p, 0o755); return p
-        hang, ok = fake('hang', 'sleep 5'), fake('ok', 'echo "{}"')
-        G.LAB = td; open(os.path.join(td, 'x'), 'w').write('x')
+        hang, ok = fake('hang', 'sleep 5'), fake('ok', 'echo "{\\"results\\":{}}" > "$5"')
+        G.LAB = td; open(os.path.join(td, 'x'), 'w').write('x'); cases = os.path.join(td, 'cases.json'); open(cases, 'w').write('[]')
+        # rule 1: a hanging replay with a fine control is a hang; with a hanging control it is Infra
+        assert G.replay_ko(ok, hang, cases, td, timeout=1) == (None, True)
+        try: G.replay_ko(hang, hang, cases, td, timeout=1); raise SystemExit('control that also hangs must be Infra')
+        except G.Infra: pass
+        # rule 2: a hanging analyze with a fine control fails the site (SiteHang); with a hanging control it is Infra
         old = G.subprocess.run
         def quick(*a, **k):
             k['timeout'] = 1; return old(*a, **k)
         G.subprocess.run = quick
         try:
-            assert G.pcap_answer_ctl(hang, ok, 'x') == (-9, 'TIMEOUT')                 # hang, healthy control: a result
-            try: G.pcap_answer_ctl(hang, hang, 'x'); raise SystemExit('control that also hangs must stay Infra')
+            try: G.pcap_answer_ctl(hang, ok, 'x'); raise SystemExit('SiteHang expected')
+            except G.SiteHang: pass
+            try: G.pcap_answer_ctl(hang, hang, 'x'); raise SystemExit('Infra expected')
             except G.Infra: pass
         finally: G.subprocess.run = old
+        # a hang can never produce a pass, whatever the row held before
+        row = G.fail_hang({'checks': {'T0_build': True, 'T0_replay_ok': True, 'T3_vet': True, 'T1_observable': True, 'T7_cluster_cap': True, 'T_scrub_feasible': True}, 'pass': True, 'flips': 9, 'n_abstain': 9})
+        assert row['pass'] is False and row['hang'] is True and row['flips'] == 0 and row['n_abstain'] == 0 and not row['checks']['T1_observable']
 
 if __name__ == '__main__':
-    test_go_int(); test_ext_numbers_do_not_raise(); test_run_infra(); test_subtest_failure_is_infeasible(); test_pkg_dir_exact(); test_hang_with_control_is_a_result(); print('gko selftest ok')
+    test_go_int(); test_ext_numbers_do_not_raise(); test_run_infra(); test_subtest_failure_is_infeasible(); test_pkg_dir_exact(); test_hang_rules(); print('gko selftest ok')
