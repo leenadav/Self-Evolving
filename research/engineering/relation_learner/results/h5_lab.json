@@ -1,0 +1,388 @@
+[
+ {
+  "name": "IKE length (RFC 7296: offset 24, 4 bytes = message length)",
+  "exact_window": null,
+  "found_status": [
+   [
+    "admitted",
+    []
+   ]
+  ],
+  "dataset": "IKE:c2s1",
+  "views_all": 220,
+  "views_used": 102,
+  "lineages": 2,
+  "conditioned": true,
+  "recovered": true,
+  "admitted_other": [
+   [
+    {
+     "type": "affine",
+     "target": {
+      "offset": 28,
+      "width": 4,
+      "endian": "be"
+     },
+     "source": {
+      "offset": 32
+     }
+    },
+    570425348
+   ],
+   [
+    {
+     "type": "affine",
+     "target": {
+      "offset": 32,
+      "width": 4,
+      "endian": "be"
+     },
+     "source": {
+      "offset": 28
+     }
+    },
+    3724541948
+   ],
+   [
+    {
+     "type": "affine",
+     "target": {
+      "offset": 22,
+      "width": 1,
+      "endian": "be"
+     },
+     "source": {
+      "offset": 32
+     }
+    },
+    0
+   ],
+   [
+    {
+     "type": "affine",
+     "target": {
+      "offset": 36,
+      "width": 1,
+      "endian": "be"
+     },
+     "source": {
+      "offset": 20
+     }
+    },
+    1
+   ],
+   [
+    {
+     "type": "affine",
+     "target": {
+      "offset": 40,
+      "width": 1,
+      "endian": "be"
+     },
+     "source": {
+      "offset": 19
+     }
+    },
+    251
+   ]
+  ],
+  "found": [
+   {
+    "spec": {
+     "type": "length",
+     "target": {
+      "offset": 24,
+      "width": 4,
+      "endian": "be"
+     },
+     "multiplier": 1
+    },
+    "constant": 0,
+    "support": 0.9804,
+    "views": 102,
+    "gain_bits": 121.5,
+    "heldout": [
+     {
+      "support": 1.0,
+      "gain_bits": 32.0,
+      "views": 40
+     },
+     {
+      "support": 0.9677,
+      "gain_bits": 34.0,
+      "views": 62
+     }
+    ],
+    "control_support": 0.0,
+    "control_pairs": 355,
+    "status": "admitted",
+    "reasons": [],
+    "provenance": {
+     "acquired_from": "observation",
+     "host_extracted": false,
+     "relation_type_origin": "acquired-new-type"
+    }
+   }
+  ]
+ },
+ {
+  "name": "STUN length (RFC 5389: offset 2, 2 bytes = length - 20)",
+  "exact_window": null,
+  "found_status": [
+   [
+    "admitted",
+    []
+   ]
+  ],
+  "dataset": "STUN/TURN:c2s1",
+  "views_all": 301,
+  "views_used": 301,
+  "lineages": 4,
+  "conditioned": false,
+  "recovered": true,
+  "admitted_other": [],
+  "found": [
+   {
+    "spec": {
+     "type": "length",
+     "target": {
+      "offset": 2,
+      "width": 2,
+      "endian": "be"
+     },
+     "multiplier": 1
+    },
+    "constant": -20,
+    "support": 0.9967,
+    "views": 301,
+    "gain_bits": 652.5,
+    "heldout": [
+     {
+      "support": 1.0,
+      "gain_bits": 159.8,
+      "views": 159
+     },
+     {
+      "support": 0.993,
+      "gain_bits": 316.0,
+      "views": 142
+     }
+    ],
+    "control_support": 0.0023,
+    "control_pairs": 439,
+    "status": "admitted",
+    "reasons": [],
+    "provenance": {
+     "acquired_from": "observation",
+     "host_extracted": false,
+     "relation_type_origin": "acquired-new-type"
+    }
+   }
+  ]
+ },
+ {
+  "name": "STUN fingerprint (RFC 5389: last 4 bytes = CRC-32 of the message before the attribute XOR 0x5354554E)",
+  "exact_window": null,
+  "found_status": [
+   [
+    "rejected",
+    [
+     "single-lineage"
+    ]
+   ]
+  ],
+  "dataset": "STUN/TURN:c2s1",
+  "views_all": 301,
+  "views_used": 100,
+  "lineages": 1,
+  "conditioned": true,
+  "recovered": false,
+  "admitted_other": [],
+  "found": []
+ },
+ {
+  "name": "DTLS record length (RFC 6347: offset 11, 2 bytes = length - 13)",
+  "exact_window": false,
+  "found_status": [
+   [
+    "admitted",
+    []
+   ]
+  ],
+  "dataset": "DTLS:c2s1",
+  "views_all": 111,
+  "views_used": 111,
+  "lineages": 2,
+  "conditioned": false,
+  "recovered": true,
+  "admitted_other": [
+   [
+    {
+     "type": "length",
+     "target": {
+      "offset": 21,
+      "width": 4,
+      "endian": "be"
+     },
+     "multiplier": 1
+    },
+    -25
+   ],
+   [
+    {
+     "type": "affine",
+     "target": {
+      "offset": 14,
+      "width": 4,
+      "endian": "be"
+     },
+     "source": {
+      "offset": 22
+     }
+    },
+    4294967042
+   ],
+   [
+    {
+     "type": "affine",
+     "target": {
+      "offset": 18,
+      "width": 2,
+      "endian": "be"
+     },
+     "source": {
+      "offset": 13
+     }
+    },
+    65280
+   ],
+   [
+    {
+     "type": "affine",
+     "target": {
+      "offset": 13,
+      "width": 1,
+      "endian": "be"
+     },
+     "source": {
+      "offset": 18
+     }
+    },
+    1
+   ]
+  ],
+  "found": [
+   {
+    "spec": {
+     "type": "length",
+     "target": {
+      "offset": 9,
+      "width": 4,
+      "endian": "be"
+     },
+     "multiplier": 1
+    },
+    "constant": -13,
+    "support": 0.964,
+    "views": 111,
+    "gain_bits": 193.6,
+    "heldout": [
+     {
+      "support": 0.92,
+      "gain_bits": 97.7,
+      "views": 50
+     },
+     {
+      "support": 1.0,
+      "gain_bits": 32.0,
+      "views": 61
+     }
+    ],
+    "control_support": 0.0,
+    "control_pairs": 336,
+    "status": "admitted",
+    "reasons": [],
+    "provenance": {
+     "acquired_from": "observation",
+     "host_extracted": false,
+     "relation_type_origin": "acquired-new-type"
+    }
+   }
+  ]
+ },
+ {
+  "name": "STUN fingerprint, server side (same relation in the responses)",
+  "exact_window": null,
+  "found_status": [
+   [
+    "rejected",
+    [
+     "single-lineage"
+    ]
+   ]
+  ],
+  "dataset": "STUN/TURN:s2c1",
+  "views_all": 301,
+  "views_used": 100,
+  "lineages": 1,
+  "conditioned": true,
+  "recovered": false,
+  "admitted_other": [],
+  "found": []
+ },
+ {
+  "name": "M3 L4 length byte (offset 0 = length - 1)",
+  "exact_window": null,
+  "found_status": [
+   [
+    "admitted",
+    []
+   ]
+  ],
+  "dataset": "m3-L4",
+  "views_all": 480,
+  "views_used": 480,
+  "lineages": 8,
+  "conditioned": false,
+  "recovered": true,
+  "admitted_other": [],
+  "found": [
+   {
+    "spec": {
+     "type": "length",
+     "target": {
+      "offset": 0,
+      "width": 1,
+      "endian": "be"
+     },
+     "multiplier": 1
+    },
+    "constant": -1,
+    "support": 1.0,
+    "views": 480,
+    "gain_bits": 2749.8,
+    "heldout": [
+     {
+      "support": 1.0,
+      "gain_bits": 1850.7,
+      "views": 300
+     },
+     {
+      "support": 1.0,
+      "gain_bits": 1189.3,
+      "views": 180
+     }
+    ],
+    "control_support": 0.0,
+    "control_pairs": 469,
+    "status": "admitted",
+    "reasons": [],
+    "provenance": {
+     "acquired_from": "observation",
+     "host_extracted": false,
+     "relation_type_origin": "acquired-new-type"
+    }
+   }
+  ]
+ }
+]
