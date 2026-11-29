@@ -1,0 +1,81 @@
+{
+ "budget": {
+  "active_queries": 0,
+  "cpu_seconds": 28800,
+  "executor_timeout_seconds": 10,
+  "max_checks": null,
+  "max_queries": 0,
+  "memory_bytes": 17179869184,
+  "reference_queries": 0,
+  "tokens": 0,
+  "usd": 0,
+  "wall_seconds": 7200
+ },
+ "budget_source": "the values the A0 and A2 dev runs used: decisive_template/decisive_config.template.json (wall 7200, cpu 28800, memory 16 GiB, tokens 0, usd 0, reference_queries 0), M1 only so active_queries and max_queries 0 (no broker), executor_timeout_seconds 10 (the m1_pipeline extract.py default that every dev run used). Nothing tuned.",
+ "decisive": false,
+ "hand_back": "raw arm reports and logs per tree, arm and seed, MANIFEST.sha256, exact commands; no scores",
+ "isolation": {
+  "check": "e1_runner.py probe-jail output sha256 recorded before the first arm run",
+  "jail_uid": 65534,
+  "launch": "unshare -m -p -f --mount-proc, tmpfs over /mnt",
+  "one_tree_per_run": true
+ },
+ "llm": "off",
+ "m2": "not run",
+ "purpose": "E1 non-decisive M1-only arm runs on the received G-KO v3 trees",
+ "reference_arms": {
+  "R-all": [
+   "labels",
+   "spec",
+   "second_implementation",
+   "tests_docs"
+  ],
+  "R-all_status": "waits for the frozen reference files (integration engineer); R-none runs first",
+  "R-none": [
+   "tests_docs"
+  ]
+ },
+ "runs": "4 configs (A0/A2 x R-none/R-all) x 10 trees x 3 seeds = 120",
+ "schema": "e1-run-config/1",
+ "seeds": {
+  "commit_format": "sha256('e1-seed|<index>|<seed>|<salt>'), seed and salt revealed to the PI at launch",
+  "commitments_sha256": [
+   "20f75a7aaa3639f30a7798ef1f4fc0f52ec8c53f6663c013f1fbe0b89d7e5a74",
+   "16d580cce378e878f3f4a31537725e21ac4778bb72d71fd29025a387656c20f2",
+   "6fc5fc7657a69da21547c0e0fec6aeaf7638fe45dcd921699b037b6ca2dc5604"
+  ],
+  "count": 3,
+  "private_file": "held by the Engineer until launch",
+  "same_seeds_for_every_arm_and_tree": true
+ },
+ "status": "DRAFT for the contract falsifier's read; the PI freezes it by hash before any run",
+ "systems": {
+  "A0": {
+   "entry": "m1_pipeline/m1.py",
+   "m1_pipeline_sha256": "4d17b18bdc530ab831d34cb318c301962c8fe8c2f5b75a62b12059681ff4585d",
+   "pinned_full_tree_hash_prefix": "059b6f9a"
+  },
+  "A2": {
+   "entry": "a2_m1/a2.py",
+   "m1_pipeline_sha256": "703c685b426303e82d9cfde849c276cfe00d760ebdcb8789f8cd40832e06a8c1",
+   "pinned_full_tree_hash_prefix": "b5554a1e"
+  }
+ },
+ "tree_manifest_sha256": "5b81c27e9b0c1329bbe221970b6d8e7ffa2799805822135de0a40a3062f9558d",
+ "trees": [
+  "tree_01",
+  "tree_02",
+  "tree_03",
+  "tree_04",
+  "tree_05",
+  "tree_06",
+  "tree_09",
+  "tree_10",
+  "tree_11",
+  "tree_12"
+ ],
+ "withdrawn_trees": [
+  "tree_07",
+  "tree_08"
+ ]
+}
