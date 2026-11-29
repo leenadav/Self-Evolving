@@ -115,7 +115,7 @@ def v4(n, beta, tn):
                 if rel in ("tests/test_engine.py", "inputs/ordinary.jsonl") and any(h in text for h in gap_hex):
                     bad.append((idx, rel, "gap input"))
                 if rel == "docs/constants.md":
-                    bad.append((idx, rel, "constants.md present without --with-spec" if not spec else "constants.md is a spec-arm file"))
+                    bad.append((idx, rel, "constants.md present in a bundle built without --with-spec"))
                 if SITE_ID.search(text) and rel not in ("SPEC.md",):
                     bad.append((idx, rel, "site id"))
                 gap_kind = t.mE["kinds"][t.site["kind_i"]]["label"]
