@@ -1,6 +1,6 @@
 # ACQ-1 prereg: active acquisition against passive labels, at an equal oracle budget
 
-**FROZEN rev 2** (29 Nov 2026, integration engineer). It is frozen by `PREREG_ACQ1.sha256`, written before any
+**FROZEN rev 3** (29 Nov 2026, integration engineer; rev 3 applies the contract falsifier's S1 to S3 to the scorer). It is frozen by `PREREG_ACQ1.sha256`, written before any
 seed-11 bundle exists. Later changes are new revisions with a new hash. Not decisive; R&D under `research/rnd/`.
 LLM off, zero spend, no sealed data. It follows M09 section 4 (math lane, #218). Where this file is silent, M09
 governs.
@@ -51,9 +51,17 @@ logged. The cell-level unit is not registered, because on the tuning set its H i
 - Also: P(correct site within k) for each k, and H per task, which is the planner's own candidate count.
 
 **Scoring.**
-- `score.py` is a pure function of `key.json`, the visible bundle and the reports. Its sha256 is in the sidecar.
-- The contract falsifier audits it first. The protocol falsifier then runs it and releases only per-task calls,
-  censoring, purity and the scorer's sha256 (PI custody ruling (a)).
+- `score.py` is a pure function of `key.json`, the visible bundle, the arm reports and the harness records. Its sha256
+  is in the sidecar.
+- Calls come from the harness, never from the arm (S1). `oracle_server.py` logs every call with its answer. The
+  scorer replays that log, takes the first call where the oracle differs from T, and takes the site as T's decisive
+  comparison on that input. The report's `found.call` and `found.line` must equal the replay, and `found.call` may
+  not exceed the logged calls. P's k is read from the interface `passive_a0.py` built, which must hold the first k
+  labels.
+- Any missing, malformed or inconsistent arm-side record makes the task invalid. It is reported, never skipped (S3).
+- The contract falsifier audits the scorer first. The protocol falsifier then runs it and releases only per-task calls,
+  censoring, validity and the scorer's sha256 (PI custody ruling (a), S2). Purity, n_gap and site_found stay with the
+  key holder.
 - A site is correct when it lies within 3 lines of the key site. The key site is T's decisive comparison on the key's
   gap inputs.
 
@@ -70,6 +78,8 @@ logged. The cell-level unit is not registered, because on the tuning set its H i
 - the paired difference in P(correct site within 8), A-pool − P, has a one-sided exact McNemar p < 0.05 in A-pool's
   favour, over the 30 tasks;
 - A-pool wins at least as many tasks as A-rand in calls to site.
+
+An arm whose record is invalid on a task counts as a miss at every k on that task, so a broken record can only hurt its own arm. Invalid tasks are listed beside the verdict.
 
 **Falsified** when A-pool ≤ P at k = 8, with McNemar one-sided p < 0.05 in P's favour.
 

@@ -5,8 +5,8 @@
 It answers one JSON line {"hex": "..."} per TCP connection on 127.0.0.1 with {"label": L, "n": N}. L is the correct
 label from the public generator's reference engine for that development task, the same function that writes a bundle's
 labels.json. The arm sees only the socket, never the generator, the key or any *.hidden file. Every call counts as cost
-(MF12). The server refuses calls beyond --cap ({"error": "cap"}) and appends every call to --log, which is the
-cost record."""
+(MF12). The server refuses calls beyond --cap ({"error": "cap"}) and appends every call, with its answer, to --log.
+That log is the cost record, and the scorer recomputes calls to site from it."""
 import argparse
 import json
 import os
@@ -67,7 +67,7 @@ def main(argv=None):
             n += 1
             x = bytes.fromhex(req["hex"])
             label = task.fE(x)
-            log.write(json.dumps({"n": n, "hex": req["hex"]}) + "\n")
+            log.write(json.dumps({"n": n, "hex": req["hex"], "label": label}) + "\n")
             log.flush()
             c.sendall((json.dumps({"label": label, "n": n}) + "\n").encode())
     log.close()
