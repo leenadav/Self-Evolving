@@ -62,7 +62,7 @@ The interface manifest gives each reference as its path string; this is what the
 - **Run:** the merged M1 pipeline (#137) inside the jail, under strace.
 - **Result:** exit 0 and a `report.json` with schema `m1-report/1`, in 4 s wall. Provenance found 0 researcher-authored reads (482 interface, 7 arm_program, 95 platform, 190 system_generated). The only invalid reason was the intended restart of the same run id.
 - **What it checks:** plumbing only. I did not look at or share the report's gaps.
-- **Program directory:** the M1 builder's freeze hash covers the whole `m1_pipeline` directory, tests included, so the program directory given to the harness must be that directory unchanged.
+- **Program directory:** the M1 freeze hash (`pipeline_sha256`) covers the top-level `.py` files and `LOCK.txt` only. A decisive arm gives `program_include: ["*.py", "LOCK.txt"]`, so `tests/` stays out of the jail (see "What of the arm program enters the jail" below).
 
 **Validity.** `summary.json` has `valid`: the steering chain is intact with no intervention, the trace exists, and no researcher-authored file was read. Its `invalid_reasons` give the cause. Cost comes from the harness logs only: CPU from the child's rusage (strace overhead included, the same for every arm), wall time, the LLM meter and the broker counts.
 
@@ -208,3 +208,11 @@ That folder is mounted noexec, so `run` executes a local copy of `--engine`. Tod
 
   The manifest carries `rebuild` without the hash. The run summary records `received_artifact_sha256`.
 - **Measured on D0 at 352b00c.** The recorded command reproduces the received binary bit for bit (d832e16c…). A cold build takes 10.7 s and a warm one 0.5 s.
+
+## What of the arm program enters the jail
+
+An arm's `program_dir` is copied into the workspace before the run. A decisive run must also give `program_include`. This is a list of patterns on paths relative to `program_dir`, matched with fnmatch, except that `*` never crosses a `/`. Only matching regular files are copied, and `program_sha256` is the tree hash of exactly that copy.
+
+For the M1 and M2 pipelines the list is `["*.py", "LOCK.txt"]`, the same files their `pipeline_sha256` covers. So `tests/` and its fixtures, which name protocols, never enter the jail. The repository itself is not mounted either. The jail holds only the system directories (`system_ro`), the interface roots, operator `visible_roots` and the workspace. Without `program_include`, a development run copies the whole tree.
+
+The self-test gives the fake arm a `tests/` holding a fixture and a `.py` file. It asserts two things: the arm sees only `arm.py` in its program directory, and reading the fixture at its host path fails.

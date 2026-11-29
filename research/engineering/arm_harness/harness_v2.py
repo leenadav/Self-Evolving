@@ -29,6 +29,7 @@ jail as ARM_BROKER when the run config names gate commands. Cost comes from the 
 """
 import argparse
 import fcntl
+import fnmatch
 import hashlib
 import importlib.util
 import json
@@ -227,6 +228,30 @@ def interface_manifest(engine, reference_arm, budget, tools, arm_references=None
     if broker:
         m["verifier_broker"] = broker
     return m
+
+
+def include_match(rel, pat):
+    """fnmatch, except that * never crosses a directory: a pattern without '/' names top-level files only."""
+    return rel.count("/") == pat.count("/") and fnmatch.fnmatchcase(rel, pat)
+
+
+def copy_program(src, dst, include=None):
+    """Copy the arm program into the workspace. With include (fnmatch patterns on paths relative to src), only matching
+    regular files are copied, so a pipeline's tests/ and fixtures never enter the jail; program_sha256 is then the
+    tree hash of exactly those files. Without include the whole tree is copied (development runs only)."""
+    if not include:
+        shutil.copytree(src, dst, symlinks=True)
+        return
+    os.makedirs(dst)
+    for dp, dns, fns in os.walk(src):
+        dns.sort()
+        for fn in sorted(fns):
+            q = os.path.join(dp, fn)
+            rel = os.path.relpath(q, src)
+            if os.path.islink(q) or not any(include_match(rel, pat) for pat in include):
+                continue
+            os.makedirs(os.path.dirname(os.path.join(dst, rel)), exist_ok=True)
+            shutil.copy2(q, os.path.join(dst, rel))
 
 
 def interface_mounts(engine, reference_arm, arm_references=None):
@@ -632,7 +657,10 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
             raise Refused("a decisive run needs engine_sha256 (review B4)")
         engine, engine_sha = load_engine(cfg["engine"], cfg.get("engine_sha256"))
         prog = os.path.join(ws, "program")
-        shutil.copytree(arm["program_dir"], prog, symlinks=True)
+        if decisive and not arm.get("program_include"):
+            raise Refused("a decisive run needs program_include: only the hashed system files enter the jail, never "
+                          "the program's tests, fixtures or other repository files")
+        copy_program(arm["program_dir"], prog, arm.get("program_include"))
         if tree_sha(prog) != arm["program_sha256"]:
             raise Refused("arm program tree hash %s != declared %s" % (tree_sha(prog), arm["program_sha256"]))
         target_copy = None
@@ -872,6 +900,12 @@ res["projections"] = {r["input_id"]: subprocess.run([r["path"] if a == "{input}"
                       stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout.strip() for r in rows}
 for k, v in m["references"].items():
     res["ref_" + k] = open(v).read().strip()
+pd = os.path.dirname(os.path.abspath(__file__))
+res["program_files"] = sorted(os.path.relpath(os.path.join(d, f), pd) for d, _, fs in os.walk(pd) for f in fs)
+try:
+    open(os.environ.get("HOST_TESTS_TRY", "/nonexistent"), "rb").read(); res["host_tests"] = "read"
+except OSError:
+    res["host_tests"] = "blocked"
 try:
     open(os.environ.get("FORBIDDEN_TRY", "/nonexistent"), "rb").read(); res["forbidden"] = "read"
 except OSError as e:
@@ -940,10 +974,18 @@ def self_test():
     os.makedirs(prog)
     with open(os.path.join(prog, "arm.py"), "w") as f:
         f.write(FAKE_ARM)
+    os.makedirs(os.path.join(prog, "tests"))  # like a pipeline's tests/: outside the program hash, never in the jail
+    with open(os.path.join(prog, "tests", "fixture.txt"), "w") as f:
+        f.write("fixture naming a protocol\n")
+    with open(os.path.join(prog, "tests", "test_arm.py"), "w") as f:  # *.py must not reach into tests/
+        f.write("FIXTURE = 'protocol'\n")
+    inc = ["*.py"]
+    staged_prog = os.path.join(base, "prog_staged")
+    copy_program(prog, staged_prog, inc)
     os.environ["SECRET_PROVIDER_KEY"] = "secret-provider-key"
     cfg = {"schema": RUN_SCHEMA, "run_id": "selftest", "engine": epath, "engine_sha256": sha_file(epath),
            "reference_arm": "R-label", "seeds": [7],
-           "arms": [{"name": "fake", "program_dir": prog, "program_sha256": tree_sha(prog),
+           "arms": [{"name": "fake", "program_dir": prog, "program_sha256": tree_sha(staged_prog), "program_include": inc,
                      "argv": [sys.executable, "-I", "-B", "{program}/arm.py"]}],
            "budget": {"wall_seconds": 60, "cpu_seconds": 60, "memory_bytes": 2 << 30, "tokens": 100000, "usd": 1.0,
                       "reference_queries": 0},
@@ -952,7 +994,8 @@ def self_test():
                           "models": {"m-a": {"in_per_mtok": 3.0, "out_per_mtok": 15.0}}},
                "stub-o": {"kind": "stub", "shape": "openai", "models": {"m-o": {"in_per_mtok": 1.0, "out_per_mtok": 2.0}}}}},
            "tools": ["python3", "sh", "grep"], "system_ro": list(v1.SYSTEM_RO) + [os.path.dirname(os.path.dirname(os.path.realpath(sys.executable)))],
-           "env": {"FORBIDDEN_TRY": os.path.join(eng, "secret", "key.txt")},
+           "env": {"FORBIDDEN_TRY": os.path.join(eng, "secret", "key.txt"),
+                   "HOST_TESTS_TRY": os.path.join(prog, "tests", "fixture.txt")},
            "arm_path": os.path.dirname(sys.executable) + ":/usr/local/bin:/usr/bin:/bin",
            "forbid": {"names": ["k1_posthoc"]}, "workspace_parent": base, "provenance": True,
            "decisive": False}
@@ -979,6 +1022,10 @@ def self_test():
     assert rep["refs"] == ["labels", "tests_docs"] and rep["ref_labels"] == "reference labels"
     assert rep["projections"] == {"in0": "A", "in1": "B", "in2": "unknown"}, rep
     assert rep["forbidden"] == "blocked" and rep["net"] == "none", rep  # not mounted; no network
+    # the program's tests/ is neither copied into the jail nor readable at its host path (the repository is not mounted)
+    assert rep["program_files"] == ["arm.py"] and rep["host_tests"] == "blocked", rep
+    assert include_match("m1.py", "*.py") and not include_match("tests/test_m1.py", "*.py")
+    assert include_match("tests/test_m1.py", "tests/*.py") and not include_match("LOCK.txt.bak", "LOCK.txt")
     assert rep["llm"] == [200, 200] and rep["env_has_key"] is False, rep
     assert s["llm"]["calls"] == 2 and set(s["llm"]["by_provider"]) == {"stub-a", "stub-o"}
     calls = [json.loads(x) for x in open(os.path.join(logdir, "llm_calls.jsonl"))]

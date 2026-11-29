@@ -5,6 +5,9 @@
 2. A compiled toy (Go, rebuilt through the interface's rev-6 "rebuild" entry, with a run-private build cache) whose
    case list lost one value: the case_add candidate must rank first; go.mod and build-tag lines are never edited.
 3. Without labels (R-none) no clone_arm is written; the space still forms from code and traffic.
+4. A length bound set one too tight (the gap inputs carry no field value, only a longer body): the bound candidate
+   built from length knowledge ranks first, moving the bound by the least amount; a gap with no candidate is
+   reported with its reason instead of vanishing.
 """
 import json
 import os
@@ -186,6 +189,47 @@ class T(unittest.TestCase):
         log = [json.loads(x) for x in open(tmp + "/m2/spaces/g01/search_log.jsonl")]
         self.assertFalse(any(c["template"] == "clone_arm" for c in log))
         self.assertTrue(any(c["value"] == 0x12 and c["gain"] == 10 and c["harm"] == 0 for c in log), log[:3])
+
+    def test_length_bound(self):
+        tmp = tempfile.mkdtemp()
+        os.makedirs(tmp + "/src")
+        open(tmp + "/src/toy.py", "w").write(LEN_TOY)
+        os.makedirs(tmp + "/in")
+        rows = []
+        for k in range(60):
+            body = bytes((k * 11 + j) % 251 for j in range(k % 21 + 2))
+            d = bytes([len(body) + 2, 0x20 + k % 3]) + body
+            if k < 12:
+                d = bytes([22 + 2, 0x20 + k % 3]) + bytes(range(22))  # body of 22: one past the bound of 21
+            iid = "x%02d" % k
+            open("%s/in/%s.bin" % (tmp, iid), "wb").write(d)
+            rows.append({"input_id": iid, "path": "in/%s.bin" % iid})
+        open(tmp + "/inputs.jsonl", "w").write("\n".join(json.dumps(r) for r in rows))
+        iface = {"target_source": "src", "executor": [sys.executable, tmp + "/src/toy.py", "{input}"], "projection": "w",
+                 "inputs": "inputs.jsonl", "references": {}, "budget": {}}
+        json.dump(iface, open(tmp + "/interface.json", "w"))
+        report = {"schema": "m1-report/1", "gaps": [
+            {"gap_id": "g01", "rank": 1, "input_cluster": {"input_ids": ["x%02d" % k for k in range(12)]},
+             "sites": [{"file": "toy.py", "start_line": 5, "end_line": 6, "role": "rejecting_predicate", "confidence": 0.5}]},
+            {"gap_id": "g02", "rank": 2, "input_cluster": {"input_ids": ["x30"]},
+             "sites": [{"file": "missing.py", "start_line": 1, "end_line": 1, "role": "dispatch", "confidence": 0.1}]}]}
+        json.dump(report, open(tmp + "/report.json", "w"))
+        m2run(tmp + "/interface.json", tmp + "/report.json", tmp + "/m2", "R-none")
+        log = [json.loads(x) for x in open(tmp + "/m2/spaces/g01/search_log.jsonl")]
+        self.assertEqual((log[0]["template"], log[0]["value"], log[0]["gain"], log[0]["harm"]), ("bound", 22, 12, 0), log[:3])
+        skipped = json.load(open(tmp + "/m2/gaps_without_space.json"))
+        self.assertEqual([(g["gap_id"], g["reason"]) for g in skipped], [("g02", "no_editable_site")])
+
+
+LEN_TOY = '''import sys
+d = open(sys.argv[1], "rb").read()
+body = d[2:]
+t = d[1] if len(d) > 1 else 0
+if len(body) <= 21 and t in (0x20, 0x21, 0x22):
+    print("ok")
+else:
+    print("none")
+'''
 
 
 if __name__ == "__main__":
