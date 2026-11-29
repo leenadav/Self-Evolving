@@ -101,7 +101,8 @@ def run(n, conditions, out, size_max=None, use_key=True):
         r_geo = math.exp(-mean_d)                                  # the gate's ratio: exp of the mean ln(cost_K / cost_0)
         r_ari = sum(cIs) / float(sum(c0s))                         # mean cost K / mean cost 0; must also be <= 0.5
         res[cond] = {"tasks": len(rows), "failed_builds": fails, "E_log2_G0": round(l0, 3), "E_log2_GI": round(lI, 3),
-                     "r_I_geometric_(gate)": round(r_geo, 3), "r_I_arithmetic_(also_<=_0.5)": round(r_ari, 3), "r_I_bits_ratio_(not_the_gate)": round(lI / l0, 3) if l0 > 0 else None,
+                     "r_I_geometric": round(r_geo, 3), "r_I_arithmetic": round(r_ari, 3),
+                     "G-r": ({"applies": True, "pass": bool(r_geo <= 0.5 and r_ari <= 0.5)} if cond == "E1" else {"applies": False, "note": "measured only; bounds the gain available in this condition, not a pass/fail"}), "r_I_bits_ratio_(not_the_gate)": round(lI / l0, 3) if l0 > 0 else None,
                      "secondary_E_log2_submits_0": round(s0, 3), "secondary_E_log2_submits_I": round(sI, 3),
                      "paired_mean_ln_ratio_0_over_I": round(mean_d, 3), "median_cost_0": sorted(c0s)[len(c0s) // 2], "median_cost_I": sorted(cIs)[len(cIs) // 2], "sigma_d": round(sd, 3), "N_min": Ns[0], "N_median": Ns[len(Ns) // 2], "N_max": Ns[-1],
                      "sites_mean": round(sum(r["sites"] for r in rows) / len(rows), 1), "gen_seconds_mean": round(sum(r["gen_s"] for r in rows) / len(rows), 3), "rows": rows}

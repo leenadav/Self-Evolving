@@ -23,13 +23,13 @@ def manifest(pilot, n_source=40):
         out["conditions"][cond] = {
             "purpose": purpose, "alpha": alpha, "sigma_d": sd, "N_eval": n_eval, "n_test": n_test,
             "minimal_detectable_ln_ratio": round(mde_ln, 4), "minimal_detectable_cost_ratio": round(math.exp(-mde_ln) if purpose == "gain" else math.exp(mde_ln), 4),
-            "E_log2_G0": r["E_log2_G0"], "r_I_geometric": r.get("r_I_geometric_(gate)"), "r_I_arithmetic": r.get("r_I_arithmetic_(also_<=_0.5)"), "r_I_bits_not_gate": r.get("r_I_bits_ratio_(not_the_gate)"), "N_min": r["N_min"], "N_median": r["N_median"], "N_max": r["N_max"], "gen_seconds_mean": r["gen_seconds_mean"]}
+            "E_log2_G0": r["E_log2_G0"], "r_I_geometric": r.get("r_I_geometric"), "r_I_arithmetic": r.get("r_I_arithmetic"), "r_I_bits_not_gate": r.get("r_I_bits_ratio_(not_the_gate)"), "G-r": r.get("G-r"), "N_min": r["N_min"], "N_median": r["N_median"], "N_max": r["N_max"], "gen_seconds_mean": r["gen_seconds_mean"]}
     return out
 
 
 def self_test():
-    pilot = {"tasks_per_condition": 3, "conditions": {"E1": {"sigma_d": 1.0, "E_log2_G0": 8.0, "r_I_geometric_(gate)": 0.5, "N_min": 1000, "N_median": 1500, "N_max": 2000, "gen_seconds_mean": 0.5},
-                                                      "E4": {"sigma_d": 1.0, "E_log2_G0": 8.0, "r_I_geometric_(gate)": 1.1, "N_min": 1000, "N_median": 1500, "N_max": 2000, "gen_seconds_mean": 0.5}}}
+    pilot = {"tasks_per_condition": 3, "conditions": {"E1": {"sigma_d": 1.0, "E_log2_G0": 8.0, "r_I_geometric": 0.5, "N_min": 1000, "N_median": 1500, "N_max": 2000, "gen_seconds_mean": 0.5},
+                                                      "E4": {"sigma_d": 1.0, "E_log2_G0": 8.0, "r_I_geometric": 1.1, "N_min": 1000, "N_median": 1500, "N_max": 2000, "gen_seconds_mean": 0.5}}}
     m = manifest(pilot)
     assert m["conditions"]["E1"]["N_eval"] == 150 and m["conditions"]["E4"]["N_eval"] == 650
     # sd 1, N 150, alpha .05, power .9: (1.645 + 1.2816) / sqrt(150) = 0.2389 -> ratio 0.7875
