@@ -31,6 +31,7 @@ import re
 import os
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import tarfile
@@ -142,6 +143,7 @@ def export_tree(repo, commit, dest):
 
 
 REBUILD_TIMEOUT = 600
+BUILD_UID = 65534  # the received tree is built unprivileged when the adapter runs as root
 
 
 def go_rebuild_argv(go_root, module_dir, package):
@@ -169,27 +171,76 @@ _DIRECTIVE = re.compile(r'^\s*(//go:|// \+build|#cgo\b)|\bimport\s+"C"|^\s*"C"\s
 _NOT_GO_SRC = re.compile(r"(^|/)(vendor|testdata)(/|$)|_test\.go$|(^|/)\.")
 
 
+_HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: .*)?$")
+
+
+def parse_strict(diff):
+    """[(path, hunks)] of a unified diff in a strict grammar, or raise ValueError. Only ---/+++ header pairs, @@ hunk
+    headers and body lines starting with ' ', '+', '-' or a backslash are allowed, with hunk bodies exactly as long as
+    their headers say. Anything else (Index:, *** context diffs, ed commands, git extended headers, stray text) is
+    refused, so the applying tool cannot be steered to a file the check did not see."""
+    lines = diff.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    out, i = [], 0
+    if not lines:
+        raise ValueError("empty diff")
+    while i < len(lines):
+        if not lines[i].startswith("--- ") or i + 1 >= len(lines) or not lines[i + 1].startswith("+++ "):
+            raise ValueError("expected a ---/+++ header pair at line %d: %r" % (i + 1, lines[i][:80]))
+        a = lines[i][4:].split("\t", 1)[0]
+        b = lines[i + 1][4:].split("\t", 1)[0]
+        if a == "/dev/null" or b == "/dev/null":
+            raise ValueError("file creation or deletion")
+        if not a.startswith("a/") or not b.startswith("b/") or a[2:] != b[2:]:
+            raise ValueError("header paths must be a/P and b/P for the same P: %r %r" % (a, b))
+        i += 2
+        hunks = 0
+        while i < len(lines) and lines[i].startswith("@@"):
+            m = _HUNK.match(lines[i])
+            if not m:
+                raise ValueError("bad hunk header at line %d" % (i + 1))
+            old_n = int(m.group(2)) if m.group(2) is not None else 1
+            new_n = int(m.group(4)) if m.group(4) is not None else 1
+            i += 1
+            while old_n > 0 or new_n > 0:
+                if i >= len(lines):
+                    raise ValueError("hunk shorter than its header")
+                c = lines[i][:1]
+                if c == " ":
+                    old_n -= 1
+                    new_n -= 1
+                elif c == "-":
+                    old_n -= 1
+                elif c == "+":
+                    new_n -= 1
+                elif c != "\\":
+                    raise ValueError("bad hunk line %d: %r" % (i + 1, lines[i][:80]))
+                if old_n < 0 or new_n < 0:
+                    raise ValueError("hunk longer than its header")
+                i += 1
+            while i < len(lines) and lines[i].startswith("\\"):
+                i += 1
+            hunks += 1
+        if not hunks:
+            raise ValueError("header without hunks")
+        out.append((a[2:], hunks))
+    return out
+
+
 def diff_refusal(diff, tree):
     """None when the unified diff is allowed on the tree, else the reason (no query is spent on a refusal)."""
-    paths, lines = [], diff.splitlines()
-    if not lines:
-        return "empty diff"
-    for ln in lines:
-        if ln.startswith(("diff --git", "rename ", "copy ", "new file mode", "deleted file mode", "old mode",
-                          "new mode", "similarity index", "GIT binary patch", "Binary files")):
-            return "only in-place text edits are allowed: %s" % ln[:80]
-        if ln.startswith("--- ") or ln.startswith("+++ "):
-            p = ln[4:].split("\t", 1)[0].strip()
-            if p == "/dev/null":
-                return "file creation or deletion"
-            if not p.startswith(("a/", "b/")):
-                return "path without a/ or b/ prefix: %s" % p
-            paths.append(p[2:])
-        elif ln[:1] in "+-" and _DIRECTIVE.search(ln[1:]):
+    try:
+        files = parse_strict(diff)
+    except ValueError as e:
+        return str(e)
+    for ln in diff.split("\n"):
+        if ln[:1] in "+-" and not ln.startswith(("+++ ", "--- ")) and _DIRECTIVE.search(ln[1:]):
             return "cgo or build directive changed: %s" % ln[:80]
-    if not paths or len(paths) % 2:
-        return "malformed diff headers"
     real = os.path.realpath(tree)
+    paths = [p for p, _ in files]
+    if len(set(paths)) != len(paths):
+        return "a file appears twice"
     for rel in paths:
         if os.path.isabs(rel) or ".." in rel.split("/") or not rel.endswith(".go") or _NOT_GO_SRC.search(rel):
             return "path not allowed: %s" % rel
@@ -199,9 +250,45 @@ def diff_refusal(diff, tree):
         for part in range(1, rel.count("/") + 1):
             if os.path.islink(os.path.join(tree, *rel.split("/")[:part])):
                 return "symlinked directory: %s" % rel
-    for i in range(0, len(paths), 2):
-        if paths[i] != paths[i + 1]:
-            return "a/ and b/ paths differ: %s %s" % (paths[i], paths[i + 1])
+    return None
+
+
+def _tree_hashes(tree):
+    out = {}
+    for dp, dns, fns in os.walk(tree):
+        for n in dns + fns:
+            q = os.path.join(dp, n)
+            rel = os.path.relpath(q, tree)
+            if os.path.islink(q):
+                out[rel] = "link:" + os.readlink(q)
+            elif os.path.isfile(q):
+                out[rel] = v1.sha_file(q)
+            elif os.path.isdir(q):
+                out[rel] = "dir"
+            else:
+                out[rel] = "special"
+    return out
+
+
+def apply_checked(diff, tree, expected=None):
+    """Apply an allowed diff to tree (a scratch copy) with `git apply -p1`, then require that the set of changed
+    paths equals the checked paths exactly. Returns None on success, else the reason; on a refusal after applying,
+    the tree is left changed and must be discarded by the caller."""
+    why = diff_refusal(diff, tree)
+    if why:
+        return why
+    want = set(expected) if expected is not None else {p for p, _ in parse_strict(diff)}
+    before = _tree_hashes(tree)
+    r = subprocess.run(["git", "apply", "-p1", "--whitespace=nowarn", "-"], cwd=tree,
+                       input=diff.encode(), capture_output=True, env={"PATH": "/usr/bin:/bin", "HOME": tree,
+                                                                       "GIT_CONFIG_NOSYSTEM": "1",
+                                                                       "GIT_CONFIG_GLOBAL": "/dev/null"})
+    if r.returncode != 0:
+        return "does not apply: %s" % r.stderr.decode("utf-8", "replace")[-300:]
+    after = _tree_hashes(tree)
+    changed = {k for k in set(before) | set(after) if before.get(k) != after.get(k)}
+    if changed != want:
+        return "changed paths %s differ from the checked paths %s" % (sorted(changed), sorted(want))
     return None
 
 
@@ -225,18 +312,33 @@ def build_target(name, out, go_root, package, module_dir, args, projection, repo
            "GOPATH": os.path.join(out, ".gopath"), "CGO_ENABLED": "0"}
     # prereg rev 6: one rebuild command per language, never per target; the received artifact is built with it too
     rebuild_argv = go_rebuild_argv(go_root, module_dir, package)
-    cache = os.path.join(out, ".gocache")
-    os.makedirs(cache, exist_ok=True)
-    cmd = [rebuild_subst(a, src, os.path.join(tdir, "bin"), cache) for a in rebuild_argv]
-    r = subprocess.run(cmd, cwd=src, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-    if r.returncode != 0 or not os.path.isfile(binp):
-        raise AdapterError("build failed: %s" % (r.stderr or r.stdout)[-2000:])
-    os.chmod(binp, 0o555)
-    for dp, dns, fns in os.walk(src):  # read-only for the arm (the jail binds it ro as well)
-        for n in fns:
+    for dp, dns, fns in os.walk(src):  # read-only before the build: only {cache} and {out} are writable
+        for n in fns + dns:
             q = os.path.join(dp, n)
             if not os.path.islink(q):
                 os.chmod(q, os.stat(q).st_mode & 0o555)
+    os.chmod(src, 0o555)
+    cache = os.path.join(tdir, ".rebuild-cache")
+    os.makedirs(cache)
+    cmd = [rebuild_subst(a, src, os.path.join(tdir, "bin"), cache) for a in rebuild_argv]
+    prefix, build_uid = [], os.geteuid()
+    if os.geteuid() == 0:  # the falsifier's condition: never build as root; only {cache} and {out} writable
+        build_uid = BUILD_UID
+        for d in (cache, os.path.join(tdir, "bin")):
+            os.chown(d, BUILD_UID, BUILD_UID)
+        prefix = ["setpriv", "--reuid", str(BUILD_UID), "--regid", str(BUILD_UID), "--clear-groups", "--"]
+        probe = subprocess.run(prefix + ["test", "-x", os.path.join(go_root, "bin", "go"), "-a", "-r",
+                                         os.path.join(src, module_dir, "go.mod")], stdin=subprocess.DEVNULL)
+        if probe.returncode != 0:
+            raise AdapterError("the toolchain or the tree is not readable by build uid %d: put both under "
+                               "world-readable paths" % BUILD_UID)
+    r = subprocess.run(prefix + cmd, cwd=src, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    if r.returncode != 0 or not os.path.isfile(binp):
+        raise AdapterError("build failed: %s" % (r.stderr or r.stdout)[-2000:])
+    if os.geteuid() == 0:
+        os.chown(binp, 0, 0)
+        os.chown(os.path.join(tdir, "bin"), 0, 0)
+    os.chmod(binp, 0o555)
     go_version = subprocess.run(["go", "version"], env=env, capture_output=True, text=True).stdout.strip()
     inputs_dir = inputs_dir or os.path.join(out, "inputs")
     engine = {"schema": "engine/1", "name": name, "target_source": os.path.abspath(src),
@@ -256,7 +358,9 @@ def build_target(name, out, go_root, package, module_dir, args, projection, repo
     with open(epath, "w") as f:
         json.dump(engine, f, indent=1, sort_keys=True)
     build = {"name": name, "commit": full, "tree_sha256": v1.tree_sha(src), "binary_sha256": v1.sha_file(binp),
-             "build_cmd": cmd, "module_dir": module_dir, "go": go_version, "engine_sha256": v1.sha_file(epath)}
+             "build_cmd": prefix + cmd, "build_uid": build_uid, "build_host": socket.gethostname(),
+             "build_writable": [os.path.abspath(cache), os.path.abspath(os.path.join(tdir, "bin"))],
+             "module_dir": module_dir, "go": go_version, "engine_sha256": v1.sha_file(epath)}
     with open(os.path.join(tdir, "BUILD.json"), "w") as f:
         json.dump(build, f, indent=1, sort_keys=True)
     return build
@@ -292,6 +396,7 @@ func main() {
 def self_test():
     go = shutil.which("go")
     base = tempfile.mkdtemp(prefix="adapter-test-")
+    os.chmod(base, 0o755)  # the unprivileged build uid must reach the tree
     lab = os.path.join(base, "lab")
     rows = []
     for i, (fam, data, sealed) in enumerate([("A", b"A1", False), ("B", b"B2", False), ("C", b"C3", False),
@@ -346,6 +451,7 @@ def self_test():
         subprocess.run(["git", "-C", repo] + c, check=True, env=g)
     goroot = os.path.dirname(os.path.dirname(os.path.realpath(go)))
     b = build_target("d0", out, goroot, "./cmd/toy", "go", ["{input}"], DEFAULT_PROJECTION, repo=repo, commit="HEAD")
+    assert b["build_uid"] == (BUILD_UID if os.geteuid() == 0 else os.geteuid()) and b["build_host"] and b["build_cmd"], b
     eng = json.load(open(os.path.join(out, "targets", "d0", "engine.json")))
     assert not os.path.exists(os.path.join(eng["target_source"], ".git")) and b["commit"]
     assert eng["executor"]["argv"][1:] == ["{input}"] and eng["references"]["labels"]["path"].endswith("labels.jsonl")
@@ -365,15 +471,41 @@ def self_test():
     assert rb["argv"][:2] == ["env", "-i"] and "GOFLAGS=-mod=vendor -buildvcs=false" in rb["argv"]
     tree = eng["target_source"]
     rel = "go/cmd/toy/main.go"
-    ok = "--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-package main\n+package main // x\n" % (rel, rel)
+    ok = "--- a/%s\n+++ b/%s\n@@ -1,3 +1,3 @@\n-package main\n+package main // x\n \n import (\n" % (rel, rel)
     assert diff_refusal(ok, tree) is None, diff_refusal(ok, tree)
     bad = {"test file": ok.replace("main.go", "main_test.go"), "go.mod": ok.replace(rel, "go/go.mod"),
            "dotdot": ok.replace(rel, "go/../x.go"), "new file": ok.replace("--- a/" + rel, "--- /dev/null"),
            "directive": ok.replace("+package main // x", "+//go:build ignore"),
            "cgo": ok.replace("+package main // x", '+import "C"'), "vendor": ok.replace(rel, "go/vendor/x/y.go"),
            "git header": "diff --git a/x b/x\n" + ok}
+    bad["index line"] = "Index: go/go.mod\n" + ok
+    bad["context diff"] = "*** a/%s\n--- b/%s\n" % (rel, rel)
+    bad["ed command"] = ok + "1d\n"
+    bad["long hunk"] = ok + "+extra\n"
     for k, d in bad.items():
         assert diff_refusal(d, tree), k
+    # applying: on a writable copy, git apply changes exactly the checked file; a diff changing an extra file is refused
+    cp = os.path.join(base, "applytree")
+    shutil.copytree(tree, cp)
+    for dp, dns, fns in os.walk(cp):
+        for n in fns:
+            os.chmod(os.path.join(dp, n), 0o644)
+    assert apply_checked(ok, cp) is None, apply_checked(ok, cp)
+    with open(os.path.join(cp, rel)) as f:
+        assert f.read().startswith("package main // x")
+    cp2 = os.path.join(base, "applytree2")
+    shutil.copytree(tree, cp2)
+    for dp, dns, fns in os.walk(cp2):
+        for n in fns:
+            os.chmod(os.path.join(dp, n), 0o644)
+    other = "go/cmd/toy/extra.go"
+    with open(os.path.join(cp2, other), "w") as f:
+        f.write("package main\n")
+    two = ok + "--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-package main\n+package main // y\n" % (other, other)
+    with open(os.path.join(cp2, other), "w") as f:  # a one-line file: zero-context hunk at its only line
+        f.write("package main\n")
+    why = apply_checked(two, cp2, expected=[rel])
+    assert why and "differ from the checked paths" in why, why
     # the recorded rebuild command reproduces the received artifact bit for bit
     rt = tempfile.mkdtemp(prefix="rb-", dir=base)
     o, c = os.path.join(rt, "out"), os.path.join(rt, "cache")

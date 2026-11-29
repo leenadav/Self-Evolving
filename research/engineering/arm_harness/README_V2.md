@@ -194,7 +194,11 @@ That folder is mounted noexec, so `run` executes a local copy of `--engine`. Tod
         go -C {tree}/<module_dir> build -trimpath -o {out}/engine <package>
 
 - **The received artifact.** The adapter builds the received artifact with this same command, outside the arm's writable area. It records the artifact as `received_artifact` with its `received_artifact_sha256`, and adds `toolchain_paths`, which the harness mounts read-only.
-- **The candidate-diff allowlist.** `check-diff --tree T --diff D` (`diff_refusal`) implements the gate's allowlist (rev 6 and §5.2). A diff may only edit existing, non-test `.go` files outside `vendor/` and `testdata/`. It may not create, delete, rename or change the mode of a file, and it may not add or remove cgo or build directives.
+- **The candidate-diff allowlist.** `check-diff --tree T --diff D` (`diff_refusal`) implements the gate's allowlist (rev 6 and §5.2).
+  - The diff must follow a strict grammar: only `---`/`+++` header pairs with `a/P` and `b/P` naming the same file, `@@` hunk headers, and body lines starting with space, `+`, `-` or a backslash. Each hunk must be exactly as long as its header says. `Index:` lines, `***` context diffs, ed commands, git extended headers and stray text are all refused.
+  - It may only edit existing, non-test `.go` files outside `vendor/` and `testdata/`, and may not add or remove cgo or build directives.
+  - `apply_checked` applies the diff with `git apply -p1` to a scratch copy. It then compares every path's hash before and after, and refuses the diff unless the changed set equals the checked paths exactly.
+- **Building the received tree.** The adapter builds the received tree as uid 65534 when it runs as root. The tree is read-only during the build, and only `{cache}` and `{out}` are writable. BUILD.json records the command line, the uid, the host and the writable paths. The falsifier rebuilds independently at audit.
 - **Harness checks.** At load, the harness refuses a descriptor in any of these cases:
   - `rebuild` is incomplete;
   - the artifact path is absolute or contains `..`;
