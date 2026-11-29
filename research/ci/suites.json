@@ -1,11 +1,11 @@
 {
-  "_doc": "Every test suite and --self-test in research/, run by research/ci/run_suites.py. ci.yml runs the 'pr' tier on every pull request and push, in parallel by shard; the nightly schedule also runs the 'nightly' tier. run_suites.py --check-registry fails when a directory holding test_*.py files, a script that parses --self-test, or a *selftest*.py file is neither listed here nor in 'not_run' with a reason. Shards are balanced by local run time (seconds in 'secs'). Paths are relative to the repository root.",
+  "_doc": "Entries with root: true run under sudo on a non-root CI runner (the arm-harness sandbox self-tests: they build their jail as root, as the lab and decisive runs do; as the unprivileged runner user they fail on file permissions and missing tools in the jail). Every test suite and --self-test in research/, run by research/ci/run_suites.py. ci.yml runs the 'pr' tier on every pull request and push, in parallel by shard; the nightly schedule also runs the 'nightly' tier. run_suites.py --check-registry fails when a directory holding test_*.py files, a script that parses --self-test, or a *selftest*.py file is neither listed here nor in 'not_run' with a reason. Shards are balanced by local run time (seconds in 'secs'). Paths are relative to the repository root.",
   "shards": ["slow-a", "slow-b", "mid", "fast"],
   "suites": [
     {"id": "decisive_analysis", "kind": "unittest", "cwd": "research/engineering/decisive_analysis", "start": "tests", "shard": "slow-a", "secs": 102},
     {"id": "relation_learner", "kind": "unittest", "cwd": "research/engineering/relation_learner", "start": "tests", "shard": "slow-a", "secs": 100},
 
-    {"id": "harness_v2", "kind": "selftest", "path": "research/engineering/arm_harness/harness_v2.py", "shard": "slow-b", "secs": 47},
+    {"id": "harness_v2", "kind": "selftest", "path": "research/engineering/arm_harness/harness_v2.py", "root": true, "shard": "slow-b", "secs": 47},
     {"id": "gko_supply_power", "kind": "selftest", "path": "research/theory/foundations/gko_supply_power.py", "shard": "slow-b", "secs": 42},
     {"id": "a2_m1", "kind": "unittest", "cwd": "research/engineering/a2_m1", "start": "tests", "shard": "slow-b", "secs": 31},
     {"id": "a2_m1_selftest", "kind": "selftest", "path": "research/engineering/a2_m1/a2.py", "shard": "slow-b", "secs": 33},
@@ -17,8 +17,8 @@
     {"id": "m3_generator", "kind": "unittest", "cwd": "research/engineering/m3_generator", "start": "tests", "shard": "mid", "secs": 16},
     {"id": "llm_gateway", "kind": "selftest", "path": "research/engineering/arm_harness/llm_gateway.py", "shard": "mid", "secs": 10},
     {"id": "m1_pipeline", "kind": "unittest", "cwd": "research/engineering/m1_pipeline", "start": "tests", "shard": "mid", "secs": 8},
-    {"id": "lab_engine_adapter", "kind": "selftest", "path": "research/engineering/arm_harness/lab_engine_adapter.py", "shard": "mid", "secs": 8},
-    {"id": "arm_harness", "kind": "selftest", "path": "research/engineering/arm_harness/arm_harness.py", "shard": "mid", "secs": 7},
+    {"id": "lab_engine_adapter", "kind": "selftest", "path": "research/engineering/arm_harness/lab_engine_adapter.py", "root": true, "shard": "mid", "secs": 8},
+    {"id": "arm_harness", "kind": "selftest", "path": "research/engineering/arm_harness/arm_harness.py", "root": true, "shard": "mid", "secs": 7},
     {"id": "m2_a1", "kind": "unittest", "cwd": "research/engineering/m2_a1", "start": "tests", "shard": "mid", "secs": 3},
     {"id": "m2_a2", "kind": "unittest", "cwd": "research/engineering/m2_a2", "start": "tests", "shard": "mid", "secs": 2},
 

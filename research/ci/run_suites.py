@@ -55,6 +55,8 @@ def validate(reg, root):
             continue
         if s.get("shard") not in shards:
             problems.append("%s: shard %r is not in shards" % (sid, s.get("shard")))
+        if not isinstance(s.get("root", False), bool):
+            problems.append("%s: root must be true or false" % sid)
         if s.get("tier", "pr") not in TIERS:
             problems.append("%s: tier must be one of %s" % (sid, ", ".join(TIERS)))
         if s["kind"] == "unittest":
@@ -153,6 +155,9 @@ def selected(reg, tier, shard=None, only=None):
 
 def command(s, root):
     py = [sys.executable, "-B"]
+    if s.get("root") and os.geteuid() != 0:
+        # sudo resets PATH and HOME: keep the job's PATH (Go, Python) and the environment.
+        py = ["sudo", "-E", "env", "PATH=" + os.environ.get("PATH", "")] + py
     if s["kind"] == "unittest":
         return py + [str(HERE / "run_tests_strict.py"), "--cwd", str(root / s["cwd"]), "--start", s.get("start", ".")] + \
             sum((["--allow-skip", t] for t in s.get("allow_skip", [])), []), str(root)
@@ -167,7 +172,7 @@ def run(suites, root, summary=None, gh=False, quiet=False):
         argv, cwd = command(s, root)
         if gh:
             print("::group::%s" % s["id"], flush=True)
-        print("$ (cd %s && %s)" % (os.path.relpath(cwd, root), " ".join(argv[1:])), flush=True)
+        print("$ (cd %s && %s)" % (os.path.relpath(cwd, root), " ".join(argv)), flush=True)
         t0 = time.time()
         try:
             rc = subprocess.run(argv, cwd=cwd, timeout=s.get("timeout", TIMEOUT),
@@ -230,6 +235,10 @@ def self_test():
         wf = root / "ci.yml"
         wf.write_text("    matrix:\n        shard: [s, 'b2']\n")
         assert workflow_shards(wf) == ["s", "b2"] and workflow_shards(root / "none.yml") is None
+        # root: true runs through sudo only when not already root.
+        argv, _ = command(dict(reg["suites"][1], root=True), root)
+        assert (argv[0] == "sudo") == (os.geteuid() != 0), argv
+        assert validate(dict(reg, suites=[dict(reg["suites"][1], root="yes")]), root)
         # Tiers: pr runs pr only, nightly runs both.
         assert [s["id"] for s in selected(reg, "pr")] == ["a", "b"]
         assert [s["id"] for s in selected(reg, "nightly")] == ["a", "b", "c"]
