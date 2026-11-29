@@ -11,6 +11,12 @@ admits act on its constants:
 - add-literal: add a value to a membership tuple (`in (...)`);
 - set-field: move the field's byte offset (the first constant argument of the field reader);
 - drop-atom: delete the atom (value-free);
+- relate-field: replace a compared constant (`F == C`) by a byte field of the message (`F == _u8(m, j)`). Its value
+  rule v-symptom ranks the offsets j by how many symptom probes have byte j equal to the field, and the offset picks
+  the rank;
+- mask-both: replace a field-to-field equality (`A == B`) by a masked one (`(A & C) == (B & C)`). Its value rule
+  v-sibling ranks the language's masks from the public demo pool (DEMO_MASKS), then the other masks
+  the engine uses by frequency, and the offset picks the rank;
 - add-atom, on a rule site `r<rule>.new` (key `rule`): append to the rule an atom that other rules use and this one
   lacks (an L2 "missing instance of a relation the engine already uses elsewhere"). Its value rule `v-common` ranks
   the donor atoms by how many other rules hold them, and the offset (0, 1, 2, ...) picks the donor by rank.
@@ -28,6 +34,9 @@ import os
 OFFSETS = (0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6)
 VRULES = ("v-symptom", "v-next", "v-sibling", "v-mode")
 RULE_VRULES = ("v-common",)
+# Masks that T's language uses in masked field-to-field equalities, counted once over the public demo pool's engines
+# (223: 22, 15: 20, 127: 10). Language data from the public seed, not from any sealed pool.
+DEMO_MASKS = (223, 15, 127)
 READERS = ("_u8", "_sl", "_u16le", "_u16be", "_csum16", "_xor8", "_tlvcount")
 
 
@@ -93,8 +102,28 @@ def slots(atom):
     f = field_call(atom)
     if f is not None and len(f.args) > 1 and isinstance(f.args[1], ast.Constant):
         s["set-field"] = (lambda a: field_call(a).args[1].value, lambda a, v: setattr(field_call(a).args[1], "value", v))
+    if (isinstance(atom, ast.Compare) and len(atom.ops) == 1 and isinstance(atom.ops[0], ast.Eq)
+            and isinstance(atom.comparators[0], ast.Constant) and isinstance(atom.comparators[0].value, int)):
+        s["relate-field"] = (lambda a: None, _relate)
+    if (isinstance(atom, ast.Compare) and len(atom.ops) == 1 and isinstance(atom.ops[0], ast.Eq)
+            and isinstance(atom.left, ast.Call) and isinstance(atom.comparators[0], ast.Call)):
+        s["mask-both"] = (lambda a: None, _mask)
     s["drop-atom"] = (lambda a: None, None)
     return s
+
+
+def _u8call(j):
+    return ast.Call(func=ast.Name(id="_u8", ctx=ast.Load()), args=[ast.Name(id="m", ctx=ast.Load()), ast.Constant(j)],
+                    keywords=[])
+
+
+def _relate(a, j):
+    a.comparators[0] = _u8call(j)
+
+
+def _mask(a, c):
+    a.left = ast.BinOp(left=a.left, op=ast.BitAnd(), right=ast.Constant(c))
+    a.comparators[0] = ast.BinOp(left=a.comparators[0], op=ast.BitAnd(), right=ast.Constant(c))
 
 
 def field_call(atom):
@@ -181,6 +210,21 @@ class Task:
         cur = sl[0](a)
         if kind == "drop-atom":
             return {"v-next": 0}
+        if kind == "relate-field":
+            fe = field_expr(a)
+            c = collections.Counter()
+            for m in self.symptom:
+                v = _eval(fe, self.ns, m)
+                for j in range(len(m)):
+                    if m[j] == v and _eval(fe, self.ns, m) is not None:
+                        c[j] += 1
+            return {"v-symptom": [j for j, _ in sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))]} if c else {}
+        if kind == "mask-both":
+            masks = collections.Counter(n.right.value for n in ast.walk(self.tree) if isinstance(n, ast.BinOp)
+                                        and isinstance(n.op, ast.BitAnd) and isinstance(n.right, ast.Constant)
+                                        and isinstance(n.right.value, int) and n.right.value > 1)
+            ranked = [k for k, _ in sorted(masks.items(), key=lambda kv: (-kv[1], kv[0]))]
+            return {"v-sibling": list(DEMO_MASKS) + [k for k in ranked if k not in DEMO_MASKS]}
         if cur is not None:
             out["v-next"] = cur
         if kind == "set-field":
@@ -234,7 +278,10 @@ class Task:
                 iff.test = ast.BoolOp(op=ast.And(), values=[iff.test, new])
             ast.fix_missing_locations(tree)
             return ast.unparse(tree)
-        v = _shift(vals[vrule], off)
+        if isinstance(vals[vrule], list):  # a ranked list: the offset picks the rank
+            v = vals[vrule][off] if 0 <= off < len(vals[vrule]) else None
+        else:
+            v = _shift(vals[vrule], off)
         if v is None:
             return None
         tree, rs = rules(self.src)
@@ -312,7 +359,8 @@ def table_for(keys_atoms):
         if key == "rule":
             adm[key] = [["add-atom", v] for v in RULE_VRULES]
             continue
-        kinds = [k for k in ("set-const", "set-lo", "set-hi", "add-literal", "set-field", "drop-atom") if k in slots(a)]
+        kinds = [k for k in ("set-const", "set-lo", "set-hi", "add-literal", "set-field", "relate-field", "mask-both",
+                             "drop-atom") if k in slots(a)]
         adm[key] = [[k, v] for k in kinds for v in VRULES]
     return adm
 
