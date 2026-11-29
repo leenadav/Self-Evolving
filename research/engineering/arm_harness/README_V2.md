@@ -226,6 +226,7 @@ When the run config has `gate.submit`, the broker's submit verb takes `{"verb": 
 - **The gate process.** It runs under `gate.submit.uid` and `gid` in a new network namespace with no interfaces. The uid must not be the arm's, and the gate refuses to start if the namespace cannot be made.
 - **What the arm sees.** The gate's stdout word is relayed verbatim. Any other output, a crash, a launch failure or a timeout becomes REJECT, never ERROR, because ERROR is reserved for the hidden-free public pre-check. Each such fault is logged as `gate_fault` with `audit: true`, and the summary gives `gate_faults` and `audit`.
 - **Timing.** Every word is released at `release_pad_seconds`, which must exceed `gate.submit.timeout_seconds`, so a timeout answers at the pad and not earlier.
+- **Process group.** The gate starts in its own session (`Popen`, `start_new_session`). After it returns or times out, the broker sends SIGKILL to the gate's whole process group and reaps the gate, so no gate-side child or grandchild outlives a submission. Self-test: a grandchild that outlives its parent is gone after the timeout. A process that calls `setsid` itself leaves the group; the operator's gate is audited for that.
 - **Limits.** The broker keeps `max_queries`. The per-(gap, system) limit of 20 is enforced only by the gate ledger, which answers CLOSED or CAP.
 - **Preflight.** It refuses a config whose GATE_CONFIG, `drop_dir` or listed `private` paths lie under a mounted root, or are readable by the arm's uid.
 - **Check.** The check verb (S1 to S6) is unchanged.

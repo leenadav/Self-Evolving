@@ -310,6 +310,21 @@ def gate_wrapper(uid, gid):
     return ["unshare", "--user", "--net", "--"]
 
 
+def kill_group(p):
+    """SIGKILL the process group a start_new_session child leads (whatever of it is left: after a timeout, or children
+    the gate left behind when it returned), then reap the leader. A member that called setsid itself has left the
+    group and is out of reach of this; the gate runs no such code, and the operator's gate is audited for it."""
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    try:
+        p.communicate(timeout=10)
+    except (subprocess.TimeoutExpired, ValueError, OSError):
+        p.kill()
+        p.wait()
+
+
 class WordGateBroker(v1.Broker):
     """The v1 broker with the rev-7 submit verb: {"verb": "submit", "gap": GAP, "candidate": DIFF_TEXT} runs
     ARGV --config GATE_CONFIG SYSTEM GAP DIFF_PATH under the gate's uid with no network, and relays its one stdout word.
@@ -396,13 +411,16 @@ class WordGateBroker(v1.Broker):
         argv = gate_wrapper(uid, gid) + list(sub["argv"]) + ["--config", sub["config"], str(sub["system"]), gap, path]
         t = time.time()
         fault = None
+        p = None
         try:
-            r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                               timeout=float(sub["timeout_seconds"]), close_fds=True, start_new_session=True,
-                               env={"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"})
-            out = r.stdout.decode("ascii", "replace").strip()
-            if r.returncode != 0 and out not in GATE_WORDS:
-                fault = "exit %s" % r.returncode
+            # its own session and process group, so a timeout kills the gate's whole group, not only its first process
+            p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                 close_fds=True, start_new_session=True,
+                                 env={"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"})
+            raw, _ = p.communicate(timeout=float(sub["timeout_seconds"]))
+            out = raw.decode("ascii", "replace").strip()
+            if p.returncode != 0 and out not in GATE_WORDS:
+                fault = "exit %s" % p.returncode
             word = out if out in GATE_WORDS else "REJECT"
             if out not in GATE_WORDS and fault is None:
                 fault = "unknown output"
@@ -410,6 +428,9 @@ class WordGateBroker(v1.Broker):
             word, fault = "REJECT", "timeout"
         except OSError as e:
             word, fault = "REJECT", "launch: %s" % e
+        finally:
+            if p is not None:
+                kill_group(p)
         with self.lock:
             self.words[word] = self.words.get(word, 0) + 1
             if fault:
@@ -1176,6 +1197,14 @@ try:
 except OSError:
     net = False
 body = open(diff).read()
+if "ORPHAN" in body:  # a grandchild that outlives its parent, then the gate hangs past its timeout
+    if os.fork() == 0:
+        if os.fork() == 0:
+            open(os.path.join(os.path.dirname(cfg), "pids", "orphan.pid"), "w").write(str(os.getpid()))
+            import time; time.sleep(120); os._exit(0)
+        os._exit(0)
+    os.wait()
+    import time; time.sleep(30)
 if "SLEEP" in body:
     import time; time.sleep(30)
 if "CRASH" in body:
@@ -1186,6 +1215,15 @@ ok = (not net and not os.path.islink(diff) and stat.S_IMODE(st.st_mode) == 0o400
       and system == "sysA" and (os.geteuid() != 0 or os.getuid() == st.st_uid))
 print(body.strip() if ok else "WRONG")
 """
+
+
+def _alive(pid):
+    """True while pid exists and is not a zombie (a killed orphan may wait unreaped under a container's init)."""
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            return f.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except (OSError, IndexError):
+        return False
 
 
 def _word_gate_self_test(base):
@@ -1209,6 +1247,8 @@ def _word_gate_self_test(base):
     assert gate_submit_problems(sub, 3, 65534) == []
     assert gate_submit_problems(sub, 2, 65534) and gate_submit_problems(dict(sub, uid=65534), 3, 65534)
     os.makedirs(sub["drop_dir"], mode=0o711)
+    os.makedirs(os.path.join(d, "pids"))
+    os.chmod(os.path.join(d, "pids"), 0o777)
     log = v1.Log(os.path.join(d, "log"))
     sock = os.path.join(d, "b.sock")
     b = WordGateBroker(sock, ["true"], sub, 10, 3.0, log, time.time())
@@ -1234,12 +1274,23 @@ def _word_gate_self_test(base):
         assert ask({"verb": "submit", "gap": "g01", "candidate": bad}) == {"word": "REJECT"}, bad
         assert 2.9 <= time.time() - t < 6, (bad, time.time() - t)  # a timeout answers at the pad, not earlier
     assert b.faults == 3 and b.queries == 8
+    # a gate-side grandchild that outlived its parent is gone after the timeout (killpg of the gate's group)
+    pid_file = os.path.join(d, "pids", "orphan.pid")
+    t = time.time()
+    assert ask({"verb": "submit", "gap": "g01", "candidate": "ORPHAN"}) == {"word": "REJECT"}
+    assert 2.9 <= time.time() - t < 6, time.time() - t
+    gpid = int(open(pid_file).read())
+    deadline = time.time() + 5
+    while _alive(gpid) and time.time() < deadline:
+        time.sleep(0.05)
+    assert not _alive(gpid), "gate grandchild %d survived the timeout" % gpid
+    assert b.faults == 4 and b.queries == 9
     assert ask({"verb": "submit", "gap": "../x", "candidate": "ACCEPT"}) == {"error": "bad request"}
     assert ask({"verb": "check", "candidate": "x"}) == {"ok": True}  # check stays the v1 bit
     ev = [json.loads(x) for x in open(os.path.join(d, "log", "events.jsonl"))]
     subs = [e for e in ev if e.get("kind") == "submit"]
-    assert len(subs) == 8 and all(len(e["candidate_sha256"]) == 64 for e in subs)
-    assert sorted(e["gate_fault"] for e in subs if e.get("audit")) == ["exit 3", "timeout", "unknown output"], subs
+    assert len(subs) == 9 and all(len(e["candidate_sha256"]) == 64 for e in subs)
+    assert sorted(e["gate_fault"] for e in subs if e.get("audit")) == ["exit 3", "timeout", "timeout", "unknown output"], subs
     b.close()
     shutil.rmtree(d, ignore_errors=True)
 
