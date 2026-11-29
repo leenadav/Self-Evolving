@@ -24,7 +24,7 @@ def env():
             'CGO_ENABLED': '0', 'GOFLAGS': '-mod=vendor -buildvcs=false -trimpath', 'GOPROXY': 'off', 'GOTOOLCHAIN': 'local', 'GOROOT': os.path.dirname(GOBIN)}
 def run(cmd, cwd, timeout=900):
     p = subprocess.run(cmd, cwd=cwd, env=env(), capture_output=True, text=True, timeout=timeout)
-    if p.returncode < 0 or 'signal: killed' in p.stderr or 'signal: killed' in p.stdout or 'out of memory' in p.stderr.lower() or 'out of memory' in p.stdout.lower():
+    if p.returncode < 0 or 'signal: killed' in p.stderr or 'out of memory' in p.stderr.lower():      # stderr and the exit only: test logs on stdout (-json) may say anything
         raise Infra('%s killed or out of memory' % cmd[1])      # R1: never cached as a site failure
     return p
 def cls(r):
@@ -242,6 +242,16 @@ def _top_func_ranges(txt):
         e = txt.find('\n}\n', m.start())
         if e >= 0: out[m.group(1)] = (m.start(), e + 3)
     return out
+GO_NUM = r'(?<![\w.])(0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|\d[\d_]*)(?![\w.])'
+def go_int(x):
+    """Go integer literal forms (decimal, 0x, 0o, 0b, a leading-0 octal, underscores) -> int, or None when the text does not parse (no hit)."""
+    t = x.replace('_', '')
+    try:
+        if re.fullmatch(r'0[0-7]+', t): return int(t, 8)
+        return int(t, 0)
+    except ValueError:
+        return None
+
 def ext_checks(tree, s, rel, gotree):
     """A2 amendment checks (PREREG_GKO_V2 'Declarations and docs per knockout', 'Build recipe and absence check'): counts only.
     ok = no catalog/content-pack hole, no gap in a numbered list, and the package tests pass after the whole-function test scrub."""
@@ -259,16 +269,16 @@ def ext_checks(tree, s, rel, gotree):
             if any('"%s"' % l in t for l in lits): res['catalog_hole'] = True
     # S2 (contract falsifier's read of #189): numeric and int-key edits, count statements in docs, reason strings tied to the removed token. Counts only; a scrub edit
     # handles docs and reason strings (not rejecting), a catalog hole rejects. These checks are limited to what text matching can see; the pre-freeze audit covers the rest.
-    NUM = r'(?<![\w.])(0[xX][0-9a-fA-F]+|\d+)(?![\w.])'
-    nums = {int(x, 0) for x in re.findall(NUM, s['orig'])}; nums = {n for n in nums if n >= 100}
-    res['catalog_numeric_hits'] = 0
+    nums = {go_int(x) for x in re.findall(GO_NUM, s['orig'])}; unparsed = sum(1 for x in re.findall(GO_NUM, s['orig']) if go_int(x) is None); nums = {n for n in nums if n is not None and n >= 100}
+    res['catalog_numeric_hits'] = 0; res['unparsed_numbers'] = unparsed
     for fn in CATALOG_FILES:
         p = os.path.join(tree, fn)
         if os.path.exists(p) and nums:
             t = open(p, encoding='utf-8', errors='replace').read(); have = set()
-            for x in re.findall(NUM, t):
-                try: have.add(int(x, 0))
-                except ValueError: pass
+            for x in re.findall(GO_NUM, t):
+                v = go_int(x)
+                if v is None: res['unparsed_numbers'] += 1
+                else: have.add(v)
             res['catalog_numeric_hits'] += len(nums & have)
     try:
         b0 = open(os.path.join(tree, s['file']), encoding='utf-8', errors='replace').read()
