@@ -1,0 +1,25 @@
+## PRIMARY: tasks whose layout has an admitted relation (40 tasks)
+N median 1206.0, locally passing median 2.0
+C0: mean log2 check calls 8.773, median check calls 502.0, coverage(<=100 checks) 0.125, coverage(<=20 submits) 1.000, mean harm 0.00003, median true-fix position 502.0, mean probe evals 0
+A: mean log2 check calls 0.178, median check calls 1.0, coverage(<=100 checks) 1.000, coverage(<=20 submits) 1.000, mean harm 0.00003, median true-fix position 1.0, mean probe evals 385380
+B: mean log2 check calls 0.192, median check calls 1.0, coverage(<=100 checks) 1.000, coverage(<=20 submits) 1.000, mean harm 0.00003, median true-fix position 1.0, mean probe evals 385380
+P: mean log2 check calls 3.277, median check calls 102.83333333333333, coverage(<=100 checks) 0.675, coverage(<=20 submits) 1.000, mean harm 0.00003, median true-fix position 104.5, mean probe evals 385380
+paired mean log2(checks A) - log2(checks B) = -0.013 bits, 95% CI [-0.040, 0.000], n=40 (positive: B is cheaper)
+paired mean log2(checks P) - log2(checks B) = 3.086 bits, 95% CI [2.172, 4.072], n=40 (positive: B is cheaper)
+paired mean log2(checks A) - log2(checks P) = -3.099 bits, 95% CI [-4.079, -2.190], n=40 (positive: P is cheaper)
+paired mean log2(checks C0) - log2(checks A) = 8.594 bits, 95% CI [8.122, 9.046], n=40 (positive: A is cheaper)
+verdict (PRIMARY: tasks whose layout has an admitted relation): NO DETECTABLE EFFECT; smallest effect detectable at this n (about 2.8 x SE) = 0.028 bits
+
+## SECONDARY: all tasks (100 tasks)
+N median 1179.0, locally passing median 1.0
+C0: mean log2 check calls 8.467, median check calls 444.5, coverage(<=100 checks) 0.200, coverage(<=20 submits) 1.000, mean harm 0.00002, median true-fix position 444.5, mean probe evals 0
+A: mean log2 check calls 0.147, median check calls 1.0, coverage(<=100 checks) 1.000, coverage(<=20 submits) 1.000, mean harm 0.00003, median true-fix position 1.0, mean probe evals 380217
+B: mean log2 check calls 0.153, median check calls 1.0, coverage(<=100 checks) 1.000, coverage(<=20 submits) 1.000, mean harm 0.00003, median true-fix position 1.0, mean probe evals 380217
+P: mean log2 check calls 1.387, median check calls 1.0, coverage(<=100 checks) 0.870, coverage(<=20 submits) 1.000, mean harm 0.00003, median true-fix position 1.0, mean probe evals 380217
+paired mean log2(checks A) - log2(checks B) = -0.005 bits, 95% CI [-0.016, 0.000], n=100 (positive: B is cheaper)
+paired mean log2(checks P) - log2(checks B) = 1.234 bits, 95% CI [0.775, 1.742], n=100 (positive: B is cheaper)
+paired mean log2(checks A) - log2(checks P) = -1.240 bits, 95% CI [-1.746, -0.781], n=100 (positive: P is cheaper)
+paired mean log2(checks C0) - log2(checks A) = 8.320 bits, 95% CI [7.988, 8.632], n=100 (positive: A is cheaper)
+verdict (SECONDARY: all tasks): NO DETECTABLE EFFECT; smallest effect detectable at this n (about 2.8 x SE) = 0.011 bits
+
+primary verdict: NO DETECTABLE EFFECT
