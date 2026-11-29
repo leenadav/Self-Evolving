@@ -272,5 +272,91 @@ class T(unittest.TestCase):
                     self.assertIsNone(re.search(r"\b%s\b" % w, text), "%s in %s" % (w, fn))
 
 
+GO_SWITCH = '''package toy
+
+import "example.com/toy/parsing"
+
+func classify(d []byte) (string, error) {
+	if len(d) == 0 {
+		return "", parsing.Malformed("empty")
+	}
+	switch d[0] {
+	case 0x01, 0x02:
+		return "alpha", nil
+	case 0x05:
+		return "", parsing.Unsupported("kind five is not handled")
+	default:
+		return "", parsing.Malformed("unknown kind")
+	}
+}
+
+func second(d []byte) (string, error) {
+	b := d[1]
+	switch {
+	case b > 7 && len(d) < 4:
+		return "", parsing.Malformed("short for a large b")
+	case b == 3:
+		return "beta", nil
+	}
+	switch v := interface{}(b).(type) {
+	case int:
+		_ = v
+	}
+	if d[2] == 9 {
+		return "", parsing.Malformed("nine")
+	}
+	return "", parsing.Malformed("tail")
+}
+'''
+
+
+class Switch(unittest.TestCase):
+    def lift(self):
+        tmp = tempfile.mkdtemp()
+        os.makedirs(tmp + "/toy")
+        with open(tmp + "/toy/toy.go", "w") as f:
+            f.write(GO_SWITCH)
+
+        def rd(p, mode="rb"):
+            with open(p, mode) as f:
+                return f.read()
+        g = go_lift.lift(tmp, rd, {"grammar": True, "precedence": True, "tests": True, "ledger": True})
+        shutil.rmtree(tmp)
+        return g
+
+    def test_value_switch_gives_const_predicates_over_the_tag_field(self):
+        g = self.lift()
+        preds = [n for n in g.of("Predicate") if n["kind"] == "Const" and "0x01" in n["args"]["literal"]]
+        self.assertEqual(len(preds), 1)
+        self.assertEqual(sorted(preds[0]["args"]["literal"]), ["0x01", "0x02"])
+        fld = g.nodes[preds[0]["args"]["fields"][0]]
+        self.assertEqual((fld["offset"], fld["width"]), (0, 1))
+        five = [n for n in g.of("Predicate") if n["kind"] == "Const" and n["args"]["literal"] == ["0x05"]]
+        self.assertEqual(len(five), 1)
+
+    def test_outcomes_in_clauses_are_checked_by_their_case_predicate(self):
+        g = self.lift()
+        v = [n for n in g.of("Validator") if g.nodes[n["outcome"]]["reason"] == "kind five is not handled"]
+        self.assertEqual(len(v), 1)
+        self.assertEqual(len(v[0]["predicates"]), 1)
+        self.assertEqual(g.nodes[v[0]["predicates"][0]]["args"]["literal"], ["0x05"])
+        d = [n for n in g.of("Validator") if g.nodes[n["outcome"]]["reason"] == "unknown kind"]
+        self.assertEqual(d[0]["predicates"], [])            # default carries no predicate
+        # the switch's closing brace does not leak the clause: the statement after the switch in `second` is still at function depth
+        nine = [n for n in g.of("Validator") if g.nodes[n["outcome"]]["reason"] == "nine"]
+        self.assertEqual(len(nine[0]["predicates"]), 1)
+
+    def test_top_level_clauses_are_probes_in_order(self):
+        g = self.lift()
+        probes = [p for p in g.of("Probe") if p["function"] == "classify"]
+        self.assertEqual(sorted(p["precedence"] for p in probes), [1, 2, 3])   # len check, then the two case clauses
+
+    def test_tagless_switch_clauses_are_conditions_and_type_switch_is_skipped(self):
+        g = self.lift()
+        kinds = [(n["kind"], n["args"]["text"]) for n in g.of("Predicate") if n["function"] == "second"]
+        self.assertTrue(any(k == "Const" and "b == 3" in t.replace("  ", " ") for k, t in kinds))
+        self.assertFalse(any("int" in t for _, t in kinds))
+
+
 if __name__ == "__main__":
     unittest.main()
