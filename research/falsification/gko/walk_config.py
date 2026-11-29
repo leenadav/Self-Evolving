@@ -8,7 +8,7 @@ def main(a):
     out, tree, salt, pipeline, sites = a[1], a[2], a[3], a[4], a[5:]
     cfg = {'targets': json.loads(os.environ['WALK_TARGETS']) if os.environ.get('WALK_TARGETS') else TARGETS, 'fam_cap': 6,
            'kind_visit_cap': int(os.environ.get('WALK_KIND_CAP', 30)), 'phase2_visit_cap': int(os.environ.get('WALK_P2_CAP', 150)),
-           'rejected_sites': json.load(open(os.environ['WALK_REJECTED'])) if os.environ.get('WALK_REJECTED') else [], 'sites': [[os.path.abspath(p), W.sha_file(p)] for p in sites], 'pipeline': pipeline,
+           'replay_timeout': W.G.HANG_REPLAY_TIMEOUT, 'analyze_timeout': W.G.ANALYZE_TIMEOUT, 'jobs': 4, 'rejected_sites': json.load(open(os.environ['WALK_REJECTED'])) if os.environ.get('WALK_REJECTED') else [], 'sites': [[os.path.abspath(p), W.sha_file(p)] for p in sites], 'pipeline': pipeline,
            'salt_sha256': hashlib.sha256(bytes.fromhex(open(salt).read().strip())).hexdigest(), 'python': '%d.%d' % sys.version_info[:2],
            'gko_tools_sha256': W.sha_file(os.path.join(W.HERE, 'gko_tools.py')), 'gko_walk_sha256': W.sha_file(os.path.join(W.HERE, 'gko_walk.py')), 'tree_sha': W.tree_sha(tree),
            'argv_note': 'gko_walk.py --config CONFIG --tree TREE --cases CASES --inputs INPUTS --cov COV --d0answers D0ANS --cache CACHE --salt SALT --out OUT'}

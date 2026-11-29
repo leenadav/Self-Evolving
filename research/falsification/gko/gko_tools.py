@@ -17,6 +17,9 @@ GOBIN = os.environ.get('GOBIN_DIR', '/root/go/pkg/mod/golang.org/toolchain@v0.0.
 class Infra(Exception):
     """an infrastructure fault (killed process, timeout, missing baseline): the walk stops; it is never cached as a site failure."""
 
+class InfraTimeout(Infra):
+    """a timeout. It is a site result (a hang) only when the D0 control run on the same input finishes in time; otherwise it stays an infrastructure fault."""
+
 def env():
     """rev 6 build recipe (env -i): only PATH, HOME, GOCACHE and GOPATH survive from the caller; CGO off, offline, vendored, no VCS stamping."""
     home = '/tmp/gko_home'; os.makedirs(home, exist_ok=True)
@@ -163,12 +166,44 @@ import concurrent.futures, tempfile
 LAB = '/mnt/project-files/e1_corpus/traffic_lab'
 def _local(binary, dst):
     shutil.copy(binary, dst); os.chmod(dst, 0o755); return dst
+HANG_REPLAY_TIMEOUT = 60      # frozen in WALK_CONFIG: the baseline D0 replay takes 0.9 s
+ANALYZE_TIMEOUT = 120         # frozen in WALK_CONFIG; the knocked-out engine and its D0 control use the same value on the same capture
+class SiteHang(Exception):
+    """the knocked-out engine hangs where the unmodified engine finishes: the whole site fails with reason hang; it can never create a pass."""
+def pcap_answer_ctl(kb, base_bin, path):
+    """the knocked-out engine's analyze answer. A timeout with a healthy D0 control on the same capture fails the whole site (SiteHang); a control that also times out stays an infrastructure fault."""
+    try: return pcap_answer(kb, path)
+    except InfraTimeout:
+        pcap_answer(base_bin, path)              # a control that also times out raises InfraTimeout (an Infra): the walk stops
+        raise SiteHang('analyze hang')
+def replay_ko(base_bin, ko_bin, cases, tmp, timeout=None):
+    """replay of the knocked-out engine with the hang rule: returns (results, hang). A timeout with a D0 control that finishes in time is a hang (None, True); a control that also fails is Infra."""
+    timeout = timeout or HANG_REPLAY_TIMEOUT; o = os.path.join(tmp, 'ko.json')
+    try:
+        p = subprocess.run([ko_bin, 'replay', '--cases', cases, '--out', o], capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            c = subprocess.run([base_bin, 'replay', '--cases', cases, '--out', os.path.join(tmp, 'ctl.json')], capture_output=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise Infra('replay timeout (control also timed out)')
+        if c.returncode != 0: raise Infra('control replay exit %d' % c.returncode)
+        return None, True
+    if p.returncode < 0: raise Infra('replay killed by signal %d' % -p.returncode)
+    if p.returncode != 0:
+        if not (b'panic:' in p.stderr or b'fatal error' in p.stderr or b'FAIL' in p.stderr or b'error' in p.stderr.lower()): raise Infra('replay exit %d' % p.returncode)
+        return None, False
+    return json.load(open(o))['results'], False
+def fail_hang(row):
+    """a hang fails the whole site: every check that could admit it is false."""
+    row['hang'] = True; row['flips'] = 0; row['flip_ids'] = []; row['n_abstain'] = row['n_relabel'] = row['n_other'] = 0; row['flip_samples'] = 0; row['flip_hash'] = ''
+    row['checks'].update(T1_observable=False, T7_cluster_cap=False, T_scrub_feasible=False, T0_hang_free=False); row['pass'] = False
+    return row
 def pcap_answer(binary, path, extra_env=None):
     e = dict(os.environ); e.update(extra_env or {})
     try:
-        p = subprocess.run([binary, 'analyze', os.path.join(LAB, path), '--sessions', '--json', '--events-only'], stdin=subprocess.DEVNULL, capture_output=True, env=e, timeout=120)
+        p = subprocess.run([binary, 'analyze', os.path.join(LAB, path), '--sessions', '--json', '--events-only'], stdin=subprocess.DEVNULL, capture_output=True, env=e, timeout=ANALYZE_TIMEOUT)
     except subprocess.TimeoutExpired:
-        raise Infra('analyze timeout')
+        raise InfraTimeout('analyze timeout')
     if p.returncode < 0: raise Infra('analyze killed by signal %d' % -p.returncode)
     return p.returncode, p.stdout.decode('utf-8', 'replace')
 def frames(ans):
@@ -392,7 +427,8 @@ def detect_setup(args):
             b = run(['go', 'build', '-o', '/tmp/gko_ko', './cmd/protodetect'], gotree); row['checks']['T0_build'] = b.returncode == 0
             if b.returncode == 0:
                 row['checks']['T3_vet'] = run(['go', 'vet', './' + rel], gotree).returncode == 0
-                ko = replay('/tmp/gko_ko', 'ko'); row['checks']['T0_replay_ok'] = ko is not None
+                ko, hang = replay_ko(base_bin, '/tmp/gko_ko', cases, tmp); row['checks']['T0_replay_ok'] = ko is not None; row['hang'] = hang
+                if hang: return fail_hang(row)                                # rule 1: a hang fails the site (the finally below restores the tree)
                 flips, na, nr, no = [], 0, 0, 0
                 if ko is not None:
                     for c in base:
@@ -403,13 +439,16 @@ def detect_setup(args):
                             else: no += 1
                     refs = ref_lines(tree, s); cand = [r for r in pc if hit(cov.get(r['input_id'], {}), refs)]; row['lab_candidates'] = len(cand)
                     kb = _local('/tmp/gko_ko', '/tmp/gko_ko_x')
-                    with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
-                        for r, a in zip(cand, ex.map(lambda r: pcap_answer(kb, r['path']), cand)):
-                            if a[1] != d0a[r['input_id']]:
-                                x, y = pcap_effect(d0a[r['input_id']], a[1]); flips.append(r['input_id'])
-                                if x > y: na += 1
-                                elif y > x: nr += 1
-                                else: no += 1
+                    try:
+                        with concurrent.futures.ThreadPoolExecutor(args.jobs) as ex:
+                            for r, a in zip(cand, ex.map(lambda r: pcap_answer_ctl(kb, base_bin, r['path']), cand)):
+                                if a[1] != d0a[r['input_id']]:
+                                    x, y = pcap_effect(d0a[r['input_id']], a[1]); flips.append(r['input_id'])
+                                    if x > y: na += 1
+                                    elif y > x: nr += 1
+                                    else: no += 1
+                    except SiteHang:
+                        return fail_hang(row)                                      # rule 2: a hang never counts as a flip or an abstention; the whole site fails
                 samples = {c.split('/')[1] if c.startswith('case/') else os.path.dirname(c) for c in flips}
                 row.update(n_abstain=na, n_relabel=nr, n_other=no, flips=len(flips), flip_samples=len(samples), flip_ids=flips)
                 row['flip_hash'] = hashlib.sha256('\n'.join(sorted(flips)).encode()).hexdigest()[:16]
