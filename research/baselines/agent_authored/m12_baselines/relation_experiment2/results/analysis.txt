@@ -1,0 +1,101 @@
+## Room and integrity
+tasks 120 (failed builds 0); mean share of probes left malformed: raw A 0.803, after learned relations B 0.248, oracle BS 0.000, shuffled P 0.839; tasks with more than half of raw probes malformed: 0.967
+  K1: 30 tasks, raw malformed 0.592, B 0.000, BS 0.000; learned relations in 30 tasks; unsupported admitted 0
+  K2: 30 tasks, raw malformed 0.995, B 0.994, BS 0.000; learned relations in 30 tasks; unsupported admitted 0
+  K3: 30 tasks, raw malformed 0.627, B 0.000, BS 0.000; learned relations in 30 tasks; unsupported admitted 0
+  K4: 30 tasks, raw malformed 1.000, B 0.000, BS 0.000; learned relations in 30 tasks; unsupported admitted 0
+oracle relations leave ordinary wire messages unchanged in 1.0000 of messages (must be at least 0.99)
+room gate (raw malformed >= 0.30 and oracle identity >= 0.99): PASSED
+
+## PRIMARY all tasks, probe budget NP=12 x N (120 tasks)
+C0: mean log2 total engine evals 17.099, median check calls 294.0, mean probe evals 0, coverage(<=100 checks) 0.208, mean harm 0.00001, median true-fix position 294.0
+A: mean log2 total engine evals 15.719, median check calls 3.0, mean probe evals 20745, coverage(<=100 checks) 0.625, mean harm 0.00001, median true-fix position 6.2
+B: mean log2 total engine evals 15.479, median check calls 2.5, mean probe evals 20745, coverage(<=100 checks) 0.689, mean harm 0.00001, median true-fix position 4.5
+BS: mean log2 total engine evals 14.263, median check calls 1.0, mean probe evals 20745, coverage(<=100 checks) 1.000, mean harm 0.00001, median true-fix position 1.0
+P: mean log2 total engine evals 16.888, median check calls 236.7, mean probe evals 20745, coverage(<=100 checks) 0.350, mean harm 0.00001, median true-fix position 236.7
+paired log2(evals A) - log2(evals B) = 0.240 bits, 95% CI [0.132, 0.370] (positive: B is cheaper)
+paired log2(evals P) - log2(evals B) = 1.408 bits, 95% CI [1.120, 1.713] (positive: B is cheaper)
+paired log2(evals B) - log2(evals BS) = 1.216 bits, 95% CI [0.933, 1.522] (positive: BS is cheaper)
+paired log2(evals A) - log2(evals BS) = 1.456 bits, 95% CI [1.148, 1.791] (positive: BS is cheaper)
+paired log2(evals C0) - log2(evals A) = 1.380 bits, 95% CI [0.958, 1.798] (positive: A is cheaper)
+verdict (PRIMARY all tasks, NP=12): NO DETECTABLE EFFECT; smallest effect detectable about 0.170 bits
+
+## kind K1 (descriptive), probe budget NP=12 x N (30 tasks)
+C0: mean log2 total engine evals 17.353, median check calls 493.5, mean probe evals 0, coverage(<=100 checks) 0.167, mean harm 0.00003, median true-fix position 493.5
+A: mean log2 total engine evals 14.212, median check calls 1.0, mean probe evals 19020, coverage(<=100 checks) 0.989, mean harm 0.00003, median true-fix position 1.0
+B: mean log2 total engine evals 14.161, median check calls 1.0, mean probe evals 19020, coverage(<=100 checks) 1.000, mean harm 0.00003, median true-fix position 1.0
+BS: mean log2 total engine evals 14.161, median check calls 1.0, mean probe evals 19020, coverage(<=100 checks) 1.000, mean harm 0.00003, median true-fix position 1.0
+P: mean log2 total engine evals 16.160, median check calls 204.8, mean probe evals 19020, coverage(<=100 checks) 0.522, mean harm 0.00003, median true-fix position 204.8
+paired log2(evals A) - log2(evals B) = 0.051 bits, 95% CI [0.001, 0.149] (positive: B is cheaper)
+paired log2(evals P) - log2(evals B) = 1.999 bits, 95% CI [1.460, 2.546] (positive: B is cheaper)
+paired log2(evals B) - log2(evals BS) = 0.000 bits, 95% CI [0.000, 0.000] (positive: BS is cheaper)
+paired log2(evals A) - log2(evals BS) = 0.051 bits, 95% CI [0.001, 0.149] (positive: BS is cheaper)
+paired log2(evals C0) - log2(evals A) = 3.141 bits, 95% CI [2.369, 3.820] (positive: A is cheaper)
+verdict (kind K1 (descriptive), NP=12): NO DETECTABLE EFFECT; smallest effect detectable about 0.106 bits
+
+## kind K2 (descriptive), probe budget NP=12 x N (30 tasks)
+C0: mean log2 total engine evals 16.775, median check calls 241.5, mean probe evals 0, coverage(<=100 checks) 0.267, mean harm 0.00001, median true-fix position 241.5
+A: mean log2 total engine evals 17.214, median check calls 241.5, mean probe evals 20841, coverage(<=100 checks) 0.278, mean harm 0.00001, median true-fix position 241.5
+B: mean log2 total engine evals 17.157, median check calls 241.5, mean probe evals 20841, coverage(<=100 checks) 0.289, mean harm 0.00001, median true-fix position 241.5
+BS: mean log2 total engine evals 14.267, median check calls 1.0, mean probe evals 20841, coverage(<=100 checks) 1.000, mean harm 0.00001, median true-fix position 1.0
+P: mean log2 total engine evals 17.214, median check calls 241.5, mean probe evals 20841, coverage(<=100 checks) 0.278, mean harm 0.00001, median true-fix position 241.5
+paired log2(evals A) - log2(evals B) = 0.057 bits, 95% CI [0.000, 0.162] (positive: B is cheaper)
+paired log2(evals P) - log2(evals B) = 0.057 bits, 95% CI [0.000, 0.162] (positive: B is cheaper)
+paired log2(evals B) - log2(evals BS) = 2.890 bits, 95% CI [2.300, 3.479] (positive: BS is cheaper)
+paired log2(evals A) - log2(evals BS) = 2.947 bits, 95% CI [2.360, 3.536] (positive: BS is cheaper)
+paired log2(evals C0) - log2(evals A) = -0.439 bits, 95% CI [-0.747, -0.175] (positive: A is cheaper)
+verdict (kind K2 (descriptive), NP=12): NO DETECTABLE EFFECT; smallest effect detectable about 0.115 bits
+
+## kind K3 (descriptive), probe budget NP=12 x N (30 tasks)
+C0: mean log2 total engine evals 17.642, median check calls 660.0, mean probe evals 0, coverage(<=100 checks) 0.167, mean harm 0.00001, median true-fix position 662.5
+A: mean log2 total engine evals 14.387, median check calls 1.0, mean probe evals 22624, coverage(<=100 checks) 1.000, mean harm 0.00001, median true-fix position 1.0
+B: mean log2 total engine evals 14.385, median check calls 1.0, mean probe evals 22624, coverage(<=100 checks) 1.000, mean harm 0.00001, median true-fix position 1.0
+BS: mean log2 total engine evals 14.385, median check calls 1.0, mean probe evals 22624, coverage(<=100 checks) 1.000, mean harm 0.00001, median true-fix position 1.0
+P: mean log2 total engine evals 17.113, median check calls 391.5, mean probe evals 22624, coverage(<=100 checks) 0.367, mean harm 0.00001, median true-fix position 392.8
+paired log2(evals A) - log2(evals B) = 0.002 bits, 95% CI [0.000, 0.005] (positive: B is cheaper)
+paired log2(evals P) - log2(evals B) = 2.728 bits, 95% CI [2.106, 3.352] (positive: B is cheaper)
+paired log2(evals B) - log2(evals BS) = 0.000 bits, 95% CI [0.000, 0.000] (positive: BS is cheaper)
+paired log2(evals A) - log2(evals BS) = 0.002 bits, 95% CI [0.000, 0.005] (positive: BS is cheaper)
+paired log2(evals C0) - log2(evals A) = 3.255 bits, 95% CI [2.524, 3.901] (positive: A is cheaper)
+verdict (kind K3 (descriptive), NP=12): NO DETECTABLE EFFECT; smallest effect detectable about 0.004 bits
+
+## kind K4 (descriptive), probe budget NP=12 x N (30 tasks)
+C0: mean log2 total engine evals 16.627, median check calls 213.0, mean probe evals 0, coverage(<=100 checks) 0.233, mean harm 0.00001, median true-fix position 213.0
+A: mean log2 total engine evals 17.063, median check calls 213.0, mean probe evals 20496, coverage(<=100 checks) 0.233, mean harm 0.00001, median true-fix position 213.0
+B: mean log2 total engine evals 16.214, median check calls 139.3, mean probe evals 20496, coverage(<=100 checks) 0.467, mean harm 0.00001, median true-fix position 139.3
+BS: mean log2 total engine evals 14.241, median check calls 1.0, mean probe evals 20496, coverage(<=100 checks) 1.000, mean harm 0.00001, median true-fix position 1.0
+P: mean log2 total engine evals 17.063, median check calls 213.0, mean probe evals 20496, coverage(<=100 checks) 0.233, mean harm 0.00001, median true-fix position 213.0
+paired log2(evals A) - log2(evals B) = 0.850 bits, 95% CI [0.498, 1.270] (positive: B is cheaper)
+paired log2(evals P) - log2(evals B) = 0.850 bits, 95% CI [0.498, 1.270] (positive: B is cheaper)
+paired log2(evals B) - log2(evals BS) = 1.973 bits, 95% CI [1.511, 2.449] (positive: BS is cheaper)
+paired log2(evals A) - log2(evals BS) = 2.823 bits, 95% CI [2.339, 3.299] (positive: BS is cheaper)
+paired log2(evals C0) - log2(evals A) = -0.437 bits, 95% CI [-0.689, -0.240] (positive: A is cheaper)
+verdict (kind K4 (descriptive), NP=12): RELATIONS HELP; smallest effect detectable about 0.551 bits
+
+## sensitivity all tasks, probe budget NP=6 x N (120 tasks)
+C0: mean log2 total engine evals 17.099, median check calls 294.0, mean probe evals 0, coverage(<=100 checks) 0.208, mean harm 0.00001, median true-fix position 294.0
+A: mean log2 total engine evals 15.361, median check calls 59.7, mean probe evals 10372, coverage(<=100 checks) 0.589, mean harm 0.00001, median true-fix position 61.5
+B: mean log2 total engine evals 14.988, median check calls 3.0, mean probe evals 10372, coverage(<=100 checks) 0.661, mean harm 0.00001, median true-fix position 6.0
+BS: mean log2 total engine evals 13.314, median check calls 1.0, mean probe evals 10372, coverage(<=100 checks) 1.000, mean harm 0.00001, median true-fix position 1.0
+P: mean log2 total engine evals 16.737, median check calls 236.7, mean probe evals 10372, coverage(<=100 checks) 0.325, mean harm 0.00001, median true-fix position 244.2
+paired log2(evals A) - log2(evals B) = 0.373 bits, 95% CI [0.249, 0.504] (positive: B is cheaper)
+paired log2(evals P) - log2(evals B) = 1.749 bits, 95% CI [1.388, 2.127] (positive: B is cheaper)
+paired log2(evals B) - log2(evals BS) = 1.675 bits, 95% CI [1.322, 2.050] (positive: BS is cheaper)
+paired log2(evals A) - log2(evals BS) = 2.047 bits, 95% CI [1.690, 2.428] (positive: BS is cheaper)
+paired log2(evals C0) - log2(evals A) = 1.738 bits, 95% CI [1.299, 2.176] (positive: A is cheaper)
+verdict (sensitivity all tasks, NP=6): NO DETECTABLE EFFECT; smallest effect detectable about 0.183 bits
+
+## sensitivity all tasks, probe budget NP=24 x N (120 tasks)
+C0: mean log2 total engine evals 17.099, median check calls 294.0, mean probe evals 0, coverage(<=100 checks) 0.208, mean harm 0.00001, median true-fix position 294.0
+A: mean log2 total engine evals 16.289, median check calls 3.0, mean probe evals 41491, coverage(<=100 checks) 0.642, mean harm 0.00001, median true-fix position 5.7
+B: mean log2 total engine evals 16.007, median check calls 2.0, mean probe evals 41491, coverage(<=100 checks) 0.739, mean harm 0.00001, median true-fix position 3.3
+BS: mean log2 total engine evals 15.238, median check calls 1.0, mean probe evals 41491, coverage(<=100 checks) 1.000, mean harm 0.00001, median true-fix position 1.0
+P: mean log2 total engine evals 17.159, median check calls 235.0, mean probe evals 41491, coverage(<=100 checks) 0.381, mean harm 0.00001, median true-fix position 235.0
+paired log2(evals A) - log2(evals B) = 0.282 bits, 95% CI [0.166, 0.414] (positive: B is cheaper)
+paired log2(evals P) - log2(evals B) = 1.152 bits, 95% CI [0.922, 1.393] (positive: B is cheaper)
+paired log2(evals B) - log2(evals BS) = 0.769 bits, 95% CI [0.564, 0.989] (positive: BS is cheaper)
+paired log2(evals A) - log2(evals BS) = 1.050 bits, 95% CI [0.814, 1.304] (positive: BS is cheaper)
+paired log2(evals C0) - log2(evals A) = 0.811 bits, 95% CI [0.423, 1.195] (positive: A is cheaper)
+verdict (sensitivity all tasks, NP=24): NO DETECTABLE EFFECT; smallest effect detectable about 0.177 bits
+
+primary verdict: NO DETECTABLE EFFECT
