@@ -13,6 +13,11 @@ G-KO draw, following the math lane's M02 Corollary 1 (PR #140). Authorized traff
 abstention gaps, so the pooled hypothesis could be falsified by the knockout mix alone. It also counts an LLM's
 pretraining as a reference (theorist, PR #118, Prop 4). It also applies the contract falsifier's read of the first rev-3 draft (a frozen outcome mapping, a mixed stratum below a 0.8 majority share, LLM-off only, R-all named as the comparison arm, the draw stopping rule, and no pooled fallback). Changes are tagged [R3].
 
+**Revision 4** (2026-11-29, before any M2 run): it makes explicit two of the four Goodhart conditions from the math
+lane (M03 Thm 5, M05 Prop 5, PRs #140 and #142): the gate stops at the first accept on each gap, and the
+contract falsifier checks by hash that what a system reads is disjoint from its companion sets, with seeds fixed
+before the run. M1 rules are unchanged. Changes are tagged [R4].
+
 **Status: frozen by the sha256 sidecar `PREREG_M1_M2_OUTPUT_AND_SCOPE.sha256` once merged.** Changes after the
 merge are new revisions with a new hash and a deviations entry, never silent edits. Nothing here touches a
 verifier, an anchor, a criterion or hidden data. **No M2 run may start before the verifier mode of section 5.1 has
@@ -246,8 +251,17 @@ The gate applies a diff only inside the target tree. It rejects, without spendin
 - **Coverage** [CF-8]: the number of key gaps with an accepted candidate, divided by the number of **all** key gaps
   in the set, reported or not.
 - **Query budget** [CF-14]: at most 20 gate submissions per gap per system, the same for every system. The protocol
-  falsifier submits each space's candidates in the space's own order. The contract falsifier confirms that 20 fits
-  v5's per-query error spending, and returns only the accept bit.
+  falsifier submits each space's candidates in the space's own order and **stops at the first accept** on that gap
+  [R4]. Nothing is submitted for a gap after an accept, so no system can probe a hidden set with later queries. The
+  contract falsifier confirms that 20 fits v5's per-query error spending, and returns only the accept bit: no
+  score, count, margin, failure reason or timing.
+- **Disjointness** [R4]. Before any M2 run, the contract falsifier checks by hash that no input the system can read
+  (interface inputs, references, lab traffic, active-query replies) is in any companion set it will be scored on,
+  and records the check. Generator seeds and the system's own seeds are fixed in the run manifest before the run.
+  These four conditions (one bit, stop at first accept, a 100-query cap per set far below the set size, and
+  disjointness with fixed seeds) are the ones under which M03 Thm 5 bounds certified error by
+  (ln T + ln 1/delta)/k whatever the space size. Sharing a set across a gaps adds a ln(T+1); the 5-submitter limit
+  keeps a at most 5. Without them, M05 Prop 5 shows a system can locate the hidden points by group testing.
 - **Companions** [CF-15, revised after the contract falsifier's rev-2 read]: hidden companion sets are allocated on demand, each serving at most 5 submitters (system x gap pairs), retired after 100 queries and never reused. This keeps v5's per-query spending (delta 5e-4, at most 100 queries per set) valid with the 20-submission cap. No gate outcome reaches a builder or a system beyond the accept bit inside its own run.
 - **Size and rank**: `space.size`, and the rank of the first accepted candidate in `space.ordering`.
 - **Bits by source**: measured by ablation runs, with one source removed at a time. The system's own
