@@ -598,6 +598,8 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
                           "development, and such a run is never valid")
         if decisive and not cfg.get("provenance", True):
             raise Refused("a decisive run needs provenance on (review B1)")
+        if decisive and cfg.get("llm"):  # contract falsifier, #139: LLM-on decisive runs wait for the gateway audit
+            raise Refused("a decisive run with an llm section is refused until the gateway audit (G1 to G4) is closed")
         if decisive and not cfg.get("engine_sha256"):
             raise Refused("a decisive run needs engine_sha256 (review B4)")
         engine, engine_sha = load_engine(cfg["engine"], cfg.get("engine_sha256"))
@@ -917,7 +919,7 @@ def self_test():
            "env": {"FORBIDDEN_TRY": os.path.join(eng, "secret", "key.txt")},
            "arm_path": os.path.dirname(sys.executable) + ":/usr/local/bin:/usr/bin:/bin",
            "forbid": {"names": ["k1_posthoc"]}, "workspace_parent": base, "provenance": True,
-           "decisive": os.geteuid() == 0}
+           "decisive": False}
     root = os.geteuid() == 0
     cpath = os.path.join(base, "run.json")
     with open(cpath, "w") as f:
@@ -960,9 +962,22 @@ def self_test():
                for e in prov["entries"])
     assert by[os.path.join(eng, "secret", "key.txt")]["opened"] is False  # attempted, failed: listed, not valid-breaking
     assert prov["valid"] and prov["trace_complete"], prov["problems"]
-    assert s["valid"] == root, s["invalid_reasons"]
+    assert s["invalid_reasons"] == ["not a decisive configuration (development run)"], s["invalid_reasons"]
+    # the same run, decisive and without the llm section, is valid (as root); with the llm section it is refused
+    if root:
+        cfg_d = dict(cfg, run_id="selftest-decisive", decisive=True)
+        cfg_d.pop("llm")
+        cd = os.path.join(base, "run_d.json")
+        json.dump(cfg_d, open(cd, "w"))
+        rcd, logdir_d = run(cd, "fake", hroot)
+        sd = json.load(open(os.path.join(logdir_d, "summary.json")))
+        assert rcd == 0 and sd["valid"], sd["invalid_reasons"]
+        cfg_l = dict(cfg, run_id="selftest-decisive-llm", decisive=True)
+        cl = os.path.join(base, "run_l.json")
+        json.dump(cfg_l, open(cl, "w"))
+        assert run(cl, "fake", hroot)[0] == 3
     led = [json.loads(x) for x in open(os.path.join(hroot, "ledger.jsonl"))]
-    assert [x["kind"] for x in led] == ["start", "end"] and led[1]["steering_head"] == s["steering_head"]
+    assert [x["kind"] for x in led[:2]] == ["start", "end"] and led[1]["steering_head"] == s["steering_head"]
 
     # 3. a file the arm reads from a root that is mounted but neither interface nor platform is researcher_authored,
     #    and the run is invalid

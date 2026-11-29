@@ -84,6 +84,7 @@ python3 -I -B lab_engine_adapter.py --self-test   # needs go on PATH for the tar
 
 **Limits.**
 - The provenance class of a mounted root is the operator's declaration (interface, platform, or neither), so the audit is only as good as the engine descriptor and `system_ro` / `tools_ro`.
-- File hashes are taken at the end of the run. That is exact for read-only roots; for workspace files it reflects the final content.
+- Interface roots and staged files are hashed at start and at end. A file swapped and restored before the end is not detected (accepted residual, contract falsifier review of #139).
+- A decisive run whose config has an `llm` section is refused until the gateway audit (G1 to G4) is closed and merged; LLM-on runs then need a new audit.
 - strace sees file opens and execs, not reads through file descriptors the arm inherited (the jail passes none but stdio).
 - The relay accepts any loopback connection inside the arm's own network namespace, which holds only the arm.
