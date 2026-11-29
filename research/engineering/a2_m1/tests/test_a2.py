@@ -111,6 +111,10 @@ class T(unittest.TestCase):
         fields = [n for n in g["nodes"] if n["type"] == "Field"]
         self.assertIn((0, 1), {(f["offset"], f["width"]) for f in fields})
         self.assertIn((1, 1), {(f["offset"], f["width"]) for f in fields})
+        self.assertTrue(all(o["function_span"][0] <= o["stmt_span"][0] <= o["stmt_span"][1] <= o["function_span"][1] for o in outs))
+        self.assertTrue(all(n["function_span"] for n in g["nodes"] if n["type"] in ("Validator", "Probe")))
+        rel = [n for n in g["nodes"] if n["type"] == "Relation"]
+        self.assertTrue(any(r["tier"] == "correlated" and r["state"] == "absent" for r in rel))   # the toy keeps no state
         kinds_p = {p["kind"] for p in g["nodes"] if p["type"] == "Predicate"}
         self.assertTrue({"Const", "LenRel"} <= kinds_p)
         self.assertEqual(g["schema"], A.GRAPH_SCHEMA)
@@ -228,6 +232,9 @@ class T(unittest.TestCase):
         schema = os.path.join(ROOT, "..", "..", "experiments", "m1_discovery", "m1_report.v2.schema.json")
         if os.path.exists(schema):
             s = json.load(open(schema))
+            kinds = s["$defs"] and s["properties"]["capability_model"]["properties"]["artifacts"]["items"]["properties"]["kind"]["enum"]
+            for art in r1["capability_model"]["artifacts"]:
+                self.assertIn(art["kind"], kinds)
             for g in r1["gaps"]:
                 self.assertIn(g["declaration"]["tag"], s["$defs"]["gap"]["properties"]["declaration"]["properties"]["tag"]["enum"])
         shutil.rmtree(t1); shutil.rmtree(t2)

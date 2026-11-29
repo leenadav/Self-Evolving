@@ -6,6 +6,10 @@ A0 (frozen M1 rev 3, `4d17b18b…`) is imported unchanged and is not modified. A
 `python3 -I a2.py --interface I --out DIR --arm R-label [--ablate ledger,grammar,precedence,tests] [--placebo P|L]` (Python 3.9, standard library only).
 `python3 -B a2.py --self-test` runs the 9 tests.
 
+**Scope: not engine-agnostic.** `go_lift.py` encodes the conventions of the D0 host: callee names ending in `Unsupported`, `Malformed`, `Budget` or `Ambiguous` that carry a reason argument, a package variable named `…noDispatch…`, and a catalog flag named `requires_hint` beside a `family` key. A2 results hold for hosts that follow those conventions; a host that does not gives an empty ledger (every cluster undeclared, so A2 equals A0), which is the safe failure but no evidence for or against the arm.
+
+`SYSTEM.json` is the system declaration for the harness: `system_id` A2, `program_include` `["*.py","LOCK.txt"]` (the files the pipeline hash covers; `tests/` stays out of the jail).
+
 ## Components (labelled core or Go adapter)
 
 | file | label | what |
@@ -20,7 +24,7 @@ No component names a family, port, constant or site. A target-free check (`tests
 
 ## What it does
 
-1. Lifts `target_source` (static only; every file read is in `provenance_read.jsonl`) into the typed host graph: Field (offset, width, endianness or `dynamic`), Predicate (Const, Range, LenRel, Checksum, Echo), Validator, Probe (precedence position in the early-exit chain), Outcome (class, reason literal or format, site), Declaration (code, catalog or doc, with site), Example (test literals), edges checks, shadows, emits, declares, exemplifies. Written to `artifacts/host_graph.json` (kind `host_graph`, sha256 in the report).
+1. Lifts `target_source` (static only; every file read is in `provenance_read.jsonl`) into the typed host graph: Field (offset, width, endianness or `dynamic`), Predicate (Const, Range, LenRel, Checksum, Echo), Validator, Probe (precedence position in the early-exit chain), Outcome (class, reason literal or format, site), Declaration (code, catalog or doc, with site), Example (test literals), edges checks, shadows, emits, declares, exemplifies. Written to `artifacts/host_graph.json` (kind `host_graph`, sha256 in the report). For the M2 side (integration engineer's request): Validator, Probe and Outcome carry `function_span` and `stmt_span` (`[first line, last line]`, the statement or if-block the predicate or emit sits on); Relation has `fields`, `predicates` and, for tier `correlated`, `state` (`present` or `absent`, one per function that emits an outcome, from a static test: pointer receiver or a write through a selector; `basis` says so); a dynamic Field may carry `bounds_from` (field ids of the locals that offset it); Outcome has `family` only where its file path names a catalog family, else null.
 2. Runs the A0 stages (extract, discover, localise) on the same inputs and references.
 3. Ledger: for each cluster, the modal projection is matched to Outcome reasons (literal or format pattern; the longest literal wins). Candidate sites are narrowed by the grammar (predicates over the decisive byte offsets) and by precedence (first in the chain). Then the tag:
    - **declared_limit**: all remaining candidate sites are typed `Unsupported` refusals, each with its code declaration; or a no-dispatch outcome whose cluster the reference labels name as a family that the catalog flags `requires_hint` for at least 0.8 of its inputs (R-label arms only; under R-none this path cannot fire, because the system cannot try hints).
