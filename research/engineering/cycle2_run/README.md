@@ -1,4 +1,4 @@
-# Cycle 2 run kit (arms 0, K and the placebos P0 to P4 on the IKEv2 notify-arm space)
+# Cycle 2 run kit (arms 0, K and P0 on the IKEv2 notify-arm space)
 
 Author: Engineer. Status: **ready except for the inputs marked MISSING**. The falsifier runs P0 and the arms. The Engineer does not run or steer any arm (D-059), because the Engineer has read the post-hoc localisation.
 
@@ -34,9 +34,9 @@ Author: Engineer. Status: **ready except for the inputs marked MISSING**. The fa
 ## Running it
 
 1. **Dry run.** Run `sh launch_cycle2.sh CONFIG ROOT --preflight-only`. It goes through every step up to the launch, for every arm and seed: the bundle check, input staging, the proposer, task and tagger hashes, and the preflight. It starts no arm process.
-2. **Real run.** Run `P0_REPORT_SHA256=<falsifier's P0 pass report> sh launch_cycle2.sh CONFIG ROOT`, as root.
-   - **When it refuses:** it is not root, a `MISSING` value is left, there is no P0 report hash, or there are fewer than 10 seeds.
-   - **Run order:** seed-major, with the config's arms in config order within each seed: 0, K, then P0 to P4. Nothing is chosen or skipped.
+2. **Real run.** Run `P0_REPORT=<falsifier's P0 pass report file> P0_REPORT_SHA256=<its sha256> sh launch_cycle2.sh CONFIG ROOT`, as root.
+   - **When it refuses:** it is not root, a `MISSING` value is left, the P0 report file is missing or does not hash to `P0_REPORT_SHA256`, or there are fewer than 10 seeds.
+   - **Run order:** seed-major, with the config's arms in config order within each seed: 0, K, then P0. Nothing is chosen or skipped.
    - **Records:** every run appends to `ROOT/cycle2_index.jsonl`, with its arm, seed index, exit code and log directory. The first line records the config hash, the harness hash, the P0 report hash and the mode.
 3. **Outputs.** Each run's log directory holds `summary.json` and `obs.jsonl`. The primary measure is `primary_checks_to_first_pass`. A run that reaches the 2,613-check cap without a pass is marked `censored_at_check_cap`.
 
@@ -53,7 +53,7 @@ The self-test covers all of these: `arm_harness self-test: ok`.
 
 I made stand-ins for the MISSING inputs only: a dummy D0 file, a stand-in TASK.md, an empty S_learn manifest, 10 dummy seeds and `/bin/false` as the gate. Everything else was the real frozen file: proposer v2, tagger v2, `space.json`, the taxonomy, and the real K and P0–P4 bundles from `bundles/`.
 
-`launch_cycle2.sh --preflight-only` gave **PREFLIGHT OK for 70 of 70 arm and seed pairs** in this container. No arm process ran.
+`launch_cycle2.sh --preflight-only` gave **PREFLIGHT OK for 70 of 70 arm and seed pairs** with all seven arms, and 30 of 30 with the cycle-2 arms 0, K and P0 in this container. No arm process ran.
 
 Without a P0 hash the launcher refuses. With the committed config it refuses and lists the MISSING items.
 
@@ -72,4 +72,4 @@ Without a P0 hash the launcher refuses. With the committed config it refuses and
 
 `python3 -B make_bundles.py --self-test` checks that a changed file is refused.
 
-**Placebo arms.** The config runs the falsifier's five placebos as arms P0 to P4, because #109 (B4) asks for the median over five. If the PI wants a single P, dropping P1 to P4 from `arms` is a one-line change. With 10 seeds, the run is 7 arms × 10 = 70 harness runs, each at most 2 h.
+**Placebo arms.** Cycle 2 runs a single placebo, P0, on the falsifier's #119 review. All five placebos are empty, and they are byte-identical in proposal order, so P1 to P4 would only repeat P0. The prereg's median over five placebos applies from cycle 3, when K is non-empty. The P1 to P4 bundles stay in `bundles/` for the record. With 10 seeds, the run is 3 arms × 10 = 30 harness runs, each at most 2 h.

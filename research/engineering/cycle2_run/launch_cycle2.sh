@@ -1,8 +1,9 @@
 #!/bin/sh
 # Operator launcher for cycle 2 (arms 0, K and P). The falsifier runs it (D-059); the Engineer does not.
-#   P0_REPORT_SHA256=<sha256 of the falsifier's P0 pass report> sh launch_cycle2.sh CONFIG HARNESS_ROOT [--preflight-only]
+#   P0_REPORT=<path of the falsifier's P0 pass report> P0_REPORT_SHA256=<its sha256> sh launch_cycle2.sh CONFIG HARNESS_ROOT [--preflight-only]
 # It refuses unless: it runs as root; no MISSING value is left in CONFIG; a P0 report hash is given (arms run only
-# after P0 confirms the first-failure site; a preflight-only dry run does not need one). Runs go in a fixed order,
+# after P0 confirms the first-failure site: the report file must exist and hash to P0_REPORT_SHA256; a preflight-only
+# dry run does not need one). Runs go in a fixed order,
 # seed-major and the config's arms in config order (0, K, P0..P4) within a seed, one harness run each; nothing is chosen or skipped by the operator.
 set -eu
 CONFIG=$1
@@ -14,8 +15,11 @@ HARNESS="$HERE/../arm_harness/arm_harness.py"
 if grep -q '"MISSING' "$CONFIG"; then
   echo "REFUSED: CONFIG still has MISSING values:"; grep -o '"MISSING[^"]*' "$CONFIG" | cut -c2-120; exit 3
 fi
-if [ "$MODE" != "--preflight-only" ] && [ -z "${P0_REPORT_SHA256:-}" ]; then
-  echo "REFUSED: set P0_REPORT_SHA256 to the falsifier's P0 pass report hash; arms run only after P0"; exit 3
+if [ "$MODE" != "--preflight-only" ]; then
+  [ -n "${P0_REPORT:-}" ] && [ -f "$P0_REPORT" ] && [ -n "${P0_REPORT_SHA256:-}" ] || {
+    echo "REFUSED: set P0_REPORT to the falsifier's P0 pass report file and P0_REPORT_SHA256 to its sha256; arms run only after P0"; exit 3; }
+  GOT=$(sha256sum "$P0_REPORT" | cut -d' ' -f1)
+  [ "$GOT" = "$P0_REPORT_SHA256" ] || { echo "REFUSED: P0 report hash $GOT != P0_REPORT_SHA256 $P0_REPORT_SHA256"; exit 3; }
 fi
 mkdir -p "$ROOT"; chmod 700 "$ROOT"
 N=$(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["seeds"]))' "$CONFIG")
