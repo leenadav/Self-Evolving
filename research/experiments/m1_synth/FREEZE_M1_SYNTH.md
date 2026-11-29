@@ -21,6 +21,7 @@ One slot per line, `SLOT | name | owner | status | value`. A repository-file slo
 
 ```
 SLOT | prereg | Theorist | DERIVED | file:research/experiments/m1_synth/PREREG_M1_SYNTH.md sha256=7ee2e33354816562543772970877ef23be365de2a723e53fa8071106550b15c5
+SLOT | amendment_1 | Theorist | PENDING | file:research/experiments/m1_synth/AMENDMENT_1_M1_SYNTH.md sha256=TBD-at-merge  (draft; V12 placebo gap, scope constructs 3 4 5 7 8, V1 on 200 tasks)
 SLOT | power_script | Theorist | DERIVED | file:research/theory/foundations/m1_synth_power.py sha256=90d8d8de9ca5db21042c5831ef687ebea89ee9c00275ef7b665049df3d9871bd
 SLOT | math_floor_file | math lane | DERIVED | file:research/theory/math/S_TH_THM2_FLOOR.md sha256=6827e764c046ffcb9dca1254f47c4e1fa77925dab654a9d2921719e4b9cd598b
 SLOT | dev_measure_script | Theorist | PENDING | file:research/experiments/m1_synth/dev_measure.py sha256=TBD-after-(f)  (provisional now: 58228f6e47035656f095ae24cba44e595126fc56996a8deb940ece8beec22c28)
