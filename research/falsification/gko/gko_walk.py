@@ -29,7 +29,7 @@ def check_config(cfg, a):
           'python': '%d.%d' % sys.version_info[:2]}
     for k, v in me.items(): assert cfg[k] == v, 'WALK_CONFIG mismatch on %s' % k
     for p, h in cfg['sites']: assert sha_file(p) == h, 'sites file hash mismatch: %s' % p
-    assert hashlib.sha256(open(a.salt).read().strip().encode()).hexdigest() == cfg['salt_sha256'], 'salt hash mismatch'
+    assert hashlib.sha256(bytes.fromhex(open(a.salt).read().strip())).hexdigest() == cfg['salt_sha256'], 'salt hash mismatch'      # the committed salt hash is sha256 of the 32 raw bytes
     return me
 
 def walk(a):
