@@ -185,3 +185,34 @@ items i to iii are answered. Remaining points:
    the median of 5 is used per cycle (median of the 5 costs of that cycle), because the A2 statistic is built on it.
 Not blocking: the power tables are guesses until the pilot, as stated; the pilot's r_I is measured on first-in-family cycles (no A2 exist in
 a pilot), which is the right ideal. With 1 to 5 in a rev 4 (and section H applied), I will pass it.
+
+## J. Final pass on #108 at b79d2f3 (D-073): converter d286ed18... and knockout rev 4 (59b1a788...): PASS
+
+**Converter d286ed18...: PASS.** Self-test ok. The shrunk lift is `((a + c·b)/(|A| + c))/b` with `b = n/|E|`: an unseen feature is absent
+(neutral), a never-accepted feature gets `c/(|A| + c)`, at most 1, and with no accepted candidate every weight is exactly 1 (the
+self-test asserts all three). `--items K2,K3` writes no K5 file. This removes the bias of section H.
+
+**Was c = 2 fixed before any data? Yes, and it was not tuned to pass.** There is no real in-space event: all 18 cycle-1 events are outside
+the space. The value is the one I wrote as an example in section H (23:12), and the theorist's commit (23:14) has one value, no sweep. I
+swept it myself on the theorist's two-dimensional toy (kind 3 by field 4, q 0.9, m 3, 2,400 draws; ideal 0.41):
+
+| c | 0.5 | 1 | 2 | 4 | 8 |
+|---|---|---|---|---|---|
+| K ratio | 0.50 | 0.56 | 0.65 | 0.75 | 0.85 |
+
+A smaller c is better for K here, so c = 2 is not the value a tuner would pick to pass; it sits where the outcome is sensitive. That
+sensitivity is the finding: **the verdict (SUPPORTED against BELOW BAR) depends on c, so c is now frozen with the converter hash, and any
+change after the pilot or any run is tuning and voids the study.**
+
+**Is the toy K of about 0.68 honest? Yes, and it is conservative for the converter as built.** I reproduced it: per-family counts
+(the toy's normalisation) give **0.667**. But the real converter counts `|A|` and `|E|` over the whole run, and a family-keyed feature appears only
+in its own family's cycles, so `b` is about a quarter of the toy's. I replicated that (`toy/knockout_run_normalisation_sim.py`, 12 cycles,
+4 families, same estimator): **0.527**. So the toy understates the realised confidence of the weights; the real ratio will come from the
+pilot. The dependence is an estimator property to state, not an artifact favouring K: the weights' sharpness depends on the number of families
+(the ratio of an accepted to an unaccepted weight is `(1 + c·b)/(c·b)`, 7 at `b` = 1/12 and 2.5 at 1/3). Arm 0 and P are unaffected (P permutes the same
+weights).
+
+**Knockout rev 4: PASS.** My four conditions are in: K5 dropped (`--items K2,K3`), only `fam_kind` and `fam_field` tags in the knockout space (first
+cycles are arm 0 exactly; the K-null test must be re-run on the real space), results conditional on the inventory, K against P′ a probe. P (the
+5-permutation median) is the attribution contrast. Standing items, not blocking: the pilot decides R and r_I; c and the converter hash are frozen;
+the K-null test on the knockout space runs before any arm; the clause inventory is published by hash before the first draw.
