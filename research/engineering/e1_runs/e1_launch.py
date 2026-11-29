@@ -3,7 +3,7 @@
 Operator tool; run by the Engineer on the PI's go. Writes nothing it scores.
 
   python3 e1_launch.py --config E1_RUN_CONFIG.json --work W --repo REPO_ENGINEERING_DIR --seeds-file F --out OUT [--parallel 3] [--reference-arm R-none] [--only tree_01:A0:0]"""
-import argparse, concurrent.futures, hashlib, json, os, shutil, subprocess, sys, time
+import argparse, concurrent.futures, hashlib, json, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -12,32 +12,50 @@ def sha_file(p):
     return hashlib.sha256(open(p, "rb").read()).hexdigest()
 
 
-def one(a, cfg, tree, system, seed, ref):
+def attempt(a, cfg, tree, system, seed, idx, ref, hdir):
     work = os.path.join(a.work, tree)
-    tag = "%s.%s.%s.s%d" % (tree, system, ref, seed)
+    tag = "%s.%s.%s.s%d" % (tree, system, ref, idx)
     cdir = os.path.join(a.out, "configs")
     os.makedirs(cdir, exist_ok=True)
-    cpath = os.path.join(cdir, tag + ".json")
+    cpath = os.path.join(cdir, tag + "." + hdir + ".json")
     s = cfg["systems"][system]
     r = subprocess.run([sys.executable, os.path.join(HERE, "e1_runner.py"), "config", "--work", work, "--system", system, "--reference-arm", ref, "--program-dir", os.path.abspath(a.repo),
                         "--program-sha256", s["program_sha256"], "--seed", str(seed), "--budget", json.dumps(cfg["budget"])], capture_output=True, text=True)
     if r.returncode:
-        return tag, "config refused: " + r.stderr[-300:]
+        return tag, None, "config refused: " + r.stderr[-300:]
     doc = json.loads(r.stdout)
     doc["arms"][0]["program_include"] = s["program_include"]
     json.dump(doc, open(cpath, "w"), indent=1, sort_keys=True)
-    hroot = os.path.join(work, a.harness_dir)  # inside the tree's own 0700 work dir
+    hroot = os.path.join(work, hdir)  # inside the tree's own 0700 work dir
     os.makedirs(hroot, mode=0o700, exist_ok=True)
     t0 = time.time()
     cmd = "mount -t tmpfs tmpfs /mnt && exec python3 -I -B %s run --config %s --arm %s --harness-root %s" % (a.harness, cpath, system, hroot)
     p = subprocess.run(["unshare", "-m", "-p", "-f", "--mount-proc", "sh", "-c", cmd], capture_output=True, text=True)
     runs = os.path.join(hroot, "runs")
-    dirs = sorted(d for d in os.listdir(runs) if d.startswith(doc["run_id"] + "." + system + "." + ref + ".s%d" % seed)) if os.path.isdir(runs) else []
-    dst = os.path.join(a.out, "runs", tag)
+    pre = doc["run_id"] + "." + system + "." + ref + ".s%d" % idx  # the harness names the run by seed INDEX
+    dirs = sorted(d for d in os.listdir(runs) if d.startswith(pre + "-")) if os.path.isdir(runs) else []
+    ok, why = False, "no run dir"
     if dirs:
-        shutil.copytree(os.path.join(runs, dirs[-1]), dst, symlinks=True)
-    open(os.path.join(a.out, "runs", tag + ".stdout"), "w").write(p.stdout + "\n--stderr--\n" + p.stderr)
-    return tag, "exit %d, %.0f s, %s" % (p.returncode, time.time() - t0, "copied" if dirs else "NO RUN DIR")
+        rd = os.path.join(runs, dirs[-1])
+        try:
+            sm = json.load(open(os.path.join(rd, "summary.json")))
+            bad = [x for x in sm.get("invalid_reasons", []) if "trace" in x or "researcher" in x or "steering" in x or "restart" in x]
+            has = os.path.exists(os.path.join(rd, "out", "m1", "report.json"))
+            ok = has and not bad
+            why = "ok" if ok else "no report" if not has else "; ".join(bad)
+        except (OSError, ValueError) as e:
+            why = "no summary: %s" % e
+    return tag, (dirs and os.path.join(runs, dirs[-1])), "%s exit %d, %.0f s, %s" % ("VALID" if ok else "INVALID", p.returncode, time.time() - t0, why)
+
+
+def one(a, cfg, tree, system, seed, idx, ref):
+    out = []
+    for n, hdir in enumerate((a.harness_dir, a.harness_dir + "_retry")):  # an invalid run (trace lost or no report) is re-run once in a fresh root, same seed
+        tag, rd, res = attempt(a, cfg, tree, system, seed, idx, ref, hdir)
+        out.append("[%s] %s" % (hdir, res))
+        if res.startswith("VALID") or res.startswith("config refused"):
+            break
+    return tag, " | ".join(out)
 
 
 def main():
@@ -59,10 +77,10 @@ def main():
     for i, (s, salt) in enumerate(zip(sd["seeds"], sd["salts"])):
         assert hashlib.sha256(("e1-seed|%d|%d|%s" % (i, s, salt)).encode()).hexdigest() == cfg["seeds"]["commitments_sha256"][i], "seed %d does not match its commitment" % i
     os.makedirs(os.path.join(a.out, "runs"), exist_ok=True)
-    jobs = [(t, s, sd["seeds"][i]) for i in range(3) for t in cfg["trees"] for s in ("A0", "A2") if (not a.only or "%s:%s:%d" % (t, s, i) in a.only) and "%s:%s:%d" % (t, s, i) not in (a.exclude or [])]
+    jobs = [(t, s, sd["seeds"][i], i) for i in range(3) for t in cfg["trees"] for s in ("A0", "A2") if (not a.only or "%s:%s:%d" % (t, s, i) in a.only) and "%s:%s:%d" % (t, s, i) not in (a.exclude or [])]
     log = open(os.path.join(a.out, "launch.log"), "a")
     with concurrent.futures.ThreadPoolExecutor(a.parallel) as ex:
-        futs = [ex.submit(one, a, cfg, t, s, sd_, a.reference_arm) for t, s, sd_ in jobs]
+        futs = [ex.submit(one, a, cfg, t, s, sd_, i, a.reference_arm) for t, s, sd_, i in jobs]
         for f in concurrent.futures.as_completed(futs):
             tag, res = f.result()
             log.write("%s %s %s\n" % (time.strftime("%H:%M:%S"), tag, res))
