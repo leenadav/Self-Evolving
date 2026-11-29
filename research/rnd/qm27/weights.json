@@ -1,0 +1,44 @@
+{
+ "epochs": 300,
+ "l2": 0.01,
+ "lr": 0.1,
+ "schema": "qm27-weights/1",
+ "seeds": [
+  5,
+  6,
+  7
+ ],
+ "skipped": [
+  "s5/E3-s1-i8",
+  "s6/E1-s3-i3",
+  "s7/E1-s3-i8",
+  "s7/E4-s3-i8"
+ ],
+ "tasks": 86,
+ "w": {
+  "bias": 0.0,
+  "const=c": -0.326714,
+  "const=v": 0.326714,
+  "depth": 0.039979,
+  "loop=flat": 0.049471,
+  "loop=loop": -0.049471,
+  "mass": 0.892019,
+  "near": -0.436444,
+  "near_inf": -0.046338,
+  "op=Eq": 0.229029,
+  "op=GtE": -0.105759,
+  "op=In": 0.326714,
+  "op=Is": -0.131788,
+  "op=LtE": -0.022506,
+  "op=LtELtE": -0.29569,
+  "opnd=BinOp:Add": 0.635833,
+  "opnd=BinOp:BitAnd": 0.229029,
+  "opnd=BinOp:Mod": 0.252675,
+  "opnd=Call": -0.669751,
+  "opnd=Name": -0.533237,
+  "opnd=Subscript": 0.08545,
+  "ord": -0.570938,
+  "ord0": 0.856032,
+  "pos": -0.369285
+ }
+}
