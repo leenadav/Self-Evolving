@@ -153,6 +153,17 @@ SERVER_FLAGS = {"-m": None, "--model": None, "--alias": None, "--host": lambda v
                 "--port": str.isdigit, "-t": str.isdigit, "--threads": str.isdigit, "-c": str.isdigit,
                 "--ctx-size": str.isdigit, "--parallel": str.isdigit, "-np": str.isdigit}
 SERVER_SWITCHES = {"--no-webui", "--jinja"}
+# llama-server also reads LLAMA_ARG_* variables as flags, so they bypass the argv check: none is allowed
+# (local_llm_server.sh sets none). LLAMA_* and GGML_* variables are recorded in every snapshot.
+SERVER_ENV_ALLOWED = set()
+
+
+def server_env(pid):
+    """(recorded LLAMA_*/GGML_* variables, disallowed LLAMA_ARG_* names) from /proc/PID/environ."""
+    with open("/proc/%d/environ" % pid, "rb") as f:
+        pairs = [x.decode("utf-8", "replace").split("=", 1) for x in f.read().split(b"\0") if b"=" in x]
+    rec = {k: v for k, v in pairs if k.startswith(("LLAMA_", "GGML_"))}
+    return rec, sorted(k for k in rec if k.startswith("LLAMA_ARG_") and k not in SERVER_ENV_ALLOWED)
 
 
 def server_argv_problems(argv):
@@ -209,6 +220,7 @@ def server_identity(pid, model_file):
                 model_arg = a.split("=", 1)[1]
         r["model_arg"] = model_arg
         r["argv_disallowed"] = server_argv_problems(argv)
+        r["env"], r["env_disallowed"] = server_env(pid)
         cwd = os.readlink("/proc/%d/cwd" % pid)
         r["model_arg_realpath"] = os.path.realpath(os.path.join(cwd, model_arg)) if model_arg else None
         r["exe"] = os.readlink("/proc/%d/exe" % pid)
@@ -250,6 +262,10 @@ def identity_problems(name, snaps, call_ids, exe_sha256=None, model_sha256=None)
             continue
         if s.get("argv_disallowed"):
             out.append("local provider %s: server argv outside the allowlist: %s" % (name, " ".join(s["argv_disallowed"])))
+        if s.get("env_disallowed"):
+            out.append("local provider %s: server environment sets %s" % (name, " ".join(s["env_disallowed"])))
+        if s.get("env") != s0.get("env"):
+            out.append("local provider %s: server environment changed between start and %s" % (name, s.get("at")))
         if exe_sha256 and s.get("exe_sha256") != exe_sha256:
             out.append("local provider %s: server executable is not the pinned build at %s" % (name, s.get("at")))
         if model_sha256 and "model_file_sha256_now" in s and s["model_file_sha256_now"] != model_sha256:
@@ -936,8 +952,9 @@ def _identity_self_test(d):
     pidf = os.path.join(d, "srv.pid")
     exe_pin = [_sha_path(fake)]
 
-    def start(path, extra=()):
-        pr = subprocess.Popen([fake, "-m", path, "--host", "127.0.0.1", "--jinja"] + list(extra), stdout=subprocess.PIPE)
+    def start(path, extra=(), env=None):
+        pr = subprocess.Popen([fake, "-m", path, "--host", "127.0.0.1", "--jinja"] + list(extra), stdout=subprocess.PIPE,
+                              env=dict({"PATH": "/usr/bin:/bin", "GGML_SCHED_DEBUG": "0"}, **(env or {})))
         assert pr.stdout.readline().strip() == b"up"
         with open(pidf, "w") as f:
             f.write(str(pr.pid))
@@ -1005,6 +1022,14 @@ def _identity_self_test(d):
     g = gwy("id-exe")
     g.close()
     assert any("not the pinned build" in x for x in g.local_server_problems()), g.local_server_problems()
+    pr.kill(); pr.wait()
+    # a model-altering flag passed through the environment, which the argv check cannot see
+    exe_pin[0] = _sha_path(fake)
+    pr = start(model, env={"LLAMA_ARG_LORA": model})
+    g = gwy("id-env")
+    g.close()
+    assert any("environment sets LLAMA_ARG_LORA" in x for x in g.local_server_problems()), g.local_server_problems()
+    assert g.server_snaps["loc"][0]["env"]["GGML_SCHED_DEBUG"] == "0"
     pr.kill(); pr.wait()
     # no pid file at all
     os.unlink(pidf)
