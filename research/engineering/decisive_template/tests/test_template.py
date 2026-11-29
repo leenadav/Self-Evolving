@@ -23,9 +23,11 @@ class TestTemplate(unittest.TestCase):
         self.assertTrue(any(p.startswith("placeholder left") for p in probs))
 
     def test_filled_without_a1(self):
-        cfg, probs = P.pin(T, REPO, VALS, omit=("A1",))
+        cfg, probs = P.pin(T, REPO, VALS, omit={"A1": P.A1_DEFERRED})
         self.assertEqual(probs, [])
-        self.assertEqual(cfg["_omitted"], ["A1"])
+        self.assertEqual(cfg["_omitted"], [{"arm": "A1", "reason": "A1 deferred: M2-only arm, H-A2-2 not read until A1 is frozen"}])
+        _, probs = P.pin(T, REPO, VALS, omit={"A1": ""})
+        self.assertIn("omitting A1 needs a reason", probs)
         self.assertEqual([a["system_id"] for a in cfg["arms"]], ["A0", "A2", "A2-P", "A2-L"])
         a2 = [a["program_sha256"] for a in cfg["arms"][1:]]
         self.assertEqual(len(set(a2)), 1)  # one tree, told apart by system id and driver argument only
@@ -34,7 +36,7 @@ class TestTemplate(unittest.TestCase):
     def test_repeated_ids_refused(self):
         t = json.loads(json.dumps(T))
         t["arms"][3]["system_id"] = "A2"
-        _, probs = P.pin(t, REPO, VALS, omit=("A1",))
+        _, probs = P.pin(t, REPO, VALS, omit={"A1": P.A1_DEFERRED})
         self.assertTrue(any("distinct" in p for p in probs))
 
     def test_driver_commands(self):

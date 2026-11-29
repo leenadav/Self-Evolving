@@ -18,9 +18,13 @@ A2, A2-P and A2-L share one program tree hash. They differ only in the driver ar
 
 Tree hashes at `062921e` + this template (informative, not pins): A0 `2eeb8cdb…`, A2/A2-P/A2-L `acae4db8…`. They change if this driver changes. The pins are taken at the draw.
 
-## Open item: A1
+## A1 (PI ruling, 2026-11-29)
 
-The prereg defines A1 as "A0 plus the repair-template spaces (option E), as in the plan". No A1 system exists in the repository. The template keeps an A1 row marked NOT BUILT, so `pin_config.py` refuses the config until A1 is built and declared, or until the PI rules on `--omit A1` (the omission is then recorded in the config's `_omitted`).
+The prereg defines A1 as A0 plus the repair-template spaces. That is an M2-only addition, so A1's M1 output is A0's. H-M1-a, H-M1-ref, H-A2-1 and the A2-L reading need no A1 run.
+
+The first decisive runs use `--omit A1`. The config then records `{"arm": "A1", "reason": "A1 deferred: M2-only arm, H-A2-2 not read until A1 is frozen"}` in `_omitted`. A1 is deferred, not dropped.
+
+The Engineer builds A1 from public and dev material only, with its own system_id and pipeline hash. It is frozen and delta-audited before any arm's M2 decisive result is unblinded to builders. If it is not frozen by then, H-A2-2 is reported as not tested, and it is never run post hoc. Any other omission needs `--omit ARM=REASON`, and an empty reason is refused.
 
 ## Dev check (not decisive, never valid)
 

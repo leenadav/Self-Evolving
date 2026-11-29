@@ -7,7 +7,8 @@ draw.json maps each placeholder (DRAW_*, PIN_* other than PIN_TREE_SHA) to its v
 one-element list holding the placeholder. program_dir becomes absolute under REPO_ROOT and program_sha256 is the
 harness tree hash of the include-filtered copy (harness_v2.copy_program, then arm_harness.tree_sha), the same
 computation the harness checks. The output is refused while any placeholder remains, while an arm is marked NOT BUILT,
-or when system ids repeat. --omit ARM drops an arm and records the omission in the output's _omitted list."""
+or when system ids repeat. --omit ARM=REASON drops an arm and records it with its reason in the output's _omitted list
+(--omit A1 alone records the PI's ruling: A1 deferred, H-A2-2 not read until A1 is frozen)."""
 import argparse
 import json
 import os
@@ -52,12 +53,17 @@ def fill(x, values):
     return x
 
 
+A1_DEFERRED = "A1 deferred: M2-only arm, H-A2-2 not read until A1 is frozen"  # PI ruling, 2026-11-29
+
+
 def pin(template, repo, values, omit=()):
+    """omit: {arm name: reason}; every omission must carry its reason, which the config records."""
     cfg = json.loads(json.dumps(template))
+    omit = dict(omit)
+    problems = ["omitting %s needs a reason" % k for k, v in sorted(omit.items()) if not str(v or "").strip()]
     cfg["arms"] = [a for a in cfg["arms"] if a["name"] not in omit]
     if omit:
-        cfg["_omitted"] = sorted(omit)
-    problems = []
+        cfg["_omitted"] = [{"arm": k, "reason": omit[k]} for k in sorted(omit)]
     for a in cfg["arms"]:
         if "NOT BUILT" in a.get("_status", ""):
             problems.append("arm %s is not built" % a["name"])
@@ -79,7 +85,7 @@ def main(argv=None):
     ap.add_argument("--repo", required=True)
     ap.add_argument("--values")
     ap.add_argument("--out")
-    ap.add_argument("--omit", action="append", default=[])
+    ap.add_argument("--omit", action="append", default=[], help="ARM=REASON; --omit A1 alone records the PI's A1 deferral")
     ap.add_argument("--hashes", action="store_true")
     a = ap.parse_args(argv)
     t = json.load(open(a.template))
@@ -88,7 +94,11 @@ def main(argv=None):
             if "NOT BUILT" not in arm.get("_status", ""):
                 print(arm["name"], tree_hash(os.path.join(a.repo, arm["program_dir"]), arm["program_include"]))
         return 0
-    cfg, problems = pin(t, a.repo, json.load(open(a.values)) if a.values else {}, a.omit)
+    omit = {}
+    for o in a.omit:
+        k, _, v = o.partition("=")
+        omit[k] = v if v else (A1_DEFERRED if k == "A1" else "")
+    cfg, problems = pin(t, a.repo, json.load(open(a.values)) if a.values else {}, omit)
     if problems:
         print("\n".join("refused: " + p for p in problems), file=sys.stderr)
         return 2
