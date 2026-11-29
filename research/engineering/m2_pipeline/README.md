@@ -17,8 +17,8 @@ It writes the following files to OUTDIR:
 
 | Stage | What it does |
 | --- | --- |
-| 4 Acquire | **code:** decision literals at and around the M1 sites (comparison operands, case labels, members of literal sets).<br>**traffic:** the values the gap inputs carry at the field where correctly handled inputs carry those literals. Offsets 0 to 63 are searched, with widths 1, 2 and 4 in both byte orders. **length:** for a `<`, `<=`, `>`, `>=` bound at the site, the gap inputs' lengths less 0 to 16 header bytes that sit just past the bound.<br>**labels** (R-label, R-all): the expected projection, but only when labels agree with the projections of handled inputs.<br>**spec** (R-spec, R-all): numbers near the site's literals in the spec corpus. |
-| 5 Construct | Text-level edit templates on the site lines: `disjunct` (X == L becomes X == L or X == V, spelled in the file's language), `case_add`, `set_add`, `bound` (move a < <= > >= bound just enough to admit V) and `clone_arm` (labels only: a copy of the arm testing V and printing the expected projection). |
+| 4 Acquire | **code:** decision literals at and around the M1 sites (comparison operands, case labels, members of literal sets).<br>**traffic:** the values the gap inputs carry at the field where correctly handled inputs carry those literals. Offsets 0 to 63 are searched, with widths 1, 2 and 4 in both byte orders. **length:** for a `<`, `<=`, `>`, `>=` bound at the site, the gap inputs' lengths less 0 to 16 header bytes that sit just past the bound. **field bound:** for such a bound, a field (as for traffic, plus offsets −16 to −1 from the end) where most gap inputs sit just past it gives the value that admits them all.<br>**dispatch keys:** keys of `LIT: name` tables in the site's file join the site literals.<br>**labels** (R-label, R-all): the expected projection, but only when labels agree with the projections of handled inputs; with no label on the gap's own inputs, the label of labelled inputs that share the gap's byte signature and its bad projection.<br>**spec** (R-spec, R-all): numbers near the site's literals in the spec corpus. |
+| 5 Construct | Text-level edit templates on the site lines: `disjunct` (X == L becomes X == L or X == V, spelled in the file's language), `case_add`, `set_add`, `bound` (move a < <= > >= bound just enough to admit V) `clone_arm` (labels only: a copy of the arm testing V and printing the expected projection) and `clone_dispatch` (labels only, two sites: a copy of a dispatched handler printing the expected projection, plus a table entry for V). |
 | 6 Search | Each candidate is applied to a scratch copy and judged on interface inputs only. **Gain** counts gap inputs that move off the bad projection (to the label when labels are usable). **Harm** counts changed projections among up to 200 sampled non-gap inputs. Candidates are ordered by harm ascending, then gain descending, then edit size, then the size of a bound move, then id. If `ARM_BROKER` is set, the top 20 are also sent to the broker's `check` verb (S1 to S6). Nothing is ever submitted. |
 
 The search runs candidates in one of two ways:
@@ -33,7 +33,7 @@ The search runs candidates in one of two ways:
 
 - Without `rebuild`, a compiled target's candidates do not build, so they are ordered by edit size only.
 - The search applies diffs with its own writer, not with `patch`. The gate's own diff checks (prereg 5.2) are the authority. Sites in tests, vendored code and fixtures are skipped so that no such diff is built.
-- The templates are single-line, single-site edits. Fixes that need a new function, a new parser or edits at two sites are out of reach.
+- The templates are single-line, single-site edits, except `clone_dispatch` (a copied handler plus one dispatch-table entry, labels only). Fixes that need a new parser or other multi-site edits are out of reach.
 - The traffic acquisition reads fixed offsets. A field behind a variable-length header will not be found.
 - LLM roles (`--llm on`) are not wired, because no spend is allowed before Lee's pilot card. The local model could later propose values or name templates, but never act as acceptance.
 - Only toy targets have been run: those built in the tests and one M3 development-split task. Nothing has run on the real engine.
@@ -57,6 +57,10 @@ The M3 development split may shape M2. The test split is never looked at. Each a
 | Addition | Prompted by | Note |
 | --- | --- | --- |
 | **length** values for site bounds, least bound move first among equals, and `gaps_without_space.json` | M3 dev split, condition E1, stage 1, index 17, seed 5 (`engine.py` sha256 `5e7852db…`) | [PRACTICE_M3_DEV.md](PRACTICE_M3_DEV.md) |
+| **clone_dispatch** (multi-site): copy a handler named in a `LIT: name` dispatch table as `<name>_m2` printing the expected projection, and add the gap's value to the table; dispatch-table keys join the site literals | Hardening round, blind spot (a) "missing family needing a two-site edit", designed on tasks 1–15 of the M3 dev batch | [PRACTICE_M3_BATCH.md](PRACTICE_M3_BATCH.md) |
+| **end-relative fields**: traffic and signature offsets −16 … −1 counted from the input's end | Blind spot (b) "type field not at a fixed small offset", tasks 1–15 | [PRACTICE_M3_BATCH.md](PRACTICE_M3_BATCH.md) |
+| **linked labels**: with no label on the gap's own inputs, the label shared by labelled inputs that answer the same bad projection and match the gap's byte signature (`expected_projection_source` in knowledge.json) | Blind spot (c) "no expected label", tasks 1–15 | [PRACTICE_M3_BATCH.md](PRACTICE_M3_BATCH.md) |
+| **field bound** values: for a `<`, `<=`, `>`, `>=` site bound, a field where at least 80 % of gap inputs sit just past it gives the value that moves the bound past all of them | Blind spot (e) "range bound on a varying field", task 3 of the batch (E1/s2/i3, `engine.py` sha256 `a70bf9b6…`) | [PRACTICE_M3_BATCH.md](PRACTICE_M3_BATCH.md) |
 
 ## Hooks for derived systems
 

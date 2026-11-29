@@ -149,9 +149,18 @@ def literal_values(items):
 
 
 def read_field(data, off, width, order):
+    """off >= 0 counts from the start; off < 0 from the end (-1 is the last byte), for fields behind a variable-length
+    part, whose position is fixed only relative to the end."""
+    if off < 0:
+        off = len(data) + off
+        if off < 0:
+            return None
     if off + width > len(data):
         return None
     return int.from_bytes(data[off:off + width], order)
+
+
+END_OFFSETS = 16  # fields read relative to the input's end: -1 .. -16
 
 
 def traffic_values(gap_data, good_data, lits, max_off=64):
@@ -164,7 +173,7 @@ def traffic_values(gap_data, good_data, lits, max_off=64):
         return []
     for width in (1, 2, 4):
         for order in ("big", "little") if width > 1 else ("big",):
-            for off in range(0, max_off):
+            for off in list(range(0, max_off)) + list(range(-END_OFFSETS, 0)):
                 good = [read_field(d, off, width, order) for d in good_data]
                 good = [v for v in good if v is not None]
                 if len(good) < 3:
@@ -205,6 +214,41 @@ def length_values(gap_data, items):
                     found[v] = max(found[v], c)
                     near[v] = min(near.get(v, 1 << 40), abs(v - lit))
     return [(v, c) for v, c in sorted(found.items(), key=lambda t: (near[t[0]], -t[1], t[0]))]
+
+
+FIELD_PAST_SHARE = 0.8  # bound knowledge from fields: share of gap inputs whose field value sits just past the bound
+
+
+def field_bound_values(gap_data, items, max_off=64):
+    """Values for bound items that a field carries: at each field (offsets 0..max_off-1 and -END_OFFSETS..-1, widths
+    1/2/4, both byte orders), when at least FIELD_PAST_SHARE of the gap inputs hold a value just past one site bound
+    (failing it, within max(4, bound // 4)), the value that moves that bound past all of them. Nearest first.
+    Returns [(value, share)]."""
+    bounds = [(it["op"], it["value"]) for it in items if it["kind"] == "cmp" and it["op"] in ("<", "<=", ">", ">=")]
+    if not bounds or not gap_data:
+        return []
+    found, near = {}, {}
+    for width in (1, 2, 4):
+        for order in ("big", "little") if width > 1 else ("big",):
+            for off in list(range(0, max_off)) + list(range(-END_OFFSETS, 0)):
+                vals = [read_field(d, off, width, order) for d in gap_data]
+                vals = [v for v in vals if v is not None]
+                if len(vals) < max(2, int(FIELD_PAST_SHARE * len(gap_data))):
+                    continue
+                for op, lit in set(bounds):
+                    win = max(4, lit // 4)
+                    past = [v for v in vals if {"<": v >= lit, "<=": v > lit, ">": v <= lit, ">=": v < lit}[op]
+                            and abs(v - lit) <= win]
+                    share = len(past) / float(len(gap_data))
+                    if share < FIELD_PAST_SHARE:
+                        continue
+                    v = max(past) if op in ("<", "<=") else min(past)
+                    if v < 0 or v >= (1 << 32):
+                        continue
+                    d = abs(v - lit)
+                    if v not in found or (d, -share) < (near[v], -found[v]):
+                        found[v], near[v] = round(share, 3), d
+    return [(v, s) for v, s in sorted(found.items(), key=lambda t: (near[t[0]], -t[1], t[0]))]
 
 
 def spec_values(spec_dir, lits, limit=32):
@@ -302,6 +346,95 @@ def unified(rel, old, new):
     return "".join(d)
 
 
+DISPATCH_ENTRY = re.compile(r"(?P<k>" + LIT + r")\s*:\s*(?P<h>[A-Za-z_]\w*)")
+STR_LIT = re.compile(r"\"[^\"\\\n]*\"|'[^'\\\n]*'")
+MAX_HANDLERS = 16
+
+
+def function_span(rel, lines, name):
+    """(start, end) 0-based inclusive of the definition of name: an indented block for .py, braces otherwise."""
+    if rel.endswith(WORD_BOOL):
+        rx = re.compile(r"^(\s*)def\s+" + re.escape(name) + r"\s*\(")
+        for i, x in enumerate(lines):
+            m = rx.match(x)
+            if m:
+                ind, j = len(m.group(1)), i + 1
+                while j < len(lines) and (not lines[j].strip() or len(lines[j]) - len(lines[j].lstrip()) > ind):
+                    j += 1
+                while j - 1 > i and not lines[j - 1].strip():
+                    j -= 1
+                return i, j - 1
+        return None
+    rx = re.compile(r"^\s*func\s+(\([^)]*\)\s*)?" + re.escape(name) + r"\s*\(|^[\w\s\*]*\b" + re.escape(name) + r"\s*\([^;]*$")
+    for i, x in enumerate(lines):
+        if rx.match(x) and "{" in "".join(lines[i:i + 3]):
+            depth, seen = 0, False
+            for j in range(i, len(lines)):
+                code = lines[j].split("//", 1)[0]
+                depth += code.count("{") - code.count("}")
+                seen = seen or "{" in code
+                if seen and depth <= 0:
+                    return i, j
+            return None
+    return None
+
+
+def dispatch_keys(lines):
+    keys = set()
+    for line in lines:
+        ents = list(DISPATCH_ENTRY.finditer(line))
+        if len(ents) >= 2:
+            keys |= {parse_int(m.group("k")) for m in ents}
+    return keys
+
+
+def clone_dispatch(rel, lines, values, expect, limit):
+    """Multi-site template for a family the engine lacks entirely: a dispatch table line (literal keys mapped to
+    handler names defined in the same file) gains V mapped to a copy of one handler, renamed, whose single string
+    literal becomes the expected projection. One candidate per (table, handler, value); the search keeps what works.
+    Only when the expected projection is known (labels), never as a guess."""
+    out = []
+    if expect is None or any(q in expect for q in "\"'\\\n"):
+        return out
+    for n, line in enumerate(lines):
+        if BUILD_LINE.match(line):
+            continue
+        ents = list(DISPATCH_ENTRY.finditer(line.split("#", 1)[0] if rel.endswith(WORD_BOOL) else line.split("//", 1)[0]))
+        if len(ents) < 2:
+            continue
+        keys = {parse_int(m.group("k")) for m in ents}
+        handlers = []
+        for m in ents:
+            if m.group("h") not in handlers:
+                handlers.append(m.group("h"))
+        last = ents[-1]
+        for h in handlers[:MAX_HANDLERS]:
+            span = function_span(rel, lines, h)
+            if not span:
+                continue
+            a, b = span
+            body = lines[a:b + 1]
+            strs = [x for y in body for x in STR_LIT.findall(y)]
+            if len(set(strs)) != 1:
+                continue
+            new_name = "%s_m2" % h
+            q = strs[0][0]
+            clone = [re.sub(r"\b%s\b" % re.escape(h), new_name, body[0], count=1)] + body[1:]
+            clone = [y.replace(strs[0], q + expect + q) for y in clone]
+            for v in values:
+                if v in keys:
+                    continue
+                entry = ", %s: %s" % (fmt_like(v, last.group("k")), new_name)
+                table = line[:last.end()] + entry + line[last.end():]
+                new = list(lines)
+                new[n] = table
+                new = new[:b + 1] + [""] + clone + new[b + 1:]
+                out.append(("clone_dispatch", new, v, n + 1))
+                if len(out) >= limit:
+                    return out
+    return out
+
+
 def construct(src, gap, knowledge, max_candidates):
     """Candidates [{candidate_id, diff, rel, new_lines, template, value, sources}] and the components they come from."""
     cands, seen = [], set()
@@ -323,6 +456,22 @@ def construct(src, gap, knowledge, max_candidates):
                                   "move": abs(v - it["value"]) if tmpl == "bound" else 0})
                     if len(cands) >= max_candidates:
                         return cands
+    expect = knowledge.get("expect")
+    if expect is not None:
+        done = set()
+        for site in knowledge["sites"]:
+            if site["rel"] in done:
+                continue
+            done.add(site["rel"])
+            vals = [v for v, _ in knowledge["values"]][:8]
+            for tmpl, new, v, ln in clone_dispatch(site["rel"], site["lines"], vals, expect, max_candidates - len(cands)):
+                diff = unified(site["rel"], site["lines"], new)
+                h = sha(diff.encode())
+                if h in seen:
+                    continue
+                seen.add(h)
+                cands.append({"candidate_id": "c" + h[:16], "diff": diff, "rel": site["rel"], "new_lines": new,
+                              "template": tmpl, "value": v, "value_source": "traffic", "line": ln, "move": 0})
     return cands
 
 
@@ -447,6 +596,45 @@ def expected_projection(cluster, labels, proj, handled):
     return v if c / float(len(cluster)) >= 0.8 else None
 
 
+SIG_OFFSETS = 16      # byte positions (from the start and from the end) that may form a cluster's signature
+SIG_SHARE = 0.8       # a position is in the signature when this share of the cluster carries one byte value there
+LINK_MATCH = 0.8      # a labelled input is linked when it matches this share of the signature positions
+LINK_MIN = 2          # and at least this many linked inputs agree
+
+
+def signature(datas):
+    """Positions where the cluster is near-constant: [(offset, byte)], offset < 0 counting from the end."""
+    sig = []
+    if not datas:
+        return sig
+    for off in list(range(SIG_OFFSETS)) + list(range(-SIG_OFFSETS, 0)):
+        vals = collections.Counter(read_field(d, off, 1, "big") for d in datas)
+        v, c = vals.most_common(1)[0]
+        if v is not None and c / float(len(datas)) >= SIG_SHARE:
+            sig.append((off, v))
+    return sig
+
+
+def linked_label(cluster_data, labelled, labels_agree):
+    """The label for a gap whose own inputs carry none: labelled inputs answered the same bad projection, disagree
+    with it, and share the cluster's byte signature. labelled: [(data, label)]. None unless LINK_MIN of them match
+    and LINK_MATCH of the matches agree on one label, and only when labels agree with handled projections."""
+    if not labels_agree or not labelled:
+        return None
+    sig = signature(cluster_data)
+    if not sig:
+        return None
+    hits = collections.Counter()
+    for d, lab in labelled:
+        m = sum(1 for off, v in sig if read_field(d, off, 1, "big") == v)
+        if m / float(len(sig)) >= LINK_MATCH:
+            hits[lab] += 1
+    if not hits:
+        return None
+    lab, c = hits.most_common(1)[0]
+    return lab if c >= LINK_MIN and c / float(sum(hits.values())) >= LINK_MATCH else None
+
+
 def run(a, hooks=None):
     """hooks (None for this pipeline itself): an object a derived system (arm A2) passes to add knowledge and
     candidates and to route candidates out of the space. With hooks None the behaviour is this pipeline's alone."""
@@ -510,6 +698,8 @@ def run(a, hooks=None):
         lits = set()
         for s in sites:
             lits |= literal_values(s["items"])
+        for s in sites:  # dispatch-table keys in the site's file, so traffic can find the value a missing family carries
+            lits |= dispatch_keys(s["lines"])
         # traffic knowledge: values the gap inputs carry where handled inputs carry site literals
         sample_good = handled if len(handled) <= 400 else rng.sample(handled, 400)
         tv = traffic_values([data(i) for i in cluster[:400]], [data(i) for i in sample_good], lits)
@@ -518,10 +708,23 @@ def run(a, hooks=None):
         values += [(v, "traffic") for v, _ in length_values([data(i) for i in cluster[:400]],
                                                              [it for st in sites for it in st["items"]])
                    if v not in have][:a.max_values]
+        have = {v for v, _ in values}
+        values += [(v, "traffic") for v, _ in field_bound_values([data(i) for i in cluster[:400]],
+                                                                 [it for st in sites for it in st["items"]])
+                   if v not in have][:a.max_values]
         if "spec" in refs:
             have = {v for v, _ in values}
             values += [(v, "spec") for v in spec_values(P(refs["spec"]), lits) if v not in have][:a.max_values]
         expect = expected_projection(cluster, labels, proj, handled)
+        expect_source = "labels" if expect is not None else None
+        if expect is None and labels:
+            known = [i for i in handled if i in labels]
+            agree = bool(known) and sum(1 for i in known if proj.get(i, "").strip() == labels[i]) / float(len(known)) >= 0.9
+            cset = set(cluster)
+            dis = [(data(i), labels[i]) for i in sorted(labels) if i in paths and i not in cset
+                   and proj.get(i) == bad and labels[i] != bad.strip()]
+            expect = linked_label([data(i) for i in cluster[:400]], dis, agree)
+            expect_source = "linked_labels" if expect is not None else None
         knowledge = {"sites": sites, "values": values, "expect": expect}
         if hooks:
             hooks.acquire(g, knowledge, {"src": src, "gap_data": [data(i) for i in cluster[:400]],
@@ -570,6 +773,7 @@ def run(a, hooks=None):
                                                                      for it in s["items"]]} for s in sites],
                        "traffic_values": [{"value": v, "score": sc, "field": w} for v, sc, w in tv[:a.max_values]],
                        "values": values, "expected_projection_from_labels": expect is not None,
+                       "expected_projection_source": expect_source,
                        "bad_projection_sha256": sha(bad.encode()), "handled_inputs": len(handled),
                        "retention_sample": len(keep)}, f, indent=1, sort_keys=True)
 
