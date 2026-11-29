@@ -13,6 +13,10 @@ SRC_TABLES = dev_tables(1)
 CONDITIONS = ("E1", "E2", "E3", "E4", "E5")
 
 
+import functools
+
+
+@functools.lru_cache(maxsize=None)
 def condition_tables(cond):
     """Tables per condition with the non-plantable (key, recipe) pairs dropped and each key's row renormalised (Theorist ruling 5)."""
     tables, kw = _raw_condition_tables(cond)

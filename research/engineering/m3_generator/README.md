@@ -26,5 +26,13 @@ Writes the bundle (`engine.py` = T, `tests/`, `docs/`, `inputs/`, `space.json`, 
 6. **Cost counted after the local gates** (Theorist's ruling): `check` is the secondary cost, `submit` (budget Q = 100) the primary.
 7. **v-doc and v-spec leak the truth by design** when they are the recipe: the doc table is a separate file (`docs/constants.md`) and the spec table is `SPEC.md` (off by default), so V4's trace scan should exclude those two reference files and cover tests, ENGINE.md, comments and engine.py.
 
-## Not in this PR
-`selftest.py` (V1 to V10 with numbers), the gate adapter to `arm_harness`, the pilot script and the manifest writer (PR 2 and PR 3). The O arm (second implementation) is deferred, as agreed. No claim is made yet that V1 to V10 pass: only the tests in `tests/test_core.py` have run.
+## Not built
+The O arm (second implementation) is deferred, as agreed. The real tables, the HMAC secret and the sealed seeds are held by the protocol falsifier.
+
+## Self-tests, gate adapter, pilot and manifest (PR 2 and PR 3)
+
+- `python3 selftest.py [--quick|--full] [--only V1,V7] [--out report.json]` runs V1 to V10 and prints the numbers; exit 0 only if all pass. V7 is two checks: V7a draws (key, r*) 10^6 times against the renormalised tables (cells with mass >= 0.05 within 2 pp, chi-square p > 0.01), V7b checks on built tasks that the realised (key, r*) equals the drawn one and max z <= 4. V5 reports three surface classifiers and the Bayes-optimal accuracy of predicting r* from dispatch alone, computed from the tables.
+- `python3 gate_cli.py --hidden DIR.hidden check|submit CANDIDATE_FILE` is the sealed gate for the arm harness (`check_cmd` and `submit_cmd`): exit 0 on a pass, last stdout line JSON `{"stage","failure"}`.
+- `python3 pilot.py --n 60 --out pilot.json` measures sigma_d, E log2 G0, r_I, the N distribution and the generation time on development tasks. Arm I is an idealised K (tag marginals of the source tables, plus the gap-key prior), a stand-in until the harness runs the real K arm.
+- `python3 manifest.py --pilot pilot.json --n-source 40 --out manifest.json` writes N_eval and the minimal detectable effect per condition. `--self-test` checks it.
+- Non-plantable pairs: v-next and v-mode at the threshold keys 3, 5, 7, 8 and 12 (38 pairs); `r_def(k)` is the plantable recipe with the highest cold weight at key k.

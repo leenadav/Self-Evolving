@@ -8,9 +8,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import m3_common as C, m3_task as T, m3_bundle as B, m3_analyser as A, generate as G
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SIZES = {"quick": dict(v1=3, v2=12, v2_inputs=20000, v3=24, v3_alt=100, v4=24, v5=40, v6=60, v7_draws=3000, v7_tasks=0, v8=8, v8_full=4, v9=6, v10=8),
-         "default": dict(v1=10, v2=60, v2_inputs=50000, v3=100, v3_alt=200, v4=100, v5=120, v6=200, v7_draws=10000, v7_tasks=0, v8=40, v8_full=12, v9=20, v10=30),
-         "full": dict(v1=100, v2=200, v2_inputs=100000, v3=200, v3_alt=400, v4=200, v5=300, v6=200, v7_draws=10000, v7_tasks=0, v8=200, v8_full=30, v9=200, v10=200)}
+SIZES = {"quick": dict(v1=3, v2=12, v2_inputs=20000, v3=24, v3_alt=100, v4=24, v5=40, v6=60, v7_draws=100000, v7_tasks=0, v8=8, v8_full=4, v9=6, v10=8),
+         "default": dict(v1=10, v2=60, v2_inputs=50000, v3=100, v3_alt=200, v4=100, v5=120, v6=200, v7_draws=1000000, v7_tasks=0, v8=40, v8_full=12, v9=20, v10=30),
+         "full": dict(v1=100, v2=200, v2_inputs=100000, v3=200, v3_alt=400, v4=200, v5=300, v6=200, v7_draws=1000000, v7_tasks=0, v8=200, v8_full=30, v9=200, v10=200)}
 
 
 def dev_tasks(n, cond="E1", part="D", offset=0, stage=1):
@@ -228,7 +228,20 @@ def v5(n, **kw):
         return ok / float(len(test))
 
     acc_full = nb(feats_full); acc_struct = nb(feats_struct); acc_disp = nb(feats_dispatch)
-    acc = max(acc_full, acc_struct, acc_disp)
+    # Bayes-optimal accuracy of predicting r* from dispatch alone, from the tables (Theorist ruling): P(k, d) = pi_k * share of dispatch d among the part's families compatible with k
+    tables, kwts = G.condition_tables("E1")
+    fams_h = [f for f in C.all_families() if C.family_part(f) == "H"]
+    bayes = 0.0
+    for d in ("D1", "D2", "D3", "D4"):
+        score = collections.Counter()
+        for k, pik in kwts.items():
+            comp = [f for f in fams_h if C.family_compatible(f, k)]
+            share = sum(1 for f in comp if f[1] == d) / float(len(comp))
+            for r, p in tables[k].items():
+                score["%s/%s" % r] += pik * share * p
+        bayes += max(score.values())
+    sd_b = (bayes * (1 - bayes) / len(test)) ** 0.5
+    acc = max(acc_full, acc_struct)
     mode = collections.Counter(label(t) for t in test).most_common(1)[0][1] / float(len(test))
     # the same classifier given only the true key (a legitimate feature through the analyser): the part of the regularity that is the point of the generator
     ck = collections.defaultdict(collections.Counter)
@@ -240,10 +253,10 @@ def v5(n, **kw):
     for t in train:
         dk[t.family[1]][t.key] += 1
     ok_d = sum(1 for t in test if dk[t.family[1]] and dk[t.family[1]].most_common(1)[0][0] == t.key)
-    return result("V5 surface-leak control", acc <= mode + 0.05,
-                  {"train(F_S)": len(train), "test(F_H)": len(test), "accuracy_surface_classifier_full": round(acc_full, 3), "accuracy_structural_features_only_(layout,dispatch,naming,size)": round(acc_struct, 3), "accuracy_dispatch_style_alone": round(acc_disp, 3), "chance_(mode_share)": round(mode, 3),
+    return result("V5 surface-leak control", acc <= mode + 0.05 and acc_disp <= bayes + 2 * sd_b,
+                  {"train(F_S)": len(train), "test(F_H)": len(test), "accuracy_surface_classifier_full": round(acc_full, 3), "accuracy_structural_features_only_(layout,dispatch,naming,size)": round(acc_struct, 3), "accuracy_dispatch_style_alone": round(acc_disp, 3), "bayes_optimal_from_dispatch_alone_(tables)": round(bayes, 3), "2_sd_of_that": round(2 * sd_b, 3), "chance_(mode_share)": round(mode, 3),
                    "accuracy_with_the_true_key_only": round(ok_k / float(len(test)), 3), "dispatch_style_predicts_the_key": round(ok_d / float(len(test)), 3)},
-                  "every surface classifier (the full bag, the four structural features, dispatch style alone) at most chance + 5 points on r* (chance = mode share of the label). Keys 1, 2 and 6 are bound to dispatch styles, so dispatch carries information about the key; that information is the regularity itself, which the analyser gives legitimately")
+                  "every surface classifier (the full bag, the four structural features, dispatch style alone) at most chance + 5 points on r* (chance = mode share of the label); dispatch alone within 2 sd of its Bayes-optimal accuracy computed from the tables. Keys 1, 2 and 6 are bound to dispatch styles, so dispatch carries information about the key; that information is the regularity itself, which the analyser gives legitimately")
 
 
 # ---------------------------------------------------------------- V6
@@ -273,39 +286,77 @@ def v6(n, **kw):
 NONPL = C.NON_PLANTABLE
 
 
-def v7(v7_draws, **kw):
-    """Table fidelity: (key, r*) draws against the table, then the realised distribution on built tasks."""
-    tables, kw_ = G.condition_tables("E1")
-    cnt = collections.defaultdict(collections.Counter)
+def _chi2_sf(x, k):
+    """Survival function of the chi-square distribution with k degrees of freedom (regularised upper incomplete gamma, series and continued fraction)."""
+    a = k / 2.0; xx = x / 2.0
+    if xx <= 0:
+        return 1.0
+    if xx < a + 1:
+        term = s_ = 1.0 / a; n = a
+        for _ in range(2000):
+            n += 1; term *= xx / n; s_ += term
+            if abs(term) < abs(s_) * 1e-14:
+                break
+        return 1.0 - s_ * math.exp(-xx + a * math.log(xx) - math.lgamma(a))
+    tiny = 1e-300; b_ = xx + 1 - a; c = 1 / tiny; d = 1 / b_; h = d
+    for i in range(1, 2000):
+        an = -i * (i - a); b_ += 2; d = an * d + b_; d = tiny if abs(d) < tiny else d
+        c = b_ + an / c; c = tiny if abs(c) < tiny else c
+        d = 1 / d; delta = d * c; h *= delta
+        if abs(delta - 1) < 1e-14:
+            break
+    return math.exp(-xx + a * math.log(xx) - math.lgamma(a)) * h
+
+
+def v7(v7_draws, v7_built=250, **kw):
+    """V7a: (key, r*) drawn v7_draws times against the tables, no bundle built: every cell with table mass >= 0.05 within 2 pp, chi-square goodness of fit p > 0.01.
+    V7b: on built tasks, the realised (key, r*) equals the drawn one in 100 % and max z <= 4 against the table."""
+    tables, kws = G.condition_tables("E1")
+    cnt = collections.defaultdict(collections.Counter); kc = collections.Counter()
     for i in range(v7_draws):
         key, recipe, _ = G.draw_key_recipe("E1", 1, i, 21)
-        cnt[key][recipe] += 1
-    worst = 0.0; rows = 0; zmax = 0.0; sd_max = 0.0
-    for k in cnt:
-        tot = sum(cnt[k].values())
+        cnt[key][recipe] += 1; kc[key] += 1
+    worst = 0.0; rows = 0
+    for k in kws:
         for r, p in tables[k].items():
-            if p >= 0.05 and tot >= 100:
-                dev = abs(cnt[k][r] / float(tot) - p); sd = (p * (1 - p) / tot) ** 0.5
-                worst = max(worst, dev); rows += 1; zmax = max(zmax, dev / sd); sd_max = max(sd_max, sd)
-    # realised: build tasks for a smaller number of draws and compare
-    real = collections.defaultdict(collections.Counter); t0 = time.time(); built = 0; failed = 0
-    for i in range(250):
+            if p >= 0.05 and kc[k] >= 100:
+                worst = max(worst, abs(cnt[k][r] / float(kc[k]) - p)); rows += 1
+    chi = 0.0; dof = 0; pool_e = 0.0; pool_o = 0.0
+    for k in kws:
+        for r, p in tables[k].items():
+            e = v7_draws * kws[k] * p; o = cnt[k][r]
+            if e >= 5:
+                chi += (o - e) ** 2 / e; dof += 1
+            else:
+                pool_e += e; pool_o += o
+    if pool_e >= 5:
+        chi += (pool_o - pool_e) ** 2 / pool_e; dof += 1
+    pval = _chi2_sf(chi, dof - 1)
+    a_ok = worst <= 0.02 and pval > 0.01
+    # V7b
+    real = collections.defaultdict(collections.Counter); t0 = time.time(); built = 0; failed = 0; mismatch = 0
+    for i in range(v7_built):
         try:
             t = G.draw("E1", 1, i, 21)
-            real[t.key][t.recipe] += 1; built += 1
         except T.Infeasible:
             failed += 1
+            continue
+        key, recipe, _ = G.draw_key_recipe("E1", 1, i, 21)
+        mismatch += (t.key, t.recipe) != (key, recipe)
+        real[t.key][t.recipe] += 1; built += 1
     secs = (time.time() - t0) / max(1, built + failed)
-    worst_real = 0.0
+    zmax = 0.0
     for k in real:
         tot = sum(real[k].values())
         for r, p in tables[k].items():
             if p >= 0.05 and tot >= 30:
-                worst_real = max(worst_real, abs(real[k][r] / float(tot) - p))
-    return result("V7 table fidelity", zmax <= 4.0, {"spec_criterion_2pp_met": worst <= 0.02, "effective_R_per_key_(plantable_recipes)": {k: len(tables[k]) for k in sorted(tables)},
-                  "non_plantable_pairs": len(NONPL), "non_plantable_rule": "v-next and v-mode at every threshold key (3, 5, 7, 8, 12), all kinds", "draws": v7_draws, "key_recipe_pairs_with_P>=0.05": rows, "max_abs_deviation_draws": round(worst, 4), "max_z_of_deviation_(binomial)": round(zmax, 2), "largest_binomial_sd": round(sd_max, 4),
-                  "built_tasks": built, "failed_builds": failed, "max_abs_deviation_built_(keys with >=30 tasks)": round(worst_real, 4), "seconds_per_task": round(secs, 2)},
-                  "empirical P(r*|k) against the renormalised table for every key and recipe with P >= 0.05. The spec asks for 2 percentage points; at 10^4 draws the binomial sd of a low-weight key reaches 2.3 points, so 2 points is unreachable by sampling noise alone. Decided here on max z <= 4; the 2 pp result is reported beside it (ruling requested from the Theorist)")
+                zmax = max(zmax, abs(real[k][r] / float(tot) - p) / (p * (1 - p) / tot) ** 0.5)
+    b_ok = mismatch == 0 and zmax <= 4.0
+    return result("V7 table fidelity", a_ok and b_ok, {"V7a_draws": v7_draws, "V7a_cells_with_P>=0.05": rows, "V7a_max_abs_deviation": round(worst, 4), "V7a_chi2": round(chi, 1), "V7a_dof": dof - 1, "V7a_p_value": round(pval, 4),
+                  "V7b_built_tasks": built, "V7b_failed_builds": failed, "V7b_realised_differs_from_drawn": mismatch, "V7b_max_z": round(zmax, 2), "seconds_per_task": round(secs, 2),
+                  "effective_R_per_key_(plantable_recipes)": {k: len(tables[k]) for k in sorted(kws)}, "non_plantable_pairs": len(NONPL),
+                  "non_plantable_rule": "v-next and v-mode at every threshold key (3, 5, 7, 8, 12), all kinds"},
+                  "V7a: every (key, recipe) cell with table mass >= 0.05 within 2 pp of the renormalised table and chi-square p > 0.01 over all cells (cells with expected count < 5 pooled); V7b: realised (key, r*) equals the drawn one for every built task and max z <= 4")
 
 
 # ---------------------------------------------------------------- V8
