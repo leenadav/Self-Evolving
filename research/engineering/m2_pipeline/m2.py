@@ -186,6 +186,27 @@ def traffic_values(gap_data, good_data, lits, max_off=64):
     return [(v, round(s, 3), where[v]) for v, s in sorted(found.items(), key=lambda t: (-t[1], t[0]))]
 
 
+MAX_HEADER = 16  # length knowledge: a bounded quantity may be the input length less a header of up to this many bytes
+
+
+def length_values(gap_data, items):
+    """Values for bound items that no field carries: the gap inputs' lengths less 0..MAX_HEADER bytes, kept only when
+    they sit just past a site bound (they fail it), nearest first. Returns [(value, count)]."""
+    bounds = [(it["op"], it["value"]) for it in items if it["kind"] == "cmp" and it["op"] in ("<", "<=", ">", ">=")]
+    if not bounds or not gap_data:
+        return []
+    found = collections.Counter()
+    near = {}
+    for k in range(MAX_HEADER + 1):
+        for v, c in collections.Counter(len(d) - k for d in gap_data).items():
+            for op, lit in bounds:
+                past = {"<": v >= lit, "<=": v > lit, ">": v <= lit, ">=": v < lit}[op]
+                if v >= 0 and past and abs(v - lit) <= max(4, lit // 4):
+                    found[v] = max(found[v], c)
+                    near[v] = min(near.get(v, 1 << 40), abs(v - lit))
+    return [(v, c) for v, c in sorted(found.items(), key=lambda t: (near[t[0]], -t[1], t[0]))]
+
+
 def spec_values(spec_dir, lits, limit=32):
     """Numbers in spec text that sit within a few tokens of a site literal (both spellings), as extra candidates."""
     if not spec_dir or not os.path.isdir(spec_dir):
@@ -298,7 +319,8 @@ def construct(src, gap, knowledge, max_candidates):
                         continue
                     seen.add(h)
                     cands.append({"candidate_id": "c" + h[:16], "diff": diff, "rel": rel, "new_lines": new,
-                                  "template": tmpl, "value": v, "value_source": vsrc, "line": it["line"]})
+                                  "template": tmpl, "value": v, "value_source": vsrc, "line": it["line"],
+                                  "move": abs(v - it["value"]) if tmpl == "bound" else 0})
                     if len(cands) >= max_candidates:
                         return cands
     return cands
@@ -395,7 +417,7 @@ def search(iface, src, cands, gap_items, keep_items, bad, expect, timeout, worke
         shutil.rmtree(d, ignore_errors=True)
         c["size"] = sum(1 for x in c["diff"].splitlines() if x[:1] in "+-" and x[:3] not in ("+++", "---"))
         scored.append(c)
-    scored.sort(key=lambda c: (c["harm"], -c["gain"], c["size"], c["candidate_id"]))
+    scored.sort(key=lambda c: (c["harm"], -c["gain"], c["size"], c.get("move", 0), c["candidate_id"]))
     checks = 0
     first_pass = None
     if broker:
@@ -462,11 +484,12 @@ def run(a):
     in_any_gap = set()
     for g in m1.get("gaps", []):
         in_any_gap.update(g["input_cluster"]["input_ids"])
-    written = []
+    written, skipped = [], []
     for g in sorted(m1.get("gaps", []), key=lambda g: g["rank"]):
         gid = g["gap_id"]
         cluster = [i for i in g["input_cluster"]["input_ids"] if i in paths]
         if not cluster:
+            skipped.append({"gap_id": gid, "reason": "no_known_inputs"})
             continue
         bad = collections.Counter(proj[i] for i in cluster).most_common(1)[0][0]
         handled = [i for i in sorted(paths) if i not in in_any_gap and proj[i] != bad and not proj[i].startswith("!")]
@@ -488,6 +511,10 @@ def run(a):
         sample_good = handled if len(handled) <= 400 else rng.sample(handled, 400)
         tv = traffic_values([data(i) for i in cluster[:400]], [data(i) for i in sample_good], lits)
         values = [(v, "traffic") for v, _, _ in tv[:a.max_values]]
+        have = {v for v, _ in values}
+        values += [(v, "traffic") for v, _ in length_values([data(i) for i in cluster[:400]],
+                                                             [it for st in sites for it in st["items"]])
+                   if v not in have][:a.max_values]
         if "spec" in refs:
             have = {v for v, _ in values}
             values += [(v, "spec") for v in spec_values(P(refs["spec"]), lits) if v not in have][:a.max_values]
@@ -496,6 +523,9 @@ def run(a):
         # stage 5
         cands = construct(src, g, knowledge, a.max_candidates) if sites and values else []
         if not cands:
+            skipped.append({"gap_id": gid, "reason": "no_editable_site" if not sites else
+                            "no_candidate_value" if not values else "no_template_applies",
+                            "sites_seen": len(g.get("sites") or []), "values": len(values)})
             continue
         # stage 6
         keep_ids = [i for i in handled if i not in cluster]
@@ -564,10 +594,12 @@ def run(a):
             json.dump(rec, f, indent=1, sort_keys=True)
         written.append(gid)
     shutil.rmtree(work, ignore_errors=True)
+    with open(os.path.join(a.out, "gaps_without_space.json"), "w") as f:
+        json.dump(skipped, f, indent=1, sort_keys=True)
     with open(os.path.join(a.out, "provenance_read.jsonl"), "w") as f:
         for p, h in PROV:
             f.write(json.dumps({"path": p, "sha256": h}) + "\n")
-    return {"spaces": written, "wall_seconds": round(time.time() - t0, 2), "pipeline_sha256": pipeline_sha256()}
+    return {"spaces": written, "gaps_without_space": [g["gap_id"] for g in skipped], "wall_seconds": round(time.time() - t0, 2), "pipeline_sha256": pipeline_sha256()}
 
 
 def main(argv=None):

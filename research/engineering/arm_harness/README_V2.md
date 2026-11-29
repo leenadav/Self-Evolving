@@ -208,3 +208,11 @@ That folder is mounted noexec, so `run` executes a local copy of `--engine`. Tod
 
   The manifest carries `rebuild` without the hash. The run summary records `received_artifact_sha256`.
 - **Measured on D0 at 352b00c.** The recorded command reproduces the received binary bit for bit (d832e16c…). A cold build takes 10.7 s and a warm one 0.5 s.
+
+## What of the arm program enters the jail
+
+An arm's `program_dir` is copied into the workspace before the run. A decisive run must also give `program_include`. This is a list of patterns on paths relative to `program_dir`, matched with fnmatch, except that `*` never crosses a `/`. Only matching regular files are copied, and `program_sha256` is the tree hash of exactly that copy.
+
+For the M1 and M2 pipelines the list is `["*.py", "LOCK.txt"]`, the same files their `pipeline_sha256` covers. So `tests/` and its fixtures, which name protocols, never enter the jail. The repository itself is not mounted either. The jail holds only the system directories (`system_ro`), the interface roots, operator `visible_roots` and the workspace. Without `program_include`, a development run copies the whole tree.
+
+The self-test gives the fake arm a `tests/` holding a fixture and a `.py` file. It asserts two things: the arm sees only `arm.py` in its program directory, and reading the fixture at its host path fails.
