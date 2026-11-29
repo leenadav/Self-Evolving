@@ -4,7 +4,7 @@
 
     python3 a2.py --interface interface.json --m1-report report.json --out OUTDIR --arm R-label --seed 0
 
-The graph format is `a2-host-graph/1`, as written by the A2 M1 at main `a40bdcf` (A2 M1 pipeline `52acf9002469c67034c1e31be641f7fba3dfbe877a3f2379270e0ceebf493517`, `host_graph.py` and `go_lift.py`). `args.literal` is a list of literal texts. The loader accepts the artifact kind `other`, which is what #174 writes, or `host_graph`.
+The graph format is `a2-host-graph/1`, as written by the A2 M1 rev 2 at main `d318248` (A2 M1 pipeline `703c685b426303e82d9cfde849c276cfe00d760ebdcb8789f8cd40832e06a8c1`, `host_graph.py` and `go_lift.py`; rev 2 lifts Go switch case clauses as `Const` predicates on the switch's Field). Previous pin: rev 1 at `a40bdcf` (`52acf900…`). `args.literal` is a list of literal texts. The loader accepts the artifact kind `other`, which is what #174 writes, or `host_graph`.
 
 That revision (#174) adds `function_span` and `stmt_span`. For Predicates and Probes that is the enclosing if-block; for Outcomes and Validators it is the emit statement. It also adds Relation `fields`, `predicates`, `state` and `basis`, Field `bounds_from` and Outcome `family`. This M2 uses the Predicate's `stmt_span` for compositions, falling back to the Validator's, and lists correlated relations only for functions near the gap. On a Go host the lifter emits refusal outcomes only (no Identified ones), so there A2 contributes sites, field values and routing, and the A0 templates relax the refusal predicates.
 
