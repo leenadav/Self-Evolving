@@ -21,6 +21,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "arm_harness"))
 import harness_v2  # noqa: E402
+import arm_harness as v1  # noqa: E402
 from arm_harness import tree_sha  # noqa: E402
 
 
@@ -48,9 +49,13 @@ def fill(x, values):
     if isinstance(x, dict):
         return {k: fill(v, values) for k, v in x.items()}
     if isinstance(x, list):
-        if len(x) == 1 and isinstance(x[0], str) and isinstance(values.get(x[0]), list):
-            return list(values[x[0]])
-        return [fill(v, values) for v in x]
+        out = []
+        for v in x:  # a placeholder element whose value is a list is spliced in place
+            if isinstance(v, str) and isinstance(values.get(v), list):
+                out += list(values[v])
+            else:
+                out.append(fill(v, values))
+        return out
     if isinstance(x, str) and x in values:
         return values[x]
     return x
@@ -92,6 +97,20 @@ def fill_checks(cfg, checks):
     return problems
 
 
+def name_false_positives(cfg):
+    """forbid.names is a substring test on every path name under the mounted roots (arm_harness.name_scan). A name
+    that matches a path of this host's system roots (say "gko" in .../Hongkong_Post_Root_CA_3.crt, or "hidden" in Go's
+    embed testdata) makes the harness refuse every run, so the fill refuses it instead, naming the first hit."""
+    roots = [r for r in list(cfg.get("system_ro", v1.SYSTEM_RO)) + list(cfg.get("tools_ro", [])) if os.path.lexists(r)]
+    problems = []
+    for n in cfg.get("forbid", {}).get("names", []):
+        hits = v1.name_scan(roots, [n], [])
+        if hits:
+            problems.append("forbid name %r matches a host system path (%d hits, first %s): every run would be "
+                            "refused; use a more specific name" % (n, len(hits), hits[0].split(": ", 1)[-1]))
+    return problems
+
+
 def pin(template, repo, values, omit=()):
     """omit: {arm name: reason}; every omission must carry its reason, which the config records."""
     cfg = json.loads(json.dumps(template))
@@ -115,6 +134,8 @@ def pin(template, repo, values, omit=()):
         problems.append("system ids must be distinct: %s" % sids)
     if not [p for p in problems if p.startswith("placeholder left")]:
         problems += fill_checks(cfg, checks)
+        if values.get("_scan_host", True):
+            problems += name_false_positives(cfg)
     return cfg, problems
 
 
