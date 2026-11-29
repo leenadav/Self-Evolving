@@ -1,0 +1,209 @@
+{"expr": null, "file": "go/internal/protocols/dnsx/dns.go", "line": 169, "literal": "LLMNR requires opcode zero, one question and a zero Z field", "site": "go/internal/protocols/dnsx/dns.go:169"}
+{"expr": null, "file": "go/internal/protocols/dnsx/dns.go", "line": 172, "literal": "DNS layout requires the QUERY or a NetBIOS name service opcode and a bounded question count", "site": "go/internal/protocols/dnsx/dns.go:172"}
+{"expr": null, "file": "go/internal/protocols/dnsx/dns.go", "line": 175, "literal": "Truncated DNS messages require transport retry", "site": "go/internal/protocols/dnsx/dns.go:175"}
+{"expr": null, "file": "go/internal/protocols/dnsx/dns.go", "line": 255, "literal": "Unsupported DNS question type/class profile", "site": "go/internal/protocols/dnsx/dns.go:255"}
+{"expr": null, "file": "go/internal/protocols/dnsx/dns.go", "line": 395, "literal": "NetBIOS or .local names are not LLMNR", "site": "go/internal/protocols/dnsx/dns.go:395"}
+{"expr": null, "file": "go/internal/protocols/dnsx/dns.go", "line": 408, "literal": "NetBIOS name service needs an encoded name with a query, registration, release, WACK or refresh opcode", "site": "go/internal/protocols/dnsx/dns.go:408"}
+{"expr": null, "file": "go/internal/protocols/dnsx/dns.go", "line": 445, "literal": "Several questions without multicast DNS markers are outside the DNS profile", "site": "go/internal/protocols/dnsx/dns.go:445"}
+{"expr": null, "file": "go/internal/protocols/dnsx/dns.go", "line": 511, "literal": "NetBIOS name service registration traffic is UDP only", "site": "go/internal/protocols/dnsx/dns.go:511"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 72, "literal": "Only MySQL server HandshakeV10 is supported", "site": "go/internal/protocols/framed/database.go:72"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 99, "literal": "MySQL profile requires protocol-4.1, secure-connection and plugin-auth capabilities", "site": "go/internal/protocols/framed/database.go:99"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 102, "literal": "MySQL profile supports 21-byte authentication challenges only", "site": "go/internal/protocols/framed/database.go:102"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 115, "literal": "MySQL authentication plugin outside supported handshake profile", "site": "go/internal/protocols/framed/database.go:115"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 125, "literal": "MySQL HandshakeResponse41 requires CLIENT_PROTOCOL_41", "site": "go/internal/protocols/framed/database.go:125"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 251, "literal": "Only uncompressed MongoDB OP_MSG is supported", "site": "go/internal/protocols/framed/database.go:251"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 257, "literal": "Unknown required MongoDB OP_MSG flag", "site": "go/internal/protocols/framed/database.go:257"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 315, "literal": "MongoDB sequence profile supports simple field identifiers only", "site": "go/internal/protocols/framed/database.go:315"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 328, "literal": "MongoDB profile supports body and document-sequence sections only", "site": "go/internal/protocols/framed/database.go:328"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 376, "literal": "TDS profile covers PRELOGIN packets and their response", "site": "go/internal/protocols/framed/database.go:376"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 458, "literal": "TDS ENCRYPTION setting outside the 7.x profile", "site": "go/internal/protocols/framed/database.go:458"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 502, "literal": "TNS profile covers CONNECT, ACCEPT, REFUSE and RESEND packets", "site": "go/internal/protocols/framed/database.go:502"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 522, "literal": "TNS CONNECT version outside the supported range", "site": "go/internal/protocols/framed/database.go:522"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 567, "literal": "TNS ACCEPT version outside the supported range", "site": "go/internal/protocols/framed/database.go:567"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 673, "literal": "CQL profile covers protocol version 4 requests and responses", "site": "go/internal/protocols/framed/database.go:673"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 682, "literal": "CQL response profile covers ERROR, READY, AUTHENTICATE and SUPPORTED", "site": "go/internal/protocols/framed/database.go:682"}
+{"expr": null, "file": "go/internal/protocols/framed/database.go", "line": 690, "literal": "CQL profile covers STARTUP and OPTIONS requests", "site": "go/internal/protocols/framed/database.go:690"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram.go", "line": 101, "literal": "Outside WireGuard handshake message sizes", "site": "go/internal/protocols/framed/datagram.go:101"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram.go", "line": 114, "literal": "Outside BACnet/IP BVLC framing", "site": "go/internal/protocols/framed/datagram.go:114"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_services.go", "line": 112, "literal": "Flow export version outside NetFlow v5/v9 and IPFIX", "site": "go/internal/protocols/framed/datagram_services.go:112"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_services.go", "line": 117, "literal": "Outside sFlow v5 datagram header", "site": "go/internal/protocols/framed/datagram_services.go:117"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_services.go", "line": 120, "literal": "sFlow profile covers IPv4 agent addresses", "site": "go/internal/protocols/framed/datagram_services.go:120"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_services.go", "line": 140, "literal": "sFlow sample type outside flow/counter samples", "site": "go/internal/protocols/framed/datagram_services.go:140"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_services.go", "line": 169, "literal": "STUN method outside Binding and the TURN methods", "site": "go/internal/protocols/framed/datagram_services.go:169"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_services.go", "line": 298, "literal": "DHCP overloaded option fields are outside this profile", "site": "go/internal/protocols/framed/datagram_services.go:298"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_services.go", "line": 343, "literal": "RADIUS profile supports Access-Request, Accept, Reject and Challenge", "site": "go/internal/protocols/framed/datagram_services.go:343"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_services.go", "line": 350, "literal": "RADIUS trailing datagram padding outside conservative profile", "site": "go/internal/protocols/framed/datagram_services.go:350"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_services.go", "line": 379, "literal": "RADIUS attribute outside supported Access-Request profile", "site": "go/internal/protocols/framed/datagram_services.go:379"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_services.go", "line": 381, "literal": "RADIUS attribute outside the response profile for this code", "site": "go/internal/protocols/framed/datagram_services.go:381"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_services.go", "line": 423, "literal": "RADIUS profile requires PAP, CHAP or State authentication fields", "site": "go/internal/protocols/framed/datagram_services.go:423"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_text.go", "line": 23, "literal": "Outside SSDP M-SEARCH/NOTIFY/response start lines", "site": "go/internal/protocols/framed/datagram_text.go:23"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 43, "literal": "Only TFTP RRQ/WRQ/OACK/ERROR supported", "site": "go/internal/protocols/framed/datagram_wire.go:43"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 60, "literal": "Unsupported TFTP transfer mode", "site": "go/internal/protocols/framed/datagram_wire.go:60"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 121, "literal": "TFTP OACK option outside the RFC 2348/2349/7440 set or repeated", "site": "go/internal/protocols/framed/datagram_wire.go:121"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 135, "literal": "Only 48-byte unauthenticated NTP messages supported", "site": "go/internal/protocols/framed/datagram_wire.go:135"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 139, "literal": "Only NTPv3/v4 client/server modes supported", "site": "go/internal/protocols/framed/datagram_wire.go:139"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 171, "literal": "L2TP profile covers version 2 control messages", "site": "go/internal/protocols/framed/datagram_wire.go:171"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 206, "literal": "L2TP profile covers SCCRQ and SCCRP as the first control messages", "site": "go/internal/protocols/framed/datagram_wire.go:206"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 258, "literal": "Unsupported CoAP code profile", "site": "go/internal/protocols/framed/datagram_wire.go:258"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 336, "literal": "RIP profile covers request/response of versions 1 and 2", "site": "go/internal/protocols/framed/datagram_wire.go:336"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 403, "literal": "RTCP profile requires version 2", "site": "go/internal/protocols/framed/datagram_wire.go:403"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 407, "literal": "RTCP packet type outside the specification", "site": "go/internal/protocols/framed/datagram_wire.go:407"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 461, "literal": "LIFX LAN requires protocol 1024, addressable 1 and origin 0", "site": "go/internal/protocols/framed/datagram_wire.go:461"}
+{"expr": null, "file": "go/internal/protocols/framed/datagram_wire.go", "line": 495, "literal": "Tuya LAN 3.3 framing requires the 0x000055AA prefix and 0x0000AA55 suffix", "site": "go/internal/protocols/framed/datagram_wire.go:495"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 125, "literal": "GIOP profile supports version 1.2 only", "site": "go/internal/protocols/framed/desktop.go:125"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 128, "literal": "Fragmented GIOP and reserved flags outside profile", "site": "go/internal/protocols/framed/desktop.go:128"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 132, "literal": "GIOP profile requires Request, Reply, LocateRequest or LocateReply", "site": "go/internal/protocols/framed/desktop.go:132"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 156, "literal": "Unsupported GIOP response flags", "site": "go/internal/protocols/framed/desktop.go:156"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 163, "literal": "GIOP profile requires zero reserved request bytes", "site": "go/internal/protocols/framed/desktop.go:163"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 171, "literal": "GIOP profile requires KeyAddr target", "site": "go/internal/protocols/framed/desktop.go:171"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 183, "literal": "GIOP operation outside ASCII identifier profile", "site": "go/internal/protocols/framed/desktop.go:183"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 286, "literal": "X11 setup requires the byte-order byte B or l", "site": "go/internal/protocols/framed/desktop.go:286"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 292, "literal": "Only X11 protocol 11.0 is supported", "site": "go/internal/protocols/framed/desktop.go:292"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 328, "literal": "X11 setup reply status must be 0, 1 or 2", "site": "go/internal/protocols/framed/desktop.go:328"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 336, "literal": "X11 setup reply requires protocol major 11", "site": "go/internal/protocols/framed/desktop.go:336"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 339, "literal": "Only X11 protocol 11.0 is supported", "site": "go/internal/protocols/framed/desktop.go:339"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 415, "literal": "SPICE link magic expected", "site": "go/internal/protocols/framed/desktop.go:415"}
+{"expr": null, "file": "go/internal/protocols/framed/desktop.go", "line": 418, "literal": "Only SPICE link protocol 2.x is supported", "site": "go/internal/protocols/framed/desktop.go:418"}
+{"expr": null, "file": "go/internal/protocols/framed/families.go", "line": 54, "literal": "Unsupported PostgreSQL startup version", "site": "go/internal/protocols/framed/families.go:54"}
+{"expr": null, "file": "go/internal/protocols/framed/families.go", "line": 99, "literal": "PostgreSQL authentication method outside the profile", "site": "go/internal/protocols/framed/families.go:99"}
+{"expr": null, "file": "go/internal/protocols/framed/families.go", "line": 187, "literal": "Unsupported RFB version banner", "site": "go/internal/protocols/framed/families.go:187"}
+{"expr": null, "file": "go/internal/protocols/framed/families.go", "line": 228, "literal": "Memcached response status outside the known set", "site": "go/internal/protocols/framed/families.go:228"}
+{"expr": null, "file": "go/internal/protocols/framed/families.go", "line": 251, "literal": "Unsupported Memcached binary command", "site": "go/internal/protocols/framed/families.go:251"}
+{"expr": null, "file": "go/internal/protocols/framed/families.go", "line": 284, "literal": "Unsupported Memcached binary command", "site": "go/internal/protocols/framed/families.go:284"}
+{"expr": null, "file": "go/internal/protocols/framed/families.go", "line": 310, "literal": "FINS/TCP magic expected", "site": "go/internal/protocols/framed/families.go:310"}
+{"expr": null, "file": "go/internal/protocols/framed/families.go", "line": 314, "literal": "FINS/TCP command outside node address exchange and frame send", "site": "go/internal/protocols/framed/families.go:314"}
+{"expr": null, "file": "go/internal/protocols/framed/families.go", "line": 385, "literal": "DSI profile covers GetStatus and OpenSession requests and replies", "site": "go/internal/protocols/framed/families.go:385"}
+{"expr": null, "file": "go/internal/protocols/framed/families.go", "line": 456, "literal": "ZMTP signature expected", "site": "go/internal/protocols/framed/families.go:456"}
+{"expr": null, "file": "go/internal/protocols/framed/families.go", "line": 459, "literal": "Only ZMTP 3.0 and 3.1 greetings are supported", "site": "go/internal/protocols/framed/families.go:459"}
+{"expr": null, "file": "go/internal/protocols/framed/families.go", "line": 512, "literal": "Bolt magic or version response expected", "site": "go/internal/protocols/framed/families.go:512"}
+{"expr": null, "file": "go/internal/protocols/framed/git.go", "line": 74, "literal": "Control characters in Git pathname outside supported profile", "site": "go/internal/protocols/framed/git.go:74"}
+{"expr": null, "file": "go/internal/protocols/framed/git.go", "line": 103, "literal": "Git extra parameter outside supported ASCII profile", "site": "go/internal/protocols/framed/git.go:103"}
+{"expr": null, "file": "go/internal/protocols/framed/git.go", "line": 110, "literal": "Duplicate Git extra parameter outside supported profile", "site": "go/internal/protocols/framed/git.go:110"}
+{"expr": null, "file": "go/internal/protocols/framed/git.go", "line": 115, "literal": "Unsupported Git protocol version offer", "site": "go/internal/protocols/framed/git.go:115"}
+{"expr": null, "file": "go/internal/protocols/framed/git.go", "line": 177, "literal": "Git ref advertisement refname outside HEAD/refs/ profile", "site": "go/internal/protocols/framed/git.go:177"}
+{"expr": null, "file": "go/internal/protocols/framed/ics.go", "line": 82, "literal": "Modbus function code outside the public function profile", "site": "go/internal/protocols/framed/ics.go:82"}
+{"expr": null, "file": "go/internal/protocols/framed/ics.go", "line": 118, "literal": "Modbus exception for a function code outside the public profile", "site": "go/internal/protocols/framed/ics.go:118"}
+{"expr": null, "file": "go/internal/protocols/framed/ics.go", "line": 169, "literal": "DNP3 link function code outside profile", "site": "go/internal/protocols/framed/ics.go:169"}
+{"expr": null, "file": "go/internal/protocols/framed/ics.go", "line": 199, "literal": "EtherNet/IP command outside profile", "site": "go/internal/protocols/framed/ics.go:199"}
+{"expr": null, "file": "go/internal/protocols/framed/ics.go", "line": 283, "literal": "S7comm requires a COTP data TPDU (class 0, single TPDU) after the connection", "site": "go/internal/protocols/framed/ics.go:283"}
+{"expr": null, "file": "go/internal/protocols/framed/ics.go", "line": 293, "literal": "S7 protocol id must be 0x32", "site": "go/internal/protocols/framed/ics.go:293"}
+{"expr": null, "file": "go/internal/protocols/framed/ics.go", "line": 320, "literal": "S7 function code outside the public profile", "site": "go/internal/protocols/framed/ics.go:320"}
+{"expr": "what + \" does not use the opc.tcp scheme\"", "file": "go/internal/protocols/framed/ics.go", "line": 381, "literal": null, "site": "go/internal/protocols/framed/ics.go:381"}
+{"expr": null, "file": "go/internal/protocols/framed/ikev2.go", "line": 92, "literal": "IKE initial proposal requires IKE protocol and no inner SPI", "site": "go/internal/protocols/framed/ikev2.go:92"}
+{"expr": null, "file": "go/internal/protocols/framed/ikev2.go", "line": 124, "literal": "IKE encryption offer outside AES-CBC/GCM profile", "site": "go/internal/protocols/framed/ikev2.go:124"}
+{"expr": null, "file": "go/internal/protocols/framed/ikev2.go", "line": 139, "literal": "IKE profile excludes attributes on non-encryption transforms", "site": "go/internal/protocols/framed/ikev2.go:139"}
+{"expr": null, "file": "go/internal/protocols/framed/ikev2.go", "line": 145, "literal": "IKE PRF offer outside HMAC-SHA profile", "site": "go/internal/protocols/framed/ikev2.go:145"}
+{"expr": null, "file": "go/internal/protocols/framed/ikev2.go", "line": 152, "literal": "IKE integrity offer outside HMAC-SHA profile", "site": "go/internal/protocols/framed/ikev2.go:152"}
+{"expr": null, "file": "go/internal/protocols/framed/ikev2.go", "line": 156, "literal": "IKE DH offer outside MODP groups14..18", "site": "go/internal/protocols/framed/ikev2.go:156"}
+{"expr": null, "file": "go/internal/protocols/framed/ikev2.go", "line": 160, "literal": "IKE transform type outside supported initial profile", "site": "go/internal/protocols/framed/ikev2.go:160"}
+{"expr": null, "file": "go/internal/protocols/framed/ikev2.go", "line": 176, "literal": "Mixed CBC/AEAD in one IKE proposal is outside this profile", "site": "go/internal/protocols/framed/ikev2.go:176"}
+{"expr": null, "file": "go/internal/protocols/framed/ikev2.go", "line": 198, "literal": "Outside IKEv2 initial initiator header profile", "site": "go/internal/protocols/framed/ikev2.go:198"}
+{"expr": null, "file": "go/internal/protocols/framed/ikev2.go", "line": 252, "literal": "IKE KE group outside supported MODP profile", "site": "go/internal/protocols/framed/ikev2.go:252"}
+{"expr": null, "file": "go/internal/protocols/framed/ikev2.go", "line": 280, "literal": "IKE notification outside NAT-detection/cookie profile", "site": "go/internal/protocols/framed/ikev2.go:280"}
+{"expr": null, "file": "go/internal/protocols/framed/ikev2.go", "line": 297, "literal": "IKE payload type outside SA_INIT request profile", "site": "go/internal/protocols/framed/ikev2.go:297"}
+{"expr": null, "file": "go/internal/protocols/framed/kasa.go", "line": 33, "literal": "TP-Link Smart Home datagram is too short", "site": "go/internal/protocols/framed/kasa.go:33"}
+{"expr": null, "file": "go/internal/protocols/framed/kasa.go", "line": 41, "literal": "TP-Link Smart Home plaintext must be printable ASCII JSON", "site": "go/internal/protocols/framed/kasa.go:41"}
+{"expr": null, "file": "go/internal/protocols/framed/kasa.go", "line": 73, "literal": "TP-Link Smart Home message names a module outside the documented vocabulary", "site": "go/internal/protocols/framed/kasa.go:73"}
+{"expr": null, "file": "go/internal/protocols/framed/kerberos.go", "line": 257, "literal": "Kerberos profile covers KDC requests, replies and KRB-ERROR", "site": "go/internal/protocols/framed/kerberos.go:257"}
+{"expr": null, "file": "go/internal/protocols/framed/kerberos.go", "line": 279, "literal": "Kerberos pvno outside version 5", "site": "go/internal/protocols/framed/kerberos.go:279"}
+{"expr": null, "file": "go/internal/protocols/framed/kerberos.go", "line": 459, "literal": "Kerberos TCP extension bit outside profile", "site": "go/internal/protocols/framed/kerberos.go:459"}
+{"expr": null, "file": "go/internal/protocols/framed/ldap.go", "line": 132, "literal": "Only the initial LDAP BindRequest, BindResponse, ExtendedRequest and ExtendedResponse are supported", "site": "go/internal/protocols/framed/ldap.go:132"}
+{"expr": null, "file": "go/internal/protocols/framed/ldap.go", "line": 139, "literal": "LDAP controls are outside the initial bind profile", "site": "go/internal/protocols/framed/ldap.go:139"}
+{"expr": null, "file": "go/internal/protocols/framed/ldap.go", "line": 146, "literal": "Only LDAP v3 bind is supported", "site": "go/internal/protocols/framed/ldap.go:146"}
+{"expr": null, "file": "go/internal/protocols/framed/ldap.go", "line": 202, "literal": "Unsupported LDAP authentication choice", "site": "go/internal/protocols/framed/ldap.go:202"}
+{"expr": null, "file": "go/internal/protocols/framed/ldap.go", "line": 219, "literal": "LDAP controls are outside the initial extended-operation profile", "site": "go/internal/protocols/framed/ldap.go:219"}
+{"expr": null, "file": "go/internal/protocols/framed/ldap.go", "line": 257, "literal": "LDAP controls are outside the initial extended-operation profile", "site": "go/internal/protocols/framed/ldap.go:257"}
+{"expr": null, "file": "go/internal/protocols/framed/ldap.go", "line": 347, "literal": "LDAP controls are outside the initial bind profile", "site": "go/internal/protocols/framed/ldap.go:347"}
+{"expr": null, "file": "go/internal/protocols/framed/lines.go", "line": 61, "literal": "Rsync profile supports final daemon protocols 27 through 32", "site": "go/internal/protocols/framed/lines.go:61"}
+{"expr": null, "file": "go/internal/protocols/framed/lines.go", "line": 91, "literal": "Duplicate rsync digest offers outside conservative profile", "site": "go/internal/protocols/framed/lines.go:91"}
+{"expr": null, "file": "go/internal/protocols/framed/messaging.go", "line": 233, "literal": "Unsupported MQTT protocol name", "site": "go/internal/protocols/framed/messaging.go:233"}
+{"expr": null, "file": "go/internal/protocols/framed/messaging.go", "line": 241, "literal": "Only MQTT protocol levels 4 and 5 are supported", "site": "go/internal/protocols/framed/messaging.go:241"}
+{"expr": null, "file": "go/internal/protocols/framed/messaging.go", "line": 379, "literal": "RESP command token outside supported length", "site": "go/internal/protocols/framed/messaging.go:379"}
+{"expr": null, "file": "go/internal/protocols/framed/messaging.go", "line": 427, "literal": "RESP first bulk string is not a supported command token", "site": "go/internal/protocols/framed/messaging.go:427"}
+{"expr": null, "file": "go/internal/protocols/framed/messaging.go", "line": 514, "literal": "Unsupported AMQP protocol version header", "site": "go/internal/protocols/framed/messaging.go:514"}
+{"expr": null, "file": "go/internal/protocols/framed/messaging.go", "line": 528, "literal": "AMQP frame is not Connection.Start for version 0-9", "site": "go/internal/protocols/framed/messaging.go:528"}
+{"expr": null, "file": "go/internal/protocols/framed/routing.go", "line": 20, "literal": "Only BGP OPEN is supported", "site": "go/internal/protocols/framed/routing.go:20"}
+{"expr": null, "file": "go/internal/protocols/framed/routing.go", "line": 29, "literal": "Only BGP version 4 is supported", "site": "go/internal/protocols/framed/routing.go:29"}
+{"expr": null, "file": "go/internal/protocols/framed/routing.go", "line": 35, "literal": "Extended BGP OPEN parameter lengths unsupported", "site": "go/internal/protocols/framed/routing.go:35"}
+{"expr": null, "file": "go/internal/protocols/framed/routing.go", "line": 52, "literal": "Only BGP capability parameters supported", "site": "go/internal/protocols/framed/routing.go:52"}
+{"expr": null, "file": "go/internal/protocols/framed/routing.go", "line": 95, "literal": "OpenVPN profile covers client and server hard-reset control packets", "site": "go/internal/protocols/framed/routing.go:95"}
+{"expr": null, "file": "go/internal/protocols/framed/routing.go", "line": 173, "literal": "PPTP profile covers Start-Control-Connection-Request and -Reply", "site": "go/internal/protocols/framed/routing.go:173"}
+{"expr": null, "file": "go/internal/protocols/framed/routing.go", "line": 246, "literal": "FastCGI profile requires version 1 and zero reserved header", "site": "go/internal/protocols/framed/routing.go:246"}
+{"expr": null, "file": "go/internal/protocols/framed/routing.go", "line": 249, "literal": "FastCGI management records are outside this profile", "site": "go/internal/protocols/framed/routing.go:249"}
+{"expr": null, "file": "go/internal/protocols/framed/routing.go", "line": 257, "literal": "An empty FastCGI stream terminator alone is outside the profile", "site": "go/internal/protocols/framed/routing.go:257"}
+{"expr": null, "file": "go/internal/protocols/framed/routing.go", "line": 262, "literal": "FastCGI stream must begin with BEGIN_REQUEST", "site": "go/internal/protocols/framed/routing.go:262"}
+{"expr": null, "file": "go/internal/protocols/framed/routing.go", "line": 268, "literal": "FastCGI profile requires one uninterrupted PARAMS stream", "site": "go/internal/protocols/framed/routing.go:268"}
+{"expr": null, "file": "go/internal/protocols/framed/routing.go", "line": 301, "literal": "FastCGI role, flags or reserved body outside supported profile", "site": "go/internal/protocols/framed/routing.go:301"}
+{"expr": null, "file": "go/internal/protocols/framed/rpc.go", "line": 63, "literal": "RPC authentication flavor outside the profile", "site": "go/internal/protocols/framed/rpc.go:63"}
+{"expr": null, "file": "go/internal/protocols/framed/rpc.go", "line": 103, "literal": "Only RPC version 2 is supported", "site": "go/internal/protocols/framed/rpc.go:103"}
+{"expr": null, "file": "go/internal/protocols/framed/rpc.go", "line": 115, "literal": "RPC program version outside the known range", "site": "go/internal/protocols/framed/rpc.go:115"}
+{"expr": null, "file": "go/internal/protocols/framed/rpc.go", "line": 139, "literal": "RPC message type outside CALL/REPLY", "site": "go/internal/protocols/framed/rpc.go:139"}
+{"expr": null, "file": "go/internal/protocols/framed/rpc.go", "line": 213, "literal": "Multi-fragment RPC records are outside the profile", "site": "go/internal/protocols/framed/rpc.go:213"}
+{"expr": null, "file": "go/internal/protocols/framed/rpc.go", "line": 320, "literal": "Diameter profile requires protocol version 1", "site": "go/internal/protocols/framed/rpc.go:320"}
+{"expr": null, "file": "go/internal/protocols/framed/rpc.go", "line": 330, "literal": "Diameter profile covers the capabilities exchange on the base application only", "site": "go/internal/protocols/framed/rpc.go:330"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 53, "literal": "DCE/RPC profile requires version 5.0 Bind, Bind_ack or Bind_nak", "site": "go/internal/protocols/framed/services.go:53"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 57, "literal": "DCE/RPC profile requires unfragmented bind flags", "site": "go/internal/protocols/framed/services.go:57"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 60, "literal": "DCE/RPC profile requires ASCII/IEEE data representation", "site": "go/internal/protocols/framed/services.go:60"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 64, "literal": "DCE/RPC authentication verifier outside profile", "site": "go/internal/protocols/framed/services.go:64"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 107, "literal": "DCE/RPC profile permits two standard transfer syntaxes per context", "site": "go/internal/protocols/framed/services.go:107"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 110, "literal": "Nil DCE/RPC abstract syntax outside profile", "site": "go/internal/protocols/framed/services.go:110"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 121, "literal": "DCE/RPC transfer syntax outside NDR 2.0 / NDR64 1.0 profile", "site": "go/internal/protocols/framed/services.go:121"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 186, "literal": "DCE/RPC accepted transfer syntax outside NDR 2.0 / NDR64 1.0 profile", "site": "go/internal/protocols/framed/services.go:186"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 218, "literal": "DCE/RPC bind_nak lists versions other than 5", "site": "go/internal/protocols/framed/services.go:218"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 257, "literal": "A WebSocket continuation frame cannot open a stream", "site": "go/internal/protocols/framed/services.go:257"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 443, "literal": "XML declaration outside the XMPP profile", "site": "go/internal/protocols/framed/services.go:443"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 458, "literal": "XMPP profile requires a stream:stream open tag", "site": "go/internal/protocols/framed/services.go:458"}
+{"expr": null, "file": "go/internal/protocols/framed/services.go", "line": 491, "literal": "XMPP content namespace outside client, server and component streams", "site": "go/internal/protocols/framed/services.go:491"}
+{"expr": null, "file": "go/internal/protocols/framed/sessions.go", "line": 53, "literal": "TACACS+ type outside authentication/authorization/accounting", "site": "go/internal/protocols/framed/sessions.go:53"}
+{"expr": null, "file": "go/internal/protocols/framed/sessions.go", "line": 56, "literal": "TACACS+ profile covers the first two packets of a session (seq_no 1 and 2)", "site": "go/internal/protocols/framed/sessions.go:56"}
+{"expr": null, "file": "go/internal/protocols/framed/sessions.go", "line": 260, "literal": "SOCKS5 authentication subnegotiation is not supported", "site": "go/internal/protocols/framed/sessions.go:260"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 151, "literal": "Only SMB1 NEGOTIATE requests and responses are supported", "site": "go/internal/protocols/framed/smb.go:151"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 199, "literal": "SMB1 negotiate response profile covers STATUS_SUCCESS", "site": "go/internal/protocols/framed/smb.go:199"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 203, "literal": "SMB1 negotiate response word count outside the known dialect layouts", "site": "go/internal/protocols/framed/smb.go:203"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 240, "literal": "Only SESSION_SETUP_ANDX is read after NEGOTIATE", "site": "go/internal/protocols/framed/smb.go:240"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 252, "literal": "SESSION_SETUP_ANDX response status outside success and more-processing", "site": "go/internal/protocols/framed/smb.go:252"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 320, "literal": "SESSION_SETUP_ANDX word count outside the 10/12/13 layouts", "site": "go/internal/protocols/framed/smb.go:320"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 379, "literal": "Only SMB2 NEGOTIATE requests and responses supported", "site": "go/internal/protocols/framed/smb.go:379"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 410, "literal": "No supported SMB2 dialect offered", "site": "go/internal/protocols/framed/smb.go:410"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 472, "literal": "SMB3 preauthentication lacks supported SHA-512 offer", "site": "go/internal/protocols/framed/smb.go:472"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 506, "literal": "SMB2 NEGOTIATE response profile covers STATUS_SUCCESS without next-command chaining", "site": "go/internal/protocols/framed/smb.go:506"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 517, "literal": "SMB2 response dialect outside the profile", "site": "go/internal/protocols/framed/smb.go:517"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 573, "literal": "Only a SESSION_SETUP frame is read after NEGOTIATE", "site": "go/internal/protocols/framed/smb.go:573"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 578, "literal": "Compounded SESSION_SETUP is outside the profile", "site": "go/internal/protocols/framed/smb.go:578"}
+{"expr": null, "file": "go/internal/protocols/framed/smb.go", "line": 595, "literal": "SESSION_SETUP response status outside success and more-processing", "site": "go/internal/protocols/framed/smb.go:595"}
+{"expr": null, "file": "go/internal/protocols/framed/snmp.go", "line": 345, "literal": "SNMPv3 scoped PDU kind outside the SNMPv2 PDU set", "site": "go/internal/protocols/framed/snmp.go:345"}
+{"expr": null, "file": "go/internal/protocols/framed/snmp.go", "line": 403, "literal": "Only SNMPv1, v2c and v3 messages are supported", "site": "go/internal/protocols/framed/snmp.go:403"}
+{"expr": null, "file": "go/internal/protocols/framed/snmp.go", "line": 413, "literal": "SNMP PDU kind outside the version's PDU set", "site": "go/internal/protocols/framed/snmp.go:413"}
+{"expr": null, "file": "go/internal/protocols/framed/snmp.go", "line": 441, "literal": "RTP profile requires version 2", "site": "go/internal/protocols/framed/snmp.go:441"}
+{"expr": null, "file": "go/internal/protocols/framed/snmp.go", "line": 444, "literal": "Payload type collides with RTCP packet types", "site": "go/internal/protocols/framed/snmp.go:444"}
+{"expr": null, "file": "go/internal/protocols/framed/tpkt.go", "line": 109, "literal": "X.224 request alone does not identify RDP; negotiation required", "site": "go/internal/protocols/framed/tpkt.go:109"}
+{"expr": null, "file": "go/internal/protocols/framed/tpkt.go", "line": 112, "literal": "Unsupported X.224 routing token or negotiation type", "site": "go/internal/protocols/framed/tpkt.go:112"}
+{"expr": null, "file": "go/internal/protocols/framed/tpkt.go", "line": 120, "literal": "Unsupported RDP security offer flags", "site": "go/internal/protocols/framed/tpkt.go:120"}
+{"expr": null, "file": "go/internal/protocols/framed/tpkt.go", "line": 163, "literal": "X.224 confirm alone does not identify RDP; negotiation response required", "site": "go/internal/protocols/framed/tpkt.go:163"}
+{"expr": null, "file": "go/internal/protocols/framed/tpkt.go", "line": 203, "literal": "Unsupported X.224 confirm negotiation type", "site": "go/internal/protocols/framed/tpkt.go:203"}
+{"expr": null, "file": "go/internal/protocols/framed/tpkt.go", "line": 244, "literal": "X.224 request without TSAP parameters is outside the ISO-TSAP profile", "site": "go/internal/protocols/framed/tpkt.go:244"}
+{"expr": null, "file": "go/internal/protocols/framed/tpkt.go", "line": 247, "literal": "X.224 confirm without parameters is outside the ISO-TSAP profile", "site": "go/internal/protocols/framed/tpkt.go:247"}
+{"expr": null, "file": "go/internal/protocols/quicx/quic.go", "line": 244, "literal": "Outside QUIC long-header Initial/Version Negotiation profile", "site": "go/internal/protocols/quicx/quic.go:244"}
+{"expr": null, "file": "go/internal/protocols/textroute/irc.go", "line": 245, "literal": "Only IRC registration and server opening lines are supported", "site": "go/internal/protocols/textroute/irc.go:245"}
+{"expr": null, "file": "go/internal/protocols/textroute/irc.go", "line": 269, "literal": "Prefixed IRC command outside the opening-line profile", "site": "go/internal/protocols/textroute/irc.go:269"}
+{"expr": null, "file": "go/internal/protocols/tlsx/dtls.go", "line": 33, "literal": "Outside supported DTLS plaintext handshake record versions", "site": "go/internal/protocols/tlsx/dtls.go:33"}
+{"expr": null, "file": "go/internal/protocols/tlsx/dtls.go", "line": 36, "literal": "DTLS encrypted epochs are outside the ClientHello profile", "site": "go/internal/protocols/tlsx/dtls.go:36"}
+{"expr": null, "file": "go/internal/protocols/tlsx/dtls.go", "line": 43, "literal": "DTLS profile requires exactly one record per datagram", "site": "go/internal/protocols/tlsx/dtls.go:43"}
+{"expr": null, "file": "go/internal/protocols/tlsx/dtls.go", "line": 49, "literal": "DTLS profile supports ClientHello, HelloVerifyRequest and ServerHello only", "site": "go/internal/protocols/tlsx/dtls.go:49"}
+{"expr": null, "file": "go/internal/protocols/tlsx/dtls.go", "line": 59, "literal": "Fragmented DTLS ClientHello is unsupported; datagrams are not joined", "site": "go/internal/protocols/tlsx/dtls.go:59"}
+{"expr": null, "file": "go/internal/protocols/tlsx/dtls.go", "line": 62, "literal": "DTLS profile requires exactly one handshake per record", "site": "go/internal/protocols/tlsx/dtls.go:62"}
+{"expr": null, "file": "go/internal/protocols/tlsx/dtls.go", "line": 71, "literal": "DTLS ClientHello legacy version outside the 1.2 profile", "site": "go/internal/protocols/tlsx/dtls.go:71"}
+{"expr": null, "file": "go/internal/protocols/tlsx/dtls.go", "line": 103, "literal": "DTLS profile requires a sole null-compression offer", "site": "go/internal/protocols/tlsx/dtls.go:103"}
+{"expr": null, "file": "go/internal/protocols/tlsx/dtls.go", "line": 131, "literal": "DTLS supported_versions negotiation is outside this 1.2 profile", "site": "go/internal/protocols/tlsx/dtls.go:131"}
+{"expr": null, "file": "go/internal/protocols/tlsx/dtls.go", "line": 168, "literal": "DTLS profile requires one complete handshake per record", "site": "go/internal/protocols/tlsx/dtls.go:168"}
+{"expr": null, "file": "go/internal/protocols/tlsx/dtls.go", "line": 184, "literal": "DTLS ServerHello version outside the 1.2 profile", "site": "go/internal/protocols/tlsx/dtls.go:184"}
+{"expr": null, "file": "go/internal/protocols/tlsx/tls.go", "line": 636, "literal": "ServerHello profile requires TLS 1.2 or 1.3 legacy version", "site": "go/internal/protocols/tlsx/tls.go:636"}
+{"expr": null, "file": "go/internal/protocols/tlsx/tls.go", "line": 660, "literal": "ServerHello compression outside null-compression profile", "site": "go/internal/protocols/tlsx/tls.go:660"}
+{"expr": null, "file": "go/internal/protocols/tlsx/tls.go", "line": 710, "literal": "ServerHello selected version outside TLS 1.3 profile", "site": "go/internal/protocols/tlsx/tls.go:710"}
+{"expr": null, "file": "go/internal/protocols/tlsx/tls.go", "line": 713, "literal": "TLS 1.3 cipher outside RFC8446 profile", "site": "go/internal/protocols/tlsx/tls.go:713"}
+{"expr": null, "file": "go/internal/protocols/tlsx/tls.go", "line": 724, "literal": "Extension outside supported TLS 1.3 server hello context", "site": "go/internal/protocols/tlsx/tls.go:724"}
+{"expr": null, "file": "go/internal/protocols/tlsx/tls.go", "line": 753, "literal": "Retry group outside supported named groups", "site": "go/internal/protocols/tlsx/tls.go:753"}
+{"expr": null, "file": "go/internal/protocols/tlsx/tls.go", "line": 783, "literal": "Server key share group outside supported profile", "site": "go/internal/protocols/tlsx/tls.go:783"}
+{"expr": null, "file": "go/internal/protocols/tlsx/tls.go", "line": 804, "literal": "TLS 1.2 cipher outside supported ServerHello profile", "site": "go/internal/protocols/tlsx/tls.go:804"}
+{"expr": null, "file": "go/internal/protocols/tlsx/tls.go", "line": 814, "literal": "Only initial-handshake renegotiation_info supported", "site": "go/internal/protocols/tlsx/tls.go:814"}
+{"expr": null, "file": "go/internal/protocols/tlsx/tls.go", "line": 860, "literal": "TLS 1.2 ServerHello extension outside supported profile", "site": "go/internal/protocols/tlsx/tls.go:860"}
