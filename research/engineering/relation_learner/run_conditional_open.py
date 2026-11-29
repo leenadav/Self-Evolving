@@ -6,12 +6,12 @@ from run_open import LAB_MANIFESTS, LAB_FAMS
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--posthoc", action="store_true")
+    ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--registered-leak", action="store_true")
     a = ap.parse_args()
-    C.set_posthoc(a.posthoc)
+    C.set_posthoc(not a.registered_leak)
     ds = adapters.m3_datasets(layouts=("L4", "L2"), tasks_per_layout=8)
     ds.update(adapters.lab_datasets(LAB_MANIFESTS, LAB_FAMS, cap=700))
-    rep = {"posthoc_no_target_selector": a.posthoc, "datasets": {}}
+    rep = {"selector_disjoint_from_target": not a.registered_leak, "datasets": {}}
     for name, (views, intra) in sorted(ds.items()):
         t = time.time()
         un = [r for r in R.mine(views, intra) if r["status"] == "admitted"]

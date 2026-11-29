@@ -19,3 +19,11 @@ Search: a spec enters only if, on a stride sample of 64 views, its modal residua
 
 ## Out of scope
 Conditions on table or counter relations, conditions of more than one selector byte, patterns on a computed offset (the STUN fingerprint's condition, "the last attribute is type 0x8028", is only reachable through the negative selector offsets), and any downstream M2 test.
+
+## Revisions after the first runs and the Theorist's review of #188 (recorded, not retroactive)
+- **Search sample**: the stage-1 and stage-2 samples (24 and 64 views) are a seeded shuffle, `random.Random("cond-sample|rl").shuffle(range(n))` (seed `"rl"`, in `conditional.py`, so in `results/CODE_HASHES.txt`). The first version took every n/64-th view, which aliased with the periodic order of real sessions and hid the IKE length relation on the first HC5 run.
+- **Lineage split**: balanced by view count: lineages in decreasing size (ties broken by a seeded hash of the lineage name) go to the half with fewer views so far. Lineages stay whole in one half, the assignment is deterministic, and it never looks at the relation. A 3 to 1 hash split had left held-out halves of 12 views.
+- **Selector rule**: the selector's byte range must be disjoint from the target field in every view, negative offsets resolved against the message length (a selector inside the relation's source field or a checksum span is allowed). Before this rule a length field's own zero high bytes served as the selector and peeked at the answer; HC1 as registered (33 of 40) was run without it. `--registered-leak` reproduces that behaviour. A regression test builds data whose only available selector is a target byte and requires no condition.
+- **Condition charge**: each selected value costs log2 of the number of (offset, value) pairs with at least 10 views that the selector search examined for that spec (the multiplicity actually searched, reported as `selector_value_pairs_examined` in every result row), replacing log2(65) + 8 bits per value.
+- **Power limit**: with the held-out guard of 30 informative views per half, a condition needs at least 60 views inside it in total; planted conditions below that are reported `weak by guard`, not as misses.
+

@@ -22,6 +22,28 @@
    0,
    10
   ],
+  "HC1_inside_views_min_median": [
+   61,
+   72
+  ],
+  "HC1_weak_by_guard": [
+   [
+    "affine",
+    804,
+    62
+   ],
+   [
+    "affine",
+    809,
+    63
+   ],
+   [
+    "xor",
+    801,
+    61
+   ]
+  ],
+  "HC1_pairs_examined_median": 2,
   "verdicts": {
    "HC1": false,
    "HC2": true,
@@ -34,6 +56,9 @@
    "h": "HC1",
    "kind": "affine",
    "seed": 800,
+   "inside_views": 81,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 0.4
@@ -42,14 +67,9 @@
    "h": "HC1",
    "kind": "affine",
    "seed": 801,
-   "cond_admitted": 1,
-   "recovered": true,
-   "secs": 0.4
-  },
-  {
-   "h": "HC1",
-   "kind": "affine",
-   "seed": 802,
+   "inside_views": 68,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 0.5
@@ -57,7 +77,21 @@
   {
    "h": "HC1",
    "kind": "affine",
+   "seed": 802,
+   "inside_views": 82,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.4
+  },
+  {
+   "h": "HC1",
+   "kind": "affine",
    "seed": 803,
+   "inside_views": 63,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 0.4
@@ -66,14 +100,20 @@
    "h": "HC1",
    "kind": "affine",
    "seed": 804,
+   "inside_views": 62,
+   "weak_by_guard": true,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.9
   },
   {
    "h": "HC1",
    "kind": "affine",
    "seed": 805,
+   "inside_views": 68,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 0.4
@@ -82,6 +122,9 @@
    "h": "HC1",
    "kind": "affine",
    "seed": 806,
+   "inside_views": 79,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 0.4
@@ -90,6 +133,9 @@
    "h": "HC1",
    "kind": "affine",
    "seed": 807,
+   "inside_views": 83,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 0.4
@@ -98,22 +144,31 @@
    "h": "HC1",
    "kind": "affine",
    "seed": 808,
+   "inside_views": 66,
+   "weak_by_guard": false,
+   "pairs_examined": 1,
    "cond_admitted": 1,
    "recovered": true,
-   "secs": 0.4
+   "secs": 0.3
   },
   {
    "h": "HC1",
    "kind": "affine",
    "seed": 809,
+   "inside_views": 63,
+   "weak_by_guard": true,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.9
   },
   {
    "h": "HC1",
    "kind": "xor",
    "seed": 800,
+   "inside_views": 72,
+   "weak_by_guard": false,
+   "pairs_examined": 1,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 0.4
@@ -122,14 +177,20 @@
    "h": "HC1",
    "kind": "xor",
    "seed": 801,
+   "inside_views": 61,
+   "weak_by_guard": true,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.5
+   "secs": 0.8
   },
   {
    "h": "HC1",
    "kind": "xor",
    "seed": 802,
+   "inside_views": 76,
+   "weak_by_guard": false,
+   "pairs_examined": 1,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 0.4
@@ -138,14 +199,20 @@
    "h": "HC1",
    "kind": "xor",
    "seed": 803,
+   "inside_views": 69,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
-   "secs": 0.5
+   "secs": 0.4
   },
   {
    "h": "HC1",
    "kind": "xor",
    "seed": 804,
+   "inside_views": 73,
+   "weak_by_guard": false,
+   "pairs_examined": 1,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 0.4
@@ -154,14 +221,20 @@
    "h": "HC1",
    "kind": "xor",
    "seed": 805,
+   "inside_views": 66,
+   "weak_by_guard": false,
+   "pairs_examined": 1,
    "cond_admitted": 1,
    "recovered": true,
-   "secs": 0.5
+   "secs": 0.4
   },
   {
    "h": "HC1",
    "kind": "xor",
    "seed": 806,
+   "inside_views": 70,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 0.4
@@ -170,6 +243,9 @@
    "h": "HC1",
    "kind": "xor",
    "seed": 807,
+   "inside_views": 77,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 0.4
@@ -178,86 +254,31 @@
    "h": "HC1",
    "kind": "xor",
    "seed": 808,
+   "inside_views": 76,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
-   "secs": 0.4
+   "secs": 0.5
   },
   {
    "h": "HC1",
    "kind": "xor",
    "seed": 809,
+   "inside_views": 71,
+   "weak_by_guard": false,
+   "pairs_examined": 1,
    "cond_admitted": 1,
    "recovered": true,
-   "secs": 0.5
+   "secs": 0.6
   },
   {
    "h": "HC1",
    "kind": "length",
    "seed": 800,
-   "cond_admitted": 1,
-   "recovered": true,
-   "secs": 9.6
-  },
-  {
-   "h": "HC1",
-   "kind": "length",
-   "seed": 801,
-   "cond_admitted": 1,
-   "recovered": true,
-   "secs": 8.3
-  },
-  {
-   "h": "HC1",
-   "kind": "length",
-   "seed": 802,
-   "cond_admitted": 1,
-   "recovered": false,
-   "secs": 8.7
-  },
-  {
-   "h": "HC1",
-   "kind": "length",
-   "seed": 803,
-   "cond_admitted": 1,
-   "recovered": false,
-   "secs": 8.9
-  },
-  {
-   "h": "HC1",
-   "kind": "length",
-   "seed": 804,
-   "cond_admitted": 1,
-   "recovered": true,
-   "secs": 9.3
-  },
-  {
-   "h": "HC1",
-   "kind": "length",
-   "seed": 805,
-   "cond_admitted": 1,
-   "recovered": false,
-   "secs": 10.1
-  },
-  {
-   "h": "HC1",
-   "kind": "length",
-   "seed": 806,
-   "cond_admitted": 1,
-   "recovered": false,
-   "secs": 7.7
-  },
-  {
-   "h": "HC1",
-   "kind": "length",
-   "seed": 807,
-   "cond_admitted": 1,
-   "recovered": true,
-   "secs": 7.0
-  },
-  {
-   "h": "HC1",
-   "kind": "length",
-   "seed": 808,
+   "inside_views": 66,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 9.0
@@ -265,39 +286,98 @@
   {
    "h": "HC1",
    "kind": "length",
-   "seed": 809,
-   "cond_admitted": 1,
-   "recovered": true,
-   "secs": 8.4
-  },
-  {
-   "h": "HC1",
-   "kind": "checksum",
-   "seed": 800,
-   "cond_admitted": 1,
-   "recovered": true,
-   "secs": 8.4
-  },
-  {
-   "h": "HC1",
-   "kind": "checksum",
    "seed": 801,
+   "inside_views": 79,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
-   "secs": 8.2
+   "secs": 6.8
   },
   {
    "h": "HC1",
-   "kind": "checksum",
+   "kind": "length",
    "seed": 802,
+   "inside_views": 69,
+   "weak_by_guard": false,
+   "pairs_examined": 4,
+   "cond_admitted": 1,
+   "recovered": false,
+   "secs": 16.0
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 803,
+   "inside_views": 69,
+   "weak_by_guard": false,
+   "pairs_examined": 3,
+   "cond_admitted": 1,
+   "recovered": false,
+   "secs": 16.8
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 804,
+   "inside_views": 79,
+   "weak_by_guard": false,
+   "pairs_examined": 1,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 8.8
   },
   {
    "h": "HC1",
-   "kind": "checksum",
-   "seed": 803,
+   "kind": "length",
+   "seed": 805,
+   "inside_views": 66,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
+   "cond_admitted": 1,
+   "recovered": false,
+   "secs": 18.8
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 806,
+   "inside_views": 73,
+   "weak_by_guard": false,
+   "pairs_examined": 5,
+   "cond_admitted": 1,
+   "recovered": false,
+   "secs": 15.7
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 807,
+   "inside_views": 75,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 8.0
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 808,
+   "inside_views": 75,
+   "weak_by_guard": false,
+   "pairs_examined": 1,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 9.5
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 809,
+   "inside_views": 75,
+   "weak_by_guard": false,
+   "pairs_examined": 1,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 9.1
@@ -305,7 +385,54 @@
   {
    "h": "HC1",
    "kind": "checksum",
+   "seed": 800,
+   "inside_views": 78,
+   "weak_by_guard": false,
+   "pairs_examined": 1,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 8.8
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 801,
+   "inside_views": 84,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 8.0
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 802,
+   "inside_views": 69,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 7.9
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 803,
+   "inside_views": 69,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 9.3
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
    "seed": 804,
+   "inside_views": 62,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
    "secs": 8.0
@@ -314,47 +441,78 @@
    "h": "HC1",
    "kind": "checksum",
    "seed": 805,
+   "inside_views": 68,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
-   "secs": 9.1
+   "secs": 8.4
   },
   {
    "h": "HC1",
    "kind": "checksum",
    "seed": 806,
+   "inside_views": 75,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
-   "secs": 10.3
+   "secs": 9.8
   },
   {
    "h": "HC1",
    "kind": "checksum",
    "seed": 807,
+   "inside_views": 72,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
-   "secs": 10.3
+   "secs": 8.9
   },
   {
    "h": "HC1",
    "kind": "checksum",
    "seed": 808,
+   "inside_views": 72,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
-   "secs": 8.6
+   "secs": 8.1
   },
   {
    "h": "HC1",
    "kind": "checksum",
    "seed": 809,
+   "inside_views": 62,
+   "weak_by_guard": false,
+   "pairs_examined": 2,
    "cond_admitted": 1,
    "recovered": true,
-   "secs": 9.8
+   "secs": 9.1
   },
   {
    "h": "HC2",
    "kind": "affine",
    "seed": 900,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.8,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "affine",
+   "seed": 901,
+   "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
    "secs": 0.7,
@@ -363,21 +521,14 @@
   {
    "h": "HC2",
    "kind": "affine",
-   "seed": 901,
-   "whole": true,
-   "cond_admitted": 0,
-   "recovered": false,
-   "secs": 0.5,
-   "unconditional_recovered": true
-  },
-  {
-   "h": "HC2",
-   "kind": "affine",
    "seed": 902,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4,
+   "secs": 0.9,
    "unconditional_recovered": true
   },
   {
@@ -385,9 +536,12 @@
    "kind": "affine",
    "seed": 903,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4,
+   "secs": 0.9,
    "unconditional_recovered": true
   },
   {
@@ -395,9 +549,12 @@
    "kind": "affine",
    "seed": 904,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4,
+   "secs": 0.8,
    "unconditional_recovered": true
   },
   {
@@ -405,9 +562,12 @@
    "kind": "xor",
    "seed": 900,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4,
+   "secs": 0.9,
    "unconditional_recovered": true
   },
   {
@@ -415,9 +575,12 @@
    "kind": "xor",
    "seed": 901,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4,
+   "secs": 0.8,
    "unconditional_recovered": true
   },
   {
@@ -425,9 +588,12 @@
    "kind": "xor",
    "seed": 902,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4,
+   "secs": 0.8,
    "unconditional_recovered": true
   },
   {
@@ -435,9 +601,12 @@
    "kind": "xor",
    "seed": 903,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.5,
+   "secs": 0.8,
    "unconditional_recovered": true
   },
   {
@@ -445,9 +614,12 @@
    "kind": "xor",
    "seed": 904,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4,
+   "secs": 0.9,
    "unconditional_recovered": true
   },
   {
@@ -455,9 +627,12 @@
    "kind": "length",
    "seed": 900,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.3,
+   "secs": 16.4,
    "unconditional_recovered": true
   },
   {
@@ -465,9 +640,12 @@
    "kind": "length",
    "seed": 901,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.2,
+   "secs": 16.4,
    "unconditional_recovered": true
   },
   {
@@ -475,9 +653,12 @@
    "kind": "length",
    "seed": 902,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.8,
+   "secs": 15.3,
    "unconditional_recovered": true
   },
   {
@@ -485,9 +666,12 @@
    "kind": "length",
    "seed": 903,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.3,
+   "secs": 16.2,
    "unconditional_recovered": true
   },
   {
@@ -495,9 +679,12 @@
    "kind": "length",
    "seed": 904,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.9,
+   "secs": 18.7,
    "unconditional_recovered": true
   },
   {
@@ -505,9 +692,12 @@
    "kind": "checksum",
    "seed": 900,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.5,
+   "secs": 17.4,
    "unconditional_recovered": true
   },
   {
@@ -515,9 +705,12 @@
    "kind": "checksum",
    "seed": 901,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.9,
+   "secs": 15.2,
    "unconditional_recovered": true
   },
   {
@@ -525,9 +718,12 @@
    "kind": "checksum",
    "seed": 902,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.2,
+   "secs": 14.7,
    "unconditional_recovered": true
   },
   {
@@ -535,9 +731,12 @@
    "kind": "checksum",
    "seed": 903,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.9,
+   "secs": 17.0,
    "unconditional_recovered": true
   },
   {
@@ -545,9 +744,12 @@
    "kind": "checksum",
    "seed": 904,
    "whole": true,
+   "inside_views": 160,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.4,
+   "secs": 15.8,
    "unconditional_recovered": true
   },
   {
@@ -555,450 +757,600 @@
    "kind": "affine",
    "seed": 1000,
    "null": true,
+   "inside_views": 81,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.5
+   "secs": 0.9
   },
   {
    "h": "HC3",
    "kind": "affine",
    "seed": 1001,
    "null": true,
+   "inside_views": 89,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.5
+   "secs": 0.7
   },
   {
    "h": "HC3",
    "kind": "affine",
    "seed": 1002,
    "null": true,
+   "inside_views": 52,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.7
   },
   {
    "h": "HC3",
    "kind": "affine",
    "seed": 1003,
    "null": true,
+   "inside_views": 77,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.8
   },
   {
    "h": "HC3",
    "kind": "affine",
    "seed": 1004,
    "null": true,
+   "inside_views": 66,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.7
   },
   {
    "h": "HC3",
    "kind": "affine",
    "seed": 1005,
    "null": true,
+   "inside_views": 67,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.7
   },
   {
    "h": "HC3",
    "kind": "affine",
    "seed": 1006,
    "null": true,
+   "inside_views": 67,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.8
   },
   {
    "h": "HC3",
    "kind": "affine",
    "seed": 1007,
    "null": true,
+   "inside_views": 67,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.7
   },
   {
    "h": "HC3",
    "kind": "affine",
    "seed": 1008,
    "null": true,
+   "inside_views": 72,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.8
   },
   {
    "h": "HC3",
    "kind": "affine",
    "seed": 1009,
    "null": true,
+   "inside_views": 73,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.7
   },
   {
    "h": "HC3",
    "kind": "xor",
    "seed": 1000,
    "null": true,
+   "inside_views": 72,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.7
   },
   {
    "h": "HC3",
    "kind": "xor",
    "seed": 1001,
    "null": true,
+   "inside_views": 81,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.7
   },
   {
    "h": "HC3",
    "kind": "xor",
    "seed": 1002,
    "null": true,
+   "inside_views": 74,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.7
   },
   {
    "h": "HC3",
    "kind": "xor",
    "seed": 1003,
    "null": true,
+   "inside_views": 76,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.8
   },
   {
    "h": "HC3",
    "kind": "xor",
    "seed": 1004,
    "null": true,
+   "inside_views": 73,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.7
   },
   {
    "h": "HC3",
    "kind": "xor",
    "seed": 1005,
    "null": true,
+   "inside_views": 73,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.9
   },
   {
    "h": "HC3",
    "kind": "xor",
    "seed": 1006,
    "null": true,
+   "inside_views": 71,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.8
   },
   {
    "h": "HC3",
    "kind": "xor",
    "seed": 1007,
    "null": true,
+   "inside_views": 74,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.9
   },
   {
    "h": "HC3",
    "kind": "xor",
    "seed": 1008,
    "null": true,
+   "inside_views": 79,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.8
   },
   {
    "h": "HC3",
    "kind": "xor",
    "seed": 1009,
    "null": true,
+   "inside_views": 76,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.9
   },
   {
    "h": "HC3",
    "kind": "length",
    "seed": 1000,
    "null": true,
+   "inside_views": 85,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.5
+   "secs": 17.1
   },
   {
    "h": "HC3",
    "kind": "length",
    "seed": 1001,
    "null": true,
+   "inside_views": 77,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.9
+   "secs": 16.4
   },
   {
    "h": "HC3",
    "kind": "length",
    "seed": 1002,
    "null": true,
+   "inside_views": 63,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.1
+   "secs": 17.0
   },
   {
    "h": "HC3",
    "kind": "length",
    "seed": 1003,
    "null": true,
+   "inside_views": 79,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.7
+   "secs": 14.9
   },
   {
    "h": "HC3",
    "kind": "length",
    "seed": 1004,
    "null": true,
+   "inside_views": 76,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.6
+   "secs": 17.5
   },
   {
    "h": "HC3",
    "kind": "length",
    "seed": 1005,
    "null": true,
+   "inside_views": 65,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.3
+   "secs": 16.7
   },
   {
    "h": "HC3",
    "kind": "length",
    "seed": 1006,
    "null": true,
+   "inside_views": 71,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.9
+   "secs": 15.4
   },
   {
    "h": "HC3",
    "kind": "length",
    "seed": 1007,
    "null": true,
+   "inside_views": 78,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.8
+   "secs": 15.9
   },
   {
    "h": "HC3",
    "kind": "length",
    "seed": 1008,
    "null": true,
+   "inside_views": 80,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 9.0
+   "secs": 17.2
   },
   {
    "h": "HC3",
    "kind": "length",
    "seed": 1009,
    "null": true,
+   "inside_views": 77,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 9.2
+   "secs": 18.7
   },
   {
    "h": "HC3",
    "kind": "checksum",
    "seed": 1000,
    "null": true,
+   "inside_views": 67,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.1
+   "secs": 16.1
   },
   {
    "h": "HC3",
    "kind": "checksum",
    "seed": 1001,
    "null": true,
+   "inside_views": 72,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 6.9
+   "secs": 14.1
   },
   {
    "h": "HC3",
    "kind": "checksum",
    "seed": 1002,
    "null": true,
+   "inside_views": 62,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.0
+   "secs": 15.4
   },
   {
    "h": "HC3",
    "kind": "checksum",
    "seed": 1003,
    "null": true,
+   "inside_views": 75,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.3
+   "secs": 17.5
   },
   {
    "h": "HC3",
    "kind": "checksum",
    "seed": 1004,
    "null": true,
+   "inside_views": 77,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.8
+   "secs": 17.7
   },
   {
    "h": "HC3",
    "kind": "checksum",
    "seed": 1005,
    "null": true,
+   "inside_views": 76,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.3
+   "secs": 15.1
   },
   {
    "h": "HC3",
    "kind": "checksum",
    "seed": 1006,
    "null": true,
+   "inside_views": 84,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.8
+   "secs": 17.6
   },
   {
    "h": "HC3",
    "kind": "checksum",
    "seed": 1007,
    "null": true,
+   "inside_views": 74,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.3
+   "secs": 14.8
   },
   {
    "h": "HC3",
    "kind": "checksum",
    "seed": 1008,
    "null": true,
+   "inside_views": 80,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.4
+   "secs": 17.3
   },
   {
    "h": "HC3",
    "kind": "checksum",
    "seed": 1009,
    "null": true,
+   "inside_views": 86,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.0
+   "secs": 16.7
   },
   {
    "h": "HC4",
    "kind": "affine",
    "seed": 1100,
    "one_lineage": true,
+   "inside_views": 15,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.9
   },
   {
    "h": "HC4",
    "kind": "xor",
    "seed": 1101,
    "one_lineage": true,
+   "inside_views": 13,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.7
   },
   {
    "h": "HC4",
    "kind": "length",
    "seed": 1102,
    "one_lineage": true,
+   "inside_views": 16,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.8
+   "secs": 15.9
   },
   {
    "h": "HC4",
    "kind": "checksum",
    "seed": 1103,
    "one_lineage": true,
+   "inside_views": 20,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 8.1
+   "secs": 15.6
   },
   {
    "h": "HC4",
    "kind": "affine",
    "seed": 1104,
    "one_lineage": true,
+   "inside_views": 22,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.9
   },
   {
    "h": "HC4",
    "kind": "xor",
    "seed": 1105,
    "one_lineage": true,
+   "inside_views": 20,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.8
   },
   {
    "h": "HC4",
    "kind": "length",
    "seed": 1106,
    "one_lineage": true,
+   "inside_views": 18,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.9
+   "secs": 16.5
   },
   {
    "h": "HC4",
    "kind": "checksum",
    "seed": 1107,
    "one_lineage": true,
+   "inside_views": 14,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 7.8
+   "secs": 15.7
   },
   {
    "h": "HC4",
    "kind": "affine",
    "seed": 1108,
    "one_lineage": true,
+   "inside_views": 22,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.5
+   "secs": 0.7
   },
   {
    "h": "HC4",
    "kind": "xor",
    "seed": 1109,
    "one_lineage": true,
+   "inside_views": 18,
+   "weak_by_guard": false,
+   "pairs_examined": null,
    "cond_admitted": 0,
    "recovered": false,
-   "secs": 0.4
+   "secs": 0.6
   }
  ]
 }

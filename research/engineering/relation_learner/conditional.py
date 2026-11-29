@@ -11,7 +11,7 @@ IN_SUPPORT = 0.9
 OUT_SUPPORT = 0.5
 
 
-POSTHOC_NO_TARGET_SELECTOR = False    # post-hoc fix 1 (after HC1 as registered): a selector may not read the relation's own target bytes (it would peek at the answer)
+POSTHOC_NO_TARGET_SELECTOR = True     # a rule since the Theorist's review of #188: the selector's byte range must be disjoint from the target field in every view (negative offsets resolved against the message length). False reproduces the registered HC1 run (the first rev, before the leak was found)
 
 
 def _sel(src, d, sp=None, intra=False):
@@ -69,6 +69,8 @@ def mine_conditional(views, intra, types=COND_TYPES, seed="rl", exclude=(), retu
             if r == k:
                 hit[i] = True
         best = None
+        examined = 0           # (offset, value) pairs with at least 10 views that this spec's selector search looked at (the multiplicity the condition is charged for)
+        per_d = []
         for d in SEL_OFFS:
             grp = collections.defaultdict(lambda: [0, 0])
             sv = []
@@ -78,6 +80,7 @@ def mine_conditional(views, intra, types=COND_TYPES, seed="rl", exclude=(), retu
                 if x is not None:
                     grp[x][0] += 1
                     grp[x][1] += hit[i]
+            examined += sum(1 for x, (c, h) in grp.items() if c >= 10)
             vals = sorted((x for x, (c, h) in grp.items() if c >= 10 and h / float(c) >= IN_SUPPORT), key=lambda x: -grp[x][0])[:MAX_VALUES]
             if not vals:
                 continue
@@ -93,15 +96,17 @@ def mine_conditional(views, intra, types=COND_TYPES, seed="rl", exclude=(), retu
             if len(set(v[0] for v in S)) < 2:
                 continue
             p, h, nn, kk, g = R._gain(sp, S, ntype, intra)
-            cost = R._log2(len(SEL_OFFS)) + 8.0 * len(vals)
+            per_d.append((d, vals, S, p, nn, kk, g, h_out, len(outside)))
+        for d, vals, S, p, nn, kk, g, h_out, n_out in per_d:        # charged after the whole search: each selected value costs log2 of the number of pairs examined
+            cost = len(vals) * R._log2(max(2, examined))
             net = g - cost
             if net > 0 and (best is None or net > best[0]):
-                best = (net, d, vals, S, p, nn, kk, g, h_out, len(outside), cost)
+                best = (net, d, vals, S, p, nn, kk, g, h_out, n_out, cost, examined)
         if best:
             cands.append((best[0], sp, best))
     cands.sort(key=lambda c: -c[0])
     kept, used, rejected = [], list(exclude), []
-    for net, sp, (_, d, vals, S, p, nn, kk, g, h_out, n_out, cost) in cands:
+    for net, sp, (_, d, vals, S, p, nn, kk, g, h_out, n_out, cost, examined) in cands:
         lo = R._tstart_nominal(sp)
         if any(R._overlap(lo, sp.w, u) for u in used):
             continue
@@ -109,7 +114,7 @@ def mine_conditional(views, intra, types=COND_TYPES, seed="rl", exclude=(), retu
         lins = sorted(set(v[0] for v in S))
         rec, ok = R._validate(sp, S, intra, kk, p, nn, net, ntype, A, B, lins, control, heldout)
         rec["condition"] = {"selector_offset": d, "values": sorted(vals), "inside_views": nn, "inside_support": round(p, 4), "outside_views": n_out, "outside_support": round(h_out, 4),
-                            "condition_cost_bits": round(cost, 1), "gain_before_condition_cost": round(g, 1)}
+                            "condition_cost_bits": round(cost, 1), "selector_value_pairs_examined": examined, "gain_before_condition_cost": round(g, 1)}
         rec["conditional"] = True
         if ok:
             kept.append(rec); used.append((lo, sp.w))

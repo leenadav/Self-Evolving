@@ -47,5 +47,35 @@ class Conditional(unittest.TestCase):
                 self.assertEqual(r["condition"]["selector_offset"], cd["selector_offset"])
 
 
+class Leak(unittest.TestCase):
+    def test_only_selector_available_is_a_target_byte(self):
+        import random
+        rng = random.Random(3)
+        views = []
+        for li in range(4):
+            for i in range(60):
+                L = rng.randrange(30, 70)
+                x = bytearray(rng.randrange(256) for _ in range(L))
+                if rng.random() < 0.5:                      # the coin is not visible anywhere except in the target's own high byte
+                    x[0:4] = (L - 3).to_bytes(4, "big")
+                else:
+                    x[0:4] = bytes(rng.randrange(1, 256) if j == 0 else rng.randrange(256) for j in range(4))
+                views.append((li, bytes(x), bytes(x), len(views)))
+        C.set_posthoc(True)
+        rel = [r for r in C.mine_conditional(views, True) if r["status"] == "admitted" and r["spec"]["type"] == "length" and r["spec"]["target"]["offset"] == 0]
+        self.assertEqual(rel, [])
+        C.set_posthoc(False)                                # the leak: with the rule off the learner is fooled
+        leaked = [r for r in C.mine_conditional(views, True) if r["status"] == "admitted" and r["spec"]["type"] == "length" and r["spec"]["target"]["offset"] == 0]
+        C.set_posthoc(True)
+        self.assertTrue(leaked)
+
+    def test_negative_selector_is_resolved_against_the_length(self):
+        sp = R.Spec("length", -4, 4, "be")
+        src = bytes(range(20))
+        self.assertIsNone(C._sel(src, -2, sp, True))        # the last four bytes are the target
+        self.assertEqual(C._sel(src, -5, sp, True), 15)
+        self.assertIsNone(C._sel(src, 17, sp, True))        # positive offset into the same bytes
+
+
 if __name__ == "__main__":
     unittest.main()
