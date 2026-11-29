@@ -216,3 +216,24 @@ An arm's `program_dir` is copied into the workspace before the run. A decisive r
 For the M1 and M2 pipelines the list is `["*.py", "LOCK.txt"]`, the same files their `pipeline_sha256` covers. So `tests/` and its fixtures, which name protocols, never enter the jail. The repository itself is not mounted either. The jail holds only the system directories (`system_ro`), the interface roots, operator `visible_roots` and the workspace. Without `program_include`, a development run copies the whole tree.
 
 The self-test gives the fake arm a `tests/` holding a fixture and a `.py` file. It asserts two things: the arm sees only `arm.py` in its program directory, and reading the fixture at its host path fails.
+
+## Word gate for M2 submissions (prereg rev 7, gate rev 2)
+
+When the run config has `gate.submit`, the broker's submit verb takes `{"verb": "submit", "gap": GAP, "candidate": DIFF_TEXT}`. It answers `{"word": W}`, where W is exactly one of ACCEPT, REJECT, ERROR, CLOSED and CAP. The interface is the contract falsifier's.
+
+- **The call.** The broker runs `ARGV --config GATE_CONFIG SYSTEM GAP DIFF_PATH`. R, T, the companion set, the hidden and public cases and the sealed E0 policy pre-check all come from the operator's GATE_CONFIG. The harness passes nothing else: no inputs file and no received-tree path.
+- **The diff.** It is a copy, not a link, in a fresh directory under `drop_dir`. The directory is owned by the gate uid with mode 0500, and the file has mode 0400. Its sha256 goes in the run log.
+- **The gate process.** It runs under `gate.submit.uid` and `gid` in a new network namespace with no interfaces. The uid must not be the arm's, and the gate refuses to start if the namespace cannot be made.
+- **What the arm sees.** The gate's stdout word is relayed verbatim. Any other output, a crash, a launch failure or a timeout becomes REJECT, never ERROR, because ERROR is reserved for the hidden-free public pre-check. Each such fault is logged as `gate_fault` with `audit: true`, and the summary gives `gate_faults` and `audit`.
+- **Timing.** Every word is released at `release_pad_seconds`, which must exceed `gate.submit.timeout_seconds`, so a timeout answers at the pad and not earlier.
+- **Limits.** The broker keeps `max_queries`. The per-(gap, system) limit of 20 is enforced only by the gate ledger, which answers CLOSED or CAP.
+- **Preflight.** It refuses a config whose GATE_CONFIG, `drop_dir` or listed `private` paths lie under a mounted root, or are readable by the arm's uid.
+- **Check.** The check verb (S1 to S6) is unchanged.
+
+The self-test uses a fake gate_submit.py. It checks:
+- the argv order;
+- that all five words are relayed;
+- that the gate sees no network, and that the diff is a 0400 copy owned by the gate uid;
+- that unknown output, a crash and a timeout each give REJECT at the pad, logged as faults;
+- that a bad gap id is refused;
+- that check still answers the v1 bit.

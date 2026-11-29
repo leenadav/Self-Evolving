@@ -28,6 +28,7 @@ jail as ARM_BROKER when the run config names gate commands. Cost comes from the 
   python3 -I -B harness_v2.py --self-test
 """
 import argparse
+import ctypes
 import fcntl
 import fnmatch
 import hashlib
@@ -37,6 +38,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -228,6 +230,149 @@ def interface_manifest(engine, reference_arm, budget, tools, arm_references=None
     if broker:
         m["verifier_broker"] = broker
     return m
+
+
+GATE_WORDS = ("ACCEPT", "REJECT", "ERROR", "CLOSED", "CAP")
+_GAP_ID = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
+CLONE_NEWNET = 0x40000000
+
+
+def gate_submit_problems(sub, pad, arm_uid):
+    """Config problems of the word gate (prereg rev 7, 8.2; contract falsifier's interface for gate rev 2)."""
+    out = []
+    for k in ("argv", "config", "system", "uid", "gid", "timeout_seconds", "drop_dir"):
+        if k not in sub:
+            out.append("gate.submit lacks " + k)
+    if out:
+        return out
+    if not isinstance(sub["argv"], list) or not sub["argv"]:
+        out.append("gate.submit.argv must be a non-empty list")
+    if not _GAP_ID.match(str(sub["system"])):
+        out.append("gate.submit.system must match " + _GAP_ID.pattern)
+    if arm_uid is not None and int(sub["uid"]) == int(arm_uid):
+        out.append("the gate must run under its own uid, not the arm's")
+    if not float(pad) > float(sub["timeout_seconds"]):
+        out.append("release_pad_seconds must exceed gate.submit.timeout_seconds, so a timeout answers at the pad")
+    return out
+
+
+class WordGateBroker(v1.Broker):
+    """The v1 broker with the rev-7 submit verb: {"verb": "submit", "gap": GAP, "candidate": DIFF_TEXT} runs
+    ARGV --config GATE_CONFIG SYSTEM GAP DIFF_PATH under the gate's uid with no network, and relays its one stdout word.
+    Anything else (other output, a crash, a timeout) is REJECT, logged as a gate fault for audit. The diff is a copy
+    in a directory only the gate uid can read; its sha256 is logged. The broker keeps the pad and max_queries; the gate
+    ledger alone enforces the per-(gap, system) limit (CLOSED, CAP). Check stays as in v1."""
+
+    def __init__(self, sock_path, check_cmd, sub, max_queries, pad_seconds, log, t0, arm_uid=None, max_checks=None):
+        self.sub = sub
+        self.faults = 0
+        self.words = {}
+        super().__init__(sock_path, check_cmd, ["false"], max_queries, pad_seconds, log, t0, arm_uid, None, max_checks)
+
+    def handle(self, c):
+        try:
+            data = b""
+            while not data.endswith(b"\n") and len(data) < (1 << 22):
+                b = c.recv(65536)
+                if not b:
+                    break
+                data += b
+            req = json.loads(data.decode())
+        except Exception:
+            req = None
+        if not (isinstance(req, dict) and req.get("verb") == "submit"):
+            return self._v1_handle(c, data if req is not None else b"")
+        try:
+            cand, gap = req.get("candidate", ""), req.get("gap", "")
+            if not isinstance(cand, str) or len(cand) > (1 << 21) or not isinstance(gap, str) or not _GAP_ID.match(gap):
+                c.sendall(b'{"error":"bad request"}\n')
+                return
+            started = time.time()
+            with self.lock:
+                if self.queries >= self.max_queries:
+                    self.log.event("submit-refused-cap", queries=self.queries)
+                    c.sendall(b'{"error":"query cap reached"}\n')
+                    return
+                self.queries += 1
+                n = self.queries
+            word = self.submit(gap, cand, n)
+            time.sleep(max(0.0, self.pad - (time.time() - started)))  # every word is released at the same pad
+            c.sendall((json.dumps({"word": word}) + "\n").encode())
+        except Exception as e:
+            try:
+                c.sendall(b'{"error":"bad request"}\n')
+            except OSError:
+                pass
+            self.log.event("broker-error", error=str(e)[:200])
+        finally:
+            c.close()
+
+    def _v1_handle(self, c, data):
+        """Hand a non-submit request to the v1 handler by replaying the bytes already read."""
+        class Replay:
+            def __init__(self, sock, buf):
+                self.sock, self.buf = sock, buf
+
+            def recv(self, n):
+                if self.buf:
+                    b, self.buf = self.buf, b""
+                    return b
+                return self.sock.recv(n)
+
+            def sendall(self, b):
+                return self.sock.sendall(b)
+
+            def close(self):
+                return self.sock.close()
+        return v1.Broker.handle(self, Replay(c, data))
+
+    def submit(self, gap, cand, n):
+        sub = self.sub
+        uid, gid = int(sub["uid"]), int(sub["gid"])
+        d = tempfile.mkdtemp(prefix="sub-%04d-" % n, dir=sub["drop_dir"])
+        path = os.path.join(d, "candidate.diff")
+        with open(path, "w") as f:
+            f.write(cand)
+        h = sha_file(path)
+        if os.geteuid() == 0:
+            os.chown(path, uid, gid)
+            os.chmod(path, 0o400)
+            os.chown(d, uid, gid)
+        os.chmod(d, 0o500)
+        argv = list(sub["argv"]) + ["--config", sub["config"], str(sub["system"]), gap, path]
+
+        def drop():
+            os.setsid()
+            libc = ctypes.CDLL(None, use_errno=True)
+            if libc.unshare(CLONE_NEWNET) != 0:  # no network for the gate; refuse to run with one
+                os._exit(97)
+            if os.geteuid() == 0:
+                os.setgroups([])
+                os.setgid(gid)
+                os.setuid(uid)
+        t = time.time()
+        fault = None
+        try:
+            r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               timeout=float(sub["timeout_seconds"]), preexec_fn=drop, close_fds=True,
+                               env={"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"})
+            out = r.stdout.decode("ascii", "replace").strip()
+            if r.returncode != 0 and out not in GATE_WORDS:
+                fault = "exit %s" % r.returncode
+            word = out if out in GATE_WORDS else "REJECT"
+            if out not in GATE_WORDS and fault is None:
+                fault = "unknown output"
+        except subprocess.TimeoutExpired:
+            word, fault = "REJECT", "timeout"
+        except OSError as e:
+            word, fault = "REJECT", "launch: %s" % e
+        with self.lock:
+            self.words[word] = self.words.get(word, 0) + 1
+            if fault:
+                self.faults += 1
+        self.log.event("submit", n=n, gap=gap, candidate_sha256=h, gate_seconds=round(time.time() - t, 3),
+                       **({"gate_fault": fault, "audit": True} if fault else {}))
+        return word
 
 
 def include_match(rel, pat):
@@ -710,6 +855,16 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
             found += ["readable by the arm: " + x for x in leak]
         elif cfg.get("must_be_unreadable"):
             found.append("must_be_unreadable needs the harness to run as root")
+        sub = (cfg.get("gate") or {}).get("submit")
+        if sub:
+            found += gate_submit_problems(sub, cfg.get("release_pad_seconds", 0), uid)
+            secret = [x for x in (sub.get("config"), sub.get("drop_dir")) if x] + list(sub.get("private", []))
+            for x in secret:
+                for r in roots + system_ro + extra_ro:
+                    if _under(os.path.abspath(x), os.path.abspath(r)):
+                        found.append("gate file %s lies under the mounted root %s" % (x, r))
+            if uid is not None:
+                found += ["readable by the arm: " + x for x in v1.readable_as([x for x in secret if os.path.exists(x)], uid, gid)]
         log.event("preflight", roots=roots, hidden=hidden, findings=found)
         if found:
             raise Refused("preflight: %d finding(s); first: %s" % (len(found), found[0]))
@@ -744,7 +899,12 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
     gw_sock = os.path.join(gwdir, "llm.sock") if port else None
     gateway = gw.Gateway(gw_sock, cfg.get("llm"), budget, logdir) if port else None
     broker = None
-    if gates:
+    if gates and gates.get("submit"):  # prereg rev 7: the word gate (gate_submit.py, gate rev 2)
+        os.makedirs(gates["submit"]["drop_dir"], mode=0o711, exist_ok=True)
+        broker = WordGateBroker(broker_path, gates["check_cmd"], gates["submit"], int(budget.get("max_queries", 0)),
+                                float(cfg.get("release_pad_seconds", 0)), log, t0, uid,
+                                int(budget["max_checks"]) if budget.get("max_checks") is not None else None)
+    elif gates:
         broker = v1.Broker(broker_path, gates["check_cmd"], gates.get("submit_cmd", ["false"]),
                            int(budget.get("max_queries", 0)), float(cfg.get("release_pad_seconds", 0)), log, t0, uid,
                            None, int(budget["max_checks"]) if budget.get("max_checks") is not None else None)
@@ -843,6 +1003,7 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
                "cpu_user_seconds": round(ru.ru_utime, 3), "cpu_system_seconds": round(ru.ru_stime, 3),
                "max_rss_kb": ru.ru_maxrss, "wall_seconds": round(time.time() - t0, 3), "llm": llm,
                "local_checks": broker.checks if broker else 0, "verifier_queries": broker.queries if broker else 0,
+               **({"gate_faults": broker.faults, "audit": broker.faults > 0} if isinstance(broker, WordGateBroker) else {}),
                "interface_manifest_sha256": manifest_sha, "program_sha256": arm["program_sha256"],
                "received_artifact_sha256": (engine.get("rebuild") or {}).get("received_artifact_sha256"),
                "program_post_run_sha256": post_prog, "out_sha256": tree_sha(os.path.join(logdir, "out")),
@@ -948,6 +1109,86 @@ if os.environ.get("ARM_SLEEP"):
             res["planted"] = None
 json.dump(res, open(os.path.join(out, "report.json"), "w"), sort_keys=True)
 '''
+
+
+
+FAKE_GATE = r"""
+import os, socket, stat, sys
+a = sys.argv[1:]
+assert a[0] == "--config" and len(a) == 5, a
+cfg, system, gap, diff = a[1], a[2], a[3], a[4]
+st = os.stat(diff)
+try:
+    socket.create_connection(("1.1.1.1", 80), timeout=1); net = True
+except OSError:
+    net = False
+body = open(diff).read()
+if "SLEEP" in body:
+    import time; time.sleep(30)
+if "CRASH" in body:
+    raise SystemExit(3)
+if "GARBAGE" in body:
+    print("accept maybe"); raise SystemExit(0)
+ok = (not net and not os.path.islink(diff) and stat.S_IMODE(st.st_mode) == 0o400 and open(cfg).read() == "sealed\n"
+      and system == "sysA" and (os.geteuid() != 0 or os.getuid() == st.st_uid))
+print(body.strip() if ok else "WRONG")
+"""
+
+
+def _word_gate_self_test(base):
+    """The rev-7 word gate: argv order, verbatim word, no network, gate uid, a 0400 copy, faults map to REJECT."""
+    d = tempfile.mkdtemp(prefix="wg-")  # its own 0711 tree, so the gate uid can reach the script and the drop dir
+    gate = os.path.join(d, "gate_submit.py")
+    with open(gate, "w") as f:
+        f.write(FAKE_GATE)
+    conf = os.path.join(d, "GATE_CONFIG")
+    with open(conf, "w") as f:
+        f.write("sealed\n")
+    root = os.geteuid() == 0
+    guid = 65533 if root else os.getuid()
+    if root:
+        os.chown(conf, guid, guid)
+        os.chmod(conf, 0o400)
+        os.chmod(d, 0o711)
+        os.chmod(gate, 0o755)
+    sub = {"argv": [sys.executable, "-I", "-B", gate], "config": conf, "system": "sysA", "uid": guid, "gid": guid,
+           "timeout_seconds": 2, "drop_dir": os.path.join(d, "drop")}
+    assert gate_submit_problems(sub, 3, 65534) == []
+    assert gate_submit_problems(sub, 2, 65534) and gate_submit_problems(dict(sub, uid=65534), 3, 65534)
+    os.makedirs(sub["drop_dir"], mode=0o711)
+    log = v1.Log(os.path.join(d, "log"))
+    sock = os.path.join(d, "b.sock")
+    b = WordGateBroker(sock, ["true"], sub, 10, 3.0, log, time.time())
+
+    def ask(req):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.connect(sock)
+        s.sendall((json.dumps(req) + "\n").encode())
+        out = b""
+        while not out.endswith(b"\n"):
+            x = s.recv(4096)
+            if not x:
+                break
+            out += x
+        s.close()
+        return json.loads(out.decode())
+    t = time.time()
+    for word in GATE_WORDS:
+        assert ask({"verb": "submit", "gap": "g01", "candidate": word + "\n"}) == {"word": word}, word
+    assert time.time() - t >= 5 * 3.0 - 0.1  # every word waits for the pad
+    for bad in ("GARBAGE", "CRASH", "SLEEP"):
+        t = time.time()
+        assert ask({"verb": "submit", "gap": "g01", "candidate": bad}) == {"word": "REJECT"}, bad
+        assert 2.9 <= time.time() - t < 6, (bad, time.time() - t)  # a timeout answers at the pad, not earlier
+    assert b.faults == 3 and b.queries == 8
+    assert ask({"verb": "submit", "gap": "../x", "candidate": "ACCEPT"}) == {"error": "bad request"}
+    assert ask({"verb": "check", "candidate": "x"}) == {"ok": True}  # check stays the v1 bit
+    ev = [json.loads(x) for x in open(os.path.join(d, "log", "events.jsonl"))]
+    subs = [e for e in ev if e.get("kind") == "submit"]
+    assert len(subs) == 8 and all(len(e["candidate_sha256"]) == 64 for e in subs)
+    assert sorted(e["gate_fault"] for e in subs if e.get("audit")) == ["exit 3", "timeout", "unknown output"], subs
+    b.close()
+    shutil.rmtree(d, ignore_errors=True)
 
 
 def self_test():
@@ -1171,7 +1412,9 @@ def self_test():
     assert classify("/proc/1/root/etc/passwd", ctx) == "researcher_authored"
     assert classify("/proc/self/status", ctx) == "system_generated"
     assert classify("/w/new.txt", ctx) == "researcher_authored" and classify("/w/new.txt", ctx, created=True) == "system_generated"
-    print("harness v2 self-test: ok (adapter, run as uid %s, LLM relay, provenance, steering, restart, leak check)"
+    _word_gate_self_test(base)
+    print("harness v2 self-test: ok (adapter, run as uid %s, LLM relay, provenance, steering, restart, leak check, "
+          "word gate)"
           % ("65534" if os.geteuid() == 0 else os.geteuid()))
     if not os.environ.get("H2_KEEP"):
         shutil.rmtree(base, ignore_errors=True)
