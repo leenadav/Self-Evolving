@@ -309,8 +309,8 @@ def jail2(spec_path, argv):
     ls = None
     if spec.get("llm_port"):
         gw.loopback_up()
-        ls = gw.relay(int(spec["llm_port"]), spec["llm_sock"])
-    pid = os.fork()
+        ls, relay_thread = gw.relay(int(spec["llm_port"]), spec["llm_sock"], start=False)
+    pid = os.fork()  # before any thread starts: the relay thread runs only in pid 1
     if pid == 0:
         if ls is not None:
             ls.close()  # the arm does not inherit the relay's listening socket
@@ -319,6 +319,8 @@ def jail2(spec_path, argv):
             os.execvp("strace", ["strace", "-f", "-y", "-q", "-s", "4096", "-o", spec["trace"],
                                  "-e", "trace=" + TRACED, "--"] + enter)
         os.execvp(enter[0], enter)
+    if ls is not None:
+        relay_thread.start()
     rc = None
     while True:
         try:
@@ -598,8 +600,13 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
                           "development, and such a run is never valid")
         if decisive and not cfg.get("provenance", True):
             raise Refused("a decisive run needs provenance on (review B1)")
-        if decisive and cfg.get("llm"):  # contract falsifier, #139: LLM-on decisive runs wait for the gateway audit
-            raise Refused("a decisive run with an llm section is refused until the gateway audit (G1 to G4) is closed")
+        if decisive and cfg.get("llm"):
+            # contract falsifier, #139 and #145: with G1 to G4 closed, a decisive run may use local providers whose
+            # model file hash is declared; a hosted provider still needs Lee's pilot card and a fresh audit
+            for pname, pc in sorted(cfg["llm"].get("providers", {}).items()):
+                if not (pc.get("local") and pc.get("model_file_sha256")):
+                    raise Refused("decisive run: provider %s is not a local provider with a declared model_file_sha256 "
+                                  "(hosted providers need Lee's pilot card and a fresh gateway audit)" % pname)
         if decisive and not cfg.get("engine_sha256"):
             raise Refused("a decisive run needs engine_sha256 (review B4)")
         engine, engine_sha = load_engine(cfg["engine"], cfg.get("engine_sha256"))
@@ -677,7 +684,11 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
                 os.chown(x, uid, gid, follow_symlinks=False)
         os.chmod(harness_root, 0o700)
 
-    gateway = gw.Gateway(os.path.join(logdir, "llm.sock"), cfg.get("llm"), budget, logdir) if port else None
+    # a short private directory for the socket (AF_UNIX paths are limited to 107 bytes); the jail's pid 1 reaches it
+    # on the host side, and the arm's private /tmp hides the host /tmp
+    gwdir = tempfile.mkdtemp(prefix="gw-", dir="/tmp") if port else None
+    gw_sock = os.path.join(gwdir, "llm.sock") if port else None
+    gateway = gw.Gateway(gw_sock, cfg.get("llm"), budget, logdir) if port else None
     broker = None
     if gates:
         broker = v1.Broker(broker_path, gates["check_cmd"], gates.get("submit_cmd", ["false"]),
@@ -706,7 +717,7 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
         json.dump({"root": jroot, "cwd": ws, "status": status_file, "rw": [ws], "ro": outermost(x for x in system_ro + extra_ro + ro
                                                                                            if os.path.lexists(x)),
                    "trace": trace, "llm_port": port or None,
-                   "llm_sock": os.path.join(logdir, "llm.sock") if port else None}, f, sort_keys=True)
+                   "llm_sock": gw_sock}, f, sort_keys=True)
     chain = (["unshare"] + ([] if uid is not None else ["-r"]) +
              ["--mount", "--net", "--pid", "--fork", "--kill-child", "--", sys.executable, "-I", "-B",
               os.path.abspath(__file__), "--jail2", spec, "--"] + drop + lim)
@@ -726,6 +737,7 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
             broker.close()
         if gateway:
             gateway.close()
+            shutil.rmtree(gwdir, ignore_errors=True)
         out.close()
         try:
             os.rmdir(jroot)

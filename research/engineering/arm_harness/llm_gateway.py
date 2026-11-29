@@ -646,7 +646,7 @@ class Gateway:
 # ---------------------------------------------------------------- jail-side relay
 
 
-def relay(port, sock_path, stop=None):
+def relay(port, sock_path, start=True):
     """127.0.0.1:port -> the gateway's Unix socket, byte for byte (runs in the arm's network namespace)."""
     ls = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     ls.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -684,8 +684,9 @@ def relay(port, sock_path, stop=None):
                 threading.Thread(target=pipe, args=(a, b), daemon=True).start()
 
     t = threading.Thread(target=serve, daemon=True)
-    t.start()
-    return ls
+    if start:
+        t.start()  # with start=False the caller starts t (e.g. after a fork); connections queue on ls until then
+    return ls, t
 
 
 def loopback_up():
@@ -776,7 +777,7 @@ def self_test():
     rs.bind(("127.0.0.1", 0))
     port = rs.getsockname()[1]
     rs.close()
-    ls = relay(port, g.sock_path)
+    ls, _ = relay(port, g.sock_path)
     msg = {"model": "model-a", "max_tokens": 10, "messages": [{"role": "user", "content": "x"}],
            "tools": [{"name": "t", "input_schema": {"type": "object"}}]}
     st, out = _http(port, "POST", "/stub-a/v1/messages", msg, {"anthropic-version": ANTHROPIC_VERSION})
