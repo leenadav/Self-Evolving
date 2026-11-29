@@ -132,3 +132,21 @@ The gateway socket now lives in a short `/tmp/gw-*` directory (AF_UNIX path limi
 bound before pid 1 forks while its thread starts only after the fork, so no thread exists across `os.fork`.
 Smoke: a jailed arm got the reply "ready" from the 7B model, and the run was valid with 36 tokens in, 2 out and
 2.11 CPU-s metered.
+
+### Loaded-model identity (falsifier residual on #149)
+
+The gateway hashes the model file on disk, which alone does not prove what the running server loaded. For every
+local provider, the gateway now writes `local_servers.jsonl` next to `llm_calls.jsonl`, with a snapshot at the
+gateway's start and one at its close. Each snapshot holds the server's pid and start time, its full
+`/proc/<pid>/cmdline` with the `-m` path, the sha256 of `/proc/<pid>/exe`, and whether `/proc/<pid>/maps` maps the
+very inode that was hashed. Every call also records `server_pid` and `server_start_ticks`. A decisive run needs a
+`pid_file` for each local provider. The run is invalid if any of these holds:
+
+- the identity is missing or unreadable;
+- the `-m` path is not the hashed file;
+- the hashed inode is not mapped, or the mapping shows "(deleted)";
+- the pid, start time or executable hash changes between the start, any call and the end.
+
+The self-test covers a swapped file, a restart, a server started on another file, and a missing pid file.
+Smoke against the real server: start and end snapshots match (exe 3627b982…, the model inode is mapped), and the
+run is valid.
