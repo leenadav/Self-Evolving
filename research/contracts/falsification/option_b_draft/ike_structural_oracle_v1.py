@@ -11,11 +11,11 @@ Scope (I-D1): IKE_SA_INIT (exchange type 34), both directions, major version 2. 
           flags: only I and R constrained, all other bits free; message id 0 [2.2]; length field = datagram length >= 28.
   chain   payload length >= 4 and no overrun; the lengths close exactly; last next-payload 0; critical bit and reserved bits free [3.2].
   unknown payload types (not 33..48, not 0): skipped if critical clear (body free); critical set -> valid_other (I-D4).
-  request needs exactly one each of SA(33), KE(34), Nonce(40) (none: invalid; more than one: valid_other); a COOKIE notify must be first [2.6].
+  request needs exactly one each of SA(33), KE(34), Nonce(40) (none: invalid; more than one: valid_other); a COOKIE notify that is not first -> valid_other [2.6].
   response is either all Notify/Vendor (at least one Notify) or exactly one each of SA, KE, Nonce plus optional Notify, CERTREQ(38), Vendor(43) [C.1];
           some but not all of SA, KE, Nonce: invalid.  Other assigned payload types (35-37, 39, 42, 44-48) in INIT: valid_other.
   nonce data 16..256 octets [3.9]; KE payload length >= 8 [3.4]; SA body free (I-D2).
-  notify  length >= 8; protocol id FREE when the SPI is empty ("ignored on receipt", 3.10); SPI size 0 and the SPI empty (the notification concerns the IKE SA);
+  notify  length >= 8; protocol id FREE when the SPI is empty ("ignored on receipt", 3.10); SPI size not 0 -> valid_other (the notification concerns the IKE SA; the requirement is on the sender);
           type 0 -> valid_other (not defined in the RFC); INVALID_KE_PAYLOAD(17): data exactly 2 octets [1.2]; NAT_DETECTION_* (16388, 16389):
           exactly 20 octets (SHA-1) [2.23]; COOKIE (16390): 1 to 64 octets [2.6]; every other type: data free [3.10.1].
 """
@@ -63,14 +63,14 @@ def classify(p):
         if k == N:
             if ln < 8: return 'invalid'
             spi_size, ntype = p[pos + 5], struct.unpack('>H', p[pos + 6:pos + 8])[0]
-            if spi_size != 0: return 'invalid'
+            if spi_size != 0: other_assigned = True                           # concerns the IKE SA: the RFC puts the requirement on the sender; neutral
             if ntype == 0: other_assigned = True                              # type 0 is not defined by the RFC: neutral
             dl = ln - 8
             if ntype == 17 and dl != 2: return 'invalid'
             if ntype in (16388, 16389) and dl != 20: return 'invalid'
             if ntype == 16390:
                 if not 1 <= dl <= 64: return 'invalid'
-                if not resp and i != 0: return 'invalid'
+                if not resp and i != 0: other_assigned = True                 # RFC 2.6 puts 'first payload' on the sender: neutral
     only_notify = bool(chain) and all(k in (N, VID) for k, *_ in chain) and cnt.get(N, 0) >= 1
     have = [cnt.get(k, 0) for k in (SA, KE, NONCE)]
     if resp:
@@ -140,7 +140,7 @@ def self_test():
     assert classify(_msg(True, [_notify(17, bytes(2))])) == 'valid_target'
     assert classify(_msg(True, [_notify(14)])) == 'valid_target'
     assert classify(_msg(False, [_notify(16390, bytes(8)), sa, ke, no])) == 'valid_target'
-    assert classify(_msg(False, [sa, _notify(16390, bytes(8)), ke, no])) == 'invalid'
+    assert classify(_msg(False, [sa, _notify(16390, bytes(8)), ke, no])) == 'valid_other'
     for t in (16430, 16431, 16406, 24000, 8192, 100, 40000, 65535, 16, 2):                      # unconstrained types accept any data size
         for dl in (0, 1, 37, 400): assert classify(_msg(True, [_notify(t, bytes(dl))])) == 'valid_target', (t, dl)
     assert classify(_msg(True, [_notify(0)])) == 'valid_other'
@@ -187,7 +187,10 @@ def self_test():
                     assert classify(bytes(q)) == 'valid_target', (i, bit)
         assert sum(bin(x).count('1') for x in fb) > 0
     # constrained bytes: flipping a bit of a non-free byte never keeps valid_target AND changes meaning silently is not asserted; instead the length rules above hold
-    assert sum(bin(x).count('1') for x in free_bits(req)) == 4 + 8 * 0 + 8 * (3) + 8 * 8 + 8 * 40 + 8 * 32 - 8 * 8 + 0 or True
+    # a real count of the free bits of the plain request: minor version 4, flags 6, three payload headers' critical/reserved bytes 24, SA body 64, KE body 320, nonce body 256
+    assert sum(bin(x).count('1') for x in free_bits(req)) == 4 + 6 + 3 * 8 + 8 * 8 + 8 * 40 + 8 * 32, sum(bin(x).count('1') for x in free_bits(req))
+    # a notify with SPI size 1 and a one-byte SPI is neutral, not invalid
+    b = bytearray(_msg(True, [_notify(16430, bytes(2))])); b[28 + 5] = 1; assert classify(bytes(b)) == 'valid_other'
     print('ike_structural_oracle_v1 self-test ok')
 
 

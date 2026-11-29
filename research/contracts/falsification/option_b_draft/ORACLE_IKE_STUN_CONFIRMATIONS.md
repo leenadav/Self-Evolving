@@ -14,11 +14,11 @@ ESTIMATED, empirical; custody: convention only. Falsifier, 2026-11-29. RFC texts
 | Payload header: critical bit and reserved bits free for understood types | confirmed (3.2: critical "MUST be ignored by the recipient if the recipient understands the payload type code"; reserved "MUST be ignored on receipt"). For an unknown type the critical bit decides skip or reject, so it is constrained there |
 | Assigned payload types 33 to 48 | confirmed (3.2) |
 | Nonce data 16 to 256 octets | confirmed (3.9: "MUST be between 16 and 256 octets") |
-| COOKIE: 1 to 64 octets; first payload in the retried request | confirmed (2.6) |
+| COOKIE: 1 to 64 octets; first payload in the retried request | confirmed (2.6). After the theorist's review: a COOKIE that is not first is `valid_other` (the RFC puts it on the sender), not `invalid` |
 | INVALID_KE_PAYLOAD data: 2 octets | confirmed (1.2) |
 | NAT_DETECTION data: 20 octets | confirmed (SHA-1 digest, 2.23) |
 | Notify Protocol ID | **corrected**: the spec said constrained to 0; the RFC says "If the SPI field is empty, this field MUST be sent as zero and MUST be ignored on receipt" (3.10), so it is **free** |
-| Notify SPI Size 0 in INIT | confirmed (3.10: for a notification concerning the IKE SA the SPI size MUST be zero) |
+| Notify SPI Size 0 in INIT | confirmed as a sender requirement (3.10). After the theorist's review: a non-zero SPI size is `valid_other`, not `invalid` |
 | Notify type 0 | not defined in the RFC text: `valid_other` (neutral) |
 | Other notify types: any data | confirmed (3.10.1: unrecognised status types MUST be ignored; unrecognised error types in a request are ignored, in a response the request has failed; neither is a malformed message) |
 | Required payloads: request SA, KE, Nonce; response SA, KE, Nonce, or a Notify-only error or cookie response | confirmed by Appendix C.1 (informative): normal response SA, KE, Nr; cookie response N(COOKIE); INVALID_KE_PAYLOAD response. Vendor ID and Notify may appear in any message |
@@ -44,3 +44,7 @@ ESTIMATED, empirical; custody: convention only. Falsifier, 2026-11-29. RFC texts
 - **Tell Lee, default recommended:** I-D2. Leaving SA proposal and transform syntax unchecked means a notify-arm candidate that also accepts an INIT with a garbage SA body is not penalised by the oracle; it only narrows what the cycle-2 gain claim covers (every structurally valid INIT with a well-formed notify chain, not valid crypto proposals). A later version can add proposal syntax.
 - **Lee should confirm S-D2 as changed:** the specification asked for "lengths multiples of 4 required". The RFC does not say that for the whole message, so the oracle treats a non-multiple as neutral. If cycle 3's header clause requires a multiple of 4 and the PI wants that treated as the standard, that is Lee's choice; the effect is on which invalid negatives the companion can contain.
 - Two spec corrections recorded above (IKE notify protocol ID free; STUN Binding Response mandatory attributes) need no decision.
+
+## Changes after the theorist's review (PR #130)
+- STUN: the RFC 5389 cookie and Shared Secret rule now runs right after the length check, so no classic attribute rule can make an RFC 5389 message `invalid` (the three probes are in the self-test). Transaction-id bytes 4 to 7 are constrained in the free mask (one bit away from the cookie changes the class); bytes 8 to 19 are free.
+- IKE: the two neutral-versus-invalid choices above; the always-true assertion is replaced by an exact free-bit count of the plain request (4 + 6 + 24 + 64 + 320 + 256 = 674 bits) and a SPI-size self-test.
