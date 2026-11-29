@@ -49,3 +49,11 @@ The search runs candidates in one of two ways:
 5. A length bound set one too tight: the bound candidate from length knowledge ranks first with the least move, and a gap with no editable site is reported in `gaps_without_space.json`.
 
 Practice runs: [PRACTICE_TFTP_MAIL.md](PRACTICE_TFTP_MAIL.md) and [PRACTICE_M3_DEV.md](PRACTICE_M3_DEV.md) (converter in `practice/`).
+
+## Knowledge sources added because of a development task
+
+The M3 development split may shape M2. The test split is never looked at. Each addition prompted by a development task is logged here with the task that prompted it. Before any decisive M2 run, M2 is frozen by its `pipeline_sha256`, the same way as M1.
+
+| Addition | Prompted by | Note |
+| --- | --- | --- |
+| **length** values for site bounds, least bound move first among equals, and `gaps_without_space.json` | M3 dev split, condition E1, stage 1, index 17, seed 5 (`engine.py` sha256 `5e7852db…`) | [PRACTICE_M3_DEV.md](PRACTICE_M3_DEV.md) |

@@ -22,5 +22,5 @@ Nothing was submitted, and the hidden part was not used to judge. Whether this c
 
 ## Limits
 
-- The converter labels ordinary inputs with the engine's own answer, which the task text allows. Without those labels, M1 clustered ordinary inputs that answer "none" as gaps instead of the symptoms.
+- **Known limitation, where ordinary inputs have no labels (as in R-none).** The converter labels ordinary inputs with the engine's own answer, which the task text allows. Without those labels, the frozen M1 flagged ordinary inputs that answer "none" as gaps (three gaps of 60, 30 and 11 ordinary inputs) and never reached the symptoms. M1 has no way to tell an input that rightly answers "none" from one that should be recognised. This is recorded, not changed: M1 rev 3 is frozen before the draw. It is what H-M1-ref's abstain stratum and the trivial baseline measure.
 - The run used the jail-free path. The harness v2 run is next.
