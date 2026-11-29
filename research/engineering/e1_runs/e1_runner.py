@@ -196,11 +196,11 @@ def probe_jail(a):
            "budget": json.loads(a.budget), "tools": ["python3"], "system_ro": ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/ld.so.cache", "/usr/local"], "arm_path": "/usr/local/bin:/usr/bin:/bin",
            "arm_uid": 65534, "arm_gid": 65534, "forbid": {"names": [], "sha256": [], "markers": []}, "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
     hroot = tempfile.mkdtemp()
-    # the harness is exec'd in place by the shell, so its pid is the Popen pid; the probe needs it before the run: write the config after the pid is known via a pid-substituting wrapper
-    wrapper = "mount -t tmpfs tmpfs /mnt && sed \"s/HOSTPID/$$/\" %s > %s && exec python3 -I -B %s run --config %s --arm probe --harness-root %s" % (
+    wrapper = "mount -t tmpfs tmpfs /mnt && sed \"s/HOSTPID/$HOSTPID/\" %s > %s && exec python3 -I -B %s run --config %s --arm probe --harness-root %s" % (
         os.path.join(prog, "cfg.tmpl"), os.path.join(prog, "cfg.json"), os.path.join(ADAPTER_DIR, "harness_v2.py"), os.path.join(prog, "cfg.json"), hroot)
     json.dump(cfg, open(os.path.join(prog, "cfg.tmpl"), "w"))
-    r = subprocess.run(["unshare", "-m", "sh", "-c", wrapper], capture_output=True, text=True)
+    # own mount and pid namespaces: /proc shows only this namespace; HOSTPID is this runner's pid, an ancestor outside it
+    r = subprocess.run(["unshare", "-m", "-p", "-f", "--mount-proc", "sh", "-c", wrapper], capture_output=True, text=True, env=dict(os.environ, HOSTPID=str(os.getpid())))
     outs = [os.path.join(dp, "probe.json") for dp, _, fns in os.walk(hroot) if "probe.json" in fns]
     probe = json.load(open(outs[0])) if outs else None
     host = subprocess.run([sys.executable, os.path.abspath(__file__), "check-eacces", "--uid", str(a.uid)] + sum([["--path", o] for o in (a.other_work or [])], []) + ["--path", os.path.join(hroot, "ledger.jsonl")], capture_output=True, text=True)
