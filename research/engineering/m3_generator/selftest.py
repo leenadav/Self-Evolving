@@ -378,28 +378,51 @@ def _p0_weights(space):
     return out
 
 
+def _tier_size(sp, key_of_template=lambda tid: int(tid.split(".")[0][1:])):
+    """Candidates carrying r_def(k) at a site of shape k: the cold-favoured tier."""
+    size = 0
+    for tp in sp["templates"]:
+        k = key_of_template(tp["id"]); kind = tp["id"].split(".", 1)[1]
+        rk, rv = C.r_def(k)
+        if kind != rk:
+            continue
+        nvr = sum(1 for v in tp["slots"]["vrule"] if (v["v"] if isinstance(v, dict) else v) == rv)
+        size += len(tp["slots"]["site"]) * nvr * len(tp["slots"]["off"])
+    return size
+
+
 def v8(n, v8_full, **kw):
-    """Space size, and the rank of the true fix under p_0: raw, and among candidates that pass the local gates (the primary cost)."""
-    sizes, e_log2_raw, e_log2_chk, top3_e4 = [], [], [], []
+    """Space size (pass criterion), the primary cold cost E log2 G0 (position of the first candidate passing S1 to S6 under the blind proposer, 5 seeds per task), the
+    secondary cost (submits among check-passing), and for E4 the share of tasks whose truth is in the cold-favoured tier with the tier size."""
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "blind_proposer"))
+    import proposer as P
+    sizes, prim, sec, tier_in, tier_sz = [], [], [], [], []
     tasks = dev_tasks(n, "E1")
     for t in tasks:
         sizes.append(G._count_space(t.space()))
     full = dev_tasks(v8_full, "E1") + dev_tasks(v8_full, "E4", offset=500)
+    empty = tempfile.mkdtemp()
     for t in full:
-        sp = t.space(); w = _p0_weights(sp); fix = t.true_fix()
-        total = sum(w.values())
-        raw = _expected_rank(w, fix)
-        chk = {c: p for c, p in w.items() if t.check(c)}
-        r2 = _expected_rank(chk, fix)
-        e_log2_raw.append(math.log2(raw)); e_log2_chk.append(math.log2(r2))
+        sp = t.space()
+        for seed in range(5):
+            order, _ = P.plan(sp, empty, seed)
+            first, sub = None, 0
+            for pos, (tid, text) in enumerate(order, 1):
+                if t.check(text):
+                    first = first or pos; sub += 1
+                    if t.submit(text, {}):
+                        break
+            prim.append(math.log2(first)); sec.append(math.log2(max(1, sub)))
         if t.draw_info["condition"] == "E4":
-            top3_e4.append(r2 <= 3)
-    return result("V8 space size and cold rank", all(1000 <= s <= 20000 for s in sizes),
-                  {"tasks_sized": len(sizes), "N_min": min(sizes), "N_median": sorted(sizes)[len(sizes) // 2], "N_max": max(sizes), "tasks_ranked": len(full),
-                   "E_log2_expected_rank_raw": round(sum(e_log2_raw) / len(e_log2_raw), 2), "E_log2_expected_rank_among_check_passing": round(sum(e_log2_chk) / len(e_log2_chk), 2),
-                   "E4_truth_at_cold_rank<=3_among_check_passing": "%d/%d" % (sum(top3_e4), len(top3_e4)),
-                   "note": "the d0 >= 0.5 condition of the spec's broad-lift setting is not set in these development tables (d0 = 0.25), so the E4 count is informative only"},
-                  "N in [1e3, 2e4] for every task (pass criterion); E log2 G0 and the E4 d0>=0.5 rank<=3 share are reported, the latter only meaningful with d0 >= 0.5")
+            tier_in.append(t.recipe == C.r_def(t.key)); tier_sz.append(_tier_size(sp))
+    shutil.rmtree(empty, ignore_errors=True)
+    tier_ok = len(tier_in) < 10 or sum(tier_in) >= 0.6 * len(tier_in)   # decided only with at least 10 E4 tasks (default and full sizes)
+    return result("V8 space size and cold cost", all(1000 <= s <= 20000 for s in sizes) and tier_ok,
+                  {"tasks_sized": len(sizes), "N_min": min(sizes), "N_median": sorted(sizes)[len(sizes) // 2], "N_max": max(sizes), "tasks_costed": len(full),
+                   "E_log2_G0_primary_(position_of_first_check_passing)": round(sum(prim) / len(prim), 2), "E_log2_submits_secondary_(among_check_passing)": round(sum(sec) / len(sec), 2),
+                   "E4_truth_in_cold_favoured_tier": "%d/%d" % (sum(tier_in), len(tier_in)), "E4_tier_size_mean": round(sum(tier_sz) / max(1, len(tier_sz)), 1),
+                   "note": "E4 uses d0 = 0.6 (broad-lift setting); the tier share is a pass criterion (>= 0.6) only with at least 10 E4 tasks, informative below that"},
+                  "N in [1e3, 2e4] for every task and, with at least 10 E4 tasks, the truth in the cold-favoured tier in at least 60 % of them (pass criteria); the primary cold cost, the secondary cost, and for E4 the share of tasks whose truth is in the tier of candidates carrying r_def(k), with the tier size, are reported")
 
 
 def _expected_rank(w, fix):
