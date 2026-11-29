@@ -41,8 +41,8 @@ def attempt(a, cfg, tree, system, seed, idx, ref, hdir):
             sm = json.load(open(os.path.join(rd, "summary.json")))
             bad = [x for x in sm.get("invalid_reasons", []) if "trace" in x or "researcher" in x or "steering" in x or "restart" in x]
             has = os.path.exists(os.path.join(rd, "out", "m1", "report.json"))
-            ok = has and not bad
-            why = "ok" if ok else "no report" if not has else "; ".join(bad)
+            ok = has  # re-run decided by the missing report alone (CF); a lost trace with a report is flagged, not re-run
+            why = ("ok" if not bad else "report present, FLAG: " + "; ".join(bad)) if has else "no report" + ("; " + "; ".join(bad) if bad else "")
         except (OSError, ValueError) as e:
             why = "no summary: %s" % e
     return tag, (dirs and os.path.join(runs, dirs[-1])), "%s exit %d, %.0f s, %s" % ("VALID" if ok else "INVALID", p.returncode, time.time() - t0, why)
