@@ -1,0 +1,1004 @@
+{
+ "summary": {
+  "HC1_recovered": [
+   37,
+   40
+  ],
+  "HC1_by_type": {
+   "affine": 8,
+   "xor": 9,
+   "length": 10,
+   "checksum": 10
+  },
+  "HC2_unconditional_found_and_no_conditional": [
+   20,
+   20
+  ],
+  "HC3_conditional_admitted_on_null": [
+   0,
+   40
+  ],
+  "HC4_admitted_one_lineage": [
+   0,
+   10
+  ],
+  "verdicts": {
+   "HC1": true,
+   "HC2": true,
+   "HC3": true,
+   "HC4": true
+  }
+ },
+ "rows": [
+  {
+   "h": "HC1",
+   "kind": "affine",
+   "seed": 800,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.5
+  },
+  {
+   "h": "HC1",
+   "kind": "affine",
+   "seed": 801,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.4
+  },
+  {
+   "h": "HC1",
+   "kind": "affine",
+   "seed": 802,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.4
+  },
+  {
+   "h": "HC1",
+   "kind": "affine",
+   "seed": 803,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.5
+  },
+  {
+   "h": "HC1",
+   "kind": "affine",
+   "seed": 804,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.5
+  },
+  {
+   "h": "HC1",
+   "kind": "affine",
+   "seed": 805,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.4
+  },
+  {
+   "h": "HC1",
+   "kind": "affine",
+   "seed": 806,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.3
+  },
+  {
+   "h": "HC1",
+   "kind": "affine",
+   "seed": 807,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.5
+  },
+  {
+   "h": "HC1",
+   "kind": "affine",
+   "seed": 808,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.4
+  },
+  {
+   "h": "HC1",
+   "kind": "affine",
+   "seed": 809,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC1",
+   "kind": "xor",
+   "seed": 800,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.4
+  },
+  {
+   "h": "HC1",
+   "kind": "xor",
+   "seed": 801,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.6
+  },
+  {
+   "h": "HC1",
+   "kind": "xor",
+   "seed": 802,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.4
+  },
+  {
+   "h": "HC1",
+   "kind": "xor",
+   "seed": 803,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.6
+  },
+  {
+   "h": "HC1",
+   "kind": "xor",
+   "seed": 804,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.5
+  },
+  {
+   "h": "HC1",
+   "kind": "xor",
+   "seed": 805,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.5
+  },
+  {
+   "h": "HC1",
+   "kind": "xor",
+   "seed": 806,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.4
+  },
+  {
+   "h": "HC1",
+   "kind": "xor",
+   "seed": 807,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.4
+  },
+  {
+   "h": "HC1",
+   "kind": "xor",
+   "seed": 808,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.4
+  },
+  {
+   "h": "HC1",
+   "kind": "xor",
+   "seed": 809,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 0.4
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 800,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 8.7
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 801,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 7.8
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 802,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 7.9
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 803,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 7.9
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 804,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 8.7
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 805,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 8.0
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 806,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 6.8
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 807,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 6.7
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 808,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 7.7
+  },
+  {
+   "h": "HC1",
+   "kind": "length",
+   "seed": 809,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 7.4
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 800,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 7.2
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 801,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 8.0
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 802,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 7.6
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 803,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 8.2
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 804,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 8.0
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 805,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 7.9
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 806,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 9.4
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 807,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 8.5
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 808,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 8.3
+  },
+  {
+   "h": "HC1",
+   "kind": "checksum",
+   "seed": 809,
+   "cond_admitted": 1,
+   "recovered": true,
+   "secs": 8.7
+  },
+  {
+   "h": "HC2",
+   "kind": "affine",
+   "seed": 900,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "affine",
+   "seed": 901,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.5,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "affine",
+   "seed": 902,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "affine",
+   "seed": 903,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.3,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "affine",
+   "seed": 904,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.3,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "xor",
+   "seed": 900,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "xor",
+   "seed": 901,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.3,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "xor",
+   "seed": 902,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "xor",
+   "seed": 903,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "xor",
+   "seed": 904,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "length",
+   "seed": 900,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.1,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "length",
+   "seed": 901,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.0,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "length",
+   "seed": 902,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.9,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "length",
+   "seed": 903,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.1,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "length",
+   "seed": 904,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.9,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "checksum",
+   "seed": 900,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.8,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "checksum",
+   "seed": 901,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.1,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "checksum",
+   "seed": 902,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.5,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "checksum",
+   "seed": 903,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 9.2,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC2",
+   "kind": "checksum",
+   "seed": 904,
+   "whole": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.9,
+   "unconditional_recovered": true
+  },
+  {
+   "h": "HC3",
+   "kind": "affine",
+   "seed": 1000,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "affine",
+   "seed": 1001,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.5
+  },
+  {
+   "h": "HC3",
+   "kind": "affine",
+   "seed": 1002,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "affine",
+   "seed": 1003,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.6
+  },
+  {
+   "h": "HC3",
+   "kind": "affine",
+   "seed": 1004,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.5
+  },
+  {
+   "h": "HC3",
+   "kind": "affine",
+   "seed": 1005,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.3
+  },
+  {
+   "h": "HC3",
+   "kind": "affine",
+   "seed": 1006,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "affine",
+   "seed": 1007,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "affine",
+   "seed": 1008,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.3
+  },
+  {
+   "h": "HC3",
+   "kind": "affine",
+   "seed": 1009,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "xor",
+   "seed": 1000,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.3
+  },
+  {
+   "h": "HC3",
+   "kind": "xor",
+   "seed": 1001,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "xor",
+   "seed": 1002,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "xor",
+   "seed": 1003,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "xor",
+   "seed": 1004,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "xor",
+   "seed": 1005,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "xor",
+   "seed": 1006,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "xor",
+   "seed": 1007,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "xor",
+   "seed": 1008,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.3
+  },
+  {
+   "h": "HC3",
+   "kind": "xor",
+   "seed": 1009,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC3",
+   "kind": "length",
+   "seed": 1000,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.5
+  },
+  {
+   "h": "HC3",
+   "kind": "length",
+   "seed": 1001,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.5
+  },
+  {
+   "h": "HC3",
+   "kind": "length",
+   "seed": 1002,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.5
+  },
+  {
+   "h": "HC3",
+   "kind": "length",
+   "seed": 1003,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.2
+  },
+  {
+   "h": "HC3",
+   "kind": "length",
+   "seed": 1004,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.4
+  },
+  {
+   "h": "HC3",
+   "kind": "length",
+   "seed": 1005,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.7
+  },
+  {
+   "h": "HC3",
+   "kind": "length",
+   "seed": 1006,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.9
+  },
+  {
+   "h": "HC3",
+   "kind": "length",
+   "seed": 1007,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.6
+  },
+  {
+   "h": "HC3",
+   "kind": "length",
+   "seed": 1008,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.6
+  },
+  {
+   "h": "HC3",
+   "kind": "length",
+   "seed": 1009,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.7
+  },
+  {
+   "h": "HC3",
+   "kind": "checksum",
+   "seed": 1000,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.6
+  },
+  {
+   "h": "HC3",
+   "kind": "checksum",
+   "seed": 1001,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.0
+  },
+  {
+   "h": "HC3",
+   "kind": "checksum",
+   "seed": 1002,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.8
+  },
+  {
+   "h": "HC3",
+   "kind": "checksum",
+   "seed": 1003,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.3
+  },
+  {
+   "h": "HC3",
+   "kind": "checksum",
+   "seed": 1004,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.6
+  },
+  {
+   "h": "HC3",
+   "kind": "checksum",
+   "seed": 1005,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 6.6
+  },
+  {
+   "h": "HC3",
+   "kind": "checksum",
+   "seed": 1006,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.4
+  },
+  {
+   "h": "HC3",
+   "kind": "checksum",
+   "seed": 1007,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.7
+  },
+  {
+   "h": "HC3",
+   "kind": "checksum",
+   "seed": 1008,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.9
+  },
+  {
+   "h": "HC3",
+   "kind": "checksum",
+   "seed": 1009,
+   "null": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.3
+  },
+  {
+   "h": "HC4",
+   "kind": "affine",
+   "seed": 1100,
+   "one_lineage": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC4",
+   "kind": "xor",
+   "seed": 1101,
+   "one_lineage": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.3
+  },
+  {
+   "h": "HC4",
+   "kind": "length",
+   "seed": 1102,
+   "one_lineage": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.8
+  },
+  {
+   "h": "HC4",
+   "kind": "checksum",
+   "seed": 1103,
+   "one_lineage": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.3
+  },
+  {
+   "h": "HC4",
+   "kind": "affine",
+   "seed": 1104,
+   "one_lineage": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC4",
+   "kind": "xor",
+   "seed": 1105,
+   "one_lineage": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC4",
+   "kind": "length",
+   "seed": 1106,
+   "one_lineage": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 7.9
+  },
+  {
+   "h": "HC4",
+   "kind": "checksum",
+   "seed": 1107,
+   "one_lineage": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 8.3
+  },
+  {
+   "h": "HC4",
+   "kind": "affine",
+   "seed": 1108,
+   "one_lineage": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.4
+  },
+  {
+   "h": "HC4",
+   "kind": "xor",
+   "seed": 1109,
+   "one_lineage": true,
+   "cond_admitted": 0,
+   "recovered": false,
+   "secs": 0.5
+  }
+ ]
+}
