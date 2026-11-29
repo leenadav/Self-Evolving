@@ -36,3 +36,10 @@ The O arm (second implementation) is deferred, as agreed. The real tables, the H
 - `python3 pilot.py --n 60 --out pilot.json` measures sigma_d, E log2 G0, r_I, the N distribution and the generation time on development tasks. Primary cost = position of the first candidate passing S1 to S6 (check calls); secondary = submits among check-passing candidates. Arm I is an idealised K: the analyser's key maps to a prior file (shape of the key, ks and vs tags of its source table); `--no-key` gives the earlier tag-marginal prior, `--size-max 12` restricts engines to at most 12 message kinds. It is a stand-in until the harness runs the real K arm.
 - `python3 manifest.py --pilot pilot.json --n-source 40 --out manifest.json` writes N_eval and the minimal detectable effect per condition. `--self-test` checks it.
 - Non-plantable pairs: v-next and v-mode at the threshold keys 3, 5, 7, 8 and 12 (38 pairs); `r_def(k)` is the plantable recipe with the highest cold weight at key k.
+
+## Discovery variant (option C, the synthetic G-KO twin)
+
+`discover.py` writes the same engine, seeds and docs as `generate.py`, with the visible symptom withdrawn (no `inputs/symptom.jsonl`, no `space.json`, a `TASK.md` that states no failure) and an unlabelled `inputs/traffic.jsonl` in which each input is a gap input with probability beta and otherwise an ordinary input of D. `--beta` and `--traffic-n` are required, with no defaults: their range is fixed in `PREREG_M1_SYNTH.md`. `--with-labels` (L) and `--with-spec` (S) are the optional reference switches. Part D only (the CLI refuses other parts); no decisive seed is issued here. `DIR.hidden/key.json` adds the realised gap count and indices. `generate.py` is unchanged, and its bundles are byte-identical (checked by the self-test against `write_bundle`).
+
+    python3 discover.py --condition E1 --stage 1 --index 3 --seed 5 --beta 0.02 --traffic-n 2000 --out DIR [--with-labels] [--with-spec]
+    python3 -B -m unittest tests/test_discovery.py      # 6 tests, about 12 s
