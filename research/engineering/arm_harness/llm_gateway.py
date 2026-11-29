@@ -41,7 +41,94 @@ import urllib.error
 import urllib.request
 
 GATEWAY_SCHEMA = "llm-call/1"
-ANTHROPIC_VERSION = "2023-06-01"
+ANTHROPIC_VERSION = "2023-06-01"  # pinned; the arm's header is ignored
+MAX_REQUEST_BYTES = 4 << 20
+# Request fields the gateway forwards (review G3). Anything else is refused, so the arm cannot ask the provider to
+# run server-side tools (web search, code execution, files), MCP connectors or containers, which would reach the
+# network or knowledge outside the jail and its provenance.
+ANTHROPIC_FIELDS = {"model", "messages", "system", "max_tokens", "stop_sequences", "stream", "temperature", "top_p",
+                    "top_k", "tools", "tool_choice", "metadata", "thinking"}
+OPENAI_FIELDS = {"model", "messages", "max_tokens", "max_completion_tokens", "temperature", "top_p", "stop", "stream",
+                 "stream_options", "tools", "tool_choice", "parallel_tool_calls", "response_format", "seed",
+                 "presence_penalty", "frequency_penalty", "n"}
+_DATED = __import__("re").compile(r"(19|20)\d{2}-?\d{2}-?\d{2}")
+
+
+ANTHROPIC_BLOCKS = {"text", "tool_use", "tool_result", "image", "thinking", "redacted_thinking"}
+OPENAI_PARTS = {"text", "image_url"}
+
+
+def _blocks_ok(shape, content, depth=0):
+    """None if every content block stays inside the jail's knowledge: text, tool calls and results, and images
+    given inline as base64 data. Any URL or file_id source would make the provider fetch for the arm (review G3)."""
+    if isinstance(content, str) or content is None:
+        return None
+    if not isinstance(content, list) or depth > 4:
+        return "content must be a string or a list of blocks"
+    for b in content:
+        if not isinstance(b, dict):
+            return "a content block must be an object"
+        t = b.get("type")
+        if shape == "anthropic":
+            if t not in ANTHROPIC_BLOCKS:
+                return "content block type %r is not forwarded" % t
+            if t == "image":
+                src = b.get("source") or {}
+                if src.get("type") != "base64" or set(src) - {"type", "media_type", "data"}:
+                    return "images must be inline base64 (no url or file sources)"
+            if t == "tool_result":
+                why = _blocks_ok(shape, b.get("content"), depth + 1)
+                if why:
+                    return why
+        else:
+            if t not in OPENAI_PARTS:
+                return "content part type %r is not forwarded" % t
+            if t == "image_url":
+                url = (b.get("image_url") or {}).get("url", "")
+                if not isinstance(url, str) or not url.startswith("data:"):
+                    return "image_url must be a data: URI"
+    return None
+
+
+def check_content(shape, req):
+    if shape == "anthropic":
+        why = _blocks_ok(shape, req.get("system"))
+        if why:
+            return why
+    for m in req.get("messages") or []:
+        if not isinstance(m, dict):
+            return "a message must be an object"
+        why = _blocks_ok(shape, m.get("content"))
+        if why:
+            return why
+    return None
+
+
+def check_request(shape, req, max_out):
+    """None if the request may be forwarded, else the reason. Also returns the output-token bound to reserve."""
+    allowed = ANTHROPIC_FIELDS if shape == "anthropic" else OPENAI_FIELDS
+    extra = sorted(set(req) - allowed)
+    if extra:
+        return "fields not forwarded by the harness: %s" % ", ".join(extra), None
+    for t in req.get("tools") or []:
+        if not isinstance(t, dict):
+            return "a tool must be an object", None
+        if shape == "anthropic":
+            if t.get("type") not in (None, "custom") or "input_schema" not in t:
+                return "only client-side custom tools are forwarded (got type %r)" % t.get("type"), None
+        elif t.get("type") != "function":
+            return "only function tools are forwarded", None
+    if shape == "openai" and req.get("n", 1) != 1:
+        return "n must be 1", None
+    why = check_content(shape, req)
+    if why:
+        return why, None
+    want = req.get("max_tokens") if shape == "anthropic" else (req.get("max_completion_tokens") or req.get("max_tokens"))
+    if shape == "anthropic" and not isinstance(want, int):
+        return "max_tokens is required", None
+    if want is not None and (not isinstance(want, int) or want < 1 or want > max_out):
+        return "max_tokens must be 1..%d" % max_out, None
+    return None, (want or max_out)
 
 
 def _sha(b):
@@ -73,7 +160,26 @@ class Meter:
         self.usd = 0.0
         self.calls = 0
         self.refused = 0
+        self.reserved_tokens = 0
+        self.reserved_usd = 0.0
         self.by_provider = {}
+
+    def reserve(self, tokens, usd):
+        """Admission (review G2): reserve the call's worst case; refuse if used + reserved + this would cross a cap."""
+        with self.lock:
+            cap_t, cap_u = self.budget.get("tokens"), self.budget.get("usd")
+            if cap_t is not None and self.tokens + self.reserved_tokens + tokens > int(cap_t):
+                return "tokens"
+            if cap_u is not None and self.usd + self.reserved_usd + usd > float(cap_u) + 1e-12:
+                return "usd"
+            self.reserved_tokens += tokens
+            self.reserved_usd += usd
+            return None
+
+    def release(self, tokens, usd):
+        with self.lock:
+            self.reserved_tokens -= tokens
+            self.reserved_usd -= usd
 
     def exhausted(self):
         with self.lock:
@@ -101,7 +207,11 @@ class Meter:
                 self.usd += rec["usd"]
                 p = self.by_provider.setdefault(rec["provider"], {"calls": 0, "input_tokens": 0, "output_tokens": 0,
                                                                  "cached_input_tokens": 0, "usd": 0.0,
-                                                                 "local_cpu_seconds": 0.0, "wall_seconds": 0.0})
+                                                                 "local_cpu_seconds": 0.0, "wall_seconds": 0.0,
+                                                                 "model_ids": []})
+                for mid in (rec.get("model_returned"), rec.get("model_file_sha256") and "sha256:" + rec["model_file_sha256"]):
+                    if mid and mid not in p["model_ids"]:
+                        p["model_ids"].append(mid)
                 p["calls"] += 1
                 for k in ("input_tokens", "output_tokens", "cached_input_tokens", "usd", "wall_seconds"):
                     p[k] += rec[k]
@@ -282,7 +392,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         g = self.server.gw
         name, pcfg, r = self._route()
         n = g.meter.next_id()
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length < 0 or length > MAX_REQUEST_BYTES:
+            g.meter.record({"schema": GATEWAY_SCHEMA, "n": n, "at": round(time.time(), 3), "provider": name,
+                            "route": self.path, "counted": False, "refusal": "request size"})
+            return self._error(413 if length > 0 else 400, "invalid_request_error", "request size not accepted")
         body = self.rfile.read(length) if length else b""
         rec = {"schema": GATEWAY_SCHEMA, "n": n, "at": round(time.time(), 3), "provider": name, "route": r[1] if r else self.path,
                "request_sha256": _sha(body), "counted": False}
@@ -309,11 +426,29 @@ class Handler(http.server.BaseHTTPRequestHandler):
             rec["refusal"] = "model not in the price table"
             g.meter.record(rec)
             return self._error(400, "invalid_request_error", "model %r is not configured for %s" % (model, name))
-        cap = g.meter.exhausted()
+        why, out_bound = check_request(shape, req, int(pcfg.get("max_output_tokens", 8192)))
+        if why:
+            rec["refusal"] = why
+            g.meter.record(rec)
+            return self._error(400, "invalid_request_error", why)
+        if shape == "openai" and req.get("max_tokens") is None and req.get("max_completion_tokens") is None:
+            req["max_tokens"] = out_bound  # a bound is always sent, so the reservation holds
+            rec["max_tokens_injected"] = out_bound
+        # worst case: every request byte a token (an upper bound for these tokenizers) plus the output bound
+        res_t = len(body) + out_bound
+        res_u = price(pcfg, model, {"input_tokens": len(body), "cached_input_tokens": 0, "cache_write_tokens": 0,
+                                    "output_tokens": out_bound})
+        cap = g.meter.reserve(res_t, res_u)
         if cap:
             rec["refusal"] = "budget_exhausted:" + cap
             g.meter.record(rec)
-            return self._error(429, "budget_exhausted", "run %s budget reached" % cap)
+            return self._error(429, "budget_exhausted", "run %s budget would be crossed" % cap)
+        rec["reserved_tokens"], rec["reserved_usd"] = res_t, res_u
+        if not g.slots.acquire(timeout=g.timeout):
+            g.meter.release(res_t, res_u)
+            rec["refusal"] = "concurrency"
+            g.meter.record(rec)
+            return self._error(429, "rate_limited", "too many concurrent calls")
         if shape == "openai" and req.get("stream"):
             so = dict(req.get("stream_options") or {})
             if not so.get("include_usage"):
@@ -321,7 +456,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 req["stream_options"] = so
                 body = json.dumps(req).encode()
                 rec["stream_options_injected"] = True
-        g.call(self, name, pcfg, shape, path, req, body, rec)
+        body = json.dumps(req).encode()
+        rec["forwarded_sha256"] = _sha(body)
+        try:
+            g.call(self, name, pcfg, shape, path, req, body, rec)
+        finally:
+            g.slots.release()
+            g.meter.release(res_t, res_u)
 
 
 class Gateway:
@@ -334,14 +475,31 @@ class Gateway:
                 raise ValueError("stub provider %s needs shape anthropic or openai" % name)
             if not p.get("models"):
                 raise ValueError("provider %s has no models (price table)" % name)
+            frozen = (llm_cfg or {}).get("frozen_models")
             for m, pr in p["models"].items():
                 if not p.get("local") and p["kind"] != "stub" and not ("in_per_mtok" in pr and "out_per_mtok" in pr):
                     raise ValueError("provider %s model %s: in_per_mtok and out_per_mtok are required" % (name, m))
+                if p["kind"] != "stub" and not p.get("local"):  # review G4: dated snapshot ids only, no aliases
+                    if not _DATED.search(m):
+                        raise ValueError("provider %s model %s is not a dated snapshot id" % (name, m))
+                    if frozen is not None and m not in frozen:
+                        raise ValueError("provider %s model %s is not in the frozen model list" % (name, m))
+                if p.get("local") and not p.get("model_file"):
+                    raise ValueError("local provider %s needs model_file (identified by its sha256)" % name)
             q = dict(p)
+            if p.get("model_file"):  # a local model is identified by its file hash, recorded on every call
+                h = hashlib.sha256()
+                with open(p["model_file"], "rb") as f:
+                    for b in iter(lambda: f.read(1 << 22), b""):
+                        h.update(b)
+                q["model_file_sha256"] = h.hexdigest()
+                if p.get("model_file_sha256") and p["model_file_sha256"] != q["model_file_sha256"]:
+                    raise ValueError("provider %s: model file hash differs from the declared one" % name)
             if p["kind"] == "stub" or p.get("local"):
                 q["models"] = {m: dict({"in_per_mtok": 0.0, "out_per_mtok": 0.0}, **pr) for m, pr in p["models"].items()}
             self.providers[name] = q
         self.meter = Meter(budget, logdir)
+        self.slots = threading.BoundedSemaphore(int((llm_cfg or {}).get("max_concurrent", 2)))
         self.local_lock = threading.Lock()  # local inference is serialised so its CPU time is attributable
         self.timeout = float((llm_cfg or {}).get("timeout_seconds", 600))
         self.opener = opener or urllib.request.build_opener(urllib.request.HTTPSHandler(context=ssl.create_default_context()))
@@ -366,9 +524,9 @@ class Gateway:
         headers = {"Content-Type": "application/json"}
         key = os.environ.get(pcfg["key_env"], "") if pcfg.get("key_env") else ""
         if shape == "anthropic":
-            headers["anthropic-version"] = h.headers.get("anthropic-version") or ANTHROPIC_VERSION
-            if h.headers.get("anthropic-beta"):
-                headers["anthropic-beta"] = h.headers["anthropic-beta"]
+            headers["anthropic-version"] = ANTHROPIC_VERSION
+            if pcfg.get("betas"):  # a fixed, configured set; never the arm's header (review G3)
+                headers["anthropic-beta"] = ",".join(pcfg["betas"])
             if key:
                 headers["x-api-key"] = key
         elif key:
@@ -430,12 +588,12 @@ class Gateway:
                             sse.feed(chunk)
                         else:
                             whole += chunk
-                        try:
-                            h.wfile.write(chunk)
-                            h.wfile.flush()
-                        except OSError:
-                            err = "arm closed the connection"
-                            break
+                        if err is None:
+                            try:
+                                h.wfile.write(chunk)
+                                h.wfile.flush()
+                            except OSError:  # keep reading to the provider's final usage (review G1)
+                                err = "arm closed the connection; upstream drained for usage"
                 resp_hash = hh.hexdigest()
                 if sse:
                     u, model_ret = sse.u, sse.model
@@ -458,6 +616,8 @@ class Gateway:
         rec.update({"status": status, "model_returned": model_ret, "response_sha256": resp_hash,
                     "wall_seconds": round(time.time() - t0, 3), "local": local, "counted": True,
                     "usd": price(pcfg, req["model"], u)})
+        if pcfg.get("model_file_sha256"):
+            rec["model_file_sha256"] = pcfg["model_file_sha256"]
         if local:
             rec["local_cpu_seconds"] = round(cpu1 - cpu0, 3) if cpu0 is not None and cpu1 is not None else None
             rec["compute_note"] = "local provider: usd 0; cost is wall and CPU seconds of inference"
@@ -591,6 +751,8 @@ class _FakeUpstream(http.server.BaseHTTPRequestHandler):
         for i in range(0, len(out), 17):  # in small pieces, as a stream would arrive
             self.wfile.write(out[i:i + 17])
             self.wfile.flush()
+            if req.get("stream"):
+                time.sleep(0.01)
 
 
 def self_test():
@@ -606,7 +768,8 @@ def self_test():
         "stub-a": {"kind": "stub", "shape": "anthropic", "models": {"model-a": {"in_per_mtok": 3.0, "out_per_mtok": 15.0}}},
         "stub-o": {"kind": "stub", "shape": "openai", "models": {"model-o": {"in_per_mtok": 1.0, "out_per_mtok": 2.0}}},
         "local": {"kind": "openai", "local": True, "base": "http://127.0.0.1:%d" % up.server_address[1],
-                  "key_env": "GW_TEST_KEY", "pid_file": os.path.join(d, "pid"), "models": {"llama-local": {}}}}}
+                  "key_env": "GW_TEST_KEY", "pid_file": os.path.join(d, "pid"), "models": {"llama-local": {}},
+                  "model_file": os.path.join(d, "pid")}}}
     g = Gateway(os.path.join(d, "gw.sock"), cfg, {"tokens": 10 ** 9, "usd": 1.0}, d)
     # the relay on an ephemeral port
     rs = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -647,6 +810,7 @@ def self_test():
         assert loc["local"] and loc["usd"] == 0 and loc["input_tokens"] == 100 and loc["cached_input_tokens"] == 40
         assert loc["output_tokens"] == 7 and loc["model_returned"] == "local-q4-2026"
         assert loc["local_cpu_seconds"] is not None and loc["compute_note"]
+        assert loc["model_file_sha256"] == _sha(str(os.getpid()).encode())
     for r in counted:
         body = open(os.path.join(d, "llm", "%06d.response" % r["n"]), "rb").read()
         assert _sha(body) == r["response_sha256"]
@@ -657,10 +821,72 @@ def self_test():
     assert st == 429 and json.loads(out)["error"]["type"] == "budget_exhausted"
     s = g.meter.summary()
     assert s["calls"] == 5 and s["refused"] == 3 and s["by_provider"]["local"]["usd"] == 0, s
+    g.meter.budget["usd"] = 1.0
+    # G1: the arm hangs up after the first bytes of a stream; the gateway drains upstream and still meters the usage
+    c = socket.create_connection(("127.0.0.1", port))
+    b = json.dumps({"model": "llama-local", "stream": True, "messages": []}).encode()
+    c.sendall(("POST /local/v1/chat/completions HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n" % len(b)).encode() + b)
+    c.recv(10)
+    c.close()
+    time.sleep(1.0)
+    last = [json.loads(x) for x in open(os.path.join(d, "llm_calls.jsonl"))][-1]
+    assert last["counted"] and last["output_tokens"] == 7 and last["input_tokens"] == 100, last
+    # G3: provider-side tools, MCP connectors, unknown fields and n > 1 are refused before anything is sent
+    for bad in ({"model": "model-a", "max_tokens": 5, "messages": [], "mcp_servers": [{"url": "https://x"}]},
+                {"model": "model-a", "max_tokens": 5, "messages": [], "tools": [{"type": "web_search_20250305", "name": "w"}]},
+                {"model": "model-a", "messages": []}):
+        st, out = _http(port, "POST", "/stub-a/v1/messages", bad)
+        assert st == 400, (bad, out)
+    st, out = _http(port, "POST", "/stub-o/v1/chat/completions", {"model": "model-o", "messages": [], "n": 2})
+    assert st == 400
+    # G3, content: url and file_id sources make the provider fetch for the arm; only inline data passes
+    url_img = {"type": "image", "source": {"type": "url", "url": "https://example.invalid/x.png"}}
+    file_doc = {"type": "document", "source": {"type": "file", "file_id": "file_1"}}
+    url_doc = {"type": "document", "source": {"type": "url", "url": "https://example.invalid/x.pdf"}}
+    for blk in (url_img, file_doc, url_doc):
+        st, out = _http(port, "POST", "/stub-a/v1/messages", {"model": "model-a", "max_tokens": 5,
+                                                                 "messages": [{"role": "user", "content": [blk]}]})
+        assert st == 400, (blk, out)
+    st, out = _http(port, "POST", "/stub-a/v1/messages", {"model": "model-a", "max_tokens": 5, "messages": [
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": [url_img]}]}]})
+    assert st == 400  # nested in a tool result
+    st, out = _http(port, "POST", "/stub-o/v1/chat/completions", {"model": "model-o", "messages": [
+        {"role": "user", "content": [{"type": "image_url", "image_url": {"url": "http://example.invalid/x.png"}}]}]})
+    assert st == 400
+    ok_img = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo="}}
+    st, out = _http(port, "POST", "/stub-a/v1/messages", {"model": "model-a", "max_tokens": 5,
+                                                             "messages": [{"role": "user", "content": [ok_img, {"type": "text", "text": "x"}]}]})
+    assert st == 200
+    st, out = _http(port, "POST", "/stub-o/v1/chat/completions", {"model": "model-o", "messages": [
+        {"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgo="}}]}]})
+    assert st == 200
+    assert check_request("openai", {"model": "m", "messages": [], "tools": [{"type": "function", "function": {}}]}, 100)[0] is None
+    # oversized or malformed Content-Length
+    s2 = socket.create_connection(("127.0.0.1", port))
+    s2.sendall(b"POST /stub-a/v1/messages HTTP/1.1\r\nHost: x\r\nContent-Length: abc\r\n\r\n")
+    assert b" 400 " in s2.recv(200)
+    s2.close()
+    # G2: admission reserves the worst case, so concurrent calls cannot jointly cross the cap
+    m = Meter({"tokens": 1000}, d)
+    assert m.reserve(600, 0) is None and m.reserve(600, 0) == "tokens"
+    m.release(600, 0)
+    assert m.reserve(600, 0) is None
+    # G4: hosted models must be dated snapshot ids; a local provider must name its model file
+    for bad_cfg in ({"providers": {"h": {"kind": "anthropic", "base": "https://x", "models": {"some-alias": {"in_per_mtok": 1, "out_per_mtok": 1}}}}},
+                    {"providers": {"l": {"kind": "openai", "local": True, "base": "http://127.0.0.1:1", "models": {"m": {}}}}}):
+        try:
+            Gateway(os.path.join(d, "bad.sock"), bad_cfg, {}, d)
+            raise AssertionError("accepted %r" % bad_cfg)
+        except ValueError:
+            pass
+    ok = Gateway(os.path.join(d, "ok.sock"), {"frozen_models": ["m-20251001"], "providers": {"h": {"kind": "anthropic", "base": "https://x",
+                 "models": {"m-20251001": {"in_per_mtok": 1, "out_per_mtok": 1}}}}}, {}, d)
+    ok.close()
     ls.close()
     g.close()
     up.shutdown()
-    print("llm gateway self-test: ok (5 metered calls on 3 providers, 3 refusals, stream and non-stream, local provider)")
+    print("llm gateway self-test: ok (metered calls on 3 providers, refusals, stream and non-stream, local provider, "
+          "drained disconnect, request allowlist, reservations, dated ids)")
     return 0
 
 
