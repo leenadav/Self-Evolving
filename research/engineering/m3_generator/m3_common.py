@@ -67,6 +67,56 @@ def vocab_part(word):
     return "S" if h < 96 else ("H" if h < 160 else "D")
 
 
+# ---- sealed salt of the held-out part (custody) ----
+# The public constants below fix S and D completely. The held-out part H as the public constants define it (the 64 combinations left over, the words whose public hash
+# falls in 96..159) is "burned: public": anyone with the repository can list it, so it is refused unless a development tool opts in, and it is never decisive.
+# A sealed salt, held by the protocol falsifier and never in the repository, replaces what makes an H task unpredictable: its words (generated from the salt, disjoint from
+# every public word) and its seeds. S and D are the same with or without a salt.
+_SALT = None
+_BURNED_OK = False
+
+
+def set_family_salt(salt):
+    """Install (or clear, with None or "") the sealed salt of the held-out part."""
+    global _SALT
+    _SALT = salt or None
+
+
+def family_salt_digest():
+    """sha256 of the salt in use, for audit records (never the salt itself), or None."""
+    return hashlib.sha256(_SALT.encode()).hexdigest() if _SALT else None
+
+
+def allow_burned_public_h(flag=True):
+    """Development self-tests only: allow part H without a salt. Everything built that way is marked h_status 'burned: public'."""
+    global _BURNED_OK
+    _BURNED_OK = bool(flag)
+
+
+def h_status():
+    """'salted' with a salt installed, else 'burned: public'."""
+    return "salted" if _SALT else "burned: public"
+
+
+def require_h_allowed():
+    if _SALT is None and not _BURNED_OK:
+        raise PermissionError("part H without a sealed salt is burned: public (derivable from this repository); pass the falsifier's salt")
+
+
+def part_words(part):
+    """The word pool of a part. H with a salt: 400 words generated from the salt, none of them a public word; otherwise the public vocabulary split."""
+    if part == "H" and _SALT is not None:
+        public = set(vocabulary())
+        r = random.Random("%s|vocab-h" % _SALT)
+        words = set()
+        while len(words) < 400:
+            w = "".join(r.choice(_SYL) for _ in range(r.choice((2, 3))))
+            if w not in public:
+                words.add(w)
+        return sorted(words)
+    return [w for w in vocabulary() if vocab_part(w) == part]
+
+
 LAYOUTS, DISPATCH, NAMING, SIZES = ("L1", "L2", "L3", "L4"), ("D1", "D2", "D3", "D4"), ("N1", "N2", "N3"), (6, 12, 20, 30)
 
 
