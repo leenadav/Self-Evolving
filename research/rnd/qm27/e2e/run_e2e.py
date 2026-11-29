@@ -30,9 +30,10 @@ def arms():
     def wl(name):
         with open(os.path.join(HERE, name)) as f:
             return json.load(f)["w"]
-    learned, nomass = wl("weights_learned.json"), wl("weights_nomass.json")
+    learned, nomass, notraffic = wl("weights_learned.json"), wl("weights_nomass.json"), wl("weights_notraffic.json")
     return [("A-learned", lambda b, p: PLL.run(b, p, CAP, learned, "A-learned")),
             ("A-nomass", lambda b, p: PLL.run(b, p, CAP, nomass, "A-nomass")),
+            ("A-notraffic", lambda b, p: PLL.run(b, p, CAP, notraffic, "A-notraffic")),  # amendment A1
             ("A-pool-site", lambda b, p: PL.run(b, p, CAP, "pool", 0, "site")),
             ("A-rand-site", lambda b, p: PL.run(b, p, CAP, "rand", 0, "site"))]
 

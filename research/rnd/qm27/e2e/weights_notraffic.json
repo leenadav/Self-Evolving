@@ -1,0 +1,43 @@
+{
+ "dropped": [
+  "mass",
+  "ord",
+  "ord0"
+ ],
+ "schema": "qm27-weights/1",
+ "seeds": [
+  5,
+  6,
+  7
+ ],
+ "skipped": [
+  "s5/E3-s1-i8",
+  "s6/E1-s3-i3",
+  "s7/E1-s3-i8",
+  "s7/E4-s3-i8"
+ ],
+ "tasks": 86,
+ "w": {
+  "bias": -0.0,
+  "const=c": -0.451103,
+  "const=v": 0.451103,
+  "depth": 0.019454,
+  "loop=flat": 0.378641,
+  "loop=loop": -0.378641,
+  "near": -0.261567,
+  "near_inf": -0.458609,
+  "op=Eq": -0.110983,
+  "op=GtE": -0.446643,
+  "op=In": 0.451103,
+  "op=Is": -0.260353,
+  "op=LtE": 0.016897,
+  "op=LtELtE": 0.349979,
+  "opnd=BinOp:Add": 0.457607,
+  "opnd=BinOp:BitAnd": -0.110983,
+  "opnd=BinOp:Mod": 0.718492,
+  "opnd=Call": -0.509843,
+  "opnd=Name": -0.357017,
+  "opnd=Subscript": -0.198256,
+  "pos": -0.374085
+ }
+}

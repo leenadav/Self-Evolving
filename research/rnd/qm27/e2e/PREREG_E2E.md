@@ -63,3 +63,37 @@ seed of the weights, so they are optimistic.
 - The schedule is ACQ-1's, unchanged. A schedule that turns rank into calls, for example spending more values on the
   top sites, is the next step, and it is not tuned here.
 - This is a single generator, so it is not a transfer test.
+
+## Amendment A1 (29 Nov 2026, about 22:10 UTC; PI request after M11 part B)
+
+**Disclosure.** The planner-arm reports and oracle logs for seeds 15 to 17 were written at about 21:20 UTC, under rev 1.
+Nobody has scored them, and nobody has looked at their calls. No key is held by this lane. The P arm is incomplete:
+2 of 90 tasks. A1 changes no arm, schedule or primary. It adds one arm, secondaries and a frozen prediction.
+
+**A1.1 Arm added: A-notraffic.** The Q-M-27 learner refitted on seeds 5 to 7 without mass, ord and ord0
+(`fit_notraffic.py` → `weights_notraffic.json`, sha256 `5587273f…`). It is run under the same planner, cap and
+oracle as A-learned. Why: M11 part B shows that mass and ord0 can re-find the planted region (supp(G) \ supp(D)),
+which a real T does not offer. A descriptive check on the already-seen seeds 12 to 14 gives a rank ratio of 0.682
+(68 wins / 16 losses), against 0.525 with those features.
+
+**A1.2 Secondaries added** (the primary of section 5 is unchanged):
+- paired log2(calls A / calls P) per task, with censored calls counted at 64. One-sided sign test, ties dropped. For
+  A-learned, A-notraffic and A-nomass, each against P;
+- McNemar at k = 8 for A-notraffic against P;
+- k = 32 and k = 64 for every arm, reported in the same table as k = 8 and with equal prominence.
+
+**A1.3 Frozen from the training seeds 5 to 7 (86 tasks with a known site):**
+- ρ̂, the learned/random mean-rank ratio, leave one seed out: 0.59, 0.62 and 0.42 (mean 0.54).
+- π̂, the share of tasks whose first queried input at the first gap site in the learned order is a gap input,
+  checked with the development generator's own fE on training seeds only:
+  - 0.58 (50 of 86) under ACQ-1's value order, the one this test uses;
+  - 0.87 (75 of 86) under the mass-first value order. That is not used here, and it is the same suspected artefact.
+
+**A1.4 Prediction line (M11).** With π ≈ 0.57, the site prior alone is worth about 0.15 bits of calls. M11 predicts
+**no detectable gain at 90 tasks: about 38 calls for A-learned against about 42 passive**. That prediction stands
+beside the dev-based one in section 6. If A-learned wins, the M11 line counts it as evidence for the artefact
+unless A-notraffic also wins.
+
+**A1.5 Not in this test.** The overlap build, with the gap region inside D at the site, needs a generator option that
+does not exist. It is requested from the generator's owner and belongs to the schedule study's prereg as a
+co-primary (seeds 18 to 20).
