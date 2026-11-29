@@ -97,13 +97,16 @@ def _intval(tok):
 
 # ------------------------------------------------------------------ functions
 def functions(toks):
-    """[(name, start, end)] token ranges of the bodies of top-level functions and methods, with the index of the opening brace."""
+    """[(name, open_brace_index, close_brace_index, start_line, pointer_receiver)] for the top-level functions and methods."""
     out, i, n = [], 0, len(toks)
     while i < n:
         if toks[i][0] == "id" and toks[i][1] == "func":
             j = i + 1
+            ptr = False
             if j < n and toks[j][1] == "(":
-                j = _match(toks, j, "(", ")") + 1
+                r = _match(toks, j, "(", ")")
+                ptr = any(t[1] == "*" for t in toks[j:r])
+                j = r + 1
             name = toks[j][1] if j < n and toks[j][0] == "id" else "_"
             k = j
             depth = 0
@@ -121,7 +124,7 @@ def functions(toks):
                 k += 1
             if k < n:
                 e = _match(toks, k, "{", "}")
-                out.append((name, k, e))
+                out.append((name, k, e, toks[i][2], ptr))
                 i = e + 1
                 continue
         i += 1
@@ -133,18 +136,25 @@ class Lifter:
     def __init__(self, g, rel):
         self.g, self.rel = g, rel
         self.field_ids = {}
+        self.n_out = 0
+        self.vf = {}
 
     def site(self, line):
         return "%s:%d" % (self.rel, line)
 
     # fields -------------------------------------------------------
-    def field(self, fn, base, off, width, endian, dynamic, line, name=None):
-        key = (fn, base, off, width, endian, dynamic, name)
+    def field(self, fn, base, off, width, endian, dynamic, line, name=None, bounds=()):
+        key = (fn, base, off, width, endian, dynamic, name, tuple(bounds))
         if key not in self.field_ids:
             fname = name or ("%s[%s]" % (base, off if off is not None else "?"))
+            attrs = {"bounds_from": sorted(set(bounds))} if bounds else {}
             self.field_ids[key] = self.g.add("Field", family=os.path.dirname(self.rel), name=fname, offset=off, width=width, endianness=endian,
-                                             dynamic=dynamic, sites=[self.site(line)], function=fn, site=self.site(line))
+                                             dynamic=dynamic, sites=[self.site(line)], function=fn, site=self.site(line), **attrs)
         return self.field_ids[key]
+
+    def bounds_of(self, inner):
+        """Fields (already read into local variables) whose value offsets or sizes this index expression: its identifiers that name a field."""
+        return [self.vf[t[1]] for t in inner if t[0] == "id" and t[1] in self.vf]
 
     def reads(self, fn, toks, lo, hi):
         """Field ids for the byte reads in toks[lo:hi]: x[3], x[2:4], and binary.BigEndian.Uint16(x[2:]) style calls."""
@@ -158,14 +168,14 @@ class Lifter:
                 if i + 4 < hi and toks[i + 3][1] == "(":
                     e = _match(toks, i + 3, "(", ")")
                     base, off, _ = self._index(toks, i + 4, e)
-                    out.append(self.field(fn, base or "?", off, width, endian, off is None, t[2]))
+                    out.append(self.field(fn, base or "?", off, width, endian, off is None, t[2], bounds=self.bounds_of(toks[i + 4:e]) if off is None else ()))
                     i = e + 1
                     continue
             if t[0] == "id" and i + 1 < hi and toks[i + 1][1] == "[" and toks[i + 1][0] == "op":
                 e = _match(toks, i + 1, "[", "]")
                 inner = toks[i + 2:e]
                 off, width = self._bounds(inner)
-                out.append(self.field(fn, t[1], off, width, "byte", off is None, t[2]))
+                out.append(self.field(fn, t[1], off, width, "byte", off is None or width is None, t[2], bounds=self.bounds_of(inner) if (off is None or width is None) else ()))
                 i = e + 1
                 continue
             i += 1
@@ -251,14 +261,20 @@ class Lifter:
             kind = "Echo"
         else:
             return None
-        return self.g.add("Predicate", kind=kind, op=ops[0] if ops else "", args={"fields": fields, "literal": lits, "text": text[:160]}, site=self.site(line), function=fn)
+        pid = self.g.add("Predicate", kind=kind, op=ops[0] if ops else "", args={"fields": fields, "literal": lits, "text": text[:160]}, site=self.site(line), function=fn)
+        if kind in ("Echo", "Checksum") or len(fields) >= 2:
+            self.g.add("Relation", tier="single", fields=fields, predicates=[pid], state=None, function=fn, site=self.site(line))
+        return pid
 
     # one function -------------------------------------------------
-    def analyse(self, fn, toks, lo, hi, with_grammar, with_precedence):
+    def analyse(self, fn, toks, lo, hi, with_grammar, with_precedence, start_line=None, ptr_recv=False):
         """Walk the body toks[lo+1:hi]. Emits Outcome, Validator, Probe, Predicate, Field nodes and their edges."""
         g = self.g
+        self.vf = {}
+        fspan = [start_line if start_line is not None else toks[lo][2], toks[hi][2]]
+        n_out0 = self.n_out
         stack = []         # open blocks: {"cond": tokens or None, "pred": [ids], "depth_if": int or None}
-        varfields = {}     # local identifier -> field id (assigned from a byte read)
+        varfields = self.vf  # local identifier -> field id (assigned from a byte read)
         top_if = 0         # precedence counter of the early-exit chain at body depth 1
         probes = []
         i = lo + 1
@@ -289,13 +305,16 @@ class Lifter:
                         if p:
                             pids.append(p)
                 depth1 = len(stack) == 0
-                blk = {"cond": cond if is_if else None, "pred": pids, "probe": None}
+                bspan = [t[2], toks[_match(toks, j, "{", "}")][2]] if j < hi else [t[2], t[2]]
+                for p in pids:
+                    g.nodes[p]["stmt_span"] = bspan
+                blk = {"cond": cond if is_if else None, "pred": pids, "probe": None, "span": bspan}
                 if is_if and depth1:
                     top_if += 1
                     blk["probe"] = top_if
                     if with_grammar and pids:
                         for p in pids:
-                            pr = g.add("Probe", predicate=p, precedence=top_if if with_precedence else None, function=fn, site=g.nodes[p]["site"])
+                            pr = g.add("Probe", predicate=p, precedence=top_if if with_precedence else None, function=fn, site=g.nodes[p]["site"], function_span=fspan, stmt_span=bspan)
                             if probes and with_precedence:
                                 g.edge("shadows", probes[-1], pr)
                             probes.append(pr)
@@ -316,15 +335,37 @@ class Lifter:
                     i = e
                     continue
                 reason = next((x[1] for x in toks[i + 2:e] if x[0] == "str"), None)
-                oid = g.add("Outcome", **{"class": CLASS_CALLS[t[1].lower()], "reason": reason, "site": self.site(t[2]), "function": fn})
+                k0 = i
+                while k0 > lo + 1 and toks[k0 - 1][2] == toks[k0][2] and toks[k0 - 1][1] not in ("{", "}", ";"):
+                    k0 -= 1
+                sspan = [toks[k0][2], toks[e][2]]
+                oid = g.add("Outcome", **{"class": CLASS_CALLS[t[1].lower()], "reason": reason, "site": self.site(t[2]), "function": fn, "function_span": fspan, "stmt_span": sspan, "family": None})
+                self.n_out += 1
                 preds = [p for b in stack for p in b["pred"]]
                 prec = next((b["probe"] for b in stack if b["probe"]), None)
-                vid = g.add("Validator", predicates=preds, outcome=oid, function=fn, site=self.site(t[2]), precedence=prec if with_precedence else None)
+                vid = g.add("Validator", predicates=preds, outcome=oid, function=fn, site=self.site(t[2]), precedence=prec if with_precedence else None, function_span=fspan, stmt_span=sspan)
                 for p in preds:
                     g.edge("checks", vid, p)
                 g.edge("emits", vid, oid)
                 i = e
             i += 1
+        if self.n_out > n_out0:
+            g.add("Relation", tier="correlated", fields=[], predicates=[], state=self._flow_state(toks, lo, hi, ptr_recv), function=fn, site=self.site(fspan[0]), function_span=fspan,
+                  basis="static: pointer receiver, or a write through a selector, in the function body")
+
+    @staticmethod
+    def _flow_state(toks, lo, hi, ptr_recv):
+        """"present" when the function can reach per-flow state: a pointer receiver, or a write through a selector (x.f = ..., x.f[k] = ..., x.f++). Else "absent"."""
+        if ptr_recv:
+            return "present"
+        for i in range(lo, hi - 3):
+            if toks[i][0] == "id" and toks[i + 1][1] == "." and toks[i + 2][0] == "id":
+                j = i + 3
+                if j < hi and toks[j][1] == "[":
+                    j = _match(toks, j, "[", "]") + 1
+                if j < hi and toks[j][0] == "op" and toks[j][1] in ("=", "+=", "-=", "|=", "&=", "++", "--") and (i == lo or toks[i - 1][1] != "."):
+                    return "present"
+        return "absent"
 
     @staticmethod
     def _stmt_end(toks, i, hi):
@@ -402,8 +443,8 @@ def lift(root, read_logged, switches):
         is_test = rel.endswith("_test.go")
         lf = Lifter(g, rel)
         if not is_test:
-            for name, lo, hi in functions(toks):
-                lf.analyse(name, toks, lo, hi, switches.get("grammar", True), switches.get("precedence", True))
+            for name, lo, hi, sl, ptr in functions(toks):
+                lf.analyse(name, toks, lo, hi, switches.get("grammar", True), switches.get("precedence", True), sl, ptr)
             _no_dispatch_vars(g, rel, toks)
     # declarations: typed refusals in code
     for o in g.of("Outcome"):
@@ -413,6 +454,12 @@ def lift(root, read_logged, switches):
     if switches.get("ledger", True):
         _catalog(g, json_files, texts)
         _docs(g, md_files, texts)
+        fams = {d["family"].lower() for d in g.of("Declaration") if d.get("source") == "catalog" and d.get("family")}
+        for o in g.of("Outcome"):          # a family is named only where the file's path names one of the catalog's families
+            parts = re.split(r"[/._]", o["site"].rsplit(":", 1)[0].lower())
+            hit = [p for p in parts if p in fams]
+            if hit:
+                o["family"] = hit[-1]
     if switches.get("tests", True):
         _examples(g, [(p, r) for p, r in go_files if r.endswith("_test.go")], texts)
     return g
@@ -429,7 +476,8 @@ def _no_dispatch_vars(g, rel, toks):
                 e = _match(toks, j, "{", "}")
                 for k in range(j, e):
                     if toks[k][0] == "str" and k + 1 < e and toks[k + 1][1] == ":":  # map keys only
-                        g.add("Outcome", **{"class": "NoDispatch", "reason": toks[k][1], "site": "%s:%d" % (rel, toks[k][2]), "function": toks[i + 1][1]})
+                        g.add("Outcome", **{"class": "NoDispatch", "reason": toks[k][1], "site": "%s:%d" % (rel, toks[k][2]), "function": toks[i + 1][1],
+                                                         "function_span": [toks[i][2], toks[e][2]], "stmt_span": [toks[k][2], toks[k][2]], "family": None})
                 i = e
         i += 1
 
