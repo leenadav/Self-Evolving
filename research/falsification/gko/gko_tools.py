@@ -311,15 +311,16 @@ def ext_checks(tree, s, rel, gotree):
             except Exception: continue
             if ev.get('Action') == 'fail' and ev.get('Test') and '/' not in ev['Test']: bad.setdefault(ev['Package'], set()).add(ev['Test'])
             elif ev.get('Action') == 'fail' and not ev.get('Test'): bad.setdefault(ev['Package'], set())
-        return t.returncode == 0, bad
-    ok, bad = mod_tests()
+        return t.returncode == 0, bad, t.stdout
+    ok, bad, _ = mod_tests()
     if ok: res['post_scrub_tests_ok'] = True
     else:
         saved = {}
         try:
             # map a package import path to its directory by suffix match on the module-relative directory
             dirs = {}
-            for dp, dn, fns in os.walk(os.path.join(gotree, 'internal')):
+            for dp, dn, fns in os.walk(gotree):
+                dn[:] = [d for d in dn if d not in ('vendor', 'testdata')]
                 if any(f.endswith('_test.go') for f in fns): dirs[dp] = fns
             for pk, names in bad.items():
                 cand = [dp for dp in dirs if pk.endswith(os.path.relpath(dp, gotree))] or []
@@ -330,7 +331,21 @@ def ext_checks(tree, s, rel, gotree):
                         for nm in sorted(names):
                             if nm in rg: new = new.replace(txt[rg[nm][0]:rg[nm][1]], '', 1); res['tests_deleted'] += 1
                         if new != txt: saved[p] = txt.encode(); open(p, 'w', encoding='utf-8').write(new)
-            ok2, _ = mod_tests(); res['post_scrub_tests_ok'] = ok2
+            ok2, _, out = mod_tests()
+            for _i in range(4):                      # deleting a test function can leave an import unused: remove that import line (scrub by edit) and re-run
+                if ok2: break
+                hits = set()
+                for ln in out.splitlines():
+                    try: ev = json.loads(ln)
+                    except Exception: continue
+                    for m3 in re.finditer(r'(\S+_test\.go):(\d+):\d+: "[^"]+" imported and not used', ev.get('Output', '')): hits.add((m3.group(1), int(m3.group(2))))
+                if not hits: break
+                for (rp, lineno) in sorted(hits, key=lambda x: (x[0], -x[1])):
+                    pth = rp if os.path.isabs(rp) else os.path.join(gotree, rp)
+                    if not os.path.exists(pth): continue
+                    raw = open(pth, 'rb').read(); saved.setdefault(pth, raw); ls = raw.decode('utf-8', 'replace').split('\n'); del ls[lineno - 1]; open(pth, 'w', encoding='utf-8').write('\n'.join(ls))
+                ok2, _, out = mod_tests()
+            res['post_scrub_tests_ok'] = ok2
         finally:
             for p, b in saved.items(): open(p, 'wb').write(b)
     res['ok'] = (not res['catalog_hole']) and (not res['numbered_gap']) and bool(res['post_scrub_tests_ok'])
