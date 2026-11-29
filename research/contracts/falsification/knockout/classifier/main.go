@@ -34,7 +34,7 @@ var scopes = []scope{
 
 // field classes, tried in this order; a site matching none of flag, length, pointer is "enum" for the set kinds and not inventoried for range-relax.
 var (
-	reFlag    = regexp.MustCompile(`(?i)(flag|mask|bits?\b|&)`)
+	reFlag    = regexp.MustCompile(`(?i)(flag|mask|bits?\b|[^&]&[^&])`)
 	reLength  = regexp.MustCompile(`(?i)(len\(|length|size|count|\blen\b|[a-z]len\b|num[a-z]*\b|total)`)
 	rePointer = regexp.MustCompile(`(?i)(ptr|pointer|offset|\boff\b|index|idx|compress)`)
 )
@@ -187,6 +187,45 @@ func (w *walker) guard(s *ast.IfStmt) {
 	}
 }
 
+// acceptArms: an `if` arm (no else) whose body returns without rejecting, in a statement list that rejects later (v1, D-077 (1)):
+// A1 defines accept-arm as an if or case arm that returns an accept. The knockout deletes the whole if statement.
+func (w *walker) acceptArms(list []ast.Stmt) {
+	for i, st := range list {
+		s, ok := st.(*ast.IfStmt)
+		if !ok || s.Else != nil || s.Init != nil || isReject(s) {
+			continue
+		}
+		hasRet := false
+		for _, b := range s.Body.List {
+			if _, ok := b.(*ast.ReturnStmt); ok {
+				hasRet = true
+			}
+		}
+		later := false
+		for _, l := range list[i+1:] {
+			if isReject(l) {
+				later = true
+			}
+		}
+		if !hasRet || !later {
+			continue
+		}
+		cond := w.text(s.Cond)
+		f := fieldOf(cond, strings.Contains(cond, "==") && hasIntOrIdentEq(s.Cond))
+		w.add("accept-arm", f, s, cond, w.off(s.Pos()), w.off(s.End()), "")
+	}
+}
+
+func hasIntOrIdentEq(e ast.Expr) bool {
+	for _, t := range flatten(e, token.LOR) {
+		b, ok := t.(*ast.BinaryExpr)
+		if !ok || b.Op != token.EQL || !isLit(b.Y) {
+			return false
+		}
+	}
+	return true
+}
+
 func isLit(e ast.Expr) bool {
 	switch x := e.(type) {
 	case *ast.BasicLit:
@@ -283,6 +322,10 @@ func main() {
 							}
 						case *ast.SwitchStmt:
 							w.sw(s)
+						case *ast.BlockStmt:
+							w.acceptArms(s.List)
+						case *ast.CaseClause:
+							w.acceptArms(s.Body)
 						}
 						return true
 					})
