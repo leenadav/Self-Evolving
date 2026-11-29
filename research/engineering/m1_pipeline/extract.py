@@ -20,22 +20,23 @@ def load_inputs(iface):
 
 
 def run_executor(argv, path, timeout=10):
-    cmd = [a.replace("{input}", path) for a in argv]
-    if not any("{input}" in a for a in argv):
-        cmd = list(argv) + [path]
+    cmd = [path if a == "{input}" else a for a in argv]  # interface/1: exactly one element equals the literal {input}
     try:
-        r = subprocess.run(cmd, capture_output=True, timeout=timeout)
-        out = r.stdout.decode("utf-8", "replace").strip()
-        return (out if r.returncode == 0 else "!exit:%d" % r.returncode), r.returncode
+        r = subprocess.run(cmd, capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
+        return r.stdout.decode("utf-8", "replace"), r.returncode  # the projection is stdout byte for byte; the exit code is not part of it
     except subprocess.TimeoutExpired:
         return "!timeout", -1
+
+
+def iface_timeout(iface):
+    return (iface.get("budget") or {}).get("executor_timeout_seconds") or 10
 
 
 def project_all(iface, inputs, budget, workers=8):
     res = {}
 
     def one(item):
-        return item[0], run_executor(iface["executor"], item[1])[0]
+        return item[0], run_executor(iface["executor"], item[1], iface_timeout(iface))[0]
 
     with ThreadPoolExecutor(workers) as ex:
         for iid, val in ex.map(one, inputs):
@@ -58,7 +59,7 @@ def abstention_values(iface, proj):
     """Candidate abstention values: ones whose text looks like an abstention word, or the value with the most feature-diverse inputs
     when nothing looks like one."""
     vals = collections.Counter(proj.values())
-    named = [v for v in vals if ABSTAIN_WORDS.search(v) or v.startswith("!")]
+    named = [v for v in vals if ABSTAIN_WORDS.search(v) or v.startswith("!")]  # "!timeout" and the like
     return named, vals
 
 
@@ -77,7 +78,8 @@ def source_constants(src_dir):
             rows = []
             for n, line in enumerate(lines, 1):
                 vals = []
-                for m in lit.finditer(line):
+                code = re.split(r"//|#", line, 1)[0]  # comments are rewritten by the metamorphic copy: do not read numbers from them
+                for m in lit.finditer(code):
                     try:
                         vals.append(int(m.group(0), 0) if m.group(0).lower().startswith("0x") else int(m.group(0)))
                     except ValueError:

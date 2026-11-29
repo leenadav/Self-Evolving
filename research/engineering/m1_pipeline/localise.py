@@ -2,7 +2,7 @@
 essential ones, then rank source windows by how those bytes' values (and their neighbours) appear. Target-free; no coverage tool is assumed.
 An optional LLM may name the gap; it is off by default and refuses to run until a pilot is approved (see llm_name)."""
 import os, re, tempfile
-from extract import run_executor
+from extract import run_executor, iface_timeout
 
 
 def hamming(a, b, n=64):
@@ -69,7 +69,7 @@ def essential_bytes(iface, rep_bytes, good_bytes, bad_value, workdir):
             b[i] = good_bytes[i]
         with open(path, "wb") as f:
             f.write(bytes(b))
-        v, _ = run_executor(iface["executor"], path, timeout=10)
+        v, _ = run_executor(iface["executor"], path, timeout=iface_timeout(iface))
         return v != bad_value
 
     if not test(diff):

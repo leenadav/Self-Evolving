@@ -30,7 +30,7 @@ def pipeline_sha256():
     """Hash of the pipeline's own files (sorted names and contents), so the report states which code produced it."""
     here = os.path.dirname(os.path.abspath(__file__))
     h = hashlib.sha256()
-    for name in sorted(n for n in os.listdir(here) if n.endswith(".py")):
+    for name in sorted(n for n in os.listdir(here) if n.endswith(".py") or n == "LOCK.txt"):  # LOCK.txt pins the interpreter and states there are no third-party dependencies
         h.update(name.encode() + b"\0")
         with open(os.path.join(here, name), "rb") as f:
             h.update(f.read() + b"\0")

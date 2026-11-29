@@ -5,6 +5,9 @@ from m1_common import read_jsonl, read_logged
 from extract import features, abstention_values, ABSTAIN_WORDS
 
 
+MAX_CLUSTER_SHARE = 0.10
+
+
 def load_reference_map(path):
     """A reference file is JSONL rows {input_id, value}. Labels use `label`, a second implementation uses `value`."""
     m = {}
@@ -93,4 +96,15 @@ def discover(iface, inputs, proj, data, refs, budget):
         for feat, grp in split_by_feature(ids, data, same_value):
             clusters.append({"reason": key, "feature": feat, "ids": sorted(grp), "mass": len(grp) / total})
     clusters.sort(key=lambda c: (-c["mass"], repr(c["reason"]), c["ids"][:1]))
-    return clusters
+    cap = max(1, int(total * MAX_CLUSTER_SHARE))
+    kept = []
+    for c in clusters:
+        if len(c["ids"]) > cap:
+            c["ids"] = c["ids"][:cap]  # prereg rev 2: a cluster holds at most 10 % of the inputs; keep the first ids in id order
+            c["mass"] = len(c["ids"]) / total
+            c["truncated"] = True
+        s = set(c["ids"])
+        if any(len(s & set(k["ids"])) / float(len(s | set(k["ids"]))) >= 0.5 for k in kept):
+            continue  # a lower-ranked near-duplicate would count as spurious
+        kept.append(c)
+    return kept

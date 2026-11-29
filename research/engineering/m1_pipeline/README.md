@@ -12,10 +12,12 @@ Reads the interface and the paths it lists; writes `OUTDIR/report.json` (`m1-rep
 | 2 Discover | `discover.py` | Abstention clusters and disagreement with the allowed references (labels, second implementation), split by generic byte features, ranked by mass |
 | 3 Localise | `localise.py` | Nearest differently-projected input, delta debugging down to the decisive bytes, source windows ranked by those values and their neighbours (a missing branch shows as the neighbours without the value) |
 
-## Assumptions to confirm with the interface owner
-- `executor` gets the input path as its last argument, or in place of `{input}`; a non-zero exit is projected as `!exit:N`.
-- A `labels` or `second_implementation` file is JSONL `{input_id, label|value}`; vocabularies may differ (alignment by modal projection, share at least 0.5).
-- `spec`, `tests_docs` and `active_query` are not used yet.
+## Interface rules this follows (prereg rev 2, section 3)
+- `executor` has exactly one element `{input}`, stdin is /dev/null, the projection is stdout byte for byte (exit code and stderr are not part of it; a timeout is projected as `!timeout`).
+- Reference files are JSONL `{input_id, label}` or `{input_id, value}`; a missing line means no label. `spec`, `tests_docs` and `active_query` are not used yet.
+- Ranks are a permutation of 1..n, sites span at most 7 lines, a cluster holds at most 10 % of the inputs (larger ones are truncated and flagged), and lower-ranked near-duplicate clusters (Jaccard at least 0.5) are dropped.
+- The pipeline hash covers every `.py` file and `LOCK.txt` (standard library only, no model providers in this configuration).
+- Source literals are read from code only, not comments, so a renamed copy of the target gives the same clusters (a metamorphic test checks this).
 
 ## Known limits (stated, not hidden)
 - No coverage data: localisation is by decisive bytes and literals, not SBFL; a gap decided by a computed property (checksum, length relation) will not localise.
@@ -23,4 +25,4 @@ Reads the interface and the paths it lists; writes `OUTDIR/report.json` (`m1-rep
 - The only test target is a toy classifier built in the test; nothing here has been run on the real engine.
 - LLM naming is not wired: `llm_name(enabled=True)` refuses, since no spend is authorised before the pilot card.
 
-Tests: `python3 -B tests/test_m1.py` (5 tests; the schema check needs `jsonschema` and is skipped without it).
+Tests: `python3 -B tests/test_m1.py` (6 tests; the schema check needs `jsonschema` and is skipped without it).

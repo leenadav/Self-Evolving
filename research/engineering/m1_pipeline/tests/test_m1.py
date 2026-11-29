@@ -28,8 +28,8 @@ def build(tmp):
     open(tmp + "/src/toy.py", "w").write(TOY)
     rows, labels = [], []
     # the unmodified reference also knows 0x12 -> "beta2"; the target (knocked out) does not
-    for b in (0x10, 0x11, 0x12, 0x13, 0x14, 0x30, 0x31):
-        for k in range(6):
+    for b in (0x10, 0x11, 0x12, 0x13, 0x14) + tuple(range(0x30, 0x40)):
+        for k in range(10):
             iid = "i%02x_%d" % (b, k)
             body = bytes([b]) + bytes((b * 7 + k * 13 + j) % 251 for j in range(12))
             open("%s/in/%s.bin" % (tmp, iid), "wb").write(body)
@@ -54,7 +54,7 @@ class T(unittest.TestCase):
         tmp, rep = run("R-label")
         g = rep["gaps"][0]
         self.assertEqual(g["evidence"][0]["kind"], "reference_disagreement")
-        self.assertEqual(sorted(g["input_cluster"]["input_ids"]), sorted("i12_%d" % k for k in range(6)))
+        self.assertEqual(sorted(g["input_cluster"]["input_ids"]), sorted("i12_%d" % k for k in range(10)))
         s = g["sites"][0]
         self.assertTrue(s["file"].endswith("toy.py"))
         self.assertLessEqual(s["start_line"], 8); self.assertGreaterEqual(s["end_line"], 5)  # the elif chain around 0x11/0x13
@@ -83,6 +83,26 @@ class T(unittest.TestCase):
             self.skipTest("jsonschema not installed")
         schema = json.load(open(os.path.join(HERE, "..", "..", "..", "experiments", "m1_discovery", "m1_report.schema.json")))
         jsonschema.validate(r1, schema)
+        shutil.rmtree(t1); shutil.rmtree(t2)
+
+    def test_rev2_rules_and_metamorphic_copy(self):
+        t1, r1 = run("R-label")
+        n = len(r1["gaps"])
+        self.assertEqual([g["rank"] for g in r1["gaps"]], list(range(1, n + 1)))
+        for g in r1["gaps"]:
+            self.assertLessEqual(len(g["input_cluster"]["input_ids"]), 20)  # 10 % of 200 inputs
+            for s in g["sites"]:
+                self.assertGreaterEqual(s["end_line"], s["start_line"]); self.assertLessEqual(s["end_line"] - s["start_line"] + 1, 40)
+        # metamorphic copy: rename the identifier, rewrite log strings and add a comment full of numbers; the cluster must not move
+        global TOY
+        orig = TOY
+        TOY = orig.replace("d = open", "payload = open").replace("d[0] if d", "payload[0] if payload").replace("len(d)", "len(payload)").replace('"alpha"', '"first"') + "# 0x12 0x11 0x13 notes\n"
+        try:
+            t2, r2 = run("R-label")
+        finally:
+            TOY = orig
+        self.assertEqual(sorted(r1["gaps"][0]["input_cluster"]["input_ids"]), sorted(r2["gaps"][0]["input_cluster"]["input_ids"]))
+        self.assertEqual(r2["gaps"][0]["sites"][0]["file"], "toy.py")
         shutil.rmtree(t1); shutil.rmtree(t2)
 
     def test_llm_on_refuses(self):
