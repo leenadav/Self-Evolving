@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""DRAFT (not frozen, not merged): RFC 5905 structural oracle for NTP client packets, with a free-field mask.  Falsifier-owned.
+"""FROZEN v1 (decisions D1 to D4 approved by Lee, 2026-11-29 04:16 UTC; the hash is in ORACLE_V1_FREEZE.md): RFC 5905 structural oracle for NTP client packets, with a free-field mask.  Falsifier-owned.
 Python 3.9, standard library only.  Written from RFC 5905 section 7.3 and the layouts below only: no candidate and no hidden case was
 looked at, and the old hidden companion is not used.  Scope: the three layouts {48, 68, 72} (no extension fields).
-  python3 ntp_structural_oracle_DRAFT.py --self-test
+  python3 ntp_structural_oracle_v1.py --self-test
 
 classify(payload) -> one of
   'valid_client'   structurally valid NTP client request in scope: a detector that is correct about NTP MUST identify it as ntp
@@ -21,9 +21,9 @@ Fields (offsets in bytes, RFC 5905 fig. 8):          rule
   32..39 Receive Ts         FREE
   40..47 Transmit Ts        FREE
   48..   MAC (optional)     length 68: key id (4) + MD5 digest (16);  length 72: key id (4) + SHA-1 digest (20); contents FREE
-  any other length          out of scope: 'invalid' if shorter than 48 or not 48/68/72 and not a plausible NTP packet; see below
-Length rule: 48, 68, 72 -> in scope.  Shorter than 48 -> invalid (truncated).  Longer than 48 and not 68 or 72 -> invalid in this draft
-(extension fields, RFC 7822, are out of scope; the plan asks Lee whether to add them).
+  any other length          'invalid'
+Length rule (D1, Lee): 48, 68, 72 -> in scope.  Shorter than 48 -> invalid (truncated).  Longer than 48 and not 68 or 72 -> invalid
+(extension fields, RFC 7822, are out of scope).  D2: modes 1, 2, 4, 5 are 'valid_other' (neutral).  D3: poll 0 to 17.
 """
 import struct, sys
 
@@ -72,7 +72,7 @@ def self_test():
     q = bytearray(base); q[3] = 1; assert classify(bytes(q)) == 'invalid'
     m = free_mask(48); assert m.count(True) == 44 and not any(m[:4])
     m = free_mask(72); assert m.count(True) == 68
-    print('ntp_structural_oracle_DRAFT self-test ok')
+    print('ntp_structural_oracle_v1 self-test ok')
 
 
 if __name__ == '__main__':

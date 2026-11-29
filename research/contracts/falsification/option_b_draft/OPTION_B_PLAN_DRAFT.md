@@ -1,8 +1,8 @@
-# Option (b) materials: structural oracle and fresh-companion plan (DRAFT, not frozen, not merged)
+# Option (b) materials: structural oracle and fresh-companion plan (oracle frozen v1, see ORACLE_V1_FREEZE.md; plan still a draft)
 
 ESTIMATED, empirical; no contract check applied. Custody: convention only. Falsifier draft, prepared at the coordinator's request so it is ready if Lee picks option (b) of `theory/NTP_CRITERION_CHOICE_ANALYSIS.md`. **Nothing here is frozen or in force.** Written without looking at any candidate, at the 29 or 22 cases, or at the old companion's contents.
 
-## 1. The oracle (`ntp_structural_oracle_DRAFT.py`, self-test passes)
+## 1. The oracle (`ntp_structural_oracle_v1.py`, self-test passes)
 Derived from RFC 5905 section 7.3 alone. `classify(payload)` returns `valid_client`, `invalid` or `valid_other`. Scope: layouts of 48, 68 and 72 bytes.
 - **Constrained:** version 1 to 4, mode 3 (client), stratum 0 to 16, poll 0 to 17 (signed), precision at most 0.
 - **Free (the mask):** root delay, root dispersion, reference id, the four timestamps, and the MAC bytes. Any value keeps the class.
