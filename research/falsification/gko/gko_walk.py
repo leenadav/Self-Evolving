@@ -55,12 +55,14 @@ def walk(a):
     def test(s):
         k = site_key(s)
         vlog.append(hashlib.sha256(k.encode()).hexdigest()[:16])
+        if k in rejected: return {'pass': False, 'checks': {'rejected_after_selection': True}, 'flip_hash': '', 'n_abstain': 0, 'n_relabel': 0, 'n_other': 0}
         if k in cache: return cache[k]['row']
         r = one(0, s)                                    # Infra propagates and stops the walk
         cache[k] = {'key': k, 'bind': bind, 'row': r}
         with open(a.cache, 'a') as f: f.write(json.dumps(cache[k], sort_keys=True) + '\n'); f.flush(); os.fsync(f.fileno())
         return r
-    chosen, seen, fam, visited, rejected, vlog = [], set(), {}, set(), [], []
+    chosen, seen, fam, visited, vlog = [], set(), {}, set(), []
+    rejected = set(cfg.get('rejected_sites', []))        # R4: sites rejected after selection in an earlier walk; the walk is re-run from scratch with them marked failing
     def try_add(s, r):
         kf = (s['kind'], s['family'])
         if r['flip_hash'] in seen or fam.get(kf, 0) >= cfg['fam_cap']: return False

@@ -34,3 +34,12 @@ WALK_CONFIG (walk_config.py output; it fixes the ordered targets and quotas, the
 - control.py runs, on the real E0 and counts only: T against a rebuild of T must return 0, and a known policy-changing candidate must return 10.
 - A crash or hang of the script exits 2, a fault, which the gate charges to the pair only.
 - T_ART is the gate's own T build, so the E0 key is the sha256 of the artifact the candidate is compared against.
+
+## 9. Additions after re-read 1 of 2 (R1 to R6)
+- **R1.** Every go build, vet and test call raises an infrastructure fault when the process is killed by a signal or reports "signal: killed" or "out of memory"; the walk stops and nothing is cached as a site failure.
+- **R2.** At setup the unmodified tree runs `go test -count=1 ./...` three times; all three must pass or the walk stops. Residual flakiness: a test that passes three times in a row on the unmodified tree can still fail intermittently on a knocked-out tree; such a site is treated as the first result observed and is not re-run, per AGENTS.md (no retries to get green).
+- **R3.** Numeric catalog hits are parsed with int(x, 0), so hex such as 0x05 matches decimal 5; only values of 100 or more count. The check is count-only and the pre-freeze audit covers what it misses.
+- **R4.** Section 5 means a re-run from scratch with the rejected sites marked as failing, caps unchanged; the list of rejected site keys is in WALK_CONFIG ("rejected_sites") and so in its hash. The first walk has an empty list.
+- **R5.** A walk is labelled "pool exhausted" only when every unvisited site was visited before the cap; a pool that ends exactly at the cap is reported as "visit cap".
+- **R6.** control.py also runs a byte-different, E0-neutral candidate, which must return 0.
+- **Environment note.** The recipe also sets GOROOT to the pinned toolchain root: a module test (internal/content) type-checks packages from source and needs it. Without GOROOT the unmodified tree failed that one test under env -i, which R2 caught.

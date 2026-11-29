@@ -21,9 +21,12 @@ def env():
     """rev 6 build recipe (env -i): only PATH, HOME, GOCACHE and GOPATH survive from the caller; CGO off, offline, vendored, no VCS stamping."""
     home = '/tmp/gko_home'; os.makedirs(home, exist_ok=True)
     return {'PATH': GOBIN + ':/usr/local/bin:/usr/bin:/bin', 'HOME': home, 'GOCACHE': home + '/cache', 'GOPATH': home + '/gopath', 'GOENV': 'off', 'GOWORK': 'off',
-            'CGO_ENABLED': '0', 'GOFLAGS': '-mod=vendor -buildvcs=false -trimpath', 'GOPROXY': 'off', 'GOTOOLCHAIN': 'local'}
+            'CGO_ENABLED': '0', 'GOFLAGS': '-mod=vendor -buildvcs=false -trimpath', 'GOPROXY': 'off', 'GOTOOLCHAIN': 'local', 'GOROOT': os.path.dirname(GOBIN)}
 def run(cmd, cwd, timeout=900):
-    return subprocess.run(cmd, cwd=cwd, env=env(), capture_output=True, text=True, timeout=timeout)
+    p = subprocess.run(cmd, cwd=cwd, env=env(), capture_output=True, text=True, timeout=timeout)
+    if p.returncode < 0 or 'signal: killed' in p.stderr or 'signal: killed' in p.stdout or 'out of memory' in p.stderr.lower() or 'out of memory' in p.stdout.lower():
+        raise Infra('%s killed or out of memory' % cmd[1])      # R1: never cached as a site failure
+    return p
 def cls(r):
     o = r.get('observation') or r.get('final') or {}
     return (o.get('status'), o.get('application_protocol'), o.get('reason'))
@@ -256,13 +259,17 @@ def ext_checks(tree, s, rel, gotree):
             if any('"%s"' % l in t for l in lits): res['catalog_hole'] = True
     # S2 (contract falsifier's read of #189): numeric and int-key edits, count statements in docs, reason strings tied to the removed token. Counts only; a scrub edit
     # handles docs and reason strings (not rejecting), a catalog hole rejects. These checks are limited to what text matching can see; the pre-freeze audit covers the rest.
-    nums = {x for x in re.findall(r'\b(\d{2,})\b', s['orig'])}
+    NUM = r'(?<![\w.])(0[xX][0-9a-fA-F]+|\d+)(?![\w.])'
+    nums = {int(x, 0) for x in re.findall(NUM, s['orig'])}; nums = {n for n in nums if n >= 100}
     res['catalog_numeric_hits'] = 0
     for fn in CATALOG_FILES:
         p = os.path.join(tree, fn)
         if os.path.exists(p) and nums:
-            t = open(p, encoding='utf-8', errors='replace').read()
-            res['catalog_numeric_hits'] += sum(1 for n in nums if len(n) >= 3 and re.search(r'(?<![\w.])%s(?![\w.])' % n, t))
+            t = open(p, encoding='utf-8', errors='replace').read(); have = set()
+            for x in re.findall(NUM, t):
+                try: have.add(int(x, 0))
+                except ValueError: pass
+            res['catalog_numeric_hits'] += len(nums & have)
     try:
         b0 = open(os.path.join(tree, s['file']), encoding='utf-8', errors='replace').read()
         cnt = len(re.findall(r'^\s*(?:"[^"\n]+"|\w+)\s*:', b0, re.M))
@@ -337,6 +344,9 @@ def detect_setup(args):
             if name == 'base' or not (b'panic:' in p.stderr or b'fatal error' in p.stderr or b'FAIL' in p.stderr or b'error' in p.stderr.lower()): raise Infra('replay exit %d' % p.returncode)
             return None            # a knocked-out engine that fails on a public case: T0_replay_ok false (a result, not a fault)
         return json.load(open(o))['results']
+    for i in range(3):                     # R2: the unmodified tree's module tests must pass three times, else the walk stops (residual flakiness: section 7)
+        t0 = run(['go', 'test', '-count=1', './...'], gotree, timeout=3000)
+        if t0.returncode != 0: raise Infra('unmodified tree fails go test ./... (run %d)' % (i + 1))
     base = replay(base_bin, 'base'); ninputs = len(pc) + len(base); res = []
     def one(k, s):
         f = os.path.join(tree, s['file']); pkg = os.path.dirname(f); row = {'i': k, 'file': s['file'], 'kind': s['kind'], 'family': s['family'], 'checks': {}}
