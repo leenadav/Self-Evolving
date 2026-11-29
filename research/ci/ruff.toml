@@ -21,9 +21,3 @@ ignore = [
   "B018",  # useless expression (an attribute touched to keep an import used, l5_fixed_policy/dev_run.py)
   "B034",  # re.split positional maxsplit (one call in m1_pipeline; correct, maxsplit=1)
 ]
-
-[lint.per-file-ignores]
-# F821 `spec` undefined at line 118 (main 22d012e, #220): a real NameError, reached only when a bundle holds
-# docs/constants.md. Reported to the m3_generator owner; this is a protected file, so CI does not edit it.
-# Remove this entry with the fix.
-"research/engineering/m3_generator/discovery_selftest.py" = ["F821"]
