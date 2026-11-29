@@ -1,5 +1,5 @@
 {
- "_note": "Example only. PI D-060: programmatic arms, no LLM, no network (empty netns). The falsifier freezes commands, seeds and budgets; the PI sets budgets and the task text, identical across arms. Cycle 2: max_queries 0 (no held-out lineage, S7 cannot run).",
+ "_note": "Example only. PI D-060: programmatic arms, no LLM, no network (empty netns). The falsifier freezes commands, seeds and budgets; the PI sets budgets and the task text, identical across arms. Cycle 2: max_queries 0 (no held-out lineage, S7 cannot run). visible_roots are mounted read-only into the arm's jail (#106), so they hold only inputs the arm may see; leave it empty in a fresh container.",
  "arms": [
   {
    "name": "K",
@@ -33,12 +33,7 @@
   ]
  },
  "readonly_inputs": [],
- "visible_roots": [
-  "/tmp/claude",
-  "/root",
-  "/home",
-  "/mnt"
- ],
+ "visible_roots": [],
  "name_roots": [
   "/"
  ],

@@ -129,6 +129,7 @@ def stage_inputs(cfg, dest):
                         if r.get("sealed") is False:
                             rows.append(r)
         base = os.path.join(dest, "s_learn")
+        os.makedirs(base, exist_ok=True)  # also when no row is open
         for r in rows:
             rel = os.path.join(r["dir"], r["file"])
             if os.path.isabs(rel) or ".." in rel.split("/"):
@@ -260,7 +261,9 @@ class Broker:
     """Counts and forwards the arm's calls. Commands are falsifier-owned argv lists; the candidate file path is appended.
     Exit status 0 means pass (check) or accept (submit). Nothing else from the command reaches the arm."""
 
-    def __init__(self, sock_path, check_cmd, submit_cmd, max_queries, pad_seconds, log, t0, arm_uid=None, obs=None):
+    def __init__(self, sock_path, check_cmd, submit_cmd, max_queries, pad_seconds, log, t0, arm_uid=None, obs=None,
+                 max_checks=None):
+        self.max_checks = max_checks  # None: no cap on local S1-S6 checks
         self.sock_path, self.check_cmd, self.submit_cmd = sock_path, check_cmd, submit_cmd
         self.obs = obs
         self.max_queries, self.pad, self.log, self.t0 = max_queries, pad_seconds, log, t0
@@ -301,6 +304,10 @@ class Broker:
             started = time.time()
             with self.lock:
                 if verb == "check":
+                    if self.max_checks is not None and self.checks >= self.max_checks:
+                        self.log.event("check-refused-cap", checks=self.checks)
+                        c.sendall(b'{"error":"check cap reached"}\n')
+                        return
                     self.checks += 1
                     n = self.checks
                 else:
@@ -559,7 +566,7 @@ def jail(spec_path, argv):
     return 128 - rc if rc is not None and rc < 0 else (rc or 0)
 
 
-def run_arm(cfg, arm_name, harness_root, seed_index=0):
+def run_arm(cfg, arm_name, harness_root, seed_index=0, preflight_only=False):
     arm = next(a for a in cfg["arms"] if a["name"] == arm_name)
     budget = cfg["budget"]
     seeds = cfg.get("seeds", [0])
@@ -608,6 +615,11 @@ def run_arm(cfg, arm_name, harness_root, seed_index=0):
         log.event("preflight", roots=roots, findings=found)
         if found:
             raise Refused("preflight: %d finding(s); first: %s" % (len(found), found[0]))
+        if preflight_only:  # a dry run: everything up to the launch, and no arm process
+            log.event("preflight-only", ok=True)
+            print("PREFLIGHT OK", arm_name, "seed_index", seed_index)
+            shutil.rmtree(ws, ignore_errors=True)
+            return 0, logdir
     except Refused as e:
         log.event("refused", reason=str(e))
         print("REFUSED", arm_name, e)
@@ -622,7 +634,8 @@ def run_arm(cfg, arm_name, harness_root, seed_index=0):
         os.chmod(harness_root, 0o700)
 
     broker = Broker(os.path.join(ws, "broker.sock"), cfg["check_cmd"], cfg["submit_cmd"], int(budget["max_queries"]),
-                    float(cfg.get("release_pad_seconds", 0)), log, t0, uid, obs)
+                    float(cfg.get("release_pad_seconds", 0)), log, t0, uid, obs,
+                    int(budget["max_checks"]) if budget.get("max_checks") is not None else None)
     env = {"PATH": cfg.get("arm_path", "/usr/local/bin:/usr/bin:/bin"), "HOME": home, "LANG": "C.UTF-8",
            "ARM_BROKER": os.path.join(ws, "broker.sock"), "ARM_WORKSPACE": ws, "ARM_SEED": str(seed)}
     argv = [x.replace("{workspace}", ws).replace("{task}", task).replace("{proposer}", proposer).replace("{seed}", str(seed))
@@ -678,6 +691,8 @@ def run_arm(cfg, arm_name, harness_root, seed_index=0):
                "cpu_user_seconds": round(ru.ru_utime, 3), "cpu_system_seconds": round(ru.ru_stime, 3),
                "max_rss_kb": ru.ru_maxrss, "wall_seconds": round(time.time() - t0, 3),
                "sealed_queries": broker.queries, "max_queries": int(budget["max_queries"]),
+               "max_checks": broker.max_checks, "censored_at_check_cap": broker.first_check_pass is None
+               and broker.max_checks is not None and broker.checks >= broker.max_checks,
                "proposer_sha256": prop["sha256"], "bundle_sha256": arm["bundle_sha256"],
                # the workspace is rw, so the arm could rewrite its copies after the checks (#109 residual 3)
                "post_run_sha256": {"bundle": tree_sha(os.path.join(ws, "bundle")), "proposer": tree_sha(pdir)}}
@@ -783,6 +798,10 @@ def self_test():
         info = stage_inputs({"s_learn": {"lab": lab, "manifests": [{"path": man, "sha256": sha_file(man)}]}}, st)
         assert info["s_learn_rows"] == 1 and os.path.exists(os.path.join(st, "s_learn", "F", "x", "open.pcap"))
         assert not os.path.exists(os.path.join(st, "s_learn", "F", "x", "sealed.pcap"))
+        empty = os.path.join(lab, "none.jsonl")
+        open(empty, "w").close()
+        assert stage_inputs({"s_learn": {"lab": lab, "manifests": [{"path": empty, "sha256": sha_file(empty)}]}},
+                            os.path.join(tmp, "st0"))["s_learn_rows"] == 0
         try:
             stage_inputs({"s_learn": {"lab": lab, "manifests": [{"path": man, "sha256": "0" * 64}]}}, st)
             raise AssertionError("changed manifest accepted")
@@ -917,6 +936,14 @@ def self_test():
         rc3, logdir3 = run_arm(cfg3, "K", root)
         assert rc3 == 3 and not os.path.exists(os.path.join(logdir3, "summary.json"))
         # cap 0 (cycle 2: S7 cannot run): every submit is refused, checks still work
+        # check cap: the second check is refused and not counted, so no pass is reached (censored at the cap)
+        rc11, logdir11 = run_arm(dict(cfg, budget=dict(cfg["budget"], max_checks=1)), "K", root)
+        s11 = json.load(open(os.path.join(logdir11, "summary.json")))
+        assert rc11 == 0 and s11["local_checks"] == 1 and s11["primary_checks_to_first_pass"] is None, s11
+        assert s11["censored_at_check_cap"] is True and s11["max_checks"] == 1, s11
+        rc12, logdir12 = run_arm(cfg, "K", root, preflight_only=True)  # dry run: no arm process, no summary
+        assert rc12 == 0 and not os.path.exists(os.path.join(logdir12, "summary.json"))
+        assert any(json.loads(x)["kind"] == "preflight-only" for x in open(os.path.join(logdir12, "events.jsonl")))
         rc5, logdir5 = run_arm(dict(cfg, budget=dict(cfg["budget"], max_queries=0)), "K", root)
         s5 = json.load(open(os.path.join(logdir5, "summary.json")))
         assert rc5 == 0 and s5["sealed_queries"] == 0 and s5["local_checks"] == 2, s5
@@ -939,6 +966,8 @@ def main(argv=None):
     ap.add_argument("cmd", nargs="?")
     ap.add_argument("--config")
     ap.add_argument("--arm")
+    ap.add_argument("--seed-index", type=int, default=0)
+    ap.add_argument("--preflight-only", action="store_true")
     ap.add_argument("--harness-root", default="/var/lib/arm-harness")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--logdir")
@@ -955,7 +984,7 @@ def main(argv=None):
         ap.error("run --config RUN.json --arm NAME | obs --config RUN.json --logdir LOG --out obs.jsonl [--arm NAME]")
     with open(a.config) as f:
         cfg = json.load(f)
-    rc, logdir = run_arm(cfg, a.arm, a.harness_root)
+    rc, logdir = run_arm(cfg, a.arm, a.harness_root, a.seed_index, a.preflight_only)
     print("log:", logdir)
     return rc
 

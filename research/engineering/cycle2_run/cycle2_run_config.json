@@ -1,0 +1,118 @@
+{
+ "_note": "Cycle-2 run config (IKEv2, Path B notify-arm space, D-072). The falsifier runs P0 and the arms (D-059); the Engineer does not. Every value marked MISSING is supplied by its owner before launch_cycle2.sh will start; the launcher refuses while any remains. Budgets: PI, 2026-11-29 01:13 UTC.",
+ "cycle": 2,
+ "arms": [
+  {
+   "name": "0",
+   "bundle_dir": null,
+   "bundle_sha256": "none"
+  },
+  {
+   "name": "K",
+   "bundle_dir": "/harness/bundles/K",
+   "bundle_sha256": "MISSING: falsifier: canonical MANIFEST.json hash of the K bundle (proposer-prior/1 files from k_to_prior.py d286ed18... on the cycle-1 obs.jsonl; expected empty weights, so K = arm 0 by measurement)"
+  },
+  {
+   "name": "P",
+   "bundle_dir": "/harness/bundles/P",
+   "bundle_sha256": "MISSING: falsifier: canonical MANIFEST.json hash of the placebo bundle from the same converter run"
+  }
+ ],
+ "task_file": "/harness/task/TASK.md",
+ "task_sha256": "MISSING: falsifier/PI: TASK.md with the fenced proposer-space block of space_c2/space.json 1e6bee80...731a; identical for every arm",
+ "d0": {
+  "path": "/harness/inputs/protodetect-d0",
+  "sha256": "MISSING: falsifier: pinned D0 binary (64606189...)"
+ },
+ "s_learn": {
+  "lab": "/harness/lab",
+  "manifests": [
+   {
+    "path": "/harness/lab/manifest_open_partition.jsonl",
+    "sha256": "MISSING: falsifier: open S_learn manifest"
+   }
+  ]
+ },
+ "readonly_inputs": [],
+ "visible_roots": [],
+ "name_skip": [],
+ "system_ro": [
+  "/usr",
+  "/bin",
+  "/sbin",
+  "/lib",
+  "/lib64",
+  "/etc/ld.so.cache"
+ ],
+ "must_be_unreadable": [
+  "/harness/lab/sealed"
+ ],
+ "forbid": {
+  "names": [
+   "k1_posthoc",
+   "k1_localisation",
+   "gap_localiser",
+   "ike_session_annotation"
+  ],
+  "sha256": [
+   "9600db779c68acf3666ee9256f5d5efa575b76f58298f899504156741fd13c39",
+   "800ab6b010ee1efa527dfc3e56dcdca8a4ca93ed7a8ef9047b4708d44dd60a3e"
+  ],
+  "markers": [
+   "ikev2.go:",
+   "routing.go:",
+   "k1_localisation",
+   "gap_localiser",
+   "k1_posthoc"
+  ]
+ },
+ "check_cmd": [
+  "MISSING: falsifier: the falsifier_gate check command (S1-S6; exit 0 = pass; last stdout line may be {\"stage\",\"failure\"} JSON)"
+ ],
+ "submit_cmd": [
+  "/bin/false"
+ ],
+ "release_pad_seconds": 90,
+ "budget": {
+  "max_checks": 2613,
+  "max_queries": 0,
+  "wall_seconds": 7200,
+  "cpu_seconds": 7200,
+  "memory_bytes": 8589934592
+ },
+ "arm_uid": 65534,
+ "arm_gid": 65534,
+ "workspace_parent": "/harness/work",
+ "container_image_sha256": "MISSING: operator: digest of the fresh container image",
+ "require_container_image": true,
+ "proposer": {
+  "path": "/harness/proposer/proposer.py",
+  "sha256": "053af32e284ef61660bb470394ff50fc59e89035c4bb82d54f954780c9d9e56b"
+ },
+ "seeds": [
+  "MISSING: falsifier: at least 10 seeds, the same list for 0, K and P"
+ ],
+ "arm_argv": [
+  "python3",
+  "-I",
+  "{proposer}",
+  "--task",
+  "{task}",
+  "--seed",
+  "{seed}"
+ ],
+ "obs": {
+  "taxonomy": "/harness/space/taxonomy.json",
+  "taxonomy_sha256": "c47380ba6149931961089fd01eeb0662d8c21e7ffbccedab4a207cd637d04138",
+  "tagger_file": "/harness/space/space_c2/tagger_v2.py",
+  "tagger_sha256": "fb8a0f171103f28eafe8c2c3b505130af6bc0ccb1b6d1aa4b02606cf256c27f8",
+  "tagger_cmd": [
+   "/usr/local/bin/python3",
+   "-I",
+   "-B",
+   "/harness/space/space_c2/tagger_v2.py"
+  ],
+  "cycle": 2,
+  "rerun_failures": true
+ }
+}
