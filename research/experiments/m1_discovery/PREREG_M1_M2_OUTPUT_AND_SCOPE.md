@@ -123,8 +123,9 @@ Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns th
   | `budget`, `budget_exhausted`, an executor timeout, a crash or a non-zero exit with no projection | abstention |
   | any status not in this table | abstention, and the knockout is logged as unmapped |
 
-  The table is applied by the draw script, which is frozen by hash before the pipeline hash exists. The key holder
-  makes no case-by-case call.
+  The table is applied by the draw script, which is frozen by hash before any key is drawn. Because the pipeline
+  hash is public, the draw seed also takes a falsifier salt committed by hash before the draw (#132). The key
+  holder makes no case-by-case call.
 - **Strata** [R3]. When drawing, the draw script records each knockout's effect type in the hidden key metadata,
   from the mapping above, over the key cluster. **Abstain** means the knocked-out tree returns an abstention where
   D0 returned an identification. **Relabel** means it returns a different identification. The majority share is
