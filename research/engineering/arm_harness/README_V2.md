@@ -150,3 +150,35 @@ very inode that was hashed. Every call also records `server_pid` and `server_sta
 The self-test covers a swapped file, a restart, a server started on another file, and a missing pid file.
 Smoke against the real server: start and end snapshots match (exe 3627b982…, the model inode is mapped), and the
 run is valid.
+
+Follow-up residuals from the contract falsifier's #150 review are now closed:
+
+- **In-place overwrite.** The end snapshot re-hashes the model file as `model_file_sha256_now`. An overwrite that keeps the same inode makes the run invalid. The re-hash adds about 4 s to a run.
+- **Server flags.** llama-server's argv must stay inside an allowlist (`SERVER_FLAGS`, `SERVER_SWITCHES`): the flags of `local_llm_server.sh`, with `--host` equal to 127.0.0.1 and numeric values. Anything else fails closed. That covers `--lora`, `--control-vector`, a draft model and any other model-altering flag.
+- **Pinned build.** A decisive run needs `server_exe_sha256`, and `/proc/<pid>/exe` must equal it at every snapshot. The build uses `GGML_NATIVE`, so the pin is this container's build of b12798 (3627b982…). The script writes it to `DIR/llama-server.sha256`. It is not a cross-machine reproducible hash.
+- **Environment.** Each snapshot also records the server's `LLAMA_*` and `GGML_*` variables from `/proc/<pid>/environ`. llama-server reads `LLAMA_ARG_*` variables as flags, which the argv check cannot see. So any `LLAMA_ARG_*` outside `SERVER_ENV_ALLOWED` (empty) makes the run invalid, and so does an environment that changes between snapshots.
+
+## M1 interface input list (`interface_inputs.py`)
+
+The protocol falsifier asked for this tool, which G-KO needs. `list` builds the exact set of M1 inputs, and `run` gives one answer per input for any engine build (D0 or a knockout).
+
+The input set has two parts:
+
+- **Lab captures.** Every `sealed:false` row of the lab manifests, as one input per distinct capture. Manifests with "sealed" in their name are never opened.
+- **Replay cases.** Every frozen replay case.
+
+On 2026-11-29 the list held 12,667 inputs, with sha256 10cf81ce…:
+
+| part | count |
+|---|---|
+| distinct lab captures | 5,193 (covering 5,610 open manifest rows) |
+| replay cases (protocol-detector 352b00c) | 7,474 |
+
+The D0 answers have sha256 97df05d6…. All 50 single-case replays matched the full replay. The outputs live in `/mnt/project-files/engineering/interface_inputs/`.
+
+That folder is mounted noexec, so `run` executes a local copy of `--engine`. Today M1's executor feeds only the captures; the replay cases reach it only as files in tests_docs.
+- **Shared libraries.** Each snapshot hashes every file-backed `.so` that the server maps, reading through `/proc/<pid>/map_files` so a library replaced on disk is hashed as it was loaded. One digest over the sorted `[path, sha256]` pairs must equal the pinned `server_libs_sha256`, which decisive runs require.
+  - A library outside the build directory or the system loader directories makes the run invalid, and so does a deleted library.
+  - So does any `LD_PRELOAD` or `LD_AUDIT`. All `LD_*` variables are recorded.
+  - `python3 llm_gateway.py --server-identity PID_FILE MODEL_FILE` prints the values to pin. This container's build maps 15 libraries, with digest d635e81b….
+  - A static build (`-DBUILD_SHARED_LIBS=OFF`) would still load libc, libstdc++, libgomp and libssl dynamically, so the server is pinned by its mapped libraries instead.
