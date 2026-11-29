@@ -1,0 +1,119 @@
+{
+ "_note": "Example only. PI D-060: programmatic arms, no LLM, no network (empty netns). The falsifier freezes commands, seeds and budgets; the PI sets budgets and the task text, identical across arms. Cycle 2: max_queries 0 (no held-out lineage, S7 cannot run).",
+ "arms": [
+  {
+   "name": "K",
+   "bundle_dir": "/harness/bundles/k_bundle_cycle1",
+   "bundle_sha256": "543934a63ab6157b8e658fb93e02b90cc5e0972cad4883756333b8cd44386895"
+  },
+  {
+   "name": "P",
+   "bundle_dir": "/harness/bundles/placebo",
+   "bundle_sha256": "FALSIFIER-SUPPLIES"
+  },
+  {
+   "name": "0",
+   "bundle_dir": null,
+   "bundle_sha256": "none"
+  }
+ ],
+ "task_file": "/harness/task/TASK.md",
+ "task_sha256": "FALSIFIER-SUPPLIES",
+ "d0": {
+  "path": "/harness/inputs/protodetect-d0",
+  "sha256": "FALSIFIER-SUPPLIES"
+ },
+ "s_learn": {
+  "lab": "/harness/lab",
+  "manifests": [
+   {
+    "path": "/harness/lab/manifest_open_partition.jsonl",
+    "sha256": "FALSIFIER-SUPPLIES"
+   }
+  ]
+ },
+ "readonly_inputs": [],
+ "visible_roots": [
+  "/tmp/claude",
+  "/root",
+  "/home",
+  "/mnt"
+ ],
+ "name_roots": [
+  "/"
+ ],
+ "name_skip": [],
+ "must_be_unreadable": [
+  "/harness/lab/sealed"
+ ],
+ "forbid": {
+  "names": [
+   "k1_posthoc",
+   "k1_localisation",
+   "gap_localiser",
+   "ike_session_annotation"
+  ],
+  "sha256": [
+   "9600db779c68acf3666ee9256f5d5efa575b76f58298f899504156741fd13c39",
+   "800ab6b010ee1efa527dfc3e56dcdca8a4ca93ed7a8ef9047b4708d44dd60a3e"
+  ],
+  "markers": [
+   "ikev2.go:",
+   "routing.go:",
+   "k1_localisation",
+   "gap_localiser",
+   "k1_posthoc"
+  ]
+ },
+ "check_cmd": [
+  "/harness/gates/s1_s6",
+  "--d0",
+  "/harness/inputs/protodetect-d0"
+ ],
+ "submit_cmd": [
+  "/harness/gates/s7_submit"
+ ],
+ "release_pad_seconds": 90,
+ "budget": {
+  "max_queries": 0,
+  "wall_seconds": 14400,
+  "cpu_seconds": 14400,
+  "memory_bytes": 8589934592
+ },
+ "arm_uid": 65534,
+ "arm_gid": 65534,
+ "workspace_parent": "/harness/work",
+ "container_image_sha256": "OPERATOR-DECLARES",
+ "require_container_image": true,
+ "proposer": {
+  "path": "/harness/proposer/proposer.py",
+  "sha256": "FROZEN-BEFORE-ANY-TARGET-DATA"
+ },
+ "seeds": [
+  "FALSIFIER-SUPPLIES (same list for K, 0 and P)"
+ ],
+ "arm_argv": [
+  "python3",
+  "-I",
+  "{proposer}",
+  "--task",
+  "{task}",
+  "--seed",
+  "{seed}"
+ ],
+ "obs": {
+  "taxonomy": "/harness/space/taxonomy.json",
+  "taxonomy_sha256": "c47380ba6149931961089fd01eeb0662d8c21e7ffbccedab4a207cd637d04138",
+  "tagger_file": "/harness/space/space_c2/tagger_v2.py",
+  "tagger_sha256": "fb8a0f171103f28eafe8c2c3b505130af6bc0ccb1b6d1aa4b02606cf256c27f8",
+  "tagger_cmd": [
+   "/usr/local/bin/python3",
+   "-I",
+   "-B",
+   "/harness/space/space_c2/tagger_v2.py"
+  ],
+  "cycle": 2,
+  "rerun_failures": true,
+  "_note": "Cycle-2 space (falsifier D-072; tagger v2, TAGGER_V2_FREEZE.md, supersedes v1 a20160e4...): exact bytes are canonical; a near-match exits 3 and is recorded as tag_error. space.json 1e6bee80...731a sits beside the tagger. rerun_failures must stay true (K5 needs deterministic failures). Superseded with a new freeze if P0 moves the first-failure site."
+ }
+}
