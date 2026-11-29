@@ -237,3 +237,15 @@ The self-test uses a fake gate_submit.py. It checks:
 - that unknown output, a crash and a timeout each give REJECT at the pad, logged as faults;
 - that a bad gap id is refused;
 - that check still answers the v1 bit.
+
+## Report stripper and system ids (prereg rev 7, before any decisive A2 run)
+
+**Stripper.** After every run, the harness strips each M1 report under `out/` (any `report.json` whose schema starts with `m1-report/`) into `stripped/`, at the same relative path. The summary records the sha256 of each stripped file in `stripped_reports`.
+
+The stripper is a whitelist. It keeps only each gap's `rank`, its cluster's `input_ids`, and each site's `file`, `start_line` and `end_line`. Everything else is dropped: `declaration`, `capability_model`, its artifacts with any graph hash, run ids, roles, confidences and free text. Blinded scoring reads only `stripped/`.
+
+The self-test checks that an A0 `m1-report/1` and an A2 `m1-report/2` with the same gaps strip to the identical file.
+
+**System ids.** A decisive run needs a distinct `system_id` on every arm of its config, because A2, A2-P and A2-L share one pipeline hash. The harness passes the id to the arm as `ARM_SYSTEM_ID` and records it in the summary. The word gate gets the arm's own id as SYSTEM. The self-test checks that a decisive config with two arms sharing an id is refused.
+
+**Gate launch.** The word gate now starts through an argv prefix, `unshare --net -- setpriv --reuid --regid --clear-groups --no-new-privs --`, not a `preexec_fn`. The broker is threaded, so this follows the contract falsifier's note on #169.

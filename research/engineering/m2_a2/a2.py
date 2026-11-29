@@ -138,7 +138,7 @@ class A2Hooks:
     # stage 4
     def acquire(self, gap, knowledge, ctx):
         gid = gap["gap_id"]
-        note = self.notes.setdefault(gid, {"field_values": [], "graph_sites": [], "architecture": []})
+        note = self.notes.setdefault(gid, {"field_values": [], "graph_sites": [], "architecture": [], "near_functions": []})
         if not self.G:
             return
         near = {}
@@ -156,6 +156,7 @@ class A2Hooks:
             r = o.get("reason")
             if rel and o.get("function") and isinstance(r, str) and len(r) >= 3 and r in bad:
                 fn_near.add((rel, o["function"]))
+        note["near_functions"] = sorted("%s:%s" % x for x in fn_near)
         have = {v for v, _ in knowledge["values"]}
         known_sites = {(s["rel"], it["line"]) for s in knowledge["sites"] for it in s["items"]}
         for p in self.G.by_type.get("Predicate", []):
@@ -196,8 +197,7 @@ class A2Hooks:
         gap_values = [v for v, _ in knowledge["values"]][:8]
         for val in self.G.by_type.get("Validator", []):
             rel, ln = site_split(val.get("site"))
-            span = val.get("stmt_span")
-            if not rel or not span or expect is None or m2.NOT_EDITABLE.search(rel):
+            if not rel or expect is None or m2.NOT_EDITABLE.search(rel):
                 continue
             o = self.G.nodes.get(val.get("outcome"), {})
             if o.get("class") not in (None, "Identified"):
@@ -207,13 +207,15 @@ class A2Hooks:
             if not consts or not os.path.isfile(fp):
                 continue
             lines = m2.read_logged(fp, "r").splitlines()
-            a, b = int(span[0]), int(span[1])
-            block = lines[a - 1:b]
-            strs = [x for line in block for x in _strings(line)]
-            if len(strs) != 1 or any(q in expect for q in "\"'\n\\"):
-                continue
-            for p in consts:
-                lit = (p.get("args") or {}).get("literal")
+            for p, lit in [(p, x) for p in consts for x in _literals(p)]:
+                span = p.get("stmt_span") or val.get("stmt_span")  # the predicate's if-block (lifter), else the validator's
+                if not span:
+                    continue
+                a, b = int(span[0]), int(span[1])
+                block = lines[a - 1:b]
+                strs = [x for line in block for x in _strings(line)]
+                if len(strs) != 1 or any(q in expect for q in "\"'\n\\"):
+                    continue
                 prel, pln = site_split(p.get("site"))
                 if not lit or prel != rel or not (a <= pln <= b) or lit not in lines[pln - 1]:
                     continue
@@ -234,8 +236,10 @@ class A2Hooks:
                                                            "precedence_after": val.get("precedence")}})
                     if len(out) >= max_candidates:
                         return out
+        near_fn = set(note.get("near_functions", []))
         for r in self.G.by_type.get("Relation", []):
-            if r.get("tier") == "correlated" and r.get("state") == "absent":
+            rel, _ = site_split(r.get("site"))
+            if r.get("tier") == "correlated" and r.get("state") == "absent" and "%s:%s" % (rel, r.get("function")) in near_fn:
                 note["architecture"].append({"relation": r["id"], "fields": r.get("fields", []),
                                              "reason": "needs flow state the engine lacks"})
         return out
@@ -295,6 +299,13 @@ class A2Hooks:
             if note.get("field_values"):
                 comps.append({"component_id": "field_values", "kind": "value_set", "source": "traffic",
                               "factor_size": len(note["field_values"])})
+
+
+def _literals(p):
+    """The predicate's literal texts: a2-host-graph/1 (A2 M1, b5ad2cc) gives args.literal as a list; a string is
+    accepted too."""
+    lit = (p.get("args") or {}).get("literal")
+    return [x for x in (lit if isinstance(lit, list) else [lit]) if isinstance(x, str) and x]
 
 
 def _strings(line):

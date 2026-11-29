@@ -28,7 +28,6 @@ jail as ARM_BROKER when the run config names gate commands. Cost comes from the 
   python3 -I -B harness_v2.py --self-test
 """
 import argparse
-import ctypes
 import fcntl
 import fnmatch
 import hashlib
@@ -232,9 +231,53 @@ def interface_manifest(engine, reference_arm, budget, tools, arm_references=None
     return m
 
 
+STRIPPED_SCHEMA = "m1-report/stripped"
+SITE_KEYS = ("file", "start_line", "end_line")
+
+
+def strip_report(rep):
+    """The whitelist stripper applied before blinded scoring, for every arm (prereg rev 7, 8.2; contract falsifier
+    (c)(d)): only rank, the cluster's input_ids and each site's file and line range survive. Everything else, such as
+    declaration, capability_model, artifacts and any graph hash or free text, is dropped, so a report/1 and a
+    report/2 with the same gaps strip to the identical object."""
+    gaps = []
+    for g in (rep.get("gaps") or []):
+        if not isinstance(g, dict):
+            continue
+        ids = (g.get("input_cluster") or {}).get("input_ids") or []
+        sites = [{k: s[k] for k in SITE_KEYS if k in s} for s in (g.get("sites") or []) if isinstance(s, dict)]
+        gaps.append({"rank": g.get("rank"), "input_cluster": {"input_ids": [str(x) for x in ids]}, "sites": sites})
+    gaps.sort(key=lambda g: (g["rank"] if isinstance(g["rank"], int) else 1 << 30))
+    return {"schema": STRIPPED_SCHEMA, "gaps": gaps}
+
+
+def strip_reports(out_dir, dst_dir):
+    """Strip every M1 report (a report.json whose schema starts m1-report/) under out_dir into dst_dir, same relative
+    paths. Returns {relpath: sha256 of the stripped file}."""
+    done = {}
+    for dp, dns, fns in os.walk(out_dir):
+        dns.sort()
+        if "report.json" not in fns:
+            continue
+        p = os.path.join(dp, "report.json")
+        try:
+            with open(p) as f:
+                rep = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not str(rep.get("schema", "")).startswith("m1-report/"):
+            continue
+        rel = os.path.relpath(p, out_dir)
+        q = os.path.join(dst_dir, rel)
+        os.makedirs(os.path.dirname(q), exist_ok=True)
+        with open(q, "w") as f:
+            json.dump(strip_report(rep), f, indent=1, sort_keys=True)
+        done[rel] = sha_file(q)
+    return done
+
+
 GATE_WORDS = ("ACCEPT", "REJECT", "ERROR", "CLOSED", "CAP")
 _GAP_ID = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
-CLONE_NEWNET = 0x40000000
 
 
 def gate_submit_problems(sub, pad, arm_uid):
@@ -254,6 +297,16 @@ def gate_submit_problems(sub, pad, arm_uid):
     if not float(pad) > float(sub["timeout_seconds"]):
         out.append("release_pad_seconds must exceed gate.submit.timeout_seconds, so a timeout answers at the pad")
     return out
+
+
+def gate_wrapper(uid, gid):
+    """An argv prefix, not a preexec_fn (the broker is threaded; contract falsifier's note on #169): a new network
+    namespace with no interfaces, then the gate's uid and gid with no supplementary groups. Without root, a user
+    namespace stands in (development only), and the gate runs unmapped."""
+    if os.geteuid() == 0:
+        return ["unshare", "--net", "--", "setpriv", "--reuid=%d" % uid, "--regid=%d" % gid, "--clear-groups",
+                "--no-new-privs", "--"]
+    return ["unshare", "--user", "--net", "--"]
 
 
 class WordGateBroker(v1.Broker):
@@ -339,22 +392,12 @@ class WordGateBroker(v1.Broker):
             os.chmod(path, 0o400)
             os.chown(d, uid, gid)
         os.chmod(d, 0o500)
-        argv = list(sub["argv"]) + ["--config", sub["config"], str(sub["system"]), gap, path]
-
-        def drop():
-            os.setsid()
-            libc = ctypes.CDLL(None, use_errno=True)
-            if libc.unshare(CLONE_NEWNET) != 0:  # no network for the gate; refuse to run with one
-                os._exit(97)
-            if os.geteuid() == 0:
-                os.setgroups([])
-                os.setgid(gid)
-                os.setuid(uid)
+        argv = gate_wrapper(uid, gid) + list(sub["argv"]) + ["--config", sub["config"], str(sub["system"]), gap, path]
         t = time.time()
         fault = None
         try:
             r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                               timeout=float(sub["timeout_seconds"]), preexec_fn=drop, close_fds=True,
+                               timeout=float(sub["timeout_seconds"]), close_fds=True, start_new_session=True,
                                env={"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"})
             out = r.stdout.decode("ascii", "replace").strip()
             if r.returncode != 0 and out not in GATE_WORDS:
@@ -803,6 +846,10 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
                     raise Refused("decisive run: provider %s is not a local provider with a declared model_file_sha256 "
                                   "a pid_file and pinned server_exe_sha256 and server_libs_sha256 "
                                   "(hosted providers need Lee's pilot card and a fresh gateway audit)" % pname)
+        sids = [a.get("system_id") for a in cfg["arms"]]
+        if decisive and (not arm.get("system_id") or len(set(sids)) != len(sids) or None in sids):
+            raise Refused("a decisive run needs a distinct system_id on every arm of the config (A2, A2-P and A2-L "
+                          "share one pipeline hash)")
         if decisive and not cfg.get("engine_sha256"):
             raise Refused("a decisive run needs engine_sha256 (review B4)")
         engine, engine_sha = load_engine(cfg["engine"], cfg.get("engine_sha256"))
@@ -857,7 +904,8 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
             found.append("must_be_unreadable needs the harness to run as root")
         sub = (cfg.get("gate") or {}).get("submit")
         if sub:
-            found += gate_submit_problems(sub, cfg.get("release_pad_seconds", 0), uid)
+            found += gate_submit_problems(dict(sub, system=arm.get("system_id") or sub.get("system")),
+                                          cfg.get("release_pad_seconds", 0), uid)
             secret = [x for x in (sub.get("config"), sub.get("drop_dir")) if x] + list(sub.get("private", []))
             for x in secret:
                 for r in roots + system_ro + extra_ro:
@@ -901,7 +949,8 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
     broker = None
     if gates and gates.get("submit"):  # prereg rev 7: the word gate (gate_submit.py, gate rev 2)
         os.makedirs(gates["submit"]["drop_dir"], mode=0o711, exist_ok=True)
-        broker = WordGateBroker(broker_path, gates["check_cmd"], gates["submit"], int(budget.get("max_queries", 0)),
+        sub = dict(gates["submit"], system=arm.get("system_id") or gates["submit"]["system"])  # the arm's own id
+        broker = WordGateBroker(broker_path, gates["check_cmd"], sub, int(budget.get("max_queries", 0)),
                                 float(cfg.get("release_pad_seconds", 0)), log, t0, uid,
                                 int(budget["max_checks"]) if budget.get("max_checks") is not None else None)
     elif gates:
@@ -913,6 +962,8 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
     env = {"PATH": cfg.get("arm_path", "/usr/local/bin:/usr/bin:/bin"), "HOME": os.path.join(ws, "home"),
            "LANG": "C.UTF-8", "TMPDIR": "/tmp", "ARM_INTERFACE": mpath, "ARM_OUT": subst["out"],
            "ARM_SCRATCH": subst["scratch"], "ARM_SEED": str(seed), "ARM_INBOX": os.path.join(ws, "inbox")}
+    if arm.get("system_id"):
+        env["ARM_SYSTEM_ID"] = str(arm["system_id"])
     env.update({k: _subst(v, subst) for k, v in cfg.get("env", {}).items()})
     if broker_path:
         env["ARM_BROKER"] = broker_path
@@ -994,6 +1045,7 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
         with open(os.path.join(logdir, "provenance.json"), "w") as f:
             json.dump(prov, f, indent=1, sort_keys=True)
     shutil.copytree(os.path.join(ws, "out"), os.path.join(logdir, "out"), symlinks=True)
+    stripped = strip_reports(os.path.join(logdir, "out"), os.path.join(logdir, "stripped"))
     cap = gateway.meter.exhausted() if gateway else None
     verdict = killed[0] if killed else ("cpu budget" if p.returncode in (-signal.SIGXCPU, -signal.SIGKILL)
                                         and ru.ru_utime + ru.ru_stime >= int(budget["cpu_seconds"]) - 1 else "finished")
@@ -1006,7 +1058,7 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
                **({"gate_faults": broker.faults, "audit": broker.faults > 0} if isinstance(broker, WordGateBroker) else {}),
                "interface_manifest_sha256": manifest_sha, "program_sha256": arm["program_sha256"],
                "received_artifact_sha256": (engine.get("rebuild") or {}).get("received_artifact_sha256"),
-               "program_post_run_sha256": post_prog, "out_sha256": tree_sha(os.path.join(logdir, "out")),
+               "program_post_run_sha256": post_prog, "system_id": arm.get("system_id"), "stripped_reports": stripped, "out_sha256": tree_sha(os.path.join(logdir, "out")),
                "provenance": {"traced": prov is not None, **({"counts": prov["counts"], "researcher_authored":
                                                               prov["researcher_authored"]} if prov else {})},
                "note_cpu": "CPU includes strace overhead when provenance is traced; the same for every arm"}
@@ -1191,6 +1243,42 @@ def _word_gate_self_test(base):
     shutil.rmtree(d, ignore_errors=True)
 
 
+
+def _strip_and_system_id_self_test(base, cfg, hroot):
+    """(c)(d): an A0 report/1 and an A2 report/2 with the same gaps strip to the identical object; a decisive config
+    whose arms lack distinct system ids is refused."""
+    gap = {"gap_id": "g01", "rank": 1, "input_cluster": {"input_ids": ["a", "b"], "size": 2, "projection": "x"},
+           "sites": [{"file": "p.go", "start_line": 3, "end_line": 9, "role": "dispatch", "confidence": 0.4}],
+           "summary": "free text"}
+    r1 = {"schema": "m1-report/1", "run": {"system_id": "A0", "pipeline_sha256": "0" * 64}, "gaps": [dict(gap)]}
+    g2 = dict(gap, declaration={"tag": "undeclared", "outcome_class": "NoDispatch", "declaration_sites": ["p.go:4"]})
+    r2 = {"schema": "m1-report/2", "run": {"system_id": "A2-P", "pipeline_sha256": "1" * 64}, "gaps": [g2],
+          "capability_model": {"summary": "graph", "artifacts": [{"path": "artifacts/host_graph.json",
+                                                                  "sha256": "2" * 64, "kind": "other"}]}}
+    s1, s2 = strip_report(r1), strip_report(r2)
+    assert s1 == s2 and json.dumps(s1, sort_keys=True) == json.dumps(s2, sort_keys=True), (s1, s2)
+    assert s1 == {"schema": STRIPPED_SCHEMA, "gaps": [{"rank": 1, "input_cluster": {"input_ids": ["a", "b"]},
+                                                       "sites": [{"file": "p.go", "start_line": 3, "end_line": 9}]}]}
+    d = tempfile.mkdtemp(prefix="strip-", dir=base)
+    for sub, r in (("a0/m1", r1), ("a2/m1", r2), ("other", {"schema": "m2-space/2"})):
+        os.makedirs(os.path.join(d, "out", sub))
+        with open(os.path.join(d, "out", sub, "report.json"), "w") as f:
+            json.dump(r, f)
+    done = strip_reports(os.path.join(d, "out"), os.path.join(d, "stripped"))
+    assert sorted(done) == ["a0/m1/report.json", "a2/m1/report.json"] and len(set(done.values())) == 1, done
+    c2 = json.loads(json.dumps(cfg))
+    c2.pop("llm", None)
+    c2["decisive"] = True
+    c2["arms"] = [dict(c2["arms"][0], name="fake", system_id="A2"), dict(c2["arms"][0], name="twin", system_id="A2")]
+    cp = os.path.join(base, "dup_ids.json")
+    with open(cp, "w") as f:
+        json.dump(c2, f)
+    if os.geteuid() == 0:
+        rc, logdir = run(cp, "fake", hroot)
+        ev = [json.loads(x) for x in open(os.path.join(logdir, "events.jsonl"))]
+        assert rc == 3 and any("distinct system_id" in e.get("reason", "") for e in ev), ev[-2:]
+
+
 def self_test():
     base = tempfile.mkdtemp(prefix="h2-test-")
     os.chmod(base, 0o755)
@@ -1235,7 +1323,7 @@ def self_test():
     os.environ["SECRET_PROVIDER_KEY"] = "secret-provider-key"
     cfg = {"schema": RUN_SCHEMA, "run_id": "selftest", "engine": epath, "engine_sha256": sha_file(epath),
            "reference_arm": "R-label", "seeds": [7],
-           "arms": [{"name": "fake", "program_dir": prog, "program_sha256": tree_sha(staged_prog), "program_include": inc,
+           "arms": [{"name": "fake", "system_id": "fake-sys", "program_dir": prog, "program_sha256": tree_sha(staged_prog), "program_include": inc,
                      "argv": [sys.executable, "-I", "-B", "{program}/arm.py"]}],
            "budget": {"wall_seconds": 60, "cpu_seconds": 60, "memory_bytes": 2 << 30, "tokens": 100000, "usd": 1.0,
                       "reference_queries": 0},
@@ -1413,8 +1501,9 @@ def self_test():
     assert classify("/proc/self/status", ctx) == "system_generated"
     assert classify("/w/new.txt", ctx) == "researcher_authored" and classify("/w/new.txt", ctx, created=True) == "system_generated"
     _word_gate_self_test(base)
+    _strip_and_system_id_self_test(base, cfg, hroot)
     print("harness v2 self-test: ok (adapter, run as uid %s, LLM relay, provenance, steering, restart, leak check, "
-          "word gate)"
+          "word gate, stripper, system ids)"
           % ("65534" if os.geteuid() == 0 else os.geteuid()))
     if not os.environ.get("H2_KEEP"):
         shutil.rmtree(base, ignore_errors=True)
