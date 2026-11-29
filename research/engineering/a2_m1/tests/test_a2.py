@@ -111,6 +111,10 @@ class T(unittest.TestCase):
         fields = [n for n in g["nodes"] if n["type"] == "Field"]
         self.assertIn((0, 1), {(f["offset"], f["width"]) for f in fields})
         self.assertIn((1, 1), {(f["offset"], f["width"]) for f in fields})
+        self.assertTrue(all(o["function_span"][0] <= o["stmt_span"][0] <= o["stmt_span"][1] <= o["function_span"][1] for o in outs))
+        self.assertTrue(all(n["function_span"] for n in g["nodes"] if n["type"] in ("Validator", "Probe")))
+        rel = [n for n in g["nodes"] if n["type"] == "Relation"]
+        self.assertTrue(any(r["tier"] == "correlated" and r["state"] == "absent" for r in rel))   # the toy keeps no state
         kinds_p = {p["kind"] for p in g["nodes"] if p["type"] == "Predicate"}
         self.assertTrue({"Const", "LenRel"} <= kinds_p)
         self.assertEqual(g["schema"], A.GRAPH_SCHEMA)
