@@ -168,7 +168,7 @@ def libs_digest(libs):
 
 
 def server_libs(pid, exe):
-    """Every file-backed shared object mapped by the server, with its sha256, and the paths outside the allowed
+    """Every executable file-backed mapping and every shared object mapped by the server, with its sha256, and the paths outside the allowed
     directories. Hashing goes through /proc/PID/map_files when readable, so a library replaced on disk after load
     is hashed as mapped."""
     build = os.path.dirname(os.path.realpath(exe)) + "/"
@@ -180,7 +180,10 @@ def server_libs(pid, exe):
                 continue
             path = parts[5].strip()
             base = os.path.basename(path.replace(" (deleted)", ""))
-            if not path.startswith("/") or not (".so" in base) or path in seen:
+            # every file-backed mapping that is executable or named like a shared object (falsifier, #157), except
+            # the server executable itself, which is pinned on its own as server_exe_sha256
+            if (not path.startswith("/") or path in seen or os.path.realpath(path) == os.path.realpath(exe)
+                    or not ("x" in parts[1] or ".so" in base)):
                 continue
             mf = "/proc/%d/map_files/%s" % (pid, parts[0])
             try:

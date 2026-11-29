@@ -177,7 +177,7 @@ On 2026-11-29 the list held 12,667 inputs, with sha256 10cf81ce…:
 The D0 answers have sha256 97df05d6…. All 50 single-case replays matched the full replay. The outputs live in `/mnt/project-files/engineering/interface_inputs/`.
 
 That folder is mounted noexec, so `run` executes a local copy of `--engine`. Today M1's executor feeds only the captures; the replay cases reach it only as files in tests_docs.
-- **Shared libraries.** Each snapshot hashes every file-backed `.so` that the server maps, reading through `/proc/<pid>/map_files` so a library replaced on disk is hashed as it was loaded. One digest over the sorted `[path, sha256]` pairs must equal the pinned `server_libs_sha256`, which decisive runs require.
+- **Shared libraries.** Each snapshot hashes every executable file-backed mapping and every `.so` that the server maps, except the server executable itself, which has its own pin, reading through `/proc/<pid>/map_files` so a library replaced on disk is hashed as it was loaded. One digest over the sorted `[path, sha256]` pairs must equal the pinned `server_libs_sha256`, which decisive runs require.
   - A library outside the build directory or the system loader directories makes the run invalid, and so does a deleted library.
   - So does any `LD_PRELOAD` or `LD_AUDIT`. All `LD_*` variables are recorded.
   - `python3 llm_gateway.py --server-identity PID_FILE MODEL_FILE` prints the values to pin. This container's build maps 15 libraries, with digest d635e81b….
