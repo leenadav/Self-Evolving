@@ -99,7 +99,7 @@ does not exist. It is requested from the generator's owner and belongs to the sc
 co-primary (seeds 18 to 20).
 
 ## A1.6 Custody record (CF conditions, 29 Nov 22:47 UTC)
-- **(a) Manifest.** `MANIFEST_E2E_PRE_SCORE.sha256` (sha256 `ba3ac636…0b0b`) lists 925 files: every planner-arm report
+- **(a) Manifest.** `MANIFEST_E2E_PRE_SCORE.txt` (sha256sum format, file sha256 `ba3ac636…0b0b`; not named .sha256 because its paths point into the runner scratch, not the repository) lists 925 files: every planner-arm report
   and oracle call log for seeds 15 to 17 (A-learned, A-nomass, A-notraffic, A-pool-site, A-rand-site, 90 tasks each),
   and the 25 P.json files finished by 22:47:16 UTC.
   - **The manifest was taken after the P runs started.** P began at about 21:20, was paused at about 21:45 and was
