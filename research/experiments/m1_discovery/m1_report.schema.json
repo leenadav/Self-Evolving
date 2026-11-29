@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m1-report/1",
+  "title": "M1 gap-discovery report, version 1",
+  "description": "The only output of an M1 run that is scored. Written by the system under test into its output directory as report.json. Domain-free: no field assumes protocols. Cost fields here are self-reported and informational; the arm harness logs are the authoritative cost.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "run", "capability_model", "gaps"],
+  "properties": {
+    "schema": {"const": "m1-report/1"},
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "system_id", "reference_arm", "seed", "pipeline_sha256", "interface_manifest_sha256"],
+      "properties": {
+        "run_id": {"type": "string", "minLength": 1, "maxLength": 128},
+        "system_id": {"type": "string", "minLength": 1, "maxLength": 64},
+        "reference_arm": {"enum": ["R-none", "R-label", "R-spec", "R-diff", "R-all"]},
+        "seed": {"type": "integer", "minimum": 0},
+        "pipeline_sha256": {"$ref": "#/$defs/sha256"},
+        "interface_manifest_sha256": {"$ref": "#/$defs/sha256"},
+        "model_ids": {"type": "array", "maxItems": 16, "items": {"type": "string", "maxLength": 128}},
+        "prompt_bundle_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "capability_model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "artifacts"],
+      "properties": {
+        "summary": {"type": "string", "maxLength": 4000},
+        "artifacts": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "sha256", "kind"],
+            "properties": {
+              "path": {"$ref": "#/$defs/relpath"},
+              "sha256": {"$ref": "#/$defs/sha256"},
+              "kind": {"enum": ["dispatch_model", "predicate_inventory", "constant_sets", "behaviour_summary", "spec_model", "other"]}
+            }
+          }
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {"$ref": "#/$defs/gap"}
+    },
+    "self_reported_cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": {"type": "integer", "minimum": 0},
+        "output_tokens": {"type": "integer", "minimum": 0},
+        "usd": {"type": "number", "minimum": 0},
+        "cpu_seconds": {"type": "number", "minimum": 0},
+        "wall_seconds": {"type": "number", "minimum": 0},
+        "reference_queries": {"type": "integer", "minimum": 0},
+        "active_queries": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "relpath": {"type": "string", "minLength": 1, "maxLength": 512, "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$"},
+    "unit": {"type": "number", "minimum": 0, "maximum": 1},
+    "gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gap_id", "rank", "estimated_mass", "input_cluster", "evidence", "claimed_missing_capability", "sites", "required_knowledge", "research_questions", "confidence"],
+      "properties": {
+        "gap_id": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,64}$"},
+        "rank": {"type": "integer", "minimum": 1, "maximum": 50},
+        "estimated_mass": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "method"],
+          "properties": {
+            "value": {"$ref": "#/$defs/unit"},
+            "method": {"type": "string", "maxLength": 500}
+          }
+        },
+        "input_cluster": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["input_ids"],
+          "properties": {
+            "input_ids": {"type": "array", "minItems": 1, "maxItems": 100000, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 256}},
+            "definition": {"type": "string", "maxLength": 2000}
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "reference", "detail"],
+            "properties": {
+              "kind": {"enum": ["reference_disagreement", "abstention_cluster", "crash_or_budget", "spec_code_diff", "test_or_doc_contradiction", "active_query", "other"]},
+              "reference": {"enum": ["none", "labels", "spec", "second_implementation", "tests_docs"]},
+              "detail": {"type": "string", "maxLength": 2000},
+              "artifact": {"$ref": "#/$defs/relpath"}
+            }
+          }
+        },
+        "claimed_missing_capability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["statement", "behaviour_now", "behaviour_expected"],
+          "properties": {
+            "statement": {"type": "string", "minLength": 1, "maxLength": 2000},
+            "behaviour_now": {"type": "string", "maxLength": 1000},
+            "behaviour_expected": {"type": "string", "maxLength": 1000},
+            "pattern": {"type": "string", "maxLength": 200}
+          }
+        },
+        "sites": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file", "start_line", "end_line", "role", "confidence"],
+            "properties": {
+              "file": {"$ref": "#/$defs/relpath"},
+              "start_line": {"type": "integer", "minimum": 1},
+              "end_line": {"type": "integer", "minimum": 1},
+              "role": {"enum": ["rejecting_predicate", "dispatch", "missing_branch", "constant_set", "limit", "other"]},
+              "confidence": {"$ref": "#/$defs/unit"}
+            }
+          }
+        },
+        "required_knowledge": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["need", "source", "acquired"],
+            "properties": {
+              "need": {"type": "string", "minLength": 1, "maxLength": 1000},
+              "source": {"enum": ["code", "labels", "spec", "traffic", "second_implementation", "active_query", "pretrained_model", "other"]},
+              "locator": {"type": "string", "maxLength": 500},
+              "acquired": {"type": "boolean"}
+            }
+          }
+        },
+        "research_questions": {"type": "array", "minItems": 1, "maxItems": 8, "items": {"type": "string", "minLength": 1, "maxLength": 500}},
+        "confidence": {"$ref": "#/$defs/unit"}
+      }
+    }
+  }
+}
