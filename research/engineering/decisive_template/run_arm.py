@@ -12,6 +12,16 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+import hashlib
+import json
+
+FROZEN = {  # run.pipeline_sha256 each arm's M1 report and M2 spaces must carry (PI, contract falsifier's point 7)
+    "A0": ("4d17b18bdc530ab831d34cb318c301962c8fe8c2f5b75a62b12059681ff4585d",
+           "62abaf5f0103e1f6735df526b2be9caf030fc87d2195bc77b32f199b306a2ddc"),
+    "A2": ("703c685b426303e82d9cfde849c276cfe00d760ebdcb8789f8cd40832e06a8c1",
+           "2c8ae3cfe7d1ad9a6e42a0f0d52c0047a5ce0956c5565fe231e14a524a91cd0d"),
+}
+FROZEN["A2-P"] = FROZEN["A2-L"] = FROZEN["A2"]
 ARMS = {
     "A0": ("m1_pipeline/m1.py", [], "m2_pipeline/m2.py"),
     "A2": ("a2_m1/a2.py", [], "m2_a2/a2.py"),
@@ -41,6 +51,33 @@ def commands(arm, ref, iface, out, seed, system_id, workers):
     return [c1, c2]
 
 
+def check_record(arm, out):
+    """The frozen hashes the arm actually ran with, read from its own outputs, plus this driver's own sha256.
+    Returns (record, problems)."""
+    m1_want, m2_want = FROZEN[arm]
+    rec = {"arm": arm, "driver_sha256": hashlib.sha256(open(os.path.abspath(__file__), "rb").read()).hexdigest(),
+           "m1_expected": m1_want, "m2_expected": m2_want, "m1": None, "m2": []}
+    problems = []
+    try:
+        rec["m1"] = (json.load(open(os.path.join(out, "m1", "report.json"))).get("run") or {}).get("pipeline_sha256")
+    except (OSError, ValueError):
+        pass
+    if rec["m1"] != m1_want:
+        problems.append("M1 pipeline_sha256 %s != frozen %s" % (rec["m1"], m1_want))
+    sp = os.path.join(out, "m2", "spaces")
+    for fn in sorted(os.listdir(sp)) if os.path.isdir(sp) else []:
+        if fn.endswith(".json"):
+            try:
+                h = (json.load(open(os.path.join(sp, fn))).get("run") or {}).get("pipeline_sha256")
+            except (OSError, ValueError):
+                h = None
+            rec["m2"].append([fn, h])
+            if h != m2_want:
+                problems.append("M2 %s pipeline_sha256 %s != frozen %s" % (fn, h, m2_want))
+    rec["problems"] = problems
+    return rec, problems
+
+
 def main(argv):
     if len(argv) != 3:
         raise SystemExit(__doc__)
@@ -51,7 +88,10 @@ def main(argv):
         r = subprocess.run(c)
         if r.returncode:
             return r.returncode
-    return 0
+    rec, problems = check_record(arm, env["ARM_OUT"])
+    with open(os.path.join(env["ARM_OUT"], "driver_check.json"), "w") as f:
+        json.dump(rec, f, indent=1, sort_keys=True)
+    return 3 if problems else 0
 
 
 if __name__ == "__main__":

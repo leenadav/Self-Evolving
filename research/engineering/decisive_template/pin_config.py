@@ -4,14 +4,17 @@
   python3 -I -B pin_config.py --template decisive_config.template.json --repo REPO_ROOT --hashes   (print tree hashes only)
 
 draw.json maps each placeholder (DRAW_*, PIN_* other than PIN_TREE_SHA) to its value; a list value replaces a
-one-element list holding the placeholder. program_dir becomes absolute under REPO_ROOT and program_sha256 is the
+one-element list holding the placeholder. Its "_checks" object holds fill-time check values that are not copied into
+the config (gate_t_build_sha256, e0_file; see fill_checks). program_dir becomes absolute under REPO_ROOT and program_sha256 is the
 harness tree hash of the include-filtered copy (harness_v2.copy_program, then arm_harness.tree_sha), the same
 computation the harness checks. The output is refused while any placeholder remains, while an arm is marked NOT BUILT,
 or when system ids repeat. --omit ARM=REASON drops an arm and records it with its reason in the output's _omitted list
 (--omit A1 alone records the PI's ruling: A1 deferred, H-A2-2 not read until A1 is frozen)."""
 import argparse
+import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 
@@ -56,6 +59,39 @@ def fill(x, values):
 A1_DEFERRED = "A1 deferred: M2-only arm, H-A2-2 not read until A1 is frozen"  # PI ruling, 2026-11-29
 
 
+def fill_checks(cfg, checks):
+    """Fill-time consistency (contract falsifier, #195 scan): in a decisive config forbid.sha256 and forbid.markers are
+    non-empty, and the gate's T build hash, the engine's rebuild.received_artifact_sha256 and the E0 file name
+    e0/<name>.json all name the same artifact. checks: {"gate_t_build_sha256", "e0_file"} from the values file's
+    "_checks"; the engine file is read from the filled config and must match engine_sha256."""
+    problems = []
+    if not cfg.get("decisive", True):
+        return problems
+    for k in ("sha256", "markers"):
+        if not [x for x in cfg.get("forbid", {}).get(k, []) if str(x).strip()]:
+            problems.append("decisive config: forbid.%s is empty" % k)
+    t = str(checks.get("gate_t_build_sha256") or "")
+    e0 = str(checks.get("e0_file") or "")
+    if not t or not e0:
+        problems.append("decisive config: _checks needs gate_t_build_sha256 and e0_file")
+        return problems
+    eng_path = cfg.get("engine")
+    try:
+        raw = open(eng_path, "rb").read()
+    except (OSError, TypeError):
+        return problems + ["engine file %r cannot be read" % eng_path]
+    if hashlib.sha256(raw).hexdigest() != cfg.get("engine_sha256"):
+        problems.append("engine file sha256 != engine_sha256")
+    recv = str((json.loads(raw).get("rebuild") or {}).get("received_artifact_sha256") or "")
+    m = re.match(r"^(?:.*/)?e0/([0-9a-f]{64})\.json$", e0)
+    name = m.group(1) if m else None
+    if name is None:
+        problems.append("e0_file must be e0/<sha256>.json, got %r" % e0)
+    if not (t == recv == name):
+        problems.append("gate T build %s, engine received_artifact_sha256 %s and E0 name %s differ" % (t, recv or None, name))
+    return problems
+
+
 def pin(template, repo, values, omit=()):
     """omit: {arm name: reason}; every omission must carry its reason, which the config records."""
     cfg = json.loads(json.dumps(template))
@@ -70,12 +106,15 @@ def pin(template, repo, values, omit=()):
             continue
         a["program_dir"] = os.path.join(os.path.abspath(repo), a["program_dir"])
         a["program_sha256"] = tree_hash(a["program_dir"], a["program_include"])
-    cfg = fill(cfg, values)
+    checks = values.get("_checks", {})
+    cfg = fill(cfg, {k: v for k, v in values.items() if k != "_checks"})
     cfg.pop("_status", None)
     problems += ["placeholder left: " + p for p in sorted(set(placeholders(cfg)))]
     sids = [a.get("system_id") for a in cfg["arms"]]
     if len(set(sids)) != len(sids) or None in sids:
         problems.append("system ids must be distinct: %s" % sids)
+    if not [p for p in problems if p.startswith("placeholder left")]:
+        problems += fill_checks(cfg, checks)
     return cfg, problems
 
 
