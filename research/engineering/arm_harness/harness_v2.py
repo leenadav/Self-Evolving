@@ -110,6 +110,8 @@ class SteeringLog:
     def verify(path):
         """(ok, entries, problems): the chain is intact, starts with start, and lists any invalidating entry."""
         prev, entries, problems = "0" * 64, [], []
+        if not os.path.exists(path):
+            return False, [], ["steering log missing"]
         with open(path) as f:
             for i, line in enumerate(f, 1):
                 if not line.strip():
@@ -121,10 +123,40 @@ class SteeringLog:
                 entries.append(e)
         if not entries or entries[0]["kind"] != "start":
             problems.append("first entry is not start")
+        if not entries or entries[-1]["kind"] != "end":
+            problems.append("last entry is not end (log truncated or run unfinished)")
         for e in entries:
             if e["kind"] in INVALIDATING:
                 problems.append("intervention: %s at seq %d" % (e["kind"], e["seq"]))
         return not problems, entries, problems
+
+
+class Ledger:
+    """One append-only line per run start and end in the harness root (review N1, N2): it lists every started run,
+    so a deleted log directory still shows as a restart, and it carries each run's steering head (seq, entry hash)
+    for the falsifier to mirror."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def append(self, kind, **data):
+        with open(self.path, "a") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            f.write(json.dumps(dict(data, kind=kind, at=round(time.time(), 3)), sort_keys=True) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+
+    def started(self, run_id):
+        if not os.path.exists(self.path):
+            return []
+        out = []
+        with open(self.path) as f:
+            for line in f:
+                if line.strip():
+                    r = json.loads(line)
+                    if r.get("kind") == "start" and r.get("run_id") == run_id:
+                        out.append(r["logdir"])
+        return out
 
 
 # ---------------------------------------------------------------- interface/1 adapter
@@ -144,6 +176,9 @@ def load_engine(path, want_sha=None):
     for k in e.get("references", {}):
         if k not in REFERENCE_KINDS:
             raise Refused("unknown reference kind %s" % k)
+    argv = e["executor"].get("argv") if isinstance(e["executor"], dict) else None
+    if not isinstance(argv, list) or sum(1 for x in argv if x == "{input}") != 1:
+        raise Refused("executor argv must contain exactly one element equal to {input} (prereg rev 2)")
     return e, sha_bytes(raw)
 
 
@@ -155,15 +190,17 @@ def interface_manifest(engine, reference_arm, budget, tools, arm_references=None
                        broker=None):
     """The interface/1 object (#136 §3) for one arm. Lists only the allowed references."""
     allowed = (arm_references or DEFAULT_ARM_REFERENCES)[reference_arm]
-    refs = {k: {"path": v["path"]} for k, v in sorted(engine.get("references", {}).items()) if k in allowed}
+    # each reference is given as its path string (what the frozen M1 pipeline of #137 reads)
+    refs = {k: v["path"] for k, v in sorted(engine.get("references", {}).items()) if k in allowed}
     m = {"schema": INTERFACE_SCHEMA, "reference_arm": reference_arm,
          "target_source": engine["target_source"],
-         "executor": {"argv": list(engine["executor"]["argv"])},
+         "executor": list(engine["executor"]["argv"]),
          "projection": engine["projection"],
          "inputs": engine["inputs"],
          "references": refs,
          "active_query": engine.get("active_query") if engine.get("active_query") and "active_query" in allowed else None,
-         "budget": {k: budget.get(k) for k in ("tokens", "usd", "wall_seconds", "cpu_seconds", "reference_queries")},
+         "budget": {k: budget.get(k) for k in ("tokens", "usd", "wall_seconds", "cpu_seconds", "reference_queries",
+                                               "active_queries", "executor_timeout_seconds")},
          "tools": list(tools)}
     if target_copy:
         m["target_copy"] = target_copy
@@ -279,8 +316,8 @@ def jail2(spec_path, argv):
             ls.close()  # the arm does not inherit the relay's listening socket
         enter = [sys.executable, "-I", "-B", os.path.abspath(__file__), "--enter", new, spec["cwd"], "--"] + argv
         if spec.get("trace"):
-            os.execvp("strace", ["strace", "-f", "-y", "-qq", "-s", "4096", "-o", spec["trace"],
-                                 "-e", "trace=open,openat,openat2,creat,execve,execveat,chroot", "--"] + enter)
+            os.execvp("strace", ["strace", "-f", "-y", "-q", "-s", "4096", "-o", spec["trace"],
+                                 "-e", "trace=" + TRACED, "--"] + enter)
         os.execvp(enter[0], enter)
     rc = None
     while True:
@@ -309,6 +346,15 @@ _CALL = re.compile(r"^(\w+)\((.*)\)\s+=\s+(-?\d+|\?)(.*)$")
 _STR = re.compile(r'"((?:[^"\\]|\\.)*)"')
 _DIRFD = re.compile(r"^(AT_FDCWD|\d+)<([^>]*)>")
 _RETPATH = re.compile(r"^<([^>]*)>")
+_EXIT = re.compile(r"^\+\+\+ (exited with -?\d+|killed by \S+.*) \+\+\+$")
+TRACED = ("open,openat,openat2,creat,execve,execveat,chroot,rename,renameat,renameat2,link,linkat,symlink,symlinkat,"
+          "mkdir,mkdirat,io_uring_setup,io_uring_enter,io_uring_register,fsopen,fspick,open_tree,open_by_handle_at,"
+          "name_to_handle_at,move_mount,mount")
+# file access that bypasses the traced path calls (review N3): any use after the chroot invalidates the run
+FORBIDDEN_CALLS = ("io_uring_setup", "io_uring_enter", "io_uring_register", "fsopen", "fspick", "open_tree",
+                   "open_by_handle_at", "name_to_handle_at", "move_mount", "mount")
+WRITE_CALLS = ("rename", "renameat", "renameat2", "link", "linkat", "symlink", "symlinkat", "mkdir", "mkdirat")
+_PROC_ESCAPE = re.compile(r"^/proc/(\d+|self|thread-self)/(root|cwd|map_files)(/|$)")
 
 
 def _unescape(s):
@@ -318,65 +364,117 @@ def _unescape(s):
         return s
 
 
+class Trace:
+    """Parsed strace output. events: (seq, pid, kind, jail_path, ok, write, error, outside) after the jail's chroot,
+    in trace order. kind is file, dir, exec or created (the target of a rename, link, symlink or mkdir). outside is
+    True when strace resolved the opened fd to a host path outside the jail root. Also: the root pid, whether it
+    exited (complete trace), and forbidden calls seen after the chroot."""
+
+    def __init__(self, path, jroot):
+        self.events, self.forbidden, self.root_pid, self.root_exit = [], [], None, None
+        pend, entered = {}, False
+        jroot = jroot.rstrip("/")
+
+        def strip(p):
+            if p == jroot:
+                return "/", False
+            if p.startswith(jroot + "/"):
+                return p[len(jroot):], False
+            return p, True
+
+        n = 0
+        with open(path, errors="replace") as f:
+            for raw in f:
+                m = _LINE.match(raw.rstrip("\n"))
+                if not m:
+                    continue
+                pid, rest = int(m.group(1)), m.group(2)
+                if self.root_pid is None:
+                    self.root_pid = pid
+                x = _EXIT.match(rest)
+                if x:
+                    if pid == self.root_pid:
+                        self.root_exit = x.group(1)
+                    continue
+                if rest.endswith("<unfinished ...>"):
+                    pend[pid] = rest[: -len("<unfinished ...>")].rstrip()
+                    continue
+                if rest.startswith("<..."):
+                    head = pend.pop(pid, "")
+                    rest = head + rest.split("resumed>", 1)[1] if "resumed>" in rest else head
+                c = _CALL.match(rest)
+                if not c:
+                    continue
+                name, args, ret, tail = c.group(1), c.group(2), c.group(3), c.group(4).strip()
+                if name == "chroot":
+                    if ret == "0":
+                        entered = True
+                    continue
+                if not entered:
+                    continue
+                if name in FORBIDDEN_CALLS:
+                    self.forbidden.append("%s by pid %d" % (name, pid))
+                    continue
+                strs = [_unescape(q) for q in _STR.findall(args)]
+                if not strs:
+                    continue
+                ok = ret != "?" and not ret.startswith("-")
+                err = tail.split()[0] if not ok and tail else None
+                d = _DIRFD.match(args)
+                base, base_out = strip(_unescape(d.group(2))) if d else ("/", False)
+
+                def jail_path(arg):
+                    return arg if arg.startswith("/") else os.path.normpath(os.path.join(base, arg))
+
+                n += 1
+                if name in WRITE_CALLS:  # the created name is the last path argument
+                    self.events.append((n, pid, "created", os.path.normpath(jail_path(strs[-1])), ok, True, err, base_out))
+                    continue
+                jp, outside = None, base_out and not strs[0].startswith("/")
+                if ok:
+                    r = _RETPATH.match(tail)
+                    if r:
+                        jp, outside = strip(_unescape(r.group(1)))
+                if jp is None:
+                    jp = jail_path(strs[0])
+                write = name == "creat" or bool(re.search(r"O_(WRONLY|RDWR|CREAT|TRUNC)", args))
+                kind = "exec" if name.startswith("execve") else ("dir" if "O_DIRECTORY" in args else "file")
+                self.events.append((n, pid, kind, os.path.normpath(jp), ok, write, err, outside))
+
+    @property
+    def complete(self):
+        return self.root_exit is not None
+
+
 def parse_trace(path, jroot):
-    """Events [(pid, syscall, jail_path, ok, write, error)] after the jail's chroot. strace prints fd paths in its own
-    (host) view, so the jail root prefix is stripped; argument paths are already in the jail view."""
-    pend, events, entered = {}, [], False
-    jroot = jroot.rstrip("/")
-
-    def strip(p):
-        if p == jroot:
-            return "/"
-        return p[len(jroot):] if p.startswith(jroot + "/") else p
-
-    with open(path, errors="replace") as f:
-        for raw in f:
-            m = _LINE.match(raw.rstrip("\n"))
-            if not m:
-                continue
-            pid, rest = m.group(1), m.group(2)
-            if rest.endswith("<unfinished ...>"):
-                pend[pid] = rest[: -len("<unfinished ...>")].rstrip()
-                continue
-            if rest.startswith("<..."):
-                head = pend.pop(pid, "")
-                rest = head + rest.split("resumed>", 1)[1] if "resumed>" in rest else head
-            c = _CALL.match(rest)
-            if not c:
-                continue
-            name, args, ret, tail = c.group(1), c.group(2), c.group(3), c.group(4).strip()
-            if name == "chroot":
-                if ret == "0":
-                    entered = True
-                continue
-            if not entered:
-                continue
-            s = _STR.search(args)
-            if not s:
-                continue
-            arg = _unescape(s.group(1))
-            ok = ret not in ("?",) and not ret.startswith("-")
-            err = tail.split()[0] if not ok and tail else None
-            jp = None
-            if ok:
-                r = _RETPATH.match(tail)
-                if r:
-                    jp = strip(_unescape(r.group(1)))
-            if jp is None:
-                if arg.startswith("/"):
-                    jp = arg
-                else:
-                    d = _DIRFD.match(args)
-                    base = strip(_unescape(d.group(2))) if d else "/"
-                    jp = os.path.normpath(os.path.join(base, arg))
-            write = name == "creat" or bool(re.search(r"O_(WRONLY|RDWR|CREAT|TRUNC)", args))
-            kind = "exec" if name.startswith("execve") else ("dir" if "O_DIRECTORY" in args else "file")
-            events.append((int(pid), kind, os.path.normpath(jp), ok, write, err))
-    return events
+    """(pid, kind, jail_path, ok, write, error) tuples, for tests and callers that need only the events."""
+    return [(e[1], e[2], e[3], e[4], e[5], e[6]) for e in Trace(path, jroot).events]
 
 
-def classify(p, ctx):
-    """One of interface, arm_program, system_generated, platform, researcher_authored."""
+def snapshot(roots):
+    """{path: sha256} of every regular file under the roots (symlinks by target), taken at start and compared later."""
+    out = {}
+    for r in roots:
+        if os.path.isfile(r):
+            out[r] = sha_file(r)
+            continue
+        for dp, dns, fns in os.walk(r):
+            dns.sort()
+            for fn in sorted(fns):
+                q = os.path.join(dp, fn)
+                try:
+                    out[q] = "link:" + os.readlink(q) if os.path.islink(q) else sha_file(q)
+                except OSError:
+                    out[q] = None
+    return out
+
+
+def classify(p, ctx, created=False):
+    """One of interface, arm_program, system_generated, platform, researcher_authored. A workspace path is
+    system_generated only when it was staged by the harness as such or created inside the jail before this read
+    (review B3); escapes through /proc/<pid>/root or cwd are researcher_authored (B5)."""
+    if _PROC_ESCAPE.match(p):
+        return "researcher_authored"
     for r in ctx["interface"]:
         if _under(p, r):
             return "interface"
@@ -384,7 +482,9 @@ def classify(p, ctx):
         if _under(p, r):
             return "arm_program"
     if any(_under(p, r) for r in ctx["workspace_rw"]):
-        return ctx["staged"].get(p, "system_generated")
+        if p in ctx["staged"]:
+            return ctx["staged"][p]
+        return "system_generated" if created else "researcher_authored"
     for r in ctx.get("extra", []):  # mounted by the operator but declared in no class
         if _under(p, r):
             return "researcher_authored"
@@ -401,19 +501,36 @@ def classify(p, ctx):
 
 
 def build_provenance(trace, jroot, ctx):
-    ent = {}
-    for pid, kind, p, ok, write, err in parse_trace(trace, jroot):
-        e = ent.setdefault(p, {"path": p, "ops": set(), "ok": False, "errors": set()})
-        e["ops"].add(("write" if write else ("exec" if kind == "exec" else ("list" if kind == "dir" else "read"))))
+    """ctx: interface / program / workspace_rw / platform / extra roots, staged {path: class}, and start snapshots
+    {path: sha256} of the staged workspace files and the interface roots (review B3, B4)."""
+    t = Trace(trace, jroot)
+    ent, created, problems = {}, set(), []
+    for seq, pid, kind, p, ok, write, err, outside in t.events:
+        if kind == "created" or (ok and write):
+            if ok:
+                created.add(p)
+            if kind == "created":
+                continue
+        e = ent.setdefault(p, {"path": p, "ops": set(), "ok": False, "errors": set(), "created_before_read": None,
+                               "outside": False})
+        e["ops"].add("write" if write else ("exec" if kind == "exec" else ("list" if kind == "dir" else "read")))
         if ok:
             e["ok"] = True
+            if e["created_before_read"] is None and not write:
+                e["created_before_read"] = p in created
+            if outside:
+                e["outside"] = True
         elif err:
             e["errors"].add(err)
     out, counts, bad, attempts = [], {}, [], []
+    start = ctx.get("start_hashes", {})
     for p in sorted(ent):
         e = ent[p]
-        cls = classify(p, ctx)
+        was_created = bool(e["created_before_read"]) or (e["created_before_read"] is None and p in created)
+        cls = "researcher_authored" if e["outside"] else classify(p, ctx, was_created)
         rec = {"path": p, "class": cls, "ops": sorted(e["ops"]), "opened": e["ok"]}
+        if e["outside"]:
+            rec["note"] = "resolved outside the jail root"
         if e["errors"]:
             rec["errors"] = sorted(e["errors"])
         if e["ok"] and os.path.isfile(p) and not _under(p, "/proc") and not _under(p, "/dev"):
@@ -421,6 +538,9 @@ def build_provenance(trace, jroot, ctx):
                 rec["sha256"] = sha_file(p)  # the jail binds every root at its host path
             except OSError:
                 rec["sha256"] = None
+            if p in start and p not in created and rec.get("sha256") != start[p]:
+                rec["class"] = cls = "researcher_authored"  # changed during the run, not by the arm (B3, B4)
+                rec["note"] = "content differs from the start snapshot and the arm did not write it"
         if e["ok"]:
             counts[cls] = counts.get(cls, 0) + 1
             if cls == "researcher_authored":
@@ -428,8 +548,13 @@ def build_provenance(trace, jroot, ctx):
         else:
             attempts.append(p)
         out.append(rec)
+    if not t.complete:
+        problems.append("trace incomplete: no exit line for the root process")
+    problems += ["forbidden call: " + x for x in t.forbidden]
     return {"schema": "provenance/1", "entries": out, "counts": dict(sorted(counts.items())),
-            "researcher_authored": bad, "failed_attempts": len(attempts), "valid": not bad}
+            "researcher_authored": bad, "failed_attempts": len(attempts), "trace_complete": t.complete,
+            "root_exit": t.root_exit, "forbidden_calls": t.forbidden, "problems": problems,
+            "valid": not bad and not problems}
 
 
 # ---------------------------------------------------------------- run
@@ -457,14 +582,25 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
     logdir = tempfile.mkdtemp(prefix=run_id + "-", dir=runs)
     log = v1.Log(logdir)
     steer = SteeringLog(os.path.join(logdir, "steering.jsonl"))
-    engine, engine_sha = load_engine(cfg["engine"], cfg.get("engine_sha256"))
-    earlier = sorted(x for x in os.listdir(runs) if x.startswith(run_id + "-") and os.path.join(runs, x) != logdir)
+    decisive = bool(cfg.get("decisive", True))
+    ledger = Ledger(os.path.join(harness_root, "ledger.jsonl"))
+    earlier = sorted(set(x for x in os.listdir(runs) if x.startswith(run_id + "-") and os.path.join(runs, x) != logdir)
+                     | set(ledger.started(run_id)))
+    ledger.append("start", run_id=run_id, logdir=os.path.basename(logdir), config_sha256=sha_bytes(cfg_raw))
     ws = tempfile.mkdtemp(prefix="arm2-%s-" % arm_name, dir=cfg.get("workspace_parent"))
     for d in ("out", "scratch", "home", "inbox", "interface"):
         os.makedirs(os.path.join(ws, d))
     with open(os.path.join(logdir, "run.json"), "w") as f:
         json.dump({"run_id": run_id, "workspace": ws, "config": os.path.abspath(cfg_path)}, f, sort_keys=True)
     try:
+        if decisive and os.geteuid() != 0:
+            raise Refused("a decisive run needs the harness to run as root (review B5); set decisive false for "
+                          "development, and such a run is never valid")
+        if decisive and not cfg.get("provenance", True):
+            raise Refused("a decisive run needs provenance on (review B1)")
+        if decisive and not cfg.get("engine_sha256"):
+            raise Refused("a decisive run needs engine_sha256 (review B4)")
+        engine, engine_sha = load_engine(cfg["engine"], cfg.get("engine_sha256"))
         prog = os.path.join(ws, "program")
         shutil.copytree(arm["program_dir"], prog, symlinks=True)
         if tree_sha(prog) != arm["program_sha256"]:
@@ -495,6 +631,9 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
                      harness_v1_sha256=sha_file(os.path.join(HERE, "arm_harness.py")))
         for x in earlier:
             steer.append("restart", earlier_logdir=x)
+        iface_roots = outermost(ro + [mpath] + ([target_copy] if target_copy else []))
+        iface_start = {r: tree_sha(r) if os.path.isdir(r) else sha_file(r) for r in iface_roots}
+        steer.append("interface_roots", sha256=iface_start)
         found = check_leaks(ro, hidden)
         roots = [ws] + ro
         found += v1.preflight(roots, cfg.get("forbid", {}))
@@ -513,7 +652,11 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
             raise Refused("preflight: %d finding(s); first: %s" % (len(found), found[0]))
     except Refused as e:
         log.event("refused", reason=str(e))
-        steer.append("end", verdict="refused", reason=str(e))
+        if not os.path.exists(steer.path):
+            steer.append("start", run_id=run_id, config_sha256=sha_bytes(cfg_raw))
+        e2 = steer.append("end", verdict="refused", reason=str(e))
+        ledger.append("end", run_id=run_id, logdir=os.path.basename(logdir), verdict="refused",
+                      steering_head=[e2["seq"], sha_bytes(canonical(e2))])
         print("REFUSED", arm_name, e)
         shutil.rmtree(ws, ignore_errors=True)
         return 3, logdir
@@ -524,6 +667,8 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
             q = os.path.join(dp, n)
             staged[q] = ("interface" if q == mpath or (target_copy and _under(q, target_copy))
                          else ("arm_program" if _under(q, prog) else "system_generated"))
+    start_hashes = snapshot([q for q in staged if os.path.isfile(q)])
+    start_hashes.update(snapshot([r for r in ro if os.path.exists(r)]))
     if uid is not None:
         for dp, dns, fns in os.walk(ws):
             for x in [dp] + [os.path.join(dp, n) for n in fns]:
@@ -598,13 +743,25 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
             steer.append("config_change", what="engine descriptor")
     except (OSError, ValueError, Refused):
         steer.append("config_change", what="engine descriptor unreadable at end")
+    for r, h in sorted(iface_start.items()):  # an interface root that changed during the run (review B4)
+        if r == mpath or (target_copy and r == target_copy):
+            continue  # the manifest is checked below; the target copy is the arm's to edit
+        try:
+            now = tree_sha(r) if os.path.isdir(r) else sha_file(r)
+        except OSError:
+            now = None
+        if now != h:
+            steer.append("config_change", what="interface root changed: " + r)
+    if sha_file(mpath) != manifest_sha:
+        steer.append("config_change", what="interface manifest changed")
     post_prog = tree_sha(prog)
     if post_prog != arm["program_sha256"]:
         log.event("program-changed", sha256=post_prog)  # the arm rewrote its own copy: recorded, not an intervention
     prov = None
     if trace and os.path.exists(trace):
         ctx = {"interface": ro + [mpath] + ([target_copy] if target_copy else []), "program": [prog],
-               "workspace_rw": [ws], "workspace": ws, "staged": staged, "platform": system_ro, "extra": extra_ro}
+               "workspace_rw": [ws], "workspace": ws, "staged": staged, "platform": system_ro, "extra": extra_ro,
+               "start_hashes": start_hashes}
         prov = build_provenance(trace, jroot, ctx)
         with open(os.path.join(logdir, "provenance.json"), "w") as f:
             json.dump(prov, f, indent=1, sort_keys=True)
@@ -623,11 +780,21 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
                "provenance": {"traced": prov is not None, **({"counts": prov["counts"], "researcher_authored":
                                                               prov["researcher_authored"]} if prov else {})},
                "note_cpu": "CPU includes strace overhead when provenance is traced; the same for every arm"}
-    steer.append("end", verdict=verdict, out_sha256=summary["out_sha256"], llm_calls=llm["calls"])
+    e_end = steer.append("end", verdict=verdict, out_sha256=summary["out_sha256"], llm_calls=llm["calls"])
     ok, _, problems = SteeringLog.verify(steer.path)
-    summary["valid"] = ok and (prov is None or prov["valid"]) and (prov is not None or not cfg.get("provenance", True))
-    summary["invalid_reasons"] = problems + (["researcher-authored file read: " + x for x in prov["researcher_authored"]]
-                                             if prov else ([] if not cfg.get("provenance", True) else ["no trace"]))
+    reasons = list(problems)
+    if prov is None:
+        reasons.append("no provenance trace")  # review B1: an unaudited run is never valid
+    else:
+        reasons += ["researcher-authored file read: " + x for x in prov["researcher_authored"]] + prov["problems"]
+    if not decisive:
+        reasons.append("not a decisive configuration (development run)")
+    summary["valid"] = not reasons
+    summary["invalid_reasons"] = reasons
+    summary["decisive"] = decisive
+    summary["steering_head"] = [e_end["seq"], sha_bytes(canonical(e_end))]
+    ledger.append("end", run_id=run_id, logdir=os.path.basename(logdir), verdict=verdict, valid=summary["valid"],
+                  steering_head=summary["steering_head"])
     log.event("summary", **summary)
     with open(os.path.join(logdir, "summary.json"), "w") as f:
         json.dump(summary, f, indent=1, sort_keys=True)
@@ -663,10 +830,10 @@ m = json.load(open(os.environ["ARM_INTERFACE"]))
 out = os.environ["ARM_OUT"]
 res = {"refs": sorted(m["references"]), "uid": os.getuid()}
 rows = [json.loads(l) for l in open(m["inputs"])]
-res["projections"] = {r["input_id"]: subprocess.run(m["executor"]["argv"][:1] + [a.replace("{input}", r["path"])
-                      for a in m["executor"]["argv"][1:]], capture_output=True, text=True).stdout.strip() for r in rows}
+res["projections"] = {r["input_id"]: subprocess.run([r["path"] if a == "{input}" else a for a in m["executor"]],
+                      stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout.strip() for r in rows}
 for k, v in m["references"].items():
-    res["ref_" + k] = open(v["path"]).read().strip()
+    res["ref_" + k] = open(v).read().strip()
 try:
     open(os.environ.get("FORBIDDEN_TRY", "/nonexistent"), "rb").read(); res["forbidden"] = "read"
 except OSError as e:
@@ -693,6 +860,11 @@ except OSError:
 if os.environ.get("ARM_SLEEP"):
     time.sleep(float(os.environ["ARM_SLEEP"]))
     res["inbox"] = sorted(os.listdir(os.environ["ARM_INBOX"]))
+    if os.environ.get("PLANT_READ"):
+        try:
+            res["planted"] = open(os.environ["PLANT_READ"]).read()
+        except OSError:
+            res["planted"] = None
 json.dump(res, open(os.path.join(out, "report.json"), "w"), sort_keys=True)
 '''
 
@@ -744,7 +916,9 @@ def self_test():
            "tools": ["python3", "sh", "grep"], "system_ro": list(v1.SYSTEM_RO) + [os.path.dirname(os.path.dirname(os.path.realpath(sys.executable)))],
            "env": {"FORBIDDEN_TRY": os.path.join(eng, "secret", "key.txt")},
            "arm_path": os.path.dirname(sys.executable) + ":/usr/local/bin:/usr/bin:/bin",
-           "forbid": {"names": ["k1_posthoc"]}, "workspace_parent": base, "provenance": True}
+           "forbid": {"names": ["k1_posthoc"]}, "workspace_parent": base, "provenance": True,
+           "decisive": os.geteuid() == 0}
+    root = os.geteuid() == 0
     cpath = os.path.join(base, "run.json")
     with open(cpath, "w") as f:
         json.dump(cfg, f)
@@ -774,7 +948,7 @@ def self_test():
     if os.geteuid() == 0:
         assert rep["uid"] == 65534, rep
     ok, entries, problems = SteeringLog.verify(os.path.join(logdir, "steering.jsonl"))
-    assert ok and [e["kind"] for e in entries] == ["start", "end"], problems
+    assert ok and [e["kind"] for e in entries] == ["start", "interface_roots", "end"], problems
     assert sorted(entries[0]["data"]["tools"]) == ["grep", "python3", "sh"]
     prov = json.load(open(os.path.join(logdir, "provenance.json")))
     by = {e["path"]: e for e in prov["entries"]}
@@ -785,7 +959,10 @@ def self_test():
     assert any(e["class"] == "system_generated" and e["path"].endswith("/out/report.json") and "write" in e["ops"]
                for e in prov["entries"])
     assert by[os.path.join(eng, "secret", "key.txt")]["opened"] is False  # attempted, failed: listed, not valid-breaking
-    assert prov["valid"] and s["valid"], (prov["researcher_authored"], s["invalid_reasons"])
+    assert prov["valid"] and prov["trace_complete"], prov["problems"]
+    assert s["valid"] == root, s["invalid_reasons"]
+    led = [json.loads(x) for x in open(os.path.join(hroot, "ledger.jsonl"))]
+    assert [x["kind"] for x in led] == ["start", "end"] and led[1]["steering_head"] == s["steering_head"]
 
     # 3. a file the arm reads from a root that is mounted but neither interface nor platform is researcher_authored,
     #    and the run is invalid
@@ -797,6 +974,31 @@ def self_test():
     rep2 = json.load(open(os.path.join(logdir2, "out", "report.json")))
     assert rep2["forbidden"] == "read" and not s2["valid"], s2
     assert s2["provenance"]["researcher_authored"] == [os.path.join(eng, "secret", "key.txt")], s2["provenance"]
+
+    # 3b. a file planted in the workspace during the run (not written by the arm) is researcher_authored (B3)
+    cfg_p = dict(cfg, run_id="selftest-plant", env=dict(cfg["env"], ARM_SLEEP="3",
+                                                         PLANT_READ="{workspace}/scratch/planted.txt"))
+    cp = os.path.join(base, "run_p.json")
+    json.dump(cfg_p, open(cp, "w"))
+    resp = {}
+    thp = threading.Thread(target=lambda: resp.update(r=run(cp, "fake", hroot)))
+    thp.start()
+    deadline, wsp = time.time() + 20, None
+    while time.time() < deadline and wsp is None:
+        for x in os.listdir(os.path.join(hroot, "runs")):
+            rj = os.path.join(hroot, "runs", x, "run.json")
+            if x.startswith("selftest-plant") and os.path.exists(rj):
+                wsp = json.load(open(rj))["workspace"]
+        time.sleep(0.1)
+    time.sleep(1.0)
+    with open(os.path.join(wsp, "scratch", "planted.txt"), "w") as f:
+        f.write("planted")
+    os.chmod(os.path.join(wsp, "scratch", "planted.txt"), 0o644)
+    thp.join()
+    sp = json.load(open(os.path.join(resp["r"][1], "summary.json")))
+    repp = json.load(open(os.path.join(resp["r"][1], "out", "report.json")))
+    assert repp["planted"] == "planted" and not sp["valid"], sp
+    assert sp["provenance"]["researcher_authored"] == [os.path.join(wsp, "scratch", "planted.txt")], sp["provenance"]
 
     # 4. a steering message during the run, and a restart of the same run id, both invalidate
     cfg3 = dict(cfg, run_id="selftest-steer", env=dict(cfg["env"], ARM_SLEEP="3"))
@@ -817,8 +1019,8 @@ def self_test():
     th.join()
     s3 = json.load(open(os.path.join(res["r"][1], "summary.json")))
     rep3 = json.load(open(os.path.join(res["r"][1], "out", "report.json")))
-    assert not s3["valid"] and any("message" in x for x in s3["invalid_reasons"]), s3
-    assert rep3["inbox"] == ["000002.json"], rep3
+    assert not s3["valid"] and any("intervention: message" in x for x in s3["invalid_reasons"]), s3
+    assert rep3["inbox"] == ["000003.json"], rep3  # seq 1 start, 2 interface_roots, 3 the message
     rc, logdir4 = run(c3, "fake", hroot)  # the same run id again
     s4 = json.load(open(os.path.join(logdir4, "summary.json")))
     assert not s4["valid"] and any("restart" in x for x in s4["invalid_reasons"]), s4["invalid_reasons"]
@@ -846,6 +1048,19 @@ def self_test():
     ev = parse_trace(tp, "/J")
     assert [(e[1], e[2], e[3], e[4]) for e in ev] == [("exec", "/usr/bin/x", True, False), ("file", "/w/rel.txt", True, False),
                                                       ("file", "/w/missing", False, False), ("file", "/w/o.txt", True, True)], ev
+    t = Trace(tp, "/J")
+    assert not t.complete  # no exit line for the root pid: incomplete (B2)
+    with open(tp, "a") as f:
+        f.write('11 io_uring_setup(8, 0x7ff) = 3\n'
+                '12 openat(AT_FDCWD</J/w>, "/proc/1/root/etc/shadow", O_RDONLY) = 3</etc/shadow>\n'
+                '10 +++ exited with 0 +++\n')
+    t = Trace(tp, "/J")
+    assert t.complete and t.forbidden == ["io_uring_setup by pid 11"]
+    assert t.events[-1][2:4] == ("file", "/etc/shadow") and t.events[-1][7] is True  # resolved outside the root
+    ctx = {"interface": [], "program": [], "workspace_rw": ["/w"], "staged": {}, "platform": ["/usr"], "extra": []}
+    assert classify("/proc/1/root/etc/passwd", ctx) == "researcher_authored"
+    assert classify("/proc/self/status", ctx) == "system_generated"
+    assert classify("/w/new.txt", ctx) == "researcher_authored" and classify("/w/new.txt", ctx, created=True) == "system_generated"
     print("harness v2 self-test: ok (adapter, run as uid %s, LLM relay, provenance, steering, restart, leak check)"
           % ("65534" if os.geteuid() == 0 else os.geteuid()))
     if not os.environ.get("H2_KEEP"):

@@ -23,6 +23,47 @@ unchanged and imports it:
 | **Verifier** | The v1 broker (`ARM_BROKER`) is used unchanged: `check` returns the S1 to S6 pass bit, and `submit` returns the S7 accept bit under `max_queries`. |
 | **Tools** | Every name in `tools` must resolve on the arm's PATH inside a mounted platform root. Path and sha256 go into the start entry, so the tool set is the same, on record, for every arm. |
 
+**Decisive runs** (`"decisive": true`, the default) refuse to start without root, without provenance, or without a
+pinned `engine_sha256`. A development run (`"decisive": false`) is never valid. These fixes follow the contract
+falsifier's review of #139:
+
+| Review item | Fix |
+|---|---|
+| B1 | A run without a provenance trace is never valid. |
+| B2 | strace runs with `-q`, not `-qq`, so its exit lines are kept. A trace without the root process's `+++ exited` line is incomplete and invalid. |
+| B3 | Staged workspace files are hashed at start. A workspace file read without an earlier in-jail write (open for writing, rename, link, symlink or mkdir target) is researcher_authored. So is a staged file whose content changed and which the arm did not write. |
+| B4 | Each interface root (target, inputs, allowed references, executor files) is hashed at start (`interface_roots` entry) and again at the end. A change is a `config_change` intervention. A read file whose content differs from the start snapshot is researcher_authored. |
+| B5 | Decisive runs need root. Paths through `/proc/<pid>/root`, `cwd` or `map_files`, and opened fds that resolve outside the jail root, are researcher_authored. |
+| N1 | The steering log must end with `end`; a missing log is invalid. The summary carries the steering head (seq, entry hash). |
+| N2 | `ledger.jsonl` in the harness root gets one line per run start and end, with the steering head. A start already in the ledger for the same run id is a restart, even if its log directory was deleted. |
+| N3 | io_uring, the new mount API, open_by_handle_at and mount calls are traced. Any use of them after the chroot invalidates the run. |
+| N4 | The tool set is recorded with sha256 in the start entry, for the falsifier to check against the freeze list. |
+
+## interface/1 adapter for the real engine (`lab_engine_adapter.py`)
+
+This is an operator tool and part of the harness. Its output is what `engine/1` points at. It has two steps.
+
+- **`inputs`** copies the lab sessions of the listed manifests, each pinned by sha256.
+  - It takes **sealed:false rows only**. Sealed or unmarked rows, and any manifest or path whose name contains sealed, held_out, custody, handoff or baseline, are refused or skipped.
+  - Each session goes to `OUT/inputs/<token>`, where the token is a fresh random 128-bit hex string. Ids and paths encode nothing (CF-11).
+  - It writes `index.jsonl`, sorted by token. It writes `refs/labels.jsonl` (`{input_id, label}`), with the label rendered from the lab row by `--label-template`; the default is the server and client software with their versions, i.e. "which software produced each flow".
+  - The token-to-row mapping goes to a private directory the arm never sees.
+- **`target`** prepares one target tree.
+  - It exports one commit with `git archive`, so no `.git` and no history reach the arm (history is the G-HIST key).
+  - It builds the executor with the pinned Go: `-trimpath`, GOTOOLCHAIN=local, GOPROXY=off, vendored, CGO off. The tree is made read-only.
+  - It writes `engine.json`. The executor argv has exactly one `{input}` element (rev 2). `tests_docs` is the tree root.
+  - It records the commit, the tree hash, the binary hash and the build command in `BUILD.json`.
+  - Each knockout or history commit is a separate `--name` against the same inputs.
+
+The interface manifest gives each reference as its path string; this is what the frozen M1 pipeline (#137) reads.
+
+**Plumbing smoke on the real engine.**
+- **Setup:** D0 at 352b00c, built by the adapter in 12 s. 60 open rows from three open manifests. R-label arm, a decisive configuration as root.
+- **Run:** the merged M1 pipeline (#137) inside the jail, under strace.
+- **Result:** exit 0 and a `report.json` with schema `m1-report/1`, in 4 s wall. Provenance found 0 researcher-authored reads (482 interface, 7 arm_program, 95 platform, 190 system_generated). The only invalid reason was the intended restart of the same run id.
+- **What it checks:** plumbing only. I did not look at or share the report's gaps.
+- **Program directory:** the M1 builder's freeze hash covers the whole `m1_pipeline` directory, tests included, so the program directory given to the harness must be that directory unchanged.
+
 **Validity.** `summary.json` has `valid`: the steering chain is intact with no intervention, the trace exists, and no researcher-authored file was read. Its `invalid_reasons` give the cause. Cost comes from the harness logs only: CPU from the child's rusage (strace overhead included, the same for every arm), wall time, the LLM meter and the broker counts.
 
 **Commands**
@@ -33,6 +74,7 @@ python3 -I -B harness_v2.py steer --logdir DIR --message TEXT
 python3 -I -B harness_v2.py interface --engine ENGINE.json --reference-arm R-label --out manifest.json
 python3 -I -B harness_v2.py --self-test        # as root, and as an unprivileged uid
 python3 -I -B llm_gateway.py --self-test
+python3 -I -B lab_engine_adapter.py --self-test   # needs go on PATH for the target step
 ```
 
 **What I ran** (this container, 2026-11-29):
