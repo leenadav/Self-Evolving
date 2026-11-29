@@ -147,6 +147,41 @@ def proc_cpu_seconds(pid):
         return None
 
 
+# llama-server flags a decisive run may use (those of local_llm_server.sh); anything else, such as --lora,
+# --control-vector or a draft model, could alter the model and fails closed. Value-taking flags map to a check.
+SERVER_FLAGS = {"-m": None, "--model": None, "--alias": None, "--host": lambda v: v == "127.0.0.1",
+                "--port": str.isdigit, "-t": str.isdigit, "--threads": str.isdigit, "-c": str.isdigit,
+                "--ctx-size": str.isdigit, "--parallel": str.isdigit, "-np": str.isdigit}
+SERVER_SWITCHES = {"--no-webui", "--jinja"}
+
+
+def server_argv_problems(argv):
+    """Flags outside the allowlist, or values that fail its check (fail closed)."""
+    out, i = [], 1
+    while i < len(argv):
+        a = argv[i]
+        if a in SERVER_SWITCHES:
+            i += 1
+            continue
+        if a in SERVER_FLAGS and i + 1 < len(argv):
+            chk = SERVER_FLAGS[a]
+            if chk is not None and not chk(argv[i + 1]):
+                out.append("%s %s" % (a, argv[i + 1]))
+            i += 2
+            continue
+        out.append(a)
+        i += 1
+    return out
+
+
+def _sha_path(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 22), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
 def _proc_start_ticks(pid):
     """Field 22 of /proc/PID/stat (start time since boot, in clock ticks): a pid reused after a restart differs."""
     try:
@@ -173,6 +208,7 @@ def server_identity(pid, model_file):
             elif a.startswith("--model="):
                 model_arg = a.split("=", 1)[1]
         r["model_arg"] = model_arg
+        r["argv_disallowed"] = server_argv_problems(argv)
         cwd = os.readlink("/proc/%d/cwd" % pid)
         r["model_arg_realpath"] = os.path.realpath(os.path.join(cwd, model_arg)) if model_arg else None
         r["exe"] = os.readlink("/proc/%d/exe" % pid)
@@ -201,7 +237,7 @@ def server_identity(pid, model_file):
     return r
 
 
-def identity_problems(name, snaps, call_ids):
+def identity_problems(name, snaps, call_ids, exe_sha256=None, model_sha256=None):
     """Reasons a decisive run with this local provider is invalid: an unreadable or mismatched server identity,
     or a server whose pid, start time or executable changed between the start, any call and the end."""
     out = []
@@ -212,6 +248,12 @@ def identity_problems(name, snaps, call_ids):
         if s.get("error"):
             out.append("local provider %s: server identity unreadable at %s: %s" % (name, s.get("at"), s["error"]))
             continue
+        if s.get("argv_disallowed"):
+            out.append("local provider %s: server argv outside the allowlist: %s" % (name, " ".join(s["argv_disallowed"])))
+        if exe_sha256 and s.get("exe_sha256") != exe_sha256:
+            out.append("local provider %s: server executable is not the pinned build at %s" % (name, s.get("at")))
+        if model_sha256 and "model_file_sha256_now" in s and s["model_file_sha256_now"] != model_sha256:
+            out.append("local provider %s: model file changed in place by %s" % (name, s.get("at")))
         if not s.get("model_arg_matches"):
             out.append("local provider %s: server -m path %r is not the hashed model file" % (name, s.get("model_arg")))
         if not s.get("model_inode_mapped") or s.get("model_mapping_deleted"):
@@ -606,6 +648,11 @@ class Gateway:
         q = self.providers[name]
         pid = self._read_pid(q)
         snap = dict(server_identity(pid, q["model_file"]) if pid else {"pid": None}, at=at, provider=name)
+        if at == "end":  # an in-place overwrite keeps the inode: re-hash the file the run started with
+            try:
+                snap["model_file_sha256_now"] = _sha_path(q["model_file"])
+            except OSError as e:
+                snap["error"] = snap.get("error") or "model file unreadable at end: %s" % e
         self.server_snaps.setdefault(name, []).append(snap)
         with open(os.path.join(self.meter.logdir, "local_servers.jsonl"), "a") as f:
             f.write(json.dumps(snap, sort_keys=True) + "\n")
@@ -614,7 +661,11 @@ class Gateway:
         """Call after close(): the reasons a decisive run is invalid because of its local servers."""
         out = []
         for name in sorted(self.server_snaps):
-            out += identity_problems(name, self.server_snaps[name], self.server_calls.get(name, []))
+            q = self.providers[name]
+            if not q.get("server_exe_sha256"):
+                out.append("local provider %s: no pinned server_exe_sha256" % name)
+            out += identity_problems(name, self.server_snaps[name], self.server_calls.get(name, []),
+                                     q.get("server_exe_sha256"), q.get("model_file_sha256"))
         return out
 
     def close(self):
@@ -874,12 +925,19 @@ def _identity_self_test(d):
     model = os.path.join(d, "model.gguf")
     with open(model, "wb") as f:
         f.write(b"GGUF" + b"\0" * 8188)
-    code = ("import mmap,sys,time;f=open(sys.argv[2],'rb');m=mmap.mmap(f.fileno(),0,access=mmap.ACCESS_READ);"
-            "print('up',flush=True);time.sleep(60)")
+    # a fake llama-server: a tiny C program, so that its argv has llama-server's shape (python would add its own)
+    src, fake = os.path.join(d, "fake.c"), os.path.join(d, "fake-llama-server")
+    with open(src, "w") as f:
+        f.write("#include <fcntl.h>\n#include <stdio.h>\n#include <sys/mman.h>\n#include <unistd.h>\n"
+                "int main(int c,char**v){int fd=open(v[2],O_RDONLY);if(fd<0)return 1;"
+                "void*m=mmap(0,8192,PROT_READ,MAP_PRIVATE,fd,0);if(m==MAP_FAILED)return 1;"
+                "puts(\"up\");fflush(stdout);sleep(60);return 0;}\n")
+    subprocess.run(["cc", "-O0", "-o", fake, src], check=True)
     pidf = os.path.join(d, "srv.pid")
+    exe_pin = [_sha_path(fake)]
 
-    def start(path):
-        pr = subprocess.Popen([sys.executable, "-I", "-c", code, "-m", path], stdout=subprocess.PIPE)
+    def start(path, extra=()):
+        pr = subprocess.Popen([fake, "-m", path, "--host", "127.0.0.1", "--jinja"] + list(extra), stdout=subprocess.PIPE)
         assert pr.stdout.readline().strip() == b"up"
         with open(pidf, "w") as f:
             f.write(str(pr.pid))
@@ -887,7 +945,7 @@ def _identity_self_test(d):
 
     def gwy(tag):
         cfg = {"providers": {"loc": {"kind": "openai", "local": True, "base": "http://127.0.0.1:9", "pid_file": pidf,
-                                     "model_file": model, "models": {"x": {}}}}}
+                                     "model_file": model, "models": {"x": {}}, "server_exe_sha256": exe_pin[0]}}}
         return Gateway(os.path.join(d, tag + ".sock"), cfg, {}, os.path.join(d, tag))
 
     pr = start(model)
@@ -922,6 +980,31 @@ def _identity_self_test(d):
     g.close()
     probs = g.local_server_problems()
     assert any("-m path" in x for x in probs) and any("does not map" in x for x in probs), probs
+    pr.kill(); pr.wait()
+    # residuals: an in-place overwrite (same inode), a disallowed flag, an unpinned executable
+    pr = start(model)
+    g = gwy("id-inplace")
+    with open(model, "r+b") as f:
+        f.seek(100)
+        f.write(b"X")
+    g.close()
+    assert any("changed in place" in x for x in g.local_server_problems()), g.local_server_problems()
+    pr.kill(); pr.wait()
+    pr = start(model, ["--lora", model])
+    g = gwy("id-lora")
+    g.close()
+    assert any("allowlist: --lora" in x for x in g.local_server_problems()), g.local_server_problems()
+    pr.kill(); pr.wait()
+    pr = start(model, ["--host", "0.0.0.0"])
+    g = gwy("id-host")
+    g.close()
+    assert any("--host 0.0.0.0" in x for x in g.local_server_problems()), g.local_server_problems()
+    pr.kill(); pr.wait()
+    pr = start(model)
+    exe_pin[0] = "0" * 64
+    g = gwy("id-exe")
+    g.close()
+    assert any("not the pinned build" in x for x in g.local_server_problems()), g.local_server_problems()
     pr.kill(); pr.wait()
     # no pid file at all
     os.unlink(pidf)

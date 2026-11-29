@@ -604,9 +604,10 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
             # contract falsifier, #139 and #145: with G1 to G4 closed, a decisive run may use local providers whose
             # model file hash is declared; a hosted provider still needs Lee's pilot card and a fresh audit
             for pname, pc in sorted(cfg["llm"].get("providers", {}).items()):
-                if not (pc.get("local") and pc.get("model_file_sha256") and pc.get("pid_file")):
+                if not (pc.get("local") and pc.get("model_file_sha256") and pc.get("pid_file")
+                        and pc.get("server_exe_sha256")):
                     raise Refused("decisive run: provider %s is not a local provider with a declared model_file_sha256 "
-                                  "and a pid_file "
+                                  "a pid_file and a pinned server_exe_sha256 "
                                   "(hosted providers need Lee's pilot card and a fresh gateway audit)" % pname)
         if decisive and not cfg.get("engine_sha256"):
             raise Refused("a decisive run needs engine_sha256 (review B4)")

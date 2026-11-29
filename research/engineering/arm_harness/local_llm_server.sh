@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Local OpenAI-compatible model server for the arm harness's "local" provider (PI task, 2026-11-29).
+# Only the flags below are allowed by the gateway's argv allowlist (llm_gateway.SERVER_FLAGS); keep them in step.
 # Builds a pinned llama.cpp, fetches a pinned GGUF (sha256 checked) and serves it on 127.0.0.1 only.
 # Nothing is sent anywhere: the only network use is the one-time source and model download.
 #
@@ -9,6 +10,7 @@
 # seconds of inference. Use with a provider entry such as:
 #   "local": {"kind": "openai", "local": true, "base": "http://127.0.0.1:8080", "pid_file": "DIR/llama-server.pid",
 #             "model_file": "DIR/models/MODEL_FILE", "model_file_sha256": "MODEL_SHA256", "max_output_tokens": 1024,
+#             "server_exe_sha256": "contents of DIR/llama-server.sha256",
 #             "models": {"MODEL_ALIAS": {}}}
 set -euo pipefail
 DIR=${1:?usage: local_llm_server.sh DIR [PORT]}
@@ -37,6 +39,9 @@ if [ ! -f "$DIR/models/$MODEL_FILE" ]; then
 fi
 got=$(sha256sum "$DIR/models/$MODEL_FILE" | cut -d' ' -f1)
 [ "$got" = "$MODEL_SHA256" ] || { echo "model sha256 $got != pinned $MODEL_SHA256" >&2; exit 1; }
+# The build is native (-DGGML_NATIVE=ON), so its hash is pinned per build, not across machines: record it once
+# and declare it as server_exe_sha256; the gateway compares /proc/<pid>/exe against it.
+[ -f "$DIR/llama-server.sha256" ] || sha256sum "$DIR/llama.cpp/build/bin/llama-server" | cut -d' ' -f1 > "$DIR/llama-server.sha256"
 echo $$ > "$DIR/llama-server.pid"
 # --host 127.0.0.1: loopback only. --alias: the model id the gateway records (with the file hash).
 exec "$DIR/llama.cpp/build/bin/llama-server" -m "$DIR/models/$MODEL_FILE" --alias "$MODEL_ALIAS" \
