@@ -3,6 +3,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 import a2, a2_common as A, go_lift, host_graph as H
+import schema_check
 
 GO = '''package toy
 
@@ -88,7 +89,10 @@ class Args:
 def run(arm="R-label", ablate="", placebo="", with_docs=True):
     tmp = tempfile.mkdtemp(); ip = build(tmp, with_docs)
     a = Args(); a.interface, a.out, a.run_id, a.system_id, a.arm, a.seed, a.llm, a.ablate, a.placebo = ip, tmp + "/out", "t", "A2", arm, 0, "off", ablate, placebo
-    return tmp, a2.run(a)
+    rep = a2.run(a)
+    errs = schema_check.check_report(rep)
+    assert not errs, errs[:5]                 # every report/2 these tests produce validates against m1_report.v2.schema.json
+    return tmp, rep
 
 
 def by_id(rep, prefix):
@@ -214,6 +218,7 @@ class T(unittest.TestCase):
         r0 = m1.run(a)
         a2args = Args(); a2args.interface, a2args.out, a2args.run_id, a2args.system_id, a2args.arm, a2args.seed, a2args.llm, a2args.ablate, a2args.placebo = tmp + "/interface.json", tmp + "/o2", "t", "A2", "R-none", 0, "off", "", ""
         r2 = a2.run(a2args)
+        self.assertEqual(schema_check.check_report(r2), [])
         self.assertEqual([g["input_cluster"]["input_ids"] for g in r0["gaps"]], [g["input_cluster"]["input_ids"] for g in r2["gaps"]])
         self.assertEqual([g["sites"] for g in r0["gaps"]], [g["sites"] for g in r2["gaps"]])
         self.assertTrue(r0["gaps"])                                          # not vacuous
@@ -238,6 +243,15 @@ class T(unittest.TestCase):
             for g in r1["gaps"]:
                 self.assertIn(g["declaration"]["tag"], s["$defs"]["gap"]["properties"]["declaration"]["properties"]["tag"]["enum"])
         shutil.rmtree(t1); shutil.rmtree(t2)
+
+    def test_schema_validator_rejects_a_bad_report(self):
+        tmp, rep = run()
+        bad = json.loads(json.dumps(rep))
+        bad["capability_model"]["artifacts"][1]["kind"] = "host_graph"          # the earlier mistake: a kind outside the enum
+        self.assertTrue(schema_check.check_report(bad))
+        bad2 = json.loads(json.dumps(rep)); bad2["gaps"][0]["declaration"]["tag"] = "excused"
+        self.assertTrue(schema_check.check_report(bad2))
+        shutil.rmtree(tmp)
 
     def test_frozen_hash(self):
         text = open(os.path.join(ROOT, "FROZEN_A2.md")).read()
