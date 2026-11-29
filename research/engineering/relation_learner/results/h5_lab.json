@@ -4,8 +4,11 @@
   "exact_window": null,
   "found_status": [
    [
-    "admitted",
-    []
+    "weak",
+    [
+     "held-out-uninformative",
+     "heldout"
+    ]
    ]
   ],
   "dataset": "IKE:c2s1",
@@ -13,117 +16,10 @@
   "views_used": 102,
   "lineages": 2,
   "conditioned": true,
-  "recovered": true,
-  "admitted_other": [
-   [
-    {
-     "type": "affine",
-     "target": {
-      "offset": 28,
-      "width": 4,
-      "endian": "be"
-     },
-     "source": {
-      "offset": 32
-     }
-    },
-    570425348
-   ],
-   [
-    {
-     "type": "affine",
-     "target": {
-      "offset": 32,
-      "width": 4,
-      "endian": "be"
-     },
-     "source": {
-      "offset": 28
-     }
-    },
-    3724541948
-   ],
-   [
-    {
-     "type": "affine",
-     "target": {
-      "offset": 22,
-      "width": 1,
-      "endian": "be"
-     },
-     "source": {
-      "offset": 32
-     }
-    },
-    0
-   ],
-   [
-    {
-     "type": "affine",
-     "target": {
-      "offset": 36,
-      "width": 1,
-      "endian": "be"
-     },
-     "source": {
-      "offset": 20
-     }
-    },
-    1
-   ],
-   [
-    {
-     "type": "affine",
-     "target": {
-      "offset": 40,
-      "width": 1,
-      "endian": "be"
-     },
-     "source": {
-      "offset": 19
-     }
-    },
-    251
-   ]
-  ],
-  "found": [
-   {
-    "spec": {
-     "type": "length",
-     "target": {
-      "offset": 24,
-      "width": 4,
-      "endian": "be"
-     },
-     "multiplier": 1
-    },
-    "constant": 0,
-    "support": 0.9804,
-    "views": 102,
-    "gain_bits": 121.5,
-    "heldout": [
-     {
-      "support": 1.0,
-      "gain_bits": 32.0,
-      "views": 40
-     },
-     {
-      "support": 0.9677,
-      "gain_bits": 34.0,
-      "views": 62
-     }
-    ],
-    "control_support": 0.0,
-    "control_pairs": 355,
-    "status": "admitted",
-    "reasons": [],
-    "provenance": {
-     "acquired_from": "observation",
-     "host_extracted": false,
-     "relation_type_origin": "acquired-new-type"
-    }
-   }
-  ]
+  "recovered": false,
+  "recovered_weak_only": true,
+  "admitted_other": [],
+  "found": []
  },
  {
   "name": "STUN length (RFC 5389: offset 2, 2 bytes = length - 20)",
@@ -140,6 +36,7 @@
   "lineages": 4,
   "conditioned": false,
   "recovered": true,
+  "recovered_weak_only": false,
   "admitted_other": [],
   "found": [
    {
@@ -155,17 +52,19 @@
     "constant": -20,
     "support": 0.9967,
     "views": 301,
-    "gain_bits": 652.5,
+    "gain_bits": 650.0,
     "heldout": [
      {
       "support": 1.0,
       "gain_bits": 159.8,
-      "views": 159
+      "views": 159,
+      "informative": true
      },
      {
       "support": 0.993,
       "gain_bits": 316.0,
-      "views": 142
+      "views": 142,
+      "informative": true
      }
     ],
     "control_support": 0.0023,
@@ -197,6 +96,7 @@
   "lineages": 1,
   "conditioned": true,
   "recovered": false,
+  "recovered_weak_only": false,
   "admitted_other": [],
   "found": []
  },
@@ -205,8 +105,18 @@
   "exact_window": false,
   "found_status": [
    [
-    "admitted",
-    []
+    "weak",
+    [
+     "held-out-uninformative",
+     "heldout"
+    ]
+   ],
+   [
+    "weak",
+    [
+     "held-out-uninformative",
+     "heldout"
+    ]
    ]
   ],
   "dataset": "DTLS:c2s1",
@@ -214,101 +124,10 @@
   "views_used": 111,
   "lineages": 2,
   "conditioned": false,
-  "recovered": true,
-  "admitted_other": [
-   [
-    {
-     "type": "length",
-     "target": {
-      "offset": 21,
-      "width": 4,
-      "endian": "be"
-     },
-     "multiplier": 1
-    },
-    -25
-   ],
-   [
-    {
-     "type": "affine",
-     "target": {
-      "offset": 14,
-      "width": 4,
-      "endian": "be"
-     },
-     "source": {
-      "offset": 22
-     }
-    },
-    4294967042
-   ],
-   [
-    {
-     "type": "affine",
-     "target": {
-      "offset": 18,
-      "width": 2,
-      "endian": "be"
-     },
-     "source": {
-      "offset": 13
-     }
-    },
-    65280
-   ],
-   [
-    {
-     "type": "affine",
-     "target": {
-      "offset": 13,
-      "width": 1,
-      "endian": "be"
-     },
-     "source": {
-      "offset": 18
-     }
-    },
-    1
-   ]
-  ],
-  "found": [
-   {
-    "spec": {
-     "type": "length",
-     "target": {
-      "offset": 9,
-      "width": 4,
-      "endian": "be"
-     },
-     "multiplier": 1
-    },
-    "constant": -13,
-    "support": 0.964,
-    "views": 111,
-    "gain_bits": 193.6,
-    "heldout": [
-     {
-      "support": 0.92,
-      "gain_bits": 97.7,
-      "views": 50
-     },
-     {
-      "support": 1.0,
-      "gain_bits": 32.0,
-      "views": 61
-     }
-    ],
-    "control_support": 0.0,
-    "control_pairs": 336,
-    "status": "admitted",
-    "reasons": [],
-    "provenance": {
-     "acquired_from": "observation",
-     "host_extracted": false,
-     "relation_type_origin": "acquired-new-type"
-    }
-   }
-  ]
+  "recovered": false,
+  "recovered_weak_only": true,
+  "admitted_other": [],
+  "found": []
  },
  {
   "name": "STUN fingerprint, server side (same relation in the responses)",
@@ -327,6 +146,7 @@
   "lineages": 1,
   "conditioned": true,
   "recovered": false,
+  "recovered_weak_only": false,
   "admitted_other": [],
   "found": []
  },
@@ -345,6 +165,7 @@
   "lineages": 8,
   "conditioned": false,
   "recovered": true,
+  "recovered_weak_only": false,
   "admitted_other": [],
   "found": [
    {
@@ -360,17 +181,19 @@
     "constant": -1,
     "support": 1.0,
     "views": 480,
-    "gain_bits": 2749.8,
+    "gain_bits": 2747.2,
     "heldout": [
      {
       "support": 1.0,
       "gain_bits": 1850.7,
-      "views": 300
+      "views": 300,
+      "informative": true
      },
      {
       "support": 1.0,
       "gain_bits": 1189.3,
-      "views": 180
+      "views": 180,
+      "informative": true
      }
     ],
     "control_support": 0.0,

@@ -216,7 +216,7 @@ def _enumerate(types, maxoff, intra):
 
 
 def _spec_bits(n_by_type, sp):
-    return _log2(n_by_type[sp.type])
+    return _log2(n_by_type[sp.type]) + _log2(len(TYPES))     # examined specifications within the type, plus the choice among types
 
 
 # ------------------------------------------------------------------ scoring
@@ -297,29 +297,36 @@ def _table_fit(sp, views, mapping=None, charge_model=True):
     return p, hits, n, mapping, _null_bits([t for _, t in pairs], sp.w) - model - data
 
 
-def _feature(sp, src):
-    """The source quantity the relation reads; two views with the same feature value cannot tell the relation from a coincidence."""
-    if sp.type in ("affine", "xor"):
-        return _field(src, sp.a, sp.w, sp.e)
+def _prediction(sp, src, k):
+    """What the relation predicts for the target of a view, from its source alone (None when it does not apply). Not defined for counter."""
+    M = 1 << (8 * sp.w)
+    if sp.type == "affine":
+        v = _field(src, sp.a, sp.w, sp.e)
+        return None if v is None else (v + k) % M
+    if sp.type == "xor":
+        v = _field(src, sp.a, sp.w, sp.e)
+        return None if v is None else v ^ k
     if sp.type == "length":
-        return len(src)
+        return sp.a * len(src) + k
     if sp.type == "checksum":
         sd = _span(src, _tstart(src, sp.toff), sp.w, sp.b, sp.c)
-        return None if sd is None else FAMILIES[sp.a][1](sd)
+        return None if sd is None else FAMILIES[sp.a][1](sd) ^ k
     if sp.type == "table":
-        return _field(src, sp.a, 1, "be")
+        d = _field(src, sp.a, 1, "be")
+        return None if d is None else k.get(d)
     return None
 
 
 STEPS = (1, 3, 7, 13, 29, 41, 53, 67, 83, 97, 113, 131)
 
 
-def _controls(sp, views, intra, want=300):
-    """Mismatched views: source from view i, target from view j, kept only when the source feature differs between i and j (informative controls)."""
+def _controls(sp, views, intra, k, want=300):
+    """Mismatched views: source from view i, target from view j, kept only when the model's prediction for i differs from its prediction for j (informative controls:
+    under a true relation the expected control support is then 0, also for a many-to-one table)."""
     n = len(views)
     if sp.type == "counter":
         return list(reversed(views)), n
-    feats = [_feature(sp, v[1]) for v in views]
+    feats = [_prediction(sp, v[1], k) for v in views]
     out = []
     for st in STEPS:
         for i in range(n):
@@ -376,9 +383,9 @@ def mine(views, intra, types=TYPES, min_views=MIN_VIEWS, min_support=MIN_SUPPORT
             continue
         rec = {"spec": sp.describe(), "constant": _jsonable(k), "support": round(p, 4), "views": n, "gain_bits": round(g, 1), "heldout": None, "control_support": None}
         ok = True
-        reason = []
+        reason, weak = [], False
         if control:
-            ctrl_views, nctrl = _controls(sp, views, intra)
+            ctrl_views, nctrl = _controls(sp, views, intra, k)
             rec["control_pairs"] = nctrl
             cs = _ctrl_support(sp, ctrl_views, intra, k)
             rec["control_support"] = round(cs, 4)
@@ -405,7 +412,9 @@ def mine(views, intra, types=TYPES, min_views=MIN_VIEWS, min_support=MIN_SUPPORT
                 rec["heldout"] = ho
                 floor = HO_SUPPORT if HO_SUPPORT is not None else min_support
                 ok = ok and len(ho) == 2 and all(x["support"] >= floor and x["gain_bits"] > 0 for x in ho)
-        rec["status"] = "admitted" if ok else "rejected"
+                if ok and not all(x["informative"] for x in ho):
+                    ok = False; weak = True; reason.append("held-out-uninformative")
+        rec["status"] = "admitted" if ok else ("weak" if weak else "rejected")      # weak: passes everything but a held-out half is uninformative, so not lineage-validated
         if not ok and "heldout" not in "".join(reason) and isinstance(rec["heldout"], list):
             reason.append("heldout")
         rec["reasons"] = reason
@@ -444,16 +453,28 @@ def _ctrl_support(sp, cviews, intra, k):
     return sum(1 for _, r in rs if _hit(sp, r, k)) / len(rs)
 
 
+def _informative(sp, te, k):
+    """A held-out half validates only if it has at least MIN_VIEWS views whose predictions are not all equal (for a counter: whose target values are not all equal)."""
+    if k is None:
+        return False
+    if sp.type == "counter":
+        vals = [_field(v[2], sp.toff, sp.w, sp.e) for v in te]
+    else:
+        vals = [_prediction(sp, v[1], k) for v in te]
+    vals = [x for x in vals if x is not None]
+    return len(vals) >= MIN_VIEWS and len(set(vals)) >= 2
+
+
 def _heldout(sp, tr, te, intra, ntype):
     if sp.type == "table":
         _, _, _, mp, _ = _table_fit(sp, tr)
         if mp is None:
-            return {"support": 0.0, "gain_bits": -1e9, "views": 0}
+            return {"support": 0.0, "gain_bits": -1e9, "views": 0, "informative": False}
         p, h, n, _, g = _table_fit(sp, te, mapping=mp, charge_model=False)
-        return {"support": round(p, 4), "gain_bits": round(g, 1), "views": n}
+        return {"support": round(p, 4), "gain_bits": round(g, 1), "views": n, "informative": _informative(sp, te, mp)}
     _, _, _, k, _ = _gain(sp, tr, ntype, intra)
     p, h, n, _, g = _gain(sp, te, ntype, intra, params=k, charge_model=False)
-    return {"support": round(p, 4), "gain_bits": round(g, 1), "views": n}
+    return {"support": round(p, 4), "gain_bits": round(g, 1), "views": n, "informative": _informative(sp, te, k)}
 
 
 # ------------------------------------------------------------------ report
