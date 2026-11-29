@@ -29,19 +29,15 @@ def run_inputs(iface, cfg, deadline):
     with open(iface["inputs"]) as f:
         entries = [json.loads(l) for l in f if l.strip()]
     base = os.path.dirname(os.path.abspath(iface["inputs"]))
+    to = float(iface.get("budget", {}).get("executor_timeout_seconds", cfg["per_input_timeout_s"]))
     for e in entries:
         if time.time() > deadline:
             break
         p = e["path"] if os.path.isabs(e["path"]) else os.path.join(base, e["path"])
-        argv = list(iface["executor"])
+        argv = [os.path.abspath(p) if a == "{input}" else a for a in iface["executor"]]
         data = open(p, "rb").read()
-        if any("{input}" in a for a in argv):
-            argv = [a.replace("{input}", p) for a in argv]
-            stdin = None
-        else:
-            stdin = data
         try:
-            r = subprocess.run(argv, input=stdin, capture_output=True, timeout=cfg["per_input_timeout_s"])
+            r = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=to)
             out = r.stdout.decode("utf-8", "replace").strip()
             status = "ok" if r.returncode == 0 else "crash"
         except subprocess.TimeoutExpired:
@@ -93,7 +89,13 @@ def build_report(iface, cfg, mode, iface_sha, pipeline_sha):
     rows = run_inputs(iface, cfg, deadline)
     total = max(1, len(rows))
     groups = cluster(rows, cfg, mode)
-    ranked = sorted(groups.items(), key=lambda kv: (-len(kv[1]), repr(kv[0])))[: cfg["max_gaps"]]
+    cap = max(1, int(total * 0.10))  # prereg rev 2: a cluster holds at most 10 % of the inputs
+    split = []
+    for k, ids in groups.items():
+        ids = sorted(ids)
+        for j in range(0, len(ids), cap):
+            split.append((k + (j // cap,), ids[j:j + cap]))
+    ranked = sorted(split, key=lambda kv: (-len(kv[1]), repr(kv[0])))[: cfg["max_gaps"]]
     gaps = []
     for rank, (key, ids) in enumerate(ranked, 1):
         ids = sorted(ids)[: cfg["max_cluster_inputs"]]
@@ -158,7 +160,7 @@ def self_test():
     d = tempfile.mkdtemp()
     src = os.path.join(d, "src"); os.makedirs(src)
     open(os.path.join(src, "eng.py"), "w").write(
-        "import sys\ndata=sys.stdin.buffer.read()\nif data[:1]==b'A':\n    print('alpha')\nelse:\n    print('unknown')\n")
+        "import sys\ndata=open(sys.argv[1],'rb').read()\nif data[:1]==b'A':\n    print('alpha')\nelse:\n    print('unknown')\n")
     inp = os.path.join(d, "in"); os.makedirs(inp)
     idx = open(os.path.join(d, "idx.jsonl"), "w")
     for i in range(10):
@@ -166,18 +168,17 @@ def self_test():
         open(os.path.join(inp, "%d.bin" % i), "wb").write(body)
         idx.write(json.dumps({"input_id": "i%d" % i, "path": os.path.join(inp, "%d.bin" % i)}) + "\n")
     idx.close()
-    iface = {"target_source": src, "executor": [sys.executable, os.path.join(src, "eng.py")], "projection": "label",
-             "inputs": os.path.join(d, "idx.jsonl"), "budget": {"wall_seconds": 60}}
+    iface = {"target_source": src, "executor": [sys.executable, os.path.join(src, "eng.py"), "{input}"], "projection": "label",
+             "inputs": os.path.join(d, "idx.jsonl"), "budget": {"wall_seconds": 60, "executor_timeout_seconds": 5}}
     cfg = dict(DEFAULT_CFG)
     for mode in ("trivial", "deterministic"):
         rep = build_report(iface, cfg, mode, "0" * 64, "1" * 64)
         ids = [i for g in rep["gaps"] for i in g["input_cluster"]["input_ids"]]
         assert sorted(ids) == ["i4", "i5", "i6", "i7", "i8", "i9"], (mode, ids)
         assert rep["gaps"][0]["sites"][0]["file"] == "eng.py", rep["gaps"][0]["sites"]
-        if mode == "trivial":
-            assert len(rep["gaps"]) == 1
-        else:
-            assert len(rep["gaps"]) >= 2
+        assert all(len(g["input_cluster"]["input_ids"]) <= 1 for g in rep["gaps"]), "10 percent cap"
+        assert [g["rank"] for g in rep["gaps"]] == list(range(1, len(rep["gaps"]) + 1))
+        assert all(g["sites"][0]["end_line"] - g["sites"][0]["start_line"] < 40 for g in rep["gaps"])
         try:
             import jsonschema
             sp = os.environ.get("M1_SCHEMA")

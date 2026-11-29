@@ -7,5 +7,4 @@ Independently agent-authored, not human-authored. See BASELINES_M1_M2_PROTOCOL.m
   generic abstention regex in its config. `python3 -B baseline_m1.py --self-test` (set `M1_SCHEMA` to the schema
   path to also validate the output).
 - Not yet written: the M2 baselines (need `m2-space/1` semantics for a no-explicit-space arm) and the probe generator.
-- Executor convention: if an argv element contains `{input}` it is replaced by the input path, else the input is
-  fed on stdin. If the harness uses another convention, only `run_inputs` changes.
+- Executor convention (prereg rev 2): argv holds one literal `{input}` replaced by the absolute path, stdin is /dev/null, timeout is `budget.executor_timeout_seconds`.
