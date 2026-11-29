@@ -266,6 +266,30 @@ class Lifter:
             self.g.add("Relation", tier="single", fields=fields, predicates=[pid], state=None, function=fn, site=self.site(line))
         return pid
 
+    def case_predicates(self, fn, tag, vals, varfields):
+        """Predicates of one `case` clause. A value switch gives one Const predicate over the tag's fields and the clause's literals (`case 0x01, 0x02:`);
+        a tagless switch gives the clause expressions as conditions, exactly as an `if` does."""
+        if not tag:
+            out = []
+            for a in self.atoms(vals):
+                p = self.predicate(fn, a, varfields)
+                if p:
+                    out.append(p)
+            return out
+        fields = self.reads(fn, tag, 0, len(tag))
+        for t in tag:
+            if t[0] == "id" and t[1] in varfields:
+                fields.append(varfields[t[1]])
+        fields = sorted(set(fields))
+        lits = [t[1] for t in vals if t[0] in ("num", "rune", "str")]
+        names = [t[1] for t in vals if t[0] == "id" and t[1] not in ("true", "false", "nil")]
+        if not fields or not (lits or names):
+            return []
+        text = ("%s == %s" % (" ".join(t[1] for t in tag), " | ".join(t[1] for t in vals)))[:160]
+        line = vals[0][2] if vals else tag[0][2]
+        pid = self.g.add("Predicate", kind="Const", op="==", args={"fields": fields, "literal": lits, "text": text}, site=self.site(line), function=fn)
+        return [pid]
+
     # one function -------------------------------------------------
     def analyse(self, fn, toks, lo, hi, with_grammar, with_precedence, start_line=None, ptr_recv=False):
         """Walk the body toks[lo+1:hi]. Emits Outcome, Validator, Probe, Predicate, Field nodes and their edges."""
@@ -309,6 +333,9 @@ class Lifter:
                 for p in pids:
                     g.nodes[p]["stmt_span"] = bspan
                 blk = {"cond": cond if is_if else None, "pred": pids, "probe": None, "span": bspan}
+                if t[1] == "switch":
+                    # a value switch (the tag is any expression but a type assertion) or a tagless switch; its `case` clauses become predicates below
+                    blk["sw"] = {"tag": cond, "typed": any(c[1] == "type" for c in cond), "depth1": depth1}
                 if is_if and depth1:
                     top_if += 1
                     blk["probe"] = top_if
@@ -321,11 +348,47 @@ class Lifter:
                 stack.append(blk)
                 i = j + 1
                 continue
+            if t[0] == "id" and t[1] in ("case", "default") and stack and (stack[-1].get("sw") or stack[-1].get("clause")) and (i == 0 or toks[i - 1][1] != "."):
+                if stack[-1].get("clause"):
+                    stack.pop()
+                sw = stack[-1]["sw"]
+                pids, j = [], i + 1
+                if t[1] == "case":
+                    j, d = i + 1, 0
+                    while j < hi:
+                        tj = toks[j]
+                        if tj[0] == "op" and tj[1] in "([{":
+                            d += 1
+                        elif tj[0] == "op" and tj[1] in ")]}":
+                            d -= 1
+                        elif tj[0] == "op" and tj[1] == ":" and d == 0:
+                            break
+                        j += 1
+                    if with_grammar and not sw["typed"]:
+                        pids = self.case_predicates(fn, sw["tag"], toks[i + 1:j], varfields)
+                else:
+                    j = i + 1 if toks[i + 1][1] != ":" else i + 1
+                clause = {"cond": None, "pred": pids, "probe": None, "clause": True}
+                if sw["depth1"] and t[1] == "case":
+                    top_if += 1
+                    clause["probe"] = top_if
+                    if with_grammar and pids:
+                        for p in pids:
+                            pr = g.add("Probe", predicate=p, precedence=top_if if with_precedence else None, function=fn, site=g.nodes[p]["site"], function_span=fspan, stmt_span=[t[2], toks[j][2] if j < hi else t[2]])
+                            if probes and with_precedence:
+                                g.edge("shadows", probes[-1], pr)
+                            probes.append(pr)
+                stack.append(clause)
+                i = j + 1
+                continue
             if t[0] == "op" and t[1] == "{":
                 stack.append({"cond": None, "pred": [], "probe": None})
             elif t[0] == "op" and t[1] == "}":
                 if stack:
-                    stack.pop()
+                    if stack[-1].get("clause"):
+                        stack.pop()           # the clause ends with the switch it belongs to
+                    if stack:
+                        stack.pop()
             elif t[0] == "id" and i + 1 < hi and toks[i + 1][1] in (":=", "=") and (i == 0 or toks[i - 1][1] in (";", "{", "}") or toks[i - 1][2] != t[2]):
                 e = self._stmt_end(toks, i, hi)
                 self._assign_scan(fn, toks[i:e], varfields)
