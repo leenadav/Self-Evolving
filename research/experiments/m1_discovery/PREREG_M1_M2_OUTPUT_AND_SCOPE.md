@@ -110,12 +110,18 @@ Its sha256 goes in `interface_manifest_sha256`. The integration engineer owns th
     pipeline needs no change. For a candidate's local checks, a system builds the candidate tree with the rebuild
     command and replaces that one element with its own artifact's path.
 - **Rebuild convention** [R6].
-  - `rebuild.argv` contains exactly one element equal to `{tree}` and one equal to `{out}`. The harness or the
-    system's sandbox replaces them with the absolute path of a writable copy of the tree and the path where the
-    artifact must be written (`{out}/` + `rebuild.artifact`).
-  - The command is the language's standard offline build (for Go: `go build -trimpath` with `GOFLAGS=-mod=vendor`,
-    `GOPROXY=off`, `GOTOOLCHAIN=local`, network off). It is written by the adapter per language, never per target,
-    and it is identical across systems, arms and seeds. It is part of the interface manifest and its hash.
+  - Placeholders in `rebuild.argv`: `{tree}` (the absolute path of a writable copy of the tree), `{out}` (the
+    directory where the artifact must be written, as `{out}/` + `rebuild.artifact`) and optionally `{cache}`. Each
+    may stand as a whole element or as the prefix of an element (for example `{tree}/go`). `{tree}` and `{out}`
+    each occur at least once.
+  - `{cache}` is a build cache private to the run. It starts empty, is shared only across that run's own builds,
+    and is deleted after the run. It may be used only for a content-addressed cache, such as Go's `GOCACHE`, which
+    cannot change what is built.
+  - The command is the language's standard offline build, from a per-language recipe. For Go:
+    `env GOFLAGS=-mod=vendor GOPROXY=off GOTOOLCHAIN=local CGO_ENABLED=0 GOCACHE={cache} go -C {tree}/<module dir>
+    build -trimpath -o {out}/<artifact> <main package>`, with no network. The adapter fills only the module
+    directory and the main package, mechanically from the tree. No researcher writes a build step for a target.
+    The command is identical across systems, arms and seeds, and it is part of the interface manifest and its hash.
   - stdin is `/dev/null`. A non-zero exit, a missing artifact or a run past `rebuild.timeout_seconds` is a build
     failure. Locally, a candidate that fails to build has failed. At the gate, a build failure is the hidden-free
     ERROR of section 5.3, raised before any hidden evaluation.
