@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ADAPTER_DIR = os.path.join(os.path.dirname(HERE), "arm_harness")
 sys.path.insert(0, ADAPTER_DIR)
 
+RELEASE_UNREADABLE = ["/mnt/project-files", "/mnt/project-files/gko_v3_release_e1"]  # the harness proves the arm cannot read these (plus the other trees' work dirs, --other-work)
 M1 = {"A0": ("m1_pipeline/m1.py", []), "A2": ("a2_m1/a2.py", [])}
 REFS = {"R-none": ("tests_docs",), "R-all": ("labels", "spec", "second_implementation", "tests_docs")}
 
@@ -130,7 +131,7 @@ def run_config(a):
            "budget": json.loads(a.budget), "tools": ["python3"], "system_ro": ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/ld.so.cache", "/usr/local"],
            "arm_path": "/usr/local/bin:/usr/bin:/bin", "arm_uid": 65534, "arm_gid": 65534,
            "forbid": {"names": ["baseline_prompts", "k1_posthoc", "held_out", "sealed", "companion", "gko_v3_release", "release_e1", "tree_"], "sha256": [], "markers": []},
-           "must_be_unreadable": [], "provenance": True}
+           "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
     print(json.dumps(cfg, indent=1, sort_keys=True))
 
 
@@ -214,6 +215,7 @@ def main():
     c.add_argument("--program-dir", required=True)
     c.add_argument("--program-sha256", required=True)
     c.add_argument("--seed", type=int, default=0)
+    c.add_argument("--other-work", action="append", help="the work dirs of the OTHER trees, for must_be_unreadable (all 11 at launch)")
     c.add_argument("--budget", required=True, help="the frozen budget object, as JSON; never defaulted here")
     k = s.add_parser("check-isolation")
     k.add_argument("--work", required=True)
