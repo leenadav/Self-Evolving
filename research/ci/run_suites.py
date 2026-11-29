@@ -57,6 +57,8 @@ def validate(reg, root):
             continue
         if s.get("shard") not in shards:
             problems.append("%s: shard %r is not in shards" % (sid, s.get("shard")))
+        if "python" in s and not (isinstance(s["python"], str) and os.path.isabs(s["python"])):
+            problems.append("%s: python must be an absolute path" % sid)
         if not isinstance(s.get("root", False), bool):
             problems.append("%s: root must be true or false" % sid)
         if s.get("tier", "pr") not in TIERS:
@@ -187,7 +189,9 @@ def selected(reg, tier, shard=None, only=None):
 
 
 def command(s, root):
-    py = [sys.executable, "-B"]
+    # A given interpreter is resolved through symlinks (/usr/bin/python3 -> /etc/alternatives/... would point out of
+    # a jail that mounts only system directories).
+    py = [os.path.realpath(s["python"]) if s.get("python") else sys.executable, "-B"]
     if s.get("root") and os.geteuid() != 0:
         # sudo resets PATH and HOME: keep the job's PATH (Go, Python) and the environment.
         py = ["sudo", "-E", "env", "PATH=" + os.environ.get("PATH", "")] + py
@@ -295,6 +299,9 @@ def self_test():
         argv, _ = command(dict(reg["suites"][1], root=True), root)
         assert (argv[0] == "sudo") == (os.geteuid() != 0), argv
         assert validate(dict(reg, suites=[dict(reg["suites"][1], root="yes")]), root)
+        # python: an interpreter other than the one running this tool (an absolute path).
+        assert command(dict(reg["suites"][1], python=sys.executable), root)[0][0] == os.path.realpath(sys.executable)
+        assert validate(dict(reg, suites=[dict(reg["suites"][1], python="python3")]), root)
         # Tiers: pr runs pr only, nightly runs both.
         assert [s["id"] for s in selected(reg, "pr")] == ["a", "b", "d"]
         assert [s["id"] for s in selected(reg, "nightly")] == ["a", "b", "c", "d"]
