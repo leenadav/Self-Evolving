@@ -71,6 +71,13 @@ So with probability 1 − δ, the accepted candidate's error is below (ln T + ln
 | C3. The construction never reads data that overlaps the hidden set | If lab traffic used by M1 and the hidden companion share flows, the "fixed sequence" depends on H through Z. Theorem 5 fails, and there is no simple charge. The fix is disjointness, checked by hash before the run. |
 | C4. The randomness is fixed before the run (seeded) | Unseeded randomness is harmless only if it is independent of H. A seed is the cheap way to make that auditable. |
 
+**Remark (multi-word gate answers, added 2026-11-29 for M2 prereg rev 4).** What matters is the set of answers that can occur *before* the first accept, and whether those answers depend on H.
+- Terminal answers that are functions of the submission count and the frozen policy (CLOSED, CAP) carry no information.
+- An ERROR that is a function of the candidate alone, decided before any hidden point is touched, carries no information either. Lemma 4 then holds unchanged.
+- If r ≥ 2 non-terminal answers can depend on H (for example REJECT and an ERROR triggered by a crash on a hidden input), the candidate sequence branches. At most (r^T − 1)/(r − 1) < r^T candidates are reachable, and the bound becomes **(T·ln r + ln 1/δ)/k** [P, same union argument].
+- Folding hidden-input crashes into REJECT restores r = 1 and the (ln T + ln 1/δ)/k bound.
+- Return times must not depend on H, for example by padding; otherwise timing is a further answer channel.
+
 **Answer to (d).** A system can provably expand its own space, for example after rejections, using new sources or wider templates, *without enlarging the leak*, under C1 to C4. The price is ln T per gap in certified error, where T is the number of submissions, not the size of the space. Expansion that uses anything beyond the single bit (C1) or anything correlated with H (C3) enlarges the leak, and must be charged by a transcript count or avoided.
 
 ## 4. Bits per knowledge source and ablations (Q-FL-37 (c))
