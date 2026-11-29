@@ -23,10 +23,16 @@ def main(argv=None):
         ap.add_argument("--" + k, required=True)
     for k in ("stage", "index", "seed", "cap"):
         ap.add_argument("--" + k, type=int, required=True)
+    ap.add_argument("--gen", default=GEN, help="the m3_generator directory (default: this checkout's)")
+    ap.add_argument("--relabel-share", type=float, default=None,
+                    help="relabel mode of the generator (#220); the draw then also decorrelates dispatch, as discover.py does")
     a = ap.parse_args(argv)
-    sys.path.insert(0, GEN)
+    sys.path.insert(0, a.gen)
     import generate as G  # public generator, development part D only
-    task = G.draw(a.condition, a.stage, a.index, a.seed, "D")
+    if a.relabel_share is None:
+        task = G.draw(a.condition, a.stage, a.index, a.seed, "D")
+    else:
+        task = G.draw(a.condition, a.stage, a.index, a.seed, "D", relabel_share=a.relabel_share, decorrelate_dispatch=True)
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.bind(("127.0.0.1", 0))
