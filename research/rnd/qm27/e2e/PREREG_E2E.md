@@ -106,6 +106,19 @@ co-primary (seeds 18 to 20).
     resumed at about 22:15. The manifest also comes after the A1 commit.
   - Read access: only this integration-engineer session's container scratch space. Nothing was copied to shared
     storage, and no other session or person had access.
+- **File times per arm** (UTC mtimes of the reports and call logs; 180 files per planner arm):
+
+  | Arm | Earliest | Latest |
+  |---|---|---|
+  | A-learned | 21:19:31 | 21:27:16 |
+  | A-nomass | 21:19:32 | 21:27:17 |
+  | A-pool-site | 21:19:33 | 21:27:18 |
+  | A-rand-site | 21:19:34 | 21:27:19 |
+  | A-notraffic | 22:04:53 | 22:06:31 |
+  | P (25 P.json in the manifest) | 21:44:20 | 22:46:25 |
+
+  The four planner arms written before A1 all date from 21:19 to 21:27. A-notraffic dates from 22:04 onward.
+- P files written after the manifest will be listed separately in the final handoff manifest, as "after the 925".
 - **(b) A-notraffic** ran only after the A1 commit (354badb, 22:04:05 UTC). Its first report was written at
   22:04:53 UTC, with `fit_notraffic.py` and `weights_notraffic.json` (5587273f…) in the sidecar.
 - **(c) Secondaries.** Every A1.2 secondary is exploratory. The primary stays A-learned against P (section 5).
