@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Run every test suite and --self-test in research/, as listed in research/ci/suites.json.
 
-The registry is the single list of what CI runs. --check-registry fails when the tree holds a suite the registry
-does not name, so a new suite cannot be silently left out of CI (before this tool, 11 of 13 unittest suites and
-all but three --self-test scripts were never run). A suite is found by:
+Every suite in the tree runs, registered or not (before this tool, 11 of 13 unittest suites and all but three
+--self-test scripts were never run). The registry sets a suite's shard, tier (pr or nightly), timeout and root;
+a suite it does not name runs with defaults (auto_suites), and --check-registry lists those as notes. A suite is
+found by:
   - a directory that holds a tracked test_*.py file (a unittest suite, run with run_tests_strict.py, where a
     skipped test fails the run);
   - a tracked .py file whose source holds the string "--self-test" (run as `python -B FILE --self-test`);
@@ -69,6 +70,8 @@ def validate(reg, root):
                 problems.append("%s: no file %s" % (sid, s.get("path")))
             elif s["kind"] == "selftest" and "--self-test" not in p.read_text(encoding="utf-8", errors="replace"):
                 problems.append("%s: %s has no --self-test" % (sid, s["path"]))
+    if reg.get("auto_shard", "fast") not in shards:
+        problems.append("auto_shard %r is not in shards" % reg.get("auto_shard", "fast"))
     for key, reason in (reg.get("not_run") or {}).items():
         if not str(reason).strip():
             problems.append("not_run %s: give a reason" % key)
@@ -128,6 +131,29 @@ def registry_gaps(reg, root):
         if os.path.normpath(f) not in covered_files | excluded:
             gaps.append("self-test not in suites.json: %s" % f)
     return gaps
+
+
+def auto_suites(reg, root):
+    """Entries for the suites the registry does not name, so a new suite runs in CI without a registry edit:
+    a unittest directory and a --self-test script run in the 'auto_shard' (default fast) on every change, a
+    *selftest*.py script (often long) in the nightly tier. Each has a 15-minute timeout. Register a suite to give
+    it a shard, a tier, root or a longer timeout; list it in not_run to keep it out."""
+    shard = reg.get("auto_shard", "fast")
+    out = []
+    for gap in registry_gaps(reg, root):
+        kind, path = gap.split(": ", 1)
+        entry = {"id": "auto:" + path, "shard": shard, "timeout": 900, "auto": True}
+        if kind.startswith("unittest"):
+            if os.path.basename(path) == "tests":
+                entry.update(kind="unittest", cwd=os.path.dirname(path), start="tests")
+            else:
+                entry.update(kind="unittest", cwd=path, start=".")
+        elif "selftest" in os.path.basename(path).lower() or "self_test" in os.path.basename(path).lower():
+            entry.update(kind="script", path=path, args=[], tier="nightly")
+        else:
+            entry.update(kind="selftest", path=path)
+        out.append(entry)
+    return out
 
 
 def workflow_shards(path):
@@ -213,7 +239,7 @@ def self_test():
             {"id": "a", "kind": "unittest", "cwd": "research/a", "start": "tests", "shard": "s"},
             {"id": "b", "kind": "selftest", "path": "research/b/tool.py", "shard": "s"},
             {"id": "c", "kind": "script", "path": "research/b/my_selftest.py", "args": [], "shard": "s", "tier": "nightly"}],
-            "not_run": {}}
+            "not_run": {}, "auto_shard": "s"}
         assert validate(reg, root) == [], validate(reg, root)
         assert registry_gaps(reg, root) == [], registry_gaps(reg, root)
         # A suite left out of the registry is reported, of each of the three kinds.
@@ -227,6 +253,25 @@ def self_test():
         assert registry_gaps(r, root) == [] and validate(r, root) == []
         assert validate(dict(r, not_run={"research/a/tests": " "}), root)
         assert validate(dict(r, not_run={"research/zz": "gone"}), root)
+        # Suites left out of the registry still run, from auto_suites: a unittest directory and a --self-test on
+        # every change, a *selftest* script nightly.
+        auto = auto_suites(dict(reg, suites=[]), root)
+        by_id = {e["id"]: e for e in auto}
+        assert by_id["auto:research/a/tests"]["cwd"] == "research/a" and by_id["auto:research/a/tests"]["start"] == "tests"
+        assert by_id["auto:research/b/tool.py"]["kind"] == "selftest" and by_id["auto:research/b/tool.py"].get("tier", "pr") == "pr"
+        assert by_id["auto:research/b/my_selftest.py"]["tier"] == "nightly"
+        assert validate(dict(reg, suites=auto), root) == [], validate(dict(reg, suites=auto), root)
+        devnull = open(os.devnull, "w")
+        old, sys.stdout = sys.stdout, devnull
+        try:
+            assert run(selected(dict(reg, suites=auto), "nightly"), root, quiet=True) == 0
+        finally:
+            sys.stdout = old
+            devnull.close()
+        assert auto_suites(reg, root) == []
+        r = {k: v for k, v in reg.items() if k != "auto_shard"}
+        assert {e["shard"] for e in auto_suites(dict(r, suites=[]), root)} == {"fast"}   # the default
+        assert validate(r, root) == ["auto_shard 'fast' is not in shards"]
         # Registry errors: repeated id, unknown shard, kind or tier, missing path, selftest without --self-test.
         bad = [dict(reg["suites"][0]), dict(reg["suites"][0], id="g", shard="nope"), dict(reg["suites"][1], id="h", kind="x"),
                dict(reg["suites"][1], id="d", tier="weekly"), dict(reg["suites"][1], id="e", path="research/b/none.py"),
@@ -272,7 +317,8 @@ def main(argv=None):
     reg = load(REGISTRY)
     problems = validate(reg, ROOT)
     if a.check_registry:
-        problems += registry_gaps(reg, ROOT)
+        for g in registry_gaps(reg, ROOT):
+            print("registry note (runs automatically, register it to set its shard or tier): " + g)
         wf = workflow_shards(ROOT / ".github" / "workflows" / "ci.yml")
         if wf != reg["shards"]:
             problems.append("ci.yml matrix shards %s differ from suites.json shards %s" % (wf, reg["shards"]))
@@ -289,6 +335,7 @@ def main(argv=None):
         for p in problems:
             print("registry: " + p)
         return 1
+    reg = dict(reg, suites=reg["suites"] + auto_suites(reg, ROOT))
     if a.matrix:
         shards = [sh for sh in reg["shards"] if selected(reg, a.tier, shard=sh)]
         print(json.dumps(shards))

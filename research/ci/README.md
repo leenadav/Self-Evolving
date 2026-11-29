@@ -9,7 +9,7 @@ when every job is, so it is the one check to require on `main`.
 | `static` | No hidden, held-out or sealed data, raw capture (by name or magic bytes, also inside `.gz`), TLS key log, raw byte strings in data files, or file over 1 MiB | `check_no_hidden_data.py`, `data_guard.json` |
 | `static` | Every Python file compiles; ruff with correctness rules only (no style, no formatter: that would rewrite frozen files) | `ruff.toml` |
 | `static` | Workflow policy: actions pinned to full SHAs, read-only token, no persisted credentials, job timeouts, no secrets, no `pull_request_target`, no template injection in `run:` | `check_workflow_policy.py` |
-| `static` | Every unittest suite, `--self-test` script and `*selftest*.py` in `research/` is in the registry (or in `not_run` with a reason), and the ci.yml matrix lists the registry's shards | `run_suites.py --check-registry`, `suites.json` |
+| `static` | The registry is valid, the ci.yml matrix lists its shards, and unregistered suites are listed (they still run, with defaults) | `run_suites.py --check-registry`, `suites.json` |
 | `suites` | Every registered suite, in four parallel shards (`slow-a`, `slow-b`, `mid`, `fast`); a skipped test fails. The nightly run adds the `nightly` tier (the M3 generator's V1 to V10, about 7 minutes) | `run_suites.py`, `run_tests_strict.py` |
 | `go` | Applies the committed patches (C gate v2, L1 loop, variant F) to protocol-detector at `352b00c`, checks the 35 frozen files of the result, runs `go test -short` on `exp/l1`, `exp/fprim`, `exp/cnull`; gofmt, vet and build of the knockout classifier and G-KO `kinds_v3` | `clone_check.py` |
 
@@ -35,8 +35,9 @@ Rules:
 - A new `*.sha256` sidecar is checked automatically. If an entry does not sit next to it (`name`, `name.txt`,
   `src/<name>.txt`), map it in `pins.json` `sidecar_aliases`. A new top-level `*_sha256` field in a listed
   manifest fails until it is mapped.
-- A new test suite or `--self-test` goes into `suites.json` (pick the shard by its run time). CI fails until it
-  does. A suite that cannot run in CI goes in `not_run` with the reason.
+- A new test suite or `--self-test` runs automatically (unittest and `--self-test` in the `fast` shard,
+  `*selftest*.py` nightly, 15-minute timeout). Add it to `suites.json` to give it a shard, tier, timeout or
+  `root`. A suite that cannot run in CI goes in `not_run` with the reason.
 - `data_guard.json` exceptions are pinned by sha256 with a reason. Never add one for hidden data: commit its
   hash only.
 - Reused from protocol-detector at `352b00c` (read only): the action SHAs and workflow hardening of `ci.yml`,

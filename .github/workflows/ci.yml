@@ -78,13 +78,13 @@ jobs:
           echo "ruff: no findings ($(ruff --version))" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Workflow policy
         run: python -B research/ci/check_workflow_policy.py --summary "$GITHUB_STEP_SUMMARY"
-      - name: Every suite in research/ is in the registry
+      - name: Suite registry valid; unregistered suites listed (they still run)
         run: python -B research/ci/run_suites.py --check-registry --summary "$GITHUB_STEP_SUMMARY"
 
   suites:
     name: tests (${{ matrix.shard }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 60   # the nightly tier's M3 self-tests run 7 and over 15 minutes; a PR shard takes about 6
     strategy:
       fail-fast: false
       matrix:
