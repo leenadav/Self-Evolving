@@ -32,7 +32,7 @@ def attempt(a, cfg, tree, system, seed, idx, ref, hdir):
     cmd = "mount -t tmpfs tmpfs /mnt && exec python3 -I -B %s run --config %s --arm %s --harness-root %s" % (a.harness, cpath, system, hroot)
     p = subprocess.run(["unshare", "-m", "-p", "-f", "--mount-proc", "sh", "-c", cmd], capture_output=True, text=True)
     runs = os.path.join(hroot, "runs")
-    pre = doc["run_id"] + "." + system + "." + ref + ".s%d" % idx  # the harness names the run by seed INDEX
+    pre = doc["run_id"] + "." + system + "." + ref + ".s0"  # the harness names the run by the index inside the config's one-element seeds list: always s0
     dirs = sorted(d for d in os.listdir(runs) if d.startswith(pre + "-")) if os.path.isdir(runs) else []
     ok, why = False, "no run dir"
     if dirs:
@@ -50,7 +50,8 @@ def attempt(a, cfg, tree, system, seed, idx, ref, hdir):
 
 def one(a, cfg, tree, system, seed, idx, ref):
     out = []
-    for n, hdir in enumerate([a.harness_dir] + ["%s_retry%d" % (a.harness_dir, k) for k in range(1, 0 if a.no_retry else a.max_attempts)][: 0 if a.no_retry else a.max_attempts - 1]):  # an invalid run (trace lost or no report) is re-run once in a fresh root, same seed
+    base = a.harness_dir if idx == 0 else "%s_s%d" % (a.harness_dir, idx)  # one harness root per seed index: the same run id twice in a root reads as a restart
+    for n, hdir in enumerate([base] + ["%s_retry%d" % (base, k) for k in range(1, 0 if a.no_retry else a.max_attempts)][: 0 if a.no_retry else a.max_attempts - 1]):  # an invalid run (trace lost or no report) is re-run once in a fresh root, same seed
         tag, rd, res = attempt(a, cfg, tree, system, seed, idx, ref, hdir)
         out.append("[%s] %s" % (hdir, res))
         if res.startswith("VALID") or res.startswith("config refused") or "trace incomplete" not in res:  # retry only on no report plus the tracer error (CF)
