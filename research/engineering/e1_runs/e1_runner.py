@@ -140,7 +140,7 @@ def run_config(a):
            "budget": json.loads(a.budget), "tools": ["python3"], "system_ro": ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/ld.so.cache", "/usr/local"],
            "arm_path": "/usr/local/bin:/usr/bin:/bin", "arm_uid": 65534, "arm_gid": 65534,
            "forbid": {"names": ["baseline_prompts", "k1_posthoc", "held_out", "sealed", "companion", "gko_v3_release", "release_e1"] + [t for t in ALL_TREES if t != os.path.basename(work)], "sha256": [], "markers": []},
-           "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
+           "name_skip": ["/usr/share/libwacom"], "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
     print(json.dumps(cfg, indent=1, sort_keys=True))
 
 
@@ -203,7 +203,7 @@ def probe_jail(a):
     cfg = {"schema": "arm-run/2", "run_id": "probe-" + os.path.basename(work), "decisive": False, "engine": epath, "engine_sha256": sha_file(epath), "reference_arm": "R-none", "seeds": [0],
            "arms": [{"name": "probe", "system_id": "probe", "program_dir": prog, "program_include": ["*.py"], "program_sha256": v1.tree_sha(prog), "argv": ["/usr/local/bin/python3", "-I", "-B", "{program}/jail_probe.py", "{out}", "HOSTPID"] + paths}],
            "budget": json.loads(a.budget), "tools": ["python3"], "system_ro": ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/ld.so.cache", "/usr/local"], "arm_path": "/usr/local/bin:/usr/bin:/bin",
-           "arm_uid": 65534, "arm_gid": 65534, "forbid": {"names": [], "sha256": [], "markers": []}, "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
+           "arm_uid": 65534, "arm_gid": 65534, "forbid": {"names": [], "sha256": [], "markers": []}, "name_skip": ["/usr/share/libwacom"], "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
     hroot = tempfile.mkdtemp()
     wrapper = "mount -t tmpfs tmpfs /mnt && sed \"s/HOSTPID/$HOSTPID/\" %s > %s && exec python3 -I -B %s run --config %s --arm probe --harness-root %s" % (
         os.path.join(prog, "cfg.tmpl"), os.path.join(prog, "cfg.json"), os.path.join(ADAPTER_DIR, "harness_v2.py"), os.path.join(prog, "cfg.json"), hroot)

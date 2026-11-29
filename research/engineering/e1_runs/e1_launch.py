@@ -52,13 +52,14 @@ def main():
     ap.add_argument("--harness-dir", default="harness", help="a fresh dir name per attempt: a refused attempt stays on record and must not look like a restart")
     ap.add_argument("--reference-arm", default="R-none")
     ap.add_argument("--only", action="append", help="tree:system:seed_index")
+    ap.add_argument("--exclude", action="append", help="tree:system:seed_index already run")
     a = ap.parse_args()
     cfg = json.load(open(a.config))
     sd = json.load(open(a.seeds_file))
     for i, (s, salt) in enumerate(zip(sd["seeds"], sd["salts"])):
         assert hashlib.sha256(("e1-seed|%d|%d|%s" % (i, s, salt)).encode()).hexdigest() == cfg["seeds"]["commitments_sha256"][i], "seed %d does not match its commitment" % i
     os.makedirs(os.path.join(a.out, "runs"), exist_ok=True)
-    jobs = [(t, s, sd["seeds"][i]) for i in range(3) for t in cfg["trees"] for s in ("A0", "A2") if not a.only or "%s:%s:%d" % (t, s, i) in a.only]
+    jobs = [(t, s, sd["seeds"][i]) for i in range(3) for t in cfg["trees"] for s in ("A0", "A2") if (not a.only or "%s:%s:%d" % (t, s, i) in a.only) and "%s:%s:%d" % (t, s, i) not in (a.exclude or [])]
     log = open(os.path.join(a.out, "launch.log"), "a")
     with concurrent.futures.ThreadPoolExecutor(a.parallel) as ex:
         futs = [ex.submit(one, a, cfg, t, s, sd_, a.reference_arm) for t, s, sd_ in jobs]
