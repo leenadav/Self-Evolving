@@ -257,6 +257,7 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
 | H-M-06 | A meta-learned search order gains ≥ 0.5 bits after 30 families; 0 under a placebo | open [P] | R8 |
 | H-M-07 | Gain correlates with typed-signature overlap (Spearman ≥ 0.5) | open [P] | R9 |
 | H-M-08 | ≤ 20 queries per field recover out-of-family relations at precision ≥ 0.9; traffic alone does not | open [P] | R10 |
+| H-M-09 | On M3, a K-prior store clears "0.7 of fresh" on the recipe layer after about 10 accepted fixes (table learning); an E1-learned store loses 1.76 bits on E3 (pure) and 0.32 bits (w = ½) | open [P], from computed tables | M10 |
 | C-M-01 | No traffic-only learner certifies a relation grammar (Gold-type) | conjecture | R6 |
 | C-M-02 | A system cannot certify an improvement of its own acceptance criterion from within | conjecture | R6 |
 
@@ -282,6 +283,8 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
   - "Cost at most 0.7 of fresh" needs a true ratio of 0.37 to 0.56 for 80 % power.
   - "Negative transfer at most 1.1" has power only 0.10 to 0.29 even when the true transfer is zero, and needs 327 to 2,900 tasks.
 
+- **Naive no-label planner (29 Nov, 30 D tasks).** Candidates are (offset, value) pairs that are frequent in traffic and absent from T's source literals. A ≥ 50 %-pure candidate is ranked first on 1/30 tasks and within the top 10 on 10/30. This confirms M09: without features aligned with the gap, active gain is small (P(10) about 0.33 against passive 0.20).
+
 ## 7. Open questions
 
 - Q-M-01 to Q-M-20 are in `README.md`.
@@ -304,6 +307,8 @@ Ranked by expected impact.
 | 5 | Anti-unification of accepted fixes | Engineer | medium | 3 |
 
 ## 9. Log
+
+- **2026-11-29, round 3 (own initiative).** M10: E-CUM's recipe-layer ceiling on M3 is KL(P ‖ q₀), 2.15 to 2.71 bits. K-prior reaches 0.94 bits at 10 fixes and 1.67 at 40. A table shift (E1 → E3) costs −1.76 bits pure and −0.32 with w = ½. Run the naive no-label planner experiment.
 
 - **2026-11-29, round 2.** M09 (active acquisition, for an ACQ-1 prereg): Props 1 to 3, the surface-feature measurement, and the dependency on relabel recipes and V11. H-M-01 revised. Plan v2's H-CUM bars were checked against power (section 6).
 
