@@ -171,12 +171,32 @@ PROBE = ("import os, sys, errno\n"
 def check_eacces(a):
     """As a distinct high uid (setpriv, no groups), open() every named path (file: read one byte; directory: list it). Each must fail with EACCES; ENOENT or OPENED is a failure of the check."""
     res = {}
-    for p in a.path:
+    for p in list(a.path) + list(a.gone):
         r = subprocess.run(["setpriv", "--reuid", str(a.uid), "--regid", str(a.uid), "--clear-groups", "--", sys.executable, "-I", "-B", "-c", PROBE, p], capture_output=True, text=True)
         res[p] = (r.stdout.strip() or r.stderr.strip()[-200:])
-    out = {"uid": a.uid, "results": res, "all_eacces": all(v == "EACCES" for v in res.values())}
+    want = dict([(p, "EACCES") for p in a.path] + [(p, "ENOENT") for p in a.gone])
+    out = {"uid": a.uid, "results": res, "expected": want, "all_eacces": all(res[p] == want[p] for p in want), "mount_ns_hides_mnt": not os.path.exists("/mnt/project-files")}
     print(json.dumps(out, sort_keys=True, indent=1))
     return 0 if out["all_eacces"] else 1
+
+
+def stage(a):
+    mp = os.path.join(a.release, "MANIFEST.sha256")
+    if sha_file(mp) != a.manifest_sha256:
+        raise Refuse("manifest sha256 differs from the pinned one")
+    os.makedirs(a.dest)
+    n = 0
+    for line in open(mp):
+        h, name = line.split()
+        if not name.startswith("tree_") or "/" in name:
+            raise Refuse("unexpected manifest entry %r" % name)
+        dst = os.path.join(a.dest, name)
+        shutil.copyfile(os.path.join(a.release, name), dst)
+        if sha_file(dst) != h:
+            raise Refuse("%s differs from the manifest" % name)
+        n += 1
+    shutil.copyfile(mp, os.path.join(a.dest, "MANIFEST.sha256"))
+    print("%d archives staged and verified" % n)
 
 
 def manifest(a):
@@ -223,12 +243,17 @@ def main():
     k.add_argument("--others", action="append")
     e = s.add_parser("check-eacces")
     e.add_argument("--uid", type=int, required=True)
-    e.add_argument("--path", action="append", required=True)
+    e.add_argument("--path", action="append", default=[], help="must fail with EACCES")
+    e.add_argument("--gone", action="append", default=[], help="must fail with ENOENT (absent in the launch mount namespace)")
+    g = s.add_parser("stage", help="copy the release archives to local disk and verify them against the manifest (the only step that reads the release folder)")
+    g.add_argument("--release", required=True)
+    g.add_argument("--manifest-sha256", required=True)
+    g.add_argument("--dest", required=True)
     m = s.add_parser("manifest")
     m.add_argument("--out", required=True)
     a = ap.parse_args()
     try:
-        r = {"prepare": prepare, "config": run_config, "check-isolation": check_isolation, "check-eacces": check_eacces, "manifest": manifest}[a.cmd](a)
+        r = {"prepare": prepare, "config": run_config, "check-isolation": check_isolation, "check-eacces": check_eacces, "stage": stage, "manifest": manifest}[a.cmd](a)
     except Refuse as e:
         print("refused: %s" % e, file=sys.stderr)
         return 2

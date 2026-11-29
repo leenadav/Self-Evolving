@@ -103,6 +103,7 @@ class Eacces(unittest.TestCase):
 
         class A:
             uid = 64123
+            gone = []
             path = [os.path.join(priv, "f")]
         self.assertEqual(R.check_eacces(A), 0)
         A.path = [pub]
