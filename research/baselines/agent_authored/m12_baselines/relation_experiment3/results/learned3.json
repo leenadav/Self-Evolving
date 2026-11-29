@@ -1,0 +1,455 @@
+{
+ "learner_commit": "13e9e67",
+ "datasets": {
+  "K5|L1": {
+   "relations": []
+  },
+  "K5|L2": {
+   "relations": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 10,
+       "width": 2,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": 1011,
+     "support": 1.0,
+     "views": 480,
+     "gain_bits": 3012.4,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1785.5,
+       "views": 240,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1835.5,
+       "views": 240,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 461,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    }
+   ]
+  },
+  "K5|L3": {
+   "relations": []
+  },
+  "K5|L4": {
+   "relations": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 0,
+       "width": 1,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": -2,
+     "support": 1.0,
+     "views": 480,
+     "gain_bits": 2722.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1490.3,
+       "views": 240,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1503.3,
+       "views": 240,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 464,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    }
+   ]
+  },
+  "K6|L1": {
+   "relations": []
+  },
+  "K6|L2": {
+   "relations": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 10,
+       "width": 2,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": 1011,
+     "support": 1.0,
+     "views": 480,
+     "gain_bits": 3012.4,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1785.5,
+       "views": 240,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1835.5,
+       "views": 240,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 461,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    }
+   ]
+  },
+  "K6|L3": {
+   "relations": []
+  },
+  "K6|L4": {
+   "relations": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 0,
+       "width": 1,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": -2,
+     "support": 1.0,
+     "views": 480,
+     "gain_bits": 2722.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1490.3,
+       "views": 240,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1503.3,
+       "views": 240,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 464,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    }
+   ]
+  },
+  "K7|L1": {
+   "relations": []
+  },
+  "K7|L2": {
+   "relations": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 10,
+       "width": 2,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": 1011,
+     "support": 1.0,
+     "views": 480,
+     "gain_bits": 3012.4,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1785.5,
+       "views": 240,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1835.5,
+       "views": 240,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 461,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    }
+   ]
+  },
+  "K7|L3": {
+   "relations": []
+  },
+  "K7|L4": {
+   "relations": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 0,
+       "width": 1,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": -2,
+     "support": 1.0,
+     "views": 480,
+     "gain_bits": 2722.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1490.3,
+       "views": 240,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1503.3,
+       "views": 240,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 464,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    }
+   ]
+  },
+  "K8|L1": {
+   "relations": []
+  },
+  "K8|L2": {
+   "relations": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 10,
+       "width": 2,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": 1011,
+     "support": 1.0,
+     "views": 480,
+     "gain_bits": 3012.4,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1785.5,
+       "views": 240,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1835.5,
+       "views": 240,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 461,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    }
+   ]
+  },
+  "K8|L3": {
+   "relations": []
+  },
+  "K8|L4": {
+   "relations": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 0,
+       "width": 1,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": -2,
+     "support": 1.0,
+     "views": 480,
+     "gain_bits": 2722.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1490.3,
+       "views": 240,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1503.3,
+       "views": 240,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 464,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    }
+   ]
+  },
+  "K9|L1": {
+   "relations": []
+  },
+  "K9|L2": {
+   "relations": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 10,
+       "width": 2,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": 1011,
+     "support": 1.0,
+     "views": 480,
+     "gain_bits": 3012.4,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1785.5,
+       "views": 240,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1835.5,
+       "views": 240,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 461,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    }
+   ]
+  },
+  "K9|L3": {
+   "relations": []
+  },
+  "K9|L4": {
+   "relations": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 0,
+       "width": 1,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": -2,
+     "support": 1.0,
+     "views": 480,
+     "gain_bits": 2722.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1490.3,
+       "views": 240,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1503.3,
+       "views": 240,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 464,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,6665 @@
+{
+ "alpha": 1.0,
+ "build_compute": {
+  "check_calls": 109826,
+  "submit_calls": 217,
+  "wall_seconds": 420.3
+ },
+ "counts": {
+  "off": {
+   "0": 192,
+   "1": 8
+  },
+  "template": {
+   "s1.add-arm": 4,
+   "s1.add-literal": 12,
+   "s1.add-table-entry": 1,
+   "s1.clear-mask-bit": 2,
+   "s1.reorder-rules": 28,
+   "s2.add-arm": 27,
+   "s2.add-literal": 11,
+   "s2.add-table-entry": 6,
+   "s2.add-version-branch": 2,
+   "s2.reorder-rules": 2,
+   "s3.add-arm": 1,
+   "s3.add-literal": 23,
+   "s4.add-arm": 2,
+   "s4.add-literal": 24,
+   "s4.reorder-rules": 1,
+   "s5.add-literal": 4,
+   "s5.raise-limit": 1,
+   "s5.widen-bound": 11,
+   "s6.add-arm": 2,
+   "s6.add-literal": 4,
+   "s6.add-table-entry": 4,
+   "s6.add-version-branch": 2,
+   "s6.raise-limit": 7,
+   "s7.add-version-branch": 6,
+   "s7.reorder-rules": 1,
+   "s7.widen-bound": 6,
+   "s8.add-arm": 1,
+   "s8.raise-limit": 5
+  },
+  "vrule_given_shape": {
+   "1": {
+    "v-doc": 31,
+    "v-next": 14,
+    "v-spec": 2
+   },
+   "2": {
+    "v-doc": 27,
+    "v-next": 15,
+    "v-sibling": 1,
+    "v-spec": 5
+   },
+   "3": {
+    "v-extreme": 11,
+    "v-mode": 1,
+    "v-spec": 12
+   },
+   "4": {
+    "v-next": 3,
+    "v-spec": 24
+   },
+   "5": {
+    "v-extreme": 5,
+    "v-mode": 1,
+    "v-sibling": 1,
+    "v-spec": 9
+   },
+   "6": {
+    "v-doc": 4,
+    "v-next": 7,
+    "v-sibling": 1,
+    "v-spec": 7
+   },
+   "7": {
+    "v-doc": 2,
+    "v-extreme": 2,
+    "v-spec": 9
+   },
+   "8": {
+    "v-extreme": 1,
+    "v-mode": 2,
+    "v-spec": 3
+   }
+  }
+ },
+ "factorisation": "P(template) * P(vrule | shape) * P(off)",
+ "learn": {
+  "check_cap": 5000,
+  "condition": "E1",
+  "infeasible_draws": 0,
+  "n_accepted": 200,
+  "n_learn": 200,
+  "part": "D",
+  "seed": 11,
+  "stage": 1
+ },
+ "learn_tasks": [
+  {
+   "N": 1020,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-version-branch",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:add-version-branch",
+     "ks:add-version-branch@7",
+     "shape:7",
+     "vrule:v-spec",
+     "vs:v-spec@7"
+    ],
+    "template": "s7.add-version-branch",
+    "vrule": "v-spec"
+   },
+   "check_calls": 649,
+   "family": [
+    "L1",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 1,
+   "key": 7,
+   "recipe": [
+    "add-version-branch",
+    "v-spec"
+   ],
+   "task_seed": 419844127693
+  },
+  {
+   "N": 2712,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "clear-mask-bit",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:clear-mask-bit",
+     "ks:clear-mask-bit@1",
+     "shape:1",
+     "vrule:v-spec",
+     "vs:v-spec@1"
+    ],
+    "template": "s1.clear-mask-bit",
+    "vrule": "v-spec"
+   },
+   "check_calls": 257,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 2,
+   "key": 1,
+   "recipe": [
+    "clear-mask-bit",
+    "v-spec"
+   ],
+   "task_seed": 900141368839
+  },
+  {
+   "N": 2796,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@3",
+     "shape:3",
+     "vrule:v-extreme",
+     "vs:v-extreme@3"
+    ],
+    "template": "s3.add-arm",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 2381,
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "index": 3,
+   "key": 3,
+   "recipe": [
+    "add-arm",
+    "v-extreme"
+   ],
+   "task_seed": 329792885621
+  },
+  {
+   "N": 1188,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@6",
+     "shape:6",
+     "vrule:v-next",
+     "vs:v-next@6"
+    ],
+    "template": "s6.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 11,
+   "family": [
+    "L3",
+    "D2",
+    "N1",
+    6
+   ],
+   "index": 4,
+   "key": 6,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 210560118516
+  },
+  {
+   "N": 1182,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "0",
+    "shape": 8,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@8",
+     "shape:8",
+     "vrule:v-extreme",
+     "vs:v-extreme@8"
+    ],
+    "template": "s8.raise-limit",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 527,
+   "family": [
+    "L2",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 5,
+   "key": 8,
+   "recipe": [
+    "raise-limit",
+    "v-extreme"
+   ],
+   "task_seed": 530678448905
+  },
+  {
+   "N": 1056,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@5",
+     "shape:5",
+     "vrule:v-spec",
+     "vs:v-spec@5"
+    ],
+    "template": "s5.widen-bound",
+    "vrule": "v-spec"
+   },
+   "check_calls": 361,
+   "family": [
+    "L4",
+    "D2",
+    "N2",
+    6
+   ],
+   "index": 6,
+   "key": 5,
+   "recipe": [
+    "widen-bound",
+    "v-spec"
+   ],
+   "task_seed": 269843583255
+  },
+  {
+   "N": 1152,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 151,
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 7,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 226044192580
+  },
+  {
+   "N": 1950,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1359,
+   "family": [
+    "L4",
+    "D4",
+    "N3",
+    20
+   ],
+   "index": 8,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 291295192039
+  },
+  {
+   "N": 1074,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 18,
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "index": 9,
+   "key": 2,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 247173208737
+  },
+  {
+   "N": 1458,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 226,
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 10,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 169153099081
+  },
+  {
+   "N": 1950,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@5",
+     "shape:5",
+     "vrule:v-spec",
+     "vs:v-spec@5"
+    ],
+    "template": "s5.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 733,
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    20
+   ],
+   "index": 11,
+   "key": 5,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 868181076458
+  },
+  {
+   "N": 1104,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 88,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 12,
+   "key": 1,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 401024513062
+  },
+  {
+   "N": 1152,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-extreme",
+     "vs:v-extreme@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 719,
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "index": 13,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 375514564076
+  },
+  {
+   "N": 1104,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 585,
+   "family": [
+    "L3",
+    "D2",
+    "N1",
+    6
+   ],
+   "index": 14,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 801181064703
+  },
+  {
+   "N": 2868,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-literal",
+    "vrule": "v-doc"
+   },
+   "check_calls": 8,
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "index": 15,
+   "key": 2,
+   "recipe": [
+    "add-literal",
+    "v-doc"
+   ],
+   "task_seed": 113258626562
+  },
+  {
+   "N": 1140,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-table-entry",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:add-table-entry",
+     "ks:add-table-entry@6",
+     "shape:6",
+     "vrule:v-sibling",
+     "vs:v-sibling@6"
+    ],
+    "template": "s6.add-table-entry",
+    "vrule": "v-sibling"
+   },
+   "check_calls": 251,
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 16,
+   "key": 6,
+   "recipe": [
+    "add-table-entry",
+    "v-sibling"
+   ],
+   "task_seed": 484844235001
+  },
+  {
+   "N": 2652,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 128,
+   "family": [
+    "L3",
+    "D4",
+    "N1",
+    30
+   ],
+   "index": 17,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 330015468767
+  },
+  {
+   "N": 2886,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-table-entry",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-table-entry",
+     "ks:add-table-entry@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-table-entry",
+    "vrule": "v-next"
+   },
+   "check_calls": 618,
+   "family": [
+    "L3",
+    "D4",
+    "N1",
+    30
+   ],
+   "index": 18,
+   "key": 2,
+   "recipe": [
+    "add-table-entry",
+    "v-next"
+   ],
+   "task_seed": 77086135478
+  },
+  {
+   "N": 2784,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-spec",
+     "vs:v-spec@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1279,
+   "family": [
+    "L3",
+    "D4",
+    "N1",
+    30
+   ],
+   "index": 19,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 908279796459
+  },
+  {
+   "N": 1134,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-version-branch",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-version-branch",
+     "ks:add-version-branch@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-version-branch",
+    "vrule": "v-next"
+   },
+   "check_calls": 234,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 20,
+   "key": 2,
+   "recipe": [
+    "add-version-branch",
+    "v-next"
+   ],
+   "task_seed": 434268227269
+  },
+  {
+   "N": 1062,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 188,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 21,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 592662170977
+  },
+  {
+   "N": 1248,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-spec",
+     "vs:v-spec@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 553,
+   "family": [
+    "L3",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 22,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 843544862622
+  },
+  {
+   "N": 1080,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 52,
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 23,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 167273021510
+  },
+  {
+   "N": 2712,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 118,
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 24,
+   "key": 1,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 980835580897
+  },
+  {
+   "N": 1608,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-spec",
+     "vs:v-spec@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1201,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    20
+   ],
+   "index": 25,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 1022909965672
+  },
+  {
+   "N": 1230,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 6,
+   "family": [
+    "L2",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 26,
+   "key": 1,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 262939495451
+  },
+  {
+   "N": 1698,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-extreme",
+     "vs:v-extreme@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 1421,
+   "family": [
+    "L4",
+    "D4",
+    "N3",
+    20
+   ],
+   "index": 27,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 43501634426
+  },
+  {
+   "N": 2880,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-spec",
+     "vs:v-spec@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 2107,
+   "family": [
+    "L2",
+    "D3",
+    "N1",
+    30
+   ],
+   "index": 28,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 83159043089
+  },
+  {
+   "N": 1944,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "1",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 610,
+   "family": [
+    "L2",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 29,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 247757240546
+  },
+  {
+   "N": 2898,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@7",
+     "shape:7",
+     "vrule:v-extreme",
+     "vs:v-extreme@7"
+    ],
+    "template": "s7.widen-bound",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 2855,
+   "family": [
+    "L3",
+    "D3",
+    "N1",
+    30
+   ],
+   "index": 30,
+   "key": 7,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 732010445751
+  },
+  {
+   "N": 1896,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-version-branch",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:add-version-branch",
+     "ks:add-version-branch@6",
+     "shape:6",
+     "vrule:v-doc",
+     "vs:v-doc@6"
+    ],
+    "template": "s6.add-version-branch",
+    "vrule": "v-doc"
+   },
+   "check_calls": 356,
+   "family": [
+    "L2",
+    "D3",
+    "N2",
+    20
+   ],
+   "index": 31,
+   "key": 6,
+   "recipe": [
+    "add-version-branch",
+    "v-doc"
+   ],
+   "task_seed": 778543515378
+  },
+  {
+   "N": 1116,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-version-branch",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:add-version-branch",
+     "ks:add-version-branch@7",
+     "shape:7",
+     "vrule:v-spec",
+     "vs:v-spec@7"
+    ],
+    "template": "s7.add-version-branch",
+    "vrule": "v-spec"
+   },
+   "check_calls": 301,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 32,
+   "key": 7,
+   "recipe": [
+    "add-version-branch",
+    "v-spec"
+   ],
+   "task_seed": 618165425490
+  },
+  {
+   "N": 1182,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-next"
+   },
+   "check_calls": 50,
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 33,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-next"
+   ],
+   "task_seed": 56338221014
+  },
+  {
+   "N": 1440,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@7",
+     "shape:7",
+     "vrule:v-spec",
+     "vs:v-spec@7"
+    ],
+    "template": "s7.widen-bound",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1279,
+   "family": [
+    "L3",
+    "D2",
+    "N1",
+    6
+   ],
+   "index": 34,
+   "key": 7,
+   "recipe": [
+    "widen-bound",
+    "v-spec"
+   ],
+   "task_seed": 640479765987
+  },
+  {
+   "N": 1260,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@4",
+     "shape:4",
+     "vrule:v-next",
+     "vs:v-next@4"
+    ],
+    "template": "s4.reorder-rules",
+    "vrule": "v-next"
+   },
+   "check_calls": 659,
+   "family": [
+    "L3",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 35,
+   "key": 4,
+   "recipe": [
+    "reorder-rules",
+    "v-next"
+   ],
+   "task_seed": 332874613144
+  },
+  {
+   "N": 1032,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 183,
+   "family": [
+    "L1",
+    "D4",
+    "N2",
+    6
+   ],
+   "index": 36,
+   "key": 2,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 37511055818
+  },
+  {
+   "N": 1056,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@7",
+     "shape:7",
+     "vrule:v-doc",
+     "vs:v-doc@7"
+    ],
+    "template": "s7.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 815,
+   "family": [
+    "L4",
+    "D3",
+    "N1",
+    6
+   ],
+   "index": 37,
+   "key": 7,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 644172037507
+  },
+  {
+   "N": 1110,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 52,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 38,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 478207381795
+  },
+  {
+   "N": 2670,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-table-entry",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-table-entry",
+     "ks:add-table-entry@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-table-entry",
+    "vrule": "v-next"
+   },
+   "check_calls": 698,
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "index": 39,
+   "key": 2,
+   "recipe": [
+    "add-table-entry",
+    "v-next"
+   ],
+   "task_seed": 245902254342
+  },
+  {
+   "N": 3000,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-version-branch",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-version-branch",
+     "ks:add-version-branch@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-version-branch",
+    "vrule": "v-next"
+   },
+   "check_calls": 598,
+   "family": [
+    "L3",
+    "D4",
+    "N1",
+    30
+   ],
+   "index": 40,
+   "key": 2,
+   "recipe": [
+    "add-version-branch",
+    "v-next"
+   ],
+   "task_seed": 140311872478
+  },
+  {
+   "N": 2658,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-arm",
+    "vrule": "v-spec"
+   },
+   "check_calls": 2403,
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    30
+   ],
+   "index": 41,
+   "key": 4,
+   "recipe": [
+    "add-arm",
+    "v-spec"
+   ],
+   "task_seed": 408000644791
+  },
+  {
+   "N": 2592,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 204,
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "index": 42,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 215641434300
+  },
+  {
+   "N": 1458,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@7",
+     "shape:7",
+     "vrule:v-spec",
+     "vs:v-spec@7"
+    ],
+    "template": "s7.widen-bound",
+    "vrule": "v-spec"
+   },
+   "check_calls": 631,
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    6
+   ],
+   "index": 43,
+   "key": 7,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 847343826457
+  },
+  {
+   "N": 1128,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-spec",
+     "vs:v-spec@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 517,
+   "family": [
+    "L1",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 44,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 283937192775
+  },
+  {
+   "N": 2832,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@7",
+     "shape:7",
+     "vrule:v-doc",
+     "vs:v-doc@7"
+    ],
+    "template": "s7.widen-bound",
+    "vrule": "v-doc"
+   },
+   "check_calls": 2046,
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "index": 45,
+   "key": 7,
+   "recipe": [
+    "widen-bound",
+    "v-doc"
+   ],
+   "task_seed": 514290950499
+  },
+  {
+   "N": 2724,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 124,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 46,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 441111976331
+  },
+  {
+   "N": 1092,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "1",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 718,
+   "family": [
+    "L4",
+    "D2",
+    "N3",
+    6
+   ],
+   "index": 47,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 77331247288
+  },
+  {
+   "N": 1368,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 106,
+   "family": [
+    "L3",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 48,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 280175726844
+  },
+  {
+   "N": 2694,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 176,
+   "family": [
+    "L3",
+    "D4",
+    "N1",
+    30
+   ],
+   "index": 49,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 469934747712
+  },
+  {
+   "N": 2736,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "0",
+    "shape": 8,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@8",
+     "shape:8",
+     "vrule:v-spec",
+     "vs:v-spec@8"
+    ],
+    "template": "s8.raise-limit",
+    "vrule": "v-spec"
+   },
+   "check_calls": 2401,
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "index": 50,
+   "key": 8,
+   "recipe": [
+    "raise-limit",
+    "v-extreme"
+   ],
+   "task_seed": 510571492794
+  },
+  {
+   "N": 1068,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 172,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 51,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 1005707109860
+  },
+  {
+   "N": 1098,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 148,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 52,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 963876073226
+  },
+  {
+   "N": 1068,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 172,
+   "family": [
+    "L2",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 53,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 1034953518461
+  },
+  {
+   "N": 1176,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "0",
+    "shape": 8,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@8",
+     "shape:8",
+     "vrule:v-spec",
+     "vs:v-spec@8"
+    ],
+    "template": "s8.raise-limit",
+    "vrule": "v-spec"
+   },
+   "check_calls": 781,
+   "family": [
+    "L3",
+    "D2",
+    "N1",
+    6
+   ],
+   "index": 54,
+   "key": 8,
+   "recipe": [
+    "raise-limit",
+    "v-extreme"
+   ],
+   "task_seed": 577710158105
+  },
+  {
+   "N": 1116,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-extreme",
+     "vs:v-extreme@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 1031,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 55,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 685655701628
+  },
+  {
+   "N": 2682,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 432,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 56,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 381286575944
+  },
+  {
+   "N": 2694,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 228,
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "index": 57,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 581472655739
+  },
+  {
+   "N": 1140,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@6",
+     "shape:6",
+     "vrule:v-next",
+     "vs:v-next@6"
+    ],
+    "template": "s6.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 3,
+   "family": [
+    "L3",
+    "D2",
+    "N1",
+    6
+   ],
+   "index": 58,
+   "key": 6,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 984300954387
+  },
+  {
+   "N": 1056,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 168,
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 59,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 48821544250
+  },
+  {
+   "N": 1212,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 317,
+   "family": [
+    "L1",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 60,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 828479933226
+  },
+  {
+   "N": 1074,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 791,
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 61,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 309534441270
+  },
+  {
+   "N": 1458,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@6",
+     "shape:6",
+     "vrule:v-doc",
+     "vs:v-doc@6"
+    ],
+    "template": "s6.add-literal",
+    "vrule": "v-doc"
+   },
+   "check_calls": 22,
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    6
+   ],
+   "index": 62,
+   "key": 6,
+   "recipe": [
+    "add-literal",
+    "v-doc"
+   ],
+   "task_seed": 953304479049
+  },
+  {
+   "N": 1026,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@5",
+     "shape:5",
+     "vrule:v-spec",
+     "vs:v-spec@5"
+    ],
+    "template": "s5.raise-limit",
+    "vrule": "v-spec"
+   },
+   "check_calls": 661,
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "index": 63,
+   "key": 5,
+   "recipe": [
+    "raise-limit",
+    "v-doc"
+   ],
+   "task_seed": 161764000939
+  },
+  {
+   "N": 1074,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 168,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 64,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 31665676856
+  },
+  {
+   "N": 1164,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "1",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-mode",
+     "vs:v-mode@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-mode"
+   },
+   "check_calls": 596,
+   "family": [
+    "L4",
+    "D3",
+    "N1",
+    6
+   ],
+   "index": 65,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 443420551659
+  },
+  {
+   "N": 1056,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 35,
+   "family": [
+    "L3",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 66,
+   "key": 2,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 46453751702
+  },
+  {
+   "N": 2670,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1741,
+   "family": [
+    "L3",
+    "D3",
+    "N3",
+    30
+   ],
+   "index": 67,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 191972420976
+  },
+  {
+   "N": 2964,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 66,
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 68,
+   "key": 1,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 902766740533
+  },
+  {
+   "N": 1170,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 92,
+   "family": [
+    "L2",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 69,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 449847120779
+  },
+  {
+   "N": 2754,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 26,
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 70,
+   "key": 1,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 970930784500
+  },
+  {
+   "N": 1008,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 72,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 71,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 655198532571
+  },
+  {
+   "N": 1080,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 18,
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "index": 72,
+   "key": 2,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 203610875989
+  },
+  {
+   "N": 1110,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@5",
+     "shape:5",
+     "vrule:v-spec",
+     "vs:v-spec@5"
+    ],
+    "template": "s5.widen-bound",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1051,
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 73,
+   "key": 5,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 811503026855
+  },
+  {
+   "N": 2832,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@6",
+     "shape:6",
+     "vrule:v-next",
+     "vs:v-next@6"
+    ],
+    "template": "s6.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 58,
+   "family": [
+    "L2",
+    "D3",
+    "N1",
+    30
+   ],
+   "index": 74,
+   "key": 6,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 170714997597
+  },
+  {
+   "N": 2802,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 62,
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 75,
+   "key": 2,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 967264841930
+  },
+  {
+   "N": 1104,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 164,
+   "family": [
+    "L2",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 76,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 575517956877
+  },
+  {
+   "N": 1116,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 152,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 77,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 1020976038471
+  },
+  {
+   "N": 1140,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@5",
+     "shape:5",
+     "vrule:v-extreme",
+     "vs:v-extreme@5"
+    ],
+    "template": "s5.widen-bound",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 647,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 78,
+   "key": 5,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 1058971030215
+  },
+  {
+   "N": 2658,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 2243,
+   "family": [
+    "L2",
+    "D3",
+    "N1",
+    30
+   ],
+   "index": 79,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 481674010213
+  },
+  {
+   "N": 1038,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 192,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 80,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 112595249785
+  },
+  {
+   "N": 2760,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-spec",
+     "vs:v-spec@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 2089,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 81,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 155785672629
+  },
+  {
+   "N": 1008,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "1",
+    "shape": 8,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@8",
+     "shape:8",
+     "vrule:v-mode",
+     "vs:v-mode@8"
+    ],
+    "template": "s8.add-arm",
+    "vrule": "v-mode"
+   },
+   "check_calls": 392,
+   "family": [
+    "L3",
+    "D2",
+    "N1",
+    6
+   ],
+   "index": 82,
+   "key": 8,
+   "recipe": [
+    "add-arm",
+    "v-extreme"
+   ],
+   "task_seed": 814108381279
+  },
+  {
+   "N": 2826,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 110,
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "index": 83,
+   "key": 2,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 1043966139393
+  },
+  {
+   "N": 2730,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 168,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 84,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 691949556375
+  },
+  {
+   "N": 1116,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-table-entry",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:add-table-entry",
+     "ks:add-table-entry@6",
+     "shape:6",
+     "vrule:v-doc",
+     "vs:v-doc@6"
+    ],
+    "template": "s6.add-table-entry",
+    "vrule": "v-doc"
+   },
+   "check_calls": 272,
+   "family": [
+    "L1",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 85,
+   "key": 6,
+   "recipe": [
+    "add-table-entry",
+    "v-doc"
+   ],
+   "task_seed": 239860626633
+  },
+  {
+   "N": 1080,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "1",
+    "shape": 8,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@8",
+     "shape:8",
+     "vrule:v-mode",
+     "vs:v-mode@8"
+    ],
+    "template": "s8.raise-limit",
+    "vrule": "v-mode"
+   },
+   "check_calls": 884,
+   "family": [
+    "L1",
+    "D4",
+    "N2",
+    6
+   ],
+   "index": 86,
+   "key": 8,
+   "recipe": [
+    "raise-limit",
+    "v-extreme"
+   ],
+   "task_seed": 828549354264
+  },
+  {
+   "N": 2676,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-spec",
+     "vs:v-spec@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 895,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 87,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 232312643571
+  },
+  {
+   "N": 2796,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 392,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 88,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 966096419721
+  },
+  {
+   "N": 1884,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-table-entry",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-table-entry",
+     "ks:add-table-entry@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-table-entry",
+    "vrule": "v-doc"
+   },
+   "check_calls": 460,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    20
+   ],
+   "index": 89,
+   "key": 2,
+   "recipe": [
+    "add-table-entry",
+    "v-doc"
+   ],
+   "task_seed": 74255596438
+  },
+  {
+   "N": 2658,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 416,
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 90,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 1059688932468
+  },
+  {
+   "N": 2742,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-table-entry",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-table-entry",
+     "ks:add-table-entry@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-table-entry",
+    "vrule": "v-next"
+   },
+   "check_calls": 710,
+   "family": [
+    "L3",
+    "D4",
+    "N1",
+    30
+   ],
+   "index": 91,
+   "key": 2,
+   "recipe": [
+    "add-table-entry",
+    "v-next"
+   ],
+   "task_seed": 1008060309371
+  },
+  {
+   "N": 1128,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 545,
+   "family": [
+    "L4",
+    "D3",
+    "N3",
+    6
+   ],
+   "index": 92,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 171786699179
+  },
+  {
+   "N": 1164,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-table-entry",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:add-table-entry",
+     "ks:add-table-entry@6",
+     "shape:6",
+     "vrule:v-doc",
+     "vs:v-doc@6"
+    ],
+    "template": "s6.add-table-entry",
+    "vrule": "v-doc"
+   },
+   "check_calls": 287,
+   "family": [
+    "L4",
+    "D2",
+    "N2",
+    6
+   ],
+   "index": 93,
+   "key": 6,
+   "recipe": [
+    "add-table-entry",
+    "v-doc"
+   ],
+   "task_seed": 395248619052
+  },
+  {
+   "N": 1698,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1041,
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    20
+   ],
+   "index": 94,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 570499429185
+  },
+  {
+   "N": 1458,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1243,
+   "family": [
+    "L4",
+    "D3",
+    "N3",
+    6
+   ],
+   "index": 95,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 819659512486
+  },
+  {
+   "N": 1920,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-extreme",
+     "vs:v-extreme@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 899,
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    20
+   ],
+   "index": 96,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 293223899743
+  },
+  {
+   "N": 2772,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-extreme",
+     "vs:v-extreme@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 863,
+   "family": [
+    "L2",
+    "D3",
+    "N1",
+    30
+   ],
+   "index": 97,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 462826487129
+  },
+  {
+   "N": 1806,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 733,
+   "family": [
+    "L2",
+    "D3",
+    "N2",
+    20
+   ],
+   "index": 98,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 1039810108495
+  },
+  {
+   "N": 1152,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@5",
+     "shape:5",
+     "vrule:v-spec",
+     "vs:v-spec@5"
+    ],
+    "template": "s5.widen-bound",
+    "vrule": "v-spec"
+   },
+   "check_calls": 817,
+   "family": [
+    "L3",
+    "D2",
+    "N2",
+    6
+   ],
+   "index": 99,
+   "key": 5,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 488468048964
+  },
+  {
+   "N": 2772,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 94,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 100,
+   "key": 1,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 354563290249
+  },
+  {
+   "N": 1062,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 2,
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 101,
+   "key": 1,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 151257578809
+  },
+  {
+   "N": 1044,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 183,
+   "family": [
+    "L3",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 102,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 1017729209450
+  },
+  {
+   "N": 1836,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-next",
+     "vs:v-next@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 1298,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    20
+   ],
+   "index": 103,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 374797020960
+  },
+  {
+   "N": 1710,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 304,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    20
+   ],
+   "index": 104,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 605053944817
+  },
+  {
+   "N": 1080,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 30,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 105,
+   "key": 1,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 24974201824
+  },
+  {
+   "N": 2832,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 164,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 106,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 537981783703
+  },
+  {
+   "N": 2850,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 232,
+   "family": [
+    "L3",
+    "D4",
+    "N1",
+    30
+   ],
+   "index": 107,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 809674923775
+  },
+  {
+   "N": 1200,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "1",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-spec",
+     "vs:v-spec@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-spec"
+   },
+   "check_calls": 58,
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 108,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 545342738274
+  },
+  {
+   "N": 1188,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 192,
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 109,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 135038659639
+  },
+  {
+   "N": 1014,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 188,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 110,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 441875451748
+  },
+  {
+   "N": 1002,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 172,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 111,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 110645493527
+  },
+  {
+   "N": 2676,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 236,
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 112,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 322594136216
+  },
+  {
+   "N": 1908,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@5",
+     "shape:5",
+     "vrule:v-spec",
+     "vs:v-spec@5"
+    ],
+    "template": "s5.widen-bound",
+    "vrule": "v-spec"
+   },
+   "check_calls": 925,
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    20
+   ],
+   "index": 113,
+   "key": 5,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 970408718351
+  },
+  {
+   "N": 1092,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 175,
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 114,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 745298923647
+  },
+  {
+   "N": 1116,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 42,
+   "family": [
+    "L2",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 115,
+   "key": 1,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 777578065978
+  },
+  {
+   "N": 1164,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@5",
+     "shape:5",
+     "vrule:v-spec",
+     "vs:v-spec@5"
+    ],
+    "template": "s5.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 913,
+   "family": [
+    "L4",
+    "D2",
+    "N3",
+    6
+   ],
+   "index": 116,
+   "key": 5,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 247501847003
+  },
+  {
+   "N": 1104,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@5",
+     "shape:5",
+     "vrule:v-spec",
+     "vs:v-spec@5"
+    ],
+    "template": "s5.widen-bound",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1069,
+   "family": [
+    "L3",
+    "D2",
+    "N2",
+    6
+   ],
+   "index": 117,
+   "key": 5,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 52860510435
+  },
+  {
+   "N": 1122,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 60,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 118,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 1001421073483
+  },
+  {
+   "N": 2796,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@6",
+     "shape:6",
+     "vrule:v-spec",
+     "vs:v-spec@6"
+    ],
+    "template": "s6.raise-limit",
+    "vrule": "v-spec"
+   },
+   "check_calls": 285,
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    30
+   ],
+   "index": 119,
+   "key": 6,
+   "recipe": [
+    "raise-limit",
+    "v-spec"
+   ],
+   "task_seed": 885975691318
+  },
+  {
+   "N": 1140,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 3,
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 120,
+   "key": 2,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 316415699766
+  },
+  {
+   "N": 1104,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@7",
+     "shape:7",
+     "vrule:v-spec",
+     "vs:v-spec@7"
+    ],
+    "template": "s7.widen-bound",
+    "vrule": "v-spec"
+   },
+   "check_calls": 733,
+   "family": [
+    "L4",
+    "D3",
+    "N1",
+    6
+   ],
+   "index": 121,
+   "key": 7,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 355688559333
+  },
+  {
+   "N": 1044,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@6",
+     "shape:6",
+     "vrule:v-spec",
+     "vs:v-spec@6"
+    ],
+    "template": "s6.raise-limit",
+    "vrule": "v-spec"
+   },
+   "check_calls": 113,
+   "family": [
+    "L3",
+    "D2",
+    "N2",
+    6
+   ],
+   "index": 122,
+   "key": 6,
+   "recipe": [
+    "raise-limit",
+    "v-spec"
+   ],
+   "task_seed": 502293791896
+  },
+  {
+   "N": 2844,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@5",
+     "shape:5",
+     "vrule:v-extreme",
+     "vs:v-extreme@5"
+    ],
+    "template": "s5.widen-bound",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 2573,
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    30
+   ],
+   "index": 123,
+   "key": 5,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 984031521068
+  },
+  {
+   "N": 1182,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@5",
+     "shape:5",
+     "vrule:v-extreme",
+     "vs:v-extreme@5"
+    ],
+    "template": "s5.widen-bound",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 347,
+   "family": [
+    "L2",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 124,
+   "key": 5,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 423318061360
+  },
+  {
+   "N": 1836,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-version-branch",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:add-version-branch",
+     "ks:add-version-branch@7",
+     "shape:7",
+     "vrule:v-spec",
+     "vs:v-spec@7"
+    ],
+    "template": "s7.add-version-branch",
+    "vrule": "v-spec"
+   },
+   "check_calls": 535,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    20
+   ],
+   "index": 125,
+   "key": 7,
+   "recipe": [
+    "add-version-branch",
+    "v-spec"
+   ],
+   "task_seed": 723737313094
+  },
+  {
+   "N": 1032,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 305,
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 126,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 730566572009
+  },
+  {
+   "N": 2886,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 2133,
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    30
+   ],
+   "index": 127,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 945033460116
+  },
+  {
+   "N": 1086,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 172,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 128,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 1032364776877
+  },
+  {
+   "N": 2784,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 2093,
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "index": 129,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 731902221461
+  },
+  {
+   "N": 1152,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-spec",
+     "vs:v-spec@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1057,
+   "family": [
+    "L3",
+    "D2",
+    "N2",
+    6
+   ],
+   "index": 130,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 2346748897
+  },
+  {
+   "N": 2688,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-spec",
+     "vs:v-spec@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-spec"
+   },
+   "check_calls": 185,
+   "family": [
+    "L3",
+    "D4",
+    "N1",
+    30
+   ],
+   "index": 131,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-spec"
+   ],
+   "task_seed": 681228094489
+  },
+  {
+   "N": 1224,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 176,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 132,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 1019827428671
+  },
+  {
+   "N": 1170,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-extreme",
+     "vs:v-extreme@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 761,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 133,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 562896344491
+  },
+  {
+   "N": 1152,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 35,
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 134,
+   "key": 1,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 60420368165
+  },
+  {
+   "N": 1098,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 96,
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "index": 135,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 383726282830
+  },
+  {
+   "N": 1998,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-version-branch",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:add-version-branch",
+     "ks:add-version-branch@6",
+     "shape:6",
+     "vrule:v-next",
+     "vs:v-next@6"
+    ],
+    "template": "s6.add-version-branch",
+    "vrule": "v-next"
+   },
+   "check_calls": 350,
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    20
+   ],
+   "index": 136,
+   "key": 6,
+   "recipe": [
+    "add-version-branch",
+    "v-next"
+   ],
+   "task_seed": 688702421450
+  },
+  {
+   "N": 1950,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-spec",
+     "vs:v-spec@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-spec"
+   },
+   "check_calls": 125,
+   "family": [
+    "L4",
+    "D4",
+    "N3",
+    20
+   ],
+   "index": 137,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-spec"
+   ],
+   "task_seed": 92201329509
+  },
+  {
+   "N": 1740,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 485,
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    20
+   ],
+   "index": 138,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 387963697158
+  },
+  {
+   "N": 1170,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 52,
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 139,
+   "key": 1,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 538948265401
+  },
+  {
+   "N": 1032,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "1",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-spec",
+     "vs:v-spec@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-spec"
+   },
+   "check_calls": 154,
+   "family": [
+    "L3",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 140,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 876820242305
+  },
+  {
+   "N": 2856,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 460,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 141,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 307257869981
+  },
+  {
+   "N": 1212,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 933,
+   "family": [
+    "L3",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 142,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 434646045406
+  },
+  {
+   "N": 1044,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-extreme",
+     "vs:v-extreme@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 965,
+   "family": [
+    "L1",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 143,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 293782760407
+  },
+  {
+   "N": 1908,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 11,
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 144,
+   "key": 1,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 611166722644
+  },
+  {
+   "N": 2814,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@5",
+     "shape:5",
+     "vrule:v-sibling",
+     "vs:v-sibling@5"
+    ],
+    "template": "s5.widen-bound",
+    "vrule": "v-sibling"
+   },
+   "check_calls": 1731,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 145,
+   "key": 5,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 993390882837
+  },
+  {
+   "N": 1722,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-table-entry",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:add-table-entry",
+     "ks:add-table-entry@6",
+     "shape:6",
+     "vrule:v-next",
+     "vs:v-next@6"
+    ],
+    "template": "s6.add-table-entry",
+    "vrule": "v-next"
+   },
+   "check_calls": 458,
+   "family": [
+    "L2",
+    "D3",
+    "N2",
+    20
+   ],
+   "index": 146,
+   "key": 6,
+   "recipe": [
+    "add-table-entry",
+    "v-next"
+   ],
+   "task_seed": 421379263050
+  },
+  {
+   "N": 1164,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-table-entry",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-table-entry",
+     "ks:add-table-entry@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.add-table-entry",
+    "vrule": "v-doc"
+   },
+   "check_calls": 268,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 147,
+   "key": 1,
+   "recipe": [
+    "add-table-entry",
+    "v-doc"
+   ],
+   "task_seed": 17835080108
+  },
+  {
+   "N": 1236,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@6",
+     "shape:6",
+     "vrule:v-spec",
+     "vs:v-spec@6"
+    ],
+    "template": "s6.raise-limit",
+    "vrule": "v-spec"
+   },
+   "check_calls": 129,
+   "family": [
+    "L3",
+    "D2",
+    "N2",
+    6
+   ],
+   "index": 148,
+   "key": 6,
+   "recipe": [
+    "raise-limit",
+    "v-spec"
+   ],
+   "task_seed": 364198525117
+  },
+  {
+   "N": 1110,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@6",
+     "shape:6",
+     "vrule:v-next",
+     "vs:v-next@6"
+    ],
+    "template": "s6.add-arm",
+    "vrule": "v-next"
+   },
+   "check_calls": 74,
+   "family": [
+    "L2",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 149,
+   "key": 6,
+   "recipe": [
+    "add-arm",
+    "v-next"
+   ],
+   "task_seed": 824903709308
+  },
+  {
+   "N": 2694,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 54,
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 150,
+   "key": 2,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 534187065276
+  },
+  {
+   "N": 2748,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-version-branch",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:add-version-branch",
+     "ks:add-version-branch@7",
+     "shape:7",
+     "vrule:v-spec",
+     "vs:v-spec@7"
+    ],
+    "template": "s7.add-version-branch",
+    "vrule": "v-spec"
+   },
+   "check_calls": 817,
+   "family": [
+    "L3",
+    "D3",
+    "N1",
+    30
+   ],
+   "index": 151,
+   "key": 7,
+   "recipe": [
+    "add-version-branch",
+    "v-spec"
+   ],
+   "task_seed": 210015240057
+  },
+  {
+   "N": 2556,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@6",
+     "shape:6",
+     "vrule:v-spec",
+     "vs:v-spec@6"
+    ],
+    "template": "s6.raise-limit",
+    "vrule": "v-spec"
+   },
+   "check_calls": 273,
+   "family": [
+    "L3",
+    "D3",
+    "N3",
+    30
+   ],
+   "index": 152,
+   "key": 6,
+   "recipe": [
+    "raise-limit",
+    "v-spec"
+   ],
+   "task_seed": 247807236767
+  },
+  {
+   "N": 1158,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-extreme",
+     "vs:v-extreme@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 665,
+   "family": [
+    "L2",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 153,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 522580301268
+  },
+  {
+   "N": 1944,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-table-entry",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-table-entry",
+     "ks:add-table-entry@2",
+     "shape:2",
+     "vrule:v-sibling",
+     "vs:v-sibling@2"
+    ],
+    "template": "s2.add-table-entry",
+    "vrule": "v-sibling"
+   },
+   "check_calls": 423,
+   "family": [
+    "L4",
+    "D4",
+    "N3",
+    20
+   ],
+   "index": 154,
+   "key": 2,
+   "recipe": [
+    "add-table-entry",
+    "v-sibling"
+   ],
+   "task_seed": 441341599138
+  },
+  {
+   "N": 1104,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-arm",
+    "vrule": "v-spec"
+   },
+   "check_calls": 825,
+   "family": [
+    "L4",
+    "D2",
+    "N2",
+    6
+   ],
+   "index": 155,
+   "key": 4,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 812517122332
+  },
+  {
+   "N": 2742,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-version-branch",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:add-version-branch",
+     "ks:add-version-branch@7",
+     "shape:7",
+     "vrule:v-spec",
+     "vs:v-spec@7"
+    ],
+    "template": "s7.add-version-branch",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1609,
+   "family": [
+    "L3",
+    "D3",
+    "N1",
+    30
+   ],
+   "index": 156,
+   "key": 7,
+   "recipe": [
+    "add-version-branch",
+    "v-spec"
+   ],
+   "task_seed": 309381061475
+  },
+  {
+   "N": 1782,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-extreme",
+     "vs:v-extreme@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 1157,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    20
+   ],
+   "index": 157,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 162024278692
+  },
+  {
+   "N": 1200,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 79,
+   "family": [
+    "L1",
+    "D4",
+    "N2",
+    6
+   ],
+   "index": 158,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 702441843165
+  },
+  {
+   "N": 1140,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 76,
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 159,
+   "key": 1,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 23190005179
+  },
+  {
+   "N": 1152,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 159,
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 160,
+   "key": 2,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 44490093353
+  },
+  {
+   "N": 1092,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@5",
+     "shape:5",
+     "vrule:v-extreme",
+     "vs:v-extreme@5"
+    ],
+    "template": "s5.add-literal",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 611,
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "index": 161,
+   "key": 5,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 97268447342
+  },
+  {
+   "N": 1806,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 497,
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    20
+   ],
+   "index": 162,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 283062328734
+  },
+  {
+   "N": 1056,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-version-branch",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:add-version-branch",
+     "ks:add-version-branch@7",
+     "shape:7",
+     "vrule:v-spec",
+     "vs:v-spec@7"
+    ],
+    "template": "s7.add-version-branch",
+    "vrule": "v-spec"
+   },
+   "check_calls": 469,
+   "family": [
+    "L4",
+    "D2",
+    "N2",
+    6
+   ],
+   "index": 163,
+   "key": 7,
+   "recipe": [
+    "add-version-branch",
+    "v-spec"
+   ],
+   "task_seed": 971515029989
+  },
+  {
+   "N": 2856,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-next",
+     "vs:v-next@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 1610,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 164,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 533150144370
+  },
+  {
+   "N": 1458,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@6",
+     "shape:6",
+     "vrule:v-spec",
+     "vs:v-spec@6"
+    ],
+    "template": "s6.raise-limit",
+    "vrule": "v-spec"
+   },
+   "check_calls": 181,
+   "family": [
+    "L4",
+    "D2",
+    "N2",
+    6
+   ],
+   "index": 165,
+   "key": 6,
+   "recipe": [
+    "raise-limit",
+    "v-spec"
+   ],
+   "task_seed": 837993874983
+  },
+  {
+   "N": 1116,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 973,
+   "family": [
+    "L4",
+    "D3",
+    "N3",
+    6
+   ],
+   "index": 166,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 1089394263009
+  },
+  {
+   "N": 2874,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-extreme",
+     "vs:v-extreme@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 1751,
+   "family": [
+    "L3",
+    "D3",
+    "N3",
+    30
+   ],
+   "index": 167,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 821072411619
+  },
+  {
+   "N": 2796,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-spec",
+     "vs:v-spec@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1351,
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    30
+   ],
+   "index": 168,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 573830344135
+  },
+  {
+   "N": 1104,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@5",
+     "shape:5",
+     "vrule:v-spec",
+     "vs:v-spec@5"
+    ],
+    "template": "s5.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1021,
+   "family": [
+    "L1",
+    "D2",
+    "N1",
+    12
+   ],
+   "index": 169,
+   "key": 5,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 894617527796
+  },
+  {
+   "N": 1242,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 184,
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 170,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 57501434852
+  },
+  {
+   "N": 1152,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 151,
+   "family": [
+    "L3",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 171,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 359278978774
+  },
+  {
+   "N": 1122,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 14,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 172,
+   "key": 2,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 145947303981
+  },
+  {
+   "N": 1860,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 272,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    20
+   ],
+   "index": 173,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 1004193209175
+  },
+  {
+   "N": 1116,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "0",
+    "shape": 8,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@8",
+     "shape:8",
+     "vrule:v-spec",
+     "vs:v-spec@8"
+    ],
+    "template": "s8.raise-limit",
+    "vrule": "v-spec"
+   },
+   "check_calls": 505,
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 174,
+   "key": 8,
+   "recipe": [
+    "raise-limit",
+    "v-extreme"
+   ],
+   "task_seed": 1030811309760
+  },
+  {
+   "N": 1116,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-spec",
+     "vs:v-spec@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 757,
+   "family": [
+    "L3",
+    "D2",
+    "N2",
+    6
+   ],
+   "index": 175,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 469247461390
+  },
+  {
+   "N": 2646,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@6",
+     "shape:6",
+     "vrule:v-spec",
+     "vs:v-spec@6"
+    ],
+    "template": "s6.raise-limit",
+    "vrule": "v-spec"
+   },
+   "check_calls": 357,
+   "family": [
+    "L3",
+    "D3",
+    "N3",
+    30
+   ],
+   "index": 176,
+   "key": 6,
+   "recipe": [
+    "raise-limit",
+    "v-spec"
+   ],
+   "task_seed": 897409119620
+  },
+  {
+   "N": 1116,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@2",
+     "shape:2",
+     "vrule:v-next",
+     "vs:v-next@2"
+    ],
+    "template": "s2.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 3,
+   "family": [
+    "L1",
+    "D4",
+    "N2",
+    6
+   ],
+   "index": 177,
+   "key": 2,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 846192883091
+  },
+  {
+   "N": 2766,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 168,
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "index": 178,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 86796034968
+  },
+  {
+   "N": 1242,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 5,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@5",
+     "shape:5",
+     "vrule:v-extreme",
+     "vs:v-extreme@5"
+    ],
+    "template": "s5.widen-bound",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 353,
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 179,
+   "key": 5,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 61279276197
+  },
+  {
+   "N": 1920,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1401,
+   "family": [
+    "L4",
+    "D4",
+    "N3",
+    20
+   ],
+   "index": 180,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 777973161220
+  },
+  {
+   "N": 1890,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 96,
+   "family": [
+    "L4",
+    "D4",
+    "N3",
+    20
+   ],
+   "index": 181,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 487482903586
+  },
+  {
+   "N": 1068,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-arm",
+    "vrule": "v-next"
+   },
+   "check_calls": 66,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 182,
+   "key": 1,
+   "recipe": [
+    "add-arm",
+    "v-next"
+   ],
+   "task_seed": 450782010698
+  },
+  {
+   "N": 1332,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 79,
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 183,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 235806878242
+  },
+  {
+   "N": 1008,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-table-entry",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-table-entry",
+     "ks:add-table-entry@2",
+     "shape:2",
+     "vrule:v-spec",
+     "vs:v-spec@2"
+    ],
+    "template": "s2.add-table-entry",
+    "vrule": "v-spec"
+   },
+   "check_calls": 273,
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "index": 184,
+   "key": 2,
+   "recipe": [
+    "add-table-entry",
+    "v-spec"
+   ],
+   "task_seed": 667254469364
+  },
+  {
+   "N": 1128,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 95,
+   "family": [
+    "L1",
+    "D4",
+    "N2",
+    6
+   ],
+   "index": 185,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 8683092009
+  },
+  {
+   "N": 2778,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@6",
+     "shape:6",
+     "vrule:v-next",
+     "vs:v-next@6"
+    ],
+    "template": "s6.add-arm",
+    "vrule": "v-next"
+   },
+   "check_calls": 150,
+   "family": [
+    "L2",
+    "D3",
+    "N1",
+    30
+   ],
+   "index": 186,
+   "key": 6,
+   "recipe": [
+    "add-arm",
+    "v-next"
+   ],
+   "task_seed": 232123550170
+  },
+  {
+   "N": 1254,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-spec",
+     "vs:v-spec@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 391,
+   "family": [
+    "L2",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 187,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 1020686434709
+  },
+  {
+   "N": 1116,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 637,
+   "family": [
+    "L1",
+    "D4",
+    "N2",
+    6
+   ],
+   "index": 188,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 696585421671
+  },
+  {
+   "N": 1218,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-spec",
+     "vs:v-spec@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-spec"
+   },
+   "check_calls": 93,
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "index": 189,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-spec"
+   ],
+   "task_seed": 1081393994831
+  },
+  {
+   "N": 2844,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "reorder-rules",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:reorder-rules",
+     "ks:reorder-rules@1",
+     "shape:1",
+     "vrule:v-doc",
+     "vs:v-doc@1"
+    ],
+    "template": "s1.reorder-rules",
+    "vrule": "v-doc"
+   },
+   "check_calls": 428,
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 190,
+   "key": 1,
+   "recipe": [
+    "reorder-rules",
+    "v-doc"
+   ],
+   "task_seed": 127463473189
+  },
+  {
+   "N": 2838,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-arm",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-arm",
+     "ks:add-arm@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-arm",
+    "vrule": "v-doc"
+   },
+   "check_calls": 136,
+   "family": [
+    "L3",
+    "D4",
+    "N1",
+    30
+   ],
+   "index": 191,
+   "key": 2,
+   "recipe": [
+    "add-arm",
+    "v-doc"
+   ],
+   "task_seed": 745008576178
+  },
+  {
+   "N": 1056,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 2,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 192,
+   "key": 1,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 97875778188
+  },
+  {
+   "N": 1098,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 4,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@4",
+     "shape:4",
+     "vrule:v-spec",
+     "vs:v-spec@4"
+    ],
+    "template": "s4.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 743,
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "index": 193,
+   "key": 4,
+   "recipe": [
+    "add-literal",
+    "v-spec"
+   ],
+   "task_seed": 1091604755526
+  },
+  {
+   "N": 1200,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "1",
+    "shape": 5,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@5",
+     "shape:5",
+     "vrule:v-mode",
+     "vs:v-mode@5"
+    ],
+    "template": "s5.widen-bound",
+    "vrule": "v-mode"
+   },
+   "check_calls": 356,
+   "family": [
+    "L4",
+    "D2",
+    "N3",
+    6
+   ],
+   "index": 194,
+   "key": 5,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 105454960990
+  },
+  {
+   "N": 1902,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 2,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@2",
+     "shape:2",
+     "vrule:v-doc",
+     "vs:v-doc@2"
+    ],
+    "template": "s2.add-literal",
+    "vrule": "v-doc"
+   },
+   "check_calls": 40,
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    20
+   ],
+   "index": 195,
+   "key": 2,
+   "recipe": [
+    "add-literal",
+    "v-doc"
+   ],
+   "task_seed": 200145752764
+  },
+  {
+   "N": 1092,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "raise-limit",
+    "off": "0",
+    "shape": 6,
+    "tags": [
+     "kind:raise-limit",
+     "ks:raise-limit@6",
+     "shape:6",
+     "vrule:v-spec",
+     "vs:v-spec@6"
+    ],
+    "template": "s6.raise-limit",
+    "vrule": "v-spec"
+   },
+   "check_calls": 129,
+   "family": [
+    "L3",
+    "D2",
+    "N2",
+    6
+   ],
+   "index": 196,
+   "key": 6,
+   "recipe": [
+    "raise-limit",
+    "v-spec"
+   ],
+   "task_seed": 145354695762
+  },
+  {
+   "N": 1080,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.add-literal",
+    "vrule": "v-next"
+   },
+   "check_calls": 30,
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "index": 197,
+   "key": 1,
+   "recipe": [
+    "add-literal",
+    "v-next"
+   ],
+   "task_seed": 980731911671
+  },
+  {
+   "N": 2568,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "widen-bound",
+    "off": "0",
+    "shape": 7,
+    "tags": [
+     "kind:widen-bound",
+     "ks:widen-bound@7",
+     "shape:7",
+     "vrule:v-extreme",
+     "vs:v-extreme@7"
+    ],
+    "template": "s7.widen-bound",
+    "vrule": "v-extreme"
+   },
+   "check_calls": 1481,
+   "family": [
+    "L3",
+    "D3",
+    "N3",
+    30
+   ],
+   "index": 198,
+   "key": 7,
+   "recipe": [
+    "widen-bound",
+    "v-extreme"
+   ],
+   "task_seed": 885625668670
+  },
+  {
+   "N": 2718,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "clear-mask-bit",
+    "off": "0",
+    "shape": 1,
+    "tags": [
+     "kind:clear-mask-bit",
+     "ks:clear-mask-bit@1",
+     "shape:1",
+     "vrule:v-next",
+     "vs:v-next@1"
+    ],
+    "template": "s1.clear-mask-bit",
+    "vrule": "v-next"
+   },
+   "check_calls": 358,
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "index": 199,
+   "key": 1,
+   "recipe": [
+    "clear-mask-bit",
+    "v-next"
+   ],
+   "task_seed": 719722318113
+  },
+  {
+   "N": 1914,
+   "accepted": true,
+   "accepted_components": {
+    "kind": "add-literal",
+    "off": "0",
+    "shape": 3,
+    "tags": [
+     "kind:add-literal",
+     "ks:add-literal@3",
+     "shape:3",
+     "vrule:v-spec",
+     "vs:v-spec@3"
+    ],
+    "template": "s3.add-literal",
+    "vrule": "v-spec"
+   },
+   "check_calls": 1807,
+   "family": [
+    "L2",
+    "D3",
+    "N2",
+    20
+   ],
+   "index": 200,
+   "key": 3,
+   "recipe": [
+    "add-literal",
+    "v-extreme"
+   ],
+   "task_seed": 1032599080134
+  }
+ ],
+ "schema": "kprior-store/1",
+ "vocab": {
+  "off": [
+   "0",
+   "1",
+   "-1",
+   "2",
+   "-2",
+   "3",
+   "-3",
+   "4",
+   "-4",
+   "5",
+   "-5",
+   "6"
+  ],
+  "template": [
+   "s1.add-arm",
+   "s1.add-literal",
+   "s1.add-table-entry",
+   "s1.add-version-branch",
+   "s1.clear-mask-bit",
+   "s1.reorder-rules",
+   "s10.add-arm",
+   "s10.add-literal",
+   "s10.add-table-entry",
+   "s10.add-version-branch",
+   "s10.raise-limit",
+   "s10.reorder-rules",
+   "s11.add-arm",
+   "s11.add-literal",
+   "s11.add-table-entry",
+   "s11.add-version-branch",
+   "s11.reorder-rules",
+   "s11.widen-bound",
+   "s12.add-literal",
+   "s12.clear-mask-bit",
+   "s12.raise-limit",
+   "s12.widen-bound",
+   "s2.add-arm",
+   "s2.add-literal",
+   "s2.add-table-entry",
+   "s2.add-version-branch",
+   "s2.reorder-rules",
+   "s2.widen-bound",
+   "s3.add-arm",
+   "s3.add-literal",
+   "s3.raise-limit",
+   "s3.widen-bound",
+   "s4.add-arm",
+   "s4.add-literal",
+   "s4.add-table-entry",
+   "s4.clear-mask-bit",
+   "s4.reorder-rules",
+   "s4.widen-bound",
+   "s5.add-literal",
+   "s5.add-table-entry",
+   "s5.raise-limit",
+   "s5.widen-bound",
+   "s6.add-arm",
+   "s6.add-literal",
+   "s6.add-table-entry",
+   "s6.add-version-branch",
+   "s6.raise-limit",
+   "s6.reorder-rules",
+   "s7.add-version-branch",
+   "s7.raise-limit",
+   "s7.reorder-rules",
+   "s7.widen-bound",
+   "s8.add-arm",
+   "s8.raise-limit",
+   "s8.widen-bound",
+   "s9.add-arm",
+   "s9.add-literal",
+   "s9.add-table-entry",
+   "s9.add-version-branch",
+   "s9.clear-mask-bit",
+   "s9.widen-bound"
+  ],
+  "vrule_given_shape": {
+   "1": [
+    "v-doc",
+    "v-next",
+    "v-sibling",
+    "v-spec"
+   ],
+   "10": [
+    "v-doc",
+    "v-next",
+    "v-sibling",
+    "v-spec"
+   ],
+   "11": [
+    "v-doc",
+    "v-next",
+    "v-sibling",
+    "v-spec"
+   ],
+   "12": [
+    "v-doc",
+    "v-extreme",
+    "v-mode",
+    "v-next",
+    "v-sibling",
+    "v-spec"
+   ],
+   "2": [
+    "v-doc",
+    "v-next",
+    "v-sibling",
+    "v-spec"
+   ],
+   "3": [
+    "v-doc",
+    "v-extreme",
+    "v-mode",
+    "v-next",
+    "v-sibling",
+    "v-spec"
+   ],
+   "4": [
+    "v-doc",
+    "v-next",
+    "v-sibling",
+    "v-spec"
+   ],
+   "5": [
+    "v-doc",
+    "v-extreme",
+    "v-mode",
+    "v-next",
+    "v-sibling",
+    "v-spec"
+   ],
+   "6": [
+    "v-doc",
+    "v-next",
+    "v-sibling",
+    "v-spec"
+   ],
+   "7": [
+    "v-doc",
+    "v-extreme",
+    "v-mode",
+    "v-next",
+    "v-sibling",
+    "v-spec"
+   ],
+   "8": [
+    "v-doc",
+    "v-extreme",
+    "v-mode",
+    "v-next",
+    "v-sibling",
+    "v-spec"
+   ],
+   "9": [
+    "v-doc",
+    "v-next",
+    "v-sibling",
+    "v-spec"
+   ]
+  }
+ }
+}

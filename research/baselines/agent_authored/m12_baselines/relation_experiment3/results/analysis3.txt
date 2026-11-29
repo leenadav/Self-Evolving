@@ -1,0 +1,102 @@
+## PRIMARY in-vocabulary kinds K5-K8, budget 600000 message evaluations (60 tasks)
+A: coverage 0.125, median evals to accept (accepted runs) 1836930, mean harm 0.00000
+B: coverage 0.125, median evals to accept (accepted runs) 1836930, mean harm 0.00000
+D: coverage 1.000, median evals to accept (accepted runs) 7673, mean harm 0.00000
+P: coverage 0.117, median evals to accept (accepted runs) 1840686, mean harm 0.00000
+BS: coverage 1.000, median evals to accept (accepted runs) 1740, mean harm 0.00000
+paired coverage D - A = 0.875, 95% CI [0.808, 0.933]
+paired coverage D - P = 0.883, 95% CI [0.817, 0.933]
+paired coverage B - A = 0.000, 95% CI [0.000, 0.000]
+paired coverage BS - A = 0.875, 95% CI [0.808, 0.933]
+paired coverage BS - D = 0.000, 95% CI [0.000, 0.000]
+
+primary verdict: SEARCH ADMITS THE NEW TYPE AND IT HELPS
+
+## kind K5 (descriptive), budget 600000 message evaluations (15 tasks)
+A: coverage 0.033, median evals to accept (accepted runs) 2582940, mean harm 0.00000
+B: coverage 0.033, median evals to accept (accepted runs) 2582940, mean harm 0.00000
+D: coverage 1.000, median evals to accept (accepted runs) 7674, mean harm 0.00000
+P: coverage 0.033, median evals to accept (accepted runs) 2586698, mean harm 0.00000
+BS: coverage 1.000, median evals to accept (accepted runs) 1740, mean harm 0.00000
+paired coverage D - A = 0.967, 95% CI [0.900, 1.000]
+paired coverage D - P = 0.967, 95% CI [0.900, 1.000]
+paired coverage B - A = 0.000, 95% CI [0.000, 0.000]
+paired coverage BS - A = 0.967, 95% CI [0.900, 1.000]
+paired coverage BS - D = 0.000, 95% CI [0.000, 0.000]
+discovered an expression in 15 of 15 tasks; placebo search found something in 0
+
+## kind K6 (descriptive), budget 600000 message evaluations (15 tasks)
+A: coverage 0.200, median evals to accept (accepted runs) 1050150, mean harm 0.00000
+B: coverage 0.200, median evals to accept (accepted runs) 1050150, mean harm 0.00000
+D: coverage 1.000, median evals to accept (accepted runs) 7673, mean harm 0.00000
+P: coverage 0.167, median evals to accept (accepted runs) 1053908, mean harm 0.00000
+BS: coverage 1.000, median evals to accept (accepted runs) 1740, mean harm 0.00000
+paired coverage D - A = 0.800, 95% CI [0.633, 0.933]
+paired coverage D - P = 0.833, 95% CI [0.667, 0.967]
+paired coverage B - A = 0.000, 95% CI [0.000, 0.000]
+paired coverage BS - A = 0.800, 95% CI [0.633, 0.933]
+paired coverage BS - D = 0.000, 95% CI [0.000, 0.000]
+discovered an expression in 15 of 15 tasks; placebo search found something in 0
+
+## kind K7 (descriptive), budget 600000 message evaluations (15 tasks)
+A: coverage 0.100, median evals to accept (accepted runs) 2217630, mean harm 0.00000
+B: coverage 0.100, median evals to accept (accepted runs) 2217630, mean harm 0.00000
+D: coverage 1.000, median evals to accept (accepted runs) 7674, mean harm 0.00000
+P: coverage 0.100, median evals to accept (accepted runs) 2221386, mean harm 0.00000
+BS: coverage 1.000, median evals to accept (accepted runs) 1740, mean harm 0.00000
+paired coverage D - A = 0.900, 95% CI [0.800, 1.000]
+paired coverage D - P = 0.900, 95% CI [0.800, 1.000]
+paired coverage B - A = 0.000, 95% CI [0.000, 0.000]
+paired coverage BS - A = 0.900, 95% CI [0.800, 1.000]
+paired coverage BS - D = 0.000, 95% CI [0.000, 0.000]
+discovered an expression in 15 of 15 tasks; placebo search found something in 0
+
+## kind K8 (descriptive), budget 600000 message evaluations (15 tasks)
+A: coverage 0.167, median evals to accept (accepted runs) 1450290, mean harm 0.00000
+B: coverage 0.167, median evals to accept (accepted runs) 1450290, mean harm 0.00000
+D: coverage 1.000, median evals to accept (accepted runs) 6222, mean harm 0.00000
+P: coverage 0.167, median evals to accept (accepted runs) 1454046, mean harm 0.00000
+BS: coverage 1.000, median evals to accept (accepted runs) 1740, mean harm 0.00000
+paired coverage D - A = 0.833, 95% CI [0.700, 0.933]
+paired coverage D - P = 0.833, 95% CI [0.700, 0.933]
+paired coverage B - A = 0.000, 95% CI [0.000, 0.000]
+paired coverage BS - A = 0.833, 95% CI [0.700, 0.933]
+paired coverage BS - D = 0.000, 95% CI [0.000, 0.000]
+discovered an expression in 15 of 15 tasks; placebo search found something in 0
+
+## kind K9 (descriptive), budget 600000 message evaluations (15 tasks)
+A: coverage 0.000, median evals to accept (accepted runs) n/a, mean harm 0.00000
+B: coverage 0.000, median evals to accept (accepted runs) n/a, mean harm 0.00000
+D: coverage 0.000, median evals to accept (accepted runs) n/a, mean harm 0.00000
+P: coverage 0.000, median evals to accept (accepted runs) n/a, mean harm 0.00000
+BS: coverage 1.000, median evals to accept (accepted runs) 1740, mean harm 0.00000
+paired coverage D - A = 0.000, 95% CI [0.000, 0.000]
+paired coverage D - P = 0.000, 95% CI [0.000, 0.000]
+paired coverage B - A = 0.000, 95% CI [0.000, 0.000]
+paired coverage BS - A = 1.000, 95% CI [1.000, 1.000]
+paired coverage BS - D = 1.000, 95% CI [1.000, 1.000]
+discovered an expression in 0 of 15 tasks; placebo search found something in 0
+
+## sensitivity K5-K8, budget 2400000 message evaluations (60 tasks)
+A: coverage 0.617, median evals to accept (accepted runs) 1836930, mean harm 0.00000
+B: coverage 0.617, median evals to accept (accepted runs) 1836930, mean harm 0.00000
+D: coverage 1.000, median evals to accept (accepted runs) 7673, mean harm 0.00000
+P: coverage 0.617, median evals to accept (accepted runs) 1840686, mean harm 0.00000
+BS: coverage 1.000, median evals to accept (accepted runs) 1740, mean harm 0.00000
+paired coverage D - A = 0.383, 95% CI [0.292, 0.475]
+paired coverage D - P = 0.383, 95% CI [0.292, 0.475]
+paired coverage B - A = 0.000, 95% CI [0.000, 0.000]
+paired coverage BS - A = 0.383, 95% CI [0.292, 0.475]
+paired coverage BS - D = 0.000, 95% CI [0.000, 0.000]
+
+## sensitivity K5-K8, budget 9600000 message evaluations (60 tasks)
+A: coverage 1.000, median evals to accept (accepted runs) 1836930, mean harm 0.00000
+B: coverage 1.000, median evals to accept (accepted runs) 1836930, mean harm 0.00000
+D: coverage 1.000, median evals to accept (accepted runs) 7673, mean harm 0.00000
+P: coverage 1.000, median evals to accept (accepted runs) 1840686, mean harm 0.00000
+BS: coverage 1.000, median evals to accept (accepted runs) 1740, mean harm 0.00000
+paired coverage D - A = 0.000, 95% CI [0.000, 0.000]
+paired coverage D - P = 0.000, 95% CI [0.000, 0.000]
+paired coverage B - A = 0.000, 95% CI [0.000, 0.000]
+paired coverage BS - A = 0.000, 95% CI [0.000, 0.000]
+paired coverage BS - D = 0.000, 95% CI [0.000, 0.000]
