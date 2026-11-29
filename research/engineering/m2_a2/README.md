@@ -4,9 +4,9 @@
 
     python3 a2.py --interface interface.json --m1-report report.json --out OUTDIR --arm R-label --seed 0
 
-The graph format is `a2-host-graph/1`, as written by the A2 M1 at main `b5ad2cc` (A2 M1 pipeline `eb13648d05266708201247e0441e5549c2da7da450fa3d05010e326c81fe4d6a`, `host_graph.py` and `go_lift.py`). `args.literal` is a list of literal texts. The loader accepts the artifact kind `host_graph` or `other`.
+The graph format is `a2-host-graph/1`, as written by the A2 M1 at main `a40bdcf` (A2 M1 pipeline `52acf9002469c67034c1e31be641f7fba3dfbe877a3f2379270e0ceebf493517`, `host_graph.py` and `go_lift.py`). `args.literal` is a list of literal texts. The loader accepts the artifact kind `other`, which is what #174 writes, or `host_graph`.
 
-The lifter's follow-up (Engineer, commit 2c54af3, not yet on main) adds `function_span` and `stmt_span`. For Predicates and Probes that is the enclosing if-block; for Outcomes and Validators it is the emit statement. It also adds Relation `fields`, `predicates`, `state` and `basis`, Field `bounds_from` and Outcome `family`. This M2 uses the Predicate's `stmt_span` for compositions, falling back to the Validator's, and lists correlated relations only for functions near the gap. Until that commit is on main, `compose_validator` and the architecture list stay empty on real output. On a Go host the lifter emits refusal outcomes only (no Identified ones), so there A2 contributes sites, field values and routing, and the A0 templates relax the refusal predicates.
+That revision (#174) adds `function_span` and `stmt_span`. For Predicates and Probes that is the enclosing if-block; for Outcomes and Validators it is the emit statement. It also adds Relation `fields`, `predicates`, `state` and `basis`, Field `bounds_from` and Outcome `family`. This M2 uses the Predicate's `stmt_span` for compositions, falling back to the Validator's, and lists correlated relations only for functions near the gap. On a Go host the lifter emits refusal outcomes only (no Identified ones), so there A2 contributes sites, field values and routing, and the A0 templates relax the refusal predicates.
 
 ## What A2 adds to A0
 
