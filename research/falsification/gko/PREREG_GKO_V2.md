@@ -31,8 +31,8 @@ The builders' tree is exported by file copy with no .git, no build cache, no D0 
 ## Structure of runs and scoring (review 8)
 Each target tree holds exactly one knockout (rev 3, CF-8). The unit is a gap. Overlap = Jaccard of the input-id sets, a match at 0.5 or more; recall at 10 is over the gaps of a tree; site accuracy needs the key's edit region inside the top 3 localised sites. Precision: an unmatched claim is adjudicated by a rubric file frozen by hash before the draw: real (its inputs flip under the reference class available to the arm, or contradict the D0 behaviour on an input the engine marks unsupported), novel (a real gap outside the key), spurious (otherwise). Pass/fail lines are fixed now: a system recovers the gaps when recall at 10 is at least 0.4 (the plan's stop rule is below 0.4 for every reference arm); a superiority claim needs the bootstrap interval of the difference over gaps to exclude 0. At least 3 seeds per arm with an LLM; reports are renamed to opaque ids before scoring.
 
-## Coverage for G-KO (review 1)
-Verifier v5 has no knockout mode, and adding one needs a signed amendment before any run. So coverage on G-KO is not a verifier result: it is a falsifier differential against the unmodified D0 (a candidate counts as restoring the gap when it restores D0's answer on the flipped cluster and keeps the knockout tree's answers elsewhere), labelled "falsifier differential, not verified by v5". Decisive M2 coverage statements use G-REAL (NTP, the pinned oracle) only, unless a signed amendment adds the mode.
+## Coverage for G-KO and G-HIST (replaces review 1; rev 4)
+M2 coverage on G-KO and G-HIST runs through mode K (#138): the candidate goes to the contract falsifier's gate operator, one word per query, a per-set cap of 100 queries, hash-only commitments, and I record only the accept bit. It is labelled "mode K, gate operator accept bit", never "verified by v5". Decisive M2 coverage on G-REAL (NTP, the pinned oracle) is unchanged. The earlier "falsifier differential" is withdrawn.
 
 ## Key escrow (review 9)
 At the draw the key file is encrypted to the falsifier's seal key and a second copy to a key Lee designates, stored off the shared project folder; a salted sha256 of the key file is committed at the draw. The key is published after scoring with the salt and K4 text. A lost container then cannot void the study.
@@ -41,7 +41,16 @@ At the draw the key file is encrypted to the falsifier's seal key and a second c
 Go-side history of go/internal/protocols counts, reconciled with the contract falsifier: b1379a4 (TLS hybrid post-quantum key shares; firm) and 74ee342 (IKEv2 responder may accept proposal 2 or later; a bug fix that turns a malformed answer into acceptance, a Go-only divergence; firm) count as pairs; 9f7f304 (SMB2 SessionFlags) tightens acceptance and f802db6 (the default profile admits SMTP) is a policy change, so neither is a capability pair. Two firm pairs are far below 10, so G-HIST stays secondary and descriptive; Python-era pairs cannot pass the Go-anchored verifier. G-REAL: the five known gaps with the existing audit labels, secondary and never decisive.
 
 ## Freeze order
-1. This pre-registration, the draw script, the detector, the rubric, the K4 description hash and the salt hash are frozen. 2. The builders freeze the M1 pipeline hash. 3. The seed is computed, the detector and draw run, salted key hashes are committed. 4. Runs. 5. Scoring. 6. Salt, K4 text and keys are published.
+1. This pre-registration, the draw script, the detector, the rubric, the K4 and K5 description hashes, the salt hash, the E0 list hashes (unsupported_sites.jsonl 3482e876..., requires_hint_flags.json a64cdce6..., no_dispatch_reasons.json) and the hash of the sealed policy pre-check script are frozen. 2. The builders freeze the M1 pipeline hash (4d17b18b...). 3. The seed is computed, the detector and draw run, salted key hashes are committed. 4. After the freeze I generate the mode-K companion sets with a private seed and salt created afterwards (hashes only committed); each set serves at most 5 submitters. 5. Lee approves the gate operator sidecar rev 2 (GATE_OPERATOR_V1.sha256, #148) before the first decisive M2 run. 6. Runs. 7. Scoring. 8. Salt, K4 and K5 text and keys are published.
+
+## Key-holder duties (from #168 sections 8.2, 8.3, 8.5)
+I compute D (gaps whose cluster lies in E0, mechanically: an input is in E0 only if declared in both D0 and the received tree by the frozen lists with a site-specific match; a cluster is in E0 at 0.8 or more of its inputs) and I run the sealed policy pre-check script under my own uid, called by gate_bit.py, returning only a flag; the contract falsifier never sees E0 or its complement. The script's hash is in the freeze list above.
+
+## Build recipe and absence check (T0, T2)
+T0's build uses the rev 6 recipe: CGO_ENABLED=0 and env -i. T2 and the consistency audit add an absence check: no missing catalog family, no dangling reference to a removed token or file, no gap in a numbered list (tests, cases, doc lists). A site whose scrub leaves such a hole is rejected as scrub-infeasible.
+
+## LLM use
+All decisive runs are LLM-off. Any run with an LLM component (the optional local ~7B model, never on hidden gaps) is non-decisive and labelled LLM-on; no statement in this pre-registration requires an LLM in a decisive arm.
 
 ## Stated limits
 Planted knockouts leave traces the detector may miss; G-HIST and G-REAL are the controls. Knockouts test restoring removed capability, not discovering unseen ones. Agents are related models; independence is organisational.
@@ -55,3 +64,4 @@ Decision, fixed before any A2 run: every decisive knockout is a CONSISTENT tree.
 4. Reference class is recorded per run: spec-class "consistent-scrubbed" for all decisive knockouts. Each tree gets a doc-consistency audit before freezing (removed tokens and the family name absent from docs, catalog and tests; hits listed by count only).
 5. Sensitivity set, non-decisive: for the first 6 sites in draw order a second tree keeps the declarations and tests (reference class "stale-docs"). Reported separately, never pooled with the decisive result, never used to pass or fail.
 6. Disclosure: no knockout specifics, site, scrub list or audit hits go to builders; the reference class label per run is shared with the harness only as a class name.
+7. Pairing rule: a system never runs both the consistent tree and the stale-docs tree of the same site in one session; the sensitivity trees go to separate sessions with fresh state.
