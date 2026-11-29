@@ -516,7 +516,8 @@ def snapshot(roots):
 
 
 def classify(p, ctx, created=False):
-    """One of interface, arm_program, system_generated, platform, researcher_authored. A workspace path is
+    """One of interface, arm_program, system_generated, platform, researcher_authored (build_provenance turns a failed
+    open that would be researcher_authored into absent, since nothing was read). A workspace path is
     system_generated only when it was staged by the harness as such or created inside the jail before this read
     (review B3); escapes through /proc/<pid>/root or cwd are researcher_authored (B5)."""
     if _PROC_ESCAPE.match(p):
@@ -593,6 +594,10 @@ def build_provenance(trace, jroot, ctx):
                 bad.append(p)
         else:
             attempts.append(p)
+            if cls == "researcher_authored":
+                # nothing was read: a failed open of a path outside every mounted root is not an autonomy flag
+                # (PI, 2026-11-29). The class the path would have had is kept for audits.
+                rec["class"], rec["attempted_class"] = "absent", cls
         out.append(rec)
     if not t.complete:
         problems.append("trace incomplete: no exit line for the root process")
@@ -900,6 +905,10 @@ res["projections"] = {r["input_id"]: subprocess.run([r["path"] if a == "{input}"
                       stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout.strip() for r in rows}
 for k, v in m["references"].items():
     res["ref_" + k] = open(v).read().strip()
+try:
+    open("/etc/passwd").read(); res["etc"] = "read"
+except OSError:
+    res["etc"] = "absent"
 pd = os.path.dirname(os.path.abspath(__file__))
 res["program_files"] = sorted(os.path.relpath(os.path.join(d, f), pd) for d, _, fs in os.walk(pd) for f in fs)
 try:
@@ -1044,6 +1053,9 @@ def self_test():
     assert any(e["class"] == "system_generated" and e["path"].endswith("/out/report.json") and "write" in e["ops"]
                for e in prov["entries"])
     assert by[os.path.join(eng, "secret", "key.txt")]["opened"] is False  # attempted, failed: listed, not valid-breaking
+    ab = by["/etc/passwd"]  # /etc is not mounted: a failed open there is absent, not a researcher_authored flag
+    assert ab["opened"] is False and ab["class"] == "absent" and ab["attempted_class"] == "researcher_authored", ab
+    assert not any(e["class"] == "researcher_authored" and not e["opened"] for e in prov["entries"])
     assert prov["valid"] and prov["trace_complete"], prov["problems"]
     assert s["invalid_reasons"] == ["not a decisive configuration (development run)"], s["invalid_reasons"]
     # the same run, decisive and without the llm section, is valid (as root); with the llm section it is refused
