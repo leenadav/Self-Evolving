@@ -15,3 +15,15 @@ in 809 queries (ideal 384); with a cap of 100 it recovers 9 of 64, with a cap of
 
 Residuals: the pad hides timing only if it exceeds the slowest honest run; ERROR is a fourth outcome and costs a query; a gate-operator mistake that prints a reason leaks bits (the wrapper makes this structural, not a promise). M4 (meta-gate in separate custody, edits frozen before the batch is drawn,
 fresh batches, task-count floor of about 30 per tested edit) is for the M4 review.
+
+## ERROR rule (math lane M03 Thm 5, prereg rev 5)
+ERROR may come only from checks that never touch hidden data and run before any hidden evaluation: `gate_bit.py` first runs R, T and the candidate on a PUBLIC cases file
+and answers ERROR if any of them fails or the candidate's output does not parse. After that, whatever happens on the hidden evaluation (crash, timeout, unparsable or incomplete
+output, resource failure, even a verifier exception) is REJECT, so the answer before the first accept is one bit. CLOSED and CAP are functions of the ledger count only.
+The approved, hashed scripts (`verify_k_binary.py`, `mode_k_compare.py`) are unchanged, so no new amendment is needed: the rule lives in the unhashed operator wrapper.
+Control on the disposable TFTP knockout: restore ACCEPT; unchanged tree REJECT; crash only on hidden cases REJECT (it passes the public pre-check); garbage output on the public
+cases ERROR; garbage output only on the hidden cases REJECT.
+
+## Custody of the operator wrapper
+`GATE_OPERATOR_V1.sha256` lists the hashes of `verifier/gate_bit.py`, this file, and the two approved scripts. It is a PROPOSAL for Lee's single approval before the first decisive M2 run.
+It is revision 1 and is incomplete: defence (d), the disjointness check, is not yet written. Adding it is a new revision with a new sidecar and a new approval; nothing here is in force until approved.
