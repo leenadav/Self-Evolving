@@ -85,5 +85,26 @@ class Config(unittest.TestCase):
             self.cfg("A2", "R-all", {"tests_docs": {"path": "/w"}})
 
 
+class Eacces(unittest.TestCase):
+    @unittest.skipUnless(os.geteuid() == 0 and __import__("shutil").which("setpriv"), "needs root and setpriv")
+    def test_private_paths_are_eacces_and_public_is_not(self):
+        d = tempfile.mkdtemp()
+        os.chmod(d, 0o755)
+        priv = os.path.join(d, "priv")
+        os.makedirs(priv, mode=0o700)
+        os.chmod(priv, 0o700)
+        open(os.path.join(priv, "f"), "w").write("x")
+        pub = os.path.join(d, "pub")
+        open(pub, "w").write("x")
+        os.chmod(pub, 0o644)
+
+        class A:
+            uid = 64123
+            path = [os.path.join(priv, "f")]
+        self.assertEqual(R.check_eacces(A), 0)
+        A.path = [pub]
+        self.assertEqual(R.check_eacces(A), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

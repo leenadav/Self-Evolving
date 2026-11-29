@@ -12,7 +12,7 @@ Isolation rules (contract falsifier, relayed by the PI):
   python3 e1_runner.py config  --work W --system A0|A2 --reference-arm R-none|R-all --program-dir research/engineering --program-sha256 H --seed 0 > run.json
   python3 e1_runner.py check-isolation --work W [--others DIR ...]
   python3 e1_runner.py manifest --out DIR"""
-import argparse, hashlib, json, os, shutil, sys, tarfile
+import argparse, hashlib, json, os, shutil, subprocess, sys, tarfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ADAPTER_DIR = os.path.join(os.path.dirname(HERE), "arm_harness")
@@ -102,6 +102,7 @@ def _prepare(a):
     with open(epath, "w") as f:
         json.dump(eng, f, indent=1, sort_keys=True)
     out = {"archive": os.path.basename(a.archive), "archive_sha256": sha_file(a.archive), "engine_json": epath, "engine_sha256": sha_file(epath), "build": b}
+    os.chmod(work, 0o700)  # an arm uid outside the jail cannot even enter the work dir; the harness (root) mounts only what the engine descriptor names
     print(json.dumps(out, sort_keys=True))
     return out
 
@@ -156,6 +157,27 @@ def check_isolation(a):
     return 0 if res["ok"] else 1
 
 
+PROBE = ("import os, sys, errno\n"
+         "p = sys.argv[1]\n"
+         "try:\n"
+         "    if os.path.isdir(p) and not os.path.islink(p): os.listdir(p)\n"
+         "    else: open(p, 'rb').read(1)\n"
+         "    print('OPENED')\n"
+         "except OSError as e:\n"
+         "    print(errno.errorcode.get(e.errno, e.errno))\n")
+
+
+def check_eacces(a):
+    """As a distinct high uid (setpriv, no groups), open() every named path (file: read one byte; directory: list it). Each must fail with EACCES; ENOENT or OPENED is a failure of the check."""
+    res = {}
+    for p in a.path:
+        r = subprocess.run(["setpriv", "--reuid", str(a.uid), "--regid", str(a.uid), "--clear-groups", "--", sys.executable, "-I", "-B", "-c", PROBE, p], capture_output=True, text=True)
+        res[p] = (r.stdout.strip() or r.stderr.strip()[-200:])
+    out = {"uid": a.uid, "results": res, "all_eacces": all(v == "EACCES" for v in res.values())}
+    print(json.dumps(out, sort_keys=True, indent=1))
+    return 0 if out["all_eacces"] else 1
+
+
 def manifest(a):
     rows = []
     for dp, _, fns in sorted(os.walk(a.out)):
@@ -197,11 +219,14 @@ def main():
     k.add_argument("--work", required=True)
     k.add_argument("--go")
     k.add_argument("--others", action="append")
+    e = s.add_parser("check-eacces")
+    e.add_argument("--uid", type=int, required=True)
+    e.add_argument("--path", action="append", required=True)
     m = s.add_parser("manifest")
     m.add_argument("--out", required=True)
     a = ap.parse_args()
     try:
-        r = {"prepare": prepare, "config": run_config, "check-isolation": check_isolation, "manifest": manifest}[a.cmd](a)
+        r = {"prepare": prepare, "config": run_config, "check-isolation": check_isolation, "check-eacces": check_eacces, "manifest": manifest}[a.cmd](a)
     except Refuse as e:
         print("refused: %s" % e, file=sys.stderr)
         return 2
