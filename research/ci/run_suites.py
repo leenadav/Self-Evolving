@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""Run every test suite and --self-test in research/, as listed in research/ci/suites.json.
+
+The registry is the single list of what CI runs. --check-registry fails when the tree holds a suite the registry
+does not name, so a new suite cannot be silently left out of CI (before this tool, 11 of 13 unittest suites and
+all but three --self-test scripts were never run). A suite is found by:
+  - a directory that holds a tracked test_*.py file (a unittest suite, run with run_tests_strict.py, where a
+    skipped test fails the run);
+  - a tracked .py file whose source holds the string "--self-test" (run as `python -B FILE --self-test`);
+  - a tracked *selftest*.py file (run as a script with the registry's args).
+A suite that must not run in CI goes in "not_run" with its reason. Standard library only, Python 3.9 syntax.
+
+Usage (from the repository root):
+  run_suites.py --check-registry
+  run_suites.py --matrix [--tier pr|nightly]          JSON list of shards with work, for the CI matrix
+  run_suites.py --shard NAME [--tier pr|nightly] [--summary FILE]
+  run_suites.py --only ID [ID ...]
+  run_suites.py --self-test
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+REGISTRY = HERE / "suites.json"
+KINDS = ("unittest", "selftest", "script")
+TIERS = ("pr", "nightly")
+TIMEOUT = 1800
+
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def validate(reg, root):
+    """Problems with the registry itself: ids, kinds, shards, tiers and paths."""
+    problems = []
+    shards = reg.get("shards") or []
+    seen = set()
+    for s in reg.get("suites", []):
+        sid = s.get("id")
+        if not sid or sid in seen:
+            problems.append("suite id missing or repeated: %r" % sid)
+        seen.add(sid)
+        if s.get("kind") not in KINDS:
+            problems.append("%s: kind must be one of %s" % (sid, ", ".join(KINDS)))
+            continue
+        if s.get("shard") not in shards:
+            problems.append("%s: shard %r is not in shards" % (sid, s.get("shard")))
+        if s.get("tier", "pr") not in TIERS:
+            problems.append("%s: tier must be one of %s" % (sid, ", ".join(TIERS)))
+        if s["kind"] == "unittest":
+            d = root / s.get("cwd", "") / s.get("start", ".")
+            if not d.is_dir():
+                problems.append("%s: no directory %s" % (sid, d.relative_to(root)))
+        else:
+            p = root / s.get("path", "")
+            if not s.get("path") or not p.is_file():
+                problems.append("%s: no file %s" % (sid, s.get("path")))
+            elif s["kind"] == "selftest" and "--self-test" not in p.read_text(encoding="utf-8", errors="replace"):
+                problems.append("%s: %s has no --self-test" % (sid, s["path"]))
+    for key, reason in (reg.get("not_run") or {}).items():
+        if not str(reason).strip():
+            problems.append("not_run %s: give a reason" % key)
+        if not (root / key).exists():
+            problems.append("not_run %s: no such path" % key)
+    return problems
+
+
+def tracked_py(root):
+    """Tracked .py files under research/ (git ls-files; every .py file when the tree is not a git checkout)."""
+    try:
+        out = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "research"], check=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode()
+        files = [f for f in out.split("\0") if f.endswith(".py")]
+        if not files:
+            raise OSError("not a git checkout")
+    except (OSError, subprocess.CalledProcessError):
+        files = [str(p.relative_to(root)) for p in (root / "research").rglob("*.py")]
+    return sorted(f for f in files if "/__pycache__/" not in f)
+
+
+def discover(root):
+    """(unittest dirs, self-test files, selftest scripts) found in the tree, as repository-relative paths."""
+    dirs, selftests, scripts = set(), set(), set()
+    for f in tracked_py(root):
+        name = os.path.basename(f)
+        if name.startswith("test_"):
+            dirs.add(os.path.dirname(f))
+        if "selftest" in name.lower() or "self_test" in name.lower():
+            scripts.add(f)
+            continue
+        try:
+            text = (root / f).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if "--self-test" in text:
+            selftests.add(f)
+    return dirs, selftests, scripts
+
+
+def registry_gaps(reg, root):
+    """Suites in the tree that the registry neither runs nor excludes."""
+    covered_dirs = set()
+    covered_files = set()
+    for s in reg.get("suites", []):
+        if s.get("kind") == "unittest":
+            covered_dirs.add(os.path.normpath(os.path.join(s.get("cwd", ""), s.get("start", "."))))
+        elif s.get("path"):
+            covered_files.add(os.path.normpath(s["path"]))
+    excluded = {os.path.normpath(k) for k in (reg.get("not_run") or {})}
+    dirs, selftests, scripts = discover(root)
+    gaps = []
+    for d in sorted(dirs):
+        if os.path.normpath(d) not in covered_dirs | excluded:
+            gaps.append("unittest suite not in suites.json: %s" % d)
+    for f in sorted(selftests | scripts):
+        if os.path.normpath(f) not in covered_files | excluded:
+            gaps.append("self-test not in suites.json: %s" % f)
+    return gaps
+
+
+def workflow_shards(path):
+    """The shard list of the CI matrix (`shard: [a, b]` in ci.yml), or None when it is not found."""
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    m = re.search(r"^\s*shard:\s*\[([^\]]*)\]", text, re.M)
+    return [x.strip().strip("'\"") for x in m.group(1).split(",") if x.strip()] if m else None
+
+
+def selected(reg, tier, shard=None, only=None):
+    tiers = ("pr",) if tier == "pr" else TIERS
+    out = []
+    for s in reg["suites"]:
+        if only is not None:
+            if s["id"] in only:
+                out.append(s)
+            continue
+        if s.get("tier", "pr") in tiers and (shard is None or s["shard"] == shard):
+            out.append(s)
+    return out
+
+
+def command(s, root):
+    py = [sys.executable, "-B"]
+    if s["kind"] == "unittest":
+        return py + [str(HERE / "run_tests_strict.py"), "--cwd", str(root / s["cwd"]), "--start", s.get("start", ".")] + \
+            sum((["--allow-skip", t] for t in s.get("allow_skip", [])), []), str(root)
+    path = root / s["path"]
+    args = ["--self-test"] if s["kind"] == "selftest" else list(s.get("args", []))
+    return py + [path.name] + args, str(path.parent)
+
+
+def run(suites, root, summary=None, gh=False, quiet=False):
+    rows, failed = [], []
+    for s in suites:
+        argv, cwd = command(s, root)
+        if gh:
+            print("::group::%s" % s["id"], flush=True)
+        print("$ (cd %s && %s)" % (os.path.relpath(cwd, root), " ".join(argv[1:])), flush=True)
+        t0 = time.time()
+        try:
+            rc = subprocess.run(argv, cwd=cwd, timeout=s.get("timeout", TIMEOUT),
+                                stdout=subprocess.DEVNULL if quiet else None, stderr=subprocess.DEVNULL if quiet else None).returncode
+        except subprocess.TimeoutExpired:
+            rc = "timeout"
+        dt = time.time() - t0
+        if gh:
+            print("::endgroup::", flush=True)
+        ok = rc == 0
+        print("%s %s (%.0fs)" % ("PASS" if ok else "FAIL rc=%s" % rc, s["id"], dt), flush=True)
+        if not ok:
+            failed.append(s["id"])
+            if gh:
+                print("::error title=suite failed::%s (%s) exited %s" % (s["id"], s.get("path") or s.get("cwd"), rc))
+        rows.append((s["id"], s["kind"], "pass" if ok else "**FAIL**", "%.0f" % dt))
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write("| suite | kind | result | seconds |\n|---|---|---|---|\n")
+            for r in rows:
+                f.write("| %s | %s | %s | %s |\n" % r)
+            f.write("\n%d suites, %d failed\n\n" % (len(rows), len(failed)))
+    print("suites: %d run, %d failed%s" % (len(rows), len(failed), (": " + ", ".join(failed)) if failed else ""))
+    return 1 if failed or not rows else 0
+
+
+def self_test():
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / "research/a/tests").mkdir(parents=True)
+        (root / "research/a/tests/test_x.py").write_text("import unittest\nclass T(unittest.TestCase):\n"
+                                                         "    def test_ok(self):\n        pass\n")
+        (root / "research/b").mkdir(parents=True)
+        (root / "research/b/tool.py").write_text("import sys\nassert sys.argv[1:] == ['--self-test']\nprint('ok')\n")
+        (root / "research/b/my_selftest.py").write_text("print('ok')\n")
+        (root / "research/b/plain.py").write_text("print('no tests here')\n")
+        reg = {"shards": ["s"], "suites": [
+            {"id": "a", "kind": "unittest", "cwd": "research/a", "start": "tests", "shard": "s"},
+            {"id": "b", "kind": "selftest", "path": "research/b/tool.py", "shard": "s"},
+            {"id": "c", "kind": "script", "path": "research/b/my_selftest.py", "args": [], "shard": "s", "tier": "nightly"}],
+            "not_run": {}}
+        assert validate(reg, root) == [], validate(reg, root)
+        assert registry_gaps(reg, root) == [], registry_gaps(reg, root)
+        # A suite left out of the registry is reported, of each of the three kinds.
+        for drop, want in (("a", "unittest suite not in suites.json: research/a/tests"),
+                           ("b", "self-test not in suites.json: research/b/tool.py"),
+                           ("c", "self-test not in suites.json: research/b/my_selftest.py")):
+            r = dict(reg, suites=[s for s in reg["suites"] if s["id"] != drop])
+            assert registry_gaps(r, root) == [want], (drop, registry_gaps(r, root))
+        # ... unless excluded with a reason; an empty reason or a missing path is refused.
+        r = dict(reg, suites=reg["suites"][1:], not_run={"research/a/tests": "needs hardware"})
+        assert registry_gaps(r, root) == [] and validate(r, root) == []
+        assert validate(dict(r, not_run={"research/a/tests": " "}), root)
+        assert validate(dict(r, not_run={"research/zz": "gone"}), root)
+        # Registry errors: repeated id, unknown shard, kind or tier, missing path, selftest without --self-test.
+        bad = [dict(reg["suites"][0]), dict(reg["suites"][0], id="g", shard="nope"), dict(reg["suites"][1], id="h", kind="x"),
+               dict(reg["suites"][1], id="d", tier="weekly"), dict(reg["suites"][1], id="e", path="research/b/none.py"),
+               dict(reg["suites"][1], id="f", path="research/b/plain.py")]
+        assert len(validate(dict(reg, suites=reg["suites"] + bad), root)) == 6, validate(dict(reg, suites=reg["suites"] + bad), root)
+        wf = root / "ci.yml"
+        wf.write_text("    matrix:\n        shard: [s, 'b2']\n")
+        assert workflow_shards(wf) == ["s", "b2"] and workflow_shards(root / "none.yml") is None
+        # Tiers: pr runs pr only, nightly runs both.
+        assert [s["id"] for s in selected(reg, "pr")] == ["a", "b"]
+        assert [s["id"] for s in selected(reg, "nightly")] == ["a", "b", "c"]
+        # Running: all pass; a failing suite fails the run; an empty selection fails.
+        devnull = open(os.devnull, "w")
+        old, sys.stdout = sys.stdout, devnull
+        try:
+            assert run(selected(reg, "nightly"), root, quiet=True) == 0
+            (root / "research/b/tool.py").write_text("raise SystemExit(3)\n")
+            assert run(selected(reg, "nightly"), root, quiet=True) == 1
+            assert run([], root) == 1
+        finally:
+            sys.stdout = old
+            devnull.close()
+    print("run_suites self-test: ok")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--check-registry", action="store_true")
+    ap.add_argument("--matrix", action="store_true")
+    ap.add_argument("--shard")
+    ap.add_argument("--only", nargs="+")
+    ap.add_argument("--tier", choices=TIERS, default="pr")
+    ap.add_argument("--summary")
+    a = ap.parse_args(argv)
+    if a.self_test:
+        return self_test()
+    reg = load(REGISTRY)
+    problems = validate(reg, ROOT)
+    if a.check_registry:
+        problems += registry_gaps(reg, ROOT)
+        wf = workflow_shards(ROOT / ".github" / "workflows" / "ci.yml")
+        if wf != reg["shards"]:
+            problems.append("ci.yml matrix shards %s differ from suites.json shards %s" % (wf, reg["shards"]))
+        for p in problems:
+            print("registry: " + p)
+        n = len(reg["suites"])
+        print("suite registry: %s (%d suites, %d excluded)" % ("ok" if not problems else "%d problems" % len(problems), n,
+                                                               len(reg.get("not_run") or {})))
+        if a.summary:
+            with open(a.summary, "a", encoding="utf-8") as f:
+                f.write("Suite registry: %d suites, %d problems\n\n" % (n, len(problems)))
+        return 1 if problems else 0
+    if problems:
+        for p in problems:
+            print("registry: " + p)
+        return 1
+    if a.matrix:
+        shards = [sh for sh in reg["shards"] if selected(reg, a.tier, shard=sh)]
+        print(json.dumps(shards))
+        return 0
+    if a.shard is None and a.only is None:
+        ap.error("give --shard, --only, --matrix, --check-registry or --self-test")
+    suites = selected(reg, a.tier, shard=a.shard, only=set(a.only) if a.only else None)
+    if a.only and len(suites) != len(set(a.only)):
+        print("unknown suite id in --only")
+        return 2
+    return run(suites, ROOT, a.summary, gh=bool(os.environ.get("GITHUB_ACTIONS")))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

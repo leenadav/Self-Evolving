@@ -1,19 +1,29 @@
-# Minimal CI for every pull request, on free GitHub-hosted runners. Adapted from leenadav/protocol-detector
-# @352b00c .github/workflows/ci.yml: actions pinned to the same full commit SHAs, a read-only token, no
-# persisted credentials, bash with pipefail, one run per change. It checks three things:
-#   1. pinned and frozen artifacts still match their committed sha256 hashes (research/ci/check_pins.py), and the
-#      Go clone rebuilt from the committed patches matches its freezes (research/ci/clone_check.py);
-#   2. no hidden, held-out or sealed data and no raw capture is committed, only hashes (check_no_hidden_data.py);
-#   3. the existing tests: the learner and transfer-harness Python suites, and the Go tests of the C gate, the L1
-#      loop with its contract-check hook, and variant F, in the clone.
-# protocol-detector is only read, at the pinned commit; nothing is ever pushed to it.
+# CI for every pull request and push to main, on free GitHub-hosted runners. Hardening after
+# leenadav/protocol-detector @352b00c .github/workflows/ci.yml (read only): actions pinned to full commit SHAs, a
+# read-only token, no persisted credentials, bash with pipefail, one run per change. Jobs:
+#   static   pins and freezes (check_pins.py), the hidden-data guard, compile, ruff (correctness rules,
+#            research/ci/ruff.toml), the workflow policy, and the suite registry (every suite in research/ is run);
+#   suites   every unittest suite and --self-test listed in research/ci/suites.json, in parallel shards;
+#   go       the clone rebuilt from the committed patches against its freezes, its Go tests, and gofmt, vet and
+#            build of the falsifier's Go tools (knockout classifier, G-KO kinds_v3);
+#   ci-ok    one check that is green only when all of the above are: the one to require on main.
+# The nightly schedule also runs the slow 'nightly' tier (research/ci/suites.json). protocol-detector is only read,
+# at the pinned commit; nothing is pushed anywhere. Run locally: research/ci/README.md.
 name: ci
 
 on:
   pull_request:
   push:
     branches: ["main"]
+  schedule:
+    - cron: "17 2 * * *"
   workflow_dispatch:
+    inputs:
+      tier:
+        description: "Suite tier: pr, or nightly (pr plus the slow suites)"
+        type: choice
+        options: ["pr", "nightly"]
+        default: "pr"
 
 permissions:
   contents: read
@@ -27,14 +37,16 @@ env:
   # The pinned protocol-detector commit every freeze manifest names (pins.json pinned_base; check_pins.py and
   # clone_check.py both fail if the two disagree).
   PD_PINNED: 352b00cce317ec513494ce4ce0e93fc25643ba63
+  GO_VERSION: "1.27.4"
+  PY_VERSION: "3.13"
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  checks:
-    name: pins, hidden-data guard, Python tests
+  static:
+    name: pins, hidden-data guard, lint, workflow policy, suite registry
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -48,25 +60,66 @@ jobs:
           fetch-depth: 0   # a superseded sidecar is proved against the commit it was written for
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
-      - name: Self-tests of the CI tools
-        run: |
-          python -B research/ci/check_pins.py --self-test
-          python -B research/ci/check_no_hidden_data.py --self-test
-          python -B research/ci/run_tests_strict.py --self-test
+          python-version: ${{ env.PY_VERSION }}
+          cache: pip
+          cache-dependency-path: research/ci/requirements-ci.txt
+      - name: Install the pinned CI packages (hashes required)
+        run: python -m pip install --require-hashes --only-binary :all: -r research/ci/requirements-ci.txt
       - name: Pinned and frozen artifacts match their sha256
         run: python -B research/ci/check_pins.py --summary "$GITHUB_STEP_SUMMARY"
       - name: No hidden, held-out or sealed data and no raw captures (hashes only)
         run: python -B research/ci/check_no_hidden_data.py --summary "$GITHUB_STEP_SUMMARY"
       - name: Every Python file compiles
         run: python -B -m compileall -q research
-      - name: Learner L1 tests (no skip allowed)
-        run: python -B research/ci/run_tests_strict.py --cwd research/experiments/learner_l1 --start . --summary "$GITHUB_STEP_SUMMARY"
-      - name: Transfer harness tests (no skip allowed)
-        run: python -B research/ci/run_tests_strict.py --cwd research/experiments/transfer_harness --start tests --summary "$GITHUB_STEP_SUMMARY"
+      - name: Ruff (correctness rules)
+        run: |
+          set -o pipefail
+          ruff check --config research/ci/ruff.toml --output-format github research
+          echo "ruff: no findings ($(ruff --version))" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Workflow policy
+        run: python -B research/ci/check_workflow_policy.py --summary "$GITHUB_STEP_SUMMARY"
+      - name: Every suite in research/ is in the registry
+        run: python -B research/ci/run_suites.py --check-registry --summary "$GITHUB_STEP_SUMMARY"
 
-  go-clone:
-    name: clone freeze and Go tests (C gate, L1 loop and contract hook, variant F)
+  suites:
+    name: tests (${{ matrix.shard }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # The shards of research/ci/suites.json; run_suites.py --check-registry fails if the two lists differ.
+        shard: [slow-a, slow-b, mid, fast]
+    env:
+      TIER: ${{ inputs.tier || (github.event_name == 'schedule' && 'nightly') || 'pr' }}
+    steps:
+      - name: Harden runner egress
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PY_VERSION }}
+          cache: pip
+          cache-dependency-path: research/ci/requirements-ci.txt
+      - name: Install the pinned CI packages (hashes required)
+        run: python -m pip install --require-hashes --only-binary :all: -r research/ci/requirements-ci.txt
+      - name: Set up Go (m2_pipeline and the lab adapter build Go; a missing toolchain is a skip, which fails)
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: research/ci/suites.json
+      - name: Allow unprivileged user namespaces (the arm harness sandbox; ubuntu-24.04 blocks them by default)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Run the ${{ matrix.shard }} shard
+        run: python -B research/ci/run_suites.py --shard "${{ matrix.shard }}" --tier "$TIER" --summary "$GITHUB_STEP_SUMMARY"
+
+  go:
+    name: clone freeze, Go tests, falsifier Go tools
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -86,11 +139,36 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.13"
-      - name: Set up the pinned Go (protocol-detector's toolchain)
+          python-version: ${{ env.PY_VERSION }}
+      - name: Set up the pinned Go (protocol-detector's toolchain), with the build cache
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
-          cache: false
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: |
+            pd/go/go.sum
+            research/ci/pins.json
       - name: Rebuild the clone from the committed patches, check its freezes, run its Go tests
         run: python -B research/ci/clone_check.py --pd pd --test --summary "$GITHUB_STEP_SUMMARY"
+      - name: Falsifier Go tools (gofmt, vet, build; read only, frozen files are never rewritten)
+        run: |
+          set -o pipefail
+          unformatted=$(gofmt -l research/contracts/falsification/knockout/classifier research/falsification/gko/kinds_v3)
+          if [ -n "$unformatted" ]; then echo "::error::gofmt would change: $unformatted"; exit 1; fi
+          (cd research/contracts/falsification/knockout/classifier && go vet ./... && go build -o /dev/null .)
+          (cd research/falsification/gko/kinds_v3 && go vet main.go && go build -o /dev/null main.go)
+          echo "falsifier Go tools: gofmt, vet and build ok ($(go version))" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  ci-ok:
+    name: ci ok
+    if: ${{ always() }}
+    needs: [static, suites, go]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || { echo "::error::a required job did not pass ($r)"; exit 1; }; done
