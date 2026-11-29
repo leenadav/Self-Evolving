@@ -39,13 +39,14 @@ def beta_for(c, st, i, seed):
     return math.exp(r.uniform(math.log(1e-2), math.log(5e-2)))  # PREREG_M1_SYNTH rev 4 range
 
 
-def with_oracle(c, st, i, seed, cap, log, fn):
+def with_oracle(c, st, i, seed, cap, log, fn, gen=GEN, relabel=None):
     pf = log + ".port"
     if os.path.exists(pf):
         os.remove(pf)
     p = subprocess.Popen([sys.executable, "-B", os.path.join(HERE, "oracle_server.py"), "--condition", c, "--stage",
                           str(st), "--index", str(i), "--seed", str(seed), "--cap", str(cap), "--log", log,
-                          "--port-file", pf])
+                          "--port-file", pf, "--gen", gen]
+                         + ([] if relabel is None else ["--relabel-share", repr(relabel)]))
     try:
         for _ in range(200):
             if os.path.exists(pf):
@@ -77,8 +78,11 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--budget", type=int, default=64)
+    ap.add_argument("--gen", default=GEN, help="m3_generator directory; relabel mode needs #220's generator")
+    ap.add_argument("--relabel-share", type=float, default=None, help="1.0 makes every task a relabel task (#220)")
+    ap.add_argument("--n-labels", type=int, default=128)
     a = ap.parse_args(argv)
-    sys.path.insert(0, GEN)
+    sys.path.insert(0, a.gen)
     os.makedirs(a.out, exist_ok=True)
     res_p = os.path.join(a.out, "results.jsonl")
     done = set()
@@ -91,9 +95,11 @@ def main(argv=None):
         beta = beta_for(c, st, i, a.seed)
         b = os.path.join(a.out, tid, "bundle")
         if not os.path.isdir(b):
-            subprocess.run([sys.executable, "-B", os.path.join(GEN, "discover.py"), "--condition", c, "--stage", str(st),
-                            "--index", str(i), "--seed", str(a.seed), "--beta", repr(beta), "--traffic-n", "2000",
-                            "--with-labels", "--out", b], check=True, stdout=subprocess.DEVNULL)
+            extra = [] if a.relabel_share is None else ["--relabel-share", repr(a.relabel_share), "--n-labels",
+                                                          str(a.n_labels)]
+            subprocess.run([sys.executable, "-B", os.path.join(a.gen, "discover.py"), "--condition", c, "--stage",
+                            str(st), "--index", str(i), "--seed", str(a.seed), "--beta", repr(beta), "--traffic-n",
+                            "2000", "--with-labels", "--out", b] + extra, check=True, stdout=subprocess.DEVNULL)
         row = {"task": tid, "beta": round(beta, 5), "inv_beta": round(1 / beta, 1)}
         row["P0"], row["n_labels"] = passive_floor(b)
         for how, unit in VARIANTS:
@@ -102,7 +108,7 @@ def main(argv=None):
             if os.path.exists(log):
                 os.remove(log)
             rep = with_oracle(c, st, i, a.seed, a.budget, log,
-                              lambda port: PL.run(b, port, a.budget, how, 0, unit))
+                              lambda port: PL.run(b, port, a.budget, how, 0, unit), a.gen, a.relabel_share)
             with open(os.path.join(a.out, tid, name + ".json"), "w") as f:
                 json.dump(rep, f, indent=1, sort_keys=True)
             row[name] = rep["found"]["call"] if rep["found"] else None
