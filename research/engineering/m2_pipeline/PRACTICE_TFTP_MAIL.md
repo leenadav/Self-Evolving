@@ -6,7 +6,7 @@ The only practice target allowed is the knockout that was already disclosed and 
 - Built from the disclosed description only. No verifier or k_control code was read.
 - One line was changed in the D0 tree at protocol-detector 352b00c: the `case "octet", "netascii", "mail":` line lost `"mail"`.
 - It was built with the prereg rev-6 recipe and the pinned go1.27.4.
-- T's sha256 is `b0162aace260…`, from `sha256sum` on the built binary. D0 is `d832e16c42133b794d1cccfd35a392af7e4ace24ff762aec97807f01e36d1d2e`.
+- T's sha256 is `b0162aace2602c23158e80ba44ffec689de2c3e47a04e68bbcd6a8bf59b2948e`. D0 is `d832e16c42133b794d1cccfd35a392af7e4ace24ff762aec97807f01e36d1d2e`.
 
 **Result.** `interface_inputs.py run` over the frozen interface input list (`10cf81cea5a39b1102ee30b495fa226f2a7b03a5ed00583e3b1de6b1a0795107`, 12,667 inputs) gives **byte-identical answers for D0 and T on every input**. That covers the 5,193 open lab captures (123 of them TFTP) and the 7,474 replay cases. T's flips exist only among the falsifier's generated TFTP requests, which are not interface inputs.
 
