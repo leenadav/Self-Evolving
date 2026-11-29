@@ -199,7 +199,7 @@ The gate applies a diff only inside the target tree. It rejects, without spendin
 - **Query budget** [CF-14]: at most 20 gate submissions per gap per system, the same for every system. The protocol
   falsifier submits each space's candidates in the space's own order. The contract falsifier confirms that 20 fits
   v5's per-query error spending, and returns only the accept bit.
-- **Companions** [CF-15]: one fresh hidden companion per gap, shared by every system. This is valid because no gate
+- **Companions** [CF-15, revised after the contract falsifier's rev-2 read]: hidden companion sets are allocated on demand, each serving at most 5 submitters (system x gap pairs), retired after 100 queries and never reused. This keeps v5's per-query spending (delta 5e-4, at most 100 queries per set) valid with the 20-submission cap. No gate outcome reaches a builder or a system beyond the accept bit inside its own run.
   outcome ever reaches a builder or a system beyond the accept bit inside its own run.
 - **Size and rank**: `space.size`, and the rank of the first accepted candidate in `space.ordering`.
 - **Bits by source**: measured by ablation runs, with one source removed at a time. The system's own
@@ -217,7 +217,9 @@ The audit has two parts, and both must pass before the pipeline hash is accepted
    base64 and hex decoded, and Unicode folded to NFKC with homoglyphs mapped.
 2. **Metamorphic invariance.** The frozen pipeline also runs on a renamed copy of each G-KO tree.
    - Renamed consistently: identifiers, file and directory names, comments, and log or error message strings.
-   - Left unchanged: constants compared against input, because they are behaviour.
+   - Left unchanged: constants compared against input, because they are behaviour. The renamed copy must therefore
+     behave identically: the protocol falsifier checks byte-identical projections on every interface input before
+     the copy is used, and a copy that differs is rebuilt, not used.
    - Its macro recall at 10 on the renamed copies must be within 0.15 (absolute) of its recall on the originals.
    - A larger drop marks the pipeline as keyed to names, and its autonomy claims are invalid.
 
