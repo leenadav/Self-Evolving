@@ -59,7 +59,7 @@ logged. The cell-level unit is not registered, because on the tuning set its H i
   not exceed the logged calls. P's k is read from the interface `passive_a0.py` built, which must hold the first k
   labels.
 - Any missing, malformed or inconsistent arm-side record makes the task invalid. It is reported, never skipped (S3).
-- The contract falsifier audits the scorer first. The protocol falsifier then runs it and releases only per-task calls,
+- The contract falsifier audits the scorer first. The cap (64) and the k schedule are constants in the scorer, not read from the arm (H1). A reported span may cover at most 7 lines and must contain the key site (H2). An invalid task is released as its arm name only (H3). The protocol falsifier then runs it and releases only per-task calls,
   censoring, validity and the scorer's sha256 (PI custody ruling (a), S2). Purity, n_gap and site_found stay with the
   key holder.
 - A site is correct when it lies within 3 lines of the key site. The key site is T's decisive comparison on the key's

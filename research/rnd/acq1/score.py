@@ -39,6 +39,9 @@ sys.path.insert(0, HERE)
 from tracer import Traced  # noqa: E402
 
 WITHIN = 3
+SPAN_MAX = 2 * WITHIN  # a reported span may cover at most 2*WITHIN+1 lines, the width of a point's window (H2)
+CAP = 64  # frozen prereg constants (H1): the arm does not set its own censoring value or k schedule
+KS = (1, 2, 4, 8, 16, 32, 64)
 
 
 def read_jsonl(p):
@@ -62,11 +65,13 @@ def key_site(key, bundle):
 
 
 def near(line, site):
-    """A line, or a [start, end] span, within WITHIN lines of the key site."""
+    """A line within WITHIN lines of the key site, or a [start, end] span that contains it. A span is not widened:
+    its width is capped by _line at the width of a point's window."""
     if line is None or site is None:
         return False
-    lo, hi = (line[0], line[-1]) if isinstance(line, (list, tuple)) else (line, line)
-    return lo - WITHIN <= int(site) <= hi + WITHIN
+    if isinstance(line, (list, tuple)):
+        return line[0] <= int(site) <= line[-1]
+    return abs(line - int(site)) <= WITHIN
 
 
 class Invalid(Exception):
@@ -82,7 +87,10 @@ def _int(v, what):
 def _line(v, what):
     """A line, or a [start, end] span of two integers."""
     if isinstance(v, list) and len(v) in (1, 2):
-        return [_int(x, what) for x in v]
+        lo, hi = _int(v[0], what), _int(v[-1], what)
+        if not 0 <= hi - lo <= SPAN_MAX:
+            raise Invalid("%s span wider than %d lines" % (what, SPAN_MAX + 1))
+        return [lo, hi]
     return _int(v, what)
 
 
@@ -95,6 +103,8 @@ def planner_calls(rep, log_path, t, site):
     if not isinstance(rep, dict) or rep.get("schema") != "acq1-report/1":
         raise Invalid("not an acq1-report/1")
     budget = _int(rep.get("budget"), "budget")
+    if budget != CAP:
+        raise Invalid("budget is not the prereg cap")
     try:
         log = read_jsonl(log_path)
     except (OSError, ValueError):
@@ -159,12 +169,12 @@ def passive_calls(rep, work, bundle, site):
         if not isinstance(sites, list) or not all(isinstance(g, list) for g in sites):
             raise Invalid("sites malformed for k=%d" % k)
         runs.append((k, [[_line(ln, "site") for ln in g[:3]] for g in sites[:10]]))
-    if not runs:
-        raise Invalid("no runs")
+    if sorted(k for k, _ in runs) != list(KS):
+        raise Invalid("the runs' k set is not the prereg schedule")
     for k, sites in sorted(runs):
         if any(near(ln, site) for g in sites for ln in g):
             return k, False
-    return max(k for k, _ in runs), True
+    return CAP, True
 
 
 def score(tasks, diagnostics=False):
@@ -197,7 +207,9 @@ def score(tasks, diagnostics=False):
                 row["arms"][arm] = res
         except Exception as e:  # fail closed on any arm-side record (S3): the task is invalid, not skipped
             why = str(e) if isinstance(e, Invalid) else "malformed record (%s)" % type(e).__name__
-            row = {"task": t["task"], "valid": False, "reason": "%s: %s" % (arm, why), "arms": {}}
+            row = {"task": t["task"], "valid": False, "invalid_arm": arm, "arms": {}}  # H3: no free text released
+            if diagnostics:
+                row["reason"] = why
         out.append(row)
     return out
 
@@ -254,21 +266,27 @@ def self_test():
                  "hid": (rep(None, None), lg),       # (ii) found nothing, though the log disagrees
                  "liar": (rep(2, 9), lg),            # the line must be T's decisive line on the logged input
                  "badtype": (rep("2", 7), lg),       # (S3) arm-controlled types fail closed
-                 "badline": (rep(2, {"x": 1}), lg)}
+                 "badline": (rep(2, {"x": 1}), lg),
+                 "budget": (rep(2, 7, budget=8), lg)}  # (H1) the arm may not set its own censoring value
         P = {"schema": "acq1-passive/1", "runs": [{"k": 1, "sites": [[[1, 2]]]},
-                                                   {"k": 4, "sites": [[[1, 1]], [[5, 6]]]},
-                                                   {"k": 2, "sites": [[[30, 30], [31, 31], [32, 32], [9, 9]]]}]}
-        labels = [{"id": "t%d" % i, "hex": x.hex(), "label": None} for i, x in enumerate(traffic)]
+                                                   {"k": 4, "sites": [[[1, 1]], [[6, 8]]]},
+                                                   {"k": 2, "sites": [[[30, 30], [31, 31], [32, 32], [7, 7]]]}]
+             + [{"k": k, "sites": [[[5, 6]]]} for k in KS[3:]]}  # [5,6] is 1 line from 7, but a span is not widened
+        P_miss = {"schema": "acq1-passive/1", "runs": [{"k": k, "sites": []} for k in KS[:-1]]}  # (H1) no k=64
+        P_wide = {"schema": "acq1-passive/1",
+                  "runs": [{"k": k, "sites": [[[1, 20]]]} for k in KS]}  # (H2) a 20-line span is refused
+        P_none = {"schema": "acq1-passive/1", "runs": [{"k": k, "sites": [[[5, 6]]]} for k in KS]}
+        labels = [{"id": "t%d" % (i % 5), "hex": traffic[i % 5].hex(), "label": None} for i in range(KS[-1])]
         with open(os.path.join(b, "labels.json"), "w") as f:
             json.dump(labels, f)
         work = os.path.join(d, "pw")
-        for k in (1, 2, 4):
+        for k in KS:
             os.makedirs(os.path.join(work, "k%d" % k, "in"))
             with open(os.path.join(work, "k%d" % k, "labels.jsonl"), "w") as f:
                 for j in range(k):
                     f.write(json.dumps({"input_id": "l%04d" % j, "label": "none"}) + "\n")
                     with open(os.path.join(work, "k%d" % k, "in", "l%04d.bin" % j), "wb") as g:
-                        g.write(traffic[j])
+                        g.write(traffic[j % 5])
                 f.write(json.dumps({"input_id": "o1", "label": "a"}) + "\n")
 
         def task(name, entries):
@@ -281,8 +299,10 @@ def self_test():
             return {"task": name, "key": kp, "bundle": b, "reports": {"A": out}}
         tasks = [task(n, [(r, {"log": lp})]) for n, (r, lp) in sorted(cases.items())]
         tasks.append(task("P", [(P, {"work": work})]))
-        P_bad = dict(P, runs=P["runs"] + [{"k": 8, "sites": []}])  # k=8 has no harness record
+        P_bad = dict(P, runs=P["runs"] + [{"k": 128, "sites": []}])  # k=128 has no harness record
         tasks.append(task("Pbad", [(P_bad, {"work": work})]))
+        for n, rp in (("Pmiss", P_miss), ("Pwide", P_wide), ("Pnone", P_none)):
+            tasks.append(task(n, [(rp, {"work": work})]))
         P_type = {"schema": "acq1-passive/1", "runs": [{"k": 1, "sites": "x"}]}
         tasks.append(task("Ptype", [(P_type, {"work": work})]))
         r = {x["task"]: x for x in score(tasks)}
@@ -290,10 +310,15 @@ def self_test():
         assert r["far"]["arms"]["A"] == [{"calls": 64, "censored": True}], r["far"]
         assert r["none"]["arms"]["A"] == [{"calls": 64, "censored": True}], r["none"]
         assert r["P"]["arms"]["A"] == [{"calls": 4, "censored": False}], r["P"]  # k=2's fourth site is past the top 3
-        for n in ("over", "early", "hid", "liar", "badtype", "badline", "Pbad", "Ptype"):
-            assert r[n]["valid"] is False and r[n]["arms"] == {}, (n, r[n])
-        assert "exceeds" in r["over"]["reason"] and "first logged" in r["early"]["reason"], r
+        assert r["Pnone"]["arms"]["A"] == [{"calls": 64, "censored": True}], r["Pnone"]  # censored at the cap
+        bad = ("over", "early", "hid", "liar", "badtype", "badline", "budget", "Pbad", "Ptype", "Pmiss", "Pwide")
+        for n in bad:  # (H3) the release names the arm only, with no free text
+            assert r[n] == {"task": n, "valid": False, "invalid_arm": "A", "arms": {}}, (n, r[n])
         assert set(r["good"]) == {"task", "valid", "arms"}, r["good"]  # S2: nothing but calls and censoring
+        rd = {x["task"]: x for x in score([x for x in tasks if x["task"] in bad], diagnostics=True)}
+        assert "exceeds" in rd["over"]["reason"] and "first logged" in rd["early"]["reason"], rd
+        assert "cap" in rd["budget"]["reason"] and "schedule" in rd["Pmiss"]["reason"], rd
+        assert "wider" in rd["Pwide"]["reason"], rd
         assert "purity" in score([x for x in tasks if x["task"] == "good"], diagnostics=True)[0]
         print("score.py self-test: ok")
     finally:
