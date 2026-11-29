@@ -1,0 +1,31 @@
+{
+ "schema": "arm-run/2",
+ "run_id": "m1-pilot-ko01",
+ "engine": "/srv/m1/engine.json",
+ "engine_sha256": "SHA256 OF engine.json",
+ "reference_arm": "R-label",
+ "seeds": [0, 1, 2],
+ "arms": [
+  {"name": "deterministic", "program_dir": "/srv/m1/systems/m1_pipeline", "program_sha256": "TREE SHA (arm_harness.tree_sha)",
+   "argv": ["python3", "-I", "-B", "{program}/run.py", "--interface", "{interface}", "--out", "{out}", "--no-llm"]},
+  {"name": "coding-agent-a", "program_dir": "/srv/m1/systems/baseline_agent", "program_sha256": "TREE SHA",
+   "writable_target": true, "argv": ["python3", "-I", "-B", "{program}/agent.py", "--provider", "stub-a"]}
+ ],
+ "budget": {"wall_seconds": 7200, "cpu_seconds": 7200, "memory_bytes": 68719476736, "tokens": 0, "usd": 0,
+            "reference_queries": 0, "max_checks": null, "max_queries": 0},
+ "llm": {"port": 8089, "timeout_seconds": 600, "providers": {
+  "stub-a": {"kind": "stub", "shape": "anthropic", "models": {"stub-model-a": {"in_per_mtok": 0, "out_per_mtok": 0}}},
+  "stub-o": {"kind": "stub", "shape": "openai", "models": {"stub-model-o": {"in_per_mtok": 0, "out_per_mtok": 0}}},
+  "_hosted_example": {"kind": "anthropic", "base": "https://api.example", "key_env": "PROVIDER_A_KEY",
+                      "models": {"model-id": {"in_per_mtok": 0, "cached_in_per_mtok": 0, "cache_write_per_mtok": 0, "out_per_mtok": 0}}},
+  "_local_example": {"kind": "openai", "local": true, "base": "http://127.0.0.1:8080", "pid_file": "/run/llama-server.pid",
+                     "models": {"local-model": {}}}
+ }},
+ "tools": ["sh", "bash", "git", "python3", "rg", "grep", "sed", "diff", "patch", "find", "head", "tail", "go"],
+ "tools_ro": ["/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64"],
+ "arm_path": "/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64/bin:/usr/local/bin:/usr/bin:/bin",
+ "env": {"GOTOOLCHAIN": "local", "GOPROXY": "off", "GOFLAGS": "-mod=vendor", "GOCACHE": "{scratch}/gocache"},
+ "forbid": {"names": ["baseline_prompts", "k1_posthoc", "held_out", "sealed"], "sha256": [], "markers": []},
+ "must_be_unreadable": [],
+ "provenance": true
+}
