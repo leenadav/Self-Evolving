@@ -27,14 +27,14 @@ TEMPLATE = {
     "adapter": {"path": "<<FILL:lab_engine_adapter_path>>", "sha256": "<<FILL:lab_engine_adapter_sha256>>"},
     "readable": {"before": "<<FILL:readable_manifest_before>>"},
     "precheck": {"script": "<<FILL:policy_precheck_path>>", "sha256": PRECHECK_SHA,
-                 "argv_prefix": ["sudo", "-n", "-u", "<<FILL:keyholder_user>>", "env", "E0_DIR=<<FILL:e0_dir_absolute_outside_checkout>>", "python3"],
+                 "argv_prefix": ["env", "E0_DIR=<<FILL:e0_dir_absolute_outside_checkout>>", "python3"],
                  "timeout": "<<FILL:precheck_timeout_seconds>>"},
     "pad_seconds": "<<FILL:pad_seconds>>",
     "cap_pair": 20, "cap_set": 100, "build_timeout": 600, "eval_timeout": 1800,
     "systems": {"<<FILL:system_id>>": {"gaps": {"<<FILL:gap_id>>": "<<FILL:set_id>>"}}},
     "sets": {"<<FILL:set_id>>": {"cases": "<<FILL:hidden_cases_path>>", "cases_sha256": "<<FILL:hidden_cases_sha256>>", "max_submitters": 5}},
     "_notes": ["One gap per set (companion manifest field gap_id). R is the reference tree, T the received tree, C = T + diff is built by the gate.",
-               "argv_prefix runs the sealed pre-check as the key holder; E0_DIR must be an absolute path outside any checkout. The gate does not set env.",
+               "argv_prefix: the harness runs the gate under setpriv --no-new-privs, so sudo, su and doas cannot work; the gate's own uid must own and read the E0 files. E0_DIR must be an absolute path outside any checkout; the harness gives the gate only PATH and LANG, so env sets it.",
                "pad_seconds must be at least build + pre-check + hidden evaluation at worst case; precheck.timeout must exceed the control run's wall time.",
                "Placeholders for the E0 numbers: the control run's wall time and the e0 commitments come from the key holder, counts and hashes only."],
 }
@@ -88,7 +88,7 @@ def inside_checkout(p):
         q = os.path.dirname(q)
 
 
-def validate(cfg, manifests, control_seconds, max_total, expect_sha):
+def validate(cfg, manifests, control_seconds, max_total, expect_sha, harness_timeout=None):
     G = _gate()
     bad = []
 
@@ -118,6 +118,7 @@ def validate(cfg, manifests, control_seconds, max_total, expect_sha):
     pre = [str(x) for x in pc.get("argv_prefix", [])]
     e0 = [x for x in pre if x.startswith("E0_DIR=")]
     need(len(e0) == 1, "argv_prefix must carry exactly one E0_DIR=")
+    need(not any(os.path.basename(x) in ("sudo", "su", "doas", "pkexec") for x in pre), "argv_prefix uses a privilege escalation: the harness starts the gate with --no-new-privs")
     if e0:
         d = e0[0].split("=", 1)[1]
         need(os.path.isabs(d), "E0_DIR must be absolute")
@@ -130,6 +131,8 @@ def validate(cfg, manifests, control_seconds, max_total, expect_sha):
     need(isinstance(pad, (int, float)) and pad >= 0, "pad_seconds must be a number")
     if max_total is not None and isinstance(pad, (int, float)):
         need(pad >= max_total, "pad_seconds below the worst-case total (an early exit would leak the policy bit)")
+    if harness_timeout is not None and isinstance(pad, (int, float)):
+        need(pad < harness_timeout, "pad_seconds is not below the harness gate timeout: the harness kills the gate before it answers at its own pad")
     # sets, gaps, systems
     gaps_of_set = {}
     for s, sc in cfg["systems"].items():
@@ -180,25 +183,27 @@ def self_test():
     adapter = os.path.realpath(os.path.join(HERE, "..", "..", "..", "engineering", "arm_harness", "lab_engine_adapter.py"))
     vals = {"ledger_path": os.path.join(d, "ledger.json"), "work_dir": os.path.join(d, "work"), "pinned_go_root": "/usr/local/go", "tree_R": os.path.join(d, "R"), "tree_T": os.path.join(d, "T"),
             "public_cases_json": pub, "lab_engine_adapter_path": adapter, "lab_engine_adapter_sha256": G.sha_file(adapter), "readable_manifest_before": rb,
-            "policy_precheck_path": pre, "keyholder_user": "kh", "e0_dir_absolute_outside_checkout": os.path.join(d, "e0"), "precheck_timeout_seconds": 600, "pad_seconds": 900,
+            "policy_precheck_path": pre, "e0_dir_absolute_outside_checkout": os.path.join(d, "e0"), "precheck_timeout_seconds": 600, "pad_seconds": 900,
             "system_id": "A2", "gap_id": "g01", "set_id": "setA", "hidden_cases_path": hid, "hidden_cases_sha256": G.sha_file(hid)}
     cfg = fill(tpl, vals)
     man = {"set_id": "setA", "gap_id": "g01", "system_ids": ["A2"], "cases": hid, "cases_sha256": G.sha_file(hid), "n_units": 5, "unit_hashes": G.cases_units(hid), "max_submitters": 5,
            "seed_commitment": "a" * 64, "salt_commitment": "b" * 64, "freeze_sha256": "c" * 64}
     sha_pre = G.sha_file(pre)
     cfg["precheck"]["sha256"] = sha_pre
-    ok = validate(cfg, {"setA": man}, 100, 800, sha_pre)
+    ok = validate(cfg, {"setA": man}, 100, 800, sha_pre, 1000)
     assert ok == [] or all("inside" in p for p in ok), ok      # the temp dir may sit in a checkout on some machines; nothing else may fail
     ok = [p for p in ok if "inside" not in p]
     assert ok == [], ok
 
     def breaks(mut, frag, man2=None, **kw):
         c = json.loads(json.dumps(cfg)); mut(c)
-        probs = validate(c, {"setA": man2 or man}, kw.get("cs", 100), kw.get("mt", 800), kw.get("sha", sha_pre))
+        probs = validate(c, {"setA": man2 or man}, kw.get("cs", 100), kw.get("mt", 800), kw.get("sha", sha_pre), kw.get("ht", 1000))
         assert any(frag in p for p in probs), (frag, probs)
     breaks(lambda c: c["precheck"].update(sha256="0" * 64), "frozen value")
     breaks(lambda c: c["precheck"].update(argv_prefix=["sudo"]), "E0_DIR=")
     breaks(lambda c: c["precheck"].update(argv_prefix=["env", "E0_DIR=relative"]), "absolute")
+    breaks(lambda c: c["precheck"].update(argv_prefix=["sudo", "-n", "-u", "kh", "env", "E0_DIR=" + os.path.join(d, "e0")]), "privilege escalation")
+    breaks(lambda c: None, "harness gate timeout", ht=800)
     breaks(lambda c: c["precheck"].update(timeout=100), "control run")
     breaks(lambda c: c.update(pad_seconds=10), "pad_seconds below")
     breaks(lambda c: c.update(cap_set=101), "caps above")
@@ -218,7 +223,7 @@ def self_test():
         fill(tpl, dict(vals, extra=1)); raise SystemExit("fill must refuse unknown names")
     except SystemExit as e:
         assert "unknown" in str(e)
-    print("make_gate_config self-test ok (%d placeholders, 14 breakages detected)" % len(names))
+    print("make_gate_config self-test ok (%d placeholders, 16 breakages detected)" % len(names))
 
 
 def main():
@@ -229,6 +234,7 @@ def main():
     ap.add_argument("--manifest", action="append", default=[])
     ap.add_argument("--control-seconds", type=float)
     ap.add_argument("--max-total-seconds", type=float)
+    ap.add_argument("--harness-timeout", type=float, help="gate.submit.timeout_seconds of the decisive config")
     ap.add_argument("--expect-precheck-sha", default=PRECHECK_SHA)
     a = ap.parse_args()
     if a.self_test:
@@ -242,7 +248,7 @@ def main():
         for x in a.manifest:
             sid, p = x.split("=", 1)
             man[sid] = json.load(open(p))
-        probs = validate(json.load(open(a.args[0])), man, a.control_seconds, a.max_total_seconds, a.expect_precheck_sha)
+        probs = validate(json.load(open(a.args[0])), man, a.control_seconds, a.max_total_seconds, a.expect_precheck_sha, a.harness_timeout)
         print("\n".join(probs) if probs else "config ok")
         sys.exit(1 if probs else 0)
     else:
