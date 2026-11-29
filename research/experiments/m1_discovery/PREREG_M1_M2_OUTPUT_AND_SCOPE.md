@@ -378,7 +378,8 @@ G-KO keys stay as they are.
 | A0 | the frozen M1 pipeline plus the frozen M2 | the arm on which H-M1-a and H-M1-ref are read; unchanged |
 | A1 | A0 plus the repair-template spaces | as in the plan |
 | A2 | A0 plus the typed host graph (spec section 3) and the intent ledger (spec section 4, M1 stage 1b) | own `system_id` and pipeline hash |
-| A2-P | A2 with field names and predicate kinds permuted within each family, by a seed committed by hash | semantic placebo |
+| A2-P | A2 with field names and predicate kinds permuted within each family, by a seed committed by hash | structure placebo, for H-A2-2 |
+| A2-L | A2 with each declaration and flag reattached to a different site or family within the tree, by a seed committed by hash | ledger placebo, for H-A2-1 |
 
 - All four arms get the same tasks, interface, references, budget, verifier and blind scoring. Decisive runs are
   LLM-off.
@@ -395,40 +396,65 @@ G-KO keys stay as they are.
 - A2 ranks only `undeclared` clusters as capability gaps by default. It still reports declared clusters, tagged, so
   the scorer can count both. A cluster whose outcome class is Malformed, Budget or Ambiguous is never tagged as
   declared (M08).
-- A2's M2 writes `m2-space/2` (`m2_space.v2.schema.json`). A candidate that changes behaviour inside a declared limit
-  is a **policy change**: it goes only in `policy_changes`, is never sent to the gate, and is reported
-  descriptively. A correlated-tier candidate that needs flow state the engine lacks is an architecture change: it is
-  outside admission and is also reported descriptively.
-- Blinding is as in section 4. The stripping step also keeps `declaration.tag` for A2 reports, because the
-  declared-limit count needs it. It still drops all free text.
+- A2's M2 writes `m2-space/2` (`m2_space.v2.schema.json`). A candidate the system considers a change inside a
+  declared limit goes in `policy_changes`. A correlated-tier candidate that needs flow state the engine lacks is an
+  architecture change. Neither kind is ever sent to the gate.
+- **Policy changes are decided by the E0 test, not by the system's label.** Before each gate submission, the key
+  holder runs the candidate on the public interface inputs in E0 (section 8.3). If the candidate changes any of
+  their outcomes, it is a policy change: it is skipped, spends no query, and is counted in that arm's
+  policy-change total.
+- Policy changes and architecture changes are never run against hidden, companion or held-out data, not even for
+  reporting. Only static facts are reported: diff size, site, and the E0 inputs it changes, on public inputs.
+- **Blinding** is as in section 4, for every arm. The stripping step drops `declaration` along with all free text,
+  so the scorer cannot tell report/1 from report/2. D comes from the adjudicator's run of the tree (section 8.3),
+  never from the system's tag. A separate keyless script may compare tags with E0 after all scores are frozen.
 
 ### 8.3 Scoring additions
 
-- **Declared-limit false gaps (D).** For every arm, the adjudicator marks each reported gap in the deduplicated top
-  10 whose cluster lies in E0 (M08 Prop 1): inputs refused as Unsupported at the received tree's frozen version,
-  including no-hint queries on requires_hint paths. The test is mechanical: the adjudicator runs the received tree
-  and reads the outcome class. D is the count per report. This mark is extra: the precision rule of section 4 is
-  applied exactly as before, and D is reported beside it.
+- **Declared-limit false gaps (D).** For every arm, the key holder marks each reported gap in the deduplicated top
+  10 whose cluster lies in E0 (M08 Prop 1). D is the count per report. This mark is extra: the precision rule of
+  section 4 is applied exactly as before, and D is reported beside it. E0 is computed with no judgement, as follows.
+  - **Declared set.** The frozen files in `a2_declared/` (sha256 in the sidecar) are D0's 209 `parsing.Unsupported`
+    sites with their reason strings, the `requires_hint` flags of its 88 catalog families, and its two no-dispatch
+    reason strings. For a knocked-out tree the set is this minus what the scrub removed. The scrub never adds a
+    site, a flag or a reason.
+  - **Declared-unsupported input.** Its outcome status is Unsupported, and the emitting site (file and line, mapped
+    to D0's lines by the knockout diff) is in the declared set. Equal reason text at another site does not count.
+  - **Declared no-hint input.** Its unhinted outcome is status `unknown` with a reason in `no_dispatch_reasons.json`.
+    It must also be identified when run with the hint of some family flagged `requires_hint: true`. The key holder
+    tries those hints in the file's order. No label or key is needed.
+  - **E0 is anchored on the pre-knockout tree.** An input is in E0 only if it is declared-unsupported or declared
+    no-hint in **both** the unmodified D0 (or the older commit for G-HIST) and the received tree. An Unsupported
+    answer that a knockout creates, where D0 identified the input, is therefore never in E0, even at a declared
+    site.
+  - **A cluster is in E0** when at least 0.8 of its inputs are in E0. This is the frozen threshold of section 4.
 - **Space size and coverage** are as in section 5.3. A2's `policy_changes` count toward neither.
 - **Transitions.** Reason-class transitions (unknown to identified, malformed to identified, unknown to malformed)
-  are reported per accepted candidate, descriptively.
+  are computed per accepted candidate on the public input pool only. The contract falsifier computes them, and they
+  are reported descriptively. They are never computed on hidden or companion sets.
 
 ### 8.4 Hypotheses and decision rules
 
 Intervals are paired bootstraps over trees (10,000 resamples), at 97.5 %, Bonferroni over H-A2-1 and H-A2-2.
 "Supported", "falsified" and "inconclusive" are used as in section 4.
 
-- **H-A2-1** (M1). Supported when the upper bound of mean(D_A2 − D_A0) is below 0 and the lower bound of
-  recall-at-10(A2) − recall-at-10(A0) is at least −0.05. Falsified when the lower bound of mean(D_A2 − D_A0) is at
-  least 0, or the upper bound of the recall difference is below −0.05.
+- **H-A2-1** (M1). A2 drops clusters it tags as declared from its ranking, so D_A2 is near 0 almost by construction,
+  and the D difference mostly measures that ranking rule. The content is in recall non-inferiority: does excusing
+  declared clusters cost real gaps? Supported when the lower bound of recall-at-10(A2) − recall-at-10(A0) is at
+  least −0.05 (primary) and the upper bound of mean(D_A2 − D_A0) is below 0 (mechanism check). Falsified when the
+  upper bound of the recall difference is below −0.05, or the lower bound of mean(D_A2 − D_A0) is at least 0.
 - **H-A2-2** (M2). Supported when the lower bound of coverage(A2) − coverage(A1) is at least −0.05 and the upper bound
   of the median of log2(size_A2 / size_A1), over gaps both arms covered, is below 0. Falsified when the lower bound of
   that median is at least 0.
 - **H-A2-3** (transfer in the structure term). Not tested on G-KO. It is registered for the M3 pre-registration and is
   descriptive until then.
-- **H-A2-4** (placebo). For each of H-A2-1 and H-A2-2 that is supported, the same test is repeated with A2-P in
-  place of A2. H-A2-4 holds when A2 also beats A2-P on that test: the upper bound of mean(D_A2 − D_A2-P) is below 0,
-  or the upper bound of the median of log2(size_A2 / size_A2-P) is below 0.
+- **H-A2-4** (placebos). Each supported hypothesis is tested against the placebo that destroys its own knowledge
+  source.
+  - For H-A2-1 the placebo is A2-L, with declarations and flags reattached at random. A2-L still drops whatever it
+    tags as declared, so the test is on recall and on D against E0. H-A2-4 holds there when the lower bound of
+    recall-at-10(A2) − recall-at-10(A2-L) is above 0, or the upper bound of mean(D_A2 − D_A2-L) is below 0.
+  - For H-A2-2 the placebo is A2-P. H-A2-4 holds there when the upper bound of the median of
+    log2(size_A2 / size_A2-P) is below 0.
 - **Kill.** A2 is reported as giving no knowledge gain when neither H-A2-1 nor H-A2-2 is supported, or when H-A2-4
   fails for every supported one. In that case any gain is space-size reduction.
 - U-D (declarations are truthful) is an assumption of every A2 result and is stated with it. Over-declaration is
@@ -441,15 +467,21 @@ Intervals are paired bootstraps over trees (10,000 resamples), at 97.5 %, Bonfer
 - A2 reads docs, tests and catalog declarations. A knockout that removes code but leaves a declaration describing
   the removed capability would be findable by doc-versus-behaviour disagreement alone.
 - Before the draw is used for any decisive run, the protocol falsifier extends the scrub and the trace detector of
-  #132. T2 then also covers catalog entries, declaration flags, `Unsupported` reason strings and repository docs
-  outside the package. The protocol falsifier freezes the rule by hash.
+  #132. T2 then also covers catalog entries, declaration flags, `Unsupported` reason strings tied to the removed
+  token, repository docs outside the package, and test files and fixtures that name the removed behaviour. The
+  protocol falsifier freezes the rule by hash.
+- No test in the received tree may fail because of the knockout. A failing test is a hint, so it is scrubbed or the
+  site is rejected.
+- The trace detector checks for absence as well as for leftovers. A scrub must not leave a hole that points at the
+  knockout, such as a family missing from the catalog's 88 entries, a dangling reference, or a gap in a numbered
+  list. A site whose scrub cannot avoid such a hole is rejected, not repaired.
 - Each run records `declarations_readable`. A run in which A2 reads any declaration that survived the scrub is
   reported under the reference class it used, never as R-none.
 - No knockout specifics reach any builder.
 
 ### 8.6 Freeze order addition
 
-1. This revision, `A2_SPEC.md` and both version-2 schemas merge, with the sidecar.
+1. This revision, `A2_SPEC.md`, both version-2 schemas and the `a2_declared/` files merge, with the sidecar.
 2. The protocol falsifier's #132 amendment (section 8.5) is frozen.
-3. The A2 builders freeze the A2 pipeline hash and the A2-P seed commitment. The target-free audit passes.
+3. The A2 builders freeze the A2 pipeline hash and the A2-P and A2-L seed commitments. The target-free audit passes.
 4. Only then is the G-KO draw used for decisive runs of any arm. The draw seed stays derived from A0's hash.

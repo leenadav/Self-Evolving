@@ -1,0 +1,357 @@
+{
+ "families": [
+  {
+   "family": "websocket",
+   "requires_hint": true
+  },
+  {
+   "family": "ftp",
+   "requires_hint": false
+  },
+  {
+   "family": "pop3",
+   "requires_hint": false
+  },
+  {
+   "family": "telnet",
+   "requires_hint": false
+  },
+  {
+   "family": "smb1",
+   "requires_hint": false
+  },
+  {
+   "family": "netbios-ss",
+   "requires_hint": false
+  },
+  {
+   "family": "kerberos",
+   "requires_hint": false
+  },
+  {
+   "family": "tacacs-plus",
+   "requires_hint": false
+  },
+  {
+   "family": "wireguard",
+   "requires_hint": false
+  },
+  {
+   "family": "openvpn",
+   "requires_hint": false
+  },
+  {
+   "family": "pptp",
+   "requires_hint": false
+  },
+  {
+   "family": "l2tp",
+   "requires_hint": false
+  },
+  {
+   "family": "ssdp",
+   "requires_hint": false
+  },
+  {
+   "family": "netflow",
+   "requires_hint": false
+  },
+  {
+   "family": "ipfix",
+   "requires_hint": false
+  },
+  {
+   "family": "sflow",
+   "requires_hint": false
+  },
+  {
+   "family": "modbus",
+   "requires_hint": false
+  },
+  {
+   "family": "dnp3",
+   "requires_hint": false
+  },
+  {
+   "family": "bacnet",
+   "requires_hint": false
+  },
+  {
+   "family": "iso-tsap",
+   "requires_hint": false
+  },
+  {
+   "family": "s7comm",
+   "requires_hint": true
+  },
+  {
+   "family": "ethernet-ip",
+   "requires_hint": false
+  },
+  {
+   "family": "iec-104",
+   "requires_hint": false
+  },
+  {
+   "family": "kafka",
+   "requires_hint": false
+  },
+  {
+   "family": "cql",
+   "requires_hint": false
+  },
+  {
+   "family": "rtp",
+   "requires_hint": true
+  },
+  {
+   "family": "quic",
+   "requires_hint": false
+  },
+  {
+   "family": "ikev2",
+   "requires_hint": false
+  },
+  {
+   "family": "dtls",
+   "requires_hint": false
+  },
+  {
+   "family": "dcerpc",
+   "requires_hint": false
+  },
+  {
+   "family": "giop",
+   "requires_hint": false
+  },
+  {
+   "family": "git",
+   "requires_hint": false
+  },
+  {
+   "family": "radius",
+   "requires_hint": true
+  },
+  {
+   "family": "fastcgi",
+   "requires_hint": false
+  },
+  {
+   "family": "rsync",
+   "requires_hint": false
+  },
+  {
+   "family": "tds",
+   "requires_hint": false
+  },
+  {
+   "family": "tns",
+   "requires_hint": false
+  },
+  {
+   "family": "mysql",
+   "requires_hint": true
+  },
+  {
+   "family": "mongodb",
+   "requires_hint": true
+  },
+  {
+   "family": "stomp",
+   "requires_hint": false
+  },
+  {
+   "family": "nats",
+   "requires_hint": false
+  },
+  {
+   "family": "imap",
+   "requires_hint": false
+  },
+  {
+   "family": "rdp",
+   "requires_hint": false
+  },
+  {
+   "family": "bgp",
+   "requires_hint": false
+  },
+  {
+   "family": "smb2",
+   "requires_hint": false
+  },
+  {
+   "family": "snmp",
+   "requires_hint": false
+  },
+  {
+   "family": "tftp",
+   "requires_hint": false
+  },
+  {
+   "family": "ntp",
+   "requires_hint": true
+  },
+  {
+   "family": "http",
+   "requires_hint": false
+  },
+  {
+   "family": "onc-rpc",
+   "requires_hint": false
+  },
+  {
+   "family": "diameter",
+   "requires_hint": false
+  },
+  {
+   "family": "zmtp",
+   "requires_hint": false
+  },
+  {
+   "family": "bolt",
+   "requires_hint": false
+  },
+  {
+   "family": "http2",
+   "requires_hint": false
+  },
+  {
+   "family": "tls",
+   "requires_hint": false
+  },
+  {
+   "family": "ssh",
+   "requires_hint": false
+  },
+  {
+   "family": "socks5",
+   "requires_hint": false
+  },
+  {
+   "family": "opcua",
+   "requires_hint": false
+  },
+  {
+   "family": "smtp",
+   "requires_hint": false
+  },
+  {
+   "family": "mqtt",
+   "requires_hint": false
+  },
+  {
+   "family": "resp",
+   "requires_hint": false
+  },
+  {
+   "family": "amqp",
+   "requires_hint": false
+  },
+  {
+   "family": "dns",
+   "requires_hint": false
+  },
+  {
+   "family": "mdns",
+   "requires_hint": false
+  },
+  {
+   "family": "netbios-ns",
+   "requires_hint": false
+  },
+  {
+   "family": "llmnr",
+   "requires_hint": true
+  },
+  {
+   "family": "stun",
+   "requires_hint": false
+  },
+  {
+   "family": "dhcp",
+   "requires_hint": false
+  },
+  {
+   "family": "coap",
+   "requires_hint": false
+  },
+  {
+   "family": "syslog",
+   "requires_hint": false
+  },
+  {
+   "family": "x11",
+   "requires_hint": false
+  },
+  {
+   "family": "spice",
+   "requires_hint": false
+  },
+  {
+   "family": "afp",
+   "requires_hint": false
+  },
+  {
+   "family": "irc",
+   "requires_hint": false
+  },
+  {
+   "family": "fins",
+   "requires_hint": false
+  },
+  {
+   "family": "rip",
+   "requires_hint": false
+  },
+  {
+   "family": "rtcp",
+   "requires_hint": true
+  },
+  {
+   "family": "lifx-lan",
+   "requires_hint": false
+  },
+  {
+   "family": "tuya-lan",
+   "requires_hint": false
+  },
+  {
+   "family": "tplink-smarthome",
+   "requires_hint": false
+  },
+  {
+   "family": "xmpp",
+   "requires_hint": false
+  },
+  {
+   "family": "postgresql",
+   "requires_hint": false
+  },
+  {
+   "family": "rfb",
+   "requires_hint": false
+  },
+  {
+   "family": "bittorrent",
+   "requires_hint": false
+  },
+  {
+   "family": "memcached",
+   "requires_hint": false
+  },
+  {
+   "family": "ldap",
+   "requires_hint": false
+  },
+  {
+   "family": "sip",
+   "requires_hint": false
+  },
+  {
+   "family": "rtsp",
+   "requires_hint": false
+  }
+ ],
+ "source": "352b00cce317ec513494ce4ce0e93fc25643ba63:go/internal/serve/catalog.json"
+}
