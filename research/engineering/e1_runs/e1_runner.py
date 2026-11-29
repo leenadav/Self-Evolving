@@ -90,6 +90,14 @@ def _prepare(a):
     tree = safe_extract(a.archive, os.path.join(work, "received"))
     inputs = os.path.join(work, "inputs")
     shutil.copytree(a.inputs, inputs)  # a private copy per tree, so every jail lists only its own paths
+    src_root = os.path.abspath(a.inputs)
+    rows = [json.loads(x) for x in open(os.path.join(inputs, "index.jsonl")) if x.strip()]
+    with open(os.path.join(inputs, "index.jsonl"), "w") as f:  # the index paths must point into THIS tree's private copy, never into the shared source dir
+        for r in rows:
+            if not os.path.abspath(r["path"]).startswith(src_root + os.sep):
+                raise Refuse("index path %s is outside the source inputs dir" % r["path"])
+            r["path"] = os.path.join(inputs, os.path.relpath(r["path"], src_root))
+            f.write(json.dumps(r, sort_keys=True) + "\n")
     if a.labels:
         os.makedirs(os.path.join(work, "refs"))
         shutil.copy(a.labels, os.path.join(work, "refs", "labels.jsonl"))
