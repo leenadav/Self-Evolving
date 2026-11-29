@@ -54,6 +54,56 @@ OPENAI_FIELDS = {"model", "messages", "max_tokens", "max_completion_tokens", "te
 _DATED = __import__("re").compile(r"(19|20)\d{2}-?\d{2}-?\d{2}")
 
 
+ANTHROPIC_BLOCKS = {"text", "tool_use", "tool_result", "image", "thinking", "redacted_thinking"}
+OPENAI_PARTS = {"text", "image_url"}
+
+
+def _blocks_ok(shape, content, depth=0):
+    """None if every content block stays inside the jail's knowledge: text, tool calls and results, and images
+    given inline as base64 data. Any URL or file_id source would make the provider fetch for the arm (review G3)."""
+    if isinstance(content, str) or content is None:
+        return None
+    if not isinstance(content, list) or depth > 4:
+        return "content must be a string or a list of blocks"
+    for b in content:
+        if not isinstance(b, dict):
+            return "a content block must be an object"
+        t = b.get("type")
+        if shape == "anthropic":
+            if t not in ANTHROPIC_BLOCKS:
+                return "content block type %r is not forwarded" % t
+            if t == "image":
+                src = b.get("source") or {}
+                if src.get("type") != "base64" or set(src) - {"type", "media_type", "data"}:
+                    return "images must be inline base64 (no url or file sources)"
+            if t == "tool_result":
+                why = _blocks_ok(shape, b.get("content"), depth + 1)
+                if why:
+                    return why
+        else:
+            if t not in OPENAI_PARTS:
+                return "content part type %r is not forwarded" % t
+            if t == "image_url":
+                url = (b.get("image_url") or {}).get("url", "")
+                if not isinstance(url, str) or not url.startswith("data:"):
+                    return "image_url must be a data: URI"
+    return None
+
+
+def check_content(shape, req):
+    if shape == "anthropic":
+        why = _blocks_ok(shape, req.get("system"))
+        if why:
+            return why
+    for m in req.get("messages") or []:
+        if not isinstance(m, dict):
+            return "a message must be an object"
+        why = _blocks_ok(shape, m.get("content"))
+        if why:
+            return why
+    return None
+
+
 def check_request(shape, req, max_out):
     """None if the request may be forwarded, else the reason. Also returns the output-token bound to reserve."""
     allowed = ANTHROPIC_FIELDS if shape == "anthropic" else OPENAI_FIELDS
@@ -70,6 +120,9 @@ def check_request(shape, req, max_out):
             return "only function tools are forwarded", None
     if shape == "openai" and req.get("n", 1) != 1:
         return "n must be 1", None
+    why = check_content(shape, req)
+    if why:
+        return why, None
     want = req.get("max_tokens") if shape == "anthropic" else (req.get("max_completion_tokens") or req.get("max_tokens"))
     if shape == "anthropic" and not isinstance(want, int):
         return "max_tokens is required", None
@@ -786,6 +839,27 @@ def self_test():
         assert st == 400, (bad, out)
     st, out = _http(port, "POST", "/stub-o/v1/chat/completions", {"model": "model-o", "messages": [], "n": 2})
     assert st == 400
+    # G3, content: url and file_id sources make the provider fetch for the arm; only inline data passes
+    url_img = {"type": "image", "source": {"type": "url", "url": "https://example.invalid/x.png"}}
+    file_doc = {"type": "document", "source": {"type": "file", "file_id": "file_1"}}
+    url_doc = {"type": "document", "source": {"type": "url", "url": "https://example.invalid/x.pdf"}}
+    for blk in (url_img, file_doc, url_doc):
+        st, out = _http(port, "POST", "/stub-a/v1/messages", {"model": "model-a", "max_tokens": 5,
+                                                                 "messages": [{"role": "user", "content": [blk]}]})
+        assert st == 400, (blk, out)
+    st, out = _http(port, "POST", "/stub-a/v1/messages", {"model": "model-a", "max_tokens": 5, "messages": [
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": [url_img]}]}]})
+    assert st == 400  # nested in a tool result
+    st, out = _http(port, "POST", "/stub-o/v1/chat/completions", {"model": "model-o", "messages": [
+        {"role": "user", "content": [{"type": "image_url", "image_url": {"url": "http://example.invalid/x.png"}}]}]})
+    assert st == 400
+    ok_img = {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo="}}
+    st, out = _http(port, "POST", "/stub-a/v1/messages", {"model": "model-a", "max_tokens": 5,
+                                                             "messages": [{"role": "user", "content": [ok_img, {"type": "text", "text": "x"}]}]})
+    assert st == 200
+    st, out = _http(port, "POST", "/stub-o/v1/chat/completions", {"model": "model-o", "messages": [
+        {"role": "user", "content": [{"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgo="}}]}]})
+    assert st == 200
     assert check_request("openai", {"model": "m", "messages": [], "tools": [{"type": "function", "function": {}}]}, 100)[0] is None
     # oversized or malformed Content-Length
     s2 = socket.create_connection(("127.0.0.1", port))
