@@ -126,3 +126,10 @@ def dev_tables(seed=1, d0=0.25, zipf=1.0):
             p[x] = p.get(x, 0) + (1 - d0) * (1 - q) * wi / sw
         P[k] = p
     return P
+
+
+# ---- non-plantable (key, recipe) pairs (Theorist ruling 5) ----
+# At the threshold keys the symptom cluster sits on the single gap value, so the rules v-mode and v-extreme propose the truth whichever rule is planted, and v-next
+# (delta 1) proposes it too: no draw can make the value rules disagree on the truth. A scan of all admissible recipes (12 families and seeds each) found 0 buildable tasks for
+# exactly these pairs at keys 3, 5, 7, 8 and 12, and no other pair with fewer than 3 of 12. They stay in the candidate space but are dropped from the tables, which are renormalised.
+NON_PLANTABLE = frozenset((k, r) for k in THRESH_KEYS for r in admissible(k) if r[1] in ("v-next", "v-mode"))

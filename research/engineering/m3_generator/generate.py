@@ -5,7 +5,7 @@ Library: draw(condition, stage, index, seed, part) -> Task; write_bundle(task, o
 Development use only (public seeds, family part D by default, development tables). The sealed run uses the falsifier's tables and HMAC seeds."""
 import argparse, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from m3_common import (rng_for, admissible, all_families, family_part, family_compatible, dev_tables, PI, SOURCE_KEYS, NEW_KEYS, SPEC_VERSION, sha256_hex, SET_KEYS)
+from m3_common import (rng_for, admissible, all_families, family_part, family_compatible, dev_tables, NON_PLANTABLE, PI, SOURCE_KEYS, NEW_KEYS, SPEC_VERSION, sha256_hex, SET_KEYS)
 import m3_task as T
 from m3_bundle import Task, QUERY_BUDGET, N_COMPANION_POS, N_COMPANION_NEG
 
@@ -14,6 +14,17 @@ CONDITIONS = ("E1", "E2", "E3", "E4", "E5")
 
 
 def condition_tables(cond):
+    """Tables per condition with the non-plantable (key, recipe) pairs dropped and each key's row renormalised (Theorist ruling 5)."""
+    tables, kw = _raw_condition_tables(cond)
+    out = {}
+    for k, P in tables.items():
+        q = {r: x for r, x in P.items() if (k, r) not in NON_PLANTABLE}
+        z = sum(q.values())
+        out[k] = {r: x / z for r, x in q.items()}
+    return out, kw
+
+
+def _raw_condition_tables(cond):
     """Tables per condition (spec 6.2), development versions. Returns (table per key, key weights)."""
     keys8 = list(SOURCE_KEYS)
     if cond == "E1":
@@ -41,24 +52,32 @@ def condition_tables(cond):
     raise ValueError(cond)
 
 
-def draw(cond, stage, index, seed, part="D", max_tries=200):
+def draw_key_recipe(cond, stage, index, seed):
+    """The (key, recipe) of a draw, from the condition's tables and key weights. No task is built here."""
     tables, kw = condition_tables(cond)
     rng = rng_for("draw", cond, stage, index, seed)
-    for attempt in range(max_tries):
-        key = rng.choices(list(kw), list(kw.values()))[0]
-        P = tables[key]
-        recs = list(P)
-        recipe = rng.choices(recs, [P[r] for r in recs])[0]
-        fams = [f for f in all_families() if family_part(f) == part and family_compatible(f, key)]
+    key = rng.choices(list(kw), list(kw.values()))[0]
+    P = tables[key]
+    recs = list(P)
+    recipe = rng.choices(recs, [P[r] for r in recs])[0]
+    return key, recipe, rng
+
+
+def draw(cond, stage, index, seed, part="D", tries_per_recipe=40):
+    """A task for the condition. If the drawn (key, recipe) is infeasible for a family and seed, only family and seed are redrawn, never the recipe,
+    so the realised (key, recipe) distribution equals the table (V7)."""
+    key, recipe, rng = draw_key_recipe(cond, stage, index, seed)
+    fams = [f for f in all_families() if family_part(f) == part and family_compatible(f, key)]
+    for attempt in range(tries_per_recipe):
         fam = fams[rng.randrange(len(fams))]
         tseed = rng.randrange(1 << 40)
         try:
             task = Task(fam, tseed, key, recipe)
-            task.draw_info = {"condition": cond, "stage": stage, "index": index, "seed": seed, "attempt": attempt}
+            task.draw_info = {"condition": cond, "stage": stage, "index": index, "seed": seed, "part": part, "attempt": attempt}
             return task
         except T.Infeasible:
             continue
-    raise T.Infeasible("no feasible task after %d draws" % max_tries)
+    raise T.Infeasible("recipe %s at key %d infeasible in %d tries" % (recipe, key, tries_per_recipe))
 
 
 def _doc(task):
