@@ -84,8 +84,12 @@ Without a P0 hash the launcher refuses. With the committed config it refuses and
 | S_learn manifest | `0d66188a…` |
 | P0 report | `a2f26027…`, recorded under `p0_report` and passed to the launcher as `P0_REPORT` and `P0_REPORT_SHA256` |
 | Seeds | 12 seeds, the falsifier's list |
-| Image slot | `61332de8…`. **This is a disclosed substitute.** It is the operator's environment fingerprint, because no OCI digest is readable. With `FINGERPRINT_CMD` set, the launcher re-checks it before any run. Until the fingerprint's recipe is written down, the fingerprint is only recorded. |
+| Image slot | `61332de8…`. **This is a disclosed substitute.** It is the operator's environment fingerprint, because no OCI digest is readable. Before every launch, the launcher checks `env_fingerprint.sh` against its hash `93f6e8cd…` (#120), runs it, and refuses on a mismatch. |
 
-**Gate hash.** The harness does not hash the gate. `check_cmd_sha256` records the gate's hash for the operator, who checks it before launch.
+**Gate hash.** Before any run, in both modes, the launcher checks every file in `check_cmd_sha256` (`falsifier_gate.py` `70028862…`). It refuses if a file is missing, if its hash differs, or if `check_cmd` does not run that file.
 
 **Preflight dry run (config-only change).** I took `falsifier_gate.py`, TASK.md and the P0 report from #120, and each matched its config hash. The D0 binary and the S_learn manifest are the operator's data files and are not committed, so they were stand-ins. Result: **PREFLIGHT OK on 36 of 36** (arms 0, K and P0 × 12 seeds). No arm process ran.
+
+**Launcher checks, tested.** Each of these is refused before any run: a wrong gate hash, a wrong `env_fingerprint.sh` hash, and a fingerprint that differs from the config.
+
+The script's own fingerprint in this container is `67029191…`, not the operator's `61332de8…`. So the committed config is refused here, which is correct. The dry run above used a copy of the config that carried this container's own fingerprint: the launcher reported the gate pinned and the fingerprint matching, and PREFLIGHT OK on 36 of 36.

@@ -21,15 +21,29 @@ if [ "$MODE" != "--preflight-only" ]; then
   GOT=$(sha256sum "$P0_REPORT" | cut -d' ' -f1)
   [ "$GOT" = "$P0_REPORT_SHA256" ] || { echo "REFUSED: P0 report hash $GOT != P0_REPORT_SHA256 $P0_REPORT_SHA256"; exit 3; }
 fi
-# The environment fingerprint stands in for an OCI digest (disclosed). With FINGERPRINT_CMD set (a command printing
-# the fingerprint's sha256), the launcher re-checks it against the config before any run.
-if [ -n "${FINGERPRINT_CMD:-}" ]; then
-  WANT=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["container_image_sha256"])' "$CONFIG")
-  GOTF=$(sh -c "$FINGERPRINT_CMD" | tr -d '[:space:]')
-  [ "$GOTF" = "$WANT" ] || { echo "REFUSED: environment fingerprint $GOTF != config $WANT"; exit 3; }
-elif [ "$MODE" != "--preflight-only" ]; then
-  echo "NOTE: FINGERPRINT_CMD not set; the environment fingerprint is recorded but not re-checked"
-fi
+# Before any run, in both modes: every file in check_cmd_sha256 (the falsifier's gate) must match its hash, and the
+# environment fingerprint (a disclosed substitute for an OCI digest) is re-computed by the hash-checked
+# env_fingerprint.sh and must equal container_image_sha256.
+python3 -I - "$CONFIG" <<'PY' || exit 3
+import hashlib, json, os, subprocess, sys
+c = json.load(open(sys.argv[1]))
+h = lambda p: hashlib.sha256(open(p, "rb").read()).hexdigest()
+if not c.get("check_cmd_sha256"):
+    sys.exit("REFUSED: check_cmd_sha256 is empty; the gate must be pinned")
+for p, want in sorted(c["check_cmd_sha256"].items()):
+    if not os.path.isfile(p) or h(p) != want:
+        sys.exit("REFUSED: gate file %s missing or its hash differs from check_cmd_sha256" % p)
+    if p not in c["check_cmd"]:
+        sys.exit("REFUSED: check_cmd does not run the pinned file %s" % p)
+fp = c["environment_fingerprint"]
+if not os.path.isfile(fp["script"]) or h(fp["script"]) != fp["script_sha256"]:
+    sys.exit("REFUSED: env_fingerprint.sh missing or its hash differs")
+env = dict(os.environ, **fp.get("env", {}))
+got = subprocess.run(["bash", fp["script"]], env=env, stdout=subprocess.PIPE).stdout.decode().strip()
+if got != c["container_image_sha256"]:
+    sys.exit("REFUSED: environment fingerprint %s != container_image_sha256 %s" % (got, c["container_image_sha256"]))
+print("gate pinned (%d file(s)); environment fingerprint %s matches" % (len(c["check_cmd_sha256"]), got))
+PY
 mkdir -p "$ROOT"; chmod 700 "$ROOT"
 N=$(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["seeds"]))' "$CONFIG")
 ARMS=$(python3 -I -c 'import json,sys; print(" ".join(a["name"] for a in json.load(open(sys.argv[1]))["arms"]))' "$CONFIG")

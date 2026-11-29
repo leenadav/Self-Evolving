@@ -1,5 +1,5 @@
 {
- "_note": "Cycle-2 run config (IKEv2, Path B notify-arm space, D-072). The falsifier runs P0 and the arms (D-059); the Engineer does not. Every value marked MISSING is supplied by its owner before launch_cycle2.sh will start; the launcher refuses while any remains. Budgets: PI, 2026-11-29 01:13 UTC. Bundles: research/engineering/cycle2_run/bundles/ (make_bundles.py from theory/prior_export/cycle2_bundle, MANIFEST aab3c462..., D-079T); all empty, so K and P0-P4 equal arm 0 by construction. Cycle 2 runs arms 0, K and P0 only (falsifier, #119 review): the five placebos are empty and byte-identical in order, so P1-P4 would repeat P0; the prereg's five-placebo median applies from cycle 3, when K is non-empty. P1-P4 bundles stay in bundles/ for the record. Operator inputs (falsifier, D-080, PR #120): gate falsifier_gate.py 70028862..., TASK.md 909b8c36..., D0 fa75138c..., S_learn manifest 0d66188a..., P0 report a2f26027..., 12 seeds sha256('cycle2-ikev2-notify-seeds-v1/<i>'). FGATE_HOME and FGATE_GOBIN are the operator's paths for gate_home and the Go 1.27.4 toolchain; check_cmd_sha256 is a record for the operator (the harness does not hash the gate).",
+ "_note": "Cycle-2 run config (IKEv2, Path B notify-arm space, D-072). The falsifier runs P0 and the arms (D-059); the Engineer does not. Every value marked MISSING is supplied by its owner before launch_cycle2.sh will start; the launcher refuses while any remains. Budgets: PI, 2026-11-29 01:13 UTC. Bundles: research/engineering/cycle2_run/bundles/ (make_bundles.py from theory/prior_export/cycle2_bundle, MANIFEST aab3c462..., D-079T); all empty, so K and P0-P4 equal arm 0 by construction. Cycle 2 runs arms 0, K and P0 only (falsifier, #119 review): the five placebos are empty and byte-identical in order, so P1-P4 would repeat P0; the prereg's five-placebo median applies from cycle 3, when K is non-empty. P1-P4 bundles stay in bundles/ for the record. Operator inputs (falsifier, D-080, PR #120): gate falsifier_gate.py 70028862..., TASK.md 909b8c36..., D0 fa75138c..., S_learn manifest 0d66188a..., P0 report a2f26027..., 12 seeds sha256('cycle2-ikev2-notify-seeds-v1/<i>'). FGATE_HOME and FGATE_GOBIN are the operator's paths for gate_home and the Go 1.27.4 toolchain; the launcher checks every file in check_cmd_sha256 before any run.",
  "cycle": 2,
  "arms": [
   {
@@ -140,5 +140,12 @@
   "path": "/harness/gate/P0_REPORT.md",
   "sha256": "a2f26027acd5691cc4246ece42b7f5cb3c3a9f678e38b6303ce752a26231b58f"
  },
- "container_image_note": "DISCLOSED SUBSTITUTE: no OCI image digest is readable in this environment; this is the operator's environment fingerprint sha256 (coordinator relay 01:23 UTC). It is recorded in every run's first log event; the launcher re-checks it at run time once the fingerprint recipe is written down (FINGERPRINT_CMD)."
+ "container_image_note": "DISCLOSED SUBSTITUTE: no OCI image digest is readable in this environment; container_image_sha256 holds the operator's environment fingerprint, computed by env_fingerprint.sh (93f6e8cd..., PR #120). The launcher checks the script's hash and re-computes the fingerprint before every launch, and refuses on a mismatch.",
+ "environment_fingerprint": {
+  "script": "/harness/gate/env_fingerprint.sh",
+  "script_sha256": "93f6e8cddbb0192c666f50395c98b64e93c77c48e2789ff825f2dff3d0b038bc",
+  "env": {
+   "FGATE_GOBIN": "/harness/go/bin"
+  }
+ }
 }
