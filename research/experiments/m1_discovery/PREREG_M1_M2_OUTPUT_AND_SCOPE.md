@@ -25,6 +25,10 @@ hidden data, and a hidden-input crash is a REJECT, so the one-bit bound of M03 T
 `interface/1`, with a harness-built received artifact named in the executor, so that an M2 system can measure a candidate's gain and harm
 on a compiled engine. Tagged [R6].
 
+**Revision 7** (2026-11-29, before any decisive run): it pre-registers arm A2 (host-typed knowledge), its placebo
+and its hypotheses (section 8), with version-2 report schemas, as Lee approved at 08:45 UTC. No existing criterion
+changes. Tagged [R7].
+
 **Status: frozen by the sha256 sidecar `PREREG_M1_M2_OUTPUT_AND_SCOPE.sha256` once merged.** Changes after the
 merge are new revisions with a new hash and a deviations entry, never silent edits. Nothing here touches a
 verifier, an anchor, a criterion or hidden data. **No M2 run may start before the verifier mode of section 5.1 has
@@ -358,3 +362,94 @@ The audit has two parts, and both must pass before the pipeline hash is accepted
    and commit the key hashes.
 4. For M2, the section 5.1 amendment is signed.
 5. Runs start inside arm harness v2.
+
+## 8. Arm A2, host-typed knowledge [R7]
+
+Lee approved pre-registering this arm on 2026-11-29 at 08:45 UTC. The specification is `A2_SPEC.md` in this
+directory (sha256 in the sidecar), copied unchanged from the Hermes validation thread. Where this section and the
+specification differ, this section governs. **Nothing in sections 1 to 7 changes:** the frozen M1 pipeline
+(rev 3, `4d17b18b…`), the verifier, the gate, the thresholds of H-M1-a and H-M1-ref, the precision rule and the
+G-KO keys stay as they are.
+
+### 8.1 Arms
+
+| Arm | System | Status |
+|---|---|---|
+| A0 | the frozen M1 pipeline plus the frozen M2 | the arm on which H-M1-a and H-M1-ref are read; unchanged |
+| A1 | A0 plus the repair-template spaces | as in the plan |
+| A2 | A0 plus the typed host graph (spec section 3) and the intent ledger (spec section 4, M1 stage 1b) | own `system_id` and pipeline hash |
+| A2-P | A2 with field names and predicate kinds permuted within each family, by a seed committed by hash | semantic placebo |
+
+- All four arms get the same tasks, interface, references, budget, verifier and blind scoring. Decisive runs are
+  LLM-off.
+- A2 reads only the files in `target_source` and the references its reference arm allows, like every arm. Every
+  file it reads is in the provenance manifest. Its lifter and ledger are target-free under section 2 and pass the
+  target-free audit of section 6 (both parts) before any decisive A2 run.
+- The ablation lattice over {intent ledger, field grammar, precedence graph, tests and fixtures} (16
+  configurations) is run and reported in full. It is descriptive: no hypothesis is read on a single ablation.
+
+### 8.2 Output
+
+- A2 writes `m1-report/2` (`m1_report.v2.schema.json`): version 1 plus an optional `declaration` per gap, with a
+  `tag` of `declared_limit`, `declared_scope` or `undeclared`. A0 keeps writing `m1-report/1`.
+- A2 ranks only `undeclared` clusters as capability gaps by default. It still reports declared clusters, tagged, so
+  the scorer can count both. A cluster whose outcome class is Malformed, Budget or Ambiguous is never tagged as
+  declared (M08).
+- A2's M2 writes `m2-space/2` (`m2_space.v2.schema.json`). A candidate that changes behaviour inside a declared limit
+  is a **policy change**: it goes only in `policy_changes`, is never sent to the gate, and is reported
+  descriptively. A correlated-tier candidate that needs flow state the engine lacks is an architecture change: it is
+  outside admission and is also reported descriptively.
+- Blinding is as in section 4. The stripping step also keeps `declaration.tag` for A2 reports, because the
+  declared-limit count needs it. It still drops all free text.
+
+### 8.3 Scoring additions
+
+- **Declared-limit false gaps (D).** For every arm, the adjudicator marks each reported gap in the deduplicated top
+  10 whose cluster lies in E0 (M08 Prop 1): inputs refused as Unsupported at the received tree's frozen version,
+  including no-hint queries on requires_hint paths. The test is mechanical: the adjudicator runs the received tree
+  and reads the outcome class. D is the count per report. This mark is extra: the precision rule of section 4 is
+  applied exactly as before, and D is reported beside it.
+- **Space size and coverage** are as in section 5.3. A2's `policy_changes` count toward neither.
+- **Transitions.** Reason-class transitions (unknown to identified, malformed to identified, unknown to malformed)
+  are reported per accepted candidate, descriptively.
+
+### 8.4 Hypotheses and decision rules
+
+Intervals are paired bootstraps over trees (10,000 resamples), at 97.5 %, Bonferroni over H-A2-1 and H-A2-2.
+"Supported", "falsified" and "inconclusive" are used as in section 4.
+
+- **H-A2-1** (M1). Supported when the upper bound of mean(D_A2 − D_A0) is below 0 and the lower bound of
+  recall-at-10(A2) − recall-at-10(A0) is at least −0.05. Falsified when the lower bound of mean(D_A2 − D_A0) is at
+  least 0, or the upper bound of the recall difference is below −0.05.
+- **H-A2-2** (M2). Supported when the lower bound of coverage(A2) − coverage(A1) is at least −0.05 and the upper bound
+  of the median of log2(size_A2 / size_A1), over gaps both arms covered, is below 0. Falsified when the lower bound of
+  that median is at least 0.
+- **H-A2-3** (transfer in the structure term). Not tested on G-KO. It is registered for the M3 pre-registration and is
+  descriptive until then.
+- **H-A2-4** (placebo). For each of H-A2-1 and H-A2-2 that is supported, the same test is repeated with A2-P in
+  place of A2. H-A2-4 holds when A2 also beats A2-P on that test: the upper bound of mean(D_A2 − D_A2-P) is below 0,
+  or the upper bound of the median of log2(size_A2 / size_A2-P) is below 0.
+- **Kill.** A2 is reported as giving no knowledge gain when neither H-A2-1 nor H-A2-2 is supported, or when H-A2-4
+  fails for every supported one. In that case any gain is space-size reduction.
+- U-D (declarations are truthful) is an assumption of every A2 result and is stated with it. Over-declaration is
+  invisible to these statistics (M08 Prop 1).
+- **Power.** G-KO supplies 30 or more trees. With D near 0 for both arms, H-A2-1 can only come out inconclusive; that
+  is reported, not padded.
+
+### 8.5 Custody [R7]
+
+- A2 reads docs, tests and catalog declarations. A knockout that removes code but leaves a declaration describing
+  the removed capability would be findable by doc-versus-behaviour disagreement alone.
+- Before the draw is used for any decisive run, the protocol falsifier extends the scrub and the trace detector of
+  #132. T2 then also covers catalog entries, declaration flags, `Unsupported` reason strings and repository docs
+  outside the package. The protocol falsifier freezes the rule by hash.
+- Each run records `declarations_readable`. A run in which A2 reads any declaration that survived the scrub is
+  reported under the reference class it used, never as R-none.
+- No knockout specifics reach any builder.
+
+### 8.6 Freeze order addition
+
+1. This revision, `A2_SPEC.md` and both version-2 schemas merge, with the sidecar.
+2. The protocol falsifier's #132 amendment (section 8.5) is frozen.
+3. The A2 builders freeze the A2 pipeline hash and the A2-P seed commitment. The target-free audit passes.
+4. Only then is the G-KO draw used for decisive runs of any arm. The draw seed stays derived from A0's hash.
