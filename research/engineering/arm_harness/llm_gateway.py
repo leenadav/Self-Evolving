@@ -32,6 +32,7 @@ import http.server
 import json
 import math
 import os
+import sys
 import socket
 import socketserver
 import ssl
@@ -144,6 +145,83 @@ def proc_cpu_seconds(pid):
         return (int(parts[11]) + int(parts[12]) + int(parts[13]) + int(parts[14])) / float(ticks)
     except (OSError, ValueError, IndexError):
         return None
+
+
+def _proc_start_ticks(pid):
+    """Field 22 of /proc/PID/stat (start time since boot, in clock ticks): a pid reused after a restart differs."""
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            return int(f.read().rsplit(")", 1)[1].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def server_identity(pid, model_file):
+    """What the running local server actually is, from /proc (review: the gateway hashed the file on disk, not
+    the model the server loaded). Records the pid and its start time (a restart changes them), the full cmdline
+    and its -m/--model path, the executable's sha256, and whether the server maps the very inode that the
+    gateway hashed (a file swapped on disk after load shows as another inode or "(deleted)")."""
+    r = {"pid": pid, "start_ticks": _proc_start_ticks(pid)}
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            argv = [a.decode("utf-8", "replace") for a in f.read().split(b"\0") if a]
+        r["cmdline"] = argv
+        model_arg = None
+        for i, a in enumerate(argv):
+            if a in ("-m", "--model") and i + 1 < len(argv):
+                model_arg = argv[i + 1]
+            elif a.startswith("--model="):
+                model_arg = a.split("=", 1)[1]
+        r["model_arg"] = model_arg
+        cwd = os.readlink("/proc/%d/cwd" % pid)
+        r["model_arg_realpath"] = os.path.realpath(os.path.join(cwd, model_arg)) if model_arg else None
+        r["exe"] = os.readlink("/proc/%d/exe" % pid)
+        h = hashlib.sha256()
+        with open("/proc/%d/exe" % pid, "rb") as f:
+            for b in iter(lambda: f.read(1 << 22), b""):
+                h.update(b)
+        r["exe_sha256"] = h.hexdigest()
+        mf = os.path.realpath(model_file)
+        st = os.stat(mf)
+        r["model_file_realpath"], r["model_file_inode"] = mf, [st.st_dev, st.st_ino]
+        r["model_arg_matches"] = r["model_arg_realpath"] == mf
+        mapped, deleted = False, False
+        with open("/proc/%d/maps" % pid) as f:
+            for line in f:
+                parts = line.split(None, 5)
+                if len(parts) == 6 and parts[5].strip().startswith(mf):
+                    path = parts[5].strip()
+                    if path.endswith("(deleted)"):
+                        deleted = True
+                    elif path == mf and int(parts[4]) == st.st_ino:
+                        mapped = True
+        r["model_inode_mapped"], r["model_mapping_deleted"] = mapped, deleted
+    except (OSError, ValueError) as e:
+        r["error"] = "%s: %s" % (type(e).__name__, e)
+    return r
+
+
+def identity_problems(name, snaps, call_ids):
+    """Reasons a decisive run with this local provider is invalid: an unreadable or mismatched server identity,
+    or a server whose pid, start time or executable changed between the start, any call and the end."""
+    out = []
+    if not snaps or snaps[0].get("pid") is None:
+        return ["local provider %s: no server identity (pid_file missing or unreadable)" % name]
+    s0 = snaps[0]
+    for s in snaps:
+        if s.get("error"):
+            out.append("local provider %s: server identity unreadable at %s: %s" % (name, s.get("at"), s["error"]))
+            continue
+        if not s.get("model_arg_matches"):
+            out.append("local provider %s: server -m path %r is not the hashed model file" % (name, s.get("model_arg")))
+        if not s.get("model_inode_mapped") or s.get("model_mapping_deleted"):
+            out.append("local provider %s: server does not map the hashed model file's inode at %s" % (name, s.get("at")))
+        if (s.get("pid"), s.get("start_ticks"), s.get("exe_sha256")) != (s0.get("pid"), s0.get("start_ticks"), s0.get("exe_sha256")):
+            out.append("local provider %s: server changed between start and %s" % (name, s.get("at")))
+    for c in call_ids:
+        if (c[0], c[1]) != (s0.get("pid"), s0.get("start_ticks")):
+            out.append("local provider %s: call %s went to another server process" % (name, c[2]))
+    return sorted(set(out), key=out.index)
 
 
 class Meter:
@@ -499,6 +577,10 @@ class Gateway:
                 q["models"] = {m: dict({"in_per_mtok": 0.0, "out_per_mtok": 0.0}, **pr) for m, pr in p["models"].items()}
             self.providers[name] = q
         self.meter = Meter(budget, logdir)
+        self.server_snaps, self.server_calls = {}, {}
+        for name, q in sorted(self.providers.items()):
+            if q.get("local"):
+                self._snap(name, "start")
         self.slots = threading.BoundedSemaphore(int((llm_cfg or {}).get("max_concurrent", 2)))
         self.local_lock = threading.Lock()  # local inference is serialised so its CPU time is attributable
         self.timeout = float((llm_cfg or {}).get("timeout_seconds", 600))
@@ -512,7 +594,33 @@ class Gateway:
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
+    @staticmethod
+    def _read_pid(pcfg):
+        try:
+            with open(pcfg["pid_file"]) as f:
+                return int(f.read().strip())
+        except (KeyError, OSError, ValueError):
+            return None
+
+    def _snap(self, name, at):
+        q = self.providers[name]
+        pid = self._read_pid(q)
+        snap = dict(server_identity(pid, q["model_file"]) if pid else {"pid": None}, at=at, provider=name)
+        self.server_snaps.setdefault(name, []).append(snap)
+        with open(os.path.join(self.meter.logdir, "local_servers.jsonl"), "a") as f:
+            f.write(json.dumps(snap, sort_keys=True) + "\n")
+
+    def local_server_problems(self):
+        """Call after close(): the reasons a decisive run is invalid because of its local servers."""
+        out = []
+        for name in sorted(self.server_snaps):
+            out += identity_problems(name, self.server_snaps[name], self.server_calls.get(name, []))
+        return out
+
     def close(self):
+        for name, q in sorted(self.providers.items()):
+            if q.get("local"):
+                self._snap(name, "end")
         self.server.shutdown()
         self.server.server_close()
         try:
@@ -550,6 +658,9 @@ class Gateway:
         if lock:
             lock.acquire()
         cpu0 = proc_cpu_seconds(pid) if pid else None
+        if local:
+            rec["server_pid"], rec["server_start_ticks"] = pid, _proc_start_ticks(pid) if pid else None
+            self.server_calls.setdefault(name, []).append((pid, rec["server_start_ticks"], rec.get("n")))
         u, model_ret, status, resp_hash, err = _usage_zero(), None, None, None, None
         try:
             if pcfg["kind"] == "stub":
@@ -756,6 +867,69 @@ class _FakeUpstream(http.server.BaseHTTPRequestHandler):
                 time.sleep(0.01)
 
 
+def _identity_self_test(d):
+    """A fake local server that maps its -m file: clean identity; a file swapped on disk, a restarted server and
+    a wrong -m path each make the run invalid."""
+    import subprocess
+    model = os.path.join(d, "model.gguf")
+    with open(model, "wb") as f:
+        f.write(b"GGUF" + b"\0" * 8188)
+    code = ("import mmap,sys,time;f=open(sys.argv[2],'rb');m=mmap.mmap(f.fileno(),0,access=mmap.ACCESS_READ);"
+            "print('up',flush=True);time.sleep(60)")
+    pidf = os.path.join(d, "srv.pid")
+
+    def start(path):
+        pr = subprocess.Popen([sys.executable, "-I", "-c", code, "-m", path], stdout=subprocess.PIPE)
+        assert pr.stdout.readline().strip() == b"up"
+        with open(pidf, "w") as f:
+            f.write(str(pr.pid))
+        return pr
+
+    def gwy(tag):
+        cfg = {"providers": {"loc": {"kind": "openai", "local": True, "base": "http://127.0.0.1:9", "pid_file": pidf,
+                                     "model_file": model, "models": {"x": {}}}}}
+        return Gateway(os.path.join(d, tag + ".sock"), cfg, {}, os.path.join(d, tag))
+
+    pr = start(model)
+    g = gwy("id-ok")
+    g.close()
+    assert g.local_server_problems() == [], g.local_server_problems()
+    snap = g.server_snaps["loc"][0]
+    assert snap["model_arg_matches"] and snap["model_inode_mapped"] and snap["exe_sha256"] and snap["start_ticks"]
+    assert os.path.exists(os.path.join(d, "id-ok", "local_servers.jsonl"))
+    # the file on disk is swapped after the server loaded it: the hash at start is of the new file, the server maps the old
+    g = gwy("id-swap")
+    os.rename(model, model + ".old")
+    with open(model, "wb") as f:
+        f.write(b"GGUF" + b"\1" * 8188)
+    g.close()
+    assert any("does not map" in x for x in g.local_server_problems()), g.local_server_problems()
+    pr.kill(); pr.wait()
+    # a restart between start and end
+    pr = start(model)
+    g = gwy("id-restart")
+    pr.kill(); pr.wait()
+    pr = start(model)
+    g.close()
+    assert any("changed between start" in x for x in g.local_server_problems()), g.local_server_problems()
+    pr.kill(); pr.wait()
+    # the server was started on another file
+    other = os.path.join(d, "other.gguf")
+    with open(other, "wb") as f:
+        f.write(b"GGUF" + b"\2" * 8188)
+    pr = start(other)
+    g = gwy("id-other")
+    g.close()
+    probs = g.local_server_problems()
+    assert any("-m path" in x for x in probs) and any("does not map" in x for x in probs), probs
+    pr.kill(); pr.wait()
+    # no pid file at all
+    os.unlink(pidf)
+    g = gwy("id-nopid")
+    g.close()
+    assert any("no server identity" in x for x in g.local_server_problems())
+
+
 def self_test():
     import tempfile
     d = tempfile.mkdtemp(prefix="gw-test-")
@@ -886,7 +1060,9 @@ def self_test():
     ls.close()
     g.close()
     up.shutdown()
+    _identity_self_test(d)
     print("llm gateway self-test: ok (metered calls on 3 providers, refusals, stream and non-stream, local provider, "
+          "server identity, "
           "drained disconnect, request allowlist, reservations, dated ids)")
     return 0
 
