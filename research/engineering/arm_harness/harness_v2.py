@@ -955,6 +955,10 @@ def run(cfg_path, arm_name, harness_root, seed_index=0):
             if uid is not None:
                 found += ["readable by the arm: " + x for x in v1.readable_as([x for x in secret if os.path.exists(x)], uid, gid)]
         log.event("preflight", roots=roots, hidden=hidden, findings=found)
+        for dp, dns, fns in os.walk(ws):  # nothing but what the harness created may be in the workspace when the arm starts: refuse, never classify
+            for n in fns + dns:
+                if os.path.join(dp, n) not in staged and os.path.join(dp, n) != broker_path:
+                    raise Refused("unexpected file before arm start: %s" % os.path.join(dp, n))
         if found:
             raise Refused("preflight: %d finding(s); first: %s" % (len(found), found[0]))
     except Refused as e:
@@ -1186,6 +1190,7 @@ try:
 except OSError:
     res["net"] = "none"
 if os.environ.get("ARM_SLEEP"):
+    open(os.path.join(out, "started"), "w").write("1")  # the harness's self-test waits for this before it plants a file
     time.sleep(float(os.environ["ARM_SLEEP"]))
     res["inbox"] = sorted(os.listdir(os.environ["ARM_INBOX"]))
     if os.environ.get("PLANT_READ"):
@@ -1483,23 +1488,29 @@ def self_test():
     assert rep2["forbidden"] == "read" and not s2["valid"], s2
     assert s2["provenance"]["researcher_authored"] == [os.path.join(eng, "secret", "key.txt")], s2["provenance"]
 
-    # 3b. a file planted in the workspace during the run (not written by the arm) is researcher_authored (B3)
-    # the file is planted 1 s after run.json appears, while preflight is still running (delayed 3 s): staged must not be built from a later walk of the workspace
-    cfg_p = dict(cfg, run_id="selftest-plant", selftest_preflight_delay=3, env=dict(cfg["env"], ARM_SLEEP="3",
-                                                         PLANT_READ="{workspace}/scratch/planted.txt"))
+    # 3b. a file planted in the workspace during the run (not written by the arm) is researcher_authored (B3). The plant waits for the fake arm's own start signal: no sleep.
+    cfg_p = dict(cfg, run_id="selftest-plant", env=dict(cfg["env"], ARM_SLEEP="3", PLANT_READ="{workspace}/scratch/planted.txt"))
     cp = os.path.join(base, "run_p.json")
     json.dump(cfg_p, open(cp, "w"))
     resp = {}
     thp = threading.Thread(target=lambda: resp.update(r=run(cp, "fake", hroot)))
     thp.start()
-    deadline, wsp = time.time() + 20, None
-    while time.time() < deadline and wsp is None:
-        for x in os.listdir(os.path.join(hroot, "runs")):
-            rj = os.path.join(hroot, "runs", x, "run.json")
-            if x.startswith("selftest-plant") and os.path.exists(rj):
-                wsp = json.load(open(rj))["workspace"]
-        time.sleep(0.1)
-    time.sleep(1.0)
+
+    def workspace_of(prefix):
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            for x in os.listdir(os.path.join(hroot, "runs")):
+                rj = os.path.join(hroot, "runs", x, "run.json")
+                if x.startswith(prefix) and os.path.exists(rj):
+                    return json.load(open(rj))["workspace"]
+            time.sleep(0.05)
+        raise AssertionError("no run.json for " + prefix)
+    wsp = workspace_of("selftest-plant")
+    started = os.path.join(wsp, "out", "started")
+    deadline = time.time() + 120
+    while not os.path.exists(started) and time.time() < deadline:
+        time.sleep(0.05)
+    assert os.path.exists(started), "the fake arm never signalled that it started"
     with open(os.path.join(wsp, "scratch", "planted.txt"), "w") as f:
         f.write("planted")
     os.chmod(os.path.join(wsp, "scratch", "planted.txt"), 0o644)
@@ -1508,6 +1519,20 @@ def self_test():
     repp = json.load(open(os.path.join(resp["r"][1], "out", "report.json")))
     assert repp["planted"] == "planted" and not sp["valid"], sp
     assert sp["provenance"]["researcher_authored"] == [os.path.join(wsp, "scratch", "planted.txt")], sp["provenance"]
+
+    # 3c. a file that appears in the workspace before the arm starts is refused, not classified (preflight delayed so the plant lands first; the plant waits only for run.json)
+    cfg_e = dict(cfg, run_id="selftest-early", selftest_preflight_delay=2)
+    ce = os.path.join(base, "run_e.json")
+    json.dump(cfg_e, open(ce, "w"))
+    rese = {}
+    the = threading.Thread(target=lambda: rese.update(r=run(ce, "fake", hroot)))
+    the.start()
+    wse = workspace_of("selftest-early")
+    with open(os.path.join(wse, "scratch", "early.txt"), "w") as f:
+        f.write("early")
+    the.join()
+    assert rese["r"][0] == 3, rese
+    assert "unexpected file before arm start" in open(os.path.join(rese["r"][1], "events.jsonl")).read()
 
     # 4. a steering message during the run, and a restart of the same run id, both invalidate
     cfg3 = dict(cfg, run_id="selftest-steer", env=dict(cfg["env"], ARM_SLEEP="3"))
