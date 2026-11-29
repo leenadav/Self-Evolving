@@ -401,8 +401,14 @@ G-KO keys stay as they are.
   architecture change. Neither kind is ever sent to the gate.
 - **Policy changes are decided by the E0 test, not by the system's label.** Before each gate submission, the key
   holder runs the candidate on the public interface inputs in E0 (section 8.3). If the candidate changes any of
-  their outcomes, it is a policy change: it is skipped, spends no query, and is counted in that arm's
-  policy-change total.
+  their outcomes, it is a policy change: it is not evaluated on any hidden or companion data, and it is counted in
+  that arm's policy-change total.
+- **Who runs the pre-check, and what the system sees.** The pre-check is a sealed key-holder script. gate_bit.py
+  calls it as a black box under the key holder's uid. It returns only a policy flag, and the gate operator never
+  sees the E0 list, its complement or the input file. The system receives exactly the word REJECT, with the same
+  padded return time as any REJECT. The skip counts as one of the 20 submissions for that (gap, system) pair, so the
+  visible ledger (CLOSED, CAP) is the same as for a hidden-set REJECT. It is not charged to any companion set's
+  100-query cap, because no hidden data was touched.
 - Policy changes and architecture changes are never run against hidden, companion or held-out data, not even for
   reporting. Only static facts are reported: diff size, site, and the E0 inputs it changes, on public inputs.
 - **Blinding** is as in section 4, for every arm. The stripping step drops `declaration` along with all free text,
@@ -455,6 +461,8 @@ Intervals are paired bootstraps over trees (10,000 resamples), at 97.5 %, Bonfer
     recall-at-10(A2) − recall-at-10(A2-L) is above 0, or the upper bound of mean(D_A2 − D_A2-L) is below 0.
   - For H-A2-2 the placebo is A2-P. H-A2-4 holds there when the upper bound of the median of
     log2(size_A2 / size_A2-P) is below 0.
+  - The report says which route carried H-A2-4 against A2-L: recall, D, or both. The recall route is the stronger
+    evidence.
 - **Kill.** A2 is reported as giving no knowledge gain when neither H-A2-1 nor H-A2-2 is supported, or when H-A2-4
   fails for every supported one. In that case any gain is space-size reduction.
 - U-D (declarations are truthful) is an assumption of every A2 result and is stated with it. Over-declaration is
