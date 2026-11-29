@@ -26,6 +26,8 @@ Within k calls (found): k=8 A 5, L 6, M 6; k=16 A 6, L 10, M 10; k=32 A 14, L 17
 - **What is not shown.** The result does not say why the dev seed misled. Candidate causes (the dev driver used a
   stand-in scorer and a beta filter, and seed 5 tasks were not the relabel build) are untested hypotheses.
 
-## Custody caveat
-The arm ran under the key holder's uid, with `Bundle.hidden` readable. The frozen code does not read it (hash verified),
-but a decisive rerun needs uid separation. This result is a baseline reading, not a decisive one.
+## Custody
+Re-run under the same frozen code (hashes above unchanged). The first run was under the key holder's uid with
+`Bundle.hidden` readable. The re-run: uid separated (every arm ran as uid 100001), binding test 90 of 90 denied
+(the key, the oracle logs and custody), scores identical to the unseparated run (`scores.json` byte-identical, sha256
+e2a226e5…4b04). Source: key holder's release via the PI.
