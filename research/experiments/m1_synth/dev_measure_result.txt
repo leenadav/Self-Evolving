@@ -1,4 +1,4 @@
 beta range [0.001, 0.05]: 120 D tasks, 30 families; strata {'abstain': 120}
-n*_pooled (geometric mean, beta'=beta, upper bound) = 113.2; min 16.4 max 691.7; share > 64 = 0.65; M median 50, share M < 40 = 0.30
+n*_pooled (geometric mean, beta'=beta) = 108.7; min 18.8 max 686.3; share > 64 = 0.62; M median 50, share M < 40 = 0.30
 beta range [0.01, 0.05]: 120 D tasks, 30 families; strata {'abstain': 120}
-n*_pooled (geometric mean, beta'=beta, upper bound) = 38.2; min 16.1 max 80.3; share > 64 = 0.12; M median 50, share M < 40 = 0.30
+n*_pooled (geometric mean, beta'=beta) = 37.7; min 17.1 max 85.3; share > 64 = 0.12; M median 50, share M < 40 = 0.30
