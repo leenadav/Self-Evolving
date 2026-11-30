@@ -102,6 +102,30 @@ At A0 = 15 against B0 = 5 (rho 0.5) the power is 0.96; with equal arms (10 and 1
 
 **Expectations, stated before the run (guesses, not evidence).** Gaps in an engine the system was never built for are mostly missing declarations and unknown constructs; the earlier results (every learning result so far is at levels 1 and 2, on our own data) give no basis for a large A0 count. **My probabilities [G]:** supported (including material) 0.15; not distinguished 0.50; falsified (B0 beats A0) 0.15; placebo flag 0.05; NOT TESTED 0.15. **Under D1 an arm can find the gaps the reference exposes, which raises the plausible A0 count; under D2 it falls toward 0.** **A0 and B0 each most likely solve between 0 and 10 of the 73 under D1 (0 to 3 under D2);** the 34 `missing:` clusters, if the engine's declarations can be inferred from error text, are where a no-LLM program is most likely to do well. A result of "not distinguished" with both counts small is the most likely single outcome and is a result.
 
+### 6.1 Budget model and predictions (rev 5e; additions only, no criterion changes)
+
+**Model [G].** With k clusters attempted, a cluster is exposed by d oracle queries and each candidate edit is verified by c queries, so an arm that spends Q on k clusters tries t = (Q/k - d)/c candidates per cluster and solves S = k·F(t), where F(t) is the probability that the true fix is among the first t candidates the arm ranks. Discovery is saturated (a random draw covers about 77% of the pool), so the comparison of A0 and B0 is a comparison of their rank-hit curves F at t of about 3 to 6.
+
+**(a) Predictions, not a gate.** Before any count, on a **development engine** (never the sealed engine; chosen and named by the PI, not by me), the harness measures for each arm F(1), F(3) and F(6) and prints c and d. These are reported as predictions of the budget model and are **not** a validity gate and do not change any criterion of sections 1 or 8. A material gap of 8 clusters needs F_A0(t) - F_B0(t) of about 0.11 or more at the t the budget allows.
+
+**(b) Power of A0 against B0 by budget** (`m5_arms.py`; Monte Carlo, 1500 simulations, 73 clusters, N = 1000 candidate edits, rho 0.5, seed 20261130; priors: strong = log-uniform rank, 30% strong = a 30% share of strong ranking, weak = near-random). Cells give E[A0-B0] / P(A0-B0 >= 8) / P(McNemar supported):
+
+| Q | A0 / B0 prior | c = 1 | c = 2 | c = 4 |
+|---|---|---|---|---|
+| 500 | strong / weak | +18.0 / 1.00 / 1.00 | +11.1 / 0.88 / 0.99 | +6.0 / 0.24 / 0.73 |
+| 500 | strong / 30% | +12.7 / 0.92 / 0.93 | +7.8 / 0.52 / 0.69 | +4.2 / 0.10 / 0.30 |
+| 500 | 30% / weak | +5.4 / 0.17 / 0.54 | +3.3 / 0.02 / 0.24 | +1.7 / 0.00 / 0.03 |
+| 1000 | strong / weak | +25.4 / 1.00 / 1.00 | +18.8 / 1.00 / 1.00 | +11.5 / 0.92 / 1.00 |
+| 1000 | strong / 30% | +17.8 / 0.99 / 0.99 | +13.3 / 0.94 / 0.95 | +8.1 / 0.58 / 0.71 |
+| 1000 | 30% / weak | +7.5 / 0.47 / 0.78 | +5.6 / 0.22 / 0.59 | +3.4 / 0.02 / 0.26 |
+| 2000 | strong / weak | +32.4 / 1.00 / 1.00 | +26.1 / 1.00 / 1.00 | +18.9 / 1.00 / 1.00 |
+| 2000 | strong / 30% | +22.8 / 1.00 / 1.00 | +18.4 / 0.99 / 0.99 | +13.1 / 0.93 / 0.94 |
+| 2000 | 30% / weak | +9.6 / 0.74 / 0.86 | +7.8 / 0.52 / 0.80 | +5.6 / 0.20 / 0.60 |
+
+Equal priors give a difference of 0 and a false-support rate of 0.00 to 0.04 in every cell. **Reading:** at Q = 500 the material line of 8 is reachable only if A0's ranking is much stronger than B0's, and at c = 4 almost never; Q = 1000 or 2000 lifts the modest-prior case. These are model outputs, not evidence.
+
+**(c) Q.** Q stays **500** in this text. The PI and the contract falsifier set the final Q; BUDGET_33 is re-frozen if it changes, which is allowed because no count exists yet.
+
 ## 7. Statistics
 
 Primary: the two exact one-sided McNemar tests of section 1 on the 73 paired clusters (alpha 0.05, no further adjustment). Secondary, reported with no multiplicity claim: the same on all 130 clusters; the scenario count (solved scenarios) with a **cluster bootstrap** (resample clusters, committed seed) for the difference; strata (clusters of 5 or more, singletons, `missing:` against section clusters); the adapter's size in bytes; cost (CPU seconds, full-suite runs) per cluster solved; the number of distinct hunks per solved cluster; R's three counts. **Dependence sensitivity (binding for the reading).** Clusters that a single hunk is necessary for (removing that hunk unsolves them, by the ablation of section 5.3) are **collapsed into one unit**, using the union of such links across all arms; a unit counts as solved by an arm if the arm solves at least one of its clusters. **The two McNemar tests of section 1 are repeated on the units, and Supported requires the direction to hold there too** (A0's unit count above B0's and above best-of-three R's); the unit-level p-values are reported. **The five largest clusters (65, 44, 39, 32 and 24 scenarios) are reported separately** for every arm, solved or not.
