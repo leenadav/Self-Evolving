@@ -21,13 +21,14 @@ and only then does the key holder read any E output. It is not part of any E ver
 
 **Computation.** `e8_strata.py` (sha below) runs on E's outputs:
 `env -i python3 -B e8_strata.py --ext refit_ext_P.json --guard refit_guard_P.json --out e8_P.json` per pool. The pooled
-run takes both pools' files, and shards are passed together. A task's |C| is the minimum over the labels in E3's guard
-log, because E3 evaluates exactly E2's refit atoms. The script asserts that each logged atom equals E2's fix for that
+run takes both pools' files, and shards are passed together. **C of a task = min over its logged labels**: the minimum |C| over the labels in E3's guard log (E3 evaluates exactly
+E2's refit atoms). This definition is chosen for this release; it is not E.1's wording, which defines C per label. The script asserts that each logged atom equals E2's fix for that
 label, and aborts otherwise. Its `no_c` count (E2 accepted, no E3 log) is released.
 
 | File | sha256 |
 |---|---|
 | e8_strata.py | 8ebc90989397e5f7dfdb310aba02ce068be3dcbe19ab16885555b1e93dfa5a24 |
 
+The Theorist's prediction hash (commit 63944d6b) is in the custody record before the key holder reads any E output.
 Shas are restated at this addendum's merge commit. On demo, E2's 7 accepted refits split into S0: 1 accepted, 1 wrong;
 S1: 6 accepted, 0 wrong; no C 0.
