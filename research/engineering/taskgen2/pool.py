@@ -45,7 +45,8 @@ def draw_one(spec, vocab_entries, pids, seed, taken):
     rng = random.Random("taskgen2:probes:" + seed)
     parts, extras = {}, {}
     for part in ("train", "holdout"):
-        parts[part] = PR.make_part(task, rng, 180, eng, ora, indep_share=spec["indep_share"], part_seed="%s:%s" % (seed, part))
+        parts[part] = PR.make_part(task, rng, spec.get("n_probes", 180), eng, ora, indep_share=spec["indep_share"], part_seed="%s:%s" % (seed, part),
+                                 site_full=spec.get("n_site_full", 0), site_miss=spec.get("n_site_miss", 0))
         extras[part] = PR.make_part.last_extra
     return task, redraws, parts, extras
 

@@ -57,7 +57,7 @@ class TagsCarryNoLabelInfo(unittest.TestCase):
         diffs = []
         for t in tasks:
             tr = t["parts"]["train"]
-            self.assertEqual(sum(1 for _, _, g in tr if g == "site"), PR.N_SITE)
+            self.assertGreater(sum(1 for _, _, g in tr if g == "site"), 0)
             c = {l: 0 for l in t["task"]["labels"] if l != "unknown"}
             for _, _, g in tr:
                 if g[:4] in ("pos:", "mut:"):
