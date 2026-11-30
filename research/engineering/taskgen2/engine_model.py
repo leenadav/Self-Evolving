@@ -106,3 +106,50 @@ def build_witness(forms, L, rng):
             m[f["ob"]] = rng.randrange(1, 256)
             m[o] = rng.randrange(m[f["ob"]])
     return bytes(m)
+
+
+# ---- direct evaluation of rule objects (no source text): the conformance test compares this with the executed sources ----
+def _rd(m, w, o):
+    if o < 0 or o + w > len(m):
+        raise IndexError(o)
+    return m[o] if w == 1 else m[o] | (m[o + 1] << 8)
+
+
+def form_holds(f, m):
+    """Does form f hold on bytes m? A read out of range makes the whole rule fail (IndexError caught by the caller), as in the rendered source."""
+    t = f["t"]
+    if t == "eq":
+        x = _rd(m, f["w"], f["o"])
+        if f.get("mask") is not None:
+            x &= f["mask"]
+        return x == f["k"]
+    if t == "in":
+        return _rd(m, f["w"], f["o"]) in f["ks"]
+    if t == "lt":
+        return _rd(m, 1, f["o"]) < f["k"]
+    if t == "lenfield":
+        return _rd(m, 2, f["o"]) == len(m)
+    k, T = f["atom"], _rd(m, f["w"], f["o"])
+    if k == "feq":
+        return T == _rd(m, f["w"], f["ob"])
+    if k == "lenrel":
+        return T == len(m) - f["c"]
+    if k == "sum8":
+        _rd(m, 1, f["ob"]); _rd(m, 1, f["oe"] - 1)    # the slice itself never raises, but keep the range-in-message requirement explicit (source: sum(m[a:b]) on a short message just sums fewer bytes)
+        return T == (sum(m[f["ob"]:f["oe"]]) & 0xff)
+    if k == "mask_eq":
+        return (T & f["mask"]) == (_rd(m, 1, f["ob"]) & f["mask"])
+    if k == "lt_field":
+        return T < _rd(m, 1, f["ob"])
+    raise ValueError(k)
+
+
+def classify_rules(label_rules, m):
+    m = bytes(m)
+    for lab, forms in label_rules:
+        try:
+            if all(form_holds(f, m) for f in forms):
+                return lab
+        except IndexError:
+            pass
+    return "unknown"

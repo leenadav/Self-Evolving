@@ -1,0 +1,55 @@
+import os, sys, tempfile, json
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import unittest
+import pool as PL, spec as S, vocab as V, chain as C
+
+
+class Pool(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.vocab = V.make_dev(64)
+        cls.spec = S.load(plan_seed="test-seed-not-a-dev-draw")
+        cls.plan, cls.tasks = PL.build(cls.spec, cls.vocab)
+
+    def test_refuses_without_a_plan_seed(self):
+        with self.assertRaises(AssertionError):
+            S.load()
+
+    def test_conformance_rules_sources_and_probe_labels_agree(self):
+        self.assertEqual(PL.conformance(self.tasks), 0)
+
+    def test_counts_and_roles(self):
+        self.assertEqual(len(self.tasks), 128)
+        roles = [r["role"] for r in self.tasks]
+        self.assertEqual(roles.count("decoy"), 8)
+        self.assertTrue(all(r["cycle"] == 1 for r in self.tasks if r["role"] == "decoy"))
+        self.assertEqual(len({r["id"] for r in self.tasks}), 128)
+
+    def test_every_part_has_disagreements_and_engines_are_distinct(self):
+        for r in self.tasks:
+            from engine_model import compile_src
+            eng, ora = compile_src(r["task"]["engine_src"]), compile_src(r["task"]["oracle_src"])
+            for rows in r["parts"].values():
+                self.assertGreaterEqual(sum(eng(m) != ora(m) for m, _, _ in rows), 6)
+        self.assertEqual(len({r["task"]["engine_src"] for r in self.tasks}), 128)
+
+    def test_probe_tag_mix_is_independent_of_role(self):
+        import collections
+        def mix(role):
+            c = collections.Counter(t.split(":")[0] for r in self.tasks if r["role"] == role for p in r["parts"].values() for _, _, t in p)
+            n = sum(c.values()); return {k: v / n for k, v in c.items()}
+        a, b = mix("hub"), mix("decoy")
+        for k in a:
+            self.assertAlmostEqual(a[k], b.get(k, 0), delta=0.06)
+
+    def test_write_layout_keeps_claims_outside_task_dirs(self):
+        with tempfile.TemporaryDirectory() as d:
+            PL.write(self.plan, self.tasks[:3], d)
+            tid = self.tasks[0]["id"]
+            self.assertEqual(sorted(os.listdir(os.path.join(d, "pool", tid))), ["engine.py", "oracle.py", "probes_holdout.jsonl", "probes_train.jsonl", "task.json"])
+            self.assertTrue(os.path.exists(os.path.join(d, "keyholder", tid, "claims.json")))
+
+
+if __name__ == "__main__":
+    unittest.main()

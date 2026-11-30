@@ -38,7 +38,7 @@ def literal_site(rng, al):
     if shape == "mask":
         o = al.take(1, rng); mk = rng.choice(MASKS); a, b = rng.sample([v for v in range(256) if v & ~mk == 0], 2)
         return dict(t="eq", o=o, w=1, k=a, mask=mk), dict(t="eq", o=o, w=1, k=b, mask=mk)
-    o = al.take(1, rng); a, b = rng.sample(range(2, 256), 2)
+    o = al.take(1, rng); a = rng.randrange(20, 256); b = rng.randrange(2, a // 2 + 1)   # engine bound below the oracle's, so oracle witnesses disagree on a real share
     return dict(t="lt", o=o, k=a), dict(t="lt", o=o, k=b)
 
 
@@ -64,7 +64,7 @@ def primitive_site(entry, rng, al, L):
     elif k == "lt_field":
         o = al.take(1, rng); ob = al.take(1, rng)
         f = dict(t="rel", atom=k, o=o, w=1, ob=ob)
-        e = dict(t="lt", o=o, k=rng.randrange(2, 256))
+        e = dict(t="lt", o=o, k=rng.randrange(2, 100))   # R is uniform in 1..255 on witnesses, so T >= K (a disagreement) is common
     else:
         raise ValueError(k)
     return f, e
