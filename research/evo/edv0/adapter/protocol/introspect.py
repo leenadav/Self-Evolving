@@ -13,6 +13,8 @@ import os
 import re
 import subprocess
 
+from adapter.protocol import build as B
+
 
 def families(artifact):
     r = subprocess.run([artifact, "version"], capture_output=True, text=True, timeout=30)
@@ -37,7 +39,7 @@ def datagram_candidates(tree):
 
 
 def content_summary(tree):
-    d = json.loads(_read(os.path.join(tree, "migration", "fixtures", "content.json")))
+    d = json.loads(_read(B.content_source(tree)))
     return {"applications": len(d.get("applications", [])), "protocol_names": len(d.get("protocol_names", [])), "risks": len(d.get("risks", [])),
             "release": d.get("release")}
 
@@ -58,11 +60,11 @@ def family_sites(tree, fams):
     return out
 
 
-def exclusions(tree, fams=()):
+def exclusions(tree, fams=(), path=None):
     """Sentences of PROTOCOLS.md that state a limit, each with the families it names: [{"text", "families"}]. A heuristic text
     match over supplied documentation; triage decides what it means."""
-    p = os.path.join(tree, "PROTOCOLS.md")
-    if not os.path.exists(p):
+    p = path if path is not None else os.path.join(tree, "PROTOCOLS.md")
+    if not p or not os.path.exists(p):
         return []
     rx = re.compile(r"\b(exclud\w*|not (?:detected|identified|supported|inspected|read|selected)|out of scope|intentional\w*|only with the \S+ hint|never selects?)\b", re.I)
     text = re.sub(r"\s+", " ", _read(p))
@@ -74,8 +76,8 @@ def exclusions(tree, fams=()):
     return out
 
 
-def introspect(tree, artifact):
+def introspect(tree, artifact, protocols_md=None):
     fams = families(artifact)
     src_hash = hashlib.sha256(_read(os.path.join(tree, "go", "internal", "engine", "inspector.go")).encode()).hexdigest()
     return {"families": fams, "stream_parsers": stream_parsers(tree), "datagram": [d for d in datagram_candidates(tree) if d in fams], "content": content_summary(tree),
-            "family_sites": family_sites(tree, fams), "exclusions": exclusions(tree, fams), "inspector_sha256": src_hash}
+            "family_sites": family_sites(tree, fams), "exclusions": exclusions(tree, fams, protocols_md), "inspector_sha256": src_hash}

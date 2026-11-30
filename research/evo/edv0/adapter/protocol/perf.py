@@ -19,8 +19,11 @@ from adapter.protocol import observe as OB
 
 
 def bench(artifact, workloads_path, extra=(), iterations=300, rounds=5, warmup=50, timeout=600):
-    with open(workloads_path, encoding="utf-8") as f:
-        doc = json.load(f)
+    """workloads_path None: only the extra workloads (cut from dev flows), as on a go/-only tree."""
+    doc = {"schema": 1, "source": "edv0 adapter: dev flows only", "workloads": []}
+    if workloads_path:
+        with open(workloads_path, encoding="utf-8") as f:
+            doc = json.load(f)
     doc["workloads"] = list(doc["workloads"]) + list(extra)
     with tempfile.TemporaryDirectory(prefix="evo_perf_") as tmp:
         wp = os.path.join(tmp, "workloads.json")
