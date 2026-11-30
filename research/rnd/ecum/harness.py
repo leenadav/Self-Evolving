@@ -33,8 +33,9 @@ and tested here on toy tasks and public demo chains only, never on sealed data.
    into the workspace and runs the arm (solver.py) as the arm's uid. Then it re-checks the arm's result:
    - the accepted candidate must pass the public dev gate again;
    - with verify_cost, the cost is recomputed and must equal the arm's.
-   A mismatch is a provenance violation, and the run stops as invalid. A dev accept of SELF (only SELF's log feeds a
-   store) is appended to SELF's HMAC log by the harness (MF1, MF2).
+   A mismatch is a provenance violation (a harness or arm fault), so the whole chain is invalid (§7). A
+   generator-invalid task is never handled here: the key holder's assembly excludes and counts it before the run.
+   A dev accept of SELF (only SELF's log feeds a store) is appended to SELF's HMAC log by the harness (MF1, MF2).
 4. **The harm stop (§5)**, after all arms finish cycle j >= 2: harm_stop.stop over the cycle's uncharged costs,
    SELF against FRESH. If the bit is set, SELF's store is empty from cycle j + 1 on, and the stop is recorded. Audit
    point 8 then checks, as an expected value, that each later SELF store received is the empty store (the
@@ -144,7 +145,8 @@ def shared_base(path=None):
 
 def check_shared_base(spec, allowed):
     """Each allow-listed file in a task's public files must also be in the public files of its T chain's stage-1
-    task; and no task's later_stage_files may list an allow-listed hash (the assembly leaves them out)."""
+    task; and no task's later_stage_files may list an allow-listed hash (the assembly leaves them out). Returns the
+    number of (task, public file) pairs the allow-list exempts, recorded in the seal as a count only."""
     files = {t: {sha_file(os.path.join(v["dir"], fn)) for fn in spec.get("public_files", PUBLIC)}
              for t, v in spec["tasks"].items()}
     first = {}
@@ -157,6 +159,7 @@ def check_shared_base(spec, allowed):
         used = files[t] & allowed
         if used and not used <= first.get(v.get("t_chain"), set()):
             raise Invalid("task %s: an allow-listed file is not in its T chain's stage-1 files" % t)
+    return sum(len(files[t] & allowed) for t in spec["tasks"])
 
 
 def check_spec(spec):
@@ -185,7 +188,7 @@ class Chain:
         self.shared_base_sha256, allowed = shared_base()
         if spec.get("shared_base_sha256") not in (None, self.shared_base_sha256):
             raise Invalid("the spec's shared-base list is not the frozen one")
-        check_shared_base(spec, allowed)
+        self.shared_base_exempt = check_shared_base(spec, allowed)
         self.spec, self.key, self.out = spec, key, out
         self.chain, self.cap = spec["chain"], int(spec["cap"])
         for d in ("stores", "ws", "logs", "audit", "irr"):
@@ -359,6 +362,7 @@ class Chain:
                 "spec_sha256": sha(KB.canon(self.spec).encode()),
                 "code_sha256": {c: sha_file(os.path.join(HERE, c)) for c in CODE},
                 "k_schema_sha256": KB.schema_sha256(), "shared_base_sha256": self.shared_base_sha256,
+                "shared_base_exempt_files": self.shared_base_exempt,
                 "run_log_head": verify_run_log(self.run.path, self.key),
                 "hmac_verify": hv, "harm_stop": {str(k): v for k, v in sorted(self.harm.items())},
                 "stopped_from_cycle": self.stopped_from, "audit_input_sha256": audit_sha,
@@ -465,6 +469,7 @@ def self_test():
         late = spec["cycles"][2]
         assert sum(cost[("SELF", t)] for t in late) < sum(cost[("FRESH", t)] for t in late), "SELF learns the toy fix"
         assert seal["hmac_verify"][0]["ok"] and seal["hmac_verify"][0]["entries"] == 12
+        assert seal["shared_base_exempt_files"] == 0
         assert seal["harm_stop"]["2"]["stop"] is False and seal["stopped_from_cycle"] is None
         # the hand-over sha is the one each row received and the one in the audit input
         doc = json.load(open(os.path.join(out, "AUDIT_INPUT.json")))
@@ -539,7 +544,7 @@ def self_test():
             sp2["tasks"][t].update(t_chain="x", stage=st)
         h1 = sha_file(os.path.join(spec["tasks"][t1]["dir"], "engine.py"))
         h2 = sha_file(os.path.join(spec["tasks"][t2]["dir"], "engine.py"))
-        check_shared_base(sp2, {h1})
+        assert check_shared_base(sp2, {h1}) == 1
         for allowed, mut in (({h2}, None), ({h1}, h1)):
             sp3 = json.loads(json.dumps(sp2))
             if mut:
