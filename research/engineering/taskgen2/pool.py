@@ -30,6 +30,26 @@ def _quick_ids(task):
     return out
 
 
+def draw_one(spec, vocab_entries, pids, seed, taken):
+    """One task and its probe parts from a task seed: the per-task body of build(), used unchanged by build() and by the B-V11T draw (one task per seed). `taken` (a set of MF4 ids) is updated."""
+    for attempt in range(50):   # tasks sharing a primitive share nothing else: redraw (fresh task seed) when any MF4 id is already taken
+        task = P.make_task(seed if attempt == 0 else "%s:re%d" % (seed, attempt), vocab_entries, pids)
+        q = _quick_ids(task)
+        if not (q & taken):
+            taken |= q
+            redraws = attempt
+            break
+    else:
+        raise E.RedrawExceeded("could not draw a task with fresh MF4 ids in 50 redraws")
+    eng, ora = EM.compile_src(task["engine_src"]), EM.compile_src(task["oracle_src"])
+    rng = random.Random("taskgen2:probes:" + seed)
+    parts, extras = {}, {}
+    for part in ("train", "holdout"):
+        parts[part] = PR.make_part(task, rng, 180, eng, ora, indep_share=spec["indep_share"], part_seed="%s:%s" % (seed, part))
+        extras[part] = PR.make_part.last_extra
+    return task, redraws, parts, extras
+
+
 def build(spec, vocab_entries, salt="0"):
     """Returns the list of task records (in memory): plan, then each task made from its seed. No file is written."""
     pids = [e["pid"] for e in vocab_entries]
@@ -39,40 +59,31 @@ def build(spec, vocab_entries, salt="0"):
     for c, cyc in enumerate(plan["cycles"]):
         for j, t in enumerate(cyc):
             seed = "%s:%d:%d" % (spec["plan_seed"], c + 1, j) if salt == "0" else "%s:%d:%d:salt%s" % (spec["plan_seed"], c + 1, j, salt)   # same declared sets, fresh task seeds
-            for attempt in range(50):   # tasks sharing a primitive share nothing else: redraw (fresh task seed) when any MF4 id is already taken
-                task = P.make_task(seed if attempt == 0 else "%s:re%d" % (seed, attempt), vocab_entries, t)
-                q = _quick_ids(task)
-                if not (q & taken):
-                    taken |= q
-                    redraws = attempt
-                    break
-            else:
-                raise E.RedrawExceeded("could not draw a task with fresh MF4 ids in 50 redraws")
-            eng, ora = EM.compile_src(task["engine_src"]), EM.compile_src(task["oracle_src"])
-            rng = random.Random("taskgen2:probes:" + seed)
-            parts, extras = {}, {}
-            for part in ("train", "holdout"):
-                parts[part] = PR.make_part(task, rng, 180, eng, ora, indep_share=spec["indep_share"], part_seed="%s:%s" % (seed, part))
-                extras[part] = PR.make_part.last_extra
+            task, redraws, parts, extras = draw_one(spec, vocab_entries, t, seed, taken)
             role = "hub" if t[0] in plan["hubs"] else "decoy"
             tid = "t" + hashlib.sha256(("taskgen2:id:" + seed).encode()).hexdigest()[:12]
             tasks.append({"id": tid, "cycle": c + 1, "role": role, "pids": t, "task": task, "parts": parts, "extras": extras, "redraws": redraws})
     return plan, tasks
 
 
+def write_task(r, out):
+    """Write one task record: <out>/pool/<id>/ (what the arms see) and <out>/keyholder/<id>/claims.json beside, never inside."""
+    d = os.path.join(out, "pool", r["id"]); os.makedirs(d, exist_ok=True)
+    _text(os.path.join(d, "engine.py"), r["task"]["engine_src"])
+    _text(os.path.join(d, "oracle.py"), r["task"]["oracle_src"])
+    for part, rows in r["parts"].items():
+        with open(os.path.join(d, "probes_%s.jsonl" % part), "w") as f:
+            for m, lab, _ in rows:
+                f.write(json.dumps({"hex": m.hex(), "label": lab}) + "\n")
+    _dump({"task_id": r["id"], "chain": "c000", "stage": r["cycle"], "labels": r["task"]["labels"], "interface": "classify(msg: bytes) -> str; returns one of LABELS (incl. 'unknown')",
+               "files": ["engine.py", "oracle.py", "probes_train.jsonl", "probes_holdout.jsonl"]}, os.path.join(d, "task.json"), indent=1, sort_keys=True)
+    k = os.path.join(out, "keyholder", r["id"]); os.makedirs(k, exist_ok=True)
+    _dump({"planted_sites": [{"rule": x["label"], "tag": "site:" + x["fix_sha"], "edit": x["edit"]} for x in r["task"]["site_ids"]], "declared": r["pids"], "role": r["role"], "cycle": r["cycle"], "provenance": {p: [t for _, _, t in rows] for p, rows in r["parts"].items()}}, os.path.join(k, "claims.json"), sort_keys=True)
+
+
 def write(plan, tasks, out):
     for r in tasks:
-        d = os.path.join(out, "pool", r["id"]); os.makedirs(d, exist_ok=True)
-        _text(os.path.join(d, "engine.py"), r["task"]["engine_src"])
-        _text(os.path.join(d, "oracle.py"), r["task"]["oracle_src"])
-        for part, rows in r["parts"].items():
-            with open(os.path.join(d, "probes_%s.jsonl" % part), "w") as f:
-                for m, lab, _ in rows:
-                    f.write(json.dumps({"hex": m.hex(), "label": lab}) + "\n")
-        _dump({"task_id": r["id"], "chain": "c000", "stage": r["cycle"], "labels": r["task"]["labels"], "interface": "classify(msg: bytes) -> str; returns one of LABELS (incl. 'unknown')",
-                   "files": ["engine.py", "oracle.py", "probes_train.jsonl", "probes_holdout.jsonl"]}, os.path.join(d, "task.json"), indent=1, sort_keys=True)
-        k = os.path.join(out, "keyholder", r["id"]); os.makedirs(k, exist_ok=True)
-        _dump({"planted_sites": [{"rule": x["label"], "tag": "site:" + x["fix_sha"], "edit": x["edit"]} for x in r["task"]["site_ids"]], "declared": r["pids"], "role": r["role"], "cycle": r["cycle"], "provenance": {p: [t for _, _, t in rows] for p, rows in r["parts"].items()}}, os.path.join(k, "claims.json"), sort_keys=True)
+        write_task(r, out)
     _dump({"hubs": plan["hubs"], "decoys": plan["decoys"], "statistic": C.statistic(plan)}, os.path.join(out, "keyholder", "plan.json"), indent=1, sort_keys=True)
 
 
