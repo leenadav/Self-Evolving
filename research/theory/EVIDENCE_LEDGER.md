@@ -24,14 +24,15 @@ Source for the next report to Lee. One row per hypothesis or result. Status word
 | 16 | The host already holds most hidden atoms; the gap is one too-strict atom | **EXPLORATORY** (diagnosis on demo) | `theory/math/RESEARCH_RECORD.md` round 10: 58 of 66 hidden atoms in the host | Diagnosis motivated the replace operator on the same pool; the out-of-sample confirmation is row 4. |
 | 17 | E-CUM rev 5: filter 3 on sealed pools 1–4 | **NOT TESTED** (supply), K = 1 | `experiments/e_cum/PREREG_E_CUM_REV6.md` §1; clarification d1a73aa4, addendum 5dbf158c | No claim. Sealed 1–4 do not supply a chain with declared sharing. |
 | 18 | E-CUM rev 6: a T chain drawn by declared sharing (taskgen/2), K = 4 | **NOT TESTED**; pre-fill merged (#311, ae9deb47, d1afff21), approved by Lee 12:12:45Z; taskgen/2, classifier hash and attestation not yet filled | `experiments/e_cum/PREREG_E_CUM_REV6.md` | Nothing about cumulative improvement is claimed. A null on K cannot separate designed from accidental sharing (relabelling invariance); the leak tests and the mismatched-fix gate are what carry that burden. |
-| 19 | V12 (M1 synth placebo-gap control) and V11 (no-reference floor) pass on the generator | **PENDING**: the reports are empty slots in `experiments/m1_synth/FREEZE_M1_SYNTH.md`; I have not seen a result | `experiments/m1_synth/AMENDMENT_1_M1_SYNTH.md`, `AMENDMENT_3_M1_SYNTH.md` | When it passes, V12 licenses only that **strong surface leaks (a planted marker, the old constructive sampler) are excluded**, not that the generator has no leak. The positive control is what makes a pass informative. |
+| 19 | V12 (M1 synth placebo-gap control) passes on the generator | **PASS** (read by the PI under the CF's ruling; relayed, ledger read only for its location) | V12 ledger `engineering/v12_ledger/` (11 entries, head e660393d, on main via #304, bc1560dc). Seed 4201 main: type-agnostic +0.0089 [-0.0039, +0.0216]. Seed 4202 leak control (binding): passes, lower bound 0.2385 > 0.03. Seed 4203 diagnostic: graded leak lower bound +0.007, descriptive only. `experiments/m1_synth/AMENDMENT_3_M1_SYNTH.md` | CF wording: **"V12 excludes strong leaks only; the confidence interval allows a leak of about 0.02."** It does not show the generator has no leak. |
+| 19b | V11 (no-reference floor) holds for the current M3 generator (#297) | **FAILED** | B-V11g top-1 +0.057 [+0.023, +0.095] (PI relay). The carrier is the gap kind's traffic share (#298). A kind-share generator fix is in progress, with a CF ruling on the declared population pending; a rerun needs fresh seeds | The current generator does not pass V11, so it cannot be used for a claim that depends on V11. No result for the fixed generator exists. |
 | 20 | Detecting self-improvement needs about 30 or more tasks (key bound) | Theory plus **EXPLORATORY** demo (`rnd/two_edit/RESULTS_LIBRARY_CURVE.md`) | M-lane Thm 10; library curve prereg | A bound on what the design can detect, not a result about the engine. |
 | 21 | R6 c/p score | **PENDING**: waits for the math lane's pipeline matrix (about 14:40Z) | — | To be added when the matrix lands. |
 
 ## 2. Pending releases, in order (what will move rows)
 - Pools 9/10: B (row 8), C (rows 6, 7) and my gain-shape prediction (row 3).
 - Pools 11/12: D (row 12). Pools 13/14: E (row 13). Amendment F: row 15 on a fresh pool.
-- Taskgen/2 and the fill commit: row 18. M1 synth freeze reports: row 19.
+- Taskgen/2 and the fill commit: row 18. The V11 rerun on a fixed generator with fresh seeds: row 19b.
 
 ## 3. Misses and weak points, stated plainly
 - The coordinator's report that a "≥ 80% frequency-better" prediction of mine missed at 0.73 was a misattribution (I found no such claim in my committed file; the PI corrected the log). The facts: the frequency-better share was 0.73 on pools 5/6 and 0.94 on 7/8, so it is not stable between pairs.
@@ -39,7 +40,7 @@ Source for the next report to Lee. One row per hypothesis or result. Status word
 - The carry-over guard was inert and the H-M-23 rule worked only through |C_t| = 0 abstention. Neither supports "the guard works".
 - The near-miss guard parameters and the host-refit grammar were set after seeing the demo masks.
 - Step 7's coverage is one primitive; the holdout for step 6 is thin on pool 8.
-- Numbers I have not read from a file: the pool 5/6 record is taken from the key holder's released totals as relayed; the M5 selection and G-KO outcomes are outside this ledger.
+- Custody records (relayed by the PI): pools 5/6 custody record 9bf59656 (key holder, CF-accepted); pools 7/8 primary release record `RELEASE_pools78_primary.txt` 28842642. The pool 5/6 totals in row 1 are as released and relayed, not read from the record file by me. The M5 selection and G-KO outcomes are outside this ledger.
 
 ## 4. Not in this ledger
 M5 (D1 failed its thresholds, D2 runs spec-only), G-KO v3 (inconclusive, supply) and NTP/oracle results belong to other lanes' records (`DECISION_LOG.md`); I list them here only so the report does not read as if the library line were the whole programme.
