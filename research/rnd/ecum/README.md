@@ -6,6 +6,9 @@
 | `k_builder.py` | The store at the start of cycle j, as a pure function of one arm's log prefix (cycles < j) (MF3), capped at 256 KiB by a frozen eviction rule. Also the SHUFFLED placebo store. It is self-contained, so the CF's audit can copy it alone into a clean jail and run it keyless with `--log LOG --out OUT` |
 | `audit_input.py` | Writes `AUDIT_INPUT.json` (`ecum-audit-input/1`) for the CF's `ecum_audit_cf.py` (2a6d7cd9…): frozen hashes, arms, K-builder argv, stores per arm and cycle, and canaries |
 | `K_SCHEMA.txt` | The sha256 of the K-builder's schema (`k_builder.py --schema`) |
+| `kjoint_builder.py` | Representation 2, `kjoint/1`: a joint recipe table P(kind, vrule \| key) with an explicit applicability test per key (n_k ≥ 2 and coverage of the task's recipes ≥ 1/2), backing off to the factorised form otherwise (the #248 result). Self-contained like `k_builder.py`; its log checks are k_builder's verbatim, and its self-test fails on drift. Schema sha256 50e1077d… |
+| `representations.py` | The interface every store representation meets (build, shuffle, marginals, store_order, n_entries, schema hash) and its conformance check `--check NAME`. Registered: `kentries/1`, `kjoint/1` |
+| `null_store.py` | The null-store test per representation (PREREG_E_CUM §7): SELF with an empty store equals FRESH byte for byte on 30 dev tasks |
 
 **One log per (chain, arm)**, so each cycle's store comes from a prefix of it, and every entry carries its arm's id
 (audit point 8).
@@ -34,7 +37,7 @@ clean directory is byte-identical, and the self-test checks this.
 - the arm's store mounted read-only, tested by a write that must fail;
 - the binding test before each batch.
 
-Self-tests: `python3 -B accept_log.py --self-test` and `python3 -B k_builder.py --self-test`.
+Self-tests: `python3 -B accept_log.py --self-test`, `python3 -B k_builder.py --self-test`, `python3 -B kjoint_builder.py --self-test`, `python3 -B representations.py --self-test` and `python3 -B null_store.py --self-test`.
 
 **Dry run of the CF audit** (`ecum_audit_cf.py` 2a6d7cd9…, synthetic chain: 2 arms × 3 cycles × 3 accepts, 6 stores,
 9 canaries):
