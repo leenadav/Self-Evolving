@@ -1,8 +1,7 @@
 # Amendment G to PREREG_LIBRARY_SEALED: the ordered repair pipeline, end to end (math lane, M15 §4)
 
 **G0, DRAFT for CF review. Not frozen; do not merge before CF clearance.** (30 Nov 2026.) It amends
-`PREREG_LIBRARY_SEALED.md` rev 2.1 after Amendments A to F and addenda E-A1 and F-A1. It adds **steps G1 and G2** and
-an optional descriptive **step G0′**. It changes nothing in rev 2.1 or in A to F.
+`PREREG_LIBRARY_SEALED.md` rev 2.1 after Amendments A to F and addenda E-A1 and F-A1. It adds **steps G1 and G2**. It changes nothing in rev 2.1 or in A to F.
 
 ## G.1 Why (motivation only)
 Demo, prereg pushed before the run (`RESULTS_PIPELINE_MATRIX.md`, #336 and #339):
@@ -20,7 +19,7 @@ every operator on the same input set M. On demo, everything here is motivation, 
 
 ## G.2 Pools
 G uses a pair **only if it is drawn after G's merge commit and after F's pair**. Pools 1 to 12, and the pairs of D, E
-and F, are never used for G (G0′ is the one exception, if the CF allows it). The custody record follows E.2 and F.2.
+and F, are never used for G. The custody record follows E.2 and F.2.
 That means the freeze sha, the merge commit, the drawing commitments, the draw order against F's release, and the hash
 of the Theorist's fresh-pair predictions, committed before the draw. The pair runs rev 2.1 step 2 (`two_edit.py`)
 first, under its rules. That step's output defines M. No other earlier step is needed. The contamination rule of
@@ -28,8 +27,9 @@ rev 2.1 §6 applies.
 
 ## G.3 Frozen code (sha256; placeholders until the freeze, restated at G's merge commit)
 - `pipeline_matrix.py` `ab0af024934c3fb810e3168211a1e21875e19f630518eba7252d8c8e6b208c6b`. This differs from #336's
-  33ec05a0 in one line: M also excludes `two_all`, so `two_edit_P.json` can serve as input. On demo, M is unchanged
-  (67 tasks).
+  33ec05a0 in one line: M also excludes `two_all`, so `two_edit_P.json` can serve as input. On demo, M is unchanged:
+  the same 67 task ids as #336's run (checked by recomputing M from `results/net_greedy.json` with both filters and
+  comparing it with the task ids of `results/pipeline_matrix.json`).
 - `pipeline.py` `0f7b05fc9e658f0bfc321ba4b15644a7e239834df1801858b4c6ad73c5359bd3` (#336, unchanged).
 - The 9 operators and `open_anatomy.py`, at the shas already frozen in rev 2.1 and A to E. They are imported unchanged.
 Self-tests pass under `python3 -B` and `python3 -I -B`. The run mode is `env -i python3 -B <script>` from the script
@@ -49,6 +49,8 @@ directory, plus the A3 site check, as in E.4.
   RESULTS_PIPELINE_MATRIX.md: the child CPU of the per-task subprocess, start-up included.
 - Per order (ladder, pc, routed, measured): claimed, covered, wrong, total CPU, and the routing branch counts.
 - The union covered.
+- **Errored cells per operator**, always listed. A nonzero count for an operator is reported beside every reading
+  that uses that operator, and an errored cell counts as not claimed, as in #336.
 - No per-task row, atom or fix text. The sha256 of each output goes in the custody record.
 
 ## G.6 Predictions and readings (secondary; not part of any earlier verdict)
@@ -71,13 +73,10 @@ The orders are those frozen in `pipeline.py`, which were read off the demo. **No
   the draw, before any step ran". The demo numbers above are priors, not blind predictions.
 - **Multiplicity:** one table, no selection afterwards, no rerun.
 
-## G.7 Optional step G0′ (only if the CF rules it admissible)
-The PI suggested measuring lib_replace_d's run-first rate early, on C's pools 9/10 (B and C's pair), by running
-`pipeline_matrix.py --ops lib_replace_d --pool P --open-from two_edit_P.json --out g0_P.json` on each. It is
-descriptive only, run after B and C's totals are released and audited, and reported as "pools 9/10, not
-preregistered for B or C, descriptive". It changes no B or C reading. **Open question for the CF:** does running a
-new operator on an already-read pair count as contamination under rev 2.1 §6? If it does, G0′ is dropped, and
-G1 alone measures the rate.
+## G.7 Dropped: step G0′
+A run-first measurement of lib_replace_d on pools 9/10 was considered and dropped on the CF's ruling. Those pools
+are seen for donor and library operators (rev 2.1 §6), and C step 9 already runs lib_replace_d there, so it would be
+neither independent nor a fresh-pool rate. G1 measures the unconditional rate on a fresh pair.
 
 ## G.8 What it would and would not mean
 Supports: on a fresh pool, routing by training anatomy halves the repair cost without losing coverage, with orders
