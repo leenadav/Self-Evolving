@@ -1,0 +1,63 @@
+{
+ "results": {
+  "code_only": {
+   "summary": {
+    "losses": 19,
+    "mean_rand_expected": 24.13,
+    "mean_rank": 17.81,
+    "median_log_ratio": -0.502,
+    "ratio_of_means": 0.738,
+    "sign_p_one_sided": 0.0,
+    "tasks": 84,
+    "wins": 65
+   },
+   "w": {
+    "bias": 0.0,
+    "const=c": -0.449689,
+    "const=v": 0.449689,
+    "loop=flat": 0.313641,
+    "loop=loop": -0.313641,
+    "op=Eq": -0.169724,
+    "op=GtE": -0.363221,
+    "op=In": 0.449689,
+    "op=Is": -0.301046,
+    "op=LtE": 0.058308,
+    "op=LtELtE": 0.325994,
+    "opnd=BinOp:Add": 0.526325,
+    "opnd=BinOp:BitAnd": -0.169724,
+    "opnd=BinOp:Mod": 0.742504,
+    "opnd=Call": -0.47672,
+    "opnd=Name": -0.338273,
+    "opnd=Subscript": -0.284113,
+    "pos": -0.37104
+   }
+  },
+  "traffic_derived": {
+   "summary": {
+    "losses": 34,
+    "mean_rand_expected": 24.13,
+    "mean_rank": 21.0,
+    "median_log_ratio": -0.214,
+    "ratio_of_means": 0.87,
+    "sign_p_one_sided": 0.06193,
+    "tasks": 84,
+    "wins": 49
+   },
+   "w": {
+    "bias": 0.0,
+    "depth": -0.091345,
+    "near": -0.134694,
+    "near_inf": -0.426115
+   }
+  }
+ },
+ "schema": "qm27-refits/1",
+ "skipped": [
+  "s12/E1-s2-i8",
+  "s12/E3-s2-i3",
+  "s12/E5-s3-i3",
+  "s12/E5-s3-i8",
+  "s13/E2-s2-i3",
+  "s14/E2-s1-i8"
+ ]
+}

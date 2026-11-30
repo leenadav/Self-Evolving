@@ -16,14 +16,35 @@ def _operand(node):
     return node.left
 
 
+def shape(node, in_loop):
+    """A name-free shape of a comparison: operator(s), the operand's node type, whether a constant is compared,
+    whether it sits in a loop."""
+    ops = "".join(type(o).__name__ for o in node.ops)
+    opnd = _operand(node)
+    sub = type(opnd).__name__ + (":" + type(opnd.op).__name__ if isinstance(opnd, ast.BinOp) else "")
+    const = any(isinstance(e, ast.Constant) for e in [node.left] + list(node.comparators))
+    return "%s|%s|%s|%s" % (ops, sub, "c" if const else "v", "loop" if in_loop else "flat")
+
+
 class _Probe(ast.NodeTransformer):
     def __init__(self):
         self.lines = {}
+        self.shapes = {}
+        self._loops = 0
+
+    def visit_For(self, node):
+        self._loops += 1
+        self.generic_visit(node)
+        self._loops -= 1
+        return node
+
+    visit_While = visit_For
 
     def visit_Compare(self, node):
         self.generic_visit(node)
         nid = len(self.lines)
         self.lines[nid] = node.lineno
+        self.shapes[nid] = shape(node, self._loops > 0)
         val = _operand(node)
         call = ast.Call(func=ast.Name(id="__p", ctx=ast.Load()),
                         args=[ast.Constant(nid), ast.Lambda(args=ast.arguments(posonlyargs=[], args=[], vararg=None,
@@ -55,6 +76,7 @@ class Traced:
         exec(compile(tree, "<T>", "exec"), ns)
         self.fn = ns["classify"]
         self.lines = self.probe.lines
+        self.shapes = self.probe.shapes
 
     def _p(self, nid, val, res):
         try:

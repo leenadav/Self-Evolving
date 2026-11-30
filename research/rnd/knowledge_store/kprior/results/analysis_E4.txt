@@ -1,0 +1,25 @@
+# K-prior analysis (100 evaluation tasks, seed 13, check cap 5000)
+
+N (space size): median 1260.0, min 1008, max 3066
+
+| arm | mean log2 checks (restricted) | restricted mean checks | median checks | coverage within cap | mean submits | mean harm | median true-fix position |
+|---|---|---|---|---|---|---|---|
+| COLD | 7.739 | 660.3 | 439.0 | 1.000 | 1.04 | 0.00002 | 439.0 |
+| KPRIOR | 7.225 | 319.8 | 174.0 | 1.000 | 1.04 | 0.00000 | 178.0 |
+| SHUFFLED | 8.767 | 803.3 | 606.5 | 1.000 | 1.24 | 0.00002 | 845.0 |
+| MIXTURE | 8.245 | 551.7 | 419.7 | 1.000 | 1.21 | 0.00002 | 506.4 |
+
+paired mean log2 cost(COLD) - log2 cost(KPRIOR) = 0.514 bits, 95% CI [-0.120, 1.157], n=100 (positive: KPRIOR cheaper)
+paired mean log2 cost(SHUFFLED) - log2 cost(KPRIOR) = 1.541 bits, 95% CI [1.063, 2.028], n=100 (positive: KPRIOR cheaper)
+paired mean log2 cost(COLD) - log2 cost(SHUFFLED) = -1.028 bits, 95% CI [-1.590, -0.481], n=100 (positive: SHUFFLED cheaper)
+paired mean log2 cost(COLD) - log2 cost(MIXTURE) = -0.506 bits, 95% CI [-1.100, 0.080], n=100 (positive: MIXTURE cheaper)
+paired mean log2 cost(MIXTURE) - log2 cost(KPRIOR) = 1.020 bits, 95% CI [0.777, 1.265], n=100 (positive: KPRIOR cheaper)
+
+tasks where KPRIOR costs more checks than COLD: 52 of 100; MIXTURE (mean of seeds) more than COLD: 52 of 100
+store: 200 accepted fixes from 200 learning tasks (seed 11), 56 non-zero counts, 1097 bytes of counts JSON; build compute {"check_calls": 109826, "submit_calls": 217, "wall_seconds": 420.3}
+smallest effect detectable at this n (about 2.8 x SE) = 0.913 bits
+
+verdict: NO DETECTABLE EFFECT
+eta (KPRIOR, E4): mean per-task 0.617, median -0.054, mean gain / mean ceiling = 0.514 / 1.962 = 0.262
+eta (MIXTURE, E4): mean per-task 0.017, median 0.023, mean gain / mean ceiling = -0.506 / 1.962 = -0.258
+prediction COLD-KPRIOR = -0.39 bits: observed +0.514 [-0.120, 1.157] -> INCONSISTENT
