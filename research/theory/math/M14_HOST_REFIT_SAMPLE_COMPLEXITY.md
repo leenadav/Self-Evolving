@@ -53,3 +53,16 @@ A space constructor can rank host-typed refits by **bits of evidence per probe**
 whose label has fewer positives than its row requires. That is a principled abstention rule, not a tuned threshold.
 It explains why the equality and mask refits generalise and the tightest ranges do not (H-M-20). A range has
 p₁ close to 1 near its edges, so it carries almost no evidence per probe.
+
+## 5. Correction after the demo test (RESULTS_HOST_REFIT_EXT.md)
+
+P3 and P4 missed. The one offset shift the refit accepted (`_u8(m, 15) & 15 == 10`, 17 of 17 positives) fails the
+holdout. The nibble is a near-constant of the protocol's framing: it holds on 20 of 36 other-label messages too.
+§1 assumed that a wrong θ agrees with each positive independently, with probability p₁ set by the field's width.
+For framing constants that is false: agreement is shared across the whole protocol. **p₁ must be estimated
+contrastively**, as the rate at which the refit atom holds on same-protocol messages *not* labelled L, and a refit
+is admissible only when that rate is small. Under this estimate the failed shift has p₁ ≈ 0.56 and the union bound
+asks for n ≥ log₂(31/δ)/0.84 ≈ 14 positives *and* a low contrastive rate, which it does not have. The mask refits
+pass this test (a length-field mask is never satisfied by chance on other labels' lengths at k ≥ 12). The enum and
+constant rows are unchanged. **The general rule:** a host-typed refit is evidence only to the extent that it
+excludes. Agreement with positives alone is not enough, whatever the parameter count.
