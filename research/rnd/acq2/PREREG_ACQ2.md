@@ -1,7 +1,9 @@
 # ACQ-2 prereg: active acquisition against passive labels, with the budget set from the problem's size
 
-**DRAFT rev 1** (30 Nov 2026, integration engineer). This is the follow-up to ACQ-1, whose seed-11 verdict was
-INCONCLUSIVE. Rev 1 takes the PI's decisions, which include the math lane's re-derivation. It is frozen by
+**DRAFT rev 2** (30 Nov 2026, integration engineer). This is the follow-up to ACQ-1, whose seed-11 verdict was
+INCONCLUSIVE. Rev 1 takes the PI's decisions, which include the math lane's re-derivation. Rev 2 adds the contract falsifier's six
+tightenings: the tie floor, per-seed consistency, the invalid-record sensitivity, the placebo wording, the
+label-blindness check and a design-effect power row. It is frozen by
 `PREREG_ACQ2.sha256` after the contract falsifier's read and before any bundle for seeds 21 to 23 exists. Later changes
 are new revisions with a new hash. Not decisive. R&D under `research/rnd/`. LLM off, zero spend, no sealed data. Where
 this file is silent, PREREG_ACQ1 rev 3 (`d752c40e…`) governs, then M09 and M11.
@@ -51,6 +53,14 @@ how does the planner compare with fixed no-LLM acquisition policies (L5)?
     and the unlabelled traffic and ordinary inputs. It reads no labels, no key and no hidden file.
   - k_t = min(128, max(1, H_t)).
   - Checked on 8 tuning bundles: H_t equals the planner reports' H on all 8.
+- **Label-blindness check (CF (5)).** For each seed, once the bundles exist and before any oracle starts, the key
+  holder runs `h_table.py --blind-check DIR` and records its output. It computes the table's sha256 three ways:
+  - on DIR as it is;
+  - on a copy with every `labels.json` and every `*.hidden` left out (they are never copied);
+  - on that copy with every `labels.json` replaced by a shuffled one with randomised labels.
+
+  All three must be identical, which the tool reports as `identical: true`. If they are not, the run stops and the
+  k-table is not used. On 2 tuning bundles the three hashes were identical.
 
 ## 3. Arms (the ACQ-1 code is unchanged; every sha256 is checked before the run)
 
@@ -102,15 +112,28 @@ Settings:
 - A tie is equal aligned calls, including both arms censored. Ties are dropped.
 - The test is the exact one-sided binomial with p = ½ over the non-tied tasks, at α = 0.05, in each direction.
 
-**Supported** needs both of these:
-- the sign test in A-pool's favour has p < 0.05;
-- on exact calls, A-pool wins at least as many tasks as A-rand. This is the ACQ-1 placebo condition, kept.
+**Supported** needs all four of these:
+1. the sign test in A-pool's favour has p < 0.05;
+2. **the tie floor (CF (1)):** at least 20 of the 90 tasks are non-tied in the primary. Fewer than 20 makes the
+   verdict Inconclusive, whatever p is;
+3. **per-seed consistency (CF (2)):** in each of the 3 seeds, A-pool's wins minus P's wins on the primary is ≥ 0;
+4. **the placebo clause (CF (4)):** on exact calls, A-pool's strict wins over A-rand are at least A-rand's strict wins
+   over A-pool, with ties excluded. This is the ACQ-1 placebo condition, kept.
 
-**Falsified:** the sign test in P's favour has p < 0.05.
+**Falsified:** the sign test in P's favour has p < 0.05. Nothing else is added to Falsified.
 
 **Inconclusive:** anything else.
 
-An invalid record counts as censored for its own arm. Invalid tasks are listed beside the verdict.
+**Invalid records (CF (3)).** The verdict is computed twice:
+- (i) with each invalid record counted as censored for its own arm;
+- (ii) with every task that has any invalid record dropped from all comparisons.
+
+If (i) and (ii) give different verdicts, the verdict is **Inconclusive**. Invalid tasks are listed beside the verdict.
+
+**The wording of a Supported verdict (CF (4)).** It reads: "active querying plus first-failure tracing found the site
+in fewer oracle calls than the frozen passive arm at an equal budget". It does not claim that the gap-aligned prior
+beats a shuffled order. That claim needs the A-pool vs A-rand secondary on its own, and this design is not powered
+for it.
 
 **Per-seed reporting.** The verdict is pooled over the 90 tasks. Beside it, the same counts (wins, losses, ties and
 p) are given for each seed. No per-seed verdict is drawn.
@@ -170,12 +193,16 @@ The model:
 | Half the effect | 0.50 | 0.81 | 0.93 | 0.64 | 0.99 |
 | A quarter of the effect | 0.18 | 0.35 | 0.50 | 0.23 | 0.63 |
 | Null (size) | 0.020 | 0.030 | 0.032 | 0.021 | 0.035 |
+| Half the effect, design effect 2 (reported only, CF (6)) | 0.21 | 0.50 | 0.68 | 0.29 | 0.84 |
 
 What the table does and does not cover:
 - Seed 11 has no data beyond 64, so the table models a cap of 64. A cap of 128 can only turn censored tasks into
   found ones. So the table is a planning estimate, not a bound.
 - At n = 90, the primary keeps power 0.93 at half the seed-11 effect. Under the null, the exact test stays below its
   nominal size.
+- **The design-effect row** treats tasks clustered by seed and family as half as many independent tasks (DE = 2).
+  At n = 90 with half the effect, the power falls to 0.68. That row is reported only, and it changes neither n nor
+  the rule.
 - Independence within a task is a simplification. A positive within-task correlation raises the power of a paired
   test.
 - `python3 -B power.py` reproduces the table, and `--self-test` checks the size and the arithmetic.
@@ -187,11 +214,12 @@ the key holder checks them before the run. Any difference is a new prereg revisi
 
 | File | sha256 | Role |
 |---|---|---|
-| `h_table.py` | `ee4310bd93c779cc59f3ab84b88d21e55811ed574958667f1295ae6c3f57b798` | writes the k-table (H_t, k_t) before any oracle call |
+| `h_table.py` | `62ce6fdf773391f5a76900f8a675caac1c079551ea590770f99ce5fb0189afa9` | writes the k-table (H_t, k_t) before any oracle call, and the label-blindness check |
 | `score_acq2.py` | `eebb670fc5e9507be82d8991fe7711ccaeada2b4cfe8299d45d2ea8fa253c1c7` | the ACQ-2 scorer over the audited ACQ-1 scorer |
-| `power.py` | `0894f63df45cad6c6e80246e8273b6ff0998dba532fdc8e44f1f2b41cb863c4c` | the power plan of §6 |
+| `power.py` | `8686338a7a2a0d247591aabc3208415cf3d704613baefdbf9a2d52527e9f809e` | the power plan of §6, with the design-effect row |
 
-All three have a `--self-test`.
+All three have a `--self-test`. `h_table.py`'s self-test includes the label-blindness check on a synthetic bundle
+that holds a `labels.json` and a `*.hidden` file.
 
 ## 8. Custody and isolation (unchanged from ACQ-1)
 
