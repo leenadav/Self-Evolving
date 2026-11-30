@@ -111,8 +111,8 @@ Three preregistered induction operators build the rule from the task's own train
 - constant bytes: 0 of 33 covered;
 - plus bit masks, ranges and relations: 21 fit training, 0 holdout;
 - plus borrowed relational primitives: 22 fit training, 0 holdout.
-The last one rediscovers real atoms of the hidden rules: length fields such as `_u8(m, 1) & 127 == len(m) - 5`,
-and bit fields. It still never generalises. The reason is identifiability, not search.
+The last one selects real atoms of the hidden rules. These are **borrowed** relations: the length field
+`_u8(m, 1) & 127 == len(m) - 5` is a library atom from another chain, not one induction discovered. It still never generalises. The reason is identifiability, not search.
 
 **Setting.** The target rule is a conjunction of k atoms. The generator plants near-miss negatives: each one
 violates exactly one atom, and atom i is violated with probability q_i. A learner sees n training near-misses for

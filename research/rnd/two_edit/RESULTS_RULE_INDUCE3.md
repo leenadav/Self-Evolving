@@ -19,6 +19,10 @@ Holdout errors of full, over its 22 training passes: 70 false positives and 77 f
 - P4 (at least half of full's training passes use a library atom): **HELD**, at the boundary: 11 of 22.
 
 ## What induction found (descriptive)
+**These are borrowed-relation results, not autonomous discovery.** Every relational atom below is a library atom,
+copied verbatim from another chain's engine. Induction only chose it, because it holds on the positives. The
+data-only features of rule_induce2 found the bit-field form (`m[1] & 127 == 9`), not the length relation.
+
 The induced rules rediscover real structure of the rules hidden in later stages. Those stages are readable in the
 public pool, and the comparison below uses them for scoring only. Examples:
 - jasper: `_u8(m, 1) & 127 == len(m) - 5` (a length field), `0 <= _u8(m, 3) >> 6 <= 2`, and the constants
