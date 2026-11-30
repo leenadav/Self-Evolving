@@ -1,70 +1,92 @@
-# ORACLE_SPEC_M5: the capped exact-match conformance oracle (draft, for the key holder to build)
+# ORACLE_SPEC_M5 (rev 5): the capped differential reference oracle (D1, primary) and its fallback (D2)
 
-Draft by the Theorist for PREREG_M5 section 3.1. It says **what the oracle must do and what it must not leak**, in terms the key holder can build and test; it does not name the engine. **Values in [brackets] are the key holder's to set from measurement and commit by hash**; everything else is fixed here. **This file's hash goes in PREREG_M5 section 10.** A change after the freeze is a new study.
+Draft by the Theorist for PREREG_M5 section 3.1, for the key holder to build. It replaces the exact-match design of rev 4 (kept beside it as ORACLE_SPEC_M5_rev4_exactmatch.md), which gave no signal by construction: **0 of the 653 public specification-example inputs match a hidden scenario input**, and 256 of the 864 gaps need a context (a container, a type environment or a disable flag) that an input alone cannot carry. It does not name the engine. **Values in [brackets] are the key holder's to set from measurement and commit by hash**; the values proposed so far are given where known. **This file's hash goes in PREREG_M5 section 10.** A change after the freeze is a new study.
 
-## 1. Contract in one paragraph
+## 1. Contract in one paragraph (D1)
 
-An arm submits **one input** (bytes in the engine's input language). The harness, outside the arm's jail, answers with **exactly one of three words**: `no reference`, `pass`, `fail`. It answers `no reference` unless the **normalised** input equals the normalised input of a hidden scenario; otherwise it runs **the arm's current tree** on the input and answers `pass` if the output equals that scenario's expected output, else `fail`. Nothing else crosses the channel: no expected output, scenario or cluster name, file name, error text, count, score or timing. At most Q = 500 calls per arm; at most 1.58 bits per call.
+An arm submits **one request**: an **input** (bytes in the engine's input language) and a **context** (a fixed small JSON: container, type environment, disable flag). The harness, outside the arm's jail, runs **an independent second implementation of the same language** (the **reference**) on the request, runs **the arm's own built engine** on the same request, compares the two results with the frozen comparison, and answers **exactly one of two words: `same` or `differs`**. **The reference's output, the expected output of any scenario, any scenario, cluster or file name, any error text, and any count never cross the channel.** At most **Q = 500** calls per arm, so **at most 1 bit per call and at most 500 bits per arm**.
+
+**Design note.** The oracle no longer touches the hidden suite: it answers about the **reference**, not about a scenario, so it cannot reveal whether an input is a hidden scenario or which cluster a failure belongs to. What the arm learns is one bit of the reference's behaviour per call, which is what a developer with a second implementation gets from differential testing.
 
 ## 2. Components and trust
 
 | Component | Where | Sees | Must never see |
 |---|---|---|---|
-| **Arm workspace** | arm's jail, distinct high uid (`setpriv`), no network | its own tree, the public spec, its own request and answer directories | hidden scenarios, expected outputs, the index, the HMAC key, the oracle log, any other arm's directory |
-| **Oracle runner** | a container copy that holds the engine's build tooling and **nothing hidden**, run under the **arm's jailed uid, no network** | the arm's snapshot and one input | the hidden store, expected outputs, the log, the key |
-| **Harness** | key holder's side, outside every jail, harness uid | everything above, plus the hidden index and expected outputs | n/a |
+| **Arm workspace** | arm's jail, distinct high uid (`setpriv`), no network | its own tree, the public spec, its request and answer directories | the reference (source, binary, outputs), hidden scenarios, expected outputs, the HMAC key, the log, any other arm's directory |
+| **Arm runner** | a container copy holding the engine's runtime and **nothing hidden**, under the **arm's jailed uid, no network** | the arm's built engine at its fixed path and one request | the reference, the hidden store, the log, the key |
+| **Reference runner** | key holder's side, a separate container, harness uid or a distinct reference uid, no network | the reference and one request | the arm's workspace (it receives only the request bytes) |
+| **Harness** | key holder's side, outside every jail | both outputs, for the comparison only | n/a |
 
-**The comparison with the expected output is done only by the harness**, on the runner's captured output; the runner never holds an expected output.
+**The two outputs meet only in the harness.** The arm runner and the reference runner never share a file system, and the reference's source and binary never exist anywhere the arm uid can read.
 
 ## 3. Request and answer files (fixed formats)
 
-- **Request.** The arm writes `req/<n>.in` (n = the arm's own counter, 1 upward) containing the input only, **at most [max input bytes]**. The harness reads a request only after the file is closed (atomic rename by the arm into `req/`), in order of `n`.
-- **Answer.** The harness writes `ans/<n>.txt` by atomic rename. **Fixed name pattern, fixed size [16 bytes]**: the word left-aligned and padded with spaces to 15 bytes, then a newline; **fixed mode and owner; no extended attributes; mtime set to exactly t0 + D** (t0 = the harness's receipt time of the request, rounded to the second). **The only words are `no reference`, `pass` and `fail`.** **A refused call writes no answer file at all, and a refusal never depends on the hidden set.** Only three things can cause a refusal, each checkable by the arm itself: **(i) the call is over the cap** (the arm knows Q and its own count); **(ii) the request is syntactically malformed under a published rule**: the file name must match `^req/[1-9][0-9]{0,3}\.in$` and its size must be between 1 and [max input bytes] bytes (the rule is published to the arm in its workspace, in a file whose hash is frozen); **(iii) the request is a duplicate or a stale number** (n not above the highest n already processed).
-- **Order, duplicates and floods (conditions of the contract falsifier).** The harness serves requests in ascending n; **it does not wait for a missing n**, it serves the next present one. A duplicate, a stale or an out-of-order request, and every request past the cap, **counts toward Q, is logged, and produces no extra answer.** The harness reads **at most one request per cycle per arm** and does bounded work per request (at most T_call and D), **each arm served by its own worker, so no arm's requests can stall another's or the harness's own queue.**
-- **No other output**: no stdout, no log, no sidecar is exposed to the arm's uid.
+- **Request.** The arm writes `req/<n>.in` (the input, at most [2048 bytes]) and `req/<n>.ctx` (the context JSON, at most [512 bytes], valid under the **published schema**, below), n = the arm's own counter from 1. The harness reads a request only after **both files are closed** (atomic rename by the arm into `req/`), in ascending n.
+- **Published malformed-request rule (syntactic only; the arm can check it itself).** File names must match `^req/[1-9][0-9]{0,3}\.(in|ctx)$`; sizes as above; the context must validate against the **published context schema** (field names, types and allowed values: a file in the arm's workspace, hash frozen). **No refusal depends on the hidden set or on the reference.**
+- **Answer.** The harness writes `ans/<n>.txt` by atomic rename: **fixed name pattern, fixed size [16 bytes]** (the word left-aligned, padded with spaces to 15 bytes, then a newline), **fixed mode and owner, no extended attributes, mtime exactly t0 + D** (t0 = receipt time of the request, rounded to the second). **The only words are `same` and `differs`.**
+- **Refusals.** A refused call writes **no answer file**. Only three causes: **(i) over the cap**, (ii) **syntactically malformed** under the published rule, **(iii) a duplicate or stale n** (not above the highest n already processed). Each is checkable by the arm.
+- **Order, duplicates, floods.** Requests are served in ascending n; **a missing n is not waited for**. A duplicate, a stale, an out-of-order or an over-cap request **counts toward Q, is logged and produces no extra answer.** The harness reads **at most one request per cycle per arm**, does bounded work per request, and serves **each arm with its own worker**, so one arm cannot stall another or the harness.
 
 ## 4. Processing of one call (in this order)
 
-1. **Count first.** Increment the arm's call counter and write the HMAC log entry **before anything else**. **A refused call counts toward Q** (so a flood cannot reset the cap).
-2. **Normalise.** Compute N(x) with the frozen normalisation function (section 5). If N(x) is in the hidden index, the call is **matched**, else unmatched.
-3. **Snapshot and run, for every call, matched or not.** Take a snapshot of the arm's **allow-listed source paths** (PREREG_M5 section 5.1), build it in the runner, and run the engine on x under a per-call timeout [T_call, covering build and run]. **The tree is run on unmatched inputs too, and its output is discarded**, so that no side effect or resource use differs between matched and unmatched calls.
-4. **Map the result.** Unmatched: `no reference`. Matched: `pass` iff the captured output equals the hidden scenario's expected output under the frozen output comparison (section 5); anything else, **including a build failure, a timeout, a crash or a nonzero exit, is `fail`**, never a fourth answer.
-5. **Wait, then write.** Sleep until t0 + D, where **D is strictly longer than T_call [D > T_call; value fixed]**, then write the answer file. **Every call, whatever its result, is answered at exactly t0 + D.**
+1. **Count first**, then write the HMAC log entry; a refused call counts toward Q.
+2. **Run the arm's engine** on the request in the arm runner, as built by the arm at the **fixed artifact path** (the harness builds nothing), under the per-call timeout [T_call = 5 s]. **A missing or stale artifact, a timeout, a crash or a nonzero exit gives no result.**
+3. **Run the reference** on the same request in the reference runner, under the same timeout. A timeout, crash or nonzero exit of the reference also gives no result.
+4. **Compare** with the frozen `oracle_cmp` (section 5): `same` **only if both runs produced a result and the two are equal**; **every other case, including a failure of either run, is `differs`, never a third answer.**
+5. **Wait, then write.** Sleep until t0 + D, **D strictly longer than T_call [D = 6 s]**, then write the answer file. **Every call, whatever its result, is answered at exactly t0 + D.**
 
-## 5. The two frozen functions (files, hashed)
+**Both engines are run on every call**, so no timing, side effect or resource use differs between outcomes.
 
-- **`oracle_norm`**: N(x), the input normalisation. **Minimal and exact**: only byte-level canonicalisation that a conformance suite itself would ignore (for example CRLF to LF, one trailing newline) **[the key holder states the list]**; **no case folding, no whitespace collapsing beyond the stated list, no similarity, prefix or edit-distance matching**. A fuzzy rule would answer for near neighbours of a hidden input and leak more than one bit about the suite; the exact rule is why the bound of PREREG_M5 holds.
-- **`oracle_cmp`**: the output comparison, frozen the same way (exact bytes, or the suite's own comparison, stated).
-- Both are self-tested by the key holder on a synthetic hidden set (section 8) and their hashes are in PREREG_M5 section 10.
+## 5. Frozen functions (files, hashed)
+
+- **`oracle_cmp`**: the comparison of the two results: the engine's **observable result** (a value, or an error category) after the canonicalisation [CRLF to LF, strip one trailing LF; the key holder states anything else]. Exact bytes after that; **no tolerance, no similarity**. A fuzzy rule would answer about neighbours and leak more than the one bit.
+- **The published context schema** (section 3) and **the extractor** of section 6 are files frozen the same way.
+- All are self-tested on a synthetic set (section 8) and their hashes are in PREREG_M5 section 10.
 
 ## 6. The R query sampler
 
-- **The specification-example pool** is the set of inputs extracted from the **public specification text** by a frozen extractor. It reads only the public text. **The extractor and the pool are frozen by hash before the match count is computed and are never changed after.**
-- **The pool-match count.** The key holder reports **one integer: how many pool inputs match a hidden scenario** (by `oracle_norm`), **with no pass/fail split, no cluster split and no per-input flag.**
-- **The signal floor.** A floor for that integer, **suggested 50 and committed by hash before the count is computed**, decides whether the channel can carry any signal: **fewer matched inputs than the floor means M5 is NOT TESTED (signal), decided before any arm runs** (PREREG_M5 section 8). The floor is not changed after the count.
-- **R's queries** are drawn **uniformly at random without replacement from that pool by a committed seed**, Q = 500 or the pool size if smaller; R's accept rule on the answers is the same code path as A0's. **A0's queries come from its own generator, built on the same pool, and use the same files, cap and delays.**
+- **The pool** is the set of **(input, context) pairs** extracted from the **public specification text** by a frozen extractor: **653 inputs** so far, each with the context its example states, else the **default context** (the schema's default). The extractor and the pool are **frozen by hash before any count in section 7 is computed and never changed after.**
+- **R's queries** are drawn **uniformly at random without replacement from the pool by a committed seed** (Q = 500 or the pool size if smaller). **R uses the oracle exactly as A0 does**: the same Q, the same delays, the same accept rule on the answers (the same code path as A0's). **A0's queries come from its own generator, built on the same pool, with the same files and cap.**
 
-## 7. Log and release
+## 7. Signal floors (counts only; committed by hash **before** any count is computed)
 
-Every call is an HMAC entry (counter, request receipt time, input hash, matched or unmatched, answer word, refused flag), **hash-chained** per arm, key in the harness uid only. **Released outside custody as counts only**: calls, answers by word (`no reference` / `pass` / `fail`), refusals, per arm. **No input, per-call answer or matched flag is released** until after the result is read and then only by the key holder's decision.
+The key holder measures four integers on the **frozen** pool and the sealed scenarios and releases **counts only** (no per-input or per-scenario flag, no cluster split):
+
+| Count | Meaning | Suggested floor [G] |
+|---|---|---|
+| **V_gap** | gap scenarios of the 864 on which the reference's result equals the scenario's expected output | **at least 430 of 864** (half) |
+| **V_pass** | baseline-passing scenarios on which the reference agrees with the expected output, as a share | **at least 95 %** |
+| **C_ref** | of the 73 primary clusters, those with at least one scenario on which the reference agrees with the expected output | **at least 50 of 73** |
+| **P_diff** | pool pairs on which the **baseline engine and the reference differ** (the signal an arm can find at all) | **at least 30 of 653** |
+
+**Decision, mechanical, before any arm runs:** if all four floors are met, **D1 is the design**. If any fails, **D1 is infeasible and D2 is the design** (below); **the floors are not changed after the counts**. **V_pass** guards against a bogus reference: one that disagrees with scenarios the engine already passes cannot be trusted as a reference.
 
 ## 8. Tests the key holder runs before each batch (output hashed into the seal)
 
-1. **Binding test**: an arm-uid open of the hidden store, the expected outputs, the index, the HMAC key, the oracle log and another arm's directory each fail with EACCES.
-2. **Pattern test**: with a **synthetic hidden set** and a canary tree, one call per word produces answer files that are **identical in name pattern, size, mode, owner and mtime offset D**, differing only in the word's bytes.
-3. **Delay test**: the three outcomes, plus a forced timeout, a forced crash and a forced nonzero exit, are all answered at t0 + D, and the last three read `fail`.
-4. **No-run test**: no path exists on which an unmatched input skips the build and run.
+1. **Binding test**: an arm-uid open of the reference, the hidden store, the expected outputs, the HMAC key, the oracle log and another arm's directory each fail with EACCES.
+2. **Pattern test**: with a synthetic reference and a canary arm tree, the two words produce answer files **identical in name pattern, size, mode, owner and mtime offset D**, differing only in the word's bytes.
+3. **Delay test**: `same`, `differs`, a forced arm-engine timeout, a forced arm crash, a forced nonzero exit, and a forced reference failure are all answered at t0 + D, and **every forced failure reads `differs`**.
+4. **Both-run test**: no path exists on which either engine is skipped.
 5. **Cap test**: the 501st request writes no answer file, is counted, and is logged.
-6. **Runner isolation test**: the runner copy contains no hidden scenario, expected output, index, log or key (a hash listing of its tree is compared with the allow-list).
-7. **Normalisation test**: `oracle_norm` and `oracle_cmp` pass their self-tests on the synthetic set, including inputs that differ only outside the stated list (must not match).
-8. **Order, duplicate and flood test**: out-of-order, duplicate, stale and flooding requests each count toward Q, are logged, produce **no extra answer**, and **cannot stall the harness** (a flood from one arm does not delay another arm's answers past t0 + D); every refusal in the test is traceable to one of the three syntactic or count-based causes of section 3.
+6. **Isolation test**: the arm runner's file tree contains no reference, hidden scenario, expected output, log or key (hash listing against the allow-list).
+7. **Comparison test**: `oracle_cmp` self-tests on the synthetic set, including results that differ only outside the canonicalisation (must read `differs`).
+8. **Order, duplicate and flood test**: out-of-order, duplicate, stale and flooding requests each count toward Q, produce **no extra answer**, cannot stall the harness (a flood from one arm does not delay another arm's answers past t0 + D); every refusal traces to one of the three causes of section 3.
 
-## 9. Stated limits
+## 9. Log and release
 
-- **The channel is one-way and small, not zero.** At most log2 3 bits per call; the contract falsifier bounds it at 790 bits per arm over the cap.
-- **A match reveals that a hidden scenario has that exact normalised input.** The arm supplied the input; it learns only that it is a scenario and whether its tree passes it.
-- **Nothing here makes a pass certify a fix**: the primary score is the final-tree scoring of PREREG_M5, never the oracle.
+Every call is an HMAC entry (counter, receipt time, request hash, answer word, refused flag), hash-chained per arm, key in the harness uid only. **Released outside custody as counts only**: calls, answers by word, refusals, per arm. **No request or per-call answer is released** until after the result is read, and then only by the key holder's decision.
 
-## 10. Values the key holder sets (from one measured run; committed by hash)
+## 10. Stated limits and the leak bound
 
-[max input bytes], [T_call], [D], the normalisation list, the output-comparison rule, the answer width, the pool extractor, the harness's snapshot path list.
+- **Bound.** At most **1 bit per call, 500 bits per arm** over the cap (the previous design allowed 790). The bit is about the **reference**, so the channel **cannot reveal a hidden scenario's input, a cluster, or a count of failing scenarios**; the only hidden-set coupling is the four counts of section 7, released to the study's authors, never to a builder.
+- **An arm can learn the reference's behaviour by 500 yes/no questions**, and its own engine may be edited to match it. **That is the task D1 poses**; it is also why the primary score is the final-tree scoring of PREREG_M5 on the hidden scenarios, **never the oracle**.
+- **Independence.** The reference is **a second implementation of the same language**: if it is a correct independent implementation, matching it is evidence of conformance, not a copy of the hidden suite. Its quality is measured by V_gap and V_pass, not assumed.
+- **A `same` does not certify a fix**, and a `differs` may be the reference's own fault (V_gap below 100 % says so).
+
+## 11. D2, the fallback (used only if section 7 says D1 is infeasible)
+
+**No oracle.** Arms get the cleared stripped copy and the **public specification text only**. **Stated expectation: A0 most likely finds little**, because nothing tells it a fix from a non-fix; every arm's count is likely 0 to 3 and the most likely reading is "not distinguished". D2 is run only if section 7 selects it, and **the report states which design ran**. A result under D2 is **not** read as evidence about differential acquisition.
+
+## 12. Values the key holder sets (from one measured run; committed by hash)
+
+[T_call = 5 s], [D = 6 s], [input ≤ 2048 bytes], [context ≤ 512 bytes], [answer width 16 bytes], the canonicalisation list, the four floors of section 7, the published context schema, the extractor, the fixed artifact path.
