@@ -1,7 +1,7 @@
 # Amendment A to PREREG_LIBRARY_SEALED: one-atom replacement as a third secondary operator (math lane, M12)
 
-**A2, CF-cleared wording** (A2 applies the CF's four fixes and the PI's pool ruling to A1 ac752f3b…, with no code change; A1 added step 7, templated replacement, to A0 743c2702…) (30 Nov 2026). It is frozen by hash after the CF review and before any pool it applies to
-is drawn. It amends `PREREG_LIBRARY_SEALED.md` rev 2.1 (sha d185e7bd…7e65) by adding one step and one readout. It
+**A3, CF-cleared wording** (A3 changes only the interpreter invocation of A.4 and A.4b and adds the site check, with no code change and no change to any reading; A2 was 4891d75f…324f, merged in #302. Pools 7 and 8 were drawn at 11:19:24Z under A2, after A2's freeze and before A3. A3 changes nothing about the draw, and no A step (6 or 7) has run on them before A3 merges. A2 applied the CF's four fixes and the PI's pool ruling to A1 ac752f3b…, with no code change; A1 added step 7, templated replacement, to A0 743c2702…) (30 Nov 2026). It is frozen by hash after the CF review and before any step 6 or 7
+is run on a pool. It amends `PREREG_LIBRARY_SEALED.md` rev 2.1 (sha d185e7bd…7e65) by adding one step and one readout. It
 changes **nothing** in rev 2.1: not the primary (sections 2 steps 1 to 4, 4 and 5), not the rev-2 secondaries
 (step 5, section 7), not their floors or wording.
 
@@ -31,9 +31,16 @@ and the drawing commitments of pools 7 and 8, with a hash stamp, and confirms th
 - These import `library.py`, `cross_donor.py`, `two_edit.py`, `t_adapter.py` and `t_space.py`, at the rev 2.1 shas.
 
 ## A.4 Step 6 (after rev 2.1 step 5, same stripped copy, same jail)
-1. `python3 -I -B open_after.py --in lib_lib_P.json --out open_P.json` gives the tasks still open after the rev 2.1
+**Invocation (A3).** Every command in A.4 and A.4b runs as `env -i python3 -B <script> …` from the script directory,
+which is the form the key holder uses for rev 2.1. `lib_replace.py` and `lib_replace_t.py` insert their own directory
+into `sys.path` and also run under `-I` (checked: both self-tests pass under `python3 -I -B`). The libraries they
+import do not insert it, so the script directory form is the one that is required. Before the run, the key holder
+records the **site check**: no user site, no `usercustomize`, `sitecustomize` or `.pth` file, and a listing of the
+script directory.
+
+1. `env -i python3 -B open_after.py --in lib_lib_P.json --out open_P.json` gives the tasks still open after the rev 2.1
    ladder.
-2. `python3 -I -B lib_replace.py run --pool P --open-from open_P.json --out lib_replace_P.json`. The run may be
+2. `env -i python3 -B lib_replace.py run --pool P --open-from open_P.json --out lib_replace_P.json`. The run may be
    split by task into disjoint shards, provided `run_task` is called unchanged. The shards are merged by
    concatenating their `tasks` maps.
 3. Step 6 never changes steps 1 to 5 or their outputs.
@@ -43,7 +50,7 @@ and the drawing commitments of pools 7 and 8, with a hash stamp, and confirms th
    `lib_replace_t_P.json`.
 
 ## A.4b Step 7 (after step 6)
-`python3 -I -B lib_replace_t.py run --pool P --open-from lib_replace_P.json --out lib_replace_t_P.json`. It runs on the
+`env -i python3 -B lib_replace_t.py run --pool P --open-from lib_replace_P.json --out lib_replace_t_P.json`. It runs on the
 tasks that `lib_replace_P.json` leaves uncovered. It borrows a relational form, re-instantiates its offsets with the
 host atom's own offset first and the others in 0..15, and replaces one atom. The same shard and merge rule as step 6
 applies. Known failure mode, kept frozen: a re-instantiation can be a tautology, which deletes an atom. On demo, that
