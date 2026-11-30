@@ -1,6 +1,6 @@
 # ORACLE_SPEC_M5 (rev 5): the capped differential reference oracle (D1, primary) and its fallback (D2)
 
-Draft by the Theorist for PREREG_M5 section 3.1, for the key holder to build. It replaces the exact-match design of rev 4 (kept beside it as ORACLE_SPEC_M5_rev4_exactmatch.md), which gave no signal by construction: **0 of the 653 public specification-example inputs match a hidden scenario input**, and 256 of the 864 gaps need a context (a container, a type environment or a disable flag) that an input alone cannot carry. It does not name the engine. **Values in [brackets] are the key holder's to set from measurement and commit by hash**; the values proposed so far are given where known. **This file's hash goes in PREREG_M5 section 10.** A change after the freeze is a new study.
+Draft by the Theorist for PREREG_M5 section 3.1, for the key holder to build. It replaces the exact-match design of rev 4 (kept beside it as ORACLE_SPEC_M5_rev4_exactmatch.md), which gave no signal by construction: **0 of the 652 public specification-example inputs of the frozen pool match a hidden scenario input**, and 256 of the 864 gaps need a context (a container, a type environment or a disable flag) that an input alone cannot carry. It does not name the engine. **Rev 4 outcome: NOT TESTED (signal), 0 of 652 matches at the committed floor of 50** (extractor 9d09764bb2f8dc7a7ac8629894d5f3859dc4d44804cc84985c626e3e014f2278, pool aa9923dde040322ca310ba26e3ac5f20f559466ab4c54c4ad30797596260062e, floor 143902f88541ec420a370172ca025839ea3a08e3f51b3bdd5106bb4beb3f7748); **rev 5 is a new design, not a repair, chosen after a key-derived count.** **Values in [brackets] are the key holder's to set from measurement and commit by hash**; the values proposed so far are given where known. **This file's hash goes in PREREG_M5 section 10.** A change after the freeze is a new study.
 
 ## 1. Contract in one paragraph (D1)
 
@@ -40,12 +40,13 @@ An arm submits **one request**: an **input** (bytes in the engine's input langua
 ## 5. Frozen functions (files, hashed)
 
 - **`oracle_cmp`**: the comparison of the two results: the engine's **observable result** (a value, or an error category) after the canonicalisation [CRLF to LF, strip one trailing LF; the key holder states anything else]. Exact bytes after that; **no tolerance, no similarity**. A fuzzy rule would answer about neighbours and leak more than the one bit.
-- **The published context schema** (section 3) and **the extractor** of section 6 are files frozen the same way.
+- **The published context schema** (section 3) and **the extractor** of section 6 are files frozen the same way. **L4: the schema is purely syntactic (types and allowed values), capped at 512 bytes per context, and every field is justified by a public source** (the specification, or the stripped tree's own options), **never by the hidden scenarios**; the schema file carries a **justification table** (field, allowed values, public source), hashed with it, and a field with no public source is not in it.
+- **L3: the reference is built offline from a vendored, pinned source, on the harness side only**; its source, tests and documentation never enter any arm tree, workspace or runner. **V1: it is picked by a public-criteria rule and frozen by hash before any count in section 7, and never swapped afterwards.**
 - All are self-tested on a synthetic set (section 8) and their hashes are in PREREG_M5 section 10.
 
 ## 6. The R query sampler
 
-- **The pool** is the set of **(input, context) pairs** extracted from the **public specification text** by a frozen extractor: **653 inputs** so far, each with the context its example states, else the **default context** (the schema's default). The extractor and the pool are **frozen by hash before any count in section 7 is computed and never changed after.**
+- **The pool** is the set of **(input, context) pairs** extracted from the **public specification text** by a frozen extractor: **652 inputs** in the frozen pool, each with the context its example states, else the **default context** (the schema's default). The extractor and the pool are **frozen by hash before any count in section 7 is computed and never changed after.**
 - **R's queries** are drawn **uniformly at random without replacement from the pool by a committed seed** (Q = 500 or the pool size if smaller). **R uses the oracle exactly as A0 does**: the same Q, the same delays, the same accept rule on the answers (the same code path as A0's). **A0's queries come from its own generator, built on the same pool, with the same files and cap.**
 
 ## 7. Signal floors (counts only; committed by hash **before** any count is computed)
@@ -57,9 +58,10 @@ The key holder measures four integers on the **frozen** pool and the sealed scen
 | **V_gap** | gap scenarios of the 864 on which the reference's result equals the scenario's expected output | **at least 430 of 864** (half) |
 | **V_pass** | baseline-passing scenarios on which the reference agrees with the expected output, as a share | **at least 95 %** |
 | **C_ref** | of the 73 primary clusters, those with at least one scenario on which the reference agrees with the expected output | **at least 50 of 73** |
-| **P_diff** | pool pairs on which the **baseline engine and the reference differ** (the signal an arm can find at all) | **at least 30 of 653** |
+| **P_diff** | pool pairs on which the **baseline engine and the reference differ** (the signal an arm can find at all) | **at least 30 of 652** |
+| **C_all** | of the 73 primary clusters, those on which **all** in-schema scenarios agree with the reference | reported, **no floor** |
 
-**Decision, mechanical, before any arm runs:** if all four floors are met, **D1 is the design**. If any fails, **D1 is infeasible and D2 is the design** (below); **the floors are not changed after the counts**. **V_pass** guards against a bogus reference: one that disagrees with scenarios the engine already passes cannot be trusted as a reference.
+**All counts are computed once, in one hashed run, counts only; V_pass and P_diff are computed under the same two-word mapping the arms see (any reference or engine failure counts as `differs`).** **C_ref counts clusters with at least one agreeing in-schema scenario.** **Decision, mechanical, before any arm runs:** if all four floors are met, **D1 is the design**. If any fails, **D1 is infeasible and D2 is the design** (below), **run under the same hashed arms and budget, its report never cited as D1 evidence**; **the floors are not changed after the counts**. **V_pass** guards against a bogus reference: one that disagrees with scenarios the engine already passes cannot be trusted as a reference.
 
 ## 8. Tests the key holder runs before each batch (output hashed into the seal)
 
