@@ -1,0 +1,52 @@
+t0a503a9d6b1a {"base": 2, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t0e1d6f8d9432 {"base": 8, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t0eb1025b8570 {"base": 5, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t142961d38fb2 {"base": 4, "n_clean_partial": 1, "step2_checks": 3039, "train": false, "all": false}
+t14b2009886e4 {"base": 8, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t164f31c30f41 {"base": 16, "n_clean_partial": 2, "step2_checks": 95, "train": true, "all": true, "beam_rank": 1, "fix": ["r5 += _u8(m, len(m) - 1) == sum(_sl(m, 0, len(m) - 1)) & 255", "r4 += _u8(m, len(m) - 1) == sum(_sl(m, 0, len(m) - 1)) & 255"]}
+t189ad5a384d2 {"base": 9, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t198c284513d3 {"base": 19, "n_clean_partial": 2, "step2_checks": 55, "train": true, "all": true, "beam_rank": 1, "fix": ["r2 += _u8(m, len(m) - 1) == _xor8(m, 0, len(m) - 1)", "r3 += _u8(m, len(m) - 1) == _xor8(m, 0, len(m) - 1)"]}
+t1a065f6f0cb1 {"base": 18, "n_clean_partial": 3, "step2_checks": 189, "train": true, "all": true, "beam_rank": 1, "fix": ["r3 += _u8(m, len(m) - 3) == _xor8(m, 0, len(m) - 3)", "r4 += _u8(m, len(m) - 3) == _xor8(m, 0, len(m) - 3)"]}
+t1db603b0b542 {"base": 2, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t2e855136c1cc {"base": 11, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t379ecc546cac {"base": 5, "n_clean_partial": 1, "step2_checks": 6173, "train": false, "all": false}
+t3ec6f18d1272 {"base": 18, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t400c6968552d {"base": 9, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t4318b25fe890 {"base": 9, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t437680e75d1f {"base": 16, "n_clean_partial": 2, "step2_checks": 41, "train": true, "all": true, "beam_rank": 1, "fix": ["r6 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255", "r5 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255"]}
+t442c92dd0173 {"base": 14, "n_clean_partial": 4, "step2_checks": 34, "train": true, "all": true, "beam_rank": 1, "fix": ["r5 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255", "r6 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255"]}
+t49dd0f76c29c {"base": 21, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t4d6a595d4797 {"base": 4, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t614b4cf4bb72 {"base": 19, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t6595a078d8d7 {"base": 25, "n_clean_partial": 2, "step2_checks": 83, "train": true, "all": true, "beam_rank": 1, "fix": ["r5 += _u8(m, len(m) - 1) == _xor8(m, 0, len(m) - 1)", "r6 += _u8(m, len(m) - 1) == _xor8(m, 0, len(m) - 1)"]}
+t68f9f1e7cf22 {"base": 22, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t7596c07b413a {"base": 17, "n_clean_partial": 2, "step2_checks": 103, "train": true, "all": true, "beam_rank": 1, "fix": ["r6 += _u8(m, len(m) - 1) == sum(_sl(m, 0, len(m) - 1)) & 255", "r7 += _u8(m, len(m) - 1) == sum(_sl(m, 0, len(m) - 1)) & 255"]}
+t781274442a59 {"base": 2, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t78a5a4635385 {"base": 18, "n_clean_partial": 2, "step2_checks": 79, "train": true, "all": true, "beam_rank": 1, "fix": ["r5 += _u8(m, len(m) - 1) == _xor8(m, 0, len(m) - 1)", "r4 += _u8(m, len(m) - 1) == _xor8(m, 0, len(m) - 1)"]}
+t7a12096e2215 {"base": 17, "n_clean_partial": 2, "step2_checks": 153, "train": true, "all": true, "beam_rank": 1, "fix": ["r6 += _u8(m, len(m) - 3) == _xor8(m, 0, len(m) - 3)", "r5 += _u8(m, len(m) - 3) == _xor8(m, 0, len(m) - 3)"]}
+t7c1c05ccd3a2 {"base": 10, "n_clean_partial": 2, "step2_checks": 87, "train": true, "all": true, "beam_rank": 1, "fix": ["r2 += _u8(m, len(m) - 3) == _xor8(m, 0, len(m) - 3)", "r3 += _u8(m, len(m) - 3) == _xor8(m, 0, len(m) - 3)"]}
+t7e48c458ca21 {"base": 13, "n_clean_partial": 5, "step2_checks": 23, "train": true, "all": true, "beam_rank": 1, "fix": ["r2 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255", "r3 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255"]}
+t8b2a357e53e2 {"base": 7, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t8b6414649190 {"base": 5, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t93beb075e416 {"base": 12, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t9a1666a133ed {"base": 11, "n_clean_partial": 5, "step2_checks": 41, "train": true, "all": true, "beam_rank": 1, "fix": ["r5 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255", "r6 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255"]}
+t9fbc75d274fc {"base": 8, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+ta4def7df6ea4 {"base": 17, "n_clean_partial": 6, "step2_checks": 35, "train": true, "all": true, "beam_rank": 1, "fix": ["r2 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255", "r3 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255"]}
+ta5b03c9d93cf {"base": 12, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tb40a700166c4 {"base": 6, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tbdea7b935f31 {"base": 5, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tc13c6e560a79 {"base": 8, "n_clean_partial": 2, "step2_checks": 8142, "train": false, "all": false}
+tcc51665e2fcd {"base": 5, "n_clean_partial": 2, "step2_checks": 119, "train": true, "all": true, "beam_rank": 1, "fix": ["r3 += _u8(m, len(m) - 2) == sum(_sl(m, 0, len(m) - 2)) & 255", "r4 += _u8(m, len(m) - 2) == sum(_sl(m, 0, len(m) - 2)) & 255"]}
+td04531a2e9fb {"base": 12, "n_clean_partial": 2, "step2_checks": 35, "train": true, "all": true, "beam_rank": 1, "fix": ["r4 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255", "r5 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255"]}
+td5c45809a476 {"base": 8, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+td6147d0b13a4 {"base": 12, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+td73e9e529efc {"base": 17, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tdd7bf8e13bd3 {"base": 20, "n_clean_partial": 2, "step2_checks": 83, "train": true, "all": true, "beam_rank": 1, "fix": ["r5 += _u8(m, len(m) - 1) == sum(_sl(m, 0, len(m) - 1)) & 255", "r6 += _u8(m, len(m) - 1) == sum(_sl(m, 0, len(m) - 1)) & 255"]}
+tdffd960be65f {"base": 15, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+te253fe94fe1b {"base": 36, "n_clean_partial": 993, "step2_checks": 9297, "train": false, "all": false}
+tea128a015dad {"base": 7, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tec006e059345 {"base": 19, "n_clean_partial": 2, "step2_checks": 111, "train": true, "all": true, "beam_rank": 1, "fix": ["r6 += _u8(m, len(m) - 2) == sum(_sl(m, 0, len(m) - 2)) & 255", "r5 += _u8(m, len(m) - 2) == sum(_sl(m, 0, len(m) - 2)) & 255"]}
+tec214ae81226 {"base": 15, "n_clean_partial": 2, "step2_checks": 59, "train": true, "all": true, "beam_rank": 1, "fix": ["r3 += _u8(m, len(m) - 1) == sum(_sl(m, 0, len(m) - 1)) & 255", "r2 += _u8(m, len(m) - 1) == sum(_sl(m, 0, len(m) - 1)) & 255"]}
+tece2bc2f6c1f {"base": 7, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tef9af5901a65 {"base": 13, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+{"tasks": 51, "train": 18, "all": 18, "with_clean_partial": 22, "holdout_pass_rate": 1.0, "step2_checks": 28076}

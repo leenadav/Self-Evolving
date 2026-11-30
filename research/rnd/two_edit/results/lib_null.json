@@ -1,0 +1,183 @@
+{
+ "summary": {
+  "evaluated_total": 69821,
+  "freq_beats_uniform": 14,
+  "freq_first_holdout": 13,
+  "median_auc_key": 0.9854435326299336,
+  "median_gain_tierandom_vs_uniform_bits": 5.0776374113942655,
+  "median_gain_vs_uniform_bits": 5.0,
+  "pooled_holdout_frac_all_passing": 0.9285714285714286,
+  "tasks": 14,
+  "tierandom_beats_uniform": 13
+ },
+ "tasks": {
+  "t0e0e15235f2c": {
+   "auc_key": 0.9861579200770342,
+   "e_freq_tierandom": 58.5,
+   "e_uniform": 2078.0,
+   "freq_first_all": true,
+   "freq_rank": 52,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 4155
+  },
+  "t1db603b0b542": {
+   "auc_key": 0.4721435316336166,
+   "e_freq_tierandom": 4473.0,
+   "e_uniform": 4237.0,
+   "freq_first_all": false,
+   "freq_rank": 2592,
+   "h": 1,
+   "h_all": 0,
+   "holdout_frac_all_passing": 0.0,
+   "holdout_frac_top_group": 0.0,
+   "n_cand": 8473
+  },
+  "t3229da7fa680": {
+   "auc_key": 0.9599224305106658,
+   "e_freq_tierandom": 125.0,
+   "e_uniform": 1548.0,
+   "freq_first_all": true,
+   "freq_rank": 156,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 3095
+  },
+  "t3b9773969e1f": {
+   "auc_key": 0.9932365961633055,
+   "e_freq_tierandom": 28.5,
+   "e_uniform": 2034.0,
+   "freq_first_all": true,
+   "freq_rank": 24,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 4067
+  },
+  "t443d107a9ed6": {
+   "auc_key": 0.9837376699546787,
+   "e_freq_tierandom": 123.0,
+   "e_uniform": 3752.0,
+   "freq_first_all": true,
+   "freq_rank": 112,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 7503
+  },
+  "t7a6b8fba17fb": {
+   "auc_key": 0.9854435326299336,
+   "e_freq_tierandom": 75.5,
+   "e_uniform": 2560.0,
+   "freq_first_all": true,
+   "freq_rank": 80,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 5119
+  },
+  "t84bd177f23f4": {
+   "auc_key": 0.981113707165109,
+   "e_freq_tierandom": 98.0,
+   "e_uniform": 2569.0,
+   "freq_first_all": true,
+   "freq_rank": 120,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 5137
+  },
+  "t8f4eaa8a9e24": {
+   "auc_key": 0.985958485958486,
+   "e_freq_tierandom": 58.5,
+   "e_uniform": 2048.5,
+   "freq_first_all": true,
+   "freq_rank": 52,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 4096
+  },
+  "ta0747471ab2b": {
+   "auc_key": 0.9817049808429119,
+   "e_freq_tierandom": 96.5,
+   "e_uniform": 2611.0,
+   "freq_first_all": true,
+   "freq_rank": 120,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 5221
+  },
+  "tc06f94e7ab6a": {
+   "auc_key": 0.9896465825938036,
+   "e_freq_tierandom": 67.5,
+   "e_uniform": 3212.5,
+   "freq_first_all": true,
+   "freq_rank": 67,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 6424
+  },
+  "td28de1f231d8": {
+   "auc_key": 0.9855096059915337,
+   "e_freq_tierandom": 45.5,
+   "e_uniform": 1536.5,
+   "freq_first_all": true,
+   "freq_rank": 51,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 3072
+  },
+  "td55a013b04cd": {
+   "auc_key": 0.9817152103559871,
+   "e_freq_tierandom": 57.5,
+   "e_uniform": 1546.0,
+   "freq_first_all": true,
+   "freq_rank": 72,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 3091
+  },
+  "tea8c4875c4da": {
+   "auc_key": 0.9857506766438465,
+   "e_freq_tierandom": 90.5,
+   "e_uniform": 3141.5,
+   "freq_first_all": true,
+   "freq_rank": 96,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 6282
+  },
+  "tfcfdaf7f00c7": {
+   "auc_key": 0.9585067319461444,
+   "e_freq_tierandom": 170.5,
+   "e_uniform": 2043.5,
+   "freq_first_all": true,
+   "freq_rank": 180,
+   "h": 1,
+   "h_all": 1,
+   "holdout_frac_all_passing": 1.0,
+   "holdout_frac_top_group": 1.0,
+   "n_cand": 4086
+  }
+ }
+}
