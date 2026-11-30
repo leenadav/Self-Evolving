@@ -21,7 +21,14 @@ against (PREREG_E_CUM §5). The self-test checks the bound on random stores and 
 
 Here n is a count from the store and N a total. The vocabulary sizes V are taken from the task's own candidate list,
 so each one is the number of distinct values that factor takes in this task's space. An empty store gives every
-candidate the same score, so the order is COLD exactly. That makes FRESH the same arm with an empty store."""
+candidate the same score, so the order is COLD exactly. That makes FRESH the same arm with an empty store.
+
+**FRESH, as the harness defines it (harness.py, solver.py).** The harness hands FRESH empty store bytes, and
+arm_order(cands, b"") returns the COLD order directly: list(range(len(cands))), with no scoring and no interleave
+effect. Its cost is the COLD position of the first dev accept. An empty store means one with no entries: None, b"",
+or empty counts. It takes the explicit branch in scores() and gets that same order, so SELF at cycle 1 (whose store
+holds no entries) is bit-identical to FRESH. That is the harm stop's condition (i), PREREG_E_CUM §5. The self-test
+checks it on 400 random spaces whose keys have different vocabulary sizes."""
 import json
 import random
 import sys
@@ -129,7 +136,7 @@ def self_test():
             assert pos[p - 1] <= 2 * p, (p, pos[p - 1])  # the guard: COLD position p -> arm position <= 2p
             worst = max(worst, pos[p - 1] / p)
     assert worst <= 2.0
-    for _ in range(200):  # empty store: exactly COLD, on spaces whose keys have different vocabulary sizes
+    for _ in range(400):  # empty store: exactly COLD, on spaces whose keys have different vocabulary sizes
         cands = _random_space(rng)
         for st in (None, b"", json.dumps({"counts": {"template": {}, "vrule_given_shape": {}, "off": {}}}).encode(),
                    json.dumps({"counts": {}, "entries": [], "n_entries": 0}).encode()):
