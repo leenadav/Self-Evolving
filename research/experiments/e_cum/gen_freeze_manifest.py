@@ -31,8 +31,14 @@ def run_at(ref, path, *args):
 E1 = "research/experiments/e_cum/"; EC = "research/rnd/ecum/"; TS = "research/rnd/t_space/"; FA = "research/falsification/"
 M11 = "research/theory/math/scripts/m11/"
 # (artifact, path, owner, stated sha256 or None, status override or None, note)
+def lib_stated(ref):
+    """File -> sha256 stated in section 1 of PREREG_LIBRARY_SEALED at the ref (lines like - `two_edit.py` `HASH`)."""
+    import re
+    t = git("show", "%s:research/rnd/two_edit/PREREG_LIBRARY_SEALED.md" % ref).stdout.decode()
+    return dict(re.findall(r"`([A-Za-z_./]+\.py)` `([0-9a-f]{64})`", t))
+
 ROWS = [
- ("PREREG_E_CUM (this registration)", E1 + "PREREG_E_CUM.md", "PI / theorist", None, "pending", "pending Lee (rev 5, #274); the sha on main is the merged revision, not rev 5"),
+ ("PREREG_E_CUM rev 5 (this registration)", E1 + "PREREG_E_CUM.md", "PI / theorist", "PR:274", None, "rev 5 merged with #274 after Lee's approval of H-CUM-2; the stated hash is the file at the #274 PR head"),
  ("Interleave (guard)", EC + "interleave.py", "Integration engineer", "6a0f711cd97516b6edfa32e59816c5f30cf86af1859dd1903f9c6bc77bf381df", None, "stated in MF3_STATEMENT.md"),
  ("Harness", EC + "harness.py", "Integration engineer", None, None, "no stated hash"),
  ("Solver (A0 pipeline on T)", EC + "solver.py", "Integration engineer", None, None, "no stated hash"),
@@ -69,7 +75,11 @@ ROWS = [
  ("T out-of-space coverage commitments", FA + "T_OOS_COMMITMENTS.md", "Key holder", "bcb5c8da31224331992e252682d01dc29e915d20753e5ecc9d2f684084e9912d", None, "stated in section 10"),
  ("T pools 3 and 4 commitments", FA + "T_SUPPLY_2_COMMITMENTS.md", "Key holder", "a9d6d9c875f496f871154a20a9397dacf69c52db9492324c207d8e4e60578f3a", None, "stated in section 10"),
  ("PREREG_LIBRARY_SEALED (rev 2.1, #285)", "research/rnd/two_edit/PREREG_LIBRARY_SEALED.md", "Math lane", None, None, "T supply section (#285)"),
- ("Library script `lib_lib.py` (#285)", "research/rnd/two_edit/lib_lib.py", "Math lane", None, None, "T supply section"),
+ ("Library code `two_edit.py` (sealed prereg section 1)", "research/rnd/two_edit/two_edit.py", "Math lane", "LIB:two_edit.py", None, "T supply section"),
+ ("Library code `cross_donor.py` (sealed prereg section 1)", "research/rnd/two_edit/cross_donor.py", "Math lane", "LIB:cross_donor.py", None, "T supply section"),
+ ("Library code `library.py` (sealed prereg section 1)", "research/rnd/two_edit/library.py", "Math lane", "LIB:library.py", None, "T supply section"),
+ ("Library code `lib_compose.py` (sealed prereg section 1)", "research/rnd/two_edit/lib_compose.py", "Math lane", "LIB:lib_compose.py", None, "T supply section"),
+ ("Library script `lib_lib.py` (#285)", "research/rnd/two_edit/lib_lib.py", "Math lane", "LIB:lib_lib.py", None, "T supply section"),
  ("T pool commitments (pools 1 and 2)", FA + "T_COMMITMENTS.md", "Key holder", None, None, "named for completeness; section 10 does not state a hash"),
 ]
 # artifacts section 10 lists that do not exist as files yet (produced at or after the pilot, never before)
@@ -88,9 +98,11 @@ def build(ref):
            "| Artifact | Path | sha256 on the ref | Owner | Status | Note |", "|---|---|---|---|---|---|"]
     counts = {}
     ROWS2 = [r for r in ROWS]
-    ROWS2.insert(1, ("PREREG_E_CUM rev 5 (the file the pilot freezes), from PR #274 head", E1 + "PREREG_E_CUM.md", "PI / theorist", None, "pending", "pending Lee; sha computed at `%s`; replaces the row above once #274 merges" % PR_REFS[274]))
+    LS = lib_stated(ref)
     for name, path, owner, stated, override, note in ROWS2:
-        h = sha_at(PR_REFS[274], path) if "rev 5" in name else (sha_at("HEAD", path) if "mf9_label" in name else sha_at(ref, path))
+        if stated and stated.startswith("LIB:"): stated = LS.get(stated[4:])
+        if stated == "PR:274": stated = pr274
+        h = sha_at("HEAD", path) if "mf9_label" in name else sha_at(ref, path)
         if h is None: st = "missing"
         elif stated and h != stated: st = "mismatch"
         elif override: st = override
@@ -100,6 +112,8 @@ def build(ref):
         if stated and h and h != stated: note = (note + "; " if note else "") + "stated " + stated
         counts[st] = counts.get(st, 0) + 1
         out.append("| %s | `%s` | %s | %s | **%s** | %s |" % (name, path, "`%s`" % h if h else "-", owner, st, note))
+    out.append("| T pools 5 and 6 commitments | (not yet committed) | - | Key holder | **not yet to be frozen** | the key holder has not committed pools 5 and 6; add the row's path and hash when it does |")
+    counts["not yet to be frozen"] = counts.get("not yet to be frozen", 0) + 1
     out += ["", "## Derived hashes (computed by running the file at the ref under `python3 -I -B`)", "", "| Quantity | Value | Compared with |", "|---|---|---|"]
     for name, path in (("kentries/1", EC + "k_builder.py"), ("kjoint/1", EC + "kjoint_builder.py"), ("plib/1", EC + "plib.py")):
         for flag in ("--schema", "--claims"):
