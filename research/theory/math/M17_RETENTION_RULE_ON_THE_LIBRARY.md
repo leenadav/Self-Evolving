@@ -1,6 +1,6 @@
 # M17. The external retention rule H(p·s − c − h) > D applied to our primitive library
 
-Math lane, 30 Nov 2026. **Exploratory.** The rule comes from an external report Lee shared. It is a claim to test,
+Math lane, 30 Nov 2026. **Exploratory. Every rank, cost, share and threshold below is a DEMO-pool number** (pools 9/10 give only p). The rule comes from an external report Lee shared. It is a claim to test,
 not an established fact. Numbers are from the public demo pool (`two_edit/results/library.json`,
 `RESULTS_CARRYOVER.md`, `RESULTS_PIPELINE_MATRIX.md`) and from the key holder's released totals for pools 9/10. No
 sealed file was read. Unit: candidate checks.
@@ -27,7 +27,7 @@ Two points matter for reading these terms.
 ## 2. Does the library pass?
 0.081·(V − 88) > 1,808 + W/160, which gives **V > 22,330 + W/13 checks**. The library pays only if one closed gap is
 worth at least about 22,300 candidate checks, plus 1/13 of the cost of a wrong fix. Equivalently, the library spends
-22,549 checks per solved task, and **98.7% of its checks go to tasks it does not cover**. Whether 22,300 is acceptable
+22,549 checks per solved task, and **98.7% of its checks go to tasks it does not cover** (demo). Whether 22,300 is acceptable
 is a value judgement about a closed gap, not a number the data gives.
 
 **Where the cost is, and the obvious lever.** The cost is almost all upkeep c: exhaustive search on incompatible
@@ -63,8 +63,9 @@ p/c order, more than any change in p. Concretely:
 ## 4. Proposals (nothing changed)
 1. Report the library, and E-CUM stores, as checks per solved task at a common budget, beside bits on co-covered
    tasks. The two can disagree by an order of magnitude.
-2. Preregister a rank cap for the library (value fixed before the draw) on the next fresh pair. Primary outcome:
-   covers and holdout at the cap against uncapped; secondary: checks per solved task.
+2. A rank cap is not to be preregistered alone (PI, 30 Nov): it goes into the Theorist's Amendment I as a pre-declared
+   gate × cap factor if the arm count stays affordable, or into a separate amendment on the pair after. The cap value is fixed before the draw. Readouts: covers and holdout at the cap
+   against uncapped, and checks per solved task at common-budget fractions as a primary readout beside bits.
 3. Treat D as near zero only for by-product knowledge. Any acquisition step that spends checks (active probes,
    placebo-matched extraction) brings H back in. The E-CUM H = 96 then sets the break-even D = 96·(p·s − c − h).
 
