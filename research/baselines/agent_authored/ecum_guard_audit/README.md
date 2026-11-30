@@ -41,7 +41,7 @@ hash before use and called as a black box through `arm_order`, `interleave` and 
 - **FINDING (fixed by the IE in PR #272): the first interleave.py (sha 7ebb6882…) did not give COLD for an empty store**:
   `arm_order(cands, None)` differed from COLD on 285 of 300 task-order cases (per-task vocabulary sizes made the empty-store
   score differ by template), so FRESH was not SELF with an empty store (+0.025 bits mean, +0.43 worst). The audit exited 1 on it. At the
-  fixed hash (70447cb0…d27ba; 3eeb0668… gave the same numbers) `arm_order(cands, None)` equals COLD on 300 of 300, EMPTY gain is
+  fixed hash (6a0f711c…bf381df, PR #273; 70447cb0 and 3eeb0668 gave the same numbers) `arm_order(cands, None)` equals COLD on 300 of 300, EMPTY gain is
   exactly 0, and `--prod` exits 0. The audit pins the final hash (override with `ECUM_PROD_SHA`, `ECUM_DIR` for a PR checkout).
 - Stores trained on 20 E1 fixes, tested on 80 E2 to E5 tasks (fixed interleave): TRUE +0.54 bits (worst task +1.00 bit, the
   bound), SHUFFLED (`k_builder.shuffle`) +0.24 bits (worst +0.87), EMPTY 0.00.

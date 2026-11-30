@@ -293,8 +293,8 @@ def null_tests(K, tasks, seed=0, train_cond="E1"):
 
 # ======================= production wiring: research/rnd/ecum (black box, frozen hash) =======================
 ECUM = os.path.join(HERE, "..", "..", "..", "rnd", "ecum")
-# interleave.py, frozen by the IE. 7ebb6882... (first version: an empty store was not the COLD order) is superseded by 3eeb0668... and then 70447cb0... (PR #272, docstring and self-test only).
-PROD_SHA = os.environ.get("ECUM_PROD_SHA", "70447cb0e91a6588e0dbb6321536f779f140317bf7dbd96120e4d58e985d27ba")
+# interleave.py, frozen by the IE. 7ebb6882... (first version: an empty store was not the COLD order) is superseded by 3eeb0668... then 70447cb0... (PR #272, docstring and self-test only), then 6a0f711c... (PR #273: an early return for empty bytes and a docstring; orders unchanged).
+PROD_SHA = os.environ.get("ECUM_PROD_SHA", "6a0f711cd97516b6edfa32e59816c5f30cf86af1859dd1903f9c6bc77bf381df")
 ECUM = os.environ.get("ECUM_DIR", ECUM)
 TEST_KEY = b"audit-test-key-not-a-secret-0000"
 
