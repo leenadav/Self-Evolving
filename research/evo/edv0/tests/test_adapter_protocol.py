@@ -1,0 +1,188 @@
+"""Unit tests of the protocol adapter's pure parts (no Go, no detector checkout): the input format, frame synthesis and checksums,
+pcap reading, the diff guard, family normalisation, projection and classification, path refusal, text edits and tree ids.
+The end-to-end check on a real build is adapter/protocol/e2e_dev_knockout.py (run by hand; it needs the pinned Go)."""
+import json
+import os
+import struct
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from adapter.protocol import adapter as A  # noqa: E402
+from adapter.protocol import build as B  # noqa: E402
+from adapter.protocol import clone as CL  # noqa: E402
+from adapter.protocol import corpus as CO  # noqa: E402
+from adapter.protocol import families as F  # noqa: E402
+from adapter.protocol import frames as FR  # noqa: E402
+from adapter.protocol import observe as OB  # noqa: E402
+
+
+def csum_ok(b):
+    if len(b) % 2:
+        b += b"\0"
+    s = sum(struct.unpack("!%dH" % (len(b) // 2), b))
+    while s >> 16:
+        s = (s & 0xFFFF) + (s >> 16)
+    return s == 0xFFFF
+
+
+class Frames(unittest.TestCase):
+    def test_roundtrip_and_split(self):
+        big = bytes(range(256)) * 300  # 76800 bytes: split over two records
+        data = FR.encode("tcp", [("C", b"hello"), ("S", big)], 6379)
+        t, port, recs = FR.decode(data)
+        self.assertEqual((t, port), ("tcp", 6379))
+        self.assertEqual(recs[0], ("C", b"hello"))
+        self.assertEqual(b"".join(p for d, p in recs[1:]), big)
+        self.assertIsNone(FR.decode(b"X\0\0"))
+        self.assertIsNone(FR.decode(data[:-1]))
+
+    def test_session_case_checksums(self):
+        case = FR.to_session_case("x", FR.encode("tcp", [("C", b"GET / HTTP/1.1\r\n\r\n"), ("S", b"HTTP/1.1 200 OK\r\n\r\n")]))
+        frames = [bytes.fromhex(p["frame"]) for p in case["packets"]]
+        self.assertEqual(len(frames), 3 + 2 + 1)  # handshake, two data segments, FIN
+        for fr in frames:
+            ip = fr[14:]
+            self.assertTrue(csum_ok(ip[:20]))
+            tcp = ip[20:]
+            pseudo = ip[12:20] + b"\0\x06" + struct.pack("!H", len(tcp))
+            self.assertTrue(csum_ok(pseudo + tcp))
+        udp = FR.to_session_case("u", FR.encode("udp", [("C", b"\x01\x02"), ("S", b"\x03")]))
+        self.assertEqual(len(udp["packets"]), 2)
+        self.assertIsNone(FR.to_session_case("bad", b"Z"))
+
+    def test_pcap_to_input(self):
+        case = FR.to_session_case("x", FR.encode("tcp", [("C", b"abc"), ("S", b"defg"), ("C", b"h")], 7000))
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "s.pcap")
+            with open(p, "wb") as f:
+                f.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1))
+                for i, pk in enumerate(case["packets"]):
+                    fr = bytes.fromhex(pk["frame"])
+                    f.write(struct.pack("<IIII", 1, i, len(fr), len(fr)) + fr)
+                    if i == 3:  # a retransmission of the first data segment is dropped
+                        f.write(struct.pack("<IIII", 1, i, len(fr), len(fr)) + fr)
+            t, port, recs = FR.decode(FR.pcap_to_input(p))
+            self.assertEqual((t, port), ("tcp", 7000))
+            self.assertEqual(recs, [("C", b"abc"), ("S", b"defg"), ("C", b"h")])
+
+
+class Guard(unittest.TestCase):
+    def test_frozen_paths_refused(self):
+        for p in ("go/go.mod", "go/vendor/x/y.go", "go/internal/engine/x_test.go", "migration/fixtures/cases.json", ".github/workflows/ci.yml",
+                  "go/internal/x/testdata/a.bin", "../escape.go", "Makefile"):
+            with self.assertRaises(B.DiffRefused, msg=p):
+                B.check_diff("--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-a\n+b\n" % (p, p))
+        self.assertEqual(B.check_diff("--- a/go/internal/engine/x.go\n+++ b/go/internal/engine/x.go\n@@ -1 +1 @@\n-a\n+b\n"), ["go/internal/engine/x.go"])
+        self.assertEqual(B.check_diff(""), [])
+
+    def test_sealed_paths_refused(self):
+        for p in ("/mnt/project-files/task_source_sealed_7c3e/x", "/x/traffic_lab/sealed/y.pcap", "/x/heldout/z", "/x/baseline_prompts/a"):
+            with self.assertRaises(CO.Refused):
+                CO.check_path(p)
+
+
+class Projection(unittest.TestCase):
+    def test_norm_and_labels(self):
+        self.assertEqual(F.norm("mqtt/5.0"), "mqtt")
+        self.assertEqual(F.norm("http/1.1"), "http")
+        self.assertEqual(F.norm("http/2"), "http2")
+        self.assertEqual(F.expected_projection("Redis_(RESP)"), "identified resp")
+        self.assertEqual(F.expected_projection("label:lifx-lan"), "identified lifx-lan")
+        self.assertEqual(F.expected_projection("label:!malformed"), "!malformed")
+        self.assertIsNone(F.expected_projection("label:!identified"))
+        self.assertEqual(F.expected("iSCSI"), (True, None))
+        self.assertEqual(F.expected("nope"), (False, None))
+
+    def test_project_and_classify(self):
+        rec = lambda st, c, s: {"records": [{"engine_status": st, "client_protocol": c, "server_protocol": s}]}  # noqa: E731
+        self.assertEqual(OB.project(rec("identified", "amqp/0-9-1", "amqp/0-9-1")), "identified amqp")
+        self.assertEqual(OB.project(rec("identified", "resp", "dns")), "identified resp+dns")
+        self.assertEqual(OB.project(rec("unknown", None, None)), "!unknown")
+        self.assertEqual(OB.project(rec("malformed", None, None)), "!malformed")
+        self.assertEqual(OB.project(rec("identified", None, None)), "!identified")
+        self.assertEqual(OB.project({"unsupported": "not ported in the Go backend: datagram candidate tplink-smarthome"}),
+                         "!unsupported datagram candidate tplink-smarthome")
+        self.assertEqual(OB.project({"error": "replay exit 2"}), "!error")
+        self.assertEqual(OB.project({"records": []}), "!no_record")
+        self.assertEqual(OB.classify("identified resp", "resp", True), "correct")
+        self.assertEqual(OB.classify("identified resp", "dns", True), "collision")
+        self.assertEqual(OB.classify("identified resp", None, True), "collision")
+        self.assertEqual(OB.classify("identified resp", None, False), "identified")
+        self.assertEqual(OB.classify("identified resp+dns", "resp", True), "conflicting")
+        self.assertEqual(OB.classify("!malformed", None, True), "rejected")
+        self.assertEqual(OB.classify("!unknown", None, True), "unknown")
+        self.assertEqual(OB.classify("!incomplete", None, True), "abstained")
+        self.assertEqual(OB.classify("!identified", None, True), "abstained")
+
+
+class Staging(unittest.TestCase):
+    def test_stage_jsonl_and_ids(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "dev.jsonl")
+            with open(src, "w") as f:
+                f.write(json.dumps({"input_id": "a", "transport": "udp", "hex": "0102", "label": "lifx-lan"}) + "\n")
+                f.write(json.dumps({"input_id": "b", "transport": "udp", "hex": "0102", "label": "lifx-lan"}) + "\n")  # duplicate flow
+                f.write(json.dumps({"input_id": "c", "transport": "tcp", "hex": "ff", "label": "!malformed"}) + "\n")
+                f.write(json.dumps({"input_id": "e", "transport": "tcp", "hex": "ee", "label": "tplink-smarthome"}) + "\n")
+                f.write(json.dumps({"input_id": "e2", "transport": "tcp", "hex": "ee", "label": "!unknown"}) + "\n")  # sources disagree
+            rows = CO.stage(CO.items_for(src), os.path.join(d, "st"))
+            self.assertEqual(len(rows), 3)
+            for r in rows:
+                self.assertRegex(r["input_id"], "^[0-9a-f]{32}$")
+            with open(os.path.join(d, "st", "refs", "labels.jsonl")) as f:
+                labels = [json.loads(x) for x in f]
+            self.assertEqual(sorted(x["label"] for x in labels), ["!malformed", "identified lifx-lan"])
+            disagree = [r for r in rows if len(r["families"]) == 2][0]
+            self.assertFalse(disagree["labelled"])
+
+
+class TreeAndEdits(unittest.TestCase):
+    def test_tree_id_and_text_edit(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = os.path.join(d, "t")
+            os.makedirs(os.path.join(root, "go", "internal"))
+            p = os.path.join(root, "go", "internal", "a.go")
+            with open(p, "w") as f:
+                f.write("package a\n\nconst N = 36\n")
+            tid = CL.tree_id(root)
+            ad = A.ProtocolAdapter.__new__(A.ProtocolAdapter)
+            ad.clone_dir = root
+            diff = ad.apply_text_edit("go/internal/a.go", "N = 36", "N = 37")
+            self.assertIn("-const N = 36", diff)
+            with self.assertRaises(ValueError):
+                ad.apply_text_edit("go/internal/a.go", "missing", "x")
+            with self.assertRaises(ValueError):
+                ad.file_text("../outside")
+            open(os.path.join(root, CL.ADMITTED), "w").close()
+            self.assertEqual(CL.tree_id(root), tid)  # the admitted log is not part of the tree id
+            B.apply_diff(root, diff)
+            self.assertNotEqual(CL.tree_id(root), tid)
+
+    def test_rerun_abstention_is_invalid(self):
+        ad = A.ProtocolAdapter.__new__(A.ProtocolAdapter)
+        w = {"input_hex": FR.encode("tcp", [("C", b"x")]).hex(), "expected": "identified tacacs-plus"}
+        orig = OB.project_bytes
+        try:
+            for got, want in (("!malformed", "INVALID"), ("identified tacacs-plus", "VALID"), ("identified dns", "INVALID"), ("!error", "UNKNOWN")):
+                OB.project_bytes = lambda art, items, timeout=60, raw=None, g=got: {"w": g}
+                self.assertEqual(ad.rerun(w, "/nonexistent"), want, got)
+        finally:
+            OB.project_bytes = orig
+
+    def test_outcome(self):
+        self.assertEqual(A._outcome("identified lifx-lan"), {"outcome": "identified", "family": "lifx-lan"})
+        self.assertEqual(A._outcome("!malformed"), {"outcome": "malformed"})
+        self.assertEqual(A._outcome("!unsupported datagram candidate x"), {"outcome": "unsupported", "detail": "datagram candidate x"})
+        self.assertEqual(A._outcome("identified resp+dns"), {"outcome": "identified", "family": "resp", "server_family": "dns"})
+
+    def test_reroot(self):
+        d = "--- a/protocols/x.go\n+++ b/protocols/x.go\n@@ -1 +1 @@\n-a\n+b\n"
+        self.assertEqual(B.check_diff(A._reroot(d)), ["go/internal/protocols/x.go"])
+        self.assertIn("-a\n+b", A._reroot(d))
+
+
+if __name__ == "__main__":
+    unittest.main()
