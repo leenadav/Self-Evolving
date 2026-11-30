@@ -418,6 +418,49 @@ class ShimTests(unittest.TestCase):
         R.run_arm("FRESH-M2", S.EvoShim(proto2, FakeGate(), clock=lambda s: None), 20, SALT, triage)
         self.assertIsNone(proto2.last_obs)
 
+    def test_arms_triage_on_systems_guarded_evidence_and_get_systems_label(self):
+        d = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(d, "run"))
+            open(os.path.join(d, "run", "__init__.py"), "w").close()
+            with open(os.path.join(d, "run", "edv0.py"), "w") as f:   # the shape of #372 aef7542's Run.evidence guard
+                f.write("class Run(object):\n"
+                        "    def __init__(self, adapter, gate, log_path, cand_cap, seed=0):\n        pass\n"
+                        "    def evidence(self, gap):\n"
+                        "        e = self.ad.evidence(gap['m1'])\n"
+                        "        self.cur['family_hint'] = e.get('family_hint')\n"
+                        "        out = {k: v for k, v in e.items() if k not in ('family_hint', 'encryption_indicator')}\n"
+                        "        if not e.get('encryption_indicator') and out.get('high_entropy_share', 0.0) >= 0.9:\n"
+                        "            self.store.append('verification', 'acquired', {'stage': 'triage_guard', 'gap': gap['id'],\n"
+                        "                              'high_entropy_share': out.pop('high_entropy_share')})\n"
+                        "        return out\n")
+            sysd = S.load_system(d, seed=0, expect_cand_cap=8)
+
+            class Entropic(FakeProto):
+                def evidence(self, gap):
+                    e = {"n_samples": 20, "high_entropy_share": 0.97, "family_hint": "x"}
+                    if gap["gap_id"] == "m9":
+                        e["encryption_indicator"] = "outer_record"
+                    return e
+            proto = Entropic()
+            sh = S.EvoShim(proto, FakeGate(), clock=lambda s: None, system=sysd)
+            items = sh.items()
+            for it in items:
+                sys_ev = sysd["evidence"](it["_gap"], proto)          # what SYSTEM's Run feeds its triage
+                self.assertEqual(it["evidence"], sys_ev)
+                self.assertEqual(triage(it["evidence"]), triage(sys_ev))
+            by = {it["_gap"]["gap_id"]: triage(it["evidence"])[0] for it in items}
+            self.assertEqual(by["m9"], "encrypted")                   # an explicit indicator keeps the entropy share
+            self.assertEqual(by["m0"], "abstain")                     # entropy alone never labels a gap encrypted
+            self.assertTrue(any(r[2]["stage"] == "triage_guard" for r in sysd["guard_log"].records))
+            raw = S.EvoShim(proto, FakeGate(), clock=lambda s: None).items()
+            self.assertEqual({triage(it["evidence"])[0] for it in raw}, {"encrypted"})   # unguarded: the old divergence
+        finally:
+            for m in [m for m in sys.modules if m == "run" or m.startswith("run.")]:
+                del sys.modules[m]
+            sys.path[:] = [p for p in sys.path if p != d]
+            shutil.rmtree(d)
+
     def test_load_system_with_the_cap_as_a_required_run_parameter(self):
         d = tempfile.mkdtemp()
         try:

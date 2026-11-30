@@ -124,10 +124,27 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
         def dev_check(artifact, gap, proto):
             return RUN.Run.dev_check(bound(proto), artifact, gap)
 
+    class _GuardLog(object):
+        """Stands in for Run.store in the bound evidence call: records what SYSTEM would log (e.g. triage_guard)."""
+        def __init__(self):
+            self.records = []
+
+        def append(self, *a):
+            self.records.append(list(a))
+
+    guard_log = _GuardLog()
+    evidence = None
+    if hasattr(RUN.Run, "evidence"):
+        def evidence(gap, proto):
+            """SYSTEM's own triage features (Run.evidence, with its entropy guard from #372 aef7542), unmodified."""
+            r = bound(proto)
+            r.cur, r.store = {}, guard_log
+            return RUN.Run.evidence(r, {"id": gap_key(gap), "m1": gap})
+
     def keep(cand):
         """SYSTEM's withheld-labels filter (Run.acquire): label-sourced M2 candidates are dropped in that mode."""
         return not (labels == "withheld" and (cand.get("meta") or {}).get("value_source") == "labels")
-    return {"extra": extra, "plan": plan, "dev_check": dev_check, "keep": keep, "seed": seed, "labels": labels,
+    return {"extra": extra, "plan": plan, "dev_check": dev_check, "keep": keep, "evidence": evidence, "guard_log": guard_log, "seed": seed, "labels": labels,
             "cand_cap": cand_cap, "cap_unit": cap_unit, "closure": closure}
 
 
@@ -154,13 +171,14 @@ class EvoShim(object):
         self.cluster_of = cluster_of or ev_kind
         self.plan = plan                        # SYSTEM's Run.plan via load_system (CF ruling: same plan for all arms)
         self.system_seed = self.system_cand_cap = None
-        self.dev_check = self.keep = None
+        self.dev_check = self.keep = self.evidence = None
         self.expect_m1_vocabulary, self.m1_vocabulary = expect_m1_vocabulary, None   # SYSTEM's M1 mode ("exact")
         if system is not None:                  # the dict load_system returns: binds operators, plan, seed and cand_cap
             if extra_candidates is not None or plan is not None:
                 raise ValueError("give either system= or extra_candidates/plan, not both")
             self.extra, self.plan = system["extra"], system["plan"]
             self.dev_check, self.keep = system.get("dev_check"), system.get("keep")
+            self.evidence = system.get("evidence")      # SYSTEM's Run.evidence: the arms triage on SYSTEM's features
             self.system_seed, self.system_cand_cap = system["seed"], system["cand_cap"]
         self._know, self._art, self._dev = {}, {}, {}
         self._cpu_acq, self._cpu_t0 = {}, {}
@@ -178,7 +196,11 @@ class EvoShim(object):
         gaps = list(rep["gaps"])
         by = {gap_key(g): g for g in gaps}
         ids = list(self.order) if self.order is not None else [gap_key(g) for g in gaps]   # M1 report order, as SYSTEM
-        return [{"id": i, "evidence": {k: v for k, v in self.p.evidence(by[i]).items() if k != "family_hint"},
+        def feats(g):
+            if self.evidence is not None:
+                return self.evidence(g, self.p)
+            return {k: v for k, v in self.p.evidence(g).items() if k not in ("family_hint", "encryption_indicator")}
+        return [{"id": i, "evidence": feats(by[i]),
                  "cluster": self.cluster_of(by[i]), "_gap": by[i]} for i in ids if i in by]
 
     def _refresh(self, item):

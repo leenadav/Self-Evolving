@@ -20,6 +20,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import arm_runner as R   # noqa: E402
 import evo_shim as S   # noqa: E402
 
 
@@ -68,9 +69,13 @@ def main(argv=None):
     ad = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm)
     run = RUN.Run(ad, NullGate(), os.path.join(a.work, "system_log.jsonl"), cand_cap=a.cand_cap, seed=a.seed, labels=a.labels)
     sh = S.EvoShim(ad, NullGate(), system=sysd, expect_m1_vocabulary=ad.m1_vocab)
+    triage, triage_sha, _ = R.load_core_triage(os.path.dirname(edv0))
     rows = []
     for it in sh.items():
         gid, m1 = it["id"], it["_gap"]
+        run.cur = {"gap": gid}
+        sys_ev = run.evidence({"id": gid, "m1": m1})
+        tri = {"arm": triage(it["evidence"])[0], "system": triage(sys_ev)[0], "evidence_equal": it["evidence"] == sys_ev}
         arm = [c["_diff"] for c in sh.candidates(it)]
         sys_raw = system_cands(run, ad, m1)
         run.cur = {"gap": gid}
@@ -80,7 +85,7 @@ def main(argv=None):
         sys_plan_raw = run.plan(m1)
         sys_plan_loc = run.plan(m1_loc)
         rows.append({
-            "gap": gid, "n_m1_sites": len(m1.get("sites") or []), "n_localized_sites": len(m1_loc.get("sites") or []),
+            "gap": gid, "triage": tri, "n_m1_sites": len(m1.get("sites") or []), "n_localized_sites": len(m1_loc.get("sites") or []),
             "family_sites": len(run.cur.get("family_sites") or []),
             "cands": {"arm": len(arm), "system_no_localize": len(sys_raw), "system": len(sys_loc),
                       "arm_eq_system_no_localize_ordered_list": arm == sys_raw,
@@ -90,7 +95,7 @@ def main(argv=None):
             "plan": {"arm_eq_system_no_localize": arm_plan == sys_plan_raw, "arm_eq_system": arm_plan == sys_plan_loc,
                      "sha_arm": h(arm_plan), "sha_system": h(sys_plan_loc), "n": None if arm_plan is None else len(arm_plan)}})
     out = {"schema": "e2e1-arms-plan-compare/1", "labels": a.labels, "seed": a.seed, "cand_cap": a.cand_cap,
-           "system_closure": sysd["closure"], "rows": rows}
+           "system_closure": S.tree_closure(edv0), "triage_sha256": triage_sha, "rows": rows}
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True)
     print(json.dumps(rows, indent=1))
