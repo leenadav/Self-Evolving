@@ -1,6 +1,6 @@
 # Results: SHUFFLED placebo decomposition (independently agent-authored, not human-authored)
 
-Prereg: `PREREG_PLACEBO_DECOMP.md` (written before the run). Code: `decomp.py` (sha256 in `results/decomp.json` header is the interleave pin 70447cb0; orders are unchanged in 6a0f711c). Public M3 dev tasks only, seeds 5, 11, 17, conditions E1 to E4, cycles 2 to 4, 360 test tasks. Gain = log2(COLD rank / arm cost), uncharged, positive = cheaper than COLD. Bootstrap 95% CI over tasks (10000, seed 20261129).
+Prereg: `PREREG_PLACEBO_DECOMP.md` (written before the run). Code: `decomp.py` (sha256 in `results/decomp.json` header is the interleave pin, 6a0f711c; the first run at 70447cb0 gave identical numbers). Public M3 dev tasks only, seeds 5, 11, 17, conditions E1 to E4, cycles 2 to 4, 360 test tasks. Gain = log2(COLD rank / arm cost), uncharged, positive = cheaper than COLD. Bootstrap 95% CI over tasks (10000, seed 20261129).
 
 ## Headline (all 360 tasks)
 

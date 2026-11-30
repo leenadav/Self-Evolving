@@ -4,7 +4,7 @@ Written before the run. Public M3 dev tasks only (seeds 5, 11, 17; conditions E1
 
 **Question.** SHUFFLED (production `k_builder.shuffle`) gained +0.24 bits over COLD in the guard audit. Is that the store's marginals (kept by SHUFFLED) or joint structure (destroyed by it)?
 
-**Design.** `decomp.py`. One chain per (seed, condition); cycle j store = true fixes of stages < j, tested on stage j (j = 2, 3, 4). Stores and orders are production code (`accept_log.append`, `k_builder.build`, `k_builder.shuffle`, `interleave.arm_order` at pinned sha 70447cb0). Arms: SELF, SHUFFLED (mean over 20 shuffle seeds per task), IRRELEVANT (E5 chain, same seed, truncated to SELF's size), INDEP (marginals-only counts, the shuffle's expectation), EMPTY. Gain = log2(COLD rank / arm cost).
+**Design.** `decomp.py`. One chain per (seed, condition); cycle j store = true fixes of stages < j, tested on stage j (j = 2, 3, 4). Stores and orders are production code (`accept_log.append`, `k_builder.build`, `k_builder.shuffle`, `interleave.arm_order` at pinned sha 6a0f711c). Arms: SELF, SHUFFLED (mean over 20 shuffle seeds per task), IRRELEVANT (E5 chain, same seed, truncated to SELF's size), INDEP (marginals-only counts, the shuffle's expectation), EMPTY. Gain = log2(COLD rank / arm cost).
 
 **Reported (no pass/fail bar; the CF decides what the prereg text needs):**
 1. Mean gain and bootstrap 95% CI (10000 resamples over tasks, seed 20261129) per arm, overall and per condition and seed.
