@@ -17,7 +17,8 @@ the store-first interleave (interleave.arm_order) and the public development gat
 - **Cost** is the position of the first dev accept, censored at Q. A task with no dev accept within Q costs Q and is
   censored.
 
-It reads only engine.py and probes_train.jsonl in the task directory, plus the store file. It reads no key, log,
+It reads only engine.py, probes_train.jsonl and (tier S only) adapter.json in the task directory, plus the store
+file. It reads no key, log,
 label file or hidden file."""
 import argparse
 import json
@@ -34,10 +35,32 @@ import t_adapter as TA  # noqa: E402
 import t_space as TS  # noqa: E402
 
 
+ADAPTER_FILE = "adapter.json"
+ADAPTERS = ("t_adapter", "t_adapter_s")
+
+
+def adapter(task_dir):
+    """The T adapter module for this task, the same for every arm. It is t_adapter (grammar rev 1) unless the task's
+    public adapter.json is exactly {"adapter": "t_adapter_s"} (tier S, taskgen/2: adds the to-parity-k2/k3 kinds and
+    v-parity). A tier S spec lists adapter.json in public_files so every arm's workspace gets the same copy."""
+    p = os.path.join(task_dir, ADAPTER_FILE)
+    if not os.path.isfile(p):
+        return TA
+    with open(p) as f:
+        d = json.load(f)
+    if not (isinstance(d, dict) and set(d) == {"adapter"} and d["adapter"] in ADAPTERS):
+        raise ValueError("%s must be exactly {\"adapter\": one of %s}" % (ADAPTER_FILE, ADAPTERS))
+    if d["adapter"] == "t_adapter":
+        return TA
+    import t_adapter_s
+    return t_adapter_s
+
+
 def cold_candidates(task_dir):
     """The task's candidates in COLD order: dicts with template, site, vrule, off and text."""
-    tab = TA.table(task_dir)
-    sp = TS.build(TA.sites(task_dir), tab["admissible"], tab["vrule_order"], TA.offsets(), tab["initial_weights"])
+    A = adapter(task_dir)
+    tab = A.table(task_dir)
+    sp = TS.build(A.sites(task_dir), tab["admissible"], tab["vrule_order"], A.offsets(), tab["initial_weights"])
     out = []
     for tp in sp["templates"]:
         kind = tp["text"].split()[1]
@@ -135,7 +158,7 @@ def load(task_dir):
     if is_m3(task_dir):
         t = M3Task(task_dir)
         return t.candidates(), t.check
-    task = TA.Task(task_dir)
+    task = adapter(task_dir).Task(task_dir)
     return cold_candidates(task_dir), lambda text: dev_check(task, text)
 
 
@@ -147,7 +170,7 @@ def solve(task_dir, store_bytes, cap, rep="kentries/1"):
         return _solve_m3(task_dir, store_bytes, cap, rep)
     cands = cold_candidates(task_dir)
     order = R.arm_order(R.get(rep), cands, store_bytes)
-    task = TA.Task(task_dir)
+    task = adapter(task_dir).Task(task_dir)
     seen = set()
     h = hashlib.sha256(json.dumps(order[:cap]).encode()).hexdigest()
     for pos, i in enumerate(order[:cap], 1):
@@ -237,6 +260,20 @@ def self_test():
         assert solve(t, bad.encode(), 4096)["cost"] <= 2 * fresh["cost"]
         assert solve(t, None, 1)["censored"] or fresh["cost"] == 1  # censored at the cap
         assert solve(t, None, 4096) == fresh  # deterministic
+        # the adapter switch: no file or "t_adapter" is grammar rev 1; anything else but "t_adapter_s" is refused
+        assert adapter(t) is TA
+        with open(os.path.join(t, ADAPTER_FILE), "w") as f:
+            json.dump({"adapter": "t_adapter"}, f)
+        assert adapter(t) is TA and solve(t, None, 4096) == fresh
+        for bad_a in ({"adapter": "t_adapter_x"}, {"adapter": "t_adapter", "x": 1}, ["t_adapter_s"]):
+            with open(os.path.join(t, ADAPTER_FILE), "w") as f:
+                json.dump(bad_a, f)
+            try:
+                adapter(t)
+                raise AssertionError("a malformed adapter.json must be refused: %r" % (bad_a,))
+            except ValueError:
+                pass
+        os.remove(os.path.join(t, ADAPTER_FILE))
         print("solver self-test: ok (toy fix %r at COLD position %d, store position %d)"
               % (fresh["candidate"], fresh["cost"], selfr["cost"]))
     finally:
