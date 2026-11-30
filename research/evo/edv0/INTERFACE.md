@@ -1,4 +1,4 @@
-# EDv0 interface: core ↔ protocol adapter ↔ admission gate (rev 2, 30 Nov 2026)
+# EDv0 interface: core ↔ protocol adapter ↔ admission gate (rev 3, 30 Nov 2026)
 
 Owner: the loop thread ("Run EDv0 loop on development gaps"). The adapter thread implements section 2, and the gate thread implements section 3. Change requests go to the owner, and each change bumps the rev number. Python 3.9, standard library only, no LLM, no network. Every value is JSON-serialisable.
 
@@ -30,6 +30,8 @@ The core (`core/`) knows no protocol. `run/edv0.py` maps the core's stages (`evi
 | `dev_verify(artifact, gap)` | `{"verdict": "VALID" \| "INVALID" \| "UNKNOWN", "trace": {...}, "witnesses": [witness...]}` on development traffic only. The trace holds at least `gain` (gap inputs now labelled as expected), `harm` (other inputs whose label changed), `collisions` (inputs now carrying two labels or another family's label), `go_test` (`pass` or `fail` and the package list), and `regressions`. A test that cannot run gives UNKNOWN, never VALID. |
 | `rerun(witness, artifact)` | `"VALID"`, `"INVALID"` or `"UNKNOWN"`: one stored failure witness re-run against a candidate |
 | `perf(artifact)` | `{"ns_op", "allocs_op", "bytes_op", "p99_ns"}` from the Go benchmark, or `{"error": str}` |
+| `observations(gap)` (optional, rev 3) | the gap's inputs as directional contract observations (`run/contract.py`): `{run_id, witness_id, direction, assertion, actual, traffic_ok, runtime_profile, version: {detector, contract, source}}`. With it, a gap opens only when more than half of its observations are `contract_disagreement`. |
+| `probe(gap, two_sites)` (optional, rev 3) | one intermediate observation that tells two plausible sites in different files apart; returns the gap with its sites re-ranked. The loop calls it only when `needs_probe` says the choice changes the next action, and logs its CPU as discovery cost. |
 | `admit(diff)` | applies an admitted diff to the isolated clone. Only the loop calls it, and only after the gate's accept bit. |
 
 Dev traffic (rev 2): project folder `edv0/dev_traffic/traffic_dev.jsonl` and `traffic_holdout.jsonl` (not in git; regenerate with `dev_gaps/`, see KNOCKOUTS.md), rows `{input_id, transport, hex, label, family_case, provenance: "supplied", source, split}`. `label` is the reference answer: the family name when the reference says identified, otherwise `!` + status (`!malformed`, `!unknown`, `!incomplete`). The loop gives only the dev split to the adapter; holdout is for the gate and for scoring.

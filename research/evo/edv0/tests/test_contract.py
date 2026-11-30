@@ -1,0 +1,74 @@
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from run import contract as K, edv0 as E   # noqa: E402
+
+RUNNER = '''
+ORIGIN = "origin.lab.test"
+def X(outcome, reason="engine", family="", hostname=None):
+    pass
+ANY = None
+SCENARIOS = [
+    ("Plain", "g", f, None),
+    ("TLS", "g", f, (X("identified", family="tls", hostname=ORIGIN), X("identified", family="tls"))),
+    ("Junk", "g", f, (X("unknown"), ANY)),
+    ("Frag", "g", f, ("frag", ANY)),
+]
+'''
+
+
+def ob(a, act, **kw):
+    o = {"run_id": "r", "witness_id": "w", "direction": "server", "assertion": a, "actual": act, "traffic_ok": True,
+         "runtime_profile": "real", "version": {"detector": "d", "contract": "c"}}
+    o.update(kw)
+    return o
+
+
+class Contract(unittest.TestCase):
+    def test_runner_parsed_without_execution(self):
+        a = K.runner_assertions(RUNNER)
+        self.assertIsNone(a["Plain"])
+        self.assertEqual(a["TLS"][0], {"outcome": "identified", "reason": "engine", "family": "tls", "hostname": "origin.lab.test"})
+        self.assertEqual(a["Junk"], ({"outcome": "unknown", "reason": "engine"}, "ANY"))
+        self.assertEqual(a["Frag"][0], "frag")
+
+    def test_classes(self):
+        tls = {"outcome": "identified", "family": "tls"}
+        self.assertEqual(K.classify(ob(tls, tls))[0], "agreement")
+        self.assertEqual(K.classify(ob(tls, {"outcome": "unsupported"}))[0], "contract_disagreement")   # the historical server-direction shape
+        self.assertEqual(K.classify(ob({"outcome": "incomplete"}, {"outcome": "detecting"}))[0], "expected_abstention")
+        self.assertEqual(K.classify(ob(None, {"outcome": "unknown"}))[0], "insufficient_evidence")
+        self.assertEqual(K.classify(ob(tls, {"outcome": "unknown"}, traffic_ok=False))[0], "insufficient_evidence")
+        self.assertEqual(K.classify(ob(tls, {"outcome": "unknown"}, runtime_profile="fake"))[0], "insufficient_evidence")
+        self.assertEqual(K.classify(ob(tls, {"outcome": "unknown"}, version={"detector": "", "contract": "c"}))[0], "insufficient_evidence")
+        self.assertEqual(K.classify(ob({"outcome_in": ["identified", "budget_exhausted"]}, {"outcome": "budget_exhausted"}))[0], "agreement")
+
+    def test_only_disagreements_open_gaps(self):
+        tls = {"outcome": "identified", "family": "tls"}
+        obs = [ob(tls, tls, witness_id="a"), ob(tls, {"outcome": "unsupported"}, witness_id="b"), ob(tls, {"outcome": "unsupported"}, witness_id="c"),
+               ob({"outcome": "unknown"}, {"outcome": "malformed"}, witness_id="d"), ob(None, {"outcome": "unknown"}, witness_id="e")]
+        _, gaps = K.open_gaps(obs)
+        self.assertEqual(gaps, [{"family": "tls", "direction": "server", "actual_outcome": "unsupported", "witnesses": ["b", "c"], "n": 2}])
+
+    def test_cache_refuses_unversioned_and_never_caches_verdicts(self):
+        c = K.ContractCache()
+        with self.assertRaises(K.ContractError):
+            c.get("", lambda: {})
+        n = []
+        c.get("v1", lambda: n.append(1) or {"x": 1})
+        c.get("v1", lambda: n.append(1) or {"x": 1})
+        self.assertEqual((len(n), c.hits, c.misses), (1, 1, 1))
+
+    def test_probe_only_when_the_choice_changes_the_action(self):
+        a = {"file": "a.go", "confidence": 0.6}
+        self.assertIsNone(E.needs_probe([a]))
+        self.assertIsNone(E.needs_probe([a, {"file": "a.go", "confidence": 0.55}]))       # same file: same candidates
+        self.assertIsNone(E.needs_probe([a, {"file": "b.go", "confidence": 0.3}]))        # one site clearly ahead
+        self.assertEqual(E.needs_probe([a, {"file": "b.go", "confidence": 0.55}])[1]["file"], "b.go")
+
+
+if __name__ == "__main__":
+    unittest.main()

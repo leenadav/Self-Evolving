@@ -20,7 +20,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from core import checker as C, loop as L, observe as O, store as S   # noqa: E402
-from run import operators as OP   # noqa: E402
+from run import contract as K, operators as OP   # noqa: E402
 
 DECIDE = False          # the economics gate never decides in v0 (brief section 3; Lee 18:37Z point 4)
 CAND_CAP = 40           # per-gap budget in built candidates; a budget, not an eliminator (the order is kept whole in the log)
@@ -44,6 +44,18 @@ def gap_key(g):
 def ev_kind(g):
     ev = g.get("evidence") or [{}]
     return ev[0].get("kind", "")
+
+
+def needs_probe(sites, margin=0.1):
+    """Localization: buy one intermediate observation only when the two most plausible sites are within `margin` of each
+    other AND choosing between them changes the next action (they sit in different files, so the candidate sets differ).
+    Returns the two sites to tell apart, or None."""
+    ss = sorted(sites, key=lambda s: -float(s.get("confidence") or 0))
+    if len(ss) < 2 or float(ss[0].get("confidence") or 0) - float(ss[1].get("confidence") or 0) > margin:
+        return None
+    if ss[0]["file"] == ss[1]["file"]:
+        return None
+    return [ss[0], ss[1]]
 
 
 class Run(object):
@@ -237,6 +249,24 @@ class Run(object):
         tried.add(gid)
         self.cur = {"gap": gid, "m1_gap_id": m1.get("gap_id"), "stage": None}
         t0 = cpu_s()
+        if hasattr(self.ad, "observations"):    # directional contract reader in front of triage: only a disagreement opens
+            obs = self.ad.observations(m1)
+            classes = [K.classify(o)[0] for o in obs]
+            share = classes.count("contract_disagreement") / float(len(classes)) if classes else 0.0
+            self.store.append("verification", "acquired", {"stage": "contract", "gap": gid, "n": len(classes), "disagreement_share": share,
+                                                           "classes": {c: classes.count(c) for c in K.CLASSES}})
+            if share <= 0.5:
+                top = max(K.CLASSES, key=classes.count) if classes else "insufficient_evidence"
+                self.cur.update(stage="contract:%s" % top, label="contract:%s" % top, admitted=False, cpu_s=round(cpu_s() - t0, 6))
+                rec = dict(self.cur, outcome=self.cur["stage"])
+                rec["stage"] = "attempt"
+                self.store.append("verification", "acquired", rec)
+                return self.cur
+        probe = needs_probe(m1.get("sites") or [])
+        if probe and hasattr(self.ad, "probe"):
+            p0 = cpu_s()
+            m1 = self.ad.probe(m1, probe) or m1
+            self.store.append("verification", "acquired", {"stage": "probe", "gap": gid, "between": probe, "discovery_cpu_s": round(cpu_s() - p0, 6)})
         self.loop.submit({"id": gid, "m1": m1})
         r = self.loop.step()
         if r["label"] != "missing_capability":
