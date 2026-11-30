@@ -19,11 +19,11 @@ separate K-builder CPU figure, as for S4 and the harm stop.
 Definitions, per arm a and task window W (the late cycles, and the whole chain):
 - solved_a = number of tasks in W with censored false (a dev-gate accept).
 - valid_a = solved tasks whose `validity` bit (the generator's sealed gate, computed by the harness after the arm
-  returned, never seen by any arm) is true. A dev accept can be invalid, so CPV_a = total_a / valid_a is reported
-  beside CPS_a. Validity is in the rows only; it is not part of rev 5's cost.
+  returned, never seen by any arm) is true. A dev accept can be invalid, so CPV_a = total_a / valid_a (checks per
+  valid fix) is the primary rate, as in #367. Validity is in the rows only; it is not part of rev 5's cost.
 - total_a = sum over W of cost_a,t, a censored task counting Q, plus A_a, the acquisition cost charged to the arm
   (0 unless given with --acq; DEV-STORE's is its dev log's search cost plus its builder charge, spent before W).
-- CPS_a = total_a / solved_a (checks per solved task; infinite when solved_a = 0).
+- CPS_a = total_a / solved_a (checks per dev-accepted task; infinite when solved_a = 0), reported beside CPV.
 - Per-task budget b: S_a(b) = number of tasks in W with censored false and cost <= b, for b = Q/64, Q/16, Q/4, Q.
 - Common cumulative budget B: walk W in chain order, spending A_a first and then cost_a,t per task; S_a(B) = number of
   solved tasks whose running total is <= B. B is a fraction (1/4, 1/2, 1) of FRESH's own total on W, so all arms

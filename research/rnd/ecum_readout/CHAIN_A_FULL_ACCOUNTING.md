@@ -1,6 +1,6 @@
 # E-CUM full accounting on the M3 pilot's chain A (kentries/1): checks per solved task and solved at a common budget
 
-Math lane, 30 Nov 2026. **Descriptive support for the E-CUM readouts.** It adds no hypothesis, line or verdict. It
+Math lane, 30 Nov 2026. **Exploratory: pilot numbers from one chain, not evidence for any E-CUM hypothesis.** **Descriptive support for the E-CUM readouts.** It adds no hypothesis, line or verdict. It
 uses only chain A of the M3 pilot (public part-D draws, seeds 2026120101 to 2026120104, already consumed), with the
 rows that the integration engineer copied unchanged to `/mnt/project-files/ecum_pilot_m3/rows/A_E{1..4}_kentries/`.
 sha256(rows.jsonl) equals SEAL.rows_sha256 for all 4 runs, and no harm stop fired. Code: `full_accounting.py`
@@ -18,20 +18,21 @@ sha256(rows.jsonl) equals SEAL.rows_sha256 for all 4 runs, and no harm stop fire
   record its own checks, or the full accounting of DEV-STORE cannot be done.
 
 ## Chain A, uncharged (Q = 4096; n = 64 late tasks, cycles 3 and 4; 128 for the whole chain)
-CPS = total checks / dev-accepted tasks. CPV = total checks / tasks whose post-arm validity bit is true.
+**CPV = total checks / tasks whose post-arm validity bit is true is the primary rate** (as #367 defines it). CPS = total
+checks / dev-accepted tasks is reported beside it.
 
-| cond | arm | late CPS | late CPV | late valid / 64 | whole-chain CPS | whole-chain CPV |
+| cond | arm | late CPV | late CPS | late valid / 64 | whole-chain CPV | whole-chain CPS |
 |---|---|---|---|---|---|---|
-| E1 | FRESH | 1,044.5 | 1,215.4 | 55 | 1,039.1 | 1,209.2 |
-| E1 | SELF | 82.1 | 93.8 | 56 | 324.9 | 374.6 |
-| E1 | SHUFFLED | 105.9 | 121.1 | 56 | 353.8 | 408.0 |
-| E1 | ORACLE (bound arm) | 104.2 | 175.6 | 38 | 92.2 | 131.1 |
-| E2 | FRESH | 1,147.7 | 1,360.2 | 54 | 1,090.7 | 1,280.9 |
-| E2 | SELF | 178.8 | 211.9 | 54 | 373.2 | 438.3 |
-| E3 | FRESH | 1,133.2 | 1,208.8 | 60 | 1,083.5 | 1,206.0 |
-| E3 | SELF | 192.9 | 205.7 | 60 | 380.3 | 423.2 |
-| E4 | FRESH | 950.2 | 965.3 | 63 | 992.0 | 1,076.1 |
-| E4 | SELF | 128.2 | 130.3 | 63 | 347.9 | 377.4 |
+| E1 | FRESH | 1,215.4 | 1,044.5 | 55 | 1,209.2 | 1,039.1 |
+| E1 | SELF | 93.8 | 82.1 | 56 | 374.6 | 324.9 |
+| E1 | SHUFFLED | 121.1 | 105.9 | 56 | 408.0 | 353.8 |
+| E1 | ORACLE (bound arm) | 175.6 | 104.2 | 38 | 131.1 | 92.2 |
+| E2 | FRESH | 1,360.2 | 1,147.7 | 54 | 1,280.9 | 1,090.7 |
+| E2 | SELF | 211.9 | 178.8 | 54 | 438.3 | 373.2 |
+| E3 | FRESH | 1,208.8 | 1,133.2 | 60 | 1,206.0 | 1,083.5 |
+| E3 | SELF | 205.7 | 192.9 | 60 | 423.2 | 380.3 |
+| E4 | FRESH | 965.3 | 950.2 | 63 | 1,076.1 | 992.0 |
+| E4 | SELF | 130.3 | 128.2 | 63 | 377.4 | 347.9 |
 
 Solved at a common per-task budget, late window, SELF / SHUFFLED / FRESH: at Q/64 = 64 checks, E1 43 / 40 / 0, E2
 39 / 38 / 0, E3 27 / 25 / 0, E4 40 / 37 / 0; at Q/16 = 256, E1 59 / 56 / 0, E2 54 / 50 / 0, E3 46 / 46 / 0, E4
@@ -44,8 +45,8 @@ and FRESH 61 to 67.
 ## Readings (descriptive, one chain, the four variants share cycles 1 and 2)
 1. **Nothing is censored at Q = 4096.** Every arm dev-accepts all 128 tasks, so CPS equals the mean cost and the
    per-task budget at Q is uninformative. The informative budgets are Q/64 and Q/16. Accounting does not change the
-   picture here: SELF is about 6 to 13 times cheaper per solved task than FRESH in the late window, and about 2.9 to
-   3.2 times over the whole chain, where its early cycles count.
+   picture here: SELF is about 6 to 13 times cheaper per valid fix (CPV) than FRESH in the late window (5.9 to 13 on CPS),
+   and about 2.8 to 3.2 times over the whole chain (also 2.8 to 3.2 on CPS), where its early cycles count.
 2. **Dev-accepted is not solved.** 1 to 10 of 64 late accepts per arm fail the post-arm validity bit for every arm but
    ORACLE, which has the most: 26 of 64 invalid on E1 (15, 2 and 1 on E2 to E4). ORACLE is fast to *a* dev-passing fix, not to the valid one. So ORACLE is an
    upper bound on dev-accept cost only. Measured as checks per valid fix, SELF beats it on E1 (93.8 vs 175.6). Any
