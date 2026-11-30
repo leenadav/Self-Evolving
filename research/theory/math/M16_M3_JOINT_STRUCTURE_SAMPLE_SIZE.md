@@ -70,5 +70,42 @@ SELF − SHUFFLED (0.88 rank bits, 360 tasks) stays open, and M16 says nothing a
 3. Testable prediction on public dev data: a kjoint arm with n ≥ 300 fixes from the same condition beats kentries on
    E1, E2 and E5. A preregistration is needed before any such run counts.
 
+## Addendum (PI's question): what n does a back-off store need to beat kentries?
+Back-off store: q(r|k) ∝ c(k,r) + α · first(r|k). This is a Dirichlet prior centred on the normalised first-order
+store, with α from {1, 3, 10, 30} (`--finite … --backoff 1,3,10,30`, the same 200 reps and seed).
+
+Part of a back-off's gain over add-one first-order is sharpening, not joint information. To separate the two, the
+control replaces c(k,a,v) by its first-order expectation c(k,a)·c(k,v)/c(k), keeping α the same. That control has the
+same sharpening and first-order information and no joint information. **Joint-specific gain = control − back-off**, in
+log-loss bits:
+
+| cond | α | n=10 | n=20 | n=30 | n=100 | n=300 |
+|---|---|---|---|---|---|---|
+| E1 | 1 | +0.13 | +0.23 | +0.30 | +0.37 | +0.33 |
+| E1 | 3 | +0.11 | +0.22 | +0.29 | +0.40 | +0.40 |
+| E2 | 3 | +0.11 | +0.22 | +0.29 | +0.38 | +0.37 |
+| E3 | 3 | +0.02 | +0.04 | +0.07 | +0.13 | +0.13 |
+| E4 | 3 | +0.02 | +0.05 | +0.07 | +0.13 | +0.14 |
+| E5 | 3 | +0.23 | +0.40 | +0.50 | +0.57 | +0.55 |
+
+Every α in 1 to 30 gives a non-negative joint-specific gain at every n here. A larger α gives less at small n and
+about the same at large n.
+
+**Reading.**
+- **Size needed:** a back-off store needs no extra data. Its joint-specific gain is already positive at the chain
+  sizes, n = 10 to 30. On E1, E2 and E5 it is +0.11 to +0.50 bits. On E3 and E4 it is small, +0.02 to +0.07, rising
+  to about +0.13 at n ≥ 100.
+- **Contrast with the raw joint store:** that store loses 0.07 to 0.35 bits until n ≈ 100 to 300. The difference is
+  only in how the joint cells are estimated, not in the information available.
+- **Against kentries itself:** the add-one first-order store, the back-off with α = 3 gains +0.23 to +0.66 at n ≤ 30.
+  Most of that is sharpening, which kentries' own smoothing may already have or lack, so this number is not a claim
+  about the production scorer.
+
+**Prediction for a preregistration (not run).** On public M3 dev chains (E1, E2, E5, stores of 10 to 30 fixes),
+compare a back-off arm (α = 3, fixed in advance) with the same arm on independence-expected counts. The back-off arm
+should win by roughly 0.1 to 0.5 log-loss bits per task; on the rank scale the effect is expected to be smaller. Power:
+with σ ≈ 1.5 to 1.8 rank bits per task and a rank effect of perhaps 0.1 to 0.3, N ≈ 150 to 2000 tasks paired (M13 /
+the earlier power note). The run is cheap and no-LLM, but it counts only once preregistered.
+
 No novelty claim: this is the bias–variance trade-off of factorised versus joint categorical estimation (e.g.
 Krichevsky–Trofimov / add-one redundancy ≈ (cells − 1)/2 · log n per sequence).

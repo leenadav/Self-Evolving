@@ -8,7 +8,7 @@ no task is drawn, no sealed table is read. K = key, R = (A, V) = (kind, vrule) d
   joint beyond first order                = I(A;V|K) = H(A|K) + H(V|K) - H(R|K)        (what a joint store could add)
 These are idealised log-loss quantities of the generator's distribution, not the gate's rank-based check counts and
 ignoring renormalisation over each key's admissible set, so they bound and order the measured gains, not equal them.
-Usage: m3_structure.py [--json] [--finite 10,20,30] | --self-test.  Standard library only, Python 3.9 syntax.
+Usage: m3_structure.py [--json] [--finite 10,20,30 [--backoff 2,5,10]] | --self-test.  Standard library only, Python 3.9 syntax.
 """
 import argparse
 import json
@@ -57,16 +57,17 @@ def decompose(tables, kw):
     }
 
 
-def finite_sample(tables, kw, n, reps=200, seed=20261130):
+def finite_sample(tables, kw, n, reps=200, seed=20261130, alphas=()):
     """Expected log-loss (bits) on the true table of add-one stores built from n draws (key, recipe), averaged over reps.
     Stores, each normalised over the key's plantable recipes: uniform; flat q(a)q(v); first-order q(a|k)q(v|k);
-    joint q(r|k). Returns the mean log-loss of each."""
+    joint q(r|k); and for each alpha a back-off store q(r|k) ∝ c(k,r) + alpha * first(r|k), a Dirichlet prior
+    centred on the first-order store. Returns the mean log-loss of each."""
     import random
     rng = random.Random(seed)
     keys = list(kw)
     kws = [kw[k] for k in keys]
     z = sum(kws)
-    out = {"uniform": 0.0, "flat": 0.0, "first": 0.0, "joint": 0.0}
+    out = {}
     for _ in range(reps):
         ca, cv, cka, ckv, ckr = {}, {}, {}, {}, {}
         for _i in range(n):
@@ -87,9 +88,18 @@ def finite_sample(tables, kw, n, reps=200, seed=20261130):
                 "first": {(a, v): (cka.get((k, a), 0) + 1) * (ckv.get((k, v), 0) + 1) for a, v in row},
                 "joint": {(a, v): ckr.get((k, a, v), 0) + 1 for a, v in row},
             }
+            ft = sum(sc["first"].values())
+            for alpha in alphas:
+                # back-off: joint counts smoothed toward the normalised first-order store with weight alpha
+                sc[f"backoff{alpha:g}"] = {r: ckr.get((k,) + r, 0) + alpha * sc["first"][r] / ft for r in row}
+                # control: the same back-off with the joint counts replaced by their first-order expectation
+                # c(k,a) c(k,v) / c(k); it keeps the sharpening and the first-order information but no joint information
+                nk = sum(c for (kk, _a), c in cka.items() if kk == k)
+                sc[f"bo_ind{alpha:g}"] = {(a_, v_): (cka.get((k, a_), 0) * ckv.get((k, v_), 0) / nk if nk else 0.0)
+                                          + alpha * sc["first"][(a_, v_)] / ft for a_, v_ in row}
             for name, w in sc.items():
                 tot = sum(w.values())
-                out[name] += pk * sum(p * -math.log2(w[r] / tot) for r, p in row.items()) / reps
+                out[name] = out.get(name, 0.0) + pk * sum(p * -math.log2(w[r] / tot) for r, p in row.items()) / reps
     return out
 
 
@@ -111,6 +121,7 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--finite", default="", help="comma-separated store sizes n, e.g. 10,20,30,100,1000")
+    ap.add_argument("--backoff", default="", help="comma-separated back-off weights alpha, e.g. 2,5,10,20 (with --finite)")
     a = ap.parse_args(argv)
     if a.self_test:
         _self_test()
@@ -120,12 +131,17 @@ def main(argv=None):
     rows = {c: decompose(*generate.condition_tables(c)) for c in generate.CONDITIONS}
     if a.finite:
         ns = [int(x) for x in a.finite.split(",")]
-        print("cond     n  flat-unif  first-flat  joint-first   (expected log-loss gains, bits; add-one stores)")
+        al = [float(x) for x in a.backoff.split(",")] if a.backoff else []
+        print("cond     n  flat-unif  first-flat  joint-first" + "".join(f"  bo{x:g}-first" for x in al)
+              + "".join(f"  bo{x:g}-ind{x:g}" for x in al)
+              + "   (expected log-loss gains, bits)")
         for c in generate.CONDITIONS:
             t, kw = generate.condition_tables(c)
             for n in ns:
-                f = finite_sample(t, kw, n)
-                print(f"{c:4} {n:5d} {f['uniform'] - f['flat']:10.3f} {f['flat'] - f['first']:11.3f} {f['first'] - f['joint']:12.3f}")
+                f = finite_sample(t, kw, n, alphas=al)
+                print(f"{c:4} {n:5d} {f['uniform'] - f['flat']:10.3f} {f['flat'] - f['first']:11.3f} {f['first'] - f['joint']:12.3f}"
+                      + "".join(f"{f['first'] - f[f'backoff{x:g}']:12.3f}" for x in al)
+                      + "".join(f"{f[f'bo_ind{x:g}'] - f[f'backoff{x:g}']:12.3f}" for x in al))
         return 0
     if a.json:
         print(json.dumps(rows, indent=1, sort_keys=True))
