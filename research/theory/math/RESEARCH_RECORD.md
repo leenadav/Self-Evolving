@@ -260,6 +260,9 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
 | H-M-09 | On M3, a K-prior store clears "0.7 of fresh" on the recipe layer after about 10 accepted fixes (table learning); ~~an E1-learned store loses 1.76 bits on E3 (pure) and 0.32 bits (w = ½)~~ | first half supported (#229, +2.1 bits at 200 fixes); the shift half **falsified** (#229: +0.58 on E3), explained in M11 | M10, M11 |
 | H-M-10 | A store's shift robustness is set by its factorisation: on M3, the factorised K-prior keeps +0.41 bits on E3 at infinite data, while a joint-table store loses 0.59; a K-typed store without applicability will be net harmful on E3 at ≥ 800 fixes | **supported** (prereg `research/rnd/knowledge_store/joint_vs_factorised`, 800 fixes: JOINT −0.45 on E3 against FACT +0.43, Δ UB −0.61; on E1 JOINT +0.45 better) | M11 |
 | H-M-11 | ~~The Q-M-27 learned site prior gains mostly through the traffic-minus-ordinary difference; without mass, ord and ord0 its ratio is 0.71 to 0.79~~ | **missed** (refits at 0ccf76a: 0.682 without them; code-only 0.738 against predicted 0.85 to 0.9; near + depth 0.870 against predicted 0.7). Revised: the site rank is mostly a plant prior read through code shape; the traffic route acts on π (value choice, mass-first π̂ 0.87 against 0.58) | M11 |
+| H-M-12 | Greedy composition guided by clean partials extends single-edit coverage at additive cost without holdout loss | **supported** on the T demo pool (61 → 92 of 160; 31/31 holdout) | M12 |
+| H-M-13 | A lifted edit (one edit on every site of a form) recovers the two-edit fixes at single-edit cost and reaches some tasks with no clean partial | open [P] | M12 |
+| H-M-14 | Within a task, the first accepted partial edit predicts the second (same template first): median step-2 rank falls from 282 to 5 on the demo pool | post hoc [N]; needs fresh pools (sealed 5/6) | M12 §2b |
 | C-M-01 | No traffic-only learner certifies a relation grammar (Gold-type) | conjecture | R6 |
 | C-M-02 | A system cannot certify an improvement of its own acceptance criterion from within | conjecture | R6 |
 
@@ -301,6 +304,16 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
 
 - **My refit predictions for Q-M-27 missed in both directions (M11 part B).** Code shape carries more and near carries less than I predicted. The planted-mixture share of the site rank was overstated; the artefact enters through the value order instead.
 
+- **Failed prediction (30 Nov, ACQ-1 seed 11).** I predicted that seed 11's static planner H would have a median of about 37, as on the tuning set, so that the calls-based H_eff of 71.5 would be an estimator artefact. The key holder's label-free release gave a median of 61 (IQR 21 to 82.5, max 95). The structural formula still fits: E[calls] ≈ (H+1)/2 + H(1−π)/π gives about 122 at π̂ = 0.667, which censors to 71.5. The H value was wrong.
+- **H is seed-clustered (30 Nov, Q-M-27's 84 tasks).** H falls in four clusters near 17, 34, 57 and 83. The same (condition, stage, index) cell varies across seeds, for example 60, 55 and 16. Per-seed medians are 34, 56 and 32, so the condition grid does not explain the difference; the seed's draw does. **A prereg sized on one tuning seed is under-sized.** For ACQ-2 the recommendation is a cap of 128 and a per-task budget k_t = H_t.
+
+- **ACQ-2 power (30 Nov, simulation: H from Q-M-27's 84 tasks, n = 30).**
+  - A sign test on calls censored at 128 has power 0.80 to 1.00 across the scenarios, and McNemar at k = 64 has 0.81 to 1.00.
+  - McNemar at k = 8 reaches only 0.17 to 0.60. ACQ-1's INCONCLUSIVE was therefore the likely outcome by design.
+  - A per-task k_t = H_t is not robust at low π (0.61 at π = 0.5), so it replaces my earlier advice.
+  - "The prior helps" (A-pool against A-rand) needs the learned prior and n ≥ 90: power 0.70 at ρ = 0.525. With the hand prior, power is 0.07 at n = 30.
+  - Script: `scripts/acq2/power.py` (seeds 1 and 2, standard library), re-runnable by the CF.
+
 ## 7. Open questions
 
 - Q-M-01 to Q-M-20 are in `README.md`.
@@ -323,6 +336,8 @@ Ranked by expected impact.
 | 5 | Anti-unification of accepted fixes | Engineer | medium | 3 |
 
 ## 9. Log
+
+- **2026-11-30, round 7.** ACQ-1 seed 11: my H prediction failed (recorded in section 6); H is seed-clustered; ACQ-2 advice is cap 128 with k_t = H_t. M12: greedy two-edit closure on the T demo pool, 61 → 92 of 160, holdout 31/31, every prediction held. Next: a lifted-edit primitive.
 
 - **2026-11-29, round 6.** H-M-10 preregistered and run: SUPPORTED (a joint store loses 0.88 bits against the factorised one on E3 and gains 0.45 on E1). H-M-11 missed and revised (site rank = plant prior; artefact via π).
 
