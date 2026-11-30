@@ -57,15 +57,7 @@ def attempt(a, cfg, tree, system, seed, idx, ref, hdir):
         rd = os.path.join(runs, dirs[-1])
         post_ok, post_got, post_bad = R.check_reference_pins(eng, ref, R.pins_for(cfg, ref))
         rec = {"reference_arm": ref, "pins": R.pins_for(cfg, ref), "received_sha256_before": pre_got, "received_sha256_after": post_got, "match": bool(pre_ok and post_ok), "problems": post_bad}
-        json.dump(rec, open(os.path.join(rd, "reference_check.json"), "w"), indent=1, sort_keys=True)
-        try:
-            smp = os.path.join(rd, "summary.json")
-            sm = json.load(open(smp))
-            sm["reference_files_sha256"] = post_got
-            sm["reference_pins_match"] = rec["match"]
-            json.dump(sm, open(smp, "w"), indent=1, sort_keys=True)
-        except (OSError, ValueError):
-            pass
+        json.dump(rec, open(os.path.join(rd, "reference_check.json"), "w"), indent=1, sort_keys=True)  # summary.json is never rewritten after the harness: it is hashed in the run manifest (CF)
         if not rec["match"]:
             ok, why = False, "REFERENCE PIN MISMATCH: " + "; ".join(post_bad)
     return tag, (dirs and os.path.join(runs, dirs[-1])), "%s exit %d, %.0f s, %s" % ("VALID" if ok else "INVALID", p.returncode, time.time() - t0, why)
