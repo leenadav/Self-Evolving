@@ -8,7 +8,8 @@ host_refit_mask.py output of the same pool), and the output holds totals only, w
 operator's width; descriptive). Seeds as in #344: Random("20261130:<tid>:<draw>:<mode>").
 
 Per mode, over the draws: attempted, covered and wrong (mean and 90% range); the wrong rate, defined as mean wrong /
-mean attempted; and p_le, the share of draws whose wrong count is <= D3's wrong count (descriptive).
+mean attempted; errored cells (a draw that raises, or a task with no D3 row, counts as not attempted);
+and p_le, the share of draws whose wrong count is <= D3's wrong count (descriptive).
 
   python3 -B hostrefit_placebo_sealed.py --pool P --anatomy anatomy_P.json --d3 host_mask_P.json --out OUT [--draws 300]
   --placebo-dir DIR   the directory holding hostrefit_placebo.py (default: the baselines path in this repository)
@@ -59,20 +60,27 @@ def main():
     anat = json.load(open(a.anatomy))
     tids = sorted(t for t, r in anat.items() if r["fn"])
     d3 = json.load(open(a.d3))["tasks"]
-    d3r = {"tasks": len(tids), "attempted": sum(not d3[t]["abstain"] for t in tids),
+    missing = [t for t in tids if t not in d3]  # a task with no D3 row counts as errored, not attempted
+    d3 = {t: d3.get(t, {"abstain": True, "all": False, "train": False}) for t in tids}
+    d3r = {"tasks": len(tids), "errored_cells": len(missing), "attempted": sum(not d3[t]["abstain"] for t in tids),
            "covered": sum(bool(d3[t]["all"]) for t in tids),
            "wrong": sum(bool(d3[t]["train"]) and not d3[t]["all"] for t in tids)}
     res = {"d3": d3r}
     for mode in ("blind", "siteblind"):
-        rows = []
+        rows, errors = [], 0
         for dr in range(a.draws):
             r = {"correct": 0, "wrong": 0}
             for t in tids:
-                o = P.draw_task(os.path.join(a.pool, t), mode, random.Random("%d:%s:%d:%s" % (P.SEED, t, dr, mode)))
+                try:
+                    o = P.draw_task(os.path.join(a.pool, t), mode,
+                                    random.Random("%d:%s:%d:%s" % (P.SEED, t, dr, mode)))
+                except Exception:
+                    errors += 1  # an errored cell counts as not attempted
+                    continue
                 if o is not None:
                     r[o] += 1
             rows.append(r)
-        res[mode] = summarise(rows, d3r["wrong"])
+        res[mode] = dict(summarise(rows, d3r["wrong"]), errored_cells=errors)
     json.dump(res, open(a.out, "w"), indent=1, sort_keys=True)
     return 0
 
