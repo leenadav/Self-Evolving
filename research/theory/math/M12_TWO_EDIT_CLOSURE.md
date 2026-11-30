@@ -103,3 +103,38 @@ by one family alone is visible as such.
 exactly one of about 5,000 borrowed edits passes training. The frequency order beats the exact uniform expectation
 on 14 of 14, by a median 5.0 bits (key AUC 0.985). The one fix it ranks worse than chance uses a primitive held by a
 single other chain, and it is the only one that fails the holdout.
+
+## 4c. Primitive discovery from probes: an identifiability bound (30 Nov) [T + N]
+
+Of the 33 demo tasks the whole ladder leaves open, 8 need a whole rule that only a later stage of the own chain holds.
+Three preregistered induction operators build the rule from the task's own training probes instead:
+- constant bytes: 0 of 33 covered;
+- plus bit masks, ranges and relations: 21 fit training, 0 holdout;
+- plus borrowed relational primitives: 22 fit training, 0 holdout.
+The last one rediscovers real atoms of the hidden rules: length fields such as `_u8(m, 1) & 127 == len(m) - 5`,
+and bit fields. It still never generalises. The reason is identifiability, not search.
+
+**Setting.** The target rule is a conjunction of k atoms. The generator plants near-miss negatives: each one
+violates exactly one atom, and atom i is violated with probability q_i. A learner sees n training near-misses for
+the label.
+
+**Proposition (informal).** Atom i is identifiable from the training negatives only if some training near-miss
+violates it. This happens with probability 1 − (1 − q_i)^n.
+- A minimal-consistent learner keeps exactly the identified atoms. Its holdout false-positive probability is
+  1 − Π_i [1 − 1{i unseen} · (1 − (1 − q_i)^{n_h})] over n_h holdout near-misses.
+- With uniform q_i = 1/k, identifying all k atoms with probability 1 − δ needs n ≈ k ln(k/δ) near-misses. This is
+  the coupon collector. For k = 8 and δ = 0.1 that is about 35.
+- Skewed q_i make it worse: the requirement is set by min q_i.
+- A maximal (specific) learner avoids false positives. It pays false negatives for every incidental constant whose
+  values the positives do not vary. That needs about log2(256) / H(field) positives per free field.
+
+**Measured** (RESULTS_RULE_INDUCE3.md, the leaked rules used for scoring only): jasper, eskar and vale have 14, 26 and
+24 training near-misses for 8, 7 and 8 atoms. The counts are skewed: 2 or 3 atoms per task have none, and the holdout
+has a near-miss on one of those atoms in every case. This matches the proposition.
+
+**Consequence.** From probes alone, at these sample sizes, discovering a new rule is not identifiable. The
+missing information is an inductive bias over atom **types**. Examples: "a length field relates a header field to
+len(m)" and "flags live in bit fields". Such a bias must come from the host, which is directive item 1 (host
+knowledge), or from other tasks as a type prior. It must not come from more search. This is the formal reason the
+library helps and raw induction does not. It also sets the target for M1: extract a prior over atom types, not
+atoms.

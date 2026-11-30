@@ -1,0 +1,34 @@
+t0a503a9d6b1a {"minimal": {"train": true, "all": false, "pos": "top", "labels": ["unknown"], "variants": ["wrong"], "rules": ["m[12] == 252"], "n_atoms": 1}, "specific": {"train": true, "all": false, "pos": "top", "labels": ["unknown"], "variants": ["wrong"], "rules": ["len(m) >= 27 and m[0] == 185 and m[2] == 218 and m[12] == 252 and m[len(m) - 1] == 220"], "n_atoms": 5}}
+t0e1d6f8d9432 {"minimal": {"train": false, "all": false, "labels": ["jasper"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["jasper"], "tried": []}}
+t0eb1025b8570 {"minimal": {"train": false, "all": false, "labels": ["vale"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["vale"], "tried": []}}
+t142961d38fb2 {"minimal": {"train": false, "all": false, "labels": ["unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["unknown"], "tried": []}}
+t14b2009886e4 {"minimal": {"train": false, "all": false, "labels": ["scree"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["scree"], "tried": []}}
+t189ad5a384d2 {"minimal": {"train": false, "all": false, "labels": ["loam"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["loam"], "tried": []}}
+t1db603b0b542 {"minimal": {"train": false, "all": false, "labels": ["unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["unknown"], "tried": []}}
+t2e855136c1cc {"minimal": {"train": false, "all": false, "labels": ["marl"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["marl"], "tried": []}}
+t379ecc546cac {"minimal": {"train": false, "all": false, "labels": ["unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["unknown"], "tried": []}}
+t3ec6f18d1272 {"minimal": {"train": false, "all": false, "labels": ["amber", "xylem"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["amber", "xylem"], "tried": []}}
+t400c6968552d {"minimal": {"train": false, "all": false, "labels": ["hollow"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["hollow"], "tried": []}}
+t4318b25fe890 {"minimal": {"train": false, "all": false, "labels": ["jasper", "unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["jasper", "unknown"], "tried": []}}
+t49dd0f76c29c {"minimal": {"train": false, "all": false, "labels": ["eskar"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["eskar"], "tried": []}}
+t4d6a595d4797 {"minimal": {"train": false, "all": false, "labels": ["unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["unknown"], "tried": []}}
+t614b4cf4bb72 {"minimal": {"train": false, "all": false, "labels": ["delta", "karst"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["delta", "karst"], "tried": []}}
+t68f9f1e7cf22 {"minimal": {"train": false, "all": false, "labels": ["cedar", "cobalt"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["cedar", "cobalt"], "tried": []}}
+t781274442a59 {"minimal": {"train": false, "all": false, "labels": ["unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["unknown"], "tried": []}}
+t8b2a357e53e2 {"minimal": {"train": false, "all": false, "labels": ["isle"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["isle"], "tried": []}}
+t8b6414649190 {"minimal": {"train": false, "all": false, "labels": ["unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["unknown"], "tried": []}}
+t93beb075e416 {"minimal": {"train": false, "all": false, "labels": ["quartz", "unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["quartz", "unknown"], "tried": []}}
+t9fbc75d274fc {"minimal": {"train": false, "all": false, "labels": ["scree"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["scree"], "tried": []}}
+ta5b03c9d93cf {"minimal": {"train": false, "all": false, "labels": ["garnet", "unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["garnet", "unknown"], "tried": []}}
+tb40a700166c4 {"minimal": {"train": false, "all": false, "labels": ["umber"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["umber"], "tried": []}}
+tbdea7b935f31 {"minimal": {"train": false, "all": false, "labels": ["unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["unknown"], "tried": []}}
+tc13c6e560a79 {"minimal": {"train": false, "all": false, "labels": ["basalt", "unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["basalt", "unknown"], "tried": []}}
+td5c45809a476 {"minimal": {"train": false, "all": false, "labels": ["quill", "unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["quill", "unknown"], "tried": []}}
+td6147d0b13a4 {"minimal": {"train": false, "all": false, "labels": ["rowan"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["rowan"], "tried": []}}
+td73e9e529efc {"minimal": {"train": false, "all": false, "labels": ["indigo", "peat"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["indigo", "peat"], "tried": []}}
+tdffd960be65f {"minimal": {"train": false, "all": false, "labels": ["ochre"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["ochre"], "tried": []}}
+te253fe94fe1b {"minimal": {"train": false, "all": false, "labels": ["flint", "garnet", "unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["flint", "garnet", "unknown"], "tried": []}}
+tea128a015dad {"minimal": {"train": false, "all": false, "labels": ["juniper"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["juniper"], "tried": []}}
+tece2bc2f6c1f {"minimal": {"train": false, "all": false, "labels": ["unknown"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["unknown"], "tried": []}}
+tef9af5901a65 {"minimal": {"train": false, "all": false, "labels": ["vale"], "tried": []}, "specific": {"train": false, "all": false, "labels": ["vale"], "tried": []}}
+{"tasks": 33, "minimal": {"train": 1, "all": 0, "holdout_pass_rate": 0.0}, "specific": {"train": 1, "all": 0, "holdout_pass_rate": 0.0}}

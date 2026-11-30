@@ -1,0 +1,970 @@
+{
+ "summary": {
+  "full": {
+   "all": 0,
+   "holdout_pass_rate": 0.0,
+   "train": 22,
+   "train_with_lib_atom": 11
+  },
+  "norange": {
+   "all": 0,
+   "holdout_pass_rate": 0.0,
+   "train": 13,
+   "train_with_lib_atom": 9
+  },
+  "tasks": 33
+ },
+ "tasks": {
+  "t0a503a9d6b1a": {
+   "full": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 1,
+    "pos": "top",
+    "rules": [
+     "m[1] & 243 == 18"
+    ],
+    "train": true,
+    "variants": [
+     "wrong"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 1,
+    "pos": "top",
+    "rules": [
+     "m[1] & 243 == 18"
+    ],
+    "train": true,
+    "variants": [
+     "wrong"
+    ]
+   }
+  },
+  "t0e1d6f8d9432": {
+   "full": {
+    "all": false,
+    "labels": [
+     "jasper"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "m[7] == 189 and _u8(m, 1) & 127 == len(m) - 5 and m[13] == 91 and m[0] == 116 and m[2] == 155 and 18 <= m[3] <= 153"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "jasper"
+    ],
+    "lib_atoms_used": 2,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "m[7] == 189 and _u8(m, 1) & 127 == len(m) - 5 and m[13] == 91 and m[0] == 116 and m[2] == 155 and 0 <= _u8(m, 3) >> 6 <= 2"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   }
+  },
+  "t0eb1025b8570": {
+   "full": {
+    "all": false,
+    "labels": [
+     "vale"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 8,
+    "pos": "top",
+    "rules": [
+     "m[3] == 71 and m[len(m) - 2] == 13 and 34 <= m[13] <= 98 and m[9] & 224 == 64 and m[1] == 90 and m[2] == 78 and m[4] == 32 and m[7] == 88"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "vale"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "m[9] & 232 == 72 and 49 <= _u8(m, 13) <= 87 and len(m) == 16 and m[2] == 78 and m[3] == 71 and m[7] == 88"
+    ],
+    "train": true,
+    "variants": [
+     "wrong"
+    ]
+   }
+  },
+  "t142961d38fb2": {
+   "full": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 1,
+    "pos": "top",
+    "rules": [
+     "103 <= m[12] <= 118"
+    ],
+    "train": true,
+    "variants": [
+     "wrong"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t14b2009886e4": {
+   "full": {
+    "all": false,
+    "labels": [
+     "scree"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "scree"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t189ad5a384d2": {
+   "full": {
+    "all": false,
+    "labels": [
+     "loam"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "loam"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t1db603b0b542": {
+   "full": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 2,
+    "pos": "top",
+    "rules": [
+     "5 <= m[7] <= 18 and m[2] == 49"
+    ],
+    "train": true,
+    "variants": [
+     "wrong"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t2e855136c1cc": {
+   "full": {
+    "all": false,
+    "labels": [
+     "marl"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "m[15] == 170 and _u8(m, 1) == len(m) - 5 and m[2] == 223 and 151 <= m[7] <= 230 and m[3] & 32 == 0 and m[5] & 128 == 128"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "marl"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t379ecc546cac": {
+   "full": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t3ec6f18d1272": {
+   "full": {
+    "all": false,
+    "labels": [
+     "amber",
+     "xylem"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 12,
+    "pos": "top",
+    "rules": [
+     "m[10] == 209 and m[1] == 134 and m[0] == 116 and m[2] == 252 and m[3] & 160 == 0 and 2 <= m[6] <= 241",
+     "m[1] == 135 and len(m) == 12 and m[5] & 4 == 4 and m[0] == 116 and 2 <= m[3] <= 94 and m[7] == 164"
+    ],
+    "train": true,
+    "variants": [
+     "wrong",
+     "wrong"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "amber",
+     "xylem"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t400c6968552d": {
+   "full": {
+    "all": false,
+    "labels": [
+     "hollow"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 9,
+    "pos": "top",
+    "rules": [
+     "m[15] == 102 and m[2] == 158 and 21 <= m[14] <= 168 and m[0] == 175 and m[1] == 11 and 38 <= m[4] <= 246 and 73 <= m[6] <= 78 and m[9] == 158 and 54 <= m[13] <= 239"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "hollow"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t4318b25fe890": {
+   "full": {
+    "all": false,
+    "labels": [
+     "jasper",
+     "unknown"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 8,
+    "pos": "top",
+    "rules": [
+     "len(m) == 23 and _u16le(m, 4) == len(m) and 34 <= m[9] <= 240 and m[1] == 194 and m[2] == 184 and m[8] & 5 == 5 and m[15] & 242 == 0",
+     "m[7] == 120"
+    ],
+    "train": true,
+    "variants": [
+     "all",
+     "wrong"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "jasper",
+     "unknown"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 7,
+    "pos": "top",
+    "rules": [
+     "len(m) == 23 and m[14] & 59 == 41 and _u16le(m, 4) == len(m) and m[1] == 194 and m[2] == 184 and m[21] & 32 == 32",
+     "m[7] == 120"
+    ],
+    "train": true,
+    "variants": [
+     "wrong",
+     "wrong"
+    ]
+   }
+  },
+  "t49dd0f76c29c": {
+   "full": {
+    "all": false,
+    "labels": [
+     "eskar"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "m[2] == 95 and _u16le(m, 4) & 16383 == len(m) and m[3] == 3 and m[0] == 136 and m[1] == 46 and m[6] & 252 == 96"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "eskar"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "m[2] == 95 and _u16le(m, 4) & 16383 == len(m) and m[3] == 3 and m[0] == 136 and m[1] == 46 and m[6] & 252 == 96"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   }
+  },
+  "t4d6a595d4797": {
+   "full": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t614b4cf4bb72": {
+   "full": {
+    "all": false,
+    "labels": [
+     "delta",
+     "karst"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "delta",
+     "karst"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t68f9f1e7cf22": {
+   "full": {
+    "all": false,
+    "labels": [
+     "cedar",
+     "cobalt"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 12,
+    "pos": "top",
+    "rules": [
+     "m[5] == 9 and (_u16be(m, 4) & 8191) + 6 == len(m) and m[12] == 208 and m[3] == 229 and m[0] == 117",
+     "m[3] == 73 and 201 <= m[11] <= 232 and len(m) == 13 and m[0] == 117 and m[2] & 252 == 112 and 125 <= m[6] <= 138 and m[1] == 169"
+    ],
+    "train": true,
+    "variants": [
+     "all",
+     "all"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "cedar",
+     "cobalt"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t781274442a59": {
+   "full": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t8b2a357e53e2": {
+   "full": {
+    "all": false,
+    "labels": [
+     "isle"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "m[7] == 52 and _u8(m, 1) & 127 == len(m) - 5 and m[10] == 29 and m[2] == 236 and m[6] == 97 and m[3] & 160 == 0"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "isle"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "m[7] == 52 and _u8(m, 1) & 127 == len(m) - 5 and m[10] == 29 and m[2] == 236 and m[6] == 97 and m[3] & 160 == 0"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   }
+  },
+  "t8b6414649190": {
+   "full": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t93beb075e416": {
+   "full": {
+    "all": false,
+    "labels": [
+     "quartz",
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 11,
+    "pos": "top",
+    "rules": [
+     "m[18] & 248 == 8 and 34 <= m[13] <= 109 and m[2] == 77 and m[11] == 68 and m[0] == 69 and m[1] == 66 and m[3] == 72 and 56 <= m[6] <= 125 and m[7] & 224 == 32 and m[14] & 136 == 0",
+     "m[13] == 82"
+    ],
+    "train": true,
+    "variants": [
+     "wrong",
+     "wrong"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "quartz",
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "t9fbc75d274fc": {
+   "full": {
+    "all": false,
+    "labels": [
+     "scree"
+    ],
+    "lib_atoms_used": 2,
+    "n_atoms": 8,
+    "pos": "top",
+    "rules": [
+     "m[3] == 65 and _u8(m, len(m) - 2) == 13 and _u8(m, 11) & 15 == _u8(m, 9) >> 4 and m[0] == 81 and m[1] == 73 and m[2] == 70 and m[5] & 128 == 0 and m[15] == 10"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "scree"
+    ],
+    "lib_atoms_used": 2,
+    "n_atoms": 8,
+    "pos": "top",
+    "rules": [
+     "m[3] == 65 and _u8(m, len(m) - 2) == 13 and _u8(m, 11) & 15 == _u8(m, 9) >> 4 and m[0] == 81 and m[1] == 73 and m[2] == 70 and m[5] & 128 == 0 and m[15] == 10"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   }
+  },
+  "ta5b03c9d93cf": {
+   "full": {
+    "all": false,
+    "labels": [
+     "garnet",
+     "unknown"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 10,
+    "pos": "top",
+    "rules": [
+     "m[len(m) - 3] == 236 and _u16be(m, 4) + 6 == len(m) and m[1] == 240 and m[0] == 144 and m[2] & 252 == 80 and m[7] & 192 == 0 and m[8] & 128 == 128 and m[11] & 192 == 64 and m[12] & 248 == 0",
+     "m[12] == 255"
+    ],
+    "train": true,
+    "variants": [
+     "all",
+     "wrong"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "garnet",
+     "unknown"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 10,
+    "pos": "top",
+    "rules": [
+     "m[len(m) - 3] == 236 and _u16be(m, 4) + 6 == len(m) and m[1] == 240 and m[0] == 144 and m[2] & 252 == 80 and m[7] & 192 == 0 and m[8] & 128 == 128 and m[11] & 192 == 64 and m[12] & 248 == 0",
+     "m[12] == 255"
+    ],
+    "train": true,
+    "variants": [
+     "all",
+     "wrong"
+    ]
+   }
+  },
+  "tb40a700166c4": {
+   "full": {
+    "all": false,
+    "labels": [
+     "umber"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 7,
+    "pos": "top",
+    "rules": [
+     "len(m) == 14 and m[1] & 127 == 9 and m[0] == 22 and 49 <= m[6] <= 84 and m[9] == 151 and m[2] == 93 and 16 <= m[11] <= 21"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "umber"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "m[1] == 137 and len(m) == 14 and m[0] == 22 and m[6] & 144 == 16 and m[2] == 93 and m[9] == 151"
+    ],
+    "train": true,
+    "variants": [
+     "wrong"
+    ]
+   }
+  },
+  "tbdea7b935f31": {
+   "full": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "tc13c6e560a79": {
+   "full": {
+    "all": false,
+    "labels": [
+     "basalt",
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 7,
+    "pos": "top",
+    "rules": [
+     "m[2] == 70 and 35 <= m[7] <= 111 and m[4] == 32 and m[1] == 87 and m[3] == 72 and m[13] == 13",
+     "m[6] == 96"
+    ],
+    "train": true,
+    "variants": [
+     "wrong",
+     "wrong"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "basalt",
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "td5c45809a476": {
+   "full": {
+    "all": false,
+    "labels": [
+     "quill",
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "quill",
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "td6147d0b13a4": {
+   "full": {
+    "all": false,
+    "labels": [
+     "rowan"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "m[1] == 134 and len(m) == 11 and 3 <= m[3] <= 88 and m[10] == 220 and m[0] == 185 and m[6] & 128 == 0"
+    ],
+    "train": true,
+    "variants": [
+     "wrong"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "rowan"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "m[1] == 134 and len(m) == 11 and m[3] & 160 == 0 and m[10] == 220 and m[0] == 185 and m[6] & 128 == 0"
+    ],
+    "train": true,
+    "variants": [
+     "wrong"
+    ]
+   }
+  },
+  "td73e9e529efc": {
+   "full": {
+    "all": false,
+    "labels": [
+     "indigo",
+     "peat"
+    ],
+    "lib_atoms_used": 2,
+    "n_atoms": 12,
+    "pos": "top",
+    "rules": [
+     "m[3] == 94 and (_u16be(m, 4) & 4095) + 6 == len(m) and m[0] == 153 and m[1] == 202 and m[2] & 243 == 64 and m[7] & 240 == 128",
+     "m[8] == 204 and (_u16be(m, 4) & 4095) + 6 == len(m) and m[2] & 243 == 64 and m[3] == 111 and m[1] == 202 and 0 <= m[4] <= 192"
+    ],
+    "train": true,
+    "variants": [
+     "all",
+     "all"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "indigo",
+     "peat"
+    ],
+    "lib_atoms_used": 2,
+    "n_atoms": 12,
+    "pos": "top",
+    "rules": [
+     "m[3] == 94 and (_u16be(m, 4) & 4095) + 6 == len(m) and m[0] == 153 and m[1] == 202 and m[2] & 243 == 64 and m[7] & 240 == 128",
+     "m[8] == 204 and (_u16be(m, 4) & 4095) + 6 == len(m) and m[2] & 243 == 64 and m[3] == 111 and m[1] == 202 and m[7] == 127"
+    ],
+    "train": true,
+    "variants": [
+     "all",
+     "all"
+    ]
+   }
+  },
+  "tdffd960be65f": {
+   "full": {
+    "all": false,
+    "labels": [
+     "ochre"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 7,
+    "pos": "top",
+    "rules": [
+     "m[9] == 78 and _u8(m, 1) == len(m) - 5 and m[0] == 22 and m[8] == 168 and 5 <= m[3] <= 95 and m[2] == 126 and m[10] == 179"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "ochre"
+    ],
+    "lib_atoms_used": 1,
+    "n_atoms": 7,
+    "pos": "top",
+    "rules": [
+     "m[9] == 78 and _u8(m, 1) == len(m) - 5 and m[0] == 22 and m[8] == 168 and m[10] == 179 and m[2] == 126 and m[3] & 160 == 0"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   }
+  },
+  "te253fe94fe1b": {
+   "full": {
+    "all": false,
+    "labels": [
+     "flint",
+     "garnet",
+     "unknown"
+    ],
+    "lib_atoms_used": 2,
+    "n_atoms": 13,
+    "pos": "top",
+    "rules": [
+     "m[3] == 242 and _u16be(m, 4) + 6 == len(m) and m[0] == 142 and m[2] & 248 == 128",
+     "len(m) == 12 and _u16be(m, 4) + 6 == len(m) and m[0] == 142 and m[3] == 194 and m[1] == 44 and m[7] & 128 == 0 and m[2] & 248 == 128 and 19 <= m[6] <= 226",
+     "len(m) == 9"
+    ],
+    "train": true,
+    "variants": [
+     "all",
+     "all",
+     "wrong"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "flint",
+     "garnet",
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "tea128a015dad": {
+   "full": {
+    "all": false,
+    "labels": [
+     "juniper"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "juniper"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "tece2bc2f6c1f": {
+   "full": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "unknown"
+    ],
+    "lib_atoms_used": 0,
+    "train": false,
+    "tried": []
+   }
+  },
+  "tef9af5901a65": {
+   "full": {
+    "all": false,
+    "labels": [
+     "vale"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "len(m) == 17 and 32 <= m[8] <= 58 and m[2] & 243 == 128 and m[0] == 78 and m[1] == 244 and m[5] == 11"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   },
+   "norange": {
+    "all": false,
+    "labels": [
+     "vale"
+    ],
+    "lib_atoms_used": 0,
+    "n_atoms": 6,
+    "pos": "top",
+    "rules": [
+     "len(m) == 17 and m[8] & 224 == 32 and m[2] & 243 == 128 and m[5] == 11 and m[0] == 78 and m[1] == 244"
+    ],
+    "train": true,
+    "variants": [
+     "all"
+    ]
+   }
+  }
+ }
+}
