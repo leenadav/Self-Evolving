@@ -4,7 +4,8 @@
 #   static   pins and freezes (check_pins.py), the hidden-data guard, compile, ruff (correctness rules,
 #            research/ci/ruff.toml), the workflow policy, R&D isolation (MF10, check_rnd_isolation.py), and the
 #            suite registry (every suite in research/ is run);
-#   suites   every unittest suite and --self-test listed in research/ci/suites.json, in parallel shards;
+#   suites   every unittest suite and --self-test in research/ (research/ci/suites.json), in parallel shards; a
+#            pull request runs only the suites its change touches (research/ci/affected.py), main runs all;
 #   go       the clone rebuilt from the committed patches against its freezes, its Go tests, and gofmt, vet and
 #            build of the falsifier's Go tools (knockout classifier, G-KO kinds_v3);
 #   ci-ok    one check that is green only when all of the above are: the one to require on main.
@@ -96,6 +97,10 @@ jobs:
         shard: [slow-a, slow-b, mid, fast]
     env:
       TIER: ${{ inputs.tier || (github.event_name == 'schedule' && 'nightly') || 'pr' }}
+      # A pull request runs only the suites its change touches (research/ci/affected.py: protected paths and shared
+      # libraries still run everything); a push to main, the nightly run and a manual run run every suite. HEAD is
+      # the PR's merge commit, so HEAD^1 is the base tip (fetch-depth 2).
+      CHANGED_FROM: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
     steps:
       - name: Harden runner egress
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -104,6 +109,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2   # HEAD^1, the base tip of a PR's merge commit
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PY_VERSION }}
@@ -120,7 +126,7 @@ jobs:
       - name: Allow unprivileged user namespaces (the arm harness sandbox; ubuntu-24.04 blocks them by default)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Run the ${{ matrix.shard }} shard
-        run: python -B research/ci/run_suites.py --shard "${{ matrix.shard }}" --tier "$TIER" --summary "$GITHUB_STEP_SUMMARY"
+        run: python -B research/ci/run_suites.py --shard "${{ matrix.shard }}" --tier "$TIER" --changed-from "$CHANGED_FROM" --summary "$GITHUB_STEP_SUMMARY"
 
   go:
     name: clone freeze, Go tests, falsifier Go tools
