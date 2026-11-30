@@ -130,4 +130,4 @@ class Universe(unittest.TestCase):
         r = E.Run(FakeAd(), G.LocalGateStub(lambda req: (False, "x")), p, cand_cap=10, localize="off", length_knowledge=False)
         start = list(S.read_records(p))[0]["payload"]
         self.assertEqual((start["localize"], start["length_knowledge"]), ("off", False))
-        self.assertIsNone(r.length_knowledge({"input_cluster": {"input_ids": ["a"]}}) if not r.use_length_knowledge else None)
+        self.assertFalse(r.use_length_knowledge)

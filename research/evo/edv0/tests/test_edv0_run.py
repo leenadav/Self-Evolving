@@ -452,12 +452,8 @@ if __name__ == "__main__":
 
 class LengthKnowledge(unittest.TestCase):
     def test_gap_payload_lengths_become_acquired_values(self):
-        class Ad(object):
-            def gap_payloads(self, g):
-                return [b"x" * 36] * 5
-        r = E.Run.__new__(E.Run)
-        r.ad = Ad()
-        k = r.length_knowledge({"input_cluster": {"input_ids": ["a"]}})
+        from adapter.protocol import adapter as PA     # shared: every arm's acquire(gap) holds it (PI 21:50Z)
+        k = PA.length_record([b"x" * 36] * 5)
         self.assertEqual((k["kind"], k["provenance"], k["payload"]["values"]), ("traffic_field", "acquired", [36]))
         e = OP.one_atom_replace("f.go", ["\tif len(data) < 37 {"], [1], OP.knowledge_values([k]))
         self.assertEqual(e[0]["new"], "\tif len(data) < 36 {")
@@ -481,12 +477,8 @@ class LengthKnowledgeScope(unittest.TestCase):
     failing input sits on the boundary and there are at most 4 distinct failing lengths (or the boundary is the min or max)."""
 
     def offered(self, lengths, line, needed):
-        class Ad(object):
-            def gap_payloads(self, g):
-                return [b"x" * n for n in lengths]
-        r = E.Run.__new__(E.Run)
-        r.ad = Ad()
-        k = r.length_knowledge({"input_cluster": {"input_ids": ["a"]}})
+        from adapter.protocol import adapter as PA
+        k = PA.length_record([b"x" * n for n in lengths])
         news = [e["new"] for e in OP.one_atom_replace("f.go", [line], [1], OP.knowledge_values([k]))]
         return k["payload"]["values"], needed in news
 
@@ -505,3 +497,32 @@ class LengthKnowledgeScope(unittest.TestCase):
     def test_5_more_than_four_lengths_with_a_mid_range_constant_is_not_offered(self):
         vals, ok = self.offered([30, 31, 33, 35, 40], "\tif len(data) < 41 {", "\tif len(data) < 33 {")
         self.assertEqual((vals, ok), ([30, 40], False))
+
+
+class LengthKnowledgeIsShared(unittest.TestCase):
+    """PI 21:50Z: the record comes from the shared adapter acquire(gap), so SYSTEM adds nothing of its own; the dev-only
+    ablation drops it."""
+
+    def test_driver_adds_no_knowledge_of_its_own_and_the_ablation_drops_the_shared_record(self):
+        import tempfile
+        rec = {"kind": "traffic_field", "provenance": "acquired", "payload": {"field": "first_payload_length", "values": [36]}}
+
+        class Ad(object):
+            def acquire(self, m1):
+                return [dict(rec), {"kind": "label", "provenance": "supplied", "payload": {"family": "x"}}]
+
+            def candidates(self, m1, knowledge):
+                return []
+
+            def tree_id(self):
+                return "t"
+        for flag, want in ((True, 2), (False, 1)):
+            d = tempfile.mkdtemp()
+            r = E.Run(Ad(), G.LocalGateStub(lambda req: (False, "x")), os.path.join(d, "l.jsonl"), cand_cap=10, length_knowledge=flag)
+            r.cur = {"gap": "g"}
+            r.operator_candidates = lambda m1, k: ([], collections.Counter())
+            r.acquire({"id": "g", "m1": {"gap_id": "g"}})
+            ks = [x["payload"]["record"] for x in S.read_records(os.path.join(d, "l.jsonl")) if x["payload"].get("stage") == "knowledge_in"]
+            self.assertEqual(len(ks), want, flag)
+            import shutil
+            shutil.rmtree(d)

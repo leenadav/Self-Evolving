@@ -280,10 +280,9 @@ class Run(object):
         m1, cur = gap["m1"], self.cur
         t0 = cpu_s()
         knowledge = list(self.ad.acquire(m1))
-        shared_knowledge = list(knowledge)
-        lk = self.length_knowledge(m1) if getattr(self, "use_length_knowledge", True) else None
-        if lk:
-            knowledge.append(lk)
+        if not getattr(self, "use_length_knowledge", True):   # dev-only ablation: drop the shared length record
+            knowledge = [k for k in knowledge if (k.get("payload") or {}).get("field") != "first_payload_length"]
+        shared_knowledge = list(knowledge)   # since PI 21:50Z length knowledge lives in the shared adapter acquire(gap)
         for k in knowledge:
             prov = k.get("provenance") if k.get("provenance") in S.PROVENANCE else "acquired"
             self.store.append("verification", prov, {"stage": "knowledge_in", "gap": gap["id"], "record": k})
@@ -292,7 +291,7 @@ class Run(object):
         cands = list(self.ad.candidates(m1, knowledge))
         ops, lib = self.operator_candidates(m1, knowledge)
         # the arms' shared universe (CF 21:41Z): the first 200 of M2 plus the operator list on M1's own sites with the
-        # shared adapter knowledge; a SYSTEM-only candidate comes from the added family sites or the length knowledge
+        # shared adapter knowledge; a SYSTEM-only candidate comes from the added family sites
         m1_orig = cur.get("m1_orig") or m1
         shared_ops = ops if m1_orig is m1 and len(shared_knowledge) == len(knowledge) else self.operator_candidates(m1_orig, shared_knowledge)[0]
         shared = {c["diff"] for c in list(cands)[:200]} | {c["diff"] for c in shared_ops}
@@ -375,7 +374,8 @@ class Run(object):
         cur["discovery_cpu_s"] = cpu_s() - t1
         if not ordered:
             cur["stage"] = "acquire:none"
-        elif chosen is None:
+            return None
+        if chosen is None:
             cur["stage"] = ("budget:exhausted" if tally["budget_exhausted"] and (tally.get("valid_unaffordable") or not (
                 tally["dev_invalid"] or tally["dev_unknown"] or tally["witness_invalid"])) else
                             "build:all_failed" if tally["built"] == 0 else
@@ -397,36 +397,6 @@ class Run(object):
         n = int(round(len(uncertain) / (1.0 - O.BOUNDARY_SHARE))) if uncertain else len(pool)
         n = min(n, len(uncertain) + len(pool))
         return O.plan_observations(n, uncertain, pool, seed="%s:%s" % (self.seed, gap_key(m1)))
-
-    def length_knowledge(self, m1):
-        """Acquired traffic knowledge: the first-payload lengths of the gap's own inputs (all distinct ones when there are at
-        most 4, else min and max). A bound that rejects exactly these inputs needs one of them (ko-lifx: 36). None when the
-        adapter cannot give the payloads."""
-        get = getattr(self.ad, "gap_payloads", None)
-        if get is None and hasattr(self.ad, "_input_bytes"):
-            try:
-                from adapter.protocol import frames as FR
-            except ImportError:
-                FR = None
-
-            def get(g):
-                out = []
-                for i in (g.get("input_cluster") or {}).get("input_ids") or []:
-                    dec = FR.decode(self.ad._input_bytes(i)) if FR else None
-                    first = next((p for d, p in dec[2] if p), b"") if dec else b""
-                    out.append(first)
-                return out
-        if get is None:
-            return None
-        try:
-            ls = sorted({len(p) for p in get(m1) if p})
-        except (OSError, KeyError, ValueError):
-            return None
-        if not ls:
-            return None
-        vals = ls if len(ls) <= 4 else [ls[0], ls[-1]]
-        return {"kind": "traffic_field", "provenance": "acquired", "payload": {"field": "first_payload_length", "values": vals,
-                                                                                "source": "the gap's own inputs"}}
 
     def gap_inputs(self, m1):
         """The gap's own input ids and, when the adapter can give them, their bytes (hex): witnesses on these are not

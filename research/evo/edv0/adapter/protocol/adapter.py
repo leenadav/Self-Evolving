@@ -39,6 +39,18 @@ def _sha(b):
     return hashlib.sha256(b).hexdigest()
 
 
+def length_record(payloads):
+    """Acquired traffic_field knowledge from the gap's own inputs: their distinct first-payload lengths (all of them when there
+    are at most 4, else the minimum and the maximum). A bound that rejects exactly these inputs needs one of them. Written
+    after the ko-lifx dev failure (circular for ko-lifx, n=1); scope in e2e1_prereg/NOTE_LENGTH_KNOWLEDGE_RULE.md."""
+    ls = sorted({len(p) for p in payloads if p})
+    if not ls:
+        return None
+    vals = ls if len(ls) <= 4 else [ls[0], ls[-1]]
+    return {"kind": "traffic_field", "provenance": "acquired", "source": "traffic: the gap's own inputs",
+            "payload": {"field": "first_payload_length", "values": vals, "source": "the gap's own inputs"}}
+
+
 def _entropy_ratio(b):
     b = b[:256]
     if len(b) < 32:
@@ -394,6 +406,9 @@ class ProtocolAdapter(object):
         gid = gap["gap_id"]
         recs = []
         ev = self.evidence(gap)
+        lk = self.length_knowledge(gap)
+        if lk:
+            recs.append(lk)
         if ev["family_hint"]:
             recs.append({"kind": "label", "payload": {"family": ev["family_hint"], "n": ev["n_samples"]}, "provenance": "supplied",
                          "source": "traffic labels (families.py)"})
@@ -448,6 +463,24 @@ class ProtocolAdapter(object):
                 recs.append({"kind": "no_space", "payload": json.load(f), "provenance": "acquired", "source": "m2"})
         self.m2_spaces[gid] = cands
         return recs
+
+    def gap_payloads(self, gap):
+        """The first non-empty payload of each of the gap's own inputs (any direction), in input order."""
+        out = []
+        for i in self._gap_ids(gap):
+            if i not in self.by_id:
+                continue
+            dec = FR.decode(self._input_bytes(i))
+            out.append(next((p for d, p in dec[2] if p), b"") if dec else b"")
+        return out
+
+    def length_knowledge(self, gap):
+        """Shared acquired traffic knowledge (PI 21:50Z, moved here from the EDv0 driver so every arm's acquire(gap) holds it):
+        length_record() of the gap's own first payloads. None when there is none."""
+        try:
+            return length_record(self.gap_payloads(gap))
+        except (OSError, KeyError, ValueError):
+            return None
 
     def candidates(self, gap, knowledge=None):
         """M2's candidates for the gap, in M2's search order (harm ascending, gain descending, size)."""
