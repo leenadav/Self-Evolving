@@ -111,7 +111,7 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
         r.ad, r.seed, r.labels, r.cap = proto, seed, labels, cand_cap
         r.checks, r._wkeys, r.cur = {}, set(), None    # 12e397a attributes; none of the bound methods charges
         r.localize_mode = "add"                          # fd8ca60; the bound methods do not localize
-        r.use_length_knowledge = False                   # the arms' knowledge is the shared one (adapter records only)
+        r.use_length_knowledge = True                    # e011436: length knowledge is in the shared adapter.acquire
         return r
 
     def extra(gap, knowledge, proto):
@@ -144,6 +144,8 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
             return RUN.Run.evidence(r, {"id": gap_key(gap), "m1": gap})
 
     submittable = getattr(RUN.Run, "submittable", None)   # #372 2177331, a staticmethod: f(dv) -> bool
+    vacuous = getattr(getattr(RUN, "OP", None), "vacuous_diff", None)   # #372 48fe6d0: vacuous guards go last
+    canonical = getattr(getattr(RUN, "S", None), "canonical", None)     # the store's canonical JSON (knowledge_hash)
 
     gap_inputs = None
     if hasattr(RUN.Run, "gap_inputs"):
@@ -155,7 +157,7 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
         """SYSTEM's withheld-labels filter (Run.acquire): label-sourced M2 candidates are dropped in that mode."""
         return not (labels == "withheld" and (cand.get("meta") or {}).get("value_source") == "labels")
     return {"extra": extra, "plan": plan, "dev_check": dev_check, "keep": keep, "evidence": evidence, "guard_log": guard_log, "gap_inputs": gap_inputs,
-            "submittable": submittable, "seed": seed, "labels": labels,
+            "submittable": submittable, "vacuous": vacuous, "canonical": canonical, "seed": seed, "labels": labels,
             "cand_cap": cand_cap, "cap_unit": cap_unit, "closure": closure}
 
 
@@ -183,6 +185,9 @@ class EvoShim(object):
         self.plan = plan                        # SYSTEM's Run.plan via load_system (CF ruling: same plan for all arms)
         self.system_seed = self.system_cand_cap = None
         self.dev_check = self.keep = self.evidence = self.gap_inputs = self.submittable = None
+        self.vacuous = self.canonical = None
+        self.item_info = {}                     # per item: knowledge_sha256, list sizes, n_vacuous_last (logged)
+        self.system_list = {}                   # per item: SYSTEM's pre-truncation list [(candidate_id, diff)], in order
         self.expect_m1_vocabulary, self.m1_vocabulary = expect_m1_vocabulary, None   # SYSTEM's M1 mode ("exact")
         if system is not None:                  # the dict load_system returns: binds operators, plan, seed and cand_cap
             if extra_candidates is not None or plan is not None:
@@ -192,6 +197,7 @@ class EvoShim(object):
             self.evidence = system.get("evidence")      # SYSTEM's Run.evidence: the arms triage on SYSTEM's features
             self.gap_inputs = system.get("gap_inputs")
             self.submittable = system.get("submittable")
+            self.vacuous, self.canonical = system.get("vacuous"), system.get("canonical")
             self.system_seed, self.system_cand_cap = system["seed"], system["cand_cap"]
         self._know, self._art, self._dev = {}, {}, {}
         self._cpu_acq, self._cpu_t0 = {}, {}
@@ -235,10 +241,15 @@ class EvoShim(object):
         gap = self._refresh(item)
         know = self._knowledge(item)
         raw = list(self.p.candidates(gap, know) or [])
-        if self.extra is not None:
-            raw += list(self.extra(gap, know, self.p) or [])
-        if self.keep is not None:
+        if self.extra is not None:                  # SYSTEM's Run.acquire: operators after M2, deduped against M2 by diff
+            m2 = {c["diff"] for c in raw}
+            raw += [c for c in (self.extra(gap, know, self.p) or []) if c["diff"] not in m2]
+        if self.keep is not None:                   # then SYSTEM's withheld-labels filter
             raw = [c for c in raw if self.keep(c)]
+        self.system_list[item["id"]] = [(c.get("candidate_id"), c["diff"]) for c in raw]
+        info = {"n_knowledge": len(know), "n_list": len(raw)}
+        if self.canonical is not None:
+            info["knowledge_sha256"] = hashlib.sha256(self.canonical(know).encode()).hexdigest()
         out, seen = [], set()
         for c in raw:
             meta = c.get("meta") or {}
@@ -253,7 +264,11 @@ class EvoShim(object):
             out.append({"edit": edit, "kind": str(c.get("template") or meta.get("kind") or "unknown"),
                         "atoms": len(atoms) if isinstance(atoms, (list, tuple)) else int(atoms), "site": str(meta.get("site", meta.get("line", ""))),
                         "constants": [str(v) for v in consts],
+                        "vacuous": bool(self.vacuous(c["diff"])) if self.vacuous is not None else False,
                         "_diff": c["diff"], "_id": c.get("candidate_id")})
+        info["n_vacuous_last"] = sum(1 for c in out if c["vacuous"])
+        info["n_arm_candidates"] = len(out)
+        self.item_info[item["id"]] = info
         return out
 
     def spec_constants(self, item):
@@ -294,6 +309,10 @@ class EvoShim(object):
             self.witnesses_seen.append(dict(w, site=cand["site"], gap=item["id"], in_gap=in_gap,
                                             candidate_edit_sha256=_sha(cand["edit"])))
         return r.get("verdict", "UNKNOWN")
+
+    def item_meta(self, item):
+        """Logged on the item's generate event: knowledge_sha256 (SYSTEM's knowledge_hash), n_vacuous_last, sizes."""
+        return dict(self.item_info.get(item["id"], {}))
 
     def acquisition_cpu(self, item):
         """CPU of this gap's knowledge acquisition (the adapter's M2 run), measured around acquire()."""

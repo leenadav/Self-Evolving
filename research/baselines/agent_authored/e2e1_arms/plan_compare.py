@@ -42,6 +42,12 @@ def system_knowledge(run, know, m1):
     return know, lk
 
 
+def S_canon(run, obj):
+    import sys as _s
+    st = getattr(_s.modules.get(type(run).__module__), "S", None)
+    return st.canonical(obj) if st is not None else json.dumps(obj, sort_keys=True, separators=(",", ":"))
+
+
 def values_of(know):
     out = set()
     for k in know:
@@ -147,7 +153,10 @@ def main(argv=None):
         loc_ids, raw_ids = {i for i, _ in sys_loc_c}, {i for i, _ in sys_raw_c}
         adm = place(admitted.get(gid, []), arm_ids, raw_ids, loc_ids)
         lk_vals = {json.dumps(v, sort_keys=True) for v in ((lk or {}).get("payload") or {}).get("values", [])}
-        knowledge = {"length_record": lk, "length_values_already_in_arm_knowledge": sorted(lk_vals & values_of(arm_know)),
+        sys_list = [d for _, d in sys_raw_c]
+        knowledge = {"arm_knowledge_sha256": sh.item_meta(it).get("knowledge_sha256"),
+                     "system_knowledge_sha256": hashlib.sha256(S_canon(run, sys_know).encode()).hexdigest(),
+                     "length_record": lk, "length_values_already_in_arm_knowledge": sorted(lk_vals & values_of(arm_know)),
                      "length_values_only_system": sorted(lk_vals - values_of(arm_know)),
                      "arm_values": len(values_of(arm_know)), "system_values": len(values_of(sys_know))}
         arm_plan = sh.plan(m1, ad) if sh.plan else None
@@ -158,7 +167,8 @@ def main(argv=None):
             "ids": {"arm": sorted(arm_ids, key=str), "system_no_localize": sorted(raw_ids, key=str),
                     "system": sorted(loc_ids, key=str)}, "n_m1_sites": len(m1.get("sites") or []), "n_localized_sites": len(m1_loc.get("sites") or []),
             "family_sites": len(run.cur.get("family_sites") or []),
-            "cands": {"arm": len(arm), "system_no_localize": len(sys_raw), "system": len(sys_loc),
+            "cands": {"arm_pre_truncation_list_eq_system": [d for _, d in sh.system_list[gid]] == sys_list,
+                      "n_vacuous_last": sh.item_meta(it).get("n_vacuous_last"), "arm": len(arm), "system_no_localize": len(sys_raw), "system": len(sys_loc),
                       "arm_eq_system_no_localize_ordered_list": arm == sys_raw,
                       "arm_eq_system_set": set(arm) == set(sys_loc),
                       "only_system": len(set(sys_loc) - set(arm)), "only_arm": len(set(arm) - set(sys_loc)),

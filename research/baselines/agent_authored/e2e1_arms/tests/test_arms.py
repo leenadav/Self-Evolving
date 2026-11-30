@@ -521,6 +521,66 @@ class ShimTests(unittest.TestCase):
             self.assertEqual(bool(subs), reaches, dv)
             self.assertTrue(all(e["verdict"] == dv["verdict"] and e["submittable"] == reaches for e in devs))
 
+    def test_pre_truncation_list_vacuous_last_and_knowledge_hash_match_system(self):
+        """CF via the loop lane (#372 e011436, 48fe6d0): the arms' list before any cap equals SYSTEM's (M2, then the
+        operators not already in M2, then the withheld filter), vacuous guards are tried last, and the per-gap
+        knowledge hash is SYSTEM's sha256 of the store's canonical JSON of the same adapter.acquire(gap)."""
+        d = tempfile.mkdtemp()
+        try:
+            for pkg in ("run", "core"):
+                os.makedirs(os.path.join(d, pkg))
+                open(os.path.join(d, pkg, "__init__.py"), "w").close()
+            with open(os.path.join(d, "core", "store.py"), "w") as f:
+                f.write("import json\ndef canonical(obj):\n"
+                        "    return json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=True)\n")
+            with open(os.path.join(d, "run", "operators.py"), "w") as f:
+                f.write("def vacuous_diff(diff):\n    return '>= 0' in diff\n")
+            with open(os.path.join(d, "run", "edv0.py"), "w") as f:
+                f.write("from core import store as S\nfrom run import operators as OP\n"
+                        "class Run(object):\n"
+                        "    def __init__(self, adapter, gate, log_path, cand_cap, seed=0):\n        pass\n"
+                        "    def plan(self, m1):\n        return None\n"
+                        "    def operator_candidates(self, m1, k):\n"
+                        "        tag = 'g1' if m1['input_cluster']['input_ids'] == ['a'] else 'g2'\n"
+                        "        return [{'candidate_id': 'dup', 'diff': '--- %s 1' % tag, 'template': 't'},\n"
+                        "                {'candidate_id': 'vac', 'diff': '+ if len(p) >= 0 %s' % tag, 'template': 'replace_atom'},\n"
+                        "                {'candidate_id': 'op', 'diff': '+ x %s' % tag, 'template': 'replace_atom'}], {}\n")
+            sysd = S.load_system(d, seed=0, expect_cand_cap=40)
+            import hashlib as H
+            sh = S.EvoShim(FakeProto(), FakeGate(), clock=lambda s: None, system=sysd)
+            led = A.Ledger("FRESH-M2", SALT, 40)
+            R._run("FRESH-M2", sh, 40, SALT, triage, R.build_state("FRESH-M2", led), led, None)
+            for it in sh.items():
+                gid, g = it["id"], it["_gap"]
+                tag = "g1" if g["input_cluster"]["input_ids"] == ["a"] else "g2"
+                m2 = ["--- %s %d" % (tag, i) for i in range(3)]
+                system = m2 + ["+ if len(p) >= 0 %s" % tag, "+ x %s" % tag]          # SYSTEM's Run.acquire list
+                self.assertEqual([x[1] for x in sh.system_list[gid]], system)
+                know = FakeProto().acquire(g)
+                canon = json.dumps(know, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+                self.assertEqual(sh.item_meta(it)["knowledge_sha256"], H.sha256(canon.encode()).hexdigest())
+                self.assertEqual(sh.item_meta(it)["n_vacuous_last"], 1)
+            gens = [e for e in led.events if e["op"] == "generate" and "n_candidates" in e]
+            self.assertTrue(gens and all(e["n_vacuous_last"] == 1 and len(e["knowledge_sha256"]) == 64 for e in gens))
+            cs = [dict(c) for c in sh.candidates(sh.items()[0])]
+            vac = [c for c in cs if c["vacuous"]]
+            for arm in ("FRESH-M2", "SPEC-FRESH", "FRESH-STRONG"):
+                order, rem = [], list(cs)
+                while rem:
+                    c = R._next(arm, SALT, rem, set(), ["x"], R.ArmState(arm), P.FailTable(1), set())
+                    rem.remove(c)
+                    order.append(c)
+                self.assertEqual(order[-len(vac):], vac, arm)
+            for it in {e["item"] for e in led.events if e["op"] == "dev"}:
+                tried = [e["edit"] for e in led.events if e["op"] == "build" and e["item"] == it]
+                vac = [k for k, t in enumerate(tried) if ">= 0" in t]
+                self.assertTrue(all(k == len(tried) - 1 for k in vac))      # only ever the last one tried
+        finally:
+            for m in [m for m in sys.modules if m in ("run", "core") or m.startswith(("run.", "core."))]:
+                del sys.modules[m]
+            sys.path[:] = [p for p in sys.path if p != d]
+            shutil.rmtree(d)
+
     def test_load_system_with_the_cap_as_a_required_run_parameter(self):
         d = tempfile.mkdtemp()
         try:

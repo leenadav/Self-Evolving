@@ -63,7 +63,10 @@ def _next(arm, salt, remaining, spec_consts, obs, st, gap_table, failing_sites):
         key = lambda c: P.witness_key(salt, c, spec_consts, gap_table, obs, failing_sites)
     else:
         raise ValueError(arm)
-    return min(remaining, key=key)
+    # SYSTEM's vacuous-guard rule (#372 48fe6d0), shared by every arm: a candidate whose diff adds a constant
+    # length-vs-0 comparison is tried after every other candidate, never dropped
+    live = [c for c in remaining if not c.get("vacuous")]
+    return min(live or remaining, key=key)
 
 
 def run_arm(arm, adapter, cap, salt, triage, state=None, meter=None, search_log=None):
@@ -142,6 +145,7 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
         acq = getattr(adapter, "acquisition_cpu", None)
         led.event("generate", item=iid, gap_checks=n, n_candidates=len(cands), check_cap=cap,
                   acquisition_cpu_s=acq(item) if callable(acq) else None,
+                  **(adapter.item_meta(item) if callable(getattr(adapter, "item_meta", None)) else {}),
                   system_cand_cap=getattr(adapter, "system_cand_cap", None))
         spec_consts = set(adapter.spec_constants(item)) if arm in USES_SPEC else set()
         failing_sites = set()
