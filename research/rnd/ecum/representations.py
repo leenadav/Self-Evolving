@@ -22,7 +22,9 @@ stay the same code.
   at w = 1/2 over COLD (interleave.interleave), so the 2p guard holds for every representation.
 - n_entries(store_bytes) -> int: used to truncate IRRELEVANT to SELF's size.
 - CLAIMS and claims_sha256(): {"preserved": [...], "permuted": [...]}, what SHUFFLED keeps and what it breaks, hash-frozen
-  before the pilot (CF condition 4). The builder file prints the same with --claims (the JSON line, then its sha256).
+  before the pilot (CF condition 4). The builder file prints the same with --claims (the JSON line, then its sha256),
+  and with --marginals --in STORE --out JSON writes {"marginals", "joints"} of one store, for the audit's point 3 on
+  the production SHUFFLED stores and their unshuffled sources.
 - joints(store_bytes) -> JSON-able: the permuted joints. moved_fraction(orig, shuffled) -> float: the fraction of
   entries whose permuted field SHUFFLED changed (CF condition 5).
 
@@ -76,10 +78,7 @@ class KEntries1:
     def marginals(store_bytes):
         """CLAIMS["preserved"]: the kind, value-rule, offset and key multisets and the entry count (SHUFFLED permutes
         the shape key across entries, so each multiset stays; the joints of key with kind and vrule do not)."""
-        es = json.loads(store_bytes)["entries"]
-        m = {f: sorted(str(e[f]) for e in es) for f in ("kind", "vrule", "off", "key")}
-        m["n_entries"] = len(es)
-        return m
+        return KB.marginals(store_bytes)
 
     CLAIMS = KB.CLAIMS
 
@@ -244,6 +243,12 @@ def _jail_check(rep, log, built, d):
     run(["--shuffle-seed", "seed-a", "--in", os.path.join(j, "out"), "--out", os.path.join(j, "sh")])
     with open(os.path.join(j, "sh"), "rb") as f:
         assert f.read() == rep.shuffle(built, "seed-a"), "the builder's --shuffle-seed step differs from shuffle()"
+    for src in ("out", "sh"):
+        run(["--marginals", "--in", os.path.join(j, src), "--out", os.path.join(j, src + ".m")])
+        with open(os.path.join(j, src), "rb") as f, open(os.path.join(j, src + ".m"), "rb") as g:
+            sb = f.read()
+            assert json.loads(g.read()) == {"marginals": rep.marginals(sb), "joints": rep.joints(sb)}, \
+                "the builder's --marginals step differs from marginals() and joints()"
     line, h = run(["--claims"]).decode().split("\n")[:2]
     assert json.loads(line) == rep.CLAIMS and h == rep.claims_sha256(), "--claims differs from CLAIMS"
 

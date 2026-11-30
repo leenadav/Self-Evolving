@@ -5,6 +5,7 @@
   python3 -B k_builder.py --log LOG --before-cycle J --out PREFIX   (export the log prefix of cycles < J)
   python3 -B k_builder.py --shuffle-seed SEED --in STORE --out SHUFFLED   (the SHUFFLED placebo)
   python3 -B k_builder.py --schema | --claims | --self-test     (--claims: what SHUFFLED preserves and permutes)
+  python3 -I -B k_builder.py --marginals --in STORE --out JSON   (that store's claimed marginals and joints)
 
 This file is self-contained (standard library only, no sibling import). The contract falsifier's audit
 (ecum_audit_cf.py, point 3) copies it alone into an empty directory and runs it under `env -i` and `python3 -I`.
@@ -213,6 +214,14 @@ def claims_sha256():
     return sha(canon(CLAIMS).encode())
 
 
+def marginals(store_bytes):
+    """CLAIMS["preserved"]: the kind, vrule, offset and key multisets and the entry count."""
+    es = json.loads(store_bytes)["entries"]
+    m = {f: sorted(str(e[f]) for e in es) for f in ("kind", "vrule", "off", "key")}
+    m["n_entries"] = len(es)
+    return m
+
+
 def joints(store_bytes):
     """The joints SHUFFLED breaks (CLAIMS["permuted"])."""
     es = json.loads(store_bytes)["entries"]
@@ -363,6 +372,7 @@ def main(argv=None):
     ap.add_argument("--out")
     ap.add_argument("--schema", action="store_true")
     ap.add_argument("--claims", action="store_true")
+    ap.add_argument("--marginals", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
@@ -371,6 +381,12 @@ def main(argv=None):
     if a.claims:
         print(canon(CLAIMS))
         print(claims_sha256())
+        return 0
+    if a.marginals:  # the audit's point 3 on production stores: claimed marginals and joints of one store
+        with open(a.inp, "rb") as f:
+            sb = f.read()
+        with open(a.out, "wb") as f:
+            f.write(canon({"marginals": marginals(sb), "joints": joints(sb)}).encode())
         return 0
     if a.schema:
         print(canon(SCHEMA))

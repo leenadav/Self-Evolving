@@ -5,6 +5,7 @@ explicit applicability model. Like kentries/1, the store is a pure function of o
   python3 -B kjoint_builder.py --log LOG --key KEY --out STORE     (the harness: the HMAC is checked as well)
   python3 -B kjoint_builder.py --shuffle-seed SEED --in STORE --out SHUFFLED   (the SHUFFLED placebo)
   python3 -B kjoint_builder.py --schema | --claims | --self-test     (--claims: what SHUFFLED preserves and permutes)
+  python3 -I -B kjoint_builder.py --marginals --in STORE --out JSON   (that store's claimed marginals and joints)
 
 This file is self-contained (standard library only, no sibling import), so the audit can copy it alone into an empty
 directory and run it under `env -i` and `python3 -I`. The log checks (canonical lines, hash chain, schema, MF2, E3a,
@@ -464,6 +465,7 @@ def main(argv=None):
     ap.add_argument("--out")
     ap.add_argument("--schema", action="store_true")
     ap.add_argument("--claims", action="store_true")
+    ap.add_argument("--marginals", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
@@ -472,6 +474,12 @@ def main(argv=None):
     if a.claims:
         print(canon(CLAIMS))
         print(claims_sha256())
+        return 0
+    if a.marginals:  # the audit's point 3 on production stores: claimed marginals and joints of one store
+        with open(a.inp, "rb") as f:
+            sb = f.read()
+        with open(a.out, "wb") as f:
+            f.write(canon({"marginals": marginals(sb), "joints": joints(sb)}).encode())
         return 0
     if a.schema:
         print(canon(SCHEMA))

@@ -209,6 +209,7 @@ class Chain:
         self.stopped_from = None
         self.order = 0
         self.harm = {}
+        self.moved = {}
 
     # 1. stores
     def _timed_build(self, log_path):
@@ -249,8 +250,9 @@ class Chain:
             seed = "%s:c%d" % (self.spec["shuffle_seed"], j)
             t0 = time.process_time()
             sb = self.rep.shuffle(b, seed)
-            return sb, cpu + time.process_time() - t0, {"log": self.self_log, "source_arm": "SELF",
-                                                        "shuffle_seed": seed}
+            cpu += time.process_time() - t0
+            self.moved[j] = round(self.rep.moved_fraction(b, sb), 6)  # CF condition 5, sealed per store
+            return sb, cpu, {"log": self.self_log, "source_arm": "SELF", "shuffle_seed": seed}
         if arm == "IRRELEVANT":
             n = self.rep.n_entries(b)
             p = self._irrelevant_copy(j, n)
@@ -378,6 +380,7 @@ class Chain:
                 "run_log_head": verify_run_log(self.run.path, self.key),
                 "hmac_verify": hv, "harm_stop": {str(k): v for k, v in sorted(self.harm.items())},
                 "stopped_from_cycle": self.stopped_from, "audit_input_sha256": audit_sha,
+                "shuffled_moved_fraction": {str(k): v for k, v in sorted(self.moved.items())},
                 "rows_sha256": sha_file(os.path.join(self.out, "rows.jsonl")), "n_rows": len(rows)}
         with open(os.path.join(self.out, "SEAL.json"), "w") as f:
             json.dump(seal, f, indent=1, sort_keys=True)
@@ -483,6 +486,8 @@ def self_test():
         assert seal["hmac_verify"][0]["ok"] and seal["hmac_verify"][0]["entries"] == 12
         assert seal["shared_base_exempt_files"] == 0
         assert seal["harm_stop"]["2"]["stop"] is False and seal["stopped_from_cycle"] is None
+        mv = seal["shuffled_moved_fraction"]
+        assert set(mv) == {"1", "2", "3"} and mv["1"] == 0.0 and all(0.0 <= v <= 1.0 for v in mv.values()), mv
         # the hand-over sha is the one each row received and the one in the audit input
         doc = json.load(open(os.path.join(out, "AUDIT_INPUT.json")))
         assert {s["arm"] for s in doc["stores"]} == {"SELF", "SHUFFLED", "IRRELEVANT"} and len(doc["stores"]) == 9
