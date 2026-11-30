@@ -1,0 +1,522 @@
+"""ProtocolAdapter: the protocol-detection side of EDv0 (INTERFACE.md §2). Python 3.9, standard library only, no LLM, no network.
+
+It wraps the isolated detector clone (clone.py), the hermetic build (build.py), the replay observer (observe.py), the perf probe (perf.py),
+introspection (introspect.py) and the M1 and M2 pipelines of research/engineering (run unchanged, as subprocesses, through an
+interface/1 manifest whose executor is `observe.py exec <artifact> {input}` and whose `rebuild` entry is `build.py`).
+
+Work directory layout (all under `workdir`): stage/ (staged inputs, M1 index and labels, private family map), cache/ (Go build cache),
+builds/<tree_id>/ (the build of each clone state), cand/<n>/ (candidate builds), m1/ and m2/ (pipeline runs), obs/ (projections by
+artifact sha256)."""
+import difflib
+import hashlib
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+from adapter.protocol import build as B
+from adapter.protocol import clone as CL
+from adapter.protocol import corpus as CO
+from adapter.protocol import families as F
+from adapter.protocol import frames as FR
+from adapter.protocol import introspect as IN
+from adapter.protocol import observe as OB
+from adapter.protocol import perf as PF
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ENGINEERING = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", "engineering"))
+M1 = os.path.join(ENGINEERING, "m1_pipeline", "m1.py")
+M2 = os.path.join(ENGINEERING, "m2_pipeline", "m2.py")
+VERDICTS = ("VALID", "INVALID", "UNKNOWN")
+SOURCE_ROOT = "go/internal"  # what M1 scans and M2 edits: the detector's own code (no tools/, migration/ or cmd/ Python and fixtures)
+MAX_WITNESSES = 20
+
+
+def _sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def _entropy_ratio(b):
+    b = b[:256]
+    if len(b) < 32:
+        return 0.0
+    counts = {}
+    for x in b:
+        counts[x] = counts.get(x, 0) + 1
+    h = -sum(c / len(b) * math.log2(c / len(b)) for c in counts.values())
+    return h / math.log2(min(len(b), 256))
+
+
+def _outcome(projection):
+    """A projection or label in projection form -> {outcome, family?}."""
+    head = projection.split(";", 1)[0].strip()
+    if head.startswith("!"):
+        st, _, detail = head[1:].partition(" ")
+        d = {"outcome": st}
+        if detail:
+            d["detail"] = detail
+        return d
+    st, _, fam = head.partition(" ")
+    d = {"outcome": st}
+    if "+" in fam:
+        d["family"], d["server_family"] = fam.split("+", 1)
+    elif fam:
+        d["family"] = fam
+    return d
+
+
+def _reroot(diff):
+    """An M2 diff (paths relative to SOURCE_ROOT) as a diff against the clone root."""
+    out = []
+    for line in diff.splitlines(True):
+        for pre in ("--- a/", "+++ b/"):
+            if line.startswith(pre):
+                line = pre + SOURCE_ROOT + "/" + line[len(pre):]
+                break
+        else:
+            for pre in ("--- ", "+++ "):
+                if line.startswith(pre) and not line.startswith(pre + "/dev/null") and not line[len(pre):].startswith(("a/", "b/")):
+                    line = pre + SOURCE_ROOT + "/" + line[len(pre):]
+                    break
+        out.append(line)
+    return "".join(out)
+
+
+class ProtocolAdapter(object):
+    def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
+                 m1_vocab="exact"):
+        self.clone_dir, self.workdir = os.path.abspath(clone_dir), os.path.abspath(workdir)
+        self.traffic = [os.path.abspath(t) for t in traffic]
+        self.m1_vocab = m1_vocab  # "exact" (default, m1_exact.py) or "modal" (the frozen M1 as is)
+        self.m1_arm, self.m2_max_candidates, self.perf_sample, self.go_packages = m1_arm, m2_max_candidates, perf_sample, tuple(go_packages)
+        for d in ("cache", "builds", "cand", "m1", "m2", "obs"):
+            os.makedirs(os.path.join(self.workdir, d), exist_ok=True)
+        self.stage_dir = os.path.join(self.workdir, "stage")
+        self.meta = self._stage()
+        self.by_id = dict((m["input_id"], m) for m in self.meta)
+        self.built = {}       # artifact path -> {"diff", "parent_tree", "artifact_sha256"}
+        self.report = None    # last m1 report (site paths also given relative to the clone root)
+        self.m1_raw = None    # the same report exactly as M1 wrote it (M2 reads this one)
+        self.m2_spaces = {}   # gap_id -> [candidate dicts]
+        self.m2_knowledge = {}
+        self.costs = []       # [{"stage", "cpu_s", "wall_s"}]
+
+    # ---- staging and bookkeeping ----
+    def _stage(self):
+        key = _sha(json.dumps(self.traffic).encode())
+        stamp = os.path.join(self.stage_dir, "traffic.json")
+        if os.path.exists(stamp):
+            with open(stamp) as f:
+                if json.load(f).get("key") == key:
+                    return CO.load_meta(self.stage_dir)
+            shutil.rmtree(self.stage_dir)
+
+        def items():
+            for t in self.traffic:
+                for it in CO.items_for(t):
+                    yield it
+        rows = CO.stage(items(), self.stage_dir)
+        with open(stamp, "w") as f:
+            json.dump({"key": key, "traffic": self.traffic, "inputs": len(rows)}, f)
+        return rows
+
+    def _input_bytes(self, iid):
+        with open(os.path.join(self.stage_dir, "inputs", iid + ".bin"), "rb") as f:
+            return f.read()
+
+    def _timed(self, stage, fn, *a, **kw):
+        import resource
+        r0, s0, t0 = resource.getrusage(resource.RUSAGE_CHILDREN), resource.getrusage(resource.RUSAGE_SELF), time.time()
+        try:
+            return fn(*a, **kw)
+        finally:
+            r1, s1 = resource.getrusage(resource.RUSAGE_CHILDREN), resource.getrusage(resource.RUSAGE_SELF)
+            cpu = (r1.ru_utime + r1.ru_stime - r0.ru_utime - r0.ru_stime) + (s1.ru_utime + s1.ru_stime - s0.ru_utime - s0.ru_stime)
+            self.costs.append({"stage": stage, "cpu_s": round(cpu, 3), "wall_s": round(time.time() - t0, 3)})
+
+    def tree_id(self):
+        return CL.tree_id(self.clone_dir)
+
+    def current_build(self):
+        """The build of the clone as it is now (cached by tree_id)."""
+        tid = self.tree_id()
+        out = os.path.join(self.workdir, "builds", tid)
+        art = os.path.join(out, "artifact")
+        if not os.path.isfile(art) or not os.path.isfile(os.path.join(out, "content.json")):
+            res = self._timed("build_anchor", B.compile_tree, self.clone_dir, out, os.path.join(self.workdir, "cache"))
+            if not res["ok"]:
+                raise RuntimeError("the current clone does not build: " + res["error"])
+        return art
+
+    def projections(self, artifact):
+        """{input_id: projection} for every staged input, cached by the artifact's sha256."""
+        key = B.sha_file(artifact)
+        p = os.path.join(self.workdir, "obs", key + ".json")
+        if os.path.exists(p):
+            with open(p) as f:
+                return json.load(f)
+        items = [(m["input_id"], self._input_bytes(m["input_id"])) for m in self.meta]
+        proj = self._timed("replay", OB.project_bytes, artifact, items)
+        with open(p, "w") as f:
+            json.dump(proj, f, sort_keys=True)
+        return proj
+
+    def verdicts(self, artifact, run_id=None):
+        """One record per staged input (the PI's contract-reader fields, all optional for M1, which reads only the projection):
+        run_id, witness_id (sha256 of input id + artifact sha256), the projection, the class, per-direction answers (client and server:
+        raw protocol and family), traffic_success (true when the flow carried application bytes both ways, null when only one direction was captured: unknown), runner_assertion (the lab/culvert
+        runner.py expectation when one applies: none of these flows is a runner scenario, so null), runtime_profile, detector (pinned
+        base commit, tree_id, artifact sha256) and ruleset (content pack release digest and the sha256 of content.json)."""
+        asha = B.sha_file(artifact)
+        p = os.path.join(self.workdir, "obs", asha + ".verdicts.jsonl")
+        if os.path.exists(p):
+            with open(p) as f:
+                return [json.loads(x) for x in f if x.strip()]
+        items = [(m["input_id"], self._input_bytes(m["input_id"])) for m in self.meta]
+        raw = {}
+        proj = self._timed("replay", OB.project_bytes, artifact, items, 300, raw)
+        with open(OB.content_for(artifact), "rb") as f:
+            pack = f.read()
+        release = (json.loads(pack.decode("utf-8")).get("release") or {})
+        info = self.built.get(artifact) or {}
+        detector = {"base_commit": CL.pins()["base_commit"], "tree_id": info.get("tree_sha256") or self.tree_id(), "artifact_sha256": asha,
+                    "candidate_of": info.get("parent_tree")}
+        ruleset = {"content_version": release.get("version"), "content_digest": release.get("digest"), "content_sha256": _sha(pack)}
+        profile = "replay of a synthesised IPv4 session through the full analyzer (protodetect replay, kind session); %s; no ports or timing" % CL.pins()["go_version"]
+        run_id = run_id or "obs-" + asha[:12]
+        out = []
+        for m in self.meta:
+            iid = m["input_id"]
+            dec = FR.decode(self._input_bytes(iid))
+            dirs = set(d for d, b in (dec[2] if dec else []) if b)
+            res = raw.get(iid)
+            out.append({"run_id": run_id, "witness_id": "v_" + _sha((iid + "|" + asha).encode())[:16], "input_id": iid, "transport": m.get("transport"),
+                        "projection": proj.get(iid, "!error"), "class": OB.classify(proj.get(iid, "!error"), m.get("expected"), m.get("labelled")),
+                        "directions": OB.directions(res), "traffic_success": True if dirs == {"C", "S"} else None, "directions_present": sorted(dirs),
+                        "runner_assertion": None, "runtime_profile": profile, "detector": detector, "ruleset": ruleset})
+        with open(p, "w") as f:
+            for r in out:
+                f.write(json.dumps(r, sort_keys=True) + "\n")
+        return out
+
+    def observations(self, gap=None, artifact=None):
+        """INTERFACE.md rev 3: one contract observation per gap input (every staged input when gap is None), on the current clone's
+        build unless an artifact is given. assertion = the supplied reference label ({outcome: "identified", family} or {outcome: status};
+        None when the input has no label); actual = the projection in the same shape (an "!unsupported <why>" answer is
+        {outcome: "unsupported", detail}). version.contract is the sha256 of the labels file the assertions come from."""
+        art = artifact or self.current_build()
+        proj = self.projections(art)
+        lp = os.path.join(self.stage_dir, "refs", "labels.jsonl")
+        with open(lp, "rb") as f:
+            contract = _sha(f.read())
+        version = {"detector": self.tree_id() if artifact is None else (self.built.get(artifact) or {}).get("tree_sha256") or B.sha_file(artifact),
+                   "contract": contract, "source": "supplied labels (dev rows and families.py)"}
+        ids = self._gap_ids(gap) if gap is not None else [m["input_id"] for m in self.meta]
+        run_id = "obs-" + B.sha_file(art)[:12]
+        out = []
+        for iid in ids:
+            m = self.by_id.get(iid)
+            if m is None:
+                continue
+            p = proj.get(iid, "!error")
+            out.append({"run_id": run_id, "witness_id": iid, "direction": "datagram" if m.get("transport") == "udp" else "client",
+                        "assertion": _outcome(m.get("label")) if m.get("label") else None, "actual": _outcome(p),
+                        "traffic_ok": p not in ("!error", "!input"), "runtime_profile": "real", "version": version})
+        return out
+
+    def per_family(self, artifact):
+        """Verdict class counts per traffic family for one artifact (the observer's summary)."""
+        proj = self.projections(artifact)
+        out = {}
+        for m in self.meta:
+            cls = OB.classify(proj[m["input_id"]], m.get("expected"), m.get("labelled"))
+            for fam in m["families"]:
+                s = out.setdefault(fam, dict((c, 0) for c in OB.CLASSES))
+                s[cls] += 1
+        return out
+
+    def introspect(self):
+        return IN.introspect(self.clone_dir, self.current_build())
+
+    # ---- M1 / M2 wiring ----
+    def interface(self, artifact):
+        """Write the interface/1 manifest that M1 and M2 read; returns its path."""
+        d = os.path.join(self.workdir, "m1")
+        iface = {"schema": "interface/1", "target_source": os.path.join(self.clone_dir, SOURCE_ROOT),
+                 "executor": [sys.executable, "-B", os.path.join(HERE, "observe.py"), "exec", artifact, "{input}"],
+                 "projection": OB.__doc__.split("\n\n")[1].strip(),
+                 "inputs": os.path.join(self.stage_dir, "inputs", "index.jsonl"),
+                 "references": {"labels": os.path.join(self.stage_dir, "refs", "labels.jsonl")},
+                 "rebuild": {"argv": [sys.executable, "-B", os.path.join(HERE, "build.py"), "--tree", "{tree}", "--out", "{out}", "--cache", "{cache}",
+                                      "--base", self.clone_dir, "--sub", SOURCE_ROOT],
+                             "artifact": "artifact", "received_artifact": artifact, "timeout_seconds": 900},
+                 "budget": {"wall_seconds": 3600, "reference_queries": 0, "executor_timeout_seconds": 60}}
+        p = os.path.join(d, "interface.json")
+        with open(p, "w") as f:
+            json.dump(iface, f, indent=1, sort_keys=True)
+        return p
+
+    def observe(self):
+        """Run M1 on the current clone; returns its m1-report/1 (gaps with input clusters, sites, evidence)."""
+        art = self.current_build()
+        self.projections(art)
+        ip = self.interface(art)
+        out = os.path.join(self.workdir, "m1", "run_%s" % self.tree_id()[:16])
+        shutil.rmtree(out, ignore_errors=True)
+        runner = [M1] if self.m1_vocab == "modal" else [os.path.join(HERE, "m1_exact.py"), M1]
+        cmd = [sys.executable, "-B"] + runner + ["--interface", ip, "--out", out, "--run-id", "edv0", "--system-id", "edv0-adapter", "--arm", self.m1_arm]
+        r = self._timed("m1", subprocess.run, cmd, cwd=os.path.dirname(M1), capture_output=True, text=True, timeout=7200)
+        if r.returncode != 0:
+            raise RuntimeError("M1 failed: " + (r.stderr or r.stdout)[-2000:])
+        with open(os.path.join(out, "report.json")) as f:
+            self.m1_raw = json.load(f)
+        self.report = json.loads(json.dumps(self.m1_raw))
+        for g in self.report["gaps"]:
+            for st in g.get("sites") or []:
+                st["path"] = SOURCE_ROOT + "/" + st["file"]  # site file relative to the clone root (M1 reports it relative to SOURCE_ROOT)
+        self.report["adapter"] = {"tree_id": self.tree_id(), "artifact_sha256": B.sha_file(art), "m1_dir": out, "m1_vocabulary": self.m1_vocab,
+                                  "source_root": SOURCE_ROOT}
+        return self.report
+
+    def _gap_ids(self, gap):
+        return list((gap.get("input_cluster") or {}).get("input_ids") or [])
+
+    def evidence(self, gap):
+        """Triage features (INTERFACE.md rev 2): conflicting only when two reference sources disagree; spec_supports only from the
+        SUPPLIED references (a supplied label names one family and the traffic shows structure), never from the detector's catalogue."""
+        ids = [i for i in self._gap_ids(gap) if i in self.by_id]
+        payloads = []
+        for i in ids:
+            dec = FR.decode(self._input_bytes(i))
+            first = next((p for d, p in dec[2] if d == "C" and p), b"") if dec else b""
+            payloads.append(first)
+        hi = [p for p in payloads if _entropy_ratio(p) >= 0.9]
+        structured = [p for p in payloads if p and _entropy_ratio(p) < 0.9]
+        common = 0
+        if len(structured) >= 2:
+            m = min(16, min(len(p) for p in structured))
+            common = sum(1 for k in range(m) if len(set(p[k] for p in structured)) == 1)
+        has_structure = bool(structured) and len(structured) * 2 >= max(len(payloads), 1) and (len(structured) == 1 or common >= 1)
+        fams = {}
+        for i in ids:
+            m = self.by_id[i]
+            if m.get("labelled") and m.get("expected"):
+                fams[m["expected"]] = fams.get(m["expected"], 0) + 1
+        hint = max(sorted(fams), key=lambda k: fams[k]) if fams else None
+        conflicting = any(len(set(F.expected(f) for f in self.by_id[i]["families"])) > 1 for i in ids)
+        excl = IN.exclusions(self.clone_dir, [hint] if hint else [])
+        documented = bool(hint) and any(hint in e["families"] for e in excl)
+        return {"n_samples": len(ids), "has_structure": has_structure, "high_entropy_share": round(len(hi) / max(len(payloads), 1), 3),
+                "documented_exclusion": documented, "spec_supports": bool(hint) and fams[hint] * 2 > len(ids) and has_structure,
+                "conflicting": conflicting, "family_hint": hint}
+
+    def acquire(self, gap):
+        """Knowledge records for one gap. supplied: the labels of its inputs and the PROTOCOLS.md sentences naming that family;
+        acquired: M2 stage 4 (code literals, traffic fields, lengths, dispatch keys). Runs M2 (stages 4 to 6) once for the gap and keeps
+        its candidate space for candidates()."""
+        if self.report is None:
+            raise RuntimeError("observe() first")
+        gid = gap["gap_id"]
+        recs = []
+        ev = self.evidence(gap)
+        if ev["family_hint"]:
+            recs.append({"kind": "label", "payload": {"family": ev["family_hint"], "n": ev["n_samples"]}, "provenance": "supplied",
+                         "source": "traffic labels (families.py)"})
+            for e in IN.exclusions(self.clone_dir, [ev["family_hint"]]):
+                if ev["family_hint"] in e["families"]:
+                    recs.append({"kind": "documentation", "payload": e, "provenance": "supplied", "source": "PROTOCOLS.md"})
+        rep = dict(self.m1_raw)
+        rep["gaps"] = [g for g in self.m1_raw["gaps"] if g["gap_id"] == gid] or [gap]
+        d = os.path.join(self.workdir, "m2", "%s_%s" % (self.tree_id()[:16], gid))
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        rp = os.path.join(d, "m1_report.json")
+        with open(rp, "w") as f:
+            json.dump(rep, f)
+        ip = self.interface(self.current_build())
+        cmd = [sys.executable, "-B", M2, "--interface", ip, "--m1-report", rp, "--out", os.path.join(d, "out"), "--run-id", "edv0",
+               "--system-id", "edv0-adapter", "--arm", self.m1_arm, "--max-candidates", str(self.m2_max_candidates)]
+        env = dict(os.environ)
+        env.pop("ARM_BROKER", None)
+        r = self._timed("m2:" + gid, subprocess.run, cmd, cwd=os.path.dirname(M2), capture_output=True, text=True, timeout=7200, env=env)
+        if r.returncode != 0:
+            recs.append({"kind": "m2_error", "payload": {"tail": (r.stderr or r.stdout)[-1500:]}, "provenance": "acquired", "source": "m2"})
+            self.m2_spaces[gid] = []
+            return recs
+        gdir = os.path.join(d, "out", "spaces", gid)
+        cands = []
+        if os.path.isdir(gdir):
+            with open(os.path.join(gdir, "knowledge.json")) as f:
+                k = json.load(f)
+            self.m2_knowledge[gid] = k
+            for s in k.get("sites", []):
+                recs.append({"kind": "code_site", "payload": s, "provenance": "acquired", "source": "m2:code"})
+            for tv in k.get("traffic_values", []):
+                recs.append({"kind": "traffic_field", "payload": tv, "provenance": "acquired", "source": "m2:traffic"})
+            for v in k.get("values", []):
+                recs.append({"kind": "candidate_value", "payload": {"value": v[0], "source": v[1]}, "provenance": "acquired", "source": "m2:" + str(v[1])})
+            diffs = {}
+            with open(os.path.join(gdir, "candidates.jsonl")) as f:
+                for line in f:
+                    c = json.loads(line)
+                    diffs[c["candidate_id"]] = c["diff"]
+            with open(os.path.join(gdir, "search_log.jsonl")) as f:
+                for line in f:
+                    s = json.loads(line)
+                    diff = _reroot(diffs[s["candidate_id"]])
+                    cands.append({"candidate_id": s["candidate_id"], "diff": diff, "template": s.get("template"),
+                                  "meta": {"site": "%s:%s" % (s.get("rel"), s.get("line")), "constants": [s.get("value")], "atoms": [s.get("template")],
+                                           "edit": diff, "value_source": s.get("value_source"), "m2_gain": s.get("gain"), "m2_harm": s.get("harm"),
+                                           "m2_built": s.get("built")}})
+        else:
+            with open(os.path.join(d, "out", "gaps_without_space.json")) as f:
+                recs.append({"kind": "no_space", "payload": json.load(f), "provenance": "acquired", "source": "m2"})
+        self.m2_spaces[gid] = cands
+        return recs
+
+    def candidates(self, gap, knowledge=None):
+        """M2's candidates for the gap, in M2's search order (harm ascending, gain descending, size)."""
+        gid = gap["gap_id"]
+        if gid not in self.m2_spaces:
+            self.acquire(gap)
+        return list(self.m2_spaces.get(gid, []))
+
+    def layout_ok(self, gap, cand):
+        """Not available: no supplied field-layout records exist at the pinned base. Always None (callers record 'not available')."""
+        return None
+
+    # ---- operators' text access ----
+    def file_text(self, path):
+        p = os.path.normpath(os.path.join(self.clone_dir, path))
+        if not p.startswith(self.clone_dir + os.sep):
+            raise ValueError("path leaves the clone")
+        with open(p, encoding="utf-8") as f:
+            return f.read()
+
+    def apply_text_edit(self, path, old, new):
+        text = self.file_text(path)
+        if text.count(old) != 1:
+            raise ValueError("old text must occur exactly once in %s (found %d)" % (path, text.count(old)))
+        after = text.replace(old, new, 1)
+        diff = "".join(difflib.unified_diff(text.splitlines(True), after.splitlines(True), "a/" + path, "b/" + path))
+        B.check_diff(diff)
+        return diff
+
+    # ---- build, verify, perf, admit ----
+    def build(self, diff):
+        n = len(os.listdir(os.path.join(self.workdir, "cand"))) + 1
+        out = os.path.join(self.workdir, "cand", "%05d" % n)
+        res = self._timed("build", B.build, self.clone_dir, diff, out, os.path.join(self.workdir, "cache"))
+        if res["ok"]:
+            self.built[res["artifact"]] = {"diff": diff, "parent_tree": self.tree_id(), "artifact_sha256": res["artifact_sha256"],
+                                           "tree_sha256": res.get("tree_sha256")}
+            return {"ok": True, "artifact": res["artifact"], "artifact_sha256": res["artifact_sha256"], "seconds": res["seconds"]}
+        return {"ok": False, "error": res["error"]}
+
+    def _witness(self, iid, expected, observed, gap_id, cand_id):
+        m = self.by_id[iid]
+        return {"id": "w_" + _sha(("%s|%s|%s" % (iid, expected, observed)).encode())[:16], "kind": "failure_witness", "format": "evo-input/1",
+                "input_hex": self._input_bytes(iid).hex(), "transport": m.get("transport"), "expected": expected, "observed": observed,
+                "gap_id": gap_id, "candidate_id": cand_id}
+
+    def dev_verify(self, artifact, gap, run_go_test=True):
+        """Development-traffic verdict for a candidate build against the current clone's build. VALID needs gain > 0, no harm, no new
+        collision, no regression and the Go tests passing; a test or replay that cannot run gives UNKNOWN, never VALID."""
+        info = self.built.get(artifact)
+        anchor = self.current_build()
+        before, after = self.projections(anchor), self.projections(artifact)
+        gap_ids = set(i for i in self._gap_ids(gap) if i in self.by_id)
+        gain, extra_gain, harm, coll, regr, errors, witnesses = [], [], [], [], [], [], []
+        for m in self.meta:
+            i, lab = m["input_id"], m.get("label")
+            b, a = before.get(i, "!error"), after.get(i, "!error")
+            if a == "!error":
+                errors.append(i)
+            if a == b:
+                continue
+            ok_now = lab is not None and a == lab
+            was_ok = lab is not None and b == lab
+            if i in gap_ids and ok_now:
+                gain.append(i)
+                continue
+            if ok_now:
+                extra_gain.append(i)
+                continue
+            cls_a = OB.classify(a, m.get("expected"), m.get("labelled"))
+            if cls_a in ("collision", "conflicting") and OB.classify(b, m.get("expected"), m.get("labelled")) not in ("collision", "conflicting"):
+                coll.append(i)
+            if was_ok:
+                regr.append(i)
+            if i not in gap_ids:
+                harm.append(i)
+            if len(witnesses) < MAX_WITNESSES:
+                witnesses.append(self._witness(i, lab if lab is not None else b, a, gap.get("gap_id"), (info or {}).get("artifact_sha256")))
+        go = {"result": "skipped"}
+        if run_go_test:
+            if info is None:
+                go = {"result": "error", "error": "artifact not built by this adapter (no diff on record)"}
+            else:
+                go = self._timed("go_test", B.go_test, self.clone_dir, info["diff"], os.path.join(self.workdir, "cache"), self.go_packages)
+        trace = {"gain": len(gain), "extra_gain": len(extra_gain), "harm": len(harm), "collisions": len(coll), "regressions": len(regr),
+                 "errors": len(errors), "gap_inputs": len(gap_ids), "inputs": len(self.meta),
+                 "go_test": {"result": go.get("result"), "packages": list(self.go_packages), "failed": go.get("failed", [])},
+                 "anchor_sha256": B.sha_file(anchor), "artifact_sha256": B.sha_file(artifact),
+                 "sample_ids": {"gain": sorted(gain)[:10], "harm": sorted(harm)[:10], "collisions": sorted(coll)[:10], "regressions": sorted(regr)[:10]}}
+        if errors or go.get("result") in ("error", "skipped") and run_go_test:
+            verdict = "UNKNOWN"
+        elif harm or coll or regr or go.get("result") == "fail" or not gain:
+            verdict = "INVALID"
+        else:
+            verdict = "VALID"
+        return {"verdict": verdict, "trace": trace, "witnesses": witnesses}
+
+    def rerun(self, witness, artifact):
+        """VALID when the candidate now gives the witness's expected projection, INVALID when it still differs (including an abstention
+        such as "!malformed"), UNKNOWN only when the replay cannot run."""
+        try:
+            data = bytes.fromhex(witness["input_hex"])
+            got = OB.project_bytes(artifact, [("w", data)], timeout=60)["w"]
+        except Exception:  # noqa: BLE001 - any failure to run is UNKNOWN, never VALID
+            return "UNKNOWN"
+        if got in ("!error", "!input"):
+            return "UNKNOWN"  # the replay itself failed; an abstention status ("!malformed") is an ordinary answer
+        return "VALID" if got == witness["expected"] else "INVALID"
+
+    def perf(self, artifact):
+        """Bench (standard workloads + identified dev TCP flows) and replay cost on a fixed sample, with ratios to the current clone's build."""
+        try:
+            sample = sorted(self.meta, key=lambda m: m["input_id"])[: self.perf_sample]
+            items = [(m["input_id"], self._input_bytes(m["input_id"])) for m in sample]
+            wl = os.path.join(self.clone_dir, "migration", "benchmarks", "workloads.json")
+            raw = self._raw_names(artifact, items)
+            extra = PF.extra_workloads(items, raw)
+            out = {}
+            for name, art in (("anchor", self.current_build()), ("candidate", artifact)):
+                bench = self._timed("perf", PF.bench, art, wl, extra)
+                if "error" in bench:
+                    return {"error": "%s: %s" % (name, bench["error"])}
+                out[name] = {"bench": bench, "replay": self._timed("perf", PF.replay_cost, art, items)}
+            res = {k: out["candidate"]["bench"][k] for k in ("ns_op", "allocs_op", "bytes_op", "p99_ns")}
+            res.update({"replay": out["candidate"]["replay"], "anchor": {k: out["anchor"]["bench"][k] for k in ("ns_op", "allocs_op", "bytes_op", "p99_ns")},
+                        "anchor_replay": out["anchor"]["replay"], "ratios": PF.compare(out["anchor"], out["candidate"]),
+                        "workloads": sorted(out["candidate"]["bench"]["workloads"])})
+            return res
+        except Exception as e:  # noqa: BLE001
+            return {"error": str(e)[:500]}
+
+    def _raw_names(self, artifact, items):
+        """Raw client protocol names (for bench workloads), from one replay of items."""
+        cases = [c for c in (FR.to_session_case(i, b) for i, b in items) if c is not None]
+        out = {}
+        for i, res in OB.run_cases(artifact, cases).items():
+            recs = (res or {}).get("records") or []
+            if len(recs) == 1 and recs[0].get("engine_status") == "identified" and recs[0].get("client_protocol"):
+                out[i] = recs[0]["client_protocol"]
+        return out
+
+    def admit(self, diff, meta=None):
+        """Apply an admitted diff to the clone (only after the gate's accept bit). Returns the new tree_id."""
+        return CL.admit(self.clone_dir, diff, meta)

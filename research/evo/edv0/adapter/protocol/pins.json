@@ -1,0 +1,11 @@
+{
+  "about": "Pins of the isolated detector clone used by the EDv0 protocol adapter. The clone is never committed: it is materialised at run time by `git archive` of the pinned commit from a local protocol-detector checkout (read-only use), and its tree hash is checked. The production repository is never written.",
+  "repo": "leenadav/protocol-detector",
+  "base_commit": "352b00cce317ec513494ce4ce0e93fc25643ba63",
+  "base_tree": "502424a0b4e27313b445a64e21384949d6c7f7eb",
+  "module_dir": "go",
+  "package": "./cmd/protodetect",
+  "go_version": "go1.27.4",
+  "go_binary_sha256": "de0ae3e082ce7599eae4fb69fa2ef1e43b8f31ffd3fce62cdf81930aa9005050",
+  "frozen_build_files": ["go/go.mod", "go/go.sum", "go/vendor/", "Makefile", ".github/"]
+}
