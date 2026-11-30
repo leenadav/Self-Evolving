@@ -2,17 +2,60 @@
 adapter interface (adapter_iface.py). The arms then use exactly SYSTEM's path: the same M2 candidate generator, the
 same hermetic build, the same development verification, the same gate and learner view.
 
-Not yet run against the real adapter (it is being written in parallel); tests/test_arms.py exercises it on fakes
-that follow INTERFACE.md rev 1. Anything the interface does not give is read defensively and the gap is recorded:
-  - "cluster" (o_0): gap["cluster_kind"] if present, else "none" (pending the M1 field name);
-  - "atoms", "edit", "site", "constants": candidate["meta"], with atoms defaulting to 1 and edit to the diff text;
-  - layout_ok: only if the ProtocolAdapter has it;
-  - SYSTEM's loop adds the operator candidates of run/operators.py: pass the same function as `extra_candidates`
-    so the arms have the same move space (spec section 0).
+Aligned with SYSTEM's run driver (PR #372, research/evo/edv0/run/edv0.py and run/gate_client.py):
+  - item id = SYSTEM's gap_key (stable over re-observation); o_0 = SYSTEM's ev_kind (the M1 gap's first evidence kind);
+  - before generating candidates the gap is re-observed on the as-admitted tree (as SYSTEM does every round), so M2
+    candidates never use line numbers of a tree that has since changed;
+  - operator candidates: `system_operator_candidates()` loads SYSTEM's own Run.operator_candidates, so the move space
+    is SYSTEM's (spec section 0);
+  - the gate request carries the four economics keys the gate requires, filled as SYSTEM fills them (acquisition and
+    discovery CPU of this item, adapter.perf of the artifact, capability value from the dev trace);
+  - witness reruns pass the build-result dict ({artifact, artifact_sha256}), as SYSTEM passes its candidate dict.
+Known difference, reported: SYSTEM's dev_verify may add boundary-aware observations (its `plan`); the arms call plain
+dev_verify. Not yet run against the real ProtocolAdapter (not pushed at the time of writing); tested on fakes.
 """
 import hashlib
 import json
+import os
+import resource
+import sys
 import time
+
+
+def _cpu():
+    a = resource.getrusage(resource.RUSAGE_SELF)
+    b = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return a.ru_utime + a.ru_stime + b.ru_utime + b.ru_stime
+
+
+def gap_key(g):
+    """SYSTEM's gap identity (run/edv0.py gap_key): stable across re-observation of the same gap."""
+    ids = sorted(g.get("input_cluster", {}).get("input_ids", []))
+    body = json.dumps([ids, g.get("claimed_missing_capability", {}).get("behaviour_now", "")], sort_keys=True,
+                      separators=(",", ":"), ensure_ascii=True)
+    return "G" + hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
+
+
+def ev_kind(g):
+    """SYSTEM's conditioning key (run/edv0.py ev_kind): the kind of the gap's first evidence record."""
+    ev = g.get("evidence") or [{}]
+    return str((ev[0] if isinstance(ev, list) and ev else {}).get("kind", "") or "none")
+
+
+def system_operator_candidates(edv0_dir):
+    """SYSTEM's own operator-candidate generator (run/edv0.py Run.operator_candidates), unmodified, as an
+    `extra_candidates` callable. Imported from the given research/evo/edv0 directory; its file hash goes in the manifest."""
+    if edv0_dir not in sys.path:
+        sys.path.insert(0, edv0_dir)
+    from run import edv0 as RUN   # noqa: E402
+
+    class _Self(object):
+        def __init__(self, ad):
+            self.ad = ad
+
+    def extra(gap, knowledge, proto):
+        return RUN.Run.operator_candidates(_Self(proto), gap, knowledge)[0]
+    return extra, os.path.join(edv0_dir, "run", "edv0.py")
 
 
 class GateTimeout(Exception):
@@ -30,29 +73,41 @@ class EvoShim(object):
         self.order = order                      # the key holder's fixed presentation order (list of gap ids), or None
         self.extra = extra_candidates
         self.timeout, self.poll, self._sleep = gate_timeout_s, poll_s, clock
-        self.cluster_of = cluster_of or (lambda g: str(g.get("cluster_kind") or "none"))
+        self.cluster_of = cluster_of or ev_kind
         self._know, self._art, self._dev = {}, {}, {}
+        self._cpu_acq, self._cpu_t0 = {}, {}
         self._base = {}
         self._nreq = 0
 
     # items, in the one fixed presentation order
     def items(self):
         gaps = list(self.p.observe()["gaps"])
-        by = {g["gap_id"]: g for g in gaps}
+        by = {gap_key(g): g for g in gaps}
         ids = list(self.order) if self.order is not None else sorted(by)
-        return [{"id": i, "evidence": self.p.evidence(by[i]), "cluster": self.cluster_of(by[i]), "_gap": by[i]}
-                for i in ids if i in by]
+        return [{"id": i, "evidence": {k: v for k, v in self.p.evidence(by[i]).items() if k != "family_hint"},
+                 "cluster": self.cluster_of(by[i]), "_gap": by[i]} for i in ids if i in by]
+
+    def _refresh(self, item):
+        """Re-observe on the current (as-admitted) tree; keep the first-seen gap if it no longer shows."""
+        cur = {gap_key(g): g for g in self.p.observe()["gaps"]}
+        if item["id"] in cur:
+            item["_gap"] = cur[item["id"]]
+        return item["_gap"]
 
     def _knowledge(self, item):
         if item["id"] not in self._know:
+            t0 = _cpu()
             self._know[item["id"]] = list(self.p.acquire(item["_gap"]) or [])
+            self._cpu_acq[item["id"]] = _cpu() - t0
         return self._know[item["id"]]
 
     def candidates(self, item):
+        self._cpu_t0[item["id"]] = _cpu()
+        gap = self._refresh(item)
         know = self._knowledge(item)
-        raw = list(self.p.candidates(item["_gap"], know) or [])
+        raw = list(self.p.candidates(gap, know) or [])
         if self.extra is not None:
-            raw += list(self.extra(item["_gap"], know, self.p) or [])
+            raw += list(self.extra(gap, know, self.p) or [])
         out, seen = [], set()
         for c in raw:
             meta = c.get("meta") or {}
@@ -60,9 +115,12 @@ class EvoShim(object):
             if edit in seen:
                 continue
             seen.add(edit)
+            consts = meta.get("constants")
+            if consts is None:
+                consts = [meta["value"]] if meta.get("value") is not None else []
             out.append({"edit": edit, "kind": str(c.get("template") or meta.get("kind") or "unknown"),
-                        "atoms": int(meta.get("atoms", 1)), "site": str(meta.get("site", "")),
-                        "constants": [str(v) for v in meta.get("constants", [])],
+                        "atoms": int(meta.get("atoms", 1)), "site": str(meta.get("site", meta.get("line", ""))),
+                        "constants": [str(v) for v in consts],
                         "_diff": c["diff"], "_id": c.get("candidate_id")})
         return out
 
@@ -98,7 +156,7 @@ class EvoShim(object):
                "gap_id": item["id"], "parent_tree": self.p.tree_id(), "diff": cand["_diff"],
                "artifact_sha256": art.get("artifact_sha256"),
                "dev_trace_sha256": _sha(json.dumps(self._dev.get(cand["edit"], {}).get("trace"), sort_keys=True)),
-               "economics": {}}
+               "economics": self._economics(item, cand, art)}
         rid = self.g.submit(req)
         waited = 0.0
         while True:
@@ -111,6 +169,14 @@ class EvoShim(object):
                 raise GateTimeout("no learner view for %s after %.0f s: run is INCONCLUSIVE" % (rid, waited))
             self._sleep(self.poll)
             waited += self.poll
+
+    def _economics(self, item, cand, art):
+        tr = (self._dev.get(cand["edit"]) or {}).get("trace") or {}
+        perf = self.p.perf(art["artifact"]) if callable(getattr(self.p, "perf", None)) else {"error": "no perf"}
+        return {"acquisition_cpu_s": round(self._cpu_acq.get(item["id"], 0.0), 6),
+                "discovery_cpu_s": round(_cpu() - self._cpu_t0.get(item["id"], _cpu()), 6),
+                "dataplane_perf": perf,
+                "capability_value": {k: tr.get(k) for k in ("gain", "harm", "collisions", "regressions", "fn_heldout")}}
 
     def admit(self, item, cand):
         self.p.admit(cand["_diff"])
@@ -129,4 +195,4 @@ class EvoShim(object):
         base = self._base[tid]
         if not base.get("ok"):
             return False
-        return self.p.rerun(w, base["artifact"]) == "INVALID"
+        return self.p.rerun(w, base) == "INVALID"

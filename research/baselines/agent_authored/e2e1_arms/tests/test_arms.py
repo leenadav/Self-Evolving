@@ -337,17 +337,19 @@ class FakeProto(object):
         return self.tree
 
     def observe(self):
-        return {"gaps": [{"gap_id": "g2", "cluster_kind": "conflict"}, {"gap_id": "g1", "cluster_kind": "unknown"}]}
+        return {"gaps": [{"gap_id": "m%d" % len(self.admitted), "input_cluster": {"input_ids": ["b", "c"]}, "evidence": [{"kind": "conflict"}]},
+                         {"gap_id": "m9", "input_cluster": {"input_ids": ["a"]}, "evidence": [{"kind": "unknown"}]}]}
 
     def evidence(self, gap):
-        return dict(GAP_EV)
+        return dict(GAP_EV, family_hint="x")
 
     def acquire(self, gap):
         return [{"kind": "spec_constant", "payload": {"value": "0x10"}, "provenance": "supplied", "source": "rfc"},
                 {"kind": "spec_constant", "payload": {"value": "0x99"}, "provenance": "acquired", "source": "traffic"}]
 
     def candidates(self, gap, know):
-        return [{"candidate_id": "%s-%d" % (gap["gap_id"], i), "diff": "--- %s %d" % (gap["gap_id"], i), "template": "const",
+        tag = "g1" if gap["input_cluster"]["input_ids"] == ["a"] else "g2"
+        return [{"candidate_id": "%s-%d" % (tag, i), "diff": "--- %s %d" % (tag, i), "template": "const",
                  "meta": {"site": "s%d" % i, "constants": ["0x%02x" % (16 * i)], "atoms": 1}} for i in range(3)]
 
     def build(self, diff):
@@ -358,6 +360,9 @@ class FakeProto(object):
 
     def rerun(self, w, art):
         return "INVALID"
+
+    def perf(self, art):
+        return {"ns_op": 1}
 
     def admit(self, diff):
         self.admitted.append(diff)
@@ -371,6 +376,7 @@ class FakeGate(object):
 
     def submit(self, req):
         assert set(req) == {"request_id", "gap_id", "parent_tree", "diff", "artifact_sha256", "dev_trace_sha256", "economics"}
+        assert set(req["economics"]) == {"acquisition_cpu_s", "discovery_cpu_s", "dataplane_perf", "capability_value"}
         self.reqs[req["request_id"]] = req
         return req["request_id"]
 
@@ -384,10 +390,13 @@ class FakeGate(object):
 class ShimTests(unittest.TestCase):
     def test_shim_maps_the_interface_and_runs_an_arm(self):
         proto, gate = FakeProto(), FakeGate()
-        sh = S.EvoShim(proto, gate, order=["g1", "g2"], clock=lambda s: None)
+        k1 = S.gap_key({"input_cluster": {"input_ids": ["a"]}})
+        k2 = S.gap_key({"input_cluster": {"input_ids": ["c", "b"]}})      # input order does not change the key
+        sh = S.EvoShim(proto, gate, order=[k1, k2], clock=lambda s: None)
         items = sh.items()
-        self.assertEqual([i["id"] for i in items], ["g1", "g2"])
+        self.assertEqual([i["id"] for i in items], [k1, k2])
         self.assertEqual(items[0]["cluster"], "unknown")
+        self.assertNotIn("family_hint", items[0]["evidence"])
         self.assertEqual(sh.spec_constants(items[0]), {"0x10"})                 # acquired constants are not "supplied"
         led = R.run_arm("SPEC-FRESH", sh, 20, SALT, triage)
         ro = A.readout(led.to_json(), 1.0)
