@@ -32,17 +32,18 @@ import m3_common as C  # noqa: E402
 from selftest import result  # noqa: E402
 import m3_task as T  # noqa: E402
 
-CFG = {"relabel": 0.4, "decorrelate": True}
+CFG = {"relabel": 0.4, "decorrelate": True, "independent": False, "offset": 0}
 
 
-def dev_tasks(n, cond="E1", part="D", offset=0, stage=1):
+def dev_tasks(n, cond="E1", part="D", offset=0, stage=1, beta=None):
     """Development tasks drawn the way the discovery variant draws them (relabel share and decorrelated key); part H is the burned public set, opted in for self-tests only."""
     if part == "H":
         C.allow_burned_public_h(True)
-    out, i = [], offset
+    out, i = [], offset + CFG["offset"]
     while len(out) < n:
         try:
-            out.append(G.draw(cond, stage, i, 11, part, relabel_share=CFG["relabel"], decorrelate_dispatch=CFG["decorrelate"]))
+            out.append(G.draw(cond, stage, i, 11, part, relabel_share=CFG["relabel"], decorrelate_dispatch=CFG["decorrelate"],
+                              kind_share_beta=(beta if CFG["independent"] else None)))
         except T.Infeasible:
             pass
         i += 1
@@ -75,7 +76,7 @@ def v1(n, beta, tn):
     for j in range(max(1, n // 20)):
         shas = set()
         for _ in range(3):
-            out, key, info = _bundle(G.draw("E1", 1, j, 3, relabel_share=CFG["relabel"], decorrelate_dispatch=CFG["decorrelate"]), beta, tn)
+            out, key, info = _bundle(G.draw("E1", 1, j, 3, relabel_share=CFG["relabel"], decorrelate_dispatch=CFG["decorrelate"], kind_share_beta=(beta if CFG["independent"] else None)), beta, tn)
             shas.add((info["bundle_sha256"], json.dumps(key, sort_keys=True)))
             runs += 1
             shutil.rmtree(os.path.dirname(out), ignore_errors=True)
@@ -95,7 +96,7 @@ def v1(n, beta, tn):
 def v4(n, beta, tn):
     bad = []
     scanned = 0
-    for t in dev_tasks(n):
+    for t in dev_tasks(n, beta=beta):
         out, key, _ = _bundle(t, beta, tn)  # the default bundle: traffic, ordinary, tests, ENGINE.md and the L reference; no S reference
         t_lines = set(t.srcT.splitlines())
         oracle_only = [l.strip() for l in t.srcE.splitlines() if l not in t_lines and len(l.strip()) > 8]
@@ -207,7 +208,7 @@ def v12(n, beta, tn):
     b12 = max(beta, 0.05)
     res = {"agnostic": [], "all": []}
     skipped = 0
-    for t in dev_tasks(n):
+    for t in dev_tasks(n, beta=b12):
         xs, gap_idx = D.traffic_for(t, b12, tn * 4)
         g = set(gap_idx)
         kind_of = {tc: kd["i"] for kd in t.mE["kinds"] for tc in kd["types"]}
@@ -275,7 +276,7 @@ def v13(n, beta, tn):
 
 def v11(n, beta, tn):
     per = collections.defaultdict(list)
-    for t in dev_tasks(n):
+    for t in dev_tasks(n, beta=beta):
         xs, gap_idx = D.traffic_for(t, beta, tn)
         if not gap_idx:
             continue
@@ -296,6 +297,221 @@ def v11(n, beta, tn):
                   "traffic-only rarity arm: mean recall on the relabel stratum at most its chance level + 5 points (abstain and mixed reported)")
 
 
+# ---- V14 and V15: the kind-share leak (PR for the V11 failure; alpha and rules stated in results/KIND_SHARE_PLAN.md before the first run)
+N_NEW_TESTS = 9                  # V14 (4 cells) + V15 (1) + V16 (4 cells); Bonferroni over the new tests, fixed before the first run
+ALPHA = 0.05 / N_NEW_TESTS       # per-test level, 0.005556: every V14/V16 cell uses the (1 - ALPHA) family bootstrap interval, V15 uses p > ALPHA
+ALPHA_KS = ALPHA
+BOOT = 4000                      # family-cluster bootstrap resamples
+
+
+def _mass_rank_tasks(n, beta, tn, independent):
+    """Tasks (built in the given mode) with, for each, the gap kind's share rank among all kinds and the site-level kind-prior ranking from the traffic."""
+    old = CFG["independent"]
+    CFG["independent"] = independent
+    try:
+        rows = []
+        for t in dev_tasks(n, beta=beta):
+            xs, gap_idx = D.traffic_for(t, beta, tn)
+            masses = D.site_masses(t, xs)           # {site id: empirical traffic share of the site's kind}
+            rows.append((t, masses))
+        return rows
+    finally:
+        CFG["independent"] = old
+
+
+def _expected_hit(masses, gap_id, k, ascending):
+    """P(gap site within the first k) for the kind-prior-only ranker (sites ordered by the traffic share of their kind, ties broken uniformly at random)."""
+    order = sorted(masses.items(), key=lambda kv: kv[1], reverse=not ascending)
+    m = masses[gap_id]
+    ahead = sum(1 for _, v in order if (v < m if ascending else v > m))
+    tie = sum(1 for _, v in order if v == m)
+    return max(0.0, min(1.0, (k - ahead) / float(tie)))
+
+
+def _boot_ci(vals_by_family, rng):
+    fams = sorted(vals_by_family)
+    means = []
+    for _ in range(BOOT):
+        pick = [fams[rng.randrange(len(fams))] for _ in fams]
+        xs = [x for f in pick for x in vals_by_family[f]]
+        means.append(sum(xs) / float(len(xs)))
+    means.sort()
+    return means[int(BOOT * ALPHA / 2.0)], means[min(BOOT - 1, int(math.ceil(BOOT * (1.0 - ALPHA / 2.0))))]
+
+
+def _kind_prior_excess(rows, ks, ascending):
+    import random
+    by_fam = collections.defaultdict(list)
+    for t, masses in rows:
+        by_fam[t.family].append(_expected_hit(masses, t.site["id"], ks, ascending) - min(1.0, ks / float(len(masses))))
+    allv = [x for v in by_fam.values() for x in v]
+    mean = sum(allv) / float(len(allv))
+    lo, hi = _boot_ci(by_fam, random.Random(1400 + ks))
+    return {"tasks": len(allv), "excess": round(mean, 4), "ci": [round(lo, 4), round(hi, 4)], "contains_zero": lo <= 0.0 <= hi}
+
+
+def v14(n, beta, tn):
+    """The kind-prior-only ranker (sites ordered by the traffic share of their kind, ascending = rarest first, and descending as the control) must sit at the g-site chance level:
+    mean over tasks of (P(hit at k) - k/M) with a family-cluster bootstrap 95 % interval that contains 0, for k = 1 and k = 10, in both directions. The same ranker on the legacy
+    sampler is reported (not part of the verdict): it is the leak this mode removes."""
+    rows = _mass_rank_tasks(n, beta, tn, True)
+    legacy = _mass_rank_tasks(n, beta, tn, False)
+    res, ok = {}, True
+    for name, rr in (("independent", rows), ("legacy_reported", legacy)):
+        res[name] = {"%s_k%d" % (d, k): _kind_prior_excess(rr, k, d == "ascending") for d in ("ascending", "descending") for k in (1, 10)}
+    for v in res["independent"].values():
+        ok &= v["contains_zero"]
+    return result("V14 kind-prior-only ranker at chance", ok, res, "independent mode: bootstrap (1 - alpha) CI of (hit - chance) contains 0 at k=1 and k=10, ascending and descending")
+
+
+def _ks_p(u):
+    """One-sample Kolmogorov-Smirnov p-value against U(0,1) (asymptotic series)."""
+    n = len(u)
+    u = sorted(u)
+    d = max(max((i + 1) / float(n) - x, x - i / float(n)) for i, x in enumerate(u))
+    lam = (math.sqrt(n) + 0.12 + 0.11 / math.sqrt(n)) * d
+    p = 2.0 * sum((-1) ** (j - 1) * math.exp(-2.0 * j * j * lam * lam) for j in range(1, 101))
+    return d, max(0.0, min(1.0, p))
+
+
+def _profile(rows):
+    if not rows:
+        return {"n": 0}
+    return {"n": len(rows), "mean_min_share": round(sum(r["min_share"] for r in rows) / len(rows), 4), "mean_max_share": round(sum(r["max_share"] for r in rows) / len(rows), 4),
+            "mean_n_kinds": round(sum(r["n_kinds"] for r in rows) / float(len(rows)), 2)}
+
+
+def v15(n, beta, tn):
+    """Uniformity of the gap kind's share rank among all kinds: the randomised probability-integral transform u = (rank - 1 + U) / S of the gap kind's share rank
+    (rank 1 = smallest share; U seeded) must pass a Kolmogorov-Smirnov test against U(0,1) at alpha = 0.05/9 (ALPHA). Also reports the accepted and refused share profiles and the refusal rate."""
+    import random
+    old = CFG["independent"]
+    CFG["independent"] = True
+    try:
+        tasks = dev_tasks(n, beta=beta)
+    finally:
+        CFG["independent"] = old
+    rng = random.Random(1500)
+    u, rep, ref = [], [], []
+    for t in tasks:
+        sh = t.kind_share["shares"]
+        g = t.kind_share["gap_kind_share"]
+        rank = 1 + sum(1 for x in sh if x < g)
+        u.append((rank - 1 + rng.random()) / float(len(sh)))
+        rep.append(0)
+        ref.append(t.draw_info["kind_share_refusals"])
+    d, p = _ks_p(u)
+    num = {"tasks": len(u), "ks_D": round(d, 4), "ks_p": round(p, 4), "alpha": ALPHA_KS, "accepted_profile": _profile([{"min_share": t.kind_share["min_share"], "max_share": t.kind_share["max_share"], "n_kinds": t.kind_share["n_kinds"]} for t in tasks]),
+           "refused_profile": _profile([p for t in tasks for p in t.draw_info["kind_share_refused_profiles"]]),
+           "refusals_total": sum(ref), "refusal_rate": round(sum(ref) / float(sum(ref) + len(ref)), 4)}
+    return result("V15 gap-kind share rank uniform", p > ALPHA_KS, num, "KS p > alpha (0.05/9) on the randomised PIT of the gap kind's share rank; accepted and refused share profiles and the refusal rate reported")
+
+
+def _site_specs(t):
+    kinds = {kd["i"]: kd["types"] for kd in t.mE["kinds"]}
+    return {"layout": t.family[0], "sites": [{"id": s["id"], "kind_i": s["kind_i"], "types": kinds[s["kind_i"]]} for s in T.sites_of(t.mE)]}
+
+
+def _within_kind_feature_scores(t, xs):
+    """B-V11's ten surface features (length class, byte histogram, zero shape: b_v11.surface), naive Bayes per kind fitted on the traffic by tag, with the kind PRIOR REMOVED
+    (equal prior), so the score is the mean posterior mass of a kind from the within-kind feature likelihood alone. {site id: score}."""
+    sys.path.insert(0, os.path.join(HERE, "..", "b_v11"))
+    import b_v11 as B
+    spec = _site_specs(t)
+    pos = B.TAG_POS[spec["layout"]]
+    kind_of_tag = {tg: s["kind_i"] for s in spec["sites"] for tg in s["types"]}
+    kinds = sorted({s["kind_i"] for s in spec["sites"]})
+    feats, tags = [B.surface(x) for x in xs], [kind_of_tag.get(x[pos]) if len(x) > pos else None for x in xs]
+    n = {k: 0 for k in kinds}
+    cnt = {k: [dict() for _ in B.DOMAIN] for k in kinds}
+    for f, k in zip(feats, tags):
+        if k is None:
+            continue
+        n[k] += 1
+        for j, v in enumerate(f):
+            cnt[k][j][v] = cnt[k][j].get(v, 0) + 1
+    score = {k: 0.0 for k in kinds}
+    for f in feats:
+        ll = {k: sum(math.log((cnt[k][j].get(v, 0) + B.ALPHA) / (n[k] + B.ALPHA * B.DOMAIN[j])) for j, v in enumerate(f)) for k in kinds}
+        m = max(ll.values())
+        z = sum(math.exp(l - m) for l in ll.values())
+        for k in kinds:
+            score[k] += math.exp(ll[k] - m) / z
+    return {s["id"]: round(score[s["kind_i"]] / len(xs), 12) for s in spec["sites"]}
+
+
+def v16(n, beta, tn):
+    """Within-kind feature ranker at the g-site level. The B-V11 surface features (length, byte histogram, zero shape), kind prior removed, rank the guard sites (".g" ids, the g-site leg of
+    B-V11g) ascending and descending; excess over chance (1/G at k = 1, min(10, G)/G at k = 10) with a family-cluster bootstrap (1 - alpha) interval that must contain 0 in all four cells."""
+    old = CFG["independent"]
+    CFG["independent"] = True
+    try:
+        rows = []
+        for t in dev_tasks(n, beta=beta):
+            xs, _ = D.traffic_for(t, beta, tn)
+            sc = _within_kind_feature_scores(t, xs)
+            g = {sid: v for sid, v in sc.items() if ".g" in sid}
+            if t.site["id"] in g:
+                rows.append((t, g))
+    finally:
+        CFG["independent"] = old
+    res, ok = {}, True
+    for d in ("ascending", "descending"):
+        for k in (1, 10):
+            import random
+            by_fam = collections.defaultdict(list)
+            for t, g in rows:
+                by_fam[t.family].append(_expected_hit(g, t.site["id"], k, d == "ascending") - min(1.0, k / float(len(g))))
+            allv = [x for v in by_fam.values() for x in v]
+            lo, hi = _boot_ci(by_fam, random.Random(1600 + k))
+            cell = {"tasks": len(allv), "excess": round(sum(allv) / float(len(allv)), 4), "ci": [round(lo, 4), round(hi, 4)], "contains_zero": lo <= 0.0 <= hi}
+            res["%s_k%d" % (d, k)] = cell
+            ok &= cell["contains_zero"]
+    res["tasks_drawn"] = n
+    res["tasks_with_gap_at_a_guard_site"] = len(rows)
+    return result("V16 within-kind feature ranker at chance (g-sites)", ok, res, "B-V11 surface features without the kind prior: (1 - alpha) bootstrap CI of (hit - chance) contains 0 at k=1 and k=10, both directions")
+
+
+PLANT_PAD = (16, 32, 64)
+
+
+def v16_power(n, beta, tn):
+    """Power control for V16 (CF condition 3), run on the same tasks as V16: a leak is planted by lengthening every GAP input of the traffic by PAD zero bytes (a surface feature within the
+    gap kind: the length class and the byte histogram move), and the same ranker must then detect it. The control passes iff, at PAD = 64, at least one of the four cells has an interval that
+    excludes 0 (a detection); PAD = 16 and 32 are reported as graded points. Not part of V16's verdict and not a baseline."""
+    import random
+    old = CFG["independent"]
+    CFG["independent"] = True
+    try:
+        tasks = dev_tasks(n, beta=beta)
+        traffic = [(t, D.traffic_for(t, beta, tn)) for t in tasks]
+    finally:
+        CFG["independent"] = old
+    out, detected = {}, False
+    for pad in PLANT_PAD:
+        rows = []
+        for t, (xs, gap_idx) in traffic:
+            gs = set(gap_idx)
+            xp = [x + b"\x00" * pad if i in gs else x for i, x in enumerate(xs)]
+            sc = _within_kind_feature_scores(t, xp)
+            g = {sid: v for sid, v in sc.items() if ".g" in sid}
+            if t.site["id"] in g:
+                rows.append((t, g))
+        cells = {}
+        for d in ("ascending", "descending"):
+            for k in (1, 10):
+                by_fam = collections.defaultdict(list)
+                for t, g in rows:
+                    by_fam[t.family].append(_expected_hit(g, t.site["id"], k, d == "ascending") - min(1.0, k / float(len(g))))
+                allv = [x for v in by_fam.values() for x in v]
+                lo, hi = _boot_ci(by_fam, random.Random(1700 + k))
+                cells["%s_k%d" % (d, k)] = {"tasks": len(allv), "excess": round(sum(allv) / float(len(allv)), 4), "ci": [round(lo, 4), round(hi, 4)], "detected": not (lo <= 0.0 <= hi)}
+        out["pad_%d" % pad] = cells
+        if pad == max(PLANT_PAD):
+            detected = any(c["detected"] for c in cells.values())
+    return result("V16P planted-leak power control", detected, out, "at PAD = 64 at least one cell's (1 - alpha) interval excludes 0")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--n", type=int, default=200)
@@ -303,10 +519,14 @@ def main():
     ap.add_argument("--traffic-n", type=int, default=2000)
     ap.add_argument("--relabel-share", type=float, default=0.4)
     ap.add_argument("--only", default="V1,V4,V5,V11,V12,V13")
+    ap.add_argument("--offset", type=int, default=0, help="index offset of the development tasks")
+    ap.add_argument("--independent-kind-share", action="store_true", help="build every task in independent kind-share mode (the beta of each test is the task's traffic beta)")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     CFG["relabel"] = a.relabel_share
-    run = {"V1": lambda: v1(a.n, a.beta, a.traffic_n), "V4": lambda: v4(a.n, a.beta, a.traffic_n), "V5": lambda: v5(a.n), "V11": lambda: v11(a.n, a.beta, a.traffic_n), "V12": lambda: v12(a.n, a.beta, a.traffic_n), "V13": lambda: v13(a.n, a.beta, a.traffic_n)}
+    CFG["independent"] = a.independent_kind_share
+    CFG["offset"] = a.offset
+    run = {"V1": lambda: v1(a.n, a.beta, a.traffic_n), "V4": lambda: v4(a.n, a.beta, a.traffic_n), "V5": lambda: v5(a.n), "V11": lambda: v11(a.n, a.beta, a.traffic_n), "V12": lambda: v12(a.n, a.beta, a.traffic_n), "V13": lambda: v13(a.n, a.beta, a.traffic_n), "V14": lambda: v14(a.n, a.beta, a.traffic_n), "V15": lambda: v15(a.n, a.beta, a.traffic_n), "V16": lambda: v16(a.n, a.beta, a.traffic_n), "V16P": lambda: v16_power(a.n, a.beta, a.traffic_n), "V15R": lambda: v15(a.n, a.beta, a.traffic_n)}
     res = []
     for k in a.only.split(","):
         r = run[k]()

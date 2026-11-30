@@ -141,8 +141,107 @@ class Discovery(unittest.TestCase):
             D.label_indices(task(), 0.1, 10, 11)
 
 
-if __name__ == "__main__":
-    unittest.main()
+class IndependentKindShare(unittest.TestCase):
+    """Independent kind-share mode (KIND_SHARE_PLAN.md): the gap kind keeps its own share, the gap mass is beta, refusals and re-picks are recorded."""
+
+    def tasks(self, beta, n=12):
+        out = []
+        for i in range(n):
+            out.append(G.draw("E1", 1, i, 7, "D", relabel_share=0.4, decorrelate_dispatch=True, kind_share_beta=beta))
+        return out
+
+    def test_gap_kind_share_is_its_own_and_at_least_beta(self):
+        for t in self.tasks(0.02):
+            ks = t.kind_share
+            self.assertGreaterEqual(ks["gap_kind_share"], 0.02)
+            self.assertEqual(ks["gap_kind_share"], ks["shares"][t.site["kind_i"]])
+            self.assertAlmostEqual(sum(ks["shares"]), 1.0)
+            self.assertIsNone(t.w_gap)
+            self.assertAlmostEqual(t.target_derived, ks["gap_kind_share"] * t.q_gap)
+
+    def test_traffic_kind_marginal_follows_the_shares_and_gap_mass_is_beta(self):
+        t = self.tasks(0.05, 1)[0]
+        xs, gap = D.traffic_for(t, 0.05, 20000)
+        masses = D.site_masses(t, xs)
+        self.assertAlmostEqual(len(gap) / 20000.0, 0.05, delta=0.008)
+        self.assertAlmostEqual(masses[t.site["id"]], t.kind_share["gap_kind_share"], delta=0.012)
+
+    def test_traffic_refuses_a_beta_the_task_was_not_built_for(self):
+        t = self.tasks(0.02, 1)[0]
+        with self.assertRaises(ValueError):
+            D.traffic_for(t, 0.03, 100)
+
+    def test_a_task_whose_smallest_kind_share_is_below_beta_is_refused_whole_and_counted(self):
+        import m3_task as T
+        for t in self.tasks(0.06, 6):   # beta 0.06: only engines whose smallest kind share is at least 0.06 are accepted; nothing is capped or re-drawn
+            ks = t.kind_share
+            self.assertGreaterEqual(ks["min_share"], 0.06)
+            self.assertEqual(ks["min_share"], min(ks["shares"]))
+            self.assertIn("kind_share_refusals", t.draw_info)
+            for p in t.draw_info["kind_share_refused_profiles"]:
+                self.assertLess(p["min_share"], 0.06)
+        with self.assertRaises(T.Infeasible):
+            G.draw("E1", 1, 0, 7, "D", tries_per_recipe=3, kind_share_beta=0.9)
+
+    def test_gap_kind_is_uniform_over_the_candidate_kinds_from_its_own_stream_whatever_beta_is(self):
+        a, b = self.tasks(0.001, 8), self.tasks(0.002, 8)
+        for t, u in zip(a, b):
+            self.assertEqual(t.kind_share["gap_kind"], u.kind_share["gap_kind"])
+            self.assertEqual(t.site["id"], u.site["id"])
+
+    def test_sites_M_and_g_do_not_depend_on_the_gap_kind(self):
+        import m3_task as T
+        t = self.tasks(0.001, 1)[0]
+        ids = [s["id"] for s in T.sites_of(t.mE)]
+        for s in [s for s in T.sites_of(t.mE) if s["key"] == t.key]:
+            try:
+                u = T.plant(t.family, t.seed, t.key, t.recipe, t.relabel, site_id=s["id"])
+            except T.Infeasible:
+                continue
+            self.assertEqual([x["id"] for x in T.sites_of(u["E"])], ids)
+
+    def test_gap_and_ordinary_inputs_come_from_one_generator_differing_only_by_the_predicate(self):
+        import random
+        t = self.tasks(0.05, 1)[0]
+        gi = t.site["kind_i"]
+        r1, r2 = random.Random(5), random.Random(5)
+        for _ in range(30):
+            x = t.gap_of_kind(r1, gi)
+            # replaying the same stream through the shared generator must reach the same input and it must be accepted by the gap predicate alone
+            y = None
+            while y is None:
+                c = t._sample_kind(r2, gi)
+                if t.fE(c) != t.fT(c):
+                    y = c
+            self.assertEqual(x, y)
+            self.assertNotEqual(t.fE(x), t.fT(x))
+        for _ in range(30):
+            self.assertEqual(t.fE(t.ordinary_of_kind(random.Random(9), gi)), t.fT(t.ordinary_of_kind(random.Random(9), gi)))
+
+    def test_no_legacy_constructive_gap_sampler_output_reaches_the_discovery_bundle(self):
+        # `_gap_input` (the legacy constructive sampler) still builds task.symptom and task.comp_pos in independent mode; neither is written to the discovery bundle
+        # (symptom withdrawn, companion positives key-side only), so the discoverer's gap inputs all come from the within-kind generator
+        t = self.tasks(0.02, 1)[0]
+        _, out, info = build(0.02, 800, t=t)
+        text = "".join(open(os.path.join(r, f)).read() for r, _, fs in os.walk(out) for f in fs)
+        traffic = {x["hex"] for x in lines(out + "/inputs/traffic.jsonl")}
+        self.assertFalse(os.path.exists(out + "/inputs/symptom.jsonl"))
+        for x in t.symptom:
+            self.assertNotIn(x.hex(), text if x.hex() not in traffic else "")
+        for x in t.comp_pos:
+            self.assertNotIn(x.hex(), text if x.hex() not in traffic else "")
+
+    def test_key_records_mode_and_derived_target_and_legacy_is_unchanged(self):
+        t = self.tasks(0.02, 1)[0]
+        _, out, info = build(0.02, 500, t=t)
+        key = json.load(open(out + ".hidden/key.json"))
+        self.assertEqual(key["kind_share_mode"], "independent")
+        self.assertNotIn("kind_share_mode", json.load(open(build(0.02, 200, t=G.draw(*COND, "D"))[1] + ".hidden/key.json")))
+        self.assertAlmostEqual(key["target_derived"], t.target_derived)
+        self.assertEqual(key["kind_share"]["min_share"], t.kind_share["min_share"])
+        leg = G.draw("E1", 1, 3, 5, "D")
+        self.assertIsNone(leg.kind_share)
+        self.assertIsNotNone(leg.beta_target)
 
 
 class RelabelAndKey(unittest.TestCase):

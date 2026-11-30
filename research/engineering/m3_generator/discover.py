@@ -47,6 +47,19 @@ def gap_input_conditioned(task, rng, tries=100000):
 def mixture_sample(task, rng, n, beta):
     """n inputs: each a gap input with probability beta, else an ordinary input of D. Returns (inputs, gap indices)."""
     xs, gap_idx = [], []
+    if task.kind_share is not None:   # independent kind-share mode: the kind is drawn from its own share, then the gap is a within-kind event of probability beta / share
+        if abs(task.kind_share["beta"] - beta) > 1e-12:
+            raise ValueError("the task was built for beta %r, not %r" % (task.kind_share["beta"], beta))
+        gi, share = task.site["kind_i"], task.kind_share["gap_kind_share"]
+        p_gap = beta / share
+        for i in range(n):
+            k = rng.choices(range(len(task.base_w)), task.base_w)[0]
+            if k == gi and rng.random() < p_gap:
+                xs.append(task.gap_of_kind(rng, gi))   # the same within-kind generator as the ordinary inputs; only the predicate (engines differ) differs
+                gap_idx.append(i)
+            else:
+                xs.append(task.ordinary_of_kind(rng, k))
+        return xs, gap_idx
     for i in range(n):
         if rng.random() < beta:
             xs.append(gap_input_conditioned(task, rng))
@@ -161,6 +174,9 @@ def write_discovery_bundle(task, out_dir, beta, traffic_n, with_labels=False, wi
                    relabel=bool(task.relabel), M=len(masses), site_masses=masses,
                    beta_prime_nongap=max([m for sid, m in masses.items() if sid != task.site["id"]] or [0.0]), beta_true=beta,
                    declared_limit_decoys=None, decoys_supported=False, n_labels=n_labels if with_labels else None, n_space=None)
+        if task.kind_share is not None:   # independent kind-share mode only: the legacy key is unchanged byte for byte
+            key.update(kind_share_mode="independent", kind_share={k: v for k, v in task.kind_share.items() if k != "beta"}, target_derived=task.target_derived,
+                       kind_share_refusals=(task.draw_info or {}).get("kind_share_refusals"))
         key["beta_prime"] = max(beta, key["beta_prime_nongap"])  # the largest mass among all M hypotheses including the true gap (Theorist)
         with open(os.path.join(hidden, "key.json"), "w") as f:
             json.dump(key, f, sort_keys=True, indent=1)
@@ -176,6 +192,7 @@ def main():
     ap.add_argument("--index", type=int, default=0); ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--part", default="D", choices=["D", "H"], help="D: development. H needs --family-salt (the falsifier's); without it H is refused (burned: public)")
     ap.add_argument("--family-salt", default=None, help="the falsifier's sealed salt of the held-out part; never commit one")
+    ap.add_argument("--independent-kind-share", action="store_true", help="each kind keeps its own traffic share whether or not it holds the gap (default: the legacy sampler, which sets the gap kind's share from beta)")
     ap.add_argument("--beta", type=float, required=True); ap.add_argument("--traffic-n", type=int, required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--relabel-share", type=float, default=0.0, help="share of tasks whose engine answers a failed check with a default class (a relabel gap); 0: abstain-only")
@@ -186,7 +203,8 @@ def main():
     if a.family_salt:
         import m3_common
         m3_common.set_family_salt(a.family_salt)
-    task = G.draw(a.condition, a.stage, a.index, a.seed, a.part, relabel_share=a.relabel_share, decorrelate_dispatch=not a.no_decorrelate)
+    task = G.draw(a.condition, a.stage, a.index, a.seed, a.part, relabel_share=a.relabel_share, decorrelate_dispatch=not a.no_decorrelate,
+                  kind_share_beta=(a.beta if a.independent_kind_share else None))
     print(json.dumps(write_discovery_bundle(task, a.out, a.beta, a.traffic_n, a.with_labels, a.with_spec, a.n_labels), sort_keys=True))
 
 

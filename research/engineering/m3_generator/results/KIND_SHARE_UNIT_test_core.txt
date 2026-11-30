@@ -1,0 +1,29 @@
+./tmp/wt_e1/research/engineering/m3_generator/tests/test_core.py:67: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp5agyl5zp/x/engine.py' mode='r' encoding='utf-8'>
+  text = "".join(open(os.path.join(dp, f)).read() for dp, _, fs in os.walk(a + "/x") for f in fs)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_core.py:67: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp5agyl5zp/x/TASK.md' mode='r' encoding='utf-8'>
+  text = "".join(open(os.path.join(dp, f)).read() for dp, _, fs in os.walk(a + "/x") for f in fs)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_core.py:67: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp5agyl5zp/x/space.json' mode='r' encoding='utf-8'>
+  text = "".join(open(os.path.join(dp, f)).read() for dp, _, fs in os.walk(a + "/x") for f in fs)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_core.py:67: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp5agyl5zp/x/tests/test_engine.py' mode='r' encoding='utf-8'>
+  text = "".join(open(os.path.join(dp, f)).read() for dp, _, fs in os.walk(a + "/x") for f in fs)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_core.py:67: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp5agyl5zp/x/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  text = "".join(open(os.path.join(dp, f)).read() for dp, _, fs in os.walk(a + "/x") for f in fs)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_core.py:67: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp5agyl5zp/x/inputs/symptom.jsonl' mode='r' encoding='utf-8'>
+  text = "".join(open(os.path.join(dp, f)).read() for dp, _, fs in os.walk(a + "/x") for f in fs)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_core.py:67: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp5agyl5zp/x/docs/constants.md' mode='r' encoding='utf-8'>
+  text = "".join(open(os.path.join(dp, f)).read() for dp, _, fs in os.walk(a + "/x") for f in fs)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_core.py:67: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp5agyl5zp/x/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  text = "".join(open(os.path.join(dp, f)).read() for dp, _, fs in os.walk(a + "/x") for f in fs)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+......
+----------------------------------------------------------------------
+Ran 7 tests in 2.103s
+
+OK

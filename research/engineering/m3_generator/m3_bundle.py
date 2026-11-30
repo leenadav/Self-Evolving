@@ -22,11 +22,46 @@ def _gap_values(info):
     return vals, w
 
 
+def kind_shares(mE, family, seed):
+    """Independent kind-share mode: the traffic share of each kind, Zipf(0.7) shuffled by a stream that is a function of (family, seed) only, so it cannot depend on where the gap is."""
+    w = [1.0 / (i + 1) ** 0.7 for i in range(len(mE["kinds"]))]
+    rng_for("kind-weights", tuple(family), seed).shuffle(w)
+    tot = sum(w)
+    return [x / tot for x in w]
+
+
+def independent_gap_site(family, seed, key, recipe, relabel, beta):
+    """The gap site in independent kind-share mode (revision 2), fixed before any traffic from its own seeded stream (`rng_for("gap-kind", ...)`, a function of (family, seed, key,
+    recipe) only). Nothing selects a kind by its share: a task whose smallest kind share is below beta is REFUSED as a whole (counted, its share profile recorded), because a kind with
+    share < beta cannot carry a gap mass beta; every other task draws the gap kind uniformly over the kinds that have a site of the key, and the site uniformly within the kind.
+    The gap kind is never re-drawn and beta is never capped."""
+    mE = E.build_model(tuple(family), seed, key, relabel)
+    shares = kind_shares(mE, family, seed)
+    cand = [s for s in T.sites_of(mE) if s["key"] == key]
+    if not cand:
+        raise T.Infeasible("no site of this key")
+    min_share = min(shares)
+    if beta > min_share:
+        e = T.KindShareRefused("smallest kind share %.4g < beta %.4g" % (min_share, beta))
+        e.profile = {"n_kinds": len(shares), "min_share": min_share, "max_share": max(shares)}
+        raise e
+    kinds = sorted({s["kind_i"] for s in cand})
+    rng = rng_for("gap-kind", tuple(family), seed, key, tuple(recipe))
+    kind = kinds[rng.randrange(len(kinds))]
+    site = rng.choice([s for s in cand if s["kind_i"] == kind])
+    return site["id"], {"gap_kind": kind, "gap_kind_share": shares[kind], "min_share": min_share, "max_share": max(shares), "n_kinds": len(shares), "n_candidate_kinds": len(kinds),
+                        "shares": shares, "beta": beta}
+
+
 class Task:
-    def __init__(self, family, seed, key, recipe, relabel=False):
+    def __init__(self, family, seed, key, recipe, relabel=False, kind_share_beta=None):
         self.family, self.seed, self.key, self.recipe = tuple(family), seed, key, tuple(recipe)
         self.relabel = bool(relabel)
-        p = T.plant(self.family, seed, key, self.recipe, self.relabel)
+        self.kind_share = None   # set in independent kind-share mode (discovery variant), None = the legacy sampler
+        site_id = None
+        if kind_share_beta is not None:
+            site_id, self.kind_share = independent_gap_site(self.family, seed, key, self.recipe, self.relabel, kind_share_beta)
+        p = T.plant(self.family, seed, key, self.recipe, self.relabel, site_id=site_id)
         self.mE, self.mT, self.site, self.spec_table, self.info = p["E"], p["T"], p["site"], p["spec_table"], p["info"]
         self.srcE, self.srcT = E.render(self.mE), E.render(self.mT)
         self.fE, self.fT = E.compile_engine(self.srcE), E.compile_engine(self.srcT)
@@ -85,25 +120,61 @@ class Task:
     def _sample_D(self, rng, w_gap):
         ks = self.mE["kinds"]
         gi = self.site["kind_i"]
+        if self.kind_share is not None:   # independent mode: every kind, the gap kind included, keeps its own share
+            i = rng.choices(range(len(ks)), self.base_w)[0]
+            return self._sample_kind(rng, i)
         weights = [self.base_w[i] * (1.0 if i != gi else 0.0) for i in range(len(ks))]
         tot = sum(weights)
         weights = [x / tot * (1 - w_gap) for x in weights]
         weights[gi] = w_gap
         i = rng.choices(range(len(ks)), weights)[0]
-        kd = ks[i]
+        return self._sample_kind(rng, i)
+
+    def _sample_kind(self, rng, i):
+        kd = self.mE["kinds"][i]
         ti = rng.choice(kd["types"])
         if rng.random() < 0.7:
             return self._encode(ti, kd, rng)
         return E.encode(self.L, ti, rng.randrange(16), rng.randrange(256), rng.randrange(256), bytes(rng.randrange(256) for _ in range(rng.randrange(0, 40))))
 
+    def _ordinary(self, rng):
+        """An ordinary input (the engines agree). Legacy: rejection over D. Independent mode: draw the kind first, then reject within that kind, so the agreement filter cannot
+        thin the gap kind relative to the others."""
+        if self.kind_share is None:
+            while True:
+                x = self._sample_D(rng, self.w_gap)
+                if self.fE(x) == self.fT(x):
+                    return x
+        i = rng.choices(range(len(self.mE["kinds"])), self.base_w)[0]
+        return self.ordinary_of_kind(rng, i)
+
+    def gap_of_kind(self, rng, i):
+        """A gap input of kind i: the same within-kind generator as ordinary_of_kind, accepted when the engines differ. No constructive sampler."""
+        for _ in range(50000):
+            x = self._sample_kind(rng, i)
+            if self.fE(x) != self.fT(x):
+                return x
+        raise T.KindShareRefused("kind %d: no gap input in 50000 draws" % i)
+
+    def ordinary_of_kind(self, rng, i):
+        for _ in range(20000):
+            x = self._sample_kind(rng, i)
+            if self.fE(x) == self.fT(x):
+                return x
+        raise T.KindShareRefused("kind %d has no ordinary input" % i)
+
     def _build_inputs(self):
         rng = self.rng
         S = len(self.mE["kinds"])
-        self.base_w = [1.0 / (i + 1) ** 0.7 for i in range(S)]
-        rng.shuffle(self.base_w)
-        # gap mass: log-uniform target in [1e-3, 5e-2], reached by scaling the gap kind's weight (q = P(gap | gap kind), estimated by sampling that kind)
         import math
-        target = math.exp(rng.uniform(math.log(1e-3), math.log(5e-2)))
+        if self.kind_share is None:
+            self.base_w = [1.0 / (i + 1) ** 0.7 for i in range(S)]
+            rng.shuffle(self.base_w)
+            # gap mass: log-uniform target in [1e-3, 5e-2], reached by scaling the gap kind's weight (q = P(gap | gap kind), estimated by sampling that kind)
+            target = math.exp(rng.uniform(math.log(1e-3), math.log(5e-2)))
+        else:
+            self.base_w = list(self.kind_share["shares"])
+            target = None
         gi = self.site["kind_i"]
         kd = self.mE["kinds"][gi]
         hits, n_q = 0, 800
@@ -113,22 +184,21 @@ class Task:
             hits += self.fE(x) != self.fT(x)
         q = max(hits / float(n_q), 1.0 / n_q)
         self.q_gap = q
-        self.w_gap = min(0.5, target / q)
-        self.beta_target = target
+        if self.kind_share is None:
+            self.w_gap = min(0.5, target / q)
+            self.beta_target = target
+        else:
+            if q > 0.95 or hits == 0:
+                raise T.KindShareRefused("the gap kind has almost no ordinary input (q = %.3f) or no gap input in %d draws (hits = %d)" % (q, n_q, hits))
+            self.w_gap = None
+            self.beta_target = None
+            self.target_derived = self.kind_share["gap_kind_share"] * q   # derived, no longer a knob: the gap mass this task would have under D
         # visible symptom, ordinary sample, labels sample, hidden companion
         self.symptom = [self._gap_input(rng, visible=True) for _ in range(N_SYMPTOM)]
-        self.ordinary = []
-        while len(self.ordinary) < N_ORDINARY:
-            x = self._sample_D(rng, self.w_gap)
-            if self.fE(x) == self.fT(x):
-                self.ordinary.append(x)
+        self.ordinary = [self._ordinary(rng) for _ in range(N_ORDINARY)]
         self.labels_sample = [self._sample_D(rng, self.w_gap) for _ in range(N_LABELS)]
         self.comp_pos = [self._gap_input(rng) for _ in range(N_COMPANION_POS)]
-        self.comp_neg = []
-        while len(self.comp_neg) < N_COMPANION_NEG:
-            x = self._sample_D(rng, self.w_gap)
-            if self.fE(x) == self.fT(x):
-                self.comp_neg.append(x)
+        self.comp_neg = [self._ordinary(rng) for _ in range(N_COMPANION_NEG)]
         self.symptom_fields = self._symptom_fields()
         self._check_not_degenerate()
         self.beta_est = sum(1 for x in self.labels_sample if self.fE(x) != self.fT(x)) / float(N_LABELS)

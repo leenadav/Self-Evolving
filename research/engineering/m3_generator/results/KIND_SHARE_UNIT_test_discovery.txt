@@ -1,0 +1,476 @@
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:127: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpppcmyb33/b/labels.json' mode='r' encoding='utf-8'>
+  self.assertEqual(len(json.load(open(out + "/labels.json"))), 64)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpf8wztpst/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpf8wztpst/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpf8wztpst/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpf8wztpst/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp7npkjur2/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpvxalhpm6/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpvxalhpm6/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpvxalhpm6/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpvxalhpm6/b/docs/constants.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpvxalhpm6/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8a0aclnt/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:101: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpf8wztpst/b/engine.py' mode='r' encoding='utf-8'>
+  text = open(os.path.join(root, nm)).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:101: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpf8wztpst/b/TASK.md' mode='r' encoding='utf-8'>
+  text = open(os.path.join(root, nm)).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:101: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpf8wztpst/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  text = open(os.path.join(root, nm)).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:101: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpf8wztpst/b/inputs/traffic.jsonl' mode='r' encoding='utf-8'>
+  text = open(os.path.join(root, nm)).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:101: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpf8wztpst/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  text = open(os.path.join(root, nm)).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:101: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpf8wztpst/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  text = open(os.path.join(root, nm)).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpg633vxje/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpg633vxje/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpg633vxje/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpg633vxje/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp82v0l5z4/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:109: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpg633vxje/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(out + ".hidden/key.json"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:114: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpg633vxje/b/engine.py' mode='r' encoding='utf-8'>
+  src = open(out + "/engine.py").read().splitlines()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpv5sbxsf1/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpv5sbxsf1/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpv5sbxsf1/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpv5sbxsf1/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpt75uyihb/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp4dcqhacs/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp4dcqhacs/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp4dcqhacs/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp4dcqhacs/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpbfkwv3ow/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:71: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp4dcqhacs/b/labels.json' mode='r' encoding='utf-8'>
+  lab = json.load(open(out + "/labels.json"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:22: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp4dcqhacs/b/inputs/traffic.jsonl' mode='r' encoding='utf-8'>
+  return [json.loads(x) for x in open(p)]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp4dcqhacs/bz/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp4dcqhacs/bz/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp4dcqhacs/bz/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp4dcqhacs/bz/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp1jv6xec4/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp1jv6xec4/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp1jv6xec4/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp1jv6xec4/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpfnz523rk/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8fkzqpfv/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8fkzqpfv/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8fkzqpfv/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8fkzqpfv/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpve13rplf/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpu5coq9t4/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpu5coq9t4/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpu5coq9t4/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpu5coq9t4/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpufrtrz1h/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:57: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8fkzqpfv/b/engine.py' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(b + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:57: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpu5coq9t4/b/engine.py' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(b + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:57: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8fkzqpfv/b/inputs/traffic.jsonl' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(b + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:57: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpu5coq9t4/b/inputs/traffic.jsonl' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(b + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:57: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8fkzqpfv/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(b + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:57: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpu5coq9t4/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(b + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:57: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8fkzqpfv/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(b + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:57: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpu5coq9t4/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(b + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:57: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8fkzqpfv/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(b + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:57: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpu5coq9t4/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(b + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:61: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8fkzqpfv/b/engine.py' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(dflt + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:61: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpxtsa4o_0/d/engine.py' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(dflt + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:61: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8fkzqpfv/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(dflt + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:61: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpxtsa4o_0/d/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(dflt + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:61: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8fkzqpfv/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(dflt + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:61: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpxtsa4o_0/d/tests/test_engine.py' mode='r' encoding='utf-8'>
+  self.assertEqual(open(a + "/" + rel).read(), open(dflt + "/" + rel).read(), rel)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp7x3noxqa/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp7x3noxqa/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp7x3noxqa/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp7x3noxqa/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpg586ljoa/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp99qzlybx/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp99qzlybx/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp99qzlybx/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp99qzlybx/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpy61_duzb/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:64: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp7x3noxqa/b/inputs/traffic.jsonl' mode='r' encoding='utf-8'>
+  self.assertNotEqual(open(c + "/inputs/traffic.jsonl").read(), open(d + "/inputs/traffic.jsonl").read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:64: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp99qzlybx/b/inputs/traffic.jsonl' mode='r' encoding='utf-8'>
+  self.assertNotEqual(open(c + "/inputs/traffic.jsonl").read(), open(d + "/inputs/traffic.jsonl").read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpnvxlelai/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpnvxlelai/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpnvxlelai/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpnvxlelai/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmprkw59g_h/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpzar5pc4z/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpzar5pc4z/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpzar5pc4z/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpzar5pc4z/b/docs/constants.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpzar5pc4z/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpojqfodcj/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:84: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpzar5pc4z/b/SPEC.md' mode='r' encoding='utf-8'>
+  spec = open(on + "/SPEC.md").read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpx4h17vmw/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpx4h17vmw/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpx4h17vmw/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpx4h17vmw/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp1xnann3e/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:31: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpx4h17vmw/b/TASK.md' mode='r' encoding='utf-8'>
+  self.assertNotIn("symptom", open(out + "/TASK.md").read().lower().replace("no failing input", ""))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpv92fxlxz/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpv92fxlxz/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpv92fxlxz/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpv92fxlxz/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpdmjg9nq6/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:22: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpv92fxlxz/b/inputs/traffic.jsonl' mode='r' encoding='utf-8'>
+  return [json.loads(x) for x in open(p)]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:45: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpv92fxlxz/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(out + ".hidden/key.json"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpahwjxfk7/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpahwjxfk7/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpahwjxfk7/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpahwjxfk7/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpplytlvcx/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:22: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpahwjxfk7/b/inputs/traffic.jsonl' mode='r' encoding='utf-8'>
+  return [json.loads(x) for x in open(p)]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:45: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpahwjxfk7/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(out + ".hidden/key.json"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmphrqe_ibf/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmphrqe_ibf/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmphrqe_ibf/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmphrqe_ibf/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpswqydu4q/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:22: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmphrqe_ibf/b/inputs/traffic.jsonl' mode='r' encoding='utf-8'>
+  return [json.loads(x) for x in open(p)]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:45: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmphrqe_ibf/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(out + ".hidden/key.json"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp25j7ukbn/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp25j7ukbn/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp25j7ukbn/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp25j7ukbn/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp99wm4xuf/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:22: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp25j7ukbn/b/inputs/traffic.jsonl' mode='r' encoding='utf-8'>
+  return [json.loads(x) for x in open(p)]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:45: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp25j7ukbn/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(out + ".hidden/key.json"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpz4krymme/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpz4krymme/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpz4krymme/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpz4krymme/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp0f8a221p/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmptg_ipjyp/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmptg_ipjyp/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmptg_ipjyp/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmptg_ipjyp/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp1q8c5dvv/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+....../tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp_79pmusc/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp_79pmusc/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp_79pmusc/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp_79pmusc/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpdlda8kb2/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:224: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp_79pmusc/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(out + ".hidden/key.json"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmppukj3zpa/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmppukj3zpa/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmppukj3zpa/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmppukj3zpa/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpphh8me9s/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/tests/test_discovery.py:226: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmppukj3zpa/b.hidden/key.json' mode='r' encoding='utf-8'>
+  self.assertNotIn("kind_share_mode", json.load(open(build(0.02, 200, t=G.draw(*COND, "D"))[1] + ".hidden/key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+......./tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmppia413ud/b/engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmppia413ud/b/tests/test_engine.py' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmppia413ud/b/inputs/ordinary.jsonl' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:139: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmppia413ud/b/docs/ENGINE.md' mode='r' encoding='utf-8'>
+  files[rel] = open(dst).read()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/tmp/wt_e1/research/engineering/m3_generator/discover.py:169: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpgsid_us7/b.hidden/key.json' mode='r' encoding='utf-8'>
+  key = json.load(open(os.path.join(base["hidden"], "key.json")))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..
+----------------------------------------------------------------------
+Ran 25 tests in 218.219s
+
+OK

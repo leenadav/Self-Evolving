@@ -1,0 +1,155 @@
+{
+ "note": "FIRST RUN of the kind-share mode revision 1 (plan commit 9b46ea4), 200 development tasks, seed 11, alpha 0.05/9. V15 FAILED. Kept as evidence; the V1/V4/V5/V11/V12/V13 reruns of this revision were stopped before finishing because revision 2 replaces the mode.",
+ "results": [
+  {
+   "criterion": "independent mode: bootstrap (1 - alpha) CI of (hit - chance) contains 0 at k=1 and k=10, ascending and descending",
+   "numbers": {
+    "independent": {
+     "ascending_k1": {
+      "ci": [
+       -0.0096,
+       0.0072
+      ],
+      "contains_zero": true,
+      "excess": -0.0021,
+      "tasks": 200
+     },
+     "ascending_k10": {
+      "ci": [
+       -0.118,
+       0.0197
+      ],
+      "contains_zero": true,
+      "excess": -0.0518,
+      "tasks": 200
+     },
+     "descending_k1": {
+      "ci": [
+       -0.0154,
+       0.0114
+      ],
+      "contains_zero": true,
+      "excess": -0.0016,
+      "tasks": 200
+     },
+     "descending_k10": {
+      "ci": [
+       -0.0788,
+       0.0596
+      ],
+      "contains_zero": true,
+      "excess": -0.0122,
+      "tasks": 200
+     }
+    },
+    "legacy_reported": {
+     "ascending_k1": {
+      "ci": [
+       0.0175,
+       0.0814
+      ],
+      "contains_zero": false,
+      "excess": 0.0481,
+      "tasks": 200
+     },
+     "ascending_k10": {
+      "ci": [
+       -0.0083,
+       0.2203
+      ],
+      "contains_zero": true,
+      "excess": 0.1045,
+      "tasks": 200
+     },
+     "descending_k1": {
+      "ci": [
+       0.0065,
+       0.0508
+      ],
+      "contains_zero": false,
+      "excess": 0.0261,
+      "tasks": 200
+     },
+     "descending_k10": {
+      "ci": [
+       -0.0424,
+       0.2113
+      ],
+      "contains_zero": true,
+      "excess": 0.0855,
+      "tasks": 200
+     }
+    }
+   },
+   "pass": true,
+   "test": "V14 kind-prior-only ranker at chance"
+  },
+  {
+   "criterion": "KS p > 0.01 on the randomised PIT of the gap kind's share rank; re-picks and refusals reported",
+   "numbers": {
+    "alpha": 0.005555555555555556,
+    "ks_D": 0.1331,
+    "ks_p": 0.0015,
+    "refusal_rate": 0.0991,
+    "refusals_total": 22,
+    "share_of_tasks_with_restricted_eligible_set": 0.225,
+    "tasks": 200
+   },
+   "pass": false,
+   "test": "V15 gap-kind share rank uniform"
+  },
+  {
+   "criterion": "B-V11 surface features without the kind prior: (1 - alpha) bootstrap CI of (hit - chance) contains 0 at k=1 and k=10, both directions",
+   "numbers": {
+    "ascending_k1": {
+     "ci": [
+      -0.016,
+      0.0266
+     ],
+     "contains_zero": true,
+     "excess": 0.0028,
+     "tasks": 200
+    },
+    "ascending_k10": {
+     "ci": [
+      -0.085,
+      0.1006
+     ],
+     "contains_zero": true,
+     "excess": -0.0014,
+     "tasks": 200
+    },
+    "descending_k1": {
+     "ci": [
+      -0.0189,
+      0.0353
+     ],
+     "contains_zero": true,
+     "excess": 0.0045,
+     "tasks": 200
+    },
+    "descending_k10": {
+     "ci": [
+      -0.105,
+      0.1298
+     ],
+     "contains_zero": true,
+     "excess": 0.0115,
+     "tasks": 200
+    }
+   },
+   "pass": true,
+   "test": "V16 within-kind feature ranker at chance (g-sites)"
+  },
+  {
+   "criterion": "byte-identical bundle and key over repeats and PYTHONHASHSEED",
+   "numbers": {
+    "generations": 33,
+    "hashseed_variants": 3,
+    "tasks": 10
+   },
+   "pass": true,
+   "test": "V1 determinism"
+  }
+ ]
+}

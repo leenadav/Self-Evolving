@@ -1,0 +1,161 @@
+{
+ "0.002": {
+  "accepted": {
+   "keys": {
+    "3": 122,
+    "4": 103,
+    "5": 88,
+    "7": 48,
+    "8": 39
+   },
+   "layouts": {
+    "L1": 123,
+    "L2": 53,
+    "L3": 88,
+    "L4": 136
+   },
+   "mean_min_share": 0.0507,
+   "mean_n_kinds": 15.07,
+   "tasks": 400
+  },
+  "draws": 400,
+  "key_recipe_mismatch_vs_legacy": 0,
+  "refusal_rate": 0.1247,
+  "refusal_rate_min_share_only": 0.0,
+  "refused": {
+   "mean_min_share": null,
+   "mean_n_kinds": null,
+   "tasks": 0
+  },
+  "refused_gap_kind_guard": 57,
+  "refused_total": 57,
+  "tries_per_recipe_exhausted_draws": 0
+ },
+ "0.005": {
+  "accepted": {
+   "keys": {
+    "3": 122,
+    "4": 103,
+    "5": 88,
+    "7": 48,
+    "8": 39
+   },
+   "layouts": {
+    "L1": 123,
+    "L2": 53,
+    "L3": 88,
+    "L4": 136
+   },
+   "mean_min_share": 0.0507,
+   "mean_n_kinds": 15.07,
+   "tasks": 400
+  },
+  "draws": 400,
+  "key_recipe_mismatch_vs_legacy": 0,
+  "refusal_rate": 0.1247,
+  "refusal_rate_min_share_only": 0.0,
+  "refused": {
+   "mean_min_share": null,
+   "mean_n_kinds": null,
+   "tasks": 0
+  },
+  "refused_gap_kind_guard": 57,
+  "refused_total": 57,
+  "tries_per_recipe_exhausted_draws": 0
+ },
+ "0.01": {
+  "accepted": {
+   "keys": {
+    "3": 122,
+    "4": 103,
+    "5": 88,
+    "7": 48,
+    "8": 39
+   },
+   "layouts": {
+    "L1": 123,
+    "L2": 53,
+    "L3": 88,
+    "L4": 136
+   },
+   "mean_min_share": 0.0507,
+   "mean_n_kinds": 15.07,
+   "tasks": 400
+  },
+  "draws": 400,
+  "key_recipe_mismatch_vs_legacy": 0,
+  "refusal_rate": 0.1247,
+  "refusal_rate_min_share_only": 0.0,
+  "refused": {
+   "mean_min_share": null,
+   "mean_n_kinds": null,
+   "tasks": 0
+  },
+  "refused_gap_kind_guard": 57,
+  "refused_total": 57,
+  "tries_per_recipe_exhausted_draws": 0
+ },
+ "0.02": {
+  "accepted": {
+   "keys": {
+    "3": 122,
+    "4": 103,
+    "5": 88,
+    "7": 48,
+    "8": 39
+   },
+   "layouts": {
+    "L1": 147,
+    "L2": 47,
+    "L3": 73,
+    "L4": 133
+   },
+   "mean_min_share": 0.0611,
+   "mean_n_kinds": 10.98,
+   "tasks": 400
+  },
+  "draws": 400,
+  "key_recipe_mismatch_vs_legacy": 0,
+  "refusal_rate": 0.3506,
+  "refusal_rate_min_share_only": 0.287,
+  "refused": {
+   "mean_min_share": 0.0142,
+   "mean_n_kinds": 30.0,
+   "tasks": 161
+  },
+  "refused_gap_kind_guard": 55,
+  "refused_total": 216,
+  "tries_per_recipe_exhausted_draws": 0
+ },
+ "0.05": {
+  "accepted": {
+   "keys": {
+    "3": 122,
+    "4": 103,
+    "5": 88,
+    "7": 48,
+    "8": 39
+   },
+   "layouts": {
+    "L1": 81,
+    "L3": 128,
+    "L4": 191
+   },
+   "mean_min_share": 0.093,
+   "mean_n_kinds": 6.0,
+   "tasks": 400
+  },
+  "draws": 400,
+  "key_recipe_mismatch_vs_legacy": 0,
+  "refusal_rate": 0.7387,
+  "refusal_rate_min_share_only": 0.7286,
+  "refused": {
+   "mean_min_share": 0.0264,
+   "mean_n_kinds": 20.5158,
+   "tasks": 1074
+  },
+  "refused_gap_kind_guard": 57,
+  "refused_total": 1131,
+  "tries_per_recipe_exhausted_draws": 0
+ }
+}
