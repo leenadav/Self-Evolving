@@ -92,7 +92,7 @@ class Projection(unittest.TestCase):
         self.assertEqual(F.expected_projection("Redis_(RESP)"), "identified resp")
         self.assertEqual(F.expected_projection("label:lifx-lan"), "identified lifx-lan")
         self.assertEqual(F.expected_projection("label:!malformed"), "!malformed")
-        self.assertEqual(F.expected_projection("label:!identified"), "!identified")
+        self.assertIsNone(F.expected_projection("label:!identified"))
         self.assertEqual(F.expected("iSCSI"), (True, None))
         self.assertEqual(F.expected("nope"), (False, None))
 

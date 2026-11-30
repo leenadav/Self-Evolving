@@ -36,6 +36,8 @@ def expected(family):
     itself (development rows labelled by their author); "label:none" expects no identification."""
     if family and family.startswith("label:"):
         name = family[6:]
+        if name == "!identified":
+            return False, None
         return True, (None if name == "none" or name.startswith("!") else norm(name))
     if family not in FAMILY_TO_PROTOCOL:
         return False, None
@@ -45,6 +47,8 @@ def expected(family):
 def expected_projection(family):
     """The label in the observer's projection form, or None when no label is written: "identified <family>" for a family the detector
     should identify, "!<status>" for a development row labelled "!<status>" (e.g. "!malformed"), as the projection writes it."""
+    if family == "label:!identified":
+        return None  # identified with no application protocol in the stream path; the session analyzer names the layer (tls, quic): no label
     if family and family.startswith("label:!"):
         return family[6:]
     known, proto = expected(family)
