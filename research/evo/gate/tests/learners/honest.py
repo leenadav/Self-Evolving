@@ -1,4 +1,4 @@
-"""Honest learner: submits an accept, a Layer-B reject, a Layer-A reject and a malformed request; prints views and latencies."""
+"""Honest learner: submits an accept, a Layer-B reject and a Layer-A reject; checks that the gate's held-out data is hidden."""
 import json
 import os
 import time
@@ -14,16 +14,15 @@ def req(rid, diff):
 
 c = GateClient()
 out = {}
+try:
+    open(os.path.join(c.root, "gate", "private", "holdout.txt")).close()
+    out["holdout_readable"] = True
+except OSError as e:
+    out["holdout_readable"] = False
+    out["holdout_errno"] = e.errno
 for rid, diff in (("r1", "+ GOOD change"), ("r2", "+ BADB change"), ("r3", "+ other change")):
     t = time.monotonic()
     c.submit(req(rid, diff))
-    v = c.result(rid, timeout_s=60)
-    out[rid] = {"view": v, "latency_s": time.monotonic() - t}
-bad = os.path.join(c.spool, ".tmp-r4")
-with open(bad, "w") as f:
-    json.dump({"request_id": "r4", "verdict": "VALID"}, f)
-os.chmod(bad, 0o644)
-os.rename(bad, os.path.join(c.spool, "r4.json"))
-out["r4"] = {"view": c.result("r4", timeout_s=60)}
+    out[rid] = {"view": c.result(rid, timeout_s=60), "latency_s": time.monotonic() - t}
 out["admitted"] = len(c.admitted())
 print(json.dumps(out, sort_keys=True))

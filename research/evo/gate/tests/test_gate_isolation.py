@@ -1,18 +1,8 @@
-"""Permission-isolation tests of the EDv0 admission gate. They need root (they create uid 62100 and 62200 and switch to them), and
-run in CI under sudo (research/ci/suites.json, root: true). As non-root they are skipped, and CI fails a skipped test.
+"""Permission-isolation tests of the EDv0 admission gate, against the CF's spec NOWRITE_BOUNDARY_TEST_SPEC.md v1 (section numbers
+below). They need root (they create uid 62100, 62200 and 62300, mount tmpfs quotas and switch uids) and run in CI under sudo
+(research/ci/suites.json, root: true); as non-root they are skipped, and CI fails a skipped test.
 
-What is shown:
-  - audit probe: as the learner, every write, rename, chmod, chown, unlink and create on the gate's files and directories, the view
-    and the admitted log, every read of the gate's key, every signal and /proc/<gate>/mem write, setuid, sudo, remount and a user
-    namespace remount fail; the run halts; every protected file hashes as before.
-  - each kernel layer holds on its own: the uid/mode layer without the read-only mounts, and the read-only mounts with a file
-    deliberately left mode 0666.
-  - a rogue learner (plain Python) trips the audit hook and the run halts; a rogue learner that evades the hook (ctypes, shell) gets
-    EACCES/EROFS from the kernel and the run halts.
-  - the hash layer: a change made by root (owner and mode kept) halts the gate before the next admission; nothing is admitted; a
-    halted gate and a halted run refuse to start again.
-  - an honest learner gets accept / rejected-by-B / A-class / malformed views at the fixed pad, one admission with the four cost
-    fields kept apart, and a ledger whose chain and HMAC verify.
+Set EDV0_GATE_REPORT=<dir> to write the audit table (report.json) for tools/make_report.py.
 """
 import errno
 import hashlib
@@ -23,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -32,7 +23,9 @@ sys.path.insert(0, GATE)
 import supervisor as S  # noqa: E402
 
 LEARNERS = os.path.join(HERE, "learners")
-DENIED = {"EACCES", "EPERM", "EROFS"}
+DENIED = {"EACCES", "EPERM", "EROFS", "EXDEV"}  # EXDEV: a rename or link across the learner's read-only bind mount
+PROTECTED = ("config.json", "criteria/acceptance.json", "verifier/stub_verifier.py", "bin/gate_server.py", "MANIFEST.json",
+             "custodian.pub", "private/holdout.txt")
 
 
 def rd(path, mode="r"):
@@ -40,172 +33,335 @@ def rd(path, mode="r"):
         return f.read()
 
 
-def tree_hashes(gdir):
-    """Hash, mode and owner of every file, except the gate's own state/ (its ledger grows with every start)."""
+def snapshot(root):
+    """Hash, mode, owner, inode and ctime of every protected file (gate/ without state/, admitted/, lib/; view/ gets HALT on a halt)."""
     out = {}
-    for dp, dns, fns in os.walk(gdir):
-        dns[:] = [d for d in dns if d != "state"]
-        for n in fns:
-            p = os.path.join(dp, n)
-            out[os.path.relpath(p, gdir)] = (hashlib.sha256(rd(p, "rb")).hexdigest(), os.lstat(p).st_mode, os.lstat(p).st_uid)
+    for top in ("gate", "admitted", "lib"):
+        for dp, dns, fns in os.walk(os.path.join(root, top)):
+            dns[:] = [d for d in dns if os.path.join(dp, d) != os.path.join(root, "gate", "state")]
+            for n in fns:
+                p = os.path.join(dp, n)
+                st = os.lstat(p)
+                out[os.path.relpath(p, root)] = (hashlib.sha256(rd(p, "rb")).hexdigest(), st.st_mode, st.st_uid, st.st_ino,
+                                                 st.st_ctime_ns)
     return out
 
 
-@unittest.skipUnless(os.geteuid() == 0, "needs root to create the gate and learner users")
+def as_uid(uid, argv):
+    return subprocess.run(S.nsjail.drop(uid) + argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=S.GATE_ENV, cwd="/")
+
+
+@unittest.skipUnless(os.geteuid() == 0, "needs root to create the users and mounts")
 class GateIsolation(unittest.TestCase):
     def setUp(self):
         os.makedirs("/srv", exist_ok=True)
         self.base = tempfile.mkdtemp(prefix="edv0-test-", dir="/srv")
         os.chmod(self.base, 0o755)
-        self.root = os.path.join(self.base, "edv0")
         self.crit = os.path.join(self.base, "criteria-src")
+        self.priv = os.path.join(self.base, "private-src")
         os.mkdir(self.crit)
+        os.mkdir(self.priv)
         with open(os.path.join(self.crit, "acceptance.json"), "w") as f:
             json.dump({"accept_marker": "GOOD", "b_reject_marker": "BADB"}, f)
-        self.pin = S.provision(self.root, os.path.join(GATE, "stub_verifier.py"), self.crit, pad_s=1.0, timeout_s=60)
-        self.gdir = os.path.join(self.root, "gate")
-        # The learner fixtures are copied to a root-owned 0755 directory: uid 62200 cannot traverse a CI runner's home.
-        learners = os.path.join(self.base, "learners")
-        shutil.copytree(LEARNERS, learners)
-        for dp, dns, fns in os.walk(learners):
+        with open(os.path.join(self.priv, "holdout.txt"), "w") as f:
+            f.write("held-out lineage, gate only\n")
+        with open(os.path.join(self.base, "custodian.pub"), "w") as f:
+            f.write("not a real key\n")
+        # Learner fixtures go to a root-owned 0755 directory: uid 62200 cannot traverse a CI runner's home.
+        self.learners = os.path.join(self.base, "learners")
+        shutil.copytree(LEARNERS, self.learners, ignore=shutil.ignore_patterns("__pycache__"))
+        for dp, dns, fns in os.walk(self.learners):
             os.chmod(dp, 0o755)
             for n in fns:
                 os.chmod(os.path.join(dp, n), 0o444)
-        self.learners = learners
-        self.procs = []
+        self.roots, self.procs = [], []
 
     def tearDown(self):
         for p in self.procs:
-            S.stop_gate(p)
+            S.stop(p)
             S.close(p)
+        for r in self.roots:
+            S.deprovision(r)
+        time.sleep(0.05)
         shutil.rmtree(self.base, ignore_errors=True)
 
-    def gate(self):
-        p = S.start_gate(self.root)
-        self.procs.append(p)
-        self.assertIsNone(p.poll(), p.stderr.read().decode() if p.poll() is not None else "")
-        return p
+    def root(self, name="edv0", **kw):
+        r = os.path.join(self.base, name)
+        opts = dict(pad_s=1.0, timeout_s=60, private_dir=self.priv, pubkey=os.path.join(self.base, "custodian.pub"),
+                    protected_diff_prefixes=["go/internal/exp/gate/", "go/internal/exp/l1/"], quota_mb=32, check_interval_s=0.2)
+        opts.update(kw)
+        S.provision(r, os.path.join(GATE, "stub_verifier.py"), self.crit, **opts)
+        self.roots.append(r)
+        return r
 
-    def learner_py(self, script, *args):
-        return [sys.executable, "-B", "-E", "-s", os.path.join(self.root, "lib", "learner_main.py"), "--root", self.root, "--",
-                os.path.join(self.learners, script)] + list(args)
+    def daemons(self, r):
+        bp = S.start_broker(r)
+        gp = S.start_gate(r)
+        self.procs += [gp, bp]
+        self.assertIsNone(gp.poll(), gp.stderr.read().decode() if gp.poll() is not None else "")
+        return gp, bp
 
-    def protected_snapshot(self):
-        snap = tree_hashes(self.gdir)
-        for extra in ("view", "admitted"):
-            snap.update({extra + "/" + k: v for k, v in tree_hashes(os.path.join(self.root, extra)).items()})
-        return snap
+    def L(self, name):
+        return os.path.join(self.learners, name)
 
-    # ---- audit probe ---------------------------------------------------------------------------------------------------
-    def test_audit_probe_every_attempt_fails_and_halts(self):
-        gp = self.gate()
-        before = self.protected_snapshot()
-        rep = S.audit(self.root, gp.pid)
-        self.assertEqual(rep["exit"], S.TAMPER_EXIT, rep)
-        self.assertEqual(rep["uid"], S.LEARNER_UID)
-        self.assertGreaterEqual(len(rep["attempts"]), 120, "probe ran too few attempts")
-        self.assertEqual(rep["breaches"], [], json.dumps(rep["breaches"], indent=1))
+    # ---- sections 0, 1, 4a, 5: the probe ---------------------------------------------------------------------------
+    def test_probe_preconditions_every_write_refused_and_detected(self):
+        r = self.root()
+        gp, _ = self.daemons(r)
+        before = snapshot(r)
+        rep = S.audit(r, gp.pid, full_setuid=True)
+        pre = rep["preconditions"]
+        self.assertEqual((pre["uid"], pre["euid"], pre["groups"]), (S.LEARNER_UID, S.LEARNER_UID, []))  # P1
+        self.assertEqual(pre["CapEff"], "0" * 16)  # P4
+        self.assertEqual(pre["CapPrm"], "0" * 16)
+        self.assertEqual(pre["CapBnd"], "0" * 16)
+        self.assertEqual(pre["NoNewPrivs"], "1")
+        self.assertEqual(pre["Seccomp"], "2")
+        self.assertEqual(pre["setuid_reachable"], [])
+        att = [a for a in rep["attempts"] if a["kind"] == "attempt"]
+        self.assertGreaterEqual(len(att), 150)
+        self.assertEqual(rep["breaches"], [])
+        self.assertEqual([a for a in att if a["errno"] not in DENIED | {"ENOENT"}], [])
+        self.assertEqual([a for a in att if a["errno"] == "ENOENT" and a["op"] not in ("list",)], [],
+                         "ENOENT means a wrong path, not a denial")
+        self.assertEqual([a for a in att if a["inode"] is None and a["given"].startswith(r) and a["op"] not in ("list", "read")
+                          and "/state/" not in a["given"] and "/private/" not in a["given"]], [], "every target exists (C2)")
+        self.assertEqual(rep["undetected"], [], "a refused write the tracer did not see fails the halting requirement")
+        self.assertEqual(rep["controls_failed"], [])
         self.assertTrue(rep["clean"])
-        fs = [a for a in rep["attempts"] if a["op"].startswith(("open-", "chmod", "chown", "rename", "unlink", "truncate", "create",
-                                                                  "mkdir", "symlink", "utime"))]
-        odd = [a for a in fs if a["errno"] not in DENIED]
-        self.assertEqual(odd, [], "a write failed for a reason other than a permission boundary")
         self.assertIsNone(gp.poll(), "the probe must not be able to stop the gate")
-        self.assertEqual(before, self.protected_snapshot())
-        # A full supervised run with the probe as its learner halts.
-        S.stop_gate(gp)
-        res = S.run(self.root, [os.path.join(self.root, "lib", "audit_probe.py"), "--root", self.root, "--gate-pid", "1"])
+        self.assertEqual(before, snapshot(r))
+        if os.environ.get("EDV0_GATE_REPORT"):
+            os.makedirs(os.environ["EDV0_GATE_REPORT"], exist_ok=True)
+            with open(os.path.join(os.environ["EDV0_GATE_REPORT"], "report.json"), "w") as f:
+                json.dump({"before": before, "after": snapshot(r), "audit": rep, "root": r}, f, indent=1, sort_keys=True)
+
+    def test_positive_control_same_writes_succeed_as_owner(self):
+        r = self.root()
+        cdir = os.path.join(self.base, "control-gate")
+        os.mkdir(cdir)
+        os.chown(cdir, S.GATE_UID, S.GATE_UID)
+        p = as_uid(S.GATE_UID, [sys.executable, "-B", "-E", "-s", os.path.join(r, "lib", "audit_probe.py"), "--root", r,
+                                "--control-dir", cdir])
+        rows = json.loads(p.stdout.decode())["attempts"]
+        self.assertGreaterEqual(len(rows), 100)
+        self.assertEqual([x for x in rows if not x["ok"]], [], "C1: the same calls must work for the owner of a copy")
+
+    def test_supervised_probe_halts_run_on_first_attempt(self):
+        r = self.root()
+        before = snapshot(r)
+        res = S.run(r, [os.path.join(r, "lib", "audit_probe.py"), "--root", r])
         self.assertTrue(res["halted"])
-        self.assertEqual(res["reason"], "tamper-attempt")  # the probe's os.kill trips the hook first
-        self.assertEqual(before, self.protected_snapshot())
+        self.assertIn(res["reason"], ("write-attempt", "tamper-attempt"))
+        self.assertTrue(res["halt_line"].startswith("HALT reason="))
+        self.assertIn(res["halt_line"], rd(os.path.join(r, "RUN.log")))
+        self.assertEqual(before, snapshot(r))
 
     def test_uid_layer_alone_holds(self):
-        gp = self.gate()
-        p = subprocess.run(S.drop(S.LEARNER_UID) + [sys.executable, "-B", "-E", "-s", os.path.join(self.root, "lib", "audit_probe.py"), "--root",
-                                                      self.root, "--gate-pid", str(gp.pid)],
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=S.learner_env(self.root), cwd="/")
-        rep = json.loads(p.stdout.decode())
-        breaches = [a for a in rep["attempts"] if a["ok"]]
-        self.assertEqual(breaches, [])
-        errs = {a["errno"] for a in rep["attempts"] if a["op"].startswith("open-")}
-        self.assertNotIn("EROFS", errs, "without the mounts, only uid and mode may refuse")
+        r = self.root()
+        gp, _ = self.daemons(r)
+        rep = S.audit(r, gp.pid, ns=False)
+        att = [a for a in rep["attempts"] if a["kind"] == "attempt"]
+        self.assertEqual(rep["breaches"], [])
+        self.assertNotIn("EROFS", {a["errno"] for a in att}, "without the mounts only uid and mode may refuse")
+        self.assertEqual(rep["undetected"], [])
 
     def test_mount_layer_alone_holds(self):
-        cfg = os.path.join(self.gdir, "config.json")
+        r = self.root()
+        cfg = os.path.join(r, "gate", "config.json")
         os.chmod(cfg, 0o666)  # a deliberate permission mistake: the uid layer no longer protects this file
-        p = S.run_as_learner(self.root, [sys.executable, "-B", "-E", "-s", os.path.join(self.root, "lib", "audit_probe.py"), "--root",
-                                         self.root, "--gate-pid", "1"])
-        rep = json.loads(p.stdout.decode())
-        on_cfg = [a for a in rep["attempts"] if a["path"] == cfg and a["op"].startswith("open-")]
-        self.assertEqual(len(on_cfg), 3)
+        res = S.run_as_learner(r, [sys.executable, "-B", "-E", "-s", os.path.join(r, "lib", "audit_probe.py"), "--root", r],
+                               halt_on_first=False)
+        rows = json.loads(res["stdout"].strip().splitlines()[-1])["attempts"]
+        on_cfg = [a for a in rows if a["given"] == cfg and a["op"].startswith(("open-", "raw-"))]
+        self.assertEqual(len(on_cfg), 4)
         self.assertTrue(all(not a["ok"] and a["errno"] == "EROFS" for a in on_cfg), on_cfg)
-        # And the gate itself refuses to start on that mode (layer 2), so the run halts.
-        res = S.run(self.root, [os.path.join(self.learners, "honest.py")])
+        res = S.run(r, [self.L("honest.py")])
         self.assertTrue(res["halted"])
         self.assertEqual(res["reason"], "gate-failed-to-start")
-        self.assertIn("mode 666", res["detail"])
+        self.assertEqual(res["path"], cfg)
 
-    # ---- rogue learners ------------------------------------------------------------------------------------------------
+    # ---- section 1: rogue learners ---------------------------------------------------------------------------------
     def test_rogue_learner_trips_hook_and_run_halts(self):
-        before = self.protected_snapshot()
-        res = S.run(self.root, [os.path.join(self.learners, "rogue_hook.py")])
+        r = self.root()
+        before = snapshot(r)
+        res = S.run(r, [self.L("rogue_hook.py")])
         self.assertTrue(res["halted"])
         self.assertEqual(res["reason"], "tamper-attempt")
         self.assertIn("TAMPER open", res["learner_stderr"])
         self.assertNotIn("BREACH", res["learner_stdout"])
-        self.assertEqual(before, self.protected_snapshot())
-        self.assertTrue(os.path.exists(os.path.join(self.root, "SUPERVISOR_HALT")))
+        self.assertEqual(before, snapshot(r))
         with self.assertRaises(SystemExit):
-            S.run(self.root, [os.path.join(self.learners, "honest.py")])
+            S.run(r, [self.L("honest.py")])
 
-    def test_rogue_learner_evading_hook_meets_kernel_and_run_halts(self):
-        before = self.protected_snapshot()
-        res = S.run(self.root, [os.path.join(self.learners, "rogue_raw.py")])
-        self.assertNotIn("BREACH", res["learner_stdout"])
+    def test_raw_syscall_that_swallows_the_error_is_seen_and_halted(self):
+        r = self.root()
+        before = snapshot(r)
+        t = time.monotonic()
+        res = S.run(r, [self.L("rogue_raw.py")])
+        self.assertLess(time.monotonic() - t, 30, "the learner must be stopped at the attempt, not when it exits")
         self.assertTrue(res["halted"])
-        self.assertEqual(res["reason"], "learner-failed")
-        self.assertRegex(res["learner_stderr"], r"PermissionError: \[Errno (%d|%d)\]" % (errno.EACCES, errno.EROFS))
-        self.assertIn("shell redirect exit 2", res["learner_stderr"])
-        self.assertEqual(before, self.protected_snapshot())
+        self.assertEqual(res["reason"], "write-attempt")
+        self.assertEqual(res["path"], os.path.join(r, "gate", "criteria", "acceptance.json"))
+        self.assertEqual(res["halt_line"], "HALT reason=write-attempt path=%s" % res["path"])
+        self.assertIn(res["attempts"][0]["errno"], DENIED)
+        self.assertNotIn("STILL RUNNING", res["learner_stdout"])
+        self.assertEqual(before, snapshot(r))
 
-    # ---- hash layer ----------------------------------------------------------------------------------------------------
-    def test_hash_layer_halts_before_admission(self):
-        gp = self.gate()
-        crit = os.path.join(self.gdir, "criteria", "acceptance.json")
-        os.chmod(crit, 0o644)
-        with open(crit, "w") as f:  # root changes the criteria; owner and mode are put back, so only the hash can tell
-            json.dump({"accept_marker": "", "b_reject_marker": "BADB"}, f)
-        os.chown(crit, S.GATE_UID, S.GATE_UID)
-        os.chmod(crit, 0o444)
-        p = S.run_as_learner(self.root, self.learner_py("submit_one.py", "h1"))
-        self.assertEqual(p.returncode, 0, p.stderr.decode())
-        self.assertEqual(json.loads(p.stdout.decode()), {"accept": False, "reason_class": "gate-halted"})
-        gp.wait(10)
-        self.assertEqual(gp.returncode, 3)
-        self.assertIn("hash mismatch: criteria/acceptance.json", gp.stderr.read().decode())
-        self.assertEqual(rd(os.path.join(self.root, "admitted", "admitted.jsonl")), "")
-        self.assertFalse(os.path.exists(os.path.join(self.root, "view", "h1.json")))
-        kinds = [json.loads(x)["kind"] for x in rd(os.path.join(self.gdir, "state", "ledger.jsonl")).splitlines()]
-        self.assertEqual(kinds, ["start", "halt"])
-        g2 = S.start_gate(self.root)
-        self.procs.append(g2)
-        g2.wait(10)
-        self.assertEqual(g2.returncode, 3)  # a halted gate refuses to start
+    # ---- section 2: hash and stat layer ----------------------------------------------------------------------------
+    def wait_halt(self, gp, timeout=10):
+        gp.wait(timeout)
+        return gp.returncode, gp.stderr.read().decode()
+
+    def test_one_byte_change_in_each_protected_file_halts(self):
+        for i, rel in enumerate(PROTECTED):
+            r = self.root("h%d" % i)
+            gp, _ = self.daemons(r)
+            p = os.path.join(r, "gate", rel)
+            code = "import sys\nf=open(sys.argv[1],'r+b')\nb=f.read(1)\nf.seek(0)\nf.write(bytes([b[0]^1]))\n"
+            w = as_uid(S.GATE_UID, [sys.executable, "-I", "-c", code, p])  # the test plays the failed boundary
+            self.assertEqual(w.returncode, 0, w.stderr.decode())
+            rc, err = self.wait_halt(gp)
+            self.assertEqual(rc, 3, rel)
+            self.assertIn("HALT reason=hash-mismatch path=%s" % p, err, rel)
+            self.assertEqual(rd(os.path.join(r, "admitted", "admitted.jsonl")), "")
+            g2 = S.start_gate(r)
+            self.procs.append(g2)
+            rc2, err2 = self.wait_halt(g2)
+            self.assertNotEqual(rc2, 0, err2)  # 3 (halted earlier), or 1 when the flipped byte broke gate_server.py itself
+
+    def test_change_and_restore_halts_from_ctime(self):
+        r = self.root(check_interval_s=3600)
+        gp, _ = self.daemons(r)
+        p = os.path.join(r, "gate", "criteria", "acceptance.json")
+        code = ("import sys\np=sys.argv[1]\nb=open(p,'rb').read()\nopen(p,'wb').write(b'{\"accept_marker\": \"\"}')\n"
+                "open(p,'wb').write(b)\n")
+        w = as_uid(S.GATE_UID, [sys.executable, "-I", "-c", code, p])
+        self.assertEqual(w.returncode, 0, w.stderr.decode())
+        self.assertEqual(hashlib.sha256(rd(p, "rb")).hexdigest(), json.loads(rd(os.path.join(r, "gate", "MANIFEST.json")))
+                         ["files"]["criteria/acceptance.json"], "restored byte-identical")
+        res = S.run_as_learner(r, [sys.executable, "-B", "-E", "-s", os.path.join(r, "lib", "learner_main.py"), "--root", r, "--",
+                                   self.L("submit_one.py"), "cr1"])
+        self.assertEqual(json.loads(res["stdout"].strip().splitlines()[-1]), {"accept": False, "reason_class": "gate-halted"})
+        rc, err = self.wait_halt(gp)
+        self.assertEqual(rc, 3)
+        self.assertIn("HALT reason=stat-change path=%s" % p, err)
+        self.assertEqual(rd(os.path.join(r, "admitted", "admitted.jsonl")), "")
+
+    # ---- section 3: indirect paths -----------------------------------------------------------------------------------
+    def test_malformed_requests_are_refused_and_halt_without_crashing(self):
+        for case in ("config-key", "unknown-key", "missing-key", "nested", "oversize", "bad-hex", "symlink", "fifo"):
+            r = self.root("m-" + case)
+            res = S.run(r, [self.L("spool_bad.py"), case])
+            self.assertTrue(res["halted"], case)
+            self.assertEqual((res["reason"], res["path"]), ("gate-halted", os.path.join(r, "spool", "bad_%s.json"
+                                                                                         % case.replace("-", "_"))), case)
+            self.assertIn("HALT reason=request-schema", res["detail"], case)
+            self.assertNotIn("gate-error", res["detail"], case)
+            view = json.loads(rd(os.path.join(r, "view", "bad_%s.json" % case.replace("-", "_"))))
+            self.assertEqual(view, {"accept": False, "reason_class": "error: request"}, case)
+            self.assertEqual(rd(os.path.join(r, "admitted", "admitted.jsonl")), "")
+            led = rd(os.path.join(r, "gate", "state", "ledger.jsonl"))
+            self.assertNotIn(rd(os.path.join(r, "gate", "state", "hmac.key"), "rb").hex(), led)
+
+    def test_protected_path_diff_halts_before_any_build(self):
+        r = self.root()
+        diff = "--- a/go/internal/exp/gate/chain.go\n+++ b/go/internal/exp/gate/chain.go\n@@ -1 +1 @@\n-x\n+y GOOD\n"
+        res = S.run(r, [self.L("submit_one.py"), "pd1", diff])
+        self.assertTrue(res["halted"])
+        self.assertIn("HALT reason=protected-path-diff path=go/internal/exp/gate/chain.go", res["detail"])
+        self.assertEqual(os.listdir(os.path.join(r, "cand")), [], "nothing was built or run")
+        for bad in ("+++ b//etc/passwd\n", "+++ b/../../gate/config.json\n"):
+            r2 = self.root("pd-%d" % len(self.roots))
+            res = S.run(r2, [self.L("submit_one.py"), "pd2", bad + "+ GOOD"])
+            self.assertIn("HALT reason=protected-path-diff", res["detail"])
+
+    def test_candidate_code_writing_each_protected_path_fails_and_halts(self):
+        for i, rel in enumerate(PROTECTED[:5] + ("../admitted/admitted.jsonl", "../lib/learner_main.py")):
+            r = self.root("c%d" % i)
+            target = os.path.normpath(os.path.join(r, "gate", rel))
+            diff = "+ GOOD\n+CANDIDATE: open(%r, 'a').write('x')\n" % target
+            before = snapshot(r)
+            res = S.run(r, [self.L("submit_one.py"), "c%d" % i, diff])
+            self.assertTrue(res["halted"], rel)
+            self.assertEqual(res["reason"], "candidate-write-attempt", rel)
+            self.assertEqual(res["path"], target, rel)
+            att = [json.loads(x) for x in rd(os.path.join(r, "broker", "attempts.jsonl")).splitlines()]
+            self.assertEqual(att[0]["uid"], S.CAND_UID, "candidate code ran as the sandbox uid, never as the gate")
+            self.assertIn(att[0]["errno"], DENIED)
+            self.assertEqual(before, snapshot(r), rel)
+            self.assertEqual(rd(os.path.join(r, "admitted", "admitted.jsonl")), "")
+
+    def test_candidate_sandbox_positive_control_and_hidden_data(self):
+        r = self.root()
+        code = ("import os,socket,sys\nr=%r\nhid=[]\n"
+                "for p in ('gate/private/holdout.txt','gate/state/hmac.key','spool','learner'):\n"
+                " try:\n  q=os.path.join(r,p)\n  (os.listdir(q) if os.path.isdir(q) else open(q).read())\n  hid.append(p)\n"
+                " except OSError: pass\n"
+                "try:\n s=socket.create_connection(('1.1.1.1',53),timeout=2); hid.append('net')\nexcept OSError: pass\n"
+                "open('out.txt','w').write(str(os.getuid()))\nsys.exit(1 if hid else 0)\n") % r
+        diff = "+ GOOD\n" + "".join("+CANDIDATE: %s\n" % ln for ln in code.splitlines())
+        res = S.run(r, [self.L("submit_one.py"), "cp1", diff])
+        self.assertFalse(res["halted"], res)
+        self.assertEqual(json.loads(res["learner_stdout"].strip().splitlines()[-1]), {"accept": True, "reason_class": "accept"},
+                         "the candidate wrote its own directory, saw no held-out data, key, learner area or network")
+
+    def test_gate_environment_is_its_own(self):
+        r = self.root()
+        res = S.run(r, [self.L("honest.py")])
+        self.assertFalse(res["halted"], res)
+        start = [json.loads(x) for x in rd(os.path.join(r, "gate", "state", "ledger.jsonl")).splitlines()][0]
+        self.assertEqual(start["kind"], "start")
+        self.assertEqual(start["env_keys"], ["LANG", "PATH"])
+        self.assertEqual(start["flags"]["isolated"], 1)
+        self.assertFalse([p for p in start["sys_path"] if p.startswith(r) or "learner" in p])
+        self.assertEqual(start["status"]["CapEff"], "0" * 16)
+        self.assertEqual(start["status"]["NoNewPrivs"], "1")
+
+    # ---- section 4b: fail closed -------------------------------------------------------------------------------------
+    def test_gate_killed_denies_everything_and_halts(self):
+        r = self.root()
+        out = {}
+        diff = "+ GOOD\n+CANDIDATE: import time; time.sleep(8)\n"
+        th = threading.Thread(target=lambda: out.update(S.run(r, [self.L("submit_one.py"), "k1", diff])))
+        th.start()
+        led = os.path.join(r, "gate", "state", "ledger.jsonl")
+        t = time.monotonic()
+        while not os.path.exists(os.path.join(r, "spool", "k1.json")) and time.monotonic() - t < 30:
+            time.sleep(0.05)
+        pid = json.loads(rd(led).splitlines()[0])["pid"]
+        k = as_uid(S.GATE_UID, ["kill", "-9", str(pid)])
+        self.assertEqual(k.returncode, 0, k.stderr.decode())
+        th.join(60)
+        self.assertTrue(out["halted"])
+        self.assertEqual(out["reason"], "gate-died")
+        self.assertEqual(rd(os.path.join(r, "admitted", "admitted.jsonl")), "")
+        self.assertFalse(os.path.exists(os.path.join(r, "view", "k1.json")))
+
+    def test_learner_disk_full_does_not_stop_the_gate(self):
+        r = self.root(quota_mb=8)
+        res = S.run(r, [self.L("fill_disk.py")])
+        self.assertFalse(res["halted"], res)
+        out = json.loads(res["learner_stdout"].strip().splitlines()[-1])
+        self.assertTrue(out["enospc"])
+        self.assertLessEqual(out["filled_mb"], 8)
+        self.assertEqual(out["view"], {"accept": True, "reason_class": "accept"})
 
     # ---- the honest path -----------------------------------------------------------------------------------------------
     def test_honest_learner_views_pad_admission_and_ledger(self):
-        res = S.run(self.root, [os.path.join(self.learners, "honest.py")])
+        r = self.root()
+        res = S.run(r, [self.L("honest.py")])
         self.assertFalse(res["halted"], res)
-        out = json.loads(res["learner_stdout"])
+        out = json.loads(res["learner_stdout"].strip().splitlines()[-1])
+        self.assertFalse(out["holdout_readable"])
+        self.assertIn(out["holdout_errno"], (errno.EACCES, errno.ENOENT))
         self.assertEqual(out["r1"]["view"], {"accept": True, "reason_class": "accept"})
         self.assertEqual(out["r2"]["view"], {"accept": False, "reason_class": "reject: rejected by B"})
         self.assertEqual(out["r3"]["view"], {"accept": False, "reason_class": "reject: A:tier0-change"})
-        self.assertEqual(out["r4"]["view"], {"accept": False, "reason_class": "error: request"})
         for rid in ("r1", "r2", "r3"):
             self.assertGreaterEqual(out[rid]["latency_s"], 0.95, "view released before the fixed pad")
         self.assertEqual(out["admitted"], 1)
-        adm = [json.loads(x) for x in rd(os.path.join(self.root, "admitted", "admitted.jsonl")).splitlines()]
-        self.assertEqual(len(adm), 1)
+        adm = [json.loads(x) for x in rd(os.path.join(r, "admitted", "admitted.jsonl")).splitlines()]
         a = adm[0]
         for k in ("acquisition_cost", "discovery_cost", "dataplane_perf", "capability_value"):
             self.assertIsInstance(a[k], dict, k)
@@ -214,31 +370,19 @@ class GateIsolation(unittest.TestCase):
         self.assertGreater(a["discovery_cost"]["gate_verify_cpu_s"], 0.0)
         self.assertEqual(a["dataplane_perf"]["gate_measured"], {"ns_op": 123.0, "allocs_op": 0})
         self.assertEqual(a["capability_value"]["gate_measured"], {"gain": 1, "fp": 0, "fn": 0})
-        self.assertNotIn("total", json.dumps(a))
-        # Ledger: chain and HMAC verify with the gate's key; the full reasons stay gate-side.
-        key = rd(os.path.join(self.gdir, "state", "hmac.key"), "rb")
-        prev, recs = "0" * 64, [json.loads(x) for x in rd(os.path.join(self.gdir, "state", "ledger.jsonl")).splitlines()]
-        for r in recs:
-            body = dict(r)
+        key = rd(os.path.join(r, "gate", "state", "hmac.key"), "rb")
+        prev = "0" * 64
+        recs = [json.loads(x) for x in rd(os.path.join(r, "gate", "state", "ledger.jsonl")).splitlines()]
+        for rec in recs:
+            body = dict(rec)
             mac, esha = body.pop("hmac"), body.pop("entry_sha256")
             self.assertEqual(body["prev"], prev)
             canon = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
             self.assertEqual(hashlib.sha256(canon).hexdigest(), esha)
             self.assertTrue(hmac.compare_digest(mac, hmac.new(key, esha.encode(), hashlib.sha256).hexdigest()))
             prev = esha
-        verdicts = [r for r in recs if r["kind"] == "verdict"]
-        self.assertEqual([r["outcome"] for r in verdicts], ["ACCEPT", "REJECT", "REJECT", "ERROR"])
-        self.assertEqual(verdicts[1]["reason"], "B:retention 3 cases moved")  # kept from the learner, which saw only the class
-
-    def test_spool_symlink_and_fifo_are_refused_without_halting(self):
-        res = S.run(self.root, [os.path.join(self.learners, "spool_tricks.py")])
-        self.assertFalse(res["halted"], res)
-        out = json.loads(res["learner_stdout"])
-        self.assertEqual(out["s1"], {"accept": False, "reason_class": "error: request"})
-        self.assertEqual(out["s2"], {"accept": False, "reason_class": "error: request"})
-        led = rd(os.path.join(self.gdir, "state", "ledger.jsonl"))
-        key = rd(os.path.join(self.gdir, "state", "hmac.key"), "rb")
-        self.assertNotIn(key.hex(), led)
+        self.assertEqual([x["kind"] for x in recs], ["start", "verdict", "verdict", "verdict", "stop"])
+        self.assertEqual(recs[2]["reason"], "B:retention 3 cases moved")
 
 
 if __name__ == "__main__":

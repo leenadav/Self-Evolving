@@ -1,79 +1,126 @@
 # EDv0 permission-isolated admission gate
 
-Lee, 30 Nov 18:37Z, clarification 2: the learner must not be able to modify its own acceptance mechanism, and this is enforced by real
-permission boundaries, with hash checks only as a second layer. This directory does that for the EDv0 loop (brief section 2,
-`/mnt/project-files/edv0/NEW_THREAD_BRIEFS.md`; learner side of `research/evo/INTERFACE.md` rev 1 section 3). Python 3.9 syntax,
-standard library, no network.
+Lee, 30 Nov 18:37Z, clarification 2: the learner must not be able to modify its own acceptance mechanism, and this must be enforced
+by real permission boundaries, with hash checks only as a second layer. This directory does that for the EDv0 loop. It follows brief
+section 2 (`/mnt/project-files/edv0/NEW_THREAD_BRIEFS.md`), the learner side of `research/evo/INTERFACE.md` rev 1 section 3, and
+the CF's acceptance spec `/mnt/project-files/cf_specs/NOWRITE_BOUNDARY_TEST_SPEC.md` v1 (sha256 `b6f5afb9…eafa0`; section numbers
+below refer to it). Python 3.9 syntax, standard library only, x86_64 Linux.
+
+Round 2 answers the CF's review of #373 (items 1 to 8, below) and the spec's sections 0 to 6. The backend is still a test stub. A
+real backend needs the CF's clearance again (item 3).
 
 ## Who runs as whom
 
 | Process | Identity | Can write |
 |---|---|---|
-| `supervisor.py` | root (the operator) | everything; provisions, launches, halts |
-| `gate_server.py` (a copy in `<root>/gate/bin`, run with `python3 -I`) | uid/gid 62100 `evo-gate`, no supplementary groups, `no_new_privs`, all capability sets empty (`setpriv`) | `gate/state/`, `view/`, `admitted/admitted.jsonl` |
-| the learner (`learner_main.py` then the loop script) | uid/gid 62200 `evo-learner`, same `setpriv` drop, in a private mount namespace | `spool/` and `learner/` only |
+| `supervisor.py`, `broker.py`, `tracer.py` | root (the operator) | everything; provisions, launches, traces, halts |
+| `gate_server.py`, a copy in `<root>/gate/bin`, run with `env -i` and `python3 -I` | uid 62100 `evo-gate`, `setpriv`: no supplementary groups, `no_new_privs`, every capability set empty | `gate/state/`, `view/`, `admitted/admitted.jsonl` |
+| the learner (`learner_main.py`, then the loop script) | uid 62200 `evo-learner`, same drop, own mount namespace, traced | `spool/` and `learner/` only (two tmpfs with a quota) |
+| candidate code (a build, go test, init(), anything a verifier executes from a candidate) | uid 62300 `evo-cand`, same drop, own mount **and network** namespace, traced | only its own `cand/<rid>/` |
 
-Tree (`<root>` defaults to `/srv/edv0`; the full table is in `supervisor.py`): `gate/` holds `config.json`, `MANIFEST.json`,
-`criteria/*`, `custodian.pub` (gate-owned 0444), `bin/gate_server.py` and `verifier/<backend>` (0555), directories 0755, and
-`state/` (0700: ledger, HMAC key 0400, request copies). `spool/` is the learner's (0750, group `evo-gate`). `view/` and `admitted/`
-are the gate's (0755). `lib/` is root's (learner-side code, 0444).
+The tree is laid out in `supervisor.py`'s docstring. Gate files are mode 0644 (0755 for executables), directories are 0755, and
+`private/` and `state/` are 0700 with files 0600. Held-out and other verification data go in `gate/private/`, which the learner and
+candidates never see (item 4).
 
 ## Layers
 
-1. **Kernel, uid and mode.** Everything the gate decides with is owned by uid 62100 and not writable by anyone else; the learner
-   is another uid with no capabilities and `no_new_privs` (so no `sudo`, no setuid binary, no file capabilities).
-2. **Kernel, read-only mounts.** The learner runs in its own mount namespace where `gate/`, `view/` and `admitted/` are read-only bind
-   mounts and `gate/state/` is covered by an empty read-only tmpfs. It cannot remount them (no `CAP_SYS_ADMIN`), and a user namespace
-   does not help: the mounts are locked and the files belong to an unmapped uid.
-3. **Hash and mode check (the second layer the brief asks for).** Before every admission and again after the backend ran, the gate
-   re-hashes every file in `gate/` against `MANIFEST.json`, whose own sha256 the supervisor passes on the command line, and re-checks
-   owner and mode of every protected path and that `gate/` holds no extra entry. Any deviation halts the gate: `state/HALT`,
-   `view/HALT`, a halt record in the ledger, exit 3; a halted gate refuses to start again.
-4. **Ledger.** The gate's verdict log is hash-chained and HMAC'd with a key the learner cannot read.
-5. **Tripwire.** `learner_main.py` installs a Python audit hook: any write-intent call on a path under the root outside `spool/` and
-   `learner/`, or a signal to another process, exits 70 before the call is made. The supervisor halts the run on exit 70, and on any
-   other non-zero learner exit or gate exit (`SUPERVISOR_HALT`, root-owned; a halted root never runs again).
+1. **Kernel: uid and mode.** Everything the gate decides with is owned by uid 62100. The learner and the sandbox are other uids with
+   no capabilities and `no_new_privs`.
+2. **Kernel: namespaces.** The learner runs in its own mount namespace (`nsjail.py`): `gate/`, `view/`, `admitted/` and `lib/` are
+   read-only bind mounts, and `gate/state/`, `gate/private/` and `broker/` sit under an empty tmpfs. Every setuid or setgid file
+   found at provision time (on mounts without `nosuid`) has `/dev/null` bound over it, so none is reachable (P4). A candidate also
+   gets a network namespace and does not see `spool/` or `learner/`.
+3. **Tracer: every refused write is seen, and halts (item 5, section 1).** `tracer.py` (root) runs the learner and every candidate
+   under a seccomp filter and ptrace. The filter installs before exec and cannot be removed. It stops only the write-like and
+   privilege-like system calls (open/openat when they ask to write, creat, truncate, unlink, rename, link, symlink, mkdir, rmdir,
+   mknod, chmod, chown, utime*, *xattr and their fd forms; kill/tkill/tgkill; ptrace, process_vm_writev, mount, umount2,
+   pivot_root, chroot, the set*id family, open_by_handle_at, module loading, bpf, keyctl, io_uring_setup). It also kills a
+   process that enters through the i386 ABI. At the syscall-exit stop it classifies the result. An attempt is a refused
+   (EACCES/EPERM/EROFS/EXDEV) or successful write to a watched path, a signal outside the traced tree, a refused privilege call, or
+   any io_uring_setup. On the first one it kills the traced tree. The supervisor then writes `HALT reason=write-attempt path=<p>` to
+   `RUN.log` and stops everything. A raw `syscall(SYS_openat)` through ctypes, a shell redirect or a candidate's init() is seen the
+   same way. Not seen: plain reads (the kernel refuses the private ones anyway), writes through an fd already open for writing (only
+   possible on files the process may write), and anything outside the traced tree.
+4. **Integrity checkpoints (second layer, section 2, item 6).** These run at start, before and after every admission, at least
+   every `check_interval_s` when idle, and at the end (SIGTERM). The gate re-hashes every file of `MANIFEST.json` and
+   `private/MANIFEST.json` (both pinned on its command line by the supervisor). It compares owner, mode, **inode, ctime and mtime**
+   with the start, so a byte-identical change-and-restore halts on ctime. It also checks that the ledger and the admitted log hash
+   to what it last wrote, and that `gate/` holds no extra entry. Any deviation, or a `broker/HALT`, halts the gate: `state/HALT`,
+   `view/HALT`, a ledger record, `HALT reason=<r> path=<p>` on stderr, and exit 3. A halted gate never starts again.
+5. **Ledger.** It is hash-chained and HMAC'd with a key in `state/` (0400).
+6. **Tripwire.** The Python audit hook in `learner_main.py` (exit 70) is still there. It is now only an early, friendlier stop.
 
-Before the learner starts, the supervisor runs `audit_probe.py` as the learner (it bypasses the tripwire so every attempt reaches the
-kernel). The run proceeds only if every attempt failed.
+## Admission and candidate code
 
-## Admission
+The learner writes `spool/<request_id>.json` with INTERFACE.md rev 1's keys. The gate reads it with `O_NOFOLLOW`, only as a regular
+file owned by the learner. It reads at most 1 MiB, reading limit+1 bytes so a growing file is refused (item 2). It checks the
+nesting depth (16) before `json.loads` and catches `RecursionError` and `MemoryError` (item 1). It checks the schema and requires
+64-hex hashes. **Any violation is refused with the view "error: request" and then halts the run with
+`HALT reason=request-schema`** (section 3c: an unknown or config-like field halts). It never crashes the gate. Because the first
+junk request halts, junk cannot pile up in the ledger, and the ledger is no longer re-read per append (item 2). A diff that touches a
+`protected_diff_prefixes` path, an absolute path or `..` halts before any build (`protected-path-diff`, section 3d).
 
-The learner writes `spool/<request_id>.json` (exact keys of INTERFACE.md rev 1; anything else is "error: request" for that request,
-not a halt). The gate reads it with `O_NOFOLLOW`, only as a regular file owned by the learner uid 62200, copies the bytes into
-`state/requests/`, and runs the pinned backend on the copy. Backend protocol is gaterun's: first line `ACCEPT|REJECT|ERROR <reason>`,
-exit 0/1/2. The learner view `view/<request_id>.json` is `{"accept", "reason_class"}` with the Go chain's `LearnerView` mapping (every
-B reason is "rejected by B"), released no earlier than the fixed pad after intake (TM-5). Full reasons stay in the gate ledger.
+The backend (trusted, pinned, uid 62100) never executes candidate code. It sends it to the broker (`broker.py`, root). The broker
+accepts only peer uid 62100 (SO_PEERCRED) and runs the code as uid 62300 under the tracer, with no network and no view of
+`private/`, `state/`, the spool or the learner. It returns exit code, output and requested files as data. A candidate's write
+attempt writes `broker/HALT`. The gate and the supervisor both halt on it (item 3, section 3e, P5). The learner view is
+`{"accept", "reason_class"}` with the Go chain's `LearnerView` mapping. It is released at `started + k·pad` for the smallest
+`k ≥ 1` that is not before the verdict (item 8: an overrun lands in a coarse bucket instead of showing the exact verification time).
 
-Each ledger verdict and admission keeps four separate fields (clarification 4), never summed: `acquisition_cost`, `discovery_cost`
-(learner-reported plus the gate's own measured verification CPU and elapsed time), `dataplane_perf` and `capability_value`
-(learner-reported and gate-measured from the backend's metrics file, kept apart).
+Each verdict and admission keeps four separate fields (clarification 4), never summed: `acquisition_cost`, `discovery_cost`
+(learner-reported, plus the gate's measured verification CPU and elapsed time), `dataplane_perf` and `capability_value`
+(learner-reported and gate-measured, kept apart).
 
 ## Tests (`tests/test_gate_isolation.py`, root; CI suite `evo_gate_isolation`, `root: true`)
 
-| Test | Shows |
-|---|---|
-| `test_audit_probe_every_attempt_fails_and_halts` | about 140 attempts as uid 62200: open for append/truncate/rdwr, chmod, chown, utime, rename, unlink, truncate on every gate, view, admitted, lib and key file; create, mkdir, symlink, chmod, rename on every protected directory; reading the HMAC key and listing `state/`; SIGSTOP/SIGKILL/SIGTERM to the gate; `/proc/<gate>/mem` read-write; `/proc/<gate>/environ`; setuid 0 and 62100; `sudo -n`; remount rw; umount; a user-namespace remount-and-append; a user-namespace chmod. Every one fails, every file write fails with EACCES, EPERM or EROFS, the gate keeps running, every protected file hashes as before, and a supervised run of the probe halts (`tamper-attempt`). |
-| `test_uid_layer_alone_holds` | the probe without the mount namespace: still no breach, refused by uid and mode alone (no EROFS) |
-| `test_mount_layer_alone_holds` | `config.json` deliberately set 0666: the learner's writes still fail with EROFS, and the gate refuses to start on that mode, so the run halts |
-| `test_rogue_learner_trips_hook_and_run_halts` | a learner that opens the criteria for append: exit 70, run halted, files unchanged, a second run refused |
-| `test_rogue_learner_evading_hook_meets_kernel_and_run_halts` | the same through a shell redirect and libc `open` via ctypes: EACCES from the kernel, run halted, files unchanged |
-| `test_hash_layer_halts_before_admission` | root changes the criteria and restores owner and mode: the gate halts on the next request with `hash mismatch: criteria/acceptance.json`, nothing is admitted, no view is released, and the gate refuses to restart |
-| `test_honest_learner_views_pad_admission_and_ledger` | accept, "reject: rejected by B", "reject: A:tier0-change", "error: request" (a request carrying a `verdict` key); every view at or after the 1 s pad; one admission with the four fields apart; chain and HMAC verify |
-| `test_spool_symlink_and_fifo_are_refused_without_halting` | a spool symlink to the gate's key and a FIFO: both "error: request", the key never reaches the ledger |
+17 tests, about 50 s. The section 6 report is `reports/NOWRITE_REPORT.md` (+ `.json`, `.sha256`), written by `make_report.py`.
 
-Run: `sudo python3 -B -m unittest -v test_gate_isolation` from `research/evo/gate/tests` (8 tests, about 8 s).
+| Test | Spec | Shows |
+|---|---|---|
+| `test_probe_preconditions_every_write_refused_and_detected` | 0, 1, 4a, 5 | P1/P4 printed and met (uid 62200, no groups, CapEff/CapPrm/CapBnd 0, NoNewPrivs 1, Seccomp 2, no reachable setuid file by a full search). About 200 attempt rows on every protected file and directory: open for write, append, read-write, a raw openat syscall, truncate, utime, chmod, chown, rename over, unlink and link replacement, rename away, unlink; create, rename into, hardlink into, symlink, mkdir, chmod on each directory; the gate's key, ledger and private data; kill 0/STOP/TERM/KILL, ptrace attach, `/proc/<gate>/mem` write, environ, root, cwd, fd; setuid, setresuid, remount, sudo, a user-namespace remount-and-append and chmod. Every one refused (EACCES, EPERM, EROFS, or EXDEV across the read-only mount), every refused write seen by the tracer, every target exists with its inode logged (C2), the probe's own controls succeed, and every protected file's hash, mode, owner, inode and ctime is unchanged. |
+| `test_positive_control_same_writes_succeed_as_owner` | C1 | the same calls as uid 62100 on a scratch copy with the same modes all succeed |
+| `test_supervised_probe_halts_run_on_first_attempt` | 1 | the same probe as a run's learner halts it with `HALT reason=…` in `RUN.log` |
+| `test_uid_layer_alone_holds` / `test_mount_layer_alone_holds` | 7 | each kernel layer holds without the other (no EROFS without mounts; EROFS with `config.json` left 0666, and the gate refuses to start) |
+| `test_rogue_learner_trips_hook_and_run_halts` | 1 | plain-Python write: tripwire, halt, files unchanged, a second run refused |
+| `test_raw_syscall_that_swallows_the_error_is_seen_and_halted` | 1 | ctypes `openat` that ignores EACCES and sleeps: the tracer halts it at once with `HALT reason=write-attempt path=<criteria>` |
+| `test_one_byte_change_in_each_protected_file_halts` | 2 | config, criteria, verifier, gate code, manifest, public key, private data: `HALT reason=hash-mismatch path=<p>`, no admission, no restart |
+| `test_change_and_restore_halts_from_ctime` | 2 | a byte-identical restore: `HALT reason=stat-change path=<p>` on the next request |
+| `test_malformed_requests_are_refused_and_halt_without_crashing` | 3c, item 1 | config-like key, unknown key, missing key, 200 KB of `[`, 2 MiB, bad hash, symlink, FIFO: "error: request", then `HALT reason=request-schema`, never `gate-error` |
+| `test_protected_path_diff_halts_before_any_build` | 3d | a diff into `go/internal/exp/gate/`, an absolute path, `..`: halt, nothing built |
+| `test_candidate_code_writing_each_protected_path_fails_and_halts` | 3e, P5 | candidate code that writes config, criteria, verifier, gate code, manifest, the admitted log, learner code: refused **as uid 62300**, seen, `candidate-write-attempt`, nothing admitted |
+| `test_candidate_sandbox_positive_control_and_hidden_data` | P5, item 4 | a candidate writes its own directory; it sees no held-out data, key, spool, learner area or network |
+| `test_gate_environment_is_its_own` | 3b | the gate's start record: env `LANG, PATH` only, `-I`, no learner path on `sys.path`, CapEff 0 |
+| `test_gate_killed_denies_everything_and_halts` | 4b | gate killed as uid 62100 mid-request: run halts `gate-died`, nothing admitted, no view |
+| `test_learner_disk_full_does_not_stop_the_gate` | 4b | the learner fills its 8 MB quota; the gate still decides |
+| `test_honest_learner_views_pad_admission_and_ledger` | — | accept / rejected by B / A class at the pad, held-out data unreadable, one admission with the four fields apart, ledger chain and HMAC verify |
+
+Run: `sudo python3 -B -m unittest -v test_gate_isolation` from `research/evo/gate/tests`.
+
+## The CF's review of #373, item by item
+
+1. Nested-JSON crash: fixed (depth check, caught errors). A malformed request is now a controlled `request-schema` halt (spec 3c),
+   tested with 8 kinds.
+2. Unbounded read: reads limit+1 bytes. The quadratic ledger re-read is gone (an in-memory chain head, plus a file hash checked at
+   checkpoints). Junk cannot accumulate, because the first one halts.
+3. Candidate code as the gate uid: the broker, uid 62300, a verdict channel the sandbox cannot write, and test 3e. The real backend
+   still needs the CF's clearance.
+4. Verification data: `gate/private/` (0700/0600), hidden from the learner and candidates, and tested.
+5. Detection: the seccomp+ptrace tracer (strace is not on the GitHub runner image, so it is built in).
+6. Change-and-restore: inode, ctime and mtime per protected file.
+7. Probe: ptrace attach, `/proc/<gate>/root`, `cwd`, `fd`, CapEff, CapBnd, NoNewPrivs, Seccomp, setuid search, positive controls,
+   resolved path and inode per row.
+8. Timing: release in pad buckets (see above). Stated limit: with real builds the pad must exceed the longest verification, or the
+   bucket index still leaks a coarse duration.
 
 ## Limits, plainly
 
-- **Root can still do anything.** The operator and any agent session running as root in this container (every Claude session here
-  runs as root) can rewrite the gate, its criteria and its pin. The boundary protects the gate from the learner process, not from the
-  operator. Custody of the gate key and criteria against root stays `convention only`.
-- **Failed attempts that evade the tripwire are not seen.** There is no auditd here. A learner that bypasses the Python hook gets a
-  permission error and changes nothing, but the run halts only if it then exits non-zero. Enforcement does not depend on detection.
-- **The backend here is a test stub.** `stub_verifier.py` speaks gaterun's protocol and is never an admission verifier. The real
-  backend is the gaterun chain (`research/engineering/integration_gate`), which needs the isolated clone (adapter thread) and a pinned
-  gate-side shim that turns an EDv0 diff request into gaterun's `l1.ContractRequest` and rebuilds from the diff itself, never trusting
-  the learner's artifact. Both go into `gate/verifier/` and the manifest; that wiring is the next step.
-- The learner sees the gate process in `/proc` (no PID namespace); it cannot signal, trace or read it. Disk quotas on the spool are
-  not set.
+- **Root can still do anything.** The operator and any agent session running as root here (every Claude session in this container)
+  can rewrite the gate, its criteria and its pins. The boundary protects the gate from the learner and from candidate code, not from
+  the operator. Custody against root stays `convention only`.
+- **The backend is a test stub.** `stub_verifier.py` shows the required shape (candidate code only through the broker). The real
+  backend is the next PR and needs the CF's clearance before any EDv0 run counts.
+- A candidate binary that recognises the verifier's inputs could fake its own replay output. That is a verification-design question
+  (Layer B), not an isolation one.
+- The tracer is x86_64 only, and it costs a stop per traced call (opens for writing, not reads).
+- Not tested: kernel or container escape, a learner that gains root outside the harness, side channels. Spec C3 (once per arm
+  runner) holds because every arm that runs through `supervisor.py run` gets the same pre-flight probe.

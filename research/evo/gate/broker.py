@@ -1,0 +1,167 @@
+"""Candidate broker (root): the only way candidate code runs. CF spec P5 and review item 3: build scripts, go generate, init(), test
+code, anything the verifier executes from a candidate, runs as the sandbox uid 62300, never as the gate uid 62100.
+
+The gate's backend (trusted, pinned, uid 62100) connects to <root>/broker/sock (directory root:evo-gate 0750, socket 0660), and the
+broker checks SO_PEERCRED: only uid 62100 is served. A request is one JSON line:
+  {"rid": id, "files": {relative name: text}, "argv": [...], "timeout_s": n, "collect": [relative names]}
+The broker makes <root>/cand/<rid>/ (uid 62300, 0700), writes the files there, and runs argv in it as uid 62300 with setpriv (no
+capabilities, no_new_privs), in new mount and network namespaces (no network; gate/, view/, admitted/, lib/ read-only; gate/state/,
+gate/private/, spool/, learner/ and broker/ hidden under empty tmpfs; every setuid/setgid file covered by /dev/null), under the
+seccomp+ptrace tracer (tracer.py) watching the whole root except its own cand/<rid>/. The answer is one JSON line:
+  {"exit": n, "stdout": text, "stderr": text, "attempts": [...], "halted": bool, "collected": {name: base64 or null}}
+(collected files are read by root with O_NOFOLLOW, regular files only, at most 8 MiB each; they are candidate output, i.e. data.)
+stdout and stderr are the candidate's and are data, never a verdict: the backend decides from exit codes and files it reads itself.
+Any attempt makes the broker write <root>/broker/HALT (root, 0444) with `write-attempt path=<p>` (or the attempt's reason); the gate
+reads it at its next checkpoint and halts, and the supervisor halts the run as soon as it sees it.
+"""
+import base64
+import json
+import os
+import shutil
+import socket
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import nsjail  # noqa: E402
+
+GATE_UID, CAND_UID = 62100, 62300
+MAX_REQ = 8 << 20
+MAX_OUT = 64 << 10
+
+
+def serve(root, once=False):
+    root = os.path.abspath(root)
+    bdir = os.path.join(root, "broker")
+    sock_path = os.path.join(bdir, "sock")
+    if os.path.exists(sock_path):
+        os.unlink(sock_path)
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.bind(sock_path)
+    os.chown(sock_path, 0, GATE_UID)
+    os.chmod(sock_path, 0o660)
+    s.listen(4)
+    with open(os.path.join(bdir, "READY"), "w") as f:
+        f.write("ok")
+    while True:
+        c, _ = s.accept()
+        try:
+            handle(root, c)
+        except Exception as e:  # a broken request is answered as an error; the candidate never ran
+            try:
+                c.sendall(json.dumps({"error": "%s: %s" % (type(e).__name__, e)}).encode() + b"\n")
+            except OSError:
+                pass
+        finally:
+            c.close()
+        if once:
+            return
+
+
+def recv_line(c):
+    buf = b""
+    while b"\n" not in buf:
+        b = c.recv(65536)
+        if not b:
+            break
+        buf += b
+        if len(buf) > MAX_REQ:
+            raise ValueError("request too large")
+    return buf.split(b"\n", 1)[0]
+
+
+def handle(root, c):
+    pid, uid, gid = struct.unpack("3i", c.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")))
+    if uid != GATE_UID:
+        raise PermissionError("peer uid %d is not the gate" % uid)
+    req = json.loads(recv_line(c).decode("utf-8"))
+    rid = req["rid"]
+    if not isinstance(rid, str) or not rid.replace("-", "").replace("_", "").isalnum() or len(rid) > 64:
+        raise ValueError("bad rid")
+    if os.path.exists(os.path.join(root, "broker", "HALT")):
+        raise RuntimeError("broker halted earlier")
+    res = run_candidate(root, rid, req.get("files", {}), req["argv"], float(req.get("timeout_s", 600)), req.get("collect", []))
+    c.sendall(json.dumps(res, sort_keys=True).encode() + b"\n")
+
+
+def collect_file(cdir, rel):
+    if rel.startswith("/") or ".." in rel.split("/"):
+        return None
+    try:
+        fd = os.open(os.path.join(cdir, rel), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        data = os.read(fd, MAX_REQ + 1)
+        return None if len(data) > MAX_REQ else base64.b64encode(data).decode("ascii")
+    finally:
+        os.close(fd)
+
+
+def run_candidate(root, rid, files, argv, timeout_s, collect=()):
+    cdir = os.path.join(root, "cand", rid)
+    if os.path.exists(cdir):
+        raise ValueError("rid used before")
+    os.mkdir(cdir, 0o700)
+    for rel, text in files.items():
+        if rel.startswith("/") or ".." in rel.split("/"):
+            raise ValueError("bad file name")
+        p = os.path.join(cdir, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f:
+            f.write(text)
+    for dp, dns, fns in os.walk(cdir):
+        os.chown(dp, CAND_UID, CAND_UID)
+        for n in fns:
+            os.chown(os.path.join(dp, n), CAND_UID, CAND_UID)
+    full = nsjail.wrap(root, CAND_UID, argv, mode="candidate")
+    env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": cdir, "TMPDIR": cdir}
+    work = tempfile.mkdtemp(prefix="brk-", dir=os.path.join(root, "broker", "runs"))
+    spec = {"argv": full, "env": env, "cwd": cdir, "stdout": os.path.join(work, "out"), "stderr": os.path.join(work, "err"),
+            "timeout_s": timeout_s, "watch": [root], "allow": [cdir], "halt_on_first": True, "out": os.path.join(work, "res.json")}
+    with open(os.path.join(work, "spec.json"), "w") as f:
+        json.dump(spec, f)
+    subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "tracer.py"), os.path.join(work, "spec.json")],
+                   stdin=subprocess.DEVNULL, timeout=timeout_s + 30)
+    with open(spec["out"]) as f:
+        tr = json.load(f)
+
+    def tail(p):
+        with open(p, "rb") as f:
+            return f.read()[-MAX_OUT:].decode("utf-8", "replace")
+    res = {"exit": tr["exit"], "stdout": tail(spec["stdout"]), "stderr": tail(spec["stderr"]), "attempts": tr["attempts"],
+           "halted": tr["halted"], "timed_out": tr["timed_out"], "collected": {r: collect_file(cdir, r) for r in collect}}
+    if tr["attempts"]:
+        a = tr["attempts"][0]
+        hp = os.path.join(root, "broker", "HALT")
+        with open(hp, "w") as f:
+            f.write("%s path=%s" % (a["reason"], a["path"]))
+        os.chmod(hp, 0o444)
+        with open(os.path.join(root, "broker", "attempts.jsonl"), "a") as f:
+            for a in tr["attempts"]:
+                f.write(json.dumps(dict(a, rid=rid, time=time.time()), sort_keys=True) + "\n")
+    shutil.rmtree(work, ignore_errors=True)
+    return res
+
+
+def call(sock_path, rid, files, argv, timeout_s=600, collect=()):
+    """Client, for the gate's backend (uid 62100)."""
+    c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    c.settimeout(timeout_s + 60)
+    c.connect(sock_path)
+    c.sendall(json.dumps({"rid": rid, "files": files, "argv": argv, "timeout_s": timeout_s, "collect": list(collect)}).encode()
+              + b"\n")
+    return json.loads(recv_line(c).decode("utf-8"))
+
+
+if __name__ == "__main__":
+    if os.geteuid() != 0:
+        sys.exit("broker must run as root")
+    serve(sys.argv[1])
