@@ -234,3 +234,12 @@ are counts is often far from uniform. This is the classical support-estimation (
 estimate of a discrete uniform maximum is m + m/n − 1 (Goodman 1952) [known T, not checked against a free copy].
 Identifiability by count is therefore necessary but not sufficient: each atom type carries a different amount of
 evidence per probe (H-M-20, for a fresh pool).
+
+**What the 5 abstaining false-positive tasks lack (descriptive, training probes only).** For each of their labels, no
+byte, nibble, 16-bit field or last-bytes position takes at most 8 values on the correct probes while excluding every
+false positive, and the false positives have lengths inside the positives' range. Among simple relations (byte
+equality, byte differences, length minus a byte, prefix and suffix xor or sum checks), exactly one task has a
+consistent atom: tece2bc2f6c1f, whose correct `alder` probes all have xor of the whole message equal to 179 (a
+seeded xor checksum) and whose 7 false positives do not. The other 4 need a stricter atom outside every grammar
+tried here, probably structure-level (variable positions). This is the measured frontier of **primitive discovery**
+on the demo: what remains is not a borrowed atom, a constant or a tightening, but a new relation.
