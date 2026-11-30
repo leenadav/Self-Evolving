@@ -14,7 +14,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-from core import loop as L, store as S   # noqa: E402
+from core import checker as C, loop as L, store as S   # noqa: E402
 from run import edv0 as E, gate_client as G, operators as OP   # noqa: E402
 
 SRC = """package toy
@@ -350,6 +350,39 @@ class EDv0Toy(unittest.TestCase):
         stored = [r["payload"]["artifact"]["payload"] for r in recs if (r["payload"].get("artifact") or {}).get("kind") == "failure_witness"]
         self.assertEqual([w["input_hex"] for w in stored], ["ff00"])     # one regression witness, kept once
         self.assertTrue(any(r["payload"].get("stage") == "witness_in_gap" for r in recs))
+
+    def test_clean_replay_with_go_test_off_reaches_the_gate_and_invalid_never_does(self):
+        """Adapter #379/#380: local go test "off" turns a clean replay into UNKNOWN + replay_pass True. SYSTEM must still
+        submit it (the gate runs the tests); an INVALID replay must never reach the gate."""
+        real_dev = self.ad.dev_verify
+        submitted = []
+
+        def dev(artifact, gap, **kw):
+            r = dict(real_dev(artifact, gap, **kw))
+            r["replay_pass"] = r["verdict"] == C.VALID
+            if r["verdict"] == C.VALID:
+                r["verdict"], r["label"] = C.UNKNOWN, "replay-pass, test pending"
+            return r
+        self.ad.dev_verify = dev
+        orig = self.gate.submit
+
+        def spy(req):
+            submitted.append(req["request_id"])
+            return orig(req)
+        self.gate.submit = spy
+        s = E.Run(self.ad, self.gate, self.log, cand_cap=200).run(max_rounds=10)
+        self.assertEqual(s["streak"], 2, s["by_stage"])
+        recs = [r["payload"] for r in S.read_records(self.log)]
+        subs = [p for p in recs if p.get("stage") == "charge" and p["kind"] == "submission"]
+        self.assertEqual(len(subs), len(submitted))
+        self.assertTrue(submitted)
+        ver = {p["candidate_id"]: p["verdict"] for p in recs if p.get("stage") == "charge" and p["kind"] == "candidate_verified"}
+        sub_c = {p.get("candidate", {}).get("candidate_id") for p in recs if p.get("stage") == "attempt" and p.get("candidate")}
+        self.assertFalse([c for c in sub_c if ver.get(c) == C.INVALID])
+        self.assertFalse(E.Run.submittable({"verdict": C.INVALID, "replay_pass": True}))
+        self.assertFalse(E.Run.submittable({"verdict": C.UNKNOWN, "replay_pass": False}))
+        self.assertFalse(E.Run.submittable({"verdict": C.UNKNOWN}))
+        self.assertTrue(E.Run.submittable({"verdict": C.UNKNOWN, "replay_pass": True}))
 
     def test_parse_lit_go_octal(self):
         self.assertEqual([OP.parse_lit(t) for t in ("02", "010", "09", "0x1f", "7", "0")], [2, 8, 9, 31, 7, 0])

@@ -123,6 +123,7 @@ class Run(object):
         self.store.append("verification", "supplied", {"stage": "run_start", "gate": gate.kind, "adapter": type(adapter).__name__,
                                                        "tree": adapter.tree_id(), "cand_cap": cand_cap, "expect_cand_cap": expect_cand_cap, "budget_unit": "checks", "labels": labels, "localize": localize, "economics_decides": DECIDE,
                                                        "m1_vocabulary": getattr(adapter, "m1_vocab", None),
+                                                       "adapter_meta": adapter.run_meta() if hasattr(adapter, "run_meta") else None,
                                                        "boundary_share": O.BOUNDARY_SHARE})
 
     # ---- core stages -------------------------------------------------------------------------------------------
@@ -262,6 +263,16 @@ class Run(object):
             return dv
         return self.ad.dev_verify(artifact, m1, run_go_test=True, **kw)
 
+    @staticmethod
+    def submittable(dv):
+        """Submit to the gate on a clean dev replay (adapter #379/#380: with local go test "off", a clean replay is UNKNOWN with
+        replay_pass True; the gate runs the tests). VALID also submits. INVALID, or UNKNOWN without replay_pass, never does."""
+        if dv.get("verdict") == C.INVALID:
+            return False
+        if "replay_pass" in dv:
+            return bool(dv["replay_pass"])
+        return dv.get("verdict") == C.VALID
+
     def acquire(self, gap):
         m1, cur = gap["m1"], self.cur
         t0 = cpu_s()
@@ -339,7 +350,7 @@ class Run(object):
                                                                    "witness": w.get("id")})
                     continue
                 self.store_witness(gap, c, w)
-            if dv["verdict"] == C.VALID:
+            if self.submittable(dv):
                 if self.budget_left() < len(self.loop.witnesses()) + 1:   # its own dev run stored witnesses: the rest no longer fits
                     tally["budget_exhausted"] = tally["valid_unaffordable"] = True
                     break
