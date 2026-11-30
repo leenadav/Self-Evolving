@@ -43,7 +43,8 @@ stay the same code.
 
 Representation 1 is kentries/1 (k_builder.py with interleave.store_order). Representation 2 is kjoint/1
 (kjoint_builder.py: a joint recipe table with an explicit applicability test, backing off to the factorised form).
-Both are registered below. Representation 3 (plib/1) registers here once it is built."""
+Representation 3 is plib/1 (plib.py, the math lane's primitive library with back-off over form, primitives and
+store). All three are registered below."""
 import json
 import os
 import random
@@ -57,6 +58,7 @@ sys.path.insert(0, HERE)
 import interleave as IL  # noqa: E402
 import k_builder as KB  # noqa: E402
 import kjoint_builder as KJ  # noqa: E402
+import plib as PL  # noqa: E402
 
 
 class KEntries1:
@@ -151,7 +153,51 @@ class KJoint1:
         return json.loads(store_bytes)["n_entries"]
 
 
-REGISTRY = {KEntries1.NAME: KEntries1, KJoint1.NAME: KJoint1}
+class PLib1:
+    """Representation 3: a primitive library with a Dirichlet back-off applicability model (plib.py, math lane)."""
+    NAME = PL.NAME
+    SCHEMA = PL.SCHEMA
+    CLAIMS = PL.CLAIMS
+    BUILDER_FILE = os.path.join(HERE, "plib.py")
+
+    @staticmethod
+    def schema_sha256():
+        return PL.schema_sha256()
+
+    @staticmethod
+    def claims_sha256():
+        return PL.claims_sha256()
+
+    @staticmethod
+    def build(log_path):
+        return PL.build(log_path)
+
+    @staticmethod
+    def shuffle(store_bytes, seed):
+        return PL.shuffle(store_bytes, seed)
+
+    @staticmethod
+    def marginals(store_bytes):
+        return PL.marginals(store_bytes)
+
+    @staticmethod
+    def joints(store_bytes):
+        return PL.joints(store_bytes)
+
+    @staticmethod
+    def moved_fraction(orig_bytes, shuffled_bytes):
+        return PL.moved_fraction(orig_bytes, shuffled_bytes)
+
+    @staticmethod
+    def store_order(cands, store):
+        return PL.store_order(cands, store)
+
+    @staticmethod
+    def n_entries(store_bytes):
+        return PL.n_entries(store_bytes)
+
+
+REGISTRY = {KEntries1.NAME: KEntries1, KJoint1.NAME: KJoint1, PLib1.NAME: PLib1}
 
 
 def get(name):
@@ -272,6 +318,8 @@ def self_test():
     assert r["ok"] and r["schema_sha256"] == KB.schema_sha256()
     r = check(get("kjoint/1"))
     assert r["ok"] and r["schema_sha256"] == KJ.schema_sha256()
+    r = check(get("plib/1"))
+    assert r["ok"] and r["schema_sha256"] == PL.schema_sha256()
 
     class Broken(KEntries1):
         NAME = "broken/1"
@@ -304,7 +352,7 @@ def self_test():
         raise SystemExit("an unknown representation must be refused")
     except KeyError:
         pass
-    print("representations self-test: ok (kentries/1 and kjoint/1 conform; a marginal-changing shuffle and an entry-blind order are caught)")
+    print("representations self-test: ok (kentries/1, kjoint/1 and plib/1 conform; a marginal-changing shuffle and an entry-blind order are caught)")
 
 
 def main(argv=None):
