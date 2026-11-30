@@ -310,11 +310,14 @@ class Run(object):
         fsites = cur.get("family_sites") or []
         for c in cands:
             c["meta"]["family_site_rank"] = LZ.site_rank(c["diff"], fsites) if fsites else None
+            c["meta"]["vacuous"] = OP.vacuous_diff(c["diff"])
         nfs = len(fsites) + 1
-        ordered = O.order_candidates(cands, lambda c: (0 if c["meta"]["family_site_rank"] is None else (nfs - c["meta"]["family_site_rank"]) * 1e12)
+        # a vacuous comparison (a length compared with 0 so the guard is constant) goes after every other candidate; never dropped
+        ordered = O.order_candidates(cands, lambda c: (-1e18 if c["meta"]["vacuous"] else 0)
+                                     + (0 if c["meta"]["family_site_rank"] is None else (nfs - c["meta"]["family_site_rank"]) * 1e12)
                                      + score({"template": c["template"], "lib_freq": c["meta"]["lib_freq"]}))
         self.store.append("verification", "acquired", {"stage": "order", "gap": gap["id"], "n_candidates": len(ordered),
-                                                       "labels": self.labels,
+                                                       "labels": self.labels, "n_vacuous_last": sum(1 for c in ordered if c["meta"]["vacuous"]),
                                                        "order": [[c["candidate_id"], c["template"], c["meta"]["inputs"]] for c in ordered]})
         tally = {"built": 0, "build_failed": 0, "witness_invalid": 0, "dev_invalid": 0, "dev_unknown": 0}
         chosen = None

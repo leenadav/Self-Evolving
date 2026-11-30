@@ -19,6 +19,10 @@ untouched; sha256 prefixes at the time of the port): rnd/two_edit/library.py e29
 76c300fef6ec87c9, host_refit_mask.py 2e61381f297c81be; M2 templates stay in engineering/m2_pipeline/m2.py 715e7a56cf9ea304
 and reach the loop through adapter.candidates. These operators were validated on synthetic pools only: the run logs
 per-operator attempts and results (`order` and `attempt` records).
+Vacuous comparisons (PI 21:50Z, after a dev ko-lifx false admission under the stub gate: `len(data) < 37` -> `< 0`):
+an edit whose new line compares a length (len/cap, never negative) with 0 so that the comparison is constant
+(len(x) < 0, len(x) >= 0, 0 > len(x), 0 <= len(x)) is ORDERED LAST: one_atom_replace emits it after the others and marks
+it "vacuous"; vacuous_diff() lets any consumer (the driver, every arm) apply the same order to M2 diffs. Nothing is dropped.
 Out of v0 by the PI's list: Jaccard ordering, operator routing, rule induction, joint search, LLM."""
 import collections
 import re
@@ -27,6 +31,20 @@ LIT = r"(0[xX][0-9a-fA-F]+|\d+|\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)')"
 CMP_RE = re.compile(r"(==|!=|<=|>=|<|>)\s*" + LIT)
 MASK_RE = re.compile(r"&\s*(0[xX][0-9a-fA-F]+)\s*\)?\s*(==|!=)\s*(0[xX][0-9a-fA-F]+|\d+)")
 TOKEN_RE = re.compile(LIT)
+_LENX = r"\b(?:len|cap)\s*\((?:[^()]|\([^()]*\))*\)"
+VACUOUS_RE = re.compile(r"%s\s*(?:<|>=)\s*0(?![\dxXbBoO_.])|(?<![\w.])0\s*(?:>|<=)\s*%s" % (_LENX, _LENX))
+
+
+def vacuous(line):
+    """True when the code of a Go line holds a length comparison with 0 that is constant (len/cap are never negative)."""
+    return bool(VACUOUS_RE.search(line.split("//", 1)[0]))
+
+
+def vacuous_diff(diff):
+    """True when a unified diff adds a vacuous comparison that the removed lines did not already hold."""
+    add = [ln[1:] for ln in diff.splitlines() if ln.startswith("+") and not ln.startswith("+++")]
+    rem = [ln[1:] for ln in diff.splitlines() if ln.startswith("-") and not ln.startswith("---")]
+    return any(vacuous(a) for a in add) and not any(vacuous(r) for r in rem)
 
 
 def parse_lit(s):
@@ -105,10 +123,13 @@ def one_atom_replace(path, lines, site_lines, values, lib=None, max_values=8):
                     if nv is None:
                         continue
                     new = old[:m.start(2)] + nv + old[m.end(2):]
-                    edits.append({"path": path, "line": n, "old": old, "new": new, "template": "one_atom_replace",
-                                  "value": v if isinstance(v, int) else str(v), "value_source": src, "lib_freq": lib.get(nv, 0)})
+                    e = {"path": path, "line": n, "old": old, "new": new, "template": "one_atom_replace",
+                         "value": v if isinstance(v, int) else str(v), "value_source": src, "lib_freq": lib.get(nv, 0)}
+                    if vacuous(new) and not vacuous(old):
+                        e["vacuous"] = True
+                    edits.append(e)
                     k += 1
-    return edits
+    return [e for e in edits if not e.get("vacuous")] + [e for e in edits if e.get("vacuous")]   # order, never drop
 
 
 def refit_mask(old_mask, values):

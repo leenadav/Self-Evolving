@@ -390,6 +390,19 @@ class EDv0Toy(unittest.TestCase):
     def test_parse_lit_go_octal(self):
         self.assertEqual([OP.parse_lit(t) for t in ("02", "010", "09", "0x1f", "7", "0")], [2, 8, 9, 31, 7, 0])
 
+    def test_vacuous_comparison_is_detected(self):
+        """PI 21:50Z (c): a candidate that makes a length comparison constant is ordered last (never dropped)."""
+        for ln in ("\tif len(data) < 0 {", "if len(b[4:]) >= 0 {", "if 0 > len(x) {", "if cap(buf) < 0 || x {"):
+            self.assertTrue(OP.vacuous(ln), ln)
+        for ln in ("\tif len(data) < 36 {", "if len(data) < 0x10 {", "if x < 0 {", "if len(d) == 0 {", "if len(d) > 0 {", "// len(d) < 0"):
+            self.assertFalse(OP.vacuous(ln), ln)
+        diff = "--- a/f.go\n+++ b/f.go\n@@ -1,1 +1,1 @@\n-\tif len(data) < 37 {\n+\tif len(data) < 0 {\n"
+        self.assertTrue(OP.vacuous_diff(diff))
+        self.assertFalse(OP.vacuous_diff(diff.replace("< 0 {", "< 36 {")))
+        e = OP.one_atom_replace("f", ["\tif len(data) < 37 {"], [1], [0, 36])
+        self.assertEqual([x["value"] for x in e], [36, 0])        # same edits, the vacuous one last
+        self.assertEqual([x.get("vacuous", False) for x in e], [False, True])
+
     def test_operators(self):
         lines = ["	if b[0]&0xFF == 0x30 {"]
         e = OP.host_mask_refit("f", lines, [1], [{"values": [0x30, 0x32, 0x38, 0x39]}])
