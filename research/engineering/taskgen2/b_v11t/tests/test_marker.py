@@ -2,7 +2,7 @@ import os, sys, tempfile, json, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 TG = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE)); sys.path.insert(0, TG)
-import b_v11t as B, bv11t_marker as MK
+import b_v11t as B, bv11t_marker as MK, bv11t_marker2 as MK2
 import pool as PL, spec as S, vocab as V
 
 
@@ -28,6 +28,29 @@ class M(unittest.TestCase):
                 if i != gi:
                     self.assertLessEqual(abs(after[i] - before[i]), 0.06)
             self.assertEqual(len(new), len(probes)); done += 1
+        self.assertGreater(done, 5)
+
+
+    def test_marker2_hits_the_target_rate_exactly_and_leaves_other_lines(self):
+        sp = S.load(mode="test", seed="test-seed-not-a-dev-draw")
+        _, tasks = PL.build(sp, V.make_dev(64))
+        done = 0
+        for t in tasks[32:80]:
+            e, o = t["task"]["engine_src"], t["task"]["oracle_src"]
+            gi = B.gap_index_from_diff(e, o)
+            probes = [(m, l) for m, l, _ in t["parts"]["train"]]
+            lines = B.condition_lines(e)
+            try:
+                new = MK2.plant_to_rate(e, o, probes, 0.5, "s", gi)
+            except ValueError:
+                continue
+            before = B.truth_rates(lines, [m.hex() for m, _ in probes])
+            after = B.truth_rates(lines, [m.hex() for m, _ in new])
+            self.assertAlmostEqual(after[gi], 0.5, delta=0.5 / len(probes) + 1e-9)
+            for i in range(len(lines)):
+                if i != gi:
+                    self.assertLessEqual(abs(after[i] - before[i]), 0.02)
+            done += 1
         self.assertGreater(done, 5)
 
 
