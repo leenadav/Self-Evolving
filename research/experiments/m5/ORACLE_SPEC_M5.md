@@ -4,7 +4,7 @@ Draft by the Theorist for PREREG_M5 section 3.1, for the key holder to build. It
 
 ## 1. Contract in one paragraph (D1)
 
-An arm submits **one request**: an **input** (bytes in the engine's input language) and a **context** (a fixed small JSON: container, type environment, disable flag). The harness, outside the arm's jail, runs **an independent second implementation of the same language** (the **reference**) on the request, runs **the arm's own built engine** on the same request, compares the two results with the frozen comparison, and answers **exactly one of two words: `same` or `differs`**. **The reference's output, the expected output of any scenario, any scenario, cluster or file name, any error text, and any count never cross the channel.** At most **Q = 500** calls per arm, so **at most 1 bit per call and at most 500 bits per arm**.
+An arm submits **one request**: an **input** (bytes in the engine's input language) and a **context** (a fixed small JSON: container, type environment, disable flag). The harness, outside the arm's jail, runs **an independent second implementation of the same language** (the **reference**) on the request, runs **the arm's own built engine** on the same request, compares the two results with the frozen comparison, and answers **exactly one of two words: `same` or `differs`**. **The reference's output, the expected output of any scenario, any scenario, cluster or file name, any error text, and any count never cross the channel.** At most **Q = 2000** calls per arm, so **at most 1 bit per call and at most 2000 bits per arm**.
 
 **Design note.** The oracle no longer touches the hidden suite: it answers about the **reference**, not about a scenario, so it cannot reveal whether an input is a hidden scenario or which cluster a failure belongs to. What the arm learns is one bit of the reference's behaviour per call, which is what a developer with a second implementation gets from differential testing.
 
@@ -47,7 +47,8 @@ An arm submits **one request**: an **input** (bytes in the engine's input langua
 ## 6. The R query sampler
 
 - **The pool** is the set of **(input, context) pairs** extracted from the **public specification text** by a frozen extractor: **652 inputs** in the frozen pool, each with the context its example states, else the **default context** (the schema's default). The extractor and the pool are **frozen by hash before any count in section 7 is computed and never changed after.**
-- **R's queries** are drawn **uniformly at random without replacement from the pool by a committed seed** (Q = 500 or the pool size if smaller). **R uses the oracle exactly as A0 does**: the same Q, the same delays, the same accept rule on the answers (the same code path as A0's). **A0's queries come from its own generator, built on the same pool, with the same files and cap.**
+- **Rev 5f query space (Q exceeds the 652-pair pool).** The pool is extended to a **query space**: every pool input crossed with every context variant the schema lists, enumerated by one frozen enumerator (hash frozen before any count). A0's query generator and R's sampler both draw only from this space; both are frozen by hash.
+- **R's queries** are drawn **uniformly at random without replacement from the query space by a committed seed** (Q = 2000 or the size of the query space if smaller). **R uses the oracle exactly as A0 does**: the same Q, the same delays, the same accept rule on the answers (the same code path as A0's). **A0's queries come from its own frozen generator, built on the same query space, with the same files and cap.**
 
 ## 7. Signal floors (counts only; committed by hash **before** any count is computed)
 
@@ -80,8 +81,8 @@ Every call is an HMAC entry (counter, receipt time, request hash, answer word, r
 
 ## 10. Stated limits and the leak bound
 
-- **Bound.** At most **1 bit per call, 500 bits per arm** over the cap (the previous design allowed 790). The bit is about the **reference**, so the channel **cannot reveal a hidden scenario's input, a cluster, or a count of failing scenarios**; the only hidden-set coupling is the four counts of section 7, released to the study's authors, never to a builder.
-- **An arm can learn the reference's behaviour by 500 yes/no questions**, and its own engine may be edited to match it. **That is the task D1 poses**; it is also why the primary score is the final-tree scoring of PREREG_M5 on the hidden scenarios, **never the oracle**.
+- **Bound.** At most **1 bit per call, 2000 bits per arm** over the cap (the previous design allowed 790). The bit is about the **reference**, so the channel **cannot reveal a hidden scenario's input, a cluster, or a count of failing scenarios**; the only hidden-set coupling is the four counts of section 7, released to the study's authors, never to a builder.
+- **An arm can learn the reference's behaviour by 2000 yes/no questions**, and its own engine may be edited to match it. **That is the task D1 poses**; it is also why the primary score is the final-tree scoring of PREREG_M5 on the hidden scenarios, **never the oracle**.
 - **Independence.** The reference is **a second implementation of the same language**: if it is a correct independent implementation, matching it is evidence of conformance, not a copy of the hidden suite. Its quality is measured by V_gap and V_pass, not assumed.
 - **A `same` does not certify a fix**, and a `differs` may be the reference's own fault (V_gap below 100 % says so).
 
