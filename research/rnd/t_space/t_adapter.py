@@ -37,6 +37,18 @@ RULE_VRULES = ("v-common",)
 # Masks that T's language uses in masked field-to-field equalities, counted once over the public demo pool's engines
 # (223: 22, 15: 20, 127: 10). Language data from the public seed, not from any sealed pool.
 DEMO_MASKS = (223, 15, 127)
+PARITY_KINDS = ("to-parity-k2", "to-parity-k3")
+PARITY_ENABLED = False   # tier S only (taskgen/2): set by enable_parity(True); off, every existing table and candidate is byte-identical
+PARITY_START = 8         # the public layout's body starts at byte 8; bytes 0..6 are the header common to every task
+PARITY_MIN = 10
+
+
+def enable_parity(on=True):
+    global PARITY_ENABLED
+    PARITY_ENABLED = bool(on)
+    _CACHE.clear()
+
+
 READERS = ("_u8", "_sl", "_u16le", "_u16be", "_csum16", "_xor8", "_tlvcount")
 
 
@@ -105,6 +117,9 @@ def slots(atom):
     if (isinstance(atom, ast.Compare) and len(atom.ops) == 1 and isinstance(atom.ops[0], ast.Eq)
             and isinstance(atom.comparators[0], ast.Constant) and isinstance(atom.comparators[0].value, int)):
         s["relate-field"] = (lambda a: None, _relate)
+        if PARITY_ENABLED and isinstance(atom.left, ast.Call) and isinstance(atom.left.func, ast.Name) and atom.left.func.id == "_u8":
+            for kk in PARITY_KINDS:
+                s[kk] = (lambda a: None, _to_parity)
     if (isinstance(atom, ast.Compare) and len(atom.ops) == 1 and isinstance(atom.ops[0], ast.Eq)
             and isinstance(atom.left, ast.Call) and isinstance(atom.comparators[0], ast.Call)):
         s["mask-both"] = (lambda a: None, _mask)
@@ -119,6 +134,16 @@ def _u8call(j):
 
 def _relate(a, j):
     a.comparators[0] = _u8call(j)
+
+
+def _to_parity(a, v):
+    """Replace `_u8(m, F) == C` by `((_u8(m, F) ^ _u8(m, j1) [^ _u8(m, j2)]) & 1) == c`; v = ((j1, ...), c)."""
+    js, c = v
+    x = a.left
+    for j in js:
+        x = ast.BinOp(left=x, op=ast.BitXor(), right=_u8call(j))
+    a.left = ast.BinOp(left=x, op=ast.BitAnd(), right=ast.Constant(1))
+    a.comparators[0] = ast.Constant(c)
 
 
 def _mask(a, c):
@@ -219,6 +244,8 @@ class Task:
                     if m[j] == v and _eval(fe, self.ns, m) is not None:
                         c[j] += 1
             return {"v-symptom": [j for j, _ in sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))]} if c else {}
+        if kind in PARITY_KINDS:
+            return {"v-parity": self._parity_ranked(site, int(kind[-1]) - 1)}
         if kind == "mask-both":
             masks = collections.Counter(n.right.value for n in ast.walk(self.tree) if isinstance(n, ast.BinOp)
                                         and isinstance(n.op, ast.BitAnd) and isinstance(n.right, ast.Constant)
@@ -250,6 +277,43 @@ class Task:
         if sib:
             out["v-sibling"] = sib.most_common(1)[0][0]
         return {k: v for k, v in out.items() if v is not None}
+
+    def _parity_ranked(self, site, npart):
+        """Ranked [(partners, c)] for a parity over the site's field and `npart` other byte offsets: on the probes whose label is this rule's
+        label (the rule's own positives) the parity must be constant; rank the partner sets by |share - 1/2| * sqrt(n), ties by text."""
+        import itertools, math
+        f = field_call(self.atom(site))
+        if f is None or not isinstance(f.args[1], ast.Constant):
+            return []
+        F = f.args[1].value
+        pos = [m for m, lab in self.probes if lab == site["label"]]
+        if not pos:
+            return []
+        L = max(len(m) for m in pos)
+        offs = [o for o in range(PARITY_START, L) if o != F]
+        col, have = {}, {}
+        for o in offs + [F]:
+            col[o] = have[o] = 0
+        for i, m in enumerate(pos):
+            for o in offs + [F]:
+                if o < len(m):
+                    have[o] |= 1 << i
+                    if m[o] & 1:
+                        col[o] |= 1 << i
+        res = []
+        for sub in itertools.combinations(offs, npart):
+            h, x = have[F], col[F]
+            for o in sub:
+                h &= have[o]
+                x ^= col[o]
+            x &= h
+            n = bin(h).count("1")
+            if n < PARITY_MIN:
+                continue
+            sh = bin(x).count("1") / float(n)
+            res.append((-abs(sh - 0.5) * math.sqrt(n), repr(sub), sub, 1 if sh > 0.5 else 0))
+        res.sort()
+        return [(r[2], r[3]) for r in res]
 
     def materialise(self, text):
         """The edited engine source for a candidate '<site> <kind> <vrule> <off>', or None when the candidate has no
@@ -360,15 +424,15 @@ def table_for(keys_atoms):
             adm[key] = [["add-atom", v] for v in RULE_VRULES]
             continue
         kinds = [k for k in ("set-const", "set-lo", "set-hi", "add-literal", "set-field", "relate-field", "mask-both",
-                             "drop-atom") if k in slots(a)]
-        adm[key] = [[k, v] for k in kinds for v in VRULES]
+                             "drop-atom") + PARITY_KINDS if k in slots(a)]
+        adm[key] = [[k, v] for k in kinds for v in (("v-parity",) if k in PARITY_KINDS else VRULES)]
     return adm
 
 
 def table(task_dir=None):
     t = task(task_dir)
     return {"admissible": table_for([(s["key"], None if s["key"] == "rule" else t.atom(s)) for s in t.sites]),
-            "vrule_order": list(VRULES + RULE_VRULES),
+            "vrule_order": list(VRULES + RULE_VRULES) + (["v-parity"] if PARITY_ENABLED else []),
             "initial_weights": {}}
 
 

@@ -39,5 +39,5 @@ def build(seed, n, kind="chain", indep_share=0.125):
         parts = {part: PR.make_part(task, prng, 180, eng, ora, indep_share=indep_share, part_seed="%s:%s" % (tseed, part)) for part in ("train", "holdout")}
         site = next(f for f in task["rules_oracle"][0][1] + task["rules_oracle"][1][1] + task["rules_oracle"][2][1] if f.get("atom") == "parity")
         out.append({"id": "s" + hashlib.sha256(("tier-s-id:" + tseed).encode()).hexdigest()[:12], "k": k, "kind": kind, "task": task, "parts": parts,
-                    "fields": sorted([site["o"]] + list(site["srcs"])), "c": site["c"]})
+                    "fields": sorted([site["o"]] + list(site["srcs"])), "target": site["o"], "c": site["c"]})
     return out
