@@ -11,7 +11,9 @@ Key = the candidate's visible shape. From the training fixes (true fixes of earl
   FIRST(c)      = first(sh,a,v)                                          (descriptive)
 Order = score descending, ties in COLD order; gain = log2(COLD rank / arm rank) after the production interleave
 (guard), as in gate_controls.py. Primary: mean of BACKOFF - BO_IND over all test tasks of E1, E2 and E5,
-90% cluster bootstrap over the 18 (seed, condition) chains. Public dev tasks only; standard library only.
+90% cluster bootstrap over the 18 (seed, condition) chains (approximate with 18 clusters); the sign test over
+chain means is reported beside it. Tasks are drawn in the kind-share mode (beta 0.01, #330) and the generator,
+kprior and interleave files are pinned by sha256. Public dev tasks only; standard library only.
 """
 import argparse
 import json
@@ -21,7 +23,6 @@ import random
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-AA = os.path.join(HERE, "..", "..", "baselines", "agent_authored")
 ALPHA = 3.0
 SEEDS = (61, 62, 63, 64, 65, 66)
 CONDS = ("E1", "E2", "E5")
@@ -88,19 +89,69 @@ def verdict(mean_d, lo):
     return "INCONCLUSIVE"
 
 
+R = os.path.join(HERE, "..", "..")
+GEN = os.path.join(R, "engineering", "m3_generator")
+KP = os.path.join(R, "rnd", "knowledge_store", "kprior")
+ECUM = os.path.join(R, "rnd", "ecum")
+KIND_SHARE_BETA = 0.01  # the independent kind-share mode of #330 (merge 0b79ae9d) that passes V11 rev 2 (#357)
+PINS = {  # sha256 at the prereg's commit; the run refuses on any mismatch
+    os.path.join(GEN, "generate.py"): "25bebfcca858eb45bfdd56c28fa9c28bc9a86cc83341b04807dfa7602082a876",
+    os.path.join(GEN, "m3_bundle.py"): "88ec7ab5e012d17287fb2b89f3f4e5ada483186502c1d84e509494ff0b786fc5",
+    os.path.join(GEN, "m3_common.py"): "448625ce58d98911c4ee0be3ef4b04cbcd352370f5b2cba43d2a013032aba21a",
+    os.path.join(GEN, "m3_task.py"): "f04e7e9e49b268041ae3da4ff9a4153e9f47b202e1b31ec6646294774e79eef1",
+    os.path.join(GEN, "m3_engine.py"): "28d72a33b23ca6113f6e0bd6f48aeb11f49950cdc6e44421bd5470a2592db709",
+    os.path.join(GEN, "m3_analyser.py"): "20729b96935fd446647826017c37bdb9ca432491176a23686e604f42364f061b",
+    os.path.join(KP, "kp_common.py"): "33dd0f1b1a3a0dc305d288cd793e252562d0ed5337f699317a0f72d636925f64",
+    os.path.join(ECUM, "interleave.py"): "6a0f711cd97516b6edfa32e59816c5f30cf86af1859dd1903f9c6bc77bf381df",
+}
+
+
+def check_pins():
+    import hashlib
+    bad = []
+    for path, want in PINS.items():
+        with open(path, "rb") as fh:
+            got = hashlib.sha256(fh.read()).hexdigest()
+        if got != want:
+            bad.append((os.path.relpath(path, R), got))
+    if bad:
+        raise SystemExit(f"pinned files changed: {bad}")
+
+
+def chain(G, K, T, seed, cond):
+    """Public M3 dev tasks of one chain in the kind-share mode: draw -> candidates (COLD = order_cold). A refused draw
+    or a task whose true fix is not a candidate is skipped, never redrawn."""
+    out = {st: [] for st in STAGES}
+    skipped = []
+    for st in STAGES:
+        for i in IDXS:
+            try:
+                t = G.draw(cond, st, i, seed, "D", kind_share_beta=KIND_SHARE_BETA)
+            except (T.Infeasible, T.KindShareRefused):  # a refused draw is skipped, never redrawn
+                skipped.append([cond, st, i])
+                continue
+            cands = K.candidates(t.space())
+            texts = [x["text"] for x in cands]
+            fix = t.true_fix()
+            if fix not in texts:
+                continue
+            out[st].append({"ident": [cond, st, i], "cands": cands, "cold": K.order_cold(cands), "fix": texts.index(fix)})
+    return out, skipped
+
+
 def run(seeds=SEEDS, conds=CONDS):
-    sys.path.insert(0, os.path.join(AA, "ecum_guard_audit"))
-    sys.path.insert(0, os.path.join(AA, "ecum_placebo_decomp"))
-    import audit as A
-    import decomp as D
-    import rep_audit as RA
-    RA.load()
+    check_pins()
+    for d in (GEN, KP, ECUM):
+        sys.path.insert(0, d)
+    import generate as G
     import interleave as IL
-    K = A.load_kp()
-    rows = []
+    import kp_common as K
+    import m3_task as T
+    rows, skipped = [], []
     for seed in seeds:
         for cond in conds:
-            ch = D.chain_tasks(K, seed, cond, list(STAGES), list(IDXS))
+            ch, sk = chain(G, K, T, seed, cond)
+            skipped += [[seed] + x for x in sk]
             for j in STAGES[1:]:
                 train = [t["cands"][t["fix"]] for s in STAGES if s < j for t in ch[s]]
                 if not train or not ch[j]:
@@ -112,7 +163,20 @@ def run(seeds=SEEDS, conds=CONDS):
                     g = {k: gain(IL.interleave, len(cc), fpos, order(v)) for k, v in sc.items()}
                     rows.append({"seed": seed, "cond": cond, "cycle": j, "task": t["ident"], "n_train": len(train),
                                  **g, "D": g["BACKOFF"] - g["BO_IND"]})
-    return rows
+    return rows, skipped
+
+
+def sign_test(rows):
+    """Second reading (reported, not a decision rule): exact two-sided sign test across the chain means of D."""
+    cl = {}
+    for r in rows:
+        cl.setdefault((r["seed"], r["cond"]), []).append(r["D"])
+    means = [sum(v) / len(v) for v in cl.values()]
+    pos, neg = sum(m > 0 for m in means), sum(m < 0 for m in means)
+    n = pos + neg
+    k = min(pos, neg)
+    p = min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
+    return {"chains": len(means), "positive": pos, "negative": neg, "p_two_sided": round(p, 4)}
 
 
 def summarise(rows):
@@ -126,7 +190,8 @@ def summarise(rows):
         per[c] = {k: round(sum(r[k] for r in rs) / len(rs), 4) for k in ("BACKOFF", "BO_IND", "FIRST", "D")}
         per[c]["n"] = len(rs)
     return {"n_tasks": n, "mean_D": round(mean_d, 4), "sd_D": round(sd, 4), "ci90_cluster": [lo, hi],
-            "verdict": verdict(mean_d, lo), "per_cond": per, "alpha": ALPHA}
+            "verdict": verdict(mean_d, lo), "per_cond": per, "alpha": ALPHA, "sign_test_chains": sign_test(rows),
+            "kind_share_beta": KIND_SHARE_BETA}
 
 
 def self_test():
@@ -149,6 +214,8 @@ def self_test():
     lo, hi = cluster_boot(rows)
     assert 0 < lo <= hi
     assert verdict(-0.1, 0.1) == "DOES NOT SUPPORT" and verdict(0.1, 0.01) == "SUPPORTS" and verdict(0.1, -0.01) == "INCONCLUSIVE"
+    st = sign_test([{"seed": i, "cond": "E1", "D": d} for i, d in enumerate((0.1, 0.2, -0.1, 0.3))])
+    assert st == {"chains": 4, "positive": 3, "negative": 1, "p_two_sided": 0.625}, st
     print("backoff_test self-test: ok")
 
 
@@ -164,14 +231,14 @@ def main():
     if a.smoke:
         global STAGES, IDXS
         STAGES, IDXS = (1, 2), (0, 1, 2)
-        rows = run(seeds=(5,), conds=("E5",))
+        rows, _ = run(seeds=(5,), conds=("E5",))
         assert rows and all(math.isfinite(r[k]) for r in rows for k in ("BACKOFF", "BO_IND", "FIRST", "D"))
         print(f"backoff_test smoke: ok ({len(rows)} rows, values not shown)")
         return 0
     if not a.out:
         ap.error("--out or --self-test")
-    rows = run()
-    res = {"summary": summarise(rows), "rows": rows}
+    rows, skipped = run()
+    res = {"summary": summarise(rows), "skipped_draws": skipped, "rows": rows}
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w") as fh:
         json.dump(res, fh, indent=1, sort_keys=True)
