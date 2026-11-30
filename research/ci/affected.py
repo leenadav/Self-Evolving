@@ -9,6 +9,8 @@ insert, a path string): an over-approximation, so a dependency is never missed b
 package named like a standard-library module (research/theory/math) counts only where its path (theory/math)
 appears, since `import math` names the standard library.
 
+Any file under research/ci/, research/contracts/ or .github/ runs every suite, a document too (only a PREREG
+.md or .sha256 there is treated as a document). Sources and configs (.py, .json, .toml) are scanned for names.
 A change of only documents (every changed file is *.md or *.sha256, PREREG files included) runs just the suites
 whose Python sources name a changed file (its basename, or the name without the suffix); the static job still
 checks the pins and sidecars. Otherwise a change runs every suite (full) when any changed file:
@@ -39,6 +41,17 @@ SHARED = 2
 # A package named like a standard-library module is a dependency only where its path (area/name) appears.
 STDLIB = set(getattr(sys, "stdlib_module_names", ())) | {"math", "random", "json", "re", "os", "io", "string", "types",
                                                          "test", "tests", "statistics", "array", "queue"}
+
+
+SCAN_SUFFIXES = (".py", ".json", ".toml")
+FULL_ANY = ("research/ci/", "research/contracts/", ".github/")
+
+
+def scan_files(root):
+    """Tracked .py, .json and .toml files under research/: the sources and configs a dependency is read from."""
+    out = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--", "research"], check=True,
+                         stdout=subprocess.PIPE).stdout.decode()
+    return sorted(f for f in out.split("\0") if f.endswith(SCAN_SUFFIXES) and "/__pycache__/" not in f)
 
 
 def suite_dir(s):
@@ -121,6 +134,9 @@ def select(suites, changed, deps, srcs=None):
     """(full, reason, ids): full is True when every suite must run; ids are the selected suite ids otherwise.
     A change of only documents (*.md, *.sha256, PREREG files included) runs just the suites whose sources name a
     changed file (its basename, or its name without the suffix); the static job checks pins and sidecars."""
+    for f in changed:   # CI, contracts and workflows: every file runs everything, documents too (CF, 30 Nov)
+        if f.startswith(FULL_ANY) and not ("PREREG" in posixpath.basename(f).upper() and f.endswith(DOC_SUFFIXES)):
+            return True, "CI, contract or workflow file %s" % f, [s["id"] for s in suites]
     if changed and all(f.endswith(DOC_SUFFIXES) for f in changed):
         names = set()
         for f in changed:
@@ -170,6 +186,8 @@ def self_test():
             "research/theory/user/u.py": "import math\nsys.path.insert(0, '../../theory/math')\nif '--self-test': pass\n",
             "research/theory/plain/p.py": "import math\nif '--self-test' in sys.argv: pass\n",
             "research/experiments/e/check.py": "SPEC = 'PREREG_E.md'\nif '--self-test' in sys.argv: pass\n",
+            "research/theory/cfg/run.py": "if '--self-test' in sys.argv: pass\n",
+            "research/theory/cfg/run.json": "{\"program_dir\": \"research/theory/alone\"}\n",
         }
         for f, t in files.items():
             (root / f).parent.mkdir(parents=True, exist_ok=True)
@@ -184,6 +202,7 @@ def self_test():
             {"id": "user", "kind": "selftest", "path": "research/theory/user/u.py"},
             {"id": "plain", "kind": "selftest", "path": "research/theory/plain/p.py"},
             {"id": "e", "kind": "selftest", "path": "research/experiments/e/check.py"},
+            {"id": "cfg", "kind": "selftest", "path": "research/theory/cfg/run.py"},
         ]
         py = sorted(files)
 
@@ -195,13 +214,19 @@ def self_test():
         assert deps["alone"] == {"research/theory/alone"}
         assert deps["libby"] == {"research/theory/libby"}, deps["libby"]
         assert "research/theory/math" in deps["user"] and "research/theory/math" not in deps["plain"]
+        assert "research/theory/alone" in deps["cfg"], deps["cfg"]   # named only in a .json config
+        assert select(suites, ["research/theory/alone/alone.py"], deps)[2] == ["alone", "cfg"]
         assert shared_libraries(suites, deps) == {"research/engineering/lib"}
         # each suite is selected by its own paths, and only by them (when the package is not shared)
         for s, f in (("app", "research/engineering/app/app.py"), ("tool", "research/engineering/tool/tool.py"),
                      ("alone", "research/theory/alone/alone.py"), ("libby", "research/theory/libby/data.json"),
                      ("plain", "research/theory/plain/p.py")):
             full, _, ids = select(suites, [f], deps)
-            assert not full and ids == [s], (s, ids)
+            assert not full and ids == ([s, "cfg"] if s == "alone" else [s]), (s, ids)
+        # CI, contracts and workflows: documents there run everything too, except a PREREG document
+        for f in ("research/ci/README.md", "research/contracts/x/LOCK.sha256", ".github/notes.md"):
+            assert select(suites, [f], deps, {})[0], f
+        assert not select(suites, ["research/contracts/x/PREREG_C.md"], deps, {})[0]
         assert select(suites, ["research/theory/math/m.py"], deps)[2] == ["math", "user"]
         srcs = sources(suites, py, read)
         # documents only: just the suites that name a changed file, even under a protected path
@@ -226,7 +251,7 @@ def self_test():
     # every suite of the real registry is selected by a file in its own home
     reg = R.load(R.REGISTRY)
     all_suites = reg["suites"] + R.auto_suites(reg, ROOT)
-    py = R.tracked_py(ROOT)
+    py = scan_files(ROOT)
     deps = dependencies(all_suites, py, lambda f: (ROOT / f).read_text("utf-8", "replace"))
     shared = shared_libraries(all_suites, deps)
     for s in all_suites:
@@ -235,7 +260,8 @@ def self_test():
         assert own is not None, s["id"]
         full, why, ids = select(all_suites, [own], deps)
         assert full or s["id"] in ids, (s["id"], own, why)
-        assert full == (h in shared or is_protected(own)), (s["id"], why)
+        assert full == (h in shared or is_protected(own) or own.startswith(FULL_ANY) or package_of(own) is None), \
+            (s["id"], why)
     print("affected self-test: ok (%d suites, %d shared libraries)" % (len(all_suites), len(shared)))
     return 0
 
@@ -254,8 +280,8 @@ def main(argv=None):
     import run_suites as R
     reg = R.load(R.REGISTRY)
     suites = reg["suites"] + R.auto_suites(reg, ROOT)
-    deps = dependencies(suites, R.tracked_py(ROOT), lambda f: (ROOT / f).read_text("utf-8", "replace"))
-    srcs = sources(suites, R.tracked_py(ROOT), lambda f: (ROOT / f).read_text("utf-8", "replace"))
+    deps = dependencies(suites, scan_files(ROOT), lambda f: (ROOT / f).read_text("utf-8", "replace"))
+    srcs = sources(suites, scan_files(ROOT), lambda f: (ROOT / f).read_text("utf-8", "replace"))
     full, why, ids = select(suites, changed_files(ROOT, a.base, a.head), deps, srcs)
     print("full (%s)" % why if full else "\n".join(ids) or "(no suite)")
     return 0
