@@ -21,7 +21,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from core import checker as C, loop as L, observe as O, store as S   # noqa: E402
-from run import contract as K, operators as OP   # noqa: E402
+from run import contract as K, localize as LZ, operators as OP   # noqa: E402
 
 DECIDE = False          # the economics gate never decides in v0 (brief section 3; Lee 18:37Z point 4)
 CAND_CAP = 40           # per-gap budget in built candidates; a budget, not an eliminator (the order is kept whole in the log)
@@ -113,6 +113,7 @@ class Run(object):
                            make_artifact=self.make_artifact)
         self.store.append("verification", "supplied", {"stage": "run_start", "gate": gate.kind, "adapter": type(adapter).__name__,
                                                        "tree": adapter.tree_id(), "cand_cap": cand_cap, "labels": labels, "economics_decides": DECIDE,
+                                                       "m1_vocabulary": getattr(adapter, "m1_vocab", None),
                                                        "boundary_share": O.BOUNDARY_SHARE})
 
     # ---- core stages -------------------------------------------------------------------------------------------
@@ -164,6 +165,27 @@ class Run(object):
                             "meta": dict({k: e[k] for k in ("value", "value_source", "line", "lib_freq")}, inputs={"value": vin})})
         return out, lib
 
+    def localize(self, m1, gid):
+        """Family-aware site order (run/localize.py): the disagreeing family's registration/validator functions first, then
+        every M1 site. Orders only. Logged with the family's provenance (supplied label, or acquired from the detector's own
+        answers when labels are withheld)."""
+        obs = self.ad.observations(m1) if hasattr(self.ad, "observations") else []
+        cat = ()
+        if self.labels == "withheld" and hasattr(self.ad, "introspect"):
+            cat = self.ad.introspect().get("families") or ()
+        fam, prov, basis = LZ.gap_family(obs, self.labels, cat)
+        fs = LZ.family_sites(library_files(self.ad), fam) if fam else []
+        for st in fs:
+            st.setdefault("file", st["path"][len("go/internal/"):] if st["path"].startswith("go/internal/") else st["path"])
+        sites = LZ.order_sites(m1.get("sites") or [], fs)
+        self.cur["family_sites"] = fs
+        self.store.append("verification", prov, {"stage": "localize", "gap": gid, "family": fam, "basis": basis, "n_family_sites": len(fs),
+                                                 "sites": ["%s:%s-%s %s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"),
+                                                                            st.get("origin", "m1")) for st in sites[:10]],
+                                                 "m1_sites": ["%s:%s-%s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"))
+                                                              for st in (m1.get("sites") or [])[:10]]})
+        return dict(m1, sites=sites) if fs else m1
+
     def edit(self, path, old, new):
         try:
             return self.ad.apply_text_edit(path, old, new)
@@ -207,7 +229,12 @@ class Run(object):
                 v = c["meta"].get("value")
                 c["meta"]["lib_freq"] = lib.get(str(v), 0) if v is not None else 0
         score = OP.order_score(self.history, ev_kind(m1))
-        ordered = O.order_candidates(cands, lambda c: score({"template": c["template"], "lib_freq": c["meta"]["lib_freq"]}))
+        fsites = cur.get("family_sites") or []
+        for c in cands:
+            c["meta"]["family_site_rank"] = LZ.site_rank(c["diff"], fsites) if fsites else None
+        nfs = len(fsites) + 1
+        ordered = O.order_candidates(cands, lambda c: (0 if c["meta"]["family_site_rank"] is None else (nfs - c["meta"]["family_site_rank"]) * 1e12)
+                                     + score({"template": c["template"], "lib_freq": c["meta"]["lib_freq"]}))
         self.store.append("verification", "acquired", {"stage": "order", "gap": gap["id"], "n_candidates": len(ordered),
                                                        "labels": self.labels,
                                                        "order": [[c["candidate_id"], c["template"], c["meta"]["inputs"]] for c in ordered]})
@@ -317,6 +344,7 @@ class Run(object):
         tried.add(gid)
         self.cur = {"gap": gid, "m1_gap_id": m1.get("gap_id"), "stage": None, "contract": contract}
         t0 = cpu_s()
+        m1 = self.localize(m1, gid)
         probe = needs_probe(m1.get("sites") or [])
         if probe and hasattr(self.ad, "probe"):
             p0 = cpu_s()
