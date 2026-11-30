@@ -58,9 +58,8 @@ BETA = 1.0
 TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|==|<=|>=|!=|>>|<<|[&+<>]| in ")
 PLACEHOLDERS = ("C", "T")
 FACTORS = ("kind", "vrule", "off")
-CLAIMS = {"preserved_marginals": ["form", "prim", "kind", "vrule", "off"],
-          "permuted_joints": ["form <-> (kind, vrule, off)"],
-          "note": "SHUFFLED permutes the form across entries; each listed marginal is a multiset over entries"}
+CLAIMS = {"preserved": ["form", "prim", "kind", "vrule", "off"],
+          "permuted": ["form <-> (kind, vrule, off)"]}
 SCHEMA = {"schema": "ecum-kstore/2", "representation": NAME, "beta": BETA, "s_max_bytes": S_MAX,
           "eviction": "drop the lowest seq first until the canonical bytes fit", "input": "one arm's log prefix",
           "entry_fields": ["seq", "cycle", "form", "kind", "vrule", "off"],
@@ -235,6 +234,12 @@ def moved_fraction(store, shuffled):
     """The fraction of entries whose form the shuffle changed (CF condition 5)."""
     a, b = _load(store)["entries"], _load(shuffled)["entries"]
     return (sum(x["form"] != y["form"] for x, y in zip(a, b)) / len(a)) if a else 0.0
+
+
+def joints(store):
+    """What SHUFFLED breaks: the multiset of (form, kind, vrule, off) over entries."""
+    s = _load(store) or {"entries": []}
+    return sorted([e["form"], e["kind"], e["vrule"], str(e["off"])] for e in s["entries"])
 
 
 def marginals(store):
@@ -430,6 +435,7 @@ def self_test(pool=None):
         sh = shuffle(mb, 20261130)
         assert marginals(sh) == marginals(mb)
         assert json.loads(sh)["entries"] != json.loads(mb)["entries"] and moved_fraction(mb, sh) > 0
+        assert joints(sh) != joints(mb)
         assert shuffle(mb, 20261130) == sh and shuffle(mb, 1) != shuffle(mb, 2)
         # S_MAX eviction: oldest first, deterministic
         big = [{"seq": i, "cycle": 1, "form": "u8@C==C", "kind": "set-const", "vrule": "v-symptom", "off": str(i % 7)}
