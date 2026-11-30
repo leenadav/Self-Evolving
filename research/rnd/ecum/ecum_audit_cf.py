@@ -103,11 +103,11 @@ def marginal_check(kb, log, seed):
         shutil.rmtree(d, ignore_errors=True)
 
 def write_probe(path, uid):
-    """True if a write was REFUSED (the desired outcome)."""
+    """'refused' if the write was refused (desired), 'writable' if it succeeded, 'error' if the probe itself could not run (for example setpriv without root)."""
     code = "import sys\ntry:\n open(sys.argv[1],'ab').close()\nexcept OSError:\n sys.exit(0)\nsys.exit(7)\n"
     r = subprocess.run(["setpriv", "--reuid=%d" % uid, "--regid=%d" % uid, "--clear-groups", "--no-new-privs",
                         "python3", "-I", "-c", code, path], capture_output=True)
-    return r.returncode == 0
+    return {0: "refused", 7: "writable"}.get(r.returncode, "error")
 
 def audit(inp):
     rep = {"schema": "ecum-audit-report/1", "points": {}}
@@ -188,12 +188,15 @@ def audit(inp):
                 and p8["stopped_overlap_stores"] == 0 and p8["stopped_gaps"] == 0)
     rep["points"]["3"] = p3; rep["points"]["8"] = p8
     # point 5
-    p5 = {"checked": 0, "writable": 0}
+    p5 = {"checked": 0, "writable": 0, "probe_errors": 0}
     for s in inp["stores"]:
         p5["checked"] += 1
-        if not write_probe(s["store"], inp["arms"][s["arm"]]["uid"]):
+        res = write_probe(s["store"], inp["arms"][s["arm"]]["uid"])
+        if res == "writable":
             p5["writable"] += 1
-    p5["ok"] = p5["writable"] == 0
+        elif res != "refused":
+            p5["probe_errors"] += 1  # fails closed: a probe that cannot run is never a pass
+    p5["ok"] = p5["writable"] == 0 and p5["probe_errors"] == 0
     rep["points"]["5"] = p5
     # point 9
     cs = sorted(inp["canary"], key=lambda c: c["order"]); leaks = 0
@@ -239,7 +242,12 @@ def self_test():
                            "received_store_sha256": hashlib.sha256(built).hexdigest()}],
                "canary": [{"arm": "SELF", "chain": "c1", "cycle": 1, "task": 1, "order": 1, "marker_name": "m1", "marker_sha256": "aa", "start_listing": {}, "later_stage_files": {"x/a": "cc"}},
                           {"arm": "SELF", "chain": "c1", "cycle": 1, "task": 2, "order": 2, "marker_name": "m2", "marker_sha256": "bb", "start_listing": {}, "later_stage_files": {}}]}
-        r = audit(inp); assert r["all_ok"], r
+        r = audit(inp)
+        if os.geteuid() == 0:
+            assert r["all_ok"], r
+        else:  # setpriv needs root: the write probe cannot run, and the audit must then fail closed on point 5 alone
+            assert not r["all_ok"] and r["points"]["5"]["probe_errors"] == 1 and r["points"]["5"]["writable"] == 0, r
+            assert all(v["ok"] for k, v in r["points"].items() if k != "5"), r
         # negative cases
         import copy
         t = copy.deepcopy(inp); t["frozen"]["arm_tree_sha256"]["SELF"] = "0" * 64
