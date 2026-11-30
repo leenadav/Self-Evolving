@@ -378,7 +378,7 @@ def main(argv=None):
         return 2
     if a.changed_from:
         import affected
-        py, rd = tracked_py(ROOT), (lambda f: (ROOT / f).read_text("utf-8", "replace"))
+        py, rd = affected.scan_files(ROOT), (lambda f: (ROOT / f).read_text("utf-8", "replace"))
         deps, srcs = affected.dependencies(reg["suites"], py, rd), affected.sources(reg["suites"], py, rd)
         full, why, ids = affected.select(reg["suites"], affected.changed_files(ROOT, a.changed_from), deps, srcs)
         if not full:
