@@ -157,3 +157,49 @@ The §4c bound concerns building a rule from probes. The 8 "whole-rule" tasks tu
 its offsets from the host's own atom covers 7 of the remaining 25, with holdout 7/8. All 7 use one form, a nibble
 relation between two header fields. Demo coverage is now **142 of 160**. The unit of transfer is the atom's type
 (form with free offsets), and the host chooses the constants. That is the constructive side of the §4c bound.
+
+## 4e. Census of the demo gaps and an operator schedule (30 Nov, descriptive) [N + known T]
+
+**Census of the 160 demo tasks**, by the first operator that covers each task, in the order the ladder ran:
+
+| Operator | Tasks | By stage 1/2/3/4 |
+|---|---|---|
+| single rev-1 edit | 61 | 14/16/15/16 |
+| greedy two rev-1 edits | 31 | 7/5/9/10 |
+| library append | 13 | 3/5/3/2 |
+| library then rev-1 | 4 | 1/2/0/1 |
+| two library appends | 18 | 5/3/6/4 |
+| library replace | 8 | 1/2/3/2 |
+| templated replace | 7 | 2/1/2/2 |
+| still open | 18 | **7**/6/2/3 |
+
+**Cost and yield per operator** (each on the tasks still open when it ran; cost = mean checks per task, success or
+not):
+
+| Operator | Input | p (covered / input) | Mean cost | p / cost (×10⁴) |
+|---|---|---|---|---|
+| greedy two | 99 | 0.31 | 180 | 17.4 |
+| single | 160 | 0.38 | 316 | 12.1 |
+| two library appends | 51 | 0.35 | 551 | 6.4 |
+| library then rev-1 | 55 | 0.07 | 306 | 2.4 |
+| templated replace (relational forms) | 25 | 0.28 | 1,718 | 1.6 |
+| library append (both orders) | 68 | 0.19 | 4,567 | 0.42 |
+| library replace (all atoms, verbatim) | 33 | 0.24 | 28,052 | 0.09 |
+
+**Schedule.** For independent alternatives with success probability p_i and cost c_i, the expected cost to the
+first success is minimised by trying them in decreasing p_i / c_i. This is the classical sequential-search ordering
+result of Simon and Kadane (1975). It was checked against free summaries:
+[Geiger and Dechter](https://dang.cs.technion.ac.il/conf_papers/GeigerB91.pdf) and
+[IJCAI 1983](https://ijcai.org/proceedings/1983/191). Mitten (1960) is listed as earlier work and was not checked.
+Geiger and Dechter also show that when one attempt changes the others, a static order is no longer optimal and
+dynamic strategies are needed. The
+alternatives here are not independent, and each p is conditional on the earlier steps. The table is therefore a
+heuristic for M2's operator scheduler, not a theorem about it.
+
+Two readings:
+1. **Restricting to relational forms makes replacement about 16 times cheaper at the same yield.** Templated replace
+   uses only relational forms; verbatim replace uses every atom. An M2 replace operator should draw from the
+   relational part of the library first.
+2. **The open tasks concentrate in stage 1** (7 of 18). A stage-1 task has no earlier stage of its own chain, but
+   neither does any operator here use one. The likelier reason is the stage-1 generator's vocabulary. This is
+   post hoc, and n = 18.
