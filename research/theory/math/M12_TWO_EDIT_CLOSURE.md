@@ -203,3 +203,9 @@ Two readings:
 2. **The open tasks concentrate in stage 1** (7 of 18). A stage-1 task has no earlier stage of its own chain, but
    neither does any operator here use one. The likelier reason is the stage-1 generator's vocabulary. This is
    post hoc, and n = 18.
+
+**Similarity order (RESULTS_LIB_REPLACE_SIM.md, exploratory).** For replacement, ranking (site, borrowed atom) pairs by
+the borrowed atom's likeness to the host atom it replaces saves a median 4.0 bits over the frequency order. It also
+covers one more task (9 of 33, holdout 0.90). The site order alone saves nothing (RESULTS_LIB_REPLACE_S.md). The prior
+that pays is host knowledge applied to the library dimension: **the atom that went wrong tells you which borrowed atom
+should replace it.**
