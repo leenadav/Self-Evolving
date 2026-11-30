@@ -265,7 +265,10 @@ class Run(object):
     def acquire(self, gap):
         m1, cur = gap["m1"], self.cur
         t0 = cpu_s()
-        knowledge = self.ad.acquire(m1)
+        knowledge = list(self.ad.acquire(m1))
+        lk = self.length_knowledge(m1)
+        if lk:
+            knowledge.append(lk)
         for k in knowledge:
             prov = k.get("provenance") if k.get("provenance") in S.PROVENANCE else "acquired"
             self.store.append("verification", prov, {"stage": "knowledge_in", "gap": gap["id"], "record": k})
@@ -370,6 +373,36 @@ class Run(object):
         n = int(round(len(uncertain) / (1.0 - O.BOUNDARY_SHARE))) if uncertain else len(pool)
         n = min(n, len(uncertain) + len(pool))
         return O.plan_observations(n, uncertain, pool, seed="%s:%s" % (self.seed, gap_key(m1)))
+
+    def length_knowledge(self, m1):
+        """Acquired traffic knowledge: the first-payload lengths of the gap's own inputs (all distinct ones when there are at
+        most 4, else min and max). A bound that rejects exactly these inputs needs one of them (ko-lifx: 36). None when the
+        adapter cannot give the payloads."""
+        get = getattr(self.ad, "gap_payloads", None)
+        if get is None and hasattr(self.ad, "_input_bytes"):
+            try:
+                from adapter.protocol import frames as FR
+            except ImportError:
+                FR = None
+
+            def get(g):
+                out = []
+                for i in (g.get("input_cluster") or {}).get("input_ids") or []:
+                    dec = FR.decode(self.ad._input_bytes(i)) if FR else None
+                    first = next((p for d, p in dec[2] if p), b"") if dec else b""
+                    out.append(first)
+                return out
+        if get is None:
+            return None
+        try:
+            ls = sorted({len(p) for p in get(m1) if p})
+        except (OSError, KeyError, ValueError):
+            return None
+        if not ls:
+            return None
+        vals = ls if len(ls) <= 4 else [ls[0], ls[-1]]
+        return {"kind": "traffic_field", "provenance": "acquired", "payload": {"field": "first_payload_length", "values": vals,
+                                                                                "source": "the gap's own inputs"}}
 
     def gap_inputs(self, m1):
         """The gap's own input ids and, when the adapter can give them, their bytes (hex): witnesses on these are not

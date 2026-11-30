@@ -398,3 +398,16 @@ class GateClientTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LengthKnowledge(unittest.TestCase):
+    def test_gap_payload_lengths_become_acquired_values(self):
+        class Ad(object):
+            def gap_payloads(self, g):
+                return [b"x" * 36] * 5
+        r = E.Run.__new__(E.Run)
+        r.ad = Ad()
+        k = r.length_knowledge({"input_cluster": {"input_ids": ["a"]}})
+        self.assertEqual((k["kind"], k["provenance"], k["payload"]["values"]), ("traffic_field", "acquired", [36]))
+        e = OP.one_atom_replace("f.go", ["\tif len(data) < 37 {"], [1], OP.knowledge_values([k]))
+        self.assertEqual(e[0]["new"], "\tif len(data) < 36 {")
