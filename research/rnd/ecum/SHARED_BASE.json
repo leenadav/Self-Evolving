@@ -1,0 +1,5 @@
+{
+ "_doc": "E-CUM shared-base allow-list (PREREG_E_CUM audit point 9b). A file whose sha256 is listed here is left out of every task's later_stage_files by the chain assembly, so a base file that every stage of a T chain carries unchanged (an empty __init__.py, a common interface file) is not read as a later-stage leak. harness.check_spec enforces that a listed file is present in the public files of the stage-1 task of every T chain that holds it, so it cannot carry later-stage content. Frozen by hash with E-CUM; empty for the public demo pool, which shares no file across tasks (0 duplicate hashes over its 320 public files).",
+ "schema": "ecum-shared-base/1",
+ "sha256": []
+}
