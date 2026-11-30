@@ -155,12 +155,18 @@ def runner_assertions(src):
                 d["hostname"] = kw["hostname"]
             return d
         raise ContractError("unsupported expression in SCENARIOS")
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "SCENARIOS":
+    for node in tree.body:   # anchored on the exact name: POLICY_SCENARIOS or any other table never matches
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and getattr(node.targets[0], "id", "") == "SCENARIOS":
             out = {}
-            for el in node.value.elts:
+            for el in getattr(node.value, "elts", []):
+                if not isinstance(el, ast.Tuple) or len(el.elts) != 4:
+                    raise ContractError("SCENARIOS entry is not a 4-tuple (mis-anchored table?)")
                 name, _, _, exp = el.elts
                 out[ev(name)] = ev(exp)
+            if not out:      # fail closed: an empty table must stop the run, never read as "0 gaps"
+                raise ContractError("empty SCENARIOS table")
+            if not any(isinstance(v, tuple) for v in out.values()):
+                raise ContractError("SCENARIOS has no directional assertion (mis-anchored table?)")
             return out
     raise ContractError("no SCENARIOS in runner")
 
@@ -224,3 +230,39 @@ def dev_observations(rows, replay, run_id, detector_version, contract_version):
             o["stage_failure"] = "detector replay missing (crash, timeout or dropped input)"
         obs.append(o)
     return obs
+
+
+# ---- retained contracts (store artifact kind "contract", Phase IV decision §2.2) -----------------------------------
+
+CONTRACT_IDENTITY = ("content_sha256", "scenario_id", "direction", "engine_config", "profile_version")
+
+
+def contract_artifact(content, scenario_id, direction, assertion, engine_config, profile_version, acquisition_cost,
+                      invalidation=("content_sha256 changes", "engine_config changes", "profile_version changes"),
+                      observed_benefit=None, negative_findings=(), origin="supplied", provenance="runner SCENARIOS"):
+    """A content-addressed, immutable contract for the store. It is reusable only under the exact identity, and it is
+    never an admission certificate."""
+    if not (scenario_id and direction and engine_config and profile_version):
+        raise ContractError("a retained contract needs scenario id, direction, engine config and profile version")
+    ident = {"content_sha256": sha(content), "scenario_id": scenario_id, "direction": direction, "engine_config": engine_config,
+             "profile_version": profile_version}
+    return {"id": "k" + sha(json.dumps(ident, sort_keys=True))[:16], "kind": "contract", "origin": origin, "provenance": provenance,
+            "payload": dict(ident, assertion=assertion, invalidation=list(invalidation), negative_findings=list(negative_findings),
+                            admission_certificate=False),
+            "applicability": {"predicate": "exact identity %s; rechecked before every reuse" % ",".join(CONTRACT_IDENTITY), "checker_id": "contract.reusable"},
+            "evidence": {"dev": [ident["content_sha256"]], "counterexamples": list(negative_findings)},
+            "interface_version": {"detector_commit": engine_config, "ruleset_hash": ident["content_sha256"]},
+            "acquisition_cost": acquisition_cost, "application_cost": 0,
+            "benefit": {"baseline": "re-read the source", "value": observed_benefit}, "fallback": "re-read the source"}
+
+
+def reusable(artifact, current):
+    """(ok, reason): a stored contract applies only when every identity field equals the current one. A reuse still
+    compares every observation; it never authorizes an admission."""
+    p = artifact.get("payload") or {}
+    if artifact.get("kind") != "contract":
+        return False, "not a contract"
+    for k in CONTRACT_IDENTITY:
+        if p.get(k) != current.get(k):
+            return False, "%s changed (%r -> %r)" % (k, p.get(k), current.get(k))
+    return True, "identity matches"

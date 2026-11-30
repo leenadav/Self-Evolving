@@ -19,7 +19,7 @@ class StoreError(Exception):
 
 
 # The minimum KnowledgeArtifact: exactly these fields and no more.
-ARTIFACT_KINDS = ("rule", "validator", "length_relation", "echo_relation", "constant", "failure_witness")
+ARTIFACT_KINDS = ("rule", "validator", "length_relation", "echo_relation", "constant", "failure_witness", "contract")
 ARTIFACT_FIELDS = ("id", "kind", "payload", "origin", "provenance", "applicability", "evidence", "interface_version",
                    "acquisition_cost", "application_cost", "benefit", "fallback")
 _SUB = {"applicability": ("predicate", "checker_id"), "evidence": ("dev", "counterexamples"),
@@ -27,7 +27,7 @@ _SUB = {"applicability": ("predicate", "checker_id"), "evidence": ("dev", "count
 
 
 def validate_artifact(a):
-    """id; kind (rule|validator|length_relation|echo_relation|constant|failure_witness); payload; origin (supplied|acquired); provenance (where it came from);
+    """id; kind (rule|validator|length_relation|echo_relation|constant|failure_witness|contract); payload; origin (supplied|acquired); provenance (where it came from);
     applicability {predicate, checker_id}; evidence {dev, counterexamples} (dev-only lists); interface_version {detector_commit, ruleset_hash};
     acquisition_cost; application_cost; benefit {baseline (a NAMED baseline), value}; fallback. Extra or missing fields are refused."""
     if set(a) != set(ARTIFACT_FIELDS):
