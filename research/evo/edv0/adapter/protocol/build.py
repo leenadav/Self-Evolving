@@ -119,6 +119,16 @@ def _jail(argv):
     return argv
 
 
+def content_source(tree):
+    """The content pack the binary embeds (go/internal/content/pack.json, inside go/); migration/fixtures/content.json is the same file
+    at the pinned bases and is only a fallback for trees without it."""
+    for rel in (("go", "internal", "content", "pack.json"), ("migration", "fixtures", "content.json")):
+        p = os.path.join(tree, *rel)
+        if os.path.isfile(p):
+            return p
+    raise FileNotFoundError("no content pack in %s" % tree)
+
+
 def compile_tree(tree, out, cache, timeout=900):
     """Build tree (already patched) into out/artifact + out/content.json. Returns the result dict."""
     p = CL.pins()
@@ -134,7 +144,7 @@ def compile_tree(tree, out, cache, timeout=900):
         return {"ok": False, "error": "build timeout after %ds" % timeout, "seconds": round(time.time() - t0, 2)}
     if r.returncode != 0 or not os.path.isfile(art):
         return {"ok": False, "error": "build failed: " + (r.stderr or r.stdout)[-2000:], "seconds": round(time.time() - t0, 2)}
-    shutil.copyfile(os.path.join(tree, "migration", "fixtures", "content.json"), os.path.join(out, "content.json"))
+    shutil.copyfile(content_source(tree), os.path.join(out, "content.json"))
     return {"ok": True, "artifact": art, "artifact_sha256": sha_file(art), "seconds": round(time.time() - t0, 2),
             "build": {"go": p["go_version"], "flags": "-trimpath -buildvcs=false -mod=vendor CGO_ENABLED=0 GOPROXY=off GOTOOLCHAIN=local unshare -rn"}}
 
@@ -163,8 +173,36 @@ def build(tree, diff, out, cache, timeout=900):
         shutil.rmtree(scratch, ignore_errors=True)
 
 
-def go_test(tree, diff, cache, packages=("./internal/...",), timeout=1800):
-    """`go test -short` of the clone's packages with the diff applied (same hermetic environment). {"result": "pass"|"fail"|"error", ...}."""
+def test_events(stdout):
+    """`go test -json` output -> {"<package> <TopLevelTest>": "pass"|"fail"|"skip"} (subtests are folded into their parent)."""
+    out = {}
+    for line in stdout.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        t, act = ev.get("Test"), ev.get("Action")
+        if t and "/" not in t and act in ("pass", "fail", "skip"):
+            out["%s %s" % (ev.get("Package"), t)] = act
+    return out
+
+
+def load_subset(path):
+    """A go/-closed test subset file: {"tests": [...], "sha256": sha256 of the sorted, newline-joined test list, ...}; checked."""
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    tests = sorted(doc["tests"])
+    if hashlib.sha256("\n".join(tests).encode()).hexdigest() != doc["sha256"]:
+        raise ValueError("go test subset %s: hash does not match its list" % path)
+    return doc
+
+
+def go_test(tree, diff, cache, packages=("./internal/...",), timeout=1800, subset=None):
+    """`go test -short` of the clone's packages with the diff applied (same hermetic environment). {"result": "pass"|"fail"|"error", ...}.
+
+    subset (a load_subset document): the go/-closed mode. Only go/ is copied (the run cannot read migration/, RISKS.md or any other
+    file outside go/), the packages run with -json, and the result is "pass" only when every listed test is present and passes;
+    tests outside the list (those that need files outside go/) are not judged. A listed test that is skipped or missing fails."""
     p = CL.pins()
     t0 = time.time()
     try:
@@ -174,11 +212,30 @@ def go_test(tree, diff, cache, packages=("./internal/...",), timeout=1800):
     scratch = tempfile.mkdtemp(prefix="evo_test_")
     try:
         work = os.path.join(scratch, "tree")
-        shutil.copytree(tree, work, symlinks=True, ignore=shutil.ignore_patterns(".git", CL.ADMITTED))
+        if subset is not None:
+            os.makedirs(work)
+            shutil.copytree(os.path.join(tree, p["module_dir"]), os.path.join(work, p["module_dir"]), symlinks=True)
+            if diff.strip() and any(not f.startswith(p["module_dir"] + "/") for f in check_diff(diff)):
+                return {"result": "error", "error": "go/-closed test run: the diff touches files outside go/", "packages": list(packages)}
+        else:
+            shutil.copytree(tree, work, symlinks=True, ignore=shutil.ignore_patterns(".git", CL.ADMITTED))
         try:
             apply_diff(work, diff)
         except DiffRefused as e:
             return {"result": "error", "error": str(e), "packages": list(packages)}
+        if subset is not None:
+            cmd = _jail(["go", "test", "-json", "-short", "-count=1"] + list(packages))
+            try:
+                r = subprocess.run(cmd, cwd=os.path.join(work, p["module_dir"]), env=_env(goroot(), cache), capture_output=True, text=True,
+                                   timeout=timeout, stdin=subprocess.DEVNULL)
+            except subprocess.TimeoutExpired:
+                return {"result": "error", "error": "timeout", "packages": list(packages), "seconds": round(time.time() - t0, 2)}
+            ev = test_events(r.stdout)
+            bad = sorted(t for t in subset["tests"] if ev.get(t) != "pass")
+            return {"result": "fail" if bad else "pass", "packages": list(packages), "mode": "go/-closed subset",
+                    "subset_sha256": subset["sha256"], "subset_tests": len(subset["tests"]), "failed": bad[:50], "n_failed": len(bad),
+                    "outside_subset_failed": sum(1 for t, a in ev.items() if a == "fail" and t not in set(subset["tests"])),
+                    "tail": "" if not bad else (r.stderr or "")[-1500:], "seconds": round(time.time() - t0, 2)}
         cmd = _jail(["go", "test", "-short", "-count=1"] + list(packages))
         try:
             r = subprocess.run(cmd, cwd=os.path.join(work, p["module_dir"]), env=_env(goroot(), cache), capture_output=True, text=True,

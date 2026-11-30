@@ -26,7 +26,8 @@ KOS = {
                 "old": "\tif len(data) < 36 {\n\t\treturn nil, parsing.Malformed(\"LIFX LAN header requires 36 bytes\")",
                 "new": "\tif len(data) < 37 {\n\t\treturn nil, parsing.Malformed(\"LIFX LAN header requires 36 bytes\")"},
     "ko-tplink": {"family": "tplink-smarthome", "file": "go/internal/protocols/framed/kasa.go",
-                  "old": 'func init() { datagramValidators["tplink-smarthome"] = kasaDatagram }\n', "new": ""},
+                  "old": 'func init() { datagramValidators["tplink-smarthome"] = kasaDatagram }\n\nfunc kasaDatagram(',
+                  "new": "\nfunc kasaDatagram("},  # the same deletion, anchored so the inverse edit is unique
     "ko-tacacs": {"family": "tacacs-plus", "file": "go/internal/protocols/framed/sessions.go",
                   "old": "\t\t\tif h[0] != 0xc0 && h[0] != 0xc1 {\n", "new": "\t\t\tif h[0] != 0xc0 {\n"},
 }
@@ -37,6 +38,7 @@ def main():
     ap.add_argument("--work", required=True)
     ap.add_argument("--traffic", required=True)
     ap.add_argument("--repo")
+    ap.add_argument("--base", help="pinned base commit (pins.json bases); default pins.json base_commit or EVO_BASE_COMMIT")
     ap.add_argument("--max-builds", type=int, default=12)
     ap.add_argument("--ko", default="ko-lifx", choices=sorted(KOS))
     ap.add_argument("--arm", default="R-label", choices=["R-label", "R-none"])
@@ -48,14 +50,17 @@ def main():
     t0 = time.time()
     clone = os.path.join(a.work, "clone")
     log = {"knockout": a.ko, "arm": a.arm}
+    if a.base:
+        log["base_requested"] = a.base
     if not os.path.exists(clone):
-        CL.materialize(clone, a.repo)
+        CL.materialize(clone, a.repo, a.base)
         p = os.path.join(clone, KO["file"])
         s = open(p).read()
         assert s.count(KO["old"]) == 1
         open(p, "w").write(s.replace(KO["old"], KO["new"]))
     ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=a.arm, m2_max_candidates=a.m2_max)
     log["tree_d0"] = ad.tree_id()
+    log["base_commit"] = CL.base_of(clone)
     log["inputs"] = len(ad.meta)
     art0 = ad.current_build()
     log["per_family_d0"] = {k: {c: n for c, n in v.items() if n} for k, v in ad.per_family(art0).items() if FAMILY in k}

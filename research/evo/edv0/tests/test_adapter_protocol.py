@@ -1,6 +1,7 @@
 """Unit tests of the protocol adapter's pure parts (no Go, no detector checkout): the input format, frame synthesis and checksums,
 pcap reading, the diff guard, family normalisation, projection and classification, path refusal, text edits and tree ids.
 The end-to-end check on a real build is adapter/protocol/e2e_dev_knockout.py (run by hand; it needs the pinned Go)."""
+import hashlib
 import json
 import os
 import struct
@@ -192,6 +193,45 @@ class TreeAndEdits(unittest.TestCase):
         self.assertIn("crashed", A._stage_failure("x", {"x": "!error"}))
         self.assertIsNone(A._stage_failure("x", {"x": "!input"}))
         self.assertIsNone(A._stage_failure("x", {"x": "!unknown"}))
+
+    def test_base_pin_parameter(self):
+        self.assertEqual(CL.resolve_base("e5c0f90")[1], "f2530fb49bca7b55376ceb859fdd01ce7b96b599")
+        self.assertEqual(CL.resolve_base(None)[0], CL.pins()["base_commit"])
+        for bad in ("deadbeef", "e5c", ""):
+            with self.assertRaises(ValueError):
+                CL.resolve_base(bad or "x")
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(CL.base_of(d), CL.pins()["base_commit"])  # a clone from before the parameter
+            with open(os.path.join(d, CL.BASE_FILE), "w") as f:
+                json.dump({"base_commit": "e5c0f908c9e5d11252cc2683b68e2b2c4fe3031a"}, f)
+            tid = CL.tree_id(d)
+            self.assertEqual(CL.base_of(d)[:7], "e5c0f90")
+            os.remove(os.path.join(d, CL.BASE_FILE))
+            self.assertEqual(CL.tree_id(d), tid)  # the base record is not part of the tree id
+            with self.assertRaises(FileNotFoundError):
+                B.content_source(d)
+            os.makedirs(os.path.join(d, "go", "internal", "content"))
+            open(os.path.join(d, "go", "internal", "content", "pack.json"), "w").close()
+            self.assertTrue(B.content_source(d).endswith("pack.json"))
+
+    def test_go_subset_events_and_hash(self):
+        out = "\n".join(json.dumps(e) for e in [
+            {"Action": "run", "Package": "p", "Test": "TestA"}, {"Action": "pass", "Package": "p", "Test": "TestA/sub"},
+            {"Action": "pass", "Package": "p", "Test": "TestA"}, {"Action": "fail", "Package": "q", "Test": "TestB"},
+            {"Action": "skip", "Package": "q", "Test": "TestC"}, {"Action": "pass", "Package": "q"}]) + "\nnot json\n"
+        self.assertEqual(B.test_events(out), {"p TestA": "pass", "q TestB": "fail", "q TestC": "skip"})
+        tests = ["p TestA", "q TestD"]
+        doc = {"tests": tests, "sha256": hashlib.sha256("\n".join(tests).encode()).hexdigest()}
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "s.json")
+            with open(p, "w") as f:
+                json.dump(doc, f)
+            self.assertEqual(B.load_subset(p)["tests"], tests)
+            bad = dict(doc, tests=tests[1:])
+            with open(p, "w") as f:
+                json.dump(bad, f)
+            with self.assertRaises(ValueError):
+                B.load_subset(p)
 
     def test_reroot(self):
         d = "--- a/protocols/x.go\n+++ b/protocols/x.go\n@@ -1 +1 @@\n-a\n+b\n"

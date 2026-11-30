@@ -114,7 +114,21 @@ def _reroot(diff):
 
 class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
-                 m1_vocab="exact"):
+                 m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None):
+        # go_only: read nothing of the clone outside go/ (perf on dev-flow workloads only; PROTOCOLS.md only from protocols_md).
+        # protocols_md: the supplied PROTOCOLS.md (a path); default the clone's own copy, none under go_only.
+        # local_go_test: "full" (go test of the whole clone), "subset" (go_test_subset, a derive_go_subset.py file derived on the
+        # learner's own tree, run on go/ alone) or "off" (replay only: a replay pass is labelled "replay-pass, test pending", verdict
+        # UNKNOWN, never VALID; the go test runs at the gate). E2E-1 (PI and CF, 30 Nov): go_only=True, local_go_test="off".
+        if local_go_test not in ("full", "subset", "off"):
+            raise ValueError("local_go_test must be full, subset or off")
+        if (local_go_test == "subset") != bool(go_test_subset):
+            raise ValueError("local_go_test='subset' needs go_test_subset, and only then")
+        if go_only and local_go_test == "full":
+            raise ValueError("go_only with local_go_test='full' would read migration/ through the Go tests; use 'off' or 'subset'")
+        self.go_only, self.local_go_test = go_only, local_go_test
+        self.go_subset = B.load_subset(go_test_subset) if go_test_subset else None
+        self.protocols_md = os.path.abspath(protocols_md) if protocols_md else (None if go_only else os.path.join(os.path.abspath(clone_dir), "PROTOCOLS.md"))
         self.clone_dir, self.workdir = os.path.abspath(clone_dir), os.path.abspath(workdir)
         self.traffic = [os.path.abspath(t) for t in traffic]
         self.m1_vocab = m1_vocab  # "exact" (default, m1_exact.py) or "modal" (the frozen M1 as is)
@@ -209,7 +223,7 @@ class ProtocolAdapter(object):
             pack = f.read()
         release = (json.loads(pack.decode("utf-8")).get("release") or {})
         info = self.built.get(artifact) or {}
-        detector = {"base_commit": CL.pins()["base_commit"], "tree_id": info.get("tree_sha256") or self.tree_id(), "artifact_sha256": asha,
+        detector = {"base_commit": CL.base_of(self.clone_dir), "tree_id": info.get("tree_sha256") or self.tree_id(), "artifact_sha256": asha,
                     "candidate_of": info.get("parent_tree")}
         ruleset = {"content_version": release.get("version"), "content_digest": release.get("digest"), "content_sha256": _sha(pack)}
         profile = "replay of a synthesised IPv4 session through the full analyzer (protodetect replay, kind session); %s; no ports or timing" % CL.pins()["go_version"]
@@ -285,7 +299,17 @@ class ProtocolAdapter(object):
         return out
 
     def introspect(self):
-        return IN.introspect(self.clone_dir, self.current_build())
+        return IN.introspect(self.clone_dir, self.current_build(), self.protocols_md or "")
+
+    def run_meta(self):
+        """The settings every arm must share, for the run meta (the driver asserts them equal across arms)."""
+        return {"base_commit": CL.base_of(self.clone_dir), "go_version": CL.pins()["go_version"], "go_only": self.go_only,
+                "local_verify": {"full": "replay + full go test", "subset": "replay + go/-closed go test subset",
+                                 "off": "replay only (replay-pass, test pending; go test at the gate)"}[self.local_go_test],
+                "go_test_subset_sha256": (self.go_subset or {}).get("sha256"),
+                "protocols_md_sha256": B.sha_file(self.protocols_md) if self.protocols_md and os.path.isfile(self.protocols_md) else None,
+                "bench_workloads": "dev flows only" if self.go_only else "migration/benchmarks/workloads.json + dev flows",
+                "m1_arm": self.m1_arm, "m1_vocabulary": self.m1_vocab, "m2_max_candidates": self.m2_max_candidates, "source_root": SOURCE_ROOT}
 
     # ---- M1 / M2 wiring ----
     def interface(self, artifact):
@@ -353,7 +377,7 @@ class ProtocolAdapter(object):
                 fams[m["expected"]] = fams.get(m["expected"], 0) + 1
         hint = max(sorted(fams), key=lambda k: fams[k]) if fams else None
         conflicting = any(len(set(F.expected(f) for f in self.by_id[i]["families"])) > 1 for i in ids)
-        excl = IN.exclusions(self.clone_dir, [hint] if hint else [])
+        excl = IN.exclusions(self.clone_dir, [hint] if hint else [], self.protocols_md or "")
         documented = bool(hint) and any(hint in e["families"] for e in excl)
         return {"n_samples": len(ids), "has_structure": has_structure, "high_entropy_share": round(len(hi) / max(len(payloads), 1), 3),
                 "documented_exclusion": documented, "spec_supports": bool(hint) and fams[hint] * 2 > len(ids) and has_structure,
@@ -372,7 +396,7 @@ class ProtocolAdapter(object):
         if ev["family_hint"]:
             recs.append({"kind": "label", "payload": {"family": ev["family_hint"], "n": ev["n_samples"]}, "provenance": "supplied",
                          "source": "traffic labels (families.py)"})
-            for e in IN.exclusions(self.clone_dir, [ev["family_hint"]]):
+            for e in IN.exclusions(self.clone_dir, [ev["family_hint"]], self.protocols_md or ""):
                 if ev["family_hint"] in e["families"]:
                     recs.append({"kind": "documentation", "payload": e, "provenance": "supplied", "source": "PROTOCOLS.md"})
         rep = dict(self.m1_raw)
@@ -463,15 +487,18 @@ class ProtocolAdapter(object):
             return {"ok": True, "artifact": res["artifact"], "artifact_sha256": res["artifact_sha256"], "seconds": res["seconds"]}
         return {"ok": False, "error": res["error"]}
 
-    def _witness(self, iid, expected, observed, gap_id, cand_id):
+    def _witness(self, iid, expected, observed, gap_id, cand_id, in_gap=None):
         m = self.by_id[iid]
         return {"id": "w_" + _sha(("%s|%s|%s" % (iid, expected, observed)).encode())[:16], "kind": "failure_witness", "format": "evo-input/1",
                 "input_hex": self._input_bytes(iid).hex(), "transport": m.get("transport"), "expected": expected, "observed": observed,
-                "gap_id": gap_id, "candidate_id": cand_id}
+                "gap_id": gap_id, "candidate_id": cand_id, "input_id": iid, "in_gap": in_gap}
 
     def dev_verify(self, artifact, gap, run_go_test=True):
         """Development-traffic verdict for a candidate build against the current clone's build. VALID needs gain > 0, no harm, no new
-        collision, no regression and the Go tests passing; a test or replay that cannot run gives UNKNOWN, never VALID."""
+        collision, no regression and the Go tests passing; a test or replay that cannot run gives UNKNOWN, never VALID. Without a
+        local go test (local_go_test="off" or run_go_test=False) a replay pass is UNKNOWN with label "replay-pass, test pending": it
+        never authorizes anything; the go test runs at the gate."""
+        run_go_test = run_go_test and self.local_go_test != "off"
         info = self.built.get(artifact)
         anchor = self.current_build()
         before, after = self.projections(anchor), self.projections(artifact)
@@ -500,25 +527,36 @@ class ProtocolAdapter(object):
             if i not in gap_ids:
                 harm.append(i)
             if len(witnesses) < MAX_WITNESSES:
-                witnesses.append(self._witness(i, lab if lab is not None else b, a, gap.get("gap_id"), (info or {}).get("artifact_sha256")))
+                witnesses.append(self._witness(i, lab if lab is not None else b, a, gap.get("gap_id"), (info or {}).get("artifact_sha256"),
+                                              i in gap_ids))
         go = {"result": "skipped"}
         if run_go_test:
             if info is None:
                 go = {"result": "error", "error": "artifact not built by this adapter (no diff on record)"}
             else:
-                go = self._timed("go_test", B.go_test, self.clone_dir, info["diff"], os.path.join(self.workdir, "cache"), self.go_packages)
+                go = self._timed("go_test", B.go_test, self.clone_dir, info["diff"], os.path.join(self.workdir, "cache"), self.go_packages,
+                                  subset=self.go_subset)
         trace = {"gain": len(gain), "extra_gain": len(extra_gain), "harm": len(harm), "collisions": len(coll), "regressions": len(regr),
                  "errors": len(errors), "gap_inputs": len(gap_ids), "inputs": len(self.meta),
-                 "go_test": {"result": go.get("result"), "packages": list(self.go_packages), "failed": go.get("failed", [])},
+                 "go_test": {"result": go.get("result"), "packages": list(self.go_packages), "failed": go.get("failed", []),
+                             "subset_sha256": (self.go_subset or {}).get("sha256")},
                  "anchor_sha256": B.sha_file(anchor), "artifact_sha256": B.sha_file(artifact),
                  "sample_ids": {"gain": sorted(gain)[:10], "harm": sorted(harm)[:10], "collisions": sorted(coll)[:10], "regressions": sorted(regr)[:10]}}
-        if errors or go.get("result") in ("error", "skipped") and run_go_test:
-            verdict = "UNKNOWN"
-        elif harm or coll or regr or go.get("result") == "fail" or not gain:
-            verdict = "INVALID"
+        replay_ok = not (errors or harm or coll or regr or not gain)
+        if errors:
+            verdict, label = "UNKNOWN", "replay error"
+        elif not replay_ok:
+            verdict, label = "INVALID", "replay-fail"
+        elif not run_go_test:
+            verdict, label = "UNKNOWN", "replay-pass, test pending"
+        elif go.get("result") == "fail":
+            verdict, label = "INVALID", "replay-pass, test-fail"
+        elif go.get("result") != "pass":
+            verdict, label = "UNKNOWN", "replay-pass, test error"
         else:
-            verdict = "VALID"
-        return {"verdict": verdict, "trace": trace, "witnesses": witnesses}
+            verdict, label = "VALID", "replay-pass, test-pass"
+        trace["local_verify"] = self.local_go_test if run_go_test else "off"
+        return {"verdict": verdict, "label": label, "authorizes": False, "trace": trace, "witnesses": witnesses}
 
     def rerun(self, witness, artifact):
         """VALID when the candidate now gives the witness's expected projection, INVALID when it still differs (including an abstention
@@ -538,6 +576,7 @@ class ProtocolAdapter(object):
             sample = sorted(self.meta, key=lambda m: m["input_id"])[: self.perf_sample]
             items = [(m["input_id"], self._input_bytes(m["input_id"])) for m in sample]
             wl = os.path.join(self.clone_dir, "migration", "benchmarks", "workloads.json")
+            wl = wl if not self.go_only and os.path.isfile(wl) else None
             raw = self._raw_names(artifact, items)
             extra = PF.extra_workloads(items, raw)
             out = {}
@@ -549,7 +588,8 @@ class ProtocolAdapter(object):
             res = {k: out["candidate"]["bench"][k] for k in ("ns_op", "allocs_op", "bytes_op", "p99_ns")}
             res.update({"replay": out["candidate"]["replay"], "anchor": {k: out["anchor"]["bench"][k] for k in ("ns_op", "allocs_op", "bytes_op", "p99_ns")},
                         "anchor_replay": out["anchor"]["replay"], "ratios": PF.compare(out["anchor"], out["candidate"]),
-                        "workloads": sorted(out["candidate"]["bench"]["workloads"])})
+                        "workloads": sorted(out["candidate"]["bench"]["workloads"]),
+                        "workloads_source": "migration/benchmarks/workloads.json + dev flows" if wl else "dev flows only"})
             return res
         except Exception as e:  # noqa: BLE001
             return {"error": str(e)[:500]}
