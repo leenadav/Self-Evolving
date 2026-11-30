@@ -91,7 +91,7 @@ class ToyKnockout(unittest.TestCase):
             magic = cand["magic"].encode("latin-1")
             hits = sum(1 for m in held_out if m.startswith(magic))
             wrong = sum(1 for m in (b"GET /", b"\x16\x03\x01") if m.startswith(magic))
-            return {"ok": hits == len(held_out) and wrong == 0, "trace": {"held_out_hits": hits, "false_matches": wrong}}
+            return {"verdict": "VALID" if hits == len(held_out) and wrong == 0 else "INVALID", "trace": {"held_out_hits": hits, "false_matches": wrong}}
 
         p = os.path.join(tempfile.mkdtemp(), "run.jsonl")
         loop = L.Loop(S.Store(p), evidence, acquire, verify)
@@ -103,7 +103,7 @@ class ToyKnockout(unittest.TestCase):
         state = L.replay(p)
         self.assertEqual(state["knowledge"], {"g-ssh": {"magic": "SSH-", "name": "ssh"}})
         self.assertEqual(state["labels"], {"g-ssh": "missing_capability", "g-few": "insufficient_evidence", "g-rand": "encrypted"})
-        self.assertEqual(state["stages"], {"triage": 3, "acquire": 1, "verify": 1})
+        self.assertEqual(state["stages"], {"triage": 3, "acquire": 1, "recheck": 1, "verify": 1})
         # the acquired knowledge actually closes the gap on held-out traffic
         patched = dict(known); patched[state["knowledge"]["g-ssh"]["magic"].encode("latin-1")] = "ssh"
         self.assertTrue(all(classify(m, known) == "unknown" and classify(m, patched) == "ssh" for m in held_out))
