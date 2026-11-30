@@ -478,10 +478,18 @@ class ShimTests(unittest.TestCase):
         R._run("FRESH-M2", DevToy(), 40, SALT, triage, R.build_state("FRESH-M2", led), led, None)
         lj = led.to_json()
         with self.assertRaises(ValueError):
-            A.neutrality(lj, 0, "x")
-        nz = A.neutrality(lj, 1000.0, "A0 entry seq 3")
-        self.assertFalse(any(r["flag"] for r in nz["stages"]))
-        nz = A.neutrality(lj, 0.01, "A0 entry seq 3")
+            A.neutrality(lj, 0, "x", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+        with self.assertRaises(ValueError):
+            A.neutrality(lj, 1.0, "A0 entry seq 3", "not-a-sha")
+        nz = A.neutrality(lj, 1000.0, "A0 entry seq 3", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+        self.assertFalse(any(r["flag"] for r in nz["stages"]) or nz["headline"]["flag"])
+        nz = A.neutrality(lj, 0.01, "A0 entry seq 3", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+        self.assertTrue(nz["headline"]["flag"])
+        self.assertFalse(any(r["stage_only_trip"] for r in nz["stages"]))
+        self.assertAlmostEqual(nz["headline"]["cpu_s"], sum(r["cpu_s"] for r in nz["stages"]))
+        by0 = {r["stage"]: r for r in nz["stages"]}
+        self.assertEqual(by0["search"]["stage_own_checks"] + by0["triage"]["stage_own_checks"], by0["search"]["checks"])
+        self.assertNotIn("stage_own_checks", by0["acquisition"])
         by = {r["stage"]: r for r in nz["stages"]}
         self.assertTrue(by["search"]["flag"])
         self.assertEqual(by["search"]["text"], "checks are not a CPU-fair unit for this arm at this stage")

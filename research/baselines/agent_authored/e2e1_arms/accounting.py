@@ -156,16 +156,19 @@ STAGES = {"observe": "triage", "triage": "triage", "generate": "acquisition", "l
           "dev": "search", "submit": "search", "witness": "search", "admit": "search", "abstain": "search"}
 
 
-def neutrality(ledger_json, tau, tau_source, fraction=1.0):
+def neutrality(ledger_json, tau, tau_source, tau_entry_sha256, fraction=1.0):
     """The prereg's 3-tau flag (section 5, 'tau has exactly two jobs'): per stage, measured CPU per charged check over
     the run, compared with tau (median CPU per A0 query, read from the A0-only ledgered entry, never typed in here).
     Above 3*tau the report must say 'checks are not a CPU-fair unit for this arm at this stage'. tau never enters
     the cap. Within the prefix at `fraction`; acquisition-event (column B) CPU is reported as its own stage."""
     if not (isinstance(tau, (int, float)) and tau > 0):
         raise ValueError("tau must be a positive number from the A0 ledger entry")
+    if not (isinstance(tau_entry_sha256, str) and len(tau_entry_sha256) == 64
+            and all(ch in "0123456789abcdef" for ch in tau_entry_sha256)):
+        raise ValueError("tau_entry_sha256 must be the sha256 of the A0 ledger entry tau comes from")
     ro = readout(ledger_json, fraction)
     lim = int(fraction * ledger_json["cap"])
-    cpu = {}
+    cpu, own = {}, {}
     for ev in ledger_json["events"]:
         if ev["op"] == "acquire":
             st = "offline_acquisition"
@@ -176,16 +179,27 @@ def neutrality(ledger_json, tau, tau_source, fraction=1.0):
             continue
         st = STAGES[ev["op"]]
         cpu[st] = cpu.get(st, 0.0) + ev["cpu_s"]
+        if ev.get("stage") == "charge":
+            own[st] = own.get(st, 0) + 1
     checks = ro["counts"]["checks"]
-    rows = []
-    for st in ("triage", "acquisition", "search", "offline_acquisition"):
-        c = round(cpu.get(st, 0.0), 6)
+
+    def row(st, c, stage_checks=None):
+        c = round(c, 6)
         per = (c / checks) if checks else None
         ratio = (per / tau) if per is not None else None
-        rows.append({"stage": st, "cpu_s": c, "checks": checks, "cpu_per_check": None if per is None else round(per, 6),
-                     "ratio_to_tau": None if ratio is None else round(ratio, 3),
-                     "flag": bool(ratio is not None and ratio > 3.0),
-                     "text": ("checks are not a CPU-fair unit for this arm at this stage"
-                              if ratio is not None and ratio > 3.0 else None)})
+        trip = bool(ratio is not None and ratio > 3.0)
+        r = {"stage": st, "cpu_s": c, "checks": checks, "cpu_per_check": None if per is None else round(per, 6),
+             "ratio_to_tau": None if ratio is None else round(ratio, 3), "flag": trip,
+             "text": "checks are not a CPU-fair unit for this arm at this stage" if trip else None}
+        if stage_checks is not None:
+            r["stage_own_checks"] = stage_checks      # informational only, never the denominator
+        return r
+    rows = [row(st, cpu.get(st, 0.0), own.get(st, 0) if st in ("triage", "search") else None)
+            for st in ("triage", "acquisition", "search", "offline_acquisition")]
+    total = row("total", sum(cpu.values()))
+    total["text"] = "checks are not a CPU-fair unit for this arm" if total["flag"] else None
+    for r in rows:
+        r["stage_only_trip"] = bool(r["flag"] and not total["flag"])
     return {"arm": ledger_json["arm"], "fraction": fraction, "tau": tau, "tau_source": tau_source,
-            "checks_denominator": "all charged checks of the run (prefix)", "stages": rows}
+            "tau_entry_sha256": tau_entry_sha256, "checks_denominator": "all charged checks of the run (prefix)",
+            "headline": total, "stages": rows}
