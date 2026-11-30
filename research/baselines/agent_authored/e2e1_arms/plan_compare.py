@@ -111,6 +111,7 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--cand-cap", type=int, required=True)
     ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])
+    ap.add_argument("--adapter-kwargs", default="{}", help="JSON kwargs for ProtocolAdapter, as SYSTEM's")
     ap.add_argument("--system-log", nargs="*", default=[], help="SYSTEM dev-run store logs: where its admitted candidates lie")
     a = ap.parse_args(argv)
     edv0 = os.path.abspath(a.edv0)
@@ -128,7 +129,8 @@ def main(argv=None):
             raise SystemExit("%s does not apply" % ko)
         open(p, "w").write(src.replace(k["old"], k["new"]))
     m1_arm = "R-label" if a.labels == "supplied" else "R-none"
-    ad = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm)
+    ad = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm,
+                            **json.loads(a.adapter_kwargs))
     run = RUN.Run(ad, NullGate(), os.path.join(a.work, "system_log.jsonl"), cand_cap=a.cand_cap, seed=a.seed, labels=a.labels)
     sh = S.EvoShim(ad, NullGate(), system=sysd, expect_m1_vocabulary=ad.m1_vocab)
     triage, triage_sha, _ = R.load_core_triage(os.path.dirname(edv0))

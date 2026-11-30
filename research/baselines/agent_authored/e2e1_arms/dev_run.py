@@ -73,6 +73,9 @@ def main(argv=None):
     ap.add_argument("--dev-logs")
     ap.add_argument("--dev-ledgers", nargs="*", default=[])
     ap.add_argument("--witnesses")
+    ap.add_argument("--adapter-kwargs", default="{}",
+                    help="JSON kwargs for ProtocolAdapter, identical to SYSTEM's (E2E-1: go_only, local_go_test, "
+                         "protocols_md); passed to the learner adapter only, recorded with run_meta")
     a = ap.parse_args(argv)
     t_start = time.time()
     edv0 = os.path.abspath(a.edv0)
@@ -95,7 +98,10 @@ def main(argv=None):
         with open(p, "w") as f:
             f.write(src.replace(k["old"], k["new"]))
     m1_arm = "R-label" if a.labels == "supplied" else "R-none"
-    proto = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm)
+    akw = json.loads(a.adapter_kwargs)
+    if "m1_arm" in akw:
+        raise SystemExit("m1_arm comes from --labels, not --adapter-kwargs")
+    proto = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm, **akw)
     gate = TimedGate(G.LocalGateStub(SYSDEV.holdout_check(
         PA.ProtocolAdapter(clone, os.path.join(a.work, "gate_adapter"), [os.path.abspath(a.holdout)], m1_arm="R-label"))))
     sh = S.EvoShim(proto, gate, system=sysd, expect_m1_vocabulary=proto.m1_vocab, gate_timeout_s=3600)
@@ -122,7 +128,7 @@ def main(argv=None):
            "system_closure_end": S.tree_closure(edv0),
            "code": R.manifest()["code"], "ledger": lj, "search_log": search_log, "witnesses_seen": sh.witnesses_seen,
            "rerun_log": sh.rerun_log, "readout": {str(f): A.readout(lj, f) for f in R.FRACTIONS},
-           "adapter_costs": proto.costs, "adapter_meta": sh.adapter_meta(), "wall_s": round(time.time() - t_start, 1)}
+           "adapter_costs": proto.costs, "adapter_meta": sh.adapter_meta(), "adapter_kwargs": akw, "wall_s": round(time.time() - t_start, 1)}
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=str)
     ro = out["readout"]["1.0"]
