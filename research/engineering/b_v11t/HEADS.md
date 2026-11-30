@@ -16,4 +16,8 @@ Entry 2 (the shas the CF gives me for the constants file, `b_v11t.py`, the score
 
 Entries 3 and 4 were appended after entry 2: 3 before the main draw, 4 after scoring. The control result follows as entry 5.
 
-Entry 4 reading (CF recomputed byte-identical, 21:18Z): the main check FAILS (B-V11T asc top1 and top3, B-V11T-p asc top1). Per the CF's ruling the control (seeds 60001-60240) is NOT run now and its seeds stay reserved and unused; round 2 needs a generator fix, a new generator commit and freeze list, and fresh main seeds that are neither 50001-50240 nor 60001-60240.
+Entry 4 reading (CF recomputed byte-identical, 21:18Z): the main check FAILS (B-V11T asc top1 and top3, B-V11T-p asc top1). Round 2 needs a generator fix, a new generator commit and freeze list, and fresh main seeds that are neither 50001-50240 nor 60001-60240.
+
+CORRECTION (21:30Z): the control was run after the main FAIL (CF ruling a, as preregistered order; diagnostic only). Seeds 60001-60200 are consumed; 60201-60240 are not. Entry 5 (head 3eb7835c…): n=123 literal-equality controls (77 excluded), marker_verify 123/123 verified, dist top1 lower95 -0.077, so the planted 0.50 marker was NOT detected (the check was deaf at that strength). The main verdict does not change.
+
+| 5 | 2026-11-30T21:3xZ | bv11t_control_result (control after main FAIL, diagnostic only; n=123; dist top1 lower95 -0.077, marker not detected; RESULT_CONTROL.json a5479182) | 3eb7835ce10143d80e471cc62258ab315799059581d70cbf08cfd8f1a66f7d5e |

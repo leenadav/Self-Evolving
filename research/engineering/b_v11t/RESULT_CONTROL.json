@@ -1,0 +1,35 @@
+{
+ "constants_sha256": "dfaafbf5db2bc8b5b463873c393f57063ded175cd2923c40a0b116f75192b9f7",
+ "results": {
+  "asc/top1": {
+   "FAIL": false,
+   "lower95": -0.07692307692307696,
+   "mean_d": -0.07692307692307693,
+   "n": 123
+  },
+  "asc/top10_descriptive": {
+   "mean_d": 0.23076923076923073
+  },
+  "asc/top3": {
+   "FAIL": false,
+   "lower95": -0.23076923076923078,
+   "mean_d": -0.23076923076923078,
+   "n": 123
+  },
+  "dist/top1": {
+   "FAIL": false,
+   "lower95": -0.07692307692307696,
+   "mean_d": -0.07692307692307693,
+   "n": 123
+  },
+  "dist/top10_descriptive": {
+   "mean_d": 0.23076923076923073
+  },
+  "dist/top3": {
+   "FAIL": false,
+   "lower95": -0.23076923076923078,
+   "mean_d": -0.23076923076923078,
+   "n": 123
+  }
+ }
+}
