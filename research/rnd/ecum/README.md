@@ -40,3 +40,9 @@ Self-tests: `python3 -B accept_log.py --self-test` and `python3 -B k_builder.py 
 9 canaries):
 - points 3, 4, 5, 8 and 9 all pass, `all_ok: true`;
 - a store whose log copy was edited after the fact fails point 3, because the builder refuses the broken chain.
+
+**Dry run of audit v2** (`ecum_audit_cf.py` 68f0b086…, synthetic chain: SELF and SHUFFLED × cycles 2 to 4, 6
+stores, the SHUFFLED stores shuffled with their own seed): `all_ok: true`. On point 3, 6 stores were checked, with 0
+mismatches, 0 prefix-inconsistent copies and 0 entry-cycle violations. On point 8, 6 stores were checked, with 0
+mismatches. `add_store` takes the received sha as a required argument, writes `shuffle_seed` for SHUFFLED, and
+refuses a log copy that does not extend the previous cycle's copy.

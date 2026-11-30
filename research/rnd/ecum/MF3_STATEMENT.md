@@ -35,4 +35,17 @@ not depend on any pool: `S_MAX` = 256 KiB with the oldest entries evicted first,
 
 The schema hash `2ed0ba9c…` supersedes `28d07907…`. Only the input description and the schema label changed, to
 match the contract falsifier's audit interface (`ecum_audit_cf.py`, schema `ecum-audit-input/1`). No rule for
-counting or keeping entries changed.
+counting or keeping entries changed. The two canonical SCHEMA lines, as `k_builder.py --schema` prints them, are
+below. The first is from commit `d4a5289` (the first E-CUM commit, `k_builder.py` there run beside its
+`accept_log.py`). The only differences are the `"input"` key, which is new, and the label `ecum-kstore/1` →
+`ecum-kstore/2`.
+
+```
+28d079076aded97ee54c9377c7844d54002368d3cd5731b4939b578bf2b234cb
+{"alpha":1.0,"entry_fields":["seq","cycle","key","kind","vrule","off"],"eviction":"drop the lowest seq first until the canonical bytes fit","factorisation":"P(template) * P(vrule | shape) * P(off)","log_schema":"ecum-accept/1","representation":"kentries/1","s_max_bytes":262144,"schema":"ecum-kstore/1"}
+
+2ed0ba9cb9b5c95849a902a6fc7fa9322b94537c24ab24072a215a3c4ea4c0bc
+{"alpha":1.0,"entry_fields":["seq","cycle","key","kind","vrule","off"],"eviction":"drop the lowest seq first until the canonical bytes fit","factorisation":"P(template) * P(vrule | shape) * P(off)","input":"one arm's log prefix","log_schema":"ecum-accept/1","representation":"kentries/1","s_max_bytes":262144,"schema":"ecum-kstore/2"}
+```
+
+28d07907 was never used for any run or store.
