@@ -1,6 +1,6 @@
 # Prereg: cross-chain primitive library with a frequency prior on fresh sealed T pools 5 and 6, run blind by the key holder (M12 out of sample)
 
-**FROZEN rev 1** (30 Nov 2026, math lane). This file is hashed in `PREREG_LIBRARY_SEALED.sha256` and committed
+**FROZEN rev 2.1** (30 Nov 2026, math lane; rev 2.1 applies the CF's three wording fixes to rev 2 (3cb50839), none touching the primary; rev 1 was 0dc9db83…3f81, merged in #271). Rev 2 adds two labelled SECONDARY readouts (section 7) and the code they need. The primary (sections 2 steps 1 to 4, 4 and 5) is byte-identical to rev 1, and so are its decision rule and floors. The Theorist's predictions in #276 were made against rev 1 and still apply to the unchanged primary. No sealed pool has been drawn or run when rev 2 is written. This file is hashed in `PREREG_LIBRARY_SEALED.sha256` and committed
 before any sealed run. The math lane never sees a sealed task, id or per-task result. Pools 1 and 2 are seen for
 composition, and pools 3 and 4 are E-CUM supply, so neither pair is used. **Pools 5 and 6 must be fresh**: drawn
 by the key holder and never released to any builder or operator run.
@@ -15,6 +15,8 @@ was falsified on demo with 0 of 68.
 - `library.py` `e29a56e69289022ffe29472119bd22e4b68d3d89d9d14a9f091e05c3ce688c9c`
 - `t_adapter.py` `6b0dc4b2dbb369d771cc02c9a17810a26ddb7891f9243ede3ab98f0997ebe342`
 - `t_space.py` `a905a773b364e9980d4131e5ff15a9c91268f1b92855e7c9441dcb56e72f9d0e`
+- rev 2, secondary only: `lib_compose.py` `8dde39f8bab3da04b030179a829e242e17b991dbd2cf6d61c941346dbab95b6c` and
+  `lib_lib.py` `c4c343f22b39876b7158e4eb8a863756edb9ee9ee416e5db64b691ab34e78eca`
 
 ## 2. Procedure, per pool P in {5, 6}
 1. Run as in `research/falsification/T_OOS_COMMITMENTS.md`: `env -i`, no network namespace, `-I -B`, on a stripped
@@ -26,11 +28,20 @@ was falsified on demo with 0 of 68.
    for a task holds only engines of other chains in the same pool. The run may be split by task if a time limit
    needs it, provided `run_task` is called unchanged.
 
+5. rev 2, secondary, after step 3: `python3 -I -B lib_compose.py run --pool P --library library_P.json --out
+   lib_compose_P.json`, then `python3 -I -B lib_lib.py run --pool P --library library_P.json --compose
+   lib_compose_P.json --out lib_lib_P.json`. Same stripped copy, same jail. These steps never change steps 1 to 4 or
+   their outputs. Both scripts resume from `<out>.log`. **The key holder uses fresh out paths with no existing `.log`
+   file and records that check, and the sha256 of both scripts, in the same record as the other sha checks, before
+   the run.**
+
 ## 3. Released (totals only, per pool, until the E-CUM chain assembly is committed by hash)
 - the number of open tasks (after step 2);
 - `plain_all`, `freq_all`, `plain_train`, `freq_train` and `covered_both`;
 - the median and mean gain in bits, `freq_better` and `freq_worse`;
 - the sha256 of both result files, kept in custody.
+- rev 2, secondary: the summary lines of `lib_compose_P.json` and `lib_lib_P.json` (`tasks`, `train`, `all`,
+  `with_clean_partial`, `holdout_pass_rate`), and the concentration of section 7.3.
 
 ## 4. Predictions (from the demo: 13 of 68 open covered, 0.19, Wilson 95 % 0.11 to 0.30; gain median 3.36 bits, 13 of 13 better; holdout 13/14)
 - Coverage: plain covers **0.10 to 0.30 of the open tasks** on each pool.
@@ -54,3 +65,41 @@ was falsified on demo with 0 of 68.
 - It changes neither E-CUM rev 1 nor any frozen arm. A store with a primitive layer enters only through its own
   preregistered arm.
 - Contamination rule: after this run, pools 5 and 6 count as seen for donor and library operators.
+
+## 7. Secondary readouts (rev 2) [P]
+
+**Terms for 7.1 and 7.2:**
+- **covers** means the summary's `all`: the chosen fix passes training and holdout.
+- the **holdout pass rate** is `all / train`.
+- the **denominator** (the input tasks) is the summary's `tasks`: the tasks left open after steps 2 and 3, and for
+  7.2 also after lib_compose.
+
+These are labelled secondary. Neither enters the verdict of section 5, and neither is read as composition in general
+beyond what section 7.3 allows. Demo values (`RESULTS_LIB_COMPOSE.md`, `RESULTS_LIB_LIB.md`) were seen before rev 2,
+so these are replication readings, not discoveries.
+
+**7.1 Library then rev-1 (`lib_compose.py`).** Demo: 4 of 55 (0.07), holdout 4/4.
+- Prediction: covers between 0.02 and 0.15 of its input tasks, pooled.
+- Reading: **replicates** if it covers at least 3 tasks pooled with a holdout pass rate of at least 0.8. **Does not
+  replicate** if it covers 0 tasks or the holdout pass rate is below 0.6. Otherwise inconclusive.
+
+**7.2 Two library edits (`lib_lib.py`).** Demo: 18 of 51 (0.35), holdout 18/18.
+- Prediction: covers between 0.15 and 0.50 of its input tasks, pooled.
+- Reading: **replicates** if it covers at least 0.15 of its input tasks pooled (and at least 4 tasks) with a holdout
+  pass rate of at least 0.8. **Does not replicate** if it covers below 0.05 or the holdout pass rate is below 0.6.
+  Otherwise inconclusive.
+
+**7.3 Concentration (required beside 7.2).** Each covered task's `fix` has two entries, and **both** are counted.
+- An **atom** entry has the form `rN += <atom>`. Its exact atom is the text after " += ". Its family is that text with
+  every integer literal replaced by `K` (Python `re.sub(r'\b\d+\b', 'K', text)`, so digits inside a name such as
+  `_u8` stay).
+- A **rule** entry (no " += ", from `insert <label> rule at <pos>`) is counted under the family
+  `rule:<entry text with integer literals replaced by K>` (the same substitution).
+
+Report the number of distinct exact atoms and rules over all entries of covered tasks, and the number of distinct
+families. Report also the share of covered tasks with **any** entry in the most common family.
+- On demo, by this rule, all 18 covered tasks use two families, trailer byte-sum and trailer XOR. Both entries of each
+  fix are atom entries of the same family. The most common family (trailer byte-sum) covers 12 of 18, and trailer XOR covers 6.
+- If one or two families cover at least 80 % pooled, the result is read as a **trailer-check effect** (a few shared
+  primitives added to sibling rules). It is not read as broad composition.
+
