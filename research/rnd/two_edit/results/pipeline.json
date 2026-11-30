@@ -1,0 +1,172 @@
+{
+ "measured_order": [
+  "host_refit_guard2",
+  "contrastive_eq",
+  "lib_replace_d",
+  "lib_replace_t2",
+  "lib_lib",
+  "library",
+  "lib_replace_sim",
+  "lib_replace",
+  "lib_compose"
+ ],
+ "n_tasks": 67,
+ "orders": {
+  "ladder": {
+   "branches": {
+    "all": 67
+   },
+   "claimed": 59,
+   "claims_by": {
+    "contrastive_eq": 2,
+    "host_refit_guard2": 1,
+    "lib_compose": 4,
+    "lib_lib": 18,
+    "lib_replace": 8,
+    "lib_replace_d": 5,
+    "lib_replace_t2": 7,
+    "library": 14
+   },
+   "covered": 57,
+   "cpu": 5514.9,
+   "wrong": 2
+  },
+  "measured": {
+   "branches": {
+    "all": 67
+   },
+   "claimed": 59,
+   "claims_by": {
+    "contrastive_eq": 2,
+    "host_refit_guard2": 8,
+    "lib_lib": 1,
+    "lib_replace_d": 41,
+    "lib_replace_t2": 7
+   },
+   "covered": 57,
+   "cpu": 2124.2,
+   "wrong": 2
+  },
+  "pc": {
+   "branches": {
+    "all": 67
+   },
+   "claimed": 59,
+   "claims_by": {
+    "contrastive_eq": 2,
+    "host_refit_guard2": 8,
+    "lib_compose": 1,
+    "lib_lib": 22,
+    "lib_replace_t2": 13,
+    "library": 13
+   },
+   "covered": 58,
+   "cpu": 2979.5,
+   "wrong": 1
+  },
+  "routed": {
+   "branches": {
+    "fn": 17,
+    "fp": 43,
+    "mixed": 7
+   },
+   "claimed": 59,
+   "claims_by": {
+    "contrastive_eq": 2,
+    "host_refit_guard2": 8,
+    "lib_compose": 1,
+    "lib_lib": 22,
+    "lib_replace_sim": 6,
+    "lib_replace_t2": 7,
+    "library": 13
+   },
+   "covered": 58,
+   "cpu": 2404.8,
+   "wrong": 1
+  }
+ },
+ "per_op": {
+  "contrastive_eq": {
+   "all": 2,
+   "c_cpu": 0.042,
+   "errors": 0,
+   "p": 0.0299,
+   "p_over_c": 0.71891,
+   "train": 2,
+   "wrong": 0
+  },
+  "host_refit_guard2": {
+   "all": 8,
+   "c_cpu": 0.049,
+   "errors": 0,
+   "p": 0.1194,
+   "p_over_c": 2.44723,
+   "train": 8,
+   "wrong": 0
+  },
+  "lib_compose": {
+   "all": 4,
+   "c_cpu": 17.439,
+   "errors": 0,
+   "p": 0.0597,
+   "p_over_c": 0.00342,
+   "train": 4,
+   "wrong": 0
+  },
+  "lib_lib": {
+   "all": 22,
+   "c_cpu": 21.65,
+   "errors": 0,
+   "p": 0.3284,
+   "p_over_c": 0.01517,
+   "train": 22,
+   "wrong": 0
+  },
+  "lib_replace": {
+   "all": 21,
+   "c_cpu": 67.695,
+   "errors": 0,
+   "p": 0.3134,
+   "p_over_c": 0.00463,
+   "train": 23,
+   "wrong": 2
+  },
+  "lib_replace_d": {
+   "all": 46,
+   "c_cpu": 8.456,
+   "errors": 0,
+   "p": 0.6866,
+   "p_over_c": 0.08119,
+   "train": 48,
+   "wrong": 2
+  },
+  "lib_replace_sim": {
+   "all": 22,
+   "c_cpu": 65.468,
+   "errors": 0,
+   "p": 0.3284,
+   "p_over_c": 0.00502,
+   "train": 23,
+   "wrong": 1
+  },
+  "lib_replace_t2": {
+   "all": 16,
+   "c_cpu": 5.06,
+   "errors": 0,
+   "p": 0.2388,
+   "p_over_c": 0.0472,
+   "train": 16,
+   "wrong": 0
+  },
+  "library": {
+   "all": 13,
+   "c_cpu": 13.652,
+   "errors": 0,
+   "p": 0.194,
+   "p_over_c": 0.01421,
+   "train": 14,
+   "wrong": 1
+  }
+ },
+ "union_covered": 58
+}
