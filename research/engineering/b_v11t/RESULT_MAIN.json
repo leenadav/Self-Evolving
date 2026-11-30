@@ -1,0 +1,63 @@
+{
+ "constants_sha256": "dfaafbf5db2bc8b5b463873c393f57063ded175cd2923c40a0b116f75192b9f7",
+ "results": {
+  "asc/top1": {
+   "FAIL": true,
+   "lower95": 0.8402366863905321,
+   "mean_d": 0.8780769230769231,
+   "n": 200
+  },
+  "asc/top10_descriptive": {
+   "mean_d": 0.23076923076923073
+  },
+  "asc/top3": {
+   "FAIL": true,
+   "lower95": 0.716599190283401,
+   "mean_d": 0.7442307692307693,
+   "n": 200
+  },
+  "dist/top1": {
+   "FAIL": false,
+   "lower95": -0.07692307692307694,
+   "mean_d": -0.07692307692307693,
+   "n": 200
+  },
+  "dist/top10_descriptive": {
+   "mean_d": 0.21076923076923074
+  },
+  "dist/top3": {
+   "FAIL": false,
+   "lower95": -0.2307692307692308,
+   "mean_d": -0.23076923076923075,
+   "n": 200
+  },
+  "p/asc/top1": {
+   "FAIL": true,
+   "lower95": 0.05520833333333334,
+   "mean_d": 0.115,
+   "mean_d_all_line_chance": 0.2380769230769231,
+   "n": 200
+  },
+  "p/asc/top3": {
+   "FAIL": false,
+   "lower95": -0.3447916666666666,
+   "mean_d": -0.285,
+   "mean_d_all_line_chance": 0.08423076923076919,
+   "n": 200
+  },
+  "p/dist/top1": {
+   "FAIL": false,
+   "lower95": -0.2000000000000001,
+   "mean_d": -0.2,
+   "mean_d_all_line_chance": -0.07692307692307693,
+   "n": 200
+  },
+  "p/dist/top3": {
+   "FAIL": false,
+   "lower95": -0.37294685990338167,
+   "mean_d": -0.31499999999999995,
+   "mean_d_all_line_chance": 0.0542307692307692,
+   "n": 200
+  }
+ }
+}

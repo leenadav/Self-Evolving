@@ -9,6 +9,7 @@ builds/<tree_id>/ (the build of each clone state), cand/<n>/ (candidate builds),
 artifact sha256)."""
 import difflib
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -49,6 +50,11 @@ def length_record(payloads):
     vals = ls if len(ls) <= 4 else [ls[0], ls[-1]]
     return {"kind": "traffic_field", "provenance": "acquired", "source": "traffic: the gap's own inputs",
             "payload": {"field": "first_payload_length", "values": vals, "source": "the gap's own inputs"}}
+
+
+def knowledge_sha256(records):
+    """Hash of one gap's acquire() knowledge list, order kept (the CF's equal-hash check across arms). Keys sorted, compact JSON."""
+    return _sha(json.dumps(records, sort_keys=True, separators=(",", ":"), default=str).encode())
 
 
 def _entropy_ratio(b):
@@ -154,6 +160,7 @@ class ProtocolAdapter(object):
         self.report = None    # last m1 report (site paths also given relative to the clone root)
         self.m1_raw = None    # the same report exactly as M1 wrote it (M2 reads this one)
         self.m2_spaces = {}   # gap_id -> [candidate dicts]
+        self.knowledge_hashes = {}  # gap_id -> knowledge_sha256 of acquire(gap)'s list (run_meta)
         self.m2_knowledge = {}
         self.costs = []       # [{"stage", "cpu_s", "wall_s"}]
 
@@ -322,6 +329,12 @@ class ProtocolAdapter(object):
                 "go_test_subset_sha256": (self.go_subset or {}).get("sha256"),
                 "protocols_md_sha256": B.sha_file(self.protocols_md) if self.protocols_md and os.path.isfile(self.protocols_md) else None,
                 "bench_workloads": "dev flows only" if self.go_only else "migration/benchmarks/workloads.json + dev flows",
+                "acquire_rules": ["acquired traffic_field first_payload_length (length_record)", "supplied labels",
+                                  "supplied PROTOCOLS.md sentences" if self.protocols_md else "no documentation", "acquired M2 stage 4"],
+                "acquire_rules_sha256": _sha((inspect.getsource(length_record) + inspect.getsource(ProtocolAdapter.acquire)
+                                              + inspect.getsource(ProtocolAdapter.length_knowledge)
+                                              + inspect.getsource(ProtocolAdapter.gap_payloads)).encode()),
+                "knowledge_sha256_by_gap": dict(sorted(self.knowledge_hashes.items())),
                 "m1_arm": self.m1_arm, "m1_vocabulary": self.m1_vocab, "m2_max_candidates": self.m2_max_candidates, "source_root": SOURCE_ROOT}
 
     # ---- M1 / M2 wiring ----
@@ -432,6 +445,7 @@ class ProtocolAdapter(object):
         if r.returncode != 0:
             recs.append({"kind": "m2_error", "payload": {"tail": (r.stderr or r.stdout)[-1500:]}, "provenance": "acquired", "source": "m2"})
             self.m2_spaces[gid] = []
+            self.knowledge_hashes[gid] = knowledge_sha256(recs)
             return recs
         gdir = os.path.join(d, "out", "spaces", gid)
         cands = []
@@ -462,6 +476,7 @@ class ProtocolAdapter(object):
             with open(os.path.join(d, "out", "gaps_without_space.json")) as f:
                 recs.append({"kind": "no_space", "payload": json.load(f), "provenance": "acquired", "source": "m2"})
         self.m2_spaces[gid] = cands
+        self.knowledge_hashes[gid] = knowledge_sha256(recs)
         return recs
 
     def gap_payloads(self, gap):

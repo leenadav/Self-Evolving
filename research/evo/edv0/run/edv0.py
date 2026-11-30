@@ -21,7 +21,17 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from core import checker as C, loop as L, observe as O, store as S, triage as T   # noqa: E402
-from run import contract as K, localize as LZ, operators as OP   # noqa: E402
+from run import contract as K, localize as LZ, operators as OP
+
+
+def knowledge_sha256(records):
+    """The ONE asserted knowledge-equality hash: the protocol adapter's function when the adapter package is importable
+    (it is in every real run); the identical definition (sha256 of core.store.canonical) for test adapters without it."""
+    try:
+        from adapter.protocol.adapter import knowledge_sha256 as f
+    except ImportError:
+        return hashlib.sha256(S.canonical(records).encode()).hexdigest()
+    return f(records)   # noqa: E402
 
 DECIDE = False          # the economics gate never decides in v0 (brief section 3; Lee 18:37Z point 4)
 # The per-gap budget is a RUN PARAMETER in checks (prereg §5, CF 21:08Z): one candidate built and verified = 1 check, one
@@ -286,9 +296,9 @@ class Run(object):
         for k in knowledge:
             prov = k.get("provenance") if k.get("provenance") in S.PROVENANCE else "acquired"
             self.store.append("verification", prov, {"stage": "knowledge_in", "gap": gap["id"], "record": k})
-        # the per-gap knowledge-list hash every arm must reproduce from the same adapter.acquire(gap) (CF, labels ruling)
+        # the per-gap knowledge-list hash every arm must reproduce, by the adapter's own function (CF/adapter 22:18Z) from the same adapter.acquire(gap) (CF, labels ruling)
         self.store.append("verification", "acquired", {"stage": "knowledge_hash", "gap": gap["id"], "n": len(knowledge),
-                                                       "knowledge_sha256": hashlib.sha256(S.canonical(knowledge).encode()).hexdigest()})
+                                                       "knowledge_sha256": knowledge_sha256(knowledge)})
         cur["acquisition_cpu_s"] = cpu_s() - t0
         t1 = cpu_s()
         cands = list(self.ad.candidates(m1, knowledge))

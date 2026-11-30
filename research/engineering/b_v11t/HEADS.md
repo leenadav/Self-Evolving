@@ -9,3 +9,15 @@ Ledger: `ledger.jsonl` (live copy `/mnt/project-files/bv11t_ledger/ledger.jsonl`
 | 2 | 2026-11-30T18:25:55Z | bv11t_shas_registered (constants v7 dfaafbf5; b_v11t.py 5b6916e2 = scorer; chance 25859433; marker 92581aa0; marker_verify 56c76018; collisions 498aea13; Engineer commit acd6487) | 5b6f873dc4f171ea19e39ff848ebaac9174baf81c2ecfa8e308454f4f8ae4201 |
 
 Entry 2 (the shas the CF gives me for the constants file, `b_v11t.py`, the scorer, the chance script and the marker spec) is appended BEFORE any draw; the main result and the control result follow as entries 3 and 4.
+
+| 3 | 2026-11-30T21:10:54Z | bv11t_generator_registered (generator commit 2d737f7; freeze list 3d6b14d6; vocab 8a12ad8d) | 7cb08ed4bf4abcfd6c89821e52f6981589a286ccfc46aebca3296994464c0cdc |
+
+| 4 | bv11t_main_result (seeds 50001-50200, rows 72649c6f, B-V11T asc top1/top3 FAIL, other legs no; RESULT_MAIN.json fabf7b7b) | 16d2799d99073c738c3f773bb0a5cc65137ded53451bda8cc9a365aeb560c399 |
+
+Entries 3 and 4 were appended after entry 2: 3 before the main draw, 4 after scoring. The control result follows as entry 5.
+
+Entry 4 reading (CF recomputed byte-identical, 21:18Z): the main check FAILS (B-V11T asc top1 and top3, B-V11T-p asc top1). Round 2 needs a generator fix, a new generator commit and freeze list, and fresh main seeds that are neither 50001-50240 nor 60001-60240.
+
+CORRECTION (21:30Z): the control was run after the main FAIL (CF ruling a, as preregistered order; diagnostic only). Seeds 60001-60200 are consumed; 60201-60240 are not. Entry 5 (head 3eb7835c…): n=123 literal-equality controls (77 excluded), marker_verify 123/123 verified, dist top1 lower95 -0.077, so the planted 0.50 marker was NOT detected (the check was deaf at that strength). The main verdict does not change.
+
+| 5 | 2026-11-30T21:3xZ | bv11t_control_result (control after main FAIL, diagnostic only; n=123; dist top1 lower95 -0.077, marker not detected; RESULT_CONTROL.json a5479182) | 3eb7835ce10143d80e471cc62258ab315799059581d70cbf08cfd8f1a66f7d5e |

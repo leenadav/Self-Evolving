@@ -245,6 +245,11 @@ def self_test():
         assert seal["n_rows"] == 8 and all("validity" in r for r in rws)
         cost = {(r["arm"], r["task"]): r["cost"] for r in rws}
         assert all(cost[("A0", t)] == cost[("FRESH", t)] for t in spec["tasks"])  # A0 = the empty-store solver
+        # A0 and FRESH rows are identical apart from the arm name and the compute accounting (CPU seconds vary)
+        strip = lambda r: {k: v for k, v in r.items() if k not in H.ACCT_FIELDS and k != "arm"}  # noqa: E731
+        by = {(r["arm"], r["cycle"], r["task"]): strip(r) for r in rws}
+        assert all(by[("A0", c, t)] == by[("FRESH", c, t)] for (a, c, t) in by if a == "A0")
+        assert all(r["arm_cpu_s"] > 0.0 for r in rws)  # the compute accounting is recorded on M3 rows too
         assert all(r["validity"] in (True, False) for r in rws if not r["censored"])
         assert all(r["access_trace"] and set(r["access_trace"]) <= set(SV.M3_ALLOWED) for r in rws)  # CF gate 1
         assert all(r["received_store_sha256"] == sha(b"") for r in rws if r["arm"] == "A0")
