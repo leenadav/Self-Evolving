@@ -76,9 +76,9 @@ import solver as SV  # noqa: E402
 SCHEMA = "ecum-chain/1"
 RUN_SCHEMA = "ecum-run/1"
 LOGGED = ("SELF",)
-STORE_ARMS = ("FRESH", "SELF", "SHUFFLED", "IRRELEVANT", "ORACLE")
+STORE_ARMS = ("FRESH", "SELF", "SHUFFLED", "IRRELEVANT", "ORACLE", "A0")
 CODE = ("harness.py", "SHARED_BASE.json", "solver.py", "interleave.py", "representations.py", "k_builder.py",
-        "kjoint_builder.py", "plib.py", "accept_log.py", "audit_input.py", "harm_stop.py",
+        "kjoint_builder.py", "plib.py", "m3_chain.py", "m3_ceiling.py", "accept_log.py", "audit_input.py", "harm_stop.py",
         "../t_space/t_space.py", "../t_space/t_adapter.py")
 DEMO = "/mnt/project-files/t_public/demo_pool"
 PUBLIC = ["engine.py", "probes_train.jsonl"]
@@ -232,7 +232,9 @@ class Chain:
 
     def store_for(self, arm, j):
         """(bytes, kbuilder_cpu_seconds, audit dict or None)."""
-        if arm == "FRESH":
+        if arm in ("FRESH", "A0"):
+            # A0 is the same frozen solver with an empty store and no K-builder (PREREG_E_CUM §3): it differs from
+            # FRESH only in the arm label, so its order is COLD and its K-builder charge is 0
             return b"", 0.0, None
         if arm == "ORACLE":
             with open(self.spec["oracle_stores"][str(j)], "rb") as f:
@@ -305,11 +307,16 @@ class Chain:
             out = json.load(f)
         if not (isinstance(out.get("cost"), int) and 1 <= out["cost"] <= self.cap):
             raise Invalid("arm %s task %s: cost out of range" % (arm, tid))
-        task = SV.TA.Task(ws)
+        _, check = SV.load(ws)
+        validity = None
         if not out["censored"]:
-            ok, rec = SV.dev_check(task, out["candidate"])
+            ok, rec = check(out["candidate"])
             if not ok:
                 raise Invalid("arm %s task %s: the reported accept fails the dev gate" % (arm, tid))
+            if SV.is_m3(ws):
+                # the M3 pilot's validity field: the generator's sealed-gate bit on the accepted candidate, computed
+                # here after the arm returned; it goes in the row only, never in the log or a store (E3a)
+                validity = bool(SV.M3Task(ws).t.submit(out["candidate"], {}))
         if self.spec.get("verify_cost", True):
             with open(store_path, "rb") as f:
                 again = SV.solve(ws, f.read(), self.cap, self.rep_name)
@@ -320,7 +327,7 @@ class Chain:
         return {"arm": arm, "cycle": j, "task": tid, "family": t["family"], "cost": out["cost"],
                 "censored": out["censored"],
                 "candidate_sha256": sha(out["candidate"].encode()) if out["candidate"] else None,
-                "order_sha256": out["order_sha256"]}
+                "order_sha256": out["order_sha256"], "validity": validity}
 
     def run_cycle(self, j):
         rows = []

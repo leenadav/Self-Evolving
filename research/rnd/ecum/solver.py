@@ -70,10 +70,72 @@ def dev_check(task, text):
     return failed == 0, dict(rec, dev_gate="accept" if failed == 0 else "reject")
 
 
+# ---- M3 pilot tasks (PREREG_E_CUM §10: the pilot runs on M3, development families and public seeds only) ----
+
+M3_DIR = os.path.join(os.path.dirname(os.path.dirname(HERE)), "engineering", "m3_generator")
+M3_FILE = "m3task.json"
+
+
+def is_m3(task_dir):
+    return os.path.isfile(os.path.join(task_dir, M3_FILE))
+
+
+class M3Task:
+    """An M3 task named by m3task.json = {cond, stage, index, seed, part, id_sha256}, drawn in memory from the public
+    generator. The solver uses only space() and check() (the visible gates S1 to S5); submit() is the harness's
+    validity field, never called here. id_sha256 is the sha256 of the canonical (family, task_seed, key, recipe) the
+    assembler drew; a draw that differs (generator drift) is refused. Pilot limit: the generator is public, so the
+    arm process could reach the reference fix; this solver does not, and its hash is frozen."""
+
+    def __init__(self, task_dir):
+        with open(os.path.join(task_dir, M3_FILE)) as f:
+            spec = json.load(f)
+        if M3_DIR not in sys.path:
+            sys.path.insert(0, M3_DIR)
+        import generate as G
+        self.t = G.draw(spec["cond"], spec["stage"], spec["index"], spec["seed"], spec["part"])
+        if m3_id_sha256(self.t) != spec["id_sha256"]:
+            raise ValueError("the M3 draw differs from the assembled task (generator drift)")
+
+    def candidates(self):
+        out = []
+        for tp in self.t.space()["templates"]:
+            kind = tp["text"].split()[1]
+            for s in tp["slots"]["site"]:
+                for r in tp["slots"]["vrule"]:
+                    for o in tp["slots"]["off"]:
+                        out.append({"template": tp["id"], "site": s["v"], "vrule": r["v"], "off": str(o),
+                                    "text": "%s %s %s %s" % (s["v"], kind, r["v"], o)})
+        return out
+
+    def check(self, text):
+        ok, stage, _ = self.t.check_detail(text)
+        if ok:
+            return True, {"dev_gate": "accept", "precheck": "ok", "build": "ok", "gates": "S1-S5"}
+        return False, {"dev_gate": "reject", "failed_gate": stage}
+
+
+def m3_id_sha256(t):
+    import hashlib
+    ident = {"family": list(t.family), "task_seed": t.seed, "key": t.key, "recipe": list(t.recipe)}
+    return hashlib.sha256(json.dumps(ident, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def load(task_dir):
+    """(candidates in COLD order, check(text) -> (accepted, record)) for a T task or an M3 pilot task."""
+    if is_m3(task_dir):
+        t = M3Task(task_dir)
+        return t.candidates(), t.check
+    task = TA.Task(task_dir)
+    return cold_candidates(task_dir), lambda text: dev_check(task, text)
+
+
 def solve(task_dir, store_bytes, cap, rep="kentries/1"):
     """{"cost", "censored", "candidate", "template", "record", "order_sha256"} for one task under one store of the
     named representation (representations.py). Empty store bytes give the COLD order for every representation."""
     import hashlib
+    if is_m3(task_dir):
+        return _solve_m3(task_dir, store_bytes, cap, rep)
     cands = cold_candidates(task_dir)
     order = R.arm_order(R.get(rep), cands, store_bytes)
     task = TA.Task(task_dir)
@@ -87,6 +149,22 @@ def solve(task_dir, store_bytes, cap, rep="kentries/1"):
         seen.add(src)
         ok, rec = dev_check(task, c["text"])
         if ok:
+            return {"cost": pos, "censored": False, "candidate": c["text"], "template": c["template"], "record": rec,
+                    "order_sha256": h, "n_candidates": len(cands)}
+    return {"cost": cap, "censored": True, "candidate": None, "template": None, "record": None, "order_sha256": h,
+            "n_candidates": len(cands)}
+
+
+def _solve_m3(task_dir, store_bytes, cap, rep):
+    """The same walk on an M3 task: every candidate text is distinct, so each position is one check."""
+    import hashlib
+    cands, check = load(task_dir)
+    order = R.arm_order(R.get(rep), cands, store_bytes)
+    h = hashlib.sha256(json.dumps(order[:cap]).encode()).hexdigest()
+    for pos, i in enumerate(order[:cap], 1):
+        ok, rec = check(cands[i]["text"])
+        if ok:
+            c = cands[i]
             return {"cost": pos, "censored": False, "candidate": c["text"], "template": c["template"], "record": rec,
                     "order_sha256": h, "n_candidates": len(cands)}
     return {"cost": cap, "censored": True, "candidate": None, "template": None, "record": None, "order_sha256": h,
