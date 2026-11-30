@@ -66,3 +66,12 @@ asks for n ≥ log₂(31/δ)/0.84 ≈ 14 positives *and* a low contrastive rate,
 pass this test (a length-field mask is never satisfied by chance on other labels' lengths at k ≥ 12). The enum and
 constant rows are unchanged. **The general rule:** a host-typed refit is evidence only to the extent that it
 excludes. Agreement with positives alone is not enough, whatever the parameter count.
+
+## 6. The contrast set, measured (RESULTS_HOST_REFIT_GUARD.md)
+
+Take the near-miss set C: the training probes of other labels that pass every other atom of the rule. Every one of
+the 11 correct demo refits was tested against 4 to 16 near-misses and accepted none of them. The wrong offset shift
+had |C| = 0: nothing to exclude, so no evidence. The admissibility rule that follows is **|C| ≥ c₀ and an
+acceptance rate on C of at most ε**. Under it, the union bound of §1 holds with p₁ ≤ ε for the near-miss
+distribution. It is stated here as a hypothesis for a fresh pool, with c₀ = 4 and ε = 1/16. Those are post hoc on
+the demo, and the prereg of the guard run used |C| = 0 as admissible, which was wrong.
