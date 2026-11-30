@@ -529,3 +529,31 @@ class LengthKnowledgeIsShared(unittest.TestCase):
             self.assertEqual(hs[0]["knowledge_sha256"], hashlib.sha256(S.canonical(ks).encode()).hexdigest())   # an arm's hash of the same list
             import shutil
             shutil.rmtree(d)
+
+
+class ValueSetExtension(unittest.TestCase):
+    """Shared template (a) (PI 22:25Z, CF 22:26Z): a synthetic case, not ko-tacacs."""
+
+    def test_not_equal_chain_gains_a_conjunct_and_equal_gains_a_disjunct(self):
+        e = OP.value_set_extend("f.go", ["\tif m.kind != 0x07 {"], [1], [0x09, 0x07])
+        self.assertEqual([x["new"] for x in e], ["\tif m.kind != 0x07 && m.kind != 0x09 {"])   # the old value is never re-added
+        self.assertEqual(e[0]["template"], "value_set_extend")
+        e = OP.value_set_extend("f.go", ["\tif v == 3 {"], [1], [5])
+        self.assertEqual([x["new"] for x in e], ["\tif (v == 3 || v == 5) {"])
+
+    def test_no_edit_without_a_knowledge_value_or_a_comparison(self):
+        self.assertEqual(OP.value_set_extend("f.go", ["\tif m.kind != 0x07 {"], [1], []), [])
+        self.assertEqual(OP.value_set_extend("f.go", ["\tx := 7"], [1], [9]), [])
+        self.assertEqual(OP.value_set_extend("f.go", ["\tif len(d) < 7 {"], [1], [9]), [])   # bounds are one_atom_replace's
+
+
+class RegistrationRouting(unittest.TestCase):
+    """SYSTEM-side minimal routing (PI 22:27Z): a family the detector itself calls an unsupported candidate."""
+
+    def test_unsupported_candidate_family_is_read_from_the_detector_answer(self):
+        from run import localize as LZ
+        obs = [{"actual": {"outcome": "unsupported", "detail": "datagram candidate widget-lan"}},
+               {"actual": {"outcome": "unsupported", "detail": "datagram candidate widget-lan"}},
+               {"actual": {"outcome": "identified", "family": "dns"}}]
+        self.assertEqual(LZ.unsupported_candidate(obs), "widget-lan")
+        self.assertIsNone(LZ.unsupported_candidate([{"actual": {"outcome": "unknown"}}]))

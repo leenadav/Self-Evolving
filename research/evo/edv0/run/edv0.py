@@ -183,7 +183,9 @@ class Run(object):
             rel = s.get("path") or s["file"]
             lines = files[rel].splitlines()
             span = range(s["start_line"], s["end_line"] + 1)
-            for e in OP.one_atom_replace(rel, lines, span, values, lib) + OP.host_mask_refit(rel, lines, span, fields):
+            # fixed position, per site: one_atom_replace, host_mask_refit, then the shared value-set extension (a) last
+            for e in (OP.one_atom_replace(rel, lines, span, values, lib) + OP.host_mask_refit(rel, lines, span, fields)
+                      + OP.value_set_extend(rel, lines, span, values)):
                 diff = self.edit(rel, e["old"], e["new"])
                 if diff is None:
                     continue
@@ -235,6 +237,7 @@ class Run(object):
             cat = self.ad.introspect().get("families") or ()
         self.cur["m1_orig"] = m1
         fam, prov, basis = LZ.gap_family(obs, self.labels, cat)
+        self.cur["unsupported_family"] = LZ.unsupported_candidate(obs)   # the detector's own answer (acquired), for routing
         mode = getattr(self, "localize_mode", "add")
         fs = LZ.family_sites(library_files(self.ad), fam) if fam and mode != "off" else []
         if mode == "reorder":   # keep only M1's own sites, in family-first order: nothing is added
@@ -248,7 +251,7 @@ class Run(object):
         sites = LZ.order_sites(m1.get("sites") or [], fs)
         self.cur["family_sites"] = fs
         self.store.append("verification", prov, {"stage": "localize", "gap": gid, "family": fam, "family_source": prov, "basis": basis,
-                                                 "sites_source": "acquired: introspection of the clone's source", "mode": mode, "n_family_sites": len(fs),
+                                                 "sites_source": "acquired: introspection of the clone's source", "mode": mode, "n_family_sites": len(fs), "unsupported_family": self.cur["unsupported_family"],
                                                  "sites": ["%s:%s-%s %s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"),
                                                                             st.get("origin", "m1")) for st in sites[:10]],
                                                  "m1_sites": ["%s:%s-%s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"))
@@ -324,12 +327,19 @@ class Run(object):
             c["meta"]["family_site_rank"] = LZ.site_rank(c["diff"], fsites) if fsites else None
             c["meta"]["vacuous"] = OP.vacuous_diff(c["diff"])
         nfs = len(fsites) + 1
+        # SYSTEM-side minimal routing (PI 22:27Z; re-introduced after a dev ranking failure, post-hoc, n=1): the gap is a
+        # missing capability (acquire runs only then) and the detector itself names an unsupported candidate family, so the
+        # registration-restore candidates for that family go first. Order only; nothing is dropped.
+        ufam = cur.get("unsupported_family")
+        for c in cands:
+            c["meta"]["routed"] = bool(ufam) and c["template"] == "library_register" and ('[%s]' % ufam) in str(c["meta"].get("value"))
         # a vacuous comparison (a length compared with 0 so the guard is constant) goes after every other candidate; never dropped
-        ordered = O.order_candidates(cands, lambda c: (-1e18 if c["meta"]["vacuous"] else 0)
+        ordered = O.order_candidates(cands, lambda c: (1e17 if c["meta"]["routed"] else 0) + (-1e18 if c["meta"]["vacuous"] else 0)
                                      + (0 if c["meta"]["family_site_rank"] is None else (nfs - c["meta"]["family_site_rank"]) * 1e12)
                                      + score({"template": c["template"], "lib_freq": c["meta"]["lib_freq"]}))
         self.store.append("verification", "acquired", {"stage": "order", "gap": gap["id"], "n_candidates": len(ordered),
                                                        "labels": self.labels, "n_vacuous_last": sum(1 for c in ordered if c["meta"]["vacuous"]),
+                                                       "n_routed_first": sum(1 for c in ordered if c["meta"]["routed"]), "unsupported_family": ufam,
                                                        "order": [[c["candidate_id"], c["template"], c["meta"]["inputs"]] for c in ordered]})
         tally = {"built": 0, "build_failed": 0, "witness_invalid": 0, "dev_invalid": 0, "dev_unknown": 0}
         chosen = None

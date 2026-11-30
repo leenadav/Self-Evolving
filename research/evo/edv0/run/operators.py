@@ -132,6 +132,50 @@ def one_atom_replace(path, lines, site_lines, values, lib=None, max_values=8):
     return [e for e in edits if not e.get("vacuous")] + [e for e in edits if e.get("vacuous")]   # order, never drop
 
 
+EQ_RE = re.compile(r"((?:[A-Za-z_][\w.]*)(?:\[[^\]]*\]|\([^()]*\))*)\s*(==|!=)\s*" + LIT)
+
+
+def value_set_extend(path, lines, site_lines, values, max_values=8):
+    """Shared construction template (a), value-set extension (PI 22:25Z, CF 22:26Z): on a site line, a comparison of an
+    operand with ONE literal accepts or excludes exactly one value; extend it by one more value B from the per-gap
+    knowledge list (equal across arms):  X != A  ->  X != A && X != B   and   X == A  ->  (X == A || X == B).
+    Generic justification (gap taxonomy): a dispatch, version or type check that names a fixed value set misses a gap
+    whenever a legitimate value is absent from the set; the repair keeps every accepted value and adds one, where
+    one_atom_replace would trade the old value for the new one. Proposed after two dev construct-stage failures; it
+    relaxes H-M-18 ("replace an atom, never append") inside EDv0's shared templates only. Its outputs are exactly the
+    widened conditions the gate's vacuous/tautology flag (G3) and boundary probe (G1) must judge.
+    Bounds (<, <=, >, >=) are left to one_atom_replace. A comparison already chained with the same operand is skipped."""
+    edits = []
+    for n in site_lines:
+        if n < 1 or n > len(lines):
+            continue
+        old = lines[n - 1]
+        code = old.split("//", 1)[0]
+        for m in EQ_RE.finditer(code):
+            x, op, lit = m.group(1), m.group(2), m.group(3)
+            if re.search(r"(&&|\|\|)\s*%s\s*%s" % (re.escape(x), re.escape(op)), code):
+                continue
+            cur = parse_lit(lit)
+            k = 0
+            for v in values:
+                if k >= max_values:
+                    break
+                if v == cur:
+                    continue
+                nv = fmt_like(v, lit)
+                if nv is None:
+                    continue
+                if op == "!=":
+                    rep = "%s != %s && %s != %s" % (x, lit, x, nv)
+                else:
+                    rep = "(%s == %s || %s == %s)" % (x, lit, x, nv)
+                new = old[:m.start()] + rep + old[m.end():]
+                edits.append({"path": path, "line": n, "old": old, "new": new, "template": "value_set_extend",
+                              "value": v if isinstance(v, int) else str(v), "value_source": "knowledge", "lib_freq": 0})
+                k += 1
+    return edits
+
+
 def refit_mask(old_mask, values):
     """Bits of old_mask on which every value agrees; the common value on them. None if nothing is left."""
     if not values:

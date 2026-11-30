@@ -95,6 +95,23 @@ def gap_family(observations, labels, catalogue=()):
     return None, "acquired", "the detector's answers name no catalogue family"
 
 
+UNSUPPORTED_RE = re.compile(r"\bcandidate\s+([a-z0-9][a-z0-9._-]*)")
+
+
+def unsupported_candidate(observations):
+    """The family the detector's own answers call an unsupported candidate ("!unsupported datagram candidate X": the
+    engine selected X but has no validator registered for it), majority over the gap's observations; None if none.
+    Acquired: the detector's own output, never a supplied label."""
+    c = collections.Counter()
+    for o in observations:
+        a = o.get("actual") or {}
+        if a.get("outcome") == "unsupported":
+            m = UNSUPPORTED_RE.search(str(a.get("detail") or ""))
+            if m:
+                c[m.group(1)] += 1
+    return c.most_common(1)[0][0] if c else None
+
+
 def order_sites(m1_sites, fam_sites):
     """Family sites first, then every M1 site in M1's order; nothing is dropped (an M1 site equal to a family site keeps
     the family position)."""
