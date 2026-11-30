@@ -11,16 +11,21 @@ Directions: "asc"  = ascending in r_i (rarely true first);
 Ties: sha256(SALT + str(line index)) ascending, among lines of equal key.
 d_i = hit_i - chance_i, hit_i = 1 if the gap line is in the top k, chance_i = min(k, M_i) / M_i.
 """
-import hashlib, json, os, random, re, statistics, sys
+import ast, hashlib, json, os, random, re, statistics, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_CONSTANTS = "/mnt/project-files/ecum_harmstop_drafts/BV11T_CONSTANTS_AND_MARKER_SPEC.json"
 
 
-def load_constants(path=DEFAULT_CONSTANTS):
+def load_constants(path, pinned_sha256):
+    """No default path and no default sha: the caller passes the sha256 recorded in the ledger entry; a mismatch raises."""
     raw = open(path, "rb").read()
+    sha = hashlib.sha256(raw).hexdigest()
+    if not pinned_sha256 or sha != pinned_sha256:
+        raise ValueError("constants file sha256 %s does not match the pinned %s" % (sha, pinned_sha256))
     c = json.loads(raw)
-    return c, hashlib.sha256(raw).hexdigest()
+    if not c.get("baseline", {}).get("SALT"):
+        raise ValueError("constants file has no SALT")
+    return c, sha
 
 
 def condition_lines(engine_src):
@@ -42,11 +47,34 @@ _PRE = ("def _u8(m, o):\n    if o < 0 or o >= len(m):\n        raise IndexError(
         "def _u16le(m, o):\n    if o < 0 or o + 2 > len(m):\n        raise IndexError(o)\n    return m[o] | (m[o + 1] << 8)\n")
 
 
+_OK_NODES = (ast.Expression, ast.Compare, ast.BoolOp, ast.BinOp, ast.UnaryOp, ast.Call, ast.Name, ast.Load, ast.Constant, ast.Tuple,
+             ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.In, ast.NotIn, ast.And, ast.Or, ast.Not,
+             ast.BitAnd, ast.BitOr, ast.BitXor, ast.Add, ast.Sub, ast.LShift, ast.RShift, ast.Invert, ast.USub)
+
+
+def check_expr(e):
+    """AST whitelist for an engine condition line: ints, tuples, comparisons, boolean and bit/arith operators, and calls to _u8, _u16le, len only on the name m (as the renderer emits).
+    Anything else raises, so a malformed engine text cannot run code in the scorer."""
+    tree = ast.parse(e, mode="eval")
+    for n in ast.walk(tree):
+        if not isinstance(n, _OK_NODES):
+            raise ValueError("engine line not allowed: %r (%s)" % (e, type(n).__name__))
+        if isinstance(n, ast.Constant) and not isinstance(n.value, int):
+            raise ValueError("engine line has a non-int constant: %r" % e)
+        if isinstance(n, ast.Call):
+            if not (isinstance(n.func, ast.Name) and n.func.id in ("_u8", "_u16le", "len", "sum") and not n.keywords):
+                raise ValueError("engine line calls something else: %r" % e)
+        if isinstance(n, ast.Name) and n.id not in ("m", "_u8", "_u16le", "len", "sum"):
+            raise ValueError("engine line uses a name other than m: %r" % e)
+    return e
+
+
 def compile_lines(lines):
     ns = {}
     exec(_PRE, ns)
     fns = []
     for _, e in lines:
+        check_expr(e)
         fns.append(eval("lambda m: (" + e + ")", ns))
     return fns
 
@@ -134,8 +162,12 @@ def family_bootstrap_lower(d, families, resamples, seed, q=0.025):
 
 
 def run_pool(rows, constants):
-    """rows: [{task_dir, gap_index, family}]. Returns per (direction, k) the mean d, lower bound and verdict (FAIL when the lower bound is above 0)."""
-    salt = constants["baseline"]["tie_break"] and constants["baseline"]["SALT"]
+    """rows: [{task_dir, gap_index, family}]. `family` is supplied by the key holder: the declared primitive of the task (a decoy is its own family); a row without it is refused, so tasks sharing a
+    primitive are never resampled as independent. Returns per (direction, k) the mean d, lower bound and verdict (FAIL when the lower bound is above 0)."""
+    for r in rows:
+        if r.get("family") in (None, ""):
+            raise ValueError("row without a family: %r" % (r.get("task_dir"),))
+    salt = constants["baseline"]["SALT"]
     bs = constants["statistic"]["bootstrap"]
     res = {}
     for direction in ("asc", "dist"):
@@ -155,7 +187,8 @@ def run_pool(rows, constants):
 def main(argv):
     ap = __import__("argparse").ArgumentParser()
     ap.add_argument("--rows", help="jsonl of {task_dir, gap_index, family}")
-    ap.add_argument("--constants", default=DEFAULT_CONSTANTS)
+    ap.add_argument("--constants")
+    ap.add_argument("--constants-sha256", help="the sha256 recorded in the ledger entry; required")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
@@ -164,7 +197,7 @@ def main(argv):
         import test_b_v11t
         r = unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_b_v11t))
         return 0 if r.wasSuccessful() else 1
-    c, sha = load_constants(a.constants)
+    c, sha = load_constants(a.constants, a.constants_sha256)
     rows = [json.loads(x) for x in open(a.rows) if x.strip()]
     print(json.dumps({"constants_sha256": sha, "results": run_pool(rows, c)}, sort_keys=True, indent=1))
     return 0

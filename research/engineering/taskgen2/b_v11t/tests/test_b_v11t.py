@@ -73,11 +73,34 @@ class T(unittest.TestCase):
             lo, _ = B.family_bootstrap_lower(d, fams, 300, rep); fails += lo > 0
         self.assertLess(fails, 15)   # one-sided 2.5% nominal; slack for 100 reps
 
-    def test_constants_file_if_present(self):
-        if os.path.exists(B.DEFAULT_CONSTANTS):
-            c, sha = B.load_constants()
-            self.assertEqual(c["statistic"]["bootstrap"]["resamples"], 2000)
-            self.assertEqual(len(sha), 64)
+    def test_constants_need_the_pinned_sha_and_a_salt(self):
+        p = os.path.join(self.tmp, "c.json")
+        open(p, "w").write(json.dumps({"baseline": {"SALT": "s"}, "statistic": {"bootstrap": {"resamples": 2000}}}))
+        import hashlib
+        sha = hashlib.sha256(open(p, "rb").read()).hexdigest()
+        self.assertEqual(B.load_constants(p, sha)[1], sha)
+        with self.assertRaises(ValueError):
+            B.load_constants(p, "0" * 64)
+        with self.assertRaises(ValueError):
+            B.load_constants(p, None)
+        open(p, "w").write(json.dumps({"baseline": {"SALT": ""}}))
+        with self.assertRaises(ValueError):
+            B.load_constants(p, hashlib.sha256(open(p, "rb").read()).hexdigest())
+
+    def test_ast_whitelist_refuses_code(self):
+        for bad in ("__import__('os').system('x')", "open('f')", "m.__class__", "_u8(m, 1) == 'a'", "(lambda: 1)()", "x == 1"):
+            with self.assertRaises(ValueError):
+                B.check_expr(bad)
+        B.check_expr("(_u8(m, 0xa) & 0xf0) == (_u8(m, 3) & 0xf0)")
+        B.check_expr("_u8(m, 0x6) in (0x3f, 0x43)")
+        B.check_expr("_u16le(m, 0x4) == len(m) - 2")
+        for t in self.tasks[:40]:   # every line the renderer emits passes
+            for _, e in B.condition_lines(t["task"]["engine_src"]):   # the shown engine only; the oracle is never evaluated here
+                B.check_expr(e)
+
+    def test_rows_without_family_are_refused(self):
+        with self.assertRaises(ValueError):
+            B.run_pool([{"task_dir": "x", "gap_index": 0}], {"baseline": {"SALT": "s"}, "statistic": {"bootstrap": {"resamples": 5, "seed": 1}}})
 
 
 if __name__ == "__main__":

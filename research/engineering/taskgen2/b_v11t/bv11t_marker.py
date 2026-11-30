@@ -10,6 +10,13 @@ import b_v11t as B
 EQ = re.compile(r"^_u(8|16le)\(m, (0x[0-9a-f]+|\d+)\) == (0x[0-9a-f]+|\d+)$")
 
 
+def coverage(engine_src, gap_index):
+    """(supported, gap_form_text, reason). The control covers literal-equality gap lines only; the others are reported as excluded."""
+    expr = dict(B.condition_lines(engine_src))[gap_index]
+    ok = bool(EQ.match(expr))
+    return ok, expr, None if ok else "gap line is not a literal equality (masked equality, less-than or other form)"
+
+
 def plant(engine_src, oracle_src, probes, rate, seed, gap_index):
     """probes: [(bytes, label)] -> new [(bytes, label)]."""
     expr = dict(B.condition_lines(engine_src))[gap_index]
