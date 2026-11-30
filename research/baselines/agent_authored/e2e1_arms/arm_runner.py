@@ -265,8 +265,9 @@ def dev_cost(dev_ledgers):
 
 
 def witness_key(w):
-    """SYSTEM's store_witness key (#372 12e397a): one witness per (input, expected answer)."""
-    return (w.get("input_id") or w.get("id") or w.get("input_hex"), json.dumps(w.get("expected"), sort_keys=True))
+    """SYSTEM's store_witness key (#372 fa50173): one witness per (input, expected answer). The input is named by
+    input_id, else input_hex, else id (the adapter's witness id hashes the observed answer, so it comes last)."""
+    return (w.get("input_id") or w.get("input_hex") or w.get("id"), json.dumps(w.get("expected"), sort_keys=True))
 
 
 def dedupe_witnesses(witnesses):
@@ -274,6 +275,8 @@ def dedupe_witnesses(witnesses):
     a repeat adds no knowledge and would cost one charged recheck per item."""
     seen, out = set(), []
     for w in witnesses:
+        if w.get("in_gap"):          # the gap's own unfixed input: SYSTEM stores no witness for it (witness_in_gap)
+            continue
         k = witness_key(w)
         if k not in seen:
             seen.add(k)

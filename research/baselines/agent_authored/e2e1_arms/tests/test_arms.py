@@ -461,6 +461,26 @@ class ShimTests(unittest.TestCase):
             sys.path[:] = [p for p in sys.path if p != d]
             shutil.rmtree(d)
 
+    def test_dev_witnesses_on_the_gaps_own_inputs_are_marked_in_gap(self):
+        class Witnessing(FakeProto):
+            def dev_verify(self, art, gap, observations=None):
+                return {"verdict": "INVALID", "trace": {}, "witnesses": [
+                    {"id": "wa", "input_id": "b", "expected": "x"}, {"id": "wz", "input_id": "z", "expected": "x"}]}
+        sysd = {"extra": None, "plan": None, "seed": 0, "cand_cap": 8,
+                "gap_inputs": lambda gap, proto: set(gap["input_cluster"]["input_ids"])}
+        sh = S.EvoShim(Witnessing(), FakeGate(), clock=lambda s: None, system=sysd)
+        led = A.Ledger("FRESH-M2", SALT, 8)
+        R._run("FRESH-M2", sh, 8, SALT, triage, R.build_state("FRESH-M2", led), led, None)
+        marks = {(w["gap"], w["input_id"]): w["in_gap"] for w in sh.witnesses_seen}
+        self.assertTrue(marks)
+        ins = {S.gap_key(g): set(g["input_cluster"]["input_ids"]) for g in FakeProto().observe()["gaps"]}
+        for (g, i), m in marks.items():
+            self.assertEqual(m, i in ins.get(g, {"b", "c"}))
+        st = R.build_state("RECHECK-WITNESS", A.Ledger("RECHECK-WITNESS", SALT, 8), None, sh.witnesses_seen)
+        self.assertTrue(any(m for m in marks.values()))
+        self.assertIn("z", {w["input_id"] for w in st.witnesses})
+        self.assertFalse(any(w["in_gap"] for w in st.witnesses))
+
     def test_load_system_with_the_cap_as_a_required_run_parameter(self):
         d = tempfile.mkdtemp()
         try:
@@ -578,12 +598,15 @@ class OneBudgetTests(unittest.TestCase):
     def test_recheck_witness_store_dedupes_on_input_and_expected_answer(self):
         ws = [{"id": "w1", "input_id": "i1", "expected": "kasa", "site": "s1"},
               {"id": "w2", "input_id": "i1", "expected": "kasa", "site": "s2"},
-              {"id": "w3", "input_id": "i1", "expected": "lifx", "site": "s3"}]
+              {"id": "w3", "input_id": "i1", "expected": "lifx", "site": "s3"},
+              {"id": "w4", "input_hex": "beef", "expected": "lifx", "site": "s4"},
+              {"id": "w5", "input_hex": "beef", "expected": "lifx", "site": "s5"},      # id differs: still a repeat
+              {"id": "w6", "input_id": "g1", "expected": "kasa", "site": "s6", "in_gap": True}]
         led = A.Ledger("RECHECK-WITNESS", SALT, 20)
         st = R.build_state("RECHECK-WITNESS", led, None, ws)
-        self.assertEqual([w["id"] for w in st.witnesses], ["w1", "w3"])
+        self.assertEqual([w["id"] for w in st.witnesses], ["w1", "w3", "w4"])
         acq = [e for e in led.events if e["op"] == "acquire"][0]
-        self.assertEqual((acq["n_witnesses"], acq["n_witnesses_given"]), (2, 3))
+        self.assertEqual((acq["n_witnesses"], acq["n_witnesses_given"]), (3, 6))
 
     """The per-gap cap counts charged checks only, with SYSTEM's charge-record shape (#372 12e397a, CF 21:08Z)."""
 

@@ -110,6 +110,7 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
         r = object.__new__(RUN.Run)
         r.ad, r.seed, r.labels, r.cap = proto, seed, labels, cand_cap
         r.checks, r._wkeys, r.cur = {}, set(), None    # 12e397a attributes; none of the bound methods charges
+        r.localize_mode = "add"                          # fd8ca60; the bound methods do not localize
         return r
 
     def extra(gap, knowledge, proto):
@@ -141,10 +142,16 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
             r.cur, r.store = {}, guard_log
             return RUN.Run.evidence(r, {"id": gap_key(gap), "m1": gap})
 
+    gap_inputs = None
+    if hasattr(RUN.Run, "gap_inputs"):
+        def gap_inputs(gap, proto):
+            """SYSTEM's Run.gap_inputs (#372 fa50173): the gap's own input ids and bytes."""
+            return RUN.Run.gap_inputs(bound(proto), gap)
+
     def keep(cand):
         """SYSTEM's withheld-labels filter (Run.acquire): label-sourced M2 candidates are dropped in that mode."""
         return not (labels == "withheld" and (cand.get("meta") or {}).get("value_source") == "labels")
-    return {"extra": extra, "plan": plan, "dev_check": dev_check, "keep": keep, "evidence": evidence, "guard_log": guard_log, "seed": seed, "labels": labels,
+    return {"extra": extra, "plan": plan, "dev_check": dev_check, "keep": keep, "evidence": evidence, "guard_log": guard_log, "gap_inputs": gap_inputs, "seed": seed, "labels": labels,
             "cand_cap": cand_cap, "cap_unit": cap_unit, "closure": closure}
 
 
@@ -171,7 +178,7 @@ class EvoShim(object):
         self.cluster_of = cluster_of or ev_kind
         self.plan = plan                        # SYSTEM's Run.plan via load_system (CF ruling: same plan for all arms)
         self.system_seed = self.system_cand_cap = None
-        self.dev_check = self.keep = self.evidence = None
+        self.dev_check = self.keep = self.evidence = self.gap_inputs = None
         self.expect_m1_vocabulary, self.m1_vocabulary = expect_m1_vocabulary, None   # SYSTEM's M1 mode ("exact")
         if system is not None:                  # the dict load_system returns: binds operators, plan, seed and cand_cap
             if extra_candidates is not None or plan is not None:
@@ -179,6 +186,7 @@ class EvoShim(object):
             self.extra, self.plan = system["extra"], system["plan"]
             self.dev_check, self.keep = system.get("dev_check"), system.get("keep")
             self.evidence = system.get("evidence")      # SYSTEM's Run.evidence: the arms triage on SYSTEM's features
+            self.gap_inputs = system.get("gap_inputs")
             self.system_seed, self.system_cand_cap = system["seed"], system["cand_cap"]
         self._know, self._art, self._dev = {}, {}, {}
         self._cpu_acq, self._cpu_t0 = {}, {}
@@ -275,8 +283,11 @@ class EvoShim(object):
             obs = self.plan(item["_gap"], self.p) if self.plan is not None else None
             r = self.p.dev_verify(art, item["_gap"], observations=obs) if obs is not None else self.p.dev_verify(art, item["_gap"])
         self._dev[cand["edit"]] = r
+        gin = self.gap_inputs(item["_gap"], self.p) if self.gap_inputs is not None else set()
         for w in r.get("witnesses") or []:
-            self.witnesses_seen.append(dict(w, site=cand["site"], gap=item["id"], candidate_edit_sha256=_sha(cand["edit"])))
+            in_gap = bool(w.get("in_gap") or w.get("input_hex") in gin or w.get("input_id") in gin)
+            self.witnesses_seen.append(dict(w, site=cand["site"], gap=item["id"], in_gap=in_gap,
+                                            candidate_edit_sha256=_sha(cand["edit"])))
         return r.get("verdict", "UNKNOWN")
 
     def submit(self, item, cand):
