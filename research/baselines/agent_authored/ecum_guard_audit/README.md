@@ -69,3 +69,9 @@ Runs the same guard audit for **every representation in `representations.REGISTR
     ECUM_DIR=... python3 -B rep_audit.py --seed 5 --out results/rep_audit_seed5.json
 
 Result on PR #280 head 7b00b76e (kentries/1, kjoint/1): 0 violations of cost <= 2r, 0 violations of the full guard (COLD position p at arm position <= 2p for every p), max position ratio 2.0 (attained), min margin 0, empty-log store and `b""` equal COLD on every task (0 exceptions). kentries/1 reproduces the earlier production numbers (TRAINED +0.5435, SHUFFLED +0.2395, empty 0). kjoint/1: TRAINED +0.4325, SHUFFLED -0.0263 on the same 80 tasks (one train set, E1, tested on E2 to E5). That single split is not representative: on the 360-task chains of `ecum_placebo_decomp`, kjoint/1's SHUFFLED gains +0.60 bits (SELF +1.32), so its placebo is not cleaner than kentries/1's. plib/1 (registered by #286) on main, same audit: 1200 checks, 0 violations of cost <= 2r and of the 2p guard, max ratio 2.0, empty = COLD 0 exceptions, TRAINED +0.5135, SHUFFLED +0.1579 on the 80-task split. All three representations pass; the result file holds all three. The representation files' hashes are recorded in the result JSON; the freeze run must pin them.
+
+## Pre-freeze gate (`prefreeze_gate.py`)
+
+One call for the representation the pilot picks: the guard audit of `rep_audit.py`, the SHUFFLED decomposition of `ecum_placebo_decomp/decomp_rep.py` and a harm-line flag (95% lower bound of the unrelated-chain store's cost increase over FRESH above 1 bit), on fresh public dev seeds given on the command line (5, 11 and 17 are refused: earlier runs). `GATE OK` needs the guard audit to pass and no harm flag; the decomposition (SELF, SHUFFLED, IRRELEVANT - FRESH, SELF - SHUFFLED) is reported, never thresholded.
+
+    python3 -B prefreeze_gate.py --rep <name> --audit-seed <S> --decomp-seeds <A,B,C> --out DIR
