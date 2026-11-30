@@ -13,6 +13,7 @@ def _text(path, text):
         f.write(text)
 
 import chain as C
+import errors as E
 import engine_model as EM
 import plant as P
 import probes as PR
@@ -46,7 +47,7 @@ def build(spec, vocab_entries, salt="0"):
                     redraws = attempt
                     break
             else:
-                raise AssertionError("could not draw a task with fresh MF4 ids")
+                raise E.RedrawExceeded("could not draw a task with fresh MF4 ids in 50 redraws")
             eng, ora = EM.compile_src(task["engine_src"]), EM.compile_src(task["oracle_src"])
             rng = random.Random("taskgen2:probes:" + seed)
             parts = {"train": PR.make_part(task, rng, 180, eng, ora), "holdout": PR.make_part(task, rng, 180, eng, ora)}

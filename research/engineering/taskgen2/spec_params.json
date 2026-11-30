@@ -1,13 +1,14 @@
 {
- "spec": "taskgen/2",
- "plan": "A",
  "K": 4,
- "tasks_per_cycle": 32,
- "tasks_per_task_primitives": 1,
- "hubs": 12,
- "decoys": 8,
- "plan_seed": null,
- "plan_seed_note": "to be fixed in this file BEFORE any dev draw; null means the generator refuses to run",
  "V_min_declared": 64,
- "status": "PROPOSAL, not frozen: the PI freezes and the CF signs the manifest"
+ "decoys": 8,
+ "dev_plan_seed": "taskgen2-dev-public-1",
+ "hubs": 12,
+ "plan": "A",
+ "plan_seed": null,
+ "plan_seed_note": "always null in the repo: the key holder's draw seed is secret and passed at run time; dev_plan_seed is a separate PUBLIC value for dev draws (each logged in v12_seeds_used.jsonl) and must differ from the key holder's seed",
+ "spec": "taskgen/2",
+ "status": "PROPOSAL, not frozen: the PI freezes and the CF signs the manifest",
+ "tasks_per_cycle": 32,
+ "tasks_per_task_primitives": 1
 }

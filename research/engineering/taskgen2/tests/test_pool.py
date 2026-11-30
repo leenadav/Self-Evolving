@@ -2,6 +2,7 @@ import os, sys, tempfile, json
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import unittest
+import errors as E
 import pool as PL, spec as S, vocab as V, chain as C
 
 
@@ -9,7 +10,7 @@ class Pool(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.vocab = V.make_dev(64)
-        cls.spec = S.load(plan_seed="test-seed-not-a-dev-draw")
+        cls.spec = S.load(mode="test", seed="test-seed-not-a-dev-draw")
         cls.plan, cls.tasks = PL.build(cls.spec, cls.vocab)
 
     def test_redraw_count_is_reported_per_task_and_small(self):
@@ -17,8 +18,22 @@ class Pool(unittest.TestCase):
         self.assertLess(sum(r["redraws"] for r in self.tasks), 20)
 
     def test_refuses_without_a_plan_seed(self):
-        with self.assertRaises(AssertionError):
+        with self.assertRaises(E.SpecRefusal):
             S.load()
+        with self.assertRaises(E.SpecRefusal):
+            S.load(mode="frozen", seed="taskgen2-dev-public-1")     # the key holder's seed may not equal the public dev seed
+        with self.assertRaises(E.SpecRefusal):
+            S.load(mode="dev", seed="x")
+        self.assertEqual(S.load(mode="dev")["plan_seed"], "taskgen2-dev-public-1")
+
+    def test_refusals_survive_python_dash_O(self):
+        import subprocess
+        code = "import sys; sys.path.insert(0, %r); import spec, vocab, vtests, chain, errors as E\n" % os.path.dirname(HERE)
+        code += "def refused(f):\n    try:\n        f()\n    except E.Refusal:\n        return True\n    return False\n"
+        code += "ok = refused(spec.load) and refused(lambda: vocab.check([])) and refused(lambda: vtests.leak_test([], [], 64)) and refused(lambda: chain.plan_a(['a'] * 64, 1, 16, 8))\n"
+        code += "sys.exit(0 if ok else 1)"
+        r = subprocess.run([sys.executable, "-O", "-B", "-c", code], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_conformance_rules_sources_and_probe_labels_agree(self):
         self.assertEqual(PL.conformance(self.tasks), 0)

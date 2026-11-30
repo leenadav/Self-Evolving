@@ -2,6 +2,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import unittest
+import errors as E
 import chain as C, vocab as V
 
 PIDS = [e["pid"] for e in V.make_dev(64)]
@@ -44,9 +45,9 @@ class Chain(unittest.TestCase):
         self.assertEqual(C.statistic(C.plan_b(PIDS, 1, 16, 32))["distinct_planted"], 48)
 
     def test_bad_parameters_are_refused(self):
-        with self.assertRaises(AssertionError):
+        with self.assertRaises(E.Refusal):
             C.plan_a(PIDS, 1, 16, 8)     # 2h + d = 40, not 32
-        with self.assertRaises(AssertionError):
+        with self.assertRaises(E.Refusal):
             C.plan_a(PIDS[:10], 1, 12, 8)
 
     def test_deterministic(self):

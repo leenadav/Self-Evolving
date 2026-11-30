@@ -2,6 +2,7 @@
 Pre-fix forms are always literal comparisons (`T == K`, `(T & M) == K`, `T < K`), the same shapes that primitive-free tasks show; so the shown engine carries no relation text (rule (b)).
 One primitive per site, never two at one site (Theorist, 30 Nov). Offsets, widths and constants come from the task's own seeded draw; tasks sharing a pid share nothing else."""
 import hashlib
+import errors as E
 import random
 
 import engine_model as EM
@@ -22,7 +23,7 @@ class Alloc:
     def take(self, n, rng):
         self.cur += rng.randrange(0, 3)
         o = self.cur
-        assert o + n <= self.L, "message too short for the planned forms"
+        E.require(o + n <= self.L, "message too short for the planned forms", E.PlanRefusal)
         self.cur += n
         return o
 

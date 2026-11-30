@@ -2,6 +2,7 @@ import os, random, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import unittest
+import errors as E
 import engine_model as EM, plant as P, vocab as V
 
 DEV = V.make_dev(64)
@@ -14,9 +15,9 @@ def shapes(text):
 class MA(unittest.TestCase):
     def test_vocab_entries_are_the_three_public_fields(self):
         V.check(DEV)
-        with self.assertRaises(AssertionError):
+        with self.assertRaises(E.Refusal):
             V.check([dict(DEV[0], extra=1)] + DEV[1:])
-        with self.assertRaises(AssertionError):
+        with self.assertRaises(E.Refusal):
             V.check(DEV[:10])
 
     def test_each_atom_kind_plants_the_only_disagreement_and_the_fix_restores_agreement(self):

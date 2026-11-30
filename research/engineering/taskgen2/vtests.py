@@ -2,6 +2,7 @@
 rate exceeds chance (chance = max(mean |P_t|/|V|, best constant share), the CF's clause). (iii) MF4 id kinds disjoint across tasks, by the key holder's frozen mf4_ids.py (sha b71812da) on staged copies.
 The classifier is trained on one draw of the plan and tested on fresh task seeds of the same plan (same declared sets), n >= 200."""
 import collections, hashlib, importlib.util, json, math, os, shutil, tempfile
+import errors as E
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -11,7 +12,7 @@ MF4_PATH, MF4_SHA = os.path.join(REPO, "research", "experiments", "e_cum", "asse
 
 def _load(path, sha, name):
     data = open(path, "rb").read()
-    assert hashlib.sha256(data).hexdigest() == sha, "%s is not the frozen file" % os.path.basename(path)
+    E.require(hashlib.sha256(data).hexdigest() == sha, "%s is not the frozen file" % os.path.basename(path), E.FrozenFileMismatch)
     spec = importlib.util.spec_from_file_location(name, path)
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     return m
@@ -62,9 +63,14 @@ def chance(test_recs, v_size):
     return max(best_const, mean_frac), best_const, mean_frac
 
 
-def leak_test(train_recs, test_recs, v_size, tok_fn=None):
-    """FAIL iff the Wilson lower 95% bound of the top-1 hit rate exceeds chance. n >= 200 test tasks required."""
-    assert len(test_recs) >= 200, "the leak test needs n >= 200 fresh tasks"
+def leak_test(train_recs, test_recs, v_size):
+    """Production entry: the tokenizer is fixed (MF9 form tokens of the shown engine plus probes_train tokens) and its name is in the output. The frozen run must use this function."""
+    return _leak_test(train_recs, test_recs, v_size, None)
+
+
+def _leak_test(train_recs, test_recs, v_size, tok_fn):
+    """FAIL iff the Wilson lower 95% bound of the top-1 hit rate exceeds chance. n >= 200 test tasks required. tok_fn is for the power check in tests only."""
+    E.require(len(test_recs) >= 200, "the leak test needs n >= 200 fresh tasks", E.TooFewTasks)
     mf9 = _load(MF9_PATH, MF9_SHA, "mf9_frozen")
     tf = tok_fn or (lambda r: tokens(r, mf9))
     nb = NaiveBayes().fit([(tf(r), p) for r in train_recs for p in r["pids"]])
@@ -72,7 +78,7 @@ def leak_test(train_recs, test_recs, v_size, tok_fn=None):
     n = len(test_recs)
     ch, bc, mf = chance(test_recs, v_size)
     lo = wilson_lower(hits, n)
-    out = {"classifier": NaiveBayes.NAME, "n": n, "hits": hits, "hit_rate": hits / n, "wilson_lower_95": lo, "chance": ch, "best_constant_share": bc, "mean_P_over_V": mf, "fails": lo > ch}
+    out = {"classifier": NaiveBayes.NAME, "tokenizer": "mf9-form-tokens.v1" if tok_fn is None else "CUSTOM (not a frozen run)", "n": n, "hits": hits, "hit_rate": hits / n, "wilson_lower_95": lo, "chance": ch, "best_constant_share": bc, "mean_P_over_V": mf, "fails": lo > ch}
     for role in ("hub", "decoy"):
         sub = [r for r in test_recs if r["role"] == role]
         if sub:

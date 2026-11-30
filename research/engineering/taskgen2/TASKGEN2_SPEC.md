@@ -32,3 +32,9 @@ A task whose eng, gap or site MF4 id equals one already taken in the chain is re
 
 ## 9. What the numbers in the repo mean (CF, 30 Nov)
 Any leak-test, V-test or conformance number in the repository was obtained on a DEV vocabulary (`make_dev`) and a made-up test plan seed that is not a dev draw. The real run uses the key holder's V, fresh seeds and the frozen, hashed code. A planted-marker check shows detection of strong leaks only (a marker repeated 60 times); weaker leaks are not excluded. Decoy-versus-hub hit rates rest on 8 of 128 tasks per chain and are not findings.
+
+## 10. Seeds and refusals in the code (CF review of d401c921, items 1-3)
+- `plan_seed` in `spec_params.json` is always null in the repo. The key holder's draw seed is SECRET, passed at run time (`spec.load(mode="frozen", seed=...)`) and must differ from `dev_plan_seed`. `dev_plan_seed` = `taskgen2-dev-public-1` is a separate PUBLIC value for public dev draws, each logged in `v12_seeds_used.jsonl` before it is run. Unit tests use mode "test" with made-up seeds that are not dev draws. For plan A the top share 11/128 does not depend on the seed, so the public dev seed does not leak the real one.
+- Every refusal (null or equal seed, short V, bad plan, frozen-file hash mismatch, n < 200, redraw cap) is an explicit exception from `errors.py`, never an `assert`; a test runs the modules under `python -O` and requires the refusals.
+- The production `leak_test` has no tokenizer parameter and writes `"tokenizer": "mf9-form-tokens.v1"` into its output; the audit checks that string and the classifier name `taskgen2.vtests.NaiveBayes.v1`. The tokenizer override exists only in the private `_leak_test` for the power check in tests.
+- Freeze: `vtests.py` (the classifier's code hash is its file hash) and `tests/test_conformance.py` are hashed after this commit and before the dev draw; a later edit, even a comment, changes the hash.

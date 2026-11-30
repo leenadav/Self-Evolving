@@ -2,6 +2,7 @@
 Everything else about a primitive (offsets, constants, mask, rule, site) is drawn per task from a seeded grid and is not part of V, so tasks that share a pid share nothing else.
 V itself is supplied by the key holder (>= 64 entries, hash-committed by them). dev_vocab.json is a DEV vocabulary for tests only and is never used for a pool."""
 import hashlib, json
+import errors as E
 
 ATOM_KINDS = ("feq", "lenrel", "sum8", "mask_eq", "lt_field")
 ENTRY_KEYS = ("pid", "atom_kind", "field_widths")
@@ -16,14 +17,14 @@ def load(path, min_size=MIN_V):
 
 
 def check(v, min_size=MIN_V):
-    assert isinstance(v, list) and len(v) >= min_size, "V needs at least %d primitives" % min_size
+    E.require(isinstance(v, list) and len(v) >= min_size, "V needs at least %d primitives" % min_size, E.VocabularyRefusal)
     seen = set()
     for e in v:
-        assert tuple(sorted(e)) == tuple(sorted(ENTRY_KEYS)), "a V entry has exactly the public fields %s: %s" % (ENTRY_KEYS, sorted(e))
-        assert e["atom_kind"] in ATOM_KINDS, "unknown atom kind %r" % e["atom_kind"]
-        assert e["pid"] not in seen, "duplicate pid"
+        E.require(tuple(sorted(e)) == tuple(sorted(ENTRY_KEYS)), "a V entry has exactly the public fields %s: %s" % (ENTRY_KEYS, sorted(e)), E.VocabularyRefusal)
+        E.require(e["atom_kind"] in ATOM_KINDS, "unknown atom kind %r" % e["atom_kind"], E.VocabularyRefusal)
+        E.require(e["pid"] not in seen, "duplicate pid", E.VocabularyRefusal)
         seen.add(e["pid"])
-        assert isinstance(e["field_widths"], list) and all(w in (1, 2) for w in e["field_widths"]) and len(e["field_widths"]) == WIDTHS[e["atom_kind"]], "bad field_widths for %s" % e["atom_kind"]
+        E.require(isinstance(e["field_widths"], list) and all(w in (1, 2) for w in e["field_widths"]) and len(e["field_widths"]) == WIDTHS[e["atom_kind"]], "bad field_widths for %s" % e["atom_kind"], E.VocabularyRefusal)
     return True
 
 

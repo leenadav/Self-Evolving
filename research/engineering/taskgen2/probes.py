@@ -2,6 +2,7 @@
 whatever it plants (the tags are not allowed to carry the primitive); only if a part has fewer than MIN_DISAGREE disagreeing probes are extra pos witnesses of the SITE rules appended (the only
 place where the primitive's rule shapes the set, and then only through which label is witnessed), up to a cap, and the part fails loudly if it still has too few."""
 import random
+import errors as E
 
 import engine_model as EM
 
@@ -45,5 +46,5 @@ def make_part(task, rng, n, eng, ora):
         out.append((m, ora(m), "pos:%s" % labs[i]))
         dis += eng(m) != ora(m)
         extra += 1
-    assert dis >= MIN_DISAGREE, "part has only %d disagreeing probes" % dis
+    E.require(dis >= MIN_DISAGREE, "part has only %d disagreeing probes" % dis, E.PlanRefusal)
     return out
