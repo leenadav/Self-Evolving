@@ -19,3 +19,5 @@ report_sha256 f68196b90bb368aff6118148066056cb78b48e83e7241a28f2a3803899087a65. 
 Entries 10 and 11 (verdict_read_start and verdict_read_end, appended by the PI per the CF ruling) end the ledger; the copy here is byte-identical to the live ledger.
 
 Entry 12 (v11r2_seeds_registered, 14:24:09Z) registers seeds 20001-20240 for the V11 rev 2 rerun on the independent kind-share mode, before any draw (plan sha 30cd9186…, commit f2a9103). The pin entry (merge commit of #330) must be appended before the first draw.
+
+Entry 15 (taskgen2_refsolver_hash, 17:59:52Z) records the taskgen/2 reference solver: refsolver.py sha256 62fb5c59..., commit e014ac3e, frozen from this entry. entry_sha256 3e5d248dac876ed7340630042fdeb95bdd75d5d3e9a59f2c3c04b9ea7a662232.
