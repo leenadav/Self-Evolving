@@ -19,7 +19,7 @@ One count per arm, S_arm = the number of the 73 primary clusters solved, read in
 | **Falsified** | B0 > A0, significant at one-sided 0.05: the no-LLM program beats the system on this engine |
 | **Not distinguished** | none of the above; the discordant counts and both one-sided p-values are printed |
 | **Placebo flag** | A0 does not beat R: whatever A0 solved, the verifier and the budget alone can solve it, and no other reading is issued |
-| **NOT TESTED** | section 8 |
+| **NOT TESTED** | section 8 (supply, signal or infrastructure) |
 
 A2 (if run) is a **secondary** reading against A0, against B0 and against R, with no multiplicity claim. The result is stated as a count with its test, never as "the engine works".
 
@@ -105,6 +105,7 @@ Primary: the two exact one-sided McNemar tests of section 1 on the 73 paired clu
 ## 8. Validity and NOT TESTED (decided mechanically by the key holder before any arm runs)
 
 - **Determinism.** **Done by the key holder on the baseline:** 3 repetitions of the gap run gave identical results on all 2,211 scenarios and on 73 of 73 clusters (130 of 130), with 89 passed, 583 failed and 281 errors each time (**one container and the pinned wheelhouse only, not tested across machines**). **The floor of 60 stays** for the arms' final trees (the double scoring of section 4 is where a nondeterministic win would show). The pristine baseline suite is run **3 times**; any scenario whose outcome differs is nondeterministic, its cluster is **excluded and listed**, and **the primary denominator must stay at 60 or more of the 73**, else H-M5 is **NOT TESTED (supply)**, never padded. The 432 + 1 skipped unit-test state must reproduce. **After the determinism check the power table of section 6 is printed at the actual denominator** (`m5_power.py --n <denominator>`) and hashed into the seal before any arm runs; the floor of 60 and the material line of 8 are fixed now and do not move.
+- **Signal (the oracle's reach).** The key holder computes the **pool-match count** (one integer: how many inputs of the frozen specification-example pool match a hidden scenario, ORACLE_SPEC_M5 section 6) with the extractor and pool frozen by hash first. **If the count is below the signal floor, committed by hash before the count is computed (suggested 50), H-M5 is NOT TESTED (signal)**, decided before any arm runs; the floor is not changed after the count. Reason: with too few reachable scenarios the oracle cannot tell any arm which gaps exist, and a count of clusters would measure nothing about the arms.
 - **Infrastructure.** If the scoring container cannot reproduce the baseline counts (864 gaps, F0, 432 + 1) or the binding test fails, H-M5 is **NOT TESTED (infrastructure)** and is not repaired during the run.
 - **Per-arm invalidity.** A run is invalid only for an intervention in the steering log, a provenance violation, a failed integrity check (section 5) that cannot be repaired from the checkpoint, never for an unfavourable outcome.
 - **A reading the list calls NOT TESTED is NOT TESTED whatever the arms did.**
@@ -120,7 +121,7 @@ Primary: the two exact one-sided McNemar tests of section 1 on the 73 paired clu
 
 ## 10. Freeze and custody
 
-**Hash-freeze before any builder receives the copy:** this file; rule R1 (verbatim above); the key (draft 51f2d2d1…2db, final hash on main); the cluster map, the F0 set and the stale-tag list (hashes); the pristine scoring tree and the scoring script; the container image and the binding-test output; the four arm trees (A0, B0, R, and A2 if run) and the adapter, each by hash; the **oracle's input-normalisation rule** (condition 4 of 3.1), the oracle harness and its answer-file pattern, the budget values and every seed; `m5_power.py`. A change after the freeze is a new study. **Custody:** the key holder holds the key, the sealed engine and the scoring; only hashes and counts enter the repository; the builders never read the sealed selection or this engine's identity; the Engineer never sees the key.
+**Hash-freeze before any builder receives the copy:** this file; rule R1 (verbatim above); the key (draft 51f2d2d1…2db, final hash on main); the cluster map, the F0 set and the stale-tag list (hashes); the pristine scoring tree and the scoring script; the container image and the binding-test output; the four arm trees (A0, B0, R, and A2 if run) and the adapter, each by hash; the **oracle's input-normalisation rule** (condition 4 of 3.1), the oracle harness and its answer-file pattern, `ORACLE_SPEC_M5.md`, **the specification-example extractor and pool, and the signal floor (all by hash, before the pool-match count is computed)**, the published malformed-request rule, the budget values and every seed; `m5_power.py`. A change after the freeze is a new study. **Custody:** the key holder holds the key, the sealed engine and the scoring; only hashes and counts enter the repository; the builders never read the sealed selection or this engine's identity; the Engineer never sees the key.
 
 ## 11. Open items for the reviewers
 
