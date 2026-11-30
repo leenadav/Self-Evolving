@@ -286,6 +286,9 @@ class Run(object):
         for k in knowledge:
             prov = k.get("provenance") if k.get("provenance") in S.PROVENANCE else "acquired"
             self.store.append("verification", prov, {"stage": "knowledge_in", "gap": gap["id"], "record": k})
+        # the per-gap knowledge-list hash every arm must reproduce from the same adapter.acquire(gap) (CF, labels ruling)
+        self.store.append("verification", "acquired", {"stage": "knowledge_hash", "gap": gap["id"], "n": len(knowledge),
+                                                       "knowledge_sha256": hashlib.sha256(S.canonical(knowledge).encode()).hexdigest()})
         cur["acquisition_cpu_s"] = cpu_s() - t0
         t1 = cpu_s()
         cands = list(self.ad.candidates(m1, knowledge))

@@ -524,5 +524,8 @@ class LengthKnowledgeIsShared(unittest.TestCase):
             r.acquire({"id": "g", "m1": {"gap_id": "g"}})
             ks = [x["payload"]["record"] for x in S.read_records(os.path.join(d, "l.jsonl")) if x["payload"].get("stage") == "knowledge_in"]
             self.assertEqual(len(ks), want, flag)
+            hs = [x["payload"] for x in S.read_records(os.path.join(d, "l.jsonl")) if x["payload"].get("stage") == "knowledge_hash"]
+            import hashlib
+            self.assertEqual(hs[0]["knowledge_sha256"], hashlib.sha256(S.canonical(ks).encode()).hexdigest())   # an arm's hash of the same list
             import shutil
             shutil.rmtree(d)
