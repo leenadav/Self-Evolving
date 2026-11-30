@@ -28,10 +28,17 @@ tested below |C_t| = 16.
    `env -i python3 -B carryover_f_split.py --in carry_f_P.json --out carry_f_split_P.json`. The released counters and
    the pairing come from that file. `carryover_f.py`'s own `rejected_rate` is not released. Where a carry_g task has
    several rejections, the pairing takes the reason of the first one logged, which the script's docstring states.
+   The script asserts that every logged evaluation agrees with the guard (admitted: |C_t| ≥ 4 and at most |C_t|/16
+   accepted; zero-accept rejections have at least one accepted; rate rejections more than |C_t|/16) and that no task
+   id repeats within an arm; a failed assert aborts the run, and the custody record says so.
+5. **Unlogged.** `wrong_removed_by_reason["unlogged"]` (a wrong use removed with no logged rejection) is released
+   too. A nonzero value means the pairing is not reportable, and no claim by reason is made.
+
+Shas are restated at F-A1's merge commit, as for F.
 
 | File | sha256 |
 |---|---|
-| carryover_f_split.py | edbac4cf8dcf68af3aff45baa152c4cb2bc18d6a18f65144f90d7bdf3abce0f2 |
+| carryover_f_split.py | 6f47bbb1c1b92dba6b458721e6f92a2e7a907c317010f903c71dc7071778b5d3 |
 
 On the demo replay of `carryover_f.py`, the split gives carry_g: 4 admitted, 1 rejected by size, 0 by zero-accept,
 0 by rate. The one wrong use removed was removed by size.
