@@ -248,8 +248,12 @@ class EvoShim(object):
             raw = [c for c in raw if self.keep(c)]
         self.system_list[item["id"]] = [(c.get("candidate_id"), c["diff"]) for c in raw]
         info = {"n_knowledge": len(know), "n_list": len(raw)}
-        if self.canonical is not None:
+        ksha = getattr(sys.modules.get(type(self.p).__module__), "knowledge_sha256", None)   # the adapter's asserted hash
+        if callable(ksha):
+            info["knowledge_sha256"], info["knowledge_sha256_fn"] = ksha(know), "adapter.knowledge_sha256"
+        elif self.canonical is not None:
             info["knowledge_sha256"] = hashlib.sha256(self.canonical(know).encode()).hexdigest()
+            info["knowledge_sha256_fn"] = "core.store.canonical"
         out, seen = [], set()
         for c in raw:
             meta = c.get("meta") or {}
