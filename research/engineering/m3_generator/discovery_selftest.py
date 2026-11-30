@@ -383,7 +383,7 @@ def _profile(rows):
 
 def v15(n, beta, tn):
     """Uniformity of the gap kind's share rank among all kinds: the randomised probability-integral transform u = (rank - 1 + U) / S of the gap kind's share rank
-    (rank 1 = smallest share; U seeded) must pass a Kolmogorov-Smirnov test against U(0,1) at alpha = 0.01. Also reports the re-pick count and the refusal rate."""
+    (rank 1 = smallest share; U seeded) must pass a Kolmogorov-Smirnov test against U(0,1) at alpha = 0.05/9 (ALPHA). Also reports the accepted and refused share profiles and the refusal rate."""
     import random
     old = CFG["independent"]
     CFG["independent"] = True
@@ -404,7 +404,7 @@ def v15(n, beta, tn):
     num = {"tasks": len(u), "ks_D": round(d, 4), "ks_p": round(p, 4), "alpha": ALPHA_KS, "accepted_profile": _profile([{"min_share": t.kind_share["min_share"], "max_share": t.kind_share["max_share"], "n_kinds": t.kind_share["n_kinds"]} for t in tasks]),
            "refused_profile": _profile([p for t in tasks for p in t.draw_info["kind_share_refused_profiles"]]),
            "refusals_total": sum(ref), "refusal_rate": round(sum(ref) / float(sum(ref) + len(ref)), 4)}
-    return result("V15 gap-kind share rank uniform", p > ALPHA_KS, num, "KS p > 0.01 on the randomised PIT of the gap kind's share rank; re-picks and refusals reported")
+    return result("V15 gap-kind share rank uniform", p > ALPHA_KS, num, "KS p > alpha (0.05/9) on the randomised PIT of the gap kind's share rank; accepted and refused share profiles and the refusal rate reported")
 
 
 def _site_specs(t):
@@ -467,7 +467,49 @@ def v16(n, beta, tn):
             cell = {"tasks": len(allv), "excess": round(sum(allv) / float(len(allv)), 4), "ci": [round(lo, 4), round(hi, 4)], "contains_zero": lo <= 0.0 <= hi}
             res["%s_k%d" % (d, k)] = cell
             ok &= cell["contains_zero"]
+    res["tasks_drawn"] = n
+    res["tasks_with_gap_at_a_guard_site"] = len(rows)
     return result("V16 within-kind feature ranker at chance (g-sites)", ok, res, "B-V11 surface features without the kind prior: (1 - alpha) bootstrap CI of (hit - chance) contains 0 at k=1 and k=10, both directions")
+
+
+PLANT_PAD = (16, 64)
+
+
+def v16_power(n, beta, tn):
+    """Power control for V16 (CF condition 3), run on the same tasks as V16: a leak is planted by lengthening every GAP input of the traffic by PAD zero bytes (a surface feature within the
+    gap kind: the length class and the byte histogram move), and the same ranker must then detect it. The control passes iff, at PAD = 64, at least one of the four cells has an interval that
+    excludes 0 (a detection); PAD = 16 is reported as a graded point. Not part of V16's verdict and not a baseline."""
+    import random
+    old = CFG["independent"]
+    CFG["independent"] = True
+    try:
+        tasks = dev_tasks(n, beta=beta)
+        traffic = [(t, D.traffic_for(t, beta, tn)) for t in tasks]
+    finally:
+        CFG["independent"] = old
+    out, detected = {}, False
+    for pad in PLANT_PAD:
+        rows = []
+        for t, (xs, gap_idx) in traffic:
+            gs = set(gap_idx)
+            xp = [x + b"\x00" * pad if i in gs else x for i, x in enumerate(xs)]
+            sc = _within_kind_feature_scores(t, xp)
+            g = {sid: v for sid, v in sc.items() if ".g" in sid}
+            if t.site["id"] in g:
+                rows.append((t, g))
+        cells = {}
+        for d in ("ascending", "descending"):
+            for k in (1, 10):
+                by_fam = collections.defaultdict(list)
+                for t, g in rows:
+                    by_fam[t.family].append(_expected_hit(g, t.site["id"], k, d == "ascending") - min(1.0, k / float(len(g))))
+                allv = [x for v in by_fam.values() for x in v]
+                lo, hi = _boot_ci(by_fam, random.Random(1700 + k))
+                cells["%s_k%d" % (d, k)] = {"tasks": len(allv), "excess": round(sum(allv) / float(len(allv)), 4), "ci": [round(lo, 4), round(hi, 4)], "detected": not (lo <= 0.0 <= hi)}
+        out["pad_%d" % pad] = cells
+        if pad == max(PLANT_PAD):
+            detected = any(c["detected"] for c in cells.values())
+    return result("V16P planted-leak power control", detected, out, "at PAD = 64 at least one cell's (1 - alpha) interval excludes 0")
 
 
 def main():
@@ -484,7 +526,7 @@ def main():
     CFG["relabel"] = a.relabel_share
     CFG["independent"] = a.independent_kind_share
     CFG["offset"] = a.offset
-    run = {"V1": lambda: v1(a.n, a.beta, a.traffic_n), "V4": lambda: v4(a.n, a.beta, a.traffic_n), "V5": lambda: v5(a.n), "V11": lambda: v11(a.n, a.beta, a.traffic_n), "V12": lambda: v12(a.n, a.beta, a.traffic_n), "V13": lambda: v13(a.n, a.beta, a.traffic_n), "V14": lambda: v14(a.n, a.beta, a.traffic_n), "V15": lambda: v15(a.n, a.beta, a.traffic_n), "V16": lambda: v16(a.n, a.beta, a.traffic_n)}
+    run = {"V1": lambda: v1(a.n, a.beta, a.traffic_n), "V4": lambda: v4(a.n, a.beta, a.traffic_n), "V5": lambda: v5(a.n), "V11": lambda: v11(a.n, a.beta, a.traffic_n), "V12": lambda: v12(a.n, a.beta, a.traffic_n), "V13": lambda: v13(a.n, a.beta, a.traffic_n), "V14": lambda: v14(a.n, a.beta, a.traffic_n), "V15": lambda: v15(a.n, a.beta, a.traffic_n), "V16": lambda: v16(a.n, a.beta, a.traffic_n), "V16P": lambda: v16_power(a.n, a.beta, a.traffic_n), "V15R": lambda: v15(a.n, a.beta, a.traffic_n)}
     res = []
     for k in a.only.split(","):
         r = run[k]()

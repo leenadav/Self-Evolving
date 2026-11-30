@@ -48,3 +48,13 @@ Revision 1 (this file above, commit 9b46ea4) failed V15 on its first run: KS D 0
   kinds) of accepted versus refused tasks, and the refusal rate. The refusal criterion belongs to the generator's declared population in this mode: *engines with min kind share >= beta*.
 - The rerun uses development indices offset by 5000 (`--offset 5000`), not the tasks of the first run; seed 11, 200 tasks, same alpha 0.05/9, same bootstrap size.
 - Fields: `kind_share` records min_share, max_share, n_kinds (no `restricted`, no eligible set).
+
+## Additions after the CF's review of revision 1 and 2 (committed before the control and the population report run)
+- **V16 power control (`V16P`).** Same tasks, same traffic, same ranker as V16, but every gap input of the traffic is lengthened by PAD zero bytes (a surface feature inside the gap kind). It must
+  detect the leak: at PAD = 64 at least one of the four cells has a (1 - alpha) interval that excludes 0; PAD = 16 is a graded point, reported. Not part of V16's verdict. V16 reports the number
+  of tasks drawn and the number whose gap site is a guard site (the only ones that count).
+- **Run counts, alpha not re-spent.** V15 run 1 (revision 1, commit 9b46ea4) FAILED; run 2 is the same test on the revised generator (revision 2, commit 8e79234, indices offset by 5000). V14 and V16
+  run on the revised generator because the task population changed. No other test is retuned; alpha stays 0.05/9.
+- **Population report (`kind_share_population.py`)**, per beta in {0.005, 0.01, 0.02, 0.05}, over 400 draw indices at seed 11: refusal rate (refused tasks / (refused + accepted)); whether `tries_per_recipe` (40)
+  is exhausted (reported, never raised); for accepted versus refused tasks the number of kinds, min share, family, key and recipe; and the realised (key, recipe) of the independent mode against the
+  legacy mode on the same indices (the recipe draw precedes any refusal, so they must be identical where both succeed). `restricted` no longer exists in the key.
