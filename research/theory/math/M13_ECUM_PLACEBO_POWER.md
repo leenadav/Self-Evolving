@@ -76,3 +76,32 @@ This matches the IE demo's IRRELEVANT ≤ SELF. Two consequences:
 - The baselines author's marginal/joint split on the second chain: send σ of the paired SELF − SHUFFLED difference
   and the per-family DE, and this table is redone with them.
 - The IE: report SELF − SHUFFLED per cycle (1 to 4), to see whether the relational part grows with the store or stays at 0.
+
+## 5. H-CUM-2's lines (PI request, after the CF cleared M13) [T, G]
+
+**Falsification line: ℓ = m/2 = ½ log₂ 0.7 = −0.257 bits**, that is SELF ≤ 0.837 × SHUFFLED in geometric-mean cost.
+The reason: "content-specific" is a claim that the relational part carries at least half of the material gain, on
+H-CUM-1's own log scale. ℓ is derived from the frozen m, not from any demo number. It also sits far below what
+relational knowledge gives where it applies: M12 §4 measured 3.36 bits for a cross-task count prior at the
+operator level. A smaller line makes the falsified reading too weak to use (below).
+
+Power with N = 124 late tasks, one-sided 95 %, using e_cum_power.py:
+
+| σ | DE | falsified at true 0, ℓ = −0.257 | ℓ = −0.152 (CF's −0.15) | ℓ = −0.322 | supported (UB < 0) at true −0.30 | falsely falsified at true −0.30, ℓ = −0.257 |
+|---|---|---|---|---|---|---|
+| 1.0 | 1 | **0.89** | 0.52 | 0.97 | 0.96 | 0.017 |
+| 1.0 | 2 | **0.65** | 0.33 | 0.81 | 0.76 | 0.024 |
+| 1.5 | 1 | **0.60** | 0.30 | 0.77 | 0.72 | 0.025 |
+| 1.5 | 2 | **0.38** | 0.20 | 0.52 | 0.47 | 0.031 |
+
+- At −0.15, a true null is falsified with probability only 0.20 to 0.52. It would be read as inconclusive most of the
+  time, which is the ACQ-1 failure mode. At −0.257 that probability is 0.38 to 0.89, and a true 0.30-bit effect is
+  falsified with probability under 0.04.
+- **Material line: none separate.** At a true 0.30 bits, P(UB ≤ ℓ) is only 0.08 to 0.12. A material reading would
+  almost never be reached, and its absence would invite a misreading. Proposed four-way reading:
+  - **supported:** UB < 0;
+  - **real but below the line:** UB < 0 and LB > ℓ;
+  - **falsified (no meaningful content-specific gain):** LB > ℓ and UB ≥ 0;
+  - **inconclusive** otherwise.
+- **The IE's demo, per cycle:** SELF − SHUFFLED = 0 / +0.008 / 0 / 0, with 7 informative tasks and at most 7
+  store entries. It is consistent with M13's prediction and too thin to size anything. ℓ is not fitted to it.
