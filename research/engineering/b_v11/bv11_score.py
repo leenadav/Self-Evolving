@@ -7,11 +7,13 @@ tasks.json: ["s12/E1-s1-i3", ...] (the 84 Q-M-27 test tasks)."""
 import argparse
 import hashlib
 import json
+import math
 import os
 import random
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+N_SALTS = 200
 sys.path.insert(0, HERE)
 import b_v11 as B  # noqa: E402
 
@@ -68,6 +70,23 @@ def main():
             if order == "asc":
                 row["tied_share"] = r["tied_share"]
                 row["unknown_tag_messages"] = r["unknown_tag_messages"]
+        ids = [x["id"] for x in spec["sites"]]
+        gsites = [i for i in ids if ".g" in i]
+        row["gap_is_g_site"] = ".g" in key["gap_site_id"]
+        row["n_g_sites"] = len(gsites)
+        # random control: the mean over N_SALTS salts, each a full re-rank by sha256(salt-i + site id); g-first control: g-sites first (each salt), then the rest
+        rh, gh = {1: 0.0, 10: 0.0}, {1: 0.0, 10: 0.0}
+        for si in range(N_SALTS):
+            h = lambda i_: hashlib.sha256(("%s|rand|%d|%s" % (B.SALT, si, i_)).encode()).hexdigest()
+            rr = sorted(ids, key=h).index(key["gap_site_id"]) + 1
+            gg = sorted(ids, key=lambda i_: (0 if ".g" in i_ else 1, h(i_))).index(key["gap_site_id"]) + 1
+            for k in (1, 10):
+                rh[k] += (rr <= k) / float(N_SALTS)
+                gh[k] += (gg <= k) / float(N_SALTS)
+        row["random_salts_top1"], row["random_salts_top10"] = rh[1], rh[10]
+        row["gfirst_top1"], row["gfirst_top10"] = gh[1], gh[10]
+        row["gfirst_chance_top10"] = min(10, len(gsites)) / float(len(gsites)) if gsites else 0.0
+        row["gfirst_chance_top1"] = 1.0 / len(gsites) if gsites else 0.0
         rows.append(row)
 
     def summ(sel, order):
@@ -78,15 +97,32 @@ def main():
         for k, name in ((1, "top1"), (10, "top10")):
             hit = [1.0 if r[order + "_rank"] <= k else 0.0 for r in ts]
             ch = [min(k, r["M"]) / float(r["M"]) for r in ts]
-            out[name] = {"recall": sum(hit) / len(ts), "ci95_family_bootstrap": boot(hit, [r["family"] for r in ts]), "chance_mean": sum(ch) / len(ts)}
+            ci = boot(hit, [r["family"] for r in ts])
+            out[name] = {"recall": sum(hit) / len(ts), "ci95_family_bootstrap": ci, "upper95": ci[1], "chance_mean": sum(ch) / len(ts)}
+            d = [h - c for h, c in zip(hit, ch)]
+            md = sum(d) / len(d)
+            var = sum((x - md) ** 2 for x in d) / (len(d) - 1) if len(d) > 1 else 0.0
+            se_iid = (var / len(d)) ** 0.5
+            se_b = (ci[1] - ci[0]) / 3.92
+            deff = (se_b / se_iid) ** 2 if se_iid > 0 else 1.0
+            out[name]["recall_minus_chance"] = md
+            out[name]["design_effect"] = deff
+            gap = 0.10 - md
+            out[name]["n_tasks_to_exclude_plus_0.10"] = int(math.ceil((1.96 ** 2) * var * max(deff, 1.0) / (gap * gap))) if gap > 0 else None
         out["mean_rank"] = sum(r[order + "_rank"] for r in ts) / float(len(ts))
         out["mean_M"] = sum(r["M"] for r in ts) / float(len(ts))
         return out
     rep = {"schema": "b-v11-report/1", "b_v11_sha256": sha_file(os.path.join(HERE, "b_v11.py")), "scorer_sha256": sha_file(__file__), "tasks_list_sha256": sha_file(a.tasks),
-           "generator": a.gen, "primary": "asc", "labelled_controls": ["desc", "random"], "tie_share_mean": sum(r["tied_share"] for r in rows) / len(rows),
+           "generator": a.gen, "primary": "asc", "labelled_controls": ["desc", "random"], "gap_is_g_site_share": sum(r["gap_is_g_site"] for r in rows) / float(len(rows)), "n_salts": N_SALTS, "tie_share_mean": sum(r["tied_share"] for r in rows) / len(rows),
            "unknown_tag_messages_total": sum(r["unknown_tag_messages"] for r in rows), "strata": {}}
+    def ctl(sel, name, k, ch):
+        ts = [r for r in rows if sel(r)]
+        v = [r[name] for r in ts]
+        return {"recall": sum(v) / len(v), "ci95_family_bootstrap": boot(v, [r["family"] for r in ts]), "chance_mean": sum(r[ch] for r in ts) / len(ts)}
     for nm, sel in (("all", lambda r: True), ("relabel", lambda r: r["stratum"] == "relabel")):
         rep["strata"][nm] = {o: summ(sel, o) for o in ("asc", "desc", "random")}
+        rep["strata"][nm]["random_mean_over_%d_salts" % N_SALTS] = {"top1": ctl(sel, "random_salts_top1", 1, "random_salts_top1"), "top10": ctl(sel, "random_salts_top10", 10, "random_salts_top10")}
+        rep["strata"][nm]["g_first_then_hash_order_mean_over_salts"] = {"top1": ctl(sel, "gfirst_top1", 1, "gfirst_chance_top1"), "top10": ctl(sel, "gfirst_top10", 10, "gfirst_chance_top10")}
     rep["per_task"] = rows
     json.dump(rep, open(a.out, "w"), indent=1, sort_keys=True)
     print(json.dumps({k: rep["strata"]["all"]["asc"][k] for k in ("tasks", "top1", "top10", "mean_rank")}, sort_keys=True))
