@@ -1,0 +1,38 @@
+# MF3 statement: what the integration engineer saw of T
+
+Date: 2026-11-30, written 07:57 UTC. Author: the integration engineer thread (E-CUM components).
+Its sha256 is in `MF3_STATEMENT.sha256`.
+
+## What I saw
+
+1. **The public demo pool**, `/mnt/project-files/t_public/`: `engine.py`, the training and holdout probes,
+   `INTERFACE_PUBLIC.md` and its MANIFEST (`1e598536…`). I used it for grammar rev 1.
+2. **The M3 dev tasks** (public, development only).
+3. **Aggregate in-space counts of the sealed pools, as published in PREREG_E_CUM rev 4 (PR #214).** I read them at
+   about 07:50 UTC on 30 Nov, after the K-builder's schema existed. The counts are 65, 63 and 60 (23/23/14),
+   62 (28/22/12), L4 0, and 250/640.
+
+## What I did not see
+
+- No task, task id, probe, engine file or per-task figure from any sealed pool.
+- Nothing in `task_source_sealed_7c3e/`, `m5_selection_sealed_2b9d/` or `baseline_prompts_fadbd58b34ae/`. I never
+  read any of them.
+- No `oracle.py`, `claims.json` or `INDEX.json` of T, no `*.hidden` file, no verifier or scoring code and no key.
+
+## The schema is independent of the pool counts
+
+No key, field or limit of the E-CUM log schema (`ecum-accept/1`), of the store schema (`ecum-kstore/2`) or of the
+interleave exists because of a pool count. There is no L4 or stage field. The limits are fixed constants that do
+not depend on any pool: `S_MAX` = 256 KiB with the oldest entries evicted first, and `W` = 1/2.
+
+## Hashes
+
+| Item | Hash |
+|---|---|
+| K-builder schema (`k_builder.py --schema`) | `2ed0ba9cb9b5c95849a902a6fc7fa9322b94537c24ab24072a215a3c4ea4c0bc` |
+| `k_builder.py` | `18efcf949f7ebee159bc27e4f1b1b6ffc380f8267f90a1c017a814d718126720` |
+| `interleave.py` | `7ebb6882d5226eb100c4d1b7f4dc67bdcdfc57b5b01ebc67cd509da92cc55164` |
+
+The schema hash `2ed0ba9c…` supersedes `28d07907…`. Only the input description and the schema label changed, to
+match the contract falsifier's audit interface (`ecum_audit_cf.py`, schema `ecum-audit-input/1`). No rule for
+counting or keeping entries changed.
