@@ -16,3 +16,7 @@ COLD order: only blocks of labels implicated by a training probe the unedited en
 
 ## Scope of the reading (to be stated in the taskgen/2 spec, CF point 7)
 (d0)'s H and (d)'s gain are measured WITH THIS SOLVER. They are a proxy for the arms' real cost. The relation between this solver's H and the pilot arms' H is not checked, and (d0)'s "65% SELF of ORACLE" assumption is not tested by it. The cap Q is rev 5's; this file does not set it (the dev-pool run above uses 4096 for reporting only).
+
+## Before the dev draw (CF, 30 Nov 18:00Z; README-only addition, `refsolver.py` unchanged, sha 62fb5c59… stays)
+1. taskgen/2's primitive atoms (feq, lenrel, sum8, mask_eq, lt_field) may fall outside this grammar; 16-bit checksums and multi-clause fixes are censored. The dev run reports, **per atom kind: the censored share, the FRESH cost and the ORACLE cost**. A kind censored for every arm reads "NOT TESTED (design)" for (d0) and (d), as rev 6 says; the grammar is not extended afterwards.
+2. The atom_kind-to-descriptor mapping for the ORACLE store is the Engineer's: written and hashed (sha in the spec) before the dev draw, not chosen after seeing costs.
