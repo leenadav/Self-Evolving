@@ -26,11 +26,13 @@ mock harness, and every reported site really differs. On the mock, seeds 0 to 5 
 Per the PI's decision and the CF's reading, B0 has a fix step so that it competes on the primary score. It is written
 against an abstract grammar interface, the same shape for every arm: `initial_state`, `candidate_edits(site)`, `apply`,
 `deploy(state)` (the build) and `verify(state, site, env)`, where verify reaches the world only through `env.ask` (one oracle
-call) and `env.unit_run` (one unit-test run). **One oracle cap serves search and verification together**: `pipeline()` stops
-the search at 60% of Q and the fix step spends the rest, and the total never exceeds Q = 500. Unit-test runs are under a
+call) and `env.unit_run` (one unit-test run). **One Oracle object and counter serves search and verification together**: the search
+stops at the constant `Q_SEARCH = 300` in `fix_step.py` (frozen by its hash) and the fix step has Q minus the calls already
+used, never a budget of its own, so the total never exceeds Q = 500. The self-test counts every request at a mock harness,
+refused ones included, and asserts the total. Unit-test runs are under a
 common cap `unit_cap`, a required parameter with no default. Sites shortest first; each site's edits in a fixed, seeded
 order; the first edit that verifies is kept; no ranking, no learning; failed edits are dropped. "Sites found" is a
-diagnostic only. The real grammar and its accept rule arrive at handoff; the 60% split is this arm's own fixed choice.
+diagnostic only. The real grammar and its accept rule arrive at handoff; Q_SEARCH = 300 is this arm's own fixed choice.
 
 On the mock: total oracle calls 305 of 500 (search 300, verification 5), 1 unit run, one gap removed (negmod), the
 regressing decoy rejected, identical over 3 reps, and the caps hold at Q = 40 and unit cap 2.

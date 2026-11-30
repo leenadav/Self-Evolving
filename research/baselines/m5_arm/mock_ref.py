@@ -99,9 +99,19 @@ class MockGrammar:
 
 def fix_test(m):
     import fix_step
-    runs = []
+    runs = []; requests = []                       # the mock harness counts EVERY request that reaches it, refused ones too
+    def counting(g, refuse_every=0):
+        def raw(data, ctx):
+            requests.append(1)
+            if refuse_every and len(requests) % refuse_every == 0: return None      # a refused call: no answer, still counted
+            return g.raw(data, ctx)
+        return raw
     for _ in range(3):
-        g = MockGrammar(); runs.append(fix_step.pipeline(g.raw, POOL, g, unit_cap=60, seed=0, q=m.Q))
+        g = MockGrammar(); requests.clear(); runs.append(fix_step.pipeline(counting(g), POOL, g, unit_cap=60, seed=0, q=m.Q))
+        assert len(requests) == runs[-1]["oracle_calls_total"] <= m.Q, (len(requests), runs[-1]["oracle_calls_total"])
+    g = MockGrammar(); requests.clear(); rf = fix_step.pipeline(counting(g, refuse_every=7), POOL, g, unit_cap=60, seed=0, q=m.Q)
+    assert len(requests) == rf["oracle_calls_total"] <= m.Q, "with refusals: %d requests vs %d" % (len(requests), rf["oracle_calls_total"])
+    assert rf["search_calls"] <= fix_step.Q_SEARCH
     assert len({json.dumps(x["fix"]["kept"]) for x in runs}) == 1, "fix step not deterministic"
     r = runs[0]; f = r["fix"]
     assert r["oracle_calls_total"] <= m.Q, "Q exceeded: %d" % r["oracle_calls_total"]
