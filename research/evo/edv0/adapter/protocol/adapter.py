@@ -114,7 +114,9 @@ def _reroot(diff):
 
 class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
-                 m1_vocab="exact"):
+                 m1_vocab="exact", go_only=False):
+        # go_only: read nothing of the clone outside go/ (no PROTOCOLS.md in evidence/acquire, perf on dev-flow workloads only)
+        self.go_only = go_only
         self.clone_dir, self.workdir = os.path.abspath(clone_dir), os.path.abspath(workdir)
         self.traffic = [os.path.abspath(t) for t in traffic]
         self.m1_vocab = m1_vocab  # "exact" (default, m1_exact.py) or "modal" (the frozen M1 as is)
@@ -209,7 +211,7 @@ class ProtocolAdapter(object):
             pack = f.read()
         release = (json.loads(pack.decode("utf-8")).get("release") or {})
         info = self.built.get(artifact) or {}
-        detector = {"base_commit": CL.pins()["base_commit"], "tree_id": info.get("tree_sha256") or self.tree_id(), "artifact_sha256": asha,
+        detector = {"base_commit": CL.base_of(self.clone_dir), "tree_id": info.get("tree_sha256") or self.tree_id(), "artifact_sha256": asha,
                     "candidate_of": info.get("parent_tree")}
         ruleset = {"content_version": release.get("version"), "content_digest": release.get("digest"), "content_sha256": _sha(pack)}
         profile = "replay of a synthesised IPv4 session through the full analyzer (protodetect replay, kind session); %s; no ports or timing" % CL.pins()["go_version"]
@@ -353,7 +355,7 @@ class ProtocolAdapter(object):
                 fams[m["expected"]] = fams.get(m["expected"], 0) + 1
         hint = max(sorted(fams), key=lambda k: fams[k]) if fams else None
         conflicting = any(len(set(F.expected(f) for f in self.by_id[i]["families"])) > 1 for i in ids)
-        excl = IN.exclusions(self.clone_dir, [hint] if hint else [])
+        excl = [] if self.go_only else IN.exclusions(self.clone_dir, [hint] if hint else [])
         documented = bool(hint) and any(hint in e["families"] for e in excl)
         return {"n_samples": len(ids), "has_structure": has_structure, "high_entropy_share": round(len(hi) / max(len(payloads), 1), 3),
                 "documented_exclusion": documented, "spec_supports": bool(hint) and fams[hint] * 2 > len(ids) and has_structure,
@@ -372,7 +374,7 @@ class ProtocolAdapter(object):
         if ev["family_hint"]:
             recs.append({"kind": "label", "payload": {"family": ev["family_hint"], "n": ev["n_samples"]}, "provenance": "supplied",
                          "source": "traffic labels (families.py)"})
-            for e in IN.exclusions(self.clone_dir, [ev["family_hint"]]):
+            for e in ([] if self.go_only else IN.exclusions(self.clone_dir, [ev["family_hint"]])):
                 if ev["family_hint"] in e["families"]:
                     recs.append({"kind": "documentation", "payload": e, "provenance": "supplied", "source": "PROTOCOLS.md"})
         rep = dict(self.m1_raw)
@@ -463,11 +465,11 @@ class ProtocolAdapter(object):
             return {"ok": True, "artifact": res["artifact"], "artifact_sha256": res["artifact_sha256"], "seconds": res["seconds"]}
         return {"ok": False, "error": res["error"]}
 
-    def _witness(self, iid, expected, observed, gap_id, cand_id):
+    def _witness(self, iid, expected, observed, gap_id, cand_id, in_gap=None):
         m = self.by_id[iid]
         return {"id": "w_" + _sha(("%s|%s|%s" % (iid, expected, observed)).encode())[:16], "kind": "failure_witness", "format": "evo-input/1",
                 "input_hex": self._input_bytes(iid).hex(), "transport": m.get("transport"), "expected": expected, "observed": observed,
-                "gap_id": gap_id, "candidate_id": cand_id}
+                "gap_id": gap_id, "candidate_id": cand_id, "input_id": iid, "in_gap": in_gap}
 
     def dev_verify(self, artifact, gap, run_go_test=True):
         """Development-traffic verdict for a candidate build against the current clone's build. VALID needs gain > 0, no harm, no new
@@ -500,7 +502,8 @@ class ProtocolAdapter(object):
             if i not in gap_ids:
                 harm.append(i)
             if len(witnesses) < MAX_WITNESSES:
-                witnesses.append(self._witness(i, lab if lab is not None else b, a, gap.get("gap_id"), (info or {}).get("artifact_sha256")))
+                witnesses.append(self._witness(i, lab if lab is not None else b, a, gap.get("gap_id"), (info or {}).get("artifact_sha256"),
+                                              i in gap_ids))
         go = {"result": "skipped"}
         if run_go_test:
             if info is None:
@@ -538,6 +541,7 @@ class ProtocolAdapter(object):
             sample = sorted(self.meta, key=lambda m: m["input_id"])[: self.perf_sample]
             items = [(m["input_id"], self._input_bytes(m["input_id"])) for m in sample]
             wl = os.path.join(self.clone_dir, "migration", "benchmarks", "workloads.json")
+            wl = wl if not self.go_only and os.path.isfile(wl) else None
             raw = self._raw_names(artifact, items)
             extra = PF.extra_workloads(items, raw)
             out = {}
@@ -549,7 +553,8 @@ class ProtocolAdapter(object):
             res = {k: out["candidate"]["bench"][k] for k in ("ns_op", "allocs_op", "bytes_op", "p99_ns")}
             res.update({"replay": out["candidate"]["replay"], "anchor": {k: out["anchor"]["bench"][k] for k in ("ns_op", "allocs_op", "bytes_op", "p99_ns")},
                         "anchor_replay": out["anchor"]["replay"], "ratios": PF.compare(out["anchor"], out["candidate"]),
-                        "workloads": sorted(out["candidate"]["bench"]["workloads"])})
+                        "workloads": sorted(out["candidate"]["bench"]["workloads"]),
+                        "workloads_source": "migration/benchmarks/workloads.json + dev flows" if wl else "dev flows only"})
             return res
         except Exception as e:  # noqa: BLE001
             return {"error": str(e)[:500]}

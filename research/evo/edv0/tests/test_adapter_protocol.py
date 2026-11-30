@@ -193,6 +193,26 @@ class TreeAndEdits(unittest.TestCase):
         self.assertIsNone(A._stage_failure("x", {"x": "!input"}))
         self.assertIsNone(A._stage_failure("x", {"x": "!unknown"}))
 
+    def test_base_pin_parameter(self):
+        self.assertEqual(CL.resolve_base("e5c0f90")[1], "f2530fb49bca7b55376ceb859fdd01ce7b96b599")
+        self.assertEqual(CL.resolve_base(None)[0], CL.pins()["base_commit"])
+        for bad in ("deadbeef", "e5c", ""):
+            with self.assertRaises(ValueError):
+                CL.resolve_base(bad or "x")
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(CL.base_of(d), CL.pins()["base_commit"])  # a clone from before the parameter
+            with open(os.path.join(d, CL.BASE_FILE), "w") as f:
+                json.dump({"base_commit": "e5c0f908c9e5d11252cc2683b68e2b2c4fe3031a"}, f)
+            tid = CL.tree_id(d)
+            self.assertEqual(CL.base_of(d)[:7], "e5c0f90")
+            os.remove(os.path.join(d, CL.BASE_FILE))
+            self.assertEqual(CL.tree_id(d), tid)  # the base record is not part of the tree id
+            with self.assertRaises(FileNotFoundError):
+                B.content_source(d)
+            os.makedirs(os.path.join(d, "go", "internal", "content"))
+            open(os.path.join(d, "go", "internal", "content", "pack.json"), "w").close()
+            self.assertTrue(B.content_source(d).endswith("pack.json"))
+
     def test_reroot(self):
         d = "--- a/protocols/x.go\n+++ b/protocols/x.go\n@@ -1 +1 @@\n-a\n+b\n"
         self.assertEqual(B.check_diff(A._reroot(d)), ["go/internal/protocols/x.go"])

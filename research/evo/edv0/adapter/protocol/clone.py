@@ -11,7 +11,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ADMITTED = ".evo_admitted.jsonl"
-SKIP_NAMES = (ADMITTED,)
+BASE_FILE = ".evo_base.json"
+SKIP_NAMES = (ADMITTED, BASE_FILE)
 
 
 def pins():
@@ -23,21 +24,41 @@ def default_repo():
     return os.environ.get("EVO_PD_REPO") or "/home/user/protocol-detector"
 
 
-def materialize(dest, repo=None):
-    """Write the pinned base into dest (which must not exist). Returns tree_id(dest)."""
+def resolve_base(commit=None):
+    """(full commit, expected tree) of a pinned base: commit (a full sha or a prefix of at least 7 digits), else EVO_BASE_COMMIT, else
+    pins.json base_commit. Only commits listed in pins.json bases are accepted."""
     p = pins()
+    c = (commit or os.environ.get("EVO_BASE_COMMIT") or p["base_commit"]).strip().lower()
+    hits = [k for k in p["bases"] if len(c) >= 7 and k.startswith(c)]
+    if len(hits) != 1:
+        raise ValueError("base %r is not a pinned base (pins.json bases: %s)" % (c, ", ".join(k[:7] for k in sorted(p["bases"]))))
+    return hits[0], p["bases"][hits[0]]
+
+
+def base_of(root):
+    """The base commit a clone was materialised from (clones made before the base became a parameter: pins.json base_commit)."""
+    try:
+        with open(os.path.join(root, BASE_FILE), encoding="utf-8") as f:
+            return json.load(f)["base_commit"]
+    except (OSError, ValueError, KeyError):
+        return pins()["base_commit"]
+
+
+def materialize(dest, repo=None, commit=None):
+    """Write a pinned base into dest (which must not exist). Returns tree_id(dest)."""
+    base, want_tree = resolve_base(commit)
     repo = repo or default_repo()
     if os.path.exists(dest):
         raise FileExistsError("clone destination exists: %s" % dest)
-    tree = subprocess.run(["git", "-C", repo, "rev-parse", p["base_commit"] + "^{tree}"], capture_output=True, text=True)
+    tree = subprocess.run(["git", "-C", repo, "rev-parse", base + "^{tree}"], capture_output=True, text=True)
     if tree.returncode != 0:
-        raise RuntimeError("pinned commit %s is not in %s; fetch it there first (read-only use of the repository)" % (p["base_commit"], repo))
-    if tree.stdout.strip() != p["base_tree"]:
-        raise RuntimeError("pinned commit has tree %s, expected %s" % (tree.stdout.strip(), p["base_tree"]))
+        raise RuntimeError("pinned commit %s is not in %s; fetch it there first (read-only use of the repository)" % (base, repo))
+    if tree.stdout.strip() != want_tree:
+        raise RuntimeError("pinned commit has tree %s, expected %s" % (tree.stdout.strip(), want_tree))
     os.makedirs(dest)
     with tempfile.TemporaryDirectory(prefix="evo_clone_") as tmp:
         tar = os.path.join(tmp, "base.tar")
-        subprocess.run(["git", "-C", repo, "archive", "--format=tar", "-o", tar, p["base_commit"]], check=True)
+        subprocess.run(["git", "-C", repo, "archive", "--format=tar", "-o", tar, base], check=True)
         with tarfile.open(tar) as tf:
             for m in tf.getmembers():
                 name = os.path.normpath(m.name)
@@ -46,6 +67,8 @@ def materialize(dest, repo=None):
             tf.extractall(dest)
     with open(os.path.join(dest, ADMITTED), "w"):
         pass
+    with open(os.path.join(dest, BASE_FILE), "w", encoding="utf-8") as f:
+        json.dump({"base_commit": base, "base_tree": want_tree}, f, sort_keys=True)
     return tree_id(dest)
 
 

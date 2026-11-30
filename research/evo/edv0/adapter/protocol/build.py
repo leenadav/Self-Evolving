@@ -119,6 +119,16 @@ def _jail(argv):
     return argv
 
 
+def content_source(tree):
+    """The content pack the binary embeds (go/internal/content/pack.json, inside go/); migration/fixtures/content.json is the same file
+    at the pinned bases and is only a fallback for trees without it."""
+    for rel in (("go", "internal", "content", "pack.json"), ("migration", "fixtures", "content.json")):
+        p = os.path.join(tree, *rel)
+        if os.path.isfile(p):
+            return p
+    raise FileNotFoundError("no content pack in %s" % tree)
+
+
 def compile_tree(tree, out, cache, timeout=900):
     """Build tree (already patched) into out/artifact + out/content.json. Returns the result dict."""
     p = CL.pins()
@@ -134,7 +144,7 @@ def compile_tree(tree, out, cache, timeout=900):
         return {"ok": False, "error": "build timeout after %ds" % timeout, "seconds": round(time.time() - t0, 2)}
     if r.returncode != 0 or not os.path.isfile(art):
         return {"ok": False, "error": "build failed: " + (r.stderr or r.stdout)[-2000:], "seconds": round(time.time() - t0, 2)}
-    shutil.copyfile(os.path.join(tree, "migration", "fixtures", "content.json"), os.path.join(out, "content.json"))
+    shutil.copyfile(content_source(tree), os.path.join(out, "content.json"))
     return {"ok": True, "artifact": art, "artifact_sha256": sha_file(art), "seconds": round(time.time() - t0, 2),
             "build": {"go": p["go_version"], "flags": "-trimpath -buildvcs=false -mod=vendor CGO_ENABLED=0 GOPROXY=off GOTOOLCHAIN=local unshare -rn"}}
 

@@ -13,6 +13,8 @@ import os
 import re
 import subprocess
 
+from adapter.protocol import build as B
+
 
 def families(artifact):
     r = subprocess.run([artifact, "version"], capture_output=True, text=True, timeout=30)
@@ -37,7 +39,7 @@ def datagram_candidates(tree):
 
 
 def content_summary(tree):
-    d = json.loads(_read(os.path.join(tree, "migration", "fixtures", "content.json")))
+    d = json.loads(_read(B.content_source(tree)))
     return {"applications": len(d.get("applications", [])), "protocol_names": len(d.get("protocol_names", [])), "risks": len(d.get("risks", [])),
             "release": d.get("release")}
 
