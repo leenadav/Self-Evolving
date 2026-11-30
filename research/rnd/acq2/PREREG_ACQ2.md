@@ -249,10 +249,10 @@ the key holder checks them before the run. Any difference is a new prereg revisi
 
 | File | sha256 | Role |
 |---|---|---|
-| `h_table.py` | `62ce6fdf773391f5a76900f8a675caac1c079551ea590770f99ce5fb0189afa9` | writes the k-table (H_t, k_t) before any oracle call, and the label-blindness check |
+| `h_table.py` | `9d6c96e8db8b90935ee70d8625ec6bb77039e328a3464be73ecb268842d3d8ac` | writes the k-table (H_t, k_t) before any oracle call, and the label-blindness check |
 | `score_acq2.py` | `eebb670fc5e9507be82d8991fe7711ccaeada2b4cfe8299d45d2ea8fa253c1c7` | the ACQ-2 scorer over the audited ACQ-1 scorer |
 | `power.py` | `8686338a7a2a0d247591aabc3208415cf3d704613baefdbf9a2d52527e9f809e` | the power plan of §6, with the design-effect row |
-| `verdict_acq2.py` | `e135ee99288248164aa0102de155f921093c79e94f12b76bc6aa4f11e94f8e98` | the §4 verdict and secondaries, a pure function of the three released per-seed score files |
+| `verdict_acq2.py` | `2a69def51f5a6524aadc3c54d1cfa8eb9e96a1c86e43d9a2ffd9238a36b12b8a` | the §4 verdict and secondaries, a pure function of the three released per-seed score files |
 
 All four have a `--self-test`. `h_table.py`'s self-test includes the label-blindness check on a synthetic bundle
 that holds a `labels.json` and a `*.hidden` file. `verdict_acq2.py`'s self-test holds the contract falsifier's three
@@ -260,6 +260,8 @@ mutations, and each yields Inconclusive:
 - 19 non-tied tasks with p < 0.05;
 - one seed with negative win − loss while the pooled test is significant;
 - the two invalid-record modes disagreeing.
+
+**Rev 3.1 (30 Nov, before any run; the contract falsifier's code read of the analysis PR).** Two hashes above changed, and nothing else did. `verdict_acq2.py` now returns Inconclusive with the reason "incomplete release" unless the seed set is exactly {21, 22, 23}, each seed has exactly 30 rows (invalid rows included), and task ids are unique within a seed. Without this, dropping a negative seed or duplicating rows could have produced Supported. Its self-test adds those cases. `h_table.py`'s label-blindness check now shuffles the values of a dict-shaped `labels.json` too, and fails on any other format. The old hashes were 62ce6fdf… (h_table) and e135ee99… (verdict). `score_acq2.py` and `power.py` are unchanged.
 
 It also covers the placebo clause, Falsified, the grid alignment and the min(·, 64) cut for L5.
 
