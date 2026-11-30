@@ -1,4 +1,4 @@
-"""Learner side of the admission gate (INTERFACE.md section 3, as the gate thread confirmed it on 30 Nov 18:43Z).
+"""Learner side of the admission gate (INTERFACE.md section 3; same paths and schema as research/evo/gate/learner_client.py, PR #373).
 
 The learner writes requests into the spool and reads the gate-written learner view. Nothing else is shared with it.
   spool  ROOT/spool/<request_id>.json   (written as ROOT/spool/.tmp-<id>, then renamed; dot files are ignored by the gate)
@@ -46,6 +46,7 @@ class GateClient(object):
         tmp = os.path.join(spool, ".tmp-" + req["request_id"])
         with open(tmp, "wb") as f:
             f.write(body)
+        os.chmod(tmp, 0o644)   # the gate is not in the learner's group (gate thread, 18:52Z)
         os.rename(tmp, os.path.join(spool, req["request_id"] + ".json"))
         return req["request_id"]
 
