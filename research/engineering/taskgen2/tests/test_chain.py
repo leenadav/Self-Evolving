@@ -33,6 +33,16 @@ class Chain(unittest.TestCase):
         self.assertGreaterEqual(st["median_earlier"], 4.0)
         self.assertAlmostEqual(st["best_constant_share"], (128 - 8) / 12 / 128, delta=0.02)
 
+    def test_plan_b_two_primitives_per_task(self):
+        for s in range(200):
+            p = C.plan_b(PIDS, s, 16, 32)
+            self.assertTrue(C.check(p))
+            st = C.statistic(p)
+            self.assertGreaterEqual(st["min_earlier"], 2)
+            self.assertEqual(st["plantings"], 256)
+            self.assertTrue(all(len(t) == 2 for cyc in p["cycles"] for t in cyc))
+        self.assertEqual(C.statistic(C.plan_b(PIDS, 1, 16, 32))["distinct_planted"], 48)
+
     def test_bad_parameters_are_refused(self):
         with self.assertRaises(AssertionError):
             C.plan_a(PIDS, 1, 16, 8)     # 2h + d = 40, not 32

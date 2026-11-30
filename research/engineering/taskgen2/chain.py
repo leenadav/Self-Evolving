@@ -24,6 +24,37 @@ def plan_a(pids, plan_seed, hubs=12, decoys=8, cycles=K, per_cycle=PER_CYCLE):
     return {"cycles": plan, "hubs": hub_ids, "decoys": decoy_ids}
 
 
+def plan_b(pids, plan_seed, hubs=16, decoys=32, cycles=K, per_cycle=PER_CYCLE):
+    """|P_t| = 2 (CF's reading of rev 6 (a): one hub plus one fresh primitive). Cycle 1 has 2*per_cycle plantings: each hub twice (2h) and the rest decoys planted once (per_cycle*2 - 2h of the `decoys`);
+    later tasks plant one hub (slot A, >= 2 earlier planters) and in slot B a not-yet-planted decoy while any are left, else another hub. Each task plants two DISTINCT primitives (one per site)."""
+    assert 2 * hubs <= 2 * per_cycle
+    first_decoys = 2 * per_cycle - 2 * hubs
+    assert first_decoys <= decoys, "not enough decoys for cycle 1"
+    assert len(pids) >= hubs + decoys, "V has too few primitives for this plan"
+    rng = random.Random("taskgen2-chain-plan-b:%s" % plan_seed)
+    chosen = rng.sample(list(pids), hubs + decoys)
+    hub_ids, decoy_ids = chosen[:hubs], chosen[hubs:]
+    slots = [h for h in hub_ids] * 2 + decoy_ids[:first_decoys]
+    for _ in range(1000):                         # shuffle until every cycle-1 task has two DISTINCT primitives
+        rng.shuffle(slots)
+        c1 = [[slots[2 * i], slots[2 * i + 1]] for i in range(per_cycle)]
+        if all(x != y for x, y in c1):
+            break
+    else:
+        raise AssertionError("cannot pair cycle-1 slots")
+    left = list(decoy_ids[first_decoys:])
+    plan = [c1]
+    for _ in range(cycles - 1):
+        c = []
+        for i in range(per_cycle):
+            a = hub_ids[rng.randrange(hubs)]
+            b = left.pop() if left else next(h for h in rng.sample(hub_ids, hubs) if h != a)
+            c.append([a, b])
+        rng.shuffle(c)
+        plan.append(c)
+    return {"cycles": plan, "hubs": hub_ids, "decoys": decoy_ids}
+
+
 def statistic(plan):
     """Plan statistic for the CF: per task of cycles >= 2, the number of EARLIER-cycle plantings of its best primitive: min, median, plus the best-constant share (largest share of any one primitive among all plantings)."""
     seen, best, total = {}, [], {}
@@ -45,7 +76,7 @@ def check(plan, per_cycle=PER_CYCLE):
     for c, tasks in enumerate(plan["cycles"]):
         assert len(tasks) == per_cycle
         for t in tasks:
-            assert len(t) == len(set(t)) == 1
+            assert 1 <= len(t) == len(set(t)) <= 2
             if c >= 1:
                 assert max(seen.get(p, 0) for p in t) >= 2, "a task without 2 earlier planters"
         for t in tasks:
