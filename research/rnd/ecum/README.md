@@ -3,8 +3,12 @@
 | File | Role |
 |---|---|
 | `accept_log.py` | The harness's log (MF1, MF2, E3a): one canonical JSON line per dev-verified accept, hash-chained and HMAC-keyed. `append()` is the only writer, and `verify()` stops at the first broken link |
-| `k_builder.py` | The store at the start of cycle j, as a pure function of the verified log (MF3), capped at 256 KiB by a frozen eviction rule. Also the SHUFFLED placebo store |
+| `k_builder.py` | The store at the start of cycle j, as a pure function of one arm's log prefix (cycles < j) (MF3), capped at 256 KiB by a frozen eviction rule. Also the SHUFFLED placebo store. It is self-contained, so the CF's audit can copy it alone into a clean jail and run it keyless with `--log LOG --out OUT` |
+| `audit_input.py` | Writes `AUDIT_INPUT.json` (`ecum-audit-input/1`) for the CF's `ecum_audit_cf.py` (2a6d7cd9…): frozen hashes, arms, K-builder argv, stores per arm and cycle, and canaries |
 | `K_SCHEMA.txt` | The sha256 of the K-builder's schema (`k_builder.py --schema`) |
+
+**One log per (chain, arm)**, so each cycle's store comes from a prefix of it, and every entry carries its arm's id
+(audit point 8).
 
 **Log entry:** seq, prev, cycle, task, arm, T-space template id, the accepted candidate's text and sha256, and the
 harness's accept record (public pre-check, build and tests, with `dev_gate: "accept"`), plus `dev_verified: true` and
@@ -31,3 +35,8 @@ clean directory is byte-identical, and the self-test checks this.
 - the binding test before each batch.
 
 Self-tests: `python3 -B accept_log.py --self-test` and `python3 -B k_builder.py --self-test`.
+
+**Dry run of the CF audit** (`ecum_audit_cf.py` 2a6d7cd9…, synthetic chain: 2 arms × 3 cycles × 3 accepts, 6 stores,
+9 canaries):
+- points 3, 4, 5, 8 and 9 all pass, `all_ok: true`;
+- a store whose log copy was edited after the fact fails point 3, because the builder refuses the broken chain.

@@ -1,6 +1,8 @@
 """E-CUM accept log (PREREG_E_CUM §4, MF1 and MF2): a hash-chained, HMAC-keyed log written by the harness, never by an
 arm.
 
+One log holds one arm of one chain, so a cycle's store is built from a prefix of it (k_builder.prefix).
+
 Each line is one JSON entry, written in canonical form (sorted keys, no spaces):
   {"seq": n, "prev": sha256 of the previous line's bytes (64 zeros for the first), "cycle": j, "task": id,
    "arm": "SELF" | ..., "template": "s<key>.<kind>", "candidate": the accepted candidate's text,
@@ -17,32 +19,20 @@ Rules enforced on write and on verify:
 The HMAC key file lives in the harness uid only. The arm never reads it, and the K-builder reads it only to verify.
 
   python3 -B accept_log.py --self-test"""
-import hashlib
-import hmac
 import json
 import os
 import shutil
 import sys
 import tempfile
 
-SCHEMA = "ecum-accept/1"
-GENESIS = "0" * 64
-FIELDS = ("seq", "prev", "cycle", "task", "arm", "template", "candidate", "candidate_sha256", "record", "dev_verified",
-          "schema", "mac")
-FORBIDDEN = ("word", "gate_word", "hidden", "hidden_result", "hidden_gate", "verdict_word")
-ARMS = ("FRESH", "SELF", "SHUFFLED", "IRRELEVANT", "ORACLE", "A0", "PILOT")
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import k_builder as KB  # noqa: E402  one definition of the entry rules, shared with the K-builder
 
-
-class Broken(Exception):
-    pass
-
-
-def canon(obj):
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
-
-
-def sha(b):
-    return hashlib.sha256(b).hexdigest()
+SCHEMA = KB.LOG_SCHEMA
+GENESIS = KB.GENESIS
+Broken = KB.Broken
+canon, sha, mac_of, check_entry = KB.canon, KB.sha, KB.mac_of, KB.check_entry
 
 
 def read_key(path):
@@ -53,56 +43,25 @@ def read_key(path):
     return k
 
 
-def mac_of(key, entry):
-    body = {k: v for k, v in entry.items() if k != "mac"}
-    return hmac.new(key, canon(body).encode(), hashlib.sha256).hexdigest()
-
-
-def _forbidden(obj, path="entry"):
-    if isinstance(obj, dict):
-        for k, v in obj.items():
-            if str(k).lower() in FORBIDDEN:
-                raise Broken("%s.%s: the log never holds a gate word or a hidden result (E3a, MF2)" % (path, k))
-            _forbidden(v, "%s.%s" % (path, k))
-    elif isinstance(obj, list):
-        for i, v in enumerate(obj):
-            _forbidden(v, "%s[%d]" % (path, i))
-
-
-def check_entry(e):
-    """Schema and content rules for one entry (no chain or mac)."""
-    if not isinstance(e, dict) or set(e) != set(FIELDS):
-        raise Broken("entry fields are not exactly %s" % (FIELDS,))
-    if e["schema"] != SCHEMA:
-        raise Broken("schema is not %s" % SCHEMA)
-    if not (isinstance(e["seq"], int) and e["seq"] >= 0 and isinstance(e["cycle"], int) and e["cycle"] >= 1):
-        raise Broken("seq or cycle malformed")
-    if e["arm"] not in ARMS:
-        raise Broken("unknown arm %r" % e["arm"])
-    if not (isinstance(e["candidate"], str) and isinstance(e["template"], str) and isinstance(e["task"], str)):
-        raise Broken("task, template or candidate is not a string")
-    if e["candidate_sha256"] != sha(e["candidate"].encode()):
-        raise Broken("candidate_sha256 does not match the candidate")
-    if e["dev_verified"] is not True or not isinstance(e["record"], dict) or e["record"].get("dev_gate") != "accept":
-        raise Broken("not a development-verified accept (MF2)")
-    _forbidden(e)
-
-
 def last_link(path):
-    """(next seq, prev hash) for appending to the log at path."""
+    """(next seq, prev hash, the log's arm, its last cycle) for appending to the log at path."""
     if not os.path.exists(path):
-        return 0, GENESIS
-    with open(path, "rb") as f:
-        lines = [x for x in f.read().split(b"\n") if x]
+        return 0, GENESIS, None, 0
+    lines = KB.lines_of(path)
     if not lines:
-        return 0, GENESIS
-    return json.loads(lines[-1])["seq"] + 1, sha(lines[-1])
+        return 0, GENESIS, None, 0
+    last = json.loads(lines[-1])
+    return last["seq"] + 1, sha(lines[-1]), last["arm"], last["cycle"]
 
 
 def append(path, key, cycle, task, arm, template, candidate, record):
     """Write one accept. The harness calls this after the dev gate accepted the candidate; record is its accept
     record (public pre-check, build and test results, with dev_gate "accept"). Returns the entry."""
-    seq, prev = last_link(path)
+    seq, prev, arm0, cyc0 = last_link(path)
+    if arm0 is not None and arm != arm0:
+        raise Broken("this log is %s's; one log holds one arm (point 8)" % arm0)
+    if cycle < cyc0:
+        raise Broken("cycle %d is before the log's last cycle %d" % (cycle, cyc0))
     e = {"schema": SCHEMA, "seq": seq, "prev": prev, "cycle": cycle, "task": task, "arm": arm, "template": template,
          "candidate": candidate, "candidate_sha256": sha(candidate.encode()), "record": record, "dev_verified": True}
     e["mac"] = ""
@@ -114,28 +73,10 @@ def append(path, key, cycle, task, arm, template, candidate, record):
 
 
 def verify(path, key):
-    """Every entry of the log, in order, if the whole chain holds; Broken at the first bad line otherwise."""
-    with open(path, "rb") as f:
-        data = f.read()
-    if data and not data.endswith(b"\n"):
-        raise Broken("the log does not end with a newline (a truncated write)")
-    lines = data.split(b"\n")[:-1] if data else []
-    out, prev = [], GENESIS
-    for i, line in enumerate(lines):
-        try:
-            e = json.loads(line)
-        except ValueError:
-            raise Broken("line %d is not JSON" % i)
-        if line != canon(e).encode():
-            raise Broken("line %d is not in canonical form" % i)
-        check_entry(e)
-        if e["seq"] != i or e["prev"] != prev:
-            raise Broken("line %d breaks the chain" % i)
-        if not hmac.compare_digest(e["mac"], mac_of(key, e)):
-            raise Broken("line %d fails its HMAC" % i)
-        out.append(e)
-        prev = sha(line)
-    return out
+    """Every entry of the log, in order, if the whole chain holds under the key; Broken at the first bad line."""
+    if key is None:
+        raise Broken("the harness verifies under the key; the keyless check is k_builder.verify")
+    return KB.verify(path, key)
 
 
 def self_test():
@@ -195,6 +136,12 @@ def self_test():
             except Broken as ex:
                 assert why in str(ex), (why, str(ex))
         assert len(verify(log, key)) == 3  # a refused write leaves the log unchanged
+        for args, why in (((3, "t10", "FRESH"), "one log holds one arm"), ((1, "t11", "SELF"), "before the log")):
+            try:
+                append(log, key, args[0], args[1], args[2], "s3.set-hi", "k3.r1.a0 set-hi v-next 1", rec)
+                raise AssertionError("written: " + why)
+            except Broken as ex:
+                assert why in str(ex), (why, str(ex))
         print("accept_log self-test: ok")
     finally:
         shutil.rmtree(d)
