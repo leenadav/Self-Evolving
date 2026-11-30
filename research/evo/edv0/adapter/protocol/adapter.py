@@ -474,14 +474,15 @@ class ProtocolAdapter(object):
         return {"verdict": verdict, "trace": trace, "witnesses": witnesses}
 
     def rerun(self, witness, artifact):
-        """VALID when the candidate now gives the witness's expected projection, INVALID otherwise, UNKNOWN if it cannot run."""
+        """VALID when the candidate now gives the witness's expected projection, INVALID when it still differs (including an abstention
+        such as "!malformed"), UNKNOWN only when the replay cannot run."""
         try:
             data = bytes.fromhex(witness["input_hex"])
             got = OB.project_bytes(artifact, [("w", data)], timeout=60)["w"]
         except Exception:  # noqa: BLE001 - any failure to run is UNKNOWN, never VALID
             return "UNKNOWN"
-        if got.startswith("!"):
-            return "UNKNOWN"
+        if got in ("!error", "!input"):
+            return "UNKNOWN"  # the replay itself failed; an abstention status ("!malformed") is an ordinary answer
         return "VALID" if got == witness["expected"] else "INVALID"
 
     def perf(self, artifact):

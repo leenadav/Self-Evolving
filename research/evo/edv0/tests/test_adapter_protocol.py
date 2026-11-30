@@ -161,6 +161,17 @@ class TreeAndEdits(unittest.TestCase):
             B.apply_diff(root, diff)
             self.assertNotEqual(CL.tree_id(root), tid)
 
+    def test_rerun_abstention_is_invalid(self):
+        ad = A.ProtocolAdapter.__new__(A.ProtocolAdapter)
+        w = {"input_hex": FR.encode("tcp", [("C", b"x")]).hex(), "expected": "identified tacacs-plus"}
+        orig = OB.project_bytes
+        try:
+            for got, want in (("!malformed", "INVALID"), ("identified tacacs-plus", "VALID"), ("identified dns", "INVALID"), ("!error", "UNKNOWN")):
+                OB.project_bytes = lambda art, items, timeout=60, raw=None, g=got: {"w": g}
+                self.assertEqual(ad.rerun(w, "/nonexistent"), want, got)
+        finally:
+            OB.project_bytes = orig
+
     def test_outcome(self):
         self.assertEqual(A._outcome("identified lifx-lan"), {"outcome": "identified", "family": "lifx-lan"})
         self.assertEqual(A._outcome("!malformed"), {"outcome": "malformed"})
