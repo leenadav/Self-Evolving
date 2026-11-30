@@ -65,3 +65,12 @@ SHUFFLED preserves and the joints it permutes. `k_builder.py` gained `CLAIMS`, `
 `moved_fraction()`, the `--claims` flag and the CF's `--marginals --in STORE --out JSON` step. These are read-outs only. The schema hash is unchanged (`2ed0ba9c…`), and
 `build` and `shuffle` give byte-identical output to the previous file on 50 random logs. The file hash chain is
 `18efcf94…` → `3e6b0a65…`. Nothing in this change used T content or a pool count.
+
+**Note (CF, via the baselines author's SHUFFLED decomposition, #281): the emptiness test.** `interleave.scores` (kentries/1)
+decides that a store is empty from the template counts alone (`n_all == 0`). A store whose template counts are empty
+while its vrule or offset counts are not would therefore be ordered as COLD. `k_builder.py` cannot produce one, because
+all three count tables come from the same entries. `representations.check()` now asserts, for every representation,
+that entry count == 0 if and only if the order is COLD: an empty log gives COLD on random spaces, and every store
+built from a non-empty log puts a logged candidate before an unseen twin of the same key (kind, vrule and offset
+never logged), where the empty store keeps the COLD order. `interleave.py` is unchanged
+(`6a0f711c…`).

@@ -31,7 +31,9 @@ stay the same code.
 **The conformance check (check()):** it runs on toy logs, before a representation enters the pilot.
 - build is deterministic, and identical when run from a copy of the log.
 - An empty log gives a store whose arm order is COLD exactly. That is the null store, and it is checked on random
-  spaces.
+  spaces. Conversely, a store with entries puts a logged candidate before an unseen twin of the same key (kind, vrule
+  and offset never logged), where the empty store keeps COLD: entry count == 0 iff COLD, so a representation cannot
+  treat a store with entries as empty (the CF's trap, MF3 note).
 - shuffle is deterministic for one seed, preserves marginals, and changes the store for some seed when there are at
   least 2 distinct keys; the joints differ for some seed; the moved fraction is reported (mean over 20 seeds).
 - The builder file alone, in an empty directory under `env -i python3 -I`, gives the same bytes as build() for
@@ -206,6 +208,18 @@ def check(rep, n_spaces=200):
             assert sorted(order) == list(range(len(cands))), "the arm order is not a permutation"
             pos = {c: i + 1 for i, c in enumerate(order)}
             assert all(pos[p - 1] <= 2 * p for p in range(1, len(cands) + 1)), "the 2p guard fails"
+            # entry count == 0 iff COLD: on the two-candidate space [an unseen twin, a logged candidate] (same key; kind,
+            # vrule and offset never logged), a store with entries must put the logged candidate first, where the
+            # empty store keeps COLD
+            sb = rep.build(lg)
+            assert rep.n_entries(sb) > 0
+            tid, cand = rows[0][2], rows[0][3].split()
+            key = tid[1:].split(".", 1)[0]
+            pair = [{"template": "s%s.never-logged" % key, "site": cand[0], "vrule": "v-never-logged", "off": "99"},
+                    {"template": tid, "site": cand[0], "vrule": cand[2], "off": cand[3]}]
+            assert rep.store_order(pair, json.loads(sb))[0] == 1, \
+                "a store with entries does not prefer a logged candidate over an unseen one (emptiness mismatch)"
+            assert rep.store_order(pair, json.loads(es)) == [0, 1]
         s1, s2 = rep.shuffle(b1, "seed-a"), rep.shuffle(b1, "seed-a")
         assert s1 == s2, "shuffle is not deterministic for one seed"
         assert rep.marginals(s1) == rep.marginals(b1), "shuffle changes the marginals"
@@ -274,12 +288,23 @@ def self_test():
         raise SystemExit("a marginal-changing shuffle passed the check")
     except AssertionError as e:
         assert "marginals" in str(e), e
+    class Inert(KEntries1):
+        NAME = "inert/1"
+
+        @staticmethod
+        def store_order(cands, store):  # treats every store as empty: entry count > 0 but COLD
+            return list(range(len(cands)))
+    try:
+        check(Inert, n_spaces=5)
+        raise SystemExit("a store order that ignores its entries passed the check")
+    except AssertionError as e:
+        assert "emptiness" in str(e), e
     try:
         get("nope/1")
         raise SystemExit("an unknown representation must be refused")
     except KeyError:
         pass
-    print("representations self-test: ok (kentries/1 and kjoint/1 conform; a marginal-changing shuffle is caught)")
+    print("representations self-test: ok (kentries/1 and kjoint/1 conform; a marginal-changing shuffle and an entry-blind order are caught)")
 
 
 def main(argv=None):
