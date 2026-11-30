@@ -47,12 +47,14 @@ class TriageTests(unittest.TestCase):
             "missing_capability": {"n_samples": 20, "has_structure": True, "spec_supports": True},
             "intentional_limitation": {"n_samples": 20, "documented_exclusion": True, "has_structure": True},
             "insufficient_evidence": {"n_samples": 3, "has_structure": True, "spec_supports": True},
-            "encrypted": {"n_samples": 50, "high_entropy_share": 0.97},
+            "encrypted": {"n_samples": 50, "high_entropy_share": 0.97, "encryption_indicator": "outer record type"},
             "ambiguous": {"n_samples": 20, "conflicting": True, "has_structure": True, "spec_supports": True},
             T.ABSTAIN: {"n_samples": 20, "has_structure": True},
         }
         for want, ev in planted.items():
             self.assertEqual(T.triage(ev)[0], want, want)
+        # high entropy alone (no indicator) never labels encrypted
+        self.assertEqual(T.triage({"n_samples": 50, "high_entropy_share": 0.97})[0], T.ABSTAIN)
         self.assertEqual(T.triage({})[0], T.ABSTAIN)
         self.assertEqual(sorted(T.LABELS), sorted(k for k in planted if k != T.ABSTAIN))
 
@@ -82,7 +84,8 @@ class ToyKnockout(unittest.TestCase):
 
         def evidence(g):
             common = os.path.commonprefix(g["samples"])
-            return {"n_samples": len(g["samples"]), "has_structure": len(common) >= 3, "spec_supports": g["spec"], "high_entropy_share": g.get("entropy", 0.0)}
+            return {"n_samples": len(g["samples"]), "has_structure": len(common) >= 3, "spec_supports": g["spec"], "high_entropy_share": g.get("entropy", 0.0),
+                    "encryption_indicator": "toy outer record" if g.get("entropy") else None}
 
         def acquire(g):
             return {"magic": os.path.commonprefix(g["samples"]).decode("latin-1"), "name": "ssh"}

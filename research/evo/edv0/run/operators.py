@@ -63,7 +63,7 @@ def library(files):
             code = ln.split("//", 1)[0]
             for m in TOKEN_RE.finditer(code):
                 seen.add(m.group(1))
-        c.update(seen)
+        c.update(sorted(seen))   # sorted: Counter.most_common breaks ties by insertion order, and str set order follows PYTHONHASHSEED
     return c
 
 

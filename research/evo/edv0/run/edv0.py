@@ -127,14 +127,13 @@ class Run(object):
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
-        """Adapter features for triage. High entropy alone never labels a gap encrypted (Codex Phase IV; PI 21:09Z): without an
-        explicit encryption_indicator (the detector's own encryption-only answer, an outer record type, or a supplied
-        objective) the entropy share is withheld from triage and the gap falls to the other rules (usually abstain)."""
+        """Adapter features for triage, unchanged except family_hint. The rule that high entropy alone never labels a gap
+        encrypted lives in core/triage.py (needs encryption_indicator), so every arm triages alike (CF F6)."""
         e = self.ad.evidence(gap["m1"])
         self.cur["family_hint"] = e.get("family_hint")
-        out = {k: v for k, v in e.items() if k not in ("family_hint", "encryption_indicator")}
-        if not e.get("encryption_indicator") and out.get("high_entropy_share", 0.0) >= T.ENTROPY_CUT and not out.get("has_structure"):
-            self.store.append("verification", "acquired", {"stage": "triage_guard", "gap": gap["id"], "high_entropy_share": out.pop("high_entropy_share"),
+        out = {k: v for k, v in e.items() if k != "family_hint"}
+        if out.get("high_entropy_share", 0.0) >= T.ENTROPY_CUT and not out.get("has_structure") and not out.get("encryption_indicator"):
+            self.store.append("verification", "acquired", {"stage": "triage_guard", "gap": gap["id"], "high_entropy_share": out["high_entropy_share"],
                                                            "reason": "entropy alone is not an encryption label: no encryption_indicator"})
         return out
 
