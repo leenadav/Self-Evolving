@@ -43,7 +43,9 @@ and tested here on toy tasks and public demo chains only, never on sealed data.
 
 **Outputs, in OUTDIR:**
 - `rows.jsonl`: one line per (arm, cycle, task), with cost, censored, the received store sha, the candidate sha and
-  post_stop. It is the scorer's input, and the key holder keeps it. Rows with post_stop true (cycles after a harm
+  post_stop, plus the compute accounting fields (ACCT_FIELDS: the arm process's CPU and wall time, and the
+  harness's own re-check, validity and cost-recompute CPU). It is the scorer's input, and the key holder keeps it.
+  Rows with post_stop true (cycles after a harm
   stop) are reported as post-stop and never pooled into the late-cycle reading (PREREG_E_CUM rev 5, §5).
 - `run_log.jsonl`: an HMAC-chained record of every hand-over sha, K-builder CPU time, task result and harm-stop bit.
 - `logs/<chain>_SELF.log`: the accept log.
@@ -58,6 +60,7 @@ import hashlib
 import hmac
 import json
 import os
+import resource
 import shutil
 import subprocess
 import sys
@@ -77,6 +80,19 @@ import solver as SV  # noqa: E402
 SCHEMA = "ecum-chain/1"
 RUN_SCHEMA = "ecum-run/1"
 LOGGED = ("SELF",)
+# Compute accounting per task (Lee, 30 Nov 18:17Z: E-CUM is read against strong fresh solvers with full accounting).
+# Check calls (`cost`) stay the primary unit; these fields add CPU seconds and are never compared across runs.
+# arm_cpu_s: user+sys CPU of the arm process (the rusage of the children reaped by subprocess.run; tasks run one at a
+# time, so the delta is that arm's), arm_wall_s: its wall time; dev_recheck_cpu_s: the harness's dev-gate re-check of
+# the reported accept; validity_cpu_s: the post-arm sealed-gate bit (M3); verify_cost_cpu_s: the cost recompute.
+ACCT_FIELDS = ("arm_cpu_s", "arm_wall_s", "dev_recheck_cpu_s", "validity_cpu_s", "verify_cost_cpu_s")
+
+
+def _children_cpu():
+    r = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return r.ru_utime + r.ru_stime
+
+
 STORE_ARMS = ("FRESH", "SELF", "SHUFFLED", "IRRELEVANT", "ORACLE", "A0")
 CODE = ("harness.py", "SHARED_BASE.json", "solver.py", "interleave.py", "representations.py", "k_builder.py",
         "kjoint_builder.py", "plib.py", "m3_chain.py", "m3_ceiling.py", "m3_trace.py", "accept_log.py", "audit_input.py", "harm_stop.py",
@@ -314,7 +330,10 @@ class Chain:
             launch = [sys.executable, "-I", "-B", os.path.join(HERE, "solver.py")]
         argv = prefix + launch + ["--task", ws, "--store", store_path, "--cap", str(self.cap), "--out", res,
                                   "--rep", self.rep_name]
+        c0, w0 = _children_cpu(), time.monotonic()
         r = subprocess.run(argv, capture_output=True, timeout=self.spec.get("task_timeout", 3600))
+        acct = {"arm_cpu_s": round(_children_cpu() - c0, 6), "arm_wall_s": round(time.monotonic() - w0, 6),
+                "dev_recheck_cpu_s": 0.0, "validity_cpu_s": 0.0, "verify_cost_cpu_s": 0.0}
         if r.returncode != 0:
             raise Invalid("arm %s task %s exit %d: %s" % (arm, tid, r.returncode, r.stderr[-400:]))
         trace_sha, accessed = None, None
@@ -332,16 +351,22 @@ class Chain:
         _, check = SV.load(ws)
         validity = None
         if not out["censored"]:
+            t0 = time.process_time()
             ok, rec = check(out["candidate"])
+            acct["dev_recheck_cpu_s"] = round(time.process_time() - t0, 6)
             if not ok:
                 raise Invalid("arm %s task %s: the reported accept fails the dev gate" % (arm, tid))
             if SV.is_m3(ws):
                 # the M3 pilot's validity field: the generator's sealed-gate bit on the accepted candidate, computed
                 # here after the arm returned; it goes in the row only, never in the log or a store (E3a)
+                t0 = time.process_time()
                 validity = bool(SV.M3Task(ws).t.submit(out["candidate"], {}))
+                acct["validity_cpu_s"] = round(time.process_time() - t0, 6)
         if self.spec.get("verify_cost", True):
+            t0 = time.process_time()
             with open(store_path, "rb") as f:
                 again = SV.solve(ws, f.read(), self.cap, self.rep_name)
+            acct["verify_cost_cpu_s"] = round(time.process_time() - t0, 6)
             if (again["cost"], again["candidate"]) != (out["cost"], out["candidate"]):
                 raise Invalid("arm %s task %s: cost %d, recomputed %d" % (arm, tid, out["cost"], again["cost"]))
         if not out["censored"] and arm in LOGGED:
@@ -350,7 +375,7 @@ class Chain:
                 "censored": out["censored"],
                 "candidate_sha256": sha(out["candidate"].encode()) if out["candidate"] else None,
                 "order_sha256": out["order_sha256"], "validity": validity, "access_trace_sha256": trace_sha,
-                "access_trace": accessed}
+                "access_trace": accessed, **acct}
 
     def run_cycle(self, j):
         rows = []
@@ -508,6 +533,18 @@ def self_test():
         seal = run(spec, key, out)
         rows = [json.loads(x) for x in open(os.path.join(out, "rows.jsonl"))]
         assert len(rows) == 4 * 3 * 4 and seal["n_rows"] == 48
+        # compute accounting: every row has the fields, numeric and >= 0, and the arm really used CPU
+        base = {"arm", "cycle", "task", "family", "cost", "censored", "candidate_sha256", "order_sha256", "validity",
+                "access_trace_sha256", "access_trace", "post_stop", "received_store_sha256"}
+        for r in rows:
+            assert set(r) == base | set(ACCT_FIELDS), sorted(set(r) ^ (base | set(ACCT_FIELDS)))
+            assert all(isinstance(r[f], float) and r[f] >= 0.0 for f in ACCT_FIELDS), r
+            assert r["arm_cpu_s"] > 0.0 and r["arm_wall_s"] > 0.0, r
+        # the accounting is additive: the earlier fields are exactly the same set (their values are pinned by the
+        # asserts below), and the run log's task events carry the new fields too
+        with open(os.path.join(out, "run_log.jsonl")) as f:
+            tl = [x for x in map(json.loads, f) if x.get("kind") == "task"]
+        assert len(tl) == 48 and all(set(ACCT_FIELDS) <= set(x) for x in tl)
         cost = {(r["arm"], r["task"]): r["cost"] for r in rows}
         # the guard, in integers, on every task; FRESH is the null store, so cycle 1 is identical for all store arms
         for t in spec["tasks"]:
