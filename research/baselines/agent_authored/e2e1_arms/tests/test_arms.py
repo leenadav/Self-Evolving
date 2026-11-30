@@ -610,6 +610,31 @@ class OneBudgetTests(unittest.TestCase):
 
     """The per-gap cap counts charged checks only, with SYSTEM's charge-record shape (#372 12e397a, CF 21:08Z)."""
 
+    def test_each_replayed_witness_input_is_one_check_with_a_batch_as_1_sensitivity(self):
+        lj = run("RECHECK-WITNESS")[1]
+        ws = [e for e in lj["events"] if e["op"] == "witness"]
+        self.assertTrue(ws and all(e["n_inputs"] == 1 and e["kind"] == "witness_recheck" for e in ws))
+        ro = A.readout(lj, 1.0)
+        for it in ro["items"]:
+            if it["witness"]:
+                self.assertEqual(it["witness_batches"], 1)
+                self.assertEqual(it["checks_batch_as_1"], it["checks"] - it["witness"] + 1)
+        self.assertEqual(ro["checks_batch_as_1_sensitivity"], sum(i["checks_batch_as_1"] for i in ro["items"]))
+        self.assertLess(ro["checks_batch_as_1_sensitivity"], ro["counts"]["checks"])
+
+    def test_witness_in_gap_is_counted_per_gap_in_the_store_record(self):
+        ws = [{"id": "a", "input_hex": "01", "expected": "x", "gap": "g1", "in_gap": True},
+              {"id": "b", "input_hex": "02", "expected": "x", "gap": "g1", "in_gap": True},
+              {"id": "c", "input_hex": "03", "expected": "x", "gap": "g2", "in_gap": True},
+              {"id": "d", "input_hex": "04", "expected": "x", "gap": "g2"},
+              {"id": "e", "input_hex": "04", "expected": "x", "gap": "g3"}]
+        led = A.Ledger("RECHECK-WITNESS", SALT, 8)
+        st = R.build_state("RECHECK-WITNESS", led, None, ws)
+        self.assertEqual([w["id"] for w in st.witnesses], ["d"])
+        acq = [e for e in led.events if e["op"] == "acquire"][0]
+        self.assertEqual(acq["witness_in_gap"], {"g1": 2, "g2": 1})
+        self.assertEqual(acq["witness_duplicate"], 1)
+
     def test_every_charged_check_has_systems_record_shape_and_running_count(self):
         for arm in R.ARMS:
             lj = run(arm, adapter=DevToy())[1]

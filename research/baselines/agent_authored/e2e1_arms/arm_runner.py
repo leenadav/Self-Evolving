@@ -152,8 +152,9 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
                     break
                 n += 1
                 still = bool(adapter.rerun_witness(w))
+                # one replayed witness input = one check (CF/PI 21:20Z); the item-start rechecks are one batch
                 led.event("witness", item=iid, gap_checks=n, charge="witness_recheck", by="driver", witness=w["id"],
-                          still_fails=still)
+                          n_inputs=1, batch="start:%s" % iid, still_fails=still)
                 if still:
                     failing_sites.add(w["site"])
         gap_table = P.FailTable(1)   # FRESH-STRONG / RECHECK-WITNESS within-item table, empty at every item
@@ -273,15 +274,24 @@ def witness_key(w):
 def dedupe_witnesses(witnesses):
     """The frozen RECHECK-WITNESS store keeps the first witness of each (input, expected answer), as SYSTEM's store does:
     a repeat adds no knowledge and would cost one charged recheck per item."""
-    seen, out = set(), []
+    return dedupe_report(witnesses)[0]
+
+
+def dedupe_report(witnesses):
+    """(store, {"witness_in_gap": {gap: n}, "witness_duplicate": n}) under SYSTEM's rules (#372 fa50173)."""
+    seen, out, in_gap, dup = set(), [], {}, 0
     for w in witnesses:
         if w.get("in_gap"):          # the gap's own unfixed input: SYSTEM stores no witness for it (witness_in_gap)
+            g = str(w.get("gap"))
+            in_gap[g] = in_gap.get(g, 0) + 1
             continue
         k = witness_key(w)
-        if k not in seen:
-            seen.add(k)
-            out.append(w)
-    return out
+        if k in seen:
+            dup += 1
+            continue
+        seen.add(k)
+        out.append(w)
+    return out, {"witness_in_gap": in_gap, "witness_duplicate": dup}
 
 
 def build_state(arm, led, dev_logs=None, witnesses=None, dev_ledgers=None):
@@ -294,7 +304,7 @@ def build_state(arm, led, dev_logs=None, witnesses=None, dev_ledgers=None):
         table = P.table_from_dev_logs(dev_logs or [], depth=2)
     elif arm == "CONVENTIONAL-0u":
         table = P.table_from_dev_logs(dev_logs or [], depth=0)
-    ws = dedupe_witnesses(witnesses or []) if arm == "RECHECK-WITNESS" else []
+    ws, wrep = dedupe_report(witnesses or []) if arm == "RECHECK-WITNESS" else ([], {})
     st = ArmState(arm, table=table, witnesses=ws)
     if table is not None or ws:
         dc = dev_cost(dev_ledgers)
@@ -302,7 +312,7 @@ def build_state(arm, led, dev_logs=None, witnesses=None, dev_ledgers=None):
         if table is not None:
             fields.update(n_searches=len(dev_logs or []), cells=len(table.cells), cells_ge_m=table.cells_at_least())
         if ws:
-            fields.update(n_witnesses=len(ws), n_witnesses_given=len(witnesses or []))
+            fields.update(n_witnesses=len(ws), n_witnesses_given=len(witnesses or []), **wrep)
         led.acquire("table_from_dev_logs" if table is not None else "witness_store",
                     charged_cpu_s=dc["cpu_s"], charged_elapsed_s=dc["elapsed_s"], charged_checks=dc["checks"], **fields)
     return st

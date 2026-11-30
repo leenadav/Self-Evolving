@@ -99,7 +99,7 @@ def readout(ledger_json, fraction):
         if it not in per:
             order.append(it)
             per[it] = {"item": it, "closed": False, "admitted_edit": None, "checks": 0, "builds": 0, "submissions": 0,
-                       "layout": 0, "dev": 0, "witness": 0, "witness_still_failing": 0, "cap_spent_on_witness_reruns": False, "cpu_s": 0.0, "elapsed_s": 0.0, "outcome": "abstain_budget"}
+                       "layout": 0, "dev": 0, "witness": 0, "witness_batches": set(), "witness_still_failing": 0, "cap_spent_on_witness_reruns": False, "cpu_s": 0.0, "elapsed_s": 0.0, "outcome": "abstain_budget"}
         p = per[it]
         gc = ev.get("gap_checks")
         if gc is not None and gc > lim:
@@ -113,6 +113,8 @@ def readout(ledger_json, fraction):
         if key:
             if ev["op"] == "witness" and gc >= lim:
                 p["cap_spent_on_witness_reruns"] = True
+            if ev["op"] == "witness" and ev.get("batch") is not None:
+                p["witness_batches"].add(ev["batch"])
             if ev["op"] == "witness" and ev.get("still_fails"):
                 p["witness_still_failing"] += 1
         if ev["op"] == "submit":
@@ -125,6 +127,10 @@ def readout(ledger_json, fraction):
         if ev["op"] == "abstain" and ev.get("reason") != "budget":
             p["outcome"] = "abstain_" + ev["reason"]
     items = [per[i] for i in order]
+    for p in items:                  # sensitivity only, never the cap: a batch of k replayed inputs counted as 1 check
+        nb = len(p.pop("witness_batches"))
+        p["witness_batches"] = nb
+        p["checks_batch_as_1"] = p["checks"] - p["witness"] + nb if p["witness"] else p["checks"]
     tot = {k: sum(p[k] for p in items) for k in ("checks", "builds", "dev", "submissions", "layout", "witness")}
     cpu_a = sum(p["cpu_s"] for p in items)
     wall_a = sum(p["elapsed_s"] for p in items)
@@ -134,6 +140,7 @@ def readout(ledger_json, fraction):
             "counts": tot,
             "cpu_s": {"A": round(cpu_a, 6), "B": round(cpu_a + acq["cpu_s"], 6)},
             "elapsed_s": {"A": round(wall_a, 6), "B": round(wall_a + acq["elapsed_s"], 6)},
+            "checks_batch_as_1_sensitivity": sum(p["checks_batch_as_1"] for p in items),
             "items_cap_spent_on_witness_reruns": [p["item"] for p in items if p["cap_spent_on_witness_reruns"]],
             "gate_cpu_s": {"cpu_s": round(gate["cpu_s"], 6),
                            "submissions_without_gate_cpu": gate["submissions_without_gate_cpu"],
