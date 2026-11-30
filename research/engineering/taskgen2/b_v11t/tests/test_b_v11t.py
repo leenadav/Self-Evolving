@@ -98,6 +98,22 @@ class T(unittest.TestCase):
             for _, e in B.condition_lines(t["task"]["engine_src"]):   # the shown engine only; the oracle is never evaluated here
                 B.check_expr(e)
 
+    def test_line_labels_and_leg_p(self):
+        t = self.tasks[6]["task"]; src = t["engine_src"]
+        labs = B.line_labels(src); lines = B.condition_lines(src)
+        self.assertEqual(len(labs), len(lines)); self.assertNotIn("?", labs); self.assertNotIn(None, labs)
+        self.assertEqual(sorted(set(labs)), sorted(l for l in t["labels"] if l != "unknown" and l in labs))
+        rates = [0.0] * len(lines)
+        tags = ["pos:" + labs[-1]] * 5 + ["rand"] * 3
+        rk = B.rank_p(rates, labs, tags, SALT, "dist")
+        self.assertEqual(sorted(rk), list(range(len(lines))))
+        self.assertEqual(labs[rk[0]], labs[-1])          # the most tagged label comes first
+        s = B.score_p(rk, labs, rk[0])
+        self.assertEqual(s[1][0], 1); self.assertEqual(s[1][1], 1.0 / sum(1 for x in labs if x == labs[-1]))
+        # the tags decide only the label order, never anything inside a label
+        rk2 = B.rank_p(rates, labs, ["rand"] * 8, SALT, "dist")
+        self.assertEqual(sorted(rk2), sorted(rk))
+
     def test_rows_without_family_are_refused(self):
         with self.assertRaises(ValueError):
             B.run_pool([{"task_dir": "x", "gap_index": 0}], {"baseline": {"SALT": "s"}, "statistic": {"bootstrap": {"resamples": 5, "seed": 1}}})

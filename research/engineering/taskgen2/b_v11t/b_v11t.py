@@ -43,6 +43,30 @@ def condition_lines(engine_src):
     return out
 
 
+def line_labels(engine_src):
+    """Label of the rule each condition line sits in: the `return '<label>'` that follows its block. Same order and length as condition_lines."""
+    out, cur, inblock = [], 0, False
+    lines = engine_src.splitlines()
+    pending = 0
+    for ln in lines:
+        s = ln.strip()
+        if s == "if (":
+            inblock, pending = True, 0
+        elif inblock and s == "):":
+            inblock = False
+            out.append(None)  # placeholder separator, removed below
+        elif inblock:
+            pending += 1
+            out.append("?")
+        elif s.startswith("return '") and out and out[-1] is None:
+            lab = s[len("return '"):-1]
+            out.pop()
+            j = len(out) - 1
+            while j >= 0 and out[j] == "?":
+                out[j] = lab; j -= 1
+    return out
+
+
 _PRE = ("def _u8(m, o):\n    if o < 0 or o >= len(m):\n        raise IndexError(o)\n    return m[o]\n"
         "def _u16le(m, o):\n    if o < 0 or o + 2 > len(m):\n        raise IndexError(o)\n    return m[o] | (m[o + 1] << 8)\n")
 
@@ -107,6 +131,32 @@ def rank(rates, salt, direction):
     else:
         raise ValueError(direction)
     return sorted(range(len(rates)), key=key)
+
+
+def rank_p(rates, labels, tags, salt, direction):
+    """Leg B-V11T-p (constants file v6, provenance_leg_rule). tags: one provenance tag per probe of probes_train (from the key holder's claims.json).
+    c_L = number of probes tagged pos:L or mut:L; labels ordered by c_L descending, ties sha256(SALT + label) ascending; lines of the first label first, ..., then lines of no label;
+    inside a label (and the no-label group) the leg's direction rule, with the median taken over ALL lines of the task."""
+    c = {}
+    for t in tags:
+        if t.startswith("pos:") or t.startswith("mut:"):
+            c[t[4:]] = c.get(t[4:], 0) + 1
+    med = statistics.median(rates)
+    inner = (lambda i: (rates[i], _tie(salt, i))) if direction == "asc" else (lambda i: (-abs(rates[i] - med), _tie(salt, i)))
+    labs = sorted({l for l in labels if l is not None}, key=lambda l: (-c.get(l, 0), hashlib.sha256((salt + l).encode()).hexdigest()))
+    order = []
+    for l in labs:
+        order += sorted([i for i, x in enumerate(labels) if x == l], key=inner)
+    order += sorted([i for i, x in enumerate(labels) if x is None], key=inner)
+    return order
+
+
+def score_p(ranked, labels, gap_index, ks=(1, 3, 10)):
+    """Leg -p scorer: hit as usual; chance = the label-restricted min(k, M_label)/M_label (the reading), all-line chance reported beside it."""
+    M = len(ranked)
+    ml = sum(1 for x in labels if x == labels[gap_index])
+    pos = ranked.index(gap_index)
+    return {k: (int(pos < k), min(k, ml) / float(ml), min(k, M) / float(M)) for k in ks}
 
 
 def read_hex(task_dir):
@@ -181,6 +231,18 @@ def run_pool(rows, constants):
             lo, mean = family_bootstrap_lower(per[k], fams, bs["resamples"], bs["seed"])
             res["%s/top%d" % (direction, k)] = {"mean_d": mean, "lower95": lo, "n": len(rows), "FAIL": lo > 0}
         res["%s/top10_descriptive" % direction] = {"mean_d": sum(per[10]) / len(per[10])}
+        if all(r.get("tags") for r in rows):   # leg B-V11T-p: needs the key holder's tags (list of one tag per probe, or a path to a jsonl of tags)
+            pp = {1: [], 3: [], 10: []}; pa = {1: [], 3: [], 10: []}
+            for r in rows:
+                src = open(os.path.join(r["task_dir"], "engine.py")).read()
+                lines = condition_lines(src); rates = truth_rates(lines, read_hex(r["task_dir"]))
+                labs = line_labels(src)
+                rk = rank_p(rates, labs, r["tags"], salt, direction)
+                for k, (hit, chl, cha) in score_p(rk, labs, r["gap_index"]).items():
+                    pp[k].append(hit - chl); pa[k].append(hit - cha)
+            for k in (1, 3):
+                lo, mean = family_bootstrap_lower(pp[k], fams, bs["resamples"], bs["seed"])
+                res["p/%s/top%d" % (direction, k)] = {"mean_d": mean, "lower95": lo, "n": len(rows), "FAIL": lo > 0, "mean_d_all_line_chance": sum(pa[k]) / len(pa[k])}
     return res
 
 
