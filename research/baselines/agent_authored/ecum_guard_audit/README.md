@@ -27,9 +27,37 @@ Null store: cost = r on 300 of 300 rows for each of the three representations (t
 The self-test (synthetic, 40 tasks) also shows the checker would catch a non-interleaved store (a store prefix before COLD exceeds 2r).
 Determinism: the summary is identical on repeated runs with the same seed.
 
+## v2 and production wiring (rounds with the CF; `--v2`, `--prod`)
+Run: `python3 -B audit.py --prod --seed 5 --out results/audit_prod_seed5.json` (the production check),
+`--v2 --seed 5 --out results/audit_v2_seed5.json` (kprior's public interface plus my own formulations).
+
+**Production check** (`--prod`; `research/rnd/ecum/interleave.py` sha256 7ebb6882…c55164 is verified against the frozen
+hash before use and called as a black box through `arm_order`, `interleave` and `store_order`; stores come from the real
+`accept_log.append` + `k_builder.build`, SHUFFLED from `k_builder.shuffle`; all bound comparisons are integers):
+- 100 tasks x 3 COLD orders x stores {synthetic worst (true fix last), decoy fix set, cover-all fix set}: **0 violations of
+  cost <= 2r**, minimum margin 0 (the bound is attained).
+- The production order equals my pointer-merge interleave on every case (0 mismatches). The **positional (zip) merge is a
+  different definition and is non-production**: it differs on 496 of the cases; it is kept only as a labelled column.
+- **FINDING: an empty store is not the COLD order.** `arm_order(cands, None)` differs from COLD on 285 of 300 task-order
+  cases (the score uses per-task vocabulary sizes, so an empty store already ranks templates by vocabulary size; two
+  distinct scores on the checked tasks). The `interleave.py` docstring claim "an empty store gives every candidate the same
+  score, so the order is COLD exactly" does not hold. Effect: EMPTY mean +0.025 bits, worst task +0.43 bits above COLD, so
+  FRESH (COLD) is not the same arm as SELF with an empty store. The bound itself still holds. `audit.py --prod` therefore
+  exits 1 (the assertion the CF asked for fails) until the production function is changed or the claim is.
+- Stores trained on 20 E1 fixes, tested on 80 E2 to E5 tasks: TRUE +0.54 bits (worst task +1.00 bit, the bound), SHUFFLED
+  (`k_builder.shuffle`) +0.24 bits (worst +0.87), EMPTY +0.03.
+- kentries/1 only; the other two representations are not built by the IE's code yet.
+
+**kprior and own-formulation check** (`--v2`; kprior called only through `kp_common`'s public functions, file sha256
+33dd0f1b…5f64, no interleave exists there): 4,200 rows, 0 violations, 27 tasks with >= 2 accepting candidates all satisfy
+first accept <= 2x the cold rank of the first accepting candidate (min margin 296). Adversarial stores from the real
+kprior builder and from my joint and tag-count stores (a decoy set and a cover-all set that gives every other factor value
+a count): the true fix's store rank averages 0.51 to 0.87 of n (it ties with candidates sharing none of its factors, so
+it is not always last). Builder-from-empty-log (kprior): equals COLD on 15 of 100 tasks, +0.43 bits worst; SHUFFLED
+(`shuffled_counts`) -0.36 bits mean.
+
 ## Limits
-- The cost is the rank of the TRUE fix text, not the first candidate that passes the local gates, so alternative accepted candidates
-  (V3) would lower both costs; the bound is on the true-fix rank.
-- The null-store test as written checks the tie-break to COLD and the interleave, not a store trained on uninformative data. A
-  SHUFFLED-label store (the E-CUM SHUFFLED arm) needs trained stores and is not part of this audit.
-- The three representations are simple count stores written here; the real K-builder output is not read.
+- The cost is the rank of the TRUE fix text; multi-accept is covered separately (27 tasks).
+- Adversarial stores for kentries/1 are built from fix sets, so the true fix is often tied rather than last; the synthetic
+  worst store (true fix last) is what attains the bound.
+- Only kentries/1 and my own count stores are covered; representations 2 and 3 of the pilot are not.
