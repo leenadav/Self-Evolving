@@ -1,13 +1,12 @@
-# Amendment F to PREREG_LIBRARY_SEALED: carry-over across cycles and the use-time guard (math lane, H-M-22 use-time)
+# Amendment F to PREREG_LIBRARY_SEALED: carry-over across cycles and the use-time guard (math lane, H-M-23)
 
 **F0, DRAFT for CF review. Not frozen; do not merge before CF clearance.** (30 Nov 2026.) It amends
 `PREREG_LIBRARY_SEALED.md` rev 2.1 after Amendments A (A3), B (B1), C (C1), D (D1) and E (E1, fe1a300a…). It adds
 **steps F1 and F2**. It changes nothing in rev 2.1 or in A to E.
 
-**Name.** E.6 already uses "H-M-22" for the *promotion-time* near-miss guard. The Theorist's note
-(`research/theory/predictions/HM22_USE_TIME_GUARD_PREDICTIONS.md`, #325, and its scoring in #326) uses "H-M-22" for the
-*use-time* guard tested here. To keep the two apart, this amendment calls the use-time rule **H-M-22u**. The research
-record should number it H-M-23. The CF may choose the name.
+**Name.** E.6 uses "H-M-22" for the *promotion-time* near-miss guard. The *use-time* guard tested here is
+**H-M-23** (the Theorist's erratum, #327, 926bf06c, §6 of `research/theory/predictions/HM22_USE_TIME_GUARD_PREDICTIONS.md`;
+the file name keeps its old spelling). Predictions are those of that note and of #326, unchanged.
 
 ## F.1 Why (motivation only)
 All runs were on the demo pool, each with its prereg pushed before launch:
@@ -44,7 +43,7 @@ lost.
 Each pool runs on its own. Blocks are the pool's chains sorted by id in 4 blocks of ceil(n/4). Promotion uses only
 training probes, plus the source task's holdout pass, as in the design. Arms:
 - **carry** (no use-time guard);
-- **carry_g** (H-M-22u), sharing carry's promoted atoms;
+- **carry_g** (H-M-23), sharing carry's promoted atoms;
 - **placebo** and **placebo_g** (literals permuted, seed 20261130);
 - **base**.
 The script refuses to overwrite `--out`.
@@ -70,9 +69,9 @@ The release also gives the sha256 of each output. It gives no per-task row, atom
 
 ## F.6 Predictions and readings (secondary; not part of the rev 2.1 or A to E verdicts)
 The predictions are the Theorist's (#325 and #326), unchanged:
-- P4: wrong uses with H-M-22u ≤ half of those without, given unguarded wrong ≥ 2 (0.50).
+- P4: wrong uses with H-M-23 ≤ half of those without, given unguarded wrong ≥ 2 (0.50).
 - P(unguarded wrong ≥ 2) = 0.35.
-- P5: correct uses with H-M-22u ≥ 0.75 × those without (0.55).
+- P5: correct uses with H-M-23 ≥ 0.75 × those without (0.55).
 - P(a wrong use with |C_t| ≥ 4) = 0.25.
 - P(the rate rule binds at least once) = 0.20.
 - P(at least 1/3 of guard evaluations reject on size) = 0.45.
