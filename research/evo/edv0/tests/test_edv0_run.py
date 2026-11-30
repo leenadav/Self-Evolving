@@ -4,6 +4,7 @@ The toy is NOT the real detector: a one-file `if` table interpreted by a tiny ev
 gap order, triage of the decoys, operators (one-atom replacement, host mask refit), witness recheck, the stub gate,
 admission into the isolated tree, the four economics fields, the stop rule, and replay."""
 import json
+import collections
 import os
 import random
 import re
@@ -411,3 +412,15 @@ class LengthKnowledge(unittest.TestCase):
         self.assertEqual((k["kind"], k["provenance"], k["payload"]["values"]), ("traffic_field", "acquired", [36]))
         e = OP.one_atom_replace("f.go", ["\tif len(data) < 37 {"], [1], OP.knowledge_values([k]))
         self.assertEqual(e[0]["new"], "\tif len(data) < 36 {")
+
+    def test_length_values_do_not_crowd_out_other_candidates(self):
+        """A gap whose fix is not a length (a dispatch byte): the length values are added after the adapter's knowledge,
+        and every value one_atom_replace offered before (knowledge and library) is still offered."""
+        line = ["\tif h[0] != 0xc0 && len(data) < 12 {"]
+        lib = collections.Counter({"0x80": 9, "0xc1": 5, "4": 7, "12": 3})
+        before = OP.one_atom_replace("f.go", line, [1], [0xc1], lib)
+        k = {"kind": "traffic_field", "provenance": "acquired", "payload": {"values": [19, 21, 23, 32]}}
+        after = OP.one_atom_replace("f.go", line, [1], OP.knowledge_values([{"payload": {"values": [0xc1]}}, k]), lib)
+        key = lambda e: (e["line"], e["old"], e["new"])   # noqa: E731
+        self.assertTrue({key(e) for e in before} <= {key(e) for e in after})
+        self.assertEqual(after[0]["new"], before[0]["new"])     # the adapter's own value keeps the first place
