@@ -1,0 +1,28 @@
+{
+  "_doc": "MF10 rule (c): the tree hash (harness_v2.copy_program, then arm_harness.tree_sha) of every program (an object with program_dir and program_include) in every tracked JSON file outside research/rnd/, keyed by file and by the program's name, system_id or JSON pointer. research/ci/check_rnd_isolation.py fails when a hash differs, a program file is missing from this list or listed but gone, or a declared program_sha256 disagrees; pin_config.py --hashes must agree on the decisive template. A deliberate change to a program updates this file in the same reviewed change; never edit it only to make CI green.",
+  "programs": {
+    "research/engineering/a2_m1/SYSTEM.json": {
+      "A2": "b0f4d88a3efdd6b00384b6f5a92310760b3e1f5f4532a88822abe46d0fa6e62b"
+    },
+    "research/engineering/decisive_template/decisive_config.template.json": {
+      "A0": "059b6f9a3742b2b65ff220a904d3a45a3a7efbf675c946bbc904fd54ef684fcf",
+      "A1": "3ae268eee98b93cf4859586c2a388c6c84c095d13da7ca246ffbba4f44c1bb00",
+      "A2": "b5554a1ed4fa063f67c97579b20877ddc4535ad531bbfeb020c90090c995fe6d",
+      "A2-L": "b5554a1ed4fa063f67c97579b20877ddc4535ad531bbfeb020c90090c995fe6d",
+      "A2-P": "b5554a1ed4fa063f67c97579b20877ddc4535ad531bbfeb020c90090c995fe6d"
+    },
+    "research/engineering/e1_runs/E1_RUN_CONFIG.json": {
+      "/systems/A0": "ccde0321d7ac3fcb9dfd9fe59028c3240a8bf73655d9d5ade99c2e29c5be5372",
+      "/systems/A2": "de55947893c27b9eb8749770967c4c5eddb061187d9ea64c98b293a5eb9a37bc"
+    },
+    "research/engineering/m2_a1/SYSTEM.json": {
+      "A1-M2": "84f59513867ed29d887ff6761601042e06169fa43d80cfbe647aa8a2c0d010ff"
+    },
+    "research/engineering/m2_a2/SYSTEM.json": {
+      "A2-M2": "dd20efe9e4a57dac7e6db0bee82b87b4042321b052ff680ed91f28c8670ed80f"
+    },
+    "research/engineering/m2_pipeline/SYSTEM.json": {
+      "A0-M2": "f12cb6e679e74336167cb533dfc29497e1e254f87010f9a2a795516426be3bf4"
+    }
+  }
+}
