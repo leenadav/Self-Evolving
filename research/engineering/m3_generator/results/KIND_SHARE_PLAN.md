@@ -69,3 +69,11 @@ Revision 1 (this file above, commit 9b46ea4) failed V15 on its first run: KS D 0
   run B = the chosen beta, ALL of V1, V4, V5, V11, V12, V13, V14, V15, V16 (and V16P) on the pinned code. Each beta is a separate, counted run. Only run B is the one the PR cites for pinning.
 - **V16 power wording:** the control now has pad points 16, 32 and 64. The statement is "no leak of the pad-64 size or above on this population", never "no within-kind leak" (pad 16 was missed at beta 0.02).
 - V11 rev 2: fresh seeds at the chosen beta, pinned by commit and hash before the draw; a FAIL is reported as is, with no further revision on the same seeds.
+
+## Correction of the beta-selection measurement (found while reading run B; committed before the corrected selection run)
+`kind_share_population.py` counted as "refused" only the tasks refused because the smallest kind share is below beta (those carry a share profile). It missed the other whole-task refusal of the same
+mode, the gap-kind guard (the gap kind has q > 0.95 or no gap input in 800 draws; independent of beta). Run B's V15 reported a total refusal rate of 10.3 % at beta 0.01 (23 refused of 223 draws)
+while the first selection table said 0.0 %. The first table (0.0 / 0.0 / 0.0 / 28.7 / 72.9 %) is therefore the min-share-only rate and is kept as such. The script now reports the total
+(`refusal_rate`), the min-share-only rate and the guard count, and the selection run is repeated on the same grid, seed and rule (largest grid beta with TOTAL whole-task refusal <= 10 %, refusal rates only).
+If no grid beta reaches 10 % the rule's own fallback applies (lowest refusal rate, kind-count caveat). Run B (beta 0.01) is then either confirmed as the run of record or a run at the chosen beta is added.
+The declared population gains the guard: "engines with min kind share >= beta whose gap kind has a gap input rate in (0, 0.95]".

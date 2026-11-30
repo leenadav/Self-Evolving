@@ -32,7 +32,7 @@ def main():
             legacy[i] = None
     report = {}
     for beta in [float(b) for b in a.betas.split(",")]:
-        acc, ref, exhausted, mism = [], [], 0, 0
+        acc, ref, exhausted, mism, total_ref = [], [], 0, 0, 0
         fam_acc, fam_ref, key_acc, key_ref, rec_acc, rec_ref = (collections.Counter() for _ in range(6))
         for i in range(a.n):
             try:
@@ -45,10 +45,13 @@ def main():
             fam_acc[t.family[0]] += 1; key_acc[t.key] += 1; rec_acc["%s/%s" % tuple(t.recipe)] += 1
             if legacy[i] is not None and legacy[i] != (t.key, list(t.recipe)):
                 mism += 1
+            total_ref += t.draw_info["kind_share_refusals"]   # ALL whole-task refusals of this draw: smallest share < beta, plus the gap-kind guard (q > 0.95 or no gap input in 800 draws)
             for p in t.draw_info["kind_share_refused_profiles"]:
                 ref.append({"n": p["n_kinds"], "min": p["min_share"]})
         n_ref = sum(1 for _ in ref)
-        report["%g" % beta] = {"draws": a.n, "accepted": len(acc), "refused": n_ref, "refusal_rate": round(n_ref / float(n_ref + len(acc)), 4) if (n_ref + len(acc)) else None,
+        report["%g" % beta] = {"draws": a.n, "accepted": len(acc), "refused": n_ref, "refused_total": total_ref, "refused_gap_kind_guard": total_ref - n_ref,
+                               "refusal_rate": round(total_ref / float(total_ref + len(acc)), 4) if (total_ref + len(acc)) else None,
+                               "refusal_rate_min_share_only": round(n_ref / float(n_ref + len(acc)), 4) if (n_ref + len(acc)) else None,
                                "tries_per_recipe_exhausted_draws": exhausted, "key_recipe_mismatch_vs_legacy": mism,
                                "accepted": {"tasks": len(acc), "mean_n_kinds": mean([x["n"] for x in acc]), "mean_min_share": mean([x["min"] for x in acc]), "layouts": dict(fam_acc), "keys": dict(sorted(key_acc.items()))},
                                "refused": {"tasks": n_ref, "mean_n_kinds": mean([x["n"] for x in ref]), "mean_min_share": mean([x["min"] for x in ref])}}
