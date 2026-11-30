@@ -19,7 +19,7 @@ import time
 # submission is one check for every arm and SYSTEM (CF 21:16Z table; the loop lane adds it on SYSTEM's side). Without a
 # dev check, the submission is the candidate's verification.
 OPS = ("observe", "layout", "build", "dev", "submit", "witness", "generate", "triage", "admit", "abstain", "acquire")
-CHARGE_KINDS = ("m1_observation", "probe", "candidate_verified", "witness_recheck", "layout_check", "gate_submission")
+CHARGE_KINDS = ("m1_observation", "probe", "candidate_verified", "witness_recheck", "layout_check", "submission")
 
 
 def _cpu():

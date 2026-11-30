@@ -202,7 +202,7 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
                 n += 1
                 r = adapter.submit(item, c)
                 accepted = bool(r.get("accept"))
-                led.event("submit", item=iid, gap_checks=n, charge="gate_submission" if has_dev else "candidate_verified",
+                led.event("submit", item=iid, gap_checks=n, charge="submission" if has_dev else "candidate_verified",
                           edit=c["edit"], cand_kind=c["kind"], accept=accepted,
                           reason_class=r.get("reason_class"), gate_cpu_s=r.get("gate_cpu_s"))
                 if not accepted:

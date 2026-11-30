@@ -563,7 +563,7 @@ class OneBudgetTests(unittest.TestCase):
             if e["op"] == "build":
                 self.assertNotIn("stage", e)
             if e["op"] == "submit":
-                self.assertEqual(e["kind"], "gate_submission")
+                self.assertEqual(e["kind"], "submission")
             if e["op"] == "dev":
                 self.assertEqual(e["kind"], "candidate_verified")
         builds = [e for a in R.ARMS for e in run(a, adapter=DevToy())[1]["events"] if e["op"] == "build"]
