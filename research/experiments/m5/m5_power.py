@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Power arithmetic for PREREG_M5 (section 6). Standard library only, exact.
   python3 -I m5_power.py --self-test
-  python3 -I m5_power.py            (prints the tables)
+  python3 -I m5_power.py [--n N]   (prints the tables; N = the actual denominator, default 73)
 Setting: n paired clusters (primary n = 73). Arm A fixes a cluster with probability pa, arm B with pb; the pair is correlated through
 the joint probability P11 = pa*pb + rho*sqrt(pa(1-pa)pb(1-pb)). The test is the exact one-sided McNemar test: among the d discordant clusters,
 x are A-only; reject H0 (A not better) when P(Binom(d, 1/2) >= x) < 0.05. Power is summed exactly over d ~ Binom(n, p10 + p01) and x | d ~ Binom(d, p10 / (p10 + p01)).
@@ -57,8 +57,7 @@ def min_diff(n, pb, rho=0.5, target=0.8):
     return None
 
 
-def main():
-    n = 73
+def main(n=73):
     print("exact one-sided McNemar, n = %d clusters, alpha 0.05" % n)
     print("clusters fixed by B -> smallest true gain in clusters with power >= 0.8 (rho 0.5 / 0.2 / 0.8)")
     for fb in (2, 5, 10, 20, 30):
@@ -80,4 +79,9 @@ def selftest():
 
 
 if __name__ == "__main__":
-    selftest() if "--self-test" in sys.argv else main()
+    if "--self-test" in sys.argv:
+        selftest()
+    elif "--n" in sys.argv:
+        main(int(sys.argv[sys.argv.index("--n") + 1]))
+    else:
+        main()
