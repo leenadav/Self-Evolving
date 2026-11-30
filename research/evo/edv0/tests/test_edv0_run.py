@@ -277,14 +277,15 @@ class EDv0Toy(unittest.TestCase):
         recs = [r["payload"] for r in S.read_records(self.log)]
         ch = [p for p in recs if p.get("stage") == "charge"]
         kinds = {(p["kind"], p.get("by")) for p in ch}
-        for k in (("m1_observation", None), ("candidate_verified", None), ("witness_recheck", "driver"), ("witness_recheck", "core")):
+        for k in (("m1_observation", None), ("candidate_verified", None), ("witness_recheck", "driver"), ("witness_recheck", "core"),
+                  ("submission", None)):
             self.assertIn(k, kinds)
         per = {}
         for p in ch:
             per[p["gap"]] = per.get(p["gap"], 0) + 1
             self.assertEqual(p["check_n"], per[p["gap"]])     # a running count the prefix replay can cut anywhere
         self.assertLessEqual(max(per.values()), 200)
-        # a tight cap binds: with 3 checks per gap (observation + 2 for one witness reservation) nothing past it is built
+        # a tight cap binds: with 3 checks per gap (observation + 2) one stored witness needs 4 more, so nothing is built
         self.setUp()   # a fresh detector: the first run admitted its fixes
         log2 = os.path.join(self.work, "run2.jsonl")
         run2 = E.Run(self.ad, self.gate, log2, cand_cap=3)
@@ -307,6 +308,27 @@ class EDv0Toy(unittest.TestCase):
         st = {a["family_hint"]: a["outcome"] for a in recs if a.get("stage") == "attempt"}
         self.assertNotEqual(st["?enc"], "triage:encrypted")
         self.assertTrue(any(p.get("stage") == "triage_guard" for p in recs))
+
+    def test_witness_stored_mid_gap_never_pushes_check_n_past_the_cap(self):
+        """CF F3: a candidate's dev run stores witnesses mid-gap; the core recheck at admission must still fit the cap."""
+        real_dev = self.ad.dev_verify
+        n = {"k": 0}
+
+        def dev_with_witnesses(artifact, gap, **kw):
+            r = real_dev(artifact, gap, **kw)
+            n["k"] += 1
+            w = [{"id": "m%d-%d" % (n["k"], j), "input_hex": bytes([0x10, j]).hex() + "aa", "transport": "tcp", "expected": "unknown",
+                  "observed": "unknown"} for j in range(3)]
+            return dict(r, witnesses=w)
+        self.ad.dev_verify = dev_with_witnesses
+        for cap in (6, 9, 14, 30, 200):
+            self.setUp()
+            self.ad.dev_verify = dev_with_witnesses
+            log = os.path.join(self.work, "cap%d.jsonl" % cap)
+            E.Run(self.ad, self.gate, log, cand_cap=cap).run(max_rounds=10, need=99)
+            ch = [r["payload"] for r in S.read_records(log) if r["payload"].get("stage") == "charge"]
+            self.assertTrue(ch)
+            self.assertLessEqual(max(p["check_n"] for p in ch), cap, cap)
 
     def test_parse_lit_go_octal(self):
         self.assertEqual([OP.parse_lit(t) for t in ("02", "010", "09", "0x1f", "7", "0")], [2, 8, 9, 31, 7, 0])

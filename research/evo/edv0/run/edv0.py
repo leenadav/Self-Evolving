@@ -264,12 +264,13 @@ class Run(object):
                                                        "labels": self.labels,
                                                        "order": [[c["candidate_id"], c["template"], c["meta"]["inputs"]] for c in ordered]})
         tally = {"built": 0, "build_failed": 0, "witness_invalid": 0, "dev_invalid": 0, "dev_unknown": 0}
-        witnesses = self.loop.witnesses()
         chosen = None
         tally["budget_exhausted"] = False
         for c in ordered:
-            # reserve the whole cost of this candidate: driver recheck + verification + the core's recheck if it is chosen
-            if self.budget_left() < 2 * len(witnesses) + 1:
+            witnesses = self.loop.witnesses()   # current: includes witnesses stored by earlier candidates of this gap
+            # reserve the whole cost of this candidate: driver recheck + verification + (if chosen) the core's recheck and
+            # the gate submission. Unit table (CF 21:16Z): build+dev = 1, build failure = 0, recheck = 1, submission = 1.
+            if self.budget_left() < 2 * len(witnesses) + 2:
                 tally["budget_exhausted"] = True
                 break
             b = self.ad.build(c["diff"])
@@ -299,6 +300,9 @@ class Run(object):
             for w in dv.get("witnesses", []):
                 self.store_witness(gap, c, w)
             if dv["verdict"] == C.VALID:
+                if self.budget_left() < len(self.loop.witnesses()) + 1:   # its own dev run stored witnesses: the rest no longer fits
+                    tally["budget_exhausted"] = tally["valid_unaffordable"] = True
+                    break
                 c["dev_trace"] = dv["trace"]
                 chosen = c
                 break
@@ -309,7 +313,8 @@ class Run(object):
         if not ordered:
             cur["stage"] = "acquire:none"
         elif chosen is None:
-            cur["stage"] = ("budget:exhausted" if tally["budget_exhausted"] and not (tally["dev_invalid"] or tally["dev_unknown"] or tally["witness_invalid"]) else
+            cur["stage"] = ("budget:exhausted" if tally["budget_exhausted"] and (tally.get("valid_unaffordable") or not (
+                tally["dev_invalid"] or tally["dev_unknown"] or tally["witness_invalid"])) else
                             "build:all_failed" if tally["built"] == 0 else
                             "recheck:witness" if tally["witness_invalid"] == tally["built"] else
                             "dev:unknown" if tally["dev_unknown"] and not tally["dev_invalid"] else "dev:invalid")
@@ -366,6 +371,7 @@ class Run(object):
         rid = "r%04d-%s" % (len(self.history), cand["candidate_id"][:20])
         req = {"request_id": rid, "gap_id": gap["id"], "parent_tree": self.ad.tree_id(), "diff": cand["diff"],
                "artifact_sha256": cand["artifact_sha256"], "dev_trace_sha256": sha(tr), "economics": econ}
+        self.charge("submission", request_id=req.get("request_id"))
         self.gate.submit(req)
         res = self.gate.result(rid)
         cur["gate"] = {"kind": self.gate.kind, "request_id": rid, "result": res}
