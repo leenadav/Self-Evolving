@@ -473,3 +473,35 @@ class LengthKnowledge(unittest.TestCase):
         key = lambda e: (e["line"], e["old"], e["new"])   # noqa: E731
         self.assertTrue({key(e) for e in before} <= {key(e) for e in after})
         self.assertEqual(after[0]["new"], before[0]["new"])     # the adapter's own value keeps the first place
+
+
+class LengthKnowledgeScope(unittest.TestCase):
+    """The Theorist's scope tests (NOTE_LENGTH_KNOWLEDGE_RULE.md, 21:50Z) 1, 2, 4 and 5, as unit tests of the rule on synthetic
+    gap payloads. Expected outcomes were written before the first run: the rule offers the needed constant only when a
+    failing input sits on the boundary and there are at most 4 distinct failing lengths (or the boundary is the min or max)."""
+
+    def offered(self, lengths, line, needed):
+        class Ad(object):
+            def gap_payloads(self, g):
+                return [b"x" * n for n in lengths]
+        r = E.Run.__new__(E.Run)
+        r.ad = Ad()
+        k = r.length_knowledge({"input_cluster": {"input_ids": ["a"]}})
+        news = [e["new"] for e in OP.one_atom_replace("f.go", [line], [1], OP.knowledge_values([k]))]
+        return k["payload"]["values"], needed in news
+
+    def test_1_widened_bound_keeps_every_failing_length_and_offers_the_fix(self):
+        vals, ok = self.offered([36, 37, 38, 36], "\tif len(data) < 39 {", "\tif len(data) < 36 {")
+        self.assertEqual((vals, ok), ([36, 37, 38], True))
+
+    def test_2_boundary_absent_from_traffic_never_offers_the_fix(self):
+        vals, ok = self.offered([38, 39, 40], "\tif len(data) < 41 {", "\tif len(data) < 36 {")
+        self.assertEqual((vals, ok), ([38, 39, 40], False))
+
+    def test_4_derived_length_is_not_offered(self):
+        vals, ok = self.offered([36, 36], "\tif len(data)-4 < 33 {", "\tif len(data)-4 < 32 {")
+        self.assertEqual((vals, ok), ([36], False))
+
+    def test_5_more_than_four_lengths_with_a_mid_range_constant_is_not_offered(self):
+        vals, ok = self.offered([30, 31, 33, 35, 40], "\tif len(data) < 41 {", "\tif len(data) < 33 {")
+        self.assertEqual((vals, ok), ([30, 40], False))
