@@ -12,6 +12,10 @@ class Pool(unittest.TestCase):
         cls.spec = S.load(plan_seed="test-seed-not-a-dev-draw")
         cls.plan, cls.tasks = PL.build(cls.spec, cls.vocab)
 
+    def test_redraw_count_is_reported_per_task_and_small(self):
+        self.assertTrue(all(0 <= r["redraws"] < 50 for r in self.tasks))
+        self.assertLess(sum(r["redraws"] for r in self.tasks), 20)
+
     def test_refuses_without_a_plan_seed(self):
         with self.assertRaises(AssertionError):
             S.load()

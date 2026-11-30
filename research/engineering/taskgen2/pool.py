@@ -43,6 +43,7 @@ def build(spec, vocab_entries, salt="0"):
                 q = _quick_ids(task)
                 if not (q & taken):
                     taken |= q
+                    redraws = attempt
                     break
             else:
                 raise AssertionError("could not draw a task with fresh MF4 ids")
@@ -51,7 +52,7 @@ def build(spec, vocab_entries, salt="0"):
             parts = {"train": PR.make_part(task, rng, 180, eng, ora), "holdout": PR.make_part(task, rng, 180, eng, ora)}
             role = "hub" if t[0] in plan["hubs"] else "decoy"
             tid = "t" + hashlib.sha256(("taskgen2:id:" + seed).encode()).hexdigest()[:12]
-            tasks.append({"id": tid, "cycle": c + 1, "role": role, "pids": t, "task": task, "parts": parts})
+            tasks.append({"id": tid, "cycle": c + 1, "role": role, "pids": t, "task": task, "parts": parts, "redraws": redraws})
     return plan, tasks
 
 

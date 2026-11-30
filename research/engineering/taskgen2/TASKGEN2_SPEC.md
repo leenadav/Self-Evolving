@@ -26,3 +26,9 @@ Every task's oracle is built from rule objects. The test evaluates those rule ob
 
 ## 7. Custody and roles (unchanged)
 I write code and this spec; the key holder fills V's selection and opaque names, the seeds and the declared lists after the code is hash-committed; the CF records V's hash; the reference solver for (d)/(d0) is the frozen harness solver or the Baselines owner's, never mine; nothing here is drawn until the PI freezes.
+
+## 8. Collision redraw (CF, 30 Nov; to be fixed here before any draw)
+A task whose eng, gap or site MF4 id equals one already taken in the chain is redrawn with a fresh TASK seed under the SAME declared set. Maximum 50 redraws per task; exceeding it makes the generator refuse (AssertionError), not emit. The redraw count per task is returned by the generator (`redraws`) and the key holder reports the per-chain total with the draw. This conditions the task distribution on no MF4 collision, which is declared here. Audit point 9b (hash check of the four MF4 id kinds across the drawn chain, by the frozen mf4_ids.py) still runs on the drawn chain.
+
+## 9. What the numbers in the repo mean (CF, 30 Nov)
+Any leak-test, V-test or conformance number in the repository was obtained on a DEV vocabulary (`make_dev`) and a made-up test plan seed that is not a dev draw. The real run uses the key holder's V, fresh seeds and the frozen, hashed code. A planted-marker check shows detection of strong leaks only (a marker repeated 60 times); weaker leaks are not excluded. Decoy-versus-hub hit rates rest on 8 of 128 tasks per chain and are not findings.
