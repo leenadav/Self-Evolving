@@ -38,3 +38,19 @@ In production `interleave.scores`, an empty template-count table (`n_all == 0`) 
 - Proxy chain: the true fix stands for the accepted candidate, cycles are generator stages, conditions E1 to E4 are drawn from related tables. This is a transfer-friendly setting, so SELF's absolute gain is probably an upper range; ratios and the marginal/joint split are the useful part. The IE's demo chain (T, 6 chains) is a separate and harsher sample: 7 of 24 tasks informative, SELF about equal to SHUFFLED there. That is consistent with a store that has mostly marginal content, but 7 informative tasks cannot separate the parts.
 - Uncharged query cost only. The earlier +0.24 figure (guard audit, one chain trained on E1 and tested on E2 to E5) differs from 0.455 here because the training sets and the test conditions differ; the sign and the size order agree.
 - SELF learned from true fixes only, so SELF's own noise (accepting a wrong-but-passing candidate) is not modelled.
+
+## Addendum 1: the same decomposition for every registered representation (`decomp_rep.py`, `results/decomp_rep.json`)
+
+Same 360 test tasks, through `representations` on main after #286 (interleave 6a0f711c). SHUFFLED is the mean of 20 shuffle seeds per task; the committed seed 20261129 is shown next to it. Bits against COLD, 95% bootstrap CI.
+
+| Representation | SELF | SHUFFLED (20-seed mean) | SHUFFLED (committed seed) | SELF - SHUFFLED (20-seed) | SELF - SHUFFLED (committed seed) | SHUFFLED / SELF | IRRELEVANT (E5 chain) |
+|---|---|---|---|---|---|---|---|
+| kentries/1 | 1.315 [1.10, 1.54] | 0.455 [0.31, 0.61] | 0.396 [0.21, 0.59] | 0.859 [0.70, 1.01] | 0.919 [0.73, 1.12] | 0.35 | +0.052 [0.02, 0.09] |
+| kjoint/1 | 1.318 [1.08, 1.56] | 0.601 [0.43, 0.78] | 0.662 [0.46, 0.87] | 0.718 [0.58, 0.86] | 0.656 [0.49, 0.83] | 0.46 | -0.340 [-0.45, -0.21] |
+| plib/1 | 1.288 [1.06, 1.53] | 0.419 [0.26, 0.58] | 0.506 [0.31, 0.71] | 0.869 [0.72, 1.02] | 0.783 [0.60, 0.97] | 0.33 | +0.241 [0.12, 0.36] |
+
+- All three representations leave SHUFFLED with 33% to 46% of SELF's gain, so none is a neutral control, and SELF - SHUFFLED is 0.7 to 0.9 bits for each; the three CIs overlap, so these data do not separate the representations.
+- The per-task SD of SELF - SHUFFLED is 1.4 to 1.9 bits, and the committed single seed adds about 0.2 to 0.35 bits of SD over the 20-seed mean (1.6 to 1.9 against 1.4 to 1.5). This is the sigma that sets power for the placebo contrast.
+- IRRELEVANT differs by representation: kentries/1 +0.05 (the non-empty-store artifact only), plib/1 +0.24 (an unrelated chain still helps, so some of plib/1's store is generic), kjoint/1 -0.34 (negative transfer from an unrelated chain; still inside the 1-bit harm line).
+- An earlier single split (train E1, test E2 to E5, 80 tasks) showed kjoint/1's SHUFFLED at -0.03. It does not hold on these 360 tasks (+0.60); do not read kjoint/1 as having a cleaner placebo.
+- Reading notes (CF, 30 Nov): (1) the "any non-empty store" floor is representation-specific (kentries/1 +0.05, plib/1 +0.24, kjoint/1 -0.34), so H-CUM-1 for each representation is read beside that representation's own IRRELEVANT minus FRESH, not the 0.05 figure; the pilot report puts IRRELEVANT-FRESH next to every SELF-FRESH. (2) The three SELF - SHUFFLED CIs overlap, so D2 must not claim a separation between representations from these data; if the pilot shows the same overlap the report says "not separated" and the rev 5 tie rule (ties within 0.01 bits go to the smaller store) applies.
