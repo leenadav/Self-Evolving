@@ -110,5 +110,40 @@ class Eacces(unittest.TestCase):
         self.assertEqual(R.check_eacces(A), 1)
 
 
+class ReferencePins(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.d, "spec"))
+        for n, c in (("a.md", b"A"), ("b.md", b"B")):
+            open(os.path.join(self.d, "spec", n), "wb").write(c)
+        open(os.path.join(self.d, "labels.jsonl"), "wb").write(b"L")
+        self.eng = {"references": {"labels": {"path": os.path.join(self.d, "labels.jsonl")}, "spec": {"path": os.path.join(self.d, "spec")}, "tests_docs": {"path": self.d}}}
+        h = lambda b: __import__("hashlib").sha256(b).hexdigest()
+        self.cfg = {"reference_arms": {"R-label": {"files": {"labels/labels.jsonl": h(b"L")}}, "R-spec": {"files": {"spec/a.md": h(b"A"), "spec/b.md": h(b"B")}}, "R-2nd": {"files": {"second_implementation.jsonl": "0" * 64}}}}
+
+    def test_match(self):
+        ok, got, bad = R.check_reference_pins(self.eng, "R-label", R.pins_for(self.cfg, "R-label"))
+        self.assertTrue(ok, bad)
+        ok, got, bad = R.check_reference_pins(self.eng, "R-spec", R.pins_for(self.cfg, "R-spec"))
+        self.assertTrue(ok, bad)
+
+    def test_changed_extra_and_missing_files_fail(self):
+        open(os.path.join(self.d, "spec", "a.md"), "wb").write(b"X")
+        ok, _, bad = R.check_reference_pins(self.eng, "R-spec", R.pins_for(self.cfg, "R-spec"))
+        self.assertFalse(ok)
+        self.assertIn("spec/a.md", bad[0])
+        open(os.path.join(self.d, "spec", "c.md"), "wb").write(b"C")
+        ok, _, bad = R.check_reference_pins(self.eng, "R-spec", R.pins_for(self.cfg, "R-spec"))
+        self.assertTrue(any("not pinned" in b for b in bad))
+        os.remove(os.path.join(self.d, "spec", "b.md"))
+        ok, _, bad = R.check_reference_pins(self.eng, "R-spec", R.pins_for(self.cfg, "R-spec"))
+        self.assertTrue(any("spec/b.md" in b for b in bad))
+
+    def test_r_none_has_no_files_and_r_all_unions_pins(self):
+        self.assertEqual(R.reference_file_shas(self.eng, "R-none"), {})
+        self.assertEqual(sorted(R.pins_for(self.cfg, "R-all")), ["labels/labels.jsonl", "second_implementation/second_implementation.jsonl", "spec/a.md", "spec/b.md"])
+        self.assertEqual(R.pins_for(self.cfg, "R-none"), {})
+
+
 if __name__ == "__main__":
     unittest.main()

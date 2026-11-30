@@ -14,6 +14,24 @@
  "budget_source": "the values the A0 and A2 dev runs used: decisive_template/decisive_config.template.json (wall 7200, cpu 28800, memory 16 GiB, tokens 0, usd 0, reference_queries 0), M1 only so active_queries and max_queries 0 (no broker), executor_timeout_seconds 10 (the m1_pipeline extract.py default that every dev run used). Nothing tuned.",
  "decisive": false,
  "hand_back": "raw arm reports and logs per tree, arm and seed, MANIFEST.sha256, exact commands; no scores",
+ "inputs": {
+  "captures_content_set_definition": "sha256 of the newline-joined sorted sha256 of each capture file; it equals the same hash over the 5,193 kind=pcap rows of the pinned list",
+  "captures_content_set_sha256": "3ab14649af0ffee635dc11cf39ce31426492f5ed5c44437e516a170d7cbd4d6f",
+  "count": 5193,
+  "executor_argv": [
+   "analyze",
+   "{input}",
+   "--sessions",
+   "--json",
+   "--events-only"
+  ],
+  "how_built": "lab_engine_adapter.py inputs on the 21 sealed:false manifests of the pinned list (adapter index sha256 5d05c1f1c784497d9a6abefaf0f1115c77f7194edf9b8dc813dd4d78fa7d94ff: 5,610 rows, one per manifest row); rows naming a capture already staged were dropped by content hash (417), leaving 5,193; tokens are fresh random ids, so the index differs per build, the content set does not; each tree gets a private copy with its own index paths",
+  "module_dir": "go",
+  "package": "./cmd/protodetect",
+  "pinned_list_sha256": "10cf81cea5a39b1102ee30b495fa226f2a7b03a5ed00583e3b1de6b1a0795107",
+  "set": "the 5,193 distinct pcap captures of the pinned interface list (no replay cases, no answers, no labels)",
+  "toolchain": "go1.27.4, GOTOOLCHAIN=local, GOPROXY=off, vendored (the adapter's rebuild convention), toolchain copy /opt/go1.27.4 of the pinned module cache toolchain"
+ },
  "isolation": {
   "check": "e1_runner.py probe-jail output sha256 recorded before the first arm run",
   "jail_uid": 65534,
@@ -79,7 +97,7 @@
   "private_file": "held by the Engineer until launch",
   "same_seeds_for_every_arm_and_tree": true
  },
- "status": "DRAFT for the contract falsifier's read; the PI freezes it by hash before any run",
+ "status": "v2: inputs recorded; R-none frozen; reference arms other than R-none still PENDING",
  "systems": {
   "A0": {
    "entry": "m1_pipeline/m1.py",

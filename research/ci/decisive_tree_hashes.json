@@ -15,6 +15,14 @@
       "/systems/A0": "ccde0321d7ac3fcb9dfd9fe59028c3240a8bf73655d9d5ade99c2e29c5be5372",
       "/systems/A2": "de55947893c27b9eb8749770967c4c5eddb061187d9ea64c98b293a5eb9a37bc"
     },
+    "research/engineering/e1_runs/E1_RUN_CONFIG_V3.json": {
+      "/systems/A0": "ccde0321d7ac3fcb9dfd9fe59028c3240a8bf73655d9d5ade99c2e29c5be5372",
+      "/systems/A2": "de55947893c27b9eb8749770967c4c5eddb061187d9ea64c98b293a5eb9a37bc"
+    },
+    "research/engineering/e1_runs/E1_RUN_CONFIG_V4.json": {
+      "/systems/A0": "ccde0321d7ac3fcb9dfd9fe59028c3240a8bf73655d9d5ade99c2e29c5be5372",
+      "/systems/A2": "de55947893c27b9eb8749770967c4c5eddb061187d9ea64c98b293a5eb9a37bc"
+    },
     "research/engineering/m2_a1/SYSTEM.json": {
       "A1-M2": "84f59513867ed29d887ff6761601042e06169fa43d80cfbe647aa8a2c0d010ff"
     },
