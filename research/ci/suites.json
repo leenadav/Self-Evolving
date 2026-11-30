@@ -72,6 +72,7 @@
     {"id": "cycle3_bundles", "kind": "selftest", "path": "research/theory/prior_export/cycle3/cycle3_bundles.py", "shard": "fast", "secs": 1},
     {"id": "predict_carryover", "kind": "selftest", "path": "research/theory/prior_export/cycle3/predict_carryover.py", "shard": "fast", "secs": 1},
     {"id": "k_to_prior", "kind": "selftest", "path": "research/theory/prior_export/k_to_prior.py", "shard": "fast", "secs": 1},
+    {"id": "evo_gate_isolation", "kind": "unittest", "cwd": "research/evo/gate", "start": "tests", "root": true, "python": "/usr/bin/python3", "shard": "fast", "secs": 9},
 
     {"id": "m3_discovery_selftest", "kind": "script", "path": "research/engineering/m3_generator/discovery_selftest.py", "args": [], "tier": "nightly", "shard": "slow-b", "secs": 900, "timeout": 3000},
     {"id": "m3_generator_v1_v10", "kind": "script", "path": "research/engineering/m3_generator/selftest.py", "args": ["--quick"], "tier": "nightly", "shard": "slow-a", "secs": 420}
