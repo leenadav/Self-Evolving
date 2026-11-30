@@ -459,6 +459,19 @@ class ShimTests(unittest.TestCase):
             sys.path[:] = [p for p in sys.path if p != d]
             shutil.rmtree(d)
 
+    def test_per_gap_acquisition_cpu_is_recorded_inside_column_a(self):
+        ticks = iter(range(10 ** 6))
+        meter = A.Meter(cpu=lambda: float(next(ticks)), clock=lambda: 0.0)
+        sh = S.EvoShim(FakeProto(), FakeGate(), clock=lambda s: None)
+        led = A.Ledger("FRESH-M2", SALT, 8, meter=meter)
+        R._run("FRESH-M2", sh, 8, SALT, triage, R.build_state("FRESH-M2", led), led, None)
+        gens = [e for e in led.events if e["op"] == "generate" and "n_candidates" in e]
+        self.assertTrue(gens and all(e["acquisition_cpu_s"] is not None for e in gens))
+        ro = A.readout(led.to_json(), 1.0)
+        for it in ro["items"]:
+            self.assertLessEqual(it["acquisition_cpu_s"], it["cpu_s"])
+        self.assertAlmostEqual(ro["per_item_acquisition_cpu_s"], sum(e["acquisition_cpu_s"] for e in gens))
+
     def test_clean_replay_with_go_test_off_reaches_the_gate_and_invalid_never_does(self):
         def submittable(dv):                      # #372 2177331 Run.submittable, verbatim logic
             if dv.get("verdict") == "INVALID":

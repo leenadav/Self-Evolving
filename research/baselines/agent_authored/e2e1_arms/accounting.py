@@ -99,12 +99,14 @@ def readout(ledger_json, fraction):
         if it not in per:
             order.append(it)
             per[it] = {"item": it, "closed": False, "admitted_edit": None, "checks": 0, "builds": 0, "submissions": 0,
-                       "layout": 0, "dev": 0, "witness": 0, "witness_batches": set(), "witness_still_failing": 0, "cap_spent_on_witness_reruns": False, "cpu_s": 0.0, "elapsed_s": 0.0, "outcome": "abstain_budget"}
+                       "layout": 0, "dev": 0, "witness": 0, "witness_batches": set(), "witness_still_failing": 0, "acquisition_cpu_s": 0.0, "cap_spent_on_witness_reruns": False, "cpu_s": 0.0, "elapsed_s": 0.0, "outcome": "abstain_budget"}
         p = per[it]
         gc = ev.get("gap_checks")
         if gc is not None and gc > lim:
             continue
         p["cpu_s"] += ev["cpu_s"]; p["elapsed_s"] += ev["elapsed_s"]
+        if ev["op"] == "generate" and ev.get("acquisition_cpu_s"):   # per-gap acquisition: inside cpu_s A, shown apart
+            p["acquisition_cpu_s"] += ev["acquisition_cpu_s"]
         key = {"build": "builds", "dev": "dev", "submit": "submissions", "layout": "layout", "witness": "witness"}.get(ev["op"])
         if key:
             p[key] += 1
@@ -140,6 +142,7 @@ def readout(ledger_json, fraction):
             "counts": tot,
             "cpu_s": {"A": round(cpu_a, 6), "B": round(cpu_a + acq["cpu_s"], 6)},
             "elapsed_s": {"A": round(wall_a, 6), "B": round(wall_a + acq["elapsed_s"], 6)},
+            "per_item_acquisition_cpu_s": round(sum(p["acquisition_cpu_s"] for p in items), 6),
             "checks_batch_as_1_sensitivity": sum(p["checks_batch_as_1"] for p in items),
             "items_cap_spent_on_witness_reruns": [p["item"] for p in items if p["cap_spent_on_witness_reruns"]],
             "gate_cpu_s": {"cpu_s": round(gate["cpu_s"], 6),

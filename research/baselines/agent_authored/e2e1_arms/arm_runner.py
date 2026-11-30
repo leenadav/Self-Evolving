@@ -139,7 +139,9 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
             led.event("abstain", item=iid, gap_checks=n, reason="triage:" + label)
             continue
         cands = I.check_candidates(adapter.candidates(item))
+        acq = getattr(adapter, "acquisition_cpu", None)
         led.event("generate", item=iid, gap_checks=n, n_candidates=len(cands), check_cap=cap,
+                  acquisition_cpu_s=acq(item) if callable(acq) else None,
                   system_cand_cap=getattr(adapter, "system_cand_cap", None))
         spec_consts = set(adapter.spec_constants(item)) if arm in USES_SPEC else set()
         failing_sites = set()
