@@ -66,3 +66,40 @@ on 13 of 13, no coverage lost.
 cross-task counts**, not a history of one's own repairs. The E-CUM harness must keep stage k+1 material out of
 stage k's view. The IE's store rule covers this. The chain assembly and the start listing must check it too.
 Out of sample: `rnd/two_edit/PREREG_LIBRARY_SEALED.md` (fresh pools 5 and 6, blind).
+
+## 4b. The coverage ladder and the shape of what transfers (30 Nov, demo pool, all preregistered) [N]
+
+Each step runs on the tasks the steps before it left open. Covered means train and holdout.
+
+| Operator (cumulative) | Covered of 160 | New covers | Holdout of new |
+|---|---|---|---|
+| single rev-1 edit | 61 | 61 | — |
+| greedy two rev-1 edits | 92 | 31 | — |
+| cross-chain library atom or rule | 105 | 13 | 13/14 |
+| library edit, then a rev-1 edit | 109 | 4 | 4/4 |
+| two library edits | 127 | 18 | 18/18 |
+
+**The lifted edit is real, at the primitive level.** H-M-13 (one rev-1 edit copied to sibling sites) closed 0 of 68.
+Two library edits close 18 of 51, and every one of the 18 is the same borrowed trailer-check atom (a byte sum, 12, or
+an XOR fold, 6) appended to two sibling rules. Read as a statement about the generator: the missing stage rule is
+often a message-wide integrity constraint, which every rule of the stage must carry. Its natural representation is
+one primitive quantified over the rules, `∀r ∈ siblings: r ∧ trailer(k)`, not two independent edits. A hypothesis
+space with a "for all sibling rules" lift over a library primitive would find these 18 at the cost of one edit (about
+log2 of the number of primitives times the number of sibling classes), not at the cost of two. This is the first
+measured case where the right abstraction is a **quantifier over sites**, not a larger edit budget.
+
+**How much library is needed.** On nested random libraries of k other-chain tasks the coverage is 2, 7, 10, 13 and 13
+for k = 5, 10, 20, 40 and 80 (RESULTS_LIBRARY_CURVE.md). It saturates at about 40 tasks, the same order as the lane's
+≥ 30-task bound for detecting self-improvement. The median rank of the fix *falls* from 619 to 108 between k = 20
+and 40 while the candidate set doubles: the frequency counts become informative only once a primitive has been seen
+in several chains. Under the Dirichlet-multinomial reading this is the point where the posterior over the vocabulary
+stops being dominated by the prior.
+
+**Concentration caveat.** 18 of the 18 two-library-edit covers fall in two primitive families. The out-of-sample rev
+2.1 prereg (PREREG_LIBRARY_SEALED.md §7.3) reports the same family split on pools 5 and 6, so that a replication
+by one family alone is visible as such.
+
+**Against chance, not just against the plain order** (RESULTS_LIB_NULL.md). On each of the 14 library-covered tasks
+exactly one of about 5,000 borrowed edits passes training. The frequency order beats the exact uniform expectation
+on 14 of 14, by a median 5.0 bits (key AUC 0.985). The one fix it ranks worse than chance uses a primitive held by a
+single other chain, and it is the only one that fails the holdout.
