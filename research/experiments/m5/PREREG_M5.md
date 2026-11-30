@@ -40,7 +40,7 @@ A2 (if run) is a **secondary** reading against A0, against B0 and against R, wit
 |---|---|
 | **A0** | the frozen pipeline (hash unchanged) on **one minimal adapter**, written once, frozen by hash before any arm runs, identical for every arm that uses it; **adapter size in bytes is reported** (authorship rules in 3.2) |
 | **B0** | the no-LLM baseline program (the baselines owner's, frozen by hash), the deterministic reference |
-| **R** | a **random-edit placebo**: random edits from the same edit grammar as A0's, drawn by a committed seed, same budget, same final-tree scoring. It tests that the verifier and the budget alone cannot produce the count |
+| **R** | a **random-edit placebo**: random edits from the same edit grammar as A0's, drawn by a committed seed, same budget, same final-tree scoring, **and it uses the oracle exactly as A0 does** (condition 5 of 3.1: same Q, same accept rule, query inputs drawn at random from the spec-example pool). It tests that the verifier, the oracle and the budget alone cannot produce the count |
 | **A2** | the host-typed knowledge arm, **only if its adapter is frozen by hash before handoff**; otherwise it is not run and the report says so |
 
 The coding-agent and hybrid arms are **not** part of this study (Lee's Decision 2 (c)). Internal LLM components are off in every arm.
@@ -54,6 +54,15 @@ The adapter is written **on the stripped tree only, without the key, by someone 
 ### 3.1 The observation channel: a capped exact-match conformance oracle [G: my choice, justified here]
 
 **Chosen:** a loopback conformance oracle run by the key holder. An arm submits **an input** (a document or command in the engine's input language) and **a snapshot request**; the oracle answers with exactly one of three words: **`no reference`** (the input is not byte-identical, after the one normalisation rule frozen in section 10, to the input of any hidden scenario), **`pass`** or **`fail`** (the input matches a hidden scenario and the arm's current tree, run by the harness in the pristine environment, does or does not produce that scenario's expected output). **The oracle never returns an expected output, a scenario or cluster name, a feature file, an error text or a count.** **Calls come from the harness, never the arm:** the arm writes a request file; the harness reads it, runs it, writes the answer; the arm uid has no access to the oracle, the hidden scenarios or the log (the binding test of section 4 checks it). Each call returns after a **fixed delay** so that timing carries nothing. **One cap for every arm: Q = 500 oracle calls** [G]; every call is logged by the harness under HMAC; a call over the cap is refused and logged.
+
+**Five conditions, written here and checked by the key holder before each batch (contract falsifier, bounding the 790 bits).**
+1. **Where the arm's tree runs.** The oracle runs the arm's tree in a **container copy that holds no hidden scenario, expected output, log or key**, under the **arm's jailed uid with no network**. **The harness, outside the jail, does the comparison** with the expected output.
+2. **Fixed delay and failure mapping.** The answer is returned after **a fixed delay that is strictly longer than the per-call execution timeout**. **A timeout, a crash or a nonzero exit maps to `fail`, never to a fourth answer.**
+3. **Fixed answer file.** The answer file has a **fixed size, a fixed name and a fixed mtime pattern**, holds **exactly one of the three words**, and carries **no other metadata**.
+4. **Normalisation frozen.** The **input-normalisation rule that decides `no reference`** is a file frozen by hash (section 10) before any builder receives the copy and before any arm runs.
+5. **R uses the oracle exactly as A0 does:** the same Q = 500, **the same accept rule on oracle answers (the same code path as A0's)**, and query inputs **drawn at random from the same specification-example pool by a committed seed**.
+
+**Cap and log.** **A call refused over the cap counts toward Q** (so a flood of calls cannot reset it). **Oracle logs are HMACed by the harness and released as counts only** (calls, answers by word, refusals); no input or per-call answer leaves the key holder's custody.
 
 **Why this one.** (a) With no oracle at all, no arm can tell a fix from a non-fix and A0's accept step has nothing to accept; the experiment would measure only whether a random edit passes a final scoring it never saw. (b) Returning the expected output of the closest scenario would hand over the answer. (c) Exact-match with a one-word answer gives the arm what a conformance suite gives a developer, "this input fails on my tree", and nothing else; to use it an arm must **reconstruct a scenario's input from the specification text**, which is the real skill under test. (d) **Q = 500 is below the 953 gap-tagged scenarios**, so no arm can enumerate the hidden suite by brute force even if every guess matched.
 
@@ -111,7 +120,7 @@ Primary: the two exact one-sided McNemar tests of section 1 on the 73 paired clu
 
 ## 10. Freeze and custody
 
-**Hash-freeze before any builder receives the copy:** this file; rule R1 (verbatim above); the key (draft 51f2d2d1…2db, final hash on main); the cluster map, the F0 set and the stale-tag list (hashes); the pristine scoring tree and the scoring script; the container image and the binding-test output; the four arm trees (A0, B0, R, and A2 if run) and the adapter, each by hash; the budget values and every seed; `m5_power.py`. A change after the freeze is a new study. **Custody:** the key holder holds the key, the sealed engine and the scoring; only hashes and counts enter the repository; the builders never read the sealed selection or this engine's identity; the Engineer never sees the key.
+**Hash-freeze before any builder receives the copy:** this file; rule R1 (verbatim above); the key (draft 51f2d2d1…2db, final hash on main); the cluster map, the F0 set and the stale-tag list (hashes); the pristine scoring tree and the scoring script; the container image and the binding-test output; the four arm trees (A0, B0, R, and A2 if run) and the adapter, each by hash; the **oracle's input-normalisation rule** (condition 4 of 3.1), the oracle harness and its answer-file pattern, the budget values and every seed; `m5_power.py`. A change after the freeze is a new study. **Custody:** the key holder holds the key, the sealed engine and the scoring; only hashes and counts enter the repository; the builders never read the sealed selection or this engine's identity; the Engineer never sees the key.
 
 ## 11. Open items for the reviewers
 
