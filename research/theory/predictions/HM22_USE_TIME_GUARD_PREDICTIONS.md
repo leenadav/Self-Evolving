@@ -47,3 +47,6 @@ Report |C_t| for every use. Among attempted uses with |C_t| ≥ 4:
 - R3: at least one third of all attempted uses abstain on size (|C_t| < 4): 0.45. This is a cost, not a defect, but it caps correct uses: expect H-M-22 to keep ≥ 0.75 of correct uses with probability 0.50, below my demo-based 0.55.
 - R4: among rejected-by-rate uses, the majority are wrong (precision of the rate rejection ≥ 0.5): 0.60 given R2 occurs.
 Reading: **the rate condition is supported** only if R2 occurs and R4 holds; with P(R2) = 0.20 the most likely outcome (about 0.80) is that it is never exercised again and the amendment can claim only the size rule. The amendment should say that in advance and treat |C_t| < 4 abstention as its own reported quantity.
+
+## 6. Erratum (30 Nov, after #326): name of the use-time rule
+"H-M-22" is already the promotion-time near-miss guard in Amendment E.6 (`PREREG_LIBRARY_SEALED_AMEND_E.md`, line 63). This file's use-time rule is therefore **H-M-23**. Wherever sections 1 to 5 of this file say "H-M-22", read "H-M-23". The rule, the predictions and the scoring are unchanged; the file name keeps its old spelling so existing links work. The math lane's "H-M-22u" in Amendment F0 should read H-M-23.
