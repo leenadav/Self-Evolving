@@ -1,0 +1,10 @@
+t0a503a9d6b1a {"abstain": false, "train": true, "all": false, "fixes": ["zephyr += 0 <= _u8(m, 9) <= 4"]}
+t142961d38fb2 {"abstain": false, "train": true, "all": true, "fixes": ["aspen += _u8(m, 12) == 102", "flint += _u8(m, 12) == 102"]}
+t1db603b0b542 {"abstain": false, "train": true, "all": false, "fixes": ["aspen += 0 <= _u8(m, 7) <= 4"]}
+t379ecc546cac {"abstain": true, "label": "aspen", "n_consistent": 0, "train": false, "all": false}
+t4d6a595d4797 {"abstain": true, "label": "thistle", "n_consistent": 0, "train": false, "all": false}
+t781274442a59 {"abstain": true, "label": "delta", "n_consistent": 0, "train": false, "all": false}
+t8b6414649190 {"abstain": false, "train": true, "all": true, "fixes": ["peat += _u8(m, 13) == 91", "yarrow += _u8(m, 14) == 91"]}
+tbdea7b935f31 {"abstain": true, "label": "gorse", "n_consistent": 0, "train": false, "all": false}
+tece2bc2f6c1f {"abstain": true, "label": "alder", "n_consistent": 0, "train": false, "all": false}
+{"tasks": 9, "abstain": 5, "train": 4, "all": 2, "holdout_pass_rate": 0.5}
