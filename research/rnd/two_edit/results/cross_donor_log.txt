@@ -1,0 +1,69 @@
+t0a503a9d6b1a {"train": true, "all": true, "checks": 106, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": ["_tlvcount"], "fix": "r4 += _u8(m, 9) == _tlvcount(m, 10, len(m) - 1)", "had_clean_partial": false}
+t0e0e15235f2c {"train": true, "all": true, "checks": 55, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": ["_xor8"], "fix": "r3 += _u8(m, len(m) - 1) == _xor8(m, 0, len(m) - 1)", "had_clean_partial": false}
+t0e1d6f8d9432 {"train": true, "all": true, "checks": 147, "capped": false, "kind": "rule", "donor": "chain", "helpers_added": [], "fix": "insert jasper rule at 0", "had_clean_partial": false}
+t0eb1025b8570 {"train": true, "all": true, "checks": 137, "capped": false, "kind": "rule", "donor": "chain", "helpers_added": [], "fix": "insert vale rule at 0", "had_clean_partial": false}
+t142961d38fb2 {"train": false, "all": false, "checks": 3118, "capped": false, "had_clean_partial": false}
+t14b2009886e4 {"train": true, "all": true, "checks": 26, "capped": false, "kind": "rule", "donor": "chain", "helpers_added": [], "fix": "insert scree rule at 0", "had_clean_partial": false}
+t164f31c30f41 {"train": false, "all": false, "checks": 6527, "capped": false, "had_clean_partial": false}
+t189ad5a384d2 {"train": true, "all": false, "checks": 24, "capped": false, "kind": "rule", "donor": "chain", "helpers_added": [], "fix": "insert loam rule at 0", "had_clean_partial": false}
+t198c284513d3 {"train": false, "all": false, "checks": 4230, "capped": false, "had_clean_partial": false}
+t1a065f6f0cb1 {"train": false, "all": false, "checks": 5370, "capped": false, "had_clean_partial": false}
+t1db603b0b542 {"train": true, "all": false, "checks": 2639, "capped": false, "kind": "atom", "donor": "pool", "helpers_added": ["_tlvcount"], "fix": "r6 += _u8(m, 7) == _tlvcount(m, 8, len(m) - 1)", "had_clean_partial": false}
+t2e855136c1cc {"train": true, "all": true, "checks": 121, "capped": false, "kind": "rule", "donor": "chain", "helpers_added": [], "fix": "insert marl rule at 0", "had_clean_partial": false}
+t3229da7fa680 {"train": true, "all": true, "checks": 31, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": ["_csum16"], "fix": "r2 += _csum16(m, 0, len(m)) == 65535", "had_clean_partial": true}
+t379ecc546cac {"train": false, "all": false, "checks": 6389, "capped": false, "had_clean_partial": true}
+t3b9773969e1f {"train": true, "all": true, "checks": 55, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": [], "fix": "r3 += _u8(m, len(m) - 3) == sum(_sl(m, 0, len(m) - 3)) & 255", "had_clean_partial": true}
+t3ec6f18d1272 {"train": false, "all": false, "checks": 4249, "capped": false, "had_clean_partial": false}
+t400c6968552d {"train": false, "all": false, "checks": 7632, "capped": false, "had_clean_partial": false}
+t4318b25fe890 {"train": false, "all": false, "checks": 4184, "capped": false, "had_clean_partial": true}
+t437680e75d1f {"train": false, "all": false, "checks": 7611, "capped": false, "had_clean_partial": true}
+t442c92dd0173 {"train": false, "all": false, "checks": 7564, "capped": false, "had_clean_partial": true}
+t443d107a9ed6 {"train": true, "all": true, "checks": 445, "capped": false, "kind": "atom", "donor": "pool", "helpers_added": ["_xor8"], "fix": "r6 += _u8(m, len(m) - 3) == _xor8(m, 0, len(m) - 3)", "had_clean_partial": false}
+t49dd0f76c29c {"train": true, "all": true, "checks": 103, "capped": false, "kind": "rule", "donor": "chain", "helpers_added": [], "fix": "insert eskar rule at 0", "had_clean_partial": false}
+t4d6a595d4797 {"train": true, "all": true, "checks": 27, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": ["_tlvcount"], "fix": "r2 += _u8(m, 15) == _tlvcount(m, 16, len(m))", "had_clean_partial": false}
+t614b4cf4bb72 {"train": false, "all": false, "checks": 4260, "capped": false, "had_clean_partial": false}
+t6595a078d8d7 {"train": false, "all": false, "checks": 7616, "capped": false, "had_clean_partial": false}
+t68f9f1e7cf22 {"train": false, "all": false, "checks": 8576, "capped": false, "had_clean_partial": false}
+t6d751be956ba {"train": false, "all": false, "checks": 4280, "capped": false, "had_clean_partial": false}
+t7596c07b413a {"train": false, "all": false, "checks": 8792, "capped": false, "had_clean_partial": false}
+t781274442a59 {"train": true, "all": false, "checks": 79, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": ["_tlvcount"], "fix": "r3 += _u8(m, 7) == _tlvcount(m, 8, len(m) - 1)", "had_clean_partial": false}
+t78a5a4635385 {"train": false, "all": false, "checks": 6488, "capped": false, "had_clean_partial": true}
+t7a12096e2215 {"train": false, "all": false, "checks": 7641, "capped": false, "had_clean_partial": true}
+t7a6b8fba17fb {"train": true, "all": true, "checks": 127, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": [], "fix": "r4 += _u8(m, len(m) - 1) == sum(_sl(m, 0, len(m) - 1)) & 255", "had_clean_partial": false}
+t7c1c05ccd3a2 {"train": false, "all": false, "checks": 4278, "capped": false, "had_clean_partial": false}
+t7e48c458ca21 {"train": false, "all": false, "checks": 4207, "capped": false, "had_clean_partial": true}
+t84bd177f23f4 {"train": true, "all": true, "checks": 91, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": [], "fix": "r4 += _u8(m, len(m) - 2) == sum(_sl(m, 0, len(m) - 2)) & 255", "had_clean_partial": false}
+t8b2a357e53e2 {"train": true, "all": true, "checks": 87, "capped": false, "kind": "rule", "donor": "chain", "helpers_added": [], "fix": "insert isle rule at 0", "had_clean_partial": false}
+t8b6414649190 {"train": false, "all": false, "checks": 3109, "capped": false, "had_clean_partial": false}
+t8f4eaa8a9e24 {"train": true, "all": true, "checks": 52, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": ["_xor8"], "fix": "r3 += _u8(m, len(m) - 1) == _xor8(m, 0, len(m) - 1)", "had_clean_partial": false}
+t93396c1cdf75 {"train": false, "all": false, "checks": 5339, "capped": false, "had_clean_partial": false}
+t93beb075e416 {"train": false, "all": false, "checks": 7670, "capped": false, "had_clean_partial": false}
+t9a1666a133ed {"train": false, "all": false, "checks": 7633, "capped": false, "had_clean_partial": false}
+t9fbc75d274fc {"train": true, "all": false, "checks": 134, "capped": false, "kind": "rule", "donor": "chain", "helpers_added": [], "fix": "insert scree rule at 0", "had_clean_partial": false}
+ta0747471ab2b {"train": true, "all": true, "checks": 102, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": [], "fix": "r4 += _u8(m, len(m) - 2) == sum(_sl(m, 0, len(m) - 2)) & 255", "had_clean_partial": false}
+ta4def7df6ea4 {"train": false, "all": false, "checks": 4246, "capped": false, "had_clean_partial": true}
+ta5b03c9d93cf {"train": false, "all": false, "checks": 4248, "capped": false, "had_clean_partial": false}
+tb40a700166c4 {"train": true, "all": true, "checks": 62, "capped": false, "kind": "rule", "donor": "chain", "helpers_added": [], "fix": "insert umber rule at 0", "had_clean_partial": false}
+tbdea7b935f31 {"train": false, "all": false, "checks": 7498, "capped": false, "had_clean_partial": false}
+tc06f94e7ab6a {"train": true, "all": true, "checks": 549, "capped": false, "kind": "atom", "donor": "pool", "helpers_added": ["_xor8"], "fix": "r5 += _u8(m, len(m) - 1) == _xor8(m, 0, len(m) - 1)", "had_clean_partial": false}
+tc13c6e560a79 {"train": false, "all": false, "checks": 4184, "capped": false, "had_clean_partial": true}
+tcc51665e2fcd {"train": false, "all": false, "checks": 5276, "capped": false, "had_clean_partial": false}
+td04531a2e9fb {"train": false, "all": false, "checks": 6376, "capped": false, "had_clean_partial": false}
+td28de1f231d8 {"train": true, "all": true, "checks": 33, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": [], "fix": "r2 += _u8(m, len(m) - 1) == sum(_sl(m, 0, len(m) - 1)) & 255", "had_clean_partial": false}
+td55a013b04cd {"train": true, "all": true, "checks": 25, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": ["_sl"], "fix": "r2 += _u8(m, len(m) - 2) == sum(_sl(m, 0, len(m) - 2)) & 255", "had_clean_partial": true}
+td5c45809a476 {"train": false, "all": false, "checks": 3167, "capped": false, "had_clean_partial": false}
+td6147d0b13a4 {"train": false, "all": false, "checks": 6326, "capped": false, "had_clean_partial": false}
+td73e9e529efc {"train": false, "all": false, "checks": 6434, "capped": false, "had_clean_partial": false}
+tdd7bf8e13bd3 {"train": false, "all": false, "checks": 7635, "capped": false, "had_clean_partial": false}
+tdffd960be65f {"train": false, "all": false, "checks": 6523, "capped": false, "had_clean_partial": false}
+te253fe94fe1b {"train": false, "all": false, "checks": 3153, "capped": false, "had_clean_partial": true}
+te27845c5f9df {"train": false, "all": false, "checks": 7393, "capped": false, "had_clean_partial": false}
+tea128a015dad {"train": true, "all": false, "checks": 157, "capped": false, "kind": "rule", "donor": "chain", "helpers_added": [], "fix": "insert juniper rule at 0", "had_clean_partial": false}
+tea8c4875c4da {"train": true, "all": true, "checks": 141, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": [], "fix": "r5 += _u8(m, len(m) - 1) == sum(_sl(m, 0, len(m) - 1)) & 255", "had_clean_partial": false}
+tec006e059345 {"train": false, "all": false, "checks": 7578, "capped": false, "had_clean_partial": true}
+tec214ae81226 {"train": false, "all": false, "checks": 4248, "capped": false, "had_clean_partial": false}
+tece2bc2f6c1f {"train": true, "all": true, "checks": 29, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": ["_xor8"], "fix": "r2 += _u8(m, len(m) - 2) == _xor8(m, 0, len(m) - 2)", "had_clean_partial": false}
+tef9af5901a65 {"train": true, "all": true, "checks": 61, "capped": false, "kind": "rule", "donor": "chain", "helpers_added": [], "fix": "insert vale rule at 0", "had_clean_partial": false}
+tf17611e12a5d {"train": false, "all": false, "checks": 3181, "capped": false, "had_clean_partial": true}
+tfcfdaf7f00c7 {"train": true, "all": true, "checks": 55, "capped": false, "kind": "atom", "donor": "chain", "helpers_added": ["_csum16"], "fix": "r3 += _csum16(m, 0, len(m)) == 65535", "had_clean_partial": false}
+{"open_tasks": 68, "train": 29, "all": 24, "all_with_new_helper": 10, "all_from_chain": 22, "holdout_pass_rate": 0.8275862068965517, "capped": 0, "checks_total": 229929}

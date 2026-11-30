@@ -1,0 +1,21 @@
+t0a503a9d6b1a {"train": false, "all": false, "checks": 7973, "capped": false, "fixes": [], "stuck": "zephyr"}
+t2e855136c1cc {"train": true, "all": false, "checks": 69, "capped": false, "fixes": ["marl: r4.a9 := _u8(m, 1) == len(m) - 5"]}
+t4318b25fe890 {"train": false, "all": false, "checks": 8925, "capped": false, "fixes": [], "stuck": "jasper"}
+t68f9f1e7cf22 {"train": true, "all": true, "checks": 7341, "capped": false, "fixes": ["cobalt: r7.a4 := (_u16be(m, 4) & 8191) + 6 == len(m)", "cedar: r6.a4 := (_u16be(m, 4) & 8191) + 6 == len(m)"]}
+ta5b03c9d93cf {"train": false, "all": false, "checks": 8951, "capped": false, "fixes": [], "stuck": "garnet"}
+te253fe94fe1b {"train": true, "all": true, "checks": 75, "capped": false, "fixes": ["flint: r2.a4 := _u16be(m, 4) + 6 == len(m)", "garnet: r0.a4 := _u16be(m, 4) + 6 == len(m)"]}
+{"tasks": 6, "train": 3, "all": 2, "holdout_pass_rate": 0.6666666666666666, "capped": 0, "checks": 33334}
+t142961d38fb2 {"train": false, "all": false, "checks": 6934, "capped": false, "fixes": [], "stuck": "aspen"}
+t379ecc546cac {"train": false, "all": false, "checks": 7893, "capped": false, "fixes": [], "stuck": "aspen"}
+t4d6a595d4797 {"train": false, "all": false, "checks": 6970, "capped": false, "fixes": [], "stuck": "thistle"}
+t781274442a59 {"train": false, "all": false, "checks": 6934, "capped": false, "fixes": [], "stuck": "delta"}
+tbdea7b935f31 {"train": false, "all": false, "checks": 5944, "capped": false, "fixes": [], "stuck": "gorse"}
+tece2bc2f6c1f {"train": false, "all": false, "checks": 8934, "capped": false, "fixes": [], "stuck": "alder"}
+{"tasks": 6, "train": 0, "all": 0, "holdout_pass_rate": null, "capped": 0, "checks": 43609}
+t1db603b0b542 {"train": true, "all": false, "checks": 2213, "capped": false, "fixes": ["aspen: r6.a3 := _u8(m, 7) == _tlvcount(m, 8, len(m) - 1)"]}
+t3ec6f18d1272 {"train": true, "all": true, "checks": 382, "capped": false, "fixes": ["amber: r3.a1 := _u8(m, 1) & 127 == len(m) - 5", "xylem: r2.a1 := _u8(m, 1) & 127 == len(m) - 5"]}
+t614b4cf4bb72 {"train": true, "all": true, "checks": 13712, "capped": false, "fixes": ["karst: r3.a2 := _u16le(m, 4) & 16383 == len(m)", "delta: r2.a2 := _u16le(m, 4) & 16383 == len(m)"]}
+t8b6414649190 {"train": false, "all": false, "checks": 6919, "capped": false, "fixes": [], "stuck": "peat"}
+td73e9e529efc {"train": true, "all": true, "checks": 10947, "capped": false, "fixes": ["indigo: r4.a4 := (_u16be(m, 4) & 4095) + 6 == len(m)", "peat: r5.a4 := (_u16be(m, 4) & 4095) + 6 == len(m)"]}
+tef9af5901a65 {"train": false, "all": false, "checks": 7997, "capped": false, "fixes": [], "stuck": "vale"}
+{"tasks": 6, "train": 4, "all": 3, "holdout_pass_rate": 0.75, "capped": 0, "checks": 42170}

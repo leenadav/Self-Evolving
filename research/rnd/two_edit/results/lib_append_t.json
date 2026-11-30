@@ -1,0 +1,121 @@
+{
+ "note": "merged from three shards run with the frozen script on disjoint task lists",
+ "summary": {
+  "all": 0,
+  "capped": 0,
+  "checks": 28080,
+  "holdout_pass_rate": null,
+  "tasks": 18,
+  "train": 0
+ },
+ "tasks": {
+  "t0a503a9d6b1a": {
+   "all": false,
+   "capped": false,
+   "checks": 1764,
+   "train": false
+  },
+  "t142961d38fb2": {
+   "all": false,
+   "capped": false,
+   "checks": 957,
+   "train": false
+  },
+  "t1db603b0b542": {
+   "all": false,
+   "capped": false,
+   "checks": 2720,
+   "train": false
+  },
+  "t2e855136c1cc": {
+   "all": false,
+   "capped": false,
+   "checks": 1917,
+   "train": false
+  },
+  "t379ecc546cac": {
+   "all": false,
+   "capped": false,
+   "checks": 2272,
+   "train": false
+  },
+  "t3ec6f18d1272": {
+   "all": false,
+   "capped": false,
+   "checks": 1174,
+   "train": false
+  },
+  "t4318b25fe890": {
+   "all": false,
+   "capped": false,
+   "checks": 1672,
+   "train": false
+  },
+  "t4d6a595d4797": {
+   "all": false,
+   "capped": false,
+   "checks": 973,
+   "train": false
+  },
+  "t614b4cf4bb72": {
+   "all": false,
+   "capped": false,
+   "checks": 1424,
+   "train": false
+  },
+  "t68f9f1e7cf22": {
+   "all": false,
+   "capped": false,
+   "checks": 2224,
+   "train": false
+  },
+  "t781274442a59": {
+   "all": false,
+   "capped": false,
+   "checks": 1555,
+   "train": false
+  },
+  "t8b6414649190": {
+   "all": false,
+   "capped": false,
+   "checks": 1051,
+   "train": false
+  },
+  "ta5b03c9d93cf": {
+   "all": false,
+   "capped": false,
+   "checks": 1460,
+   "train": false
+  },
+  "tbdea7b935f31": {
+   "all": false,
+   "capped": false,
+   "checks": 2783,
+   "train": false
+  },
+  "td73e9e529efc": {
+   "all": false,
+   "capped": false,
+   "checks": 1336,
+   "train": false
+  },
+  "te253fe94fe1b": {
+   "all": false,
+   "capped": false,
+   "checks": 792,
+   "train": false
+  },
+  "tece2bc2f6c1f": {
+   "all": false,
+   "capped": false,
+   "checks": 973,
+   "train": false
+  },
+  "tef9af5901a65": {
+   "all": false,
+   "capped": false,
+   "checks": 1033,
+   "train": false
+  }
+ }
+}

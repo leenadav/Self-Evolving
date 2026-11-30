@@ -1,0 +1,56 @@
+t0a503a9d6b1a {"base": 2, "n_cand": 5156, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t0e1d6f8d9432 {"base": 8, "n_cand": 6210, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t0eb1025b8570 {"base": 5, "n_cand": 6333, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t142961d38fb2 {"base": 4, "n_cand": 3040, "n_clean_partial": 1, "step2_checks": 244, "train": false, "all": false}
+t14b2009886e4 {"base": 8, "n_cand": 3051, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t164f31c30f41 {"base": 16, "n_cand": 6379, "n_clean_partial": 2, "step2_checks": 507, "train": false, "all": false}
+t189ad5a384d2 {"base": 9, "n_cand": 3046, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t198c284513d3 {"base": 19, "n_cand": 4137, "n_clean_partial": 2, "step2_checks": 526, "train": false, "all": false}
+t1a065f6f0cb1 {"base": 18, "n_cand": 5217, "n_clean_partial": 3, "step2_checks": 861, "train": false, "all": false}
+t1db603b0b542 {"base": 2, "n_cand": 8473, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t2e855136c1cc {"base": 11, "n_cand": 5243, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t379ecc546cac {"base": 5, "n_cand": 6174, "n_clean_partial": 1, "step2_checks": 402, "train": false, "all": false}
+t3ec6f18d1272 {"base": 18, "n_cand": 4146, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t400c6968552d {"base": 9, "n_cand": 7436, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t4318b25fe890 {"base": 9, "n_cand": 4081, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t437680e75d1f {"base": 16, "n_cand": 7365, "n_clean_partial": 2, "step2_checks": 703, "train": false, "all": false}
+t442c92dd0173 {"base": 14, "n_cand": 7396, "n_clean_partial": 4, "step2_checks": 1248, "train": false, "all": false}
+t49dd0f76c29c {"base": 21, "n_cand": 5246, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t4d6a595d4797 {"base": 4, "n_cand": 3094, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t614b4cf4bb72 {"base": 19, "n_cand": 4156, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t6595a078d8d7 {"base": 25, "n_cand": 7390, "n_clean_partial": 2, "step2_checks": 628, "train": false, "all": false}
+t68f9f1e7cf22 {"base": 22, "n_cand": 8376, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t6d751be956ba {"base": 15, "n_cand": 4197, "n_clean_partial": 1, "step2_checks": 266, "train": true, "all": true, "beam_rank": 1, "fix": ["r3 += _u8(m, 11) & 15 == _u8(m, 9) >> 4", "r3.a6 drop-atom v-next 0"]}
+t7596c07b413a {"base": 17, "n_cand": 8547, "n_clean_partial": 2, "step2_checks": 860, "train": false, "all": false}
+t781274442a59 {"base": 2, "n_cand": 5192, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t78a5a4635385 {"base": 18, "n_cand": 6305, "n_clean_partial": 2, "step2_checks": 590, "train": false, "all": false}
+t7a12096e2215 {"base": 17, "n_cand": 7410, "n_clean_partial": 2, "step2_checks": 713, "train": false, "all": false}
+t7c1c05ccd3a2 {"base": 10, "n_cand": 4170, "n_clean_partial": 2, "step2_checks": 539, "train": false, "all": false}
+t7e48c458ca21 {"base": 13, "n_cand": 4102, "n_clean_partial": 5, "step2_checks": 989, "train": false, "all": false}
+t8b2a357e53e2 {"base": 7, "n_cand": 5254, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t8b6414649190 {"base": 5, "n_cand": 3022, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t93396c1cdf75 {"base": 14, "n_cand": 5185, "n_clean_partial": 2, "step2_checks": 485, "train": true, "all": true, "beam_rank": 2, "fix": ["r4 += _csum16(m, 0, len(m)) == 65535", "r3.new add-atom v-common 1"]}
+t93beb075e416 {"base": 12, "n_cand": 7472, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+t9a1666a133ed {"base": 11, "n_cand": 7402, "n_clean_partial": 5, "step2_checks": 1199, "train": false, "all": false}
+t9fbc75d274fc {"base": 8, "n_cand": 5184, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+ta4def7df6ea4 {"base": 17, "n_cand": 4159, "n_clean_partial": 6, "step2_checks": 869, "train": false, "all": false}
+ta5b03c9d93cf {"base": 12, "n_cand": 4150, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tb40a700166c4 {"base": 6, "n_cand": 4169, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tbdea7b935f31 {"base": 5, "n_cand": 7290, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tc13c6e560a79 {"base": 8, "n_cand": 4072, "n_clean_partial": 2, "step2_checks": 682, "train": false, "all": false}
+tcc51665e2fcd {"base": 5, "n_cand": 5157, "n_clean_partial": 2, "step2_checks": 462, "train": false, "all": false}
+td04531a2e9fb {"base": 12, "n_cand": 6187, "n_clean_partial": 2, "step2_checks": 662, "train": false, "all": false}
+td5c45809a476 {"base": 8, "n_cand": 3105, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+td6147d0b13a4 {"base": 12, "n_cand": 6201, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+td73e9e529efc {"base": 17, "n_cand": 6280, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tdd7bf8e13bd3 {"base": 20, "n_cand": 7491, "n_clean_partial": 2, "step2_checks": 745, "train": false, "all": false}
+tdffd960be65f {"base": 15, "n_cand": 6388, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+te253fe94fe1b {"base": 36, "n_cand": 3100, "n_clean_partial": 993, "step2_checks": 731, "train": false, "all": false}
+te27845c5f9df {"base": 17, "n_cand": 7255, "n_clean_partial": 2, "step2_checks": 283, "train": true, "all": true, "beam_rank": 1, "fix": ["r5 += _csum16(m, 0, len(m)) == 65535", "r6.new add-atom v-common 1"]}
+tea128a015dad {"base": 7, "n_cand": 6247, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tec006e059345 {"base": 19, "n_cand": 7408, "n_clean_partial": 2, "step2_checks": 915, "train": false, "all": false}
+tec214ae81226 {"base": 15, "n_cand": 4163, "n_clean_partial": 2, "step2_checks": 458, "train": false, "all": false}
+tece2bc2f6c1f {"base": 7, "n_cand": 3097, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tef9af5901a65 {"base": 13, "n_cand": 4223, "n_clean_partial": 0, "step2_checks": 0, "train": false, "all": false}
+tf17611e12a5d {"base": 23, "n_cand": 3110, "n_clean_partial": 7, "step2_checks": 289, "train": true, "all": true, "beam_rank": 1, "fix": ["r1 += _u16be(m, 4) + 6 == len(m)", "r2.new add-atom v-common 0"]}
+{"tasks": 55, "train": 4, "all": 4, "with_clean_partial": 26, "holdout_pass_rate": 1.0, "step2_checks": 16856}

@@ -1,0 +1,23 @@
+# Lint configuration for research/ (run by ci.yml: `ruff check --config research/ci/ruff.toml research`).
+# Correctness rules only, as in protocol-detector's pyproject.toml: syntax errors, undefined names, unused or
+# shadowed definitions that hide bugs, bugbear, pylint errors and invalid escapes. Style is not a gate, and no
+# formatter is enforced: reformatting would rewrite frozen, hash-pinned files (research/ci/pins.json).
+# Each ignored rule fires on existing files and was read: none of those findings is a bug. Never fix a
+# finding inside a frozen file to satisfy lint: add a per-file ignore with the reason instead.
+line-length = 160
+target-version = "py39"
+
+[lint]
+select = ["E9", "F", "B", "PLE", "W605"]
+ignore = [
+  "F401",  # unused import (110 in existing code, harmless)
+  "F841",  # unused local (42, mostly analysis scripts)
+  "B007",  # unused loop variable (74)
+  "B023",  # closure over a loop variable (13, all called inside the loop)
+  "B904",  # raise without from inside except
+  "B905",  # zip(strict=) is Python 3.10+
+  "B008",  # function call in a default argument (one simulation script)
+  "B020",  # loop variable shadows the iterable (one comprehension in m2_a2; correct, the comprehension has its own scope)
+  "B018",  # useless expression (an attribute touched to keep an import used, l5_fixed_policy/dev_run.py)
+  "B034",  # re.split positional maxsplit (one call in m1_pipeline; correct, maxsplit=1)
+]

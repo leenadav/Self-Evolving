@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m2-space/2",
+  "title": "M2 candidate-space record, version 2",
+  "description": "One record per gap that an M2 run builds a space for, written as spaces/<gap_id>.json in the run's output directory. Domain-free. Gate outcomes are recorded by the arm harness and the gate operator, never taken from this file; search fields here are self-reported and informational. Version 2 (prereg rev 7) adds an optional policy_changes artifact for arm A2: candidates that change behaviour inside a declared limit. They are reported and scored descriptively and never sent to the gate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "run",
+    "gap_ref",
+    "space",
+    "components"
+  ],
+  "properties": {
+    "schema": {
+      "const": "m2-space/2"
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "system_id",
+        "reference_arm",
+        "seed",
+        "pipeline_sha256",
+        "interface_manifest_sha256"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "system_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "reference_arm": {
+          "enum": [
+            "R-none",
+            "R-label",
+            "R-spec",
+            "R-diff",
+            "R-all"
+          ]
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pipeline_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "interface_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "model_ids": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "prompt_bundle_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "gap_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "end_to_end",
+            "component_diagnostic"
+          ]
+        },
+        "m1_report_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "gap_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+        },
+        "symptom_input_ids_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "mode": {
+              "const": "end_to_end"
+            }
+          },
+          "required": [
+            "m1_report_sha256",
+            "gap_id"
+          ]
+        },
+        {
+          "properties": {
+            "mode": {
+              "const": "component_diagnostic"
+            }
+          },
+          "required": [
+            "symptom_input_ids_sha256"
+          ]
+        }
+      ]
+    },
+    "space": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "representation",
+        "size",
+        "ordering"
+      ],
+      "properties": {
+        "representation": {
+          "enum": [
+            "enumerated",
+            "generator"
+          ]
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "candidates": {
+          "$ref": "#/$defs/artifact",
+          "description": "enumerated: JSON Lines, one object {candidate_id, diff} per line, diff = unified diff against the target tree"
+        },
+        "generator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "program",
+            "argv"
+          ],
+          "properties": {
+            "program": {
+              "$ref": "#/$defs/artifact"
+            },
+            "argv": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "string",
+                "maxLength": 256
+              }
+            }
+          }
+        },
+        "ordering": {
+          "$ref": "#/$defs/artifact",
+          "description": "one candidate_id per line, best first; must list every candidate exactly once for enumerated spaces"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "representation": {
+              "const": "enumerated"
+            }
+          },
+          "required": [
+            "candidates"
+          ]
+        },
+        {
+          "properties": {
+            "representation": {
+              "const": "generator"
+            }
+          },
+          "required": [
+            "generator"
+          ]
+        }
+      ]
+    },
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "component_id",
+          "kind",
+          "source"
+        ],
+        "properties": {
+          "component_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+          },
+          "kind": {
+            "enum": [
+              "site",
+              "edit_template",
+              "value_set",
+              "relation",
+              "constraint",
+              "other"
+            ]
+          },
+          "source": {
+            "enum": [
+              "code",
+              "labels",
+              "spec",
+              "traffic",
+              "second_implementation",
+              "active_query",
+              "pretrained_model",
+              "retained_knowledge",
+              "other"
+            ]
+          },
+          "locator": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "artifact": {
+            "$ref": "#/$defs/artifact"
+          },
+          "factor_size": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "bits_by_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "code": {
+          "type": "number",
+          "minimum": 0
+        },
+        "labels": {
+          "type": "number",
+          "minimum": 0
+        },
+        "spec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "traffic": {
+          "type": "number",
+          "minimum": 0
+        },
+        "second_implementation": {
+          "type": "number",
+          "minimum": 0
+        },
+        "active_query": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pretrained_model": {
+          "type": "number",
+          "minimum": 0
+        },
+        "retained_knowledge": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "self_reported_search": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "local_checks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "submissions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first_local_pass_rank": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "policy_changes": {
+      "$ref": "#/$defs/artifact",
+      "description": "JSON Lines, one {candidate_id, diff, declaration_site} per line; never submitted to the gate"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "relpath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$"
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relpath"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  }
+}

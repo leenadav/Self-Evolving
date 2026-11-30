@@ -1,0 +1,14 @@
+N 30
+L5-A mean calls 36.97 median 35.0 found 21
+L5-L mean calls 32.33 median 26.5 found 24
+L5-M mean calls 34.90 median 35.0 found 21
+P(found<=1) {'L5-A': 0, 'L5-L': 0, 'L5-M': 0}
+P(found<=2) {'L5-A': 1, 'L5-L': 1, 'L5-M': 1}
+P(found<=4) {'L5-A': 3, 'L5-L': 3, 'L5-M': 3}
+P(found<=8) {'L5-A': 5, 'L5-L': 6, 'L5-M': 6}
+P(found<=16) {'L5-A': 6, 'L5-L': 10, 'L5-M': 10}
+P(found<=32) {'L5-A': 14, 'L5-L': 17, 'L5-M': 14}
+P(found<=64) {'L5-A': 21, 'L5-L': 24, 'L5-M': 21}
+paired log2 L5-A - L5-L: 0.269 [0.115, 0.444] (sensitivity)
+paired log2 L5-A - L5-M: 0.169 [0.032, 0.350] (sensitivity)
+paired log2 L5-M - L5-L: 0.100 [0.028, 0.193] (sensitivity)

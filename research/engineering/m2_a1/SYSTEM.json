@@ -1,0 +1,15 @@
+{
+ "system_id": "A1-M2",
+ "program_dir": "research/engineering/m2_a1",
+ "program_include": [
+  "*.py",
+  "LOCK.txt"
+ ],
+ "program_sha256": "84f59513867ed29d887ff6761601042e06169fa43d80cfbe647aa8a2c0d010ff",
+ "pipeline_sha256": "8246c7f9359051f1e60c7ad1c8359299f34af999bf0dbe4750956f787c905728",
+ "entry": "python3 -I a1.py --interface <interface> --m1-report <M1 report.json (A0 M1)> --out <out> --arm <R-none|R-label|...> --seed <n>",
+ "note": "program_sha256 is the harness tree hash of exactly the included files (top-level .py and LOCK.txt); tests/ never enters the jail. The frozen A0 M2 (research/engineering/m2_pipeline) is a second program directory imported as ../m2_pipeline/m2.py and needs the same include list. A1 consumes the A0 M1 report (rev 3, 4d17b18b...): A1's M1 is A0's.",
+ "imports": [
+  "research/engineering/m2_pipeline"
+ ]
+}

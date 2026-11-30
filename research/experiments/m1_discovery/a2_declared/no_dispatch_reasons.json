@@ -1,0 +1,8 @@
+{
+ "source": "352b00cce317ec513494ce4ce0e93fc25643ba63:go/internal/appid/unknown.go:14 (noDispatch)",
+ "status": "unknown",
+ "reasons": [
+  "No supported datagram structure selected",
+  "Prefix outside supported protocol families"
+ ]
+}

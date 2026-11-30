@@ -1,0 +1,16 @@
+{
+ "schema": "engine/1",
+ "name": "EXAMPLE (written by the operator once per engine, never by a builder)",
+ "target_source": "/srv/m1/target/src",
+ "executor": {"argv": ["/srv/m1/target/bin/engine", "{input}"], "paths": ["/srv/m1/target/bin"]},
+ "projection": "Free text, written once per engine: what one executor run prints and how to read it.",
+ "inputs": "/srv/m1/inputs/index.jsonl",
+ "inputs_root": "/srv/m1/inputs",
+ "references": {
+  "labels": {"path": "/srv/m1/refs/labels.jsonl"},
+  "spec": {"path": "/srv/m1/refs/spec"},
+  "second_implementation": {"path": "/srv/m1/refs/second_impl"},
+  "tests_docs": {"path": "/srv/m1/refs/tests_docs"}
+ },
+ "active_query": null
+}

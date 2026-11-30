@@ -1,0 +1,100 @@
+{
+ "learner_commit": "13e9e67",
+ "learner_sha256": "2e300031f1388b31949f7e1b9e1fe942b17c7175bbf78cbb8545964a203b5a84",
+ "layouts": {
+  "L1": {
+   "views": 480,
+   "relations": []
+  },
+  "L2": {
+   "views": 480,
+   "relations": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 10,
+       "width": 2,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": 1012,
+     "support": 1.0,
+     "views": 480,
+     "gain_bits": 3045.6,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1823.3,
+       "views": 240,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1829.8,
+       "views": 240,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 468,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    }
+   ]
+  },
+  "L3": {
+   "views": 480,
+   "relations": []
+  },
+  "L4": {
+   "views": 480,
+   "relations": [
+    {
+     "spec": {
+      "type": "length",
+      "target": {
+       "offset": 0,
+       "width": 1,
+       "endian": "be"
+      },
+      "multiplier": 1
+     },
+     "constant": -1,
+     "support": 1.0,
+     "views": 480,
+     "gain_bits": 2747.2,
+     "heldout": [
+      {
+       "support": 1.0,
+       "gain_bits": 1529.5,
+       "views": 240,
+       "informative": true
+      },
+      {
+       "support": 1.0,
+       "gain_bits": 1537.3,
+       "views": 240,
+       "informative": true
+      }
+     ],
+     "control_support": 0.0,
+     "control_pairs": 469,
+     "status": "admitted",
+     "reasons": [],
+     "provenance": {
+      "acquired_from": "observation",
+      "host_extracted": false,
+      "relation_type_origin": "acquired-new-type"
+     }
+    }
+   ]
+  }
+ }
+}

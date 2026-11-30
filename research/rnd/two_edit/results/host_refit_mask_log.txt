@@ -1,0 +1,10 @@
+t2e855136c1cc {"abstain": true, "why": "marl: values 9", "train": false, "all": false, "fixes": []}
+t3ec6f18d1272 {"abstain": false, "train": true, "all": true, "fixes": ["amber: r3.a1 := (_u8(m, 1)) - (len(m) - 5) in (0, 128)", "xylem: r2.a1 := (_u8(m, 1)) - (len(m) - 5) in (0, 128)"]}
+t4318b25fe890 {"abstain": true, "why": "jasper: values 7", "train": false, "all": false, "fixes": []}
+t614b4cf4bb72 {"abstain": false, "train": true, "all": true, "fixes": ["karst: r3.a2 := (_u16le(m, 4)) - (len(m)) & 16383 == 0", "delta: r2.a2 := (_u16le(m, 4)) - (len(m)) & 16383 == 0"]}
+t68f9f1e7cf22 {"abstain": false, "train": true, "all": true, "fixes": ["cobalt: r7.a4 := (_u16be(m, 4) + 6) - (len(m)) & 8191 == 0", "cedar: r6.a4 := (_u16be(m, 4) + 6) - (len(m)) & 8191 == 0"]}
+ta5b03c9d93cf {"abstain": true, "why": "garnet: values 9", "train": false, "all": false, "fixes": []}
+td73e9e529efc {"abstain": false, "train": true, "all": true, "fixes": ["indigo: r4.a4 := (_u16be(m, 4) + 6) - (len(m)) & 8191 == 0", "peat: r5.a4 := (_u16be(m, 4) + 6) - (len(m)) & 8191 == 0"]}
+te253fe94fe1b {"abstain": false, "train": true, "all": true, "fixes": ["flint: r2.a4 := (_u16be(m, 4) + 7) - (len(m)) == 1", "garnet: r0.a4 := (_u16be(m, 4) + 7) - (len(m)) == 1"]}
+tef9af5901a65 {"abstain": false, "train": true, "all": true, "fixes": ["vale: r3.a4 := (_u16be(m, 4) + 6) - (len(m)) & 4095 == 0"]}
+{"tasks": 9, "abstain": 3, "train": 6, "all": 6, "holdout_pass_rate": 1.0}

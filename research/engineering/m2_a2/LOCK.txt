@@ -1,0 +1,3 @@
+interpreter: CPython 3.9 or newer
+third-party dependencies: none (standard library only)
+llm providers: none in the deterministic configuration

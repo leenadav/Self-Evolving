@@ -1,0 +1,12 @@
+{
+ "system_id": "A0-M2",
+ "program_dir": "research/engineering/m2_pipeline",
+ "program_include": [
+  "*.py",
+  "LOCK.txt"
+ ],
+ "program_sha256": "f12cb6e679e74336167cb533dfc29497e1e254f87010f9a2a795516426be3bf4",
+ "pipeline_sha256": "62abaf5f0103e1f6735df526b2be9caf030fc87d2195bc77b32f199b306a2ddc",
+ "entry": "python3 -I m2.py --interface <interface> --m1-report <report.json> --out <out> --arm <R-none|R-label|...> --seed <n>",
+ "note": "program_sha256 is the harness tree hash (arm_harness.tree_sha after harness_v2.copy_program with program_include) of exactly the included files: top-level .py and LOCK.txt, the files pipeline_sha256 covers. practice/ and tests/ name protocols and never enter the jail. Frozen in FROZEN_PAIR.md."
+}

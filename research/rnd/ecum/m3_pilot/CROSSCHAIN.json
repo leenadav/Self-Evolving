@@ -1,0 +1,43 @@
+{
+ "chains": [
+  "A",
+  "B",
+  "C",
+  "I"
+ ],
+ "clashes": [],
+ "cross_chain_repeats": 0,
+ "schema": "ecum-m3-crosschain/1",
+ "tasks_per_chain": {
+  "A": 320,
+  "B": 320,
+  "C": 320,
+  "I": 128
+ },
+ "within_chain_repeats": {
+  "A": {
+   "engine_hash_repeats": 0,
+   "family_task_seed_repeats": 0,
+   "method": "skip at assembly; counted after",
+   "tasks": 320
+  },
+  "B": {
+   "engine_hash_repeats": 0,
+   "family_task_seed_repeats": 0,
+   "method": "skip at assembly; counted after",
+   "tasks": 320
+  },
+  "C": {
+   "engine_hash_repeats": 0,
+   "family_task_seed_repeats": 0,
+   "method": "skip at assembly; counted after",
+   "tasks": 320
+  },
+  "I": {
+   "engine_hash_repeats": 0,
+   "family_task_seed_repeats": 0,
+   "method": "skip at assembly; counted after",
+   "tasks": 128
+  }
+ }
+}

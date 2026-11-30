@@ -1,0 +1,64 @@
+# Relation-type learner (non-decisive prototype, competing approach to A2)
+
+Python 3.9, standard library only, no LLM, no host code read. Prereg: `PREREG_RELATION_LEARNER.md` (written before the first run). Lee's priority 3: can the engine acquire relation types that the host does not already hold? Every relation it reports is tagged `acquired_from: observation`, `host_extracted: false`; echo is labelled `echo-baseline`, every other type `acquired-new-type`. It touches no frozen hash (A0 rev 3 and A2 `52acf900…` are untouched) and imports `echo_learner` read-only for pcap reading in `adapters.py`.
+
+## What it is
+`relation_learner.py`: a typed relation algebra (affine incl. echo, xor, length, checksum over spans with 9 families incl. CRC-32 XOR constant, counter, constant-conditioned table), scored by description length against the best marginal model of the target, with a held-out lineage split and an informative cross-pair control. `synth.py` plants known relations; `evaluate_synth.py` runs H1 to H4; `h5_lab.py` runs H5; `run_open.py` scans M3 development tasks and open lab sessions; `adapters.py` loads them (open rows only, custody words refused). Tests: `python3 -B tests/test_relation_learner.py` (8 tests, about a minute).
+
+## Results (all development data; `results/` holds the raw rows and `CODE_HASHES.txt` the code)
+| Hypothesis | As registered | Verdict |
+|---|---|---|
+| H1 recall, 60 planted (10 per type) | 60 of 60 exact (echo baseline 10 of 10) | holds (needs 54) |
+| H2 specificity, 60 null sets (30 random, 30 fully shuffled) | 0 admitted | holds (needs at most 1) |
+| H3 relation valid only in the big lineage, 10 sets | 0 admitted | holds |
+| H4 5 % noise, 10 per type | affine, xor, length, table 10 of 10, checksum 9 of 10; **counter 3 of 10** (before the balanced lineage split below: table 9 of 10, checksum 10 of 10) | **fails as registered** |
+| H4 25 % noise, 30 sets | 0 admitted as matching | holds |
+
+H4 failure, mechanism (the Theorist's analysis, and it is the prereg's arithmetic, not the learner's): one corrupted view breaks two counter deltas, so 5 % view noise gives about 9.9 % broken deltas and an expected support of 0.901, a coin flip at the 0.9 floor on each half; both halves must pass, so about a quarter of datasets survive, and 3 of 10 is what that predicts. Under the earlier hash split the table figure was also what chance predicts: with 40 views per half, P(at most 4 corrupted of 40) = 0.952, both halves 0.906, hence 9 of 10 (the lineage split is now balanced by view count and the one miss moved to checksum). H4 stays recorded as failed as registered. **Post-hoc variant `posthoc1`** (labelled so; made after seeing the H4 result on seeds 500 to 509): a counter hit may skip one corrupted view (`t_i - t_{i-2} = 2k`), and the held-out support floor is 0.85. It passes H4 on the same seeds (all types 10 of 10) and on **fresh seeds 1500 and up** (xor 9, counter 9, the rest 10 of 10; 25 % noise: 0 admitted); H1 to H3 are unchanged under it (60 of 60, 0 and 0). The registered variant stays the default. With 0 of 60 false admissions the 95 % upper bound on the false-admission rate is 4.9 %, so the 0.85 floor is consistent with 0 of 60 but is not shown to be as specific as 0.9.
+
+Two design revisions came from the first open-lab pass and apply to every number above, so H5 is a development result, not a blind one: (1) the cross-pair control uses only informative mismatched pairs, those where the model's prediction for the source view differs from its prediction for the target view (a length control on a corpus of equal-length messages is meaningless, and STUN length was first rejected for this; defining informativeness by the prediction rather than by the source keeps a true many-to-one table from failing its own control, which a test covers); fewer than 30 informative pairs means `unidentifiable`; (2) the held-out gain no longer charges the specification and constant, which were paid for on the learning half (DTLS length was first rejected because a held-out lineage with a constant length field cannot repay them). Review changes after the merge (Theorist): a held-out half must hold at least 30 views whose predictions are not all equal, otherwise the relation gets status `weak` (`held-out-uninformative`) and is not counted as lineage-validated; and the specification charge adds log2(6) bits for the choice among types. None of them changed a synthetic result (H1 60 of 60, H2 0 of 60, H3 0 of 10, H4 as above).
+
+H5 (specified relations; `results/h5_lab.json`), after the review changes:
+| Item | Result |
+|---|---|
+| M3 L4 length byte (offset 0 = length - 1), 8 task lineages | admitted, exact |
+| STUN length (offset 2, 2 bytes = length - 20), 4 lineages | admitted, exact (from the unconditioned views) |
+| IKE length (offset 24, 4 bytes = length) | found only with the view set limited to IKEv2 messages by hand (byte 17 = 0x20), and then `weak`: a held-out half has a constant length, so the lineage test cannot validate it; unconditioned it holds in 100 of 220 views and is not admitted |
+| DTLS record length (offset 11 = length - 13) | found as a covering window (offset 9 to 12, support 0.964) and `weak` for the same reason; the exact 2-byte window is not what the greedy overlap rule keeps |
+| STUN fingerprint, CRC-32 XOR 0x5354554E over bytes 0 to len-8 | found with the exact family, span and constant on the 100 of 301 messages that carry it (conditioned by hand), all of one lineage (coturn), so `single-lineage`: untestable, and rejected, which the Theorist calls the correct outcome; same on the server side |
+
+So two of the five specified relations are admitted and validated, two are found but only weakly validated, and one is untestable on this corpus. The algebra covers these types, but **conditioning is not learned**: a relation that holds only in one message kind (IKE length, STUN fingerprint) is missed until a condition is handed in. That is the largest gap and the natural next step, as the Theorist specified it: score a conditional relation by its gain minus the condition's cost (log2 of the candidate selectors plus 8 bits per selector value, at most 8 values), require support at least 0.9 inside the condition and below 0.5 outside it, the condition to hold in at least 2 lineages, and the same cross-pair and held-out rules inside the condition. Not built here. The downstream test the Theorist names is the M2 data-source ablation (bits and Shapley contribution of the source with and without the acquired relations), not another recall number. M3 L2's TLV length is admitted with a 2-byte window that includes the constant tag byte (offset 10 to 11, constant 1012 = 4 * 256 + (-12)).
+
+Unspecified admissions on open lab data are listed in `results/open_scan.json` and were not scored. Hand review of the DTLS server side: record length (offset 11) = handshake length (offset 15) + 12 is real structure (RFC 6347), the xor of the two version fields is the same version bytes twice, and every intra-message affine relation appears once per direction (A = B + k and B = A - k are one relation). Echo relations between request and response in IKE (initiator SPI) and STUN (transaction id) are admitted as echo-baseline, as they should be. Nothing else was reviewed.
+
+## Limits and what this does not show
+- Development and open-lab data only; no sealed or hidden data, no G-KO, no baseline prompts. Lineage count in the lab is small (2 to 4), so the held-out split is weak evidence.
+- Conditioning (above), varints and TLV chains, nested or multi-span checksums, and relations across more than two messages are outside the algebra.
+- Sub-window and super-window ambiguity: a field and its constant neighbour bytes can explain the same relation; the greedy overlap rule keeps the highest gain, so the reported window can be wider than the true field (DTLS, M3 L2).
+- It says nothing yet about the downstream value: whether acquired relation types help the repair search (A2 versus this) is not measured; no M3 gate or M2 harness is wired to it.
+- XOR with a constant is the same function in either endianness once the constant is byte-reversed, so the synthetic matcher accepts both.
+- The held-out guard counts distinct predicted values, so a held-out half whose target varies only in the constant neighbour bytes of a covering window (the DTLS case) can still count as informative. Window width is therefore a weakness of the guard as well as of the greedy overlap rule.
+
+## Learned conditioning (`conditional.py`, `PREREG_CONDITIONING.md`)
+A relation that holds only inside a condition (a source byte at a fixed offset, 0 to 48 from the start or -16 to -1 from the end, taking at most 8 values) is scored as the Theorist specified: gain inside the condition minus the condition's cost, support >= 0.9 inside and < 0.5 outside, the condition in >= 2 lineages, and the same cross-pair control and held-out guard inside. Types: affine, xor, length, checksum.
+
+Rules, all recorded in the prereg addendum (and `conditional.py` is in `results/CODE_HASHES.txt`):
+- **Selector rule**: the selector's byte range must be disjoint from the target field in every view (negative offsets resolved against the message length); a selector inside the relation's source field or a checksum span is allowed. A regression test builds data whose only available selector is a target byte and requires no condition (and shows the learner is fooled with the rule off).
+- **Condition charge**: each selected value costs log2 of the number of (offset, value) pairs with at least 10 views that the search examined for that spec; every result row carries `selector_value_pairs_examined`.
+- **Balanced lineage split**: lineages in decreasing size (ties by a seeded hash of the lineage name) go to the half with fewer views; lineages stay whole in one half, the assignment is deterministic and never looks at the relation. The search sample is a seeded shuffle, `random.Random("cond-sample|rl")`; the first version used a stride, which aliased with the periodic order of real sessions.
+- The admission code of `mine` moved into `_validate` (no behaviour change).
+
+| Hypothesis (planted, 4 lineages of 40 views) | Selector may read the target (as registered) | Selector rule on |
+|---|---|---|
+| HC1 recall, 10 per type, exact spec, selector and values | 33 of 40 (affine 8, xor 9, length 6, checksum 10): **fails** (needs 36) | 37 of 40 (length 10) plus 3 `weak by guard`: passes |
+| HC2 relation on all views is found unconditional, no conditional admitted | 20 of 20 | 20 of 20 |
+| HC3 null, 40 sets | 0 admitted | 0 admitted |
+| HC4 condition in one lineage only, 10 sets | 0 admitted | 0 admitted |
+
+HC1 as registered stays failed (33 of 40): length misses were the leak (a length field's zero high bytes served as its own selector and peeked at the answer). With the rule on, HC1 is 37 of 40 with 3 `weak by guard` (affine 804 and 809, xor 801), not misses. Power limit: with 30 informative views required per held-out half, a condition needs at least 60 views inside it in total, and in practice more, because halves are whole lineages and cannot be split evenly. Minimum condition coverage in the planted data: 61 views inside the condition (median 72); the three weak ones hold 61 to 63, just above the floor, and one half falls below 30. The rule was found after seeing HC1, so the 37 is not independent (no fresh-seed rerun). Median selector-value pairs examined in HC1: 2 (random bytes rarely repeat 10 times in 160 views), so the charge is small there and the specification charge dominates.
+
+HC5, open data, condition learned (`results/conditional_open_scan.json`, rule on): IKE length (offset 24, 4 bytes = length) is found conditional with selector offset 8, value 0, inside support 0.98, outside 0.0, 102 views inside, `selector_value_pairs_examined` 72 so the condition costs 6.2 bits, gain before the condition's cost 119 bits; status `weak`, because one held-out half (ike-scan) has a constant length. Offset 8 is the first byte of the responder SPI, which is zero in a request, so it selects requests (IKE_SA_INIT), a legitimate structural discriminator and not an accidental byte; the IKEv2 version byte at offset 17 selects the same 102 views. The STUN fingerprint stays `single-lineage`. Other admissions on the open data are unreviewed, listed in the scan file.
+
+The unconditional suite was rerun on the balanced split (`results/synth_*.json`): H1 60 of 60, H2 0 of 60, H3 0 of 10, H4 as stated above.
+
+Limits: no conditions on table or counter relations, one selector byte only, no computed-offset conditions (the STUN fingerprint's real condition, "the last attribute is type 0x8028", is only reachable through the negative offsets), and nothing here measures value for repair. The M2 data-source ablation the Theorist names is still the test that matters.

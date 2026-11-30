@@ -1,0 +1,116 @@
+[
+ {
+  "test": "V1 determinism",
+  "pass": true,
+  "criterion": "byte-identical bundle and key over repeats and PYTHONHASHSEED",
+  "numbers": {
+   "tasks": 10,
+   "generations": 33,
+   "hashseed_variants": 3
+  }
+ },
+ {
+  "test": "V4 no key leak (trace scan)",
+  "pass": true,
+  "criterion": "no forbidden word outside engine.py, no oracle-only source line anywhere, no gap input in tests or ordinary, spec rows = oracle kinds",
+  "numbers": {
+   "tasks": 200,
+   "files_scanned": 1400,
+   "findings": [],
+   "n_findings": 0
+  }
+ },
+ {
+  "test": "V5 key vs dispatch style (exact, from the tables)",
+  "pass": true,
+  "criterion": "exact Bayes accuracy of predicting the key from dispatch style at most the largest key marginal + 0.05; empirical classifier reported as a sanity check",
+  "numbers": {
+   "decorrelated_draw": {
+    "bayes_from_dispatch": 0.3191,
+    "largest_key_marginal": 0.3191,
+    "keys": [
+     3,
+     4,
+     5,
+     7,
+     8
+    ]
+   },
+   "public_draw_(generate.py)": {
+    "bayes_from_dispatch": 0.43,
+    "largest_key_marginal": 0.25,
+    "keys": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "empirical_n": 200,
+   "empirical_accuracy": 0.26,
+   "empirical_mode_share": 0.32
+  }
+ },
+ {
+  "test": "V11 no-reference floor",
+  "pass": true,
+  "criterion": "traffic-only rarity arm: mean recall on the relabel stratum at most its chance level + 5 points (abstain and mixed reported)",
+  "numbers": {
+   "strata": {
+    "abstain": {
+     "tasks": 124,
+     "mean_recall": 0.024,
+     "mean_chance": 0.0038
+    },
+    "relabel": {
+     "tasks": 76,
+     "mean_recall": 0.029,
+     "mean_chance": 0.0032
+    }
+   },
+   "relabel_stratum_present": true
+  }
+ },
+ {
+  "test": "V12 gap inputs vs controls (relative)",
+  "pass": false,
+  "criterion": "mean(A_gap - median A_control) <= 0.03 and its 95% upper bound <= 0.05, type-agnostic and with type bytes",
+  "numbers": {
+   "agnostic": {
+    "tasks": 165,
+    "mean_A_gap": 0.657,
+    "mean_median_A_control": 0.577,
+    "mean_diff": 0.08,
+    "upper_95": 0.1037,
+    "pass": false
+   },
+   "all": {
+    "tasks": 165,
+    "mean_A_gap": 0.907,
+    "mean_median_A_control": 0.985,
+    "mean_diff": -0.0779,
+    "upper_95": -0.0631,
+    "pass": true
+   },
+   "tasks_without_control": 35
+  }
+ },
+ {
+  "test": "V13 abstain / relabel split",
+  "pass": true,
+  "criterion": "share 0 gives abstain only; a positive share gives relabel tasks",
+  "numbers": {
+   "share_0.0": {
+    "abstain": 200
+   },
+   "share_0.4": {
+    "abstain": 124,
+    "relabel": 76
+   }
+  }
+ }
+]

@@ -1,0 +1,211 @@
+[
+ {
+  "name": "IKE length (RFC 7296: offset 24, 4 bytes = message length)",
+  "exact_window": null,
+  "found_status": [
+   [
+    "weak",
+    [
+     "held-out-uninformative",
+     "heldout"
+    ]
+   ]
+  ],
+  "dataset": "IKE:c2s1",
+  "views_all": 220,
+  "views_used": 102,
+  "lineages": 2,
+  "conditioned": true,
+  "recovered": false,
+  "recovered_weak_only": true,
+  "admitted_other": [],
+  "found": []
+ },
+ {
+  "name": "STUN length (RFC 5389: offset 2, 2 bytes = length - 20)",
+  "exact_window": null,
+  "found_status": [
+   [
+    "admitted",
+    []
+   ]
+  ],
+  "dataset": "STUN/TURN:c2s1",
+  "views_all": 301,
+  "views_used": 301,
+  "lineages": 4,
+  "conditioned": false,
+  "recovered": true,
+  "recovered_weak_only": false,
+  "admitted_other": [],
+  "found": [
+   {
+    "spec": {
+     "type": "length",
+     "target": {
+      "offset": 2,
+      "width": 2,
+      "endian": "be"
+     },
+     "multiplier": 1
+    },
+    "constant": -20,
+    "support": 0.9967,
+    "views": 301,
+    "gain_bits": 650.0,
+    "heldout": [
+     {
+      "support": 1.0,
+      "gain_bits": 159.8,
+      "views": 159,
+      "informative": true
+     },
+     {
+      "support": 0.993,
+      "gain_bits": 316.0,
+      "views": 142,
+      "informative": true
+     }
+    ],
+    "control_support": 0.0023,
+    "control_pairs": 439,
+    "status": "admitted",
+    "reasons": [],
+    "provenance": {
+     "acquired_from": "observation",
+     "host_extracted": false,
+     "relation_type_origin": "acquired-new-type"
+    }
+   }
+  ]
+ },
+ {
+  "name": "STUN fingerprint (RFC 5389: last 4 bytes = CRC-32 of the message before the attribute XOR 0x5354554E)",
+  "exact_window": null,
+  "found_status": [
+   [
+    "rejected",
+    [
+     "single-lineage"
+    ]
+   ]
+  ],
+  "dataset": "STUN/TURN:c2s1",
+  "views_all": 301,
+  "views_used": 100,
+  "lineages": 1,
+  "conditioned": true,
+  "recovered": false,
+  "recovered_weak_only": false,
+  "admitted_other": [],
+  "found": []
+ },
+ {
+  "name": "DTLS record length (RFC 6347: offset 11, 2 bytes = length - 13)",
+  "exact_window": false,
+  "found_status": [
+   [
+    "weak",
+    [
+     "held-out-uninformative",
+     "heldout"
+    ]
+   ],
+   [
+    "weak",
+    [
+     "held-out-uninformative",
+     "heldout"
+    ]
+   ]
+  ],
+  "dataset": "DTLS:c2s1",
+  "views_all": 111,
+  "views_used": 111,
+  "lineages": 2,
+  "conditioned": false,
+  "recovered": false,
+  "recovered_weak_only": true,
+  "admitted_other": [],
+  "found": []
+ },
+ {
+  "name": "STUN fingerprint, server side (same relation in the responses)",
+  "exact_window": null,
+  "found_status": [
+   [
+    "rejected",
+    [
+     "single-lineage"
+    ]
+   ]
+  ],
+  "dataset": "STUN/TURN:s2c1",
+  "views_all": 301,
+  "views_used": 100,
+  "lineages": 1,
+  "conditioned": true,
+  "recovered": false,
+  "recovered_weak_only": false,
+  "admitted_other": [],
+  "found": []
+ },
+ {
+  "name": "M3 L4 length byte (offset 0 = length - 1)",
+  "exact_window": null,
+  "found_status": [
+   [
+    "admitted",
+    []
+   ]
+  ],
+  "dataset": "m3-L4",
+  "views_all": 480,
+  "views_used": 480,
+  "lineages": 8,
+  "conditioned": false,
+  "recovered": true,
+  "recovered_weak_only": false,
+  "admitted_other": [],
+  "found": [
+   {
+    "spec": {
+     "type": "length",
+     "target": {
+      "offset": 0,
+      "width": 1,
+      "endian": "be"
+     },
+     "multiplier": 1
+    },
+    "constant": -1,
+    "support": 1.0,
+    "views": 480,
+    "gain_bits": 2747.2,
+    "heldout": [
+     {
+      "support": 1.0,
+      "gain_bits": 1529.5,
+      "views": 240,
+      "informative": true
+     },
+     {
+      "support": 1.0,
+      "gain_bits": 1537.3,
+      "views": 240,
+      "informative": true
+     }
+    ],
+    "control_support": 0.0,
+    "control_pairs": 469,
+    "status": "admitted",
+    "reasons": [],
+    "provenance": {
+     "acquired_from": "observation",
+     "host_extracted": false,
+     "relation_type_origin": "acquired-new-type"
+    }
+   }
+  ]
+ }
+]

@@ -1,0 +1,657 @@
+{
+ "control_count_prior": {
+  "losses": 30,
+  "mean_rand_expected": 24.13,
+  "mean_rank": 21.2,
+  "median_log_ratio": -0.154,
+  "ratio_of_means": 0.879,
+  "sign_p_one_sided": 0.00762,
+  "tasks": 84,
+  "wins": 53
+ },
+ "control_hand_prior": {
+  "losses": 36,
+  "mean_rand_expected": 24.13,
+  "mean_rank": 21.39,
+  "median_log_ratio": -0.061,
+  "ratio_of_means": 0.887,
+  "sign_p_one_sided": 0.18709,
+  "tasks": 84,
+  "wins": 45
+ },
+ "control_nid_order": {
+  "losses": 32,
+  "mean_rand_expected": 24.13,
+  "mean_rank": 19.75,
+  "median_log_ratio": -0.405,
+  "ratio_of_means": 0.818,
+  "sign_p_one_sided": 0.0299,
+  "tasks": 84,
+  "wins": 50
+ },
+ "learned_vs_count": {
+  "losses": 15,
+  "sign_p_one_sided": 0.0,
+  "wins": 58
+ },
+ "learned_vs_hand": {
+  "losses": 14,
+  "sign_p_one_sided": 0.0,
+  "wins": 64
+ },
+ "schema": "qm27-eval/1",
+ "seeds": [
+  12,
+  13,
+  14
+ ],
+ "skipped": [
+  "s12/E1-s2-i8",
+  "s12/E3-s2-i3",
+  "s12/E5-s3-i3",
+  "s12/E5-s3-i8",
+  "s13/E2-s2-i3",
+  "s14/E2-s1-i8"
+ ],
+ "summary": {
+  "losses": 12,
+  "mean_rand_expected": 24.13,
+  "mean_rank": 12.68,
+  "median_log_ratio": -1.036,
+  "ratio_of_means": 0.525,
+  "sign_p_one_sided": 0.0,
+  "tasks": 84,
+  "wins": 72
+ },
+ "tasks": [
+  {
+   "H": 60,
+   "n_gap_sites": 1,
+   "rand_expected": 30.5,
+   "rank": 15,
+   "task": "s12/E1-s1-i3"
+  },
+  {
+   "H": 16,
+   "n_gap_sites": 1,
+   "rand_expected": 8.5,
+   "rank": 1,
+   "task": "s12/E1-s1-i8"
+  },
+  {
+   "H": 32,
+   "n_gap_sites": 1,
+   "rand_expected": 16.5,
+   "rank": 1,
+   "task": "s12/E1-s2-i3"
+  },
+  {
+   "H": 37,
+   "n_gap_sites": 1,
+   "rand_expected": 19.0,
+   "rank": 12,
+   "task": "s12/E1-s3-i3"
+  },
+  {
+   "H": 81,
+   "n_gap_sites": 1,
+   "rand_expected": 41.0,
+   "rank": 21,
+   "task": "s12/E1-s3-i8"
+  },
+  {
+   "H": 80,
+   "n_gap_sites": 1,
+   "rand_expected": 40.5,
+   "rank": 56,
+   "task": "s12/E2-s1-i3"
+  },
+  {
+   "H": 82,
+   "n_gap_sites": 1,
+   "rand_expected": 41.5,
+   "rank": 7,
+   "task": "s12/E2-s1-i8"
+  },
+  {
+   "H": 75,
+   "n_gap_sites": 1,
+   "rand_expected": 38.0,
+   "rank": 5,
+   "task": "s12/E2-s2-i3"
+  },
+  {
+   "H": 20,
+   "n_gap_sites": 1,
+   "rand_expected": 10.5,
+   "rank": 1,
+   "task": "s12/E2-s2-i8"
+  },
+  {
+   "H": 37,
+   "n_gap_sites": 1,
+   "rand_expected": 19.0,
+   "rank": 9,
+   "task": "s12/E2-s3-i3"
+  },
+  {
+   "H": 33,
+   "n_gap_sites": 1,
+   "rand_expected": 17.0,
+   "rank": 9,
+   "task": "s12/E2-s3-i8"
+  },
+  {
+   "H": 22,
+   "n_gap_sites": 1,
+   "rand_expected": 11.5,
+   "rank": 21,
+   "task": "s12/E3-s1-i3"
+  },
+  {
+   "H": 80,
+   "n_gap_sites": 1,
+   "rand_expected": 40.5,
+   "rank": 4,
+   "task": "s12/E3-s1-i8"
+  },
+  {
+   "H": 17,
+   "n_gap_sites": 1,
+   "rand_expected": 9.0,
+   "rank": 1,
+   "task": "s12/E3-s2-i8"
+  },
+  {
+   "H": 18,
+   "n_gap_sites": 1,
+   "rand_expected": 9.5,
+   "rank": 6,
+   "task": "s12/E3-s3-i3"
+  },
+  {
+   "H": 35,
+   "n_gap_sites": 1,
+   "rand_expected": 18.0,
+   "rank": 6,
+   "task": "s12/E3-s3-i8"
+  },
+  {
+   "H": 84,
+   "n_gap_sites": 1,
+   "rand_expected": 42.5,
+   "rank": 10,
+   "task": "s12/E4-s1-i3"
+  },
+  {
+   "H": 61,
+   "n_gap_sites": 1,
+   "rand_expected": 31.0,
+   "rank": 37,
+   "task": "s12/E4-s1-i8"
+  },
+  {
+   "H": 82,
+   "n_gap_sites": 1,
+   "rand_expected": 41.5,
+   "rank": 62,
+   "task": "s12/E4-s2-i3"
+  },
+  {
+   "H": 20,
+   "n_gap_sites": 1,
+   "rand_expected": 10.5,
+   "rank": 20,
+   "task": "s12/E4-s2-i8"
+  },
+  {
+   "H": 23,
+   "n_gap_sites": 1,
+   "rand_expected": 12.0,
+   "rank": 2,
+   "task": "s12/E4-s3-i3"
+  },
+  {
+   "H": 81,
+   "n_gap_sites": 1,
+   "rand_expected": 41.0,
+   "rank": 67,
+   "task": "s12/E4-s3-i8"
+  },
+  {
+   "H": 33,
+   "n_gap_sites": 1,
+   "rand_expected": 17.0,
+   "rank": 2,
+   "task": "s12/E5-s1-i3"
+  },
+  {
+   "H": 17,
+   "n_gap_sites": 1,
+   "rand_expected": 9.0,
+   "rank": 6,
+   "task": "s12/E5-s1-i8"
+  },
+  {
+   "H": 17,
+   "n_gap_sites": 1,
+   "rand_expected": 9.0,
+   "rank": 2,
+   "task": "s12/E5-s2-i3"
+  },
+  {
+   "H": 16,
+   "n_gap_sites": 1,
+   "rand_expected": 8.5,
+   "rank": 10,
+   "task": "s12/E5-s2-i8"
+  },
+  {
+   "H": 55,
+   "n_gap_sites": 1,
+   "rand_expected": 28.0,
+   "rank": 11,
+   "task": "s13/E1-s1-i3"
+  },
+  {
+   "H": 58,
+   "n_gap_sites": 1,
+   "rand_expected": 29.5,
+   "rank": 16,
+   "task": "s13/E1-s1-i8"
+  },
+  {
+   "H": 20,
+   "n_gap_sites": 1,
+   "rand_expected": 10.5,
+   "rank": 5,
+   "task": "s13/E1-s2-i3"
+  },
+  {
+   "H": 83,
+   "n_gap_sites": 1,
+   "rand_expected": 42.0,
+   "rank": 49,
+   "task": "s13/E1-s2-i8"
+  },
+  {
+   "H": 77,
+   "n_gap_sites": 1,
+   "rand_expected": 39.0,
+   "rank": 5,
+   "task": "s13/E1-s3-i3"
+  },
+  {
+   "H": 86,
+   "n_gap_sites": 1,
+   "rand_expected": 43.5,
+   "rank": 1,
+   "task": "s13/E1-s3-i8"
+  },
+  {
+   "H": 34,
+   "n_gap_sites": 1,
+   "rand_expected": 17.5,
+   "rank": 2,
+   "task": "s13/E2-s1-i3"
+  },
+  {
+   "H": 53,
+   "n_gap_sites": 1,
+   "rand_expected": 27.0,
+   "rank": 13,
+   "task": "s13/E2-s1-i8"
+  },
+  {
+   "H": 19,
+   "n_gap_sites": 1,
+   "rand_expected": 10.0,
+   "rank": 3,
+   "task": "s13/E2-s2-i8"
+  },
+  {
+   "H": 82,
+   "n_gap_sites": 1,
+   "rand_expected": 41.5,
+   "rank": 27,
+   "task": "s13/E2-s3-i3"
+  },
+  {
+   "H": 36,
+   "n_gap_sites": 1,
+   "rand_expected": 18.5,
+   "rank": 4,
+   "task": "s13/E2-s3-i8"
+  },
+  {
+   "H": 87,
+   "n_gap_sites": 1,
+   "rand_expected": 44.0,
+   "rank": 1,
+   "task": "s13/E3-s1-i3"
+  },
+  {
+   "H": 16,
+   "n_gap_sites": 1,
+   "rand_expected": 8.5,
+   "rank": 1,
+   "task": "s13/E3-s1-i8"
+  },
+  {
+   "H": 85,
+   "n_gap_sites": 1,
+   "rand_expected": 43.0,
+   "rank": 6,
+   "task": "s13/E3-s2-i3"
+  },
+  {
+   "H": 56,
+   "n_gap_sites": 1,
+   "rand_expected": 28.5,
+   "rank": 9,
+   "task": "s13/E3-s2-i8"
+  },
+  {
+   "H": 88,
+   "n_gap_sites": 1,
+   "rand_expected": 44.5,
+   "rank": 2,
+   "task": "s13/E3-s3-i3"
+  },
+  {
+   "H": 58,
+   "n_gap_sites": 1,
+   "rand_expected": 29.5,
+   "rank": 7,
+   "task": "s13/E3-s3-i8"
+  },
+  {
+   "H": 19,
+   "n_gap_sites": 1,
+   "rand_expected": 10.0,
+   "rank": 3,
+   "task": "s13/E4-s1-i3"
+  },
+  {
+   "H": 33,
+   "n_gap_sites": 1,
+   "rand_expected": 17.0,
+   "rank": 1,
+   "task": "s13/E4-s1-i8"
+  },
+  {
+   "H": 86,
+   "n_gap_sites": 1,
+   "rand_expected": 43.5,
+   "rank": 60,
+   "task": "s13/E4-s2-i3"
+  },
+  {
+   "H": 16,
+   "n_gap_sites": 1,
+   "rand_expected": 8.5,
+   "rank": 1,
+   "task": "s13/E4-s2-i8"
+  },
+  {
+   "H": 61,
+   "n_gap_sites": 1,
+   "rand_expected": 31.0,
+   "rank": 11,
+   "task": "s13/E4-s3-i3"
+  },
+  {
+   "H": 59,
+   "n_gap_sites": 1,
+   "rand_expected": 30.0,
+   "rank": 3,
+   "task": "s13/E4-s3-i8"
+  },
+  {
+   "H": 51,
+   "n_gap_sites": 1,
+   "rand_expected": 26.0,
+   "rank": 20,
+   "task": "s13/E5-s1-i3"
+  },
+  {
+   "H": 55,
+   "n_gap_sites": 1,
+   "rand_expected": 28.0,
+   "rank": 15,
+   "task": "s13/E5-s1-i8"
+  },
+  {
+   "H": 61,
+   "n_gap_sites": 1,
+   "rand_expected": 31.0,
+   "rank": 13,
+   "task": "s13/E5-s2-i3"
+  },
+  {
+   "H": 77,
+   "n_gap_sites": 1,
+   "rand_expected": 39.0,
+   "rank": 26,
+   "task": "s13/E5-s2-i8"
+  },
+  {
+   "H": 37,
+   "n_gap_sites": 1,
+   "rand_expected": 19.0,
+   "rank": 8,
+   "task": "s13/E5-s3-i3"
+  },
+  {
+   "H": 18,
+   "n_gap_sites": 1,
+   "rand_expected": 9.5,
+   "rank": 4,
+   "task": "s13/E5-s3-i8"
+  },
+  {
+   "H": 16,
+   "n_gap_sites": 1,
+   "rand_expected": 8.5,
+   "rank": 7,
+   "task": "s14/E1-s1-i3"
+  },
+  {
+   "H": 32,
+   "n_gap_sites": 1,
+   "rand_expected": 16.5,
+   "rank": 3,
+   "task": "s14/E1-s1-i8"
+  },
+  {
+   "H": 36,
+   "n_gap_sites": 1,
+   "rand_expected": 18.5,
+   "rank": 4,
+   "task": "s14/E1-s2-i3"
+  },
+  {
+   "H": 18,
+   "n_gap_sites": 1,
+   "rand_expected": 9.5,
+   "rank": 5,
+   "task": "s14/E1-s2-i8"
+  },
+  {
+   "H": 17,
+   "n_gap_sites": 1,
+   "rand_expected": 9.0,
+   "rank": 2,
+   "task": "s14/E1-s3-i3"
+  },
+  {
+   "H": 19,
+   "n_gap_sites": 1,
+   "rand_expected": 10.0,
+   "rank": 1,
+   "task": "s14/E1-s3-i8"
+  },
+  {
+   "H": 88,
+   "n_gap_sites": 1,
+   "rand_expected": 44.5,
+   "rank": 49,
+   "task": "s14/E2-s1-i3"
+  },
+  {
+   "H": 32,
+   "n_gap_sites": 1,
+   "rand_expected": 16.5,
+   "rank": 2,
+   "task": "s14/E2-s2-i3"
+  },
+  {
+   "H": 18,
+   "n_gap_sites": 1,
+   "rand_expected": 9.5,
+   "rank": 3,
+   "task": "s14/E2-s2-i8"
+  },
+  {
+   "H": 17,
+   "n_gap_sites": 1,
+   "rand_expected": 9.0,
+   "rank": 1,
+   "task": "s14/E2-s3-i3"
+  },
+  {
+   "H": 54,
+   "n_gap_sites": 1,
+   "rand_expected": 27.5,
+   "rank": 2,
+   "task": "s14/E2-s3-i8"
+  },
+  {
+   "H": 85,
+   "n_gap_sites": 1,
+   "rand_expected": 43.0,
+   "rank": 35,
+   "task": "s14/E3-s1-i3"
+  },
+  {
+   "H": 83,
+   "n_gap_sites": 1,
+   "rand_expected": 42.0,
+   "rank": 1,
+   "task": "s14/E3-s1-i8"
+  },
+  {
+   "H": 62,
+   "n_gap_sites": 1,
+   "rand_expected": 31.5,
+   "rank": 16,
+   "task": "s14/E3-s2-i3"
+  },
+  {
+   "H": 82,
+   "n_gap_sites": 1,
+   "rand_expected": 41.5,
+   "rank": 12,
+   "task": "s14/E3-s2-i8"
+  },
+  {
+   "H": 35,
+   "n_gap_sites": 1,
+   "rand_expected": 18.0,
+   "rank": 1,
+   "task": "s14/E3-s3-i3"
+  },
+  {
+   "H": 20,
+   "n_gap_sites": 1,
+   "rand_expected": 10.5,
+   "rank": 4,
+   "task": "s14/E3-s3-i8"
+  },
+  {
+   "H": 61,
+   "n_gap_sites": 1,
+   "rand_expected": 31.0,
+   "rank": 15,
+   "task": "s14/E4-s1-i3"
+  },
+  {
+   "H": 21,
+   "n_gap_sites": 1,
+   "rand_expected": 11.0,
+   "rank": 6,
+   "task": "s14/E4-s1-i8"
+  },
+  {
+   "H": 89,
+   "n_gap_sites": 1,
+   "rand_expected": 45.0,
+   "rank": 38,
+   "task": "s14/E4-s2-i3"
+  },
+  {
+   "H": 82,
+   "n_gap_sites": 1,
+   "rand_expected": 41.5,
+   "rank": 21,
+   "task": "s14/E4-s2-i8"
+  },
+  {
+   "H": 17,
+   "n_gap_sites": 1,
+   "rand_expected": 9.0,
+   "rank": 8,
+   "task": "s14/E4-s3-i3"
+  },
+  {
+   "H": 86,
+   "n_gap_sites": 1,
+   "rand_expected": 43.5,
+   "rank": 71,
+   "task": "s14/E4-s3-i8"
+  },
+  {
+   "H": 16,
+   "n_gap_sites": 1,
+   "rand_expected": 8.5,
+   "rank": 2,
+   "task": "s14/E5-s1-i3"
+  },
+  {
+   "H": 56,
+   "n_gap_sites": 1,
+   "rand_expected": 28.5,
+   "rank": 6,
+   "task": "s14/E5-s1-i8"
+  },
+  {
+   "H": 31,
+   "n_gap_sites": 1,
+   "rand_expected": 16.0,
+   "rank": 17,
+   "task": "s14/E5-s2-i3"
+  },
+  {
+   "H": 34,
+   "n_gap_sites": 1,
+   "rand_expected": 17.5,
+   "rank": 6,
+   "task": "s14/E5-s2-i8"
+  },
+  {
+   "H": 19,
+   "n_gap_sites": 1,
+   "rand_expected": 10.0,
+   "rank": 3,
+   "task": "s14/E5-s3-i3"
+  },
+  {
+   "H": 19,
+   "n_gap_sites": 1,
+   "rand_expected": 10.0,
+   "rank": 4,
+   "task": "s14/E5-s3-i8"
+  }
+ ],
+ "weights_sha256": "4b29b920a87a9e966ddcc2d9a6373e9ab0aafcb04d7609f580cebe7a4a689e52"
+}
