@@ -77,3 +77,15 @@ while the first selection table said 0.0 %. The first table (0.0 / 0.0 / 0.0 / 2
 (`refusal_rate`), the min-share-only rate and the guard count, and the selection run is repeated on the same grid, seed and rule (largest grid beta with TOTAL whole-task refusal <= 10 %, refusal rates only).
 If no grid beta reaches 10 % the rule's own fallback applies (lowest refusal rate, kind-count caveat). Run B (beta 0.01) is then either confirmed as the run of record or a run at the chosen beta is added.
 The declared population gains the guard: "engines with min kind share >= beta whose gap kind has a gap input rate in (0, 0.95]".
+
+## Items from the CF's review of #330 (head 0f022e3e), committed before the V12-on-this-mode run
+1. `_gap_input` (the legacy constructive sampler) still builds `task.symptom` and `task.comp_pos` in independent mode. The discovery bundle writes neither: the symptom file is withdrawn and the companion
+   positives are key-side only (stratum), so no output of `_gap_input` reaches the discoverer; every gap input the discoverer can see is a traffic input from `gap_of_kind`. Test added
+   (`test_no_legacy_constructive_gap_sampler_output_reaches_the_discovery_bundle`: no symptom or companion-positive hex occurs in any bundle file unless it is also a traffic input).
+2. **AMENDMENT_3 V12 on this mode** (`v12_placebo_ks.py`, a wrapper that leaves `v12_placebo.py` untouched): main run seed 4301 and the binding leak control seed 4302, beta 0.01, 200 tasks, same window (4), classifier,
+   pass rule and positive control as the ledger run. Seeds are reserved in `results/v12_ks_seeds_used.jsonl` (disjoint from `v12_seeds_used.jsonl`, 10001-10200, dev seed 11 and offset 5000), a new hash-chained ledger
+   (`v12ks_ledger`, genesis = sha256 of the closed V12 ledger file at 11 entries, head e660393d) records start and end with the report sha256 before any verdict is read. The closed V12 ledger is not appended to.
+   A FAIL is reported as written. Pending the CF's and the PI's go.
+3. V15 attempts, said plainly: run 1 (revision 1, offset 0, 9b46ea4) failed; run A (revision 2, offset 5000, beta 0.02, f501342) and run B (revision 2, offset 5000, beta 0.01, cd53cd9) passed. Runs A and B use the same
+   dev indices (offset 5000) at different betas. Alpha is not re-spent, the attempts are listed.
+4. V16P limit sentence kept as written: "no within-kind leak of the pad-64 size or above, on this population"; pad 16 is missed; "no leak" is claimed nowhere.

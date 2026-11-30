@@ -218,6 +218,19 @@ class IndependentKindShare(unittest.TestCase):
         for _ in range(30):
             self.assertEqual(t.fE(t.ordinary_of_kind(random.Random(9), gi)), t.fT(t.ordinary_of_kind(random.Random(9), gi)))
 
+    def test_no_legacy_constructive_gap_sampler_output_reaches_the_discovery_bundle(self):
+        # `_gap_input` (the legacy constructive sampler) still builds task.symptom and task.comp_pos in independent mode; neither is written to the discovery bundle
+        # (symptom withdrawn, companion positives key-side only), so the discoverer's gap inputs all come from the within-kind generator
+        t = self.tasks(0.02, 1)[0]
+        _, out, info = build(0.02, 800, t=t)
+        text = "".join(open(os.path.join(r, f)).read() for r, _, fs in os.walk(out) for f in fs)
+        traffic = {x["hex"] for x in lines(out + "/inputs/traffic.jsonl")}
+        self.assertFalse(os.path.exists(out + "/inputs/symptom.jsonl"))
+        for x in t.symptom:
+            self.assertNotIn(x.hex(), text if x.hex() not in traffic else "")
+        for x in t.comp_pos:
+            self.assertNotIn(x.hex(), text if x.hex() not in traffic else "")
+
     def test_key_records_mode_and_derived_target_and_legacy_is_unchanged(self):
         t = self.tasks(0.02, 1)[0]
         _, out, info = build(0.02, 500, t=t)
