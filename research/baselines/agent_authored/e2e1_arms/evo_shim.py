@@ -207,7 +207,7 @@ class EvoShim(object):
         def feats(g):
             if self.evidence is not None:
                 return self.evidence(g, self.p)
-            return {k: v for k, v in self.p.evidence(g).items() if k not in ("family_hint", "encryption_indicator")}
+            return {k: v for k, v in self.p.evidence(g).items() if k != "family_hint"}   # as SYSTEM's Run.evidence
         return [{"id": i, "evidence": feats(by[i]),
                  "cluster": self.cluster_of(by[i]), "_gap": by[i]} for i in ids if i in by]
 
