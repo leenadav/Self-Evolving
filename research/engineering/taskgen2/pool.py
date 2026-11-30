@@ -1,6 +1,6 @@
 """Pool writer for a PUBLIC dev draw (the key holder runs the sealed draw with their own seed and V; the code path is the same). Layout as in the public interface:
 <out>/pool/<task_id>/{engine.py, oracle.py, probes_train.jsonl, probes_holdout.jsonl, task.json} and <out>/keyholder/<task_id>/claims.json (declared primitive, cycle, role) beside, never inside, a task dir."""
-import hashlib, json, os, random
+import difflib, hashlib, json, os, random
 
 
 def _dump(obj, path, **kw):
@@ -20,16 +20,32 @@ import spec as S
 import vocab as V
 
 
-def build(spec, vocab_entries, plan_seed=None):
+def _quick_ids(task):
+    """eng, gap and site ids as the key holder's mf4_ids.py computes them (the hidden-set id needs the probes and is collision-free in practice); used only to redraw a colliding task."""
+    h = lambda b: hashlib.sha256(b).hexdigest()
+    diff = "".join(l for l in difflib.unified_diff(task["engine_src"].splitlines(True), task["oracle_src"].splitlines(True), n=0) if l[:1] in "+-" and not l.startswith(("---", "+++")))
+    out = {"eng:" + h(task["engine_src"].encode()), "gap:" + h(diff.encode())}
+    out |= {"site:" + h(("%s|%s|%s" % (x["label"], "site:" + x["fix_sha"], x["edit"])).encode()) for x in task["site_ids"]}
+    return out
+
+
+def build(spec, vocab_entries, salt="0"):
     """Returns the list of task records (in memory): plan, then each task made from its seed. No file is written."""
     pids = [e["pid"] for e in vocab_entries]
     plan = C.plan_a(pids, spec["plan_seed"], spec["hubs"], spec["decoys"], spec["K"], spec["tasks_per_cycle"])
     C.check(plan, spec["tasks_per_cycle"])
-    tasks = []
+    tasks, taken = [], set()
     for c, cyc in enumerate(plan["cycles"]):
         for j, t in enumerate(cyc):
-            seed = "%s:%d:%d" % (spec["plan_seed"], c + 1, j)
-            task = P.make_task(seed, vocab_entries, t)
+            seed = "%s:%d:%d" % (spec["plan_seed"], c + 1, j) if salt == "0" else "%s:%d:%d:salt%s" % (spec["plan_seed"], c + 1, j, salt)   # same declared sets, fresh task seeds
+            for attempt in range(50):   # tasks sharing a primitive share nothing else: redraw (fresh task seed) when any MF4 id is already taken
+                task = P.make_task(seed if attempt == 0 else "%s:re%d" % (seed, attempt), vocab_entries, t)
+                q = _quick_ids(task)
+                if not (q & taken):
+                    taken |= q
+                    break
+            else:
+                raise AssertionError("could not draw a task with fresh MF4 ids")
             eng, ora = EM.compile_src(task["engine_src"]), EM.compile_src(task["oracle_src"])
             rng = random.Random("taskgen2:probes:" + seed)
             parts = {"train": PR.make_part(task, rng, 180, eng, ora), "holdout": PR.make_part(task, rng, 180, eng, ora)}
@@ -51,7 +67,7 @@ def write(plan, tasks, out):
         _dump({"task_id": r["id"], "chain": "c000", "stage": r["cycle"], "labels": r["task"]["labels"], "interface": "classify(msg: bytes) -> str; returns one of LABELS (incl. 'unknown')",
                    "files": ["engine.py", "oracle.py", "probes_train.jsonl", "probes_holdout.jsonl"]}, os.path.join(d, "task.json"), indent=1, sort_keys=True)
         k = os.path.join(out, "keyholder", r["id"]); os.makedirs(k, exist_ok=True)
-        _dump({"declared": r["pids"], "role": r["role"], "cycle": r["cycle"], "provenance": {p: [t for _, _, t in rows] for p, rows in r["parts"].items()}}, os.path.join(k, "claims.json"), sort_keys=True)
+        _dump({"planted_sites": [{"rule": x["label"], "tag": "site:" + x["fix_sha"], "edit": x["edit"]} for x in r["task"]["site_ids"]], "declared": r["pids"], "role": r["role"], "cycle": r["cycle"], "provenance": {p: [t for _, _, t in rows] for p, rows in r["parts"].items()}}, os.path.join(k, "claims.json"), sort_keys=True)
     _dump({"hubs": plan["hubs"], "decoys": plan["decoys"], "statistic": C.statistic(plan)}, os.path.join(out, "keyholder", "plan.json"), indent=1, sort_keys=True)
 
 

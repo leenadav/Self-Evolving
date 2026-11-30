@@ -1,6 +1,7 @@
 """Plant primitives on the FIX side. A task has labels, each with a rule: fixed base forms plus SITE forms. At a site the oracle holds the fix form and the shown engine holds the pre-fix form.
 Pre-fix forms are always literal comparisons (`T == K`, `(T & M) == K`, `T < K`), the same shapes that primitive-free tasks show; so the shown engine carries no relation text (rule (b)).
 One primitive per site, never two at one site (Theorist, 30 Nov). Offsets, widths and constants come from the task's own seeded draw; tasks sharing a pid share nothing else."""
+import hashlib
 import random
 
 import engine_model as EM
@@ -79,7 +80,7 @@ def make_task(seed, vocab, pids, n_labels=3, L=None, n_plain=None):
     labels = rng.sample(LABEL_POOL, n_labels)
     n_plain = (1 if not pids else 0) if n_plain is None else n_plain
     plan = [("prim", p) for p in pids] + [("plain", None)] * n_plain
-    rules_o, rules_e, cursors, sites = [], [], [8] * n_labels, []
+    rules_o, rules_e, cursors, sites, site_ids = [], [], [8] * n_labels, [], []
     for lab in labels:
         base = [dict(t="eq", o=0, w=2, k=rng.randrange(1, 65536)), dict(t="eq", o=2, w=2, k=rng.randrange(1, 65536)), dict(t="lenfield", o=4),
                 dict(t="in", o=6, w=1, ks=sorted(rng.sample(range(256), 3)))]
@@ -91,5 +92,6 @@ def make_task(seed, vocab, pids, n_labels=3, L=None, n_plain=None):
         cursors[i] = al.cur
         rules_o[i][1].append(f); rules_e[i][1].append(e)
         sites.append({"label": labels[i], "pid": pid, "site": j})
-    return {"seed": seed, "L": L, "labels": labels, "sites": sites, "rules_oracle": rules_o, "rules_engine": rules_e,
+        site_ids.append({"label": labels[i], "fix_sha": hashlib.sha256((EM.src(f) + "|" + EM.src(e)).encode()).hexdigest()[:16], "edit": "relation replaced by a literal" if kind == "prim" else "literal changed"})
+    return {"seed": seed, "L": L, "labels": labels, "sites": sites, "site_ids": site_ids, "rules_oracle": rules_o, "rules_engine": rules_e,
             "oracle_src": EM.render(rules_o, labels), "engine_src": EM.render(rules_e, labels)}
