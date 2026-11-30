@@ -34,19 +34,24 @@ checks / dev-accepted tasks is reported beside it.
 | E4 | FRESH | 965.3 | 950.2 | 63 | 1,076.1 | 992.0 |
 | E4 | SELF | 130.3 | 128.2 | 63 | 377.4 | 347.9 |
 
-Solved at a common per-task budget, late window, SELF / SHUFFLED / FRESH: at Q/64 = 64 checks, E1 43 / 40 / 0, E2
+Uncharged (τ unmeasured). Solved at a common per-task budget, late window, SELF / SHUFFLED / FRESH: at Q/64 = 64 checks, E1 43 / 40 / 0, E2
 39 / 38 / 0, E3 27 / 25 / 0, E4 40 / 37 / 0; at Q/16 = 256, E1 59 / 56 / 0, E2 54 / 50 / 0, E3 46 / 46 / 0, E4
 55 / 53 / 0.
 
-Common cumulative budget, whole chain in chain order, B = ¼ of FRESH's whole-chain total (about 32,000 to 35,000
+Uncharged (τ unmeasured). Common cumulative budget, whole chain in chain order, B = ¼ of FRESH's whole-chain total (about 32,000 to 35,000
 checks): SELF solves 36, 54, 49 and 30 tasks on E1 to E4, and FRESH 32, 33, 33 and 30. At B = ½ SELF solves all 128
 and FRESH 61 to 67.
 
 ## Readings (descriptive, one chain, the four variants share cycles 1 and 2)
 1. **Nothing is censored at Q = 4096.** Every arm dev-accepts all 128 tasks, so CPS equals the mean cost and the
    per-task budget at Q is uninformative. The informative budgets are Q/64 and Q/16. Accounting does not change the
-   picture here: SELF is about 6 to 13 times cheaper per valid fix (CPV) than FRESH in the late window (5.9 to 13 on CPS),
-   and about 2.8 to 3.2 times over the whole chain (also 2.8 to 3.2 on CPS), where its early cycles count.
+   picture here: SELF is 5.9 to 13.0 times cheaper per valid fix (CPV) than FRESH in the late window (5.9 to 12.7 on
+   CPS), and about 2.8 to 3.2 times over the whole chain (on both), where its early cycles count. **Most of that is
+   not structure:** SHUFFLED costs only 1.02 to 1.29 times SELF per valid fix (E1 121.1 vs 93.8, E2 241.3 vs 211.9,
+   E3 240.4 vs 205.7, E4 132.3 vs 130.3), so most of the gain over FRESH is carried by the store's edit marginals
+   (ledger row 23), which a shuffled store keeps. IRRELEVANT is 1.09 to 1.32 times cheaper than FRESH per valid fix.
+   This readout is therefore a reuse (R) result with a base-rate carrier. It is not evidence for the discovery
+   mechanism (D), and not for H-CUM.
 2. **Dev-accepted is not solved.** 1 to 10 of 64 late accepts per arm fail the post-arm validity bit for every arm but
    ORACLE, which has the most: 26 of 64 invalid on E1 (15, 2 and 1 on E2 to E4). ORACLE is fast to *a* dev-passing fix, not to the valid one. So ORACLE is an
    upper bound on dev-accept cost only. Measured as checks per valid fix, SELF beats it on E1 (93.8 vs 175.6). Any
@@ -56,10 +61,11 @@ and FRESH 61 to 67.
    everything.
 4. **DEV-STORE's acquisition is large under full accounting.** If its dev log costs what FRESH paid per task here
    (992 to 1,091), 96 dev tasks cost about 95,000 to 105,000 checks. That is about 1.3 to 1.7 times FRESH's whole
-   late-window spend on the decisive chain (61,000 to 73,000). Charged up front, DEV-STORE cannot beat FRESH at a
+   late-window spend on chain A (61,000 to 73,000). Charged up front, DEV-STORE cannot beat FRESH at a
    common budget of 1× FRESH's late total, whatever its per-task D_dev. SELF has no such term, because its store is
-   a by-product of tasks it must solve anyway (M17 §1). This is an estimate from chain A's FRESH costs, not a
-   measurement on the dev draw. It suggests that #360 report D_dev (acquisition-free, as registered) beside a
+   a by-product of tasks it must solve anyway (M17 §1). This is an M3 extrapolation from chain A's FRESH costs and does not
+   transfer: the decisive chain is taskgen/2, whose per-task FRESH cost is unmeasured. The taskgen/2 figure needs
+   the dev draw's own log, which #367's logging rule now requires. It suggests that #360 report D_dev (acquisition-free, as registered) beside a
    full-accounting line for DEV-STORE that includes its dev-log checks.
 
 ## Limits
