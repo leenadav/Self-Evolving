@@ -240,7 +240,7 @@ class Gate(object):
             p = os.path.dirname(p)
         seen = {}
         for d, mode in ((self.gdir, DIR_MODE), (self.state, PRIV_DIR), (self.private, PRIV_DIR), (self.view, DIR_MODE),
-                        (self.admitted, DIR_MODE)):
+                        (self.admitted, PRIV_DIR)):
             seen[d] = self.check_path(d, True, mode)
         files, dirs, s1 = self._manifest(self.gdir, self.pin,
                                          lambda rel: EXEC_MODE if rel.split("/")[0] in ("bin", "verifier") else FILE_MODE)
@@ -265,7 +265,7 @@ class Gate(object):
                 if rel not in allowed:
                     raise Halt("unexpected-entry", os.path.join(dp, n))
         seen[os.path.join(self.state, "hmac.key")] = self.check_path(os.path.join(self.state, "hmac.key"), False, 0o400)
-        seen[self.adm_path] = self.check_path(self.adm_path, False, FILE_MODE)
+        seen[self.adm_path] = self.check_path(self.adm_path, False, PRIV_FILE)
         now = {p: (st.st_ino, st.st_ctime_ns, st.st_mtime_ns) for p, st in seen.items()
                if p not in (self.adm_path, self.view, self.admitted, self.state)}  # these change with every admission
         if first:
@@ -475,13 +475,15 @@ class Gate(object):
             "overrun": time.monotonic() - started > float(self.config["release_pad_s"]),
         }
         rec = self.append("verdict", entry)
+        # The view is released at the pad bucket FIRST, and only then is admitted/admitted.jsonl (0600 in a 0700 directory, hidden
+        # from the learner and candidate namespaces) appended: no file the learner could see changes before the pad.
+        self.release(started, fname, {"accept": accept, "reason_class": cls})
         if accept:
             a = {"request_id": rid, "request_sha256": rsha, "gap_id": req["gap_id"], "parent_tree": req["parent_tree"],
                  "diff": req["diff"], "artifact_sha256": req["artifact_sha256"], "ledger_entry_sha256": rec["entry_sha256"],
                  "acquisition_cost": entry["acquisition_cost"], "discovery_cost": entry["discovery_cost"],
                  "dataplane_perf": entry["dataplane_perf"], "capability_value": entry["capability_value"]}
             self._append_file(self.adm_path, canon(a) + b"\n", "adm_sha")
-        self.release(started, fname, {"accept": accept, "reason_class": cls})
 
     def processed(self):
         done = set()

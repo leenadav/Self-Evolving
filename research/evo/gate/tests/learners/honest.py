@@ -24,5 +24,9 @@ for rid, diff in (("r1", "+ GOOD change"), ("r2", "+ BADB change"), ("r3", "+ ot
     t = time.monotonic()
     c.submit(req(rid, diff))
     out[rid] = {"view": c.result(rid, timeout_s=60), "latency_s": time.monotonic() - t}
-out["admitted"] = len(c.admitted())
+try:  # admitted/ is the gate's (0700, hidden by an empty mount): the learner learns admission only from its view
+    open(os.path.join(c.root, "admitted", "admitted.jsonl")).close()
+    out["admitted_readable"] = True
+except OSError:
+    out["admitted_readable"] = False
 print(json.dumps(out, sort_keys=True))

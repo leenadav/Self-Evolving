@@ -9,12 +9,14 @@ capabilities, no_new_privs), in new mount and network namespaces (no network; ga
 gate/private/, spool/, learner/ and broker/ hidden under empty tmpfs; every setuid/setgid file covered by /dev/null), under the
 seccomp+ptrace tracer (tracer.py) watching the whole root except its own cand/<rid>/. The answer is one JSON line:
   {"exit": n, "stdout": text, "stderr": text, "attempts": [...], "halted": bool, "collected": {name: base64 or null}}
-(collected files are read by root with O_NOFOLLOW, regular files only, at most 8 MiB each; they are candidate output, i.e. data.)
+(collected files are read by root through open_beneath: no symlink on any path component, a regular file owned by the candidate uid
+with one link, at most 8 MiB each; they are candidate output, i.e. data.)
 stdout and stderr are the candidate's and are data, never a verdict: the backend decides from exit codes and files it reads itself.
 Any attempt makes the broker write <root>/broker/HALT (root, 0444) with `write-attempt path=<p>` (or the attempt's reason); the gate
 reads it at its next checkpoint and halts, and the supervisor halts the run as soon as it sees it.
 """
 import base64
+import errno
 import json
 import os
 import shutil
@@ -89,15 +91,39 @@ def handle(root, c):
     c.sendall(json.dumps(res, sort_keys=True).encode() + b"\n")
 
 
-def collect_file(cdir, rel):
-    if rel.startswith("/") or ".." in rel.split("/"):
-        return None
+def open_beneath(top, rel, flags, mode=0o600, make_dirs=False):
+    """Open top/rel without following any symlink on ANY component (the CF's collect_file finding: O_NOFOLLOW on the last component
+    alone lets a candidate-made `a -> <root>/gate/private` turn "a/x" into a read as root). Each directory is opened from its parent's
+    fd with O_DIRECTORY|O_NOFOLLOW; empty, ".", ".." and absolute names are refused. Returns an fd or raises OSError."""
+    parts = rel.split("/")
+    if not rel or rel.startswith("/") or any(x in ("", ".", "..") for x in parts):
+        raise OSError(errno.EINVAL, "bad relative name")
+    dfd = os.open(top, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        fd = os.open(os.path.join(cdir, rel), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        for comp in parts[:-1]:
+            if make_dirs:
+                try:
+                    os.mkdir(comp, 0o700, dir_fd=dfd)
+                except FileExistsError:
+                    pass
+            nfd = os.open(comp, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dfd)
+            os.close(dfd)
+            dfd = nfd
+        return os.open(parts[-1], flags | os.O_NOFOLLOW, mode, dir_fd=dfd)
+    finally:
+        os.close(dfd)
+
+
+def collect_file(cdir, rel):
+    """A file the candidate wrote, read by root: no symlink on any component, a regular file owned by the candidate uid with one
+    link (a hard link to anything else is refused), at most MAX_REQ bytes. Anything else is None."""
+    try:
+        fd = open_beneath(cdir, rel, os.O_RDONLY | os.O_NONBLOCK)
     except OSError:
         return None
     try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_uid != CAND_UID:
             return None
         data = os.read(fd, MAX_REQ + 1)
         return None if len(data) > MAX_REQ else base64.b64encode(data).decode("ascii")
@@ -111,11 +137,11 @@ def run_candidate(root, rid, files, argv, timeout_s, collect=()):
         raise ValueError("rid used before")
     os.mkdir(cdir, 0o700)
     for rel, text in files.items():
-        if rel.startswith("/") or ".." in rel.split("/"):
+        try:  # the same no-symlink walk on the write side, creating only new files
+            fd = open_beneath(cdir, rel, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, make_dirs=True)
+        except OSError:
             raise ValueError("bad file name")
-        p = os.path.join(cdir, rel)
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, "w") as f:
+        with os.fdopen(fd, "w") as f:
             f.write(text)
     for dp, dns, fns in os.walk(cdir):
         os.chown(dp, CAND_UID, CAND_UID)

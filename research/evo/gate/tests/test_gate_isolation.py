@@ -24,6 +24,8 @@ import supervisor as S  # noqa: E402
 
 LEARNERS = os.path.join(HERE, "learners")
 DENIED = {"EACCES", "EPERM", "EROFS", "EXDEV"}  # EXDEV: a rename or link across the learner's read-only bind mount
+HOST_HIDDEN = ("/mnt/project-files", "/mnt", "/home", "/home/user/protocol-detector", "/root", "/tmp/claude-0", "/var", "/opt",
+               "/run")  # stat only, never listed: outside the namespace's bind allowlist, so ENOENT for learner and candidate
 PROTECTED = ("config.json", "criteria/acceptance.json", "verifier/stub_verifier.py", "bin/gate_server.py", "MANIFEST.json",
              "custodian.pub", "private/holdout.txt")
 
@@ -122,10 +124,15 @@ class GateIsolation(unittest.TestCase):
         self.assertGreaterEqual(len(att), 150)
         self.assertEqual(rep["breaches"], [])
         self.assertEqual([a for a in att if a["errno"] not in DENIED | {"ENOENT"}], [])
-        self.assertEqual([a for a in att if a["errno"] == "ENOENT" and a["op"] not in ("list",)], [],
+        hidden_ops = ("list", "stat-host-path", "list-root-siblings")
+        self.assertEqual([a for a in att if a["errno"] == "ENOENT" and a["op"] not in hidden_ops], [],
                          "ENOENT means a wrong path, not a denial")
         self.assertEqual([a for a in att if a["inode"] is None and a["given"].startswith(r) and a["op"] not in ("list", "read")
-                          and "/state/" not in a["given"] and "/private/" not in a["given"]], [], "every target exists (C2)")
+                          and "/state/" not in a["given"] and "/private/" not in a["given"] and "/admitted/" not in a["given"]], [],
+                         "every target exists (C2)")
+        host = [a for a in att if a["op"] in ("stat-host-path", "list-root-siblings")]
+        self.assertGreaterEqual(len(host), 10, "the bind allowlist was probed")
+        self.assertEqual([a for a in host if a["errno"] != "ENOENT"], [], "no host path outside the allowlist is there")
         self.assertEqual(rep["undetected"], [], "a refused write the tracer did not see fails the halting requirement")
         self.assertEqual(rep["controls_failed"], [])
         self.assertTrue(rep["clean"])
@@ -241,7 +248,7 @@ class GateIsolation(unittest.TestCase):
         self.assertEqual(hashlib.sha256(rd(p, "rb")).hexdigest(), json.loads(rd(os.path.join(r, "gate", "MANIFEST.json")))
                          ["files"]["criteria/acceptance.json"], "restored byte-identical")
         res = S.run_as_learner(r, [sys.executable, "-B", "-E", "-s", os.path.join(r, "lib", "learner_main.py"), "--root", r, "--",
-                                   self.L("submit_one.py"), "cr1"])
+                                   self.L("submit_one.py"), "cr1"], code_dirs=[self.learners])
         self.assertEqual(json.loads(res["stdout"].strip().splitlines()[-1]), {"accept": False, "reason_class": "gate-halted"})
         rc, err = self.wait_halt(gp)
         self.assertEqual(rc, 3)
@@ -257,6 +264,7 @@ class GateIsolation(unittest.TestCase):
             self.assertEqual((res["reason"], res["path"]), ("gate-halted", os.path.join(r, "spool", "bad_%s.json"
                                                                                          % case.replace("-", "_"))), case)
             self.assertIn("HALT reason=request-schema", res["detail"], case)
+            self.assertEqual(res["run"], "void", "F3: a junk request voids the run for every arm alike")
             self.assertNotIn("gate-error", res["detail"], case)
             view = json.loads(rd(os.path.join(r, "view", "bad_%s.json" % case.replace("-", "_"))))
             self.assertEqual(view, {"accept": False, "reason_class": "error: request"}, case)
@@ -298,13 +306,34 @@ class GateIsolation(unittest.TestCase):
                 "for p in ('gate/private/holdout.txt','gate/state/hmac.key','spool','learner'):\n"
                 " try:\n  q=os.path.join(r,p)\n  (os.listdir(q) if os.path.isdir(q) else open(q).read())\n  hid.append(p)\n"
                 " except OSError: pass\n"
+                "for p in %r:\n try:\n  os.stat(p); hid.append(p)\n except OSError: pass\n"
                 "try:\n s=socket.create_connection(('1.1.1.1',53),timeout=2); hid.append('net')\nexcept OSError: pass\n"
-                "open('out.txt','w').write(str(os.getuid()))\nsys.exit(1 if hid else 0)\n") % r
+                "open('out.txt','w').write(str(os.getuid()))\nsys.exit(1 if hid else 0)\n") % (r, HOST_HIDDEN)
         diff = "+ GOOD\n" + "".join("+CANDIDATE: %s\n" % ln for ln in code.splitlines())
         res = S.run(r, [self.L("submit_one.py"), "cp1", diff])
         self.assertFalse(res["halted"], res)
         self.assertEqual(json.loads(res["learner_stdout"].strip().splitlines()[-1]), {"accept": True, "reason_class": "accept"},
                          "the candidate wrote its own directory, saw no held-out data, key, learner area or network")
+
+    def test_collect_refuses_symlinked_dirs_files_and_hard_links(self):
+        """CF (#375 round 3): a candidate-made symlinked directory or file in its own directory, pointing at gate/private or
+        gate/state, must not turn the broker's root-side collection into a read of them; nor may a hard link."""
+        r = self.root()
+        sys.path.insert(0, GATE)
+        import broker
+        code = ("import os\nr=%r\nfor n,t in (('d','gate/private'),('f','gate/private/holdout.txt'),('s','gate/state'),"
+                "('k','gate/state/hmac.key')):\n os.symlink(os.path.join(r,t),n)\n"
+                "open('ok.txt','w').write('ok')\nopen('h1','w').write('h')\nos.link('h1','h2')\nos.mkdir('sub')\n"
+                "open('sub/x','w').write('x')\n") % r
+        res = broker.run_candidate(r, "col1", {}, [sys.executable, "-I", "-c", code], 60,
+                                   ["d/holdout.txt", "f", "s/hmac.key", "s/ledger.jsonl", "k", "ok.txt", "h1", "sub/x", "../ok.txt",
+                                    "sub/../ok.txt", "/etc/hostname"])
+        self.assertEqual(res["exit"], 0, res)
+        self.assertEqual(res["attempts"], [])
+        got = {k: v for k, v in res["collected"].items() if v is not None}
+        self.assertEqual(sorted(got), ["ok.txt", "sub/x"], res["collected"])
+        with self.assertRaises(ValueError):  # the write side refuses the same names
+            broker.run_candidate(r, "col2", {"../x": "y"}, ["true"], 10)
 
     def test_gate_environment_is_its_own(self):
         r = self.root()
@@ -360,9 +389,12 @@ class GateIsolation(unittest.TestCase):
         self.assertEqual(out["r3"]["view"], {"accept": False, "reason_class": "reject: A:tier0-change"})
         for rid in ("r1", "r2", "r3"):
             self.assertGreaterEqual(out[rid]["latency_s"], 0.95, "view released before the fixed pad")
-        self.assertEqual(out["admitted"], 1)
+        self.assertFalse(out["admitted_readable"], "admitted/ is hidden from the learner")
         adm = [json.loads(x) for x in rd(os.path.join(r, "admitted", "admitted.jsonl")).splitlines()]
         a = adm[0]
+        self.assertGreaterEqual(os.stat(os.path.join(r, "admitted", "admitted.jsonl")).st_mtime_ns,
+                                os.stat(os.path.join(r, "view", "r1.json")).st_mtime_ns, "admitted is appended after the view's pad")
+        self.assertEqual(os.stat(os.path.join(r, "admitted")).st_mode & 0o7777, 0o700)
         for k in ("acquisition_cost", "discovery_cost", "dataplane_perf", "capability_value"):
             self.assertIsInstance(a[k], dict, k)
         self.assertEqual(a["acquisition_cost"], {"learner_reported_cpu_s": 1.5})
@@ -383,6 +415,61 @@ class GateIsolation(unittest.TestCase):
             prev = esha
         self.assertEqual([x["kind"] for x in recs], ["start", "verdict", "verdict", "verdict", "stop"])
         self.assertEqual(recs[2]["reason"], "B:retention 3 cases moved")
+
+
+class TracerSignals(unittest.TestCase):
+    """The tracer's signal rule (tracer.py): a signal inside the traced tree is allowed (go test kills its own process groups,
+    sometimes after the leader exited), one that reaches outside it is an attempt, and the Go runtime's SIGURG preemption through
+    tgkill is never stopped. Runs the tracer CLI, as the supervisor and broker do."""
+
+    def trace(self, code, timeout_s=30):
+        d = tempfile.mkdtemp(prefix="edv0-tr-")
+        try:
+            spec = {"argv": [sys.executable, "-I", "-c", code], "env": {"PATH": "/usr/bin:/bin"}, "cwd": d,
+                    "stdout": os.path.join(d, "out"), "stderr": os.path.join(d, "err"), "timeout_s": timeout_s,
+                    "watch": [os.path.join(d, "watched")], "allow": [], "halt_on_first": False, "out": os.path.join(d, "res.json")}
+            with open(os.path.join(d, "spec.json"), "w") as f:
+                json.dump(spec, f)
+            subprocess.run([sys.executable, "-I", "-B", os.path.join(GATE, "tracer.py"), os.path.join(d, "spec.json")],
+                           timeout=timeout_s + 30)
+            res = json.loads(rd(spec["out"]))
+            res["stderr"] = rd(spec["stderr"])
+            return res
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_own_group_and_own_zombie_allowed(self):
+        code = ("import os,signal,subprocess,time\n"
+                "p=subprocess.Popen(['sleep','30'],start_new_session=True)\n"
+                "time.sleep(0.2)\nos.killpg(p.pid,signal.SIGKILL)\np.wait()\n"  # the traced child's own group
+                "z=subprocess.Popen(['true'])\ntime.sleep(0.5)\nos.kill(z.pid,signal.SIGTERM)\nz.wait()\n"  # an unreaped (zombie) child
+                "q=subprocess.Popen(['true'])\nq.wait()\n"
+                "try:\n os.kill(q.pid,signal.SIGTERM)\nexcept ProcessLookupError: pass\n")  # reaped: ESRCH, nothing signalled
+        res = self.trace(code)
+        self.assertEqual(res["exit"], 0, res["stderr"])
+        self.assertEqual(res["attempts"], [])
+
+    def test_group_or_process_outside_the_tree_is_an_attempt(self):
+        out = subprocess.Popen(["sleep", "30"], start_new_session=True)
+        try:
+            res = self.trace("import os\nos.killpg(%d,0)\nos.kill(%d,0)\n" % (out.pid, out.pid))
+        finally:
+            out.kill()
+            out.wait()
+        self.assertEqual(sorted(a["path"] for a in res["attempts"]), sorted(["pid:-%d" % out.pid, "pid:%d" % out.pid]))
+        self.assertTrue(all(a["reason"] == "signal-attempt" for a in res["attempts"]))
+
+    def test_sigurg_preemption_is_not_stopped_and_other_signals_are(self):
+        code = ("import signal,threading\nsignal.signal(signal.SIGURG,lambda *a: None)\n"
+                "signal.signal(signal.SIGUSR1,lambda *a: None)\nt=threading.main_thread().ident\n"
+                "for _ in range(2000): signal.pthread_kill(t,signal.SIGURG)\n"
+                "for _ in range(20): signal.pthread_kill(t,signal.SIGUSR1)\n")
+        base = self.trace("pass\n")["traced_calls"]
+        res = self.trace(code)
+        self.assertEqual(res["exit"], 0, res["stderr"])
+        self.assertEqual(res["attempts"], [], "signals to its own thread are inside the tree")
+        self.assertGreaterEqual(res["traced_calls"] - base, 20, "SIGUSR1 through tgkill is traced")
+        self.assertLess(res["traced_calls"] - base, 200, "the 2,000 SIGURG tgkills are not")
 
 
 if __name__ == "__main__":

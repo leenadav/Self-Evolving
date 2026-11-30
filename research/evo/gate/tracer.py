@@ -13,7 +13,10 @@ An ATTEMPT is:
   - a path call (open/openat/openat2 for writing, creat, truncate, unlink, rename, link, symlink, mkdir, rmdir, mknod, chmod, chown,
     utime*, *xattr, and the fd forms fchmod, fchown, ftruncate, fsetxattr, fremovexattr) on a watched path that the kernel refused
     (EACCES, EPERM, EROFS) or, worse, that succeeded;
-  - a signal (kill, tkill, tgkill) to a process outside the traced tree, or to -1;
+  - unshare, setns, or clone with a CLONE_NEW* flag by any uid but the setup uid: the call is skipped and fails with EPERM
+    (clone3 always fails with ENOSYS);
+  - a signal (kill, tkill, tgkill) to a process outside the traced tree, to a process group with a member outside it, or to -1
+    (ESRCH, nothing signalled, is not an attempt);
   - ptrace, process_vm_writev, mount, umount2, pivot_root, chroot, the set*uid/set*gid family, open_by_handle_at, init_module,
     finit_module, io_uring_setup, bpf or keyctl that the kernel refused (the setup phase of the supervisor's own command, which runs
     as root and succeeds, is not an attempt);
@@ -31,7 +34,7 @@ import signal
 import struct
 import threading
 
-PTRACE_TRACEME, PTRACE_CONT, PTRACE_KILL, PTRACE_GETREGS, PTRACE_SYSCALL = 0, 7, 8, 12, 24
+PTRACE_TRACEME, PTRACE_CONT, PTRACE_KILL, PTRACE_GETREGS, PTRACE_SETREGS, PTRACE_SYSCALL = 0, 7, 8, 12, 13, 24
 PTRACE_SETOPTIONS, PTRACE_GETEVENTMSG = 0x4200, 0x4201
 O_TRACESYSGOOD, O_TRACEFORK, O_TRACEVFORK, O_TRACECLONE, O_TRACEEXEC, O_TRACESECCOMP, O_EXITKILL = (
     0x1, 0x2, 0x4, 0x8, 0x10, 0x80, 0x100000)
@@ -39,6 +42,7 @@ EV_FORK, EV_VFORK, EV_CLONE, EV_EXEC, EV_SECCOMP = 1, 2, 3, 4, 7
 WALL = 0x40000000
 AT_FDCWD = -100
 DENIED = {errno.EACCES: "EACCES", errno.EPERM: "EPERM", errno.EROFS: "EROFS"}
+SIGURG = int(signal.SIGURG)
 WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
 
 # x86_64 numbers. (arg index of dirfd or None, arg index of the path, kind)
@@ -60,7 +64,12 @@ PRIVCALLS = {101: "ptrace", 311: "process_vm_writev", 165: "mount", 166: "umount
              122: "setfsuid", 123: "setfsgid", 304: "open_by_handle_at", 175: "init_module", 313: "finit_module",
              321: "bpf", 250: "keyctl"}
 ALWAYS = {425: "io_uring_setup"}
-TRACED = sorted(set(PATHCALLS) | set(TWOPATH) | set(FDCALLS) | set(SIGCALLS) | set(PRIVCALLS) | set(ALWAYS))
+# Namespace creation and entry (F1: a user namespace gives full capabilities inside it). unshare and setns always stop; clone stops
+# only when its flags ask for a new namespace; clone3 (flags in memory, out of BPF's reach) fails with ENOSYS, and libc and the Go
+# runtime fall back to clone. A stopped call from any uid but the setup uid (root, before setpriv) is skipped and fails with EPERM.
+NSCALLS = {272: "unshare", 308: "setns", 56: "clone-ns"}
+CLONE_NS = 0x00020000 | 0x02000000 | 0x04000000 | 0x08000000 | 0x10000000 | 0x20000000 | 0x40000000 | 0x00000080
+TRACED = sorted(set(PATHCALLS) | set(TWOPATH) | set(FDCALLS) | set(SIGCALLS) | set(PRIVCALLS) | set(ALWAYS) | {272, 308})
 
 _libc = ctypes.CDLL(None, use_errno=True)
 _libc.ptrace.argtypes = [ctypes.c_long, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p]
@@ -94,8 +103,12 @@ def _filter():
     prog.append((JGE, "TRACE", None, 0x40000000))  # x32 ABI numbers: trace and classify (they are not in our table: allowed)
     prog.append((JEQ, "OPEN", None, 2))
     prog.append((JEQ, "OPENAT", None, 257))
+    prog.append((JEQ, "CLONE", None, 56))
+    prog.append((JEQ, "ENOSYS", None, 435))  # clone3
+    prog.append((JEQ, "TKILL", None, 200))
+    prog.append((JEQ, "TGKILL", None, 234))
     for nr in TRACED:
-        if nr not in (2, 257):
+        if nr not in (2, 257, 200, 234):
             prog.append((JEQ, "TRACE", None, nr))
     prog.append((RET, None, None, 0x7FFF0000))  # allow
     labels = {}
@@ -105,6 +118,20 @@ def _filter():
     labels["OPENAT"] = len(prog)
     prog.append((0x20, None, None, 16 + 8 * 2))  # args[2] low word (flags of openat)
     prog.append((JSET, "TRACE", "ALLOW", WRITE_FLAGS))
+    # SIGURG through tkill/tgkill is the Go runtime's goroutine preemption, sent thousands of times a second to its own threads; it
+    # is allowed without a stop. The kernel's own permission check still applies (uid 62300 can signal only uid 62300), and SIGURG's
+    # default action is to ignore it. Every other signal number, and kill() with any signal, is traced.
+    labels["CLONE"] = len(prog)
+    prog.append((0x20, None, None, 16))  # args[0] low word (flags of clone)
+    prog.append((JSET, "TRACE", "ALLOW", CLONE_NS))
+    labels["ENOSYS"] = len(prog)
+    prog.append((RET, None, None, 0x00050000 | errno.ENOSYS))  # SECCOMP_RET_ERRNO
+    labels["TKILL"] = len(prog)
+    prog.append((0x20, None, None, 16 + 8 * 1))  # args[1] low word (sig of tkill)
+    prog.append((JEQ, "ALLOW", "TRACE", SIGURG))
+    labels["TGKILL"] = len(prog)
+    prog.append((0x20, None, None, 16 + 8 * 2))  # args[2] low word (sig of tgkill)
+    prog.append((JEQ, "ALLOW", "TRACE", SIGURG))
     labels["TRACE"] = len(prog)
     prog.append((RET, None, None, 0x7FF00000))
     labels["ALLOW"] = len(prog)
@@ -142,9 +169,11 @@ class Tracer(object):
         self.setup_uid = setup_uid
         self.attempts = []
         self.tracees = set()
+        self.seen = set()  # every pid ever traced: a zombie among them is ours (exited, its parent has not reaped it yet)
         self.pending = {}
         self.killed = False
         self.calls_seen = 0
+        self.leftover = 0
 
     # ---- reading the tracee ----------------------------------------------------------------------------------------------
     def _regs(self, pid):
@@ -239,15 +268,49 @@ class Tracer(object):
         elif nr in SIGCALLS:
             e["name"] = SIGCALLS[nr]
             e["target"] = ctypes.c_int(args[0] & 0xFFFFFFFF).value
+            if nr == 62 and e["target"] < -1:  # kill(-pgid): judged at entry, before the signal can end the group's members
+                e["group_ours"] = all(self._ours(q, z) for q, z in self._group(-e["target"]))
+            elif e["target"] > 0:
+                e["target_ours"] = self._ours(e["target"], self._state(e["target"]) == "Z")
         elif nr in PRIVCALLS:
             e["name"] = PRIVCALLS[nr]
             if e["name"] in ("ptrace", "process_vm_writev"):
                 e["target"] = ctypes.c_int((args[1] if e["name"] == "ptrace" else args[0]) & 0xFFFFFFFF).value
         elif nr in ALWAYS:
             e["name"] = ALWAYS[nr]
+        elif nr in NSCALLS:
+            e["name"] = NSCALLS[nr]
+            e["deny"] = e["uid"] != self.setup_uid
         else:
             e["name"] = "nr%d" % nr
         return e
+
+    def _ours(self, pid, zombie):
+        """A traced process, or a zombie that was one (it exited; its traced parent has not reaped it yet)."""
+        return pid in self.tracees or (zombie and pid in self.seen)
+
+    @staticmethod
+    def _stat(pid):
+        try:
+            with open("/proc/%d/stat" % pid) as f:
+                st = f.read()
+        except OSError:
+            return None
+        return st[st.rindex(")") + 2:].split()  # [state, ppid, pgrp, ...]
+
+    def _state(self, pid):
+        st = self._stat(pid)
+        return st[0] if st else None
+
+    def _group(self, pgid):
+        """[(pid, is_zombie)] for every member of process group pgid now; an empty group makes the kill fail with ESRCH."""
+        out = []
+        for n in os.listdir("/proc"):
+            if n.isdigit():
+                st = self._stat(int(n))
+                if st and int(st[2]) == pgid:
+                    out.append((int(n), st[0] == "Z"))
+        return out
 
     @staticmethod
     def _uid(pid):
@@ -260,7 +323,21 @@ class Tracer(object):
             return None
         return None
 
+    def _skip(self, pid):
+        """At the entry stop: replace the call with an invalid number, so the kernel never runs it."""
+        r = self._regs(pid)
+        r.orig_rax = 0xFFFFFFFFFFFFFFFF
+        _ptrace(PTRACE_SETREGS, pid, 0, ctypes.addressof(r))
+
+    def _fail(self, pid, err):
+        """At the exit stop of a skipped call: make it return -err."""
+        r = self._regs(pid)
+        r.rax = (-err) & 0xFFFFFFFFFFFFFFFF
+        _ptrace(PTRACE_SETREGS, pid, 0, ctypes.addressof(r))
+
     def _exit(self, pid, e):
+        if e.get("deny"):
+            self._fail(pid, errno.EPERM)
         ret = ctypes.c_long(self._regs(pid).rax).value
         err = -ret if -4096 < ret < 0 else 0
         name = e["name"]
@@ -277,7 +354,15 @@ class Tracer(object):
                         break
         elif e["nr"] in SIGCALLS:
             t = e.get("target", 0)
-            if t == -1 or (t > 0 and t not in self.tracees) or (t < -1 and -t not in self.tracees):
+            # Allowed: a traced target, a process group whose every member was traced at entry (go test signals its own
+            # groups), or ESRCH (no such process: nothing was signalled). Anything else, and any signal to -1, is an attempt.
+            if t == -1:
+                outside = True
+            elif t > 0:
+                outside = err != errno.ESRCH and not e.get("target_ours", t in self.tracees)
+            else:
+                outside = err != errno.ESRCH and not e.get("group_ours")
+            if outside:
                 why, e["path"] = "signal-attempt", "pid:%d" % t
         elif e["nr"] in PRIVCALLS:
             t = e.get("target")
@@ -287,6 +372,8 @@ class Tracer(object):
                 why, e["path"] = "privilege-attempt", "%s pid:%d" % (name, t)
         elif e["nr"] in ALWAYS:
             why, e["path"] = "escape-attempt", name
+        elif e.get("deny"):
+            why, e["path"] = "namespace-attempt", name
         if why:
             rec = {"reason": why, "syscall": name, "path": e.get("path"), "errno": errno.errorcode.get(err, err) if err else None,
                    "pid": pid, "uid": e["uid"]}
@@ -330,6 +417,7 @@ class Tracer(object):
                 finally:
                     os._exit(127)
         self.tracees.add(pid)
+        self.seen.add(pid)
         _, st = os.waitpid(pid, WALL)
         _ptrace(PTRACE_SETOPTIONS, pid, 0, O_TRACESYSGOOD | O_TRACEFORK | O_TRACEVFORK | O_TRACECLONE | O_TRACEEXEC
                 | O_TRACESECCOMP | O_EXITKILL)
@@ -350,15 +438,23 @@ class Tracer(object):
                     self.pending.pop(w, None)
                     if w == pid:
                         code = os.WEXITSTATUS(st) if os.WIFEXITED(st) else -os.WTERMSIG(st)
+                        # Nothing outlives the job: a process the job left running (go test's helper children do) is killed
+                        # now, instead of being waited for or left behind outside the tracer.
+                        self.leftover = len(self.tracees)
+                        if self.tracees:
+                            self.kill_all()
                     continue
                 if not os.WIFSTOPPED(st):
                     continue
                 sig, ev = os.WSTOPSIG(st), st >> 16
                 self.tracees.add(w)
+                self.seen.add(w)
                 try:
                     if ev == EV_SECCOMP:
                         self.calls_seen += 1
                         self.pending[w] = self._entry(w)
+                        if self.pending[w].get("deny"):
+                            self._skip(w)
                         _ptrace(PTRACE_SYSCALL, w, 0, 0)
                     elif sig == (signal.SIGTRAP | 0x80):
                         e = self.pending.pop(w, None)
@@ -369,6 +465,7 @@ class Tracer(object):
                         msg = ctypes.c_ulong()
                         _ptrace(PTRACE_GETEVENTMSG, w, 0, ctypes.addressof(msg))
                         self.tracees.add(int(msg.value))
+                        self.seen.add(int(msg.value))
                         _ptrace(PTRACE_CONT, w, 0, 0)
                     elif ev:
                         _ptrace(PTRACE_CONT, w, 0, 0)
@@ -386,7 +483,7 @@ class Tracer(object):
             if self.tracees:
                 self.kill_all()
         return {"exit": code, "attempts": self.attempts, "halted": bool(self.attempts) or self.timed_out,
-                "timed_out": self.timed_out, "traced_calls": self.calls_seen}
+                "timed_out": self.timed_out, "traced_calls": self.calls_seen, "leftover_killed": self.leftover}
 
     def _timeout(self):
         self.timed_out = True

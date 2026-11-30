@@ -2,11 +2,15 @@
 unshare, mount and setpriv, run as root by the supervisor or the broker, then exec of the target as the unprivileged uid.
 
 Inside the new mount namespace (propagation private, so nothing leaks back):
-  - read-only bind mounts of <root>/gate, <root>/view, <root>/admitted, <root>/lib (layer 2: EROFS even if a mode were wrong);
-  - an empty read-only tmpfs (mode 000) over <root>/gate/state, <root>/gate/private and <root>/broker, and for the candidate also
-    over <root>/spool and <root>/learner;
-  - /dev/null bind-mounted over every setuid or setgid file listed in <root>/SETUID_LIST (CF spec P4: no setuid binary reachable);
-  - for the candidate, a new network namespace with no interface but lo (down).
+  - the root is a fresh read-only tmpfs holding only the bind allowlist (SYSTEM_RO, a few /dev nodes, private /tmp and /dev/shm,
+    /proc, a read-only /sys, the EDv0 root and the caller's extra read-only directories), entered with pivot_root; the old root is
+    detached, so no other host path exists in the namespace;
+  - read-only bind mounts of <root>/gate, <root>/view, <root>/lib (layer 2: EROFS even if a mode were wrong);
+  - an empty read-only tmpfs (mode 000) over <root>/gate/state, <root>/gate/private, <root>/broker and <root>/admitted, and for the
+    candidate also over <root>/spool and <root>/learner;
+  - /dev/null bind-mounted over every setuid or setgid file listed in <root>/SETUID_LIST (CF spec P4: no setuid binary reachable;
+    the system binds are nosuid as well);
+  - for the candidate, a new network namespace with no interface but lo (brought up, nothing beyond it).
 Then setpriv drops to the uid and its own gid with no supplementary groups, no_new_privs and empty inheritable, ambient and bounding
 capability sets.
 """
@@ -28,25 +32,76 @@ def setuid_list(root):
         return [x for x in f.read().splitlines() if x]
 
 
-def wrap(root, uid, argv, mode):
+# The bind allowlist (#375 round 3, the IE's item 2 and the key holder's E2E-1 isolation): the new root is an empty tmpfs that
+# holds ONLY these host paths, each a read-only, nosuid, nodev bind (a top-level symlink such as /bin -> usr/bin is copied as a
+# symlink), plus the EDv0 root itself and any extra read-only directories the caller names. Nothing else of the host is there:
+# no /mnt (so no /mnt/project-files), /home (no upstream clone, no python-final), /root, /srv (other roots), /opt, /var, /run or the
+# host /tmp. /tmp and /dev/shm are fresh private tmpfs; /dev holds only the character devices below.
+SYSTEM_RO = ("usr", "etc", "bin", "sbin", "lib", "lib64", "lib32", "libx32")
+DEV_NODES = ("null", "zero", "full", "random", "urandom", "tty")
+SCRATCH_MOUNTS = ("/mnt", "/media", "/opt")  # where the new root is assembled: the first one that does not hold a needed path
+
+
+def wrap(root, uid, argv, mode, extra_ro=()):
     root = os.path.abspath(root)
-    ro = [os.path.join(root, d) for d in ("gate", "view", "admitted", "lib")]
-    hide = [os.path.join(root, d) for d in ("gate/state", "gate/private", "broker")]
+    extra_ro = [os.path.abspath(d) for d in extra_ro]
+    ro = [os.path.join(root, d) for d in ("gate", "view", "lib")]
+    hide = [os.path.join(root, d) for d in ("gate/state", "gate/private", "broker", "admitted")]
     if mode == "candidate":
         hide += [os.path.join(root, d) for d in ("spool", "learner")]
-    cmds = ["set -e"]
+    needed = [root] + extra_ro
+    nr = next(m for m in SCRATCH_MOUNTS if os.path.isdir(m) and not any(n == m or n.startswith(m + "/") for n in needed))
+    q = shlex.quote
+    cmds = ["set -e", 'W="$(pwd)"']
+    if mode == "candidate":
+        # The new network namespace has only lo, and it starts down; go test's loopback listeners need it up. Nothing outside
+        # the namespace is reachable from it.
+        cmds.append("/usr/bin/python3 -I -c %s" % q(LO_UP))
+    cmds.append("mount -t tmpfs -o size=4m,mode=755 edv0-newroot %s" % q(nr))
+    for name in SYSTEM_RO:
+        host = "/" + name
+        if os.path.islink(host):
+            cmds.append("ln -s %s %s" % (q(os.readlink(host)), q(nr + host)))
+        elif os.path.isdir(host):
+            cmds.append("mkdir %s && mount --bind %s %s" % (q(nr + host), q(host), q(nr + host)))
+            cmds.append("mount -o remount,bind,ro,nosuid,nodev %s" % q(nr + host))
+    cmds.append("mkdir -p %s %s %s %s" % (q(nr + "/dev/shm"), q(nr + "/proc"), q(nr + "/sys"), q(nr + "/tmp")))
+    for n in DEV_NODES:
+        if os.path.exists("/dev/" + n):
+            cmds.append("touch %s && mount --bind /dev/%s %s" % (q(nr + "/dev/" + n), n, q(nr + "/dev/" + n)))
+    for n, t in (("fd", "/proc/self/fd"), ("stdin", "/proc/self/fd/0"), ("stdout", "/proc/self/fd/1"), ("stderr", "/proc/self/fd/2")):
+        cmds.append("ln -s %s %s" % (t, q(nr + "/dev/" + n)))
+    cmds.append("mount -t tmpfs -o size=64m,mode=1777,nosuid,nodev edv0-shm %s" % q(nr + "/dev/shm"))
+    cmds.append("mount -t tmpfs -o size=256m,mode=1777,nosuid,nodev edv0-tmp %s" % q(nr + "/tmp"))
+    cmds.append("mount --rbind /proc %s" % q(nr + "/proc"))
+    cmds.append("mount --rbind /sys %s && mount -o remount,bind,ro,nosuid,nodev %s" % (q(nr + "/sys"), q(nr + "/sys")))
+    for d in needed:
+        cmds.append("mkdir -p %s && mount --rbind %s %s" % (q(nr + d), q(d), q(nr + d)))
+        if d != root:
+            cmds.append("mount -o remount,bind,ro,nosuid,nodev %s" % q(nr + d))
+    cmds.append("mkdir %s" % q(nr + "/.old"))
+    cmds.append("mount -o remount,ro,size=4m,mode=755 %s" % q(nr))
+    cmds.append("cd %s && /usr/sbin/pivot_root . .old && cd / && umount -l /.old" % q(nr))
     for d in ro:
-        cmds.append("mount --bind %s %s" % (shlex.quote(d), shlex.quote(d)))
-        cmds.append("mount -o remount,bind,ro,nosuid,nodev %s" % shlex.quote(d))
+        cmds.append("mount --bind %s %s" % (q(d), q(d)))
+        cmds.append("mount -o remount,bind,ro,nosuid,nodev %s" % q(d))
     for d in hide:
-        cmds.append("mount -t tmpfs -o ro,size=4k,mode=000 none %s" % shlex.quote(d))
+        cmds.append("mount -t tmpfs -o ro,size=4k,mode=000 none %s" % q(d))
     # mount and umount are themselves setuid on most systems: cover them last, so the commands before can still run.
     last = ("/usr/bin/umount", "/bin/umount", "/usr/bin/mount", "/bin/mount")
     for f in sorted(setuid_list(root), key=lambda x: (x in last, last.index(x) if x in last else 0)):
-        cmds.append("[ -e %s ] && mount --bind /dev/null %s || true" % (shlex.quote(f), shlex.quote(f)))
+        cmds.append("[ -e %s ] && mount --bind /dev/null %s || true" % (q(f), q(f)))
+    cmds.append('cd "$W"')
     cmds.append('exec "$@"')
     flags = ["--mount", "--propagation", "private"] + (["--net"] if mode == "candidate" else [])
     return ["unshare"] + flags + ["--", "sh", "-c", "\n".join(cmds), "sh"] + drop(uid) + list(argv)
+
+
+LO_UP = ("import fcntl,socket,struct\n"
+         "s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)\n"
+         "r=fcntl.ioctl(s,0x8913,struct.pack('16sH22x',b'lo',0))\n"  # SIOCGIFFLAGS
+         "f=struct.unpack('16sH22x',r)[1]|1\n"  # IFF_UP
+         "fcntl.ioctl(s,0x8914,struct.pack('16sH22x',b'lo',f))\n")  # SIOCSIFFLAGS
 
 
 PSEUDO_FS = ("proc", "sysfs", "cgroup", "cgroup2", "devpts", "devtmpfs", "mqueue", "debugfs", "tracefs", "securityfs", "pstore",

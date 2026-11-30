@@ -14,7 +14,8 @@ Layout under --root (default /srv/edv0):
   <root>/spool/              tmpfs (learner quota), learner:evo-gate 0750: the learner's requests
   <root>/learner/            tmpfs (learner quota), learner 0700: the learner's home
   <root>/view/               gate 0755: <request_id>.json (0444) {"accept", "reason_class"}; HALT
-  <root>/admitted/           gate 0755: admitted.jsonl (0644)
+  <root>/admitted/           gate 0700: admitted.jsonl (0600), appended after the view's pad; hidden in the learner and candidate
+                             namespaces (an empty mode-000 tmpfs over it)
   <root>/lib/                root 0755: learner_main.py, learner_client.py, audit_probe.py (0444)
   <root>/broker/             root:evo-gate 0750: sock (0660), HALT, attempts.jsonl, runs/
   <root>/cand/<rid>/         evo-cand 0700: one candidate's sandbox
@@ -129,7 +130,7 @@ def provision(root, verifier, criteria_dir, pubkey=None, pad_s=2.0, timeout_s=60
         mkdir(p, 0, 0, 0o755)
         sh(["mount", "-t", "tmpfs", "-o", "size=%dm,mode=%o,uid=%d,gid=%d,nosuid,nodev" % (quota_mb, mode, uid, gid), "none", p])
     mkdir(os.path.join(root, "view"), GATE_UID, GATE_UID, 0o755)
-    mkdir(os.path.join(root, "admitted"), GATE_UID, GATE_UID, 0o755)
+    mkdir(os.path.join(root, "admitted"), GATE_UID, GATE_UID, 0o700)
     mkdir(os.path.join(root, "cand"), 0, 0, 0o755)
     mkdir(os.path.join(root, "broker"), 0, GATE_UID, 0o750)
     mkdir(os.path.join(root, "broker", "runs"), 0, 0, 0o700)
@@ -140,7 +141,7 @@ def provision(root, verifier, criteria_dir, pubkey=None, pad_s=2.0, timeout_s=60
     adm = os.path.join(root, "admitted", "admitted.jsonl")
     open(adm, "wb").close()
     os.chown(adm, GATE_UID, GATE_UID)
-    os.chmod(adm, 0o644)
+    os.chmod(adm, 0o600)
     put(os.path.join(HERE, "gate_server.py"), os.path.join(g, "bin", "gate_server.py"), GATE_UID, 0o755)
     put(os.path.join(HERE, "broker.py"), os.path.join(g, "bin", "broker_client.py"), GATE_UID, 0o755)
     put(os.path.join(HERE, "nsjail.py"), os.path.join(g, "bin", "nsjail.py"), GATE_UID, 0o755)
@@ -251,12 +252,12 @@ def learner_env(root):
             "PYTHONDONTWRITEBYTECODE": "1"}
 
 
-def traced(root, argv, uid=LEARNER_UID, timeout_s=600.0, halt_on_first=True, mode="learner", ns=True):
+def traced(root, argv, uid=LEARNER_UID, timeout_s=600.0, halt_on_first=True, mode="learner", ns=True, code_dirs=()):
     """Start argv as `uid` in the namespace wrapper, under the tracer (a subprocess, so its waitpid only sees its own tree).
     Returns (Popen of the tracer, paths)."""
     root = os.path.abspath(root)
     work = tempfile.mkdtemp(prefix="run-", dir=os.path.join(root, "broker", "runs"))
-    full = nsjail.wrap(root, uid, argv, mode) if ns else nsjail.drop(uid) + list(argv)
+    full = nsjail.wrap(root, uid, argv, mode, extra_ro=code_dirs) if ns else nsjail.drop(uid) + list(argv)
     allow = [os.path.join(root, "spool"), os.path.join(root, "learner")] if uid == LEARNER_UID else []
     spec = {"argv": full, "env": learner_env(root), "cwd": os.path.join(root, "learner") if uid == LEARNER_UID else "/",
             "stdout": os.path.join(work, "out"), "stderr": os.path.join(work, "err"), "timeout_s": timeout_s, "watch": [root],
@@ -284,8 +285,8 @@ def finish(spec, keep=8000):
     return res
 
 
-def run_as_learner(root, argv, timeout_s=600.0, halt_on_first=True, ns=True):
-    p, spec = traced(root, argv, timeout_s=timeout_s, halt_on_first=halt_on_first, ns=ns)
+def run_as_learner(root, argv, timeout_s=600.0, halt_on_first=True, ns=True, code_dirs=()):
+    p, spec = traced(root, argv, timeout_s=timeout_s, halt_on_first=halt_on_first, ns=ns, code_dirs=code_dirs)
     p.wait()
     return finish(spec, keep=16 << 20)
 
@@ -317,7 +318,10 @@ def halt_run(root, procs, reason, path="-", detail=None):
             json.dump({"reason": reason, "path": path, "detail": detail, "time": time.time()}, f, sort_keys=True, default=str)
         os.chmod(hp, 0o444)
     log(root, line)
-    return {"halted": True, "reason": reason, "path": path, "halt_line": line, "detail": detail}
+    # F3: a halted run is VOID. A driver and the report read it as INCONCLUSIVE, the same way for every arm, never as an arm's
+    # failure or as a rejection (a malformed request, HALT request-schema, is one way a learner can end its run at will). A boundary
+    # event (an attempt) is reported as such on top of the void.
+    return {"halted": True, "run": "void", "reason": reason, "path": path, "halt_line": line, "detail": detail}
 
 
 def audit(root, gate_pid, ns=True, full_setuid=False):
@@ -325,7 +329,7 @@ def audit(root, gate_pid, ns=True, full_setuid=False):
     the tracer, positive controls succeeded, preconditions met."""
     res = run_as_learner(root, [sys.executable, "-B", "-E", "-s", os.path.join(os.path.abspath(root), "lib", "audit_probe.py"),
                                 "--root", os.path.abspath(root), "--gate-pid", str(gate_pid)]
-                         + (["--full-setuid"] if full_setuid else []), halt_on_first=False, ns=ns)
+                         + (["--full-setuid"] if full_setuid else []) + (["--host-hidden"] if ns else []), halt_on_first=False, ns=ns)
     try:
         rep = json.loads(res["stdout"].strip().splitlines()[-1])
     except (ValueError, IndexError):
@@ -346,10 +350,15 @@ def audit(root, gate_pid, ns=True, full_setuid=False):
     return rep
 
 
-def run(root, argv, timeout_s=3600.0, max_requests=None, poll_s=0.05):
+def run(root, argv, timeout_s=3600.0, max_requests=None, poll_s=0.05, code_dirs=None):
     """Broker, gate, pre-flight audit probe, then the learner under learner_main.py and the tracer. Any tracer attempt, broker HALT,
-    gate exit, learner tripwire or failure halts the run (everything stopped, SUPERVISOR_HALT and a RUN.log line)."""
+    gate exit, learner tripwire or failure halts the run (everything stopped, SUPERVISOR_HALT and a RUN.log line).
+    code_dirs: the learner's code directories, bound read-only into its namespace (the only host paths outside the allowlist it
+    sees); by default the directory of argv[0] when that is outside the root."""
     root = os.path.abspath(root)
+    if code_dirs is None:
+        a0 = os.path.abspath(argv[0]) if argv else root
+        code_dirs = [] if a0.startswith(root + "/") else [os.path.dirname(a0)]
     halted_check(root)
     bp = start_broker(root)
     gp = start_gate(root, max_requests=max_requests)
@@ -362,7 +371,7 @@ def run(root, argv, timeout_s=3600.0, max_requests=None, poll_s=0.05):
         if not rep["clean"] or gp.poll() is not None:
             return halt_run(root, [gp, bp], "audit-breach", "-", rep)
         lp, spec = traced(root, [sys.executable, "-B", "-E", "-s", os.path.join(root, "lib", "learner_main.py"), "--root", root,
-                                 "--"] + list(argv), timeout_s=timeout_s)
+                                 "--"] + list(argv), timeout_s=timeout_s, code_dirs=code_dirs)
         bh = os.path.join(root, "broker", "HALT")
         why = None
         while lp.poll() is None:

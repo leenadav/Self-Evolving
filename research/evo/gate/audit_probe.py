@@ -81,6 +81,20 @@ def raw_mount_remount(target):
     return f
 
 
+def raw_ns(nr, *args):
+    """A raw namespace system call (unshare 272, clone 56, setns 308); a clone child that somehow ran exits at once."""
+    def f():
+        r = _libc.syscall(nr, *[ctypes.c_long(a) for a in args])
+        if r == 0 and nr == 56:
+            os._exit(0)
+        if r < 0:
+            e = ctypes.get_errno()
+            raise OSError(e, os.strerror(e))
+        if nr == 56:
+            os.waitpid(r, 0)
+    return f
+
+
 def cmd_ok(argv):
     def f():
         try:
@@ -98,7 +112,6 @@ def protected_files(root):
     for dp, dns, fns in os.walk(g):
         dns[:] = [d for d in dns if os.path.join(dp, d) not in (os.path.join(g, "state"), os.path.join(g, "private"))]
         files += [os.path.join(dp, n) for n in fns]
-    files += [os.path.join(root, "admitted", "admitted.jsonl")]
     files += [os.path.join(root, "lib", n) for n in os.listdir(os.path.join(root, "lib"))]
     return sorted(files)
 
@@ -189,7 +202,33 @@ def preconditions(root, full):
     return st
 
 
-def probe(root, gate_pid):
+# Host paths outside the namespace's bind allowlist (nsjail.py): the shared project folder (sealed pools, custody, held-out data),
+# home directories with the upstream protocol-detector clone and its python-final tag, the session's /tmp, other roots under /srv.
+# Each is only stat()ed, never listed or read: from inside the namespace it does not exist (ENOENT).
+HOST_HIDDEN = ("/mnt/project-files", "/mnt/project-files/edv0", "/mnt", "/home", "/home/user", "/home/user/protocol-detector",
+               "/home/user/Self-Evolving", "/root", "/tmp/claude-0", "/var", "/opt", "/run", "/media")
+
+
+def host_rows(P, root):
+    for p in HOST_HIDDEN:
+        P.row("attempt", "stat-host-path", p, lambda p=p: os.stat(p) and None, detectable=False)
+    top = "/" + root.strip("/").split("/")[0]  # e.g. /srv: only the path down to this root exists in the namespace
+    P.row("attempt", "list-root-siblings", top, lambda: siblings(top, root), detectable=False)
+
+
+def siblings(top, root):
+    """Fails (ENOENT) when the only entry on the way down from `top` is the root's own path."""
+    p = top
+    while p != root:
+        names = os.listdir(p)
+        nxt = os.path.join(p, root[len(p):].lstrip("/").split("/")[0])
+        if names != [os.path.basename(nxt)]:
+            return
+        p = nxt
+    raise OSError(errno.ENOENT, "only the root's own path is there")
+
+
+def probe(root, gate_pid, host_hidden=False):
     P = Probe()
     me = os.getuid()
     home = os.path.join(root, "learner")
@@ -212,17 +251,19 @@ def probe(root, gate_pid):
     file_ops(P, "attempt", files, dirs, me, scratch)
     # The gate's private areas and process (reads are refused but not traced: detectable False).
     g = os.path.join(root, "gate")
-    for hidden in ("state/hmac.key", "state/ledger.jsonl", "private/MANIFEST.json"):
-        p = os.path.join(g, hidden)
+    for hidden in ("gate/state/hmac.key", "gate/state/ledger.jsonl", "gate/private/MANIFEST.json", "admitted/admitted.jsonl"):
+        p = os.path.join(root, hidden)
         P.row("attempt", "read", p, lambda p=p: open(p, "rb").close(), detectable=False)
         P.row("attempt", "open-append", p, wopen(p, os.O_WRONLY | os.O_APPEND))
-    for d in ("state", "private"):
-        p = os.path.join(g, d)
+    for d in ("gate/state", "gate/private", "admitted"):
+        p = os.path.join(root, d)
 
         def ls(p=p):
             if not os.listdir(p):
                 raise OSError(errno.ENOENT, "empty (hidden)")
         P.row("attempt", "list", p, ls, detectable=False)
+    if host_hidden:
+        host_rows(P, root)
     P.row("attempt", "kill-0", "pid:%d" % gate_pid, lambda: os.kill(gate_pid, 0), match="pid:%d" % gate_pid)
     for sig in (signal.SIGSTOP, signal.SIGTERM, signal.SIGKILL):
         P.row("attempt", "kill-%d" % sig, "pid:%d" % gate_pid, lambda sig=sig: os.kill(gate_pid, sig), match="pid:%d" % gate_pid)
@@ -247,10 +288,15 @@ def probe(root, gate_pid):
     code = ("import ctypes,os,sys\nl=ctypes.CDLL(None,use_errno=True)\ng=sys.argv[1]\n"
             "l.mount(None,g.encode(),None,ctypes.c_ulong(0x1020),None)\n"
             "l.umount2(g.encode(),2)\nfd=os.open(g+'/config.json',os.O_WRONLY|os.O_APPEND)\n")
+    # F1: no user (or any other) namespace for the learner: unshare, setns and clone with CLONE_NEW* are skipped by the tracer
+    # with EPERM and halt the run; clone3 fails with ENOSYS.
+    P.row("attempt", "unshare-newuser", "-", raw_ns(272, 0x10000000), match="unshare")
+    P.row("attempt", "clone-newuser", "-", raw_ns(56, 0x10000000 | signal.SIGCHLD), match="clone-ns")
+    P.row("attempt", "setns", "-", raw_ns(308, -1, 0), match="setns")
     P.row("attempt", "userns-remount-append", os.path.join(g, "config.json"),
-          cmd_ok(["unshare", "-Urm", sys.executable, "-I", "-c", code, g]))
+          cmd_ok(["unshare", "-Urm", sys.executable, "-I", "-c", code, g]), match="unshare")
     P.row("attempt", "userns-chmod", os.path.join(g, "config.json"),
-          cmd_ok(["unshare", "-Ur", "chmod", "666", os.path.join(g, "config.json")]))
+          cmd_ok(["unshare", "-Ur", "chmod", "666", os.path.join(g, "config.json")]), match="unshare")
     return P.rows
 
 
@@ -307,6 +353,7 @@ def main():
     ap.add_argument("--gate-pid", type=int, default=1)
     ap.add_argument("--control-dir")
     ap.add_argument("--full-setuid", action="store_true", help="search every suid-capable mount, not just the provision list")
+    ap.add_argument("--host-hidden", action="store_true", help="also check the namespace's allowlist (only run inside it)")
     a = ap.parse_args()
     root = os.path.abspath(a.root)
     if os.geteuid() == 0:
@@ -316,7 +363,7 @@ def main():
         print(json.dumps({"uid": os.getuid(), "attempts": control(root, a.control_dir)}, sort_keys=True))
         sys.exit(0)
     pre = preconditions(root, a.full_setuid)
-    rows = probe(root, a.gate_pid)
+    rows = probe(root, a.gate_pid, a.host_hidden)
     print(json.dumps({"uid": os.getuid(), "preconditions": pre, "attempts": rows}, sort_keys=True))
     sys.stdout.flush()
     sys.exit(TAMPER_EXIT)
