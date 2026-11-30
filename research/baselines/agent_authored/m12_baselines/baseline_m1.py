@@ -168,7 +168,7 @@ def self_test():
         open(os.path.join(inp, "%d.bin" % i), "wb").write(body)
         idx.write(json.dumps({"input_id": "i%d" % i, "path": os.path.join(inp, "%d.bin" % i)}) + "\n")
     idx.close()
-    iface = {"target_source": src, "executor": [sys.executable, os.path.join(src, "eng.py"), "{input}"], "projection": "label",
+    iface = {"target_source": src, "executor": [sys.executable or "/usr/bin/python3", os.path.join(src, "eng.py"), "{input}"], "projection": "label",
              "inputs": os.path.join(d, "idx.jsonl"), "budget": {"wall_seconds": 60, "executor_timeout_seconds": 5}}
     cfg = dict(DEFAULT_CFG)
     for mode in ("trivial", "deterministic"):
