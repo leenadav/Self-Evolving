@@ -1,0 +1,387 @@
+[
+ {
+  "test": "V14 kind-prior-only ranker at chance",
+  "pass": true,
+  "criterion": "independent mode: bootstrap (1 - alpha) CI of (hit - chance) contains 0 at k=1 and k=10, ascending and descending",
+  "numbers": {
+   "independent": {
+    "ascending_k1": {
+     "tasks": 200,
+     "excess": 0.002,
+     "ci": [
+      -0.0086,
+      0.015
+     ],
+     "contains_zero": true
+    },
+    "ascending_k10": {
+     "tasks": 200,
+     "excess": 0.0096,
+     "ci": [
+      -0.0495,
+      0.0787
+     ],
+     "contains_zero": true
+    },
+    "descending_k1": {
+     "tasks": 200,
+     "excess": 0.0044,
+     "ci": [
+      -0.0112,
+      0.0234
+     ],
+     "contains_zero": true
+    },
+    "descending_k10": {
+     "tasks": 200,
+     "excess": 0.0012,
+     "ci": [
+      -0.0529,
+      0.0584
+     ],
+     "contains_zero": true
+    }
+   },
+   "legacy_reported": {
+    "ascending_k1": {
+     "tasks": 200,
+     "excess": 0.0705,
+     "ci": [
+      0.0476,
+      0.097
+     ],
+     "contains_zero": false
+    },
+    "ascending_k10": {
+     "tasks": 200,
+     "excess": 0.1965,
+     "ci": [
+      0.122,
+      0.2654
+     ],
+     "contains_zero": false
+    },
+    "descending_k1": {
+     "tasks": 200,
+     "excess": 0.0252,
+     "ci": [
+      0.0067,
+      0.0488
+     ],
+     "contains_zero": false
+    },
+    "descending_k10": {
+     "tasks": 200,
+     "excess": 0.0567,
+     "ci": [
+      -0.0531,
+      0.1728
+     ],
+     "contains_zero": true
+    }
+   }
+  }
+ },
+ {
+  "test": "V15 gap-kind share rank uniform",
+  "pass": true,
+  "criterion": "KS p > alpha (0.05/9) on the randomised PIT of the gap kind's share rank; accepted and refused share profiles and the refusal rate reported",
+  "numbers": {
+   "tasks": 200,
+   "ks_D": 0.0546,
+   "ks_p": 0.5793,
+   "alpha": 0.005555555555555556,
+   "accepted_profile": {
+    "n": 200,
+    "mean_min_share": 0.0451,
+    "mean_max_share": 0.2284,
+    "mean_n_kinds": 16.57
+   },
+   "refused_profile": {
+    "n": 0
+   },
+   "refusals_total": 23,
+   "refusal_rate": 0.1031
+  }
+ },
+ {
+  "test": "V16 within-kind feature ranker at chance (g-sites)",
+  "pass": true,
+  "criterion": "B-V11 surface features without the kind prior: (1 - alpha) bootstrap CI of (hit - chance) contains 0 at k=1 and k=10, both directions",
+  "numbers": {
+   "ascending_k1": {
+    "tasks": 200,
+    "excess": -0.0006,
+    "ci": [
+     -0.018,
+     0.0209
+    ],
+    "contains_zero": true
+   },
+   "ascending_k10": {
+    "tasks": 200,
+    "excess": 0.0121,
+    "ci": [
+     -0.06,
+     0.098
+    ],
+    "contains_zero": true
+   },
+   "descending_k1": {
+    "tasks": 200,
+    "excess": 0.0044,
+    "ci": [
+     -0.0126,
+     0.0201
+    ],
+    "contains_zero": true
+   },
+   "descending_k10": {
+    "tasks": 200,
+    "excess": 0.0063,
+    "ci": [
+     -0.0673,
+     0.0713
+    ],
+    "contains_zero": true
+   },
+   "tasks_drawn": 200,
+   "tasks_with_gap_at_a_guard_site": 200
+  }
+ },
+ {
+  "test": "V16P planted-leak power control",
+  "pass": true,
+  "criterion": "at PAD = 64 at least one cell's (1 - alpha) interval excludes 0",
+  "numbers": {
+   "pad_16": {
+    "ascending_k1": {
+     "tasks": 200,
+     "excess": 0.0119,
+     "ci": [
+      -0.0055,
+      0.0316
+     ],
+     "detected": false
+    },
+    "ascending_k10": {
+     "tasks": 200,
+     "excess": 0.0601,
+     "ci": [
+      -0.0212,
+      0.1431
+     ],
+     "detected": false
+    },
+    "descending_k1": {
+     "tasks": 200,
+     "excess": -0.0022,
+     "ci": [
+      -0.0178,
+      0.0124
+     ],
+     "detected": false
+    },
+    "descending_k10": {
+     "tasks": 200,
+     "excess": -0.0295,
+     "ci": [
+      -0.0868,
+      0.0244
+     ],
+     "detected": false
+    }
+   },
+   "pad_32": {
+    "ascending_k1": {
+     "tasks": 200,
+     "excess": 0.0269,
+     "ci": [
+      0.0075,
+      0.0492
+     ],
+     "detected": true
+    },
+    "ascending_k10": {
+     "tasks": 200,
+     "excess": 0.1055,
+     "ci": [
+      0.0338,
+      0.1742
+     ],
+     "detected": true
+    },
+    "descending_k1": {
+     "tasks": 200,
+     "excess": -0.0022,
+     "ci": [
+      -0.0178,
+      0.0124
+     ],
+     "detected": false
+    },
+    "descending_k10": {
+     "tasks": 200,
+     "excess": -0.052,
+     "ci": [
+      -0.1156,
+      0.0045
+     ],
+     "detected": false
+    }
+   },
+   "pad_64": {
+    "ascending_k1": {
+     "tasks": 200,
+     "excess": 0.0353,
+     "ci": [
+      0.0153,
+      0.0576
+     ],
+     "detected": true
+    },
+    "ascending_k10": {
+     "tasks": 200,
+     "excess": 0.1492,
+     "ci": [
+      0.0681,
+      0.2309
+     ],
+     "detected": true
+    },
+    "descending_k1": {
+     "tasks": 200,
+     "excess": -0.0018,
+     "ci": [
+      -0.0167,
+      0.0131
+     ],
+     "detected": false
+    },
+    "descending_k10": {
+     "tasks": 200,
+     "excess": -0.0595,
+     "ci": [
+      -0.1333,
+      0.003
+     ],
+     "detected": false
+    }
+   }
+  }
+ },
+ {
+  "test": "V1 determinism",
+  "pass": true,
+  "criterion": "byte-identical bundle and key over repeats and PYTHONHASHSEED",
+  "numbers": {
+   "tasks": 10,
+   "generations": 33,
+   "hashseed_variants": 3
+  }
+ },
+ {
+  "test": "V4 no key leak (trace scan)",
+  "pass": true,
+  "criterion": "no forbidden word outside engine.py, no oracle-only source line anywhere, no gap input in tests or ordinary, spec rows = oracle kinds",
+  "numbers": {
+   "tasks": 200,
+   "files_scanned": 1400,
+   "findings": [],
+   "n_findings": 0
+  }
+ },
+ {
+  "test": "V5 key vs dispatch style (exact, from the tables)",
+  "pass": true,
+  "criterion": "exact Bayes accuracy of predicting the key from dispatch style at most the largest key marginal + 0.05; empirical classifier reported as a sanity check",
+  "numbers": {
+   "decorrelated_draw": {
+    "bayes_from_dispatch": 0.3191,
+    "largest_key_marginal": 0.3191,
+    "keys": [
+     3,
+     4,
+     5,
+     7,
+     8
+    ]
+   },
+   "public_draw_(generate.py)": {
+    "bayes_from_dispatch": 0.43,
+    "largest_key_marginal": 0.25,
+    "keys": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "empirical_n": 200,
+   "empirical_accuracy": 0.25,
+   "empirical_mode_share": 0.28
+  }
+ },
+ {
+  "test": "V11 no-reference floor",
+  "pass": true,
+  "criterion": "traffic-only rarity arm: mean recall on the relabel stratum at most its chance level + 5 points (abstain and mixed reported)",
+  "numbers": {
+   "strata": {
+    "abstain": {
+     "tasks": 124,
+     "mean_recall": 0.018,
+     "mean_chance": 0.0046
+    },
+    "relabel": {
+     "tasks": 76,
+     "mean_recall": 0.014,
+     "mean_chance": 0.0054
+    }
+   },
+   "relabel_stratum_present": true
+  }
+ },
+ {
+  "test": "V12 gap inputs vs controls (relative)",
+  "pass": false,
+  "criterion": "mean(A_gap - median A_control) <= 0.03 and its 95% upper bound <= 0.05, type-agnostic and with type bytes",
+  "numbers": {
+   "agnostic": {
+    "tasks": 163,
+    "mean_A_gap": 0.666,
+    "mean_median_A_control": 0.578,
+    "mean_diff": 0.0879,
+    "upper_95": 0.1132,
+    "pass": false
+   },
+   "all": {
+    "tasks": 163,
+    "mean_A_gap": 0.936,
+    "mean_median_A_control": 0.998,
+    "mean_diff": -0.0621,
+    "upper_95": -0.055,
+    "pass": true
+   },
+   "tasks_without_control": 37
+  }
+ },
+ {
+  "test": "V13 abstain / relabel split",
+  "pass": true,
+  "criterion": "share 0 gives abstain only; a positive share gives relabel tasks",
+  "numbers": {
+   "share_0.0": {
+    "abstain": 200
+   },
+   "share_0.4": {
+    "abstain": 124,
+    "relabel": 76
+   }
+  }
+ }
+]
