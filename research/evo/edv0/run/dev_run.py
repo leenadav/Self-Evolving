@@ -54,6 +54,7 @@ def main():
     ap.add_argument("--cand-cap", type=int, required=True, help="per-gap cap in checks (prereg §5); no default")
     ap.add_argument("--localize", default="add", choices=["add", "reorder", "off"],
                     help="add: family functions become sites (SYSTEM); reorder: dev-only ablation, M1 sites reordered only")
+    ap.add_argument("--no-length-knowledge", action="store_true", help="dev-only ablation (with --localize off): SYSTEM without its two declared extras")
     ap.add_argument("--expect-cand-cap", type=int, help="the registered cap; the run refuses to start if --cand-cap differs")
     ap.add_argument("--repo")
     a = ap.parse_args()
@@ -76,7 +77,8 @@ def main():
     else:
         gate = G.GateClient(a.gate_root)
     run = E.Run(ad, gate, os.path.join(a.work, "run.jsonl"), cand_cap=a.cand_cap, labels=a.labels,
-                expect_cand_cap=a.expect_cand_cap, localize=a.localize)
+                expect_cand_cap=a.expect_cand_cap, localize=a.localize,
+                length_knowledge=not a.no_length_knowledge)
     print(json.dumps(run.run(max_rounds=a.max_rounds), indent=1, sort_keys=True))
 
 

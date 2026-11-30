@@ -225,6 +225,9 @@ class EDv0Toy(unittest.TestCase):
         for lab, b in traffic(3):
             if not lab.startswith("?"):
                 self.assertEqual(classify(src, b), lab)
+        for a in (r["payload"] for r in S.read_records(self.log)):
+            if a.get("stage") == "attempt" and a.get("admitted"):
+                self.assertEqual(a["candidate_universe"], "shared")   # no family sites or length knowledge on the toy
         econ = [r["payload"] for r in S.read_records(self.log) if r["payload"].get("stage") == "econ"]
         self.assertEqual(len(econ), 2)
         for e in econ:

@@ -117,3 +117,17 @@ class RunLocalize(unittest.TestCase):
         reo = self.mk("reorder").localize(m1, "g")["sites"]
         self.assertEqual([s["path"] for s in reo], ["go/internal/framed/sessions.go", "go/internal/engine/hpack.go"])
         self.assertEqual(self.mk("off").localize(m1, "g")["sites"], m1["sites"])
+
+
+class Universe(unittest.TestCase):
+    def test_ablation_flags_are_logged(self):
+        import tempfile
+        from core import store as S
+        from run import edv0 as E
+        from run import gate_client as G
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "l.jsonl")
+        r = E.Run(FakeAd(), G.LocalGateStub(lambda req: (False, "x")), p, cand_cap=10, localize="off", length_knowledge=False)
+        start = list(S.read_records(p))[0]["payload"]
+        self.assertEqual((start["localize"], start["length_knowledge"]), ("off", False))
+        self.assertIsNone(r.length_knowledge({"input_cluster": {"input_ids": ["a"]}}) if not r.use_length_knowledge else None)

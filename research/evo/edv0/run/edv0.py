@@ -102,12 +102,14 @@ def rank_by_contract(gaps, observations=None):
 
 
 class Run(object):
-    def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add"):
+    def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
+                 length_knowledge=True):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
         assert localize in ("add", "reorder", "off")   # "reorder": the PI's dev-only ablation (M1 sites reordered, none added)
         self.localize_mode = localize
+        self.use_length_knowledge = bool(length_knowledge)   # False: the CF's dev-only ablation (with localize="off")
         if not isinstance(cand_cap, int) or cand_cap < 1:
             raise ValueError("cand_cap must be a positive int (checks per gap)")
         if expect_cand_cap is not None and expect_cand_cap != cand_cap:
@@ -121,7 +123,7 @@ class Run(object):
         self.loop = L.Loop(self.store, self.evidence, self.acquire, self.verify, rerun=self.rerun,
                            make_artifact=self.make_artifact)
         self.store.append("verification", "supplied", {"stage": "run_start", "gate": gate.kind, "adapter": type(adapter).__name__,
-                                                       "tree": adapter.tree_id(), "cand_cap": cand_cap, "expect_cand_cap": expect_cand_cap, "budget_unit": "checks", "labels": labels, "localize": localize, "economics_decides": DECIDE,
+                                                       "tree": adapter.tree_id(), "cand_cap": cand_cap, "expect_cand_cap": expect_cand_cap, "budget_unit": "checks", "labels": labels, "localize": localize, "length_knowledge": bool(length_knowledge), "economics_decides": DECIDE,
                                                        "m1_vocabulary": getattr(adapter, "m1_vocab", None),
                                                        "adapter_meta": adapter.run_meta() if hasattr(adapter, "run_meta") else None,
                                                        "boundary_share": O.BOUNDARY_SHARE})
@@ -221,6 +223,7 @@ class Run(object):
         cat = ()
         if self.labels == "withheld" and hasattr(self.ad, "introspect"):
             cat = self.ad.introspect().get("families") or ()
+        self.cur["m1_orig"] = m1
         fam, prov, basis = LZ.gap_family(obs, self.labels, cat)
         mode = getattr(self, "localize_mode", "add")
         fs = LZ.family_sites(library_files(self.ad), fam) if fam and mode != "off" else []
@@ -277,7 +280,8 @@ class Run(object):
         m1, cur = gap["m1"], self.cur
         t0 = cpu_s()
         knowledge = list(self.ad.acquire(m1))
-        lk = self.length_knowledge(m1)
+        shared_knowledge = list(knowledge)
+        lk = self.length_knowledge(m1) if getattr(self, "use_length_knowledge", True) else None
         if lk:
             knowledge.append(lk)
         for k in knowledge:
@@ -287,6 +291,11 @@ class Run(object):
         t1 = cpu_s()
         cands = list(self.ad.candidates(m1, knowledge))
         ops, lib = self.operator_candidates(m1, knowledge)
+        # the arms' shared universe (CF 21:41Z): the first 200 of M2 plus the operator list on M1's own sites with the
+        # shared adapter knowledge; a SYSTEM-only candidate comes from the added family sites or the length knowledge
+        m1_orig = cur.get("m1_orig") or m1
+        shared_ops = ops if m1_orig is m1 and len(shared_knowledge) == len(knowledge) else self.operator_candidates(m1_orig, shared_knowledge)[0]
+        shared = {c["diff"] for c in list(cands)[:200]} | {c["diff"] for c in shared_ops}
         seen = {c["diff"] for c in cands}
         cands += [c for c in ops if c["diff"] not in seen]
         if self.labels == "withheld":     # M2 candidates built from supplied labels are not available in this mode
@@ -371,6 +380,7 @@ class Run(object):
                             "dev:unknown" if tally["dev_unknown"] and not tally["dev_invalid"] else "dev:invalid")
             return None
         cur["candidate"] = {k: chosen[k] for k in ("candidate_id", "template", "meta")}
+        cur["candidate_universe"] = "shared" if chosen["diff"] in shared else "system_only"
         return {"candidate_id": chosen["candidate_id"], "diff": chosen["diff"], "template": chosen["template"],
                 "artifact": chosen["artifact"], "artifact_sha256": chosen["artifact_sha256"], "dev_trace": chosen["dev_trace"]}
 
@@ -519,8 +529,8 @@ class Run(object):
         if admitted:
             self.ad.admit(self.loop.store.read()[-1]["payload"]["artifact"]["payload"]["diff"])
         self.cur.update(label=r["label"], admitted=admitted, cpu_s=round(cpu_s() - t0, 6), tree_after=self.ad.tree_id(), wall_t=time.time())
-        rec = dict(self.cur, outcome=self.cur["stage"])
-        rec["stage"] = "attempt"
+        rec = {k: v for k, v in self.cur.items() if k != "m1_orig"}
+        rec.update(outcome=self.cur["stage"], stage="attempt")
         self.store.append("verification", "acquired", rec)
         if "econ" in self.cur:
             self.store.append("verification", "acquired", {"stage": "econ", "gap": gid, "economics_decides": DECIDE, **self.cur["econ"]})
