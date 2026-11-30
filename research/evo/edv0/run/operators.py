@@ -135,7 +135,22 @@ def one_atom_replace(path, lines, site_lines, values, lib=None, max_values=8):
 EQ_RE = re.compile(r"((?:[A-Za-z_][\w.]*)(?:\[[^\]]*\]|\([^()]*\))*)\s*(==|!=)\s*" + LIT)
 
 
-def value_set_extend(path, lines, site_lines, values, max_values=8):
+def byte_values(knowledge):
+    """{offset: [values]} from the shared byte_values record(s) of the per-gap knowledge list."""
+    out = {}
+    for k in knowledge:
+        p = k.get("payload") or {}
+        if k.get("kind") == "byte_values" and isinstance(p, dict):
+            for off, vs in (p.get("by_offset") or {}).items():
+                out.setdefault(int(off), [])
+                out[int(off)] += [v for v in vs if v not in out[int(off)]]
+    return out
+
+
+IDX_RE = re.compile(r"\[(\d+)\]$")
+
+
+def value_set_extend(path, lines, site_lines, values, by_offset=None, max_values=8):
     """Shared construction template (a), value-set extension (PI 22:25Z, CF 22:26Z): on a site line, a comparison of an
     operand with ONE literal accepts or excludes exactly one value; extend it by one more value B from the per-gap
     knowledge list (equal across arms):  X != A  ->  X != A && X != B   and   X == A  ->  (X == A || X == B).
@@ -156,8 +171,10 @@ def value_set_extend(path, lines, site_lines, values, max_values=8):
             if re.search(r"(&&|\|\|)\s*%s\s*%s" % (re.escape(x), re.escape(op)), code):
                 continue
             cur = parse_lit(lit)
+            im = IDX_RE.search(x)
+            own = list((by_offset or {}).get(int(im.group(1)), [])) if im else []
             k = 0
-            for v in values:
+            for v in own + [u for u in values if u not in own]:
                 if k >= max_values:
                     break
                 if v == cur:
@@ -171,7 +188,8 @@ def value_set_extend(path, lines, site_lines, values, max_values=8):
                     rep = "(%s == %s || %s == %s)" % (x, lit, x, nv)
                 new = old[:m.start()] + rep + old[m.end():]
                 edits.append({"path": path, "line": n, "old": old, "new": new, "template": "value_set_extend",
-                              "value": v if isinstance(v, int) else str(v), "value_source": "knowledge", "lib_freq": 0})
+                              "value": v if isinstance(v, int) else str(v), "value_source": "byte_values" if v in own else "knowledge",
+                              "lib_freq": 0})
                 k += 1
     return edits
 

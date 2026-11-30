@@ -557,3 +557,23 @@ class RegistrationRouting(unittest.TestCase):
                {"actual": {"outcome": "identified", "family": "dns"}}]
         self.assertEqual(LZ.unsupported_candidate(obs), "widget-lan")
         self.assertIsNone(LZ.unsupported_candidate([{"actual": {"outcome": "unknown"}}]))
+
+
+class ByteValues(unittest.TestCase):
+    """Shared acquisition (PI 22:29Z): byte values of the gap's own first payloads at fixed offsets, used by the shared
+    value-set extension only when the compared operand indexes that offset. Synthetic case, not ko-tacacs."""
+
+    def test_record_and_operand_aware_extension(self):
+        from adapter.protocol import adapter as PA
+        r = PA.byte_values_record([bytes([0x42, 1, 9]), bytes([0x42, 2]), bytes([0x42])])
+        self.assertEqual(r["kind"], "byte_values")
+        self.assertEqual(r["payload"]["by_offset"]["0"], [0x42])
+        self.assertEqual(r["payload"]["by_offset"]["1"], [1, 2])
+        self.assertNotIn("values", r["payload"])               # never flattened into the shared value list
+        self.assertEqual(OP.knowledge_values([r]), [])
+        e = OP.value_set_extend("f.go", ["\tif hdr[0] != 0x41 {"], [1], [7], OP.byte_values([r]))
+        self.assertEqual(e[0]["new"], "\tif hdr[0] != 0x41 && hdr[0] != 0x42 {")   # the offset's own value first
+        self.assertEqual(e[0]["value_source"], "byte_values")
+        self.assertEqual(PA.byte_values_record([]), None)
+        many = PA.byte_values_record([bytes([i]) for i in range(20)])
+        self.assertEqual(many["payload"]["by_offset"]["0"], [0, 19])   # more than 8 distinct: min and max

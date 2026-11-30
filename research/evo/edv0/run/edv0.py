@@ -185,7 +185,7 @@ class Run(object):
             span = range(s["start_line"], s["end_line"] + 1)
             # fixed position, per site: one_atom_replace, host_mask_refit, then the shared value-set extension (a) last
             for e in (OP.one_atom_replace(rel, lines, span, values, lib) + OP.host_mask_refit(rel, lines, span, fields)
-                      + OP.value_set_extend(rel, lines, span, values)):
+                      + OP.value_set_extend(rel, lines, span, values, OP.byte_values(knowledge))):
                 diff = self.edit(rel, e["old"], e["new"])
                 if diff is None:
                     continue

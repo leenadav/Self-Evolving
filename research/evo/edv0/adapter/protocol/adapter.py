@@ -52,6 +52,26 @@ def length_record(payloads):
             "payload": {"field": "first_payload_length", "values": vals, "source": "the gap's own inputs"}}
 
 
+BYTE_OFFSETS, BYTE_MAX_DISTINCT = 16, 8
+
+
+def byte_values_record(payloads):
+    """Acquired traffic knowledge from the gap's own inputs (PI 22:29Z, shared): for each offset k < 16, the distinct values
+    of byte k across their first payloads (all of them when there are at most 8, else min and max). Code-independent, so
+    the record and the knowledge-list hash are the same for every arm. Kept per offset (no flat "values"), so it never
+    enters the shared value list; the shared value-set extension uses offset k only for an operand that indexes [k].
+    Written after the ko-tacacs dev failure (post-hoc, n=1)."""
+    by = {}
+    for k in range(BYTE_OFFSETS):
+        vs = sorted({p[k] for p in payloads if p and len(p) > k})
+        if vs:
+            by[str(k)] = vs if len(vs) <= BYTE_MAX_DISTINCT else [vs[0], vs[-1]]
+    if not by:
+        return None
+    return {"kind": "byte_values", "provenance": "acquired", "source": "traffic: the gap's own inputs",
+            "payload": {"field": "first_payload_byte", "by_offset": by, "source": "the gap's own inputs"}}
+
+
 def knowledge_sha256(records):
     """Hash of one gap's acquire() knowledge list, order kept (the CF's equal-hash check across arms). Keys sorted, compact JSON."""
     return _sha(json.dumps(records, sort_keys=True, separators=(",", ":"), default=str).encode())
@@ -422,6 +442,12 @@ class ProtocolAdapter(object):
         lk = self.length_knowledge(gap)
         if lk:
             recs.append(lk)
+        try:
+            bv = byte_values_record(self.gap_payloads(gap))
+        except (OSError, KeyError, ValueError):
+            bv = None
+        if bv:
+            recs.append(bv)
         if ev["family_hint"]:
             recs.append({"kind": "label", "payload": {"family": ev["family_hint"], "n": ev["n_samples"]}, "provenance": "supplied",
                          "source": "traffic labels (families.py)"})
