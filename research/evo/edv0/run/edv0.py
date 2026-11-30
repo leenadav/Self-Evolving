@@ -24,7 +24,9 @@ from core import checker as C, loop as L, observe as O, store as S   # noqa: E40
 from run import contract as K, localize as LZ, operators as OP   # noqa: E402
 
 DECIDE = False          # the economics gate never decides in v0 (brief section 3; Lee 18:37Z point 4)
-CAND_CAP = 40           # per-gap budget in built candidates; a budget, not an eliminator (the order is kept whole in the log)
+# The per-gap budget is a RUN PARAMETER in checks (prereg §5, CF 21:08Z): one candidate built and verified = 1 check, one
+# witness recheck = 1 check, one M1 observation or probe = 1 check. It is a budget, not an eliminator: the whole order is logged.
+# There is no module default; the driver passes the registered cap (and expect_cand_cap to assert it).
 
 
 def cpu_s():
@@ -100,10 +102,15 @@ def rank_by_contract(gaps, observations=None):
 
 
 class Run(object):
-    def __init__(self, adapter, gate, log_path, cand_cap=CAND_CAP, seed=0, labels="supplied"):
+    def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
+        if not isinstance(cand_cap, int) or cand_cap < 1:
+            raise ValueError("cand_cap must be a positive int (checks per gap)")
+        if expect_cand_cap is not None and expect_cand_cap != cand_cap:
+            raise ValueError("cand_cap %r differs from the registered cap %r" % (cand_cap, expect_cand_cap))
+        self.checks = {}
         self.ad, self.gate, self.cap, self.seed, self.labels = adapter, gate, cand_cap, seed, labels
         self.store = S.Store(log_path)
         self.log_path = log_path
@@ -112,7 +119,7 @@ class Run(object):
         self.loop = L.Loop(self.store, self.evidence, self.acquire, self.verify, rerun=self.rerun,
                            make_artifact=self.make_artifact)
         self.store.append("verification", "supplied", {"stage": "run_start", "gate": gate.kind, "adapter": type(adapter).__name__,
-                                                       "tree": adapter.tree_id(), "cand_cap": cand_cap, "labels": labels, "economics_decides": DECIDE,
+                                                       "tree": adapter.tree_id(), "cand_cap": cand_cap, "expect_cand_cap": expect_cand_cap, "budget_unit": "checks", "labels": labels, "economics_decides": DECIDE,
                                                        "m1_vocabulary": getattr(adapter, "m1_vocab", None),
                                                        "boundary_share": O.BOUNDARY_SHARE})
 
@@ -164,6 +171,17 @@ class Run(object):
                 out.append({"candidate_id": cid, "diff": diff, "template": e["template"],
                             "meta": dict({k: e[k] for k in ("value", "value_source", "line", "lib_freq")}, inputs={"value": vin})})
         return out, lib
+
+    def charge(self, kind, gap=None, **detail):
+        """One charged check for the current gap, as a ledger event (the prefix replay counts these). Returns the gap's total."""
+        gid = gap or (self.cur or {}).get("gap")
+        self.checks[gid] = self.checks.get(gid, 0) + 1
+        self.store.append("verification", "acquired", dict({"stage": "charge", "gap": gid, "kind": kind, "check_n": self.checks[gid],
+                                                             "cap": self.cap}, **detail))
+        return self.checks[gid]
+
+    def budget_left(self, gid=None):
+        return self.cap - self.checks.get(gid or (self.cur or {}).get("gap"), 0)
 
     def localize(self, m1, gid):
         """Family-aware site order (run/localize.py): the disagreeing family's registration/validator functions first, then
@@ -241,18 +259,36 @@ class Run(object):
         tally = {"built": 0, "build_failed": 0, "witness_invalid": 0, "dev_invalid": 0, "dev_unknown": 0}
         witnesses = self.loop.witnesses()
         chosen = None
-        for c in ordered[: self.cap]:
+        tally["budget_exhausted"] = False
+        for c in ordered:
+            # reserve the whole cost of this candidate: driver recheck + verification + the core's recheck if it is chosen
+            if self.budget_left() < 2 * len(witnesses) + 1:
+                tally["budget_exhausted"] = True
+                break
             b = self.ad.build(c["diff"])
-            if not b.get("ok"):
+            if not b.get("ok"):     # not built, so not verified: logged, not charged
                 tally["build_failed"] += 1
+                self.store.append("verification", "acquired", {"stage": "build_failed", "gap": gap["id"], "candidate_id": c["candidate_id"]})
                 continue
             tally["built"] += 1
             c["artifact"], c["artifact_sha256"] = b["artifact"], b["artifact_sha256"]
-            wv = [self.ad.rerun(w["payload"], c["artifact"]) for w in witnesses]
+            wv = []
+            for w in witnesses:
+                if self.budget_left() <= 0:
+                    break
+                v = self.ad.rerun(w["payload"], c["artifact"])
+                self.charge("witness_recheck", by="driver", candidate_id=c["candidate_id"], witness=w.get("id") or (w.get("payload") or {}).get("input_id"), verdict=v)
+                wv.append(v)
+                if v == C.INVALID:
+                    break
             if C.INVALID in wv:
                 tally["witness_invalid"] += 1
                 continue
+            if len(wv) < len(witnesses):     # the cap ran out inside the recheck: this candidate is not verified
+                tally["budget_exhausted"] = True
+                break
             dv = self.dev_check(c["artifact"], m1)
+            self.charge("candidate_verified", candidate_id=c["candidate_id"], verdict=dv["verdict"])
             for w in dv.get("witnesses", []):
                 self.store_witness(gap, c, w)
             if dv["verdict"] == C.VALID:
@@ -266,7 +302,8 @@ class Run(object):
         if not ordered:
             cur["stage"] = "acquire:none"
         elif chosen is None:
-            cur["stage"] = ("build:all_failed" if tally["built"] == 0 else
+            cur["stage"] = ("budget:exhausted" if tally["budget_exhausted"] and not (tally["dev_invalid"] or tally["dev_unknown"] or tally["witness_invalid"]) else
+                            "build:all_failed" if tally["built"] == 0 else
                             "recheck:witness" if tally["witness_invalid"] == tally["built"] else
                             "dev:unknown" if tally["dev_unknown"] and not tally["dev_invalid"] else "dev:invalid")
             return None
@@ -286,6 +323,17 @@ class Run(object):
         return O.plan_observations(n, uncertain, pool, seed="%s:%s" % (self.seed, gap_key(m1)))
 
     def store_witness(self, gap, cand, w):
+        """Retain one failure witness per (input, expected answer): a repeat adds no knowledge, and every stored witness
+        costs one charged check on every later candidate."""
+        key = (w.get("input_id") or w.get("id") or w.get("input_hex"), json.dumps(w.get("expected"), sort_keys=True))
+        if not hasattr(self, "_wkeys"):
+            self._wkeys = {(x["payload"].get("input_id") or x["payload"].get("id") or x["payload"].get("input_hex"),
+                            json.dumps(x["payload"].get("expected"), sort_keys=True)) for x in self.loop.witnesses()}
+        if key in self._wkeys:
+            self.store.append("verification", "acquired", {"stage": "witness_duplicate", "gap": gap["id"], "candidate_id": cand["candidate_id"],
+                                                           "input": key[0]})
+            return
+        self._wkeys.add(key)
         w = dict(w, gap_id=gap["id"], candidate_id=cand["candidate_id"], kind="failure_witness")
         self.store.append_artifact({
             "id": "w" + sha(w)[:16], "kind": "failure_witness", "payload": w, "origin": "acquired",
@@ -296,7 +344,10 @@ class Run(object):
             "acquisition_cost": 0, "application_cost": 0, "benefit": {"baseline": "no-witness", "value": 0}, "fallback": "skip"})
 
     def rerun(self, w, cand):
-        return self.ad.rerun(w["payload"], cand["artifact"])
+        """The core's recheck of accumulated witnesses on the chosen candidate: each one is a charged check too."""
+        v = self.ad.rerun(w["payload"], cand["artifact"])
+        self.charge("witness_recheck", by="core", candidate_id=cand.get("candidate_id"), witness=w.get("id") or (w.get("payload") or {}).get("input_id"), verdict=v)
+        return v
 
     def verify(self, gap, cand):
         cur = self.cur
@@ -343,11 +394,13 @@ class Run(object):
         gid = gap_key(m1)
         tried.add(gid)
         self.cur = {"gap": gid, "m1_gap_id": m1.get("gap_id"), "stage": None, "contract": contract}
+        self.charge("m1_observation")
         t0 = cpu_s()
         m1 = self.localize(m1, gid)
         probe = needs_probe(m1.get("sites") or [])
         if probe and hasattr(self.ad, "probe"):
             p0 = cpu_s()
+            self.charge("probe")
             m1 = self.ad.probe(m1, probe) or m1
             self.store.append("verification", "acquired", {"stage": "probe", "gap": gid, "between": probe, "discovery_cpu_s": round(cpu_s() - p0, 6)})
         self.loop.submit({"id": gid, "m1": m1})

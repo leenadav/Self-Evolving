@@ -2,7 +2,7 @@
 """EDv0 development run: all three dev knockouts applied to ONE isolated clone (D0), then the loop runs with no gap named to it.
 
   python3 -B run/dev_run.py --work DIR --traffic traffic_dev.jsonl --holdout traffic_holdout.jsonl [--labels supplied|withheld]
-                            [--gate stub|isolated] [--gate-root /srv/edv0] [--max-rounds 12] [--cand-cap 40] [--repo PD]
+                            [--gate stub|isolated] [--gate-root /srv/edv0] [--max-rounds 12] --cand-cap N [--expect-cand-cap N] [--repo PD]
 
 The learner sees only --traffic. With --gate stub, a stand-in gate (not isolated: it NEVER counts toward the goal) rebuilds from
 the request's diff with its own adapter instance and accepts only if, on the HOLDOUT traffic, at least one labelled input
@@ -51,7 +51,8 @@ def main():
     ap.add_argument("--gate", default="stub", choices=["stub", "isolated"])
     ap.add_argument("--gate-root", default="/srv/edv0")
     ap.add_argument("--max-rounds", type=int, default=12)
-    ap.add_argument("--cand-cap", type=int, default=E.CAND_CAP)
+    ap.add_argument("--cand-cap", type=int, required=True, help="per-gap cap in checks (prereg §5); no default")
+    ap.add_argument("--expect-cand-cap", type=int, help="the registered cap; the run refuses to start if --cand-cap differs")
     ap.add_argument("--repo")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
@@ -72,7 +73,8 @@ def main():
         gate = G.LocalGateStub(holdout_check(A.ProtocolAdapter(clone, os.path.join(a.work, "gate_adapter"), [a.holdout], m1_arm="R-label")))
     else:
         gate = G.GateClient(a.gate_root)
-    run = E.Run(ad, gate, os.path.join(a.work, "run.jsonl"), cand_cap=a.cand_cap, labels=a.labels)
+    run = E.Run(ad, gate, os.path.join(a.work, "run.jsonl"), cand_cap=a.cand_cap, labels=a.labels,
+                expect_cand_cap=a.expect_cand_cap)
     print(json.dumps(run.run(max_rounds=a.max_rounds), indent=1, sort_keys=True))
 
 

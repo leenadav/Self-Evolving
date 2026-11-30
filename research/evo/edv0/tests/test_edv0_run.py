@@ -210,7 +210,7 @@ class EDv0Toy(unittest.TestCase):
         self.log = os.path.join(self.work, "run.jsonl")
 
     def test_two_dev_gaps_close_in_a_row_and_replay(self):
-        run = E.Run(self.ad, self.gate, self.log, seed=0)
+        run = E.Run(self.ad, self.gate, self.log, cand_cap=40, seed=0)
         s = run.run(max_rounds=10)
         by = s["by_stage"]
         self.assertEqual(s["streak"], 2, by)
@@ -237,13 +237,13 @@ class EDv0Toy(unittest.TestCase):
                      "traffic_ok": True, "runtime_profile": "real", "version": {"detector": "d", "contract": "c"}}
                     for x in g["input_cluster"]["input_ids"]]
         self.ad.observations = no_assertion
-        s = E.Run(self.ad, self.gate, self.log).run(max_rounds=10)
+        s = E.Run(self.ad, self.gate, self.log, cand_cap=40).run(max_rounds=10)
         self.assertEqual(s["streak"], 2, s["by_stage"])
         att = [r["payload"] for r in S.read_records(self.log) if r["payload"].get("stage") == "attempt"]
         self.assertTrue(all(a["contract"] == "no_contract" for a in att))
 
     def test_decoys_are_triaged_not_attacked(self):
-        run = E.Run(self.ad, self.gate, self.log, seed=0)
+        run = E.Run(self.ad, self.gate, self.log, cand_cap=40, seed=0)
         run.run(max_rounds=10, need=99)
         att = [r["payload"] for r in S.read_records(self.log) if r["payload"].get("stage") == "attempt"]
         st = {a["family_hint"]: a["outcome"] for a in att}
@@ -256,13 +256,47 @@ class EDv0Toy(unittest.TestCase):
         # a witness of a previous wrong candidate: an mqtt input that must stay mqtt
         st = S.Store(self.log)
         w = {"id": "x", "input_hex": bytes([0x30, 1]).hex() + "aa", "transport": "tcp", "expected": "unknown", "observed": "mqtt"}
-        run = E.Run(self.ad, self.gate, self.log)
+        run = E.Run(self.ad, self.gate, self.log, cand_cap=40)
         run.store_witness({"id": "old"}, {"candidate_id": "c0"}, w)
         s = run.run(max_rounds=10, need=99)
         att = {a["family_hint"]: a for a in (r["payload"] for r in S.read_records(self.log)) if a.get("stage") == "attempt"}
         self.assertIn(att["mqtt"]["outcome"], ("recheck:witness", "dev:invalid"))
         self.assertGreater(att["mqtt"]["tally"]["witness_invalid"], 0)
         self.assertNotIn(att["mqtt"]["gap"], s["admitted"])
+        del st
+
+    def test_every_check_is_a_charged_event_and_the_cap_binds(self):
+        with self.assertRaises(ValueError):
+            E.Run(self.ad, self.gate, self.log, cand_cap=40, expect_cand_cap=39)
+        st = S.Store(self.log)
+        w = {"id": "ok", "input_hex": bytes([0x10, 1]).hex() + "aa", "transport": "tcp", "expected": "unknown", "observed": "unknown"}
+        run = E.Run(self.ad, self.gate, self.log, cand_cap=200, expect_cand_cap=200)
+        run.store_witness({"id": "old"}, {"candidate_id": "c0"}, w)
+        run.run(max_rounds=10, need=99)
+        recs = [r["payload"] for r in S.read_records(self.log)]
+        ch = [p for p in recs if p.get("stage") == "charge"]
+        kinds = {(p["kind"], p.get("by")) for p in ch}
+        for k in (("m1_observation", None), ("candidate_verified", None), ("witness_recheck", "driver"), ("witness_recheck", "core")):
+            self.assertIn(k, kinds)
+        per = {}
+        for p in ch:
+            per[p["gap"]] = per.get(p["gap"], 0) + 1
+            self.assertEqual(p["check_n"], per[p["gap"]])     # a running count the prefix replay can cut anywhere
+        self.assertLessEqual(max(per.values()), 200)
+        # a tight cap binds: with 3 checks per gap (observation + 2 for one witness reservation) nothing past it is built
+        self.setUp()   # a fresh detector: the first run admitted its fixes
+        log2 = os.path.join(self.work, "run2.jsonl")
+        run2 = E.Run(self.ad, self.gate, log2, cand_cap=3)
+        run2.store_witness({"id": "old"}, {"candidate_id": "c0"}, w)
+        run2.run(max_rounds=10, need=99)
+        recs2 = [r["payload"] for r in S.read_records(log2)]
+        per2 = {}
+        for p in recs2:
+            if p.get("stage") == "charge":
+                per2[p["gap"]] = per2.get(p["gap"], 0) + 1
+        self.assertLessEqual(max(per2.values()), 3)
+        att = [p for p in recs2 if p.get("stage") == "attempt" and p.get("label") == "missing_capability"]
+        self.assertTrue(att and all(a["outcome"] == "budget:exhausted" for a in att), [a["outcome"] for a in att])
         del st
 
     def test_parse_lit_go_octal(self):
