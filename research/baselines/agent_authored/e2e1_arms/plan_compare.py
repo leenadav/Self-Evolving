@@ -57,7 +57,19 @@ def system_cands(run, ad, m1, know):
     cands += [c for c in ops if c["diff"] not in seen]
     if run.labels == "withheld":
         cands = [c for c in cands if (c.get("meta") or {}).get("value_source") != "labels"]
-    return [c["diff"] for c in cands]
+    return [(c.get("candidate_id"), c["diff"]) for c in cands]
+
+
+def system_admitted(paths):
+    """{gap: [candidate_id, ...]} of the candidates SYSTEM admitted, from its store logs (stage "attempt", admitted)."""
+    out = {}
+    for p in paths or []:
+        with open(p) as f:
+            for line in f:
+                pl = (json.loads(line).get("payload") or {}) if line.strip() else {}
+                if isinstance(pl, dict) and pl.get("stage") == "attempt" and pl.get("admitted"):
+                    out.setdefault(pl.get("gap"), []).append((pl.get("candidate") or {}).get("candidate_id"))
+    return out
 
 
 def main(argv=None):
@@ -67,6 +79,7 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--cand-cap", type=int, required=True)
     ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])
+    ap.add_argument("--system-log", nargs="*", default=[], help="SYSTEM dev-run store logs: where its admitted candidates lie")
     a = ap.parse_args(argv)
     edv0 = os.path.abspath(a.edv0)
     sysd = S.load_system(edv0, seed=a.seed, expect_cand_cap=a.cand_cap, labels=a.labels)
@@ -87,19 +100,30 @@ def main(argv=None):
     run = RUN.Run(ad, NullGate(), os.path.join(a.work, "system_log.jsonl"), cand_cap=a.cand_cap, seed=a.seed, labels=a.labels)
     sh = S.EvoShim(ad, NullGate(), system=sysd, expect_m1_vocabulary=ad.m1_vocab)
     triage, triage_sha, _ = R.load_core_triage(os.path.dirname(edv0))
+    admitted = system_admitted(a.system_log)
     rows = []
     for it in sh.items():
         gid, m1 = it["id"], it["_gap"]
         run.cur = {"gap": gid}
         sys_ev = run.evidence({"id": gid, "m1": m1})
         tri = {"arm": triage(it["evidence"])[0], "system": triage(sys_ev)[0], "evidence_equal": it["evidence"] == sys_ev}
-        arm = [c["_diff"] for c in sh.candidates(it)]
+        arm_c = sh.candidates(it)
+        arm = [c["_diff"] for c in arm_c]
+        arm_ids = {c["_id"] for c in arm_c}
         arm_know = sh._know[gid]                  # the arm's knowledge: the adapter's own acquisition (M2), cached
         sys_know, lk = system_knowledge(run, arm_know, m1)
-        sys_raw = system_cands(run, ad, m1, sys_know)
+        sys_raw_c = system_cands(run, ad, m1, sys_know)
+        sys_raw = [d for _, d in sys_raw_c]
         run.cur = {"gap": gid}
         m1_loc = run.localize(m1, gid)
-        sys_loc = system_cands(run, ad, m1_loc, sys_know)
+        sys_loc_c = system_cands(run, ad, m1_loc, sys_know)
+        sys_loc = [d for _, d in sys_loc_c]
+        loc_ids, raw_ids = {i for i, _ in sys_loc_c}, {i for i, _ in sys_raw_c}
+        adm = [{"candidate_id": cid, "in_arm_list": cid in arm_ids,
+                "only_system": cid not in arm_ids,
+                "why_only_system": (None if cid in arm_ids else "localize_extra_site" if cid in loc_ids - raw_ids
+                                    else "system_knowledge" if cid in raw_ids else "not_regenerated")}
+               for cid in admitted.get(gid, [])]
         lk_vals = {json.dumps(v, sort_keys=True) for v in ((lk or {}).get("payload") or {}).get("values", [])}
         knowledge = {"length_record": lk, "length_values_already_in_arm_knowledge": sorted(lk_vals & values_of(arm_know)),
                      "length_values_only_system": sorted(lk_vals - values_of(arm_know)),
@@ -108,7 +132,7 @@ def main(argv=None):
         sys_plan_raw = run.plan(m1)
         sys_plan_loc = run.plan(m1_loc)
         rows.append({
-            "gap": gid, "triage": tri, "knowledge": knowledge, "n_m1_sites": len(m1.get("sites") or []), "n_localized_sites": len(m1_loc.get("sites") or []),
+            "gap": gid, "triage": tri, "knowledge": knowledge, "system_admitted": adm, "n_m1_sites": len(m1.get("sites") or []), "n_localized_sites": len(m1_loc.get("sites") or []),
             "family_sites": len(run.cur.get("family_sites") or []),
             "cands": {"arm": len(arm), "system_no_localize": len(sys_raw), "system": len(sys_loc),
                       "arm_eq_system_no_localize_ordered_list": arm == sys_raw,
@@ -118,7 +142,8 @@ def main(argv=None):
             "plan": {"arm_eq_system_no_localize": arm_plan == sys_plan_raw, "arm_eq_system": arm_plan == sys_plan_loc,
                      "sha_arm": h(arm_plan), "sha_system": h(sys_plan_loc), "n": None if arm_plan is None else len(arm_plan)}})
     out = {"schema": "e2e1-arms-plan-compare/1", "labels": a.labels, "seed": a.seed, "cand_cap": a.cand_cap,
-           "system_closure": S.tree_closure(edv0), "triage_sha256": triage_sha, "rows": rows}
+           "system_closure": S.tree_closure(edv0), "triage_sha256": triage_sha,
+           "system_logs": [{"path": p, "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()} for p in a.system_log], "rows": rows}
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True)
     print(json.dumps(rows, indent=1))
