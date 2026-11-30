@@ -140,14 +140,29 @@ def c_task(pool, tid, eng, mode, rng):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("cmd"); ap.add_argument("--pool"); ap.add_argument("--tid"); ap.add_argument("--out")
     ap.add_argument("--seeds"); ap.add_argument("--mode"); ap.add_argument("--ref-dir", default=os.path.join(TWO, "results")); ap.add_argument("--in", dest="inp", nargs="*")
+    ap.add_argument("--ref-sim", nargs="*"); ap.add_argument("--ref-freq", nargs="*"); ap.add_argument("--ref-d", nargs="*")
     a = ap.parse_args()
-    ref = lambda n: json.load(open(os.path.join(a.ref_dir, n)))["tasks"]
-    if a.cmd == "b-task":
+    def ref(n, over=None):
+        if over:  # explicit per-pool result files (sealed use), merged by task id; ids must be unique
+            out = {}
+            for f in over:
+                d = json.load(open(f))["tasks"]
+                assert not set(d) & set(out), "duplicate task id across pools"
+                out.update(d)
+            return out
+        return json.load(open(os.path.join(a.ref_dir, n)))["tasks"]
+    if a.cmd == "b-list":  # task ids that pass training under both the frequency and the similarity order
+        fs, ff = ref("lib_replace_sim.json", a.ref_sim), ref("lib_replace.json", a.ref_freq)
+        print(" ".join(t for t in sorted(fs) if fs[t]["train"] and ff[t]["train"]))
+    elif a.cmd == "c-list":  # task ids re-run per draw (all others are open under every order)
+        fd = ref("lib_replace_d.json", a.ref_d)
+        print(" ".join(t for t in sorted(fd) if fd[t].get("fixes")))
+    elif a.cmd == "b-task":
         json.dump({a.tid: b_task(a.pool, a.tid)}, open(a.out, "w"))
     elif a.cmd == "b-pool":
-        b_pool(a.inp, ref("lib_replace_sim.json"), ref("lib_replace.json"), a.out)
+        b_pool(a.inp, ref("lib_replace_sim.json", a.ref_sim), ref("lib_replace.json", a.ref_freq), a.out)
     elif a.cmd == "c-run":
-        eng = L.engines(a.pool); fd = ref("lib_replace_d.json")
+        eng = L.engines(a.pool); fd = ref("lib_replace_d.json", a.ref_d)
         run = sorted(t for t, r in fd.items() if r.get("fixes"))
         lo, hi = map(int, a.seeds.split(":")); res = {}
         for sd in range(lo, hi):
@@ -156,14 +171,14 @@ def main():
             print(a.mode, sd, flush=True)
         json.dump(res, open(a.out, "w"), indent=1, sort_keys=True)
     elif a.cmd == "c-freq":
-        eng = L.engines(a.pool); fd = ref("lib_replace_d.json"); res = {}
+        eng = L.engines(a.pool); fd = ref("lib_replace_d.json", a.ref_d); res = {}
         for tid in sorted(t for t, r in fd.items() if r.get("fixes")):
             res[tid] = c_task(a.pool, tid, eng, "freq", None)
             f = fd[tid]
             assert (res[tid]["checks"], res[tid]["fixes"], res[tid]["all"]) == (f["checks"], f["fixes"], f["all"]), tid
         json.dump(res, open(a.out, "w"), indent=1, sort_keys=True); print("freq reproduced on", len(res), "tasks")
     elif a.cmd == "c-pool":
-        fd = ref("lib_replace_d.json"); n18 = len(fd)
+        fd = ref("lib_replace_d.json", a.ref_d); n18 = len(fd)
         freq = {t: r for t, r in fd.items()}
         out = {}
         for mode in ("rand", "cs"):
