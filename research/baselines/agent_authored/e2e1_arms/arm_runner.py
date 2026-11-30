@@ -194,8 +194,13 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
                     break
                 n += 1
                 v = adapter.dev_verify(item, c)
-                led.event("dev", item=iid, gap_checks=n, charge="candidate_verified", edit=c["edit"], verdict=v)
-                if v != "VALID":
+                # SYSTEM's submit decision (Run.submittable, #372 2177331) where the adapter exposes it: a clean replay
+                # submits even when the verdict is UNKNOWN (local go test off); INVALID never does
+                dec = getattr(adapter, "dev_submittable", None)
+                go = bool(dec(c)) if callable(dec) else v == "VALID"
+                led.event("dev", item=iid, gap_checks=n, charge="candidate_verified", edit=c["edit"], verdict=v,
+                          submittable=go)
+                if not go:
                     outcome = "dev:" + str(v).lower()
             if outcome is None:                  # one check; without a dev check it is the candidate's verification
                 if n >= cap:

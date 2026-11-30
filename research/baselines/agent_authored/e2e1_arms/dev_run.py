@@ -122,7 +122,7 @@ def main(argv=None):
            "system_closure_end": S.tree_closure(edv0),
            "code": R.manifest()["code"], "ledger": lj, "search_log": search_log, "witnesses_seen": sh.witnesses_seen,
            "rerun_log": sh.rerun_log, "readout": {str(f): A.readout(lj, f) for f in R.FRACTIONS},
-           "adapter_costs": proto.costs, "wall_s": round(time.time() - t_start, 1)}
+           "adapter_costs": proto.costs, "adapter_meta": sh.adapter_meta(), "wall_s": round(time.time() - t_start, 1)}
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=str)
     ro = out["readout"]["1.0"]

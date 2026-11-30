@@ -142,6 +142,8 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
             r.cur, r.store = {}, guard_log
             return RUN.Run.evidence(r, {"id": gap_key(gap), "m1": gap})
 
+    submittable = getattr(RUN.Run, "submittable", None)   # #372 2177331, a staticmethod: f(dv) -> bool
+
     gap_inputs = None
     if hasattr(RUN.Run, "gap_inputs"):
         def gap_inputs(gap, proto):
@@ -151,7 +153,8 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
     def keep(cand):
         """SYSTEM's withheld-labels filter (Run.acquire): label-sourced M2 candidates are dropped in that mode."""
         return not (labels == "withheld" and (cand.get("meta") or {}).get("value_source") == "labels")
-    return {"extra": extra, "plan": plan, "dev_check": dev_check, "keep": keep, "evidence": evidence, "guard_log": guard_log, "gap_inputs": gap_inputs, "seed": seed, "labels": labels,
+    return {"extra": extra, "plan": plan, "dev_check": dev_check, "keep": keep, "evidence": evidence, "guard_log": guard_log, "gap_inputs": gap_inputs,
+            "submittable": submittable, "seed": seed, "labels": labels,
             "cand_cap": cand_cap, "cap_unit": cap_unit, "closure": closure}
 
 
@@ -178,7 +181,7 @@ class EvoShim(object):
         self.cluster_of = cluster_of or ev_kind
         self.plan = plan                        # SYSTEM's Run.plan via load_system (CF ruling: same plan for all arms)
         self.system_seed = self.system_cand_cap = None
-        self.dev_check = self.keep = self.evidence = self.gap_inputs = None
+        self.dev_check = self.keep = self.evidence = self.gap_inputs = self.submittable = None
         self.expect_m1_vocabulary, self.m1_vocabulary = expect_m1_vocabulary, None   # SYSTEM's M1 mode ("exact")
         if system is not None:                  # the dict load_system returns: binds operators, plan, seed and cand_cap
             if extra_candidates is not None or plan is not None:
@@ -187,6 +190,7 @@ class EvoShim(object):
             self.dev_check, self.keep = system.get("dev_check"), system.get("keep")
             self.evidence = system.get("evidence")      # SYSTEM's Run.evidence: the arms triage on SYSTEM's features
             self.gap_inputs = system.get("gap_inputs")
+            self.submittable = system.get("submittable")
             self.system_seed, self.system_cand_cap = system["seed"], system["cand_cap"]
         self._know, self._art, self._dev = {}, {}, {}
         self._cpu_acq, self._cpu_t0 = {}, {}
@@ -289,6 +293,17 @@ class EvoShim(object):
             self.witnesses_seen.append(dict(w, site=cand["site"], gap=item["id"], in_gap=in_gap,
                                             candidate_edit_sha256=_sha(cand["edit"])))
         return r.get("verdict", "UNKNOWN")
+
+    def dev_submittable(self, cand):
+        """SYSTEM's Run.submittable on this candidate's dev result when bound; else verdict == VALID."""
+        r = self._dev[cand["edit"]]
+        if self.submittable is not None:
+            return bool(self.submittable(r))
+        return r.get("verdict") == "VALID"
+
+    def adapter_meta(self):
+        f = getattr(self.p, "run_meta", None)
+        return f() if callable(f) else None
 
     def submit(self, item, cand):
         art = self._art[cand["edit"]]

@@ -458,6 +458,31 @@ class ShimTests(unittest.TestCase):
             sys.path[:] = [p for p in sys.path if p != d]
             shutil.rmtree(d)
 
+    def test_clean_replay_with_go_test_off_reaches_the_gate_and_invalid_never_does(self):
+        def submittable(dv):                      # #372 2177331 Run.submittable, verbatim logic
+            if dv.get("verdict") == "INVALID":
+                return False
+            if "replay_pass" in dv:
+                return bool(dv["replay_pass"])
+            return dv.get("verdict") == "VALID"
+        for dv, reaches in (({"verdict": "UNKNOWN", "replay_pass": True, "trace": {}, "witnesses": []}, True),
+                            ({"verdict": "INVALID", "replay_pass": True, "trace": {}, "witnesses": []}, False),
+                            ({"verdict": "UNKNOWN", "replay_pass": False, "trace": {}, "witnesses": []}, False),
+                            ({"verdict": "UNKNOWN", "trace": {}, "witnesses": []}, False)):
+            class Off(FakeProto):
+                def dev_verify(self, art, gap, observations=None, dv=dv):
+                    return dict(dv)
+            gate = FakeGate()
+            sysd = {"extra": None, "plan": None, "seed": 0, "cand_cap": 8, "submittable": submittable}
+            sh = S.EvoShim(Off(), gate, clock=lambda s: None, system=sysd)
+            led = A.Ledger("FRESH-M2", SALT, 8)
+            R._run("FRESH-M2", sh, 8, SALT, triage, R.build_state("FRESH-M2", led), led, None)
+            subs = [e for e in led.events if e["op"] == "submit"]
+            devs = [e for e in led.events if e["op"] == "dev"]
+            self.assertTrue(devs)
+            self.assertEqual(bool(subs), reaches, dv)
+            self.assertTrue(all(e["verdict"] == dv["verdict"] and e["submittable"] == reaches for e in devs))
+
     def test_load_system_with_the_cap_as_a_required_run_parameter(self):
         d = tempfile.mkdtemp()
         try:
