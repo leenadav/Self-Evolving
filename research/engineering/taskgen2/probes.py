@@ -27,17 +27,33 @@ def _witness_engine(task, i, rng):
     return EM.build_witness(task["rules_engine"][i][1], task["L"], rng, free_parity=free)
 
 
-def _near_miss(task, i, j, rng, tries=400):
+def _near_miss(task, i, j, rng, tries=60):
     """A witness on which atom j of rule i's ENGINE conjunction is false and (when atom j is a gap atom, engine != oracle there) the oracle's atom holds, i.e. a witness that
     satisfies the rest of the rule and violates atom j: for an ordinary atom it is the engine's rule without j with j violated; for a gap atom it is the ORACLE's whole rule with the shown (broken) atom violated.
+    The violation is made by re-drawing the atom's own free bytes (bytes no other atom of the base rule reads) until it is false.
     Every atom of every rule gets the same number of them, so no atom is less often true than another by construction."""
     fe, fo = task["rules_engine"][i][1], task["rules_oracle"][i][1]
-    free = task.get("parity_free", False)
+    free_parity = task.get("parity_free", False)
     base = fo if fe[j] != fo[j] else fe[:j] + fe[j + 1:]
+    m = bytearray(EM.build_witness(base, task["L"], rng, free_parity=free_parity))
+    used = set()
+    for f in base:
+        used.update(_atom_positions(f))
+    free = [p for p in _atom_positions(fe[j]) if p not in used and p < len(m)]
+    if len(free) == 1:   # a one-byte atom: try every value in random order (a range atom with a high bound is violated by only a few values)
+        vals = list(range(256)); rng.shuffle(vals)
+        for v in vals:
+            m[free[0]] = v
+            if not _engine_holds(fe[j], bytes(m)):
+                return bytes(m)
     for _ in range(tries):
-        m = EM.build_witness(base, task["L"], rng, free_parity=free)
-        if not EM.form_holds(fe[j], m):
-            return m
+        if not _engine_holds(fe[j], bytes(m)):
+            return bytes(m)
+        if not free:
+            m = bytearray(EM.build_witness(base, task["L"], rng, free_parity=free_parity))
+            continue
+        for p in free:
+            m[p] = rng.randrange(256)
     raise E.PlanRefusal("no near-miss witness for rule %d atom %d in %d tries" % (i, j, tries))
 
 
@@ -67,13 +83,15 @@ def _engine_holds(f, m):
         return False
 
 
-def _cleanse(task, m, true_keys, rng):
+def _cleanse(task, m, true_keys, rng, keep_forms=()):
     """Controlled truth pattern (symmetric mode): after a probe is built, every engine atom that is NOT meant to hold on it is made false by re-randomising its bytes (bytes that no meant-true atom reads),
     so an atom's truth rate does not depend on its kind (a range or masked atom is true on random bytes far more often than an exact-match atom). An atom whose form is identical to a meant-true atom
     (the shared length field) is left as it is. true_keys: {(rule, atom index)} meant to hold."""
     m = bytearray(m)
     atoms = [(i, j, f) for i, (_, fs) in enumerate(task["rules_engine"]) for j, f in enumerate(fs)]
     keep, ids = set(), set()
+    for f in keep_forms:   # forms that must keep holding although they are not engine atoms (the oracle's relation in a gap atom's near-miss)
+        keep.update(_atom_positions(f))
     for i, j, f in atoms:
         if (i, j) in true_keys:
             keep.update(_atom_positions(f)); ids.add(_fid(f))
@@ -87,6 +105,12 @@ def _cleanse(task, m, true_keys, rng):
             for p in free:
                 m[p] = rng.randrange(256)
     return bytes(m)
+
+
+def _nm_clean(task, i, j, rng):
+    """A cleansed near-miss of atom j of rule i (for a gap atom the oracle's atom is kept true)."""
+    fe, fo = task["rules_engine"][i][1][j], task["rules_oracle"][i][1][j]
+    return _cleanse(task, _near_miss(task, i, j, rng), _rule_keys(task, i, j), rng, keep_forms=(fo,) if fe != fo else ())
 
 
 def _rule_keys(task, i, minus=None):
@@ -121,7 +145,7 @@ def site_block(task, rng, n_full, n_miss):
             out.append(_cleanse(task, _witness_engine(task, i, rng), _rule_keys(task, i), rng))
         for j in range(len(task["rules_engine"][i][1])):
             for _ in range(rng.randint(n_miss[0], n_miss[1]) if rngd else n_miss):
-                out.append(_cleanse(task, _near_miss(task, i, j, rng), _rule_keys(task, i, j), rng))
+                out.append(_nm_clean(task, i, j, rng))
     rng.shuffle(out)
     return out
 
@@ -177,7 +201,7 @@ def make_part(task, rng, n, eng, ora, indep_share=0.0, part_seed="", site_full=0
                 m = _cleanse(task, m, _rule_keys(task, i), rng)
         elif r < 0.62 and sym:
             jm = rng.randrange(len(task["rules_engine"][i][1]))
-            m, tag = _cleanse(task, _near_miss(task, i, jm, rng), _rule_keys(task, i, jm), rng), "mut:%s" % labs[i]   # a corrupted witness is a near-miss of one atom chosen uniformly among the rule's atoms, gap atom included
+            m, tag = _nm_clean(task, i, jm, rng), "mut:%s" % labs[i]   # a corrupted witness is a near-miss of one atom chosen uniformly among the rule's atoms, gap atom included
         elif r < 0.62:
             m = bytearray(wit(task, i, rng))
             for _ in range(rng.randrange(1, 4)):

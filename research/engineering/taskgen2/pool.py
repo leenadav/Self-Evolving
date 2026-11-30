@@ -33,7 +33,7 @@ def _quick_ids(task):
 def draw_one(spec, vocab_entries, pids, seed, taken):
     """One task and its probe parts from a task seed: the per-task body of build(), used unchanged by build() and by the B-V11T draw (one task per seed). `taken` (a set of MF4 ids) is updated."""
     for attempt in range(50):   # tasks sharing a primitive share nothing else: redraw (fresh task seed) when any MF4 id is already taken
-        task = P.make_task(seed if attempt == 0 else "%s:re%d" % (seed, attempt), vocab_entries, pids)
+        task = P.make_task(seed if attempt == 0 else "%s:re%d" % (seed, attempt), vocab_entries, pids, pad_rules=spec.get("pad_rules", False))
         q = _quick_ids(task)
         if not (q & taken):
             taken |= q

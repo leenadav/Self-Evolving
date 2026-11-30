@@ -62,3 +62,17 @@ class T(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Pad(unittest.TestCase):
+    def test_pad_rules_equalises_atom_counts_and_default_is_unchanged(self):
+        ents = V.make_dev(64)
+        a = P.make_task("pad-1", ents, [ents[3]["pid"]])
+        b = P.make_task("pad-1", ents, [ents[3]["pid"]], pad_rules=True)
+        self.assertEqual(a["engine_src"], P.make_task("pad-1", ents, [ents[3]["pid"]], pad_rules=False)["engine_src"])
+        self.assertEqual(len({len(r[1]) for r in b["rules_engine"]}), 1)
+        self.assertEqual(len({len(r[1]) for r in a["rules_engine"]}), 2)
+        for (_, fe), (_, fo) in zip(b["rules_engine"], b["rules_oracle"]):
+            self.assertEqual(len(fe), len(fo))
+        diff = [(i, j) for i, (_, fs) in enumerate(b["rules_engine"]) for j, f in enumerate(fs) if b["rules_oracle"][i][1][j] != f]
+        self.assertEqual(len(diff), 1)   # still exactly one gap atom: the padding atoms are correct (engine = oracle)

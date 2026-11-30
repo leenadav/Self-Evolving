@@ -40,6 +40,7 @@ def run(first, n, spec_over=None):
     taken = set()
     hist_a, hist_l, Ms, low, high, gz, ngz, ngn = collections.Counter(), collections.Counter(), [], 0.0, 0.0, 0, 0, 0
     dis, nl = [], 0
+    hist_x = {'c': collections.Counter(), 'v': collections.Counter()}
     for s in range(first, first + n):
         pid = random.Random("diag-pid:%d" % s).choice(pids)
         task, _, parts, _ = PL.draw_one(spec, ents, [pid], "diag:%d" % s, taken)
@@ -56,6 +57,16 @@ def run(first, n, spec_over=None):
         low += 1.0 / sum(1 for v in rates if v == min(rates)) if rates[g] == min(rates) else 0
         high += 1.0 / sum(1 for v in rates if v == max(rates)) if rates[g] == max(rates) else 0
         gz += rates[g] == 0; ngz += sum(1 for k, v in enumerate(rates) if k != g and v == 0); ngn += M - 1
+        # second-order statistics (Math lane): c_i = P(atom i | every other atom of its rule true), v_i = #probes where atom i is false and every other atom of its rule is true
+        cs, vs = [], []
+        for (i, j, f) in at:
+            others = [g for jj, g in enumerate(task["rules_engine"][i][1]) if jj != j]
+            rest = [m for m in ms if all(holds(g, m) for g in others)]
+            cs.append(sum(holds(f, m) for m in rest) / float(len(rest)) if rest else 1.0)
+            vs.append(sum(1 for m in rest if not holds(f, m)))
+        for name, vals in (("c", cs), ("v", vs)):
+            for r, w in rank_mass(vals, g).items():
+                hist_x[name][r] += w
         labs = task["labels"]; c = collections.Counter()
         for _, _, tag in parts["train"]:
             if tag.startswith(("pos:", "mut:")):
@@ -69,6 +80,7 @@ def run(first, n, spec_over=None):
     return {"n": n, "M_mean": Mmean, "atom_rank_hist(gap)": [round(hist_a[r], 1) for r in range(max(Ms))], "expected_per_rank_for_M_mean": round(n / Mmean, 1),
             "P_gap_lowest": round(low / n, 4), "P_gap_highest": round(high / n, 4), "uniform_1_over_M_mean": round(1 / Mmean, 4), "wilson95_of_1_over_M": [round(x, 4) for x in wilson(round(n / Mmean), n)],
             "gap_never_true_share": round(gz / n, 4), "nongap_never_true_share": round(ngz / float(ngn), 4),
+            "c_rank_hist(gap, 0=lowest c)": [round(hist_x["c"][r], 1) for r in range(max(Ms))], "v_rank_hist(gap, 0=lowest v)": [round(hist_x["v"][r], 1) for r in range(max(Ms))],
             "c_L_rank_hist(gap label, 3 labels)": [round(hist_l[r], 1) for r in range(3)],
             "disagreeing_probes_train": {"min": min(dis), "mean": round(sum(dis) / float(n), 2), "max": max(dis), "share_ge_6": round(sum(1 for d in dis if d >= 6) / float(n), 3)}}
 

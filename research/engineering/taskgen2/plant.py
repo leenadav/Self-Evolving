@@ -77,7 +77,7 @@ def primitive_site(entry, rng, al, L):
     return f, e
 
 
-def make_task(seed, vocab, pids, n_labels=3, L=None, n_plain=None, parity_free=False):
+def make_task(seed, vocab, pids, n_labels=3, L=None, n_plain=None, parity_free=False, pad_rules=False):
     """pids: the declared primitive ids to plant, one per site, in order. Sites are spread over the labels' rules round-robin. n_plain primitive-free literal gaps are added
     (default: one if pids is empty, else none). Returns a dict with the engine and oracle sources, the rules and the site list."""
     rng = _rng("task", seed)
@@ -99,6 +99,15 @@ def make_task(seed, vocab, pids, n_labels=3, L=None, n_plain=None, parity_free=F
         rules_o[i][1].append(f); rules_e[i][1].append(e)
         sites.append({"label": labels[i], "pid": pid, "site": j})
         site_ids.append({"label": labels[i], "fix_sha": hashlib.sha256((EM.src(f) + "|" + EM.src(e)).encode()).hexdigest()[:16], "edit": "relation replaced by a literal" if kind == "prim" else "literal changed"})
+    if pad_rules:   # every rule gets the same number of atoms: a rule with fewer atoms than the longest gets a CORRECT literal atom (engine = oracle) of the literal-gap shape distribution, so no rule is distinguished by its atom count
+        kmax = max(len(r[1]) for r in rules_o)
+        g = max(cursors)   # padding atoms read bytes that no other atom of ANY rule reads (a shared cursor beyond every site), so planting a marker on the gap line cannot move another line's truth
+        for i in range(n_labels):
+            while len(rules_o[i][1]) < kmax:
+                al = Alloc(L, g)
+                f, _ = literal_site(rng, al)
+                g = al.cur
+                rules_o[i][1].append(f); rules_e[i][1].append(dict(f))
     out = {"seed": seed, "L": L, "labels": labels, "sites": sites, "site_ids": site_ids, "rules_oracle": rules_o, "rules_engine": rules_e,
            "oracle_src": EM.render(rules_o, labels), "engine_src": EM.render(rules_e, labels)}
     if parity_free:
