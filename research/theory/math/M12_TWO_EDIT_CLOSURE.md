@@ -209,3 +209,28 @@ the borrowed atom's likeness to the host atom it replaces saves a median 4.0 bit
 covers one more task (9 of 33, holdout 0.90). The site order alone saves nothing (RESULTS_LIB_REPLACE_S.md). The prior
 that pays is host knowledge applied to the library dimension: **the atom that went wrong tells you which borrowed atom
 should replace it.**
+
+## 4f. Label decomposition and contrastive tightening (30 Nov, exploratory) [N + known T]
+
+A training-only anatomy of the 18 tasks still open (`rnd/two_edit/open_anatomy.py`, `open_block.py`) splits them
+cleanly: 9 have only false negatives, 9 only false positives, and none confuses one label for another.
+
+**False negatives: the search factors by label.** In 5 tasks the missed probes of two labels are each blocked by
+exactly one atom, the same length relation, in each label's own rule. A one-site replacement cannot fix both, and a
+joint two-site search costs the product of two library sweeps (about 10^7 checks here). If each per-label fix is
+*clean* (it removes that label's errors and adds none), fixes for different labels compose, so the cost is the sum.
+Label-decomposed replacement covered all 5, at 75 to 13,712 checks (`RESULTS_LIB_REPLACE_D.md`). Four of the five
+use a masked length field, the family Amendment A already names. Factorising a search over independent components is
+classical; the finding is only that the demo's two-rule gaps have that shape (H-M-19).
+
+**False positives: training identifies a stricter atom, but the atom's type matters.** No library operator fixes a
+rule that says its label too often. Over simple byte atoms (equality, a set of at most 3 values, the tightest range)
+the number consistent with a label's correct probes and its false positives is 0 or 1 for every label, not the large
+version space §4c would suggest for 2 to 7 near-misses: the grammar is narrow and the positives are many. Appending
+the unique atom, and abstaining otherwise, covered 2 of 4 attempted. Both equality atoms pass the holdout; both
+ranges `0 <= _u8(m, o) <= 4` fail. The tightest range estimates a field's support from its sample extremes, which is
+biased inward: for n uniform draws the expected uncovered share of the support is 2/(n+1), and a field whose values
+are counts is often far from uniform. This is the classical support-estimation ("German tank") problem; the unbiased
+estimate of a discrete uniform maximum is m + m/n − 1 (Goodman 1952) [known T, not checked against a free copy].
+Identifiability by count is therefore necessary but not sufficient: each atom type carries a different amount of
+evidence per probe (H-M-20, for a fresh pool).
