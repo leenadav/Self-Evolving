@@ -45,6 +45,9 @@ The pilot stays at 3 chains (A, B, C); the 4-chain T-demo rerun of plib was a he
 
 **A0 line (ruling 1, verbatim in every pilot and T report):**
 "A0 here is FRESH's empty-store COLD-order walk by definition of §3. The M1 A0 pipeline itself was not run under the cap. A0 and FRESH are one arm shown twice (bit-identical rows)."
+For chains run under the accounting harness (per-task CPU fields, after the pilot; not chains A and B, which ran on
+4eca6f2a), the last sentence of that line reads: "A0 and FRESH are one arm shown twice (identical rows apart from the
+compute-accounting fields)."
 A0 never counts as a second arm in pooling, bootstraps or multiplicity. A0 rows carry
 `received_store_sha256 = sha256(b"")` (= e3b0c442…b855). No "A0 ordering reference" is built for this pilot.
 
