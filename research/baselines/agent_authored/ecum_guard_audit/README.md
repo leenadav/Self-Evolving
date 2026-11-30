@@ -75,3 +75,5 @@ Result on PR #280 head 7b00b76e (kentries/1, kjoint/1): 0 violations of cost <= 
 One call for the representation the pilot picks: the guard audit of `rep_audit.py`, the SHUFFLED decomposition of `ecum_placebo_decomp/decomp_rep.py` and a harm-line flag (95% lower bound of the unrelated-chain store's cost increase over FRESH above 1 bit), on fresh public dev seeds given on the command line (5, 11 and 17 are refused: earlier runs). `GATE OK` needs the guard audit to pass and no harm flag; the decomposition (SELF, SHUFFLED, IRRELEVANT - FRESH, SELF - SHUFFLED) is reported, never thresholded.
 
     python3 -B prefreeze_gate.py --rep <name> --audit-seed <S> --decomp-seeds <A,B,C> --out DIR
+
+`GATE OK` is a diagnostic flag, not evidence for H-CUM or D2 (CF, 30 Nov). The report records the gate's own code sha256 and the interleave pin for the freeze-manifest row.

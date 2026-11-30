@@ -11,7 +11,7 @@ GATE OK iff (1) passes and (3) does not flag. The decomposition numbers are repo
   python3 -B prefreeze_gate.py --self-test
 The seeds must be fresh: not 5, 11, 17 (earlier audit and decomposition), and not a seed of the pilot or the sealed run; the caller states them and they are written into the report.
 """
-import argparse, json, os, random, sys
+import argparse, hashlib, json, os, random, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "..", "ecum_placebo_decomp"))
@@ -40,6 +40,8 @@ def gate(rep_name, audit_seed, decomp_seeds, conds=("E1", "E2", "E3", "E4"), idx
            "harm_line": {"lower_bound_of_irrelevant_cost_increase_bits": lo, "line": HARM_BITS, "flag": harm},
            "reading_notes": ["H-CUM-1 is read beside this representation's own IRRELEVANT - FRESH (above), not a fixed smoothing floor.",
                              "If the SELF - SHUFFLED CI overlaps another representation's, D2 says 'not separated' and the smaller store wins (rev 5)."],
+           "gate_code_sha256": hashlib.sha256(open(__file__, "rb").read()).hexdigest(),
+           "note": "GATE OK is a diagnostic flag (the guard holds and the harm line is not crossed). It is not evidence for H-CUM or D2.",
            "GATE": "OK" if audit_ok and not harm else "NOT OK"}
     return out
 
@@ -69,6 +71,7 @@ def main():
     json.dump(out, open(os.path.join(a.out, "gate_%s.json" % a.rep.replace("/", "_")), "w"), sort_keys=True, indent=1)
     print(json.dumps({k: out[k] for k in ("representation", "guard_audit_ok", "harm_line", "GATE")}, sort_keys=True))
     d = out["decomposition"]
+    print(out["note"]); print("gate code sha256 %s, interleave pin %s" % (out["gate_code_sha256"], out["interleave_py_sha256"]))
     print("SELF %.3f  SHUFFLED %.3f  SELF-SHUFFLED %.3f %s  IRRELEVANT-FRESH %.3f" % (d["SELF"]["mean_bits"], d["SHUFFLED"]["mean_bits"], d["SELF - SHUFFLED (20-seed mean)"]["mean_bits"], d["SELF - SHUFFLED (20-seed mean)"]["ci95"], d["IRRELEVANT"]["mean_bits"]))
     return 0 if out["GATE"] == "OK" else 1
 
