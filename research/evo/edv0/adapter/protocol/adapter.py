@@ -303,7 +303,8 @@ class ProtocolAdapter(object):
 
     def run_meta(self):
         """The settings every arm must share, for the run meta (the driver asserts them equal across arms)."""
-        return {"base_commit": CL.base_of(self.clone_dir), "go_version": CL.pins()["go_version"], "go_only": self.go_only,
+        return {"tree_id": self.tree_id(), "clone_source": CL.clone_source(self.clone_dir), "base_commit": CL.base_of(self.clone_dir),
+                "go_version": CL.pins()["go_version"], "go_only": self.go_only,
                 "local_verify": {"full": "replay + full go test", "subset": "replay + go/-closed go test subset",
                                  "off": "replay only (replay-pass, test pending; go test at the gate)"}[self.local_go_test],
                 "go_test_subset_sha256": (self.go_subset or {}).get("sha256"),
@@ -556,7 +557,10 @@ class ProtocolAdapter(object):
         else:
             verdict, label = "VALID", "replay-pass, test-pass"
         trace["local_verify"] = self.local_go_test if run_go_test else "off"
-        return {"verdict": verdict, "label": label, "authorizes": False, "trace": trace, "witnesses": witnesses}
+        trace["replay_pass"] = replay_ok
+        # replay_pass is the explicit field a driver keys "submit to the gate" on when local verify is off (CF, 30 Nov); only the
+        # gate's verdict admits.
+        return {"verdict": verdict, "label": label, "replay_pass": replay_ok, "authorizes": False, "trace": trace, "witnesses": witnesses}
 
     def rerun(self, witness, artifact):
         """VALID when the candidate now gives the witness's expected projection, INVALID when it still differs (including an abstention

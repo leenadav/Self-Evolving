@@ -35,13 +35,60 @@ def resolve_base(commit=None):
     return hits[0], p["bases"][hits[0]]
 
 
-def base_of(root):
-    """The base commit a clone was materialised from (clones made before the base became a parameter: pins.json base_commit)."""
+def clone_source(root):
+    """The clone's .evo_base.json record ({"base_commit", "base_tree"} for a pinned base; {"source": "tarball", "tarball_sha256"} for
+    a custody tarball), or {} for clones made before the record existed."""
     try:
         with open(os.path.join(root, BASE_FILE), encoding="utf-8") as f:
-            return json.load(f)["base_commit"]
-    except (OSError, ValueError, KeyError):
-        return pins()["base_commit"]
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def check_tar_members(tf):
+    """Strict member check for a tarball from outside git (a custody D0 tree): only regular files and directories; no symbolic or
+    hard links, devices or fifos; no absolute names, no '..' component. Raises RuntimeError naming the first bad member."""
+    for m in tf.getmembers():
+        name = m.name
+        parts = name.replace("\\", "/").split("/")
+        if name.startswith("/") or os.path.isabs(name) or ".." in parts:
+            raise RuntimeError("unsafe tar member name %r" % name)
+        if not (m.isfile() or m.isdir()):
+            raise RuntimeError("tar member %r is not a regular file or directory (type %r)" % (name, m.type))
+
+
+def materialize_tarball(tar_path, dest, sha256):
+    """Write a custody tarball (e.g. the key holder's D0 learner tree) into dest (which must not exist), after checking the tarball's
+    sha256 and every member (check_tar_members). The driver calls this, never the learner. Returns tree_id(dest), which the driver
+    asserts equal to the tree hash the key holder ledgered."""
+    if os.path.exists(dest):
+        raise FileExistsError("clone destination exists: %s" % dest)
+    h = hashlib.sha256()
+    with open(tar_path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    if h.hexdigest() != sha256:
+        raise RuntimeError("tarball sha256 %s, expected %s" % (h.hexdigest(), sha256))
+    with tarfile.open(tar_path) as tf:
+        check_tar_members(tf)
+        os.makedirs(dest)
+        for m in tf.getmembers():
+            m.mode = (m.mode & 0o755) | (0o700 if m.isdir() else 0o600)
+        tf.extractall(dest)
+    with open(os.path.join(dest, ADMITTED), "w"):
+        pass
+    with open(os.path.join(dest, BASE_FILE), "w", encoding="utf-8") as f:
+        json.dump({"source": "tarball", "tarball_sha256": sha256}, f, sort_keys=True)
+    return tree_id(dest)
+
+
+def base_of(root):
+    """The base commit a clone was materialised from (clones made before the base became a parameter: pins.json base_commit; a
+    custody tarball: None, since its tree is not a public commit)."""
+    src = clone_source(root)
+    if src.get("source") == "tarball":
+        return None
+    return src.get("base_commit") or pins()["base_commit"]
 
 
 def materialize(dest, repo=None, commit=None):

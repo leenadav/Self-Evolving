@@ -233,6 +233,40 @@ class TreeAndEdits(unittest.TestCase):
             with self.assertRaises(ValueError):
                 B.load_subset(p)
 
+    def test_custody_tarball(self):
+        import io
+        import tarfile
+
+        def tarball(d, members):
+            p = os.path.join(d, "t%d.tar" % len(os.listdir(d)))
+            with tarfile.open(p, "w") as tf:
+                for name, kind in members:
+                    ti = tarfile.TarInfo(name)
+                    if kind == "file":
+                        ti.size = 3
+                        tf.addfile(ti, io.BytesIO(b"abc"))
+                    else:
+                        ti.type, ti.linkname = (tarfile.SYMTYPE if kind == "sym" else tarfile.LNKTYPE), "/etc/passwd"
+                        tf.addfile(ti)
+            with open(p, "rb") as f:
+                return p, hashlib.sha256(f.read()).hexdigest()
+
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "src")
+            os.makedirs(src)
+            for bad in ([("go/x.go", "file"), ("go/l", "sym")], [("go/h", "hard")], [("../x.go", "file")], [("/abs.go", "file")],
+                        [("go/../../x", "file")]):
+                p, sha = tarball(src, bad)
+                with self.assertRaises(RuntimeError, msg=bad):
+                    CL.materialize_tarball(p, os.path.join(d, "c%d" % len(os.listdir(d))), sha)
+            p, sha = tarball(src, [("go/internal/a.go", "file")])
+            with self.assertRaises(RuntimeError):
+                CL.materialize_tarball(p, os.path.join(d, "wrongsha"), "0" * 64)
+            tid = CL.materialize_tarball(p, os.path.join(d, "ok"), sha)
+            self.assertEqual(tid, CL.tree_id(os.path.join(d, "ok")))
+            self.assertIsNone(CL.base_of(os.path.join(d, "ok")))
+            self.assertEqual(CL.clone_source(os.path.join(d, "ok")), {"source": "tarball", "tarball_sha256": sha})
+
     def test_reroot(self):
         d = "--- a/protocols/x.go\n+++ b/protocols/x.go\n@@ -1 +1 @@\n-a\n+b\n"
         self.assertEqual(B.check_diff(A._reroot(d)), ["go/internal/protocols/x.go"])
