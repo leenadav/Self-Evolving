@@ -32,6 +32,8 @@ TOKEN_RE = re.compile(LIT)
 def parse_lit(s):
     if s.startswith(("\"", "'")):
         return s
+    if len(s) > 1 and s[0] == "0" and s.isdigit():   # Go legacy octal ("02"); a decimal-looking token that is not octal stays decimal
+        return int(s, 8) if all(c in "01234567" for c in s) else int(s, 10)
     return int(s, 0)
 
 

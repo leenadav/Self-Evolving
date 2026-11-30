@@ -265,6 +265,9 @@ class EDv0Toy(unittest.TestCase):
         self.assertNotIn(att["mqtt"]["gap"], s["admitted"])
         del st
 
+    def test_parse_lit_go_octal(self):
+        self.assertEqual([OP.parse_lit(t) for t in ("02", "010", "09", "0x1f", "7", "0")], [2, 8, 9, 31, 7, 0])
+
     def test_operators(self):
         lines = ["	if b[0]&0xFF == 0x30 {"]
         e = OP.host_mask_refit("f", lines, [1], [{"values": [0x30, 0x32, 0x38, 0x39]}])
