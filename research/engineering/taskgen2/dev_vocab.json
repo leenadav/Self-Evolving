@@ -1,0 +1,488 @@
+[
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d68b2bce0"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "d5c4fb83f"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "db0c1206d"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d36d3ddca"
+ },
+ {
+  "atom_kind": "lt_field",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d0a460f0d"
+ },
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   2,
+   2
+  ],
+  "pid": "d2ad9b019"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "d87fd1d1d"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "db070f411"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "dd94fb763"
+ },
+ {
+  "atom_kind": "lt_field",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "df97fc672"
+ },
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d8d2de6f8"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "d00b0911d"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "d7501386f"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d1d3d25e5"
+ },
+ {
+  "atom_kind": "lt_field",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d8d5d66ea"
+ },
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   2,
+   2
+  ],
+  "pid": "d13be6e90"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "d99052016"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "d8816161c"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "dbe64ce4c"
+ },
+ {
+  "atom_kind": "lt_field",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "df5058acf"
+ },
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d7a219d6d"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "dc2bd940e"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "d0ab40607"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d262131eb"
+ },
+ {
+  "atom_kind": "lt_field",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d249584ca"
+ },
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   2,
+   2
+  ],
+  "pid": "d28b3ca61"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "dded21946"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "dd99f927b"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "dcadeb99d"
+ },
+ {
+  "atom_kind": "lt_field",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d2f8ec394"
+ },
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d02af3f14"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "de7fe125b"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "dd048225c"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d0210f5a1"
+ },
+ {
+  "atom_kind": "lt_field",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d4edc81aa"
+ },
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   2,
+   2
+  ],
+  "pid": "d2403920f"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "d17fd2c76"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "d40adb0b1"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d207718d1"
+ },
+ {
+  "atom_kind": "lt_field",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d9105663e"
+ },
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "ddc128c1e"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "d79039278"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "da5ca54c9"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "de5ba9c75"
+ },
+ {
+  "atom_kind": "lt_field",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d258e5d55"
+ },
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   2,
+   2
+  ],
+  "pid": "d165367a8"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "d17d2a9ce"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "df183816c"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d8f2cb8e2"
+ },
+ {
+  "atom_kind": "lt_field",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "deab0f974"
+ },
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d0d39c3ba"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "d0aa764b1"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "d48f272df"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "dfd5f27b4"
+ },
+ {
+  "atom_kind": "lt_field",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "db9ad2092"
+ },
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   2,
+   2
+  ],
+  "pid": "df7e28b30"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "da02abb9a"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "df0570396"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d07c6fed2"
+ },
+ {
+  "atom_kind": "lt_field",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d07a923cc"
+ },
+ {
+  "atom_kind": "feq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d862be956"
+ },
+ {
+  "atom_kind": "lenrel",
+  "field_widths": [
+   2
+  ],
+  "pid": "d4184b00d"
+ },
+ {
+  "atom_kind": "sum8",
+  "field_widths": [
+   1
+  ],
+  "pid": "dbb40807d"
+ },
+ {
+  "atom_kind": "mask_eq",
+  "field_widths": [
+   1,
+   1
+  ],
+  "pid": "d3217cb8d"
+ }
+]

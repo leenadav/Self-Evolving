@@ -1,0 +1,95 @@
+"""Plant primitives on the FIX side. A task has labels, each with a rule: fixed base forms plus SITE forms. At a site the oracle holds the fix form and the shown engine holds the pre-fix form.
+Pre-fix forms are always literal comparisons (`T == K`, `(T & M) == K`, `T < K`), the same shapes that primitive-free tasks show; so the shown engine carries no relation text (rule (b)).
+One primitive per site, never two at one site (Theorist, 30 Nov). Offsets, widths and constants come from the task's own seeded draw; tasks sharing a pid share nothing else."""
+import random
+
+import engine_model as EM
+
+LABEL_POOL = ["ochre", "indigo", "dune", "umber", "sable", "cobalt", "russet", "fawn", "ivory", "teal"]
+MASKS = [0x0f, 0x3c, 0xf0, 0x7e]
+
+
+def _rng(*parts):
+    return random.Random("taskgen2:" + ":".join(str(p) for p in parts))
+
+
+class Alloc:
+    """Byte allocator for the body of one rule's message (offsets from 8); a random gap before each take keeps offsets from marking a primitive."""
+    def __init__(self, L, start=8):
+        self.L, self.cur = L, start
+
+    def take(self, n, rng):
+        self.cur += rng.randrange(0, 3)
+        o = self.cur
+        assert o + n <= self.L, "message too short for the planned forms"
+        self.cur += n
+        return o
+
+
+def literal_site(rng, al):
+    """A primitive-free gap: oracle form and engine form have the same SHAPE and different constants. Returns (oracle_form, engine_form)."""
+    shape = rng.choice(["eq1", "eq2", "mask", "lt"])
+    if shape == "eq1":
+        o = al.take(1, rng); a, b = rng.sample(range(256), 2)
+        return dict(t="eq", o=o, w=1, k=a), dict(t="eq", o=o, w=1, k=b)
+    if shape == "eq2":
+        o = al.take(2, rng); a, b = rng.sample(range(1, 65536), 2)
+        return dict(t="eq", o=o, w=2, k=a), dict(t="eq", o=o, w=2, k=b)
+    if shape == "mask":
+        o = al.take(1, rng); mk = rng.choice(MASKS); a, b = rng.sample([v for v in range(256) if v & ~mk == 0], 2)
+        return dict(t="eq", o=o, w=1, k=a, mask=mk), dict(t="eq", o=o, w=1, k=b, mask=mk)
+    o = al.take(1, rng); a, b = rng.sample(range(2, 256), 2)
+    return dict(t="lt", o=o, k=a), dict(t="lt", o=o, k=b)
+
+
+def primitive_site(entry, rng, al, L):
+    """Instantiate one V entry at a fresh site: (oracle rel form, engine pre-fix literal form). Offsets, constants, mask and the sum range are this task's draw."""
+    k, fw = entry["atom_kind"], entry["field_widths"]
+    if k == "feq":
+        w = fw[0]; o = al.take(w, rng); ob = al.take(w, rng)
+        f = dict(t="rel", atom=k, o=o, w=w, ob=ob)
+        e = dict(t="eq", o=o, w=w, k=rng.randrange(1, 256 if w == 1 else 65536))
+    elif k == "lenrel":
+        o = al.take(2, rng); c = rng.randrange(0, 12)
+        f = dict(t="rel", atom=k, o=o, w=2, c=c)
+        e = dict(t="eq", o=o, w=2, k=(L - c) ^ (1 << rng.randrange(1, 9)))      # a nearby wrong literal
+    elif k == "sum8":
+        ob = al.take(rng.randrange(3, 6), rng); oe = al.cur; o = al.take(1, rng)
+        f = dict(t="rel", atom=k, o=o, w=1, ob=ob, oe=oe)
+        e = dict(t="eq", o=o, w=1, k=rng.randrange(256))
+    elif k == "mask_eq":
+        o = al.take(1, rng); ob = al.take(1, rng); mk = rng.choice(MASKS)
+        f = dict(t="rel", atom=k, o=o, w=1, ob=ob, mask=mk)
+        e = dict(t="eq", o=o, w=1, k=rng.choice([v for v in range(256) if v & ~mk == 0]), mask=mk)
+    elif k == "lt_field":
+        o = al.take(1, rng); ob = al.take(1, rng)
+        f = dict(t="rel", atom=k, o=o, w=1, ob=ob)
+        e = dict(t="lt", o=o, k=rng.randrange(2, 256))
+    else:
+        raise ValueError(k)
+    return f, e
+
+
+def make_task(seed, vocab, pids, n_labels=3, L=None, n_plain=None):
+    """pids: the declared primitive ids to plant, one per site, in order. Sites are spread over the labels' rules round-robin. n_plain primitive-free literal gaps are added
+    (default: one if pids is empty, else none). Returns a dict with the engine and oracle sources, the rules and the site list."""
+    rng = _rng("task", seed)
+    by_pid = {e["pid"]: e for e in vocab}
+    L = L or rng.randrange(40, 49)
+    labels = rng.sample(LABEL_POOL, n_labels)
+    n_plain = (1 if not pids else 0) if n_plain is None else n_plain
+    plan = [("prim", p) for p in pids] + [("plain", None)] * n_plain
+    rules_o, rules_e, cursors, sites = [], [], [8] * n_labels, []
+    for lab in labels:
+        base = [dict(t="eq", o=0, w=2, k=rng.randrange(1, 65536)), dict(t="eq", o=2, w=2, k=rng.randrange(1, 65536)), dict(t="lenfield", o=4),
+                dict(t="in", o=6, w=1, ks=sorted(rng.sample(range(256), 3)))]
+        rules_o.append((lab, list(base))); rules_e.append((lab, list(base)))
+    for j, (kind, pid) in enumerate(plan):
+        i = j % n_labels
+        al = Alloc(L, cursors[i])
+        f, e = primitive_site(by_pid[pid], rng, al, L) if kind == "prim" else literal_site(rng, al)
+        cursors[i] = al.cur
+        rules_o[i][1].append(f); rules_e[i][1].append(e)
+        sites.append({"label": labels[i], "pid": pid, "site": j})
+    return {"seed": seed, "L": L, "labels": labels, "sites": sites, "rules_oracle": rules_o, "rules_engine": rules_e,
+            "oracle_src": EM.render(rules_o, labels), "engine_src": EM.render(rules_e, labels)}
