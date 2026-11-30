@@ -232,6 +232,24 @@ def run_full(arm, make_adapter, cap, salt, triage, dev_logs=None, witnesses=None
     return out
 
 
+def arm_neutral_cap(dev_per_gap_checks):
+    """Spec 11N (proposal for the Theorist): the maximum over all arms' development per-gap check totals, rounded up
+    to a power of two. Input: {arm: [checks used per development gap]}."""
+    m = max((c for v in dev_per_gap_checks.values() for c in v), default=0)
+    cap = 1
+    while cap < m:
+        cap *= 2
+    return cap
+
+
+def witness_disclosure(adapter, witnesses):
+    """Spec 11P: before any run, the number of stored witnesses and how many still fail on D0. If none fails, the
+    arm is FRESH-STRONG plus rerun overhead and must be labelled so."""
+    still = [w["id"] for w in witnesses if adapter.rerun_witness(w)]
+    return {"n_witnesses": len(witnesses), "n_still_failing_on_d0": len(still), "still_failing": still,
+            "label": "RECHECK-WITNESS" if still else "FRESH-STRONG + witness rerun overhead"}
+
+
 def summary_rows(results):
     """One row per arm per fraction: admitted, checks (by type), CPU and elapsed (A and B), kept apart."""
     rows = []

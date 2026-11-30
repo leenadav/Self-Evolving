@@ -90,7 +90,8 @@ def table_from_dev_logs(logs, depth):
 
 
 def cond_key(salt, c, table, obs):
-    """CONVENTIONAL: lowest estimated failure probability given the observations so far, then FRESH-M2 order."""
+    """CONVENTIONAL: highest estimated accept probability (= lowest failure probability, spec 11O) given the
+    observations so far, then FRESH-M2 order. The unit ordered is a candidate; checks inside a candidate are fixed."""
     return (table.p_fail(c["kind"], obs),) + fresh_key(salt, c)
 
 

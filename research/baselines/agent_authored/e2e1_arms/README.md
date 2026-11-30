@@ -1,7 +1,7 @@
 # E2E-1 baseline arms (deterministic, no LLM)
 
 Independently agent-authored, not human-authored. Implements `/mnt/project-files/e2e1_baselines/E2E1_BASELINES_SPEC.md`
-v2.1 (the Baselines owner's spec, CF-reviewed, with the PI's section 10 from Codex Phase III and Hermes 7). The author
+v2.2 (the Baselines owner's spec, CF-reviewed, with the PI's section 10 from Codex Phase III and Hermes 7). The author
 read the spec, the E2E-1 preregistration draft v4, `research/evo/INTERFACE.md` rev 1 and PR #369's core. It did not
 read any sealed folder, the key holder's folders, any hidden-gap environment, the SYSTEM's store or results, or the
 PR #6 history.
@@ -62,3 +62,12 @@ exhausted without an accept (spec 9B).
   gate client, the operator candidates of `run/operators.py` (pass as `extra_candidates` so the move space equals
   SYSTEM's), the key holder's development families, the SALT, the per-item cap.
 - Not measured yet: any number on a real detector. Everything here is plumbing until the development run.
+
+## Spec v2.2 (section 11) points
+
+- 11N: one arm-neutral per-gap cap for every arm; `arm_neutral_cap()` implements the proposed rule (max over all arms'
+  development per-gap check totals, rounded up to a power of two). The Theorist fixes the rule.
+- 11O: CONVENTIONAL orders candidates (not checks inside one) by highest estimated accept probability; the check
+  sequence inside a candidate is fixed by the runner.
+- 11P: `witness_disclosure()` gives the number of stored witnesses and how many still fail on D0 before any run; the
+  readout also counts still-failing witnesses per item. Hashes are registered only after CF clearance.

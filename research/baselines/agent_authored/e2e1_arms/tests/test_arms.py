@@ -193,6 +193,18 @@ class ArmTests(unittest.TestCase):
         self.assertEqual(A.readout(led, 1.0)["counts"]["witness"], 4)
         self.assertEqual([e for k, e in ad.calls if k == "build"][0], "A:const_replace:fix")
 
+    def test_witness_disclosure_and_still_failing_count(self):
+        d = R.witness_disclosure(Toy(), WITNESSES)
+        self.assertEqual((d["n_witnesses"], d["n_still_failing_on_d0"]), (2, 2))
+        self.assertEqual(R.witness_disclosure(Toy(), [])["label"], "FRESH-STRONG + witness rerun overhead")
+        _, led = run("RECHECK-WITNESS")
+        by = {i["item"]: i for i in A.readout(led, 1.0)["items"]}
+        self.assertEqual((by["G1"]["witness_still_failing"], by["G2"]["witness_still_failing"]), (2, 1))
+
+    def test_arm_neutral_cap_is_a_power_of_two_over_all_arms(self):
+        self.assertEqual(R.arm_neutral_cap({"FRESH-M2": [3, 17], "CONVENTIONAL": [9]}), 32)
+        self.assertEqual(R.arm_neutral_cap({"X": [16]}), 16)
+
     def test_dev_verify_is_a_check_and_invalid_never_reaches_the_gate(self):
         ad, led = run("FRESH-M2", adapter=DevToy())
         subs = [e for k, e in ad.calls if k == "submit"]
