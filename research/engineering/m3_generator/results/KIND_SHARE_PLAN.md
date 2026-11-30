@@ -58,3 +58,14 @@ Revision 1 (this file above, commit 9b46ea4) failed V15 on its first run: KS D 0
 - **Population report (`kind_share_population.py`)**, per beta in {0.005, 0.01, 0.02, 0.05}, over 400 draw indices at seed 11: refusal rate (refused tasks / (refused + accepted)); whether `tries_per_recipe` (40)
   is exhausted (reported, never raised); for accepted versus refused tasks the number of kinds, min share, family, key and recipe; and the realised (key, recipe) of the independent mode against the
   legacy mode on the same indices (the recipe draw precedes any refusal, so they must be identical where both succeed). `restricted` no longer exists in the key.
+
+## Declared population and the choice of beta (CF ruling; committed before the beta-selection run and before any run at a chosen beta)
+- **Declared population of the mode:** "discovery on engines with S kinds and min kind share >= beta". Never "engines in general". V11 rev 2 and every test of this mode apply to that population only.
+  Refusal rate and the accepted/refused distributions (kinds, layout, key, recipe) are reported by `kind_share_population.py` (seed 11, 400 draw indices).
+- **Grid:** beta in {0.002, 0.005, 0.01, 0.02, 0.05}. **Rule:** the chosen beta is the largest beta of the grid whose whole-task refusal rate on the dev seed (11, `kind_share_population.py`) is at most 10 %, chosen
+  from the refusal rates alone, with no V14-V16 result used. If no grid beta reaches 10 %, say so and use the lowest refusal rate with the caveat of the accepted engines' kind count. A consumer that fixes its
+  own beta keeps it and reports its refusal rate.
+- **Runs, alpha not re-spent (0.05/9):** run A = beta 0.02 (offset 5000, commit f501342; this is the first run that was read: V14 PASS, V15 run 2 PASS, V16 PASS, V16P detects at pad 64);
+  run B = the chosen beta, ALL of V1, V4, V5, V11, V12, V13, V14, V15, V16 (and V16P) on the pinned code. Each beta is a separate, counted run. Only run B is the one the PR cites for pinning.
+- **V16 power wording:** the control now has pad points 16, 32 and 64. The statement is "no leak of the pad-64 size or above on this population", never "no within-kind leak" (pad 16 was missed at beta 0.02).
+- V11 rev 2: fresh seeds at the chosen beta, pinned by commit and hash before the draw; a FAIL is reported as is, with no further revision on the same seeds.

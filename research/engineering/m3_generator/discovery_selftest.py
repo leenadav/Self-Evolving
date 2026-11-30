@@ -472,13 +472,13 @@ def v16(n, beta, tn):
     return result("V16 within-kind feature ranker at chance (g-sites)", ok, res, "B-V11 surface features without the kind prior: (1 - alpha) bootstrap CI of (hit - chance) contains 0 at k=1 and k=10, both directions")
 
 
-PLANT_PAD = (16, 64)
+PLANT_PAD = (16, 32, 64)
 
 
 def v16_power(n, beta, tn):
     """Power control for V16 (CF condition 3), run on the same tasks as V16: a leak is planted by lengthening every GAP input of the traffic by PAD zero bytes (a surface feature within the
     gap kind: the length class and the byte histogram move), and the same ranker must then detect it. The control passes iff, at PAD = 64, at least one of the four cells has an interval that
-    excludes 0 (a detection); PAD = 16 is reported as a graded point. Not part of V16's verdict and not a baseline."""
+    excludes 0 (a detection); PAD = 16 and 32 are reported as graded points. Not part of V16's verdict and not a baseline."""
     import random
     old = CFG["independent"]
     CFG["independent"] = True

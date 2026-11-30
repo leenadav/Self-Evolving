@@ -2,7 +2,7 @@
 """Population report of the independent kind-share mode (CF condition 3 of the revision): per beta, the refusal rate, whether tries_per_recipe is exhausted, the share profile of accepted
 versus refused tasks, and the realised (key, recipe) of the independent mode against the legacy mode on the same draw indices.
 
-  python3 -B kind_share_population.py [--n 400] [--seed 11] [--betas 0.005,0.01,0.02,0.05] [--out report.json]
+  python3 -B kind_share_population.py [--n 400] [--seed 11] [--betas 0.002,0.005,0.01,0.02,0.05] [--out report.json]
 """
 import argparse, collections, json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,7 +19,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--n", type=int, default=400)
     ap.add_argument("--seed", type=int, default=11)
-    ap.add_argument("--betas", default="0.005,0.01,0.02,0.05")
+    ap.add_argument("--betas", default="0.002,0.005,0.01,0.02,0.05")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     kw = dict(relabel_share=0.4, decorrelate_dispatch=True)
