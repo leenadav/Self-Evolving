@@ -3,7 +3,7 @@
 Independently agent-authored, not human-authored. Python 3.9, standard library only.
 
 Interface: one call = (input bytes <= 2048, context JSON <= 512 bytes) -> 'same' | 'differs' (no answer file = refused,
-still counted). Budget Q = 500 calls, every attempted call counts. The arm knows nothing about the engine: it takes seed
+still counted). Budget Q = 2000 calls (PREREG_M5 rev 5f), every attempted call counts. The arm knows nothing about the engine: it takes seed
 inputs from a pool (spec examples, one per line in a file, or fenced code blocks of the spec text) and runs a fixed,
 seeded strategy: (1) query seeds, (2) grammar-agnostic token mutation with a fixed generic vocabulary and context
 flips, (3) delta-minimise every new differing input (ddmin over tokens). Output m5-sites/1: ranked minimised differing
@@ -11,7 +11,7 @@ flips, (3) delta-minimise every new differing input (ddmin over tokens). Output 
 """
 import argparse, hashlib, json, os, random, re, sys, time
 
-Q = 500; MAX_IN = 2048; MAX_CTX = 512
+Q = 2000; MAX_IN = 2048; MAX_CTX = 512
 VOCAB = ["0", "1", "-1", "255", "0x10", "(", ")", "[", "]", "{", "}", "%", "/", "-", "+", "*", " ", "\n", "\"", "'",
          ";", ",", ":", "true", "false", "null", "NaN", "\\", "\t", "#"]
 TOK = re.compile(r"\w+|\s+|[^\w\s]")
@@ -23,7 +23,7 @@ class Oracle:
     """Wraps a raw callable raw(input_bytes, ctx_dict) -> 'same'|'differs'|None. Counts every call, caches repeats on the
     arm side (a repeated request would only waste budget)."""
     def __init__(self, raw, q=Q):
-        self.raw, self.q, self.n, self.cache, self.refused = raw, q, 0, {}, 0
+        self.raw, self.q, self.n, self.cache, self.refused, self.limit = raw, q, 0, {}, 0, None   # limit: a soft stop for one phase
     def ask(self, data, ctx, tag=""):
         c = json.dumps(ctx, sort_keys=True, separators=(",", ":"))
         if len(data) > MAX_IN or len(c.encode()) > MAX_CTX:
@@ -31,7 +31,7 @@ class Oracle:
         k = (tag, data, c)
         if k in self.cache:
             return self.cache[k]
-        if self.n >= self.q:
+        if self.n >= self.q or (self.limit is not None and self.n >= self.limit):
             raise Budget()
         self.n += 1
         a = self.raw(data, ctx)
@@ -124,6 +124,7 @@ def run(raw, pool, seed=0, q=Q, min_limit=30, orc=None, q_search=None):
     verification calls count toward the same Q); the search stops at q_search calls (default q)."""
     rng = random.Random("m5arm:%d" % seed)
     orc = orc or Oracle(raw, q); q_search = q if q_search is None else q_search; seen = {}
+    orc.limit = q_search                                  # the search, minimisation included, never goes past q_search calls
     for _, c in pool:
         for k, v in c.items():
             seen.setdefault(k, []).append(v)
@@ -156,6 +157,7 @@ def run(raw, pool, seed=0, q=Q, min_limit=30, orc=None, q_search=None):
                 live.append((s2, c2))
     except Budget:
         pass
+    orc.limit = None
     out = sorted(sites.values(), key=lambda x: (len(x["input"]), x["input"], json.dumps(x["ctx"], sort_keys=True)))
     return {"schema": "m5-sites/1", "seed": seed, "calls": orc.n, "refused": orc.refused, "sites": out}
 

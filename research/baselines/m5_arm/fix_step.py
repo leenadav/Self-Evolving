@@ -9,10 +9,10 @@ Grammar interface (duck-typed), the same shape for every arm:
   apply(state, edit)              -> new state (the old one is untouched, so a failed edit is reverted by dropping it)
   deploy(state)                   -> make the arm's engine at the fixed artifact path reflect `state` (the build)
   verify(state, site, env)        -> True when `state` passes the accept rule for the site. It must reach the world only
-                                     through env.ask(data, ctx) (one ORACLE call, counted toward the same Q = 500 as the
+                                     through env.ask(data, ctx) (one ORACLE call, counted toward the same Q = 2000 as the
                                      search) and env.unit_run() (one unit-test run, counted against the common cap).
-Budget: ONE Oracle object and counter, cap Q = 500, for search and fix verification together (search stops at the
-constant Q_SEARCH = 300 in this file; the fix step has Q minus the calls already used, never a number of its own); unit-test runs under a common cap `unit_cap`, which is a required parameter (no default). When either is
+Budget: ONE Oracle object and counter, cap Q = 2000, for search and fix verification together (search stops at the
+constant Q_SEARCH = 1200 in this file; the fix step has Q minus the calls already used, never a number of its own); unit-test runs under a common cap `unit_cap`, which is a required parameter (no default). When either is
 spent the step stops. Policy: sites shortest first; each site's edits in a fixed, seeded order; the FIRST edit that verifies
 is kept; no ranking, no learning; failed edits are dropped, never kept; a site that already verifies costs its verify and
 is skipped. "Sites found" is a diagnostic, never a score.
@@ -21,7 +21,7 @@ import hashlib, random, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import m5_arm as A
 
-Q_SEARCH = 300          # fixed constant, frozen by this file's hash: the search stops here; the fix step has Q - calls used
+Q_SEARCH = 1200         # fixed constant, frozen by this file's hash: the search stops here; the fix step has Q - calls used
 
 class UnitCap(Exception):
     pass
