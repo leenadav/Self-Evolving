@@ -44,7 +44,7 @@ class Conformance(unittest.TestCase):
         r = tasks[7]
         lab, forms = r["task"]["rules_oracle"][0]
         forms = [dict(f) for f in forms]
-        forms[1]["k"] ^= 1                                    # the rule objects now disagree with the executed oracle on every witness of that label
+        next(f for f in forms if "k" in f)["k"] ^= 1                                    # the rule objects now disagree with the executed oracle on every witness of that label
         r["task"]["rules_oracle"][0] = (lab, forms)
         self.assertGreater(PL.conformance([r]), 0)
 

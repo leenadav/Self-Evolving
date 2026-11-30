@@ -88,11 +88,13 @@ def make_task(seed, vocab, pids, n_labels=3, L=None, n_plain=None, parity_free=F
     plan = [("prim", p) for p in pids] + [("plain", None)] * n_plain
     rules_o, rules_e, cursors, sites, site_ids = [], [], [8] * n_labels, [], []
     for lab in labels:
-        base = [dict(t="eq", o=0, w=2, k=rng.randrange(1, 65536)), dict(t="eq", o=2, w=2, k=rng.randrange(1, 65536)), dict(t="lenfield", o=4),
+        base = [dict(t="eq", o=0, w=2, k=rng.randrange(1, 65536)), dict(t="eq", o=2, w=2, k=rng.randrange(1, 65536)),
+                (dict(t="eq", o=4, w=2, k=rng.randrange(1, 65536)) if pad_rules else dict(t="lenfield", o=4)),   # pad_rules: no atom is shared in form across rules (a shared length-field line has one truth rate in every rule and is always the top-rate line)
                 dict(t="in", o=6, w=1, ks=sorted(rng.sample(range(256), 3)))]
         rules_o.append((lab, list(base))); rules_e.append((lab, list(base)))
+    rule_perm = rng.sample(range(n_labels), n_labels) if pad_rules else list(range(n_labels))   # pad_rules: which rule receives the first site is random, so the gap line's position in the source is not fixed
     for j, (kind, pid) in enumerate(plan):
-        i = j % n_labels
+        i = rule_perm[j % n_labels]
         al = Alloc(L, cursors[i])
         f, e = primitive_site(by_pid[pid], rng, al, L) if kind == "prim" else literal_site(rng, al)
         cursors[i] = al.cur
@@ -108,6 +110,10 @@ def make_task(seed, vocab, pids, n_labels=3, L=None, n_plain=None, parity_free=F
                 f, _ = literal_site(rng, al)
                 g = al.cur
                 rules_o[i][1].append(f); rules_e[i][1].append(dict(f))
+    if pad_rules:   # the atoms of each rule are put in a random order (the same order in engine and oracle: a conjunction is order-free), so the gap line's index is uniform among the rule's lines
+        for i in range(n_labels):
+            pm = rng.sample(range(len(rules_o[i][1])), len(rules_o[i][1]))
+            rules_o[i] = (rules_o[i][0], [rules_o[i][1][k] for k in pm]); rules_e[i] = (rules_e[i][0], [rules_e[i][1][k] for k in pm])
     out = {"seed": seed, "L": L, "labels": labels, "sites": sites, "site_ids": site_ids, "rules_oracle": rules_o, "rules_engine": rules_e,
            "oracle_src": EM.render(rules_o, labels), "engine_src": EM.render(rules_e, labels)}
     if parity_free:
