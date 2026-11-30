@@ -68,7 +68,7 @@ def _reroot(diff):
 
 
 class ProtocolAdapter(object):
-    def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=40, perf_sample=600, go_packages=("./internal/...",),
+    def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
                  m1_vocab="exact"):
         self.clone_dir, self.workdir = os.path.abspath(clone_dir), os.path.abspath(workdir)
         self.traffic = [os.path.abspath(t) for t in traffic]
@@ -145,6 +145,44 @@ class ProtocolAdapter(object):
         with open(p, "w") as f:
             json.dump(proj, f, sort_keys=True)
         return proj
+
+    def verdicts(self, artifact, run_id=None):
+        """One record per staged input (the PI's contract-reader fields, all optional for M1, which reads only the projection):
+        run_id, witness_id (sha256 of input id + artifact sha256), the projection, the class, per-direction answers (client and server:
+        raw protocol and family), traffic_success (true when the flow carried application bytes both ways, null when only one direction was captured: unknown), runner_assertion (the lab/culvert
+        runner.py expectation when one applies: none of these flows is a runner scenario, so null), runtime_profile, detector (pinned
+        base commit, tree_id, artifact sha256) and ruleset (content pack release digest and the sha256 of content.json)."""
+        asha = B.sha_file(artifact)
+        p = os.path.join(self.workdir, "obs", asha + ".verdicts.jsonl")
+        if os.path.exists(p):
+            with open(p) as f:
+                return [json.loads(x) for x in f if x.strip()]
+        items = [(m["input_id"], self._input_bytes(m["input_id"])) for m in self.meta]
+        raw = {}
+        proj = self._timed("replay", OB.project_bytes, artifact, items, 300, raw)
+        with open(OB.content_for(artifact), "rb") as f:
+            pack = f.read()
+        release = (json.loads(pack.decode("utf-8")).get("release") or {})
+        info = self.built.get(artifact) or {}
+        detector = {"base_commit": CL.pins()["base_commit"], "tree_id": info.get("tree_sha256") or self.tree_id(), "artifact_sha256": asha,
+                    "candidate_of": info.get("parent_tree")}
+        ruleset = {"content_version": release.get("version"), "content_digest": release.get("digest"), "content_sha256": _sha(pack)}
+        profile = "replay of a synthesised IPv4 session through the full analyzer (protodetect replay, kind session); %s; no ports or timing" % CL.pins()["go_version"]
+        run_id = run_id or "obs-" + asha[:12]
+        out = []
+        for m in self.meta:
+            iid = m["input_id"]
+            dec = FR.decode(self._input_bytes(iid))
+            dirs = set(d for d, b in (dec[2] if dec else []) if b)
+            res = raw.get(iid)
+            out.append({"run_id": run_id, "witness_id": "v_" + _sha((iid + "|" + asha).encode())[:16], "input_id": iid, "transport": m.get("transport"),
+                        "projection": proj.get(iid, "!error"), "class": OB.classify(proj.get(iid, "!error"), m.get("expected"), m.get("labelled")),
+                        "directions": OB.directions(res), "traffic_success": True if dirs == {"C", "S"} else None, "directions_present": sorted(dirs),
+                        "runner_assertion": None, "runtime_profile": profile, "detector": detector, "ruleset": ruleset})
+        with open(p, "w") as f:
+            for r in out:
+                f.write(json.dumps(r, sort_keys=True) + "\n")
+        return out
 
     def per_family(self, artifact):
         """Verdict class counts per traffic family for one artifact (the observer's summary)."""
@@ -330,7 +368,8 @@ class ProtocolAdapter(object):
         out = os.path.join(self.workdir, "cand", "%05d" % n)
         res = self._timed("build", B.build, self.clone_dir, diff, out, os.path.join(self.workdir, "cache"))
         if res["ok"]:
-            self.built[res["artifact"]] = {"diff": diff, "parent_tree": self.tree_id(), "artifact_sha256": res["artifact_sha256"]}
+            self.built[res["artifact"]] = {"diff": diff, "parent_tree": self.tree_id(), "artifact_sha256": res["artifact_sha256"],
+                                           "tree_sha256": res.get("tree_sha256")}
             return {"ok": True, "artifact": res["artifact"], "artifact_sha256": res["artifact_sha256"], "seconds": res["seconds"]}
         return {"ok": False, "error": res["error"]}
 

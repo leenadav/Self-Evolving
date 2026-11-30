@@ -40,6 +40,7 @@ def main():
     ap.add_argument("--max-builds", type=int, default=12)
     ap.add_argument("--ko", default="ko-lifx", choices=sorted(KOS))
     ap.add_argument("--arm", default="R-label", choices=["R-label", "R-none"])
+    ap.add_argument("--m2-max", type=int, default=200, help="M2 --max-candidates (M2's own default)")
     ap.add_argument("--observe-only", action="store_true", help="stop after M1: report the gaps that hold the family's inputs")
     a = ap.parse_args()
     KO = KOS[a.ko]
@@ -53,7 +54,7 @@ def main():
         s = open(p).read()
         assert s.count(KO["old"]) == 1
         open(p, "w").write(s.replace(KO["old"], KO["new"]))
-    ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=a.arm)
+    ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=a.arm, m2_max_candidates=a.m2_max)
     log["tree_d0"] = ad.tree_id()
     log["inputs"] = len(ad.meta)
     art0 = ad.current_build()
@@ -84,7 +85,9 @@ def main():
     cands = ad.candidates(target, know)
     log["candidates"] = len(cands)
     tried, valid, witness = [], None, None
-    for c in cands[: a.max_builds]:
+    log["m2_sites"] = sorted(set(c["meta"]["site"].rsplit(":", 1)[0] for c in cands))
+    log["m2_built_in_search"] = sum(1 for c in cands if c["meta"].get("m2_built"))
+    for c in [c for c in cands if c["meta"].get("m2_built") is not False][: a.max_builds]:
         b = ad.build(c["diff"])
         if not b["ok"]:
             tried.append({"id": c["candidate_id"], "template": c["template"], "build": b["error"][:120]})

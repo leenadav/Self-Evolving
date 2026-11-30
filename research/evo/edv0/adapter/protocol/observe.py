@@ -62,6 +62,20 @@ def project(result):
     return "; ".join(parts)
 
 
+def directions(result):
+    """Per-direction answer of the first flow record: {"client": {"status", "protocol", "family"}, "server": {...}}, plus the record's
+    reasons (the engine's own words). Empty dict when there is no record."""
+    recs = (result or {}).get("records") or [] if isinstance(result, dict) else []
+    if not recs:
+        return {}
+    r = recs[0]
+    out = {"engine_status": r.get("engine_status"), "reasons": r.get("reasons") or []}
+    for side in ("client", "server"):
+        raw = r.get(side + "_protocol")
+        out[side] = {"protocol": raw, "family": F.norm(raw)}
+    return out
+
+
 def classify(projection, expected=None, labelled=False):
     head = projection.split(";", 1)[0].strip()
     st, _, fam = head.partition(" ")
@@ -102,8 +116,8 @@ def run_cases(binary, cases, timeout=300):
     return out
 
 
-def project_bytes(binary, items, timeout=300):
-    """items: [(id, evo-input bytes)] -> {id: projection}."""
+def project_bytes(binary, items, timeout=300, raw=None):
+    """items: [(id, evo-input bytes)] -> {id: projection}. If raw is a dict, it also receives {id: replay result}."""
     cases, proj = [], {}
     for iid, data in items:
         c = FR.to_session_case(iid, data)
@@ -113,6 +127,8 @@ def project_bytes(binary, items, timeout=300):
             cases.append(c)
     for iid, res in run_cases(binary, cases, timeout).items():
         proj[iid] = project(res)
+        if raw is not None:
+            raw[iid] = res
     return proj
 
 
