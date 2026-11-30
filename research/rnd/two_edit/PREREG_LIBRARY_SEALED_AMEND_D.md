@@ -1,6 +1,6 @@
 # Amendment D to PREREG_LIBRARY_SEALED: host-only refit against borrowed repair and a placebo (math lane, M12)
 
-**D0, draft for CF review** (30 Nov 2026). It is frozen by hash after the CF review and merged to `main` before its
+**D1, CF-cleared wording** (D1 applies the CF's five wording fixes to D0 a7155cca…, with no code change: demo-tuned parameters, the D2 restriction, a floor on |F|, the placebo's limits, the custody record) (30 Nov 2026). It is frozen by hash after the CF review and merged to `main` before its
 pool pair is drawn. It amends `PREREG_LIBRARY_SEALED.md` rev 2.1 (sha d185e7bd…7e65) after Amendments A (A3
 1b313569…), B (B1 0ab60d9e…) and C (C1 39d2c5b0…). It adds **steps D1 to D5** and their readouts. It changes nothing
 in rev 2.1, A, B or C.
@@ -14,13 +14,17 @@ Exploratory demo runs, each prereg pushed before launch (M12 §4f; `RESULTS_HOST
 - The **label-shuffled placebo** (`host_refit_placebo.py`: the same search, constants read from probes whose labels
   are permuted) covered 0 and attempted 0.
 - The mask operator was **designed after** the borrowed fixes showed that the missing operation was a mask, and on
-  tasks whose holdout outcomes were then seen. Nine demo tasks is a small sample. **The demo result is motivation,
-  not evidence.**
+  tasks whose holdout outcomes were then seen. Nine demo tasks is a small sample. **KMIN = 4 and the three-value limit were set after seeing the demo masks**:
+  they are demo-tuned parameters, not blind ones. **The demo result is motivation, not evidence.**
+- **The placebo's limit.** It removes the label evidence, but where a masked field is shared by all probes of a stage,
+  the real and the shuffled reading can agree. So a placebo cover is informative, and a placebo zero is a weaker
+  control than it looks. The placebo is one permutation per task, used as it is and never resampled, so D4 is noisy at
+  small counts.
 H-M-19 (label decomposition) is already tested by C's step 9; D reuses that operator only as the borrowed arm.
 
 ## D.2 Pools
 D uses a pair **only if it is drawn after D's merge commit**; pools 1 to 10 are never used for D, not even
-descriptively (9 and 10 are B and C's). The expected pair is 11 and 12. The key holder records D's freeze sha, the
+descriptively (9 and 10 are B and C's). The key holder records D's freeze sha, the
 merge commit and the pair's drawing commitments with a hash stamp, and that the draw came after the merge. The pair
 runs rev 2.1 steps 1 to 5 and A steps 6 and 7 first, under their rules. The contamination rule of rev 2.1 §6 applies.
 
@@ -40,16 +44,19 @@ All self-tests pass under `python3 -B` and `python3 -I -B`.
 - **D3 (host arm).** `host_refit_mask.py run --pool P --anatomy anatomy_t_P.json --out host_mask_P.json`.
 - **D4 (placebo).** `host_refit_placebo.py run --pool P --anatomy anatomy_t_P.json --out host_placebo_P.json`.
 - **D5 (descriptive).** `host_refit.py run --pool P --anatomy anatomy_t_P.json --out host_const_P.json`.
-Fresh `--out` paths, checked as in A.4.4. Before the run the record lists the script directory (frozen scripts
-only), the A3 site check and D's final sha; after it, the sha256 of `lib_replace_t_P.json` and the five outputs.
+Fresh `--out` paths, checked as in A.4.4. Before the run the key holder's record lists the script directory (frozen
+scripts only), the A3 site check and D's final freeze sha; after it, the sha256 of `lib_replace_t_P.json`,
+`anatomy_t_P.json` and every output (`lib_replace_d_P.json`, `host_mask_P.json`, `host_placebo_P.json`,
+`host_const_P.json`), as in C.
 D2 to D5 may be split by task into disjoint shards; shards are merged by concatenating their `tasks` maps.
 
 ## D.5 The comparison set and what is released (totals only, per pool and pooled; pooled = tasks of both pools)
 **F** = the tasks of `anatomy_t_P.json` with at least one false negative (exactly the tasks D3, D4 and D5 run on).
-Released:
+**D2 restricted to F** = the rows of `lib_replace_d_P.json` whose task ids are in F. Released:
+- |F|, per pool and pooled, beside every reading;
 - for each arm on F (D2 restricted to F, D3, D4, D5): `tasks`, attempted (not abstained; for D2, every task),
   `train`, `all`, holdout pass rate (`all`/`train`);
-- the paired counts on F between D3 and D2: covered by both, by D3 only, by D2 only, by neither;
+- the paired counts between D3 and D2, over all |F| tasks: covered by both, by D3 only, by D2 only, by neither;
 - D1 totals: tasks; only false negatives; only false positives; both; any confusion;
 - the sha256 of each output, kept in custody. No per-task row, atom or fix text.
 
@@ -63,10 +70,12 @@ Released:
 - **Inconclusive** otherwise, including D3 `train` < 3. At 3 fixes, 0.7 means 3 of 3.
 - **Host versus borrowed (descriptive):** "host-only matches borrowing" if D3 `all` >= D2 `all` on F and D3's
   holdout pass rate >= D2's; "borrowing adds" if D2 only >= 2 and D2 only > D3 only. No significance claim.
+- **Floor:** if pooled |F| < 8, every D reading is Inconclusive (no replicate and no non-replicate).
 - **Multiplicity:** all readings are reported in one table, whatever their outcome; none is selected afterwards; no
   family-wise claim. An Inconclusive reading is final for D; a further pair needs a new amendment, never a rerun.
 
 ## D.7 What it would and would not mean
 Replicating: for a stage that changes a field's width or a length constant, the engine can repair its own rule from
-its own atom and labelled probes, with no external knowledge, and abstention keeps the holdout rate high. It is not
+its own atom and labelled probes, with no external knowledge, and abstention keeps the holdout rate high. A placebo cover would be informative (the shared-field case of D.1); a
+placebo zero alone is a weak control. It is not
 the discovery of a new kind of relation (the form is the host's), and it changes neither E-CUM nor any frozen arm.
