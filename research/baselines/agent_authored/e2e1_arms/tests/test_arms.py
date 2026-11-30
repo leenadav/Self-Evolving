@@ -779,6 +779,22 @@ class OneBudgetTests(unittest.TestCase):
                         self.assertEqual(nxt[0]["op"], "dev")
 
 
+class CheckSetupTests(unittest.TestCase):
+    def test_runs_must_share_adapter_kwargs_and_meta(self):
+        import check_setup as CS
+        kw = {"go_only": True, "local_go_test": "off", "protocols_md": "/p/PROTOCOLS.md"}
+        meta = {"m1_arm": "R-label", "protocols_md_sha256": "cf", "knowledge_sha256_by_gap": {"g1": "h1", "g2": "h2"}}
+        a = {"adapter_kwargs": kw, "adapter_meta": meta}
+        b = {"adapter_kwargs": dict(kw), "adapter_meta": dict(meta, knowledge_sha256_by_gap={"g1": "h1"})}
+        self.assertEqual(CS.compare([("a", a), ("b", b)]), [])
+        c = {"adapter_kwargs": dict(kw, local_go_test="full"), "adapter_meta": dict(meta)}
+        self.assertTrue(any("adapter_kwargs" in x for x in CS.compare([("a", a), ("c", c)])))
+        d = {"adapter_kwargs": kw, "adapter_meta": dict(meta, knowledge_sha256_by_gap={"g2": "zz"})}
+        self.assertTrue(any("g2" in x for x in CS.compare([("a", a), ("d", d)])))
+        e = {"adapter_kwargs": kw, "adapter_meta": dict(meta, m1_arm="R-none")}
+        self.assertTrue(any("m1_arm" in x for x in CS.compare([("a", a), ("e", e)])))
+
+
 class PlanCompareTests(unittest.TestCase):
     def test_offline_placement_of_systems_admitted_candidates(self):
         import plan_compare as PC
