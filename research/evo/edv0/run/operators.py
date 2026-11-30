@@ -14,6 +14,11 @@ plain edits (path, old_line, new_line). The adapter turns an edit into a unified
 Ordering (core.observe.order_candidates: orders, never eliminates):
   key 1  conditional frequency P(admitted | evidence kind, template) with Laplace (s+1)/(n+2), from earlier attempts
   key 2  library frequency of the candidate's value (more files first)
+Sources (re-implemented for Go source text, not imported: the originals edit M3 Python rule blocks; the frozen files are
+untouched; sha256 prefixes at the time of the port): rnd/two_edit/library.py e29a56e69289022f, lib_replace.py
+76c300fef6ec87c9, host_refit_mask.py 2e61381f297c81be; M2 templates stay in engineering/m2_pipeline/m2.py 715e7a56cf9ea304
+and reach the loop through adapter.candidates. These operators were validated on synthetic pools only: the run logs
+per-operator attempts and results (`order` and `attempt` records).
 Out of v0 by the PI's list: Jaccard ordering, operator routing, rule induction, joint search, LLM."""
 import collections
 import re

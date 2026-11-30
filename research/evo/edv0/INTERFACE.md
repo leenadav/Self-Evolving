@@ -12,7 +12,7 @@ run/edv0.py (learner uid) ── Loop(core) ── stages ── ProtocolAdapter
 
 The core (`core/`) knows no protocol. `run/edv0.py` maps the core's stages (`evidence`, `acquire`, `verify`, `rerun`) onto adapter calls and gate calls. Candidate building and testing never run as the gate uid.
 
-## 2. ProtocolAdapter (`adapter/protocol/adapter.py`, class `ProtocolAdapter`)
+## 2. ProtocolAdapter (`research/evo/adapter/protocol/adapter.py`, or wherever the adapter thread puts it, class `ProtocolAdapter`)
 
 `ProtocolAdapter(clone_dir, workdir, traffic)` takes `clone_dir`, the isolated detector clone (pinned base 352b00c plus every admitted diff, in order), and `traffic`, a list of development traffic-set paths.
 
