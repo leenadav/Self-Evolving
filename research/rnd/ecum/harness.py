@@ -42,8 +42,9 @@ and tested here on toy tasks and public demo chains only, never on sealed data.
    "stopped" list of AUDIT_INPUT.json). It is never skipped.
 
 **Outputs, in OUTDIR:**
-- `rows.jsonl`: one line per (arm, cycle, task), with cost, censored, the received store sha and the candidate sha. It
-  is the scorer's input, and the key holder keeps it.
+- `rows.jsonl`: one line per (arm, cycle, task), with cost, censored, the received store sha, the candidate sha and
+  post_stop. It is the scorer's input, and the key holder keeps it. Rows with post_stop true (cycles after a harm
+  stop) are reported as post-stop and never pooled into the late-cycle reading (PREREG_E_CUM rev 5, §5).
 - `run_log.jsonl`: an HMAC-chained record of every hand-over sha, K-builder CPU time, task result and harm-stop bit.
 - `logs/<chain>_SELF.log`: the accept log.
 - `AUDIT_INPUT.json`: for ecum_audit_cf.py, with the stores, per-cycle log copies and canaries with
@@ -326,7 +327,8 @@ class Chain:
                 self.audit.add_store(arm, self.chain, j, aud["log"], os.path.join(self.out, "audit"), measured,
                                      source_arm=aud["source_arm"], shuffle_seed=aud.get("shuffle_seed"))
             for tid in self.spec["cycles"][j - 1]:
-                row = dict(self.run_task(arm, j, tid, p), received_store_sha256=measured)
+                row = dict(self.run_task(arm, j, tid, p), received_store_sha256=measured,
+                           post_stop=self.stopped_from is not None and j >= self.stopped_from)
                 self.run.add("task", **row)
                 rows.append(row)
         with open(os.path.join(self.out, "rows.jsonl"), "a") as f:
@@ -537,6 +539,8 @@ def self_test():
         rows2 = {(r["arm"], r["task"]): r["cost"] for r in map(json.loads, open(os.path.join(out2, "rows.jsonl")))}
         t3 = spec2["cycles"][2]
         assert all(rows2[("SELF", t)] == rows2[("FRESH", t)] for t in t3)  # SELF runs as FRESH after the stop
+        ps = {(r["cycle"], r["post_stop"]) for r in map(json.loads, open(os.path.join(out2, "rows.jsonl")))}
+        assert ps == {(1, False), (2, False), (3, True)}, ps  # every arm's post-stop rows are labelled
         # the shared-base allow-list: a listed file must be in stage 1 of its T chain, and never in later_stage_files
         sp2 = json.loads(json.dumps(spec))
         t1, t2 = spec["cycles"][0][0], spec["cycles"][1][0]
