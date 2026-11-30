@@ -18,7 +18,7 @@ Paired D3 vs D2: both 7, D3 only 2, D2 only 3, neither 14.
 
 ## Readings by D.6 (as released)
 - **D3 replicates (H-M-21).** It covers 9 ≥ 3, holdout 0.90 ≥ 0.7, D4 0 ≤ D3/3. Host knowledge alone repairs these
-  gaps out of sample, with no library read.
+  gaps out of sample (10 attempted of 26; 9 correct), with no library read.
 - **The placebo is a weak control.** It attempted 0 tasks, so the replication rests on D3's own coverage and holdout,
   not on a discriminating control.
 - **The prediction "D3 covers at least as many as D2" fails:** 9 against 10.
@@ -27,7 +27,7 @@ Paired D3 vs D2: both 7, D3 only 2, D2 only 3, neither 14.
 
 ## Earlier steps on 11/12 (informational, from the same release)
 - Step 6 one-atom replacement (frequency order): 27 covered, 13 of 37 and 14 of 38, holdout 0.87 and 0.93, 6 families,
-  top share 0.333. That is a **second out-of-sample replication** of H-M-18, after A3's 21 of 75 on 7/8.
+  top share 0.333. It was not preregistered for A on these pools, so it is informational only.
 - Step 7 templated replacement: 7 covered, all one family (top share 1.0). A single-primitive effect again, as on 7/8.
 - Rev 2.1 primary clauses all hold (plain 16/75 and 20/74 of open, median gain 3.6 bits, frequency better on 30/36,
   plain holdout 0.947).
