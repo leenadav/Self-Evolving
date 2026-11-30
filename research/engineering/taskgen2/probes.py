@@ -7,6 +7,7 @@ import errors as E
 import engine_model as EM
 
 MIN_DISAGREE = 6
+N_SITE = 12
 MAX_EXTRA = 60
 
 
@@ -18,7 +19,12 @@ def make_part(task, rng, n, eng, ora):
     """n probes of one part (train or holdout). Returns [(bytes, label, tag)]. eng/ora: compiled classify functions."""
     labs = task["labels"]
     out = []
-    for _ in range(n):
+    sites = [labs.index(x["label"]) for x in task["sites"]]
+    for k in range(N_SITE):   # the SAME number of site-rule witnesses in every part of every task, whatever it plants: the disagreeing probes come from here, so the extras below almost never trigger
+        i = sites[k % len(sites)]
+        m = _witness(task, i, rng)
+        out.append((m, ora(m), "pos:%s" % labs[i]))
+    for _ in range(n - N_SITE):
         r = rng.random()
         i = rng.randrange(len(labs))
         if r < 0.20:
@@ -39,7 +45,6 @@ def make_part(task, rng, n, eng, ora):
         out.append((bytes(m), ora(bytes(m)), tag))
     dis = sum(1 for m, _, _ in out if eng(m) != ora(m))
     extra = 0
-    sites = [labs.index(s["label"]) for s in task["sites"]]
     while dis < MIN_DISAGREE and extra < MAX_EXTRA:
         i = sites[extra % len(sites)]
         m = _witness(task, i, rng)
@@ -47,4 +52,5 @@ def make_part(task, rng, n, eng, ora):
         dis += eng(m) != ora(m)
         extra += 1
     E.require(dis >= MIN_DISAGREE, "part has only %d disagreeing probes" % dis, E.PlanRefusal)
+    make_part.last_extra = extra   # dev diagnostic: how many extra site-rule witnesses this part needed
     return out

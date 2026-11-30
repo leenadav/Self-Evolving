@@ -17,6 +17,12 @@ class Pool(unittest.TestCase):
         self.assertTrue(all(0 <= r["redraws"] < 50 for r in self.tasks))
         self.assertLess(sum(r["redraws"] for r in self.tasks), 20)
 
+    def test_diagnostics_run_and_report_no_extras_on_a_small_sample(self):
+        import diagnostics as D
+        d = D.per_kind(self.vocab, 30)
+        self.assertEqual(sorted(d), sorted(list(V.ATOM_KINDS) + ["primitive_free"]))
+        self.assertEqual(sum(v["extras_total"] for v in d.values()), 0)
+
     def test_refuses_without_a_plan_seed(self):
         with self.assertRaises(E.SpecRefusal):
             S.load()

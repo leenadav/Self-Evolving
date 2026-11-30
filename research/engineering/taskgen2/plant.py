@@ -54,7 +54,7 @@ def primitive_site(entry, rng, al, L):
     elif k == "lenrel":
         o = al.take(2, rng); c = rng.randrange(0, 12)
         f = dict(t="rel", atom=k, o=o, w=2, c=c)
-        e = dict(t="eq", o=o, w=2, k=(L - c) ^ (1 << rng.randrange(1, 9)))      # a nearby wrong literal
+        e = dict(t="eq", o=o, w=2, k=rng.choice([v for v in rng.sample(range(1, 65536), 8) if v != L - c]))   # a wrong literal drawn from the whole range, NOT near L - c (a reader comparing it with the probe lengths would get the kind)
     elif k == "sum8":
         ob = al.take(rng.randrange(3, 6), rng); oe = al.cur; o = al.take(1, rng)
         f = dict(t="rel", atom=k, o=o, w=1, ob=ob, oe=oe)
@@ -66,7 +66,7 @@ def primitive_site(entry, rng, al, L):
     elif k == "lt_field":
         o = al.take(1, rng); ob = al.take(1, rng)
         f = dict(t="rel", atom=k, o=o, w=1, ob=ob)
-        e = dict(t="lt", o=o, k=rng.randrange(2, 100))   # R is uniform in 1..255 on witnesses, so T >= K (a disagreement) is common
+        e = dict(t="lt", o=o, k=rng.randrange(2, 40))   # R is uniform in 1..255 on witnesses, so T >= K (a disagreement) is common
     else:
         raise ValueError(k)
     return f, e

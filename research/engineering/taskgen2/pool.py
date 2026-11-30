@@ -50,10 +50,13 @@ def build(spec, vocab_entries, salt="0"):
                 raise E.RedrawExceeded("could not draw a task with fresh MF4 ids in 50 redraws")
             eng, ora = EM.compile_src(task["engine_src"]), EM.compile_src(task["oracle_src"])
             rng = random.Random("taskgen2:probes:" + seed)
-            parts = {"train": PR.make_part(task, rng, 180, eng, ora), "holdout": PR.make_part(task, rng, 180, eng, ora)}
+            parts, extras = {}, {}
+            for part in ("train", "holdout"):
+                parts[part] = PR.make_part(task, rng, 180, eng, ora)
+                extras[part] = PR.make_part.last_extra
             role = "hub" if t[0] in plan["hubs"] else "decoy"
             tid = "t" + hashlib.sha256(("taskgen2:id:" + seed).encode()).hexdigest()[:12]
-            tasks.append({"id": tid, "cycle": c + 1, "role": role, "pids": t, "task": task, "parts": parts, "redraws": redraws})
+            tasks.append({"id": tid, "cycle": c + 1, "role": role, "pids": t, "task": task, "parts": parts, "extras": extras, "redraws": redraws})
     return plan, tasks
 
 
