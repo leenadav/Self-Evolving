@@ -135,12 +135,10 @@ def rank(rates, salt, direction):
     return sorted(range(len(rates)), key=key)
 
 
-def rank_p(rates, labels, tags, salt, direction, n_probes):
+def rank_p(rates, labels, tags, salt, direction):
     """Leg B-V11T-p (constants file v6, provenance_leg_rule). tags: one provenance tag per probe of probes_train (from the key holder's claims.json).
     c_L = number of probes tagged pos:L or mut:L; labels ordered by c_L descending, ties sha256(SALT + label) ascending; lines of the first label first, ..., then lines of no label;
     inside a label (and the no-label group) the leg's direction rule, with the median taken over ALL lines of the task."""
-    if len(tags) != n_probes:
-        raise ValueError("tags length %d != probes_train lines %d" % (len(tags), n_probes))
     c = {}
     for t in tags:
         if t.startswith("pos:") or t.startswith("mut:"):
@@ -241,7 +239,9 @@ def run_pool(rows, constants):
                 src = open(os.path.join(r["task_dir"], "engine.py")).read()
                 lines = condition_lines(src); rates = truth_rates(lines, read_hex(r["task_dir"]))
                 labs = line_labels(src)
-                rk = rank_p(rates, labs, r["tags"], salt, direction, len(read_hex(r["task_dir"])))
+                if len(r["tags"]) != len(read_hex(r["task_dir"])):
+                    raise ValueError("tags length %d != probes_train lines %d for %s" % (len(r["tags"]), len(read_hex(r["task_dir"])), r["task_dir"]))
+                rk = rank_p(rates, labs, r["tags"], salt, direction)
                 for k, (hit, chl, cha) in score_p(rk, labs, r["gap_index"]).items():
                     pp[k].append(hit - chl); pa[k].append(hit - cha)
             for k in (1, 3):

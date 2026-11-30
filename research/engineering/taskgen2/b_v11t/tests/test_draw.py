@@ -16,6 +16,9 @@ class T(unittest.TestCase):
         for r in rows:
             self.assertEqual(len(r["tags"]), sum(1 for _ in open(r["task_dir"] + "/probes_train.jsonl")))
             self.assertNotIn("claims.json", os.listdir(r["task_dir"]))
+        self.assertEqual(json.load(open(a + "/refused.json"))["vocab_sha256"], D.REGISTERED_VOCAB_SHA)
+        self.assertEqual(len(D.dir_hash(a)), 64)
+        self.assertEqual(D.dir_hash(a), D.dir_hash(b))
         c = {"baseline": {"SALT": "x"}, "statistic": {"bootstrap": {"resamples": 50, "seed": 1}}}
         res = B.run_pool(rows, c)
         self.assertIn("asc/top1", res)

@@ -11,13 +11,20 @@ sys.path.insert(0, TG); sys.path.insert(0, HERE)
 import errors as E, pool as PL, spec as S, vocab as V, b_v11t as B   # noqa: E402
 
 
+REGISTERED_B_V11T_SHA = "5b6916e2a810891aba001f3e353c37bc85e5be50bdcee447b31a1a50329cde2f"   # ledger seq 2 (acd6487)
+REGISTERED_VOCAB_SHA = "8a12ad8de31b56e55a3f705f7a8d9a5241e269c051b57b3c9346692ab1ff3660"     # vocab.make_dev(64), CF-computed; recorded in the seq 3 entry BEFORE the draw
+
+
 def vocab_sha(ents):
     return hashlib.sha256(json.dumps(ents, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def draw(out, first, last, n_accept=200):
+    bsha = hashlib.sha256(open(B.__file__.replace(".pyc", ".py"), "rb").read()).hexdigest()
+    assert bsha == REGISTERED_B_V11T_SHA, "b_v11t.py is not the registered file: %s" % bsha
     spec = S.load(mode="dev")
     ents = V.make_dev(64)
+    assert vocab_sha(ents) == REGISTERED_VOCAB_SHA, "vocabulary differs from the registered one"
     pids = [e["pid"] for e in ents]
     taken, rows, man, refused = set(), [], [], []
     for s in range(first, last + 1):
@@ -30,6 +37,7 @@ def draw(out, first, last, n_accept=200):
         except E.RedrawExceeded as ex:
             refused.append({"seed": s, "why": str(ex)}); continue
         tid = "t" + hashlib.sha256(("bv11t:id:" + seed).encode()).hexdigest()[:12]
+        assert "parity_free" not in task and "parity_agree_share" not in task, "tier S flag present in a drawn task"
         r = {"id": tid, "cycle": 1, "role": "hub", "pids": [pid], "task": task, "parts": parts, "extras": extras, "redraws": redraws}
         PL.write_task(r, out)
         d = os.path.join(out, "pool", tid)
@@ -45,8 +53,31 @@ def draw(out, first, last, n_accept=200):
         for r in rows:
             f.write(json.dumps(r) + "\n")
     with open(os.path.join(out, "refused.json"), "w") as f:
-        json.dump({"vocab_sha256": vocab_sha(ents), "refused": refused, "accepted": len(rows)}, f, sort_keys=True)
+        json.dump({"vocab_sha256": vocab_sha(ents), "b_v11t_sha256": bsha, "tier_s_flag_absent_in_all_tasks": True, "refused": refused, "accepted": len(rows),
+                   "result_if_short": ("n < 200, not a pass" if len(rows) < n_accept else None)}, f, sort_keys=True)
     return len(rows), refused
+
+
+def dir_hash(out):
+    """sha256 over the sorted (relative path, file sha256) of the pool/ and keyholder/ trees of a draw output dir."""
+    h = hashlib.sha256()
+    for top in ("pool", "keyholder"):
+        for root, _, files in sorted(os.walk(os.path.join(out, top))):
+            for f in sorted(files):
+                p = os.path.join(root, f)
+                h.update(os.path.relpath(p, out).encode()); h.update(hashlib.sha256(open(p, "rb").read()).digest())
+    return h.hexdigest()
+
+
+def log_seeds(out, first, last, registry):
+    """Append every consumed seed (accepted or refused) to the seeds registry with the draw output dir hash. Run by the Engineer AFTER the draw."""
+    dh = dir_hash(out)
+    acc = {json.loads(x)["seed"] for x in open(os.path.join(out, "manifest.jsonl"))}
+    ref = {r["seed"] for r in json.load(open(os.path.join(out, "refused.json")))["refused"]}
+    with open(registry, "a") as f:
+        for s in sorted(acc | ref):
+            f.write(json.dumps({"note": "B-V11T main draw %s (bv11t_draw.py), output dir hash recorded" % ("refused" if s in ref else "accepted"), "draw_dir_sha256": dh, "seed": s}, sort_keys=True) + "\n")
+    return dh
 
 
 if __name__ == "__main__":

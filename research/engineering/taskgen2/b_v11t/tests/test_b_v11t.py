@@ -105,21 +105,19 @@ class T(unittest.TestCase):
         self.assertEqual(sorted(set(labs)), sorted(l for l in t["labels"] if l != "unknown" and l in labs))
         rates = [0.0] * len(lines)
         tags = ["pos:" + labs[-1]] * 5 + ["rand"] * 3
-        rk = B.rank_p(rates, labs, tags, SALT, "dist", 8)
+        rk = B.rank_p(rates, labs, tags, SALT, "dist")
         self.assertEqual(sorted(rk), list(range(len(lines))))
         self.assertEqual(labs[rk[0]], labs[-1])          # the most tagged label comes first
         s = B.score_p(rk, labs, rk[0])
         self.assertEqual(s[1][0], 1); self.assertEqual(s[1][1], 1.0 / sum(1 for x in labs if x == labs[-1]))
         # the tags decide only the label order, never anything inside a label
-        rk2 = B.rank_p(rates, labs, ["rand"] * 8, SALT, "dist", 8)
+        rk2 = B.rank_p(rates, labs, ["rand"] * 8, SALT, "dist")
         self.assertEqual(sorted(rk2), sorted(rk))
 
     def test_tag_length_mismatch_raises(self):
         t = self.tasks[8]; d = os.path.join(self.tmp, "e"); write_task(d, t)
         gi = B.gap_index_from_diff(t["task"]["engine_src"], t["task"]["oracle_src"])
         c = {"baseline": {"SALT": "s"}, "statistic": {"bootstrap": {"resamples": 5, "seed": 1}}}
-        with self.assertRaises(ValueError):
-            B.rank_p([0.0] * 3, ["a", "a", "b"], ["rand"] * 2, "s", "asc", 3)
         with self.assertRaises(ValueError):
             B.run_pool([{"task_dir": d, "gap_index": gi, "family": "f", "tags": ["rand"] * 3}], c)
 
