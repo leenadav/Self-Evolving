@@ -285,6 +285,10 @@ class EDv0Toy(unittest.TestCase):
             per[p["gap"]] = per.get(p["gap"], 0) + 1
             self.assertEqual(p["check_n"], per[p["gap"]])     # a running count the prefix replay can cut anywhere
         self.assertLessEqual(max(per.values()), 200)
+        end = [p for p in recs if p.get("stage") == "run_end"][-1]
+        for g, c in end["checks"].items():
+            self.assertEqual(c["binding"], per[g])
+            self.assertLessEqual(c["sensitivity_batch_as_1"], c["binding"])
         # a tight cap binds: with 3 checks per gap (observation + 2) one stored witness needs 4 more, so nothing is built
         self.setUp()   # a fresh detector: the first run admitted its fixes
         log2 = os.path.join(self.work, "run2.jsonl")

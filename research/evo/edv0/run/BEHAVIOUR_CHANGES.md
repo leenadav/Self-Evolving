@@ -11,5 +11,6 @@ Each row changes what SYSTEM does, so each one moves the import-closure hash. Ro
 | 3d00b88 | run/operators.py | parse_lit reads Go legacy octal ("02") instead of crashing. | Yes. The arms call the same operators. |
 | fa50173 | run/edv0.py | A witness that is one of the gap's own inputs is not stored (`witness_in_gap`). The dedupe key is (input id or bytes, expected). | RECHECK-WITNESS uses the same key (F4) |
 | 92f1d7f | run/operators.py | library() counts tokens in sorted order, so candidate order no longer depends on PYTHONHASHSEED. | Yes. The arms use the same library order. |
+| (next) | run/edv0.py | run_end reports per-gap checks: binding (one witness input = 1) and sensitivity_batch_as_1; the attempt tally counts witness_in_gap. Reporting only. | No |
 | 05eefce | run/contract.py | MIN_N = 2 distinct witnesses opens a gap, and smaller groups are held. A missing replay is classed `stage_failure`. | Contract ranking only. It orders and never drops. |
 | da69f90 | run/contract.py, run/sidecar.py, core/store.py | A runner parse fails closed. Store kind `contract`. The sidecar translator is added (not yet called by the loop). | No |

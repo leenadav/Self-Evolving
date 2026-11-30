@@ -188,6 +188,27 @@ class Run(object):
                                                              "cap": self.cap}, **detail))
         return self.checks[gid]
 
+    def check_counts(self):
+        """Per gap: the binding count (one replayed witness input = 1 check, CF ruling 21:20Z) and a sensitivity count where
+        each candidate's witness batch counts 1 ("sensitivity, not the cap")."""
+        out = {}
+        for r in self.store.read():
+            p = r["payload"]
+            if p.get("stage") != "charge":
+                continue
+            g = out.setdefault(p["gap"], {"binding": 0, "sensitivity_batch_as_1": 0, "_batches": set()})
+            g["binding"] += 1
+            if p["kind"] == "witness_recheck":
+                b = (p.get("by"), p.get("candidate_id"))
+                if b not in g["_batches"]:
+                    g["_batches"].add(b)
+                    g["sensitivity_batch_as_1"] += 1
+            else:
+                g["sensitivity_batch_as_1"] += 1
+        for g in out.values():
+            del g["_batches"]
+        return out
+
     def budget_left(self, gid=None):
         return self.cap - self.checks.get(gid or (self.cur or {}).get("gap"), 0)
 
@@ -310,6 +331,7 @@ class Run(object):
             for w in dv.get("witnesses", []):
                 if w.get("in_gap") or (w.get("input_hex") in gin) or (w.get("input_id") in gin):
                     # the gap's own still-unfixed inputs: the dev check already covers them; not a regression witness
+                    tally["witness_in_gap"] = tally.get("witness_in_gap", 0) + 1
                     self.store.append("verification", "acquired", {"stage": "witness_in_gap", "gap": gap["id"], "candidate_id": c["candidate_id"],
                                                                    "witness": w.get("id")})
                     continue
@@ -481,6 +503,7 @@ class Run(object):
         replay_ok = rules == sorted("k-" + g for g in admitted)
         counts = self.gate.kind == "gate: isolated"
         summary = {"stage": "run_end", "attempts": len(out), "admitted": admitted, "streak": streak, "goal_met": streak >= need and replay_ok and counts,
-                   "replay_ok": replay_ok, "gate": self.gate.kind, "by_stage": {a["gap"]: a["stage"] for a in out}}
+                   "replay_ok": replay_ok, "gate": self.gate.kind, "by_stage": {a["gap"]: a["stage"] for a in out},
+                   "checks": self.check_counts()}
         self.store.append("verification", "acquired", summary)
         return summary
