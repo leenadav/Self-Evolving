@@ -1,0 +1,10 @@
+{
+ "note": "hash-freeze of the V11 rule rev 2 and the code that scores it; written before the 200-task bundles are scored",
+ "schema": "b-v11-freeze/1",
+ "sha256": {
+  "RULE_V11.md": "b6c14ad0d5e6360620e1184c25f295e58fd2a986e00362042f4155526cfac711",
+  "b_v11.py": "35dc244f3d8b9539c2a5537ac77f0061d7679b1800b4ee81324dd500e22b7ad7",
+  "b_v11g.py": "62149978c66be7d4a6e78978ec11ea3556341d2a6d9c05189970751b62cc6bbe",
+  "bv11_score.py": "a02ac46f0f97203131aa3bbb3121e4a25253a84d144e8a90857be1b897c99507"
+ }
+}
