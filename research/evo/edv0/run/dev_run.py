@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""EDv0 development run: all three dev knockouts applied to ONE isolated clone (D0), then the loop runs with no gap named to it.
+
+  python3 -B run/dev_run.py --work DIR --traffic traffic_dev.jsonl --holdout traffic_holdout.jsonl [--labels supplied|withheld]
+                            [--gate stub|isolated] [--gate-root /srv/edv0] [--max-rounds 12] [--cand-cap 40] [--repo PD]
+
+The learner sees only --traffic. With --gate stub, a stand-in gate (not isolated: it NEVER counts toward the goal) rebuilds from
+the request's diff with its own adapter instance and accepts only if, on the HOLDOUT traffic, at least one labelled input
+becomes correct and no labelled input regresses, changes to a wrong family, or collides. With --gate isolated, requests go to the
+permission-isolated gate (research/evo/gate) through the spool; whether that counts depends on the CF clearing it.
+Writes DIR/run.jsonl (the hash-chained store) and prints the run_end summary."""
+import argparse
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from adapter.protocol import adapter as A, clone as CL   # noqa: E402
+from dev_gaps.knockouts import KNOCKOUTS   # noqa: E402
+from run import edv0 as E, gate_client as G   # noqa: E402
+
+
+def holdout_check(gate_ad):
+    def check(req):
+        b = gate_ad.build(req["diff"])
+        if not b.get("ok"):
+            return False, "build"
+        before, after = gate_ad.projections(gate_ad.current_build()), gate_ad.projections(b["artifact"])
+        gain = bad = 0
+        for m in gate_ad.meta:
+            lab = m.get("label")
+            if lab is None or before.get(m["input_id"]) == after.get(m["input_id"]):
+                continue
+            if after.get(m["input_id"]) == lab:
+                gain += 1
+            else:
+                bad += 1
+        if bad:
+            return False, "regression"
+        return (True, "ok") if gain else (False, "no_gain")
+    return check
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--traffic", required=True)
+    ap.add_argument("--holdout", required=True)
+    ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])
+    ap.add_argument("--gate", default="stub", choices=["stub", "isolated"])
+    ap.add_argument("--gate-root", default="/srv/edv0")
+    ap.add_argument("--max-rounds", type=int, default=12)
+    ap.add_argument("--cand-cap", type=int, default=E.CAND_CAP)
+    ap.add_argument("--repo")
+    a = ap.parse_args()
+    os.makedirs(a.work, exist_ok=True)
+    clone = os.path.join(a.work, "clone")
+    if not os.path.exists(clone):
+        CL.materialize(clone, a.repo)
+        for ko, k in sorted(KNOCKOUTS.items()):          # D0: every dev knockout at once, none named to the loop
+            p = os.path.join(clone, k["file"])
+            with open(p) as f:
+                s = f.read()
+            if s.count(k["old"]) != 1:
+                sys.exit("%s does not apply: replace the knockout, never patch it" % ko)
+            with open(p, "w") as f:
+                f.write(s.replace(k["old"], k["new"]))
+    arm = "R-label" if a.labels == "supplied" else "R-none"
+    ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm)
+    if a.gate == "stub":
+        gate = G.LocalGateStub(holdout_check(A.ProtocolAdapter(clone, os.path.join(a.work, "gate_adapter"), [a.holdout], m1_arm="R-label")))
+    else:
+        gate = G.GateClient(a.gate_root)
+    run = E.Run(ad, gate, os.path.join(a.work, "run.jsonl"), cand_cap=a.cand_cap, labels=a.labels)
+    print(json.dumps(run.run(max_rounds=a.max_rounds), indent=1, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

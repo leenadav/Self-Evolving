@@ -178,8 +178,8 @@ class ToyAdapter(object):
                 "trace": {"gain": gain, "harm": len(harmed), "collisions": 0, "regressions": len(harmed), "fn_heldout": len(missed),
                           "go_test": "pass", "observations": len(observations or [])}}
 
-    def rerun(self, w, cand):
-        return "VALID" if classify(self._src(cand["artifact"]), bytes.fromhex(w["input_hex"])) == w["expected"] else "INVALID"
+    def rerun(self, w, artifact):   # INTERFACE: rerun(witness, artifact path)
+        return "VALID" if classify(self._src(artifact), bytes.fromhex(w["input_hex"])) == w["expected"] else "INVALID"
 
     def perf(self, artifact):
         return {"ns_op": 1.0, "allocs_op": 0, "bytes_op": 0, "p99_ns": 2.0}

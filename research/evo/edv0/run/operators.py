@@ -69,8 +69,11 @@ def knowledge_values(knowledge):
     out = []
     for k in knowledge:
         p = k.get("payload") or {}
-        for v in p.get("values", []) if isinstance(p, dict) else []:
-            if v not in out:
+        vs = list(p.get("values", [])) if isinstance(p, dict) else []
+        if isinstance(p, dict) and k.get("kind") == "candidate_value" and "value" in p:
+            vs.append(p["value"])
+        for v in vs:
+            if isinstance(v, (int, str)) and not isinstance(v, bool) and v not in out:
                 out.append(v)
     return out
 

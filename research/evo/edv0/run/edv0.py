@@ -11,6 +11,7 @@ Stop rule: two gaps in a row (among gaps triaged missing_capability) admitted by
 back the same admitted set. A stub gate run is labelled and never satisfies the stop rule.
 The economics module only logs; its decision is OFF (DECIDE = False)."""
 import hashlib
+import inspect
 import json
 import os
 import resource
@@ -44,6 +45,24 @@ def gap_key(g):
 def ev_kind(g):
     ev = g.get("evidence") or [{}]
     return ev[0].get("kind", "")
+
+
+def library_files(ad):
+    """{clone-relative path: text} of the tree's non-test, non-vendor Go files: from the adapter if it offers them, else
+    read from its clone_dir (go/internal only, the editable tree)."""
+    if hasattr(ad, "library_files"):
+        return ad.library_files()
+    root = getattr(ad, "clone_dir", None)
+    if not root:
+        return {}
+    out = {}
+    for d, _, fs in os.walk(os.path.join(root, "go", "internal")):
+        for f in fs:
+            if f.endswith(".go") and not f.endswith("_test.go") and "/vendor/" not in d and "/testdata" not in d:
+                p = os.path.join(d, f)
+                with open(p, encoding="utf-8") as fh:
+                    out[os.path.relpath(p, root)] = fh.read()
+    return out
 
 
 def needs_probe(sites, margin=0.1):
@@ -107,18 +126,22 @@ class Run(object):
         fields = [k["payload"] for k in knowledge if k.get("kind") == "field_values" and isinstance(k.get("payload"), dict)]
         files, out = {}, []
         for s in m1.get("sites") or []:
-            rel = s["file"]
+            rel = s.get("path") or s["file"]
             if rel not in files:
-                files[rel] = self.ad.file_text(rel)
-        tree = self.ad.library_files() if hasattr(self.ad, "library_files") else files
+                try:
+                    files[rel] = self.ad.file_text(rel)
+                except (OSError, ValueError):
+                    files[rel] = ""
+        tree = library_files(self.ad) or files
         lib = OP.library(tree)
         labels = [] if self.labels == "supplied" else None
         for k in knowledge if labels is not None else []:
-            lab = (k.get("payload") or {}).get("label") if k.get("kind") == "reference_label" else None
+            p = k.get("payload") or {}
+            lab = (p.get("label") or p.get("family")) if k.get("kind") in ("reference_label", "label") and k.get("provenance") == "supplied" else None
             if isinstance(lab, str) and lab and lab not in labels:
                 labels.append(lab)
         for e in OP.library_register(tree, labels):
-            diff = self.ad.apply_text_edit(e["path"], e["old"], e["new"])
+            diff = self.edit(e["path"], e["old"], e["new"])
             if diff is not None:
                 out.append({"candidate_id": "o" + sha(diff)[:16], "diff": diff, "template": e["template"],
                             "meta": dict({k: e[k] for k in ("value", "value_source", "line", "lib_freq")}, inputs=e["inputs"])})
@@ -128,10 +151,11 @@ class Run(object):
             for v in p.get("values", []) if isinstance(p, dict) else []:
                 prov.setdefault(json.dumps(v), k.get("provenance", "acquired"))
         for s in m1.get("sites") or []:
-            rel, lines = s["file"], files[s["file"]].splitlines()
+            rel = s.get("path") or s["file"]
+            lines = files[rel].splitlines()
             span = range(s["start_line"], s["end_line"] + 1)
             for e in OP.one_atom_replace(rel, lines, span, values, lib) + OP.host_mask_refit(rel, lines, span, fields):
-                diff = self.ad.apply_text_edit(rel, e["old"], e["new"])
+                diff = self.edit(rel, e["old"], e["new"])
                 if diff is None:
                     continue
                 cid = "o" + sha(diff)[:16]
@@ -139,6 +163,27 @@ class Run(object):
                 out.append({"candidate_id": cid, "diff": diff, "template": e["template"],
                             "meta": dict({k: e[k] for k in ("value", "value_source", "line", "lib_freq")}, inputs={"value": vin})})
         return out, lib
+
+    def edit(self, path, old, new):
+        try:
+            return self.ad.apply_text_edit(path, old, new)
+        except ValueError:
+            return None
+
+    def dev_check(self, artifact, m1):
+        """dev_verify, cheap part first: when the adapter can skip its Go tests, run them only for a candidate that already
+        passes on dev traffic (the verdict is the same; only the order of the two checks changes)."""
+        obs = self.plan(m1)
+        kw = {"observations": obs} if obs is not None else {}
+        params = inspect.signature(self.ad.dev_verify).parameters
+        if "observations" not in params:
+            kw = {}
+        if "run_go_test" not in params:
+            return self.ad.dev_verify(artifact, m1, **kw)
+        dv = self.ad.dev_verify(artifact, m1, run_go_test=False, **kw)
+        if dv["verdict"] != C.VALID:
+            return dv
+        return self.ad.dev_verify(artifact, m1, run_go_test=True, **kw)
 
     def acquire(self, gap):
         m1, cur = gap["m1"], self.cur
@@ -176,12 +221,11 @@ class Run(object):
                 continue
             tally["built"] += 1
             c["artifact"], c["artifact_sha256"] = b["artifact"], b["artifact_sha256"]
-            wv = [self.ad.rerun(w["payload"], c) for w in witnesses]
+            wv = [self.ad.rerun(w["payload"], c["artifact"]) for w in witnesses]
             if C.INVALID in wv:
                 tally["witness_invalid"] += 1
                 continue
-            obs = self.plan(m1)
-            dv = self.ad.dev_verify(c["artifact"], m1, observations=obs) if obs is not None else self.ad.dev_verify(c["artifact"], m1)
+            dv = self.dev_check(c["artifact"], m1)
             for w in dv.get("witnesses", []):
                 self.store_witness(gap, c, w)
             if dv["verdict"] == C.VALID:
@@ -225,7 +269,7 @@ class Run(object):
             "acquisition_cost": 0, "application_cost": 0, "benefit": {"baseline": "no-witness", "value": 0}, "fallback": "skip"})
 
     def rerun(self, w, cand):
-        return self.ad.rerun(w["payload"], cand)
+        return self.ad.rerun(w["payload"], cand["artifact"])
 
     def verify(self, gap, cand):
         cur = self.cur
