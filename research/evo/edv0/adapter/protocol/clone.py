@@ -3,6 +3,7 @@
 The production repository is only read (`git archive` of the pinned commit from a local checkout). The clone is a plain directory with
 no .git; `admit` applies an accepted diff in place and appends it to `.evo_admitted.jsonl` inside the clone."""
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -63,13 +64,12 @@ def materialize_tarball(tar_path, dest, sha256):
     asserts equal to the tree hash the key holder ledgered."""
     if os.path.exists(dest):
         raise FileExistsError("clone destination exists: %s" % dest)
-    h = hashlib.sha256()
     with open(tar_path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    if h.hexdigest() != sha256:
-        raise RuntimeError("tarball sha256 %s, expected %s" % (h.hexdigest(), sha256))
-    with tarfile.open(tar_path) as tf:
+        data = f.read()  # read once: the bytes hashed are the bytes extracted
+    got = hashlib.sha256(data).hexdigest()
+    if got != sha256:
+        raise RuntimeError("tarball sha256 %s, expected %s" % (got, sha256))
+    with tarfile.open(fileobj=io.BytesIO(data)) as tf:
         check_tar_members(tf)
         os.makedirs(dest)
         for m in tf.getmembers():
