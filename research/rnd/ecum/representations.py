@@ -31,8 +31,9 @@ stay the same code.
 - The guard: arm_order puts COLD position p at position 2p or earlier, on random spaces and stores.
 - schema_sha256 is a 64-hex string.
 
-Representation 1 is kentries/1 (k_builder.py with interleave.store_order), and is registered below. Representations
-2 and 3 register here once they are built."""
+Representation 1 is kentries/1 (k_builder.py with interleave.store_order). Representation 2 is kjoint/1
+(kjoint_builder.py: a joint recipe table with an explicit applicability test, backing off to the factorised form).
+Both are registered below. Representation 3 (plib/1) registers here once it is built."""
 import json
 import os
 import random
@@ -44,6 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import interleave as IL  # noqa: E402
 import k_builder as KB  # noqa: E402
+import kjoint_builder as KJ  # noqa: E402
 
 
 class KEntries1:
@@ -79,7 +81,39 @@ class KEntries1:
         return json.loads(store_bytes)["n_entries"]
 
 
-REGISTRY = {KEntries1.NAME: KEntries1}
+class KJoint1:
+    """Representation 2: a K-typed joint-table store with an explicit applicability model (kjoint_builder.py)."""
+    NAME = "kjoint/1"
+    SCHEMA = KJ.SCHEMA
+    BUILDER_FILE = os.path.join(HERE, "kjoint_builder.py")
+
+    @staticmethod
+    def schema_sha256():
+        return KJ.schema_sha256()
+
+    @staticmethod
+    def build(log_path):
+        return KJ.build(log_path)
+
+    @staticmethod
+    def shuffle(store_bytes, seed):
+        return KJ.shuffle(store_bytes, seed)
+
+    @staticmethod
+    def marginals(store_bytes):
+        """The app multiset, the rec multiset and the entry count: what SHUFFLED keeps (it permutes app only)."""
+        return KJ.marginals(store_bytes)
+
+    @staticmethod
+    def store_order(cands, store):
+        return KJ.store_order(cands, store)
+
+    @staticmethod
+    def n_entries(store_bytes):
+        return json.loads(store_bytes)["n_entries"]
+
+
+REGISTRY = {KEntries1.NAME: KEntries1, KJoint1.NAME: KJoint1}
 
 
 def get(name):
@@ -150,6 +184,8 @@ def check(rep, n_spaces=200):
 def self_test():
     r = check(get("kentries/1"))
     assert r["ok"] and r["schema_sha256"] == KB.schema_sha256()
+    r = check(get("kjoint/1"))
+    assert r["ok"] and r["schema_sha256"] == KJ.schema_sha256()
 
     class Broken(KEntries1):
         NAME = "broken/1"
@@ -171,7 +207,7 @@ def self_test():
         raise SystemExit("an unknown representation must be refused")
     except KeyError:
         pass
-    print("representations self-test: ok (kentries/1 conforms; a marginal-changing shuffle is caught)")
+    print("representations self-test: ok (kentries/1 and kjoint/1 conform; a marginal-changing shuffle is caught)")
 
 
 def main(argv=None):

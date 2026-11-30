@@ -77,7 +77,8 @@ SCHEMA = "ecum-chain/1"
 RUN_SCHEMA = "ecum-run/1"
 LOGGED = ("SELF",)
 STORE_ARMS = ("FRESH", "SELF", "SHUFFLED", "IRRELEVANT", "ORACLE")
-CODE = ("harness.py", "SHARED_BASE.json", "solver.py", "interleave.py", "representations.py", "k_builder.py", "accept_log.py", "audit_input.py", "harm_stop.py",
+CODE = ("harness.py", "SHARED_BASE.json", "solver.py", "interleave.py", "representations.py", "k_builder.py",
+        "kjoint_builder.py", "accept_log.py", "audit_input.py", "harm_stop.py",
         "../t_space/t_space.py", "../t_space/t_adapter.py")
 DEMO = "/mnt/project-files/t_public/demo_pool"
 PUBLIC = ["engine.py", "probes_train.jsonl"]
@@ -492,6 +493,16 @@ def self_test():
         assert all("later_stage_files" in c for c in doc["canary"]) and len(doc["canary"]) == 48
         assert AI.later_stage_leaks(doc) == 0
         verify_run_log(os.path.join(out, "run_log.jsonl"), key)
+        # the same chain under representation 2: the harness, the guard and the null store do not depend on it
+        kj = dict(_toy_spec(d, "kj", 3, 3, irr=irr), representation="kjoint/1")
+        kseal = run(kj, key, os.path.join(d, "out_kj"))
+        krows = [json.loads(x) for x in open(os.path.join(d, "out_kj", "rows.jsonl"))]
+        kc = {(r["arm"], r["task"]): r["cost"] for r in krows}
+        assert kseal["representation"] == "kjoint/1" and kseal["k_schema_sha256"] == R.get("kjoint/1").schema_sha256()
+        assert all(kc[(a, t)] <= 2 * kc[("FRESH", t)] for t in kj["tasks"] for a in ("SELF", "SHUFFLED", "IRRELEVANT"))
+        assert all(kc[("SELF", t)] == kc[("FRESH", t)] for t in kj["cycles"][0])
+        kdoc = json.load(open(os.path.join(d, "out_kj", "AUDIT_INPUT.json")))
+        assert all(json.loads(open(s["store"], "rb").read())["representation"] == "kjoint/1" for s in kdoc["stores"])
         # tamper: a run-log line edited after the fact fails the seal check
         rl = os.path.join(d, "rl.jsonl")
         shutil.copyfile(os.path.join(out, "run_log.jsonl"), rl)
