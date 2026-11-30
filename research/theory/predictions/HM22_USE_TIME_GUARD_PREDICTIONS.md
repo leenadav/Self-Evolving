@@ -26,3 +26,24 @@ Readings: **supports** (P4 and P5 hold with unguarded wrong ≥ 2); **does not s
 
 ## 4. What would make these wrong
 A promotion rule that already screens the wrong atom on a fresh pool (so no wrong use exists to remove); |C_t| mostly under 4 on targets; atoms whose looseness shows only on the holdout and not in C_t; counts of 1 to 3 uses, where one task flips a reading.
+
+## 5. Scoring of section 3 on the demo replay, and the rate-condition prediction (added after the replay result 0611cb1, relayed by the math lane; I have not read the result file)
+Relayed counts: Carry went from 2 correct + 1 wrong to 2 correct + 0 wrong; t2e has |C_t| = 0 (abstained); the two correct uses accepted 0 near-misses out of 4 to 14; t68f sits exactly at |C_t| = 4; placebo 0 uses.
+
+| Item | Prediction | Outcome | Reading |
+|---|---|---|---|
+| P1 removes the wrong t2e use | 0.65 | met, **by abstention** | My stated reason was wrong: I expected the loose atom to accept some of t2e's near-misses; there were none (|C_t| = 0). The guard did not discriminate. |
+| P2 keeps both correct uses | 0.55 | met | One use is at the edge (|C_t| = 4), so CMIN 4 was close to binding. |
+| P3 both together | 0.38 | met | Post-hoc replay, mechanism check only. |
+| P6 placebo ≤ 1 use | 0.80 | met (0) | |
+| P4, P5 (fresh pool) | 0.50, 0.55 | not yet testable | |
+
+What this shows and does not: H-M-22 as run is a size rule on the demo; the 1/16 rate condition was never exercised, so there is no evidence on whether it discriminates.
+
+### Prediction for the rate condition (fresh pool, before any run)
+Report |C_t| for every use. Among attempted uses with |C_t| ≥ 4:
+- R1: at least one wrong use exists with |C_t| ≥ 4 (so the rate condition has something to reject): 0.25.
+- R2: the rate condition rejects at least one use that the size condition alone would admit: 0.20 (the demo's four to fourteen near-misses were fully rejected by the correct atoms; I expect wrong atoms to look like t2e, i.e. mostly small |C_t|, which the size rule already catches).
+- R3: at least one third of all attempted uses abstain on size (|C_t| < 4): 0.45. This is a cost, not a defect, but it caps correct uses: expect H-M-22 to keep ≥ 0.75 of correct uses with probability 0.50, below my demo-based 0.55.
+- R4: among rejected-by-rate uses, the majority are wrong (precision of the rate rejection ≥ 0.5): 0.60 given R2 occurs.
+Reading: **the rate condition is supported** only if R2 occurs and R4 holds; with P(R2) = 0.20 the most likely outcome (about 0.80) is that it is never exercised again and the amendment can claim only the size rule. The amendment should say that in advance and treat |C_t| < 4 abstention as its own reported quantity.
