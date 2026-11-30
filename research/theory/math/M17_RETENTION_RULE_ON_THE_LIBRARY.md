@@ -10,11 +10,11 @@ Code: `rnd/retention/retention_terms.py` (`--self-test`, `--cap N`).
 
 | Term | Meaning | Estimate | Source |
 |---|---|---|---|
-| p | compatible-task rate, per task in the stream | **0.081** (13 of 160 demo tasks; 13 of 160 in each of pools 9 and 10) | library.json; released 9/10 totals |
+| p | compatible-task rate, per task in the stream | **0.08125** (13 of 160 demo tasks; 13 of 160 in each of pools 9 and 10) | library.json; released 9/10 totals |
 | s | gross saving per compatible task | **V − 88**: a solved gap that the fresh ladder cannot close at any budget, minus the library's median search (rank 88) | library.json |
-| c | upkeep per task | **1,808 checks**: the library's exhaust (median 5,205 candidates) on each open task it does not cover (54 of 68), spread over 160 tasks | library.json |
-| h | expected interference per task | **(1/160)·W**: 1 training pass of 14 fails the holdout, with W the cost of a wrong accepted fix. Carry-over: 1 wrong in 3 uses unguarded, 0 with H-M-23 | library.json; RESULTS_CARRYOVER(_HM22) |
-| D | acquisition cost | **≈ 0 checks**: primitives are harvested from fixes already accepted in other chains, plus a negligible indexing pass | design of `library.py` |
+| c | upkeep per task | **1,808.5 checks**: the library's exhaust on the 54 open tasks it does not cover (of 68), summed (289,366 checks, a MEAN of 5,358.6 per miss; the median is 5,205) and spread over 160 tasks: 289,366 / 160 | library.json |
+| h | expected interference per task | **p_train × (1/14) × W = (14/160)(1/14)W = W/160**: 14 training passes in 160 tasks, 1 of them fails the holdout; W is the cost of a wrong accepted fix. Carry-over: 1 wrong in 3 uses (RESULTS_CARRYOVER.md, Unguarded row: 2 correct, 1 wrong, 198 checks; the guarded Carry row is identical), 0 with H-M-23 (RESULTS_CARRYOVER_HM22.md) | library.json; RESULTS_CARRYOVER(_HM22) |
+| D | acquisition cost | **≈ 0 checks, ASSUMED, not measured**: primitives are harvested from fixes already accepted in other chains; the indexing cost is not measured. D ≈ 0 holds only if the harvested fixes cost nothing extra in the chain | design of `library.py` |
 
 Two points matter for reading these terms.
 - **D ≈ 0 makes H irrelevant.** With D ≈ 0 the rule reduces to p·s > c + h per task, at any H, including the E-CUM
@@ -25,9 +25,9 @@ Two points matter for reading these terms.
   is the value V of a solved gap, not a saved search, and the rule becomes a statement about V.
 
 ## 2. Does the library pass?
-0.081·(V − 88) > 1,808 + W/160, which gives **V > 22,330 + W/13 checks**. The library pays only if one closed gap is
+0.08125·(V − 88) > 1,808.5 + W/160, which gives V > 88 + 22,258 + W/13, i.e. **V > about 22,350 + W/13 checks** (about 22,300 to 22,400 depending on rounding p to 0.081). The library pays only if one closed gap is
 worth at least about 22,300 candidate checks, plus 1/13 of the cost of a wrong fix. Equivalently, the library spends
-22,549 checks per solved task, and **98.7% of its checks go to tasks it does not cover** (demo). Whether 22,300 is acceptable
+22,549 checks per solved task: (3,774 on the 14 training passes, the sum of their frequency ranks, + 289,366 on the 54 misses) / 13 holdout covers. **98.7% of its checks go to tasks it does not cover**: 289,366 / 293,140 (demo). Whether 22,300 is acceptable
 is a value judgement about a closed gap, not a number the data gives.
 
 **Where the cost is, and the obvious lever.** The cost is almost all upkeep c: exhaustive search on incompatible
@@ -47,7 +47,7 @@ three gaps.
 1. **It conditions on success.** Uncovered tasks drop out, but they carry 98.7% of the library's checks. A
    cumulative-budget metric charges them. The rank-cap result above is invisible in bits and dominant in cost.
 2. **It is a log-ratio, not an additive cost.** A 3.4-bit gain on a 1,385-check search saves about 1,300 checks.
-   That is small next to the about 289,000 spent on the misses. Medians of log-ratios do not add up to a budget.
+   That is small next to the 289,366 spent on the misses. Medians of log-ratios do not add up to a budget.
 3. **It is relative to an order, not to a fresh algorithm.** Both orders use the library. Against the fresh ladder
    the comparison is success versus failure, not speed.
 
