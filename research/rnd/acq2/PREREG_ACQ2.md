@@ -1,9 +1,11 @@
 # ACQ-2 prereg: active acquisition against passive labels, with the budget set from the problem's size
 
-**DRAFT rev 2** (30 Nov 2026, integration engineer). This is the follow-up to ACQ-1, whose seed-11 verdict was
+**DRAFT rev 3** (30 Nov 2026, integration engineer). This is the follow-up to ACQ-1, whose seed-11 verdict was
 INCONCLUSIVE. Rev 1 takes the PI's decisions, which include the math lane's re-derivation. Rev 2 adds the contract falsifier's six
 tightenings: the tie floor, per-seed consistency, the invalid-record sensitivity, the placebo wording, the
-label-blindness check and a design-effect power row. It is frozen by
+label-blindness check and a design-effect power row. Rev 3 takes the PI's rulings on the math lane's power
+simulation: the learned Q-M-27 prior is the primary active arm, McNemar at k = 64 replaces k_t = H_t as the
+secondary, and the math lane's power tables are added (§6). Nothing has run, so this is a design change. It is frozen by
 `PREREG_ACQ2.sha256` after the contract falsifier's read and before any bundle for seeds 21 to 23 exists. Later changes
 are new revisions with a new hash. Not decisive. R&D under `research/rnd/`. LLM off, zero spend, no sealed data. Where
 this file is silent, PREREG_ACQ1 rev 3 (`d752c40e…`) governs, then M09 and M11.
@@ -19,8 +21,13 @@ every arm. Within 8 calls, each arm hit on 3 of 30 tasks, so there were only 2 a
 The changes:
 1. **Cap 128.** This is above the largest static H seen so far, 97. Each `labels.json` already holds 128 labels.
 2. **The primary is a paired sign test on calls to site, censored at 128**, in place of McNemar at k = 8.
-3. **The secondary is McNemar at the per-task budget k_t = H_t.** H_t is the planner's static site count, written to
-   a hashed k-table before any oracle call.
+3. **The secondary is McNemar at a fixed k = 64** (rev 3). The per-task budget k_t = H_t, the planner's static site
+   count written to a hashed k-table before any oracle call, is kept only as an exploratory readout. In the math
+   lane's weak model it has power 0.61 against 0.81 for k = 64, because one sweep finds the gap only with
+   probability π.
+3a. **The primary active arm is A-learned** (rev 3): the ACQ-1 site planner ordered by the frozen Q-M-27 learned prior
+   (#234). With the hand prior (ρ 0.887), the prior comparison has power 0.11 at n = 90. With the learned prior
+   (ρ 0.525) it has about 0.70.
 4. **Three fresh seeds × 30 tasks = 90**, with per-seed results reported beside the pooled one. H clusters by seed.
 5. **The frozen L5 arm is a registered extra comparator** (addendum #254, merged), at its frozen cap of 64 (§3).
 6. The ACQ-1 wording "H_eff = 2·mean(A-rand calls) − 1" is dropped as a size estimate, because calls count
@@ -66,7 +73,8 @@ how does the planner compare with fixed no-LLM acquisition policies (L5)?
 
 | Arm | Code and settings | Role |
 |---|---|---|
-| **A-pool** | `acq1/planner.py --unit site --order pool --budget 128` (`f5a0ec5a…`) | primary active arm |
+| **A-learned** | `qm27/e2e/planner_learned.py --budget 128 --weights qm27/e2e/weights_learned.json` (`765d9cbf…`; weights `4b29b920…`; features `qm27/qm27.py` `a74e2435…`). It is ACQ-1's site planner with the sites ordered by the Q-M-27 learned prior, trained on seeds 5 to 7 only, so it is clean for seeds 21 to 23 | **primary active arm** |
+| A-pool | `acq1/planner.py --unit site --order pool --budget 128` (`f5a0ec5a…`): the hand prior | secondary |
 | **P** | `acq1/passive_a0.py --ks <GRID ∪ {k_t}>` (`c95eeb9b…`): frozen A0 M1 rev 3, pipeline `4d17b18b…`, R-label, the first k labels | primary comparator |
 | A-rand | `planner.py --unit site --order rand --budget 128` | placebo for the prior |
 | P0 | the first label that disagrees with T | ideal passive floor, descriptive only |
@@ -106,19 +114,19 @@ Settings:
 - Without this, P would be charged for the grid and the other arm would not.
 - Comparisons that do not involve P use exact calls.
 
-**Primary: the paired sign test, A-pool vs P, over the 90 tasks.**
-- On each task, A-pool wins if its aligned calls are fewer than P's. P wins if P's are fewer. Censored counts as
+**Primary: the paired sign test, A-learned vs P, over the 90 tasks.**
+- On each task, A-learned wins if its aligned calls are fewer than P's. P wins if P's are fewer. Censored counts as
   above 128.
 - A tie is equal aligned calls, including both arms censored. Ties are dropped.
 - The test is the exact one-sided binomial with p = ½ over the non-tied tasks, at α = 0.05, in each direction.
 
 **Supported** needs all four of these:
-1. the sign test in A-pool's favour has p < 0.05;
+1. the sign test in A-learned's favour has p < 0.05;
 2. **the tie floor (CF (1)):** at least 20 of the 90 tasks are non-tied in the primary. Fewer than 20 makes the
    verdict Inconclusive, whatever p is;
-3. **per-seed consistency (CF (2)):** in each of the 3 seeds, A-pool's wins minus P's wins on the primary is ≥ 0;
-4. **the placebo clause (CF (4)):** on exact calls, A-pool's strict wins over A-rand are at least A-rand's strict wins
-   over A-pool, with ties excluded. This is the ACQ-1 placebo condition, kept.
+3. **per-seed consistency (CF (2)):** in each of the 3 seeds, A-learned's wins minus P's wins on the primary is ≥ 0;
+4. **the placebo clause (CF (4)):** on exact calls, A-learned's strict wins over A-rand are at least A-rand's strict
+   wins over A-learned, with ties excluded. This is the ACQ-1 placebo condition, kept.
 
 **Falsified:** the sign test in P's favour has p < 0.05. Nothing else is added to Falsified.
 
@@ -126,8 +134,8 @@ Settings:
 
 **Invalid records (CF (3)).** The verdict is computed twice:
 - (i) with each invalid record counted as censored for its own arm. The release blanks every arm of an invalid task
-  (H3), so this is applied as the worst case for the invalid arm. If A-pool is the invalid arm, the task is an A-pool
-  loss in the primary and in the placebo comparison. If any other arm is invalid, the task is a tie in every
+  (H3), so this is applied as the worst case for the invalid arm. If A-learned is the invalid arm, the task is an
+  A-learned loss in the primary and in the placebo comparison. If any other arm is invalid, the task is a tie in every
   comparison;
 - (ii) with every task that has any invalid record dropped from all comparisons.
 
@@ -135,47 +143,51 @@ If (i) and (ii) give different verdicts, the verdict is **Inconclusive**. Invali
 
 **The wording of a Supported verdict (CF (4)).** It reads: "active querying plus first-failure tracing found the site
 in fewer oracle calls than the frozen passive arm at an equal budget". It does not claim that the gap-aligned prior
-beats a shuffled order. That claim needs the A-pool vs A-rand secondary on its own, and this design is not powered
-for it.
+beats a shuffled order. That claim is made only by secondary 2 below, on its own one-sided test.
 
 **Per-seed reporting.** The verdict is pooled over the 90 tasks. Beside it, the same counts (wins, losses, ties and
 p) are given for each seed. No per-seed verdict is drawn.
 
 **Secondaries, reported in this order, with no verdict of their own:**
-1. McNemar, exact one-sided, A-pool vs P, on "found within k_t" per task.
-   - For a planner, that is exact calls ≤ k_t and not censored.
-   - For P, it is calls ≤ k_t, with k_t on P's schedule.
-2. The same for A-rand vs P.
-3. A-pool vs A-rand: the sign test on exact calls.
-4. A-pool vs L5-A: the sign test on min(calls, 64) for both. L5-A vs P on aligned calls with min(·, 64) for both.
-   L5-L and L5-M vs A-pool the same way, as sensitivity.
-5. McNemar A-pool vs P at k = 64, which links to ACQ-1's cap.
-6. Per arm: P(found within k) for k in GRID, P(found within k_t), mean and median calls censored at 128, and the
+1. McNemar, exact one-sided, A-learned vs P, on "found within 64": exact calls ≤ 64 for the planner, and P's calls ≤ 64.
+   The same for A-pool and A-rand vs P.
+2. **A-learned vs A-rand: the sign test on exact calls, one-sided, α 0.05.** This is the only test of "the learned
+   prior beats shuffled order". Its power is about 0.70 at n = 90 (§6). A p < 0.05 supports that claim. **A null
+   here is never read as evidence that priors do not help.**
+3. A-learned vs A-pool, the learned vs the hand prior: the sign test on exact calls.
+4. **A-pool vs A-rand: underpowered and exploratory.** Its power is 0.11 at n = 90 (§6). It is reported, with no
+   claim either way.
+5. A-learned vs L5-A: the sign test on min(calls, 64) for both. L5-A vs P on aligned calls with min(·, 64) for both.
+   L5-L and L5-M vs A-learned the same way, as sensitivity.
+6. **Exploratory:** McNemar at k_t = H_t for each active arm vs P.
+7. Per arm: P(found within k) for k in GRID, P(found within k_t), mean and median calls censored at 128, and the
    number found within the cap.
 
 **Size readouts, separate from the verdict:**
 - Static H_t per task, from the k-table: the median, the IQR and the two modes, per seed and pooled.
-- π̂ (M11) for A-pool and A-rand: the share of tasks whose first query at the key site uses a gap input. It needs
+- π̂ (M11) for A-learned, A-pool and A-rand: the share of tasks whose first query at the key site uses a gap input. It needs
   the key, so the key holder computes it. It is reported in diagnostics only, never in the per-task release.
 - 1/β per task, the median.
 
 ## 5. Predictions and expectations, stated before the run
 
 These are the math lane's figures, via the PI.
-- **At k_t = H_t, A-rand ≈ 0.67 and P ≈ 0.17** in P(found within k_t). So the McNemar secondary is expected to
-  favour active querying clearly.
-- **The primary sign test is expected to favour A-pool.** The frozen A0 localising from R-label rarely finds the site
+- **At k_t = H_t, A-rand ≈ 0.67 and P ≈ 0.17** in P(found within k_t). That readout is now exploratory (§0, change
+  3). At k = 64, the secondary McNemar is also expected to favour active querying clearly.
+- **The primary sign test is expected to favour A-learned.** The frozen A0 localising from R-label rarely finds the site
   at any budget. On seed 11, used for power only, P was found within 64 on 5 of 30 tasks.
   - That would reflect A0's localisation losses at least as much as the value of choosing inputs.
   - On the tuning set, the ideal floor P0 met a disagreeing label within 64 on 80% of tasks (ACQ-1 §7).
   - **A Supported verdict means that active querying with first-failure tracing beats the frozen passive arm at an
     equal budget, not the best possible use of passive labels.**
-- **A-pool vs A-rand.** M11 predicts the hand prior's gain at about 0.17 bits of site rank. That is small, and this
-  n is not powered for it. A near tie is expected, with A-pool slightly ahead.
-  - **The placebo condition can therefore make the verdict Inconclusive even when the P comparison succeeds.** That
-    outcome is stated now as a possible result, not as a design failure.
-- **A-pool vs L5.** A tie is expected. If it comes, the gain over P is from querying plus tracing, and the gap-aligned
-  prior adds little. The learned prior is tested separately, in Q-M-27 and E2E.
+- **A-learned vs A-rand.** On the Q-M-27 test seeds, the learned prior's rank ratio was 0.525. The expected outcome
+  is that A-learned wins more tasks than A-rand, with power about 0.70 at n = 90. **The placebo condition could still
+  make the verdict Inconclusive even when the P comparison succeeds.** That outcome is stated now as a possible
+  result, not as a design failure.
+- **A-pool vs A-rand.** M11 predicts the hand prior's gain at about 0.17 bits of site rank, so a near tie is
+  expected.
+- **A-learned vs L5.** A-learned is expected to be ahead, by about the margin it holds over A-rand. A tie would mean
+  the gain over P is from querying plus tracing.
 - **M09 Prop 2.** On the high-H mode, H (about 80) exceeds 1/β (about 42). So passive labels with an ideal localiser
   are not expected to lose there. Any gain over P on those tasks is expected to come from A0's localisation, not from
   H < 1/β.
@@ -188,6 +200,8 @@ The model:
 - A-pool's 9-to-32 bin is split evenly between 16 and 32.
 - The arms are independent within a task.
 - Weaker effects are modelled by moving A-pool's distribution towards P's.
+- Seed 11 ran the hand prior, A-pool. Its marginals stand in for A-learned's here as a conservative proxy, since the
+  learned prior ranks the gap's site higher (ρ 0.525 against 0.887).
 - Each figure comes from 20,000 simulated studies at α = 0.05, one-sided.
 
 | Scenario | Sign n = 30 | n = 60 | n = 90 | McNemar k = 64, n = 30 | n = 90 |
@@ -210,6 +224,24 @@ What the table does and does not cover:
   test.
 - `python3 -B power.py` reproduces the table, and `--self-test` checks the size and the arithmetic.
 
+**The math lane's power simulation** (rev 3). H is taken from Q-M-27's 84 tasks, n = 30, censored at 128. The
+scenarios: seed-11-like; weak, with π = 0.5 and P twice as good; and high-H tasks only. Correlated misses within pairs
+make these figures conservative.
+
+| Test | seed-11-like | weak | high-H only |
+|---|---|---|---|
+| Primary: sign test on calls, censored at 128 | 1.00 | 0.80 | 0.98 |
+| McNemar at k = 64 (secondary 1) | 1.00 | 0.81 | 0.96 |
+| McNemar at k_t = H_t (now exploratory) | — | 0.61 | — |
+| McNemar at k = 8 (ACQ-1's primary) | ≤ 0.60 | | |
+
+The prior comparison, as a sign test on exact calls, from the same simulation:
+
+| Prior | ρ | n = 30 | n = 90 | n = 300 |
+|---|---|---|---|---|
+| Hand (A-pool vs A-rand) | 0.887 | 0.07 | 0.11 (PI's figure) | 0.24 |
+| Learned (A-learned vs A-rand) | 0.525 | 0.34 | 0.70 | 0.99 |
+
 ## 7. Code (frozen by name; it lands in a separate PR after this prereg, MF10 rule (a))
 
 These files are added under `research/rnd/acq2/` in the PR after this one. Their sha256 must equal these values, and
@@ -220,7 +252,7 @@ the key holder checks them before the run. Any difference is a new prereg revisi
 | `h_table.py` | `62ce6fdf773391f5a76900f8a675caac1c079551ea590770f99ce5fb0189afa9` | writes the k-table (H_t, k_t) before any oracle call, and the label-blindness check |
 | `score_acq2.py` | `eebb670fc5e9507be82d8991fe7711ccaeada2b4cfe8299d45d2ea8fa253c1c7` | the ACQ-2 scorer over the audited ACQ-1 scorer |
 | `power.py` | `8686338a7a2a0d247591aabc3208415cf3d704613baefdbf9a2d52527e9f809e` | the power plan of §6, with the design-effect row |
-| `verdict_acq2.py` | `ff58a98a47abe78b6028cc6c90070c1bf5c4ecd2405a842f8ecf435d4d7b6fa4` | the §4 verdict and secondaries, a pure function of the three released per-seed score files |
+| `verdict_acq2.py` | `e135ee99288248164aa0102de155f921093c79e94f12b76bc6aa4f11e94f8e98` | the §4 verdict and secondaries, a pure function of the three released per-seed score files |
 
 All four have a `--self-test`. `h_table.py`'s self-test includes the label-blindness check on a synthetic bundle
 that holds a `labels.json` and a `*.hidden` file. `verdict_acq2.py`'s self-test holds the contract falsifier's three
