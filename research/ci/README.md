@@ -53,3 +53,8 @@ pre-registration as of `ddff95f`; `c85bc2c` changed one path reference in it wit
 - A deliberate change to a program's code (the decisive template's arms, the E1 run config, the SYSTEM.json
   files, or a new program file) updates `decisive_tree_hashes.json` in the same reviewed change; R&D work under
   `research/rnd/` goes in its own pull request, apart from protected files.
+- A pull request runs only the suites its change touches (`affected.py`): a suite runs when a changed file is in
+  its package or in a package its sources name. A change to a protected path (PREREG, `research/experiments/`,
+  `research/falsification/`, `research/contracts/`, `research/ci/`, `.github/`), to a shared library (a package
+  the suites of two or more other packages use) or to a file in no package runs every suite. A push to main, the
+  nightly run and a manual run always run every suite. `affected.py --base REV` prints the selection.

@@ -15,7 +15,9 @@ A suite that must not run in CI goes in "not_run" with its reason. Standard libr
 Usage (from the repository root):
   run_suites.py --check-registry
   run_suites.py --matrix [--tier pr|nightly]          JSON list of shards with work, for the CI matrix
-  run_suites.py --shard NAME [--tier pr|nightly] [--summary FILE]
+  run_suites.py --shard NAME [--tier pr|nightly] [--changed-from REV] [--summary FILE]
+                                                      (--changed-from: a pull request runs only the suites its
+                                                      change touches, by research/ci/affected.py)
   run_suites.py --only ID [ID ...]
   run_suites.py --self-test
 """
@@ -337,6 +339,8 @@ def main(argv=None):
     ap.add_argument("--only", nargs="+")
     ap.add_argument("--tier", choices=TIERS, default="pr")
     ap.add_argument("--summary")
+    ap.add_argument("--changed-from", default="",
+                    help="run only the suites a change since REV touches (research/ci/affected.py); empty: all")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
@@ -372,6 +376,20 @@ def main(argv=None):
     if a.only and len(suites) != len(set(a.only)):
         print("unknown suite id in --only")
         return 2
+    if a.changed_from:
+        import affected
+        deps = affected.dependencies(reg["suites"], tracked_py(ROOT), lambda f: (ROOT / f).read_text("utf-8", "replace"))
+        full, why, ids = affected.select(reg["suites"], affected.changed_files(ROOT, a.changed_from), deps)
+        if not full:
+            suites = [s for s in suites if s["id"] in set(ids)]
+        note = "suite selection since %s: %s; %s" % (a.changed_from, "full" if full else "affected only", why)
+        print(note, flush=True)
+        if a.summary:
+            with open(a.summary, "a", encoding="utf-8") as f:
+                f.write(note + "\n\n")
+        if not suites:
+            print("suites: 0 run (this change touches no suite of this shard)")
+            return 0
     return run(suites, ROOT, a.summary, gh=bool(os.environ.get("GITHUB_ACTIONS")))
 
 
