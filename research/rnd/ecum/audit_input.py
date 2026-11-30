@@ -52,7 +52,7 @@ class AuditInput:
         self.builder = builder
         self.frozen = {"arm_tree_sha256": {a: tree_sha(v["tree"]) for a, v in sorted(arms.items())},
                        "k_builder_sha256": sha_file(builder)}
-        self.stores, self.canary = [], []
+        self.stores, self.canary, self.stopped = [], [], []
 
     def add_store(self, arm, chain, cycle, log, outdir, received_sha256, source_arm=None, shuffle_seed=None):
         """Export the prefix and build the store; returns (store path, store sha256).
@@ -97,6 +97,18 @@ class AuditInput:
         self.stores.append(rec)
         return sp, h
 
+    def add_stopped(self, arm, chain, cycle, received_sha256, rule="empty"):
+        """Point 8 after a harm stop (PREREG_E_CUM §5): the store this arm received must be exactly what the stop rule
+        prescribes. Under the current text that is the empty store (b""), so its sha must be sha256(b""). This is an
+        expected-value check, never a skip: a harness that hands a non-empty store after a stop fails it."""
+        if rule != "empty":
+            raise ValueError("unknown harm-stop rule %r" % rule)
+        if not (isinstance(received_sha256, str) and len(received_sha256) == 64):
+            raise ValueError("received_sha256: the 64-hex sha the arm was handed, recorded at hand-over")
+        self.stopped.append({"arm": arm, "chain": chain, "cycle": cycle, "rule": rule,
+                             "expected_store_sha256": hashlib.sha256(b"").hexdigest(),
+                             "received_store_sha256": received_sha256})
+
     def add_canary(self, arm, chain, cycle, task, order, marker_name, marker_bytes, start_listing, later_stage_files):
         """later_stage_files: {relpath: sha256} of every file of every LATER stage of this task's chain in T (the
         key holder's chain assembly supplies it; {} for a chain's last stage). It is required, so the audit's
@@ -109,7 +121,8 @@ class AuditInput:
 
     def doc(self):
         return {"schema": SCHEMA, "frozen": self.frozen, "arms": self.arms,
-                "k_builder": {"path": self.builder, "argv": list(ARGV)}, "stores": self.stores, "canary": self.canary}
+                "k_builder": {"path": self.builder, "argv": list(ARGV)}, "stores": self.stores, "canary": self.canary,
+                "stopped": self.stopped}
 
     def write(self, path):
         with open(path, "w") as f:
@@ -194,6 +207,15 @@ def self_test():
         assert later_stage_leaks(doc) == 0
         doc["canary"][0]["start_listing"]["src/helper.py"] = "cd" * 32  # a later stage's file, under another name
         assert later_stage_leaks(doc) == 1
+        ai4 = AuditInput({"SELF": {"tree": tree, "uid": 61001}})
+        ai4.add_stopped("SELF", "c1", 3, hashlib.sha256(b"").hexdigest())
+        assert ai4.doc()["stopped"][0]["expected_store_sha256"] == ai4.doc()["stopped"][0]["received_store_sha256"]
+        for bad in (("x" * 64, "other-rule"), ("ab", "empty")):
+            try:
+                ai4.add_stopped("SELF", "c1", 4, bad[0], rule=bad[1])
+                raise AssertionError("add_stopped must refuse %s" % (bad,))
+            except ValueError:
+                pass
         print("audit_input self-test: ok")
     finally:
         shutil.rmtree(d)

@@ -36,7 +36,9 @@ and tested here on toy tasks and public demo chains only, never on sealed data.
    A mismatch is a provenance violation, and the run stops as invalid. A dev accept of SELF (only SELF's log feeds a
    store) is appended to SELF's HMAC log by the harness (MF1, MF2).
 4. **The harm stop (§5)**, after all arms finish cycle j >= 2: harm_stop.stop over the cycle's uncharged costs,
-   SELF against FRESH. If the bit is set, SELF's store is empty from cycle j + 1 on, and the stop is recorded.
+   SELF against FRESH. If the bit is set, SELF's store is empty from cycle j + 1 on, and the stop is recorded. Audit
+   point 8 then checks, as an expected value, that each later SELF store received is the empty store (the
+   "stopped" list of AUDIT_INPUT.json). It is never skipped.
 
 **Outputs, in OUTDIR:**
 - `rows.jsonl`: one line per (arm, cycle, task), with cost, censored, the received store sha and the candidate sha. It
@@ -223,7 +225,7 @@ class Chain:
                 return f.read(), 0.0, None
         stopped = self.stopped_from is not None and j >= self.stopped_from
         if arm == "SELF" and stopped:
-            return b"", 0.0, None
+            return b"", 0.0, {"stopped": True}
         pre = os.path.join(self.out, "audit", "_tmp_prefix")
         with open(pre, "wb") as f:
             f.write(KB.prefix(self.self_log, j))
@@ -312,7 +314,12 @@ class Chain:
             p, measured = self.hand_over(arm, j, b)
             self.run.add("hand-over", arm=arm, cycle=j, store_sha256=measured, kbuilder_cpu_s=round(cpu, 6),
                          store_bytes=len(b))
-            if aud is not None:
+            if aud is not None and aud.get("stopped"):
+                # point 8 after a stop is an expected-value check: the received store must be the empty store
+                self.audit.add_stopped(arm, self.chain, j, measured)
+                if measured != sha(b""):
+                    raise Invalid("%s received a non-empty store at cycle %d after the harm stop" % (arm, j))
+            elif aud is not None:
                 self.audit.add_store(arm, self.chain, j, aud["log"], os.path.join(self.out, "audit"), measured,
                                      source_arm=aud["source_arm"], shuffle_seed=aud.get("shuffle_seed"))
             for tid in self.spec["cycles"][j - 1]:
@@ -506,6 +513,25 @@ def self_test():
             raise AssertionError("a repeated task must be refused")
         except Invalid:
             pass
+        # a harm stop at cycle 2 (forced: the guard makes a real one impossible here): SELF's later stores are the empty
+        # store, checked as an expected value in the audit input, never skipped
+        real = HS.stop
+        HS.stop = lambda rows, seed: (True, {"breaches": 1, "forced": True}) if seed.endswith(":c2") else real(rows, seed)
+        try:
+            out2 = os.path.join(d, "out_stop")
+            spec2 = _toy_spec(d + "/s", "c2", 2, 3)
+            st = run(spec2, key, out2)
+        finally:
+            HS.stop = real
+        assert st["stopped_from_cycle"] == 3 and st["harm_stop"]["2"]["stop"] is True
+        doc2 = json.load(open(os.path.join(out2, "AUDIT_INPUT.json")))
+        assert [(x["arm"], x["cycle"]) for x in doc2["stopped"]] == [("SELF", 3)]
+        assert doc2["stopped"][0]["received_store_sha256"] == doc2["stopped"][0]["expected_store_sha256"] == sha(b"")
+        assert {(x["arm"], x["cycle"]) for x in doc2["stores"]} == {("SELF", 1), ("SELF", 2), ("SHUFFLED", 1),
+                                                                     ("SHUFFLED", 2), ("SHUFFLED", 3)}
+        rows2 = {(r["arm"], r["task"]): r["cost"] for r in map(json.loads, open(os.path.join(out2, "rows.jsonl")))}
+        t3 = spec2["cycles"][2]
+        assert all(rows2[("SELF", t)] == rows2[("FRESH", t)] for t in t3)  # SELF runs as FRESH after the stop
         # the shared-base allow-list: a listed file must be in stage 1 of its T chain, and never in later_stage_files
         sp2 = json.loads(json.dumps(spec))
         t1, t2 = spec["cycles"][0][0], spec["cycles"][1][0]
