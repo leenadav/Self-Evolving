@@ -20,7 +20,7 @@ E2 (unguarded): accepted 14, all (covers) 12, wrong 2 (0.143). E3 (guarded): acc
 | E4 wrong rate not below E3's | 0.50 | E4 accepted 0, rate undefined | not evaluable |
 | wrong removed | median 1 | 1 | hit |
 | covers lost | median 1 | 2 | above the median |
-| E.6 reading | Replicates 0.22; Does not 0.18; Inconclusive 0.60 | **Replicates (thin)** | **the realised reading had my lowest prior (0.22); the 0.60 Inconclusive did not occur** |
+| E.6 reading | Replicates 0.22; Does not 0.18; Inconclusive 0.60 | **Replicates (thin)** | **the realised reading had a low prior (0.22; the lowest was Does not replicate, 0.18); the 0.60 Inconclusive did not occur** |
 
 The main miss: I put 0.55 on E2 wrong < 2 (the pair spent). E2 wrong was exactly 2, one task above that line. The Inconclusive mass was too large, and the counts of accepts were low: E2 accepted 14 against a median of 6 (the demo's 7 accepts on 9 false-negative tasks, shrunk hard, was too pessimistic for this pool mix).
 
