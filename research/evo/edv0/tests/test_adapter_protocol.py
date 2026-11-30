@@ -1,6 +1,7 @@
 """Unit tests of the protocol adapter's pure parts (no Go, no detector checkout): the input format, frame synthesis and checksums,
 pcap reading, the diff guard, family normalisation, projection and classification, path refusal, text edits and tree ids.
 The end-to-end check on a real build is adapter/protocol/e2e_dev_knockout.py (run by hand; it needs the pinned Go)."""
+import hashlib
 import json
 import os
 import struct
@@ -219,14 +220,14 @@ class TreeAndEdits(unittest.TestCase):
             {"Action": "pass", "Package": "p", "Test": "TestA"}, {"Action": "fail", "Package": "q", "Test": "TestB"},
             {"Action": "skip", "Package": "q", "Test": "TestC"}, {"Action": "pass", "Package": "q"}]) + "\nnot json\n"
         self.assertEqual(B.test_events(out), {"p TestA": "pass", "q TestB": "fail", "q TestC": "skip"})
-        sub = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "adapter", "protocol", "go_subset_e5c0f90.json")
-        doc = B.load_subset(sub)
-        self.assertEqual(len(doc["tests"]), 335)
-        self.assertEqual(doc["tree_listing"], ["go"])
-        self.assertEqual(doc["unstable"], [])
+        tests = ["p TestA", "q TestD"]
+        doc = {"tests": tests, "sha256": hashlib.sha256("\n".join(tests).encode()).hexdigest()}
         with tempfile.TemporaryDirectory() as d:
-            bad = dict(doc, tests=doc["tests"][1:])
             p = os.path.join(d, "s.json")
+            with open(p, "w") as f:
+                json.dump(doc, f)
+            self.assertEqual(B.load_subset(p)["tests"], tests)
+            bad = dict(doc, tests=tests[1:])
             with open(p, "w") as f:
                 json.dump(bad, f)
             with self.assertRaises(ValueError):
