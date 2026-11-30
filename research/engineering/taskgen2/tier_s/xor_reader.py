@@ -6,8 +6,10 @@ Gate: over >= 200 public-draw tasks, FAIL if the Wilson 95% lower bound of the t
 conditioning: parity true on every witness) is read after the main result and must be detected the same way (lower bound above chance), else the main pass reads NOT TESTED (check was deaf)."""
 import hashlib
 import itertools
+import json
 import math
 import os
+import statistics
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -61,7 +63,22 @@ def task_hit(hexes, true_set):
     return (1.0 / len(tied) if tuple(sorted(true_set)) in tied else 0.0), len(r)
 
 
-def gate(rows):
+ALPHA_LOOK = 0.05 / 3   # one look plus two reserve rounds (CF): Bonferroni one-sided alpha per look
+Z_LOOK = statistics.NormalDist().inv_cdf(1 - ALPHA_LOOK)   # 2.1280
+
+
+def rows_from_pool(out):
+    """Gate rows read from the pool files exactly as the arms see them: probes_train.jsonl hex; the true set from keyholder/<id>/claims.json (key holder side)."""
+    rows = []
+    for tid in sorted(os.listdir(os.path.join(out, "pool"))):
+        with open(os.path.join(out, "pool", tid, "probes_train.jsonl")) as f:
+            hexes = [json.loads(x)["hex"] for x in f if x.strip()]
+        with open(os.path.join(out, "keyholder", tid, "claims.json")) as f:
+            rows.append((hexes, tuple(json.load(f)["fields"])))
+    return rows
+
+
+def gate(rows, z=None):
     """rows: [(hexes, true field set)]. chance = max(mean 1/(number of ranked sets), best constant guess: largest share of tasks with the same true set).
     FAIL if the Wilson 95% lower bound of the (tie-credited) top-1 rate exceeds chance. Valid only for n >= 200 (reported)."""
     hits, inv, cnt = 0.0, 0.0, {}
@@ -72,6 +89,7 @@ def gate(rows):
         key = tuple(sorted(true))
         cnt[key] = cnt.get(key, 0) + 1
     n = len(rows)
-    lo = VT.wilson_lower(hits, n)
+    z = Z_LOOK if z is None else z
+    lo = VT.wilson_lower(hits, n, z)
     chance = max(inv / n, max(cnt.values()) / float(n))
-    return {"n": n, "top1": hits, "rate": hits / float(n), "wilson_lower": lo, "chance": chance, "n_ge_200": n >= 200, "FAIL": lo > chance}
+    return {"n": n, "top1": hits, "rate": hits / float(n), "wilson_lower": lo, "chance": chance, "z": z, "n_ge_200": n >= 200, "FAIL": lo > chance}

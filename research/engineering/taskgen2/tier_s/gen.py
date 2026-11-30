@@ -18,7 +18,7 @@ def entry(seed, j, k):
     return {"pid": "s" + hashlib.sha256(("tier-s-pid:%s:%d" % (seed, j)).encode()).hexdigest()[:10], "atom_kind": "parity", "field_widths": [1] * k}
 
 
-def build(seed, n, kind="chain", indep_share=0.125, free_parity=True):
+def build(seed, n, kind="chain", indep_share=0.125, free_parity=True, agree_share=None):
     """n tasks. kind 'chain': k = 2 or 3 by a seeded fair coin; 'placebo': k = 1. Returns [{id, k, kind, task, parts, redraws}]."""
     rng = random.Random("tier-s-plan:%s:%s" % (kind, seed))
     out, taken = [], set()
@@ -34,6 +34,8 @@ def build(seed, n, kind="chain", indep_share=0.125, free_parity=True):
                 break
         else:
             raise E.RedrawExceeded("tier S task %d: no fresh MF4 ids in 50 redraws" % j)
+        if agree_share is not None:
+            task["parity_agree_share"] = float(agree_share)
         eng, ora = EM.compile_src(task["engine_src"]), EM.compile_src(task["oracle_src"])
         prng = random.Random("tier-s-probes:" + tseed)
         parts = {part: PR.make_part(task, prng, 180, eng, ora, indep_share=indep_share, part_seed="%s:%s" % (tseed, part)) for part in ("train", "holdout")}
@@ -41,3 +43,18 @@ def build(seed, n, kind="chain", indep_share=0.125, free_parity=True):
         out.append({"id": "s" + hashlib.sha256(("tier-s-id:" + tseed).encode()).hexdigest()[:12], "k": k, "kind": kind, "task": task, "parts": parts,
                     "fields": sorted([site["o"]] + list(site["srcs"])), "target": site["o"], "c": site["c"]})
     return out
+
+
+def write_pool(tasks, out):
+    """Emit tier S tasks as the arms see them (same files as pool.write: engine.py, probes_train.jsonl, probes_holdout.jsonl, task.json; oracle.py and claims beside, never inside)."""
+    for r in tasks:
+        d = os.path.join(out, "pool", r["id"])
+        os.makedirs(d, exist_ok=True)
+        PL._text(os.path.join(d, "engine.py"), r["task"]["engine_src"])
+        for part, rows in r["parts"].items():
+            with open(os.path.join(d, "probes_%s.jsonl" % part), "w") as f:
+                for m, lab, _ in rows:
+                    f.write(__import__("json").dumps({"hex": m.hex(), "label": lab}) + "\n")
+        k = os.path.join(out, "keyholder", r["id"])
+        os.makedirs(k, exist_ok=True)
+        PL._dump({"fields": r["fields"], "target": r["target"], "c": r["c"], "k": r["k"], "kind": r["kind"]}, os.path.join(k, "claims.json"), sort_keys=True)
