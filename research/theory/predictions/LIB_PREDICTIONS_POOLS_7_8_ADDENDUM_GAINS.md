@@ -1,5 +1,7 @@
 # Addendum to LIB_PREDICTIONS_POOLS_7_8.md: what the released pool 5/6 gain lists add (theorist)
 
+**LABEL: written after the pools 7/8 primary totals were released (about 11:48:41Z to 11:48:50Z by the PI's and key holder's records; this addendum's commit a0b10655 is 11:48:58Z). It does NOT count as a prediction and is NOT scored. I had not seen any 7/8 total when I wrote it, but the timestamps cannot demonstrate that. Only the main file (d3fb0ef0, commit ba1c4ab0) is scored.** The analysis of the pool 5/6 gain shape below stands as a post-hoc description.
+
 **Order of events, stated plainly.** The main file (sha256 d3fb0ef0ce10703d1c994709adfe41b55a80627097cbbc698b4d917d6ba47694, commit ba1c4ab03151b1e5274fa6883642248f341b5442, 11:48:01Z) was written from the released TOTALS only. The key holder released the per-covered-task gain lists of pools 5 and 6 at 11:47:35Z (compact-JSON sha256 2ec9f9aa6ea5685d4ea00c129f2ce38e9a4901682cbaee42338abea65fc3ddf7), and I read them AFTER the main file was written. So the main file does NOT use the gain lists. This addendum does, and uses no other custody data. I have read no pool 7 or 8 output. Code: `lib_gain_shape.py` (sha256 23d182580b7bfdb1574493d1f671a731119c686cfb93de927e4632126a4aba53). The main file stays the primary record; this addendum is a labelled refinement and is scored separately.
 
 ## What the lists show
