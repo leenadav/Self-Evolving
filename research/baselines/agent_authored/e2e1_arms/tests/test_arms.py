@@ -430,13 +430,26 @@ class ShimTests(unittest.TestCase):
                         "    def operator_candidates(self, m1, k):\n        return [{'diff': 'd', 'template': 't'}], {}\n")
             with self.assertRaises(TypeError):
                 S.load_system(d)                                        # no default seed
-            sysd = S.load_system(d, seed=7)
+            sys.path.insert(0, d)
+            import run.helper_mod_e2e1   # noqa: F401  imported BEFORE load_system: must still be in the closure
+            with self.assertRaises(ValueError):
+                S.load_system(d, seed=7, expect_cand_cap=41)
+            sysd = S.load_system(d, seed=7, expect_cand_cap=40)
             self.assertEqual(sysd["plan"]({}, None), [("boundary", 7)])
             self.assertEqual(sysd["cand_cap"], 40)
             self.assertIn("run.helper_mod_e2e1", sysd["closure"])
             self.assertIn("run.edv0", sysd["closure"])
             sh = S.EvoShim(FakeProto(), FakeGate(), clock=lambda s: None, system=sysd)
             self.assertEqual((sh.system_seed, sh.system_cand_cap), (7, 40))
+            self.assertEqual(len(sysd["closure"]["run.helper_mod_e2e1"]["sha256"]), 64)
+            with self.assertRaises(ValueError):
+                S.EvoShim(FakeProto(), FakeGate(), system=sysd, extra_candidates=lambda *a: [])
+            with open(os.path.join(d, "run", "edv0.py"), "a") as f:
+                f.write("CAND_CAP = None\n")
+            del sys.modules["run.edv0"]
+            delattr(sys.modules["run"], "edv0")              # `from run import edv0` reads the package attribute first
+            with self.assertRaises(ValueError):
+                S.load_system(d, seed=7)
         finally:
             for m in [m for m in sys.modules if m == "run" or m.startswith("run.")]:
                 del sys.modules[m]

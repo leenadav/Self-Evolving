@@ -49,11 +49,13 @@ def ev_kind(g):
     return str((ev[0] if isinstance(ev, list) and ev else {}).get("kind", "") or "none")
 
 
-def load_system(edv0_dir, seed):
+def load_system(edv0_dir, seed, expect_cand_cap=None):
     """SYSTEM's own operator-candidate generator and observation plan (run/edv0.py Run.operator_candidates and
     Run.plan), unmodified, bound to the shim's adapter. `seed` is REQUIRED and must equal SYSTEM's run seed (the run
     manifest asserts it). Returns {"extra", "plan", "seed", "cand_cap", "closure"}: `closure` is the sha256 of every
-    module file the import loaded (the import closure, from sys.modules before/after), for the freeze manifest."""
+    module file of the edv0 tree loaded in this process (whether imported now or earlier) and, for modules outside the
+    tree that the import pulled in (the standard library), the interpreter version instead of a content hash.
+    CAND_CAP must be an int (and equal `expect_cand_cap` if given), or this raises."""
     import hashlib as _h
     if seed is None:
         raise ValueError("seed is required: SYSTEM's run seed")
@@ -62,15 +64,20 @@ def load_system(edv0_dir, seed):
         sys.path.insert(0, edv0_dir)
     from run import edv0 as RUN   # noqa: E402
     closure = {}
-    for name in sorted(set(sys.modules) - before):
+    root = os.path.realpath(edv0_dir) + os.sep
+    for name in sorted(sys.modules):                   # every loaded module of the edv0 tree, imported now or earlier
         f = getattr(sys.modules[name], "__file__", None)
-        if f and os.path.isfile(f):
+        if f and os.path.isfile(f) and os.path.realpath(f).startswith(root):
             with open(f, "rb") as fh:
-                closure[name] = {"path": os.path.relpath(f, edv0_dir), "sha256": _h.sha256(fh.read()).hexdigest()}
-    if "run.edv0" not in closure and getattr(RUN, "__file__", None):
-        with open(RUN.__file__, "rb") as fh:          # already imported earlier in this process: hash it anyway
-            closure["run.edv0"] = {"path": os.path.relpath(RUN.__file__, edv0_dir),
-                                   "sha256": _h.sha256(fh.read()).hexdigest(), "note": "imported before load_system"}
+                closure[name] = {"path": os.path.relpath(os.path.realpath(f), root), "sha256": _h.sha256(fh.read()).hexdigest()}
+    for name in sorted(set(sys.modules) - before):     # modules outside the tree that this import pulled in (stdlib):
+        if name not in closure:                        # identified by the interpreter version, not by content
+            closure[name] = {"stdlib_or_external": True, "python": sys.version.split()[0]}
+    cand_cap = getattr(RUN, "CAND_CAP", None)
+    if not isinstance(cand_cap, int) or isinstance(cand_cap, bool):
+        raise ValueError("SYSTEM's run/edv0.py has no integer CAND_CAP (got %r)" % (cand_cap,))
+    if expect_cand_cap is not None and cand_cap != expect_cand_cap:
+        raise ValueError("SYSTEM's CAND_CAP is %d, expected %d" % (cand_cap, expect_cand_cap))
 
     class _Self(object):
         """Only what Run.plan and Run.operator_candidates read today (ad, seed). Any other attribute raises
@@ -85,7 +92,7 @@ def load_system(edv0_dir, seed):
 
     def plan(gap, proto):
         return RUN.Run.plan(_Self(proto), gap)
-    return {"extra": extra, "plan": plan, "seed": seed, "cand_cap": getattr(RUN, "CAND_CAP", None), "closure": closure}
+    return {"extra": extra, "plan": plan, "seed": seed, "cand_cap": cand_cap, "closure": closure}
 
 
 def system_operator_candidates(edv0_dir, seed):
@@ -112,8 +119,9 @@ class EvoShim(object):
         self.plan = plan                        # SYSTEM's Run.plan via load_system (CF ruling: same plan for all arms)
         self.system_seed = self.system_cand_cap = None
         if system is not None:                  # the dict load_system returns: binds operators, plan, seed and cand_cap
-            self.extra = self.extra or system["extra"]
-            self.plan = self.plan or system["plan"]
+            if extra_candidates is not None or plan is not None:
+                raise ValueError("give either system= or extra_candidates/plan, not both")
+            self.extra, self.plan = system["extra"], system["plan"]
             self.system_seed, self.system_cand_cap = system["seed"], system["cand_cap"]
         self._know, self._art, self._dev = {}, {}, {}
         self._cpu_acq, self._cpu_t0 = {}, {}
