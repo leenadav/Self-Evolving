@@ -43,7 +43,9 @@ and tested here on toy tasks and public demo chains only, never on sealed data.
 
 **Outputs, in OUTDIR:**
 - `rows.jsonl`: one line per (arm, cycle, task), with cost, censored, the received store sha, the candidate sha and
-  post_stop. It is the scorer's input, and the key holder keeps it. Rows with post_stop true (cycles after a harm
+  post_stop, plus the compute accounting fields (ACCT_FIELDS: the arm process's CPU and wall time, and the
+  harness's own re-check, validity and cost-recompute CPU). It is the scorer's input, and the key holder keeps it.
+  Rows with post_stop true (cycles after a harm
   stop) are reported as post-stop and never pooled into the late-cycle reading (PREREG_E_CUM rev 5, §5).
 - `run_log.jsonl`: an HMAC-chained record of every hand-over sha, K-builder CPU time, task result and harm-stop bit.
 - `logs/<chain>_SELF.log`: the accept log.
@@ -58,6 +60,7 @@ import hashlib
 import hmac
 import json
 import os
+import resource
 import shutil
 import subprocess
 import sys
@@ -77,6 +80,30 @@ import solver as SV  # noqa: E402
 SCHEMA = "ecum-chain/1"
 RUN_SCHEMA = "ecum-run/1"
 LOGGED = ("SELF",)
+# Compute accounting per task (Lee, 30 Nov 18:17Z: E-CUM is read against strong fresh solvers with full accounting).
+# Check calls (`cost`) stay the primary unit; these fields add CPU seconds and are never compared across runs.
+# arm_cpu_s: user+sys CPU of the arm process (the rusage of the children reaped by subprocess.run; tasks run one at a
+# time, so the delta is that arm's), arm_wall_s: its wall time; dev_recheck_cpu_s: the harness's dev-gate re-check of
+# the reported accept; validity_cpu_s: the post-arm sealed-gate bit (M3); verify_cost_cpu_s: the cost recompute.
+# They feed no decision, charge, threshold, harm stop, store or reading (the self-test perturbs them and checks that
+# everything else is unchanged). They are in the run log's task events, so they are under the run log's HMAC chain.
+# Chains A and B of the M3 pilot ran before these fields existed (main 4eca6f2a).
+ACCT_FIELDS = ("arm_cpu_s", "arm_wall_s", "dev_recheck_cpu_s", "validity_cpu_s", "verify_cost_cpu_s")
+ROW_KEYS = tuple(sorted(("arm", "cycle", "task", "family", "cost", "censored", "candidate_sha256", "order_sha256",
+                         "validity", "access_trace_sha256", "access_trace", "post_stop", "received_store_sha256")
+                        + ACCT_FIELDS))
+
+
+def row_keys_sha256():
+    """The exact row key set, hashed for the freeze manifest (CF condition b)."""
+    return sha(json.dumps(list(ROW_KEYS)).encode())
+
+
+def _children_cpu():
+    r = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return r.ru_utime + r.ru_stime
+
+
 STORE_ARMS = ("FRESH", "SELF", "SHUFFLED", "IRRELEVANT", "ORACLE", "A0")
 CODE = ("harness.py", "SHARED_BASE.json", "solver.py", "interleave.py", "representations.py", "k_builder.py",
         "kjoint_builder.py", "plib.py", "m3_chain.py", "m3_ceiling.py", "m3_trace.py", "accept_log.py", "audit_input.py", "harm_stop.py",
@@ -314,7 +341,10 @@ class Chain:
             launch = [sys.executable, "-I", "-B", os.path.join(HERE, "solver.py")]
         argv = prefix + launch + ["--task", ws, "--store", store_path, "--cap", str(self.cap), "--out", res,
                                   "--rep", self.rep_name]
+        c0, w0 = _children_cpu(), time.monotonic()
         r = subprocess.run(argv, capture_output=True, timeout=self.spec.get("task_timeout", 3600))
+        acct = {"arm_cpu_s": round(_children_cpu() - c0, 6), "arm_wall_s": round(time.monotonic() - w0, 6),
+                "dev_recheck_cpu_s": 0.0, "validity_cpu_s": 0.0, "verify_cost_cpu_s": 0.0}
         if r.returncode != 0:
             raise Invalid("arm %s task %s exit %d: %s" % (arm, tid, r.returncode, r.stderr[-400:]))
         trace_sha, accessed = None, None
@@ -332,16 +362,22 @@ class Chain:
         _, check = SV.load(ws)
         validity = None
         if not out["censored"]:
+            t0 = time.process_time()
             ok, rec = check(out["candidate"])
+            acct["dev_recheck_cpu_s"] = round(time.process_time() - t0, 6)
             if not ok:
                 raise Invalid("arm %s task %s: the reported accept fails the dev gate" % (arm, tid))
             if SV.is_m3(ws):
                 # the M3 pilot's validity field: the generator's sealed-gate bit on the accepted candidate, computed
                 # here after the arm returned; it goes in the row only, never in the log or a store (E3a)
+                t0 = time.process_time()
                 validity = bool(SV.M3Task(ws).t.submit(out["candidate"], {}))
+                acct["validity_cpu_s"] = round(time.process_time() - t0, 6)
         if self.spec.get("verify_cost", True):
+            t0 = time.process_time()
             with open(store_path, "rb") as f:
                 again = SV.solve(ws, f.read(), self.cap, self.rep_name)
+            acct["verify_cost_cpu_s"] = round(time.process_time() - t0, 6)
             if (again["cost"], again["candidate"]) != (out["cost"], out["candidate"]):
                 raise Invalid("arm %s task %s: cost %d, recomputed %d" % (arm, tid, out["cost"], again["cost"]))
         if not out["censored"] and arm in LOGGED:
@@ -350,7 +386,7 @@ class Chain:
                 "censored": out["censored"],
                 "candidate_sha256": sha(out["candidate"].encode()) if out["candidate"] else None,
                 "order_sha256": out["order_sha256"], "validity": validity, "access_trace_sha256": trace_sha,
-                "access_trace": accessed}
+                "access_trace": accessed, **acct}
 
     def run_cycle(self, j):
         rows = []
@@ -508,6 +544,33 @@ def self_test():
         seal = run(spec, key, out)
         rows = [json.loads(x) for x in open(os.path.join(out, "rows.jsonl"))]
         assert len(rows) == 4 * 3 * 4 and seal["n_rows"] == 48
+        # compute accounting: every row has the fields, numeric and >= 0, and the arm really used CPU
+        for r in rows:
+            assert set(r) == set(ROW_KEYS), sorted(set(r) ^ set(ROW_KEYS))
+            assert all(isinstance(r[f], float) and r[f] >= 0.0 for f in ACCT_FIELDS), r
+            assert r["arm_cpu_s"] > 0.0 and r["arm_wall_s"] > 0.0, r
+        # the accounting is additive: the earlier fields are exactly the same set (their values are pinned by the
+        # asserts below), and the run log's task events carry the new fields too
+        with open(os.path.join(out, "run_log.jsonl")) as f:
+            tl = [x for x in map(json.loads, f) if x.get("kind") == "task"]
+        assert len(tl) == 48 and all(set(ACCT_FIELDS) <= set(x) for x in tl)
+        # the accounting feeds nothing: the same chain with absurd CPU readings gives the same rows (bar the
+        # accounting), the same stores, the same harm-stop record and the same audit stores
+        global _children_cpu
+        real_cpu, ticks = _children_cpu, iter(range(10 ** 6))
+        _children_cpu = lambda: 1e6 * next(ticks)  # noqa: E731
+        try:
+            seal_p = run(spec, key, os.path.join(d, "out_c1p"))
+        finally:
+            _children_cpu = real_cpu
+        rows_p = [json.loads(x) for x in open(os.path.join(d, "out_c1p", "rows.jsonl"))]
+        bare = lambda rs: [{k: v for k, v in r.items() if k not in ACCT_FIELDS} for r in rs]  # noqa: E731
+        assert bare(rows_p) == bare(rows) and all(r["arm_cpu_s"] >= 1e6 for r in rows_p)
+        assert seal_p["harm_stop"] == seal["harm_stop"] and seal_p["stopped_from_cycle"] == seal["stopped_from_cycle"]
+        assert seal_p["shuffled_moved_fraction"] == seal["shuffled_moved_fraction"]
+        doc_p = json.load(open(os.path.join(d, "out_c1p", "AUDIT_INPUT.json")))
+        doc_0 = json.load(open(os.path.join(out, "AUDIT_INPUT.json")))
+        assert [s["received_store_sha256"] for s in doc_p["stores"]] == [s["received_store_sha256"] for s in doc_0["stores"]]
         cost = {(r["arm"], r["task"]): r["cost"] for r in rows}
         # the guard, in integers, on every task; FRESH is the null store, so cycle 1 is identical for all store arms
         for t in spec["tasks"]:
@@ -644,9 +707,14 @@ def main(argv=None):
     ap.add_argument("--cap", type=int, default=4096)
     ap.add_argument("--chain-id")
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--row-keys", action="store_true", help="print the row key set and its sha256 (freeze manifest)")
     a = ap.parse_args(argv)
     if a.self_test:
         self_test()
+        return 0
+    if a.row_keys:
+        print(json.dumps(list(ROW_KEYS)))
+        print(row_keys_sha256())
         return 0
     if a.demo_spec:
         s = demo_spec(a.chains, a.skip_chains, a.cap, a.irrelevant_log, a.chain_id)
