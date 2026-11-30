@@ -18,7 +18,7 @@ def entry(seed, j, k):
     return {"pid": "s" + hashlib.sha256(("tier-s-pid:%s:%d" % (seed, j)).encode()).hexdigest()[:10], "atom_kind": "parity", "field_widths": [1] * k}
 
 
-def build(seed, n, kind="chain", indep_share=0.125):
+def build(seed, n, kind="chain", indep_share=0.125, free_parity=True):
     """n tasks. kind 'chain': k = 2 or 3 by a seeded fair coin; 'placebo': k = 1. Returns [{id, k, kind, task, parts, redraws}]."""
     rng = random.Random("tier-s-plan:%s:%s" % (kind, seed))
     out, taken = [], set()
@@ -27,7 +27,7 @@ def build(seed, n, kind="chain", indep_share=0.125):
         ent = entry(seed, j, k)
         tseed = "%s:%s:%d" % (kind, seed, j)
         for attempt in range(50):
-            task = P.make_task(tseed if attempt == 0 else "%s:re%d" % (tseed, attempt), [ent], [ent["pid"]], parity_free=True)
+            task = P.make_task(tseed if attempt == 0 else "%s:re%d" % (tseed, attempt), [ent], [ent["pid"]], parity_free=free_parity)
             q = PL._quick_ids(task)
             if not (q & taken):
                 taken |= q
