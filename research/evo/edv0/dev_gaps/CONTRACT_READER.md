@@ -19,3 +19,19 @@ Notes:
   - Each knockout's disagreements are exactly the inputs it flips (27, 19 and 12; see KNOCKOUTS.md).
 - **Not reproduced:** Codex's TLS server-direction incident (2 flagged runs, 0 FP). Its archive is not in protocol-detector at any commit (`git log -S "KNOWN GAP"`). Once the archive arrives, it is used as an external/historical detection check only, never as a repair candidate.
 - **Cache:** contract versions are keyed by the sha256 of `runner.py` or of the traffic file. Across the three archives there were 3 hits and 1 miss. A hit returns parsed assertions only; every observation is still compared.
+
+## How much the 3/3 shows (PI 21:06Z, Theorist's conditions)
+- **Detection 3 of 3 has a 95% Wilson lower bound of 0.44.** Three gaps are too few to state a detection rate.
+- **The dev traffic contains the flipped inputs by construction.** `make_traffic.py` takes the parity cases that name a dev family, so every knockout is exercised by labelled rows. If the rows a knockout flips are removed, the reader opens nothing (Theorist M1). Detection depends on the contract's coverage, and this set says nothing about gaps in unlabelled behaviour.
+- **Minimum n.** The pre-stated value is `MIN_N = 2` distinct witnesses, set before any result was computed with it. A smaller disagreement group is held, not discarded, and `disagreement_groups()` shows it. One wrong label therefore no longer opens a gap. The table above is unchanged under MIN_N = 2: the smallest opened gap is n = 12, and 0 groups are held.
+- **Crash or missing replay.** This now gets its own class, `stage_failure`, instead of "traffic failed, no gap". There are 0 stage failures on every dev source above.
+- **The Theorist's conditions are tests** (`tests/test_contract.py`, `TheoristConditions`). They use synthetic rows and cover:
+  - M1 (no exercising row, so 0 opens);
+  - M2 (a crash is a stage_failure);
+  - M3 (abstention to abstention is expected_abstention, a documented miss);
+  - M5 (an over-permissive gap opens with an empty family, a documented limit);
+  - M6 (one cause with two outcomes opens two gaps, a documented limit);
+  - F1 (one wrong label is held);
+  - F3 (a change in the reason text alone opens a lab gap, a documented false-open risk).
+
+  Not yet on real Go knockouts: a panic knockout (M2) and an over-permissive knockout (M5).

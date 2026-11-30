@@ -9,7 +9,11 @@ and version plus source provenance. Each observation gets one class:
                            detector abstained too, possibly with another abstention reason
   insufficient_evidence    no applicable assertion, traffic failed, no real detector in the runtime profile, or the
                            observation/contract is unversioned
-Only contract_disagreement opens a gap. Gaps are the disagreements grouped by (asserted family, direction, actual outcome).
+  stage_failure            the detector itself crashed or produced no replay for traffic that exists: a failure of the
+                           observe stage, reported as such, never read as "traffic failed, no gap" (PI, 21:06Z)
+Only contract_disagreement opens a gap. Gaps are the disagreements grouped by (asserted family, direction, actual outcome),
+and a group opens only with at least MIN_N distinct witnesses (pre-stated: 2), so one wrong label cannot open a gap. A
+smaller group is kept and reported as held, never discarded.
 
 Contract cache: entries are keyed by the contract version; an unversioned entry is refused. A cache hit returns parsed
 assertions only; every new observation is still compared (no verdict is ever cached).
@@ -25,7 +29,8 @@ import json
 
 ABSTAIN = ("unknown", "incomplete", "outside_profile", "budget_exhausted", "insufficient-data", "not-applicable",
            "detecting", "malformed", "unsupported", "failed")
-CLASSES = ("agreement", "contract_disagreement", "expected_abstention", "insufficient_evidence")
+CLASSES = ("agreement", "contract_disagreement", "expected_abstention", "insufficient_evidence", "stage_failure")
+MIN_N = 2   # pre-stated before any dev result with it (PI 21:06Z): distinct witnesses needed to open a gap
 
 
 class ContractError(Exception):
@@ -64,6 +69,8 @@ def classify(o):
     v = o.get("version") or {}
     if not v.get("detector") or not v.get("contract"):
         return "insufficient_evidence", "unversioned observation or contract"
+    if o.get("stage_failure"):
+        return "stage_failure", "stage failure: %s" % o["stage_failure"]
     if o.get("runtime_profile") != "real":
         return "insufficient_evidence", "runtime profile %r has no real detector" % (o.get("runtime_profile"),)
     a = o.get("assertion")
@@ -80,8 +87,9 @@ def classify(o):
     return "contract_disagreement", "asserted %s, got %s" % (json.dumps(a, sort_keys=True), json.dumps({k: act.get(k) for k in ("outcome", "family")}, sort_keys=True))
 
 
-def open_gaps(observations):
-    """Classify every observation; group the disagreements into gaps. Returns (classified, gaps)."""
+def disagreement_groups(observations, min_n=MIN_N):
+    """Classify every observation; group the disagreements. Returns (classified, groups); each group carries
+    opened = (distinct witnesses >= min_n)."""
     out, groups = [], collections.OrderedDict()
     for o in observations:
         c, why = classify(o)
@@ -89,8 +97,15 @@ def open_gaps(observations):
         if c == "contract_disagreement":
             k = ((o["assertion"] or {}).get("family", ""), o["direction"], (o["actual"] or {}).get("outcome", ""))
             groups.setdefault(k, []).append(o["witness_id"])
-    gaps = [{"family": k[0], "direction": k[1], "actual_outcome": k[2], "witnesses": w, "n": len(w)} for k, w in groups.items()]
-    return out, gaps
+    gs = [{"family": k[0], "direction": k[1], "actual_outcome": k[2], "witnesses": w, "n": len(set(w)),
+           "opened": len(set(w)) >= min_n} for k, w in groups.items()]
+    return out, gs
+
+
+def open_gaps(observations, min_n=MIN_N):
+    """The opened gaps only. Held groups (below min_n) stay visible through disagreement_groups()."""
+    out, gs = disagreement_groups(observations, min_n)
+    return out, [g for g in gs if g["opened"]]
 
 
 def unknown_clusters(observations, min_size=2):
@@ -199,9 +214,13 @@ def dev_observations(rows, replay, run_id, detector_version, contract_version):
         a = {"outcome": lab[1:]} if lab.startswith("!") else {"outcome": "identified", "family": lab}
         if lab == "!none":
             a = None
-        act = replay_projection(replay[r["input_id"]]) if r["input_id"] in replay else {}
-        obs.append({"run_id": run_id, "witness_id": r["input_id"], "direction": "datagram" if r["transport"] == "udp" else "client",
-                    "assertion": a, "actual": act, "traffic_ok": r["input_id"] in replay, "runtime_profile": "real",
+        missing = r["input_id"] not in replay
+        act = {} if missing else replay_projection(replay[r["input_id"]])
+        o = {"run_id": run_id, "witness_id": r["input_id"], "direction": "datagram" if r["transport"] == "udp" else "client",
+             "assertion": a, "actual": act, "traffic_ok": True, "runtime_profile": "real",
                     "version": {"detector": detector_version, "contract": contract_version, "source": "parity reference"},
-                    "prefix": r["hex"][:4]})
+             "prefix": r["hex"][:4]}
+        if missing:   # recorded traffic exists; the detector produced nothing for it
+            o["stage_failure"] = "detector replay missing (crash, timeout or dropped input)"
+        obs.append(o)
     return obs

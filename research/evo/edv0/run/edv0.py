@@ -77,7 +77,7 @@ def needs_probe(sites, margin=0.1):
     return [ss[0], ss[1]]
 
 
-CONTRACT_RANK = {"contract_disagreement": 0, "no_contract": 1, "expected_abstention": 2, "agreement": 3}
+CONTRACT_RANK = {"contract_disagreement": 0, "stage_failure": 1, "no_contract": 1, "expected_abstention": 2, "agreement": 3}
 
 
 def contract_summary(obs):
@@ -89,7 +89,7 @@ def contract_summary(obs):
     if classes.count("contract_disagreement") * 2 > len(classes):
         return "contract_disagreement"
     top = max(K.CLASSES, key=classes.count)
-    return "no_contract" if top == "insufficient_evidence" else top
+    return "no_contract" if top == "insufficient_evidence" else top   # stage_failure stays its own label
 
 
 def rank_by_contract(gaps, observations=None):

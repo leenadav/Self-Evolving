@@ -51,7 +51,7 @@ class Contract(unittest.TestCase):
         obs = [ob(tls, tls, witness_id="a"), ob(tls, {"outcome": "unsupported"}, witness_id="b"), ob(tls, {"outcome": "unsupported"}, witness_id="c"),
                ob({"outcome": "unknown"}, {"outcome": "malformed"}, witness_id="d"), ob(None, {"outcome": "unknown"}, witness_id="e")]
         _, gaps = K.open_gaps(obs)
-        self.assertEqual(gaps, [{"family": "tls", "direction": "server", "actual_outcome": "unsupported", "witnesses": ["b", "c"], "n": 2}])
+        self.assertEqual(gaps, [{"family": "tls", "direction": "server", "actual_outcome": "unsupported", "witnesses": ["b", "c"], "n": 2, "opened": True}])
 
     def test_cache_refuses_unversioned_and_never_caches_verdicts(self):
         c = K.ContractCache()
@@ -108,16 +108,24 @@ class TheoristConditions(unittest.TestCase):
         rows = [row("a", "lifx-lan"), row("b", "!unknown")]
         self.assertEqual(self.gaps(rows, {"a": ident("lifx-lan"), "b": status("unknown")}), [])
 
-    def test_m2_crash_is_insufficient_evidence_not_a_gap(self):
+    def test_m2_crash_is_a_stage_failure_not_traffic_failed(self):
         rows = [row("a", "lifx-lan"), row("b", "lifx-lan")]
         obs, gaps = K.open_gaps(K.dev_observations(rows, {"b": ident("lifx-lan")}, "r", "d", "c"))   # "a" panicked: no replay
         self.assertEqual(gaps, [])
-        self.assertEqual(obs[0]["contract_class"], "insufficient_evidence")
+        self.assertEqual(obs[0]["contract_class"], "stage_failure")
+        self.assertNotIn("traffic", obs[0]["contract_reason"])
+        self.assertEqual(E.contract_summary(obs[:1]), "stage_failure")
 
-    def test_f1_one_wrong_label_opens_a_gap_no_minimum_n(self):
+    def test_f1_one_wrong_label_is_held_not_opened(self):
         rows = [row("a", "tplink-smarthome"), row("b", "lifx-lan")]
-        gaps = self.gaps(rows, {"a": ident("lifx-lan"), "b": ident("lifx-lan")})
-        self.assertEqual([(g["family"], g["n"]) for g in gaps], [("tplink-smarthome", 1)])
+        rep = {"a": ident("lifx-lan"), "b": ident("lifx-lan")}
+        self.assertEqual(K.MIN_N, 2)
+        self.assertEqual(self.gaps(rows, rep), [])
+        held = K.disagreement_groups(K.dev_observations(rows, rep, "r", "d", "c"))[1]
+        self.assertEqual([(g["family"], g["n"], g["opened"]) for g in held], [("tplink-smarthome", 1, False)])
+        rows.append(row("c", "tplink-smarthome"))   # a second distinct witness opens it
+        rep["c"] = ident("lifx-lan")
+        self.assertEqual([g["n"] for g in self.gaps(rows, rep)], [2])
 
     def test_m5_over_permissive_gap_opens_with_empty_family(self):
         rows = [row("a", "!unknown"), row("b", "!unknown")]
@@ -125,8 +133,8 @@ class TheoristConditions(unittest.TestCase):
         self.assertEqual([(g["family"], g["actual_outcome"], g["n"]) for g in gaps], [("", "identified", 2)])
 
     def test_m6_one_cause_two_outcomes_opens_two_gaps(self):
-        rows = [row("a", "tacacs-plus", "tcp"), row("b", "tacacs-plus", "tcp")]
-        gaps = self.gaps(rows, {"a": status("malformed"), "b": {"unsupported": "x"}})
+        rows = [row(i, "tacacs-plus", "tcp") for i in "abcd"]
+        gaps = self.gaps(rows, {"a": status("malformed"), "b": status("malformed"), "c": {"unsupported": "x"}, "d": {"unsupported": "x"}})
         self.assertEqual(sorted(g["actual_outcome"] for g in gaps), ["malformed", "unsupported"])
 
     def test_m3_abstention_to_other_abstention_is_not_a_gap(self):
