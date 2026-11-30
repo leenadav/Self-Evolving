@@ -113,7 +113,7 @@ def _sha(s):
 
 class EvoShim(object):
     def __init__(self, proto, gate, order=None, extra_candidates=None, gate_timeout_s=600.0, poll_s=0.5,
-                 cluster_of=None, clock=time.sleep, plan=None, system=None):
+                 cluster_of=None, clock=time.sleep, plan=None, system=None, expect_m1_vocabulary=None):
         self.p, self.g = proto, gate
         self.order = order                      # the key holder's fixed presentation order (list of gap ids), or None
         self.extra = extra_candidates
@@ -121,6 +121,7 @@ class EvoShim(object):
         self.cluster_of = cluster_of or ev_kind
         self.plan = plan                        # SYSTEM's Run.plan via load_system (CF ruling: same plan for all arms)
         self.system_seed = self.system_cand_cap = None
+        self.expect_m1_vocabulary, self.m1_vocabulary = expect_m1_vocabulary, None   # SYSTEM's M1 mode ("exact")
         if system is not None:                  # the dict load_system returns: binds operators, plan, seed and cand_cap
             if extra_candidates is not None or plan is not None:
                 raise ValueError("give either system= or extra_candidates/plan, not both")
@@ -133,7 +134,11 @@ class EvoShim(object):
 
     # items, in the one fixed presentation order
     def items(self):
-        gaps = list(self.p.observe()["gaps"])
+        rep = self.p.observe()
+        self.m1_vocabulary = (rep.get("adapter") or {}).get("m1_vocabulary")
+        if self.expect_m1_vocabulary is not None and self.m1_vocabulary != self.expect_m1_vocabulary:
+            raise ValueError("adapter m1_vocabulary %r, SYSTEM's is %r" % (self.m1_vocabulary, self.expect_m1_vocabulary))
+        gaps = list(rep["gaps"])
         by = {gap_key(g): g for g in gaps}
         ids = list(self.order) if self.order is not None else sorted(by)
         return [{"id": i, "evidence": {k: v for k, v in self.p.evidence(by[i]).items() if k != "family_hint"},
@@ -187,8 +192,12 @@ class EvoShim(object):
         return vals
 
     def layout_ok(self, item, cand):
+        """None = "not available" (the adapter has no supplied field layouts): the runner then makes no layout check."""
         f = getattr(self.p, "layout_ok", None)
-        return True if f is None else bool(f(item["_gap"], cand))
+        if f is None:
+            return None
+        r = f(item["_gap"], cand)
+        return None if r is None else bool(r)
 
     def build(self, cand):
         r = self.p.build(cand["_diff"])

@@ -106,6 +106,7 @@ def _run(arm, adapter, cap, salt, triage, st, led, search_log):
 
 
 def _run_inner(arm, adapter, cap, salt, triage, st, led, search_log):
+    layout_available = [True]
     has_dev = callable(getattr(adapter, "dev_verify", None))
     for item in adapter.items():
         iid = item["id"]
@@ -144,12 +145,17 @@ def _run_inner(arm, adapter, cap, salt, triage, st, led, search_log):
             c = _next(arm, salt, remaining, spec_consts, obs, st, gap_table, failing_sites)
             remaining.remove(c)
             outcome = None
-            if arm in USES_SPEC and callable(getattr(adapter, "layout_ok", None)) and spec_consts:
-                n += 1
-                ok = bool(adapter.layout_ok(item, c))
-                led.event("layout", item=iid, gap_checks=n, edit=c["edit"], ok=ok)
-                if not ok:
-                    outcome = "layout_reject"
+            if arm in USES_SPEC and layout_available[0] and callable(getattr(adapter, "layout_ok", None)) and spec_consts:
+                res = adapter.layout_ok(item, c)
+                if res is None:                  # "not available": no supplied field layouts; no check, never again
+                    layout_available[0] = False
+                    led.event("generate", item=iid, gap_checks=n, layout="not available")
+                else:
+                    n += 1
+                    ok = bool(res)
+                    led.event("layout", item=iid, gap_checks=n, edit=c["edit"], ok=ok)
+                    if not ok:
+                        outcome = "layout_reject"
             if outcome is None:
                 if n >= cap:
                     break

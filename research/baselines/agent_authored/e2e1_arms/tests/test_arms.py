@@ -469,6 +469,22 @@ class ShimTests(unittest.TestCase):
         g = [e for e in led["events"] if e["op"] == "generate"][0]
         self.assertEqual((g["n_candidates"], g["check_cap"], g["system_cand_cap"]), (13, 40, None))
 
+    def test_layout_not_available_makes_no_check_and_m1_mode_must_match(self):
+        class NoLayout(FakeProto):
+            def layout_ok(self, gap, cand):
+                return None
+
+            def observe(self):
+                r = FakeProto.observe(self)
+                r["adapter"] = {"m1_vocabulary": "exact"}
+                return r
+        sh = S.EvoShim(NoLayout(), FakeGate(), clock=lambda s: None, expect_m1_vocabulary="exact")
+        ro = A.readout(R.run_arm("SPEC-FRESH", sh, 20, SALT, triage).to_json(), 1.0)
+        self.assertEqual((ro["counts"]["layout"], ro["n_admitted"]), (0, 2))
+        self.assertEqual(sh.m1_vocabulary, "exact")
+        with self.assertRaises(ValueError):
+            S.EvoShim(NoLayout(), FakeGate(), expect_m1_vocabulary="modal").items()
+
     def test_gate_timeout_raises_and_is_never_a_rejection(self):
         class Silent(FakeGate):
             def result(self, rid, timeout_s):
