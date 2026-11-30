@@ -20,7 +20,7 @@ The changes:
 3. **The secondary is McNemar at the per-task budget k_t = H_t.** H_t is the planner's static site count, written to
    a hashed k-table before any oracle call.
 4. **Three fresh seeds × 30 tasks = 90**, with per-seed results reported beside the pooled one. H clusters by seed.
-5. **The frozen L5 arm is a registered extra comparator** (addendum #254), at cap 128 (§3).
+5. **The frozen L5 arm is a registered extra comparator** (addendum #254, merged), at its frozen cap of 64 (§3).
 6. The ACQ-1 wording "H_eff = 2·mean(A-rand calls) − 1" is dropped as a size estimate, because calls count
    (site, value) queries, not sites. Static H and π̂ are reported separately.
 
@@ -60,7 +60,7 @@ how does the planner compare with fixed no-LLM acquisition policies (L5)?
 | **P** | `acq1/passive_a0.py --ks <GRID ∪ {k_t}>` (`c95eeb9b…`): frozen A0 M1 rev 3, pipeline `4d17b18b…`, R-label, the first k labels | primary comparator |
 | A-rand | `planner.py --unit site --order rand --budget 128` | placebo for the prior |
 | P0 | the first label that disagrees with T | ideal passive floor, descriptive only |
-| L5-A | `l5_arm.py --policy A --cap 128` (`e737e13e6c85f5b7…c9b0c4`) | registered extra comparator (#254) |
+| L5-A | `l5_arm.py --policy A --cap 64` (`e737e13e6c85f5b7…c9b0c4`), frozen | registered extra comparator (#254) |
 | L5-L, L5-M | the same, policies L and M (KL = 16) | sensitivity |
 
 Settings:
@@ -69,20 +69,19 @@ Settings:
 - Shared code: `tracer.py` (`c324dd4b…`) and `run_dev.py` (`009ca326…`).
 - Cell-level arms are not run.
 
-**L5 deviation, stated: cap 128 instead of L5's frozen 64.**
-- Every L5 policy is a fixed input order cut at the cap (`order_inputs(...)[:cap]`). Its first 64 calls are therefore
-  identical to the frozen arm's, and a cap of 128 only continues the same order.
-- Keeping 64 for L5 alone would censor it at a different value from every other arm. It would also fail the scorer's
-  single-cap check.
-- No other part of `l5_arm.py` is changed. Its sha256 is unchanged, because the cap is a command-line argument.
+**L5 stays frozen at its cap of 64 (#254).**
+- Its oracle server runs with `--cap 64`. Its reports must carry budget 64, and it is censored at 64.
+- **L5 is compared at a censoring point of 64 only.** Any comparison of L5 with a cap-128 arm uses min(calls, 64) on
+  both sides, so a task that either arm finds only after call 64 counts as censored for that arm.
 
 ## 4. Scoring and decision rule
 
 **Scorer: `score_acq2.py`.**
 - It imports the audited ACQ-1 scorer (`acq1/score.py`, `7a1c3301…`) and refuses to run if that file's sha256
   differs.
-- It changes only three things:
+- It changes only four things:
   - CAP = 128;
+  - the L5 arms (names starting `L5-`) are scored at their own cap of 64;
   - P's k schedule per task is GRID ∪ {k_t};
   - the k-table check: each table entry must equal H_t recomputed from the bundle, and every planner report must
     state the same H, or the task is invalid.
@@ -122,7 +121,8 @@ p) are given for each seed. No per-seed verdict is drawn.
    - For P, it is calls ≤ k_t, with k_t on P's schedule.
 2. The same for A-rand vs P.
 3. A-pool vs A-rand: the sign test on exact calls.
-4. A-pool vs L5-A: the sign test on exact calls. L5-A vs P on aligned calls. L5-L and L5-M vs A-pool, as sensitivity.
+4. A-pool vs L5-A: the sign test on min(calls, 64) for both. L5-A vs P on aligned calls with min(·, 64) for both.
+   L5-L and L5-M vs A-pool the same way, as sensitivity.
 5. McNemar A-pool vs P at k = 64, which links to ACQ-1's cap.
 6. Per arm: P(found within k) for k in GRID, P(found within k_t), mean and median calls censored at 128, and the
    number found within the cap.
@@ -180,7 +180,20 @@ What the table does and does not cover:
   test.
 - `python3 -B power.py` reproduces the table, and `--self-test` checks the size and the arithmetic.
 
-## 7. Custody and isolation (unchanged from ACQ-1)
+## 7. Code (frozen by name; it lands in a separate PR after this prereg, MF10 rule (a))
+
+These files are added under `research/rnd/acq2/` in the PR after this one. Their sha256 must equal these values, and
+the key holder checks them before the run. Any difference is a new prereg revision.
+
+| File | sha256 | Role |
+|---|---|---|
+| `h_table.py` | `ee4310bd93c779cc59f3ab84b88d21e55811ed574958667f1295ae6c3f57b798` | writes the k-table (H_t, k_t) before any oracle call |
+| `score_acq2.py` | `eebb670fc5e9507be82d8991fe7711ccaeada2b4cfe8299d45d2ea8fa253c1c7` | the ACQ-2 scorer over the audited ACQ-1 scorer |
+| `power.py` | `0894f63df45cad6c6e80246e8273b6ff0998dba532fdc8e44f1f2b41cb863c4c` | the power plan of §6 |
+
+All three have a `--self-test`.
+
+## 8. Custody and isolation (unchanged from ACQ-1)
 
 - The protocol falsifier is the key holder. It:
   - generates the bundles and keys;
@@ -191,10 +204,10 @@ What the table does and does not cover:
   its diagnostics.
 - All code lives under `research/rnd/` and outside every `program_include`. The arm tree hashes A0 `059b6f9a`, A1
   `3ae268ee` and A2 `b5554a1e` are untouched (MF10). No knowledge crosses a run (MF11). Nothing reads `*.hidden`.
-- Before the run, the key holder checks the sha256 of every file named in §3 and §4 against this prereg and the
-  sidecar, and records the check.
+- Before the run, the key holder checks the sha256 of every file named in §3, §4 and §7 against this prereg,
+  and records the check.
 
-## 8. Open questions (recorded, not blocking the freeze)
+## 9. Open questions (recorded, not blocking the freeze)
 
 **(a) Tuning H differs from seed 11.**
 - The planner's static H has a median of 37.5 on tuning (seed 5) and 61 on seed 11.
