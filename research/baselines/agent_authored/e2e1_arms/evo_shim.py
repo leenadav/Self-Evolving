@@ -12,7 +12,8 @@ Aligned with SYSTEM's run driver (PR #372, research/evo/edv0/run/edv0.py and run
     observation share, same seed rule "seed:gap_key"), loaded by `load_system`; plain dev_verify only when the
     adapter has no boundary pool, exactly as SYSTEM (CF ruling 20:45Z);
   - the gate request carries the four economics keys, filled as SYSTEM's verify() fills them;
-  - witness reruns pass the build-result dict ({artifact, artifact_sha256}), as SYSTEM passes its candidate dict.
+  - witness reruns pass the artifact PATH, as PR #376's rerun(witness, artifact) requires (SYSTEM's #372 passes its
+    candidate dict there; reported to the loop owner as a likely SYSTEM bug).
 Remaining differences, by design of the arms (spec v2.2), to be listed in the report:
   - SYSTEM orders by its conditional admit rate and library frequency; each arm by its own policy;
   - SYSTEM re-runs its own accumulated failure witnesses on every candidate (core recheck); only RECHECK-WITNESS
@@ -49,9 +50,10 @@ def ev_kind(g):
     return str((ev[0] if isinstance(ev, list) and ev else {}).get("kind", "") or "none")
 
 
-def load_system(edv0_dir, seed, expect_cand_cap=None):
-    """SYSTEM's own operator-candidate generator and observation plan (run/edv0.py Run.operator_candidates and
-    Run.plan), unmodified, bound to the shim's adapter. `seed` is REQUIRED and must equal SYSTEM's run seed (the run
+def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
+    """SYSTEM's own operator-candidate generator, observation plan, dev check and withheld-labels filter (run/edv0.py
+    Run.operator_candidates, Run.plan, Run.dev_check, the filter in Run.acquire), unmodified, bound to the shim's
+    adapter, in SYSTEM's labels mode ("supplied" or "withheld"). `seed` is REQUIRED and must equal SYSTEM's run seed (the run
     manifest asserts it). Returns {"extra", "plan", "seed", "cand_cap", "closure"}: `closure` is the sha256 of every
     module file of the edv0 tree loaded in this process (whether imported now or earlier) and, for modules outside the
     tree that the import pulled in (the standard library), the interpreter version instead of a content hash.
@@ -59,6 +61,8 @@ def load_system(edv0_dir, seed, expect_cand_cap=None):
     import hashlib as _h
     if seed is None:
         raise ValueError("seed is required: SYSTEM's run seed")
+    if labels not in ("supplied", "withheld"):
+        raise ValueError("labels must be supplied or withheld, as SYSTEM's Run")
     before = set(sys.modules)
     if edv0_dir not in sys.path:
         sys.path.insert(0, edv0_dir)
@@ -82,20 +86,31 @@ def load_system(edv0_dir, seed, expect_cand_cap=None):
     if expect_cand_cap is not None and cand_cap != expect_cand_cap:
         raise ValueError("SYSTEM's CAND_CAP is %d, expected %d" % (cand_cap, expect_cand_cap))
 
-    class _Self(object):
-        """Only what Run.plan and Run.operator_candidates read today (ad, seed). Any other attribute raises
-        AttributeError instead of taking a default (CF item 3)."""
-        __slots__ = ("ad", "seed")
-
-        def __init__(self, ad):
-            self.ad, self.seed = ad, seed
+    def bound(proto):
+        """A Run instance made WITHOUT Run.__init__ (no store, no log, no gate), carrying only ad, seed and labels:
+        SYSTEM's own methods (operator_candidates, edit, plan, dev_check) run unmodified on it, and any attribute
+        __init__ would have set and these methods start to read raises AttributeError instead of taking a default."""
+        r = object.__new__(RUN.Run)
+        r.ad, r.seed, r.labels = proto, seed, labels
+        return r
 
     def extra(gap, knowledge, proto):
-        return RUN.Run.operator_candidates(_Self(proto), gap, knowledge)[0]
+        out = RUN.Run.operator_candidates(bound(proto), gap, knowledge)[0]
+        return out
 
     def plan(gap, proto):
-        return RUN.Run.plan(_Self(proto), gap)
-    return {"extra": extra, "plan": plan, "seed": seed, "cand_cap": cand_cap, "closure": closure}
+        return RUN.Run.plan(bound(proto), gap)
+
+    dev_check = None
+    if hasattr(RUN.Run, "dev_check"):
+        def dev_check(artifact, gap, proto):
+            return RUN.Run.dev_check(bound(proto), artifact, gap)
+
+    def keep(cand):
+        """SYSTEM's withheld-labels filter (Run.acquire): label-sourced M2 candidates are dropped in that mode."""
+        return not (labels == "withheld" and (cand.get("meta") or {}).get("value_source") == "labels")
+    return {"extra": extra, "plan": plan, "dev_check": dev_check, "keep": keep, "seed": seed, "labels": labels,
+            "cand_cap": cand_cap, "closure": closure}
 
 
 def system_operator_candidates(edv0_dir, seed):
@@ -121,16 +136,20 @@ class EvoShim(object):
         self.cluster_of = cluster_of or ev_kind
         self.plan = plan                        # SYSTEM's Run.plan via load_system (CF ruling: same plan for all arms)
         self.system_seed = self.system_cand_cap = None
+        self.dev_check = self.keep = None
         self.expect_m1_vocabulary, self.m1_vocabulary = expect_m1_vocabulary, None   # SYSTEM's M1 mode ("exact")
         if system is not None:                  # the dict load_system returns: binds operators, plan, seed and cand_cap
             if extra_candidates is not None or plan is not None:
                 raise ValueError("give either system= or extra_candidates/plan, not both")
             self.extra, self.plan = system["extra"], system["plan"]
+            self.dev_check, self.keep = system.get("dev_check"), system.get("keep")
             self.system_seed, self.system_cand_cap = system["seed"], system["cand_cap"]
         self._know, self._art, self._dev = {}, {}, {}
         self._cpu_acq, self._cpu_t0 = {}, {}
         self._base = {}
         self._nreq = 0
+        self.rerun_log = []                     # raw rerun verdicts (RECHECK-WITNESS)
+        self.witnesses_seen = []                # dev_verify witnesses with the candidate site (development witness store)
 
     # items, in the one fixed presentation order
     def items(self):
@@ -140,7 +159,7 @@ class EvoShim(object):
             raise ValueError("adapter m1_vocabulary %r, SYSTEM's is %r" % (self.m1_vocabulary, self.expect_m1_vocabulary))
         gaps = list(rep["gaps"])
         by = {gap_key(g): g for g in gaps}
-        ids = list(self.order) if self.order is not None else sorted(by)
+        ids = list(self.order) if self.order is not None else [gap_key(g) for g in gaps]   # M1 report order, as SYSTEM
         return [{"id": i, "evidence": {k: v for k, v in self.p.evidence(by[i]).items() if k != "family_hint"},
                  "cluster": self.cluster_of(by[i]), "_gap": by[i]} for i in ids if i in by]
 
@@ -165,6 +184,8 @@ class EvoShim(object):
         raw = list(self.p.candidates(gap, know) or [])
         if self.extra is not None:
             raw += list(self.extra(gap, know, self.p) or [])
+        if self.keep is not None:
+            raw = [c for c in raw if self.keep(c)]
         out, seen = [], set()
         for c in raw:
             meta = c.get("meta") or {}
@@ -206,10 +227,15 @@ class EvoShim(object):
         return bool(r.get("ok"))
 
     def dev_verify(self, item, cand):
-        obs = self.plan(item["_gap"], self.p) if self.plan is not None else None
         art = self._art[cand["edit"]]["artifact"]
-        r = self.p.dev_verify(art, item["_gap"], observations=obs) if obs is not None else self.p.dev_verify(art, item["_gap"])
+        if self.dev_check is not None:               # SYSTEM's own sequence (plan, cheap dev check first, then Go tests)
+            r = self.dev_check(art, item["_gap"], self.p)
+        else:
+            obs = self.plan(item["_gap"], self.p) if self.plan is not None else None
+            r = self.p.dev_verify(art, item["_gap"], observations=obs) if obs is not None else self.p.dev_verify(art, item["_gap"])
         self._dev[cand["edit"]] = r
+        for w in r.get("witnesses") or []:
+            self.witnesses_seen.append(dict(w, site=cand["site"], gap=item["id"], candidate_edit_sha256=_sha(cand["edit"])))
         return r.get("verdict", "UNKNOWN")
 
     def submit(self, item, cand):
@@ -252,10 +278,16 @@ class EvoShim(object):
         return bool(self._base[tid].get("ok"))
 
     def rerun_witness(self, w):
+        """True if witness w still fails on the current detector. PR #376 (738d5cb or later) rerun(witness, artifact)
+        takes the artifact PATH: VALID = expected projection, INVALID = still differs (abstentions included), UNKNOWN =
+        the replay failed. Only INVALID counts as still failing; the raw verdict is kept in rerun_log."""
         tid = self.p.tree_id()
         if tid not in self._base:
             self.witness_base()
         base = self._base[tid]
         if not base.get("ok"):
+            self.rerun_log.append({"witness": w.get("id"), "verdict": "NO_BASE_BUILD"})
             return False
-        return self.p.rerun(w, base) == "INVALID"
+        v = self.p.rerun(w, base["artifact"])
+        self.rerun_log.append({"witness": w.get("id"), "tree": tid, "verdict": v})
+        return v == "INVALID"

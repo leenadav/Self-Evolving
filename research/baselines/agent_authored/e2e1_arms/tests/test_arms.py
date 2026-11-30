@@ -360,6 +360,7 @@ class FakeProto(object):
         return {"verdict": "VALID", "trace": {"gain": 1}, "witnesses": []}
 
     def rerun(self, w, art):
+        assert isinstance(art, str), "rerun takes the artifact path"
         return "INVALID"
 
     def perf(self, art):

@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Development run of ONE E2E-1 baseline arm on the development D0, set up exactly as SYSTEM's development run
+(research/evo/edv0/run/dev_run.py, PR #372): all three dev knockouts of dev_gaps/knockouts.py on ONE isolated clone,
+no gap named, items = every M1 gap in M1's report order, the same stub gate (holdout_check over traffic_holdout.jsonl,
+in-process and NOT isolated: stub runs never count), the same labels mode, seed and cand cap. One arm per process
+(CF item 5). Never an E2E-1 family.
+
+Purpose: the development logs, witnesses and per-gap check counts the freeze needs (CONVENTIONAL's table T, the
+RECHECK-WITNESS store, the arm-neutral cap of prereg section 5), on SYSTEM's adapter path.
+
+    python3 -B dev_run.py --arm FRESH-STRONG --edv0 EDV0_DIR --repo PROTOCOL_DETECTOR_CHECKOUT \\
+        --traffic traffic_dev.jsonl --holdout traffic_holdout.jsonl --work DIR --cap 64 --salt SALT --seed 0 \\
+        [--labels supplied|withheld] --out OUT.json
+        [--dev-logs LOGS.json --dev-ledgers L1.json ... --witnesses W.json]   (CONVENTIONAL*, RECHECK-WITNESS)
+
+The stub gate runs in the arm's process, so the arm's CPU columns INCLUDE the gate's CPU here; the gate's own CPU is
+also returned (gate_cpu_s) and summed apart.
+"""
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import accounting as A   # noqa: E402
+import arm_runner as R   # noqa: E402
+import evo_shim as S   # noqa: E402
+
+
+def sha_file(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 16), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+class TimedGate(object):
+    """SYSTEM's LocalGateStub, unchanged, with the gate's own CPU returned beside the learner view."""
+
+    def __init__(self, stub):
+        self.stub, self.kind, self._cpu = stub, stub.kind, {}
+
+    def submit(self, req):
+        t0 = A._cpu()
+        rid = self.stub.submit(req)
+        self._cpu[rid] = round(A._cpu() - t0, 6)
+        return rid
+
+    def result(self, rid, timeout_s=0):
+        r = self.stub.result(rid, timeout_s)
+        return None if r is None else dict(r, gate_cpu_s=self._cpu.get(rid))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--arm", required=True, choices=[a for a in R.ARMS if a != "NULL"])
+    ap.add_argument("--edv0", required=True)
+    ap.add_argument("--repo", required=True)
+    ap.add_argument("--traffic", required=True)
+    ap.add_argument("--holdout", required=True)
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--cap", type=int, required=True)
+    ap.add_argument("--salt", required=True)
+    ap.add_argument("--seed", type=int, required=True)
+    ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])
+    ap.add_argument("--cand-cap", type=int, required=True, help="SYSTEM's CAND_CAP as the prereg fixes it (asserted)")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--dev-logs")
+    ap.add_argument("--dev-ledgers", nargs="*", default=[])
+    ap.add_argument("--witnesses")
+    a = ap.parse_args(argv)
+    t_start = time.time()
+    edv0 = os.path.abspath(a.edv0)
+    sysd = S.load_system(edv0, seed=a.seed, expect_cand_cap=a.cand_cap, labels=a.labels)
+    from adapter.protocol import adapter as PA, clone as CL   # noqa: E402  (same edv0 tree, on sys.path)
+    from dev_gaps.knockouts import KNOCKOUTS   # noqa: E402
+    from run import dev_run as SYSDEV, gate_client as G   # noqa: E402
+    os.makedirs(a.work, exist_ok=True)
+    clone = os.path.join(a.work, "clone")
+    shutil.rmtree(clone, ignore_errors=True)
+    CL.materialize(clone, a.repo)
+    for ko, k in sorted(KNOCKOUTS.items()):          # D0: every dev knockout at once, as SYSTEM's dev run
+        p = os.path.join(clone, k["file"])
+        with open(p) as f:
+            src = f.read()
+        if src.count(k["old"]) != 1:
+            raise SystemExit("%s does not apply" % ko)
+        with open(p, "w") as f:
+            f.write(src.replace(k["old"], k["new"]))
+    m1_arm = "R-label" if a.labels == "supplied" else "R-none"
+    proto = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm)
+    gate = TimedGate(G.LocalGateStub(SYSDEV.holdout_check(
+        PA.ProtocolAdapter(clone, os.path.join(a.work, "gate_adapter"), [os.path.abspath(a.holdout)], m1_arm="R-label"))))
+    sh = S.EvoShim(proto, gate, system=sysd, expect_m1_vocabulary=proto.m1_vocab, gate_timeout_s=3600)
+    dev_logs = json.load(open(a.dev_logs)) if a.dev_logs else None
+    dev_ledgers = [json.load(open(x)) for x in a.dev_ledgers]
+    witnesses = json.load(open(a.witnesses)) if a.witnesses else None
+    if a.arm in R.NEEDS_TABLE and not dev_logs:
+        raise SystemExit("%s needs --dev-logs" % a.arm)
+    triage, triage_sha, triage_path = R.load_core_triage(os.path.dirname(edv0))
+    led = A.Ledger(a.arm, a.salt, a.cap)
+    st = R.build_state(a.arm, led, dev_logs, witnesses, dev_ledgers)
+    search_log = []
+    status = "complete"
+    try:
+        R._run(a.arm, sh, a.cap, a.salt, triage, st, led, search_log)
+    except S.GateTimeout as e:
+        status = "INCONCLUSIVE: " + str(e)
+    lj = led.to_json()
+    out = {"schema": "e2e1-arms-devrun/1", "arm": a.arm, "knockouts": sorted(KNOCKOUTS), "labels": a.labels, "status": status,
+           "gate": gate.kind, "counts_toward_goal": False, "cap": a.cap, "salt": a.salt, "system_seed": sh.system_seed,
+           "system_cand_cap": sh.system_cand_cap, "m1_vocabulary": sh.m1_vocabulary, "m1_arm": m1_arm,
+           "traffic_sha256": sha_file(a.traffic), "holdout_sha256": sha_file(a.holdout),
+           "triage": {"sha256": triage_sha, "path": triage_path}, "system_closure": sysd["closure"],
+           "code": R.manifest()["code"], "ledger": lj, "search_log": search_log, "witnesses_seen": sh.witnesses_seen,
+           "rerun_log": sh.rerun_log, "readout": {str(f): A.readout(lj, f) for f in R.FRACTIONS},
+           "adapter_costs": proto.costs, "wall_s": round(time.time() - t_start, 1)}
+    with open(a.out, "w") as f:
+        json.dump(out, f, indent=1, sort_keys=True, default=str)
+    ro = out["readout"]["1.0"]
+    print(json.dumps({"arm": a.arm, "labels": a.labels, "status": status, "admitted": ro["n_admitted"],
+                      "items": [(i["item"], i["outcome"], i["checks"]) for i in ro["items"]], "counts": ro["counts"],
+                      "cpu_s": ro["cpu_s"], "elapsed_s": ro["elapsed_s"], "layout": ro["meta"].get("layout")}))
+
+
+if __name__ == "__main__":
+    main()
