@@ -103,7 +103,7 @@ def draw(cond, stage, index, seed, part="D", tries_per_recipe=40, size_max=None,
     # instead of None. The flag comes from its own seeded stream; share 0 leaves every engine, and every default bundle hash, as before.
     relabel = relabel_share > 0.0 and rng_for("relabel-flag", cond, stage, index, seed).random() < relabel_share
     fams = [f for f in all_families() if family_part(f) == part and family_compatible(f, key) and (size_max is None or f[3] <= size_max)]
-    refusals = 0   # independent kind-share mode: tasks refused because no kind has a share >= beta (counted, reported as a rate, never capped)
+    refusals, refused_profiles = 0, []   # independent kind-share mode: tasks refused because the smallest kind share is below beta (counted, profile kept, never capped)
     for attempt in range(tries_per_recipe):
         fam = fams[rng.randrange(len(fams))]
         tseed = rng.randrange(1 << 40)
@@ -112,13 +112,16 @@ def draw(cond, stage, index, seed, part="D", tries_per_recipe=40, size_max=None,
             task.draw_info = {"condition": cond, "stage": stage, "index": index, "seed": seed, "part": part, "attempt": attempt}
             if kind_share_beta is not None:
                 task.draw_info["kind_share_refusals"] = refusals
+                task.draw_info["kind_share_refused_profiles"] = refused_profiles
             if part == "H":
                 import m3_common
                 task.draw_info["h_status"] = m3_common.h_status()
                 task.draw_info["family_salt_sha256"] = m3_common.family_salt_digest()
             return task
-        except T.KindShareRefused:
+        except T.KindShareRefused as e:
             refusals += 1
+            if getattr(e, "profile", None):
+                refused_profiles.append(e.profile)
             continue
         except T.Infeasible:
             continue

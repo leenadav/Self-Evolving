@@ -171,25 +171,23 @@ class IndependentKindShare(unittest.TestCase):
         with self.assertRaises(ValueError):
             D.traffic_for(t, 0.03, 100)
 
-    def test_eligible_kinds_are_fixed_before_traffic_and_never_capped_or_redrawn(self):
+    def test_a_task_whose_smallest_kind_share_is_below_beta_is_refused_whole_and_counted(self):
         import m3_task as T
-        for t in self.tasks(0.2, 6):   # beta 0.2 exceeds some kinds' shares: the eligible set is the kinds with share >= beta, the gap kind is one of them
+        for t in self.tasks(0.06, 6):   # beta 0.06: only engines whose smallest kind share is at least 0.06 are accepted; nothing is capped or re-drawn
             ks = t.kind_share
-            self.assertTrue(ks["restricted"] or ks["min_share"] >= 0.2)
-            self.assertIn(ks["gap_kind"], ks["eligible_kinds"])
-            self.assertTrue(all(ks["shares"][k] >= 0.2 for k in ks["eligible_kinds"]) or not ks["restricted"])
+            self.assertGreaterEqual(ks["min_share"], 0.06)
+            self.assertEqual(ks["min_share"], min(ks["shares"]))
             self.assertIn("kind_share_refusals", t.draw_info)
+            for p in t.draw_info["kind_share_refused_profiles"]:
+                self.assertLess(p["min_share"], 0.06)
         with self.assertRaises(T.Infeasible):
             G.draw("E1", 1, 0, 7, "D", tries_per_recipe=3, kind_share_beta=0.9)
 
-    def test_gap_kind_comes_from_its_own_stream_and_not_from_beta_when_unrestricted(self):
-        # beta at or below the smallest share: no restriction, the gap kind is the same whatever (small) beta is
+    def test_gap_kind_is_uniform_over_the_candidate_kinds_from_its_own_stream_whatever_beta_is(self):
         a, b = self.tasks(0.001, 8), self.tasks(0.002, 8)
         for t, u in zip(a, b):
-            self.assertFalse(t.kind_share["restricted"])
             self.assertEqual(t.kind_share["gap_kind"], u.kind_share["gap_kind"])
             self.assertEqual(t.site["id"], u.site["id"])
-            self.assertEqual(t.kind_share["n_eligible"], t.kind_share["n_candidate_kinds"])
 
     def test_sites_M_and_g_do_not_depend_on_the_gap_kind(self):
         import m3_task as T
@@ -227,7 +225,7 @@ class IndependentKindShare(unittest.TestCase):
         self.assertEqual(key["kind_share_mode"], "independent")
         self.assertNotIn("kind_share_mode", json.load(open(build(0.02, 200, t=G.draw(*COND, "D"))[1] + ".hidden/key.json")))
         self.assertAlmostEqual(key["target_derived"], t.target_derived)
-        self.assertEqual(key["kind_share"]["restricted"], t.kind_share["restricted"])
+        self.assertEqual(key["kind_share"]["min_share"], t.kind_share["min_share"])
         leg = G.draw("E1", 1, 3, 5, "D")
         self.assertIsNone(leg.kind_share)
         self.assertIsNotNone(leg.beta_target)

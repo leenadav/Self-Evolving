@@ -32,14 +32,14 @@ import m3_common as C  # noqa: E402
 from selftest import result  # noqa: E402
 import m3_task as T  # noqa: E402
 
-CFG = {"relabel": 0.4, "decorrelate": True, "independent": False}
+CFG = {"relabel": 0.4, "decorrelate": True, "independent": False, "offset": 0}
 
 
 def dev_tasks(n, cond="E1", part="D", offset=0, stage=1, beta=None):
     """Development tasks drawn the way the discovery variant draws them (relabel share and decorrelated key); part H is the burned public set, opted in for self-tests only."""
     if part == "H":
         C.allow_burned_public_h(True)
-    out, i = [], offset
+    out, i = [], offset + CFG["offset"]
     while len(out) < n:
         try:
             out.append(G.draw(cond, stage, i, 11, part, relabel_share=CFG["relabel"], decorrelate_dispatch=CFG["decorrelate"],
@@ -374,6 +374,13 @@ def _ks_p(u):
     return d, max(0.0, min(1.0, p))
 
 
+def _profile(rows):
+    if not rows:
+        return {"n": 0}
+    return {"n": len(rows), "mean_min_share": round(sum(r["min_share"] for r in rows) / len(rows), 4), "mean_max_share": round(sum(r["max_share"] for r in rows) / len(rows), 4),
+            "mean_n_kinds": round(sum(r["n_kinds"] for r in rows) / float(len(rows)), 2)}
+
+
 def v15(n, beta, tn):
     """Uniformity of the gap kind's share rank among all kinds: the randomised probability-integral transform u = (rank - 1 + U) / S of the gap kind's share rank
     (rank 1 = smallest share; U seeded) must pass a Kolmogorov-Smirnov test against U(0,1) at alpha = 0.01. Also reports the re-pick count and the refusal rate."""
@@ -391,10 +398,11 @@ def v15(n, beta, tn):
         g = t.kind_share["gap_kind_share"]
         rank = 1 + sum(1 for x in sh if x < g)
         u.append((rank - 1 + rng.random()) / float(len(sh)))
-        rep.append(1 if t.kind_share["restricted"] else 0)
+        rep.append(0)
         ref.append(t.draw_info["kind_share_refusals"])
     d, p = _ks_p(u)
-    num = {"tasks": len(u), "ks_D": round(d, 4), "ks_p": round(p, 4), "alpha": ALPHA_KS, "share_of_tasks_with_restricted_eligible_set": round(sum(rep) / float(len(rep)), 4),
+    num = {"tasks": len(u), "ks_D": round(d, 4), "ks_p": round(p, 4), "alpha": ALPHA_KS, "accepted_profile": _profile([{"min_share": t.kind_share["min_share"], "max_share": t.kind_share["max_share"], "n_kinds": t.kind_share["n_kinds"]} for t in tasks]),
+           "refused_profile": _profile([p for t in tasks for p in t.draw_info["kind_share_refused_profiles"]]),
            "refusals_total": sum(ref), "refusal_rate": round(sum(ref) / float(sum(ref) + len(ref)), 4)}
     return result("V15 gap-kind share rank uniform", p > ALPHA_KS, num, "KS p > 0.01 on the randomised PIT of the gap kind's share rank; re-picks and refusals reported")
 
@@ -469,11 +477,13 @@ def main():
     ap.add_argument("--traffic-n", type=int, default=2000)
     ap.add_argument("--relabel-share", type=float, default=0.4)
     ap.add_argument("--only", default="V1,V4,V5,V11,V12,V13")
+    ap.add_argument("--offset", type=int, default=0, help="index offset of the development tasks")
     ap.add_argument("--independent-kind-share", action="store_true", help="build every task in independent kind-share mode (the beta of each test is the task's traffic beta)")
     ap.add_argument("--out", default=None)
     a = ap.parse_args()
     CFG["relabel"] = a.relabel_share
     CFG["independent"] = a.independent_kind_share
+    CFG["offset"] = a.offset
     run = {"V1": lambda: v1(a.n, a.beta, a.traffic_n), "V4": lambda: v4(a.n, a.beta, a.traffic_n), "V5": lambda: v5(a.n), "V11": lambda: v11(a.n, a.beta, a.traffic_n), "V12": lambda: v12(a.n, a.beta, a.traffic_n), "V13": lambda: v13(a.n, a.beta, a.traffic_n), "V14": lambda: v14(a.n, a.beta, a.traffic_n), "V15": lambda: v15(a.n, a.beta, a.traffic_n), "V16": lambda: v16(a.n, a.beta, a.traffic_n)}
     res = []
     for k in a.only.split(","):

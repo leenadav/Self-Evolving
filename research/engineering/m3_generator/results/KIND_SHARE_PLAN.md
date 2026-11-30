@@ -34,3 +34,17 @@ Nine new statistical tests: V14 (4 cells), V15 (1), V16 (4 cells). Bonferroni ov
   (".g" ids, the g-site leg of B-V11g) ranked ascending and descending; excess over 1/G at k = 1 and min(10, G)/G at k = 10, same (1 - alpha) family bootstrap, interval must contain 0 in all four cells.
 - The existing discovery V-tests (V1, V4, V5, V11, V12, V13) rerun with `--independent-kind-share` and, unchanged, in the legacy default; `tests/test_core.py` and `tests/test_discovery.py` pass.
 - V11 rule revision 2 runs only on fresh seeds taken from the ledger registry and pinned by commit and hash before the draw (never 10001-10200). B-V11 and B-V11g stay frozen.
+
+## Revision 2 (after the first run; the first run is kept in `KIND_SHARE_REV1_FIRST_RUN.json`)
+Revision 1 (this file above, commit 9b46ea4) failed V15 on its first run: KS D 0.133, p 0.0015 against alpha 0.0056; V14 and V16 passed. Cause: beta 0.02 exceeded the smallest kind share in
+22.5 % of tasks, where the eligible set dropped the smallest kinds (the CF's second option), a selection by share. Changes, stated before the rerun, tests and alpha unchanged:
+- **Whole-task refusal** (the CF's third branch): a task whose smallest kind share is below beta is refused (`KindShareRefused`, counted, share profile kept in `draw_info`); every accepted task
+  draws the gap kind uniformly over the kinds that have a site of the key. No restriction of the eligible set exists any more. Why not "redraw beta with beta <= min share" (the CF's preferred
+  branch): beta is not free per task here. It is the preregistered traffic parameter that the caller passes (0.02 in the V-tests and in V11), the same for all tasks of a run, and the bundle
+  writers, B-V11 and the scorers take it as given; drawing a per-task beta would change the registered design. Where a future preregistration makes beta a per-task draw, that branch is
+  preferred and `independent_gap_site` can take it.
+- **Population change, declared for downstream consumers:** accepted tasks are those whose smallest kind share is at least beta, i.e. flatter share profiles. This cannot leak the gap kind (the
+  gap kind is uniform among kinds of an engine whose acceptance does not depend on it) but it changes the task population. V15 reports the share profile (mean min share, mean max share, mean number of
+  kinds) of accepted versus refused tasks, and the refusal rate. The refusal criterion belongs to the generator's declared population in this mode: *engines with min kind share >= beta*.
+- The rerun uses development indices offset by 5000 (`--offset 5000`), not the tasks of the first run; seed 11, 200 tasks, same alpha 0.05/9, same bootstrap size.
+- Fields: `kind_share` records min_share, max_share, n_kinds (no `restricted`, no eligible set).

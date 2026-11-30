@@ -31,25 +31,26 @@ def kind_shares(mE, family, seed):
 
 
 def independent_gap_site(family, seed, key, recipe, relabel, beta):
-    """The gap site in independent kind-share mode, fixed before any traffic from its own seeded stream (`rng_for("gap-kind", ...)`, a function of (family, seed, key, recipe) only).
-    The gap kind is NEVER re-drawn: the eligible kinds are fixed first, then one is drawn uniformly among them. Eligible = every kind that has a site of the key when beta is at most the
-    smallest kind share (no restriction at all); otherwise the kinds with share >= beta. None eligible: the task is refused and counted. The site is uniform within the kind."""
+    """The gap site in independent kind-share mode (revision 2), fixed before any traffic from its own seeded stream (`rng_for("gap-kind", ...)`, a function of (family, seed, key,
+    recipe) only). Nothing selects a kind by its share: a task whose smallest kind share is below beta is REFUSED as a whole (counted, its share profile recorded), because a kind with
+    share < beta cannot carry a gap mass beta; every other task draws the gap kind uniformly over the kinds that have a site of the key, and the site uniformly within the kind.
+    The gap kind is never re-drawn and beta is never capped."""
     mE = E.build_model(tuple(family), seed, key, relabel)
     shares = kind_shares(mE, family, seed)
     cand = [s for s in T.sites_of(mE) if s["key"] == key]
     if not cand:
         raise T.Infeasible("no site of this key")
-    kinds = sorted({s["kind_i"] for s in cand})
     min_share = min(shares)
-    restricted = beta > min_share
-    eligible = [k for k in kinds if shares[k] >= beta] if restricted else list(kinds)
-    if not eligible:
-        raise T.KindShareRefused("no kind of key %d has a traffic share >= beta %.4g" % (key, beta))
+    if beta > min_share:
+        e = T.KindShareRefused("smallest kind share %.4g < beta %.4g" % (min_share, beta))
+        e.profile = {"n_kinds": len(shares), "min_share": min_share, "max_share": max(shares)}
+        raise e
+    kinds = sorted({s["kind_i"] for s in cand})
     rng = rng_for("gap-kind", tuple(family), seed, key, tuple(recipe))
-    kind = eligible[rng.randrange(len(eligible))]
+    kind = kinds[rng.randrange(len(kinds))]
     site = rng.choice([s for s in cand if s["kind_i"] == kind])
-    return site["id"], {"gap_kind": kind, "gap_kind_share": shares[kind], "restricted": restricted, "min_share": min_share, "n_eligible": len(eligible), "n_candidate_kinds": len(kinds),
-                        "eligible_kinds": eligible, "shares": shares, "beta": beta}
+    return site["id"], {"gap_kind": kind, "gap_kind_share": shares[kind], "min_share": min_share, "max_share": max(shares), "n_kinds": len(shares), "n_candidate_kinds": len(kinds),
+                        "shares": shares, "beta": beta}
 
 
 class Task:
