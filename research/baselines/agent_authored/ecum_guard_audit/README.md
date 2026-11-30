@@ -60,3 +60,12 @@ it is not always last). Builder-from-empty-log (kprior): equals COLD on 15 of 10
 - Adversarial stores for kentries/1 are built from fix sets, so the true fix is often tied rather than last; the synthetic
   worst store (true fix last) is what attains the bound.
 - Only kentries/1 and my own count stores are covered; representations 2 and 3 of the pilot are not.
+
+## Representation audit (`rep_audit.py`, PI request 30 Nov, CF condition)
+
+Runs the same guard audit for **every representation in `representations.REGISTRY`** through the IE's interface (`rep.build` on logs written by the production `accept_log.append`, `rep.shuffle`, `rep.store_order`, `representations.arm_order`), `interleave.py` pinned at 6a0f711c. 100 public M3 dev tasks (seed 5) x 3 COLD orders x 4 stores (a decoy store chosen as the worst of 6 decoys under that representation, a cover-all store, the E1-trained store and its production SHUFFLED) = 1200 checks per representation, plus the empty-log store and `b""` on every task and order.
+
+    ECUM_DIR=<dir holding representations.py> python3 -B rep_audit.py --self-test
+    ECUM_DIR=... python3 -B rep_audit.py --seed 5 --out results/rep_audit_seed5.json
+
+Result on PR #280 head 7b00b76e (kentries/1, kjoint/1): 0 violations of cost <= 2r, 0 violations of the full guard (COLD position p at arm position <= 2p for every p), max position ratio 2.0 (attained), min margin 0, empty-log store and `b""` equal COLD on every task (0 exceptions). kentries/1 reproduces the earlier production numbers (TRAINED +0.5435, SHUFFLED +0.2395, empty 0). kjoint/1: TRAINED +0.4325, SHUFFLED -0.0263 on the same 80 tasks (one train set, E1, tested on E2 to E5). That single split is not representative: on the 360-task chains of `ecum_placebo_decomp`, kjoint/1's SHUFFLED gains +0.60 bits (SELF +1.32), so its placebo is not cleaner than kentries/1's. plib/1 (registered by #286) on main, same audit: 1200 checks, 0 violations of cost <= 2r and of the 2p guard, max ratio 2.0, empty = COLD 0 exceptions, TRAINED +0.5135, SHUFFLED +0.1579 on the 80-task split. All three representations pass; the result file holds all three. The representation files' hashes are recorded in the result JSON; the freeze run must pin them.
