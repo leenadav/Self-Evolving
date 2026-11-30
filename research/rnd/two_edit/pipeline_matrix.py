@@ -2,7 +2,8 @@
 """Operator matrix for the ordered repair pipeline (math lane, M15 §4). Prereg: PREREG_PIPELINE_MATRIX.md.
 
 Runs every repair operator, unchanged, on every task of one input set M (the tasks open after steps 1 and 2: the
-task rows of --open-from whose `all` is false), one task per subprocess, and records per (operator, task): train, all
+task rows of --open-from with none of all, net_all, single_all, two_all true; on a sealed pool --open-from is
+two_edit_P.json, on demo it was net_greedy.json), one task per subprocess, and records per (operator, task): train, all
 (holdout), the operator's own logged checks where it logs them, and the child's CPU seconds (user + sys, from
 wait4), which is the one cost measure common to all operators. The anatomy (open_anatomy.py) is computed once per
 task and its CPU time is logged separately, not charged to the operators that read it.
@@ -117,7 +118,7 @@ def main():
         return 0
     ops = a.ops.split(",")
     M = sorted(t for t, r in json.load(open(a.open_from))["tasks"].items() if not r.get("all") and
-               not r.get("net_all") and not r.get("single_all"))
+               not r.get("net_all") and not r.get("single_all") and not r.get("two_all"))
     if a.tasks:
         M = [t for t in M if t in a.tasks.split(",")]
     log = a.out + ".log"
