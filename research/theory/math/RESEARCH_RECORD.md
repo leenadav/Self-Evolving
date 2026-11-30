@@ -261,7 +261,8 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
 | H-M-10 | A store's shift robustness is set by its factorisation: on M3, the factorised K-prior keeps +0.41 bits on E3 at infinite data, while a joint-table store loses 0.59; a K-typed store without applicability will be net harmful on E3 at ≥ 800 fixes | **supported** (prereg `research/rnd/knowledge_store/joint_vs_factorised`, 800 fixes: JOINT −0.45 on E3 against FACT +0.43, Δ UB −0.61; on E1 JOINT +0.45 better) | M11 |
 | H-M-11 | ~~The Q-M-27 learned site prior gains mostly through the traffic-minus-ordinary difference; without mass, ord and ord0 its ratio is 0.71 to 0.79~~ | **missed** (refits at 0ccf76a: 0.682 without them; code-only 0.738 against predicted 0.85 to 0.9; near + depth 0.870 against predicted 0.7). Revised: the site rank is mostly a plant prior read through code shape; the traffic route acts on π (value choice, mass-first π̂ 0.87 against 0.58) | M11 |
 | H-M-12 | Greedy composition guided by clean partials extends single-edit coverage at additive cost without holdout loss | **supported** on the T demo pool (61 → 92 of 160; 31/31 holdout) | M12 |
-| H-M-13 | A lifted edit (one edit on every site of a form) recovers the two-edit fixes at single-edit cost and reaches some tasks with no clean partial | open [P] | M12 |
+| H-M-13 | A lifted edit (one edit on every site of a form) recovers the two-edit fixes at single-edit cost and reaches some tasks with no clean partial | **falsified** on the demo pool (0 of 68 open; `rnd/two_edit/RESULTS_LIFTED.md`). Net-greedy also covers 1 of 68, so the open gaps lie outside grammar rev 1 | M12 |
+| H-M-15 | Code harvested from other engines closes gaps outside rev 1 (new helpers, new rules) | demo: 24 of 68 with chain-mates of any stage, but **all chain covers came from later stages** (a leak from the future); own repaired past engines give 0 of 68; the surviving covers come from other chains. Revised to cross-chain primitive transfer (`PREREG_LIBRARY.md`) | M12 |
 | H-M-14 | Within a task, the first accepted partial edit predicts the second (same template first): median step-2 rank falls from 282 to 5 on the demo pool | post hoc [N]; needs fresh pools (sealed 5/6) | M12 §2b |
 | C-M-01 | No traffic-only learner certifies a relation grammar (Gold-type) | conjecture | R6 |
 | C-M-02 | A system cannot certify an improvement of its own acceptance criterion from within | conjecture | R6 |
@@ -314,6 +315,8 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
   - "The prior helps" (A-pool against A-rand) needs the learned prior and n ≥ 90: power 0.70 at ρ = 0.525. With the hand prior, power is 0.07 at n = 30.
   - Script: `scripts/acq2/power.py` (seeds 1 and 2, standard library), re-runnable by the CF.
 
+- **Leak caught by my own check (30 Nov).** Cross-engine donors covered 24 of 68 open demo tasks, and every prediction held. The two leak checks I froze afterwards showed that the chain-mate covers came from **later** stages of the same chain (22 of 24). Donors restricted to earlier stages, or to the learner's own repaired engines, give 0 same-chain covers. A positive result whose predictions all hold can still be a leak, so a donor or store operator needs a time-ordering check before it counts as cumulative knowledge.
+
 ## 7. Open questions
 
 - Q-M-01 to Q-M-20 are in `README.md`.
@@ -336,6 +339,8 @@ Ranked by expected impact.
 | 5 | Anti-unification of accepted fixes | Engineer | medium | 3 |
 
 ## 9. Log
+
+- **2026-11-30, round 8.** Five demo-pool runs on the 68 tasks greedy left open. Lifted: 0 (H-M-13 falsified). Net-greedy: 1. Cross-donor: 24, but these are leak-inflated. Self-acquired donors: 0. Past-only: covers from other chains only. Conclusion: the open gaps are outside rev 1, and what transfers is cross-chain primitives (helpers such as `_xor8` and `_csum16`). Running now: a cross-chain library with a frequency prior. The fresh-pool prereg (sealed 5 and 6) follows.
 
 - **2026-11-30, round 7.** ACQ-1 seed 11: my H prediction failed (recorded in section 6); H is seed-clustered; ACQ-2 advice is cap 128 with k_t = H_t. M12: greedy two-edit closure on the T demo pool, 61 → 92 of 160, holdout 31/31, every prediction held. Next: a lifted-edit primitive.
 
