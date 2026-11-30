@@ -35,8 +35,10 @@ class T(unittest.TestCase):
         rows = [(synth((9, 12), 0.0, seed=s), (9, 12)) for s in range(20)]
         g = X.gate(rows)
         self.assertFalse(g["FAIL"])
-        rows = [(synth((9, 12), 0.6, seed=s), (9, 12)) for s in range(20)]
+        rows = [(synth((9 + s % 10, 20 - s % 5), 0.6, seed=s), (9 + s % 10, 20 - s % 5)) for s in range(30)]
         self.assertTrue(X.gate(rows)["FAIL"])
+        same = [(synth((9, 12), 0.6, seed=s), (9, 12)) for s in range(20)]   # a constant true set: best constant guess = 1, cannot FAIL
+        self.assertFalse(X.gate(same)["FAIL"])
 
 
 class G(unittest.TestCase):

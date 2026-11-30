@@ -19,6 +19,11 @@ START = 8
 
 
 def rank(hexes, maxk=3, start=START):
+    return [sub for z, sub in rank_z(hexes, maxk, start)]
+
+
+def rank_z(hexes, maxk=3, start=START):
+    """[(z, set)] best first; the set order inside equal z is the sha256 order (used only for display, ties are credited as 1/size)."""
     ms = [bytes.fromhex(h) for h in hexes]
     L = max(len(m) for m in ms)
     offs = list(range(start, L))
@@ -41,25 +46,32 @@ def rank(hexes, maxk=3, start=START):
             ns = bin(h).count("1")
             if ns < MIN_N:
                 continue
-            z = abs(bin(x).count("1") / float(ns) - 0.5) * math.sqrt(ns)
-            res.append((-z, hashlib.sha256(repr(sub).encode()).hexdigest(), sub))
-    res.sort()
-    return [r[2] for r in res]
+            res.append((abs(bin(x).count("1") / float(ns) - 0.5) * math.sqrt(ns), sub))
+    res.sort(key=lambda r: (-r[0], hashlib.sha256(repr(r[1]).encode()).hexdigest()))
+    return res
 
 
 def task_hit(hexes, true_set):
-    r = rank(hexes)
-    return (bool(r) and r[0] == tuple(sorted(true_set))), len(r)
+    """(credit, number of ranked sets). credit = 1/(tie size) if the true set is among the top-z tied sets, else 0 (CF: a tie is not a win)."""
+    r = rank_z(hexes)
+    if not r:
+        return 0.0, 0
+    top = r[0][0]
+    tied = [s for z, s in r if z == top]
+    return (1.0 / len(tied) if tuple(sorted(true_set)) in tied else 0.0), len(r)
 
 
-def gate(rows, z=1.96):
-    """rows: [(hexes, true field set)]. Returns {n, top1, rate, wilson_lower, chance, FAIL}."""
-    hits, inv = 0, 0.0
+def gate(rows):
+    """rows: [(hexes, true field set)]. chance = max(mean 1/(number of ranked sets), best constant guess: largest share of tasks with the same true set).
+    FAIL if the Wilson 95% lower bound of the (tie-credited) top-1 rate exceeds chance. Valid only for n >= 200 (reported)."""
+    hits, inv, cnt = 0.0, 0.0, {}
     for hexes, true in rows:
-        ok, m = task_hit(hexes, true)
-        hits += ok
-        inv += 1.0 / m
+        c, m = task_hit(hexes, true)
+        hits += c
+        inv += 1.0 / m if m else 0.0
+        key = tuple(sorted(true))
+        cnt[key] = cnt.get(key, 0) + 1
     n = len(rows)
     lo = VT.wilson_lower(hits, n)
-    chance = inv / n
-    return {"n": n, "top1": hits, "rate": hits / float(n), "wilson_lower": lo, "chance": chance, "FAIL": lo > chance}
+    chance = max(inv / n, max(cnt.values()) / float(n))
+    return {"n": n, "top1": hits, "rate": hits / float(n), "wilson_lower": lo, "chance": chance, "n_ge_200": n >= 200, "FAIL": lo > chance}
