@@ -1,0 +1,13 @@
+{
+  "version": "oracle_store_map.v1",
+  "note": "Fixed before any taskgen/2 dev draw, from the shape of rel_src() in engine_model.py only; not chosen after seeing costs. The ORACLE store holds one descriptor per DECLARED primitive of the task (public dev draw only). Kinds that the refsolver grammar cannot express are expected to censor; that is reported per kind, the map is not changed after the draw.",
+  "map": {
+    "feq/width1": {"family": "fieldeq", "w": "u8"},
+    "feq/width2": {"family": "fieldeq", "w": "u16le"},
+    "lenrel":     {"family": "lenrel",  "w": "u16le"},
+    "sum8":       {"family": "add",     "w": "u8"},
+    "mask_eq":    {"family": "mask",    "w": "u8"},
+    "lt_field":   {"family": "range",   "w": "u8"}
+  },
+  "key_rule": "feq uses 'feq/width<w>' with w = field_widths[0]; every other kind uses its atom_kind"
+}
