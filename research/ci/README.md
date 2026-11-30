@@ -57,4 +57,6 @@ pre-registration as of `ddff95f`; `c85bc2c` changed one path reference in it wit
   its package or in a package its sources name. A change to a protected path (PREREG, `research/experiments/`,
   `research/falsification/`, `research/contracts/`, `research/ci/`, `.github/`), to a shared library (a package
   the suites of two or more other packages use) or to a file in no package runs every suite. A push to main, the
-  nightly run and a manual run always run every suite. `affected.py --base REV` prints the selection.
+  nightly run and a manual run always run every suite. A change of only documents (`*.md`, `*.sha256`, PREREG
+  files included) runs just the suites whose sources name a changed file; the static job still checks pins and
+  sidecars. `affected.py --base REV` prints the selection.

@@ -9,7 +9,9 @@ insert, a path string): an over-approximation, so a dependency is never missed b
 package named like a standard-library module (research/theory/math) counts only where its path (theory/math)
 appears, since `import math` names the standard library.
 
-A change runs every suite (full) when any changed file:
+A change of only documents (every changed file is *.md or *.sha256, PREREG files included) runs just the suites
+whose Python sources name a changed file (its basename, or the name without the suffix); the static job still
+checks the pins and sidecars. Otherwise a change runs every suite (full) when any changed file:
   - is protected: a basename holding PREREG, or a path under research/experiments/, research/falsification/,
     research/contracts/, research/ci/ or .github/;
   - lies in a shared library: a package that the suites of at least SHARED other packages depend on;
@@ -101,8 +103,36 @@ def is_protected(path):
     return "PREREG" in posixpath.basename(path).upper() or path.startswith(PROTECTED_PREFIXES)
 
 
-def select(suites, changed, deps):
-    """(full, reason, ids): full is True when every suite must run; ids are the selected suite ids otherwise."""
+DOC_SUFFIXES = (".md", ".sha256")
+
+
+def sources(suites, py_files, read):
+    """{suite id: the Python source text under the suite's home}."""
+    by_home, out = {}, {}
+    for s in suites:
+        h = home(s)
+        if h not in by_home:
+            by_home[h] = "\n".join(read(f) for f in py_files if f.startswith(h + "/"))
+        out[s["id"]] = by_home[h]
+    return out
+
+
+def select(suites, changed, deps, srcs=None):
+    """(full, reason, ids): full is True when every suite must run; ids are the selected suite ids otherwise.
+    A change of only documents (*.md, *.sha256, PREREG files included) runs just the suites whose sources name a
+    changed file (its basename, or its name without the suffix); the static job checks pins and sidecars."""
+    if changed and all(f.endswith(DOC_SUFFIXES) for f in changed):
+        names = set()
+        for f in changed:
+            b = posixpath.basename(f)
+            names.update({b, posixpath.splitext(b)[0]})
+            if b.endswith(".md.sha256"):
+                names.add(b[: -len(".md.sha256")])
+        names.discard("")
+        pat = re.compile(r"(?<![A-Za-z0-9_])(%s)(?![A-Za-z0-9_])" % "|".join(re.escape(n) for n in sorted(names)))
+        srcs = srcs or {}
+        ids = [s["id"] for s in suites if pat.search(srcs.get(s["id"], ""))]
+        return False, "documents only (%d files); %d suites name one" % (len(changed), len(ids)), ids
     shared = shared_libraries(suites, deps)
     for f in changed:
         if is_protected(f):
@@ -139,6 +169,7 @@ def self_test():
             "research/theory/math/m.py": "if '--self-test' in sys.argv: pass\n",
             "research/theory/user/u.py": "import math\nsys.path.insert(0, '../../theory/math')\nif '--self-test': pass\n",
             "research/theory/plain/p.py": "import math\nif '--self-test' in sys.argv: pass\n",
+            "research/experiments/e/check.py": "SPEC = 'PREREG_E.md'\nif '--self-test' in sys.argv: pass\n",
         }
         for f, t in files.items():
             (root / f).parent.mkdir(parents=True, exist_ok=True)
@@ -152,6 +183,7 @@ def self_test():
             {"id": "math", "kind": "selftest", "path": "research/theory/math/m.py"},
             {"id": "user", "kind": "selftest", "path": "research/theory/user/u.py"},
             {"id": "plain", "kind": "selftest", "path": "research/theory/plain/p.py"},
+            {"id": "e", "kind": "selftest", "path": "research/experiments/e/check.py"},
         ]
         py = sorted(files)
 
@@ -171,14 +203,25 @@ def self_test():
             full, _, ids = select(suites, [f], deps)
             assert not full and ids == [s], (s, ids)
         assert select(suites, ["research/theory/math/m.py"], deps)[2] == ["math", "user"]
+        srcs = sources(suites, py, read)
+        # documents only: just the suites that name a changed file, even under a protected path
+        assert select(suites, ["research/experiments/e/PREREG_E.md"], deps, srcs) [:1] == (False,)
+        assert select(suites, ["research/experiments/e/PREREG_E.md"], deps, srcs)[2] == ["e"]
+        assert select(suites, ["research/experiments/e/PREREG_E.md.sha256"], deps, srcs)[2] == ["e"]
+        assert select(suites, ["research/experiments/e/PREREG_E2.md"], deps, srcs)[2] == []   # whole name only
+        assert select(suites, ["research/theory/notes.md", "README.md"], deps, srcs)[2] == []
+        # code or data beside a document still decides by the rules below
+        assert select(suites, ["research/experiments/e/PREREG_E.md", "research/experiments/e/check.py"], deps)[0]
+        assert select(suites, ["research/experiments/e/PREREG_E.md", "research/experiments/e/cfg.json"], deps)[0]
         # a shared library, a protected path, a file in no package: full
         for f in ("research/engineering/lib/core.py", "research/experiments/e/run.py", "research/ci/suites.json",
-                  ".github/workflows/ci.yml", "research/theory/alone/PREREG_X.md", "research/falsification/a/b.go",
-                  "research/README.md", "research/theory/notes.md"):
+                  ".github/workflows/ci.yml", "research/theory/alone/PREREG_X.json", "research/falsification/a/b.go",
+                  "research/README.txt", "research/theory/data.csv"):
             full, why, ids = select(suites, [f], deps)
             assert full and len(ids) == len(suites), (f, why)
         # outside research/: nothing
-        assert select(suites, ["README.md"], deps) == (False, "1 changed files in 0 packages", [])
+        assert select(suites, ["README.md"], deps)[:1] == (False,) and select(suites, ["README.md"], deps)[2] == []
+        assert select(suites, ["LICENSE"], deps) == (False, "1 changed files in 0 packages", [])
         assert select(suites, [], deps)[2] == []
     # every suite of the real registry is selected by a file in its own home
     reg = R.load(R.REGISTRY)
@@ -212,7 +255,8 @@ def main(argv=None):
     reg = R.load(R.REGISTRY)
     suites = reg["suites"] + R.auto_suites(reg, ROOT)
     deps = dependencies(suites, R.tracked_py(ROOT), lambda f: (ROOT / f).read_text("utf-8", "replace"))
-    full, why, ids = select(suites, changed_files(ROOT, a.base, a.head), deps)
+    srcs = sources(suites, R.tracked_py(ROOT), lambda f: (ROOT / f).read_text("utf-8", "replace"))
+    full, why, ids = select(suites, changed_files(ROOT, a.base, a.head), deps, srcs)
     print("full (%s)" % why if full else "\n".join(ids) or "(no suite)")
     return 0
 

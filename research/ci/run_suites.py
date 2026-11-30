@@ -378,8 +378,9 @@ def main(argv=None):
         return 2
     if a.changed_from:
         import affected
-        deps = affected.dependencies(reg["suites"], tracked_py(ROOT), lambda f: (ROOT / f).read_text("utf-8", "replace"))
-        full, why, ids = affected.select(reg["suites"], affected.changed_files(ROOT, a.changed_from), deps)
+        py, rd = tracked_py(ROOT), (lambda f: (ROOT / f).read_text("utf-8", "replace"))
+        deps, srcs = affected.dependencies(reg["suites"], py, rd), affected.sources(reg["suites"], py, rd)
+        full, why, ids = affected.select(reg["suites"], affected.changed_files(ROOT, a.changed_from), deps, srcs)
         if not full:
             suites = [s for s in suites if s["id"] in set(ids)]
         note = "suite selection since %s: %s; %s" % (a.changed_from, "full" if full else "affected only", why)
