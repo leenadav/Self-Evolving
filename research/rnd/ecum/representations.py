@@ -1,0 +1,190 @@
+"""E-CUM store representations (PREREG_E_CUM §3, §7 and §10, rev 5 (4)): the one interface every candidate must meet,
+so that the pilot can compare three and freeze one, while the solver, the harness, the null-store test and the audit
+stay the same code.
+
+  import representations as R
+  rep = R.get("kentries/1")
+  R.arm_order(rep, cands, store_bytes)     the arm's order: COLD for empty bytes, else the store-first interleave
+  python3 -B representations.py --check NAME      the conformance check for one representation
+  python3 -B representations.py --self-test
+
+**A representation is a module-like object with:**
+- NAME: for example "kentries/1".
+- SCHEMA and schema_sha256(): the schema, hashed before T's tasks exist (MF3).
+- build(log_path) -> bytes: the store from one arm's log prefix, a pure function of the log's bytes (MF3, point 3). It
+  has to run alone in a clean jail under `python3 -I`, with argv --log LOG --out OUT.
+- shuffle(store_bytes, seed) -> bytes: the SHUFFLED placebo as a K-builder step with a committed seed. Its argv is
+  --shuffle-seed SEED --in STORE --out OUT.
+- marginals(store_bytes) -> JSON-able: what the shuffle must preserve. The audit asserts marginals(shuffle(s, seed))
+  == marginals(s), as rev 5 (4) requires.
+- store_order(cands, store) -> [index, ...]: candidate indices by the store's preference, ties kept in COLD order,
+  where store is the parsed store. The interleave is generic and is not the representation's to change: store-first
+  at w = 1/2 over COLD (interleave.interleave), so the 2p guard holds for every representation.
+- n_entries(store_bytes) -> int: used to truncate IRRELEVANT to SELF's size.
+
+**The conformance check (check()):** it runs on toy logs, before a representation enters the pilot.
+- build is deterministic, and identical when run from a copy of the log.
+- An empty log gives a store whose arm order is COLD exactly. That is the null store, and it is checked on random
+  spaces.
+- shuffle is deterministic for one seed, preserves marginals, and changes the store for some seed when there are at
+  least 2 distinct keys.
+- The guard: arm_order puts COLD position p at position 2p or earlier, on random spaces and stores.
+- schema_sha256 is a 64-hex string.
+
+Representation 1 is kentries/1 (k_builder.py with interleave.store_order), and is registered below. Representations
+2 and 3 register here once they are built."""
+import json
+import os
+import random
+import shutil
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import interleave as IL  # noqa: E402
+import k_builder as KB  # noqa: E402
+
+
+class KEntries1:
+    NAME = "kentries/1"
+    SCHEMA = KB.SCHEMA
+    BUILDER_FILE = os.path.join(HERE, "k_builder.py")
+
+    @staticmethod
+    def schema_sha256():
+        return KB.schema_sha256()
+
+    @staticmethod
+    def build(log_path):
+        return KB.build(log_path)
+
+    @staticmethod
+    def shuffle(store_bytes, seed):
+        return KB.shuffle(store_bytes, seed)
+
+    @staticmethod
+    def marginals(store_bytes):
+        """The kind, value-rule and offset multisets: what SHUFFLED keeps (it permutes the shape key only)."""
+        s = json.loads(store_bytes)
+        es = s["entries"]
+        return {f: sorted(str(e[f]) for e in es) for f in ("kind", "vrule", "off")}
+
+    @staticmethod
+    def store_order(cands, store):
+        return IL.store_order(cands, store)
+
+    @staticmethod
+    def n_entries(store_bytes):
+        return json.loads(store_bytes)["n_entries"]
+
+
+REGISTRY = {KEntries1.NAME: KEntries1}
+
+
+def get(name):
+    if name not in REGISTRY:
+        raise KeyError("unknown representation %r (registered: %s)" % (name, ", ".join(sorted(REGISTRY))))
+    return REGISTRY[name]
+
+
+def arm_order(rep, cands, store_bytes):
+    """COLD for empty store bytes (FRESH, never through the store path); else store-first interleave at w = 1/2."""
+    if not store_bytes:
+        return list(range(len(cands)))
+    return IL.interleave(list(range(len(cands))), rep.store_order(cands, json.loads(store_bytes)))
+
+
+def _toy_log(d, name, rows):
+    p = os.path.join(d, name)
+    KB._write_log(p, b"k" * 32, rows)
+    return p
+
+
+ROWS = [(1, "SELF", "s3.set-hi", "k3.r1.a0 set-hi v-next 1"), (1, "SELF", "s1.add-literal", "k1.r0.a1 add-literal v-common 0"),
+        (2, "SELF", "s2.mask-both", "k2.r0.a0 mask-both v-mode 2"), (2, "SELF", "s3.set-hi", "k3.r1.a0 set-hi v-next 0"),
+        (3, "SELF", "s1.set-lo", "k1.r2.a0 set-lo v-sibling -1")]
+
+
+def check(rep, n_spaces=200):
+    """Raises AssertionError naming the first failed property; returns a summary dict when all pass."""
+    d = tempfile.mkdtemp()
+    try:
+        empty = _toy_log(d, "empty.log", [])
+        full = _toy_log(d, "full.log", ROWS)
+        b1, b2 = rep.build(full), rep.build(full)
+        assert b1 == b2, "build is not deterministic"
+        cp = os.path.join(d, "copy.log")
+        shutil.copyfile(full, cp)
+        assert rep.build(cp) == b1, "build depends on the log's path"
+        assert rep.n_entries(b1) == len(ROWS) and rep.n_entries(rep.build(empty)) == 0, "n_entries"
+        es = rep.build(empty)
+        rng = random.Random("ecum-rep-check:%s" % rep.NAME)
+        for _ in range(n_spaces):
+            cands = IL._random_space(rng)
+            assert arm_order(rep, cands, es) == list(range(len(cands))), "the empty store is not COLD (null store)"
+            assert arm_order(rep, cands, b"") == list(range(len(cands))), "FRESH is not COLD"
+            rows = []
+            for i, c in enumerate(rng.sample(cands, min(len(cands), rng.randint(1, 12)))):
+                kind = c["template"].split(".", 1)[1]
+                rows.append((1 + i // 4, "SELF", c["template"], "%s %s %s %s" % (c["site"], kind, c["vrule"], c["off"])))
+            lg = os.path.join(d, "r.log")
+            if os.path.exists(lg):
+                os.remove(lg)
+            KB._write_log(lg, b"k" * 32, rows)
+            order = arm_order(rep, cands, rep.build(lg))  # a store of this representation, built from a real log
+            assert sorted(order) == list(range(len(cands))), "the arm order is not a permutation"
+            pos = {c: i + 1 for i, c in enumerate(order)}
+            assert all(pos[p - 1] <= 2 * p for p in range(1, len(cands) + 1)), "the 2p guard fails"
+        s1, s2 = rep.shuffle(b1, "seed-a"), rep.shuffle(b1, "seed-a")
+        assert s1 == s2, "shuffle is not deterministic for one seed"
+        assert rep.marginals(s1) == rep.marginals(b1), "shuffle changes the marginals"
+        assert any(rep.shuffle(b1, "seed-%d" % i) != b1 for i in range(20)), "shuffle never changes the store"
+        h = rep.schema_sha256()
+        assert isinstance(h, str) and len(h) == 64, "schema_sha256"
+        return {"representation": rep.NAME, "schema_sha256": h, "spaces": n_spaces, "ok": True}
+    finally:
+        shutil.rmtree(d)
+
+
+def self_test():
+    r = check(get("kentries/1"))
+    assert r["ok"] and r["schema_sha256"] == KB.schema_sha256()
+
+    class Broken(KEntries1):
+        NAME = "broken/1"
+
+        @staticmethod
+        def shuffle(store_bytes, seed):  # a shuffle that moves the vrule too: marginals must catch it
+            s = json.loads(store_bytes)
+            vs = [e["vrule"] for e in s["entries"]][::-1]
+            es = [dict(e, vrule=v, kind="set-hi") for e, v in zip(s["entries"], vs)]
+            return KB.encode(es, {k: v for k, v in s.items() if k not in ("entries", "counts", "n_entries",
+                                                                            "schema_sha256")})
+    try:
+        check(Broken, n_spaces=5)
+        raise SystemExit("a marginal-changing shuffle passed the check")
+    except AssertionError as e:
+        assert "marginals" in str(e), e
+    try:
+        get("nope/1")
+        raise SystemExit("an unknown representation must be refused")
+    except KeyError:
+        pass
+    print("representations self-test: ok (kentries/1 conforms; a marginal-changing shuffle is caught)")
+
+
+def main(argv=None):
+    a = sys.argv[1:] if argv is None else argv
+    if a == ["--self-test"]:
+        self_test()
+        return 0
+    if len(a) == 2 and a[0] == "--check":
+        print(json.dumps(check(get(a[1])), sort_keys=True))
+        return 0
+    print(__doc__)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

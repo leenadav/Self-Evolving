@@ -1,9 +1,12 @@
 """E-CUM solver (PREREG_E_CUM §3), the same code for every store arm. It holds the T-space candidates in COLD order,
 the store-first interleave (interleave.arm_order) and the public development gate.
 
-  python3 -B solver.py --task DIR [--store FILE] --cap Q --out RESULT.json     (the arm's entry, run as the arm uid)
+  python3 -B solver.py --task DIR [--store FILE] --cap Q --out RESULT.json [--rep NAME]   (the arm, as the arm uid)
   python3 -B solver.py --self-test
 
+- **The store representation** is named by --rep (default kentries/1, registered in representations.py). The order is
+  representations.arm_order: COLD for empty bytes, else the store-first interleave over the representation's
+  store_order.
 - **COLD order.** This is the T-space builder's own enumeration (t_space.build over t_adapter, grammar rev 1): templates
   in order, then site, then value rule, then offset, as coverage.py walks it. FRESH and A0 check in this order.
 - **One query is one candidate checked**, at its position in the arm's order. A candidate that does not materialise,
@@ -26,7 +29,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "t_space"))
-import interleave as IL  # noqa: E402
+import representations as R  # noqa: E402
 import t_adapter as TA  # noqa: E402
 import t_space as TS  # noqa: E402
 
@@ -67,11 +70,12 @@ def dev_check(task, text):
     return failed == 0, dict(rec, dev_gate="accept" if failed == 0 else "reject")
 
 
-def solve(task_dir, store_bytes, cap):
-    """{"cost", "censored", "candidate", "template", "record", "order_sha256"} for one task under one store."""
+def solve(task_dir, store_bytes, cap, rep="kentries/1"):
+    """{"cost", "censored", "candidate", "template", "record", "order_sha256"} for one task under one store of the
+    named representation (representations.py). Empty store bytes give the COLD order for every representation."""
     import hashlib
     cands = cold_candidates(task_dir)
-    order = IL.arm_order(cands, store_bytes)
+    order = R.arm_order(R.get(rep), cands, store_bytes)
     task = TA.Task(task_dir)
     seen = set()
     h = hashlib.sha256(json.dumps(order[:cap]).encode()).hexdigest()
@@ -158,6 +162,7 @@ def main(argv=None):
     ap.add_argument("--store")
     ap.add_argument("--cap", type=int)
     ap.add_argument("--out")
+    ap.add_argument("--rep", default="kentries/1")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
@@ -167,7 +172,7 @@ def main(argv=None):
     if a.store:
         with open(a.store, "rb") as f:
             sb = f.read()
-    r = solve(a.task, sb, a.cap)
+    r = solve(a.task, sb, a.cap, a.rep)
     with open(a.out, "w") as f:
         json.dump(r, f, sort_keys=True)
     return 0
