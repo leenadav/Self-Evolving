@@ -532,6 +532,16 @@ class ShimTests(unittest.TestCase):
 
 
 class OneBudgetTests(unittest.TestCase):
+    def test_recheck_witness_store_dedupes_on_input_and_expected_answer(self):
+        ws = [{"id": "w1", "input_id": "i1", "expected": "kasa", "site": "s1"},
+              {"id": "w2", "input_id": "i1", "expected": "kasa", "site": "s2"},
+              {"id": "w3", "input_id": "i1", "expected": "lifx", "site": "s3"}]
+        led = A.Ledger("RECHECK-WITNESS", SALT, 20)
+        st = R.build_state("RECHECK-WITNESS", led, None, ws)
+        self.assertEqual([w["id"] for w in st.witnesses], ["w1", "w3"])
+        acq = [e for e in led.events if e["op"] == "acquire"][0]
+        self.assertEqual((acq["n_witnesses"], acq["n_witnesses_given"]), (2, 3))
+
     """The per-gap cap counts charged checks only, with SYSTEM's charge-record shape (#372 12e397a, CF 21:08Z)."""
 
     def test_every_charged_check_has_systems_record_shape_and_running_count(self):
@@ -547,11 +557,13 @@ class OneBudgetTests(unittest.TestCase):
                 per[e["gap"]] = per.get(e["gap"], 0) + 1
                 self.assertEqual(e["check_n"], per[e["gap"]])
 
-    def test_failed_builds_and_dev_preceded_submissions_are_not_charged(self):
+    def test_builds_are_not_charged_and_every_submission_is(self):
         lj = run("FRESH-M2", adapter=DevToy())[1]
         for e in lj["events"]:
-            if e["op"] == "build" or e["op"] == "submit":
+            if e["op"] == "build":
                 self.assertNotIn("stage", e)
+            if e["op"] == "submit":
+                self.assertEqual(e["kind"], "gate_submission")
             if e["op"] == "dev":
                 self.assertEqual(e["kind"], "candidate_verified")
         builds = [e for a in R.ARMS for e in run(a, adapter=DevToy())[1]["events"] if e["op"] == "build"]

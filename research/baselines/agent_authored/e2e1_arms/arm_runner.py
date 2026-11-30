@@ -162,10 +162,11 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
         remaining = list(cands)
         accepted = False
         while remaining and n < cap and not accepted:
-            # reserve the candidate's whole charged cost before starting it, as SYSTEM does: (layout) + 1 verification
+            # reserve the candidate's whole charged cost before starting it, as SYSTEM does:
+            # (layout) + 1 verification + 1 gate submission (the submission is the verification without a dev check)
             use_layout = (arm in USES_SPEC and layout_available[0] and callable(getattr(adapter, "layout_ok", None))
                           and bool(spec_consts))
-            if cap - n < 1 + (1 if use_layout else 0):
+            if cap - n < (1 if use_layout else 0) + (2 if has_dev else 1):
                 break
             c = _next(arm, salt, remaining, spec_consts, obs, st, gap_table, failing_sites)
             remaining.remove(c)
@@ -195,14 +196,13 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
                 led.event("dev", item=iid, gap_checks=n, charge="candidate_verified", edit=c["edit"], verdict=v)
                 if v != "VALID":
                     outcome = "dev:" + str(v).lower()
-            if outcome is None:                  # charged only when no dev check verified the candidate first
-                if not has_dev:
-                    if n >= cap:
-                        break
-                    n += 1
+            if outcome is None:                  # one check; without a dev check it is the candidate's verification
+                if n >= cap:
+                    break
+                n += 1
                 r = adapter.submit(item, c)
                 accepted = bool(r.get("accept"))
-                led.event("submit", item=iid, gap_checks=n, charge=None if has_dev else "candidate_verified",
+                led.event("submit", item=iid, gap_checks=n, charge="gate_submission" if has_dev else "candidate_verified",
                           edit=c["edit"], cand_kind=c["kind"], accept=accepted,
                           reason_class=r.get("reason_class"), gate_cpu_s=r.get("gate_cpu_s"))
                 if not accepted:
@@ -264,6 +264,23 @@ def dev_cost(dev_ledgers):
     return {"cpu_s": cpu, "elapsed_s": wall, "checks": checks, "ledger_sha256": shas}
 
 
+def witness_key(w):
+    """SYSTEM's store_witness key (#372 12e397a): one witness per (input, expected answer)."""
+    return (w.get("input_id") or w.get("id") or w.get("input_hex"), json.dumps(w.get("expected"), sort_keys=True))
+
+
+def dedupe_witnesses(witnesses):
+    """The frozen RECHECK-WITNESS store keeps the first witness of each (input, expected answer), as SYSTEM's store does:
+    a repeat adds no knowledge and would cost one charged recheck per item."""
+    seen, out = set(), []
+    for w in witnesses:
+        k = witness_key(w)
+        if k not in seen:
+            seen.add(k)
+            out.append(w)
+    return out
+
+
 def build_state(arm, led, dev_logs=None, witnesses=None, dev_ledgers=None):
     """Build an arm's offline state from FROZEN development inputs and charge it to the ledger's column B (spec 9G,
     10J): the CPU of building it here PLUS the full cost of the development runs that produced the logs or witnesses
@@ -274,7 +291,7 @@ def build_state(arm, led, dev_logs=None, witnesses=None, dev_ledgers=None):
         table = P.table_from_dev_logs(dev_logs or [], depth=2)
     elif arm == "CONVENTIONAL-0u":
         table = P.table_from_dev_logs(dev_logs or [], depth=0)
-    ws = list(witnesses or []) if arm == "RECHECK-WITNESS" else []
+    ws = dedupe_witnesses(witnesses or []) if arm == "RECHECK-WITNESS" else []
     st = ArmState(arm, table=table, witnesses=ws)
     if table is not None or ws:
         dc = dev_cost(dev_ledgers)
@@ -282,7 +299,7 @@ def build_state(arm, led, dev_logs=None, witnesses=None, dev_ledgers=None):
         if table is not None:
             fields.update(n_searches=len(dev_logs or []), cells=len(table.cells), cells_ge_m=table.cells_at_least())
         if ws:
-            fields.update(n_witnesses=len(ws))
+            fields.update(n_witnesses=len(ws), n_witnesses_given=len(witnesses or []))
         led.acquire("table_from_dev_logs" if table is not None else "witness_store",
                     charged_cpu_s=dc["cpu_s"], charged_elapsed_s=dc["elapsed_s"], charged_checks=dc["checks"], **fields)
     return st

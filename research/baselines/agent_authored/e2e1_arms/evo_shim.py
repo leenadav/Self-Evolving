@@ -50,6 +50,20 @@ def ev_kind(g):
     return str((ev[0] if isinstance(ev, list) and ev else {}).get("kind", "") or "none")
 
 
+def tree_closure(edv0_dir):
+    """sha256 of every module file of the edv0 tree loaded in this process now. dev_run.py calls it again at the END of
+    a run, so the modules imported after load_system (adapter.*, dev_gaps, run.dev_run, gate_client) are in the
+    manifest too (CF 21:16Z)."""
+    import hashlib as _h
+    out, root = {}, os.path.realpath(edv0_dir) + os.sep
+    for name in sorted(sys.modules):
+        f = getattr(sys.modules[name], "__file__", None)
+        if f and os.path.isfile(f) and os.path.realpath(f).startswith(root):
+            with open(f, "rb") as fh:
+                out[name] = {"path": os.path.relpath(os.path.realpath(f), root), "sha256": _h.sha256(fh.read()).hexdigest()}
+    return out
+
+
 def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
     """SYSTEM's own operator-candidate generator, observation plan, dev check and withheld-labels filter (run/edv0.py
     Run.operator_candidates, Run.plan, Run.dev_check, the filter in Run.acquire), unmodified, bound to the shim's
@@ -58,7 +72,6 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
     module file of the edv0 tree loaded in this process (whether imported now or earlier) and, for modules outside the
     tree that the import pulled in (the standard library), the interpreter version instead of a content hash.
     CAND_CAP must be an int (and equal `expect_cand_cap` if given), or this raises."""
-    import hashlib as _h
     if seed is None:
         raise ValueError("seed is required: SYSTEM's run seed")
     if labels not in ("supplied", "withheld"):
@@ -70,13 +83,7 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
     if not os.path.realpath(getattr(RUN, "__file__", "") or "").startswith(os.path.realpath(edv0_dir) + os.sep):
         raise ImportError("run.edv0 was loaded from %r, not from %s (a module named run/core shadows it)"
                           % (getattr(RUN, "__file__", None), edv0_dir))
-    closure = {}
-    root = os.path.realpath(edv0_dir) + os.sep
-    for name in sorted(sys.modules):                   # every loaded module of the edv0 tree, imported now or earlier
-        f = getattr(sys.modules[name], "__file__", None)
-        if f and os.path.isfile(f) and os.path.realpath(f).startswith(root):
-            with open(f, "rb") as fh:
-                closure[name] = {"path": os.path.relpath(os.path.realpath(f), root), "sha256": _h.sha256(fh.read()).hexdigest()}
+    closure = tree_closure(edv0_dir)                   # every loaded module of the edv0 tree, imported now or earlier
     for name in sorted(set(sys.modules) - before):     # modules outside the tree that this import pulled in (stdlib):
         if name not in closure:                        # identified by the interpreter version, not by content
             closure[name] = {"stdlib_or_external": True, "python": sys.version.split()[0]}

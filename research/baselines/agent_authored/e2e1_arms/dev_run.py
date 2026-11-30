@@ -119,6 +119,7 @@ def main(argv=None):
            "system_cand_cap": sh.system_cand_cap, "cap_unit": sysd["cap_unit"], "m1_vocabulary": sh.m1_vocabulary, "m1_arm": m1_arm,
            "traffic_sha256": sha_file(a.traffic), "holdout_sha256": sha_file(a.holdout),
            "triage": {"sha256": triage_sha, "path": triage_path}, "system_closure": sysd["closure"],
+           "system_closure_end": S.tree_closure(edv0),
            "code": R.manifest()["code"], "ledger": lj, "search_log": search_log, "witnesses_seen": sh.witnesses_seen,
            "rerun_log": sh.rerun_log, "readout": {str(f): A.readout(lj, f) for f in R.FRACTIONS},
            "adapter_costs": proto.costs, "wall_s": round(time.time() - t_start, 1)}
