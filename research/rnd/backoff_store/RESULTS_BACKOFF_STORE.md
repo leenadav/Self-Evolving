@@ -37,13 +37,18 @@ The gains are rank bits against COLD, after the production interleave.
   first order, ranks the true fix better than the same store given only first-order information. As the prereg
   states, this means *repeats of the exact recipe within a shape help ranking at these sizes*. It does not mean
   structure beyond reuse.
-- **Direction matches M16's table prediction** (E5 > E2 > E1 there too, in log-loss), at a smaller rank-scale size, as
-  expected. E1's per-condition D is small (+0.03).
+- **Comparison with M16's table prediction.** Only "E5 is largest" matches it. In M16's α = 3 table E1 and E2 are
+  equal (0.291 and 0.289 at n = 30), so E2 > E1 here is not predicted by M16. The rank-scale size is smaller than the
+  log-loss prediction, as expected.
+- **The pooled effect is carried by E2 and E5.** E1 is near 0 (+0.033). No per-condition claim was registered.
+- **BO_IND is no better than first order.** Its mean gain (1.861) is about equal to FIRST's (1.863), so BACKOFF's
+  +0.16 over BO_IND is almost the same as its gain over the plain first-order store.
 - **Not shown:**
   - Transfer across conditions; the stores are within-condition.
   - Sealed tables.
   - E3 and E4, which were not tested.
   - E-CUM's decisive test.
+- **Scope:** dev chains of one generator mode (kind-share, β = 0.01), with stores of 10 to 30 fixes.
 - **The data-mode limit stands:** V11 rev 2 (#357) passes this kind-share mode but detects only strong leaks. A weak
   generator artifact that a shape-keyed joint store could learn is not excluded.
 - Seeds 61 to 66 are now seen. The outcome is final: no rerun, no other α.
