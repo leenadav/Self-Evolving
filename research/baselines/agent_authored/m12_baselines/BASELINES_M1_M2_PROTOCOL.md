@@ -22,6 +22,10 @@ anything: arms are launched by the falsifier or PI in fresh containers through t
 
 ## 3. Arm A: coding agent, equal access and budget
 
+**DEFERRED under the zero-spend rule (Lee, 29 Nov 08:45 UTC); NOT preregistered here.** Arm A needs paid provider calls, which are
+not allowed. Nothing in this section is a commitment to run it. If arm A is ever run, it needs a later amendment that fixes
+providers, budgets and the launch authorisation, merged before any run. The text below is design background only.
+
 **Scaffold.** One provider-agnostic scaffold (SWE-agent style loop: read file, grep, run verifier, write
 notes). Tools: read-only file view, search, a scratch directory, the verifier client. No web, no shell outside
 the harness jail, no `research/`, decision log, threads or handoff folders. Same jail as the hybrid arms.
@@ -69,6 +73,10 @@ questions. M2: submit the first K syntactically valid single-line rule additions
 the floor: any system that does not beat them is reported as such.
 
 ## 6. Contamination probes
+
+**DEFERRED under the zero-spend rule; NOT preregistered here.** The probes need an LLM arm (they ask whether a model already
+knows the hidden material), so they are deferred with arm A. Nothing below is a commitment to run them; a later amendment
+must preregister them before any run. The text below is design background only.
 
 Purpose: measure what each LLM already knows about the target before a run (plan section 8).
 Design, fixed before any run:
