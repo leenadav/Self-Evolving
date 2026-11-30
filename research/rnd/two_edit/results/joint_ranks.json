@@ -1,0 +1,62 @@
+{
+ "t3ec6f18d1272": [
+  {
+   "M": 7944,
+   "label": "amber",
+   "rank": 191
+  },
+  {
+   "M": 7944,
+   "label": "xylem",
+   "rank": 191
+  }
+ ],
+ "t614b4cf4bb72": [
+  {
+   "M": 6937,
+   "label": "karst",
+   "rank": 6399
+  },
+  {
+   "M": 7928,
+   "label": "delta",
+   "rank": 7313
+  }
+ ],
+ "t68f9f1e7cf22": [
+  {
+   "M": 7928,
+   "label": "cobalt",
+   "rank": 3915
+  },
+  {
+   "M": 6937,
+   "label": "cedar",
+   "rank": 3426
+  }
+ ],
+ "td73e9e529efc": [
+  {
+   "M": 5988,
+   "label": "indigo",
+   "rank": 5473
+  },
+  {
+   "M": 5988,
+   "label": "peat",
+   "rank": 5474
+  }
+ ],
+ "te253fe94fe1b": [
+  {
+   "M": 6000,
+   "label": "flint",
+   "rank": 35
+  },
+  {
+   "M": 7000,
+   "label": "garnet",
+   "rank": 40
+  }
+ ]
+}
