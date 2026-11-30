@@ -31,7 +31,12 @@ The reading is K ≥ 4 for a testable chain, and "NOT TESTED (supply)" otherwise
 ## 4. Limits stated in advance
 
 - FORM-level sharing is coarse. Two tasks that share a FORM with only different integer values (N) count as sharing it, which is the intended reading of "known form, new value" for L3/L4 text, and it also means sharing can be cheap. This is disclosed; it changes no threshold.
+- The rule maximises sharing. Cycle 1 takes the hubs (the tasks with the highest primitive-sharing degree), so the assembled chain is a best-case sharing chain and not a random sample of the pool. H-CUM-1 and H-CUM-2 readings apply only to chains built this way, and make no claim about chains drawn at random from the pool.
 - Filter 3's count is a supply count, not a result.
 - Hash-only export means the CF audit (point 9b) can check chain-mate leakage from the lists without seeing sources.
+
+## 5. Key holder's attestation (quoted exactly)
+
+"No variant of filter 3 or 4 (primitive sets, MF4 ids, or any chain assembly) has been computed on any sealed pool, including exploratory runs. Only filters 0 to 2 were computed (in-space coverage, MF9 level split, pool checker)."
 
 Files: `primset.py` (sha256 2d54c564…abdfc), `research/falsification/mf9_label.py` (d37294a9…4822, frozen).
