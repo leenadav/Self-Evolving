@@ -55,7 +55,7 @@ class AuditInput:
         self.builder = builder
         self.frozen = {"arm_tree_sha256": {a: tree_sha(v["tree"]) for a, v in sorted(arms.items())},
                        "k_builder_sha256": sha_file(builder)}
-        self.stores, self.canary, self.stopped = [], [], []
+        self.stores, self.canary, self.stopped, self.oracle = [], [], [], []
 
     def add_store(self, arm, chain, cycle, log, outdir, received_sha256, source_arm=None, shuffle_seed=None):
         """Export the prefix and build the store; returns (store path, store sha256).
@@ -103,6 +103,22 @@ class AuditInput:
         self.stores.append(rec)
         return sp, h
 
+    def add_oracle(self, arm, chain, cycle, log, outdir, received_sha256):
+        """The ORACLE store (a fifth store family, CF condition 4): built by the representation's builder from the
+        whole synthetic log (no prefix: it is not an arm's log), recorded under "oracle" so the audit can rebuild it
+        from that log and compare with the sha the arm received."""
+        if not (isinstance(received_sha256, str) and len(received_sha256) == 64):
+            raise ValueError("received_sha256: the 64-hex sha the arm was handed, recorded at hand-over")
+        os.makedirs(outdir, exist_ok=True)
+        lp = os.path.join(outdir, "%s_%s_c%d.oracle.log.jsonl" % (chain, arm, cycle))
+        shutil.copyfile(log, lp)
+        sp = os.path.join(outdir, "%s_%s_c%d.store" % (chain, arm, cycle))
+        self._builder(["--log", lp, "--out", sp])
+        os.chmod(sp, 0o444)
+        self.oracle.append({"arm": arm, "chain": chain, "cycle": cycle, "log": lp, "store": sp,
+                            "built_store_sha256": sha_file(sp), "received_store_sha256": received_sha256})
+        return sp
+
     def _builder(self, args):
         """Run the representation's own builder file under `python3 -I`, as the audit does (point 3), so the store
         recorded here is the builder's output for this representation, never the harness's in-process build."""
@@ -136,7 +152,7 @@ class AuditInput:
     def doc(self):
         return {"schema": SCHEMA, "frozen": self.frozen, "arms": self.arms,
                 "k_builder": {"path": self.builder, "argv": list(ARGV)}, "stores": self.stores, "canary": self.canary,
-                "stopped": self.stopped}
+                "stopped": self.stopped, "oracle": self.oracle}
 
     def write(self, path):
         with open(path, "w") as f:

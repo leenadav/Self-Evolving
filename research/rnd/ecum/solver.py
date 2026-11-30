@@ -80,12 +80,15 @@ def is_m3(task_dir):
     return os.path.isfile(os.path.join(task_dir, M3_FILE))
 
 
+M3_ALLOWED = ("space", "check_detail")  # the only task attributes the arm may touch (m3_trace.py enforces it)
+
+
 class M3Task:
     """An M3 task named by m3task.json = {cond, stage, index, seed, part, id_sha256}, drawn in memory from the public
-    generator. The solver uses only space() and check() (the visible gates S1 to S5); submit() is the harness's
-    validity field, never called here. id_sha256 is the sha256 of the canonical (family, task_seed, key, recipe) the
-    assembler drew; a draw that differs (generator drift) is refused. Pilot limit: the generator is public, so the
-    arm process could reach the reference fix; this solver does not, and its hash is frozen."""
+    generator. The solver touches only space() and check_detail() (the visible gates S1 to S5): no submit, no
+    true_fix, no recipe or key. The harness checks id_sha256 (generator drift) on its own side, and in the pilot the
+    arm runs under m3_trace.py, which records and refuses any other access. Pilot limit: the generator is public, so
+    the arm process could reach the reference fix; this solver does not, the trace shows it, and its hash is frozen."""
 
     def __init__(self, task_dir):
         with open(os.path.join(task_dir, M3_FILE)) as f:
@@ -94,8 +97,6 @@ class M3Task:
             sys.path.insert(0, M3_DIR)
         import generate as G
         self.t = G.draw(spec["cond"], spec["stage"], spec["index"], spec["seed"], spec["part"])
-        if m3_id_sha256(self.t) != spec["id_sha256"]:
-            raise ValueError("the M3 draw differs from the assembled task (generator drift)")
 
     def candidates(self):
         out = []
@@ -113,6 +114,14 @@ class M3Task:
         if ok:
             return True, {"dev_gate": "accept", "precheck": "ok", "build": "ok", "gates": "S1-S5"}
         return False, {"dev_gate": "reject", "failed_gate": stage}
+
+
+def m3_check_id(task_dir):
+    """Harness side only: the draw named by m3task.json is the one the assembler drew."""
+    with open(os.path.join(task_dir, M3_FILE)) as f:
+        spec = json.load(f)
+    if m3_id_sha256(M3Task(task_dir).t) != spec["id_sha256"]:
+        raise ValueError("the M3 draw differs from the assembled task (generator drift)")
 
 
 def m3_id_sha256(t):

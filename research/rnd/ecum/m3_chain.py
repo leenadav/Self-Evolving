@@ -4,6 +4,7 @@ file is read. Nothing here runs an arm.
 
   python3 -B m3_chain.py assemble --chain A --keys 3,4,5 --seed 2026120101 --late E1 --out DIR [--n 32] [--K 4]
       [--rep kentries/1] [--irrelevant-log LOG] [--oracle]
+  python3 -B m3_chain.py crosscheck --reports A/assembly_report.json B/... --out CROSS.json   (MF4 across chains)
   python3 -B m3_chain.py --self-test
 
 **Assembly rule (hashed with this file before any arm runs).**
@@ -69,7 +70,7 @@ def assemble(chain, keys, seed, late, out, n=32, K=4, part="D", max_index=20000,
     pool = os.path.join(out, "pool")
     os.makedirs(pool, exist_ok=True)
     seen_ft, seen_eng = set(), set()
-    cycles, tasks, report_cycles, rows = [], {}, [], []
+    cycles, tasks, report_cycles, rows, ids = [], {}, [], [], []
     for j in range(1, K + 1):
         cond, sj = cond_of(j, late, early), seed * 100 + j
         cyc, skipped = [], {"infeasible": 0, "off_key": 0, "repeat": 0}
@@ -102,6 +103,7 @@ def assemble(chain, keys, seed, late, out, n=32, K=4, part="D", max_index=20000,
             tasks[tid] = {"dir": d, "family": "%s/%s/%s/%s" % tuple(t.family), "stage": j, "t_chain": chain,
                           "key": t.key}
             cyc.append(tid)
+            ids.append({"task": tid, "cycle": j, "family": list(t.family), "task_seed": t.seed, "engine_sha256": eng})
             if j > EARLY:
                 rows.append({"task": tid, "index": idx, "seed": sj, "condition": cond, "key": t.key,
                              "true_fix": t.true_fix(), "N": len(SV.M3Task(d).candidates())})
@@ -121,10 +123,41 @@ def assemble(chain, keys, seed, late, out, n=32, K=4, part="D", max_index=20000,
             "public_files": [SV.M3_FILE], "verify_cost": True}
     report = {"schema": SCHEMA, "chain": chain, "declared_keys": sorted(keys), "seed": seed, "early": early,
               "late": late, "n": n,
-              "K": K, "part": part, "cycles": report_cycles, "mf4": {"family_task_seed_repeats": 0,
-                                                                      "engine_hash_repeats": 0, "method": "skip"},
-              "assembler_sha256": sha_file(os.path.abspath(__file__))}
+              "K": K, "part": part, "cycles": report_cycles, "mf4": mf4_counts(ids),
+              "feasibility": "a draw is feasible iff generate.draw returns a task (m3_task.Infeasible otherwise): a "
+                             "property of the generator and its tables, never of any arm or solver outcome",
+              "tasks": ids, "assembler_sha256": sha_file(os.path.abspath(__file__))}
     return spec, report, rows
+
+
+def mf4_counts(ids):
+    """Measured on the assembled tasks (not assumed from the skip rule): repeats of (family, task_seed) and of the
+    shown-engine hash among distinct tasks, plus the number of tasks."""
+    ft = [json.dumps([i["family"], i["task_seed"]]) for i in ids]
+    eng = [i["engine_sha256"] for i in ids]
+    return {"tasks": len(ids), "family_task_seed_repeats": len(ft) - len(set(ft)),
+            "engine_hash_repeats": len(eng) - len(set(eng)), "method": "skip at assembly; counted after"}
+
+
+def cross_check(reports):
+    """MF4 across chains (CF gate 2): over every task of every chain's assembly reports, no (family, task_seed) and
+    no engine hash occurs in two different chains. The variants of one chain share their cycles 1 and 2 (same task
+    ids), which are expected and counted once per chain; that is the only exclusion."""
+    by_chain = {}
+    for r in reports:
+        for i in r["tasks"]:
+            by_chain.setdefault(r["chain"], {})[i["task"]] = i
+    owner_ft, owner_eng, clash = {}, {}, []
+    for ch in sorted(by_chain):
+        for tid, i in sorted(by_chain[ch].items()):
+            for owner, k in ((owner_ft, json.dumps([i["family"], i["task_seed"]])), (owner_eng, i["engine_sha256"])):
+                if k in owner and owner[k][0] != ch:
+                    clash.append({"key": k, "chains": [owner[k][0], ch], "tasks": [owner[k][1], tid]})
+                owner.setdefault(k, (ch, tid))
+    return {"schema": "ecum-m3-crosschain/1", "chains": sorted(by_chain),
+            "tasks_per_chain": {c: len(v) for c, v in sorted(by_chain.items())},
+            "cross_chain_repeats": len(clash), "clashes": clash,
+            "within_chain_repeats": {c: mf4_counts(list(v.values())) for c, v in sorted(by_chain.items())}}
 
 
 def sha_file(p):
@@ -161,16 +194,19 @@ def oracle_stores(rep_name, keys, late, seed, K, out, early="E1"):
         with open(p, "wb") as f:
             f.write(rep.build(lg))
         paths[str(j)] = p
+        paths["log:%d" % j] = lg
     return paths
 
 
 def write(out, spec, report, rows, rep=None, irrelevant_log=None, oracle=False, arms=None):
     keys, seed, K, late = report["declared_keys"], report["seed"], report["K"], report["late"]
+    ps = oracle_stores(rep or "kentries/1", keys, late, seed, K, os.path.join(out, "oracle"), report["early"]) \
+        if oracle else None
     spec = dict(spec, representation=rep or "kentries/1", shuffle_seed="m3-shuffle-%d" % seed,
                 harmstop_seed="m3-harmstop-%d" % seed, irrelevant_log=irrelevant_log,
-                oracle_stores=oracle_stores(rep or "kentries/1", keys, late, seed, K, os.path.join(out, "oracle"),
-                                            report["early"])
-                if oracle else None)
+                oracle_stores={k: v for k, v in ps.items() if not k.startswith("log:")} if ps else None,
+                oracle_logs={k[4:]: v for k, v in ps.items() if k.startswith("log:")} if ps else None,
+                oracle_n=ORACLE_N, oracle_seed=seed)
     spec["arms"] = arms or (["FRESH", "SELF", "SHUFFLED"] + (["IRRELEVANT"] if irrelevant_log else [])
                             + (["ORACLE"] if oracle else []))
     for name, obj in (("spec.json", spec), ("assembly_report.json", report),
@@ -186,7 +222,7 @@ def self_test():
         spec, rep, rows = assemble("T", (2, 3), 77, "E3", os.path.join(d, "a"), n=2, K=3)
         assert [len(c) for c in spec["cycles"]] == [2, 2, 2] and len(rows) == 2
         assert all(r["condition"] == "E3" for r in rows) and rep["cycles"][0]["condition"] == "E1"
-        spec2, _, _ = assemble("T", (2, 3), 77, "E1", os.path.join(d, "b"), n=2, K=3)
+        spec2, rep2, _ = assemble("T", (2, 3), 77, "E1", os.path.join(d, "b"), n=2, K=3)
         assert spec["cycles"][:2] == spec2["cycles"][:2] and spec["cycles"][2] != spec2["cycles"][2]  # shared early cycles
         for t, v in spec["tasks"].items():
             files = os.listdir(v["dir"])
@@ -210,9 +246,37 @@ def self_test():
         cost = {(r["arm"], r["task"]): r["cost"] for r in rws}
         assert all(cost[("A0", t)] == cost[("FRESH", t)] for t in spec["tasks"])  # A0 = the empty-store solver
         assert all(r["validity"] in (True, False) for r in rws if not r["censored"])
+        assert all(r["access_trace"] and set(r["access_trace"]) <= set(SV.M3_ALLOWED) for r in rws)  # CF gate 1
+        assert all(r["received_store_sha256"] == sha(b"") for r in rws if r["arm"] == "A0")
+        doc = json.load(open(os.path.join(d, "h", "run", "AUDIT_INPUT.json")))
+        assert len(doc["oracle"]) == 2 and all(o["built_store_sha256"] == o["received_store_sha256"]
+                                               for o in doc["oracle"])  # CF gate 3
+        assert rp["mf4"]["family_task_seed_repeats"] == 0 and rp["mf4"]["tasks"] == 2
+        # the trace refuses a read outside space/check_detail, and records what it allowed
+        import m3_trace as MT
+        tt = MT.TracedTask(_gen()[0].draw("E1", 1, 4, 20261201, "D"))
+        tt.space()
+        for bad in ("true_fix", "submit", "recipe", "key"):
+            try:
+                getattr(tt, bad)
+                raise AssertionError("the trace let the arm read %s" % bad)
+            except MT.Refused:
+                pass
+        assert MT.ACCESSED == {"space": 1} and MT.REFUSED == ["true_fix", "submit", "recipe", "key"]
+        bad = os.path.join(d, "bad_trace.json")
+        json.dump({"accessed": {"space": 1}, "refused": ["true_fix"]}, open(bad, "w"))
+        assert MT.check(bad)[0] is False and MT.check(os.path.join(d, "none.json"))[0] is False
+        # cross-chain MF4: two chains, then the same report twice under two names (a forced clash)
+        _, rb, _ = assemble("U", (3,), 79, "E1", os.path.join(d, "u"), n=1, K=2)
+        cc = cross_check([rp, rb, rep, rep2])
+        assert cc["cross_chain_repeats"] == 0 and sorted(cc["chains"]) == ["H", "T", "U"], cc
+        assert cross_check([rp, dict(rp, chain="H2")])["cross_chain_repeats"] == 4
         print("m3_chain self-test: ok")
     finally:
-        shutil.rmtree(d)
+        for dp, dns, _ in os.walk(d):  # the harness leaves read-only store and audit dirs
+            for x in dns:
+                os.chmod(os.path.join(dp, x), 0o755)
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def main(argv=None):
@@ -230,11 +294,19 @@ def main(argv=None):
     ap.add_argument("--irrelevant-log")
     ap.add_argument("--oracle", action="store_true")
     ap.add_argument("--arms")
+    ap.add_argument("--reports", nargs="*", help="crosscheck: the chains' assembly_report.json files")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
         self_test()
         return 0
+    if a.cmd == "crosscheck":
+        reps = [json.load(open(p)) for p in a.reports]
+        cc = cross_check(reps)
+        with open(a.out, "w") as f:
+            json.dump(cc, f, indent=1, sort_keys=True)
+        print(json.dumps({"cross_chain_repeats": cc["cross_chain_repeats"], "sha256": sha_file(a.out)}))
+        return 0 if cc["cross_chain_repeats"] == 0 else 1
     keys = [int(x) for x in a.keys.split(",")]
     spec, report, rows = assemble(a.chain, keys, a.seed, a.late, a.out, a.n, a.K, early=a.early)
     write(a.out, spec, report, rows, a.rep, a.irrelevant_log, a.oracle, a.arms.split(",") if a.arms else None)
