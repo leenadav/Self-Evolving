@@ -63,9 +63,18 @@ def recompute(spec):
     i_single = [_mi([(x[i], y) for x, y in rows], n) for i in range(len(cards))]
     hy = -sum((c / n) * math.log2(c / n) for c in Counter(y for _, y in rows).values())
     m = max(i_single)
+    k = len(lab["vars"])
+    mps = None
+    if k > 1:
+        mps = 0.0
+        for mask in range(1, 1 << len(cards)):  # bitmask walk, not combinations
+            sel = [i for i in range(len(cards)) if mask >> i & 1]
+            if len(sel) >= k:
+                continue
+            mps = max(mps, _mi([(tuple(x[i] for i in sel), y) for x, y in rows], n))
     d = i_joint - m
     return {"H_Y": 0.0 if abs(hy) < 1e-12 else hy, "I_joint": i_joint, "I_single": i_single,
-            "max_single": m, "argmax_single": i_single.index(m), "delta_struct": 0.0 if abs(d) < 1e-12 else d}
+            "max_proper_subset": mps, "max_single": m, "argmax_single": i_single.index(m), "delta_struct": 0.0 if abs(d) < 1e-12 else d}
 
 
 def compare(a, b, tol=1e-9):
@@ -75,6 +84,9 @@ def compare(a, b, tol=1e-9):
             bad.append(k)
     if len(a["I_single"]) != len(b["I_single"]) or any(abs(p - q) > tol for p, q in zip(a["I_single"], b["I_single"])):
         bad.append("I_single")
+    pa, pb = a.get("max_proper_subset"), b.get("max_proper_subset")
+    if (pa is None) != (pb is None) or (pa is not None and abs(pa - pb) > tol):
+        bad.append("max_proper_subset")
     if a["argmax_single"] != b["argmax_single"] and abs(a["I_single"][b["argmax_single"]] - a["max_single"]) > tol:
         bad.append("argmax_single")
     return bad
@@ -103,6 +115,8 @@ def _self_test():
     with tempfile.TemporaryDirectory() as td:
         for k, (spec, want_d, want_m) in enumerate(cases):
             b = recompute(spec)
+            if spec["label"]["type"] == "parity" and len(spec["label"]["vars"]) > 1:
+                assert b["max_proper_subset"] == 0.0, (k, b)
             if want_d is not None:
                 assert abs(b["delta_struct"] - want_d) < 1e-9, (k, b)
                 assert abs(b["max_single"] - want_m) < 1e-9, (k, b)

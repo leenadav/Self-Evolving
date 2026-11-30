@@ -2,6 +2,8 @@
 """Exact Delta_struct calculator for a taskgen/2 task spec (implementation A: entropy formulas).
 
 Delta_struct = I(Y; X_joint) - max_i I(Y; X_i), in bits, by exact enumeration of the joint distribution.
+Also max_proper_subset = max I(Y; X_S) over every feature subset S with 1 <= |S| < k (k = number of label
+vars; None for k = 1), so a claim such as "every proper subset carries 0 bits" for a k-parity is checked.
 
 A spec is JSON (demo or public specs only; never a sealed draw):
   {"features": [2, 2, 2, ...],                  # cardinality of each feature; features independent, exactly uniform
@@ -26,6 +28,7 @@ from fractions import Fraction
 from functools import reduce
 
 MAX_SPACE = 1 << 22
+MAX_SUBSETS = 4096
 
 
 def _label_fn(spec):
@@ -89,7 +92,21 @@ def compute(spec):
     i_joint = clean(i_joint)
     i_single = [clean(v) for v in i_single]
     m = max(i_single)
-    return {"H_Y": clean(hy), "I_joint": i_joint, "I_single": i_single,
+    k = len(spec["label"]["vars"])
+    mps = None  # max I(Y; X_S) over feature subsets with 1 <= |S| < k; None when k == 1
+    if k > 1:
+        nsub = sum(math.comb(len(cards), r) for r in range(1, k))
+        if nsub > MAX_SUBSETS:
+            raise ValueError(f"too many proper subsets: {nsub}")
+        mps = 0.0
+        for r in range(1, k):
+            for sub in itertools.combinations(range(len(cards)), r):
+                d = {}
+                for (x, y), p in pxy.items():
+                    key = (tuple(x[j] for j in sub), y)
+                    d[key] = d.get(key, 0) + p
+                mps = max(mps, clean(hy - _cond_h(d)))
+    return {"H_Y": clean(hy), "I_joint": i_joint, "I_single": i_single, "max_proper_subset": mps,
             "max_single": m, "argmax_single": i_single.index(m), "delta_struct": clean(i_joint - m)}
 
 
@@ -105,8 +122,12 @@ def _self_test():
     close(r["delta_struct"], 0.5)
     r = compute({"features": [2, 2, 2, 2, 2], "label": {"type": "parity", "vars": [1, 3, 4]}})
     close(r["I_joint"], 1.0); close(r["max_single"], 0.0); close(r["delta_struct"], 1.0)
+    close(r["max_proper_subset"], 0.0)  # k=3 parity: every pair of features carries 0 bits
+    r = compute({"features": [2, 2, 2], "label": {"type": "and", "vars": [0, 1, 2]}})
+    assert r["max_proper_subset"] > r["max_single"] > 0  # 3-AND: a pair says more than one feature
     r = compute({"features": [2, 2, 2], "label": {"type": "table", "vars": [2], "table": {"0": 0, "1": 1}}})
     close(r["I_joint"], 1.0); close(r["max_single"], 1.0); close(r["delta_struct"], 0.0); assert r["argmax_single"] == 2
+    assert r["max_proper_subset"] is None
     tab = {f"{a},{b}": (a + b) % 3 for a in range(3) for b in range(3)}  # ternary parity
     r = compute({"features": [3, 3], "label": {"type": "table", "vars": [0, 1], "table": tab}})
     close(r["I_joint"], math.log2(3)); close(r["max_single"], 0.0); close(r["delta_struct"], math.log2(3))
