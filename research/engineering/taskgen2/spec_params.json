@@ -1,0 +1,13 @@
+{
+ "spec": "taskgen/2",
+ "plan": "A",
+ "K": 4,
+ "tasks_per_cycle": 32,
+ "tasks_per_task_primitives": 1,
+ "hubs": 12,
+ "decoys": 8,
+ "plan_seed": null,
+ "plan_seed_note": "to be fixed in this file BEFORE any dev draw; null means the generator refuses to run",
+ "V_min_declared": 64,
+ "status": "PROPOSAL, not frozen: the PI freezes and the CF signs the manifest"
+}
