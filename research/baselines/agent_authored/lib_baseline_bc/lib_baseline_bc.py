@@ -100,6 +100,15 @@ def b_pool(files, ref_sim, ref_freq, out):
     json.dump({"summary": s, "tasks": rows}, open(out, "w"), indent=1, sort_keys=True); print(json.dumps(s, sort_keys=True))
 
 
+def c_split(fd):
+    """(re-run ids, excluded ids). Excluded = stuck at its first label with no fix and not capped: the whole candidate set was exhausted, so no order can fix it.
+    Capped tasks and tasks stuck after one or more fixes are re-run (the order decides whether a fix is found, or the later label depends on an earlier fix)."""
+    ex = sorted(t for t, r in fd.items() if r.get("stuck") and not r.get("fixes") and not r.get("capped"))
+    run = sorted(t for t in fd if t not in set(ex))
+    assert len(run) + len(ex) == len(fd)
+    return run, ex
+
+
 def c_task(pool, tid, eng, mode, rng):
     d = os.path.join(pool, tid); t = TA.task(d)
     chain = next(ch for x, ch, _ in eng if x == tid)
@@ -140,15 +149,31 @@ def c_task(pool, tid, eng, mode, rng):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("cmd"); ap.add_argument("--pool"); ap.add_argument("--tid"); ap.add_argument("--out")
     ap.add_argument("--seeds"); ap.add_argument("--mode"); ap.add_argument("--ref-dir", default=os.path.join(TWO, "results")); ap.add_argument("--in", dest="inp", nargs="*")
+    ap.add_argument("--ref-sim", nargs="*"); ap.add_argument("--ref-freq", nargs="*"); ap.add_argument("--ref-d", nargs="*")
     a = ap.parse_args()
-    ref = lambda n: json.load(open(os.path.join(a.ref_dir, n)))["tasks"]
-    if a.cmd == "b-task":
+    def ref(n, over=None):
+        if over:  # explicit per-pool result files (sealed use), merged by task id; ids must be unique
+            out = {}
+            for f in over:
+                d = json.load(open(f))["tasks"]
+                assert not set(d) & set(out), "duplicate task id across pools"
+                out.update(d)
+            return out
+        return json.load(open(os.path.join(a.ref_dir, n)))["tasks"]
+    if a.cmd == "b-list":  # task ids that pass training under both the frequency and the similarity order
+        fs, ff = ref("lib_replace_sim.json", a.ref_sim), ref("lib_replace.json", a.ref_freq)
+        print(" ".join(t for t in sorted(fs) if fs[t]["train"] and ff[t]["train"]))
+    elif a.cmd == "c-list":  # task ids re-run per draw (all others are open under every order)
+        fd = ref("lib_replace_d.json", a.ref_d)
+        run, ex = c_split(fd)
+        print(" ".join(run)); print("excluded", len(ex), "of", len(fd), file=sys.stderr)
+    elif a.cmd == "b-task":
         json.dump({a.tid: b_task(a.pool, a.tid)}, open(a.out, "w"))
     elif a.cmd == "b-pool":
-        b_pool(a.inp, ref("lib_replace_sim.json"), ref("lib_replace.json"), a.out)
+        b_pool(a.inp, ref("lib_replace_sim.json", a.ref_sim), ref("lib_replace.json", a.ref_freq), a.out)
     elif a.cmd == "c-run":
-        eng = L.engines(a.pool); fd = ref("lib_replace_d.json")
-        run = sorted(t for t, r in fd.items() if r.get("fixes"))
+        eng = L.engines(a.pool); fd = ref("lib_replace_d.json", a.ref_d)
+        run, _ex = c_split(fd)
         lo, hi = map(int, a.seeds.split(":")); res = {}
         for sd in range(lo, hi):
             for tid in run:
@@ -156,16 +181,17 @@ def main():
             print(a.mode, sd, flush=True)
         json.dump(res, open(a.out, "w"), indent=1, sort_keys=True)
     elif a.cmd == "c-freq":
-        eng = L.engines(a.pool); fd = ref("lib_replace_d.json"); res = {}
-        for tid in sorted(t for t, r in fd.items() if r.get("fixes")):
+        eng = L.engines(a.pool); fd = ref("lib_replace_d.json", a.ref_d); res = {}
+        for tid in c_split(fd)[0]:
             res[tid] = c_task(a.pool, tid, eng, "freq", None)
             f = fd[tid]
-            assert (res[tid]["checks"], res[tid]["fixes"], res[tid]["all"]) == (f["checks"], f["fixes"], f["all"]), tid
+            assert (res[tid]["checks"], res[tid].get("fixes"), res[tid]["all"], res[tid]["capped"]) == (f["checks"], f.get("fixes"), f["all"], f["capped"]), tid
         json.dump(res, open(a.out, "w"), indent=1, sort_keys=True); print("freq reproduced on", len(res), "tasks")
     elif a.cmd == "c-pool":
-        fd = ref("lib_replace_d.json"); n18 = len(fd)
+        fd = ref("lib_replace_d.json", a.ref_d); n18 = len(fd)
         freq = {t: r for t, r in fd.items()}
         out = {}
+        run_ids, ex_ids = c_split(fd)
         for mode in ("rand", "cs"):
             rows = {}
             for f in a.inp:
@@ -176,6 +202,7 @@ def main():
                         rows.setdefault(int(sd), {})[t] = v
             per = []
             for sd, r in sorted(rows.items()):
+                assert sorted(r) == run_ids, ("draw %s of %s does not cover exactly the c-list ids" % (sd, mode))
                 tr = [x for x in r.values() if x["train"]]
                 per.append({"seed": sd, "covers": sum(x["all"] for x in tr), "train": len(tr), "holdout": (sum(x["all"] for x in tr) / len(tr)) if tr else None})
             cov = [p["covers"] for p in per]
@@ -185,7 +212,7 @@ def main():
                     if x["train"] and freq[t]["train"]:
                         pairs.setdefault(t, []).append(lg(x["checks"]) - lg(freq[t]["checks"]))
             tm = [sum(v) / len(v) for v in pairs.values()]
-            out[mode] = {"seeds": len(per), "tasks_of": n18, "covers_mean": sum(cov) / len(cov), "covers_min": min(cov), "covers_max": max(cov),
+            out[mode] = {"seeds": len(per), "tasks_of": n18, "excluded_open": len(ex_ids), "rerun": len(run_ids), "covers_mean": sum(cov) / len(cov), "covers_min": min(cov), "covers_max": max(cov),
                          "seeds_ge5": sum(c >= 5 for c in cov), "train_mean": sum(p["train"] for p in per) / len(per),
                          "holdout_mean": sum(p["holdout"] for p in per if p["holdout"] is not None) / max(1, sum(p["holdout"] is not None for p in per)),
                          "checks_log2_ratio_median": med(tm), "n_task_pairs": len(tm), **(boot(tm) if tm else {})}
