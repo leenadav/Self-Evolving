@@ -36,7 +36,74 @@ def run_pcap(pf, path, timeout=120):
     return p.returncode, p.stdout.decode("utf-8", "replace")
 
 
+ANSWER_KEYS = ("label", "answer", "value")  # labels.jsonl uses "label"; older d0 dumps used "answer"
+
+
+def load_d0(path):
+    """d0's answers by input id. The value key is whichever of ANSWER_KEYS the row carries; a row with none fails."""
+    d0 = {}
+    for x in open(path):
+        if not x.strip():
+            continue
+        r = json.loads(x)
+        k = next((k for k in ANSWER_KEYS if k in r), None)
+        if k is None:
+            raise SystemExit("d0 row %r has none of %s" % (r.get("input_id"), ANSWER_KEYS))
+        d0[r["input_id"]] = r[k]
+    return d0
+
+
+def classes(stdout):
+    """Per event: (status, application_protocol, application, encryption). Schema additions do not change it."""
+    out = []
+    for ln in stdout.splitlines():
+        try:
+            o = json.loads(ln)
+        except ValueError:
+            continue
+        c = o.get("classification") if isinstance(o, dict) else None
+        if c:
+            out.append((c.get("status"), c.get("application_protocol"), c.get("application"), c.get("encryption")))
+    return out
+
+
+def agreement(mine, d0):
+    """Byte-equal and classification-equal counts of mine against d0, over mine's inputs; missing ids are reported."""
+    return {"of": len(mine), "missing_in_d0": sum(k not in d0 for k in mine),
+            "equal": sum(k in d0 and mine[k] == d0[k] for k in mine),
+            "class_equal": sum(k in d0 and classes(mine[k]) == classes(d0[k]) for k in mine)}
+
+
+def self_test():
+    import tempfile
+    ev = lambda st, p, extra: json.dumps(dict({"classification": {"status": st, "application_protocol": p,
+                                                                  "application": None, "encryption": None}}, **extra))
+    mine = {"a": ev("identified", "coap", {}), "b": ev("identified", "tls", {}), "c": ev("unknown", None, {})}
+    d0 = {"a": ev("identified", "coap", {"mixed_outcomes": False}), "b": ev("identified", "quic", {}),
+          "c": ev("unknown", None, {})}
+    for key in ("label", "answer"):
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as f:
+            for k, v in d0.items():
+                f.write(json.dumps({"input_id": k, key: v}) + "\n")
+        got = agreement(mine, load_d0(f.name))
+        os.remove(f.name)
+        assert got == {"of": 3, "missing_in_d0": 0, "equal": 1, "class_equal": 2}, (key, got)
+    with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as f:
+        f.write(json.dumps({"input_id": "a", "other": 1}) + "\n")
+    try:
+        load_d0(f.name)
+        raise AssertionError("a row without an answer key must fail")
+    except SystemExit:
+        pass
+    finally:
+        os.remove(f.name)
+    assert agreement({"z": "x"}, {}) == {"of": 1, "missing_in_d0": 1, "equal": 0, "class_equal": 0}
+    print("build_second self-test: ok")
+
+
 def main():
+    if sys.argv[1:] == ["--self-test"]:
+        return self_test()
     ap = argparse.ArgumentParser()
     for k in ("index", "cases", "lab", "pf", "out"):
         ap.add_argument("--" + k, required=True)
@@ -80,9 +147,8 @@ def main():
                                    sort_keys=True) + "\n")
     agree = None
     if a.d0_answers:
-        d0 = {json.loads(x)["input_id"]: json.loads(x)["answer"] for x in open(a.d0_answers) if x.strip()}
         mine = {json.loads(x)["input_id"]: json.loads(x)["value"] for x in open(out)}
-        agree = {"equal": sum(mine[k] == d0.get(k) for k in mine), "of": len(mine)}
+        agree = agreement(mine, load_d0(a.d0_answers))
     meta = {"schema": "interface-ref-second/1", "rows": len(rows), "index_sha256": sha_file(a.index),
             "cases_sha256": sha_file(a.cases), "source": "protocol-detector python-final 5cb35d2, read-only copy",
             "pcap_nonzero_rc": rc_bad, "agreement_with_d0": agree, "second_sha256": sha_file(out),
