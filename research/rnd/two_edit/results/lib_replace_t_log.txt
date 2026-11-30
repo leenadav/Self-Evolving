@@ -1,0 +1,28 @@
+t0a503a9d6b1a {"train": false, "all": false, "checks": 2137, "capped": false}
+t14b2009886e4 {"train": true, "all": true, "checks": 1079, "capped": false, "fix": "r2.a7 := _u8(m, 6) & 15 == _u8(m, 5) >> 4", "from": "_u8(m, 11) & 15 == _u8(m, 9) >> 4", "n_chains": 2}
+t379ecc546cac {"train": false, "all": false, "checks": 2720, "capped": false}
+t4318b25fe890 {"train": false, "all": false, "checks": 1980, "capped": false}
+t68f9f1e7cf22 {"train": false, "all": false, "checks": 2808, "capped": false}
+t93beb075e416 {"train": true, "all": true, "checks": 1506, "capped": false, "fix": "r6.a8 := _u8(m, 14) & 15 == _u8(m, 13) >> 4", "from": "_u8(m, 11) & 15 == _u8(m, 9) >> 4", "n_chains": 2}
+tc13c6e560a79 {"train": true, "all": true, "checks": 928, "capped": false, "fix": "r3.a7 := _u8(m, 8) & 15 == _u8(m, 7) >> 4", "from": "_u8(m, 11) & 15 == _u8(m, 9) >> 4", "n_chains": 2}
+te253fe94fe1b {"train": false, "all": false, "checks": 1007, "capped": false}
+tef9af5901a65 {"train": false, "all": false, "checks": 1319, "capped": false}
+{"tasks": 9, "train": 3, "all": 3, "holdout_pass_rate": 1.0, "capped": 0, "checks": 15484}
+t0eb1025b8570 {"train": true, "all": true, "checks": 1452, "capped": false, "fix": "r5.a8 := _u8(m, 13) & 15 == _u8(m, 11) >> 4", "from": "_u8(m, 11) & 15 == _u8(m, 9) >> 4", "n_chains": 2}
+t1db603b0b542 {"train": false, "all": false, "checks": 3320, "capped": false}
+t3ec6f18d1272 {"train": false, "all": false, "checks": 1468, "capped": false}
+t4d6a595d4797 {"train": false, "all": false, "checks": 1194, "capped": false}
+t781274442a59 {"train": false, "all": false, "checks": 1917, "capped": false}
+ta5b03c9d93cf {"train": false, "all": false, "checks": 1760, "capped": false}
+td5c45809a476 {"train": true, "all": true, "checks": 985, "capped": false, "fix": "r2.a8 := _u8(m, 17) & 15 == _u8(m, 15) >> 4", "from": "_u8(m, 11) & 15 == _u8(m, 9) >> 4", "n_chains": 2}
+tea128a015dad {"train": true, "all": true, "checks": 1865, "capped": false, "fix": "r5.a7 := _u8(m, 16) & 15 == _u8(m, 14) >> 4", "from": "_u8(m, 11) & 15 == _u8(m, 9) >> 4", "n_chains": 2}
+{"tasks": 8, "train": 3, "all": 3, "holdout_pass_rate": 1.0, "capped": 0, "checks": 13961}
+t142961d38fb2 {"train": false, "all": false, "checks": 1175, "capped": false}
+t2e855136c1cc {"train": true, "all": false, "checks": 676, "capped": false, "fix": "r4.a9 := _u8(m, 12) == _u8(m, 12)", "from": "_u8(m, 10) == _u8(m, 9)", "n_chains": 4}
+t400c6968552d {"train": true, "all": true, "checks": 2383, "capped": false, "fix": "r6.a9 := _u8(m, 14) & 15 == _u8(m, 13) >> 4", "from": "_u8(m, 11) & 15 == _u8(m, 9) >> 4", "n_chains": 2}
+t614b4cf4bb72 {"train": false, "all": false, "checks": 1724, "capped": false}
+t8b6414649190 {"train": false, "all": false, "checks": 1277, "capped": false}
+tbdea7b935f31 {"train": false, "all": false, "checks": 3319, "capped": false}
+td73e9e529efc {"train": false, "all": false, "checks": 1758, "capped": false}
+tece2bc2f6c1f {"train": false, "all": false, "checks": 1194, "capped": false}
+{"tasks": 8, "train": 2, "all": 1, "holdout_pass_rate": 0.5, "capped": 0, "checks": 13506}

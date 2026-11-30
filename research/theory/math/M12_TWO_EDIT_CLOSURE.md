@@ -138,3 +138,22 @@ len(m)" and "flags live in bit fields". Such a bias must come from the host, whi
 knowledge), or from other tasks as a type prior. It must not come from more search. This is the formal reason the
 library helps and raw induction does not. It also sets the target for M1: extract a prior over atom types, not
 atoms.
+
+## 4d. The gap was a too-strict atom: replacement closes 8 more (30 Nov, exploratory) [N]
+
+The §4c bound concerns building a rule from probes. The 8 "whole-rule" tasks turn out not to need one.
+- **The host already holds the rule.** 58 of the hidden rules' 66 atoms are verbatim in the host. Exactly one atom
+  per rule differs, and it differs by being too strict. For example, a length byte gains a flag bit:
+  `_u8(m, 1) == len(m) - 5` becomes `_u8(m, 1) & 127 == len(m) - 5`.
+- **Replacing one atom by a library atom covers 8 of 33, with holdout 0.80** (RESULTS_LIB_REPLACE.md, exploratory).
+  Demo coverage rises from 127 to 135 of 160.
+- **The stage generator seems to evolve a protocol** by generalising a field, not by adding rules. That is the move
+  that append-only operators cannot make.
+- **For M2:** the space constructor needs a replace operator over borrowed atoms, ordered by the frequency prior.
+- **For the identifiability argument:** the host supplies k − 1 of the k atoms, so the probes must identify only one
+  atom, not k. This is why replacement generalises where induction did not.
+
+**Templated replacement** (RESULTS_LIB_REPLACE_T.md, exploratory). Borrowing a relational *form* and re-instantiating
+its offsets from the host's own atom covers 7 of the remaining 25, with holdout 7/8. All 7 use one form, a nibble
+relation between two header fields. Demo coverage is now **142 of 160**. The unit of transfer is the atom's type
+(form with free offsets), and the host chooses the constants. That is the constructive side of the §4c bound.
