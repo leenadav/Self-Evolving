@@ -1,0 +1,279 @@
+{
+ "blind": {
+  "attempted_mean": 6.0,
+  "attempted_range90": [
+   6,
+   6
+  ],
+  "covered_mean": 4.85,
+  "covered_range90": [
+   4,
+   6
+  ],
+  "draws": 300,
+  "per_task_p": {
+   "t2e855136c1cc": {
+    "abstain": 1.0,
+    "cover": 0.0,
+    "wrong": 0.0
+   },
+   "t3ec6f18d1272": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "t4318b25fe890": {
+    "abstain": 1.0,
+    "cover": 0.0,
+    "wrong": 0.0
+   },
+   "t614b4cf4bb72": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "t68f9f1e7cf22": {
+    "abstain": 0.0,
+    "cover": 0.39,
+    "wrong": 0.61
+   },
+   "ta5b03c9d93cf": {
+    "abstain": 1.0,
+    "cover": 0.0,
+    "wrong": 0.0
+   },
+   "td73e9e529efc": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "te253fe94fe1b": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "tef9af5901a65": {
+    "abstain": 0.0,
+    "cover": 0.46,
+    "wrong": 0.54
+   }
+  },
+  "picks": {
+   "t3ec6f18d1272": {
+    "correct": {
+     "amber r3.a1 VALUE | xylem r2.a1 VALUE": 300
+    }
+   },
+   "t614b4cf4bb72": {
+    "correct": {
+     "karst r3.a2 MASK&16383 | delta r2.a2 MASK&1023": 20,
+     "karst r3.a2 MASK&16383 | delta r2.a2 MASK&16383": 16,
+     "karst r3.a2 MASK&16383 | delta r2.a2 MASK&2047": 20,
+     "karst r3.a2 MASK&16383 | delta r2.a2 MASK&4095": 19,
+     "karst r3.a2 MASK&16383 | delta r2.a2 MASK&8191": 19,
+     "karst r3.a2 MASK&4095 | delta r2.a2 MASK&1023": 18,
+     "karst r3.a2 MASK&4095 | delta r2.a2 MASK&16383": 24,
+     "karst r3.a2 MASK&4095 | delta r2.a2 MASK&2047": 22,
+     "karst r3.a2 MASK&4095 | delta r2.a2 MASK&4095": 8,
+     "karst r3.a2 MASK&4095 | delta r2.a2 MASK&8191": 22,
+     "karst r3.a2 MASK&8191 | delta r2.a2 MASK&1023": 18,
+     "karst r3.a2 MASK&8191 | delta r2.a2 MASK&16383": 29,
+     "karst r3.a2 MASK&8191 | delta r2.a2 MASK&2047": 23,
+     "karst r3.a2 MASK&8191 | delta r2.a2 MASK&4095": 24,
+     "karst r3.a2 MASK&8191 | delta r2.a2 MASK&8191": 18
+    }
+   },
+   "t68f9f1e7cf22": {
+    "correct": {
+     "cobalt r7.a4 MASK&1023 | cedar r6.a4 MASK&2047": 8,
+     "cobalt r7.a4 MASK&1023 | cedar r6.a4 MASK&4095": 5,
+     "cobalt r7.a4 MASK&1023 | cedar r6.a4 MASK&8191": 8,
+     "cobalt r7.a4 MASK&2047 | cedar r6.a4 MASK&2047": 6,
+     "cobalt r7.a4 MASK&2047 | cedar r6.a4 MASK&4095": 8,
+     "cobalt r7.a4 MASK&2047 | cedar r6.a4 MASK&8191": 6,
+     "cobalt r7.a4 MASK&4095 | cedar r6.a4 MASK&2047": 9,
+     "cobalt r7.a4 MASK&4095 | cedar r6.a4 MASK&4095": 6,
+     "cobalt r7.a4 MASK&4095 | cedar r6.a4 MASK&8191": 13,
+     "cobalt r7.a4 MASK&511 | cedar r6.a4 MASK&2047": 13,
+     "cobalt r7.a4 MASK&511 | cedar r6.a4 MASK&4095": 6,
+     "cobalt r7.a4 MASK&511 | cedar r6.a4 MASK&8191": 10,
+     "cobalt r7.a4 MASK&8191 | cedar r6.a4 MASK&2047": 6,
+     "cobalt r7.a4 MASK&8191 | cedar r6.a4 MASK&4095": 7,
+     "cobalt r7.a4 MASK&8191 | cedar r6.a4 MASK&8191": 6
+    },
+    "wrong": {
+     "cobalt r7.a4 MASK&1 | cedar r6.a4 MASK&2047": 7,
+     "cobalt r7.a4 MASK&1 | cedar r6.a4 MASK&4095": 2,
+     "cobalt r7.a4 MASK&1 | cedar r6.a4 MASK&8191": 11,
+     "cobalt r7.a4 MASK&127 | cedar r6.a4 MASK&2047": 7,
+     "cobalt r7.a4 MASK&127 | cedar r6.a4 MASK&4095": 12,
+     "cobalt r7.a4 MASK&127 | cedar r6.a4 MASK&8191": 8,
+     "cobalt r7.a4 MASK&15 | cedar r6.a4 MASK&2047": 8,
+     "cobalt r7.a4 MASK&15 | cedar r6.a4 MASK&4095": 14,
+     "cobalt r7.a4 MASK&15 | cedar r6.a4 MASK&8191": 8,
+     "cobalt r7.a4 MASK&255 | cedar r6.a4 MASK&2047": 4,
+     "cobalt r7.a4 MASK&255 | cedar r6.a4 MASK&4095": 6,
+     "cobalt r7.a4 MASK&255 | cedar r6.a4 MASK&8191": 2,
+     "cobalt r7.a4 MASK&3 | cedar r6.a4 MASK&2047": 7,
+     "cobalt r7.a4 MASK&3 | cedar r6.a4 MASK&4095": 11,
+     "cobalt r7.a4 MASK&3 | cedar r6.a4 MASK&8191": 11,
+     "cobalt r7.a4 MASK&31 | cedar r6.a4 MASK&2047": 14,
+     "cobalt r7.a4 MASK&31 | cedar r6.a4 MASK&4095": 5,
+     "cobalt r7.a4 MASK&31 | cedar r6.a4 MASK&8191": 3,
+     "cobalt r7.a4 MASK&63 | cedar r6.a4 MASK&2047": 10,
+     "cobalt r7.a4 MASK&63 | cedar r6.a4 MASK&4095": 7,
+     "cobalt r7.a4 MASK&63 | cedar r6.a4 MASK&8191": 6,
+     "cobalt r7.a4 MASK&7 | cedar r6.a4 MASK&2047": 7,
+     "cobalt r7.a4 MASK&7 | cedar r6.a4 MASK&4095": 10,
+     "cobalt r7.a4 MASK&7 | cedar r6.a4 MASK&8191": 3
+    }
+   },
+   "td73e9e529efc": {
+    "correct": {
+     "indigo r4.a4 MASK&2047 | peat r5.a4 MASK&1023": 37,
+     "indigo r4.a4 MASK&2047 | peat r5.a4 MASK&2047": 26,
+     "indigo r4.a4 MASK&2047 | peat r5.a4 MASK&4095": 26,
+     "indigo r4.a4 MASK&2047 | peat r5.a4 MASK&8191": 25,
+     "indigo r4.a4 MASK&4095 | peat r5.a4 MASK&1023": 24,
+     "indigo r4.a4 MASK&4095 | peat r5.a4 MASK&2047": 17,
+     "indigo r4.a4 MASK&4095 | peat r5.a4 MASK&4095": 23,
+     "indigo r4.a4 MASK&4095 | peat r5.a4 MASK&8191": 28,
+     "indigo r4.a4 MASK&8191 | peat r5.a4 MASK&1023": 23,
+     "indigo r4.a4 MASK&8191 | peat r5.a4 MASK&2047": 23,
+     "indigo r4.a4 MASK&8191 | peat r5.a4 MASK&4095": 26,
+     "indigo r4.a4 MASK&8191 | peat r5.a4 MASK&8191": 22
+    }
+   },
+   "te253fe94fe1b": {
+    "correct": {
+     "flint r2.a4 VALUE | garnet r0.a4 VALUE": 300
+    }
+   },
+   "tef9af5901a65": {
+    "correct": {
+     "vale r3.a4 MASK&1023": 34,
+     "vale r3.a4 MASK&2047": 29,
+     "vale r3.a4 MASK&4095": 39,
+     "vale r3.a4 MASK&511": 36
+    },
+    "wrong": {
+     "vale r3.a4 MASK&127": 32,
+     "vale r3.a4 MASK&15": 31,
+     "vale r3.a4 MASK&255": 29,
+     "vale r3.a4 MASK&31": 37,
+     "vale r3.a4 MASK&63": 33
+    }
+   }
+  },
+  "wrong_mean": 1.15,
+  "wrong_range90": [
+   0,
+   2
+  ],
+  "wrong_rate": 0.19166666666666665
+ },
+ "d3": {
+  "attempted": 6,
+  "covered": 6,
+  "tasks": 9,
+  "wrong": 0
+ },
+ "siteblind": {
+  "attempted_mean": 6.0,
+  "attempted_range90": [
+   6,
+   6
+  ],
+  "covered_mean": 6.0,
+  "covered_range90": [
+   6,
+   6
+  ],
+  "draws": 300,
+  "per_task_p": {
+   "t2e855136c1cc": {
+    "abstain": 1.0,
+    "cover": 0.0,
+    "wrong": 0.0
+   },
+   "t3ec6f18d1272": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "t4318b25fe890": {
+    "abstain": 1.0,
+    "cover": 0.0,
+    "wrong": 0.0
+   },
+   "t614b4cf4bb72": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "t68f9f1e7cf22": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "ta5b03c9d93cf": {
+    "abstain": 1.0,
+    "cover": 0.0,
+    "wrong": 0.0
+   },
+   "td73e9e529efc": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "te253fe94fe1b": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "tef9af5901a65": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   }
+  },
+  "picks": {
+   "t3ec6f18d1272": {
+    "correct": {
+     "amber r3.a1 VALUE | xylem r2.a1 VALUE": 300
+    }
+   },
+   "t614b4cf4bb72": {
+    "correct": {
+     "karst r3.a2 MASK&16383 | delta r2.a2 MASK&16383": 300
+    }
+   },
+   "t68f9f1e7cf22": {
+    "correct": {
+     "cobalt r7.a4 MASK&8191 | cedar r6.a4 MASK&8191": 300
+    }
+   },
+   "td73e9e529efc": {
+    "correct": {
+     "indigo r4.a4 MASK&8191 | peat r5.a4 MASK&8191": 300
+    }
+   },
+   "te253fe94fe1b": {
+    "correct": {
+     "flint r2.a4 VALUE | garnet r0.a4 VALUE": 300
+    }
+   },
+   "tef9af5901a65": {
+    "correct": {
+     "vale r3.a4 MASK&4095": 300
+    }
+   }
+  },
+  "wrong_mean": 0.0,
+  "wrong_range90": [
+   0,
+   0
+  ],
+  "wrong_rate": 0.0
+ }
+}

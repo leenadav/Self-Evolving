@@ -1,0 +1,138 @@
+{
+ "aggregate": {
+  "cmin1": {
+   "correct_mean": 2.0,
+   "wrong_ge1_draws": 0,
+   "wrong_mean": 0.0
+  },
+  "cmin2": {
+   "correct_mean": 2.0,
+   "wrong_ge1_draws": 0,
+   "wrong_mean": 0.0
+  },
+  "cmin8": {
+   "correct_mean": 1.0,
+   "wrong_ge1_draws": 0,
+   "wrong_mean": 0.0
+  },
+  "frozen": {
+   "correct_mean": 2.0,
+   "wrong_ge1_draws": 0,
+   "wrong_mean": 0.0
+  },
+  "none": {
+   "correct_mean": 2.0,
+   "wrong_ge1_draws": 300,
+   "wrong_mean": 1.0
+  },
+  "rate0": {
+   "correct_mean": 2.0,
+   "wrong_ge1_draws": 0,
+   "wrong_mean": 0.0
+  },
+  "rate1_4": {
+   "correct_mean": 2.0,
+   "wrong_ge1_draws": 0,
+   "wrong_mean": 0.0
+  },
+  "rate1_8": {
+   "correct_mean": 2.0,
+   "wrong_ge1_draws": 0,
+   "wrong_mean": 0.0
+  },
+  "rate_only": {
+   "correct_mean": 2.0,
+   "wrong_ge1_draws": 300,
+   "wrong_mean": 1.0
+  },
+  "size_only": {
+   "correct_mean": 2.0,
+   "wrong_ge1_draws": 0,
+   "wrong_mean": 0.0
+  }
+ },
+ "draws": 300,
+ "frozen_order": {
+  "cmin1": {
+   "correct": 2,
+   "wrong": 0
+  },
+  "cmin2": {
+   "correct": 2,
+   "wrong": 0
+  },
+  "cmin8": {
+   "correct": 1,
+   "wrong": 0
+  },
+  "frozen": {
+   "correct": 2,
+   "wrong": 0
+  },
+  "none": {
+   "correct": 2,
+   "wrong": 1
+  },
+  "rate0": {
+   "correct": 2,
+   "wrong": 0
+  },
+  "rate1_4": {
+   "correct": 2,
+   "wrong": 0
+  },
+  "rate1_8": {
+   "correct": 2,
+   "wrong": 0
+  },
+  "rate_only": {
+   "correct": 2,
+   "wrong": 1
+  },
+  "size_only": {
+   "correct": 2,
+   "wrong": 0
+  }
+ },
+ "random_reject_n": 300,
+ "random_reject_null_mean_P": 0.3333333333333333,
+ "separation": {
+  "cmin1": {
+   "draws_with_wrong": 300,
+   "removed_all_wrong_lost_no_correct": 300
+  },
+  "cmin2": {
+   "draws_with_wrong": 300,
+   "removed_all_wrong_lost_no_correct": 300
+  },
+  "cmin8": {
+   "draws_with_wrong": 300,
+   "removed_all_wrong_lost_no_correct": 0
+  },
+  "frozen": {
+   "draws_with_wrong": 300,
+   "removed_all_wrong_lost_no_correct": 300
+  },
+  "rate0": {
+   "draws_with_wrong": 300,
+   "removed_all_wrong_lost_no_correct": 300
+  },
+  "rate1_4": {
+   "draws_with_wrong": 300,
+   "removed_all_wrong_lost_no_correct": 300
+  },
+  "rate1_8": {
+   "draws_with_wrong": 300,
+   "removed_all_wrong_lost_no_correct": 300
+  },
+  "rate_only": {
+   "draws_with_wrong": 300,
+   "removed_all_wrong_lost_no_correct": 0
+  },
+  "size_only": {
+   "draws_with_wrong": 300,
+   "removed_all_wrong_lost_no_correct": 300
+  }
+ },
+ "variants": {}
+}

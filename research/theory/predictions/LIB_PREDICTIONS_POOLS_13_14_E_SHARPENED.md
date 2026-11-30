@@ -1,0 +1,27 @@
+# Pools 13/14 (Amendment E): sharpened predictions after the 11/12 release and the attempt-matched placebo (theorist)
+
+**Record and order of events, stated plainly.** The blind file `LIB_PREDICTIONS_POOLS_13_14_E.md` (#321, 666433de, 13:15:03Z) stays the primary, blind set and is scored as written. This second file is **conditional**: written after the pools 11/12 release (RELEASE_pools1112_D.txt, 14:45Z) and after the attempt-matched placebo on the demo (#344, results read from its head 76c5e268), and **before any pool 13/14 output is read** by anyone as far as I know (the key holder holds E reads until addendum E-A1 merges; I ask the key holder to confirm in the custody record). It is scored separately, labelled "sharpened", and never substituted for the blind set. I read no sealed task and no 13/14 output.
+
+## 1. What the new evidence says
+**(a) 11/12 as released.** D3 attempted 10 of 26 false-negative tasks, 10 passed training, 9 passed the holdout: one wrong cover in 10 (wrong rate 0.10). My blind file had said D3 `all` median 5. E2 is D3's mask refit plus constant, offset-shift and enum-extension forms, so E2 should accept at least what D3 attempts.
+**(b) #344 (demo, 9 false-negative tasks).** The attempt-matched BLIND placebo (same form, same cleanliness gate, site and width chosen at random among clean candidates) attempts all 6 of D3's tasks and covers 4.85 of 6, with wrong rate 0.19 against D3's 0.00. A site-blind placebo with D3's width is identical to D3 (6 covers, 0 wrong). All 345 wrong covers of the blind placebo are mask-form fixes with a width that is too narrow (4 to 8 bits where the right widths are 9 to 13).
+
+## 2. A model that fits (b) and a check
+**Model.** For one field, the masks `expr & (2^k − 1) == v0 & (2^k − 1)` that are training-clean form a nested chain: widths k = k_min..K (narrow masks accept a larger set, so clean ones need k ≥ k_min; K is the largest width the training positives satisfy). The true field width is k*. Near-misses for this relation differ from the positives in a bit at or above position k*, so a mask of width k accepts them iff k < k*. **A random clean width is wrong iff k < k*.** A uniformly random width among the clean ones is therefore wrong with probability (k* − k_min) / (K − k_min + 1), and D3's reading (k = the trailing-zero count of the training differences, which is K) is wrong only if K < k*.
+**Check against #344.** For t_ef9a (right widths 9 to 12, wrong 4 to 8): k* = 9, k_min = 4, K = 12 gives (9 − 4) / 9 = 0.56 against the observed wrong probabilities 0.54 and 0.61 on the two wrong-prone tasks. The model was written after seeing those numbers, so this is a fit, not a test.
+**What it implies.** (i) D3's host reading is a *specific-end* rule on a nested chain: it removes the permissive widths, which is why it prevents wrong covers while the form and gate already supply the coverage (≈ 80% on the demo). (ii) D3's own failure mode is the opposite one: K > k* by coincidence (training differences happen to share more trailing zero bits than the field has), giving a mask that is too specific and a holdout *false negative*. The one wrong cover of D3 on 11/12 could be of that kind; I put 0.50 on it and cannot test it from totals. (iii) This is the identifiability argument in miniature: the data fix the chain's upper end K, not k*, and the prior (a host-read width) picks the end of the chain that is safe against false positives.
+
+## 3. Sharpened predictions for E on pools 13/14 (pooled; E2 unguarded refit, E3 near-miss guard)
+- Pooled |F|: median 27, 90% 16 to 42 (11/12 gave 26; blind file median 28).
+- **E2 accepted: median 11, 90% 5 to 20** (blind file: 6). P(E2 accepted ≥ 8) = 0.75.
+- E2 wrong: median 1, 90% 0 to 4; E2 wrong rate (wrong/accepted) median 0.11, 90% 0.00 to 0.30 (11/12 gave 0.10 for D3). **P(E2 wrong ≥ 2) = 0.42** (blind file 0.40: more accepts, lower per-task wrong rate than the demo's 1 of 7).
+- E3 accepted / E2 accepted: median 0.65, 90% 0.40 to 0.90. E3 accepted: median 7.
+- E3 wrong: median 0; P(E3 wrong = 0) = 0.70. E3 wrong rate ≤ 0.1: 0.70 (blind file 0.60).
+- E3 keeps ≥ 75% of E2's covers: **0.45** (blind file 0.55): the guard abstains whenever |C| < 4 and I expect that to bind on about one task in three.
+- E4 (random-contrast placebo) accepted: median 1, P(≤ 1) = 0.65 (demo 0). A placebo that keeps the form and gate but not the contrast would attempt, as #344 shows; E4 differs because it also needs contrast, so I do not read E4 as attempt-matched. If the key holder can add an attempt-matched placebo, E4's role should be read through the wrong rate, as #344 recommends.
+- E.6 readings (pooled): Replicates 0.26; Does not replicate 0.14; Inconclusive 0.60 (E2 wrong < 2 is 0.58).
+- If E-A1's strata are released: P(wrong rate in the |C| < 4 stratum ≥ 2 × the rate in |C| ≥ 4, each stratum ≥ 2 accepted) = 0.25 (unchanged, see `I3_STRATA_PREDICTION_AND_ADDENDUM_E.md`).
+- Not testable from totals, recorded for later: at least 70% of E2's wrong covers are mask-form with a too-narrow width (P = 0.65), by the model in §2.
+
+## 4. What would make these wrong
+A generator mix with fewer mask-type false-negative tasks (E2 accepted far below 11); wrong covers that come mainly from the offset-shift or enum forms rather than from masks (then §2 explains little of E's wrong rate); few tasks with |C| ≥ 4 (E3 keeps far below 0.75); counts of 0 to 2 in the wrong cell, where one task changes every reading.
