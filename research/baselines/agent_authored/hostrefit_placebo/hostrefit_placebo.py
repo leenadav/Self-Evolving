@@ -12,6 +12,7 @@ import two_edit as TE  # noqa
 TA = L.TA
 SEED = 20261130
 _tasks, _err, _ho = {}, {}, {}
+LAST = []  # picks of the latest draw_task: (label, ri, ai, new_text)
 
 
 def cands(src, probes, lab, mode):
@@ -39,6 +40,7 @@ def cands(src, probes, lab, mode):
 
 
 def draw_task(d, mode, rng):
+    del LAST[:]
     if d not in _tasks:
         _tasks[d] = TA.task(d)
     t = _tasks[d]; src = t.src
@@ -60,10 +62,11 @@ def draw_task(d, mode, rng):
                     _err[out] = None
             e2 = _err[out]
             if e2 is not None and set(e2) <= rest:
-                clean.append((out, e2))
+                clean.append((out, e2, (lab, ri, ai, new)))
         if not clean:
             return None
-        src, E = rng.choice(clean)
+        src, E, pick = rng.choice(clean)
+        LAST.append(pick)
     if E:
         return None
     if (d, src) not in _ho:
@@ -81,11 +84,16 @@ def main():
                   "wrong": sum(d3[t]["train"] and not d3[t]["all"] for t in tids)}}
     for mode in ("blind", "siteblind"):
         per = {t: {"correct": 0, "wrong": 0, "abstain": 0} for t in tids}
+        tally = {}
         rows = []
         for dr in range(a.draws):
             r = {"correct": 0, "wrong": 0}
             for t in tids:
                 o = draw_task(os.path.join(a.pool, t), mode, random.Random("%d:%s:%d:%s" % (SEED, t, dr, mode)))
+                if o is not None:
+                    sig = " | ".join("%s r%d.a%d %s" % (l, ri, ai, ("MASK&" + nw.split("&")[1].split("==")[0].strip() if "&" in nw else "VALUE")) for l, ri, ai, nw in LAST)
+                    tally.setdefault(t, {}).setdefault(o, {}).setdefault(sig, 0)
+                    tally[t][o][sig] += 1
                 if o is None:
                     per[t]["abstain"] += 1
                 else:
@@ -99,7 +107,7 @@ def main():
                      "covered_mean": mean(cov), "covered_range90": [q(cov, .05), q(cov, .95)],
                      "wrong_mean": mean(wr), "wrong_range90": [q(wr, .05), q(wr, .95)],
                      "wrong_rate": mean(wr) / max(1e-9, mean(att)),
-                     "per_task_p": {t: {"cover": per[t]["correct"] / n, "wrong": per[t]["wrong"] / n, "abstain": per[t]["abstain"] / n} for t in tids}}
+                     "picks": tally, "per_task_p": {t: {"cover": per[t]["correct"] / n, "wrong": per[t]["wrong"] / n, "abstain": per[t]["abstain"] / n} for t in tids}}
         print(mode, json.dumps({k: v for k, v in res[mode].items() if k != "per_task_p"}), flush=True)
     json.dump(res, open(a.out, "w"), indent=1, sort_keys=True)
 
