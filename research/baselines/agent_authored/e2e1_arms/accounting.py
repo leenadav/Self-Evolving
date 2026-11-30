@@ -150,3 +150,42 @@ def readout(ledger_json, fraction):
                            "note": "the gate runs in its own process; its CPU is in no arm column unless the gate reports it"},
             "acquisition": {k: (round(v, 6) if isinstance(v, float) else v) for k, v in acq.items()},
             "items": items}
+
+
+STAGES = {"observe": "triage", "triage": "triage", "generate": "acquisition", "layout": "search", "build": "search",
+          "dev": "search", "submit": "search", "witness": "search", "admit": "search", "abstain": "search"}
+
+
+def neutrality(ledger_json, tau, tau_source, fraction=1.0):
+    """The prereg's 3-tau flag (section 5, 'tau has exactly two jobs'): per stage, measured CPU per charged check over
+    the run, compared with tau (median CPU per A0 query, read from the A0-only ledgered entry, never typed in here).
+    Above 3*tau the report must say 'checks are not a CPU-fair unit for this arm at this stage'. tau never enters
+    the cap. Within the prefix at `fraction`; acquisition-event (column B) CPU is reported as its own stage."""
+    if not (isinstance(tau, (int, float)) and tau > 0):
+        raise ValueError("tau must be a positive number from the A0 ledger entry")
+    ro = readout(ledger_json, fraction)
+    lim = int(fraction * ledger_json["cap"])
+    cpu = {}
+    for ev in ledger_json["events"]:
+        if ev["op"] == "acquire":
+            st = "offline_acquisition"
+            cpu[st] = cpu.get(st, 0.0) + ev["cpu_s"] + ev.get("charged_cpu_s", 0.0)
+            continue
+        gc = ev.get("gap_checks")
+        if gc is not None and gc > lim:
+            continue
+        st = STAGES[ev["op"]]
+        cpu[st] = cpu.get(st, 0.0) + ev["cpu_s"]
+    checks = ro["counts"]["checks"]
+    rows = []
+    for st in ("triage", "acquisition", "search", "offline_acquisition"):
+        c = round(cpu.get(st, 0.0), 6)
+        per = (c / checks) if checks else None
+        ratio = (per / tau) if per is not None else None
+        rows.append({"stage": st, "cpu_s": c, "checks": checks, "cpu_per_check": None if per is None else round(per, 6),
+                     "ratio_to_tau": None if ratio is None else round(ratio, 3),
+                     "flag": bool(ratio is not None and ratio > 3.0),
+                     "text": ("checks are not a CPU-fair unit for this arm at this stage"
+                              if ratio is not None and ratio > 3.0 else None)})
+    return {"arm": ledger_json["arm"], "fraction": fraction, "tau": tau, "tau_source": tau_source,
+            "checks_denominator": "all charged checks of the run (prefix)", "stages": rows}

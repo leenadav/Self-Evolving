@@ -472,6 +472,22 @@ class ShimTests(unittest.TestCase):
             self.assertLessEqual(it["acquisition_cpu_s"], it["cpu_s"])
         self.assertAlmostEqual(ro["per_item_acquisition_cpu_s"], sum(e["acquisition_cpu_s"] for e in gens))
 
+    def test_neutrality_flag_trips_above_three_tau_per_stage(self):
+        ticks = iter(range(10 ** 6))
+        led = A.Ledger("FRESH-M2", SALT, 40, meter=A.Meter(cpu=lambda: float(next(ticks)), clock=lambda: 0.0))
+        R._run("FRESH-M2", DevToy(), 40, SALT, triage, R.build_state("FRESH-M2", led), led, None)
+        lj = led.to_json()
+        with self.assertRaises(ValueError):
+            A.neutrality(lj, 0, "x")
+        nz = A.neutrality(lj, 1000.0, "A0 entry seq 3")
+        self.assertFalse(any(r["flag"] for r in nz["stages"]))
+        nz = A.neutrality(lj, 0.01, "A0 entry seq 3")
+        by = {r["stage"]: r for r in nz["stages"]}
+        self.assertTrue(by["search"]["flag"])
+        self.assertEqual(by["search"]["text"], "checks are not a CPU-fair unit for this arm at this stage")
+        self.assertEqual(by["search"]["checks"], A.readout(lj, 1.0)["counts"]["checks"])
+        self.assertEqual(nz["tau_source"], "A0 entry seq 3")
+
     def test_clean_replay_with_go_test_off_reaches_the_gate_and_invalid_never_does(self):
         def submittable(dv):                      # #372 2177331 Run.submittable, verbatim logic
             if dv.get("verdict") == "INVALID":
