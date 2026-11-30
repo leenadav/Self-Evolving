@@ -161,6 +161,12 @@ class TreeAndEdits(unittest.TestCase):
             B.apply_diff(root, diff)
             self.assertNotEqual(CL.tree_id(root), tid)
 
+    def test_outcome(self):
+        self.assertEqual(A._outcome("identified lifx-lan"), {"outcome": "identified", "family": "lifx-lan"})
+        self.assertEqual(A._outcome("!malformed"), {"outcome": "malformed"})
+        self.assertEqual(A._outcome("!unsupported datagram candidate x"), {"outcome": "unsupported", "detail": "datagram candidate x"})
+        self.assertEqual(A._outcome("identified resp+dns"), {"outcome": "identified", "family": "resp", "server_family": "dns"})
+
     def test_reroot(self):
         d = "--- a/protocols/x.go\n+++ b/protocols/x.go\n@@ -1 +1 @@\n-a\n+b\n"
         self.assertEqual(B.check_diff(A._reroot(d)), ["go/internal/protocols/x.go"])

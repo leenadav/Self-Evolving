@@ -50,6 +50,24 @@ def _entropy_ratio(b):
     return h / math.log2(min(len(b), 256))
 
 
+def _outcome(projection):
+    """A projection or label in projection form -> {outcome, family?}."""
+    head = projection.split(";", 1)[0].strip()
+    if head.startswith("!"):
+        st, _, detail = head[1:].partition(" ")
+        d = {"outcome": st}
+        if detail:
+            d["detail"] = detail
+        return d
+    st, _, fam = head.partition(" ")
+    d = {"outcome": st}
+    if "+" in fam:
+        d["family"], d["server_family"] = fam.split("+", 1)
+    elif fam:
+        d["family"] = fam
+    return d
+
+
 def _reroot(diff):
     """An M2 diff (paths relative to SOURCE_ROOT) as a diff against the clone root."""
     out = []
@@ -182,6 +200,31 @@ class ProtocolAdapter(object):
         with open(p, "w") as f:
             for r in out:
                 f.write(json.dumps(r, sort_keys=True) + "\n")
+        return out
+
+    def observations(self, gap=None, artifact=None):
+        """INTERFACE.md rev 3: one contract observation per gap input (every staged input when gap is None), on the current clone's
+        build unless an artifact is given. assertion = the supplied reference label ({outcome: "identified", family} or {outcome: status};
+        None when the input has no label); actual = the projection in the same shape (an "!unsupported <why>" answer is
+        {outcome: "unsupported", detail}). version.contract is the sha256 of the labels file the assertions come from."""
+        art = artifact or self.current_build()
+        proj = self.projections(art)
+        lp = os.path.join(self.stage_dir, "refs", "labels.jsonl")
+        with open(lp, "rb") as f:
+            contract = _sha(f.read())
+        version = {"detector": self.tree_id() if artifact is None else (self.built.get(artifact) or {}).get("tree_sha256") or B.sha_file(artifact),
+                   "contract": contract, "source": "supplied labels (dev rows and families.py)"}
+        ids = self._gap_ids(gap) if gap is not None else [m["input_id"] for m in self.meta]
+        run_id = "obs-" + B.sha_file(art)[:12]
+        out = []
+        for iid in ids:
+            m = self.by_id.get(iid)
+            if m is None:
+                continue
+            p = proj.get(iid, "!error")
+            out.append({"run_id": run_id, "witness_id": iid, "direction": "datagram" if m.get("transport") == "udp" else "client",
+                        "assertion": _outcome(m.get("label")) if m.get("label") else None, "actual": _outcome(p),
+                        "traffic_ok": p not in ("!error", "!input"), "runtime_profile": "real", "version": version})
         return out
 
     def per_family(self, artifact):
