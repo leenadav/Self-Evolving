@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ADAPTER_DIR = os.path.join(os.path.dirname(HERE), "arm_harness")
 sys.path.insert(0, ADAPTER_DIR)
 
+ALL_TREES = ["tree_%02d" % i for i in range(1, 13)]  # forbidden by name in each run except the run's own tree (the full names, never the generic prefix, which matches Go source files)
 RELEASE_UNREADABLE = ["/mnt/project-files", "/mnt/project-files/gko_v3_release_e1"]  # the harness proves the arm cannot read these (plus the other trees' work dirs, --other-work)
 M1 = {"A0": ("m1_pipeline/m1.py", []), "A2": ("a2_m1/a2.py", [])}
 REFS = {"R-none": ("tests_docs",), "R-label": ("labels", "tests_docs"), "R-spec": ("spec", "tests_docs"), "R-2nd": ("second_implementation", "tests_docs"), "R-all": ("labels", "spec", "second_implementation", "tests_docs")}
@@ -90,6 +91,14 @@ def _prepare(a):
     tree = safe_extract(a.archive, os.path.join(work, "received"))
     inputs = os.path.join(work, "inputs")
     shutil.copytree(a.inputs, inputs)  # a private copy per tree, so every jail lists only its own paths
+    src_root = os.path.abspath(a.inputs)
+    rows = [json.loads(x) for x in open(os.path.join(inputs, "index.jsonl")) if x.strip()]
+    with open(os.path.join(inputs, "index.jsonl"), "w") as f:  # the index paths must point into THIS tree's private copy, never into the shared source dir
+        for r in rows:
+            if not os.path.abspath(r["path"]).startswith(src_root + os.sep):
+                raise Refuse("index path %s is outside the source inputs dir" % r["path"])
+            r["path"] = os.path.join(inputs, os.path.relpath(r["path"], src_root))
+            f.write(json.dumps(r, sort_keys=True) + "\n")
     if a.labels:
         os.makedirs(os.path.join(work, "refs"))
         shutil.copy(a.labels, os.path.join(work, "refs", "labels.jsonl"))
@@ -106,6 +115,50 @@ def _prepare(a):
     os.chmod(work, 0o700)  # an arm uid outside the jail cannot even enter the work dir; the harness (root) mounts only what the engine descriptor names
     print(json.dumps(out, sort_keys=True))
     return out
+
+
+def _pin_key(ref, k):
+    return k if k.startswith(ref + "/") else ref + "/" + k
+
+
+def pins_for(cfg, arm):
+    """The pinned reference files for an arm, as {ref/relpath: sha256}, from the config's reference_arms (R-all is the union of the single-reference arms)."""
+    out = {}
+    for ref, single in (("labels", "R-label"), ("spec", "R-spec"), ("second_implementation", "R-2nd")):
+        if ref in REFS[arm]:
+            files = cfg["reference_arms"][single].get("files")
+            if not files:
+                raise Refuse("reference %s of arm %s has no pinned files in the config" % (ref, arm))
+            for k, v in files.items():
+                out[_pin_key(ref, k)] = v
+    return out
+
+
+def reference_file_shas(eng, arm):
+    """The sha256 of every file the arm's non-tests_docs references name in the engine descriptor, keyed ref/relpath."""
+    out = {}
+    for ref in REFS[arm]:
+        if ref == "tests_docs":
+            continue
+        if ref not in eng.get("references", {}):
+            raise Refuse("engine descriptor has no reference %s for arm %s" % (ref, arm))
+        p = eng["references"][ref]["path"]
+        if os.path.isdir(p):
+            for dp, _, fs in os.walk(p):
+                for f in sorted(fs):
+                    fp = os.path.join(dp, f)
+                    out[ref + "/" + os.path.relpath(fp, p)] = sha_file(fp)
+        else:
+            out[ref + "/" + os.path.basename(p)] = sha_file(p)
+    return out
+
+
+def check_reference_pins(eng, arm, pins):
+    """(ok, got, problems): every file the arm receives must equal its pin, with no pinned file missing and no unpinned file present. R-none has none."""
+    got = reference_file_shas(eng, arm)
+    problems = ["%s: got %s, pinned %s" % (k, got.get(k), v) for k, v in sorted(pins.items()) if got.get(k) != v]
+    problems += ["%s: file received but not pinned" % k for k in sorted(got) if k not in pins]
+    return not problems, got, problems
 
 
 def run_config(a):
@@ -130,8 +183,8 @@ def run_config(a):
            "arms": [{"name": a.system, "system_id": a.system, "program_dir": a.program_dir, "program_include": inc, "program_sha256": a.program_sha256, "argv": argv}],
            "budget": json.loads(a.budget), "tools": ["python3"], "system_ro": ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/ld.so.cache", "/usr/local"],
            "arm_path": "/usr/local/bin:/usr/bin:/bin", "arm_uid": 65534, "arm_gid": 65534,
-           "forbid": {"names": ["baseline_prompts", "k1_posthoc", "held_out", "sealed", "companion", "gko_v3_release", "release_e1", "tree_"], "sha256": [], "markers": []},
-           "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
+           "forbid": {"names": ["baseline_prompts", "k1_posthoc", "held_out", "sealed", "companion", "gko_v3_release", "release_e1"] + [t for t in ALL_TREES if t != os.path.basename(work)], "sha256": [], "markers": []},
+           "name_skip": ["/usr/share/libwacom"], "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
     print(json.dumps(cfg, indent=1, sort_keys=True))
 
 
@@ -194,7 +247,7 @@ def probe_jail(a):
     cfg = {"schema": "arm-run/2", "run_id": "probe-" + os.path.basename(work), "decisive": False, "engine": epath, "engine_sha256": sha_file(epath), "reference_arm": "R-none", "seeds": [0],
            "arms": [{"name": "probe", "system_id": "probe", "program_dir": prog, "program_include": ["*.py"], "program_sha256": v1.tree_sha(prog), "argv": ["/usr/local/bin/python3", "-I", "-B", "{program}/jail_probe.py", "{out}", "HOSTPID"] + paths}],
            "budget": json.loads(a.budget), "tools": ["python3"], "system_ro": ["/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/ld.so.cache", "/usr/local"], "arm_path": "/usr/local/bin:/usr/bin:/bin",
-           "arm_uid": 65534, "arm_gid": 65534, "forbid": {"names": [], "sha256": [], "markers": []}, "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
+           "arm_uid": 65534, "arm_gid": 65534, "forbid": {"names": [], "sha256": [], "markers": []}, "name_skip": ["/usr/share/libwacom"], "must_be_unreadable": RELEASE_UNREADABLE + [os.path.abspath(o) for o in (a.other_work or [])], "provenance": True}
     hroot = tempfile.mkdtemp()
     wrapper = "mount -t tmpfs tmpfs /mnt && sed \"s/HOSTPID/$HOSTPID/\" %s > %s && exec python3 -I -B %s run --config %s --arm probe --harness-root %s" % (
         os.path.join(prog, "cfg.tmpl"), os.path.join(prog, "cfg.json"), os.path.join(ADAPTER_DIR, "harness_v2.py"), os.path.join(prog, "cfg.json"), hroot)

@@ -7,7 +7,7 @@
 | `audit_input.py` | Writes `AUDIT_INPUT.json` (`ecum-audit-input/1`) for the CF's `ecum_audit_cf.py` (2a6d7cd9…): frozen hashes, arms, K-builder argv, stores per arm and cycle, and canaries |
 | `K_SCHEMA.txt` | The sha256 of the K-builder's schema (`k_builder.py --schema`) |
 | `kjoint_builder.py` | Representation 2, `kjoint/1`: a joint recipe table P(kind, vrule \| key) with an explicit applicability test per key (n_k ≥ 2 and coverage of the task's recipes ≥ 1/2), backing off to the factorised form otherwise (the #248 result). Self-contained like `k_builder.py`; its log checks are k_builder's verbatim, and its self-test fails on drift. Schema sha256 50e1077d… |
-| `representations.py` | The interface every store representation meets (build, shuffle, marginals, store_order, n_entries, schema hash) and its conformance check `--check NAME`. Registered: `kentries/1`, `kjoint/1` |
+| `representations.py` | The interface every store representation meets (build, shuffle, marginals, store_order, n_entries, schema hash) and its conformance check `--check NAME`. Registered: `kentries/1`, `kjoint/1`, `plib/1` (the math lane's `plib.py`) |
 | `null_store.py` | The null-store test per representation (PREREG_E_CUM §7): SELF with an empty store equals FRESH byte for byte on 30 dev tasks |
 
 **One log per (chain, arm)**, so each cycle's store comes from a prefix of it, and every entry carries its arm's id
