@@ -49,7 +49,7 @@ def main():
             for p in t.draw_info["kind_share_refused_profiles"]:
                 ref.append({"n": p["n_kinds"], "min": p["min_share"]})
         n_ref = sum(1 for _ in ref)
-        report["%g" % beta] = {"draws": a.n, "accepted": len(acc), "refused": n_ref, "refused_total": total_ref, "refused_gap_kind_guard": total_ref - n_ref,
+        report["%g" % beta] = {"draws": a.n, "accepted_n": len(acc), "refused_min_share_n": n_ref, "refused_total": total_ref, "refused_gap_kind_guard": total_ref - n_ref,
                                "refusal_rate": round(total_ref / float(total_ref + len(acc)), 4) if (total_ref + len(acc)) else None,
                                "refusal_rate_min_share_only": round(n_ref / float(n_ref + len(acc)), 4) if (n_ref + len(acc)) else None,
                                "tries_per_recipe_exhausted_draws": exhausted, "key_recipe_mismatch_vs_legacy": mism,
