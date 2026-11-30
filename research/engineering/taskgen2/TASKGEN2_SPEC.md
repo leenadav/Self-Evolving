@@ -1,0 +1,28 @@
+# taskgen/2 spec (E-CUM rev 6), Plan A. PROPOSAL, not frozen. Engineer, 30 Nov.
+Status: assembled from the Theorist's spec text (`ecum_harmstop_drafts/TASKGEN2_SPEC_PLAN_PARAMETERS_TEXT.md`) and the CF's two sentences, copied verbatim where marked. The CF hashes the final file; the PI says when it is frozen. The machine-readable parameters are in `spec_params.json` (the code reads them, never hard-codes them).
+
+## 1. Plan (Theorist, verbatim in substance)
+- K = 4 cycles of 32 tasks; |P_t| = 1 for every task; each task plants its primitive at one site.
+- Hubs h = 12, decoys d = 8, 2h + d = 32 (the planner refuses other values). Cycle 1 plants each hub exactly twice and each decoy exactly once. Every task of cycles 2 to 4 plants one hub; no primitive enters after cycle 1, so **decoys occur only in cycle 1**. At least 48 of V (|V| >= 64) are never planted.
+- A task's best primitive has at least 2 distinct EARLIER-cycle plantings; same-cycle plantings never count. The planner reports min, median, best-constant share, distinct primitives and plantings; a plan with a minimum below 2 is not emitted.
+- Parameters and the plan seed are fixed in this file (`spec_params.json`: `plan_seed` is null until fixed, and the generator refuses to run while it is null), before any dev draw; no pilot output changes them. (h, d) = (12, 8) so that the decoy report has something to read.
+- V >= 64 declared primitives; the planted set is reported by the key holder as a count with the declaration. Never-planted names count in |V| and not in the best constant guess.
+
+## 2. (c)(i) clarification (CF, verbatim)
+"For (c)(i), the best constant guess is the single primitive of V with the highest share of the plantings in the n >= 200 test tasks, and its share is computed from the declared sets P_t of those test tasks by the key holder. Chance is the larger of that share and the mean over test tasks of |P_t|/|V|, with |V| the declared vocabulary. Primitives that are declared in V and planted in no task are counted in |V| and never in the best constant guess."
+Plan A 12/8 value: top hub 11 of 128 plantings = 0.0859 (all four cycles, every plan seed tested; the Engineer's count agrees with the CF's recount). The Theorist's note uses max(mean |P_t|/|V_used|, top share) with V_used the planted set; the two readings give the same number here (0.0859 is the larger term either way), and the CF's wording above is the one in force.
+
+## 3. Tier R claim text (CF, verbatim; goes into the prereg claim text, not only here)
+"Tier R tests whether a store of earlier fixes reduces the cost of a later task that re-plants a primitive that at least 2 earlier tasks planted. It tests reuse of single primitives only. It makes no claim about joint structure, pairs of primitives, ordering or composition under any outcome, and no later reading of a result may add such a claim."
+
+## 4. What the V-test (i) classifier sees
+The multinomial naive Bayes of rev 6 (c)(i) reads the MF9 FORM tokens of the SHOWN engine and of probes_train, nothing else (no probe provenance tags, no task id, no file names, no claims). Its code hash is filled by the filling commit only. Hit = its top-1 label is in the task's declared set P_t.
+
+## 5. Reports required in the dev run (public seed only)
+Plan statistic (min, median, best-constant share, distinct planted, plantings); per-label recall for decoys versus hubs; the classifier hit rate for hub tasks and for decoy tasks separately, each against chance by (c)(i); (d0) and (d) also on the hub tasks as a separate line; conformance (section 6); the V11 rule rev 2 traffic-leak check and the MF4 id-kind disjointness by hash.
+
+## 6. Conformance test (CF requirement)
+Every task's oracle is built from rule objects. The test evaluates those rule objects directly on every probe message (train and holdout) and requires the label to equal the label in the probe file, and the executed oracle source to give the same label as the rule objects; it fails on any mismatch. The primitive-free tasks of the same run pass the same test.
+
+## 7. Custody and roles (unchanged)
+I write code and this spec; the key holder fills V's selection and opaque names, the seeds and the declared lists after the code is hash-committed; the CF records V's hash; the reference solver for (d)/(d0) is the frozen harness solver or the Baselines owner's, never mine; nothing here is drawn until the PI freezes.
