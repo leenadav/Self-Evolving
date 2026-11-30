@@ -1,6 +1,6 @@
 """M3 generator: engine models, source rendering (4 layouts x 4 dispatch styles x 3 naming styles), input encoders and samplers.
 An engine model is a plain dict; render(model) gives the Python source of a module with classify(data) -> label or None."""
-from m3_common import (rng_for, vocabulary, vocab_part, part_words, family_part, SOURCE_KEYS, NEW_KEYS)
+from m3_common import (rng_for, vocabulary, vocab_part, part_words, family_part, SOURCE_KEYS, NEW_KEYS, PARITY_KEYS, parity_combos)
 
 SHAPE_POOL = (3, 4, 5, 7, 8)
 NEW_POOL = (9, 10, 11, 12)
@@ -46,6 +46,9 @@ def _new_guard(rng, key):
         return {"key": 11, "set": sorted(rng.sample(range(0, 256), rng.randrange(3, 7)))}
     if key == 12:
         m = rng.randrange(8, 26); return {"key": 12, "m": m, "r": rng.randrange(m // 2, m - 1)}
+    if key in PARITY_KEYS:
+        combos = parity_combos(key)
+        return {"key": key, "fields": list(combos[rng.randrange(len(combos))]), "c": rng.randrange(2)}
     raise ValueError(key)
 
 
@@ -68,9 +71,12 @@ def build_model(family, seed, key, relabel=False):
                 types_used.add(t); ts.append(t)
         pool = list(SHAPE_POOL) + (list(NEW_POOL) if key in NEW_KEYS else [])
         for _ in range(50):
-            ks = rng.sample(pool, rng.randrange(2, 5))
-            if key in NEW_KEYS and key not in ks and i % 3 == 0:
-                ks[0] = key
+            if key in PARITY_KEYS and i % 3 == 0:   # a parity kind: the other guards (4, 5, 7, 9) leave bit 0 of v, f, n and body[0] free, so the parity fields can be exactly uniform
+                ks = [key] + rng.sample([4, 5, 7, 9], rng.randrange(1, 3))
+            else:
+                ks = rng.sample(pool, rng.randrange(2, 5))
+                if key in NEW_KEYS and key not in ks and i % 3 == 0:
+                    ks[0] = key
             guards = [_new_guard(rng, k) for k in ks]
             if _n_ok(guards):
                 break
@@ -147,6 +153,9 @@ def _guard_code(g, m):
         return [], "%s[:1] in %s" % (b, _tup(bytes([x]) for x in g["set"]))
     if k == 12:
         return [], "%s %% %d <= %d" % (n, g["m"], g["r"])
+    if k in PARITY_KEYS:
+        ex = {"v": v, "f": f, "n": n, "b": "(%s[0] if %s else 0)" % (b, b)}
+        return [], "((%s) & 1) == %d" % (" ^ ".join(ex[x] for x in g["fields"]), g["c"])
     raise ValueError(k)
 
 
@@ -260,6 +269,7 @@ def fields_for(kd, rng, hint=None):
             f = ((f & ~3) & 255 & ~mask) | (e % 4)
     blen = hint["blen"] if "blen" in hint else rng.randrange(2, max(3, lim + 1))
     body = bytearray(rng.randrange(256) for _ in range(blen))
+    pk = [g for g in gs if g["key"] in PARITY_KEYS]
     for g in gs:
         if g["key"] == 11 and body:
             body[0] = rng.choice(g["set"])
@@ -267,4 +277,11 @@ def fields_for(kd, rng, hint=None):
         if g["key"] == 9 and body:
             tgt = rng.choice(g["set"])
             body[-1] = (tgt - sum(body[:-1])) % 251
+    if pk:   # exact flatness: bit 0 of v, f, n and body[0] are four independent fair bits (drawn here, after everything else, from the same stream); the kind has no guard on n or body[0]
+        bits = [rng.randrange(2) for _ in range(4)]
+        v = rng.choice([x for x in range(ver, 16) if x & 1 == bits[0]])
+        f = (f & ~1 & 255) | bits[1]
+        n = (n & ~1 & 255) | bits[2]
+        if body:
+            body[0] = (body[0] & ~1 & 255) | bits[3]
     return v, f, n, bytes(body)

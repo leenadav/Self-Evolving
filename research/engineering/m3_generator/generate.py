@@ -136,7 +136,9 @@ def _doc(task):
             k = g["key"]
             parts.append({3: "count in [%s, %s]" % (g.get("lo"), g.get("hi")), 4: "flags & %s == 0" % g.get("mask"), 5: "body length <= %s" % g.get("lim"),
                           7: "version >= %s" % g.get("ver"), 8: "count <= %s" % g.get("max"), 9: "body checksum in %s" % g.get("set"),
-                          10: "version/flags state in %s" % g.get("set"), 11: "first body byte in %s" % g.get("set"), 12: "count mod %s <= %s" % (g.get("m"), g.get("r"))}[k])
+                          10: "version/flags state in %s" % g.get("set"), 11: "first body byte in %s" % g.get("set"), 12: "count mod %s <= %s" % (g.get("m"), g.get("r")),
+                          13: "parity of bit 0 over %s is %s" % (g.get("fields"), g.get("c")), 14: "parity of bit 0 over %s is %s" % (g.get("fields"), g.get("c")),
+                          15: "bit 0 of %s is %s" % (g.get("fields"), g.get("c"))}[k])
         L.append("- `%s`: type codes %s; %s" % (kd["label"], kd["types"] or "none", "; ".join(parts) if parts else "no further checks"))
     return "\n".join(L) + "\n"
 

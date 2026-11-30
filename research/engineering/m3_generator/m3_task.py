@@ -1,7 +1,7 @@
 """M3 generator: plant one gap by the inverse of a repair recipe, define the input distribution D, the visible symptom, the hidden companion,
 the candidate space with its fixed tags, and the acceptance gate. Raises Infeasible when a (key, recipe, family, seed) cannot be built; the caller draws another seed."""
 import copy, collections, json
-from m3_common import (rng_for, KINDS, VRULES, SET_KEYS, THRESH_KEYS, NEW_KEYS, admissible, family_compatible)
+from m3_common import (rng_for, KINDS, VRULES, SET_KEYS, THRESH_KEYS, NEW_KEYS, admissible, family_compatible, PARITY_KEYS, parity_combos, parity_modulus)
 import m3_engine as E
 
 
@@ -87,6 +87,11 @@ def apply_edit(model, site, kind, value, form):
         return m
     g = kd["guards"][site["gi"]]
     k = g["key"]
+    if k in PARITY_KEYS:   # value = 2 * (index of the field combination) + c; a value outside the declared range changes nothing
+        if 0 <= value < parity_modulus(k):
+            g["fields"] = list(parity_combos(k)[value // 2])
+            g["c"] = value % 2
+        return m
     if "set" in g:
         if value not in g["set"]:
             g["set"] = sorted(g["set"] + [value])
@@ -116,6 +121,14 @@ def rule_values(model, site, spec_table, symptom_fields):
     nb = neighbour_const(model, site["kind_i"])
     st = spec_table.get(site["id"], {})
     out = {}
+    if key in PARITY_KEYS:
+        g = model["kinds"][site["kind_i"]]["guards"][site["gi"]]
+        M = parity_modulus(key)
+        cur = parity_combos(key).index(g["fields"]) * 2 + g["c"]
+        out.update({"v-next": (cur + 1) % M, "v-mode": (cur + 2) % M, "v-extreme": (cur + 3) % M, "v-sibling": nb % M})
+        out["v-spec"] = st.get("v-spec", cur)
+        out["v-doc"] = st.get("v-doc", cur)
+        return out
     if site["gi"] is None:
         group = [t for kd in model["kinds"] for t in kd["types"]]
         out["v-next"] = min(max(group) + 1, 255)
@@ -169,6 +182,8 @@ def plant(family, seed, key, recipe, relabel=False, site_id=None):
     spec_table = {}
     info = {"key": key, "recipe": list(recipe), "site": site["id"], "form": kind_r}
     nbc = neighbour_const(mE, site["kind_i"])
+    if key in PARITY_KEYS:
+        return _plant_parity(mE, site, kd, recipe, key, rng, nbc, spec_table, info)
     if key in SET_KEYS:
         if key == 4:
             g = kd["guards"][site["gi"]]
@@ -271,6 +286,34 @@ def plant(family, seed, key, recipe, relabel=False, site_id=None):
         info.update(c=c, delta=delta, p_T=pT, sign=s)
         for r in ("v-spec", "v-doc"):
             spec_table.setdefault(site["id"], {})[r] = c if vrule == r else _decoy(c, rng, 255)
+    return {"E": mE, "T": mT, "site": site, "spec_table": spec_table, "info": info, "rng_seed": rng.random()}
+
+
+def _plant_parity(mE, site, kd, recipe, key, rng, nbc, spec_table, info):
+    """Tier S. The true engine's guard (fields, c) is the truth T* = 2 * index + c; the shown engine's guard has another (fields, c) value `cur`, chosen so that exactly the recipe's value rule
+    proposes T* (v-next, v-mode, v-extreme: T* = cur + 1, 2, 3 mod M; v-sibling: T* = neighbour constant mod M; v-spec, v-doc: the spec table holds T*) and no other rule does."""
+    kind_r, vrule = recipe
+    M = parity_modulus(key)
+    combos = parity_combos(key)
+    g = kd["guards"][site["gi"]]
+    star = combos.index(g["fields"]) * 2 + g["c"]
+    if vrule == "v-sibling":
+        star = nbc % M
+        g["fields"], g["c"] = list(combos[star // 2]), star % 2
+    elif nbc % M == star:
+        raise Infeasible("coincidence sibling")
+    shift = {"v-next": 1, "v-mode": 2, "v-extreme": 3}
+    if vrule in shift:
+        cur = (star - shift[vrule]) % M
+    else:
+        bad = {star, (star - 1) % M, (star - 2) % M, (star - 3) % M}
+        cur = rng.choice([x for x in range(M) if x not in bad])
+    mT = clone(mE)
+    gT = mT["kinds"][site["kind_i"]]["guards"][site["gi"]]
+    gT["fields"], gT["c"] = list(combos[cur // 2]), cur % 2
+    for r in ("v-spec", "v-doc"):
+        spec_table.setdefault(site["id"], {})[r] = star if vrule == r else _decoy(star, rng, M - 1)
+    info.update(c=star, delta=None, p_T=cur)
     return {"E": mE, "T": mT, "site": site, "spec_table": spec_table, "info": info, "rng_seed": rng.random()}
 
 

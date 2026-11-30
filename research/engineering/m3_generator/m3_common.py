@@ -34,6 +34,30 @@ KIND_SETS = {
 }
 
 
+# Tier S (rev 6.1): two parity keys. 13 = parity of bit 0 over k = 2 parsed fields, 14 = over k = 3; the key denotes only k. One edit kind, outside KINDS on purpose
+# (adding it to KINDS would add it to the kind sets of every legacy key); it is available to every arm equally through the candidate space.
+PARITY_KEYS = (13, 14, 15)       # 15 = the placebo P0: one field, no interaction (same flat marginals)
+PARITY_ARITY = {13: 2, 14: 3, 15: 1}
+PARITY_KIND = "add-parity-clause"
+PARITY_FIELDS = ("v", "f", "n", "b")
+
+
+def parity_combos(key):
+    """The declared field combinations of a parity key, in a fixed order: 6 pairs (key 13) or 4 triples (key 14) of the parsed fields."""
+    import itertools
+    return [list(c) for c in itertools.combinations(PARITY_FIELDS, PARITY_ARITY[key])]
+
+
+def parity_modulus(key):
+    """A candidate value encodes (combination index, c): value = 2 * index + c, so 12 values (key 13), 8 (key 14) or 8 (key 15)."""
+    return 2 * len(parity_combos(key))
+
+
+KIND_SETS[13] = (PARITY_KIND,)
+KIND_SETS[14] = (PARITY_KIND,)
+KIND_SETS[15] = (PARITY_KIND,)
+
+
 def admissible(key):
     vr = _ALL_SET_VR if key in SET_KEYS else VRULES
     return [(k, v) for k in KIND_SETS[key] for v in vr]

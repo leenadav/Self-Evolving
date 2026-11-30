@@ -56,6 +56,11 @@ def classify_node(cmp_node, par):
         return 6
     if isinstance(op, ast.Eq):
         if isinstance(left, ast.BinOp) and isinstance(left.op, ast.BitAnd):
+            if isinstance(left.right, ast.Constant) and left.right.value == 1:   # tier S: bit 0 of a field (15) or of an XOR of 2 (13) or 3 (14) fields; no legacy mask is 1
+                k, x = 1, left.left
+                while isinstance(x, ast.BinOp) and isinstance(x.op, ast.BitXor):
+                    k, x = k + 1, x.left
+                return {1: 15, 2: 13, 3: 14}.get(k, 4)
             return 4
         if isinstance(comp, ast.Name) and _in_loop(cmp_node, par):
             return 6
