@@ -48,5 +48,9 @@ Fixes, every one a single replaced atom:
 3. **Both holdout failures fit the lib_null pattern.** One uses a primitive held by a single chain (`_tlvcount`). The
    other is a common atom that passes training without being the hidden one. All 3 single-chain fixes that passed the
    holdout are relations with offsets: a nibble relation and a masked length.
-4. **Exploratory.** The design followed a look at the leaked rules. Confirmation needs a fresh pool. The operator is
+4. **What the gain does and does not show.** Every replacement atom comes from the engines of other chains, and the
+   operator reads no leaked rule. But the choice of a replace operator, and the expectation that the length-with-flag
+   atom would fix the jasper-like tasks, came from inspecting the leaked rules. The demo gain is therefore motivation,
+   not evidence.
+5. **Exploratory.** The design followed a look at the leaked rules. Confirmation needs a fresh pool. The operator is
    a candidate for the next sealed prereg revision, beside the append-only library.
