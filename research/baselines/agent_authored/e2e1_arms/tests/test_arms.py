@@ -1,4 +1,5 @@
 """Planted tests for the E2E-1 arms on a toy adapter (no detector, no gate, no sealed data)."""
+import json
 import os
 import sys
 import shutil
@@ -679,6 +680,31 @@ class OneBudgetTests(unittest.TestCase):
                     if e["op"] == "layout" and e["ok"]:
                         nxt = [x for x in evs[k + 1:] if x.get("item") == e["item"] and x["op"] in ("dev", "abstain")]
                         self.assertEqual(nxt[0]["op"], "dev")
+
+
+class PlanCompareTests(unittest.TestCase):
+    def test_offline_placement_of_systems_admitted_candidates(self):
+        import plan_compare as PC
+        d = tempfile.mkdtemp()
+        try:
+            out = os.path.join(d, "pc.json")
+            json.dump({"rows": [{"gap": "g1", "ids": {"arm": ["a"], "system_no_localize": ["a", "k"], "system": ["a", "k", "l"]}},
+                                {"gap": "g2", "ids": {"arm": ["a"], "system_no_localize": ["a"], "system": ["a"]}}]},
+                      open(out, "w"))
+            log = os.path.join(d, "run.jsonl")
+            with open(log, "w") as f:
+                for gap, cid, adm in (("g1", "l", True), ("g1", "k", False), ("g2", "a", True), ("g2", "z", True),
+                                      ("g9", "q", True)):
+                    f.write(json.dumps({"payload": {"stage": "attempt", "gap": gap, "admitted": adm,
+                                                    "candidate": {"candidate_id": cid}}}) + "\n")
+                f.write(json.dumps({"payload": {"stage": "charge", "gap": "g1"}}) + "\n")
+            res = PC.place_offline(out, [log])
+            by = {r["gap"]: [(x["candidate_id"], x["why_only_system"]) for x in r["system_admitted"]] for r in res["rows"]}
+            self.assertEqual(by, {"g1": [("l", "localize_extra_site")], "g2": [("a", None), ("z", "not_regenerated")]})
+            self.assertEqual(res["unplaced_gaps"], ["g9"])
+            self.assertEqual(len(res["system_logs"][0]["sha256"]), 64)
+        finally:
+            shutil.rmtree(d)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,8 @@ operator_candidates reads m1["sites"]. The arms' side is the shim exactly as dev
 both sides with and without localize, so any difference is attributed to a named SYSTEM stage.
 
     python3 -B plan_compare.py --edv0 EDV0 --repo PD --traffic traffic_dev.jsonl --work DIR --seed 0 --cand-cap 40 \\
-        [--labels supplied|withheld] --out OUT.json
+        [--labels supplied|withheld] [--system-log LOG.jsonl ...] --out OUT.json
+    python3 -B plan_compare.py --place OUT.json LOG.jsonl ...   (join SYSTEM logs that land later)
 """
 import argparse
 import hashlib
@@ -72,7 +73,32 @@ def system_admitted(paths):
     return out
 
 
+def place(cids, arm_ids, raw_ids, loc_ids):
+    return [{"candidate_id": cid, "in_arm_list": cid in arm_ids, "only_system": cid not in arm_ids,
+             "why_only_system": (None if cid in arm_ids else "localize_extra_site" if cid in set(loc_ids) - set(raw_ids)
+                                 else "system_knowledge" if cid in raw_ids else "not_regenerated")} for cid in cids]
+
+
+def place_offline(out_path, logs):
+    """Join a finished plan_compare output with SYSTEM store logs that landed later (no adapter work)."""
+    out = json.load(open(out_path))
+    admitted = system_admitted(logs)
+    for r in out["rows"]:
+        ids = r["ids"]
+        r["system_admitted"] = place(admitted.get(r["gap"], []), set(ids["arm"]), set(ids["system_no_localize"]),
+                                     set(ids["system"]))
+    out["system_logs"] = [{"path": p, "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()} for p in logs]
+    out["unplaced_gaps"] = sorted(set(admitted) - {r["gap"] for r in out["rows"]}, key=str)
+    with open(out_path, "w") as f:
+        json.dump(out, f, indent=1, sort_keys=True)
+    return out
+
+
 def main(argv=None):
+    if argv is None and len(sys.argv) > 1 and sys.argv[1] == "--place":
+        out = place_offline(sys.argv[2], sys.argv[3:])
+        print(json.dumps([(r["gap"], r["system_admitted"]) for r in out["rows"]], indent=1))
+        return
     ap = argparse.ArgumentParser()
     for k in ("--edv0", "--repo", "--traffic", "--work", "--out"):
         ap.add_argument(k, required=True)
@@ -119,11 +145,7 @@ def main(argv=None):
         sys_loc_c = system_cands(run, ad, m1_loc, sys_know)
         sys_loc = [d for _, d in sys_loc_c]
         loc_ids, raw_ids = {i for i, _ in sys_loc_c}, {i for i, _ in sys_raw_c}
-        adm = [{"candidate_id": cid, "in_arm_list": cid in arm_ids,
-                "only_system": cid not in arm_ids,
-                "why_only_system": (None if cid in arm_ids else "localize_extra_site" if cid in loc_ids - raw_ids
-                                    else "system_knowledge" if cid in raw_ids else "not_regenerated")}
-               for cid in admitted.get(gid, [])]
+        adm = place(admitted.get(gid, []), arm_ids, raw_ids, loc_ids)
         lk_vals = {json.dumps(v, sort_keys=True) for v in ((lk or {}).get("payload") or {}).get("values", [])}
         knowledge = {"length_record": lk, "length_values_already_in_arm_knowledge": sorted(lk_vals & values_of(arm_know)),
                      "length_values_only_system": sorted(lk_vals - values_of(arm_know)),
@@ -132,7 +154,9 @@ def main(argv=None):
         sys_plan_raw = run.plan(m1)
         sys_plan_loc = run.plan(m1_loc)
         rows.append({
-            "gap": gid, "triage": tri, "knowledge": knowledge, "system_admitted": adm, "n_m1_sites": len(m1.get("sites") or []), "n_localized_sites": len(m1_loc.get("sites") or []),
+            "gap": gid, "triage": tri, "knowledge": knowledge, "system_admitted": adm,
+            "ids": {"arm": sorted(arm_ids, key=str), "system_no_localize": sorted(raw_ids, key=str),
+                    "system": sorted(loc_ids, key=str)}, "n_m1_sites": len(m1.get("sites") or []), "n_localized_sites": len(m1_loc.get("sites") or []),
             "family_sites": len(run.cur.get("family_sites") or []),
             "cands": {"arm": len(arm), "system_no_localize": len(sys_raw), "system": len(sys_loc),
                       "arm_eq_system_no_localize_ordered_list": arm == sys_raw,
