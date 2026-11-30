@@ -15,6 +15,10 @@ import json
 import time
 
 
+class GateTimeout(Exception):
+    """The learner view did not arrive in time. The run is INCONCLUSIVE; it is never a rejection (CF item 3)."""
+
+
 def _sha(s):
     return hashlib.sha256(s.encode("utf-8")).hexdigest()
 
@@ -100,19 +104,28 @@ class EvoShim(object):
         while True:
             r = self.g.result(rid, self.poll)
             if r is not None:
-                return {"accept": bool(r.get("accept")), "reason_class": r.get("reason_class")}
+                econ = r.get("economics") if isinstance(r.get("economics"), dict) else {}
+                return {"accept": bool(r.get("accept")), "reason_class": r.get("reason_class"),
+                        "gate_cpu_s": r.get("gate_cpu_s", econ.get("gate_cpu_s"))}
             if waited >= self.timeout:
-                return {"accept": False, "reason_class": "timeout"}
+                raise GateTimeout("no learner view for %s after %.0f s: run is INCONCLUSIVE" % (rid, waited))
             self._sleep(self.poll)
             waited += self.poll
 
     def admit(self, item, cand):
         self.p.admit(cand["_diff"])
 
-    def rerun_witness(self, w):
+    def witness_base(self):
+        """Build the current detector once per tree (the runner counts this as a build check)."""
         tid = self.p.tree_id()
         if tid not in self._base:
             self._base[tid] = self.p.build("")
+        return bool(self._base[tid].get("ok"))
+
+    def rerun_witness(self, w):
+        tid = self.p.tree_id()
+        if tid not in self._base:
+            self.witness_base()
         base = self._base[tid]
         if not base.get("ok"):
             return False

@@ -77,3 +77,17 @@ exhausted without an accept (spec 9B).
   sequence inside a candidate is fixed by the runner.
 - 11P: `witness_disclosure()` gives the number of stored witnesses and how many still fail on D0 before any run; the
   readout also counts still-failing witnesses per item. Hashes are registered only after CF clearance.
+
+## What the report must state (CF review of 5f7a9cff)
+
+- Gate timeouts raise `GateTimeout`: the run is INCONCLUSIVE, never a rejection, and is not fed to any table.
+- The gate runs in its own process: its CPU is in an arm's numbers only if the gate reports `gate_cpu_s` (in the result
+  or its `economics`); the readout sums it apart and counts submissions without it. Check counts stay the unit.
+- Column B charges the full development runs that produced CONVENTIONAL's table and RECHECK-WITNESS's witnesses
+  (`dev_ledgers`: their CPU, elapsed and checks, with ledger shas), not only the table build.
+- Triage is common and reads `spec_supports`, so FRESH-M2 receives spec information through triage; SPEC-FRESH vs
+  FRESH-M2 isolates the spec only inside the search, not in triage.
+- Every arm abstains with 0 checks when triage does not say `missing_capability`, so decoy handling is the common
+  module's, and the arms' wrong admissions on decoys are 0 by construction. P2 and the second clause of P4 say nothing
+  about the arms. If the adapter's evidence gives an over-strict validator or a dispatch collision a label other than
+  `missing_capability`, no baseline ever searches those gaps: that is to be checked with the Engineer before the freeze.

@@ -77,6 +77,8 @@ def run_arm(arm, adapter, cap, salt, triage, state=None, meter=None, search_log=
         raise ValueError("a ledgered SALT is required (spec 9E)")
     I.check_adapter(adapter)
     st = state or ArmState(arm)
+    if st.table is not None:                     # never mutate the caller's frozen table (CF item 6)
+        st = ArmState(arm, table=P.FailTable.from_json(st.table.to_json()), witnesses=st.witnesses)
     if arm in NEEDS_TABLE and st.table is None:
         raise ValueError("%s needs a frozen development table (spec 9F/10K)" % arm)
     led = A.Ledger(arm, salt, cap, meter)
@@ -101,6 +103,9 @@ def _run(arm, adapter, cap, salt, triage, st, led, search_log):
         n = 0
         failing_sites = set()
         if arm == "RECHECK-WITNESS":
+            if st.witnesses and callable(getattr(adapter, "witness_base", None)) and n < cap:
+                n += 1                                            # building D0's current artifact is a build check
+                led.event("build", item=iid, gap_checks=n, edit="<witness-base>", ok=bool(adapter.witness_base()))
             for w in st.witnesses:
                 if n >= cap:
                     break
@@ -147,7 +152,7 @@ def _run(arm, adapter, cap, salt, triage, st, led, search_log):
                 r = adapter.submit(item, c)
                 accepted = bool(r.get("accept"))
                 led.event("submit", item=iid, gap_checks=n, edit=c["edit"], kind=c["kind"], accept=accepted,
-                          reason_class=r.get("reason_class"))
+                          reason_class=r.get("reason_class"), gate_cpu_s=r.get("gate_cpu_s"))
                 if not accepted:
                     outcome = "gate:" + str(r.get("reason_class"))
             attempts.append({"kind": c["kind"], "accept": accepted, "outcome": outcome or "accept"})
@@ -168,26 +173,50 @@ def _run(arm, adapter, cap, salt, triage, st, led, search_log):
     return led
 
 
+TRIAGE_PATHS = ("edv0/core/triage.py", "core/triage.py")   # PR #369 has edv0/core; INTERFACE.md rev 1 says core/
+
+
 def load_core_triage(evo_dir=None):
-    """The common triage of every arm and SYSTEM: research/evo/core/triage.py (spec 8.3). Its file hash goes into the
-    freeze manifest so all arms are known to have used the same module."""
+    """The common triage of every arm and SYSTEM: the EDv0 core's triage.py (spec 8.3), found under research/evo at the
+    first of TRIAGE_PATHS that exists. Returns (triage function, sha256 of the file, path used); the hash and path go
+    into the freeze manifest so all arms are known to have used the same module."""
     import importlib.util
     d = evo_dir or os.path.normpath(os.path.join(HERE, "..", "..", "..", "evo"))
-    path = os.path.join(d, "core", "triage.py")
-    spec = importlib.util.spec_from_file_location("evo_core_triage", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.triage, sha256_file(path)
+    for rel in TRIAGE_PATHS:
+        path = os.path.join(d, rel)
+        if os.path.isfile(path):
+            spec = importlib.util.spec_from_file_location("evo_core_triage", path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod.triage, sha256_file(path), rel
+    raise FileNotFoundError("no EDv0 core triage under %s (looked for %s)" % (d, ", ".join(TRIAGE_PATHS)))
 
 
 # ---------------------------------------------------------------------------------------------------------------
 # Offline state (charged), full runs, readouts
 
 
-def build_state(arm, led, dev_logs=None, witnesses=None):
-    """Build an arm's offline state from FROZEN development inputs and charge its CPU to the ledger's acquisition
-    column (B). CONVENTIONAL: table keyed by (kind, last two observations); CONVENTIONAL-0u: (kind) only.
-    RECHECK-WITNESS: the development witness store as given (each {"id", "site", ...})."""
+def dev_cost(dev_ledgers):
+    """Total cost of the development runs whose logs or witnesses an arm consumes: CPU, elapsed and checks summed over
+    their ledgers (all events, acquisition included), plus each ledger's sha256 for the manifest."""
+    import hashlib
+    cpu = wall = 0.0
+    checks = 0
+    shas = []
+    for lj in dev_ledgers or []:
+        for ev in lj["events"]:
+            cpu += ev["cpu_s"] + ev.get("charged_cpu_s", 0.0)
+            wall += ev["elapsed_s"] + ev.get("charged_elapsed_s", 0.0)
+            checks += ev.get("charged_checks", 0) + (1 if ev["op"] in A.CHECK_OPS else 0)
+        shas.append(hashlib.sha256(json.dumps(lj, sort_keys=True).encode("utf-8")).hexdigest())
+    return {"cpu_s": cpu, "elapsed_s": wall, "checks": checks, "ledger_sha256": shas}
+
+
+def build_state(arm, led, dev_logs=None, witnesses=None, dev_ledgers=None):
+    """Build an arm's offline state from FROZEN development inputs and charge it to the ledger's column B (spec 9G,
+    10J): the CPU of building it here PLUS the full cost of the development runs that produced the logs or witnesses
+    (`dev_ledgers`, the ledgers of those runs; their shas are recorded). CONVENTIONAL: table keyed by (kind, last two
+    observations); CONVENTIONAL-0u: (kind) only. RECHECK-WITNESS: the development witness store as given."""
     table = None
     if arm == "CONVENTIONAL":
         table = P.table_from_dev_logs(dev_logs or [], depth=2)
@@ -195,15 +224,20 @@ def build_state(arm, led, dev_logs=None, witnesses=None):
         table = P.table_from_dev_logs(dev_logs or [], depth=0)
     ws = list(witnesses or []) if arm == "RECHECK-WITNESS" else []
     st = ArmState(arm, table=table, witnesses=ws)
-    if table is not None:
-        led.acquire("table_from_dev_logs", n_searches=len(dev_logs or []), cells=len(table.cells),
-                    cells_ge_m=table.cells_at_least())
-    if ws:
-        led.acquire("witness_store", n_witnesses=len(ws))
+    if table is not None or ws:
+        dc = dev_cost(dev_ledgers)
+        fields = {"n_dev_ledgers": len(dc["ledger_sha256"]), "dev_ledger_sha256": dc["ledger_sha256"]}
+        if table is not None:
+            fields.update(n_searches=len(dev_logs or []), cells=len(table.cells), cells_ge_m=table.cells_at_least())
+        if ws:
+            fields.update(n_witnesses=len(ws))
+        led.acquire("table_from_dev_logs" if table is not None else "witness_store",
+                    charged_cpu_s=dc["cpu_s"], charged_elapsed_s=dc["elapsed_s"], charged_checks=dc["checks"], **fields)
     return st
 
 
-def run_full(arm, make_adapter, cap, salt, triage, dev_logs=None, witnesses=None, meter_factory=None, exact=True):
+def run_full(arm, make_adapter, cap, salt, triage, dev_logs=None, witnesses=None, meter_factory=None, exact=True,
+             dev_ledgers=None):
     """One arm at the full cap (read at 50/75/100% by prefix replay) and, if `exact`, separate runs capped at each
     fraction. Prefix replay is the preregistered reading; the exact runs show where it is inexact (an online table
     that learned from checks beyond the prefix, or a later item searched on a detector the prefix would not have
@@ -212,7 +246,7 @@ def run_full(arm, make_adapter, cap, salt, triage, dev_logs=None, witnesses=None
         adapter = I.check_adapter(make_adapter())
         meter = meter_factory() if meter_factory else None
         led = A.Ledger(arm, salt, c, meter)
-        st = build_state(arm, led, dev_logs, witnesses)
+        st = build_state(arm, led, dev_logs, witnesses, dev_ledgers)
         if arm in NEEDS_TABLE and not dev_logs:
             raise ValueError("%s needs development logs (spec 9F/10K)" % arm)
         return _run(arm, adapter, c, salt, triage, st, led, None).to_json()

@@ -54,9 +54,12 @@ class Ledger(object):
         self.events.append(ev)
         return ev
 
-    def acquire(self, what, **fields):
-        """Offline / acquisition work (column B only), charged with the CPU since the previous event."""
-        return self.event("acquire", item=None, what=what, **fields)
+    def acquire(self, what, charged_cpu_s=0.0, charged_elapsed_s=0.0, charged_checks=0, **fields):
+        """Offline / acquisition work (column B only), charged with the CPU since the previous event PLUS the cost of
+        work done elsewhere that this arm consumes (e.g. the development runs that produced its table or witnesses,
+        taken from their ledgers): charged_cpu_s, charged_elapsed_s, charged_checks."""
+        return self.event("acquire", item=None, what=what, charged_cpu_s=charged_cpu_s,
+                          charged_elapsed_s=charged_elapsed_s, charged_checks=charged_checks, **fields)
 
     def to_json(self):
         return {"arm": self.arm, "salt": self.salt, "cap": self.cap, "events": self.events}
@@ -69,11 +72,15 @@ def readout(ledger_json, fraction):
     cap = ledger_json["cap"]
     lim = int(fraction * cap)
     per = {}
-    acq = {"cpu_s": 0.0, "elapsed_s": 0.0, "events": 0}
+    acq = {"cpu_s": 0.0, "elapsed_s": 0.0, "checks": 0, "events": 0}
+    gate = {"cpu_s": 0.0, "submissions_without_gate_cpu": 0}
     order = []
     for ev in ledger_json["events"]:
         if ev["op"] == "acquire":
-            acq["cpu_s"] += ev["cpu_s"]; acq["elapsed_s"] += ev["elapsed_s"]; acq["events"] += 1
+            acq["cpu_s"] += ev["cpu_s"] + ev.get("charged_cpu_s", 0.0)
+            acq["elapsed_s"] += ev["elapsed_s"] + ev.get("charged_elapsed_s", 0.0)
+            acq["checks"] += ev.get("charged_checks", 0)
+            acq["events"] += 1
             continue
         it = ev["item"]
         if it not in per:
@@ -93,6 +100,11 @@ def readout(ledger_json, fraction):
                 p["cap_spent_on_witness_reruns"] = True
             if ev["op"] == "witness" and ev.get("still_fails"):
                 p["witness_still_failing"] += 1
+        if ev["op"] == "submit":
+            if ev.get("gate_cpu_s") is None:
+                gate["submissions_without_gate_cpu"] += 1
+            else:
+                gate["cpu_s"] += ev["gate_cpu_s"]
         if ev["op"] == "submit" and ev.get("accept"):
             p["closed"], p["admitted_edit"], p["outcome"] = True, ev["edit"], "admitted"
         if ev["op"] == "abstain" and ev.get("reason") != "budget":
@@ -108,5 +120,8 @@ def readout(ledger_json, fraction):
             "cpu_s": {"A": round(cpu_a, 6), "B": round(cpu_a + acq["cpu_s"], 6)},
             "elapsed_s": {"A": round(wall_a, 6), "B": round(wall_a + acq["elapsed_s"], 6)},
             "items_cap_spent_on_witness_reruns": [p["item"] for p in items if p["cap_spent_on_witness_reruns"]],
+            "gate_cpu_s": {"cpu_s": round(gate["cpu_s"], 6),
+                           "submissions_without_gate_cpu": gate["submissions_without_gate_cpu"],
+                           "note": "the gate runs in its own process; its CPU is in no arm column unless the gate reports it"},
             "acquisition": {k: (round(v, 6) if isinstance(v, float) else v) for k, v in acq.items()},
             "items": items}

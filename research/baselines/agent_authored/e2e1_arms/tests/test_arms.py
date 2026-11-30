@@ -1,6 +1,8 @@
 """Planted tests for the E2E-1 arms on a toy adapter (no detector, no gate, no sealed data)."""
 import os
 import sys
+import shutil
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -230,6 +232,43 @@ class ArmTests(unittest.TestCase):
         self.assertTrue(R.dev_table_report([], sets, SALT)["conventional_eq_flat_all"])
         self.assertIn("x00", R.manifest()["tie_break"])
 
+    def test_core_triage_is_loaded_from_the_edv0_tree_and_hashed(self):
+        d = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(d, "edv0", "core"))
+            with open(os.path.join(d, "edv0", "core", "triage.py"), "w") as f:
+                f.write("def triage(ev):\n    return ('missing_capability', 'planted')\n")
+            tri, h, rel = R.load_core_triage(d)
+            self.assertEqual((tri({})[0], len(h), rel), ("missing_capability", 64, "edv0/core/triage.py"))
+            shutil.rmtree(os.path.join(d, "edv0"))
+            with self.assertRaises(FileNotFoundError):
+                R.load_core_triage(d)
+        finally:
+            shutil.rmtree(d)
+
+    def test_development_runs_are_charged_to_column_b(self):
+        dev = run("FRESH-M2", cap=40)[1]                     # a development run whose log feeds the table
+        dc = R.dev_cost([dev])
+        self.assertEqual(dc["checks"], A.readout(dev, 1.0)["counts"]["checks"])
+        led = A.Ledger("CONVENTIONAL", SALT, 40)
+        R.build_state("CONVENTIONAL", led, DEV_LOGS, None, dev_ledgers=[dev])
+        R._run("CONVENTIONAL", Toy(), 40, SALT, triage, R.build_state("CONVENTIONAL", A.Ledger("x", SALT, 1), DEV_LOGS), led, None)
+        ro = A.readout(led.to_json(), 1.0)
+        self.assertEqual(ro["acquisition"]["checks"], dc["checks"])
+        self.assertGreaterEqual(ro["cpu_s"]["B"] - ro["cpu_s"]["A"], dc["cpu_s"] - 1e-9)
+        self.assertEqual(led.events[0]["dev_ledger_sha256"], dc["ledger_sha256"])
+
+    def test_run_arm_does_not_mutate_the_callers_table(self):
+        st = R.build_state("CONVENTIONAL", A.Ledger("x", SALT, 1), DEV_LOGS)
+        before = st.table.to_json()
+        R.run_arm("CONVENTIONAL", Toy(), 40, SALT, triage, state=st)
+        self.assertEqual(st.table.to_json(), before)
+
+    def test_gate_cpu_is_summed_or_its_absence_counted(self):
+        _, led = run("FRESH-M2")
+        g = A.readout(led, 1.0)["gate_cpu_s"]
+        self.assertEqual(g["submissions_without_gate_cpu"], A.readout(led, 1.0)["counts"]["submissions"])
+
     def test_dev_verify_is_a_check_and_invalid_never_reaches_the_gate(self):
         ad, led = run("FRESH-M2", adapter=DevToy())
         subs = [e for k, e in ad.calls if k == "submit"]
@@ -339,7 +378,7 @@ class FakeGate(object):
         self.polls += 1
         if self.polls % 2:
             return None                                     # not yet released
-        return {"accept": self.reqs[rid]["diff"].endswith(" 1"), "reason_class": "no_gain"}
+        return {"accept": self.reqs[rid]["diff"].endswith(" 1"), "reason_class": "no_gain", "gate_cpu_s": 0.5}
 
 
 class ShimTests(unittest.TestCase):
@@ -355,6 +394,25 @@ class ShimTests(unittest.TestCase):
         self.assertEqual(ro["n_admitted"], 2)
         self.assertEqual(proto.admitted, ["--- g1 1", "--- g2 1"])
         self.assertTrue(sh.rerun_witness({"id": "w"}))
+        self.assertGreater(ro["gate_cpu_s"]["cpu_s"], 0)
+        self.assertEqual(ro["gate_cpu_s"]["submissions_without_gate_cpu"], 0)
+
+    def test_gate_timeout_raises_and_is_never_a_rejection(self):
+        class Silent(FakeGate):
+            def result(self, rid, timeout_s):
+                return None
+        sh = S.EvoShim(FakeProto(), Silent(), gate_timeout_s=1.0, poll_s=0.5, clock=lambda s: None)
+        with self.assertRaises(S.GateTimeout):
+            R.run_arm("FRESH-M2", sh, 20, SALT, triage)
+
+    def test_shim_witness_base_build_is_a_counted_check(self):
+        sh = S.EvoShim(FakeProto(), FakeGate(), clock=lambda s: None)
+        led = A.Ledger("RECHECK-WITNESS", SALT, 20)
+        st = R.build_state("RECHECK-WITNESS", led, None, [{"id": "w1", "site": "s1"}])
+        R._run("RECHECK-WITNESS", sh, 20, SALT, triage, st, led, None)
+        bases = [e for e in led.events if e["op"] == "build" and e["edit"] == "<witness-base>"]
+        self.assertEqual(len(bases), 2)                       # one per searched item
+        self.assertTrue(all(e["gap_checks"] == 1 for e in bases))
 
 
 if __name__ == "__main__":
