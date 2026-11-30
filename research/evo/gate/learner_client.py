@@ -46,10 +46,3 @@ class GateClient(object):
             if time.monotonic() >= end:
                 return None
             time.sleep(poll_s)
-
-    def admitted(self):
-        p = os.path.join(self.root, "admitted", "admitted.jsonl")
-        if not os.path.exists(p):
-            return []
-        with open(p) as f:
-            return [json.loads(x) for x in f if x.strip()]
