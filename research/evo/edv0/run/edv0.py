@@ -307,7 +307,13 @@ class Run(object):
                 break
             dv = self.dev_check(c["artifact"], m1)
             self.charge("candidate_verified", candidate_id=c["candidate_id"], verdict=dv["verdict"])
+            gin = self.gap_inputs(m1)
             for w in dv.get("witnesses", []):
+                if w.get("in_gap") or (w.get("input_hex") in gin) or (w.get("input_id") in gin):
+                    # the gap's own still-unfixed inputs: the dev check already covers them; not a regression witness
+                    self.store.append("verification", "acquired", {"stage": "witness_in_gap", "gap": gap["id"], "candidate_id": c["candidate_id"],
+                                                                   "witness": w.get("id")})
+                    continue
                 self.store_witness(gap, c, w)
             if dv["verdict"] == C.VALID:
                 if self.budget_left() < len(self.loop.witnesses()) + 1:   # its own dev run stored witnesses: the rest no longer fits
@@ -344,12 +350,26 @@ class Run(object):
         n = min(n, len(uncertain) + len(pool))
         return O.plan_observations(n, uncertain, pool, seed="%s:%s" % (self.seed, gap_key(m1)))
 
+    def gap_inputs(self, m1):
+        """The gap's own input ids and, when the adapter can give them, their bytes (hex): witnesses on these are not
+        regressions."""
+        ids = list((m1.get("input_cluster") or {}).get("input_ids") or [])
+        out = set(ids)
+        get = getattr(self.ad, "input_hex", None) or getattr(self.ad, "_input_bytes", None)
+        for i in ids if get else []:
+            try:
+                v = get(i)
+                out.add(v.hex() if isinstance(v, (bytes, bytearray)) else v)
+            except (KeyError, OSError, ValueError):
+                pass
+        return out
+
     def store_witness(self, gap, cand, w):
         """Retain one failure witness per (input, expected answer): a repeat adds no knowledge, and every stored witness
         costs one charged check on every later candidate."""
-        key = (w.get("input_id") or w.get("id") or w.get("input_hex"), json.dumps(w.get("expected"), sort_keys=True))
+        key = (w.get("input_id") or w.get("input_hex") or w.get("id"), json.dumps(w.get("expected"), sort_keys=True))
         if not hasattr(self, "_wkeys"):
-            self._wkeys = {(x["payload"].get("input_id") or x["payload"].get("id") or x["payload"].get("input_hex"),
+            self._wkeys = {(x["payload"].get("input_id") or x["payload"].get("input_hex") or x["payload"].get("id"),
                             json.dumps(x["payload"].get("expected"), sort_keys=True)) for x in self.loop.witnesses()}
         if key in self._wkeys:
             self.store.append("verification", "acquired", {"stage": "witness_duplicate", "gap": gap["id"], "candidate_id": cand["candidate_id"],

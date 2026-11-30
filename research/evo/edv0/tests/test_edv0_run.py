@@ -330,6 +330,22 @@ class EDv0Toy(unittest.TestCase):
             self.assertTrue(ch)
             self.assertLessEqual(max(p["check_n"] for p in ch), cap, cap)
 
+    def test_gap_inputs_are_not_stored_as_witnesses_and_repeats_are_deduped(self):
+        real_dev = self.ad.dev_verify
+
+        def dev(artifact, gap, **kw):
+            r = real_dev(artifact, gap, **kw)
+            ids = gap["input_cluster"]["input_ids"]
+            w = [{"id": "a%d" % k, "input_id": ids[0], "in_gap": True, "expected": "x", "observed": "y"} for k in range(2)]
+            w += [{"id": "b%d" % k, "input_hex": "ff00", "expected": "unknown", "observed": "o%d" % k} for k in range(3)]
+            return dict(r, witnesses=w)
+        self.ad.dev_verify = dev
+        E.Run(self.ad, self.gate, self.log, cand_cap=200).run(max_rounds=10, need=99)
+        recs = list(S.read_records(self.log))
+        stored = [r["payload"]["artifact"]["payload"] for r in recs if (r["payload"].get("artifact") or {}).get("kind") == "failure_witness"]
+        self.assertEqual([w["input_hex"] for w in stored], ["ff00"])     # one regression witness, kept once
+        self.assertTrue(any(r["payload"].get("stage") == "witness_in_gap" for r in recs))
+
     def test_parse_lit_go_octal(self):
         self.assertEqual([OP.parse_lit(t) for t in ("02", "010", "09", "0x1f", "7", "0")], [2, 8, 9, 31, 7, 0])
 
