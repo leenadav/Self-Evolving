@@ -114,6 +114,13 @@ class T(unittest.TestCase):
         rk2 = B.rank_p(rates, labs, ["rand"] * 8, SALT, "dist")
         self.assertEqual(sorted(rk2), sorted(rk))
 
+    def test_tag_length_mismatch_raises(self):
+        t = self.tasks[8]; d = os.path.join(self.tmp, "e"); write_task(d, t)
+        gi = B.gap_index_from_diff(t["task"]["engine_src"], t["task"]["oracle_src"])
+        c = {"baseline": {"SALT": "s"}, "statistic": {"bootstrap": {"resamples": 5, "seed": 1}}}
+        with self.assertRaises(ValueError):
+            B.run_pool([{"task_dir": d, "gap_index": gi, "family": "f", "tags": ["rand"] * 3}], c)
+
     def test_rows_without_family_are_refused(self):
         with self.assertRaises(ValueError):
             B.run_pool([{"task_dir": "x", "gap_index": 0}], {"baseline": {"SALT": "s"}, "statistic": {"bootstrap": {"resamples": 5, "seed": 1}}})

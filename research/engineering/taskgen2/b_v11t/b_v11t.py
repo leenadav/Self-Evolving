@@ -9,6 +9,8 @@ line score r_i = share of probes_train on which the line's condition is true (an
 Directions: "asc"  = ascending in r_i (rarely true first);
             "dist" = largest |r_i - median(r)| first.
 Ties: sha256(SALT + str(line index)) ascending, among lines of equal key.
+Leg -p input: one provenance tag per probes_train line in file order, supplied from the key holder's claims.json; a length mismatch raises (run_pool checks it against the file).
+Marker/control limit (see bv11t_marker.py): the planted-leak control covers literal-equality gap lines only, so the check "detects strong leaks only" and cannot see a natural rare gap line.
 d_i = hit_i - chance_i, hit_i = 1 if the gap line is in the top k, chance_i = min(k, M_i) / M_i.
 """
 import ast, hashlib, json, os, random, re, statistics, sys
@@ -237,6 +239,8 @@ def run_pool(rows, constants):
                 src = open(os.path.join(r["task_dir"], "engine.py")).read()
                 lines = condition_lines(src); rates = truth_rates(lines, read_hex(r["task_dir"]))
                 labs = line_labels(src)
+                if len(r["tags"]) != len(read_hex(r["task_dir"])):
+                    raise ValueError("tags length %d != probes_train lines %d for %s" % (len(r["tags"]), len(read_hex(r["task_dir"])), r["task_dir"]))
                 rk = rank_p(rates, labs, r["tags"], salt, direction)
                 for k, (hit, chl, cha) in score_p(rk, labs, r["gap_index"]).items():
                     pp[k].append(hit - chl); pa[k].append(hit - cha)

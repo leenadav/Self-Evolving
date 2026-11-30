@@ -1,6 +1,7 @@
 """Planted-leak marker for the B-V11T control and plumbing check (spec: BV11T_CONSTANTS_AND_MARKER_SPEC.json, marker / plumbing_check). Built by the Engineer; verified by another lane.
 In probes_train ONLY: the gap line's condition is made true on a fraction `rate` of the probes (0.50 control, 0.10 plumbing) by writing the literal the condition compares against into the
 bytes it reads; every other byte, and the probe order, is left as drawn. Labels are recomputed by the oracle. probes_holdout and the oracle are untouched.
+Limit: the control covers literal-equality gap lines only, so the check "detects strong leaks only".
 Supported gap forms (the pre-fix forms of taskgen/2 are literal compares): `_u8(m, o) == lit`, `_u16le(m, o) == lit`. Anything else raises.
 Usage: bv11t_marker.py engine.py oracle.py probes_train.jsonl OUT.jsonl rate seed gap_index"""
 import json, random, re, sys, os
