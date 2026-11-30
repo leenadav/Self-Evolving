@@ -141,6 +141,65 @@ class Discovery(unittest.TestCase):
             D.label_indices(task(), 0.1, 10, 11)
 
 
+class IndependentKindShare(unittest.TestCase):
+    """Independent kind-share mode (KIND_SHARE_PLAN.md): the gap kind keeps its own share, the gap mass is beta, refusals and re-picks are recorded."""
+
+    def tasks(self, beta, n=12):
+        out = []
+        for i in range(n):
+            out.append(G.draw("E1", 1, i, 7, "D", relabel_share=0.4, decorrelate_dispatch=True, kind_share_beta=beta))
+        return out
+
+    def test_gap_kind_share_is_its_own_and_at_least_beta(self):
+        for t in self.tasks(0.02):
+            ks = t.kind_share
+            self.assertGreaterEqual(ks["gap_kind_share"], 0.02)
+            self.assertEqual(ks["gap_kind_share"], ks["shares"][t.site["kind_i"]])
+            self.assertAlmostEqual(sum(ks["shares"]), 1.0)
+            self.assertIsNone(t.w_gap)
+            self.assertAlmostEqual(t.target_derived, ks["gap_kind_share"] * t.q_gap)
+
+    def test_traffic_kind_marginal_follows_the_shares_and_gap_mass_is_beta(self):
+        t = self.tasks(0.05, 1)[0]
+        xs, gap = D.traffic_for(t, 0.05, 20000)
+        masses = D.site_masses(t, xs)
+        self.assertAlmostEqual(len(gap) / 20000.0, 0.05, delta=0.008)
+        self.assertAlmostEqual(masses[t.site["id"]], t.kind_share["gap_kind_share"], delta=0.012)
+
+    def test_traffic_refuses_a_beta_the_task_was_not_built_for(self):
+        t = self.tasks(0.02, 1)[0]
+        with self.assertRaises(ValueError):
+            D.traffic_for(t, 0.03, 100)
+
+    def test_repick_never_caps_and_refusal_is_counted(self):
+        import m3_task as T
+        big = self.tasks(0.2, 6)       # beta 0.2 exceeds many kinds' shares: re-picks happen, every accepted gap kind still has share >= beta
+        for t in big:
+            self.assertGreaterEqual(t.kind_share["gap_kind_share"], 0.2)
+            self.assertIn("kind_share_refusals", t.draw_info)
+        with self.assertRaises(T.Infeasible):
+            G.draw("E1", 1, 0, 7, "D", tries_per_recipe=3, kind_share_beta=0.9)
+
+    def test_key_records_mode_and_derived_target_and_legacy_is_unchanged(self):
+        t = self.tasks(0.02, 1)[0]
+        _, out, info = build(0.02, 500, t=t)
+        key = json.load(open(out + ".hidden/key.json"))
+        self.assertEqual(key["kind_share_mode"], "independent")
+        self.assertAlmostEqual(key["target_derived"], t.target_derived)
+        self.assertEqual(key["kind_share"]["repicks"], t.kind_share["repicks"])
+        leg = G.draw("E1", 1, 3, 5, "D")
+        self.assertIsNone(leg.kind_share)
+        self.assertIsNotNone(leg.beta_target)
+
+    def test_gap_kind_choice_does_not_use_the_share_stream(self):
+        import m3_bundle as B
+        a = self.tasks(0.001, 8)
+        # at a tiny beta no re-pick happens, so the gap kind is the first draw of the seeded shuffle, whatever the shares are
+        for t in a:
+            self.assertEqual(t.kind_share["repicks"], 0)
+            self.assertEqual(t.kind_share["gap_kind"], t.kind_share["first_draw_kind"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

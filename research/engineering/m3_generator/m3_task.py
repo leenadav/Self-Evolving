@@ -9,6 +9,10 @@ class Infeasible(Exception):
     pass
 
 
+class KindShareRefused(Infeasible):
+    """Independent kind-share mode: no kind of the key has a traffic share >= beta (or the gap kind has no ordinary input). Counted by generate.draw, never silently capped."""
+
+
 GUARD_PRIMARY = {3: "hi", 5: "lim", 7: "ver", 8: "max", 12: "r"}
 DOMAIN = {3: (1, 255), 5: (3, 30), 7: (1, 12), 8: (20, 250), 12: (1, 24)}
 SIGN = {3: 1, 5: 1, 7: -1, 8: 1, 12: 1}

@@ -90,7 +90,7 @@ def draw_key_recipe_decorrelated(cond, stage, index, seed):
     return key, rng.choices(recs, [P[r] for r in recs])[0], rng
 
 
-def draw(cond, stage, index, seed, part="D", tries_per_recipe=40, size_max=None, relabel_share=0.0, decorrelate_dispatch=False):
+def draw(cond, stage, index, seed, part="D", tries_per_recipe=40, size_max=None, relabel_share=0.0, decorrelate_dispatch=False, kind_share_beta=None):
     """A task for the condition. If the drawn (key, recipe) is infeasible for a family and seed, only family and seed are redrawn, never the recipe,
     so the realised (key, recipe) distribution equals the table (V7)."""
     key, recipe, rng = (draw_key_recipe_decorrelated if decorrelate_dispatch else draw_key_recipe)(cond, stage, index, seed)
@@ -103,17 +103,23 @@ def draw(cond, stage, index, seed, part="D", tries_per_recipe=40, size_max=None,
     # instead of None. The flag comes from its own seeded stream; share 0 leaves every engine, and every default bundle hash, as before.
     relabel = relabel_share > 0.0 and rng_for("relabel-flag", cond, stage, index, seed).random() < relabel_share
     fams = [f for f in all_families() if family_part(f) == part and family_compatible(f, key) and (size_max is None or f[3] <= size_max)]
+    refusals = 0   # independent kind-share mode: tasks refused because no kind has a share >= beta (counted, reported as a rate, never capped)
     for attempt in range(tries_per_recipe):
         fam = fams[rng.randrange(len(fams))]
         tseed = rng.randrange(1 << 40)
         try:
-            task = Task(fam, tseed, key, recipe, relabel)
+            task = Task(fam, tseed, key, recipe, relabel, kind_share_beta=kind_share_beta)
             task.draw_info = {"condition": cond, "stage": stage, "index": index, "seed": seed, "part": part, "attempt": attempt}
+            if kind_share_beta is not None:
+                task.draw_info["kind_share_refusals"] = refusals
             if part == "H":
                 import m3_common
                 task.draw_info["h_status"] = m3_common.h_status()
                 task.draw_info["family_salt_sha256"] = m3_common.family_salt_digest()
             return task
+        except T.KindShareRefused:
+            refusals += 1
+            continue
         except T.Infeasible:
             continue
     raise T.Infeasible("recipe %s at key %d infeasible in %d tries" % (recipe, key, tries_per_recipe))
