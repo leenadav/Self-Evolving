@@ -4,6 +4,7 @@
  "decoys": 8,
  "dev_plan_seed": "taskgen2-dev-public-1",
  "hubs": 12,
+ "indep_share": 0.125,
  "plan": "A",
  "plan_seed": null,
  "plan_seed_note": "always null in the repo: the key holder's draw seed is secret and passed at run time; dev_plan_seed is a separate PUBLIC value for dev draws (each logged in v12_seeds_used.jsonl) and must differ from the key holder's seed",

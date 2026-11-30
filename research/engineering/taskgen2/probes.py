@@ -16,15 +16,29 @@ def _witness(task, i, rng):
     return EM.build_witness(task["rules_oracle"][i][1], task["L"], rng)
 
 
-def _indep(task, rng):
-    """A hypothesis-independent probe: it uses no rule, label or site of the task. Half are field-boundary/extreme bytes in a random-length message, half are uniform random bytes."""
-    n = rng.randrange(8, task["L"] + 1)
-    if rng.random() < 0.5:
-        return bytes(rng.choice(BOUNDARY) if rng.random() < 0.5 else rng.randrange(256) for _ in range(n)), "indep:extreme"
-    return bytes(rng.randrange(256) for _ in range(n)), "indep:uniform"
+INDEP_LEN = (8, 48)
 
 
-def make_part(task, rng, n, eng, ora, indep_share=0.0):
+def indep_probes(part_seed, count):
+    """Hypothesis-independent probes: a pure function of (part_seed, count). It reads no engine, oracle, rule, label, site, gap or declared set, and not even the task's L,
+    so two tasks with different gaps and the same part seed get byte-identical independent probes.
+    Half 'indep:extreme': one boundary value v is written at several (>= 2) random positions of an otherwise uniform message; half 'indep:uniform'."""
+    rng = random.Random("taskgen2:indep:%s" % part_seed)
+    out = []
+    for k in range(count):
+        n = rng.randrange(INDEP_LEN[0], INDEP_LEN[1] + 1)
+        m = bytearray(rng.randrange(256) for _ in range(n))
+        if k % 2 == 0:
+            v = rng.choice(BOUNDARY)
+            for p in rng.sample(range(n), rng.randrange(2, min(n, 8) + 1)):
+                m[p] = v
+            out.append((bytes(m), "indep:extreme"))
+        else:
+            out.append((bytes(m), "indep:uniform"))
+    return out
+
+
+def make_part(task, rng, n, eng, ora, indep_share=0.0, part_seed=""):
     """n probes of one part (train or holdout). Returns [(bytes, label, tag)]. eng/ora: compiled classify functions."""
     labs = task["labels"]
     out = []
@@ -34,8 +48,7 @@ def make_part(task, rng, n, eng, ora, indep_share=0.0):
         m = _witness(task, i, rng)
         out.append((m, ora(m), "pos:%s" % labs[i]))
     n_ind = int(round(indep_share * (n - N_SITE)))   # 0 by default: then no extra rng draw is made and every probe set is byte-identical to before
-    for _ in range(n_ind):
-        m, tag = _indep(task, rng)
+    for m, tag in indep_probes(part_seed, n_ind):
         out.append((m, ora(m), tag))
     for _ in range(n - N_SITE - n_ind):
         r = rng.random()

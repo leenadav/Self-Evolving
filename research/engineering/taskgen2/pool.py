@@ -52,7 +52,7 @@ def build(spec, vocab_entries, salt="0"):
             rng = random.Random("taskgen2:probes:" + seed)
             parts, extras = {}, {}
             for part in ("train", "holdout"):
-                parts[part] = PR.make_part(task, rng, 180, eng, ora)
+                parts[part] = PR.make_part(task, rng, 180, eng, ora, indep_share=spec["indep_share"], part_seed="%s:%s" % (seed, part))
                 extras[part] = PR.make_part.last_extra
             role = "hub" if t[0] in plan["hubs"] else "decoy"
             tid = "t" + hashlib.sha256(("taskgen2:id:" + seed).encode()).hexdigest()[:12]

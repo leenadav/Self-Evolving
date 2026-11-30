@@ -14,7 +14,7 @@ class Indep(unittest.TestCase):
         cls.eng = staticmethod(EM.compile_src(cls.task["engine_src"])); cls.ora = staticmethod(EM.compile_src(cls.task["oracle_src"]))
 
     def part(self, share):
-        return PR.make_part(self.task, random.Random("t"), 180, self.eng, self.ora, indep_share=share)
+        return PR.make_part(self.task, random.Random("t"), 180, self.eng, self.ora, indep_share=share, part_seed="ps")
 
     def test_default_has_no_indep_probes_and_is_unchanged(self):
         a = self.part(0.0)
@@ -30,6 +30,23 @@ class Indep(unittest.TestCase):
         self.assertEqual({t for _, t in ind}, {"indep:extreme", "indep:uniform"})
         self.assertTrue(any(b in PR.BOUNDARY for m, t in ind if t == "indep:extreme" for b in m))
         self.assertTrue(all(l == self.ora(m) for m, l, _ in p))
+
+    def test_indep_probes_do_not_depend_on_the_task(self):
+        a = PR.indep_probes("seed-x", 20)
+        self.assertEqual(a, PR.indep_probes("seed-x", 20))
+        self.assertNotEqual(a, PR.indep_probes("seed-y", 20))
+        # same part seed, two tasks with different gaps: the independent probes inside make_part are byte-identical
+        spec = S.load(mode="test", seed="test-seed-not-a-dev-draw")
+        _, tasks = PL.build(spec, V.make_dev(64))
+        t2 = tasks[7]["task"]
+        e2, o2 = staticmethod(EM.compile_src(t2["engine_src"])), staticmethod(EM.compile_src(t2["oracle_src"]))
+        p1 = PR.make_part(self.task, random.Random("a"), 180, self.eng, self.ora, indep_share=0.125, part_seed="same")
+        p2 = PR.make_part(t2, random.Random("b"), 180, e2.__func__, o2.__func__, indep_share=0.125, part_seed="same")
+        i1 = [(m, t) for m, _, t in p1 if t.startswith("indep")]
+        i2 = [(m, t) for m, _, t in p2 if t.startswith("indep")]
+        self.assertEqual(i1, i2)
+        self.assertEqual(len(i1), round(0.125 * 168))
+        self.assertTrue(any(len(set(m)) < len(m) - 1 for m, t in i1 if t == "indep:extreme"))
 
 
 if __name__ == "__main__":
