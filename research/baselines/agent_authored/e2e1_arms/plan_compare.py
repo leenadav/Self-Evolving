@@ -32,8 +32,25 @@ class NullGate(object):
     kind = "none (plan_compare: no submissions)"
 
 
-def system_cands(run, ad, m1):
-    know = list(ad.acquire(m1))
+def system_knowledge(run, know, m1):
+    """SYSTEM's Run.acquire knowledge: the adapter's records plus, from #372 1cbc32b, Run.length_knowledge(m1)."""
+    know = list(know)
+    lk = run.length_knowledge(m1) if hasattr(run, "length_knowledge") else None
+    if lk:
+        know.append(lk)
+    return know, lk
+
+
+def values_of(know):
+    out = set()
+    for k in know:
+        p = k.get("payload") or {}
+        for v in p.get("values", []) if isinstance(p, dict) else []:
+            out.add(json.dumps(v, sort_keys=True))
+    return out
+
+
+def system_cands(run, ad, m1, know):
     cands = list(ad.candidates(m1, know))
     ops, _ = run.operator_candidates(m1, know)
     seen = {c["diff"] for c in cands}
@@ -77,15 +94,21 @@ def main(argv=None):
         sys_ev = run.evidence({"id": gid, "m1": m1})
         tri = {"arm": triage(it["evidence"])[0], "system": triage(sys_ev)[0], "evidence_equal": it["evidence"] == sys_ev}
         arm = [c["_diff"] for c in sh.candidates(it)]
-        sys_raw = system_cands(run, ad, m1)
+        arm_know = sh._know[gid]                  # the arm's knowledge: the adapter's own acquisition (M2), cached
+        sys_know, lk = system_knowledge(run, arm_know, m1)
+        sys_raw = system_cands(run, ad, m1, sys_know)
         run.cur = {"gap": gid}
         m1_loc = run.localize(m1, gid)
-        sys_loc = system_cands(run, ad, m1_loc)
+        sys_loc = system_cands(run, ad, m1_loc, sys_know)
+        lk_vals = {json.dumps(v, sort_keys=True) for v in ((lk or {}).get("payload") or {}).get("values", [])}
+        knowledge = {"length_record": lk, "length_values_already_in_arm_knowledge": sorted(lk_vals & values_of(arm_know)),
+                     "length_values_only_system": sorted(lk_vals - values_of(arm_know)),
+                     "arm_values": len(values_of(arm_know)), "system_values": len(values_of(sys_know))}
         arm_plan = sh.plan(m1, ad) if sh.plan else None
         sys_plan_raw = run.plan(m1)
         sys_plan_loc = run.plan(m1_loc)
         rows.append({
-            "gap": gid, "triage": tri, "n_m1_sites": len(m1.get("sites") or []), "n_localized_sites": len(m1_loc.get("sites") or []),
+            "gap": gid, "triage": tri, "knowledge": knowledge, "n_m1_sites": len(m1.get("sites") or []), "n_localized_sites": len(m1_loc.get("sites") or []),
             "family_sites": len(run.cur.get("family_sites") or []),
             "cands": {"arm": len(arm), "system_no_localize": len(sys_raw), "system": len(sys_loc),
                       "arm_eq_system_no_localize_ordered_list": arm == sys_raw,
