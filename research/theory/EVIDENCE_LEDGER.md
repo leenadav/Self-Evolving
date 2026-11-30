@@ -34,7 +34,7 @@ Source for the next report to Lee. One row per hypothesis or result. Status word
 - Taskgen/2 and the fill commit: row 18. M1 synth freeze reports: row 19.
 
 ## 3. Misses and weak points, stated plainly
-- My claim of a coverage-gain prediction near 80% frequency-better was not mine (the PI corrected the log); on pools 5/6 the share was 0.73, on 7/8 0.94. The two pairs differ and the share is not stable.
+- The coordinator's report that a "≥ 80% frequency-better" prediction of mine missed at 0.73 was a misattribution (I found no such claim in my committed file; the PI corrected the log). The facts: the frequency-better share was 0.73 on pools 5/6 and 0.94 on 7/8, so it is not stable between pairs.
 - Pool-5/6 gain heterogeneity is explained by a model I fit after the release; its two readings (low plain headroom, rare winners) are not separated.
 - The carry-over guard was inert and the H-M-23 rule worked only through |C_t| = 0 abstention. Neither supports "the guard works".
 - The near-miss guard parameters and the host-refit grammar were set after seeing the demo masks.
