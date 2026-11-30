@@ -1,0 +1,74 @@
+{
+ "summary": {
+  "abstain": 9,
+  "all": 0,
+  "holdout_pass_rate": null,
+  "tasks": 9,
+  "train": 0
+ },
+ "tasks": {
+  "t2e855136c1cc": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "train": false,
+   "why": "marl: values unreadable"
+  },
+  "t3ec6f18d1272": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "train": false,
+   "why": "amber: values 11; mask k=0"
+  },
+  "t4318b25fe890": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "train": false,
+   "why": "jasper: values unreadable"
+  },
+  "t614b4cf4bb72": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "train": false,
+   "why": "karst: values 9; mask k=0"
+  },
+  "t68f9f1e7cf22": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "train": false,
+   "why": "cobalt: values 9; mask k=0"
+  },
+  "ta5b03c9d93cf": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "train": false,
+   "why": "garnet: values unreadable"
+  },
+  "td73e9e529efc": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "train": false,
+   "why": "indigo: values 13; mask k=0"
+  },
+  "te253fe94fe1b": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "train": false,
+   "why": "flint: values unreadable"
+  },
+  "tef9af5901a65": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "train": false,
+   "why": "vale: values unreadable"
+  }
+ }
+}

@@ -1,0 +1,231 @@
+{
+ "note": "merged from three shards run with the frozen script on disjoint task lists",
+ "summary": {
+  "all": 8,
+  "capped": 1,
+  "checks": 925622,
+  "holdout_pass_rate": 0.8,
+  "tasks": 33,
+  "train": 10
+ },
+ "tasks": {
+  "t0a503a9d6b1a": {
+   "all": false,
+   "capped": false,
+   "checks": 40862,
+   "train": false
+  },
+  "t0e1d6f8d9432": {
+   "all": true,
+   "capped": false,
+   "checks": 1361,
+   "fix": "r5.a1 := _u8(m, 1) & 127 == len(m) - 5",
+   "n_chains": 3,
+   "train": true
+  },
+  "t0eb1025b8570": {
+   "all": false,
+   "capped": false,
+   "checks": 51552,
+   "train": false
+  },
+  "t142961d38fb2": {
+   "all": false,
+   "capped": false,
+   "checks": 22784,
+   "train": false
+  },
+  "t14b2009886e4": {
+   "all": false,
+   "capped": false,
+   "checks": 23895,
+   "train": false
+  },
+  "t189ad5a384d2": {
+   "all": true,
+   "capped": false,
+   "checks": 19590,
+   "fix": "r2.a7 := _u8(m, 12) & 15 == _u8(m, 10) >> 4",
+   "n_chains": 1,
+   "train": true
+  },
+  "t1db603b0b542": {
+   "all": false,
+   "capped": false,
+   "checks": 21490,
+   "fix": "r6.a3 := _u8(m, 7) == _tlvcount(m, 8, len(m) - 1)",
+   "n_chains": 1,
+   "train": true
+  },
+  "t2e855136c1cc": {
+   "all": false,
+   "capped": false,
+   "checks": 303,
+   "fix": "r4.a9 := _u8(m, 1) == len(m) - 5",
+   "n_chains": 9,
+   "train": true
+  },
+  "t379ecc546cac": {
+   "all": false,
+   "capped": false,
+   "checks": 50316,
+   "train": false
+  },
+  "t3ec6f18d1272": {
+   "all": false,
+   "capped": false,
+   "checks": 30767,
+   "train": false
+  },
+  "t400c6968552d": {
+   "all": false,
+   "capped": false,
+   "checks": 58448,
+   "train": false
+  },
+  "t4318b25fe890": {
+   "all": false,
+   "capped": false,
+   "checks": 31732,
+   "train": false
+  },
+  "t49dd0f76c29c": {
+   "all": true,
+   "capped": false,
+   "checks": 27938,
+   "fix": "r4.a2 := _u16le(m, 4) & 16383 == len(m)",
+   "n_chains": 1,
+   "train": true
+  },
+  "t4d6a595d4797": {
+   "all": false,
+   "capped": false,
+   "checks": 20910,
+   "train": false
+  },
+  "t614b4cf4bb72": {
+   "all": false,
+   "capped": false,
+   "checks": 29722,
+   "train": false
+  },
+  "t68f9f1e7cf22": {
+   "all": false,
+   "capped": true,
+   "checks": 60001,
+   "train": false
+  },
+  "t781274442a59": {
+   "all": false,
+   "capped": false,
+   "checks": 39625,
+   "train": false
+  },
+  "t8b2a357e53e2": {
+   "all": true,
+   "capped": false,
+   "checks": 967,
+   "fix": "r4.a1 := _u8(m, 1) & 127 == len(m) - 5",
+   "n_chains": 3,
+   "train": true
+  },
+  "t8b6414649190": {
+   "all": false,
+   "capped": false,
+   "checks": 23723,
+   "train": false
+  },
+  "t93beb075e416": {
+   "all": false,
+   "capped": false,
+   "checks": 58668,
+   "train": false
+  },
+  "t9fbc75d274fc": {
+   "all": true,
+   "capped": false,
+   "checks": 14625,
+   "fix": "r4.a8 := _u8(m, 11) & 15 == _u8(m, 9) >> 4",
+   "n_chains": 1,
+   "train": true
+  },
+  "ta5b03c9d93cf": {
+   "all": false,
+   "capped": false,
+   "checks": 32820,
+   "train": false
+  },
+  "tb40a700166c4": {
+   "all": true,
+   "capped": false,
+   "checks": 880,
+   "fix": "r3.a1 := _u8(m, 1) & 127 == len(m) - 5",
+   "n_chains": 3,
+   "train": true
+  },
+  "tbdea7b935f31": {
+   "all": false,
+   "capped": false,
+   "checks": 50526,
+   "train": false
+  },
+  "tc13c6e560a79": {
+   "all": false,
+   "capped": false,
+   "checks": 31756,
+   "train": false
+  },
+  "td5c45809a476": {
+   "all": false,
+   "capped": false,
+   "checks": 22877,
+   "train": false
+  },
+  "td6147d0b13a4": {
+   "all": true,
+   "capped": false,
+   "checks": 859,
+   "fix": "r5.a1 := _u8(m, 1) & 127 == len(m) - 5",
+   "n_chains": 4,
+   "train": true
+  },
+  "td73e9e529efc": {
+   "all": false,
+   "capped": false,
+   "checks": 40895,
+   "train": false
+  },
+  "tdffd960be65f": {
+   "all": true,
+   "capped": false,
+   "checks": 363,
+   "fix": "r5.a1 := _u8(m, 1) == len(m) - 5",
+   "n_chains": 9,
+   "train": true
+  },
+  "te253fe94fe1b": {
+   "all": false,
+   "capped": false,
+   "checks": 18992,
+   "train": false
+  },
+  "tea128a015dad": {
+   "all": false,
+   "capped": false,
+   "checks": 45572,
+   "train": false
+  },
+  "tece2bc2f6c1f": {
+   "all": false,
+   "capped": false,
+   "checks": 24815,
+   "train": false
+  },
+  "tef9af5901a65": {
+   "all": false,
+   "capped": false,
+   "checks": 25988,
+   "train": false
+  }
+ }
+}

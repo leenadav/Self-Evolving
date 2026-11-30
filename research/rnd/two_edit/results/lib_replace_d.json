@@ -1,0 +1,168 @@
+{
+ "summary": {
+  "all": 5,
+  "capped": 0,
+  "checks": 119113,
+  "holdout_pass_rate": 0.7142857142857143,
+  "tasks": 18,
+  "train": 7
+ },
+ "tasks": {
+  "t0a503a9d6b1a": {
+   "all": false,
+   "capped": false,
+   "checks": 7973,
+   "fixes": [],
+   "stuck": "zephyr",
+   "train": false
+  },
+  "t142961d38fb2": {
+   "all": false,
+   "capped": false,
+   "checks": 6934,
+   "fixes": [],
+   "stuck": "aspen",
+   "train": false
+  },
+  "t1db603b0b542": {
+   "all": false,
+   "capped": false,
+   "checks": 2213,
+   "fixes": [
+    "aspen: r6.a3 := _u8(m, 7) == _tlvcount(m, 8, len(m) - 1)"
+   ],
+   "train": true
+  },
+  "t2e855136c1cc": {
+   "all": false,
+   "capped": false,
+   "checks": 69,
+   "fixes": [
+    "marl: r4.a9 := _u8(m, 1) == len(m) - 5"
+   ],
+   "train": true
+  },
+  "t379ecc546cac": {
+   "all": false,
+   "capped": false,
+   "checks": 7893,
+   "fixes": [],
+   "stuck": "aspen",
+   "train": false
+  },
+  "t3ec6f18d1272": {
+   "all": true,
+   "capped": false,
+   "checks": 382,
+   "fixes": [
+    "amber: r3.a1 := _u8(m, 1) & 127 == len(m) - 5",
+    "xylem: r2.a1 := _u8(m, 1) & 127 == len(m) - 5"
+   ],
+   "train": true
+  },
+  "t4318b25fe890": {
+   "all": false,
+   "capped": false,
+   "checks": 8925,
+   "fixes": [],
+   "stuck": "jasper",
+   "train": false
+  },
+  "t4d6a595d4797": {
+   "all": false,
+   "capped": false,
+   "checks": 6970,
+   "fixes": [],
+   "stuck": "thistle",
+   "train": false
+  },
+  "t614b4cf4bb72": {
+   "all": true,
+   "capped": false,
+   "checks": 13712,
+   "fixes": [
+    "karst: r3.a2 := _u16le(m, 4) & 16383 == len(m)",
+    "delta: r2.a2 := _u16le(m, 4) & 16383 == len(m)"
+   ],
+   "train": true
+  },
+  "t68f9f1e7cf22": {
+   "all": true,
+   "capped": false,
+   "checks": 7341,
+   "fixes": [
+    "cobalt: r7.a4 := (_u16be(m, 4) & 8191) + 6 == len(m)",
+    "cedar: r6.a4 := (_u16be(m, 4) & 8191) + 6 == len(m)"
+   ],
+   "train": true
+  },
+  "t781274442a59": {
+   "all": false,
+   "capped": false,
+   "checks": 6934,
+   "fixes": [],
+   "stuck": "delta",
+   "train": false
+  },
+  "t8b6414649190": {
+   "all": false,
+   "capped": false,
+   "checks": 6919,
+   "fixes": [],
+   "stuck": "peat",
+   "train": false
+  },
+  "ta5b03c9d93cf": {
+   "all": false,
+   "capped": false,
+   "checks": 8951,
+   "fixes": [],
+   "stuck": "garnet",
+   "train": false
+  },
+  "tbdea7b935f31": {
+   "all": false,
+   "capped": false,
+   "checks": 5944,
+   "fixes": [],
+   "stuck": "gorse",
+   "train": false
+  },
+  "td73e9e529efc": {
+   "all": true,
+   "capped": false,
+   "checks": 10947,
+   "fixes": [
+    "indigo: r4.a4 := (_u16be(m, 4) & 4095) + 6 == len(m)",
+    "peat: r5.a4 := (_u16be(m, 4) & 4095) + 6 == len(m)"
+   ],
+   "train": true
+  },
+  "te253fe94fe1b": {
+   "all": true,
+   "capped": false,
+   "checks": 75,
+   "fixes": [
+    "flint: r2.a4 := _u16be(m, 4) + 6 == len(m)",
+    "garnet: r0.a4 := _u16be(m, 4) + 6 == len(m)"
+   ],
+   "train": true
+  },
+  "tece2bc2f6c1f": {
+   "all": false,
+   "capped": false,
+   "checks": 8934,
+   "fixes": [],
+   "stuck": "alder",
+   "train": false
+  },
+  "tef9af5901a65": {
+   "all": false,
+   "capped": false,
+   "checks": 7997,
+   "fixes": [],
+   "stuck": "vale",
+   "train": false
+  }
+ }
+}
