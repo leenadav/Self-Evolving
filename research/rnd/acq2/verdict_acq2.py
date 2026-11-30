@@ -19,7 +19,10 @@ Rules (rev 2):
     it: if A-learned is the invalid arm it loses the primary and the placebo comparison, and if any other arm is
     invalid that task is a tie in every comparison;
   - (ii) every task with an invalid record is dropped.
-  If (i) and (ii) differ, the verdict is Inconclusive."""
+  If (i) and (ii) differ, the verdict is Inconclusive.
+- Release completeness (rev 3.1): the seed set must be exactly {21, 22, 23}, each seed must have exactly 30 rows,
+  invalid rows included, and task ids must be unique within each seed. Otherwise the verdict is Inconclusive with
+  the reason "incomplete release"."""
 import argparse
 import json
 import math
@@ -32,6 +35,8 @@ CAP = 128
 L5_CAP = 64
 GRID = (1, 2, 4, 8, 16, 32, 64, 128)
 INF = float("inf")
+SEEDS = (21, 22, 23)
+N_PER_SEED = 30
 
 
 def tail(n, b):
@@ -153,11 +158,34 @@ def secondaries(rows):
     return out
 
 
+def release_problems(rows):
+    """Why the release is incomplete, or [] if it is complete: the seed set must be exactly SEEDS, each seed must
+    have exactly N_PER_SEED rows (invalid rows included), and task ids must be unique within each seed."""
+    out = []
+    by = {}
+    for s, r in rows:
+        by.setdefault(s, []).append(r.get("task"))
+    if sorted(by, key=str) != sorted(SEEDS, key=str):
+        out.append("seed set %s, not %s" % (sorted(by, key=str), list(SEEDS)))
+    for s in sorted(by, key=str):
+        if len(by[s]) != N_PER_SEED:
+            out.append("seed %s has %d rows, not %d" % (s, len(by[s]), N_PER_SEED))
+        if len(set(by[s])) != len(by[s]):
+            out.append("seed %s has duplicate task ids" % s)
+    return out
+
+
 def verdict(rows):
-    """rows: [(seed, released row)]. The verdict under both invalid-record modes, and the secondaries."""
+    """rows: [(seed, released row)]. The verdict under both invalid-record modes, and the secondaries. An incomplete
+    release (release_problems) is Inconclusive whatever the tests say."""
     vi, vii = verdict_one(rows, "i"), verdict_one(rows, "ii")
     final = vi["verdict"] if vi["verdict"] == vii["verdict"] else "INCONCLUSIVE"
+    problems = release_problems(rows)
+    if problems:
+        final = "INCONCLUSIVE"
     return {"schema": "acq2-verdict/1", "verdict": final, "invalid_as_censored": vi, "invalid_dropped": vii,
+            "release_complete": not problems, "release_problems": problems,
+            "reason": "incomplete release" if problems else None,
             "modes_agree": vi["verdict"] == vii["verdict"],
             "invalid_tasks": [[s, r["task"], r.get("invalid_arm")] for s, r in rows if not r["valid"]],
             "secondaries": secondaries(rows)}
@@ -169,6 +197,7 @@ def load(paths):
         with open(p) as f:
             d = json.load(f)
         seed = d.get("seed", p)
+        seed = int(seed) if isinstance(seed, str) and seed.isdigit() else seed
         rows += [(seed, r) for r in d["tasks"]]
     return rows
 
@@ -236,6 +265,25 @@ def self_test():
     m7 = dict(base)
     m7[21] = base[21][:-9] + hp
     assert verdict(seeds(m7))["verdict"] == "SUPPORTED"
+    # CF release mutations: each one gives Inconclusive with the reason "incomplete release"
+    def incomplete(v):
+        return v["verdict"] == "INCONCLUSIVE" and v["reason"] == "incomplete release" and not v["release_complete"]
+    assert v["release_complete"] and v["reason"] is None
+    m8 = {21: m2[21], 22: m2[22]}  # the negative seed 23 dropped: without the check this is SUPPORTED
+    v8 = verdict(seeds(m8))
+    assert v8["invalid_dropped"]["verdict"] == "SUPPORTED" and incomplete(v8), v8
+    m9 = {s: rs + rs for s, rs in base.items()}  # every row duplicated: wins double
+    v9 = verdict(seeds(m9))
+    assert v9["invalid_dropped"]["primary"]["wins"] == 48 and incomplete(v9), v9["invalid_dropped"]["primary"]
+    m10 = dict(base)
+    m10[22] = base[22][:-1] + [base[22][0]]  # 30 rows, one task id twice
+    assert incomplete(verdict(seeds(m10)))
+    m11 = dict(base)
+    m11[22] = base[22][:-1]  # 29 rows
+    assert incomplete(verdict(seeds(m11)))
+    m12 = {21: base[21], 22: base[22], 24: base[23]}  # wrong seed
+    assert incomplete(verdict(seeds(m12)))
+    assert not release_problems(seeds(m3))  # invalid rows count toward the 30
     sec = verdict(seeds(base))["secondaries"]
     assert sec["sign_A-learned_vs_A-rand"]["wins"] == 24 and sec["sign_A-learned_vs_A-rand"]["p_first"] < ALPHA, sec
     assert "mcnemar_k64_A-learned_vs_P" in sec and "sign_A-pool_vs_A-rand" in sec and "sign_A-learned_vs_A-pool" in sec

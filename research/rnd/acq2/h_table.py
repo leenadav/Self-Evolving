@@ -52,6 +52,28 @@ def table_sha(bundles_dir):
     return hashlib.sha256(json.dumps(table(bundles_dir), sort_keys=True).encode()).hexdigest()
 
 
+def _relabel(x, rng):
+    if isinstance(x, dict) and "label" in x:
+        x = dict(x, label=rng.choice(["shuffled-a", "shuffled-b", None]))
+    return x
+
+
+def shuffled_labels(labels, rng):
+    """A shuffled, relabelled copy of a labels.json value: a list is permuted, a dict keeps its keys and has its
+    values permuted, and every entry that carries a "label" gets a random one. Any other format raises, so the
+    third hash of blind_check can never equal the second just because nothing was shuffled."""
+    if isinstance(labels, list):
+        out = [_relabel(x, rng) for x in labels]
+        rng.shuffle(out)
+        return out
+    if isinstance(labels, dict):
+        keys = sorted(labels)
+        vals = [_relabel(labels[k], rng) for k in keys]
+        rng.shuffle(vals)
+        return dict(zip(keys, vals))
+    raise ValueError("labels.json: unrecognised format %s" % type(labels).__name__)
+
+
 def blind_check(bundles_dir, seed="acq2-blind"):
     """(sha on DIR, sha without labels or hidden files, sha with shuffled labels): all three must be equal."""
     d = tempfile.mkdtemp()
@@ -66,11 +88,7 @@ def blind_check(bundles_dir, seed="acq2-blind"):
             if os.path.isfile(src):
                 with open(src) as f:
                     labels = json.load(f)
-                rng.shuffle(labels)
-                if isinstance(labels, list):
-                    for x in labels:
-                        if isinstance(x, dict) and "label" in x:
-                            x["label"] = rng.choice(["shuffled-a", "shuffled-b", None])
+                labels = shuffled_labels(labels, rng)
                 with open(os.path.join(bare, name, "labels.json"), "w") as f:
                     json.dump(labels, f)
         shas.append(table_sha(bare))
@@ -118,6 +136,25 @@ def self_test():
             f.write("{}")
         a, b, c = blind_check(d)
         assert a == b == c, (a, b, c)
+        # a dict-format labels.json is shuffled too: its values move, its keys stay
+        rng = random.Random(1)
+        lab = {"t%d" % i: {"label": "x%d" % i} for i in range(6)}
+        sh = shuffled_labels(lab, rng)
+        assert sorted(sh) == sorted(lab) and sh != lab and all(v["label"] in ("shuffled-a", "shuffled-b", None)
+                                                              for v in sh.values()), sh
+        assert shuffled_labels({"a": 1, "b": 2, "c": 3, "d": 4}, random.Random(3)) != {"a": 1, "b": 2, "c": 3, "d": 4}
+        with open(os.path.join(d, "t1", "labels.json"), "w") as f:
+            json.dump(lab, f)
+        assert len(set(blind_check(d))) == 1
+        # any other format fails loudly instead of passing unshuffled
+        with open(os.path.join(d, "t1", "labels.json"), "w") as f:
+            json.dump("a string", f)
+        try:
+            blind_check(d)
+            raise AssertionError("an unrecognised labels.json format must raise")
+        except ValueError:
+            pass
+        os.remove(os.path.join(d, "t1", "labels.json"))
         os.makedirs(os.path.join(d, "t3"))  # a directory without engine.py is not a task
         assert blind_check(d)[0] == a
         print("h_table self-test: ok")
