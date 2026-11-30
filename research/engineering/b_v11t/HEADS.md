@@ -9,3 +9,9 @@ Ledger: `ledger.jsonl` (live copy `/mnt/project-files/bv11t_ledger/ledger.jsonl`
 | 2 | 2026-11-30T18:25:55Z | bv11t_shas_registered (constants v7 dfaafbf5; b_v11t.py 5b6916e2 = scorer; chance 25859433; marker 92581aa0; marker_verify 56c76018; collisions 498aea13; Engineer commit acd6487) | 5b6f873dc4f171ea19e39ff848ebaac9174baf81c2ecfa8e308454f4f8ae4201 |
 
 Entry 2 (the shas the CF gives me for the constants file, `b_v11t.py`, the scorer, the chance script and the marker spec) is appended BEFORE any draw; the main result and the control result follow as entries 3 and 4.
+
+| 3 | 2026-11-30T21:10:54Z | bv11t_generator_registered (generator commit 2d737f7; freeze list 3d6b14d6; vocab 8a12ad8d) | 7cb08ed4bf4abcfd6c89821e52f6981589a286ccfc46aebca3296994464c0cdc |
+
+| 4 | bv11t_main_result (seeds 50001-50200, rows 72649c6f, B-V11T asc top1/top3 FAIL, other legs no; RESULT_MAIN.json fabf7b7b) | 16d2799d99073c738c3f773bb0a5cc65137ded53451bda8cc9a365aeb560c399 |
+
+Entries 3 and 4 were appended after entry 2: 3 before the main draw, 4 after scoring. The control result follows as entry 5.
