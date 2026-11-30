@@ -930,3 +930,5 @@
 {"note": "reserved for the B-V11T freeze (main run 50001-50240, control draw 60001-60240); registered before any draw", "plan_sha256": "a1c88f33ac50ad12c3b091bd1d2c1b7df754b2bee2faf1d197edd7353a6816fb", "seed": 60238}
 {"note": "reserved for the B-V11T freeze (main run 50001-50240, control draw 60001-60240); registered before any draw", "plan_sha256": "a1c88f33ac50ad12c3b091bd1d2c1b7df754b2bee2faf1d197edd7353a6816fb", "seed": 60239}
 {"note": "reserved for the B-V11T freeze (main run 50001-50240, control draw 60001-60240); registered before any draw", "plan_sha256": "a1c88f33ac50ad12c3b091bd1d2c1b7df754b2bee2faf1d197edd7353a6816fb", "seed": 60240}
+{"note": "tier S SHUFFLED_S degeneracy audit, PUBLIC dev draw (taskgen2/tier_s/degeneracy_audit.py), registered before the run; no sealed draw", "seed": "tier-s-audit-dev-1"}
+{"note": "tier S SHUFFLED_S degeneracy audit, PUBLIC dev draw (taskgen2/tier_s/degeneracy_audit.py), registered before the run; no sealed draw", "seed": "tier-s-audit-shuf-1"}
