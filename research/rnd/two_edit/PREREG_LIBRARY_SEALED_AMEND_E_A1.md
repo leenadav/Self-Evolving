@@ -23,7 +23,10 @@ and only then does the key holder read any E output. It is not part of any E ver
 `env -i python3 -B e8_strata.py --ext refit_ext_P.json --guard refit_guard_P.json --out e8_P.json` per pool. The pooled
 run takes both pools' files, and shards are passed together. **C of a task = min over its logged labels**: the minimum |C| over the labels in E3's guard log (E3 evaluates exactly
 E2's refit atoms). This definition is chosen for this release; it is not E.1's wording, which defines C per label. The script asserts that each logged atom equals E2's fix for that
-label, and aborts otherwise. Its `no_c` count (E2 accepted, no E3 log) is released.
+label, and aborts otherwise. Its `no_c` count (E2 accepted, no E3 log) is released
+beside the strata whenever it is nonzero. Such a task may also mean a logging fault, so **if no_c exceeds 25 % of
+E2's accepted tasks over both pools, E.8 is reported "not available" and the strata are not read.** This rule is
+pinned here, before any E output is read.
 
 | File | sha256 |
 |---|---|
