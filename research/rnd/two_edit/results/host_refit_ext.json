@@ -1,0 +1,86 @@
+{
+ "summary": {
+  "abstain": 2,
+  "all": 6,
+  "holdout_pass_rate": 0.8571428571428571,
+  "tasks": 9,
+  "train": 7
+ },
+ "tasks": {
+  "t2e855136c1cc": {
+   "abstain": false,
+   "all": false,
+   "fixes": [
+    "marl: r4.a9 := _u8(m, 15) & 15 == 10"
+   ],
+   "train": true
+  },
+  "t3ec6f18d1272": {
+   "abstain": false,
+   "all": true,
+   "fixes": [
+    "amber: r3.a1 := (_u8(m, 1)) - (len(m) - 5) in (0, 128)",
+    "xylem: r2.a1 := (_u8(m, 1)) - (len(m) - 5) in (0, 128)"
+   ],
+   "train": true
+  },
+  "t4318b25fe890": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "train": false,
+   "why": "jasper: unclean"
+  },
+  "t614b4cf4bb72": {
+   "abstain": false,
+   "all": true,
+   "fixes": [
+    "karst: r3.a2 := (_u16le(m, 4)) - (len(m)) & 16383 == 0",
+    "delta: r2.a2 := (_u16le(m, 4)) - (len(m)) & 16383 == 0"
+   ],
+   "train": true
+  },
+  "t68f9f1e7cf22": {
+   "abstain": false,
+   "all": true,
+   "fixes": [
+    "cobalt: r7.a4 := (_u16be(m, 4) + 6) - (len(m)) & 8191 == 0",
+    "cedar: r6.a4 := (_u16be(m, 4) + 6) - (len(m)) & 8191 == 0"
+   ],
+   "train": true
+  },
+  "ta5b03c9d93cf": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "train": false,
+   "why": "garnet: values 9; enum |S|=9 N1/n=0.21"
+  },
+  "td73e9e529efc": {
+   "abstain": false,
+   "all": true,
+   "fixes": [
+    "indigo: r4.a4 := (_u16be(m, 4) + 6) - (len(m)) & 8191 == 0",
+    "peat: r5.a4 := (_u16be(m, 4) + 6) - (len(m)) & 8191 == 0"
+   ],
+   "train": true
+  },
+  "te253fe94fe1b": {
+   "abstain": false,
+   "all": true,
+   "fixes": [
+    "flint: r2.a4 := (_u16be(m, 4) + 7) - (len(m)) == 1",
+    "garnet: r0.a4 := (_u16be(m, 4) + 7) - (len(m)) == 1"
+   ],
+   "train": true
+  },
+  "tef9af5901a65": {
+   "abstain": false,
+   "all": true,
+   "fixes": [
+    "vale: r3.a4 := (_u16be(m, 4) + 6) - (len(m)) & 4095 == 0"
+   ],
+   "train": true
+  }
+ }
+}
