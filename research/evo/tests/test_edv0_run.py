@@ -1,0 +1,290 @@
+"""EDv0 run driver on a toy Go-like detector with two planted development knockouts and two decoys.
+
+The toy is NOT the real detector: a one-file `if` table interpreted by a tiny evaluator. It checks the wiring only:
+gap order, triage of the decoys, operators (one-atom replacement, host mask refit), witness recheck, the stub gate,
+admission into the isolated tree, the four economics fields, the stop rule, and replay."""
+import json
+import os
+import random
+import re
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from core import loop as L, store as S   # noqa: E402
+from run import edv0 as E, gate_client as G, operators as OP   # noqa: E402
+
+SRC = """package toy
+
+func Classify(b []byte) string {
+	if len(b) >= 2 && b[0] == 0x16 && b[1] == 0x03 {
+		return "tls"
+	}
+	if len(b) >= 1 && b[0]&0xFF == 0x30 {
+		return "mqtt"
+	}
+	if len(b) >= 4 && b[0] == 0x53 && b[1] == 0x53 {
+		return "ssh"
+	}
+	if len(b) >= 3 && b[0] == 0x05 && b[1] == 0x02 {
+		return "socks"
+	}
+	return "unknown"
+}
+"""
+# planted knockouts against the "true" detector: mqtt mask over-strict (0xF0 -> 0xFF), socks constant off by one (0x01 -> 0x02)
+ATOM = re.compile(r"(len\(b\) >= (\d+))|(b\[(\d+)\]&(0x[0-9A-Fa-f]+) == (0x[0-9A-Fa-f]+))|(b\[(\d+)\] == (0x[0-9A-Fa-f]+))")
+
+
+def classify(src, b):
+    lines = src.splitlines()
+    for i, ln in enumerate(lines):
+        s = ln.strip()
+        if not s.startswith("if "):
+            continue
+        ok = True
+        for m in ATOM.finditer(s):
+            if m.group(1):
+                ok = ok and len(b) >= int(m.group(2))
+            elif m.group(3):
+                k = int(m.group(4))
+                ok = ok and len(b) > k and (b[k] & int(m.group(5), 16)) == int(m.group(6), 16)
+            else:
+                k = int(m.group(8))
+                ok = ok and len(b) > k and b[k] == int(m.group(9), 16)
+        if ok:
+            return re.search(r'"(\w+)"', lines[i + 1]).group(1)
+    return "unknown"
+
+
+def traffic(seed):
+    r = random.Random(seed)
+    out = []
+    for i in range(16):
+        out.append(("tls", bytes([0x16, 0x03, r.randrange(4)]) + bytes(r.randrange(256) for _ in range(8))))
+        out.append(("ssh", b"SSH-2.0-" + bytes([97 + i])))
+        out.append(("mqtt", bytes([0x30 | r.choice([0, 2, 8, 9, 11]), r.randrange(100)]) + b"topic"))
+        out.append(("socks", bytes([0x05, 0x01, 0x00]) + bytes([r.randrange(256)])))
+    for i in range(12):   # decoy: random-looking payloads (encrypted)
+        out.append(("?enc", bytes([r.randrange(0x80, 0x100)]) + bytes(r.randrange(256) for _ in range(23))))
+    for i in range(3):    # decoy: thin evidence, a family with 3 samples
+        out.append(("?thin", bytes([0x7E, 0x45, i])))
+    return out
+
+
+def entropy_share(bs):
+    flat = b"".join(bs)
+    return len(set(flat)) / 256.0 if len(flat) >= 256 else min(1.0, len(set(flat)) / max(1, len(flat)))
+
+
+class ToyAdapter(object):
+    """Implements INTERFACE.md section 2 over the toy. A diff is a JSON {path, old, new} string."""
+
+    def __init__(self, src, dev, workdir):
+        self.files = {"detect.go": src}
+        self.dev = dev
+        self.work = workdir
+        self.n_art = 0
+
+    def tree_id(self):
+        return E.sha(self.files)[:16]
+
+    def _clusters(self):
+        src = self.files["detect.go"]
+        cl = {}
+        for i, (lab, b) in enumerate(self.dev):
+            if classify(src, b) == "unknown":
+                key = lab if not lab.startswith("?") else lab
+                cl.setdefault(key, []).append(i)
+        return cl
+
+    def _site(self, lab):
+        if lab.startswith("?"):
+            return [{"file": "detect.go", "start_line": 1, "end_line": 1, "role": "none", "confidence": 0.1}]
+        lines = self.files["detect.go"].splitlines()
+        for i, ln in enumerate(lines):
+            if '"%s"' % lab in ln:
+                return [{"file": "detect.go", "start_line": i, "end_line": i, "role": "decision", "confidence": 0.6}]
+
+    def observe(self):
+        gaps = []
+        for n, (lab, ids) in enumerate(sorted(self._clusters().items(), key=lambda kv: (-len(kv[1]), kv[0]))):
+            gaps.append({"gap_id": "g%02d" % (n + 1), "rank": n + 1, "input_cluster": {"input_ids": ["i%d" % i for i in ids], "definition": lab},
+                         "evidence": [{"kind": "reference_disagreement" if not lab.startswith("?") else "abstention_cluster"}],
+                         "claimed_missing_capability": {"behaviour_now": "unknown"}, "sites": self._site(lab), "_label": lab})
+        return {"gaps": gaps}
+
+    def _ids(self, g):
+        return [int(x[1:]) for x in g["input_cluster"]["input_ids"]]
+
+    def evidence(self, g):
+        bs = [self.dev[i][1] for i in self._ids(g)]
+        return {"n_samples": len(bs), "has_structure": len({b[0] >> 4 for b in bs}) == 1, "high_entropy_share": 0.95 if g["_label"] == "?enc" else 0.1,
+                "spec_supports": not g["_label"].startswith("?"), "family_hint": g["_label"]}
+
+    def acquire(self, g):
+        lab = g["_label"]
+        pos = [b for (l, b) in self.dev if l == lab]
+        out = []
+        for off in range(2):
+            vals = sorted({b[off] for b in pos if len(b) > off})
+            out.append({"kind": "field_values", "payload": {"offset": off, "values": vals}, "provenance": "acquired", "source": "dev traffic"})
+        return out
+
+    def candidates(self, g, knowledge):
+        return []    # the toy has no M2 site templates; the operators carry it
+
+    def file_text(self, rel):
+        return self.files[rel]
+
+    def library_files(self):
+        return dict(self.files)
+
+    def apply_text_edit(self, rel, old, new):
+        if self.files[rel].count(old) != 1:
+            return None
+        return json.dumps({"path": rel, "old": old, "new": new}, sort_keys=True)
+
+    def _apply(self, diff, files=None):
+        files = dict(files or self.files)
+        d = json.loads(diff)
+        files[d["path"]] = files[d["path"]].replace(d["old"], d["new"], 1)
+        return files
+
+    def build(self, diff):
+        files = self._apply(diff)
+        self.n_art += 1
+        p = os.path.join(self.work, "art%d.go" % self.n_art)
+        with open(p, "w") as f:
+            f.write(files["detect.go"])
+        return {"ok": True, "artifact": p, "artifact_sha256": E.sha(files["detect.go"])}
+
+    def _src(self, artifact):
+        with open(artifact) as f:
+            return f.read()
+
+    def dev_verify(self, artifact, g, observations=None):
+        new, old = self._src(artifact), self.files["detect.go"]
+        ids = set(self._ids(g))
+        gain = sum(1 for i in ids if classify(new, self.dev[i][1]) == g["_label"])
+        harmed = [i for i, (l, b) in enumerate(self.dev) if i not in ids and classify(new, b) != classify(old, b)]
+        missed = [i for i in ids if classify(new, self.dev[i][1]) != g["_label"]]
+        wit = [{"id": "i%d" % i, "input_hex": self.dev[i][1].hex(), "transport": "tcp", "expected": classify(old, self.dev[i][1]),
+                "observed": classify(new, self.dev[i][1])} for i in harmed[:1]]
+        ok = gain == len(ids) and not harmed
+        return {"verdict": "VALID" if ok else "INVALID", "witnesses": wit,
+                "trace": {"gain": gain, "harm": len(harmed), "collisions": 0, "regressions": len(harmed), "fn_heldout": len(missed),
+                          "go_test": "pass", "observations": len(observations or [])}}
+
+    def rerun(self, w, cand):
+        return "VALID" if classify(self._src(cand["artifact"]), bytes.fromhex(w["input_hex"])) == w["expected"] else "INVALID"
+
+    def perf(self, artifact):
+        return {"ns_op": 1.0, "allocs_op": 0, "bytes_op": 0, "p99_ns": 2.0}
+
+    def boundary_pool(self, g):
+        return ["i%d" % i for i, (l, b) in enumerate(self.dev) if len(b) <= 3]
+
+    def uncertain_pool(self, g):
+        return g["input_cluster"]["input_ids"]
+
+    def admit(self, diff):
+        self.files = self._apply(diff)
+
+
+class EDv0Toy(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.ad = ToyAdapter(SRC, traffic(1), self.work)
+        held = traffic(2)
+
+        def check(req):   # stub gate: held-out traffic of another seed, no regression, every family that the change touches right
+            new = self.ad._apply(req["diff"])["detect.go"]
+            old = self.ad.files["detect.go"]
+            reg = sum(1 for l, b in held if classify(old, b) != "unknown" and classify(new, b) != classify(old, b))
+            wrong = sum(1 for l, b in held if classify(new, b) != classify(old, b) and classify(new, b) not in ("unknown", l))
+            return (reg == 0 and wrong == 0), ("ok" if reg == wrong == 0 else "regression")
+        self.gate = G.LocalGateStub(check)
+        self.log = os.path.join(self.work, "run.jsonl")
+
+    def test_two_dev_gaps_close_in_a_row_and_replay(self):
+        run = E.Run(self.ad, self.gate, self.log, seed=0)
+        s = run.run(max_rounds=10)
+        by = s["by_stage"]
+        self.assertEqual(s["streak"], 2, by)
+        self.assertEqual(len(s["admitted"]), 2)
+        self.assertTrue(s["replay_ok"])
+        self.assertFalse(s["goal_met"], "a stub gate never meets the goal")
+        tmpl = sorted(a["candidate"]["template"] for a in (r["payload"] for r in S.read_records(self.log)) if a.get("stage") == "attempt" and a.get("admitted"))
+        self.assertEqual(tmpl, ["host_mask_refit", "one_atom_replace"])
+        src = self.ad.files["detect.go"]
+        for lab, b in traffic(3):
+            if not lab.startswith("?"):
+                self.assertEqual(classify(src, b), lab)
+        econ = [r["payload"] for r in S.read_records(self.log) if r["payload"].get("stage") == "econ"]
+        self.assertEqual(len(econ), 2)
+        for e in econ:
+            for k in ("acquisition_cpu_s", "discovery_cpu_s", "dataplane_perf", "capability_value"):
+                self.assertIn(k, e)
+            self.assertFalse(e["economics_decides"])
+        S.verify_chain(self.log)
+
+    def test_decoys_are_triaged_not_attacked(self):
+        run = E.Run(self.ad, self.gate, self.log, seed=0)
+        run.run(max_rounds=10, need=99)
+        att = [r["payload"] for r in S.read_records(self.log) if r["payload"].get("stage") == "attempt"]
+        st = {a["family_hint"]: a["outcome"] for a in att}
+        self.assertEqual(st["?enc"], "triage:encrypted")
+        self.assertEqual(st["?thin"], "triage:insufficient_evidence")
+        self.assertEqual(st["mqtt"], "admitted")
+        self.assertEqual(st["socks"], "admitted")
+
+    def test_stored_witness_blocks_a_candidate_before_dev(self):
+        # a witness of a previous wrong candidate: an mqtt input that must stay mqtt
+        st = S.Store(self.log)
+        w = {"id": "x", "input_hex": bytes([0x30, 1]).hex() + "aa", "transport": "tcp", "expected": "unknown", "observed": "mqtt"}
+        run = E.Run(self.ad, self.gate, self.log)
+        run.store_witness({"id": "old"}, {"candidate_id": "c0"}, w)
+        s = run.run(max_rounds=10, need=99)
+        att = {a["family_hint"]: a for a in (r["payload"] for r in S.read_records(self.log)) if a.get("stage") == "attempt"}
+        self.assertIn(att["mqtt"]["outcome"], ("recheck:witness", "dev:invalid"))
+        self.assertGreater(att["mqtt"]["tally"]["witness_invalid"], 0)
+        self.assertNotIn(att["mqtt"]["gap"], s["admitted"])
+        del st
+
+    def test_operators(self):
+        lines = ["	if b[0]&0xFF == 0x30 {"]
+        e = OP.host_mask_refit("f", lines, [1], [{"values": [0x30, 0x32, 0x38, 0x39]}])
+        self.assertEqual(e[0]["new"], "	if b[0]&0xF4 == 0x30 {")   # the tightest mask on which all positives agree
+        e = OP.one_atom_replace("f", ["x == 0x02 && y == 7"], [1], [1])
+        self.assertIn("x == 0x01 && y == 7", [x["new"] for x in e])
+        self.assertIn("x == 0x02 && y == 1", [x["new"] for x in e])
+        self.assertEqual(OP.library({"a": "x == 0x10 // 0x99", "b": "0x10"})["0x10"], 2)
+        self.assertNotIn("0x99", OP.library({"a": "x == 0x10 // 0x99"}))
+
+
+class GateClientTests(unittest.TestCase):
+    def test_spool_and_view(self):
+        root = tempfile.mkdtemp()
+        for d in ("spool", "view"):
+            os.mkdir(os.path.join(root, d))
+        g = G.GateClient(root, poll_s=0.01)
+        econ = {k: None for k in G.ECON_KEYS}
+        req = {"request_id": "r1", "gap_id": "g", "parent_tree": "t", "diff": "d", "artifact_sha256": "a", "dev_trace_sha256": "b", "economics": econ}
+        g.submit(req)
+        self.assertEqual(os.listdir(os.path.join(root, "spool")), ["r1.json"])
+        self.assertIsNone(g.result("r1", timeout_s=0.02))
+        with open(os.path.join(root, "view", "r1.json"), "w") as f:
+            json.dump({"accept": True, "reason_class": "ok"}, f)
+        self.assertEqual(g.result("r1"), {"accept": True, "reason_class": "ok"})
+        open(os.path.join(root, "view", "HALT"), "w").close()
+        self.assertEqual(g.result("r1"), {"accept": False, "reason_class": "gate-halted"})
+        for bad in (dict(req, extra=1), dict(req, request_id="../x"), dict(req, economics={"x": 1})):
+            with self.assertRaises(G.GateError):
+                g.submit(bad)
+
+
+if __name__ == "__main__":
+    unittest.main()

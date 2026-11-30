@@ -1,0 +1,254 @@
+"""EDv0 run driver: the generic core (core/) wired to a protocol adapter (INTERFACE.md section 2) and the admission gate
+(section 3). Learner side only: it never reads the gate's files, only the learner view.
+
+One round = observe the current isolated detector -> take the first gap not tried yet (M1 rank order) -> core.Loop.step:
+  triage -> acquire (adapter.acquire, M2 candidates + operators, ordered by conditional frequency, never eliminated;
+  for each candidate in order: build -> recheck stored failure witnesses FIRST -> dev_verify on development traffic, with a
+  boundary-aware share of the observations) -> core recheck of the chosen candidate -> verify = the gate's accept bit ->
+  knowledge only on VALID -> adapter.admit(diff) -> re-observe.
+Every gap gets an `attempt` record naming the stage where it stopped and an `econ` record with the four fields apart.
+Stop rule: two gaps in a row (among gaps triaged missing_capability) admitted by the REAL gate, then replay(log) must give
+back the same admitted set. A stub gate run is labelled and never satisfies the stop rule.
+The economics module only logs; its decision is OFF (DECIDE = False)."""
+import hashlib
+import json
+import os
+import resource
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from core import checker as C, loop as L, observe as O, store as S   # noqa: E402
+from run import operators as OP   # noqa: E402
+
+DECIDE = False          # the economics gate never decides in v0 (brief section 3; Lee 18:37Z point 4)
+CAND_CAP = 40           # per-gap budget in built candidates; a budget, not an eliminator (the order is kept whole in the log)
+
+
+def cpu_s():
+    a, b = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
+    return a.ru_utime + a.ru_stime + b.ru_utime + b.ru_stime
+
+
+def sha(obj):
+    return hashlib.sha256((obj if isinstance(obj, str) else json.dumps(obj, sort_keys=True)).encode("utf-8")).hexdigest()
+
+
+def gap_key(g):
+    """Stable identity of an M1 gap across re-observations: its input cluster and its current behaviour."""
+    ids = sorted(g.get("input_cluster", {}).get("input_ids", []))
+    return "G" + sha([ids, g.get("claimed_missing_capability", {}).get("behaviour_now", "")])[:16]
+
+
+def ev_kind(g):
+    ev = g.get("evidence") or [{}]
+    return ev[0].get("kind", "")
+
+
+class Run(object):
+    def __init__(self, adapter, gate, log_path, cand_cap=CAND_CAP, seed=0):
+        self.ad, self.gate, self.cap, self.seed = adapter, gate, cand_cap, seed
+        self.store = S.Store(log_path)
+        self.log_path = log_path
+        self.history = []        # [{gap, ev_kind, template, admitted, mech_class, cpu_s, closed}]
+        self.cur = None
+        self.loop = L.Loop(self.store, self.evidence, self.acquire, self.verify, rerun=self.rerun,
+                           make_artifact=self.make_artifact)
+        self.store.append("verification", "supplied", {"stage": "run_start", "gate": gate.kind, "adapter": type(adapter).__name__,
+                                                       "tree": adapter.tree_id(), "cand_cap": cand_cap, "economics_decides": DECIDE,
+                                                       "boundary_share": O.BOUNDARY_SHARE})
+
+    # ---- core stages -------------------------------------------------------------------------------------------
+    def evidence(self, gap):
+        e = self.ad.evidence(gap["m1"])
+        self.cur["family_hint"] = e.get("family_hint")
+        return {k: v for k, v in e.items() if k != "family_hint"}
+
+    def operator_candidates(self, m1, knowledge):
+        values = OP.knowledge_values(knowledge)
+        fields = [k["payload"] for k in knowledge if k.get("kind") == "field_values" and isinstance(k.get("payload"), dict)]
+        files, out = {}, []
+        for s in m1.get("sites") or []:
+            rel = s["file"]
+            if rel not in files:
+                files[rel] = self.ad.file_text(rel)
+        lib = OP.library(self.ad.library_files()) if hasattr(self.ad, "library_files") else OP.library(files)
+        for s in m1.get("sites") or []:
+            rel, lines = s["file"], files[s["file"]].splitlines()
+            span = range(s["start_line"], s["end_line"] + 1)
+            for e in OP.one_atom_replace(rel, lines, span, values, lib) + OP.host_mask_refit(rel, lines, span, fields):
+                diff = self.ad.apply_text_edit(rel, e["old"], e["new"])
+                if diff is None:
+                    continue
+                cid = "o" + sha(diff)[:16]
+                out.append({"candidate_id": cid, "diff": diff, "template": e["template"],
+                            "meta": {k: e[k] for k in ("value", "value_source", "line", "lib_freq")}})
+        return out, lib
+
+    def acquire(self, gap):
+        m1, cur = gap["m1"], self.cur
+        t0 = cpu_s()
+        knowledge = self.ad.acquire(m1)
+        for k in knowledge:
+            prov = k.get("provenance") if k.get("provenance") in S.PROVENANCE else "acquired"
+            self.store.append("verification", prov, {"stage": "knowledge_in", "gap": gap["id"], "record": k})
+        cur["acquisition_cpu_s"] = cpu_s() - t0
+        t1 = cpu_s()
+        cands = list(self.ad.candidates(m1, knowledge))
+        ops, lib = self.operator_candidates(m1, knowledge)
+        seen = {c["diff"] for c in cands}
+        cands += [c for c in ops if c["diff"] not in seen]
+        for c in cands:
+            c.setdefault("meta", {})
+            if "lib_freq" not in c["meta"]:
+                v = c["meta"].get("value")
+                c["meta"]["lib_freq"] = lib.get(str(v), 0) if v is not None else 0
+        score = OP.order_score(self.history, ev_kind(m1))
+        ordered = O.order_candidates(cands, lambda c: score({"template": c["template"], "lib_freq": c["meta"]["lib_freq"]}))
+        self.store.append("verification", "acquired", {"stage": "order", "gap": gap["id"], "n_candidates": len(ordered),
+                                                       "order": [[c["candidate_id"], c["template"]] for c in ordered]})
+        tally = {"built": 0, "build_failed": 0, "witness_invalid": 0, "dev_invalid": 0, "dev_unknown": 0}
+        witnesses = self.loop.witnesses()
+        chosen = None
+        for c in ordered[: self.cap]:
+            b = self.ad.build(c["diff"])
+            if not b.get("ok"):
+                tally["build_failed"] += 1
+                continue
+            tally["built"] += 1
+            c["artifact"], c["artifact_sha256"] = b["artifact"], b["artifact_sha256"]
+            wv = [self.ad.rerun(w["payload"], c) for w in witnesses]
+            if C.INVALID in wv:
+                tally["witness_invalid"] += 1
+                continue
+            obs = self.plan(m1)
+            dv = self.ad.dev_verify(c["artifact"], m1, observations=obs) if obs is not None else self.ad.dev_verify(c["artifact"], m1)
+            for w in dv.get("witnesses", []):
+                self.store_witness(gap, c, w)
+            if dv["verdict"] == C.VALID:
+                c["dev_trace"] = dv["trace"]
+                chosen = c
+                break
+            tally["dev_invalid" if dv["verdict"] == C.INVALID else "dev_unknown"] += 1
+            cur.setdefault("last_dev_trace", dv.get("trace"))
+        cur["tally"], cur["n_candidates"] = tally, len(ordered)
+        cur["discovery_cpu_s"] = cpu_s() - t1
+        if not ordered:
+            cur["stage"] = "acquire:none"
+        elif chosen is None:
+            cur["stage"] = ("build:all_failed" if tally["built"] == 0 else
+                            "recheck:witness" if tally["witness_invalid"] == tally["built"] else
+                            "dev:unknown" if tally["dev_unknown"] and not tally["dev_invalid"] else "dev:invalid")
+            return None
+        cur["candidate"] = {k: chosen[k] for k in ("candidate_id", "template", "meta")}
+        return {"candidate_id": chosen["candidate_id"], "diff": chosen["diff"], "template": chosen["template"],
+                "artifact": chosen["artifact"], "artifact_sha256": chosen["artifact_sha256"], "dev_trace": chosen["dev_trace"]}
+
+    def plan(self, m1):
+        """Boundary-aware observation: a fixed share of the extra dev observations comes from the adapter's boundary pool
+        (length extremes, other framings, other lineages) beside the uncertainty-ordered ones. None if the adapter has none."""
+        if not hasattr(self.ad, "boundary_pool"):
+            return None
+        uncertain = self.ad.uncertain_pool(m1) if hasattr(self.ad, "uncertain_pool") else []
+        pool = self.ad.boundary_pool(m1)
+        n = int(round(len(uncertain) / (1.0 - O.BOUNDARY_SHARE))) if uncertain else len(pool)
+        n = min(n, len(uncertain) + len(pool))
+        return O.plan_observations(n, uncertain, pool, seed="%s:%s" % (self.seed, gap_key(m1)))
+
+    def store_witness(self, gap, cand, w):
+        w = dict(w, gap_id=gap["id"], candidate_id=cand["candidate_id"], kind="failure_witness")
+        self.store.append_artifact({
+            "id": "w" + sha(w)[:16], "kind": "failure_witness", "payload": w, "origin": "acquired",
+            "provenance": "dev_verify of candidate %s on gap %s" % (cand["candidate_id"], gap["id"]),
+            "applicability": {"predicate": "any later candidate of this detector", "checker_id": "adapter.rerun"},
+            "evidence": {"dev": [w.get("id", "")], "counterexamples": []},
+            "interface_version": {"detector_commit": self.ad.tree_id(), "ruleset_hash": ""},
+            "acquisition_cost": 0, "application_cost": 0, "benefit": {"baseline": "no-witness", "value": 0}, "fallback": "skip"})
+
+    def rerun(self, w, cand):
+        return self.ad.rerun(w["payload"], cand)
+
+    def verify(self, gap, cand):
+        cur = self.cur
+        perf = self.ad.perf(cand["artifact"])
+        tr = cand["dev_trace"]
+        econ = {"acquisition_cpu_s": round(cur.get("acquisition_cpu_s", 0.0), 6), "discovery_cpu_s": round(cur.get("discovery_cpu_s", 0.0), 6),
+                "dataplane_perf": perf, "capability_value": {k: tr.get(k) for k in ("gain", "harm", "collisions", "regressions", "fn_heldout")}}
+        cur["econ"] = econ
+        rid = "r%04d-%s" % (len(self.history), cand["candidate_id"][:20])
+        req = {"request_id": rid, "gap_id": gap["id"], "parent_tree": self.ad.tree_id(), "diff": cand["diff"],
+               "artifact_sha256": cand["artifact_sha256"], "dev_trace_sha256": sha(tr), "economics": econ}
+        self.gate.submit(req)
+        res = self.gate.result(rid)
+        cur["gate"] = {"kind": self.gate.kind, "request_id": rid, "result": res}
+        if res is None:
+            cur["stage"] = "gate:timeout"
+            return {"verdict": C.UNKNOWN, "trace": {"gate": cur["gate"]}}
+        if res["accept"]:
+            cur["stage"] = "admitted"
+            return {"verdict": C.VALID, "trace": {"gate": cur["gate"]}}
+        cur["stage"] = "gate:reject:%s" % res["reason_class"]
+        return {"verdict": C.INVALID, "trace": {"gate": cur["gate"]}}
+
+    def make_artifact(self, gap, cand, res):
+        tr = cand["dev_trace"]
+        return {"id": "k-" + gap["id"], "kind": "rule",
+                "payload": {"gap": gap["id"], "candidate_id": cand["candidate_id"], "template": cand["template"], "diff": cand["diff"]},
+                "origin": "acquired", "provenance": "EDv0 loop, %s" % self.gate.kind,
+                "applicability": {"predicate": "detector tree %s plus this diff" % self.ad.tree_id(), "checker_id": "gate"},
+                "evidence": {"dev": [sha(tr)], "counterexamples": []},
+                "interface_version": {"detector_commit": self.ad.tree_id(), "ruleset_hash": cand["artifact_sha256"]},
+                "acquisition_cost": round(self.cur.get("acquisition_cpu_s", 0.0), 6),
+                "application_cost": 0, "benefit": {"baseline": "frozen detector D0", "value": tr.get("gain", 0)}, "fallback": "revert diff"}
+
+    # ---- outer loop --------------------------------------------------------------------------------------------
+    def round(self, tried):
+        rep = self.ad.observe()
+        gaps = [g for g in rep.get("gaps", []) if gap_key(g) not in tried]
+        if not gaps:
+            return None
+        m1 = gaps[0]
+        gid = gap_key(m1)
+        tried.add(gid)
+        self.cur = {"gap": gid, "m1_gap_id": m1.get("gap_id"), "stage": None}
+        t0 = cpu_s()
+        self.loop.submit({"id": gid, "m1": m1})
+        r = self.loop.step()
+        if r["label"] != "missing_capability":
+            self.cur["stage"] = "triage:%s" % r["label"]
+        admitted = bool(r.get("accepted"))
+        if admitted:
+            self.ad.admit(self.loop.store.read()[-1]["payload"]["artifact"]["payload"]["diff"])
+        self.cur.update(label=r["label"], admitted=admitted, cpu_s=round(cpu_s() - t0, 6), tree_after=self.ad.tree_id(), wall_t=time.time())
+        rec = dict(self.cur, outcome=self.cur["stage"])
+        rec["stage"] = "attempt"
+        self.store.append("verification", "acquired", rec)
+        if "econ" in self.cur:
+            self.store.append("verification", "acquired", {"stage": "econ", "gap": gid, "economics_decides": DECIDE, **self.cur["econ"]})
+        if r["label"] == "missing_capability":
+            tmpl = (self.cur.get("candidate") or {}).get("template")
+            self.history.append({"gap": gid, "ev_kind": ev_kind(m1), "template": tmpl, "admitted": admitted,
+                                 "mech_class": tmpl or "none", "cpu_s": self.cur["cpu_s"], "closed": admitted})
+        return self.cur
+
+    def run(self, max_rounds=20, need=2):
+        tried, streak, out = set(), 0, []
+        for _ in range(max_rounds):
+            a = self.round(tried)
+            if a is None:
+                break
+            out.append(a)
+            if a["label"] == "missing_capability":
+                streak = streak + 1 if a["admitted"] else 0
+            if streak >= need:
+                break
+        admitted = [a["gap"] for a in out if a["admitted"]]
+        st = L.replay(self.log_path)
+        rules = sorted(k for k, a in st["knowledge"].items() if isinstance(a, dict) and a.get("kind") == "rule")
+        replay_ok = rules == sorted("k-" + g for g in admitted)
+        counts = self.gate.kind == "gate: isolated"
+        summary = {"stage": "run_end", "attempts": len(out), "admitted": admitted, "streak": streak, "goal_met": streak >= need and replay_ok and counts,
+                   "replay_ok": replay_ok, "gate": self.gate.kind, "by_stage": {a["gap"]: a["stage"] for a in out}}
+        self.store.append("verification", "acquired", summary)
+        return summary

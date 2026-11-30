@@ -1,0 +1,155 @@
+"""The three supported construction operators, ported to source text of the detector, plus the conditional-frequency order.
+
+Each operator reads only the site lines that M1 localised and the knowledge records from adapter.acquire, and returns
+plain edits (path, old_line, new_line). The adapter turns an edit into a unified diff with apply_text_edit.
+
+  one_atom_replace   on a site line, replace ONE compared literal (== != < <= > >=) by a value from knowledge, written
+                     in the literal's own style (hex/decimal/quoted). H-M-18 in the M3 work: replace an atom, never append.
+  host_mask_refit    on a site line `X & MASK == C` (or `X&MASK != C`), refit MASK and C from the field values of the
+                     inputs that should match (handled + gap inputs at one field): keep the bits on which all of them
+                     agree inside the old mask, C = their common value on those bits. H-M-21 (host mask refit).
+  library            the frequency library: every literal of the tree with the number of distinct files that hold it.
+                     It supplies extra values for one_atom_replace (the most frequent first) and a tie-break score.
+
+Ordering (core.observe.order_candidates: orders, never eliminates):
+  key 1  conditional frequency P(admitted | evidence kind, template) with Laplace (s+1)/(n+2), from earlier attempts
+  key 2  library frequency of the candidate's value (more files first)
+Out of v0 by the PI's list: Jaccard ordering, operator routing, rule induction, joint search, LLM."""
+import collections
+import re
+
+LIT = r"(0[xX][0-9a-fA-F]+|\d+|\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)')"
+CMP_RE = re.compile(r"(==|!=|<=|>=|<|>)\s*" + LIT)
+MASK_RE = re.compile(r"&\s*(0[xX][0-9a-fA-F]+)\s*\)?\s*(==|!=)\s*(0[xX][0-9a-fA-F]+|\d+)")
+TOKEN_RE = re.compile(LIT)
+
+
+def parse_lit(s):
+    if s.startswith(("\"", "'")):
+        return s
+    return int(s, 0)
+
+
+def fmt_like(v, model):
+    """Write v in the style of the literal `model` (hex with the same width and case, decimal, or a Go string)."""
+    if model.startswith("\""):
+        if isinstance(v, int):
+            return None
+        return "\"" + str(v).strip("\"").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    if isinstance(v, str):
+        return None
+    if model.lower().startswith("0x"):
+        w = len(model) - 2
+        s = "%0*x" % (w, v)
+        if any(c.isupper() for c in model[2:]):
+            s = s.upper()
+        return model[:2] + s
+    return str(v)
+
+
+def library(files):
+    """files: {path: text}. Returns Counter literal-text -> number of distinct files containing it (comments skipped)."""
+    c = collections.Counter()
+    for _, text in files.items():
+        seen = set()
+        for ln in text.splitlines():
+            code = ln.split("//", 1)[0]
+            for m in TOKEN_RE.finditer(code):
+                seen.add(m.group(1))
+        c.update(seen)
+    return c
+
+
+def knowledge_values(knowledge):
+    out = []
+    for k in knowledge:
+        p = k.get("payload") or {}
+        for v in p.get("values", []) if isinstance(p, dict) else []:
+            if v not in out:
+                out.append(v)
+    return out
+
+
+def one_atom_replace(path, lines, site_lines, values, lib=None, max_values=8):
+    """Edits that swap one compared literal on a site line for a knowledge value, then for library values."""
+    lib = lib or collections.Counter()
+    edits = []
+    for n in site_lines:
+        if n < 1 or n > len(lines):
+            continue
+        old = lines[n - 1]
+        code = old.split("//", 1)[0]
+        for m in CMP_RE.finditer(code):
+            lit = m.group(2)
+            cur = parse_lit(lit)
+            kv = list(values)
+            libv = [parse_lit(t) for t, _ in lib.most_common() if t[:1] == lit[:1] or (t[0].isdigit() and lit[0].isdigit())]
+            for src, vs in (("knowledge", kv), ("library", libv)):
+                k = 0
+                for v in vs:
+                    if k >= max_values:
+                        break
+                    if v == cur:
+                        continue
+                    nv = fmt_like(v, lit)
+                    if nv is None:
+                        continue
+                    new = old[:m.start(2)] + nv + old[m.end(2):]
+                    edits.append({"path": path, "line": n, "old": old, "new": new, "template": "one_atom_replace",
+                                  "value": v if isinstance(v, int) else str(v), "value_source": src, "lib_freq": lib.get(nv, 0)})
+                    k += 1
+    return edits
+
+
+def refit_mask(old_mask, values):
+    """Bits of old_mask on which every value agrees; the common value on them. None if nothing is left."""
+    if not values:
+        return None
+    agree = old_mask
+    for v in values[1:]:
+        agree &= ~(v ^ values[0])
+    if agree == 0:
+        return None
+    return agree, values[0] & agree
+
+
+def host_mask_refit(path, lines, site_lines, field_knowledge):
+    """field_knowledge: [{"values": [ints of the inputs that should match]}]. One edit per (site mask, field)."""
+    edits = []
+    for n in site_lines:
+        if n < 1 or n > len(lines):
+            continue
+        old = lines[n - 1]
+        for m in MASK_RE.finditer(old.split("//", 1)[0]):
+            mask_s, op, c_s = m.group(1), m.group(2), m.group(3)
+            if op != "==":
+                continue
+            for fk in field_knowledge:
+                vals = [v for v in fk.get("values", []) if isinstance(v, int)]
+                r = refit_mask(int(mask_s, 0), vals)
+                if r is None:
+                    continue
+                mask, c = r
+                if mask == int(mask_s, 0) and c == int(c_s, 0):
+                    continue
+                new = old[:m.start(1)] + fmt_like(mask, mask_s) + old[m.end(1):m.start(3)] + fmt_like(c, c_s if c_s.lower().startswith("0x") else mask_s) + old[m.end(3):]
+                edits.append({"path": path, "line": n, "old": old, "new": new, "template": "host_mask_refit",
+                              "value": [mask, c], "value_source": "traffic", "lib_freq": 0})
+    return edits
+
+
+def cond_rate(history, ev_kind, template):
+    """P(admitted | evidence kind, template) with Laplace (s+1)/(n+2); history: [{ev_kind, template, admitted}]."""
+    n = s = 0
+    for h in history:
+        if h.get("ev_kind") == ev_kind and h.get("template") == template:
+            n += 1
+            s += 1 if h.get("admitted") else 0
+    return (s + 1.0) / (n + 2.0)
+
+
+def order_score(history, ev_kind):
+    """A score for core.observe.order_candidates: conditional rate first, library frequency as the tie-break."""
+    def score(c):
+        return cond_rate(history, ev_kind, c.get("template")) * 1e6 + min(int(c.get("lib_freq") or 0), 999999)
+    return score
