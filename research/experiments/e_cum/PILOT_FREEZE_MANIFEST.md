@@ -5,8 +5,7 @@ Statuses: **frozen** = on the ref and equal to a hash the registration states; *
 
 | Artifact | Path | sha256 on the ref | Owner | Status | Note |
 |---|---|---|---|---|---|
-| PREREG_E_CUM (this registration) | `research/experiments/e_cum/PREREG_E_CUM.md` | `ae44c34817a52a29f48a58a3cd91f89358dfbd56c0ed3106a182a8a21b0dc9c0` | PI / theorist | **pending** | pending Lee (rev 5, #274); the sha on main is the merged revision, not rev 5 |
-| PREREG_E_CUM rev 5 (the file the pilot freezes), from PR #274 head | `research/experiments/e_cum/PREREG_E_CUM.md` | `ae44c34817a52a29f48a58a3cd91f89358dfbd56c0ed3106a182a8a21b0dc9c0` | PI / theorist | **pending** | pending Lee; sha computed at `pr/274`; replaces the row above once #274 merges |
+| PREREG_E_CUM rev 5 (this registration) | `research/experiments/e_cum/PREREG_E_CUM.md` | `ae44c34817a52a29f48a58a3cd91f89358dfbd56c0ed3106a182a8a21b0dc9c0` | PI / theorist | **frozen** | rev 5 merged with #274 after Lee's approval of H-CUM-2; the stated hash is the file at the #274 PR head; equals the stated hash |
 | Interleave (guard) | `research/rnd/ecum/interleave.py` | `6a0f711cd97516b6edfa32e59816c5f30cf86af1859dd1903f9c6bc77bf381df` | Integration engineer | **frozen** | stated in MF3_STATEMENT.md; equals the stated hash |
 | Harness | `research/rnd/ecum/harness.py` | `9231492cab2aeb93330dc72870b69d74f5daa7a848b3075c4a6b93bb99fec3f8` | Integration engineer | **recorded** | no stated hash |
 | Solver (A0 pipeline on T) | `research/rnd/ecum/solver.py` | `bf5bbd2473d236313f6b82de2cae607712e094b88919c35f85877bc8ed1ebad5` | Integration engineer | **recorded** | no stated hash |
@@ -87,6 +86,6 @@ Statuses: **frozen** = on the ref and equal to a hash the registration states; *
 
 ## Counts
 
-frozen: 14, not yet to be frozen: 1, pending: 2, recorded: 28.
+frozen: 15, not yet to be frozen: 1, recorded: 28.
 
 Regenerate with `python3 -I research/experiments/e_cum/gen_freeze_manifest.py --out research/experiments/e_cum/PILOT_FREEZE_MANIFEST.md` after fetching the ref; the contract falsifier's freeze checklist is this table at the commit that is frozen.

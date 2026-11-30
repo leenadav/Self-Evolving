@@ -38,7 +38,7 @@ def lib_stated(ref):
     return dict(re.findall(r"`([A-Za-z_./]+\.py)` `([0-9a-f]{64})`", t))
 
 ROWS = [
- ("PREREG_E_CUM (this registration)", E1 + "PREREG_E_CUM.md", "PI / theorist", None, "pending", "pending Lee (rev 5, #274); the sha on main is the merged revision, not rev 5"),
+ ("PREREG_E_CUM rev 5 (this registration)", E1 + "PREREG_E_CUM.md", "PI / theorist", "PR:274", None, "rev 5 merged with #274 after Lee's approval of H-CUM-2; the stated hash is the file at the #274 PR head"),
  ("Interleave (guard)", EC + "interleave.py", "Integration engineer", "6a0f711cd97516b6edfa32e59816c5f30cf86af1859dd1903f9c6bc77bf381df", None, "stated in MF3_STATEMENT.md"),
  ("Harness", EC + "harness.py", "Integration engineer", None, None, "no stated hash"),
  ("Solver (A0 pipeline on T)", EC + "solver.py", "Integration engineer", None, None, "no stated hash"),
@@ -98,11 +98,11 @@ def build(ref):
            "| Artifact | Path | sha256 on the ref | Owner | Status | Note |", "|---|---|---|---|---|---|"]
     counts = {}
     ROWS2 = [r for r in ROWS]
-    ROWS2.insert(1, ("PREREG_E_CUM rev 5 (the file the pilot freezes), from PR #274 head", E1 + "PREREG_E_CUM.md", "PI / theorist", None, "pending", "pending Lee; sha computed at `%s`; replaces the row above once #274 merges" % PR_REFS[274]))
     LS = lib_stated(ref)
     for name, path, owner, stated, override, note in ROWS2:
         if stated and stated.startswith("LIB:"): stated = LS.get(stated[4:])
-        h = sha_at(PR_REFS[274], path) if "rev 5" in name else (sha_at("HEAD", path) if "mf9_label" in name else sha_at(ref, path))
+        if stated == "PR:274": stated = pr274
+        h = sha_at("HEAD", path) if "mf9_label" in name else sha_at(ref, path)
         if h is None: st = "missing"
         elif stated and h != stated: st = "mismatch"
         elif override: st = override
