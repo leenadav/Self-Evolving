@@ -4,7 +4,7 @@ explicit applicability model. Like kentries/1, the store is a pure function of o
   python3 -I -B kjoint_builder.py --log LOG --out STORE           (the audit's argv: the log copy alone, no key)
   python3 -B kjoint_builder.py --log LOG --key KEY --out STORE     (the harness: the HMAC is checked as well)
   python3 -B kjoint_builder.py --shuffle-seed SEED --in STORE --out SHUFFLED   (the SHUFFLED placebo)
-  python3 -B kjoint_builder.py --schema | --self-test
+  python3 -B kjoint_builder.py --schema | --claims | --self-test     (--claims: what SHUFFLED preserves and permutes)
 
 This file is self-contained (standard library only, no sibling import), so the audit can copy it alone into an empty
 directory and run it under `env -i` and `python3 -I`. The log checks (canonical lines, hash chain, schema, MF2, E3a,
@@ -227,6 +227,28 @@ def marginals(store_bytes):
             "n_entries": len(es)}
 
 
+CLAIMS = {"representation": "kjoint/1", "shuffle": "permute app across entries with a committed seed; rec stays",
+          "preserved": ["multiset of app.key", "multiset of (rec.kind, rec.vrule, rec.off)", "n_entries"],
+          "permuted": ["multiset of (app.key, rec.kind, rec.vrule) = the joint recipe table"]}
+
+
+def claims_sha256():
+    return sha(canon(CLAIMS).encode())
+
+
+def joints(store_bytes):
+    """The joint SHUFFLED breaks (CLAIMS["permuted"])."""
+    es = json.loads(store_bytes)["entries"]
+    return {"key_recipe": sorted("%s|%s|%s" % (e["app"]["key"], e["rec"]["kind"], e["rec"]["vrule"]) for e in es)}
+
+
+def moved_fraction(orig_bytes, shuffled_bytes):
+    """The fraction of entries (matched by seq) whose app SHUFFLED changed."""
+    a = {e["seq"]: e["app"] for e in json.loads(orig_bytes)["entries"]}
+    b = {e["seq"]: e["app"] for e in json.loads(shuffled_bytes)["entries"]}
+    return (sum(a[q] != b[q] for q in a) / len(a)) if a else 0.0
+
+
 def _cand(x):
     key, kind = x["template"][1:].split(".", 1)
     return key, kind, x["vrule"], str(x["off"])
@@ -408,6 +430,7 @@ def self_test():
         assert sh["table"]["key"] == orig["table"]["key"] and sh["table"]["off"] == orig["table"]["off"]
         assert sh["table"]["recipe"] != orig["table"]["recipe"]
         assert [e["rec"] for e in sh["entries"]] == [e["rec"] for e in orig["entries"]]
+        assert joints(a) != joints(st) and 0 < moved_fraction(st, a) <= 1 and moved_fraction(st, st) == 0
         # S_MAX eviction: oldest first, deterministic
         big_es = [dict(many[i % 40], seq=i) for i in range(4000)]
         big = reduce_entries(big_es, {"arm": "SELF"})
@@ -440,10 +463,15 @@ def main(argv=None):
     ap.add_argument("--shuffle-seed")
     ap.add_argument("--out")
     ap.add_argument("--schema", action="store_true")
+    ap.add_argument("--claims", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
         self_test()
+        return 0
+    if a.claims:
+        print(canon(CLAIMS))
+        print(claims_sha256())
         return 0
     if a.schema:
         print(canon(SCHEMA))

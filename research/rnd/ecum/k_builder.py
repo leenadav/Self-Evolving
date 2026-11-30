@@ -4,7 +4,7 @@
   python3 -B k_builder.py --log LOG --key KEY --out STORE     (the harness: the HMAC is checked as well)
   python3 -B k_builder.py --log LOG --before-cycle J --out PREFIX   (export the log prefix of cycles < J)
   python3 -B k_builder.py --shuffle-seed SEED --in STORE --out SHUFFLED   (the SHUFFLED placebo)
-  python3 -B k_builder.py --schema | --self-test
+  python3 -B k_builder.py --schema | --claims | --self-test     (--claims: what SHUFFLED preserves and permutes)
 
 This file is self-contained (standard library only, no sibling import). The contract falsifier's audit
 (ecum_audit_cf.py, point 3) copies it alone into an empty directory and runs it under `env -i` and `python3 -I`.
@@ -204,6 +204,29 @@ def shuffle(store_bytes, seed):
     return encode(entries, meta)
 
 
+CLAIMS = {"representation": "kentries/1", "shuffle": "permute the shape key across entries with a committed seed",
+          "preserved": ["multiset of kind", "multiset of vrule", "multiset of off", "multiset of key", "n_entries"],
+          "permuted": ["multiset of (key, kind) = template", "multiset of (key, vrule)"]}
+
+
+def claims_sha256():
+    return sha(canon(CLAIMS).encode())
+
+
+def joints(store_bytes):
+    """The joints SHUFFLED breaks (CLAIMS["permuted"])."""
+    es = json.loads(store_bytes)["entries"]
+    return {"template": sorted("s%s.%s" % (e["key"], e["kind"]) for e in es),
+            "key_vrule": sorted("%s|%s" % (e["key"], e["vrule"]) for e in es)}
+
+
+def moved_fraction(orig_bytes, shuffled_bytes):
+    """The fraction of entries (matched by seq) whose shape key SHUFFLED changed."""
+    a = {e["seq"]: e["key"] for e in json.loads(orig_bytes)["entries"]}
+    b = {e["seq"]: e["key"] for e in json.loads(shuffled_bytes)["entries"]}
+    return (sum(a[q] != b[q] for q in a) / len(a)) if a else 0.0
+
+
 def _write_log(path, key, rows):
     """A test log written the way accept_log.append writes one (kept here so the self-test needs no sibling)."""
     prev, seq, out = GENESIS, 0, b""
@@ -339,10 +362,15 @@ def main(argv=None):
     ap.add_argument("--shuffle-seed")
     ap.add_argument("--out")
     ap.add_argument("--schema", action="store_true")
+    ap.add_argument("--claims", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
         self_test()
+        return 0
+    if a.claims:
+        print(canon(CLAIMS))
+        print(claims_sha256())
         return 0
     if a.schema:
         print(canon(SCHEMA))

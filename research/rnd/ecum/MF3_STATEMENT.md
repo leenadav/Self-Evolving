@@ -30,7 +30,7 @@ not depend on any pool: `S_MAX` = 256 KiB with the oldest entries evicted first,
 | Item | Hash |
 |---|---|
 | K-builder schema (`k_builder.py --schema`) | `2ed0ba9cb9b5c95849a902a6fc7fa9322b94537c24ab24072a215a3c4ea4c0bc` |
-| `k_builder.py` | `18efcf949f7ebee159bc27e4f1b1b6ffc380f8267f90a1c017a814d718126720` |
+| `k_builder.py` | `a1b44c957312087653c0ca6df4ace93b4c8f655b9dcc864e6844b0071d443e85` (amended; see below) |
 | `interleave.py` | `6a0f711cd97516b6edfa32e59816c5f30cf86af1859dd1903f9c6bc77bf381df` (amended; see below) |
 
 The schema hash `2ed0ba9c…` supersedes `28d07907…`. Only the input description and the schema label changed, to
@@ -57,3 +57,11 @@ baselines author's guard audit (#261) on public M3 dev tasks: an empty store did
 (#272, which gave `70447cb0…`). The second came from the CF's wording: FRESH now short-circuits to the COLD order
 without entering the store path. The chain of hashes is `7ebb6882…` → `70447cb0…` → `6a0f711c`. Neither change used any
 T content or pool count. What this thread saw of T is unchanged.
+
+## Amendment, 30 Nov 09:20 UTC: the k_builder.py file hash
+
+The CF's condition 4 for the store representations asks every builder to print, with `--claims`, the marginals
+SHUFFLED preserves and the joints it permutes. `k_builder.py` gained `CLAIMS`, `claims_sha256()`, `joints()`,
+`moved_fraction()` and the `--claims` flag. These are read-outs only. The schema hash is unchanged (`2ed0ba9c…`), and
+`build` and `shuffle` give byte-identical output to the previous file on 50 random logs. The file hash chain is
+`18efcf94…` → `a1b44c95…`. Nothing in this change used T content or a pool count.

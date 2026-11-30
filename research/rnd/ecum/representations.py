@@ -21,13 +21,19 @@ stay the same code.
   where store is the parsed store. The interleave is generic and is not the representation's to change: store-first
   at w = 1/2 over COLD (interleave.interleave), so the 2p guard holds for every representation.
 - n_entries(store_bytes) -> int: used to truncate IRRELEVANT to SELF's size.
+- CLAIMS and claims_sha256(): {"preserved": [...], "permuted": [...]}, what SHUFFLED keeps and what it breaks, hash-frozen
+  before the pilot (CF condition 4). The builder file prints the same with --claims (the JSON line, then its sha256).
+- joints(store_bytes) -> JSON-able: the permuted joints. moved_fraction(orig, shuffled) -> float: the fraction of
+  entries whose permuted field SHUFFLED changed (CF condition 5).
 
 **The conformance check (check()):** it runs on toy logs, before a representation enters the pilot.
 - build is deterministic, and identical when run from a copy of the log.
 - An empty log gives a store whose arm order is COLD exactly. That is the null store, and it is checked on random
   spaces.
 - shuffle is deterministic for one seed, preserves marginals, and changes the store for some seed when there are at
-  least 2 distinct keys.
+  least 2 distinct keys; the joints differ for some seed; the moved fraction is reported (mean over 20 seeds).
+- The builder file alone, in an empty directory under `env -i python3 -I`, gives the same bytes as build() for
+  --log/--out and as shuffle() for --shuffle-seed/--in/--out, and its --claims equals CLAIMS and claims_sha256().
 - The guard: arm_order puts COLD position p at position 2p or earlier, on random spaces and stores.
 - schema_sha256 is a 64-hex string.
 
@@ -38,6 +44,7 @@ import json
 import os
 import random
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -67,10 +74,26 @@ class KEntries1:
 
     @staticmethod
     def marginals(store_bytes):
-        """The kind, value-rule and offset multisets: what SHUFFLED keeps (it permutes the shape key only)."""
-        s = json.loads(store_bytes)
-        es = s["entries"]
-        return {f: sorted(str(e[f]) for e in es) for f in ("kind", "vrule", "off")}
+        """CLAIMS["preserved"]: the kind, value-rule, offset and key multisets and the entry count (SHUFFLED permutes
+        the shape key across entries, so each multiset stays; the joints of key with kind and vrule do not)."""
+        es = json.loads(store_bytes)["entries"]
+        m = {f: sorted(str(e[f]) for e in es) for f in ("kind", "vrule", "off", "key")}
+        m["n_entries"] = len(es)
+        return m
+
+    CLAIMS = KB.CLAIMS
+
+    @staticmethod
+    def claims_sha256():
+        return KB.claims_sha256()
+
+    @staticmethod
+    def joints(store_bytes):
+        return KB.joints(store_bytes)
+
+    @staticmethod
+    def moved_fraction(orig_bytes, shuffled_bytes):
+        return KB.moved_fraction(orig_bytes, shuffled_bytes)
 
     @staticmethod
     def store_order(cands, store):
@@ -103,6 +126,20 @@ class KJoint1:
     def marginals(store_bytes):
         """The app multiset, the rec multiset and the entry count: what SHUFFLED keeps (it permutes app only)."""
         return KJ.marginals(store_bytes)
+
+    CLAIMS = KJ.CLAIMS
+
+    @staticmethod
+    def claims_sha256():
+        return KJ.claims_sha256()
+
+    @staticmethod
+    def joints(store_bytes):
+        return KJ.joints(store_bytes)
+
+    @staticmethod
+    def moved_fraction(orig_bytes, shuffled_bytes):
+        return KJ.moved_fraction(orig_bytes, shuffled_bytes)
 
     @staticmethod
     def store_order(cands, store):
@@ -174,11 +211,41 @@ def check(rep, n_spaces=200):
         assert s1 == s2, "shuffle is not deterministic for one seed"
         assert rep.marginals(s1) == rep.marginals(b1), "shuffle changes the marginals"
         assert any(rep.shuffle(b1, "seed-%d" % i) != b1 for i in range(20)), "shuffle never changes the store"
+        shs = [rep.shuffle(b1, "seed-%d" % i) for i in range(20)]
+        assert all(rep.marginals(x) == rep.marginals(b1) for x in shs), "shuffle changes the marginals"
+        assert any(rep.joints(x) != rep.joints(b1) for x in shs), "shuffle never changes a claimed joint"
+        moved = sum(rep.moved_fraction(b1, x) for x in shs) / len(shs)
+        assert rep.moved_fraction(b1, b1) == 0
+        _jail_check(rep, full, b1, d)
         h = rep.schema_sha256()
         assert isinstance(h, str) and len(h) == 64, "schema_sha256"
-        return {"representation": rep.NAME, "schema_sha256": h, "spaces": n_spaces, "ok": True}
+        return {"representation": rep.NAME, "schema_sha256": h, "claims_sha256": rep.claims_sha256(),
+                "claims": rep.CLAIMS, "moved_fraction_mean": round(moved, 4), "spaces": n_spaces, "ok": True}
+
     finally:
         shutil.rmtree(d)
+
+
+def _jail_check(rep, log, built, d):
+    """CF condition 1: the builder file alone, keyless, env -i, python3 -I, byte-identical; --claims as declared."""
+    j = tempfile.mkdtemp(dir=d)
+    b = os.path.join(j, "builder")
+    shutil.copyfile(rep.BUILDER_FILE, b)
+    shutil.copyfile(log, os.path.join(j, "log"))
+
+    def run(args):
+        r = subprocess.run(["env", "-i", "PATH=/usr/bin:/bin", "python3", "-I", "-B", b] + args, cwd=j,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300, check=False)
+        assert r.returncode == 0, "the builder file failed in the jail: %s" % r.stderr.decode()[-300:]
+        return r.stdout
+    run(["--log", os.path.join(j, "log"), "--out", os.path.join(j, "out")])
+    with open(os.path.join(j, "out"), "rb") as f:
+        assert f.read() == built, "the builder file in the jail is not byte-identical to build()"
+    run(["--shuffle-seed", "seed-a", "--in", os.path.join(j, "out"), "--out", os.path.join(j, "sh")])
+    with open(os.path.join(j, "sh"), "rb") as f:
+        assert f.read() == rep.shuffle(built, "seed-a"), "the builder's --shuffle-seed step differs from shuffle()"
+    line, h = run(["--claims"]).decode().split("\n")[:2]
+    assert json.loads(line) == rep.CLAIMS and h == rep.claims_sha256(), "--claims differs from CLAIMS"
 
 
 def self_test():
