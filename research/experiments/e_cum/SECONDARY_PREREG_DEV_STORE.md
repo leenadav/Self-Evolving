@@ -27,5 +27,13 @@ D_dev = log2 cost_SELF − log2 cost_DEVSTORE, per task, on the same late tasks 
 - Anything else: Inconclusive, final, with the MDE beside it.
 It never changes the H-CUM verdict, the primary reading or the tier S reading.
 
+## 4a. Full-accounting readout (descriptive; added on Lee's convergence directive, 2026-11-30 18:17Z)
+For SELF, FRESH and DEV-STORE (and DEV-MARG), on the same late tasks (cycles 3 and 4, N = 64) and the same task order:
+- **Ledger:** every check each arm makes, **verification of admitted fits and holdouts counted** (the external study found 84 to 87% of one arm's CPU in verification), plus any store-use, guard or gate checks the arm makes. The unit is checks, deterministic.
+- **Common budget:** a fraction **f ∈ {0.50, 0.75, 1.00} of FRESH's total ledger** over those tasks; replay the prefix of tasks each arm completes within f, **no credit for a task in flight, no rescheduling, no skipping**.
+- **Report, per arm and per f:** tasks solved in the prefix, and checks per solved task (the arm's ledger over its solved tasks), with the censored-task count (tasks at the cap), and per cycle as in §4.
+- Descriptive only: no rule, no verdict, outside the H-CUM verdict; a claim that holds only at f = 1.00, or only in per-task cost bits and not in solved count at 0.50 and 0.75, is reported as such.
+**Two claims kept apart.** E-CUM's readings (H-CUM, tier S, this secondary) concern "retained knowledge gives a conditional benefit against a strong fresh solver under full accounting". None of them is evidence that the discovery mechanism (M1, M2) improves; that is a separate claim with separate experiments.
+
 ## 5. Priors (mine, committed before any T draw)
 SELF cheaper than DEV-STORE by at least 0.56 bit: 0.60; within ±0.56 bit: 0.30; DEV-STORE cheaper: 0.10. The reason for the first: SELF stores the hubs' exact offsets, widths and constants, while DEV-STORE holds only kind-level structure. This is a prior, not a result, it **enters no reading**, and the external study's 30/30 is the reason it is not higher.
