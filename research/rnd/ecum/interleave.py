@@ -38,6 +38,10 @@ def scores(cands, store):
     c = store.get("counts", {}) if store else {}
     ct, cv, co = c.get("template", {}), c.get("vrule_given_shape", {}), c.get("off", {})
     n_all = sum(ct.values())
+    if n_all == 0:
+        # An empty store (no store, or one with no entries) scores every candidate the same, so the order is COLD
+        # exactly. Without this branch the add-one smoothing would still rank by the task's own vocabulary sizes V.
+        return [1.0] * len(cands)
     vt = len({x["template"] for x in cands}) or 1
     vo = len({str(x["off"]) for x in cands}) or 1
     vv = {}
@@ -125,8 +129,16 @@ def self_test():
             assert pos[p - 1] <= 2 * p, (p, pos[p - 1])  # the guard: COLD position p -> arm position <= 2p
             worst = max(worst, pos[p - 1] / p)
     assert worst <= 2.0
+    for _ in range(200):  # empty store: exactly COLD, on spaces whose keys have different vocabulary sizes
+        cands = _random_space(rng)
+        for st in (None, b"", json.dumps({"counts": {"template": {}, "vrule_given_shape": {}, "off": {}}}).encode(),
+                   json.dumps({"counts": {}, "entries": [], "n_entries": 0}).encode()):
+            assert arm_order(cands, st) == list(range(len(cands)))
+    # the regression found by the #261 audit: two keys with 1 and 3 value rules gave two empty-store scores
+    two = [{"template": "s1.set-hi", "site": "a", "vrule": v, "off": "0"} for v in ("v-next", "v-mode", "v-common")]
+    two = two + [{"template": "s2.set-lo", "site": "b", "vrule": "v-next", "off": "0"}]
+    assert len(set(scores(two, None))) == 1 and arm_order(two, None) == [0, 1, 2, 3]
     cands = _random_space(rng)
-    assert arm_order(cands, None) == list(range(len(cands)))  # empty store: exactly COLD
     assert arm_order(cands, json.dumps({"counts": {"template": {}, "vrule_given_shape": {}, "off": {}}}).encode()) \
         == list(range(len(cands)))
     # a store that favours one template puts that template's first candidate first, and COLD's first second
