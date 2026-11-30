@@ -43,6 +43,7 @@ class Ledger(object):
         self.arm, self.salt, self.cap = arm, salt, cap
         self.meter = meter or Meter()
         self.events = []
+        self.meta = {}                 # run-level facts (e.g. layout status), part of the replayable record
 
     def event(self, op, item=None, gap_checks=None, **fields):
         if op not in CHECK_OPS + OTHER_OPS:
@@ -62,7 +63,7 @@ class Ledger(object):
                           charged_elapsed_s=charged_elapsed_s, charged_checks=charged_checks, **fields)
 
     def to_json(self):
-        return {"arm": self.arm, "salt": self.salt, "cap": self.cap, "events": self.events}
+        return {"arm": self.arm, "salt": self.salt, "cap": self.cap, "meta": dict(self.meta), "events": self.events}
 
 
 def readout(ledger_json, fraction):
@@ -113,7 +114,7 @@ def readout(ledger_json, fraction):
     tot = {k: sum(p[k] for p in items) for k in ("checks", "builds", "dev", "submissions", "layout", "witness")}
     cpu_a = sum(p["cpu_s"] for p in items)
     wall_a = sum(p["elapsed_s"] for p in items)
-    return {"arm": ledger_json["arm"], "fraction": fraction, "cap_checks": lim,
+    return {"arm": ledger_json["arm"], "fraction": fraction, "cap_checks": lim, "meta": ledger_json.get("meta", {}),
             "admitted": [(p["item"], p["admitted_edit"]) for p in items if p["closed"]],
             "n_admitted": sum(1 for p in items if p["closed"]),
             "counts": tot,

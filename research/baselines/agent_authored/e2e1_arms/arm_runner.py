@@ -107,6 +107,24 @@ def _run(arm, adapter, cap, salt, triage, st, led, search_log):
 
 def _run_inner(arm, adapter, cap, salt, triage, st, led, search_log):
     layout_available = [True]
+    layout_called = [False]
+    try:
+        return _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_available, layout_called)
+    finally:
+        # stated per run, so a missing line is never read as "available" (CF note)
+        if arm not in USES_SPEC:
+            led.meta["layout"] = "not used by this arm"
+        elif not callable(getattr(adapter, "layout_ok", None)):
+            led.meta["layout"] = "not available (adapter has no layout_ok)"
+        elif not layout_available[0]:
+            led.meta["layout"] = "not available"
+        elif layout_called[0]:
+            led.meta["layout"] = "available"
+        else:
+            led.meta["layout"] = "never reached"
+
+
+def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_available, layout_called):
     has_dev = callable(getattr(adapter, "dev_verify", None))
     for item in adapter.items():
         iid = item["id"]
@@ -147,6 +165,7 @@ def _run_inner(arm, adapter, cap, salt, triage, st, led, search_log):
             outcome = None
             if arm in USES_SPEC and layout_available[0] and callable(getattr(adapter, "layout_ok", None)) and spec_consts:
                 res = adapter.layout_ok(item, c)
+                layout_called[0] = True
                 if res is None:                  # "not available": no supplied field layouts; no check, never again
                     layout_available[0] = False
                     led.event("generate", item=iid, gap_checks=n, layout="not available")

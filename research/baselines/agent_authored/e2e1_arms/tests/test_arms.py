@@ -481,6 +481,10 @@ class ShimTests(unittest.TestCase):
         sh = S.EvoShim(NoLayout(), FakeGate(), clock=lambda s: None, expect_m1_vocabulary="exact")
         ro = A.readout(R.run_arm("SPEC-FRESH", sh, 20, SALT, triage).to_json(), 1.0)
         self.assertEqual((ro["counts"]["layout"], ro["n_admitted"]), (0, 2))
+        self.assertEqual(ro["meta"]["layout"], "not available")
+        self.assertEqual(A.readout(run("SPEC-FRESH")[1], 1.0)["meta"]["layout"], "available")
+        self.assertEqual(A.readout(run("FRESH-M2")[1], 1.0)["meta"]["layout"], "not used by this arm")
+        self.assertEqual(A.readout(run("SPEC-FRESH", cap=0)[1], 1.0)["meta"]["layout"], "never reached")
         self.assertEqual(sh.m1_vocabulary, "exact")
         with self.assertRaises(ValueError):
             S.EvoShim(NoLayout(), FakeGate(), expect_m1_vocabulary="modal").items()
