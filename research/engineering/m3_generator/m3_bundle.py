@@ -31,23 +31,25 @@ def kind_shares(mE, family, seed):
 
 
 def independent_gap_site(family, seed, key, recipe, relabel, beta):
-    """The gap site in independent kind-share mode. The gap kind is drawn uniformly over the kinds that have a site of this key (seeded stream), the site uniformly within it.
-    A drawn kind whose share is below beta is re-drawn (never capped: a cap would change beta); the draws before the accepted one are `repicks`. No kind with share >= beta: refused."""
+    """The gap site in independent kind-share mode, fixed before any traffic from its own seeded stream (`rng_for("gap-kind", ...)`, a function of (family, seed, key, recipe) only).
+    The gap kind is NEVER re-drawn: the eligible kinds are fixed first, then one is drawn uniformly among them. Eligible = every kind that has a site of the key when beta is at most the
+    smallest kind share (no restriction at all); otherwise the kinds with share >= beta. None eligible: the task is refused and counted. The site is uniform within the kind."""
     mE = E.build_model(tuple(family), seed, key, relabel)
     shares = kind_shares(mE, family, seed)
     cand = [s for s in T.sites_of(mE) if s["key"] == key]
     if not cand:
         raise T.Infeasible("no site of this key")
     kinds = sorted({s["kind_i"] for s in cand})
-    rng = rng_for("gap-kind", tuple(family), seed, key, tuple(recipe))
-    order = list(kinds)
-    rng.shuffle(order)
-    ok = [k for k in order if shares[k] >= beta]
-    if not ok:
+    min_share = min(shares)
+    restricted = beta > min_share
+    eligible = [k for k in kinds if shares[k] >= beta] if restricted else list(kinds)
+    if not eligible:
         raise T.KindShareRefused("no kind of key %d has a traffic share >= beta %.4g" % (key, beta))
-    kind = ok[0]  # the first acceptable kind of the shuffled order = a uniform draw over the acceptable kinds
+    rng = rng_for("gap-kind", tuple(family), seed, key, tuple(recipe))
+    kind = eligible[rng.randrange(len(eligible))]
     site = rng.choice([s for s in cand if s["kind_i"] == kind])
-    return site["id"], {"gap_kind": kind, "gap_kind_share": shares[kind], "repicks": order.index(kind), "first_draw_kind": order[0], "n_candidate_kinds": len(kinds), "shares": shares, "beta": beta}
+    return site["id"], {"gap_kind": kind, "gap_kind_share": shares[kind], "restricted": restricted, "min_share": min_share, "n_eligible": len(eligible), "n_candidate_kinds": len(kinds),
+                        "eligible_kinds": eligible, "shares": shares, "beta": beta}
 
 
 class Task:
@@ -145,6 +147,14 @@ class Task:
         i = rng.choices(range(len(self.mE["kinds"])), self.base_w)[0]
         return self.ordinary_of_kind(rng, i)
 
+    def gap_of_kind(self, rng, i):
+        """A gap input of kind i: the same within-kind generator as ordinary_of_kind, accepted when the engines differ. No constructive sampler."""
+        for _ in range(50000):
+            x = self._sample_kind(rng, i)
+            if self.fE(x) != self.fT(x):
+                return x
+        raise T.KindShareRefused("kind %d: no gap input in 50000 draws" % i)
+
     def ordinary_of_kind(self, rng, i):
         for _ in range(20000):
             x = self._sample_kind(rng, i)
@@ -177,8 +187,8 @@ class Task:
             self.w_gap = min(0.5, target / q)
             self.beta_target = target
         else:
-            if q > 0.95:
-                raise T.KindShareRefused("the gap kind has almost no ordinary input (q = %.3f)" % q)
+            if q > 0.95 or hits == 0:
+                raise T.KindShareRefused("the gap kind has almost no ordinary input (q = %.3f) or no gap input in %d draws (hits = %d)" % (q, n_q, hits))
             self.w_gap = None
             self.beta_target = None
             self.target_derived = self.kind_share["gap_kind_share"] * q   # derived, no longer a knob: the gap mass this task would have under D

@@ -171,37 +171,66 @@ class IndependentKindShare(unittest.TestCase):
         with self.assertRaises(ValueError):
             D.traffic_for(t, 0.03, 100)
 
-    def test_repick_never_caps_and_refusal_is_counted(self):
+    def test_eligible_kinds_are_fixed_before_traffic_and_never_capped_or_redrawn(self):
         import m3_task as T
-        big = self.tasks(0.2, 6)       # beta 0.2 exceeds many kinds' shares: re-picks happen, every accepted gap kind still has share >= beta
-        for t in big:
-            self.assertGreaterEqual(t.kind_share["gap_kind_share"], 0.2)
+        for t in self.tasks(0.2, 6):   # beta 0.2 exceeds some kinds' shares: the eligible set is the kinds with share >= beta, the gap kind is one of them
+            ks = t.kind_share
+            self.assertTrue(ks["restricted"] or ks["min_share"] >= 0.2)
+            self.assertIn(ks["gap_kind"], ks["eligible_kinds"])
+            self.assertTrue(all(ks["shares"][k] >= 0.2 for k in ks["eligible_kinds"]) or not ks["restricted"])
             self.assertIn("kind_share_refusals", t.draw_info)
         with self.assertRaises(T.Infeasible):
             G.draw("E1", 1, 0, 7, "D", tries_per_recipe=3, kind_share_beta=0.9)
+
+    def test_gap_kind_comes_from_its_own_stream_and_not_from_beta_when_unrestricted(self):
+        # beta at or below the smallest share: no restriction, the gap kind is the same whatever (small) beta is
+        a, b = self.tasks(0.001, 8), self.tasks(0.002, 8)
+        for t, u in zip(a, b):
+            self.assertFalse(t.kind_share["restricted"])
+            self.assertEqual(t.kind_share["gap_kind"], u.kind_share["gap_kind"])
+            self.assertEqual(t.site["id"], u.site["id"])
+            self.assertEqual(t.kind_share["n_eligible"], t.kind_share["n_candidate_kinds"])
+
+    def test_sites_M_and_g_do_not_depend_on_the_gap_kind(self):
+        import m3_task as T
+        t = self.tasks(0.001, 1)[0]
+        ids = [s["id"] for s in T.sites_of(t.mE)]
+        for s in [s for s in T.sites_of(t.mE) if s["key"] == t.key]:
+            try:
+                u = T.plant(t.family, t.seed, t.key, t.recipe, t.relabel, site_id=s["id"])
+            except T.Infeasible:
+                continue
+            self.assertEqual([x["id"] for x in T.sites_of(u["E"])], ids)
+
+    def test_gap_and_ordinary_inputs_come_from_one_generator_differing_only_by_the_predicate(self):
+        import random
+        t = self.tasks(0.05, 1)[0]
+        gi = t.site["kind_i"]
+        r1, r2 = random.Random(5), random.Random(5)
+        for _ in range(30):
+            x = t.gap_of_kind(r1, gi)
+            # replaying the same stream through the shared generator must reach the same input and it must be accepted by the gap predicate alone
+            y = None
+            while y is None:
+                c = t._sample_kind(r2, gi)
+                if t.fE(c) != t.fT(c):
+                    y = c
+            self.assertEqual(x, y)
+            self.assertNotEqual(t.fE(x), t.fT(x))
+        for _ in range(30):
+            self.assertEqual(t.fE(t.ordinary_of_kind(random.Random(9), gi)), t.fT(t.ordinary_of_kind(random.Random(9), gi)))
 
     def test_key_records_mode_and_derived_target_and_legacy_is_unchanged(self):
         t = self.tasks(0.02, 1)[0]
         _, out, info = build(0.02, 500, t=t)
         key = json.load(open(out + ".hidden/key.json"))
         self.assertEqual(key["kind_share_mode"], "independent")
+        self.assertNotIn("kind_share_mode", json.load(open(build(0.02, 200, t=G.draw(*COND, "D"))[1] + ".hidden/key.json")))
         self.assertAlmostEqual(key["target_derived"], t.target_derived)
-        self.assertEqual(key["kind_share"]["repicks"], t.kind_share["repicks"])
+        self.assertEqual(key["kind_share"]["restricted"], t.kind_share["restricted"])
         leg = G.draw("E1", 1, 3, 5, "D")
         self.assertIsNone(leg.kind_share)
         self.assertIsNotNone(leg.beta_target)
-
-    def test_gap_kind_choice_does_not_use_the_share_stream(self):
-        import m3_bundle as B
-        a = self.tasks(0.001, 8)
-        # at a tiny beta no re-pick happens, so the gap kind is the first draw of the seeded shuffle, whatever the shares are
-        for t in a:
-            self.assertEqual(t.kind_share["repicks"], 0)
-            self.assertEqual(t.kind_share["gap_kind"], t.kind_share["first_draw_kind"])
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class RelabelAndKey(unittest.TestCase):

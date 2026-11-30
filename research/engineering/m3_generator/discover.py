@@ -55,7 +55,7 @@ def mixture_sample(task, rng, n, beta):
         for i in range(n):
             k = rng.choices(range(len(task.base_w)), task.base_w)[0]
             if k == gi and rng.random() < p_gap:
-                xs.append(gap_input_conditioned(task, rng))
+                xs.append(task.gap_of_kind(rng, gi))   # the same within-kind generator as the ordinary inputs; only the predicate (engines differ) differs
                 gap_idx.append(i)
             else:
                 xs.append(task.ordinary_of_kind(rng, k))
@@ -173,10 +173,10 @@ def write_discovery_bundle(task, out_dir, beta, traffic_n, with_labels=False, wi
                    gap_site_id=task.site["id"], family_salt_sha256=__import__("m3_common").family_salt_digest(), h_status=(task.draw_info or {}).get("h_status"), gap_site_lines=gap_site_lines(task), stratum=stratum(task),
                    relabel=bool(task.relabel), M=len(masses), site_masses=masses,
                    beta_prime_nongap=max([m for sid, m in masses.items() if sid != task.site["id"]] or [0.0]), beta_true=beta,
-                   kind_share_mode=("independent" if task.kind_share is not None else "legacy"),
-                   kind_share=(None if task.kind_share is None else {k: v for k, v in task.kind_share.items() if k != "beta"}),
-                   target_derived=(getattr(task, "target_derived", None)), kind_share_refusals=(task.draw_info or {}).get("kind_share_refusals"),
                    declared_limit_decoys=None, decoys_supported=False, n_labels=n_labels if with_labels else None, n_space=None)
+        if task.kind_share is not None:   # independent kind-share mode only: the legacy key is unchanged byte for byte
+            key.update(kind_share_mode="independent", kind_share={k: v for k, v in task.kind_share.items() if k != "beta"}, target_derived=task.target_derived,
+                       kind_share_refusals=(task.draw_info or {}).get("kind_share_refusals"))
         key["beta_prime"] = max(beta, key["beta_prime_nongap"])  # the largest mass among all M hypotheses including the true gap (Theorist)
         with open(os.path.join(hidden, "key.json"), "w") as f:
             json.dump(key, f, sort_keys=True, indent=1)
