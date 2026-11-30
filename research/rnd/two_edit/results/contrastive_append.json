@@ -1,0 +1,80 @@
+{
+ "summary": {
+  "abstain": 5,
+  "all": 2,
+  "holdout_pass_rate": 0.5,
+  "tasks": 9,
+  "train": 4
+ },
+ "tasks": {
+  "t0a503a9d6b1a": {
+   "abstain": false,
+   "all": false,
+   "fixes": [
+    "zephyr += 0 <= _u8(m, 9) <= 4"
+   ],
+   "train": true
+  },
+  "t142961d38fb2": {
+   "abstain": false,
+   "all": true,
+   "fixes": [
+    "aspen += _u8(m, 12) == 102",
+    "flint += _u8(m, 12) == 102"
+   ],
+   "train": true
+  },
+  "t1db603b0b542": {
+   "abstain": false,
+   "all": false,
+   "fixes": [
+    "aspen += 0 <= _u8(m, 7) <= 4"
+   ],
+   "train": true
+  },
+  "t379ecc546cac": {
+   "abstain": true,
+   "all": false,
+   "label": "aspen",
+   "n_consistent": 0,
+   "train": false
+  },
+  "t4d6a595d4797": {
+   "abstain": true,
+   "all": false,
+   "label": "thistle",
+   "n_consistent": 0,
+   "train": false
+  },
+  "t781274442a59": {
+   "abstain": true,
+   "all": false,
+   "label": "delta",
+   "n_consistent": 0,
+   "train": false
+  },
+  "t8b6414649190": {
+   "abstain": false,
+   "all": true,
+   "fixes": [
+    "peat += _u8(m, 13) == 91",
+    "yarrow += _u8(m, 14) == 91"
+   ],
+   "train": true
+  },
+  "tbdea7b935f31": {
+   "abstain": true,
+   "all": false,
+   "label": "gorse",
+   "n_consistent": 0,
+   "train": false
+  },
+  "tece2bc2f6c1f": {
+   "abstain": true,
+   "all": false,
+   "label": "alder",
+   "n_consistent": 0,
+   "train": false
+  }
+ }
+}

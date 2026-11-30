@@ -1,0 +1,12 @@
+t0a503a9d6b1a zephyr {"pos": 24, "neg": 2, "consistent": 1, "offsets": [9]}
+t142961d38fb2 aspen {"pos": 23, "neg": 2, "consistent": 1, "offsets": [12]}
+t142961d38fb2 flint {"pos": 19, "neg": 2, "consistent": 1, "offsets": [12]}
+t1db603b0b542 aspen {"pos": 16, "neg": 2, "consistent": 1, "offsets": [7]}
+t379ecc546cac aspen {"pos": 12, "neg": 3, "consistent": 0, "offsets": []}
+t379ecc546cac fjord {"pos": 22, "neg": 2, "consistent": 0, "offsets": []}
+t4d6a595d4797 thistle {"pos": 21, "neg": 4, "consistent": 0, "offsets": []}
+t781274442a59 delta {"pos": 23, "neg": 2, "consistent": 0, "offsets": []}
+t8b6414649190 peat {"pos": 19, "neg": 3, "consistent": 1, "offsets": [13]}
+t8b6414649190 yarrow {"pos": 19, "neg": 2, "consistent": 1, "offsets": [14]}
+tbdea7b935f31 gorse {"pos": 19, "neg": 5, "consistent": 0, "offsets": []}
+tece2bc2f6c1f alder {"pos": 12, "neg": 7, "consistent": 0, "offsets": []}
