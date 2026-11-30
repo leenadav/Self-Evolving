@@ -1,9 +1,11 @@
 """Pools the per-pool lib_baseline result files (sealed pools 5-8) into the aggregate the addendum asks for.
 Run from the frozen script directory (it imports lib_baseline.boot unchanged, which imports library.py).
 Releases aggregates only: per pool and pooled medians, covered counts, void flag, and the k_pass distribution (k=1, k>1). No per-task rows.
+With no arguments it self-tests on the committed demo result.
 Usage: env -i python3 -B pool_lib_baseline.py --out OUT P5.json P6.json P7.json P8.json   (self-test: --self-test FILE)
 """
-import argparse, json, math, sys
+import argparse, json, math, os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
 import lib_baseline as LB
 
 
@@ -43,6 +45,8 @@ def pool(files):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--out"); ap.add_argument("--self-test", action="store_true"); ap.add_argument("files", nargs="*")
     a = ap.parse_args()
+    if not a.files:  # no arguments (CI auto-run): self-test on the committed demo result
+        a.self_test, a.files = True, [os.path.join(HERE, "results", "lib_baseline_demo.json")]
     r = pool(a.files)
     if a.self_test:
         assert r["pooled_covered"] == 13 and r["k1"] == 13, r
