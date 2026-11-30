@@ -2,17 +2,24 @@
 adapter interface (adapter_iface.py). The arms then use exactly SYSTEM's path: the same M2 candidate generator, the
 same hermetic build, the same development verification, the same gate and learner view.
 
-Aligned with SYSTEM's run driver (PR #372, research/evo/edv0/run/edv0.py and run/gate_client.py):
+Aligned with SYSTEM's run driver (PR #372, research/evo/edv0/run/edv0.py and run/gate_client.py). Same as SYSTEM:
   - item id = SYSTEM's gap_key (stable over re-observation); o_0 = SYSTEM's ev_kind (the M1 gap's first evidence kind);
-  - before generating candidates the gap is re-observed on the as-admitted tree (as SYSTEM does every round), so M2
-    candidates never use line numbers of a tree that has since changed;
-  - operator candidates: `system_operator_candidates()` loads SYSTEM's own Run.operator_candidates, so the move space
-    is SYSTEM's (spec section 0);
-  - the gate request carries the four economics keys the gate requires, filled as SYSTEM fills them (acquisition and
-    discovery CPU of this item, adapter.perf of the artifact, capability value from the dev trace);
+  - the gap is re-observed on the as-admitted tree before candidates are generated (SYSTEM re-observes every round);
+  - candidates = adapter.candidates(m1, knowledge) plus SYSTEM's own Run.operator_candidates (loaded unmodified by
+    `load_system`), on the same inputs: the arms see the SAME candidate list as SYSTEM (SYSTEM then truncates its
+    ordered list to its cand_cap; each arm orders the whole list by its own policy and stops at the check cap);
+  - dev verification = adapter.dev_verify(artifact, m1, observations=plan) with SYSTEM's own Run.plan (boundary-aware
+    observation share, same seed rule "seed:gap_key"), loaded by `load_system`; plain dev_verify only when the
+    adapter has no boundary pool, exactly as SYSTEM (CF ruling 20:45Z);
+  - the gate request carries the four economics keys, filled as SYSTEM's verify() fills them;
   - witness reruns pass the build-result dict ({artifact, artifact_sha256}), as SYSTEM passes its candidate dict.
-Known difference, reported: SYSTEM's dev_verify may add boundary-aware observations (its `plan`); the arms call plain
-dev_verify. Not yet run against the real ProtocolAdapter (not pushed at the time of writing); tested on fakes.
+Remaining differences, by design of the arms (spec v2.2), to be listed in the report:
+  - SYSTEM orders by its conditional admit rate and library frequency; each arm by its own policy;
+  - SYSTEM re-runs its own accumulated failure witnesses on every candidate (core recheck); only RECHECK-WITNESS
+    re-runs witnesses, and those are the frozen DEVELOPMENT witnesses, on D0 at each item;
+  - SYSTEM submits at most one dev-valid candidate per gap per round; an arm may submit again until its check cap;
+  - SPEC arms call layout_ok only if the adapter provides it (then it is a charged check).
+Not yet run against the real ProtocolAdapter (not pushed at the time of writing); tested on fakes.
 """
 import hashlib
 import json
@@ -42,20 +49,29 @@ def ev_kind(g):
     return str((ev[0] if isinstance(ev, list) and ev else {}).get("kind", "") or "none")
 
 
-def system_operator_candidates(edv0_dir):
-    """SYSTEM's own operator-candidate generator (run/edv0.py Run.operator_candidates), unmodified, as an
-    `extra_candidates` callable. Imported from the given research/evo/edv0 directory; its file hash goes in the manifest."""
+def load_system(edv0_dir, seed=0):
+    """SYSTEM's own operator-candidate generator and observation plan (run/edv0.py Run.operator_candidates and
+    Run.plan), unmodified, bound to the shim's adapter. Returns (extra_candidates, plan_factory, path of edv0.py);
+    the path's hash goes in the freeze manifest. `seed` must be SYSTEM's run seed (recorded)."""
     if edv0_dir not in sys.path:
         sys.path.insert(0, edv0_dir)
     from run import edv0 as RUN   # noqa: E402
 
     class _Self(object):
         def __init__(self, ad):
-            self.ad = ad
+            self.ad, self.seed = ad, seed
 
     def extra(gap, knowledge, proto):
         return RUN.Run.operator_candidates(_Self(proto), gap, knowledge)[0]
-    return extra, os.path.join(edv0_dir, "run", "edv0.py")
+
+    def plan(gap, proto):
+        return RUN.Run.plan(_Self(proto), gap)
+    return extra, plan, os.path.join(edv0_dir, "run", "edv0.py")
+
+
+def system_operator_candidates(edv0_dir):
+    extra, _, path = load_system(edv0_dir)
+    return extra, path
 
 
 class GateTimeout(Exception):
@@ -68,12 +84,13 @@ def _sha(s):
 
 class EvoShim(object):
     def __init__(self, proto, gate, order=None, extra_candidates=None, gate_timeout_s=600.0, poll_s=0.5,
-                 cluster_of=None, clock=time.sleep):
+                 cluster_of=None, clock=time.sleep, plan=None):
         self.p, self.g = proto, gate
         self.order = order                      # the key holder's fixed presentation order (list of gap ids), or None
         self.extra = extra_candidates
         self.timeout, self.poll, self._sleep = gate_timeout_s, poll_s, clock
         self.cluster_of = cluster_of or ev_kind
+        self.plan = plan                        # SYSTEM's Run.plan via load_system (CF ruling: same plan for all arms)
         self._know, self._art, self._dev = {}, {}, {}
         self._cpu_acq, self._cpu_t0 = {}, {}
         self._base = {}
@@ -145,7 +162,9 @@ class EvoShim(object):
         return bool(r.get("ok"))
 
     def dev_verify(self, item, cand):
-        r = self.p.dev_verify(self._art[cand["edit"]]["artifact"], item["_gap"])
+        obs = self.plan(item["_gap"], self.p) if self.plan is not None else None
+        art = self._art[cand["edit"]]["artifact"]
+        r = self.p.dev_verify(art, item["_gap"], observations=obs) if obs is not None else self.p.dev_verify(art, item["_gap"])
         self._dev[cand["edit"]] = r
         return r.get("verdict", "UNKNOWN")
 

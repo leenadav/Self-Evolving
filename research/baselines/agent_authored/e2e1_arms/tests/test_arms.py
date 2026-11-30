@@ -355,7 +355,8 @@ class FakeProto(object):
     def build(self, diff):
         return {"ok": True, "artifact": "/bin/" + (diff or "base"), "artifact_sha256": "ab" * 32}
 
-    def dev_verify(self, art, gap):
+    def dev_verify(self, art, gap, observations=None):
+        self.last_obs = observations
         return {"verdict": "VALID", "trace": {"gain": 1}, "witnesses": []}
 
     def rerun(self, w, art):
@@ -405,6 +406,15 @@ class ShimTests(unittest.TestCase):
         self.assertTrue(sh.rerun_witness({"id": "w"}))
         self.assertGreater(ro["gate_cpu_s"]["cpu_s"], 0)
         self.assertEqual(ro["gate_cpu_s"]["submissions_without_gate_cpu"], 0)
+
+    def test_shim_passes_the_system_plan_to_dev_verify(self):
+        proto = FakeProto()
+        sh = S.EvoShim(proto, FakeGate(), clock=lambda s: None, plan=lambda gap, p: [("boundary", "x")])
+        R.run_arm("FRESH-M2", sh, 20, SALT, triage)
+        self.assertEqual(proto.last_obs, [("boundary", "x")])
+        proto2 = FakeProto()
+        R.run_arm("FRESH-M2", S.EvoShim(proto2, FakeGate(), clock=lambda s: None), 20, SALT, triage)
+        self.assertIsNone(proto2.last_obs)
 
     def test_gate_timeout_raises_and_is_never_a_rejection(self):
         class Silent(FakeGate):
