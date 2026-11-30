@@ -82,3 +82,59 @@ class Contract(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def row(i, label, transport="udp"):
+    return {"input_id": i, "transport": transport, "hex": "0000", "label": label}
+
+
+def ident(fam):
+    return {"observation": {"status": "identified", "application_protocol": fam}}
+
+
+def status(s):
+    return {"observation": {"status": s}}
+
+
+class TheoristConditions(unittest.TestCase):
+    """The Theorist's miss / false-open predictions (e2e1_prereg/CONTRACT_READER_MISS_AND_FALSE_OPEN_CONDITIONS.md),
+    pinned as the reader's current, documented limits. A change to any of these is a design change, not a fix."""
+
+    def gaps(self, rows, replay):
+        return K.open_gaps(K.dev_observations(rows, replay, "r", "d", "c"))[1]
+
+    def test_m1_no_row_exercises_the_gap_opens_nothing(self):
+        # the knockout only changes 36-byte inputs; with those rows deleted, every remaining row still agrees
+        rows = [row("a", "lifx-lan"), row("b", "!unknown")]
+        self.assertEqual(self.gaps(rows, {"a": ident("lifx-lan"), "b": status("unknown")}), [])
+
+    def test_m2_crash_is_insufficient_evidence_not_a_gap(self):
+        rows = [row("a", "lifx-lan"), row("b", "lifx-lan")]
+        obs, gaps = K.open_gaps(K.dev_observations(rows, {"b": ident("lifx-lan")}, "r", "d", "c"))   # "a" panicked: no replay
+        self.assertEqual(gaps, [])
+        self.assertEqual(obs[0]["contract_class"], "insufficient_evidence")
+
+    def test_f1_one_wrong_label_opens_a_gap_no_minimum_n(self):
+        rows = [row("a", "tplink-smarthome"), row("b", "lifx-lan")]
+        gaps = self.gaps(rows, {"a": ident("lifx-lan"), "b": ident("lifx-lan")})
+        self.assertEqual([(g["family"], g["n"]) for g in gaps], [("tplink-smarthome", 1)])
+
+    def test_m5_over_permissive_gap_opens_with_empty_family(self):
+        rows = [row("a", "!unknown"), row("b", "!unknown")]
+        gaps = self.gaps(rows, {"a": ident("lifx-lan"), "b": ident("lifx-lan")})
+        self.assertEqual([(g["family"], g["actual_outcome"], g["n"]) for g in gaps], [("", "identified", 2)])
+
+    def test_m6_one_cause_two_outcomes_opens_two_gaps(self):
+        rows = [row("a", "tacacs-plus", "tcp"), row("b", "tacacs-plus", "tcp")]
+        gaps = self.gaps(rows, {"a": status("malformed"), "b": {"unsupported": "x"}})
+        self.assertEqual(sorted(g["actual_outcome"] for g in gaps), ["malformed", "unsupported"])
+
+    def test_m3_abstention_to_other_abstention_is_not_a_gap(self):
+        rows = [row("a", "!incomplete", "tcp")]
+        obs, gaps = K.open_gaps(K.dev_observations(rows, {"a": status("malformed")}, "r", "d", "c"))
+        self.assertEqual((obs[0]["contract_class"], gaps), ("expected_abstention", []))
+
+    def test_f3_reason_text_alone_opens_a_lab_gap(self):
+        c, _ = K.classify(ob({"outcome": "identified", "reason": "engine", "family": "tls"},
+                             {"outcome": "identified", "reason": "engine2", "family": "tls"}))
+        self.assertEqual(c, "contract_disagreement")
