@@ -5,7 +5,13 @@ at 13:55:27.01Z (`results/pipeline_matrix_run.txt`) and 13:55:27.05Z (`results/p
 push. The run finished at 15:07:34Z. **Demo pool only.** The operators and the M15 order were designed on the demo, so
 nothing here is evidence for a fresh pool, and no sealed pool was touched. Errored cells: 0 for every operator.
 
-## Per operator, each run as if it were first on all 67 tasks (cost = mean child CPU s, start-up included)
+## Per operator, each run as if it were first on all 67 tasks
+
+**Mean CPU s** = the mean over the 67 tasks of the child CPU (user + sys) of that operator's per-task subprocess, start-up
+included. Each cell is its own process, so start-up is paid once per task. Its size depends on the script: the library
+operators (library, lib_compose, lib_lib) and one-atom replacement (lib_replace, lib_replace_sim) load the engines of
+other chains, the 4 to 12 s the prereg mentions. host_refit_guard2 and contrastive_eq read only the task and its
+anatomy, so their start-up is a few tens of milliseconds. The prereg's sentence on start-up overstated it for those two.
 
 | Operator | covers (all) | p | wrong | mean CPU s | p/c |
 |---|---|---|---|---|---|
@@ -45,9 +51,10 @@ Routing branches: 17 tasks had false negatives only, 43 false positives only, an
 
 ## Reading
 
-1. **Ordering by M15's p/c and routing by anatomy both halve the cost at equal or better quality.** On demo the
-   routed order uses 0.44 of the ladder's CPU, covers one more task and makes one fewer wrong claim. That is a demo
-   check of a design read off the demo, not a fresh-pool result.
+1. **Ordering by M15's p/c and routing by anatomy both halve the cost at equal quality.** On demo the routed order
+   uses 0.44 of the ladder's CPU. It covers one more task and makes one fewer wrong claim, but differences of one
+   task are within noise. The cost ratio (0.44) is the only separation, and it is a demo check of an order designed
+   on the demo, not a fresh-pool result.
 2. **The surprise is label-decomposed replacement.** Run as the last step of the ladder, M15's table gave it
    p = 5/18 and ranked it near the bottom. Run first, it covers **46 of 67** (holdout 46/48) at 8.5 CPU s per task,
    the largest single operator by far. It is third by p/c. Every task it covers, some other operator also covers.
