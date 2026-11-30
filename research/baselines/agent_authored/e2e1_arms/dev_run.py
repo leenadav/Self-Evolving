@@ -73,6 +73,8 @@ def main(argv=None):
     ap.add_argument("--dev-logs")
     ap.add_argument("--dev-ledgers", nargs="*", default=[])
     ap.add_argument("--witnesses")
+    ap.add_argument("--e2e1-protocols-md", help="the supplied PROTOCOLS.md: adapter kwargs from SYSTEM's shared helper "
+                    "adapter.protocol.adapter.e2e1_kwargs(path) (the counted setting); excludes --adapter-kwargs")
     ap.add_argument("--adapter-kwargs", default="{}",
                     help="JSON kwargs for ProtocolAdapter, identical to SYSTEM's (E2E-1: go_only, local_go_test, "
                          "protocols_md); passed to the learner adapter only, recorded with run_meta")
@@ -99,6 +101,12 @@ def main(argv=None):
             f.write(src.replace(k["old"], k["new"]))
     m1_arm = "R-label" if a.labels == "supplied" else "R-none"
     akw = json.loads(a.adapter_kwargs)
+    if a.e2e1_protocols_md:
+        if akw:
+            raise SystemExit("give --e2e1-protocols-md or --adapter-kwargs, not both")
+        if not callable(getattr(PA, "e2e1_kwargs", None)):
+            raise SystemExit("this edv0 tree's adapter has no e2e1_kwargs helper")
+        akw = PA.e2e1_kwargs(os.path.abspath(a.e2e1_protocols_md))
     if "m1_arm" in akw:
         raise SystemExit("m1_arm comes from --labels, not --adapter-kwargs")
     proto = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm, **akw)
