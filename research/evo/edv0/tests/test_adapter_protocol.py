@@ -267,6 +267,16 @@ class TreeAndEdits(unittest.TestCase):
             self.assertIsNone(CL.base_of(os.path.join(d, "ok")))
             self.assertEqual(CL.clone_source(os.path.join(d, "ok")), {"source": "tarball", "tarball_sha256": sha})
 
+    def test_length_record_and_knowledge_hash(self):
+        self.assertIsNone(A.length_record([b"", b""]))
+        r = A.length_record([b"a" * 36, b"b" * 36, b"c" * 40])
+        self.assertEqual(r["payload"]["values"], [36, 40])
+        self.assertEqual(r["provenance"], "acquired")
+        self.assertEqual(A.length_record([b"x" * n for n in (1, 2, 3, 4, 5, 9)])["payload"]["values"], [1, 9])
+        recs = [r, {"kind": "label", "payload": {"family": "x", "n": 3}}]
+        self.assertEqual(A.knowledge_sha256(recs), A.knowledge_sha256(json.loads(json.dumps(recs))))
+        self.assertNotEqual(A.knowledge_sha256(recs), A.knowledge_sha256(recs[::-1]))
+
     def test_reroot(self):
         d = "--- a/protocols/x.go\n+++ b/protocols/x.go\n@@ -1 +1 @@\n-a\n+b\n"
         self.assertEqual(B.check_diff(A._reroot(d)), ["go/internal/protocols/x.go"])
