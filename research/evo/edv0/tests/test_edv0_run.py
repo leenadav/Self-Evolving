@@ -231,6 +231,17 @@ class EDv0Toy(unittest.TestCase):
             self.assertFalse(e["economics_decides"])
         S.verify_chain(self.log)
 
+    def test_gaps_without_any_contract_assertion_stay_reachable(self):
+        def no_assertion(g):   # every observation lacks an applicable assertion: "no contract", ranked, never dropped
+            return [{"run_id": "r", "witness_id": x, "direction": "client", "assertion": None, "actual": {"outcome": "unknown"},
+                     "traffic_ok": True, "runtime_profile": "real", "version": {"detector": "d", "contract": "c"}}
+                    for x in g["input_cluster"]["input_ids"]]
+        self.ad.observations = no_assertion
+        s = E.Run(self.ad, self.gate, self.log).run(max_rounds=10)
+        self.assertEqual(s["streak"], 2, s["by_stage"])
+        att = [r["payload"] for r in S.read_records(self.log) if r["payload"].get("stage") == "attempt"]
+        self.assertTrue(all(a["contract"] == "no_contract" for a in att))
+
     def test_decoys_are_triaged_not_attacked(self):
         run = E.Run(self.ad, self.gate, self.log, seed=0)
         run.run(max_rounds=10, need=99)

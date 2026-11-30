@@ -62,6 +62,16 @@ class Contract(unittest.TestCase):
         c.get("v1", lambda: n.append(1) or {"x": 1})
         self.assertEqual((len(n), c.hits, c.misses), (1, 1, 1))
 
+    def test_contract_orders_gaps_and_never_drops_one(self):
+        tls = {"outcome": "identified", "family": "tls"}
+        obs = {"g1": [ob(None, {"outcome": "unknown"})] * 3,                      # no applicable assertion
+               "g2": [ob(tls, {"outcome": "unsupported"})] * 2,                   # contract disagreement
+               "g3": [ob({"outcome": "unknown"}, {"outcome": "malformed"})] * 2}  # expected abstention
+        gaps = [{"gap_id": k} for k in ("g1", "g2", "g3")]
+        r = E.rank_by_contract(gaps, lambda g: obs[g["gap_id"]])
+        self.assertEqual([(g["gap_id"], c) for g, c in r], [("g2", "contract_disagreement"), ("g1", "no_contract"), ("g3", "expected_abstention")])
+        self.assertEqual([c for _, c in E.rank_by_contract(gaps)], ["no_contract"] * 3)
+
     def test_probe_only_when_the_choice_changes_the_action(self):
         a = {"file": "a.go", "confidence": 0.6}
         self.assertIsNone(E.needs_probe([a]))

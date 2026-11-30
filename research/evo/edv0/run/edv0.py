@@ -58,6 +58,28 @@ def needs_probe(sites, margin=0.1):
     return [ss[0], ss[1]]
 
 
+CONTRACT_RANK = {"contract_disagreement": 0, "no_contract": 1, "expected_abstention": 2, "agreement": 3}
+
+
+def contract_summary(obs):
+    """One label per gap: contract_disagreement if more than half of its observations disagree with an applicable
+    assertion; no_contract if most have no applicable assertion (insufficient evidence); else the majority class."""
+    classes = [K.classify(o)[0] for o in obs]
+    if not classes:
+        return "no_contract"
+    if classes.count("contract_disagreement") * 2 > len(classes):
+        return "contract_disagreement"
+    top = max(K.CLASSES, key=classes.count)
+    return "no_contract" if top == "insufficient_evidence" else top
+
+
+def rank_by_contract(gaps, observations=None):
+    """ORDER gaps by their contract label (disagreement, then no contract, then expected abstention, then agreement);
+    never drops one: filters order, they never eliminate (PI, 21:01Z). Ties keep M1's rank order."""
+    labelled = [(g, contract_summary(observations(g)) if observations else "no_contract") for g in gaps]
+    return sorted(labelled, key=lambda gc: CONTRACT_RANK[gc[1]])
+
+
 class Run(object):
     def __init__(self, adapter, gate, log_path, cand_cap=CAND_CAP, seed=0, labels="supplied"):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
@@ -244,24 +266,13 @@ class Run(object):
         gaps = [g for g in rep.get("gaps", []) if gap_key(g) not in tried]
         if not gaps:
             return None
-        m1 = gaps[0]
+        ranked = rank_by_contract(gaps, self.ad.observations if hasattr(self.ad, "observations") else None)
+        self.store.append("verification", "acquired", {"stage": "contract", "ranking": [[gap_key(g), c] for g, c in ranked]})
+        m1, contract = ranked[0]
         gid = gap_key(m1)
         tried.add(gid)
-        self.cur = {"gap": gid, "m1_gap_id": m1.get("gap_id"), "stage": None}
+        self.cur = {"gap": gid, "m1_gap_id": m1.get("gap_id"), "stage": None, "contract": contract}
         t0 = cpu_s()
-        if hasattr(self.ad, "observations"):    # directional contract reader in front of triage: only a disagreement opens
-            obs = self.ad.observations(m1)
-            classes = [K.classify(o)[0] for o in obs]
-            share = classes.count("contract_disagreement") / float(len(classes)) if classes else 0.0
-            self.store.append("verification", "acquired", {"stage": "contract", "gap": gid, "n": len(classes), "disagreement_share": share,
-                                                           "classes": {c: classes.count(c) for c in K.CLASSES}})
-            if share <= 0.5:
-                top = max(K.CLASSES, key=classes.count) if classes else "insufficient_evidence"
-                self.cur.update(stage="contract:%s" % top, label="contract:%s" % top, admitted=False, cpu_s=round(cpu_s() - t0, 6))
-                rec = dict(self.cur, outcome=self.cur["stage"])
-                rec["stage"] = "attempt"
-                self.store.append("verification", "acquired", rec)
-                return self.cur
         probe = needs_probe(m1.get("sites") or [])
         if probe and hasattr(self.ad, "probe"):
             p0 = cpu_s()
