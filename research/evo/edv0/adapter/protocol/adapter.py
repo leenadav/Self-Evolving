@@ -68,6 +68,33 @@ def _outcome(projection):
     return d
 
 
+def _stage_failure(iid, proj):
+    """Why the replay stage failed for this input (a crash, or no result at all), else None. "!input" (bytes that cannot form a
+    session) is failed traffic, not a stage failure."""
+    if iid not in proj:
+        return "no replay result for this input"
+    if proj[iid] == "!error":
+        return "detector replay crashed or returned no results"
+    return None
+
+
+def _encryption_name(result):
+    recs = (result or {}).get("records") or [] if isinstance(result, dict) else []
+    e = recs[0].get("encryption") if recs else None
+    if isinstance(e, dict):
+        e = e.get("protocol") or "unnamed"
+    return str(e) if e else None
+
+
+def _encryption_indicator(ids, enc):
+    """Acquired basis for "encrypted": the detector's own encryption layer on more than half of the gap's inputs. Never entropy."""
+    names = [enc.get(i) for i in ids if enc.get(i)]
+    if not ids or len(names) * 2 <= len(ids):
+        return None
+    top = max(sorted(set(names)), key=names.count)
+    return "detector encryption layer %s on %d of %d gap inputs (acquired: replay of the current build)" % (top, names.count(top), len(ids))
+
+
 def _reroot(diff):
     """An M2 diff (paths relative to SOURCE_ROOT) as a diff against the clone root."""
     out = []
@@ -222,10 +249,29 @@ class ProtocolAdapter(object):
             if m is None:
                 continue
             p = proj.get(iid, "!error")
-            out.append({"run_id": run_id, "witness_id": iid, "direction": "datagram" if m.get("transport") == "udp" else "client",
-                        "assertion": _outcome(m.get("label")) if m.get("label") else None, "actual": _outcome(p),
-                        "traffic_ok": p not in ("!error", "!input"), "runtime_profile": "real", "version": version})
+            rec = {"run_id": run_id, "witness_id": iid, "direction": "datagram" if m.get("transport") == "udp" else "client",
+                   "assertion": _outcome(m.get("label")) if m.get("label") else None, "actual": _outcome(p),
+                   "traffic_ok": p not in ("!error", "!input"), "runtime_profile": "real", "version": version}
+            why = _stage_failure(iid, proj)
+            if why:
+                rec["stage_failure"] = why
+            out.append(rec)
         return out
+
+    def encryption_layers(self, artifact):
+        """{input_id: name of the detector's own encryption layer (the flow record's "encryption" field, e.g. tls, quic,
+        openvpn) or None}, for every staged input; one replay with raw records, cached by the artifact's sha256."""
+        p = os.path.join(self.workdir, "obs", B.sha_file(artifact) + ".encryption.json")
+        if os.path.exists(p):
+            with open(p) as f:
+                return json.load(f)
+        raw = {}
+        items = [(m["input_id"], self._input_bytes(m["input_id"])) for m in self.meta]
+        self._timed("replay_raw", OB.project_bytes, artifact, items, raw=raw)
+        enc = dict((iid, _encryption_name(raw.get(iid))) for iid, _ in items)
+        with open(p, "w") as f:
+            json.dump(enc, f, sort_keys=True)
+        return enc
 
     def per_family(self, artifact):
         """Verdict class counts per traffic family for one artifact (the observer's summary)."""
@@ -311,7 +357,8 @@ class ProtocolAdapter(object):
         documented = bool(hint) and any(hint in e["families"] for e in excl)
         return {"n_samples": len(ids), "has_structure": has_structure, "high_entropy_share": round(len(hi) / max(len(payloads), 1), 3),
                 "documented_exclusion": documented, "spec_supports": bool(hint) and fams[hint] * 2 > len(ids) and has_structure,
-                "conflicting": conflicting, "family_hint": hint}
+                "conflicting": conflicting, "family_hint": hint,
+                "encryption_indicator": _encryption_indicator(ids, self.encryption_layers(self.current_build()))}
 
     def acquire(self, gap):
         """Knowledge records for one gap. supplied: the labels of its inputs and the PROTOCOLS.md sentences naming that family;

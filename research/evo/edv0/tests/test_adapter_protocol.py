@@ -178,6 +178,21 @@ class TreeAndEdits(unittest.TestCase):
         self.assertEqual(A._outcome("!unsupported datagram candidate x"), {"outcome": "unsupported", "detail": "datagram candidate x"})
         self.assertEqual(A._outcome("identified resp+dns"), {"outcome": "identified", "family": "resp", "server_family": "dns"})
 
+    def test_encryption_indicator_and_stage_failure(self):
+        rec = lambda e: {"records": [{"engine_status": "identified", "encryption": e}]}  # noqa: E731
+        self.assertEqual(A._encryption_name(rec("tls")), "tls")
+        self.assertEqual(A._encryption_name(rec({"protocol": "quic", "version": None})), "quic")
+        self.assertIsNone(A._encryption_name(rec(None)))
+        self.assertIsNone(A._encryption_name({"error": "replay exit 2"}))
+        enc = {"a": "tls", "b": "tls", "c": None, "d": "quic"}
+        self.assertIn("tls on 2 of 3", A._encryption_indicator(["a", "b", "c"], enc))
+        self.assertIsNone(A._encryption_indicator(["a", "c"], enc))  # half is not a majority
+        self.assertIsNone(A._encryption_indicator([], enc))
+        self.assertEqual(A._stage_failure("x", {}), "no replay result for this input")
+        self.assertIn("crashed", A._stage_failure("x", {"x": "!error"}))
+        self.assertIsNone(A._stage_failure("x", {"x": "!input"}))
+        self.assertIsNone(A._stage_failure("x", {"x": "!unknown"}))
+
     def test_reroot(self):
         d = "--- a/protocols/x.go\n+++ b/protocols/x.go\n@@ -1 +1 @@\n-a\n+b\n"
         self.assertEqual(B.check_diff(A._reroot(d)), ["go/internal/protocols/x.go"])
