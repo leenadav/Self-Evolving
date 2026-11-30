@@ -20,8 +20,15 @@ oracle gives 25 counted refusals and no sites, an oversize input is not sent, th
 mock harness, and every reported site really differs. On the mock, seeds 0 to 5 recover 1 to 3 of the 4 planted gaps
 (strictdiv and deepnest are hard to reach without a context and nesting prior).
 
+## Fix step (`fix_step.py`)
+Per the PI's decision, B0 has a fix step so that it competes on the primary score. It is written against an abstract
+grammar interface (`initial_state`, `candidate_edits(site)`, `apply`, `verify`); the real shared edit grammar arrives at
+handoff. Sites in shortest-first order; each site's edits in a fixed, seeded order; at most V verifications in all (the
+same budget as the other arms, every verify call charged); the first edit that verifies is kept; no ranking, no learning;
+failed edits are dropped, never kept. "Sites found" is a secondary diagnostic only, never a score. On the mock, the step
+keeps 2 edits (hexlit, negmod fixed), rejects the regressing decoy, uses 9 verifications, and is identical over 3 reps.
+
 ## Limits to read before use
-- It **does not edit the tree**. M5's primary score is clusters solved on the arm's final tree, so as it stands this
-  arm outputs candidate sites only and would score 0 clusters; a fix step (the shared edit grammar, or none) is a separate
-  decision for the PI.
-- The mock says nothing about the real engine. The vocabulary was not tuned on it beyond a generic dedupe of pool tokens.
+- The mock grammar and gaps are invented; nothing here says how B0 will score on the real engine.
+- The real grammar's `verify` must be the harness's accept rule; this module does not define it.
+- The vocabulary was not tuned on the mock beyond a generic dedupe of pool tokens.

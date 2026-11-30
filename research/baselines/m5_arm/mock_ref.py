@@ -6,7 +6,12 @@ Tree (the arm's own engine) has four planted gaps:
   deepnest: more than 3 nested parentheses are an error."""
 import json, re
 
+ALL_GAPS = frozenset({"hexlit", "negmod", "strictdiv", "deepnest"})
+
 def evaluate(s, ctx, tree):
+    """tree: False = the reference; True = the tree with all four planted gaps; a set = the tree with those gaps active
+    (plus the optional regression 'plusbug', which makes + subtract)."""
+    act = ALL_GAPS if tree is True else (frozenset(tree) if tree else frozenset())
     toks = re.findall(r"0x[0-9a-fA-F]+|\d+|[-+*/%()]|\S", s)
     pos = [0]; depth = [0]
     class E(Exception): pass
@@ -18,12 +23,12 @@ def evaluate(s, ctx, tree):
         if t == "-": eat(); return -atom()
         if t == "(":
             eat(); depth[0] += 1
-            if tree and depth[0] > 3: raise E("deep")
+            if "deepnest" in act and depth[0] > 3: raise E("deep")
             v = expr(); depth[0] -= 1
             if peek() != ")": raise E("paren")
             eat(); return v
         if re.fullmatch(r"0x[0-9a-fA-F]+", t):
-            if tree: raise E("hex")
+            if "hexlit" in act: raise E("hex")
             return int(eat(), 16)
         if t.isdigit(): return int(eat())
         raise E("tok")
@@ -33,16 +38,16 @@ def evaluate(s, ctx, tree):
             op = eat(); r = atom()
             if op == "*": v *= r
             elif r == 0:
-                if ctx.get("strict") and not tree: raise E("div0")
+                if ctx.get("strict") and "strictdiv" not in act: raise E("div0")
                 v = 0
             elif op == "/": v = v // r
-            elif tree: v = int(abs(v) % abs(r)) * (1 if v >= 0 else -1)
+            elif "negmod" in act: v = int(abs(v) % abs(r)) * (1 if v >= 0 else -1)
             else: v = v % r
         return v
     def expr():
         v = term()
         while peek() in ("+", "-"):
-            op = eat(); r = term(); v = v + r if op == "+" else v - r
+            op = eat(); r = term(); v = v + r if (op == "+" and "plusbug" not in act) else v - r
         return v
     try:
         v = expr()
@@ -70,6 +75,33 @@ def raw_oracle(data, ctx):
 POOL = [(e, {"strict": b}) for e in ("1 + 2", "3 * (4 + 5)", "10 / 3", "7 % 3", "(1 + 2) * (3 - 1)", "2 * 3 * 4",
         "100 - 58 + 7", "(8 / 2) / 2", "5 % 2 + 1", "((2 + 3) * 4)", "9 - 4 * 2", "6 / 3 + 6 % 4", "12 * (2 + (3 - 1))",
         "1 - 2 - 3", "(4)", "20 / 5 / 2", "15 % 4", "3 + 4 * (5 - 2)") for b in (False, True)]
+
+class MockGrammar:
+    """Abstract-interface grammar for the mock: edits toggle gap fixes; decoys either do nothing or add a regression."""
+    def initial_state(self): return frozenset(ALL_GAPS)
+    def candidate_edits(self, site): return [("fix", g) for g in sorted(ALL_GAPS)] + [("noop", 0), ("break", "plusbug")]
+    def apply(self, state, e):
+        if e[0] == "fix": return frozenset(state - {e[1]})
+        if e[0] == "break": return frozenset(state | {e[1]})
+        return state
+    def verify(self, state, site):
+        st = state or frozenset()
+        # the accept rule: same on the site, and no regression on the public pool (the baseline passes there)
+        if evaluate(site["input"], site["ctx"], st) != evaluate(site["input"], site["ctx"], False): return False
+        return all(evaluate(p, c, st) == evaluate(p, c, False) for p, c in POOL if evaluate(p, c, True) == evaluate(p, c, False))
+
+def fix_test(m):
+    import fix_step
+    sites = m.run(raw_oracle, POOL, seed=0)["sites"]
+    reps = [fix_step.fix(sites, MockGrammar(), seed=0, v_budget=500) for _ in range(3)]
+    assert len({r["edit_set_sha256"] for r in reps}) == 1, "fix step not deterministic"
+    r = reps[0]
+    assert "plusbug" not in r["final_state"], "a regression was kept"
+    fixed = ALL_GAPS - r["final_state"]
+    assert len(fixed) >= 2
+    assert fix_step.fix(sites, MockGrammar(), seed=0, v_budget=3)["verifications"] <= 3
+    print("fix step ok: kept %d edits, gaps removed %s, %d verifications of 500, determinism 3/3 (sha %s); sites found is a diagnostic, not a score"
+          % (len(r["kept"]), sorted(fixed), r["verifications"], r["edit_set_sha256"][:12]))
 
 def self_test(m):
     import hashlib
@@ -113,4 +145,5 @@ def self_test(m):
     print("self-test ok: determinism 3/3 (sha %s), calls %d of %d, planted found seed0 %s of %s; seeds 0-5 recall %s; sites %d, mean len %.1f"
           % (h[0][:12], r["calls"], m.Q, sorted(found), sorted(planted), per, len(r["sites"]),
              sum(len(x["input"]) for x in r["sites"]) / max(1, len(r["sites"]))))
+    fix_test(m)
     return 0
