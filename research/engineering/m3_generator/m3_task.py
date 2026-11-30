@@ -41,6 +41,8 @@ def site_by_id(model, sid):
 
 def _prim(g):
     k = g["key"]
+    if k in PARITY_KEYS:
+        return parity_combos(k).index(g["fields"]) * 2 + g["c"]
     if k in GUARD_PRIMARY:
         return g[GUARD_PRIMARY[k]]
     if k == 4:
