@@ -263,6 +263,12 @@ class EDv0Toy(unittest.TestCase):
         self.assertIn("x == 0x02 && y == 1", [x["new"] for x in e])
         self.assertEqual(OP.library({"a": "x == 0x10 // 0x99", "b": "0x10"})["0x10"], 2)
         self.assertNotIn("0x99", OP.library({"a": "x == 0x10 // 0x99"}))
+        tree = {"a.go": 'func init() { reg["x"] = fx }\nfunc init() { reg["y"] = fy }\nfunc fx(b []byte) (*D, error) {\n}\nfunc fy(b []byte) (*D, error) {\n}\n',
+                "b.go": "func orphan(b []byte) (*D, error) {\n}\nfunc other(n int) error {\n}\n"}
+        e = OP.library_register(tree, ["z"])
+        self.assertEqual([(x["path"], x["value"]) for x in e], [("b.go", "reg[z]=orphan")])
+        self.assertTrue(e[0]["new"].startswith('func init() { reg["z"] = orphan }'))
+        self.assertEqual(OP.library_register(tree, ["x"]), [])   # already registered: nothing to add
 
 
 class GateClientTests(unittest.TestCase):

@@ -158,3 +158,44 @@ def order_score(history, ev_kind):
     def score(c):
         return cond_rate(history, ev_kind, c.get("template")) * 1e6 + min(int(c.get("lib_freq") or 0), 999999)
     return score
+
+
+REG_RE = re.compile(r"\b(\w+)\[\"([^\"]+)\"\]\s*=\s*(\w+)\s*\}?\s*$")
+FUNC_RE = re.compile(r"^func (\w+)(\(.*)$")
+
+
+def library_register(files, labels):
+    """Frequency library, construct level: the tree's most frequent registration statement `TABLE["name"] = fn`
+    instantiated for a family the supplied reference names (labels) and a function that has the signature of that
+    table's registered functions but is referenced nowhere (an orphan). One edit per (table, orphan, label),
+    tables in descending frequency. Inserted as `func init() { TABLE["label"] = fn }` just above the orphan."""
+    regs = collections.Counter()
+    members = collections.defaultdict(set)
+    for _, text in files.items():
+        for ln in text.splitlines():
+            m = REG_RE.search(ln.split("//", 1)[0])
+            if m:
+                regs[m.group(1)] += 1
+                members[m.group(1)].add(m.group(3))
+    defs = {}
+    for path, text in files.items():
+        for n, ln in enumerate(text.splitlines(), 1):
+            m = FUNC_RE.match(ln)
+            if m:
+                defs[m.group(1)] = (path, n, ln, m.group(2).split("{")[0].strip())
+    alltext = "\n".join(files.values())
+    edits = []
+    for table, count in regs.most_common():
+        sigs = {defs[f][3] for f in members[table] if f in defs}
+        for name, (path, n, ln, sig) in sorted(defs.items()):
+            if sig not in sigs or name in members[table]:
+                continue
+            if len(re.findall(r"\b%s\b" % re.escape(name), alltext)) != 1:
+                continue
+            for lab in labels:
+                if lab in {m for t in files.values() for m in re.findall(r"%s\[\"([^\"]+)\"\]" % re.escape(table), t)}:
+                    continue
+                new = "func init() { %s[\"%s\"] = %s }\n\n%s" % (table, lab, name, ln)
+                edits.append({"path": path, "line": n, "old": ln, "new": new, "template": "library_register",
+                              "value": "%s[%s]=%s" % (table, lab, name), "value_source": "library", "lib_freq": count})
+    return edits

@@ -73,7 +73,18 @@ class Run(object):
             rel = s["file"]
             if rel not in files:
                 files[rel] = self.ad.file_text(rel)
-        lib = OP.library(self.ad.library_files()) if hasattr(self.ad, "library_files") else OP.library(files)
+        tree = self.ad.library_files() if hasattr(self.ad, "library_files") else files
+        lib = OP.library(tree)
+        labels = []
+        for k in knowledge:
+            lab = (k.get("payload") or {}).get("label") if k.get("kind") == "reference_label" else None
+            if isinstance(lab, str) and lab and lab not in labels:
+                labels.append(lab)
+        for e in OP.library_register(tree, labels):
+            diff = self.ad.apply_text_edit(e["path"], e["old"], e["new"])
+            if diff is not None:
+                out.append({"candidate_id": "o" + sha(diff)[:16], "diff": diff, "template": e["template"],
+                            "meta": {k: e[k] for k in ("value", "value_source", "line", "lib_freq")}})
         for s in m1.get("sites") or []:
             rel, lines = s["file"], files[s["file"]].splitlines()
             span = range(s["start_line"], s["end_line"] + 1)
