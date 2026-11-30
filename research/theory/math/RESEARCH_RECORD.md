@@ -312,6 +312,7 @@ The proposal is to build (a) and (c) on the same D-family sequence and compare h
   - McNemar at k = 8 reaches only 0.17 to 0.60. ACQ-1's INCONCLUSIVE was therefore the likely outcome by design.
   - A per-task k_t = H_t is not robust at low π (0.61 at π = 0.5), so it replaces my earlier advice.
   - "The prior helps" (A-pool against A-rand) needs the learned prior and n ≥ 90: power 0.70 at ρ = 0.525. With the hand prior, power is 0.07 at n = 30.
+  - Script: `scripts/acq2/power.py` (seeds 1 and 2, standard library), re-runnable by the CF.
 
 ## 7. Open questions
 
