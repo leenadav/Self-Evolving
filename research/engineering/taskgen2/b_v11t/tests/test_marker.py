@@ -31,5 +31,31 @@ class M(unittest.TestCase):
         self.assertGreater(done, 5)
 
 
+    def test_make_control_writes_manifest_twins_and_exclusions(self):
+        import tempfile, shutil, subprocess
+        sp = S.load(mode="test", seed="test-seed-not-a-dev-draw")
+        _, tasks = PL.build(sp, V.make_dev(64))
+        root = tempfile.mkdtemp(); rows = []
+        for k, t in enumerate(tasks[32:42]):
+            d = os.path.join(root, "t%d" % k); os.makedirs(d)
+            open(os.path.join(d, "engine.py"), "w").write(t["task"]["engine_src"])
+            with open(os.path.join(d, "probes_train.jsonl"), "w") as f:
+                for m, l, _ in t["parts"]["train"]:
+                    f.write(json.dumps({"hex": m.hex(), "label": l}) + "\n")
+            o = os.path.join(root, "o%d.py" % k); open(o, "w").write(t["task"]["oracle_src"])
+            rows.append({"task": d, "oracle": o})
+        json.dump(rows, open(os.path.join(root, "rows.json"), "w"))
+        out = os.path.join(root, "ctl")
+        r = subprocess.run([sys.executable, "-B", os.path.join(os.path.dirname(HERE), "bv11t_make_control.py"), os.path.join(root, "rows.json"), out, "0.5", "s"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        man = json.load(open(os.path.join(out, "manifest.json"))); ex = json.load(open(os.path.join(out, "excluded.json")))
+        self.assertEqual(len(man) + len(ex), 10)
+        for e in man:
+            self.assertEqual(set(e), {"task", "control", "twin", "gap_line", "form"})
+            before = [json.loads(l)["hex"] for l in open(os.path.join(e["twin"], "probes_train.jsonl"))]
+            after = [json.loads(l)["hex"] for l in open(os.path.join(e["control"], "probes_train.jsonl"))]
+            self.assertEqual(len(before), len(after)); self.assertNotEqual(before, after)
+
+
 if __name__ == "__main__":
     unittest.main()
