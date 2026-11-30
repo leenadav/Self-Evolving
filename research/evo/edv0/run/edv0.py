@@ -102,10 +102,12 @@ def rank_by_contract(gaps, observations=None):
 
 
 class Run(object):
-    def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None):
+    def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add"):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
+        assert localize in ("add", "reorder", "off")   # "reorder": the PI's dev-only ablation (M1 sites reordered, none added)
+        self.localize_mode = localize
         if not isinstance(cand_cap, int) or cand_cap < 1:
             raise ValueError("cand_cap must be a positive int (checks per gap)")
         if expect_cand_cap is not None and expect_cand_cap != cand_cap:
@@ -119,7 +121,7 @@ class Run(object):
         self.loop = L.Loop(self.store, self.evidence, self.acquire, self.verify, rerun=self.rerun,
                            make_artifact=self.make_artifact)
         self.store.append("verification", "supplied", {"stage": "run_start", "gate": gate.kind, "adapter": type(adapter).__name__,
-                                                       "tree": adapter.tree_id(), "cand_cap": cand_cap, "expect_cand_cap": expect_cand_cap, "budget_unit": "checks", "labels": labels, "economics_decides": DECIDE,
+                                                       "tree": adapter.tree_id(), "cand_cap": cand_cap, "expect_cand_cap": expect_cand_cap, "budget_unit": "checks", "labels": labels, "localize": localize, "economics_decides": DECIDE,
                                                        "m1_vocabulary": getattr(adapter, "m1_vocab", None),
                                                        "boundary_share": O.BOUNDARY_SHARE})
 
@@ -199,12 +201,20 @@ class Run(object):
         if self.labels == "withheld" and hasattr(self.ad, "introspect"):
             cat = self.ad.introspect().get("families") or ()
         fam, prov, basis = LZ.gap_family(obs, self.labels, cat)
-        fs = LZ.family_sites(library_files(self.ad), fam) if fam else []
+        mode = getattr(self, "localize_mode", "add")
+        fs = LZ.family_sites(library_files(self.ad), fam) if fam and mode != "off" else []
+        if mode == "reorder":   # keep only M1's own sites, in family-first order: nothing is added
+            m1s = {(st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line")) for st in (m1.get("sites") or [])}
+            fpaths = {st["path"] for st in fs}
+            fs = [dict(st, origin="m1:reordered") for st in (m1.get("sites") or [])
+                  if (st.get("path") or "go/internal/" + st.get("file", "")) in fpaths
+                  and (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line")) in m1s]
         for st in fs:
             st.setdefault("file", st["path"][len("go/internal/"):] if st["path"].startswith("go/internal/") else st["path"])
         sites = LZ.order_sites(m1.get("sites") or [], fs)
         self.cur["family_sites"] = fs
-        self.store.append("verification", prov, {"stage": "localize", "gap": gid, "family": fam, "basis": basis, "n_family_sites": len(fs),
+        self.store.append("verification", prov, {"stage": "localize", "gap": gid, "family": fam, "family_source": prov, "basis": basis,
+                                                 "sites_source": "acquired: introspection of the clone's source", "mode": mode, "n_family_sites": len(fs),
                                                  "sites": ["%s:%s-%s %s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"),
                                                                             st.get("origin", "m1")) for st in sites[:10]],
                                                  "m1_sites": ["%s:%s-%s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"))

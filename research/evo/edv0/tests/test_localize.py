@@ -82,3 +82,38 @@ class Localize(unittest.TestCase):
         d2 = "--- a/go/internal/framed/wire.go\n+++ b/go/internal/framed/wire.go\n@@ -1,5 +1,5 @@\n"
         self.assertEqual(LZ.site_rank(d2, fs), 1)
         self.assertIsNone(LZ.site_rank("--- a/go/x.go\n+++ b/go/x.go\n@@ -1 +1 @@\n", fs))
+
+
+class FakeAd(object):
+    def __init__(self):
+        self.calls = 0
+
+    def library_files(self):
+        return FILES
+
+    def observations(self, gap):
+        return [ob("tacacs-plus", "malformed"), ob("tacacs-plus", "malformed")]
+
+    def tree_id(self):
+        return "t"
+
+
+class RunLocalize(unittest.TestCase):
+    def mk(self, mode):
+        import tempfile
+        from run import edv0 as E
+        from run import gate_client as G
+        d = tempfile.mkdtemp()
+        r = E.Run(FakeAd(), G.LocalGateStub(lambda req: (False, "x")), os.path.join(d, "l.jsonl"), cand_cap=10, localize=mode)
+        r.cur = {"gap": "g"}
+        return r
+
+    def test_add_adds_family_functions_reorder_only_reorders(self):
+        m1 = {"sites": [{"path": "go/internal/engine/hpack.go", "file": "engine/hpack.go", "start_line": 1, "end_line": 1},
+                        {"path": "go/internal/framed/sessions.go", "file": "framed/sessions.go", "start_line": 1, "end_line": 9}]}
+        add = self.mk("add").localize(m1, "g")["sites"]
+        self.assertEqual(add[0]["function"], "NewTACACS")
+        self.assertEqual(len(add), 3)
+        reo = self.mk("reorder").localize(m1, "g")["sites"]
+        self.assertEqual([s["path"] for s in reo], ["go/internal/framed/sessions.go", "go/internal/engine/hpack.go"])
+        self.assertEqual(self.mk("off").localize(m1, "g")["sites"], m1["sites"])
