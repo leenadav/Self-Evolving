@@ -188,7 +188,11 @@ not):
 
 **Schedule.** For independent alternatives with success probability p_i and cost c_i, the expected cost to the
 first success is minimised by trying them in decreasing p_i / c_i. This is the classical sequential-search ordering
-result, cited from memory and not yet checked against a free copy: Mitten 1960; Simon and Kadane 1975. The
+result of Simon and Kadane (1975). It was checked against free summaries:
+[Geiger and Dechter](https://dang.cs.technion.ac.il/conf_papers/GeigerB91.pdf) and
+[IJCAI 1983](https://ijcai.org/proceedings/1983/191). Mitten (1960) is listed as earlier work and was not checked.
+Geiger and Dechter also show that when one attempt changes the others, a static order is no longer optimal and
+dynamic strategies are needed. The
 alternatives here are not independent, and each p is conditional on the earlier steps. The table is therefore a
 heuristic for M2's operator scheduler, not a theorem about it.
 
