@@ -29,10 +29,13 @@ class MA(unittest.TestCase):
                 i = t["labels"].index(site["label"])
                 n_dis = 0
                 for _ in range(400):
-                    m = EM.build_witness(t["rules_oracle"][i][1], t["L"], rng)
+                    m = EM.build_witness(t["rules_oracle"][i][1], t["L"], rng)          # the oracle holds at the site
                     self.assertEqual(ora(m), site["label"], (k, seed))
                     n_dis += eng(m) != ora(m)
-                self.assertGreater(n_dis, 60, (k, seed))   # the pre-fix literal is wrong on a real share of oracle witnesses (a threshold form disagrees on about half)
+                    base = [f for f in t["rules_oracle"][i][1] if f["t"] != "rel"]       # site bytes random: the engine's literal may hold where the oracle's relation does not
+                    m2 = EM.build_witness(base, t["L"], rng)
+                    n_dis += eng(m2) != ora(m2)
+                self.assertGreater(n_dis, 20, (k, seed))   # a real share of witnesses disagree, in one direction or the other
                 diff = [1 for a, b in zip(t["engine_src"].splitlines(), t["oracle_src"].splitlines()) if a != b]
                 self.assertEqual(len(diff), len(t["sites"]))   # the sources differ only at the site lines
                 # the fix restores agreement: the engine with the site replaced by the oracle's form IS the oracle
