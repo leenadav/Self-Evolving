@@ -111,6 +111,7 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
         r.ad, r.seed, r.labels, r.cap = proto, seed, labels, cand_cap
         r.checks, r._wkeys, r.cur = {}, set(), None    # 12e397a attributes; none of the bound methods charges
         r.localize_mode = "add"                          # fd8ca60; the bound methods do not localize
+        r.use_length_knowledge = False                   # the arms' knowledge is the shared one (adapter records only)
         return r
 
     def extra(gap, knowledge, proto):
