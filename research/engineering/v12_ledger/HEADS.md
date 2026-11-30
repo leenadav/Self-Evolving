@@ -9,7 +9,10 @@ The live ledger is /mnt/project-files/v12_ledger/ledger.jsonl; this directory ca
 (entry 2, 4202 start, head 0e6511c1e7b170b39dca968a9a4d7d1356bc5e68f6ddb4b7da29d1a6ff4adbb7, at 09:12:06)
 | 2026-11-30 10:45:41 | 8 | 29e88c3237660704356d9765c9ff1efda8d077721a72bec38e3ddf4f903390c8 |
 | 2026-11-30 11:21:07 | 9 | 53b77d434121ce5108a7e57bd92dc582650b728e8bf0b4b3c4c7fce70ae2cb37 |
+| 2026-11-30 11:24:29 | 10 | 3e9ebe0638af3642a45d61af701734831d01d26c417b75edb3c3925a0f216be2 |
+| 2026-11-30 11:24:43 | 11 | e660393d9cdcd172bdd4eae10b1ad2b69660a21fcce40cb4f364003e6349a274 |
 
 Entry 8 is rerun_after_second_interruption (CF ruling (b), refs entries 1 and 7); entry 9 ends the 4201 rerun, with
 report_sha256 f68196b90bb368aff6118148066056cb78b48e83e7241a28f2a3803899087a65. Earlier heads, same ledger: entry 4
 (4202 end) bd9907b5…, entry 6 (4203 end) 97b144f0…, entry 7 head e4c9e41d….
+Entries 10 and 11 (verdict_read_start and verdict_read_end, appended by the PI per the CF ruling) end the ledger; the copy here is byte-identical to the live ledger.
