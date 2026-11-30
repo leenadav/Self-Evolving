@@ -69,8 +69,10 @@ exhausted without an accept (spec 9B).
 
 ## Spec v2.2 (section 11) points
 
-- 11N: one arm-neutral per-gap cap for every arm; `arm_neutral_cap()` implements the proposed rule (max over all arms'
-  development per-gap check totals, rounded up to a power of two). The Theorist fixes the rule.
+- 11N / prereg section 5: one arm-neutral per-gap cap for every arm. `arm_neutral_cap()` implements the CF's ruling
+  (18:42Z): max over non-NULL arms of the nearest-rank p90 of dev checks to a verified accept, an unclosed dev gap at the
+  dev hard cap, the max instead of p90 below 10 dev gaps, rounded up to a power of two, no multiple. The SALT is the key
+  holder's (one for all arms, ledgered before D0). The CF checks both against the prereg text before any ledger entry.
 - 11O: CONVENTIONAL orders candidates (not checks inside one) by highest estimated accept probability; the check
   sequence inside a candidate is fixed by the runner.
 - 11P: `witness_disclosure()` gives the number of stored witnesses and how many still fail on D0 before any run; the

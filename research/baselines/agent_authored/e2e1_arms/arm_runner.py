@@ -232,14 +232,33 @@ def run_full(arm, make_adapter, cap, salt, triage, dev_logs=None, witnesses=None
     return out
 
 
-def arm_neutral_cap(dev_per_gap_checks):
-    """Spec 11N (proposal for the Theorist): the maximum over all arms' development per-gap check totals, rounded up
-    to a power of two. Input: {arm: [checks used per development gap]}."""
-    m = max((c for v in dev_per_gap_checks.values() for c in v), default=0)
+def arm_neutral_cap(dev_checks_to_accept, dev_hard_cap):
+    """Per-gap cap, E2E-1 prereg section 5 (the CF's ruling, 30 Nov 18:42Z; supersedes the spec's 11N proposal):
+    cap = max over all arms except NULL of the 90th percentile of per-gap checks to a verified accept on the development
+    environments; an unclosed dev gap (None) counts at `dev_hard_cap`; with fewer than 10 development gaps for an arm
+    its maximum is used instead of the 90th percentile; rounded up to a power of two; no extra multiple.
+    The 90th percentile is the nearest-rank one: the ceil(0.9 * n)-th smallest value.
+    Input: {arm: [checks to accept, or None if unclosed, per development gap]}. Returns the cap and what the ledger
+    entry must state (dev hard cap, gap counts, each arm's value)."""
+    import math
+    per_arm = {}
+    for arm, vals in sorted(dev_checks_to_accept.items()):
+        if arm == "NULL":
+            continue
+        xs = sorted(dev_hard_cap if v is None else v for v in vals)
+        if not xs:
+            continue
+        if len(xs) < 10:
+            per_arm[arm] = {"n_dev_gaps": len(xs), "statistic": "max", "value": xs[-1]}
+        else:
+            per_arm[arm] = {"n_dev_gaps": len(xs), "statistic": "p90_nearest_rank",
+                            "value": xs[int(math.ceil(0.9 * len(xs))) - 1]}
+    m = max((v["value"] for v in per_arm.values()), default=0)
     cap = 1
     while cap < m:
         cap *= 2
-    return cap
+    return {"cap": cap, "max_value": m, "dev_hard_cap": dev_hard_cap, "per_arm": per_arm,
+            "rule": "prereg section 5, CF ruling 2026-11-30T18:42Z"}
 
 
 def witness_disclosure(adapter, witnesses):

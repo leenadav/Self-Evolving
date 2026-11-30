@@ -201,9 +201,14 @@ class ArmTests(unittest.TestCase):
         by = {i["item"]: i for i in A.readout(led, 1.0)["items"]}
         self.assertEqual((by["G1"]["witness_still_failing"], by["G2"]["witness_still_failing"]), (2, 1))
 
-    def test_arm_neutral_cap_is_a_power_of_two_over_all_arms(self):
-        self.assertEqual(R.arm_neutral_cap({"FRESH-M2": [3, 17], "CONVENTIONAL": [9]}), 32)
-        self.assertEqual(R.arm_neutral_cap({"X": [16]}), 16)
+    def test_arm_neutral_cap_follows_the_cf_ruling(self):
+        r = R.arm_neutral_cap({"FRESH-M2": [3, 17, None], "CONVENTIONAL": [9], "NULL": [999]}, dev_hard_cap=20)
+        self.assertEqual(r["cap"], 32)                       # max (fewer than 10 gaps), unclosed counts at 20 -> 32
+        self.assertEqual(r["per_arm"]["FRESH-M2"]["value"], 20)
+        self.assertNotIn("NULL", r["per_arm"])
+        r = R.arm_neutral_cap({"A": list(range(1, 11)) + [None]}, dev_hard_cap=500)   # 11 gaps: p90 = 10th smallest
+        self.assertEqual((r["per_arm"]["A"]["statistic"], r["per_arm"]["A"]["value"], r["cap"]), ("p90_nearest_rank", 10, 16))
+        self.assertEqual(R.arm_neutral_cap({"A": [16]}, 64)["cap"], 16)
 
     def test_fallback_below_m_everywhere_uses_kind_cell_with_laplace(self):
         t = P.FailTable(2)
