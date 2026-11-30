@@ -38,14 +38,13 @@ hash before use and called as a black box through `arm_order`, `interleave` and 
   cost <= 2r**, minimum margin 0 (the bound is attained).
 - The production order equals my pointer-merge interleave on every case (0 mismatches). The **positional (zip) merge is a
   different definition and is non-production**: it differs on 496 of the cases; it is kept only as a labelled column.
-- **FINDING: an empty store is not the COLD order.** `arm_order(cands, None)` differs from COLD on 285 of 300 task-order
-  cases (the score uses per-task vocabulary sizes, so an empty store already ranks templates by vocabulary size; two
-  distinct scores on the checked tasks). The `interleave.py` docstring claim "an empty store gives every candidate the same
-  score, so the order is COLD exactly" does not hold. Effect: EMPTY mean +0.025 bits, worst task +0.43 bits above COLD, so
-  FRESH (COLD) is not the same arm as SELF with an empty store. The bound itself still holds. `audit.py --prod` therefore
-  exits 1 (the assertion the CF asked for fails) until the production function is changed or the claim is.
-- Stores trained on 20 E1 fixes, tested on 80 E2 to E5 tasks: TRUE +0.54 bits (worst task +1.00 bit, the bound), SHUFFLED
-  (`k_builder.shuffle`) +0.24 bits (worst +0.87), EMPTY +0.03.
+- **FINDING (fixed by the IE in PR #272): the first interleave.py (sha 7ebb6882…) did not give COLD for an empty store**:
+  `arm_order(cands, None)` differed from COLD on 285 of 300 task-order cases (per-task vocabulary sizes made the empty-store
+  score differ by template), so FRESH was not SELF with an empty store (+0.025 bits mean, +0.43 worst). The audit exited 1 on it. At the
+  fixed hash (70447cb0…d27ba; 3eeb0668… gave the same numbers) `arm_order(cands, None)` equals COLD on 300 of 300, EMPTY gain is
+  exactly 0, and `--prod` exits 0. The audit pins the final hash (override with `ECUM_PROD_SHA`, `ECUM_DIR` for a PR checkout).
+- Stores trained on 20 E1 fixes, tested on 80 E2 to E5 tasks (fixed interleave): TRUE +0.54 bits (worst task +1.00 bit, the
+  bound), SHUFFLED (`k_builder.shuffle`) +0.24 bits (worst +0.87), EMPTY 0.00.
 - kentries/1 only; the other two representations are not built by the IE's code yet.
 
 **kprior and own-formulation check** (`--v2`; kprior called only through `kp_common`'s public functions, file sha256
