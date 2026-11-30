@@ -1,0 +1,70 @@
+{
+ "t1db603b0b542": {
+  "all": false,
+  "capped": false,
+  "checks": 2213,
+  "fixes": [
+   "aspen: r6.a3 := _u8(m, 7) == _tlvcount(m, 8, len(m) - 1)"
+  ],
+  "train": true
+ },
+ "t2e855136c1cc": {
+  "all": false,
+  "capped": false,
+  "checks": 69,
+  "fixes": [
+   "marl: r4.a9 := _u8(m, 1) == len(m) - 5"
+  ],
+  "train": true
+ },
+ "t3ec6f18d1272": {
+  "all": true,
+  "capped": false,
+  "checks": 382,
+  "fixes": [
+   "amber: r3.a1 := _u8(m, 1) & 127 == len(m) - 5",
+   "xylem: r2.a1 := _u8(m, 1) & 127 == len(m) - 5"
+  ],
+  "train": true
+ },
+ "t614b4cf4bb72": {
+  "all": true,
+  "capped": false,
+  "checks": 13712,
+  "fixes": [
+   "karst: r3.a2 := _u16le(m, 4) & 16383 == len(m)",
+   "delta: r2.a2 := _u16le(m, 4) & 16383 == len(m)"
+  ],
+  "train": true
+ },
+ "t68f9f1e7cf22": {
+  "all": true,
+  "capped": false,
+  "checks": 7341,
+  "fixes": [
+   "cobalt: r7.a4 := (_u16be(m, 4) & 8191) + 6 == len(m)",
+   "cedar: r6.a4 := (_u16be(m, 4) & 8191) + 6 == len(m)"
+  ],
+  "train": true
+ },
+ "td73e9e529efc": {
+  "all": true,
+  "capped": false,
+  "checks": 10947,
+  "fixes": [
+   "indigo: r4.a4 := (_u16be(m, 4) & 4095) + 6 == len(m)",
+   "peat: r5.a4 := (_u16be(m, 4) & 4095) + 6 == len(m)"
+  ],
+  "train": true
+ },
+ "te253fe94fe1b": {
+  "all": true,
+  "capped": false,
+  "checks": 75,
+  "fixes": [
+   "flint: r2.a4 := _u16be(m, 4) + 6 == len(m)",
+   "garnet: r0.a4 := _u16be(m, 4) + 6 == len(m)"
+  ],
+  "train": true
+ }
+}
