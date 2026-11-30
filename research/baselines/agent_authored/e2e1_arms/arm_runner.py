@@ -250,6 +250,26 @@ def witness_disclosure(adapter, witnesses):
             "label": "RECHECK-WITNESS" if still else "FRESH-STRONG + witness rerun overhead"}
 
 
+def dev_table_report(dev_logs, candidate_sets, salt):
+    """Spec owner's freeze item: number of development searches, cells with >= m observations, and whether CONVENTIONAL's
+    FIRST ordering (o_0 only) on each given candidate set equals CONVENTIONAL-0u's and FLAT's. `candidate_sets` is
+    [(cluster, [candidates])], taken from D0 before the draw. Equal orders mean the frequency floor is non-informative."""
+    t2 = P.table_from_dev_logs(dev_logs, depth=2)
+    t0 = P.table_from_dev_logs(dev_logs, depth=0)
+    flat = P.FailTable(0)
+    same0, sameflat = [], []
+    for cluster, cands in candidate_sets:
+        def order(t):
+            return [c["edit"] for c in sorted(cands, key=lambda c: P.cond_key(salt, c, t, [cluster]))]
+        o2 = order(t2)
+        same0.append(o2 == order(t0))
+        sameflat.append(o2 == order(flat))
+    return {"n_dev_searches": len(dev_logs), "cells_depth2": len(t2.cells), "cells_ge_m": t2.cells_at_least(),
+            "conventional_eq_0u_all": all(same0) if same0 else None,
+            "conventional_eq_flat_all": all(sameflat) if sameflat else None,
+            "per_set": [{"eq_0u": a, "eq_flat": b} for a, b in zip(same0, sameflat)]}
+
+
 def summary_rows(results):
     """One row per arm per fraction: admitted, checks (by type), CPU and elapsed (A and B), kept apart."""
     rows = []
@@ -279,6 +299,9 @@ def sha256_file(path):
 
 def manifest(extra=None):
     m = {"schema": "e2e1-arms-freeze/1", "arms": list(ARMS), "alpha": P.ALPHA, "m": P.M_MIN,
+         "tie_break": "sha256(SALT + '\\x00' + canonical edit string), hex ascending (policies.salted_rank)",
+         "backoff": "(kind, last 2 obs) -> (kind, last obs) -> (kind, ()); first cell with >= m tries; if none, "
+                    "(kind, ()) with Laplace even below m; an empty cell gives 1/2",
          "fractions": list(FRACTIONS), "code": {}}
     for f in CODE_FILES:
         p = os.path.join(HERE, f)

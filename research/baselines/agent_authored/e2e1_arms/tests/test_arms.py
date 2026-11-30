@@ -205,6 +205,26 @@ class ArmTests(unittest.TestCase):
         self.assertEqual(R.arm_neutral_cap({"FRESH-M2": [3, 17], "CONVENTIONAL": [9]}), 32)
         self.assertEqual(R.arm_neutral_cap({"X": [16]}), 16)
 
+    def test_fallback_below_m_everywhere_uses_kind_cell_with_laplace(self):
+        t = P.FailTable(2)
+        t.record("k", ["a", "b"], True)                     # 1 try everywhere, every cell < M_MIN
+        self.assertAlmostEqual(t.p_fail("k", ["a", "b"]), (1 + 1) / (1 + 2))
+        self.assertAlmostEqual(t.p_fail("k", ["z"]), (1 + 1) / (1 + 2))
+
+    def test_witness_reruns_can_consume_the_cap_and_are_reported(self):
+        _, led = run("RECHECK-WITNESS", cap=2)
+        ro = A.readout(led, 1.0)
+        self.assertEqual(ro["items_cap_spent_on_witness_reruns"], ["G1", "G2"])
+        self.assertEqual(ro["n_admitted"], 0)
+
+    def test_dev_table_report_flags_non_informative_floor(self):
+        sets = [("unknown_verdict", gap_cands("A", "const_replace", "0xcafe"))]
+        r = R.dev_table_report(DEV_LOGS, sets, SALT)
+        self.assertEqual(r["n_dev_searches"], 4)
+        self.assertFalse(r["conventional_eq_flat_all"])
+        self.assertTrue(R.dev_table_report([], sets, SALT)["conventional_eq_flat_all"])
+        self.assertIn("x00", R.manifest()["tie_break"])
+
     def test_dev_verify_is_a_check_and_invalid_never_reaches_the_gate(self):
         ad, led = run("FRESH-M2", adapter=DevToy())
         subs = [e for k, e in ad.calls if k == "submit"]

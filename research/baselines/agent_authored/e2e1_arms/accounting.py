@@ -79,7 +79,7 @@ def readout(ledger_json, fraction):
         if it not in per:
             order.append(it)
             per[it] = {"item": it, "closed": False, "admitted_edit": None, "checks": 0, "builds": 0, "submissions": 0,
-                       "layout": 0, "dev": 0, "witness": 0, "witness_still_failing": 0, "cpu_s": 0.0, "elapsed_s": 0.0, "outcome": "abstain_budget"}
+                       "layout": 0, "dev": 0, "witness": 0, "witness_still_failing": 0, "cap_spent_on_witness_reruns": False, "cpu_s": 0.0, "elapsed_s": 0.0, "outcome": "abstain_budget"}
         p = per[it]
         gc = ev.get("gap_checks")
         if gc is not None and gc > lim:
@@ -89,6 +89,8 @@ def readout(ledger_json, fraction):
             p["checks"] = max(p["checks"], gc)
             key = {"build": "builds", "dev": "dev", "submit": "submissions", "layout": "layout", "witness": "witness"}[ev["op"]]
             p[key] += 1
+            if ev["op"] == "witness" and gc >= lim:
+                p["cap_spent_on_witness_reruns"] = True
             if ev["op"] == "witness" and ev.get("still_fails"):
                 p["witness_still_failing"] += 1
         if ev["op"] == "submit" and ev.get("accept"):
@@ -105,5 +107,6 @@ def readout(ledger_json, fraction):
             "counts": tot,
             "cpu_s": {"A": round(cpu_a, 6), "B": round(cpu_a + acq["cpu_s"], 6)},
             "elapsed_s": {"A": round(wall_a, 6), "B": round(wall_a + acq["elapsed_s"], 6)},
+            "items_cap_spent_on_witness_reruns": [p["item"] for p in items if p["cap_spent_on_witness_reruns"]],
             "acquisition": {k: (round(v, 6) if isinstance(v, float) else v) for k, v in acq.items()},
             "items": items}

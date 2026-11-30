@@ -21,7 +21,9 @@ PR #6 history.
 
 Observations: o_0 is the item's M1 cluster kind; each failed candidate adds its outcome class (`layout_reject`,
 `build_fail`, `dev:invalid`, `dev:unknown`, `gate:<reason class>`). Laplace alpha = 1, back-off threshold m = 3
-(spec 9F, fixed, not tuned). Ties always by sha256(SALT + canonical edit) (spec 9E).
+(spec 9F, fixed, not tuned). Back-off: the first of (kind, last 2 obs), (kind, last obs), (kind, ()) with >= m tries;
+if none has m tries, (kind, ()) is used anyway with Laplace, and an empty cell gives 1/2 (planted test). Ties always by
+sha256(SALT + "\x00" + canonical edit), hex ascending (spec 9E; the separator is in the manifest text).
 
 ## Common frame (spec 0, 8, 9)
 
@@ -49,7 +51,9 @@ exhausted without an accept (spec 9B).
    (`search_log` argument, the format `policies.table_from_dev_logs` reads) and the development failure witnesses.
 2. Build T (depth 2 and 0) and the witness store from those logs; report the number of development gaps and the
    number of cells with >= m observations; if CONVENTIONAL orders like CONVENTIONAL-0u/FLAT on the E2E-1 candidate
-   sets, report the floor as non-informative.
+   sets, report the floor as non-informative: `dev_table_report()` gives the search count, cells >= m and that flag.
+   For RECHECK-WITNESS, `witness_disclosure()` gives the witness count and how many still fail on D0; the readout lists
+   items whose cap was consumed by reruns alone.
 3. `python3 -B arm_runner.py --manifest` gives the code hashes; add T's sha256, the witness store's, the SALT ledger
    entry, the gap order and the core triage hash (`load_core_triage`) and commit the manifest in a ledger entry. No
    code edit afterwards.
