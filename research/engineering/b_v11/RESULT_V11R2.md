@@ -15,5 +15,5 @@ All four lower bounds are at or below 0 (fail needs one above 0); no point estim
 
 ## Limits
 - The pass is read with the CF's limit (ledger entry 13): the V12-ks control detects only strong leaks (a marker on every input), so the pass does not exclude weaker within-kind leaks.
-- The top-10 B-V11g test excludes an excess of +0.10 only at about 51 tasks of the per-task variance; at 200 tasks with a design effect of 1.27 the upper bound of the interval is 0.036, below +0.10, so an excess as large as +0.10 is excluded here.
+- Power: the largest of the four needs is 51 tasks to exclude an excess of +0.10; 200 were scored, and the largest upper bound is 0.036, so an excess of +0.10 is excluded on all four tests.
 - The wrapper is not part of the frozen set; its only change is the argument that rebuilds the same task as the bundle.
