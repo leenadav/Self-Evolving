@@ -23,3 +23,13 @@ Readings
    effect is tested. The sealed pools (5, 6, 7, 8) are not touched. The key holder can run `lib_baseline.py --pool P --prior two_edit_P.json --out F` unchanged.
 5. The 2.98-bit figure in the task note was not located in the committed files (grep finds 2.98 only in an unrelated store eval); if it is the
    sealed pools 5/6 median, run the script on them for the same table, then compare against RANDOM.
+
+## Disclosures (CF, added after the run)
+a. **Deviation from the plan, SHORT-FIRST.** The plan says "length of the added source". The code orders by `len(cand[i][2])`, the length of the whole edited
+   source (the key line also contains a dead `if False` branch that was left in). Both are monotone in the added text only up to the base engine's length, which
+   differs between tasks but is constant within one task's candidate set, so the within-task order is the same for single-edit candidates except where an edit
+   deletes text. The comparator is as run, not as planned; it is a secondary heuristic and no decision rule uses it.
+b. **CAP.** The code uses `library.CAP`, which is `cross_donor.CAP = 30000`, the plan's value. It was not reached (largest N is 7,503).
+c. **Code pin.** `lib_baseline.py` was committed together with the results, after the run, not with the plan. Its sha256 is `586ad43851da…`
+   (`sha256sum lib_baseline.py`, first 12 hex). Every one of the 13 demo tasks has k = 1 (one passing candidate), so RANDOM is the uniform-rank case and no
+   effect of the pass-set size is tested.
