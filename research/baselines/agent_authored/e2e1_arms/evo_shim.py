@@ -63,6 +63,9 @@ def load_system(edv0_dir, seed, expect_cand_cap=None):
     if edv0_dir not in sys.path:
         sys.path.insert(0, edv0_dir)
     from run import edv0 as RUN   # noqa: E402
+    if not os.path.realpath(getattr(RUN, "__file__", "") or "").startswith(os.path.realpath(edv0_dir) + os.sep):
+        raise ImportError("run.edv0 was loaded from %r, not from %s (a module named run/core shadows it)"
+                          % (getattr(RUN, "__file__", None), edv0_dir))
     closure = {}
     root = os.path.realpath(edv0_dir) + os.sep
     for name in sorted(sys.modules):                   # every loaded module of the edv0 tree, imported now or earlier
