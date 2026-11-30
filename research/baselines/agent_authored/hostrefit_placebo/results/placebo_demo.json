@@ -1,0 +1,140 @@
+{
+ "blind": {
+  "attempted_mean": 6.0,
+  "attempted_range90": [
+   6,
+   6
+  ],
+  "covered_mean": 4.85,
+  "covered_range90": [
+   4,
+   6
+  ],
+  "draws": 300,
+  "per_task_p": {
+   "t2e855136c1cc": {
+    "abstain": 1.0,
+    "cover": 0.0,
+    "wrong": 0.0
+   },
+   "t3ec6f18d1272": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "t4318b25fe890": {
+    "abstain": 1.0,
+    "cover": 0.0,
+    "wrong": 0.0
+   },
+   "t614b4cf4bb72": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "t68f9f1e7cf22": {
+    "abstain": 0.0,
+    "cover": 0.39,
+    "wrong": 0.61
+   },
+   "ta5b03c9d93cf": {
+    "abstain": 1.0,
+    "cover": 0.0,
+    "wrong": 0.0
+   },
+   "td73e9e529efc": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "te253fe94fe1b": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "tef9af5901a65": {
+    "abstain": 0.0,
+    "cover": 0.46,
+    "wrong": 0.54
+   }
+  },
+  "wrong_mean": 1.15,
+  "wrong_range90": [
+   0,
+   2
+  ],
+  "wrong_rate": 0.19166666666666665
+ },
+ "d3": {
+  "attempted": 6,
+  "covered": 6,
+  "tasks": 9,
+  "wrong": 0
+ },
+ "siteblind": {
+  "attempted_mean": 6.0,
+  "attempted_range90": [
+   6,
+   6
+  ],
+  "covered_mean": 6.0,
+  "covered_range90": [
+   6,
+   6
+  ],
+  "draws": 300,
+  "per_task_p": {
+   "t2e855136c1cc": {
+    "abstain": 1.0,
+    "cover": 0.0,
+    "wrong": 0.0
+   },
+   "t3ec6f18d1272": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "t4318b25fe890": {
+    "abstain": 1.0,
+    "cover": 0.0,
+    "wrong": 0.0
+   },
+   "t614b4cf4bb72": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "t68f9f1e7cf22": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "ta5b03c9d93cf": {
+    "abstain": 1.0,
+    "cover": 0.0,
+    "wrong": 0.0
+   },
+   "td73e9e529efc": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "te253fe94fe1b": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   },
+   "tef9af5901a65": {
+    "abstain": 0.0,
+    "cover": 1.0,
+    "wrong": 0.0
+   }
+  },
+  "wrong_mean": 0.0,
+  "wrong_range90": [
+   0,
+   0
+  ],
+  "wrong_rate": 0.0
+ }
+}
