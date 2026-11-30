@@ -146,3 +146,34 @@ class FailClosed(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SameTriageForEveryArm(unittest.TestCase):
+    """CF 21:22Z (2): SYSTEM (Run.evidence) and an arm (adapter evidence straight into core triage) give one label."""
+
+    def test_indicator_present_and_absent(self):
+        from run import edv0 as E
+
+        class Ad(object):
+            def __init__(self, ev):
+                self.ev = ev
+
+            def evidence(self, m1):
+                return dict(self.ev)
+
+            def tree_id(self):
+                return "t"
+        base = {"n_samples": 40, "high_entropy_share": 0.97, "has_structure": False, "family_hint": "x"}
+        for ind in ("detector encryption layer tls on 6 of 8 gap inputs", None):
+            ev = dict(base, encryption_indicator=ind)
+            d = tempfile.mkdtemp()
+            try:
+                from run import gate_client as G
+                run = E.Run(Ad(ev), G.LocalGateStub(lambda r: (False, "x")), os.path.join(d, "l.jsonl"), cand_cap=5)
+                run.cur = {"gap": "g"}
+                system = T.triage(run.evidence({"id": "g", "m1": {}}))[0]
+                arm = T.triage({k: v for k, v in ev.items() if k != "family_hint"})[0]
+                self.assertEqual(system, arm, ind)
+                self.assertEqual(system, "encrypted" if ind else T.ABSTAIN)
+            finally:
+                shutil.rmtree(d)
