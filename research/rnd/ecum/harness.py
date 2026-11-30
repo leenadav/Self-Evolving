@@ -70,15 +70,16 @@ import accept_log as AL  # noqa: E402
 import audit_input as AI  # noqa: E402
 import harm_stop as HS  # noqa: E402
 import k_builder as KB  # noqa: E402
+import m3_trace as MT  # noqa: E402
 import representations as R  # noqa: E402
 import solver as SV  # noqa: E402
 
 SCHEMA = "ecum-chain/1"
 RUN_SCHEMA = "ecum-run/1"
 LOGGED = ("SELF",)
-STORE_ARMS = ("FRESH", "SELF", "SHUFFLED", "IRRELEVANT", "ORACLE")
+STORE_ARMS = ("FRESH", "SELF", "SHUFFLED", "IRRELEVANT", "ORACLE", "A0")
 CODE = ("harness.py", "SHARED_BASE.json", "solver.py", "interleave.py", "representations.py", "k_builder.py",
-        "kjoint_builder.py", "plib.py", "accept_log.py", "audit_input.py", "harm_stop.py",
+        "kjoint_builder.py", "plib.py", "m3_chain.py", "m3_ceiling.py", "m3_trace.py", "accept_log.py", "audit_input.py", "harm_stop.py",
         "../t_space/t_space.py", "../t_space/t_adapter.py")
 DEMO = "/mnt/project-files/t_public/demo_pool"
 PUBLIC = ["engine.py", "probes_train.jsonl"]
@@ -210,6 +211,7 @@ class Chain:
         self.order = 0
         self.harm = {}
         self.moved = {}
+        self.degenerate = {}
 
     # 1. stores
     def _timed_build(self, log_path):
@@ -232,11 +234,15 @@ class Chain:
 
     def store_for(self, arm, j):
         """(bytes, kbuilder_cpu_seconds, audit dict or None)."""
-        if arm == "FRESH":
+        if arm in ("FRESH", "A0"):
+            # A0 is the same frozen solver with an empty store and no K-builder (PREREG_E_CUM §3): it differs from
+            # FRESH only in the arm label, so its order is COLD and its K-builder charge is 0
             return b"", 0.0, None
         if arm == "ORACLE":
             with open(self.spec["oracle_stores"][str(j)], "rb") as f:
-                return f.read(), 0.0, None
+                b = f.read()
+            logs = self.spec.get("oracle_logs") or {}
+            return b, 0.0, ({"oracle_log": logs[str(j)]} if str(j) in logs else None)
         stopped = self.stopped_from is not None and j >= self.stopped_from
         if arm == "SELF" and stopped:
             return b"", 0.0, {"stopped": True}
@@ -252,6 +258,9 @@ class Chain:
             sb = self.rep.shuffle(b, seed)
             cpu += time.process_time() - t0
             self.moved[j] = round(self.rep.moved_fraction(b, sb), 6)  # CF condition 5, sealed per store
+            # "SHUFFLED degenerate" (CF ruling): the shuffle left the claimed joints unchanged; counted, never re-run
+            self.degenerate[j] = {"degenerate": self.rep.joints(sb) == self.rep.joints(b),
+                                  "n_entries": self.rep.n_entries(b)}
             return sb, cpu, {"log": self.self_log, "source_arm": "SELF", "shuffle_seed": seed}
         if arm == "IRRELEVANT":
             n = self.rep.n_entries(b)
@@ -296,20 +305,40 @@ class Chain:
         self.audit.add_canary(arm, self.chain, j, tid, self.order, name, marker, start, t["later_stage_files"])
         res = os.path.join(ws, "result.json")
         prefix = (self.spec.get("arm_argv_prefix") or {}).get(arm, [])
-        argv = prefix + [sys.executable, "-I", "-B", os.path.join(HERE, "solver.py"), "--task", ws, "--store",
-                         store_path, "--cap", str(self.cap), "--out", res, "--rep", self.rep_name]
+        m3 = SV.is_m3(ws)
+        trace = os.path.join(ws, "access_trace.json")
+        if m3:
+            SV.m3_check_id(ws)  # harness side: the draw is the assembled one (the arm never reads the id fields)
+            launch = [sys.executable, "-I", "-B", os.path.join(HERE, "m3_trace.py"), "--trace", trace, "--"]
+        else:
+            launch = [sys.executable, "-I", "-B", os.path.join(HERE, "solver.py")]
+        argv = prefix + launch + ["--task", ws, "--store", store_path, "--cap", str(self.cap), "--out", res,
+                                  "--rep", self.rep_name]
         r = subprocess.run(argv, capture_output=True, timeout=self.spec.get("task_timeout", 3600))
         if r.returncode != 0:
             raise Invalid("arm %s task %s exit %d: %s" % (arm, tid, r.returncode, r.stderr[-400:]))
+        trace_sha, accessed = None, None
+        if m3:
+            ok, why = MT.check(trace)
+            if not ok:
+                raise Invalid("arm %s task %s: task access trace: %s" % (arm, tid, why))
+            trace_sha = sha_file(trace)
+            with open(trace) as f:
+                accessed = sorted(json.load(f)["accessed"])
         with open(res) as f:
             out = json.load(f)
         if not (isinstance(out.get("cost"), int) and 1 <= out["cost"] <= self.cap):
             raise Invalid("arm %s task %s: cost out of range" % (arm, tid))
-        task = SV.TA.Task(ws)
+        _, check = SV.load(ws)
+        validity = None
         if not out["censored"]:
-            ok, rec = SV.dev_check(task, out["candidate"])
+            ok, rec = check(out["candidate"])
             if not ok:
                 raise Invalid("arm %s task %s: the reported accept fails the dev gate" % (arm, tid))
+            if SV.is_m3(ws):
+                # the M3 pilot's validity field: the generator's sealed-gate bit on the accepted candidate, computed
+                # here after the arm returned; it goes in the row only, never in the log or a store (E3a)
+                validity = bool(SV.M3Task(ws).t.submit(out["candidate"], {}))
         if self.spec.get("verify_cost", True):
             with open(store_path, "rb") as f:
                 again = SV.solve(ws, f.read(), self.cap, self.rep_name)
@@ -320,7 +349,8 @@ class Chain:
         return {"arm": arm, "cycle": j, "task": tid, "family": t["family"], "cost": out["cost"],
                 "censored": out["censored"],
                 "candidate_sha256": sha(out["candidate"].encode()) if out["candidate"] else None,
-                "order_sha256": out["order_sha256"]}
+                "order_sha256": out["order_sha256"], "validity": validity, "access_trace_sha256": trace_sha,
+                "access_trace": accessed}
 
     def run_cycle(self, j):
         rows = []
@@ -334,6 +364,9 @@ class Chain:
                 self.audit.add_stopped(arm, self.chain, j, measured)
                 if measured != sha(b""):
                     raise Invalid("%s received a non-empty store at cycle %d after the harm stop" % (arm, j))
+            elif aud is not None and "oracle_log" in aud:
+                # the fifth store family (CF condition 4): no arm log, so the audit rebuilds it from the synthetic log
+                self.audit.add_oracle(arm, self.chain, j, aud["oracle_log"], os.path.join(self.out, "audit"), measured)
             elif aud is not None:
                 self.audit.add_store(arm, self.chain, j, aud["log"], os.path.join(self.out, "audit"), measured,
                                      source_arm=aud["source_arm"], shuffle_seed=aud.get("shuffle_seed"))
@@ -381,6 +414,7 @@ class Chain:
                 "hmac_verify": hv, "harm_stop": {str(k): v for k, v in sorted(self.harm.items())},
                 "stopped_from_cycle": self.stopped_from, "audit_input_sha256": audit_sha,
                 "shuffled_moved_fraction": {str(k): v for k, v in sorted(self.moved.items())},
+                "shuffled_degenerate": {str(k): v for k, v in sorted(self.degenerate.items())},
                 "rows_sha256": sha_file(os.path.join(self.out, "rows.jsonl")), "n_rows": len(rows)}
         with open(os.path.join(self.out, "SEAL.json"), "w") as f:
             json.dump(seal, f, indent=1, sort_keys=True)

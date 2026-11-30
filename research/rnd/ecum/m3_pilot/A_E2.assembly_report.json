@@ -1,0 +1,1631 @@
+{
+ "K": 4,
+ "assembler_sha256": "883e747c50429654348280917b16adfe2c15ffd6ae8c8bc687793a4ad8425580",
+ "chain": "A",
+ "cycles": [
+  {
+   "condition": "E1",
+   "cycle": 1,
+   "keys": [
+    3,
+    4,
+    5
+   ],
+   "last_index": 92,
+   "n": 32,
+   "seed": 202612010101,
+   "skipped": {
+    "infeasible": 0,
+    "off_key": 60,
+    "repeat": 0
+   }
+  },
+  {
+   "condition": "E1",
+   "cycle": 2,
+   "keys": [
+    3,
+    4,
+    5
+   ],
+   "last_index": 84,
+   "n": 32,
+   "seed": 202612010102,
+   "skipped": {
+    "infeasible": 0,
+    "off_key": 52,
+    "repeat": 0
+   }
+  },
+  {
+   "condition": "E2",
+   "cycle": 3,
+   "keys": [
+    3,
+    4,
+    5
+   ],
+   "last_index": 112,
+   "n": 32,
+   "seed": 202612010103,
+   "skipped": {
+    "infeasible": 0,
+    "off_key": 80,
+    "repeat": 0
+   }
+  },
+  {
+   "condition": "E2",
+   "cycle": 4,
+   "keys": [
+    3,
+    4,
+    5
+   ],
+   "last_index": 104,
+   "n": 32,
+   "seed": 202612010104,
+   "skipped": {
+    "infeasible": 0,
+    "off_key": 72,
+    "repeat": 0
+   }
+  }
+ ],
+ "declared_keys": [
+  3,
+  4,
+  5
+ ],
+ "early": "E1",
+ "feasibility": "a draw is feasible iff generate.draw returns a task (m3_task.Infeasible otherwise): a property of the generator and its tables, never of any arm or solver outcome",
+ "late": "E2",
+ "mf4": {
+  "engine_hash_repeats": 0,
+  "family_task_seed_repeats": 0,
+  "method": "skip at assembly; counted after",
+  "tasks": 128
+ },
+ "n": 32,
+ "part": "D",
+ "schema": "ecum-m3-assembly/1",
+ "seed": 2026120101,
+ "tasks": [
+  {
+   "cycle": 1,
+   "engine_sha256": "56be4813aa15f0e7016ae2127637292605a79de295ece2e4dff70c9863e8e3f4",
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "task": "A_E1_c1_i1",
+   "task_seed": 789518385461
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "4dcea9771da81f20f0ae1ec8fa19a9ecc2194b0d7284677718bc2a38117c48ef",
+   "family": [
+    "L4",
+    "D2",
+    "N3",
+    6
+   ],
+   "task": "A_E1_c1_i2",
+   "task_seed": 540281322803
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "73c07fdda7532da569120c5b756abf89b8d29d8ac0ff4257752d976b90ca7d81",
+   "family": [
+    "L1",
+    "D2",
+    "N1",
+    12
+   ],
+   "task": "A_E1_c1_i4",
+   "task_seed": 266518539610
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "7a1d011468c46e23c9d493f205ae43b6003467de7291e451ed0dc5005e1c2f88",
+   "family": [
+    "L1",
+    "D4",
+    "N2",
+    6
+   ],
+   "task": "A_E1_c1_i5",
+   "task_seed": 333432988707
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "13199719b476699e13ed1240ca226e26880de98a18f48afeae0a7e1fa92ee20d",
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "task": "A_E1_c1_i6",
+   "task_seed": 13893443362
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "945c99bffe1e756ce76a3f3e6bb0775255468634be362ac4558f2ca89a4c2033",
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    20
+   ],
+   "task": "A_E1_c1_i8",
+   "task_seed": 617478244208
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "97e74ccf35488d54c49d611583c4344731e81bb64c3247d93b495e385ff16f02",
+   "family": [
+    "L3",
+    "D3",
+    "N1",
+    30
+   ],
+   "task": "A_E1_c1_i9",
+   "task_seed": 82258678863
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "ac6d538fba3074310464dd8aff5287db6e5209d8474153cfd997483b7b3b0543",
+   "family": [
+    "L3",
+    "D2",
+    "N2",
+    6
+   ],
+   "task": "A_E1_c1_i12",
+   "task_seed": 624690756794
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "2b719b50234a78cf3ea7ed6823680dd37e5dfcc509b06062c926d8c70df333cf",
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "task": "A_E1_c1_i17",
+   "task_seed": 220170468988
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "0e599ff000104f5d2702c1dac25de1ace1e057bdd886edab24716909f03d9b06",
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    20
+   ],
+   "task": "A_E1_c1_i21",
+   "task_seed": 191971616589
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "6bb66a940b2e4bd6b83dc32ff54ca27cc540ed18181e6108a2c3e3989012e848",
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    20
+   ],
+   "task": "A_E1_c1_i22",
+   "task_seed": 568950744912
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "fe10c3f1ca2c62301b9b558d66cc8e29ea14c61a9947456e3bd4af97761b653f",
+   "family": [
+    "L4",
+    "D2",
+    "N3",
+    6
+   ],
+   "task": "A_E1_c1_i23",
+   "task_seed": 567207491273
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "c50198984865ed5903aee089dcd85b3c7d6aa61e6177c59710e0676ff3d43890",
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "task": "A_E1_c1_i28",
+   "task_seed": 385159969519
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "2fec967dcd530626acfe9d8c265f1e1f429aa8de9c4eb0b0e1f747640c88694e",
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "task": "A_E1_c1_i30",
+   "task_seed": 444154751796
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "f58f75c00b2377065197f28d217dd10f25b156beae6804063edab770f0a1bf6a",
+   "family": [
+    "L2",
+    "D3",
+    "N1",
+    30
+   ],
+   "task": "A_E1_c1_i31",
+   "task_seed": 426242263029
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "64541647c88bfb4e336a5f39e6d8c44404abe64053e3c6b8f4e340c6041ff900",
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    6
+   ],
+   "task": "A_E1_c1_i35",
+   "task_seed": 868754973103
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "38b59c95cc606d73f1776b9901c2512c16b43083c8d01e90ff007451349e8a54",
+   "family": [
+    "L1",
+    "D2",
+    "N1",
+    12
+   ],
+   "task": "A_E1_c1_i40",
+   "task_seed": 460619330737
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "591f6c87c1adcdf14c768acda38ace4d03ee2feea984b802e155727028641f12",
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "task": "A_E1_c1_i49",
+   "task_seed": 1093516230803
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "fbbf90a08e9fa29a08e112c12306894192be59d63727eef9a8865d852fd7a2df",
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "task": "A_E1_c1_i50",
+   "task_seed": 200907249341
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "5f45756326b00e04d35e36a6e953eb82f998654f01da6ac4891824f73f757a08",
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "task": "A_E1_c1_i59",
+   "task_seed": 908121542232
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "0ada1702de04aca8b4ef68ecfb2544d5b25b063f95b06346daf79dfbe980147a",
+   "family": [
+    "L4",
+    "D2",
+    "N3",
+    6
+   ],
+   "task": "A_E1_c1_i62",
+   "task_seed": 1049122203676
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "ede475a49eed11919fbf48cdc1b227e4579fe98b720ffb5494c330aa7c505ce5",
+   "family": [
+    "L4",
+    "D4",
+    "N3",
+    20
+   ],
+   "task": "A_E1_c1_i64",
+   "task_seed": 421472095987
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "b3c3ecc56c45be39803eab8efc2d56b3c4d38d392b0e1ee198fdae302f9ab7dc",
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "task": "A_E1_c1_i65",
+   "task_seed": 31617750839
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "67be9e4e620c702c1521e354f3a09d1becaf3dbac3baab52aacbfd646770e3e5",
+   "family": [
+    "L4",
+    "D3",
+    "N1",
+    6
+   ],
+   "task": "A_E1_c1_i66",
+   "task_seed": 297717359033
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "48d17f30007c4f033b78e1413a0aa868e8d9009d9f4a28c32bf56210052c8d14",
+   "family": [
+    "L4",
+    "D3",
+    "N1",
+    6
+   ],
+   "task": "A_E1_c1_i67",
+   "task_seed": 64426999688
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "65fccead76be4f6637074454edd156679f43946402583a286231f97b68522b1c",
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    20
+   ],
+   "task": "A_E1_c1_i71",
+   "task_seed": 906295775464
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "2139a820017cb0d0e2f9b3ac31492f30bcdc161af1da60af7f98ec21b3043b59",
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "task": "A_E1_c1_i73",
+   "task_seed": 68577665643
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "4c224338fc7f971dbb23a3dc8235ca6fd5881b7b1e90e297d12e64fda7a00b85",
+   "family": [
+    "L4",
+    "D3",
+    "N1",
+    6
+   ],
+   "task": "A_E1_c1_i79",
+   "task_seed": 737995688440
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "c6339870e61979bdf37fe1903005465a4fd66448a2d8cdd37af0061689dd8839",
+   "family": [
+    "L4",
+    "D4",
+    "N3",
+    20
+   ],
+   "task": "A_E1_c1_i80",
+   "task_seed": 282823381815
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "38105baf4934c64e39d1733e7726b73fd9157878cac2e767884ccc5c3fa931d4",
+   "family": [
+    "L3",
+    "D4",
+    "N1",
+    30
+   ],
+   "task": "A_E1_c1_i89",
+   "task_seed": 881057839068
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "2fa45068e7ef750c6c8c847c131f997e01e64cb38546082ebf83651793a04fa3",
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "task": "A_E1_c1_i91",
+   "task_seed": 494590030499
+  },
+  {
+   "cycle": 1,
+   "engine_sha256": "8dc695e91221834db89d9739830dd62b64e551e6c0b8cf7d5edd6ece5537957b",
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "task": "A_E1_c1_i92",
+   "task_seed": 479106488393
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "861e127cbd8f20412124393349235b16f2c386809fa101466d2abd043e60c5f5",
+   "family": [
+    "L2",
+    "D2",
+    "N1",
+    12
+   ],
+   "task": "A_E1_c2_i1",
+   "task_seed": 387794806093
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "44f1b32cb3159d4f315eb0f18a6e23977fe7b32aa80c7662f34d381aab06e8af",
+   "family": [
+    "L3",
+    "D3",
+    "N1",
+    30
+   ],
+   "task": "A_E1_c2_i4",
+   "task_seed": 276863059211
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "68bb9483829d80d3f18309bc5d20577f029dd164391d2543aab27c6c14aed3b7",
+   "family": [
+    "L3",
+    "D1",
+    "N1",
+    6
+   ],
+   "task": "A_E1_c2_i6",
+   "task_seed": 627506035583
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "b5353019bb1d63cb500b405bf2e50706ef183e5a12d05b73aac3c7c6ee6b106b",
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    20
+   ],
+   "task": "A_E1_c2_i8",
+   "task_seed": 343838902660
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "5d0d07129fd3591ca0e56208e27b9aa328b656b0693c75dc5434c5798aca8a2f",
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "task": "A_E1_c2_i10",
+   "task_seed": 58283345791
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "40e24377f9aefbddbd617ad1ab632b10ae15aad62124ae429199be2784a4a5fd",
+   "family": [
+    "L1",
+    "D4",
+    "N2",
+    6
+   ],
+   "task": "A_E1_c2_i11",
+   "task_seed": 519028096818
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "0c7b495dd32347b40497834eeb9fde10f9944ce799242e0ac720f81c68293fe3",
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "task": "A_E1_c2_i18",
+   "task_seed": 48108617373
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "a18ca251d7a9c0f85ae6d673b57ad8e5c4164401a6c49c23f6cd828ca2016f62",
+   "family": [
+    "L2",
+    "D2",
+    "N1",
+    12
+   ],
+   "task": "A_E1_c2_i22",
+   "task_seed": 36858682181
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "f92bbe50fdaae0b34396fb3f6ea3284e5ca95b44773a0992585cb71f926b4b52",
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    6
+   ],
+   "task": "A_E1_c2_i24",
+   "task_seed": 199521707483
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "ebfdbe9ba944b33aa3421089531c9cd8f927cbbf747425376bea62ae7cee2d44",
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    20
+   ],
+   "task": "A_E1_c2_i27",
+   "task_seed": 448493328206
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "974ac3fe83d38ede599b5fa33fc3c293ace3233a0d103a625d1fe64295ae6288",
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "task": "A_E1_c2_i28",
+   "task_seed": 401254526491
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "b18f5ff7c4d3c05d657ff711822b5608ff63f095b59f7543e37b0543336c05b5",
+   "family": [
+    "L2",
+    "D2",
+    "N1",
+    12
+   ],
+   "task": "A_E1_c2_i30",
+   "task_seed": 537255238422
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "7a54522f0bad224e98d9bb5228a49b9b21df27cbceff21224951c65dce1096aa",
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    20
+   ],
+   "task": "A_E1_c2_i32",
+   "task_seed": 789874930047
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "db80da0c695a1326df58fed08a6b8ce0887539bbcd2d98abe7a5fb4a9922291f",
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    6
+   ],
+   "task": "A_E1_c2_i33",
+   "task_seed": 210321302926
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "dcf2d7c0f14189a4dfa1c2cfa135d10822080cb12e336d1f26a96a1bb7dc0807",
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    30
+   ],
+   "task": "A_E1_c2_i35",
+   "task_seed": 232468405360
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "517354dd5350d4d302850597db140f63a8d2f98974d1d3c7b08a9e4a303d0b5c",
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    6
+   ],
+   "task": "A_E1_c2_i36",
+   "task_seed": 801210183306
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "fe1d5a008fb882c84565247d3be2456bc0f58fa8143fe098a6626eafdc675738",
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "task": "A_E1_c2_i42",
+   "task_seed": 316579170193
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "7e12f9afa4357081ca5eb27585a4142041548186f3ae54162e809d61e4445b45",
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    30
+   ],
+   "task": "A_E1_c2_i46",
+   "task_seed": 426373971110
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "9bdca6d1b7f05db954a58440e6b5b011dee5d7f481e16352b6c91e38ae237343",
+   "family": [
+    "L1",
+    "D1",
+    "N1",
+    12
+   ],
+   "task": "A_E1_c2_i49",
+   "task_seed": 316614552816
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "c0db7e5e3403b32f531ad0368f1fe872294c62a0f1ea281bd0023344148aa6ed",
+   "family": [
+    "L3",
+    "D1",
+    "N1",
+    6
+   ],
+   "task": "A_E1_c2_i50",
+   "task_seed": 365027278367
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "ff80402c5c0d12ee27b1bacb5bc8d7073738af8e32b3c74041d0e3579e9a4b13",
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "task": "A_E1_c2_i51",
+   "task_seed": 899152569907
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "fda7d0479d74ce31a8bbdb49fdc21350d0cbf8d0c9778d397943cb6dd45e88db",
+   "family": [
+    "L4",
+    "D4",
+    "N3",
+    20
+   ],
+   "task": "A_E1_c2_i52",
+   "task_seed": 787575479014
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "ba33f58377f51116bb871b2aa4849afbf4dd31e28850663ebe6532d6338d8785",
+   "family": [
+    "L3",
+    "D3",
+    "N3",
+    30
+   ],
+   "task": "A_E1_c2_i57",
+   "task_seed": 477329818648
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "f9dd186f86d00ddcffccf449a575e9c2e2df0a1e147eaac607cd3de0047579f2",
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    20
+   ],
+   "task": "A_E1_c2_i58",
+   "task_seed": 531686388118
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "3c4626e4b8f875eaa44135861d84af13bc66f564132d97c0695fbdfb78f9280d",
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "task": "A_E1_c2_i63",
+   "task_seed": 150742946231
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "3de4df599cc307fa1cf2cb2c6004246ffc55c0d7cc1d02889d789d2787fd54c5",
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "task": "A_E1_c2_i64",
+   "task_seed": 714857132836
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "f1b40b912065f48dfd639bdae64dd8b16b5da163859de6b7c341b80e8e5a1c38",
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "task": "A_E1_c2_i66",
+   "task_seed": 534563331680
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "5c137a829420bf862cd1800c43823d62d387f1f0a2c1aec3389ee584f29e7046",
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    12
+   ],
+   "task": "A_E1_c2_i67",
+   "task_seed": 178404705026
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "e9a046cd850cce182ba1ecd4e07d88d60ccfa25412a06dca3b3a08a64cc25e13",
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    20
+   ],
+   "task": "A_E1_c2_i70",
+   "task_seed": 544672906644
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "c6bd40fcb7cb23d1fc30be668790c0198c3c63411ef2e954d44c90eb79d360d7",
+   "family": [
+    "L4",
+    "D2",
+    "N2",
+    6
+   ],
+   "task": "A_E1_c2_i75",
+   "task_seed": 1058720335421
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "245783465b2834d334965027f8bc470908e2e175ba14c5f6bf0573f549b2f023",
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    20
+   ],
+   "task": "A_E1_c2_i80",
+   "task_seed": 1017337084797
+  },
+  {
+   "cycle": 2,
+   "engine_sha256": "02c0aff6a291cb29dc88481424048a94e090fce6d760c674f1a35dc5e403f5ef",
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    6
+   ],
+   "task": "A_E1_c2_i84",
+   "task_seed": 139522443899
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "3e935c2495389c127102422f355362b5a145fcad34642c4f9630e9be5071d3ea",
+   "family": [
+    "L3",
+    "D3",
+    "N1",
+    30
+   ],
+   "task": "A_E2_c3_i1",
+   "task_seed": 2367279781
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "b0eb9788dc829a7cff1b32134da817d4babad4e24e342d17a7aac67374f494d6",
+   "family": [
+    "L2",
+    "D3",
+    "N2",
+    20
+   ],
+   "task": "A_E2_c3_i4",
+   "task_seed": 836550685876
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "be75ede7750cee26049843866b168501a212fa38ea28727257bf9dadc1edfcac",
+   "family": [
+    "L4",
+    "D2",
+    "N2",
+    6
+   ],
+   "task": "A_E2_c3_i5",
+   "task_seed": 440893628080
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "aa6f4972b0be54ec6c3248627fac001585881f39901f3b0b4d696b7fec21d0c8",
+   "family": [
+    "L3",
+    "D1",
+    "N1",
+    6
+   ],
+   "task": "A_E2_c3_i8",
+   "task_seed": 307131439916
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "d9c06b04131201fdd76a38e645e33f09f6a072ae55635c9d47e18595c430f2d8",
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "task": "A_E2_c3_i10",
+   "task_seed": 716611648153
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "4188cdc258179b40ec7a5df9bd300d2cccf839a2e51b30ac85a0b53e61113805",
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    12
+   ],
+   "task": "A_E2_c3_i11",
+   "task_seed": 95158118086
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "9870fcc0b4a2a40b2fb24c26403faa4d7ed80fed5041ecb5d6f160eca62deff7",
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    6
+   ],
+   "task": "A_E2_c3_i13",
+   "task_seed": 1028527722078
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "72c5b8dcc7957517dd964ba2c6c40f215ee35eef60141276b0badbe0af64e1b5",
+   "family": [
+    "L3",
+    "D2",
+    "N2",
+    6
+   ],
+   "task": "A_E2_c3_i23",
+   "task_seed": 310272048484
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "5a65f2fcbf81e9c1abe45797b87f957eefd8aaec54ddb353ae7def5f414c40d1",
+   "family": [
+    "L4",
+    "D3",
+    "N1",
+    6
+   ],
+   "task": "A_E2_c3_i24",
+   "task_seed": 210228820249
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "33838c959e348038975fbe727fb59acbc510fca47d4f2e2e80a263ea2f916247",
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    30
+   ],
+   "task": "A_E2_c3_i25",
+   "task_seed": 881417811841
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "d93fe4d5a98eac61ac6d5513fe0740e716fe4351d66469dc30f14224bf5dc776",
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    6
+   ],
+   "task": "A_E2_c3_i45",
+   "task_seed": 393619433773
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "0a6be50c741a06337d2d665326a07b07e8862f2bc07d191af0722530acde0bdf",
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "task": "A_E2_c3_i59",
+   "task_seed": 1037281297911
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "7f284660888c998ab2eb713d26be4ca6ea797a520b6e4e26a229c0a886b216d4",
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    20
+   ],
+   "task": "A_E2_c3_i65",
+   "task_seed": 572862529222
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "af2d79c2c41cffd6d7a5995eaac2f9a2a42aa03962bd0709dfdf02cfd6bbf896",
+   "family": [
+    "L3",
+    "D4",
+    "N1",
+    30
+   ],
+   "task": "A_E2_c3_i67",
+   "task_seed": 725315551193
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "78a34fde7cd3f3b175b782477073eba4f4d2ab412e7e5cba71a08ac46012f3b0",
+   "family": [
+    "L2",
+    "D3",
+    "N2",
+    20
+   ],
+   "task": "A_E2_c3_i70",
+   "task_seed": 924169131271
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "3e27093dbc7d69c2c65e91f11280f9717651a45f6e6d837b12860924acfea243",
+   "family": [
+    "L2",
+    "D3",
+    "N2",
+    20
+   ],
+   "task": "A_E2_c3_i71",
+   "task_seed": 1049241325458
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "c11b6b1772b429dfe5000ae487bf76c86f4adb8ceca3805aa85cf13c5b656c71",
+   "family": [
+    "L2",
+    "D3",
+    "N2",
+    20
+   ],
+   "task": "A_E2_c3_i74",
+   "task_seed": 133917584869
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "d742af9c5f050e63ef44b5b670ccd605731da55307ef525370b585bd2fd58b6a",
+   "family": [
+    "L4",
+    "D3",
+    "N3",
+    6
+   ],
+   "task": "A_E2_c3_i75",
+   "task_seed": 345439495728
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "4df411f3f7ece465710344f09d224c48ba131c1dc6f32f637a5e50fb5baba2a4",
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    6
+   ],
+   "task": "A_E2_c3_i77",
+   "task_seed": 972072191276
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "bc87cb7ea111ad5549ea5ad88db782d824c5c86a9c3c5ca1fdc284e0e93ec557",
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    30
+   ],
+   "task": "A_E2_c3_i79",
+   "task_seed": 514603564658
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "2b816bb1a668a6bc02d845329fde66ed18a58af5559bf8f4bddc425bb5e9300e",
+   "family": [
+    "L4",
+    "D4",
+    "N3",
+    20
+   ],
+   "task": "A_E2_c3_i80",
+   "task_seed": 89539887281
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "166cdd04c0d1fc124839db73ecc208d7095d926345e20b1d22dee69b5c51890c",
+   "family": [
+    "L4",
+    "D4",
+    "N2",
+    30
+   ],
+   "task": "A_E2_c3_i81",
+   "task_seed": 706412742322
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "02247229d852c0fb3b73b09120a26004698c72fc4fe57f450517354243e1b867",
+   "family": [
+    "L4",
+    "D3",
+    "N1",
+    6
+   ],
+   "task": "A_E2_c3_i86",
+   "task_seed": 949029603434
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "a8ac65af949034c71d1cf05a19162510535b504acf4dba99b86b28091460e900",
+   "family": [
+    "L3",
+    "D2",
+    "N2",
+    6
+   ],
+   "task": "A_E2_c3_i90",
+   "task_seed": 159324552073
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "08f300af26bf44a0eaf509d0004af8fb3cefec7db2678564edced685f06cccf2",
+   "family": [
+    "L3",
+    "D3",
+    "N1",
+    30
+   ],
+   "task": "A_E2_c3_i94",
+   "task_seed": 900165202335
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "eac9b1b1aac02b7fae62a5edcc42173834aa01397ce4ee8a46e4e232477f5a64",
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "task": "A_E2_c3_i96",
+   "task_seed": 508690470358
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "777543c9e1bffe847ffb8aa817437e52c4e0e4133b1d051c9fab5ecb78d444ae",
+   "family": [
+    "L4",
+    "D2",
+    "N3",
+    6
+   ],
+   "task": "A_E2_c3_i98",
+   "task_seed": 301473456078
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "c4f1637cc9ed67e2a58b6da1550f8eb61b6f57d46c481e0d0bf6c3c8c347135e",
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    20
+   ],
+   "task": "A_E2_c3_i99",
+   "task_seed": 777009837307
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "0c9fbe4a4c35d0724c514c6829b71872185da7b05540614bba1a204a9f52782a",
+   "family": [
+    "L2",
+    "D2",
+    "N1",
+    12
+   ],
+   "task": "A_E2_c3_i103",
+   "task_seed": 820773972203
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "bd329b62b8174d9fc37bc1d542df9215ea7c2fa8a88fd2c92fb26e92e19e85ad",
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    30
+   ],
+   "task": "A_E2_c3_i104",
+   "task_seed": 979258955714
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "0e4886afffb6cec8f860eb4085eada7146a73573e67f4fb2662b5556778ea367",
+   "family": [
+    "L4",
+    "D3",
+    "N2",
+    30
+   ],
+   "task": "A_E2_c3_i106",
+   "task_seed": 101300968953
+  },
+  {
+   "cycle": 3,
+   "engine_sha256": "22e836d64f2108796c6c90173a7bda57557dda6935636d3fb1400e75060f8a5d",
+   "family": [
+    "L2",
+    "D2",
+    "N1",
+    12
+   ],
+   "task": "A_E2_c3_i112",
+   "task_seed": 467275381808
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "08adfd2293cd418e1197977adef899d43289647f5d67228f386d30673eb367cf",
+   "family": [
+    "L4",
+    "D3",
+    "N1",
+    6
+   ],
+   "task": "A_E2_c4_i2",
+   "task_seed": 734365268438
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "0cede584bc7ca4c34676d33522d9193f318565fd75faf3f074d59d0e7f5bddec",
+   "family": [
+    "L2",
+    "D2",
+    "N1",
+    12
+   ],
+   "task": "A_E2_c4_i4",
+   "task_seed": 491395179148
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "a2062bbc1259e20df7749dc123834816afdd4bcc2c4f706e493542dcc34b368b",
+   "family": [
+    "L1",
+    "D4",
+    "N2",
+    6
+   ],
+   "task": "A_E2_c4_i6",
+   "task_seed": 703839884073
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "eccb3ec892360b6fe9669bb251c18862b73a7fa6d675a39c84700477755a90cc",
+   "family": [
+    "L4",
+    "D2",
+    "N3",
+    6
+   ],
+   "task": "A_E2_c4_i9",
+   "task_seed": 271084102896
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "92d3697fbff35419ac121207bed7ebb79239bffb81954d6e7a208fb66f14b2ff",
+   "family": [
+    "L3",
+    "D1",
+    "N1",
+    6
+   ],
+   "task": "A_E2_c4_i11",
+   "task_seed": 25634175173
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "38858fed9aa0a7587371b6ed53a829d7cf94cc2399b9d693fa4062e0c4d429fd",
+   "family": [
+    "L3",
+    "D1",
+    "N2",
+    12
+   ],
+   "task": "A_E2_c4_i12",
+   "task_seed": 425465137093
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "798c485a5db6e399a73c233cbf6fe190cf2213ff4f68f791923d02155017bb32",
+   "family": [
+    "L1",
+    "D2",
+    "N3",
+    20
+   ],
+   "task": "A_E2_c4_i15",
+   "task_seed": 1018191630927
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "69a0d1240f94ab0f7fec18b889e9e185e4a19410ce7410a0bc066aa33677e350",
+   "family": [
+    "L1",
+    "D2",
+    "N1",
+    12
+   ],
+   "task": "A_E2_c4_i17",
+   "task_seed": 50689123838
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "5d242581f07c65039b59ea90cdc794c9ea77845438cc5f0283a1ba08b07cc24d",
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "task": "A_E2_c4_i18",
+   "task_seed": 201764289099
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "3eb2f5b945bf4baf6dfa98c63a5fafcc50e84b0b54b01ad7acc7fe59838f0242",
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "task": "A_E2_c4_i19",
+   "task_seed": 1017036619231
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "8f2b09fe293c48c3227268219e2a0fce56dbb6ad3652c94a2994aa4258439d91",
+   "family": [
+    "L3",
+    "D4",
+    "N1",
+    30
+   ],
+   "task": "A_E2_c4_i22",
+   "task_seed": 903141548874
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "a70db32d3d5f53e13644df62aa06b117bf30e0a5539e0f312226aab9fc7fe90f",
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    20
+   ],
+   "task": "A_E2_c4_i25",
+   "task_seed": 77639232537
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "3c60aebe32d5ee0d75b424e47204522fa4d0ac630624401f0b3921b2b1792362",
+   "family": [
+    "L2",
+    "D3",
+    "N2",
+    20
+   ],
+   "task": "A_E2_c4_i32",
+   "task_seed": 967199870473
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "8a3f361db89ea26825736e469ac84250cafb100cca9ef8ee92aac91b56ce1d5d",
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "task": "A_E2_c4_i33",
+   "task_seed": 144265920106
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "1fc5e5aaebf7ad4ee8fffdd0786a01195c1f6521c790e3da5d2935f6a717c9e6",
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "task": "A_E2_c4_i41",
+   "task_seed": 120115707268
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "e4886122274ba0f1736aade07278d34015aaa537b991d7f7f2aa05f3e4a504e5",
+   "family": [
+    "L3",
+    "D3",
+    "N3",
+    30
+   ],
+   "task": "A_E2_c4_i47",
+   "task_seed": 149428786848
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "f29c1a069cfc3aefaf3a6fafeeb2aa6ba308a8b2f7575806672bb347420a43b1",
+   "family": [
+    "L1",
+    "D1",
+    "N2",
+    12
+   ],
+   "task": "A_E2_c4_i49",
+   "task_seed": 646792179745
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "fabb6c56f1cca0313b47df96418eeffd2df0ad65544492d094715c079f7e927b",
+   "family": [
+    "L1",
+    "D1",
+    "N3",
+    30
+   ],
+   "task": "A_E2_c4_i61",
+   "task_seed": 713172218230
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "7951be775bb1429ffdb6599ce793a0d93953e444afeeaae1d2d0742d8d037a7a",
+   "family": [
+    "L4",
+    "D2",
+    "N3",
+    6
+   ],
+   "task": "A_E2_c4_i66",
+   "task_seed": 260304948859
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "4063bc18ec3f6b3074b4f05d44ae31e6e3472873b4b29a5dbdf4471a6265a8dc",
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "task": "A_E2_c4_i79",
+   "task_seed": 883212122479
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "ff7c11b3ce45c9a2a8ffebe10733a0a149c22237de997bccf9ee936f3a4629cc",
+   "family": [
+    "L4",
+    "D1",
+    "N3",
+    30
+   ],
+   "task": "A_E2_c4_i80",
+   "task_seed": 1980039340
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "b681e997ca2a3e7db7a530e368f597c09ab8180c218b5819ecf3a460f47f2d92",
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    20
+   ],
+   "task": "A_E2_c4_i82",
+   "task_seed": 326213110221
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "343ad556609fd56f66b78c34e6117cba143a1f9bbd4a3ba964d905f795322ec4",
+   "family": [
+    "L4",
+    "D2",
+    "N3",
+    6
+   ],
+   "task": "A_E2_c4_i84",
+   "task_seed": 526727058184
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "911371fe2e0384bfb6cd85449452e9e7242ef9b7c0d27170d168ab91b353697e",
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "task": "A_E2_c4_i86",
+   "task_seed": 852029593788
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "03dc6c40c37ee5a9b49274a1abf66cb384e79851cac89e53e67c441bb2f65d32",
+   "family": [
+    "L4",
+    "D1",
+    "N1",
+    6
+   ],
+   "task": "A_E2_c4_i87",
+   "task_seed": 532662067536
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "abab283db9936d4c17b34c48791810aa001b03261bf382686580dd81eb54804a",
+   "family": [
+    "L2",
+    "D3",
+    "N1",
+    30
+   ],
+   "task": "A_E2_c4_i89",
+   "task_seed": 914667103513
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "b54e55660e6c0bf06c93c38c13e452c2124fe55be432079840bca9bd901e4713",
+   "family": [
+    "L2",
+    "D3",
+    "N1",
+    30
+   ],
+   "task": "A_E2_c4_i92",
+   "task_seed": 907809222608
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "c91a3c053920a9e61b8afdff840c3eac161777a44beef5b672e01573031a7139",
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    20
+   ],
+   "task": "A_E2_c4_i94",
+   "task_seed": 479500435248
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "857a96c5c3d17cf1c8ff852bcd191b9268bd6dba4eddb8d9e6b3f74da2f99cc7",
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "task": "A_E2_c4_i98",
+   "task_seed": 860354780920
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "3fbc884b3703ab74546b03414f1a425452d7a7a177ee6f10cac2e3a1f59757bf",
+   "family": [
+    "L3",
+    "D3",
+    "N3",
+    30
+   ],
+   "task": "A_E2_c4_i99",
+   "task_seed": 363411574786
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "7b55384fab11b21f3cdfdb03e6ce77fe0e2e77fe74bea9be3d3bbb7bc835629f",
+   "family": [
+    "L1",
+    "D4",
+    "N1",
+    12
+   ],
+   "task": "A_E2_c4_i103",
+   "task_seed": 964604813958
+  },
+  {
+   "cycle": 4,
+   "engine_sha256": "415200d45c8bf660f6f620a7faf6af016dfae732306ff7be306d74c49a790090",
+   "family": [
+    "L4",
+    "D2",
+    "N1",
+    20
+   ],
+   "task": "A_E2_c4_i104",
+   "task_seed": 907199099943
+  }
+ ]
+}
