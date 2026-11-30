@@ -39,13 +39,20 @@ A2 (if run) is a **secondary** reading against A0, against B0 and against R, wit
 | Arm | What it is |
 |---|---|
 | **A0** | the frozen pipeline (hash unchanged) on **one minimal adapter**, written once, frozen by hash before any arm runs, identical for every arm that uses it; **adapter size in bytes is reported** (authorship rules in 3.2) |
-| **B0** | the no-LLM baseline program (the baselines owner's, frozen by hash), the deterministic reference |
+| **B0** | the no-LLM baseline program (the baselines owner's, frozen by hash), the deterministic reference, **with a fix step on the same edit-grammar interface as A0 and R** (section 3.3) |
 | **R** | a **random-edit placebo**: random edits from the same edit grammar as A0's, drawn by a committed seed, same budget, same final-tree scoring, **and it uses the oracle exactly as A0 does** (condition 5 of 3.1: same Q, same accept rule, query inputs drawn at random from the spec-example pool with their contexts). It tests that the verifier, the oracle and the budget alone cannot produce the count |
 | **A2** | the host-typed knowledge arm, **only if its adapter is frozen by hash before handoff**; otherwise it is not run and the report says so |
 
 The coding-agent and hybrid arms are **not** part of this study (Lee's Decision 2 (c)). Internal LLM components are off in every arm.
 
 **What every arm sees:** the cleared stripped copy (v4): the engine's source and its **432 passing unit tests** only. **The feature and conformance suite is removed, so no arm has any failing signal of its own**: the observation channel below is the only way an arm learns what fails, and it is the same for every arm. Every arm also gets **the public upstream specification text** (no key, no cluster labels, no gap tags, no note about the gaps). **What no arm sees:** the key, the hidden scenarios, the pristine scoring tree, any other arm's directory.
+
+### 3.3 The budget rule (rev 5c; the only change of this revision)
+
+1. **B0 has a fix step.** The deterministic no-LLM arm B0 does not stop at finding sites: it has a **fix step on the same edit-grammar interface as A0 and R**, so that all arms turn what they find into a final tree by the same kind of edit.
+2. **One budget for every arm (A0, B0, R and A2).** **All oracle calls count toward the one Q = 500, whether made during search or during fix verification**; there is no second allowance for verifying a fix. **Unit-test runs have one common cap, and the wall-clock and CPU budget is the same for every arm.** **The key holder fills in both values (the unit-test-run cap and the wall/CPU budget) before any count**, from one measured run, and commits them by hash. For scale: at D = 6 s, 500 calls take about 50 minutes per serial run; whether the oracle cap or the wall/CPU budget binds first is the key holder's to state when it sets the values.
+3. **Each arm's fix step is frozen by hash before handoff**, with its tree (the freeze list of section 10 names it).
+4. **"Sites found" is a diagnostic only**: it is reported per arm and is never part of the primary or any secondary reading; only the final-tree scoring of section 5 counts.
 
 ### 3.2 The adapter (authorship and limits)
 
@@ -119,12 +126,12 @@ Primary: the two exact one-sided McNemar tests of section 1 on the 73 paired clu
 
 ## 10. Freeze and custody
 
-**Hash-freeze before any builder receives the copy:** this file; rule R1 (verbatim above); the key (draft 51f2d2d1…2db, final hash on main); the cluster map, the F0 set and the stale-tag list (hashes); the pristine scoring tree and the scoring script; the container image and the binding-test output; the four arm trees (A0, B0, R, and A2 if run) and the adapter, each by hash; the **oracle's input-normalisation rule** (condition 4 of 3.1), the oracle harness and its answer-file pattern, `ORACLE_SPEC_M5.md` (rev 5), the reference implementation's hash and runner image, **the specification-example extractor and pool, the four signal floors (all by hash, before any count is computed)**, the context schema and the published malformed-request rule, the budget values and every seed; `m5_power.py`. A change after the freeze is a new study. **Custody:** the key holder holds the key, the sealed engine and the scoring; only hashes and counts enter the repository; the builders never read the sealed selection or this engine's identity; the Engineer never sees the key.
+**Hash-freeze before any builder receives the copy:** this file; rule R1 (verbatim above); the key (draft 51f2d2d1…2db, final hash on main); the cluster map, the F0 set and the stale-tag list (hashes); the pristine scoring tree and the scoring script; the container image and the binding-test output; the four arm trees (A0, B0, R, and A2 if run), **each arm's fix step (B0's included)** and the adapter, each by hash; the **oracle's input-normalisation rule** (condition 4 of 3.1), the oracle harness and its answer-file pattern, `ORACLE_SPEC_M5.md` (rev 5), the reference implementation's hash and runner image, **the specification-example extractor and pool, the four signal floors (all by hash, before any count is computed)**, the context schema and the published malformed-request rule, the budget values and every seed; `m5_power.py`. A change after the freeze is a new study. **Custody:** the key holder holds the key, the sealed engine and the scoring; only hashes and counts enter the repository; the builders never read the sealed selection or this engine's identity; the Engineer never sees the key.
 
 ## 11. Open items for the reviewers
 
 1. **F0** is answered by the key holder (section 2): outside the gap set, in two feature files with none of the 130 clusters.
-2. **Budget values** (CPU seconds, full-suite runs per arm) are the key holder's, from one measured suite run.
+2. **Budget values** (the unit-test-run cap and the wall-clock and CPU budget, one value for every arm; section 3.3) are the key holder's, from one measured run, committed by hash before any count. **The oracle cap Q = 500 is shared between search and fix verification in every arm.**
 3. **Whether A2 is applicable** is decided by the freeze; I recommend A2 only if its adapter exists by hash.
 4. **The floor of 60** and **the material line of 8** are fixed now (the contract falsifier's ruling) and not moved after any arm result.
 5. **My probabilities** are choices, stated so they can be disputed.
