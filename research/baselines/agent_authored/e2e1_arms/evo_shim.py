@@ -49,15 +49,34 @@ def ev_kind(g):
     return str((ev[0] if isinstance(ev, list) and ev else {}).get("kind", "") or "none")
 
 
-def load_system(edv0_dir, seed=0):
+def load_system(edv0_dir, seed):
     """SYSTEM's own operator-candidate generator and observation plan (run/edv0.py Run.operator_candidates and
-    Run.plan), unmodified, bound to the shim's adapter. Returns (extra_candidates, plan_factory, path of edv0.py);
-    the path's hash goes in the freeze manifest. `seed` must be SYSTEM's run seed (recorded)."""
+    Run.plan), unmodified, bound to the shim's adapter. `seed` is REQUIRED and must equal SYSTEM's run seed (the run
+    manifest asserts it). Returns {"extra", "plan", "seed", "cand_cap", "closure"}: `closure` is the sha256 of every
+    module file the import loaded (the import closure, from sys.modules before/after), for the freeze manifest."""
+    import hashlib as _h
+    if seed is None:
+        raise ValueError("seed is required: SYSTEM's run seed")
+    before = set(sys.modules)
     if edv0_dir not in sys.path:
         sys.path.insert(0, edv0_dir)
     from run import edv0 as RUN   # noqa: E402
+    closure = {}
+    for name in sorted(set(sys.modules) - before):
+        f = getattr(sys.modules[name], "__file__", None)
+        if f and os.path.isfile(f):
+            with open(f, "rb") as fh:
+                closure[name] = {"path": os.path.relpath(f, edv0_dir), "sha256": _h.sha256(fh.read()).hexdigest()}
+    if "run.edv0" not in closure and getattr(RUN, "__file__", None):
+        with open(RUN.__file__, "rb") as fh:          # already imported earlier in this process: hash it anyway
+            closure["run.edv0"] = {"path": os.path.relpath(RUN.__file__, edv0_dir),
+                                   "sha256": _h.sha256(fh.read()).hexdigest(), "note": "imported before load_system"}
 
     class _Self(object):
+        """Only what Run.plan and Run.operator_candidates read today (ad, seed). Any other attribute raises
+        AttributeError instead of taking a default (CF item 3)."""
+        __slots__ = ("ad", "seed")
+
         def __init__(self, ad):
             self.ad, self.seed = ad, seed
 
@@ -66,12 +85,12 @@ def load_system(edv0_dir, seed=0):
 
     def plan(gap, proto):
         return RUN.Run.plan(_Self(proto), gap)
-    return extra, plan, os.path.join(edv0_dir, "run", "edv0.py")
+    return {"extra": extra, "plan": plan, "seed": seed, "cand_cap": getattr(RUN, "CAND_CAP", None), "closure": closure}
 
 
-def system_operator_candidates(edv0_dir):
-    extra, _, path = load_system(edv0_dir)
-    return extra, path
+def system_operator_candidates(edv0_dir, seed):
+    sysd = load_system(edv0_dir, seed)
+    return sysd["extra"], sysd["closure"]
 
 
 class GateTimeout(Exception):
@@ -84,13 +103,18 @@ def _sha(s):
 
 class EvoShim(object):
     def __init__(self, proto, gate, order=None, extra_candidates=None, gate_timeout_s=600.0, poll_s=0.5,
-                 cluster_of=None, clock=time.sleep, plan=None):
+                 cluster_of=None, clock=time.sleep, plan=None, system=None):
         self.p, self.g = proto, gate
         self.order = order                      # the key holder's fixed presentation order (list of gap ids), or None
         self.extra = extra_candidates
         self.timeout, self.poll, self._sleep = gate_timeout_s, poll_s, clock
         self.cluster_of = cluster_of or ev_kind
         self.plan = plan                        # SYSTEM's Run.plan via load_system (CF ruling: same plan for all arms)
+        self.system_seed = self.system_cand_cap = None
+        if system is not None:                  # the dict load_system returns: binds operators, plan, seed and cand_cap
+            self.extra = self.extra or system["extra"]
+            self.plan = self.plan or system["plan"]
+            self.system_seed, self.system_cand_cap = system["seed"], system["cand_cap"]
         self._know, self._art, self._dev = {}, {}, {}
         self._cpu_acq, self._cpu_t0 = {}, {}
         self._base = {}

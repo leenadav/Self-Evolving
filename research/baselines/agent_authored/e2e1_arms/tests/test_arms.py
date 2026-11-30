@@ -416,6 +416,46 @@ class ShimTests(unittest.TestCase):
         R.run_arm("FRESH-M2", S.EvoShim(proto2, FakeGate(), clock=lambda s: None), 20, SALT, triage)
         self.assertIsNone(proto2.last_obs)
 
+    def test_load_system_needs_a_seed_and_hashes_the_import_closure(self):
+        d = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(d, "run"))
+            open(os.path.join(d, "run", "__init__.py"), "w").close()
+            with open(os.path.join(d, "run", "helper_mod_e2e1.py"), "w") as f:
+                f.write("X = 1\n")
+            with open(os.path.join(d, "run", "edv0.py"), "w") as f:
+                f.write("from run import helper_mod_e2e1\nCAND_CAP = 40\n"
+                        "class Run(object):\n"
+                        "    def plan(self, m1):\n        return [('boundary', self.seed)]\n"
+                        "    def operator_candidates(self, m1, k):\n        return [{'diff': 'd', 'template': 't'}], {}\n")
+            with self.assertRaises(TypeError):
+                S.load_system(d)                                        # no default seed
+            sysd = S.load_system(d, seed=7)
+            self.assertEqual(sysd["plan"]({}, None), [("boundary", 7)])
+            self.assertEqual(sysd["cand_cap"], 40)
+            self.assertIn("run.helper_mod_e2e1", sysd["closure"])
+            self.assertIn("run.edv0", sysd["closure"])
+            sh = S.EvoShim(FakeProto(), FakeGate(), clock=lambda s: None, system=sysd)
+            self.assertEqual((sh.system_seed, sh.system_cand_cap), (7, 40))
+        finally:
+            for m in [m for m in sys.modules if m == "run" or m.startswith("run.")]:
+                del sys.modules[m]
+            sys.path[:] = [p for p in sys.path if p != d]
+            shutil.rmtree(d)
+
+    def test_two_arms_cannot_share_a_running_process(self):
+        class Reenter(Toy):
+            def build(self, c):
+                R.run_arm("FRESH-M2", Toy(), 5, SALT, triage)     # a second arm while the first is running
+        with self.assertRaises(R.SharedProcessError):
+            R.run_arm("FRESH-M2", Reenter(), 5, SALT, triage)
+        R.run_arm("FRESH-M2", Toy(), 5, SALT, triage)             # sequential runs are fine afterwards
+
+    def test_generate_event_logs_list_length_and_both_caps(self):
+        _, led = run("FRESH-M2", cap=40)
+        g = [e for e in led["events"] if e["op"] == "generate"][0]
+        self.assertEqual((g["n_candidates"], g["check_cap"], g["system_cand_cap"]), (13, 40, None))
+
     def test_gate_timeout_raises_and_is_never_a_rejection(self):
         class Silent(FakeGate):
             def result(self, rid, timeout_s):

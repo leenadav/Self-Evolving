@@ -85,7 +85,27 @@ def run_arm(arm, adapter, cap, salt, triage, state=None, meter=None, search_log=
     return _run(arm, adapter, cap, salt, triage, st, led, search_log)
 
 
+_ACTIVE = []   # one arm at a time per process (CF item 5): CPU is metered by process-wide rusage deltas
+
+
+class SharedProcessError(Exception):
+    pass
+
+
 def _run(arm, adapter, cap, salt, triage, st, led, search_log):
+    """Runs are sequential within a process: rusage deltas then belong to this run alone. A second run started while
+    one is active (threads, re-entry) would mix CPU between arms and is refused. Children are counted when waited for,
+    so an adapter must not leave background processes running across checks."""
+    if _ACTIVE:
+        raise SharedProcessError("arm %s started while %s is running in this process" % (arm, _ACTIVE[0]))
+    _ACTIVE.append(arm)
+    try:
+        return _run_inner(arm, adapter, cap, salt, triage, st, led, search_log)
+    finally:
+        _ACTIVE.pop()
+
+
+def _run_inner(arm, adapter, cap, salt, triage, st, led, search_log):
     has_dev = callable(getattr(adapter, "dev_verify", None))
     for item in adapter.items():
         iid = item["id"]
@@ -98,7 +118,8 @@ def _run(arm, adapter, cap, salt, triage, st, led, search_log):
             led.event("abstain", item=iid, gap_checks=0, reason="triage:" + label)
             continue
         cands = I.check_candidates(adapter.candidates(item))
-        led.event("generate", item=iid, gap_checks=0, n_candidates=len(cands))
+        led.event("generate", item=iid, gap_checks=0, n_candidates=len(cands), check_cap=cap,
+                  system_cand_cap=getattr(adapter, "system_cand_cap", None))
         spec_consts = set(adapter.spec_constants(item)) if arm in USES_SPEC else set()
         n = 0
         failing_sites = set()
