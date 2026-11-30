@@ -15,3 +15,5 @@ Entry 2 (the shas the CF gives me for the constants file, `b_v11t.py`, the score
 | 4 | bv11t_main_result (seeds 50001-50200, rows 72649c6f, B-V11T asc top1/top3 FAIL, other legs no; RESULT_MAIN.json fabf7b7b) | 16d2799d99073c738c3f773bb0a5cc65137ded53451bda8cc9a365aeb560c399 |
 
 Entries 3 and 4 were appended after entry 2: 3 before the main draw, 4 after scoring. The control result follows as entry 5.
+
+Entry 4 reading (CF recomputed byte-identical, 21:18Z): the main check FAILS (B-V11T asc top1 and top3, B-V11T-p asc top1). Per the CF's ruling the control (seeds 60001-60240) is NOT run now and its seeds stay reserved and unused; round 2 needs a generator fix, a new generator commit and freeze list, and fresh main seeds that are neither 50001-50240 nor 60001-60240.
