@@ -125,7 +125,10 @@ Settings:
 **Inconclusive:** anything else.
 
 **Invalid records (CF (3)).** The verdict is computed twice:
-- (i) with each invalid record counted as censored for its own arm;
+- (i) with each invalid record counted as censored for its own arm. The release blanks every arm of an invalid task
+  (H3), so this is applied as the worst case for the invalid arm. If A-pool is the invalid arm, the task is an A-pool
+  loss in the primary and in the placebo comparison. If any other arm is invalid, the task is a tie in every
+  comparison;
 - (ii) with every task that has any invalid record dropped from all comparisons.
 
 If (i) and (ii) give different verdicts, the verdict is **Inconclusive**. Invalid tasks are listed beside the verdict.
@@ -217,9 +220,18 @@ the key holder checks them before the run. Any difference is a new prereg revisi
 | `h_table.py` | `62ce6fdf773391f5a76900f8a675caac1c079551ea590770f99ce5fb0189afa9` | writes the k-table (H_t, k_t) before any oracle call, and the label-blindness check |
 | `score_acq2.py` | `eebb670fc5e9507be82d8991fe7711ccaeada2b4cfe8299d45d2ea8fa253c1c7` | the ACQ-2 scorer over the audited ACQ-1 scorer |
 | `power.py` | `8686338a7a2a0d247591aabc3208415cf3d704613baefdbf9a2d52527e9f809e` | the power plan of §6, with the design-effect row |
+| `verdict_acq2.py` | `ff58a98a47abe78b6028cc6c90070c1bf5c4ecd2405a842f8ecf435d4d7b6fa4` | the §4 verdict and secondaries, a pure function of the three released per-seed score files |
 
-All three have a `--self-test`. `h_table.py`'s self-test includes the label-blindness check on a synthetic bundle
-that holds a `labels.json` and a `*.hidden` file.
+All four have a `--self-test`. `h_table.py`'s self-test includes the label-blindness check on a synthetic bundle
+that holds a `labels.json` and a `*.hidden` file. `verdict_acq2.py`'s self-test holds the contract falsifier's three
+mutations, and each yields Inconclusive:
+- 19 non-tied tasks with p < 0.05;
+- one seed with negative win − loss while the pooled test is significant;
+- the two invalid-record modes disagreeing.
+
+It also covers the placebo clause, Falsified, the grid alignment and the min(·, 64) cut for L5.
+
+The verdict is computed by `verdict_acq2.py` from the per-seed `score_acq2.py` outputs and from nothing else.
 
 ## 8. Custody and isolation (unchanged from ACQ-1)
 
