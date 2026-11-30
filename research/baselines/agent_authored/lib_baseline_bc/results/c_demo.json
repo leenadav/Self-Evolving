@@ -1,0 +1,50 @@
+{
+ "cs": {
+  "checks_log2_ratio_median": 0.3081138262739526,
+  "covers_max": 6,
+  "covers_mean": 4.7,
+  "covers_min": 4,
+  "holdout_mean": 0.6714285714285715,
+  "mean_ci90": [
+   0.03900312664597845,
+   3.212452376783502
+  ],
+  "median_ci90": [
+   -0.7737201704733915,
+   4.158005816719886
+  ],
+  "n_task_pairs": 7,
+  "seeds": 20,
+  "seeds_ge5": 13,
+  "tasks_of": 18,
+  "train_mean": 7.0
+ },
+ "freq": {
+  "covers": 5,
+  "train": 7
+ },
+ "rand": {
+  "checks_log2_ratio_median": -0.18379729363639133,
+  "covers_max": 6,
+  "covers_mean": 4.75,
+  "covers_min": 4,
+  "holdout_mean": 0.6785714285714286,
+  "mean_ci90": [
+   -0.3313581861494185,
+   2.8967637169868374
+  ],
+  "median_ci90": [
+   -1.0773837107455588,
+   4.0080162953544605
+  ],
+  "n_task_pairs": 7,
+  "seeds": 20,
+  "seeds_ge5": 13,
+  "tasks_of": 18,
+  "train_mean": 7.0
+ },
+ "rule": {
+  "attributable_to_decomposition": true,
+  "frequency_needed": false
+ }
+}
