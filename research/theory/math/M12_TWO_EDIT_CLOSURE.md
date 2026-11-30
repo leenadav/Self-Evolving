@@ -152,3 +152,8 @@ The §4c bound concerns building a rule from probes. The 8 "whole-rule" tasks tu
 - **For M2:** the space constructor needs a replace operator over borrowed atoms, ordered by the frequency prior.
 - **For the identifiability argument:** the host supplies k − 1 of the k atoms, so the probes must identify only one
   atom, not k. This is why replacement generalises where induction did not.
+
+**Templated replacement** (RESULTS_LIB_REPLACE_T.md, exploratory). Borrowing a relational *form* and re-instantiating
+its offsets from the host's own atom covers 7 of the remaining 25, with holdout 7/8. All 7 use one form, a nibble
+relation between two header fields. Demo coverage is now **142 of 160**. The unit of transfer is the atom's type
+(form with free offsets), and the host chooses the constants. That is the constructive side of the §4c bound.
