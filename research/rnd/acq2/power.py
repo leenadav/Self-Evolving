@@ -73,8 +73,8 @@ def table():
                     (1.0, "null (size)")):
         m = shrink(a, p, w)
         pa64 = 1 - m["cens"] / 30
-        rows.append((name, power(m, p, 30), power(m, p, 60), mcnemar_power(pa64, 5 / 30, 30),
-                     mcnemar_power(pa64, 5 / 30, 60)))
+        rows.append((name, power(m, p, 30), power(m, p, 60), power(m, p, 90), mcnemar_power(pa64, 5 / 30, 30),
+                     mcnemar_power(pa64, 5 / 30, 90)))
     return rows
 
 
@@ -93,6 +93,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         self_test()
     else:
-        print("scenario | sign n=30 | sign n=60 | McNemar k=64 n=30 | n=60")
+        print("scenario | sign n=30 | n=60 | n=90 | McNemar k=64 n=30 | n=90")
         for r in table():
-            print("%s | %.3f | %.3f | %.3f | %.3f" % r)
+            print("%s | %.3f | %.3f | %.3f | %.3f | %.3f" % r)

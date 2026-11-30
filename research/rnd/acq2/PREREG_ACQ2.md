@@ -1,74 +1,107 @@
-# ACQ-2 prereg: active acquisition against passive labels, primary readout set from H_eff
+# ACQ-2 prereg: active acquisition against passive labels, with the budget set from the problem's size
 
-**DRAFT rev 0** (30 Nov 2026, integration engineer). This is the follow-up to ACQ-1, whose seed-11 verdict was
-INCONCLUSIVE. It is frozen by `PREREG_ACQ2.sha256` once it is merged and before any seed-21 or seed-22 bundle exists.
-Later changes are new revisions with a new hash. Not decisive. R&D under `research/rnd/`. LLM off, zero spend, no sealed
-data. Where this file is silent, PREREG_ACQ1 rev 3 (`d752c40e…`) governs, and after it M09 and M11.
+**DRAFT rev 1** (30 Nov 2026, integration engineer). This is the follow-up to ACQ-1, whose seed-11 verdict was
+INCONCLUSIVE. Rev 1 takes the PI's decisions, which include the math lane's re-derivation. It is frozen by
+`PREREG_ACQ2.sha256` after the contract falsifier's read and before any bundle for seeds 21 to 23 exists. Later changes
+are new revisions with a new hash. Not decisive. R&D under `research/rnd/`. LLM off, zero spend, no sealed data. Where
+this file is silent, PREREG_ACQ1 rev 3 (`d752c40e…`) governs, then M09 and M11.
 
 ## 0. What changed from ACQ-1, and why
 
-On seed 11 the primary readout, found within k = 8, sat far below the problem's size. The pooled lower bound on calls
-was 71.5, against 37.5 on tuning. Neither arm reached 8 calls often: 3 of 30 tasks each, with 2 and 2 discordant
-pairs. The design could not tell the arms apart.
+ACQ-1's primary was "found within 8 calls", and on seed 11 that sat far below the problem's size. The planner's
+static H there had a median of 61 (IQR 21 to 82.5, max 95). With a cap of 64, most high-H tasks were censored for
+every arm. Within 8 calls, each arm hit on 3 of 30 tasks, so there were only 2 and 2 discordant pairs.
 
-**Seed 11 is used here only to plan power (section 6). It is never re-read, pooled or cited as evidence for ACQ-2.**
+**Seed 11 is used here only to plan power (§6). It is never re-read, pooled or cited as evidence for ACQ-2.**
 
-Changes, adopted from the math lane's recommendation via the PI:
-1. The primary is a paired sign test on calls to the site, over the whole budget (section 4). It replaces McNemar at
-   k = 8. McNemar stays as a secondary at the grid k set from the tuning median H.
-2. The planner's static H and π̂ are reported separately. The ACQ-1 wording "H_eff = 2·mean(A-rand calls) − 1" is
-   dropped as a size estimate, because calls count (site, value) queries, not sites.
-3. The frozen L5 arm is added as a registered extra comparator (section 3; addendum PR #254).
-4. Fresh seeds, and n = 60 from power.
+The changes:
+1. **Cap 128.** This is above the largest static H seen so far, 97. Each `labels.json` already holds 128 labels.
+2. **The primary is a paired sign test on calls to site, censored at 128**, in place of McNemar at k = 8.
+3. **The secondary is McNemar at the per-task budget k_t = H_t.** H_t is the planner's static site count, written to
+   a hashed k-table before any oracle call.
+4. **Three fresh seeds × 30 tasks = 90**, with per-seed results reported beside the pooled one. H clusters by seed.
+5. **The frozen L5 arm is a registered extra comparator** (addendum #254), at cap 128 (§3).
+6. The ACQ-1 wording "H_eff = 2·mean(A-rand calls) − 1" is dropped as a size estimate, because calls count
+   (site, value) queries, not sites. Static H and π̂ are reported separately.
 
 ## 1. Question
 
 Does choosing which traffic inputs to label (Q-pool, at site level) find the gap's site in fewer oracle calls than
-the frozen passive arm with the same number of labels? Two further questions: does the gap-aligned prior beat a
-shuffled order (A-rand), and how does the planner compare with fixed no-LLM acquisition policies (L5)?
+the frozen passive arm given the same labels? Further, does the gap-aligned prior beat a shuffled order (A-rand), and
+how does the planner compare with fixed no-LLM acquisition policies (L5)?
 
 ## 2. Tasks (fresh seeds, no retuning)
 
-- **Seeds 21 and 22**, part D, with the 30 relabel tasks per seed of PREREG_ACQ1 §2 (E1 to E5 × stages 1 to 3 ×
-  indices 3 and 8), so **n = 60**. Neither seed has been generated or used by any study: seeds 5 to 7, 11, 12 to 14
-  and 15 to 17 are used, and 18 to 20 are reserved for the schedule study.
-- Generator: `research/engineering/m3_generator` at `f099f71`, the same build and the same command as ACQ-1
-  (`discover.py --relabel-share 1.0 --traffic-n 2000 --with-labels --n-labels 128`, decorrelated dispatch).
-- β: `run_dev.py:beta_for(c, st, i, seed)`, log-uniform in [1e-2, 5e-2].
-- The family count is reported by the key holder, as in ACQ-1. Repeated families are kept, and the sign test treats
-  tasks as independent, which is a stated limitation.
-- The L5 arm runs on the same 60 tasks, bundles and oracle configuration (PR #254).
+- **Seeds 21, 22 and 23**, part D. Each seed has the 30 relabel tasks of PREREG_ACQ1 §2 (E1 to E5 × stages 1 to 3 ×
+  indices 3 and 8), so **n = 90**.
+- No other study uses these seeds:
+  - 5 to 7 are tuning and Q-M-27 training;
+  - 11 is ACQ-1;
+  - 12 to 14 are the Q-M-27 test;
+  - 15 to 17 are E2E;
+  - 18 to 20 are reserved for the schedule study.
+- Generator: `research/engineering/m3_generator` at `f099f71`, the same build and command as ACQ-1:
+  `discover.py --relabel-share 1.0 --traffic-n 2000 --with-labels --n-labels 128`, with decorrelated dispatch.
+- β is set by `run_dev.py:beta_for(c, st, i, seed)`, log-uniform in [1e-2, 5e-2].
+- The key holder reports the family count per seed. Repeated families are kept, and the tests treat tasks as
+  independent, which is a stated limitation.
+- **The k-table.** For each seed, once the bundles exist and before any oracle server starts, the harness runs
+  `h_table.py --bundles DIR --out k_table_s<seed>.json`. It records the printed sha256 in the run log.
+  - H_t is the ACQ-1 planner's own site count (`planner.cells_of` + `site_cells`). It is a pure function of T's code
+    and the unlabelled traffic and ordinary inputs. It reads no labels, no key and no hidden file.
+  - k_t = min(128, max(1, H_t)).
+  - Checked on 8 tuning bundles: H_t equals the planner reports' H on all 8.
 
-## 3. Arms (code unchanged from ACQ-1; sha256 must match before the run)
+## 3. Arms (the ACQ-1 code is unchanged; every sha256 is checked before the run)
 
-| Arm | Code | Role |
+| Arm | Code and settings | Role |
 |---|---|---|
-| **A-pool** | `acq1/planner.py --unit site --order pool` (`f5a0ec5a…`) | primary active arm |
-| **P** | `acq1/passive_a0.py` (`c95eeb9b…`): frozen A0 M1 rev 3, pipeline `4d17b18b…`, R-label, first k labels | primary comparator |
-| A-rand | `planner.py --unit site --order rand` | placebo for the prior |
-| P0 | first label that disagrees with T | ideal passive floor, descriptive only |
-| L5-A | `l5_arm.py` (`e737e13e6c85f5b7…c9b0c4`), policy A, frozen and untuned | registered extra comparator |
+| **A-pool** | `acq1/planner.py --unit site --order pool --budget 128` (`f5a0ec5a…`) | primary active arm |
+| **P** | `acq1/passive_a0.py --ks <GRID ∪ {k_t}>` (`c95eeb9b…`): frozen A0 M1 rev 3, pipeline `4d17b18b…`, R-label, the first k labels | primary comparator |
+| A-rand | `planner.py --unit site --order rand --budget 128` | placebo for the prior |
+| P0 | the first label that disagrees with T | ideal passive floor, descriptive only |
+| L5-A | `l5_arm.py --policy A --cap 128` (`e737e13e6c85f5b7…c9b0c4`) | registered extra comparator (#254) |
 | L5-L, L5-M | the same, policies L and M (KL = 16) | sensitivity |
 
-Shared code: `tracer.py` (`c324dd4b…`), `oracle_server.py` (`b275bac2…`), `score.py` (`7a1c3301…`), `run_dev.py`
-(`009ca326…`). The **cap is 64** calls per (task, arm), enforced by the oracle server (MF12). Cell-level arms are not
-run.
+Settings:
+- GRID = (1, 2, 4, 8, 16, 32, 64, 128). One oracle server (`acq1/oracle_server.py`, `b275bac2…`) runs per (task, arm)
+  with `--cap 128`. It refuses call 129 and logs every call (MF12).
+- Shared code: `tracer.py` (`c324dd4b…`) and `run_dev.py` (`009ca326…`).
+- Cell-level arms are not run.
 
-## 4. Readouts and decision rule
+**L5 deviation, stated: cap 128 instead of L5's frozen 64.**
+- Every L5 policy is a fixed input order cut at the cap (`order_inputs(...)[:cap]`). Its first 64 calls are therefore
+  identical to the frozen arm's, and a cap of 128 only continues the same order.
+- Keeping 64 for L5 alone would censor it at a different value from every other arm. It would also fail the scorer's
+  single-cap check.
+- No other part of `l5_arm.py` is changed. Its sha256 is unchanged, because the cap is a command-line argument.
 
-**Calls to site.** This is the scorer's per-task `calls` and `censored`, unchanged (S1 to S3, H1 to H4). A task
-where the arm does not find a correct site within 64 calls is *censored*.
+## 4. Scoring and decision rule
 
-**Grid alignment, fixed before the run.** P runs only at k ∈ KS = (1, 2, 4, 8, 16, 32, 64). So its calls are the
-smallest grid k whose run found the site. For any comparison with P, a planner's or L5's calls are therefore
-rounded **up** to the next value in KS before comparing. Without this, P would be charged for the grid and the
-active arm would not. Comparisons that do not involve P use exact calls.
+**Scorer: `score_acq2.py`.**
+- It imports the audited ACQ-1 scorer (`acq1/score.py`, `7a1c3301…`) and refuses to run if that file's sha256
+  differs.
+- It changes only three things:
+  - CAP = 128;
+  - P's k schedule per task is GRID ∪ {k_t};
+  - the k-table check: each table entry must equal H_t recomputed from the bundle, and every planner report must
+    state the same H, or the task is invalid.
+- Everything else is the ACQ-1 custody: the call-log replay (S1), fail-closed invalid tasks (S3), the 3-line site
+  window and the 7-line span limit (H2), and a release of calls, censoring, validity and k_t only (S2, H3).
+- P's calls are the smallest k of its schedule whose run found the site, as in ACQ-1. A task where an arm does not
+  find a correct site within 128 calls is censored.
 
-**Primary: the paired sign test, A-pool vs P, over 60 tasks.**
-- On each task, A-pool *wins* if its grid calls are fewer than P's, and P wins if P's are fewer. Censored counts as
-  greater than 64.
-- Equal grid calls are a tie, including both censored. Ties are dropped.
-- The p-value is the exact one-sided binomial with p = ½, over the non-tied tasks, in each direction.
+**Grid alignment, fixed before the run.**
+- P runs only on its schedule. So in any comparison with P, an arm's exact calls are rounded **up** to the next
+  value in P's schedule for that task, GRID ∪ {k_t}.
+- Without this, P would be charged for the grid and the other arm would not.
+- Comparisons that do not involve P use exact calls.
+
+**Primary: the paired sign test, A-pool vs P, over the 90 tasks.**
+- On each task, A-pool wins if its aligned calls are fewer than P's. P wins if P's are fewer. Censored counts as
+  above 128.
+- A tie is equal aligned calls, including both arms censored. Ties are dropped.
+- The test is the exact one-sided binomial with p = ½ over the non-tied tasks, at α = 0.05, in each direction.
 
 **Supported** needs both of these:
 - the sign test in A-pool's favour has p < 0.05;
@@ -80,96 +113,97 @@ active arm would not. Comparisons that do not involve P use exact calls.
 
 An invalid record counts as censored for its own arm. Invalid tasks are listed beside the verdict.
 
+**Per-seed reporting.** The verdict is pooled over the 90 tasks. Beside it, the same counts (wins, losses, ties and
+p) are given for each seed. No per-seed verdict is drawn.
+
 **Secondaries, reported in this order, with no verdict of their own:**
-1. McNemar, one-sided exact, A-pool vs P, on "found within k", at **k = 64**. This is also the smallest grid k at
-   or above the tuning median H of 37.5, so the two secondaries the math lane named coincide, and it is reported
-   once.
-2. The same at k = 32, as a description of the budget below the tuning median.
-3. A-pool vs A-rand, the sign test on exact calls.
-4. A-pool vs L5-A, the sign test on grid calls, because L5 counts exact calls and is rounded only when compared with
-   P. L5-A vs P, and L5-L and L5-M vs A-pool, as sensitivity.
-5. Per arm: P(found within k) for each k in KS, the mean and median calls with censoring at 64, and the number found
-   within the cap.
+1. McNemar, exact one-sided, A-pool vs P, on "found within k_t" per task.
+   - For a planner, that is exact calls ≤ k_t and not censored.
+   - For P, it is calls ≤ k_t, with k_t on P's schedule.
+2. The same for A-rand vs P.
+3. A-pool vs A-rand: the sign test on exact calls.
+4. A-pool vs L5-A: the sign test on exact calls. L5-A vs P on aligned calls. L5-L and L5-M vs A-pool, as sensitivity.
+5. McNemar A-pool vs P at k = 64, which links to ACQ-1's cap.
+6. Per arm: P(found within k) for k in GRID, P(found within k_t), mean and median calls censored at 128, and the
+   number found within the cap.
 
 **Size readouts, separate from the verdict:**
-- The planner's static H per task, which is its site count from T's code and the traffic before any call. Reported
-  as a median and a distribution.
+- Static H_t per task, from the k-table: the median, the IQR and the two modes, per seed and pooled.
 - π̂ (M11) for A-pool and A-rand: the share of tasks whose first query at the key site uses a gap input. It needs
-  the key, so the key holder computes it. It goes in `--diagnostics` output only, never in the per-task release.
+  the key, so the key holder computes it. It is reported in diagnostics only, never in the per-task release.
 - 1/β per task, the median.
 
-## 5. Predictions and expectation, stated before the run
+## 5. Predictions and expectations, stated before the run
 
-- **A-pool vs P (primary).** The expected result is **Supported on the P condition**. On seed 11 (power planning
-  only), P found the site within 64 labels on 5 of 30 tasks, against 21 of 30 for A-pool. The P arm is the frozen A0
-  localising from R-label. Its weakness is likely A0's localisation, not passive labelling as such: on the tuning
-  set, the ideal floor P0 met a disagreeing label within 64 on 80% of tasks (ACQ-1 §7). A Supported verdict therefore means that active querying with
-  first-failure tracing beats the frozen passive arm at an equal budget. It does not mean that it beats the best
-  possible use of passive labels.
-- **A-pool vs A-rand.** M11 predicts the hand prior's gain at about 0.17 bits of site rank. That is a small effect
-  that this n is not powered to detect. The expected outcome is a near tie, with A-pool slightly ahead. **The placebo
-  condition could therefore make the verdict Inconclusive even if the P comparison succeeds.** That outcome is
-  stated now as a possible result, not a failure of the design.
-- **A-pool vs L5-A.** The expected outcome is a tie. On seed 11, the fixed L5 policies (means L 32.3, A 37.0,
-  M 34.9) were close to A-pool (33.6). If so, the gain over P comes from querying plus tracing, and the site prior
-  adds little. The learned prior is the separate study Q-M-27 / E2E.
-- **M09 Prop 2 does not predict a win for A-rand here.** On the tuning set, the planner's static H on the high half of
-  the tasks has a median of 77.5, against a median 1/β of 41.8, so H > 1/β there. Any gain over P is expected to come from P's localisation losses,
-  not from H < 1/β.
+These are the math lane's figures, via the PI.
+- **At k_t = H_t, A-rand ≈ 0.67 and P ≈ 0.17** in P(found within k_t). So the McNemar secondary is expected to
+  favour active querying clearly.
+- **The primary sign test is expected to favour A-pool.** The frozen A0 localising from R-label rarely finds the site
+  at any budget. On seed 11, used for power only, P was found within 64 on 5 of 30 tasks.
+  - That would reflect A0's localisation losses at least as much as the value of choosing inputs.
+  - On the tuning set, the ideal floor P0 met a disagreeing label within 64 on 80% of tasks (ACQ-1 §7).
+  - **A Supported verdict means that active querying with first-failure tracing beats the frozen passive arm at an
+    equal budget, not the best possible use of passive labels.**
+- **A-pool vs A-rand.** M11 predicts the hand prior's gain at about 0.17 bits of site rank. That is small, and this
+  n is not powered for it. A near tie is expected, with A-pool slightly ahead.
+  - **The placebo condition can therefore make the verdict Inconclusive even when the P comparison succeeds.** That
+    outcome is stated now as a possible result, not as a design failure.
+- **A-pool vs L5.** A tie is expected. If it comes, the gain over P is from querying plus tracing, and the gap-aligned
+  prior adds little. The learned prior is tested separately, in Q-M-27 and E2E.
+- **M09 Prop 2.** On the high-H mode, H (about 80) exceeds 1/β (about 42). So passive labels with an ideal localiser
+  are not expected to lose there. Any gain over P on those tasks is expected to come from A0's localisation, not from
+  H < 1/β.
 
 ## 6. Power (design only; `power.py`)
 
 The model:
-- Each arm's grid-calls distribution is taken from seed 11's released marginals: A-pool found within 8 / 32 / 64 on
+- Each arm's distribution of grid calls is seed 11's released marginals. A-pool found within 8 / 32 / 64 on
   3 / 19 / 21 of 30 tasks, and P on 3 / 5 / 5.
 - A-pool's 9-to-32 bin is split evenly between 16 and 32.
-- The two arms are independent within a task.
+- The arms are independent within a task.
 - Weaker effects are modelled by moving A-pool's distribution towards P's.
 - Each figure comes from 20,000 simulated studies at α = 0.05, one-sided.
 
-| Scenario | Sign test, n = 30 | Sign test, n = 60 | McNemar k = 64, n = 30 | n = 60 |
-|---|---|---|---|---|
-| Seed-11 marginals | 0.94 | 1.00 | 1.00 | 1.00 |
-| Half the effect | 0.50 | 0.81 | 0.64 | 0.93 |
-| A quarter of the effect | 0.18 | 0.35 | 0.23 | 0.46 |
-| Null (size) | 0.020 | 0.030 | 0.021 | 0.032 |
+| Scenario | Sign n = 30 | n = 60 | n = 90 | McNemar k = 64, n = 30 | n = 90 |
+|---|---|---|---|---|---|
+| Seed-11 marginals | 0.94 | 1.00 | 1.00 | 1.00 | 1.00 |
+| Half the effect | 0.50 | 0.81 | 0.93 | 0.64 | 0.99 |
+| A quarter of the effect | 0.18 | 0.35 | 0.50 | 0.23 | 0.63 |
+| Null (size) | 0.020 | 0.030 | 0.032 | 0.021 | 0.035 |
 
-The design choice: n = 30 is enough only if the seed-11 effect holds in full. **n = 60 keeps 0.8 power at half that
-effect**, so two seeds are registered. Under the null, the exact test stays below its nominal size. Independence
-within a task is a simplification. A positive within-task correlation would raise the power of the paired test.
-
-`python3 -B power.py` reproduces the table, and `--self-test` checks the test's size and the arithmetic.
+What the table does and does not cover:
+- Seed 11 has no data beyond 64, so the table models a cap of 64. A cap of 128 can only turn censored tasks into
+  found ones. So the table is a planning estimate, not a bound.
+- At n = 90, the primary keeps power 0.93 at half the seed-11 effect. Under the null, the exact test stays below its
+  nominal size.
+- Independence within a task is a simplification. A positive within-task correlation raises the power of a paired
+  test.
+- `python3 -B power.py` reproduces the table, and `--self-test` checks the size and the arithmetic.
 
 ## 7. Custody and isolation (unchanged from ACQ-1)
 
-- The protocol falsifier is the key holder. It generates the bundles and keys for seeds 21 and 22, runs every arm
-  under uid separation (the H4 jail check first), and scores with `score.py`.
-- It releases per-task calls, censoring, validity and the scorer's sha256 only (S2). π̂, purity and n_gap stay in
+- The protocol falsifier is the key holder. It:
+  - generates the bundles and keys;
+  - writes the k-tables before any oracle starts;
+  - runs every arm under uid separation, after the H4 jail check;
+  - scores with `score_acq2.py`.
+- It releases per-task calls, censoring, validity, k_t and the scorer's sha256 only (S2). π̂, purity and n_gap stay in
   its diagnostics.
-- All code lives under `research/rnd/`, outside every `program_include`. The arm tree hashes A0 `059b6f9a`, A1
+- All code lives under `research/rnd/` and outside every `program_include`. The arm tree hashes A0 `059b6f9a`, A1
   `3ae268ee` and A2 `b5554a1e` are untouched (MF10). No knowledge crosses a run (MF11). Nothing reads `*.hidden`.
-- Before the run, the key holder checks the sha256 of every file named in §3 against this prereg and records the
-  check.
+- Before the run, the key holder checks the sha256 of every file named in §3 and §4 against this prereg and the
+  sidecar, and records the check.
 
-## 8. Open before the freeze
+## 8. Open questions (recorded, not blocking the freeze)
 
-**(a) The planner's static H on tuning differs from seed 11.**
-- On tuning (seed 5) the median is 37.5. On seed 11 (label-free release) the median is 61, with IQR 21 to 82.5 and a
-  maximum of 95.
-- H is bimodal on both. Tasks fall near 17 to 38 or near 50 to 97, with nothing between 38 and 50 on tuning. So the
-  median mostly records the mix of the two modes: 16 low and 14 high on tuning, against about 13 low and 17 high on
+**(a) Tuning H differs from seed 11.**
+- The planner's static H has a median of 37.5 on tuning (seed 5) and 61 on seed 11.
+- H is bimodal on both. Tasks fall near 17 to 38 or near 50 to 97, with nothing between 38 and 50 on tuning.
+- The median mostly records the mix of the two modes: 16 low and 14 high on tuning, against 13 low and 17 high on
   seed 11.
-- What sets the mode, whether the condition, the stage or the index, is an open question for the math lane. It
-  matters because a single grid k or a single cap fits only one mode.
+- What sets the mode, whether condition, stage, index or seed, is an open question for the math lane. The per-seed
+  H report in §4 addresses it descriptively.
 
-**(b) The cap.**
-- With H near 80 on the high mode and one or more calls per site, a cap of 64 censors most high-mode tasks for
-  every arm. So the primary sign test decides mostly on the low mode and on P's failures.
-- The options under review:
-  - Keep 64, as in this draft. The scorer is unchanged.
-  - Raise the cap to 128, with KS extended to 128. Each task's `labels.json` already holds 128 labels. This needs a
-    scorer revision, `score.py` constants CAP and KS in a new frozen file, plus a contract falsifier audit before the
-    freeze. No power figure exists for it, because seed 11 has no data beyond 64.
-  - A per-task k = ceil(H/2), with H from the planner before any call. This sets the k of the McNemar secondaries
-    per task. It does not change the primary, which uses the whole budget.
-- The choice is fixed in rev 1, before any seed-21 bundle exists, and the reason is recorded here.
+**(b) Is cap 128 enough?** If a seed's H mode sits above 128, its tasks are censored for every arm. The largest H
+seen so far is 97. The k-table shows this before any oracle call. If more than 10% of a seed's tasks have H_t > 128,
+the key holder reports it, and the run goes ahead unchanged.
