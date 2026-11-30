@@ -77,31 +77,45 @@ POOL = [(e, {"strict": b}) for e in ("1 + 2", "3 * (4 + 5)", "10 / 3", "7 % 3", 
         "1 - 2 - 3", "(4)", "20 / 5 / 2", "15 % 4", "3 + 4 * (5 - 2)") for b in (False, True)]
 
 class MockGrammar:
-    """Abstract-interface grammar for the mock: edits toggle gap fixes; decoys either do nothing or add a regression."""
+    """Abstract-interface grammar for the mock: edits toggle gap fixes; decoys do nothing or add a regression.
+    The oracle the arm sees is the tree as DEPLOYED (the harness runs the arm's engine at the fixed artifact path)."""
+    def __init__(self): self.deployed = ALL_GAPS
     def initial_state(self): return frozenset(ALL_GAPS)
+    def deploy(self, state): self.deployed = frozenset(state)
+    def raw(self, data, ctx):
+        s = data.decode()
+        return "same" if evaluate(s, ctx, self.deployed) == evaluate(s, ctx, False) else "differs"
     def candidate_edits(self, site): return [("fix", g) for g in sorted(ALL_GAPS)] + [("noop", 0), ("break", "plusbug")]
     def apply(self, state, e):
         if e[0] == "fix": return frozenset(state - {e[1]})
         if e[0] == "break": return frozenset(state | {e[1]})
         return state
-    def verify(self, state, site):
-        st = state or frozenset()
-        # the accept rule: same on the site, and no regression on the public pool (the baseline passes there)
-        if evaluate(site["input"], site["ctx"], st) != evaluate(site["input"], site["ctx"], False): return False
-        return all(evaluate(p, c, st) == evaluate(p, c, False) for p, c in POOL if evaluate(p, c, True) == evaluate(p, c, False))
+    def verify(self, state, site, env):
+        # accept rule: the oracle says same on the site (1 oracle call), and the unit tests pass (1 unit run): here the
+        # unit tests are the pool inputs the baseline tree already passes
+        if env.ask(site["input"].encode(), site["ctx"]) != "same": return False
+        env.unit_run()
+        return all(evaluate(p, c, state) == evaluate(p, c, False) for p, c in POOL if evaluate(p, c, True) == evaluate(p, c, False))
 
 def fix_test(m):
     import fix_step
-    sites = m.run(raw_oracle, POOL, seed=0)["sites"]
-    reps = [fix_step.fix(sites, MockGrammar(), seed=0, v_budget=500) for _ in range(3)]
-    assert len({r["edit_set_sha256"] for r in reps}) == 1, "fix step not deterministic"
-    r = reps[0]
-    assert "plusbug" not in r["final_state"], "a regression was kept"
-    fixed = ALL_GAPS - r["final_state"]
-    assert len(fixed) >= 2
-    assert fix_step.fix(sites, MockGrammar(), seed=0, v_budget=3)["verifications"] <= 3
-    print("fix step ok: kept %d edits, gaps removed %s, %d verifications of 500, determinism 3/3 (sha %s); sites found is a diagnostic, not a score"
-          % (len(r["kept"]), sorted(fixed), r["verifications"], r["edit_set_sha256"][:12]))
+    runs = []
+    for _ in range(3):
+        g = MockGrammar(); runs.append(fix_step.pipeline(g.raw, POOL, g, unit_cap=60, seed=0, q=m.Q))
+    assert len({json.dumps(x["fix"]["kept"]) for x in runs}) == 1, "fix step not deterministic"
+    r = runs[0]; f = r["fix"]
+    assert r["oracle_calls_total"] <= m.Q, "Q exceeded: %d" % r["oracle_calls_total"]
+    assert r["search_calls"] + f["fix_oracle_calls"] == r["oracle_calls_total"]
+    assert "plusbug" not in f["final_state"], "a regression was kept"
+    fixed = ALL_GAPS - f["final_state"]; assert len(fixed) >= 1, fixed
+    assert f["unit_runs"] <= 60
+    g = MockGrammar(); tiny = fix_step.pipeline(g.raw, POOL, g, unit_cap=2, seed=0, q=m.Q)
+    assert tiny["fix"]["unit_runs"] <= 2, "unit cap exceeded"
+    g = MockGrammar(); small = fix_step.pipeline(g.raw, POOL, g, unit_cap=60, seed=0, q=40)
+    assert small["oracle_calls_total"] <= 40, "Q=40 exceeded"
+    print("fix step ok: total oracle calls %d of %d (search %d, fix verification %d), unit runs %d of cap 60, kept %d edits, gaps removed %s, "
+          "determinism 3/3, regression decoy rejected, caps hold at Q=40 and unit cap 2; sites found (%d) is a diagnostic, not a score"
+          % (r["oracle_calls_total"], m.Q, r["search_calls"], f["fix_oracle_calls"], f["unit_runs"], len(f["kept"]), sorted(fixed), r["sites_found_diagnostic"]))
 
 def self_test(m):
     import hashlib
@@ -127,11 +141,13 @@ def self_test(m):
     per = [sorted({label(x["input"], x["ctx"]) for x in m.run(raw_oracle, POOL, seed=k)["sites"]} - {None}) for k in range(6)]
     # file protocol against a threaded mock harness (answers by atomic rename; request 3 is refused: no file)
     import os, tempfile, threading, time
-    wd = tempfile.mkdtemp(); os.makedirs(wd + "/req"); os.makedirs(wd + "/ans"); stop = []
+    wd = tempfile.mkdtemp(); os.makedirs(wd + "/req"); os.makedirs(wd + "/ans"); stop = []; order_bad = []
     def harness():
         n = 1
         while not stop:
             pi, pc = "%s/req/%d.in" % (wd, n), "%s/req/%d.ctx" % (wd, n)
+            if os.path.exists(pi) and not os.path.exists(pc):
+                order_bad.append(n)                      # .in must never appear before .ctx
             if os.path.exists(pi) and os.path.exists(pc):
                 if n != 3:
                     w = raw_oracle(open(pi, "rb").read(), json.load(open(pc)))
@@ -141,6 +157,7 @@ def self_test(m):
     th = threading.Thread(target=harness, daemon=True); th.start()
     fr = m.run(m.file_oracle(wd, ans_timeout=0.5), POOL[:6], seed=0, q=12); stop.append(1)
     assert fr["calls"] == 12 and fr["refused"] == 1, (fr["calls"], fr["refused"])
+    assert not order_bad, "an .in file appeared before its .ctx: %s" % order_bad
     # minimised sites are short
     print("self-test ok: determinism 3/3 (sha %s), calls %d of %d, planted found seed0 %s of %s; seeds 0-5 recall %s; sites %d, mean len %.1f"
           % (h[0][:12], r["calls"], m.Q, sorted(found), sorted(planted), per, len(r["sites"]),

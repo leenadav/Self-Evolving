@@ -1,46 +1,69 @@
 #!/usr/bin/env python3
 """M5 baseline arm, fix step (independently agent-authored). Turns candidate sites into a final-tree edit set so the arm
-competes on the primary score. Written against an ABSTRACT interface; the real edit grammar is the shared one the arms
-receive at handoff and is not in this repository.
+competes on the primary score. Written against an ABSTRACT interface; the real edit grammar is the one A0 and R receive
+at handoff and is not in this repository.
 
-Grammar interface (duck-typed):
+Grammar interface (duck-typed), the same shape for every arm:
   initial_state()                 -> the unmodified tree state
-  candidate_edits(site)           -> iterable of edits (any hashable, repr-stable)
+  candidate_edits(site)           -> iterable of edits (hashable, repr-stable)
   apply(state, edit)              -> new state (the old one is untouched, so a failed edit is reverted by dropping it)
-  verify(state, site)             -> True when the tree in `state` passes the verification for that site (the harness's
-                                     accept rule: for instance the oracle says `same` on the site and no regression)
-Policy: sites in the order given (shortest first), each site's edits in a fixed, seeded order, at most V verifications in
-all (the same verification budget as the other arms; every verify call is charged). A site that already verifies in the
-current state costs 1 and is skipped. The FIRST edit that verifies is kept (no ranking, no learning); if none does, the
-site stays unfixed and its edits are not retried. Output: the kept edits, the verification count, the sites fixed.
+  deploy(state)                   -> make the arm's engine at the fixed artifact path reflect `state` (the build)
+  verify(state, site, env)        -> True when `state` passes the accept rule for the site. It must reach the world only
+                                     through env.ask(data, ctx) (one ORACLE call, counted toward the same Q = 500 as the
+                                     search) and env.unit_run() (one unit-test run, counted against the common cap).
+Budget: ONE oracle cap Q for search and fix verification together (search stops at q_search = share * Q, the rest is
+the fix step's); unit-test runs under a common cap `unit_cap`, which is a required parameter (no default). When either is
+spent the step stops. Policy: sites shortest first; each site's edits in a fixed, seeded order; the FIRST edit that verifies
+is kept; no ranking, no learning; failed edits are dropped, never kept; a site that already verifies costs its verify and
+is skipped. "Sites found" is a diagnostic, never a score.
 """
-import hashlib, random
+import hashlib, random, sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import m5_arm as A
 
-def fix(sites, grammar, seed=0, v_budget=500):
-    state = grammar.initial_state(); used = [0]; kept = []; unfixed = []
+class UnitCap(Exception):
+    pass
 
-    def charge():
-        if used[0] >= v_budget:
-            raise StopIteration
-        used[0] += 1
+class Env:
+    def __init__(self, orc, unit_cap):
+        self.orc, self.unit_cap, self.units, self.tag = orc, unit_cap, 0, ""
+    def ask(self, data, ctx):
+        return self.orc.ask(data, ctx, self.tag)           # charged to the shared Q; Budget is raised at the cap
+    def unit_run(self):
+        if self.units >= self.unit_cap:
+            raise UnitCap()
+        self.units += 1
+
+def fix(sites, grammar, orc, unit_cap, seed=0):
+    env = Env(orc, unit_cap); state = grammar.initial_state(); kept = []; unfixed = []; start = orc.n
+    def check(st, site):
+        env.tag = repr(st); grammar.deploy(st); return grammar.verify(st, site, env)
     try:
         for i, site in enumerate(sites):
-            charge()
-            if grammar.verify(state, site):
-                continue                                   # already fixed by an earlier edit
+            if check(state, site):
+                continue
             edits = sorted(grammar.candidate_edits(site), key=repr)
             random.Random("m5fix:%d:%d" % (seed, i)).shuffle(edits)
             done = False
             for e in edits:
-                charge()
                 s2 = grammar.apply(state, e)
-                if grammar.verify(s2, site):
+                if check(s2, site):
                     state = s2; kept.append({"site": i, "edit": repr(e)}); done = True
                     break
             if not done:
                 unfixed.append(i)
-    except StopIteration:
+    except (A.Budget, UnitCap):
         pass
-    h = hashlib.sha256(repr([k["edit"] for k in kept]).encode()).hexdigest()
-    return {"schema": "m5-fix/1", "seed": seed, "verifications": used[0], "budget": v_budget, "kept": kept,
-            "unfixed_sites": unfixed, "edit_set_sha256": h, "final_state": state}
+    grammar.deploy(state)
+    return {"schema": "m5-fix/1", "seed": seed, "fix_oracle_calls": orc.n - start, "unit_runs": env.units, "unit_cap": unit_cap,
+            "kept": kept, "unfixed_sites": unfixed, "final_state": state,
+            "edit_set_sha256": hashlib.sha256(repr([k["edit"] for k in kept]).encode()).hexdigest()}
+
+def pipeline(raw, pool, grammar, unit_cap, seed=0, q=A.Q, search_share=0.6):
+    """Search then fix on ONE oracle: total calls, search and verification alike, never exceed q."""
+    orc = A.Oracle(raw, q)
+    grammar.deploy(grammar.initial_state())
+    rep = A.run(raw, pool, seed, q, orc=orc, q_search=int(q * search_share))
+    f = fix(rep["sites"], grammar, orc, unit_cap, seed)
+    return {"schema": "m5-run/1", "q": q, "oracle_calls_total": orc.n, "search_calls": rep["calls"], "sites_found_diagnostic": len(rep["sites"]),
+            "fix": f}

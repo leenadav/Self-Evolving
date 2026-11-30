@@ -12,8 +12,10 @@ engine is not named and was not looked up. Draft; CI is down, so this is not mer
   shortest first.
 - `mock_ref.py`: an invented expression language with a reference and a tree that has four planted gaps (hexlit, negmod,
   strictdiv, deepnest), plus the self-test.
-- Run: `python3 -B m5_arm.py --self-test`; real run `m5_arm.py --workdir W --pool POOL --seed 0 --out sites.json` (the
-  file protocol `req/<n>.in|.ctx`, `ans/<n>.txt`, no file = refused).
+- Run: `python3 -B m5_arm.py --self-test`. Frozen run command for the search: `python3 -B m5_arm.py --workdir W --pool POOL
+  --seed 0 --q 500 --out sites.json` (`--q 500` is passed explicitly, and the default is 500 too, so the hash covers both).
+  File protocol: the arm writes `req/<n>.ctx` first and `req/<n>.in` last, each by atomic rename, so the harness never sees
+  a half-written request; the answer is `ans/<n>.txt`, no file = refused.
 
 Self-test (mock): determinism over 3 reps (identical sha256), at most 500 calls, a 10-call cap holds, an always-refusing
 oracle gives 25 counted refusals and no sites, an oversize input is not sent, the file protocol works against a threaded
@@ -21,12 +23,17 @@ mock harness, and every reported site really differs. On the mock, seeds 0 to 5 
 (strictdiv and deepnest are hard to reach without a context and nesting prior).
 
 ## Fix step (`fix_step.py`)
-Per the PI's decision, B0 has a fix step so that it competes on the primary score. It is written against an abstract
-grammar interface (`initial_state`, `candidate_edits(site)`, `apply`, `verify`); the real shared edit grammar arrives at
-handoff. Sites in shortest-first order; each site's edits in a fixed, seeded order; at most V verifications in all (the
-same budget as the other arms, every verify call charged); the first edit that verifies is kept; no ranking, no learning;
-failed edits are dropped, never kept. "Sites found" is a secondary diagnostic only, never a score. On the mock, the step
-keeps 2 edits (hexlit, negmod fixed), rejects the regressing decoy, uses 9 verifications, and is identical over 3 reps.
+Per the PI's decision and the CF's reading, B0 has a fix step so that it competes on the primary score. It is written
+against an abstract grammar interface, the same shape for every arm: `initial_state`, `candidate_edits(site)`, `apply`,
+`deploy(state)` (the build) and `verify(state, site, env)`, where verify reaches the world only through `env.ask` (one oracle
+call) and `env.unit_run` (one unit-test run). **One oracle cap serves search and verification together**: `pipeline()` stops
+the search at 60% of Q and the fix step spends the rest, and the total never exceeds Q = 500. Unit-test runs are under a
+common cap `unit_cap`, a required parameter with no default. Sites shortest first; each site's edits in a fixed, seeded
+order; the first edit that verifies is kept; no ranking, no learning; failed edits are dropped. "Sites found" is a
+diagnostic only. The real grammar and its accept rule arrive at handoff; the 60% split is this arm's own fixed choice.
+
+On the mock: total oracle calls 305 of 500 (search 300, verification 5), 1 unit run, one gap removed (negmod), the
+regressing decoy rejected, identical over 3 reps, and the caps hold at Q = 40 and unit cap 2.
 
 ## Limits to read before use
 - The mock grammar and gaps are invented; nothing here says how B0 will score on the real engine.

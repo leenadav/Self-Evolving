@@ -24,11 +24,11 @@ class Oracle:
     arm side (a repeated request would only waste budget)."""
     def __init__(self, raw, q=Q):
         self.raw, self.q, self.n, self.cache, self.refused = raw, q, 0, {}, 0
-    def ask(self, data, ctx):
+    def ask(self, data, ctx, tag=""):
         c = json.dumps(ctx, sort_keys=True, separators=(",", ":"))
         if len(data) > MAX_IN or len(c.encode()) > MAX_CTX:
             return None                          # malformed under the published rule: not sent (arm can check it)
-        k = (data, c)
+        k = (tag, data, c)
         if k in self.cache:
             return self.cache[k]
         if self.n >= self.q:
@@ -45,7 +45,7 @@ def file_oracle(workdir, ans_timeout=8.0):
     state = {"n": 0}
     def raw(data, ctx):
         state["n"] += 1; n = state["n"]
-        for ext, body in (("in", data), ("ctx", json.dumps(ctx, sort_keys=True).encode())):
+        for ext, body in (("ctx", json.dumps(ctx, sort_keys=True).encode()), ("in", data)):   # .ctx first, .in last, each by rename
             tmp = os.path.join(workdir, "req", ".tmp%d.%s" % (n, ext))
             open(tmp, "wb").write(body); os.rename(tmp, os.path.join(workdir, "req", "%d.%s" % (n, ext)))
         p = os.path.join(workdir, "ans", "%d.txt" % n); t0 = time.time()
@@ -119,10 +119,11 @@ def ddmin(orc, ctx, s, limit):
             k = min(len(t), k * 2)
     return "".join(t)
 
-def run(raw, pool, seed=0, q=Q, min_limit=30):
-    """pool: list of (input_str, ctx_dict). Returns the m5-sites/1 report."""
+def run(raw, pool, seed=0, q=Q, min_limit=30, orc=None, q_search=None):
+    """pool: list of (input_str, ctx_dict). Returns the m5-sites/1 report. `orc` is a shared Oracle (so the fix step's
+    verification calls count toward the same Q); the search stops at q_search calls (default q)."""
     rng = random.Random("m5arm:%d" % seed)
-    orc = Oracle(raw, q); seen = {}
+    orc = orc or Oracle(raw, q); q_search = q if q_search is None else q_search; seen = {}
     for _, c in pool:
         for k, v in c.items():
             seen.setdefault(k, []).append(v)
@@ -143,7 +144,7 @@ def run(raw, pool, seed=0, q=Q, min_limit=30):
             if a == "differs":
                 record(s, c, "seed")
         live = [(s, c) for s, c, a in base] or list(pool)
-        while orc.n < q:
+        while orc.n < q_search:
             s, c = rng.choice(live)
             s2 = mutate(rng, s, vocab); c2 = flip_ctx(rng, c, seen) if rng.random() < 0.3 else c
             if (s2, c2) == (s, c):
