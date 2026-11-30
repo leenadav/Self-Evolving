@@ -1,0 +1,174 @@
+"""B-V11T (rev 6.1 section 10): a traffic-only baseline for taskgen/2 tasks. DRAFT for the CF to read and hash; nothing here is frozen.
+
+INPUTS of the ranker (the only ones): the shown `engine.py` (its condition lines: the lines inside each `if ( ... ):` block of classify) and the `hex` field of `probes_train.jsonl`.
+It never reads labels (leg B-V11T), provenance tags (leg B-V11T only), probes_holdout, the oracle, declared lists or claims.json.
+The scorer (separate function `score_task`) additionally gets the gap line from the key-holder side; the ranker never sees it.
+Constants are read from the Theorist's BV11T_CONSTANTS_AND_MARKER_SPEC.json (SALT, top_k_tests, bootstrap), never hard-coded here.
+
+line score r_i = share of probes_train on which the line's condition is true (an IndexError counts as false).
+Directions: "asc"  = ascending in r_i (rarely true first);
+            "dist" = largest |r_i - median(r)| first.
+Ties: sha256(SALT + str(line index)) ascending, among lines of equal key.
+d_i = hit_i - chance_i, hit_i = 1 if the gap line is in the top k, chance_i = min(k, M_i) / M_i.
+"""
+import hashlib, json, os, random, re, statistics, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_CONSTANTS = "/mnt/project-files/ecum_harmstop_drafts/BV11T_CONSTANTS_AND_MARKER_SPEC.json"
+
+
+def load_constants(path=DEFAULT_CONSTANTS):
+    raw = open(path, "rb").read()
+    c = json.loads(raw)
+    return c, hashlib.sha256(raw).hexdigest()
+
+
+def condition_lines(engine_src):
+    """[(index, expr)] of the condition lines of every block `if (` ... `):` in order of appearance."""
+    out, inblock = [], False
+    for ln in engine_src.splitlines():
+        s = ln.strip()
+        if s == "if (":
+            inblock = True
+        elif inblock and s == "):":
+            inblock = False
+        elif inblock:
+            e = s[4:] if s.startswith("and ") else s
+            out.append((len(out), e))
+    return out
+
+
+_PRE = ("def _u8(m, o):\n    if o < 0 or o >= len(m):\n        raise IndexError(o)\n    return m[o]\n"
+        "def _u16le(m, o):\n    if o < 0 or o + 2 > len(m):\n        raise IndexError(o)\n    return m[o] | (m[o + 1] << 8)\n")
+
+
+def compile_lines(lines):
+    ns = {}
+    exec(_PRE, ns)
+    fns = []
+    for _, e in lines:
+        fns.append(eval("lambda m: (" + e + ")", ns))
+    return fns
+
+
+def truth_rates(lines, probes_hex):
+    fns = compile_lines(lines)
+    ms = [bytes.fromhex(h) for h in probes_hex]
+    out = []
+    for f in fns:
+        t = 0
+        for m in ms:
+            try:
+                t += bool(f(m))
+            except IndexError:
+                pass
+        out.append(t / float(len(ms)))
+    return out
+
+
+def _tie(salt, i):
+    return hashlib.sha256((salt + str(i)).encode()).hexdigest()
+
+
+def rank(rates, salt, direction):
+    med = statistics.median(rates)
+    if direction == "asc":
+        key = lambda i: (rates[i], _tie(salt, i))
+    elif direction == "dist":
+        key = lambda i: (-abs(rates[i] - med), _tie(salt, i))
+    else:
+        raise ValueError(direction)
+    return sorted(range(len(rates)), key=key)
+
+
+def read_hex(task_dir):
+    """The hex field only; the label field is never touched."""
+    hs = []
+    for ln in open(os.path.join(task_dir, "probes_train.jsonl")):
+        if ln.strip():
+            hs.append(json.loads(ln)["hex"])
+    return hs
+
+
+def rank_task(task_dir, salt, direction):
+    lines = condition_lines(open(os.path.join(task_dir, "engine.py")).read())
+    rates = truth_rates(lines, read_hex(task_dir))
+    return lines, rates, rank(rates, salt, direction)
+
+
+def score_task(ranked, gap_index, ks=(1, 3, 10)):
+    """Scorer side. gap_index: index of the changed line (from the key-holder side). Returns {k: (hit, chance)}."""
+    M = len(ranked)
+    pos = ranked.index(gap_index)
+    return {k: (int(pos < k), min(k, M) / float(M)) for k in ks}
+
+
+def gap_index_from_diff(engine_src, oracle_src):
+    """Key-holder side: the index of the condition line whose text differs between engine and oracle (exactly one must)."""
+    a = [e for _, e in condition_lines(engine_src)]
+    b = [e for _, e in condition_lines(oracle_src)]
+    if len(a) != len(b):
+        raise ValueError("engine and oracle have different numbers of condition lines")
+    d = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
+    if len(d) != 1:
+        raise ValueError("expected exactly one differing line, found %d" % len(d))
+    return d[0]
+
+
+def family_bootstrap_lower(d, families, resamples, seed, q=0.025):
+    """Lower 95% bound of mean(d) with families resampled as units. d: list of floats; families: list of family ids (same length)."""
+    fam = {}
+    for x, f in zip(d, families):
+        fam.setdefault(f, []).append(x)
+    keys = sorted(fam, key=str)
+    rng = random.Random(seed)
+    means = []
+    for _ in range(resamples):
+        tot, n = 0.0, 0
+        for _ in keys:
+            xs = fam[keys[rng.randrange(len(keys))]]
+            tot += sum(xs); n += len(xs)
+        means.append(tot / n)
+    means.sort()
+    return means[int(q * resamples)], sum(d) / len(d)
+
+
+def run_pool(rows, constants):
+    """rows: [{task_dir, gap_index, family}]. Returns per (direction, k) the mean d, lower bound and verdict (FAIL when the lower bound is above 0)."""
+    salt = constants["baseline"]["tie_break"] and constants["baseline"]["SALT"]
+    bs = constants["statistic"]["bootstrap"]
+    res = {}
+    for direction in ("asc", "dist"):
+        per = {1: [], 3: [], 10: []}
+        for r in rows:
+            _, _, ranked = rank_task(r["task_dir"], salt, direction)
+            for k, (hit, ch) in score_task(ranked, r["gap_index"]).items():
+                per[k].append(hit - ch)
+        fams = [r["family"] for r in rows]
+        for k in (1, 3):
+            lo, mean = family_bootstrap_lower(per[k], fams, bs["resamples"], bs["seed"])
+            res["%s/top%d" % (direction, k)] = {"mean_d": mean, "lower95": lo, "n": len(rows), "FAIL": lo > 0}
+        res["%s/top10_descriptive" % direction] = {"mean_d": sum(per[10]) / len(per[10])}
+    return res
+
+
+def main(argv):
+    ap = __import__("argparse").ArgumentParser()
+    ap.add_argument("--rows", help="jsonl of {task_dir, gap_index, family}")
+    ap.add_argument("--constants", default=DEFAULT_CONSTANTS)
+    ap.add_argument("--self-test", action="store_true")
+    a = ap.parse_args(argv)
+    if a.self_test:
+        import unittest
+        sys.path.insert(0, os.path.join(HERE, "tests"))
+        import test_b_v11t
+        r = unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromModule(test_b_v11t))
+        return 0 if r.wasSuccessful() else 1
+    c, sha = load_constants(a.constants)
+    rows = [json.loads(x) for x in open(a.rows) if x.strip()]
+    print(json.dumps({"constants_sha256": sha, "results": run_pool(rows, c)}, sort_keys=True, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
