@@ -13,7 +13,7 @@ BOUNDARY = (0x00, 0x01, 0x02, 0x7f, 0x80, 0x81, 0xfe, 0xff)
 
 
 def _witness(task, i, rng):
-    return EM.build_witness(task["rules_oracle"][i][1], task["L"], rng)
+    return EM.build_witness(task["rules_oracle"][i][1], task["L"], rng, free_parity=task.get("parity_free", False))
 
 
 INDEP_LEN = (8, 48)

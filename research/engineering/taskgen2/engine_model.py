@@ -40,6 +40,8 @@ def src(f):
 def rel_src(f):
     """The oracle-side relation form of a primitive instance (the fix side)."""
     k, T = f["atom"], rd(f["w"], f["o"])
+    if k == "parity":   # tier S: bit 0 of the XOR of 1 to 3 single-byte fields (the target o and the sources in f["srcs"]) equals c
+        return "((%s) & 1) == %d" % (" ^ ".join([T] + [rd(1, x) for x in f["srcs"]]), f["c"])
     if k == "feq":
         return "%s == %s" % (T, rd(f["w"], f["ob"]))
     if k == "lenrel":
@@ -69,7 +71,7 @@ def compile_src(text):
     return ns["classify"]
 
 
-def build_witness(forms, L, rng):
+def build_witness(forms, L, rng, free_parity=False):
     """A message of length L on which every form holds (rel forms on the oracle side). eq/in/lenfield/lt are set directly; rel targets are computed last from the source bytes.
     Offsets of different forms must not overlap (the planner allocates them)."""
     m = bytearray(rng.randrange(256) for _ in range(L))
@@ -92,6 +94,15 @@ def build_witness(forms, L, rng):
             rels.append(f)
     for f in rels:
         k, o, w = f["atom"], f["o"], f["w"]
+        if k == "parity":
+            # free_parity (tier S): the parity bits stay the coin flips already in m, so the witness satisfies the rule only half the time (its label comes from the oracle);
+            # otherwise the target bit is set so that the XOR equals c
+            if not free_parity:
+                x = f["c"]
+                for p in f["srcs"]:
+                    x ^= m[p] & 1
+                m[o] = (m[o] & ~1 & 0xff) | x
+            continue
         if k == "feq":
             for j in range(w):
                 m[o + j] = m[f["ob"] + j]
@@ -130,6 +141,11 @@ def form_holds(f, m):
     if t == "lenfield":
         return _rd(m, 2, f["o"]) == len(m)
     k, T = f["atom"], _rd(m, f["w"], f["o"])
+    if k == "parity":
+        x = T
+        for p in f["srcs"]:
+            x ^= _rd(m, 1, p)
+        return (x & 1) == f["c"]
     if k == "feq":
         return T == _rd(m, f["w"], f["ob"])
     if k == "lenrel":

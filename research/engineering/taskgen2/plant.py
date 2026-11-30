@@ -67,12 +67,17 @@ def primitive_site(entry, rng, al, L):
         o = al.take(1, rng); ob = al.take(1, rng)
         f = dict(t="rel", atom=k, o=o, w=1, ob=ob)
         e = dict(t="lt", o=o, k=rng.randrange(2, 40))   # R is uniform in 1..255 on witnesses, so T >= K (a disagreement) is common
+    elif k == "parity":   # tier S, outside the rev 6 vocabulary: k = len(field_widths) single-byte fields, XOR of their bit 0 equals c
+        n = len(fw)
+        o = al.take(1, rng); srcs = [al.take(1, rng) for _ in range(n - 1)]
+        f = dict(t="rel", atom=k, o=o, w=1, srcs=srcs, c=rng.randrange(2))
+        e = dict(t="eq", o=o, w=1, k=rng.randrange(256))
     else:
         raise ValueError(k)
     return f, e
 
 
-def make_task(seed, vocab, pids, n_labels=3, L=None, n_plain=None):
+def make_task(seed, vocab, pids, n_labels=3, L=None, n_plain=None, parity_free=False):
     """pids: the declared primitive ids to plant, one per site, in order. Sites are spread over the labels' rules round-robin. n_plain primitive-free literal gaps are added
     (default: one if pids is empty, else none). Returns a dict with the engine and oracle sources, the rules and the site list."""
     rng = _rng("task", seed)
@@ -94,5 +99,8 @@ def make_task(seed, vocab, pids, n_labels=3, L=None, n_plain=None):
         rules_o[i][1].append(f); rules_e[i][1].append(e)
         sites.append({"label": labels[i], "pid": pid, "site": j})
         site_ids.append({"label": labels[i], "fix_sha": hashlib.sha256((EM.src(f) + "|" + EM.src(e)).encode()).hexdigest()[:16], "edit": "relation replaced by a literal" if kind == "prim" else "literal changed"})
-    return {"seed": seed, "L": L, "labels": labels, "sites": sites, "site_ids": site_ids, "rules_oracle": rules_o, "rules_engine": rules_e,
-            "oracle_src": EM.render(rules_o, labels), "engine_src": EM.render(rules_e, labels)}
+    out = {"seed": seed, "L": L, "labels": labels, "sites": sites, "site_ids": site_ids, "rules_oracle": rules_o, "rules_engine": rules_e,
+           "oracle_src": EM.render(rules_o, labels), "engine_src": EM.render(rules_e, labels)}
+    if parity_free:
+        out["parity_free"] = True   # tier S: witnesses leave the parity bits as coin flips (probes.py passes it on); absent for every rev 6 task
+    return out
