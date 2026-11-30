@@ -3,13 +3,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TG = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, TG); sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(TG, "..", "..", "rnd", "t_space"))
-import gen, t_adapter as TA, engine_model as EM
+import gen, t_adapter_s as TA, t_adapter as A0, engine_model as EM
 
 
 class T(unittest.TestCase):
-    def tearDown(self):
-        TA.enable_parity(False)
-
     def test_off_by_default_and_on_recovers_fix(self):
         for t in gen.build("dev-adapter", 6):
             d = tempfile.mkdtemp()
@@ -17,9 +14,8 @@ class T(unittest.TestCase):
             with open(d + "/probes_train.jsonl", "w") as f:
                 for m, lab, _ in t["parts"]["train"]:
                     f.write(json.dumps({"hex": m.hex(), "label": lab}) + "\n")
-            TA.enable_parity(False)
-            self.assertFalse(any("parity" in k for rows in TA.table(d)["admissible"].values() for k, _ in rows))
-            TA.enable_parity(True)
+            self.assertFalse(any("parity" in k for rows in A0.table(d)["admissible"].values() for k, _ in rows))
+            self.assertTrue(any("parity" in k for rows in TA.table(d)["admissible"].values() for k, _ in rows))
             T_ = TA.task(d)
             site = [s for s in T_.sites if s["key"] == "u8@C==C" and T_.atom(s).left.args[1].value == t["target"]][0]
             kind = "to-parity-k%d" % t["k"]
