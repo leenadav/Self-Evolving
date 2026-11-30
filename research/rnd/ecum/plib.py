@@ -5,6 +5,7 @@ the fixed hyperparameters in SCHEMA. Like kentries/1, the store is a pure functi
 
   python3 -I -B plib.py --log LOG --out STORE                    (build; the audit's argv, this file alone, no key)
   python3 -I -B plib.py --shuffle-seed SEED --in STORE --out OUT  (the SHUFFLED placebo)
+  python3 -I -B plib.py --marginals --in STORE --out JSON        (that store's claimed marginals and joints)
   python3 -B plib.py --schema | --claims | --self-test [--pool DEMO_POOL]
 
 The interface for representations.py: NAME, SCHEMA, schema_sha256(), build(log_path) -> bytes, shuffle(store_bytes,
@@ -58,9 +59,12 @@ BETA = 1.0
 TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|==|<=|>=|!=|>>|<<|[&+<>]| in ")
 PLACEHOLDERS = ("C", "T")
 FACTORS = ("kind", "vrule", "off")
-CLAIMS = {"preserved": ["form", "prim", "kind", "vrule", "off"],
+CLAIMS = {"representation": "plib/1",
+          "shuffle": "permute the form across entries with a committed seed; the edit (kind, vrule, off) stays",
+          "preserved": ["multiset of form", "multiset of primitive tokens over entries", "multiset of kind",
+                        "multiset of vrule", "multiset of off"],
           "permuted": ["form <-> (kind, vrule, off)"]}
-SCHEMA = {"schema": "ecum-kstore/2", "representation": NAME, "beta": BETA, "s_max_bytes": S_MAX,
+SCHEMA = {"schema": "ecum-kstore-plib/1", "representation": NAME, "beta": BETA, "s_max_bytes": S_MAX,
           "eviction": "drop the lowest seq first until the canonical bytes fit", "input": "one arm's log prefix",
           "entry_fields": ["seq", "cycle", "form", "kind", "vrule", "off"],
           "primitives": "tokens of the form: identifiers and operators, without the placeholders C and T",
@@ -84,6 +88,10 @@ def sha(b):
 
 def schema_sha256():
     return sha(canon(SCHEMA).encode())
+
+
+def claims_sha256():
+    return sha(canon(CLAIMS).encode())
 
 
 # ---- the log: the same checks as k_builder.verify, kept here so this file runs alone (MF3 audit) ----
@@ -484,6 +492,7 @@ def main(argv=None):
     ap.add_argument("--shuffle-seed")
     ap.add_argument("--schema", action="store_true")
     ap.add_argument("--claims", action="store_true")
+    ap.add_argument("--marginals", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--pool")
     a = ap.parse_args(argv)
@@ -495,6 +504,13 @@ def main(argv=None):
         return 0
     if a.claims:
         print(canon(CLAIMS))
+        print(claims_sha256())
+        return 0
+    if a.marginals:
+        with open(a.inp, "rb") as f:
+            sb = f.read()
+        with open(a.out, "wb") as f:
+            f.write(canon({"marginals": marginals(sb), "joints": joints(sb)}).encode())
         return 0
     if a.shuffle_seed is not None:
         with open(a.inp, "rb") as f:
