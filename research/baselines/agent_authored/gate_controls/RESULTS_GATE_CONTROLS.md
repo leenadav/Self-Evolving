@@ -14,6 +14,9 @@ Plan: `PLAN_GATE_CONTROLS.md` (commit 9e049c2, before any run). Code: `gate_cont
 
 FREQ-FLAT and RAND-ORDER do not depend on the representation, so those columns are identical. FREQ-FLAT equals its label-shuffled version exactly (a frequency score ignores order), so that check is trivially met.
 
+## Note on FREQ-KEY
+The production scorer for kentries/1 is already a key-conditioned frequency store: score = P(template = key.kind) x P(vrule | key) x P(off), all add-one counts from the accepted fixes (`interleave.scores`). So SELF on kentries/1 is the FREQ-KEY arm, and SELF(kentries/1) - FREQ-FLAT = 0.71 is the key-conditioning gain. What kjoint/1 and plib/1 add over it is -0.04 and +0.05 bits (1.352 and 1.440 against 1.390), inside the intervals, so on these tasks no joint interaction beyond key-conditioning is separated. This reads off the table above; no extra run was made.
+
 ## Status
 Post hoc and exploratory: the plan was written after the gate result (0.88, 16:18Z) was known. These controls are not evidence for H-CUM-2, and the gate's number stays a diagnostic.
 
