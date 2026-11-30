@@ -24,6 +24,12 @@ This is forward stepwise selection under a monotone, graded score (cf. greedy se
 - **For E-CUM on T.** E-CUM's frozen rev-1 space covers about 38 % of demo tasks. A composition operator would raise in-space coverage to about 58 %. That changes E-CUM's supply arithmetic (K from the pilot's accept rate), and it is a decision for the PI and theorist, not a silent change.
 - **Next primitive, prediction [P].** A lifted edit applies one (kind, value rule, offset) to every site of the same form, as a single candidate. It is predicted to recover the 31 two-edit fixes at single-edit cost. It is also predicted to reach a few of the 52 tasks without a clean partial, where the two sites must change together. This needs its own prereg.
 
+## 2b. The first edit predicts the second (post hoc, descriptive) [N]
+On the 31 closed tasks, the second edit's rank in step 2 was recomputed with one change to the order: candidates that share the first edit's (kind, value rule, offset) go first, then those that share its kind, then the rest in space order.
+- The median rank falls from 282 to 5, out of a median 330 candidates. The mean gain is 5.6 bits per task, and no task got worse.
+- The rule was chosen after seeing the same-kind pattern, so this is not evidence. It is a **within-task, self-acquired prior**: an accepted partial edit is knowledge about the rest of the gap.
+- An out-of-sample test must use fresh pools. Under the contract falsifier's contamination rule, sealed 1 and 2 count as seen for operators built from this result.
+
 ## 3. Limits
 - The coverage is in-sample: grammar rev 1 was tuned on this pool. Sealed-pool coverage is for the key holder.
 - Holdout probes are a finite check. 31 of 31 passing bounds the holdout failure rate at about 9 % at 95 % (rule of three), not at zero.
