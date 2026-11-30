@@ -46,7 +46,7 @@ def make_part(task, rng, n, eng, ora, indep_share=0.0, part_seed=""):
     for k in range(N_SITE):   # the SAME number of site-rule witnesses in every part of every task, whatever it plants: the disagreeing probes come from here, so the extras below almost never trigger
         i = sites[k % len(sites)]
         m = _witness(task, i, rng)
-        out.append((m, ora(m), "pos:%s" % labs[i]))
+        out.append((m, ora(m), "site"))   # label-free tag: a pos:<label> tag here would make the gap's label the most tagged one (c_L of B-V11T-p) in 114 of 128 tasks
     n_ind = int(round(indep_share * (n - N_SITE)))   # 0 by default: then no extra rng draw is made and every probe set is byte-identical to before
     for m, tag in indep_probes(part_seed, n_ind):
         out.append((m, ora(m), tag))

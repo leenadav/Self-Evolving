@@ -49,5 +49,23 @@ class Indep(unittest.TestCase):
         self.assertTrue(any(len(set(m)) < len(m) - 1 for m, t in i1 if t == "indep:extreme"))
 
 
+class TagsCarryNoLabelInfo(unittest.TestCase):
+    def test_site_witnesses_have_a_label_free_tag_and_c_L_does_not_point_at_the_gap(self):
+        import statistics as st
+        spec = S.load(mode="test", seed="test-seed-not-a-dev-draw")
+        _, tasks = PL.build(spec, V.make_dev(64))
+        diffs = []
+        for t in tasks:
+            tr = t["parts"]["train"]
+            self.assertEqual(sum(1 for _, _, g in tr if g == "site"), PR.N_SITE)
+            c = {l: 0 for l in t["task"]["labels"] if l != "unknown"}
+            for _, _, g in tr:
+                if g[:4] in ("pos:", "mut:"):
+                    c[g[4:]] += 1
+            gl = {x["label"] for x in t["task"]["sites"]}
+            diffs.append(st.mean(c[g] for g in gl) - st.mean(c.values()))
+        self.assertLess(abs(st.mean(diffs)), 3 * st.stdev(diffs) / len(diffs) ** 0.5)
+
+
 if __name__ == "__main__":
     unittest.main()
