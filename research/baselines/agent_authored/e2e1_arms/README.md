@@ -1,0 +1,64 @@
+# E2E-1 baseline arms (deterministic, no LLM)
+
+Independently agent-authored, not human-authored. Implements `/mnt/project-files/e2e1_baselines/E2E1_BASELINES_SPEC.md`
+v2.1 (the Baselines owner's spec, CF-reviewed, with the PI's section 10 from Codex Phase III and Hermes 7). The author
+read the spec, the E2E-1 preregistration draft v4, `research/evo/INTERFACE.md` rev 1 and PR #369's core. It did not
+read any sealed folder, the key holder's folders, any hidden-gap environment, the SYSTEM's store or results, or the
+PR #6 history.
+
+## Arms
+
+| Arm | Ordering of the next check | Knowledge | Carried across items |
+|---|---|---|---|
+| FRESH-M2 (weak floor) | atoms edited ascending, then salted hash | none | nothing |
+| SPEC-FRESH (ablation) | spec-backed constants first, then FRESH-M2; layout check before build | supplied set | nothing |
+| **FRESH-STRONG** (strong fresh solver) | spec-backed first, then within-item P(fail \| kind, last observation), then FRESH-M2 | supplied set + learner view | nothing (table emptied at every item) |
+| **CONVENTIONAL** (Codex-style conditional failure frequency) | lowest P(fail \| kind, last two observations) first, back-off to last one, then kind; then FRESH-M2 | frozen dev-log table T, updated online | T |
+| CONVENTIONAL-0u (control) | as above with P(fail \| kind) only | frozen dev-log table | T |
+| CONVENTIONAL-FLAT (control) | all-ones table: must equal FRESH-M2 order (tested) | none | nothing |
+| **RECHECK-WITNESS** | rerun every development failure witness on the current detector first (charged); candidates at sites of still-failing witnesses first; then FRESH-STRONG | supplied set + dev witness store | nothing beyond the frozen store |
+| NULL | no change, no checks | none | nothing |
+
+Observations: o_0 is the item's M1 cluster kind; each failed candidate adds its outcome class (`layout_reject`,
+`build_fail`, `dev:invalid`, `dev:unknown`, `gate:<reason class>`). Laplace alpha = 1, back-off threshold m = 3
+(spec 9F, fixed, not tuned). Ties always by sha256(SALT + canonical edit) (spec 9E).
+
+## Common frame (spec 0, 8, 9)
+
+Every arm (except NULL) uses the same adapter as SYSTEM through `evo_shim.py` (INTERFACE.md rev 1: M2 candidates,
+hermetic build, `dev_verify`, gate submission, learner view, admit). Per item: common triage (`research/evo/core/triage.py`,
+injected, its hash in the manifest); a non-`missing_capability` label abstains with 0 checks; otherwise checks run in
+the arm's order until the per-item cap. Check = layout check, build, dev verification, gate submission, or witness
+rerun (spec 9C). UNKNOWN and INVALID dev verdicts never reach the gate. Abstention iff the cap (or the candidate set) is
+exhausted without an accept (spec 9B).
+
+## Accounting (spec 9C, 10L; prereg 5)
+
+- Counts (checks, by type), process CPU seconds (self + children, so Go builds are included) and elapsed seconds are
+  three separate fields; none is converted into another here (the tau conversion is the prereg's).
+- Nothing is free: the CPU and elapsed time between two ledger events are charged to the later event, so candidate
+  generation, ordering, failed proposals and bookkeeping are all charged (tested with a planted meter).
+- Column A = per-item work. Column B = A + offline/acquisition (building T from development logs, the witness store).
+- Readouts at 50/75/100% of the per-item cap by prefix replay (no in-flight credit). `run_full` also runs each level as
+  its own capped run and reports where prefix replay is inexact (CONVENTIONAL's online T can learn from checks past the
+  prefix; a later item may be searched on a detector the prefix would not have admitted).
+
+## Freeze before any E2E-1 draw (spec 9I)
+
+1. Run the arms on the key holder's DEVELOPMENT families only (never E2E-1 families); keep each arm's search log
+   (`search_log` argument, the format `policies.table_from_dev_logs` reads) and the development failure witnesses.
+2. Build T (depth 2 and 0) and the witness store from those logs; report the number of development gaps and the
+   number of cells with >= m observations; if CONVENTIONAL orders like CONVENTIONAL-0u/FLAT on the E2E-1 candidate
+   sets, report the floor as non-informative.
+3. `python3 -B arm_runner.py --manifest` gives the code hashes; add T's sha256, the witness store's, the SALT ledger
+   entry, the gap order and the core triage hash (`load_core_triage`) and commit the manifest in a ledger entry. No
+   code edit afterwards.
+
+## Status
+
+- Done: all arms, accounting, readouts, shim, freeze manifest; 18 planted tests (`tests/test_arms.py`, also
+  `arm_runner.py --self-test`). Checked by hand against PR #369's `core/triage.py`: decoys abstain by triage.
+- Pending on other threads: the real ProtocolAdapter (adapter thread, branch `claude/project-thread-a5c5rc`), the
+  gate client, the operator candidates of `run/operators.py` (pass as `extra_candidates` so the move space equals
+  SYSTEM's), the key holder's development families, the SALT, the per-item cap.
+- Not measured yet: any number on a real detector. Everything here is plumbing until the development run.

@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""E2E-1 baseline arms: one accounted loop, pluggable ordering (spec E2E1_BASELINES_SPEC v2.1, sections 1-3, 9, 10).
+
+Arms (spec 10M): FRESH-M2 (weak fresh), SPEC-FRESH (ablation), FRESH-STRONG, CONVENTIONAL (Codex-style conditional
+failure frequency) with controls CONVENTIONAL-0u (unconditional table) and CONVENTIONAL-FLAT (all-ones table, must
+order exactly like FRESH-M2), RECHECK-WITNESS, NULL. Deterministic, no LLM, no network, no learning beyond what the
+spec names. SYSTEM is not here: it is the EDv0 loop.
+
+Common frame for every arm except NULL, per item, in the fixed presentation order:
+  1. common triage (core/triage.py, identical for all arms, injected); a label other than missing_capability is an
+     abstention with 0 checks (spec 8.3);
+  2. candidates from the adapter (the M2 generator on the as-admitted detector), deduplicated by canonical edit;
+  3. RECHECK-WITNESS only: rerun every development failure witness on the current detector (1 check each);
+  4. repeat while the item's checks < cap: pick the next candidate by the arm's policy; [spec arms] layout check
+     (1 check); build (1 check); dev_verify if the adapter has it (1 check; INVALID/UNKNOWN never reach the gate);
+     gate submission (1 check). The first accept is admitted and the item ends; a failure appends its outcome class
+     to the observations and updates the arm's online table if it has one;
+  5. abstention iff the cap is exhausted without an accept (spec 9B). No arm-specific abstain heuristics.
+
+Usage:
+  arm_runner.py --self-test
+  (real runs are driven from Python: run_arm(...), readout(...); see README.md)
+"""
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import accounting as A   # noqa: E402
+import adapter_iface as I   # noqa: E402
+import policies as P   # noqa: E402
+
+ARMS = ("FRESH-M2", "SPEC-FRESH", "FRESH-STRONG", "CONVENTIONAL", "CONVENTIONAL-0u", "CONVENTIONAL-FLAT",
+        "RECHECK-WITNESS", "NULL")
+USES_SPEC = ("SPEC-FRESH", "FRESH-STRONG", "RECHECK-WITNESS")
+NEEDS_TABLE = ("CONVENTIONAL", "CONVENTIONAL-0u")
+FRACTIONS = (0.50, 0.75, 1.00)
+
+
+class ArmState(object):
+    """What an arm carries between items. Only CONVENTIONAL* keep anything across items (their table T); every other
+    arm starts each item empty (spec: empty store across gaps and runs)."""
+
+    def __init__(self, arm, table=None, witnesses=None):
+        self.arm = arm
+        if arm == "CONVENTIONAL-FLAT":
+            table = P.FailTable(0)          # never filled: every p_fail is 1/2, order = FRESH-M2 order
+        self.table = table
+        self.witnesses = list(witnesses or [])
+
+
+def _next(arm, salt, remaining, spec_consts, obs, st, gap_table, failing_sites):
+    if arm == "FRESH-M2":
+        key = lambda c: P.fresh_key(salt, c)
+    elif arm == "SPEC-FRESH":
+        key = lambda c: P.spec_key(salt, c, spec_consts)
+    elif arm == "FRESH-STRONG":
+        key = lambda c: P.strong_key(salt, c, spec_consts, gap_table, obs)
+    elif arm.startswith("CONVENTIONAL"):
+        key = lambda c: P.cond_key(salt, c, st.table, obs)
+    elif arm == "RECHECK-WITNESS":
+        key = lambda c: P.witness_key(salt, c, spec_consts, gap_table, obs, failing_sites)
+    else:
+        raise ValueError(arm)
+    return min(remaining, key=key)
+
+
+def run_arm(arm, adapter, cap, salt, triage, state=None, meter=None, search_log=None):
+    """Run one arm over the adapter's items. Returns the Ledger. `cap` is the per-item check cap; `salt` the ledgered
+    SALT; `triage(evidence) -> (label, reason)` the common triage; `state` an ArmState (tables, witnesses) whose
+    offline build the caller has already charged with ledger.acquire (see build_state). `search_log`, if a list, gets
+    one {"cluster", "attempts"} record per searched item (the development-log format of policies.table_from_dev_logs)."""
+    if arm not in ARMS:
+        raise ValueError("unknown arm %r" % arm)
+    if not salt:
+        raise ValueError("a ledgered SALT is required (spec 9E)")
+    I.check_adapter(adapter)
+    st = state or ArmState(arm)
+    if arm in NEEDS_TABLE and st.table is None:
+        raise ValueError("%s needs a frozen development table (spec 9F/10K)" % arm)
+    led = A.Ledger(arm, salt, cap, meter)
+    return _run(arm, adapter, cap, salt, triage, st, led, search_log)
+
+
+def _run(arm, adapter, cap, salt, triage, st, led, search_log):
+    has_dev = callable(getattr(adapter, "dev_verify", None))
+    for item in adapter.items():
+        iid = item["id"]
+        if arm == "NULL":
+            led.event("abstain", item=iid, gap_checks=0, reason="null_arm")
+            continue
+        label, why = triage(item["evidence"])
+        led.event("triage", item=iid, gap_checks=0, label=label)
+        if label != "missing_capability":
+            led.event("abstain", item=iid, gap_checks=0, reason="triage:" + label)
+            continue
+        cands = I.check_candidates(adapter.candidates(item))
+        led.event("generate", item=iid, gap_checks=0, n_candidates=len(cands))
+        spec_consts = set(adapter.spec_constants(item)) if arm in USES_SPEC else set()
+        n = 0
+        failing_sites = set()
+        if arm == "RECHECK-WITNESS":
+            for w in st.witnesses:
+                if n >= cap:
+                    break
+                n += 1
+                still = bool(adapter.rerun_witness(w))
+                led.event("witness", item=iid, gap_checks=n, witness=w["id"], still_fails=still)
+                if still:
+                    failing_sites.add(w["site"])
+        gap_table = P.FailTable(1)   # FRESH-STRONG / RECHECK-WITNESS within-item table, empty at every item
+        obs = [item.get("cluster") or "none"]
+        attempts = []
+        remaining = list(cands)
+        accepted = False
+        while remaining and n < cap and not accepted:
+            c = _next(arm, salt, remaining, spec_consts, obs, st, gap_table, failing_sites)
+            remaining.remove(c)
+            outcome = None
+            if arm in USES_SPEC and callable(getattr(adapter, "layout_ok", None)) and spec_consts:
+                n += 1
+                ok = bool(adapter.layout_ok(item, c))
+                led.event("layout", item=iid, gap_checks=n, edit=c["edit"], ok=ok)
+                if not ok:
+                    outcome = "layout_reject"
+            if outcome is None:
+                if n >= cap:
+                    break
+                n += 1
+                ok = bool(adapter.build(c))
+                led.event("build", item=iid, gap_checks=n, edit=c["edit"], ok=ok)
+                if not ok:
+                    outcome = "build_fail"
+            if outcome is None and has_dev:
+                if n >= cap:
+                    break
+                n += 1
+                v = adapter.dev_verify(item, c)
+                led.event("dev", item=iid, gap_checks=n, edit=c["edit"], verdict=v)
+                if v != "VALID":
+                    outcome = "dev:" + str(v).lower()
+            if outcome is None:
+                if n >= cap:
+                    break
+                n += 1
+                r = adapter.submit(item, c)
+                accepted = bool(r.get("accept"))
+                led.event("submit", item=iid, gap_checks=n, edit=c["edit"], kind=c["kind"], accept=accepted,
+                          reason_class=r.get("reason_class"))
+                if not accepted:
+                    outcome = "gate:" + str(r.get("reason_class"))
+            attempts.append({"kind": c["kind"], "accept": accepted, "outcome": outcome or "accept"})
+            if not accepted:
+                gap_table.record(c["kind"], obs, True)
+                if st.table is not None and arm != "CONVENTIONAL-FLAT":
+                    st.table.record(c["kind"], obs, True)
+                obs.append(outcome)
+            else:
+                if st.table is not None and arm != "CONVENTIONAL-FLAT":
+                    st.table.record(c["kind"], obs, False)
+                adapter.admit(item, c)
+                led.event("admit", item=iid, gap_checks=n, edit=c["edit"])
+        if not accepted:
+            led.event("abstain", item=iid, gap_checks=n, reason="budget" if (n >= cap or remaining) else "exhausted")
+        if search_log is not None:
+            search_log.append({"item": iid, "cluster": obs[0], "attempts": attempts})
+    return led
+
+
+def load_core_triage(evo_dir=None):
+    """The common triage of every arm and SYSTEM: research/evo/core/triage.py (spec 8.3). Its file hash goes into the
+    freeze manifest so all arms are known to have used the same module."""
+    import importlib.util
+    d = evo_dir or os.path.normpath(os.path.join(HERE, "..", "..", "..", "evo"))
+    path = os.path.join(d, "core", "triage.py")
+    spec = importlib.util.spec_from_file_location("evo_core_triage", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.triage, sha256_file(path)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Offline state (charged), full runs, readouts
+
+
+def build_state(arm, led, dev_logs=None, witnesses=None):
+    """Build an arm's offline state from FROZEN development inputs and charge its CPU to the ledger's acquisition
+    column (B). CONVENTIONAL: table keyed by (kind, last two observations); CONVENTIONAL-0u: (kind) only.
+    RECHECK-WITNESS: the development witness store as given (each {"id", "site", ...})."""
+    table = None
+    if arm == "CONVENTIONAL":
+        table = P.table_from_dev_logs(dev_logs or [], depth=2)
+    elif arm == "CONVENTIONAL-0u":
+        table = P.table_from_dev_logs(dev_logs or [], depth=0)
+    ws = list(witnesses or []) if arm == "RECHECK-WITNESS" else []
+    st = ArmState(arm, table=table, witnesses=ws)
+    if table is not None:
+        led.acquire("table_from_dev_logs", n_searches=len(dev_logs or []), cells=len(table.cells),
+                    cells_ge_m=table.cells_at_least())
+    if ws:
+        led.acquire("witness_store", n_witnesses=len(ws))
+    return st
+
+
+def run_full(arm, make_adapter, cap, salt, triage, dev_logs=None, witnesses=None, meter_factory=None, exact=True):
+    """One arm at the full cap (read at 50/75/100% by prefix replay) and, if `exact`, separate runs capped at each
+    fraction. Prefix replay is the preregistered reading; the exact runs show where it is inexact (an online table
+    that learned from checks beyond the prefix, or a later item searched on a detector the prefix would not have
+    admitted). `make_adapter()` must return a FRESH adapter on the unmodified D0 each call."""
+    def one(c):
+        adapter = I.check_adapter(make_adapter())
+        meter = meter_factory() if meter_factory else None
+        led = A.Ledger(arm, salt, c, meter)
+        st = build_state(arm, led, dev_logs, witnesses)
+        if arm in NEEDS_TABLE and not dev_logs:
+            raise ValueError("%s needs development logs (spec 9F/10K)" % arm)
+        return _run(arm, adapter, c, salt, triage, st, led, None).to_json()
+    out = {"arm": arm, "cap": cap, "prefix": {}, "exact": {}, "prefix_vs_exact": {}}
+    full = one(cap)
+    out["ledger"] = full
+    for f in FRACTIONS:
+        out["prefix"][str(f)] = A.readout(full, f)
+    if exact:
+        for f in FRACTIONS:
+            ex = A.readout(one(int(f * cap)), 1.0)
+            out["exact"][str(f)] = ex
+            pa = sorted(map(tuple, out["prefix"][str(f)]["admitted"]))
+            ea = sorted(map(tuple, ex["admitted"]))
+            out["prefix_vs_exact"][str(f)] = "same" if pa == ea else {"prefix_only": sorted(set(pa) - set(ea)),
+                                                                       "exact_only": sorted(set(ea) - set(pa))}
+    return out
+
+
+def summary_rows(results):
+    """One row per arm per fraction: admitted, checks (by type), CPU and elapsed (A and B), kept apart."""
+    rows = []
+    for r in results:
+        for f, ro in r["prefix"].items():
+            rows.append({"arm": r["arm"], "fraction": float(f), "n_admitted": ro["n_admitted"],
+                         "admitted_items": [a[0] for a in ro["admitted"]], "checks": ro["counts"],
+                         "cpu_s": ro["cpu_s"], "elapsed_s": ro["elapsed_s"],
+                         "prefix_vs_exact": r["prefix_vs_exact"].get(f, "not run")})
+    return rows
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Freeze manifest (spec 9I): hashes of the code now; T, witnesses, SALT and gap order are added at freeze time.
+
+CODE_FILES = ("arm_runner.py", "policies.py", "accounting.py", "adapter_iface.py", "evo_shim.py")
+
+
+def sha256_file(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 16), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def manifest(extra=None):
+    m = {"schema": "e2e1-arms-freeze/1", "arms": list(ARMS), "alpha": P.ALPHA, "m": P.M_MIN,
+         "fractions": list(FRACTIONS), "code": {}}
+    for f in CODE_FILES:
+        p = os.path.join(HERE, f)
+        if os.path.exists(p):
+            m["code"][f] = sha256_file(p)
+    for k, v in sorted((extra or {}).items()):
+        m[k] = v
+    return m
+
+
+if __name__ == "__main__":
+    if "--self-test" in sys.argv:
+        sys.path.insert(0, os.path.join(HERE, "tests"))
+        import unittest
+        import test_arms
+        res = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromModule(test_arms))
+        sys.exit(0 if res.wasSuccessful() else 1)
+    if "--manifest" in sys.argv:
+        print(json.dumps(manifest(), indent=1, sort_keys=True))
+        sys.exit(0)
+    print(__doc__)
+    sys.exit(2)

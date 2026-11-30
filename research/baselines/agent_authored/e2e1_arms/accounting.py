@@ -1,0 +1,107 @@
+"""Full-cost accounting for the E2E-1 arms.
+
+Nothing is free: the meter charges ALL process CPU (this process plus every child it waited on, e.g. hermetic Go
+builds) and all elapsed time between two consecutive ledger events to the later event, so ordering, table lookups,
+candidate generation, failed proposals and bookkeeping are charged to the check they lead to. Abstract counts
+(checks, builds, verifier submissions, layout checks, witness reruns) are kept apart from CPU seconds, and CPU
+seconds apart from elapsed seconds (spec v2.1 section 10 L; prereg section 5).
+
+Columns (prereg section 5): A = per-item (late-only) work; B = A plus the offline/acquisition work charged with
+`acquire()` (table build from development logs, witness-store build, spec reading).
+"""
+import resource
+import time
+
+CHECK_OPS = ("layout", "build", "dev", "submit", "witness")   # each is one check (the stopping unit, spec 9C)
+OTHER_OPS = ("generate", "triage", "admit", "abstain", "acquire")
+
+
+def _cpu():
+    s = resource.getrusage(resource.RUSAGE_SELF)
+    c = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return s.ru_utime + s.ru_stime + c.ru_utime + c.ru_stime
+
+
+class Meter(object):
+    """Charges CPU and elapsed time since the previous mark to the next event."""
+
+    def __init__(self, cpu=_cpu, clock=time.perf_counter):
+        self._cpu, self._clock = cpu, clock
+        self._c0, self._w0 = cpu(), clock()
+
+    def take(self):
+        c, w = self._cpu(), self._clock()
+        dc, dw = c - self._c0, w - self._w0
+        self._c0, self._w0 = c, w
+        return max(dc, 0.0), max(dw, 0.0)
+
+
+class Ledger(object):
+    """Time-ordered, append-only list of events of one arm run. Replayable: every readout is a function of it."""
+
+    def __init__(self, arm, salt, cap, meter=None):
+        self.arm, self.salt, self.cap = arm, salt, cap
+        self.meter = meter or Meter()
+        self.events = []
+
+    def event(self, op, item=None, gap_checks=None, **fields):
+        if op not in CHECK_OPS + OTHER_OPS:
+            raise ValueError("unknown op %r" % op)
+        cpu, wall = self.meter.take()
+        ev = {"seq": len(self.events), "op": op, "item": item, "gap_checks": gap_checks,
+              "cpu_s": round(cpu, 6), "elapsed_s": round(wall, 6)}
+        ev.update(fields)
+        self.events.append(ev)
+        return ev
+
+    def acquire(self, what, **fields):
+        """Offline / acquisition work (column B only), charged with the CPU since the previous event."""
+        return self.event("acquire", item=None, what=what, **fields)
+
+    def to_json(self):
+        return {"arm": self.arm, "salt": self.salt, "cap": self.cap, "events": self.events}
+
+
+def readout(ledger_json, fraction):
+    """Prefix replay at `fraction` of the per-item check cap (prereg section 5). An item counts as closed only if its
+    accepting submission was at check index <= floor(fraction * cap): no in-flight credit. CPU and elapsed of an item
+    are the sums over its events up to that prefix. Column B adds every acquisition event (they precede the run)."""
+    cap = ledger_json["cap"]
+    lim = int(fraction * cap)
+    per = {}
+    acq = {"cpu_s": 0.0, "elapsed_s": 0.0, "events": 0}
+    order = []
+    for ev in ledger_json["events"]:
+        if ev["op"] == "acquire":
+            acq["cpu_s"] += ev["cpu_s"]; acq["elapsed_s"] += ev["elapsed_s"]; acq["events"] += 1
+            continue
+        it = ev["item"]
+        if it not in per:
+            order.append(it)
+            per[it] = {"item": it, "closed": False, "admitted_edit": None, "checks": 0, "builds": 0, "submissions": 0,
+                       "layout": 0, "dev": 0, "witness": 0, "cpu_s": 0.0, "elapsed_s": 0.0, "outcome": "abstain_budget"}
+        p = per[it]
+        gc = ev.get("gap_checks")
+        if gc is not None and gc > lim:
+            continue
+        p["cpu_s"] += ev["cpu_s"]; p["elapsed_s"] += ev["elapsed_s"]
+        if ev["op"] in CHECK_OPS:
+            p["checks"] = max(p["checks"], gc)
+            key = {"build": "builds", "dev": "dev", "submit": "submissions", "layout": "layout", "witness": "witness"}[ev["op"]]
+            p[key] += 1
+        if ev["op"] == "submit" and ev.get("accept"):
+            p["closed"], p["admitted_edit"], p["outcome"] = True, ev["edit"], "admitted"
+        if ev["op"] == "abstain" and ev.get("reason") != "budget":
+            p["outcome"] = "abstain_" + ev["reason"]
+    items = [per[i] for i in order]
+    tot = {k: sum(p[k] for p in items) for k in ("checks", "builds", "dev", "submissions", "layout", "witness")}
+    cpu_a = sum(p["cpu_s"] for p in items)
+    wall_a = sum(p["elapsed_s"] for p in items)
+    return {"arm": ledger_json["arm"], "fraction": fraction, "cap_checks": lim,
+            "admitted": [(p["item"], p["admitted_edit"]) for p in items if p["closed"]],
+            "n_admitted": sum(1 for p in items if p["closed"]),
+            "counts": tot,
+            "cpu_s": {"A": round(cpu_a, 6), "B": round(cpu_a + acq["cpu_s"], 6)},
+            "elapsed_s": {"A": round(wall_a, 6), "B": round(wall_a + acq["elapsed_s"], 6)},
+            "acquisition": {k: (round(v, 6) if isinstance(v, float) else v) for k, v in acq.items()},
+            "items": items}

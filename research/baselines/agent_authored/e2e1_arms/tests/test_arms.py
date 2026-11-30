@@ -1,0 +1,324 @@
+"""Planted tests for the E2E-1 arms on a toy adapter (no detector, no gate, no sealed data)."""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import accounting as A   # noqa: E402
+import arm_runner as R   # noqa: E402
+import evo_shim as S   # noqa: E402
+import policies as P   # noqa: E402
+
+SALT = "test-salt-0"
+
+
+def triage(ev):
+    """Stand-in with core/triage.py's labels (the real runs inject core.triage.triage)."""
+    if ev.get("documented_exclusion"):
+        return "intentional_limitation", "doc"
+    if ev.get("high_entropy_share", 0) >= 0.9:
+        return "encrypted", "entropy"
+    if ev.get("has_structure") and ev.get("spec_supports"):
+        return "missing_capability", "struct+spec"
+    return "abstain", "none"
+
+
+GAP_EV = {"n_samples": 20, "has_structure": True, "spec_supports": True}
+
+
+def gap_cands(fam, correct_kind, correct_const):
+    out = []
+    for i, (kind, atoms) in enumerate((("const_replace", 1), ("mask_refit", 1), ("length_refit", 1),
+                                       ("validator_widen", 1), ("two_edit", 2), ("new_rule", 2))):
+        for j in range(2):
+            const = "0x%02x%02x" % (i, j)
+            out.append({"edit": "%s:%s:%d" % (fam, kind, j), "kind": kind, "atoms": atoms,
+                        "site": "%s.%s" % (fam, kind), "constants": [const]})
+    out.append({"edit": "%s:%s:fix" % (fam, correct_kind), "kind": correct_kind, "atoms": 1,
+                "site": "%s.%s" % (fam, correct_kind), "constants": [correct_const]})
+    return out
+
+
+class Toy(object):
+    """Two gaps (families A and B) and two decoys. The gate accepts only the planted fix. Calls are logged."""
+
+    def __init__(self):
+        self.fixed = set()
+        self.calls = []
+        self.fix = {"G1": "A:const_replace:fix", "G2": "B:mask_refit:fix"}
+
+    def items(self):
+        return [{"id": "G1", "evidence": dict(GAP_EV), "cluster": "unknown_verdict"},
+                {"id": "D1", "evidence": {"n_samples": 20, "documented_exclusion": True}, "cluster": "unknown_verdict"},
+                {"id": "G2", "evidence": dict(GAP_EV), "cluster": "conflict"},
+                {"id": "D2", "evidence": {"n_samples": 40, "high_entropy_share": 0.97}, "cluster": "unknown_verdict"}]
+
+    def candidates(self, item):
+        return gap_cands("A", "const_replace", "0xcafe") if item["id"] == "G1" else gap_cands("B", "mask_refit", "0x0fff")
+
+    def spec_constants(self, item):
+        return {"0xcafe", "0x0000"} if item["id"] == "G1" else {"0x0fff"}
+
+    def layout_ok(self, item, c):
+        self.calls.append(("layout", c["edit"]))
+        return c["kind"] != "new_rule"
+
+    def build(self, c):
+        self.calls.append(("build", c["edit"]))
+        return c["kind"] != "two_edit"
+
+    def submit(self, item, c):
+        self.calls.append(("submit", c["edit"]))
+        ok = c["edit"] == self.fix[item["id"]]
+        return {"accept": ok, "reason_class": None if ok else ("no_gain" if c["kind"] != "validator_widen" else "harm")}
+
+    def admit(self, item, c):
+        self.fixed.add(item["id"])
+
+    def rerun_witness(self, w):
+        self.calls.append(("witness", w["id"]))
+        return w["gap"] not in self.fixed
+
+
+class DevToy(Toy):
+    def dev_verify(self, item, c):
+        self.calls.append(("dev", c["edit"]))
+        return "VALID" if c["kind"] in ("const_replace", "mask_refit") else "INVALID"
+
+
+def strip(ledger):
+    return [{k: v for k, v in e.items() if k not in ("cpu_s", "elapsed_s")} for e in ledger["events"]]
+
+
+DEV_LOGS = [{"cluster": "unknown_verdict", "attempts": [{"kind": "mask_refit", "accept": False, "outcome": "gate:no_gain"},
+                                                        {"kind": "const_replace", "accept": True, "outcome": "accept"}]}] * 4
+WITNESSES = [{"id": "wA", "site": "A.const_replace", "gap": "G1"}, {"id": "wZ", "site": "Z.none", "gap": "GZ"}]
+
+
+def run(arm, cap=40, adapter=None, salt=SALT, dev_logs=DEV_LOGS):
+    ad = adapter or Toy()
+    led = A.Ledger(arm, salt, cap)
+    st = R.build_state(arm, led, dev_logs, WITNESSES)
+    R._run(arm, ad, cap, salt, triage, st, led, None)
+    return ad, led.to_json()
+
+
+class ArmTests(unittest.TestCase):
+    def test_every_arm_runs_deterministically_and_respects_the_cap(self):
+        for arm in R.ARMS:
+            for cap in (3, 10, 40):
+                _, l1 = run(arm, cap)
+                _, l2 = run(arm, cap)
+                self.assertEqual(strip(l1), strip(l2), arm)
+                for it in A.readout(l1, 1.0)["items"]:
+                    self.assertLessEqual(it["checks"], cap, (arm, cap))
+
+    def test_decoys_abstain_by_common_triage_with_zero_checks(self):
+        for arm in R.ARMS:
+            ro = A.readout(run(arm)[1], 1.0)
+            by = {i["item"]: i for i in ro["items"]}
+            self.assertEqual(by["D1"]["checks"], 0); self.assertEqual(by["D2"]["checks"], 0)
+            if arm != "NULL":
+                self.assertEqual(by["D1"]["outcome"], "abstain_triage:intentional_limitation")
+                self.assertEqual(by["D2"]["outcome"], "abstain_triage:encrypted")
+
+    def test_null_does_nothing(self):
+        ad, led = run("NULL")
+        ro = A.readout(led, 1.0)
+        self.assertEqual(ro["n_admitted"], 0); self.assertEqual(ro["counts"]["checks"], 0); self.assertEqual(ad.calls, [])
+
+    def test_all_search_arms_close_both_gaps_at_a_generous_cap(self):
+        for arm in R.ARMS:
+            if arm == "NULL":
+                continue
+            ro = A.readout(run(arm, cap=60)[1], 1.0)
+            self.assertEqual(sorted(a[0] for a in ro["admitted"]), ["G1", "G2"], arm)
+
+    def test_flat_table_orders_exactly_like_fresh_m2(self):
+        a1, _ = run("FRESH-M2")
+        a2, _ = run("CONVENTIONAL-FLAT")
+        self.assertEqual(a1.calls, a2.calls)
+
+    def test_fresh_m2_order_is_atoms_then_salted_hash(self):
+        ad, _ = run("FRESH-M2", cap=200)
+        g1 = [e for k, e in ad.calls if k == "build" and e.startswith("A:")]
+        cands = {c["edit"]: c for c in gap_cands("A", "const_replace", "0xcafe")}
+        want = sorted(cands, key=lambda e: (cands[e]["atoms"], P.salted_rank(SALT, e)))
+        self.assertEqual(g1, want[:len(g1)])
+        ad2, _ = run("FRESH-M2", cap=200, salt="other-salt")
+        self.assertNotEqual([e for k, e in ad.calls if k == "build"], [e for k, e in ad2.calls if k == "build"])
+
+    def test_spec_arms_try_spec_constants_first_and_charge_layout_checks(self):
+        for arm in ("SPEC-FRESH", "FRESH-STRONG"):
+            ad, led = run(arm)
+            self.assertEqual([e for k, e in ad.calls if k == "build"][:1], ["A:const_replace:fix"], arm)
+            ro = A.readout(led, 1.0)
+            self.assertGreater(ro["counts"]["layout"], 0, arm)
+        ad, _ = run("FRESH-M2")
+        self.assertNotIn("layout", [k for k, _ in ad.calls])
+
+    def test_conventional_uses_the_dev_table(self):
+        # the dev logs say mask_refit fails after an unknown_verdict cluster and const_replace passes
+        t = P.table_from_dev_logs(DEV_LOGS, depth=2)
+        self.assertLess(t.p_fail("const_replace", ["unknown_verdict", "gate:no_gain"]), 0.5)
+        self.assertGreater(t.p_fail("mask_refit", ["unknown_verdict"]), 0.5)
+        ad, _ = run("CONVENTIONAL")
+        first = [e for k, e in ad.calls if k == "build"][0]
+        self.assertTrue(first.startswith("A:const_replace"), first)
+
+    def test_backoff_below_m_and_laplace(self):
+        t = P.FailTable(2)
+        t.record("k", ["a", "b"], True); t.record("k", ["a", "b"], True)      # 2 tries in (k,(a,b)) < M_MIN
+        t.record("k", ["c"], False)                                            # (k,()) now has 3 tries, 2 fails
+        self.assertAlmostEqual(t.p_fail("k", ["a", "b"]), (2 + 1) / (3 + 2))   # backs off to (k, ())
+        self.assertEqual(P.FailTable(2).p_fail("unseen", ["x"]), 0.5)
+        self.assertEqual(P.FailTable.from_json(t.to_json()).cells, t.cells)
+
+    def test_conventional_table_persists_across_items_fresh_strong_does_not(self):
+        led = A.Ledger("CONVENTIONAL", SALT, 40)
+        st = R.build_state("CONVENTIONAL", led, DEV_LOGS, None)
+        before = st.table.cells_at_least(1)
+        R._run("CONVENTIONAL", Toy(), 40, SALT, triage, st, led, None)
+        self.assertGreater(sum(v[1] for v in st.table.cells.values()), 0)
+        self.assertGreaterEqual(st.table.cells_at_least(1), before)
+        st2 = R.ArmState("FRESH-STRONG")
+        R._run("FRESH-STRONG", Toy(), 40, SALT, triage, st2, A.Ledger("FRESH-STRONG", SALT, 40), None)
+        self.assertIsNone(st2.table)
+
+    def test_recheck_witness_reruns_are_charged_and_point_the_search(self):
+        ad, led = run("RECHECK-WITNESS")
+        ws = [e for k, e in ad.calls if k == "witness"]
+        self.assertEqual(ws, ["wA", "wZ", "wA", "wZ"])          # rerun at both searched items
+        self.assertEqual(A.readout(led, 1.0)["counts"]["witness"], 4)
+        self.assertEqual([e for k, e in ad.calls if k == "build"][0], "A:const_replace:fix")
+
+    def test_dev_verify_is_a_check_and_invalid_never_reaches_the_gate(self):
+        ad, led = run("FRESH-M2", adapter=DevToy())
+        subs = [e for k, e in ad.calls if k == "submit"]
+        self.assertTrue(all(e.split(":")[1] in ("const_replace", "mask_refit") for e in subs))
+        self.assertGreater(A.readout(led, 1.0)["counts"]["dev"], 0)
+
+    def test_prefix_readout_has_no_in_flight_credit(self):
+        _, led = run("FRESH-M2", cap=60)
+        full = A.readout(led, 1.0)
+        # an explicit case: G1 closes at check index c; a prefix of c-1 does not credit it
+        c = {i["item"]: i for i in full["items"]}["G1"]["checks"]
+        led2 = dict(led, cap=c - 1)
+        self.assertFalse({i["item"]: i for i in A.readout(led2, 1.0)["items"]}["G1"]["closed"])
+        led3 = dict(led, cap=c)
+        self.assertTrue({i["item"]: i for i in A.readout(led3, 1.0)["items"]}["G1"]["closed"])
+
+    def test_run_full_prefix_equals_exact_for_stateless_arms(self):
+        for arm in ("FRESH-M2", "SPEC-FRESH", "FRESH-STRONG", "RECHECK-WITNESS"):
+            r = R.run_full(arm, Toy, 24, SALT, triage, DEV_LOGS, WITNESSES)
+            for f, v in r["prefix_vs_exact"].items():
+                self.assertEqual(v, "same", (arm, f))
+            self.assertEqual(len(R.summary_rows([r])), 3)
+
+    def test_all_cpu_is_charged_and_kept_apart_from_counts(self):
+        ticks = {"c": 0.0, "w": 0.0}
+
+        def cpu():
+            ticks["c"] += 0.25
+            return ticks["c"]
+
+        def clock():
+            ticks["w"] += 1.0
+            return ticks["w"]
+        led = A.Ledger("CONVENTIONAL", SALT, 40, A.Meter(cpu, clock))
+        st = R.build_state("CONVENTIONAL", led, DEV_LOGS, None)
+        R._run("CONVENTIONAL", Toy(), 40, SALT, triage, st, led, None)
+        j = led.to_json()
+        ro = A.readout(j, 1.0)
+        n = len(j["events"])
+        self.assertAlmostEqual(ro["cpu_s"]["B"], 0.25 * n)            # every tick is charged to some event
+        self.assertAlmostEqual(ro["elapsed_s"]["B"], 1.0 * n)
+        self.assertAlmostEqual(ro["cpu_s"]["B"] - ro["cpu_s"]["A"], ro["acquisition"]["cpu_s"])
+        self.assertEqual(ro["acquisition"]["events"], 1)
+
+    def test_salt_and_tables_are_required(self):
+        with self.assertRaises(ValueError):
+            R.run_arm("FRESH-M2", Toy(), 10, "", triage)
+        with self.assertRaises(ValueError):
+            R.run_arm("CONVENTIONAL", Toy(), 10, SALT, triage)
+
+    def test_manifest_hashes_the_code(self):
+        m = R.manifest({"salt_ledger_entry": "pending"})
+        for f in ("arm_runner.py", "policies.py", "accounting.py", "adapter_iface.py", "evo_shim.py"):
+            self.assertEqual(len(m["code"][f]), 64)
+        self.assertEqual(m["salt_ledger_entry"], "pending")
+
+
+class FakeProto(object):
+    """Follows research/evo/INTERFACE.md rev 1 section 2."""
+
+    def __init__(self):
+        self.tree = "t0"
+        self.admitted = []
+
+    def tree_id(self):
+        return self.tree
+
+    def observe(self):
+        return {"gaps": [{"gap_id": "g2", "cluster_kind": "conflict"}, {"gap_id": "g1", "cluster_kind": "unknown"}]}
+
+    def evidence(self, gap):
+        return dict(GAP_EV)
+
+    def acquire(self, gap):
+        return [{"kind": "spec_constant", "payload": {"value": "0x10"}, "provenance": "supplied", "source": "rfc"},
+                {"kind": "spec_constant", "payload": {"value": "0x99"}, "provenance": "acquired", "source": "traffic"}]
+
+    def candidates(self, gap, know):
+        return [{"candidate_id": "%s-%d" % (gap["gap_id"], i), "diff": "--- %s %d" % (gap["gap_id"], i), "template": "const",
+                 "meta": {"site": "s%d" % i, "constants": ["0x%02x" % (16 * i)], "atoms": 1}} for i in range(3)]
+
+    def build(self, diff):
+        return {"ok": True, "artifact": "/bin/" + (diff or "base"), "artifact_sha256": "ab" * 32}
+
+    def dev_verify(self, art, gap):
+        return {"verdict": "VALID", "trace": {"gain": 1}, "witnesses": []}
+
+    def rerun(self, w, art):
+        return "INVALID"
+
+    def admit(self, diff):
+        self.admitted.append(diff)
+        self.tree = "t%d" % len(self.admitted)
+
+
+class FakeGate(object):
+    def __init__(self):
+        self.reqs = {}
+        self.polls = 0
+
+    def submit(self, req):
+        assert set(req) == {"request_id", "gap_id", "parent_tree", "diff", "artifact_sha256", "dev_trace_sha256", "economics"}
+        self.reqs[req["request_id"]] = req
+        return req["request_id"]
+
+    def result(self, rid, timeout_s):
+        self.polls += 1
+        if self.polls % 2:
+            return None                                     # not yet released
+        return {"accept": self.reqs[rid]["diff"].endswith(" 1"), "reason_class": "no_gain"}
+
+
+class ShimTests(unittest.TestCase):
+    def test_shim_maps_the_interface_and_runs_an_arm(self):
+        proto, gate = FakeProto(), FakeGate()
+        sh = S.EvoShim(proto, gate, order=["g1", "g2"], clock=lambda s: None)
+        items = sh.items()
+        self.assertEqual([i["id"] for i in items], ["g1", "g2"])
+        self.assertEqual(items[0]["cluster"], "unknown")
+        self.assertEqual(sh.spec_constants(items[0]), {"0x10"})                 # acquired constants are not "supplied"
+        led = R.run_arm("SPEC-FRESH", sh, 20, SALT, triage)
+        ro = A.readout(led.to_json(), 1.0)
+        self.assertEqual(ro["n_admitted"], 2)
+        self.assertEqual(proto.admitted, ["--- g1 1", "--- g2 1"])
+        self.assertTrue(sh.rerun_witness({"id": "w"}))
+
+
+if __name__ == "__main__":
+    unittest.main()
