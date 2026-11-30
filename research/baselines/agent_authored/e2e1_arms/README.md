@@ -91,3 +91,7 @@ exhausted without an accept (spec 9B).
   module's, and the arms' wrong admissions on decoys are 0 by construction. P2 and the second clause of P4 say nothing
   about the arms. If the adapter's evidence gives an over-strict validator or a dispatch collision a label other than
   `missing_capability`, no baseline ever searches those gaps: that is to be checked with the Engineer before the freeze.
+- The three documented-exclusion decoys are labelled by `documented_exclusion` in the common triage, so they cost no
+  discovery in any arm (0 checks). For a missing-family gap, `spec_supports` must come from the supplied reference set,
+  not the detector's catalogue (CF, 18:51Z; with the loop owner for INTERFACE.md rev 2); the dev-knockout triage labels
+  per gap type are ledgered before D0.
