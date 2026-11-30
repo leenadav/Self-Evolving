@@ -1,9 +1,11 @@
-"""E-CUM store representation 3, "plib/1": a cross-task primitive library with an applicability model (math lane, M12
-section 4 and M13 point 3). Like kentries/1, the store is a pure function of one arm's accept log (MF3).
+"""E-CUM store representation 3, "plib/1": a primitive library with an applicability model, built from ONE arm's own log
+prefix (cycles < j) and nothing else (math lane, M12 section 4 and M13 point 3; CF condition 2). It is cross-task within
+the arm's own chain only. No other chain, pilot chain, demo table or outside file seeds it, and its only constants are
+the fixed hyperparameters in SCHEMA. Like kentries/1, the store is a pure function of that log (MF3).
 
   python3 -I -B plib.py --log LOG --out STORE                    (build; the audit's argv, this file alone, no key)
   python3 -I -B plib.py --shuffle-seed SEED --in STORE --out OUT  (the SHUFFLED placebo)
-  python3 -B plib.py --schema | --self-test [--pool DEMO_POOL]
+  python3 -B plib.py --schema | --claims | --self-test [--pool DEMO_POOL]
 
 The interface for representations.py: NAME, SCHEMA, schema_sha256(), build(log_path) -> bytes, shuffle(store_bytes,
 seed) -> bytes, marginals(store) -> dict, store_order(cands, store) -> indices, n_entries(store) -> int. Wherever a
@@ -55,14 +57,18 @@ S_MAX = 256 * 1024
 BETA = 1.0
 TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|==|<=|>=|!=|>>|<<|[&+<>]| in ")
 PLACEHOLDERS = ("C", "T")
+FACTORS = ("kind", "vrule", "off")
+CLAIMS = {"preserved_marginals": ["form", "prim", "kind", "vrule", "off"],
+          "permuted_joints": ["form <-> (kind, vrule, off)"],
+          "note": "SHUFFLED permutes the form across entries; each listed marginal is a multiset over entries"}
 SCHEMA = {"schema": "ecum-kstore/2", "representation": NAME, "beta": BETA, "s_max_bytes": S_MAX,
           "eviction": "drop the lowest seq first until the canonical bytes fit", "input": "one arm's log prefix",
           "entry_fields": ["seq", "cycle", "form", "kind", "vrule", "off"],
           "primitives": "tokens of the form: identifiers and operators, without the placeholders C and T",
           "model": "P(kind|F) * P(vrule|F) * P(off|F), each by Dirichlet back-off form -> primitives -> store",
           "shuffle": "permute the form across entries; forms, primitives and edits keep their multisets",
-          "log_schema": LOG_SCHEMA}
-FACTORS = ("kind", "vrule", "off")
+          "log_schema": LOG_SCHEMA, "token_re": TOKEN_RE.pattern, "placeholders": list(PLACEHOLDERS),
+          "factors": list(FACTORS), "claims": CLAIMS, "external_inputs": "none: the arm's own log prefix only"}
 
 
 class Broken(Exception):
@@ -225,6 +231,12 @@ def shuffle(store, seed):
     return encode(entries, meta)
 
 
+def moved_fraction(store, shuffled):
+    """The fraction of entries whose form the shuffle changed (CF condition 5)."""
+    a, b = _load(store)["entries"], _load(shuffled)["entries"]
+    return (sum(x["form"] != y["form"] for x, y in zip(a, b)) / len(a)) if a else 0.0
+
+
 def marginals(store):
     """What SHUFFLED must keep: the multisets of forms, of primitives (counted per entry) and of each edit factor."""
     s = _load(store) or {"entries": []}
@@ -366,9 +378,11 @@ def _demo_checks(pool, d):
             worst = max(worst, pos[p - 1] / p)
     sh = shuffle(st, 20261130)
     assert marginals(sh) == marginals(st), "the shuffle changed a marginal"
+    moved = moved_fraction(st, sh)
     if len({e["form"] for e in json.loads(st)["entries"]}) > 1:
         assert json.loads(sh)["counts"]["form"] != json.loads(st)["counts"]["form"], "the shuffle changed nothing"
-    return len(tasks), len(rows), worst
+        assert moved > 0
+    return len(tasks), len(rows), worst, moved
 
 
 def self_test(pool=None):
@@ -415,7 +429,7 @@ def self_test(pool=None):
         mb = build(ml)
         sh = shuffle(mb, 20261130)
         assert marginals(sh) == marginals(mb)
-        assert json.loads(sh)["entries"] != json.loads(mb)["entries"]
+        assert json.loads(sh)["entries"] != json.loads(mb)["entries"] and moved_fraction(mb, sh) > 0
         assert shuffle(mb, 20261130) == sh and shuffle(mb, 1) != shuffle(mb, 2)
         # S_MAX eviction: oldest first, deterministic
         big = [{"seq": i, "cycle": 1, "form": "u8@C==C", "kind": "set-const", "vrule": "v-symptom", "off": str(i % 7)}
@@ -448,9 +462,9 @@ def self_test(pool=None):
             shutil.rmtree(j)
         msg = "plib self-test: ok"
         if pool:
-            n, acc, worst = _demo_checks(pool, d)
-            msg += " (demo: %d tasks, empty store = COLD on all, %d accepts in the real log, worst position ratio %.2f)" \
-                % (n, acc, worst)
+            n, acc, worst, moved = _demo_checks(pool, d)
+            msg += (" (demo: %d tasks, empty store = COLD on all, %d accepts in the real log, worst position ratio %.2f,"
+                    " SHUFFLED moved %.2f of entries)") % (n, acc, worst, moved)
         print(msg)
     finally:
         shutil.rmtree(d)
@@ -463,6 +477,7 @@ def main(argv=None):
     ap.add_argument("--in", dest="inp")
     ap.add_argument("--shuffle-seed")
     ap.add_argument("--schema", action="store_true")
+    ap.add_argument("--claims", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--pool")
     a = ap.parse_args(argv)
@@ -471,6 +486,9 @@ def main(argv=None):
         return 0
     if a.schema:
         print(schema_sha256())
+        return 0
+    if a.claims:
+        print(canon(CLAIMS))
         return 0
     if a.shuffle_seed is not None:
         with open(a.inp, "rb") as f:
