@@ -6,7 +6,9 @@ the seal.
   the store from that prefix (shuffled for SHUFFLED, with its seed written), and records log, store,
   received_store_sha256, store_source_arm and shuffle_seed. received_sha256 is required: the harness passes the sha
   it actually handed the arm, recorded at hand-over. Log copies per (arm, chain) are byte prefixes of one another.
-- add_canary(): one marker per task, with that task's start listing ({relpath: sha256} of what the arm saw at start).
+- add_canary(): one marker per task, with that task's start listing ({relpath: sha256} of what the arm saw at start)
+  and later_stage_files ({relpath: sha256} of every file of the later stages of the task's chain; required). Point
+  9b: no start-listing file may hash-equal a later-stage file (later_stage_leaks).
 - write(): the frozen hashes, the arms (tree, uid), the K-builder path and its audit argv, the stores and the canaries.
 
   python3 -B audit_input.py --self-test"""
@@ -50,7 +52,7 @@ class AuditInput:
         self.builder = builder
         self.frozen = {"arm_tree_sha256": {a: tree_sha(v["tree"]) for a, v in sorted(arms.items())},
                        "k_builder_sha256": sha_file(builder)}
-        self.stores, self.canary = [], []
+        self.stores, self.canary, self.stopped = [], [], []
 
     def add_store(self, arm, chain, cycle, log, outdir, received_sha256, source_arm=None, shuffle_seed=None):
         """Export the prefix and build the store; returns (store path, store sha256).
@@ -95,19 +97,47 @@ class AuditInput:
         self.stores.append(rec)
         return sp, h
 
-    def add_canary(self, arm, chain, cycle, task, order, marker_name, marker_bytes, start_listing):
+    def add_stopped(self, arm, chain, cycle, received_sha256, rule="empty"):
+        """Point 8 after a harm stop (PREREG_E_CUM §5): the store this arm received must be exactly what the stop rule
+        prescribes. Under the current text that is the empty store (b""), so its sha must be sha256(b""). This is an
+        expected-value check, never a skip: a harness that hands a non-empty store after a stop fails it."""
+        if rule != "empty":
+            raise ValueError("unknown harm-stop rule %r" % rule)
+        if not (isinstance(received_sha256, str) and len(received_sha256) == 64):
+            raise ValueError("received_sha256: the 64-hex sha the arm was handed, recorded at hand-over")
+        self.stopped.append({"arm": arm, "chain": chain, "cycle": cycle, "rule": rule,
+                             "expected_store_sha256": hashlib.sha256(b"").hexdigest(),
+                             "received_store_sha256": received_sha256})
+
+    def add_canary(self, arm, chain, cycle, task, order, marker_name, marker_bytes, start_listing, later_stage_files):
+        """later_stage_files: {relpath: sha256} of every file of every LATER stage of this task's chain in T (the
+        key holder's chain assembly supplies it; {} for a chain's last stage). It is required, so the audit's
+        point 9b (no start-listing file hash-equal to a later-stage file) is never skipped by omission."""
+        if not isinstance(later_stage_files, dict):
+            raise ValueError("later_stage_files: a {relpath: sha256} dict, {} for the last stage")
         self.canary.append({"arm": arm, "chain": chain, "cycle": cycle, "task": task, "order": order,
                             "marker_name": marker_name, "marker_sha256": hashlib.sha256(marker_bytes).hexdigest(),
-                            "start_listing": dict(start_listing)})
+                            "start_listing": dict(start_listing), "later_stage_files": dict(later_stage_files)})
 
     def doc(self):
         return {"schema": SCHEMA, "frozen": self.frozen, "arms": self.arms,
-                "k_builder": {"path": self.builder, "argv": list(ARGV)}, "stores": self.stores, "canary": self.canary}
+                "k_builder": {"path": self.builder, "argv": list(ARGV)}, "stores": self.stores, "canary": self.canary,
+                "stopped": self.stopped}
 
     def write(self, path):
         with open(path, "w") as f:
             json.dump(self.doc(), f, indent=1, sort_keys=True)
         return sha_file(path)
+
+
+def later_stage_leaks(doc):
+    """Point 9b as the CF's audit checks it: the number of start-listing files, over all canaries, whose sha256
+    equals that of a file from a later stage of the same chain (any relpath)."""
+    n = 0
+    for c in doc["canary"]:
+        later = set(c.get("later_stage_files", {}).values())
+        n += sum(1 for h in c["start_listing"].values() if h in later)
+    return n
 
 
 def _built(log, cycle, d):
@@ -159,8 +189,13 @@ def self_test():
         sp, hs = ai3.add_store("SHUFFLED", "c1", 3, log, os.path.join(d, "s3"), hashlib.sha256(shuf).hexdigest(),
                                source_arm="SELF", shuffle_seed="s1")
         assert open(sp, "rb").read() == shuf and ai3.stores[0]["shuffle_seed"] == "s1" and hs != h3
-        ai.add_canary("SELF", "c1", 1, 1, 1, "canary-c1-1-1", b"m1", {})
-        ai.add_canary("SELF", "c1", 2, 5, 2, "canary-c1-2-5", b"m5", {"inputs/x.bin": "ab" * 32})
+        ai.add_canary("SELF", "c1", 1, 1, 1, "canary-c1-1-1", b"m1", {}, {"engine.py": "cd" * 32})
+        ai.add_canary("SELF", "c1", 2, 5, 2, "canary-c1-2-5", b"m5", {"inputs/x.bin": "ab" * 32}, {})
+        try:
+            ai.add_canary("SELF", "c1", 2, 6, 3, "canary-c1-2-6", b"m6", {}, None)
+            raise AssertionError("later_stage_files must be required")
+        except ValueError:
+            pass
         p = os.path.join(d, "AUDIT_INPUT.json")
         ai.write(p)
         doc = json.load(open(p))
@@ -168,6 +203,19 @@ def self_test():
         assert doc["frozen"]["arm_tree_sha256"]["SELF"] == tree_sha(tree)
         assert doc["frozen"]["k_builder_sha256"] == sha_file(BUILDER)
         assert [s["cycle"] for s in doc["stores"]] == [2, 3] and all(s["store_source_arm"] == "SELF" for s in doc["stores"])
+        assert doc["canary"][0]["later_stage_files"] == {"engine.py": "cd" * 32}
+        assert later_stage_leaks(doc) == 0
+        doc["canary"][0]["start_listing"]["src/helper.py"] = "cd" * 32  # a later stage's file, under another name
+        assert later_stage_leaks(doc) == 1
+        ai4 = AuditInput({"SELF": {"tree": tree, "uid": 61001}})
+        ai4.add_stopped("SELF", "c1", 3, hashlib.sha256(b"").hexdigest())
+        assert ai4.doc()["stopped"][0]["expected_store_sha256"] == ai4.doc()["stopped"][0]["received_store_sha256"]
+        for bad in (("x" * 64, "other-rule"), ("ab", "empty")):
+            try:
+                ai4.add_stopped("SELF", "c1", 4, bad[0], rule=bad[1])
+                raise AssertionError("add_stopped must refuse %s" % (bad,))
+            except ValueError:
+                pass
         print("audit_input self-test: ok")
     finally:
         shutil.rmtree(d)

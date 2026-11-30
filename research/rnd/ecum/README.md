@@ -46,3 +46,40 @@ stores, the SHUFFLED stores shuffled with their own seed): `all_ok: true`. On po
 mismatches, 0 prefix-inconsistent copies and 0 entry-cycle violations. On point 8, 6 stores were checked, with 0
 mismatches. `add_store` takes the received sha as a required argument, writes `shuffle_seed` for SHUFFLED, and
 refuses a log copy that does not extend the previous cycle's copy.
+
+## The chain harness (`harness.py`, `solver.py`, `harm_stop.py`)
+
+The key holder runs `harness.py --spec CHAIN.json --key KEY --out DIR` in its own container, once per chain. The
+spec (`ecum-chain/1`) is the key holder's committed chain assembly: cycles of task ids, each task's public directory,
+its engine family and `later_stage_files`, the cap Q, the arms, and the shuffle and harm-stop seeds. It may also give
+the unrelated SELF log for IRRELEVANT, the ORACLE store files, and the arm trees, uids and `setpriv` prefixes.
+
+- **The solver** (`solver.py`) is the same code for every arm. It holds the T-space candidates in COLD order, the
+  store-first interleave (`interleave.arm_order`) and the public dev gate, which checks every training probe. The
+  arm reads only the workspace and the store. **One query is one candidate position**, so cost_SELF ≤ 2 · cost_FRESH
+  holds exactly. FRESH has empty store bytes, which gives COLD exactly.
+- **The stores per cycle j**:
+  - FRESH: empty.
+  - SELF: `build(prefix of its own log, cycles < j)`.
+  - SHUFFLED: `shuffle(SELF's store, "<seed>:c<j>")`.
+  - IRRELEVANT: built from the unrelated log's prefix of cycles < j, truncated to SELF's entry count, so the copies
+    stay byte prefixes of one another.
+  - ORACLE: the key holder's file.
+- **The hand-over sha** is measured on the bytes read back from the 0444 store file before the arm starts. That
+  value goes into the rows, the run log and the audit input.
+- **Each task** gets a fresh workspace holding only the public files. The harness records the start listing, writes
+  the canary, runs the arm (with the arm's `setpriv` prefix), and then re-checks the result: the dev gate on the
+  accept, and with `verify_cost` the cost is recomputed. A mismatch makes the run invalid.
+- **The harm stop** (`harm_stop.py`) runs after all arms finish cycle j ≥ 2. It reads the uncharged costs of SELF and
+  FRESH. Breaches are counted in integers (self > 2 · fresh), and when there is none the bit is False without a
+  bootstrap. Otherwise it takes the family bootstrap with 10,000 resamples and fires at a plain-percentile lower
+  bound > 1. When it fires, SELF's store is empty from cycle j + 1 on.
+- **Outputs**:
+  - `rows.jsonl` (the scorer's input);
+  - `run_log.jsonl`, HMAC-chained: hand-over shas, K-builder CPU seconds, task results, harm-stop bits;
+  - the SELF accept log;
+  - `AUDIT_INPUT.json`;
+  - `SEAL.json`: code hashes, spec hash, run-log head, the **HMAC verify record of each full accept log**, the harm
+    stop, and the audit-input sha.
+- **Dev only**: `--demo-spec` builds a spec from the public demo pool, with cycle j holding stage j of N of T's demo
+  chains, family = T's chain id, and later_stage_files from the same chain's later stages.
