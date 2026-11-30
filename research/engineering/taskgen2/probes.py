@@ -9,13 +9,22 @@ import engine_model as EM
 MIN_DISAGREE = 6
 N_SITE = 12
 MAX_EXTRA = 60
+BOUNDARY = (0x00, 0x01, 0x02, 0x7f, 0x80, 0x81, 0xfe, 0xff)
 
 
 def _witness(task, i, rng):
     return EM.build_witness(task["rules_oracle"][i][1], task["L"], rng)
 
 
-def make_part(task, rng, n, eng, ora):
+def _indep(task, rng):
+    """A hypothesis-independent probe: it uses no rule, label or site of the task. Half are field-boundary/extreme bytes in a random-length message, half are uniform random bytes."""
+    n = rng.randrange(8, task["L"] + 1)
+    if rng.random() < 0.5:
+        return bytes(rng.choice(BOUNDARY) if rng.random() < 0.5 else rng.randrange(256) for _ in range(n)), "indep:extreme"
+    return bytes(rng.randrange(256) for _ in range(n)), "indep:uniform"
+
+
+def make_part(task, rng, n, eng, ora, indep_share=0.0):
     """n probes of one part (train or holdout). Returns [(bytes, label, tag)]. eng/ora: compiled classify functions."""
     labs = task["labels"]
     out = []
@@ -24,7 +33,11 @@ def make_part(task, rng, n, eng, ora):
         i = sites[k % len(sites)]
         m = _witness(task, i, rng)
         out.append((m, ora(m), "pos:%s" % labs[i]))
-    for _ in range(n - N_SITE):
+    n_ind = int(round(indep_share * (n - N_SITE)))   # 0 by default: then no extra rng draw is made and every probe set is byte-identical to before
+    for _ in range(n_ind):
+        m, tag = _indep(task, rng)
+        out.append((m, ora(m), tag))
+    for _ in range(n - N_SITE - n_ind):
         r = rng.random()
         i = rng.randrange(len(labs))
         if r < 0.20:
