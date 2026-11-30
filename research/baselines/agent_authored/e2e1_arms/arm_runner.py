@@ -131,27 +131,29 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
         if arm == "NULL":
             led.event("abstain", item=iid, gap_checks=0, reason="null_arm")
             continue
+        n = 1                                                   # SYSTEM charges each gap's M1 observation (Run.round)
+        led.event("observe", item=iid, gap_checks=n, charge="m1_observation")
         label, why = triage(item["evidence"])
-        led.event("triage", item=iid, gap_checks=0, label=label)
+        led.event("triage", item=iid, gap_checks=n, label=label)
         if label != "missing_capability":
-            led.event("abstain", item=iid, gap_checks=0, reason="triage:" + label)
+            led.event("abstain", item=iid, gap_checks=n, reason="triage:" + label)
             continue
         cands = I.check_candidates(adapter.candidates(item))
-        led.event("generate", item=iid, gap_checks=0, n_candidates=len(cands), check_cap=cap,
+        led.event("generate", item=iid, gap_checks=n, n_candidates=len(cands), check_cap=cap,
                   system_cand_cap=getattr(adapter, "system_cand_cap", None))
         spec_consts = set(adapter.spec_constants(item)) if arm in USES_SPEC else set()
-        n = 0
         failing_sites = set()
         if arm == "RECHECK-WITNESS":
             if st.witnesses and callable(getattr(adapter, "witness_base", None)) and n < cap:
-                n += 1                                            # building D0's current artifact is a build check
+                # building D0's current artifact: logged and CPU-charged, not a check (SYSTEM charges no build)
                 led.event("build", item=iid, gap_checks=n, edit="<witness-base>", ok=bool(adapter.witness_base()))
             for w in st.witnesses:
                 if n >= cap:
                     break
                 n += 1
                 still = bool(adapter.rerun_witness(w))
-                led.event("witness", item=iid, gap_checks=n, witness=w["id"], still_fails=still)
+                led.event("witness", item=iid, gap_checks=n, charge="witness_recheck", by="driver", witness=w["id"],
+                          still_fails=still)
                 if still:
                     failing_sites.add(w["site"])
         gap_table = P.FailTable(1)   # FRESH-STRONG / RECHECK-WITNESS within-item table, empty at every item
@@ -160,10 +162,15 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
         remaining = list(cands)
         accepted = False
         while remaining and n < cap and not accepted:
+            # reserve the candidate's whole charged cost before starting it, as SYSTEM does: (layout) + 1 verification
+            use_layout = (arm in USES_SPEC and layout_available[0] and callable(getattr(adapter, "layout_ok", None))
+                          and bool(spec_consts))
+            if cap - n < 1 + (1 if use_layout else 0):
+                break
             c = _next(arm, salt, remaining, spec_consts, obs, st, gap_table, failing_sites)
             remaining.remove(c)
             outcome = None
-            if arm in USES_SPEC and layout_available[0] and callable(getattr(adapter, "layout_ok", None)) and spec_consts:
+            if use_layout:
                 res = adapter.layout_ok(item, c)
                 layout_called[0] = True
                 if res is None:                  # "not available": no supplied field layouts; no check, never again
@@ -172,13 +179,10 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
                 else:
                     n += 1
                     ok = bool(res)
-                    led.event("layout", item=iid, gap_checks=n, edit=c["edit"], ok=ok)
+                    led.event("layout", item=iid, gap_checks=n, charge="layout_check", edit=c["edit"], ok=ok)
                     if not ok:
                         outcome = "layout_reject"
-            if outcome is None:
-                if n >= cap:
-                    break
-                n += 1
+            if outcome is None:                  # a build is logged and CPU-charged; a failed build is not a check
                 ok = bool(adapter.build(c))
                 led.event("build", item=iid, gap_checks=n, edit=c["edit"], ok=ok)
                 if not ok:
@@ -188,16 +192,18 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
                     break
                 n += 1
                 v = adapter.dev_verify(item, c)
-                led.event("dev", item=iid, gap_checks=n, edit=c["edit"], verdict=v)
+                led.event("dev", item=iid, gap_checks=n, charge="candidate_verified", edit=c["edit"], verdict=v)
                 if v != "VALID":
                     outcome = "dev:" + str(v).lower()
-            if outcome is None:
-                if n >= cap:
-                    break
-                n += 1
+            if outcome is None:                  # charged only when no dev check verified the candidate first
+                if not has_dev:
+                    if n >= cap:
+                        break
+                    n += 1
                 r = adapter.submit(item, c)
                 accepted = bool(r.get("accept"))
-                led.event("submit", item=iid, gap_checks=n, edit=c["edit"], kind=c["kind"], accept=accepted,
+                led.event("submit", item=iid, gap_checks=n, charge=None if has_dev else "candidate_verified",
+                          edit=c["edit"], cand_kind=c["kind"], accept=accepted,
                           reason_class=r.get("reason_class"), gate_cpu_s=r.get("gate_cpu_s"))
                 if not accepted:
                     outcome = "gate:" + str(r.get("reason_class"))
@@ -253,7 +259,7 @@ def dev_cost(dev_ledgers):
         for ev in lj["events"]:
             cpu += ev["cpu_s"] + ev.get("charged_cpu_s", 0.0)
             wall += ev["elapsed_s"] + ev.get("charged_elapsed_s", 0.0)
-            checks += ev.get("charged_checks", 0) + (1 if ev["op"] in A.CHECK_OPS else 0)
+            checks += ev.get("charged_checks", 0) + (1 if ev.get("stage") == "charge" else 0)
         shas.append(hashlib.sha256(json.dumps(lj, sort_keys=True).encode("utf-8")).hexdigest())
     return {"cpu_s": cpu, "elapsed_s": wall, "checks": checks, "ledger_sha256": shas}
 

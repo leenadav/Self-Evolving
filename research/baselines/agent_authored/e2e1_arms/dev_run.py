@@ -77,6 +77,8 @@ def main(argv=None):
     t_start = time.time()
     edv0 = os.path.abspath(a.edv0)
     sysd = S.load_system(edv0, seed=a.seed, expect_cand_cap=a.cand_cap, labels=a.labels)
+    if sysd["cap_unit"] == "checks" and a.cap != a.cand_cap:      # one-budget rule: SYSTEM and the arms share one cap
+        raise SystemExit("--cap %d differs from SYSTEM's per-gap cap %d (both are charged checks)" % (a.cap, a.cand_cap))
     from adapter.protocol import adapter as PA, clone as CL   # noqa: E402  (same edv0 tree, on sys.path)
     from dev_gaps.knockouts import KNOCKOUTS   # noqa: E402
     from run import dev_run as SYSDEV, gate_client as G   # noqa: E402
@@ -114,7 +116,7 @@ def main(argv=None):
     lj = led.to_json()
     out = {"schema": "e2e1-arms-devrun/1", "arm": a.arm, "knockouts": sorted(KNOCKOUTS), "labels": a.labels, "status": status,
            "gate": gate.kind, "counts_toward_goal": False, "cap": a.cap, "salt": a.salt, "system_seed": sh.system_seed,
-           "system_cand_cap": sh.system_cand_cap, "m1_vocabulary": sh.m1_vocabulary, "m1_arm": m1_arm,
+           "system_cand_cap": sh.system_cand_cap, "cap_unit": sysd["cap_unit"], "m1_vocabulary": sh.m1_vocabulary, "m1_arm": m1_arm,
            "traffic_sha256": sha_file(a.traffic), "holdout_sha256": sha_file(a.holdout),
            "triage": {"sha256": triage_sha, "path": triage_path}, "system_closure": sysd["closure"],
            "code": R.manifest()["code"], "ledger": lj, "search_log": search_log, "witnesses_seen": sh.witnesses_seen,

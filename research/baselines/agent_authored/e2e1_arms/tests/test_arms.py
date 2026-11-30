@@ -116,11 +116,12 @@ class ArmTests(unittest.TestCase):
                 for it in A.readout(l1, 1.0)["items"]:
                     self.assertLessEqual(it["checks"], cap, (arm, cap))
 
-    def test_decoys_abstain_by_common_triage_with_zero_checks(self):
+    def test_decoys_abstain_by_common_triage_after_only_the_m1_observation(self):
         for arm in R.ARMS:
             ro = A.readout(run(arm)[1], 1.0)
             by = {i["item"]: i for i in ro["items"]}
-            self.assertEqual(by["D1"]["checks"], 0); self.assertEqual(by["D2"]["checks"], 0)
+            n = 0 if arm == "NULL" else 1         # SYSTEM charges each gap's M1 observation; NULL observes nothing
+            self.assertEqual(by["D1"]["checks"], n); self.assertEqual(by["D2"]["checks"], n)
             if arm != "NULL":
                 self.assertEqual(by["D1"]["outcome"], "abstain_triage:intentional_limitation")
                 self.assertEqual(by["D2"]["outcome"], "abstain_triage:encrypted")
@@ -350,7 +351,7 @@ class FakeProto(object):
     def candidates(self, gap, know):
         tag = "g1" if gap["input_cluster"]["input_ids"] == ["a"] else "g2"
         return [{"candidate_id": "%s-%d" % (tag, i), "diff": "--- %s %d" % (tag, i), "template": "const",
-                 "meta": {"site": "s%d" % i, "constants": ["0x%02x" % (16 * i)], "atoms": 1}} for i in range(3)]
+                 "meta": {"site": "s%d" % i, "constants": ["0x%02x" % (16 * i)], "atoms": ["const_replace"]}} for i in range(3)]
 
     def build(self, diff):
         return {"ok": True, "artifact": "/bin/" + (diff or "base"), "artifact_sha256": "ab" * 32}
@@ -416,6 +417,26 @@ class ShimTests(unittest.TestCase):
         proto2 = FakeProto()
         R.run_arm("FRESH-M2", S.EvoShim(proto2, FakeGate(), clock=lambda s: None), 20, SALT, triage)
         self.assertIsNone(proto2.last_obs)
+
+    def test_load_system_with_the_cap_as_a_required_run_parameter(self):
+        d = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(d, "run"))
+            open(os.path.join(d, "run", "__init__.py"), "w").close()
+            with open(os.path.join(d, "run", "edv0.py"), "w") as f:
+                f.write("class Run(object):\n"
+                        "    def __init__(self, adapter, gate, log_path, cand_cap, seed=0):\n        pass\n"
+                        "    def plan(self, m1):\n        return [(self.cap, self.checks, self.seed)]\n")
+            with self.assertRaises(ValueError):
+                S.load_system(d, seed=3)                              # the registered cap must be given
+            sysd = S.load_system(d, seed=3, expect_cand_cap=64)
+            self.assertEqual(sysd["cand_cap"], 64)
+            self.assertEqual(sysd["plan"]({}, None), [(64, {}, 3)])
+        finally:
+            for m in [m for m in sys.modules if m == "run" or m.startswith("run.")]:
+                del sys.modules[m]
+            sys.path[:] = [p for p in sys.path if p != d]
+            shutil.rmtree(d)
 
     def test_load_system_needs_a_seed_and_hashes_the_import_closure(self):
         d = tempfile.mkdtemp()
@@ -498,14 +519,61 @@ class ShimTests(unittest.TestCase):
         with self.assertRaises(S.GateTimeout):
             R.run_arm("FRESH-M2", sh, 20, SALT, triage)
 
-    def test_shim_witness_base_build_is_a_counted_check(self):
+    def test_shim_witness_base_build_is_logged_but_not_charged(self):
         sh = S.EvoShim(FakeProto(), FakeGate(), clock=lambda s: None)
         led = A.Ledger("RECHECK-WITNESS", SALT, 20)
         st = R.build_state("RECHECK-WITNESS", led, None, [{"id": "w1", "site": "s1"}])
         R._run("RECHECK-WITNESS", sh, 20, SALT, triage, st, led, None)
         bases = [e for e in led.events if e["op"] == "build" and e["edit"] == "<witness-base>"]
         self.assertEqual(len(bases), 2)                       # one per searched item
-        self.assertTrue(all(e["gap_checks"] == 1 for e in bases))
+        self.assertTrue(all("stage" not in e for e in bases))
+        rechecks = [e for e in led.events if e["op"] == "witness"]
+        self.assertTrue(all(e["kind"] == "witness_recheck" and e["by"] == "driver" for e in rechecks))
+
+
+class OneBudgetTests(unittest.TestCase):
+    """The per-gap cap counts charged checks only, with SYSTEM's charge-record shape (#372 12e397a, CF 21:08Z)."""
+
+    def test_every_charged_check_has_systems_record_shape_and_running_count(self):
+        for arm in R.ARMS:
+            lj = run(arm, adapter=DevToy())[1]
+            per = {}
+            for e in lj["events"]:
+                if e.get("stage") != "charge":
+                    continue
+                self.assertEqual(set(("stage", "gap", "kind", "check_n", "cap")) - set(e), set())
+                self.assertIn(e["kind"], A.CHARGE_KINDS)
+                self.assertEqual(e["cap"], 40); self.assertEqual(e["gap"], e["item"])
+                per[e["gap"]] = per.get(e["gap"], 0) + 1
+                self.assertEqual(e["check_n"], per[e["gap"]])
+
+    def test_failed_builds_and_dev_preceded_submissions_are_not_charged(self):
+        lj = run("FRESH-M2", adapter=DevToy())[1]
+        for e in lj["events"]:
+            if e["op"] == "build" or e["op"] == "submit":
+                self.assertNotIn("stage", e)
+            if e["op"] == "dev":
+                self.assertEqual(e["kind"], "candidate_verified")
+        builds = [e for a in R.ARMS for e in run(a, adapter=DevToy())[1]["events"] if e["op"] == "build"]
+        self.assertTrue(any(not e["ok"] and "stage" not in e for e in builds))   # unbuildable two_edit candidates
+
+    def test_without_dev_check_the_submission_is_the_charged_verification(self):
+        lj = run("FRESH-M2")[1]
+        subs = [e for e in lj["events"] if e["op"] == "submit"]
+        self.assertTrue(subs and all(e["kind"] == "candidate_verified" for e in subs))
+
+    def test_candidate_not_started_unless_its_whole_cost_fits(self):
+        for cap in range(1, 8):
+            for arm in ("FRESH-M2", "SPEC-FRESH"):
+                lj = run(arm, cap=cap, adapter=DevToy())[1]
+                ro = A.readout(lj, 1.0)
+                self.assertTrue(all(i["checks"] <= cap for i in ro["items"]))
+                # no layout check is ever left without the verification it was reserved for
+                evs = lj["events"]
+                for k, e in enumerate(evs):
+                    if e["op"] == "layout" and e["ok"]:
+                        nxt = [x for x in evs[k + 1:] if x.get("item") == e["item"] and x["op"] in ("dev", "abstain")]
+                        self.assertEqual(nxt[0]["op"], "dev")
 
 
 if __name__ == "__main__":

@@ -12,8 +12,13 @@ Columns (prereg section 5): A = per-item (late-only) work; B = A plus the offlin
 import resource
 import time
 
-CHECK_OPS = ("layout", "build", "dev", "submit", "witness")   # each is one check (the stopping unit, spec 9C)
-OTHER_OPS = ("generate", "triage", "admit", "abstain", "acquire")
+# One-budget rule (prereg section 5, CF 21:08Z, SYSTEM #372 12e397a): the per-gap cap counts CHARGED checks, and every
+# charged check is a ledger event of SYSTEM's shape {stage "charge", gap, kind, check_n, cap}. SYSTEM's kinds:
+# m1_observation, probe, candidate_verified, witness_recheck (by driver / core). The arms add layout_check (spec arms
+# only: a check SYSTEM does not buy, charged against the arm). A failed build is logged, not charged; a gate
+# submission is not charged when a dev check precedes it (SYSTEM charges none), else it is the verification.
+OPS = ("observe", "layout", "build", "dev", "submit", "witness", "generate", "triage", "admit", "abstain", "acquire")
+CHARGE_KINDS = ("m1_observation", "probe", "candidate_verified", "witness_recheck", "layout_check")
 
 
 def _cpu():
@@ -45,12 +50,18 @@ class Ledger(object):
         self.events = []
         self.meta = {}                 # run-level facts (e.g. layout status), part of the replayable record
 
-    def event(self, op, item=None, gap_checks=None, **fields):
-        if op not in CHECK_OPS + OTHER_OPS:
+    def event(self, op, item=None, gap_checks=None, charge=None, **fields):
+        """charge: the check kind when this event is one charged check (gap_checks is then the running count of the
+        gap's charged checks, i.e. check_n); None for an uncharged event."""
+        if op not in OPS:
             raise ValueError("unknown op %r" % op)
+        if charge is not None and charge not in CHARGE_KINDS:
+            raise ValueError("unknown charge kind %r" % charge)
         cpu, wall = self.meter.take()
         ev = {"seq": len(self.events), "op": op, "item": item, "gap_checks": gap_checks,
               "cpu_s": round(cpu, 6), "elapsed_s": round(wall, 6)}
+        if charge is not None:
+            ev.update(stage="charge", gap=item, kind=charge, check_n=gap_checks, cap=self.cap)
         ev.update(fields)
         self.events.append(ev)
         return ev
@@ -93,10 +104,12 @@ def readout(ledger_json, fraction):
         if gc is not None and gc > lim:
             continue
         p["cpu_s"] += ev["cpu_s"]; p["elapsed_s"] += ev["elapsed_s"]
-        if ev["op"] in CHECK_OPS:
-            p["checks"] = max(p["checks"], gc)
-            key = {"build": "builds", "dev": "dev", "submit": "submissions", "layout": "layout", "witness": "witness"}[ev["op"]]
+        key = {"build": "builds", "dev": "dev", "submit": "submissions", "layout": "layout", "witness": "witness"}.get(ev["op"])
+        if key:
             p[key] += 1
+        if ev.get("stage") == "charge":
+            p["checks"] = max(p["checks"], gc)
+        if key:
             if ev["op"] == "witness" and gc >= lim:
                 p["cap_spent_on_witness_reruns"] = True
             if ev["op"] == "witness" and ev.get("still_fails"):

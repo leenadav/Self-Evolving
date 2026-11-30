@@ -80,18 +80,29 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
     for name in sorted(set(sys.modules) - before):     # modules outside the tree that this import pulled in (stdlib):
         if name not in closure:                        # identified by the interpreter version, not by content
             closure[name] = {"stdlib_or_external": True, "python": sys.version.split()[0]}
-    cand_cap = getattr(RUN, "CAND_CAP", None)
-    if not isinstance(cand_cap, int) or isinstance(cand_cap, bool):
-        raise ValueError("SYSTEM's run/edv0.py has no integer CAND_CAP (got %r)" % (cand_cap,))
-    if expect_cand_cap is not None and cand_cap != expect_cand_cap:
-        raise ValueError("SYSTEM's CAND_CAP is %d, expected %d" % (cand_cap, expect_cand_cap))
+    if hasattr(RUN, "CAND_CAP"):                      # before #372 12e397a: a module constant, in built candidates
+        cand_cap, cap_unit = RUN.CAND_CAP, "built_candidates"
+        if not isinstance(cand_cap, int) or isinstance(cand_cap, bool):
+            raise ValueError("SYSTEM's run/edv0.py has no integer CAND_CAP (got %r)" % (cand_cap,))
+        if expect_cand_cap is not None and cand_cap != expect_cand_cap:
+            raise ValueError("SYSTEM's CAND_CAP is %d, expected %d" % (cand_cap, expect_cand_cap))
+    else:                                             # from 12e397a: a required run parameter, in charged checks
+        import inspect
+        prm = inspect.signature(RUN.Run.__init__).parameters.get("cand_cap")
+        if prm is None or prm.default is not inspect.Parameter.empty:
+            raise ValueError("SYSTEM's Run takes no required cand_cap and has no CAND_CAP")
+        if not isinstance(expect_cand_cap, int) or isinstance(expect_cand_cap, bool) or expect_cand_cap < 1:
+            raise ValueError("SYSTEM's cap is a run parameter: give expect_cand_cap, the registered cap (got %r)"
+                             % (expect_cand_cap,))
+        cand_cap, cap_unit = expect_cand_cap, "checks"
 
     def bound(proto):
         """A Run instance made WITHOUT Run.__init__ (no store, no log, no gate), carrying only ad, seed and labels:
         SYSTEM's own methods (operator_candidates, edit, plan, dev_check) run unmodified on it, and any attribute
         __init__ would have set and these methods start to read raises AttributeError instead of taking a default."""
         r = object.__new__(RUN.Run)
-        r.ad, r.seed, r.labels = proto, seed, labels
+        r.ad, r.seed, r.labels, r.cap = proto, seed, labels, cand_cap
+        r.checks, r._wkeys, r.cur = {}, set(), None    # 12e397a attributes; none of the bound methods charges
         return r
 
     def extra(gap, knowledge, proto):
@@ -110,7 +121,7 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
         """SYSTEM's withheld-labels filter (Run.acquire): label-sourced M2 candidates are dropped in that mode."""
         return not (labels == "withheld" and (cand.get("meta") or {}).get("value_source") == "labels")
     return {"extra": extra, "plan": plan, "dev_check": dev_check, "keep": keep, "seed": seed, "labels": labels,
-            "cand_cap": cand_cap, "closure": closure}
+            "cand_cap": cand_cap, "cap_unit": cap_unit, "closure": closure}
 
 
 def system_operator_candidates(edv0_dir, seed):
@@ -196,8 +207,9 @@ class EvoShim(object):
             consts = meta.get("constants")
             if consts is None:
                 consts = [meta["value"]] if meta.get("value") is not None else []
+            atoms = meta.get("atoms", 1)          # the adapter gives the list of atom templates; the arms use the count
             out.append({"edit": edit, "kind": str(c.get("template") or meta.get("kind") or "unknown"),
-                        "atoms": int(meta.get("atoms", 1)), "site": str(meta.get("site", meta.get("line", ""))),
+                        "atoms": len(atoms) if isinstance(atoms, (list, tuple)) else int(atoms), "site": str(meta.get("site", meta.get("line", ""))),
                         "constants": [str(v) for v in consts],
                         "_diff": c["diff"], "_id": c.get("candidate_id")})
         return out
