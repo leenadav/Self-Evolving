@@ -70,13 +70,15 @@ import accept_log as AL  # noqa: E402
 import audit_input as AI  # noqa: E402
 import harm_stop as HS  # noqa: E402
 import k_builder as KB  # noqa: E402
+import representations as R  # noqa: E402
 import solver as SV  # noqa: E402
 
 SCHEMA = "ecum-chain/1"
 RUN_SCHEMA = "ecum-run/1"
 LOGGED = ("SELF",)
 STORE_ARMS = ("FRESH", "SELF", "SHUFFLED", "IRRELEVANT", "ORACLE")
-CODE = ("harness.py", "SHARED_BASE.json", "solver.py", "interleave.py", "k_builder.py", "accept_log.py", "audit_input.py", "harm_stop.py",
+CODE = ("harness.py", "SHARED_BASE.json", "solver.py", "interleave.py", "representations.py", "k_builder.py",
+        "kjoint_builder.py", "accept_log.py", "audit_input.py", "harm_stop.py",
         "../t_space/t_space.py", "../t_space/t_adapter.py")
 DEMO = "/mnt/project-files/t_public/demo_pool"
 PUBLIC = ["engine.py", "probes_train.jsonl"]
@@ -191,6 +193,8 @@ class Chain:
             raise Invalid("the spec's shared-base list is not the frozen one")
         self.shared_base_exempt = check_shared_base(spec, allowed)
         self.spec, self.key, self.out = spec, key, out
+        self.rep_name = spec.get("representation", "kentries/1")
+        self.rep = R.get(self.rep_name)
         self.chain, self.cap = spec["chain"], int(spec["cap"])
         for d in ("stores", "ws", "logs", "audit", "irr"):
             os.makedirs(os.path.join(out, d), exist_ok=True)
@@ -201,15 +205,16 @@ class Chain:
         trees = spec.get("arm_trees") or {a: HERE for a in spec["arms"]}
         uids = spec.get("arm_uids") or {a: 61000 + i for i, a in enumerate(spec["arms"])}
         self.audit = AI.AuditInput({a: {"tree": trees[a], "uid": uids[a]} for a in spec["arms"]},
-                                   builder=os.path.join(HERE, "k_builder.py"))
+                                   builder=self.rep.BUILDER_FILE)
         self.stopped_from = None
         self.order = 0
         self.harm = {}
+        self.moved = {}
 
     # 1. stores
     def _timed_build(self, log_path):
         t0 = time.process_time()
-        b = KB.build(log_path)
+        b = self.rep.build(log_path)
         return b, time.process_time() - t0
 
     def _irrelevant_copy(self, j, n):
@@ -219,6 +224,11 @@ class Chain:
         with open(p, "wb") as f:
             f.write(b"".join(x + b"\n" for x in lines[:n]))
         return p
+
+    @staticmethod
+    def _log_arm(path):
+        lines = KB.lines_of(path)
+        return json.loads(lines[0])["arm"] if lines else None
 
     def store_for(self, arm, j):
         """(bytes, kbuilder_cpu_seconds, audit dict or None)."""
@@ -239,14 +249,15 @@ class Chain:
         if arm == "SHUFFLED":
             seed = "%s:c%d" % (self.spec["shuffle_seed"], j)
             t0 = time.process_time()
-            sb = KB.shuffle(b, seed)
-            return sb, cpu + time.process_time() - t0, {"log": self.self_log, "source_arm": "SELF",
-                                                        "shuffle_seed": seed}
+            sb = self.rep.shuffle(b, seed)
+            cpu += time.process_time() - t0
+            self.moved[j] = round(self.rep.moved_fraction(b, sb), 6)  # CF condition 5, sealed per store
+            return sb, cpu, {"log": self.self_log, "source_arm": "SELF", "shuffle_seed": seed}
         if arm == "IRRELEVANT":
-            n = json.loads(b)["n_entries"]
+            n = self.rep.n_entries(b)
             p = self._irrelevant_copy(j, n)
             ib, icpu = self._timed_build(p)
-            src = json.loads(ib)["arm"] or "SELF"
+            src = self._log_arm(p) or "SELF"
             return ib, icpu, {"log": p, "source_arm": src}
         raise Invalid(arm)
 
@@ -286,7 +297,7 @@ class Chain:
         res = os.path.join(ws, "result.json")
         prefix = (self.spec.get("arm_argv_prefix") or {}).get(arm, [])
         argv = prefix + [sys.executable, "-I", "-B", os.path.join(HERE, "solver.py"), "--task", ws, "--store",
-                         store_path, "--cap", str(self.cap), "--out", res]
+                         store_path, "--cap", str(self.cap), "--out", res, "--rep", self.rep_name]
         r = subprocess.run(argv, capture_output=True, timeout=self.spec.get("task_timeout", 3600))
         if r.returncode != 0:
             raise Invalid("arm %s task %s exit %d: %s" % (arm, tid, r.returncode, r.stderr[-400:]))
@@ -301,7 +312,7 @@ class Chain:
                 raise Invalid("arm %s task %s: the reported accept fails the dev gate" % (arm, tid))
         if self.spec.get("verify_cost", True):
             with open(store_path, "rb") as f:
-                again = SV.solve(ws, f.read(), self.cap)
+                again = SV.solve(ws, f.read(), self.cap, self.rep_name)
             if (again["cost"], again["candidate"]) != (out["cost"], out["candidate"]):
                 raise Invalid("arm %s task %s: cost %d, recomputed %d" % (arm, tid, out["cost"], again["cost"]))
         if not out["censored"] and arm in LOGGED:
@@ -363,11 +374,13 @@ class Chain:
         seal = {"schema": "ecum-seal/1", "chain": self.chain,
                 "spec_sha256": sha(KB.canon(self.spec).encode()),
                 "code_sha256": {c: sha_file(os.path.join(HERE, c)) for c in CODE},
-                "k_schema_sha256": KB.schema_sha256(), "shared_base_sha256": self.shared_base_sha256,
+                "representation": self.rep_name, "k_schema_sha256": self.rep.schema_sha256(),
+                "shared_base_sha256": self.shared_base_sha256,
                 "shared_base_exempt_files": self.shared_base_exempt,
                 "run_log_head": verify_run_log(self.run.path, self.key),
                 "hmac_verify": hv, "harm_stop": {str(k): v for k, v in sorted(self.harm.items())},
                 "stopped_from_cycle": self.stopped_from, "audit_input_sha256": audit_sha,
+                "shuffled_moved_fraction": {str(k): v for k, v in sorted(self.moved.items())},
                 "rows_sha256": sha_file(os.path.join(self.out, "rows.jsonl")), "n_rows": len(rows)}
         with open(os.path.join(self.out, "SEAL.json"), "w") as f:
             json.dump(seal, f, indent=1, sort_keys=True)
@@ -473,6 +486,8 @@ def self_test():
         assert seal["hmac_verify"][0]["ok"] and seal["hmac_verify"][0]["entries"] == 12
         assert seal["shared_base_exempt_files"] == 0
         assert seal["harm_stop"]["2"]["stop"] is False and seal["stopped_from_cycle"] is None
+        mv = seal["shuffled_moved_fraction"]
+        assert set(mv) == {"1", "2", "3"} and mv["1"] == 0.0 and all(0.0 <= v <= 1.0 for v in mv.values()), mv
         # the hand-over sha is the one each row received and the one in the audit input
         doc = json.load(open(os.path.join(out, "AUDIT_INPUT.json")))
         assert {s["arm"] for s in doc["stores"]} == {"SELF", "SHUFFLED", "IRRELEVANT"} and len(doc["stores"]) == 9
@@ -483,6 +498,16 @@ def self_test():
         assert all("later_stage_files" in c for c in doc["canary"]) and len(doc["canary"]) == 48
         assert AI.later_stage_leaks(doc) == 0
         verify_run_log(os.path.join(out, "run_log.jsonl"), key)
+        # the same chain under representation 2: the harness, the guard and the null store do not depend on it
+        kj = dict(_toy_spec(d, "kj", 3, 3, irr=irr), representation="kjoint/1")
+        kseal = run(kj, key, os.path.join(d, "out_kj"))
+        krows = [json.loads(x) for x in open(os.path.join(d, "out_kj", "rows.jsonl"))]
+        kc = {(r["arm"], r["task"]): r["cost"] for r in krows}
+        assert kseal["representation"] == "kjoint/1" and kseal["k_schema_sha256"] == R.get("kjoint/1").schema_sha256()
+        assert all(kc[(a, t)] <= 2 * kc[("FRESH", t)] for t in kj["tasks"] for a in ("SELF", "SHUFFLED", "IRRELEVANT"))
+        assert all(kc[("SELF", t)] == kc[("FRESH", t)] for t in kj["cycles"][0])
+        kdoc = json.load(open(os.path.join(d, "out_kj", "AUDIT_INPUT.json")))
+        assert all(json.loads(open(s["store"], "rb").read())["representation"] == "kjoint/1" for s in kdoc["stores"])
         # tamper: a run-log line edited after the fact fails the seal check
         rl = os.path.join(d, "rl.jsonl")
         shutil.copyfile(os.path.join(out, "run_log.jsonl"), rl)

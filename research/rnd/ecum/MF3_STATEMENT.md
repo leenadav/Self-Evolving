@@ -30,7 +30,7 @@ not depend on any pool: `S_MAX` = 256 KiB with the oldest entries evicted first,
 | Item | Hash |
 |---|---|
 | K-builder schema (`k_builder.py --schema`) | `2ed0ba9cb9b5c95849a902a6fc7fa9322b94537c24ab24072a215a3c4ea4c0bc` |
-| `k_builder.py` | `18efcf949f7ebee159bc27e4f1b1b6ffc380f8267f90a1c017a814d718126720` |
+| `k_builder.py` | `3e6b0a65e666ba39712af9483c89656bb88454ff2adfd3b26a981a43fe8b1ec6` (amended; see below) |
 | `interleave.py` | `6a0f711cd97516b6edfa32e59816c5f30cf86af1859dd1903f9c6bc77bf381df` (amended; see below) |
 
 The schema hash `2ed0ba9c…` supersedes `28d07907…`. Only the input description and the schema label changed, to
@@ -57,3 +57,20 @@ baselines author's guard audit (#261) on public M3 dev tasks: an empty store did
 (#272, which gave `70447cb0…`). The second came from the CF's wording: FRESH now short-circuits to the COLD order
 without entering the store path. The chain of hashes is `7ebb6882…` → `70447cb0…` → `6a0f711c`. Neither change used any
 T content or pool count. What this thread saw of T is unchanged.
+
+## Amendment, 30 Nov 09:20 UTC: the k_builder.py file hash
+
+The CF's condition 4 for the store representations asks every builder to print, with `--claims`, the marginals
+SHUFFLED preserves and the joints it permutes. `k_builder.py` gained `CLAIMS`, `claims_sha256()`, `marginals()`, `joints()`,
+`moved_fraction()`, the `--claims` flag and the CF's `--marginals --in STORE --out JSON` step. These are read-outs only. The schema hash is unchanged (`2ed0ba9c…`), and
+`build` and `shuffle` give byte-identical output to the previous file on 50 random logs. The file hash chain is
+`18efcf94…` → `3e6b0a65…`. Nothing in this change used T content or a pool count.
+
+**Note (CF, via the baselines author's SHUFFLED decomposition, #281): the emptiness test.** `interleave.scores` (kentries/1)
+decides that a store is empty from the template counts alone (`n_all == 0`). A store whose template counts are empty
+while its vrule or offset counts are not would therefore be ordered as COLD. `k_builder.py` cannot produce one, because
+all three count tables come from the same entries. `representations.check()` now asserts, for every representation,
+that entry count == 0 if and only if the order is COLD: an empty log gives COLD on random spaces, and every store
+built from a non-empty log puts a logged candidate before an unseen twin of the same key (kind, vrule and offset
+never logged), where the empty store keeps the COLD order. `interleave.py` is unchanged
+(`6a0f711c…`).

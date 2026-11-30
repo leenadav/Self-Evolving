@@ -3,7 +3,9 @@
 The harness calls these functions as a chain runs. The key holder runs the audit and hashes its input and report into
 the seal.
 - add_store(): for each (arm, chain, cycle), it exports the log prefix of cycles < cycle with k_builder.prefix, builds
-  the store from that prefix (shuffled for SHUFFLED, with its seed written), and records log, store,
+  the store from that prefix by running the representation's builder file (`builder`, k_builder.py for kentries/1,
+  kjoint_builder.py for kjoint/1) under `python3 -I` (shuffled by its --shuffle-seed step for SHUFFLED, with the
+  seed written), and records log, store,
   received_store_sha256, store_source_arm and shuffle_seed. received_sha256 is required: the harness passes the sha
   it actually handed the arm, recorded at hand-over. Log copies per (arm, chain) are byte prefixes of one another.
 - add_canary(): one marker per task, with that task's start listing ({relpath: sha256} of what the arm saw at start)
@@ -16,6 +18,7 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -82,12 +85,15 @@ class AuditInput:
                                      % (cycle, last["cycle"]))
         with open(lp, "wb") as f:
             f.write(body)
-        b = KB.build(lp)
-        if shuffle_seed is not None:
-            b = KB.shuffle(b, shuffle_seed)
         sp = os.path.join(outdir, "%s_%s_c%d.store" % (chain, arm, cycle))
-        with open(sp, "wb") as f:
-            f.write(b)
+        if shuffle_seed is None:
+            self._builder(["--log", lp, "--out", sp])
+        else:
+            self._builder(["--log", lp, "--out", sp + ".unshuffled"])
+            self._builder(["--shuffle-seed", str(shuffle_seed), "--in", sp + ".unshuffled", "--out", sp])
+            os.remove(sp + ".unshuffled")
+        with open(sp, "rb") as f:
+            b = f.read()
         os.chmod(sp, 0o444)
         h = hashlib.sha256(b).hexdigest()
         rec = {"arm": arm, "chain": chain, "cycle": cycle, "log": lp, "store": sp,
@@ -96,6 +102,14 @@ class AuditInput:
             rec["shuffle_seed"] = str(shuffle_seed)
         self.stores.append(rec)
         return sp, h
+
+    def _builder(self, args):
+        """Run the representation's own builder file under `python3 -I`, as the audit does (point 3), so the store
+        recorded here is the builder's output for this representation, never the harness's in-process build."""
+        r = subprocess.run([sys.executable, "-I", "-B", self.builder] + args, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, timeout=600, check=False)
+        if r.returncode != 0:
+            raise ValueError("the builder %s failed: %s" % (os.path.basename(self.builder), r.stderr.decode()[-400:]))
 
     def add_stopped(self, arm, chain, cycle, received_sha256, rule="empty"):
         """Point 8 after a harm stop (PREREG_E_CUM §5): the store this arm received must be exactly what the stop rule
