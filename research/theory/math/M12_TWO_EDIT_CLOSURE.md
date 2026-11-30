@@ -33,3 +33,36 @@ On the 31 closed tasks, the second edit's rank in step 2 was recomputed with one
 ## 3. Limits
 - The coverage is in-sample: grammar rev 1 was tuned on this pool. Sealed-pool coverage is for the key holder.
 - Holdout probes are a finite check. 31 of 31 passing bounds the holdout failure rate at about 9 % at 95 % (rule of three), not at zero.
+
+## 4. Beyond rev 1: what closes the remaining gaps (30 Nov, demo pool, all preregistered) [N]
+
+There were 68 tasks open after greedy closure. Operators within rev 1 fail:
+- lifted pairs close 0 (H-M-13 falsified);
+- net-greedy, which allows intermediate harm, closes 1.
+
+Operators that bring in code from other engines:
+
+| Donors | Covered | From the own chain | Holdout |
+|---|---|---|---|
+| any engine, chain-mates first (any stage) | 24 | 22 | 0.83 |
+| earlier stages of the own chain, then other chains | 13 | 0 | 0.93 |
+| own repaired engines of earlier stages only | 0 | 0 | — |
+| other chains only (library), plain order | 13 | — | 0.93 |
+| other chains only (library), frequency order | 13 | — | 0.93 |
+
+**Proposition (informal, [T]).** Let the stage-k oracle extend the stage-(k−1) oracle by a new rule R_k, and let the
+stage-k engine omit or corrupt R_k. Then no material from stages below k contains R_k, raw or repaired. Only stages
+above k do, because they extend the stage-k oracle. Any gain from the same chain is therefore a leak from the
+future, unless R_k is built from primitives that occur elsewhere. The demo data match this exactly: 0 past-chain
+covers, and 11 covers that only later stages give.
+
+**Why the frequency prior works.** A primitive shared by many unrelated tasks (a checksum, an XOR fold) is, under
+any generator that composes tasks from a primitive vocabulary, more likely to be the missing piece of a new task
+than a primitive seen once. Ordering by cross-task count is then a Bayes order under a Dirichlet-multinomial prior
+over the vocabulary, the same argument as M11's K-prior, applied one layer down. Measured: 3.36 bits median, better
+on 13 of 13, no coverage lost.
+
+**Consequence for the store.** The cumulative layer that transfers on this pool is a **primitive vocabulary with
+cross-task counts**, not a history of one's own repairs. The E-CUM harness must keep stage k+1 material out of
+stage k's view. The IE's store rule covers this. The chain assembly and the start listing must check it too.
+Out of sample: `rnd/two_edit/PREREG_LIBRARY_SEALED.md` (fresh pools 5 and 6, blind).
