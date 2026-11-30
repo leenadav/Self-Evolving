@@ -23,6 +23,8 @@ The key holder chose these three families as the development set. The PI relayed
 - **Symptom of ko-tplink:** the engine still picks the tplink-smarthome datagram candidate, then finds no validator. `replay` reports this as "unsupported: not ported in the Go backend: datagram candidate tplink-smarthome". The adapter has to project that answer as its own projection; it must not read it as a crash.
 
 ## Development traffic (`traffic_dev.jsonl`, `traffic_holdout.jsonl`)
+The files are not in the repository: the hidden-data guard refuses raw byte strings in data files. They live in the project folder at `edv0/dev_traffic/`, and they regenerate byte for byte with `make_traffic.py` followed by `spec_gen.py cases`, `protodetect replay` on the base build, and `spec_gen.py keep`. Check them against the hashes below.
+
 - **Sources:** `make_traffic.py` takes the stream and datagram parity cases that name a dev family, plus a control sample of about 1/4 of the other cases (sha256 of the case id starting 0 to 3). `spec_gen.py` adds positives generated from the public header layouts; it keeps only the inputs the base detector identifies as the family (100 of 102). All rows are `provenance: supplied`. The split (`dev` or `holdout`) is set by the parity of sha256(id).
 - **Size:** dev 799 rows, holdout 733 rows.
 - **Positives per family:**

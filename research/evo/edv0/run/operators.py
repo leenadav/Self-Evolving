@@ -164,9 +164,37 @@ REG_RE = re.compile(r"\b(\w+)\[\"([^\"]+)\"\]\s*=\s*(\w+)\s*\}?\s*$")
 FUNC_RE = re.compile(r"^func (\w+)(\(.*)$")
 
 
+NAME_RE = re.compile(r'"([a-z][a-z0-9.+-]{2,40})"')
+
+
+def body_of(text, n):
+    """Lines of the top-level function that starts at line n (1-based), up to its closing brace at column 0."""
+    lines = text.splitlines()
+    out = []
+    for ln in lines[n - 1:]:
+        out.append(ln)
+        if ln.startswith("}"):
+            break
+    return "\n".join(out)
+
+
+def introspected_labels(files, path, n):
+    """Family-name-like string literals in the orphan's own body that the tree also uses in another file
+    (acquired by introspection of the detector, never from a supplied label)."""
+    own = NAME_RE.findall(body_of(files[path], n))
+    out = []
+    for lab in own:
+        if lab in out:
+            continue
+        if any('"%s"' % lab in t for p, t in files.items() if p != path):
+            out.append(lab)
+    return out
+
+
 def library_register(files, labels):
     """Frequency library, construct level: the tree's most frequent registration statement `TABLE["name"] = fn`
-    instantiated for a family the supplied reference names (labels) and a function that has the signature of that
+    instantiated for a family the supplied reference names (labels), or, with labels=None (labels withheld), for the
+    family-name literals of the orphan's own body that the tree also uses elsewhere (introspection, acquired) and a function that has the signature of that
     table's registered functions but is referenced nowhere (an orphan). One edit per (table, orphan, label),
     tables in descending frequency. Inserted as `func init() { TABLE["label"] = fn }` just above the orphan."""
     regs = collections.Counter()
@@ -192,10 +220,12 @@ def library_register(files, labels):
                 continue
             if len(re.findall(r"\b%s\b" % re.escape(name), alltext)) != 1:
                 continue
-            for lab in labels:
+            labs, src = (labels, "supplied") if labels is not None else (introspected_labels(files, path, n), "acquired")
+            for lab in labs:
                 if lab in {m for t in files.values() for m in re.findall(r"%s\[\"([^\"]+)\"\]" % re.escape(table), t)}:
                     continue
                 new = "func init() { %s[\"%s\"] = %s }\n\n%s" % (table, lab, name, ln)
                 edits.append({"path": path, "line": n, "old": ln, "new": new, "template": "library_register",
-                              "value": "%s[%s]=%s" % (table, lab, name), "value_source": "library", "lib_freq": count})
+                              "value": "%s[%s]=%s" % (table, lab, name), "value_source": "library", "lib_freq": count,
+                              "inputs": {"label": src, "construct": "acquired"}})
     return edits

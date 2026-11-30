@@ -47,8 +47,11 @@ def ev_kind(g):
 
 
 class Run(object):
-    def __init__(self, adapter, gate, log_path, cand_cap=CAND_CAP, seed=0):
-        self.ad, self.gate, self.cap, self.seed = adapter, gate, cand_cap, seed
+    def __init__(self, adapter, gate, log_path, cand_cap=CAND_CAP, seed=0, labels="supplied"):
+        """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
+        dropped before construction; family names can then come only from the loop's own acquisition)."""
+        assert labels in ("supplied", "withheld")
+        self.ad, self.gate, self.cap, self.seed, self.labels = adapter, gate, cand_cap, seed, labels
         self.store = S.Store(log_path)
         self.log_path = log_path
         self.history = []        # [{gap, ev_kind, template, admitted, mech_class, cpu_s, closed}]
@@ -56,7 +59,7 @@ class Run(object):
         self.loop = L.Loop(self.store, self.evidence, self.acquire, self.verify, rerun=self.rerun,
                            make_artifact=self.make_artifact)
         self.store.append("verification", "supplied", {"stage": "run_start", "gate": gate.kind, "adapter": type(adapter).__name__,
-                                                       "tree": adapter.tree_id(), "cand_cap": cand_cap, "economics_decides": DECIDE,
+                                                       "tree": adapter.tree_id(), "cand_cap": cand_cap, "labels": labels, "economics_decides": DECIDE,
                                                        "boundary_share": O.BOUNDARY_SHARE})
 
     # ---- core stages -------------------------------------------------------------------------------------------
@@ -75,8 +78,8 @@ class Run(object):
                 files[rel] = self.ad.file_text(rel)
         tree = self.ad.library_files() if hasattr(self.ad, "library_files") else files
         lib = OP.library(tree)
-        labels = []
-        for k in knowledge:
+        labels = [] if self.labels == "supplied" else None
+        for k in knowledge if labels is not None else []:
             lab = (k.get("payload") or {}).get("label") if k.get("kind") == "reference_label" else None
             if isinstance(lab, str) and lab and lab not in labels:
                 labels.append(lab)
@@ -84,7 +87,12 @@ class Run(object):
             diff = self.ad.apply_text_edit(e["path"], e["old"], e["new"])
             if diff is not None:
                 out.append({"candidate_id": "o" + sha(diff)[:16], "diff": diff, "template": e["template"],
-                            "meta": {k: e[k] for k in ("value", "value_source", "line", "lib_freq")}})
+                            "meta": dict({k: e[k] for k in ("value", "value_source", "line", "lib_freq")}, inputs=e["inputs"])})
+        prov = {}
+        for k in knowledge:
+            p = k.get("payload") or {}
+            for v in p.get("values", []) if isinstance(p, dict) else []:
+                prov.setdefault(json.dumps(v), k.get("provenance", "acquired"))
         for s in m1.get("sites") or []:
             rel, lines = s["file"], files[s["file"]].splitlines()
             span = range(s["start_line"], s["end_line"] + 1)
@@ -93,8 +101,9 @@ class Run(object):
                 if diff is None:
                     continue
                 cid = "o" + sha(diff)[:16]
+                vin = "acquired" if e["value_source"] == "library" else prov.get(json.dumps(e["value"]), "acquired")
                 out.append({"candidate_id": cid, "diff": diff, "template": e["template"],
-                            "meta": {k: e[k] for k in ("value", "value_source", "line", "lib_freq")}})
+                            "meta": dict({k: e[k] for k in ("value", "value_source", "line", "lib_freq")}, inputs={"value": vin})})
         return out, lib
 
     def acquire(self, gap):
@@ -110,15 +119,19 @@ class Run(object):
         ops, lib = self.operator_candidates(m1, knowledge)
         seen = {c["diff"] for c in cands}
         cands += [c for c in ops if c["diff"] not in seen]
+        if self.labels == "withheld":     # M2 candidates built from supplied labels are not available in this mode
+            cands = [c for c in cands if (c.get("meta") or {}).get("value_source") != "labels"]
         for c in cands:
             c.setdefault("meta", {})
+            c["meta"].setdefault("inputs", {"value": "supplied" if c["meta"].get("value_source") in ("labels", "spec") else "acquired"})
             if "lib_freq" not in c["meta"]:
                 v = c["meta"].get("value")
                 c["meta"]["lib_freq"] = lib.get(str(v), 0) if v is not None else 0
         score = OP.order_score(self.history, ev_kind(m1))
         ordered = O.order_candidates(cands, lambda c: score({"template": c["template"], "lib_freq": c["meta"]["lib_freq"]}))
         self.store.append("verification", "acquired", {"stage": "order", "gap": gap["id"], "n_candidates": len(ordered),
-                                                       "order": [[c["candidate_id"], c["template"]] for c in ordered]})
+                                                       "labels": self.labels,
+                                                       "order": [[c["candidate_id"], c["template"], c["meta"]["inputs"]] for c in ordered]})
         tally = {"built": 0, "build_failed": 0, "witness_invalid": 0, "dev_invalid": 0, "dev_unknown": 0}
         witnesses = self.loop.witnesses()
         chosen = None

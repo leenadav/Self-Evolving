@@ -32,7 +32,7 @@ The core (`core/`) knows no protocol. `run/edv0.py` maps the core's stages (`evi
 | `perf(artifact)` | `{"ns_op", "allocs_op", "bytes_op", "p99_ns"}` from the Go benchmark, or `{"error": str}` |
 | `admit(diff)` | applies an admitted diff to the isolated clone. Only the loop calls it, and only after the gate's accept bit. |
 
-Dev traffic (rev 2): `dev_gaps/traffic_dev.jsonl` and `traffic_holdout.jsonl`, rows `{input_id, transport, hex, label, family_case, provenance: "supplied", source, split}`. `label` is the reference answer: the family name when the reference says identified, otherwise `!` + status (`!malformed`, `!unknown`, `!incomplete`). The loop gives only the dev split to the adapter; holdout is for the gate and for scoring.
+Dev traffic (rev 2): project folder `edv0/dev_traffic/traffic_dev.jsonl` and `traffic_holdout.jsonl` (not in git; regenerate with `dev_gaps/`, see KNOCKOUTS.md), rows `{input_id, transport, hex, label, family_case, provenance: "supplied", source, split}`. `label` is the reference answer: the family name when the reference says identified, otherwise `!` + status (`!malformed`, `!unknown`, `!incomplete`). The loop gives only the dev split to the adapter; holdout is for the gate and for scoring.
 
 A **witness** is `{"id", "kind": "failure_witness", "input_hex", "transport": "tcp" or "udp", "expected": label, "observed": label, "gap_id", "candidate_id"}`. It is an input on which a candidate was wrong.
 

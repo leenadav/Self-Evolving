@@ -269,6 +269,11 @@ class EDv0Toy(unittest.TestCase):
         self.assertEqual([(x["path"], x["value"]) for x in e], [("b.go", "reg[z]=orphan")])
         self.assertTrue(e[0]["new"].startswith('func init() { reg["z"] = orphan }'))
         self.assertEqual(OP.library_register(tree, ["x"]), [])   # already registered: nothing to add
+        # labels withheld: the family name comes from the orphan's own body, if the tree also uses it elsewhere
+        tree["b.go"] = 'func orphan(b []byte) (*D, error) {\n\treturn match("zeta-proto")\n}\n'
+        tree["c.go"] = 'var names = []string{"zeta-proto"}\n'
+        e = OP.library_register(tree, None)
+        self.assertEqual([(x["value"], x["inputs"]["label"]) for x in e], [("reg[zeta-proto]=orphan", "acquired")])
 
 
 class GateClientTests(unittest.TestCase):
