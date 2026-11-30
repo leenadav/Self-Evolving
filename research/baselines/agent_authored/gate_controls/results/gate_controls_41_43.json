@@ -1,0 +1,250 @@
+{
+ "gate_controls_sha256": "669e4737cb5749c8013bbd04e1a1088f9f7a91301f7f24734081f7cbb5584a1b",
+ "interleave_pin": "6a0f711cd97516b6edfa32e59816c5f30cf86af1859dd1903f9c6bc77bf381df",
+ "per_rep": {
+  "kentries/1": {
+   "FREQ_FLAT": {
+    "ci90": [
+     0.5509,
+     0.8201
+    ],
+    "mean_bits": 0.6844
+   },
+   "FREQ_FLAT-FREQ_SHUFFLED": {
+    "ci90": [
+     -0.0,
+     0.0
+    ],
+    "mean_bits": -0.0
+   },
+   "FREQ_FLAT-RAND_ORDER": {
+    "ci90": [
+     0.8826,
+     1.1296
+    ],
+    "mean_bits": 1.0067
+   },
+   "FREQ_FLAT-SHUFFLED": {
+    "ci90": [
+     0.0951,
+     0.2533
+    ],
+    "mean_bits": 0.1728
+   },
+   "FREQ_SHUFFLED": {
+    "ci90": [
+     0.5479,
+     0.8226
+    ],
+    "mean_bits": 0.6844
+   },
+   "RAND_ORDER": {
+    "ci90": [
+     -0.3769,
+     -0.2658
+    ],
+    "mean_bits": -0.3223
+   },
+   "SELF": {
+    "ci90": [
+     1.1822,
+     1.5954
+    ],
+    "mean_bits": 1.39
+   },
+   "SELF-FREQ_FLAT": {
+    "ci90": [
+     0.5386,
+     0.8702
+    ],
+    "mean_bits": 0.7056
+   },
+   "SELF-SHUFFLED": {
+    "ci90": [
+     0.737,
+     1.0202
+    ],
+    "mean_bits": 0.8784
+   },
+   "SHUFFLED": {
+    "ci90": [
+     0.3938,
+     0.6291
+    ],
+    "mean_bits": 0.5116
+   },
+   "SHUFFLED-RAND_ORDER": {
+    "ci90": [
+     0.7295,
+     0.9421
+    ],
+    "mean_bits": 0.8339
+   },
+   "freq_share_of_gap": 0.197,
+   "n_tasks": 360
+  },
+  "kjoint/1": {
+   "FREQ_FLAT": {
+    "ci90": [
+     0.5509,
+     0.8201
+    ],
+    "mean_bits": 0.6844
+   },
+   "FREQ_FLAT-FREQ_SHUFFLED": {
+    "ci90": [
+     -0.0,
+     0.0
+    ],
+    "mean_bits": -0.0
+   },
+   "FREQ_FLAT-RAND_ORDER": {
+    "ci90": [
+     0.8826,
+     1.1296
+    ],
+    "mean_bits": 1.0067
+   },
+   "FREQ_FLAT-SHUFFLED": {
+    "ci90": [
+     -0.0195,
+     0.1859
+    ],
+    "mean_bits": 0.0827
+   },
+   "FREQ_SHUFFLED": {
+    "ci90": [
+     0.5479,
+     0.8226
+    ],
+    "mean_bits": 0.6844
+   },
+   "RAND_ORDER": {
+    "ci90": [
+     -0.3769,
+     -0.2658
+    ],
+    "mean_bits": -0.3223
+   },
+   "SELF": {
+    "ci90": [
+     1.1437,
+     1.5645
+    ],
+    "mean_bits": 1.3523
+   },
+   "SELF-FREQ_FLAT": {
+    "ci90": [
+     0.495,
+     0.8406
+    ],
+    "mean_bits": 0.6679
+   },
+   "SELF-SHUFFLED": {
+    "ci90": [
+     0.6244,
+     0.8793
+    ],
+    "mean_bits": 0.7505
+   },
+   "SHUFFLED": {
+    "ci90": [
+     0.4668,
+     0.7358
+    ],
+    "mean_bits": 0.6018
+   },
+   "SHUFFLED-RAND_ORDER": {
+    "ci90": [
+     0.8043,
+     1.049
+    ],
+    "mean_bits": 0.9241
+   },
+   "freq_share_of_gap": 0.11,
+   "n_tasks": 360
+  },
+  "plib/1": {
+   "FREQ_FLAT": {
+    "ci90": [
+     0.5509,
+     0.8201
+    ],
+    "mean_bits": 0.6844
+   },
+   "FREQ_FLAT-FREQ_SHUFFLED": {
+    "ci90": [
+     -0.0,
+     0.0
+    ],
+    "mean_bits": -0.0
+   },
+   "FREQ_FLAT-RAND_ORDER": {
+    "ci90": [
+     0.8826,
+     1.1296
+    ],
+    "mean_bits": 1.0067
+   },
+   "FREQ_FLAT-SHUFFLED": {
+    "ci90": [
+     0.1213,
+     0.2348
+    ],
+    "mean_bits": 0.1769
+   },
+   "FREQ_SHUFFLED": {
+    "ci90": [
+     0.5479,
+     0.8226
+    ],
+    "mean_bits": 0.6844
+   },
+   "RAND_ORDER": {
+    "ci90": [
+     -0.3769,
+     -0.2658
+    ],
+    "mean_bits": -0.3223
+   },
+   "SELF": {
+    "ci90": [
+     1.2191,
+     1.6597
+    ],
+    "mean_bits": 1.4401
+   },
+   "SELF-FREQ_FLAT": {
+    "ci90": [
+     0.5873,
+     0.9236
+    ],
+    "mean_bits": 0.7557
+   },
+   "SELF-SHUFFLED": {
+    "ci90": [
+     0.7789,
+     1.0901
+    ],
+    "mean_bits": 0.9326
+   },
+   "SHUFFLED": {
+    "ci90": [
+     0.3792,
+     0.6339
+    ],
+    "mean_bits": 0.5075
+   },
+   "SHUFFLED-RAND_ORDER": {
+    "ci90": [
+     0.7259,
+     0.9373
+    ],
+    "mean_bits": 0.8298
+   },
+   "freq_share_of_gap": 0.19,
+   "n_tasks": 360
+  }
+ },
+ "seeds": "41,42,43"
+}
