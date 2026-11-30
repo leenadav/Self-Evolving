@@ -1,0 +1,139 @@
+{
+ "summary": {
+  "abstain": 9,
+  "all": 0,
+  "holdout_pass_rate": null,
+  "tasks": 9,
+  "train": 0
+ },
+ "tasks": {
+  "t2e855136c1cc": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "guard": [
+    {
+     "C": 0,
+     "atom": "_u8(m, 15) & 15 == 10",
+     "hit": 0,
+     "label": "marl"
+    }
+   ],
+   "train": false,
+   "why": "marl: guard: |C|=0, 0 accepted"
+  },
+  "t3ec6f18d1272": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "guard": [
+    {
+     "C": 7,
+     "atom": "(_u8(m, 1)) - (len(m) - 5) in (0, 128)",
+     "hit": 4,
+     "label": "amber"
+    }
+   ],
+   "train": false,
+   "why": "amber: guard: |C|=7, 4 accepted"
+  },
+  "t4318b25fe890": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "guard": [
+    {
+     "C": 1,
+     "atom": "_u8(m, 4) & 15 == 7",
+     "hit": 0,
+     "label": "jasper"
+    }
+   ],
+   "train": false,
+   "why": "jasper: guard: |C|=1, 0 accepted"
+  },
+  "t614b4cf4bb72": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "guard": [
+    {
+     "C": 10,
+     "atom": "(_u16le(m, 4)) - (len(m)) & 16383 == 0",
+     "hit": 5,
+     "label": "karst"
+    }
+   ],
+   "train": false,
+   "why": "karst: guard: |C|=10, 5 accepted"
+  },
+  "t68f9f1e7cf22": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "guard": [
+    {
+     "C": 4,
+     "atom": "(_u16be(m, 4) + 6) - (len(m)) & 8191 == 0",
+     "hit": 2,
+     "label": "cobalt"
+    }
+   ],
+   "train": false,
+   "why": "cobalt: guard: |C|=4, 2 accepted"
+  },
+  "ta5b03c9d93cf": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "guard": [],
+   "train": false,
+   "why": "garnet: values 9; enum |S|=9 N1/n=0.21"
+  },
+  "td73e9e529efc": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "guard": [
+    {
+     "C": 9,
+     "atom": "(_u16be(m, 4) + 6) - (len(m)) & 8191 == 0",
+     "hit": 3,
+     "label": "indigo"
+    }
+   ],
+   "train": false,
+   "why": "indigo: guard: |C|=9, 3 accepted"
+  },
+  "te253fe94fe1b": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "guard": [
+    {
+     "C": 14,
+     "atom": "(_u16be(m, 4) + 7) - (len(m)) == 1",
+     "hit": 7,
+     "label": "flint"
+    }
+   ],
+   "train": false,
+   "why": "flint: guard: |C|=14, 7 accepted"
+  },
+  "tef9af5901a65": {
+   "abstain": true,
+   "all": false,
+   "fixes": [],
+   "guard": [
+    {
+     "C": 12,
+     "atom": "(_u16be(m, 4) + 6) - (len(m)) & 4095 == 0",
+     "hit": 6,
+     "label": "vale"
+    }
+   ],
+   "train": false,
+   "why": "vale: guard: |C|=12, 6 accepted"
+  }
+ }
+}
