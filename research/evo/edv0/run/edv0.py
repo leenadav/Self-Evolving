@@ -20,7 +20,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-from core import checker as C, loop as L, observe as O, store as S   # noqa: E402
+from core import checker as C, loop as L, observe as O, store as S, triage as T   # noqa: E402
 from run import contract as K, localize as LZ, operators as OP   # noqa: E402
 
 DECIDE = False          # the economics gate never decides in v0 (brief section 3; Lee 18:37Z point 4)
@@ -125,9 +125,16 @@ class Run(object):
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
+        """Adapter features for triage. High entropy alone never labels a gap encrypted (Codex Phase IV; PI 21:09Z): without an
+        explicit encryption_indicator (the detector's own encryption-only answer, an outer record type, or a supplied
+        objective) the entropy share is withheld from triage and the gap falls to the other rules (usually abstain)."""
         e = self.ad.evidence(gap["m1"])
         self.cur["family_hint"] = e.get("family_hint")
-        return {k: v for k, v in e.items() if k != "family_hint"}
+        out = {k: v for k, v in e.items() if k not in ("family_hint", "encryption_indicator")}
+        if not e.get("encryption_indicator") and out.get("high_entropy_share", 0.0) >= T.ENTROPY_CUT and not out.get("has_structure"):
+            self.store.append("verification", "acquired", {"stage": "triage_guard", "gap": gap["id"], "high_entropy_share": out.pop("high_entropy_share"),
+                                                           "reason": "entropy alone is not an encryption label: no encryption_indicator"})
+        return out
 
     def operator_candidates(self, m1, knowledge):
         values = OP.knowledge_values(knowledge)

@@ -122,7 +122,8 @@ class ToyAdapter(object):
     def evidence(self, g):
         bs = [self.dev[i][1] for i in self._ids(g)]
         return {"n_samples": len(bs), "has_structure": len({b[0] >> 4 for b in bs}) == 1, "high_entropy_share": 0.95 if g["_label"] == "?enc" else 0.1,
-                "spec_supports": not g["_label"].startswith("?"), "family_hint": g["_label"]}
+                "spec_supports": not g["_label"].startswith("?"), "family_hint": g["_label"],
+                "encryption_indicator": getattr(self, "enc_indicator", "toy: outer record type") if g["_label"] == "?enc" else None}
 
     def acquire(self, g):
         lab = g["_label"]
@@ -298,6 +299,14 @@ class EDv0Toy(unittest.TestCase):
         att = [p for p in recs2 if p.get("stage") == "attempt" and p.get("label") == "missing_capability"]
         self.assertTrue(att and all(a["outcome"] == "budget:exhausted" for a in att), [a["outcome"] for a in att])
         del st
+
+    def test_entropy_alone_never_labels_encrypted(self):
+        self.ad.enc_indicator = None
+        E.Run(self.ad, self.gate, self.log, cand_cap=40).run(max_rounds=10, need=99)
+        recs = [r["payload"] for r in S.read_records(self.log)]
+        st = {a["family_hint"]: a["outcome"] for a in recs if a.get("stage") == "attempt"}
+        self.assertNotEqual(st["?enc"], "triage:encrypted")
+        self.assertTrue(any(p.get("stage") == "triage_guard" for p in recs))
 
     def test_parse_lit_go_octal(self):
         self.assertEqual([OP.parse_lit(t) for t in ("02", "010", "09", "0x1f", "7", "0")], [2, 8, 9, 31, 7, 0])
