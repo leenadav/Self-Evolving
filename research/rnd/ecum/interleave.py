@@ -23,12 +23,14 @@ Here n is a count from the store and N a total. The vocabulary sizes V are taken
 so each one is the number of distinct values that factor takes in this task's space. An empty store gives every
 candidate the same score, so the order is COLD exactly. That makes FRESH the same arm with an empty store.
 
-**FRESH, as the harness defines it (harness.py, solver.py).** The harness hands FRESH empty store bytes, and
-arm_order(cands, b"") returns the COLD order directly: list(range(len(cands))), with no scoring and no interleave
-effect. Its cost is the COLD position of the first dev accept. An empty store means one with no entries: None, b"",
-or empty counts. It takes the explicit branch in scores() and gets that same order, so SELF at cycle 1 (whose store
-holds no entries) is bit-identical to FRESH. That is the harm stop's condition (i), PREREG_E_CUM §5. The self-test
-checks it on 400 random spaces whose keys have different vocabulary sizes."""
+**FRESH, as the harness defines it (harness.py, solver.py).** FRESH = the COLD order checked directly (never
+through the store path). The harness hands FRESH empty store bytes, and arm_order(cands, b"") returns
+list(range(len(cands))) at once, before any store is parsed, scored or interleaved. Its cost is the COLD position of
+the first dev accept. A store that parses but holds no entries (empty counts, as SELF's at cycle 1) does go through
+the store path. There, the explicit branch in scores() gives every candidate the same score, and the interleave of
+two identical orders is that order, so it is also COLD exactly and bit-identical to FRESH. That is the harm stop's
+condition (i), PREREG_E_CUM §5. The self-test checks it on 400 random spaces whose keys have different vocabulary
+sizes."""
 import json
 import random
 import sys
@@ -96,8 +98,9 @@ def interleave(cold, prior):
 
 def arm_order(cands, store_bytes=None):
     """The production order: candidate indices the arm checks, in order."""
-    store = json.loads(store_bytes) if store_bytes else None
-    return interleave(list(range(len(cands))), store_order(cands, store))
+    if not store_bytes:
+        return list(range(len(cands)))  # FRESH: the COLD order directly, never through the store path
+    return interleave(list(range(len(cands))), store_order(cands, json.loads(store_bytes)))
 
 
 def _random_space(rng):

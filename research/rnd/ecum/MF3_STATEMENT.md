@@ -31,7 +31,7 @@ not depend on any pool: `S_MAX` = 256 KiB with the oldest entries evicted first,
 |---|---|
 | K-builder schema (`k_builder.py --schema`) | `2ed0ba9cb9b5c95849a902a6fc7fa9322b94537c24ab24072a215a3c4ea4c0bc` |
 | `k_builder.py` | `18efcf949f7ebee159bc27e4f1b1b6ffc380f8267f90a1c017a814d718126720` |
-| `interleave.py` | `7ebb6882d5226eb100c4d1b7f4dc67bdcdfc57b5b01ebc67cd509da92cc55164` |
+| `interleave.py` | `6a0f711cd97516b6edfa32e59816c5f30cf86af1859dd1903f9c6bc77bf381df` (amended; see below) |
 
 The schema hash `2ed0ba9c…` supersedes `28d07907…`. Only the input description and the schema label changed, to
 match the contract falsifier's audit interface (`ecum_audit_cf.py`, schema `ecum-audit-input/1`). No rule for
@@ -49,3 +49,11 @@ below. The first is from commit `d4a5289` (the first E-CUM commit, `k_builder.py
 ```
 
 28d07907 was never used for any run or store.
+
+## Amendment, 30 Nov 08:50 UTC: the interleave hash
+
+The interleave changed after this statement was written, and nothing in it touched T. The first change came from the
+baselines author's guard audit (#261) on public M3 dev tasks: an empty store did not give exactly the COLD order
+(#272, which gave `70447cb0…`). The second came from the CF's wording: FRESH now short-circuits to the COLD order
+without entering the store path. The chain of hashes is `7ebb6882…` → `70447cb0…` → `6a0f711c`. Neither change used any
+T content or pool count. What this thread saw of T is unchanged.
