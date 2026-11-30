@@ -117,6 +117,50 @@ def _prepare(a):
     return out
 
 
+def _pin_key(ref, k):
+    return k if k.startswith(ref + "/") else ref + "/" + k
+
+
+def pins_for(cfg, arm):
+    """The pinned reference files for an arm, as {ref/relpath: sha256}, from the config's reference_arms (R-all is the union of the single-reference arms)."""
+    out = {}
+    for ref, single in (("labels", "R-label"), ("spec", "R-spec"), ("second_implementation", "R-2nd")):
+        if ref in REFS[arm]:
+            files = cfg["reference_arms"][single].get("files")
+            if not files:
+                raise Refuse("reference %s of arm %s has no pinned files in the config" % (ref, arm))
+            for k, v in files.items():
+                out[_pin_key(ref, k)] = v
+    return out
+
+
+def reference_file_shas(eng, arm):
+    """The sha256 of every file the arm's non-tests_docs references name in the engine descriptor, keyed ref/relpath."""
+    out = {}
+    for ref in REFS[arm]:
+        if ref == "tests_docs":
+            continue
+        if ref not in eng.get("references", {}):
+            raise Refuse("engine descriptor has no reference %s for arm %s" % (ref, arm))
+        p = eng["references"][ref]["path"]
+        if os.path.isdir(p):
+            for dp, _, fs in os.walk(p):
+                for f in sorted(fs):
+                    fp = os.path.join(dp, f)
+                    out[ref + "/" + os.path.relpath(fp, p)] = sha_file(fp)
+        else:
+            out[ref + "/" + os.path.basename(p)] = sha_file(p)
+    return out
+
+
+def check_reference_pins(eng, arm, pins):
+    """(ok, got, problems): every file the arm receives must equal its pin, with no pinned file missing and no unpinned file present. R-none has none."""
+    got = reference_file_shas(eng, arm)
+    problems = ["%s: got %s, pinned %s" % (k, got.get(k), v) for k, v in sorted(pins.items()) if got.get(k) != v]
+    problems += ["%s: file received but not pinned" % k for k in sorted(got) if k not in pins]
+    return not problems, got, problems
+
+
 def run_config(a):
     work = os.path.abspath(a.work)
     epath = os.path.join(work, "targets", "tree", "engine.json")

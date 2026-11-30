@@ -6,6 +6,8 @@ Operator tool; run by the Engineer on the PI's go. Writes nothing it scores.
 import argparse, concurrent.futures, hashlib, json, os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import e1_runner as R
 
 
 def sha_file(p):
@@ -26,6 +28,12 @@ def attempt(a, cfg, tree, system, seed, idx, ref, hdir):
     doc = json.loads(r.stdout)
     doc["arms"][0]["program_include"] = s["program_include"]
     json.dump(doc, open(cpath, "w"), indent=1, sort_keys=True)
+    pre_ok, pre_got, pre_bad = True, {}, []
+    if ref != "R-none":  # CF condition: every reference file the arm receives is compared with its pin before and after the run; a mismatch invalidates the run
+        eng = json.load(open(os.path.join(work, "targets", "tree", "engine.json")))
+        pre_ok, pre_got, pre_bad = R.check_reference_pins(eng, ref, R.pins_for(cfg, ref))
+        if not pre_ok:
+            return tag, None, "config refused: reference pins differ before the run: " + "; ".join(pre_bad)
     hroot = os.path.join(work, hdir)  # inside the tree's own 0700 work dir
     os.makedirs(hroot, mode=0o700, exist_ok=True)
     t0 = time.time()
@@ -45,6 +53,21 @@ def attempt(a, cfg, tree, system, seed, idx, ref, hdir):
             why = ("ok" if not bad else "report present, FLAG: " + "; ".join(bad)) if has else "no report" + ("; " + "; ".join(bad) if bad else "")
         except (OSError, ValueError) as e:
             why = "no summary: %s" % e
+    if ref != "R-none" and dirs:
+        rd = os.path.join(runs, dirs[-1])
+        post_ok, post_got, post_bad = R.check_reference_pins(eng, ref, R.pins_for(cfg, ref))
+        rec = {"reference_arm": ref, "pins": R.pins_for(cfg, ref), "received_sha256_before": pre_got, "received_sha256_after": post_got, "match": bool(pre_ok and post_ok), "problems": post_bad}
+        json.dump(rec, open(os.path.join(rd, "reference_check.json"), "w"), indent=1, sort_keys=True)
+        try:
+            smp = os.path.join(rd, "summary.json")
+            sm = json.load(open(smp))
+            sm["reference_files_sha256"] = post_got
+            sm["reference_pins_match"] = rec["match"]
+            json.dump(sm, open(smp, "w"), indent=1, sort_keys=True)
+        except (OSError, ValueError):
+            pass
+        if not rec["match"]:
+            ok, why = False, "REFERENCE PIN MISMATCH: " + "; ".join(post_bad)
     return tag, (dirs and os.path.join(runs, dirs[-1])), "%s exit %d, %.0f s, %s" % ("VALID" if ok else "INVALID", p.returncode, time.time() - t0, why)
 
 
@@ -76,6 +99,9 @@ def main():
     ap.add_argument("--exclude", action="append", help="tree:system:seed_index already run")
     a = ap.parse_args()
     cfg = json.load(open(a.config))
+    st = cfg["reference_arms"][a.reference_arm].get("status", "")
+    if not (st.startswith("ACTIVE") or st.startswith("FROZEN")):
+        raise SystemExit("reference arm %s is not active in this config: %s" % (a.reference_arm, st))
     sd = json.load(open(a.seeds_file))
     for i, (s, salt) in enumerate(zip(sd["seeds"], sd["salts"])):
         assert hashlib.sha256(("e1-seed|%d|%d|%s" % (i, s, salt)).encode()).hexdigest() == cfg["seeds"]["commitments_sha256"][i], "seed %d does not match its commitment" % i
