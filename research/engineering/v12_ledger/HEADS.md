@@ -19,3 +19,5 @@ report_sha256 f68196b90bb368aff6118148066056cb78b48e83e7241a28f2a3803899087a65. 
 Entries 10 and 11 (verdict_read_start and verdict_read_end, appended by the PI per the CF ruling) end the ledger; the copy here is byte-identical to the live ledger.
 
 Entry 12 (v11r2_seeds_registered, 14:24:09Z) registers seeds 20001-20240 for the V11 rev 2 rerun on the independent kind-share mode, before any draw (plan sha 30cd9186…, commit f2a9103). The pin entry (merge commit of #330) must be appended before the first draw.
+
+Entry 13 (v11r2_pin, 17:16:34Z) records the V11 rev 2 pin: merge commit 0b79ae9d of #330, before any draw of seeds 20001-20240. entry_sha256 d037c09d03f130c5500e8c4ca892c8c10e16b571fe2158df2e4f5e11e7ee7a3e. CF limit quoted in the entry: the V12-ks control detects only strong leaks (a marker on every input), so the pass does not exclude weaker within-kind leaks.
