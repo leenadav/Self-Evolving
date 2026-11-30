@@ -213,6 +213,25 @@ class TreeAndEdits(unittest.TestCase):
             open(os.path.join(d, "go", "internal", "content", "pack.json"), "w").close()
             self.assertTrue(B.content_source(d).endswith("pack.json"))
 
+    def test_go_subset_events_and_hash(self):
+        out = "\n".join(json.dumps(e) for e in [
+            {"Action": "run", "Package": "p", "Test": "TestA"}, {"Action": "pass", "Package": "p", "Test": "TestA/sub"},
+            {"Action": "pass", "Package": "p", "Test": "TestA"}, {"Action": "fail", "Package": "q", "Test": "TestB"},
+            {"Action": "skip", "Package": "q", "Test": "TestC"}, {"Action": "pass", "Package": "q"}]) + "\nnot json\n"
+        self.assertEqual(B.test_events(out), {"p TestA": "pass", "q TestB": "fail", "q TestC": "skip"})
+        sub = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "adapter", "protocol", "go_subset_e5c0f90.json")
+        doc = B.load_subset(sub)
+        self.assertEqual(len(doc["tests"]), 335)
+        self.assertEqual(doc["tree_listing"], ["go"])
+        self.assertEqual(doc["unstable"], [])
+        with tempfile.TemporaryDirectory() as d:
+            bad = dict(doc, tests=doc["tests"][1:])
+            p = os.path.join(d, "s.json")
+            with open(p, "w") as f:
+                json.dump(bad, f)
+            with self.assertRaises(ValueError):
+                B.load_subset(p)
+
     def test_reroot(self):
         d = "--- a/protocols/x.go\n+++ b/protocols/x.go\n@@ -1 +1 @@\n-a\n+b\n"
         self.assertEqual(B.check_diff(A._reroot(d)), ["go/internal/protocols/x.go"])

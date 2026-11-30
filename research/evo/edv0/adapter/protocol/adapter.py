@@ -114,9 +114,11 @@ def _reroot(diff):
 
 class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
-                 m1_vocab="exact", go_only=False):
+                 m1_vocab="exact", go_only=False, go_test_subset=None):
         # go_only: read nothing of the clone outside go/ (no PROTOCOLS.md in evidence/acquire, perf on dev-flow workloads only)
         self.go_only = go_only
+        # go_test_subset: a derive_go_subset.py file; dev_verify then runs the go/-closed subset on go/ alone (the full suite is the gate's)
+        self.go_subset = B.load_subset(go_test_subset) if go_test_subset else None
         self.clone_dir, self.workdir = os.path.abspath(clone_dir), os.path.abspath(workdir)
         self.traffic = [os.path.abspath(t) for t in traffic]
         self.m1_vocab = m1_vocab  # "exact" (default, m1_exact.py) or "modal" (the frozen M1 as is)
@@ -509,10 +511,12 @@ class ProtocolAdapter(object):
             if info is None:
                 go = {"result": "error", "error": "artifact not built by this adapter (no diff on record)"}
             else:
-                go = self._timed("go_test", B.go_test, self.clone_dir, info["diff"], os.path.join(self.workdir, "cache"), self.go_packages)
+                go = self._timed("go_test", B.go_test, self.clone_dir, info["diff"], os.path.join(self.workdir, "cache"), self.go_packages,
+                                  subset=self.go_subset)
         trace = {"gain": len(gain), "extra_gain": len(extra_gain), "harm": len(harm), "collisions": len(coll), "regressions": len(regr),
                  "errors": len(errors), "gap_inputs": len(gap_ids), "inputs": len(self.meta),
-                 "go_test": {"result": go.get("result"), "packages": list(self.go_packages), "failed": go.get("failed", [])},
+                 "go_test": {"result": go.get("result"), "packages": list(self.go_packages), "failed": go.get("failed", []),
+                             "subset_sha256": (self.go_subset or {}).get("sha256")},
                  "anchor_sha256": B.sha_file(anchor), "artifact_sha256": B.sha_file(artifact),
                  "sample_ids": {"gain": sorted(gain)[:10], "harm": sorted(harm)[:10], "collisions": sorted(coll)[:10], "regressions": sorted(regr)[:10]}}
         if errors or go.get("result") in ("error", "skipped") and run_go_test:
