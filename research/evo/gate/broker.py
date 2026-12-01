@@ -8,9 +8,9 @@ The broker makes <root>/cand/<rid>/ (uid 62300, 0700), writes the files there, a
 capabilities, no_new_privs), in new mount and network namespaces (no network; gate/, view/, admitted/, lib/ read-only; gate/state/,
 gate/private/, spool/, learner/ and broker/ hidden under empty tmpfs; every setuid/setgid file covered by /dev/null), under the
 seccomp+ptrace tracer (tracer.py) watching the whole root except its own cand/<rid>/. The answer is one JSON line:
-  {"exit": n, "stdout": text, "stderr": text, "attempts": [...], "halted": bool, "collected": {name: base64 or null}}
-(collected files are read by root through open_beneath: no symlink on any path component, a regular file owned by the candidate uid
-with one link, at most 8 MiB each; they are candidate output, i.e. data.)
+  {"exit": n, "stdout": text, "stderr": text, "attempts": [...], "halted": bool, "cpu_s": s, "collected": {name: base64 or null}}
+(cpu_s is the job's user+system CPU as the broker sees it: the tracer and every process reaped below it; collected files are read by root through open_beneath: no symlink on any path component, a regular file owned by the candidate uid
+with one link, at most 64 MiB each; they are candidate output, i.e. data.)
 stdout and stderr are the candidate's and are data, never a verdict: the backend decides from exit codes and files it reads itself.
 Any attempt makes the broker write <root>/broker/HALT (root, 0444) with `write-attempt path=<p>` (or the attempt's reason); the gate
 reads it at its next checkpoint and halts, and the supervisor halts the run as soon as it sees it.
@@ -19,6 +19,7 @@ import base64
 import errno
 import json
 import os
+import resource
 import shutil
 import socket
 import stat
@@ -33,8 +34,10 @@ sys.path.insert(0, HERE)
 import nsjail  # noqa: E402
 
 GATE_UID, CAND_UID = 62100, 62300
-MAX_REQ = 8 << 20
+MAX_REQ = 64 << 20  # a request carries the inputs-only cases file (about 10 MB); only the gate uid may send one
 MAX_OUT = 64 << 10
+MAX_COLLECT = 64 << 20  # a replay of 7,474 cases is about 16 MB
+VIEWS = {"go-only": "candidate", "full": "candidate-full"}  # what of <root>/base a job sees (nsjail.wrap modes)
 
 
 def serve(root, once=False):
@@ -65,15 +68,15 @@ def serve(root, once=False):
             return
 
 
-def recv_line(c):
+def recv_line(c, limit=MAX_REQ):
     buf = b""
     while b"\n" not in buf:
-        b = c.recv(65536)
+        b = c.recv(1 << 20)
         if not b:
             break
         buf += b
-        if len(buf) > MAX_REQ:
-            raise ValueError("request too large")
+        if len(buf) > limit:
+            raise ValueError("message too large")
     return buf.split(b"\n", 1)[0]
 
 
@@ -87,7 +90,10 @@ def handle(root, c):
         raise ValueError("bad rid")
     if os.path.exists(os.path.join(root, "broker", "HALT")):
         raise RuntimeError("broker halted earlier")
-    res = run_candidate(root, rid, req.get("files", {}), req["argv"], float(req.get("timeout_s", 600)), req.get("collect", []))
+    view = req.get("view", "go-only")
+    if view not in VIEWS:
+        raise ValueError("bad view")
+    res = run_candidate(root, rid, req.get("files", {}), req["argv"], float(req.get("timeout_s", 600)), req.get("collect", []), view)
     c.sendall(json.dumps(res, sort_keys=True).encode() + b"\n")
 
 
@@ -125,15 +131,21 @@ def collect_file(cdir, rel):
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1 or st.st_uid != CAND_UID:
             return None
-        data = os.read(fd, MAX_REQ + 1)
-        return None if len(data) > MAX_REQ else base64.b64encode(data).decode("ascii")
+        chunks, n = [], 0
+        while n <= MAX_COLLECT:
+            b = os.read(fd, 1 << 20)
+            if not b:
+                break
+            chunks.append(b)
+            n += len(b)
+        return None if n > MAX_COLLECT else base64.b64encode(b"".join(chunks)).decode("ascii")
     finally:
         os.close(fd)
 
 
-def run_candidate(root, rid, files, argv, timeout_s, collect=()):
+def run_candidate(root, rid, files, argv, timeout_s, collect=(), view="go-only"):
     cdir = os.path.join(root, "cand", rid)
-    if os.path.exists(cdir):
+    if os.path.exists(cdir) or os.path.exists(cdir + ".done"):
         raise ValueError("rid used before")
     os.mkdir(cdir, 0o700)
     for rel, text in files.items():
@@ -147,15 +159,17 @@ def run_candidate(root, rid, files, argv, timeout_s, collect=()):
         os.chown(dp, CAND_UID, CAND_UID)
         for n in fns:
             os.chown(os.path.join(dp, n), CAND_UID, CAND_UID)
-    full = nsjail.wrap(root, CAND_UID, argv, mode="candidate")
-    env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": cdir, "TMPDIR": cdir}
+    full = nsjail.wrap(root, CAND_UID, argv, mode=VIEWS[view])
+    env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": cdir, "TMPDIR": cdir, "EDV0_ROOT": root}
     work = tempfile.mkdtemp(prefix="brk-", dir=os.path.join(root, "broker", "runs"))
     spec = {"argv": full, "env": env, "cwd": cdir, "stdout": os.path.join(work, "out"), "stderr": os.path.join(work, "err"),
             "timeout_s": timeout_s, "watch": [root], "allow": [cdir], "halt_on_first": True, "out": os.path.join(work, "res.json")}
     with open(os.path.join(work, "spec.json"), "w") as f:
         json.dump(spec, f)
+    r0 = resource.getrusage(resource.RUSAGE_CHILDREN)  # the broker serves one job at a time, so the delta is this job's
     subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "tracer.py"), os.path.join(work, "spec.json")],
                    stdin=subprocess.DEVNULL, timeout=timeout_s + 30)
+    r1 = resource.getrusage(resource.RUSAGE_CHILDREN)
     with open(spec["out"]) as f:
         tr = json.load(f)
 
@@ -163,7 +177,8 @@ def run_candidate(root, rid, files, argv, timeout_s, collect=()):
         with open(p, "rb") as f:
             return f.read()[-MAX_OUT:].decode("utf-8", "replace")
     res = {"exit": tr["exit"], "stdout": tail(spec["stdout"]), "stderr": tail(spec["stderr"]), "attempts": tr["attempts"],
-           "halted": tr["halted"], "timed_out": tr["timed_out"], "collected": {r: collect_file(cdir, r) for r in collect}}
+           "halted": tr["halted"], "timed_out": tr["timed_out"],
+           "cpu_s": round((r1.ru_utime - r0.ru_utime) + (r1.ru_stime - r0.ru_stime), 3), "collected": {r: collect_file(cdir, r) for r in collect}}
     if tr["attempts"]:
         a = tr["attempts"][0]
         hp = os.path.join(root, "broker", "HALT")
@@ -174,17 +189,20 @@ def run_candidate(root, rid, files, argv, timeout_s, collect=()):
             for a in tr["attempts"]:
                 f.write(json.dumps(dict(a, rid=rid, time=time.time()), sort_keys=True) + "\n")
     shutil.rmtree(work, ignore_errors=True)
+    shutil.rmtree(cdir, ignore_errors=True)  # nothing a candidate wrote survives its run
+    open(cdir + ".done", "w").close()
     return res
 
 
-def call(sock_path, rid, files, argv, timeout_s=600, collect=()):
+def call(sock_path, rid, files, argv, timeout_s=600, collect=(), view="go-only"):
     """Client, for the gate's backend (uid 62100)."""
     c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     c.settimeout(timeout_s + 60)
     c.connect(sock_path)
-    c.sendall(json.dumps({"rid": rid, "files": files, "argv": argv, "timeout_s": timeout_s, "collect": list(collect)}).encode()
+    c.sendall(json.dumps({"rid": rid, "files": files, "argv": argv, "timeout_s": timeout_s, "collect": list(collect),
+                          "view": view}).encode()
               + b"\n")
-    return json.loads(recv_line(c).decode("utf-8"))
+    return json.loads(recv_line(c, 4 * MAX_COLLECT).decode("utf-8"))
 
 
 if __name__ == "__main__":

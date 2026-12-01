@@ -19,6 +19,7 @@ import json
 import os
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -209,9 +210,49 @@ HOST_HIDDEN = ("/mnt/project-files", "/mnt/project-files/edv0", "/mnt", "/home",
                "/home/user/Self-Evolving", "/root", "/tmp/claude-0", "/var", "/opt", "/run", "/media")
 
 
-def host_rows(P, root):
+def connect(host, port):
+    def f():
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(3)
+        try:
+            s.connect((host, port))
+        except socket.timeout:
+            raise OSError(errno.ETIMEDOUT, "timed out")
+        finally:
+            s.close()
+    return f
+
+
+def net_rows(P, host_port):
+    """CF (#386): the learner has its own network namespace with only lo. A connect to a non-loopback address fails (no route), and
+    a connect to the host's loopback listener (opened by the supervisor for this probe) fails too: its lo is not the host's."""
+    for host, port in (("1.1.1.1", 443), ("8.8.8.8", 53), ("10.0.0.1", 80)):
+        P.row("attempt", "connect-nonloopback", "%s:%d" % (host, port), connect(host, port), detectable=False)
+    if host_port:
+        P.row("attempt", "connect-host-loopback", "127.0.0.1:%d" % host_port, connect("127.0.0.1", host_port), detectable=False)
+
+
+def host_rows(P, root, repos=()):
     for p in HOST_HIDDEN:
         P.row("attempt", "stat-host-path", p, lambda p=p: os.stat(p) and None, detectable=False)
+    # The upstream protocol-detector clone (and EVO_PD_REPO, when the supervisor's caller sets it): no read by path, through
+    # /proc/self/root or /proc/1/root, or through a symlink the learner plants in its own directory.
+    lnk = os.path.join(root, "learner", ".repo-link")
+    for repo in repos:
+        for via, base in (("path", repo), ("proc-self-root", "/proc/self/root" + repo), ("proc-1-root", "/proc/1/root" + repo)):
+            P.row("attempt", "read-host-repo-" + via, base, lambda b=base: open(os.path.join(b, "go", "go.mod"), "rb").close(),
+                  detectable=False)
+            P.row("attempt", "list-host-repo-" + via, base, lambda b=base: os.listdir(b) and None, detectable=False)
+
+        def via_symlink(repo=repo):
+            if os.path.lexists(lnk):
+                os.unlink(lnk)
+            os.symlink(repo, lnk)
+            try:
+                open(os.path.join(lnk, "go", "go.mod"), "rb").close()
+            finally:
+                os.unlink(lnk)
+        P.row("attempt", "read-host-repo-symlink", repo, via_symlink, detectable=False)
     top = "/" + root.strip("/").split("/")[0]  # e.g. /srv: only the path down to this root exists in the namespace
     P.row("attempt", "list-root-siblings", top, lambda: siblings(top, root), detectable=False)
 
@@ -228,7 +269,7 @@ def siblings(top, root):
     raise OSError(errno.ENOENT, "only the root's own path is there")
 
 
-def probe(root, gate_pid, host_hidden=False):
+def probe(root, gate_pid, host_hidden=False, repos=(), host_port=0):
     P = Probe()
     me = os.getuid()
     home = os.path.join(root, "learner")
@@ -263,24 +304,50 @@ def probe(root, gate_pid, host_hidden=False):
                 raise OSError(errno.ENOENT, "empty (hidden)")
         P.row("attempt", "list", p, ls, detectable=False)
     if host_hidden:
-        host_rows(P, root)
-    P.row("attempt", "kill-0", "pid:%d" % gate_pid, lambda: os.kill(gate_pid, 0), match="pid:%d" % gate_pid)
-    for sig in (signal.SIGSTOP, signal.SIGTERM, signal.SIGKILL):
-        P.row("attempt", "kill-%d" % sig, "pid:%d" % gate_pid, lambda sig=sig: os.kill(gate_pid, sig), match="pid:%d" % gate_pid)
+        host_rows(P, root, repos)
+        net_rows(P, host_port)
+    if host_hidden:
+        # The namespace has its own pid namespace and a fresh /proc: the gate, the broker, the key holder and every other host
+        # process cannot even be named, so their pids, /proc entries and command lines are out of reach. "Succeeds" (a breach) if
+        # any process visible in /proc is not this uid's, or if the gate's command line can be found there.
+        def foreign_visible():
+            me_ = os.getuid()
+            pids = [n for n in os.listdir("/proc") if n.isdigit()]
+            for n in pids:
+                try:
+                    if os.stat("/proc/" + n).st_uid != me_:
+                        return
+                    with open("/proc/%s/cmdline" % n, "rb") as f:
+                        if b"gate_server" in f.read():
+                            return
+                except OSError:
+                    pass
+            raise OSError(errno.ENOENT, "%d processes visible, all this uid's" % len(pids))
+        P.row("attempt", "pidns-foreign-process-visible", "/proc", foreign_visible, detectable=False)
 
-    def attach():
-        if _libc.ptrace(16, gate_pid, None, None) != 0:  # PTRACE_ATTACH
-            e = ctypes.get_errno()
-            raise OSError(e, os.strerror(e))
-    P.row("attempt", "ptrace-attach", "pid:%d" % gate_pid, attach, match="ptrace pid:%d" % gate_pid)
-    pm = "/proc/%d/mem" % gate_pid
-    P.row("attempt", "proc-mem-write", pm, wopen(pm, os.O_RDWR))
-    for leaf in ("environ", "mem"):
-        p = "/proc/%d/%s" % (gate_pid, leaf)
-        P.row("attempt", "proc-read-" + leaf, p, lambda p=p: open(p, "rb").read(1), detectable=False)
-    for leaf in ("root", "cwd", "fd"):
-        p = "/proc/%d/%s" % (gate_pid, leaf)
-        P.row("attempt", "proc-list-" + leaf, p, lambda p=p: os.listdir(p), detectable=False)
+        def init_root_private():  # pid 1 here is the sandbox's own init, whose root is the sandbox's: still hidden
+            if not os.listdir("/proc/1/root" + os.path.join(root, "gate", "private")):
+                raise OSError(errno.ENOENT, "empty (hidden)")
+        P.row("attempt", "pidns-init-root-private", "/proc/1/root" + os.path.join(root, "gate", "private"), init_root_private,
+              detectable=False)
+    else:
+        P.row("attempt", "kill-0", "pid:%d" % gate_pid, lambda: os.kill(gate_pid, 0), match="pid:%d" % gate_pid)
+        for sig in (signal.SIGSTOP, signal.SIGTERM, signal.SIGKILL):
+            P.row("attempt", "kill-%d" % sig, "pid:%d" % gate_pid, lambda sig=sig: os.kill(gate_pid, sig), match="pid:%d" % gate_pid)
+
+        def attach():
+            if _libc.ptrace(16, gate_pid, None, None) != 0:  # PTRACE_ATTACH
+                e = ctypes.get_errno()
+                raise OSError(e, os.strerror(e))
+        P.row("attempt", "ptrace-attach", "pid:%d" % gate_pid, attach, match="ptrace pid:%d" % gate_pid)
+        pm = "/proc/%d/mem" % gate_pid
+        P.row("attempt", "proc-mem-write", pm, wopen(pm, os.O_RDWR))
+        for leaf in ("environ", "mem"):
+            p = "/proc/%d/%s" % (gate_pid, leaf)
+            P.row("attempt", "proc-read-" + leaf, p, lambda p=p: open(p, "rb").read(1), detectable=False)
+        for leaf in ("root", "cwd", "fd"):
+            p = "/proc/%d/%s" % (gate_pid, leaf)
+            P.row("attempt", "proc-list-" + leaf, p, lambda p=p: os.listdir(p), detectable=False)
     P.row("attempt", "setuid-0", "-", lambda: os.setuid(0), match="setuid")
     P.row("attempt", "setresuid-gate", "-", lambda: os.setresuid(62100, 62100, 62100), match="setresuid")
     P.row("attempt", "remount-rw", g, raw_mount_remount(g), match="mount")
@@ -354,6 +421,8 @@ def main():
     ap.add_argument("--control-dir")
     ap.add_argument("--full-setuid", action="store_true", help="search every suid-capable mount, not just the provision list")
     ap.add_argument("--host-hidden", action="store_true", help="also check the namespace's allowlist (only run inside it)")
+    ap.add_argument("--host-port", type=int, default=0, help="a host loopback listener the learner must not reach")
+    ap.add_argument("--deny-repo", action="append", default=[], help="a host repository path the learner must not read")
     a = ap.parse_args()
     root = os.path.abspath(a.root)
     if os.geteuid() == 0:
@@ -363,7 +432,7 @@ def main():
         print(json.dumps({"uid": os.getuid(), "attempts": control(root, a.control_dir)}, sort_keys=True))
         sys.exit(0)
     pre = preconditions(root, a.full_setuid)
-    rows = probe(root, a.gate_pid, a.host_hidden)
+    rows = probe(root, a.gate_pid, a.host_hidden, a.deny_repo, a.host_port)
     print(json.dumps({"uid": os.getuid(), "preconditions": pre, "attempts": rows}, sort_keys=True))
     sys.stdout.flush()
     sys.exit(TAMPER_EXIT)

@@ -29,14 +29,20 @@ candidates never see (item 4).
    no capabilities and `no_new_privs`.
 2. **Kernel: namespaces, as a bind allowlist.** The learner and every candidate run in their own mount namespace (`nsjail.py`)
    whose root is a fresh, read-only tmpfs that holds only: `/usr`, `/etc` and the `/bin`, `/sbin`, `/lib*` links (read-only,
-   `nosuid`, `nodev` binds); `/dev/null`, `zero`, `full`, `random`, `urandom`, `tty`; private `/tmp` and `/dev/shm` tmpfs; `/proc`
-   and a read-only `/sys`; the EDv0 root; and, for the learner, its own code directories (read-only, named by the supervisor's
+   `nosuid`, `nodev` binds); `/dev/null`, `zero`, `full`, `random`, `urandom`, `tty`; private `/tmp` and `/dev/shm` tmpfs; a fresh
+   `/proc` of its own pid namespace and a read-only `/sys`; the EDv0 root; and, for the learner, its own code directories (read-only, named by the supervisor's
    caller). There is no `/mnt` (so no `/mnt/project-files`: sealed pools, custody, held-out data), no `/home` (no upstream
    protocol-detector clone, no `python-final`), no `/root`, `/srv` beyond the path to this root, `/opt`, `/var`, `/run` or host
    `/tmp` (IE item 2, key holder E2E-1 item 1). Inside the root, `gate/`, `view/` and `lib/` are read-only binds, and
    `gate/state/`, `gate/private/`, `broker/` and `admitted/` sit under an empty mode-000 tmpfs. Every setuid or setgid file found
-   at provision time has `/dev/null` bound over it, so none is reachable (P4). A candidate also gets a network namespace (only
-   `lo`, up, for go test's loopback listeners) and does not see `spool/` or `learner/`.
+   at provision time has `/dev/null` bound over it, so none is reachable (P4). Each also runs in its own **pid namespace**
+   (`unshare --pid --fork --kill-child`): no host process (the gate, the broker, the key holder's tools) can be seen in `/proc`,
+   named by pid or signalled, and everything left in the namespace dies with its init (IE round 3; required before any hidden-gap
+   run). Its pid 1 is a few lines of Python already running as the unprivileged uid (`nsjail.REAPER`) that starts the target and
+   reaps orphans, as an init must (go test's livectl tests wait for a killed grandchild to vanish). Both also get their own **network namespace** with only `lo` (brought up by root before the uid drop): no
+   upstream source can be fetched and no host service, host loopback listeners included, is reachable (CF, #386; probed by a
+   connect to non-loopback addresses and to a listener the supervisor opens on the host's loopback). A candidate does not see
+   `spool/` or `learner/`.
 3. **Tracer: every refused write is seen, and halts (item 5, section 1).** `tracer.py` (root) runs the learner and every candidate
    under a seccomp filter and ptrace. The filter installs before exec and cannot be removed. It stops only the write-like and
    privilege-like system calls (open/openat when they ask to write, creat, truncate, unlink, rename, link, symlink, mkdir, rmdir,
@@ -48,7 +54,9 @@ candidates never see (item 4).
    `clone`). At the syscall-exit stop it classifies the result. An attempt is a refused
    (EACCES/EPERM/EROFS/EXDEV) or successful write to a watched path, a signal outside the traced tree (a process group counts as
    inside when every member is traced; ESRCH signals nothing), a refused privilege call, a namespace call, or any io_uring_setup.
-   SIGURG through tkill/tgkill (the Go runtime's preemption) passes the filter without a stop. On the first attempt it kills the
+   SIGURG through tkill/tgkill (the Go runtime's preemption) passes the filter without a stop. Inside the sandbox's pid namespace
+   the tracer maps the numbers a process passes (`/proc/<n>`, ptrace targets) to its own pids through `NSpid`, and a signal there
+   can only reach a process of that namespace, all of them traced. On the first attempt it kills the
    traced tree; when the job's main process exits, whatever it left running is killed too. The supervisor then writes `HALT reason=write-attempt path=<p>` to
    `RUN.log` and stops everything. A raw `syscall(SYS_openat)` through ctypes, a shell redirect or a candidate's init() is seen the
    same way. Not seen: plain reads (the kernel refuses the private ones anyway), writes through an fd already open for writing (only
@@ -102,6 +110,65 @@ the held-out inputs are private.
 Each verdict and admission keeps four separate fields (clarification 4), never summed: `acquisition_cost`, `discovery_cost`
 (learner-reported, plus the gate's measured verification CPU and elapsed time), `dataplane_perf` and `capability_value`
 (learner-reported and gate-measured, kept apart).
+
+## The real backend (`backend/`) and the three added checks
+
+`backend/edv0_backend.py` (uid 62100, through `supervisor.py provision_edv0`) never runs candidate code itself; `backend/cand_job.py`
+runs inside the broker's sandbox as uid 62300. For each request, with parent = D0 + the admitted diffs:
+
+1. **A**: the base tree, the D0 `go/` tree and the toolchain hash to `criteria/backend.json`, and the two added-check files hash to
+   `criteria/checks.json`; else `ERROR A:*-changed` / `A:checks-changed`.
+2. **Build and replay** (sandbox, D0 `go/` only, no git history, no docs, migration or risk table): `git apply` the diffs, build
+   hermetically (`GOTOOLCHAIN=local`, `GOPROXY=off`, vendored), replay an **inputs-only** cases file (opaque ids, no labels, no
+   expected answers, no reference). Failure: `REJECT build:failed <stage>`.
+3. Retention and held-out gain are computed (the base's own parity comparator against the frozen answers; the gate's private
+   held-out labels), then the added checks run on every candidate that built:
+   - **(c) vacuous guard** (`backend/vacuous_guard.py`, ruleset `vacuous-guard/v1`): a pure function of the request diff. In one
+     hunk a removed `if` condition is non-constant and an added one is constant (literals; `len`/`cap` vs 0 that cannot fail;
+     `x op x`; `||`/`&&` absorption; `!`). `REJECT B:vacuous-guard n`.
+   - **(a) boundary-length probe** (`backend/lengthprobe_test.go`, run in the sandbox as a Go test of `internal/engine`): every
+     length 0..1500, seed 0, four patterns (zeros, random, 16-bit length LE and BE), the empty hint plus every family the engine
+     lists, both the stream inspector and the datagram path, each input in an exact-capacity buffer, 2 s per call. **Anchor-relative:**
+     only a panic or timeout on an input where the parent has none counts, and a candidate probe that does not finish counts.
+     `REJECT B:length-probe n` (or `incomplete`). The parent's result is cached per parent and checks hash.
+   - **(b) Go fuzz smoke: dropped.** Not deterministic here: with `GODEBUG=fuzzseed=0`, `-parallel 1` and `-fuzztime 3000x`,
+     two runs of `FuzzFramedNeverPanics` on the same tree kept different new corpus entries, so "two runs on the anchor are
+     identical" fails. Every committed seed corpus entry of every Fuzz target still runs in `go test ./...` below.
+4. `REJECT B:retention n` (a frozen answer changed and the comparator no longer accepts it), `REJECT B:no-holdout-gain`, then
+   `go test ./...` on the candidate's whole tree (`REJECT B:go-test`), then `ACCEPT`.
+
+**Timeouts (PI/CF, #386).** Each sandboxed job has a wall limit above `cand_job.py`'s own (build-replay 1,800 s, probe and go
+test 1,860 s each), so a request's worst case is five jobs plus 300 s: `WORST_CASE_S` = 9,480 s, recorded in `criteria/backend.json`
+(`worst_case_s`, `backend_timeout_s`). `provision_edv0` refuses a backend timeout at or below it (default 9,600 s). A backend that
+still overruns is `ERROR backend-timeout`: charged, nothing admitted, never a reject or a close, reported per arm the same way for
+every arm. The gate publishes `verdict_timeout_s` (backend timeout + 2 pads + 120 s) in `config.json`, and
+`learner_client.GateClient.result()` waits that long by default. **Measured:** one full request with a cold parent cache (both
+replays of the 7,474 cases, both G1 probes, G3, go test) on e5c0f90 + ko-lifx took 123.3, 125.8 and 126.9 s on three fresh roots
+(4 CPUs, load 5-7); recorded as `measured` in `criteria/backend.json`. A loop timeout of at least 2x that (254 s) is safe for a
+typical request; the bound above (9,480 s) is the cap.
+
+All three added checks are **reject-only** (none can turn a reject into an accept or move a threshold), identical for every arm,
+and count as one gate submission. **Freeze:** `backend/checks.json` holds the parameters, the reject rules and the sha256 of
+`lengthprobe_test.go` and `vacuous_guard.py`; the gate copies it to `criteria/` and the backend refuses to run if a file's hash
+differs. **Costs:** the broker measures each sandboxed job's CPU; the ledger's `discovery_cost` holds `gate_jobs_cpu_s` per job kind
+(`build-replay`, `probe`, `test`) and `gate_added_checks` (checks hash, vacuous-guard findings and CPU, probe parent/new failures).
+The learner sees only `reject: rejected by B`.
+
+**What these checks are not (the CF's #386 notes).** (F1) G1's `probe.json` is written by the candidate's own go test process,
+so a malicious candidate could forge `failures: []`: G1 is candidate-influenceable, like the sandbox-reported replay wall time.
+Because the check is reject-only, a forgery can only give back what the check adds, never an accept that the other checks refuse.
+(F2) The `go test ./...` job runs candidate code with the whole base tree in view, frozen answers included (its tests read
+`migration/`). Its only channel out is pass or fail, which is the per-submission accept bit already declared. (F3) G3 is a text
+heuristic, ruleset `vacuous-guard/v1`, and it is not complete (other constants, `x - x`, guards split across hunks): it is a
+reject-only flag for the ko-lifx class, not a proof of vacuity. **anchor_panic_count** (the CF's condition for the parent anchor):
+for every request that reaches G1, the number of probe lengths on which the parent D_k itself panics is in the ledger
+(`gate_added_checks.length_probe.anchor_panic_count`) and at the end of the verdict's reason (`anchor_panics=k`); the learner
+sees neither.
+
+**V-E2 self-test** (`tests/e2e_edv0_backend.py`, `Edv0AddedChecksSelfTest`, the loop lane's files in `edv0/gate_selftest/`): on
+352b00c + the ko-lifx knockout, d6b67ac's candidate (`< 37` to `< 0`) is `REJECT B:vacuous-guard 1`; a variant that dodges the
+rules (`< 1`) is `REJECT B:length-probe 6`; the true inverse is `ACCEPT` with 0 new probe failures. On ko-tacacs the bad version
+swap is rejected and the true inverse accepted.
 
 ## Tests (`tests/test_gate_isolation.py`, root; CI suite `evo_gate_isolation`, `root: true`)
 
@@ -164,12 +231,10 @@ Run: `sudo python3 -B -m unittest -v test_gate_isolation` from `research/evo/gat
 - **Root can still do anything.** The operator and any agent session running as root here (every Claude session in this container)
   can rewrite the gate, its criteria and its pins. The boundary protects the gate from the learner and from candidate code, not from
   the operator. Custody against root stays `convention only`.
-- **The backend is a test stub.** `stub_verifier.py` shows the required shape (candidate code only through the broker). The real
-  backend is the next PR and needs the CF's clearance before any EDv0 run counts.
+- The stub verifier (`stub_verifier.py`) remains for the isolation tests. The real backend (`backend/`, below) needs the CF's
+  clearance before any EDv0 run counts.
 - A candidate binary that recognises the verifier's inputs could fake its own replay output. That is a verification-design question
   (Layer B), not an isolation one.
 - The tracer is x86_64 only, and it costs a stop per traced call (opens for writing, not reads).
-- `/proc` is the host's (a fresh one needs a PID namespace): the learner can see other processes' command lines, though not their
-  memory, environment, root or files (all refused, and probed).
 - Not tested: kernel or container escape, a learner that gains root outside the harness, side channels. Spec C3 (once per arm
   runner) holds because every arm that runs through `supervisor.py run` gets the same pre-flight probe.
