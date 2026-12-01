@@ -52,9 +52,45 @@ def length_record(payloads):
             "payload": {"field": "first_payload_length", "values": vals, "source": "the gap's own inputs"}}
 
 
+BYTE_OFFSETS, BYTE_MAX_DISTINCT = 16, 8
+
+
+def byte_values_record(payloads):
+    """Acquired traffic knowledge from the gap's own inputs (PI 22:29Z, shared; from the loop lane's patch be7bb1e9): for each offset
+    k < 16, the distinct values of byte k across their first payloads (all of them when there are at most 8, else min and max).
+    Code-independent, so the record and the knowledge-list hash are the same for every arm. Kept per offset (no flat "values"),
+    so it never enters the shared value list; the shared value-set extension uses offset k only for an operand that indexes [k].
+    Written after the ko-tacacs dev failure (post-hoc, n=1)."""
+    by = {}
+    for k in range(BYTE_OFFSETS):
+        vs = sorted({p[k] for p in payloads if p and len(p) > k})
+        if vs:
+            by[str(k)] = vs if len(vs) <= BYTE_MAX_DISTINCT else [vs[0], vs[-1]]
+    if not by:
+        return None
+    return {"kind": "byte_values", "provenance": "acquired", "source": "traffic: the gap's own inputs",
+            "payload": {"field": "first_payload_byte", "by_offset": by, "source": "the gap's own inputs"}}
+
+
+def e2e1_kwargs(protocols_md):
+    """The ProtocolAdapter keyword arguments of the E2E-1 setting (PI and CF, 30 Nov), for SYSTEM and every baseline arm alike, so
+    they cannot drift: go/ only, replay-only local verify (the go test runs at the gate), the supplied PROTOCOLS.md. m1_arm is the
+    caller's (it follows the arm's labels condition); everything else stays at the adapter's defaults."""
+    if not protocols_md:
+        raise ValueError("E2E-1 needs the supplied PROTOCOLS.md path (the same file for every arm)")
+    return {"go_only": True, "local_go_test": "off", "protocols_md": protocols_md}
+
+
+def _knowledge_error(e):
+    return {"kind": "knowledge_error", "provenance": "acquired", "source": "traffic: the gap's own inputs",
+            "payload": {"rules": ["first_payload_length", "first_payload_byte"], "error": "%s: %s" % (type(e).__name__, str(e)[:200])}}
+
+
 def knowledge_sha256(records):
-    """Hash of one gap's acquire() knowledge list, order kept (the CF's equal-hash check across arms). Keys sorted, compact JSON."""
-    return _sha(json.dumps(records, sort_keys=True, separators=(",", ":"), default=str).encode())
+    """Hash of one gap's acquire() knowledge list, order kept (the CF's equal-hash check across arms): sha256 of
+    core.store.canonical(list), the value the EDv0 driver logs as knowledge_hash."""
+    from core import store as ST
+    return hashlib.sha256(ST.canonical(records).encode("utf-8")).hexdigest()
 
 
 def _entropy_ratio(b):
@@ -161,6 +197,7 @@ class ProtocolAdapter(object):
         self.m1_raw = None    # the same report exactly as M1 wrote it (M2 reads this one)
         self.m2_spaces = {}   # gap_id -> [candidate dicts]
         self.knowledge_hashes = {}  # gap_id -> knowledge_sha256 of acquire(gap)'s list (run_meta)
+        self.label_drops = {}  # gap_id -> n_samples, where acquire() left out the supplied label record (m1_arm R-none)
         self.m2_knowledge = {}
         self.costs = []       # [{"stage", "cpu_s", "wall_s"}]
 
@@ -329,12 +366,19 @@ class ProtocolAdapter(object):
                 "go_test_subset_sha256": (self.go_subset or {}).get("sha256"),
                 "protocols_md_sha256": B.sha_file(self.protocols_md) if self.protocols_md and os.path.isfile(self.protocols_md) else None,
                 "bench_workloads": "dev flows only" if self.go_only else "migration/benchmarks/workloads.json + dev flows",
-                "acquire_rules": ["acquired traffic_field first_payload_length (length_record)", "supplied labels",
+                "acquire_rules": ["acquired traffic_field first_payload_length (length_record)",
+                                  "acquired byte_values first_payload_byte (byte_values_record, offsets 0..15, cap 8; shared knowledge R)",
+                                  "no labels (R-none)" if self.m1_arm == "R-none" else "supplied labels",
                                   "supplied PROTOCOLS.md sentences" if self.protocols_md else "no documentation", "acquired M2 stage 4"],
-                "acquire_rules_sha256": _sha((inspect.getsource(length_record) + inspect.getsource(ProtocolAdapter.acquire)
+                "acquire_rules_sha256": _sha((inspect.getsource(length_record) + inspect.getsource(byte_values_record)
+                                              + inspect.getsource(ProtocolAdapter.traffic_knowledge) + inspect.getsource(ProtocolAdapter.acquire)
+                                              + inspect.getsource(ProtocolAdapter._supplied_records)
                                               + inspect.getsource(ProtocolAdapter.length_knowledge)
                                               + inspect.getsource(ProtocolAdapter.gap_payloads)).encode()),
                 "knowledge_sha256_by_gap": dict(sorted(self.knowledge_hashes.items())),
+                "label_record": "dropped (m1_arm R-none, labels withheld)" if self.m1_arm == "R-none" else "kept (supplied labels)",
+                "evidence_family_hint": "suppressed (R-none)" if self.m1_arm == "R-none" else "from supplied labels",
+                "label_record_dropped_for_gaps": sorted(self.label_drops),
                 "m1_arm": self.m1_arm, "m1_vocabulary": self.m1_vocab, "m2_max_candidates": self.m2_max_candidates, "source_root": SOURCE_ROOT}
 
     # ---- M1 / M2 wiring ----
@@ -377,6 +421,19 @@ class ProtocolAdapter(object):
                                   "source_root": SOURCE_ROOT}
         return self.report
 
+    def _raw_gap(self, gap):
+        """The M1-format gap M2 receives: this adapter's own M1 gap only when it has the same gap_id AND the same input set; otherwise
+        the gap as passed (sites without the adapter's "path" field). Gap ids are per M1 run, so another arm's or another run's "g01"
+        is not this run's "g01" (found by e2e_knowledge_equality.py: R-none's own g01 replaced the R-label gap passed in)."""
+        ids = set(self._gap_ids(gap))
+        for g in (self.m1_raw or {}).get("gaps", []):
+            if g["gap_id"] == gap["gap_id"] and set((g.get("input_cluster") or {}).get("input_ids") or []) == ids:
+                return g
+        g = json.loads(json.dumps(gap))
+        for site in g.get("sites", []):
+            site.pop("path", None)
+        return g
+
     def _gap_ids(self, gap):
         return list((gap.get("input_cluster") or {}).get("input_ids") or [])
 
@@ -396,19 +453,44 @@ class ProtocolAdapter(object):
             m = min(16, min(len(p) for p in structured))
             common = sum(1 for k in range(m) if len(set(p[k] for p in structured)) == 1)
         has_structure = bool(structured) and len(structured) * 2 >= max(len(payloads), 1) and (len(structured) == 1 or common >= 1)
-        fams = {}
-        for i in ids:
-            m = self.by_id[i]
-            if m.get("labelled") and m.get("expected"):
-                fams[m["expected"]] = fams.get(m["expected"], 0) + 1
-        hint = max(sorted(fams), key=lambda k: fams[k]) if fams else None
-        conflicting = any(len(set(F.expected(f) for f in self.by_id[i]["families"])) > 1 for i in ids)
+        if self.m1_arm == "R-none":
+            # labels withheld (PI ruling, 1 Dec): triage sees no supplied label, so no family hint and nothing derived from one
+            fams, hint, conflicting = {}, None, False
+        else:
+            hint, fams = self._label_hint(ids)
+            conflicting = any(len(set(F.expected(f) for f in self.by_id[i]["families"])) > 1 for i in ids)
         excl = IN.exclusions(self.clone_dir, [hint] if hint else [], self.protocols_md or "")
         documented = bool(hint) and any(hint in e["families"] for e in excl)
         return {"n_samples": len(ids), "has_structure": has_structure, "high_entropy_share": round(len(hi) / max(len(payloads), 1), 3),
                 "documented_exclusion": documented, "spec_supports": bool(hint) and fams[hint] * 2 > len(ids) and has_structure,
                 "conflicting": conflicting, "family_hint": hint,
                 "encryption_indicator": _encryption_indicator(ids, self.encryption_layers(self.current_build()))}
+
+    def _label_hint(self, ids):
+        """(the most frequent supplied label among the inputs, {family: count}); (None, {}) when none is labelled."""
+        fams = {}
+        for i in ids:
+            m = self.by_id.get(i) or {}
+            if m.get("labelled") and m.get("expected"):
+                fams[m["expected"]] = fams.get(m["expected"], 0) + 1
+        return (max(sorted(fams), key=lambda k: fams[k]) if fams else None), fams
+
+    def _supplied_records(self, gap, ev):
+        """The supplied records of acquire(gap): the label record and the PROTOCOLS.md sentences naming that family. None under
+        m1_arm R-none (labels withheld; PI ruling, 1 Dec), where a gap that has a supplied label is logged in label_drops."""
+        if self.m1_arm == "R-none":
+            ids = [i for i in self._gap_ids(gap) if i in self.by_id]
+            if self._label_hint(ids)[0]:
+                self.label_drops[gap["gap_id"]] = len(ids)
+            return []
+        if not ev["family_hint"]:
+            return []
+        recs = [{"kind": "label", "payload": {"family": ev["family_hint"], "n": ev["n_samples"]}, "provenance": "supplied",
+                 "source": "traffic labels (families.py)"}]
+        for e in IN.exclusions(self.clone_dir, [ev["family_hint"]], self.protocols_md or ""):
+            if ev["family_hint"] in e["families"]:
+                recs.append({"kind": "documentation", "payload": e, "provenance": "supplied", "source": "PROTOCOLS.md"})
+        return recs
 
     def acquire(self, gap):
         """Knowledge records for one gap. supplied: the labels of its inputs and the PROTOCOLS.md sentences naming that family;
@@ -419,18 +501,11 @@ class ProtocolAdapter(object):
         gid = gap["gap_id"]
         recs = []
         ev = self.evidence(gap)
-        lk = self.length_knowledge(gap)
-        if lk:
-            recs.append(lk)
-        if ev["family_hint"]:
-            recs.append({"kind": "label", "payload": {"family": ev["family_hint"], "n": ev["n_samples"]}, "provenance": "supplied",
-                         "source": "traffic labels (families.py)"})
-            for e in IN.exclusions(self.clone_dir, [ev["family_hint"]], self.protocols_md or ""):
-                if ev["family_hint"] in e["families"]:
-                    recs.append({"kind": "documentation", "payload": e, "provenance": "supplied", "source": "PROTOCOLS.md"})
+        recs.extend(self.traffic_knowledge(gap))
+        recs.extend(self._supplied_records(gap, ev))
         rep = dict(self.m1_raw)
-        rep["gaps"] = [g for g in self.m1_raw["gaps"] if g["gap_id"] == gid] or [gap]
-        d = os.path.join(self.workdir, "m2", "%s_%s" % (self.tree_id()[:16], gid))
+        rep["gaps"] = [self._raw_gap(gap)]
+        d = os.path.join(self.workdir, "m2", "%s_%s_%s" % (self.tree_id()[:16], gid, _sha("\n".join(sorted(self._gap_ids(gap))).encode())[:8]))
         shutil.rmtree(d, ignore_errors=True)
         os.makedirs(d)
         rp = os.path.join(d, "m1_report.json")
@@ -489,13 +564,24 @@ class ProtocolAdapter(object):
             out.append(next((p for d, p in dec[2] if p), b"") if dec else b"")
         return out
 
+    def traffic_knowledge(self, gap):
+        """The shared, code-independent acquired records from the gap's own first payloads, in order: length_record, then
+        byte_values_record (absent ones left out). A failure to read the inputs gives one "knowledge_error" record instead."""
+        try:
+            payloads = self.gap_payloads(gap)
+        except (OSError, KeyError, ValueError) as e:
+            return [_knowledge_error(e)]
+        return [r for r in (length_record(payloads), byte_values_record(payloads)) if r]
+
     def length_knowledge(self, gap):
         """Shared acquired traffic knowledge (PI 21:50Z, moved here from the EDv0 driver so every arm's acquire(gap) holds it):
-        length_record() of the gap's own first payloads. None when there is none."""
+        length_record() of the gap's own first payloads. None when the gap has no non-empty payload. A failure to read the gap's
+        inputs is not swallowed (CF, 30 Nov): it returns a "knowledge_error" record, which acquire() keeps in the list, so it shows
+        in the knowledge hash and the log."""
         try:
             return length_record(self.gap_payloads(gap))
-        except (OSError, KeyError, ValueError):
-            return None
+        except (OSError, KeyError, ValueError) as e:
+            return _knowledge_error(e)
 
     def candidates(self, gap, knowledge=None):
         """M2's candidates for the gap, in M2's search order (harm ascending, gain descending, size)."""

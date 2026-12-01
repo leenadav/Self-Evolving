@@ -277,6 +277,82 @@ class TreeAndEdits(unittest.TestCase):
         self.assertEqual(A.knowledge_sha256(recs), A.knowledge_sha256(json.loads(json.dumps(recs))))
         self.assertNotEqual(A.knowledge_sha256(recs), A.knowledge_sha256(recs[::-1]))
 
+    def test_length_knowledge_error_is_recorded(self):
+        ad = A.ProtocolAdapter.__new__(A.ProtocolAdapter)
+        ad.gap_payloads = lambda gap: (_ for _ in ()).throw(OSError("input missing"))
+        r = ad.length_knowledge({"gap_id": "g"})
+        self.assertEqual(r["kind"], "knowledge_error")
+        self.assertIn("OSError: input missing", r["payload"]["error"])
+        self.assertEqual([r["kind"] for r in ad.traffic_knowledge({"gap_id": "g"})], ["knowledge_error"])
+        ad.gap_payloads = lambda gap: [b"abc"]
+        self.assertEqual(ad.length_knowledge({"gap_id": "g"})["payload"]["values"], [3])
+        self.assertEqual([r["kind"] for r in ad.traffic_knowledge({"gap_id": "g"})], ["traffic_field", "byte_values"])
+
+    def test_byte_values_record(self):
+        self.assertIsNone(A.byte_values_record([b"", b""]))
+        r = A.byte_values_record([b"\xc0\x01", b"\xc1\x01\x05", bytes(range(20))])
+        by = r["payload"]["by_offset"]
+        self.assertEqual(by["0"], [0, 192, 193])
+        self.assertEqual(by["2"], [2, 5])
+        self.assertNotIn("16", by)
+        self.assertNotIn("values", r["payload"])
+        many = A.byte_values_record([bytes([i]) for i in range(10)])["payload"]["by_offset"]["0"]
+        self.assertEqual(many, [0, 9])
+
+    def test_knowledge_hash_is_the_store_canonical(self):
+        from core import store as ST
+        recs = [{"kind": "label", "payload": {"family": "x", "n": 3}, "provenance": "supplied"}]
+        self.assertEqual(A.knowledge_sha256(recs), hashlib.sha256(ST.canonical(recs).encode("utf-8")).hexdigest())
+
+    def test_e2e1_kwargs(self):
+        self.assertEqual(A.e2e1_kwargs("/x/PROTOCOLS.md"), {"go_only": True, "local_go_test": "off", "protocols_md": "/x/PROTOCOLS.md"})
+        with self.assertRaises(ValueError):
+            A.e2e1_kwargs(None)
+
+    def test_raw_gap_needs_same_inputs(self):
+        ad = A.ProtocolAdapter.__new__(A.ProtocolAdapter)
+        own = {"gap_id": "g01", "input_cluster": {"input_ids": ["a", "b"]}, "sites": [{"file": "x.go"}]}
+        ad.m1_raw = {"gaps": [own]}
+        self.assertIs(ad._raw_gap({"gap_id": "g01", "input_cluster": {"input_ids": ["b", "a"]}}), own)
+        other = {"gap_id": "g01", "input_cluster": {"input_ids": ["c"]}, "sites": [{"file": "y.go", "path": "go/internal/y.go"}]}
+        got = ad._raw_gap(other)
+        self.assertEqual(got["sites"], [{"file": "y.go"}])
+        self.assertEqual(other["sites"][0]["path"], "go/internal/y.go")  # the caller's gap is not changed
+
+    def _labelled_adapter(self, arm, tmp):
+        ad = A.ProtocolAdapter.__new__(A.ProtocolAdapter)
+        ad.m1_arm, ad.clone_dir, ad.protocols_md, ad.label_drops = arm, tmp, None, {}
+        data = FR.encode("udp", [("C", b"\x24\x00\x00\x34" + bytes(32))])
+        ad.by_id = {"a": {"input_id": "a", "labelled": True, "expected": "lifx-lan", "families": ["lifx-lan", "label:lifx-lan"]},
+                    "b": {"input_id": "b", "labelled": True, "expected": "lifx-lan", "families": ["lifx-lan"]}}
+        ad._input_bytes = lambda i: data
+        ad.encryption_layers = lambda art: {}
+        ad.current_build = lambda: None
+        return ad
+
+    def test_r_none_sees_no_label_in_evidence_or_acquire(self):
+        gap = {"gap_id": "g01", "input_cluster": {"input_ids": ["a", "b"]}}
+        with tempfile.TemporaryDirectory() as d:
+            lab = self._labelled_adapter("R-label", d)
+            ev = lab.evidence(gap)
+            self.assertEqual(ev["family_hint"], "lifx-lan")
+            self.assertEqual([r["kind"] for r in lab._supplied_records(gap, ev)], ["label"])
+            none = self._labelled_adapter("R-none", d)
+            ev = none.evidence(gap)
+            self.assertIsNone(ev["family_hint"])
+            self.assertFalse(ev["spec_supports"] or ev["documented_exclusion"] or ev["conflicting"])
+            self.assertNotIn("lifx", json.dumps(ev))
+            self.assertEqual(none._supplied_records(gap, ev), [])
+            self.assertEqual(none.label_drops, {"g01": 2})
+
+    def test_raw_gap_same_id_different_inputs(self):
+        # two M1 runs (two arms) both name a gap "g01" over different input sets: only id AND input set select the own gap
+        ad = A.ProtocolAdapter.__new__(A.ProtocolAdapter)
+        ad.m1_raw = {"gaps": [{"gap_id": "g01", "input_cluster": {"input_ids": ["x", "y"]}, "sites": [{"file": "own.go"}]}]}
+        theirs = {"gap_id": "g01", "input_cluster": {"input_ids": ["a", "b"]}, "sites": [{"file": "datagram_wire.go", "path": "go/internal/p"}]}
+        self.assertEqual(ad._raw_gap(theirs)["sites"], [{"file": "datagram_wire.go"}])
+        self.assertEqual(ad._raw_gap(theirs)["input_cluster"]["input_ids"], ["a", "b"])
+
     def test_reroot(self):
         d = "--- a/protocols/x.go\n+++ b/protocols/x.go\n@@ -1 +1 @@\n-a\n+b\n"
         self.assertEqual(B.check_diff(A._reroot(d)), ["go/internal/protocols/x.go"])
