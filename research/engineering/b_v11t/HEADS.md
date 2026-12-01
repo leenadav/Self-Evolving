@@ -21,3 +21,15 @@ Entry 4 reading (CF recomputed byte-identical, 21:18Z): the main check FAILS (B-
 CORRECTION (21:30Z): the control was run after the main FAIL (CF ruling a, as preregistered order; diagnostic only). Seeds 60001-60200 are consumed; 60201-60240 are not. Entry 5 (head 3eb7835c…): n=123 literal-equality controls (77 excluded), marker_verify 123/123 verified, dist top1 lower95 -0.077, so the planted 0.50 marker was NOT detected (the check was deaf at that strength). The main verdict does not change.
 
 | 5 | 2026-11-30T21:3xZ | bv11t_control_result (control after main FAIL, diagnostic only; n=123; dist top1 lower95 -0.077, marker not detected; RESULT_CONTROL.json a5479182) | 3eb7835ce10143d80e471cc62258ab315799059581d70cbf08cfd8f1a66f7d5e |
+
+| 6 | bv11t_round2_generator_registered (generator fd1dec03; freeze list v3 6de61e4c; marker2 5ddde014; make_control2 9eb48aaa; main seeds 70001-70240, control seeds 80001-80240; M_eff 15) | 2ec0b1a73b9b99c27a83f1c63908b2f4ec2ac9e035df98a289a47f3dba007f18 |
+
+Entry 6 registers round 2 before any round 2 draw. The seed collision check (check_seed_collisions.py) was clear against the 932-line registry on main before the entry. The main result is ledgered before the control is run.
+
+| 7 | bv11t_round2_main_result (seeds 70001-70200, rows 30f83b6e, 0 of 8 tests FAIL; RESULT_MAIN_R2.json 0f990b65) | 10d4859067579ab0bee2d9a7562b6480d6d27e93ef17459324fd0eb398d18b88 |
+
+Entry 7 is the round 2 main result, mechanically: no test fails. The control (seeds 80001-80240) is run after it, then ledgered as entry 8.
+
+| 8 | bv11t_round2_control_result (seeds 80001-80240, n=116 of 200; marker_verify 116/116; dist top1 lower95 0.933, marker detected; RESULT_CONTROL_R2.json 32915da7) | 5eaed999c3285da140a40d7aae69cf11e02064fb10abb0e0b0132ec1a513a677 |
+
+Entry 8 closes the round 2 chain: main (entry 7) shows no failing test and the control (entry 8) detects the planted 0.50 marker. The CF recomputed entry 7 byte-identically (recorded in entry 8); it still verifies the control draw dir hash and recomputes entry 8.
