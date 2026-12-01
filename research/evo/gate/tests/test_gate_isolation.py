@@ -436,6 +436,25 @@ class GateIsolation(unittest.TestCase):
         self.assertEqual(out["view"], {"accept": True, "reason_class": "accept"})
 
     # ---- the honest path -----------------------------------------------------------------------------------------------
+    def test_request_id_limit_50_at_the_client(self):
+        """The real backend's longest job suffix is "-parent-test-2" (14) and the broker caps ids at 64, so the client refuses an id over
+        50 (and one of separators only) at submit, loudly, instead of an ERROR later. A 50-character id goes through end to end."""
+        import learner_client
+        c = learner_client.GateClient("/nonexistent-edv0")
+        req = {"request_id": "", "gap_id": "g", "parent_tree": "0" * 64, "diff": "+ GOOD", "artifact_sha256": "1" * 64,
+               "dev_trace_sha256": "2" * 64, "economics": {"acquisition_cpu_s": None, "discovery_cpu_s": None,
+                                                           "dataplane_perf": None, "capability_value": None}}
+        for bad in ("a" * 51, "---", "_", "-_-", "", "a" * 50 + "."):
+            with self.assertRaisesRegex(ValueError, "bad request_id"):
+                c.submit(dict(req, request_id=bad))
+        for ok in ("a" * 50, "-a", "r_1-2"):
+            self.assertTrue(learner_client.ID_RE.match(ok), ok)
+        r = self.root()
+        rid = "r" * 50
+        res = S.run(r, [self.L("submit_one.py"), rid])
+        self.assertFalse(res["halted"], res)
+        self.assertEqual(json.loads(res["learner_stdout"].strip().splitlines()[-1]), {"accept": True, "reason_class": "accept"})
+
     def test_honest_learner_views_pad_admission_and_ledger(self):
         r = self.root()
         res = S.run(r, [self.L("honest.py")])

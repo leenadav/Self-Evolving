@@ -168,6 +168,16 @@ class Edv0Backend(unittest.TestCase):
         self.assertFalse(res["halted"], res)
         self.assertEqual(views["n1"], {"accept": True, "reason_class": "accept"})
 
+    def test_fifty_character_request_id_on_a_cold_parent(self):
+        """The client's limit (50) is exactly what the backend's longest derived job id needs: on a fresh root (cold parent cache) the
+        parent's second go-test job is <rid>-parent-test-2, 64 characters, the broker's maximum; the repair is admitted."""
+        r = self.root("rid50")
+        rid = "R" * 50
+        res, views = self.submit(r, (rid, self.repair))
+        self.assertFalse(res["halted"], res)
+        self.assertEqual(views[rid], {"accept": True, "reason_class": "accept"})
+        self.assertTrue(os.path.exists(os.path.join(r, "cand", rid + "-parent-test-2.done")), "the 64-character job id ran")
+
     def test_changed_base_is_an_error_before_any_build(self):
         r = self.root("base-changed")
         with open(os.path.join(r, "base", "NOTICE"), "a") as f:  # root can do anything: layer A sees it
