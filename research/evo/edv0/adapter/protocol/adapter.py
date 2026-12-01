@@ -379,7 +379,8 @@ class ProtocolAdapter(object):
                 "label_record": "dropped (m1_arm R-none, labels withheld)" if self.m1_arm == "R-none" else "kept (supplied labels)",
                 "evidence_family_hint": "suppressed (R-none)" if self.m1_arm == "R-none" else "from supplied labels",
                 "label_record_dropped_for_gaps": sorted(self.label_drops),
-                "m1_arm": self.m1_arm, "m1_vocabulary": self.m1_vocab, "m2_max_candidates": self.m2_max_candidates, "source_root": SOURCE_ROOT}
+                "m1_arm": self.m1_arm, "m1_vocabulary": self.m1_vocab, "m2_max_candidates": self.m2_max_candidates, "source_root": SOURCE_ROOT,
+                "no_unshare": os.environ.get("EVO_NO_UNSHARE") == "1", "net_isolation": B.net_isolation()}
 
     # ---- M1 / M2 wiring ----
     def interface(self, artifact):
