@@ -112,9 +112,54 @@ def _env(gr, cache):
             "GOPATH": os.path.join(cache, "gopath"), "TMPDIR": os.path.join(cache, "tmp"), "LC_ALL": "C"}
 
 
+VERIFIED_NETNS = "lo-only netns (verified)"
+UNVERIFIED_NETNS = "unverified: caller must provide a network namespace"
+
+
+def _netdev_names(path):
+    with open(path, encoding="ascii", errors="replace") as f:
+        return sorted(line.split(":", 1)[0].strip() for line in f.read().splitlines()[2:] if ":" in line)
+
+
+def lo_only_netns(self_ns="/proc/self/ns/net", init_ns="/proc/1/ns/net", net_dev="/proc/self/net/dev"):
+    """True only when this process's own network namespace has no interface but "lo" (read from /proc/self/net/dev, which is
+    per namespace; /sys/class/net is not, it shows the namespace sysfs was mounted in) AND, when init's namespace link can be read,
+    it differs from ours. Inside an unprivileged user namespace /proc/1/ns/net is not readable (EACCES); the interface check then
+    decides on its own (init's namespace always has more than "lo" on these hosts). Any other read failure is False. Checked,
+    not trusted from the environment."""
+    try:
+        mine = os.readlink(self_ns)
+        try:
+            if mine == os.readlink(init_ns):
+                return False
+        except PermissionError:
+            pass
+        return _netdev_names(net_dev) == ["lo"]
+    except OSError:
+        return False
+
+
+def net_isolation(**paths):
+    """How build and test commands are network-isolated. Default: "adapter-unshare" (this module makes its own empty namespace with
+    loopback up), or "none (unshare not installed)". With EVO_NO_UNSHARE=1 the adapter does not unshare and instead VERIFIES that
+    the caller put it in a loopback-only namespace (lo_only_netns): VERIFIED_NETNS when it did, UNVERIFIED_NETNS otherwise, in
+    which case _jail refuses to run anything."""
+    if os.environ.get("EVO_NO_UNSHARE") == "1":
+        return VERIFIED_NETNS if lo_only_netns(**paths) else UNVERIFIED_NETNS
+    return "adapter-unshare" if shutil.which("unshare") else "none (unshare not installed)"
+
+
+class NetIsolationRefused(RuntimeError):
+    pass
+
+
 def _jail(argv):
-    """An empty network namespace with loopback up (lo_up.py): no route out, 127.0.0.1 works for the detector's own server tests."""
-    if shutil.which("unshare") and os.environ.get("EVO_NO_UNSHARE") != "1":
+    """An empty network namespace with loopback up (lo_up.py): no route out, 127.0.0.1 works for the detector's own server tests.
+    Under EVO_NO_UNSHARE=1 the caller's namespace must verify as loopback-only, or nothing runs."""
+    iso = net_isolation()
+    if iso == UNVERIFIED_NETNS:
+        raise NetIsolationRefused("EVO_NO_UNSHARE=1 but this process is not in a verified loopback-only network namespace")
+    if iso == "adapter-unshare":
         return ["unshare", "-rn", sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "lo_up.py")] + argv
     return argv
 

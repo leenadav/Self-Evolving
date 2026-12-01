@@ -30,6 +30,7 @@ def main():
     ap.add_argument("--base")
     ap.add_argument("--repo")
     ap.add_argument("--withheld", action="store_true")
+    ap.add_argument("--arms", help="two m1_arm values, comma-separated (e.g. R-none,R-none); overrides --withheld")
     a = ap.parse_args()
     ko, t0 = KOS[a.ko], time.time()
     clone = os.path.join(a.work, "clone")
@@ -40,7 +41,11 @@ def main():
         assert s.count(ko["old"]) == 1
         open(p, "w").write(s.replace(ko["old"], ko["new"]))
     arms = {}
-    names = [("R-label", "R-label"), ("R-none", "R-none")] if a.withheld else [("arm-A", "R-label"), ("arm-B", "R-label")]
+    if a.arms:
+        x, y = a.arms.split(",")
+        names = [("arm-A " + x, x), ("arm-B " + y, y)]
+    else:
+        names = [("R-label", "R-label"), ("R-none", "R-none")] if a.withheld else [("arm-A", "R-label"), ("arm-B", "R-label")]
     for name, m1_arm in names:
         arms[name] = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter_" + name), [a.traffic], m1_arm=m1_arm, go_only=True,
                                        local_go_test="off")  # e2e1_kwargs without the supplied PROTOCOLS.md
@@ -48,7 +53,7 @@ def main():
     ref = arms[names[0][0]]
     fam = set(m["input_id"] for m in ref.meta if m.get("expected") == ko["family"])
     gap = max(ref.report["gaps"], key=lambda g: len(set(g["input_cluster"]["input_ids"]) & fam))
-    out = {"knockout": a.ko, "base_commit": CL.base_of(clone), "gap": gap["gap_id"], "mode": "withheld" if a.withheld else "same m1_arm",
+    out = {"knockout": a.ko, "base_commit": CL.base_of(clone), "gap": gap["gap_id"], "mode": ("arms " + a.arms) if a.arms else ("withheld" if a.withheld else "same m1_arm"),
            "arms": {}}
     lists = {}
     for arm, ad in arms.items():
@@ -61,6 +66,13 @@ def main():
     for arm, ad in arms.items():
         m = ad.run_meta()
         out["arms"][arm]["run_meta_differs_in"] = sorted(k for k in m if m[k] != m0.get(k))
+    from core import store as ST
+    (n1, l1), (n2, l2) = [(n, lists[n]) for n, _ in names]
+    c1, c2 = [ST.canonical(r) for r in l1], [ST.canonical(r) for r in l2]
+    out["records_only_in"] = {n1: [x[:300] for x in c1 if x not in c2], n2: [x[:300] for x in c2 if x not in c1]}
+    m1, m2 = arms[n1].run_meta(), arms[n2].run_meta()
+    out["run_meta_diff"] = {k: {n1: m1.get(k), n2: m2.get(k)} for k in sorted(set(m1) | set(m2))
+                            if m1.get(k) != m2.get(k) and k != "knowledge_sha256_by_gap"}
     hs = set(v["knowledge_sha256"] for v in out["arms"].values())
     out["equal"] = len(hs) == 1
     if not out["equal"]:
