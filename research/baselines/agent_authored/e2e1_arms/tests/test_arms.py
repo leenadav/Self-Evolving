@@ -879,7 +879,7 @@ class CheckSetupTests(unittest.TestCase):
         kw = {"go_only": True, "local_go_test": "off", "protocols_md": "/p/PROTOCOLS_e5c0f90.md"}
         meta = {"go_only": True, "local_verify": "replay only (replay-pass, test pending; go test at the gate)",
                 "m1_vocabulary": "exact", "protocols_md_sha256": CS.PROTOCOLS_SHA256, "m1_arm": "R-label"}
-        ok = {"labels": "supplied", "adapter_kwargs": kw, "adapter_meta": meta}
+        ok = {"labels": "supplied", "adapter_kwargs": kw, "adapter_meta": meta, "arm_localize": {"mode": "both", "applied": True}}
         self.assertEqual(CS.counted_errors("r", ok), [])
         self.assertEqual(CS.counted_errors("w", dict(ok, labels="withheld", adapter_meta=dict(meta, m1_arm="R-none"))), [])
         for bad, field in ((dict(ok, labels="withheld"), "m1_arm"),
@@ -891,6 +891,7 @@ class CheckSetupTests(unittest.TestCase):
                            (dict(ok, adapter_meta=dict(meta, protocols_md_sha256="0" * 64)), "protocols_md_sha256")):
             errs = CS.counted_errors("r", bad)
             self.assertTrue(errs and all(field in e for e in errs), (field, errs))
+        self.assertTrue(any("arm_localize" in e for e in CS.counted_errors("r", dict(ok, arm_localize={"applied": False}))))
         with_gaps = dict(ok, per_gap={"g1": {"supplied_knowledge_sha256": "s"}, "g2": {"knowledge_sha256": "k"}})
         errs = CS.counted_errors("r", with_gaps)
         self.assertEqual(len(errs), 1)
@@ -1062,6 +1063,8 @@ class SystemOrderTests(unittest.TestCase):
         sh = S.EvoShim(P(), FakeGate(), clock=lambda s: None)
         it = sh.items()[0]
         self.assertEqual(sh.spec_constants(it), {"36", "0x24"})
+        self.assertEqual(sh.item_meta(it)["n_spec_records"], 1)
+        self.assertEqual(len(sh.item_meta(it)["spec_records_sha256"]), 64)
 
 
 class PlanCompareEqualityTests(unittest.TestCase):

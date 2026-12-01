@@ -65,7 +65,9 @@ def per_gap(sh):
         out[str(gid)] = {"pre_truncation_sha256": hashlib.sha256(json.dumps(lst, sort_keys=True).encode()).hexdigest(),
                          "n_pre_truncation": len(lst), "knowledge_sha256": info.get("knowledge_sha256"),
                          "knowledge_sha256_fn": info.get("knowledge_sha256_fn"), "n_vacuous_last": info.get("n_vacuous_last"),
-                         "tree_id": info.get("tree_id"), "supplied_knowledge_sha256": info.get("supplied_knowledge_sha256")}
+                         "tree_id": info.get("tree_id"), "supplied_knowledge_sha256": info.get("supplied_knowledge_sha256"),
+                         "spec_records_sha256": info.get("spec_records_sha256"), "spec_constants": info.get("spec_constants"),
+                         "localized": info.get("localized"), "n_family_sites": info.get("n_family_sites")}
     return out
 
 
@@ -157,6 +159,9 @@ def main(argv=None):
            "adapter_costs": proto.costs, "adapter_meta": sh.adapter_meta(), "adapter_kwargs": akw,
            "arm_localize": {"mode": a.arm_localize, "applied": arm_loc, "per_gap": {k: {x: y for x, y in v.items() if x != "log"}
                                                                                     for k, v in sh.loc_info.items()}}, "wall_s": round(time.time() - t_start, 1),
+           "spec_regex": {"pattern": S.SPEC_NUM_PATTERN, "sha256": hashlib.sha256(S.SPEC_NUM_PATTERN.encode()).hexdigest()},
+           "dev_logs_sha256": sha_file(a.dev_logs) if a.dev_logs else None,
+           "witnesses_sha256": sha_file(a.witnesses) if a.witnesses else None,
            "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}, key=str),
            "per_gap": per_gap(sh)}
     with open(a.out, "w") as f:

@@ -44,6 +44,8 @@ def counted_errors(name, d):
                         ("m1_arm", m.get("m1_arm") == want_arm, want_arm)):
         if not ok:
             errs.append("%s: run_meta.%s=%r, counted needs %r" % (name, k, m.get(k), want))
+    if not (d.get("arm_localize") or {}).get("applied"):       # CF 05:28Z: localize on for every arm, from the run record
+        errs.append("%s: arm_localize.applied=%r in the run record, counted needs True" % (name, (d.get("arm_localize") or {}).get("applied")))
     for g, pg in sorted((d.get("per_gap") or {}).items()):     # CF 05:07Z: no silent skip of the supplied-knowledge compare
         if not pg.get("supplied_knowledge_sha256"):
             errs.append("%s: per_gap[%s].supplied_knowledge_sha256 missing, counted needs it on every searched gap" % (name, g))
@@ -188,7 +190,7 @@ def main(argv=None):
         print("\n".join(diffs))
         return 1
     print("setup equal: %d runs%s; per-gap pairs compared %d, not compared %d" % (
-        len(paths), " (counted setting)" if counted else "", nc, nn))
+        len(paths), " (counted setting, arm_localize applied in every run record)" if counted else "", nc, nn))
     return 0
 
 

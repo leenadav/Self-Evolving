@@ -35,7 +35,8 @@ import sys
 import time
 
 
-SPEC_NUM_RE = re.compile(r"\b0[xX][0-9a-fA-F]+\b|\b\d+\b")   # integer literals of supplied PROTOCOLS.md sentences
+SPEC_NUM_PATTERN = r"\b0[xX][0-9a-fA-F]+\b|\b\d+\b"
+SPEC_NUM_RE = re.compile(SPEC_NUM_PATTERN)   # integer literals of supplied PROTOCOLS.md sentences
 
 
 def _cpu():
@@ -371,9 +372,10 @@ class EvoShim(object):
         supplied knowledge carries the PROTOCOLS.md sentences naming the family ("documentation", from the supplied file
         whose sha the counted setting asserts). The declared, pre-fixed extraction (SPEC_NUM_RE) takes every hex or
         decimal integer literal of those sentences, as decimal and as 0x-hex, so either spelling in a candidate matches."""
-        vals = set()
+        vals, recs = set(), []
         for k in self._knowledge(item):
             if k.get("kind") == "documentation" and k.get("provenance") == "supplied":
+                recs.append(k)
                 txt = (k.get("payload") or {}).get("text") if isinstance(k.get("payload"), dict) else None
                 for tok in SPEC_NUM_RE.findall(txt or ""):
                     n = int(tok, 16) if tok.lower().startswith("0x") else int(tok)
@@ -383,6 +385,9 @@ class EvoShim(object):
                 for v in (p if isinstance(p, list) else [p.get("value") if isinstance(p, dict) else p]):
                     if v is not None:
                         vals.add(str(v))
+        self.item_info.setdefault(item["id"], {}).update(
+            spec_records_sha256=_sha(json.dumps(recs, sort_keys=True)), n_spec_records=len(recs),
+            spec_constants=sorted(vals))
         return vals
 
     def layout_ok(self, item, cand):
