@@ -1,0 +1,589 @@
+"""EDv0 run driver: the generic core (core/) wired to a protocol adapter (INTERFACE.md section 2) and the admission gate
+(section 3). Learner side only: it never reads the gate's files, only the learner view.
+
+One round = observe the current isolated detector -> take the first gap not tried yet (M1 rank order) -> core.Loop.step:
+  triage -> acquire (adapter.acquire, M2 candidates + operators, ordered by conditional frequency, never eliminated;
+  for each candidate in order: build -> recheck stored failure witnesses FIRST -> dev_verify on development traffic, with a
+  boundary-aware share of the observations) -> core recheck of the chosen candidate -> verify = the gate's accept bit ->
+  knowledge only on VALID -> adapter.admit(diff) -> re-observe.
+Every gap gets an `attempt` record naming the stage where it stopped and an `econ` record with the four fields apart.
+Stop rule: two gaps in a row (among gaps triaged missing_capability) admitted by the REAL gate, then replay(log) must give
+back the same admitted set. A stub gate run is labelled and never satisfies the stop rule.
+The economics module only logs; its decision is OFF (DECIDE = False)."""
+import hashlib
+import inspect
+import json
+import os
+import resource
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from core import checker as C, loop as L, observe as O, store as S, triage as T   # noqa: E402
+from run import contract as K, localize as LZ, operators as OP
+
+
+def knowledge_sha256(records):
+    """The ONE asserted knowledge-equality hash: the protocol adapter's function when the adapter package is importable
+    (it is in every real run); the identical definition (sha256 of core.store.canonical) for test adapters without it."""
+    try:
+        from adapter.protocol.adapter import knowledge_sha256 as f
+    except ImportError:
+        return hashlib.sha256(S.canonical(records).encode()).hexdigest()
+    return f(records)   # noqa: E402
+
+DECIDE = False          # the economics gate never decides in v0 (brief section 3; Lee 18:37Z point 4)
+# The per-gap budget is a RUN PARAMETER in checks (prereg §5, CF 21:08Z): one candidate built and verified = 1 check, one
+# witness recheck = 1 check, one M1 observation or probe = 1 check. It is a budget, not an eliminator: the whole order is logged.
+# There is no module default; the driver passes the registered cap (and expect_cand_cap to assert it).
+
+
+def cpu_s():
+    a, b = resource.getrusage(resource.RUSAGE_SELF), resource.getrusage(resource.RUSAGE_CHILDREN)
+    return a.ru_utime + a.ru_stime + b.ru_utime + b.ru_stime
+
+
+def sha(obj):
+    return hashlib.sha256((obj if isinstance(obj, str) else json.dumps(obj, sort_keys=True)).encode("utf-8")).hexdigest()
+
+
+def gap_key(g):
+    """Stable identity of an M1 gap across re-observations: its input cluster and its current behaviour."""
+    ids = sorted(g.get("input_cluster", {}).get("input_ids", []))
+    return "G" + sha([ids, g.get("claimed_missing_capability", {}).get("behaviour_now", "")])[:16]
+
+
+def ev_kind(g):
+    ev = g.get("evidence") or [{}]
+    return ev[0].get("kind", "")
+
+
+def library_files(ad):
+    """{clone-relative path: text} of the tree's non-test, non-vendor Go files: from the adapter if it offers them, else
+    read from its clone_dir (go/internal only, the editable tree)."""
+    if hasattr(ad, "library_files"):
+        return ad.library_files()
+    root = getattr(ad, "clone_dir", None)
+    if not root:
+        return {}
+    out = {}
+    for d, _, fs in os.walk(os.path.join(root, "go", "internal")):
+        for f in fs:
+            if f.endswith(".go") and not f.endswith("_test.go") and "/vendor/" not in d and "/testdata" not in d:
+                p = os.path.join(d, f)
+                with open(p, encoding="utf-8") as fh:
+                    out[os.path.relpath(p, root)] = fh.read()
+    return out
+
+
+def needs_probe(sites, margin=0.1):
+    """Localization: buy one intermediate observation only when the two most plausible sites are within `margin` of each
+    other AND choosing between them changes the next action (they sit in different files, so the candidate sets differ).
+    Returns the two sites to tell apart, or None."""
+    ss = sorted(sites, key=lambda s: -float(s.get("confidence") or 0))
+    if len(ss) < 2 or float(ss[0].get("confidence") or 0) - float(ss[1].get("confidence") or 0) > margin:
+        return None
+    if ss[0]["file"] == ss[1]["file"]:
+        return None
+    return [ss[0], ss[1]]
+
+
+CONTRACT_RANK = {"contract_disagreement": 0, "stage_failure": 1, "no_contract": 1, "expected_abstention": 2, "agreement": 3}
+
+
+def contract_summary(obs):
+    """One label per gap: contract_disagreement if more than half of its observations disagree with an applicable
+    assertion; no_contract if most have no applicable assertion (insufficient evidence); else the majority class."""
+    classes = [K.classify(o)[0] for o in obs]
+    if not classes:
+        return "no_contract"
+    if classes.count("contract_disagreement") * 2 > len(classes):
+        return "contract_disagreement"
+    top = max(K.CLASSES, key=classes.count)
+    return "no_contract" if top == "insufficient_evidence" else top   # stage_failure stays its own label
+
+
+def rank_by_contract(gaps, observations=None):
+    """ORDER gaps by their contract label (disagreement, then no contract, then expected abstention, then agreement);
+    never drops one: filters order, they never eliminate (PI, 21:01Z). Ties keep M1's rank order."""
+    labelled = [(g, contract_summary(observations(g)) if observations else "no_contract") for g in gaps]
+    return sorted(labelled, key=lambda gc: CONTRACT_RANK[gc[1]])
+
+
+class GateTimeoutVoid(Exception):
+    """A gate view did not arrive in time. The gate may still decide later and move D_k without the run knowing, so the run is
+    VOID: it stops at once and run_end says "inconclusive: gate timeout" (CF option 2, PI 02:33Z). Same rule for every arm."""
+
+    def __init__(self, request_id, gap):
+        Exception.__init__(self, request_id)
+        self.request_id, self.gap = request_id, gap
+
+
+class Run(object):
+    def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
+                 length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None):
+        """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
+        dropped before construction; family names can then come only from the loop's own acquisition)."""
+        assert labels in ("supplied", "withheld")
+        assert localize in ("add", "reorder", "off")   # "reorder": the PI's dev-only ablation (M1 sites reordered, none added)
+        self.localize_mode = localize
+        self.use_length_knowledge = bool(length_knowledge)   # False: the CF's dev-only ablation (with localize="off")
+        if not isinstance(cand_cap, int) or cand_cap < 1:
+            raise ValueError("cand_cap must be a positive int (checks per gap)")
+        if expect_cand_cap is not None and expect_cand_cap != cand_cap:
+            raise ValueError("cand_cap %r differs from the registered cap %r" % (cand_cap, expect_cand_cap))
+        meta = adapter.run_meta() if hasattr(adapter, "run_meta") else None
+        vocab = (meta or {}).get("m1_vocabulary", getattr(adapter, "m1_vocab", None))
+        m1_arm = (meta or {}).get("m1_arm", getattr(adapter, "m1_arm", None))
+        if vocab is not None and vocab != "exact":   # PI 01:44Z: every counted arm reads M1 with the exact vocabulary
+            raise ValueError("m1_vocabulary %r is not 'exact'" % (vocab,))
+        if expect_m1_arm is not None and m1_arm != expect_m1_arm:
+            raise ValueError("m1_arm %r differs from the registered %r" % (m1_arm, expect_m1_arm))
+        gate_timeout_s = getattr(gate, "timeout_s", None)
+        if gate_timeout_s is not None:   # PI 02:33Z: the wait is at least 2x the gate lane's measured worst case, or no run
+            if gate_worst_case_s is None or gate_worst_case_s <= 0:
+                raise ValueError("a gate wait needs the gate lane's measured worst case (gate_worst_case_s)")
+            if gate_timeout_s < 2 * gate_worst_case_s:
+                raise ValueError("gate timeout %r s is below 2 x the measured worst case %r s" % (gate_timeout_s, gate_worst_case_s))
+        self.checks = {}
+        self.ad, self.gate, self.cap, self.seed, self.labels = adapter, gate, cand_cap, seed, labels
+        self.store = S.Store(log_path)
+        self.log_path = log_path
+        self.history = []        # [{gap, ev_kind, template, admitted, mech_class, cpu_s, closed}]
+        self.cur = None
+        self.loop = L.Loop(self.store, self.evidence, self.acquire, self.verify, rerun=self.rerun,
+                           make_artifact=self.make_artifact)
+        self.store.append("verification", "supplied", {"stage": "run_start", "gate": gate.kind, "adapter": type(adapter).__name__,
+                                                       "tree": adapter.tree_id(), "cand_cap": cand_cap, "expect_cand_cap": expect_cand_cap, "budget_unit": "checks", "labels": labels, "localize": localize, "length_knowledge": bool(length_knowledge), "economics_decides": DECIDE,
+                                                       "m1_vocabulary": vocab, "m1_arm": m1_arm, "expect_m1_arm": expect_m1_arm,
+                                                       "adapter_meta": meta, "gate_timeout_s": gate_timeout_s, "gate_worst_case_s": gate_worst_case_s,
+                                                       "boundary_share": O.BOUNDARY_SHARE})
+
+    # ---- core stages -------------------------------------------------------------------------------------------
+    def evidence(self, gap):
+        """Adapter features for triage, unchanged except family_hint. The rule that high entropy alone never labels a gap
+        encrypted lives in core/triage.py (needs encryption_indicator), so every arm triages alike (CF F6)."""
+        e = self.ad.evidence(gap["m1"])
+        self.cur["family_hint"] = e.get("family_hint")
+        out = {k: v for k, v in e.items() if k != "family_hint"}
+        if out.get("high_entropy_share", 0.0) >= T.ENTROPY_CUT and not out.get("has_structure") and not out.get("encryption_indicator"):
+            self.store.append("verification", "acquired", {"stage": "triage_guard", "gap": gap["id"], "high_entropy_share": out["high_entropy_share"],
+                                                           "reason": "entropy alone is not an encryption label: no encryption_indicator"})
+        return out
+
+    def operator_candidates(self, m1, knowledge):
+        values = OP.knowledge_values(knowledge)
+        fields = [k["payload"] for k in knowledge if k.get("kind") == "field_values" and isinstance(k.get("payload"), dict)]
+        files, out = {}, []
+        for s in m1.get("sites") or []:
+            rel = s.get("path") or s["file"]
+            if rel not in files:
+                try:
+                    files[rel] = self.ad.file_text(rel)
+                except (OSError, ValueError):
+                    files[rel] = ""
+        tree = library_files(self.ad) or files
+        lib = OP.library(tree)
+        labels = [] if self.labels == "supplied" else None
+        for k in knowledge if labels is not None else []:
+            p = k.get("payload") or {}
+            lab = (p.get("label") or p.get("family")) if k.get("kind") in ("reference_label", "label") and k.get("provenance") == "supplied" else None
+            if isinstance(lab, str) and lab and lab not in labels:
+                labels.append(lab)
+        for e in OP.library_register(tree, labels):
+            diff = self.edit(e["path"], e["old"], e["new"])
+            if diff is not None:
+                out.append({"candidate_id": "o" + sha(diff)[:16], "diff": diff, "template": e["template"],
+                            "meta": dict({k: e[k] for k in ("value", "value_source", "line", "lib_freq")}, inputs=e["inputs"])})
+        prov = {}
+        for k in knowledge:
+            p = k.get("payload") or {}
+            for v in p.get("values", []) if isinstance(p, dict) else []:
+                prov.setdefault(json.dumps(v), k.get("provenance", "acquired"))
+        for s in m1.get("sites") or []:
+            rel = s.get("path") or s["file"]
+            lines = files[rel].splitlines()
+            span = range(s["start_line"], s["end_line"] + 1)
+            # fixed position, per site: one_atom_replace, host_mask_refit, then the shared value-set extension (a) last
+            for e in (OP.one_atom_replace(rel, lines, span, values, lib) + OP.host_mask_refit(rel, lines, span, fields)
+                      + OP.value_set_extend(rel, lines, span, values, OP.byte_values(knowledge))):
+                diff = self.edit(rel, e["old"], e["new"])
+                if diff is None:
+                    continue
+                cid = "o" + sha(diff)[:16]
+                vin = "acquired" if e["value_source"] == "library" else prov.get(json.dumps(e["value"]), "acquired")
+                out.append({"candidate_id": cid, "diff": diff, "template": e["template"],
+                            "meta": dict({k: e[k] for k in ("value", "value_source", "line", "lib_freq")}, inputs={"value": vin})})
+        return out, lib
+
+    def charge(self, kind, gap=None, **detail):
+        """One charged check for the current gap, as a ledger event (the prefix replay counts these). Returns the gap's total."""
+        gid = gap or (self.cur or {}).get("gap")
+        self.checks[gid] = self.checks.get(gid, 0) + 1
+        self.store.append("verification", "acquired", dict({"stage": "charge", "gap": gid, "kind": kind, "check_n": self.checks[gid],
+                                                             "cap": self.cap}, **detail))
+        return self.checks[gid]
+
+    def check_counts(self):
+        """Per gap: the binding count (one replayed witness input = 1 check, CF ruling 21:20Z) and a sensitivity count where
+        each candidate's witness batch counts 1 ("sensitivity, not the cap")."""
+        out = {}
+        for r in self.store.read():
+            p = r["payload"]
+            if p.get("stage") != "charge":
+                continue
+            g = out.setdefault(p["gap"], {"binding": 0, "sensitivity_batch_as_1": 0, "_batches": set()})
+            g["binding"] += 1
+            if p["kind"] == "witness_recheck":
+                b = (p.get("by"), p.get("candidate_id"))
+                if b not in g["_batches"]:
+                    g["_batches"].add(b)
+                    g["sensitivity_batch_as_1"] += 1
+            else:
+                g["sensitivity_batch_as_1"] += 1
+        for g in out.values():
+            del g["_batches"]
+        return out
+
+    def budget_left(self, gid=None):
+        return self.cap - self.checks.get(gid or (self.cur or {}).get("gap"), 0)
+
+    def localize(self, m1, gid):
+        """Family-aware site order (run/localize.py): the disagreeing family's registration/validator functions first, then
+        every M1 site. Orders only. Logged with the family's provenance (supplied label, or acquired from the detector's own
+        answers when labels are withheld)."""
+        obs = self.ad.observations(m1) if hasattr(self.ad, "observations") else []
+        cat = ()
+        if self.labels == "withheld" and hasattr(self.ad, "introspect"):
+            cat = self.ad.introspect().get("families") or ()
+        self.cur["m1_orig"] = m1
+        fam, prov, basis = LZ.gap_family(obs, self.labels, cat)
+        self.cur["unsupported_family"] = LZ.unsupported_candidate(obs)   # the detector's own answer (acquired), for routing
+        mode = getattr(self, "localize_mode", "add")
+        fs = LZ.family_sites(library_files(self.ad), fam) if fam and mode != "off" else []
+        if mode == "reorder":   # keep only M1's own sites, in family-first order: nothing is added
+            m1s = {(st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line")) for st in (m1.get("sites") or [])}
+            fpaths = {st["path"] for st in fs}
+            fs = [dict(st, origin="m1:reordered") for st in (m1.get("sites") or [])
+                  if (st.get("path") or "go/internal/" + st.get("file", "")) in fpaths
+                  and (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line")) in m1s]
+        for st in fs:
+            st.setdefault("file", st["path"][len("go/internal/"):] if st["path"].startswith("go/internal/") else st["path"])
+        sites = LZ.order_sites(m1.get("sites") or [], fs)
+        self.cur["family_sites"] = fs
+        self.store.append("verification", prov, {"stage": "localize", "gap": gid, "family": fam, "family_source": prov, "basis": basis,
+                                                 "sites_source": "acquired: introspection of the clone's source", "mode": mode, "n_family_sites": len(fs), "unsupported_family": self.cur["unsupported_family"],
+                                                 "sites": ["%s:%s-%s %s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"),
+                                                                            st.get("origin", "m1")) for st in sites[:10]],
+                                                 "m1_sites": ["%s:%s-%s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"))
+                                                              for st in (m1.get("sites") or [])[:10]]})
+        return dict(m1, sites=sites) if fs else m1
+
+    def edit(self, path, old, new):
+        try:
+            return self.ad.apply_text_edit(path, old, new)
+        except ValueError:
+            return None
+
+    def dev_check(self, artifact, m1):
+        """dev_verify, cheap part first: when the adapter can skip its Go tests, run them only for a candidate that already
+        passes on dev traffic (the verdict is the same; only the order of the two checks changes)."""
+        obs = self.plan(m1)
+        kw = {"observations": obs} if obs is not None else {}
+        params = inspect.signature(self.ad.dev_verify).parameters
+        if "observations" not in params:
+            kw = {}
+        if "run_go_test" not in params:
+            return self.ad.dev_verify(artifact, m1, **kw)
+        dv = self.ad.dev_verify(artifact, m1, run_go_test=False, **kw)
+        if dv["verdict"] != C.VALID:
+            return dv
+        return self.ad.dev_verify(artifact, m1, run_go_test=True, **kw)
+
+    @staticmethod
+    def submittable(dv):
+        """Submit to the gate on a clean dev replay (adapter #379/#380: with local go test "off", a clean replay is UNKNOWN with
+        replay_pass True; the gate runs the tests). VALID also submits. INVALID, or UNKNOWN without replay_pass, never does."""
+        if dv.get("verdict") == C.INVALID:
+            return False
+        if "replay_pass" in dv:
+            return bool(dv["replay_pass"])
+        return dv.get("verdict") == C.VALID
+
+    def acquire(self, gap):
+        m1, cur = gap["m1"], self.cur
+        t0 = cpu_s()
+        knowledge = list(self.ad.acquire(m1))
+        if not getattr(self, "use_length_knowledge", True):   # dev-only ablation: drop the shared length record
+            knowledge = [k for k in knowledge if (k.get("payload") or {}).get("field") != "first_payload_length"]
+        shared_knowledge = list(knowledge)   # since PI 21:50Z length knowledge lives in the shared adapter acquire(gap)
+        for k in knowledge:
+            prov = k.get("provenance") if k.get("provenance") in S.PROVENANCE else "acquired"
+            self.store.append("verification", prov, {"stage": "knowledge_in", "gap": gap["id"], "record": k})
+        # the per-gap knowledge-list hash every arm must reproduce, by the adapter's own function (CF/adapter 22:18Z) from the same adapter.acquire(gap) (CF, labels ruling)
+        self.store.append("verification", "acquired", {"stage": "knowledge_hash", "gap": gap["id"], "n": len(knowledge),
+                                                       "knowledge_sha256": knowledge_sha256(knowledge)})
+        cur["acquisition_cpu_s"] = cpu_s() - t0
+        t1 = cpu_s()
+        cands = list(self.ad.candidates(m1, knowledge))
+        ops, lib = self.operator_candidates(m1, knowledge)
+        # the arms' shared universe (CF 21:41Z): the first 200 of M2 plus the operator list on M1's own sites with the
+        # shared adapter knowledge; a SYSTEM-only candidate comes from the added family sites
+        m1_orig = cur.get("m1_orig") or m1
+        shared_ops = ops if m1_orig is m1 and len(shared_knowledge) == len(knowledge) else self.operator_candidates(m1_orig, shared_knowledge)[0]
+        shared = {c["diff"] for c in list(cands)[:200]} | {c["diff"] for c in shared_ops}
+        seen = {c["diff"] for c in cands}
+        cands += [c for c in ops if c["diff"] not in seen]
+        if self.labels == "withheld":     # M2 candidates built from supplied labels are not available in this mode
+            cands = [c for c in cands if (c.get("meta") or {}).get("value_source") != "labels"]
+        for c in cands:
+            c.setdefault("meta", {})
+            c["meta"].setdefault("inputs", {"value": "supplied" if c["meta"].get("value_source") in ("labels", "spec") else "acquired"})
+            if "lib_freq" not in c["meta"]:
+                v = c["meta"].get("value")
+                c["meta"]["lib_freq"] = lib.get(str(v), 0) if v is not None else 0
+        score = OP.order_score(self.history, ev_kind(m1))
+        fsites = cur.get("family_sites") or []
+        for c in cands:
+            c["meta"]["family_site_rank"] = LZ.site_rank(c["diff"], fsites) if fsites else None
+            c["meta"]["vacuous"] = OP.vacuous_diff(c["diff"])
+        nfs = len(fsites) + 1
+        # SYSTEM-side minimal routing (PI 22:27Z; re-introduced after a dev ranking failure, post-hoc, n=1): the gap is a
+        # missing capability (acquire runs only then) and the detector itself names an unsupported candidate family, so the
+        # registration-restore candidates for that family go first. Order only; nothing is dropped.
+        ufam = cur.get("unsupported_family")
+        for c in cands:
+            c["meta"]["routed"] = bool(ufam) and c["template"] == "library_register" and ('[%s]' % ufam) in str(c["meta"].get("value"))
+        # a vacuous comparison (a length compared with 0 so the guard is constant) goes after every other candidate; never dropped
+        ordered = O.order_candidates(cands, lambda c: (1e17 if c["meta"]["routed"] else 0) + (-1e18 if c["meta"]["vacuous"] else 0)
+                                     + (0 if c["meta"]["family_site_rank"] is None else (nfs - c["meta"]["family_site_rank"]) * 1e12)
+                                     + score({"template": c["template"], "lib_freq": c["meta"]["lib_freq"]}))
+        self.store.append("verification", "acquired", {"stage": "order", "gap": gap["id"], "n_candidates": len(ordered),
+                                                       "labels": self.labels, "n_vacuous_last": sum(1 for c in ordered if c["meta"]["vacuous"]),
+                                                       "n_routed_first": sum(1 for c in ordered if c["meta"]["routed"]), "unsupported_family": ufam,
+                                                       "order": [[c["candidate_id"], c["template"], c["meta"]["inputs"]] for c in ordered]})
+        tally = {"built": 0, "build_failed": 0, "witness_invalid": 0, "dev_invalid": 0, "dev_unknown": 0}
+        chosen = None
+        tally["budget_exhausted"] = False
+        for c in ordered:
+            witnesses = self.loop.witnesses()   # current: includes witnesses stored by earlier candidates of this gap
+            # reserve the whole cost of this candidate: driver recheck + verification + (if chosen) the core's recheck and
+            # the gate submission. Unit table (CF 21:16Z): build+dev = 1, build failure = 0, recheck = 1, submission = 1.
+            if self.budget_left() < 2 * len(witnesses) + 2:
+                tally["budget_exhausted"] = True
+                break
+            b = self.ad.build(c["diff"])
+            if not b.get("ok"):     # not built, so not verified: logged, not charged
+                tally["build_failed"] += 1
+                self.store.append("verification", "acquired", {"stage": "build_failed", "gap": gap["id"], "candidate_id": c["candidate_id"]})
+                continue
+            tally["built"] += 1
+            c["artifact"], c["artifact_sha256"] = b["artifact"], b["artifact_sha256"]
+            wv = []
+            for w in witnesses:
+                if self.budget_left() <= 0:
+                    break
+                v = self.ad.rerun(w["payload"], c["artifact"])
+                self.charge("witness_recheck", by="driver", candidate_id=c["candidate_id"], witness=w.get("id") or (w.get("payload") or {}).get("input_id"), verdict=v)
+                wv.append(v)
+                if v == C.INVALID:
+                    break
+            if C.INVALID in wv:
+                tally["witness_invalid"] += 1
+                continue
+            if len(wv) < len(witnesses):     # the cap ran out inside the recheck: this candidate is not verified
+                tally["budget_exhausted"] = True
+                break
+            dv = self.dev_check(c["artifact"], m1)
+            self.charge("candidate_verified", candidate_id=c["candidate_id"], verdict=dv["verdict"])
+            gin = self.gap_inputs(m1)
+            for w in dv.get("witnesses", []):
+                if w.get("in_gap") or (w.get("input_hex") in gin) or (w.get("input_id") in gin):
+                    # the gap's own still-unfixed inputs: the dev check already covers them; not a regression witness
+                    tally["witness_in_gap"] = tally.get("witness_in_gap", 0) + 1
+                    self.store.append("verification", "acquired", {"stage": "witness_in_gap", "gap": gap["id"], "candidate_id": c["candidate_id"],
+                                                                   "witness": w.get("id")})
+                    continue
+                self.store_witness(gap, c, w)
+            if self.submittable(dv):
+                if self.budget_left() < len(self.loop.witnesses()) + 1:   # its own dev run stored witnesses: the rest no longer fits
+                    tally["budget_exhausted"] = tally["valid_unaffordable"] = True
+                    break
+                c["dev_trace"] = dv["trace"]
+                chosen = c
+                break
+            tally["dev_invalid" if dv["verdict"] == C.INVALID else "dev_unknown"] += 1
+            cur.setdefault("last_dev_trace", dv.get("trace"))
+        cur["tally"], cur["n_candidates"] = tally, len(ordered)
+        cur["discovery_cpu_s"] = cpu_s() - t1
+        if not ordered:
+            cur["stage"] = "acquire:none"
+            return None
+        if chosen is None:
+            cur["stage"] = ("budget:exhausted" if tally["budget_exhausted"] and (tally.get("valid_unaffordable") or not (
+                tally["dev_invalid"] or tally["dev_unknown"] or tally["witness_invalid"])) else
+                            "build:all_failed" if tally["built"] == 0 else
+                            "recheck:witness" if tally["witness_invalid"] == tally["built"] else
+                            "dev:unknown" if tally["dev_unknown"] and not tally["dev_invalid"] else "dev:invalid")
+            return None
+        cur["candidate"] = {k: chosen[k] for k in ("candidate_id", "template", "meta")}
+        cur["candidate_universe"] = "shared" if chosen["diff"] in shared else "system_only"
+        return {"candidate_id": chosen["candidate_id"], "diff": chosen["diff"], "template": chosen["template"],
+                "artifact": chosen["artifact"], "artifact_sha256": chosen["artifact_sha256"], "dev_trace": chosen["dev_trace"]}
+
+    def plan(self, m1):
+        """Boundary-aware observation: a fixed share of the extra dev observations comes from the adapter's boundary pool
+        (length extremes, other framings, other lineages) beside the uncertainty-ordered ones. None if the adapter has none."""
+        if not hasattr(self.ad, "boundary_pool"):
+            return None
+        uncertain = self.ad.uncertain_pool(m1) if hasattr(self.ad, "uncertain_pool") else []
+        pool = self.ad.boundary_pool(m1)
+        n = int(round(len(uncertain) / (1.0 - O.BOUNDARY_SHARE))) if uncertain else len(pool)
+        n = min(n, len(uncertain) + len(pool))
+        return O.plan_observations(n, uncertain, pool, seed="%s:%s" % (self.seed, gap_key(m1)))
+
+    def gap_inputs(self, m1):
+        """The gap's own input ids and, when the adapter can give them, their bytes (hex): witnesses on these are not
+        regressions."""
+        ids = list((m1.get("input_cluster") or {}).get("input_ids") or [])
+        out = set(ids)
+        get = getattr(self.ad, "input_hex", None) or getattr(self.ad, "_input_bytes", None)
+        for i in ids if get else []:
+            try:
+                v = get(i)
+                out.add(v.hex() if isinstance(v, (bytes, bytearray)) else v)
+            except (KeyError, OSError, ValueError):
+                pass
+        return out
+
+    def store_witness(self, gap, cand, w):
+        """Retain one failure witness per (input, expected answer): a repeat adds no knowledge, and every stored witness
+        costs one charged check on every later candidate."""
+        key = (w.get("input_id") or w.get("input_hex") or w.get("id"), json.dumps(w.get("expected"), sort_keys=True))
+        if not hasattr(self, "_wkeys"):
+            self._wkeys = {(x["payload"].get("input_id") or x["payload"].get("input_hex") or x["payload"].get("id"),
+                            json.dumps(x["payload"].get("expected"), sort_keys=True)) for x in self.loop.witnesses()}
+        if key in self._wkeys:
+            self.store.append("verification", "acquired", {"stage": "witness_duplicate", "gap": gap["id"], "candidate_id": cand["candidate_id"],
+                                                           "input": key[0]})
+            return
+        self._wkeys.add(key)
+        w = dict(w, gap_id=gap["id"], candidate_id=cand["candidate_id"], kind="failure_witness")
+        self.store.append_artifact({
+            "id": "w" + sha(w)[:16], "kind": "failure_witness", "payload": w, "origin": "acquired",
+            "provenance": "dev_verify of candidate %s on gap %s" % (cand["candidate_id"], gap["id"]),
+            "applicability": {"predicate": "any later candidate of this detector", "checker_id": "adapter.rerun"},
+            "evidence": {"dev": [w.get("id", "")], "counterexamples": []},
+            "interface_version": {"detector_commit": self.ad.tree_id(), "ruleset_hash": ""},
+            "acquisition_cost": 0, "application_cost": 0, "benefit": {"baseline": "no-witness", "value": 0}, "fallback": "skip"})
+
+    def rerun(self, w, cand):
+        """The core's recheck of accumulated witnesses on the chosen candidate: each one is a charged check too."""
+        v = self.ad.rerun(w["payload"], cand["artifact"])
+        self.charge("witness_recheck", by="core", candidate_id=cand.get("candidate_id"), witness=w.get("id") or (w.get("payload") or {}).get("input_id"), verdict=v)
+        return v
+
+    def verify(self, gap, cand):
+        cur = self.cur
+        perf = self.ad.perf(cand["artifact"])
+        tr = cand["dev_trace"]
+        econ = {"acquisition_cpu_s": round(cur.get("acquisition_cpu_s", 0.0), 6), "discovery_cpu_s": round(cur.get("discovery_cpu_s", 0.0), 6),
+                "dataplane_perf": perf, "capability_value": {k: tr.get(k) for k in ("gain", "harm", "collisions", "regressions", "fn_heldout")}}
+        cur["econ"] = econ
+        rid = "r%04d-%s" % (len(self.history), cand["candidate_id"][:20])
+        req = {"request_id": rid, "gap_id": gap["id"], "parent_tree": self.ad.tree_id(), "diff": cand["diff"],
+               "artifact_sha256": cand["artifact_sha256"], "dev_trace_sha256": sha(tr), "economics": econ}
+        self.charge("submission", request_id=req.get("request_id"))
+        self.gate.submit(req)
+        res = self.gate.result(rid)
+        cur["gate"] = {"kind": self.gate.kind, "request_id": rid, "result": res}
+        if res is None:   # PI 02:33Z (CF option 2): a timeout VOIDS the run; its submission check stays charged, nothing is admitted
+            cur["stage"] = "gate:timeout:void"
+            raise GateTimeoutVoid(rid, gap["id"])
+        if res["accept"]:
+            cur["stage"] = "admitted"
+            return {"verdict": C.VALID, "trace": {"gate": cur["gate"]}}
+        cur["stage"] = "gate:reject:%s" % res["reason_class"]
+        return {"verdict": C.INVALID, "trace": {"gate": cur["gate"]}}
+
+    def make_artifact(self, gap, cand, res):
+        tr = cand["dev_trace"]
+        return {"id": "k-" + gap["id"], "kind": "rule",
+                "payload": {"gap": gap["id"], "candidate_id": cand["candidate_id"], "template": cand["template"], "diff": cand["diff"]},
+                "origin": "acquired", "provenance": "EDv0 loop, %s" % self.gate.kind,
+                "applicability": {"predicate": "detector tree %s plus this diff" % self.ad.tree_id(), "checker_id": "gate"},
+                "evidence": {"dev": [sha(tr)], "counterexamples": []},
+                "interface_version": {"detector_commit": self.ad.tree_id(), "ruleset_hash": cand["artifact_sha256"]},
+                "acquisition_cost": round(self.cur.get("acquisition_cpu_s", 0.0), 6),
+                "application_cost": 0, "benefit": {"baseline": "frozen detector D0", "value": tr.get("gain", 0)}, "fallback": "revert diff"}
+
+    # ---- outer loop --------------------------------------------------------------------------------------------
+    def round(self, tried):
+        rep = self.ad.observe()
+        gaps = [g for g in rep.get("gaps", []) if gap_key(g) not in tried]
+        if not gaps:
+            return None
+        ranked = rank_by_contract(gaps, self.ad.observations if hasattr(self.ad, "observations") else None)
+        self.store.append("verification", "acquired", {"stage": "contract", "ranking": [[gap_key(g), c] for g, c in ranked]})
+        m1, contract = ranked[0]
+        gid = gap_key(m1)
+        tried.add(gid)
+        self.cur = {"gap": gid, "m1_gap_id": m1.get("gap_id"), "stage": None, "contract": contract}
+        self.charge("m1_observation")
+        t0 = cpu_s()
+        m1 = self.localize(m1, gid)
+        probe = needs_probe(m1.get("sites") or [])
+        if probe and hasattr(self.ad, "probe"):
+            p0 = cpu_s()
+            self.charge("probe")
+            m1 = self.ad.probe(m1, probe) or m1
+            self.store.append("verification", "acquired", {"stage": "probe", "gap": gid, "between": probe, "discovery_cpu_s": round(cpu_s() - p0, 6)})
+        self.loop.submit({"id": gid, "m1": m1})
+        r = self.loop.step()
+        if r["label"] != "missing_capability":
+            self.cur["stage"] = "triage:%s" % r["label"]
+        admitted = bool(r.get("accepted"))
+        if admitted:
+            self.ad.admit(self.loop.store.read()[-1]["payload"]["artifact"]["payload"]["diff"])
+        self.cur.update(label=r["label"], admitted=admitted, cpu_s=round(cpu_s() - t0, 6), tree_after=self.ad.tree_id(), wall_t=time.time())
+        rec = {k: v for k, v in self.cur.items() if k != "m1_orig"}
+        rec.update(outcome=self.cur["stage"], stage="attempt")
+        self.store.append("verification", "acquired", rec)
+        if "econ" in self.cur:
+            self.store.append("verification", "acquired", {"stage": "econ", "gap": gid, "economics_decides": DECIDE, **self.cur["econ"]})
+        if r["label"] == "missing_capability":
+            tmpl = (self.cur.get("candidate") or {}).get("template")
+            self.history.append({"gap": gid, "ev_kind": ev_kind(m1), "template": tmpl, "admitted": admitted,
+                                 "mech_class": tmpl or "none", "cpu_s": self.cur["cpu_s"], "closed": admitted})
+        return self.cur
+
+    def run(self, max_rounds=20, need=2):
+        tried, streak, out = set(), 0, []
+        for _ in range(max_rounds):
+            try:
+                a = self.round(tried)
+            except GateTimeoutVoid as v:   # stop at once: no further round, no replay claim, never counted
+                summary = {"stage": "run_end", "status": "inconclusive: gate timeout", "request_id": v.request_id, "gap": v.gap,
+                           "attempts": len(out) + 1, "admitted": [a["gap"] for a in out if a["admitted"]], "streak": streak,
+                           "goal_met": False, "counted": False, "gate": self.gate.kind, "by_stage": dict({a["gap"]: a["stage"] for a in out}, **{v.gap: "gate:timeout:void"}),
+                           "checks": self.check_counts()}
+                self.store.append("verification", "acquired", summary)
+                return summary
+            if a is None:
+                break
+            out.append(a)
+            if a["label"] == "missing_capability":
+                streak = streak + 1 if a["admitted"] else 0
+            if streak >= need:
+                break
+        admitted = [a["gap"] for a in out if a["admitted"]]
+        st = L.replay(self.log_path)
+        rules = sorted(k for k, a in st["knowledge"].items() if isinstance(a, dict) and a.get("kind") == "rule")
+        replay_ok = rules == sorted("k-" + g for g in admitted)
+        counts = self.gate.kind == "gate: isolated"
+        summary = {"stage": "run_end", "attempts": len(out), "admitted": admitted, "streak": streak, "goal_met": streak >= need and replay_ok and counts,
+                   "replay_ok": replay_ok, "gate": self.gate.kind, "by_stage": {a["gap"]: a["stage"] for a in out},
+                   "checks": self.check_counts(), "status": "complete"}
+        self.store.append("verification", "acquired", summary)
+        return summary

@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""EDv0 development run: all three dev knockouts applied to ONE isolated clone (D0), then the loop runs with no gap named to it.
+
+  python3 -B run/dev_run.py --work DIR --traffic traffic_dev.jsonl --holdout traffic_holdout.jsonl [--labels supplied|withheld]
+                            [--gate stub|isolated] [--gate-root /srv/edv0 --gate-timeout-s S --gate-worst-case-s W] [--max-rounds 12] --cand-cap N [--expect-cand-cap N] [--repo PD]
+                            [--base COMMIT --knockout-patch FILE [--knockout-patch FILE ...]]
+
+--knockout-patch (repeatable) applies unified-diff knockouts (patch -p1, refused unless each applies cleanly) instead of the
+first dev set's built-in knockouts, on the pinned --base (e.g. the key holder's blind second dev set on e5c0f90).
+
+The learner sees only --traffic. With --gate stub, a stand-in gate (not isolated: it NEVER counts toward the goal) rebuilds from
+the request's diff with its own adapter instance and accepts only if, on the HOLDOUT traffic, at least one labelled input
+becomes correct and no labelled input regresses, changes to a wrong family, or collides. With --gate isolated, requests go to the
+permission-isolated gate (research/evo/gate) through the spool; whether that counts depends on the CF clearing it.
+Writes DIR/run.jsonl (the hash-chained store) and prints the run_end summary."""
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from adapter.protocol import adapter as A, clone as CL   # noqa: E402
+from dev_gaps.knockouts import KNOCKOUTS   # noqa: E402
+from run import edv0 as E, gate_client as G   # noqa: E402
+
+
+def holdout_check(gate_ad):
+    def check(req):
+        b = gate_ad.build(req["diff"])
+        if not b.get("ok"):
+            return False, "build"
+        before, after = gate_ad.projections(gate_ad.current_build()), gate_ad.projections(b["artifact"])
+        gain = bad = 0
+        for m in gate_ad.meta:
+            lab = m.get("label")
+            if lab is None or before.get(m["input_id"]) == after.get(m["input_id"]):
+                continue
+            if after.get(m["input_id"]) == lab:
+                gain += 1
+            else:
+                bad += 1
+        if bad:
+            return False, "regression"
+        return (True, "ok") if gain else (False, "no_gain")
+    return check
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--traffic", required=True)
+    ap.add_argument("--holdout", required=True)
+    ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])
+    ap.add_argument("--gate", default="stub", choices=["stub", "isolated"])
+    ap.add_argument("--gate-root", default="/srv/edv0")
+    ap.add_argument("--gate-timeout-s", type=float, help="--gate isolated: how long to wait for each gate view (the gate lane's measured "
+                    "worst case x2 or more); required there, no default. A timeout VOIDS the run (inconclusive: gate timeout)")
+    ap.add_argument("--gate-worst-case-s", type=float, help="--gate isolated: the gate lane's measured worst case per request; the run "
+                    "refuses to start if --gate-timeout-s is below twice this")
+    ap.add_argument("--max-rounds", type=int, default=12)
+    ap.add_argument("--cand-cap", type=int, required=True, help="per-gap cap in checks (prereg §5); no default")
+    ap.add_argument("--localize", default="add", choices=["add", "reorder", "off"],
+                    help="add: family functions become sites (SYSTEM); reorder: dev-only ablation, M1 sites reordered only")
+    ap.add_argument("--no-length-knowledge", action="store_true", help="dev-only ablation (with --localize off): SYSTEM without its two declared extras")
+    ap.add_argument("--expect-cand-cap", type=int, help="the registered cap; the run refuses to start if --cand-cap differs")
+    ap.add_argument("--expect-m1-arm", help="the registered M1 arm (E2E-1: R-label for every counted arm); the run refuses to start if the adapter's differs")
+    ap.add_argument("--base", help="pinned base commit of the clone (pins.json); default: the pinned base_commit")
+    ap.add_argument("--knockout-patch", action="append", default=[], help="a unified-diff knockout to apply (repeatable)")
+    ap.add_argument("--repo")
+    a = ap.parse_args()
+    os.makedirs(a.work, exist_ok=True)
+    clone = os.path.join(a.work, "clone")
+    if not os.path.exists(clone) and a.knockout_patch:
+        CL.materialize(clone, a.repo, a.base)
+        for pf in a.knockout_patch:   # D0: every knockout at once, none named to the loop
+            r = subprocess.run(["patch", "-p1", "--forward", "--batch", "-s", "-d", clone, "-i", os.path.abspath(pf)], capture_output=True, text=True)
+            if r.returncode != 0:
+                sys.exit("%s does not apply: %s" % (pf, (r.stdout + r.stderr)[-300:]))
+    if not os.path.exists(clone):
+        CL.materialize(clone, a.repo, a.base)
+        for ko, k in sorted(KNOCKOUTS.items()):          # D0: every dev knockout at once, none named to the loop
+            p = os.path.join(clone, k["file"])
+            with open(p) as f:
+                s = f.read()
+            if s.count(k["old"]) != 1:
+                sys.exit("%s does not apply: replace the knockout, never patch it" % ko)
+            with open(p, "w") as f:
+                f.write(s.replace(k["old"], k["new"]))
+    arm = "R-label" if a.labels == "supplied" else "R-none"
+    ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm)
+    if a.gate == "stub":
+        gate = G.LocalGateStub(holdout_check(A.ProtocolAdapter(clone, os.path.join(a.work, "gate_adapter"), [a.holdout], m1_arm="R-label")))
+    else:
+        if not a.gate_timeout_s or a.gate_timeout_s <= 0:
+            sys.exit("--gate isolated needs --gate-timeout-s (the gate lane's measured worst case)")
+        gate = G.GateClient(a.gate_root, timeout_s=a.gate_timeout_s)
+    run = E.Run(ad, gate, os.path.join(a.work, "run.jsonl"), cand_cap=a.cand_cap, labels=a.labels,
+                expect_cand_cap=a.expect_cand_cap, localize=a.localize,
+                length_knowledge=not a.no_length_knowledge, expect_m1_arm=a.expect_m1_arm,
+                gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None)
+    print(json.dumps(run.run(max_rounds=a.max_rounds), indent=1, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
