@@ -1069,6 +1069,20 @@ class SystemOrderTests(unittest.TestCase):
         self.assertEqual(len(sh.item_meta(it)["spec_records_sha256"]), 64)
 
 
+class HoldOutTests(unittest.TestCase):
+    def test_leave_one_gap_out_drops_the_gaps_logs_and_witnesses(self):
+        import dev_run as DR
+        logs = [{"item": "G1", "cluster": "k", "attempts": []}, {"item": "G2", "cluster": "k", "attempts": []}]
+        ws = [{"id": "w1", "gap": "G1"}, {"id": "w2", "gap": "G2"}, {"id": "w3", "gap": "G2"}]
+        dl, w, held = DR.hold_out(logs, ws, "G2")
+        self.assertEqual([x["item"] for x in dl], ["G1"])
+        self.assertEqual([x["id"] for x in w], ["w1"])
+        self.assertEqual((held["dev_logs_dropped"], held["witnesses_dropped"]), (1, 2))
+        self.assertEqual(DR.hold_out(logs, ws, "")[:2], (logs, ws))
+        with self.assertRaises(SystemExit):
+            DR.hold_out([{"cluster": "k", "attempts": []}], None, "G1")
+
+
 class DevLedgerTests(unittest.TestCase):
     def test_dev_logs_or_witnesses_without_their_ledgers_are_refused(self):
         """Engineer 05:53Z: without the dev runs' ledgers column B would charge their cost as 0, silently."""

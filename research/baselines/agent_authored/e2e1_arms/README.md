@@ -84,9 +84,21 @@ Other:
   SPEC-FRESH orders exactly like FRESH-M2 there. `\b\d+\b` also catches list numbers and the digits 0-9.
 - SYSTEM's charged probe (run/edv0.py needs_probe on the localized sites) is not given to the arms. plan_compare records
   needs_probe per gap and `check_setup --plan-compare` fails if it is true on any gap (then it goes to the CF).
-- Gap order: SYSTEM takes the next gap by its contract ranking (rank_by_contract); the arms take the M1 report order.
-  With no admission the per-gap search is independent of the order; after an admission it matters (check_setup compares
-  per gap on the pre-admission prefix and on equal detector trees).
+- Gap order (declared asymmetry, CF 06:09Z): SYSTEM takes the next gap by its contract ranking (rank_by_contract) and
+  stops once two missing-capability gaps in a row are admitted (Run.run, need=2) or after 20 rounds; the arms take the
+  M1 report order and search every gap. The per-gap cap is per gap, so with no admission the per-gap search does not
+  depend on the order; but the order decides which gaps SYSTEM searches at all (it may stop before the last ones) and,
+  after an admission, on which detector a later gap is searched. Its effect on dev is reported per gap (which gaps each
+  side searched, on which tree; check_setup compares per gap on the pre-admission prefix and on equal detector trees).
+- Unverified mapping (CF 06:09Z): STATIC-SYSTEM-ORDER's history is built from dev search logs (template = the kind of the
+  last accepted, else last attempted, candidate; admitted = any accepted attempt). `check_setup --system-order` checks
+  SYSTEM's order only on its first gap with an empty history; the mapping from dev logs to SYSTEM's own growing history
+  is not checked, and it can make STATIC weaker or stronger than SYSTEM's real order.
+- In-sample (CF 08:00Z): the dev numbers of STATIC-SYSTEM-ORDER, CONVENTIONAL, CONVENTIONAL-0u and RECHECK-WITNESS on the
+  dev gaps whose logs built their state are IN-SAMPLE (reference only). The numbers that count for the strongest-baseline
+  choice are out-of-sample: leave-one-gap-out (`dev_run.py --hold-out-gap G --only-gaps G`), the state built from the
+  other dev gaps only. With three dev gaps that leaves two gaps of history per run; reported as is.
+- The spec regex takes every integer in the supplied sentences, not only protocol constants: broad, arm-favouring (R).
 
 ## Status
 

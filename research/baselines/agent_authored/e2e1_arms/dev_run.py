@@ -56,6 +56,24 @@ class TimedGate(object):
         return None if r is None else dict(r, gate_cpu_s=self._cpu.get(rid))
 
 
+def hold_out(dev_logs, witnesses, gap):
+    """Leave-one-gap-out (CF 08:00Z): drop `gap`'s search logs and witnesses from the dev-derived state. Returns
+    (dev_logs, witnesses, record). With no gap, the inputs unchanged and {"gap": None}."""
+    held = {"gap": gap or None}
+    if not gap:
+        return dev_logs, witnesses, held
+    if dev_logs is not None:
+        if any("item" not in lg for lg in dev_logs):
+            raise SystemExit("--hold-out-gap needs dev logs that name their item")
+        held["dev_logs_dropped"] = sum(1 for lg in dev_logs if lg["item"] == gap)
+        dev_logs = [lg for lg in dev_logs if lg["item"] != gap]
+    if witnesses is not None:
+        held["witnesses_dropped"] = sum(1 for w in witnesses if w.get("gap") == gap)
+        witnesses = [w for w in witnesses if w.get("gap") != gap]
+    held["state_sha256"] = hashlib.sha256(json.dumps([dev_logs, witnesses], sort_keys=True).encode()).hexdigest()
+    return dev_logs, witnesses, held
+
+
 def per_gap(sh):
     """Per searched gap, for check_setup across arms (CF 01:58Z): the sha256 of SYSTEM's pre-truncation list as this arm got it
     (ids and diffs, in order) and the knowledge hash of the adapter's acquire(gap)."""
@@ -91,6 +109,9 @@ def main(argv=None):
     ap.add_argument("--dev-logs")
     ap.add_argument("--dev-ledgers", nargs="*", default=[])
     ap.add_argument("--witnesses")
+    ap.add_argument("--only-gaps", default="", help="comma list of SYSTEM gap ids: run only these items (leave-one-gap-out)")
+    ap.add_argument("--hold-out-gap", default="", help="leave-one-gap-out (CF 08:00Z): drop this gap's search logs and witnesses "
+                                                        "from the dev-derived state, so the arm is evaluated out-of-sample on it")
     ap.add_argument("--e2e1-protocols-md", help="the supplied PROTOCOLS.md: adapter kwargs from SYSTEM's shared helper "
                     "adapter.protocol.adapter.e2e1_kwargs(path) (the counted setting); excludes --adapter-kwargs")
     ap.add_argument("--adapter-kwargs", default="{}",
@@ -135,6 +156,9 @@ def main(argv=None):
     dev_logs = json.load(open(a.dev_logs)) if a.dev_logs else None
     dev_ledgers = [json.load(open(x)) for x in a.dev_ledgers]
     witnesses = json.load(open(a.witnesses)) if a.witnesses else None
+    dev_logs, witnesses, held = hold_out(dev_logs, witnesses, a.hold_out_gap)
+    if a.only_gaps:
+        sh.order = [g for g in a.only_gaps.split(",") if g]
     if a.arm in R.NEEDS_DEV_LOGS and not dev_logs:
         raise SystemExit("%s needs --dev-logs" % a.arm)
     triage, triage_sha, triage_path = R.load_core_triage(os.path.dirname(edv0))
@@ -162,6 +186,9 @@ def main(argv=None):
            "spec_regex": {"pattern": S.SPEC_NUM_PATTERN, "sha256": hashlib.sha256(S.SPEC_NUM_PATTERN.encode()).hexdigest()},
            "dev_logs_sha256": sha_file(a.dev_logs) if a.dev_logs else None,
            "witnesses_sha256": sha_file(a.witnesses) if a.witnesses else None,
+           "hold_out": held, "only_gaps": a.only_gaps or None,
+           "evaluation": ("out-of-sample (leave-one-gap-out)" if a.hold_out_gap else
+                          "in-sample" if (a.dev_logs or a.witnesses) else "no dev-derived state"),
            "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}, key=str),
            "per_gap": per_gap(sh)}
     with open(a.out, "w") as f:
