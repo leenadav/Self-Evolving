@@ -56,6 +56,18 @@ class TimedGate(object):
         return None if r is None else dict(r, gate_cpu_s=self._cpu.get(rid))
 
 
+def per_gap(sh):
+    """Per searched gap, for check_setup across arms (CF 01:58Z): the sha256 of SYSTEM's pre-truncation list as this arm got it
+    (ids and diffs, in order) and the knowledge hash of the adapter's acquire(gap)."""
+    out = {}
+    for gid, lst in sh.system_list.items():
+        info = sh.item_info.get(gid, {})
+        out[str(gid)] = {"pre_truncation_sha256": hashlib.sha256(json.dumps(lst, sort_keys=True).encode()).hexdigest(),
+                         "n_pre_truncation": len(lst), "knowledge_sha256": info.get("knowledge_sha256"),
+                         "knowledge_sha256_fn": info.get("knowledge_sha256_fn"), "n_vacuous_last": info.get("n_vacuous_last")}
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", required=True, choices=[a for a in R.ARMS if a != "NULL"])
@@ -136,7 +148,9 @@ def main(argv=None):
            "system_closure_end": S.tree_closure(edv0),
            "code": R.manifest()["code"], "ledger": lj, "search_log": search_log, "witnesses_seen": sh.witnesses_seen,
            "rerun_log": sh.rerun_log, "readout": {str(f): A.readout(lj, f) for f in R.FRACTIONS},
-           "adapter_costs": proto.costs, "adapter_meta": sh.adapter_meta(), "adapter_kwargs": akw, "wall_s": round(time.time() - t_start, 1)}
+           "adapter_costs": proto.costs, "adapter_meta": sh.adapter_meta(), "adapter_kwargs": akw, "wall_s": round(time.time() - t_start, 1),
+           "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}, key=str),
+           "per_gap": per_gap(sh)}
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=str)
     ro = out["readout"]["1.0"]

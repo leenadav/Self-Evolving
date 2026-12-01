@@ -581,6 +581,72 @@ class ShimTests(unittest.TestCase):
             sys.path[:] = [p for p in sys.path if p != d]
             shutil.rmtree(d)
 
+    def test_every_arm_gets_the_same_list_knowledge_hash_and_gap_ids_with_byte_values(self):
+        """CF 01:58Z, freeze head 31c11c1: with the shared byte_values record in the knowledge (per offset, no flat values), every
+        non-NULL arm gets the same SYSTEM pre-truncation list and the same knowledge_sha256 per gap, ids are SYSTEM's gap_key, and
+        dev_run.per_gap + check_setup.compare see no difference across arms."""
+        import check_setup as CS
+        import dev_run as DR
+
+        class ByteProto(FakeProto):
+            def acquire(self, gap):
+                pl = [b"\x10\x00\x01", b"\x10\x02"] if gap["input_cluster"]["input_ids"] == ["a"] else [b"\x99"]
+                by = {str(k): sorted({p[k] for p in pl if len(p) > k}) for k in range(3)}
+                return FakeProto.acquire(self, gap) + [{"kind": "byte_values", "provenance": "acquired",
+                                                         "source": "traffic: the gap's own inputs",
+                                                         "payload": {"field": "first_payload_byte",
+                                                                     "by_offset": {k: v for k, v in by.items() if v}}}]
+        d = tempfile.mkdtemp()
+        try:
+            for pkg in ("run", "core"):
+                os.makedirs(os.path.join(d, pkg))
+                open(os.path.join(d, pkg, "__init__.py"), "w").close()
+            with open(os.path.join(d, "core", "store.py"), "w") as f:
+                f.write("import json\ndef canonical(obj):\n"
+                        "    return json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=True)\n")
+            with open(os.path.join(d, "run", "operators.py"), "w") as f:
+                f.write("def vacuous_diff(diff):\n    return '>= 0' in diff\n"
+                        "def byte_values(k):\n    return [r['payload']['by_offset'] for r in k if r['kind'] == 'byte_values']\n")
+            with open(os.path.join(d, "run", "edv0.py"), "w") as f:
+                f.write("import json\nfrom core import store as S\nfrom run import operators as OP\n"
+                        "def gap_key(g):\n    return 'G:' + ','.join(sorted(g['input_cluster']['input_ids']))\n"
+                        "class Run(object):\n"
+                        "    def __init__(self, adapter, gate, log_path, cand_cap, seed=0):\n        pass\n"
+                        "    def plan(self, m1):\n        return None\n"
+                        "    def operator_candidates(self, m1, k):\n"
+                        "        bv = OP.byte_values(k)[0]\n"
+                        "        return [{'candidate_id': 'b%s' % o, 'diff': '+ p[%s] == %d' % (o, v[0]), 'template': 'value_set_extend'}\n"
+                        "                for o, v in sorted(bv.items())] + [\n"
+                        "               {'candidate_id': 'vac', 'diff': '+ if len(p) >= 0 %s' % json.dumps(sorted(bv)), 'template': 'replace_atom'}], {}\n")
+            sysd = S.load_system(d, seed=0, expect_cand_cap=40)
+            runs, lists, khash = [], {}, {}
+            for arm in ("FRESH-M2", "SPEC-FRESH", "FRESH-STRONG", "CONVENTIONAL", "RECHECK-WITNESS"):
+                sh = S.EvoShim(ByteProto(), FakeGate(), clock=lambda s: None, system=sysd)
+                led = A.Ledger(arm, SALT, 40)
+                st = R.build_state(arm, led, *( (DEV_LOGS, None, []) if arm in R.NEEDS_TABLE else () ))
+                R._run(arm, sh, 40, SALT, triage, st, led, None)
+                self.assertTrue(sh.system_list, arm)
+                for it in sh.items():
+                    self.assertEqual(it["id"], sysd["gap_key"](it["_gap"]), arm)
+                lists[arm] = dict(sh.system_list)
+                khash[arm] = {g: sh.item_info[g]["knowledge_sha256"] for g in sh.item_info}
+                self.assertTrue(any(c[0].startswith("b") for lst in sh.system_list.values() for c in lst), arm)
+                runs.append((arm, {"adapter_kwargs": {}, "adapter_meta": {"m1_arm": "R-label"},
+                                   "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}),
+                                   "per_gap": DR.per_gap(sh)}))
+            arms = sorted(lists)
+            for a in arms[1:]:
+                self.assertEqual(lists[a], lists[arms[0]], a)
+                self.assertEqual(khash[a], khash[arms[0]], a)
+            self.assertEqual(CS.compare(runs), [])
+            bad = (runs[1][0], dict(runs[1][1], per_gap={g: dict(v, knowledge_sha256="x") for g, v in runs[1][1]["per_gap"].items()}))
+            self.assertTrue(any("knowledge_sha256" in x for x in CS.compare([runs[0], bad])))
+        finally:
+            for m in [m for m in sys.modules if m in ("run", "core") or m.startswith(("run.", "core."))]:
+                del sys.modules[m]
+            sys.path[:] = [p for p in sys.path if p != d]
+            shutil.rmtree(d)
+
     def test_item_ids_are_systems_own_gap_keys(self):
         """The shim's copied gap_key had drifted from SYSTEM's (a different JSON form): ids must come from run.edv0."""
         sysd = {"extra": None, "plan": None, "seed": 0, "cand_cap": 8,
@@ -802,6 +868,35 @@ class CheckSetupTests(unittest.TestCase):
         self.assertTrue(any("g2" in x for x in CS.compare([("a", a), ("d", d)])))
         e = {"adapter_kwargs": kw, "adapter_meta": dict(meta, m1_arm="R-none")}
         self.assertTrue(any("m1_arm" in x for x in CS.compare([("a", a), ("e", e)])))
+
+
+    def test_counted_setting_is_asserted_from_kwargs_and_run_meta(self):
+        """CF 01:58Z: m1_arm R-label (R-none when withheld), m1_vocabulary exact, local_go_test off, go_only true, protocols_md sha."""
+        import check_setup as CS
+        kw = {"go_only": True, "local_go_test": "off", "protocols_md": "/p/PROTOCOLS_e5c0f90.md"}
+        meta = {"go_only": True, "local_verify": "replay only (replay-pass, test pending; go test at the gate)",
+                "m1_vocabulary": "exact", "protocols_md_sha256": CS.PROTOCOLS_SHA256, "m1_arm": "R-label"}
+        ok = {"labels": "supplied", "adapter_kwargs": kw, "adapter_meta": meta}
+        self.assertEqual(CS.counted_errors("r", ok), [])
+        self.assertEqual(CS.counted_errors("w", dict(ok, labels="withheld", adapter_meta=dict(meta, m1_arm="R-none"))), [])
+        for bad, field in ((dict(ok, labels="withheld"), "m1_arm"),
+                           (dict(ok, adapter_kwargs=dict(kw, local_go_test="full")), "local_go_test"),
+                           (dict(ok, adapter_kwargs=dict(kw, go_only=False)), "go_only"),
+                           (dict(ok, adapter_kwargs={k: v for k, v in kw.items() if k != "protocols_md"}), "protocols_md"),
+                           (dict(ok, adapter_meta=dict(meta, m1_vocabulary="modal")), "m1_vocabulary"),
+                           (dict(ok, adapter_meta=dict(meta, local_verify="replay + full go test")), "local_verify"),
+                           (dict(ok, adapter_meta=dict(meta, protocols_md_sha256="0" * 64)), "protocols_md_sha256")):
+            errs = CS.counted_errors("r", bad)
+            self.assertTrue(errs and all(field in e for e in errs), (field, errs))
+        d = tempfile.mkdtemp()
+        try:
+            p = os.path.join(d, "r.json")
+            json.dump(ok, open(p, "w"))
+            self.assertEqual(CS.main(["--counted", p]), 0)
+            json.dump(dict(ok, adapter_kwargs={}), open(p, "w"))
+            self.assertEqual(CS.main(["--counted", p]), 1)
+        finally:
+            shutil.rmtree(d)
 
 
 class PlanCompareTests(unittest.TestCase):
