@@ -811,10 +811,15 @@ class PlanCompareTests(unittest.TestCase):
                     f.write(json.dumps({"payload": {"stage": "attempt", "gap": gap, "admitted": adm,
                                                     "candidate": {"candidate_id": cid}}}) + "\n")
                 f.write(json.dumps({"payload": {"stage": "charge", "gap": "g1"}}) + "\n")
+                f.write(json.dumps({"payload": {"stage": "order", "gap": "g1", "n_routed_first": 2,
+                                                "unsupported_family": "kasa", "n_vacuous_last": 1, "n_candidates": 9}}) + "\n")
             res = PC.place_offline(out, [log])
             by = {r["gap"]: [(x["candidate_id"], x["why_only_system"]) for x in r["system_admitted"]] for r in res["rows"]}
             self.assertEqual(by, {"g1": [("l", "localize_extra_site")], "g2": [("a", None), ("z", "not_regenerated")]})
             self.assertEqual(res["unplaced_gaps"], ["g9"])
+            og = {r["gap"]: r["system_ordering_difference"] for r in res["rows"]}
+            self.assertEqual(og["g1"]["n_routed_first"], 2); self.assertEqual(og["g1"]["unsupported_family"], "kasa")
+            self.assertIsNone(og["g2"])
             self.assertEqual(len(res["system_logs"][0]["sha256"]), 64)
         finally:
             shutil.rmtree(d)

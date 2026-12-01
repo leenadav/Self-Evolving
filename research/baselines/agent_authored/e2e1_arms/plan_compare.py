@@ -79,6 +79,21 @@ def system_admitted(paths):
     return out
 
 
+def system_ordering(paths):
+    """{gap: {...}} SYSTEM-only ORDER facts from its `order` records (not move-space differences): n_routed_first and
+    unsupported_family (library_register for a family the detector calls an unsupported candidate goes first),
+    n_vacuous_last, n_candidates."""
+    out = {}
+    for p in paths or []:
+        with open(p) as f:
+            for line in f:
+                pl = (json.loads(line).get("payload") or {}) if line.strip() else {}
+                if isinstance(pl, dict) and pl.get("stage") == "order":
+                    out[pl.get("gap")] = {k: pl.get(k) for k in ("n_routed_first", "unsupported_family", "n_vacuous_last",
+                                                                  "n_candidates")}
+    return out
+
+
 def place(cids, arm_ids, raw_ids, loc_ids):
     return [{"candidate_id": cid, "in_arm_list": cid in arm_ids, "only_system": cid not in arm_ids,
              "why_only_system": (None if cid in arm_ids else "localize_extra_site" if cid in set(loc_ids) - set(raw_ids)
@@ -88,9 +103,10 @@ def place(cids, arm_ids, raw_ids, loc_ids):
 def place_offline(out_path, logs):
     """Join a finished plan_compare output with SYSTEM store logs that landed later (no adapter work)."""
     out = json.load(open(out_path))
-    admitted = system_admitted(logs)
+    admitted, ordering = system_admitted(logs), system_ordering(logs)
     for r in out["rows"]:
         ids = r["ids"]
+        r["system_ordering_difference"] = ordering.get(r["gap"])
         r["system_admitted"] = place(admitted.get(r["gap"], []), set(ids["arm"]), set(ids["system_no_localize"]),
                                      set(ids["system"]))
     out["system_logs"] = [{"path": p, "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()} for p in logs]
