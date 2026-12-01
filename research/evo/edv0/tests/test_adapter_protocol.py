@@ -369,18 +369,37 @@ class TreeAndEdits(unittest.TestCase):
         self.assertEqual(ad._raw_gap(theirs)["sites"], [{"file": "datagram_wire.go"}])
         self.assertEqual(ad._raw_gap(theirs)["input_cluster"]["input_ids"], ["a", "b"])
 
-    def test_net_isolation_follows_evo_no_unshare(self):
+    def _fake_ns(self, d, same_ns, ifaces):
+        os.symlink("net:[4026531840]", os.path.join(d, "init"))
+        os.symlink("net:[4026531840]" if same_ns else "net:[4026532999]", os.path.join(d, "self"))
+        dev = os.path.join(d, "net_dev")
+        with open(dev, "w") as f:
+            f.write("Inter-|   Receive\n face |bytes\n" + "".join("  %s: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n" % n for n in ifaces))
+        return {"self_ns": os.path.join(d, "self"), "init_ns": os.path.join(d, "init"), "net_dev": dev}
+
+    def test_netns_verification(self):
         from unittest import mock
-        with mock.patch.dict(os.environ, {"EVO_NO_UNSHARE": "1"}):
-            self.assertEqual(B.net_isolation(), "gate-netns")
+        cases = ((False, ["lo"], True), (True, ["lo"], False), (False, ["eth0", "lo"], False), (False, [], False))
+        for same, ifaces, want in cases:
+            with tempfile.TemporaryDirectory() as d:
+                paths = self._fake_ns(d, same, ifaces)
+                self.assertEqual(B.lo_only_netns(**paths), want, (same, ifaces))
+                with mock.patch.dict(os.environ, {"EVO_NO_UNSHARE": "1"}):
+                    self.assertEqual(B.net_isolation(**paths), B.VERIFIED_NETNS if want else B.UNVERIFIED_NETNS)
+        self.assertFalse(B.lo_only_netns(self_ns="/nonexistent/a", init_ns="/nonexistent/b", net_dev="/nonexistent"))
+
+    def test_no_unshare_refuses_without_verified_netns(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"EVO_NO_UNSHARE": "1"}), mock.patch.object(B, "lo_only_netns", return_value=False):
+            with self.assertRaises(B.NetIsolationRefused):
+                B._jail(["go", "test"])
+        with mock.patch.dict(os.environ, {"EVO_NO_UNSHARE": "1"}), mock.patch.object(B, "lo_only_netns", return_value=True):
             self.assertEqual(B._jail(["go", "test"]), ["go", "test"])
         env = dict(os.environ)
         env.pop("EVO_NO_UNSHARE", None)
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(B.shutil, "which", return_value="/usr/bin/unshare"):
             self.assertEqual(B.net_isolation(), "adapter-unshare")
             self.assertEqual(B._jail(["go"])[:2], ["unshare", "-rn"])  # default unchanged
-        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(B.shutil, "which", return_value=None):
-            self.assertEqual(B.net_isolation(), "none (unshare not installed)")
 
     def test_run_meta_reports_net_isolation(self):
         from unittest import mock
@@ -388,9 +407,10 @@ class TreeAndEdits(unittest.TestCase):
         ad.clone_dir, ad.go_only, ad.local_go_test, ad.go_subset, ad.protocols_md = tempfile.mkdtemp(), True, "off", None, None
         ad.m1_arm, ad.m1_vocab, ad.m2_max_candidates, ad.knowledge_hashes, ad.label_drops = "R-label", "exact", 200, {}, {}
         ad.tree_id = lambda: "t"
-        with mock.patch.dict(os.environ, {"EVO_NO_UNSHARE": "1"}):
-            m = ad.run_meta()
-            self.assertEqual((m["no_unshare"], m["net_isolation"]), (True, "gate-netns"))
+        for verified, want in ((True, B.VERIFIED_NETNS), (False, B.UNVERIFIED_NETNS)):
+            with mock.patch.dict(os.environ, {"EVO_NO_UNSHARE": "1"}), mock.patch.object(B, "lo_only_netns", return_value=verified):
+                m = ad.run_meta()
+                self.assertEqual((m["no_unshare"], m["net_isolation"]), (True, want))
         env = dict(os.environ)
         env.pop("EVO_NO_UNSHARE", None)
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(B.shutil, "which", return_value="/usr/bin/unshare"):
