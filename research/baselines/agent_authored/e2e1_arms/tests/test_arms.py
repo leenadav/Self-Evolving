@@ -929,5 +929,16 @@ class PlanCompareTests(unittest.TestCase):
             shutil.rmtree(d)
 
 
+class RepeatTests(unittest.TestCase):
+    def test_repeated_diffs_in_systems_list_are_reported_and_the_shim_keeps_one_copy(self):
+        """CF 03:31Z declaration: the shim drops later byte-identical copies of a diff in SYSTEM's list; plan_compare lists them."""
+        import plan_compare as PC
+        lst = [("m0", "--- a"), ("m1", "--- b"), ("op0", "--- a"), ("op1", "--- c"), ("op2", "--- a"), ("op3", "--- c")]
+        r = sorted(PC.repeats(lst), key=lambda x: x["positions"])
+        self.assertEqual([(x["positions"], x["candidate_ids"], x["diff"]) for x in r],
+                         [([0, 2, 4], ["m0", "op0", "op2"], "--- a"), ([3, 5], ["op1", "op3"], "--- c")])
+        self.assertEqual(PC.repeats([("x", "--- a")]), [])
+
+
 if __name__ == "__main__":
     unittest.main()

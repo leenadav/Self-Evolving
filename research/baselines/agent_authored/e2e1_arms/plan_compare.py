@@ -94,6 +94,16 @@ def system_ordering(paths):
     return out
 
 
+def repeats(cand_list):
+    """Repeated diffs in SYSTEM's ordered list [(candidate_id, diff)]: the shim keeps the first and drops the later copies (byte-
+    identical, so the set is unchanged). One entry per repeated diff: its sha256, every position and candidate id, and the diff."""
+    pos = {}
+    for i, (cid, d) in enumerate(cand_list):
+        pos.setdefault(d, []).append((i, cid))
+    return [{"diff_sha256": hashlib.sha256(d.encode()).hexdigest(), "positions": [i for i, _ in ps],
+             "candidate_ids": [c for _, c in ps], "diff": d} for d, ps in pos.items() if len(ps) > 1]
+
+
 def place(cids, arm_ids, raw_ids, loc_ids):
     return [{"candidate_id": cid, "in_arm_list": cid in arm_ids, "only_system": cid not in arm_ids,
              "why_only_system": (None if cid in arm_ids else "localize_extra_site" if cid in set(loc_ids) - set(raw_ids)
@@ -181,7 +191,8 @@ def main(argv=None):
         sys_plan_raw = run.plan(m1)
         sys_plan_loc = run.plan(m1_loc)
         rows.append({
-            "gap": gid, "triage": tri, "knowledge": knowledge, "system_admitted": adm,
+            "gap": gid, "triage": tri, "system_repeats": repeats(sys_raw_c),
+            "n_dropped_repeats": sum(len(r["positions"]) - 1 for r in repeats(sys_raw_c)), "knowledge": knowledge, "system_admitted": adm,
             "ids": {"arm": sorted(arm_ids, key=str), "system_no_localize": sorted(raw_ids, key=str),
                     "system": sorted(loc_ids, key=str)}, "n_m1_sites": len(m1.get("sites") or []), "n_localized_sites": len(m1_loc.get("sites") or []),
             "family_sites": len(run.cur.get("family_sites") or []),
