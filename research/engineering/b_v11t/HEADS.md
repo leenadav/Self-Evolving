@@ -29,3 +29,7 @@ Entry 6 registers round 2 before any round 2 draw. The seed collision check (che
 | 7 | bv11t_round2_main_result (seeds 70001-70200, rows 30f83b6e, 0 of 8 tests FAIL; RESULT_MAIN_R2.json 0f990b65) | 10d4859067579ab0bee2d9a7562b6480d6d27e93ef17459324fd0eb398d18b88 |
 
 Entry 7 is the round 2 main result, mechanically: no test fails. The control (seeds 80001-80240) is run after it, then ledgered as entry 8.
+
+| 8 | bv11t_round2_control_result (seeds 80001-80240, n=116 of 200; marker_verify 116/116; dist top1 lower95 0.933, marker detected; RESULT_CONTROL_R2.json 32915da7) | 5eaed999c3285da140a40d7aae69cf11e02064fb10abb0e0b0132ec1a513a677 |
+
+Entry 8 closes the round 2 chain: main (entry 7) shows no failing test and the control (entry 8) detects the planted 0.50 marker. The CF recomputed entry 7 byte-identically (recorded in entry 8); it still verifies the control draw dir hash and recomputes entry 8.
