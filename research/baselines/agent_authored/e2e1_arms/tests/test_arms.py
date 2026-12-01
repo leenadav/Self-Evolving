@@ -387,6 +387,7 @@ class FakeGate(object):
     def submit(self, req):
         assert set(req) == {"request_id", "gap_id", "parent_tree", "diff", "artifact_sha256", "dev_trace_sha256", "economics"}
         assert set(req["economics"]) == {"acquisition_cpu_s", "discovery_cpu_s", "dataplane_perf", "capability_value"}
+        assert len(req["request_id"]) + len("-parent-test-2") <= 64, req["request_id"]   # the gate broker's rid limit
         self.reqs[req["request_id"]] = req
         return req["request_id"]
 

@@ -444,7 +444,9 @@ class EvoShim(object):
     def submit(self, item, cand):
         art = self._art[cand["edit"]]
         self._nreq += 1
-        req = {"request_id": _sha("arm:%d:%s:%s" % (self._nreq, item["id"], cand["edit"])),
+        # at most 40 characters (SYSTEM's are "r%04d-" + 20): the gate backend derives job ids such as <rid>-parent-test-2
+        # and the broker refuses ids over 64 ("broker ValueError: bad rid"; isolated-gate dry run, 1 Dec)
+        req = {"request_id": "a%04d-%s" % (self._nreq, _sha("arm:%d:%s:%s" % (self._nreq, item["id"], cand["edit"]))[:34]),
                "gap_id": item["id"], "parent_tree": self.p.tree_id(), "diff": cand["_diff"],
                "artifact_sha256": art.get("artifact_sha256"),
                "dev_trace_sha256": _sha(json.dumps(self._dev.get(cand["edit"], {}).get("trace"), sort_keys=True)),
