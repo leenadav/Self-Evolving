@@ -17,7 +17,18 @@ PR #6 history.
 | CONVENTIONAL-0u (control) | as above with P(fail \| kind) only | frozen dev-log table | T |
 | CONVENTIONAL-FLAT (control) | all-ones table: must equal FRESH-M2 order (tested) | none | nothing |
 | **RECHECK-WITNESS** | rerun every development failure witness on the current detector first (charged); candidates at sites of still-failing witnesses first; then FRESH-STRONG | supplied set + dev witness store | nothing beyond the frozen store |
+| **STATIC-SYSTEM-ORDER** (PI 05:23Z) | SYSTEM's own order (`run/edv0.py` Run.acquire): routed library_register first, vacuous last, family-site rank, then `OP.order_score` = conditional admit rate on a FROZEN development history x 1e6 + library frequency; ties by SYSTEM's list position | SYSTEM's own functions; history from dev search logs | nothing (history frozen, no witness recheck, no carry) |
 | NULL | no change, no checks | none | nothing |
+
+Move space (PI 05:23Z): in labels-supplied runs every arm gets SYSTEM's own `Run.localize` family sites (`--arm-localize
+supplied`, the default; `both` and `off` exist for the record), so arms and SYSTEM search the same move space and the
+comparison is about ordering. As in SYSTEM's round, the localized gap feeds acquire, candidates, the plan and the dev check.
+SYSTEM's probe step is not given to the arms (declared). `plan_compare.py` reports `reachable_without_localize`.
+
+Spec channel: the freeze-head adapter emits no `spec_constant` records. The SPEC arms read the supplied PROTOCOLS.md
+sentences naming the gap's family (`documentation` records, provenance supplied) and take every integer literal in them,
+as decimal and 0x-hex (`evo_shim.SPEC_NUM_RE`, fixed). The layout check stays "not available" (no supplied field
+layouts), so SPEC-FRESH has no layout step.
 
 Observations: o_0 is the item's M1 cluster kind; each failed candidate adds its outcome class (`layout_reject`,
 `build_fail`, `dev:invalid`, `dev:unknown`, `gate:<reason class>`). Laplace alpha = 1, back-off threshold m = 3
@@ -60,12 +71,10 @@ exhausted without an accept (spec 9B).
 
 ## Status
 
-- Done: all arms, accounting, readouts, shim, freeze manifest; 18 planted tests (`tests/test_arms.py`, also
-  `arm_runner.py --self-test`). Checked by hand against PR #369's `core/triage.py`: decoys abstain by triage.
-- Pending on other threads: the real ProtocolAdapter (adapter thread, branch `claude/project-thread-a5c5rc`), the
-  gate client, the operator candidates of `run/operators.py` (pass as `extra_candidates` so the move space equals
-  SYSTEM's), the key holder's development families, the SALT, the per-item cap.
-- Not measured yet: any number on a real detector. Everything here is plumbing until the development run.
+- Code, accounting, readouts, shim, freeze manifest and the checks of the CF and the PI: `tests/test_arms.py`
+  (`python3 -B -m unittest tests.test_arms`, 60 tests).
+- Dev runs (stub gate, not counted) on SYSTEM freeze head 84cab5c with the counted adapter setting are in
+  `/mnt/project-files/e2e1_arms_dev/` (not in git: the witnesses carry raw traffic hex).
 
 ## Spec v2.2 (section 11) points
 

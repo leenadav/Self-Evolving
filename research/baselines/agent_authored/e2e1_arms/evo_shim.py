@@ -14,20 +14,28 @@ Aligned with SYSTEM's run driver (PR #372, research/evo/edv0/run/edv0.py and run
   - the gate request carries the four economics keys, filled as SYSTEM's verify() fills them;
   - witness reruns pass the artifact PATH, as PR #376's rerun(witness, artifact) requires (SYSTEM's #372 passes its
     candidate dict there; reported to the loop owner as a likely SYSTEM bug).
+  - with arm_localize (PI 05:23Z, labels-supplied runs): SYSTEM's own Run.localize family sites, before acquire,
+    candidates, plan and dev check, as SYSTEM's round; SYSTEM's probe step is not given to the arms;
 Remaining differences, by design of the arms (spec v2.2), to be listed in the report:
-  - SYSTEM orders by its conditional admit rate and library frequency; each arm by its own policy;
+  - SYSTEM orders by its conditional admit rate and library frequency (on its own growing history); each arm by its own
+    policy; STATIC-SYSTEM-ORDER uses SYSTEM's order on a frozen development history;
+  - the shim drops later byte-identical repeats of a diff in SYSTEM's list (SYSTEM keeps them; CF 03:31Z declaration);
   - SYSTEM re-runs its own accumulated failure witnesses on every candidate (core recheck); only RECHECK-WITNESS
     re-runs witnesses, and those are the frozen DEVELOPMENT witnesses, on D0 at each item;
   - SYSTEM submits at most one dev-valid candidate per gap per round; an arm may submit again until its check cap;
   - SPEC arms call layout_ok only if the adapter provides it (then it is a charged check).
-Not yet run against the real ProtocolAdapter (not pushed at the time of writing); tested on fakes.
+Run against the real ProtocolAdapter on the dev D0 (freeze head 84cab5c); unit-tested on fakes.
 """
 import hashlib
 import json
 import os
+import re
 import resource
 import sys
 import time
+
+
+SPEC_NUM_RE = re.compile(r"\b0[xX][0-9a-fA-F]+\b|\b\d+\b")   # integer literals of supplied PROTOCOLS.md sentences
 
 
 def _cpu():
@@ -153,10 +161,49 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
             """SYSTEM's Run.gap_inputs (#372 fa50173): the gap's own input ids and bytes."""
             return RUN.Run.gap_inputs(bound(proto), gap)
 
+    def extra_lib(gap, knowledge, proto):
+        """SYSTEM's Run.operator_candidates in full: (operator candidates, library value frequencies `lib`)."""
+        return RUN.Run.operator_candidates(bound(proto), gap, knowledge)
+
+    localize = None
+    if hasattr(RUN.Run, "localize"):
+        def localize(gap, proto):
+            """SYSTEM's Run.localize (family sites first; mode "add"), unmodified: returns the localized M1 gap and what
+            SYSTEM's round keeps in self.cur (family_sites, unsupported_family) plus the record it would log."""
+            r = bound(proto)
+            gid = getattr(RUN, "gap_key", gap_key)(gap)
+            log = _GuardLog()
+            r.cur, r.store = {"gap": gid}, log
+            m1 = RUN.Run.localize(r, gap, gid)
+            return m1, {"family_sites": r.cur.get("family_sites") or [], "unsupported_family": r.cur.get("unsupported_family"),
+                        "log": log.records}
+
+    OP_, LZ_ = getattr(RUN, "OP", None), getattr(RUN, "LZ", None)
+    sys_order = None
+    if OP_ is not None and hasattr(OP_, "order_score"):
+        def sys_order(cands, lib, family_sites, unsupported_family, history, m1):
+            """SYSTEM's Run.acquire order score per candidate (run/edv0.py, the order_candidates lambda): routed first,
+            vacuous last, family-site rank, then OP.order_score(history, ev_kind) = conditional admit rate x 1e6 + lib_freq.
+            `history` is FROZEN for the arms (no carry). Returns [(score, lib_freq, routed, family_site_rank, vacuous)]."""
+            sc = OP_.order_score(list(history or []), RUN.ev_kind(m1))
+            nfs = len(family_sites) + 1
+            out = []
+            for c in cands:
+                meta = c.get("meta") or {}
+                lf = meta["lib_freq"] if "lib_freq" in meta else (lib.get(str(meta.get("value")), 0) if meta.get("value") is not None else 0)
+                routed = bool(unsupported_family) and c.get("template") == "library_register" and (
+                    "[%s]" % unsupported_family) in str(meta.get("value"))
+                rank = LZ_.site_rank(c["diff"], family_sites) if family_sites and LZ_ is not None else None
+                vac = bool(OP_.vacuous_diff(c["diff"]))
+                out.append(((1e17 if routed else 0) + (-1e18 if vac else 0) + (0 if rank is None else (nfs - rank) * 1e12)
+                            + sc({"template": c.get("template"), "lib_freq": lf}), lf, routed, rank, vac))
+            return out
+
     def keep(cand):
         """SYSTEM's withheld-labels filter (Run.acquire): label-sourced M2 candidates are dropped in that mode."""
         return not (labels == "withheld" and (cand.get("meta") or {}).get("value_source") == "labels")
-    return {"extra": extra, "plan": plan, "dev_check": dev_check, "keep": keep, "evidence": evidence, "guard_log": guard_log, "gap_inputs": gap_inputs,
+    return {"extra": extra, "extra_lib": extra_lib, "localize": localize, "sys_order": sys_order,
+            "plan": plan, "dev_check": dev_check, "keep": keep, "evidence": evidence, "guard_log": guard_log, "gap_inputs": gap_inputs,
             "submittable": submittable, "vacuous": vacuous, "canonical": canonical,
             "gap_key": getattr(RUN, "gap_key", None), "ev_kind": getattr(RUN, "ev_kind", None), "seed": seed, "labels": labels,
             "cand_cap": cand_cap, "cap_unit": cap_unit, "closure": closure}
@@ -177,8 +224,16 @@ def _sha(s):
 
 class EvoShim(object):
     def __init__(self, proto, gate, order=None, extra_candidates=None, gate_timeout_s=600.0, poll_s=0.5,
-                 cluster_of=None, clock=time.sleep, plan=None, system=None, expect_m1_vocabulary=None):
+                 cluster_of=None, clock=time.sleep, plan=None, system=None, expect_m1_vocabulary=None,
+                 arm_localize=False, sys_history=None):
         self.p, self.g = proto, gate
+        # PI ruling 05:23Z: the arms get SYSTEM's own localize family sites (Run.localize), so arms and SYSTEM search the
+        # same move space; `arm_localize` is decided by the caller per labels mode. sys_history: the FROZEN development
+        # history SYSTEM's order_score conditions on (STATIC-SYSTEM-ORDER); never updated during a run.
+        self.arm_localize = bool(arm_localize)
+        self.sys_history = list(sys_history or [])
+        self.localize = self.extra_lib = self.sys_order = None
+        self.loc_info = {}                      # per item: n_family_sites, unsupported_family, localize log (SYSTEM's record)
         self.order = order                      # the key holder's fixed presentation order (list of gap ids), or None
         self.extra = extra_candidates
         self.timeout, self.poll, self._sleep = gate_timeout_s, poll_s, clock
@@ -195,6 +250,10 @@ class EvoShim(object):
             if extra_candidates is not None or plan is not None:
                 raise ValueError("give either system= or extra_candidates/plan, not both")
             self.extra, self.plan = system["extra"], system["plan"]
+            self.extra_lib, self.sys_order = system.get("extra_lib"), system.get("sys_order")
+            self.localize = system.get("localize") if self.arm_localize else None
+            if self.arm_localize and self.localize is None:
+                raise ValueError("arm_localize needs SYSTEM's Run.localize, which this edv0 tree does not have")
             self.dev_check, self.keep = system.get("dev_check"), system.get("keep")
             self.evidence = system.get("evidence")      # SYSTEM's Run.evidence: the arms triage on SYSTEM's features
             self.gap_inputs = system.get("gap_inputs")
@@ -235,19 +294,34 @@ class EvoShim(object):
             item["_gap"] = cur[item["id"]]
         return item["_gap"]
 
+    def _m1(self, item):
+        """The M1 gap SYSTEM's later stages see: localized (SYSTEM's Run.localize) when arm_localize, else as observed."""
+        return item.get("_m1") or item["_gap"]
+
     def _knowledge(self, item):
         if item["id"] not in self._know:
             t0 = _cpu()
-            self._know[item["id"]] = list(self.p.acquire(item["_gap"]) or [])
+            self._know[item["id"]] = list(self.p.acquire(self._m1(item)) or [])
             self._cpu_acq[item["id"]] = _cpu() - t0
         return self._know[item["id"]]
 
     def candidates(self, item):
         self._cpu_t0[item["id"]] = _cpu()
         gap = self._refresh(item)
+        loc = {"family_sites": [], "unsupported_family": None}
+        if self.localize is not None:               # as SYSTEM's round: localize before acquire/candidates/plan/dev check
+            gap, loc = self.localize(gap, self.p)
+            item["_m1"] = gap
+            self.loc_info[item["id"]] = {"n_family_sites": len(loc["family_sites"]), "unsupported_family": loc["unsupported_family"],
+                                         "n_sites": len(gap.get("sites") or []), "log": loc.get("log")}
         know = self._knowledge(item)
         raw = list(self.p.candidates(gap, know) or [])
-        if self.extra is not None:                  # SYSTEM's Run.acquire: operators after M2, deduped against M2 by diff
+        lib = {}
+        if self.extra_lib is not None:              # SYSTEM's Run.acquire: operators after M2, deduped against M2 by diff
+            ops, lib = self.extra_lib(gap, know, self.p)
+            m2 = {c["diff"] for c in raw}
+            raw += [c for c in (ops or []) if c["diff"] not in m2]
+        elif self.extra is not None:
             m2 = {c["diff"] for c in raw}
             raw += [c for c in (self.extra(gap, know, self.p) or []) if c["diff"] not in m2]
         if self.keep is not None:                   # then SYSTEM's withheld-labels filter
@@ -265,8 +339,12 @@ class EvoShim(object):
             info["knowledge_sha256"] = hashlib.sha256(self.canonical(know).encode()).hexdigest()
             info["knowledge_sha256_fn"] = "core.store.canonical"
             info["supplied_knowledge_sha256"] = hashlib.sha256(self.canonical(sup).encode()).hexdigest()
+        scores = (self.sys_order(raw, lib or {}, loc["family_sites"], loc["unsupported_family"], self.sys_history, gap)
+                  if self.sys_order is not None else [None] * len(raw))
+        info["localized"] = self.localize is not None
+        info.update({k: v for k, v in self.loc_info.get(item["id"], {}).items() if k != "log"})
         out, seen = [], set()
-        for c in raw:
+        for pos, (c, so) in enumerate(zip(raw, scores)):
             meta = c.get("meta") or {}
             edit = meta.get("edit") or c["diff"]
             if edit in seen:
@@ -280,15 +358,26 @@ class EvoShim(object):
                         "atoms": len(atoms) if isinstance(atoms, (list, tuple)) else int(atoms), "site": str(meta.get("site", meta.get("line", ""))),
                         "constants": [str(v) for v in consts],
                         "vacuous": bool(self.vacuous(c["diff"])) if self.vacuous is not None else False,
-                        "_diff": c["diff"], "_id": c.get("candidate_id")})
+                        "_diff": c["diff"], "_id": c.get("candidate_id"), "_pos": pos,
+                        "sys_score": None if so is None else so[0], "lib_freq": None if so is None else so[1],
+                        "routed": None if so is None else so[2], "family_site_rank": None if so is None else so[3]})
         info["n_vacuous_last"] = sum(1 for c in out if c["vacuous"])
         info["n_arm_candidates"] = len(out)
         self.item_info[item["id"]] = info
         return out
 
     def spec_constants(self, item):
+        """Supplied spec constants of the gap's family. The freeze-head adapter emits no "spec_constant" records; its
+        supplied knowledge carries the PROTOCOLS.md sentences naming the family ("documentation", from the supplied file
+        whose sha the counted setting asserts). The declared, pre-fixed extraction (SPEC_NUM_RE) takes every hex or
+        decimal integer literal of those sentences, as decimal and as 0x-hex, so either spelling in a candidate matches."""
         vals = set()
         for k in self._knowledge(item):
+            if k.get("kind") == "documentation" and k.get("provenance") == "supplied":
+                txt = (k.get("payload") or {}).get("text") if isinstance(k.get("payload"), dict) else None
+                for tok in SPEC_NUM_RE.findall(txt or ""):
+                    n = int(tok, 16) if tok.lower().startswith("0x") else int(tok)
+                    vals.update((str(n), hex(n)))
             if k.get("kind") == "spec_constant" and k.get("provenance") == "supplied":
                 p = k.get("payload")
                 for v in (p if isinstance(p, list) else [p.get("value") if isinstance(p, dict) else p]):
@@ -313,10 +402,11 @@ class EvoShim(object):
     def dev_verify(self, item, cand):
         art = self._art[cand["edit"]]["artifact"]
         if self.dev_check is not None:               # SYSTEM's own sequence (plan, cheap dev check first, then Go tests)
-            r = self.dev_check(art, item["_gap"], self.p)
+            r = self.dev_check(art, self._m1(item), self.p)
         else:
-            obs = self.plan(item["_gap"], self.p) if self.plan is not None else None
-            r = self.p.dev_verify(art, item["_gap"], observations=obs) if obs is not None else self.p.dev_verify(art, item["_gap"])
+            m1 = self._m1(item)
+            obs = self.plan(m1, self.p) if self.plan is not None else None
+            r = self.p.dev_verify(art, m1, observations=obs) if obs is not None else self.p.dev_verify(art, m1)
         self._dev[cand["edit"]] = r
         gin = self.gap_inputs(item["_gap"], self.p) if self.gap_inputs is not None else set()
         for w in r.get("witnesses") or []:

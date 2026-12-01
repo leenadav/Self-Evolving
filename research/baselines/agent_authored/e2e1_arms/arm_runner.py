@@ -32,9 +32,10 @@ import adapter_iface as I   # noqa: E402
 import policies as P   # noqa: E402
 
 ARMS = ("FRESH-M2", "SPEC-FRESH", "FRESH-STRONG", "CONVENTIONAL", "CONVENTIONAL-0u", "CONVENTIONAL-FLAT",
-        "RECHECK-WITNESS", "NULL")
+        "RECHECK-WITNESS", "STATIC-SYSTEM-ORDER", "NULL")
 USES_SPEC = ("SPEC-FRESH", "FRESH-STRONG", "RECHECK-WITNESS")
 NEEDS_TABLE = ("CONVENTIONAL", "CONVENTIONAL-0u")
+NEEDS_DEV_LOGS = NEEDS_TABLE + ("STATIC-SYSTEM-ORDER",)   # STATIC-SYSTEM-ORDER: its frozen SYSTEM-format history
 FRACTIONS = (0.50, 0.75, 1.00)
 
 
@@ -42,8 +43,9 @@ class ArmState(object):
     """What an arm carries between items. Only CONVENTIONAL* keep anything across items (their table T); every other
     arm starts each item empty (spec: empty store across gaps and runs)."""
 
-    def __init__(self, arm, table=None, witnesses=None):
+    def __init__(self, arm, table=None, witnesses=None, history=None):
         self.arm = arm
+        self.history = list(history or [])      # STATIC-SYSTEM-ORDER: SYSTEM-format history, frozen from dev logs
         if arm == "CONVENTIONAL-FLAT":
             table = P.FailTable(0)          # never filled: every p_fail is 1/2, order = FRESH-M2 order
         self.table = table
@@ -61,6 +63,8 @@ def _next(arm, salt, remaining, spec_consts, obs, st, gap_table, failing_sites):
         key = lambda c: P.cond_key(salt, c, st.table, obs)
     elif arm == "RECHECK-WITNESS":
         key = lambda c: P.witness_key(salt, c, spec_consts, gap_table, obs, failing_sites)
+    elif arm == "STATIC-SYSTEM-ORDER":
+        key = P.system_order_key
     else:
         raise ValueError(arm)
     # SYSTEM's vacuous-guard rule (#372 48fe6d0), shared by every arm: a candidate whose diff adds a constant
@@ -81,7 +85,7 @@ def run_arm(arm, adapter, cap, salt, triage, state=None, meter=None, search_log=
     I.check_adapter(adapter)
     st = state or ArmState(arm)
     if st.table is not None:                     # never mutate the caller's frozen table (CF item 6)
-        st = ArmState(arm, table=P.FailTable.from_json(st.table.to_json()), witnesses=st.witnesses)
+        st = ArmState(arm, table=P.FailTable.from_json(st.table.to_json()), witnesses=st.witnesses, history=st.history)
     if arm in NEEDS_TABLE and st.table is None:
         raise ValueError("%s needs a frozen development table (spec 9F/10K)" % arm)
     led = A.Ledger(arm, salt, cap, meter)
@@ -260,6 +264,20 @@ def load_core_triage(evo_dir=None):
 # Offline state (charged), full runs, readouts
 
 
+def system_history_from_dev_logs(logs):
+    """SYSTEM's Run.history format, frozen from development search logs (one per searched missing-capability gap): ev_kind =
+    the log's cluster (SYSTEM's ev_kind), template = the kind of the gap's last attempted candidate (SYSTEM records its
+    cur["candidate"], the last one considered), admitted = whether any attempt was accepted. Used only by
+    STATIC-SYSTEM-ORDER, through SYSTEM's own OP.order_score; never updated during a run (no carry)."""
+    out = []
+    for lg in logs:
+        att = lg.get("attempts") or []
+        acc = [a for a in att if a.get("accept")]
+        last = (acc[-1] if acc else att[-1]) if att else {}
+        out.append({"ev_kind": lg.get("cluster"), "template": last.get("kind"), "admitted": bool(acc)})
+    return out
+
+
 def dev_cost(dev_ledgers):
     """Total cost of the development runs whose logs or witnesses an arm consumes: CPU, elapsed and checks summed over
     their ledgers (all events, acquisition included), plus each ledger's sha256 for the manifest."""
@@ -316,7 +334,14 @@ def build_state(arm, led, dev_logs=None, witnesses=None, dev_ledgers=None):
     elif arm == "CONVENTIONAL-0u":
         table = P.table_from_dev_logs(dev_logs or [], depth=0)
     ws, wrep = dedupe_report(witnesses or []) if arm == "RECHECK-WITNESS" else ([], {})
-    st = ArmState(arm, table=table, witnesses=ws)
+    hist = system_history_from_dev_logs(dev_logs or []) if arm == "STATIC-SYSTEM-ORDER" else None
+    st = ArmState(arm, table=table, witnesses=ws, history=hist)
+    if hist is not None:
+        dc = dev_cost(dev_ledgers)
+        led.acquire("system_history_from_dev_logs", charged_cpu_s=dc["cpu_s"], charged_elapsed_s=dc["elapsed_s"],
+                    charged_checks=dc["checks"], n_dev_ledgers=len(dc["ledger_sha256"]), dev_ledger_sha256=dc["ledger_sha256"],
+                    n_searches=len(dev_logs or []), n_history=len(hist),
+                    history_sha256=__import__("hashlib").sha256(json.dumps(hist, sort_keys=True).encode()).hexdigest())
     if table is not None or ws:
         dc = dev_cost(dev_ledgers)
         fields = {"n_dev_ledgers": len(dc["ledger_sha256"]), "dev_ledger_sha256": dc["ledger_sha256"]}
@@ -340,7 +365,7 @@ def run_full(arm, make_adapter, cap, salt, triage, dev_logs=None, witnesses=None
         meter = meter_factory() if meter_factory else None
         led = A.Ledger(arm, salt, c, meter)
         st = build_state(arm, led, dev_logs, witnesses, dev_ledgers)
-        if arm in NEEDS_TABLE and not dev_logs:
+        if arm in NEEDS_DEV_LOGS and not dev_logs:
             raise ValueError("%s needs development logs (spec 9F/10K)" % arm)
         return _run(arm, adapter, c, salt, triage, st, led, None).to_json()
     out = {"arm": arm, "cap": cap, "prefix": {}, "exact": {}, "prefix_vs_exact": {}}

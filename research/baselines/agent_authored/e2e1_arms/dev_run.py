@@ -81,6 +81,9 @@ def main(argv=None):
     ap.add_argument("--salt", required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])
+    ap.add_argument("--arm-localize", default="supplied", choices=["supplied", "both", "off"],
+                    help="give the arms SYSTEM's Run.localize family sites: in labels-supplied runs only (PI 05:23Z), in both "
+                         "label modes, or never")
     ap.add_argument("--cand-cap", type=int, required=True, help="SYSTEM's CAND_CAP as the prereg fixes it (asserted)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--dev-logs")
@@ -125,15 +128,17 @@ def main(argv=None):
     proto = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm, **akw)
     gate = TimedGate(G.LocalGateStub(SYSDEV.holdout_check(
         PA.ProtocolAdapter(clone, os.path.join(a.work, "gate_adapter"), [os.path.abspath(a.holdout)], m1_arm="R-label"))))
-    sh = S.EvoShim(proto, gate, system=sysd, expect_m1_vocabulary=proto.m1_vocab, gate_timeout_s=3600)
+    arm_loc = a.arm_localize == "both" or (a.arm_localize == "supplied" and a.labels == "supplied")
+    sh = S.EvoShim(proto, gate, system=sysd, expect_m1_vocabulary=proto.m1_vocab, gate_timeout_s=3600, arm_localize=arm_loc)
     dev_logs = json.load(open(a.dev_logs)) if a.dev_logs else None
     dev_ledgers = [json.load(open(x)) for x in a.dev_ledgers]
     witnesses = json.load(open(a.witnesses)) if a.witnesses else None
-    if a.arm in R.NEEDS_TABLE and not dev_logs:
+    if a.arm in R.NEEDS_DEV_LOGS and not dev_logs:
         raise SystemExit("%s needs --dev-logs" % a.arm)
     triage, triage_sha, triage_path = R.load_core_triage(os.path.dirname(edv0))
     led = A.Ledger(a.arm, a.salt, a.cap)
     st = R.build_state(a.arm, led, dev_logs, witnesses, dev_ledgers)
+    sh.sys_history = list(st.history)          # frozen SYSTEM-format history (STATIC-SYSTEM-ORDER); empty for other arms
     search_log = []
     status = "complete"
     try:
@@ -149,7 +154,9 @@ def main(argv=None):
            "system_closure_end": S.tree_closure(edv0),
            "code": R.manifest()["code"], "ledger": lj, "search_log": search_log, "witnesses_seen": sh.witnesses_seen,
            "rerun_log": sh.rerun_log, "readout": {str(f): A.readout(lj, f) for f in R.FRACTIONS},
-           "adapter_costs": proto.costs, "adapter_meta": sh.adapter_meta(), "adapter_kwargs": akw, "wall_s": round(time.time() - t_start, 1),
+           "adapter_costs": proto.costs, "adapter_meta": sh.adapter_meta(), "adapter_kwargs": akw,
+           "arm_localize": {"mode": a.arm_localize, "applied": arm_loc, "per_gap": {k: {x: y for x, y in v.items() if x != "log"}
+                                                                                    for k, v in sh.loc_info.items()}}, "wall_s": round(time.time() - t_start, 1),
            "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}, key=str),
            "per_gap": per_gap(sh)}
     with open(a.out, "w") as f:

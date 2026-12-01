@@ -138,6 +138,8 @@ def main(argv=None):
     ap.add_argument("--cand-cap", type=int, required=True)
     ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])
     ap.add_argument("--adapter-kwargs", default="{}", help="JSON kwargs for ProtocolAdapter, as SYSTEM's")
+    ap.add_argument("--arm-localize", default="supplied", choices=["supplied", "both", "off"],
+                    help="as dev_run: the arms get SYSTEM's Run.localize family sites (PI 05:23Z: labels-supplied runs)")
     ap.add_argument("--system-log", nargs="*", default=[], help="SYSTEM dev-run store logs: where its admitted candidates lie")
     a = ap.parse_args(argv)
     edv0 = os.path.abspath(a.edv0)
@@ -158,7 +160,8 @@ def main(argv=None):
     ad = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm,
                             **json.loads(a.adapter_kwargs))
     run = RUN.Run(ad, NullGate(), os.path.join(a.work, "system_log.jsonl"), cand_cap=a.cand_cap, seed=a.seed, labels=a.labels)
-    sh = S.EvoShim(ad, NullGate(), system=sysd, expect_m1_vocabulary=ad.m1_vocab)
+    arm_loc = a.arm_localize == "both" or (a.arm_localize == "supplied" and a.labels == "supplied")
+    sh = S.EvoShim(ad, NullGate(), system=sysd, expect_m1_vocabulary=ad.m1_vocab, arm_localize=arm_loc)
     triage, triage_sha, _ = R.load_core_triage(os.path.dirname(edv0))
     admitted = system_admitted(a.system_log)
     rows = []
@@ -181,7 +184,7 @@ def main(argv=None):
         loc_ids, raw_ids = {i for i, _ in sys_loc_c}, {i for i, _ in sys_raw_c}
         adm = place(admitted.get(gid, []), arm_ids, raw_ids, loc_ids)
         lk_vals = {json.dumps(v, sort_keys=True) for v in ((lk or {}).get("payload") or {}).get("values", [])}
-        sys_list = [d for _, d in sys_raw_c]
+        sys_list = [d for _, d in (sys_loc_c if arm_loc else sys_raw_c)]   # SYSTEM's list on the arm's own (non)localized gap
         knowledge = {"arm_knowledge_sha256": sh.item_meta(it).get("knowledge_sha256"),
                      "system_knowledge_sha256": hashlib.sha256(S_canon(run, sys_know).encode()).hexdigest(),
                      "length_record": lk, "length_values_already_in_arm_knowledge": sorted(lk_vals & values_of(arm_know)),
@@ -199,12 +202,13 @@ def main(argv=None):
             "cands": {"arm_pre_truncation_list_eq_system": [d for _, d in sh.system_list[gid]] == sys_list,
                       "n_vacuous_last": sh.item_meta(it).get("n_vacuous_last"), "arm": len(arm), "system_no_localize": len(sys_raw), "system": len(sys_loc),
                       "arm_eq_system_no_localize_ordered_list": arm == sys_raw,
-                      "arm_eq_system_set": set(arm) == set(sys_loc),
+                      "arm_eq_system_set": set(arm) == set(sys_loc), "arm_localized": arm_loc,
+                      "reachable_without_localize": (len(set(sys_raw) & set(sys_loc)) / float(len(set(sys_loc)))) if sys_loc else None,
                       "only_system": len(set(sys_loc) - set(arm)), "only_arm": len(set(arm) - set(sys_loc)),
                       "sha_arm_set": h(sorted(arm)), "sha_system_set": h(sorted(sys_loc))},
             "plan": {"arm_eq_system_no_localize": arm_plan == sys_plan_raw, "arm_eq_system": arm_plan == sys_plan_loc,
                      "sha_arm": h(arm_plan), "sha_system": h(sys_plan_loc), "n": None if arm_plan is None else len(arm_plan)}})
-    out = {"schema": "e2e1-arms-plan-compare/1", "labels": a.labels, "seed": a.seed, "cand_cap": a.cand_cap,
+    out = {"schema": "e2e1-arms-plan-compare/1", "labels": a.labels, "arm_localize": {"mode": a.arm_localize, "applied": arm_loc}, "seed": a.seed, "cand_cap": a.cand_cap,
            "system_closure": S.tree_closure(edv0), "triage_sha256": triage_sha,
            "system_logs": [{"path": p, "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()} for p in a.system_log], "rows": rows}
     with open(a.out, "w") as f:

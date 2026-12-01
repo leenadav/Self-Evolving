@@ -22,6 +22,15 @@ def fresh_key(salt, c):
     return (c["atoms"], salted_rank(salt, c["edit"]))
 
 
+def system_order_key(c):
+    """STATIC-SYSTEM-ORDER: SYSTEM's own order (run/edv0.py Run.acquire: routed first, vacuous last, family-site rank, then
+    OP.order_score on a FROZEN development history: conditional admit rate, then library frequency), ties by SYSTEM's list
+    position, as core.observe.order_candidates. The shim computes sys_score with SYSTEM's functions."""
+    if c.get("sys_score") is None:
+        raise ValueError("STATIC-SYSTEM-ORDER needs sys_score from SYSTEM's order (load_system sys_order)")
+    return (-c["sys_score"], c["_pos"])
+
+
 def spec_bit(c, spec_consts):
     """0 if any replacement constant of the candidate appears in the supplied spec for this family, else 1."""
     return 0 if spec_consts and any(str(v) in spec_consts for v in c.get("constants") or ()) else 1

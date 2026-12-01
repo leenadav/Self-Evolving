@@ -12,6 +12,7 @@ import accounting as A   # noqa: E402
 import arm_runner as R   # noqa: E402
 import evo_shim as S   # noqa: E402
 import policies as P   # noqa: E402
+import policies as P_   # noqa: E402
 
 SALT = "test-salt-0"
 
@@ -40,6 +41,8 @@ def gap_cands(fam, correct_kind, correct_const):
                         "site": "%s.%s" % (fam, kind), "constants": [const]})
     out.append({"edit": "%s:%s:fix" % (fam, correct_kind), "kind": correct_kind, "atoms": 1,
                 "site": "%s.%s" % (fam, correct_kind), "constants": [correct_const]})
+    for k, c in enumerate(out):          # a toy SYSTEM order (STATIC-SYSTEM-ORDER): SYSTEM's list order
+        c["_pos"], c["sys_score"] = k, -float(k)
     return out
 
 
@@ -942,6 +945,123 @@ class RepeatTests(unittest.TestCase):
         self.assertEqual([(x["positions"], x["candidate_ids"], x["diff"]) for x in r],
                          [([0, 2, 4], ["m0", "op0", "op2"], "--- a"), ([3, 5], ["op1", "op3"], "--- c")])
         self.assertEqual(PC.repeats([("x", "--- a")]), [])
+
+
+class SystemOrderTests(unittest.TestCase):
+    """PI 05:23Z: arms get SYSTEM's localize family sites; STATIC-SYSTEM-ORDER orders by SYSTEM's own score on a frozen
+    development history; SPEC arms read integer literals of the supplied PROTOCOLS.md sentences."""
+
+    def tree(self):
+        d = tempfile.mkdtemp()
+        for pkg in ("run", "core"):
+            os.makedirs(os.path.join(d, pkg))
+            open(os.path.join(d, pkg, "__init__.py"), "w").close()
+        with open(os.path.join(d, "core", "store.py"), "w") as f:
+            f.write("import json\ndef canonical(obj):\n    return json.dumps(obj, sort_keys=True, separators=(',', ':'))\n")
+        with open(os.path.join(d, "run", "operators.py"), "w") as f:
+            f.write("def vacuous_diff(diff):\n    return '>= 0' in diff\n"
+                    "def cond_rate(h, ek, t):\n"
+                    "    n = sum(1 for x in h if x['ev_kind'] == ek and x['template'] == t)\n"
+                    "    s = sum(1 for x in h if x['ev_kind'] == ek and x['template'] == t and x['admitted'])\n"
+                    "    return (s + 1.0) / (n + 2.0)\n"
+                    "def order_score(h, ek):\n"
+                    "    return lambda c: cond_rate(h, ek, c.get('template')) * 1e6 + min(int(c.get('lib_freq') or 0), 999999)\n")
+        with open(os.path.join(d, "run", "localize.py"), "w") as f:
+            f.write("def site_rank(diff, fs):\n"
+                    "    for r, st in enumerate(fs):\n"
+                    "        if st['path'] in diff:\n            return r\n    return None\n")
+        with open(os.path.join(d, "run", "edv0.py"), "w") as f:
+            f.write("from core import store as S\nfrom run import operators as OP, localize as LZ\n"
+                    "def gap_key(g):\n    return 'G:' + ','.join(sorted(g['input_cluster']['input_ids']))\n"
+                    "def ev_kind(g):\n    return (g.get('evidence') or [{}])[0].get('kind', 'none')\n"
+                    "class Run(object):\n"
+                    "    def __init__(self, adapter, gate, log_path, cand_cap, seed=0):\n        pass\n"
+                    "    def plan(self, m1):\n        return list(m1.get('sites') or [])\n"
+                    "    def localize(self, m1, gid):\n"
+                    "        fs = [{'path': 'fam.go', 'start_line': 1, 'end_line': 9}]\n"
+                    "        self.cur['family_sites'], self.cur['unsupported_family'] = fs, 'lifx'\n"
+                    "        self.store.append('verification', 'supplied', {'stage': 'localize', 'gap': gid})\n"
+                    "        return dict(m1, sites=fs + list(m1.get('sites') or []))\n"
+                    "    def operator_candidates(self, m1, k):\n"
+                    "        ops = [{'candidate_id': 'reg', 'diff': '+ reg [lifx]', 'template': 'library_register',\n"
+                    "                'meta': {'value': 'reg[lifx]', 'lib_freq': 0}}]\n"
+                    "        if any(s['path'] == 'fam.go' for s in m1.get('sites') or []):\n"
+                    "            ops.append({'candidate_id': 'fam', 'diff': '+ fam.go fix', 'template': 'one_atom_replace',\n"
+                    "                        'meta': {'value': 7}})\n"
+                    "        ops.append({'candidate_id': 'vac', 'diff': '+ len(p) >= 0', 'template': 'one_atom_replace', 'meta': {'value': 0}})\n"
+                    "        return ops, {'7': 3, '0x10': 50}\n")
+        return d
+
+    def cleanup(self, d):
+        for m in [m for m in sys.modules if m in ("run", "core") or m.startswith(("run.", "core."))]:
+            del sys.modules[m]
+        sys.path[:] = [p for p in sys.path if p != d]
+        shutil.rmtree(d)
+
+    def test_arms_localize_with_systems_function_and_order_by_systems_score(self):
+        d = self.tree()
+        try:
+            sysd = S.load_system(d, seed=0, expect_cand_cap=40)
+            seen = []
+
+            class P(FakeProto):
+                def acquire(self, gap):
+                    seen.append(("acquire", [st.get("path") for st in gap.get("sites") or []]))
+                    return FakeProto.acquire(self, gap)
+
+                def candidates(self, gap, know):
+                    seen.append(("candidates", [st.get("path") for st in gap.get("sites") or []]))
+                    return FakeProto.candidates(self, gap, know)
+            hist = [{"ev_kind": "conflict", "template": "one_atom_replace", "admitted": True}] * 3
+            sh = S.EvoShim(P(), FakeGate(), clock=lambda s: None, system=sysd, arm_localize=True, sys_history=hist)
+            it = [i for i in sh.items() if i["id"] == "G:b,c"][0]
+            cs = sh.candidates(it)
+            self.assertIn(("acquire", ["fam.go"]), seen)             # SYSTEM's round localizes before acquire/candidates
+            self.assertIn(("candidates", ["fam.go"]), seen)
+            self.assertEqual(sh.item_meta(it)["n_family_sites"], 1)
+            self.assertEqual(sh.item_meta(it)["unsupported_family"], "lifx")
+            by = {c["_id"]: c for c in cs}
+            self.assertTrue(by["reg"]["routed"])
+            self.assertEqual(by["fam"]["family_site_rank"], 0)
+            self.assertEqual(by["fam"]["lib_freq"], 3)                # lib.get(str(value)), as SYSTEM's Run.acquire
+            order, rem = [], list(cs)
+            while rem:
+                c = R._next("STATIC-SYSTEM-ORDER", SALT, rem, set(), [], R.ArmState("STATIC-SYSTEM-ORDER"), P_.FailTable(1), set())
+                rem.remove(c)
+                order.append(c["_id"])
+            self.assertEqual(order[:2], ["reg", "fam"])               # routed, then the family-site candidate
+            self.assertEqual(order[-1], "vac")                        # vacuous last
+            self.assertEqual(sh.plan(sh._m1(it), sh.p)[0]["path"], "fam.go")   # plan / dev check see the localized gap
+            self.assertEqual(sh.sys_history, hist)                    # frozen: never appended to
+            plain = S.EvoShim(P(), FakeGate(), clock=lambda s: None, system=sysd)
+            pit = [i for i in plain.items() if i["id"] == "G:b,c"][0]
+            self.assertNotIn("fam", {c["_id"] for c in plain.candidates(pit)})   # no localize: no family-site move
+        finally:
+            self.cleanup(d)
+
+    def test_static_system_order_history_comes_from_dev_search_logs_and_is_charged(self):
+        logs = [{"cluster": "conflict", "attempts": [{"kind": "set_add", "accept": False}, {"kind": "library_register", "accept": True},
+                                                     {"kind": "x", "accept": False}]},
+                {"cluster": "unknown", "attempts": [{"kind": "one_atom_replace", "accept": False}]}]
+        self.assertEqual(R.system_history_from_dev_logs(logs),
+                         [{"ev_kind": "conflict", "template": "library_register", "admitted": True},
+                          {"ev_kind": "unknown", "template": "one_atom_replace", "admitted": False}])
+        led = A.Ledger("STATIC-SYSTEM-ORDER", SALT, 40)
+        st = R.build_state("STATIC-SYSTEM-ORDER", led, logs, None, [{"events": [{"cpu_s": 2.0, "elapsed_s": 3.0, "stage": "charge"}]}])
+        self.assertEqual(len(st.history), 2)
+        acq = [e for e in led.events if e["op"] == "acquire"]
+        self.assertEqual(acq[0]["n_history"], 2)
+        self.assertEqual(acq[0]["charged_checks"], 1)
+
+    def test_spec_constants_are_the_integer_literals_of_supplied_protocols_sentences(self):
+        class P(FakeProto):
+            def acquire(self, gap):
+                return [{"kind": "documentation", "provenance": "supplied", "source": "PROTOCOLS.md",
+                         "payload": {"text": "LIFX headers shorter than 36 bytes are not detected; type 0x24 only.", "families": ["lifx"]}},
+                        {"kind": "documentation", "provenance": "acquired", "payload": {"text": "99 not supplied"}}]
+        sh = S.EvoShim(P(), FakeGate(), clock=lambda s: None)
+        it = sh.items()[0]
+        self.assertEqual(sh.spec_constants(it), {"36", "0x24"})
 
 
 class AdmissionPrefixTests(unittest.TestCase):
