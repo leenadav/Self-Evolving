@@ -5,7 +5,8 @@
 
 Dropped or rewritten, and nothing else:
   - record fields entry_sha256 and prev (the hash chain depends on the dropped fields below);
-  - any payload key, at any depth, whose name matches TIMING (wall clock, CPU, elapsed, durations, performance timings);
+  - any payload key, at any depth, whose name matches TIMING (wall clock, CPU, elapsed, durations, performance timings, and
+    an artifact's acquisition_cost, which is CPU seconds);
   - in every string: the run's WORKDIR prefix becomes <WORK>, the replay tempdirs /tmp/evo_* become <TMP>.
 On stderr, one JSON line {"dropped_keys": {name: count}, "records": n}: every key name the run dropped, so a reader can
 check that only timing keys (and entry_sha256/prev) were removed.
@@ -15,7 +16,7 @@ import json
 import re
 import sys
 
-TIMING = re.compile(r"(^wall_t$|cpu|seconds|elapsed|_ms$|_ns$|^ns_|^ms_|^time|_time$|^dataplane_perf$|^perf$|^started$|^ended$)")
+TIMING = re.compile(r"(^wall_t$|^acquisition_cost$|cpu|seconds|elapsed|_ms$|_ns$|^ns_|^ms_|^time|_time$|^dataplane_perf$|^perf$|^started$|^ended$)")
 TMP = re.compile(r"/tmp/evo_[A-Za-z0-9_]+")
 
 
