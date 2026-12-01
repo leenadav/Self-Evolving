@@ -2,7 +2,7 @@
 """EDv0 development run: all three dev knockouts applied to ONE isolated clone (D0), then the loop runs with no gap named to it.
 
   python3 -B run/dev_run.py --work DIR --traffic traffic_dev.jsonl --holdout traffic_holdout.jsonl [--labels supplied|withheld]
-                            [--gate stub|isolated] [--gate-root /srv/edv0] [--max-rounds 12] --cand-cap N [--expect-cand-cap N] [--repo PD]
+                            [--gate stub|isolated] [--gate-root /srv/edv0 --gate-timeout-s S] [--max-rounds 12] --cand-cap N [--expect-cand-cap N] [--repo PD]
                             [--base COMMIT --knockout-patch FILE [--knockout-patch FILE ...]]
 
 --knockout-patch (repeatable) applies unified-diff knockouts (patch -p1, refused unless each applies cleanly) instead of the
@@ -55,6 +55,8 @@ def main():
     ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])
     ap.add_argument("--gate", default="stub", choices=["stub", "isolated"])
     ap.add_argument("--gate-root", default="/srv/edv0")
+    ap.add_argument("--gate-timeout-s", type=float, help="--gate isolated: how long to wait for each gate view (the gate lane's measured "
+                    "worst case); required there, no default. A timeout is logged as a gate ERROR, never a reject")
     ap.add_argument("--max-rounds", type=int, default=12)
     ap.add_argument("--cand-cap", type=int, required=True, help="per-gap cap in checks (prereg §5); no default")
     ap.add_argument("--localize", default="add", choices=["add", "reorder", "off"],
@@ -89,7 +91,9 @@ def main():
     if a.gate == "stub":
         gate = G.LocalGateStub(holdout_check(A.ProtocolAdapter(clone, os.path.join(a.work, "gate_adapter"), [a.holdout], m1_arm="R-label")))
     else:
-        gate = G.GateClient(a.gate_root)
+        if not a.gate_timeout_s or a.gate_timeout_s <= 0:
+            sys.exit("--gate isolated needs --gate-timeout-s (the gate lane's measured worst case)")
+        gate = G.GateClient(a.gate_root, timeout_s=a.gate_timeout_s)
     run = E.Run(ad, gate, os.path.join(a.work, "run.jsonl"), cand_cap=a.cand_cap, labels=a.labels,
                 expect_cand_cap=a.expect_cand_cap, localize=a.localize,
                 length_knowledge=not a.no_length_knowledge, expect_m1_arm=a.expect_m1_arm)

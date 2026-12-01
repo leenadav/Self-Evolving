@@ -142,7 +142,7 @@ class Run(object):
         self.store.append("verification", "supplied", {"stage": "run_start", "gate": gate.kind, "adapter": type(adapter).__name__,
                                                        "tree": adapter.tree_id(), "cand_cap": cand_cap, "expect_cand_cap": expect_cand_cap, "budget_unit": "checks", "labels": labels, "localize": localize, "length_knowledge": bool(length_knowledge), "economics_decides": DECIDE,
                                                        "m1_vocabulary": vocab, "m1_arm": m1_arm, "expect_m1_arm": expect_m1_arm,
-                                                       "adapter_meta": meta,
+                                                       "adapter_meta": meta, "gate_timeout_s": getattr(gate, "timeout_s", None),
                                                        "boundary_share": O.BOUNDARY_SHARE})
 
     # ---- core stages -------------------------------------------------------------------------------------------
@@ -483,8 +483,10 @@ class Run(object):
         self.gate.submit(req)
         res = self.gate.result(rid)
         cur["gate"] = {"kind": self.gate.kind, "request_id": rid, "result": res}
-        if res is None:
-            cur["stage"] = "gate:timeout"
+        if res is None:   # CF 02:30Z: a gate timeout is an ERROR (its submission check is charged above), admits nothing, and is
+            # never a reject or a close; run_end counts it apart (gate_errors). Same for every arm.
+            cur["stage"] = "gate:error:timeout"
+            cur["gate_error"] = "timeout"
             return {"verdict": C.UNKNOWN, "trace": {"gate": cur["gate"]}}
         if res["accept"]:
             cur["stage"] = "admitted"
@@ -561,6 +563,7 @@ class Run(object):
         counts = self.gate.kind == "gate: isolated"
         summary = {"stage": "run_end", "attempts": len(out), "admitted": admitted, "streak": streak, "goal_met": streak >= need and replay_ok and counts,
                    "replay_ok": replay_ok, "gate": self.gate.kind, "by_stage": {a["gap"]: a["stage"] for a in out},
-                   "checks": self.check_counts()}
+                   "checks": self.check_counts(),
+                   "gate_errors": sum(1 for a in out if str(a.get("stage") or "").startswith("gate:error"))}
         self.store.append("verification", "acquired", summary)
         return summary

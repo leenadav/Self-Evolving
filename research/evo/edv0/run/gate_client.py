@@ -37,8 +37,10 @@ def check_request(req):
 class GateClient(object):
     kind = "gate: isolated"
 
-    def __init__(self, root="/srv/edv0", poll_s=1.0):
-        self.root, self.poll_s = root, poll_s
+    def __init__(self, root="/srv/edv0", poll_s=1.0, timeout_s=None):
+        """timeout_s: how long result() waits for a view, a run parameter (dev_run --gate-timeout-s, set from the gate lane's measured
+        worst case; CF 02:30Z). None (no parameter given) refuses result(): no wait length is hardcoded here."""
+        self.root, self.poll_s, self.timeout_s = root, poll_s, timeout_s
 
     def submit(self, req):
         body = check_request(req)
@@ -50,7 +52,11 @@ class GateClient(object):
         os.rename(tmp, os.path.join(spool, req["request_id"] + ".json"))
         return req["request_id"]
 
-    def result(self, request_id, timeout_s=600.0):
+    def result(self, request_id, timeout_s=None):
+        """The learner view, or None when none arrived within the wait (the caller logs that as a gate ERROR, never a reject)."""
+        timeout_s = self.timeout_s if timeout_s is None else timeout_s
+        if timeout_s is None:
+            raise GateError("no gate timeout: pass --gate-timeout-s (the gate lane's measured worst case)")
         view = os.path.join(self.root, "view")
         end = time.time() + timeout_s
         while True:
