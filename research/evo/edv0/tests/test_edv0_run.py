@@ -573,6 +573,24 @@ class AfterGateReject(unittest.TestCase):
         self.assertTrue(any(p.get("stage") == "continue_end" and p["tally"].get("duplicate_skipped") for p in recs), "the toy has duplicates")
         del s
 
+    def test_a_halted_or_erroring_gate_stops_the_continuation(self):
+        for rc in ("gate-halted", "error: B", "error: request"):
+            self.setUp()
+            seen = {}
+
+            def check(req, rc=rc):
+                seen[req["gap_id"]] = seen.get(req["gap_id"], 0) + 1
+                return False, rc
+            log = os.path.join(self.work, "dead.jsonl")
+            s = E.Run(self.ad, G.LocalGateStub(check), log, cand_cap=200).run(max_rounds=10, need=99)
+            self.assertEqual(s["admitted"], [])
+            self.assertTrue(seen and all(v == 1 for v in seen.values()), (rc, seen))
+            ends = [p for p in self._recs(log) if p.get("stage") == "continue_end"]
+            self.assertEqual(sorted(p["gap"] for p in ends), sorted(seen))
+            self.assertTrue(all(p["reason"] == "gate:" + rc for p in ends))
+        self.assertTrue(E.is_plain_reject("reject: rejected by B"))
+        self.assertTrue(E.is_plain_reject("test_reject"))
+
     def test_accounting_equals_the_arms(self):
         """Replays SYSTEM's own per-candidate dev decisions and the gate's answers through arm_runner.py's charge rule (start
         at the gap's observation charges; before a candidate, stop if cap - n < 2; dev check +1; a submittable one is

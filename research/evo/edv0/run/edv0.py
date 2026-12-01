@@ -111,6 +111,12 @@ def rank_by_contract(gaps, observations=None):
     return sorted(labelled, key=lambda gc: CONTRACT_RANK[gc[1]])
 
 
+def is_plain_reject(reason_class):
+    """True for a gate REJECT that lets the gap go on down its list; False for "gate-halted" and any "error:*" class."""
+    rc = str(reason_class or "")
+    return rc != "gate-halted" and not rc.startswith("error:")
+
+
 class GateTimeoutVoid(Exception):
     """A gate view did not arrive in time. The gate may still decide later and move D_k without the run knowing, so the run is
     VOID: it stops at once and run_end says "inconclusive: gate timeout" (CF option 2, PI 02:33Z). Same rule for every arm."""
@@ -559,6 +565,11 @@ class Run(object):
             cur["stage"] = "gate:reject:%s" % res["reason_class"]
             rejects.append({"candidate_id": cand["candidate_id"], "request_id": cur["gate"]["request_id"], "reason_class": res["reason_class"]})
             if self.after_reject != "continue":
+                break
+            if not is_plain_reject(res["reason_class"]):   # a halted or erroring gate: no budget is spent on it (CF nit, #391)
+                cur["continuation_stopped"] = res["reason_class"]
+                self.store.append("verification", "acquired", {"stage": "continue_end", "gap": gap["id"], "reason": "gate:" + str(res["reason_class"]),
+                                                               "checks": self.checks.get(gap["id"], 0), "cap": self.cap})
                 break
             nxt = self._next_after_reject(gap)
             if nxt is None:
