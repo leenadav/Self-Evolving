@@ -269,18 +269,23 @@ else:
         json.dump(sorted(pfail), f)
 cst, cfail = job(rid + "-probe", "probe", admitted + [req["diff"]])
 new = None if cfail is None else sorted(cfail - pfail)
-added["length_probe"] = {"parent_failures": len(pfail), "new_failures": None if new is None else len(new),
-                         "completed": cfail is not None, "jobs_cpu_s": JOB_CPU.get("probe", 0.0)}
+# anchor_panic_count (the CF's condition for a parent anchor): how many probe lengths make the parent D_k itself panic, on any
+# transport, hint or pattern. Logged in the ledger and in the reason of every verdict from here on (the learner never sees reasons).
+anchor_panics = len({x.split("|")[3] for x in pfail if x.endswith("|panic")})
+added["length_probe"] = {"parent_failures": len(pfail), "anchor_panic_count": anchor_panics,
+                         "new_failures": None if new is None else len(new), "completed": cfail is not None,
+                         "jobs_cpu_s": JOB_CPU.get("probe", 0.0)}
+AP = " anchor_panics=%d" % anchor_panics
 if new is None:
-    out("REJECT", "B:length-probe incomplete", metrics)
+    out("REJECT", "B:length-probe incomplete" + AP, metrics)
 if new:
-    out("REJECT", "B:length-probe %d" % len(new), metrics)
+    out("REJECT", "B:length-probe %d" % len(new) + AP, metrics)
 if regress:
-    out("REJECT", "B:retention %d" % len(regress), metrics)
+    out("REJECT", "B:retention %d" % len(regress) + AP, metrics)
 if gain < int(crit.get("min_holdout_gain", 1)):
-    out("REJECT", "B:no-holdout-gain", metrics)
+    out("REJECT", "B:no-holdout-gain" + AP, metrics)
 if crit.get("go_test", True):
     tst, _ = job(rid + "-test", "test", admitted + [req["diff"]])
     if not tst["ok"]:
-        out("REJECT", "B:go-test", metrics)
-out("ACCEPT", "A:edv0-v1 B:retention-ok repairs=%d gain=%d checks=vg,lp C:not-run" % (len(repairs), gain), metrics)
+        out("REJECT", "B:go-test" + AP, metrics)
+out("ACCEPT", "A:edv0-v1 B:retention-ok repairs=%d gain=%d checks=vg,lp C:not-run" % (len(repairs), gain) + AP, metrics)

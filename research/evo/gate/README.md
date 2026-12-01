@@ -142,6 +142,17 @@ differs. **Costs:** the broker measures each sandboxed job's CPU; the ledger's `
 (`build-replay`, `probe`, `test`) and `gate_added_checks` (checks hash, vacuous-guard findings and CPU, probe parent/new failures).
 The learner sees only `reject: rejected by B`.
 
+**What these checks are not (the CF's #386 notes).** (F1) G1's `probe.json` is written by the candidate's own go test process,
+so a malicious candidate could forge `failures: []`: G1 is candidate-influenceable, like the sandbox-reported replay wall time.
+Because the check is reject-only, a forgery can only give back what the check adds, never an accept that the other checks refuse.
+(F2) The `go test ./...` job runs candidate code with the whole base tree in view, frozen answers included (its tests read
+`migration/`). Its only channel out is pass or fail, which is the per-submission accept bit already declared. (F3) G3 is a text
+heuristic, ruleset `vacuous-guard/v1`, and it is not complete (other constants, `x - x`, guards split across hunks): it is a
+reject-only flag for the ko-lifx class, not a proof of vacuity. **anchor_panic_count** (the CF's condition for the parent anchor):
+for every request that reaches G1, the number of probe lengths on which the parent D_k itself panics is in the ledger
+(`gate_added_checks.length_probe.anchor_panic_count`) and at the end of the verdict's reason (`anchor_panics=k`); the learner
+sees neither.
+
 **V-E2 self-test** (`tests/e2e_edv0_backend.py`, `Edv0AddedChecksSelfTest`, the loop lane's files in `edv0/gate_selftest/`): on
 352b00c + the ko-lifx knockout, d6b67ac's candidate (`< 37` to `< 0`) is `REJECT B:vacuous-guard 1`; a variant that dodges the
 rules (`< 1`) is `REJECT B:length-probe 6`; the true inverse is `ACCEPT` with 0 new probe failures. On ko-tacacs the bad version

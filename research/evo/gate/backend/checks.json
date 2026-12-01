@@ -1,6 +1,6 @@
 {
  "fuzz_smoke": {
-  "status": "dropped",
+  "status": "G2 DROPPED (nondeterministic)",
   "why": "Go fuzzing is not deterministic here even with GODEBUG=fuzzseed=0, -parallel 1 and -fuzztime Nx: two runs of FuzzFramedNeverPanics on the same tree (go1.27.4, fresh fuzz cache) kept different new corpus entries, so 'two runs on the anchor identical' fails and the check is dropped (PI 21:50Z: otherwise drop it). The deterministic part, every committed seed corpus entry of every Fuzz target, runs in go test ./..., which the backend requires."
  },
  "length_probe": {
@@ -8,6 +8,7 @@
   "input_buffers": "each call gets a fresh copy whose capacity equals its length (nil at length 0), so a read past the end panics",
   "lengths": "every n in 0..lmax",
   "lmax": 1500,
+  "logged": "anchor_panic_count: the number of probe lengths on which the parent D_k itself panics, in the ledger and as anchor_panics=k in every verdict reason after G1",
   "patterns": [
    "zeros",
    "random",

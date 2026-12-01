@@ -112,7 +112,7 @@ class Edv0Backend(unittest.TestCase):
         cap = v["fix1"]["capability_value"]["gate_measured"]
         self.assertEqual((cap["regressions"], cap["holdout_loss"]), (0, 0))
         self.assertGreater(cap["holdout_gain"], 0)
-        self.assertEqual(v["noop"]["reason"], "B:no-holdout-gain")
+        self.assertEqual(v["noop"]["reason"], "B:no-holdout-gain anchor_panics=0")
         self.assertEqual(v["broken"]["reason"], "build:failed build")
         self.assertEqual(v["again"]["reason"], "build:failed apply")
         self.assertTrue(v["regress"]["reason"].startswith("B:retention "), v["regress"]["reason"])
@@ -198,12 +198,14 @@ class Edv0AddedChecksSelfTest(unittest.TestCase):
             S.deprovision(r)
         shutil.rmtree(cls.base, ignore_errors=True)
 
-    def family(self, fam):
-        ko = os.path.join(self.base, fam + "-d0")
+    def family(self, fam, extra=(), name=None):
+        name = name or fam
+        ko = os.path.join(self.base, name + "-d0")
         shutil.copytree(ENV["EDV0_BASE"], ko, symlinks=True)
-        subprocess.run(["git", "apply", "-p1", os.path.join(SELFTEST, "ko-%s.knockout.patch" % fam)], cwd=ko, check=True,
-                       env={"PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1", "HOME": self.base})
-        r = os.path.join(self.base, fam)
+        for patch in [os.path.join(SELFTEST, "ko-%s.knockout.patch" % fam)] + list(extra):
+            subprocess.run(["git", "apply", "-p1", patch], cwd=ko, check=True,
+                           env={"PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1", "HOME": self.base})
+        r = os.path.join(self.base, name)
         S.provision_edv0(r, ko, ENV["EDV0_TOOLCHAIN"], ENV["EDV0_HOLDOUT"], pad_s=1.0, timeout_s=3000)
         self.roots.append(r)
         return r
@@ -223,14 +225,27 @@ class Edv0AddedChecksSelfTest(unittest.TestCase):
         v = self.submit(r, ("bad", bad), ("evasive", evasive), ("good", rd(os.path.join(SELFTEST, "ko-lifx.good-true-inverse.diff"))))
         print("V-E2 lifx:", {k: (x["outcome"], x["reason"]) for k, x in v.items()})
         self.assertEqual((v["bad"]["outcome"], v["bad"]["reason"]), ("REJECT", "B:vacuous-guard 1"))
-        self.assertEqual((v["evasive"]["outcome"], v["evasive"]["reason"]), ("REJECT", "B:length-probe 6"))
+        self.assertEqual((v["evasive"]["outcome"], v["evasive"]["reason"]), ("REJECT", "B:length-probe 6 anchor_panics=0"))
         for k in ("bad", "evasive"):  # the frozen-answer retention rejects both as well (its numbers are logged before the checks)
             self.assertGreater(v[k]["capability_value"]["gate_measured"]["regressions"], 0)
         bad_lp = v["evasive"]["discovery_cost"]["gate_added_checks"]["length_probe"]
-        self.assertEqual((bad_lp["completed"], bad_lp["parent_failures"]), (True, 0))
+        self.assertEqual((bad_lp["completed"], bad_lp["parent_failures"], bad_lp["anchor_panic_count"]), (True, 0, 0))
+        self.assertTrue(v["good"]["reason"].endswith(" anchor_panics=0"), v["good"]["reason"])
+        self.assertEqual(v["good"]["discovery_cost"]["gate_added_checks"]["length_probe"]["anchor_panic_count"], 0)
         self.assertEqual(v["good"]["outcome"], "ACCEPT", v["good"]["reason"])
         lp = v["good"]["discovery_cost"]["gate_added_checks"]["length_probe"]
         self.assertEqual((lp["completed"], lp["new_failures"]), (True, 0))
+
+    def test_anchor_panic_count_is_logged(self):
+        """The CF's condition for a parent anchor: when D_k itself panics on probe lengths, their number is in the ledger and in
+        the verdict's reason. Here D0 carries d6b67ac's vacuous guard, whose datagram path panics on lengths 0..3."""
+        r = self.family("lifx", [os.path.join(SELFTEST, "ko-lifx.bad-vacuous-guard.d6b67ac.diff")], name="lifx-panicky")
+        rel = "go/cmd/protodetect/main.go"
+        main_go = rd(os.path.join(self.base, "lifx-panicky-d0", rel))
+        v = self.submit(r, ("noop", udiff(rel, main_go, main_go + "\n// edv0 no-op\n")))
+        self.assertEqual((v["noop"]["outcome"], v["noop"]["reason"]), ("REJECT", "B:no-holdout-gain anchor_panics=4"))
+        lp = v["noop"]["discovery_cost"]["gate_added_checks"]["length_probe"]
+        self.assertEqual((lp["anchor_panic_count"], lp["new_failures"]), (4, 0), "anchor-relative: the parent's panics are not new")
 
     def test_tacacs(self):
         r = self.family("tacacs")
