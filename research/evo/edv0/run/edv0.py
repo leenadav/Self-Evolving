@@ -113,7 +113,7 @@ def rank_by_contract(gaps, observations=None):
 
 class Run(object):
     def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
-                 length_knowledge=True):
+                 length_knowledge=True, expect_m1_arm=None):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -124,6 +124,13 @@ class Run(object):
             raise ValueError("cand_cap must be a positive int (checks per gap)")
         if expect_cand_cap is not None and expect_cand_cap != cand_cap:
             raise ValueError("cand_cap %r differs from the registered cap %r" % (cand_cap, expect_cand_cap))
+        meta = adapter.run_meta() if hasattr(adapter, "run_meta") else None
+        vocab = (meta or {}).get("m1_vocabulary", getattr(adapter, "m1_vocab", None))
+        m1_arm = (meta or {}).get("m1_arm", getattr(adapter, "m1_arm", None))
+        if vocab is not None and vocab != "exact":   # PI 01:44Z: every counted arm reads M1 with the exact vocabulary
+            raise ValueError("m1_vocabulary %r is not 'exact'" % (vocab,))
+        if expect_m1_arm is not None and m1_arm != expect_m1_arm:
+            raise ValueError("m1_arm %r differs from the registered %r" % (m1_arm, expect_m1_arm))
         self.checks = {}
         self.ad, self.gate, self.cap, self.seed, self.labels = adapter, gate, cand_cap, seed, labels
         self.store = S.Store(log_path)
@@ -134,8 +141,8 @@ class Run(object):
                            make_artifact=self.make_artifact)
         self.store.append("verification", "supplied", {"stage": "run_start", "gate": gate.kind, "adapter": type(adapter).__name__,
                                                        "tree": adapter.tree_id(), "cand_cap": cand_cap, "expect_cand_cap": expect_cand_cap, "budget_unit": "checks", "labels": labels, "localize": localize, "length_knowledge": bool(length_knowledge), "economics_decides": DECIDE,
-                                                       "m1_vocabulary": getattr(adapter, "m1_vocab", None),
-                                                       "adapter_meta": adapter.run_meta() if hasattr(adapter, "run_meta") else None,
+                                                       "m1_vocabulary": vocab, "m1_arm": m1_arm, "expect_m1_arm": expect_m1_arm,
+                                                       "adapter_meta": meta,
                                                        "boundary_share": O.BOUNDARY_SHARE})
 
     # ---- core stages -------------------------------------------------------------------------------------------

@@ -577,3 +577,28 @@ class ByteValues(unittest.TestCase):
         self.assertEqual(PA.byte_values_record([]), None)
         many = PA.byte_values_record([bytes([i]) for i in range(20)])
         self.assertEqual(many["payload"]["by_offset"]["0"], [0, 19])   # more than 8 distinct: min and max
+
+
+class M1ArmAssertions(unittest.TestCase):
+    """PI 01:44Z: the driver asserts m1_vocabulary == "exact" and the registered m1_arm, and logs both in run_start."""
+
+    def make(self, meta, **kw):
+        class Ad(object):
+            m1_vocab = meta.get("m1_vocabulary")
+
+            def tree_id(self):
+                return "t"
+
+            def run_meta(self):
+                return dict(meta)
+        d = tempfile.mkdtemp()
+        return E.Run(Ad(), G.LocalGateStub(lambda r: (False, "x")), os.path.join(d, "l.jsonl"), cand_cap=5, **kw), d
+
+    def test_vocabulary_must_be_exact_and_the_arm_must_match(self):
+        r, d = self.make({"m1_vocabulary": "exact", "m1_arm": "R-label"}, expect_m1_arm="R-label")
+        start = list(S.read_records(os.path.join(d, "l.jsonl")))[0]["payload"]
+        self.assertEqual((start["m1_vocabulary"], start["m1_arm"], start["expect_m1_arm"]), ("exact", "R-label", "R-label"))
+        with self.assertRaises(ValueError):
+            self.make({"m1_vocabulary": "loose", "m1_arm": "R-label"})
+        with self.assertRaises(ValueError):
+            self.make({"m1_vocabulary": "exact", "m1_arm": "R-none"}, expect_m1_arm="R-label")
