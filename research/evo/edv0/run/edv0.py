@@ -122,12 +122,14 @@ class GateTimeoutVoid(Exception):
 
 class Run(object):
     def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
-                 length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None):
+                 length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue"):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
         assert localize in ("add", "reorder", "off")   # "reorder": the PI's dev-only ablation (M1 sites reordered, none added)
         self.localize_mode = localize
+        assert after_reject in ("continue", "stop")   # "stop": the 84cab5c behaviour (one gate submission per gap), for comparison
+        self.after_reject = after_reject
         self.use_length_knowledge = bool(length_knowledge)   # False: the CF's dev-only ablation (with localize="off")
         if not isinstance(cand_cap, int) or cand_cap < 1:
             raise ValueError("cand_cap must be a positive int (checks per gap)")
@@ -157,7 +159,7 @@ class Run(object):
         self.store.append("verification", "supplied", {"stage": "run_start", "gate": gate.kind, "adapter": type(adapter).__name__,
                                                        "tree": adapter.tree_id(), "cand_cap": cand_cap, "expect_cand_cap": expect_cand_cap, "budget_unit": "checks", "labels": labels, "localize": localize, "length_knowledge": bool(length_knowledge), "economics_decides": DECIDE,
                                                        "m1_vocabulary": vocab, "m1_arm": m1_arm, "expect_m1_arm": expect_m1_arm,
-                                                       "adapter_meta": meta, "gate_timeout_s": gate_timeout_s, "gate_worst_case_s": gate_worst_case_s,
+                                                       "adapter_meta": meta, "gate_timeout_s": gate_timeout_s, "gate_worst_case_s": gate_worst_case_s, "after_reject": after_reject,
                                                        "boundary_share": O.BOUNDARY_SHARE})
 
     # ---- core stages -------------------------------------------------------------------------------------------
@@ -364,9 +366,39 @@ class Run(object):
                                                        "n_routed_first": sum(1 for c in ordered if c["meta"]["routed"]), "unsupported_family": ufam,
                                                        "order": [[c["candidate_id"], c["template"], c["meta"]["inputs"]] for c in ordered]})
         tally = {"built": 0, "build_failed": 0, "witness_invalid": 0, "dev_invalid": 0, "dev_unknown": 0}
-        chosen = None
         tally["budget_exhausted"] = False
-        for c in ordered:
+        it = iter(ordered)
+        built = set()
+        chosen = self._scan(gap, m1, it, tally, built)
+        # kept for this gap's round only: after a gate REJECT, verify() continues down the same list (never across gaps)
+        self._cont = {"gap": gap["id"], "m1": m1, "it": it, "tally": tally, "built": built, "shared": shared}
+        cur["tally"], cur["n_candidates"] = tally, len(ordered)
+        cur["discovery_cpu_s"] = cpu_s() - t1
+        if not ordered:
+            cur["stage"] = "acquire:none"
+            return None
+        if chosen is None:
+            cur["stage"] = ("budget:exhausted" if tally["budget_exhausted"] and (tally.get("valid_unaffordable") or not (
+                tally["dev_invalid"] or tally["dev_unknown"] or tally["witness_invalid"])) else
+                            "build:all_failed" if tally["built"] == 0 else
+                            "recheck:witness" if tally["witness_invalid"] == tally["built"] else
+                            "dev:unknown" if tally["dev_unknown"] and not tally["dev_invalid"] else "dev:invalid")
+            return None
+        cur["candidate"] = {k: chosen[k] for k in ("candidate_id", "template", "meta")}
+        cur["candidate_universe"] = "shared" if chosen["diff"] in shared else "system_only"
+        return {"candidate_id": chosen["candidate_id"], "diff": chosen["diff"], "template": chosen["template"],
+                "artifact": chosen["artifact"], "artifact_sha256": chosen["artifact_sha256"], "dev_trace": chosen["dev_trace"]}
+
+    def _scan(self, gap, m1, it, tally, built, dedupe=False):
+        """Walk the gap's ordered candidates from the iterator `it` (shared by the first pick and, after a gate REJECT, the
+        next ones): reserve, build, driver recheck, dev check. Returns the first submittable candidate, or None when the list
+        or the cap runs out. The iterator is never rewound. `built` collects every diff built in this gap; with dedupe (the
+        continuation after a REJECT) a diff already built is skipped uncharged, as the arms deduplicate by canonical edit. The
+        first pick keeps the 84cab5c behaviour (no skip)."""
+        for c in it:
+            if dedupe and c["diff"] in built:
+                tally["duplicate_skipped"] = tally.get("duplicate_skipped", 0) + 1
+                continue
             witnesses = self.loop.witnesses()   # current: includes witnesses stored by earlier candidates of this gap
             # reserve the whole cost of this candidate: driver recheck + verification + (if chosen) the core's recheck and
             # the gate submission. Unit table (CF 21:16Z): build+dev = 1, build failure = 0, recheck = 1, submission = 1.
@@ -379,6 +411,7 @@ class Run(object):
                 self.store.append("verification", "acquired", {"stage": "build_failed", "gap": gap["id"], "candidate_id": c["candidate_id"]})
                 continue
             tally["built"] += 1
+            built.add(c["diff"])
             c["artifact"], c["artifact_sha256"] = b["artifact"], b["artifact_sha256"]
             wv = []
             for w in witnesses:
@@ -411,26 +444,10 @@ class Run(object):
                     tally["budget_exhausted"] = tally["valid_unaffordable"] = True
                     break
                 c["dev_trace"] = dv["trace"]
-                chosen = c
-                break
+                return c
             tally["dev_invalid" if dv["verdict"] == C.INVALID else "dev_unknown"] += 1
-            cur.setdefault("last_dev_trace", dv.get("trace"))
-        cur["tally"], cur["n_candidates"] = tally, len(ordered)
-        cur["discovery_cpu_s"] = cpu_s() - t1
-        if not ordered:
-            cur["stage"] = "acquire:none"
-            return None
-        if chosen is None:
-            cur["stage"] = ("budget:exhausted" if tally["budget_exhausted"] and (tally.get("valid_unaffordable") or not (
-                tally["dev_invalid"] or tally["dev_unknown"] or tally["witness_invalid"])) else
-                            "build:all_failed" if tally["built"] == 0 else
-                            "recheck:witness" if tally["witness_invalid"] == tally["built"] else
-                            "dev:unknown" if tally["dev_unknown"] and not tally["dev_invalid"] else "dev:invalid")
-            return None
-        cur["candidate"] = {k: chosen[k] for k in ("candidate_id", "template", "meta")}
-        cur["candidate_universe"] = "shared" if chosen["diff"] in shared else "system_only"
-        return {"candidate_id": chosen["candidate_id"], "diff": chosen["diff"], "template": chosen["template"],
-                "artifact": chosen["artifact"], "artifact_sha256": chosen["artifact_sha256"], "dev_trace": chosen["dev_trace"]}
+            self.cur.setdefault("last_dev_trace", dv.get("trace"))
+        return None
 
     def plan(self, m1):
         """Boundary-aware observation: a fixed share of the extra dev observations comes from the adapter's boundary pool
@@ -484,7 +501,8 @@ class Run(object):
         self.charge("witness_recheck", by="core", candidate_id=cand.get("candidate_id"), witness=w.get("id") or (w.get("payload") or {}).get("input_id"), verdict=v)
         return v
 
-    def verify(self, gap, cand):
+    def _submit(self, gap, cand):
+        """One gate submission (one charged check). A timeout VOIDS the run (PI 02:33Z, CF option 2): its check stays charged."""
         cur = self.cur
         perf = self.ad.perf(cand["artifact"])
         tr = cand["dev_trace"]
@@ -498,14 +516,60 @@ class Run(object):
         self.gate.submit(req)
         res = self.gate.result(rid)
         cur["gate"] = {"kind": self.gate.kind, "request_id": rid, "result": res}
-        if res is None:   # PI 02:33Z (CF option 2): a timeout VOIDS the run; its submission check stays charged, nothing is admitted
+        if res is None:
             cur["stage"] = "gate:timeout:void"
             raise GateTimeoutVoid(rid, gap["id"])
-        if res["accept"]:
-            cur["stage"] = "admitted"
-            return {"verdict": C.VALID, "trace": {"gate": cur["gate"]}}
-        cur["stage"] = "gate:reject:%s" % res["reason_class"]
-        return {"verdict": C.INVALID, "trace": {"gate": cur["gate"]}}
+        return res
+
+    def _next_after_reject(self, gap):
+        """After a gate REJECT: the next submittable candidate of this gap's ordered list, with the same reservation, charges
+        and cap as the first pick (the arms' rule, arm_runner.py: stop on accept or at the cap), then the core's witness
+        recheck that the core runs before every verification. None when the list or the cap runs out, or the recheck fails."""
+        cont = getattr(self, "_cont", None)
+        if not cont or cont["gap"] != gap["id"]:
+            return None
+        t = cpu_s()
+        nxt = self._scan(gap, cont["m1"], cont["it"], cont["tally"], cont["built"], dedupe=True)
+        self.cur["discovery_cpu_s"] = self.cur.get("discovery_cpu_s", 0.0) + cpu_s() - t
+        if nxt is None:
+            self.store.append("verification", "acquired", {"stage": "continue_end", "gap": gap["id"], "tally": dict(cont["tally"]),
+                                                           "checks": self.checks.get(gap["id"], 0), "cap": self.cap})
+            return None
+        wv = [self.rerun(w, nxt) for w in self.loop.witnesses()]
+        self.store.append("verification", "acquired", {"stage": "continue", "gap": gap["id"], "candidate_id": nxt["candidate_id"],
+                                                       "template": nxt["template"], "recheck": wv, "checks": self.checks.get(gap["id"], 0)})
+        if C.INVALID in wv:   # as for the first candidate: a failed core recheck ends the gap
+            self.cur["stage"] = "recheck:witness"
+            return None
+        return nxt
+
+    def verify(self, gap, cand):
+        """Submit to the gate. On a REJECT (after_reject="continue", PI/CF 1 Dec, post-hoc, dev-motivated by f4r lifx) the gap
+        goes on down its ordered list within its own round, until an accept or the per-gap cap; the gap is never revisited.
+        The core then admits `cand`, which holds the accepted candidate."""
+        cur = self.cur
+        rejects = []
+        while True:
+            res = self._submit(gap, cand)
+            if res["accept"]:
+                cur["stage"] = "admitted"
+                if rejects:
+                    cur["rejected_before_accept"] = rejects
+                return {"verdict": C.VALID, "trace": {"gate": cur["gate"]}}
+            cur["stage"] = "gate:reject:%s" % res["reason_class"]
+            rejects.append({"candidate_id": cand["candidate_id"], "request_id": cur["gate"]["request_id"], "reason_class": res["reason_class"]})
+            if self.after_reject != "continue":
+                break
+            nxt = self._next_after_reject(gap)
+            if nxt is None:
+                break
+            cand.clear()
+            cand.update({k: nxt[k] for k in ("candidate_id", "diff", "template", "artifact", "artifact_sha256", "dev_trace")})
+            cur["candidate"] = {k: nxt[k] for k in ("candidate_id", "template", "meta")}
+            cur["candidate_universe"] = "shared" if nxt["diff"] in self._cont["shared"] else "system_only"
+        if len(rejects) > 1:
+            cur["rejects"] = rejects
+        return {"verdict": C.INVALID, "trace": {"gate": cur["gate"], "rejects": rejects}}
 
     def make_artifact(self, gap, cand, res):
         tr = cand["dev_trace"]
