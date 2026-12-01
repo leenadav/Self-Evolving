@@ -11,9 +11,9 @@ import time
 
 REQUEST_KEYS = ("request_id", "gap_id", "parent_tree", "diff", "artifact_sha256", "dev_trace_sha256", "economics")
 ECON_KEYS = ("acquisition_cpu_s", "discovery_cpu_s", "dataplane_perf", "capability_value")
-# At most 50 characters: the real backend derives broker job ids as <request_id> + a suffix of up to 14 characters
-# ("-parent-test-2"), and the broker refuses ids over 64. At least one letter or digit: the broker refuses an id of "-" and "_" only.
-ID_RE = re.compile(r"^(?=.*[A-Za-z0-9])[A-Za-z0-9_-]{1,50}$")
+# At most 50 characters, starting with a letter or digit (README, "Request ids"): the real backend derives broker job ids as
+# <request_id> + a suffix of up to 14 characters ("-parent-test-2"), and the broker refuses ids over 64. The gate checks the same.
+ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$")
 
 
 class GateClient(object):

@@ -51,7 +51,10 @@ import time
 
 REQUEST_KEYS = ("request_id", "gap_id", "parent_tree", "diff", "artifact_sha256", "dev_trace_sha256", "economics")
 ECON_KEYS = ("acquisition_cpu_s", "discovery_cpu_s", "dataplane_perf", "capability_value")
-ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+# The request-id contract (README, "Request ids"; the same as learner_client.ID_RE): at most 50 characters, starting with a letter or
+# digit, because the backend's job ids add up to 14 characters and the broker caps them at 64. A spool file that breaks it is a
+# request-schema halt before any job.
+ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 MAX_REQUEST = 1 << 20
 MAX_DEPTH = 16

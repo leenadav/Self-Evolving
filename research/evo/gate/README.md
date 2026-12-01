@@ -161,12 +161,12 @@ runs inside the broker's sandbox as uid 62300. For each request, with parent = D
    - Record: two earlier 2-id differences predate id logging; their ids and cause are unknown; they did not recur in 6 identical
      runs.
 
-**Request ids.** A request id is at most **50** characters of `[A-Za-z0-9_-]`, with at least one letter or digit.
-`learner_client.py` refuses anything else at submit. The real backend derives broker job ids as the request id plus a suffix of up
-to 14 characters (`-parent-test-2`), and the broker refuses ids over 64. A longer id would fail later, as an ERROR (fail closed),
-and only when the parent cache is cold. Known limit, documented, not enforced: a request id equal to an earlier one plus
-`-parent` derives that earlier request's parent-probe job id, so it gets `ERROR broker ... rid used before`. It never gets an
-ACCEPT.
+**Request ids (contract).** A request id matches `^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$`: at most **50** characters, starting with a
+letter or digit. Both `learner_client.py` (at submit) and `gate_server.py` (on the spool file, a `request-schema` halt before any
+job) enforce it. The reason: the real backend derives broker job ids as the request id plus a suffix of up to 14 characters
+(`-parent-test-2`), and the broker refuses ids over 64. Contract, not enforced: **no request id equals another request id +
+`-parent`**. Such an id derives that earlier request's parent-probe job id, so it would get `ERROR broker ... rid used before`. It
+fails closed and never gets an ACCEPT.
 
 **Timeouts (PI/CF, #386; re-derived 1 Dec for the parent-twice go test).** The worst case by stage comes from the broker's hard
 per-job wall limits, each above `cand_job.py`'s own (build 900 + replay 600, probe 1,800, go test 1,800):
