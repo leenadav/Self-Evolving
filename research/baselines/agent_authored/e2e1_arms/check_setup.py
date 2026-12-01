@@ -60,9 +60,15 @@ def admitted_prefix(d):
     return None
 
 
-def compare(runs):
-    """runs: [(name, dict)]. Returns a list of difference strings (empty: equal)."""
-    diffs = []
+def compare_detail(runs):
+    """runs: [(name, dict)]. Returns (differences, coverage). Per pair (first run vs each other run), per gap searched in both:
+    - the supplied-knowledge sha is compared on every gap;
+    - on the pre-admission prefix (gaps observed before the EARLIEST first admission of the two runs; all gaps when neither
+      admitted) the detector is D0 in both, so tree_id and every PER_GAP_KEYS field are compared, with no exception;
+    - after it, a gap is compared on every field only where both runs recorded the same tree_id; otherwise it is listed as
+      not compared ("different detector tree", or "tree_id not recorded"), never skipped silently.
+    A gap searched in one run only is listed as not compared too. coverage: [{pair, compared: [...], not_compared: [...]}]."""
+    diffs, coverage = [], []
     (n0, d0), rest = runs[0], runs[1:]
     kw0, m0 = setup_of(d0)
     pre0 = admitted_prefix(d0)
@@ -77,7 +83,7 @@ def compare(runs):
         pre = admitted_prefix(d)
         moved = pre0 is not None or pre is not None
         for k in sorted(set(m0) | set(m)):
-            if moved and k in DETECTOR_KEYS:
+            if moved and k in DETECTOR_KEYS:          # end-of-run detector state; covered per gap below
                 continue
             if k in RUN_KEYS:
                 a, b = m0.get(k) or {}, m.get(k) or {}
@@ -89,16 +95,37 @@ def compare(runs):
         if "gap_ids" in d0 and "gap_ids" in d and d0["gap_ids"] != d["gap_ids"]:
             diffs.append("gap_ids: %s=%r vs %s=%r" % (n0, d0["gap_ids"], n, d["gap_ids"]))
         p0, p = d0.get("per_gap") or {}, d.get("per_gap") or {}
-        shared = set(p0) & set(p)
-        if moved:
-            shared &= set(pre0 if pre0 is not None else p0) & set(pre if pre is not None else p)
-        for g in sorted(shared):
-            if p0[g].get("tree_id") != p[g].get("tree_id"):
-                diffs.append("per_gap[%s].tree_id: %s=%s vs %s=%s" % (g, n0, p0[g].get("tree_id"), n, p[g].get("tree_id")))
+        prefix = None if not moved else set(pre0 if pre0 is not None else p0) & set(pre if pre is not None else p)
+        cov = {"pair": [n0, n], "compared": [], "not_compared": []}
+        for g in sorted(set(p0) ^ set(p)):
+            cov["not_compared"].append({"gap": g, "why": "searched in one run only"})
+        for g in sorted(set(p0) & set(p)):
+            a, b = p0[g], p[g]
+            if "supplied_knowledge_sha256" in a or "supplied_knowledge_sha256" in b:
+                if a.get("supplied_knowledge_sha256") != b.get("supplied_knowledge_sha256"):
+                    diffs.append("per_gap[%s].supplied_knowledge_sha256: %s=%s vs %s=%s" % (
+                        g, n0, a.get("supplied_knowledge_sha256"), n, b.get("supplied_knowledge_sha256")))
+            if prefix is None or g in prefix:
+                where = "pre-admission"
+            elif a.get("tree_id") is not None and a.get("tree_id") == b.get("tree_id"):
+                where = "same detector tree"
+            else:
+                why = "tree_id not recorded" if a.get("tree_id") is None or b.get("tree_id") is None else "different detector tree"
+                cov["not_compared"].append({"gap": g, "why": why})
+                continue
+            cov["compared"].append({"gap": g, "where": where})
+            if a.get("tree_id") != b.get("tree_id"):
+                diffs.append("per_gap[%s].tree_id: %s=%s vs %s=%s" % (g, n0, a.get("tree_id"), n, b.get("tree_id")))
             for f in PER_GAP_KEYS:
-                if p0[g].get(f) != p[g].get(f):
-                    diffs.append("per_gap[%s].%s: %s=%s vs %s=%s" % (g, f, n0, p0[g].get(f), n, p[g].get(f)))
-    return diffs
+                if a.get(f) != b.get(f):
+                    diffs.append("per_gap[%s].%s: %s=%s vs %s=%s" % (g, f, n0, a.get(f), n, b.get(f)))
+        coverage.append(cov)
+    return diffs, coverage
+
+
+def compare(runs):
+    """runs: [(name, dict)]. Returns a list of difference strings (empty: equal)."""
+    return compare_detail(runs)[0]
 
 
 def main(argv=None):
@@ -108,14 +135,20 @@ def main(argv=None):
     if len(paths) < (1 if counted else 2):
         raise SystemExit("give at least two run outputs (or --counted and one)")
     runs = [(p, json.load(open(p))) for p in paths]
-    diffs = compare(runs) if len(runs) > 1 else []
+    diffs, coverage = compare_detail(runs) if len(runs) > 1 else ([], [])
     if counted:
         for n, d in runs:
             diffs += counted_errors(n, d)
+    nc = sum(len(c["compared"]) for c in coverage)
+    nn = sum(len(c["not_compared"]) for c in coverage)
+    for c in coverage:
+        for x in c["not_compared"]:
+            print("not compared: %s vs %s gap %s: %s" % (c["pair"][0], c["pair"][1], x["gap"], x["why"]))
     if diffs:
         print("\n".join(diffs))
         return 1
-    print("setup equal: %d runs%s" % (len(paths), " (counted setting)" if counted else ""))
+    print("setup equal: %d runs%s; per-gap pairs compared %d, not compared %d" % (
+        len(paths), " (counted setting)" if counted else "", nc, nn))
     return 0
 
 

@@ -941,25 +941,77 @@ class RepeatTests(unittest.TestCase):
 
 
 class AdmissionPrefixTests(unittest.TestCase):
-    def test_per_gap_equality_is_checked_on_the_pre_admission_prefix_only(self):
-        """Dev run 1 Dec: FRESH-STRONG admitted a gap that FRESH-M2 did not; later gaps then sit on another detector, so their
-        lists, the adapter's gap index and the end tree differ by design. check_setup compares those on the common prefix."""
-        import check_setup as CS
+    """Dev run 1 Dec: FRESH-STRONG admitted a gap that FRESH-M2 did not; later gaps then sit on another detector. The CF's
+    conditions (05:05Z) on comparing per-gap state across arms after an admission."""
 
-        def run(admit_at, later_sha, tree):
-            ev = []
-            for g in ("g1", "g2", "g3"):
-                ev.append({"op": "observe", "item": g})
-                if g == admit_at:
-                    ev.append({"op": "admit", "item": g})
-            return {"adapter_kwargs": {}, "ledger": {"events": ev},
-                    "adapter_meta": {"m1_arm": "R-label", "tree_id": tree, "knowledge_sha256_by_gap": {"g02": tree}},
-                    "per_gap": {"g1": {"pre_truncation_sha256": "a", "knowledge_sha256": "k"},
-                                "g3": {"pre_truncation_sha256": later_sha, "knowledge_sha256": "k"}}}
-        self.assertEqual(CS.compare([("m2", run(None, "x", "T0")), ("st", run("g2", "y", "T1"))]), [])
-        self.assertTrue(CS.compare([("m2", run(None, "x", "T0")), ("m2b", run(None, "y", "T0"))]))       # no admission: strict
-        self.assertTrue(CS.compare([("m2", run(None, "x", "T0")), ("st", dict(run("g2", "y", "T1"), per_gap={
-            "g1": {"pre_truncation_sha256": "b", "knowledge_sha256": "k"}}))]))                         # prefix still strict
+    @staticmethod
+    def mk(admit_at, gaps, end_tree="T0"):
+        """gaps: {gap: (pre_truncation_sha, tree_id)} in observation order; knowledge and supplied knowledge fixed."""
+        ev = []
+        for g in gaps:
+            ev.append({"op": "observe", "item": g})
+            if g == admit_at:
+                ev.append({"op": "admit", "item": g})
+        return {"adapter_kwargs": {}, "ledger": {"events": ev},
+                "adapter_meta": {"m1_arm": "R-label", "tree_id": end_tree, "knowledge_sha256_by_gap": {"g02": end_tree}},
+                "per_gap": {g: {"pre_truncation_sha256": sha, "knowledge_sha256": "k", "supplied_knowledge_sha256": "s",
+                                "tree_id": t} for g, (sha, t) in gaps.items()}}
+
+    def test_per_gap_equality_is_checked_on_the_pre_admission_prefix_only(self):
+        import check_setup as CS
+        m2 = self.mk(None, {"g1": ("a", "T0"), "g2": ("b", "T0"), "g3": ("x", "T0")})
+        st = self.mk("g2", {"g1": ("a", "T0"), "g2": ("b", "T0"), "g3": ("y", "T1")}, end_tree="T1")
+        diffs, cov = CS.compare_detail([("m2", m2), ("st", st)])
+        self.assertEqual(diffs, [])                       # end tree and the adapter's gap index are not compared after a move
+        self.assertEqual([c["gap"] for c in cov[0]["compared"]], ["g1", "g2"])
+        self.assertEqual(cov[0]["not_compared"], [{"gap": "g3", "why": "different detector tree"}])   # listed, not skipped
+
+    def test_every_prefix_gap_is_compared_and_a_mismatch_fails(self):
+        import check_setup as CS
+        m2 = self.mk(None, {"g1": ("a", "T0"), "g2": ("b", "T0"), "g3": ("x", "T0")})
+        bad = self.mk("g2", {"g1": ("a", "T0"), "g2": ("CHANGED", "T0"), "g3": ("y", "T1")}, end_tree="T1")
+        self.assertTrue(any("g2" in x and "pre_truncation" in x for x in CS.compare([("m2", m2), ("b", bad)])))
+        bad_tree = self.mk("g2", {"g1": ("a", "T9"), "g2": ("b", "T0"), "g3": ("y", "T1")}, end_tree="T1")
+        self.assertTrue(any("g1" in x and "tree_id" in x for x in CS.compare([("m2", m2), ("b", bad_tree)])))
+        nomove = self.mk(None, {"g1": ("a", "T0"), "g2": ("b", "T0"), "g3": ("z", "T0")})
+        self.assertTrue(CS.compare([("m2", m2), ("n", nomove)]))                     # no admission: strict on every gap
+
+    def test_prefix_ends_at_the_earliest_first_admission_and_same_tree_gaps_are_compared_after_it(self):
+        import check_setup as CS
+        a = self.mk("g1", {"g1": ("a", "T0"), "g2": ("b", "T1"), "g3": ("c", "T1")}, end_tree="T1")
+        b = self.mk("g2", {"g1": ("a", "T0"), "g2": ("b", "T0"), "g3": ("c", "T2")}, end_tree="T2")
+        diffs, cov = CS.compare_detail([("a", a), ("b", b)])
+        self.assertEqual(diffs, [])
+        self.assertEqual(cov[0]["compared"], [{"gap": "g1", "where": "pre-admission"}])      # earliest boundary (g1), not g2
+        self.assertEqual({x["gap"] for x in cov[0]["not_compared"]}, {"g2", "g3"})
+        c = self.mk("g1", {"g1": ("a", "T0"), "g2": ("b", "T1"), "g3": ("DIFF", "T1")}, end_tree="T1")
+        diffs, cov = CS.compare_detail([("a", a), ("c", c)])
+        self.assertEqual([x["gap"] for x in cov[0]["compared"] if x["where"] == "same detector tree"], ["g2", "g3"])
+        self.assertTrue(any("g3" in x for x in diffs))                                       # same tree: still strict
+
+    def test_supplied_knowledge_is_compared_on_every_gap_and_the_cli_reports_coverage(self):
+        import check_setup as CS
+        m2 = self.mk(None, {"g1": ("a", "T0"), "g2": ("b", "T0"), "g3": ("x", "T0")})
+        st = self.mk("g2", {"g1": ("a", "T0"), "g2": ("b", "T0"), "g3": ("y", "T1")}, end_tree="T1")
+        st["per_gap"]["g3"]["supplied_knowledge_sha256"] = "OTHER"
+        self.assertTrue(any("g3" in x and "supplied_knowledge" in x for x in CS.compare([("m2", m2), ("st", st)])))
+        st["per_gap"]["g3"]["supplied_knowledge_sha256"] = "s"
+        d = tempfile.mkdtemp()
+        try:
+            ps = []
+            for name, r in (("m2", m2), ("st", st)):
+                ps.append(os.path.join(d, name + ".json"))
+                with open(ps[-1], "w") as f:
+                    json.dump(r, f)
+            import io
+            import contextlib
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(CS.main(ps), 0)
+            self.assertIn("per-gap pairs compared 2, not compared 1", buf.getvalue())
+            self.assertIn("gap g3: different detector tree", buf.getvalue())
+        finally:
+            shutil.rmtree(d)
 
 
 if __name__ == "__main__":

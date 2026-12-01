@@ -257,11 +257,14 @@ class EvoShim(object):
         if callable(getattr(self.p, "tree_id", None)):
             info["tree_id"] = self.p.tree_id()      # the detector this list was built on (moves after an admission)
         ksha = getattr(sys.modules.get(type(self.p).__module__), "knowledge_sha256", None)   # the adapter's asserted hash
+        sup = [k for k in know if k.get("provenance") == "supplied"]
         if callable(ksha):
             info["knowledge_sha256"], info["knowledge_sha256_fn"] = ksha(know), "adapter.knowledge_sha256"
+            info["supplied_knowledge_sha256"] = ksha(sup)
         elif self.canonical is not None:
             info["knowledge_sha256"] = hashlib.sha256(self.canonical(know).encode()).hexdigest()
             info["knowledge_sha256_fn"] = "core.store.canonical"
+            info["supplied_knowledge_sha256"] = hashlib.sha256(self.canonical(sup).encode()).hexdigest()
         out, seen = [], set()
         for c in raw:
             meta = c.get("meta") or {}
