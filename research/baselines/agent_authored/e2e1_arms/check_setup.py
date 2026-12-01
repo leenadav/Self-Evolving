@@ -227,7 +227,8 @@ def plan_compare_errors(name, out):
                        and k.get("arm_knowledge_sha256") == k.get("system_knowledge_sha256")),
                       ("triage", (r.get("triage") or {}).get("arm") == (r.get("triage") or {}).get("system")),
                       ("plan", (r.get("plan") or {}).get("arm_eq_system") is True),
-                      ("needs_probe (SYSTEM would run a charged probe the arms do not)", r.get("needs_probe") is False)):
+                      ("system_probes (SYSTEM would run a charged probe the arms do not: needs_probe and the adapter has probe())",
+                       r.get("system_probes") is False)):
             if not ok:
                 errs.append("%s: gap %s: %s differs from SYSTEM" % (name, r.get("gap"), f))
     return errs

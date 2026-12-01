@@ -82,8 +82,11 @@ Other:
 - The spec ablation cannot be tested on the development gaps: the adapter emits documentation records only for
   PROTOCOLS.md exclusion sentences that name the family, and there are none for lifx-lan, tplink-smarthome or tacacs, so
   SPEC-FRESH orders exactly like FRESH-M2 there. `\b\d+\b` also catches list numbers and the digits 0-9.
-- SYSTEM's charged probe (run/edv0.py needs_probe on the localized sites) is not given to the arms. plan_compare records
-  needs_probe per gap and `check_setup --plan-compare` fails if it is true on any gap (then it goes to the CF).
+- SYSTEM's charged probe is not given to the arms. SYSTEM probes only when needs_probe holds on the localized sites AND
+  the adapter has `probe()` (run/edv0.py Run.round, `hasattr(self.ad, "probe")`); the protocol adapter at 84cab5c has
+  none, so SYSTEM never probes (f5.run.jsonl has no probe record) though needs_probe is true on 7 of 13 dev gaps.
+  plan_compare records needs_probe, adapter_has_probe and system_probes per gap; `check_setup --plan-compare` fails if
+  system_probes is not False on any gap (a missing field fails too), and then it goes to the CF.
 - Gap order (declared asymmetry, CF 06:09Z): SYSTEM takes the next gap by its contract ranking (rank_by_contract) and
   stops once two missing-capability gaps in a row are admitted (Run.run, need=2) or after 20 rounds; the arms take the
   M1 report order and search every gap. The per-gap cap is per gap, so with no admission the per-gap search does not

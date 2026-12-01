@@ -1132,14 +1132,16 @@ class PlanCompareEqualityTests(unittest.TestCase):
         import check_setup as CS
         row = {"gap": "g1", "triage": {"arm": "m", "system": "m"}, "plan": {"arm_eq_system": True},
                "knowledge": {"arm_knowledge_sha256": "k", "system_knowledge_sha256": "k"},
-               "cands": {"only_system": 0, "only_arm": 0, "arm_pre_truncation_list_eq_system": True}, "needs_probe": False}
+               "cands": {"only_system": 0, "only_arm": 0, "arm_pre_truncation_list_eq_system": True}, "needs_probe": True,
+               "adapter_has_probe": False, "system_probes": False}   # needs_probe alone: SYSTEM cannot probe this adapter
         ok = {"arm_localize": {"applied": True}, "rows": [row]}
         self.assertEqual(CS.plan_compare_errors("pc", ok), [])
         self.assertTrue(CS.plan_compare_errors("pc", dict(ok, arm_localize={"applied": False})))
         for f, bad in (("only_system", dict(row, cands=dict(row["cands"], only_system=610))),
                        ("arm_pre_truncation", dict(row, cands=dict(row["cands"], arm_pre_truncation_list_eq_system=False))),
                        ("knowledge", dict(row, knowledge={"arm_knowledge_sha256": "k", "system_knowledge_sha256": "z"})),
-                       ("plan", dict(row, plan={"arm_eq_system": False})), ("needs_probe", dict(row, needs_probe=True))):
+                       ("plan", dict(row, plan={"arm_eq_system": False})), ("system_probes", dict(row, adapter_has_probe=True, system_probes=True)),
+                       ("system_probes", {k: v for k, v in row.items() if k != "system_probes"})):   # missing: fail closed
             errs = CS.plan_compare_errors("pc", dict(ok, rows=[row, bad]))
             self.assertEqual(len(errs), 1, f)
             self.assertIn(f, errs[0])

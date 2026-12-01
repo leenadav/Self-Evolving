@@ -200,7 +200,9 @@ def main(argv=None):
         sys_plan_loc = run.plan(m1_loc)
         rows.append({
             "gap": gid, "triage": tri, "system_repeats": repeats(sys_raw_c),
-            "needs_probe": probe is not None, "probe_sites": [[st.get("file"), st.get("start_line"), st.get("end_line")] for st in probe or []],
+            "needs_probe": probe is not None, "adapter_has_probe": hasattr(ad, "probe"),
+            "system_probes": probe is not None and hasattr(ad, "probe"),   # SYSTEM probes only if the adapter has probe()
+            "probe_sites": [[st.get("file"), st.get("start_line"), st.get("end_line")] for st in probe or []],
             "static_order_ids": static_ids,
             "system_list_ids": [i for i, _ in sh.system_list[gid]],
             "system_list_diff_sha256": [hashlib.sha256(d.encode()).hexdigest()[:16] for _, d in sh.system_list[gid]],
