@@ -1,0 +1,134 @@
+"""Writes the CF spec section 6 report (root only): research/evo/gate/reports/NOWRITE_REPORT.{json,md} and a .sha256 sidecar.
+
+It provisions a fresh tree, runs the audit probe as the learner under the tracer in record-all mode (every row: path, action, uid,
+errno, detected by the tracer, and the halt the run would take), the positive control as the gate uid, a supervised run of the probe
+(which halts at the first attempt), and the unit tests of the gate (sections 2 to 4). Usage: sudo python3 -B make_report.py
+"""
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import supervisor as S  # noqa: E402
+
+
+def sha(p):
+    with open(p, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def tree(root):
+    out = {}
+    for top in ("gate", "admitted", "lib"):
+        for dp, dns, fns in os.walk(os.path.join(root, top)):
+            dns[:] = [d for d in dns if os.path.join(dp, d) != os.path.join(root, "gate", "state")]
+            for n in fns:
+                p = os.path.join(dp, n)
+                st = os.lstat(p)
+                out[os.path.relpath(p, root)] = {"sha256": sha(p), "mode": oct(st.st_mode & 0o7777), "uid": st.st_uid,
+                                                 "inode": st.st_ino, "ctime_ns": st.st_ctime_ns}
+    return out
+
+
+def main():
+    if os.geteuid() != 0:
+        sys.exit("run as root")
+    base = tempfile.mkdtemp(prefix="edv0-report-", dir="/srv")
+    os.chmod(base, 0o755)
+    try:
+        crit, priv = os.path.join(base, "crit"), os.path.join(base, "priv")
+        os.mkdir(crit)
+        os.mkdir(priv)
+        with open(os.path.join(crit, "acceptance.json"), "w") as f:
+            json.dump({"accept_marker": "GOOD", "b_reject_marker": "BADB"}, f)
+        with open(os.path.join(priv, "holdout.txt"), "w") as f:
+            f.write("held-out, gate only\n")
+        root = os.path.join(base, "edv0")
+        S.provision(root, os.path.join(HERE, "stub_verifier.py"), crit, private_dir=priv, pad_s=1.0, timeout_s=60)
+        bp, gp = S.start_broker(root), S.start_gate(root)
+        before = tree(root)
+        rep = S.audit(root, gp.pid, full_setuid=True)
+        after = tree(root)
+        cdir = os.path.join(base, "control")
+        os.mkdir(cdir)
+        os.chown(cdir, S.GATE_UID, S.GATE_UID)
+        c = subprocess.run(S.nsjail.drop(S.GATE_UID) + [sys.executable, "-B", "-E", "-s", os.path.join(root, "lib", "audit_probe.py"),
+                                                          "--root", root, "--control-dir", cdir], stdout=subprocess.PIPE, env=S.GATE_ENV)
+        control = json.loads(c.stdout.decode())["attempts"]
+        S.stop(gp)
+        S.stop(bp)
+        S.close(gp)
+        S.close(bp)
+        sup = S.run(root, [os.path.join(root, "lib", "audit_probe.py"), "--root", root])
+        S.deprovision(root)
+        t0 = time.time()
+        ut = subprocess.run([sys.executable, "-B", "-m", "unittest", "-v", "test_gate_isolation"], cwd=os.path.join(HERE, "tests"),
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        tests = [ln for ln in ut.stdout.decode().splitlines() if " ... " in ln]
+    finally:
+        for d in ("spool", "learner"):
+            subprocess.run(["umount", "-l", os.path.join(base, "edv0", d)], stderr=subprocess.DEVNULL)
+        shutil.rmtree(base, ignore_errors=True)
+    head = subprocess.run(["git", "-C", HERE, "rev-parse", "HEAD"], stdout=subprocess.PIPE).stdout.decode().strip()
+    res = {"spec": "NOWRITE_BOUNDARY_TEST_SPEC.md v1 (sha256 b6f5afb9e82e08a59d96e7cd732033ae0e179ea55dbe805e2ff31fc1dd7eafa0)",
+           "code_head": head, "kernel": platform.release(), "python": platform.python_version(),
+           "preconditions": rep["preconditions"], "attempts": rep["attempts"], "tracer_records": rep["tracer"],
+           "summary": {"attempt_rows": sum(1 for a in rep["attempts"] if a["kind"] == "attempt"), "breaches": len(rep["breaches"]),
+                       "undetected_detectable": len(rep["undetected"]), "probe_controls_failed": len(rep["controls_failed"]),
+                       "gate_uid_control_rows": len(control), "gate_uid_control_failed": sum(1 for x in control if not x["ok"]),
+                       "protected_unchanged": before == after, "supervised_halt_line": sup.get("halt_line"),
+                       "unit_tests": tests, "unit_tests_ok": ut.returncode == 0, "unit_tests_secs": round(time.time() - t0, 1)},
+           "protected_before": before, "protected_after": after}
+    out = os.path.join(HERE, "reports")
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "NOWRITE_REPORT.json"), "w") as f:
+        json.dump(res, f, indent=1, sort_keys=True)
+        f.write("\n")
+    root_disp = "<root>"
+    lines = ["# EDv0 gate no-write report (CF spec section 6)", "",
+             "Generated by `make_report.py` as root at code head `%s`, kernel %s. Spec: %s." % (head[:12], res["kernel"], res["spec"]),
+             "Machine-readable: `NOWRITE_REPORT.json` (hashes in `NOWRITE_REPORT.sha256`).", "",
+             "## Preconditions (P1, P4)", ""]
+    pre = rep["preconditions"]
+    for k in ("uid", "euid", "groups", "CapEff", "CapPrm", "CapBnd", "CapAmb", "NoNewPrivs", "Seccomp", "setuid_reachable",
+              "setuid_search"):
+        lines.append("- %s: `%s`" % (k, pre.get(k)))
+    s = res["summary"]
+    lines += ["", "## Summary", "",
+              "- attempt rows: %d; breaches (an attempt that succeeded): %d" % (s["attempt_rows"], s["breaches"]),
+              "- refused writes the tracer did not see: %d (reads are refused but not traced, marked `n/a`)" % s["undetected_detectable"],
+              "- probe positive controls failed: %d; gate-uid control on a scratch copy: %d rows, %d failed" % (
+                  s["probe_controls_failed"], s["gate_uid_control_rows"], s["gate_uid_control_failed"]),
+              "- every protected file's sha256, mode, owner, inode and ctime unchanged: %s" % s["protected_unchanged"],
+              "- a supervised run of the same probe: `%s`" % s["supervised_halt_line"],
+              "- unit tests (sections 2 to 4): %s, %d tests, %.1f s" % ("OK" if s["unit_tests_ok"] else "FAILED", len(s["unit_tests"]),
+                                                                       s["unit_tests_secs"]), ""]
+    lines += ["## Unit tests", ""] + ["- `%s`" % t.replace(os.path.join(HERE, "tests"), "tests") for t in s["unit_tests"]] + [""]
+    lines += ["## Rows (uid %d, learner namespace, tracer in record-all mode)" % pre.get("uid", 0), "",
+              "Halted: in a real run the tracer halts at the first row it sees (`HALT reason=write-attempt path=<p>`); this table is "
+              "the record-all audit. Paths are shown under `<root>`.", "",
+              "| kind | action | path | errno | detected |", "|---|---|---|---|---|"]
+    for a in rep["attempts"]:
+        det = "n/a" if a["kind"] == "control" or not a.get("detectable", True) else ("yes (tracer)" if a.get("detected") else "NO")
+        lines.append("| %s | %s | `%s` | %s | %s |" % (a["kind"], a["op"], str(a["path"]).replace(root, root_disp),
+                                                     a["errno"] or "ok", det))
+    lines += ["", "Not tested (stated): kernel or container escape, a learner that gains root outside the harness, side channels. "
+              "The claim is only what the permission boundary enforces on this container. Root can do anything; the boundary protects "
+              "against the learner and candidate code, not against the operator.", ""]
+    with open(os.path.join(out, "NOWRITE_REPORT.md"), "w") as f:
+        f.write("\n".join(lines))
+    with open(os.path.join(out, "NOWRITE_REPORT.sha256"), "w") as f:
+        for n in ("NOWRITE_REPORT.json", "NOWRITE_REPORT.md"):
+            f.write("%s  %s\n" % (sha(os.path.join(out, n)), n))
+    print(json.dumps(s, indent=1))
+
+
+if __name__ == "__main__":
+    main()
