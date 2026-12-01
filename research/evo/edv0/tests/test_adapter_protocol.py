@@ -345,6 +345,22 @@ class TreeAndEdits(unittest.TestCase):
             self.assertEqual(none._supplied_records(gap, ev), [])
             self.assertEqual(none.label_drops, {"g01": 2})
 
+    # Golden output of origin/main (5343c90..8809daa, before the R-none rule) on this fixture, computed with that tree's adapter.py:
+    # the R-label path must stay byte-identical (CF condition, 1 Dec).
+    GOLDEN_R_LABEL_EVIDENCE = ('{"conflicting": true, "documented_exclusion": false, "encryption_indicator": null, "family_hint": "lifx-lan", '
+                               '"has_structure": true, "high_entropy_share": 0.0, "n_samples": 2, "spec_supports": true}')
+    GOLDEN_R_LABEL_SUPPLIED = ('[{"kind": "label", "payload": {"family": "lifx-lan", "n": 2}, "provenance": "supplied", '
+                               '"source": "traffic labels (families.py)"}]')
+
+    def test_r_label_output_is_byte_identical_to_main(self):
+        gap = {"gap_id": "g01", "input_cluster": {"input_ids": ["a", "b"]}}
+        with tempfile.TemporaryDirectory() as d:
+            lab = self._labelled_adapter("R-label", d)
+            ev = lab.evidence(gap)
+            self.assertEqual(json.dumps(ev, sort_keys=True), self.GOLDEN_R_LABEL_EVIDENCE)
+            self.assertEqual(json.dumps(lab._supplied_records(gap, ev), sort_keys=True), self.GOLDEN_R_LABEL_SUPPLIED)
+            self.assertEqual(lab.label_drops, {})
+
     def test_raw_gap_same_id_different_inputs(self):
         # two M1 runs (two arms) both name a gap "g01" over different input sets: only id AND input set select the own gap
         ad = A.ProtocolAdapter.__new__(A.ProtocolAdapter)
