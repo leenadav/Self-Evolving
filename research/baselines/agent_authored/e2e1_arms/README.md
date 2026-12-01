@@ -70,6 +70,24 @@ exhausted without an accept (spec 9B).
    entry, the gap order and the core triage hash (`load_core_triage`) and commit the manifest in a ledger entry. No
    code edit afterwards.
 
+## Declared differences from SYSTEM (for the report)
+
+(R) arm-favouring, kept apart from (D):
+- SPEC arms: integer literals of the supplied PROTOCOLS.md sentences; SYSTEM gets the same documentation records but does
+  not read numbers from them (OP.knowledge_values reads only payload "values").
+- STATIC-SYSTEM-ORDER: a frozen history from the development searches of the three fresh arms (not SYSTEM's own rounds),
+  so its cond_rate term can differ from SYSTEM's; SYSTEM's history starts empty and grows within its run.
+- The shim tries each byte-identical repeated diff once; SYSTEM's list keeps the repeats (plan_compare lists them).
+Other:
+- The spec ablation cannot be tested on the development gaps: the adapter emits documentation records only for
+  PROTOCOLS.md exclusion sentences that name the family, and there are none for lifx-lan, tplink-smarthome or tacacs, so
+  SPEC-FRESH orders exactly like FRESH-M2 there. `\b\d+\b` also catches list numbers and the digits 0-9.
+- SYSTEM's charged probe (run/edv0.py needs_probe on the localized sites) is not given to the arms. plan_compare records
+  needs_probe per gap and `check_setup --plan-compare` fails if it is true on any gap (then it goes to the CF).
+- Gap order: SYSTEM takes the next gap by its contract ranking (rank_by_contract); the arms take the M1 report order.
+  With no admission the per-gap search is independent of the order; after an admission it matters (check_setup compares
+  per gap on the pre-admission prefix and on equal detector trees).
+
 ## Status
 
 - Code, accounting, readouts, shim, freeze manifest and the checks of the CF and the PI: `tests/test_arms.py`

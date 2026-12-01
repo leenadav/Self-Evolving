@@ -7,6 +7,8 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
     python3 -B check_setup.py --plan-compare PC.json [...]   assert a WITH-localize plan_compare output shows the arms' move space
         equals SYSTEM's (CF ruling, PI 05:28Z): on every gap only_system = 0, only_arm = 0, the arm's pre-truncation list
         (order included) equals SYSTEM's, knowledge sha equal, triage and plan equal
+    python3 -B check_setup.py --system-order PC.json SYSTEM_RUN.jsonl   STATIC-SYSTEM-ORDER (history []) reproduces SYSTEM's
+        logged order of its first gap, id for id (repeats reduced to the first copy)
     python3 -B check_setup.py --counted RUN.json [...]       also assert each run is on the counted E2E-1 setting (CF 01:58Z):
         adapter_kwargs go_only True, local_go_test "off", protocols_md given; run_meta go_only True, local_verify replay only,
         m1_vocabulary "exact", protocols_md_sha256 = PROTOCOLS_SHA256, m1_arm R-label (labels supplied) or R-none (withheld)
@@ -151,14 +153,69 @@ def plan_compare_errors(name, out):
                       ("knowledge_sha256", k.get("arm_knowledge_sha256") is not None
                        and k.get("arm_knowledge_sha256") == k.get("system_knowledge_sha256")),
                       ("triage", (r.get("triage") or {}).get("arm") == (r.get("triage") or {}).get("system")),
-                      ("plan", (r.get("plan") or {}).get("arm_eq_system") is True)):
+                      ("plan", (r.get("plan") or {}).get("arm_eq_system") is True),
+                      ("needs_probe (SYSTEM would run a charged probe the arms do not)", r.get("needs_probe") is False)):
             if not ok:
                 errs.append("%s: gap %s: %s differs from SYSTEM" % (name, r.get("gap"), f))
     return errs
 
 
+def first_order_record(log_path):
+    """SYSTEM's first `order` record of a run log (the first gap, searched with an empty history)."""
+    with open(log_path) as f:
+        for line in f:
+            pl = (json.loads(line).get("payload") or {}) if line.strip() else {}
+            if isinstance(pl, dict) and pl.get("stage") == "order":
+                return pl
+    return None
+
+
+def system_order_errors(pc, log_path):
+    """Engineer/PI 05:53Z: STATIC-SYSTEM-ORDER with history [] must reproduce, id for id, SYSTEM's logged order on the first
+    gap of a real SYSTEM run. SYSTEM's order keeps byte-identical repeats of a diff; the arms keep the first copy, so
+    SYSTEM's order is reduced to the first occurrence of each diff (via plan_compare's id -> diff map) before comparing."""
+    rec = first_order_record(log_path)
+    if rec is None:
+        return ["%s: no order record" % log_path], None
+    row = [r for r in pc.get("rows") or [] if r.get("gap") == rec.get("gap")]
+    if not row:
+        return ["plan_compare has no row for SYSTEM's first gap %s" % rec.get("gap")], None
+    row = row[0]
+    if row.get("static_order_ids") is None:
+        return ["plan_compare row %s has no static_order_ids" % rec.get("gap")], None
+    dsha = {}
+    for i, d in zip(row["system_list_ids"], row["system_list_diff_sha256"]):
+        dsha.setdefault(i, d)
+    sys_ids, seen = [], set()
+    for x in rec.get("order") or []:
+        cid = x[0] if isinstance(x, list) else x
+        key = dsha.get(cid, "id:" + str(cid))
+        if key in seen:
+            continue
+        seen.add(key)
+        sys_ids.append(cid)
+    arm = row["static_order_ids"]
+    info = {"gap": rec.get("gap"), "n_system_order": len(rec.get("order") or []), "n_system_dedup": len(sys_ids), "n_arm": len(arm)}
+    if arm != sys_ids:
+        k = next((j for j, (a, b) in enumerate(zip(arm, sys_ids)) if a != b), min(len(arm), len(sys_ids)))
+        return ["STATIC-SYSTEM-ORDER differs from SYSTEM's order on %s at position %d (arm %s, SYSTEM %s; lengths %d vs %d)"
+                % (rec.get("gap"), k, arm[k] if k < len(arm) else None, sys_ids[k] if k < len(sys_ids) else None,
+                   len(arm), len(sys_ids))], info
+    return [], info
+
+
 def main(argv=None):
     paths = list(argv if argv is not None else sys.argv[1:])
+    if paths and paths[0] == "--system-order":
+        with open(paths[1]) as f:
+            pc = json.load(f)
+        errs, info = system_order_errors(pc, paths[2])
+        if errs:
+            print("\n".join(errs))
+            return 1
+        print("STATIC-SYSTEM-ORDER reproduces SYSTEM's logged order id for id: gap %(gap)s, %(n_arm)d candidates "
+              "(SYSTEM %(n_system_order)d with repeats, %(n_system_dedup)d without)" % info)
+        return 0
     if paths and paths[0] == "--plan-compare":
         errs, n = [], 0
         for p in paths[1:]:

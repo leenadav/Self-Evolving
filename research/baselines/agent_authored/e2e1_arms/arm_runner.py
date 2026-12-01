@@ -328,6 +328,9 @@ def build_state(arm, led, dev_logs=None, witnesses=None, dev_ledgers=None):
     10J): the CPU of building it here PLUS the full cost of the development runs that produced the logs or witnesses
     (`dev_ledgers`, the ledgers of those runs; their shas are recorded). CONVENTIONAL: table keyed by (kind, last two
     observations); CONVENTIONAL-0u: (kind) only. RECHECK-WITNESS: the development witness store as given."""
+    if (dev_logs or witnesses) and not dev_ledgers and (arm in NEEDS_DEV_LOGS or arm == "RECHECK-WITNESS"):
+        raise ValueError("%s: development logs or witnesses need the ledgers of the runs that made them (column B), "
+                         "or their cost would be charged as 0" % arm)
     table = None
     if arm == "CONVENTIONAL":
         table = P.table_from_dev_logs(dev_logs or [], depth=2)

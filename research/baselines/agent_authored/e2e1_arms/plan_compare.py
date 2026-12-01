@@ -22,6 +22,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import arm_runner as R   # noqa: E402
+import policies as P   # noqa: E402
 import evo_shim as S   # noqa: E402
 
 
@@ -179,6 +180,10 @@ def main(argv=None):
         sys_raw = [d for _, d in sys_raw_c]
         run.cur = {"gap": gid}
         m1_loc = run.localize(m1, gid)
+        np_fn = getattr(RUN, "needs_probe", None)
+        probe = np_fn(m1_loc.get("sites") or []) if np_fn is not None else None   # SYSTEM's charged probe (arms have none)
+        static_ids = ([c["_id"] for c in sorted(arm_c, key=P.system_order_key)]
+                      if arm_c and arm_c[0].get("sys_score") is not None else None)   # STATIC-SYSTEM-ORDER, history []
         sys_loc_c = system_cands(run, ad, m1_loc, sys_know)
         sys_loc = [d for _, d in sys_loc_c]
         loc_ids, raw_ids = {i for i, _ in sys_loc_c}, {i for i, _ in sys_raw_c}
@@ -195,6 +200,10 @@ def main(argv=None):
         sys_plan_loc = run.plan(m1_loc)
         rows.append({
             "gap": gid, "triage": tri, "system_repeats": repeats(sys_raw_c),
+            "needs_probe": probe is not None, "probe_sites": [[st.get("file"), st.get("start_line"), st.get("end_line")] for st in probe or []],
+            "static_order_ids": static_ids,
+            "system_list_ids": [i for i, _ in sh.system_list[gid]],
+            "system_list_diff_sha256": [hashlib.sha256(d.encode()).hexdigest()[:16] for _, d in sh.system_list[gid]],
             "n_dropped_repeats": sum(len(r["positions"]) - 1 for r in repeats(sys_raw_c)), "knowledge": knowledge, "system_admitted": adm,
             "ids": {"arm": sorted(arm_ids, key=str), "system_no_localize": sorted(raw_ids, key=str),
                     "system": sorted(loc_ids, key=str)}, "n_m1_sites": len(m1.get("sites") or []), "n_localized_sites": len(m1_loc.get("sites") or []),

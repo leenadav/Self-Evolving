@@ -100,13 +100,14 @@ def strip(ledger):
 
 DEV_LOGS = [{"cluster": "unknown_verdict", "attempts": [{"kind": "mask_refit", "accept": False, "outcome": "gate:no_gain"},
                                                         {"kind": "const_replace", "accept": True, "outcome": "accept"}]}] * 4
+DEV_LEDGERS = [{"events": [{"cpu_s": 1.0, "elapsed_s": 1.0, "stage": "charge"}]}]   # the dev runs behind DEV_LOGS/WITNESSES
 WITNESSES = [{"id": "wA", "site": "A.const_replace", "gap": "G1"}, {"id": "wZ", "site": "Z.none", "gap": "GZ"}]
 
 
 def run(arm, cap=40, adapter=None, salt=SALT, dev_logs=DEV_LOGS):
     ad = adapter or Toy()
     led = A.Ledger(arm, salt, cap)
-    st = R.build_state(arm, led, dev_logs, WITNESSES)
+    st = R.build_state(arm, led, dev_logs, WITNESSES, DEV_LEDGERS)
     R._run(arm, ad, cap, salt, triage, st, led, None)
     return ad, led.to_json()
 
@@ -185,7 +186,7 @@ class ArmTests(unittest.TestCase):
 
     def test_conventional_table_persists_across_items_fresh_strong_does_not(self):
         led = A.Ledger("CONVENTIONAL", SALT, 40)
-        st = R.build_state("CONVENTIONAL", led, DEV_LOGS, None)
+        st = R.build_state("CONVENTIONAL", led, DEV_LOGS, None, DEV_LEDGERS)
         before = st.table.cells_at_least(1)
         R._run("CONVENTIONAL", Toy(), 40, SALT, triage, st, led, None)
         self.assertGreater(sum(v[1] for v in st.table.cells.values()), 0)
@@ -258,14 +259,14 @@ class ArmTests(unittest.TestCase):
         self.assertEqual(dc["checks"], A.readout(dev, 1.0)["counts"]["checks"])
         led = A.Ledger("CONVENTIONAL", SALT, 40)
         R.build_state("CONVENTIONAL", led, DEV_LOGS, None, dev_ledgers=[dev])
-        R._run("CONVENTIONAL", Toy(), 40, SALT, triage, R.build_state("CONVENTIONAL", A.Ledger("x", SALT, 1), DEV_LOGS), led, None)
+        R._run("CONVENTIONAL", Toy(), 40, SALT, triage, R.build_state("CONVENTIONAL", A.Ledger("x", SALT, 1), DEV_LOGS, None, DEV_LEDGERS), led, None)
         ro = A.readout(led.to_json(), 1.0)
         self.assertEqual(ro["acquisition"]["checks"], dc["checks"])
         self.assertGreaterEqual(ro["cpu_s"]["B"] - ro["cpu_s"]["A"], dc["cpu_s"] - 1e-9)
         self.assertEqual(led.events[0]["dev_ledger_sha256"], dc["ledger_sha256"])
 
     def test_run_arm_does_not_mutate_the_callers_table(self):
-        st = R.build_state("CONVENTIONAL", A.Ledger("x", SALT, 1), DEV_LOGS)
+        st = R.build_state("CONVENTIONAL", A.Ledger("x", SALT, 1), DEV_LOGS, None, DEV_LEDGERS)
         before = st.table.to_json()
         R.run_arm("CONVENTIONAL", Toy(), 40, SALT, triage, state=st)
         self.assertEqual(st.table.to_json(), before)
@@ -293,7 +294,7 @@ class ArmTests(unittest.TestCase):
 
     def test_run_full_prefix_equals_exact_for_stateless_arms(self):
         for arm in ("FRESH-M2", "SPEC-FRESH", "FRESH-STRONG", "RECHECK-WITNESS"):
-            r = R.run_full(arm, Toy, 24, SALT, triage, DEV_LOGS, WITNESSES)
+            r = R.run_full(arm, Toy, 24, SALT, triage, DEV_LOGS, WITNESSES, dev_ledgers=DEV_LEDGERS)
             for f, v in r["prefix_vs_exact"].items():
                 self.assertEqual(v, "same", (arm, f))
             self.assertEqual(len(R.summary_rows([r])), 3)
@@ -309,13 +310,14 @@ class ArmTests(unittest.TestCase):
             ticks["w"] += 1.0
             return ticks["w"]
         led = A.Ledger("CONVENTIONAL", SALT, 40, A.Meter(cpu, clock))
-        st = R.build_state("CONVENTIONAL", led, DEV_LOGS, None)
+        st = R.build_state("CONVENTIONAL", led, DEV_LOGS, None, DEV_LEDGERS)
         R._run("CONVENTIONAL", Toy(), 40, SALT, triage, st, led, None)
         j = led.to_json()
         ro = A.readout(j, 1.0)
         n = len(j["events"])
-        self.assertAlmostEqual(ro["cpu_s"]["B"], 0.25 * n)            # every tick is charged to some event
-        self.assertAlmostEqual(ro["elapsed_s"]["B"], 1.0 * n)
+        dev = R.dev_cost(DEV_LEDGERS)                                # plus the dev runs' own cost, charged to column B
+        self.assertAlmostEqual(ro["cpu_s"]["B"], 0.25 * n + dev["cpu_s"])   # every tick is charged to some event
+        self.assertAlmostEqual(ro["elapsed_s"]["B"], 1.0 * n + dev["elapsed_s"])
         self.assertAlmostEqual(ro["cpu_s"]["B"] - ro["cpu_s"]["A"], ro["acquisition"]["cpu_s"])
         self.assertEqual(ro["acquisition"]["events"], 1)
 
@@ -626,7 +628,7 @@ class ShimTests(unittest.TestCase):
             for arm in ("FRESH-M2", "SPEC-FRESH", "FRESH-STRONG", "CONVENTIONAL", "RECHECK-WITNESS"):
                 sh = S.EvoShim(ByteProto(), FakeGate(), clock=lambda s: None, system=sysd)
                 led = A.Ledger(arm, SALT, 40)
-                st = R.build_state(arm, led, *( (DEV_LOGS, None, []) if arm in R.NEEDS_TABLE else () ))
+                st = R.build_state(arm, led, *( (DEV_LOGS, None, DEV_LEDGERS) if arm in R.NEEDS_TABLE else () ))
                 R._run(arm, sh, 40, SALT, triage, st, led, None)
                 self.assertTrue(sh.system_list, arm)
                 for it in sh.items():
@@ -763,7 +765,7 @@ class ShimTests(unittest.TestCase):
     def test_shim_witness_base_build_is_logged_but_not_charged(self):
         sh = S.EvoShim(FakeProto(), FakeGate(), clock=lambda s: None)
         led = A.Ledger("RECHECK-WITNESS", SALT, 20)
-        st = R.build_state("RECHECK-WITNESS", led, None, [{"id": "w1", "site": "s1"}])
+        st = R.build_state("RECHECK-WITNESS", led, None, [{"id": "w1", "site": "s1"}], DEV_LEDGERS)
         R._run("RECHECK-WITNESS", sh, 20, SALT, triage, st, led, None)
         bases = [e for e in led.events if e["op"] == "build" and e["edit"] == "<witness-base>"]
         self.assertEqual(len(bases), 2)                       # one per searched item
@@ -781,7 +783,7 @@ class OneBudgetTests(unittest.TestCase):
               {"id": "w5", "input_hex": "beef", "expected": "lifx", "site": "s5"},      # id differs: still a repeat
               {"id": "w6", "input_id": "g1", "expected": "kasa", "site": "s6", "in_gap": True}]
         led = A.Ledger("RECHECK-WITNESS", SALT, 20)
-        st = R.build_state("RECHECK-WITNESS", led, None, ws)
+        st = R.build_state("RECHECK-WITNESS", led, None, ws, DEV_LEDGERS)
         self.assertEqual([w["id"] for w in st.witnesses], ["w1", "w3", "w4"])
         acq = [e for e in led.events if e["op"] == "acquire"][0]
         self.assertEqual((acq["n_witnesses"], acq["n_witnesses_given"]), (3, 6))
@@ -807,7 +809,7 @@ class OneBudgetTests(unittest.TestCase):
               {"id": "d", "input_hex": "04", "expected": "x", "gap": "g2"},
               {"id": "e", "input_hex": "04", "expected": "x", "gap": "g3"}]
         led = A.Ledger("RECHECK-WITNESS", SALT, 8)
-        st = R.build_state("RECHECK-WITNESS", led, None, ws)
+        st = R.build_state("RECHECK-WITNESS", led, None, ws, DEV_LEDGERS)
         self.assertEqual([w["id"] for w in st.witnesses], ["d"])
         acq = [e for e in led.events if e["op"] == "acquire"][0]
         self.assertEqual(acq["witness_in_gap"], {"g1": 2, "g2": 1})
@@ -1067,19 +1069,63 @@ class SystemOrderTests(unittest.TestCase):
         self.assertEqual(len(sh.item_meta(it)["spec_records_sha256"]), 64)
 
 
+class DevLedgerTests(unittest.TestCase):
+    def test_dev_logs_or_witnesses_without_their_ledgers_are_refused(self):
+        """Engineer 05:53Z: without the dev runs' ledgers column B would charge their cost as 0, silently."""
+        for arm, logs, ws in (("CONVENTIONAL", DEV_LOGS, None), ("STATIC-SYSTEM-ORDER", DEV_LOGS, None),
+                              ("RECHECK-WITNESS", None, WITNESSES)):
+            with self.assertRaises(ValueError):
+                R.build_state(arm, A.Ledger(arm, SALT, 40), logs, ws)
+            R.build_state(arm, A.Ledger(arm, SALT, 40), logs, ws, DEV_LEDGERS)
+
+
+class SystemOrderReplayTests(unittest.TestCase):
+    def test_static_order_must_reproduce_systems_first_logged_order_id_for_id(self):
+        import check_setup as CS
+        pc = {"rows": [{"gap": "G1", "static_order_ids": ["a", "b", "c"], "system_list_ids": ["a", "b", "b2", "c"],
+                        "system_list_diff_sha256": ["da", "db", "db", "dc"]}]}
+        d = tempfile.mkdtemp()
+        try:
+            log = os.path.join(d, "run.jsonl")
+
+            def write(order):
+                with open(log, "w") as f:
+                    f.write(json.dumps({"payload": {"stage": "contract"}}) + "\n")
+                    f.write(json.dumps({"payload": {"stage": "order", "gap": "G1", "order": [[i, "t", {}] for i in order]}}) + "\n")
+                    f.write(json.dumps({"payload": {"stage": "order", "gap": "G2", "order": [["z", "t", {}]]}}) + "\n")
+            write(["a", "b", "b2", "b", "c"])            # SYSTEM keeps repeats (b2 has b's diff): reduced to the first copy
+            errs, info = CS.system_order_errors(pc, log)
+            self.assertEqual(errs, [])
+            self.assertEqual(info["n_system_dedup"], 3)
+            self.assertEqual(CS.main(["--system-order"] + [
+                self._dump(d, pc), log]), 0)
+            write(["a", "c", "b"])
+            errs, _ = CS.system_order_errors(pc, log)
+            self.assertTrue(errs and "position 1" in errs[0])
+        finally:
+            shutil.rmtree(d)
+
+    @staticmethod
+    def _dump(d, pc):
+        p = os.path.join(d, "pc.json")
+        with open(p, "w") as f:
+            json.dump(pc, f)
+        return p
+
+
 class PlanCompareEqualityTests(unittest.TestCase):
     def test_with_localize_equality_requires_only_system_zero_and_identical_lists_on_every_gap(self):
         import check_setup as CS
         row = {"gap": "g1", "triage": {"arm": "m", "system": "m"}, "plan": {"arm_eq_system": True},
                "knowledge": {"arm_knowledge_sha256": "k", "system_knowledge_sha256": "k"},
-               "cands": {"only_system": 0, "only_arm": 0, "arm_pre_truncation_list_eq_system": True}}
+               "cands": {"only_system": 0, "only_arm": 0, "arm_pre_truncation_list_eq_system": True}, "needs_probe": False}
         ok = {"arm_localize": {"applied": True}, "rows": [row]}
         self.assertEqual(CS.plan_compare_errors("pc", ok), [])
         self.assertTrue(CS.plan_compare_errors("pc", dict(ok, arm_localize={"applied": False})))
         for f, bad in (("only_system", dict(row, cands=dict(row["cands"], only_system=610))),
                        ("arm_pre_truncation", dict(row, cands=dict(row["cands"], arm_pre_truncation_list_eq_system=False))),
                        ("knowledge", dict(row, knowledge={"arm_knowledge_sha256": "k", "system_knowledge_sha256": "z"})),
-                       ("plan", dict(row, plan={"arm_eq_system": False}))):
+                       ("plan", dict(row, plan={"arm_eq_system": False})), ("needs_probe", dict(row, needs_probe=True))):
             errs = CS.plan_compare_errors("pc", dict(ok, rows=[row, bad]))
             self.assertEqual(len(errs), 1, f)
             self.assertIn(f, errs[0])
