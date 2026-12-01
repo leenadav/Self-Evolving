@@ -22,6 +22,10 @@ An ATTEMPT is:
     as root and succeeds, is not an attempt);
   - io_uring_setup in any case (it would open files without passing through these system calls).
 A watched path is under one of `watch` and not under one of `allow`, or /proc/<pid>/... of a process outside the traced tree.
+In a sandbox with its own pid namespace (nsjail.wrap), the numbers a process passes are its namespace's: /proc/<n>, ptrace and
+process_vm_writev targets are translated to the tracer's pids through NSpid, and a kill, tkill or tgkill target other than -1 can
+only name a process of that namespace, every one of which descends from its traced init (only the setup uid creates namespaces,
+and setns is refused), so it is inside the tree.
 
 Not seen (stated): reads that do not ask for writing (open O_RDONLY is not stopped: reads are not the spec's requirement and the kernel
 refuses the gate's private files anyway); a write through an fd the process already holds open for writing (it can only hold one on a
@@ -205,6 +209,10 @@ class Tracer(object):
             return None
         if raw.startswith("/"):
             p = raw
+            if p == "/proc/self" or p.startswith("/proc/self/"):
+                p = "/proc/%d%s" % (pid, p[len("/proc/self"):])
+            if self._nested(pid):  # /proc in the sandbox is its own pid namespace's: name the process as the tracer sees it
+                p = self._proc_host(pid, p)
         else:
             dfd = ctypes.c_int(dirfd & 0xFFFFFFFF).value if dirfd is not None else AT_FDCWD
             base = self._link("/proc/%d/cwd" % pid) if dfd == AT_FDCWD else self._link("/proc/%d/fd/%d" % (pid, dfd))
@@ -268,7 +276,10 @@ class Tracer(object):
         elif nr in SIGCALLS:
             e["name"] = SIGCALLS[nr]
             e["target"] = ctypes.c_int(args[0] & 0xFFFFFFFF).value
-            if nr == 62 and e["target"] < -1:  # kill(-pgid): judged at entry, before the signal can end the group's members
+            if e["target"] != -1 and self._nested(pid):
+                # In the sandbox's own pid namespace a pid or group can only name a process of that namespace, all of them traced.
+                e["target_ours"] = e["group_ours"] = True
+            elif nr == 62 and e["target"] < -1:  # kill(-pgid): judged at entry, before the signal can end the group's members
                 e["group_ours"] = all(self._ours(q, z) for q, z in self._group(-e["target"]))
             elif e["target"] > 0:
                 e["target_ours"] = self._ours(e["target"], self._state(e["target"]) == "Z")
@@ -276,6 +287,8 @@ class Tracer(object):
             e["name"] = PRIVCALLS[nr]
             if e["name"] in ("ptrace", "process_vm_writev"):
                 e["target"] = ctypes.c_int((args[1] if e["name"] == "ptrace" else args[0]) & 0xFFFFFFFF).value
+                if self._nested(pid):
+                    e["target"] = self._host_pid(pid, e["target"]) or 0
         elif nr in ALWAYS:
             e["name"] = ALWAYS[nr]
         elif nr in NSCALLS:
@@ -284,6 +297,45 @@ class Tracer(object):
         else:
             e["name"] = "nr%d" % nr
         return e
+
+    @staticmethod
+    def _pidns(pid):
+        """(pid-namespace inode, the pid's number in each namespace from the tracer's outward in), or None."""
+        try:
+            ino = os.stat("/proc/%d/ns/pid" % pid).st_ino
+            with open("/proc/%d/status" % pid) as f:
+                for line in f:
+                    if line.startswith("NSpid:"):
+                        return ino, [int(x) for x in line.split()[1:]]
+        except (OSError, ValueError):
+            return None
+        return None
+
+    def _nested(self, pid):
+        """True when pid sits in a pid namespace below the tracer's (the sandbox's own; only the setup uid can make one, and
+        setns is refused): every process it can name there descends from that namespace's traced init."""
+        ns = self._pidns(pid)
+        return ns is not None and len(ns[1]) > 1
+
+    def _host_pid(self, caller, n):
+        """The tracer's pid for the number n as the caller sees it (its own pid namespace), or None if no traced process has it."""
+        ns = self._pidns(caller)
+        if ns is None or len(ns[1]) == 1:
+            return n
+        for h in self.tracees | self.seen:
+            o = self._pidns(h)
+            if o is not None and o[0] == ns[0] and o[1][-1] == n:
+                return h
+        return None
+
+    def _proc_host(self, caller, p):
+        """/proc/<n>/... as the caller wrote it -> /proc/<host pid>/... (a number nobody traced has becomes /proc/0/...)."""
+        if p and p.startswith("/proc/"):
+            part = p.split("/")[2]
+            if part.isdigit():
+                h = self._host_pid(caller, int(part))
+                return "/proc/%d%s" % (h or 0, p[len("/proc/") + len(part):])
+        return p
 
     def _ours(self, pid, zombie):
         """A traced process, or a zombie that was one (it exited; its traced parent has not reaped it yet)."""

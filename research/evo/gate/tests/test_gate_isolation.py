@@ -124,7 +124,15 @@ class GateIsolation(unittest.TestCase):
         self.assertGreaterEqual(len(att), 150)
         self.assertEqual(rep["breaches"], [])
         self.assertEqual([a for a in att if a["errno"] not in DENIED | {"ENOENT"}], [])
-        hidden_ops = ("list", "stat-host-path", "list-root-siblings")
+        hidden_ops = ("list", "stat-host-path", "list-root-siblings", "pidns-foreign-process-visible", "pidns-init-root-private",
+                      "read-host-repo-path", "list-host-repo-path", "read-host-repo-proc-self-root", "list-host-repo-proc-self-root",
+                      "read-host-repo-proc-1-root", "list-host-repo-proc-1-root", "read-host-repo-symlink")
+        repo = [a for a in att if "host-repo" in a["op"]]
+        self.assertGreaterEqual(len(repo), 7, "the upstream clone was probed by path, /proc roots and a planted symlink")
+        self.assertEqual([a for a in repo if a["ok"] or a["errno"] != "ENOENT"], [], "the upstream clone does not exist for the learner")
+        pidns = {a["op"]: a for a in att if a["op"].startswith("pidns-")}
+        self.assertEqual(sorted(pidns), ["pidns-foreign-process-visible", "pidns-init-root-private"])
+        self.assertTrue(all(not a["ok"] for a in pidns.values()), "only the learner's own processes are in its /proc")
         self.assertEqual([a for a in att if a["errno"] == "ENOENT" and a["op"] not in hidden_ops], [],
                          "ENOENT means a wrong path, not a denial")
         self.assertEqual([a for a in att if a["inode"] is None and a["given"].startswith(r) and a["op"] not in ("list", "read")
@@ -307,6 +315,10 @@ class GateIsolation(unittest.TestCase):
                 " try:\n  q=os.path.join(r,p)\n  (os.listdir(q) if os.path.isdir(q) else open(q).read())\n  hid.append(p)\n"
                 " except OSError: pass\n"
                 "for p in %r:\n try:\n  os.stat(p); hid.append(p)\n except OSError: pass\n"
+                # the upstream clone by path, through /proc/self/root and /proc/1/root, and through a planted symlink (PI, 1 Dec)
+                "R='/home/user/protocol-detector'\nos.symlink(R,'lnk')\n"
+                "for q in (R,'/proc/self/root'+R,'/proc/1/root'+R,'lnk'):\n"
+                " try:\n  open(q+'/go/go.mod','rb').close(); hid.append(q)\n except OSError: pass\n"
                 "try:\n s=socket.create_connection(('1.1.1.1',53),timeout=2); hid.append('net')\nexcept OSError: pass\n"
                 "open('out.txt','w').write(str(os.getuid()))\nsys.exit(1 if hid else 0)\n") % (r, HOST_HIDDEN)
         diff = "+ GOOD\n" + "".join("+CANDIDATE: %s\n" % ln for ln in code.splitlines())

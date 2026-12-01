@@ -1,0 +1,35 @@
+{
+ "fuzz_smoke": {
+  "status": "dropped",
+  "why": "Go fuzzing is not deterministic here even with GODEBUG=fuzzseed=0, -parallel 1 and -fuzztime Nx: two runs of FuzzFramedNeverPanics on the same tree (go1.27.4, fresh fuzz cache) kept different new corpus entries, so 'two runs on the anchor identical' fails and the check is dropped (PI 21:50Z: otherwise drop it). The deterministic part, every committed seed corpus entry of every Fuzz target, runs in go test ./..., which the backend requires."
+ },
+ "length_probe": {
+  "hints": "the empty hint plus every family the engine lists (engine.Families()), whatever the diff touches",
+  "input_buffers": "each call gets a fresh copy whose capacity equals its length (nil at length 0), so a read past the end panics",
+  "lengths": "every n in 0..lmax",
+  "lmax": 1500,
+  "patterns": [
+   "zeros",
+   "random",
+   "len16le",
+   "len16be"
+  ],
+  "reject_when": "the candidate panics or does not return within timeout_ms on an input where the parent (D0 + admitted) does not, or the candidate's probe does not finish",
+  "seed": 0,
+  "timeout_ms": 2000,
+  "transports": [
+   "stream: New(DefaultConfig, hint), Feed(input), End(eof)",
+   "datagram: NewDatagram(DefaultConfig).Inspect(input, hint)"
+  ]
+ },
+ "rule": "reject-only: each check can only turn an accept into a reject; none lowers a threshold or turns a reject into an accept. Identical for every arm; the three count as one gate submission.",
+ "sha256": {
+  "lengthprobe_test.go": "ffef7da85c7e3d93ae846ddaaed7d6f25792a893f81ae854dd03a3671ee25e29",
+  "vacuous_guard.py": "badb4313bdb89b6ecb0bd9c5029627a5cf342937f38c2610dbdcdead12d45171"
+ },
+ "vacuous_guard": {
+  "reject_when": "in one hunk of the request diff a removed if/else-if condition is non-constant and an added one is constant (rules in vacuous_guard.py)",
+  "ruleset": "vacuous-guard/v1"
+ },
+ "version": "edv0-added-checks/v1"
+}

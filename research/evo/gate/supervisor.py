@@ -111,11 +111,11 @@ def write_manifest(base, uid, mode, skip=("state", "private")):
 
 
 def provision(root, verifier, criteria_dir, pubkey=None, pad_s=2.0, timeout_s=600.0, backend_argv=None, private_dir=None,
-              protected_diff_prefixes=(), quota_mb=256, check_interval_s=1.0):
+              protected_diff_prefixes=(), quota_mb=256, check_interval_s=1.0, extra_bin=(), allow_existing=(), tmp_mb=256):
     if os.geteuid() != 0:
         raise SystemExit("provision needs root")
     root = os.path.abspath(root)
-    if os.path.exists(root):
+    if os.path.exists(root) and (not allow_existing or sorted(os.listdir(root)) != sorted(allow_existing)):
         raise SystemExit("root exists: %s (provision only once; a new run gets a new root)" % root)
     for name, uid in USERS:
         ensure_user(name, uid)
@@ -145,6 +145,8 @@ def provision(root, verifier, criteria_dir, pubkey=None, pad_s=2.0, timeout_s=60
     put(os.path.join(HERE, "gate_server.py"), os.path.join(g, "bin", "gate_server.py"), GATE_UID, 0o755)
     put(os.path.join(HERE, "broker.py"), os.path.join(g, "bin", "broker_client.py"), GATE_UID, 0o755)
     put(os.path.join(HERE, "nsjail.py"), os.path.join(g, "bin", "nsjail.py"), GATE_UID, 0o755)
+    for p in extra_bin:
+        put(p, os.path.join(g, "bin", os.path.basename(p)), GATE_UID, 0o755)
     vname = os.path.basename(verifier)
     put(verifier, os.path.join(g, "verifier", vname), GATE_UID, 0o755)
     for n in sorted(os.listdir(criteria_dir)):
@@ -175,13 +177,88 @@ def provision(root, verifier, criteria_dir, pubkey=None, pad_s=2.0, timeout_s=60
     with open(os.path.join(root, "PIN"), "w") as f:
         json.dump({"pin": pin, "private_pin": private_pin}, f)
     os.chmod(os.path.join(root, "PIN"), 0o400)
+    with open(os.path.join(root, "NS.json"), "w") as f:  # the namespace's private /tmp size (nsjail.wrap reads it)
+        json.dump({"tmp_mb": int(tmp_mb)}, f)
+    os.chmod(os.path.join(root, "NS.json"), 0o444)
     with open(os.path.join(root, "SETUID_LIST"), "w") as f:
         f.write("\n".join(nsjail.find_setuid(skip=(root,))) + "\n")
     os.chmod(os.path.join(root, "SETUID_LIST"), 0o444)  # system binary paths, not a secret: the probe checks each one
     return pin
 
 
+def tree_sha(top):
+    """The same tree hash the EDv0 backend checks on every request (backend/edv0_backend.py, layer A)."""
+    h = hashlib.sha256()
+    for dp, dns, fns in os.walk(top):
+        dns.sort()
+        for n in sorted(fns):
+            p = os.path.join(dp, n)
+            rel = os.path.relpath(p, top)
+            if os.path.islink(p):
+                h.update(("L %s %s\n" % (rel, os.readlink(p))).encode())
+            else:
+                h.update(("F %s %s\n" % (rel, sha256_file(p))).encode())
+    return h.hexdigest()
+
+
+EDV0_ARGV = ["/usr/bin/python3", "-I", "-B", "{verifier}", "--request", "{request}", "--criteria", "{gate}/criteria", "--private",
+             "{gate}/private", "--metrics", "{metrics}", "--broker", "{broker}", "--bin", "{gate}/bin", "--work", "{work}"]
+
+
+def _copy_ro(src, dst):
+    shutil.copytree(src, dst, symlinks=True)
+    for dp, dns, fns in os.walk(dst):
+        for n in dns + fns:
+            q = os.path.join(dp, n)
+            os.lchown(q, 0, 0)
+            if not os.path.islink(q):
+                os.chmod(q, os.lstat(q).st_mode & 0o755)
+    os.chown(dst, 0, 0)
+    os.chmod(dst, 0o755)
+
+
+def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain=1, go_test=True, pad_s=2.0, timeout_s=7200.0,
+                   quota_mb=256, tmp_mb=256, check_interval_s=1.0):
+    """The real EDv0 gate, backend/edv0_backend.py as the verifier.
+      <root>/base       the whole D0 tree (root-owned, read-only): the gate reads its parity fixtures, and only a candidate's go test
+                        job sees it (the full suite needs migration/). Hidden from the learner and from build/replay jobs.
+      <root>/d0/go      the D0 go/ tree alone: what the learner and every candidate job see (key holder E2E-1 item 2).
+      <root>/toolchain  the Go toolchain, a read-only bind.
+      gate/private/     the held-out inputs (0600, gate uid only).
+    Both trees and the toolchain are hashed into criteria/backend.json, which the backend checks on every request. The frozen added
+    checks (backend/checks.json: parameters plus the sha256 of lengthprobe_test.go and vacuous_guard.py) go to criteria/ as well."""
+    root = os.path.abspath(root)
+    stage = tempfile.mkdtemp(prefix="edv0-crit-")
+    try:
+        crit, priv = os.path.join(stage, "criteria"), os.path.join(stage, "private")
+        os.mkdir(crit)
+        os.mkdir(priv)
+        hname = os.path.basename(holdout_file)
+        shutil.copyfile(holdout_file, os.path.join(priv, hname))
+        os.makedirs(root, 0o755)  # provision refuses an existing root, so base/, d0/ and toolchain/ go into a fresh one first
+        os.chmod(root, 0o755)
+        base, d0 = os.path.join(root, "base"), os.path.join(root, "d0")
+        _copy_ro(base_dir, base)
+        os.mkdir(d0, 0o755)
+        _copy_ro(os.path.join(base_dir, "go"), os.path.join(d0, "go"))
+        tc = os.path.join(root, "toolchain")
+        os.mkdir(tc, 0o755)
+        sh(["mount", "--bind", toolchain_dir, tc])
+        sh(["mount", "-o", "remount,bind,ro,nosuid,nodev", tc])
+        shutil.copyfile(os.path.join(HERE, "backend", "checks.json"), os.path.join(crit, "checks.json"))  # the frozen added checks
+        with open(os.path.join(crit, "backend.json"), "w") as f:
+            json.dump({"base_tree_sha256": tree_sha(base), "d0_tree_sha256": tree_sha(d0), "toolchain_tree_sha256": tree_sha(tc),
+                       "min_holdout_gain": min_holdout_gain, "go_test": go_test, "holdout_file": hname}, f, sort_keys=True, indent=1)
+        return provision(root, os.path.join(HERE, "backend", "edv0_backend.py"), crit, pad_s=pad_s, timeout_s=timeout_s,
+                         backend_argv=EDV0_ARGV, private_dir=priv, quota_mb=quota_mb, check_interval_s=check_interval_s,
+                         extra_bin=tuple(os.path.join(HERE, "backend", n) for n in ("cand_job.py", "lengthprobe_test.go", "vacuous_guard.py")), allow_existing=("base", "d0", "toolchain"),
+                         tmp_mb=tmp_mb)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
 def deprovision(root):
+    subprocess.run(["umount", "-l", os.path.join(os.path.abspath(root), "toolchain")], stderr=subprocess.DEVNULL)
     for d in ("spool", "learner"):
         subprocess.run(["umount", "-l", os.path.join(os.path.abspath(root), d)], stderr=subprocess.DEVNULL)
 
@@ -324,12 +401,22 @@ def halt_run(root, procs, reason, path="-", detail=None):
     return {"halted": True, "run": "void", "reason": reason, "path": path, "halt_line": line, "detail": detail}
 
 
+def DENY_REPOS():
+    """Host repositories the learner must not read (PI 1 Dec): the upstream protocol-detector clone and EVO_PD_REPO when set."""
+    out = ["/home/user/protocol-detector"]
+    env = os.environ.get("EVO_PD_REPO")
+    if env and os.path.isabs(env) and os.path.normpath(env) not in out:
+        out.append(os.path.normpath(env))
+    return out
+
+
 def audit(root, gate_pid, ns=True, full_setuid=False):
     """The audit probe as the learner, under the tracer in record-all mode. Clean = every attempt refused, every attempt seen by
     the tracer, positive controls succeeded, preconditions met."""
     res = run_as_learner(root, [sys.executable, "-B", "-E", "-s", os.path.join(os.path.abspath(root), "lib", "audit_probe.py"),
                                 "--root", os.path.abspath(root), "--gate-pid", str(gate_pid)]
-                         + (["--full-setuid"] if full_setuid else []) + (["--host-hidden"] if ns else []), halt_on_first=False, ns=ns)
+                         + (["--full-setuid"] if full_setuid else []) + (["--host-hidden"] if ns else [])
+                         + [x for r in DENY_REPOS() for x in ("--deny-repo", r)], halt_on_first=False, ns=ns)
     try:
         rep = json.loads(res["stdout"].strip().splitlines()[-1])
     except (ValueError, IndexError):

@@ -3,17 +3,20 @@ unshare, mount and setpriv, run as root by the supervisor or the broker, then ex
 
 Inside the new mount namespace (propagation private, so nothing leaks back):
   - the root is a fresh read-only tmpfs holding only the bind allowlist (SYSTEM_RO, a few /dev nodes, private /tmp and /dev/shm,
-    /proc, a read-only /sys, the EDv0 root and the caller's extra read-only directories), entered with pivot_root; the old root is
+    a fresh /proc of its own pid namespace, a read-only /sys, the EDv0 root and the caller's extra read-only directories), entered with pivot_root; the old root is
     detached, so no other host path exists in the namespace;
   - read-only bind mounts of <root>/gate, <root>/view, <root>/lib (layer 2: EROFS even if a mode were wrong);
   - an empty read-only tmpfs (mode 000) over <root>/gate/state, <root>/gate/private, <root>/broker and <root>/admitted, and for the
     candidate also over <root>/spool and <root>/learner;
   - /dev/null bind-mounted over every setuid or setgid file listed in <root>/SETUID_LIST (CF spec P4: no setuid binary reachable;
     the system binds are nosuid as well);
+  - a new pid namespace (unshare --pid --fork --kill-child): no host process is visible or can be named, and when the sandbox's
+    init exits every process left in it is killed;
   - for the candidate, a new network namespace with no interface but lo (brought up, nothing beyond it).
 Then setpriv drops to the uid and its own gid with no supplementary groups, no_new_privs and empty inheritable, ambient and bounding
 capability sets.
 """
+import json
 import os
 import shlex
 import subprocess
@@ -45,15 +48,24 @@ SCRATCH_MOUNTS = ("/mnt", "/media", "/opt")  # where the new root is assembled: 
 def wrap(root, uid, argv, mode, extra_ro=()):
     root = os.path.abspath(root)
     extra_ro = [os.path.abspath(d) for d in extra_ro]
-    ro = [os.path.join(root, d) for d in ("gate", "view", "lib")]
+    present = [d for d in ("base", "d0") if os.path.isdir(os.path.join(root, d))]  # an EDv0 backend root (supervisor.provision_edv0)
+    ro = [os.path.join(root, d) for d in ("gate", "view", "lib") + tuple(present)]
     hide = [os.path.join(root, d) for d in ("gate/state", "gate/private", "broker", "admitted")]
-    if mode == "candidate":
+    if mode in ("candidate", "candidate-full"):
         hide += [os.path.join(root, d) for d in ("spool", "learner")]
+    if mode != "candidate-full" and "base" in present:  # the whole D0 tree (migration/ with the frozen answers): go test jobs only
+        hide.append(os.path.join(root, "base"))
+    tmp_mb = 256
+    try:
+        with open(os.path.join(root, "NS.json")) as f:
+            tmp_mb = int(json.load(f).get("tmp_mb", 256))
+    except (OSError, ValueError):
+        pass
     needed = [root] + extra_ro
     nr = next(m for m in SCRATCH_MOUNTS if os.path.isdir(m) and not any(n == m or n.startswith(m + "/") for n in needed))
     q = shlex.quote
     cmds = ["set -e", 'W="$(pwd)"']
-    if mode == "candidate":
+    if mode != "learner":
         # The new network namespace has only lo, and it starts down; go test's loopback listeners need it up. Nothing outside
         # the namespace is reachable from it.
         cmds.append("/usr/bin/python3 -I -c %s" % q(LO_UP))
@@ -72,8 +84,10 @@ def wrap(root, uid, argv, mode, extra_ro=()):
     for n, t in (("fd", "/proc/self/fd"), ("stdin", "/proc/self/fd/0"), ("stdout", "/proc/self/fd/1"), ("stderr", "/proc/self/fd/2")):
         cmds.append("ln -s %s %s" % (t, q(nr + "/dev/" + n)))
     cmds.append("mount -t tmpfs -o size=64m,mode=1777,nosuid,nodev edv0-shm %s" % q(nr + "/dev/shm"))
-    cmds.append("mount -t tmpfs -o size=256m,mode=1777,nosuid,nodev edv0-tmp %s" % q(nr + "/tmp"))
-    cmds.append("mount --rbind /proc %s" % q(nr + "/proc"))
+    cmds.append("mount -t tmpfs -o size=%dm,mode=1777,nosuid,nodev edv0-tmp %s" % (tmp_mb, q(nr + "/tmp")))
+    # A fresh /proc of the new pid namespace (sh runs as its pid 1 through unshare --fork): no host process, its command line or
+    # environment is visible (IE round 3; required before any hidden-gap run).
+    cmds.append("mount -t proc -o nosuid,nodev,noexec edv0-proc %s" % q(nr + "/proc"))
     cmds.append("mount --rbind /sys %s && mount -o remount,bind,ro,nosuid,nodev %s" % (q(nr + "/sys"), q(nr + "/sys")))
     for d in needed:
         cmds.append("mkdir -p %s && mount --rbind %s %s" % (q(nr + d), q(d), q(nr + d)))
@@ -93,8 +107,21 @@ def wrap(root, uid, argv, mode, extra_ro=()):
         cmds.append("[ -e %s ] && mount --bind /dev/null %s || true" % (q(f), q(f)))
     cmds.append('cd "$W"')
     cmds.append('exec "$@"')
-    flags = ["--mount", "--propagation", "private"] + (["--net"] if mode == "candidate" else [])
-    return ["unshare"] + flags + ["--", "sh", "-c", "\n".join(cmds), "sh"] + drop(uid) + list(argv)
+    flags = ["--mount", "--propagation", "private", "--pid", "--fork", "--kill-child"] + (["--net"] if mode != "learner" else [])
+    return (["unshare"] + flags + ["--", "sh", "-c", "\n".join(cmds), "sh"] + drop(uid)
+            + ["/usr/bin/python3", "-I", "-S", "-c", REAPER] + list(argv))
+
+
+# pid 1 of the sandbox's pid namespace, already as the unprivileged uid: it runs the target as its child and reaps every orphan that
+# is re-parented to it (as init must; go test's livectl tests wait for a killed grandchild to disappear), and exits with the
+# target's status. When it exits, the kernel kills whatever is left in the namespace.
+REAPER = ("import os,sys\n"
+          "c=os.fork()\n"
+          "if c==0:\n os.execvp(sys.argv[1],sys.argv[1:])\n"
+          "while True:\n"
+          " p,s=os.wait()\n"
+          " if p==c:\n"
+          "  sys.exit(os.WEXITSTATUS(s) if os.WIFEXITED(s) else 128+os.WTERMSIG(s))\n")
 
 
 LO_UP = ("import fcntl,socket,struct\n"
