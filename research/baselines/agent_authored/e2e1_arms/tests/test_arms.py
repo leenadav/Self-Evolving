@@ -581,6 +581,15 @@ class ShimTests(unittest.TestCase):
             sys.path[:] = [p for p in sys.path if p != d]
             shutil.rmtree(d)
 
+    def test_item_ids_are_systems_own_gap_keys(self):
+        """The shim's copied gap_key had drifted from SYSTEM's (a different JSON form): ids must come from run.edv0."""
+        sysd = {"extra": None, "plan": None, "seed": 0, "cand_cap": 8,
+                "gap_key": lambda g: "SYS:" + ",".join(sorted(g["input_cluster"]["input_ids"])),
+                "ev_kind": lambda g: "K"}
+        items = S.EvoShim(FakeProto(), FakeGate(), clock=lambda s: None, system=sysd).items()
+        self.assertEqual(sorted(i["id"] for i in items), ["SYS:a", "SYS:b,c"])
+        self.assertEqual({i["cluster"] for i in items}, {"K"})
+
     def test_load_system_with_the_cap_as_a_required_run_parameter(self):
         d = tempfile.mkdtemp()
         try:

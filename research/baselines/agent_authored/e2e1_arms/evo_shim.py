@@ -141,7 +141,7 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
             """SYSTEM's own triage features (Run.evidence, with its entropy guard from #372 aef7542), unmodified."""
             r = bound(proto)
             r.cur, r.store = {}, guard_log
-            return RUN.Run.evidence(r, {"id": gap_key(gap), "m1": gap})
+            return RUN.Run.evidence(r, {"id": getattr(RUN, "gap_key", gap_key)(gap), "m1": gap})
 
     submittable = getattr(RUN.Run, "submittable", None)   # #372 2177331, a staticmethod: f(dv) -> bool
     vacuous = getattr(getattr(RUN, "OP", None), "vacuous_diff", None)   # #372 48fe6d0: vacuous guards go last
@@ -157,7 +157,8 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
         """SYSTEM's withheld-labels filter (Run.acquire): label-sourced M2 candidates are dropped in that mode."""
         return not (labels == "withheld" and (cand.get("meta") or {}).get("value_source") == "labels")
     return {"extra": extra, "plan": plan, "dev_check": dev_check, "keep": keep, "evidence": evidence, "guard_log": guard_log, "gap_inputs": gap_inputs,
-            "submittable": submittable, "vacuous": vacuous, "canonical": canonical, "seed": seed, "labels": labels,
+            "submittable": submittable, "vacuous": vacuous, "canonical": canonical,
+            "gap_key": getattr(RUN, "gap_key", None), "ev_kind": getattr(RUN, "ev_kind", None), "seed": seed, "labels": labels,
             "cand_cap": cand_cap, "cap_unit": cap_unit, "closure": closure}
 
 
@@ -181,6 +182,7 @@ class EvoShim(object):
         self.order = order                      # the key holder's fixed presentation order (list of gap ids), or None
         self.extra = extra_candidates
         self.timeout, self.poll, self._sleep = gate_timeout_s, poll_s, clock
+        self.gap_key = gap_key                  # replaced by SYSTEM's own run.edv0.gap_key / ev_kind when system= is given
         self.cluster_of = cluster_of or ev_kind
         self.plan = plan                        # SYSTEM's Run.plan via load_system (CF ruling: same plan for all arms)
         self.system_seed = self.system_cand_cap = None
@@ -198,6 +200,10 @@ class EvoShim(object):
             self.gap_inputs = system.get("gap_inputs")
             self.submittable = system.get("submittable")
             self.vacuous, self.canonical = system.get("vacuous"), system.get("canonical")
+            if system.get("gap_key") is not None:  # item ids must be SYSTEM's gap ids (log joins, plan seeds)
+                self.gap_key = system["gap_key"]
+            if system.get("ev_kind") is not None and cluster_of is None:
+                self.cluster_of = system["ev_kind"]
             self.system_seed, self.system_cand_cap = system["seed"], system["cand_cap"]
         self._know, self._art, self._dev = {}, {}, {}
         self._cpu_acq, self._cpu_t0 = {}, {}
@@ -213,8 +219,8 @@ class EvoShim(object):
         if self.expect_m1_vocabulary is not None and self.m1_vocabulary != self.expect_m1_vocabulary:
             raise ValueError("adapter m1_vocabulary %r, SYSTEM's is %r" % (self.m1_vocabulary, self.expect_m1_vocabulary))
         gaps = list(rep["gaps"])
-        by = {gap_key(g): g for g in gaps}
-        ids = list(self.order) if self.order is not None else [gap_key(g) for g in gaps]   # M1 report order, as SYSTEM
+        by = {self.gap_key(g): g for g in gaps}
+        ids = list(self.order) if self.order is not None else [self.gap_key(g) for g in gaps]   # M1 report order, as SYSTEM
         def feats(g):
             if self.evidence is not None:
                 return self.evidence(g, self.p)
@@ -224,7 +230,7 @@ class EvoShim(object):
 
     def _refresh(self, item):
         """Re-observe on the current (as-admitted) tree; keep the first-seen gap if it no longer shows."""
-        cur = {gap_key(g): g for g in self.p.observe()["gaps"]}
+        cur = {self.gap_key(g): g for g in self.p.observe()["gaps"]}
         if item["id"] in cur:
             item["_gap"] = cur[item["id"]]
         return item["_gap"]
