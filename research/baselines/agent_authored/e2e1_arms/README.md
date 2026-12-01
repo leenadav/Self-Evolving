@@ -116,12 +116,16 @@ Other:
   match only while the check cap <= 200; each run record states `cap_vs_list_cap` and `check_setup --counted` asserts it.
 - Provenance (CF/PI 08:30Z A): `check_setup --counted RUN... --state DEV_LOGS WITNESSES LEDGERS...` finds the state files
   by the shas the run records name (a file the run did not consume cannot stand in) and fails unless every item and every
-  gap key in them is one of the run's own dev gaps (gap_ids); a missing file or a hidden or sealed path name fails too.
+  gap key in them is one of the run's dev gaps; a missing file or a hidden or sealed path name fails too. The dev gaps are
+  the run's dev_set_gap_ids (every M1 gap of its traffic, recorded by dev_run from this change on), else its gap_ids when it
+  searched the whole set, else (an --only-gaps run) the gap_ids of a whole-set run on the same traffic sha in the same
+  check. The dev ledgers are found by the shas the run's own acquire event records; logs or witnesses without a
+  ledger sha fail. An --only-gaps run must observe exactly its gaps, inside the whole-set run's gap_ids.
 
 ## Status
 
 - Code, accounting, readouts, shim, freeze manifest and the checks of the CF and the PI: `tests/test_arms.py`
-  (`python3 -B -m unittest tests.test_arms`, 68 tests).
+  (`python3 -B -m unittest tests.test_arms`, 71 tests).
 - Dev runs (stub gate, not counted) on SYSTEM freeze head 84cab5c with the counted adapter setting are in
   `/mnt/project-files/e2e1_arms_dev/` (not in git: the witnesses carry raw traffic hex).
 

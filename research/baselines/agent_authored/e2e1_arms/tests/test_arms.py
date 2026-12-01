@@ -1283,6 +1283,30 @@ class ProvenanceTests(unittest.TestCase):
         errs, _ = CS.provenance_errors("r", dict(self.run_rec, gap_ids=[]), [q for q, _ in self.files.values()])
         self.assertTrue(errs)
 
+    def test_a_leave_one_out_run_checks_against_its_whole_set_peer_and_needs_its_ledgers(self):
+        import check_setup as CS
+        files = [q for q, _ in self.files.values()]
+        held = dict(self.run_rec, gap_ids=["G" + "2" * 16], only_gaps="G" + "2" * 16, traffic_sha256="t")
+        errs, _ = CS.provenance_errors("h", held, files)                  # no whole-set peer: fail closed
+        self.assertTrue(any("no dev gap list" in e for e in errs))
+        peer = dict(self.run_rec, traffic_sha256="t")
+        self.assertEqual(CS.provenance_errors("h", held, files, [peer, held])[0], [])
+        self.assertTrue(CS.provenance_errors("h", held, files, [dict(peer, traffic_sha256="other")])[0])
+        self.assertEqual(CS.provenance_errors("h", dict(held, dev_set_gap_ids=self.run_rec["gap_ids"]), files)[0], [])
+        no_led = {k: v for k, v in self.run_rec.items() if k != "dev_ledgers_sha256"}
+        self.assertTrue(any("no dev ledger" in e for e in CS.provenance_errors("r", no_led, files)[0]))
+        from_event = dict(no_led, ledger={"events": [{"op": "acquire", "dev_ledger_sha256": [self.files["led"][1]]}]})
+        self.assertEqual(CS.provenance_errors("r", from_event, files)[0], [])   # the run's own acquire event names it
+
+    def test_an_only_gaps_run_compares_as_a_subset_of_the_whole_set_run(self):
+        import check_setup as CS
+        full = {"adapter_kwargs": {}, "adapter_meta": {"x": 1}, "gap_ids": ["G1", "G2", "G3"]}
+        held = dict(full, gap_ids=["G2"], only_gaps="G2")
+        self.assertFalse([e for e in CS.compare([("f", full), ("h", held)]) if "gap_ids" in e])
+        self.assertTrue([e for e in CS.compare([("f", full), ("h", dict(held, gap_ids=["G9"], only_gaps="G9"))]) if "gap_ids" in e])
+        self.assertTrue([e for e in CS.compare([("f", full), ("h", dict(held, gap_ids=["G2", "G3"]))]) if "gap_ids" in e])
+        self.assertTrue([e for e in CS.compare([("f", full), ("g", dict(full, gap_ids=["G1"]))]) if "gap_ids" in e])
+
     def test_counted_needs_the_check_cap_within_the_list_cap(self):
         import check_setup as CS
         d = {"cap": 40, "adapter_meta": {"m2_max_candidates": 200}}

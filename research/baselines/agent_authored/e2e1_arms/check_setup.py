@@ -80,23 +80,51 @@ def _strings(x):
         yield str(x)
 
 
-def provenance_errors(name, d, state_paths):
+def accepted_gap_ids(d, peers=()):
+    """The dev gap ids a run's state may name: the run's dev set (dev_set_gap_ids, every M1 gap of its traffic) if it
+    records one; else its own gap_ids when it searched the whole set; else (a --only-gaps run, e.g. leave-one-gap-out)
+    the gap_ids of a whole-set peer run on the same traffic (same traffic_sha256). None when there is no such source."""
+    if d.get("dev_set_gap_ids"):
+        return set(d["dev_set_gap_ids"]), "dev_set_gap_ids"
+    if not d.get("only_gaps") and d.get("gap_ids"):
+        return set(d["gap_ids"]), "gap_ids"
+    full = [p for p in peers if not p.get("only_gaps") and p.get("gap_ids") and d.get("traffic_sha256")
+            and p.get("traffic_sha256") == d.get("traffic_sha256")]
+    sets = {tuple(sorted(p.get("dev_set_gap_ids") or p["gap_ids"])) for p in full}
+    if len(sets) == 1:
+        return set(sets.pop()), "whole-set peer on the same traffic"
+    return None, "no whole-set run on the same traffic" if not sets else "whole-set peers disagree"
+
+
+def consumed_ledger_shas(d):
+    """The dev ledger shas the run consumed, from its own ledger (build_state's acquire event), plus any file shas the
+    run record names."""
+    out = []
+    for e in (d.get("ledger") or {}).get("events", []):
+        if e.get("op") == "acquire":
+            out += list(e.get("dev_ledger_sha256") or [])
+    return sorted(set(out) | set(d.get("dev_ledgers_sha256") or []))
+
+
+def provenance_errors(name, d, state_paths, peers=()):
     """CF/PI 08:30Z (A), fail closed: the files behind an arm's dev-derived state (dev logs, witnesses, dev ledgers) are
-    found among `state_paths` by the sha256 the run record names, so the check binds to what the run consumed, not to
-    which file was passed. Every item they name (log "item", witness "gap", ledger event "item") and every SYSTEM gap
-    key anywhere in them must be in the run's own dev gap list (gap_ids); a hidden or sealed path name fails. The hidden
-    ids are not known here, so this is the inverse check. Returns (errors, number of items checked)."""
+    found among `state_paths` by the sha256 the run record names (the ledgers by the shas the run's own acquire event
+    records), so the check binds to what the run consumed, not to which file was passed. Every item they name (log
+    "item", witness "gap", ledger event "item") and every SYSTEM gap key anywhere in them must be one of the run's dev
+    gaps (accepted_gap_ids); a hidden or sealed path name fails. The hidden ids are not known here, so this is the
+    inverse check. Returns (errors, number of items checked)."""
     errs, n = [], 0
-    accepted = set(d.get("gap_ids") or [])
+    accepted, src = accepted_gap_ids(d, peers)
     want = [("dev logs", d.get("dev_logs_sha256")), ("witnesses", d.get("witnesses_sha256"))]
-    want += [("dev ledger", x) for x in d.get("dev_ledgers_sha256") or []]
     want = [(k, x) for k, x in want if x]
-    if (d.get("evaluation") or "").startswith(("in-sample", "out-of-sample")) and not d.get("dev_ledgers_sha256"):
-        errs.append("%s: dev-derived state but no dev_ledgers_sha256 in the run record" % name)
+    led = consumed_ledger_shas(d)
+    if want and not led:
+        errs.append("%s: dev-derived state but no dev ledger sha in the run (fail closed)" % name)
+    want += [("dev ledger", x) for x in led]
     if not want:
         return errs, 0
     if not accepted:
-        return errs + ["%s: no gap_ids in the run record: nothing to check the state against (fail closed)" % name], 0
+        return errs + ["%s: no dev gap list to check the state against: %s (fail closed)" % (name, src)], 0
     by_sha = {}
     for p in state_paths:
         with open(p, "rb") as f:
@@ -175,8 +203,15 @@ def compare_detail(runs):
                         diffs.append("%s[%s]: %s=%s vs %s=%s" % (k, g, n0, a[g], n, b[g]))
             elif m0.get(k) != m.get(k):
                 diffs.append("adapter_meta.%s: %s=%r vs %s=%r" % (k, n0, m0.get(k), n, m.get(k)))
-        if "gap_ids" in d0 and "gap_ids" in d and d0["gap_ids"] != d["gap_ids"]:
-            diffs.append("gap_ids: %s=%r vs %s=%r" % (n0, d0["gap_ids"], n, d["gap_ids"]))
+        if "gap_ids" in d0 and "gap_ids" in d:
+            if d0.get("only_gaps") or d.get("only_gaps"):     # a --only-gaps run observes a subset of the dev set
+                sub, sup = (d0, d) if d0.get("only_gaps") and not d.get("only_gaps") else (d, d0)
+                if not set(sub["gap_ids"]) <= set(sup["gap_ids"]) or (
+                        sub.get("only_gaps") and set(sub["gap_ids"]) != set(sub["only_gaps"].split(","))):
+                    diffs.append("gap_ids: %s=%r vs %s=%r (an --only-gaps run must observe exactly its gaps, "
+                                 "inside the other run's set)" % (n0, d0["gap_ids"], n, d["gap_ids"]))
+            elif d0["gap_ids"] != d["gap_ids"]:
+                diffs.append("gap_ids: %s=%r vs %s=%r" % (n0, d0["gap_ids"], n, d["gap_ids"]))
         p0, p = d0.get("per_gap") or {}, d.get("per_gap") or {}
         prefix = None if not moved else set(pre0 if pre0 is not None else p0) & set(pre if pre is not None else p)
         cov = {"pair": [n0, n], "compared": [], "not_compared": []}
@@ -319,7 +354,7 @@ def main(argv=None):
         n_items, n_state = 0, 0
         for n, d in runs:
             diffs += counted_errors(n, d)
-            e, k = provenance_errors(n, d, state)
+            e, k = provenance_errors(n, d, state, [r for _, r in runs])
             diffs += e
             n_items += k
             n_state += 1 if k else 0

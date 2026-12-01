@@ -194,7 +194,7 @@ def main(argv=None):
            "evaluation": ("out-of-sample (leave-one-gap-out)" if a.hold_out_gap else
                           "in-sample" if (a.dev_logs or a.witnesses) else "no dev-derived state"),
            "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}, key=str),
-           "per_gap": per_gap(sh)}
+           "per_gap": per_gap(sh), "dev_set_gap_ids": getattr(sh, "m1_gap_ids", None)}
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=str)
     ro = out["readout"]["1.0"]

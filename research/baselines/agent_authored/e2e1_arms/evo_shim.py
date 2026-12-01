@@ -280,6 +280,8 @@ class EvoShim(object):
             raise ValueError("adapter m1_vocabulary %r, SYSTEM's is %r" % (self.m1_vocabulary, self.expect_m1_vocabulary))
         gaps = list(rep["gaps"])
         by = {self.gap_key(g): g for g in gaps}
+        if getattr(self, "m1_gap_ids", None) is None:
+            self.m1_gap_ids = sorted(by)        # the dev set: every M1 gap of the traffic, before any --only-gaps
         ids = list(self.order) if self.order is not None else [self.gap_key(g) for g in gaps]   # M1 report order, as SYSTEM
         def feats(g):
             if self.evidence is not None:
