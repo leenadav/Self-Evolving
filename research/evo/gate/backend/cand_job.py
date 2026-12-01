@@ -9,7 +9,13 @@ writes is trusted by the gate beyond being data).
   --mode probe        : copy --src (the D0 go/ tree), apply the diffs, add the gate's boundary-length probe (./probe_test.go) as
                         go/internal/engine/zz_edv0_lengthprobe_test.go and run only that test; it writes ./probe.json.
   --mode test         : copy --src (the whole D0 tree, <root>/base: the full suite needs migration/), apply the diffs, then
-                        `go test ./...` in src/go.
+                        `go test -json ./...` in src/go; ./tests.json maps every package ("<pkg>") and every test and subtest
+                        ("<pkg>::<Test/sub>") to its final action (pass, fail or skip). The job is ok when go test ran to its
+                        end, whatever the tests did: the backend compares the result with the parent's (parent-relative rule).
+Test files (CF rule item 5): in probe and test modes, with --parent-diffs N, the job copies the parent D_k's test files (every
+*_test.go and every file under a testdata/ directory, as they stand after the first N diffs) aside, applies the candidate's diffs,
+then puts each one back over whatever the candidate left (edited, deleted, replaced by a directory or a symlink). Tests the
+candidate ADDS are kept. status.json lists the restored paths ("tests_restored").
 Writes ./status.json {"stage": "apply"|"build"|"replay"|"probe"|"test"|"done", "ok": bool, "detail": str, "wall_s": {...}}.
 """
 import argparse
@@ -22,6 +28,8 @@ import time
 ap = argparse.ArgumentParser()
 ap.add_argument("--mode", choices=("build-replay", "probe", "test"), required=True)
 ap.add_argument("--probe-env", default="{}", help="JSON: EDV0_PROBE_LMAX, EDV0_PROBE_SEED, EDV0_PROBE_TIMEOUT_MS")
+ap.add_argument("--parent-diffs", type=int, default=-1, help="how many leading diffs make the parent D_k; the rest are the "
+                "candidate's, whose edits to the parent's test files are undone (probe and test modes)")
 ap.add_argument("--src", required=True)
 ap.add_argument("--toolchain", required=True)
 a = ap.parse_args()
@@ -57,13 +65,72 @@ for dp, dns, fns in os.walk(src):  # the read-only source's modes came along; th
 with open(os.path.join(here, "diffs.json")) as f:
     diffs = json.load(f)
 genv = {"PATH": "/usr/bin:/bin", "HOME": here, "GIT_CONFIG_NOSYSTEM": "1", "LANG": "C.UTF-8"}
+
+
+def _is_test_file(rel):
+    parts = rel.split(os.sep)
+    return parts[-1].endswith("_test.go") or "testdata" in parts[:-1]
+
+
+def snapshot_tests():
+    """The parent's test files (every *_test.go and everything under a testdata/ directory), copied aside before the candidate's
+    diff is applied (item 5 of the CF's parent-relative go-test rule: a candidate may add tests but never edit or delete one)."""
+    snap = os.path.join(here, "parent-tests")
+    keep = []
+    for dp, dns, fns in os.walk(src):
+        dns[:] = [n for n in dns if not os.path.islink(os.path.join(dp, n))]
+        for n in fns:
+            rel = os.path.relpath(os.path.join(dp, n), src)
+            if _is_test_file(rel):
+                os.makedirs(os.path.dirname(os.path.join(snap, rel)), exist_ok=True)
+                shutil.copy2(os.path.join(src, rel), os.path.join(snap, rel), follow_symlinks=False)
+                keep.append(rel)
+    return snap, keep
+
+
+def restore_tests(snap, keep):
+    """Put every parent test file back over whatever the candidate's diff left there; returns the paths that differed."""
+    real = os.path.realpath(src)
+    changed = []
+    for rel in keep:
+        dst = os.path.join(src, rel)
+        d = os.path.dirname(dst)
+        for k in range(len(rel.split(os.sep)) - 1):  # every directory on the way must be a real directory inside src
+            q = os.path.join(src, *rel.split(os.sep)[:k + 1])
+            if os.path.islink(q) or (os.path.exists(q) and not os.path.isdir(q)):
+                os.unlink(q)
+        os.makedirs(d, exist_ok=True)
+        if not os.path.realpath(d).startswith(real + os.sep) and os.path.realpath(d) != real:
+            done(stage="apply", ok=False, detail="test restore escaped the tree: %s" % rel)
+        sp = os.path.join(snap, rel)
+        same = False
+        if os.path.lexists(dst):
+            if os.path.isdir(dst) and not os.path.islink(dst):
+                shutil.rmtree(dst)
+            elif os.path.islink(dst) or os.path.islink(sp):
+                same = os.path.islink(dst) and os.path.islink(sp) and os.readlink(dst) == os.readlink(sp)
+            else:
+                with open(dst, "rb") as f1, open(sp, "rb") as f2:
+                    same = f1.read() == f2.read()
+        if not same:
+            if os.path.lexists(dst):
+                os.unlink(dst)
+            shutil.copy2(sp, dst, follow_symlinks=False)
+            changed.append(rel)
+    return changed
+
+
+snap = None
 for i, d in enumerate(diffs):
+    if i == a.parent_diffs and a.mode in ("probe", "test"):
+        snap = snapshot_tests()
     p = os.path.join(here, "diff-%d.patch" % i)
     with open(p, "w") as f:
         f.write(d)
     code, out, _ = run(["git", "apply", "-p1", "--whitespace=nowarn", p], src, genv, 120)
     if code != 0:
         done(stage="apply", ok=False, detail="diff %d of %d: %s" % (i + 1, len(diffs), out[-800:]))
+status["tests_restored"] = restore_tests(*snap)[:200] if snap else []
 tc = a.toolchain
 env = {"PATH": os.path.join(tc, "bin") + ":/usr/bin:/bin", "GOROOT": tc, "GOTOOLCHAIN": "local", "GOPROXY": "off",
        "GOFLAGS": "-mod=vendor", "CGO_ENABLED": "0", "GOCACHE": os.path.join(here, "gocache"), "GOPATH": os.path.join(here, "gopath"),
@@ -89,6 +156,24 @@ elif a.mode == "probe":
     status["wall_s"]["probe"] = w
     done(stage="probe" if code != 0 else "done", ok=code == 0, detail=out[-1500:])
 else:
-    code, out, w = run(["go", "test", "./..."], gdir, env, 1800)
-    status["wall_s"]["test"] = w
-    done(stage="test" if code != 0 else "done", ok=code == 0, detail=out[-2000:])
+    t = time.monotonic()
+    try:
+        p = subprocess.run(["go", "test", "-json", "./..."], cwd=gdir, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           timeout=1800)
+    except subprocess.TimeoutExpired:
+        status["wall_s"]["test"] = time.monotonic() - t
+        done(stage="test", ok=False, detail="timeout")
+    status["wall_s"]["test"] = time.monotonic() - t
+    final = {}
+    for line in p.stdout.decode("utf-8", "replace").splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict) or ev.get("Action") not in ("pass", "fail", "skip") or not isinstance(ev.get("Package"), str):
+            continue
+        key = ev["Package"] + ("::" + ev["Test"] if isinstance(ev.get("Test"), str) else "")
+        final[key] = ev["Action"]
+    with open(os.path.join(here, "tests.json"), "w") as f:
+        json.dump({"exit": p.returncode, "results": final}, f, sort_keys=True)
+    done(stage="done", ok=True, detail="exit %d, %d results" % (p.returncode, len(final)))

@@ -135,17 +135,48 @@ runs inside the broker's sandbox as uid 62300. For each request, with parent = D
      two runs of `FuzzFramedNeverPanics` on the same tree kept different new corpus entries, so "two runs on the anchor are
      identical" fails. Every committed seed corpus entry of every Fuzz target still runs in `go test ./...` below.
 4. `REJECT B:retention n` (a frozen answer changed and the comparator no longer accepts it), `REJECT B:no-holdout-gain`, then
-   `go test ./...` on the candidate's whole tree (`REJECT B:go-test`), then `ACCEPT`.
+   `go test -json ./...` on the candidate's whole tree, **parent-relative** (accepted by the CF on 1 Dec, pending Lee's
+   signature): every package and every test or subtest (`<pkg>::<Test/sub>`) that passes on the parent D_k must pass on the
+   candidate; a failure, skip, missing result, build failure, panic or unfinished run counts. Tests already failing on D_k (a D0
+   with dev knockouts fails go test on its own) are logged (`go_test.parent_fail`), not held against the candidate.
+   `REJECT B:go-test n` / `B:go-test incomplete`, then `ACCEPT`. The parent's results are cached per parent.
+   **Test files (rule item 5).** Before this change the job applied a candidate's edits to existing `*_test.go` files as-is, and
+   nothing in the gate blocked them, so a candidate could weaken a test the parent passes. Now the probe and test jobs put D_k's
+   test files (every `*_test.go` and everything under `testdata/`) back over the candidate's diff; tests the candidate adds are
+   kept. The count is logged (`go_test.tests_restored`). The replay path builds without test files, so retention never depended
+   on them.
 
-**Timeouts (PI/CF, #386).** Each sandboxed job has a wall limit above `cand_job.py`'s own (build-replay 1,800 s, probe and go
-test 1,860 s each), so a request's worst case is five jobs plus 300 s: `WORST_CASE_S` = 9,480 s, recorded in `criteria/backend.json`
-(`worst_case_s`, `backend_timeout_s`). `provision_edv0` refuses a backend timeout at or below it (default 9,600 s). A backend that
-still overruns is `ERROR backend-timeout`: charged, nothing admitted, never a reject or a close, reported per arm the same way for
-every arm. The gate publishes `verdict_timeout_s` (backend timeout + 2 pads + 120 s) in `config.json`, and
-`learner_client.GateClient.result()` waits that long by default. **Measured:** one full request with a cold parent cache (both
-replays of the 7,474 cases, both G1 probes, G3, go test) on e5c0f90 + ko-lifx took 123.3, 125.8 and 126.9 s on three fresh roots
-(4 CPUs, load 5-7); recorded as `measured` in `criteria/backend.json`. A loop timeout of at least 2x that (254 s) is safe for a
-typical request; the bound above (9,480 s) is the cap.
+**Timeouts (PI/CF, #386; re-derived 1 Dec for the parent-relative go test).** Worst case by stage, from the broker's hard per-job
+wall limits (each above `cand_job.py`'s own: build 900 + replay 600, probe 1,800, go test 1,800):
+
+| Stage | Limit |
+|---|---|
+| parent build-replay (cached per parent) | 1,800 s |
+| parent G1 probe (cached per parent and checks hash) | 1,860 s |
+| parent go test (cached per parent and checks hash) | 1,860 s |
+| candidate build-replay | 1,800 s |
+| candidate G1 probe | 1,860 s |
+| candidate go test | 1,860 s |
+| G3, comparator, holdout, ledger (slack) | 300 s |
+| **`WORST_CASE_S`** | **11,340 s** |
+
+`provision_edv0` refuses a backend timeout at or below it (default 11,500 s). A backend that still overruns is
+`ERROR backend-timeout`: charged, nothing admitted, never a reject or a close, reported per arm the same way for every arm. The
+gate publishes `verdict_timeout_s` (backend timeout + 2 pads + 120 s; 12,340 s at the default pad) in `config.json`, and
+`learner_client.GateClient.result()` waits that long by default. Ordering: the loop's client wait (`--gate-timeout-s`
+≥ 2 × 11,340 = 22,680 s) > verdict timeout (12,340 s) > backend timeout (11,500 s) > worst case (11,340 s).
+
+**Measured** (`tests/measure_edv0_timing.py`, 1 Dec): 8 requests in one gate run on the real dev D0 (e5c0f90 + all three dev
+knockouts), covering every path. Cold parent (all six jobs): 172.8, 172.6, 174.3 s. Warm parent through go test: 86.5-88.3 s.
+Reject before go test: 73.7 s. n = 8, max 174.3 s, median 88.1 s; 4 CPUs, load 4.6-6.7. Recorded as `measured` in
+`criteria/backend.json`.
+
+**T_release.** A view is released at started + k × `release_pad_s` for the smallest k ≥ 1 that is not before the verdict, so with
+the pad at or above every verdict time it is a fixed floor (k = 1). The default pad is 360 s (the measured max 174.3 s × a 2x
+margin, rounded up). The stop ledger entry logs `releases` and `overruns` (views released at k > 1) for the run. Wall-time
+projection for 12 requests: 12 × 360 = 4,320 s (72 min) at the floor, as long as no request overruns; the backend's own time for
+the same 12 is about 1,440 s on a typical mix (each admission makes the next parent cold), and at most 12 × 175 = 2,100 s if every
+request were a cold-parent full path.
 
 All three added checks are **reject-only** (none can turn a reject into an accept or move a threshold), identical for every arm,
 and count as one gate submission. **Freeze:** `backend/checks.json` holds the parameters, the reject rules and the sha256 of

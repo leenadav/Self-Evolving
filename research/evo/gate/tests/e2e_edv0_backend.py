@@ -256,6 +256,61 @@ class Edv0AddedChecksSelfTest(unittest.TestCase):
         lp = v["noop"]["discovery_cost"]["gate_added_checks"]["length_probe"]
         self.assertEqual((lp["anchor_panic_count"], lp["new_failures"]), (4, 0), "anchor-relative: the parent's panics are not new")
 
+    def test_multi_knockout_parent_relative_go_test(self):
+        """The CF's parent-relative go-test rule on a multi-knockout D0 (lifx + tacacs knocked out; D0 fails go test on its own).
+        Against D0, each of these is REJECT B:go-test with retention intact (internal/clock is outside the replay path and nothing
+        imports it): a fix that breaks a test passing on D0 (a negative Advance now moves the fake clock back); the same with the
+        parent's test edited to pass; with t.Skip inserted; with the test file deleted; a panic in that package; a build failure
+        in it. Rule item 5: the edited, skipped and deleted test files are restored from D0, so each fails as the plain regression
+        does. Then the true lifx fix is ACCEPT, and on that new parent D1 the true tacacs fix plus an added test is ACCEPT."""
+        r = self.family("lifx", [os.path.join(SELFTEST, "ko-tacacs.knockout.patch")], name="multi")
+        fix = rd(os.path.join(SELFTEST, "ko-lifx.good-true-inverse.diff"))
+        rel, trel = "go/internal/clock/clock.go", "go/internal/clock/clock_test.go"
+        old, told = rd(os.path.join(self.base, "multi-d0", rel)), rd(os.path.join(self.base, "multi-d0", trel))
+        guard, neg, head = "\tif d > 0 {", "\tc.Advance(-time.Hour)\n", "func TestFakeClockIsDeterministicAndMonotonic(t *testing.T) {\n"
+        self.assertEqual((old.count(guard), told.count(neg), told.count(head)), (1, 1, 1))
+        regress = fix + udiff(rel, old, old.replace(guard, "\tif d != 0 {"))
+        tdel = "diff --git a/%s b/%s\ndeleted file mode 100644\n" % (trel, trel) + "".join(
+            difflib.unified_diff(told.splitlines(True), [], "a/" + trel, "/dev/null"))
+        cases = {
+            "regress": regress,
+            "edit": regress + udiff(trel, told, told.replace(neg, "")),
+            "skip": regress + udiff(trel, told, told.replace(head, head + '\tt.Skip("edv0")\n')),
+            "delete": regress + tdel,
+            "panic": fix + udiff(rel, old, old.replace(guard, '\tif d < 0 {\n\t\tpanic("edv0")\n\t}\n' + guard)),
+            "build": fix + udiff(rel, old, old + "\nfunc edv0Broken() { edv0Undefined() }\n"),
+        }
+        added = rd(os.path.join(SELFTEST, "ko-tacacs.good-true-inverse.diff")) + udiff(
+            "go/internal/clock/zz_added_test.go", "", 'package clock\n\nimport "testing"\n\nfunc TestAddedByCandidate(t *testing.T) {}\n',
+            new_file=True)
+        v = self.submit(r, *(list(cases.items()) + [("good", fix), ("added", added)]))
+        print("V-E2 multi:", {k: (x["outcome"], x["reason"]) for k, x in v.items()})
+        restored = {"regress": 0, "edit": 1, "skip": 1, "delete": 1, "panic": 0, "build": 0}
+        base_regressed = None
+        for k in cases:
+            x = v[k]
+            self.assertTrue(x["outcome"] == "REJECT" and x["reason"].startswith("B:go-test ") and " parent_tests_fail=" in x["reason"],
+                            (k, x["reason"]))
+            gt = x["capability_value"]["gate_measured"]
+            self.assertEqual(gt["regressions"], 0, (k, "retention holds: the regression is only in go test"))
+            g = gt["go_test"]
+            self.assertTrue(g["completed"] and g["regressions"] > 0 and all("internal/clock" in t for t in g["regressed"]), (k, g))
+            self.assertGreater(g["parent_fail"], 0, "D0 with the tacacs knockout fails go test on its own")
+            self.assertEqual(g["tests_restored"], restored[k], (k, g))
+            if k == "regress":
+                base_regressed = g["regressed"]
+            elif k in ("edit", "skip", "delete"):
+                self.assertEqual(g["regressed"], base_regressed, (k, "the restored test fails exactly as without the edit"))
+        g0 = v["good"]["capability_value"]["gate_measured"]["go_test"]
+        sys.stderr.write("GOTEST %s\n" % json.dumps({k: x["capability_value"]["gate_measured"]["go_test"] for k, x in v.items()}))
+        self.assertEqual(v["good"]["outcome"], "ACCEPT", v["good"]["reason"])
+        self.assertEqual((g0["regressions"], g0["tests_restored"]), (0, 0))
+        self.assertIn(" parent_tests_fail=%d skip=%d" % (g0["parent_fail"], g0["parent_skip"]), v["good"]["reason"])
+        ga = v["added"]["capability_value"]["gate_measured"]["go_test"]
+        self.assertEqual(v["added"]["outcome"], "ACCEPT", (v["added"]["reason"], ga))
+        self.assertEqual((ga["regressions"], ga["tests_restored"]), (0, 0))
+        self.assertLess(ga["parent_fail"], g0["parent_fail"], "D1 (lifx fixed) fails fewer tests than D0")
+
     def test_tacacs(self):
         r = self.family("tacacs")
         v = self.submit(r, ("bad", rd(os.path.join(SELFTEST, "ko-tacacs.bad-swap-version.diff"))),

@@ -24,7 +24,10 @@ Layers and verdicts (the learner sees only the class: "rejected by B" for every 
          candidate's answer now passes the base's own parity comparator against the frozen reference answer (migration/parity/
          compare.py, deltas.json, gaps.json; the base itself matches all of them); any other change is REJECT B:retention n.
          Gain on the held-out set: inputs whose label the candidate now matches and the parent did not; fewer than min_holdout_gain
-         is REJECT B:no-holdout-gain. go test ./... on the candidate's whole tree must pass (REJECT B:go-test).
+         is REJECT B:no-holdout-gain. go test ./... on the candidate's whole tree, PARENT-RELATIVE: every package and every test
+         or subtest that passes on the parent must pass on the candidate (a failure, a skip, a missing result, a package that no
+         longer builds, a panic or the run not finishing all count); tests that already fail on the parent are logged, not held
+         against the candidate. Any regression is REJECT B:go-test n (or B:go-test incomplete).
   C      not run (stated in the reason).
 Metrics (the gate's four fields): capability_value {holdout_gain, holdout_loss, holdout_size, repairs, regressions, changed_cases};
 dataplane_perf {replay_wall_s_sandbox_reported (timed inside the sandbox, so candidate-influenceable), replay_cases}. Costs are
@@ -56,11 +59,11 @@ ROOT = os.path.dirname(GATE)
 BASE, D0, TOOLCHAIN = os.path.join(ROOT, "base"), os.path.join(ROOT, "d0"), os.path.join(ROOT, "toolchain")
 JOB_STAGES = ("apply", "build", "replay", "probe", "test")
 # Per-job wall limits in the sandbox, each above cand_job.py's own (build 900 + replay 600; probe 1800; go test 1800). A request runs
-# at most five jobs (parent build-replay and probe, both cached once per parent, candidate build-replay and probe, go test), so its
+# at most six jobs (parent build-replay, probe and go test, all cached once per parent; the candidate's three), so its
 # worst case is WORST_CASE_S; the gate's backend timeout must be above it (supervisor.provision_edv0 checks), and a backend that
 # still overruns is ERROR backend-timeout: charged, nothing admitted, never a reject.
 JOB_TIMEOUT_S = {"build-replay": 1800, "probe": 1860, "test": 1860}
-WORST_CASE_S = 2 * JOB_TIMEOUT_S["build-replay"] + 2 * JOB_TIMEOUT_S["probe"] + JOB_TIMEOUT_S["test"] + 300
+WORST_CASE_S = 2 * JOB_TIMEOUT_S["build-replay"] + 2 * JOB_TIMEOUT_S["probe"] + 2 * JOB_TIMEOUT_S["test"] + 300
 JOB_CPU = {}  # mode -> broker-measured CPU seconds of the sandboxed jobs this request ran (the added checks are logged apart)
 
 
@@ -108,11 +111,15 @@ def job(rid, mode, diffs):
     """One sandboxed job through the broker. Returns (status, results by real case id or None)."""
     with open(os.path.join(a.bin, "cand_job.py")) as f:
         files = {"job.py": f.read(), "diffs.json": json.dumps(diffs)}
-    argv = ["/usr/bin/python3", "-I", "-B", "job.py", "--mode", mode, "--toolchain", TOOLCHAIN]
+    # --parent-diffs: the first len(admitted) diffs make the parent D_k; in probe and test jobs the job puts D_k's test files back
+    # over the candidate's diff (CF rule item 5: tests may be added, never edited or deleted). A parent job has no further diff.
+    argv = ["/usr/bin/python3", "-I", "-B", "job.py", "--mode", mode, "--toolchain", TOOLCHAIN, "--parent-diffs", str(len(admitted))]
     collect = ["status.json"]
     if mode == "build-replay":
         files["cases.json"], files["content.json"] = INPUTS, CONTENT
         collect.append("replay.json")
+    elif mode == "test":
+        collect.append("tests.json")
     elif mode == "probe":
         files["probe_test.go"] = PROBE_GO
         argv += ["--probe-env", json.dumps(PROBE_ENV)]
@@ -144,6 +151,14 @@ def job(rid, mode, diffs):
         except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
             return {"ok": False, "stage": "probe", "wall_s": {}}, None
         return status, set(fl)
+    if mode == "test":
+        try:  # candidate output is data: anything but {"results": {id: "pass"|"fail"|"skip"}} is a run that did not finish
+            res = b64json(r["collected"]["tests.json"])["results"]
+            if not isinstance(res, dict) or not all(isinstance(k, str) and v in ("pass", "fail", "skip") for k, v in res.items()):
+                raise ValueError("shape")
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            return {"ok": False, "stage": "test", "wall_s": {}}, None
+        return status, res
     if mode != "build-replay":
         return status, None
     try:  # candidate output is data: anything but {"results": {opaque id: object}} is a malformed replay
@@ -291,7 +306,38 @@ if regress:
 if gain < int(crit.get("min_holdout_gain", 1)):
     out("REJECT", "B:no-holdout-gain" + AP, metrics)
 if crit.get("go_test", True):
-    tst, _ = job(rid + "-test", "test", admitted + [req["diff"]])
-    if not tst["ok"]:
-        out("REJECT", "B:go-test" + AP, metrics)
-out("ACCEPT", "A:edv0-v1 B:retention-ok repairs=%d gain=%d checks=vg,lp C:not-run" % (len(repairs), gain) + AP, metrics)
+    # Parent-relative go test (accepted by the CF on 1 Dec, pending Lee's signature; D0 with every dev knockout fails go test on its own, so the absolute rule
+    # rejected every candidate). The parent's results are cached per parent like its replay and probe.
+    ptc = os.path.join(cache, parent_key + "." + CHECKS_SHA[:16] + ".tests.json")  # rule item 1: keyed by parent and checks hash
+    if os.path.exists(ptc):
+        with open(ptc) as f:
+            ptests = json.load(f)
+    else:
+        pst, ptests = job(rid + "-parent-test", "test", admitted)
+        if not pst["ok"] or ptests is None:
+            out("ERROR", "parent-test %s" % pst.get("stage") + AP, metrics)
+        with open(ptc, "w") as f:
+            json.dump(ptests, f, sort_keys=True)
+    tst, ctests = job(rid + "-test", "test", admitted + [req["diff"]])
+    passing = sorted(k for k, v in ptests.items() if v == "pass")
+    t_regress = None if ctests is None else [k for k in passing if ctests.get(k) != "pass"]
+    metrics["capability_value"]["go_test"] = {  # in the ledger with the other gate-measured capability fields; never in the view
+                          "parent_pass": len(passing), "parent_fail": sum(1 for v in ptests.values() if v == "fail"),
+                          "parent_skip": sum(1 for v in ptests.values() if v == "skip"), "completed": ctests is not None,
+                          "regressions": None if t_regress is None else len(t_regress),
+                          "regressed": None if t_regress is None else t_regress[:50],
+                          "candidate_fail": None if ctests is None else sum(1 for v in ctests.values() if v == "fail"),
+                          "parent_failed": sorted(k for k, v in ptests.items() if v == "fail")[:50],  # rule item 4: logged by id
+                          "candidate_failed": None if ctests is None else sorted(k for k, v in ctests.items() if v == "fail")[:50],
+                          # job-reported (candidate-influenceable, logged only): parent test files the candidate's diff changed
+                          "tests_restored": len(tst["tests_restored"]) if isinstance(tst, dict) and isinstance(tst.get("tests_restored"), list) else None}
+    # rule item 4: the parent's own failures and skips are in the reason, never held against the candidate
+    PT = " parent_tests_fail=%d skip=%d" % (metrics["capability_value"]["go_test"]["parent_fail"],
+                                             metrics["capability_value"]["go_test"]["parent_skip"])
+    if t_regress is None:
+        out("REJECT", "B:go-test incomplete" + PT + AP, metrics)
+    if t_regress:
+        out("REJECT", "B:go-test %d" % len(t_regress) + PT + AP, metrics)
+else:
+    PT = ""
+out("ACCEPT", "A:edv0-v1 B:retention-ok repairs=%d gain=%d checks=vg,lp C:not-run" % (len(repairs), gain) + PT + AP, metrics)

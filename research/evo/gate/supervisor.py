@@ -221,16 +221,22 @@ def _copy_ro(src, dst):
     os.chmod(dst, 0o755)
 
 
-# The real backend's worst case per request (backend/edv0_backend.py WORST_CASE_S: five sandboxed jobs at their wall limits plus
+# The real backend's worst case per request (backend/edv0_backend.py WORST_CASE_S: six sandboxed jobs at their wall limits plus
 # 300 s); tests/test_gate_isolation.py checks that the two agree.
-EDV0_WORST_CASE_S = 9480
-# Measured (PI, #386): one full request with a cold parent cache (parent and candidate build-replay of the 7,474 cases, both G1
-# probes, G3, go test ./...) on e5c0f90 + the ko-lifx knockout with the true inverse fix, three fresh roots, 4 CPUs, load ~5-7.
-EDV0_MEASURED = {"request_wall_s": [123.3, 125.8, 126.9], "max_s": 126.9, "tree": "protocol-detector e5c0f90 + ko-lifx",
-                 "go": "go1.27.4", "cpus": 4, "date": "2026-12-01"}
+EDV0_WORST_CASE_S = 11340
+# Measured (PI/CF, 1 Dec, tests/measure_edv0_timing.py): one gate run of 8 requests on the real dev D0 (protocol-detector e5c0f90 +
+# all three dev knockouts of research/evo/edv0/dev_gaps/knockouts.py at 31c11c1, sha256 c77ed23c...), covering every path. The
+# slowest path is a cold parent (the parent's build-replay, probe and go test, then the candidate's three): requests 1, 4 and 6,
+# 172.6-174.3 s. A warm-parent full path (through go test) is 86.5-88.3 s; a reject before go test 73.7 s. 4 CPUs, load 4.6-6.7.
+EDV0_MEASURED = {"request_wall_s": [172.8, 88.0, 86.9, 172.6, 88.3, 174.3, 86.5, 73.7], "n": 8, "max_s": 174.3, "median_s": 88.1,
+                 "tree": "protocol-detector e5c0f90 + ko-lifx, ko-tacacs, ko-tplink", "go": "go1.27.4", "cpus": 4,
+                 "date": "2026-12-01", "margin": 2.0, "t_release_s": 360}
+# T_release (CF ruling): the default release pad is a fixed floor above the measured max with a 2x margin (2 x 174.3 s = 348.6 s,
+# rounded up to 360 s). With pad_s >= every request's verdict time, every view is released exactly pad_s after pickup (k = 1).
+EDV0_T_RELEASE_S = EDV0_MEASURED["t_release_s"]
 
 
-def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain=1, go_test=True, pad_s=2.0, timeout_s=9600.0,
+def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain=1, go_test=True, pad_s=EDV0_T_RELEASE_S, timeout_s=11500.0,
                    quota_mb=256, tmp_mb=256, check_interval_s=1.0):
     """The real EDv0 gate, backend/edv0_backend.py as the verifier.
       <root>/base       the whole D0 tree (root-owned, read-only): the gate reads its parity fixtures, and only a candidate's go test

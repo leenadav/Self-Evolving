@@ -473,6 +473,8 @@ class GateIsolation(unittest.TestCase):
             self.assertTrue(hmac.compare_digest(mac, hmac.new(key, esha.encode(), hashlib.sha256).hexdigest()))
             prev = esha
         self.assertEqual([x["kind"] for x in recs], ["start", "verdict", "verdict", "verdict", "stop"])
+        self.assertEqual(recs[-1]["releases"], 3)  # T_release accounting (CF): views released and those after the first pad
+        self.assertEqual(recs[-1]["overruns"], sum(1 for x in recs if x.get("overrun")) if recs[-1]["overruns"] else 0)
         self.assertEqual(recs[2]["reason"], "B:retention 3 cases moved")
 
 
