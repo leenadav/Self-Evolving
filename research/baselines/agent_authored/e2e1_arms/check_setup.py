@@ -44,11 +44,28 @@ def counted_errors(name, d):
     return errs
 
 
+DETECTOR_KEYS = ("tree_id", "knowledge_sha256_by_gap")   # end-of-run detector state and the adapter's own gap index (g01...)
+
+
+def admitted_prefix(d):
+    """Items observed before the run's first admission (None: the run admitted nothing). Up to there the detector is D0 in
+    every arm; after an admission it differs per arm, so per-gap lists and knowledge are compared on that prefix only."""
+    ev = ((d.get("ledger") or {}).get("events")) or []
+    out = []
+    for e in ev:
+        if e.get("op") == "admit":
+            return out
+        if e.get("op") == "observe" and e.get("item") not in out:
+            out.append(e.get("item"))
+    return None
+
+
 def compare(runs):
     """runs: [(name, dict)]. Returns a list of difference strings (empty: equal)."""
     diffs = []
     (n0, d0), rest = runs[0], runs[1:]
     kw0, m0 = setup_of(d0)
+    pre0 = admitted_prefix(d0)
     if m0 == {}:
         diffs.append("%s: no adapter_meta" % n0)
     for n, d in rest:
@@ -57,7 +74,11 @@ def compare(runs):
             diffs.append("adapter_kwargs %s=%r vs %s=%r" % (n0, kw0, n, kw))
         if m == {}:
             diffs.append("%s: no adapter_meta" % n)
+        pre = admitted_prefix(d)
+        moved = pre0 is not None or pre is not None
         for k in sorted(set(m0) | set(m)):
+            if moved and k in DETECTOR_KEYS:
+                continue
             if k in RUN_KEYS:
                 a, b = m0.get(k) or {}, m.get(k) or {}
                 for g in sorted(set(a) & set(b)):
@@ -68,7 +89,12 @@ def compare(runs):
         if "gap_ids" in d0 and "gap_ids" in d and d0["gap_ids"] != d["gap_ids"]:
             diffs.append("gap_ids: %s=%r vs %s=%r" % (n0, d0["gap_ids"], n, d["gap_ids"]))
         p0, p = d0.get("per_gap") or {}, d.get("per_gap") or {}
-        for g in sorted(set(p0) & set(p)):
+        shared = set(p0) & set(p)
+        if moved:
+            shared &= set(pre0 if pre0 is not None else p0) & set(pre if pre is not None else p)
+        for g in sorted(shared):
+            if p0[g].get("tree_id") != p[g].get("tree_id"):
+                diffs.append("per_gap[%s].tree_id: %s=%s vs %s=%s" % (g, n0, p0[g].get("tree_id"), n, p[g].get("tree_id")))
             for f in PER_GAP_KEYS:
                 if p0[g].get(f) != p[g].get(f):
                     diffs.append("per_gap[%s].%s: %s=%s vs %s=%s" % (g, f, n0, p0[g].get(f), n, p[g].get(f)))

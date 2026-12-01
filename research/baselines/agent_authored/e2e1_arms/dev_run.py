@@ -64,7 +64,8 @@ def per_gap(sh):
         info = sh.item_info.get(gid, {})
         out[str(gid)] = {"pre_truncation_sha256": hashlib.sha256(json.dumps(lst, sort_keys=True).encode()).hexdigest(),
                          "n_pre_truncation": len(lst), "knowledge_sha256": info.get("knowledge_sha256"),
-                         "knowledge_sha256_fn": info.get("knowledge_sha256_fn"), "n_vacuous_last": info.get("n_vacuous_last")}
+                         "knowledge_sha256_fn": info.get("knowledge_sha256_fn"), "n_vacuous_last": info.get("n_vacuous_last"),
+                         "tree_id": info.get("tree_id")}
     return out
 
 

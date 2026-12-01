@@ -940,5 +940,27 @@ class RepeatTests(unittest.TestCase):
         self.assertEqual(PC.repeats([("x", "--- a")]), [])
 
 
+class AdmissionPrefixTests(unittest.TestCase):
+    def test_per_gap_equality_is_checked_on_the_pre_admission_prefix_only(self):
+        """Dev run 1 Dec: FRESH-STRONG admitted a gap that FRESH-M2 did not; later gaps then sit on another detector, so their
+        lists, the adapter's gap index and the end tree differ by design. check_setup compares those on the common prefix."""
+        import check_setup as CS
+
+        def run(admit_at, later_sha, tree):
+            ev = []
+            for g in ("g1", "g2", "g3"):
+                ev.append({"op": "observe", "item": g})
+                if g == admit_at:
+                    ev.append({"op": "admit", "item": g})
+            return {"adapter_kwargs": {}, "ledger": {"events": ev},
+                    "adapter_meta": {"m1_arm": "R-label", "tree_id": tree, "knowledge_sha256_by_gap": {"g02": tree}},
+                    "per_gap": {"g1": {"pre_truncation_sha256": "a", "knowledge_sha256": "k"},
+                                "g3": {"pre_truncation_sha256": later_sha, "knowledge_sha256": "k"}}}
+        self.assertEqual(CS.compare([("m2", run(None, "x", "T0")), ("st", run("g2", "y", "T1"))]), [])
+        self.assertTrue(CS.compare([("m2", run(None, "x", "T0")), ("m2b", run(None, "y", "T0"))]))       # no admission: strict
+        self.assertTrue(CS.compare([("m2", run(None, "x", "T0")), ("st", dict(run("g2", "y", "T1"), per_gap={
+            "g1": {"pre_truncation_sha256": "b", "knowledge_sha256": "k"}}))]))                         # prefix still strict
+
+
 if __name__ == "__main__":
     unittest.main()
