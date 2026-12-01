@@ -425,46 +425,55 @@ class EDv0Toy(unittest.TestCase):
         self.assertEqual([(x["value"], x["inputs"]["label"]) for x in e], [("reg[zeta-proto]=orphan", "acquired")])
 
 
-class GateTimeoutIsAnError(unittest.TestCase):
-    """CF 02:30Z: the gate wait is a run parameter, and a timeout is an ERROR (one charged check, nothing admitted, never a
-    reject or a close), counted apart in run_end."""
+class GateTimeoutVoidsTheRun(unittest.TestCase):
+    """PI 02:33Z (CF option 2): the gate wait is a run parameter of at least 2x the measured worst case, and any timeout VOIDS the
+    run: it stops at once, run_end says "inconclusive: gate timeout" with the request id, and it is never counted."""
     setUp = EDv0Toy.setUp
 
-    def test_wait_is_a_parameter_never_a_default(self):
+    def _gate_root(self):
         root = tempfile.mkdtemp()
         for d in ("spool", "view"):
             os.mkdir(os.path.join(root, d))
+        return root
+
+    def test_wait_is_a_parameter_of_at_least_twice_the_worst_case(self):
+        root = self._gate_root()
         with self.assertRaises(G.GateError):
             G.GateClient(root, poll_s=0.01).result("r1")
-        g = G.GateClient(root, poll_s=0.01, timeout_s=0.03)
-        self.assertIsNone(g.result("r1"))
-        E.Run(self.ad, g, self.log, cand_cap=40)
-        start = [r["payload"] for r in S.read_records(self.log) if r["payload"].get("stage") == "run_start"][0]
-        self.assertEqual(start["gate_timeout_s"], 0.03)
+        g = G.GateClient(root, poll_s=0.01, timeout_s=10.0)
+        for bad in (None, 6.0):   # no measured worst case, or a wait below twice it: refused before anything runs
+            with self.assertRaises(ValueError):
+                E.Run(self.ad, g, self.log, cand_cap=40, gate_worst_case_s=bad)
+        E.Run(self.ad, g, self.log, cand_cap=40, gate_worst_case_s=5.0)
+        start = [r["payload"] for r in S.read_records(self.log) if r["payload"].get("stage") == "run_start"][-1]
+        self.assertEqual((start["gate_timeout_s"], start["gate_worst_case_s"]), (10.0, 5.0))
 
-    def test_timeout_is_charged_admits_nothing_and_is_counted_apart(self):
-        class SilentGate(object):   # submits, never answers in time
-            kind, timeout_s = "gate: isolated", 0.01
+    def test_a_late_accept_after_the_timeout_voids_the_run_at_once(self):
+        root = self._gate_root()
+        late = []
 
-            def submit(self, req):
-                G.check_request(req)
-                return req["request_id"]
-
+        class LateGate(G.GateClient):   # the real client's wait; the gate ACCEPTs only after the client stopped waiting
             def result(self, request_id, timeout_s=None):
-                return None
-        s = E.Run(self.ad, SilentGate(), self.log, cand_cap=40).run(max_rounds=10, need=99)
-        recs = [r["payload"] for r in S.read_records(self.log)]
-        att = [a for a in recs if a.get("stage") == "attempt"]
-        errs = [a for a in att if a["outcome"] == "gate:error:timeout"]
-        self.assertGreaterEqual(len(errs), 1)
+                v = G.GateClient.result(self, request_id, timeout_s)
+                with open(os.path.join(self.root, "view", request_id + ".json"), "w") as f:
+                    json.dump({"accept": True, "reason_class": "accept"}, f)
+                late.append(request_id)
+                return v
+        g = LateGate(root, poll_s=0.005, timeout_s=0.02)
+        s = E.Run(self.ad, g, self.log, cand_cap=40, gate_worst_case_s=0.01).run(max_rounds=10)
+        self.assertEqual(s["status"], "inconclusive: gate timeout")
+        self.assertEqual(s["request_id"], late[0])
+        self.assertEqual(len(late), 1, "nothing is submitted after the timeout")
+        self.assertEqual(len(os.listdir(os.path.join(root, "spool"))), 1)
         self.assertEqual(s["admitted"], [])
-        self.assertEqual(s["gate_errors"], len(errs))
-        self.assertFalse(any(str(a["outcome"]).startswith("gate:reject") for a in att))
-        self.assertTrue(all(a["gate_error"] == "timeout" and not a["admitted"] for a in errs))
-        for a in errs:   # exactly one charged submission check per timed-out request
-            subs = [c for c in recs if c.get("stage") == "charge" and c.get("kind") == "submission" and c["gap"] == a["gap"]]
-            self.assertEqual(len(subs), 1)
         self.assertFalse(s["goal_met"])
+        self.assertFalse(s["counted"])
+        recs = [r["payload"] for r in S.read_records(self.log)]
+        self.assertEqual(recs[-1], s, "run_end is the last record: the run did not continue")
+        self.assertFalse([r for r in S.read_records(self.log) if r["kind"] == "knowledge" and (r["payload"].get("artifact") or {}).get("kind") == "rule"])
+        subs = [c for c in recs if c.get("stage") == "charge" and c.get("kind") == "submission"]
+        self.assertEqual(len(subs), 1, "the timed-out submission stays charged")
+        S.verify_chain(self.log)
 
 
 class GateClientTests(unittest.TestCase):

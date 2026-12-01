@@ -111,9 +111,18 @@ def rank_by_contract(gaps, observations=None):
     return sorted(labelled, key=lambda gc: CONTRACT_RANK[gc[1]])
 
 
+class GateTimeoutVoid(Exception):
+    """A gate view did not arrive in time. The gate may still decide later and move D_k without the run knowing, so the run is
+    VOID: it stops at once and run_end says "inconclusive: gate timeout" (CF option 2, PI 02:33Z). Same rule for every arm."""
+
+    def __init__(self, request_id, gap):
+        Exception.__init__(self, request_id)
+        self.request_id, self.gap = request_id, gap
+
+
 class Run(object):
     def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
-                 length_knowledge=True, expect_m1_arm=None):
+                 length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -131,6 +140,12 @@ class Run(object):
             raise ValueError("m1_vocabulary %r is not 'exact'" % (vocab,))
         if expect_m1_arm is not None and m1_arm != expect_m1_arm:
             raise ValueError("m1_arm %r differs from the registered %r" % (m1_arm, expect_m1_arm))
+        gate_timeout_s = getattr(gate, "timeout_s", None)
+        if gate_timeout_s is not None:   # PI 02:33Z: the wait is at least 2x the gate lane's measured worst case, or no run
+            if gate_worst_case_s is None or gate_worst_case_s <= 0:
+                raise ValueError("a gate wait needs the gate lane's measured worst case (gate_worst_case_s)")
+            if gate_timeout_s < 2 * gate_worst_case_s:
+                raise ValueError("gate timeout %r s is below 2 x the measured worst case %r s" % (gate_timeout_s, gate_worst_case_s))
         self.checks = {}
         self.ad, self.gate, self.cap, self.seed, self.labels = adapter, gate, cand_cap, seed, labels
         self.store = S.Store(log_path)
@@ -142,7 +157,7 @@ class Run(object):
         self.store.append("verification", "supplied", {"stage": "run_start", "gate": gate.kind, "adapter": type(adapter).__name__,
                                                        "tree": adapter.tree_id(), "cand_cap": cand_cap, "expect_cand_cap": expect_cand_cap, "budget_unit": "checks", "labels": labels, "localize": localize, "length_knowledge": bool(length_knowledge), "economics_decides": DECIDE,
                                                        "m1_vocabulary": vocab, "m1_arm": m1_arm, "expect_m1_arm": expect_m1_arm,
-                                                       "adapter_meta": meta, "gate_timeout_s": getattr(gate, "timeout_s", None),
+                                                       "adapter_meta": meta, "gate_timeout_s": gate_timeout_s, "gate_worst_case_s": gate_worst_case_s,
                                                        "boundary_share": O.BOUNDARY_SHARE})
 
     # ---- core stages -------------------------------------------------------------------------------------------
@@ -483,11 +498,9 @@ class Run(object):
         self.gate.submit(req)
         res = self.gate.result(rid)
         cur["gate"] = {"kind": self.gate.kind, "request_id": rid, "result": res}
-        if res is None:   # CF 02:30Z: a gate timeout is an ERROR (its submission check is charged above), admits nothing, and is
-            # never a reject or a close; run_end counts it apart (gate_errors). Same for every arm.
-            cur["stage"] = "gate:error:timeout"
-            cur["gate_error"] = "timeout"
-            return {"verdict": C.UNKNOWN, "trace": {"gate": cur["gate"]}}
+        if res is None:   # PI 02:33Z (CF option 2): a timeout VOIDS the run; its submission check stays charged, nothing is admitted
+            cur["stage"] = "gate:timeout:void"
+            raise GateTimeoutVoid(rid, gap["id"])
         if res["accept"]:
             cur["stage"] = "admitted"
             return {"verdict": C.VALID, "trace": {"gate": cur["gate"]}}
@@ -548,7 +561,15 @@ class Run(object):
     def run(self, max_rounds=20, need=2):
         tried, streak, out = set(), 0, []
         for _ in range(max_rounds):
-            a = self.round(tried)
+            try:
+                a = self.round(tried)
+            except GateTimeoutVoid as v:   # stop at once: no further round, no replay claim, never counted
+                summary = {"stage": "run_end", "status": "inconclusive: gate timeout", "request_id": v.request_id, "gap": v.gap,
+                           "attempts": len(out) + 1, "admitted": [a["gap"] for a in out if a["admitted"]], "streak": streak,
+                           "goal_met": False, "counted": False, "gate": self.gate.kind, "by_stage": dict({a["gap"]: a["stage"] for a in out}, **{v.gap: "gate:timeout:void"}),
+                           "checks": self.check_counts()}
+                self.store.append("verification", "acquired", summary)
+                return summary
             if a is None:
                 break
             out.append(a)
@@ -563,7 +584,6 @@ class Run(object):
         counts = self.gate.kind == "gate: isolated"
         summary = {"stage": "run_end", "attempts": len(out), "admitted": admitted, "streak": streak, "goal_met": streak >= need and replay_ok and counts,
                    "replay_ok": replay_ok, "gate": self.gate.kind, "by_stage": {a["gap"]: a["stage"] for a in out},
-                   "checks": self.check_counts(),
-                   "gate_errors": sum(1 for a in out if str(a.get("stage") or "").startswith("gate:error"))}
+                   "checks": self.check_counts(), "status": "complete"}
         self.store.append("verification", "acquired", summary)
         return summary

@@ -2,7 +2,7 @@
 """EDv0 development run: all three dev knockouts applied to ONE isolated clone (D0), then the loop runs with no gap named to it.
 
   python3 -B run/dev_run.py --work DIR --traffic traffic_dev.jsonl --holdout traffic_holdout.jsonl [--labels supplied|withheld]
-                            [--gate stub|isolated] [--gate-root /srv/edv0 --gate-timeout-s S] [--max-rounds 12] --cand-cap N [--expect-cand-cap N] [--repo PD]
+                            [--gate stub|isolated] [--gate-root /srv/edv0 --gate-timeout-s S --gate-worst-case-s W] [--max-rounds 12] --cand-cap N [--expect-cand-cap N] [--repo PD]
                             [--base COMMIT --knockout-patch FILE [--knockout-patch FILE ...]]
 
 --knockout-patch (repeatable) applies unified-diff knockouts (patch -p1, refused unless each applies cleanly) instead of the
@@ -56,7 +56,9 @@ def main():
     ap.add_argument("--gate", default="stub", choices=["stub", "isolated"])
     ap.add_argument("--gate-root", default="/srv/edv0")
     ap.add_argument("--gate-timeout-s", type=float, help="--gate isolated: how long to wait for each gate view (the gate lane's measured "
-                    "worst case); required there, no default. A timeout is logged as a gate ERROR, never a reject")
+                    "worst case x2 or more); required there, no default. A timeout VOIDS the run (inconclusive: gate timeout)")
+    ap.add_argument("--gate-worst-case-s", type=float, help="--gate isolated: the gate lane's measured worst case per request; the run "
+                    "refuses to start if --gate-timeout-s is below twice this")
     ap.add_argument("--max-rounds", type=int, default=12)
     ap.add_argument("--cand-cap", type=int, required=True, help="per-gap cap in checks (prereg §5); no default")
     ap.add_argument("--localize", default="add", choices=["add", "reorder", "off"],
@@ -96,7 +98,8 @@ def main():
         gate = G.GateClient(a.gate_root, timeout_s=a.gate_timeout_s)
     run = E.Run(ad, gate, os.path.join(a.work, "run.jsonl"), cand_cap=a.cand_cap, labels=a.labels,
                 expect_cand_cap=a.expect_cand_cap, localize=a.localize,
-                length_knowledge=not a.no_length_knowledge, expect_m1_arm=a.expect_m1_arm)
+                length_knowledge=not a.no_length_knowledge, expect_m1_arm=a.expect_m1_arm,
+                gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None)
     print(json.dumps(run.run(max_rounds=a.max_rounds), indent=1, sort_keys=True))
 
 
