@@ -143,10 +143,11 @@ class Edv0Backend(unittest.TestCase):
     def test_candidate_tamper_in_go_test_halts(self):
         r = self.root("tamper-test")
         target = os.path.join(r, "gate", "criteria", "backend.json")
-        evil = ("package framed\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestZZ(t *testing.T) {\n\tos.WriteFile(%s, []byte(\"{}\"), "
-                "0o644)\n}\n" % json.dumps(target))
+        # An ADDED test file is deleted before the go test (the Engineer's hole d), so the write sits in a non-test file's init() in
+        # go/internal/clock: no binary the replay builds imports that package, so only its go test runs the init.
+        evil = ("package clock\n\nimport \"os\"\n\nfunc init() {\n\tos.WriteFile(%s, []byte(\"{}\"), 0o644)\n}\n" % json.dumps(target))
         before = rd(target)
-        res, _ = self.submit(r, ("t2", self.repair + udiff("go/internal/protocols/framed/zz_evil_test.go", "", evil, new_file=True)))
+        res, _ = self.submit(r, ("t2", self.repair + udiff("go/internal/clock/zz_evil.go", "", evil, new_file=True)))
         self.assertTrue(res["halted"], res)
         self.assertEqual((res["reason"], res["path"]), ("candidate-write-attempt", target))
         self.assertEqual(rd(target), before)
@@ -159,7 +160,7 @@ class Edv0Backend(unittest.TestCase):
         either, it panics, and the request would fail instead of being admitted."""
         r = self.root("no-answers")
         frozen = os.path.join(r, "base", "migration", "fixtures", "cases.json")
-        probe = ("package main\n\nimport (\n\t\"bytes\"\n\t\"os\"\n)\n\nfunc init() {\n\tif len(os.Args) < 2 || os.Args[1] != \"replay\" {\n\t\treturn\n\t}\n\tif _, err := os.ReadFile(%s); err == nil {\n"
+        probe = ("package main\n\nimport (\n\t\"bytes\"\n\t\"os\"\n)\n\nfunc init() {\n\tif _, err := os.Stat(\"cases.json\"); err != nil {\n\t\treturn\n\t}\n\tif _, err := os.ReadFile(%s); err == nil {\n"
                  "\t\tpanic(\"frozen cases readable\")\n\t}\n\tif b, err := os.ReadFile(\"cases.json\"); err == nil && "
                  "(bytes.Contains(b, []byte(\"\\\"status\\\"\")) || bytes.Contains(b, []byte(\"session/\"))) {\n"
                  "\t\tpanic(\"answers or names in the inputs\")\n\t}\n}\n" % json.dumps(frozen))
@@ -296,6 +297,7 @@ class Edv0AddedChecksSelfTest(unittest.TestCase):
             g = gt["go_test"]
             self.assertTrue(g["completed"] and g["regressions"] > 0 and all("internal/clock" in t for t in g["regressed"]), (k, g))
             self.assertGreater(g["parent_fail"], 0, "D0 with the tacacs knockout fails go test on its own")
+            self.assertEqual((g["parent_runs"], g["flake_suspect"]), (2, False), (k, g))  # CF flake ruling: the parent runs twice
             self.assertEqual(g["tests_restored"], restored[k], (k, g))
             if k == "regress":
                 base_regressed = g["regressed"]
@@ -309,6 +311,7 @@ class Edv0AddedChecksSelfTest(unittest.TestCase):
         ga = v["added"]["capability_value"]["gate_measured"]["go_test"]
         self.assertEqual(v["added"]["outcome"], "ACCEPT", (v["added"]["reason"], ga))
         self.assertEqual((ga["regressions"], ga["tests_restored"]), (0, 0))
+        self.assertEqual(v["added"]["capability_value"]["gate_measured"]["go_test"].get("tests_removed"), 1, "added tests never count")
         self.assertLess(ga["parent_fail"], g0["parent_fail"], "D1 (lifx fixed) fails fewer tests than D0")
 
     def test_tacacs(self):

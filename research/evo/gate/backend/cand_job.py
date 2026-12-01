@@ -15,7 +15,8 @@ writes is trusted by the gate beyond being data).
 Test files (CF rule item 5): in probe and test modes, with --parent-diffs N, the job copies the parent D_k's test files (every
 *_test.go and every file under a testdata/ directory, as they stand after the first N diffs) aside, applies the candidate's diffs,
 then puts each one back over whatever the candidate left (edited, deleted, replaced by a directory or a symlink). Tests the
-candidate ADDS are kept. status.json lists the restored paths ("tests_restored").
+candidate ADDS are deleted (hole d of the Engineer's review: a TestMain can forge PASS lines, an init() can monkeypatch, an engine
+test can write probe.json). status.json lists the restored and removed paths ("tests_restored", "tests_removed").
 Writes ./status.json {"stage": "apply"|"build"|"replay"|"probe"|"test"|"done", "ok": bool, "detail": str, "wall_s": {...}}.
 """
 import argparse
@@ -120,6 +121,23 @@ def restore_tests(snap, keep):
     return changed
 
 
+def remove_added_tests(keep):
+    """Delete every test file the candidate ADDED (a *_test.go or a file under testdata/ that is not one of the parent's): an added
+    test could forge PASS lines from a TestMain, monkeypatch package state from init(), or write the probe's output (the Engineer's
+    review of #390, hole d). Added tests never take part in the decisive go test or the probe."""
+    keep = set(keep)
+    removed = []
+    for dp, dns, fns in os.walk(src):
+        for n in dns + fns:
+            p = os.path.join(dp, n)
+            rel = os.path.relpath(p, src)
+            if (os.path.islink(p) or not os.path.isdir(p)) and _is_test_file(rel) and rel not in keep:
+                os.unlink(p)
+                removed.append(rel)
+        dns[:] = [n for n in dns if os.path.isdir(os.path.join(dp, n)) and not os.path.islink(os.path.join(dp, n))]
+    return sorted(removed)
+
+
 snap = None
 for i, d in enumerate(diffs):
     if i == a.parent_diffs and a.mode in ("probe", "test"):
@@ -131,6 +149,7 @@ for i, d in enumerate(diffs):
     if code != 0:
         done(stage="apply", ok=False, detail="diff %d of %d: %s" % (i + 1, len(diffs), out[-800:]))
 status["tests_restored"] = restore_tests(*snap)[:200] if snap else []
+status["tests_removed"] = remove_added_tests(snap[1])[:200] if snap else []
 tc = a.toolchain
 env = {"PATH": os.path.join(tc, "bin") + ":/usr/bin:/bin", "GOROOT": tc, "GOTOOLCHAIN": "local", "GOPROXY": "off",
        "GOFLAGS": "-mod=vendor", "CGO_ENABLED": "0", "GOCACHE": os.path.join(here, "gocache"), "GOPATH": os.path.join(here, "gopath"),

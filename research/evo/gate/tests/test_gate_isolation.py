@@ -478,6 +478,16 @@ class GateIsolation(unittest.TestCase):
         self.assertEqual(recs[2]["reason"], "B:retention 3 cases moved")
 
 
+class DiffScope(unittest.TestCase):
+    """The Engineer's holes e and f (#390): protected paths and test-aware production code are rejected before any build."""
+
+    def test_self_test_and_pinned_with_the_backend(self):
+        out = subprocess.run([sys.executable, "-I", "-B", os.path.join(GATE, "backend", "diff_scope.py"), "--self-test"],
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True).stdout.decode()
+        self.assertIn("diff_scope self-test: ok (diff-scope/v1)", out)
+        self.assertIn('"diff_scope.py")', rd(os.path.join(GATE, "supervisor.py")), "provision_edv0 copies it next to the backend")
+
+
 class GateTimeouts(unittest.TestCase):
     """PI/CF (#386): a backend timeout is an ERROR (charged, nothing admitted, never a reject), so the backend timeout must be above
     the backend's worst case, and the learner's default wait above the backend timeout."""
@@ -488,9 +498,10 @@ class GateTimeouts(unittest.TestCase):
         env = {}
         for node in ast.parse(src).body:
             names = [t.id for t in getattr(node, "targets", []) if isinstance(t, ast.Name)]
-            if names in (["JOB_TIMEOUT_S"], ["WORST_CASE_S"]):
+            if names in (["JOB_TIMEOUT_S"], ["PARENT_TEST_RUNS"], ["WORST_CASE_S"]):
                 exec(compile(ast.Module([node], []), "backend", "exec"), env)
         self.assertEqual(env["WORST_CASE_S"], S.EDV0_WORST_CASE_S)
+        self.assertEqual((env["PARENT_TEST_RUNS"], env["WORST_CASE_S"]), (2, 13200), "CF flake ruling: the parent runs go test twice")
         cj = rd(os.path.join(GATE, "backend", "cand_job.py"))
         self.assertIn('"go", "test", "-count=1", "-timeout", "1500s"', cj)
         self.assertGreater(env["JOB_TIMEOUT_S"]["build-replay"], 900 + 600, "above cand_job's build + replay limits")

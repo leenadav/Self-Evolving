@@ -221,22 +221,24 @@ def _copy_ro(src, dst):
     os.chmod(dst, 0o755)
 
 
-# The real backend's worst case per request (backend/edv0_backend.py WORST_CASE_S: six sandboxed jobs at their wall limits plus
+# The real backend's worst case per request (backend/edv0_backend.py WORST_CASE_S: seven sandboxed jobs at their wall limits plus
 # 300 s); tests/test_gate_isolation.py checks that the two agree.
-EDV0_WORST_CASE_S = 11340
-# Measured (PI/CF, 1 Dec, tests/measure_edv0_timing.py): one gate run of 8 requests on the real dev D0 (protocol-detector e5c0f90 +
-# all three dev knockouts of research/evo/edv0/dev_gaps/knockouts.py at 31c11c1, sha256 c77ed23c...), covering every path. The
-# slowest path is a cold parent (the parent's build-replay, probe and go test, then the candidate's three): requests 1, 4 and 6,
-# 172.6-174.3 s. A warm-parent full path (through go test) is 86.5-88.3 s; a reject before go test 73.7 s. 4 CPUs, load 4.6-6.7.
-EDV0_MEASURED = {"request_wall_s": [172.8, 88.0, 86.9, 172.6, 88.3, 174.3, 86.5, 73.7], "n": 8, "max_s": 174.3, "median_s": 88.1,
+EDV0_WORST_CASE_S = 13200
+# Measured (PI/CF, 1 Dec, the parent-twice head): tests/evidence_go_test.py rounds 1-3, 24 requests on the real dev D0
+# (protocol-detector e5c0f90 + all three dev knockouts of research/evo/edv0/dev_gaps/knockouts.py at 31c11c1, sha256 c77ed23c...),
+# each round a fresh gate root. The slowest path is a cold parent (the parent's build-replay, probe and TWO go test runs, then the
+# candidate's three): 6 requests, 212.3-240.4 s. A warm parent through go test: 85.2-91.8 s. 4 CPUs.
+EDV0_MEASURED = {"request_wall_s": [220.7, 87.5, 89.2, 86.3, 86.7, 88.0, 87.2, 240.4, 226.6, 90.1, 91.1, 87.9, 90.0, 91.8, 86.1,
+                                    212.3, 221.2, 86.9, 86.9, 89.7, 87.9, 90.3, 85.2, 224.1],
+                 "n": 24, "cold_parent_n": 6, "max_s": 240.4, "median_s": 89.5,
                  "tree": "protocol-detector e5c0f90 + ko-lifx, ko-tacacs, ko-tplink", "go": "go1.27.4", "cpus": 4,
-                 "date": "2026-12-01", "margin": 2.0, "t_release_s": 360}
-# T_release (CF ruling): the default release pad is a fixed floor above the measured max with a 2x margin (2 x 174.3 s = 348.6 s,
-# rounded up to 360 s). With pad_s >= every request's verdict time, every view is released exactly pad_s after pickup (k = 1).
+                 "date": "2026-12-01", "margin": 2.0, "t_release_s": 500}
+# T_release (CF ruling): the default release pad is a fixed floor above the measured max with a 2x margin (2 x 240.4 s = 480.8 s,
+# rounded up to 500 s). With pad_s >= every request's verdict time, every view is released exactly pad_s after pickup (k = 1).
 EDV0_T_RELEASE_S = EDV0_MEASURED["t_release_s"]
 
 
-def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain=1, go_test=True, pad_s=EDV0_T_RELEASE_S, timeout_s=11500.0,
+def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain=1, go_test=True, pad_s=EDV0_T_RELEASE_S, timeout_s=13400.0,
                    quota_mb=256, tmp_mb=256, check_interval_s=1.0):
     """The real EDv0 gate, backend/edv0_backend.py as the verifier.
       <root>/base       the whole D0 tree (root-owned, read-only): the gate reads its parity fixtures, and only a candidate's go test
@@ -274,7 +276,7 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
                        "measured": EDV0_MEASURED}, f, sort_keys=True, indent=1)
         return provision(root, os.path.join(HERE, "backend", "edv0_backend.py"), crit, pad_s=pad_s, timeout_s=timeout_s,
                          backend_argv=EDV0_ARGV, private_dir=priv, quota_mb=quota_mb, check_interval_s=check_interval_s,
-                         extra_bin=tuple(os.path.join(HERE, "backend", n) for n in ("cand_job.py", "lengthprobe_test.go", "vacuous_guard.py")), allow_existing=("base", "d0", "toolchain"),
+                         extra_bin=tuple(os.path.join(HERE, "backend", n) for n in ("cand_job.py", "lengthprobe_test.go", "vacuous_guard.py", "diff_scope.py")), allow_existing=("base", "d0", "toolchain"),
                          tmp_mb=tmp_mb)
     finally:
         shutil.rmtree(stage, ignore_errors=True)

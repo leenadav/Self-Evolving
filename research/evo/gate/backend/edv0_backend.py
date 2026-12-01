@@ -27,7 +27,9 @@ Layers and verdicts (the learner sees only the class: "rejected by B" for every 
          is REJECT B:no-holdout-gain. go test ./... on the candidate's whole tree, PARENT-RELATIVE: every package and every test
          or subtest that passes on the parent must pass on the candidate (a failure, a skip, a missing result, a package that no
          longer builds, a panic or the run not finishing all count); tests that already fail on the parent are logged, not held
-         against the candidate. Any regression is REJECT B:go-test n (or B:go-test incomplete).
+         against the candidate. Any regression is REJECT B:go-test n (or B:go-test incomplete). The parent runs twice (a test
+         passes on the parent if it passes in either run); the candidate runs once. Ids whose parent results differ are logged as
+         parent-flaky, and a REJECT whose regressed ids are all parent-flaky carries "flake-suspect" (the verdict stands).
   C      not run (stated in the reason).
 Metrics (the gate's four fields): capability_value {holdout_gain, holdout_loss, holdout_size, repairs, regressions, changed_cases};
 dataplane_perf {replay_wall_s_sandbox_reported (timed inside the sandbox, so candidate-influenceable), replay_cases}. Costs are
@@ -59,11 +61,13 @@ ROOT = os.path.dirname(GATE)
 BASE, D0, TOOLCHAIN = os.path.join(ROOT, "base"), os.path.join(ROOT, "d0"), os.path.join(ROOT, "toolchain")
 JOB_STAGES = ("apply", "build", "replay", "probe", "test")
 # Per-job wall limits in the sandbox, each above cand_job.py's own (build 900 + replay 600; probe 1800; go test 1800). A request runs
-# at most six jobs (parent build-replay, probe and go test, all cached once per parent; the candidate's three), so its
+# at most seven jobs (parent build-replay, probe and two go test runs, all cached per parent; the candidate's three), so its
 # worst case is WORST_CASE_S; the gate's backend timeout must be above it (supervisor.provision_edv0 checks), and a backend that
 # still overruns is ERROR backend-timeout: charged, nothing admitted, never a reject.
 JOB_TIMEOUT_S = {"build-replay": 1800, "probe": 1860, "test": 1860}
-WORST_CASE_S = 2 * JOB_TIMEOUT_S["build-replay"] + 2 * JOB_TIMEOUT_S["probe"] + 2 * JOB_TIMEOUT_S["test"] + 300
+PARENT_TEST_RUNS = 2  # the CF's flake ruling: the parent's go test runs twice (union of passes)
+WORST_CASE_S = (2 * JOB_TIMEOUT_S["build-replay"] + 2 * JOB_TIMEOUT_S["probe"] + (PARENT_TEST_RUNS + 1) * JOB_TIMEOUT_S["test"]
+                + 300)
 JOB_CPU = {}  # mode -> broker-measured CPU seconds of the sandboxed jobs this request ran (the added checks are logged apart)
 
 
@@ -229,6 +233,16 @@ def matching(results):
 with open(os.path.join(ROOT, "admitted", "admitted.jsonl")) as f:
     admitted = [json.loads(x)["diff"] for x in f if x.strip()]
 rid = req["request_id"]
+# Diff scope (the Engineer's review of #390, holes e and f), before any build: no protected path, no test-aware production code.
+_dspec = importlib.util.spec_from_file_location("edv0_diff_scope", os.path.join(a.bin, "diff_scope.py"))
+ds = importlib.util.module_from_spec(_dspec)
+_dspec.loader.exec_module(ds)
+scope = ds.check(req["diff"])
+SCOPE = {"ruleset": ds.RULESET, "protected": scope["protected"][:50], "test_aware": scope["test_aware"][:20]}
+if scope["protected"]:
+    out("REJECT", "B:protected-path %d" % len(scope["protected"]), {"added_checks": {"diff_scope": SCOPE}})
+if scope["test_aware"]:
+    out("REJECT", "B:test-aware %d" % len(scope["test_aware"]), {"added_checks": {"diff_scope": SCOPE}})
 parent_key = hashlib.sha256((crit["d0_tree_sha256"] + "".join(hashlib.sha256(d.encode()).hexdigest() for d in admitted))
                             .encode()).hexdigest()
 cache = os.path.join(os.path.dirname(os.path.dirname(a.work)), "parent-cache")
@@ -270,7 +284,7 @@ metrics = {"capability_value": {"holdout_gain": gain, "holdout_loss": loss, "hol
 # The added checks run on every candidate that built, before the retention and gain verdicts (whose numbers are already in the
 # metrics): so the ledger shows what each added check says about every built candidate, and a reject names the added check first.
 # (c) vacuous guard: a pure function of the request diff (the net change this request makes to its parent).
-added = metrics["added_checks"] = {"checks_sha256": CHECKS_SHA}
+added = metrics["added_checks"] = {"checks_sha256": CHECKS_SHA, "diff_scope": SCOPE}
 t0 = time.process_time()
 vac = vg.check(req["diff"])
 added["vacuous_guard"] = {"findings": len(vac), "cpu_s": round(time.process_time() - t0, 3)}
@@ -306,38 +320,48 @@ if regress:
 if gain < int(crit.get("min_holdout_gain", 1)):
     out("REJECT", "B:no-holdout-gain" + AP, metrics)
 if crit.get("go_test", True):
-    # Parent-relative go test (accepted by the CF on 1 Dec, pending Lee's signature; D0 with every dev knockout fails go test on its own, so the absolute rule
-    # rejected every candidate). The parent's results are cached per parent like its replay and probe.
-    ptc = os.path.join(cache, parent_key + "." + CHECKS_SHA[:16] + ".tests.json")  # rule item 1: keyed by parent and checks hash
+    # Parent-relative go test (the CF's rule, 1 Dec; Lee signs): D0 with every dev knockout fails go test on its own, so the absolute
+    # rule rejected every candidate. Flake ruling (CF, 1 Dec ~05:00Z): the parent runs PARENT_TEST_RUNS times with the same job,
+    # sandbox and settings as the candidate; a test passes on the parent if it passes in ANY run; the candidate runs once and is
+    # never re-run. Ids whose parent result differs between runs are logged as parent-flaky; a REJECT whose regressed ids are all
+    # parent-flaky is marked flake-suspect (the verdict stands). The parent's runs are cached by parent and checks hash (item 1).
+    ptc = os.path.join(cache, parent_key + "." + CHECKS_SHA[:16] + ".tests%d.json" % PARENT_TEST_RUNS)
     if os.path.exists(ptc):
         with open(ptc) as f:
-            ptests = json.load(f)
+            pruns = json.load(f)
     else:
-        pst, ptests = job(rid + "-parent-test", "test", admitted)
-        if not pst["ok"] or ptests is None:
-            out("ERROR", "parent-test %s" % pst.get("stage") + AP, metrics)
+        pruns = []
+        for n in range(PARENT_TEST_RUNS):
+            pst, ptests = job(rid + "-parent-test-%d" % (n + 1), "test", admitted)
+            if not pst["ok"] or ptests is None:
+                out("ERROR", "parent-test %s" % pst.get("stage") + AP, metrics)
+            pruns.append(ptests)
         with open(ptc, "w") as f:
-            json.dump(ptests, f, sort_keys=True)
+            json.dump(pruns, f, sort_keys=True)
+    ids = sorted(set().union(*pruns))
+    passing = [k for k in ids if any(r.get(k) == "pass" for r in pruns)]
+    flaky = [k for k in ids if len({r.get(k) for r in pruns}) > 1]  # a missing result in one run counts as a difference
+    pfailed = [k for k in ids if k not in passing and any(r.get(k) == "fail" for r in pruns)]
+    pskipped = [k for k in ids if k not in passing and k not in pfailed]
     tst, ctests = job(rid + "-test", "test", admitted + [req["diff"]])
-    passing = sorted(k for k, v in ptests.items() if v == "pass")
     t_regress = None if ctests is None else [k for k in passing if ctests.get(k) != "pass"]
+    suspect = bool(t_regress) and all(k in flaky for k in t_regress)
     metrics["capability_value"]["go_test"] = {  # in the ledger with the other gate-measured capability fields; never in the view
-                          "parent_pass": len(passing), "parent_fail": sum(1 for v in ptests.values() if v == "fail"),
-                          "parent_skip": sum(1 for v in ptests.values() if v == "skip"), "completed": ctests is not None,
-                          "regressions": None if t_regress is None else len(t_regress),
-                          "regressed": None if t_regress is None else t_regress[:50],
-                          "candidate_fail": None if ctests is None else sum(1 for v in ctests.values() if v == "fail"),
-                          "parent_failed": sorted(k for k, v in ptests.items() if v == "fail")[:50],  # rule item 4: logged by id
-                          "candidate_failed": None if ctests is None else sorted(k for k, v in ctests.items() if v == "fail")[:50],
-                          # job-reported (candidate-influenceable, logged only): parent test files the candidate's diff changed
-                          "tests_restored": len(tst["tests_restored"]) if isinstance(tst, dict) and isinstance(tst.get("tests_restored"), list) else None}
+        "parent_runs": PARENT_TEST_RUNS, "parent_pass": len(passing), "parent_fail": len(pfailed), "parent_skip": len(pskipped),
+        "parent_failed": pfailed[:50], "parent_flaky": flaky[:50], "parent_flaky_count": len(flaky),  # rule item 4, flake item 3
+        "completed": ctests is not None, "regressions": None if t_regress is None else len(t_regress),
+        "regressed": None if t_regress is None else t_regress[:50], "flake_suspect": suspect,
+        "candidate_fail": None if ctests is None else sum(1 for v in ctests.values() if v == "fail"),
+        "candidate_failed": None if ctests is None else sorted(k for k, v in ctests.items() if v == "fail")[:50],
+        # job-reported (candidate-influenceable, logged only): parent test files the candidate's diff changed
+        "tests_restored": len(tst["tests_restored"]) if isinstance(tst, dict) and isinstance(tst.get("tests_restored"), list) else None,
+        "tests_removed": len(tst["tests_removed"]) if isinstance(tst, dict) and isinstance(tst.get("tests_removed"), list) else None}
     # rule item 4: the parent's own failures and skips are in the reason, never held against the candidate
-    PT = " parent_tests_fail=%d skip=%d" % (metrics["capability_value"]["go_test"]["parent_fail"],
-                                             metrics["capability_value"]["go_test"]["parent_skip"])
+    PT = " parent_tests_fail=%d skip=%d" % (len(pfailed), len(pskipped)) + (" parent_flaky=%d" % len(flaky) if flaky else "")
     if t_regress is None:
         out("REJECT", "B:go-test incomplete" + PT + AP, metrics)
     if t_regress:
-        out("REJECT", "B:go-test %d" % len(t_regress) + PT + AP, metrics)
+        out("REJECT", "B:go-test %d" % len(t_regress) + (" flake-suspect" if suspect else "") + PT + AP, metrics)
 else:
     PT = ""
 out("ACCEPT", "A:edv0-v1 B:retention-ok repairs=%d gain=%d checks=vg,lp C:not-run" % (len(repairs), gain) + PT + AP, metrics)
