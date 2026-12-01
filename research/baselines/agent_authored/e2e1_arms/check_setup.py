@@ -41,6 +41,9 @@ def counted_errors(name, d):
                         ("m1_arm", m.get("m1_arm") == want_arm, want_arm)):
         if not ok:
             errs.append("%s: run_meta.%s=%r, counted needs %r" % (name, k, m.get(k), want))
+    for g, pg in sorted((d.get("per_gap") or {}).items()):     # CF 05:07Z: no silent skip of the supplied-knowledge compare
+        if not pg.get("supplied_knowledge_sha256"):
+            errs.append("%s: per_gap[%s].supplied_knowledge_sha256 missing, counted needs it on every searched gap" % (name, g))
     return errs
 
 

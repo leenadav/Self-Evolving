@@ -888,6 +888,10 @@ class CheckSetupTests(unittest.TestCase):
                            (dict(ok, adapter_meta=dict(meta, protocols_md_sha256="0" * 64)), "protocols_md_sha256")):
             errs = CS.counted_errors("r", bad)
             self.assertTrue(errs and all(field in e for e in errs), (field, errs))
+        with_gaps = dict(ok, per_gap={"g1": {"supplied_knowledge_sha256": "s"}, "g2": {"knowledge_sha256": "k"}})
+        errs = CS.counted_errors("r", with_gaps)
+        self.assertEqual(len(errs), 1)
+        self.assertIn("per_gap[g2].supplied_knowledge_sha256 missing", errs[0])
         d = tempfile.mkdtemp()
         try:
             p = os.path.join(d, "r.json")
