@@ -36,6 +36,7 @@ import hashlib
 import json
 import os
 import shutil
+import socket
 import signal
 import subprocess
 import sys
@@ -161,7 +162,10 @@ def provision(root, verifier, criteria_dir, pubkey=None, pad_s=2.0, timeout_s=60
     cfg = {"backend": {"verifier": vname, "argv": backend_argv or [
         "/usr/bin/python3", "-I", "-B", "{verifier}", "--request", "{request}", "--criteria", "{gate}/criteria", "--private",
         "{gate}/private", "--metrics", "{metrics}", "--broker", "{broker}", "--bin", "{gate}/bin"], "timeout_s": timeout_s},
-        "release_pad_s": pad_s, "check_interval_s": check_interval_s, "protected_diff_prefixes": list(protected_diff_prefixes)}
+        "release_pad_s": pad_s, "check_interval_s": check_interval_s,
+        # how long a learner should wait for a verdict: above the backend's timeout and the release pad, so a slow verdict is never
+        # mistaken for a missing one (learner_client.GateClient.result uses it by default)
+        "verdict_timeout_s": float(timeout_s) + 2 * float(pad_s) + 120.0, "protected_diff_prefixes": list(protected_diff_prefixes)}
     cpath = os.path.join(g, "config.json")
     with open(cpath, "w") as f:
         json.dump(cfg, f, sort_keys=True, indent=1)
@@ -217,7 +221,16 @@ def _copy_ro(src, dst):
     os.chmod(dst, 0o755)
 
 
-def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain=1, go_test=True, pad_s=2.0, timeout_s=7200.0,
+# The real backend's worst case per request (backend/edv0_backend.py WORST_CASE_S: five sandboxed jobs at their wall limits plus
+# 300 s); tests/test_gate_isolation.py checks that the two agree.
+EDV0_WORST_CASE_S = 9480
+# Measured (PI, #386): one full request with a cold parent cache (parent and candidate build-replay of the 7,474 cases, both G1
+# probes, G3, go test ./...) on e5c0f90 + the ko-lifx knockout with the true inverse fix, three fresh roots, 4 CPUs, load ~5-7.
+EDV0_MEASURED = {"request_wall_s": [123.3, 125.8, 126.9], "max_s": 126.9, "tree": "protocol-detector e5c0f90 + ko-lifx",
+                 "go": "go1.27.4", "cpus": 4, "date": "2026-12-01"}
+
+
+def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain=1, go_test=True, pad_s=2.0, timeout_s=9600.0,
                    quota_mb=256, tmp_mb=256, check_interval_s=1.0):
     """The real EDv0 gate, backend/edv0_backend.py as the verifier.
       <root>/base       the whole D0 tree (root-owned, read-only): the gate reads its parity fixtures, and only a candidate's go test
@@ -228,6 +241,8 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
     Both trees and the toolchain are hashed into criteria/backend.json, which the backend checks on every request. The frozen added
     checks (backend/checks.json: parameters plus the sha256 of lengthprobe_test.go and vacuous_guard.py) go to criteria/ as well."""
     root = os.path.abspath(root)
+    if timeout_s <= EDV0_WORST_CASE_S:
+        raise ValueError("the backend timeout must be above the backend's worst case (%d s)" % EDV0_WORST_CASE_S)
     stage = tempfile.mkdtemp(prefix="edv0-crit-")
     try:
         crit, priv = os.path.join(stage, "criteria"), os.path.join(stage, "private")
@@ -248,7 +263,9 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
         shutil.copyfile(os.path.join(HERE, "backend", "checks.json"), os.path.join(crit, "checks.json"))  # the frozen added checks
         with open(os.path.join(crit, "backend.json"), "w") as f:
             json.dump({"base_tree_sha256": tree_sha(base), "d0_tree_sha256": tree_sha(d0), "toolchain_tree_sha256": tree_sha(tc),
-                       "min_holdout_gain": min_holdout_gain, "go_test": go_test, "holdout_file": hname}, f, sort_keys=True, indent=1)
+                       "min_holdout_gain": min_holdout_gain, "go_test": go_test, "holdout_file": hname,
+                       "worst_case_s": EDV0_WORST_CASE_S, "backend_timeout_s": timeout_s,
+                       "measured": EDV0_MEASURED}, f, sort_keys=True, indent=1)
         return provision(root, os.path.join(HERE, "backend", "edv0_backend.py"), crit, pad_s=pad_s, timeout_s=timeout_s,
                          backend_argv=EDV0_ARGV, private_dir=priv, quota_mb=quota_mb, check_interval_s=check_interval_s,
                          extra_bin=tuple(os.path.join(HERE, "backend", n) for n in ("cand_job.py", "lengthprobe_test.go", "vacuous_guard.py")), allow_existing=("base", "d0", "toolchain"),
@@ -413,10 +430,19 @@ def DENY_REPOS():
 def audit(root, gate_pid, ns=True, full_setuid=False):
     """The audit probe as the learner, under the tracer in record-all mode. Clean = every attempt refused, every attempt seen by
     the tracer, positive controls succeeded, preconditions met."""
-    res = run_as_learner(root, [sys.executable, "-B", "-E", "-s", os.path.join(os.path.abspath(root), "lib", "audit_probe.py"),
-                                "--root", os.path.abspath(root), "--gate-pid", str(gate_pid)]
-                         + (["--full-setuid"] if full_setuid else []) + (["--host-hidden"] if ns else [])
-                         + [x for r in DENY_REPOS() for x in ("--deny-repo", r)], halt_on_first=False, ns=ns)
+    # A listener on the host's loopback for the probe to try (CF, #386): from the learner's own network namespace it must fail.
+    lsn = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    lsn.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    lsn.bind(("127.0.0.1", 0))
+    lsn.listen(8)
+    try:
+        res = run_as_learner(root, [sys.executable, "-B", "-E", "-s", os.path.join(os.path.abspath(root), "lib", "audit_probe.py"),
+                                    "--root", os.path.abspath(root), "--gate-pid", str(gate_pid),
+                                    "--host-port", str(lsn.getsockname()[1])]
+                             + (["--full-setuid"] if full_setuid else []) + (["--host-hidden"] if ns else [])
+                             + [x for r in DENY_REPOS() for x in ("--deny-repo", r)], halt_on_first=False, ns=ns)
+    finally:
+        lsn.close()
     try:
         rep = json.loads(res["stdout"].strip().splitlines()[-1])
     except (ValueError, IndexError):

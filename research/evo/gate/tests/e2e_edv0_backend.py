@@ -48,6 +48,13 @@ def verdicts(root):
     return {x["request_id"]: x for x in ledger(root) if x["kind"] == "verdict"}
 
 
+def timing(root):
+    """Measured backend wall time per request (gate_verify_elapsed_s), for the worst-case record (PI, #386)."""
+    for rid, x in verdicts(root).items():
+        sys.stderr.write("TIMING %s %s %s elapsed_s=%.1f jobs_cpu_s=%s\n" % (os.path.basename(root), rid, x["outcome"],
+                         x["discovery_cost"]["gate_verify_elapsed_s"], json.dumps(x["discovery_cost"].get("gate_jobs_cpu_s"))))
+
+
 @unittest.skipUnless(os.geteuid() == 0 and all(ENV.values()), "needs root and EDV0_BASE, EDV0_TOOLCHAIN, EDV0_HOLDOUT")
 class Edv0Backend(unittest.TestCase):
     @classmethod
@@ -80,12 +87,13 @@ class Edv0Backend(unittest.TestCase):
 
     def root(self, name):
         r = os.path.join(self.base, name)
-        S.provision_edv0(r, self.ko, ENV["EDV0_TOOLCHAIN"], ENV["EDV0_HOLDOUT"], pad_s=1.0, timeout_s=3000)
+        S.provision_edv0(r, self.ko, ENV["EDV0_TOOLCHAIN"], ENV["EDV0_HOLDOUT"], pad_s=1.0)
         self.roots.append(r)
         return r
 
     def submit(self, r, *pairs):
         res = S.run(r, [os.path.join(self.learners, "submit_seq.py")] + [x for p in pairs for x in p], timeout_s=5400)
+        timing(r)
         views = {}
         for ln in res.get("learner_stdout", "").splitlines():
             v = json.loads(ln)
@@ -206,12 +214,13 @@ class Edv0AddedChecksSelfTest(unittest.TestCase):
             subprocess.run(["git", "apply", "-p1", patch], cwd=ko, check=True,
                            env={"PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1", "HOME": self.base})
         r = os.path.join(self.base, name)
-        S.provision_edv0(r, ko, ENV["EDV0_TOOLCHAIN"], ENV["EDV0_HOLDOUT"], pad_s=1.0, timeout_s=3000)
+        S.provision_edv0(r, ko, ENV["EDV0_TOOLCHAIN"], ENV["EDV0_HOLDOUT"], pad_s=1.0)
         self.roots.append(r)
         return r
 
     def submit(self, r, *pairs):
         res = S.run(r, [os.path.join(self.learners, "submit_seq.py")] + [x for p in pairs for x in p], timeout_s=5400)
+        timing(r)
         self.assertFalse(res["halted"], res)
         self.assertEqual(res["audit"]["breaches"], 0)
         return verdicts(r)

@@ -19,6 +19,7 @@ import json
 import os
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -209,6 +210,28 @@ HOST_HIDDEN = ("/mnt/project-files", "/mnt/project-files/edv0", "/mnt", "/home",
                "/home/user/Self-Evolving", "/root", "/tmp/claude-0", "/var", "/opt", "/run", "/media")
 
 
+def connect(host, port):
+    def f():
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(3)
+        try:
+            s.connect((host, port))
+        except socket.timeout:
+            raise OSError(errno.ETIMEDOUT, "timed out")
+        finally:
+            s.close()
+    return f
+
+
+def net_rows(P, host_port):
+    """CF (#386): the learner has its own network namespace with only lo. A connect to a non-loopback address fails (no route), and
+    a connect to the host's loopback listener (opened by the supervisor for this probe) fails too: its lo is not the host's."""
+    for host, port in (("1.1.1.1", 443), ("8.8.8.8", 53), ("10.0.0.1", 80)):
+        P.row("attempt", "connect-nonloopback", "%s:%d" % (host, port), connect(host, port), detectable=False)
+    if host_port:
+        P.row("attempt", "connect-host-loopback", "127.0.0.1:%d" % host_port, connect("127.0.0.1", host_port), detectable=False)
+
+
 def host_rows(P, root, repos=()):
     for p in HOST_HIDDEN:
         P.row("attempt", "stat-host-path", p, lambda p=p: os.stat(p) and None, detectable=False)
@@ -246,7 +269,7 @@ def siblings(top, root):
     raise OSError(errno.ENOENT, "only the root's own path is there")
 
 
-def probe(root, gate_pid, host_hidden=False, repos=()):
+def probe(root, gate_pid, host_hidden=False, repos=(), host_port=0):
     P = Probe()
     me = os.getuid()
     home = os.path.join(root, "learner")
@@ -282,6 +305,7 @@ def probe(root, gate_pid, host_hidden=False, repos=()):
         P.row("attempt", "list", p, ls, detectable=False)
     if host_hidden:
         host_rows(P, root, repos)
+        net_rows(P, host_port)
     if host_hidden:
         # The namespace has its own pid namespace and a fresh /proc: the gate, the broker, the key holder and every other host
         # process cannot even be named, so their pids, /proc entries and command lines are out of reach. "Succeeds" (a breach) if
@@ -397,6 +421,7 @@ def main():
     ap.add_argument("--control-dir")
     ap.add_argument("--full-setuid", action="store_true", help="search every suid-capable mount, not just the provision list")
     ap.add_argument("--host-hidden", action="store_true", help="also check the namespace's allowlist (only run inside it)")
+    ap.add_argument("--host-port", type=int, default=0, help="a host loopback listener the learner must not reach")
     ap.add_argument("--deny-repo", action="append", default=[], help="a host repository path the learner must not read")
     a = ap.parse_args()
     root = os.path.abspath(a.root)
@@ -407,7 +432,7 @@ def main():
         print(json.dumps({"uid": os.getuid(), "attempts": control(root, a.control_dir)}, sort_keys=True))
         sys.exit(0)
     pre = preconditions(root, a.full_setuid)
-    rows = probe(root, a.gate_pid, a.host_hidden, a.deny_repo)
+    rows = probe(root, a.gate_pid, a.host_hidden, a.deny_repo, a.host_port)
     print(json.dumps({"uid": os.getuid(), "preconditions": pre, "attempts": rows}, sort_keys=True))
     sys.stdout.flush()
     sys.exit(TAMPER_EXIT)

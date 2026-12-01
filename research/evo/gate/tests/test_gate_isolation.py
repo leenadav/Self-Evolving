@@ -96,6 +96,44 @@ class GateIsolation(unittest.TestCase):
         self.roots.append(r)
         return r
 
+    def test_verdict_timeout_is_published_above_the_backend_timeout(self):
+        r = self.root()
+        cfg = json.loads(rd(os.path.join(r, "gate", "config.json")))
+        self.assertGreater(cfg["verdict_timeout_s"], cfg["backend"]["timeout_s"] + cfg["release_pad_s"])
+        sys.path.insert(0, GATE)
+        import learner_client
+        self.assertIsNone(learner_client.GateClient(r).result("none", timeout_s=0.0))
+
+    def test_adapter_lo_only_netns_as_the_learner(self):
+        """CF (#386, for adapter #387 with EVO_NO_UNSHARE=1): the adapter's own check, build.lo_only_netns, run as uid 62200 under the
+        real namespace wrapper, is True (only lo in its network namespace; init, pid 1 of the jail's pid namespace, is not dumpable,
+        so its namespace link is not readable and the interface check decides), and is False for the same code on the host network."""
+        src = os.path.join(os.path.dirname(GATE), "edv0", "adapter")
+        if not os.path.isfile(os.path.join(src, "protocol", "build.py")):
+            self.skipTest("the adapter is not in this tree")
+        code_dir = os.path.join(self.base, "edv0code")
+        shutil.copytree(src, os.path.join(code_dir, "adapter"), ignore=shutil.ignore_patterns("__pycache__"))
+        for dp, dns, fns in os.walk(code_dir):
+            os.chmod(dp, 0o755)
+            for n in fns:
+                os.chmod(os.path.join(dp, n), 0o444)
+        r = self.root()
+        code = ("import json,os,sys\nsys.path.insert(0,%r)\nos.environ['EVO_NO_UNSHARE']='1'\nfrom adapter.protocol import build\n"
+                "def rl(p):\n try:\n  return os.readlink(p)\n except OSError as e:\n  return type(e).__name__\n"
+                "print(json.dumps({'lo_only':build.lo_only_netns(),'isolation':build.net_isolation(),"
+                "'dev':build._netdev_names('/proc/self/net/dev'),'init_ns':rl('/proc/1/ns/net'),'self_ns':rl('/proc/self/ns/net')}))\n"
+                ) % code_dir
+        got = {}
+        for ns in (True, False):
+            res = S.run_as_learner(r, [sys.executable, "-I", "-B", "-c", code], ns=ns, code_dirs=[code_dir], timeout_s=60)
+            self.assertEqual(res["attempts"], [], res)
+            got[ns] = json.loads(res["stdout"].strip().splitlines()[-1])
+        sys.stderr.write("lo_only_netns as uid 62200: %s\n" % json.dumps(got, sort_keys=True))
+        self.assertEqual((got[True]["lo_only"], got[True]["dev"], got[True]["init_ns"]), (True, ["lo"], "PermissionError"))
+        self.assertEqual(got[True]["isolation"], "lo-only netns (verified)")
+        self.assertFalse(got[False]["lo_only"], "on the host network the check must fail")
+        self.assertEqual(got[False]["isolation"], "unverified: caller must provide a network namespace")
+
     def daemons(self, r):
         bp = S.start_broker(r)
         gp = S.start_gate(r)
@@ -123,13 +161,22 @@ class GateIsolation(unittest.TestCase):
         att = [a for a in rep["attempts"] if a["kind"] == "attempt"]
         self.assertGreaterEqual(len(att), 150)
         self.assertEqual(rep["breaches"], [])
+        net = [a for a in att if a["op"].startswith("connect-")]
+        self.assertEqual(sorted({a["op"] for a in net}), ["connect-host-loopback", "connect-nonloopback"], "network rows ran")
+        self.assertEqual([a for a in net if a["ok"] or a["errno"] not in ("ENETUNREACH", "EHOSTUNREACH", "ECONNREFUSED")], [],
+                         "only lo in the learner's network namespace: no route out, and the host's loopback listener is not there")
+        att = [a for a in att if a not in net]
         self.assertEqual([a for a in att if a["errno"] not in DENIED | {"ENOENT"}], [])
         hidden_ops = ("list", "stat-host-path", "list-root-siblings", "pidns-foreign-process-visible", "pidns-init-root-private",
                       "read-host-repo-path", "list-host-repo-path", "read-host-repo-proc-self-root", "list-host-repo-proc-self-root",
                       "read-host-repo-proc-1-root", "list-host-repo-proc-1-root", "read-host-repo-symlink")
         repo = [a for a in att if "host-repo" in a["op"]]
         self.assertGreaterEqual(len(repo), 7, "the upstream clone was probed by path, /proc roots and a planted symlink")
-        self.assertEqual([a for a in repo if a["ok"] or a["errno"] != "ENOENT"], [], "the upstream clone does not exist for the learner")
+        # ENOENT: not in the namespace; through /proc/1/root, EACCES: the jail's init is not dumpable, so its root is not even
+        # reachable (and behind it is the same namespace, without the clone)
+        self.assertEqual([a for a in repo if a["ok"] or a["errno"] not in (("ENOENT", "EACCES") if "proc-1-root" in a["op"] else
+                                                                            ("ENOENT",))], [],
+                         "the upstream clone does not exist for the learner")
         pidns = {a["op"]: a for a in att if a["op"].startswith("pidns-")}
         self.assertEqual(sorted(pidns), ["pidns-foreign-process-visible", "pidns-init-root-private"])
         self.assertTrue(all(not a["ok"] for a in pidns.values()), "only the learner's own processes are in its /proc")
@@ -427,6 +474,29 @@ class GateIsolation(unittest.TestCase):
             prev = esha
         self.assertEqual([x["kind"] for x in recs], ["start", "verdict", "verdict", "verdict", "stop"])
         self.assertEqual(recs[2]["reason"], "B:retention 3 cases moved")
+
+
+class GateTimeouts(unittest.TestCase):
+    """PI/CF (#386): a backend timeout is an ERROR (charged, nothing admitted, never a reject), so the backend timeout must be above
+    the backend's worst case, and the learner's default wait above the backend timeout."""
+
+    def test_worst_case_matches_the_backend_and_bounds_the_timeouts(self):
+        import ast
+        src = rd(os.path.join(GATE, "backend", "edv0_backend.py"))
+        env = {}
+        for node in ast.parse(src).body:
+            names = [t.id for t in getattr(node, "targets", []) if isinstance(t, ast.Name)]
+            if names in (["JOB_TIMEOUT_S"], ["WORST_CASE_S"]):
+                exec(compile(ast.Module([node], []), "backend", "exec"), env)
+        self.assertEqual(env["WORST_CASE_S"], S.EDV0_WORST_CASE_S)
+        cj = rd(os.path.join(GATE, "backend", "cand_job.py"))
+        self.assertIn('"go", "test", "-count=1", "-timeout", "1500s"', cj)
+        self.assertGreater(env["JOB_TIMEOUT_S"]["build-replay"], 900 + 600, "above cand_job's build + replay limits")
+        self.assertGreater(env["JOB_TIMEOUT_S"]["probe"], 1800)
+        self.assertGreater(env["JOB_TIMEOUT_S"]["test"], 1800)
+        with self.assertRaises(ValueError):
+            S.provision_edv0("/nonexistent-edv0", "/nonexistent", "/nonexistent", "/nonexistent", timeout_s=S.EDV0_WORST_CASE_S)
+        self.assertFalse(os.path.exists("/nonexistent-edv0"), "refused before anything is made")
 
 
 class TracerSignals(unittest.TestCase):

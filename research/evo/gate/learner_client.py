@@ -1,7 +1,7 @@
 """Reference learner-side client of the gate (INTERFACE.md rev 1, section 3). The loop thread owns run/gate_client.py; this one is what
 the gate's tests use, and it fixes the paths and the request schema the gate accepts.
 
-submit(request) writes spool/<request_id>.json through a dot-file and a rename. result(request_id, timeout_s) returns the learner view
+submit(request) writes spool/<request_id>.json through a dot-file and a rename. result(request_id, timeout_s=None) waits up to the gate's verdict_timeout_s (or timeout_s) and returns the learner view
 {"accept": bool, "reason_class": str} once released, {"accept": False, "reason_class": "gate-halted"} if the gate halted, or None.
 """
 import json
@@ -33,7 +33,11 @@ class GateClient(object):
         os.rename(tmp, os.path.join(self.spool, rid + ".json"))
         return rid
 
-    def result(self, request_id, timeout_s=0.0, poll_s=0.05):
+    def result(self, request_id, timeout_s=None, poll_s=0.05):
+        """timeout_s None: the gate's published verdict_timeout_s (config.json), which is above the backend's worst case."""
+        if timeout_s is None:
+            with open(os.path.join(self.root, "gate", "config.json")) as f:
+                timeout_s = float(json.load(f).get("verdict_timeout_s", 0.0))
         end = time.monotonic() + timeout_s
         path = os.path.join(self.view, request_id + ".json")
         while True:

@@ -12,7 +12,8 @@ Inside the new mount namespace (propagation private, so nothing leaks back):
     the system binds are nosuid as well);
   - a new pid namespace (unshare --pid --fork --kill-child): no host process is visible or can be named, and when the sandbox's
     init exits every process left in it is killed;
-  - for the candidate, a new network namespace with no interface but lo (brought up, nothing beyond it).
+  - a new network namespace with no interface but lo (brought up, nothing beyond it), for the learner as for the candidate: no
+    upstream source can be fetched and no host service, loopback ones included, can be reached (CF, #386).
 Then setpriv drops to the uid and its own gid with no supplementary groups, no_new_privs and empty inheritable, ambient and bounding
 capability sets.
 """
@@ -65,10 +66,9 @@ def wrap(root, uid, argv, mode, extra_ro=()):
     nr = next(m for m in SCRATCH_MOUNTS if os.path.isdir(m) and not any(n == m or n.startswith(m + "/") for n in needed))
     q = shlex.quote
     cmds = ["set -e", 'W="$(pwd)"']
-    if mode != "learner":
-        # The new network namespace has only lo, and it starts down; go test's loopback listeners need it up. Nothing outside
-        # the namespace is reachable from it.
-        cmds.append("/usr/bin/python3 -I -c %s" % q(LO_UP))
+    # The new network namespace (learner and candidate alike) has only lo, and it starts down: root brings it up here, before the
+    # uid drop (go test's loopback listeners need it). Nothing outside the namespace, not even a host loopback listener, is reachable.
+    cmds.append("/usr/bin/python3 -I -c %s" % q(LO_UP))
     cmds.append("mount -t tmpfs -o size=4m,mode=755 edv0-newroot %s" % q(nr))
     for name in SYSTEM_RO:
         host = "/" + name
@@ -107,15 +107,18 @@ def wrap(root, uid, argv, mode, extra_ro=()):
         cmds.append("[ -e %s ] && mount --bind /dev/null %s || true" % (q(f), q(f)))
     cmds.append('cd "$W"')
     cmds.append('exec "$@"')
-    flags = ["--mount", "--propagation", "private", "--pid", "--fork", "--kill-child"] + (["--net"] if mode != "learner" else [])
+    flags = ["--mount", "--propagation", "private", "--pid", "--fork", "--kill-child", "--net"]
     return (["unshare"] + flags + ["--", "sh", "-c", "\n".join(cmds), "sh"] + drop(uid)
             + ["/usr/bin/python3", "-I", "-S", "-c", REAPER] + list(argv))
 
 
-# pid 1 of the sandbox's pid namespace, already as the unprivileged uid: it runs the target as its child and reaps every orphan that
-# is re-parented to it (as init must; go test's livectl tests wait for a killed grandchild to disappear), and exits with the
-# target's status. When it exits, the kernel kills whatever is left in the namespace.
-REAPER = ("import os,sys\n"
+# pid 1 of the sandbox's pid namespace, already as the unprivileged uid and not dumpable: it runs the target as its child and reaps
+# every orphan that is re-parented to it (as init must; go test's livectl tests wait for a killed grandchild to disappear), and
+# exits with the target's status. When it exits, the kernel kills whatever is left in the namespace. Not dumpable (set before the
+# fork; the child's exec makes the child dumpable again): the job, though the same uid, cannot read /proc/1/ns/* or ptrace init, so a
+# caller that compares its namespaces with init's (the adapter's lo_only_netns) falls back to its own interface check (CF, #386).
+REAPER = ("import ctypes,os,sys\n"
+          "ctypes.CDLL(None).prctl(4,0,0,0,0)\n"
           "c=os.fork()\n"
           "if c==0:\n os.execvp(sys.argv[1],sys.argv[1:])\n"
           "while True:\n"

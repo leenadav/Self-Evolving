@@ -39,8 +39,10 @@ candidates never see (item 4).
    (`unshare --pid --fork --kill-child`): no host process (the gate, the broker, the key holder's tools) can be seen in `/proc`,
    named by pid or signalled, and everything left in the namespace dies with its init (IE round 3; required before any hidden-gap
    run). Its pid 1 is a few lines of Python already running as the unprivileged uid (`nsjail.REAPER`) that starts the target and
-   reaps orphans, as an init must (go test's livectl tests wait for a killed grandchild to vanish). A candidate also gets a network namespace (only `lo`, up, for go test's loopback listeners) and does not see `spool/` or
-   `learner/`.
+   reaps orphans, as an init must (go test's livectl tests wait for a killed grandchild to vanish). Both also get their own **network namespace** with only `lo` (brought up by root before the uid drop): no
+   upstream source can be fetched and no host service, host loopback listeners included, is reachable (CF, #386; probed by a
+   connect to non-loopback addresses and to a listener the supervisor opens on the host's loopback). A candidate does not see
+   `spool/` or `learner/`.
 3. **Tracer: every refused write is seen, and halts (item 5, section 1).** `tracer.py` (root) runs the learner and every candidate
    under a seccomp filter and ptrace. The filter installs before exec and cannot be removed. It stops only the write-like and
    privilege-like system calls (open/openat when they ask to write, creat, truncate, unlink, rename, link, symlink, mkdir, rmdir,
@@ -134,6 +136,16 @@ runs inside the broker's sandbox as uid 62300. For each request, with parent = D
      identical" fails. Every committed seed corpus entry of every Fuzz target still runs in `go test ./...` below.
 4. `REJECT B:retention n` (a frozen answer changed and the comparator no longer accepts it), `REJECT B:no-holdout-gain`, then
    `go test ./...` on the candidate's whole tree (`REJECT B:go-test`), then `ACCEPT`.
+
+**Timeouts (PI/CF, #386).** Each sandboxed job has a wall limit above `cand_job.py`'s own (build-replay 1,800 s, probe and go
+test 1,860 s each), so a request's worst case is five jobs plus 300 s: `WORST_CASE_S` = 9,480 s, recorded in `criteria/backend.json`
+(`worst_case_s`, `backend_timeout_s`). `provision_edv0` refuses a backend timeout at or below it (default 9,600 s). A backend that
+still overruns is `ERROR backend-timeout`: charged, nothing admitted, never a reject or a close, reported per arm the same way for
+every arm. The gate publishes `verdict_timeout_s` (backend timeout + 2 pads + 120 s) in `config.json`, and
+`learner_client.GateClient.result()` waits that long by default. **Measured:** one full request with a cold parent cache (both
+replays of the 7,474 cases, both G1 probes, G3, go test) on e5c0f90 + ko-lifx took 123.3, 125.8 and 126.9 s on three fresh roots
+(4 CPUs, load 5-7); recorded as `measured` in `criteria/backend.json`. A loop timeout of at least 2x that (254 s) is safe for a
+typical request; the bound above (9,480 s) is the cap.
 
 All three added checks are **reject-only** (none can turn a reject into an accept or move a threshold), identical for every arm,
 and count as one gate submission. **Freeze:** `backend/checks.json` holds the parameters, the reject rules and the sha256 of

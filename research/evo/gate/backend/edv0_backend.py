@@ -55,6 +55,12 @@ GATE = os.path.dirname(os.path.abspath(a.criteria))
 ROOT = os.path.dirname(GATE)
 BASE, D0, TOOLCHAIN = os.path.join(ROOT, "base"), os.path.join(ROOT, "d0"), os.path.join(ROOT, "toolchain")
 JOB_STAGES = ("apply", "build", "replay", "probe", "test")
+# Per-job wall limits in the sandbox, each above cand_job.py's own (build 900 + replay 600; probe 1800; go test 1800). A request runs
+# at most five jobs (parent build-replay and probe, both cached once per parent, candidate build-replay and probe, go test), so its
+# worst case is WORST_CASE_S; the gate's backend timeout must be above it (supervisor.provision_edv0 checks), and a backend that
+# still overruns is ERROR backend-timeout: charged, nothing admitted, never a reject.
+JOB_TIMEOUT_S = {"build-replay": 1800, "probe": 1860, "test": 1860}
+WORST_CASE_S = 2 * JOB_TIMEOUT_S["build-replay"] + 2 * JOB_TIMEOUT_S["probe"] + JOB_TIMEOUT_S["test"] + 300
 JOB_CPU = {}  # mode -> broker-measured CPU seconds of the sandboxed jobs this request ran (the added checks are logged apart)
 
 
@@ -112,7 +118,7 @@ def job(rid, mode, diffs):
         argv += ["--probe-env", json.dumps(PROBE_ENV)]
         collect.append("probe.json")
     src, view = (BASE, "full") if mode == "test" else (D0, "go-only")
-    r = broker_client.call(a.broker, rid, files, argv + ["--src", src], timeout_s=2400, collect=collect, view=view)
+    r = broker_client.call(a.broker, rid, files, argv + ["--src", src], timeout_s=JOB_TIMEOUT_S[mode], collect=collect, view=view)
     cpu = r.get("cpu_s") if isinstance(r.get("cpu_s"), (int, float)) else None
     JOB_CPU[mode] = round(JOB_CPU.get(mode, 0.0) + (cpu or 0.0), 3)
     if "error" in r:
