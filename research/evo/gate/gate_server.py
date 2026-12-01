@@ -29,6 +29,8 @@ Backend: config["backend"]["argv"] with {verifier}, {request}, {work}, {metrics}
 code (pinned in the manifest); it must not execute candidate code itself, only through the broker socket. It speaks gaterun's
 protocol: first stdout line "ACCEPT|REJECT|ERROR <reason>", exit 0/1/2 in agreement. Learner view: gate.LearnerView's mapping,
 released at started + k * release_pad_s for the smallest k >= 1 that is not before the verdict (an overrun lands in a coarse bucket).
+So when release_pad_s is at least every request's verdict time, k = 1 always and every view is released exactly release_pad_s after
+the request was picked up: a fixed floor, T_release = release_pad_s. The stop entry logs releases and overruns (k > 1) for the run.
 
 Each ledger entry keeps acquisition_cost, discovery_cost, dataplane_perf and capability_value as four separate fields (Lee, 30 Nov
 18:37Z, clarification 4); they are never summed.
@@ -49,7 +51,10 @@ import time
 
 REQUEST_KEYS = ("request_id", "gap_id", "parent_tree", "diff", "artifact_sha256", "dev_trace_sha256", "economics")
 ECON_KEYS = ("acquisition_cpu_s", "discovery_cpu_s", "dataplane_perf", "capability_value")
-ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+# The request-id contract (README, "Request ids"; the same as learner_client.ID_RE): at most 50 characters, starting with a letter or
+# digit, because the backend's job ids add up to 14 characters and the broker caps them at 64. A spool file that breaks it is a
+# request-schema halt before any job.
+ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 MAX_REQUEST = 1 << 20
 MAX_DEPTH = 16
@@ -188,6 +193,7 @@ class Gate(object):
         self.prev, self.seq = "0" * 64, 0
         self.last_check = 0.0
         self.stopping = False
+        self.releases, self.overruns = 0, 0  # views released this run, and those released after the first pad (k > 1)
 
     # ---- integrity (layer 2) -------------------------------------------------------------------------------------------
     def check_path(self, path, want_dir, want_mode):
@@ -437,6 +443,8 @@ class Gate(object):
     def release(self, started, fname, view):
         pad = float(self.config["release_pad_s"])
         k = max(1, math.ceil((time.monotonic() - started) / pad))
+        self.releases += 1
+        self.overruns += k > 1  # the exact count: the verdict entry's "overrun" flag is taken just before the entry is appended
         wait = started + k * pad - time.monotonic()
         if wait > 0:
             time.sleep(wait)
@@ -519,7 +527,8 @@ class Gate(object):
         while max_requests is None or n < max_requests:
             if self.stopping:
                 self.guarded(self.integrity)  # end checkpoint
-                self.guarded(self.append, "stop", {})
+                self.guarded(self.append, "stop", {"releases": self.releases, "overruns": self.overruns,
+                                                   "release_pad_s": float(self.config["release_pad_s"])})
                 os._exit(0)
             names = sorted(f for f in os.listdir(self.spool) if f.endswith(".json") and not f.startswith(".") and f not in done)
             for f in names:
