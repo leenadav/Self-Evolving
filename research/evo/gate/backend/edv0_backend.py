@@ -165,15 +165,18 @@ for name, top, key in (("base", BASE, "base_tree_sha256"), ("d0", D0, "d0_tree_s
         out("ERROR", "A:%s-changed" % name)
 # The three added admission checks (PI 21:50Z, key holder conditions 1-4): reject-only, identical for every arm, frozen by hash in
 # criteria/checks.json before D0. Their text is checked here on every request (on top of the gate manifest): a change is an error.
-with open(os.path.join(a.criteria, "checks.json")) as f:
-    checks = json.load(f)
+with open(os.path.join(a.criteria, "checks.json"), "rb") as f:
+    CHECKS_RAW = f.read()
+# The one checks hash (PI/CF, 1 Dec): sha256 of the file's raw bytes, the same value as `sha256sum criteria/checks.json`, the freeze
+# list and the prereg. It is what the ledger records (gate_added_checks.checks_sha256) and what keys the parent-probe cache.
+CHECKS_SHA = hashlib.sha256(CHECKS_RAW).hexdigest()
+checks = json.loads(CHECKS_RAW.decode("utf-8"))
 _frozen = {}
 for n in ("lengthprobe_test.go", "vacuous_guard.py"):
     with open(os.path.join(a.bin, n), "rb") as f:
         _frozen[n] = f.read()
     if hashlib.sha256(_frozen[n]).hexdigest() != checks["sha256"][n]:
         out("ERROR", "A:checks-changed")
-CHECKS_SHA = hashlib.sha256(json.dumps(checks, sort_keys=True).encode()).hexdigest()
 PROBE_GO = _frozen["lengthprobe_test.go"].decode("utf-8")
 LP = checks["length_probe"]
 PROBE_ENV = {"EDV0_PROBE_LMAX": int(LP["lmax"]), "EDV0_PROBE_SEED": int(LP["seed"]), "EDV0_PROBE_TIMEOUT_MS": int(LP["timeout_ms"])}

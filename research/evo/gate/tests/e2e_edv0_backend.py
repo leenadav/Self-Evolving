@@ -242,6 +242,10 @@ class Edv0AddedChecksSelfTest(unittest.TestCase):
         self.assertTrue(v["good"]["reason"].endswith(" anchor_panics=0"), v["good"]["reason"])
         self.assertEqual(v["good"]["discovery_cost"]["gate_added_checks"]["length_probe"]["anchor_panic_count"], 0)
         self.assertEqual(v["good"]["outcome"], "ACCEPT", v["good"]["reason"])
+        import hashlib
+        self.assertEqual(v["good"]["discovery_cost"]["gate_added_checks"]["checks_sha256"],
+                         hashlib.sha256(open(os.path.join(r, "gate", "criteria", "checks.json"), "rb").read()).hexdigest(),
+                         "the ledger's checks hash is the raw file's sha256")
         lp = v["good"]["discovery_cost"]["gate_added_checks"]["length_probe"]
         self.assertEqual((lp["completed"], lp["new_failures"]), (True, 0))
 

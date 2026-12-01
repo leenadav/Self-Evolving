@@ -499,6 +499,27 @@ class GateTimeouts(unittest.TestCase):
         self.assertFalse(os.path.exists("/nonexistent-edv0"), "refused before anything is made")
 
 
+class ChecksHash(unittest.TestCase):
+    """PI/CF (1 Dec): one checks hash everywhere. The backend's CHECKS_SHA, which the ledger records, is the sha256 of the raw bytes
+    of criteria/checks.json, the same value as sha256sum of the file."""
+
+    def test_recorded_checks_hash_is_the_raw_file_sha256(self):
+        import ast
+        import hashlib
+        path = os.path.join(GATE, "backend", "checks.json")
+        src = rd(os.path.join(GATE, "backend", "edv0_backend.py"))
+        nodes = [n for n in ast.parse(src).body if any(isinstance(t, ast.Name) and t.id in ("CHECKS_SHA", "checks")
+                                                       for t in getattr(n, "targets", []))]
+        self.assertEqual(len(nodes), 2, "CHECKS_SHA and checks are each assigned once at the top level")
+        raw = open(path, "rb").read()
+        env = {"hashlib": hashlib, "json": json, "CHECKS_RAW": raw}
+        for n in nodes:
+            exec(compile(ast.Module([n], []), "backend", "exec"), env)
+        self.assertEqual(env["CHECKS_SHA"], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(env["checks"], json.loads(raw.decode("utf-8")))
+        self.assertIn('{"checks_sha256": CHECKS_SHA}', src, "the ledger records CHECKS_SHA")
+
+
 class TracerSignals(unittest.TestCase):
     """The tracer's signal rule (tracer.py): a signal inside the traced tree is allowed (go test kills its own process groups,
     sometimes after the leader exited), one that reaches outside it is an attempt, and the Go runtime's SIGURG preemption through
