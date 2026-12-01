@@ -16,12 +16,12 @@ Sample: 2 admitted guard uses (pool 15: 1 with |C_t| = 20; pool 16: 1 with |C_t|
 | at least one rejection by rate | 0.20 | 0 | no |
 | at least one rejection with \|C_t\| ≥ 16 | 0.04 | 0 | no (the rate parameter was not tested) |
 | wrong among admitted guard uses ≤ 0.1 | 0.75 | 1 of 2 (pool 16 admitted use was the wrong one) | **miss** |
-| reading (F.6, pooled) | Supports 0.13; Does not 0.07; Inconclusive 0.80 | **Inconclusive** by the "carry wrong < 2" condition quoted in my file (the formal F.6 verdict is the key holder's and the CF's) | realised at 0.80 |
+| reading (F.6, pooled) | Supports 0.13; Does not 0.07; Inconclusive 0.80 | Theorist's reading (descriptive): Inconclusive by the "carry wrong < 2" condition quoted in my file; the formal F.6 verdict is not stated here | not scored as a verdict |
 
 Not scored: I1 and I2 (no step output in this aggregate; the steps' own results are outside what I was given), I3 (no per-stratum release for F).
 
 ## 3. Reading
-- The Inconclusive branch happened, as the largest prior mass said. The sample is two admitted uses, so every line above is a count, not a rate.
+- On my reading the Inconclusive branch is the one the counts fit, which was my largest prior mass; this is not the formal F.6 verdict. The sample is two admitted uses, so every line above is a count, not a rate.
 - Two misses of note: carry produced 1 correct use against my 0.60 for at least 2 (the pair was thinner than the demo suggested), and the one admitted wrong use (pool 16, |C_t| = 8) is the case Claim 2(a) says a zero-accept test at small m can let through (admission probability 0.43 at ρ_t = 0.10, m = 8). One admitted use is not evidence of a rate.
 - The 0.10 event (an admitted |C_t| ≥ 16) occurred once, but no rejection by rate happened, so "the rate parameter 1/16 is tested" is still not licensed (the 0.04 I gave it did not happen).
-- The loss of one correct use (pool 15, |C_t| = 20, rejected by size on the other evaluation) is, with the 13/14 result, the guard's recurring cost; with 0 wrong removed in this pair there is no net-benefit wording. Over pools 13 to 16 pooled: wrong removed 1, correct lost 3 (descriptive, from the two releases; not a registered pooled statistic).
+- One evaluation was rejected by size, and one correct use was lost; the release does not give the cause or the |C_t| of the rejected evaluation. With 0 wrong removed in this pair there is no net-benefit wording.
