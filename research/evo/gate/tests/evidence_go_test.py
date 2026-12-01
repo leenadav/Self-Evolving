@@ -104,7 +104,7 @@ def main():
         with open(a.out, "a") as f:
             for name, _ in seq:
                 x = v.get(name) or {}
-                g = (x.get("capability_value") or {}).get("gate_measured", {}).get("go_test")
+                g = ((x.get("capability_value") or {}).get("gate_measured") or {}).get("go_test")
                 ok = (x.get("reason") or "").startswith(EXPECT[name]) and x.get("outcome") == ("ACCEPT" if EXPECT[name] == "A:" else "REJECT")
                 bad += not ok
                 row = {"round": rnd, "name": name, "ok": ok, "outcome": x.get("outcome"), "reason": x.get("reason"),

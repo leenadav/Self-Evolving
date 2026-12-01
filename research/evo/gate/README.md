@@ -143,7 +143,7 @@ runs inside the broker's sandbox as uid 62300. For each request, with parent = D
      two runs of `FuzzFramedNeverPanics` on the same tree kept different new corpus entries, so "two runs on the anchor are
      identical" fails. Every committed seed corpus entry of every Fuzz target still runs in `go test ./...` below.
 4. `REJECT B:retention n` (a frozen answer changed and the comparator no longer accepts it), `REJECT B:no-holdout-gain`, then
-   `go test -json ./...` on the candidate's whole tree, **parent-relative** (the CF's rule, 1 Dec; pending Lee's signature):
+   `go test -json ./...` on the candidate's whole tree, **parent-relative** (the CF's rule; signed by Lee on 1 Dec, 07:06Z):
    - Every package and every test or subtest (`<pkg>::<Test/sub>`) that passes on the parent D_k must pass on the candidate. A
      failure, skip, missing result, build or vet failure, panic or unfinished run counts against it.
    - **Flake ruling (CF, 1 Dec).** The parent's go test runs **twice**, with the same job, sandbox and settings as the candidate. A
@@ -179,29 +179,35 @@ per-job wall limits, each above `cand_job.py`'s own (build 900 + replay 600, pro
 `provision_edv0` refuses a backend timeout at or below the worst case (default 13,400 s). A backend that still overruns is
 `ERROR backend-timeout`: charged, nothing admitted, never a reject or a close, and reported per arm the same way for every arm.
 
-The gate publishes `verdict_timeout_s` in `config.json`: backend timeout + 2 pads + 120 s, which is 14,520 s at the default pad.
+The gate publishes `verdict_timeout_s` in `config.json`: backend timeout + 2 pads + 120 s, which is 14,540 s at the default pad.
 `learner_client.GateClient.result()` waits that long by default.
 
-Ordering: loop client wait (`--gate-timeout-s` ≥ 2 × 13,200 = 26,400 s) > verdict timeout (14,520 s) > backend timeout
+Ordering: loop client wait (`--gate-timeout-s` ≥ 2 × 13,200 = 26,400 s) > verdict timeout (14,540 s) > backend timeout
 (13,400 s) > worst case (13,200 s).
 
-**Measured** (`tests/evidence_go_test.py` rounds 1-3, 1 Dec): 24 requests on the real dev D0 (e5c0f90 + all three dev knockouts),
-each round in a fresh gate root.
-- Cold parent (both parent go-test runs and all of the candidate's jobs): 212.3-240.4 s, 6 requests.
-- Warm parent through go test: 85.2-91.8 s.
-- n = 24, max 240.4 s, median 89.5 s, 4 CPUs.
+**Measured** (`tests/evidence_go_test.py`, 1 Dec, on the final head's gate code): 6 rounds of 13 requests, 78 in all, on the real
+dev D0 (e5c0f90 + all three dev knockouts), each round in a fresh gate root. All 78 verdicts are as expected, and no parent test
+result differed between the two parent runs (parent_flaky 0 in all 60 go-test requests). Rows are in
+`/mnt/project-files/edv0/gate_checks/evidence_390_6x.jsonl` (sha256 97f2a59a…).
+- Cold parent (both parent go-test runs and all of the candidate's jobs): 226.2-250.6 s, 12 requests.
+- Warm parent through go test: 86.0-101.3 s.
+- Diff-scope rejects: about 1 s.
+- n = 78, max 250.6 s, median 93.3 s, 4 CPUs.
 
 The sample is recorded as `measured` in `criteria/backend.json`.
 
 **T_release.** A view is released at started + k × `release_pad_s`, for the smallest k ≥ 1 that is not before the verdict.
 - With the pad at or above every verdict time, k = 1, so the release time is a fixed floor.
-- The default pad is **500 s**: the measured max of 240.4 s with a 2x margin, rounded up.
+- The default pad is **510 s**: the measured max of 250.6 s with a 2x margin, rounded up.
 - The stop ledger entry logs `releases` and `overruns` (views released at k > 1) for the run.
 
+The verdict timeout at that pad is 13,400 + 2 × 510 + 120 = 14,540 s. Ordering: loop client wait (≥ 26,400 s) > verdict timeout
+(14,540 s) > backend timeout (13,400 s) > worst case (13,200 s).
+
 Wall-time projection for 12 requests:
-- At the floor: 12 × 500 = 6,000 s (100 min), as long as no request overruns.
-- The backend's own time for the same 12 requests is about 1,550 s on a typical mix (each admission makes the next parent cold),
-  and at most 12 × 241 ≈ 2,900 s if every request took the cold path.
+- At the floor: 12 × 510 = 6,120 s (102 min), as long as no request overruns.
+- The backend's own time for the same 12 requests is about 1,600 s on a typical mix (each admission makes the next parent cold),
+  and at most 12 × 251 ≈ 3,000 s if every request took the cold path.
 
 All three added checks are **reject-only** (none can turn a reject into an accept or move a threshold), identical for every arm,
 and count as one gate submission. **Freeze:** `backend/checks.json` holds the parameters, the reject rules and the sha256 of

@@ -224,17 +224,17 @@ def _copy_ro(src, dst):
 # The real backend's worst case per request (backend/edv0_backend.py WORST_CASE_S: seven sandboxed jobs at their wall limits plus
 # 300 s); tests/test_gate_isolation.py checks that the two agree.
 EDV0_WORST_CASE_S = 13200
-# Measured (PI/CF, 1 Dec, the parent-twice head): tests/evidence_go_test.py rounds 1-3, 24 requests on the real dev D0
+# Measured (PI/CF, 1 Dec, the final #390 head): tests/evidence_go_test.py, 6 rounds x 13 requests = 78 on the real dev D0
 # (protocol-detector e5c0f90 + all three dev knockouts of research/evo/edv0/dev_gaps/knockouts.py at 31c11c1, sha256 c77ed23c...),
-# each round a fresh gate root. The slowest path is a cold parent (the parent's build-replay, probe and TWO go test runs, then the
-# candidate's three): 6 requests, 212.3-240.4 s. A warm parent through go test: 85.2-91.8 s. 4 CPUs.
-EDV0_MEASURED = {"request_wall_s": [220.7, 87.5, 89.2, 86.3, 86.7, 88.0, 87.2, 240.4, 226.6, 90.1, 91.1, 87.9, 90.0, 91.8, 86.1,
-                                    212.3, 221.2, 86.9, 86.9, 89.7, 87.9, 90.3, 85.2, 224.1],
-                 "n": 24, "cold_parent_n": 6, "max_s": 240.4, "median_s": 89.5,
+# each round a fresh gate root; per-request rows in /mnt/project-files/edv0/gate_checks/evidence_390_6x.jsonl (sha256 97f2a59a...).
+# The slowest path is a cold parent (the parent's build-replay, probe and TWO go test runs, then the candidate's three): 12
+# requests, 226.2-250.6 s. A warm parent through go test: 86.0-101.3 s. A diff-scope reject: about 1 s. 4 CPUs.
+EDV0_MEASURED = {"n": 78, "cold_parent_n": 12, "cold_parent_s": [226.2, 250.6], "warm_go_test_s": [86.0, 101.3], "max_s": 250.6,
+                 "median_s": 93.3, "rows": "evidence_390_6x.jsonl sha256 97f2a59a95fd3e25ea1665e9e5a8f3fcf232aeedc7e013adb54b402d1ebbcd5c",
                  "tree": "protocol-detector e5c0f90 + ko-lifx, ko-tacacs, ko-tplink", "go": "go1.27.4", "cpus": 4,
-                 "date": "2026-12-01", "margin": 2.0, "t_release_s": 500}
-# T_release (CF ruling): the default release pad is a fixed floor above the measured max with a 2x margin (2 x 240.4 s = 480.8 s,
-# rounded up to 500 s). With pad_s >= every request's verdict time, every view is released exactly pad_s after pickup (k = 1).
+                 "date": "2026-12-01", "margin": 2.0, "t_release_s": 510}
+# T_release (CF ruling): the default release pad is a fixed floor above the measured max with a 2x margin (2 x 250.6 s = 501.2 s,
+# rounded up to 510 s). With pad_s >= every request's verdict time, every view is released exactly pad_s after pickup (k = 1).
 EDV0_T_RELEASE_S = EDV0_MEASURED["t_release_s"]
 
 
