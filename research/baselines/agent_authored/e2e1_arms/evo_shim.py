@@ -56,7 +56,7 @@ def gap_key(g):
 def ev_kind(g):
     """SYSTEM's conditioning key (run/edv0.py ev_kind): the kind of the gap's first evidence record."""
     ev = g.get("evidence") or [{}]
-    return str((ev[0] if isinstance(ev, list) and ev else {}).get("kind", "") or "none")
+    return str((ev[0] if isinstance(ev, list) and ev else {}).get("kind", "") or "")
 
 
 def tree_closure(edv0_dir):

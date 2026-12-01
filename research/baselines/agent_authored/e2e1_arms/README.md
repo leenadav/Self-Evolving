@@ -99,11 +99,24 @@ Other:
   choice are out-of-sample: leave-one-gap-out (`dev_run.py --hold-out-gap G --only-gaps G`), the state built from the
   other dev gaps only. With three dev gaps that leaves two gaps of history per run; reported as is.
 - The spec regex takes every integer in the supplied sentences, not only protocol constants: broad, arm-favouring (R).
+- History template (PI 08:30Z, D): SYSTEM appends to its history the template of the last candidate it considered
+  (`cur["candidate"]`, run/edv0.py), whether or not it was checked or admitted; the arm's history uses the last accepted
+  attempt, else the last attempted one, from the dev search log. On an admitted gap both are the admitted candidate (both
+  stop there); on an unadmitted gap they differ when SYSTEM chose a candidate that was never attempted in the log.
+- Evidence-less gaps (CF 08:30Z B): the arms log SYSTEM's ev_kind as it is ("" when a gap has no evidence), so the
+  frozen history key matches SYSTEM's; until 8f940bd5 the arms wrote "none". No dev gap is evidence-less (every dev log's
+  cluster is `reference_disagreement`), so the fix changes nothing on dev.
+- Check cap vs list cap (CF/PI 08:30Z C): SYSTEM orders a list truncated to the adapter's m2_max_candidates (200) plus its
+  operator list; the arms' per-gap check cap is 40 (= SYSTEM's cand_cap, the registered checks per gap). The orders can
+  match only while the check cap <= 200; each run record states `cap_vs_list_cap` and `check_setup --counted` asserts it.
+- Provenance (CF/PI 08:30Z A): `check_setup --counted RUN... --state DEV_LOGS WITNESSES LEDGERS...` finds the state files
+  by the shas the run records name (a file the run did not consume cannot stand in) and fails unless every item and every
+  gap key in them is one of the run's own dev gaps (gap_ids); a missing file or a hidden or sealed path name fails too.
 
 ## Status
 
 - Code, accounting, readouts, shim, freeze manifest and the checks of the CF and the PI: `tests/test_arms.py`
-  (`python3 -B -m unittest tests.test_arms`, 60 tests).
+  (`python3 -B -m unittest tests.test_arms`, 68 tests).
 - Dev runs (stub gate, not counted) on SYSTEM freeze head 84cab5c with the counted adapter setting are in
   `/mnt/project-files/e2e1_arms_dev/` (not in git: the witnesses carry raw traffic hex).
 

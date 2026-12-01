@@ -186,6 +186,10 @@ def main(argv=None):
            "spec_regex": {"pattern": S.SPEC_NUM_PATTERN, "sha256": hashlib.sha256(S.SPEC_NUM_PATTERN.encode()).hexdigest()},
            "dev_logs_sha256": sha_file(a.dev_logs) if a.dev_logs else None,
            "witnesses_sha256": sha_file(a.witnesses) if a.witnesses else None,
+           "dev_ledgers_sha256": [sha_file(x) for x in a.dev_ledgers],
+           "cap_vs_list_cap": {"check_cap": a.cap, "system_cand_cap": sh.system_cand_cap,
+                               "m2_max_candidates": proto.m2_max_candidates,
+                               "orders_equal_needs": "check_cap <= m2_max_candidates (check_setup --counted asserts it)"},
            "hold_out": held, "only_gaps": a.only_gaps or None,
            "evaluation": ("out-of-sample (leave-one-gap-out)" if a.hold_out_gap else
                           "in-sample" if (a.dev_logs or a.witnesses) else "no dev-derived state"),

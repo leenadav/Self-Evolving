@@ -9,11 +9,16 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
         (order included) equals SYSTEM's, knowledge sha equal, triage and plan equal
     python3 -B check_setup.py --system-order PC.json SYSTEM_RUN.jsonl   STATIC-SYSTEM-ORDER (history []) reproduces SYSTEM's
         logged order of its first gap, id for id (repeats reduced to the first copy)
+    python3 -B check_setup.py --counted RUN.json [...] [--state DEV_LOGS WITNESSES LEDGER...]
+        the --state files are found by the shas the runs name; every item in them must be a dev gap of the run (fail closed)
     python3 -B check_setup.py --counted RUN.json [...]       also assert each run is on the counted E2E-1 setting (CF 01:58Z):
         adapter_kwargs go_only True, local_go_test "off", protocols_md given; run_meta go_only True, local_verify replay only,
-        m1_vocabulary "exact", protocols_md_sha256 = PROTOCOLS_SHA256, m1_arm R-label (labels supplied) or R-none (withheld)
+        m1_vocabulary "exact", protocols_md_sha256 = PROTOCOLS_SHA256, m1_arm R-label (labels supplied) or R-none (withheld),
+        check cap <= adapter_meta.m2_max_candidates (SYSTEM's list cap, 200)
 """
+import hashlib
 import json
+import re
 import sys
 
 PER_GAP_KEYS = ("pre_truncation_sha256", "knowledge_sha256", "n_vacuous_last")   # dev_run per_gap, compared where both searched
@@ -48,10 +53,78 @@ def counted_errors(name, d):
             errs.append("%s: run_meta.%s=%r, counted needs %r" % (name, k, m.get(k), want))
     if not (d.get("arm_localize") or {}).get("applied"):       # CF 05:28Z: localize on for every arm, from the run record
         errs.append("%s: arm_localize.applied=%r in the run record, counted needs True" % (name, (d.get("arm_localize") or {}).get("applied")))
+    m2 = m.get("m2_max_candidates")
+    if not isinstance(d.get("cap"), int) or not isinstance(m2, int) or d["cap"] > m2:   # CF 08:30Z (C): orders match only
+        errs.append("%s: check cap %r vs m2_max_candidates %r, counted needs cap <= m2_max_candidates" % (name, d.get("cap"), m2))
     for g, pg in sorted((d.get("per_gap") or {}).items()):     # CF 05:07Z: no silent skip of the supplied-knowledge compare
         if not pg.get("supplied_knowledge_sha256"):
             errs.append("%s: per_gap[%s].supplied_knowledge_sha256 missing, counted needs it on every searched gap" % (name, g))
     return errs
+
+
+GAP_KEY_RE = re.compile(r"G[0-9a-f]{16}")     # SYSTEM's gap_key form
+FORBIDDEN = ("e2e1_hidden", "hidden_gap", "task_source_sealed", "m5_selection_sealed", "baseline_prompts_")
+
+
+def _strings(x):
+    if isinstance(x, dict):
+        for k, v in x.items():
+            yield str(k)
+            for s in _strings(v):
+                yield s
+    elif isinstance(x, list):
+        for v in x:
+            for s in _strings(v):
+                yield s
+    elif x is not None:
+        yield str(x)
+
+
+def provenance_errors(name, d, state_paths):
+    """CF/PI 08:30Z (A), fail closed: the files behind an arm's dev-derived state (dev logs, witnesses, dev ledgers) are
+    found among `state_paths` by the sha256 the run record names, so the check binds to what the run consumed, not to
+    which file was passed. Every item they name (log "item", witness "gap", ledger event "item") and every SYSTEM gap
+    key anywhere in them must be in the run's own dev gap list (gap_ids); a hidden or sealed path name fails. The hidden
+    ids are not known here, so this is the inverse check. Returns (errors, number of items checked)."""
+    errs, n = [], 0
+    accepted = set(d.get("gap_ids") or [])
+    want = [("dev logs", d.get("dev_logs_sha256")), ("witnesses", d.get("witnesses_sha256"))]
+    want += [("dev ledger", x) for x in d.get("dev_ledgers_sha256") or []]
+    want = [(k, x) for k, x in want if x]
+    if (d.get("evaluation") or "").startswith(("in-sample", "out-of-sample")) and not d.get("dev_ledgers_sha256"):
+        errs.append("%s: dev-derived state but no dev_ledgers_sha256 in the run record" % name)
+    if not want:
+        return errs, 0
+    if not accepted:
+        return errs + ["%s: no gap_ids in the run record: nothing to check the state against (fail closed)" % name], 0
+    by_sha = {}
+    for p in state_paths:
+        with open(p, "rb") as f:
+            by_sha[hashlib.sha256(f.read()).hexdigest()] = p
+    for kind, sha in want:
+        if sha not in by_sha:
+            errs.append("%s: %s file sha256 %s not given (fail closed)" % (name, kind, sha))
+            continue
+        with open(by_sha[sha]) as f:
+            obj = json.load(f)
+        if kind == "dev logs":
+            named = [lg.get("item") for lg in obj]
+        elif kind == "witnesses":
+            named = [w.get("gap") for w in obj]
+        else:
+            named = [e["item"] for e in obj.get("events", []) if "item" in e]
+        for it in named:
+            n += 1
+            if it not in accepted:
+                errs.append("%s: %s names item %r, not a dev gap of this run" % (name, kind, it))
+        for s in _strings(obj):
+            for g in GAP_KEY_RE.findall(s):
+                n += 1
+                if g not in accepted:
+                    errs.append("%s: %s refers to gap key %s, not a dev gap of this run" % (name, kind, g))
+            if any(t in s for t in FORBIDDEN):
+                errs.append("%s: %s refers to a hidden or sealed location" % (name, kind))
+    return errs, n
 
 
 DETECTOR_KEYS = ("tree_id", "knowledge_sha256_by_gap")   # end-of-run detector state and the adapter's own gap index (g01...)
@@ -231,13 +304,23 @@ def main(argv=None):
         return 0
     counted = "--counted" in paths
     paths = [p for p in paths if p != "--counted"]
+    state = []
+    if "--state" in paths:                       # --state FILE...: the dev logs, witnesses and ledgers behind the runs
+        i = paths.index("--state")
+        paths, state = paths[:i], paths[i + 1:]
     if len(paths) < (1 if counted else 2):
         raise SystemExit("give at least two run outputs (or --counted and one)")
     runs = [(p, json.load(open(p))) for p in paths]
     diffs, coverage = compare_detail(runs) if len(runs) > 1 else ([], [])
     if counted:
+        n_items, n_state = 0, 0
         for n, d in runs:
             diffs += counted_errors(n, d)
+            e, k = provenance_errors(n, d, state)
+            diffs += e
+            n_items += k
+            n_state += 1 if k else 0
+        print("provenance: %d runs with dev-derived state, %d items checked against the run's own dev gap list" % (n_state, n_items))
     nc = sum(len(c["compared"]) for c in coverage)
     nn = sum(len(c["not_compared"]) for c in coverage)
     for c in coverage:

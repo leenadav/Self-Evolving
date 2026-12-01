@@ -168,7 +168,9 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
                 if still:
                     failing_sites.add(w["site"])
         gap_table = P.FailTable(1)   # FRESH-STRONG / RECHECK-WITNESS within-item table, empty at every item
-        obs = [item.get("cluster") or "none"]
+        cl = item.get("cluster")
+        obs = ["" if cl is None else str(cl)]   # SYSTEM's ev_kind as it is ("" for an evidence-less gap), so the
+        #                                         frozen history (STATIC-SYSTEM-ORDER) matches SYSTEM's key (CF/PI 08:30Z)
         attempts = []
         remaining = list(cands)
         accepted = False

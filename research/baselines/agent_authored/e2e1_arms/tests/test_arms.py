@@ -880,8 +880,8 @@ class CheckSetupTests(unittest.TestCase):
         import check_setup as CS
         kw = {"go_only": True, "local_go_test": "off", "protocols_md": "/p/PROTOCOLS_e5c0f90.md"}
         meta = {"go_only": True, "local_verify": "replay only (replay-pass, test pending; go test at the gate)",
-                "m1_vocabulary": "exact", "protocols_md_sha256": CS.PROTOCOLS_SHA256, "m1_arm": "R-label"}
-        ok = {"labels": "supplied", "adapter_kwargs": kw, "adapter_meta": meta, "arm_localize": {"mode": "both", "applied": True}}
+                "m1_vocabulary": "exact", "protocols_md_sha256": CS.PROTOCOLS_SHA256, "m1_arm": "R-label", "m2_max_candidates": 200}
+        ok = {"labels": "supplied", "cap": 40, "adapter_kwargs": kw, "adapter_meta": meta, "arm_localize": {"mode": "both", "applied": True}}
         self.assertEqual(CS.counted_errors("r", ok), [])
         self.assertEqual(CS.counted_errors("w", dict(ok, labels="withheld", adapter_meta=dict(meta, m1_arm="R-none"))), [])
         for bad, field in ((dict(ok, labels="withheld"), "m1_arm"),
@@ -1217,6 +1217,74 @@ class AdmissionPrefixTests(unittest.TestCase):
             self.assertIn("gap g3: different detector tree", buf.getvalue())
         finally:
             shutil.rmtree(d)
+
+
+class EvidenceLessGapTests(unittest.TestCase):
+    """PI/CF 08:30Z: an evidence-less gap's cluster is SYSTEM's ev_kind as it is (""), so the frozen history matches it."""
+
+    def test_cluster_of_an_evidence_less_gap_is_the_empty_string_as_systems_ev_kind(self):
+        self.assertEqual(S.ev_kind({"evidence": []}), "")
+        self.assertEqual(S.ev_kind({}), "")
+
+        class NoEv(Toy):
+            def items(self):
+                return [{"id": "G1", "evidence": dict(GAP_EV), "cluster": ""}]
+        led = A.Ledger("FRESH-M2", SALT, 40)
+        log = []
+        R._run("FRESH-M2", NoEv(), 40, SALT, triage, R.build_state("FRESH-M2", led), led, log)
+        self.assertEqual(log[0]["cluster"], "")
+        self.assertEqual(R.system_history_from_dev_logs(log)[0]["ev_kind"], "")   # equals SYSTEM's ev_kind(m1) = ""
+
+
+class ProvenanceTests(unittest.TestCase):
+    """CF/PI 08:30Z (A): every item named in the dev logs, witnesses and dev ledgers behind an arm's state is one of the
+    run's own dev gaps; any other gap key, or a missing state file, fails closed."""
+
+    def setUp(self):
+        import hashlib
+        self.d = tempfile.mkdtemp()
+        self.files = {}
+        ok = {"logs": [{"item": "G" + "1" * 16, "cluster": "k", "attempts": []}],
+              "wit": [{"id": "w", "gap": "G" + "1" * 16, "gap_id": "g01"}],
+              "led": {"events": [{"item": "G" + "1" * 16, "op": "observe"}]}}
+        for k, v in ok.items():
+            p = os.path.join(self.d, k + ".json")
+            with open(p, "w") as f:
+                json.dump(v, f)
+            self.files[k] = (p, hashlib.sha256(open(p, "rb").read()).hexdigest())
+        self.run_rec = {"gap_ids": ["G" + "1" * 16, "G" + "2" * 16], "dev_logs_sha256": self.files["logs"][1],
+                        "witnesses_sha256": self.files["wit"][1], "dev_ledgers_sha256": [self.files["led"][1]]}
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+
+    def test_state_items_in_the_dev_gap_list_pass_and_are_counted(self):
+        import check_setup as CS
+        errs, n = CS.provenance_errors("r", self.run_rec, [p for p, _ in self.files.values()])
+        self.assertEqual(errs, [])
+        self.assertGreaterEqual(n, 3)
+
+    def test_a_foreign_gap_key_anywhere_or_a_missing_file_fails_closed(self):
+        import check_setup as CS
+        p = self.files["wit"][0]
+        with open(p, "w") as f:
+            json.dump([{"id": "w", "gap": "G" + "1" * 16, "note": "see G" + "f" * 16}], f)
+        import hashlib
+        self.run_rec["witnesses_sha256"] = hashlib.sha256(open(p, "rb").read()).hexdigest()
+        errs, _ = CS.provenance_errors("r", self.run_rec, [q for q, _ in self.files.values()])
+        self.assertTrue(any("G" + "f" * 16 in e for e in errs))
+        errs, _ = CS.provenance_errors("r", self.run_rec, [self.files["logs"][0]])
+        self.assertTrue(any("not given" in e for e in errs))
+        errs, _ = CS.provenance_errors("r", dict(self.run_rec, gap_ids=[]), [q for q, _ in self.files.values()])
+        self.assertTrue(errs)
+
+    def test_counted_needs_the_check_cap_within_the_list_cap(self):
+        import check_setup as CS
+        d = {"cap": 40, "adapter_meta": {"m2_max_candidates": 200}}
+        self.assertFalse([e for e in CS.counted_errors("r", d) if "m2_max_candidates" in e])
+        d = {"cap": 250, "adapter_meta": {"m2_max_candidates": 200}}
+        self.assertTrue([e for e in CS.counted_errors("r", d) if "m2_max_candidates" in e])
+        self.assertTrue([e for e in CS.counted_errors("r", {"cap": 40, "adapter_meta": {}}) if "m2_max_candidates" in e])
 
 
 if __name__ == "__main__":
