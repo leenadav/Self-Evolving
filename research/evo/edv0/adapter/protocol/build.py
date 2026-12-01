@@ -112,9 +112,18 @@ def _env(gr, cache):
             "GOPATH": os.path.join(cache, "gopath"), "TMPDIR": os.path.join(cache, "tmp"), "LC_ALL": "C"}
 
 
+def net_isolation():
+    """How build and test commands are network-isolated: "gate-netns" when EVO_NO_UNSHARE=1 (the isolated gate already runs the
+    learner in a loopback-only network namespace; CF ruling, 1 Dec), "adapter-unshare" when this module makes its own namespace
+    (the default), "none (unshare not installed)" otherwise."""
+    if os.environ.get("EVO_NO_UNSHARE") == "1":
+        return "gate-netns"
+    return "adapter-unshare" if shutil.which("unshare") else "none (unshare not installed)"
+
+
 def _jail(argv):
     """An empty network namespace with loopback up (lo_up.py): no route out, 127.0.0.1 works for the detector's own server tests."""
-    if shutil.which("unshare") and os.environ.get("EVO_NO_UNSHARE") != "1":
+    if net_isolation() == "adapter-unshare":
         return ["unshare", "-rn", sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "lo_up.py")] + argv
     return argv
 

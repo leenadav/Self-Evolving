@@ -369,6 +369,34 @@ class TreeAndEdits(unittest.TestCase):
         self.assertEqual(ad._raw_gap(theirs)["sites"], [{"file": "datagram_wire.go"}])
         self.assertEqual(ad._raw_gap(theirs)["input_cluster"]["input_ids"], ["a", "b"])
 
+    def test_net_isolation_follows_evo_no_unshare(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"EVO_NO_UNSHARE": "1"}):
+            self.assertEqual(B.net_isolation(), "gate-netns")
+            self.assertEqual(B._jail(["go", "test"]), ["go", "test"])
+        env = dict(os.environ)
+        env.pop("EVO_NO_UNSHARE", None)
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(B.shutil, "which", return_value="/usr/bin/unshare"):
+            self.assertEqual(B.net_isolation(), "adapter-unshare")
+            self.assertEqual(B._jail(["go"])[:2], ["unshare", "-rn"])  # default unchanged
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(B.shutil, "which", return_value=None):
+            self.assertEqual(B.net_isolation(), "none (unshare not installed)")
+
+    def test_run_meta_reports_net_isolation(self):
+        from unittest import mock
+        ad = A.ProtocolAdapter.__new__(A.ProtocolAdapter)
+        ad.clone_dir, ad.go_only, ad.local_go_test, ad.go_subset, ad.protocols_md = tempfile.mkdtemp(), True, "off", None, None
+        ad.m1_arm, ad.m1_vocab, ad.m2_max_candidates, ad.knowledge_hashes, ad.label_drops = "R-label", "exact", 200, {}, {}
+        ad.tree_id = lambda: "t"
+        with mock.patch.dict(os.environ, {"EVO_NO_UNSHARE": "1"}):
+            m = ad.run_meta()
+            self.assertEqual((m["no_unshare"], m["net_isolation"]), (True, "gate-netns"))
+        env = dict(os.environ)
+        env.pop("EVO_NO_UNSHARE", None)
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(B.shutil, "which", return_value="/usr/bin/unshare"):
+            m = ad.run_meta()
+            self.assertEqual((m["no_unshare"], m["net_isolation"]), (False, "adapter-unshare"))
+
     def test_reroot(self):
         d = "--- a/protocols/x.go\n+++ b/protocols/x.go\n@@ -1 +1 @@\n-a\n+b\n"
         self.assertEqual(B.check_diff(A._reroot(d)), ["go/internal/protocols/x.go"])
