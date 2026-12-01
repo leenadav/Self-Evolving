@@ -86,7 +86,9 @@ Other:
   the adapter has `probe()` (run/edv0.py Run.round, `hasattr(self.ad, "probe")`); the protocol adapter at 84cab5c has
   none, so SYSTEM never probes (f5.run.jsonl has no probe record) though needs_probe is true on 7 of 13 dev gaps.
   plan_compare records needs_probe, adapter_has_probe and system_probes per gap; `check_setup --plan-compare` fails if
-  system_probes is not False on any gap (a missing field fails too), and then it goes to the CF.
+  system_probes is not False on any gap, or needs_probe and adapter_has_probe (taken from the adapter object with
+  hasattr, not a constant) are both true, or either is missing; then it goes to the CF. If a later freeze head gives the
+  adapter a probe(), the check fails on every gap where needs_probe holds: intended (CF 08:35Z).
 - Gap order (declared asymmetry, CF 06:09Z): SYSTEM takes the next gap by its contract ranking (rank_by_contract) and
   stops once two missing-capability gaps in a row are admitted (Run.run, need=2) or after 20 rounds; the arms take the
   M1 report order and search every gap. The per-gap cap is per gap, so with no admission the per-gap search does not

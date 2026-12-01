@@ -228,7 +228,9 @@ def plan_compare_errors(name, out):
                       ("triage", (r.get("triage") or {}).get("arm") == (r.get("triage") or {}).get("system")),
                       ("plan", (r.get("plan") or {}).get("arm_eq_system") is True),
                       ("system_probes (SYSTEM would run a charged probe the arms do not: needs_probe and the adapter has probe())",
-                       r.get("system_probes") is False)):
+                       isinstance(r.get("needs_probe"), bool) and isinstance(r.get("adapter_has_probe"), bool)
+                       and r.get("system_probes") is False
+                       and not (r["needs_probe"] and r["adapter_has_probe"]))):   # CF 08:35Z: either missing fails
             if not ok:
                 errs.append("%s: gap %s: %s differs from SYSTEM" % (name, r.get("gap"), f))
     return errs
