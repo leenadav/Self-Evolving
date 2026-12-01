@@ -4,6 +4,9 @@ SAME adapter setting (CF freeze condition 2): adapter_kwargs equal, and adapter_
 per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap that both runs acquired.
 
     python3 -B check_setup.py RUN1.json RUN2.json [...]      exit 0 and "setup equal" or exit 1 with the differences
+    python3 -B check_setup.py --plan-compare PC.json [...]   assert a WITH-localize plan_compare output shows the arms' move space
+        equals SYSTEM's (CF ruling, PI 05:28Z): on every gap only_system = 0, only_arm = 0, the arm's pre-truncation list
+        (order included) equals SYSTEM's, knowledge sha equal, triage and plan equal
     python3 -B check_setup.py --counted RUN.json [...]       also assert each run is on the counted E2E-1 setting (CF 01:58Z):
         adapter_kwargs go_only True, local_go_test "off", protocols_md given; run_meta go_only True, local_verify replay only,
         m1_vocabulary "exact", protocols_md_sha256 = PROTOCOLS_SHA256, m1_arm R-label (labels supplied) or R-none (withheld)
@@ -131,8 +134,42 @@ def compare(runs):
     return compare_detail(runs)[0]
 
 
+def plan_compare_errors(name, out):
+    """Differences of one plan_compare output from move-space equality with SYSTEM (empty: equal on every gap)."""
+    errs = []
+    if not (out.get("arm_localize") or {}).get("applied"):
+        errs.append("%s: plan_compare ran without localize; the equality check needs the arms localized" % name)
+    rows = out.get("rows") or []
+    if not rows:
+        errs.append("%s: no gaps" % name)
+    for r in rows:
+        c, k = r.get("cands") or {}, r.get("knowledge") or {}
+        for f, ok in (("only_system", c.get("only_system") == 0), ("only_arm", c.get("only_arm") == 0),
+                      ("arm_pre_truncation_list_eq_system", c.get("arm_pre_truncation_list_eq_system") is True),
+                      ("knowledge_sha256", k.get("arm_knowledge_sha256") is not None
+                       and k.get("arm_knowledge_sha256") == k.get("system_knowledge_sha256")),
+                      ("triage", (r.get("triage") or {}).get("arm") == (r.get("triage") or {}).get("system")),
+                      ("plan", (r.get("plan") or {}).get("arm_eq_system") is True)):
+            if not ok:
+                errs.append("%s: gap %s: %s differs from SYSTEM" % (name, r.get("gap"), f))
+    return errs
+
+
 def main(argv=None):
     paths = list(argv if argv is not None else sys.argv[1:])
+    if paths and paths[0] == "--plan-compare":
+        errs, n = [], 0
+        for p in paths[1:]:
+            with open(p) as f:
+                out = json.load(f)
+            n += len(out.get("rows") or [])
+            errs += plan_compare_errors(p, out)
+        if errs or not paths[1:]:
+            print("\n".join(errs or ["give plan_compare outputs"]))
+            return 1
+        print("move space equal to SYSTEM (with localize): %d files, %d gaps; only_system 0, only_arm 0, list, order, "
+              "knowledge, triage and plan identical on every gap" % (len(paths) - 1, n))
+        return 0
     counted = "--counted" in paths
     paths = [p for p in paths if p != "--counted"]
     if len(paths) < (1 if counted else 2):

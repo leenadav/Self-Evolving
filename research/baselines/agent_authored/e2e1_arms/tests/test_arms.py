@@ -1064,6 +1064,24 @@ class SystemOrderTests(unittest.TestCase):
         self.assertEqual(sh.spec_constants(it), {"36", "0x24"})
 
 
+class PlanCompareEqualityTests(unittest.TestCase):
+    def test_with_localize_equality_requires_only_system_zero_and_identical_lists_on_every_gap(self):
+        import check_setup as CS
+        row = {"gap": "g1", "triage": {"arm": "m", "system": "m"}, "plan": {"arm_eq_system": True},
+               "knowledge": {"arm_knowledge_sha256": "k", "system_knowledge_sha256": "k"},
+               "cands": {"only_system": 0, "only_arm": 0, "arm_pre_truncation_list_eq_system": True}}
+        ok = {"arm_localize": {"applied": True}, "rows": [row]}
+        self.assertEqual(CS.plan_compare_errors("pc", ok), [])
+        self.assertTrue(CS.plan_compare_errors("pc", dict(ok, arm_localize={"applied": False})))
+        for f, bad in (("only_system", dict(row, cands=dict(row["cands"], only_system=610))),
+                       ("arm_pre_truncation", dict(row, cands=dict(row["cands"], arm_pre_truncation_list_eq_system=False))),
+                       ("knowledge", dict(row, knowledge={"arm_knowledge_sha256": "k", "system_knowledge_sha256": "z"})),
+                       ("plan", dict(row, plan={"arm_eq_system": False}))):
+            errs = CS.plan_compare_errors("pc", dict(ok, rows=[row, bad]))
+            self.assertEqual(len(errs), 1, f)
+            self.assertIn(f, errs[0])
+
+
 class AdmissionPrefixTests(unittest.TestCase):
     """Dev run 1 Dec: FRESH-STRONG admitted a gap that FRESH-M2 did not; later gaps then sit on another detector. The CF's
     conditions (05:05Z) on comparing per-gap state across arms after an admission."""
