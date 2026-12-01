@@ -13,6 +13,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ADMITTED = ".evo_admitted.jsonl"
 BASE_FILE = ".evo_base.json"
+LEGACY_BASE = "352b00cce317ec513494ce4ce0e93fc25643ba63"  # the only base before the base became a parameter (clones without BASE_FILE)
 SKIP_NAMES = (ADMITTED, BASE_FILE)
 
 
@@ -83,12 +84,12 @@ def materialize_tarball(tar_path, dest, sha256):
 
 
 def base_of(root):
-    """The base commit a clone was materialised from (clones made before the base became a parameter: pins.json base_commit; a
+    """The base commit a clone was materialised from (clones made before the base became a parameter: LEGACY_BASE, 352b00c; a
     custody tarball: None, since its tree is not a public commit)."""
     src = clone_source(root)
     if src.get("source") == "tarball":
         return None
-    return src.get("base_commit") or pins()["base_commit"]
+    return src.get("base_commit") or LEGACY_BASE
 
 
 def materialize(dest, repo=None, commit=None):

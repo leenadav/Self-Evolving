@@ -201,7 +201,7 @@ class TreeAndEdits(unittest.TestCase):
             with self.assertRaises(ValueError):
                 CL.resolve_base(bad or "x")
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(CL.base_of(d), CL.pins()["base_commit"])  # a clone from before the parameter
+            self.assertEqual(CL.base_of(d), CL.LEGACY_BASE)  # a clone from before the parameter (always 352b00c)
             with open(os.path.join(d, CL.BASE_FILE), "w") as f:
                 json.dump({"base_commit": "e5c0f908c9e5d11252cc2683b68e2b2c4fe3031a"}, f)
             tid = CL.tree_id(d)
