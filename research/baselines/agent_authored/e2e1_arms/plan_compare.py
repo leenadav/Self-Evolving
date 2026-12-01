@@ -138,8 +138,8 @@ def main(argv=None):
     ap.add_argument("--cand-cap", type=int, required=True)
     ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])
     ap.add_argument("--adapter-kwargs", default="{}", help="JSON kwargs for ProtocolAdapter, as SYSTEM's")
-    ap.add_argument("--arm-localize", default="supplied", choices=["supplied", "both", "off"],
-                    help="as dev_run: the arms get SYSTEM's Run.localize family sites (PI 05:23Z: labels-supplied runs)")
+    ap.add_argument("--arm-localize", default="both", choices=["supplied", "both", "off"],
+                    help="as dev_run: the arms get SYSTEM's Run.localize family sites (default both label modes, as SYSTEM)")
     ap.add_argument("--system-log", nargs="*", default=[], help="SYSTEM dev-run store logs: where its admitted candidates lie")
     a = ap.parse_args(argv)
     edv0 = os.path.abspath(a.edv0)

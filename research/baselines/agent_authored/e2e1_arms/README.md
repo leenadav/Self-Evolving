@@ -20,9 +20,10 @@ PR #6 history.
 | **STATIC-SYSTEM-ORDER** (PI 05:23Z) | SYSTEM's own order (`run/edv0.py` Run.acquire): routed library_register first, vacuous last, family-site rank, then `OP.order_score` = conditional admit rate on a FROZEN development history x 1e6 + library frequency; ties by SYSTEM's list position | SYSTEM's own functions; history from dev search logs | nothing (history frozen, no witness recheck, no carry) |
 | NULL | no change, no checks | none | nothing |
 
-Move space (PI 05:23Z): in labels-supplied runs every arm gets SYSTEM's own `Run.localize` family sites (`--arm-localize
-supplied`, the default; `both` and `off` exist for the record), so arms and SYSTEM search the same move space and the
-comparison is about ordering. As in SYSTEM's round, the localized gap feeds acquire, candidates, the plan and the dev check.
+Move space (PI 05:23Z, 05:28Z): every arm gets SYSTEM's own `Run.localize` family sites in both label modes
+(`--arm-localize both`, the default), because SYSTEM's round localizes in both (with labels withheld its family comes
+from its own introspection of the detector, never from labels). `supplied` and `off` exist for the record. Arms and SYSTEM
+then search the same move space and the comparison is about ordering. As in SYSTEM's round, the localized gap feeds acquire, candidates, the plan and the dev check.
 SYSTEM's probe step is not given to the arms (declared). `plan_compare.py` reports `reachable_without_localize`.
 
 Spec channel: the freeze-head adapter emits no `spec_constant` records. The SPEC arms read the supplied PROTOCOLS.md

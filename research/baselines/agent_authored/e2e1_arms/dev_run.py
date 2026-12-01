@@ -81,9 +81,9 @@ def main(argv=None):
     ap.add_argument("--salt", required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])
-    ap.add_argument("--arm-localize", default="supplied", choices=["supplied", "both", "off"],
-                    help="give the arms SYSTEM's Run.localize family sites: in labels-supplied runs only (PI 05:23Z), in both "
-                         "label modes, or never")
+    ap.add_argument("--arm-localize", default="both", choices=["supplied", "both", "off"],
+                    help="give the arms SYSTEM's Run.localize family sites: in both label modes (default; SYSTEM's round localizes in "
+                         "both, R-none via its own introspection: PI 05:28Z), in labels-supplied runs only, or never")
     ap.add_argument("--cand-cap", type=int, required=True, help="SYSTEM's CAND_CAP as the prereg fixes it (asserted)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--dev-logs")
