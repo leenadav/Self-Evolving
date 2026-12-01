@@ -25,3 +25,7 @@ CORRECTION (21:30Z): the control was run after the main FAIL (CF ruling a, as pr
 | 6 | bv11t_round2_generator_registered (generator fd1dec03; freeze list v3 6de61e4c; marker2 5ddde014; make_control2 9eb48aaa; main seeds 70001-70240, control seeds 80001-80240; M_eff 15) | 2ec0b1a73b9b99c27a83f1c63908b2f4ec2ac9e035df98a289a47f3dba007f18 |
 
 Entry 6 registers round 2 before any round 2 draw. The seed collision check (check_seed_collisions.py) was clear against the 932-line registry on main before the entry. The main result is ledgered before the control is run.
+
+| 7 | bv11t_round2_main_result (seeds 70001-70200, rows 30f83b6e, 0 of 8 tests FAIL; RESULT_MAIN_R2.json 0f990b65) | 10d4859067579ab0bee2d9a7562b6480d6d27e93ef17459324fd0eb398d18b88 |
+
+Entry 7 is the round 2 main result, mechanically: no test fails. The control (seeds 80001-80240) is run after it, then ledgered as entry 8.
