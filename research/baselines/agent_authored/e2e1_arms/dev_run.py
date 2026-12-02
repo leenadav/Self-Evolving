@@ -98,6 +98,19 @@ def gate_args_errors(a):
     return errs
 
 
+def m2_errors(given, adapter_kwargs, adapter_value):
+    """m2_max_candidates (SYSTEM's M2 list cap) is an explicit run input (prereg section 5): given, not carried by the adapter
+    kwargs, and the value the adapter actually holds."""
+    if given is None:
+        return ["--m2-max-candidates is required"]
+    errs = []
+    if "m2_max_candidates" in adapter_kwargs:
+        errs.append("m2_max_candidates comes from --m2-max-candidates, not the adapter kwargs")
+    if adapter_value != given:
+        errs.append("the adapter holds m2_max_candidates %r, not the given %r" % (adapter_value, given))
+    return errs
+
+
 def per_gap(sh):
     """Per searched gap, for check_setup across arms (CF 01:58Z): the sha256 of SYSTEM's pre-truncation list as this arm got it
     (ids and diffs, in order) and the knowledge hash of the adapter's acquire(gap)."""
@@ -133,6 +146,7 @@ def main(argv=None):
                     help="give the arms SYSTEM's Run.localize family sites: in both label modes (default; SYSTEM's round localizes in "
                          "both, R-none via its own introspection: PI 05:28Z), in labels-supplied runs only, or never")
     ap.add_argument("--cand-cap", type=int, required=True, help="SYSTEM's CAND_CAP as the prereg fixes it (asserted)")
+    ap.add_argument("--m2-max-candidates", type=int, required=True, help="SYSTEM's M2 list cap as the prereg fixes it (asserted)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--dev-logs")
     ap.add_argument("--dev-ledgers", nargs="*", default=[])
@@ -184,7 +198,14 @@ def main(argv=None):
         akw = PA.e2e1_kwargs(os.path.abspath(a.e2e1_protocols_md))
     if "m1_arm" in akw:
         raise SystemExit("m1_arm comes from --labels, not --adapter-kwargs")
-    proto = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm, **akw)
+    errs = m2_errors(a.m2_max_candidates, akw, a.m2_max_candidates)
+    if errs:
+        raise SystemExit("; ".join(errs))
+    proto = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm,
+                               m2_max_candidates=a.m2_max_candidates, **akw)
+    errs = m2_errors(a.m2_max_candidates, akw, getattr(proto, "m2_max_candidates", None))
+    if errs:
+        raise SystemExit("; ".join(errs))
     if a.gate == "isolated":                         # SYSTEM's own client, unchanged; the gate's CPU is not in this process
         gate = TimedGate(G.GateClient(a.gate_root, timeout_s=a.gate_timeout_s))
     else:

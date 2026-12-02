@@ -226,7 +226,7 @@ def _sha(s):
 class EvoShim(object):
     def __init__(self, proto, gate, order=None, extra_candidates=None, gate_timeout_s=600.0, poll_s=0.5,
                  cluster_of=None, clock=time.sleep, plan=None, system=None, expect_m1_vocabulary=None,
-                 arm_localize=False, sys_history=None):
+                 arm_localize=False, sys_history=None, now=time.monotonic):
         self.p, self.g = proto, gate
         # PI ruling 05:23Z: the arms get SYSTEM's own localize family sites (Run.localize), so arms and SYSTEM search the
         # same move space; `arm_localize` is decided by the caller per labels mode. sys_history: the FROZEN development
@@ -238,6 +238,7 @@ class EvoShim(object):
         self.order = order                      # the key holder's fixed presentation order (list of gap ids), or None
         self.extra = extra_candidates
         self.timeout, self.poll, self._sleep = gate_timeout_s, poll_s, clock
+        self.now = now                          # the void wait is wall-clock (PI F1, 2 Dec), never a count of polls
         self.gap_key = gap_key                  # replaced by SYSTEM's own run.edv0.gap_key / ev_kind when system= is given
         self.cluster_of = cluster_of or ev_kind
         self.plan = plan                        # SYSTEM's Run.plan via load_system (CF ruling: same plan for all arms)
@@ -452,17 +453,17 @@ class EvoShim(object):
                "dev_trace_sha256": _sha(json.dumps(self._dev.get(cand["edit"], {}).get("trace"), sort_keys=True)),
                "economics": self._economics(item, cand, art)}
         rid = self.g.submit(req)
-        waited = 0.0
+        t0 = self.now()
         while True:
             r = self.g.result(rid, self.poll)
             if r is not None:
                 econ = r.get("economics") if isinstance(r.get("economics"), dict) else {}
                 return {"accept": bool(r.get("accept")), "reason_class": r.get("reason_class"),
                         "gate_cpu_s": r.get("gate_cpu_s", econ.get("gate_cpu_s"))}
+            waited = self.now() - t0
             if waited >= self.timeout:
                 raise GateTimeout("no learner view for %s after %.0f s: run is INCONCLUSIVE" % (rid, waited))
             self._sleep(self.poll)
-            waited += self.poll
 
     def _economics(self, item, cand, art):
         tr = (self._dev.get(cand["edit"]) or {}).get("trace") or {}

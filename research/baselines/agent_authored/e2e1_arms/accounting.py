@@ -18,7 +18,7 @@ import time
 # only: a check SYSTEM does not buy, charged against the arm). A failed build is logged, not charged; a gate
 # submission is one check for every arm and SYSTEM (CF 21:16Z table; the loop lane adds it on SYSTEM's side). Without a
 # dev check, the submission is the candidate's verification.
-OPS = ("observe", "layout", "build", "dev", "submit", "witness", "generate", "triage", "admit", "abstain", "acquire")
+OPS = ("observe", "layout", "build", "dev", "submit", "witness", "generate", "triage", "admit", "abstain", "acquire", "gate_stop")
 CHARGE_KINDS = ("m1_observation", "probe", "candidate_verified", "witness_recheck", "layout_check", "submission")
 
 
@@ -126,6 +126,8 @@ def readout(ledger_json, fraction):
                 gate["cpu_s"] += ev["gate_cpu_s"]
         if ev["op"] == "submit" and ev.get("accept"):
             p["closed"], p["admitted_edit"], p["outcome"] = True, ev["edit"], "admitted"
+        if ev["op"] == "gate_stop":
+            p["outcome"] = "gate_stop:" + str(ev.get("reason_class"))
         if ev["op"] == "abstain" and ev.get("reason") != "budget":
             p["outcome"] = "abstain_" + ev["reason"]
     items = [per[i] for i in order]
@@ -153,7 +155,8 @@ def readout(ledger_json, fraction):
 
 
 STAGES = {"observe": "triage", "triage": "triage", "generate": "acquisition", "layout": "search", "build": "search",
-          "dev": "search", "submit": "search", "witness": "search", "admit": "search", "abstain": "search"}
+          "dev": "search", "submit": "search", "witness": "search", "admit": "search", "abstain": "search",
+          "gate_stop": "search"}
 
 
 def neutrality(ledger_json, tau, tau_source, tau_entry_sha256, fraction=1.0):

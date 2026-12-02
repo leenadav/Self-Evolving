@@ -131,13 +131,14 @@ def provision(a):
 
 
 def run_argv(a, top):
-    """The learner's dev_run.py arguments: the counted setting (cap 40, localize both, the supplied PROTOCOLS.md), the arm's
+    """The learner's dev_run.py arguments: the counted setting (the operator's --cap, --cand-cap and --m2-max-candidates, given
+    explicitly and never defaulted (prereg section 5); localize both; the supplied PROTOCOLS.md), the arm's
     dev state from TOP/code/data, and the isolated gate. Paths are the learner's view of TOP/code."""
     code, root = os.path.join(top, "code"), os.path.join(top, "root")
     data = os.path.join(code, "data")
     argv = [os.path.join(code, "arm_entry.py"), "--arm", a.arm, "--edv0", os.path.join(code, "research", "evo", "edv0"),
             "--traffic", os.path.join(data, "traffic_dev.jsonl"), "--work", os.path.join(root, "learner", a.arm),
-            "--cap", "40", "--cand-cap", "40", "--salt", a.salt, "--seed", "0", "--labels", "supplied", "--arm-localize", "both",
+            "--cap", str(a.cap), "--cand-cap", str(a.cand_cap), "--m2-max-candidates", str(a.m2_max_candidates), "--salt", a.salt, "--seed", "0", "--labels", "supplied", "--arm-localize", "both",
             "--e2e1-protocols-md", os.path.join(data, os.path.basename(a.protocols_md)),
             "--gate", "isolated", "--gate-root", root, "--gate-timeout-s", str(a.gate_timeout_s),
             "--gate-worst-case-s", str(a.gate_worst_case_s), "--out", os.path.join(root, "learner", a.arm, "out.json")]
@@ -198,7 +199,17 @@ def launch(a, probe):
     sys.exit(1 if res.get("halted") else 0)
 
 
-def main():
+def run_args_errors(a):
+    """A counted run needs the three budget values given explicitly (no defaults: prereg section 5 forbids a fixed 40) and a
+    gate wait of at least twice the gate lane's worst case."""
+    errs = ["run needs --%s (no default)" % k.replace("_", "-") for k in ("cap", "cand_cap", "m2_max_candidates")
+            if getattr(a, k) is None]
+    if not (a.gate_timeout_s and a.gate_worst_case_s and a.gate_timeout_s >= 2 * a.gate_worst_case_s):
+        errs.append("run needs --gate-worst-case-s and --gate-timeout-s >= 2x it")
+    return errs
+
+
+def parser():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["prepare", "provision", "rehearse", "run"])
     ap.add_argument("--top", default="/srv/e2e1-arm")
@@ -216,15 +227,23 @@ def main():
     ap.add_argument("--timeout", type=float, default=12 * 3600.0)
     ap.add_argument("--gate-worst-case-s", type=float, help="run: the gate lane's worst case per request (required)")
     ap.add_argument("--gate-timeout-s", type=float, help="run: the client wait, at least 2x the worst case (required)")
+    ap.add_argument("--cap", type=int, help="run: the per-gap check cap of the prereg (required, no default)")
+    ap.add_argument("--cand-cap", type=int, help="run: SYSTEM's CAND_CAP of the prereg (required, no default)")
+    ap.add_argument("--m2-max-candidates", type=int, help="run: the M2 list cap of the prereg (required, no default)")
     ap.add_argument("extra", nargs="*", help="run: extra dev_run.py arguments after --")
-    a = ap.parse_args()
+    return ap
+
+
+def main():
+    a = parser().parse_args()
     if a.cmd == "prepare":
         prepare(a)
     elif a.cmd == "provision":
         provision(a)
     else:
-        if a.cmd == "run" and not (a.gate_timeout_s and a.gate_worst_case_s and a.gate_timeout_s >= 2 * a.gate_worst_case_s):
-            sys.exit("run needs --gate-worst-case-s and --gate-timeout-s >= 2x it")
+        errs = run_args_errors(a) if a.cmd == "run" else []
+        if errs:
+            sys.exit("; ".join(errs))
         launch(a, a.cmd == "rehearse")
 
 

@@ -759,9 +759,26 @@ class ShimTests(unittest.TestCase):
         class Silent(FakeGate):
             def result(self, rid, timeout_s):
                 return None
-        sh = S.EvoShim(FakeProto(), Silent(), gate_timeout_s=1.0, poll_s=0.5, clock=lambda s: None)
+        sh = S.EvoShim(FakeProto(), Silent(), gate_timeout_s=1.0, poll_s=0.5, clock=lambda s: None, now=iter(range(10 ** 6)).__next__)
         with self.assertRaises(S.GateTimeout):
             R.run_arm("FRESH-M2", sh, 20, SALT, triage)
+
+    def test_void_wait_is_wall_clock_not_a_poll_count(self):
+        """F1 (PI, 2 Dec): the wait is time.monotonic wall-clock. A result() that itself blocks for longer than poll_s
+        (SYSTEM's GateClient waits inside result) must not stretch the void timeout to polls x poll_s."""
+        t = [0.0]
+
+        class SlowSilent(FakeGate):
+            def result(self, rid, timeout_s):
+                t[0] += 100.0                                     # each poll really takes 100 s
+                return None
+        sleeps = []
+        sh = S.EvoShim(FakeProto(), SlowSilent(), gate_timeout_s=250.0, poll_s=0.5, clock=sleeps.append, now=lambda: t[0])
+        with self.assertRaises(S.GateTimeout) as cm:
+            R.run_arm("FRESH-M2", sh, 20, SALT, triage)
+        self.assertLessEqual(len(sleeps), 3, sleeps)              # counting polls would have waited 500 polls
+        self.assertIn("after 300 s", str(cm.exception))
+        self.assertIs(S.EvoShim(FakeProto(), FakeGate()).now, S.time.monotonic)
 
     def test_shim_witness_base_build_is_logged_but_not_charged(self):
         sh = S.EvoShim(FakeProto(), FakeGate(), clock=lambda s: None)
@@ -773,6 +790,68 @@ class ShimTests(unittest.TestCase):
         self.assertTrue(all("stage" not in e for e in bases))
         rechecks = [e for e in led.events if e["op"] == "witness"]
         self.assertTrue(all(e["kind"] == "witness_recheck" and e["by"] == "driver" for e in rechecks))
+
+
+class GateStopTests(unittest.TestCase):
+    """F-A (PI, 2 Dec): a gate-halted or error:* reply is not a plain reject. Like SYSTEM (edv0.is_plain_reject, #391), the
+    arm logs gate_stop with the reason_class, ends the gap there and records nothing in its tables."""
+
+    def _run(self, rc, arm="CONVENTIONAL"):
+        class Stopping(Toy):
+            def build(self, c):                                   # every build succeeds: the gate reply is the only failure
+                self.calls.append(("build", c["edit"]))
+                return True
+
+            def submit(self, item, c):
+                self.calls.append(("submit", c["edit"]))
+                return {"accept": False, "reason_class": rc}
+        ad = Stopping()
+        led = A.Ledger(arm, SALT, 40)
+        st = R.build_state(arm, led, DEV_LOGS, WITNESSES, DEV_LEDGERS)
+        before = json.dumps(st.table.to_json(), sort_keys=True)
+        log = []
+        R._run(arm, ad, 40, SALT, triage, st, led, log)
+        return ad, led, st, before, log
+
+    def _check(self, rc):
+        ad, led, st, before, log = self._run(rc)
+        subs = [e for k, e in ad.calls if k == "submit"]
+        self.assertEqual(len(subs), 2, subs)                          # one submission per gap, then the gap ends
+        stops = [e for e in led.events if e["op"] == "gate_stop"]
+        self.assertEqual([(e["item"], e["reason_class"]) for e in stops], [("G1", rc), ("G2", rc)])
+        self.assertFalse([e for e in led.events if e["op"] == "abstain" and e["item"] in ("G1", "G2")])
+        self.assertEqual(json.dumps(st.table.to_json(), sort_keys=True), before)   # no table record
+        self.assertEqual([r["cluster"] for r in log], ["unknown_verdict", "conflict"])
+        self.assertTrue(all(len(r["attempts"]) == 1 and r["attempts"][0]["outcome"] == "gate_stop:" + rc for r in log))
+        ro = A.readout(led.to_json(), 1.0)
+        self.assertEqual({p["item"]: p["outcome"] for p in ro["items"] if p["item"] in ("G1", "G2")},
+                         {"G1": "gate_stop:" + rc, "G2": "gate_stop:" + rc})
+
+    def test_gate_halted_ends_the_gap_without_a_table_record(self):
+        self._check("gate-halted")
+
+    def test_error_class_ends_the_gap_without_a_table_record(self):
+        self._check("error:x")
+
+    def test_plain_reject_still_goes_on_down_the_list(self):
+        ad, led = run("FRESH-M2")
+        self.assertFalse([e for e in led["events"] if e["op"] == "gate_stop"])
+        self.assertGreater(len([1 for k, _ in ad.calls if k == "submit"]), 2)
+
+    def test_predicate_matches_systems_is_plain_reject(self):
+        """Parity with SYSTEM's own function in research/evo/edv0/run/edv0.py (copied, not imported: the arms never import
+        SYSTEM's run module outside load_system). Read by AST so the test needs none of edv0's imports."""
+        import ast
+        src_path = os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", "evo", "edv0", "run", "edv0.py"))
+        tree = ast.parse(open(src_path).read())
+        fn = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "is_plain_reject"]
+        self.assertEqual(len(fn), 1, "SYSTEM's is_plain_reject not found in %s" % src_path)
+        ns = {}
+        exec(compile(ast.Module(body=fn, type_ignores=[]), src_path, "exec"), ns)
+        cases = [None, "", "no_gain", "harm", "test_reject", "reject: rejected by B", "gate-halted", "gate-halted ",
+                 "Gate-halted", "error:", "error:x", "error:timeout", " error:x", "ERROR:x", "errors", 0, 1]
+        for c in cases:
+            self.assertEqual(R.is_plain_reject(c), ns["is_plain_reject"](c), repr(c))
 
 
 class OneBudgetTests(unittest.TestCase):
@@ -1336,6 +1415,50 @@ class IsolatedGateArgsTests(unittest.TestCase):
         self.assertTrue(DR.gate_args_errors(ns(**dict(vars(ok), gate_worst_case_s=None))))
         self.assertTrue(DR.gate_args_errors(ns(**dict(vars(ok), gate_root=None))))
         self.assertTrue(any("held-out" in e for e in DR.gate_args_errors(ns(**dict(vars(ok), holdout="/h")))))
+
+
+class OperatorCapsTests(unittest.TestCase):
+    """F2 (PI, 2 Dec; prereg section 5): the cap, CAND_CAP and m2_max_candidates are explicit operator inputs with no default,
+    passed to every arm; no fixed 40 in the operator."""
+
+    def _ns(self, **kw):
+        import argparse
+        d = {"arm": "CONVENTIONAL", "salt": "s", "protocols_md": "/x/P.md", "gate_timeout_s": 200.0, "gate_worst_case_s": 100.0,
+             "cap": 25, "cand_cap": 25, "m2_max_candidates": 200, "extra": []}
+        d.update(kw)
+        return argparse.Namespace(**d)
+
+    def test_run_argv_passes_the_three_values_given(self):
+        import arm_operator as OP
+        d = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(d, "code", "data"))
+            argv = OP.run_argv(self._ns(), d)
+        finally:
+            shutil.rmtree(d)
+        val = {k: argv[argv.index(k) + 1] for k in ("--cap", "--cand-cap", "--m2-max-candidates")}
+        self.assertEqual(val, {"--cap": "25", "--cand-cap": "25", "--m2-max-candidates": "200"})
+        self.assertNotIn("40", argv)
+
+    def test_run_refuses_a_missing_value(self):
+        import arm_operator as OP
+        self.assertEqual(OP.run_args_errors(self._ns()), [])
+        for k in ("cap", "cand_cap", "m2_max_candidates"):
+            errs = OP.run_args_errors(self._ns(**{k: None}))
+            self.assertTrue(any("--" + k.replace("_", "-") in e for e in errs), (k, errs))
+        self.assertTrue(OP.run_args_errors(self._ns(gate_timeout_s=199.0)))
+
+    def test_operator_parser_has_no_default_for_the_three(self):
+        import arm_operator as OP
+        a = OP.parser().parse_args(["run"])
+        self.assertEqual((a.cap, a.cand_cap, a.m2_max_candidates), (None, None, None))
+
+    def test_dev_run_requires_m2_max_candidates_and_checks_the_adapter(self):
+        import dev_run as DR
+        self.assertTrue(DR.m2_errors(200, {}, 200) == [])
+        self.assertTrue(DR.m2_errors(200, {}, 40))                       # the adapter did not take the value
+        self.assertTrue(DR.m2_errors(200, {"m2_max_candidates": 40}, 200))   # kwargs must not carry their own
+        self.assertTrue(DR.m2_errors(None, {}, 200))
 
 
 class FreshGateRootTests(unittest.TestCase):
