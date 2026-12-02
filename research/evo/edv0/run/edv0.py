@@ -128,7 +128,8 @@ class GateTimeoutVoid(Exception):
 
 class Run(object):
     def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
-                 length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue"):
+                 length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
+                 witness_order="dev_first", witness_store="live"):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -136,6 +137,9 @@ class Run(object):
         self.localize_mode = localize
         assert after_reject in ("continue", "stop")   # "stop": the 84cab5c behaviour (one gate submission per gap), for comparison
         self.after_reject = after_reject
+        assert witness_order in ("dev_first", "recheck_first")   # Option B (Lee 2 Dec 19:44Z); "recheck_first" = the f0de126 order
+        assert witness_store in ("live", "frozen")   # "frozen": dev-only comparison hook (spec v5 B4a); no witness is stored
+        self.witness_order, self.witness_store = witness_order, witness_store
         self.use_length_knowledge = bool(length_knowledge)   # False: the CF's dev-only ablation (with localize="off")
         if not isinstance(cand_cap, int) or cand_cap < 1:
             raise ValueError("cand_cap must be a positive int (checks per gap)")
@@ -166,6 +170,7 @@ class Run(object):
                                                        "tree": adapter.tree_id(), "cand_cap": cand_cap, "expect_cand_cap": expect_cand_cap, "budget_unit": "checks", "labels": labels, "localize": localize, "length_knowledge": bool(length_knowledge), "economics_decides": DECIDE,
                                                        "m1_vocabulary": vocab, "m1_arm": m1_arm, "expect_m1_arm": expect_m1_arm,
                                                        "adapter_meta": meta, "gate_timeout_s": gate_timeout_s, "gate_worst_case_s": gate_worst_case_s, "after_reject": after_reject,
+                                                       "witness_order": witness_order, "witness_store": witness_store,
                                                        "boundary_share": O.BOUNDARY_SHARE})
 
     # ---- core stages -------------------------------------------------------------------------------------------
@@ -375,7 +380,7 @@ class Run(object):
         tally["budget_exhausted"] = False
         it = iter(ordered)
         built = set()
-        chosen = self._scan(gap, m1, it, tally, built)
+        chosen = self._scan(gap, m1, it, tally, built, dedupe=True)
         # kept for this gap's round only: after a gate REJECT, verify() continues down the same list (never across gaps)
         self._cont = {"gap": gap["id"], "m1": m1, "it": it, "tally": tally, "built": built, "shared": shared}
         cur["tally"], cur["n_candidates"] = tally, len(ordered)
@@ -395,20 +400,29 @@ class Run(object):
         return {"candidate_id": chosen["candidate_id"], "diff": chosen["diff"], "template": chosen["template"],
                 "artifact": chosen["artifact"], "artifact_sha256": chosen["artifact_sha256"], "dev_trace": chosen["dev_trace"]}
 
-    def _scan(self, gap, m1, it, tally, built, dedupe=False):
+    def _scan(self, gap, m1, it, tally, built, dedupe=True):
         """Walk the gap's ordered candidates from the iterator `it` (shared by the first pick and, after a gate REJECT, the
-        next ones): reserve, build, driver recheck, dev check. Returns the first submittable candidate, or None when the list
-        or the cap runs out. The iterator is never rewound. `built` collects every diff built in this gap; with dedupe (the
-        continuation after a REJECT) a diff already built is skipped uncharged, as the arms deduplicate by canonical edit. The
-        first pick keeps the 84cab5c behaviour (no skip)."""
+        next ones). Returns the first candidate that passes, or None when the list or the cap runs out. The iterator is never
+        rewound. `built` collects every diff built in this gap; a diff already built is skipped uncharged (Change 2, Lee
+        Option B 2 Dec 19:44Z: the first pick too, as the continuation and the arms' canonical-edit dedup do).
+
+        witness_order "dev_first" (Option B, the default): build, dev check (1 check), and only for a dev-submittable
+        candidate the driver recheck of the witness SNAPSHOT taken at the top of the candidate (the same set as under
+        "recheck_first", even if this candidate's own dev run stored a witness). Reserve 1 before the build; after a
+        submittable dev result the guard is len(snapshot) + len(current store) + 1 (driver recheck + core recheck +
+        submission; the dev check is paid). "recheck_first" is the f0de126 order (driver recheck, then dev), kept for the
+        fixed-store comparison (spec v5 B4a). Same admission predicate either way: all witnesses VALID/UNKNOWN and dev
+        submittable."""
+        dev_first = self.witness_order == "dev_first"
         for c in it:
             if dedupe and c["diff"] in built:
                 tally["duplicate_skipped"] = tally.get("duplicate_skipped", 0) + 1
+                self.store.append("verification", "acquired", {"stage": "duplicate_skipped", "gap": gap["id"], "candidate_id": c["candidate_id"]})
                 continue
-            witnesses = self.loop.witnesses()   # current: includes witnesses stored by earlier candidates of this gap
-            # reserve the whole cost of this candidate: driver recheck + verification + (if chosen) the core's recheck and
-            # the gate submission. Unit table (CF 21:16Z): build+dev = 1, build failure = 0, recheck = 1, submission = 1.
-            if self.budget_left() < 2 * len(witnesses) + 2:
+            witnesses = self.loop.witnesses()   # the snapshot: includes witnesses stored by earlier candidates of this gap
+            # reserve before the build. Unit table (CF 21:16Z): build+dev = 1, build failure = 0, recheck = 1, submission = 1.
+            # dev_first: a candidate that fails dev costs only its dev check; recheck_first: driver w + dev 1 + core w + submission 1
+            if self.budget_left() < (1 if dev_first else 2 * len(witnesses) + 2):
                 tally["budget_exhausted"] = True
                 break
             b = self.ad.build(c["diff"])
@@ -419,21 +433,12 @@ class Run(object):
             tally["built"] += 1
             built.add(c["diff"])
             c["artifact"], c["artifact_sha256"] = b["artifact"], b["artifact_sha256"]
-            wv = []
-            for w in witnesses:
-                if self.budget_left() <= 0:
+            if not dev_first:
+                r = self._driver_recheck(c, witnesses, tally)
+                if r == "invalid":
+                    continue
+                if r == "cut":
                     break
-                v = self.ad.rerun(w["payload"], c["artifact"])
-                self.charge("witness_recheck", by="driver", candidate_id=c["candidate_id"], witness=w.get("id") or (w.get("payload") or {}).get("input_id"), verdict=v)
-                wv.append(v)
-                if v == C.INVALID:
-                    break
-            if C.INVALID in wv:
-                tally["witness_invalid"] += 1
-                continue
-            if len(wv) < len(witnesses):     # the cap ran out inside the recheck: this candidate is not verified
-                tally["budget_exhausted"] = True
-                break
             dv = self.dev_check(c["artifact"], m1)
             self.charge("candidate_verified", candidate_id=c["candidate_id"], verdict=dv["verdict"])
             gin = self.gap_inputs(m1)
@@ -446,14 +451,43 @@ class Run(object):
                     continue
                 self.store_witness(gap, c, w)
             if self.submittable(dv):
-                if self.budget_left() < len(self.loop.witnesses()) + 1:   # its own dev run stored witnesses: the rest no longer fits
+                # the whole remaining cost of a dev-passer: (dev_first: driver recheck on the snapshot +) core recheck on the
+                # current store + submission. Its own dev run may have stored witnesses: if the rest no longer fits, stop.
+                if self.budget_left() < (len(witnesses) if dev_first else 0) + len(self.loop.witnesses()) + 1:
                     tally["budget_exhausted"] = tally["valid_unaffordable"] = True
                     break
+                if dev_first:
+                    r = self._driver_recheck(c, witnesses, tally)
+                    if r == "invalid":
+                        continue
+                    if r == "cut":
+                        break
                 c["dev_trace"] = dv["trace"]
                 return c
             tally["dev_invalid" if dv["verdict"] == C.INVALID else "dev_unknown"] += 1
             self.cur.setdefault("last_dev_trace", dv.get("trace"))
         return None
+
+    def _driver_recheck(self, c, witnesses, tally):
+        """The driver's recheck of `witnesses` on candidate c, one charged check per replayed witness, stopping at the first
+        INVALID. Returns "ok", "invalid" (counted witness_invalid) or "cut" (the cap ran out partway: the candidate is not
+        verified and gets no credit; counted budget_exhausted)."""
+        wv = []
+        for w in witnesses:
+            if self.budget_left() <= 0:
+                break
+            v = self.ad.rerun(w["payload"], c["artifact"])
+            self.charge("witness_recheck", by="driver", candidate_id=c["candidate_id"], witness=w.get("id") or (w.get("payload") or {}).get("input_id"), verdict=v)
+            wv.append(v)
+            if v == C.INVALID:
+                break
+        if C.INVALID in wv:
+            tally["witness_invalid"] += 1
+            return "invalid"
+        if len(wv) < len(witnesses):
+            tally["budget_exhausted"] = True
+            return "cut"
+        return "ok"
 
     def plan(self, m1):
         """Boundary-aware observation: a fixed share of the extra dev observations comes from the adapter's boundary pool
@@ -483,6 +517,10 @@ class Run(object):
     def store_witness(self, gap, cand, w):
         """Retain one failure witness per (input, expected answer): a repeat adds no knowledge, and every stored witness
         costs one charged check on every later candidate."""
+        if self.witness_store == "frozen":   # dev-only comparison hook: the store keeps its seeded content
+            self.store.append("verification", "acquired", {"stage": "witness_not_stored", "gap": gap["id"], "candidate_id": cand["candidate_id"],
+                                                           "witness": w.get("id"), "reason": "witness_store frozen"})
+            return
         key = (w.get("input_id") or w.get("input_hex") or w.get("id"), json.dumps(w.get("expected"), sort_keys=True))
         if not hasattr(self, "_wkeys"):
             self._wkeys = {(x["payload"].get("input_id") or x["payload"].get("input_hex") or x["payload"].get("id"),
