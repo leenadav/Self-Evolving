@@ -1317,5 +1317,48 @@ class ProvenanceTests(unittest.TestCase):
         self.assertTrue([e for e in CS.counted_errors("r", {"cap": 40, "adapter_meta": {}}) if "m2_max_candidates" in e])
 
 
+class IsolatedGateArgsTests(unittest.TestCase):
+    """PI 12:26Z: the arms can run against the isolated gate through SYSTEM's GateClient (dry run on dev)."""
+
+    def test_gate_setting_is_checked_before_the_run(self):
+        import argparse
+        import dev_run as DR
+
+        def ns(**kw):
+            d = {"gate": "stub", "repo": "/r", "holdout": "/h", "gate_root": None, "gate_timeout_s": None, "gate_worst_case_s": None}
+            d.update(kw)
+            return argparse.Namespace(**d)
+        self.assertEqual(DR.gate_args_errors(ns()), [])
+        self.assertTrue(DR.gate_args_errors(ns(holdout=None)))
+        ok = ns(gate="isolated", repo=None, holdout=None, gate_root="/srv/g", gate_timeout_s=200.0, gate_worst_case_s=100.0)
+        self.assertEqual(DR.gate_args_errors(ok), [])
+        self.assertTrue(DR.gate_args_errors(ns(**dict(vars(ok), gate_timeout_s=199.0))))     # below 2x the worst case
+        self.assertTrue(DR.gate_args_errors(ns(**dict(vars(ok), gate_worst_case_s=None))))
+        self.assertTrue(DR.gate_args_errors(ns(**dict(vars(ok), gate_root=None))))
+        self.assertTrue(any("held-out" in e for e in DR.gate_args_errors(ns(**dict(vars(ok), holdout="/h")))))
+
+
+class FreshGateRootTests(unittest.TestCase):
+    def test_a_run_refuses_a_used_gate_root(self):
+        import arm_operator as OP
+        d = tempfile.mkdtemp()
+        try:
+            for sub in ("gate/state", "view", "spool", "admitted"):
+                os.makedirs(os.path.join(d, sub))
+            led = os.path.join(d, "gate", "state", "ledger.jsonl")
+            with open(led, "w") as f:
+                f.write(json.dumps({"kind": "start"}) + "\n" + json.dumps({"kind": "stop"}) + "\n")
+            self.assertEqual(OP.used_root_errors(d), [])                      # a rehearsal leaves start/stop only
+            with open(led, "a") as f:
+                f.write(json.dumps({"kind": "verdict"}) + "\n")
+            self.assertTrue(OP.used_root_errors(d))
+            with open(led, "w") as f:
+                f.write("")
+            open(os.path.join(d, "admitted", "0001.diff"), "w").close()
+            self.assertTrue(any("admitted" in e for e in OP.used_root_errors(d)))
+        finally:
+            shutil.rmtree(d)
+
+
 if __name__ == "__main__":
     unittest.main()
