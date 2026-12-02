@@ -14,7 +14,7 @@ import json
 INV = "INVALID"
 
 
-class Store(object):
+class Store:
     def __init__(self):
         self.keys, self.stats = [], {}     # stats: key -> [rechecks paid, INVALIDs seen]
 
@@ -42,7 +42,7 @@ def run_gap(T, gid, store, cap, policy, dev_stats):
         out["built"] += 1
         row = T["recheck"][gid + ":" + cid]
 
-        def recheck(keys):
+        def recheck(keys, row=row):
             nonlocal used, rech
             for k in keys:
                 if used >= cap:
@@ -56,7 +56,7 @@ def run_gap(T, gid, store, cap, policy, dev_stats):
                     return "kill"
             return "pass"
 
-        def dev():
+        def dev(c=c):
             nonlocal used
             used += 1
             dev_stats[0] += 1
@@ -122,7 +122,8 @@ def main():
     ap.add_argument("table")
     ap.add_argument("--caps", default="64,200,100000")
     a = ap.parse_args()
-    T = json.load(open(a.table))
+    with open(a.table) as f:
+        T = json.load(f)
     gids = sorted(T["gaps"], key=lambda g: list(T["gaps"]).index(g))
     res = []
     for cap in [int(x) for x in a.caps.split(",")]:

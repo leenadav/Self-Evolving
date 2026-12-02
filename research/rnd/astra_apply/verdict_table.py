@@ -19,8 +19,10 @@ import time
 
 EDV0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "evo", "edv0")
 sys.path.insert(0, os.path.abspath(EDV0))
-from adapter.protocol import adapter as A, clone as CL   # noqa: E402
-from run import edv0 as E, gate_client as G   # noqa: E402
+from adapter.protocol import adapter as A
+from adapter.protocol import clone as CL
+from run import edv0 as E
+from run import gate_client as G
 
 
 def wkey(w):
@@ -62,7 +64,6 @@ class TableRun(E.Run):
             rec["wall_s"] = round(time.time() - t0, 2)
             print(json.dumps({"gap": gap["id"], "rank": i + 1, "cid": cid, "dev": rec["dev_verdict"], "sub": rec["submittable"],
                               "nw": len(rec["dev_witness_keys"]), "s": rec["wall_s"]}), flush=True)
-        return None
 
 
 def main():
@@ -79,9 +80,9 @@ def main():
     if not os.path.exists(clone):
         CL.materialize(clone, a.repo, a.base)
         for pf in a.patch:
-            r = subprocess.run(["patch", "-p1", "--forward", "--batch", "-s", "-d", clone, "-i", os.path.abspath(pf)], capture_output=True, text=True)
+            r = subprocess.run(["patch", "-p1", "--forward", "--batch", "-s", "-d", clone, "-i", os.path.abspath(pf)], capture_output=True, text=True, check=False)
             if r.returncode != 0:
-                sys.exit("%s does not apply: %s" % (pf, (r.stdout + r.stderr)[-300:]))
+                sys.exit("{} does not apply: {}".format(pf, (r.stdout + r.stderr)[-300:]))
     ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm="R-label")
     gate = G.LocalGateStub(lambda req: (_ for _ in ()).throw(RuntimeError("the gate is never called here")))
     TableRun.n_per_gap = a.n
