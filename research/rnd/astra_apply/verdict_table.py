@@ -82,7 +82,7 @@ def main():
         for pf in a.patch:
             r = subprocess.run(["patch", "-p1", "--forward", "--batch", "-s", "-d", clone, "-i", os.path.abspath(pf)], capture_output=True, text=True, check=False)
             if r.returncode != 0:
-                sys.exit("{} does not apply: {}".format(pf, (r.stdout + r.stderr)[-300:]))
+                sys.exit(f"{pf} does not apply: {(r.stdout + r.stderr)[-300:]}")
     ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm="R-label")
     gate = G.LocalGateStub(lambda req: (_ for _ in ()).throw(RuntimeError("the gate is never called here")))
     TableRun.n_per_gap = a.n
