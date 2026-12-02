@@ -84,3 +84,20 @@ it never reaches 512 at all.
 
 Files: p1_threshold.py, p1_scan.py, p1_try.py. Outputs are in /mnt/project-files/astra_apply/ (p1s_A.json, p1s_B.json,
 p1_A.json, p1_B.json). They contain no input bytes.
+
+## CF ruling on the P1 probe (2 Dec 2026, 21:36Z, relayed by the PI)
+
+The probe is legal as a declared, charged learner action. It is NOT "introspection" in the sense of
+`adapter/protocol/introspect.py`, so it would be a new mechanism with its own rules. Adopting it requires all of:
+
+1. A scratch-only build, deleted or hashed.
+2. Learner-visible dev traffic and the same labels the arms get.
+3. Charging under the unit table, plus CPU and elapsed time, with the output hashed.
+4. A declared SYSTEM-only (D) asymmetry, or the step shared with the arms and the arms re-frozen. The choice is
+   made before D0, never from results.
+5. One mechanical, family-neutral rule, reviewed by the CF.
+6. Claims kept as a construction-set finding, never as "discovers the fix".
+
+The Option-B approval does not cover it. Any adoption is a separate post-hoc change that goes to Lee. This study
+builds nothing into edv0. dk3 is a burned construction set, so nothing here enters a frozen head without a new
+freeze and the CF's OK.
