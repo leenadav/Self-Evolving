@@ -309,7 +309,7 @@ class EDv0Toy(unittest.TestCase):
             att = [p for p in recs2 if p.get("stage") == "attempt" and p.get("label") == "missing_capability"]
             if order == "recheck_first":   # the f0de126 reserve 2w+2 = 4 does not fit: nothing is built
                 self.assertTrue(att and all(a["outcome"] == "budget:exhausted" for a in att), [a["outcome"] for a in att])
-            else:                          # Option B reserves 1: dev checks run; a dev-passer would need 2w+1 = 3, never 2
+            else:                          # Option B reserves 2 (dev + submission): dev checks run; a dev-passer would need 2w+1 = 3, never 1
                 self.assertTrue(att and all(a["outcome"] in ("budget:exhausted", "dev:invalid") for a in att), [a["outcome"] for a in att])
                 self.assertFalse([p for p in recs2 if p.get("stage") == "charge" and p["kind"] == "submission"])
         del st
@@ -598,11 +598,10 @@ class AfterGateReject(unittest.TestCase):
 
     def test_accounting_equals_the_arms(self):
         """Replays SYSTEM's own per-candidate dev verdicts and the gate's answers through two charge rules and requires
-        SYSTEM to equal the first exactly. Option B rule (Lee 2 Dec 19:44Z): before a candidate, stop if cap - n < 1; dev
-        check +1; a submittable one needs its remaining cost (2w+1, w = 0 here) or stops as valid_unaffordable; submission
-        +1; stop on accept. arm_runner.py's rule: stop if cap - n < 2 before a candidate. The only difference allowed (and
-        restated for the arms-equality line): SYSTEM may spend ONE more dev check when exactly 1 check is left, which can
-        never be submitted. Same submissions in both. No witnesses in this frame."""
+        SYSTEM to equal the arms' rule exactly. Option B rule (Lee 2 Dec 19:44Z; reserve 2 per the CF on #396): before a
+        candidate, stop if cap - n < 2; dev check +1; a submittable one needs its remaining cost (2w+1, w = 0 here) or stops
+        as valid_unaffordable; submission +1; stop on accept. arm_runner.py's rule: stop if cap - n < 2 before a candidate.
+        SYSTEM's total minus the arms' is 0: the same checks and the same submissions. No witnesses in this frame."""
         most = 0
         for cap in (3, 4, 5, 7, 10, 40):
             for reject_first in (1, 2, 10 ** 6):
@@ -635,13 +634,8 @@ class AfterGateReject(unittest.TestCase):
                                     break
                         return n, subs
                     nsub = sum(1 for p in ch if p["kind"] == "submission")
-                    self.assertEqual(replay(1), (len(ch), nsub), (cap, reject_first, g))
                     arm_n, arm_subs = replay(2)
-                    self.assertEqual(arm_subs, nsub, "the same submissions as the arms")
-                    self.assertIn(len(ch) - arm_n, (0, 1))
-                    if len(ch) - arm_n == 1:
-                        self.assertEqual((ch[-1]["kind"], ch[-1]["check_n"]), ("candidate_verified", cap),
-                                         "the one extra check is a trailing dev check with exactly 1 check left")
+                    self.assertEqual((len(ch), nsub), (arm_n, arm_subs), ("SYSTEM equals the arms", cap, reject_first, g))
                     most = max(most, nsub)
         self.assertGreaterEqual(most, 2, "the frame reached a second submission in some gap")
 
@@ -707,18 +701,33 @@ class OptionBWitnessOrder(unittest.TestCase):
         self.assertTrue(t["budget_exhausted"])
         self.assertEqual(len(self._charges(run2)), 2)
 
-    def test_b2_reserve_one_and_valid_unaffordable(self):
+    def test_b2_reserve_two_and_valid_unaffordable(self):
         run = self._run("dev_first", 1, store=("w1",), dev={"a": ("VALID", [])})
-        out, tally = self._walk(run, ["a"])     # budget 1: the dev check runs; the dev-passer needs 2w+1 = 3
+        out, tally = self._walk(run, ["a"])     # budget 1: dev + submission do not fit, so the candidate is not started
         self.assertEqual(out, [])
-        self.assertTrue(tally["valid_unaffordable"] and tally["budget_exhausted"])
-        self.assertEqual([p["kind"] for p in self._charges(run)], ["candidate_verified"])
-        run = self._run("dev_first", 3, store=("w1",), dev={"a": ("VALID", [])})
-        out, _ = self._walk(run, ["a"])         # 1 + 2w+1 - 1 = 3 left after... exactly 2w+1 = 3 needed after dev: 2 left -> no
-        self.assertEqual(out, [])
+        self.assertTrue(tally["budget_exhausted"])
+        self.assertFalse(tally.get("valid_unaffordable"))
+        self.assertEqual(self._charges(run), [])
+        for cap in (2, 3):                      # the dev check runs; the dev-passer then needs 2w+1 = 3 with cap - 1 left
+            run = self._run("dev_first", cap, store=("w1",), dev={"a": ("VALID", [])})
+            out, tally = self._walk(run, ["a"])
+            self.assertEqual(out, [], cap)
+            self.assertTrue(tally["valid_unaffordable"] and tally["budget_exhausted"])
+            self.assertEqual([p["kind"] for p in self._charges(run)], ["candidate_verified"])
         run = self._run("dev_first", 4, store=("w1",), dev={"a": ("VALID", [])})
         out, _ = self._walk(run, ["a"])
         self.assertEqual(out, ["a"])
+
+    def test_counted_run_needs_dev_first_and_a_live_store(self):
+        """CF on #396: an isolated-gate run (the counted path) refuses recheck_first and a frozen store at construction."""
+        class Isolated(object):
+            kind, timeout_s = "gate: isolated", 20.0
+        ad = ToyAdapter(SRC, traffic(1), self.work)
+        for order, store in (("recheck_first", "live"), ("dev_first", "frozen"), ("recheck_first", "frozen")):
+            with self.assertRaises(ValueError):
+                E.Run(ad, Isolated(), os.path.join(self.work, "c_%s_%s.jsonl" % (order, store)), cand_cap=10,
+                      gate_worst_case_s=10.0, witness_order=order, witness_store=store)
+        E.Run(ad, Isolated(), os.path.join(self.work, "c_ok.jsonl"), cand_cap=10, gate_worst_case_s=10.0)
 
     def test_b3_a_witness_still_rejects_a_dev_passer(self):
         run = self._run("dev_first", 100, store=("w1",), dev={"a": ("VALID", []), "b": ("VALID", [])},

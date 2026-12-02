@@ -140,6 +140,9 @@ class Run(object):
         assert witness_order in ("dev_first", "recheck_first")   # Option B (Lee 2 Dec 19:44Z); "recheck_first" = the f0de126 order
         assert witness_store in ("live", "frozen")   # "frozen": dev-only comparison hook (spec v5 B4a); no witness is stored
         self.witness_order, self.witness_store = witness_order, witness_store
+        if getattr(gate, "timeout_s", None) is not None and (witness_order, witness_store) != ("dev_first", "live"):
+            # CF on #396: a counted (isolated-gate) run uses Option B with a live store; a frozen store would silently drop witnesses
+            raise ValueError("an isolated-gate run needs witness_order dev_first and witness_store live, not %r/%r" % (witness_order, witness_store))
         self.use_length_knowledge = bool(length_knowledge)   # False: the CF's dev-only ablation (with localize="off")
         if not isinstance(cand_cap, int) or cand_cap < 1:
             raise ValueError("cand_cap must be a positive int (checks per gap)")
@@ -408,7 +411,7 @@ class Run(object):
 
         witness_order "dev_first" (Option B, the default): build, dev check (1 check), and only for a dev-submittable
         candidate the driver recheck of the witness SNAPSHOT taken at the top of the candidate (the same set as under
-        "recheck_first", even if this candidate's own dev run stored a witness). Reserve 1 before the build; after a
+        "recheck_first", even if this candidate's own dev run stored a witness). Reserve 2 before the build (dev check + submission, the arms' rule); after a
         submittable dev result the guard is len(snapshot) + len(current store) + 1 (driver recheck + core recheck +
         submission; the dev check is paid). "recheck_first" is the f0de126 order (driver recheck, then dev), kept for the
         fixed-store comparison (spec v5 B4a). Same admission predicate either way: all witnesses VALID/UNKNOWN and dev
@@ -421,8 +424,9 @@ class Run(object):
                 continue
             witnesses = self.loop.witnesses()   # the snapshot: includes witnesses stored by earlier candidates of this gap
             # reserve before the build. Unit table (CF 21:16Z): build+dev = 1, build failure = 0, recheck = 1, submission = 1.
-            # dev_first: a candidate that fails dev costs only its dev check; recheck_first: driver w + dev 1 + core w + submission 1
-            if self.budget_left() < (1 if dev_first else 2 * len(witnesses) + 2):
+            # dev_first: dev check + submission (the arms' reserve, arm_runner.py 177-227, w = 0; CF on #396: with 1 left a
+            # candidate cannot close, so it is not started); recheck_first: driver w + dev 1 + core w + submission 1
+            if self.budget_left() < (2 if dev_first else 2 * len(witnesses) + 2):
                 tally["budget_exhausted"] = True
                 break
             b = self.ad.build(c["diff"])
