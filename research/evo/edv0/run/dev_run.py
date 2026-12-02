@@ -57,6 +57,8 @@ def main():
     ap.add_argument("--gate-root", default="/srv/edv0")
     ap.add_argument("--gate-timeout-s", type=float, help="--gate isolated: how long to wait for each gate view (the gate lane's measured "
                     "worst case x2 or more); required there, no default. A timeout VOIDS the run (inconclusive: gate timeout)")
+    ap.add_argument("--after-reject", choices=["continue", "stop"], default="continue",
+                    help="after a gate REJECT: go on down the gap's ordered list within its cap (default), or stop the gap (the 84cab5c rule)")
     ap.add_argument("--gate-worst-case-s", type=float, help="--gate isolated: the gate lane's measured worst case per request; the run "
                     "refuses to start if --gate-timeout-s is below twice this")
     ap.add_argument("--max-rounds", type=int, default=12)
@@ -99,7 +101,7 @@ def main():
     run = E.Run(ad, gate, os.path.join(a.work, "run.jsonl"), cand_cap=a.cand_cap, labels=a.labels,
                 expect_cand_cap=a.expect_cand_cap, localize=a.localize,
                 length_knowledge=not a.no_length_knowledge, expect_m1_arm=a.expect_m1_arm,
-                gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None)
+                gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None, after_reject=a.after_reject)
     print(json.dumps(run.run(max_rounds=a.max_rounds), indent=1, sort_keys=True))
 
 

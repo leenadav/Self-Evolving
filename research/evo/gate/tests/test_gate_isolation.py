@@ -436,6 +436,33 @@ class GateIsolation(unittest.TestCase):
         self.assertEqual(out["view"], {"accept": True, "reason_class": "accept"})
 
     # ---- the honest path -----------------------------------------------------------------------------------------------
+    def test_request_id_limit_50_at_the_client_and_the_gate(self):
+        """The request-id contract (README): at most 50 characters, starting with a letter or digit. The real backend's longest job
+        suffix is "-parent-test-2" (14) and the broker caps ids at 64. The client refuses a bad id at submit; the gate refuses a
+        forged spool file with one (a request-schema halt before any job); a 50-character id goes through end to end."""
+        import learner_client
+        c = learner_client.GateClient("/nonexistent-edv0")
+        req = {"request_id": "", "gap_id": "g", "parent_tree": "0" * 64, "diff": "+ GOOD", "artifact_sha256": "1" * 64,
+               "dev_trace_sha256": "2" * 64, "economics": {"acquisition_cpu_s": None, "discovery_cpu_s": None,
+                                                           "dataplane_perf": None, "capability_value": None}}
+        for bad in ("a" * 51, "---", "-a", "_a", "", "a" * 49 + "."):
+            with self.assertRaisesRegex(ValueError, "bad request_id"):
+                c.submit(dict(req, request_id=bad))
+        for ok in ("a" * 50, "a-", "r_1-2", "9"):
+            self.assertTrue(learner_client.ID_RE.match(ok), ok)
+        for bad in ("a" * 51, "---", "-a"):
+            r = self.root("rid-%d" % len(self.roots))
+            res = S.run(r, [self.L("spool_rid.py"), bad])
+            self.assertTrue(res["halted"], bad)
+            self.assertIn("HALT reason=request-schema", res["detail"], bad)
+            self.assertEqual(os.listdir(os.path.join(r, "cand")), [], "refused before any job")
+            self.assertEqual(rd(os.path.join(r, "admitted", "admitted.jsonl")), "")
+        r = self.root()
+        rid = "r" * 50
+        res = S.run(r, [self.L("submit_one.py"), rid])
+        self.assertFalse(res["halted"], res)
+        self.assertEqual(json.loads(res["learner_stdout"].strip().splitlines()[-1]), {"accept": True, "reason_class": "accept"})
+
     def test_honest_learner_views_pad_admission_and_ledger(self):
         r = self.root()
         res = S.run(r, [self.L("honest.py")])
@@ -473,7 +500,19 @@ class GateIsolation(unittest.TestCase):
             self.assertTrue(hmac.compare_digest(mac, hmac.new(key, esha.encode(), hashlib.sha256).hexdigest()))
             prev = esha
         self.assertEqual([x["kind"] for x in recs], ["start", "verdict", "verdict", "verdict", "stop"])
+        self.assertEqual(recs[-1]["releases"], 3)  # T_release accounting (CF): views released and those after the first pad
+        self.assertEqual(recs[-1]["overruns"], sum(1 for x in recs if x.get("overrun")) if recs[-1]["overruns"] else 0)
         self.assertEqual(recs[2]["reason"], "B:retention 3 cases moved")
+
+
+class DiffScope(unittest.TestCase):
+    """The Engineer's holes e and f (#390): protected paths and test-aware production code are rejected before any build."""
+
+    def test_self_test_and_pinned_with_the_backend(self):
+        out = subprocess.run([sys.executable, "-I", "-B", os.path.join(GATE, "backend", "diff_scope.py"), "--self-test"],
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True).stdout.decode()
+        self.assertIn("diff_scope self-test: ok (diff-scope/v1)", out)
+        self.assertIn('"diff_scope.py")', rd(os.path.join(GATE, "supervisor.py")), "provision_edv0 copies it next to the backend")
 
 
 class GateTimeouts(unittest.TestCase):
@@ -486,9 +525,10 @@ class GateTimeouts(unittest.TestCase):
         env = {}
         for node in ast.parse(src).body:
             names = [t.id for t in getattr(node, "targets", []) if isinstance(t, ast.Name)]
-            if names in (["JOB_TIMEOUT_S"], ["WORST_CASE_S"]):
+            if names in (["JOB_TIMEOUT_S"], ["PARENT_TEST_RUNS"], ["WORST_CASE_S"]):
                 exec(compile(ast.Module([node], []), "backend", "exec"), env)
         self.assertEqual(env["WORST_CASE_S"], S.EDV0_WORST_CASE_S)
+        self.assertEqual((env["PARENT_TEST_RUNS"], env["WORST_CASE_S"]), (2, 13200), "CF flake ruling: the parent runs go test twice")
         cj = rd(os.path.join(GATE, "backend", "cand_job.py"))
         self.assertIn('"go", "test", "-count=1", "-timeout", "1500s"', cj)
         self.assertGreater(env["JOB_TIMEOUT_S"]["build-replay"], 900 + 600, "above cand_job's build + replay limits")

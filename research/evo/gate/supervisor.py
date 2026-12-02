@@ -221,16 +221,24 @@ def _copy_ro(src, dst):
     os.chmod(dst, 0o755)
 
 
-# The real backend's worst case per request (backend/edv0_backend.py WORST_CASE_S: five sandboxed jobs at their wall limits plus
+# The real backend's worst case per request (backend/edv0_backend.py WORST_CASE_S: seven sandboxed jobs at their wall limits plus
 # 300 s); tests/test_gate_isolation.py checks that the two agree.
-EDV0_WORST_CASE_S = 9480
-# Measured (PI, #386): one full request with a cold parent cache (parent and candidate build-replay of the 7,474 cases, both G1
-# probes, G3, go test ./...) on e5c0f90 + the ko-lifx knockout with the true inverse fix, three fresh roots, 4 CPUs, load ~5-7.
-EDV0_MEASURED = {"request_wall_s": [123.3, 125.8, 126.9], "max_s": 126.9, "tree": "protocol-detector e5c0f90 + ko-lifx",
-                 "go": "go1.27.4", "cpus": 4, "date": "2026-12-01"}
+EDV0_WORST_CASE_S = 13200
+# Measured (PI/CF, 1 Dec, the final #390 head): tests/evidence_go_test.py, 6 rounds x 13 requests = 78 on the real dev D0
+# (protocol-detector e5c0f90 + all three dev knockouts of research/evo/edv0/dev_gaps/knockouts.py at 31c11c1, sha256 c77ed23c...),
+# each round a fresh gate root; per-request rows in /mnt/project-files/edv0/gate_checks/evidence_390_6x.jsonl (sha256 97f2a59a...).
+# The slowest path is a cold parent (the parent's build-replay, probe and TWO go test runs, then the candidate's three): 12
+# requests, 226.2-250.6 s. A warm parent through go test: 86.0-101.3 s. A diff-scope reject: about 1 s. 4 CPUs.
+EDV0_MEASURED = {"n": 78, "cold_parent_n": 12, "cold_parent_s": [226.2, 250.6], "warm_go_test_s": [86.0, 101.3], "max_s": 250.6,
+                 "median_s": 93.3, "rows": "evidence_390_6x.jsonl sha256 97f2a59a95fd3e25ea1665e9e5a8f3fcf232aeedc7e013adb54b402d1ebbcd5c",
+                 "tree": "protocol-detector e5c0f90 + ko-lifx, ko-tacacs, ko-tplink", "go": "go1.27.4", "cpus": 4,
+                 "date": "2026-12-01", "margin": 2.0, "t_release_s": 510}
+# T_release (CF ruling): the default release pad is a fixed floor above the measured max with a 2x margin (2 x 250.6 s = 501.2 s,
+# rounded up to 510 s). With pad_s >= every request's verdict time, every view is released exactly pad_s after pickup (k = 1).
+EDV0_T_RELEASE_S = EDV0_MEASURED["t_release_s"]
 
 
-def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain=1, go_test=True, pad_s=2.0, timeout_s=9600.0,
+def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain=1, go_test=True, pad_s=EDV0_T_RELEASE_S, timeout_s=13400.0,
                    quota_mb=256, tmp_mb=256, check_interval_s=1.0):
     """The real EDv0 gate, backend/edv0_backend.py as the verifier.
       <root>/base       the whole D0 tree (root-owned, read-only): the gate reads its parity fixtures, and only a candidate's go test
@@ -268,7 +276,7 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
                        "measured": EDV0_MEASURED}, f, sort_keys=True, indent=1)
         return provision(root, os.path.join(HERE, "backend", "edv0_backend.py"), crit, pad_s=pad_s, timeout_s=timeout_s,
                          backend_argv=EDV0_ARGV, private_dir=priv, quota_mb=quota_mb, check_interval_s=check_interval_s,
-                         extra_bin=tuple(os.path.join(HERE, "backend", n) for n in ("cand_job.py", "lengthprobe_test.go", "vacuous_guard.py")), allow_existing=("base", "d0", "toolchain"),
+                         extra_bin=tuple(os.path.join(HERE, "backend", n) for n in ("cand_job.py", "lengthprobe_test.go", "vacuous_guard.py", "diff_scope.py")), allow_existing=("base", "d0", "toolchain"),
                          tmp_mb=tmp_mb)
     finally:
         shutil.rmtree(stage, ignore_errors=True)

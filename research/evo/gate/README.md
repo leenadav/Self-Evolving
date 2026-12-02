@@ -116,6 +116,14 @@ Each verdict and admission keeps four separate fields (clarification 4), never s
 `backend/edv0_backend.py` (uid 62100, through `supervisor.py provision_edv0`) never runs candidate code itself; `backend/cand_job.py`
 runs inside the broker's sandbox as uid 62300. For each request, with parent = D0 + the admitted diffs:
 
+0. **Diff scope** (`backend/diff_scope.py`, ruleset `diff-scope/v1`, before any build; the Engineer's review of #390, holes e
+   and f). `REJECT B:protected-path n` if the diff touches anything outside go/; go/go.mod, go.sum, LICENSE, NOTICE, vendor/ or
+   testdata/; the test-only or reference packages go/oracle/, go/consumertest/ and go/internal/{parsertest,testframes,parity,bench}/;
+   or the test-read JSON go/detector/app-verdict.schema.json and go/internal/content/lock.json. The set is derived from a fanotify
+   trace of what D0's tests open ([tests/derive_protected.md](tests/derive_protected.md)). The detector's go:embed runtime JSON stays
+   editable. `REJECT B:test-aware n` if an added line of a non-test .go file mentions the testing package or the test binary, or
+   reads the environment or the working directory. That rule is defence in depth: the real guard is that retention and gain judge
+   the candidate's own binary in replay mode, never under go test.
 1. **A**: the base tree, the D0 `go/` tree and the toolchain hash to `criteria/backend.json`, and the two added-check files hash to
    `criteria/checks.json`; else `ERROR A:*-changed` / `A:checks-changed`.
 2. **Build and replay** (sandbox, D0 `go/` only, no git history, no docs, migration or risk table): `git apply` the diffs, build
@@ -135,17 +143,78 @@ runs inside the broker's sandbox as uid 62300. For each request, with parent = D
      two runs of `FuzzFramedNeverPanics` on the same tree kept different new corpus entries, so "two runs on the anchor are
      identical" fails. Every committed seed corpus entry of every Fuzz target still runs in `go test ./...` below.
 4. `REJECT B:retention n` (a frozen answer changed and the comparator no longer accepts it), `REJECT B:no-holdout-gain`, then
-   `go test ./...` on the candidate's whole tree (`REJECT B:go-test`), then `ACCEPT`.
+   `go test -json ./...` on the candidate's whole tree, **parent-relative** (the CF's rule; signed by Lee on 1 Dec, 07:06Z):
+   - Every package and every test or subtest (`<pkg>::<Test/sub>`) that passes on the parent D_k must pass on the candidate. A
+     failure, skip, missing result, build or vet failure, panic or unfinished run counts against it.
+   - **Flake ruling (CF, 1 Dec).** The parent's go test runs **twice**, with the same job, sandbox and settings as the candidate. A
+     test passes on the parent if it passes in either run. The candidate runs once and is never re-run.
+   - Ids whose parent results differ between the two runs are logged (`go_test.parent_flaky`). A REJECT whose regressed ids are all
+     parent-flaky carries `flake-suspect`, and the verdict stands.
+   - Tests that fail on D_k in both runs (a D0 with dev knockouts fails go test on its own) are logged
+     (`go_test.parent_failed`, and `parent_tests_fail=n skip=m` in the reason). They are not held against the candidate.
+   - Verdicts: `REJECT B:go-test n` or `B:go-test incomplete`, then `ACCEPT`. The parent's runs are cached by parent and checks
+     hash.
+   - **Test files (rule item 5).** Before #390, the job applied a candidate's edits to existing `*_test.go` files as-is. Now the
+     probe and test jobs put D_k's test files (every `*_test.go`, everything under `testdata/`) back over the candidate's diff,
+     and delete every test file the candidate ADDED. An added TestMain could forge PASS lines, an added init() could monkeypatch,
+     and an added engine test could write probe.json. Both counts are logged (`go_test.tests_restored`, `tests_removed`).
+   - Record: two earlier 2-id differences predate id logging; their ids and cause are unknown; they did not recur in 6 identical
+     runs.
 
-**Timeouts (PI/CF, #386).** Each sandboxed job has a wall limit above `cand_job.py`'s own (build-replay 1,800 s, probe and go
-test 1,860 s each), so a request's worst case is five jobs plus 300 s: `WORST_CASE_S` = 9,480 s, recorded in `criteria/backend.json`
-(`worst_case_s`, `backend_timeout_s`). `provision_edv0` refuses a backend timeout at or below it (default 9,600 s). A backend that
-still overruns is `ERROR backend-timeout`: charged, nothing admitted, never a reject or a close, reported per arm the same way for
-every arm. The gate publishes `verdict_timeout_s` (backend timeout + 2 pads + 120 s) in `config.json`, and
-`learner_client.GateClient.result()` waits that long by default. **Measured:** one full request with a cold parent cache (both
-replays of the 7,474 cases, both G1 probes, G3, go test) on e5c0f90 + ko-lifx took 123.3, 125.8 and 126.9 s on three fresh roots
-(4 CPUs, load 5-7); recorded as `measured` in `criteria/backend.json`. A loop timeout of at least 2x that (254 s) is safe for a
-typical request; the bound above (9,480 s) is the cap.
+**Request ids (contract).** A request id matches `^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$`: at most **50** characters, starting with a
+letter or digit. Both `learner_client.py` (at submit) and `gate_server.py` (on the spool file, a `request-schema` halt before any
+job) enforce it. The reason: the real backend derives broker job ids as the request id plus a suffix of up to 14 characters
+(`-parent-test-2`), and the broker refuses ids over 64. Contract, not enforced: **no request id equals another request id +
+`-parent`**. Such an id derives that earlier request's parent-probe job id, so it would get `ERROR broker ... rid used before`. It
+fails closed and never gets an ACCEPT.
+
+**Timeouts (PI/CF, #386; re-derived 1 Dec for the parent-twice go test).** The worst case by stage comes from the broker's hard
+per-job wall limits, each above `cand_job.py`'s own (build 900 + replay 600, probe 1,800, go test 1,800):
+
+| Stage | Limit |
+|---|---|
+| parent build-replay (cached per parent) | 1,800 s |
+| parent G1 probe (cached per parent and checks hash) | 1,860 s |
+| parent go test, run 1 (cached per parent and checks hash) | 1,860 s |
+| parent go test, run 2 (cached per parent and checks hash) | 1,860 s |
+| candidate build-replay | 1,800 s |
+| candidate G1 probe | 1,860 s |
+| candidate go test | 1,860 s |
+| diff scope, G3, comparator, holdout, ledger (slack) | 300 s |
+| **`WORST_CASE_S`** | **13,200 s** |
+
+`provision_edv0` refuses a backend timeout at or below the worst case (default 13,400 s). A backend that still overruns is
+`ERROR backend-timeout`: charged, nothing admitted, never a reject or a close, and reported per arm the same way for every arm.
+
+The gate publishes `verdict_timeout_s` in `config.json`: backend timeout + 2 pads + 120 s, which is 14,540 s at the default pad.
+`learner_client.GateClient.result()` waits that long by default.
+
+Ordering: loop client wait (`--gate-timeout-s` ≥ 2 × 13,200 = 26,400 s) > verdict timeout (14,540 s) > backend timeout
+(13,400 s) > worst case (13,200 s).
+
+**Measured** (`tests/evidence_go_test.py`, 1 Dec, on the final head's gate code): 6 rounds of 13 requests, 78 in all, on the real
+dev D0 (e5c0f90 + all three dev knockouts), each round in a fresh gate root. All 78 verdicts are as expected, and no parent test
+result differed between the two parent runs (parent_flaky 0 in all 60 go-test requests). Rows are in
+`/mnt/project-files/edv0/gate_checks/evidence_390_6x.jsonl` (sha256 97f2a59a…).
+- Cold parent (both parent go-test runs and all of the candidate's jobs): 226.2-250.6 s, 12 requests.
+- Warm parent through go test: 86.0-101.3 s.
+- Diff-scope rejects: about 1 s.
+- n = 78, max 250.6 s, median 93.3 s, 4 CPUs.
+
+The sample is recorded as `measured` in `criteria/backend.json`.
+
+**T_release.** A view is released at started + k × `release_pad_s`, for the smallest k ≥ 1 that is not before the verdict.
+- With the pad at or above every verdict time, k = 1, so the release time is a fixed floor.
+- The default pad is **510 s**: the measured max of 250.6 s with a 2x margin, rounded up.
+- The stop ledger entry logs `releases` and `overruns` (views released at k > 1) for the run.
+
+The verdict timeout at that pad is 13,400 + 2 × 510 + 120 = 14,540 s. Ordering: loop client wait (≥ 26,400 s) > verdict timeout
+(14,540 s) > backend timeout (13,400 s) > worst case (13,200 s).
+
+Wall-time projection for 12 requests:
+- At the floor: 12 × 510 = 6,120 s (102 min), as long as no request overruns.
+- The backend's own time for the same 12 requests is about 1,600 s on a typical mix (each admission makes the next parent cold),
+  and at most 12 × 251 ≈ 3,000 s if every request took the cold path.
 
 All three added checks are **reject-only** (none can turn a reject into an accept or move a threshold), identical for every arm,
 and count as one gate submission. **Freeze:** `backend/checks.json` holds the parameters, the reject rules and the sha256 of
