@@ -92,6 +92,13 @@ def run_arm(arm, adapter, cap, salt, triage, state=None, meter=None, search_log=
     return _run(arm, adapter, cap, salt, triage, st, led, search_log)
 
 
+def is_plain_reject(reason_class):
+    """True for a gate REJECT that lets the gap go on down its list; False for "gate-halted" and any "error:*" class.
+    A copy of SYSTEM's research/evo/edv0/run/edv0.py is_plain_reject (#391); a parity test holds them equal."""
+    rc = str(reason_class or "")
+    return rc != "gate-halted" and not rc.startswith("error:")
+
+
 _ACTIVE = []   # one arm at a time per process (CF item 5): CPU is metered by process-wide rusage deltas
 
 
@@ -174,6 +181,7 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
         attempts = []
         remaining = list(cands)
         accepted = False
+        stopped = None
         while remaining and n < cap and not accepted:
             # reserve the candidate's whole charged cost before starting it, as SYSTEM does:
             # (layout) + 1 verification + 1 gate submission (the submission is the verification without a dev check)
@@ -225,6 +233,13 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
                           reason_class=r.get("reason_class"), gate_cpu_s=r.get("gate_cpu_s"))
                 if not accepted:
                     outcome = "gate:" + str(r.get("reason_class"))
+                    if not is_plain_reject(r.get("reason_class")):
+                        # a halted or erroring gate (PI F-A, 2 Dec; SYSTEM's #391 rule): the gap ends here, no budget is
+                        # spent on it and nothing is learned from it, so no table record and no observation
+                        stopped = r.get("reason_class")
+                        led.event("gate_stop", item=iid, gap_checks=n, edit=c["edit"], reason_class=stopped)
+                        attempts.append({"kind": c["kind"], "accept": False, "outcome": "gate_stop:" + str(stopped)})
+                        break
             attempts.append({"kind": c["kind"], "accept": accepted, "outcome": outcome or "accept"})
             if not accepted:
                 gap_table.record(c["kind"], obs, True)
@@ -236,7 +251,7 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
                     st.table.record(c["kind"], obs, False)
                 adapter.admit(item, c)
                 led.event("admit", item=iid, gap_checks=n, edit=c["edit"])
-        if not accepted:
+        if not accepted and stopped is None:
             led.event("abstain", item=iid, gap_checks=n, reason="budget" if (n >= cap or remaining) else "exhausted")
         if search_log is not None:
             search_log.append({"item": iid, "cluster": obs[0], "attempts": attempts})

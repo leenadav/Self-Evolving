@@ -15,6 +15,12 @@ RECHECK-WITNESS store, the arm-neutral cap of prereg section 5), on SYSTEM's ada
 
 The stub gate runs in the arm's process, so the arm's CPU columns INCLUDE the gate's CPU here; the gate's own CPU is
 also returned (gate_cpu_s) and summed apart.
+
+--gate isolated (PI 12:26Z, dry run on dev): requests go through SYSTEM's own GateClient (run/gate_client.py) to the
+permission-isolated gate (research/evo/gate), exactly as SYSTEM's run does. The learner cannot read the repository or the
+held-out traffic there, so the operator places D0 at WORK/clone beforehand (arm_operator.py) and --repo / --holdout are
+not used. --gate-timeout-s must be at least twice --gate-worst-case-s (the gate lane's measured worst case); a gate
+timeout VOIDS the run (status INCONCLUSIVE), as SYSTEM's.
 """
 import argparse
 import hashlib
@@ -74,6 +80,37 @@ def hold_out(dev_logs, witnesses, gap):
     return dev_logs, witnesses, held
 
 
+def gate_args_errors(a):
+    """The gate setting, checked before anything runs: a stub run needs --repo and --holdout; an isolated run needs the
+    gate root and a wait of at least twice the gate lane's measured worst case (as SYSTEM's Run), and must not be given
+    the held-out traffic."""
+    if a.gate == "stub":
+        return [x for x, ok in (("--gate stub needs --repo", a.repo), ("--gate stub needs --holdout", a.holdout)) if not ok]
+    errs = []
+    if not a.gate_root:
+        errs.append("--gate isolated needs --gate-root")
+    if not a.gate_worst_case_s or a.gate_worst_case_s <= 0:
+        errs.append("--gate isolated needs --gate-worst-case-s (the gate lane's measured worst case)")
+    elif not a.gate_timeout_s or a.gate_timeout_s < 2 * a.gate_worst_case_s:
+        errs.append("--gate-timeout-s %r is below twice the worst case %r" % (a.gate_timeout_s, a.gate_worst_case_s))
+    if a.holdout:
+        errs.append("--gate isolated: the learner must not be given the held-out traffic (--holdout)")
+    return errs
+
+
+def m2_errors(given, adapter_kwargs, adapter_value):
+    """m2_max_candidates (SYSTEM's M2 list cap) is an explicit run input (prereg section 5): given, not carried by the adapter
+    kwargs, and the value the adapter actually holds."""
+    if given is None:
+        return ["--m2-max-candidates is required"]
+    errs = []
+    if "m2_max_candidates" in adapter_kwargs:
+        errs.append("m2_max_candidates comes from --m2-max-candidates, not the adapter kwargs")
+    if adapter_value != given:
+        errs.append("the adapter holds m2_max_candidates %r, not the given %r" % (adapter_value, given))
+    return errs
+
+
 def per_gap(sh):
     """Per searched gap, for check_setup across arms (CF 01:58Z): the sha256 of SYSTEM's pre-truncation list as this arm got it
     (ids and diffs, in order) and the knowledge hash of the adapter's acquire(gap)."""
@@ -93,9 +130,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", required=True, choices=[a for a in R.ARMS if a != "NULL"])
     ap.add_argument("--edv0", required=True)
-    ap.add_argument("--repo", required=True)
+    ap.add_argument("--repo", help="the protocol-detector checkout D0 is built from (--gate stub only)")
     ap.add_argument("--traffic", required=True)
-    ap.add_argument("--holdout", required=True)
+    ap.add_argument("--holdout", help="held-out traffic of the stub gate (--gate stub only; never visible with --gate isolated)")
+    ap.add_argument("--gate", default="stub", choices=["stub", "isolated"])
+    ap.add_argument("--gate-root", help="--gate isolated: the gate root (spool and view), as SYSTEM's --gate-root")
+    ap.add_argument("--gate-timeout-s", type=float, help="--gate isolated: wait per request; >= 2x --gate-worst-case-s")
+    ap.add_argument("--gate-worst-case-s", type=float, help="--gate isolated: the gate lane's measured worst case per request")
     ap.add_argument("--work", required=True)
     ap.add_argument("--cap", type=int, required=True)
     ap.add_argument("--salt", required=True)
@@ -105,6 +146,7 @@ def main(argv=None):
                     help="give the arms SYSTEM's Run.localize family sites: in both label modes (default; SYSTEM's round localizes in "
                          "both, R-none via its own introspection: PI 05:28Z), in labels-supplied runs only, or never")
     ap.add_argument("--cand-cap", type=int, required=True, help="SYSTEM's CAND_CAP as the prereg fixes it (asserted)")
+    ap.add_argument("--m2-max-candidates", type=int, required=True, help="SYSTEM's M2 list cap as the prereg fixes it (asserted)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--dev-logs")
     ap.add_argument("--dev-ledgers", nargs="*", default=[])
@@ -118,6 +160,9 @@ def main(argv=None):
                     help="JSON kwargs for ProtocolAdapter, identical to SYSTEM's (E2E-1: go_only, local_go_test, "
                          "protocols_md); passed to the learner adapter only, recorded with run_meta")
     a = ap.parse_args(argv)
+    gate_errs = gate_args_errors(a)
+    if gate_errs:
+        raise SystemExit("; ".join(gate_errs))
     t_start = time.time()
     edv0 = os.path.abspath(a.edv0)
     sysd = S.load_system(edv0, seed=a.seed, expect_cand_cap=a.cand_cap, labels=a.labels)
@@ -128,16 +173,21 @@ def main(argv=None):
     from run import dev_run as SYSDEV, gate_client as G   # noqa: E402
     os.makedirs(a.work, exist_ok=True)
     clone = os.path.join(a.work, "clone")
-    shutil.rmtree(clone, ignore_errors=True)
-    CL.materialize(clone, a.repo)
-    for ko, k in sorted(KNOCKOUTS.items()):          # D0: every dev knockout at once, as SYSTEM's dev run
-        p = os.path.join(clone, k["file"])
-        with open(p) as f:
-            src = f.read()
-        if src.count(k["old"]) != 1:
-            raise SystemExit("%s does not apply" % ko)
-        with open(p, "w") as f:
-            f.write(src.replace(k["old"], k["new"]))
+    if a.gate == "isolated":                         # D0 placed by the operator: the learner cannot read the repository
+        if not os.path.isdir(clone):
+            raise SystemExit("--gate isolated needs D0 at %s, placed by the operator (arm_operator.py provision)" % clone)
+    else:
+        shutil.rmtree(clone, ignore_errors=True)
+        CL.materialize(clone, a.repo)
+        for ko, k in sorted(KNOCKOUTS.items()):      # D0: every dev knockout at once, as SYSTEM's dev run
+            p = os.path.join(clone, k["file"])
+            with open(p) as f:
+                src = f.read()
+            if src.count(k["old"]) != 1:
+                raise SystemExit("%s does not apply" % ko)
+            with open(p, "w") as f:
+                f.write(src.replace(k["old"], k["new"]))
+    d0_tree = CL.tree_id(clone) if callable(getattr(CL, "tree_id", None)) else None
     m1_arm = "R-label" if a.labels == "supplied" else "R-none"
     akw = json.loads(a.adapter_kwargs)
     if a.e2e1_protocols_md:
@@ -148,11 +198,22 @@ def main(argv=None):
         akw = PA.e2e1_kwargs(os.path.abspath(a.e2e1_protocols_md))
     if "m1_arm" in akw:
         raise SystemExit("m1_arm comes from --labels, not --adapter-kwargs")
-    proto = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm, **akw)
-    gate = TimedGate(G.LocalGateStub(SYSDEV.holdout_check(
-        PA.ProtocolAdapter(clone, os.path.join(a.work, "gate_adapter"), [os.path.abspath(a.holdout)], m1_arm="R-label"))))
+    errs = m2_errors(a.m2_max_candidates, akw, a.m2_max_candidates)
+    if errs:
+        raise SystemExit("; ".join(errs))
+    proto = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm,
+                               m2_max_candidates=a.m2_max_candidates, **akw)
+    errs = m2_errors(a.m2_max_candidates, akw, getattr(proto, "m2_max_candidates", None))
+    if errs:
+        raise SystemExit("; ".join(errs))
+    if a.gate == "isolated":                         # SYSTEM's own client, unchanged; the gate's CPU is not in this process
+        gate = TimedGate(G.GateClient(a.gate_root, timeout_s=a.gate_timeout_s))
+    else:
+        gate = TimedGate(G.LocalGateStub(SYSDEV.holdout_check(
+            PA.ProtocolAdapter(clone, os.path.join(a.work, "gate_adapter"), [os.path.abspath(a.holdout)], m1_arm="R-label"))))
     arm_loc = a.arm_localize == "both" or (a.arm_localize == "supplied" and a.labels == "supplied")
-    sh = S.EvoShim(proto, gate, system=sysd, expect_m1_vocabulary=proto.m1_vocab, gate_timeout_s=3600, arm_localize=arm_loc)
+    sh = S.EvoShim(proto, gate, system=sysd, expect_m1_vocabulary=proto.m1_vocab, gate_timeout_s=a.gate_timeout_s if a.gate == "isolated" else 3600,
+                   arm_localize=arm_loc)
     dev_logs = json.load(open(a.dev_logs)) if a.dev_logs else None
     dev_ledgers = [json.load(open(x)) for x in a.dev_ledgers]
     witnesses = json.load(open(a.witnesses)) if a.witnesses else None
@@ -175,7 +236,9 @@ def main(argv=None):
     out = {"schema": "e2e1-arms-devrun/1", "arm": a.arm, "knockouts": sorted(KNOCKOUTS), "labels": a.labels, "status": status,
            "gate": gate.kind, "counts_toward_goal": False, "cap": a.cap, "salt": a.salt, "system_seed": sh.system_seed,
            "system_cand_cap": sh.system_cand_cap, "cap_unit": sysd["cap_unit"], "m1_vocabulary": sh.m1_vocabulary, "m1_arm": m1_arm,
-           "traffic_sha256": sha_file(a.traffic), "holdout_sha256": sha_file(a.holdout),
+           "traffic_sha256": sha_file(a.traffic), "holdout_sha256": sha_file(a.holdout) if a.gate == "stub" else None,
+           "gate_setting": {"gate": a.gate, "gate_root": a.gate_root, "gate_timeout_s": a.gate_timeout_s,
+                            "gate_worst_case_s": a.gate_worst_case_s, "d0_tree": d0_tree},
            "triage": {"sha256": triage_sha, "path": triage_path}, "system_closure": sysd["closure"],
            "system_closure_end": S.tree_closure(edv0),
            "code": R.manifest()["code"], "ledger": lj, "search_log": search_log, "witnesses_seen": sh.witnesses_seen,
