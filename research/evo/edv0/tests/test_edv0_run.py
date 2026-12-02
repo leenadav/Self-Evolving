@@ -476,6 +476,161 @@ class GateTimeoutVoidsTheRun(unittest.TestCase):
         S.verify_chain(self.log)
 
 
+class AfterGateReject(unittest.TestCase):
+    """PI/CF 1 Dec (post-hoc, dev-motivated by f4r lifx): after a gate REJECT the gap goes on down its ordered list within its
+    own round, with the arms' accounting (arm_runner.py 177-227: the whole cost reserved before a candidate starts, one charged
+    check per dev verification and per gate submission, the same per-gap cap); stop on accept or at the cap; never revisited."""
+    def setUp(self):
+        EDv0Toy.setUp(self)
+        alt = {"mqtt": ("b[0]&0xFF == 0x30 {", "b[0]&0xF0 == 0x30 {"), "socks": ("b[1] == 0x02 {", "b[1] == 0x01 {")}
+
+        def candidates(g, knowledge):   # a second, textually distinct edit with the same fix: a distinct candidate to continue to
+            if g["_label"] not in alt:
+                return []
+            d = self.ad.apply_text_edit("detect.go", *alt[g["_label"]])
+            return [{"candidate_id": "m" + E.sha(d)[:16], "diff": d, "template": "one_atom_replace", "meta": {"value_source": "traffic"}}]
+        self.ad.candidates = candidates
+
+    def _gate(self, reject_first):
+        inner, seen = self.gate.check, {}
+
+        self.answers = {}
+
+        def check(req):   # REJECT the first `reject_first` submissions of each gap, then the stub gate decides
+            seen[req["gap_id"]] = seen.get(req["gap_id"], 0) + 1
+            r = (False, "test_reject") if seen[req["gap_id"]] <= reject_first else inner(req)
+            self.answers.setdefault(req["gap_id"], []).append(bool(r[0]))
+            return r
+        return G.LocalGateStub(check), seen
+
+    def _recs(self, log=None):
+        return [r["payload"] for r in S.read_records(log or self.log)]
+
+    def test_reject_then_accept_within_the_cap(self):
+        gate, seen = self._gate(1)
+        s = E.Run(self.ad, gate, self.log, cand_cap=200).run(max_rounds=10, need=99)
+        recs = self._recs()
+        att = {a["gap"]: a for a in recs if a.get("stage") == "attempt"}
+        self.assertEqual(len(s["admitted"]), 2, s["by_stage"])
+        g = s["admitted"][0]
+        self.assertEqual(seen[g], 2, "one REJECT, then the next submittable candidate is submitted and accepted")
+        rej = att[g]["rejected_before_accept"]
+        self.assertEqual([r["reason_class"] for r in rej], ["test_reject"])
+        rules = [r["payload"]["artifact"] for r in S.read_records(self.log) if r["kind"] == "knowledge"
+                 and (r["payload"].get("artifact") or {}).get("kind") == "rule"]
+        self.assertEqual(len(rules), 2)
+        rules = [r for r in rules if r["payload"]["gap"] == g]
+        self.assertEqual(rules[0]["payload"]["candidate_id"], att[g]["candidate"]["candidate_id"])
+        self.assertNotEqual(rules[0]["payload"]["candidate_id"], rej[0]["candidate_id"], "the admitted rule is the accepted candidate")
+        subs = [p for p in recs if p.get("stage") == "charge" and p["kind"] == "submission" and p["gap"] == g]
+        self.assertEqual(len(subs), 2)
+        self.assertNotEqual(subs[0]["request_id"], subs[1]["request_id"])
+        self.assertTrue(s["replay_ok"])
+        self.assertEqual(self._recs()[0]["after_reject"], "continue")
+        # "stop" keeps the 84cab5c rule: one submission per gap, nothing admitted here
+        self.setUp()
+        gate2, seen2 = self._gate(1)
+        log2 = os.path.join(self.work, "stop.jsonl")
+        s2 = E.Run(self.ad, gate2, log2, cand_cap=40, after_reject="stop").run(max_rounds=10, need=99)
+        self.assertEqual(s2["admitted"], [])
+        self.assertTrue(all(v == 1 for v in seen2.values()), seen2)
+        S.verify_chain(self.log)
+
+    def test_cap_reached_ends_the_gap_and_it_is_never_revisited(self):
+        gate, seen = self._gate(10 ** 6)   # every submission REJECTed
+        s = E.Run(self.ad, gate, self.log, cand_cap=40).run(max_rounds=10, need=99)
+        recs = self._recs()
+        self.assertEqual(s["admitted"], [])
+        tried = [a["gap"] for a in recs if a.get("stage") == "attempt"]
+        self.assertEqual(len(tried), len(set(tried)), "no gap is revisited after its round")
+        for g, n in seen.items():
+            self.assertLessEqual(s["checks"][g]["binding"], 40)
+            ends = [p for p in recs if p.get("stage") == "continue_end" and p["gap"] == g]
+            self.assertEqual(len(ends), 1)
+            # stopped at the cap (the next candidate's reserved cost no longer fits) or with the list exhausted
+            self.assertTrue(ends[0]["tally"]["budget_exhausted"] or ends[0]["checks"] + 2 <= 40, ends[0])
+        self.assertTrue(any(n > 1 for n in seen.values()), seen)
+        for cap in (3, 4, 5, 6):   # a tight cap: never a charge past it
+            self.setUp()
+            gate, seen = self._gate(10 ** 6)
+            log = os.path.join(self.work, "cap%d.jsonl" % cap)
+            s = E.Run(self.ad, gate, log, cand_cap=cap).run(max_rounds=10, need=99)
+            for p in self._recs(log):
+                if p.get("stage") == "charge":
+                    self.assertLessEqual(p["check_n"], cap)
+
+    def test_a_duplicate_edit_is_not_resubmitted(self):
+        gate, seen = self._gate(1)
+        s = E.Run(self.ad, gate, self.log, cand_cap=40).run(max_rounds=10, need=99)
+        recs = self._recs()
+        for g in seen:
+            diffs = [p["candidate_id"] for p in recs if p.get("stage") == "charge" and p["kind"] == "candidate_verified" and p["gap"] == g]
+            cont = [p["candidate_id"] for p in recs if p.get("stage") == "continue" and p["gap"] == g]
+            first = [p["request_id"] for p in recs if p.get("stage") == "charge" and p["kind"] == "submission" and p["gap"] == g]
+            self.assertEqual(len(first), len(set(first)))
+            for c in cont:   # a continued candidate was never dev-checked before in this gap
+                self.assertEqual(diffs.count(c), 1, (g, c))
+        self.assertTrue(any(p.get("stage") == "continue_end" and p["tally"].get("duplicate_skipped") for p in recs), "the toy has duplicates")
+        del s
+
+    def test_a_halted_or_erroring_gate_stops_the_continuation(self):
+        for rc in ("gate-halted", "error: B", "error: request"):
+            self.setUp()
+            seen = {}
+
+            def check(req, rc=rc):
+                seen[req["gap_id"]] = seen.get(req["gap_id"], 0) + 1
+                return False, rc
+            log = os.path.join(self.work, "dead.jsonl")
+            s = E.Run(self.ad, G.LocalGateStub(check), log, cand_cap=200).run(max_rounds=10, need=99)
+            self.assertEqual(s["admitted"], [])
+            self.assertTrue(seen and all(v == 1 for v in seen.values()), (rc, seen))
+            ends = [p for p in self._recs(log) if p.get("stage") == "continue_end"]
+            self.assertEqual(sorted(p["gap"] for p in ends), sorted(seen))
+            self.assertTrue(all(p["reason"] == "gate:" + rc for p in ends))
+        self.assertTrue(E.is_plain_reject("reject: rejected by B"))
+        self.assertTrue(E.is_plain_reject("test_reject"))
+
+    def test_accounting_equals_the_arms(self):
+        """Replays SYSTEM's own per-candidate dev decisions and the gate's answers through arm_runner.py's charge rule (start
+        at the gap's observation charges; before a candidate, stop if cap - n < 2; dev check +1; a submittable one is
+        submitted, +1; stop on accept) and requires the same per-gap check count and the same submissions. No witnesses in
+        this frame (the arms other than RECHECK-WITNESS have none), so SYSTEM's reservation 2w+2 is the arms' 2."""
+        most = 0
+        for cap in (3, 4, 5, 7, 10, 40):
+            for reject_first in (1, 2, 10 ** 6):
+                self.setUp()
+                orig = self.ad.dev_verify
+                self.ad.dev_verify = lambda *a, _o=orig, **k: dict(_o(*a, **k), witnesses=[])
+                gate, seen = self._gate(reject_first)
+                log = os.path.join(self.work, "acc_%d_%d.jsonl" % (cap, reject_first))
+                E.Run(self.ad, gate, log, cand_cap=cap).run(max_rounds=10, need=99)
+                recs = self._recs(log)
+                for g in {p["gap"] for p in recs if p.get("stage") == "charge"}:
+                    ch = [p for p in recs if p.get("stage") == "charge" and p["gap"] == g]
+                    self.assertFalse([p for p in ch if p["kind"] == "witness_recheck"])
+                    first = next((i for i, p in enumerate(ch) if p["kind"] == "candidate_verified"), len(ch))
+                    decide = [j + 1 < len(ch) and ch[j + 1]["kind"] == "submission" for j in range(first, len(ch))
+                              if ch[j]["kind"] == "candidate_verified"]
+                    answers = list(self.answers.get(g, []))
+                    n, subs = first, 0          # the gap's observation charges, as the arms' n = 1
+                    for go in decide:
+                        if cap - n < 2:
+                            break
+                        n += 1
+                        if go:
+                            n += 1
+                            subs += 1
+                            if answers[subs - 1]:
+                                break
+                    most = max(most, subs)
+                    self.assertEqual((n, subs), (len(ch), sum(1 for p in ch if p["kind"] == "submission")), (cap, reject_first, g))
+                    if not any(answers):        # not accepted: SYSTEM went on until the cap or the end of the list
+                        self.assertTrue(cap - len(ch) < 2 or len(decide) == sum(1 for p in recs if p.get("stage") == "charge"
+                                                                                and p["gap"] == g and p["kind"] == "candidate_verified"))
+        self.assertGreaterEqual(most, 2, "the frame reached a second submission in some gap")
+
+
 class GateClientTests(unittest.TestCase):
     def test_spool_and_view(self):
         root = tempfile.mkdtemp()
