@@ -293,20 +293,25 @@ class EDv0Toy(unittest.TestCase):
         for g, c in end["checks"].items():
             self.assertEqual(c["binding"], per[g])
             self.assertLessEqual(c["sensitivity_batch_as_1"], c["binding"])
-        # a tight cap binds: with 3 checks per gap (observation + 2) one stored witness needs 4 more, so nothing is built
-        self.setUp()   # a fresh detector: the first run admitted its fixes
-        log2 = os.path.join(self.work, "run2.jsonl")
-        run2 = E.Run(self.ad, self.gate, log2, cand_cap=3)
-        run2.store_witness({"id": "old"}, {"candidate_id": "c0"}, w)
-        run2.run(max_rounds=10, need=99)
-        recs2 = [r["payload"] for r in S.read_records(log2)]
-        per2 = {}
-        for p in recs2:
-            if p.get("stage") == "charge":
-                per2[p["gap"]] = per2.get(p["gap"], 0) + 1
-        self.assertLessEqual(max(per2.values()), 3)
-        att = [p for p in recs2 if p.get("stage") == "attempt" and p.get("label") == "missing_capability"]
-        self.assertTrue(att and all(a["outcome"] == "budget:exhausted" for a in att), [a["outcome"] for a in att])
+        # a tight cap binds: 3 checks per gap (observation + 2) and one stored witness
+        for order in ("recheck_first", "dev_first"):
+            self.setUp()   # a fresh detector: the first run admitted its fixes
+            log2 = os.path.join(self.work, "run2_%s.jsonl" % order)
+            run2 = E.Run(self.ad, self.gate, log2, cand_cap=3, witness_order=order)
+            run2.store_witness({"id": "old"}, {"candidate_id": "c0"}, w)
+            run2.run(max_rounds=10, need=99)
+            recs2 = [r["payload"] for r in S.read_records(log2)]
+            per2 = {}
+            for p in recs2:
+                if p.get("stage") == "charge":
+                    per2[p["gap"]] = per2.get(p["gap"], 0) + 1
+            self.assertLessEqual(max(per2.values()), 3)
+            att = [p for p in recs2 if p.get("stage") == "attempt" and p.get("label") == "missing_capability"]
+            if order == "recheck_first":   # the f0de126 reserve 2w+2 = 4 does not fit: nothing is built
+                self.assertTrue(att and all(a["outcome"] == "budget:exhausted" for a in att), [a["outcome"] for a in att])
+            else:                          # Option B reserves 2 (dev + submission): dev checks run; a dev-passer would need 2w+1 = 3, never 1
+                self.assertTrue(att and all(a["outcome"] in ("budget:exhausted", "dev:invalid") for a in att), [a["outcome"] for a in att])
+                self.assertFalse([p for p in recs2 if p.get("stage") == "charge" and p["kind"] == "submission"])
         del st
 
     def test_entropy_alone_never_labels_encrypted(self):
@@ -592,10 +597,11 @@ class AfterGateReject(unittest.TestCase):
         self.assertTrue(E.is_plain_reject("test_reject"))
 
     def test_accounting_equals_the_arms(self):
-        """Replays SYSTEM's own per-candidate dev decisions and the gate's answers through arm_runner.py's charge rule (start
-        at the gap's observation charges; before a candidate, stop if cap - n < 2; dev check +1; a submittable one is
-        submitted, +1; stop on accept) and requires the same per-gap check count and the same submissions. No witnesses in
-        this frame (the arms other than RECHECK-WITNESS have none), so SYSTEM's reservation 2w+2 is the arms' 2."""
+        """Replays SYSTEM's own per-candidate dev verdicts and the gate's answers through two charge rules and requires
+        SYSTEM to equal the arms' rule exactly. Option B rule (Lee 2 Dec 19:44Z; reserve 2 per the CF on #396): before a
+        candidate, stop if cap - n < 2; dev check +1; a submittable one needs its remaining cost (2w+1, w = 0 here) or stops
+        as valid_unaffordable; submission +1; stop on accept. arm_runner.py's rule: stop if cap - n < 2 before a candidate.
+        SYSTEM's total minus the arms' is 0: the same checks and the same submissions. No witnesses in this frame."""
         most = 0
         for cap in (3, 4, 5, 7, 10, 40):
             for reject_first in (1, 2, 10 ** 6):
@@ -610,25 +616,207 @@ class AfterGateReject(unittest.TestCase):
                     ch = [p for p in recs if p.get("stage") == "charge" and p["gap"] == g]
                     self.assertFalse([p for p in ch if p["kind"] == "witness_recheck"])
                     first = next((i for i, p in enumerate(ch) if p["kind"] == "candidate_verified"), len(ch))
-                    decide = [j + 1 < len(ch) and ch[j + 1]["kind"] == "submission" for j in range(first, len(ch))
-                              if ch[j]["kind"] == "candidate_verified"]
+                    devs = [p["verdict"] == "VALID" for p in ch if p["kind"] == "candidate_verified"]
                     answers = list(self.answers.get(g, []))
-                    n, subs = first, 0          # the gap's observation charges, as the arms' n = 1
-                    for go in decide:
-                        if cap - n < 2:
-                            break
-                        n += 1
-                        if go:
-                            n += 1
-                            subs += 1
-                            if answers[subs - 1]:
+
+                    def replay(start_need, devs=devs, answers=answers, first=first):
+                        n, subs = first, 0
+                        for go in devs:
+                            if cap - n < start_need:
                                 break
-                    most = max(most, subs)
-                    self.assertEqual((n, subs), (len(ch), sum(1 for p in ch if p["kind"] == "submission")), (cap, reject_first, g))
-                    if not any(answers):        # not accepted: SYSTEM went on until the cap or the end of the list
-                        self.assertTrue(cap - len(ch) < 2 or len(decide) == sum(1 for p in recs if p.get("stage") == "charge"
-                                                                                and p["gap"] == g and p["kind"] == "candidate_verified"))
+                            n += 1
+                            if go:
+                                if cap - n < 1:      # valid_unaffordable
+                                    break
+                                n += 1
+                                subs += 1
+                                if answers[subs - 1]:
+                                    break
+                        return n, subs
+                    nsub = sum(1 for p in ch if p["kind"] == "submission")
+                    arm_n, arm_subs = replay(2)
+                    self.assertEqual((len(ch), nsub), (arm_n, arm_subs), ("SYSTEM equals the arms", cap, reject_first, g))
+                    most = max(most, nsub)
         self.assertGreaterEqual(most, 2, "the frame reached a second submission in some gap")
+
+
+class OptionBWitnessOrder(unittest.TestCase):
+    """Lee 2 Dec 19:44Z, Option B (spec v5, AMEND_SPEC_DRAFT.md cf5c147b): dev check first, the driver's witness recheck
+    only for a dev-submittable candidate, on the witness snapshot taken at the top of the candidate; guard
+    len(snapshot) + len(current store) + 1; first-pick dedup. Tests B1, B2, B3, B5, B7 (toy part), B8, B9."""
+
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.n = 0
+
+    def _run(self, order, cap, store=(), dev=None, wit=None, freeze=False):
+        """A Run whose build, dev check and witness rerun are programmable. dev[cid] = (verdict, [new witness ids]);
+        wit(cid, wid) -> VALID|INVALID."""
+        self.n += 1
+        ad = ToyAdapter(SRC, traffic(1), self.work)
+        run = E.Run(ad, G.LocalGateStub(lambda r: (True, "ok")), os.path.join(self.work, "b%d.jsonl" % self.n), cand_cap=cap,
+                    witness_order=order)
+        run.cur = {"gap": "g"}
+        for wid in store:
+            run.store_witness({"id": "g"}, {"candidate_id": "seed"}, {"id": wid, "input_id": wid, "expected": "x"})
+        if freeze:
+            run.witness_store = "frozen"
+        ad.build = lambda diff: {"ok": True, "artifact": diff, "artifact_sha256": diff}
+        ad.rerun = lambda payload, art: (wit or (lambda c, w: "VALID"))(art, payload["id"])
+        run.gap_inputs = lambda m1: set()
+
+        def dev_check(art, m1):
+            v, new = (dev or {}).get(art, ("INVALID", []))
+            return {"verdict": v, "trace": {"gain": 1}, "witnesses": [{"id": w, "input_id": w, "expected": "x"} for w in new]}
+        run.dev_check = dev_check
+        return run
+
+    @staticmethod
+    def _walk(run, cands):
+        """Call _scan on one shared iterator until it returns None; the returned candidates in order, and the tally."""
+        it = iter([{"candidate_id": c, "diff": c, "template": "t", "meta": {}} for c in cands])
+        tally = {"built": 0, "build_failed": 0, "witness_invalid": 0, "dev_invalid": 0, "dev_unknown": 0, "budget_exhausted": False}
+        built, out = set(), []
+        while True:
+            c = run._scan({"id": "g"}, {}, it, tally, built, dedupe=True)
+            if c is None:
+                return out, tally
+            out.append(c["candidate_id"])
+
+    @staticmethod
+    def _charges(run):
+        return [r["payload"] for r in S.read_records(run.log_path) if r["payload"].get("stage") == "charge"]
+
+    def test_b1_dev_before_recheck_and_no_recheck_for_dev_failures(self):
+        run = self._run("dev_first", 100, store=("w1", "w2"), dev={"a": ("INVALID", []), "b": ("VALID", [])})
+        out, tally = self._walk(run, ["a", "b"])
+        self.assertEqual(out, ["b"])
+        ch = [(p["kind"], p.get("candidate_id")) for p in self._charges(run)]
+        self.assertEqual(ch, [("candidate_verified", "a"), ("candidate_verified", "b"), ("witness_recheck", "b"), ("witness_recheck", "b")])
+        # the prefix cut: a recheck cut by the cap partway gives no credit ("cut", budget_exhausted)
+        run2 = self._run("dev_first", 2, store=("w1", "w2", "w3"))
+        c = {"candidate_id": "z", "artifact": "z"}
+        t = {"witness_invalid": 0}
+        self.assertEqual(run2._driver_recheck(c, run2.loop.witnesses(), t), "cut")
+        self.assertTrue(t["budget_exhausted"])
+        self.assertEqual(len(self._charges(run2)), 2)
+
+    def test_b2_reserve_two_and_valid_unaffordable(self):
+        run = self._run("dev_first", 1, store=("w1",), dev={"a": ("VALID", [])})
+        out, tally = self._walk(run, ["a"])     # budget 1: dev + submission do not fit, so the candidate is not started
+        self.assertEqual(out, [])
+        self.assertTrue(tally["budget_exhausted"])
+        self.assertFalse(tally.get("valid_unaffordable"))
+        self.assertEqual(self._charges(run), [])
+        for cap in (2, 3):                      # the dev check runs; the dev-passer then needs 2w+1 = 3 with cap - 1 left
+            run = self._run("dev_first", cap, store=("w1",), dev={"a": ("VALID", [])})
+            out, tally = self._walk(run, ["a"])
+            self.assertEqual(out, [], cap)
+            self.assertTrue(tally["valid_unaffordable"] and tally["budget_exhausted"])
+            self.assertEqual([p["kind"] for p in self._charges(run)], ["candidate_verified"])
+        run = self._run("dev_first", 4, store=("w1",), dev={"a": ("VALID", [])})
+        out, _ = self._walk(run, ["a"])
+        self.assertEqual(out, ["a"])
+
+    def test_counted_run_needs_dev_first_and_a_live_store(self):
+        """CF on #396: an isolated-gate run (the counted path) refuses recheck_first and a frozen store at construction."""
+        class Isolated(object):
+            kind, timeout_s = "gate: isolated", 20.0
+        ad = ToyAdapter(SRC, traffic(1), self.work)
+        for order, store in (("recheck_first", "live"), ("dev_first", "frozen"), ("recheck_first", "frozen")):
+            with self.assertRaises(ValueError):
+                E.Run(ad, Isolated(), os.path.join(self.work, "c_%s_%s.jsonl" % (order, store)), cand_cap=10,
+                      gate_worst_case_s=10.0, witness_order=order, witness_store=store)
+        E.Run(ad, Isolated(), os.path.join(self.work, "c_ok.jsonl"), cand_cap=10, gate_worst_case_s=10.0)
+
+    def test_b3_a_witness_still_rejects_a_dev_passer(self):
+        run = self._run("dev_first", 100, store=("w1",), dev={"a": ("VALID", []), "b": ("VALID", [])},
+                        wit=lambda c, w: "INVALID" if c == "a" else "VALID")
+        out, tally = self._walk(run, ["a", "b"])
+        self.assertEqual(out, ["b"])
+        self.assertEqual(tally["witness_invalid"], 1)
+
+    def test_b7_first_pick_dedup_skips_a_repeat_uncharged(self):
+        for order in ("dev_first", "recheck_first"):
+            run = self._run(order, 100, store=("w1",), dev={"a": ("INVALID", []), "b": ("VALID", [])})
+            out, tally = self._walk(run, ["a", "a", "b"])
+            self.assertEqual(out, ["b"])
+            self.assertEqual(tally["duplicate_skipped"], 1)
+            self.assertEqual(sum(1 for p in self._charges(run) if p["kind"] == "candidate_verified" and p["candidate_id"] == "a"), 1)
+            recs = [r["payload"] for r in S.read_records(run.log_path)]
+            self.assertEqual([p["candidate_id"] for p in recs if p.get("stage") == "duplicate_skipped"], ["a"])
+
+    def test_b8_fixed_store_differential_same_decisions(self):
+        """Randomized candidates, stores and verdicts (including dev-passers that fail a witness: the base-wrong labelled
+        case). With the store frozen, both orders return the same candidates in the same order. Seeds 0..299."""
+        import random as R
+        diffs = 0
+        for seed in range(300):
+            r = R.Random(seed)
+            cands = ["c%d" % i for i in range(r.randint(1, 12))]
+            cands += [r.choice(cands) for _ in range(r.randint(0, 3))]       # repeats
+            r.shuffle(cands)
+            store = ["w%d" % i for i in range(r.randint(0, 6))]
+            dev = {c: (r.choice(["VALID", "INVALID", "INVALID", "UNKNOWN"]), ["n%d_%s" % (seed, c)] if r.random() < 0.3 else [])
+                   for c in set(cands)}
+            bad = {(c, w) for c in set(cands) for w in store if r.random() < 0.15}
+            wit = (lambda bad: lambda c, w: "INVALID" if (c, w) in bad else "VALID")(bad)
+            res = []
+            for order in ("recheck_first", "dev_first"):
+                run = self._run(order, 10 ** 6, store=store, dev=dev, wit=wit, freeze=True)
+                res.append(self._walk(run, cands)[0])
+            self.assertEqual(res[0], res[1], "seed %d" % seed)
+            diffs += sum(1 for c in set(cands) if dev[c][0] == "VALID" and any((c, w) in bad for w in store))
+        self.assertGreater(diffs, 50, "the frame exercised dev-passers that fail a witness")
+
+    def test_b9_snapshot_recheck_and_guard(self):
+        # w1 stored; candidate a passes dev and its dev run stores w2. The driver rechecks the snapshot [w1] only.
+        for cap in (3, 4):   # after dev 1 left = cap - 1; guard len(snapshot) 1 + len(store) 2 + 1 = 4 > left
+            run = self._run("dev_first", cap, store=("w1",), dev={"a": ("VALID", ["w2"])})
+            run.checks["g"] = 0
+            out, tally = self._walk(run, ["a"])
+            rech = [p["witness"] for p in self._charges(run) if p["kind"] == "witness_recheck"]
+            self.assertEqual(out, [], "cap %d" % cap)
+            self.assertTrue(tally.get("valid_unaffordable"))
+            self.assertEqual(rech, [])
+        run = self._run("dev_first", 5, store=("w1",), dev={"a": ("VALID", ["w2"])})
+        out, _ = self._walk(run, ["a"])
+        self.assertEqual(out, ["a"])
+        rech = [p["witness"] for p in self._charges(run) if p["kind"] == "witness_recheck"]
+        self.assertEqual(len(rech), 1, "the snapshot [w1], not the store after this candidate's dev run [w1, w2]")
+        self.assertEqual(len(run.loop.witnesses()), 2)
+
+    def test_b5_submitted_candidate_costs_dev_plus_2w_plus_submission(self):
+        ad = ToyAdapter(SRC, traffic(1), self.work)
+        held = traffic(2)
+
+        def check(req):
+            new = ad._apply(req["diff"])["detect.go"]
+            old = ad.files["detect.go"]
+            return all(classify(old, b) == "unknown" or classify(new, b) == classify(old, b) for l, b in held), "ok"
+        log = os.path.join(self.work, "b5.jsonl")
+        run = E.Run(ad, G.LocalGateStub(check), log, cand_cap=200)
+        w = {"id": "ok", "input_hex": bytes([0x10, 1]).hex() + "aa", "transport": "tcp", "expected": "unknown", "observed": "unknown"}
+        run.store_witness({"id": "old"}, {"candidate_id": "c0"}, w)
+        s = run.run(max_rounds=10, need=99)
+        self.assertTrue(s["admitted"])
+        recs = [r["payload"] for r in S.read_records(log)]
+        for a in (p for p in recs if p.get("stage") == "attempt" and p.get("admitted")):
+            cid = a["candidate"]["candidate_id"]
+            mine = [p for p in recs if p.get("stage") == "charge" and p["gap"] == a["gap"]
+                    and (p.get("candidate_id") == cid or str(p.get("request_id", "")).endswith(cid[:20]))]
+            kinds = collections.Counter((p["kind"], p.get("by")) for p in mine)
+            nw = kinds[("witness_recheck", "core")]
+            self.assertEqual(kinds[("witness_recheck", "driver")], nw)
+            self.assertEqual((kinds[("candidate_verified", None)], kinds[("submission", None)]), (1, 1))
+            self.assertEqual(len(mine), 1 + 2 * nw + 1)
+            self.assertGreaterEqual(nw, 1)
+            # the per-gap total equals the sum of charge records and stays under the cap
+            ch = [p for p in recs if p.get("stage") == "charge" and p["gap"] == a["gap"]]
+            self.assertEqual(ch[-1]["check_n"], len(ch))
+            self.assertLessEqual(len(ch), 200)
+        start = [p for p in recs if p.get("stage") == "run_start"][-1]
+        self.assertEqual((start["witness_order"], start["witness_store"]), ("dev_first", "live"))
 
 
 class GateClientTests(unittest.TestCase):
