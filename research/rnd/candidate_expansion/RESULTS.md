@@ -43,7 +43,7 @@ submission = 4.
 | dev set | gap | frozen loop | threshold search (tree) | + probe triage | + widened traffic (2b) |
 |---|---|---|---|---|---|
 | dev_knockouts_3 | dk3 gap A | inverse at position 51; 673 checks (frozen order) | **admitted, 4 checks**, value 8 (the true fix) | | |
-| dev_knockouts_3 | dk3 gap B | 512 never generated | **admitted, 4 checks**, value 249 (tight bound; the true value is 512) | | |
+| dev_knockouts_3 | dk3 gap B | true bound never generated | **admitted, 4 checks**, value 249 (tight bound; not the true bound) | | |
 | dev_knockouts_2 | ko-rip-version | triage: insufficient evidence | triage: insufficient evidence | **admitted, 4 checks**: `(version != 1 && version != 2)`, the true fix | same |
 | dev_knockouts_2 | ko-rpc-opaque-bound | no gap (0 dev inputs change) | no gap | no gap | **admitted, 4 checks**, bound 160 (true 400) |
 | dev_knockouts_4 | ko-4 | triage: insufficient evidence / abstain | same | not run yet | |
@@ -58,5 +58,5 @@ suspect guard. ko-rip's gap had 1 sample; the waiver let it reach construction, 
 malformed reason of `stream/messaging-44-onc-sys-gids`). Growing length-prefixed fields of the 21 ONC RPC dev inputs gave
 564 mutants; 99 are identified as onc-rpc by the base detector and kept; 9 of them (3 dev, 6 holdout) flip under the
 knockout, so a gap forms. Traffic: project files `edv0/dev_traffic_2b/` (dev_traffic_2 + the kept mutants).
-Tight bounds (249, 160) differ from the true constants (512, 400): they fix every dev input and are the first candidate,
+Tight bounds (249, 160) differ from the true constants (dk3 gap B: —; ko-rpc: 400): they fix every dev input and are the first candidate,
 but the gate's boundary probes and holdout may reject them, and then the library values that follow come next.
