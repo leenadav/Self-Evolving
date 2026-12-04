@@ -131,7 +131,7 @@ class Run(object):
     def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
                  witness_order="dev_first", witness_store="live", threshold_search=False,
-                 threshold_scope="localized"):
+                 threshold_scope="localized", probe_triage=False):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -153,6 +153,7 @@ class Run(object):
         # localiser missed is found by the positives themselves; only SUSPECT terms (run/threshold.py) give proposals
         assert threshold_scope in ("localized", "tree")
         self.threshold_scope = threshold_scope
+        self.probe_triage = bool(probe_triage) and self.threshold_search   # needs the search; dev-only opt-in, see evidence()
         self.use_length_knowledge = bool(length_knowledge)   # False: the CF's dev-only ablation (with localize="off")
         if not isinstance(cand_cap, int) or cand_cap < 1:
             raise ValueError("cand_cap must be a positive int (checks per gap)")
@@ -184,7 +185,7 @@ class Run(object):
                                                        "m1_vocabulary": vocab, "m1_arm": m1_arm, "expect_m1_arm": expect_m1_arm,
                                                        "adapter_meta": meta, "gate_timeout_s": gate_timeout_s, "gate_worst_case_s": gate_worst_case_s, "after_reject": after_reject,
                                                        "witness_order": witness_order, "witness_store": witness_store,
-                                                       "threshold_search": bool(threshold_search), "threshold_scope": threshold_scope, "boundary_share": O.BOUNDARY_SHARE})
+                                                       "threshold_search": bool(threshold_search), "threshold_scope": threshold_scope, "probe_triage": bool(probe_triage) and bool(threshold_search), "boundary_share": O.BOUNDARY_SHARE})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -193,6 +194,16 @@ class Run(object):
         e = self.ad.evidence(gap["m1"])
         self.cur["family_hint"] = e.get("family_hint")
         out = {k: v for k, v in e.items() if k != "family_hint"}
+        floor = out.get("min_samples", T.DEFAULT_MIN_SAMPLES)
+        if getattr(self, "probe_triage", False) and out.get("n_samples") is not None and out["n_samples"] < floor:
+            # opt-in (dev): a thin gap whose probe certifies a suspect guard (it rejects a gap input while every correctly
+            # handled same-label input passes it) has evidence beyond its sample count; the floor is waived and logged.
+            # Every other triage rule still applies, and admission (dev check, gate) is unchanged.
+            found, _ = self._threshold_search(gap, gap["m1"], OP.library(library_files(self.ad)))
+            if found:
+                out["min_samples"] = out["n_samples"]
+                self.store.append("verification", "acquired", {"stage": "triage_probe_waiver", "gap": gap["id"], "n_samples": out["n_samples"],
+                                                               "floor": floor, "suspect_terms": len({(e["path"], e["line"], e["probe"]["term"]) for e in found})})
         if out.get("high_entropy_share", 0.0) >= T.ENTROPY_CUT and not out.get("has_structure") and not out.get("encryption_indicator"):
             self.store.append("verification", "acquired", {"stage": "triage_guard", "gap": gap["id"], "high_entropy_share": out["high_entropy_share"],
                                                            "reason": "entropy alone is not an encryption label: no encryption_indicator"})
@@ -246,17 +257,8 @@ class Run(object):
     def threshold_candidates(self, gap, m1, lib, cands):
         """Threshold search on the localised sites (run/threshold.py). The probe costs one check when it is built; its edits
         join the list marked `threshold` (an edit equal to an existing candidate marks that one instead). Logged per gap."""
-        def unified(path, a, b):
-            return "".join(difflib.unified_diff(a.splitlines(True), b.splitlines(True), "a/" + path, "b/" + path))
-        sites, cap = list(m1.get("sites") or []), 64
-        if getattr(self, "threshold_scope", "localized") == "tree":   # localised sites first, then every file of the tree
-            sites += [{"path": p, "start_line": 1, "end_line": t.count("\n") + 1} for p, t in sorted(library_files(self.ad).items())]
-            cap = 4000
-        found, info = TS.search(self.ad, sites, m1, lib, self.ad.file_text, unified,
-                                runner=getattr(self, "probe_runner", None), max_guards=cap)
-        info["scope"] = getattr(self, "threshold_scope", "localized")
-        if info.get("probe_built"):
-            self.charge("probe", template="threshold_search")
+        found, info = self._threshold_search(gap, m1, lib)
+        unified = self._unified
         by_diff = {c["diff"]: c for c in cands}
         n_new = n_marked = 0
         for e in found:
@@ -276,6 +278,27 @@ class Run(object):
         self.store.append("verification", "acquired", dict({"stage": "threshold_search", "gap": gap["id"], "n_new": n_new,
                                                             "n_marked": n_marked}, **info))
         return cands
+
+    @staticmethod
+    def _unified(path, a, b):
+        return "".join(difflib.unified_diff(a.splitlines(True), b.splitlines(True), "a/" + path, "b/" + path))
+
+    def _threshold_search(self, gap, m1, lib):
+        """One probe per gap (cached on the gap's round, so triage and acquire share it and it is charged once)."""
+        cache = self.cur.setdefault("ts_cache", {}) if self.cur is not None else {}
+        if gap["id"] in cache:
+            return cache[gap["id"]]
+        sites, cap = list(m1.get("sites") or []), 64
+        if getattr(self, "threshold_scope", "localized") == "tree":   # localised sites first, then every file of the tree
+            sites += [{"path": p, "start_line": 1, "end_line": t.count("\n") + 1} for p, t in sorted(library_files(self.ad).items())]
+            cap = 4000
+        found, info = TS.search(self.ad, sites, m1, lib, self.ad.file_text, self._unified,
+                                runner=getattr(self, "probe_runner", None), max_guards=cap)
+        info["scope"] = getattr(self, "threshold_scope", "localized")
+        if info.get("probe_built"):
+            self.charge("probe", gap=gap["id"], template="threshold_search")
+        cache[gap["id"]] = (found, info)
+        return found, info
 
     def line_edit(self, path, n, old, new, unified):
         """A diff replacing line n (1-based) of path, which must read `old`: unlike edit(), the line need not be unique in the

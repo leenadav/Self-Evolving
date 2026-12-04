@@ -75,6 +75,7 @@ def main():
     ap.add_argument("--repo")
     ap.add_argument("--threshold-search", choices=["off", "localized", "tree"], default="off",
                     help="opt-in threshold search (run/threshold.py) and its scope; off = the frozen behaviour")
+    ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
     clone = os.path.join(a.work, "clone")
@@ -107,7 +108,7 @@ def main():
                 length_knowledge=not a.no_length_knowledge, expect_m1_arm=a.expect_m1_arm,
                 gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None, after_reject=a.after_reject,
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
-                threshold_scope="tree" if a.threshold_search == "tree" else "localized")
+                threshold_scope="tree" if a.threshold_search == "tree" else "localized", probe_triage=a.probe_triage)
     print(json.dumps(run.run(max_rounds=a.max_rounds), indent=1, sort_keys=True))
 
 

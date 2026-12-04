@@ -190,5 +190,35 @@ class DriverWiring(unittest.TestCase):
         self.assertEqual((s0["streak"], len(s0["admitted"])), (s1["streak"], len(s1["admitted"])))
 
 
+class ProbeTriage(unittest.TestCase):
+    """probe_triage waives only the sample floor, only when the probe certifies a suspect term, and logs it."""
+
+    def make(self, **kw):
+        import tempfile
+        from run import edv0 as E, gate_client as G
+        sys.path.insert(0, HERE)
+        import test_edv0_run as T
+        work = tempfile.mkdtemp()
+        ad = T.ToyAdapter(T.SRC, T.traffic(1), work)
+        ad.evidence = lambda m1: {"n_samples": 2, "has_structure": True, "spec_supports": True}
+        run = E.Run(ad, G.LocalGateStub(lambda req: (True, "ok")), os.path.join(work, "run.jsonl"), cand_cap=40, **kw)
+        run.cur = {"gap": "G1"}
+        return run
+
+    def test_waiver_needs_a_suspect_term(self):
+        from core import triage as TR
+        fake = {"path": "f.go", "line": 3, "probe": {"term": 0}}
+        run = self.make(threshold_search=True, probe_triage=True)
+        run._threshold_search = lambda gap, m1, lib: ([fake], {})
+        self.assertEqual(TR.triage(run.evidence({"id": "G1", "m1": {}}))[0], "missing_capability")
+        self.assertTrue(any(r["payload"].get("stage") == "triage_probe_waiver" for r in run.store.read()))
+        run2 = self.make(threshold_search=True, probe_triage=True)
+        run2._threshold_search = lambda gap, m1, lib: ([], {})
+        self.assertEqual(TR.triage(run2.evidence({"id": "G1", "m1": {}}))[0], "insufficient_evidence")
+        run3 = self.make(threshold_search=True)
+        run3._threshold_search = lambda gap, m1, lib: self.fail("off by default")
+        self.assertEqual(TR.triage(run3.evidence({"id": "G1", "m1": {}}))[0], "insufficient_evidence")
+
+
 if __name__ == "__main__":
     unittest.main()
