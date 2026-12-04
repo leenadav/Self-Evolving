@@ -10,6 +10,7 @@ Every gap gets an `attempt` record naming the stage where it stopped and an `eco
 Stop rule: two gaps in a row (among gaps triaged missing_capability) admitted by the REAL gate, then replay(log) must give
 back the same admitted set. A stub gate run is labelled and never satisfies the stop rule.
 The economics module only logs; its decision is OFF (DECIDE = False)."""
+import difflib
 import hashlib
 import inspect
 import json
@@ -21,7 +22,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from core import checker as C, loop as L, observe as O, store as S, triage as T   # noqa: E402
-from run import contract as K, localize as LZ, operators as OP
+from run import contract as K, localize as LZ, operators as OP, threshold as TS
 
 
 def knowledge_sha256(records):
@@ -129,7 +130,8 @@ class GateTimeoutVoid(Exception):
 class Run(object):
     def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
-                 witness_order="dev_first", witness_store="live"):
+                 witness_order="dev_first", witness_store="live", threshold_search=False,
+                 threshold_scope="localized"):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -143,6 +145,14 @@ class Run(object):
         if getattr(gate, "timeout_s", None) is not None and (witness_order, witness_store) != ("dev_first", "live"):
             # CF on #396: a counted (isolated-gate) run uses Option B with a live store; a frozen store would silently drop witnesses
             raise ValueError("an isolated-gate run needs witness_order dev_first and witness_store live, not %r/%r" % (witness_order, witness_store))
+        # threshold search (run/threshold.py): one probe build + replay of the gap's positives (1 check) proposes bound and
+        # accepted-value edits at rejecting guards the positives contradict; they go first in the order (after routing).
+        # Off by default: the frozen behaviour (freeze head 3cf192d) is unchanged unless a run asks for it.
+        self.threshold_search = bool(threshold_search)
+        # scope "tree": the probe instruments every eligible guard of the editable tree (one build either way), so a site the
+        # localiser missed is found by the positives themselves; only SUSPECT terms (run/threshold.py) give proposals
+        assert threshold_scope in ("localized", "tree")
+        self.threshold_scope = threshold_scope
         self.use_length_knowledge = bool(length_knowledge)   # False: the CF's dev-only ablation (with localize="off")
         if not isinstance(cand_cap, int) or cand_cap < 1:
             raise ValueError("cand_cap must be a positive int (checks per gap)")
@@ -174,7 +184,7 @@ class Run(object):
                                                        "m1_vocabulary": vocab, "m1_arm": m1_arm, "expect_m1_arm": expect_m1_arm,
                                                        "adapter_meta": meta, "gate_timeout_s": gate_timeout_s, "gate_worst_case_s": gate_worst_case_s, "after_reject": after_reject,
                                                        "witness_order": witness_order, "witness_store": witness_store,
-                                                       "boundary_share": O.BOUNDARY_SHARE})
+                                                       "threshold_search": bool(threshold_search), "threshold_scope": threshold_scope, "boundary_share": O.BOUNDARY_SHARE})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -232,6 +242,62 @@ class Run(object):
                 out.append({"candidate_id": cid, "diff": diff, "template": e["template"],
                             "meta": dict({k: e[k] for k in ("value", "value_source", "line", "lib_freq")}, inputs={"value": vin})})
         return out, lib
+
+    def threshold_candidates(self, gap, m1, lib, cands):
+        """Threshold search on the localised sites (run/threshold.py). The probe costs one check when it is built; its edits
+        join the list marked `threshold` (an edit equal to an existing candidate marks that one instead). Logged per gap."""
+        def unified(path, a, b):
+            return "".join(difflib.unified_diff(a.splitlines(True), b.splitlines(True), "a/" + path, "b/" + path))
+        sites, cap = list(m1.get("sites") or []), 64
+        if getattr(self, "threshold_scope", "localized") == "tree":   # localised sites first, then every file of the tree
+            sites += [{"path": p, "start_line": 1, "end_line": t.count("\n") + 1} for p, t in sorted(library_files(self.ad).items())]
+            cap = 4000
+        found, info = TS.search(self.ad, sites, m1, lib, self.ad.file_text, unified,
+                                runner=getattr(self, "probe_runner", None), max_guards=cap)
+        info["scope"] = getattr(self, "threshold_scope", "localized")
+        if info.get("probe_built"):
+            self.charge("probe", template="threshold_search")
+        by_diff = {c["diff"]: c for c in cands}
+        n_new = n_marked = 0
+        for e in found:
+            diff = self.line_edit(e["path"], e["line"], e["old"], e["new"], unified)
+            if diff is None:
+                continue
+            if diff in by_diff:
+                by_diff[diff].setdefault("meta", {})["threshold"] = True
+                n_marked += 1
+                continue
+            c = {"candidate_id": "o" + sha(diff)[:16], "diff": diff, "template": "threshold_search",
+                 "meta": {"value": e["value"], "value_source": "probe", "line": e["line"], "lib_freq": 0, "kind": e["kind"],
+                          "probe": e["probe"], "threshold": True, "inputs": {"value": "acquired"}}}
+            by_diff[diff] = c
+            cands.append(c)
+            n_new += 1
+        self.store.append("verification", "acquired", dict({"stage": "threshold_search", "gap": gap["id"], "n_new": n_new,
+                                                            "n_marked": n_marked}, **info))
+        return cands
+
+    def line_edit(self, path, n, old, new, unified):
+        """A diff replacing line n (1-based) of path, which must read `old`: unlike edit(), the line need not be unique in the
+        file (a guard such as `if len(data) < 4 {` often repeats). Refused paths (the adapter's check_diff) give None."""
+        try:
+            text = self.ad.file_text(path)
+        except (OSError, ValueError):
+            return None
+        lines = text.split("\n")
+        if not (1 <= n <= len(lines)) or lines[n - 1] != old:
+            return None
+        lines[n - 1] = new
+        diff = unified(path, text, "\n".join(lines))
+        try:
+            from adapter.protocol import build as B
+        except ImportError:
+            return diff or None
+        try:
+            B.check_diff(diff)
+        except Exception:  # noqa: BLE001 - DiffRefused or anything else: not a candidate
+            return None
+        return diff or None
 
     def charge(self, kind, gap=None, **detail):
         """One charged check for the current gap, as a ledger event (the prefix replay counts these). Returns the gap's total."""
@@ -351,6 +417,8 @@ class Run(object):
         shared = {c["diff"] for c in list(cands)[:200]} | {c["diff"] for c in shared_ops}
         seen = {c["diff"] for c in cands}
         cands += [c for c in ops if c["diff"] not in seen]
+        if getattr(self, "threshold_search", False):
+            cands = self.threshold_candidates(gap, m1, lib, cands)
         if self.labels == "withheld":     # M2 candidates built from supplied labels are not available in this mode
             cands = [c for c in cands if (c.get("meta") or {}).get("value_source") != "labels"]
         for c in cands:
@@ -372,9 +440,13 @@ class Run(object):
         for c in cands:
             c["meta"]["routed"] = bool(ufam) and c["template"] == "library_register" and ('[%s]' % ufam) in str(c["meta"].get("value"))
         # a vacuous comparison (a length compared with 0 so the guard is constant) goes after every other candidate; never dropped
-        ordered = O.order_candidates(cands, lambda c: (1e17 if c["meta"]["routed"] else 0) + (-1e18 if c["meta"]["vacuous"] else 0)
-                                     + (0 if c["meta"]["family_site_rank"] is None else (nfs - c["meta"]["family_site_rank"]) * 1e12)
-                                     + score({"template": c["template"], "lib_freq": c["meta"]["lib_freq"]}))
+        def key(c):
+            if c["meta"].get("threshold") and not c["meta"]["vacuous"]:   # probe-certified: first after routing, generator order kept
+                return (1e17 if c["meta"]["routed"] else 0) + 1e16
+            return ((1e17 if c["meta"]["routed"] else 0) + (-1e18 if c["meta"]["vacuous"] else 0)
+                    + (0 if c["meta"]["family_site_rank"] is None else (nfs - c["meta"]["family_site_rank"]) * 1e12)
+                    + score({"template": c["template"], "lib_freq": c["meta"]["lib_freq"]}))
+        ordered = O.order_candidates(cands, key)
         self.store.append("verification", "acquired", {"stage": "order", "gap": gap["id"], "n_candidates": len(ordered),
                                                        "labels": self.labels, "n_vacuous_last": sum(1 for c in ordered if c["meta"]["vacuous"]),
                                                        "n_routed_first": sum(1 for c in ordered if c["meta"]["routed"]), "unsupported_family": ufam,
