@@ -25,3 +25,11 @@ also does location. False proposals: 9 + 1 + 2 + 1 + 1 = 14 proposals in total, 
 Still open: ko-rip is blocked by triage (2 changed dev inputs; triage needs more evidence) and ko-rpc by observation
 (no dev input reaches the knockout). Neither is a candidate-generation problem; changing triage is not done here.
 Descriptive only: 5 dev knockouts, not drawn by the hidden-gap rule; a count from 1 gap is not a rate.
+
+## End-to-end dev loop (dev set 1, cap 64)
+`run/dev_run.py --threshold-search tree --cand-cap 64 --base e5c0f90`, stub gate on the dev holdout (not the isolated
+gate), PYTHONHASHSEED=0. The run met its stop rule after 2 gaps: **ko-lifx admitted with the true fix `len(data) < 36`
+in 4 checks** (observation, probe, dev check, submission), then ko-tplink admitted by the routed registration in 4
+checks. For comparison, the frozen loop on the same dev set (f4c, cap 200) ran out of budget on ko-lifx at 161 checks
+with the true fix at rank 88. Stub-gate admissions are dev evidence only; the real gate was not used.
+Files: project files `edv0/threshold_search/dev_loop_tree_cap64.json` and `.run.jsonl`.
