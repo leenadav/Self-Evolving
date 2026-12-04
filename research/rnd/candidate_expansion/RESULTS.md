@@ -33,3 +33,29 @@ in 4 checks** (observation, probe, dev check, submission), then ko-tplink admitt
 checks. For comparison, the frozen loop on the same dev set (f4c, cap 200) ran out of budget on ko-lifx at 161 checks
 with the true fix at rank 88. Stub-gate admissions are dev evidence only; the real gate was not used.
 Files: project files `edv0/threshold_search/dev_loop_tree_cap64.json` and `.run.jsonl`.
+
+## Follow-up: the other open dev knockouts, probe triage and widened coverage (4 Dec, evening)
+Same settings (`dev_run.py --threshold-search tree --cand-cap 64 --base e5c0f90`, stub gate, PYTHONHASHSEED=0). Files in
+project files `edv0/threshold_search/dev_loop_*.json` and `.run.jsonl`. Checks per gap: observation, probe, dev check,
+submission = 4.
+
+| dev set | gap | frozen loop | threshold search (tree) | + probe triage | + widened traffic (2b) |
+|---|---|---|---|---|---|
+| dev_knockouts_3 | A (postgresql) | inverse at position 51; 673 checks (frozen order) | **admitted, 4 checks**, value 8 (the true fix) | | |
+| dev_knockouts_3 | B (smtp) | 512 never generated | **admitted, 4 checks**, value 249 (tight bound; the true value is 512) | | |
+| dev_knockouts_2 | ko-rip-version | triage: insufficient evidence | triage: insufficient evidence | **admitted, 4 checks**: `(version != 1 && version != 2)`, the true fix | same |
+| dev_knockouts_2 | ko-rpc-opaque-bound | no gap (0 dev inputs change) | no gap | no gap | **admitted, 4 checks**, bound 160 (true 400) |
+| dev_knockouts_4 | ko-4 | triage: insufficient evidence / abstain | same | not run yet | |
+
+dk3 note: the first attempt was cut by the job time limit after gap A was admitted; the rerun resumed on the same clone,
+where gap A's fix was already admitted, and closed gap B. The stub gate for dk3 and dk4 has no separate holdout (it
+replays the dev traffic), so those admissions say less than dev set 1's and dk2's.
+
+**Probe triage** (`--probe-triage`, opt-in): waives only the triage sample floor (8), and only when the probe certifies a
+suspect guard. ko-rip's gap had 1 sample; the waiver let it reach construction, and the true fix was the first candidate.
+**Widened coverage** (`dev_gaps/len_mutate.py`): ko-rpc changes no classification in the parity fixtures (only the
+malformed reason of `stream/messaging-44-onc-sys-gids`). Growing length-prefixed fields of the 21 ONC RPC dev inputs gave
+564 mutants; 99 are identified as onc-rpc by the base detector and kept; 9 of them (3 dev, 6 holdout) flip under the
+knockout, so a gap forms. Traffic: project files `edv0/dev_traffic_2b/` (dev_traffic_2 + the kept mutants).
+Tight bounds (249, 160) differ from the true constants (512, 400): they fix every dev input and are the first candidate,
+but the gate's boundary probes and holdout may reject them, and then the library values that follow come next.
