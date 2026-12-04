@@ -1,0 +1,319 @@
+"""Threshold search: a probe-driven candidate generator (Astra P1, measured in rnd/astra_apply, PR #395 and #398).
+
+On the localised sites, find every REJECTING guard: a line `if T1 || T2 || ... {` whose true branch returns
+parsing.Malformed or parsing.Unsupported, where some term Ti is `LHS OP INT` with a side-effect-free LHS. One probe
+build instruments all of them (each probe runs only when the terms before it are false, so it sees exactly the inputs
+for which that term decides and evaluates nothing the guard itself would not). One replay of the gap's positives records
+LHS per hit. Positives are the gap's own inputs plus the dev inputs whose label equals a gap input's label: the same
+labels the dev check scores gain against, in either label mode.
+
+A positive must keep every term of a rejecting guard false. A term whose current constant makes it true for a positive
+is a certified wrong guard, and the generator proposes only edits that make it false for every positive:
+  x <  K, x <= K   lower bound: K = min(x) (or min(x) - 1), the tightest; then library values below it
+  x >  K, x >= K   upper bound: K = max(x) (or max(x) + 1), the tightest; then library values above it
+  x != K           accepted-value set: the positives' values plus K, as `x != a && x != b` (parenthesised inside an
+                   `||` chain); a single positive value also gets the one-atom replacement
+  x == K           not proposed (dropping a term is not a threshold move)
+Positives only: a labelled negative bounds nothing, because another path can make an input malformed. Soundness holds
+for "every positive fixed"; the dev check still judges each candidate (partial fixes pass it, see RESULTS_PROPOSALS).
+
+Cost: one probe build and one replay of the positives, charged as ONE check by the driver (an observation or probe = 1).
+Python 3.9, standard library only. Orders candidates; it changes no verification, criterion, floor or cap."""
+import json
+import os
+import re
+import subprocess
+import tempfile
+
+from run import operators as OP
+
+IF_RE = re.compile(r"^(\s*)if (.+) \{\s*$")
+TERM_RE = re.compile(r"^\s*(?P<lhs>.+?)\s*(?P<op>==|!=|<=|>=|<|>)\s*(?P<lit>0[xX][0-9a-fA-F]+|\d+)\s*$")
+SAFE_LHS = re.compile(r"^[\w.()\[\]+\-* :&|^]+$")
+CALL_RE = re.compile(r"([A-Za-z_][\w.]*)\s*\(")
+SAFE_CALLS = {"len", "cap", "int", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "byte",
+              "binary.BigEndian.Uint16", "binary.BigEndian.Uint32", "binary.BigEndian.Uint64",
+              "binary.LittleEndian.Uint16", "binary.LittleEndian.Uint32", "binary.LittleEndian.Uint64"}
+REJECT_RE = re.compile(r"\breturn\b.*\bparsing\.(Malformed|Unsupported)\(")
+PROBE_TAG = "EVOPROBE"
+MAX_POSITIVES = 200
+MAX_LIB = 8
+
+
+def split_or(cond):
+    """Top-level `||` terms of a Go condition, or None when it holds a top-level `&&` (then it is not a plain disjunction)."""
+    terms, depth, cur, i = [], 0, "", 0
+    while i < len(cond):
+        c = cond[i]
+        if c in "([":
+            depth += 1
+        elif c in ")]":
+            depth -= 1
+        if depth == 0 and cond.startswith("||", i):
+            terms.append(cur)
+            cur, i = "", i + 2
+            continue
+        if depth == 0 and cond.startswith("&&", i):
+            return None
+        cur += c
+        i += 1
+    terms.append(cur)
+    return [t.strip() for t in terms]
+
+
+INIT_RE = re.compile(r"^\s*(?P<vars>[\w\s,]+?)\s*:=\s*(?P<rhs>.+?)\s*$")
+
+
+def split_init(cond):
+    """(init statement or "", condition) of `if INIT; COND`. A side-effecting init (a call outside SAFE_CALLS, a channel
+    receive) gives (None, None): the guard abstains."""
+    depth, cut = 0, None
+    for i, c in enumerate(cond):
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif c == ";" and depth == 0:
+            cut = i
+            break
+    if cut is None:
+        return "", cond
+    init, rest = cond[:cut].strip(), cond[cut + 1:].strip()
+    m = INIT_RE.match(init)
+    if not m or "<-" in init or not safe_lhs(m.group("rhs")):
+        return None, None
+    return init, rest
+
+
+def init_vars(init):
+    m = INIT_RE.match(init or "")
+    return [v.strip() for v in m.group("vars").split(",") if v.strip() and v.strip() != "_"] if m else []
+
+
+def safe_lhs(lhs):
+    return bool(SAFE_LHS.match(lhs)) and all(f in SAFE_CALLS for f in CALL_RE.findall(lhs))
+
+
+def guards(path, lines, site_lines):
+    """Eligible guard terms on the given 1-based lines: [{path, line, term, n_terms, terms, lhs, op, lit, k, indent}]."""
+    out = []
+    for n in site_lines:
+        if n < 1 or n >= len(lines):
+            continue
+        m = IF_RE.match(lines[n - 1].split("//", 1)[0].rstrip())
+        if not m or not REJECT_RE.search(lines[n]):
+            continue
+        init, cond = split_init(m.group(2))
+        if init is None:
+            continue
+        terms = split_or(cond)
+        if not terms:
+            continue
+        for i, t in enumerate(terms):
+            tm = TERM_RE.match(t)
+            if not tm or not safe_lhs(tm.group("lhs")):
+                continue
+            out.append({"path": path, "line": n, "term": i, "terms": terms, "lhs": tm.group("lhs"), "op": tm.group("op"),
+                        "lit": tm.group("lit"), "k": OP.parse_lit(tm.group("lit")), "indent": m.group(1), "init": init})
+    return out
+
+
+def probe_id(g):
+    return "%s_%d_%d" % (re.sub(r"\W", "_", g["path"]), g["line"], g["term"])
+
+
+def probe_edits(files, gs):
+    """{path: new text} with one probe line inserted above each guarded `if`. A probe for term i runs only when terms 0..i-1
+    are false, so the probe never evaluates an expression the guard would have short-circuited."""
+    by_file = {}
+    for g in gs:
+        by_file.setdefault(g["path"], []).append(g)
+    out = {}
+    for path, lst in by_file.items():
+        lines = files[path].split("\n")
+        for g in sorted(lst, key=lambda g: (-g["line"], -g["term"])):
+            pr = "println(\"%s%s\", int64(%s))" % (PROBE_TAG, probe_id(g), g["lhs"])
+            before = g["terms"][:g["term"]]
+            if g.get("init"):   # same init, so the probe sees the guard's own variables; `_ = v` keeps Go's unused-variable rule quiet
+                use = "".join("_ = %s; " % v for v in init_vars(g["init"]))
+                stmt = "if %s; %s { %s%s }" % (g["init"], "!(%s)" % " || ".join(before) if before else "true", use, pr)
+            else:
+                stmt = "if !(%s) { %s }" % (" || ".join(before), pr) if before else pr
+            lines.insert(g["line"] - 1, g["indent"] + stmt)
+        out[path] = "\n".join(lines)
+    return out
+
+
+HIT_RE = re.compile(PROBE_TAG + r"(\S+) (-?\d+)")
+
+
+def parse_hits(stderr):
+    hits = {}
+    for m in HIT_RE.finditer(stderr or ""):
+        hits.setdefault(m.group(1), []).append(int(m.group(2)))
+    return hits
+
+
+def _int_lib(lib):
+    out = {}
+    for t, c in (lib or {}).items():
+        try:
+            v = OP.parse_lit(t)
+        except ValueError:
+            continue
+        if isinstance(v, int):
+            out[v] = max(out.get(v, 0), c)
+    return out
+
+
+def proposals(g, xs, lib):
+    """[(new condition, value, kind)] for one violated guard term given the positives' values xs."""
+    op, k, lit, lhs = g["op"], g["k"], g["lit"], g["lhs"]
+    viol = [x for x in xs if OP_FN[op](x, k)]
+    if not viol:
+        return []
+    ilib = _int_lib(lib)
+
+    def term_cond(new_term):
+        ts = list(g["terms"])
+        ts[g["term"]] = new_term
+        return (g["init"] + "; " if g.get("init") else "") + " || ".join(ts)
+    out = []
+    if op in ("<", "<=", ">", ">="):
+        lo = op in ("<", "<=")
+        tight = (min(xs) if op == "<" else min(xs) - 1) if lo else (max(xs) if op == ">" else max(xs) + 1)
+        if tight < 0:
+            return []
+        ok = [v for v in ilib if (v <= tight if lo else v >= tight) and v != tight and v != k and v >= 0]
+        ok.sort(key=lambda v: (-ilib[v], abs(v - tight), v))
+        for v in [tight] + ok[:MAX_LIB]:
+            nv = OP.fmt_like(v, lit)
+            if nv is not None:
+                out.append((term_cond("%s %s %s" % (lhs, op, nv)), v, "bound"))
+    elif op == "!=":
+        vals = sorted(set(xs) | {k})
+        if all(v >= 0 for v in vals) and len(vals) <= 16:
+            chain = " && ".join("%s != %s" % (lhs, OP.fmt_like(v, lit)) for v in vals)
+            out.append((term_cond(chain if len(g["terms"]) == 1 else "(%s)" % chain), vals, "value_set"))
+            if len(set(xs)) == 1:
+                out.append((term_cond("%s != %s" % (lhs, OP.fmt_like(xs[0], lit))), xs[0], "replace"))
+    return out
+
+
+OP_FN = {">": lambda x, k: x > k, ">=": lambda x, k: x >= k, "<": lambda x, k: x < k, "<=": lambda x, k: x <= k,
+         "!=": lambda x, k: x != k, "==": lambda x, k: x == k}
+
+
+def suspect(g, per_input, gap_ids):
+    """A guard term is SUSPECT when some gap input makes it true (it rejects a broken input) and no other positive does
+    (the inputs the detector already gets right pass it). A term that also rejects correctly handled positives is a
+    guard on another path, such as another family's validator that the input is tried against, and is not proposed."""
+    pid, op, k = probe_id(g), OP_FN[g["op"]], g["k"]
+    gap_true = any(op(x, k) for i in gap_ids for x in per_input.get(i, {}).get(pid, []))
+    ok_true = any(op(x, k) for i, h in per_input.items() if i not in gap_ids for x in h.get(pid, []))
+    return gap_true and not ok_true
+
+
+def edits(files, gs, hits, lib, per_input=None, gap_ids=None):
+    """Edits (path, old line, new line, meta) for every guard term the positives contradict (and, given per-input hits and
+    the gap's inputs, only for SUSPECT terms)."""
+    out = []
+    for g in gs:
+        xs = hits.get(probe_id(g)) or []
+        if not xs:
+            continue
+        if per_input is not None and not suspect(g, per_input, set(gap_ids or ())):
+            continue
+        lines = files[g["path"]].split("\n")
+        old = lines[g["line"] - 1]
+        m = IF_RE.match(old.split("//", 1)[0].rstrip())
+        for cond, v, kind in proposals(g, xs, lib):
+            new = old.replace(m.group(2), cond, 1)
+            if new == old:
+                continue
+            out.append({"path": g["path"], "line": g["line"], "old": old, "new": new, "template": "threshold_search",
+                        "value": v, "value_source": "probe", "kind": kind, "lib_freq": 0,
+                        "probe": {"term": g["term"], "op": g["op"], "k": g["k"], "n_hits": len(xs), "x_min": min(xs), "x_max": max(xs)}})
+    return out
+
+
+def positives(ad, m1):
+    """Gap inputs plus the dev inputs that carry a gap input's label (the dev check's own gain labels), sorted, capped."""
+    gin = list(ad._gap_ids(m1)) if hasattr(ad, "_gap_ids") else []
+    by_id = getattr(ad, "by_id", {})
+    labs = {by_id[i].get("label") for i in gin if i in by_id and by_id[i].get("label")}
+    ids = set(i for i in gin if i in by_id) | {m["input_id"] for m in getattr(ad, "meta", []) if m.get("label") in labs}
+    return sorted(ids)[:MAX_POSITIVES]
+
+
+def replay_stderr(ad, artifact, ids, timeout=60):
+    """{input_id: stderr} replaying each input alone through a probe build (so each hit belongs to one input)."""
+    from adapter.protocol import frames as FR, observe as OB
+    out = {}
+    with open(OB.content_for(artifact), "rb") as f:
+        pack = f.read()
+    with tempfile.TemporaryDirectory(prefix="evo_probe_") as tmp:
+        with open(os.path.join(tmp, "content.json"), "wb") as f:
+            f.write(pack)
+        for iid in ids:
+            c = FR.to_session_case(iid, ad._input_bytes(iid))
+            if c is None:
+                continue
+            cp = os.path.join(tmp, "cases.json")
+            with open(cp, "w") as f:
+                json.dump({"schema": 1, "canonicalization": {}, "reference": {}, "cases": [c]}, f)
+            try:
+                p = subprocess.run([artifact, "replay", "--cases", cp, "--out", os.path.join(tmp, "r.json")],
+                                   capture_output=True, text=True, timeout=timeout, check=False)
+                out[iid] = p.stderr
+            except subprocess.TimeoutExpired:
+                out[iid] = ""
+    return out
+
+
+def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64):
+    """Run the threshold search over the localised sites. Returns (edits, info). `unified(path, old_text, new_text)` makes a
+    unified diff; `runner(diff, ids)` -> {id: stderr} (default: build with the adapter, replay each input alone).
+    info: {eligible, probed, positives, violated, probe_built} (probe_built False means no check was spent)."""
+    files, gs = {}, []
+    for s in sites:
+        rel = s.get("path") or s["file"]
+        if rel not in files:
+            try:
+                files[rel] = file_text(rel)
+            except (OSError, ValueError):
+                files[rel] = ""
+        for g in guards(rel, files[rel].split("\n"), range(s["start_line"], s["end_line"] + 1)):
+            if not any(probe_id(g) == probe_id(h) for h in gs):
+                gs.append(g)
+    gs = gs[:max_guards]
+    info = {"eligible": len(gs), "positives": 0, "violated": 0, "probe_built": False}
+    if not gs:
+        return [], info
+    ids = positives(ad, m1)
+    info["positives"] = len(ids)
+    if not ids:
+        return [], info
+    new = probe_edits(files, gs)
+    diff = "".join(unified(p, files[p], new[p]) for p in sorted(new))
+    if runner is None:
+        def runner(d, ii):
+            b = ad.build(d)
+            if not b.get("ok"):
+                return None
+            return replay_stderr(ad, b["artifact"], ii)
+    errs = runner(diff, ids)
+    if errs is None:
+        info["probe_error"] = "probe build failed"
+        return [], info
+    info["probe_built"] = True
+    hits, per_input = {}, {}
+    for iid in ids:
+        per_input[iid] = parse_hits(errs.get(iid, ""))
+        for pid, xs in per_input[iid].items():
+            hits.setdefault(pid, []).extend(xs)
+    gin = set(ad._gap_ids(m1)) if hasattr(ad, "_gap_ids") else set()
+    out = edits(files, gs, hits, lib, per_input, gin)
+    info["violated"] = len({(e["path"], e["line"], e["probe"]["term"]) for e in out})
+    info["hit_sites"] = len(hits)
+    return out, info
