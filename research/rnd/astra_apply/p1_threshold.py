@@ -9,7 +9,7 @@ go/internal sources with the constraint that labelled inputs reaching the guard 
             because another path could make the input malformed. Reported separately.
 
   EVO_GOROOT=... python3 -B p1_threshold.py --work DIR --traffic traffic_dev.jsonl --file go/... --line N --lhs EXPR \
-      --op '>' --family smtp --truth 512
+      --op OP --family FAMILY --truth K
 """
 # ruff: noqa: UP031, SIM115  (research script: %-formatting and short-lived files are deliberate)
 import argparse

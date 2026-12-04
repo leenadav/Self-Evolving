@@ -2,7 +2,7 @@
 """Replay-only dev check of single-literal edits (no go test): per edit, labelled inputs that become correct (gain) and
 inputs whose answer changes to a wrong one (bad). Charged as one build + one corpus replay each.
 
-  python3 -B p1_try.py --work DIR --file go/... --line N --old 128 --new 256 [--new 512 ...]
+  python3 -B p1_try.py --work DIR --file go/... --line N --old K0 --new K1 [--new K2 ...]
 """
 # ruff: noqa: UP031  (research script: %-formatting and short-lived files are deliberate)
 import argparse

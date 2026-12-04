@@ -12,21 +12,21 @@ true branch returns `parsing.Malformed`. Compound or side-effecting left-hand si
 replay records LHS per hit. Positives are the inputs whose expected family is the gap's family; each needs the guard
 false on every hit. The library is every integer literal in go/internal, 679 values, before any frequency truncation.
 
-| | gap A (postgresql, families.go 36-175) | gap B (smtp, http.go 376-532) |
+| | dk3 gap A (its localized family range) | dk3 gap B (its localized family range) |
 |---|---|---|
 | eligible sites / abstained | 4 | 2 |
-| sites whose current constant contradicts a positive | 1: `len(data) != 9` (line 43) | 1: `len(line)+2 > 128` (line 421) |
-| positives reaching it, x range | 16, x = 8 | 18, x in [18, 249] |
+| sites whose current constant contradicts a positive | 1: the knockout's equality guard | 1: the knockout's upper-bound guard |
+| positives reaching it, x range | 16, all with the same x | 18, x in [18, 249] |
 | labelled negatives reaching it | 0 | 0 |
-| library before -> after | 679 -> **1 ({8})** | 679 -> 472 (k >= 249) |
-| known answer retained | yes (8) | yes (512); it ranks 6th by library frequency, after 256, 255, 4096, 1024 and 400 |
+| library before -> after | 679 -> **1 (a singleton)** | 679 -> 472 (k >= 249) |
+| known answer retained | yes (the singleton is the true constant) | yes; it ranks 6th by library frequency among the survivors |
 | cost | 1 build, 648 replays, 41 s | 1 build, 648 replays, 47 s |
 
 **Soundness check.** The constraint is sound for "every labelled positive fixed". It is NOT sound for the frozen dev
 rule, which accepts partial fixes. First counterexample: at gap B, k = 248 is excluded, yet in a replay check it
 fixes 9 of the 10 broken inputs with 0 harm, so it passes the frozen replay rule. Every value I tested at or above
-249 (249, 255, 256, 400, 512, 1024, 4096) fixes all 10 with 0 harm. At gap A, k = 8 fixes all 16 with 0 harm, and
-k = 9 fixes nothing.
+249 (eight values, the true constant among them) fixes all 10 with 0 harm. At gap A, the singleton fixes all 16 with
+0 harm, and the knocked-out value fixes nothing.
 
 ## P2: certified skips
 
@@ -44,30 +44,30 @@ Option B as merged keeps the driver and core rechecks after a dev pass. That rai
 (48 witnesses). With P1, no witnesses exist yet when the inverse is tried, so the P1 row stays at 4. The gate outcome
 is not measured anywhere here: the gate holdout was never read.
 
-Gap B: P1 makes the inverse reachable at all (SYSTEM's list never contains 512). The first survivor tried, 256,
-passes dev. Whether the gate accepts 256 is unknown. If the gate rejects the five values ahead of 512, 512 comes 6th:
-at most 2 + 6 x (dev + submission) = 14 checks.
+Gap B: P1 makes the inverse reachable at all (SYSTEM's list never contains the true constant). The first survivor
+tried passes dev; whether the gate accepts it is unknown. If the gate rejects the five survivors ranked ahead of the
+true constant, it comes 6th: at most 2 + 6 x (dev + submission) = 14 checks.
 
 ## P3: findability and repairability
 
 Key = (payload bytes, transport). The dev traffic has 746 rows and 622 distinct keys. Exactly 1 key carries
-contradictory trusted labels: the 33-byte server greeting `220 localhost Python SMTP 1.4.6`, labelled smtp 10 times
+contradictory trusted labels: a 33-byte server greeting, labelled with gap B's family 10 times
 (family cases) and !malformed 3 times (recorded sessions). **Finder verdict for that key: excluded.** No deterministic
 classifier on this key satisfies both labels. It is also the length SYSTEM acquired for gap B (first_payload_length =
-[33]), while the probe shows the knockout breaks client command lines of 129 to 249 bytes. So gap B's acquisition was
+[33]), while the probe shows the knockout breaks longer client lines (x up to 249). So gap B's acquisition was
 aimed at the excluded key, not at the broken inputs. This is consistent with the finding that M1 compares against the
 flow summary label. **Repair verdicts:** I did not attempt a dependency-exclusion proof. Both gaps are repairable on
 dev (shown above), so any exclusion claimed for them would be false. Baseline checks avoided: 0 on dk3.
 
 ## P4: next discriminating replay
 
-For gap B's surviving pair 256 vs 512: the probe already lists the dev fixtures that tell them apart. There are 3
-inputs reaching line 421 with x = 277, 284 and 291, on which 256 says malformed and 512 does not. All 3 are
+For gap B's surviving pair (the first-ranked survivor vs the true constant): the probe already lists the dev fixtures
+that tell them apart. There are 3 inputs reaching the guard with x = 277, 284 and 291, on which the two disagree. All 3 are
 **unlabelled**, so there is no accessible trusted reference. They distinguish behaviours, not truth. No dev fixture
-has x in (291, 512], so every k >= 292 agrees with 512 on all permitted dev queries, and no adaptive repetition can
+has x between 291 and the true constant, so every k >= 292 agrees with it on all permitted dev queries, and no adaptive repetition can
 separate them on this corpus. Extra cost of finding the fixtures: 0 (they come from the P1 probe). Cost of running
 both candidates on them: 2 builds and 6 replays. Reference acquisition: no channel on dev data. Dev-first comparator:
-it never reaches 512 at all.
+it never reaches the true constant at all.
 
 ## Assumptions: hold or fail on dk3
 

@@ -27,7 +27,7 @@ anchor itself gets wrong. In that case the recheck rejects candidates for an inp
   rechecks for B. That is exactly the dk3 run.
 - Subsumption, measured: a witness rejected 43 of 116 builds, and every one of those 43 was also dev INVALID.
   No witness rejected a candidate that passed the dev check. All 49 witnesses pass on the inverse.
-- The gap A inverse (`!= 9` -> `!= 8`) is at position 51. Its dev verdict is UNKNOWN with replay pass, so it is
+- The gap A inverse (the knockout's one-literal edit reversed) is at position 51. Its dev verdict is UNKNOWN with replay pass, so it is
   submittable under the frozen rule. Gap B's inverse is not in SYSTEM's list.
 
 Checks to reach the first submittable candidate in gap A (CF unit table; core recheck kept unless stated):
@@ -44,12 +44,12 @@ Gap B finds no submittable candidate in its first 64 under any policy. Its probl
 Costs: the table took 116 builds plus dev checks (332 s wall), plus acquisition (3248 s and 3890 s CPU for A and B),
 which is paid once, as in the run. The reordering policies add no observations and no pilot.
 
-## Gap B (value 512)
+## Gap B (the true constant)
 
-The dev traffic does not contain 512 or any SMTP line close to it, so no observation-only construction can identify
-that bound from this data. In the clone, 512 appears only (a) in the error string beside the knocked-out literal
-("SMTP command exceeds 512 bytes"), which is a knockout residue, and therefore a generator leak until the falsifier
-rules on it, and (b) in an IRC sentence of PROTOCOLS.md. None of Astra's measurement-construction results remove that
+The dev traffic does not contain the true constant or any input close to it, so no observation-only construction can
+identify that bound from this data. In the clone, the true constant appears only (a) in the error string beside the
+knocked-out literal, which is a knockout residue, and therefore a generator leak until the falsifier rules on it, and
+(b) in an unrelated sentence of PROTOCOLS.md. None of Astra's measurement-construction results remove that
 limit: they assume controlled inputs that EDv0's passive dev traffic does not provide.
 
 Files: `verdict_table.py`, `policy_sim.py`. The table contains input bytes, so it is not in git. It is at
