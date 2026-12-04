@@ -147,6 +147,7 @@ class TestSearch(unittest.TestCase):
         out, info = TS.search(FakeAd(), [site], {}, {"36": 1}, lambda p: SRC, unified, runner=runner)
         self.assertEqual(calls, [["g1", "p2"]], "positives: gap inputs + same-label inputs, never the negatives")
         self.assertTrue(info["probe_built"])
+        self.assertEqual(len(info["probe_diff_sha256"]), 64)
         self.assertEqual(info["violated"], 1)
         self.assertEqual(out[0]["new"].strip(), "if len(data) < 36 {")
 
