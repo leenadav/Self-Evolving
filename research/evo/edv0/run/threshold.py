@@ -19,6 +19,7 @@ for "every positive fixed"; the dev check still judges each candidate (partial f
 
 Cost: one probe build and one replay of the positives, charged as ONE check by the driver (an observation or probe = 1).
 Python 3.9, standard library only. Orders candidates; it changes no verification, criterion, floor or cap."""
+import hashlib
 import json
 import os
 import re
@@ -296,11 +297,13 @@ def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64):
         return [], info
     new = probe_edits(files, gs)
     diff = "".join(unified(p, files[p], new[p]) for p in sorted(new))
+    info["probe_diff_sha256"] = hashlib.sha256(diff.encode("utf-8")).hexdigest()
     if runner is None:
         def runner(d, ii):
             b = ad.build(d)
             if not b.get("ok"):
                 return None
+            info["probe_artifact_sha256"] = b.get("artifact_sha256")   # the probe build, hashed in the ledger record
             return replay_stderr(ad, b["artifact"], ii)
     errs = runner(diff, ids)
     if errs is None:
