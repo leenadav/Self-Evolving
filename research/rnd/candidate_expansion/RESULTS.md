@@ -35,14 +35,15 @@ with the true fix at rank 88. Stub-gate admissions are dev evidence only; the re
 Files: project files `edv0/threshold_search/dev_loop_tree_cap64.json` and `.run.jsonl`.
 
 ## Follow-up: the other open dev knockouts, probe triage and widened coverage (4 Dec, evening)
+dk3, dk4 and dev sets 1-2 are burned construction sets; results here are construction-set findings (R, dev-derived), not blind evidence.
 Same settings (`dev_run.py --threshold-search tree --cand-cap 64 --base e5c0f90`, stub gate, PYTHONHASHSEED=0). Files in
 project files `edv0/threshold_search/dev_loop_*.json` and `.run.jsonl`. Checks per gap: observation, probe, dev check,
 submission = 4.
 
 | dev set | gap | frozen loop | threshold search (tree) | + probe triage | + widened traffic (2b) |
 |---|---|---|---|---|---|
-| dev_knockouts_3 | A (postgresql) | inverse at position 51; 673 checks (frozen order) | **admitted, 4 checks**, value 8 (the true fix) | | |
-| dev_knockouts_3 | B (smtp) | 512 never generated | **admitted, 4 checks**, value 249 (tight bound; the true value is 512) | | |
+| dev_knockouts_3 | dk3 gap A | inverse at position 51; 673 checks (frozen order) | **admitted, 4 checks**, value 8 (the true fix) | | |
+| dev_knockouts_3 | dk3 gap B | 512 never generated | **admitted, 4 checks**, value 249 (tight bound; the true value is 512) | | |
 | dev_knockouts_2 | ko-rip-version | triage: insufficient evidence | triage: insufficient evidence | **admitted, 4 checks**: `(version != 1 && version != 2)`, the true fix | same |
 | dev_knockouts_2 | ko-rpc-opaque-bound | no gap (0 dev inputs change) | no gap | no gap | **admitted, 4 checks**, bound 160 (true 400) |
 | dev_knockouts_4 | ko-4 | triage: insufficient evidence / abstain | same | not run yet | |
