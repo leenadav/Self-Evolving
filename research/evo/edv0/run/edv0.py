@@ -367,7 +367,7 @@ class Run(object):
                 if tt["claim"] == TS.EXACT_ON_DEV and others:
                     tt = dict(tt, claim="CLASS", reason="other consistent terms")
                 tt["if_negatives_bind"] = g
-                if self.typed_exact_builds and term["op"] in TS.BOUND_OPS and term["neg"]:
+                if getattr(self, "typed_exact_builds", 0) and term["op"] in TS.BOUND_OPS and term["neg"]:
                     tt["with_extra_builds"] = self.exact_by_builds(gid, term, ty, others)
                 v = e["value"]
                 inside = None if not isinstance(v, int) or "lo" not in tt else ((tt["lo"] is None or tt["lo"] <= v) and (tt["hi"] is None or v <= tt["hi"]))
