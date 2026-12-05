@@ -317,6 +317,8 @@ def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64):
             hits.setdefault(pid, []).extend(xs)
     gin = set(ad._gap_ids(m1)) if hasattr(ad, "_gap_ids") else set()
     out = edits(files, gs, hits, lib, per_input, gin)
+    # suspect guard sites, with or without a proposal: the route search (run/route.py) reads them
+    info["suspects"] = sorted({(g["path"], g["line"]) for g in gs if hits.get(probe_id(g)) and suspect(g, per_input, gin)})
     info["violated"] = len({(e["path"], e["line"], e["probe"]["term"]) for e in out})
     info["hit_sites"] = len(hits)
     return out, info

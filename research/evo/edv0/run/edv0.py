@@ -22,7 +22,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from core import checker as C, loop as L, observe as O, store as S, triage as T   # noqa: E402
-from run import contract as K, localize as LZ, operators as OP, threshold as TS
+from run import contract as K, localize as LZ, operators as OP, route as RT, threshold as TS
 
 
 def knowledge_sha256(records):
@@ -131,7 +131,7 @@ class Run(object):
     def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
                  witness_order="dev_first", witness_store="live", threshold_search=False,
-                 threshold_scope="localized", probe_triage=False):
+                 threshold_scope="localized", probe_triage=False, route_search=False):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -154,6 +154,9 @@ class Run(object):
         assert threshold_scope in ("localized", "tree")
         self.threshold_scope = threshold_scope
         self.probe_triage = bool(probe_triage) and self.threshold_search   # needs the search; dev-only opt-in, see evidence()
+        # route search (run/route.py, dev-only opt-in, needs the threshold probe): `return "F"` route lines swapped to the gap's
+        # family when a suspect guard sits in a function naming F; ordered with the threshold candidates
+        self.route_search = bool(route_search) and self.threshold_search
         self.use_length_knowledge = bool(length_knowledge)   # False: the CF's dev-only ablation (with localize="off")
         if not isinstance(cand_cap, int) or cand_cap < 1:
             raise ValueError("cand_cap must be a positive int (checks per gap)")
@@ -185,7 +188,8 @@ class Run(object):
                                                        "m1_vocabulary": vocab, "m1_arm": m1_arm, "expect_m1_arm": expect_m1_arm,
                                                        "adapter_meta": meta, "gate_timeout_s": gate_timeout_s, "gate_worst_case_s": gate_worst_case_s, "after_reject": after_reject,
                                                        "witness_order": witness_order, "witness_store": witness_store,
-                                                       "threshold_search": bool(threshold_search), "threshold_scope": threshold_scope, "probe_triage": bool(probe_triage) and bool(threshold_search), "boundary_share": O.BOUNDARY_SHARE})
+                                                       "threshold_search": bool(threshold_search), "threshold_scope": threshold_scope, "probe_triage": bool(probe_triage) and bool(threshold_search), "boundary_share": O.BOUNDARY_SHARE,
+                                                       **({"route_search": True} if self.route_search else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -277,6 +281,35 @@ class Run(object):
             n_new += 1
         self.store.append("verification", "acquired", dict({"stage": "threshold_search", "gap": gap["id"], "n_new": n_new,
                                                             "n_marked": n_marked}, **info))
+        return cands
+
+    def route_candidates(self, gap, m1, lib, cands):
+        """Route search (run/route.py) on the threshold probe's suspect guard sites; no extra check (the probe is shared).
+        Each edit joins the list marked `route`; an edit equal to an existing candidate marks that one. Logged per gap."""
+        _, info = self._threshold_search(gap, m1, lib)
+        fam, prov = (self.cur or {}).get("gap_family") or (None, None)
+        suspects = [tuple(s) for s in info.get("suspects") or []]
+        files = {p: self.ad.file_text(p) for p in sorted({p for p, _ in suspects})}
+        files.update(library_files(self.ad))
+        found, rinfo = RT.edits(files, suspects, fam)
+        by_diff = {c["diff"]: c for c in cands}
+        n_new = n_marked = 0
+        for e in found:
+            diff = self.line_edit(e["path"], e["line"], e["old"], e["new"], self._unified)
+            if diff is None:
+                continue
+            if diff in by_diff:
+                by_diff[diff].setdefault("meta", {})["route"] = True
+                n_marked += 1
+                continue
+            c = {"candidate_id": "o" + sha(diff)[:16], "diff": diff, "template": "route_search",
+                 "meta": {"value": e["value"], "value_source": "probe", "line": e["line"], "lib_freq": 0, "route": True,
+                          "inputs": {"value": "acquired", "family": prov or "acquired"}}}
+            by_diff[diff] = c
+            cands.append(c)
+            n_new += 1
+        self.store.append("verification", "acquired", dict({"stage": "route_search", "gap": gap["id"], "family_source": prov,
+                                                            "n_suspects": len(suspects), "n_new": n_new, "n_marked": n_marked}, **rinfo))
         return cands
 
     @staticmethod
@@ -377,6 +410,7 @@ class Run(object):
             st.setdefault("file", st["path"][len("go/internal/"):] if st["path"].startswith("go/internal/") else st["path"])
         sites = LZ.order_sites(m1.get("sites") or [], fs)
         self.cur["family_sites"] = fs
+        self.cur["gap_family"] = (fam, prov)
         self.store.append("verification", prov, {"stage": "localize", "gap": gid, "family": fam, "family_source": prov, "basis": basis,
                                                  "sites_source": "acquired: introspection of the clone's source", "mode": mode, "n_family_sites": len(fs), "unsupported_family": self.cur["unsupported_family"],
                                                  "sites": ["%s:%s-%s %s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"),
@@ -442,6 +476,8 @@ class Run(object):
         cands += [c for c in ops if c["diff"] not in seen]
         if getattr(self, "threshold_search", False):
             cands = self.threshold_candidates(gap, m1, lib, cands)
+        if getattr(self, "route_search", False):
+            cands = self.route_candidates(gap, m1, lib, cands)
         if self.labels == "withheld":     # M2 candidates built from supplied labels are not available in this mode
             cands = [c for c in cands if (c.get("meta") or {}).get("value_source") != "labels"]
         for c in cands:
@@ -464,7 +500,7 @@ class Run(object):
             c["meta"]["routed"] = bool(ufam) and c["template"] == "library_register" and ('[%s]' % ufam) in str(c["meta"].get("value"))
         # a vacuous comparison (a length compared with 0 so the guard is constant) goes after every other candidate; never dropped
         def key(c):
-            if c["meta"].get("threshold") and not c["meta"]["vacuous"]:   # probe-certified: first after routing, generator order kept
+            if (c["meta"].get("threshold") or c["meta"].get("route")) and not c["meta"]["vacuous"]:   # probe-certified: first after routing, generator order kept
                 return (1e17 if c["meta"]["routed"] else 0) + 1e16
             return ((1e17 if c["meta"]["routed"] else 0) + (-1e18 if c["meta"]["vacuous"] else 0)
                     + (0 if c["meta"]["family_site_rank"] is None else (nfs - c["meta"]["family_site_rank"]) * 1e12)
