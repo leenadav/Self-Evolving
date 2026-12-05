@@ -173,6 +173,10 @@ class Run(object):
         # meters (dev-only opt-in, plan rev 2 step 2): what each charged check costs (builds, replays, observed values, gate
         # bits, go test runs) in a separate `meters` key of the charge record, plus a per-gap `meters` record. Charge totals,
         # the cap arithmetic and every existing key are unchanged; off: nothing new is written.
+        # Labels: observed_values is a PROXY (= replays) except for the threshold probe (values the probe printed);
+        # m1_observation replays are ASSUMED (= dev traffic size); the gate's own builds/replays and the adapter's
+        # between-sites probe are None (UNMETERED, counted in unmetered_events), so any total is a LOWER BOUND while
+        # unmetered_events > 0. Do not quote a cost per admission from these without that.
         self.meters = bool(meters)
         self._meters = {}
         self.use_length_knowledge = bool(length_knowledge)   # False: the CF's dev-only ablation (with localize="off")
