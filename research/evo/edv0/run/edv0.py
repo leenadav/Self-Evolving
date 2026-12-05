@@ -140,7 +140,8 @@ class Run(object):
     def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
                  witness_order="dev_first", witness_store="live", threshold_search=False,
-                 threshold_scope="localized", probe_triage=False, route_search=False, typed_admission=False, meters=False):
+                 threshold_scope="localized", probe_triage=False, route_search=False, typed_admission=False, meters=False,
+                 typed_exact_builds=0):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -170,6 +171,11 @@ class Run(object):
         # a `typed_admission` record says EXACT-on-dev (R) / CLASS / abstain. It never touches admission, order or stopping.
         self.typed_admission = bool(typed_admission) and self.threshold_search
         self._typing = {}   # gap -> {"terms", "by_diff", ...}; kept off self.cur (cur is logged with the attempt)
+        # typed_exact_builds (dev-only, record-only, needs typed_admission): after an admission, up to N extra builds of the
+        # admitted guard at the constant that lets one negative through, each with a dev replay against the admitted tree.
+        # A negative binds only if letting it through changes a correct answer; the claim with those builds is recorded
+        # beside the one-replay claim. Uncharged (the cap and the loop are unchanged), every build and replay metered.
+        self.typed_exact_builds = int(typed_exact_builds or 0) if self.typed_admission else 0
         # meters (dev-only opt-in, plan rev 2 step 2): what each charged check costs (builds, replays, observed values, gate
         # bits, go test runs) in a separate `meters` key of the charge record, plus a per-gap `meters` record. Charge totals,
         # the cap arithmetic and every existing key are unchanged; off: nothing new is written.
@@ -213,6 +219,7 @@ class Run(object):
                                                        "threshold_search": bool(threshold_search), "threshold_scope": threshold_scope, "probe_triage": bool(probe_triage) and bool(threshold_search), "boundary_share": O.BOUNDARY_SHARE,
                                                        **({"route_search": True} if self.route_search else {}),
                                                        **({"typed_admission": True} if self.typed_admission else {}),
+                                                       **({"typed_exact_builds": self.typed_exact_builds} if self.typed_exact_builds else {}),
                                                        **({"meters": True} if self.meters else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
@@ -364,6 +371,8 @@ class Run(object):
                 if tt["claim"] == TS.EXACT_ON_DEV and others:
                     tt = dict(tt, claim="CLASS", reason="other consistent terms")
                 tt["if_negatives_bind"] = g
+                if getattr(self, "typed_exact_builds", 0) and term["op"] in TS.BOUND_OPS and term["neg"]:
+                    tt["with_extra_builds"] = self.exact_by_builds(gid, term, ty, others)
                 v = e["value"]
                 inside = None if not isinstance(v, int) or "lo" not in tt else ((tt["lo"] is None or tt["lo"] <= v) and (tt["hi"] is None or v <= tt["hi"]))
                 rec.update(tt, admitted_in_class=inside, other_consistent_terms=others, not_enumerated=["route swaps", "two-edit repairs"], op=term["op"], k_before=term["k"], admitted_value=e["value"], path=e["path"], line=e["line"], term=e["term"],
@@ -372,6 +381,47 @@ class Run(object):
                                         "negatives_by": ty.get("negatives_by"), "probe_diff_sha256": ty.get("probe_diff_sha256"),
                                         "probe_artifact_sha256": ty.get("probe_artifact_sha256")})
         self.store.append("verification", "acquired", rec)
+
+    def exact_by_builds(self, gid, term, ty, others):
+        """Record-only: test the negatives nearest the positives first. Build the admitted tree with the term's constant
+        relaxed just past one negative value and replay dev traffic against the admitted build. The negative binds when that
+        changes a correct answer (harm, regression or new collision). The first binding value sets the bound. Returns the
+        claim from the positives plus the binding values, and every build with its cost."""
+        tests, binding = [], []
+        for v in TS.nearest_first(term["op"], term["neg"])[:self.typed_exact_builds]:
+            c = TS.relax_to(term["op"], v)
+            row = {"neg_value": v, "constant": c}
+            tests.append(row)
+            path = term["path"]
+            cur = self.ad.file_text(path).split("\n")[term["line"] - 1]
+            new = TS.term_line(cur, term, c)
+            if new is None or new == cur:
+                row["built"] = False
+                continue
+            diff = self.line_edit(path, term["line"], cur, new, self._unified)
+            if not diff:
+                row["built"] = False
+                continue
+            b = self.ad.build(diff)
+            if not b.get("ok"):
+                row.update(built=False, build_failed=True)
+                self.meter(gid, {"builds": 1, "replays": 0}, charged=False)
+                continue
+            dv = self.ad.dev_verify(b["artifact"], ty["m1"], run_go_test=False) if "run_go_test" in inspect.signature(self.ad.dev_verify).parameters \
+                else self.ad.dev_verify(b["artifact"], ty["m1"])
+            tr = dv.get("trace") or {}
+            row.update(built=True, harm=tr.get("harm"), regressions=tr.get("regressions"), collisions=tr.get("collisions"),
+                       replays=tr.get("inputs"))
+            row["binds"] = bool(tr.get("harm") or tr.get("regressions") or tr.get("collisions"))
+            self.meter(gid, {"builds": 1, "replays": tr.get("inputs"), "observed_values": tr.get("inputs")}, charged=False)
+            if row["binds"]:
+                binding.append(v)
+                break
+        tt = TS.type_term(term["op"], term["pos"], binding)
+        if tt["claim"] == TS.EXACT_ON_DEV and others:
+            tt = dict(tt, claim="CLASS", reason="other consistent terms")
+        return dict(tt, tests=tests, extra_builds=sum(1 for t in tests if t.get("built") or t.get("build_failed")),
+                    extra_replays=sum(t.get("replays") or 0 for t in tests), charged=False)
 
     @staticmethod
     def _unified(path, a, b):
@@ -391,7 +441,7 @@ class Run(object):
                                 typing=getattr(self, "typed_admission", False))
         ty = info.pop("_typing", None)
         if ty is not None:
-            self._typing.setdefault(gap["id"], {}).update(ty, by_diff={}, probe_diff_sha256=info.get("probe_diff_sha256"),
+            self._typing.setdefault(gap["id"], {}).update(ty, by_diff={}, m1=m1, probe_diff_sha256=info.get("probe_diff_sha256"),
                                            probe_artifact_sha256=info.get("probe_artifact_sha256"), positives=info.get("positives"))
         pm = info.pop("_meters", None)
         info["scope"] = getattr(self, "threshold_scope", "localized")
