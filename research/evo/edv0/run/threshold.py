@@ -310,6 +310,8 @@ def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, l
             info["probe_artifact_sha256"] = b.get("artifact_sha256")   # the probe build, hashed in the ledger record
             return replay_stderr(ad, b["artifact"], ii)
     errs = runner(diff, ids)
+    # popped by the driver before logging (--meters): one build, one replay per input, the values the probe printed
+    info["_meters"] = {"builds": 1, "replays": len(ids), "observed_values": sum(len(v) for x in (errs or {}).values() for v in parse_hits(x).values())}
     if errs is None:
         info["probe_error"] = "probe build failed"
         return [], info

@@ -118,6 +118,15 @@ def is_plain_reject(reason_class):
     return rc != "gate-halted" and not rc.startswith("error:")
 
 
+
+def go_runs(go):
+    """1 when a dev check ran the Go tests (any result but skipped), 0 when it did not, None when the trace cannot say."""
+    if isinstance(go, dict):
+        go = go.get("result")
+    if go is None:
+        return None
+    return int(go not in ("skipped", "off"))
+
 class GateTimeoutVoid(Exception):
     """A gate view did not arrive in time. The gate may still decide later and move D_k without the run knowing, so the run is
     VOID: it stops at once and run_end says "inconclusive: gate timeout" (CF option 2, PI 02:33Z). Same rule for every arm."""
@@ -131,7 +140,7 @@ class Run(object):
     def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
                  witness_order="dev_first", witness_store="live", threshold_search=False,
-                 threshold_scope="localized", probe_triage=False, route_search=False):
+                 threshold_scope="localized", probe_triage=False, route_search=False, meters=False):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -157,6 +166,11 @@ class Run(object):
         # route search (run/route.py, dev-only opt-in, needs the threshold probe): `return "F"` route lines swapped to the gap's
         # family when a suspect guard sits in a function naming F; ordered with the threshold candidates
         self.route_search = bool(route_search) and self.threshold_search
+        # meters (dev-only opt-in, plan rev 2 step 2): what each charged check costs (builds, replays, observed values, gate
+        # bits, go test runs) in a separate `meters` key of the charge record, plus a per-gap `meters` record. Charge totals,
+        # the cap arithmetic and every existing key are unchanged; off: nothing new is written.
+        self.meters = bool(meters)
+        self._meters = {}
         self.use_length_knowledge = bool(length_knowledge)   # False: the CF's dev-only ablation (with localize="off")
         if not isinstance(cand_cap, int) or cand_cap < 1:
             raise ValueError("cand_cap must be a positive int (checks per gap)")
@@ -189,7 +203,8 @@ class Run(object):
                                                        "adapter_meta": meta, "gate_timeout_s": gate_timeout_s, "gate_worst_case_s": gate_worst_case_s, "after_reject": after_reject,
                                                        "witness_order": witness_order, "witness_store": witness_store,
                                                        "threshold_search": bool(threshold_search), "threshold_scope": threshold_scope, "probe_triage": bool(probe_triage) and bool(threshold_search), "boundary_share": O.BOUNDARY_SHARE,
-                                                       **({"route_search": True} if self.route_search else {})})
+                                                       **({"route_search": True} if self.route_search else {}),
+                                                       **({"meters": True} if self.meters else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -327,9 +342,12 @@ class Run(object):
             cap = 4000
         found, info = TS.search(self.ad, sites, m1, lib, self.ad.file_text, self._unified,
                                 runner=getattr(self, "probe_runner", None), max_guards=cap, labels=self.labels)
+        pm = info.pop("_meters", None)
         info["scope"] = getattr(self, "threshold_scope", "localized")
         if info.get("probe_built"):
-            self.charge("probe", gap=gap["id"], template="threshold_search")
+            self.charge("probe", gap=gap["id"], template="threshold_search", meters=pm)
+        elif pm and getattr(self, "meters", False):   # a probe build that failed is not charged; its cost is still metered
+            self.meter(gap["id"], pm, charged=False)
         cache[gap["id"]] = (found, info)
         return found, info
 
@@ -355,13 +373,31 @@ class Run(object):
             return None
         return diff or None
 
-    def charge(self, kind, gap=None, **detail):
-        """One charged check for the current gap, as a ledger event (the prefix replay counts these). Returns the gap's total."""
+    def charge(self, kind, gap=None, meters=None, **detail):
+        """One charged check for the current gap, as a ledger event (the prefix replay counts these). Returns the gap's total.
+        meters: what the check cost (logged only with --meters, in its own key; never counted toward the cap)."""
         gid = gap or (self.cur or {}).get("gap")
         self.checks[gid] = self.checks.get(gid, 0) + 1
+        if getattr(self, "meters", False):
+            detail = dict(detail, meters=self.meter(gid, meters or {}, charged=True))
         self.store.append("verification", "acquired", dict({"stage": "charge", "gap": gid, "kind": kind, "check_n": self.checks[gid],
                                                              "cap": self.cap}, **detail))
         return self.checks[gid]
+
+    METERS = ("builds", "replays", "observed_values", "go_tests", "gate_bits")
+
+    def meter(self, gid, m, charged):
+        """Add one event's meters to the gap's totals (charged and uncharged kept apart). Returns the event's meters, with
+        None for a quantity this event cannot see (not 0)."""
+        out = {k: m.get(k) for k in self.METERS}
+        tot = self._meters.setdefault(gid, {"charged": {k: 0 for k in self.METERS}, "uncharged": {k: 0 for k in self.METERS},
+                                            "unmetered_events": 0})
+        side = tot["charged" if charged else "uncharged"]
+        for k, v in out.items():
+            side[k] += v or 0
+        if any(out[k] is None for k in ("builds", "replays")):
+            tot["unmetered_events"] += 1
+        return out
 
     def check_counts(self):
         """Per gap: the binding count (one replayed witness input = 1 check, CF ruling 21:20Z) and a sensitivity count where
@@ -564,7 +600,9 @@ class Run(object):
             b = self.ad.build(c["diff"])
             if not b.get("ok"):     # not built, so not verified: logged, not charged
                 tally["build_failed"] += 1
-                self.store.append("verification", "acquired", {"stage": "build_failed", "gap": gap["id"], "candidate_id": c["candidate_id"]})
+                self.store.append("verification", "acquired", dict({"stage": "build_failed", "gap": gap["id"], "candidate_id": c["candidate_id"]},
+                                                                   **({"meters": self.meter(gap["id"], {"builds": 1, "replays": 0}, charged=False)}
+                                                                      if getattr(self, "meters", False) else {})))
                 continue
             tally["built"] += 1
             built.add(c["diff"])
@@ -576,7 +614,10 @@ class Run(object):
                 if r == "cut":
                     break
             dv = self.dev_check(c["artifact"], m1)
-            self.charge("candidate_verified", candidate_id=c["candidate_id"], verdict=dv["verdict"])
+            tr = dv.get("trace") or {}
+            self.charge("candidate_verified", candidate_id=c["candidate_id"], verdict=dv["verdict"],
+                        meters={"builds": 1, "replays": tr.get("inputs"), "observed_values": tr.get("inputs"),
+                                "go_tests": go_runs(tr.get("go_test")), "gate_bits": 0})
             gin = self.gap_inputs(m1)
             for w in dv.get("witnesses", []):
                 if w.get("in_gap") or (w.get("input_hex") in gin) or (w.get("input_id") in gin):
@@ -613,7 +654,8 @@ class Run(object):
             if self.budget_left() <= 0:
                 break
             v = self.ad.rerun(w["payload"], c["artifact"])
-            self.charge("witness_recheck", by="driver", candidate_id=c["candidate_id"], witness=w.get("id") or (w.get("payload") or {}).get("input_id"), verdict=v)
+            self.charge("witness_recheck", by="driver", candidate_id=c["candidate_id"], witness=w.get("id") or (w.get("payload") or {}).get("input_id"), verdict=v,
+                        meters={"builds": 0, "replays": 1, "observed_values": 1, "go_tests": 0, "gate_bits": 0})
             wv.append(v)
             if v == C.INVALID:
                 break
@@ -678,7 +720,8 @@ class Run(object):
     def rerun(self, w, cand):
         """The core's recheck of accumulated witnesses on the chosen candidate: each one is a charged check too."""
         v = self.ad.rerun(w["payload"], cand["artifact"])
-        self.charge("witness_recheck", by="core", candidate_id=cand.get("candidate_id"), witness=w.get("id") or (w.get("payload") or {}).get("input_id"), verdict=v)
+        self.charge("witness_recheck", by="core", candidate_id=cand.get("candidate_id"), witness=w.get("id") or (w.get("payload") or {}).get("input_id"), verdict=v,
+                    meters={"builds": 0, "replays": 1, "observed_values": 1, "go_tests": 0, "gate_bits": 0})
         return v
 
     def _submit(self, gap, cand):
@@ -692,7 +735,8 @@ class Run(object):
         rid = "r%04d-%s" % (len(self.history), cand["candidate_id"][:20])
         req = {"request_id": rid, "gap_id": gap["id"], "parent_tree": self.ad.tree_id(), "diff": cand["diff"],
                "artifact_sha256": cand["artifact_sha256"], "dev_trace_sha256": sha(tr), "economics": econ}
-        self.charge("submission", request_id=req.get("request_id"))
+        # one accept/reject bit back; the gate's own builds and replays run in its namespace and are not visible here
+        self.charge("submission", request_id=req.get("request_id"), meters={"builds": None, "replays": None, "gate_bits": 1})
         self.gate.submit(req)
         res = self.gate.result(rid)
         cur["gate"] = {"kind": self.gate.kind, "request_id": rid, "result": res}
@@ -779,13 +823,14 @@ class Run(object):
         gid = gap_key(m1)
         tried.add(gid)
         self.cur = {"gap": gid, "m1_gap_id": m1.get("gap_id"), "stage": None, "contract": contract}
-        self.charge("m1_observation")
+        n_in = len(getattr(self.ad, "meta", None) or []) or None   # M1 replays the whole dev traffic on the current build
+        self.charge("m1_observation", meters={"builds": 0, "replays": n_in, "observed_values": n_in, "go_tests": 0, "gate_bits": 0})
         t0 = cpu_s()
         m1 = self.localize(m1, gid)
         probe = needs_probe(m1.get("sites") or [])
         if probe and hasattr(self.ad, "probe"):
             p0 = cpu_s()
-            self.charge("probe")
+            self.charge("probe", meters={"builds": None, "replays": None})   # the adapter's between-sites probe: not visible here
             m1 = self.ad.probe(m1, probe) or m1
             self.store.append("verification", "acquired", {"stage": "probe", "gap": gid, "between": probe, "discovery_cpu_s": round(cpu_s() - p0, 6)})
         self.loop.submit({"id": gid, "m1": m1})
@@ -799,6 +844,10 @@ class Run(object):
         rec = {k: v for k, v in self.cur.items() if k != "m1_orig"}
         rec.update(outcome=self.cur["stage"], stage="attempt")
         self.store.append("verification", "acquired", rec)
+        if getattr(self, "meters", False):
+            self.store.append("verification", "acquired", dict({"stage": "meters", "gap": gid, "checks": self.checks.get(gid, 0),
+                                                                "candidates_constructed": self.cur.get("n_candidates")},
+                                                               **self._meters.get(gid, {})))
         if "econ" in self.cur:
             self.store.append("verification", "acquired", {"stage": "econ", "gap": gid, "economics_decides": DECIDE, **self.cur["econ"]})
         if r["label"] == "missing_capability":
