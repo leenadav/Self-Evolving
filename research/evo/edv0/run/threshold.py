@@ -355,6 +355,8 @@ def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, l
     other = {i for g in (getattr(ad, "report", None) or {}).get("gaps") or [] for i in (g.get("input_cluster") or {}).get("input_ids") or []} - gin
     negs = negatives(ad, m1, labels, gin | other | set(ids)) if typing else []
     errs = runner(diff, ids + negs)   # the negatives (typing only) ride on the same probe build and the same replay batch
+    # popped by the driver before logging (--meters): one build, one replay per input (negatives included), the values printed
+    info["_meters"] = {"builds": 1, "replays": len(ids) + len(negs), "observed_values": sum(len(v) for x in (errs or {}).values() for v in parse_hits(x).values())}
     if errs is None:
         info["probe_error"] = "probe build failed"
         return [], info
