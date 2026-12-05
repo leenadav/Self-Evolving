@@ -92,7 +92,9 @@ original traffic. All flags = `--threshold-search tree --probe-triage --route-se
 | S3-B | dev-invalid, 62 built (63) | admitted (4) | tight bound, not the true bound |
 | S4-1 | triage stop (1) | admitted (12) | true fix (a second S4 gap closes with it) |
 
-Totals over the 8 knockouts: gaps observed 7 -> 8; admitted 2 -> 8 (6 true fixes, 2 tight bounds); checks 260 -> 40.
+Totals over the 8 knockouts: gaps observed 7 -> 8; admitted by the stub gate 2 -> 8; checks 260 -> 40 (stub gate,
+cap 64). The 2 tight bounds (S2-b, S3-B) are false admissions by criterion v2, so correct admissions are 2 -> 6 of 8.
+"True fix" means the tree after admission equals the base (dev-derived, R), not a real-gate result.
 After all flags, every tree equals the base except the two tight bounds (and a blank line where a registration returns).
 The stub gate admits on the dev check; none of this says what the real gate would admit (holdout gain over frozen cases is
 not measured here).
