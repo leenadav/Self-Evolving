@@ -410,7 +410,8 @@ class Run(object):
             st.setdefault("file", st["path"][len("go/internal/"):] if st["path"].startswith("go/internal/") else st["path"])
         sites = LZ.order_sites(m1.get("sites") or [], fs)
         self.cur["family_sites"] = fs
-        self.cur["gap_family"] = (fam, prov)
+        if getattr(self, "route_search", False):   # cur is logged with the attempt: only set when the flag is on (flag-off ledger unchanged)
+            self.cur["gap_family"] = (fam, prov)
         self.store.append("verification", prov, {"stage": "localize", "gap": gid, "family": fam, "family_source": prov, "basis": basis,
                                                  "sites_source": "acquired: introspection of the clone's source", "mode": mode, "n_family_sites": len(fs), "unsupported_family": self.cur["unsupported_family"],
                                                  "sites": ["%s:%s-%s %s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"),

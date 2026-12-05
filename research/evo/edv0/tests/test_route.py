@@ -91,6 +91,7 @@ class DriverWiring(unittest.TestCase):
         _, s0, recs0 = self.run_toy(threshold_search=True)
         _, s1, recs1 = self.run_toy(threshold_search=True, route_search=True)
         self.assertNotIn("route_search", recs0[0])
+        self.assertFalse(any("gap_family" in p for p in recs0), "flag off: the attempt record is unchanged")
         self.assertTrue(recs1[0]["route_search"])
         rs = [p for p in recs1 if p.get("stage") == "route_search"]
         self.assertTrue(rs and all(p["n_new"] == 0 for p in rs))
