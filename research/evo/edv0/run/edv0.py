@@ -402,13 +402,16 @@ class Run(object):
             if not diff:
                 row["built"] = False
                 continue
+            slots = self._cand_slots()
             b = self.ad.build(diff)
             if not b.get("ok"):
+                self._park_extra(gid, slots)
                 row.update(built=False, build_failed=True)
                 self.meter(gid, {"builds": 1, "replays": 0}, charged=False)
                 continue
             dv = self.ad.dev_verify(b["artifact"], ty["m1"], run_go_test=False) if "run_go_test" in inspect.signature(self.ad.dev_verify).parameters \
                 else self.ad.dev_verify(b["artifact"], ty["m1"])
+            self._park_extra(gid, slots)
             tr = dv.get("trace") or {}
             row.update(built=True, harm=tr.get("harm"), regressions=tr.get("regressions"), collisions=tr.get("collisions"),
                        replays=tr.get("inputs"))
@@ -422,6 +425,22 @@ class Run(object):
             tt = dict(tt, claim="CLASS", reason="other consistent terms")
         return dict(tt, tests=tests, extra_builds=sum(1 for t in tests if t.get("built") or t.get("build_failed")),
                     extra_replays=sum(t.get("replays") or 0 for t in tests), charged=False)
+
+    def _cand_slots(self):
+        """The adapter numbers candidate builds by the count of cand/ entries: the slots present before an extra build."""
+        d = os.path.join(getattr(self.ad, "workdir", None) or "", "cand")
+        return set(os.listdir(d)) if getattr(self.ad, "workdir", None) and os.path.isdir(d) else None
+
+    def _park_extra(self, gid, before):
+        """Move an extra (record-only) build out of cand/ into cand_extra/, so the next real candidate gets the slot it gets
+        without the flag and the ledger's artifact paths match the run without --typed-exact-builds. Projections are cached
+        by artifact sha256, so the move changes no reading."""
+        if before is None:
+            return
+        wd = self.ad.workdir
+        for d in sorted(set(os.listdir(os.path.join(wd, "cand"))) - before):
+            os.makedirs(os.path.join(wd, "cand_extra"), exist_ok=True)
+            os.rename(os.path.join(wd, "cand", d), os.path.join(wd, "cand_extra", "%s_%s_%d" % (gid, d, len(os.listdir(os.path.join(wd, "cand_extra"))))))
 
     @staticmethod
     def _unified(path, a, b):
