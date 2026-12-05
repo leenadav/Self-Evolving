@@ -8,6 +8,8 @@
                                                              # also a case whose REFERENCE ANSWER is a dev family, though its id
                                                              # does not name it (e.g. stream/messaging-44-onc-sys-gids is onc-rpc);
                                                              # without it such a case is only in the 1/4 control sample by chance
+  python3 make_traffic.py CASES_JSON OUTDIR - BASE all       # every stream/datagram case, no control sampling (dev reach: the
+                                                             # 1/4 sample leaves 3/4 of the other families' cases out)
 
 Rows: {input_id, transport, hex, label, provenance: "supplied", source, split}
   label   the reference's answer: the application protocol when status is "identified", else "!" + status
@@ -30,13 +32,13 @@ def label_of(c):
     return obs["application_protocol"] if obs.get("status") == "identified" and obs.get("application_protocol") else "!" + str(obs.get("status"))
 
 
-def rows(cases, src_sha, families=FAMILIES, base="352b00c", by_label=False):
+def rows(cases, src_sha, families=FAMILIES, base="352b00c", by_label=False, every=False):
     out = []
     for c in cases:
         if c["kind"] not in ("stream", "datagram") or c.get("config") or c.get("hint"):
             continue
         h = hashlib.sha256(c["id"].encode()).hexdigest()
-        fam = any(f in c["id"] or f == c.get("label") or (by_label and f == label_of(c)) for f in families)
+        fam = every or any(f in c["id"] or f == c.get("label") or (by_label and f == label_of(c)) for f in families)
         if not fam and h[0] not in "0123":
             continue
         hexs = c["payload"] if c["kind"] == "datagram" else "".join(c["chunks"])
@@ -49,10 +51,10 @@ def rows(cases, src_sha, families=FAMILIES, base="352b00c", by_label=False):
     return out
 
 
-def main(path, outdir, families=FAMILIES, base="352b00c", by_label=False):
+def main(path, outdir, families=FAMILIES, base="352b00c", by_label=False, every=False):
     with open(path, "rb") as f:
         raw = f.read()
-    rs = rows(json.loads(raw)["cases"], hashlib.sha256(raw).hexdigest(), families, base, by_label)
+    rs = rows(json.loads(raw)["cases"], hashlib.sha256(raw).hexdigest(), families, base, by_label, every)
     os.makedirs(outdir, exist_ok=True)
     for split in ("dev", "holdout"):
         with open(os.path.join(outdir, "traffic_%s.jsonl" % split), "w") as f:
@@ -63,9 +65,11 @@ def main(path, outdir, families=FAMILIES, base="352b00c", by_label=False):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (3, 5, 6) or (len(sys.argv) == 6 and sys.argv[5] != "by-label"):
+    if len(sys.argv) not in (3, 5, 6) or (len(sys.argv) == 6 and sys.argv[5] not in ("by-label", "all")):
         sys.exit(__doc__)
-    if len(sys.argv) >= 5:
+    if len(sys.argv) == 6 and sys.argv[5] == "all":
+        main(sys.argv[1], sys.argv[2], (), sys.argv[4], every=True)
+    elif len(sys.argv) >= 5:
         main(sys.argv[1], sys.argv[2], tuple(sys.argv[3].split(",")), sys.argv[4], len(sys.argv) == 6)
     else:
         main(sys.argv[1], sys.argv[2])

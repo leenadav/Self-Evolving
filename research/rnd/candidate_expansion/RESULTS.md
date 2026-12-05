@@ -73,3 +73,23 @@ check: the probe is shared.
 |---|---|---|---|
 | dev_knockouts_4 | ko-4 gap 1 | 64 checks, 61 built, 61 dev-invalid, not admitted | **admitted, 12 checks** (5 built; the 3rd route proposal is the true fix; tree equals the base), gap 2 closed with it |
 | dev set 1 | ko-tplink (registration) | already admitted by `operators.library_register`, routed first, 4 checks | same (no route proposal) |
+
+## Full-coverage dev traffic (5 Dec, morning)
+Why 247 of 747 guard terms are never reached: make_traffic.py keeps every case of the dev families but only a 1/4 control
+sample of the other families' parity cases, so 3/4 of those families' inputs are left out (whole families such as TLS
+and DTLS are absent from dev_traffic). `make_traffic.py CASES OUT - BASE all` (new, opt-in; the default and `by-label`
+outputs are byte-identical to before) takes every stream/datagram case of the same frozen parity file, with the same
+deterministic dev/holdout split: 2,526 dev rows, 2,519 holdout (1,681 distinct dev inputs after the adapter's dedup).
+Project files `edv0/dev_traffic_full/` (with SHA256SUMS).
+
+| dev traffic | terms reached (of 747) | bound terms reached (of 464) | bound edges hit | halve bands hit | `!=` values hit |
+|---|---|---|---|---|---|
+| dev_traffic (1/4 sample) | 500 | 309 | 58 | 94 | 188 |
+| + 2 edge-mutation rounds | 500 | 309 | 89 | 112 | 188 |
+| full | 608 | 376 | 88 | 128 | 229 |
+| full + 2 edge-mutation rounds | 608 | 376 | 120 | 153 | 229 |
+
+So a boundary knockout on 120 bound terms is now visible on dev traffic (58 before), and any knockout at all can be
+seen on 608 terms (500 before). Still unreachable: 139 terms. 1,374 parity cases need a hint or a non-default config
+(the adapter replays with the default config), and 9 families appear only there; the 1,055 session cases are not
+replayed either. Reaching those needs an adapter change, so it is not done here.
