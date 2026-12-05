@@ -320,7 +320,8 @@ class Run(object):
         return cands
 
     def type_admission(self, gid, diff):
-        """Record-only (dev): the sound type of an admitted threshold edit (run/threshold.py type_term). Nothing reads it."""
+        """Record-only (dev): the sound type of an admitted threshold edit (run/threshold.py type_term). Nothing reads it.
+        One replay shows which constants the positives allow (the claim); the negatives' envelope is recorded, not used."""
         ty = self._typing.get(gid) or {}
         e = (ty.get("by_diff") or {}).get(diff)
         fam, prov = ty.get("family") or (None, None)
@@ -332,13 +333,18 @@ class Run(object):
             if term is None:
                 rec.update(claim="untyped", reason="term not typed")
             else:
-                tt = TS.type_term(term["op"], term["pos"], term["neg"])
+                # G from one replay is an envelope, not a bound: a negative the term rejects on the probe build may be
+                # rejected by a LATER guard once the term is relaxed (dev set 2's opaque bound: the true constant falls
+                # outside G). So the claim comes from the positives alone; what G would say is recorded beside it.
+                g = TS.type_term(term["op"], term["pos"], term["neg"])
+                tt = TS.type_term(term["op"], term["pos"], [])
                 # sound rule (one program, not one constant): any OTHER proposed term with a consistent repair is another
                 # program the dev data allows, so the claim is CLASS. Route swaps and two-edit repairs are not enumerated.
                 others = sorted("%s:%d#%d" % (v["path"], v["line"], v["term"]) for v in ty["terms"].values()
-                                if v is not term and TS.type_term(v["op"], v["pos"], v["neg"])["claim"] != "abstain")
+                                if v is not term and TS.type_term(v["op"], v["pos"], [])["claim"] != "abstain")
                 if tt["claim"] == TS.EXACT_ON_DEV and others:
                     tt = dict(tt, claim="CLASS", reason="other consistent terms")
+                tt["if_negatives_bind"] = g
                 v = e["value"]
                 inside = None if not isinstance(v, int) or "lo" not in tt else ((tt["lo"] is None or tt["lo"] <= v) and (tt["hi"] is None or v <= tt["hi"]))
                 rec.update(tt, admitted_in_class=inside, other_consistent_terms=others, not_enumerated=["route swaps", "two-edit repairs"], op=term["op"], k_before=term["k"], admitted_value=e["value"], path=e["path"], line=e["line"], term=e["term"],

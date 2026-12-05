@@ -85,19 +85,23 @@ class DriverRecord(unittest.TestCase):
         E.Run.type_admission(f, "G", "OTHER")
         E.Run.type_admission(f, "H", "D")
         r = recs[0]
-        self.assertEqual((r["claim"], r["lo"], r["hi"], r["admitted_in_class"], r["record_only"]), ("CLASS", 21, 36, True, True))
+        self.assertEqual((r["claim"], r["lo"], r["hi"], r["admitted_in_class"], r["record_only"]), ("CLASS", None, 36, True, True))
+        self.assertEqual(r["if_negatives_bind"], {"claim": "CLASS", "lo": 21, "hi": 36})
         self.assertEqual([x["claim"] for x in recs[1:]], ["untyped", "untyped"])
 
-    def test_exact_needs_one_program(self):
+    def test_negatives_never_shrink_the_claim(self):
+        """A negative the term rejects may be rejected by a later guard once the term is relaxed: G is recorded beside the
+        claim, never used. Dev set 2's opaque bound: G conflicts with the positives although the true constant is valid."""
         from run import edv0 as E
-        t1 = {"path": "f.go", "line": 4, "term": 0, "op": "<", "k": 37, "pos": [36], "neg": [35]}
+        t1 = {"path": "f.go", "line": 4, "term": 0, "op": ">", "k": 100, "pos": [160], "neg": [108]}
         t2 = {"path": "f.go", "line": 9, "term": 0, "op": ">", "k": 3, "pos": [5], "neg": []}
-        by = {"D": {"path": "f.go", "line": 4, "term": 0, "value": 36}}
+        by = {"D": {"path": "f.go", "line": 4, "term": 0, "value": 160}}
         f, recs = self.fake({"G": {"terms": {"a": t1}, "by_diff": by}, "H": {"terms": {"a": t1, "b": t2}, "by_diff": by}})
         E.Run.type_admission(f, "G", "D")
         E.Run.type_admission(f, "H", "D")
-        self.assertEqual([r["claim"] for r in recs], [TS.EXACT_ON_DEV, "CLASS"])
-        self.assertEqual(recs[1]["other_consistent_terms"], ["f.go:9#0"])
+        self.assertEqual([(r["claim"], r["lo"], r["hi"]) for r in recs], [("CLASS", 160, None)] * 2)
+        self.assertEqual(recs[0]["if_negatives_bind"]["claim"], "abstain")
+        self.assertEqual((recs[0]["other_consistent_terms"], recs[1]["other_consistent_terms"]), ([], ["f.go:9#0"]))
 
 
 class DriverWiring(unittest.TestCase):
