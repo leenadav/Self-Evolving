@@ -63,6 +63,18 @@ class Meters(unittest.TestCase):
         sub = [p for p in recs if p.get("stage") == "charge" and p["kind"] == "submission"]
         self.assertTrue(sub and all(p["meters"]["gate_bits"] == 1 and p["meters"]["builds"] is None for p in sub))
 
+    def test_probe_meters_count_the_negatives(self):
+        from run import threshold as TS
+        import test_threshold as TT
+        import test_typed_admission as TA
+        site = {"path": "f.go", "start_line": 1, "end_line": len(TT.LINES)}
+        pid = "f_go_%d_0" % TT.line_of("len(data) < 37")
+        run = lambda d, ids: {i: "EVOPROBE%s 36\n" % pid for i in ids}
+        _, i0 = TS.search(TA.Ad(), [site], {}, {}, lambda p: TT.SRC, TT.unified, runner=run)
+        _, i1 = TS.search(TA.Ad(), [site], {}, {}, lambda p: TT.SRC, TT.unified, runner=run, typing=True, labels="withheld")
+        self.assertEqual((i0["_meters"]["replays"], i1["_meters"]["replays"]), (2, 4), "typing's negatives are metered replays")
+        self.assertEqual((i0["_meters"]["observed_values"], i1["_meters"]["observed_values"]), (2, 4))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -140,7 +140,7 @@ class Run(object):
     def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
                  witness_order="dev_first", witness_store="live", threshold_search=False,
-                 threshold_scope="localized", probe_triage=False, route_search=False, meters=False):
+                 threshold_scope="localized", probe_triage=False, route_search=False, typed_admission=False, meters=False):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -166,6 +166,10 @@ class Run(object):
         # route search (run/route.py, dev-only opt-in, needs the threshold probe): `return "F"` route lines swapped to the gap's
         # family when a suspect guard sits in a function naming F; ordered with the threshold candidates
         self.route_search = bool(route_search) and self.threshold_search
+        # typed admission (record-only, dev): for an admitted threshold edit, the negatives ride on the probe's own replay and
+        # a `typed_admission` record says EXACT-on-dev (R) / CLASS / abstain. It never touches admission, order or stopping.
+        self.typed_admission = bool(typed_admission) and self.threshold_search
+        self._typing = {}   # gap -> {"terms", "by_diff", ...}; kept off self.cur (cur is logged with the attempt)
         # meters (dev-only opt-in, plan rev 2 step 2): what each charged check costs (builds, replays, observed values, gate
         # bits, go test runs) in a separate `meters` key of the charge record, plus a per-gap `meters` record. Charge totals,
         # the cap arithmetic and every existing key are unchanged; off: nothing new is written.
@@ -204,6 +208,7 @@ class Run(object):
                                                        "witness_order": witness_order, "witness_store": witness_store,
                                                        "threshold_search": bool(threshold_search), "threshold_scope": threshold_scope, "probe_triage": bool(probe_triage) and bool(threshold_search), "boundary_share": O.BOUNDARY_SHARE,
                                                        **({"route_search": True} if self.route_search else {}),
+                                                       **({"typed_admission": True} if self.typed_admission else {}),
                                                        **({"meters": True} if self.meters else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
@@ -284,6 +289,8 @@ class Run(object):
             diff = self.line_edit(e["path"], e["line"], e["old"], e["new"], unified)
             if diff is None:
                 continue
+            if gap["id"] in self._typing:
+                self._typing[gap["id"]]["by_diff"][diff] = {"path": e["path"], "line": e["line"], "term": e["probe"]["term"], "value": e["value"]}
             if diff in by_diff:
                 by_diff[diff].setdefault("meta", {})["threshold"] = True
                 n_marked += 1
@@ -327,6 +334,41 @@ class Run(object):
                                                             "n_suspects": len(suspects), "n_new": n_new, "n_marked": n_marked}, **rinfo))
         return cands
 
+    def type_admission(self, gid, diff):
+        """Record-only (dev): the sound type of an admitted threshold edit (run/threshold.py type_term). Nothing reads it.
+        One replay shows which constants the positives allow (the claim); the negatives' envelope is recorded, not used."""
+        ty = self._typing.get(gid) or {}
+        e = (ty.get("by_diff") or {}).get(diff)
+        fam, prov = ty.get("family") or (None, None)
+        rec = {"stage": "typed_admission", "gap": gid, "family": fam, "family_source": prov, "record_only": True}
+        if e is None or "terms" not in ty:
+            rec.update(claim="untyped", reason="not a threshold-search edit" if "terms" in ty else "no probe typing for this gap")
+        else:
+            term = next((v for v in ty["terms"].values() if (v["path"], v["line"], v["term"]) == (e["path"], e["line"], e["term"])), None)
+            if term is None:
+                rec.update(claim="untyped", reason="term not typed")
+            else:
+                # G from one replay is an envelope, not a bound: a negative the term rejects on the probe build may be
+                # rejected by a LATER guard once the term is relaxed (dev set 2's opaque bound: the true constant falls
+                # outside G). So the claim comes from the positives alone; what G would say is recorded beside it.
+                g = TS.type_term(term["op"], term["pos"], term["neg"])
+                tt = TS.type_term(term["op"], term["pos"], [])
+                # sound rule (one program, not one constant): any OTHER proposed term with a consistent repair is another
+                # program the dev data allows, so the claim is CLASS. Route swaps and two-edit repairs are not enumerated.
+                others = sorted("%s:%d#%d" % (v["path"], v["line"], v["term"]) for v in ty["terms"].values()
+                                if v is not term and TS.type_term(v["op"], v["pos"], [])["claim"] != "abstain")
+                if tt["claim"] == TS.EXACT_ON_DEV and others:
+                    tt = dict(tt, claim="CLASS", reason="other consistent terms")
+                tt["if_negatives_bind"] = g
+                v = e["value"]
+                inside = None if not isinstance(v, int) or "lo" not in tt else ((tt["lo"] is None or tt["lo"] <= v) and (tt["hi"] is None or v <= tt["hi"]))
+                rec.update(tt, admitted_in_class=inside, other_consistent_terms=others, not_enumerated=["route swaps", "two-edit repairs"], op=term["op"], k_before=term["k"], admitted_value=e["value"], path=e["path"], line=e["line"], term=e["term"],
+                           n_pos_values=len(term["pos"]), n_neg_values=len(term["neg"]),
+                           experiments={"positives": ty.get("positives"), "negatives": ty.get("n_negatives"),
+                                        "negatives_by": ty.get("negatives_by"), "probe_diff_sha256": ty.get("probe_diff_sha256"),
+                                        "probe_artifact_sha256": ty.get("probe_artifact_sha256")})
+        self.store.append("verification", "acquired", rec)
+
     @staticmethod
     def _unified(path, a, b):
         return "".join(difflib.unified_diff(a.splitlines(True), b.splitlines(True), "a/" + path, "b/" + path))
@@ -341,7 +383,12 @@ class Run(object):
             sites += [{"path": p, "start_line": 1, "end_line": t.count("\n") + 1} for p, t in sorted(library_files(self.ad).items())]
             cap = 4000
         found, info = TS.search(self.ad, sites, m1, lib, self.ad.file_text, self._unified,
-                                runner=getattr(self, "probe_runner", None), max_guards=cap, labels=self.labels)
+                                runner=getattr(self, "probe_runner", None), max_guards=cap, labels=self.labels,
+                                typing=getattr(self, "typed_admission", False))
+        ty = info.pop("_typing", None)
+        if ty is not None:
+            self._typing.setdefault(gap["id"], {}).update(ty, by_diff={}, probe_diff_sha256=info.get("probe_diff_sha256"),
+                                           probe_artifact_sha256=info.get("probe_artifact_sha256"), positives=info.get("positives"))
         pm = info.pop("_meters", None)
         info["scope"] = getattr(self, "threshold_scope", "localized")
         if info.get("probe_built"):
@@ -448,6 +495,8 @@ class Run(object):
         self.cur["family_sites"] = fs
         if getattr(self, "route_search", False):   # cur is logged with the attempt: only set when the flag is on (flag-off ledger unchanged)
             self.cur["gap_family"] = (fam, prov)
+        if gid in getattr(self, "_typing", {}) or getattr(self, "typed_admission", False):
+            self._typing.setdefault(gid, {})["family"] = (fam, prov)
         self.store.append("verification", prov, {"stage": "localize", "gap": gid, "family": fam, "family_source": prov, "basis": basis,
                                                  "sites_source": "acquired: introspection of the clone's source", "mode": mode, "n_family_sites": len(fs), "unsupported_family": self.cur["unsupported_family"],
                                                  "sites": ["%s:%s-%s %s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"),
@@ -839,7 +888,10 @@ class Run(object):
             self.cur["stage"] = "triage:%s" % r["label"]
         admitted = bool(r.get("accepted"))
         if admitted:
-            self.ad.admit(self.loop.store.read()[-1]["payload"]["artifact"]["payload"]["diff"])
+            adiff = self.loop.store.read()[-1]["payload"]["artifact"]["payload"]["diff"]
+            self.ad.admit(adiff)
+            if getattr(self, "typed_admission", False):
+                self.type_admission(gid, adiff)
         self.cur.update(label=r["label"], admitted=admitted, cpu_s=round(cpu_s() - t0, 6), tree_after=self.ad.tree_id(), wall_t=time.time())
         rec = {k: v for k, v in self.cur.items() if k != "m1_orig"}
         rec.update(outcome=self.cur["stage"], stage="attempt")

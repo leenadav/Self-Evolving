@@ -38,6 +38,8 @@ SAFE_CALLS = {"len", "cap", "int", "int64", "uint", "uint8", "uint16", "uint32",
 REJECT_RE = re.compile(r"\breturn\b.*\bparsing\.(Malformed|Unsupported)\(")
 PROBE_TAG = "EVOPROBE"
 MAX_POSITIVES = 200
+MAX_NEGATIVES = 400
+EXACT_ON_DEV = "EXACT-on-dev (R)"
 MAX_LIB = 8
 
 
@@ -276,7 +278,46 @@ def replay_stderr(ad, artifact, ids, timeout=60):
     return out
 
 
-def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, labels="supplied"):
+def negatives(ad, m1, labels, exclude):
+    """Inputs for G (typed admission, record-only): dev inputs outside every observed gap and outside the positives. With
+    labels supplied, only those whose supplied label is a rejection ("!..."); withheld: no label is read (the replay's own
+    attribution, a guard term that rejects the input on the probe build, decides). Sorted by id, capped."""
+    by_id = getattr(ad, "by_id", {})
+    ids = [i for i in sorted(by_id) if i not in exclude]
+    if labels == "supplied":
+        ids = [i for i in ids if str(by_id[i].get("label") or "").startswith("!")]
+    return ids[:MAX_NEGATIVES]
+
+
+def type_term(op, pos, neg):
+    """The sound type of one guard term's repair, record-only. pos: the values the positives showed at the term (each must
+    be ACCEPTED: the term false); neg: the values at which the term rejected a negative on the probe build (each must stay
+    rejected). S = the constants the positives allow, G = the constants the negatives allow; the consistent set is S & G.
+    One constant left: EXACT-on-dev (R) (dev-indistinguishable, not "correct"); several or an open side: CLASS; none:
+    abstain. Value sets (`!=`) are never one program (every unseen value is free): CLASS, or abstain on a conflict."""
+    pos, neg = sorted(set(pos)), sorted(set(neg))
+    if op == "!=":
+        clash = sorted(set(pos) & set(neg))
+        return {"claim": "abstain" if clash else "CLASS", "must_accept": pos, "must_reject": neg, "conflict": clash}
+    lo = hi = None
+    if op == ">":
+        lo, hi = (max(pos) if pos else None), (min(neg) - 1 if neg else None)
+    elif op == ">=":
+        lo, hi = (max(pos) + 1 if pos else None), (min(neg) if neg else None)
+    elif op == "<":
+        lo, hi = (max(neg) + 1 if neg else None), (min(pos) if pos else None)
+    elif op == "<=":
+        lo, hi = (max(neg) if neg else None), (min(pos) - 1 if pos else None)
+    else:
+        return {"claim": "abstain", "reason": "operator %s" % op}
+    if lo is not None and hi is not None and lo > hi:
+        return {"claim": "abstain", "lo": lo, "hi": hi, "reason": "positives and negatives conflict"}
+    if lo is not None and lo == hi:
+        return {"claim": EXACT_ON_DEV, "lo": lo, "hi": hi}
+    return {"claim": "CLASS", "lo": lo, "hi": hi}
+
+
+def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, labels="supplied", typing=False):
     """Run the threshold search over the localised sites. Returns (edits, info). `unified(path, old_text, new_text)` makes a
     unified diff; `runner(diff, ids)` -> {id: stderr} (default: build with the adapter, replay each input alone).
     info: {eligible, probed, positives, violated, probe_built} (probe_built False means no check was spent)."""
@@ -309,9 +350,13 @@ def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, l
                 return None
             info["probe_artifact_sha256"] = b.get("artifact_sha256")   # the probe build, hashed in the ledger record
             return replay_stderr(ad, b["artifact"], ii)
-    errs = runner(diff, ids)
-    # popped by the driver before logging (--meters): one build, one replay per input, the values the probe printed
-    info["_meters"] = {"builds": 1, "replays": len(ids), "observed_values": sum(len(v) for x in (errs or {}).values() for v in parse_hits(x).values())}
+    gin = set(ad._gap_ids(m1)) if hasattr(ad, "_gap_ids") else set()
+    # the inputs of every other gap of the adapter's last M1 report (the detector gets those wrong today as well)
+    other = {i for g in (getattr(ad, "report", None) or {}).get("gaps") or [] for i in (g.get("input_cluster") or {}).get("input_ids") or []} - gin
+    negs = negatives(ad, m1, labels, gin | other | set(ids)) if typing else []
+    errs = runner(diff, ids + negs)   # the negatives (typing only) ride on the same probe build and the same replay batch
+    # popped by the driver before logging (--meters): one build, one replay per input (negatives included), the values printed
+    info["_meters"] = {"builds": 1, "replays": len(ids) + len(negs), "observed_values": sum(len(v) for x in (errs or {}).values() for v in parse_hits(x).values())}
     if errs is None:
         info["probe_error"] = "probe build failed"
         return [], info
@@ -321,13 +366,22 @@ def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, l
         per_input[iid] = parse_hits(errs.get(iid, ""))
         for pid, xs in per_input[iid].items():
             hits.setdefault(pid, []).extend(xs)
-    gin = set(ad._gap_ids(m1)) if hasattr(ad, "_gap_ids") else set()
-    # the inputs of every other gap of the adapter's last M1 report (the detector gets those wrong today as well)
-    other = {i for g in (getattr(ad, "report", None) or {}).get("gaps") or [] for i in (g.get("input_cluster") or {}).get("input_ids") or []} - gin
     info["other_gap_inputs"] = len(other & set(ids))
     out = edits(files, gs, hits, lib, per_input, gin, other)
     # suspect guard sites, with or without a proposal: the route search (run/route.py) reads them
     info["suspects"] = sorted({(g["path"], g["line"]) for g in gs if hits.get(probe_id(g)) and suspect(g, per_input, gin, other)})
     info["violated"] = len({(e["path"], e["line"], e["probe"]["term"]) for e in out})
     info["hit_sites"] = len(hits)
+    if typing:   # popped by the driver before logging: per proposed term, the values that make S and G
+        neg_true = {}
+        for iid in negs:
+            for pid, xs in parse_hits(errs.get(iid, "")).items():
+                neg_true.setdefault(pid, []).extend(xs)
+        terms = {}
+        for e in out:
+            g = next(h for h in gs if (h["path"], h["line"], h["term"]) == (e["path"], e["line"], e["probe"]["term"]))
+            pid = probe_id(g)
+            terms[pid] = {"path": g["path"], "line": g["line"], "term": g["term"], "op": g["op"], "k": g["k"],
+                          "pos": sorted({x for i in ids if i not in other for x in per_input[i].get(pid, [])}), "neg": sorted({x for x in neg_true.get(pid, []) if OP_FN[g["op"]](x, g["k"])})}
+        info["_typing"] = {"terms": terms, "n_negatives": len(negs), "negatives_by": "supplied rejection label" if labels == "supplied" else "label-free"}
     return out, info
