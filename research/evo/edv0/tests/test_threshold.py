@@ -160,6 +160,29 @@ class TestSearch(unittest.TestCase):
         out, info = TS.search(FakeAd(), [site], {}, {}, lambda p: SRC, unified, runner=runner)
         self.assertEqual({e["line"] for e in out}, {line_of("len(data) < 37")})
 
+    def test_inputs_of_another_gap_are_not_correct_positives(self):
+        """One knockout can split its inputs into two M1 gaps; the other gap's inputs are broken too, so they must not
+        count as correctly handled positives that clear the guard of suspicion."""
+        site = {"path": "f.go", "start_line": 1, "end_line": len(LINES)}
+        pid = "f_go_%d_0" % line_of("len(data) < 37")
+
+        def runner(diff, ids):
+            return {"g1": "EVOPROBE%s 36\n" % pid, "p2": "EVOPROBE%s 36\n" % pid}
+        ad = FakeAd()
+        out, _ = TS.search(ad, [site], {}, {}, lambda p: SRC, unified, runner=runner)
+        self.assertEqual(out, [], "p2 looks correctly handled: not suspect")
+        ad.report = {"gaps": [{"input_cluster": {"input_ids": ["g1"]}}, {"input_cluster": {"input_ids": ["p2"]}}]}
+        out, info = TS.search(ad, [site], {}, {}, lambda p: SRC, unified, runner=runner)
+        self.assertEqual({e["line"] for e in out}, {line_of("len(data) < 37")})
+        self.assertEqual(info["other_gap_inputs"], 1)
+
+    def test_withheld_labels_choose_no_probe_input(self):
+        calls = []
+        site = {"path": "f.go", "start_line": 1, "end_line": len(LINES)}
+        TS.search(FakeAd(), [site], {}, {}, lambda p: SRC, unified, runner=lambda d, ids: calls.append(ids) or {}, labels="withheld")
+        self.assertEqual(calls, [["g1"]], "withheld: gap inputs only, no same-label input")
+        self.assertEqual(TS.positives(FakeAd(), {}), ["g1", "p2"])
+
     def test_no_eligible_guard_spends_nothing(self):
         out, info = TS.search(FakeAd(), [{"path": "f.go", "start_line": 1, "end_line": 2}], {}, {}, lambda p: SRC, unified,
                               runner=lambda d, i: self.fail("no probe without a guard"))

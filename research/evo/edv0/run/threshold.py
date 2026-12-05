@@ -4,8 +4,8 @@ On the localised sites, find every REJECTING guard: a line `if T1 || T2 || ... {
 parsing.Malformed or parsing.Unsupported, where some term Ti is `LHS OP INT` with a side-effect-free LHS. One probe
 build instruments all of them (each probe runs only when the terms before it are false, so it sees exactly the inputs
 for which that term decides and evaluates nothing the guard itself would not). One replay of the gap's positives records
-LHS per hit. Positives are the gap's own inputs plus the dev inputs whose label equals a gap input's label: the same
-labels the dev check scores gain against, in either label mode.
+LHS per hit. Positives are the gap's own inputs plus, with labels supplied, the dev inputs whose label equals a gap
+input's label. With labels withheld no label is read: the positives are the gap's own inputs only.
 
 A positive must keep every term of a rejecting guard false. A term whose current constant makes it true for a positive
 is a certified wrong guard, and the generator proposes only edits that make it false for every positive:
@@ -205,17 +205,19 @@ OP_FN = {">": lambda x, k: x > k, ">=": lambda x, k: x >= k, "<": lambda x, k: x
          "!=": lambda x, k: x != k, "==": lambda x, k: x == k}
 
 
-def suspect(g, per_input, gap_ids):
+def suspect(g, per_input, gap_ids, other_gaps=frozenset()):
     """A guard term is SUSPECT when some gap input makes it true (it rejects a broken input) and no other positive does
     (the inputs the detector already gets right pass it). A term that also rejects correctly handled positives is a
-    guard on another path, such as another family's validator that the input is tried against, and is not proposed."""
+    guard on another path, such as another family's validator that the input is tried against, and is not proposed.
+    Inputs of OTHER observed gaps are wrong today too (one knockout can split its inputs over several M1 gaps), so they
+    are not counted as correctly handled."""
     pid, op, k = probe_id(g), OP_FN[g["op"]], g["k"]
     gap_true = any(op(x, k) for i in gap_ids for x in per_input.get(i, {}).get(pid, []))
-    ok_true = any(op(x, k) for i, h in per_input.items() if i not in gap_ids for x in h.get(pid, []))
+    ok_true = any(op(x, k) for i, h in per_input.items() if i not in gap_ids and i not in other_gaps for x in h.get(pid, []))
     return gap_true and not ok_true
 
 
-def edits(files, gs, hits, lib, per_input=None, gap_ids=None):
+def edits(files, gs, hits, lib, per_input=None, gap_ids=None, other_gaps=frozenset()):
     """Edits (path, old line, new line, meta) for every guard term the positives contradict (and, given per-input hits and
     the gap's inputs, only for SUSPECT terms)."""
     out = []
@@ -223,7 +225,7 @@ def edits(files, gs, hits, lib, per_input=None, gap_ids=None):
         xs = hits.get(probe_id(g)) or []
         if not xs:
             continue
-        if per_input is not None and not suspect(g, per_input, set(gap_ids or ())):
+        if per_input is not None and not suspect(g, per_input, set(gap_ids or ()), other_gaps):
             continue
         lines = files[g["path"]].split("\n")
         old = lines[g["line"] - 1]
@@ -238,10 +240,12 @@ def edits(files, gs, hits, lib, per_input=None, gap_ids=None):
     return out
 
 
-def positives(ad, m1):
-    """Gap inputs plus the dev inputs that carry a gap input's label (the dev check's own gain labels), sorted, capped."""
+def positives(ad, m1, labels="supplied"):
+    """Gap inputs plus (labels supplied only) the dev inputs that carry a gap input's label, sorted, capped."""
     gin = list(ad._gap_ids(m1)) if hasattr(ad, "_gap_ids") else []
     by_id = getattr(ad, "by_id", {})
+    if labels != "supplied":   # withheld: no supplied label may choose the probe inputs
+        return sorted(i for i in gin if i in by_id)[:MAX_POSITIVES]
     labs = {by_id[i].get("label") for i in gin if i in by_id and by_id[i].get("label")}
     ids = set(i for i in gin if i in by_id) | {m["input_id"] for m in getattr(ad, "meta", []) if m.get("label") in labs}
     return sorted(ids)[:MAX_POSITIVES]
@@ -272,7 +276,7 @@ def replay_stderr(ad, artifact, ids, timeout=60):
     return out
 
 
-def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64):
+def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, labels="supplied"):
     """Run the threshold search over the localised sites. Returns (edits, info). `unified(path, old_text, new_text)` makes a
     unified diff; `runner(diff, ids)` -> {id: stderr} (default: build with the adapter, replay each input alone).
     info: {eligible, probed, positives, violated, probe_built} (probe_built False means no check was spent)."""
@@ -291,7 +295,7 @@ def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64):
     info = {"eligible": len(gs), "positives": 0, "violated": 0, "probe_built": False}
     if not gs:
         return [], info
-    ids = positives(ad, m1)
+    ids = positives(ad, m1, labels)
     info["positives"] = len(ids)
     if not ids:
         return [], info
@@ -316,9 +320,12 @@ def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64):
         for pid, xs in per_input[iid].items():
             hits.setdefault(pid, []).extend(xs)
     gin = set(ad._gap_ids(m1)) if hasattr(ad, "_gap_ids") else set()
-    out = edits(files, gs, hits, lib, per_input, gin)
+    # the inputs of every other gap of the adapter's last M1 report (the detector gets those wrong today as well)
+    other = {i for g in (getattr(ad, "report", None) or {}).get("gaps") or [] for i in (g.get("input_cluster") or {}).get("input_ids") or []} - gin
+    info["other_gap_inputs"] = len(other & set(ids))
+    out = edits(files, gs, hits, lib, per_input, gin, other)
     # suspect guard sites, with or without a proposal: the route search (run/route.py) reads them
-    info["suspects"] = sorted({(g["path"], g["line"]) for g in gs if hits.get(probe_id(g)) and suspect(g, per_input, gin)})
+    info["suspects"] = sorted({(g["path"], g["line"]) for g in gs if hits.get(probe_id(g)) and suspect(g, per_input, gin, other)})
     info["violated"] = len({(e["path"], e["line"], e["probe"]["term"]) for e in out})
     info["hit_sites"] = len(hits)
     return out, info

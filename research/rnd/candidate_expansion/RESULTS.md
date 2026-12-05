@@ -128,3 +128,16 @@ So a boundary knockout on 120 bound terms is now visible on dev traffic (58 befo
 seen on 608 terms (500 before). Still unreachable: 139 terms. 1,374 parity cases need a hint or a non-default config
 (the adapter replays with the default config), and 9 families appear only there; the 1,055 session cases are not
 replayed either. Reaching those needs an adapter change, so it is not done here.
+
+## Scorecard on wider dev traffic (5 Dec, midday)
+Each set's own dev traffic + full-coverage traffic + 2 edge-mutation rounds (dedup by input id; ~2,830-2,860 rows), holdout
+= the set's own holdout + the full holdout; all flags, cap 64, stub gate, `--need 99`. Gap labels only; R, dev-derived.
+- Full-coverage traffic ALONE (without each set's own targeted inputs) observes fewer knockout gaps (the length-grown and
+  blind-set inputs are not in the parity file), so wider traffic is an addition, never a replacement.
+- With the union: 7 of 8 knockouts admitted by the stub gate as before; dk4's inputs split into two M1 gaps (5 + 2
+  inputs), each under the triage floor, and each gap's probe counted the other gap's broken inputs as correct, so no
+  guard was suspect and the waiver never fired. With PR #406's fix: dk4 admitted (48 checks; the tree equals the base),
+  so 8 of 8 admitted by the stub gate (the 2 tight bounds remain false admissions by criterion v2: 6 of 8 correct).
+- 3 further gaps appear on the wider traffic in every set, including the knockout-free dev set 1 tree: they are base-tree
+  disagreements, not knockouts, and stop at triage (insufficient evidence) in 2 checks each.
+- With the union holdout, the tight bounds are still admitted: the holdout gain check does not separate them either.
