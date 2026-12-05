@@ -79,7 +79,7 @@ def main():
     ap.add_argument("--route-search", action="store_true", help="dev-only, with --threshold-search: propose route-literal swaps at the probe's suspect guards (run/route.py)")
     ap.add_argument("--typed-admission", action="store_true", help="dev-only, record-only, with --threshold-search: type each admitted threshold edit EXACT-on-dev (R) / CLASS / abstain")
     ap.add_argument("--typed-exact-builds", type=int, default=0, help="dev-only, record-only, with --typed-admission: up to N extra (uncharged, metered) builds per typed admission to test whether negatives bind")
-    ap.add_argument("--meters", action="store_true", help="dev-only: log what each charged check costs (builds, replays, observed values, gate bits) in separate keys; charges and the cap are unchanged")
+    ap.add_argument("--meters", action="store_true", help="dev-only: log what each charged check costs (builds, replays, observed values, go tests, gate bits) in separate keys; charges and the cap are unchanged. observed_values is a proxy (= replays) except for the threshold probe; m1_observation replays are assumed (= dev traffic size); the gate's own builds/replays and the adapter's between-sites probe are None (unmetered, counted in unmetered_events), so totals are a LOWER BOUND while unmetered_events > 0")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
