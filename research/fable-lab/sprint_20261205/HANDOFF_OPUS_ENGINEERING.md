@@ -22,7 +22,9 @@ sealed environments or the real gate. Base commit `6df787b`. The full plan with 
    lookups, 79 with; mean 3.2 to 3.6). The suite's inputs sit at the target's constants, so expect CLASS claims,
    not EXACT ones, on real fixtures. Do not copy the prototype's EXACT rule (cheapest consistent edits agree on the
    corpus): with inputs 6 to 9 away from the constants, 9 of 47 EXACT claims were wrong
-   (`fable_pi/w3_far_inputs.py`). Claim EXACT only when S = G over the whole consistent set.
+   (`fable_pi/w3_far_inputs.py`). Claim EXACT only when S = G over the whole consistent set. With that rule: 0 wrong EXACT claims on
+   the original suite and 1 with far inputs, every remaining error on a fault outside the single-edit family
+   (`fable_pi/w3_sound_typing.py`).
    Measure replays per probe on the real detector before believing the saving: the prototype spends about 3,071
    forced re-executions per probe.
 4. **Scheduler, last and optional.** An earliest-virtual-deadline merge at `edv0.py:509`; a share of 0 reproduces
@@ -54,6 +56,9 @@ sealed environments or the real gate. Base commit `6df787b`. The full plan with 
 1. `threshold.positives()` picks probe inputs by the dev rows' supplied label field in every labels mode
    (`adapter.py:193-194, 205-211`; the withheld filter at `edv0.py:229-234, 482-483` does not touch it). Supplied
    labels would then steer S even when labels are withheld. The effect on recorded runs is not measured.
+   Confirmed by a second independent reading (`w4_label_path/REPORT.txt`). The path is live only when threshold
+   search is on, which is off by default (`edv0.py:133, 151`); whether any recorded run combined it with withheld
+   labels was not checked.
 2. `len_mutate.py:12-14, 103-121` and `edge_mutate.py:13-14` keep mutants by the unmodified base detector and write
    the label as supplied. This is dev tooling, but its output is the dev traffic that the checks read.
 3. `route.py:66` writes the gap family; with supplied labels that is the asserted label verbatim.

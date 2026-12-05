@@ -1,0 +1,19 @@
+Three of the 11 commands had not finished when I had to stop for the 11:57 UTC deadline: opus11_growth_control growth_sim.py, w2a_dovetail_rsynth dove.py and opus6_insufficiency gametree.py. All three were still running at 11:55 UTC, about 115 s after launch. I don't know their exit codes, their runtimes, whether they finish inside 150 s, or whether their results match. growth_sim's results.json had not been rewritten yet, and I didn't compare dove's or gametree's results.
+
+The other 8 commands exited with code 0, and every result file they regenerated matched the original. JSON was compared with time-related keys ignored; text files with diff. Nothing finished came out different.
+
+| Folder | Command | Runtime (s) |
+|---|---|---|
+| fable_pi | instrument_model.py | 2.2 |
+| fable_pi | w3_far_inputs.py | 94.8 |
+| opus3_experiments | ident.py all | 20.4 |
+| opus11_growth_control | edv0_table.py | 64.7 |
+| w2d_math_attack | verify_halving.py | 1.1 |
+| w2d_math_attack | verify_lgg_poison_dq.py | 0.3 |
+| w2e_relaxation | relax.py | 26.7 |
+| opus10_self_knockout | multi.py | 1.4 |
+
+- **Slower than solo runs:** all 11 commands ran at the same time, so these runtimes are longer than each would take alone.
+- **multi.py:** every file in its folder matched, but I didn't confirm which ones it actually rewrites. A match there may just mean the file was never touched.
+
+All runs were in the copy at /tmp/claude-0/s/238774017003/scratchpad/w4_repro_copy (logs in /tmp/claude-0/s/238774017003/scratchpad/logs). The sprint folder wasn't modified. I ran no git commands. The only repository file written is /home/user/Self-Evolving/research/fable-lab/sprint_20261205/w4_repro/REPORT.txt.

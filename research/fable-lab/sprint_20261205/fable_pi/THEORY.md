@@ -375,7 +375,9 @@ check count does. Tested (`w3_far_inputs.py`): with inputs 6 to 9 away from the 
 47 EXACT claims wrong (stopped only by a gate that still has boundary inputs). The prototype claims EXACT when its
 cheapest consistent edits agree on the corpus; 38 of its 70 successes rest on that prior and only 16 gaps had one
 consistent edit in the whole grammar. This is T6 again: agreement on the lawful channel is not identity. The
-rule must be S = G over the whole consistent set.
+rule must be S = G over the whole consistent set. With that rule (`w3_sound_typing.py`): 16 EXACT claims and 0 wrong
+on the original suite, 11 and 1 wrong with far inputs. Every remaining error is a deleted statement or a two-edit
+fault, that is, a failure of the family assumption (T8), which a typed claim cannot see.
 
 **The operator, revised.**
 

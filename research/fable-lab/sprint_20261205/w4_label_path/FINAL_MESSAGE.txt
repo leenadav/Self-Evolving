@@ -1,0 +1,15 @@
+All three claims are CONFIRMED. Answer: YES, a supplied label can reach the learner in withheld mode, but only when threshold_search=True (it is off by default, edv0.py:133,151). Paths below are relative to research/evo/edv0/. The report is at /home/user/Self-Evolving/research/fable-lab/sprint_20261205/w4_label_path/REPORT.txt.
+
+(1) CONFIRMED. In run/threshold.py:241-247, positives() reads the labels of the gap inputs from ad.by_id (line 245). It then adds every ad.meta row whose "label" is one of those labels (line 246). The module docstring at threshold.py:7-8 says the same labels are used "in either label mode".
+
+(2) CONFIRMED. adapter/protocol/adapter.py:193-194 sets self.meta = self._stage() and builds by_id from it. _stage (205-211) returns corpus.load_meta (adapter/protocol/corpus.py:147-149), which reads private/meta.jsonl as it is. The labels are written into those rows during staging, at corpus.py:135-142. The adapter is never given the engine's labels flag, so no labels-mode branch touches meta or by_id.
+
+(3) CONFIRMED. edv0.py:229-234 only empties the knowledge label list passed to OP.library_register (line 235). edv0.py:482-483 drops candidates whose value_source is "labels", but it runs after threshold_candidates (lines 478-479). Threshold candidates have value_source "probe" (threshold.py:236), so the filter keeps them. Neither step removes or masks labels.
+
+**Reachable in withheld mode:** yes. edv0.py:479 calls _threshold_search (line 319), then TS.search (threshold.py:275), then positives() (line 294), with no labels-mode check. _threshold_search is also called at edv0.py:206 and 289.
+
+**_gap_ids:** adapter.py:438-439 returns gap["input_cluster"]["input_ids"] and does not read labels itself. I did not trace whether the cluster is built using labels further upstream.
+
+**Path:** corpus.py:140 sets r["label"]; load_meta reads it into ad.meta and ad.by_id (adapter.py:193-194); threshold.py:245-246 uses it to pick extra replay inputs; their replayed values set the proposed constant (value_source "probe"); the withheld filter at edv0.py:482-483 lets it through.
+
+**Not checked:** whether any test or run config actually enables threshold_search together with labels="withheld".

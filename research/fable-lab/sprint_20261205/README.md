@@ -16,7 +16,8 @@ in wave 3. Every worker wrote only in its own folder. Worker reports are saved v
    - on the real development knockouts the hand-written operators add no expressive power over one generic typed
      single-edit grammar, and they could not have been abstracted from the earlier ledger, which held no repair of
      their shape (`opus7_real_grounding`);
-   - schema-first reuse made later repairs worse: 29 exact against 35, with 22 times the candidates
+   - schema-first reuse made later repairs worse: 31 exact against 35 at 4 times the candidates when schemas
+     are tried lazily, 29 at 22 times when they are tried first
      (`opus2_repair_synth`);
    - under a sound admission rule the schemas are inert: 0 of 87 verdicts change and the candidate count moves by
      at most 3, because the cost is the work to exhaust the candidate stream, not the rank of the first hit
@@ -43,6 +44,11 @@ in wave 3. Every worker wrote only in its own folder. Worker reports are saved v
    edit. 38 of its 70 successes rest on that cheapest-edit prior, which is right here because every knockout is one
    small edit; only 16 gaps had exactly one consistent edit in the whole grammar. So the result is the check count.
    The exact share is an artefact of the suite, and the EXACT rule must be S = G over the whole consistent set.
+   I built that rule on the same instrument (`fable_pi/w3_sound_typing.py`). Wrong EXACT claims fall from 3 to 0 on
+   the original suite and from 9 to 1 with inputs away from the constants (11 to 1 with lookups). EXACT claims fall
+   too, from 73 to 16 and from 47 to 11: most repairs become class claims. Every remaining error (1 wrong EXACT,
+   and 3 to 9 class claims that miss the target) is a deleted statement or a two-edit fault, where the true repair
+   is outside the single-edit family. The mean stays between 2.6 and 5.6 checks.
 3. **Typed admission removes the false admissions.** Claim EXACT only when the lawful channel collapses the version
    space at the repaired site (tightest member S equals loosest member G); otherwise claim the class or abstain.
    Four independent prototypes: 0 wrong among 965 certified outputs (`opus3_experiments`); 0 false exact claims in
@@ -147,6 +153,9 @@ that none can is unrefuted.
 | The mapping onto the real code (read-only) | `w2f_edv0_map` | Typed admission, meters and the scheduler each map to a few named lines. New finding from code reading: the probe picks its inputs by the supplied label field in every labels mode, so supplied labels steer the bound even when labels are withheld. Four wave-1 statements corrected. |
 | The instrument hypothesis | `w3_instrument` | Supported on the generated suite: 79 of 87 gaps within 64 charged checks (78 exact) with label lookups, 70 without; mean 3.63, max 9. Re-run by the PI with identical per-gap results. Inputs are generated at the target's constants, so the exact share does not transfer. One probe yields 12.8 bits on average. Per gap about 3,071 forced re-executions and 182,646 node evaluations, against 3,466 program runs for generic search. Two-edit faults needed chained probes; deleted statements 4 of 12; 2 of 11 class claims did not contain the target. |
 | The instrument prototype's EXACT rule, by the PI | `fable_pi/w3_far_inputs.py` | Dev and corpus inputs moved 6 to 9 away from the target's constants; gate unchanged. 73 gaps remain observable. Mean 3.25 checks, max 9. Without lookups: 47 EXACT claims, 9 wrong (all stopped by the gate), 19 class claims right and 2 wrong, 5 abstentions. With lookups: 67 EXACT claims, 11 wrong, mean 4.93 checks, max 63. The check count holds; the EXACT rule is unsound. |
+| The sound EXACT rule on the same instrument, by the PI | `fable_pi/w3_sound_typing.py` | EXACT only when the whole consistent set, after lookups, is one program. Original suite, no lookups: 16 EXACT, 0 wrong; 68 class claims, 64 contain the target; mean 2.59 checks. Inputs away from the constants, no lookups: 11 EXACT, 1 wrong; 57 class claims, 48 contain the target; mean 2.75. With lookups: 29 EXACT (1 wrong) and 28 EXACT (1 wrong). Every error is a deleted statement or a two-edit fault: the true repair is outside the single-edit family and nothing signals it. |
+| The withheld-label path in the real dev engine, read-only | `w4_label_path` | Confirmed by a second independent reading. With threshold search on (off by default, `edv0.py:133, 151`) and labels withheld, `positives()` still picks probe inputs by the staged label field (`threshold.py:245-246`), and the withheld filter (`edv0.py:482-483`) passes the resulting candidates because their source is the probe. Not checked: whether any recorded run used that combination. |
+| The report's own numbers | `w4_number_audit` | Partial: 25 claims of section 1 checked; 22 match, 0 mismatch, 3 had no artifact (now `fable_pi/w3_tier_audit.txt` and `fable_pi/w3_sound_typing_near.json`). Sections 2 and 5 were not audited. |
 
 Redirections made during the sprint: schema-first reuse was dropped after it lost (wave 1), the scheduler was then
 tested on it and its predicted savings failed (wave 2), and the remaining effort went to the instrument (wave 3).
