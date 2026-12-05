@@ -78,6 +78,7 @@ def main():
                     help="opt-in threshold search (run/threshold.py) and its scope; off = the frozen behaviour")
     ap.add_argument("--route-search", action="store_true", help="dev-only, with --threshold-search: propose route-literal swaps at the probe's suspect guards (run/route.py)")
     ap.add_argument("--typed-admission", action="store_true", help="dev-only, record-only, with --threshold-search: type each admitted threshold edit EXACT-on-dev (R) / CLASS / abstain")
+    ap.add_argument("--typed-exact-builds", type=int, default=0, help="dev-only, record-only, with --typed-admission: up to N extra (uncharged, metered) builds per typed admission to test whether negatives bind")
     ap.add_argument("--meters", action="store_true", help="dev-only: log what each charged check costs (builds, replays, observed values, go tests, gate bits) in separate keys; charges and the cap are unchanged. observed_values is a proxy (= replays) except for the threshold probe; m1_observation replays are assumed (= dev traffic size); the gate's own builds/replays and the adapter's between-sites probe are None (unmetered, counted in unmetered_events), so totals are a LOWER BOUND while unmetered_events > 0")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
@@ -113,7 +114,7 @@ def main():
                 gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None, after_reject=a.after_reject,
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
                 threshold_scope="tree" if a.threshold_search == "tree" else "localized", probe_triage=a.probe_triage,
-                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters)
+                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds)
     print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))
 
 
