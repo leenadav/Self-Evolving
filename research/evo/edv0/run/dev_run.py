@@ -64,6 +64,7 @@ def main():
     ap.add_argument("--gate-worst-case-s", type=float, help="--gate isolated: the gate lane's measured worst case per request; the run "
                     "refuses to start if --gate-timeout-s is below twice this")
     ap.add_argument("--max-rounds", type=int, default=12)
+    ap.add_argument("--need", type=int, default=2, help="stop after this many admissions in a row (default 2, the goal); a dev scorecard passes a large value to try every gap")
     ap.add_argument("--cand-cap", type=int, required=True, help="per-gap cap in checks (prereg §5); no default")
     ap.add_argument("--localize", default="add", choices=["add", "reorder", "off"],
                     help="add: family functions become sites (SYSTEM); reorder: dev-only ablation, M1 sites reordered only")
@@ -111,7 +112,7 @@ def main():
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
                 threshold_scope="tree" if a.threshold_search == "tree" else "localized", probe_triage=a.probe_triage,
                 route_search=a.route_search)
-    print(json.dumps(run.run(max_rounds=a.max_rounds), indent=1, sort_keys=True))
+    print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))
 
 
 if __name__ == "__main__":

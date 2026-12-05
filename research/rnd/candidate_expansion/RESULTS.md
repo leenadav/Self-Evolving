@@ -74,6 +74,41 @@ check: the probe is shared.
 | dev_knockouts_4 | ko-4 gap 1 | 64 checks, 61 built, 61 dev-invalid, not admitted | **admitted, 12 checks** (5 built; the 3rd route proposal is the true fix; tree equals the base), gap 2 closed with it |
 | dev set 1 | ko-tplink (registration) | already admitted by `operators.library_register`, routed first, 4 checks | same (no route proposal) |
 
+## Dev scorecard: every new opt-in flag vs the frozen loop (5 Dec)
+All open dev knockout sets, construction-set / R, dev-derived (dk3 and dk4 are burned blind sets used as dev data; route
+search was written after dk4's failure, for its knockout shape). Same base e5c0f90, cap 64 checks per gap, stub gate,
+PYTHONHASHSEED=0, `--need 99` so every gap is tried (new `dev_run.py --need`, default 2 unchanged). Frozen = no new flag,
+original traffic. All flags = `--threshold-search tree --probe-triage --route-search`, with dev set 2 on dev_traffic_2b
+(field-length generator). Checks = binding checks charged to the gap. Gap labels only.
+
+| gap | frozen: outcome (checks) | all flags: outcome (checks) | fix admitted with all flags |
+|---|---|---|---|
+| S1-a | admitted (42) | admitted (4) | true fix |
+| S1-b | admitted (41) | admitted (4) | true fix |
+| S1-c | dev-invalid, 62 built (63) | admitted (4) | true fix |
+| S2-a | triage stop (1) | admitted (4) | true fix |
+| S2-b | no gap formed | admitted (4) | tight bound, not the true bound |
+| S3-A | cap reached, 48 built (49) | admitted (4) | true fix |
+| S3-B | dev-invalid, 62 built (63) | admitted (4) | tight bound, not the true bound |
+| S4-1 | triage stop (1) | admitted (12) | true fix (a second S4 gap closes with it) |
+
+Totals over the 8 knockouts: gaps observed 7 -> 8; admitted by the stub gate 2 -> 8; checks 260 -> 40 (stub gate,
+cap 64). The 2 tight bounds (S2-b, S3-B) are false admissions by criterion v2, so correct admissions are 2 -> 6 of 8.
+"True fix" means the tree after admission equals the base (dev-derived, R), not a real-gate result.
+After all flags, every tree equals the base except the two tight bounds (and a blank line where a registration returns).
+The stub gate admits on the dev check; none of this says what the real gate would admit (holdout gain over frozen cases is
+not measured here).
+
+## Observation reach and an edge-seeking input generator (5 Dec)
+`reach.py` builds one probe of the BASE tree over all 747 eligible rejecting guard terms and replays every dev input. A
+knockout that tightens a bound is visible only if some accepted input sits on the new edge. On dev_traffic (711 inputs):
+464 bound terms, 309 reached, the edge hit at 58 and the halve band at 94. dev_traffic_2/2b and the field-length generator
+applied to every family move these by at most 1.
+`dev_gaps/edge_mutate.py` rewrites inputs that reach an un-hit edge: the term's observed value, found in the input as a
+1/2/4-byte integer, is set to the edge (or the middle of the halve band); a `len(...)` term pads or cuts the input. A mutant
+is kept only if the base detector still identifies it as its own family (`len_mutate.py keep`). Two rounds on dev_traffic
+(2,116 mutants, 423 kept, 213 on the dev split): edges hit 58 -> 78 -> 89 of 309 reached bound terms, halve bands
+94 -> 108 -> 112. Reached terms stay at 309: reaching new guards needs inputs of new shapes, which this does not make.
 ## Full-coverage dev traffic (5 Dec, morning)
 Why 247 of 747 guard terms are never reached: make_traffic.py keeps every case of the dev families but only a 1/4 control
 sample of the other families' parity cases, so 3/4 of those families' inputs are left out (whole families such as TLS
