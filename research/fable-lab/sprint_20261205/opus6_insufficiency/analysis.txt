@@ -1,0 +1,55 @@
+N tasks 48 inL 24
+CONFUSION (truth -> verdict):
+  ('BUDGET', 'BUDGET') 5
+  ('BUDGET', 'SUFFICIENT') 1
+  ('EXCEPTION', 'EXPRESSIVE') 4
+  ('EXPRESSIVE', 'EXPRESSIVE') 24
+  ('SUFFICIENT/NON_ID', 'SUFFICIENT') 14
+out_atom n=10 retained=8 exact=7 equal_on_test=7 acc_mean=0.917 B1=7 B2=0.627 B3=0.619 q_mean=16.5 q_max=36
+out_be16 n=1 retained=1 exact=0 equal_on_test=0 acc_mean=0.982 B1=0 B2=0.736 B3=0.725 q_mean=22.0 q_max=22
+out_lenrel n=1 retained=1 exact=1 equal_on_test=1 acc_mean=1.000 B1=0 B2=0.575 B3=0.514 q_mean=29.0 q_max=29
+out_mask n=2 retained=2 exact=0 equal_on_test=0 acc_mean=0.988 B1=0 B2=0.497 B3=0.505 q_mean=15.5 q_max=25
+out_mixed n=2 retained=2 exact=1 equal_on_test=1 acc_mean=0.962 B1=2 B2=0.742 B3=0.751 q_mean=21.0 q_max=26
+out_relational n=4 retained=3 exact=3 equal_on_test=3 acc_mean=0.937 B1=0 B2=0.568 B3=0.562 q_mean=15.8 q_max=31
+out_trap n=4 retained=0 exact=0 equal_on_test=0 acc_mean=0.653 B1=0 B2=0.653 B3=0.600 q_mean=5.2 q_max=12
+MISS 14 A out_atom ('at', 4) ret ('be16', 4) diag {'H_abs': [4], 'H_rel': [-4, -3, -2, -1], 'shared_witness': False, 'n_conflicts': 4, 'candidates_available': 38} tried [(['at', 4], 2, True), (['mask', 4, 240], 2, True), (['be16', 4], 3, False)] rank_blind 3
+MISS 17 A out_be16 ('be16', 2) ret ('at', 2) diag {'H_abs': [2], 'H_rel': [-6, -5, -4, -2], 'shared_witness': False, 'n_conflicts': 4, 'candidates_available': 38} tried [(['at', 2], 3, False)] rank_blind 10
+MISS 18 A out_mask ('mask', 3, 128) ret ('at', 3) diag {'H_abs': [3], 'H_rel': [-5, -4, -2], 'shared_witness': False, 'n_conflicts': 4, 'candidates_available': 38} tried [(['at', 3], 3, False)] rank_blind 27
+MISS 20 A out_relational ('xor', 2, 4) ret None diag {'H_abs': [2, 4], 'H_rel': [-6, -4, -2], 'shared_witness': False, 'n_conflicts': 4, 'candidates_available': 73} tried [(['xor', 2, 4], 1, True)] rank_blind 127
+MISS 21 A out_mixed ('at', 3) ret ('mask', 3, 128) diag {'H_abs': [3], 'H_rel': [-4, -3], 'shared_witness': False, 'n_conflicts': 4, 'candidates_available': 38} tried [(['at', 3], 1, True), (['mask', 3, 128], 3, False)] rank_blind 2
+MISS 22 A out_trap ('wsum', 5) ret None diag {'H_abs': [2, 3, 5], 'H_rel': [-4, -2, -1], 'shared_witness': False, 'n_conflicts': 4, 'candidates_available': 106} tried [] rank_blind None
+MISS 23 A out_trap ('wsum', 3) ret None diag {'H_abs': [3, 4, 6], 'H_rel': [-5, -4, -3, -1], 'shared_witness': False, 'n_conflicts': 4, 'candidates_available': 106} tried [] rank_blind None
+MISS 37 B out_atom ('at', 3) ret None diag {'H_abs': [2], 'H_rel': [-4], 'shared_witness': False, 'n_conflicts': 5, 'candidates_available': 27} tried [] rank_blind 2
+MISS 39 B out_atom ('at', 5) ret None diag {'H_abs': [2], 'H_rel': [-4], 'shared_witness': False, 'n_conflicts': 4, 'candidates_available': 27} tried [] rank_blind 4
+MISS 42 B out_mask ('mask', 3, 8) ret ('at', 3) diag {'H_abs': [3], 'H_rel': [-3], 'shared_witness': False, 'n_conflicts': 4, 'candidates_available': 27} tried [(['at', 3], 3, False)] rank_blind 14
+MISS 46 B out_trap ('prodmix', 2, 3, 5, 7) ret None diag {'H_abs': [3], 'H_rel': [-3], 'shared_witness': False, 'n_conflicts': 8, 'candidates_available': 27} tried [] rank_blind None
+MISS 47 B out_trap ('prodmix', 3, 4, 2, 5) ret None diag {'H_abs': [2], 'H_rel': [-4], 'shared_witness': False, 'n_conflicts': 5, 'candidates_available': 27} tried [] rank_blind None
+INL 0 A inL_1 SUFFICIENT None ret None acc 1.0 B3 1.0 q 0 nonid 1 0 True diag {} tried []
+INL 1 A inL_1 SUFFICIENT None ret None acc 0.9533 B3 0.9533 q 0 nonid 1 0 True diag {} tried []
+INL 2 A inL_1 SUFFICIENT None ret None acc 1.0 B3 1.0 q 0 nonid 1 0 True diag {} tried []
+INL 3 A inL_1 SUFFICIENT None ret None acc 1.0 B3 1.0 q 0 nonid 2 0 True diag {} tried []
+INL 4 A inL_2 SUFFICIENT None ret None acc 0.9953 B3 0.9953 q 0 nonid 2 0 True diag {} tried []
+INL 5 A inL_2 SUFFICIENT None ret None acc 0.9913 B3 0.9913 q 0 nonid 1 0 True diag {} tried []
+INL 6 A inL_2 SUFFICIENT None ret None acc 0.9937 B3 0.9937 q 0 nonid 1 0 True diag {} tried []
+INL 7 A inL_3budget BUDGET greedy DL length 33 over L-guards ret None acc 0.7137 B3 0.786 q 28 nonid None None None diag {} tried []
+INL 8 A inL_3budget SUFFICIENT None ret None acc 0.903 B3 0.896 q 0 nonid 1 0 True diag {} tried []
+INL 9 A inL_3budget BUDGET greedy DL length 31 over L-guards ret None acc 0.6917 B3 0.9513 q 28 nonid None None None diag {} tried []
+INL 10 A inL_exception EXPRESSIVE conflict_set(4 pairs) ret None acc 0.605 B3 0.9937 q 6 nonid None None None diag {'H_abs': [2, 3, 4, 5], 'H_rel': [-4, -3, -2, -1], 'shared_witness': True, 'n_conflicts': 4, 'candidates_available': 137} tried [(['fsum'], 0, True)]
+INL 11 A inL_exception EXPRESSIVE conflict_set(4 pairs) ret None acc 0.6073 B3 0.9817 q 6 nonid None None None diag {'H_abs': [2, 3, 4, 5], 'H_rel': [-5, -4, -3, -2], 'shared_witness': True, 'n_conflicts': 4, 'candidates_available': 137} tried [(['fsum'], 0, True)]
+INL 24 B inL_1 SUFFICIENT None ret None acc 1.0 B3 1.0 q 0 nonid 1 0 True diag {} tried []
+INL 25 B inL_1 SUFFICIENT None ret None acc 1.0 B3 1.0 q 0 nonid 1 0 True diag {} tried []
+INL 26 B inL_1 SUFFICIENT None ret None acc 1.0 B3 1.0 q 0 nonid 1 0 True diag {} tried []
+INL 27 B inL_1 SUFFICIENT None ret None acc 1.0 B3 1.0 q 0 nonid 1 0 True diag {} tried []
+INL 28 B inL_2 SUFFICIENT None ret None acc 0.9687 B3 1.0 q 0 nonid 1 0 True diag {} tried []
+INL 29 B inL_2 SUFFICIENT None ret None acc 1.0 B3 1.0 q 0 nonid 1 0 True diag {} tried []
+INL 30 B inL_2 SUFFICIENT None ret None acc 0.9537 B3 0.8627 q 0 nonid 1 0 True diag {} tried []
+INL 31 B inL_3budget BUDGET greedy DL length 21 over L-guards ret None acc 0.874 B3 0.9627 q 28 nonid None None None diag {} tried []
+INL 32 B inL_3budget BUDGET greedy DL length 20 over L-guards ret None acc 0.877 B3 1.0 q 28 nonid None None None diag {} tried []
+INL 33 B inL_3budget BUDGET greedy DL length 18 over L-guards ret None acc 0.8477 B3 0.9637 q 28 nonid None None None diag {} tried []
+INL 34 B inL_exception EXPRESSIVE conflict_set(4 pairs) ret None acc 0.677 B3 1.0 q 3 nonid None None None diag {'H_abs': [2, 3, 4], 'H_rel': [-4, -3, -2], 'shared_witness': True, 'n_conflicts': 4, 'candidates_available': 74} tried []
+INL 35 B inL_exception EXPRESSIVE conflict_set(4 pairs) ret None acc 0.6157 B3 1.0 q 4 nonid None None None diag {'H_abs': [2, 3, 4, 5], 'H_rel': [-4, -3, -2, -1], 'shared_witness': True, 'n_conflicts': 4, 'candidates_available': 96} tried []
+retained total 17 of which correct-exact 12 spurious [(14, 'out_atom', "('be16', 4)"), (17, 'out_be16', "('at', 2)"), (18, 'out_mask', "('at', 3)"), (21, 'out_mixed', "('mask', 3, 128)"), (42, 'out_mask', "('at', 3)")]
+candidates tried (verification) mean 0.4791666666666667 diag fitchecked total 898
+blind slice sizes {252, 135} hidden rank in blind (out tasks) [1, 2, 3, 1, 7, 10, 27, 73, 127, 2, None, None, 1, 2, 3, 4, 4, 3, 14, 43, 86, 2, None, None]
+B1 unlimited picks correct 17 of 24
+total queries 532 max 36 rule_candidates total 3819333 feature_evals total 26604687

@@ -1,0 +1,74 @@
+{
+ "ii_tight_vs_true": {
+  "agree_on_all_evidence": true,
+  "disagreement_band": [
+   200,
+   248
+  ],
+  "band_size": 49,
+  "MQ_queries_to_identify": 8,
+  "MQ_result": 200,
+  "teaching_set": [
+   199,
+   200
+  ]
+ },
+ "i_two_worlds": {
+  "same_evidence": true,
+  "useful_in_A": 2,
+  "useful_in_B": 0,
+  "certifier_verdict_A_equals_B": true
+ },
+ "iv_lookup_inventor": {
+  "fixes_every_gap_input": true,
+  "no_regression_on_evidence": true,
+  "dev_correct_count_gain": 1,
+  "useful_on_new_gap_same_class": false
+ },
+ "iii_v": {
+  "iii_macro_behaviours_within_L0_closure": true,
+  "v_library_growth": [
+   {
+    "k": 0,
+    "T1_rank": 286,
+    "T2_rank": 2
+   },
+   {
+    "k": 1,
+    "added": "c1",
+    "motivating_rank_before": 5,
+    "motivating_rank_after": 4,
+    "verified_useful": true,
+    "T1_rank": 225,
+    "T2_rank": 2
+   },
+   {
+    "k": 2,
+    "added": "c2",
+    "motivating_rank_before": 45,
+    "motivating_rank_after": 5,
+    "verified_useful": true,
+    "T1_rank": 421,
+    "T2_rank": 2
+   },
+   {
+    "k": 3,
+    "added": "c3",
+    "motivating_rank_before": 22,
+    "motivating_rank_after": 6,
+    "verified_useful": true,
+    "T1_rank": 709,
+    "T2_rank": 2
+   },
+   {
+    "k": 4,
+    "added": "c4",
+    "motivating_rank_before": 60,
+    "motivating_rank_after": 7,
+    "verified_useful": true,
+    "T1_rank": 1107,
+    "T2_rank": 2
+   }
+  ]
+ }
+}

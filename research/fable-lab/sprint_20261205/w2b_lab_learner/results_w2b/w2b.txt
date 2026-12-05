@@ -1,0 +1,15 @@
+D1/C1 {"candidates": 18102, "charged": 2, "evals": 314062, "exact": 2, "miss": 2, "n": 4, "success": 2}
+D1/C2 {"candidates": 56306, "charged": 12, "evals": 1832729, "miss": 4, "n": 4, "success": 0}
+D1/C3 {"behavioural_only": 1, "candidates": 459212, "charged": 129, "evals": 11215112, "miss": 3, "n": 4, "success": 1}
+D1/C4a {"candidates": 33832, "charged": 14, "correct_abstain": 1, "evals": 245197, "exact": 1, "n": 2, "success": 2}
+D1/C4b {"candidates": 3431, "charged": 0, "correct_abstain": 2, "evals": 27612, "n": 2, "success": 2}
+D1/C5 {"candidates": 14480, "charged": 2, "evals": 306707, "exact": 2, "miss": 2, "n": 4, "success": 2}
+D1/C6 {"candidates": 23175, "charged": 3, "evals": 459697, "exact": 2, "miss": 4, "n": 6, "success": 2}
+D2/C1 {"candidates": 62055, "charged": 0, "evals": 1269256, "miss": 4, "n": 4, "success": 0}
+D2/C2 {"candidates": 46236, "charged": 0, "evals": 1369791, "miss": 4, "n": 4, "success": 0}
+D2/C3 {"candidates": 3153972, "charged": 240, "evals": 59625918, "miss": 4, "n": 4, "success": 0}
+D2/C4a {"candidates": 17304, "charged": 2, "evals": 38705, "exact": 2, "n": 2, "success": 2}
+D2/C4b {"candidates": 19929, "charged": 2, "evals": 42431, "exact": 2, "n": 2, "success": 0}
+D2/C5 {"candidates": 49250, "charged": 4, "evals": 845139, "exact": 4, "n": 4, "success": 4}
+D2/C6 {"candidates": 74974, "charged": 3, "evals": 1895669, "exact": 3, "miss": 3, "n": 6, "success": 3}
+TOTAL {"n": 52, "success": 20, "false_admission": 0, "max_charged": 60, "wrong_abstain": 0, "unwarranted_exact": 2, "concepts_on_C5": 0, "wall": 49.56, "manifest_mismatch": []}

@@ -1,0 +1,42 @@
+W2-E RELAXATION SCHEDULING AS AN EXPERIMENT  (relax.py; deterministic, stdlib only; run time ~5 s)
+Setup: guard/dispatch mini-language, 5 ordered rules (field in 3, op in {<,>=,==,!=}, const 0..16, route in 4) + default,
+domain 16^3=4096. Per gap: 24 labelled dev examples; lawful channel = fixed pool of 64 unlabelled inputs (disjoint),
+label per charged query. Localiser = Ochiai on the firing rule. 48 gaps, 12 per kind, seeds 1000k+j.
+Kinds: a ordinary (template fault, fix site ranked 1); b mislocalised (template fault, fix site rank >=3);
+c generic-only fault at top site (swap 5, field 4, op 1, delete 2; no template edit anywhere is target-equivalent);
+d = a-type gap with one dev label flipped. Generators (gap 0 sizes): T@top 19, G@top 903, T@rest 79, G@rest 4427.
+Check = 1 candidate build + dev run, budget 64. Solved = admitted program equal to target on all 4096 inputs.
+
+RESULTS (raw counts, 48 gaps)
+E1 (top-2 sites x templates, admit first dev-passer): correct 11 (a11 b0 c0 d0), false admissions 3 (a,b,c one each), checks 1221.
+E2 W_half (1/2,1/4,1/8,1/8), EVD, survivors to 2t, distinguishing queries: correct 17 (a12 b0 c5), false 1 (b seed 2001),
+  abstain 30, checks 2172, queries 3. W_unif: correct 16, false 2, checks 2290, queries 2.
+E2+probe (dev-signature dedup, uncharged): correct 23 (a11 b5 c7), false 4, checks 2084, uncharged example evals 181,200.
+E2+probe keeping dev-equivalence classes for queries: correct 25 (a12 b5 c8), false 2, queries 8 (W_unif: 24 / 3).
+Full-budget survivor window instead of 2t: 17/1 and 25/2, checks 3072: no gain.
+Extra queries where survivors differ from the parent: 17/1 and 25/2, queries 272 / 377: no gain.
+Bound cost_to_first_survivor <= min_g ceil(rank_g/w_g): 0 violations in 144 non-vacuous instances (of 288 = 48 gaps x 2 weightings x 3 variants;
+  the other 144 have no survivor in any generator or bound >64 with none found). Never tight; mean slack ~65 checks. PROVED (counting) + implementation consistent.
+Attribution (generator that produced the admitted fix vs planted kind): matched on 17/17 correct admissions (W_half), 25/25 (probe-class).
+  EXPERIMENTALLY SUPPORTED (small n). On false admissions the attribution is wrong by construction (b2001: lone top-site route edit -> "a").
+SUSPECT_LABEL: d 12/12 raised, flipped example identified 12/12, 0 admissions on d (all engines). But raised on 7/24 b+c gaps with
+  correct labels (W_half; 4/24 with probe) -> precision 12/19. "Near miss => bad label" as an attribution: FALSIFIED. As a gate
+  (abstain, never admit): safe here. Caveat: no single edit in the whole grammar fits any d dev set (rank None everywhere),
+  so overfitting on d was never exercised; d safety is trivial in this setup.
+Budget fit: gaps whose first correct fix has rank >64 in EVERY generator (no weights can fit 64): a 0/12; b 6/12 (65,68,70,90,91,91 in T@rest);
+  c 5/12 (71,71,71 field changes; 264,585 delete->insert); d n/a (no correct single edit). Under W_half the bound [redacted-dk3] 64 on b 11/12, c 7/12.
+  b min ranks: 91,65,90,48,28,68,45,51,45,64,70,91. c: 2,2,2,71,37,71,71,2,54,2,585,264. a: 16,3,11,1,3,14,3,3,1,3,3,1.
+Probe effect (distinct non-parent dev signatures to first survivor): b T@rest 37,35,35,26,12,35,22,26,24,27,28,40 (raw 91,65,90,47,28,63,45,51,45,64,70,91);
+  c G@top 2,2,2,32,28,49,17,2,29,1,16,159 (raw 2,2,2,71,37,71,71,2,54,1,305,264). Reach moves, it is not created: 181,200 uncharged
+  evaluations (~3.8k/gap), and plain dedup adds false admissions (4 vs 1) because it hides dev-equivalent alternatives from the
+  distinguishing step; keeping the classes recovers 2 of them.
+Cost on ordinary gaps: E2 W_half 190 checks vs E1 59 on kind a (3.2x; max 58), mostly the 2t survivor window.
+
+WHAT FAILED
+- PI weights solve 0/12 mislocalised gaps: share 1/8 makes rank r cost up to 8r; ranks 28-91. Localisation, not language, is the binding relaxation here.
+- Residual false admissions (b2001, b2003) are partial repairs that agree with the target on all 88 dev+pool points: a lone survivor
+  gives no distinguishing query, so "admit after distinguishing queries" is vacuous with one survivor (consistent with T6 / opus3 identifiability).
+- Synthetic, single fault, fixed lexicographic insert order, sampled 64-point lawful channel. OPEN: real EDv0 knockouts.
+
+FILES: relax.py (experiment), analyze.py, window_full.py, delta.py, results.json, summary.txt, analysis.txt, run_log.txt,
+results_window_full.json, window_full.txt, results_delta.json, delta.txt, delta_full.txt

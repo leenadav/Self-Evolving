@@ -1,0 +1,17 @@
+This audit is partial. I checked 25 numeric claims in README.md section 1, items 1-3 (lines 12-55): 0 MISMATCH, 3 NOT FOUND, 22 MATCH. Sections 2 (claims table) and 5 were not audited before the 11:57 UTC deadline, so their numbers are unverified. Section 1 items 4-5 were not checked either.
+
+Report: /home/user/Self-Evolving/research/fable-lab/sprint_20261205/w4_number_audit/REPORT.txt
+
+NOT FOUND:
+1. README L44, "3 of 73 in the original suite": no artifact gives this. fable_pi/w3_far_inputs_results.json:14 has gaps=73, but for the far-input run.
+2. README L46, "38 of its 70 successes rest on that cheapest-edit prior": only the PI's own text fable_pi/THEORY.md:376 has it; no result file does. The "38" at w3_instrument/FINAL_MESSAGE.txt:33 is follow-up probes, not this.
+3. README L47, "only 16 gaps had exactly one consistent edit": same, only fable_pi/THEORY.md:376.
+
+MATCH: 22. Notes:
+- L38, "2 of 11 class claims wrong": the only source is the PI's text fable_pi/THEORY.md:349.
+- L19, "29 exact against 35, with 22 times the candidates": matches the eager-schema row in opus2_repair_synth/REPORT.md:60-61 (262,311 / 11,973 = 21.9). The worker's own FINAL_MESSAGE.txt:47 headlines the lazy-schema row instead: "31 vs 35 exact, 4.1x". The README picked the stronger row. Its numbers are right for that row, but readers may not see the choice.
+- "3.6 checks" rounds 3.63 (w3_instrument/FINAL_MESSAGE.txt:5).
+
+Other matches: 0 of 87 and at most 3 candidates (w2a FINAL_MESSAGE.txt:5-6); 6 transfer tasks, none solved (w2b FINAL_MESSAGE.txt:47); 9.55 / 9.41 / 0.52 bits (opus7 FINAL_MESSAGE.txt:19, REPORT.md:44-49); 79 of 87, 16 and 0 (w3 FINAL_MESSAGE.txt:4,27,28); about 3,000 re-executions (w3 REPORT.txt:12, 3071); 70 without lookups, 0 wrong (w3 FINAL_MESSAGE.txt:30); 3.25 checks and 9 of 47 (fable_pi/w3_far_inputs_results.json); 965 (opus3 FINAL_MESSAGE.txt:14); 171/162/39 (opus10 table_40.txt:1, arms_summary_flat.json:2); 58 EXACT (w2a FINAL_MESSAGE.txt:22); 28 vs 23 with 3 (w2b FINAL_MESSAGE.txt:27).
+
+Nothing outside w4_number_audit/ was modified.

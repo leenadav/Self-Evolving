@@ -1,0 +1,67 @@
+OPUS5 LAB: final report. Dir: /home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus5_lab
+
+NOTE: the harness refused to let me write REPORT.md (its rule: subagents return findings as text, not report files). This message is the report. README.md holds the design and the commands.
+
+(1) STRONGEST RESULTS
+- PROVED (by construction, checked by a hash on every run): the suite was frozen before any baseline existed. Freeze time is Sat Dec 5 11:12:55 UTC (FREEZE_TIME.txt). FROZEN_MANIFEST.json has 108 sha256 entries: 104 case files, SUCCESS_CRITERIA.md, gen_cases.py, lab/task_api.py and lab/domains.py. Baselines were written about 11:13. Every run since reports manifest_mismatch=[].
+- Suite: 52 cases, 26 per domain. Per domain: C1 x4, C2 x4, C3 x4, C4 x4 (2 C4a: 3 examples, channel open; 2 C4b: budget 2, gate checks only the examples), C5 x4, C6 x6 (one transfer sequence T of 3 tasks and one control sequence K of 3).
+  - D1: packet guard/dispatch over (n<32, t<8, f<16), 4096 inputs. L0 = lt, eq, band, inset, and_, or_, not_, ite. Hidden extra primitives: add, xor.
+  - D2: integer formula induction over (a<16, b<16), 256 inputs. L0 = add, sub, mul, max_, min_. Hidden extra primitives: div, mod.
+  - Why D2 differs structurally: numeric rather than categorical output, faults at operator/subterm level rather than at constants, and each example carries many bits rather than about 2.
+  - Scoring is exhaustive over the whole input space.
+- EXPERIMENTALLY SUPPORTED: the C3 cases reproduce the EDv0 tight-bound failure in BOTH domains. False admissions on C3: B1 7/8, B3 8/8. B2 avoids it: it lowers its claim to behavioural_on_channel when a distinguishing query comes back REFUSED, giving 6/8 behavioural_only and 1 false admission (D1-C3-3).
+- EXPERIMENTALLY SUPPORTED: the transfer tasks have room for improvement. All three baselines get 0/6 C6-T tasks, both in isolation and in sequence. With ONE hand-supplied concept (inrange, sqk, dist), B1's own search solves 6/6 C6-T tasks and 6/8 C1 cases at 1-2 charged checks (lab/solvability_check.py). The 2 C1 cases not counted are D1-C1-1 and D1-C1-3, which plain L0 search already solves (defect 1). Separately, D2-C1-3 is not solvable even with the concept: the difference is size 6 and the search stops at size 5.
+
+(2) KEY NUMBERS (52 cases; success / false admissions / max charged / wall time)
+- B1 (enumerative repair, observational-equivalence pruning, gate): 17 / 9 / 9 / 2.7 s
+- B2 (B1 plus CEGIS distinguishing queries): 23 / 3 / 12 / 14.8 s
+- B3 (EDv0-like templates: constant/threshold, set widening, branch swap): 14 / 9 / 50 / 0.9 s
+
+Success per class (B1/B2/B3):
+
+| Class | D1 | D2 |
+|---|---|---|
+| C1 | 2/2/1 | 0/0/0 |
+| C2 | 0/0/0 | 0/0/0 |
+| C3 | 0/2/0 | 0/4/0 |
+| C4a | 2/2/2 | 2/2/2 |
+| C4b | 0/0/0 | 0/0/2 |
+| C5 | 2/2/2 | 4/4/2 |
+| C6 (all successes from control K) | 2/2/2 | 3/3/1 |
+
+- Where the false admissions are:
+  - B1: D1-C3 x3, D1-C4b x2, D2-C3 x4.
+  - B2: D1-C3-3, D1-C4b x2.
+  - B3: D1-C3 x4, D1-C4b-0, D2-C3 x4.
+- Scorer checks:
+  - A learner that admits the deficient program scores 0 successes and 52/52 false admissions. Every case has a lawful failing input.
+  - Always abstaining with one fixed reason scores 8/52 for each reason.
+  - Always abstaining with insufficient_evidence also gives 0 false admissions and 0 wrong abstentions, so the trivial floor is 8.
+- Full per-case outcomes (with charged checks and candidates) are in results/per_case.txt.
+
+(3) FAILURES AND DESIGN DEFECTS (found after the freeze; not fixed, because fixing them needs a re-freeze)
+1. D1-C1 leaks (FALSIFIED as "beyond enumeration" for 2/4 cases).
+   - D1-C1-1: f in [4,8) equals eq(band(f,12),4), a single constant edit.
+   - D1-C1-3: f in [1,4) equals inset(f,{1,2,3}), which reuses the program's own set constant.
+   - Only D1-C1-0 and D1-C1-2 truly need a new abstraction. D2-C1 is 4/4 beyond the baselines.
+2. The pre-registered soft criterion #4 can be gamed. Always abstaining with language_insufficient gets C2 4/4 in both domains, which beats the baselines' 0, with 0 false admissions, but makes 44 wrong abstentions. Proposed addendum, labelled post-freeze: also require wrong_abstain=0 and success on C1 by admission.
+3. A C4a correct_abstain can be earned just through inability. B1 abstained on D1-C4a-1 because it cannot build new set constants, not because it reasoned about evidence.
+4. C4b "lucky exact": B1 and B2 admitted the true 2a+b and a(b+1) from 3 examples, because ordering by smallest program happens to favour these simple targets. Scored as non-success (unwarranted_exact counter: B1 2, B2 2, B3 1).
+5. D1-C5-2 (route-label swap) and D1-C5-3 (mask change at two sites) need two edits, which the templates cannot make. They are still expressible in L0. Baselines meet the C5 rule of 0 retained concepts trivially.
+6. Concept extension: new concepts are scored by evaluating them (lambda, table or opaque callable). Concept bodies are not checked for leakage, and admitted programs are not type-checked; evaluation errors simply count as mismatches.
+
+(4) UNFINISHED
+- No candidate learner has been run; wave 2 should plug in with `python3 run_lab.py --learner mod:solve`.
+- The transfer and control rule (#5, #6) is recorded but not computed automatically. results/<fn>.json holds cases[] (isolation) and sequences{} (with retention); compare them by hand or with a small script.
+- Supplied-versus-acquired: for B1-B3 everything is supplied (L0, constant pool, input space, lawful channel, gate) and nothing is acquired. In the solvability check the concept is SUPPLIED by the evaluator, not acquired.
+
+(5) FILES (all under the directory above)
+- lab/task_api.py: canonical common task model.
+  - Contents: Task, REFUSED, Meter, Result, BudgetExhausted, the AST evaluator, extend_library. New concepts can be ('lambda', params, body[, arg_types, ret]), ('table', dict, default) or a callable.
+  - Learner interface: solve(task) -> Result. An optional reset() is called before each independent case and before each C6 sequence.
+- lab/domains.py, gen_cases.py, cases/ (52 files), hidden/ (52 files), FROZEN_MANIFEST.json, FREEZE_TIME.txt, SUCCESS_CRITERIA.md.
+- lab/baselines.py (b1, b2, b3), lab/sanity.py, lab/solvability_check.py, run_lab.py, README.md.
+- results/: b1.json, b2.json, b3.json, admit_deficient.json, abstain_lang.json, abstain_unid.json, abstain_insuf.json, summary.json, per_case.txt, solvability_check.json, plus *.txt run logs.
+- Commands: `python3 run_lab.py --learner lab.baselines:b1` (likewise b2, b3) and `python3 lab/solvability_check.py`. The full suite runs in under 20 s per learner.
+
+Prior art: B1 is classic bottom-up enumeration with observational-equivalence pruning. B2 is CEGIS / oracle-guided synthesis with distinguishing inputs (Jha et al.). C1/C6 test library learning in the style of DreamCoder / Stitch / babble. C3 tests Gold/Angluin-style identifiability limits. No novelty claimed.

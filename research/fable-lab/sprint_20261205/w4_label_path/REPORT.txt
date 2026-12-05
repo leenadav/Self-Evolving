@@ -1,0 +1,14 @@
+W4 label-path audit (read-only). Paths relative to research/evo/edv0/. Run time ~11:53 UTC 2026-12-05.
+
+(1) CONFIRMED. run/threshold.py:241-247 positives(): gin = ad._gap_ids(m1) (243); labs = labels of gap inputs from ad.by_id (245); ids = gap ids plus every ad.meta row whose m.get("label") is in labs (246); sorted, capped at MAX_POSITIVES (247). Module docstring threshold.py:7-8 says positives use "the same labels ... in either label mode".
+
+(2) CONFIRMED. adapter/protocol/adapter.py:193 self.meta = self._stage(); :194 self.by_id = dict from meta. _stage (205-211) returns CO.load_meta(stage_dir) = adapter/protocol/corpus.py:147-149 (reads private/meta.jsonl verbatim). Labels are written at staging: corpus.py:135-142 (r["label"] = expected projection when a row's family is unambiguous). The adapter constructor never receives the engine's labels flag (it has m1_arm, a separate setting); no labels-mode branch touches meta/by_id.
+
+(3) CONFIRMED. run/edv0.py:229-234 only sets labels=None for withheld so the knowledge-label list fed to OP.library_register (235) is empty; it does not touch ad.meta/by_id. edv0.py:482-483 filters candidates whose meta.value_source == "labels" AFTER threshold_candidates ran (478-479); threshold candidates carry value_source "probe" (threshold.py:236), so they survive the filter. Neither masks labels.
+
+Reachability: edv0.py:478-479 calls threshold_candidates when threshold_search=True (opt-in, default False, edv0.py:133,151) with no labels-mode check; -> _threshold_search (319) -> TS.search (threshold.py:275) -> positives (294). Also reached at edv0.py:206 and 289 (triage/probe paths). Not gated on self.labels.
+
+_gap_ids: adapter.py:438-439 returns gap["input_cluster"]["input_ids"]; it does not read labels directly ([redacted-dk3] the cluster upstream was formed using labels: UNDETERMINED, not traced).
+
+Answer: YES (when threshold_search is enabled): supplied labels in ad.meta/ad.by_id (corpus.py:140 -> load_meta -> adapter.py:193-194) select extra replay inputs in threshold.py:245-246, whose replayed values set the proposed constants (value_source "probe"), and edv0.py:482-483 does not remove them in withheld mode.
+Unverified: [redacted-dk3] any test/run config enables threshold_search together with labels="withheld"; [redacted-dk3] this was intended (docstring suggests deliberate).

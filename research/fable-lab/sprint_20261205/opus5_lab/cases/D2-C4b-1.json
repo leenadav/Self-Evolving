@@ -1,0 +1,1 @@
+{"budget": 2, "constant_pool": [0, 1, 2, 3, 4, 5], "domain": "D2", "example_source": "supplied trusted labels (target outcome on lawful inputs)", "examples": [[[2, 9], 20], [[7, 4], 35], [[8, 1], 16]], "id": "D2-C4b-1", "input_space": "D2.space", "input_vars": [["a", "int"], ["b", "int"]], "library": "D2.L0", "program": ["mul", ["var", "a"], ["var", "b"]], "sequence": null}

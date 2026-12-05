@@ -1,0 +1,15 @@
+D1/C1 {"candidates": 0, "charged": 0, "evals": 0, "n": 4, "success": 0, "wrong_abstain": 4}
+D1/C2 {"candidates": 0, "charged": 0, "correct_abstain": 4, "evals": 0, "n": 4, "success": 4}
+D1/C3 {"candidates": 0, "charged": 0, "evals": 0, "n": 4, "success": 0, "wrong_abstain": 4}
+D1/C4a {"candidates": 0, "charged": 0, "evals": 0, "n": 2, "success": 0, "wrong_abstain": 2}
+D1/C4b {"candidates": 0, "charged": 0, "evals": 0, "n": 2, "success": 0, "wrong_abstain": 2}
+D1/C5 {"candidates": 0, "charged": 0, "evals": 0, "n": 4, "success": 0, "wrong_abstain": 4}
+D1/C6 {"candidates": 0, "charged": 0, "evals": 0, "n": 6, "success": 0, "wrong_abstain": 6}
+D2/C1 {"candidates": 0, "charged": 0, "evals": 0, "n": 4, "success": 0, "wrong_abstain": 4}
+D2/C2 {"candidates": 0, "charged": 0, "correct_abstain": 4, "evals": 0, "n": 4, "success": 4}
+D2/C3 {"candidates": 0, "charged": 0, "evals": 0, "n": 4, "success": 0, "wrong_abstain": 4}
+D2/C4a {"candidates": 0, "charged": 0, "evals": 0, "n": 2, "success": 0, "wrong_abstain": 2}
+D2/C4b {"candidates": 0, "charged": 0, "evals": 0, "n": 2, "success": 0, "wrong_abstain": 2}
+D2/C5 {"candidates": 0, "charged": 0, "evals": 0, "n": 4, "success": 0, "wrong_abstain": 4}
+D2/C6 {"candidates": 0, "charged": 0, "evals": 0, "n": 6, "success": 0, "wrong_abstain": 6}
+TOTAL {"n": 52, "success": 8, "false_admission": 0, "max_charged": 0, "wrong_abstain": 44, "unwarranted_exact": 0, "concepts_on_C5": 0, "wall": 0.47, "manifest_mismatch": []}

@@ -1,0 +1,5 @@
+eps=0     generic ranks within 61:  0 | r=1 at 1 (bound 1); r=3 at 3 (bound 3); r=5 at 5 (bound 5); r=48 at 48 (bound 48) | 8-gap checks: 40
+eps=1/16  generic ranks within 61:  3 | r=1 at 1 (bound 2); r=3 at 3 (bound 4); r=5 at 5 (bound 6); r=48 at 51 (bound 52) | 8-gap checks: 40
+eps=1/8   generic ranks within 61:  7 | r=1 at 1 (bound 2); r=3 at 3 (bound 4); r=5 at 5 (bound 6); r=48 at 54 (bound 55) | 8-gap checks: 40
+eps=1/4   generic ranks within 61: 15 | r=1 at 1 (bound 2); r=3 at 3 (bound 4); r=5 at 6 (bound 7); r=48 at 63 (bound 64) | 8-gap checks: 41
+eps=1/2   generic ranks within 61: 30 | r=1 at 1 (bound 2); r=3 at 5 (bound 6); r=5 at 9 (bound 10); r=48 at 95 (bound 96) | 8-gap checks: 44

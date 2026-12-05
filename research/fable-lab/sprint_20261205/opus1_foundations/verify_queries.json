@@ -1,0 +1,55 @@
+{
+ "n3_PAIR": {
+  "size": 30,
+  "MQ": 5,
+  "log2_lb": 5,
+  "TD": 4,
+  "XTD": 4,
+  "helly": 6
+ },
+ "n3_PAIR+patches": {
+  "size": 142,
+  "MQ": 8,
+  "log2_lb": 8,
+  "TD": 8,
+  "XTD": 8
+ },
+ "n3_ALL": {
+  "size": 256,
+  "MQ": 8,
+  "TD": 8,
+  "XTD": 8,
+  "note": "MQ=TD=XTD=|X| by adversary (proved); not searched"
+ },
+ "n3_featurecomplete_x0x1": {
+  "size": 16,
+  "helly": 2,
+  "MQ": 4
+ },
+ "n3_LTF": {
+  "size": 104,
+  "helly": 5
+ },
+ "THR_8": {
+  "size": 9,
+  "MQ": 4,
+  "log2_lb": 4,
+  "helly": 2,
+  "TD": 2
+ },
+ "THR_16": {
+  "size": 17,
+  "MQ": 5,
+  "log2_lb": 5
+ },
+ "THR_64": {
+  "size": 65,
+  "MQ": "binary search (proved) = 7",
+  "log2_lb": 7
+ },
+ "n4_PAIR": {
+  "size": 60,
+  "MQ": 7,
+  "log2_lb": 6
+ }
+}

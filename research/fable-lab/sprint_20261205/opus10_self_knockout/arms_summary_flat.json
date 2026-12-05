@@ -1,0 +1,23 @@
+{
+ "observed": 162,
+ "A_first_pass:exact": 123,
+ "A_first_pass:held": 138,
+ "A_first_pass:falseX": 39,
+ "A_first_pass:interval": 0,
+ "B_selfko:exact": 120,
+ "B_selfko:held": 137,
+ "B_selfko:falseX": 10,
+ "B_selfko:interval": 49,
+ "C_strict_interval:exact": 123,
+ "C_strict_interval:held": 138,
+ "C_strict_interval:falseX": 0,
+ "C_strict_interval:interval": 64,
+ "D:exact": 120,
+ "D:held": 137,
+ "D:falseX": 0,
+ "D:interval": 64,
+ "le_obs": 23,
+ "le_A_exact": 2,
+ "le_B_exact": 3,
+ "unobserved": 37
+}

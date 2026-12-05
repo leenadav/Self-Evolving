@@ -1,0 +1,66 @@
+W2-E: WHICH ASSUMPTION FAILED? RELAXATION SCHEDULING AS AN EXPERIMENT
+Directory: /home/user/Self-Evolving/research/fable-lab/sprint_20261205/w2e_relaxation. The run is deterministic, uses only the stdlib, and takes about 5 s.
+
+SETUP
+- Language: a guard/dispatch mini-language with 5 ordered rules plus a default. Each rule has a field (3), an op (<, >=, ==, !=), a constant (0..16) and a route (4). The input domain is 16^3 = 4096.
+- Data per gap: 24 labelled dev examples. The lawful channel is a separate fixed pool of 64 unlabelled inputs; each label from it costs one charged query.
+- Localiser: Ochiai on the rule that fired.
+- Gaps: 48 in total, 12 of each kind, seeds 1000k+j.
+  - a: a template fault whose fix site is ranked first.
+  - b: a template fault whose fix site is ranked 3rd or lower.
+  - c: a generic-only fault at the top site: 5 swaps, 4 field changes, 1 op change, 2 deletions. No template edit at any site gives the target.
+  - d: an a-type gap with one dev label flipped.
+- Generator sizes on gap 0: T@top 19, G@top 903, T@rest 79, G@rest 4427.
+- Accounting: one check is one build plus a dev run; the budget is 64. A gap counts as solved only if the admitted program equals the target on all 4096 inputs.
+
+RESULTS (raw counts over 48 gaps)
+- E1 (top-2 sites, templates only, admit the first program that passes dev):
+  - 11 correct (a 11, b 0, c 0, d 0).
+  - 3 false admissions (one each in a, b and c). 1221 checks.
+- E2 with W_half = (1/2, 1/4, 1/8, 1/8), earliest-virtual-deadline scheduling, survivors collected up to 2t checks, then distinguishing queries:
+  - 17 correct (a 12, b 0, c 5); 1 false admission (b seed 2001); 30 abstentions.
+  - 2172 checks, 3 queries.
+- E2 with uniform weights: 16 correct, 2 false, 2290 checks, 2 queries.
+- E2 plus probe (dev outputs computed uncharged, candidates with a repeated output vector skipped):
+  - 23 correct (a 11, b 5, c 7), 4 false, 2084 checks.
+  - 181,200 uncharged example evaluations.
+- Same probe, but keeping each class of dev-equivalent candidates for the query step:
+  - 25 correct (a 12, b 5, c 8), 2 false, 8 queries.
+  - Uniform weights: 24 correct, 3 false.
+- Two changes that gained nothing:
+  - Collecting survivors to the full budget instead of 2t: 17/1 and 25/2, at 3072 checks.
+  - Also querying where survivors differ from the parent: 17/1 and 25/2, at 272 and 377 queries.
+- The bound "checks to first survivor <= min_g ceil(rank_g / w_g)": PROVED by counting, and the code agrees.
+  - 0 violations in 144 instances where the check means something, out of 288 (48 gaps x 2 weightings x 3 variants). The other 144 had no survivor in any generator, or a bound above 64 and no survivor found.
+  - It was never tight; mean slack is about 65 checks.
+- Attribution (the generator that produced the admitted fix, compared with the planted kind): EXPERIMENTALLY SUPPORTED, small n. It matched on 17/17 correct admissions (W_half) and 25/25 (probe with classes kept).
+  - When the admission is false, the attribution is wrong too. Example: b2001 was a lone top-site route edit and was attributed to "a".
+- SUSPECT_LABEL:
+  - On d it fired 12/12 and named the flipped example 12/12. No engine admitted anything on d.
+  - It also fired on 7/24 b and c gaps whose labels are correct (4/24 with probe), so precision is 12/19.
+  - "Near miss means a bad label" as an attribution: FALSIFIED. An unreachable correct repair produces the same near miss.
+  - As a gate (abstain, never admit) it was safe here, but see the first caveat below.
+- Gaps that fit in 64 checks under no weights at all (first correct fix ranked above 64 in every generator):
+  - a: 0/12.
+  - b: 6/12. In T@rest the ranks are 65, 68, 70, 90, 91, 91. All 12 b ranks: 91, 65, 90, 48, 28, 68, 45, 51, 45, 64, 70, 91.
+  - c: 5/12. Ranks 71, 71, 71 (field changes) and 264, 585 (deletions, fixed by an insert). All 12 c ranks: 2, 2, 2, 71, 37, 71, 71, 2, 54, 2, 585, 264.
+  - Under W_half the bound is above 64 on b 11/12 and c 7/12.
+- What probe evidence does to ranks (distinct dev behaviours seen before the first survivor):
+  - b, T@rest: drop to 12–40 (raw 28–91), so all 12 fit.
+  - c, G@top: drop to 1–49, except one at 159 (raw 1–305), so 11/12 fit.
+  - The reach moved, it was not created: about 3.8k uncharged evaluations per gap.
+  - Plain dedup raised false admissions from 1 to 4, because it hid dev-equivalent alternatives from the query step. Keeping the classes recovered 2 of the 3 extra.
+- Cost on ordinary gaps: E2 W_half used 190 checks against E1's 59 on kind a (3.2x, max 58 per gap), mostly because of the 2t survivor window.
+
+WHAT FAILED
+- The PI's example weights solve 0/12 mislocalised gaps. A 1/8 share means a fix at rank r can cost up to 8r checks, and the ranks are 28–91. Here the limiting relaxation is localisation, not the repair language (EXPERIMENTALLY SUPPORTED for this setup).
+- The remaining false admissions (b2001, b2003) are partial repairs that match the target on all 88 dev and pool points. With a single survivor there is nothing to ask a distinguishing query about, so that admission rule gives no protection. This is consistent with T6 and opus3's identifiability result.
+- Caveat on d: no single edit in the whole grammar fits any d dev set (rank None everywhere), so the d gaps never tested overfitting. Their safety result is trivial in this setup.
+- Scope limits: synthetic programs, one fault per gap, a fixed lexicographic order for inserts, and a sampled 64-point channel. Behaviour on the real EDv0 knockouts is OPEN.
+
+FILES (all in /home/user/Self-Evolving/research/fable-lab/sprint_20261205/w2e_relaxation/)
+- REPORT.txt
+- relax.py, analyze.py, window_full.py, delta.py
+- results.json, summary.txt, analysis.txt, run_log.txt
+- results_window_full.json, window_full.txt
+- results_delta.json, delta.txt, delta_full.txt

@@ -1,0 +1,107 @@
+{
+ "B2": {
+  "n": 87,
+  "verdicts": {
+   "exact": 71,
+   "abstain": 11,
+   "wrong_accepted": 2,
+   "gate_rejected": 2,
+   "behavioural": 1
+  },
+  "solved_within_64": 16,
+  "mean_charged": 275.5,
+  "max_charged": 642,
+  "min_charged": 12,
+  "n_le64": 30,
+  "per_class": {
+   "const": {
+    "exact>64": 12
+   },
+   "delstmt": {
+    "exact": 3,
+    "abstain": 6,
+    "gate_rejected": 2,
+    "wrong_accepted": 1
+   },
+   "disjunct": {
+    "exact>64": 3
+   },
+   "label": {
+    "exact": 12
+   },
+   "mask": {
+    "wrong_accepted>64": 1,
+    "exact>64": 6
+   },
+   "offset": {
+    "exact>64": 12
+   },
+   "opswap": {
+    "exact>64": 11,
+    "behavioural>64": 1
+   },
+   "swap": {
+    "exact": 1,
+    "exact>64": 3
+   },
+   "two_edit": {
+    "exact>64": 6,
+    "abstain": 5
+   },
+   "arith": {
+    "exact>64": 2
+   }
+  }
+ },
+ "B1": {
+  "n": 87,
+  "verdicts": {
+   "exact": 48,
+   "abstain": 27,
+   "wrong_accepted": 4,
+   "behavioural": 6,
+   "gate_rejected": 2
+  },
+  "solved_within_64": 0,
+  "mean_charged": 7934.4,
+  "max_charged": 41702,
+  "min_charged": 2076,
+  "n_le64": 0,
+  "per_class": {
+   "const": {
+    "exact>64": 12
+   },
+   "delstmt": {
+    "abstain>64": 12
+   },
+   "disjunct": {
+    "exact>64": 3
+   },
+   "label": {
+    "exact>64": 12
+   },
+   "mask": {
+    "wrong_accepted>64": 1,
+    "exact>64": 6
+   },
+   "offset": {
+    "abstain>64": 7,
+    "wrong_accepted>64": 3,
+    "gate_rejected>64": 2
+   },
+   "opswap": {
+    "behavioural>64": 6,
+    "abstain>64": 6
+   },
+   "swap": {
+    "exact>64": 4
+   },
+   "two_edit": {
+    "exact>64": 11
+   },
+   "arith": {
+    "abstain>64": 2
+   }
+  }
+ }
+}

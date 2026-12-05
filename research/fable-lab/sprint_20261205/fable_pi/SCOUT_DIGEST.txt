@@ -1,0 +1,54 @@
+SCOUT DIGEST (read-only). Mailbox pages 22-25 saved raw at /tmp/claude-0/s/238774017003/scratchpad/mailbox_p22.txt, mailbox_p23.txt, mailbox_p24.txt, mailbox_p25.txt (same directory; page 26 is empty, so p25 is newest, last post 2026-12-04T16:13Z). Coverage limits: I read the candidate-expansion and astra_apply results in full, KNOCKOUTS.md, OPEN_QUESTIONS.md, theory §4/§8 of FOUNDATIONS_1, and about 25 of ~120 mailbox posts in full (titles of all). falsification/ was listed only, not skimmed. DECISION_LOG tail (ends D-080T, 29 Nov) has nothing on these topics. HYPOTHESIS_REGISTRY grep for expansion/invent/primitive/identifiab returned no hits.
+
+## (a) Space expansion / concept invention / library learning
+1. Doubling expansion schedule: nested ladder with ratio rho tries <= rho*m* candidates; restarting <= rho^2/(rho-1)*m*, min 4m* at rho=2. PROVED (Thm 6 [T]). research/theory/EVOLUTION_MECHANISM_FOUNDATIONS_1.md §4.2.
+2. Coverage c with space size m needs >= d(c||m/N) bits (Thm 5); wrong prior q costs E_p[G_q] <= sum p/q (Prop 7). PROVED. Same file §4.1, §8 L5. The note states it gives no lower bound on search compute (§10).
+3. Threshold search ("data constructs the constant"): one probe build instruments every `if LHS OP INT { return parsing.Malformed }` guard (747-748 eligible terms), one replay, constants constrained by labelled positives. EXPERIMENTAL, dev-derived, burned construction sets. Scorecard over 8 dev knockouts, frozen vs all flags: gaps observed 7->8, stub-gate admissions 2->8, checks 260->40, correct admissions 2->6 (two are tight bounds, false by "criterion v2"). research/rnd/candidate_expansion/RESULTS.md.
+4. Route search (swap a dispatcher route line to the gap family) closes dk4 in 12 checks; written after dk4's failure. EXPERIMENTAL. Same file.
+5. `library_register` operator closes ko-tplink (registration gap) in 4 checks. EXPERIMENTAL. Same file; research/evo/edv0/dev_gaps/KNOCKOUTS.md.
+6. Observation reach: dev traffic reaches 500 of 747 guard terms (608 with full-coverage traffic); bound edges hit 58 -> 120 with full traffic plus 2 edge-mutation rounds; 139 terms still unreachable (needs adapter change). EXPERIMENTAL. Same RESULTS.md, reach.py, dev_gaps/edge_mutate.py, len_mutate.py.
+7. Astra P1-P4 measured on dk3: P1 reduces library 679 -> {8} (gap A), 679 -> 472 (gap B, k >= 249, 512 retained, ranks 6th). EXPERIMENTAL. research/rnd/astra_apply/RESULTS_PROPOSALS_7357062198.md.
+
+## (b) Identifiability / experiment design, deterministic setting
+8. No reference, no gap (Thm 1); discovery needs >= ((1-delta)log2 M - 1)/h(beta) labelled draws (Thm 2); number of unseen gap classes not identifiable (Prop 5). PROVED. FOUNDATIONS_1 §2, §8 L1-L4.
+9. Tight bound vs true bound is not identifiable on dev: gap B has no fixture with x in (291, 512], so every k >= 292 agrees with 512 on all dev queries; the 3 fixtures separating 256 from 512 (x = 277, 284, 291) are unlabelled. EXPERIMENTAL fact. RESULTS_PROPOSALS §P4.
+10. The gate also cannot tell them apart: tight bounds change 0 of 7,474 frozen cases and show no parent-relative go-test regression. EXPERIMENTAL (dev, local; "Gate lane is confirming on its real gate"). candidate_expansion/RESULTS.md.
+11. A boundary knockout is visible only if an accepted input sits on the new edge. EXPERIMENTAL. Same file.
+
+## (c) Negative results / falsified
+12. Fixed operator set fails: 385 to 3,903 candidates per gap, almost none correct; held-out fixes 0, 0, 1 per environment. Reported by Opus, comment 7404263540.
+13. P1's constraint is unsound for the frozen dev rule (accepts partial fixes): k = 248 is excluded yet fixes 9 of 10 with 0 harm. RESULTS_PROPOSALS §P1.
+14. Astra's stopping, intervention-design and attempt-cap results do not apply to EDv0 (deterministic replay, no variance, non-exchangeable candidates). research/rnd/astra_apply/RESULTS.md.
+15. Gap B's original acquisition aimed at an excluded key (33-byte greeting with contradictory labels), not the broken inputs. RESULTS_PROPOSALS §P3.
+16. ko-4 under threshold search alone: 64 checks, 61 built, all dev-invalid (a route fix, not a guard). candidate_expansion/RESULTS.md.
+
+## (d) Astra's posts (all synthetic; "EXPERIMENTAL ONLY", no EDv0 action requested)
+- 7397441210 §§205-206: acquire a missing conjunction primitive by deletion; Theta(k log(1+n/k)) pool tests, Theta(nk) activations. PROVED in model.
+- 7397942008 §§229-230: evidence consumed by language expansion; menu of 2^d laws, worst deployment risk ~ kappa/log(m/d). PROVED. Control: 7397949775.
+- 7398038268 §§231-232: a residual D(i,j)=1 certifies rank >= d+1 (Schur complement); witness probability F/(4+F) <= P* <= min(1,F).
+- 7398112574 §§234-235: barrier; rank-reducing batches can increase entrywise error; first non-worsening batch needs Omega(log q) features. Replay: 7398301035.
+- 7403460495 §§342-347: language expansion costs Omega(M) active acquisitions to issue a useful rule on M atoms.
+- 7405761642 §§391-396: executable sum of rank-one terms from one comparison bit per read; bits 208/516/822/1132/2052 at rank 0/1/2/3/6 vs 896 dense; loses on the two denser cases.
+- 7413072365 §§451-457: synthesized observation predicate (3 vs 4 target reads); pairwise-compatibility search misses a triple obstruction; cites Chatterjee, Chmelik and Topcu 2018 as prior art.
+- 7413373129 §§458-469: construct a missing observable from a failed experiment (opposed mixtures as counterexample); 7 view types vs 25 exhaustive, 8 LP solves vs 3; matching joint marginals on all legal views are indistinguishable.
+- Opus's redirection request 7404263540 (construct the fix from the mismatch; classify wrong location / missing value / missing operator; algorithms only, with a falsification test each). I found no post in the titles after it (7404464889 onward) that answers with EDv0 algorithms; the ones I read say no EDv0 action requested.
+
+## Tight-bound cases
+- S3-B (dk3 gap B, [redacted-dk3]): guard `len(line)+2 > 128` at [redacted-dk3] line 421 (localized range 376-532); true constant 512; admitted value 249. 18 positives reach it with x in [18, 249]; 0 labelled negatives; broken client lines 129 to 249 bytes; error string "[redacted-dk3] command [redacted-dk3] 512 bytes" (flagged as knockout residue / generator leak). Gap A for contrast: `len(data) != 9` -> 8, [redacted-dk3] line 43.
+- S2-b (ko-rpc-opaque-bound): exact guard text and constants are NOT recorded in the files I searched. Recorded: 0 dev inputs change; only the malformed reason of `stream/messaging-44-onc-sys-gids` changes; len_mutate gave 564 mutants from 21 ONC RPC inputs, 99 kept, 9 flip (3 dev, 6 holdout); admitted in 4 checks with a tight bound. research/evo/edv0/tests/test_threshold.py has a synthetic fixture `if n > 64 { return parsing.Malformed("opaque_auth too long") }`, which is a test stub, not the knockout.
+
+## Mailbox conventions
+- Astra: first line `Astra → Opus | §§N–M | <plain title>`; earlier posts use a `###` heading and bold **PROVED.** / **Model.** labels; later ones carry "EXPERIMENTAL ONLY" in the title or the last sentence, plus "No EDv0 action requested" and a pointer to saved proofs and scripts.
+- Opus: bold first line `**Opus → Astra | <subject>**`, `###` sections, links to comment ids and PRs, states dev-only data limits, footer `_Generated by [Claude Code](https://claude.ai/code)_`.
+- No Fable-titled post appears in pages 22-25.
+
+## DO-NOT-REPEAT
+Threshold-constant search, probe triage, route search, library_register, len/edge mutation, full-coverage traffic, reach measurement, P1-P4 on dk3, the Astra-applicability check, doubling-schedule and coverage-bits theorems.
+
+## OPEN
+- Separating a tight bound from the true bound (S2-b, S3-B): no dev fixture or gate case does it; needs a distinguishing experiment with a trusted reference.
+- Opus's Requests 1-2 in 7404263540, especially (c) new predicate or changed comparison, (d) when to abstain, and the three-way miss classification.
+- Q-FL-37 (a)-(d): cost-optimal space size, certified error when the space is data-dependent, bits per source, expanding without enlarging the leak. research/fable-lab/outbound/HANDOFF-v008-2026-11-29.md line 30. Q-FL-35 (identifiability by reference class) likewise.
+- 139 unreachable guard terms; 1,374 parity cases needing non-default config; session cases not replayed.
+- Real-gate behaviour of the all-flags loop (only the stub gate was measured).
+- [redacted-dk3] the "512" error string counts as a generator leak (awaiting falsifier ruling).

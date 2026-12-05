@@ -1,0 +1,1 @@
+{"solve_demo": {"refused_exact_gap0": 17, "refused_exact_gap_pos": 0, "refused_abstain_gap0": 0, "refused_abstain_gap_pos": 43, "lawful_exact_gap_pos": 43}, "supplied_law_failures": {"W_wrong_and_padded": 49, "W_wrong_not_padded": 0, "S_wrong_and_divergent": 35, "S_wrong_other": 0, "padded": 50, "divergent": 48}}

@@ -1,0 +1,38 @@
+{
+ "V=0": {
+  "n": 662,
+  "violation_detected": 0,
+  "silent_wrong": 662,
+  "mean_charged_queries": 2.208
+ },
+ "V=1": {
+  "n": 662,
+  "violation_detected": 339,
+  "silent_wrong": 323,
+  "mean_charged_queries": 3.208
+ },
+ "V=2": {
+  "n": 662,
+  "violation_detected": 511,
+  "silent_wrong": 151,
+  "mean_charged_queries": 3.696
+ },
+ "V=4": {
+  "n": 662,
+  "violation_detected": 626,
+  "silent_wrong": 36,
+  "mean_charged_queries": 4.039
+ },
+ "V=8": {
+  "n": 662,
+  "violation_detected": 662,
+  "silent_wrong": 0,
+  "mean_charged_queries": 4.115
+ },
+ "V=16": {
+  "n": 662,
+  "violation_detected": 662,
+  "silent_wrong": 0,
+  "mean_charged_queries": 4.115
+ }
+}

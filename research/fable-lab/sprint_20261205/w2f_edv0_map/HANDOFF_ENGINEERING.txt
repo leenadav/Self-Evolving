@@ -1,0 +1,118 @@
+HANDOFF_ENGINEERING (W2-F). Read-only design for the next EDv0 evolution. No repository code was changed.
+Base: research/evo/edv0 at 6df787b. Line refs verified by grep/sed at 11:26-11:29 UTC. Every new behaviour is a flag,
+default off; flag off => no new record keys, no new records (the pattern already used at run/edv0.py:192 and :413-414,
+and tested by tests/test_threshold.py:184 and tests/test_route.py:90 "default_off_and_flag_on_agree_on_the_toy").
+
+1. TYPED ADMISSION (--typed-admission, needs --threshold-search)
+Where the tight bound is chosen: run/threshold.py proposals() :170-201. :185 computes tight (min(xs) for "<",
+min(xs)-1 for "<=", max(xs) for ">", max(xs)+1 for ">="); :190 emits [tight] + library values, tight FIRST.
+run/edv0.py key() :503-505 puts probe-certified candidates first (after routing) in generator order, and _scan (:518)
+returns the first dev-submittable one; admission is logged at :735 (cur["stage"]="admitted"). So S is what gets admitted.
+What G is: the probe replays POSITIVES only (threshold.py:294 ids = positives(); :241-248). G needs NEGATIVES: dev inputs
+outside the positives that reach the guard with the term TRUE on the current (parent) tree, i.e. inputs it rejects
+there and whose label says that rejection is correct. Same probe build, one extra replay batch (no build):
+  reject-if x<k  (lower bound): consistent k' in [max(neg)+1, min(pos)];  S=min(pos), G=max(neg)+1 (0 if no neg)
+  reject-if x>k  (upper bound): k' in [max(pos), min(neg)-1];  S=max(pos), G=min(neg)-1 (type max if no neg)
+  reject-if x!=k (value set):   S = accept {k} u pos (the :197 chain);  G = accept all but observed neg values
+  route (route.py:66): class = route swaps not refuted by dev; EXACT only if every other proposal was built and refuted
+  registration restore (operators.library_register): one-member class => EXACT
+Claim EXACT iff S==G (or a one-member class); else CLASS[S,G]; empty class => abstain (refutes the assumption
+conjunction, not the language).
+Record schema: core/store.py needs NO change: append() (:73-83) takes free JSON payload. Add to the cur dict that is
+logged with the attempt, only when the flag is on: "typing": {"claim", "S", "G", "admitted", "n_pos", "n_neg",
+"experiments": [probe_diff_sha256, sha of neg-id list]}. Do NOT add a KnowledgeArtifact field: validate_artifact
+(:28-48) refuses any field outside ARTIFACT_FIELDS (:23-24); put the typing in payload or applicability.predicate.
+Criterion-v2 reading: an EXACT claim is correct iff the tree equals the base; a CLASS claim is correct iff the base
+constant lies in [S,G] and it is never scored as an exact fix; EXACT claimed on a CLASS fact = false admission.
+Scorecard (RESULTS.md:79-97, 8 gaps; negatives were never probed, so G is NOT in the recorded data):
+  S1 tplink registration: EXACT (one-member class).                          S1 lifx: S=`len<36`, CLASS unless a
+  35-byte negative reaches the guard (OPEN).  S1 tacacs, S2-a rip (value sets on a byte/int): CLASS.  S3-A `!= 8`:
+  CLASS.  S2-b, S3-B (tight 249 vs true 512): CLASS, true constant inside iff no dev negative in (249,512] (OPEN).
+  S4-1 route: CLASS (5 candidates built; unbuilt route proposals unrefuted).
+  => EXACT claims 1/8, CLASS 7/8; false admissions 2 -> 0; exact-correct claims 6 -> 1 (5 true fixes become CLASS,
+  the honest price). CONJECTURED until the negative replay is run; the 2->0 part is PROVED by construction iff the
+  class contains the base constant, which holds whenever the dev labels agree with the base.
+
+2. UNIT-HONEST LEDGER (--meters)
+Today one charge = one check (edv0.py charge() :358-364). What each charge hides:
+  "probe" (:332): 1 build instrumenting up to 64 guard terms (localized, :324) or up to 4000 (tree scope, :327;
+    748 per RESULTS.md:10, not re-counted here) + one replay process PER positive, up to MAX_POSITIVES=200
+    (threshold.py:40, replay_stderr :250-272) + every integer LHS value at every hit (parse_hits :151-155, unbounded).
+    Triage reuses it uncharged (cache :321-323); route candidates are free riders (edv0.py:287-289).
+  "candidate_verified" (:579): 1 build + dev replay of the whole dev traffic + witness extraction.
+  uncharged: build failures (:565-568), duplicate skips, every candidate CONSTRUCTED (the order list at :510-513).
+  "m1_observation" (:782), adapter "probe" (:788), witness_recheck per input (:616, :681), submission (:695).
+Proposal: with --meters, charge() adds "meters": {builds, replays, observed_values, gate_bits, constructions}; a
+meter_counts() beside check_counts() (:366-385) sums them from the store. The 64 cap stays on checks; meters are
+reported, never gating, in the first version. Flag off: payloads unchanged, byte-identical.
+
+3. SCHEDULER (--dovetail EPS, default 0)
+Ordering today, all in acquire(): threshold/route joined (:478-481); order_score (:490 -> operators.py:234-248,
+Laplace (s+1)/(n+2) per (evidence kind, template) * 1e6 + lib_freq); family_site_rank (:491-493); routed
+library_register first when the detector names an unsupported family (:499-501); key() (:503-508: routed 1e17,
+probe-certified 1e16, vacuous -1e18, site rank 1e12, score); stable sort core/observe.py:8-11 at :509. dev_run.py
+only passes flags (:50-110); gap order is rank_by_contract (:108-112).
+Slot-in at :509: generator MAIN = today's ordered list with weight 1-EPS; generator GENERIC (section 4) weight EPS.
+Earliest virtual deadline k/w_g, ties to MAIN, skip diffs already in `built` (the existing dedupe). EPS=0 => the
+merge returns today's list exactly => byte-identical. _scan and the reserve rule (:558-563) are unchanged.
+Per gap: 64 cap - 1 m1_observation - 1 probe - 1 submission reserve = 61 candidate checks (matches dk4: 64, 61 built).
+  Simulated EVD merge (evd_table.py, exact; ties to MAIN), position of MAIN rank r (T5 bound ceil(r/(1-EPS))):
+  EPS     generic ranks within 61   r=1     r=3     r=5     r=48              8-gap checks (recorded 40)
+  0       0                         1       3       5       48                40 (identical order)
+  1/16    3                         1 (2)   3 (4)   5 (6)   51 (52)           40
+  1/8     7                         1 (2)   3 (4)   5 (6)   54 (55)           40
+  1/4     15 (16 of nominal 64)     1 (2)   3 (4)   6 (7)   63 (64) >61: lost 41
+  1/2     30                        1 (2)   5 (6)   9 (10)  95 (96) lost      44
+  (8-gap prediction: 7 gaps fixed at MAIN rank 1 with 4 checks; S4-1 = 12 checks with its fix 5th built.) PROVED for
+  the merge arithmetic; the check totals assume the generic generator adds no earlier dev-valid wrong candidate.
+
+4. GENERIC TYPED-EDIT GENERATOR (run/generic.py, new)
+Reuse: threshold.guards/split_or/split_init/TERM_RE (:31-120) as the term grammar; route.route_lines/RET_RE as
+return-literal sites; operators.py REG_RE/FUNC_RE (:251-252) and library_register for registrations; operators
+library() + threshold._int_lib for constants; edv0.line_edit (:336) and _unified (:316) for diffs; adapter
+build.py/clone.py to build. Edit types: constant replace, comparator change, term insert/delete in ||/&& chains,
+return-literal swap (catalogue families acquired by introspection when labels are withheld), registration restore.
+Order: edit size, then LZ.site_rank. Acquired schemas (anti-unified edits): Store.append_artifact (store.py:85-89),
+origin "acquired", kind "rule" (no "schema" kind exists, :22), payload {schema, holes, instances}, evidence.dev = gap
+ids, counterexamples = failed self-knockouts, acquisition_cost from meters, benefit.baseline "frozen order".
+Loaded at Run init only with the flag.
+
+5. SELF-KNOCKOUT HARNESS (dev_gaps/self_ko.py, new, separate store file)
+Plant the inverse of a stored schema at deterministically enumerated sites (sha-ordered) on the current tree, in
+knockouts.py's exact-replacement format (:13-26, apply :29-38), via dev_run.py --knockout-patch (:8-9). Keep rows
+by the PRE-PLANT tree (legitimate: we planted the fault). Recovery = tree equals pre-plant tree (EXACT) / constant
+in [S,G] (CLASS) / none. Charged to meter "self_knockout" in its own run.jsonl, never to a gap budget.
+
+6. LEAKS (verified)
+  a) len_mutate.py:12-14,103-121 (+ edge_mutate.py:13-14, which uses that keep): mutants are kept only if the
+     UNMODIFIED base identifies them; label written with provenance "supplied" (:118). VERIFIED. Dev tooling only
+     (not imported by run/ or core/), but the kept rows ARE the dev traffic and labels that dev_check, positives()
+     and the stub gate read, so it enters learner decisions through the data (S2-b exists only through it).
+  b) route.py:66 writes the gap family; family = localize.gap_family (:77-95) via edv0.py:414. labels="supplied":
+     the majority asserted (supplied) family, verbatim: VERIFIED, enters construction. labels="withheld": a family the
+     detector's own answers name (acquired). Provenance logged (edv0.py:307).
+  c) Stub gate: dev_run.py:29-47 checks a separate, REQUIRED --holdout (:54, :102-103). "Replays dev traffic" for
+     dk3/dk4 is an invocation fact from RESULTS.md:51-53 only, not a code property. Gate side only.
+  d) NEW: threshold.positives() (:241-248) picks positives by the dev rows' "label" field in every labels mode.
+     Adapter meta is loaded arm-independently (adapter.py:193-194, _stage :205-211 -> CO.load_meta; no R-none
+     stripping), and the labels="withheld" filtering (edv0.py:229-234, :482-483) does not touch it. So supplied
+     labels steer the probe and hence S even under withheld labels: construction, not only verification (the dev
+     check's own label use, adapter.py:644, is the verifier). PROVED (code); effect on recorded runs OPEN.
+
+7. TEST PLAN (tests/)
+test_typed_admission.py: toy guard `x<37`, pos {36,40}, neg {20} => CLASS[21,36]; add neg 35 => EXACT 36; ">" and
+"!=" twins; flag-off ledger equality. test_meters.py: fake runner counts builds/replays/values; flag-off charge
+payloads unchanged. test_dovetail.py: EPS=0 equals O.order_candidates; cost <= ceil(rank/w); no diff tested twice.
+test_generic_edits.py: on the test_toy_knockout.py tree the lifx-shaped fix appears as a constant replace and the
+tacacs-shaped fix as a term insert. test_self_knockout.py: plant, recover, meter isolated.
+First dev experiment (pre-registered): all flags + --typed-admission + negative replay on the 8 dev knockouts.
+Predict: 0 false EXACT; S2-b and S3-B typed CLASS with the true constant inside [S,G] (512 for S3-B); tplink EXACT;
+checks 40 -> 40 if negatives are metered (not charged), <= 48 if charged one per gap. Caveat: all 8 are burned
+(operators were written after these failures; dk3/dk4 were blind sets): dev-derived, R, no generalization claim.
+
+WAVE-1 CLAIMS FOUND WRONG OR IMPRECISE
+- "dk3/dk4 stub gate replays dev traffic": not a code property (6c).
+- "route.py writes the supplied label verbatim": only under labels=supplied (6b).
+- "up to 182 replays", "~748 guard terms": observed counts; code caps are 200 (threshold.py:40) and 4000 (edv0.py:327).
+- "every candidate dev check is charged": build failures are not charged (edv0.py:565-568), so more than B candidates
+  can be built within B checks; T1 holds for VERIFIED candidates, not for constructed or built ones.

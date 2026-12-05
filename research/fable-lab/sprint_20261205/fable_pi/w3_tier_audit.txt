@@ -1,0 +1,2 @@
+W3_noquery: EXACT claims 73, wrong 3; successes 70; one consistent edit in the whole grammar 16; claim rests on the cheapest tier (more consistent edits at higher cost) 38; found by a chain of two probes 12
+W3_query: EXACT claims 84, wrong 5; successes 79; one consistent edit in the whole grammar 16; claim rests on the cheapest tier (more consistent edits at higher cost) 46; found by a chain of two probes 12

@@ -1,0 +1,85 @@
+W2-C FALSIFIER 2. Report written 11:36 UTC. Details are in ATTACKS2.txt (attacks N1-N15) and VERDICT2.txt. Every run is deterministic and uses the standard library only.
+
+FATAL
+F1. The knowledge measure K(F), bits saved on later tasks, cannot tell a concept from a lookup table. In the PI's own world, on 60 later tasks from the same generator:
+- A 102-entry lookup table saves 201.8 bits.
+- The 4 exact true-mechanism schemas save 142.6 bits.
+- On the 14 later targets never seen before, the lookup table scores -3.5 bits and the schemas +31.6.
+- Summed over all 1,440 targets of a context, the measure is 0.000 for every library.
+Status: FALSIFIED as a measure of concepts. Repair: count bits only on unseen instances, from a distribution declared before learning. (attacks2b.py; attacks2.py A2)
+
+F2. T4 assumes the engine learns the revealed target (`learn(target)`). I made it learn the admitted fix instead.
+- (a) Admissions that are equivalent under the tests: library precision is 0.46, and 2 of 7 entries lie 0% inside any true mechanism. Every internal metric looks equal or better: 8 expensive searches, cost 20.9k vs 33.7k.
+- (b) 1 false admission in 8 (opus5's baselines run at 6-17%): 11 of the first 12 entries are junk, cost rises 75%, and the last-20 mean cost is 3.4x higher. The K(h+1) bound still holds (9 <= 11), so it measures the wrong thing.
+- (b) without the rank cap: cost 147.6k, worse than generic at 141.1k.
+- Partial repair, EXPERIMENTALLY SUPPORTED on 1 seed: evicting entries with 0 hits after 10 tasks restores precision 1.0 at cost 32.8k. It cannot remove a false fix that recurs, because that fix keeps getting hits. (A4, attacks2c.py)
+
+MAJOR
+M1. T2 is FALSIFIED when a target is a class of equivalent candidates.
+- Two classes {a1,a2} and {b}: the sum is 1.585 bits or 1.0 bits depending on order.
+- 1,440 candidates in 180 classes: 1093.9 / 1189.5 / 1624.5 bits for three orders, and 64 / 53 / 8 classes reached within 64 checks.
+- Deduplication is therefore an ordering that is not zero-sum. THEORY 2b ("operators are zero-sum") holds for single-candidate targets only.
+- For single candidates, T1/T2 are PROVED but vacuous: they count a bijection. Lexicographic, reversed and adversarial orders all give 13037.359358.
+
+M2. opus8's decisive YES is PARTIALLY FALSIFIED. My control reuses earlier solutions as callables, with no abstraction, at the learner's per-task budget.
+- It solves 5 of the 7 task instances that plain enumeration failed on. Abstraction is needed only for dd(sq1 x, y), in both curricula.
+- Whole curriculum, roughly equal total compute:
+
+| curriculum | learner | reuse control |
+|---|---|---|
+| arith easy-first | 24/24 | 20/24 |
+| arith shuffle1 | 23/24 | 19/24 (at more compute) |
+| str easy-first | 6/21 (108.0k ev) | 16/21 (100.0k ev) |
+
+- So [redacted-dk3] abstraction beats reuse depends on the domain. 1 seed. (opus8_copy/memo_control.py, memo_total.py)
+
+M3. T5's scheduler gains nothing on the real prototype (w2a analysis.txt).
+- DOVE at eps 0.125, 0.25 and 0.5 matches B2 exactly on verdicts and on charged checks (40 and 56, about 1 per gap).
+- It adds 3-9% uncharged evaluations. The meter T5 optimises is not the one that binds.
+- With a budget of 64 in the PI world, T5's bound is within 64 for only 2.3% of targets. In the world with no structure, successes are generic 11 vs lgg 9.
+
+M4. T4b's metric can be gamed.
+- With no signature guard and no rank cap, the library is 1 entry of precision 0.096. It has 4 expensive searches (under the bound of 11) at cost 141,155, the same as generic.
+- With shared signatures, entries over-generalise: precision 0.323 with no cap, 0.271 with cap 48.
+- The signature guard is the family assumption written into the code.
+
+M5. T6: with a fully lawful channel but a false hypothesis family, the engine returns EXACT 251 and is wrong.
+- Test truths: accept x<=251 or x=254; and accept x<=251 except 100.
+- CLASS[249,255] is a usable program that abstains on 2.3% of inputs, not a renamed false admission. It is still wrong at x=100.
+- Admissions must name the family: EXACT_H / CLASS_H.
+
+M6. The K-mechanism assumption cannot be identified from inside the engine (PROVED).
+- If K and h are declared in advance, the mistake bound works as an alarm. It fired at task 103 after the mechanisms switched at task 100 (33 uncovered tasks > 11).
+- It stays silent on wrong labels (F2).
+
+M7. T4a's cheap-set bound survives context-dependent instance sets if r is the maximum over contexts (PROVED).
+- The halving engine cannot run at the PI world's size: 2,620 schemas, about 10^13.7 unions of 4.
+- Its bound of 45.4 compares with 8 observed for lgg.
+
+M8. Wave-1b and wave-2 outputs:
+- opus10's self-knockout measures mutation adequacy of the dev inputs plus a smoke test of the pipeline; opus10 itself proved the circularity.
+- opus6's "invented" feature is the first fit in a supplied grammar, in the author's order (blind enumeration 17/24 beats guided 12).
+- w2a's ledger credits savings on admitted fixes, which may be false.
+
+SURVIVES
+- T5 (0/400 violations).
+- T1 counted in classes (at most B classes within budget B).
+- CLASS_H as a program that abstains.
+- A drift alarm from a declared (K, h).
+- Abstraction beating reuse in arith (1 seed).
+
+Not attacked: w2b_lab_learner (no results when I looked), w2e_relaxation results (not read).
+
+CHEAPEST DECIDERS
+- E1: the reuse control at 3 seeds, plus str shuffle1 and hardfirst.
+- E2: bits on held-out instances using opus2's 87 knockouts: schema library vs lookup vs generic.
+- E3: learn only from EXACT_H admissions, plus eviction, at 1 false admission in 8.
+
+FILES (research/fable-lab/sprint_20261205/w2c_falsifier2/)
+- ATTACKS2.txt, VERDICT2.txt, REPORT.txt
+- attacks2.py, attacks2b.py, attacks2c.py
+- attacks2_results.json, attacks2b_results.json, attacks2c_results.json, and the matching *_stdout.txt files
+- evo_model.py (unmodified copy of the PI's model)
+- opus8_copy/ (in that folder):
+  - mine: memo_control.py, memo_total.py, memo_control.json, memo_total.json
+  - unmodified copies of opus8's engine.py, domains.py, results.json, decisive.json

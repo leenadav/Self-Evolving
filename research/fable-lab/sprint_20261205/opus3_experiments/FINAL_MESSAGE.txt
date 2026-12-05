@@ -1,0 +1,65 @@
+OPUS 3: EXPERIMENT INVENTION AND IDENTIFIABILITY. Returned 11:15 UTC.
+There is no REPORT.md: the harness blocks subagents from writing report .md files. This message is the report, and results_summary.json holds the claims, the supplied-vs-acquired table and the raw numbers.
+
+(1) STRONGEST RESULTS
+- T1, PROVED: a channel is a set of lawful experiments plus supplied knowledge, and [redacted-dk3] an experiment is lawful must not depend on the target. If two different hypotheses agree on every lawful experiment, any deterministic learner gets the same transcript and output in both worlds (induction on query index). So it returns the exact inverse in at most one of them, and the best claim it can make is behavioural correctness on the channel.
+  - Caveat: EDv0's keep filter uses the base detector to decide which mutants are kept, so lawfulness depends on the target. That leaks the target, so the filter is not a lawful channel.
+- T2, PROVED (positive counterpart): if the target's channel class is a singleton among m classes, a minimax-split learner identifies it with at most min(#experiments, m-1) charged queries.
+  - The optimal worst case d* lies between ceil(log_k m) and m-1 (k = number of outcome values). Threshold classes attain the lower bound and singleton ("needle") classes the upper.
+  - A bound K in [a,b] with every band length lawful needs ceil(log2(b-a+1)) queries.
+- R1, EXPERIMENTALLY SUPPORTED (synthetic, 200 seeded instances, 139 where tight != true). The tight-vs-true pattern reproduces:
+  - A labels-only learner that admits the tightest bound gets 62 exact and 138 wrong. Its 62 are right by luck: on the same data a labels-only learner can certify only "non-identifiable", in 200/200, at 0 charged checks.
+  - Submitting tightest-first to the gate gives 20 exact and 119 wrong (220 checks): the gate bit admits the tight bound whenever the frozen set has no input in the band.
+- R2: memory-safety necessity (supplied law; the bound R+1 is acquired from the program text by boundary-witness synthesis) is SOUND. It gives only a lower bound, so on its own it pins the constant just 1/139 times.
+  - Sources that never admit a wrong bound: N, NQ, NP, NPQ, with 0 violations over 965 certified abstentions and admissions. In every certified abstention the true K lies inside the certified class.
+  - Point identification needs an assumption. WP-exactness (truncation law): 108 exact, 30 wrong, all wrong ones in "padded-spec" instances where the law is false. Sibling law: 76 exact, 13 wrong.
+  - Combining sources DETECTS contradictions: with N+S+P, 22 of 139 instances abstain on an empty version space.
+- Testbed (ii), 90 fixed-seed random classes: greedy minimax equals the exact optimum in 88/90 (max excess 1 query). The optimum equals ceil(log2 #classes) in 86/90. Summed worst-case queries: lower bound 282, optimum 286, greedy 288, naive 470.
+
+(2) KEY NUMBERS, tight != true subset (exact / wrong / certified non-identifiable / other abstain / checks)
+
+| sources | exact | wrong | certified | other | checks |
+|---|---|---|---|---|---|
+| L | 0 | 0 | 139 | 0 | 0 |
+| LQ | 0 | 0 | 139 | 0 | 31 |
+| LN | 1 | 0 | 138 | 0 | 0 |
+| LNQ | 17 | 0 | 122 | 0 | 33 |
+| LNP | 16 | 0 | 123 | 0 | 0 |
+| LNPQ | 31 | 0 | 108 | 0 | 27 |
+| LNW | 108 | 30 | 0 | 1 | 0 |
+| LS | 75 | 24 | 33 | 7 | 0 |
+| LNSP | 82 | 9 | 26 | 22 | 0 |
+
+L = labels, G = gate bit, Q = charged oracle on the public frozen corpus, N = memory-safety necessity, W = truncation/WP-exact law, S = sibling, P = supplied fault prior.
+- With a public corpus, non-identifiability is certified at 0 charged checks in 107/122 (LNQ) of its abstentions; the cost is program evaluations only, metered.
+- Testbed extremes: singleton classes m=4/8/12 need 3/7/11 queries (log2 bound 2/3/4). Thresholds m=8/16/32: optimum and greedy 3/4/5, naive 7/15/31; the optimum for m=32 was not computed.
+- Value-set and route, 40 instances each: the target class is never a singleton on labels+corpus. Mean class sizes: value-set 5.28; route 16.68 on the coarse verdict, 10.68 on fine-grained outcomes. The coarse verdict hides A/B route swaps.
+- solve(task) demo, 60 instances: when band inputs are lawful, 60/60 exact with 108 checks. When the oracle refuses the band, 17 exact, 0 wrong, 43 abstain unidentifiable_on_channel, 159 checks (refusals are charged).
+- Every experiment record carries input, competing predictions, expected-outcome source and cost (see the samples in results_family.json).
+
+(3) WHAT FAILED AND WHY
+- FALSIFIED, as a general fix: "necessity recovers the true bound." It gives a sound lower bound but never closes the gap from below. Recovering the true bound needs an assumption (WP-exact or sibling), a fault prior, or a lawful input inside the band.
+- WP-exactness is wrong on padded specs: 30 wrong admissions, and only 1 of those cases was caught by a labelled negative.
+- Real cases (iii) are OPEN: the Go detector source and the dev_knockouts_2/3 diffs are not in this checkout. [redacted-dk3] necessity or sibling evidence would separate S2-b and S3-B cannot be decided here; the source it needs is absent from my permitted channel.
+- The repository text does supply two channel facts (read, not re-run):
+  - RESULTS.md:61-64: the tight bounds fail reference boundary tests that already fail on the parent. A lawful distinguishing experiment therefore exists, and the parent-relative 1-bit gate throws it away. CONJECTURED: an absolute check of those tests would separate tight from true in about 1 check.
+  - len_mutate.py:5-6: ko-rpc-opaque-bound "only changes a malformed REASON" in the fixtures. It is separable on a reason-granular channel and not on the coarse verdict (the same structure as route coarse vs fine).
+
+(4) UNFINISHED
+- Adapter to opus5's task_api: solve() is duck-typed and returns a dict, not task_api.Result.
+- Witness synthesis is boundary analysis plus input mutation only. There is no symbolic path-condition solver; the mini-language does not need one.
+- Value-set/route: no fault-prior or sibling sources, and no exact-optimum comparison.
+- Exact optimum is limited to about 16 hypotheses.
+- Prior art: version spaces (Mitchell), CEGIS, distinguishing inputs in oracle-guided synthesis (Jha et al. 2010), optimal decision trees (Hyafil-Rivest NP-hard; greedy O(log n) approximations), teaching dimension. No novelty claimed beyond the model that types every experiment by its source, and these measurements.
+
+(5) FILES, in /home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus3_experiments/
+- ident.py
+- results_summary.json
+- results_family.json
+- results_tight_vs_true.json
+- results_testbed.json
+- results_vs_route.json
+- results_solve.json
+- run_all.txt
+
+Reproduce (about 5 s): `cd research/fable-lab/sprint_20261205/opus3_experiments && python3 ident.py all`. This writes every results file except results_tight_vs_true.json and results_summary.json. results_tight_vs_true.json came from a one-off inline script that is not in ident.py and cannot be reproduced from the repo yet; results_summary.json was written by hand.

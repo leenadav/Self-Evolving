@@ -1,0 +1,7 @@
+{
+ "bounds+valueset_curried": {
+  "schema": "('replace', ('cmp', '?v0', '?v1', ('const', '?v2')), ('cmp', '?v0', '?v1', ('const', '?v3')))",
+  "schema_size": 11,
+  "holes": 4
+ }
+}

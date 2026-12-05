@@ -1,0 +1,124 @@
+{
+ "classes": {
+  "arith": 1,
+  "const": 12,
+  "delstmt": 11,
+  "disjunct": 1,
+  "label": 11,
+  "mask": 6,
+  "offset": 8,
+  "opswap": 12,
+  "swap": 2,
+  "two_edit": 9
+ },
+ "gaps": 73,
+ "no_lookups": {
+  "by_class": {
+   "arith": {
+    "exact": 1
+   },
+   "const": {
+    "class_correct": 6,
+    "exact": 6
+   },
+   "delstmt": {
+    "abstain": 5,
+    "class_wrong": 2,
+    "exact": 1,
+    "gate_rejected": 3
+   },
+   "disjunct": {
+    "gate_rejected": 1
+   },
+   "label": {
+    "exact": 11
+   },
+   "mask": {
+    "class_correct": 4,
+    "exact": 2
+   },
+   "offset": {
+    "class_correct": 1,
+    "exact": 7
+   },
+   "opswap": {
+    "behavioural": 1,
+    "class_correct": 8,
+    "exact": 3
+   },
+   "swap": {
+    "exact": 2
+   },
+   "two_edit": {
+    "exact": 4,
+    "gate_rejected": 5
+   }
+  },
+  "claimed_exact": 47,
+  "claimed_exact_and_exact_or_behavioural": 38,
+  "claimed_exact_but_gate_rejected": 9,
+  "claimed_exact_but_wrong_accepted": 0,
+  "max_charged": 9,
+  "mean_charged": 3.25,
+  "verdicts": {
+   "abstain": 5,
+   "behavioural": 1,
+   "class_correct": 19,
+   "class_wrong": 2,
+   "exact": 37,
+   "gate_rejected": 9
+  }
+ },
+ "with_lookups": {
+  "by_class": {
+   "arith": {
+    "exact": 1
+   },
+   "const": {
+    "exact": 12
+   },
+   "delstmt": {
+    "abstain": 5,
+    "exact": 1,
+    "gate_rejected": 5
+   },
+   "disjunct": {
+    "gate_rejected": 1
+   },
+   "label": {
+    "exact": 11
+   },
+   "mask": {
+    "exact": 6
+   },
+   "offset": {
+    "exact": 8
+   },
+   "opswap": {
+    "behavioural": 1,
+    "class_correct": 1,
+    "exact": 10
+   },
+   "swap": {
+    "exact": 2
+   },
+   "two_edit": {
+    "exact": 4,
+    "gate_rejected": 5
+   }
+  },
+  "claimed_exact": 67,
+  "claimed_exact_and_exact_or_behavioural": 56,
+  "claimed_exact_but_gate_rejected": 11,
+  "claimed_exact_but_wrong_accepted": 0,
+  "max_charged": 63,
+  "mean_charged": 4.93,
+  "verdicts": {
+   "abstain": 5,
+   "behavioural": 1,
+   "class_correct": 1,
+   "exact": 55,
+   "gate_rejected": 11
+  }
+ }
+}

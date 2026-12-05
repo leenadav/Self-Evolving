@@ -1,0 +1,23 @@
+{
+ "Q4": {
+  "in_family_n": 1696,
+  "lookup_exact_in_family": 232,
+  "out_family_n": 662,
+  "lookup_exact_out_family": 41,
+  "certify_then_spend_out_family": {
+   "EXTEND_wrong": 403,
+   "FALSIFIED_BY_SPARE_QUERY": 218,
+   "NONID": 41
+  }
+ },
+ "Q8": {
+  "in_family_n": 1696,
+  "lookup_exact_in_family": 1696,
+  "out_family_n": 662,
+  "lookup_exact_out_family": 662,
+  "certify_then_spend_out_family": {
+   "FALSIFIED_BY_SPARE_QUERY": 593,
+   "EXTEND_wrong": 69
+  }
+ }
+}

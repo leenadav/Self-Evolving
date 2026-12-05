@@ -1,0 +1,825 @@
+{
+ "A1_T1T2_any_order": {
+  "adversarial_mech_last": {
+   "reach64": 64,
+   "sum_log2": 13037.359358
+  },
+  "hash_shuffle": {
+   "reach64": 64,
+   "sum_log2": 13037.359358
+  },
+  "lexicographic": {
+   "reach64": 64,
+   "sum_log2": 13037.359358
+  },
+  "log2_N_factorial": 13037.359358,
+  "reversed": {
+   "reach64": 64,
+   "sum_log2": 13037.359358
+  }
+ },
+ "A2_knowledge_measure": {
+  "bits_mean_on_mechanism_targets": 2.294,
+  "bits_mean_on_new_mechanism_(4,*,*,*)": -0.247,
+  "bits_mean_on_non_mechanism_targets": -0.243,
+  "bits_sum_uniform_all_targets": 0.0,
+  "library": [
+   [
+    3,
+    null,
+    null,
+    0
+   ],
+   [
+    0,
+    1,
+    null,
+    null
+   ],
+   [
+    1,
+    null,
+    2,
+    null
+   ],
+   [
+    2,
+    3,
+    null,
+    5
+   ]
+  ],
+  "n_mech": 138,
+  "n_non": 1302
+ },
+ "A3_switch_world": {
+  "declared_bound_K_h_plus_1": 11,
+  "rare_5th_mech_1_in_40": {
+   "expensive_searches_uncovered": 10,
+   "first_uncovered_tasks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    8,
+    21,
+    69
+   ],
+   "last20_mean_cost": 202.6,
+   "library": [
+    [
+     4,
+     2,
+     null,
+     null
+    ],
+    [
+     3,
+     null,
+     null,
+     0
+    ],
+    [
+     0,
+     1,
+     null,
+     null
+    ],
+    [
+     1,
+     null,
+     2,
+     null
+    ],
+    [
+     2,
+     3,
+     null,
+     5
+    ]
+   ],
+   "library_precision": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "library_size": 5,
+   "mean_precision": 1.0,
+   "successes": 200,
+   "sum_log2_cost": 1488.87,
+   "total_cost": 45264
+  },
+  "sep_forever": {
+   "expensive_searches_uncovered": 8,
+   "first_uncovered_tasks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    8
+   ],
+   "last20_mean_cost": 121.7,
+   "library": [
+    [
+     3,
+     null,
+     null,
+     0
+    ],
+    [
+     0,
+     1,
+     null,
+     null
+    ],
+    [
+     1,
+     null,
+     2,
+     null
+    ],
+    [
+     2,
+     3,
+     null,
+     5
+    ]
+   ],
+   "library_precision": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "library_size": 4,
+   "mean_precision": 1.0,
+   "successes": 200,
+   "sum_log2_cost": 1361.09,
+   "total_cost": 33712
+  },
+  "switch_at_100_to_new4": {
+   "expensive_searches_uncovered": 33,
+   "first_uncovered_tasks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    8,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    110,
+    111,
+    113,
+    114,
+    115,
+    116,
+    119,
+    120,
+    121,
+    124,
+    134,
+    138,
+    139,
+    142,
+    182,
+    183,
+    196,
+    198
+   ],
+   "last20_mean_cost": 437.25,
+   "library": [
+    [
+     4,
+     5,
+     0,
+     0
+    ],
+    [
+     4,
+     4,
+     null,
+     null
+    ],
+    [
+     4,
+     1,
+     null,
+     1
+    ],
+    [
+     4,
+     null,
+     null,
+     4
+    ],
+    [
+     2,
+     null,
+     5,
+     null
+    ],
+    [
+     4,
+     null,
+     null,
+     3
+    ],
+    [
+     4,
+     null,
+     null,
+     6
+    ],
+    [
+     4,
+     null,
+     null,
+     5
+    ],
+    [
+     1,
+     4,
+     null,
+     null
+    ],
+    [
+     4,
+     null,
+     null,
+     2
+    ],
+    [
+     0,
+     null,
+     null,
+     7
+    ],
+    [
+     3,
+     null,
+     null,
+     0
+    ]
+   ],
+   "library_precision": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "library_size": 15,
+   "mean_precision": 0.954,
+   "successes": 200,
+   "sum_log2_cost": 1513.22,
+   "total_cost": 63599
+  }
+ },
+ "A4_admission": {
+  "declared_bound_K_h_plus_1": 11,
+  "equiv_on_attrs_0_2": {
+   "expensive_searches_uncovered": 8,
+   "first_uncovered_tasks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    8
+   ],
+   "last20_mean_cost": 132.9,
+   "library": [
+    [
+     3,
+     3,
+     2,
+     1
+    ],
+    [
+     3,
+     2,
+     1,
+     6
+    ],
+    [
+     3,
+     null,
+     0,
+     null
+    ],
+    [
+     3,
+     null,
+     null,
+     0
+    ],
+    [
+     0,
+     1,
+     null,
+     null
+    ],
+    [
+     1,
+     null,
+     2,
+     null
+    ],
+    [
+     2,
+     3,
+     null,
+     null
+    ]
+   ],
+   "library_precision": [
+    0.0,
+    0.0,
+    0.125,
+    1.0,
+    1.0,
+    1.0,
+    0.125
+   ],
+   "library_size": 7,
+   "mean_precision": 0.464,
+   "successes": 200,
+   "sum_log2_cost": 1238.76,
+   "total_cost": 20893
+  },
+  "exact_target": {
+   "expensive_searches_uncovered": 8,
+   "first_uncovered_tasks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    8
+   ],
+   "last20_mean_cost": 121.7,
+   "library": [
+    [
+     3,
+     null,
+     null,
+     0
+    ],
+    [
+     0,
+     1,
+     null,
+     null
+    ],
+    [
+     1,
+     null,
+     2,
+     null
+    ],
+    [
+     2,
+     3,
+     null,
+     5
+    ]
+   ],
+   "library_precision": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "library_size": 4,
+   "mean_precision": 1.0,
+   "successes": 200,
+   "sum_log2_cost": 1361.09,
+   "total_cost": 33712
+  },
+  "false_admission_1_in_8": {
+   "expensive_searches_uncovered": 9,
+   "first_uncovered_tasks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    8,
+    9
+   ],
+   "last20_mean_cost": 415.3,
+   "library": [
+    [
+     4,
+     5,
+     0,
+     3
+    ],
+    [
+     2,
+     5,
+     4,
+     3
+    ],
+    [
+     4,
+     1,
+     5,
+     6
+    ],
+    [
+     1,
+     null,
+     5,
+     null
+    ],
+    [
+     1,
+     1,
+     4,
+     7
+    ],
+    [
+     1,
+     5,
+     0,
+     3
+    ],
+    [
+     4,
+     null,
+     2,
+     null
+    ],
+    [
+     0,
+     0,
+     null,
+     null
+    ],
+    [
+     4,
+     null,
+     null,
+     5
+    ],
+    [
+     3,
+     4,
+     2,
+     6
+    ],
+    [
+     3,
+     5,
+     4,
+     4
+    ],
+    [
+     0,
+     null,
+     null,
+     0
+    ]
+   ],
+   "library_precision": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.167
+   ],
+   "library_size": 16,
+   "mean_precision": 0.208,
+   "successes": 200,
+   "sum_log2_cost": 1572.6,
+   "total_cost": 58945
+  },
+  "false_admission_1_in_8_no_cap": {
+   "expensive_searches_uncovered": 8,
+   "first_uncovered_tasks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    8
+   ],
+   "last20_mean_cost": 694.0,
+   "library": [
+    [
+     4,
+     null,
+     null,
+     null
+    ],
+    [
+     0,
+     null,
+     null,
+     null
+    ],
+    [
+     3,
+     null,
+     null,
+     null
+    ],
+    [
+     1,
+     null,
+     null,
+     null
+    ],
+    [
+     2,
+     null,
+     null,
+     null
+    ]
+   ],
+   "library_precision": [
+    0.0,
+    0.167,
+    0.125,
+    0.167,
+    0.021
+   ],
+   "library_size": 5,
+   "mean_precision": 0.096,
+   "successes": 200,
+   "sum_log2_cost": 1845.37,
+   "total_cost": 147623
+  }
+ },
+ "A5_T4a_hypothesis_count": {
+  "log10_unions_K4_upper": 13.67,
+  "mistake_bound_K_log2_S_plus_1": 45.42,
+  "observed_lgg_uncovered_sep": 8,
+  "schemas_rank_le_64": 2620
+ },
+ "A6_signature": {
+  "bound_shared_K_h_plus_1": 11,
+  "sep_no_guard_no_cap": {
+   "expensive_searches_uncovered": 4,
+   "first_uncovered_tasks": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "last20_mean_cost": 611.45,
+   "library": [
+    [
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "library_precision": [
+    0.096
+   ],
+   "library_size": 1,
+   "mean_precision": 0.096,
+   "successes": 200,
+   "sum_log2_cost": 1812.56,
+   "total_cost": 141155
+  },
+  "sep_no_signature_guard": {
+   "expensive_searches_uncovered": 10,
+   "first_uncovered_tasks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    10
+   ],
+   "last20_mean_cost": 104.0,
+   "library": [
+    [
+     3,
+     null,
+     null,
+     0
+    ],
+    [
+     0,
+     1,
+     null,
+     null
+    ],
+    [
+     2,
+     3,
+     null,
+     5
+    ],
+    [
+     1,
+     null,
+     2,
+     null
+    ],
+    [
+     null,
+     null,
+     2,
+     5
+    ]
+   ],
+   "library_precision": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.267
+   ],
+   "library_size": 5,
+   "mean_precision": 0.853,
+   "successes": 200,
+   "sum_log2_cost": 1348.58,
+   "total_cost": 32377
+  },
+  "shared_cap48": {
+   "expensive_searches_uncovered": 8,
+   "first_uncovered_tasks": [
+    0,
+    1,
+    4,
+    5,
+    6,
+    7,
+    8,
+    19
+   ],
+   "last20_mean_cost": 184.1,
+   "library": [
+    [
+     0,
+     null,
+     2,
+     null
+    ],
+    [
+     1,
+     null,
+     null,
+     0
+    ],
+    [
+     0,
+     1,
+     null,
+     null
+    ],
+    [
+     0,
+     3,
+     null,
+     null
+    ]
+   ],
+   "library_precision": [
+    1.0,
+    1.0,
+    1.0,
+    0.271
+   ],
+   "library_size": 4,
+   "mean_precision": 0.818,
+   "successes": 200,
+   "sum_log2_cost": 1360.49,
+   "total_cost": 33234
+  },
+  "shared_nocap": {
+   "expensive_searches_uncovered": 5,
+   "first_uncovered_tasks": [
+    0,
+    1,
+    4,
+    5,
+    8
+   ],
+   "last20_mean_cost": 219.3,
+   "library": [
+    [
+     1,
+     null,
+     null,
+     0
+    ],
+    [
+     0,
+     null,
+     null,
+     null
+    ]
+   ],
+   "library_precision": [
+    1.0,
+    0.323
+   ],
+   "library_size": 2,
+   "mean_precision": 0.661,
+   "successes": 200,
+   "sum_log2_cost": 1449.01,
+   "total_cost": 49198
+  }
+ },
+ "A7_T5_budget64_successes_of_200": {
+  "K_mechanism": {
+   "generic": 6,
+   "lgg_eps_1/2": 29,
+   "lgg_eps_1/8": 29,
+   "memorize": 13
+  },
+  "fraction_targets_with_generic_rank_le_64_at_w1": 0.036,
+  "fraction_with_bound_le_64_at_w_1_minus_eps_half": 0.023,
+  "no_structure": {
+   "generic": 11,
+   "lgg_eps_1/2": 9,
+   "lgg_eps_1/8": 9,
+   "memorize": 11
+  }
+ },
+ "A8_T6_family_false": {
+  "hole_below_S_fully_lawful": {
+   "interval": [
+    251,
+    251
+   ],
+   "queries": 3,
+   "result": "EXACT",
+   "wrong_on_inputs_outside_abstention": [
+    100
+   ]
+  },
+  "hole_below_S_no_lawful_CLASS": {
+   "abstention_fraction": 0.0234,
+   "interval": [
+    249,
+    255
+   ],
+   "queries": 0,
+   "result": "CLASS",
+   "wrong_on_inputs_outside_abstention": [
+    100
+   ]
+  },
+  "hole_in_band_fully_lawful": {
+   "interval": [
+    251,
+    251
+   ],
+   "queries": 3,
+   "result": "EXACT",
+   "wrong_on_inputs_outside_abstention": [
+    254
+   ]
+  }
+ }
+}
