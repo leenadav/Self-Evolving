@@ -1,0 +1,84 @@
+W3_INSTRUMENT, final report (11:37 UTC)
+
+**Answer to the question.** A generic instrument plus a generic decoder does bring generic repair inside the EDv0 budget of 64 checks. Status: CONFIRMED on this suite, EXPERIMENTALLY SUPPORTED, toy language only.
+- With label lookups: 79 of 87 gaps solved within 64 (78 exact, 1 behavioural).
+- Charged checks per gap: mean 3.63, max 9.
+- No per-mechanism operator is used.
+
+**Main caveat.** The saving is only in the charged unit.
+- One probe costs about 3,071 forced re-executions and records about 10,243 values.
+- The decoder then checks about 17,971 edits from those readings, with about 182,646 fresh node evaluations per gap.
+- B2 needs only about 3,466 program runs per gap.
+- So the compute moves from builds to replays. The result holds only if a build is the expensive step and a replay is cheap.
+
+**Setup**
+- Same 87 knockouts as opus2. The learner sees the deficient program P, the 40 labelled dev examples, and an unlabelled corpus.
+- The corpus is opus2's closed-channel pool: 300 inputs. Looking up one label costs 1 check. The learner never sees the target and never queries it on arbitrary inputs.
+- **Instrument (1 check):** records every site's value on dev and corpus inputs. For each boolean site it also records the outcome with that site forced to the opposite value.
+- **Decoder:** takes B2's whole single-edit grammar (N0 ≈ 2^14.9, about 30k edits per gap). It decides each edit's consistency from the readings only, with no build.
+  - An edit inside boolean site b changes the outcome only through b's value. So it passes example j exactly when b's new value is in that example's angelic set A_j(b).
+  - Localisation drops sites where some A_j(b) is empty: about 12,450 edits pruned per gap.
+  - Decoder exactness is PROVED by that locality argument. Offline check (uncharged): 0 of 1,565 decoded candidates failed dev when built; 0 of 5,305 sampled non-decoded edits passed dev.
+
+**Table (87 gaps; charged = candidate dev checks + lookups + gate submits; budget 64)**
+
+| method | solved ≤64 | exact | behav | class ok/wrong | wrong-acc | gate-rej | abstain | mean | max |
+|---|---|---|---|---|---|---|---|---|---|
+| B1 templates | 0 | 48 | 6 | – | 4 | 2 | 27 | 7,934 | 41,702 |
+| B2 generic | 16 | 71 | 1 | – | 2 | 2 | 11 | 275.5 | 642 |
+| W3, with lookups | 79 | 78 | 1 | – | 1 | 4 | 3 | 3.63 | 9 |
+| W3, no lookups | 70 | 69 | 1 | 9/2 | 0 | 3 | 3 | 3.24 | 9 |
+
+- B2's 16 are label 12, delstmt 3, swap 1. In opus2, B2's own angelic localisation was not charged, and it still needed 274 candidate checks per gap on average.
+- W3 with lookups used 23 corpus lookups in total and 125 probes (38 of them follow-ups in the two-edit tier).
+- A second full run gave identical counts.
+
+**By class (W3 with lookups)**
+- 12/12 exact: const, label, offset. 7/7 exact: mask. 4/4: swap. 3/3: disjunct. 2/2: arith.
+- opswap: 11 exact, 1 behavioural.
+- two_edit: 11/11 exact, each with 2 probes and 4 checks.
+- delstmt: 4 exact, 4 gate-rejected, 1 wrong-accepted, 3 abstain.
+- Outside delstmt, no gap needed more than 6 checks.
+
+**Bits ledger (first probe; bits = log2 N0 − log2 N_consistent)**
+- Over the 70 gaps where some single edit is consistent: mean 12.81 bits from one charged check (min 6.81, max 14.97).
+- By class: label 14.07, const 13.11, disjunct 13.10, opswap 12.59, swap 12.51, arith 12.50, offset 12.50, delstmt 12.30, mask 11.63.
+- N_consistent is 0 on all 11 two_edit gaps and on 6 delstmt gaps.
+
+**Failures of the generic decoder**
+- **Two-edit faults:** single-edit decoding finds nothing on all 11 and says so. A 2-probe chain repairs all 11 exactly: decode a partial fix from the first readings, build and probe it, decode again. That is no longer a one-probe decoder.
+- **Deleted statements:** 8 of 12 not solved.
+  - Most deleted guards are a conjunction of 2–3 comparisons, but the condition pool holds single comparisons only.
+  - Where the deleted guard is a single comparison (s2_delstmt_2), a cheaper edit that also passes dev outranks re-inserting it.
+  - Outcomes: 4 gate-rejected, 1 wrong on held-out (s3_delstmt_1), and 3 where nothing decoded even after 8 follow-up probes.
+  - The cause is the grammar or the cost order, not the instrument.
+- **CLASS claims (no-lookup mode):** 11 in total. All are mixed sets across sites or operators; none came out as a single-site [S,G] interval, because every const gap decoded to one cheapest candidate. 9 contain the target's behaviour; 2 (delstmt) do [redacted-dk3]
+
+**Proof (PROVED, standard)**
+- After B adaptive observations with outcome alphabets of sizes k_1..k_B, a deterministic engine's state is a function of the outcome sequence. There are at most ∏k_i such sequences, so at most ∏k_i final states. It can therefore single out a target among at most ∏k_i candidates, and the worst case needs Σlog2 k_i ≥ log2 N.
+- Testing one candidate pass/fail gives a path-shaped decision tree: only "fail" continues. B tests give B+1 leaves, so at most B candidates are reached, whatever operators or schemas order the tests.
+
+**Prior art.** Nothing here is new as a principle:
+- decision-tree and counting lower bounds (Shannon, the log2 n! sorting bound);
+- Mitchell's S/G version spaces (1982);
+- Angluin's query learning (1988);
+- CEGIS (Solar-Lezama 2006);
+- angelic debugging (Chandra et al. 2011);
+- predicate switching (Zhang, Gupta, Gupta 2006);
+- value replacement (Jeffrey et al. 2008);
+- angelic values plus repair synthesis: SemFix (2013), DirectFix (2015), Angelix (2016), Nopol (2016);
+- spectrum-based fault localisation: Tarantula (2005), Ochiai (2007).
+
+**Files** are in /home/user/Self-Evolving/research/fable-lab/sprint_20261205/w3_instrument/:
+- REPORT.txt
+- instrument.py
+- edv0_baselines.py
+- analyse_w3.py
+- results_w3.json
+- results_edv0_baselines.json
+- summary_w3.txt
+- run_w3.txt
+- run_w3_rerun.txt
+- unmodified copies of opus2's files (rsynth.py etc.)
+
+Reproduce with `python3 edv0_baselines.py && python3 instrument.py && python3 analyse_w3.py` (about 40 s on 4 cores). No git changes and no posts.

@@ -1,0 +1,219 @@
+{
+ "arith/shared_easyfirst": {
+  "learner_total_compute": 108924,
+  "tasks": [
+   {
+    "task": 14,
+    "target": "('mul', ('mul', ('add', ('x',), ('y',)), ('sub', ('x',), ('y',))), ('x',))",
+    "size": 9,
+    "plain_status": "admit",
+    "plain_correct": true,
+    "plain_spent": 15878,
+    "learner_spent_on_task": 5996,
+    "budget_given": 108924
+   },
+   {
+    "task": 15,
+    "target": "('mul', ('mul', ('add', ('y',), ('x',)), ('sub', ('y',), ('x',))), ('y',))",
+    "size": 9,
+    "plain_status": "admit",
+    "plain_correct": true,
+    "plain_spent": 15878,
+    "learner_spent_on_task": 5994,
+    "budget_given": 108924
+   },
+   {
+    "task": 16,
+    "target": "('add', ('add', ('mul', ('x',), ('x',)), ('one',)), ('add', ('mul', ('y',), ('y',)), ('one',)))",
+    "size": 11,
+    "plain_status": "admit",
+    "plain_correct": true,
+    "plain_spent": 105612,
+    "learner_spent_on_task": 5994,
+    "budget_given": 108924
+   },
+   {
+    "task": 17,
+    "target": "('mul', ('add', ('add', ('x',), ('one',)), ('y',)), ('sub', ('add', ('x',), ('one',)), ('y',)))",
+    "size": 11,
+    "plain_status": "admit",
+    "plain_correct": true,
+    "plain_spent": 105612,
+    "learner_spent_on_task": 5997,
+    "budget_given": 108924
+   },
+   {
+    "task": 18,
+    "target": "('mul', ('add', ('mul', ('x',), ('x',)), ('one',)), ('add', ('mul', ('y',), ('y',)), ('one',)))",
+    "size": 11,
+    "plain_status": "admit",
+    "plain_correct": true,
+    "plain_spent": 105612,
+    "learner_spent_on_task": 5994,
+    "budget_given": 108924
+   },
+   {
+    "task": 19,
+    "target": "('mul', ('add', ('x',), ('add', ('y',), ('y',))), ('sub', ('x',), ('add', ('y',), ('y',))))",
+    "size": 11,
+    "plain_status": "admit",
+    "plain_correct": true,
+    "plain_spent": 105612,
+    "learner_spent_on_task": 5994,
+    "budget_given": 108924
+   },
+   {
+    "task": 20,
+    "target": "('add', ('mul', ('add', ('mul', ('x',), ('x',)), ('one',)), ('add', ('mul', ('x',), ('x',)), ('one',))), ('one',))",
+    "size": 13,
+    "plain_status": "fail",
+    "plain_correct": null,
+    "plain_spent": 108924,
+    "learner_spent_on_task": 1506,
+    "budget_given": 108924
+   },
+   {
+    "task": 22,
+    "target": "('mul', ('add', ('add', ('mul', ('x',), ('x',)), ('one',)), ('y',)), ('sub', ('add', ('mul', ('x',), ('x',)), ('one',)), ('y',)))",
+    "size": 15,
+    "plain_status": "fail",
+    "plain_correct": null,
+    "plain_spent": 108924,
+    "learner_spent_on_task": 5994,
+    "budget_given": 108924
+   },
+   {
+    "task": 23,
+    "target": "('add', ('mul', ('mul', ('add', ('x',), ('y',)), ('sub', ('x',), ('y',))), ('mul', ('add', ('x',), ('y',)), ('sub', ('x',), ('y',)))), ('one',))",
+    "size": 17,
+    "plain_status": "fail",
+    "plain_correct": null,
+    "plain_spent": 108924,
+    "learner_spent_on_task": 5999,
+    "budget_given": 108924
+   }
+  ]
+ },
+ "arith/shared_hardfirst": {
+  "learner_total_compute": 99878,
+  "tasks": []
+ },
+ "arith/shared_shuffle1": {
+  "learner_total_compute": 103639,
+  "tasks": [
+   {
+    "task": 3,
+    "target": "('add', ('mul', ('add', ('mul', ('x',), ('x',)), ('one',)), ('add', ('mul', ('x',), ('x',)), ('one',))), ('one',))",
+    "size": 13,
+    "plain_status": "fail",
+    "plain_correct": null,
+    "plain_spent": 103639,
+    "learner_spent_on_task": 157,
+    "budget_given": 103639
+   },
+   {
+    "task": 7,
+    "target": "('mul', ('mul', ('add', ('y',), ('x',)), ('sub', ('y',), ('x',))), ('y',))",
+    "size": 9,
+    "plain_status": "admit",
+    "plain_correct": true,
+    "plain_spent": 15878,
+    "learner_spent_on_task": 5996,
+    "budget_given": 103639
+   },
+   {
+    "task": 10,
+    "target": "('mul', ('add', ('x',), ('add', ('y',), ('y',))), ('sub', ('x',), ('add', ('y',), ('y',))))",
+    "size": 11,
+    "plain_status": "admit",
+    "plain_correct": true,
+    "plain_spent": 103639,
+    "learner_spent_on_task": 6000,
+    "budget_given": 103639
+   },
+   {
+    "task": 12,
+    "target": "('add', ('add', ('mul', ('x',), ('x',)), ('one',)), ('add', ('mul', ('y',), ('y',)), ('one',)))",
+    "size": 11,
+    "plain_status": "admit",
+    "plain_correct": true,
+    "plain_spent": 103639,
+    "learner_spent_on_task": 6000,
+    "budget_given": 103639
+   },
+   {
+    "task": 14,
+    "target": "('mul', ('add', ('mul', ('x',), ('x',)), ('one',)), ('add', ('mul', ('y',), ('y',)), ('one',)))",
+    "size": 11,
+    "plain_status": "admit",
+    "plain_correct": true,
+    "plain_spent": 103639,
+    "learner_spent_on_task": 6000,
+    "budget_given": 103639
+   },
+   {
+    "task": 20,
+    "target": "('mul', ('mul', ('add', ('x',), ('y',)), ('sub', ('x',), ('y',))), ('x',))",
+    "size": 9,
+    "plain_status": "admit",
+    "plain_correct": true,
+    "plain_spent": 15878,
+    "learner_spent_on_task": 5995,
+    "budget_given": 103639
+   },
+   {
+    "task": 21,
+    "target": "('mul', ('add', ('add', ('mul', ('x',), ('x',)), ('one',)), ('y',)), ('sub', ('add', ('mul', ('x',), ('x',)), ('one',)), ('y',)))",
+    "size": 15,
+    "plain_status": "fail",
+    "plain_correct": null,
+    "plain_spent": 103639,
+    "learner_spent_on_task": 5995,
+    "budget_given": 103639
+   },
+   {
+    "task": 23,
+    "target": "('add', ('mul', ('mul', ('add', ('x',), ('y',)), ('sub', ('x',), ('y',))), ('mul', ('add', ('x',), ('y',)), ('sub', ('x',), ('y',)))), ('one',))",
+    "size": 17,
+    "plain_status": "fail",
+    "plain_correct": null,
+    "plain_spent": 103639,
+    "learner_spent_on_task": 4288,
+    "budget_given": 103639
+   }
+  ]
+ },
+ "str/shared_easyfirst": {
+  "learner_total_compute": 107972,
+  "tasks": [
+   {
+    "task": 4,
+    "target": "('cat', ('dash',), ('cat', ('cat', ('s',), ('t',)), ('dash',)))",
+    "size": 7,
+    "plain_status": "admit",
+    "plain_correct": true,
+    "plain_spent": 86608,
+    "learner_spent_on_task": 3471,
+    "budget_given": 107972
+   },
+   {
+    "task": 9,
+    "target": "('cat', ('dash',), ('cat', ('cat', ('dash',), ('cat', ('s',), ('dash',))), ('dash',)))",
+    "size": 9,
+    "plain_status": "fail",
+    "plain_correct": null,
+    "plain_spent": 107972,
+    "learner_spent_on_task": 840,
+    "budget_given": 107972
+   }
+  ]
+ },
+ "str/shared_hardfirst": {
+  "learner_total_compute": 114485,
+  "tasks": []
+ },
+ "str/shared_shuffle1": {
+  "learner_total_compute": 126028,
+  "tasks": []
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "one_gap": {
+  "schema": "('replace', ('lt', ('len', 'payload'), ('const', 37)), ('lt', ('len', 'payload'), ('const', 256)))",
+  "schema_size": 11,
+  "holes": 0,
+  "inputs_total_size": 11,
+  "trivial": false
+ },
+ "two_bounds": {
+  "schema": "('replace', ('lt', ('len', '?v0'), ('const', '?v1')), ('lt', ('len', '?v0'), ('const', '?v2')))",
+  "schema_size": 11,
+  "holes": 3,
+  "inputs_total_size": 22,
+  "trivial": false
+ },
+ "bounds+valueset": {
+  "schema": "('replace', '?v0', '?v1')",
+  "schema_size": 3,
+  "holes": 2,
+  "inputs_total_size": 33,
+  "trivial": false
+ },
+ "bounds+valueset+route": {
+  "schema": "('replace', '?v0', '?v1')",
+  "schema_size": 3,
+  "holes": 2,
+  "inputs_total_size": 42,
+  "trivial": false
+ },
+ "all_incl_registration": {
+  "schema": "'?v0'",
+  "schema_size": 1,
+  "holes": 1,
+  "inputs_total_size": 47,
+  "trivial": true
+ }
+}

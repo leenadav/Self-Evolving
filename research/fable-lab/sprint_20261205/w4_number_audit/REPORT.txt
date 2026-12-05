@@ -1,0 +1,33 @@
+W4 NUMBER AUDIT (partial; time-boxed, deadline 11:57 UTC). Base dir: research/fable-lab/sprint_20261205/
+Scope reached: README.md section 1, items 1-3 (lines 12-45). Sections 2 and 5: NOT AUDITED (time).
+
+README claim (line)                         | Verdict   | Evidence
+--------------------------------------------|-----------|-----------------------------------------------------------
+29 exact vs 35 (schema vs generic) (L19)     | MATCH     | opus2_repair_synth/REPORT.md:60-61 (B2 later 35; GEN eager later 29); opus4_falsifier/FINAL_MESSAGE.txt:10-11
+22 times the candidates (L19)                | MATCH     | opus2_repair_synth/REPORT.md:60-61: 262,311 / 11,973 = 21.9
+  note: opus2_repair_synth/FINAL_MESSAGE.txt:47 itself says "31 vs 35 exact, 4.1x" (GEN2 lazy row, REPORT.md:63: 31, 49,202 = 4.1x). README picks the eager row; numbers match that row.
+0 of 87 verdicts change, <=3 candidates (L21)| MATCH     | w2a_dovetail_rsynth/FINAL_MESSAGE.txt:6 (0 of 87); :5 B2 11,973 vs DOVE 11,970-11,973 (max diff 3)
+6 transfer tasks, none solved (L25)          | MATCH     | w2b_lab_learner/FINAL_MESSAGE.txt:47,58
+9.55 bits site (L28)                         | MATCH     | opus7_real_grounding/FINAL_MESSAGE.txt:19 (log2 748 = 9.55)
+9.41 bits value (L28)                        | MATCH     | opus7_real_grounding/REPORT.md:44,48
+0.52 bits one-sided bound (L29)              | MATCH     | opus7_real_grounding/REPORT.md:48-49
+79 of 87 within 64 checks (L33)              | MATCH     | w3_instrument/summary_w3.txt:1; w3_instrument/FINAL_MESSAGE.txt:4
+mean 3.6 checks (L34)                        | MATCH     | w3_instrument/FINAL_MESSAGE.txt:5 (3.63, rounded)
+16 for generic search (L34)                  | MATCH     | w3_instrument/FINAL_MESSAGE.txt:28 (B2 generic 16)
+0 for templates (L34)                        | MATCH     | w3_instrument/FINAL_MESSAGE.txt:27 (B1 templates 0)
+~3,000 forced re-executions per probe (L35)  | MATCH     | w3_instrument/REPORT.txt:12 (mean 3071); FINAL_MESSAGE.txt:9
+without lookups 70 (L38)                     | MATCH     | w3_instrument/FINAL_MESSAGE.txt:30 (W3 no lookups 70)
+0 wrong accepted (L38)                       | MATCH     | w3_instrument/FINAL_MESSAGE.txt:30 (column = 0)
+2 of 11 class claims wrong (L38)             | MATCH*    | fable_pi/THEORY.md:349 (PI's own text, not worker artifact)
+mean stays 3.25 checks (far inputs) (L42)    | MATCH     | fable_pi/w3_far_inputs_results.json no_lookups.mean_charged=3.25
+9 of 47 EXACT claims wrong, gate-stopped(L43)| MATCH     | same file: claimed_exact=47, claimed_exact_but_gate_rejected=9, wrong_accepted=0
+3 of 73 in original suite (L44)              | NOT FOUND | fable_pi/w3_far_inputs_results.json:14 gives gaps=73 for the far-input run; no artifact found giving '3 of 73' for the original suite
+38 of 70 rest on cheapest-edit prior (L46)   | NOT FOUND | only in PI text fable_pi/THEORY.md:376; no worker result file found (w3_instrument/FINAL_MESSAGE.txt:33 '38' is unrelated)
+16 gaps exactly one consistent edit (L47)    | NOT FOUND | only in PI text fable_pi/THEORY.md:376; no result file found
+0 wrong among 965 certified (L52)            | MATCH     | opus3_experiments/FINAL_MESSAGE.txt:14
+0 false exact in 171 and 162 vs 39 (L53)     | MATCH     | opus10_self_knockout/table_40.txt:1 (A_first_pass gaps 171, false_exact_admission 39); arms_summary_flat.json:2 observed 162
+58 EXACT, 0 wrong (w2a) (L54)                | MATCH     | w2a_dovetail_rsynth/FINAL_MESSAGE.txt:22
+28 vs 23 with 3 (w2b) (L55)                  | MATCH     | w2b_lab_learner/FINAL_MESSAGE.txt:27,52; REPORT.txt:25 (28/0 vs B2 23/3)
+
+Totals so far: MATCH 22 (one marked * = supported only by PI THEORY.md), MISMATCH 0, NOT FOUND 3.
+Sections 2 (claims table) and 5: unverified.

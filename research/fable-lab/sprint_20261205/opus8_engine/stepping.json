@@ -1,0 +1,58 @@
+{
+ "learn": {
+  "correct": 10,
+  "n": 25,
+  "false_admit": 0,
+  "total_compute": 109802,
+  "final_lib": 1,
+  "lib": [
+   {
+    "name": "L1",
+    "body": "('cat', ('dash',), ('cat', ('#0',), ('dash',)))",
+    "sources": [
+     4,
+     5
+    ],
+    "created": 5,
+    "reuse": 4,
+    "reuse_correct": 4,
+    "reuse_tasks": [
+     6,
+     7,
+     8,
+     13
+    ],
+    "util": 2
+   }
+  ],
+  "evicted": []
+ },
+ "noabs": {
+  "correct": 8,
+  "n": 25,
+  "false_admit": 0,
+  "total_compute": 127584
+ },
+ "learn_solved": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  13
+ ],
+ "noabs_solved": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7
+ ]
+}

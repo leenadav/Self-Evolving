@@ -1,0 +1,10 @@
+arith shared_easyfirst {'learn': (24, 0, 0, 108924, 5), 'noabs': (15, 0, 0, 105147, 0), 'keepall': (24, 0, 0, 109151, 6), 'noquery': (24, 0, 0, 108924, 5), 'base_equal_total': (15, 0, 0, 83217, 0)}
+arith shared_hardfirst {'learn': (15, 0, 0, 99878, 3), 'noabs': (15, 0, 0, 105147, 0), 'keepall': (15, 0, 0, 100092, 4), 'noquery': (15, 0, 0, 99878, 3), 'base_equal_total': (15, 0, 0, 77562, 0)}
+arith shared_shuffle1 {'learn': (23, 0, 0, 103639, 4), 'noabs': (15, 0, 0, 105147, 0), 'keepall': (22, 0, 0, 107463, 6), 'noquery': (23, 0, 0, 103639, 4), 'base_equal_total': (15, 0, 0, 79917, 0)}
+arith control {'learn': (18, 0, 0, 61896, 3), 'noabs': (18, 0, 0, 45495, 0), 'keepall': (17, 0, 0, 67922, 6), 'noquery': (18, 0, 0, 61896, 3), 'base_equal_total': (18, 0, 0, 24969, 0)}
+arith once {'learn': (17, 0, 0, 67732, 3), 'noabs': (17, 0, 0, 51491, 0), 'keepall': (16, 0, 0, 73706, 6), 'noquery': (17, 0, 0, 67732, 3), 'base_equal_total': (17, 0, 0, 29245, 0)}
+str shared_easyfirst {'learn': (6, 0, 0, 107972, 1), 'noabs': (4, 0, 0, 125820, 0), 'keepall': (6, 0, 0, 107972, 1), 'noquery': (6, 0, 0, 107972, 1), 'base_equal_total': (4, 0, 0, 107961, 0)}
+str shared_hardfirst {'learn': (4, 0, 0, 114485, 1), 'noabs': (4, 0, 0, 125902, 0), 'keepall': (4, 0, 0, 114485, 1), 'noquery': (4, 0, 0, 114485, 1), 'base_equal_total': (4, 0, 0, 114471, 0)}
+str shared_shuffle1 {'learn': (4, 0, 0, 126028, 1), 'noabs': (4, 0, 0, 125915, 0), 'keepall': (4, 0, 0, 126057, 4), 'noquery': (4, 0, 0, 126028, 1), 'base_equal_total': (4, 0, 0, 125934, 0)}
+str control {'learn': (20, 0, 0, 25660, 0), 'noabs': (20, 0, 0, 25303, 0), 'keepall': (20, 0, 0, 25928, 1), 'noquery': (19, 1, 0, 25562, 0), 'base_equal_total': (19, 0, 0, 9664, 0)}
+str once {'learn': (19, 0, 0, 31504, 0), 'noabs': (19, 0, 0, 31195, 0), 'keepall': (19, 0, 0, 31760, 1), 'noquery': (18, 1, 0, 31443, 0), 'base_equal_total': (18, 0, 0, 13009, 0)}

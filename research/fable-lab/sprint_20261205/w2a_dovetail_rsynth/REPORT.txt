@@ -1,0 +1,111 @@
+W2-A DOVE on opus2 rsynth -- DRAFT (method section; results appended below when the run finishes)
+
+METHOD (as implemented in dove.py; code copied from opus2_repair_synth/, opus2 files untouched)
+- Same suite (build_suite: 87 knockouts), construction = seeds 0,1 (44 gaps), later = seeds 2,3 (43 gaps), open channel,
+  budget 64 charged checks, same gate, same evaluate() (evaluator only; the learner never sees verdicts).
+- G0 = rsynth.generic_edits (B2's own stream and order). G1 = rsynth.schema_edits over the ACTIVE schemas, concatenated
+  in order of mean past schema-internal success rank (never-successful schemas last, then creation order).
+- EVD: next candidate from the generator with the smallest (k+1)/w, ties to G0; w = (1-eps, eps).
+  Already-tested programs are skipped without charge and without advancing k. B2's own pruning rule kept:
+  a candidate with edit cost > best survivor cost so far is skipped uncharged (B2 does exactly this).
+- Admission: run until G0 is exhausted (implicit cap, see deviations), collect all minimal-cost dev-consistent survivors
+  (max 64, as B2), then the existing CEGIS query loop (solve_core unchanged). Claim EXACT iff 1 survivor remains, else CLASS.
+  If no single-edit survivor: B2's double-edit tier, unchanged (no schemas).
+- Schemas = library items with >= 2 supports (anti-unified by opus2's Library.learn on admitted edits). MDL status ignored.
+- Retention by measured cost: schema active iff never charged yet (probation) or saved > wasted.
+  saved += max(0, G0-ordinal of the admitted program - combined index at which the schema produced it), only when the
+  schema produced the admitted program first and the gate accepted it (gate bit is learner-observable).
+  wasted += instantiations charged on every gap where the schema did not produce the admitted fix.
+- eps in {1/8, 1/4, 1/2} fixed a priori by the PI's task; nothing tuned on either sequence.
+
+DEVIATIONS FROM THE SPEC (exact)
+1. No explicit cap ceil(B2_count/(1-eps)): the learner does not know B2's count in advance. The scheduler stops when G0 is
+   exhausted, which implies <= n0 + floor(n0*eps/(1-eps)) single-tier candidates; P1 is then checked per gap against
+   B2's measured count (both the tight form ceil(B2/(1-eps)) and the stated form ceil(1/(1-eps))*B2).
+2. "Collect every passing candidate" is restricted to minimal-cost survivors via B2's pruning rule (higher-cost survivors
+   can never win the minimal-edit tie-break, so this is equivalent for admission but cheaper).
+3. Dedup is per search round; CEGIS re-search rounds re-test with the enlarged example set (as B2 does).
+4. Saved is counterfactual (generic ordinal after pruning, a lower bound on B2's rank).
+
+RESULTS (results_dove.json, analysis.txt; run wall 39.8 s total; B2 re-run here reproduces opus2's B2 numbers exactly)
+verdicts = exact/behavioural/wrong_accepted/gate_rejected/abstain; cands; program evals; charged checks (queries+submits)
+CONSTRUCTION (44 gaps)
+  B2         36/0/1/0/7   cands 11,896  evals  90,568  charged 40 (3+37)
+  GEN2*      36/0/1/0/7   cands 30,698  evals 129,582  charged 40          (*opus2 results_gen2.json, not re-run)
+  DOVE 1/8   36/0/1/0/7   cands 11,988  evals  98,419  charged 40
+  DOVE 1/4   36/0/1/0/7   cands 12,111  evals  98,378  charged 40
+  DOVE 1/2   36/0/1/0/7   cands 12,534  evals  98,801  charged 40
+LATER (43 gaps)
+  B2         35/1/1/2/4   cands 11,973  evals 210,955  charged 56 (17+39)
+  GEN2*      31/2/3/3/4   cands 49,202  evals 200,366  charged 52
+  DOVE 1/8   35/1/1/2/4   cands 11,973  evals 217,921  charged 56
+  DOVE 1/4   35/1/1/2/4   cands 11,972  evals 217,879  charged 56
+  DOVE 1/2   35/1/1/2/4   cands 11,970  evals 217,795  charged 56
+Per-gap verdict differences DOVE vs B2: 0 of 87 at every eps.
+
+P1 CONFIRMED (EXPERIMENTALLY SUPPORTED; 3 x 87 gap-runs): 0 violations of cands_DOVE <= ceil(cands_B2/(1-eps)), hence 0 of the
+  looser ceil(1/(1-eps))*B2. Max per-gap ratio: construction 1.140 / 1.333 / 2.000 (= the bound; tight on s0_opswap_2 366 vs 321
+  at 1/8, s0_label_2 20 vs 15 at 1/4, s0_opswap_2 642 vs 321 at 1/2), later 1.000 at all eps (G1 almost empty after demotion).
+  NOT bounded: program evaluations (+8.7% construction, +3.3% later at eps 1/8): G1 pays a per-round setup cost (a second angelic
+  localization pass inside schema_edits) that the candidate count does not see. T5 bounds candidates, not total work.
+P2 CONFIRMED: later exact = 35 at eps 1/8, 1/4, 1/2 = B2's 35 (GEN2 31). Mechanism: schema instances are cost-1 generic edits,
+  admission waits for G0 exhaustion and keeps minimal-cost survivors, so the survivor set equals B2's; only discovery order changes,
+  and it changed no verdict. Pre-emption loss removed (4 exact, 2 wrong_accepted, 1 gate_rejected recovered vs GEN2).
+P3 REFUTED: offset later 2,272 (B2) vs 2,272 / 2,271 / 2,269; construction 3,198 vs 3,197 / 3,193 / 3,193 (<= 0.16% saved).
+  mask later 2,517 vs 2,517 at every eps; construction 1,885 vs 1,885 at every eps (0 saved).
+  Exact reasons: (1) the spec's admission rule (collect every survivor within cap) forces exhausting G0, so a schema's early hit
+  cannot stop the search; it can save only via B2's cost pruning, and B2 already reaches a cost-1 survivor early (leaf replacements
+  precede guard insertions in generic_edits), so the pruned set is the same. (2) Schemas carry no value prior: S4 (mask) enumerates
+  its free int 0..300 in the same order G0 uses at that leaf, so its advantage is only the localization prefix, which is less than
+  the 1/eps slowdown; it produced 1 admitted fix (s1_mask_1, first survivor at combined index 32) with measured saved 0 = wasted 0
+  and was demoted by the strict saved > wasted rule. (3) S5 (offset) did win first-survivor races (counterfactual saved 320-350
+  candidates over the run) but under collect-all admission that is time-to-first-survivor, not total cost.
+
+RETENTION LEDGER (eps 1/4, end of later): kept: S5 offset byte(off ?0)->byte(off ?1) saved 334 > wasted 78. Probation (never charged):
+  S7 sub->add. Demoted: S0 threshold/op cmp (saved 8, wasted 107), S2 value-set eq-disjunct on byte0 (0/105), S4 mask (0/0, 78 charged),
+  S1 insert short-guard (0/3), S3 route label (0/5), S6 route swap (0/1). Same pattern at 1/8 and 1/2.
+  => Of opus2's re-derived operators only the offset shift survives a measured-search-cost test. (EXPERIMENTALLY SUPPORTED, 1 suite)
+
+TYPED CLAIMS (EXACT iff 1 survivor after CEGIS, else CLASS): identical for B2 (post hoc) and every DOVE eps.
+  construction EXACT 29 -> 29 exact; CLASS 8 -> 7 exact + 1 wrong. later EXACT 29 -> 29 exact; CLASS 8 -> 6 exact, 1 behavioural, 1 wrong.
+  0/58 wrong EXACT claims; both wrong admissions carried CLASS; CLASS is conservative (13/16 were exact). (EXPERIMENTALLY SUPPORTED, small n)
+
+BOTTOM LINE: the negative result disappears (no loss, overhead <= 1/(1-eps) in candidates as T5 predicts) but schemas become nearly
+inert: net candidate change later -0 / -1 / -3, construction +92 / +215 / +638; evals +3% to +9%. Knowledge measure (sum of
+log2 cost_before - log2 cost_after) ~ 0 on later, negative on construction. Bounded regret: confirmed. Positive transfer: not observed.
+
+ABLATION (outside spec, added AFTER seeing the spec run; nothing in the spec run was changed): first-survivor admission
+(dove_first.py, results_dove_first.json, run_log_first.txt). eps=0 = generic stream alone, stop at first dev-consistent candidate.
+  construction: eps 0: 19/8/2/8/7 cands 1,389 evals 43,083 charged 37 | eps 1/8,1/4,1/2: identical verdicts, cands 1,396/1,404/1,429
+  later:        eps 0: 18/6/7/8/4 cands 2,279 evals 38,828 charged 39 | eps 1/8,1/4,1/2: identical verdicts, cands 2,281/2,282/2,287
+  offset later cands 29 (eps 0) vs 30/31/36; mask later 209 vs 209/209/209. Schemas do not help even at first-hit.
+  Reason: the generic engine's rank-to-first-survivor on these classes is already ~5 candidates per offset gap (angelic localization
+  does the work), so an eps-weighted schema cannot beat it (needs schema rank < eps * generic rank). The cost lives in exhaustion /
+  disambiguation (~380 candidates per offset gap under collect-all), which reordering cannot shorten.
+  First-hit admission itself is unsafe: later 7 wrong_accepted, all with an EXACT claim (single survivor by construction),
+  vs 1 wrong (CLASS-claimed) under collect-all. Supports T6: EXACT needs a collapsed version space, not an early stop.
+  (EXPERIMENTALLY SUPPORTED)
+
+WHAT THIS MEANS FOR T4/T5 (CONJECTURED): T5's guarantee is about rank-to-first-success; under a sound admission rule the cost is
+rank-to-exhaustion of the generic stream, so a reordering generator can only add <= eps/(1-eps). For schemas to have positive
+value here they must change what is searched (prune the enumeration or shrink the survivor set, e.g. a value prior on the free
+variable or a completeness claim for the class), not when it is searched.
+
+SETTINGS DISCIPLINE: eps grid and all rules fixed from the task text before any run; no parameter was tuned on either sequence.
+
+FILES (all in this directory): dove.py (DOVE; copies rsynth.py from opus2 unchanged), dove_first.py (ablation), analyze.py,
+  results_dove.json, results_dove_first.json, analysis.txt, run_log.txt, run_log_first.txt,
+  run_log_attempt1_jsonfail.txt (first run, identical summary, crashed at json.dump on tuple keys; fixed, re-run),
+  rsynth.py / gen2.py / closed_fix.py (unmodified copies of opus2).
+COSTS OF THIS WORK: spec run 39.8 s wall (6 DOVE runs + 2 B2 runs), ablation ~35 s; totals per method in the tables above.
+
+SAVINGS CEILING UNDER COLLECT-ALL (PROVED, sketch; single search round, same final minimal cost c* for DOVE and B2):
+  DOVE's best-cost-so-far is never above B2's at the same G0 position (its survivors include G0's), so DOVE prunes a superset of
+  what B2 prunes; the extra pruning can occur only before G0 reaches its own first cost-c* survivor. Dedup hits are candidates G1
+  already paid for. Hence per round: cands_DOVE >= cands_B2 - W + 0, where W = number of G0 candidates of cost > c* emitted
+  before G0's first cost-c* survivor, and cands_DOVE <= ceil(cands_B2/(1-eps)) (P1). ANY reordering generator (schema, value prior,
+  learned ranking) is bounded by the same W. Measured net saving here: at most 3 (later) and 5 (offset, construction) candidates.
+  Multi-round CEGIS can break the "same final survivor order" assumption; not observed (0 verdict diffs).
+
+DETERMINISM: independent re-run of dove.py (scratch copy, with the FIRST=False flag present) gives identical summaries for all 8
+runs except wall time.

@@ -1,0 +1,100 @@
+[
+ {
+  "id": "D1-C1-0",
+  "concept": "inrange",
+  "outcome": "exact",
+  "charged": 1,
+  "candidates": 5286
+ },
+ {
+  "id": "D1-C1-1",
+  "concept": "inrange",
+  "outcome": "exact",
+  "charged": 1,
+  "candidates": 3997
+ },
+ {
+  "id": "D1-C1-2",
+  "concept": "inrange",
+  "outcome": "exact",
+  "charged": 1,
+  "candidates": 5400
+ },
+ {
+  "id": "D1-C1-3",
+  "concept": "inrange",
+  "outcome": "exact",
+  "charged": 1,
+  "candidates": 4505
+ },
+ {
+  "id": "D1-C6T-1",
+  "concept": "inrange",
+  "outcome": "exact",
+  "charged": 1,
+  "candidates": 5467
+ },
+ {
+  "id": "D1-C6T-2",
+  "concept": "inrange",
+  "outcome": "exact",
+  "charged": 2,
+  "candidates": 4905
+ },
+ {
+  "id": "D1-C6T-3",
+  "concept": "inrange",
+  "outcome": "exact",
+  "charged": 2,
+  "candidates": 4700
+ },
+ {
+  "id": "D2-C1-0",
+  "concept": "sqk",
+  "outcome": "exact",
+  "charged": 1,
+  "candidates": 10603
+ },
+ {
+  "id": "D2-C1-1",
+  "concept": "sqk",
+  "outcome": "exact",
+  "charged": 1,
+  "candidates": 11024
+ },
+ {
+  "id": "D2-C1-2",
+  "concept": "sqk",
+  "outcome": "exact",
+  "charged": 1,
+  "candidates": 11025
+ },
+ {
+  "id": "D2-C1-3",
+  "concept": "clamp",
+  "outcome": "miss",
+  "charged": 0,
+  "candidates": 16225
+ },
+ {
+  "id": "D2-C6T-1",
+  "concept": "dist",
+  "outcome": "exact",
+  "charged": 1,
+  "candidates": 10260
+ },
+ {
+  "id": "D2-C6T-2",
+  "concept": "dist",
+  "outcome": "exact",
+  "charged": 1,
+  "candidates": 9259
+ },
+ {
+  "id": "D2-C6T-3",
+  "concept": "dist",
+  "outcome": "exact",
+  "charged": 1,
+  "candidates": 9545
+ }
+]

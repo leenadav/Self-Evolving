@@ -1,0 +1,48 @@
+W2-C VERDICT2 (2026-12-05, 11:38 UTC). Evidence: ATTACKS2.txt, attacks2_results.json, attacks2b_results.json.
+
+STRONGEST FORMULATION SURVIVING BOTH WAVES
+Within a DECLARED hypothesis family H and with EXACT labels, a deterministic engine cannot create reach: per budget B it
+reaches at most B candidates, or B behaviour classes (more classes only by deduplication). Acquired schemas only reallocate
+that reach; they pay off on a target distribution concentrated on few low-rank mechanisms, and EDF dovetailing caps the loss
+elsewhere at an eps share (T5, PROVED; 0/400 violations). Admission is sound only relative to H: EXACT_H when the lawful
+channel collapses S and G; CLASS_H otherwise, which is a usable abstaining partial program (2.3% abstention in the threshold
+case), not a renamed false admission. A pre-declared (K, h) gives a one-sided drift alarm (fired 3 tasks after a mechanism
+switch). Nothing inside the engine certifies H, the labels, or the future distribution.
+
+CLAIMS TO WITHDRAW OR RESTATE
+1. T2 "same for every order, over all targets": FALSIFIED for class targets (1093.9 vs 1624.5 bits; 64 vs 8 classes in 64 checks).
+2. T1/T2 as a conservation law: a bijection count; keep as a lemma (consequence: no gain under a uniform target distribution).
+3. Knowledge = bits saved on future tasks (unqualified): FALSIFIED as a concept measure; a 102-entry lookup table scores 201.8
+   bits vs 142.6 for the exact true mechanisms; on unseen targets -3.5 vs +31.6. Restate as held-out-instance bits on a
+   distribution declared in advance.
+4. T4 as a guarantee for the deployed engine: it assumes learn(revealed target). With admitted fixes: equivalent fixes ->
+   library precision 0.46 at unchanged metrics; 1/8 false admissions -> cost +75% while the bound holds; without the cap the
+   library is worse than generic.
+5. T4b's expensive-search count as a progress metric: over-generalisation gives 4 searches at zero gain.
+6. Unqualified EXACT: must be EXACT_H (fully lawful channel, false family -> EXACT and wrong).
+7. Self-knockout as an independent internal ground truth: it is mutation adequacy of the dev inputs plus a smoke test.
+8. "Feature invention" (opus6): selection from a supplied, ordered grammar; blind enumeration identifies more (17 vs 12).
+9. opus8 decisive YES: PARTIALLY FALSIFIED. A memo-callable reuser (earlier solutions as callables, no abstraction) solves 5 of
+   the 7 plain-failure instances at the learner's per-task budget; abstraction is needed only for dd(sq1 x, y) (1 target,
+   1 seed). Equal TOTAL compute, whole curriculum: arith learn 24/24 vs memo 20/24 (108.9k vs 108.6k ev), shuffle1 23 vs 19
+   (103.6k vs 119.8k); STR learn 6/21 vs memo 16/21 (108.0k vs 100.0k). Sign of 'abstraction beats reuse' is domain-dependent.
+   E1 below is now partly done; remaining: 3 seeds, str shuffle1/hardfirst.
+10. T5 as the engine's efficiency lever on the prototype: w2a DOVE = B2 on verdicts and charged checks (~1/gap), +3-9%
+    uncharged evaluations. The binding meter is evaluation, not charged checks.
+PARTIAL REPAIR FOUND: hit-rate eviction (age 10) restores the exact-label library under 1/8 random false admissions
+(precision 1.0, cost 32,799 vs 33,712), but cannot remove systematic false fixes (EXPERIMENTALLY SUPPORTED, 1 seed).
+
+OPEN
+- Does abstraction beat reuse at equal compute (opus8)? - Does any engine-internal signal detect label corruption (N5 says the
+mistake-count alarm does not)? - Is there a bound for the guard-free lgg engine?
+
+THREE CHEAPEST DECIDING EXPERIMENTS
+E1 (decides opus8 / the "library learning creates capability" question): rerun decisive.py with a third arm: plain enumeration
+   whose primitive set gains every previously solved program as a callable of its inputs (no anti-unification), equal total
+   compute, 3 seeds. If it solves the 4 capability tasks, abstraction adds nothing beyond reuse in that domain.
+E2 (decides [redacted-dk3] the repaired knowledge measure favours concepts): attacks2b with future targets restricted to unseen
+   instances, and opus2's 87 knockouts split by instance (learn on some knockouts of a class, test on new knockouts of the same
+   class): bits for schema library vs lookup library vs generic.
+E3 (decides [redacted-dk3] T6 typing repairs T4 under realistic noise): rerun A4(b) (1/8 false admissions) with learn() restricted to
+   EXACT_H admissions from an identify_threshold-style channel plus hit-rate eviction; compare library precision and total cost
+   with the exact-label run (33,712) and the noisy run (58,945).

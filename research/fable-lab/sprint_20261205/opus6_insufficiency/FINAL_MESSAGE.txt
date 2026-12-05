@@ -1,0 +1,57 @@
+OPUS6 INSUFFICIENCY: FINAL (11:27 UTC). Directory: /home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus6_insufficiency
+
+(1) STRONGEST RESULTS
+- PROVED: worst-case number of adaptive lawful queries needed to certify insufficiency (to exhibit a conflict). Setting: L sees k bits; the target depends on those bits plus one hidden bit out of m. Bound: 2^(k+1). Upper-bound strategy: query (v,0^m) and (v,1^m) for every visible setting v. Lower bound: an adversary answers 0 everywhere and can still hide the dependence at any v that has had at most one query.
+- PROVED: when the hidden dependence is the parity of two of m≥2 hidden bits, the certification cost is 2^k·(1+ceil(log2 m)). Each v needs query patterns whose difference columns are pairwise distinct. Exhaustive minimax game-tree search confirms both formulas in every case it solved: n≤5, 6 one-bit and 5 parity configurations.
+- CONJECTURED: certifying and identifying the bit together costs 2^(k+1)+floor(log2 m). This fits all 6 exhaustive one-bit cases.
+- The certification cost grows exponentially in the number of L-visible bits. So BUDGET and EXPRESSIVE cannot be told apart within a fixed probe budget in the worst case.
+- EXPERIMENTALLY SUPPORTED, 48 tasks: 2 domains (byte strings; 6-column int rows), 24 targets outside L, 24 inside L. The classifier matched the designed class in 47/48 tasks:
+  - EXPRESSIVE 24/24
+  - SUFFICIENT 14/14
+  - BUDGET 5/6 (in the sixth, a length-2 decision list fits the 64-input sample)
+  - exception tasks 4/4 flagged EXPRESSIVE, which is correct at the data level
+  - no false EXPRESSIVE verdicts
+- Certificates:
+  - A conflict pair proves no function of the L-features fits, in any grammar.
+  - Rivest greedy failure proves no decision list of any length over the L-guard set fits.
+  - BUDGET means greedy found a consistent L-rule longer than the length-2 bound.
+- EXPERIMENTALLY SUPPORTED (v2): conflict-guided construction recovered exactly the hidden feature in 17/20 non-trap out-of-L tasks.
+  - Pipeline: minimal pairs found by delta-debugging, then a hitting set in absolute and length-relative coordinates, then substrate candidates in size order, then a CEGAR refit, then 3 confirmed fresh predictions.
+  - Exact by family: plain byte or column (atom) 10/10; relational (lt, xor, add) 4/4; length-relative last byte 1/1; mixed 2/2.
+  - The 3 misses are reformulations: two are semantically equivalent rules (mask(3,0x80)==0 vs at3<128; mask(3,8)==0 vs at3<8); the third is near-equivalent (be16(2) recovered as at(2), accuracy 0.982).
+  - Rule accuracy on 3000 lawful test inputs: 0.992, vs B2 lookup 0.616 and B3 decision tree over L 0.609.
+- EXPERIMENTALLY SUPPORTED: the rejection rule held 8/8. No feature was retained on 4 single-exception tasks or on 4 traps (weighted checksum / product mix, outside the substrate). Two separating signals:
+  - minimum-violation count of the best short L-rule: exactly 1 on all exception tasks, 10–29 on the traps
+  - all conflicts sharing one input: true on 4/4 exception tasks, false on 24/24 out-of-L tasks
+- In 2 exception tasks the fsum feature fitted the data and was refuted by its first fresh prediction.
+- With the fallback "short L-rule plus exception patch", exception-task accuracy is 0.98–1.00.
+
+(2) KEY NUMBERS (v2)
+- Charged queries on out-of-L tasks: mean 19.1, max 36, within the 64 budget. Total 623 over 48 tasks.
+- Feature fit-checks: guided 434 vs blind-unlimited 1143.
+- 20 candidates reached verification; 3 refits were used.
+- Search size: meta-grammar slice is log2 252 = 8.0 bits (byte domain) and log2 135 = 7.1 bits (row domain). The guided slice is 4.8–7.1 bits; 4–8 conflicts were used per task.
+- Rule-grammar candidates evaluated: 3.75M. Feature evaluations: 26.2M.
+
+(3) FAILED AND WHY
+- v1 failure (12/20 exact): a refutation counted against the feature, not just its fitted constant. The tight sample-fitted threshold (the same tight-bound problem as EDv0's 249) killed correct features: at4, xor(2,4), at3. Fixed by a CEGAR inner loop: add the counterexample and refit the constant.
+- v1 failure (row domain): passive conflict pairs differ in almost every hidden position, so the minimum hitting set was ambiguous and picked the wrong column (2) in 2 tasks. Fixed by reducing each pair to a minimal pair (binary search, about log2|diff| queries per pair).
+- FALSIFIED on this small substrate: "conflict guidance beats blind enumeration at identification". Blind size-ordered enumeration over the whole slice gets 17/24 first-fit correct with 0 queries. Guided search's advantage is about 2.6x fewer fit-checks, at about 19 queries per task. Advantage at large slice sizes: CONJECTURED, untested.
+- B1 restricted to the same candidate budget as guided search: 7/20 correct.
+- NON_IDENTIFICATION never fired (OPEN): minimal rules always agreed on the 200-input probe pool. The resolution-by-query code exists but was not exercised.
+- BUDGET verdicts are right, but the greedy long decision-list fallback generalises poorly: 0.69–0.90 vs B3 0.79–1.00.
+
+(4) UNFINISHED
+- Features that need two new components with neither one moved by single-position probes.
+- Library retention and reuse across tasks.
+- Exact whole-domain semantic equality checks; current checks are canonical form plus agreement on 3000 test inputs.
+- Game-tree case n=4, k=3 timed out.
+- Prior art positioning: CEGAR/interpolation (Clarke 2000; Henzinger, Jhala, Majumdar, McMillan 2004), constructive induction (Matheus & Rendell 1989), Utgoff shift of bias (1986), ILP predicate invention (CIGOL, Metagol), Rivest decision lists (1987), delta debugging (Zeller 2002). The small-case query bounds relate to junta / relevant-variable query learning; not checked against the literature. No novelty claimed.
+
+(5) FILES (all in the directory above)
+- REPORT.md: definitions, certificate semantics, confusion matrix, supplied-vs-acquired table, failures, reproduce commands
+- insuff.py: engine. `python3 insuff.py` reproduces v1; `python3 insuff.py --v2` reproduces v2. About 20 s each.
+- analyze.py
+- results.json, run_log.txt, analysis.txt (v1)
+- results_v2.json, run_log_v2.txt, analysis_v2.txt (v2)
+- gametree.py, gametree_results.json, gametree_log.txt

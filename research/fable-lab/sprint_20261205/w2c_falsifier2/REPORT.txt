@@ -1,0 +1,49 @@
+W2-C FALSIFIER 2 -- REPORT (11:36 UTC). Details: ATTACKS2.txt (N1-N15), VERDICT2.txt. All runs deterministic, stdlib.
+
+FATAL
+F1 Knowledge measure K(F) = bits saved on later tasks does not separate concept from lookup. PI world, 60 later tasks from the
+   same generator: 102-entry lookup table 201.8 bits vs the 4 EXACT true mechanism schemas 142.6. On the 14 unseen targets:
+   lookup -3.5, schemas +31.6. Over all 1440 targets of a context: 0.000 for every library. FALSIFIED as a concept measure;
+   repair = held-out-instance bits on a distribution declared before learning. (attacks2b.py; attacks2.py A2)
+F2 T4 assumes learn(revealed target). Learning the ADMITTED fix: (a) test-equivalent admissions -> library precision 0.46
+   (2 of 7 entries 0% inside any true mechanism) while every internal metric looks equal or better (8 expensive searches,
+   cost 20.9k vs 33.7k); (b) 1/8 false admissions (opus5 baselines run 6-17%) -> 11 of the first 12 entries are junk,
+   cost +75%, last-20 mean 3.4x; the K(h+1) bound still holds (9 <= 11); without the rank cap the cost is 147.6k, above
+   generic 141.1k. PARTIAL REPAIR, EXPERIMENTALLY SUPPORTED (1 seed): evicting entries with 0 hits after 10 tasks restores
+   precision 1.0 and cost 32.8k, but systematic false fixes keep getting hits and survive. (A4, attacks2c.py)
+
+MAJOR
+M1 T2 FALSIFIED for behaviour-class targets: {a1,a2},{b}: 1.585 vs 1.0 bits depending on order; 1440 candidates in 180
+   classes: 1093.9 / 1189.5 / 1624.5 bits; classes reached in 64 checks: 64 / 53 / 8. Deduplication is a non-zero-sum ordering,
+   so THEORY 2b "operators are zero-sum" holds for singleton targets only. T1/T2 for singletons are PROVED but vacuous: a
+   bijection count (lexicographic, reversed and an adversarial order all give 13037.359358).
+M2 opus8 decisive YES PARTIALLY FALSIFIED. Memo-callable reuser (earlier solutions as callables, no abstraction), same
+   per-task budget: solves 5 of the 7 instances plain enumeration failed on. Abstraction is needed only for dd(sq1 x, y).
+   Whole curriculum at about equal total compute: arith learn 24/24 vs memo 20/24; shuffle1 23 vs 19; STR learn 6/21 vs
+   memo 16/21 (108.0k vs 100.0k ev). The sign is domain-dependent; 1 seed. (opus8_copy/memo_control.py, memo_total.py)
+M3 T5 on the real prototype (w2a analysis.txt): DOVE at eps 0.125/0.25/0.5 = B2 on verdicts and on charged checks (40/56,
+   about 1 per gap); uncharged evaluations +3-9%. The meter T5 optimises does not bind here. Budget 64 in the PI world:
+   T5's bound is <= 64 for only 2.3% of targets; no-structure world successes generic 11, lgg 9.
+M4 T4b metric gamed: no signature guard and no rank cap -> 1 entry (precision 0.096), 4 expensive searches (under the bound of
+   11) at cost 141,155 = generic. Shared signatures: over-general entries of precision 0.323 (no cap) and 0.271 (cap 48). The
+   signature guard is the family assumption written into the code.
+M5 T6: with a fully lawful channel and a false family (truth x<=251 or x=254; or x<=251 except 100), the result is EXACT 251 and
+   it is wrong. CLASS[249,255] is a usable abstaining program (2.3% abstention), not a renamed false admission, but it is still
+   wrong at 100. Admissions must be typed EXACT_H / CLASS_H.
+M6 The K-mechanism assumption is not identifiable (PROVED). With K and h declared, the mistake bound acts as an alarm:
+   it fired at task 103 after a switch at 100 (33 uncovered tasks > 11). It is silent on label corruption (F2).
+M7 T4a: the bound survives context-dependent instance sets with r = the maximum over contexts (PROVED). But the PI world has
+   2,620 schemas and about 10^13.7 unions of 4 hypotheses, so the halving engine cannot run. Its bound of 45.4 compares with 8
+   observed for lgg.
+M8 opus10 self-knockout = mutation adequacy of the dev inputs plus a smoke test (opus10 proved the circularity itself). opus6
+   "invention" = first fit in a supplied grammar, in the author's order (blind 17/24 > guided 12). w2a ledger credits savings on
+   admitted, possibly false, fixes.
+
+SURVIVES: T5 (0/400 violations); T1 per class (<= B classes); CLASS_H as an abstaining partial program; declared-(K,h) drift
+alarm; abstraction > reuse in arith (1 seed).
+CHEAPEST DECIDERS: E1 memo control at 3 seeds plus str shuffle1/hardfirst; E2 held-out-instance bits on opus2's 87 knockouts
+(schema vs lookup vs generic); E3 learning only from EXACT_H admissions plus eviction under 1/8 false admissions.
+
+FILES (research/fable-lab/sprint_20261205/w2c_falsifier2/): ATTACKS2.txt VERDICT2.txt REPORT.txt attacks2.py attacks2b.py
+attacks2c.py attacks2*_results.json attacks2*_stdout.txt evo_model.py (copy) opus8_copy/{memo_control.py, memo_total.py,
+memo_control.json, memo_total.json, engine.py, domains.py, results.json, decisive.json (copies)}

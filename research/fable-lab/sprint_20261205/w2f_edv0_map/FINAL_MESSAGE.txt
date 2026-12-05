@@ -1,0 +1,61 @@
+W2-F REPORT. Engineering map, read-only. No repository code was changed: git status shows nothing outside research/fable-lab. Directory: /home/user/Self-Evolving/research/fable-lab/sprint_20261205/w2f_edv0_map
+
+RESULTS
+1. Typed admission
+- Where the tight bound is chosen: run/threshold.py:185 computes it and :190 puts it first. In edv0.py, key() at :503-505 orders probe-certified candidates first, and _scan (:518) admits the first one that passes the dev check. So the tight bound S is what gets admitted.
+- Why G is missing: today's data cannot give G, because the probe replays only the positives (threshold.py:294; positives() at :241-248).
+- Proposed fix: replay one extra batch of negatives on the same probe build (no new build). The consistent bounds are k' in [max(neg)+1, min(pos)] for "reject if x<k" and k' in [max(pos), min(neg)-1] for "reject if x>k". Claim EXACT only when S==G or the class has one member.
+- Record schema: core/store.py needs no change, because append() takes free JSON. Do not add a KnowledgeArtifact field: validate_artifact refuses extra fields.
+- 8-gap scorecard under typing (RESULTS.md:79-97): 1/8 EXACT (tplink registration), 7/8 CLASS. False admissions go from 2 to 0; correct EXACT claims go from 6 to 1. CONJECTURED: negatives were never probed, and [redacted-dk3] the lifx bound collapses to EXACT and [redacted-dk3] S3-B's class contains 512 are OPEN.
+
+2. Cost ledger
+- One "probe" check (edv0.py:332) hides 1 build that instruments up to 64 guard terms (localized, :324) or up to 4000 (tree scope, :327).
+- It also hides one replay process per positive, capped at 200 (threshold.py:40), plus an unbounded number of observed values (parse_hits, :151-155).
+- Triage and route search reuse the probe at no charge.
+- Build failures (:565-568), duplicate skips and all candidate constructions are not charged.
+- Proposal: a --meters flag adds {builds, replays, observed_values, gate_bits, constructions} to the charge() payloads, only when the flag is on. PROVED (code reading).
+
+3. Scheduler
+- Candidate order is decided only in edv0.py acquire(), :478-513: cond_rate Laplace scoring (operators.py:234-248), routing (:499-501), key() (:503-508) and a stable sort (core/observe.py:8-11). dev_run.py only passes flags through.
+- The earliest-virtual-deadline merge would replace the sort at :509. EPS=0 reproduces today's list exactly.
+- Budget per gap: 61 candidate checks (64 minus the observation, the probe and the submission reserve). This matches dk4's "64 checks, 61 built".
+- Simulated in evd_table.py: generic ranks affordable within 61 are 3 / 7 / 15 / 30 for EPS 1/16, 1/8, 1/4, 1/2.
+- Main rank 1 is always tested first when EPS <= 1/2. Rank 48 (S3-A in the frozen loop) is no longer affordable at EPS 1/4 (it lands at position 63).
+- Total checks on the 8 gaps go from 40 to 40 / 40 / 41 / 44 for those EPS values.
+- PROVED for the arithmetic, assuming no dev-valid wrong generic candidate comes earlier.
+
+4. Generic generator (design only)
+- Reuse threshold.guards and TERM_RE as the grammar, route.route_lines, operators REG_RE and library_register, line_edit and _unified, and the adapter's build and clone.
+- Acquired schemas go in via Store.append_artifact with origin "acquired" and kind "rule"; no schema kind exists (store.py:22).
+
+5. Self-knockout harness (design only)
+- Use the knockouts.py format (:13-26, apply at :29-38) through dev_run.py --knockout-patch.
+- Keep traffic rows using the tree as it was before the fault was planted.
+- Use a separate store and a separate meter.
+
+6. Leaks (file and line checked)
+a) Keep filter: len_mutate.py:12-14 and :103-121, and edge_mutate.py:13-14, keep mutants by the unmodified base detector and write the label with provenance "supplied" (:118). PROVED. This is dev tooling (not imported by run/ or core/), but its output becomes the dev traffic and labels that dev_check, positives() and the stub gate read.
+b) Route label: route.py:66 writes the gap family. With labels=supplied that is the majority asserted label, verbatim (localize.py:80-85); with labels=withheld it is a catalogue family the detector's own answers name (:86-95). It enters construction. PROVED.
+c) Stub gate: in code it takes a separate, required --holdout (dev_run.py:54, :102-103). "Replays dev traffic" for dk3/dk4 is a fact about how those runs were invoked (RESULTS.md:51-53), not about the code. Gate side only.
+d) NEW: threshold.positives() picks probe inputs by the dev rows' supplied "label" field in every labels mode. Adapter meta is loaded the same way for every arm (adapter.py:193-194, :205-211), and the withheld filter (edv0.py:229-234, :482-483) does not touch it. So supplied labels steer S even when labels are withheld. PROVED (code); the effect on recorded runs is OPEN.
+
+7. Tests and first experiment
+- Toy tests specified in the handoff: test_typed_admission, test_meters, test_dovetail, test_generic_edits, test_self_knockout.
+- Pre-registered dev run predictions: 0 false EXACT claims; S2-b and S3-B typed CLASS with the true constant inside [S,G]; tplink EXACT; 40 checks if negatives are only metered, at most 48 if each negative batch is charged as a check.
+- Caveat: all 8 knockouts are burned and were used to write the operators, so this is development data only, with no generalization claim.
+
+WAVE-1 CLAIMS FOUND WRONG OR IMPRECISE
+- "The dk3/dk4 stub gate replays dev traffic": true of the invocation, not of the code (6c).
+- "route.py writes the supplied label verbatim": only with labels=supplied (6b).
+- "182 replays" and "748 guard terms" are observed counts; the code caps are 200 and 4000.
+- "Every candidate dev check is charged", and T1's "at most B candidates tested within budget B": build failures are not charged, so more than B candidates can be built within B checks. T1 holds only for verified candidates.
+
+WHAT FAILED / NOT DONE
+- G and the typed scorecard could not be computed from data: negatives were never probed, and the project run files are not in the repo.
+- No Go clone was built, so the 748 count was not re-measured.
+- No tests were added under tests/, because the tree is read-only.
+
+FILES (all in /home/user/Self-Evolving/research/fable-lab/sprint_20261205/w2f_edv0_map/)
+- HANDOFF_ENGINEERING.txt: the plan, 1,567 words
+- evd_table.py and evd_table.out: deterministic, stdlib-only check of the merge
+- REPORT.txt: this report

@@ -1,0 +1,42 @@
+{
+ "X": 16,
+ "pool_size": 34,
+ "H_size": 1696,
+ "H_level0": 16,
+ "H_level1": 1680,
+ "hypothesis_construction_evals": 1011712,
+ "query_budget": 4,
+ "dev_inputs": 8,
+ "max_VS_after_dev": 46,
+ "log2_lower_bound_queries_after_dev": 6,
+ "in_family": {
+  "n": 1696,
+  "EXTEND_correct": 960,
+  "EXTEND_wrong": 0,
+  "NONID": 736,
+  "INSUFF": 0,
+  "occam_correct": 256,
+  "occam_wrong": 1440,
+  "occam_none": 0,
+  "queries_total": 4864,
+  "queries_max": 4,
+  "LT_distinguishable": 930,
+  "LT_falsified_by_1_query": 930,
+  "core_sizes": {}
+ },
+ "out_of_family_sample_every_97th": {
+  "n": 662,
+  "EXTEND_correct": 0,
+  "EXTEND_wrong": 621,
+  "NONID": 41,
+  "INSUFF": 0,
+  "occam_correct": 0,
+  "occam_wrong": 662,
+  "occam_none": 0,
+  "queries_total": 1406,
+  "queries_max": 4,
+  "LT_distinguishable": 607,
+  "LT_falsified_by_1_query": 466,
+  "core_sizes": {}
+ }
+}

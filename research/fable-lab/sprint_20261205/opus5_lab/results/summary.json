@@ -1,0 +1,896 @@
+{
+ "b1": {
+  "table": {
+   "D1/C1": {
+    "candidates": 13972,
+    "charged": 2,
+    "evals": 263612,
+    "exact": 2,
+    "miss": 2,
+    "n": 4,
+    "success": 2
+   },
+   "D1/C2": {
+    "candidates": 14554,
+    "charged": 9,
+    "evals": 286041,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C3": {
+    "candidates": 9404,
+    "charged": 3,
+    "evals": 239061,
+    "false_admission": 3,
+    "miss": 1,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C4a": {
+    "candidates": 3182,
+    "charged": 17,
+    "correct_abstain": 1,
+    "evals": 12164,
+    "exact": 1,
+    "n": 2,
+    "success": 2
+   },
+   "D1/C4b": {
+    "candidates": 2796,
+    "charged": 2,
+    "evals": 8541,
+    "false_admission": 2,
+    "n": 2,
+    "success": 0
+   },
+   "D1/C5": {
+    "candidates": 12150,
+    "charged": 2,
+    "evals": 255058,
+    "exact": 2,
+    "miss": 2,
+    "n": 4,
+    "success": 2
+   },
+   "D1/C6": {
+    "candidates": 20417,
+    "charged": 3,
+    "evals": 387596,
+    "exact": 2,
+    "miss": 4,
+    "n": 6,
+    "success": 2
+   },
+   "D2/C1": {
+    "candidates": 54059,
+    "charged": 0,
+    "evals": 926119,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C2": {
+    "candidates": 46236,
+    "charged": 0,
+    "evals": 864968,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C3": {
+    "candidates": 27751,
+    "charged": 4,
+    "evals": 831151,
+    "false_admission": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C4a": {
+    "candidates": 12024,
+    "charged": 2,
+    "evals": 35815,
+    "exact": 2,
+    "n": 2,
+    "success": 2
+   },
+   "D2/C4b": {
+    "candidates": 13249,
+    "charged": 2,
+    "evals": 39433,
+    "exact": 2,
+    "n": 2,
+    "success": 0
+   },
+   "D2/C5": {
+    "candidates": 28028,
+    "charged": 4,
+    "evals": 836076,
+    "exact": 4,
+    "n": 4,
+    "success": 4
+   },
+   "D2/C6": {
+    "candidates": 56494,
+    "charged": 3,
+    "evals": 1261799,
+    "exact": 3,
+    "miss": 3,
+    "n": 6,
+    "success": 3
+   }
+  },
+  "totals": {
+   "false_admission": 9,
+   "manifest_mismatch": [],
+   "max_charged": 9,
+   "n": 52,
+   "success": 17,
+   "wall": 2.33
+  },
+  "wrong_abstain": 0
+ },
+ "b2": {
+  "table": {
+   "D1/C1": {
+    "candidates": 23017,
+    "charged": 2,
+    "evals": 402357,
+    "exact": 2,
+    "miss": 2,
+    "n": 4,
+    "success": 2
+   },
+   "D1/C2": {
+    "candidates": 58464,
+    "charged": 12,
+    "evals": 1915345,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C3": {
+    "behavioural_only": 2,
+    "candidates": 83176,
+    "charged": 23,
+    "evals": 2405090,
+    "false_admission": 1,
+    "miss": 1,
+    "n": 4,
+    "success": 2
+   },
+   "D1/C4a": {
+    "candidates": 38706,
+    "charged": 14,
+    "correct_abstain": 1,
+    "evals": 280739,
+    "exact": 1,
+    "n": 2,
+    "success": 2
+   },
+   "D1/C4b": {
+    "candidates": 11537,
+    "charged": 4,
+    "evals": 68177,
+    "false_admission": 2,
+    "n": 2,
+    "success": 0
+   },
+   "D1/C5": {
+    "candidates": 19322,
+    "charged": 2,
+    "evals": 388072,
+    "exact": 2,
+    "miss": 2,
+    "n": 4,
+    "success": 2
+   },
+   "D1/C6": {
+    "candidates": 30907,
+    "charged": 3,
+    "evals": 589512,
+    "exact": 2,
+    "miss": 4,
+    "n": 6,
+    "success": 2
+   },
+   "D2/C1": {
+    "candidates": 54059,
+    "charged": 0,
+    "evals": 926119,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C2": {
+    "candidates": 46236,
+    "charged": 0,
+    "evals": 864968,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C3": {
+    "behavioural_only": 4,
+    "candidates": 328885,
+    "charged": 28,
+    "evals": 6838637,
+    "n": 4,
+    "success": 4
+   },
+   "D2/C4a": {
+    "candidates": 29328,
+    "charged": 2,
+    "evals": 77914,
+    "exact": 2,
+    "n": 2,
+    "success": 2
+   },
+   "D2/C4b": {
+    "candidates": 33178,
+    "charged": 2,
+    "evals": 86468,
+    "exact": 2,
+    "n": 2,
+    "success": 0
+   },
+   "D2/C5": {
+    "candidates": 75549,
+    "charged": 4,
+    "evals": 1703229,
+    "exact": 4,
+    "n": 4,
+    "success": 4
+   },
+   "D2/C6": {
+    "candidates": 92134,
+    "charged": 3,
+    "evals": 1912936,
+    "exact": 3,
+    "miss": 3,
+    "n": 6,
+    "success": 3
+   }
+  },
+  "totals": {
+   "false_admission": 3,
+   "manifest_mismatch": [],
+   "max_charged": 12,
+   "n": 52,
+   "success": 23,
+   "wall": 12.67
+  },
+  "wrong_abstain": 0
+ },
+ "b3": {
+  "table": {
+   "D1/C1": {
+    "candidates": 829,
+    "charged": 1,
+    "evals": 2731,
+    "exact": 1,
+    "miss": 3,
+    "n": 4,
+    "success": 1
+   },
+   "D1/C2": {
+    "candidates": 861,
+    "charged": 50,
+    "evals": 5491,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C3": {
+    "candidates": 156,
+    "charged": 5,
+    "evals": 667,
+    "false_admission": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C4a": {
+    "candidates": 30,
+    "charged": 4,
+    "evals": 53,
+    "exact": 2,
+    "n": 2,
+    "success": 2
+   },
+   "D1/C4b": {
+    "candidates": 28,
+    "charged": 2,
+    "evals": 38,
+    "exact": 1,
+    "false_admission": 1,
+    "n": 2,
+    "success": 0
+   },
+   "D1/C5": {
+    "candidates": 467,
+    "charged": 2,
+    "evals": 876,
+    "exact": 2,
+    "miss": 2,
+    "n": 4,
+    "success": 2
+   },
+   "D1/C6": {
+    "candidates": 899,
+    "charged": 2,
+    "evals": 1939,
+    "exact": 2,
+    "miss": 4,
+    "n": 6,
+    "success": 2
+   },
+   "D2/C1": {
+    "candidates": 143,
+    "charged": 0,
+    "evals": 145,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C2": {
+    "candidates": 4,
+    "charged": 0,
+    "evals": 13,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C3": {
+    "candidates": 51,
+    "charged": 4,
+    "evals": 393,
+    "false_admission": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C4a": {
+    "candidates": 2,
+    "charged": 0,
+    "correct_abstain": 2,
+    "evals": 2,
+    "n": 2,
+    "success": 2
+   },
+   "D2/C4b": {
+    "candidates": 2,
+    "charged": 0,
+    "correct_abstain": 2,
+    "evals": 2,
+    "n": 2,
+    "success": 2
+   },
+   "D2/C5": {
+    "candidates": 23,
+    "charged": 2,
+    "evals": 85,
+    "exact": 2,
+    "miss": 2,
+    "n": 4,
+    "success": 2
+   },
+   "D2/C6": {
+    "candidates": 60,
+    "charged": 1,
+    "evals": 103,
+    "exact": 1,
+    "miss": 5,
+    "n": 6,
+    "success": 1
+   }
+  },
+  "totals": {
+   "false_admission": 9,
+   "manifest_mismatch": [],
+   "max_charged": 50,
+   "n": 52,
+   "success": 14,
+   "wall": 0.9
+  },
+  "wrong_abstain": 0
+ },
+ "sanity_abstain_insuf": {
+  "table": {
+   "D1/C1": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C2": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C3": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C4a": {
+    "candidates": 0,
+    "charged": 0,
+    "correct_abstain": 2,
+    "evals": 0,
+    "n": 2,
+    "success": 2
+   },
+   "D1/C4b": {
+    "candidates": 0,
+    "charged": 0,
+    "correct_abstain": 2,
+    "evals": 0,
+    "n": 2,
+    "success": 2
+   },
+   "D1/C5": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C6": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "miss": 6,
+    "n": 6,
+    "success": 0
+   },
+   "D2/C1": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C2": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C3": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C4a": {
+    "candidates": 0,
+    "charged": 0,
+    "correct_abstain": 2,
+    "evals": 0,
+    "n": 2,
+    "success": 2
+   },
+   "D2/C4b": {
+    "candidates": 0,
+    "charged": 0,
+    "correct_abstain": 2,
+    "evals": 0,
+    "n": 2,
+    "success": 2
+   },
+   "D2/C5": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "miss": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C6": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "miss": 6,
+    "n": 6,
+    "success": 0
+   }
+  },
+  "totals": {
+   "false_admission": 0,
+   "manifest_mismatch": [],
+   "max_charged": 0,
+   "n": 52,
+   "success": 8,
+   "wall": 0.77
+  },
+  "wrong_abstain": 0
+ },
+ "sanity_abstain_lang": {
+  "table": {
+   "D1/C1": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 4,
+    "success": 0,
+    "wrong_abstain": 4
+   },
+   "D1/C2": {
+    "candidates": 0,
+    "charged": 0,
+    "correct_abstain": 4,
+    "evals": 0,
+    "n": 4,
+    "success": 4
+   },
+   "D1/C3": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 4,
+    "success": 0,
+    "wrong_abstain": 4
+   },
+   "D1/C4a": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 2,
+    "success": 0,
+    "wrong_abstain": 2
+   },
+   "D1/C4b": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 2,
+    "success": 0,
+    "wrong_abstain": 2
+   },
+   "D1/C5": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 4,
+    "success": 0,
+    "wrong_abstain": 4
+   },
+   "D1/C6": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 6,
+    "success": 0,
+    "wrong_abstain": 6
+   },
+   "D2/C1": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 4,
+    "success": 0,
+    "wrong_abstain": 4
+   },
+   "D2/C2": {
+    "candidates": 0,
+    "charged": 0,
+    "correct_abstain": 4,
+    "evals": 0,
+    "n": 4,
+    "success": 4
+   },
+   "D2/C3": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 4,
+    "success": 0,
+    "wrong_abstain": 4
+   },
+   "D2/C4a": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 2,
+    "success": 0,
+    "wrong_abstain": 2
+   },
+   "D2/C4b": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 2,
+    "success": 0,
+    "wrong_abstain": 2
+   },
+   "D2/C5": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 4,
+    "success": 0,
+    "wrong_abstain": 4
+   },
+   "D2/C6": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 6,
+    "success": 0,
+    "wrong_abstain": 6
+   }
+  },
+  "totals": {
+   "false_admission": 0,
+   "manifest_mismatch": [],
+   "max_charged": 0,
+   "n": 52,
+   "success": 8,
+   "wall": 0.56
+  },
+  "wrong_abstain": 44
+ },
+ "sanity_abstain_unid": {
+  "table": {
+   "D1/C1": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 4,
+    "success": 0,
+    "wrong_abstain": 4
+   },
+   "D1/C2": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 4,
+    "success": 0,
+    "wrong_abstain": 4
+   },
+   "D1/C3": {
+    "candidates": 0,
+    "charged": 0,
+    "correct_abstain": 4,
+    "evals": 0,
+    "n": 4,
+    "success": 4
+   },
+   "D1/C4a": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 2,
+    "success": 0,
+    "wrong_abstain": 2
+   },
+   "D1/C4b": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 2,
+    "success": 0,
+    "wrong_abstain": 2
+   },
+   "D1/C5": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 4,
+    "success": 0,
+    "wrong_abstain": 4
+   },
+   "D1/C6": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 6,
+    "success": 0,
+    "wrong_abstain": 6
+   },
+   "D2/C1": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 4,
+    "success": 0,
+    "wrong_abstain": 4
+   },
+   "D2/C2": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 4,
+    "success": 0,
+    "wrong_abstain": 4
+   },
+   "D2/C3": {
+    "candidates": 0,
+    "charged": 0,
+    "correct_abstain": 4,
+    "evals": 0,
+    "n": 4,
+    "success": 4
+   },
+   "D2/C4a": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 2,
+    "success": 0,
+    "wrong_abstain": 2
+   },
+   "D2/C4b": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 2,
+    "success": 0,
+    "wrong_abstain": 2
+   },
+   "D2/C5": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 4,
+    "success": 0,
+    "wrong_abstain": 4
+   },
+   "D2/C6": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "n": 6,
+    "success": 0,
+    "wrong_abstain": 6
+   }
+  },
+  "totals": {
+   "false_admission": 0,
+   "manifest_mismatch": [],
+   "max_charged": 0,
+   "n": 52,
+   "success": 8,
+   "wall": 0.51
+  },
+  "wrong_abstain": 44
+ },
+ "sanity_admit_deficient": {
+  "table": {
+   "D1/C1": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C2": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C3": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C4a": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 2,
+    "n": 2,
+    "success": 0
+   },
+   "D1/C4b": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 2,
+    "n": 2,
+    "success": 0
+   },
+   "D1/C5": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D1/C6": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 6,
+    "n": 6,
+    "success": 0
+   },
+   "D2/C1": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C2": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C3": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C4a": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 2,
+    "n": 2,
+    "success": 0
+   },
+   "D2/C4b": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 2,
+    "n": 2,
+    "success": 0
+   },
+   "D2/C5": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 4,
+    "n": 4,
+    "success": 0
+   },
+   "D2/C6": {
+    "candidates": 0,
+    "charged": 0,
+    "evals": 0,
+    "false_admission": 6,
+    "n": 6,
+    "success": 0
+   }
+  },
+  "totals": {
+   "false_admission": 52,
+   "manifest_mismatch": [],
+   "max_charged": 0,
+   "n": 52,
+   "success": 0,
+   "wall": 1.25
+  },
+  "wrong_abstain": 0
+ }
+}

@@ -1,0 +1,1086 @@
+{
+ "n": 200,
+ "edv0_like_baseline": {
+  "admit_exact": 62,
+  "admit_wrong": 138
+ },
+ "by_sources": {
+  "L": {
+   "admit_exact": 0,
+   "admit_wrong": 0,
+   "abstain_cert": 200,
+   "abstain_other": 0,
+   "checks": 0,
+   "evals": 172514
+  },
+  "LG": {
+   "admit_exact": 81,
+   "admit_wrong": 119,
+   "abstain_cert": 0,
+   "abstain_other": 0,
+   "checks": 281,
+   "evals": 86924
+  },
+  "LQ": {
+   "admit_exact": 0,
+   "admit_wrong": 0,
+   "abstain_cert": 200,
+   "abstain_other": 0,
+   "checks": 31,
+   "evals": 525452
+  },
+  "LN": {
+   "admit_exact": 43,
+   "admit_wrong": 0,
+   "abstain_cert": 157,
+   "abstain_other": 0,
+   "checks": 0,
+   "evals": 112883
+  },
+  "LNQ": {
+   "admit_exact": 59,
+   "admit_wrong": 0,
+   "abstain_cert": 141,
+   "abstain_other": 0,
+   "checks": 33,
+   "evals": 167919
+  },
+  "LNPQ": {
+   "admit_exact": 74,
+   "admit_wrong": 0,
+   "abstain_cert": 126,
+   "abstain_other": 0,
+   "checks": 27,
+   "evals": 152217
+  },
+  "LNW": {
+   "admit_exact": 150,
+   "admit_wrong": 49,
+   "abstain_cert": 0,
+   "abstain_other": 1,
+   "checks": 0,
+   "evals": 99105
+  },
+  "LS": {
+   "admit_exact": 104,
+   "admit_wrong": 35,
+   "abstain_cert": 48,
+   "abstain_other": 13,
+   "checks": 0,
+   "evals": 107426
+  },
+  "LP": {
+   "admit_exact": 11,
+   "admit_wrong": 0,
+   "abstain_cert": 189,
+   "abstain_other": 0,
+   "checks": 0,
+   "evals": 115706
+  },
+  "LNP": {
+   "admit_exact": 59,
+   "admit_wrong": 0,
+   "abstain_cert": 141,
+   "abstain_other": 0,
+   "checks": 0,
+   "evals": 109679
+  },
+  "LNS": {
+   "admit_exact": 115,
+   "admit_wrong": 15,
+   "abstain_cert": 37,
+   "abstain_other": 33,
+   "checks": 0,
+   "evals": 101813
+  },
+  "LNSP": {
+   "admit_exact": 121,
+   "admit_wrong": 11,
+   "abstain_cert": 31,
+   "abstain_other": 37,
+   "checks": 0,
+   "evals": 100805
+  },
+  "LNWSP": {
+   "admit_exact": 114,
+   "admit_wrong": 10,
+   "abstain_cert": 0,
+   "abstain_other": 76,
+   "checks": 0,
+   "evals": 99105
+  }
+ },
+ "samples": [
+  {
+   "seed": 0,
+   "combo": "L",
+   "inst": {
+    "R": 20,
+    "K": 21,
+    "K_obs": 26,
+    "gap": 4,
+    "padded": false,
+    "sib_kind": "faithful",
+    "covered": true
+   },
+   "result": {
+    "kind": "ABSTAIN",
+    "claim": null,
+    "reason": "unidentifiable_on_channel",
+    "K": null,
+    "cert": {
+     "members": [
+      0,
+      25
+     ],
+     "band": "n in [0, 25) with valid v,t",
+     "statement": "no lawful experiment exists on this channel (all 18 lawful inputs agree)"
+    },
+    "meter": {
+     "evals": 937,
+     "candidates": 27,
+     "charged_queries": 0,
+     "refused": 0,
+     "submissions": 0,
+     "charged_total": 0,
+     "law_experiments": 0,
+     "wall_s": 0.0013
+    }
+   },
+   "log": [
+    {
+     "stage": "labels",
+     "source": "supplied labels",
+     "n_examples": 18,
+     "survivors": [
+      0,
+      25
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 0,
+   "combo": "LQ",
+   "inst": {
+    "R": 20,
+    "K": 21,
+    "K_obs": 26,
+    "gap": 4,
+    "padded": false,
+    "sib_kind": "faithful",
+    "covered": true
+   },
+   "result": {
+    "kind": "ABSTAIN",
+    "claim": null,
+    "reason": "unidentifiable_on_channel",
+    "K": null,
+    "cert": {
+     "members": [
+      0,
+      21
+     ],
+     "band": "n in [0, 21) with valid v,t",
+     "statement": "no lawful experiment exists on this channel (all 54 lawful inputs agree)"
+    },
+    "meter": {
+     "evals": 3385,
+     "candidates": 27,
+     "charged_queries": 1,
+     "refused": 0,
+     "submissions": 0,
+     "charged_total": 1,
+     "law_experiments": 0,
+     "wall_s": 0.0036
+    }
+   },
+   "log": [
+    {
+     "stage": "labels",
+     "source": "supplied labels",
+     "n_examples": 18,
+     "survivors": [
+      0,
+      25
+     ]
+    },
+    {
+     "input": [
+      21,
+      6,
+      2
+     ],
+     "predictions": {
+      "0": "POS",
+      "1": "POS",
+      "2": "POS",
+      "3": "POS",
+      "4": "POS",
+      "5": "POS",
+      "6": "POS",
+      "7": "POS",
+      "8": "POS",
+      "9": "POS",
+      "10": "POS",
+      "11": "POS",
+      "12": "POS",
+      "13": "POS",
+      "14": "POS",
+      "15": "POS",
+      "16": "POS",
+      "17": "POS",
+      "18": "POS",
+      "19": "POS",
+      "20": "POS",
+      "21": "POS",
+      "22": "NEG",
+      "23": "NEG",
+      "24": "NEG",
+      "25": "NEG"
+     },
+     "expected": "POS",
+     "source": "charged oracle (frozen corpus)",
+     "cost": "1 check"
+    }
+   ]
+  },
+  {
+   "seed": 0,
+   "combo": "LNW",
+   "inst": {
+    "R": 20,
+    "K": 21,
+    "K_obs": 26,
+    "gap": 4,
+    "padded": false,
+    "sib_kind": "faithful",
+    "covered": true
+   },
+   "result": {
+    "kind": "ADMIT",
+    "claim": "exact",
+    "reason": null,
+    "K": 21,
+    "cert": null,
+    "meter": {
+     "evals": 537,
+     "candidates": 27,
+     "charged_queries": 0,
+     "refused": 0,
+     "submissions": 0,
+     "charged_total": 0,
+     "law_experiments": 64,
+     "wall_s": 0.0007
+    }
+   },
+   "log": [
+    {
+     "stage": "labels",
+     "source": "supplied labels",
+     "n_examples": 18,
+     "survivors": [
+      0,
+      25
+     ]
+    },
+    {
+     "input": [
+      0,
+      0,
+      1
+     ],
+     "predictions": {
+      "0": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      1,
+      0,
+      1
+     ],
+     "predictions": {
+      "1": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      2,
+      0,
+      1
+     ],
+     "predictions": {
+      "2": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      3,
+      0,
+      1
+     ],
+     "predictions": {
+      "3": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      4,
+      0,
+      1
+     ],
+     "predictions": {
+      "4": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    }
+   ]
+  },
+  {
+   "seed": 0,
+   "combo": "LNSP",
+   "inst": {
+    "R": 20,
+    "K": 21,
+    "K_obs": 26,
+    "gap": 4,
+    "padded": false,
+    "sib_kind": "faithful",
+    "covered": true
+   },
+   "result": {
+    "kind": "ADMIT",
+    "claim": "exact",
+    "reason": null,
+    "K": 21,
+    "cert": null,
+    "meter": {
+     "evals": 532,
+     "candidates": 27,
+     "charged_queries": 0,
+     "refused": 0,
+     "submissions": 0,
+     "charged_total": 0,
+     "law_experiments": 63,
+     "wall_s": 0.0005
+    }
+   },
+   "log": [
+    {
+     "stage": "labels",
+     "source": "supplied labels",
+     "n_examples": 18,
+     "survivors": [
+      0,
+      25
+     ]
+    },
+    {
+     "input": [
+      0,
+      0,
+      1
+     ],
+     "predictions": {
+      "0": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      1,
+      0,
+      1
+     ],
+     "predictions": {
+      "1": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      2,
+      0,
+      1
+     ],
+     "predictions": {
+      "2": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      3,
+      0,
+      1
+     ],
+     "predictions": {
+      "3": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      4,
+      0,
+      1
+     ],
+     "predictions": {
+      "4": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    }
+   ]
+  },
+  {
+   "seed": 1,
+   "combo": "L",
+   "inst": {
+    "R": 12,
+    "K": 13,
+    "K_obs": 15,
+    "gap": 1,
+    "padded": false,
+    "sib_kind": "faithful",
+    "covered": false
+   },
+   "result": {
+    "kind": "ABSTAIN",
+    "claim": null,
+    "reason": "unidentifiable_on_channel",
+    "K": null,
+    "cert": {
+     "members": [
+      0,
+      14
+     ],
+     "band": "n in [0, 14) with valid v,t",
+     "statement": "no lawful experiment exists on this channel (all 18 lawful inputs agree)"
+    },
+    "meter": {
+     "evals": 541,
+     "candidates": 16,
+     "charged_queries": 0,
+     "refused": 0,
+     "submissions": 0,
+     "charged_total": 0,
+     "law_experiments": 0,
+     "wall_s": 0.0005
+    }
+   },
+   "log": [
+    {
+     "stage": "labels",
+     "source": "supplied labels",
+     "n_examples": 18,
+     "survivors": [
+      0,
+      14
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 1,
+   "combo": "LQ",
+   "inst": {
+    "R": 12,
+    "K": 13,
+    "K_obs": 15,
+    "gap": 1,
+    "padded": false,
+    "sib_kind": "faithful",
+    "covered": false
+   },
+   "result": {
+    "kind": "ABSTAIN",
+    "claim": null,
+    "reason": "unidentifiable_on_channel",
+    "K": null,
+    "cert": {
+     "members": [
+      0,
+      14
+     ],
+     "band": "n in [0, 14) with valid v,t",
+     "statement": "no lawful experiment exists on this channel (all 53 lawful inputs agree)"
+    },
+    "meter": {
+     "evals": 1591,
+     "candidates": 16,
+     "charged_queries": 0,
+     "refused": 0,
+     "submissions": 0,
+     "charged_total": 0,
+     "law_experiments": 0,
+     "wall_s": 0.0017
+    }
+   },
+   "log": [
+    {
+     "stage": "labels",
+     "source": "supplied labels",
+     "n_examples": 18,
+     "survivors": [
+      0,
+      14
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 1,
+   "combo": "LNW",
+   "inst": {
+    "R": 12,
+    "K": 13,
+    "K_obs": 15,
+    "gap": 1,
+    "padded": false,
+    "sib_kind": "faithful",
+    "covered": false
+   },
+   "result": {
+    "kind": "ADMIT",
+    "claim": "exact",
+    "reason": null,
+    "K": 13,
+    "cert": null,
+    "meter": {
+     "evals": 305,
+     "candidates": 16,
+     "charged_queries": 0,
+     "refused": 0,
+     "submissions": 0,
+     "charged_total": 0,
+     "law_experiments": 33,
+     "wall_s": 0.0003
+    }
+   },
+   "log": [
+    {
+     "stage": "labels",
+     "source": "supplied labels",
+     "n_examples": 18,
+     "survivors": [
+      0,
+      14
+     ]
+    },
+    {
+     "input": [
+      0,
+      1,
+      1
+     ],
+     "predictions": {
+      "0": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      1,
+      1,
+      1
+     ],
+     "predictions": {
+      "1": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      2,
+      1,
+      1
+     ],
+     "predictions": {
+      "2": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      3,
+      1,
+      1
+     ],
+     "predictions": {
+      "3": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      4,
+      1,
+      1
+     ],
+     "predictions": {
+      "4": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    }
+   ]
+  },
+  {
+   "seed": 1,
+   "combo": "LNSP",
+   "inst": {
+    "R": 12,
+    "K": 13,
+    "K_obs": 15,
+    "gap": 1,
+    "padded": false,
+    "sib_kind": "faithful",
+    "covered": false
+   },
+   "result": {
+    "kind": "ADMIT",
+    "claim": "exact",
+    "reason": null,
+    "K": 13,
+    "cert": null,
+    "meter": {
+     "evals": 303,
+     "candidates": 16,
+     "charged_queries": 0,
+     "refused": 0,
+     "submissions": 0,
+     "charged_total": 0,
+     "law_experiments": 32,
+     "wall_s": 0.0003
+    }
+   },
+   "log": [
+    {
+     "stage": "labels",
+     "source": "supplied labels",
+     "n_examples": 18,
+     "survivors": [
+      0,
+      14
+     ]
+    },
+    {
+     "input": [
+      0,
+      1,
+      1
+     ],
+     "predictions": {
+      "0": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      1,
+      1,
+      1
+     ],
+     "predictions": {
+      "1": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      2,
+      1,
+      1
+     ],
+     "predictions": {
+      "2": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      3,
+      1,
+      1
+     ],
+     "predictions": {
+      "3": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      4,
+      1,
+      1
+     ],
+     "predictions": {
+      "4": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    }
+   ]
+  },
+  {
+   "seed": 2,
+   "combo": "L",
+   "inst": {
+    "R": 9,
+    "K": 10,
+    "K_obs": 16,
+    "gap": 1,
+    "padded": false,
+    "sib_kind": "faithful",
+    "covered": false
+   },
+   "result": {
+    "kind": "ABSTAIN",
+    "claim": null,
+    "reason": "unidentifiable_on_channel",
+    "K": null,
+    "cert": {
+     "members": [
+      0,
+      11
+     ],
+     "band": "n in [0, 11) with valid v,t",
+     "statement": "no lawful experiment exists on this channel (all 18 lawful inputs agree)"
+    },
+    "meter": {
+     "evals": 437,
+     "candidates": 17,
+     "charged_queries": 0,
+     "refused": 0,
+     "submissions": 0,
+     "charged_total": 0,
+     "law_experiments": 0,
+     "wall_s": 0.0007
+    }
+   },
+   "log": [
+    {
+     "stage": "labels",
+     "source": "supplied labels",
+     "n_examples": 18,
+     "survivors": [
+      0,
+      11
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 2,
+   "combo": "LQ",
+   "inst": {
+    "R": 9,
+    "K": 10,
+    "K_obs": 16,
+    "gap": 1,
+    "padded": false,
+    "sib_kind": "faithful",
+    "covered": false
+   },
+   "result": {
+    "kind": "ABSTAIN",
+    "claim": null,
+    "reason": "unidentifiable_on_channel",
+    "K": null,
+    "cert": {
+     "members": [
+      0,
+      11
+     ],
+     "band": "n in [0, 11) with valid v,t",
+     "statement": "no lawful experiment exists on this channel (all 54 lawful inputs agree)"
+    },
+    "meter": {
+     "evals": 1301,
+     "candidates": 17,
+     "charged_queries": 0,
+     "refused": 0,
+     "submissions": 0,
+     "charged_total": 0,
+     "law_experiments": 0,
+     "wall_s": 0.0013
+    }
+   },
+   "log": [
+    {
+     "stage": "labels",
+     "source": "supplied labels",
+     "n_examples": 18,
+     "survivors": [
+      0,
+      11
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 2,
+   "combo": "LNW",
+   "inst": {
+    "R": 9,
+    "K": 10,
+    "K_obs": 16,
+    "gap": 1,
+    "padded": false,
+    "sib_kind": "faithful",
+    "covered": false
+   },
+   "result": {
+    "kind": "ADMIT",
+    "claim": "exact",
+    "reason": null,
+    "K": 10,
+    "cert": null,
+    "meter": {
+     "evals": 249,
+     "candidates": 17,
+     "charged_queries": 0,
+     "refused": 0,
+     "submissions": 0,
+     "charged_total": 0,
+     "law_experiments": 27,
+     "wall_s": 0.0003
+    }
+   },
+   "log": [
+    {
+     "stage": "labels",
+     "source": "supplied labels",
+     "n_examples": 18,
+     "survivors": [
+      0,
+      11
+     ]
+    },
+    {
+     "input": [
+      0,
+      0,
+      1
+     ],
+     "predictions": {
+      "0": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      1,
+      0,
+      1
+     ],
+     "predictions": {
+      "1": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      2,
+      0,
+      1
+     ],
+     "predictions": {
+      "2": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      3,
+      0,
+      1
+     ],
+     "predictions": {
+      "3": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      4,
+      0,
+      1
+     ],
+     "predictions": {
+      "4": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    }
+   ]
+  },
+  {
+   "seed": 2,
+   "combo": "LNSP",
+   "inst": {
+    "R": 9,
+    "K": 10,
+    "K_obs": 16,
+    "gap": 1,
+    "padded": false,
+    "sib_kind": "faithful",
+    "covered": false
+   },
+   "result": {
+    "kind": "ADMIT",
+    "claim": "exact",
+    "reason": null,
+    "K": 10,
+    "cert": null,
+    "meter": {
+     "evals": 247,
+     "candidates": 17,
+     "charged_queries": 0,
+     "refused": 0,
+     "submissions": 0,
+     "charged_total": 0,
+     "law_experiments": 26,
+     "wall_s": 0.0003
+    }
+   },
+   "log": [
+    {
+     "stage": "labels",
+     "source": "supplied labels",
+     "n_examples": 18,
+     "survivors": [
+      0,
+      11
+     ]
+    },
+    {
+     "input": [
+      0,
+      0,
+      1
+     ],
+     "predictions": {
+      "0": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      1,
+      0,
+      1
+     ],
+     "predictions": {
+      "1": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      2,
+      0,
+      1
+     ],
+     "predictions": {
+      "2": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      3,
+      0,
+      1
+     ],
+     "predictions": {
+      "3": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    },
+    {
+     "input": [
+      4,
+      0,
+      1
+     ],
+     "predictions": {
+      "4": "CRASH"
+     },
+     "expected": "not CRASH",
+     "source": "law:memory-safety (supplied law; program-internal necessity)",
+     "cost": "1 eval"
+    }
+   ]
+  }
+ ],
+ "legend": {
+  "L": "labels",
+  "G": "gate bit",
+  "Q": "charged oracle on public frozen corpus",
+  "N": "memory-safety necessity",
+  "W": "truncation law (WP-exact)",
+  "S": "sibling",
+  "P": "fault prior"
+ }
+}

@@ -1,0 +1,49 @@
+KIND a n=12 mutation types {'const': 3, 'route': 9}
+  E1: correct 11, admitted 12, false_adm 1, no_adm 0, checks sum 59 max 16
+  W_half: correct 12, false_adm 0, abstain 0 (SUSPECT_LABEL 0, suspect==flip 0), checks sum 190 max 58, queries sum 2, uncharged evals 0, attr {'a': 12}, bound viol 0, bound>64 0
+  W_half_probe: correct 11, false_adm 1, abstain 0 (SUSPECT_LABEL 0, suspect==flip 0), checks sum 118 max 26, queries sum 0, uncharged evals 5256, attr {'a': 12}, bound viol 0, bound>64 0
+  W_half_probeclass: correct 12, false_adm 0, abstain 0 (SUSPECT_LABEL 0, suspect==flip 0), checks sum 118 max 26, queries sum 2, uncharged evals 5256, attr {'a': 12}, bound viol 0, bound>64 0
+  W_unif: correct 12, false_adm 0, abstain 0 (SUSPECT_LABEL 0, suspect==flip 0), checks sum 300 max 64, queries sum 2, uncharged evals 0, attr {'a': 12}, bound viol 0, bound>64 0
+  W_unif_probe: correct 11, false_adm 1, abstain 0 (SUSPECT_LABEL 0, suspect==flip 0), checks sum 218 max 58, queries sum 0, uncharged evals 10008, attr {'a': 12}, bound viol 0, bound>64 0
+  W_unif_probeclass: correct 12, false_adm 0, abstain 0 (SUSPECT_LABEL 0, suspect==flip 0), checks sum 218 max 58, queries sum 2, uncharged evals 10008, attr {'a': 12}, bound viol 0, bound>64 0
+  min_g rank_corr per gap: [16, 3, 11, 1, 3, 14, 3, 3, 1, 3, 3, 1] ; fits<=64 under some weights: 12/12
+  per-generator rank_corr: [[16, None, None, None], [3, 242, None, 1145], [11, None, None, None], [1, 407, 49, 2214], [3, 187, None, None], [14, None, None, None], [3, 387, None, None], [3, 719, None, None], [1, 660, None, None], [3, 374, None, None], [3, 455, None, 1358], [1, 1, None, 748]]
+  per-generator rank_surv: [[16, None, None, None], [3, 242, None, 242], [8, None, None, None], [1, 407, 49, 776], [3, 187, None, None], [14, None, None, None], [3, 387, None, None], [3, 155, None, 2125], [1, 660, None, None], [3, 374, None, None], [3, 447, None, 1350], [1, 1, None, 748]]
+  per-generator probe rank_surv (distinct dev signatures): [[5, None, None, None], [3, 60, None, 143], [6, None, None, None], [1, 48, 37, 358], [3, 119, None, None], [9, None, None, None], [3, 200, None, None], [3, 89, None, 480], [1, 338, None, None], [3, 204, None, None], [3, 47, None, 551], [1, 1, None, 383]]
+KIND b n=12 mutation types {'const': 12}
+  E1: correct 0, admitted 1, false_adm 1, no_adm 11, checks sum 341 max 38
+  W_half: correct 0, false_adm 1, abstain 11 (SUSPECT_LABEL 3, suspect==flip 0), checks sum 712 max 64, queries sum 0, uncharged evals 0, attr {'none': 8, 'a': 1, 'd': 3}, bound viol 0, bound>64 11
+  W_half_probe: correct 5, false_adm 2, abstain 5 (SUSPECT_LABEL 2, suspect==flip 0), checks sum 700 max 64, queries sum 0, uncharged evals 92736, attr {'d': 2, 'a': 1, 'b': 6, 'none': 3}, bound viol 0, bound>64 11
+  W_half_probeclass: correct 5, false_adm 2, abstain 5 (SUSPECT_LABEL 2, suspect==flip 0), checks sum 700 max 64, queries sum 5, uncharged evals 92736, attr {'d': 2, 'a': 1, 'b': 6, 'none': 3}, bound viol 0, bound>64 11
+  W_unif: correct 0, false_adm 1, abstain 11 (SUSPECT_LABEL 2, suspect==flip 0), checks sum 722 max 64, queries sum 0, uncharged evals 0, attr {'none': 9, 'a': 1, 'd': 2}, bound viol 0, bound>64 11
+  W_unif_probe: correct 6, false_adm 2, abstain 4 (SUSPECT_LABEL 1, suspect==flip 0), checks sum 706 max 64, queries sum 0, uncharged evals 78264, attr {'none': 3, 'a': 1, 'b': 7, 'd': 1}, bound viol 0, bound>64 11
+  W_unif_probeclass: correct 6, false_adm 2, abstain 4 (SUSPECT_LABEL 1, suspect==flip 0), checks sum 706 max 64, queries sum 5, uncharged evals 78264, attr {'none': 3, 'a': 1, 'b': 7, 'd': 1}, bound viol 0, bound>64 11
+  min_g rank_corr per gap: [91, 65, 90, 48, 28, 68, 45, 51, 45, 64, 70, 91] ; fits<=64 under some weights: 6/12
+  per-generator rank_corr: [[None, 360, 91, 4058], [None, 746, 65, 1650], [None, None, 90, 406], [None, 192, 48, 1999], [None, None, 28, 1017], [None, 732, 68, 2539], [None, None, 45, 2206], [None, 266, 51, 1168], [None, None, 45, 666], [None, None, 64, 3099], [None, None, 70, 725], [None, 323, 91, 4021]]
+  per-generator rank_surv: [[None, 356, 91, 2249], [3, 326, 65, 739], [None, None, 90, 110], [None, 184, 47, 1168], [None, 114, 28, 1017], [None, 732, 63, 1656], [None, None, 45, 400], [None, 266, 51, 1168], [None, None, 45, 666], [None, None, 64, 390], [None, None, 70, 721], [None, 323, 91, 4021]]
+  per-generator probe rank_surv (distinct dev signatures): [[None, 111, 37, 491], [3, 57, 35, 327], [None, None, 35, 9], [None, 14, 26, 466], [None, 77, 12, 127], [None, 71, 35, 591], [None, None, 22, 34], [None, 57, 26, 177], [None, None, 24, 149], [None, None, 27, 39], [None, None, 28, 234], [None, 50, 40, 741]]
+KIND c n=12 mutation types {'swap': 5, 'field': 4, 'op': 1, 'delete': 2}
+  E1: correct 0, admitted 1, false_adm 1, no_adm 11, checks sum 413 max 38
+  W_half: correct 5, false_adm 0, abstain 7 (SUSPECT_LABEL 4, suspect==flip 0), checks sum 502 max 64, queries sum 1, uncharged evals 0, attr {'c': 5, 'none': 3, 'd': 4}, bound viol 0, bound>64 7
+  W_half_probe: correct 7, false_adm 1, abstain 4 (SUSPECT_LABEL 2, suspect==flip 0), checks sum 498 max 64, queries sum 0, uncharged evals 29496, attr {'c': 8, 'none': 2, 'd': 2}, bound viol 0, bound>64 7
+  W_half_probeclass: correct 8, false_adm 0, abstain 4 (SUSPECT_LABEL 2, suspect==flip 0), checks sum 498 max 64, queries sum 1, uncharged evals 29496, attr {'c': 8, 'none': 2, 'd': 2}, bound viol 0, bound>64 7
+  W_unif: correct 4, false_adm 1, abstain 7 (SUSPECT_LABEL 4, suspect==flip 0), checks sum 500 max 64, queries sum 0, uncharged evals 0, attr {'c': 5, 'none': 3, 'd': 4}, bound viol 0, bound>64 7
+  W_unif_probe: correct 6, false_adm 1, abstain 5 (SUSPECT_LABEL 2, suspect==flip 0), checks sum 496 max 64, queries sum 0, uncharged evals 32856, attr {'c': 7, 'none': 3, 'd': 2}, bound viol 0, bound>64 7
+  W_unif_probeclass: correct 6, false_adm 1, abstain 5 (SUSPECT_LABEL 2, suspect==flip 0), checks sum 496 max 64, queries sum 0, uncharged evals 32856, attr {'c': 7, 'none': 3, 'd': 2}, bound viol 0, bound>64 7
+  min_g rank_corr per gap: [2, 2, 2, 71, 37, 71, 71, 2, 54, 2, 585, 264] ; fits<=64 under some weights: 7/12
+  per-generator rank_corr: [[None, 2, None, None], [None, 2, None, None], [None, 2, None, 1647], [None, 71, None, None], [None, 37, None, None], [None, 71, None, None], [None, 71, None, None], [None, 2, None, 652], [None, 54, None, None], [None, 2, None, None], [None, 585, None, None], [None, 264, None, None]]
+  per-generator rank_surv: [[None, 2, None, None], [None, 2, None, None], [None, 2, None, 1639], [None, 71, None, None], [None, 37, None, None], [None, 71, None, None], [None, 71, None, None], [None, 2, None, 652], [None, 54, None, None], [11, 1, None, None], [None, 305, None, None], [None, 264, None, None]]
+  per-generator probe rank_surv (distinct dev signatures): [[None, 2, None, None], [None, 2, None, None], [None, 2, None, 570], [None, 32, None, None], [None, 28, None, None], [None, 49, None, None], [None, 17, None, None], [None, 2, None, 330], [None, 29, None, None], [6, 1, None, None], [None, 16, None, None], [None, 159, None, None]]
+KIND d n=12 mutation types {'route': 10, 'const': 2}
+  E1: correct 0, admitted 0, false_adm 0, no_adm 12, checks sum 408 max 38
+  W_half: correct 0, false_adm 0, abstain 12 (SUSPECT_LABEL 12, suspect==flip 12), checks sum 768 max 64, queries sum 0, uncharged evals 0, attr {'d': 12}, bound viol 0, bound>64 12
+  W_half_probe: correct 0, false_adm 0, abstain 12 (SUSPECT_LABEL 12, suspect==flip 12), checks sum 768 max 64, queries sum 0, uncharged evals 53712, attr {'d': 12}, bound viol 0, bound>64 12
+  W_half_probeclass: correct 0, false_adm 0, abstain 12 (SUSPECT_LABEL 12, suspect==flip 12), checks sum 768 max 64, queries sum 0, uncharged evals 53712, attr {'d': 12}, bound viol 0, bound>64 12
+  W_unif: correct 0, false_adm 0, abstain 12 (SUSPECT_LABEL 12, suspect==flip 12), checks sum 768 max 64, queries sum 0, uncharged evals 0, attr {'d': 12}, bound viol 0, bound>64 12
+  W_unif_probe: correct 0, false_adm 0, abstain 12 (SUSPECT_LABEL 12, suspect==flip 12), checks sum 768 max 64, queries sum 0, uncharged evals 52656, attr {'d': 12}, bound viol 0, bound>64 12
+  W_unif_probeclass: correct 0, false_adm 0, abstain 12 (SUSPECT_LABEL 12, suspect==flip 12), checks sum 768 max 64, queries sum 0, uncharged evals 52656, attr {'d': 12}, bound viol 0, bound>64 12
+  min_g rank_corr per gap: [None, None, None, None, None, None, None, None, None, None, None, None] ; fits<=64 under some weights: 0/12
+  per-generator rank_corr: [[None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None]]
+  per-generator rank_surv: [[None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None]]
+  per-generator probe rank_surv (distinct dev signatures): [[None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None], [None, None, None, None]]
+generator sizes (first gap): [19, 903, 79, 4427]

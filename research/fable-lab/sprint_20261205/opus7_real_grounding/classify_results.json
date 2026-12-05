@@ -1,0 +1,133 @@
+{
+ "fixes": [
+  {
+   "id": "ko-lifx",
+   "class": "RL-int",
+   "info": {
+    "ctx": "<",
+    "old": "37",
+    "new": "36"
+   },
+   "source": "research/evo/edv0/dev_gaps/knockouts.py:20-21",
+   "tokens_old": 8,
+   "tokens_new": 8
+  },
+  {
+   "id": "ko-tacacs",
+   "class": "IC",
+   "info": {
+    "term": "h[0] != K",
+    "old_K": "0xc0",
+    "new_K": [
+     "0xc1"
+    ]
+   },
+   "source": "research/evo/edv0/dev_gaps/knockouts.py:24-25",
+   "tokens_old": 8,
+   "tokens_new": 15
+  },
+  {
+   "id": "ko-tplink",
+   "class": "IS",
+   "info": {
+    "inserted": "func init ( ) { datagramValidators [ \"tplink-smarthome\" ] = kasaDatagram }"
+   },
+   "source": "research/evo/edv0/dev_gaps/knockouts.py:16-17",
+   "tokens_old": 0,
+   "tokens_new": 12
+  },
+  {
+   "id": "ko-rip-version",
+   "class": "IC",
+   "info": {
+    "term": "version != K",
+    "old_K": "2",
+    "new_K": [
+     "1"
+    ]
+   },
+   "source": "research/rnd/candidate_expansion/RESULTS.md:47; research/evo/edv0/tests/test_threshold.py:27,113",
+   "tokens_old": 8,
+   "tokens_new": 14
+  },
+  {
+   "id": "dk3-A",
+   "class": "RL-int",
+   "info": {
+    "ctx": "!=",
+    "old": "9",
+    "new": "8"
+   },
+   "source": "research/rnd/astra_apply/RESULTS.md:30; RESULTS_PROPOSALS_7357062198.md:18",
+   "tokens_old": 8,
+   "tokens_new": 8
+  },
+  {
+   "id": "dk3-B",
+   "class": "RL-int",
+   "info": {
+    "ctx": ">",
+    "old": "128",
+    "new": "512"
+   },
+   "source": "research/rnd/astra_apply/RESULTS_PROPOSALS_7357062198.md:18; RESULTS.md:47",
+   "tokens_old": 10,
+   "tokens_new": 10
+  },
+  {
+   "id": "toy-route",
+   "class": "RL-str",
+   "info": {
+    "ctx": "return",
+    "old": "\"alpha\"",
+    "new": "\"beta\""
+   },
+   "source": "research/evo/edv0/tests/test_route.py:18,51",
+   "tokens_old": 2,
+   "tokens_new": 2
+  }
+ ],
+ "anti_unification": {
+  "RL-int": {
+   "members": [
+    "ko-lifx",
+    "dk3-A",
+    "dk3-B"
+   ],
+   "lgg": {
+    "ctx": "?ctx",
+    "old": "?old",
+    "new": "?new"
+   }
+  },
+  "IC": {
+   "members": [
+    "ko-tacacs",
+    "ko-rip-version"
+   ],
+   "lgg": {
+    "term": "?term",
+    "old_K": "?old_K",
+    "new_K": "?new_K"
+   }
+  },
+  "IS": {
+   "members": [
+    "ko-tplink"
+   ],
+   "lgg": {
+    "inserted": "func init ( ) { datagramValidators [ \"tplink-smarthome\" ] = kasaDatagram }"
+   }
+  },
+  "RL-str": {
+   "members": [
+    "toy-route"
+   ],
+   "lgg": {
+    "ctx": "return",
+    "old": "\"alpha\"",
+    "new": "\"beta\""
+   }
+  }
+ }
+}

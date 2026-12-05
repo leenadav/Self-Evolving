@@ -1,0 +1,46 @@
+{
+ "le": {
+  "sites": 596,
+  "width0": 1,
+  "rule_exact_tight": 91,
+  "rule_exact_loose": 3,
+  "rule_exact_mid": 11,
+  "rule_exact_nice": 263,
+  "unconstrained": 1
+ },
+ "lenge": {
+  "sites": 240,
+  "width0": 10,
+  "rule_exact_tight": 113,
+  "rule_exact_loose": 29,
+  "rule_exact_mid": 38,
+  "rule_exact_nice": 98,
+  "unconstrained": 1
+ },
+ "per_delta": {
+  "1": {
+   "planted": 596,
+   "observed": 91,
+   "tight_exact": 91,
+   "nice_exact": 78
+  },
+  "4": {
+   "planted": 596,
+   "observed": 229,
+   "tight_exact": 91,
+   "nice_exact": 165
+  },
+  "16": {
+   "planted": 458,
+   "observed": 285,
+   "tight_exact": 28,
+   "nice_exact": 125
+  },
+  "40": {
+   "planted": 369,
+   "observed": 318,
+   "tight_exact": 16,
+   "nice_exact": 87
+  }
+ }
+}

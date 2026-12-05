@@ -1,0 +1,554 @@
+{
+ "arith/easyfirst/seed2": {
+  "learn": [
+   24,
+   0,
+   108902,
+   5
+  ],
+  "noabs": [
+   15,
+   0,
+   105147
+  ],
+  "plain_fails_with_full_learner_total": [
+   [
+    20,
+    13,
+    "fail",
+    108902
+   ],
+   [
+    22,
+    15,
+    "fail",
+    108902
+   ],
+   [
+    23,
+    17,
+    "fail",
+    108902
+   ]
+  ],
+  "learner_only_wins": [
+   [
+    14,
+    9,
+    "admit",
+    15878
+   ],
+   [
+    15,
+    9,
+    "admit",
+    15878
+   ],
+   [
+    16,
+    11,
+    "admit",
+    105612
+   ],
+   [
+    17,
+    11,
+    "admit",
+    105612
+   ],
+   [
+    18,
+    11,
+    "admit",
+    105612
+   ],
+   [
+    19,
+    11,
+    "admit",
+    105612
+   ],
+   [
+    20,
+    13,
+    "fail",
+    108902
+   ],
+   [
+    22,
+    15,
+    "fail",
+    108902
+   ],
+   [
+    23,
+    17,
+    "fail",
+    108902
+   ]
+  ]
+ },
+ "arith/hardfirst/seed2": {
+  "learn": [
+   15,
+   0,
+   99848,
+   3
+  ],
+  "noabs": [
+   15,
+   0,
+   105147
+  ],
+  "plain_fails_with_full_learner_total": [],
+  "learner_only_wins": []
+ },
+ "arith/control/seed2": {
+  "learn": [
+   18,
+   0,
+   61896,
+   3
+  ],
+  "noabs": [
+   18,
+   0,
+   45495
+  ],
+  "plain_fails_with_full_learner_total": [],
+  "learner_only_wins": []
+ },
+ "str/easyfirst/seed2": {
+  "learn": [
+   6,
+   0,
+   108054,
+   1
+  ],
+  "noabs": [
+   4,
+   0,
+   125903
+  ],
+  "plain_fails_with_full_learner_total": [
+   [
+    9,
+    9,
+    "fail",
+    108054
+   ]
+  ],
+  "learner_only_wins": [
+   [
+    4,
+    7,
+    "admit",
+    86161
+   ],
+   [
+    9,
+    9,
+    "fail",
+    108054
+   ]
+  ]
+ },
+ "str/hardfirst/seed2": {
+  "learn": [
+   4,
+   0,
+   114485,
+   1
+  ],
+  "noabs": [
+   4,
+   0,
+   125915
+  ],
+  "plain_fails_with_full_learner_total": [],
+  "learner_only_wins": []
+ },
+ "str/control/seed2": {
+  "learn": [
+   20,
+   1,
+   25693,
+   0
+  ],
+  "noabs": [
+   20,
+   1,
+   25297
+  ],
+  "plain_fails_with_full_learner_total": [],
+  "learner_only_wins": []
+ },
+ "arith/easyfirst/seed3": {
+  "learn": [
+   24,
+   0,
+   108920,
+   5
+  ],
+  "noabs": [
+   15,
+   0,
+   105147
+  ],
+  "plain_fails_with_full_learner_total": [
+   [
+    20,
+    13,
+    "fail",
+    108920
+   ],
+   [
+    22,
+    15,
+    "fail",
+    108920
+   ],
+   [
+    23,
+    17,
+    "fail",
+    108920
+   ]
+  ],
+  "learner_only_wins": [
+   [
+    14,
+    9,
+    "admit",
+    15878
+   ],
+   [
+    15,
+    9,
+    "admit",
+    15878
+   ],
+   [
+    16,
+    11,
+    "admit",
+    105612
+   ],
+   [
+    17,
+    11,
+    "admit",
+    105612
+   ],
+   [
+    18,
+    11,
+    "admit",
+    105612
+   ],
+   [
+    19,
+    11,
+    "admit",
+    105612
+   ],
+   [
+    20,
+    13,
+    "fail",
+    108920
+   ],
+   [
+    22,
+    15,
+    "fail",
+    108920
+   ],
+   [
+    23,
+    17,
+    "fail",
+    108920
+   ]
+  ]
+ },
+ "arith/hardfirst/seed3": {
+  "learn": [
+   15,
+   1,
+   96469,
+   3
+  ],
+  "noabs": [
+   15,
+   1,
+   101512
+  ],
+  "plain_fails_with_full_learner_total": [],
+  "learner_only_wins": []
+ },
+ "arith/control/seed3": {
+  "learn": [
+   18,
+   0,
+   61896,
+   3
+  ],
+  "noabs": [
+   18,
+   0,
+   45495
+  ],
+  "plain_fails_with_full_learner_total": [],
+  "learner_only_wins": []
+ },
+ "str/easyfirst/seed3": {
+  "learn": [
+   6,
+   0,
+   108053,
+   1
+  ],
+  "noabs": [
+   4,
+   0,
+   125901
+  ],
+  "plain_fails_with_full_learner_total": [
+   [
+    9,
+    9,
+    "fail",
+    108053
+   ]
+  ],
+  "learner_only_wins": [
+   [
+    4,
+    7,
+    "admit",
+    86515
+   ],
+   [
+    9,
+    9,
+    "fail",
+    108053
+   ]
+  ]
+ },
+ "str/hardfirst/seed3": {
+  "learn": [
+   4,
+   0,
+   114485,
+   1
+  ],
+  "noabs": [
+   4,
+   0,
+   125863
+  ],
+  "plain_fails_with_full_learner_total": [],
+  "learner_only_wins": []
+ },
+ "str/control/seed3": {
+  "learn": [
+   20,
+   0,
+   25676,
+   0
+  ],
+  "noabs": [
+   20,
+   0,
+   25319
+  ],
+  "plain_fails_with_full_learner_total": [],
+  "learner_only_wins": []
+ },
+ "arith/easyfirst/seed4": {
+  "learn": [
+   24,
+   0,
+   108917,
+   5
+  ],
+  "noabs": [
+   15,
+   0,
+   105147
+  ],
+  "plain_fails_with_full_learner_total": [
+   [
+    20,
+    13,
+    "fail",
+    108917
+   ],
+   [
+    22,
+    15,
+    "fail",
+    108917
+   ],
+   [
+    23,
+    17,
+    "fail",
+    108917
+   ]
+  ],
+  "learner_only_wins": [
+   [
+    14,
+    9,
+    "admit",
+    15878
+   ],
+   [
+    15,
+    9,
+    "admit",
+    15878
+   ],
+   [
+    16,
+    11,
+    "admit",
+    105612
+   ],
+   [
+    17,
+    11,
+    "admit",
+    105612
+   ],
+   [
+    18,
+    11,
+    "admit",
+    105612
+   ],
+   [
+    19,
+    11,
+    "admit",
+    105612
+   ],
+   [
+    20,
+    13,
+    "fail",
+    108917
+   ],
+   [
+    22,
+    15,
+    "fail",
+    108917
+   ],
+   [
+    23,
+    17,
+    "fail",
+    108917
+   ]
+  ]
+ },
+ "arith/hardfirst/seed4": {
+  "learn": [
+   15,
+   0,
+   99814,
+   3
+  ],
+  "noabs": [
+   15,
+   0,
+   105147
+  ],
+  "plain_fails_with_full_learner_total": [],
+  "learner_only_wins": []
+ },
+ "arith/control/seed4": {
+  "learn": [
+   18,
+   1,
+   62402,
+   4
+  ],
+  "noabs": [
+   18,
+   1,
+   45495
+  ],
+  "plain_fails_with_full_learner_total": [],
+  "learner_only_wins": []
+ },
+ "str/easyfirst/seed4": {
+  "learn": [
+   6,
+   0,
+   108068,
+   1
+  ],
+  "noabs": [
+   4,
+   1,
+   125916
+  ],
+  "plain_fails_with_full_learner_total": [
+   [
+    9,
+    9,
+    "fail",
+    108068
+   ]
+  ],
+  "learner_only_wins": [
+   [
+    4,
+    7,
+    "admit",
+    85954
+   ],
+   [
+    9,
+    9,
+    "fail",
+    108068
+   ]
+  ]
+ },
+ "str/hardfirst/seed4": {
+  "learn": [
+   4,
+   0,
+   114485,
+   1
+  ],
+  "noabs": [
+   4,
+   0,
+   125857
+  ],
+  "plain_fails_with_full_learner_total": [],
+  "learner_only_wins": []
+ },
+ "str/control/seed4": {
+  "learn": [
+   20,
+   0,
+   25653,
+   0
+  ],
+  "noabs": [
+   20,
+   0,
+   25296
+  ],
+  "plain_fails_with_full_learner_total": [],
+  "learner_only_wins": []
+ }
+}

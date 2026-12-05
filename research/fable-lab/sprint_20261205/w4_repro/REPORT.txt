@@ -1,0 +1,19 @@
+W4 independent reproduction audit, 2026-12-05 (started 11:53:09 UTC, report written ~11:55 UTC; hard deadline 11:57)
+Runs made in a copy: /tmp/claude-0/s/238774017003/scratchpad/w4_repro_copy (sprint folder itself untouched).
+All 11 commands launched in parallel, each under timeout 150. Comparison: JSON loaded, keys containing wall/time/secs/elapsed ignored; text by diff.
+
+folder                 command                          exit  secs   result files vs originals
+fable_pi               instrument_model.py              0     2.2    instrument_results.json IDENTICAL
+fable_pi               w3_far_inputs.py                 0     94.8   w3_far_inputs_results.json IDENTICAL
+opus3_experiments      ident.py all                     0     20.4   results_{family,solve,summary,testbed,tight_vs_true,vs_route}.json, run_all.txt IDENTICAL
+opus11_growth_control  growth_sim.py                    n/a   >100   NOT FINISHED by report time (results.json in copy not yet rewritten)
+opus11_growth_control  edv0_table.py                    0     64.7   edv0_table.json IDENTICAL
+w2a_dovetail_rsynth    dove.py                          n/a   >100   NOT FINISHED by report time; not compared
+w2d_math_attack        verify_halving.py                0     1.1    out_halving.json/.txt IDENTICAL
+w2d_math_attack        verify_lgg_poison_dq.py          0     0.3    out_lgg_poison_dq.json/.txt IDENTICAL
+w2e_relaxation         relax.py                         0     26.7   results.json, summary.txt IDENTICAL
+opus10_self_knockout   multi.py                         0     1.4    all *.json/table_40.txt in folder IDENTICAL (could not confirm which files multi.py rewrites)
+opus6_insufficiency    gametree.py                      n/a   >100   NOT FINISHED by report time; not compared
+
+Summary: 8 of 11 commands finished with exit 0 and byte/field-identical results. 3 commands (growth_sim.py, dove.py, gametree.py) had not finished ~100 s after launch, when the report deadline forced the write-up. Their exit codes, runtimes and
+[redacted-dk3] they finish within 150 s are UNVERIFIED. Runtimes are with 11 jobs running at once, so they are slower than a solo run.

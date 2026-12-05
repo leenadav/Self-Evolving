@@ -1,0 +1,10 @@
+{
+ "groups": 256,
+ "opt_max": 8,
+ "greedy_max": 8,
+ "greedy_suboptimal_groups": 0,
+ "hist_opt": {
+  "8": 16,
+  "2": 240
+ }
+}

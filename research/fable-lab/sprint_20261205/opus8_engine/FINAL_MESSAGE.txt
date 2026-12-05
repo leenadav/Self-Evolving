@@ -1,0 +1,65 @@
+OPUS 8: domain-agnostic concept-formation engine. Directory: /home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus8_engine. Report finished at 11:26 UTC.
+
+(1) STRONGEST RESULTS
+- DECISIVE QUESTION, answered YES (EXPERIMENTALLY SUPPORTED, on 4 input seeds, depends on curriculum order). The test (decisive.py) gives plain enumeration over the supplied primitives the learner's ENTIRE curriculum compute (search ev + abstraction au) on a single task. Plain enumeration still fails on these tasks, which the learner solves test-correct:
+  - arith easy-first (budget 108,924): sq1(sq1(x)) size 13, dd(sq1(x),y) size 15, sq1(dd(x,y)) size 17. The learner spent 1,506 / 5,994 / 5,999 ev on them.
+  - arith shuffle1: the same 3 tasks.
+  - str easy-first: wrap(wrap(s)) size 9. Learner spent 840 ev; plain fails at 107,972.
+  - The same 3+1 capability wins appear on seeds 2, 3 and 4.
+  - The other learner-only wins (6 of 9 in arith, 1 of 2 in str) ARE solvable by plain enumeration with the pooled total. They are budget-allocation wins, not capability wins.
+- C1, EXPERIMENTALLY SUPPORTED: sq1 = add(1, mul(#0,#0)) is formed on its own by typed anti-unification of the solutions to x*x+1 and y*y+1. It had 18 later verified reuses, all test-correct. wrap formed in str (4 reuses).
+- C2, EXPERIMENTALLY SUPPORTED: the gains come from curriculum ORDER, which is supplied knowledge. Hard-first gives 0 gain in both domains on every seed (arith 15=15, str 4=4).
+- C4, EXPERIMENTALLY SUPPORTED: on control curricula, negative transfer under retention shows up as compute, not solved count. arith control: 18=18 solved, +36% ev (61,896 vs 45,495). Six junk entries were formed, 0 reused, 3 evicted. Keep-everything loses 1 task on arith control, once and shuffle1, so library growth hurts (small n).
+
+(2) KEY NUMBERS (seed 1)
+| curriculum | learn | noabs | base_equal_total | keepall | noquery |
+|---|---|---|---|---|---|
+| arith easy-first | 24/24 | 15/24 | 15/24 | 24/24 | 24/24 |
+| arith shuffle1 | 23/24 | 15/24 | 15/24 | 22/24 | 23/24 |
+| arith hard-first | 15/24 | 15/24 | 15/24 | 15/24 | 15/24 |
+| str easy-first | 6/21 | 4/21 | 4/21 | 6/21 | 6/21 |
+| str control | 20/21 | 20/21 | 19/21 | 20/21 | 19/21 + 1 false admission |
+
+- Abstraction cost: 8,460 au, which is 7.8% of the learner's total compute (108,924).
+- Library size: at most 6, final 5. Escalations: 18 of 24 tasks, because the s_first+1 candidate window uses up the phase-1 budget.
+- Queries used: 2 in total. They prevented 2 false admissions (str control and str once).
+- Abstentions: 0.
+- Determinism: a full rerun gave identical results in all 50 conditions.
+
+(3) FAILED, AND WHY
+- C3 FALSIFIED: the planted concept cap (Upper(first a) + lower(rest a)) was NEVER formed. No instance is reachable by base search within 6,000 ev, so there is nothing to anti-unify. This is the bootstrapping barrier (as in EC/DreamCoder).
+- Stepping-stone probe: learn 10/25 vs noabs 8/25; with min-body 2, 12/26 vs 10/26. cap is still not formed. 2-node patterns are blocked by the supplied min-body=3 rule and by the DL utility (two instances give utility 0). With min-body 2 they formed but were evicted with 0 reuse within W=8. The supplied thresholds decide which concepts can ever exist.
+- C5 FALSIFIED as an insufficiency detector: none of the 50 runs produced an exhaustive INSUFFICIENT verdict. Every failure is BUDGET-LIMITED (inconclusive). The engine cannot tell "language lacks the concept" from "budget too small"; escalation is just more budget. Step (1) of the sprint question (detect that the hypothesis language is insufficient) is NOT met.
+- Distinguishing queries were a weak test: candidate windows rarely held competitors. On other seeds, false admissions occur in learn and noabs alike (1 each in str control s2, arith hard-first s3, arith control s4). They came from a lone candidate, or from a true program outside the window. Admitting a candidate with no competitor is the remaining false-admission channel.
+- Per-task savings are modest, because the verification window costs budget. L1 net saving over its reuse tasks is only 4,663 ev (lower bound).
+
+(4) UNFINISHED / OPEN
+- Curriculum seeds not varied (only input seeds 1-4).
+- No third domain (Boolean).
+- No DELTA or Q sensitivity runs.
+- Not analysed: why cap(s) stayed unsolved after the 2-node entries existed.
+- An insufficiency signal stronger than budget exhaustion.
+
+SUPPLIED vs ACQUIRED
+- Supplied:
+  - base ops and constants, types, search order
+  - observational-equivalence rule, B/E/Q/DELTA budgets
+  - abstraction rule (holes ≤2, min-body 3, DL utility, ≥2 tasks)
+  - retention rule (W=8, LMAX=6)
+  - curricula with the planted concepts sq1, dd, cap, wrap, and all orderings
+- Acquired: library definitions only; per-concept source tasks, reuse and savings are in concepts.md.
+- Prior art (no novelty claimed): DreamCoder, EC (Dechter 2013), Stitch, babble, Plotkin anti-unification, observational-equivalence pruning (Udupa 2013, Albarghouthi 2013), oracle-guided distinguishing inputs (Jha 2010).
+
+(5) FILES (all under /home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus8_engine/)
+- REPORT.md
+- engine.py (domain-free core)
+- domains.py (ARITH, STR, curricula)
+- run.py (all conditions → results.json, run_full.log)
+- decisive.py → decisive.json
+- seeds.py → seeds.json
+- stepping.py → stepping.json, stepping_min2.json
+- table.md (full table), concepts.md (per-concept accounting)
+
+Reproduce (stdlib only, about 1.5 min total): `cd research/fable-lab/sprint_20261205/opus8_engine && python3 run.py && python3 decisive.py && python3 seeds.py && python3 stepping.py && python3 stepping.py --min2`
+
+Do not run `run.py --quick`: it overwrites results.json with only the learn and noabs conditions.

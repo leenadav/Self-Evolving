@@ -1,0 +1,19 @@
+suite {'n': 87, 'construction': 44, 'later': 43, 'classes': {'const': 12, 'delstmt': 12, 'disjunct': 3, 'label': 12, 'mask': 7, 'offset': 12, 'opswap': 12, 'swap': 4, 'two_edit': 11, 'arith': 2}}
+GEN_construction {'n': 44, 'verdicts': {'exact': 35, 'abstain': 7, 'wrong_accepted': 1, 'behavioural': 1}, 'cands': 96460, 'evals': 294571, 'charged': 40, 'queries': 3, 'submits': 37, 'wall': 4.58, 'max_charged': 2}
+GEN_later {'n': 43, 'verdicts': {'exact': 29, 'abstain': 4, 'gate_rejected': 5, 'behavioural': 2, 'wrong_accepted': 3}, 'cands': 262311, 'evals': 1365146, 'charged': 52, 'queries': 13, 'submits': 39, 'wall': 6.49, 'max_charged': 4}
+B2_construction {'n': 44, 'verdicts': {'exact': 36, 'abstain': 7, 'wrong_accepted': 1}, 'cands': 11896, 'evals': 90568, 'charged': 40, 'queries': 3, 'submits': 37, 'wall': 5.04, 'max_charged': 2}
+B2_later {'n': 43, 'verdicts': {'exact': 35, 'abstain': 4, 'gate_rejected': 2, 'wrong_accepted': 1, 'behavioural': 1}, 'cands': 11973, 'evals': 210955, 'charged': 56, 'queries': 17, 'submits': 39, 'wall': 4.9, 'max_charged': 5}
+B1_construction {'n': 44, 'verdicts': {'exact': 24, 'abstain': 13, 'wrong_accepted': 3, 'behavioural': 3, 'gate_rejected': 1}, 'cands': 378737, 'evals': 2141670, 'charged': 33, 'queries': 2, 'submits': 31, 'wall': 6.05, 'max_charged': 2}
+B1_later {'n': 43, 'verdicts': {'exact': 24, 'abstain': 14, 'gate_rejected': 1, 'behavioural': 3, 'wrong_accepted': 1}, 'cands': 311487, 'evals': 1652328, 'charged': 37, 'queries': 8, 'submits': 29, 'wall': 5.04, 'max_charged': 5}
+B2_noquery_all {'n': 87, 'verdicts': {'exact': 66, 'abstain': 11, 'gate_rejected': 6, 'wrong_accepted': 3, 'behavioural': 1}, 'cands': 23869, 'evals': 128829, 'charged': 76, 'queries': 0, 'submits': 76, 'wall': 9.36, 'max_charged': 1}
+B1_noquery_all {'n': 87, 'verdicts': {'exact': 48, 'abstain': 27, 'gate_rejected': 5, 'wrong_accepted': 4, 'behavioural': 3}, 'cands': 690224, 'evals': 3726167, 'charged': 60, 'queries': 0, 'submits': 60, 'wall': 11.04, 'max_charged': 1}
+S0 R kept gain 134 uses 19 sup 30 ('cmp', ('op', ('?', 0)), ('?', 1), ('int', ('?', 2))) -> ('cmp', ('op', ('?', 3)), ('?', 1), ('int', ('?', 4)))
+S1 I kept gain 13 uses 1 sup 3 ('nil',) -> ('if', ('cmp', ('op', 'lt'), ('len',), ('int', ('?', 0))), ('lab', 'short'))
+S2 R kept gain 20 uses 1 sup 3 ('cmp', ('op', 'eq'), ('byte', ('off', 0)), ('int', ('?', 0))) -> ('or', ('cmp', ('op', 'eq'), ('byte', ('off', 0)), ('int', ('?', 0))), ('cmp', ('op', 'eq'
+S3 R kept gain 188 uses 10 sup 13 ('if', ('?', 0), ('lab', ('?', 1))) -> ('if', ('?', 0), ('lab', ('?', 2)))
+S4 R kept gain 9 uses 3 sup 5 ('band', ('byte', ('off', ('?', 0))), ('int', ('?', 1))) -> ('band', ('byte', ('off', ('?', 0))), ('int', ('?', 2)))
+S5 R kept gain 14 uses 7 sup 11 ('byte', ('off', ('?', 0))) -> ('byte', ('off', ('?', 1)))
+S6 S kept gain 273 uses 0 sup 8 ('pair', ('if', ('?', 0), ('lab', ('?', 1))), ('if', ('?', 2), ('lab', ('?', 3)))) -> ('pair', ('if', ('?', 2), ('lab', ('?', 3))), ('if', ('?', 0), ('lab', ('?', 1))))
+S7 R kept gain -1 uses 0 sup 2 ('sub', ('byte', ('off', ('?', 0))), ('?', 1)) -> ('add', ('byte', ('off', ('?', 0))), ('?', 1))
+S8 R candidate gain 0 uses 0 sup 1 ('cmp', ('op', 'ne'), ('add', ('byte', ('off', 2)), ('int', 4)), ('len',)) -> ('cmp', ('op', 'eq'), ('add', ('byte', ('off', 2)), ('int', 4)), ('len',))
+S9 I candidate gain 0 uses 0 sup 1 ('nil',) -> ('if', ('cmp', ('op', 'lt'), ('byte', ('off', 4)), ('int', 1)), ('lab', 'v2'))

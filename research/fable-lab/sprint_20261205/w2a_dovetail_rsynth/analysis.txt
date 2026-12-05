@@ -1,0 +1,122 @@
+B2_construction {'n': 44, 'verdicts': {'exact': 36, 'abstain': 7, 'wrong_accepted': 1}, 'cands': 11896, 'evals': 90568, 'charged': 40, 'queries': 3, 'submits': 37, 'wall': 5.4, 'max_charged': 2, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 7, 'CLASS->wrong_accepted': 1}}
+B2_later {'n': 43, 'verdicts': {'exact': 35, 'abstain': 4, 'gate_rejected': 2, 'wrong_accepted': 1, 'behavioural': 1}, 'cands': 11973, 'evals': 210955, 'charged': 56, 'queries': 17, 'submits': 39, 'wall': 4.74, 'max_charged': 5, 'claims': {'EXACT->exact': 29, 'CLASS->gate_rejected': 1, 'CLASS->exact': 6, 'CLASS->wrong_accepted': 1, 'EXACT->gate_rejected': 1, 'CLASS->behavioural': 1}}
+DOVE0.125_construction {'n': 44, 'verdicts': {'exact': 36, 'abstain': 7, 'wrong_accepted': 1}, 'cands': 11988, 'evals': 98419, 'charged': 40, 'queries': 3, 'submits': 37, 'wall': 4.11, 'max_charged': 2, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 7, 'CLASS->wrong_accepted': 1}}
+DOVE0.125_later {'n': 43, 'verdicts': {'exact': 35, 'abstain': 4, 'gate_rejected': 2, 'wrong_accepted': 1, 'behavioural': 1}, 'cands': 11973, 'evals': 217921, 'charged': 56, 'queries': 17, 'submits': 39, 'wall': 3.9, 'max_charged': 5, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 6, 'CLASS->wrong_accepted': 1, 'CLASS->behavioural': 1}}
+DOVE0.25_construction {'n': 44, 'verdicts': {'exact': 36, 'abstain': 7, 'wrong_accepted': 1}, 'cands': 12111, 'evals': 98378, 'charged': 40, 'queries': 3, 'submits': 37, 'wall': 4.34, 'max_charged': 2, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 7, 'CLASS->wrong_accepted': 1}}
+DOVE0.25_later {'n': 43, 'verdicts': {'exact': 35, 'abstain': 4, 'gate_rejected': 2, 'wrong_accepted': 1, 'behavioural': 1}, 'cands': 11972, 'evals': 217879, 'charged': 56, 'queries': 17, 'submits': 39, 'wall': 4.02, 'max_charged': 5, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 6, 'CLASS->wrong_accepted': 1, 'CLASS->behavioural': 1}}
+DOVE0.5_construction {'n': 44, 'verdicts': {'exact': 36, 'abstain': 7, 'wrong_accepted': 1}, 'cands': 12534, 'evals': 98801, 'charged': 40, 'queries': 3, 'submits': 37, 'wall': 4.75, 'max_charged': 2, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 7, 'CLASS->wrong_accepted': 1}}
+DOVE0.5_later {'n': 43, 'verdicts': {'exact': 35, 'abstain': 4, 'gate_rejected': 2, 'wrong_accepted': 1, 'behavioural': 1}, 'cands': 11970, 'evals': 217795, 'charged': 56, 'queries': 17, 'submits': 39, 'wall': 4.24, 'max_charged': 5, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 6, 'CLASS->wrong_accepted': 1, 'CLASS->behavioural': 1}}
+
+DOVE eps=0.125 construction: P1 tight-viol=0 loose-viol=0 max_ratio=1.140 fewer=1 more=4 equal=39 g1_total=144 producers=Counter({'S5': 2, 'S0': 1, 'S4': 1})
+  cls arith     n= 1 dove_cands=   333 b2_cands=   333 dove_evals=   1592 b2_evals=   1368 verdict(dove,b2)={('exact', 'exact'): 1}
+  cls const     n= 6 dove_cands=  1918 b2_cands=  1918 dove_evals=  12332 b2_evals=  11774 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls delstmt   n= 6 dove_cands=    96 b2_cands=    95 dove_evals=  10715 b2_evals=  10128 verdict(dove,b2)={('exact', 'exact'): 2, ('abstain', 'abstain'): 4}
+  cls disjunct  n= 2 dove_cands=   648 b2_cands=   648 dove_evals=   2944 b2_evals=   2392 verdict(dove,b2)={('exact', 'exact'): 2}
+  cls label     n= 6 dove_cands=    92 b2_cands=    90 dove_evals=   4950 b2_evals=   4216 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls mask      n= 3 dove_cands=  1885 b2_cands=  1885 dove_evals=  19865 b2_evals=  19013 verdict(dove,b2)={('wrong_accepted', 'wrong_accepted'): 1, ('exact', 'exact'): 2}
+  cls offset    n= 6 dove_cands=  3197 b2_cands=  3198 dove_evals=  11136 b2_evals=   9252 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls opswap    n= 6 dove_cands=  2292 b2_cands=  2247 dove_evals=  18321 b2_evals=  16760 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls swap      n= 2 dove_cands=   396 b2_cands=   351 dove_evals=   2888 b2_evals=   2391 verdict(dove,b2)={('exact', 'exact'): 2}
+  cls two_edit  n= 6 dove_cands=  1131 b2_cands=  1131 dove_evals=  13676 b2_evals=  13274 verdict(dove,b2)={('exact', 'exact'): 3, ('abstain', 'abstain'): 3}
+  verdict diffs vs B2: []
+  first single-tier survivor from (0=G0,1=G1): {0: 33, None: 10, 1: 1}
+
+DOVE eps=0.125 later: P1 tight-viol=0 loose-viol=0 max_ratio=1.000 fewer=0 more=0 equal=43 g1_total=29 producers=Counter({'S5': 2})
+  cls arith     n= 1 dove_cands=   336 b2_cands=   336 dove_evals=   1203 b2_evals=   1103 verdict(dove,b2)={('exact', 'exact'): 1}
+  cls const     n= 6 dove_cands=  1958 b2_cands=  1958 dove_evals=   9349 b2_evals=   8253 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls delstmt   n= 6 dove_cands=   113 b2_cands=   113 dove_evals=  37707 b2_evals=  37079 verdict(dove,b2)={('abstain', 'abstain'): 2, ('gate_rejected', 'gate_rejected'): 2, ('exact', 'exact'): 1, ('wrong_accepted', 'wrong_accepted'): 1}
+  cls disjunct  n= 1 dove_cands=   327 b2_cands=   327 dove_evals=   1214 b2_evals=   1070 verdict(dove,b2)={('exact', 'exact'): 1}
+  cls label     n= 6 dove_cands=   102 b2_cands=   102 dove_evals=   5067 b2_evals=   4221 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls mask      n= 4 dove_cands=  2517 b2_cands=  2517 dove_evals=  39981 b2_evals=  38875 verdict(dove,b2)={('exact', 'exact'): 4}
+  cls offset    n= 6 dove_cands=  2272 b2_cands=  2272 dove_evals=  24140 b2_evals=  22822 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls opswap    n= 6 dove_cands=  2268 b2_cands=  2268 dove_evals=  81841 b2_evals=  80575 verdict(dove,b2)={('exact', 'exact'): 5, ('behavioural', 'behavioural'): 1}
+  cls swap      n= 2 dove_cands=   957 b2_cands=   957 dove_evals=   5475 b2_evals=   5205 verdict(dove,b2)={('exact', 'exact'): 2}
+  cls two_edit  n= 5 dove_cands=  1123 b2_cands=  1123 dove_evals=  11944 b2_evals=  11752 verdict(dove,b2)={('exact', 'exact'): 3, ('abstain', 'abstain'): 2}
+  verdict diffs vs B2: []
+  first single-tier survivor from (0=G0,1=G1): {0: 35, None: 7, 1: 1}
+
+DOVE eps=0.25 construction: P1 tight-viol=0 loose-viol=0 max_ratio=1.333 fewer=2 more=4 equal=38 g1_total=319 producers=Counter({'S5': 3, 'S0': 1, 'S4': 1})
+  cls arith     n= 1 dove_cands=   333 b2_cands=   333 dove_evals=   1592 b2_evals=   1368 verdict(dove,b2)={('exact', 'exact'): 1}
+  cls const     n= 6 dove_cands=  1918 b2_cands=  1918 dove_evals=  12332 b2_evals=  11774 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls delstmt   n= 6 dove_cands=    98 b2_cands=    95 dove_evals=  10717 b2_evals=  10128 verdict(dove,b2)={('exact', 'exact'): 2, ('abstain', 'abstain'): 4}
+  cls disjunct  n= 2 dove_cands=   648 b2_cands=   648 dove_evals=   2944 b2_evals=   2392 verdict(dove,b2)={('exact', 'exact'): 2}
+  cls label     n= 6 dove_cands=    95 b2_cands=    90 dove_evals=   4953 b2_evals=   4216 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls mask      n= 3 dove_cands=  1885 b2_cands=  1885 dove_evals=  19865 b2_evals=  19013 verdict(dove,b2)={('wrong_accepted', 'wrong_accepted'): 1, ('exact', 'exact'): 2}
+  cls offset    n= 6 dove_cands=  3193 b2_cands=  3198 dove_evals=  10968 b2_evals=   9252 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls opswap    n= 6 dove_cands=  2354 b2_cands=  2247 dove_evals=  18383 b2_evals=  16760 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls swap      n= 2 dove_cands=   456 b2_cands=   351 dove_evals=   2948 b2_evals=   2391 verdict(dove,b2)={('exact', 'exact'): 2}
+  cls two_edit  n= 6 dove_cands=  1131 b2_cands=  1131 dove_evals=  13676 b2_evals=  13274 verdict(dove,b2)={('exact', 'exact'): 3, ('abstain', 'abstain'): 3}
+  verdict diffs vs B2: []
+  first single-tier survivor from (0=G0,1=G1): {0: 30, None: 10, 1: 4}
+
+DOVE eps=0.25 later: P1 tight-viol=0 loose-viol=0 max_ratio=1.000 fewer=1 more=0 equal=42 g1_total=71 producers=Counter({'S5': 2})
+  cls arith     n= 1 dove_cands=   336 b2_cands=   336 dove_evals=   1203 b2_evals=   1103 verdict(dove,b2)={('exact', 'exact'): 1}
+  cls const     n= 6 dove_cands=  1958 b2_cands=  1958 dove_evals=   9349 b2_evals=   8253 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls delstmt   n= 6 dove_cands=   113 b2_cands=   113 dove_evals=  37707 b2_evals=  37079 verdict(dove,b2)={('abstain', 'abstain'): 2, ('gate_rejected', 'gate_rejected'): 2, ('exact', 'exact'): 1, ('wrong_accepted', 'wrong_accepted'): 1}
+  cls disjunct  n= 1 dove_cands=   327 b2_cands=   327 dove_evals=   1214 b2_evals=   1070 verdict(dove,b2)={('exact', 'exact'): 1}
+  cls label     n= 6 dove_cands=   102 b2_cands=   102 dove_evals=   5067 b2_evals=   4221 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls mask      n= 4 dove_cands=  2517 b2_cands=  2517 dove_evals=  39981 b2_evals=  38875 verdict(dove,b2)={('exact', 'exact'): 4}
+  cls offset    n= 6 dove_cands=  2271 b2_cands=  2272 dove_evals=  24098 b2_evals=  22822 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls opswap    n= 6 dove_cands=  2268 b2_cands=  2268 dove_evals=  81841 b2_evals=  80575 verdict(dove,b2)={('exact', 'exact'): 5, ('behavioural', 'behavioural'): 1}
+  cls swap      n= 2 dove_cands=   957 b2_cands=   957 dove_evals=   5475 b2_evals=   5205 verdict(dove,b2)={('exact', 'exact'): 2}
+  cls two_edit  n= 5 dove_cands=  1123 b2_cands=  1123 dove_evals=  11944 b2_evals=  11752 verdict(dove,b2)={('exact', 'exact'): 3, ('abstain', 'abstain'): 2}
+  verdict diffs vs B2: []
+  first single-tier survivor from (0=G0,1=G1): {0: 34, None: 7, 1: 2}
+
+DOVE eps=0.5 construction: P1 tight-viol=0 loose-viol=0 max_ratio=2.000 fewer=2 more=4 equal=38 g1_total=834 producers=Counter({'S5': 3, 'S0': 1, 'S4': 1})
+  cls arith     n= 1 dove_cands=   333 b2_cands=   333 dove_evals=   1592 b2_evals=   1368 verdict(dove,b2)={('exact', 'exact'): 1}
+  cls const     n= 6 dove_cands=  1918 b2_cands=  1918 dove_evals=  12332 b2_evals=  11774 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls delstmt   n= 6 dove_cands=   104 b2_cands=    95 dove_evals=  10723 b2_evals=  10128 verdict(dove,b2)={('exact', 'exact'): 2, ('abstain', 'abstain'): 4}
+  cls disjunct  n= 2 dove_cands=   648 b2_cands=   648 dove_evals=   2944 b2_evals=   2392 verdict(dove,b2)={('exact', 'exact'): 2}
+  cls label     n= 6 dove_cands=   102 b2_cands=    90 dove_evals=   4960 b2_evals=   4216 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls mask      n= 3 dove_cands=  1885 b2_cands=  1885 dove_evals=  19865 b2_evals=  19013 verdict(dove,b2)={('wrong_accepted', 'wrong_accepted'): 1, ('exact', 'exact'): 2}
+  cls offset    n= 6 dove_cands=  3193 b2_cands=  3198 dove_evals=  10968 b2_evals=   9252 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls opswap    n= 6 dove_cands=  2568 b2_cands=  2247 dove_evals=  18597 b2_evals=  16760 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls swap      n= 2 dove_cands=   652 b2_cands=   351 dove_evals=   3144 b2_evals=   2391 verdict(dove,b2)={('exact', 'exact'): 2}
+  cls two_edit  n= 6 dove_cands=  1131 b2_cands=  1131 dove_evals=  13676 b2_evals=  13274 verdict(dove,b2)={('exact', 'exact'): 3, ('abstain', 'abstain'): 3}
+  verdict diffs vs B2: []
+  first single-tier survivor from (0=G0,1=G1): {0: 30, None: 10, 1: 4}
+
+DOVE eps=0.5 later: P1 tight-viol=0 loose-viol=0 max_ratio=1.000 fewer=2 more=0 equal=41 g1_total=148 producers=Counter({'S5': 6})
+  cls arith     n= 1 dove_cands=   336 b2_cands=   336 dove_evals=   1203 b2_evals=   1103 verdict(dove,b2)={('exact', 'exact'): 1}
+  cls const     n= 6 dove_cands=  1958 b2_cands=  1958 dove_evals=   9349 b2_evals=   8253 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls delstmt   n= 6 dove_cands=   113 b2_cands=   113 dove_evals=  37707 b2_evals=  37079 verdict(dove,b2)={('abstain', 'abstain'): 2, ('gate_rejected', 'gate_rejected'): 2, ('exact', 'exact'): 1, ('wrong_accepted', 'wrong_accepted'): 1}
+  cls disjunct  n= 1 dove_cands=   327 b2_cands=   327 dove_evals=   1214 b2_evals=   1070 verdict(dove,b2)={('exact', 'exact'): 1}
+  cls label     n= 6 dove_cands=   102 b2_cands=   102 dove_evals=   5067 b2_evals=   4221 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls mask      n= 4 dove_cands=  2517 b2_cands=  2517 dove_evals=  39981 b2_evals=  38875 verdict(dove,b2)={('exact', 'exact'): 4}
+  cls offset    n= 6 dove_cands=  2269 b2_cands=  2272 dove_evals=  24014 b2_evals=  22822 verdict(dove,b2)={('exact', 'exact'): 6}
+  cls opswap    n= 6 dove_cands=  2268 b2_cands=  2268 dove_evals=  81841 b2_evals=  80575 verdict(dove,b2)={('exact', 'exact'): 5, ('behavioural', 'behavioural'): 1}
+  cls swap      n= 2 dove_cands=   957 b2_cands=   957 dove_evals=   5475 b2_evals=   5205 verdict(dove,b2)={('exact', 'exact'): 2}
+  cls two_edit  n= 5 dove_cands=  1123 b2_cands=  1123 dove_evals=  11944 b2_evals=  11752 verdict(dove,b2)={('exact', 'exact'): 3, ('abstain', 'abstain'): 2}
+  verdict diffs vs B2: []
+  first single-tier survivor from (0=G0,1=G1): {0: 31, None: 7, 1: 5}
+
+schemas eps 0.125
+   S0 R sup 29 saved 4 wasted 45 charged 46 active False ('cmp', ('op', ('?', 0)), ('?', 1), ('int', ('?', 2))) -> ('cmp', ('op', ('?', 3)), ('?', 1), ('int', ('?', 4)))
+   S1 I sup 3 saved 0 wasted 1 charged 1 active False ('nil',) -> ('if', ('cmp', ('op', 'lt'), ('len',), ('int', ('?', 0))), ('lab', 'sh
+   S2 R sup 3 saved 0 wasted 45 charged 45 active False ('cmp', ('op', 'eq'), ('byte', ('off', 0)), ('int', ('?', 0))) -> ('or', ('cmp', ('op', 'eq'), ('byte', ('off', 0)), ('int', ('?', 0))),
+   S3 R sup 13 saved 0 wasted 2 charged 2 active False ('if', ('?', 0), ('lab', ('?', 1))) -> ('if', ('?', 0), ('lab', ('?', 2)))
+   S4 R sup 7 saved 0 wasted 0 charged 38 active False ('band', ('byte', ('off', ('?', 0))), ('int', ('?', 1))) -> ('band', ('byte', ('off', ('?', 0))), ('int', ('?', 2)))
+   S5 R sup 12 saved 320 wasted 35 charged 40 active True ('byte', ('off', ('?', 0))) -> ('byte', ('off', ('?', 1)))
+   S6 S sup 9 saved 0 wasted 1 charged 1 active False ('pair', ('if', ('?', 0), ('lab', ('?', 1))), ('if', ('?', 2), ('lab', -> ('pair', ('if', ('?', 2), ('lab', ('?', 3))), ('if', ('?', 0), ('lab',
+   S7 R sup 2 saved 0 wasted 0 charged 0 active True ('sub', ('byte', ('off', ('?', 0))), ('?', 1)) -> ('add', ('byte', ('off', ('?', 0))), ('?', 1))
+
+schemas eps 0.25
+   S0 R sup 29 saved 8 wasted 107 charged 108 active False ('cmp', ('op', ('?', 0)), ('?', 1), ('int', ('?', 2))) -> ('cmp', ('op', ('?', 3)), ('?', 1), ('int', ('?', 4)))
+   S1 I sup 3 saved 0 wasted 3 charged 3 active False ('nil',) -> ('if', ('cmp', ('op', 'lt'), ('len',), ('int', ('?', 0))), ('lab', 'sh
+   S2 R sup 3 saved 0 wasted 105 charged 105 active False ('cmp', ('op', 'eq'), ('byte', ('off', 0)), ('int', ('?', 0))) -> ('or', ('cmp', ('op', 'eq'), ('byte', ('off', 0)), ('int', ('?', 0))),
+   S3 R sup 13 saved 0 wasted 5 charged 5 active False ('if', ('?', 0), ('lab', ('?', 1))) -> ('if', ('?', 0), ('lab', ('?', 2)))
+   S4 R sup 7 saved 0 wasted 0 charged 78 active False ('band', ('byte', ('off', ('?', 0))), ('int', ('?', 1))) -> ('band', ('byte', ('off', ('?', 0))), ('int', ('?', 2)))
+   S5 R sup 12 saved 334 wasted 78 charged 90 active True ('byte', ('off', ('?', 0))) -> ('byte', ('off', ('?', 1)))
+   S6 S sup 9 saved 0 wasted 1 charged 1 active False ('pair', ('if', ('?', 0), ('lab', ('?', 1))), ('if', ('?', 2), ('lab', -> ('pair', ('if', ('?', 2), ('lab', ('?', 3))), ('if', ('?', 0), ('lab',
+   S7 R sup 2 saved 0 wasted 0 charged 0 active True ('sub', ('byte', ('off', ('?', 0))), ('?', 1)) -> ('add', ('byte', ('off', ('?', 0))), ('?', 1))
+
+schemas eps 0.5
+   S0 R sup 29 saved 10 wasted 321 charged 322 active False ('cmp', ('op', ('?', 0)), ('?', 1), ('int', ('?', 2))) -> ('cmp', ('op', ('?', 3)), ('?', 1), ('int', ('?', 4)))
+   S1 I sup 3 saved 0 wasted 9 charged 9 active False ('nil',) -> ('if', ('cmp', ('op', 'lt'), ('len',), ('int', ('?', 0))), ('lab', 'sh
+   S2 R sup 3 saved 0 wasted 301 charged 301 active False ('cmp', ('op', 'eq'), ('byte', ('off', 0)), ('int', ('?', 0))) -> ('or', ('cmp', ('op', 'eq'), ('byte', ('off', 0)), ('int', ('?', 0))),
+   S3 R sup 13 saved 0 wasted 12 charged 12 active False ('if', ('?', 0), ('lab', ('?', 1))) -> ('if', ('?', 0), ('lab', ('?', 2)))
+   S4 R sup 7 saved 0 wasted 0 charged 157 active False ('band', ('byte', ('off', ('?', 0))), ('int', ('?', 1))) -> ('band', ('byte', ('off', ('?', 0))), ('int', ('?', 2)))
+   S5 R sup 12 saved 350 wasted 130 charged 180 active True ('byte', ('off', ('?', 0))) -> ('byte', ('off', ('?', 1)))
+   S6 S sup 9 saved 0 wasted 1 charged 1 active False ('pair', ('if', ('?', 0), ('lab', ('?', 1))), ('if', ('?', 2), ('lab', -> ('pair', ('if', ('?', 2), ('lab', ('?', 3))), ('if', ('?', 0), ('lab',
+   S7 R sup 2 saved 0 wasted 0 charged 0 active True ('sub', ('byte', ('off', ('?', 0))), ('?', 1)) -> ('add', ('byte', ('off', ('?', 0))), ('?', 1))

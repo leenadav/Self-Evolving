@@ -1,0 +1,93 @@
+{
+ "n_tight_ne_true": 139,
+ "by_sources": {
+  "L": {
+   "exact": 0,
+   "wrong": 0,
+   "cert": 139,
+   "other": 0,
+   "checks": 0,
+   "cert_zero_check": 139
+  },
+  "LG": {
+   "exact": 20,
+   "wrong": 119,
+   "cert": 0,
+   "other": 0,
+   "checks": 220,
+   "cert_zero_check": 0
+  },
+  "LQ": {
+   "exact": 0,
+   "wrong": 0,
+   "cert": 139,
+   "other": 0,
+   "checks": 31,
+   "cert_zero_check": 108
+  },
+  "LN": {
+   "exact": 1,
+   "wrong": 0,
+   "cert": 138,
+   "other": 0,
+   "checks": 0,
+   "cert_zero_check": 138
+  },
+  "LNQ": {
+   "exact": 17,
+   "wrong": 0,
+   "cert": 122,
+   "other": 0,
+   "checks": 33,
+   "cert_zero_check": 107
+  },
+  "LNPQ": {
+   "exact": 31,
+   "wrong": 0,
+   "cert": 108,
+   "other": 0,
+   "checks": 27,
+   "cert_zero_check": 98
+  },
+  "LNP": {
+   "exact": 16,
+   "wrong": 0,
+   "cert": 123,
+   "other": 0,
+   "checks": 0,
+   "cert_zero_check": 123
+  },
+  "LNW": {
+   "exact": 108,
+   "wrong": 30,
+   "cert": 0,
+   "other": 1,
+   "checks": 0,
+   "cert_zero_check": 0
+  },
+  "LS": {
+   "exact": 75,
+   "wrong": 24,
+   "cert": 33,
+   "other": 7,
+   "checks": 0,
+   "cert_zero_check": 33
+  },
+  "LNS": {
+   "exact": 76,
+   "wrong": 13,
+   "cert": 32,
+   "other": 18,
+   "checks": 0,
+   "cert_zero_check": 32
+  },
+  "LNSP": {
+   "exact": 82,
+   "wrong": 9,
+   "cert": 26,
+   "other": 22,
+   "checks": 0,
+   "cert_zero_check": 26
+  }
+ }
+}

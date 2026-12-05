@@ -1,0 +1,46 @@
+W2-B REPORT: independent learner (w2b.py) on the frozen opus5 lab (run on a copy: lab_copy/, manifest_mismatch = [] on every run)
+
+Learner: B2 enumeration (single-site subtree replacement, size<=5, OE pruning) + CEGIS on lawful channel, plus
+ (a) typed claims: exact only if no refusal; refusals + inseparable groups -> ABSTAIN unidentifiable_on_channel; unique survivor after refusals -> behavioural_on_channel
+ (b) evidence sufficiency: G>=2 groups and remaining queries < ceil(log2 G) -> insufficient_evidence; unique survivor needs >= ceil(log2(#candidates generated)) evidence points (Occam), verified by extra queries if budget allows, else abstain
+ (c) language_insufficient ONLY with a closure certificate (value closure of L0 at an example input is finite and excludes the label; sound for ANY program size); otherwise honest insufficient_evidence
+ (d) concepts: lambda abstraction of the inserted sub-term of an admitted solution (vars->params; vars+consts->params), never tables; concept applications dovetailed with base candidates at share eps=1/3 (virtual-deadline scheduling); passed as new_concepts only if used; retained only if a later admitted solution uses it.
+
+RESULTS (run 2, isolation pass, success count / false admissions):
+class    W2B    B1     B2     B3
+D1/C1    2/0    2/0    2/0    1/0
+D1/C2    0/0    0/0    0/0    0/0
+D1/C3    3/0    0/3    2/1    0/4
+D1/C4a   2/0    2/0    2/0    2/0
+D1/C4b   2/0    0/2    0/2    0/1
+D1/C5    2/0    2/0    2/0    2/0
+D1/C6    2/0    2/0    2/0    2/0
+D2/C1    0/0    0/0    0/0    0/0
+D2/C2    0/0    0/0    0/0    0/0
+D2/C3    4/0    0/4    4/0    0/4
+D2/C4a   2/0    2/0    2/0    2/0
+D2/C4b   2/0    0/0    0/0    2/0
+D2/C5    4/0    4/0    4/0    2/0
+D2/C6    3/0    3/0    3/0    1/0
+TOTAL   28/0   17/9   23/3   14/9   wrong_abstain 0 for all; unwarranted_exact W2B 0 (B1 2, B2 2, B3 1)
+Outcomes W2B (52): exact 16, behavioural_only 1, correct_abstain 11 (6 unidentifiable_on_channel, 5 insufficient_evidence), miss 24 (all honest insufficient_evidence), false_admission 0, wrong_abstain 0, budget_exhausted 0.
+Costs (isolation, 52 cases): W2B candidates 785,500, evals 16,569,504, charged 110 (max 13/case), wall 11.9 s incl. sequences;
+ B1 314,316 cand / 53 charged / 3.2 s; B2 924,498 / 99 / 13.4 s; B3 3,555 / 73 / 1.3 s.
+
+CRITERIA. Frozen: (1) FA=0 PASS; (2) charged<=budget PASS; (3) C5 concepts 0 PASS; (4) beat best baseline on C1 or C2 in both domains FAIL (C1, C2 identical to B2);
+ (5) transfer FAIL (no T task solved; all 6 T tasks miss in isolation and in sequence; no task-1 solution -> no concept formed);
+ (6) control FAIL on D2-C6K-3: candidates seq 30,208 vs iso 11,177 (limit 17,766); success equal, charged 2 vs 1.
+ Addendum: wrong_abstain=0 PASS; C1 success by admission: 2/8 (D1 2 exact admissions, D2 0) - no improvement.
+
+STATUS
+- EXPERIMENTALLY SUPPORTED (tuned, see contamination): typed abstention removes all false admissions on this suite (0 vs 3/9/9) and raises success 23->28; gains are entirely C3 (+1 over B2, +7 over B1/B3) and C4b (+4 over B1/B2, +2 over B3).
+- FALSIFIED (1 instance): "capped share => useless concept costs <= 1/(1-eps)". Dovetailing caps cost per enumeration round, but extra concept hypotheses created extra OE groups -> one extra distinguishing query -> one extra full bank rebuild: factor 2.70 > 1.5. The T5 bound ignores query-induced rounds.
+- PROVED (by construction, checked on all 256 inputs): D2's L0 (add sub mul max_ min_, consts 0..5) is universal on the 16x16 grid (point indicator = mul(1-min(1,|a-c|), 1-min(1,|b-d|)); a mod 3 expressed exactly). Hence every D2-C2 target IS expressible in L0 and the lab's correct_abstain(language_insufficient) on D2-C2 rewards a false claim. Lab defect: expressible_L0 must mean "within size bound s", and the claim must carry the bound.
+- EXPERIMENTALLY SUPPORTED: the closure certificate never fired (0/4 D1-C2, 0/4 D2-C2): D1 labels lie in the L0 value closure (the missing primitive affects the guard, not output values); D2 closure is infinite. No sound absolute insufficiency verdict was available for any C2 case.
+- OPEN: C1/C2 need a larger edit language (multi-site, size>5) or feature invention; not attempted (time).
+
+Classes NOT improved: C1, C2, C4a, C5, C6 (all = B2). No C6 transfer task solved by anyone. Concepts did not change success on control sequences but violated the candidate-cost criterion once.
+
+CONTAMINATION / RUN COUNT: 2 full W2B evaluation runs (run 1: 20 success / 0 FA, wall 49.6 s; run 2: 28 / 0). Between runs I read per-case outcome/refused/charged fields from run 1's results JSON (written by run_lab, more than it prints) and added: refusal-box query preference + stop after 3 refusals, unidentifiable verdict at loop end, Occam rule, concept cap. The C3 and C4b gains are therefore post-hoc on the frozen cases and need fresh cases. Plus 1 rerun each of B1/B2/B3 (untuned). No hidden/ or gen_cases.py read by learner code; no task names used.
+
+FILES: w2b.py (final), w2b_run1.py (run-1 version), lab_copy/ (lab copy), lab_copy/results_w2b/{w2b,w2b_run2,b1,b2,b3}.{json,txt}

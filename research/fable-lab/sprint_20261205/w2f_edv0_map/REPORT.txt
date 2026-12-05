@@ -1,0 +1,59 @@
+W2-F REPORT (engineering map, read-only; no repository code changed). Dir: research/fable-lab/sprint_20261205/w2f_edv0_map
+
+RESULTS
+1. Typed admission. The tight bound is chosen at run/threshold.py:185 and emitted first at :190; edv0.py key() :503-505
+   orders probe-certified candidates first and _scan (:518) admits the first dev-submittable one, so S is what gets
+   admitted. G cannot be computed from today's data: the probe replays POSITIVES only (threshold.py:294, positives()
+   :241-248). Design: one extra replay batch of negatives on the same probe build (no build); bounds k' in
+   [max(neg)+1, min(pos)] for reject-if-x<k and [max(pos), min(neg)-1] for reject-if-x>k; EXACT iff S==G or a
+   one-member class. core/store.py needs no schema change (append takes free JSON); do not add a KnowledgeArtifact field
+   (validate_artifact refuses extras). Scorecard read under typing (RESULTS.md:79-97): EXACT 1/8 (tplink registration),
+   CLASS 7/8; false admissions 2 -> 0; exact-correct claims 6 -> 1. CONJECTURED (negatives never probed; lifx and S3-B
+   collapse/containment OPEN).
+2. Ledger. One "probe" check (edv0.py:332) = 1 build instrumenting <=64 (localized, :324) or <=4000 (tree, :327) guard
+   terms + one replay process per positive, <=200 (threshold.py:40) + unbounded observed values (parse_hits :151-155);
+   triage and route reuse it free. Build failures (:565-568), duplicates and all constructions are uncharged. Proposed
+   --meters adds {builds, replays, observed_values, gate_bits, constructions} to charge() payloads only when on. PROVED
+   (code reading).
+3. Scheduler. Order is decided only in edv0.py acquire() :478-513 (cond_rate Laplace in operators.py:234-248, routing
+   :499-501, key :503-508, stable sort core/observe.py:8-11); dev_run.py only passes flags. EVD merge slots in at :509;
+   EPS=0 reproduces today's list exactly. Per gap 61 candidate checks (64 - obs - probe - submission reserve; matches
+   dk4 "64 checks, 61 built"). Simulated (evd_table.py): generic ranks within 61 = 3/7/15/30 for EPS 1/16, 1/8, 1/4,
+   1/2; MAIN rank 1 is always tested 1st for EPS<=1/2; rank 48 (S3-A frozen) becomes unaffordable at EPS=1/4 (63).
+   8-gap checks 40 -> 40/40/41/44. PROVED (arithmetic), assuming no earlier dev-valid wrong generic candidate.
+4. Generic generator: reuse threshold.guards/TERM_RE grammar, route.route_lines, operators REG_RE/library_register,
+   line_edit/_unified, adapter build/clone. Acquired schemas: Store.append_artifact, origin acquired, kind "rule" (no
+   schema kind exists, store.py:22). Design only.
+5. Self-knockout: knockouts.py format (:13-26, apply :29-38) via dev_run.py --knockout-patch; keep rows by the
+   pre-plant tree; separate store and meter. Design only.
+6. Leaks (file:line verified):
+   a) len_mutate.py:12-14,103-121 / edge_mutate.py:13-14: keep by the UNMODIFIED base, label provenance "supplied"
+      (:118). PROVED. Dev tooling (not imported by run/ or core/), but it becomes the dev traffic and labels that
+      dev_check, positives() and the stub gate read.
+   b) route.py:66 writes the gap family; under labels=supplied that is the majority asserted label (localize.py:80-85)
+      verbatim; under withheld an acquired catalogue family (:86-95). Enters construction. PROVED.
+   c) Stub gate takes a separate REQUIRED --holdout (dev_run.py:54, :102-103); "replays dev traffic" for dk3/dk4 is an
+      invocation fact from RESULTS.md:51-53, not code. Gate-side only.
+   d) NEW: threshold.positives() selects probe inputs by the dev rows' supplied "label" in every labels mode; adapter
+      meta is loaded arm-independently (adapter.py:193-194, :205-211) and the withheld filter (edv0.py:229-234,
+      :482-483) does not touch it. Labels steer S even under withheld. PROVED (code); effect on recorded runs OPEN.
+7. Tests: test_typed_admission, test_meters, test_dovetail, test_generic_edits, test_self_knockout (toy specs in the
+   handoff). Pre-registered dev run: 0 false EXACT; S2-b/S3-B CLASS with the true constant in [S,G]; tplink EXACT;
+   checks 40 if negatives are metered, <=48 if charged. Burned-set caveat: all 8 are dev-derived and were used to write
+   the operators.
+
+WAVE-1 CLAIMS FOUND WRONG/IMPRECISE
+- "dk3/dk4 stub gate replays dev traffic": invocation, not code (6c).
+- "route.py writes the supplied label verbatim": only for labels=supplied (6b).
+- "182 replays", "748 guard terms": observed counts; code caps 200 and 4000.
+- "every candidate dev check is charged" / T1 "<=B candidates within B": build failures are uncharged, so more than
+  B candidates can be BUILT within B checks; T1 holds for verified candidates.
+
+WHAT FAILED / NOT DONE
+- G and the typed scorecard could not be computed: negatives were never probed and the project run files are not in
+  the repo. No Go clone was built; the 748 count was not re-measured. No tests were written to tests/ (read-only).
+
+FILES
+- HANDOFF_ENGINEERING.txt (the plan, ~1,550 words)
+- evd_table.py, evd_table.out (EVD merge check; deterministic, stdlib)
+- REPORT.txt

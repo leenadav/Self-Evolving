@@ -1,0 +1,43 @@
+OPUS 11 GROWTH CONTROL: FINAL REPORT (11:27 UTC). Files are in /home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus11_growth_control/
+
+(1) STRONGEST RESULTS
+- A, conservation of reach (PROVED). With pass/fail feedback only, the steps before success are a fixed sequence set by (library state, task observation). So any deterministic scheduler reaches at most B candidates within budget B, and each candidate a concept brings into reach pushes another out. For a finite set C, every order has sum log(pos) = log n! and sum pos = n(n+1)/2, so reordering is zero-sum. Escape clause: k-ary diagnostic feedback reaches up to sum_{i<B}(k-1)^i candidates. Information (observation features, informative checks) is the only resource that is not zero-sum. Exhaustive check: all permutations with n<=7 and 26,460 interleavings, 0 violations.
+- B, weighted dovetail with exact constant 1 (PROVED). Merge lane steps by virtual time k/w_j, ties by index, sum w <= 1. Then cost <= min_i sum_j floor(r_i w_j / w_i) <= min_i r_i/w_i. Corollary: with generic weight 1-eps, cost <= r_G/(1-eps) on every task (tight up to rounding) and cost <= m*r_c/eps for any concept. Check: 7,590 cases, 0 violations, closed form matches brute force in every case.
+- C, price of m unweighted concepts is exactly m for resumable lanes (PROVED). For any interleaving some task has ratio >= (T+1)/(floor(T/m)+1), which tends to m; round-robin achieves m. Exhaustive: m=2 gives 2.0, m=3 gives 3.0. If lanes must restart, the cyclic geometric strategy gives 1+m^m/(m-1)^(m-1) = 5, 7.75, 10.48, 13.21. Kao-Ma-Sipser-Yin prove this optimal; I cite it, not re-prove it. Minton's utility problem is the same tax. A retention rule must bound m or the total weight eps.
+- D1, negative (PROVED). Any deterministic 0/1 keep/evict rule has regret >= N*L/2 against the best fixed library in hindsight (experts lower bound). "Keep while measured savings exceed overhead" therefore has no deterministic sublinear-regret guarantee.
+- D2, ski-rental eviction (PROVED). Rule: evict when idle rent since last use reaches the miss premium R. Then online <= (2+rho_max/R)*OPT + R per concept. With unit rent the threshold R-1 gives 2-1/R, the best deterministic threshold (exhaustive R=1..6, 0 violations). Library size is bounded by the concepts used or acquired in the last ceil(R/rho_min) tasks.
+- D3, cap M is a paging problem (Sleator-Tarjan, cited).
+- E1 (PROVED from A). An adversary that simulates the engine forces cost >= n on every task, and makes every task fail the budget when |U| > B.
+- E2, mistake bound (PROVED under an assumption). Assume at most K classes, concept rank <= rho, and acquisition that generalizes from one solved instance to the whole class (ASSUMED). Then at most K tasks cost more than K*rho/eps, and total <= K*maxr_G/(1-eps) + N*K*rho/eps. [redacted-dk3] a weaker restriction than "finitely many classes, each learnable from d instances" suffices is OPEN.
+
+(2) KEY NUMBERS (eps=1/4, cap 12, junk memorizing concept acquired every 2nd task; total tests)
+- K=6 Zipf, N=240: GEN 49,761; RR 23,341 (worst slowdown 9.40, library 126); WD 44,477 (worst 1.332); RET 41,606 (library 12); ski-premium 39,817; ORACLE 23,751.
+- Adversary with a new class every task, N=90: RR 324,048 (worst 35.29x, library 135), WD 208,616, RET 192,761 (library <= 11), GEN 172,874.
+- WD/RET worst slowdown never exceeded the proved 4/3 (9 of 9 runs).
+- EDv0, 64 checks:
+  - Generic of rank r_G fits iff approximately eps <= 1 - r_G/64, independent of m. r_G=48 needs eps <= 1/4, r_G=56 needs eps <= 1/8, r_G=64 never fits.
+  - A rank-r_c concept fits iff r_c + floor(r_c*m*(1-eps)/eps) + (m-1)*min(L, r_c-1) <= 64.
+  - For "true fix first of 9", max m = 9, 21, 63 at eps = 1/8, 1/4, 1/2. If it were last of 9: 0, 1, 3.
+  - Unweighted round-robin, length-9 lists: max m = floor((64-r_G)/min(L, r_G-1)) = 8, 5, 3, 1 for r_G = 8, 16, 32, 48.
+  - Rank 88 of 881 [redacted-dk3] 64 even with no concepts. The generic path is incomplete in budget for that gap (it reaches 7.3% of the space), so the budget is the binding constraint and a concept there is pure gain.
+
+(3) FAILURES
+- FALSIFIED as a safe default: LRU plus ski-rental retention with cap M=12 on 13 cyclic classes cost 126,226 tests, worse than GEN at 104,600 (paging thrash, as D3 predicts). Cap 14 brings it to 18,419.
+- RET gains over WD are modest (41.6k vs 44.5k). Junk is only identifiable after its rent is paid.
+- Not counting the motivating task's savings (no self-credit) is required; otherwise memorizing junk looks maximally useful.
+- Weighting buys worst-case safety at an average-case price: RR beats WD on benign sequences.
+- An earlier budget table in results.json (key edv0_budget) is superseded by edv0_table.json; its 1999 entries are the loop cap.
+
+(4) UNFINISHED / OPEN
+- Fractional deterministic weight updates (Hedge-style), which may escape D1: not done.
+- Shadow-replay savings are lower bounds, since replay detects only identity with the found solution.
+- E2 depends on generalizing acquisition, which other workers must supply.
+- Novelty: none claimed. Prior art: Levin search, OOPS, KMSY, Kao-Reif-Tate, Minton, Sleator-Tarjan, Karlin ski rental, Cover / Littlestone-Warmuth.
+
+(5) FILES
+- REPORT.md: theorems, proofs, tables, supplied-versus-acquired table.
+- growth_sim.py: exhaustive checks plus simulation, about 140 s.
+- results.json
+- edv0_table.py
+- edv0_table.json
+Reproduce: python3 growth_sim.py; python3 edv0_table.py

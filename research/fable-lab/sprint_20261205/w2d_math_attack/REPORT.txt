@@ -1,0 +1,85 @@
+W2-D MATH ATTACK on T4a, T4b, wrong reveals, Duhem-Quine.  Scripts: verify_halving.py (out_halving.txt/.json),
+verify_lgg_poison_dq.py (out_lgg_poison_dq.txt/.json). Python 3 stdlib, deterministic seeds. Game values = exact minimax
+by memoised game-tree search (adversary chooses context and any target consistent with some hypothesis still in VS).
+
+=== 1. T4a HALVING FOR MECHANISMS ===
+Notation: C_K = unions of 1..K schemas from S (|C_K| <= (|S|+1)^K); R = max_{h,c} |h(c)| <= K r; cnt(x) = #{h in VS: x in h(c)}.
+1a PROVED. |W(c)| <= 2Kr: sum_x cnt(x) = sum_h |h(c)| <= Kr|VS|; each x in W has cnt >= |VS|/2.
+1b PROVED, SHARPER. Mistake => cnt(t) < |VS|/2 and VS' = {h: t in h(c)} so |VS'| < |VS|/2; D* never leaves VS (exact reveals),
+   so 1 <= |VS_m| < |C_K| 2^-m, i.e. m <= ceil(log2|C_K|) - 1  (<= K log2(|S|+1)). Exhaustive: 0 violations on 60 random tiny
+   classes; the strict bound is ATTAINED by halving in 12/60 (tight).
+1c PROVED (threshold theta). W_theta = {cnt >= theta|VS|}: |W_theta| <= Kr/theta, mistakes < log_{1/theta}|C_K|.
+   Trade-off with cheap-set size q = Kr/theta:  M * log2(q/(Kr)) <= log2|C_K|.
+1d PROVED (better rule, top-q). Test the q most-covered candidates. If t is outside, cnt(t) <= c_(q+1) <= Kr|VS|/(q+1)
+   (the q+1 largest counts sum to <= Kr|VS|). Hence M <= log2|C_K| / log2((q+1)/(Kr)) for q >= Kr; dominates theta-rule at equal q.
+1e PROVED (necessity). If q < R there are infinitely many forced mistakes: adversary fixes D* = h with |h(c)| = R, repeats c,
+   picks t in h(c)\Q; h stays consistent. If q >= R a mistake strictly shrinks VS (cnt(t) <= R|VS|/(q+1) < |VS|), so finite.
+   => a finite mistake bound exists iff q >= max|h(c)|. Verified: trade-off class (C=21,K=2,r=2): opt = inf for q=1,2.
+1f PROVED (lower bound). Product class: S = all maps from m contexts to r-subsets of [q+1]; unions of K realise every
+   assignment of <=Kr-subsets. At each context the adversary reveals Kr distinct targets each outside the engine's Q (n=q+1>q),
+   all consistent => any deterministic engine with q cheap tests makes >= mKr mistakes, and log2|S| = m log2 C(q+1,r). So
+   M_opt >= K r log2|S| / log2 C(q+1,r) >= K log2|S| / log2(e(q+1)/r), against top-q upper K log2(|S|+1)/log2((q+1)/(Kr)).
+   K=r=1: exact match M_opt = log_{q+1}|S|. Game-tree: opt = mKr in all 9 product cases (e.g. K=2,r=1,m=2,q=2: 4).
+1g EXPERIMENTALLY SUPPORTED. Halving is not minimax-optimal: exact opt with q=2Kr makes strictly fewer worst-case mistakes in
+   43/60 random classes. The exact value is a list-Littlestone dimension (OPEN: closed form for unions of schemas).
+1h Trade-off curve (fixed class C=21, K=2, r=2): opt q=1:inf 2:inf 3:3 4:2 >=5:0. theta 1:8 mistakes(|W|<=3), 2/3:5(4),
+   1/2:2(5), 1/3:2(5), 1/4:1(5), 1/6:1(5).  Caveat: halving needs VS enumeration, |C_K| ~ |S|^K (compute not counted).
+
+=== 2. T4b CONSERVATIVE LGG ===
+2a PROVED under: signature identifies mechanism; schemas form a join-semilattice (LGG = join); each mechanism M_k is an element
+   covering its instances; reveals exact; chains of height h. Library L_k = join of atoms of revealed M_k-instances, so
+   L_k <= M_k automatically (M_k is an upper bound, join is least). Mistake on k means t not in L_k(c), so L_k v a > L_k strictly.
+   Strict chain below M_k has <= h+1 elements; first mistake creates it => <= h+1 per k, <= K(h+1) total. Rank cap never fires if
+   cap >= rank(M_k) and rank is monotone. Verified: 4 mistakes for all N (term-language example below, with signatures).
+2b FALSIFIED without signatures (rank cap = mechanism rank = 1). Plotkin anti-unification on (context -> target):
+   M1 = f(X,Y)->X, M2 = f(X,Y)->Y. Sequence, fresh constants each i: f(a_i,b_i)->a_i [M1], f(b_i,a_i)->a_i [M2].
+   lgg = f(X,Y)->a_i ("target is constant a_i"): rank 1, accepted, cross-mechanism, below neither M1 nor M2; the next
+   instance's merges all have an unbound target variable (rank inf), refused. Verified N=1,5,25,50 pairs: 2,10,50,100
+   mistakes, library 1,5,25,50, cheap set grows with library. No cap: f(X,Y)->Z after 3 mistakes (vacuous, rank inf).
+   Every step has exactly one admissible merge, so ANY single-merge greedy rule fails on this sequence.
+2c Prior art: unions of <=K pattern languages have finite elasticity (Wright 1989; Motoki-Shinohara-Wright 1991) =>
+   identifiable in the limit from positive data; Arimura-Shinohara-Otsuki 1994 (k-minimal multiple generalisation) re-partitions
+   globally. No uniform mistake bound follows from finite elasticity. Uniform bound available via finite S (1b) or signatures (2a).
+   OPEN: confluence condition (no cross-mechanism lgg of rank <= cap) giving a bound for greedy merge.
+
+=== 3. WRONG REVEALS (admitted candidate passed checks but is not the target) ===
+3a FALSIFIED (robustness of T4a). EXACT-typed admission of a check-passing non-target filters D* out of VS forever (filtering is
+   monotone); VS then empties, W = empty, every later task is an expensive search. Verified: 39 mistakes in 40 tasks (linear in
+   T) vs 0 with class-typed admission (VS ends {s1} = D*).
+3b PROVED (repair, quotient halving). If checks induce a known partition of each context's candidates into check-equivalence
+   classes and admissions are CLASS-typed (filter VS by h(c) meets A), D* stays in VS; run halving on classes (each h(c) meets
+   <= Kr classes), test one representative per class: <= 2Kr tests, mistakes <= ceil(log2|C_K|)-1. Learned object is the union
+   at class resolution; equality with the behavioural target is not identifiable (consistent with opus3).
+3c PROVED (T4b). One wrong atom joined into L_k makes L_k not <= M_k, and joins only go up, so L_k is never conservative again:
+   over-general (cheap set grows) or blocked by the cap (fragmentation). Repair: only EXACT admissions enter joins; CLASS
+   admissions branch over the class (cost x|A|) - bound OPEN.
+
+=== 4. DUHEM-QUINE FOR ENGINES ===
+Setting: assumptions A_1..A_n = predicates "target satisfies A_i"; base search H0 = AND A_i; sound verifier V independent of
+the A_i. Empty VS (after complete search of H0) refutes only AND A_i: the single conflict {A_1..A_n} (Reiter 1987).
+4a PROVED (no a-priori identification). If targets t_i in (AND_{k!=i} A_k)\A_i and t_j likewise exist, the worlds have identical
+   transcripts (every H0 candidate fails V in both), and any further experiment inside H0 also agrees; any deterministic rule
+   names the same culprit in both and is wrong in one. With one conflict every singleton is a minimal hitting set (diagnosis).
+   Verified (targets 40 vs 7): identical transcripts.
+4b PROVED (a posteriori). Generators G_D for candidate diagnoses D, weights w_D, sum <= 1, EVD order (job (D,k) has deadline
+   k/w_D): jobs with deadline <= k/w_D number sum_D' floor(k w_D'/w_D) <= k/w_D, so cost <= min_D floor(rank_D/w_D)
+   (Liu-Layland/EDF demand bound for unit jobs). Verified: 0 violations over all targets x 3 weightings. Levin-type optimality:
+   any schedule gives some D at most share w'_D, adversary places the solution there.
+4c FALSIFIED (single-assumption relaxations): a double fault (target violates 2 assumptions) is found by no single relaxation;
+   dovetail never terminates (verified, target 41). Generators must range over hitting sets / subsets: found at cost 23 with
+   relax_both weight 0.2.
+4d PROVED (attribution limit). The producing relaxation D is a diagnosis consistent with a verified solution; it is THE
+   failing set if verified solutions are unique; otherwise attribution depends on weights (verified: solutions 34, 9;
+   weights .8/.2 -> relax_loc cost 2; .2/.8 -> relax_lang cost 6). If the relaxed assumption is the verifier (labels, laws),
+   verification is relative to the relaxed verifier: OPEN.
+
+=== 5. ONE-LINERS / PRIOR ART / NEW ===
+T4a: m <= ceil(log2|C_K|)-1, |W| <= 2Kr; top-q: M <= log2|C_K|/log2((q+1)/Kr); finite iff q >= max|h(c)|; lower M >= mKr on
+ product classes (exact for K=r=1). PROVED. Prior: Littlestone 1988 halving; list online classification (list Littlestone dim).
+ New: only the Kr counting, threshold q >= max|h(c)|, and the product-class match.
+T4b: K(h+1) PROVED with signatures; greedy LGG without signatures FALSIFIED (unbounded). Prior: Plotkin 1970, Angluin 1980,
+ Wright 1989, MSW 1991, Arimura-Shinohara-Otsuki 1994. New: the explicit cross-mechanism rank-1 counterexample.
+Wrong reveals: EXACT poisoning FALSIFIES robustness; class-quotient halving PROVED. Prior: superset/partial-label learning
+ (Cour-Sapp-Taskar 2011; Liu-Dietterich 2014).
+Duhem-Quine: 4a,4b,4d PROVED, 4c FALSIFIES single relaxations. Prior: Reiter 1987, de Kleer-Williams 1987, Levin 1973,
+ Liu-Layland 1973. New: double-fault incompleteness and weight-dependent attribution, stated for engines.

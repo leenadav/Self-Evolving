@@ -1,0 +1,37 @@
+{
+ "exact_labels_evict_age30": {
+  "evicted": 0,
+  "last20_mean_cost": 121.7,
+  "library_size": 4,
+  "mean_precision": 1.0,
+  "total_cost": 33712
+ },
+ "exact_labels_no_evict": {
+  "evicted": 0,
+  "last20_mean_cost": 121.7,
+  "library_size": 4,
+  "mean_precision": 1.0,
+  "total_cost": 33712
+ },
+ "false_1in8_evict_age10": {
+  "evicted": 18,
+  "last20_mean_cost": 77.5,
+  "library_size": 4,
+  "mean_precision": 1.0,
+  "total_cost": 32799
+ },
+ "false_1in8_evict_age30": {
+  "evicted": 12,
+  "last20_mean_cost": 267.7,
+  "library_size": 6,
+  "mean_precision": 0.528,
+  "total_cost": 45094
+ },
+ "false_1in8_no_evict": {
+  "evicted": 0,
+  "last20_mean_cost": 415.3,
+  "library_size": 16,
+  "mean_precision": 0.208,
+  "total_cost": 58945
+ }
+}

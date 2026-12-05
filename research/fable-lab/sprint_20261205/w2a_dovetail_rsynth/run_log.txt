@@ -1,0 +1,13 @@
+eps 0.125 done 18.2
+eps 0.25 done 26.5
+eps 0.5 done 35.5
+B2_construction {'n': 44, 'verdicts': {'exact': 36, 'abstain': 7, 'wrong_accepted': 1}, 'cands': 11896, 'evals': 90568, 'charged': 40, 'queries': 3, 'submits': 37, 'wall': 5.4, 'max_charged': 2, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 7, 'CLASS->wrong_accepted': 1}}
+B2_later {'n': 43, 'verdicts': {'exact': 35, 'abstain': 4, 'gate_rejected': 2, 'wrong_accepted': 1, 'behavioural': 1}, 'cands': 11973, 'evals': 210955, 'charged': 56, 'queries': 17, 'submits': 39, 'wall': 4.74, 'max_charged': 5, 'claims': {'EXACT->exact': 29, 'CLASS->gate_rejected': 1, 'CLASS->exact': 6, 'CLASS->wrong_accepted': 1, 'EXACT->gate_rejected': 1, 'CLASS->behavioural': 1}}
+DOVE0.125_construction {'n': 44, 'verdicts': {'exact': 36, 'abstain': 7, 'wrong_accepted': 1}, 'cands': 11988, 'evals': 98419, 'charged': 40, 'queries': 3, 'submits': 37, 'wall': 4.11, 'max_charged': 2, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 7, 'CLASS->wrong_accepted': 1}}
+DOVE0.125_later {'n': 43, 'verdicts': {'exact': 35, 'abstain': 4, 'gate_rejected': 2, 'wrong_accepted': 1, 'behavioural': 1}, 'cands': 11973, 'evals': 217921, 'charged': 56, 'queries': 17, 'submits': 39, 'wall': 3.9, 'max_charged': 5, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 6, 'CLASS->wrong_accepted': 1, 'CLASS->behavioural': 1}}
+DOVE0.25_construction {'n': 44, 'verdicts': {'exact': 36, 'abstain': 7, 'wrong_accepted': 1}, 'cands': 12111, 'evals': 98378, 'charged': 40, 'queries': 3, 'submits': 37, 'wall': 4.34, 'max_charged': 2, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 7, 'CLASS->wrong_accepted': 1}}
+DOVE0.25_later {'n': 43, 'verdicts': {'exact': 35, 'abstain': 4, 'gate_rejected': 2, 'wrong_accepted': 1, 'behavioural': 1}, 'cands': 11972, 'evals': 217879, 'charged': 56, 'queries': 17, 'submits': 39, 'wall': 4.02, 'max_charged': 5, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 6, 'CLASS->wrong_accepted': 1, 'CLASS->behavioural': 1}}
+DOVE0.5_construction {'n': 44, 'verdicts': {'exact': 36, 'abstain': 7, 'wrong_accepted': 1}, 'cands': 12534, 'evals': 98801, 'charged': 40, 'queries': 3, 'submits': 37, 'wall': 4.75, 'max_charged': 2, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 7, 'CLASS->wrong_accepted': 1}}
+DOVE0.5_later {'n': 43, 'verdicts': {'exact': 35, 'abstain': 4, 'gate_rejected': 2, 'wrong_accepted': 1, 'behavioural': 1}, 'cands': 11970, 'evals': 217795, 'charged': 56, 'queries': 17, 'submits': 39, 'wall': 4.24, 'max_charged': 5, 'claims': {'EXACT->exact': 29, 'CLASS->exact': 6, 'CLASS->wrong_accepted': 1, 'CLASS->behavioural': 1}}
+EXIT 0
+ANALYZED

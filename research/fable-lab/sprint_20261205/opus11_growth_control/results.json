@@ -1,0 +1,717 @@
+{
+ "a_conservation": {
+  "A1_sum_log_position_invariant_all_perms_n_le_7": true,
+  "A2_cases": 26460,
+  "A2_violations(|reach|>B or brought-in>pushed-out)": 0
+ },
+ "b_dovetail": {
+  "B_cases": 7590,
+  "B_violations": 0,
+  "B_cases_with_equality_to_floor_bound": 4471,
+  "B_closed_form_vs_bruteforce_mismatch": 0
+ },
+ "c_price_of_m": {
+  "m2_T2": {
+   "min_over_schedules_worst_ratio": 2.0,
+   "bound_(T+1)/(floor(T/m)+1)": 1.5,
+   "holds": true
+  },
+  "m2_T3": {
+   "min_over_schedules_worst_ratio": 2.0,
+   "bound_(T+1)/(floor(T/m)+1)": 2.0,
+   "holds": true
+  },
+  "m2_T4": {
+   "min_over_schedules_worst_ratio": 2.0,
+   "bound_(T+1)/(floor(T/m)+1)": 1.6666666666666667,
+   "holds": true
+  },
+  "m2_T5": {
+   "min_over_schedules_worst_ratio": 2.0,
+   "bound_(T+1)/(floor(T/m)+1)": 2.0,
+   "holds": true
+  },
+  "m2_T6": {
+   "min_over_schedules_worst_ratio": 2.0,
+   "bound_(T+1)/(floor(T/m)+1)": 1.75,
+   "holds": true
+  },
+  "m2_T7": {
+   "min_over_schedules_worst_ratio": 2.0,
+   "bound_(T+1)/(floor(T/m)+1)": 2.0,
+   "holds": true
+  },
+  "m2_T8": {
+   "min_over_schedules_worst_ratio": 2.0,
+   "bound_(T+1)/(floor(T/m)+1)": 1.8,
+   "holds": true
+  },
+  "m2_T9": {
+   "min_over_schedules_worst_ratio": 2.0,
+   "bound_(T+1)/(floor(T/m)+1)": 2.0,
+   "holds": true
+  },
+  "m2_T10": {
+   "min_over_schedules_worst_ratio": 2.0,
+   "bound_(T+1)/(floor(T/m)+1)": 1.8333333333333333,
+   "holds": true
+  },
+  "m2_T11": {
+   "min_over_schedules_worst_ratio": 2.0,
+   "bound_(T+1)/(floor(T/m)+1)": 2.0,
+   "holds": true
+  },
+  "m2_T12": {
+   "min_over_schedules_worst_ratio": 2.0,
+   "bound_(T+1)/(floor(T/m)+1)": 1.8571428571428572,
+   "holds": true
+  },
+  "m3_T3": {
+   "min_over_schedules_worst_ratio": 3.0,
+   "bound_(T+1)/(floor(T/m)+1)": 2.0,
+   "holds": true
+  },
+  "m3_T4": {
+   "min_over_schedules_worst_ratio": 3.0,
+   "bound_(T+1)/(floor(T/m)+1)": 2.5,
+   "holds": true
+  },
+  "m3_T5": {
+   "min_over_schedules_worst_ratio": 3.0,
+   "bound_(T+1)/(floor(T/m)+1)": 3.0,
+   "holds": true
+  },
+  "m3_T6": {
+   "min_over_schedules_worst_ratio": 3.0,
+   "bound_(T+1)/(floor(T/m)+1)": 2.3333333333333335,
+   "holds": true
+  },
+  "m3_T7": {
+   "min_over_schedules_worst_ratio": 3.0,
+   "bound_(T+1)/(floor(T/m)+1)": 2.6666666666666665,
+   "holds": true
+  },
+  "m3_T8": {
+   "min_over_schedules_worst_ratio": 3.0,
+   "bound_(T+1)/(floor(T/m)+1)": 3.0,
+   "holds": true
+  },
+  "restart_model": {
+   "2": {
+    "cyclic_geometric_numeric": 5.0,
+    "formula_1+m^m/(m-1)^(m-1)": 5.0
+   },
+   "3": {
+    "cyclic_geometric_numeric": 7.75,
+    "formula_1+m^m/(m-1)^(m-1)": 7.75
+   },
+   "4": {
+    "cyclic_geometric_numeric": 10.4815,
+    "formula_1+m^m/(m-1)^(m-1)": 10.4815
+   },
+   "5": {
+    "cyclic_geometric_numeric": 13.207,
+    "formula_1+m^m/(m-1)^(m-1)": 13.207
+   }
+  }
+ },
+ "d_ski_rental": {
+  "1": {
+   "best_threshold": 0,
+   "best_ratio": "1",
+   "2-1/R": "1",
+   "multigap_violations": 0
+  },
+  "2": {
+   "best_threshold": 1,
+   "best_ratio": "3/2",
+   "2-1/R": "3/2",
+   "multigap_violations": 0
+  },
+  "3": {
+   "best_threshold": 2,
+   "best_ratio": "5/3",
+   "2-1/R": "5/3",
+   "multigap_violations": 0
+  },
+  "4": {
+   "best_threshold": 3,
+   "best_ratio": "7/4",
+   "2-1/R": "7/4",
+   "multigap_violations": 0
+  },
+  "5": {
+   "best_threshold": 4,
+   "best_ratio": "9/5",
+   "2-1/R": "9/5",
+   "multigap_violations": 0
+  },
+  "6": {
+   "best_threshold": 5,
+   "best_ratio": "11/6",
+   "2-1/R": "11/6",
+   "multigap_violations": 0
+  }
+ },
+ "sim": {
+  "K6_zipf_N240": {
+   "GEN": {
+    "total_tests": 49761,
+    "worst_task_slowdown_vs_generic": 1.0,
+    "final_library": null,
+    "max_library": 0,
+    "evictions": 0,
+    "shadow_replay_steps(uncharged,enumeration_only)": 0,
+    "tasks_over_64": 181,
+    "mean_tests": 207.34
+   },
+   "RR": {
+    "total_tests": 23341,
+    "worst_task_slowdown_vs_generic": 9.404,
+    "final_library": 126,
+    "max_library": 126,
+    "evictions": 0,
+    "shadow_replay_steps(uncharged,enumeration_only)": 51382,
+    "tasks_over_64": 83,
+    "mean_tests": 97.25
+   },
+   "WD": {
+    "total_tests": 44477,
+    "worst_task_slowdown_vs_generic": 1.332,
+    "final_library": 126,
+    "max_library": 126,
+    "evictions": 0,
+    "shadow_replay_steps(uncharged,enumeration_only)": 25461,
+    "tasks_over_64": 176,
+    "mean_tests": 185.32
+   },
+   "RET": {
+    "total_tests": 41606,
+    "worst_task_slowdown_vs_generic": 1.329,
+    "final_library": 12,
+    "max_library": 12,
+    "evictions": 151,
+    "shadow_replay_steps(uncharged,enumeration_only)": 41243,
+    "tasks_over_64": 147,
+    "mean_tests": 173.36
+   },
+   "ORACLE": {
+    "total_tests": 23751,
+    "worst_task_slowdown_vs_generic": 1.33,
+    "final_library": null,
+    "max_library": 0,
+    "evictions": 0,
+    "shadow_replay_steps(uncharged,enumeration_only)": 0,
+    "tasks_over_64": 140,
+    "mean_tests": 98.96
+   },
+   "RET_skirental_premium": {
+    "total_tests": 39817,
+    "worst_task_slowdown_vs_generic": 1.33,
+    "final_library": 12,
+    "max_library": 12,
+    "evictions": 148,
+    "shadow_replay_steps(uncharged,enumeration_only)": 41561,
+    "tasks_over_64": 144,
+    "mean_tests": 165.9
+   },
+   "RET_skirental_premium_cap14": {
+    "total_tests": 40663,
+    "worst_task_slowdown_vs_generic": 1.332,
+    "final_library": 14,
+    "max_library": 14,
+    "evictions": 142,
+    "shadow_replay_steps(uncharged,enumeration_only)": 40610,
+    "tasks_over_64": 138,
+    "mean_tests": 169.43
+   },
+   "bound_note": "WD worst slowdown must be <= 1/(1-eps)=1.333 (Thm B); RR has no such bound"
+  },
+  "adversarial_new_class_every_task_N90": {
+   "GEN": {
+    "total_tests": 172874,
+    "worst_task_slowdown_vs_generic": 1.0,
+    "final_library": null,
+    "max_library": 0,
+    "evictions": 0,
+    "shadow_replay_steps(uncharged,enumeration_only)": 0,
+    "tasks_over_64": 90,
+    "mean_tests": 1920.82
+   },
+   "RR": {
+    "total_tests": 324048,
+    "worst_task_slowdown_vs_generic": 35.286,
+    "final_library": 135,
+    "max_library": 135,
+    "evictions": 0,
+    "shadow_replay_steps(uncharged,enumeration_only)": 57620,
+    "tasks_over_64": 90,
+    "mean_tests": 3600.53
+   },
+   "WD": {
+    "total_tests": 208616,
+    "worst_task_slowdown_vs_generic": 1.332,
+    "final_library": 135,
+    "max_library": 135,
+    "evictions": 0,
+    "shadow_replay_steps(uncharged,enumeration_only)": 20449,
+    "tasks_over_64": 90,
+    "mean_tests": 2317.96
+   },
+   "RET": {
+    "total_tests": 192761,
+    "worst_task_slowdown_vs_generic": 1.331,
+    "final_library": 8,
+    "max_library": 11,
+    "evictions": 127,
+    "shadow_replay_steps(uncharged,enumeration_only)": 4685,
+    "tasks_over_64": 89,
+    "mean_tests": 2141.79
+   },
+   "ORACLE": {
+    "total_tests": 134154,
+    "worst_task_slowdown_vs_generic": 1.333,
+    "final_library": null,
+    "max_library": 0,
+    "evictions": 0,
+    "shadow_replay_steps(uncharged,enumeration_only)": 0,
+    "tasks_over_64": 90,
+    "mean_tests": 1490.6
+   },
+   "RET_skirental_premium": {
+    "total_tests": 199334,
+    "worst_task_slowdown_vs_generic": 1.333,
+    "final_library": 12,
+    "max_library": 12,
+    "evictions": 123,
+    "shadow_replay_steps(uncharged,enumeration_only)": 9319,
+    "tasks_over_64": 90,
+    "mean_tests": 2214.82
+   },
+   "RET_skirental_premium_cap14": {
+    "total_tests": 199235,
+    "worst_task_slowdown_vs_generic": 1.332,
+    "final_library": 14,
+    "max_library": 14,
+    "evictions": 121,
+    "shadow_replay_steps(uncharged,enumeration_only)": 13794,
+    "tasks_over_64": 90,
+    "mean_tests": 2213.72
+   },
+   "bound_note": "WD worst slowdown must be <= 1/(1-eps)=1.333 (Thm B); RR has no such bound"
+  },
+  "thrash_cycle_13_classes_cap12_N130": {
+   "GEN": {
+    "total_tests": 104600,
+    "worst_task_slowdown_vs_generic": 1.0,
+    "final_library": null,
+    "max_library": 0,
+    "evictions": 0,
+    "shadow_replay_steps(uncharged,enumeration_only)": 0,
+    "tasks_over_64": 130,
+    "mean_tests": 804.62
+   },
+   "RR": {
+    "total_tests": 14516,
+    "worst_task_slowdown_vs_generic": 3.378,
+    "final_library": 13,
+    "max_library": 13,
+    "evictions": 0,
+    "shadow_replay_steps(uncharged,enumeration_only)": 124596,
+    "tasks_over_64": 13,
+    "mean_tests": 111.66
+   },
+   "WD": {
+    "total_tests": 18165,
+    "worst_task_slowdown_vs_generic": 1.33,
+    "final_library": 13,
+    "max_library": 13,
+    "evictions": 0,
+    "shadow_replay_steps(uncharged,enumeration_only)": 124596,
+    "tasks_over_64": 13,
+    "mean_tests": 139.73
+   },
+   "RET": {
+    "total_tests": 126226,
+    "worst_task_slowdown_vs_generic": 1.329,
+    "final_library": 5,
+    "max_library": 5,
+    "evictions": 125,
+    "shadow_replay_steps(uncharged,enumeration_only)": 0,
+    "tasks_over_64": 130,
+    "mean_tests": 970.97
+   },
+   "ORACLE": {
+    "total_tests": 5980,
+    "worst_task_slowdown_vs_generic": 0.276,
+    "final_library": null,
+    "max_library": 0,
+    "evictions": 0,
+    "shadow_replay_steps(uncharged,enumeration_only)": 0,
+    "tasks_over_64": 0,
+    "mean_tests": 46.0
+   },
+   "RET_skirental_premium": {
+    "total_tests": 125785,
+    "worst_task_slowdown_vs_generic": 1.333,
+    "final_library": 12,
+    "max_library": 12,
+    "evictions": 109,
+    "shadow_replay_steps(uncharged,enumeration_only)": 11978,
+    "tasks_over_64": 121,
+    "mean_tests": 967.58
+   },
+   "RET_skirental_premium_cap14": {
+    "total_tests": 18419,
+    "worst_task_slowdown_vs_generic": 1.331,
+    "final_library": 13,
+    "max_library": 13,
+    "evictions": 1,
+    "shadow_replay_steps(uncharged,enumeration_only)": 124298,
+    "tasks_over_64": 14,
+    "mean_tests": 141.68
+   },
+   "bound_note": "WD worst slowdown must be <= 1/(1-eps)=1.333 (Thm B); RR has no such bound"
+  }
+ },
+ "edv0_budget": [
+  {
+   "rank_generic": 8,
+   "eps": "1/8",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 8,
+   "eps": "1/8",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 8,
+   "eps": "1/4",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 8,
+   "eps": "1/4",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 8,
+   "eps": "1/2",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 8,
+   "eps": "1/2",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 16,
+   "eps": "1/8",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 16,
+   "eps": "1/8",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 16,
+   "eps": "1/4",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 16,
+   "eps": "1/4",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 16,
+   "eps": "1/2",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 16,
+   "eps": "1/2",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 32,
+   "eps": "1/8",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 32,
+   "eps": "1/8",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 32,
+   "eps": "1/4",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 32,
+   "eps": "1/4",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 32,
+   "eps": "1/2",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 32,
+   "eps": "1/2",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 48,
+   "eps": "1/8",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 48,
+   "eps": "1/8",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 48,
+   "eps": "1/4",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 48,
+   "eps": "1/4",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 48,
+   "eps": "1/2",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 48,
+   "eps": "1/2",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 0,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 56,
+   "eps": "1/8",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 56,
+   "eps": "1/8",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 56,
+   "eps": "1/4",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 56,
+   "eps": "1/4",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 0,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 56,
+   "eps": "1/2",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 56,
+   "eps": "1/2",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 0,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 63,
+   "eps": "1/8",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 63,
+   "eps": "1/8",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 0,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 63,
+   "eps": "1/4",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 63,
+   "eps": "1/4",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 0,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 63,
+   "eps": "1/2",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 63,
+   "eps": "1/2",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 0,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 64,
+   "eps": "1/8",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 64,
+   "eps": "1/8",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 0,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 64,
+   "eps": "1/4",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 64,
+   "eps": "1/4",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 0,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 64,
+   "eps": "1/2",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": 1999,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 64,
+   "eps": "1/2",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": 0,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 88,
+   "eps": "1/8",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": null,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 88,
+   "eps": "1/8",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": null,
+   "rank1_concept_cost_at_m=8": 57
+  },
+  {
+   "rank_generic": 88,
+   "eps": "1/4",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": null,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 88,
+   "eps": "1/4",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": null,
+   "rank1_concept_cost_at_m=8": 25
+  },
+  {
+   "rank_generic": 88,
+   "eps": "1/2",
+   "concept_len": 9,
+   "max_concepts_generic_still_fits": null,
+   "rank1_concept_cost_at_m=8": 9
+  },
+  {
+   "rank_generic": 88,
+   "eps": "1/2",
+   "concept_len": "inf",
+   "max_concepts_generic_still_fits": null,
+   "rank1_concept_cost_at_m=8": 9
+  }
+ ],
+ "wall_s": 136.05,
+ "edv0_budget_NOTE": "superseded by edv0_table.json; 1999 = loop cap (generic fit is m-independent under shared eps)"
+}

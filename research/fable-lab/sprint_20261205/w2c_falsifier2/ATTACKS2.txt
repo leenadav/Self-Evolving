@@ -1,0 +1,145 @@
+W2-C FALSIFIER, SECOND WAVE -- ATTACKS2 (2026-12-05, written 11:32-11:38 UTC)
+Reproduce: cd research/fable-lab/sprint_20261205/w2c_falsifier2 && python3 -B attacks2.py (~40 s) && python3 -B attacks2b.py (~6 s)
+evo_model.py here = unmodified copy of fable_pi/evo_model.py (imported only). Admission variants, budgets, world switches and
+precision measurement are re-implemented in attacks2.py run(). Outputs: attacks2_results.json, attacks2b_results.json, *_stdout.txt.
+"precision" of a library entry = fraction of its instances that lie in the union of the TRUE mechanisms.
+
+N1. TARGET T1/T2 (conservation). ATTACK: vacuity. PROVED: any deterministic exhaustive engine that never charges a repeated
+candidate induces a bijection cost: U -> {1..N}; so reach(B) = B and sum log2 cost = log2 N! for EVERY order.
+EVIDENCE: A1: lexicographic, reversed, hash-shuffled, and an adversarial order that puts all 138 mechanism instances LAST all give
+sum_log2 = 13037.359358 = log2(1440!) and reach64 = 64. The PI's 3 engines agree for the same reason.
+SEVERITY: minor (true), but it carries no engine-specific content. What does follow: under the uniform target distribution no
+engine gains anything (no free lunch), so every gain claim must name a non-uniform future distribution.
+REPAIR: present as a counting lemma, not a conservation law.
+
+N2. TARGET T2 for behavioural targets. ATTACK: a real target is a CLASS of equivalent candidates (many syntactic fixes, one
+behaviour; tests observe only part of a candidate). FALSIFIED.
+EVIDENCE (attacks2b): U = {a1,a2,b}, classes {a1,a2},{b}: order (a1,a2,b) sum log2 = 1.585; (a1,b,a2) = 1.0.
+1440 candidates in 180 classes of 8 (attribute 3 unobserved): sum log2 = 1624.5 lexicographic / 1189.5 hash / 1093.9
+one-per-class-first; classes reached within 64 checks: 8 / 53 / 64.
+SEVERITY: major. REPAIR: T1 holds per class (<= B classes within B); T2 only for singleton targets. The lever T2 hides is
+deduplication (observational equivalence), which strictly raises class reach -- a real, non-zero-sum gain.
+
+N3. TARGET knowledge = sum over future tasks of log2 cost_before - log2 cost_after. ATTACK 1 (undefined without a distribution):
+A2: one lgg library, one fresh context: bits over all 1440 targets = 0.000 exactly; +2.294 bits/target on the 138 mechanism
+targets; -0.243 on the other 1302; -0.247 on a new mechanism (4,*,*,*). ATTACK 2 (lookup beats concept, decisive): PI's own
+K-mechanism world, 200 training tasks, 60 future tasks from the same generator: 102-entry lookup table (memorize) = 201.84 bits;
+the 4 EXACT true mechanism schemas (lgg) = 142.61 bits. On the 14 future tasks whose targets were never seen: lookup -3.50,
+schemas +31.55. The measure ranks a lookup table above the true concept whenever the future repeats the past (opus1's
+concept/lookup indistinguishability, reproduced inside the PI model). If the distribution is estimated from past tasks the
+measure is circular (it rewards memorising the past).
+SEVERITY: FATAL for the measure as a definition of knowledge.
+REPAIR: declare the evaluation distribution before learning; count only future tasks whose targets are disjoint from all past
+targets (held-out-instance bits); optionally subtract library description length.
+
+N4. TARGET the K-mechanism assumption. ATTACK: testability. PROVED: any finite target history is consistent with K' = number of
+distinct targets (rank-1 schemas) and with K = 1 (the rank-N schema); K is not identifiable from inside. BUT with K and h DECLARED
+in advance, the mistake bound K(h+1) is a falsifiable prediction. EVIDENCE (A3): switch to 4 new mechanisms at task 100:
+uncovered = 33 > declared bound 11; the alarm (12th uncovered) fires at task 103. A rare 5th mechanism (1 task in 40) never trips
+it (10 <= 11; here harmless: learned with precision 1.0). The alarm is blind to label corruption (N5: 8-9 uncovered while the
+library is 79% junk).
+SEVERITY: major. opus1's "nothing detects it" is too strong for drift that produces uncovered targets; it is right for
+corrupted labels. REPAIR: declare (K_max, h_max) per domain; an alarm refutes the family; it is not a cue to grow K.
+
+N5. TARGET T4 when the engine learns the ADMITTED fix instead of the revealed target (evo_model calls learn(target)).
+(a) behaviourally-equivalent admission (tests observe attributes 0-2): library 7 entries, mean precision 0.464, two entries with
+0% overlap with any true mechanism; every engine-visible metric looks as good or better (8 expensive searches = exact-label
+run; total cost 20,893 vs 33,712). (b) false admission at rate 1/8 (opus5 baselines: 3-9 false admissions per 52 cases = 6-17%):
+16 entries, 11 of the first 12 with precision 0.0; total cost 58,945 vs 33,712 (+75%); last-20 mean 415 vs 122; expensive
+searches 9 <= bound 11 (alarm silent). Without the rank cap: total 147,623 > generic 141,105 (the library is a net loss).
+SEVERITY: FATAL for T4 as a guarantee for the deployed engine: it presupposes an exact-label oracle the engine does not have;
+the bound keeps holding while the engine degrades.
+REPAIR: restate T4 conditional on exact labels; learn only from EXACT-typed admissions; evict schemas by realised hit rate.
+
+N6. TARGET T4b metric (expensive searches = uncovered tasks) and the shared-signature run. ATTACK: over-generalisation games it.
+EVIDENCE (A6): separate signatures, no signature guard, no rank cap: 1 library entry, precision 0.096, 4 uncovered tasks (below
+the bound 11 and below the guarded engine's 8) at total cost 141,155 = generic 141,105 (zero gain). Shared signatures, no cap:
+2 entries, one with precision 0.323 (over-generalised), cost 49,198; cap 48: an entry of precision 0.271 (over-general fragment)
+-- both failure modes occur. The signature guard tells the learner which attribute identifies the mechanism: the family
+assumption written into the code. Removing it (cap kept): 10 uncovered, cost 32,377 (better than guarded) -- the guard is needed
+for the proof, not for performance.
+SEVERITY: major. REPAIR: bound cost, not coverage: a covered target costs <= (sum of ranks of library entries ahead of it)/eps,
+so cap total library rank mass, not only entry rank.
+
+N7. TARGET T4a halving. Context-dependent instance sets: PROVED it survives with r := max over contexts of the largest extension
+(per context: |W_c| |V|/2 <= sum_d |d_c| <= |V| K r_c; each mistake still halves V). But for opus2-type schemas rank grows with
+program size (sites x values), so 2Kr is not a constant. Implementability (A5): the PI's own world has 2,620 schemas of rank <= 64;
+unions of 4 ~ 10^13.7 hypotheses for the majority vote; the bound K log2(|S|+1) = 45.4 vs 8 observed for lgg.
+SEVERITY: minor (bound) / major (the engine with the bound cannot run; the engine that runs has a bound only with the signature
+oracle). REPAIR: give a bound for the lgg engine without the guard, or an implementable approximate halving.
+
+N8. TARGET T5 under a budget of 64 charged checks. EVIDENCE (A7, 200 tasks): K-mechanism world successes: generic 6, lgg 29
+(eps 1/8 and 1/2), memorize 13; no-structure world: generic 11, lgg 9, memorize 11. 3.6% of targets have generic rank <= 64;
+2.3% have ceil(rank/(1-eps)) <= 64 at eps 1/2. T5 holds but guarantees nothing for >= 97% of tasks; under a hard budget
+"factor 1/(1-eps)" becomes "lose an eps share of the generic's in-budget successes" (11 -> 9).
+SEVERITY: minor/major. REPAIR: state T5 as P(success within B) >= max_g P(rank_g <= w_g B).
+
+N9. TARGET T6 / CLASS[S,G]. Family false, fully lawful channel (A8): truth = (x<=251 or x=254): EXACT 251 after 3 queries, wrong
+at 254; truth = (x<=251 and x!=100): EXACT 251, wrong at 100. No lawful source: CLASS[249,255] abstains on 2.3% of inputs, wrong
+at 100. CLASS is usable (an abstaining partial program, not a renamed false admission), but EXACT and CLASS are both sound only
+relative to the hypothesis family. SEVERITY: major. REPAIR: type admissions EXACT_H / CLASS_H naming H; spend leftover budget
+exhausting the band (6 queries here catch the in-band hole); out-of-band holes need a law, not a learner.
+
+N10. TARGET opus10 self-knockout. opus10 already PROVED the circularity (Lemma 2: d=1 gives 100% exact by construction) and
+FALSIFIED census-licensed exact claims. Addition (PROVED from the definitions): with the pre-mutation program P as reference, a
+planted inverse fault is detected iff some dev input separates P from the mutant (= mutation score of the dev set for the
+schema's own mutants); repair success is guaranteed in-space by construction; identifiability is the site-local consistent-set
+size, computable without planting (opus10 sec. 59). So self-knockout = dev-input coverage + pipeline smoke test.
+SEVERITY: major for the framing "internal ground truth"; minor for the code. REPAIR: call it mutation adequacy of the dev set.
+
+N11. TARGET opus8 decisive YES. All 4 capability wins (sq1(sq1 x), dd(sq1 x, y), sq1(dd x y), wrap(wrap s)) compose an EARLIER
+task's solution; concepts.md L1 = (add one (mul #0 #0)) is that solution with its input abstracted. The control (plain
+enumeration, pooled compute, one task) is denied earlier solutions. NOT RUN (time). SEVERITY: major (decisive comparison must be
+against a memo-callable control); 1 seed.
+RUN (opus8_copy/memo_control.py -> memo_control.json; opus8 engine.py/domains.py copied unmodified): library = every EARLIER
+curriculum solution with its variables turned into holes (no anti-unification, no scoring, no eviction, zero abstraction
+compute), same per-task budget as the learner (B 1500 + E 4500), correctness on opus8's held-out test inputs. Of the 7
+task instances plain enumeration failed even with the learner's whole curriculum compute, the memo reuser solves 5 correctly:
+sq1(sq1 x) [M0(M0 x), 5,997 ev; learner 1,506], sq1(dd x y) easy-first [M0(M5 x y), 5,994; learner 5,999], shuffle1 task 3
+[4,622; learner 157], sq1(dd x y) shuffle1 [5,996; learner 4,288], wrap(wrap s) [M0(M0 s), 5,999; learner 840]. It FAILS on
+dd(sq1 x, y) in both curricula (6,000 spent; learner solved with 5,994 / 5,995).
+VERDICT: opus8 decisive YES is PARTIALLY FALSIFIED: 3 of 4 capability targets are reuse wins, not abstraction wins; the
+abstraction advantage survives on ONE target, dd(sq1 x, y) (EXPERIMENTALLY SUPPORTED, 1 seed, 2 curricula). The learner is
+more per-task efficient (157-1,506 vs 4,622-5,999 ev on 3 tasks); memo total curriculum compute not measured.
+
+N12. TARGET opus6 feature invention. opus6 v2 itself: blind size-ordered enumeration over the same supplied meta-grammar
+identifies 17/24 vs guided 12; 3 misses decided by "tie broken by size order"; trap features excluded from the substrate by
+construction. The "invented" feature is the first fitting member of a supplied, author-ordered grammar. SEVERITY: major for the
+word "invention". REPAIR: "conflict-guided selection from a supplied feature grammar".
+
+NOT ATTACKED: w2a_dovetail_rsynth (code only at 11:28), w2b_lab_learner (lab copy only), w2e_relaxation (empty), THEORY.md
+(absent at 11:28).
+
+ADDENDUM (THEORY.md appeared 11:33; w2a REPORT draft read 11:33)
+N13. TARGET THEORY.md sec. 2 ("nothing internal to the concept distinguishes knowledge from expansion; only later tasks do")
+and sec. 2b ("operators are orderings and are zero-sum (T2); instruments are information and are not").
+(a) The PI concedes distribution-relativity, so N3 attack 1 is acknowledged; N3 attack 2 still stands: on later tasks from the
+SAME environment, K(F) of a lookup table (201.8 bits) [redacted-dk3] K(F) of the exact true mechanisms (142.6 bits), so K(F) > 0 separates
+acquisition from arbitrary expansion but NOT concept from lookup; only K on unseen targets does (-3.5 vs +31.6).
+(b) "Operators are zero-sum": FALSIFIED for behaviour-class targets (N2): an operator that orders one candidate per behaviour
+class first reaches 64 classes in 64 checks vs 53 (hash) and 8 (lexicographic) with no labelled observation. Deduplication reads
+behaviour on unlabelled inputs, so the operator/instrument boundary is "does it read candidate behaviour", not "is it an
+ordering". SEVERITY: major (restate 2b: orderings are zero-sum over singleton targets only).
+N14. TARGET w2a retention ledger (REPORT draft): "saved" is credited when the schema produced the ADMITTED program first and the
+gate accepted it. An admission can be false (opus5 baselines 3-9/52), so the ledger pays schemas for reaching false fixes faster;
+by N5 this is the mechanism that makes a library a net loss. NOT RUN (time). SEVERITY: major if w2a reports false admissions > 0.
+REPAIR: credit savings only on EXACT-typed admissions, or debit on any later contradiction.
+N15. TARGET T5 applied to the real prototype (w2a_dovetail_rsynth/analysis.txt lines 1-8, read 11:34). DOVE at eps 0.125 /
+0.25 / 0.5 vs B2: identical verdicts (construction exact 36, abstain 7, wrong_accepted 1; later exact 35, wrong_accepted 1,
+behavioural 1), identical charged checks (40 and 56 over 44 and 43 gaps, about 1 per gap, max 2-5), candidates within 1-5%,
+uncharged dev evaluations HIGHER (98.4k vs 90.6k construction; 217.9k vs 211.0k later). The scheduler bought nothing: in the
+prototype the charged-check meter T5 optimises is not binding (~1 check per gap vs budget 64); the binding cost is uncharged
+evaluation, which T5 does not count and DOVE raised by 3-9%. SEVERITY: major (T5 is true but addresses the wrong meter here).
+REPAIR: charge dev evaluations (or wall time) in the ledger, or show a regime where charged checks bind.
+N5-REPAIR TEST (attacks2c.py, attacks2c_results.json): hit-rate eviction (drop an entry with 0 hits on later admitted fixes after
+`age` tasks) under 1/8 false admissions: age 10 -> 18 evictions, library 4 entries, precision 1.0, total 32,799 (exact-label run
+33,712; no eviction 58,945); age 30 -> precision 0.528, total 45,094. With exact labels eviction changes nothing (33,712).
+EXPERIMENTALLY SUPPORTED (1 seed, 1 world) as a repair for NON-RECURRING junk only: a systematic false fix (N5a, equivalent
+admissions) keeps getting hits and survives eviction.
+N11b. opus8 at EQUAL TOTAL COMPUTE vs the memo-callable reuser over the whole curriculum (opus8_copy/memo_total.py ->
+memo_total.json; same per-task budget 1500+4500, held-out test correctness; learner numbers from opus8 results.json, verified
+from the per-task logs): arith easy-first: memo 20/24 at 108,567 ev vs learn 24/24 at 108,924; arith shuffle1: memo 19/24 at
+119,800 vs learn 23/24 at 103,639; STR easy-first: memo 16/21 at 100,023 vs learn 6/21 at 107,972 (opus8 noabs 4/21).
+VERDICT: abstraction beats reuse in arith (+4 tasks at equal or lower compute) and LOSES to reuse by 10 tasks in str at lower
+compute. "Library learning beats enumeration" holds only against a baseline that is denied earlier solutions; against the
+cheapest reuse baseline the sign is domain-dependent. SEVERITY: major (1 seed; str hardfirst/shuffle1 not run).
