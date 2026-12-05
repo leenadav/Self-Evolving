@@ -326,7 +326,7 @@ class Run(object):
             sites += [{"path": p, "start_line": 1, "end_line": t.count("\n") + 1} for p, t in sorted(library_files(self.ad).items())]
             cap = 4000
         found, info = TS.search(self.ad, sites, m1, lib, self.ad.file_text, self._unified,
-                                runner=getattr(self, "probe_runner", None), max_guards=cap)
+                                runner=getattr(self, "probe_runner", None), max_guards=cap, labels=self.labels)
         info["scope"] = getattr(self, "threshold_scope", "localized")
         if info.get("probe_built"):
             self.charge("probe", gap=gap["id"], template="threshold_search")
