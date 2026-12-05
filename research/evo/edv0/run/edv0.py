@@ -372,7 +372,7 @@ class Run(object):
                     tt = dict(tt, claim="CLASS", reason="other consistent terms")
                 tt["if_negatives_bind"] = g
                 if getattr(self, "typed_exact_builds", 0) and term["op"] in TS.BOUND_OPS and term["neg"]:
-                    tt["with_extra_builds"] = self.exact_by_builds(gid, term, ty, others)
+                    tt["with_extra_builds"] = self.exact_by_builds(gid, term, ty, others, admitted=e["value"])
                 v = e["value"]
                 inside = None if not isinstance(v, int) or "lo" not in tt else ((tt["lo"] is None or tt["lo"] <= v) and (tt["hi"] is None or v <= tt["hi"]))
                 rec.update(tt, admitted_in_class=inside, other_consistent_terms=others, not_enumerated=["route swaps", "two-edit repairs"], op=term["op"], k_before=term["k"], admitted_value=e["value"], path=e["path"], line=e["line"], term=e["term"],
@@ -382,13 +382,20 @@ class Run(object):
                                         "probe_artifact_sha256": ty.get("probe_artifact_sha256")})
         self.store.append("verification", "acquired", rec)
 
-    def exact_by_builds(self, gid, term, ty, others):
+    def exact_by_builds(self, gid, term, ty, others, admitted=None):
         """Record-only: test the negatives nearest the positives first. Build the admitted tree with the term's constant
         relaxed just past one negative value and replay dev traffic against the admitted build. The negative binds when that
         changes a correct answer (harm, regression or new collision). The first binding value sets the bound. Returns the
-        claim from the positives plus the binding values, and every build with its cost."""
+        claim from the positives plus the binding values, and every build with its cost.
+        Only a negative the ADMITTED constant still rejects is tested: one it already lets through was let through by the
+        admission without harm, so setting the constant to it would tighten the term, not relax it, and any regression would
+        come from positives (CF, dk2: constant 108 under an admitted 160 turned CLASS into a wrong abstain). Those are
+        recorded as not binding, with no build."""
         tests, binding = [], []
-        for v in TS.nearest_first(term["op"], term["neg"])[:self.typed_exact_builds]:
+        rejected = TS.still_rejected(term["op"], term["neg"], admitted)
+        for v in sorted(set(term["neg"]) - set(rejected)):
+            tests.append({"neg_value": v, "built": False, "binds": False, "reason": "already allowed by the admitted constant"})
+        for v in TS.nearest_first(term["op"], rejected)[:self.typed_exact_builds]:
             c = TS.relax_to(term["op"], v)
             row = {"neg_value": v, "constant": c}
             tests.append(row)
