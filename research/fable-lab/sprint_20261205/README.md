@@ -36,7 +36,13 @@ in wave 3. Every worker wrote only in its own folder. Worker reports are saved v
    with 0 wrong repairs accepted and 2 of 11 class claims wrong. Second, the suite generates its dev and corpus
    inputs at the target's constants (`rsynth.py:116-130`, called with the target), so the share of exact claims
    does not transfer to a detector whose fixtures sit away from the boundary. The check count does not depend on
-   that; the share of EXACT claims does.
+   that; the share of EXACT claims does. I tested this (`fable_pi/w3_far_inputs.py`): with dev and corpus inputs planted
+   6 to 9 away from the constants the mean stays at 3.25 checks, but 9 of 47 EXACT claims are wrong and are stopped
+   only by the gate, whose inputs still sit at the constants (3 of 73 in the original suite). Third, the prototype
+   types EXACT when its cheapest consistent edits agree on the corpus, not when the whole consistent set is one
+   edit. 38 of its 70 successes rest on that cheapest-edit prior, which is right here because every knockout is one
+   small edit; only 16 gaps had exactly one consistent edit in the whole grammar. So the result is the check count.
+   The exact share is an artefact of the suite, and the EXACT rule must be S = G over the whole consistent set.
 3. **Typed admission removes the false admissions.** Claim EXACT only when the lawful channel collapses the version
    space at the repaired site (tightest member S equals loosest member G); otherwise claim the class or abstain.
    Four independent prototypes: 0 wrong among 965 certified outputs (`opus3_experiments`); 0 false exact claims in
@@ -83,7 +89,7 @@ The mathematics is in `fable_pi/THEORY.md`. The verdict of the two falsifier pas
 | E3 | Conflict-guided feature construction recovers a hidden feature | EXPERIMENTALLY SUPPORTED (17 of 20) on small grammars; no advantage over blind enumeration shown | `opus6_insufficiency` |
 | E4 | The 2/8 to 6/8 dev gain is progress of the engine | FALSIFIED as stated: a construction-set fit | `opus4_falsifier` items 4, 13; `opus7_real_grounding` |
 | T13 | Under sound admission the cost is the work to exhaust the candidate stream, so a concept that only reorders saves nothing | PROVED (counting); EXPERIMENTALLY SUPPORTED (0 of 87 verdicts change) | `w2a_dovetail_rsynth` |
-| I1 | One generic instrument and one generic decoder bring generic repair inside 64 charged checks | EXPERIMENTALLY SUPPORTED on one generated suite (70 of 87 without label lookups, 79 with; mean 3.2 to 3.6 checks); the work moves to uncharged replays; inputs sit at the target's constants; untested on the real detector | `w3_instrument` |
+| I1 | One generic instrument and one generic decoder bring generic repair inside 64 charged checks | EXPERIMENTALLY SUPPORTED on one generated suite (70 of 87 without label lookups, 79 with; mean 3.2 to 3.6 checks); the work moves to uncharged replays; inputs sit at the target's constants, and its EXACT rule fails when they do not (9 of 47 claims wrong); untested on the real detector | `w3_instrument` |
 | K | Bits saved on later tasks measure acquired knowledge | FALSIFIED as stated (a lookup table scores higher); holds only on unseen instances of a generator declared in advance | `w2c_falsifier2` |
 
 ## 3. Experiments, baselines and how to reproduce
@@ -140,6 +146,7 @@ that none can is unrefuted.
 | Relaxation scheduling as an experiment | `w2e_relaxation` | Attribution matched the planted cause on every correct admission (17 of 17, 25 of 25) and was wrong on every false one. Flipped labels flagged 12 of 12, but the flag also fired on 7 of 24 gaps with correct labels: an abstention gate, not a diagnosis. Mislocalised fixes: 0 of 12 solved under the PI's weights; 11 of 12 exceed 64 checks. |
 | The mapping onto the real code (read-only) | `w2f_edv0_map` | Typed admission, meters and the scheduler each map to a few named lines. New finding from code reading: the probe picks its inputs by the supplied label field in every labels mode, so supplied labels steer the bound even when labels are withheld. Four wave-1 statements corrected. |
 | The instrument hypothesis | `w3_instrument` | Supported on the generated suite: 79 of 87 gaps within 64 charged checks (78 exact) with label lookups, 70 without; mean 3.63, max 9. Re-run by the PI with identical per-gap results. Inputs are generated at the target's constants, so the exact share does not transfer. One probe yields 12.8 bits on average. Per gap about 3,071 forced re-executions and 182,646 node evaluations, against 3,466 program runs for generic search. Two-edit faults needed chained probes; deleted statements 4 of 12; 2 of 11 class claims did not contain the target. |
+| The instrument prototype's EXACT rule, by the PI | `fable_pi/w3_far_inputs.py` | Dev and corpus inputs moved 6 to 9 away from the target's constants; gate unchanged. 73 gaps remain observable. Mean 3.25 checks, max 9. Without lookups: 47 EXACT claims, 9 wrong (all stopped by the gate), 19 class claims right and 2 wrong, 5 abstentions. With lookups: 67 EXACT claims, 11 wrong, mean 4.93 checks, max 63. The check count holds; the EXACT rule is unsound. |
 
 Redirections made during the sprint: schema-first reuse was dropped after it lost (wave 1), the scheduler was then
 tested on it and its predicted savings failed (wave 2), and the remaining effort went to the instrument (wave 3).

@@ -371,7 +371,11 @@ more than a replay. Two-edit faults need a chain of probes (11 of 11 with two); 
 Audit by the PI: the run reproduces (0 of 87 per-gap lines differ). The 79 uses charged label lookups on corpus
 inputs; without them 70 are solved, 0 wrong repairs are accepted and 2 of 11 class claims are wrong. The suite
 generates dev and corpus inputs at the target's constants, so the share of exact claims does not transfer; the
-check count does.
+check count does. Tested (`w3_far_inputs.py`): with inputs 6 to 9 away from the constants, mean 3.25 checks, and 9 of
+47 EXACT claims wrong (stopped only by a gate that still has boundary inputs). The prototype claims EXACT when its
+cheapest consistent edits agree on the corpus; 38 of its 70 successes rest on that prior and only 16 gaps had one
+consistent edit in the whole grammar. This is T6 again: agreement on the lawful channel is not identity. The
+rule must be S = G over the whole consistent set.
 
 **The operator, revised.**
 

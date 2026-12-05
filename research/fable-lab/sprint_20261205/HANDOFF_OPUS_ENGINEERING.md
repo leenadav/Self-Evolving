@@ -20,7 +20,9 @@ sealed environments or the real gate. Base commit `6df787b`. The full plan with 
    the outcome with each boolean site forced; decode the consistent single edits per site from the readings.
    Prototype and evidence: `w3_instrument/instrument.py` (70 of 87 generated gaps within 64 checks without label
    lookups, 79 with; mean 3.2 to 3.6). The suite's inputs sit at the target's constants, so expect CLASS claims,
-   not EXACT ones, on real fixtures.
+   not EXACT ones, on real fixtures. Do not copy the prototype's EXACT rule (cheapest consistent edits agree on the
+   corpus): with inputs 6 to 9 away from the constants, 9 of 47 EXACT claims were wrong
+   (`fable_pi/w3_far_inputs.py`). Claim EXACT only when S = G over the whole consistent set.
    Measure replays per probe on the real detector before believing the saving: the prototype spends about 3,071
    forced re-executions per probe.
 4. **Scheduler, last and optional.** An earliest-virtual-deadline merge at `edv0.py:509`; a share of 0 reproduces
