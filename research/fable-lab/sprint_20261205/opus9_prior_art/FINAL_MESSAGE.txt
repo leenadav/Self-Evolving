@@ -1,0 +1,57 @@
+OPUS 9 - PRIOR ART / NOVELTY CHECK (final, 11:27 UTC)
+
+(1) VERDICTS (all literature-based; PROVED means a textbook fact restated, not a new proof)
+- M-a (repair synthesis + anti-unified schemas): KNOWN TECHNIQUE IN NEW COMBINATION. Anti-unifying fix pairs into a generality lattice is Getafix; inferring transforms and selecting them for coverage against search-space size is Genesis; anti-unification is also used for library learning (babble). What is new is the source of the schemas: the engine's own validated repairs (a DreamCoder-style bootstrap) instead of human patches. Residual uncertainty: medium. One generic search for "library learning for program repair" found nothing.
+- M-b (self-knockout): KNOWN TECHNIQUE IN NEW COMBINATION.
+  - Turning fixes into fault operators: Brown et al. 2017; Tufano et al. 2019.
+  - Perturbing the program under repair itself: SelfAPR.
+  - Mutation operators used as repair operators: Debroy & Wong 2010.
+  - Using recovery as a retention gate is POSSIBLY NEW but circular. If the planted fault is the exact inverse of schema s, s recovers it by construction (PROVED). The test then measures only localization and ranking, not coverage of future mechanisms. BIFI states the same problem: data from heuristic corruption does not carry over to real errors.
+  - Fix: plant faults from operators other than s's own inverse, and count false recoveries to measure specificity.
+- M-c (lawful experiments + abstention): KNOWN.
+  - Distinguishing inputs: Jha et al. 2010; DiffTGen; Fix2Fit (crash-freedom as the trusted oracle, closest APR analogue); InPaFer.
+  - Abstention: KWIK.
+  - Exact deterministic model of "no lawful source": limited membership queries that answer "I don't know" on an adversarially chosen set (Angluin, Krikis, Sloan, Turan 1997). That model still assumes an equivalence oracle; the sprint has none.
+  - Tight-bound vs true-bound: the two repairs differ only on inputs in the version-space gap. With no lawful source for that gap, the correct output is to abstain (PROVED, elementary). The 2/8 incorrect admissions are the known plausible-but-incorrect patch / overfitting class (Qi et al. 2015; Smith et al. 2015). The engine returns the most specific consistent hypothesis (the S-boundary of the version space). No minimal-change bias (DirectFix, Qlose) fixes this.
+- M-d (conflict pairs -> feature construction): KNOWN. The closest match is PIE (PLDI 2016): a conflict (same feature vector, different label) triggers synthesis of a new feature. Other precedents: the L* consistency check adds a distinguishing column; CEGAR splits dead-end from bad states; Utgoff's STABB shifts bias when the version space is empty; Soar impasses. Conflict pair => insufficiency: PROVED (trivial). "Which capability is missing" can be answered only within a supplied meta-grammar (Mitchell 1980; Lenat & Brown 1984): OPEN / CONJECTURED impossible otherwise.
+- M-e (knowledge = moved reach under conservation): KNOWN.
+  - Conservation: Schaffer 1994; NFL; Kraft-constrained Levin search.
+  - Bits measure: Solomonoff's conceptual jump size.
+  - Learned search distributions: adaptive Levin search (1997).
+  - Retention by savings minus match cost: Minton 1990.
+  - Worst-case robustness by dovetailing: Kao, Ma, Sipser, Yin.
+  - Caveat: Rao, Gordon, Spears 1995 show the averaged conservation law matters only under a uniformly random universe. The sprint's worst-case reach version survives that critique but says nothing about which tasks are likely.
+- M-f (K x lattice-height mistake bound): KNOWN when each gap's class can be identified. It is the elimination-algorithm argument (Littlestone 1988) applied per class, with height bounded by the LGG lattice (Plotkin/Reynolds); the adversary lower bound is standard. With unobservable class membership the problem becomes k-minimal multiple generalization (Arimura, Shinohara, Otsuki 1994), and in general it meets k-term-DNF hardness (Pitt & Valiant 1988): an efficient algorithm is OPEN. Positive-only evidence cannot detect over-generalization (Gold, Angluin), so the gate must supply negative evidence.
+- OVERALL (CONJECTURED): no mechanism is new as a principle. The defensible claim is the combination: a deterministic, charged-check-accounted, lawful-oracle repair engine combining PIE/L*-style conflict-driven features, Getafix/Genesis schemas, DreamCoder-style bootstrapping, Minton-style utility retention and Kao-style dovetailed fallback.
+
+(2) KEY NUMBERS
+- 26 generic web searches; no project text sent.
+- 30 citations verified online, marked [V] (several lines carry more than one); the remaining items are marked [U] (from memory).
+- 1 memory error found and fixed: InPaFer is ICSME 2021 (pp. 239-250), not JSS. Expect about 1 in 20 of the [U] items to be wrong.
+- Prior-art numbers:
+  - DiffTGen flagged 39/79 likely-incorrect patches even with a reference oracle.
+  - Fix2Fit reports patch-space reduction up to 60%, and 93% when a few generated tests have oracles.
+  - Stitch is 3-4 orders of magnitude faster than DreamCoder's library learning.
+
+(3) FAILED / WEAK
+- No search that would show novelty (a positive "nobody did X") is reliable. The single probe for library learning in APR is weak evidence.
+- Venues not confirmed online: Solomonoff 1989 (seen only in secondary sources), SODA 1994 pages for Kao et al., Strehl's authorship of KWIK.
+
+(4) UNFINISHED
+- [U] items not checked online: CEGAR, Littlestone, Plotkin/Reynolds, DreamCoder, OOPS, Goedel machine, Popper, Metagol, Cropper 2020, Korf, Soar, Shapiro, de Kleer/Reiter, PATCH-SIM, Opad, test-equivalence, Qlose, LILO, Pitt & Valiant, Gold, Angluin 1980/1987, Goldman & Kearns, Lykouris/Purohit.
+- No deeper search for symbolic self-validated operator acquisition in hyper-heuristics.
+
+8 MOST IMPORTANT CITATIONS
+1. S. Padhi, R. Sharma, T. Millstein, "Data-driven precondition inference with learned features", PLDI 2016, pp. 42-56 [V] (M-d)
+2. J. Bader, A. Scott, M. Pradel, S. Chandra, "Getafix: Learning to fix bugs automatically", PACMPL 3 OOPSLA 2019, art. 159 [V] (M-a)
+3. F. Long, P. Amidon, M. Rinard, "Automatic inference of code transforms for patch generation", ESEC/FSE 2017 [V] (M-a, M-e)
+4. D. B. Brown, M. Vaughn, B. Liblit, T. Reps, "The care and feeding of wild-caught mutants", ESEC/FSE 2017 [V] (M-b)
+5. S. Jha, S. Gulwani, S. Seshia, A. Tiwari, "Oracle-guided component-based program synthesis", ICSE 2010, pp. 215-224 [V] (M-c)
+6. D. Angluin, M. Krikis, R. Sloan, G. Turan, "Malicious omissions and errors in answers to membership queries", MLJ 28:211-255, 1997 [V] (M-c)
+7. S. Minton, "Quantitative results concerning the utility of explanation-based learning", AIJ 42:363-391, 1990 [V] (M-e)
+8. H. Arimura, T. Shinohara, S. Otsuki, "Finding minimal generalizations for unions of pattern languages...", STACS 1994, LNCS 775, pp. 649-660 [V] (M-f)
+Runners-up: Schaffer ICML 1994 [V]; P. Utgoff 1986 [V]; X. Gao, S. Mechtaev, A. Roychoudhury, Fix2Fit, ISSTA 2019 [V]; M. Yasunaga, P. Liang, BIFI, ICML 2021 [V].
+
+(5) FILES
+- /home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus9_prior_art/PRIOR_ART.md (sections 0-8: verdict table, per-mechanism prior art, the six questions vs prior art, verification log)
+- /home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus9_prior_art/COMPARISON_TABLE.md (sprint engine vs DreamCoder, CEGIS, CEGAR, L*, Popper, Genesis, Getafix, OOPS, PIE, Minton EBL/Soar, compared on what is supplied, what is acquired, how insufficiency is detected, how experiments are chosen, how growth is controlled, and guarantees)

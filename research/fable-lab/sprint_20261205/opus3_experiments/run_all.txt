@@ -1,0 +1,121 @@
+{
+"baseline": {
+"admit_exact": 62,
+"admit_wrong": 138
+},
+"by_sources": {
+"L": {
+"admit_exact": 0,
+"admit_wrong": 0,
+"abstain_cert": 200,
+"abstain_other": 0,
+"checks": 0,
+"evals": 172514
+},
+"LG": {
+"admit_exact": 81,
+"admit_wrong": 119,
+"abstain_cert": 0,
+"abstain_other": 0,
+"checks": 281,
+"evals": 86924
+},
+"LQ": {
+"admit_exact": 0,
+"admit_wrong": 0,
+"abstain_cert": 200,
+"abstain_other": 0,
+"checks": 31,
+"evals": 525452
+},
+"LN": {
+"admit_exact": 43,
+"admit_wrong": 0,
+"abstain_cert": 157,
+"abstain_other": 0,
+"checks": 0,
+"evals": 112883
+},
+"LNQ": {
+"admit_exact": 59,
+"admit_wrong": 0,
+"abstain_cert": 141,
+"abstain_other": 0,
+"checks": 33,
+"evals": 167919
+},
+"LNPQ": {
+"admit_exact": 74,
+"admit_wrong": 0,
+"abstain_cert": 126,
+"abstain_other": 0,
+"checks": 27,
+"evals": 152217
+},
+"LNW": {
+"admit_exact": 150,
+"admit_wrong": 49,
+"abstain_cert": 0,
+"abstain_other": 1,
+"checks": 0,
+"evals": 99105
+},
+"LS": {
+"admit_exact": 104,
+"admit_wrong": 35,
+"abstain_cert": 48,
+"abstain_other": 13,
+"checks": 0,
+"evals": 107426
+},
+"LP": {
+"admit_exact": 11,
+"admit_wrong": 0,
+"abstain_cert": 189,
+"abstain_other": 0,
+"checks": 0,
+"evals": 115706
+},
+"LNP": {
+"admit_exact": 59,
+"admit_wrong": 0,
+"abstain_cert": 141,
+"abstain_other": 0,
+"checks": 0,
+"evals": 109679
+},
+"LNS": {
+"admit_exact": 115,
+"admit_wrong": 15,
+"abstain_cert": 37,
+"abstain_other": 33,
+"checks": 0,
+"evals": 101813
+},
+"LNSP": {
+"admit_exact": 121,
+"admit_wrong": 11,
+"abstain_cert": 31,
+"abstain_other": 37,
+"checks": 0,
+"evals": 100805
+},
+"LNWSP": {
+"admit_exact": 114,
+"admit_wrong": 10,
+"abstain_cert": 0,
+"abstain_other": 76,
+"checks": 0,
+"evals": 99105
+}
+}
+}
+{"n_random": 90, "greedy_eq_opt": 88, "greedy_minus_opt_max": 1, "opt_eq_lb": 86, "sum_opt": 286, "sum_greedy": 288, "sum_naive": 470, "sum_lb": 282}
+{'kind': 'singleton', 'm': 4, 'n': 3, 'classes': 4, 'lb_log2': 2, 'opt_worst': 3, 'greedy_worst': 3, 'greedy_avg': 2.25, 'naive_worst': 3, 'naive_avg': 2.25, 'opt_states': 11}
+{'kind': 'singleton', 'm': 8, 'n': 7, 'classes': 8, 'lb_log2': 3, 'opt_worst': 7, 'greedy_worst': 7, 'greedy_avg': 4.375, 'naive_worst': 7, 'naive_avg': 4.375, 'opt_states': 135}
+{'kind': 'singleton', 'm': 12, 'n': 11, 'classes': 12, 'lb_log2': 4, 'opt_worst': 11, 'greedy_worst': 11, 'greedy_avg': 6.417, 'naive_worst': 11, 'naive_avg': 6.417, 'opt_states': 2059}
+{'kind': 'threshold', 'm': 8, 'n': 8, 'classes': 8, 'lb_log2': 3, 'opt_worst': 3, 'greedy_worst': 3, 'greedy_avg': 3.0, 'naive_worst': 7, 'naive_avg': 4.375, 'opt_states': 36}
+{'kind': 'threshold', 'm': 16, 'n': 16, 'classes': 16, 'lb_log2': 4, 'opt_worst': 4, 'greedy_worst': 4, 'greedy_avg': 4.0, 'naive_worst': 15, 'naive_avg': 8.438, 'opt_states': 136}
+{'kind': 'threshold', 'm': 32, 'n': 32, 'classes': 32, 'lb_log2': 5, 'opt_worst': None, 'greedy_worst': 5, 'greedy_avg': 5.0, 'naive_worst': 31, 'naive_avg': 16.469, 'opt_states': 0}
+{"value_set": {"n": 40, "target_unique_on_corpus": 0, "mean_target_class": 5.28, "mean_survivors_labels": 10.65, "sum_greedy_worst": 74}, "route_coarse": {"n": 40, "target_unique_on_corpus": 0, "mean_target_class": 16.68, "mean_survivors_labels": 19.82, "sum_greedy_worst": 44}, "route_fine": {"n": 40, "target_unique_on_corpus": 0, "mean_target_class": 10.68, "mean_survivors_labels": 13.97, "sum_greedy_worst": 44}}
+{"lawful_band": {"exact": 60, "wrong": 0, "abstain": 0, "checks": 108}, "refused_band": {"exact": 17, "wrong": 0, "abstain": 43, "checks": 159}}

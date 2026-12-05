@@ -1,0 +1,87 @@
+W3_INSTRUMENT: generic instrument + generic decoder under EDv0 accounting (budget 64 charged checks per gap)
+Dir: /home/user/Self-Evolving/research/fable-lab/sprint_20261205/w3_instrument  (copy of opus2_repair_synth + new files)
+Reproduce: python3 edv0_baselines.py && python3 instrument.py && python3 analyse_w3.py   (~40 s on 4 cores, stdlib only). A second full run gave identical verdicts, charges, N0 and N_consistent.
+
+SETUP
+- Same 87 knockouts as opus2 (rsynth.build_suite, seeds 0-1 construction / 2-3 later). The learner sees the deficient program P,
+  the 40 labelled dev examples, and an unlabelled corpus (opus2's closed-channel pool: 300 inputs, seed 9000+s).
+  It never sees T and never queries T on arbitrary inputs. A label lookup of one corpus input costs 1 check.
+- Accounting: probe build + replay = 1; each candidate build + dev check = 1; each corpus label lookup = 1; gate submit = 1.
+- INSTRUMENT (one build, 1 check): for every expression site of P (mean 26.2 sites, 9.3 boolean), record its value on every
+  dev+corpus input; for boolean sites, also record the outcome with the site forced to the opposite value (angelic bit on dev).
+  Real cost per gap: mean 3071 forced re-executions (max 4044), mean 10,243 values recorded.
+- DECODER (generic, no per-mechanism code): enumerates opus2's B2 single-edit grammar (leaf relabel int/off/op/lab, head change,
+  and/or swap, unwrap, wrap with pool condition, delete/swap/insert statement; mean N0 = 2^14.9, about 30k edits) and decides
+  consistency of each edit FROM READINGS ONLY: an edit inside boolean site b changes the outcome only through b's value, so
+  it passes example j iff its new b-value (recomputed from recorded sibling values; fresh evaluation only for the new filler)
+  lies in the angelic set A_j(b). Statement-level edits use the recorded guard values. Sites with some A_j(b) empty are
+  pruned (localisation; mean 12,450 edits pruned per gap). Decoder compute: mean 17,971 edits examined, 182,646 fresh node
+  evaluations per gap (B2 for comparison: 3,466 program runs per gap). No build happens during decoding.
+- Exactness of the decoder: PROVED by the locality argument above (deterministic, side-effect-free interpreter). Checked offline
+  (uncharged): 0 of 1,565 decoded candidates fail dev when built; 0 of 5,305 sampled non-decoded edits pass dev.
+- Admission: min-cost decoded tier; candidates grouped by their PREDICTED corpus behaviour (also from readings); split by corpus
+  label lookups (W3_query) or claim CLASS (W3_noquery); then 1 build + dev check and 1 gate submit.
+- Two-edit fallback: if nothing decodes, rank partial fixes (keep all passing, fix >= 1 failing) from the same readings,
+  build and probe the best (1 check each, up to 8), decode again.
+
+TABLE (87 gaps, EDv0 accounting, budget 64)
+method        | solved<=64 | exact | behav | class ok/wrong | wrong-acc | gate-rej | abstain | charged mean | max
+B1 templates  |   0        |  48   |  6    |   -            |   4       |   2      |  27     | 7,934        | 41,702
+B2 generic    |  16        |  71   |  1    |   -            |   2       |   2      |  11     |   275.5      |    642
+W3 query      |  79        |  78   |  1    |   0/0          |   1       |   4      |   3     |     3.63     |      9
+W3 no-query   |  70        |  69   |  1    |   9/2          |   0       |   3      |   3     |     3.24     |      9
+(B1/B2 = opus2 rows with charged = candidate dev checks + queries + submits; B2's 16 are label 12, delstmt 3, swap 1.
+ B2's own angelic localisation was uncharged in opus2, and it still needed 274 candidate checks per gap on average.)
+W3 query uses 23 corpus label lookups in total and 125 probes (87 + 38 follow-up probes in the two-edit tier).
+
+BY CLASS (W3 query): arith 2/2 exact, const 12/12, disjunct 3/3, label 12/12, mask 7/7, offset 12/12, opswap 11 exact + 1 behav,
+swap 4/4, two_edit 11/11 (all through 2 probes, 4 checks), delstmt 4 exact / 4 gate-rej / 1 wrong-acc / 3 abstain. Max 6 checks
+outside delstmt.
+
+BITS LEDGER (first probe; bits = log2 N0 - log2 N_consistent)
+class    | log2 N0 | N_consistent per gap                    | bits mean
+arith    | 15.07   | 7,5                                     | 12.50
+const    | 14.91   | 3,7,7,2,5,2,2,2,1,3,13,7                | 13.11
+delstmt  | 14.56   | 4,0,0,2,0,0,0,0,10,10,3,13              | 12.30 (6 gaps: 0 consistent)
+disjunct | 14.93   | 3,3,5                                   | 13.10
+label    | 14.91   | 2,1,1,2,1,1,1,2,7,2,2,5                 | 14.07
+mask     | 14.91   | 7,2,2,4,1,265,267                       | 11.63
+offset   | 14.91   | 1,6,6,28,7,1,2,1,1,7,268,20             | 12.50
+opswap   | 14.91   | 12,1,5,4,1,2,1,72,1,9,2,381             | 12.59
+swap     | 14.69   | 2,16,1,13                               | 12.51
+two_edit | 14.87   | 0 in all 11 (no single edit consistent) | n/a
+All 70 gaps with N_consistent > 0: one probe supplies mean 12.81 bits (min 6.81, max 14.97) for 1 charged check.
+
+ANSWER: DOES A GENERIC INSTRUMENT PLUS A GENERIC DECODER BRING GENERIC REPAIR INSIDE THE EDv0 BUDGET OF 64?
+CONFIRMED on this suite (EXPERIMENTALLY SUPPORTED, toy language): 79/87 solved within 64 (max 9 checks, mean 3.63) vs B2 16/87
+and B1 0/87, with no per-mechanism operator. Caveat that bounds the claim: the gain exists only in the CHARGED unit. One probe
+costs about 3k forced re-executions and the decoder about 18k readings-based edit checks per gap, more raw compute than B2.
+Compute is moved from builds to replays; the result holds iff a build is the expensive step and a replay/forcing is cheap.
+
+FAILURES (where the generic decoder fails, and why)
+- Two-edit faults: single-edit decoding fails on 11/11 (0 consistent edits, correctly reported). Repaired by a 2-probe chain
+  (decode partial fix, build+probe it, decode again): 11/11 exact at 4 checks. That is not a single-probe decoder.
+- Deleted statements: 8/12 not solved. Most deleted statements have a compound guard (and of 2-3 comparisons), and the
+  grammar's condition pool holds atomic comparisons only. Where the guard is atomic (s2_delstmt_2), a cheaper dev-consistent
+  edit outranks the re-insertion. So the decoded edits are approximations that pass dev but not gate (4), are wrong on
+  held-out (1: s3_delstmt_1), or nothing decodes even after 8 follow-up probes (3). The cause is the grammar or the cost
+  order, not the instrument: every decoded edit was dev-consistent, as the locality argument says it must be.
+- CLASS claims (no-query mode): 11, all sets (mixed sites/ops), none a single-site [S,G] interval; 9 contain T's behaviour, 2 do not
+  (delstmt). The [S,G] interval typing never applied here because every const gap decoded to 1 min-cost candidate.
+
+PROOF (PROVED, standard). A deterministic engine's state after B adaptive observations is a function of the outcome sequence
+(o_1..o_B), o_i in an alphabet of size k_i (the choice of observation i may depend on o_1..o_{i-1}; the bound holds on every
+branch). By induction there are at most prod k_i outcome sequences, so at most prod k_i distinct final states, so it can single
+out a target among at most prod k_i candidates; worst case needs sum log2 k_i >= log2 N. A pass/fail test of one candidate is a
+path-shaped decision tree (only 'fail' continues): B tests give B+1 leaves, B of which name a candidate, so it reaches at most B
+candidates whatever operators or schemas order them. A probe with a vector-valued reading has a large alphabet; here it
+removed about 12.8 bits, i.e. about 2^12.8 candidate checks' worth, in 1 check.
+
+PRIOR ART (nothing here is new as a principle): decision-tree/counting lower bounds (Shannon; the sorting log2 n! bound; Knuth);
+version spaces with S/G boundaries (Mitchell 1982); query learning (Angluin 1988); CEGIS (Solar-Lezama 2006); angelic debugging
+(Chandra et al. ICSE 2011); predicate switching (Zhang, Gupta, Gupta ICSE 2006); value replacement (Jeffrey et al. 2008);
+SemFix (Nguyen et al. ICSE 2013), DirectFix (2015), Angelix (Mechtaev et al. ICSE 2016) and Nopol (Xuan et al. 2016) for angelic
+values plus repair synthesis; spectrum-based localisation (Tarantula, Jones and Harrold 2005; Ochiai, Abreu et al. 2007).
+
+FILES: instrument.py, edv0_baselines.py, analyse_w3.py, results_w3.json, results_edv0_baselines.json, summary_w3.txt,
+run_w3.txt, REPORT.txt (rsynth.py and the opus2 files are unmodified copies).

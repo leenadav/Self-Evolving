@@ -1,0 +1,4609 @@
+{
+ "per_gap": [
+  {
+   "seed": 0,
+   "cls": "tighten_le",
+   "site": "('P2', 4)",
+   "generic_checks": 1036,
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 243
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 243
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 243
+   }
+  },
+  {
+   "seed": 0,
+   "cls": "tighten_len",
+   "site": "('P5', 0)",
+   "generic_checks": 5,
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 14
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 14
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 14
+   }
+  },
+  {
+   "seed": 0,
+   "cls": "const",
+   "site": "('P2', 3)",
+   "generic_checks": 1010,
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 0,
+   "cls": "set_remove",
+   "site": "('P0', 6)",
+   "generic_checks": 1544,
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 0,
+   "cls": "unregister",
+   "site": "('dispatch', 26, 'P5')",
+   "generic_checks": 1,
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 1,
+   "cls": "tighten_le",
+   "site": "('P2', 2)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 7
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 7
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 7
+   }
+  },
+  {
+   "seed": 1,
+   "cls": "tighten_len",
+   "site": "('P5', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 6
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 6
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 6
+   }
+  },
+  {
+   "seed": 1,
+   "cls": "const",
+   "site": "('P4', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 1,
+   "cls": "set_remove",
+   "site": "('P5', 1)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 1,
+   "cls": "unregister",
+   "site": "('dispatch', 51, 'P4')",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 2,
+   "cls": "tighten_le",
+   "site": "('P4', 4)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 2,
+   "cls": "tighten_len",
+   "site": "('P5', 0)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 11
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 11
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 11
+   }
+  },
+  {
+   "seed": 2,
+   "cls": "const",
+   "site": "('P5', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 2,
+   "cls": "set_remove",
+   "site": "('P0', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 2,
+   "cls": "unregister",
+   "site": "('dispatch', 108, 'P2')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 3,
+   "cls": "tighten_le",
+   "site": "('P4', 3)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 3,
+   "cls": "tighten_len",
+   "site": "('P4', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 2
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 2
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 2
+   }
+  },
+  {
+   "seed": 3,
+   "cls": "const",
+   "site": "('P5', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 3,
+   "cls": "set_remove",
+   "site": "('P1', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 3,
+   "cls": "unregister",
+   "site": "('dispatch', 185, 'P4')",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 4,
+   "cls": "tighten_le",
+   "site": "('P3', 2)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 4,
+   "cls": "tighten_len",
+   "site": "('P2', 0)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 4,
+   "cls": "const",
+   "site": "('P4', 7)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 4,
+   "cls": "set_remove",
+   "site": "('P0', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 4,
+   "cls": "unregister",
+   "site": "('dispatch', 139, 'P4')",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 5,
+   "cls": "tighten_le",
+   "site": "('P2', 4)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 35
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 35
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 35
+   }
+  },
+  {
+   "seed": 5,
+   "cls": "tighten_len",
+   "site": "('P3', 0)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 2
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 2
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 2
+   }
+  },
+  {
+   "seed": 5,
+   "cls": "const",
+   "site": "('P0', 7)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 5,
+   "cls": "set_remove",
+   "site": "('P3', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 5,
+   "cls": "unregister",
+   "site": "('dispatch', 231, 'P2')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 6,
+   "cls": "tighten_le",
+   "site": "('P3', 1)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 110
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 110
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 110
+   }
+  },
+  {
+   "seed": 6,
+   "cls": "tighten_len",
+   "site": "('P4', 0)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 6,
+   "cls": "const",
+   "site": "('P4', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 6,
+   "cls": "set_remove",
+   "site": "('P1', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 6,
+   "cls": "unregister",
+   "site": "('dispatch', 114, 'P3')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 7,
+   "cls": "tighten_le",
+   "site": "('P2', 2)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 33
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 33
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 33
+   }
+  },
+  {
+   "seed": 7,
+   "cls": "tighten_len",
+   "site": "('P4', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 7
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 7
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 7
+   }
+  },
+  {
+   "seed": 7,
+   "cls": "const",
+   "site": "('P0', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 7,
+   "cls": "set_remove",
+   "site": "('P4', 3)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 7,
+   "cls": "unregister",
+   "site": "('dispatch', 9, 'P1')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 8,
+   "cls": "tighten_le",
+   "site": "('P3', 6)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 139
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 139
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 139
+   }
+  },
+  {
+   "seed": 8,
+   "cls": "tighten_len",
+   "site": "('P0', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 10
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 10
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 10
+   }
+  },
+  {
+   "seed": 8,
+   "cls": "const",
+   "site": "('P5', 4)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 8,
+   "cls": "set_remove",
+   "site": "('P4', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 8,
+   "cls": "unregister",
+   "site": "('dispatch', 114, 'P3')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 9,
+   "cls": "tighten_le",
+   "site": "('P0', 4)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 66
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 66
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 66
+   }
+  },
+  {
+   "seed": 9,
+   "cls": "tighten_len",
+   "site": "('P2', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 7
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 7
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 7
+   }
+  },
+  {
+   "seed": 9,
+   "cls": "const",
+   "site": "('P3', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 9,
+   "cls": "set_remove",
+   "site": "('P5', 4)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 9,
+   "cls": "unregister",
+   "site": "('dispatch', 190, 'P4')",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 10,
+   "cls": "tighten_le",
+   "site": "('P1', 6)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 70
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 70
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 70
+   }
+  },
+  {
+   "seed": 10,
+   "cls": "tighten_len",
+   "site": "('P5', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 6
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 6
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 6
+   }
+  },
+  {
+   "seed": 10,
+   "cls": "const",
+   "site": "('P4', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 10,
+   "cls": "set_remove",
+   "site": "('P1', 5)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 10,
+   "cls": "unregister",
+   "site": "('dispatch', 64, 'P4')",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 11,
+   "cls": "tighten_le",
+   "site": "('P4', 5)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 11,
+   "cls": "tighten_len",
+   "site": "('P5', 0)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 11,
+   "cls": "const",
+   "site": "('P0', 4)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 11,
+   "cls": "set_remove",
+   "site": "('P4', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 11,
+   "cls": "unregister",
+   "site": "('dispatch', 46, 'P5')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 12,
+   "cls": "tighten_le",
+   "site": "('P2', 3)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 30
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 30
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 30
+   }
+  },
+  {
+   "seed": 12,
+   "cls": "tighten_len",
+   "site": "('P4', 0)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 14
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 14
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 14
+   }
+  },
+  {
+   "seed": 12,
+   "cls": "const",
+   "site": "('P1', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 12,
+   "cls": "set_remove",
+   "site": "('P5', 4)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 12,
+   "cls": "unregister",
+   "site": "('dispatch', 38, 'P2')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 13,
+   "cls": "tighten_le",
+   "site": "('P5', 2)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 13,
+   "cls": "tighten_len",
+   "site": "('P2', 0)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 13,
+   "cls": "const",
+   "site": "('P4', 4)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 13,
+   "cls": "set_remove",
+   "site": "('P3', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 13,
+   "cls": "unregister",
+   "site": "('dispatch', 196, 'P2')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 14,
+   "cls": "tighten_le",
+   "site": "('P4', 4)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 199
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 199
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 199
+   }
+  },
+  {
+   "seed": 14,
+   "cls": "tighten_len",
+   "site": "('P1', 0)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 14,
+   "cls": "const",
+   "site": "('P4', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 14,
+   "cls": "set_remove",
+   "site": "('P0', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 14,
+   "cls": "unregister",
+   "site": "('dispatch', 66, 'P3')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 15,
+   "cls": "tighten_le",
+   "site": "('P4', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 5
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 5
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 5
+   }
+  },
+  {
+   "seed": 15,
+   "cls": "tighten_len",
+   "site": "('P4', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 7
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 7
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 7
+   }
+  },
+  {
+   "seed": 15,
+   "cls": "const",
+   "site": "('P4', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 15,
+   "cls": "set_remove",
+   "site": "('P0', 4)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 15,
+   "cls": "unregister",
+   "site": "('dispatch', 27, 'P0')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 16,
+   "cls": "tighten_le",
+   "site": "('P1', 1)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 8
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 8
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 8
+   }
+  },
+  {
+   "seed": 16,
+   "cls": "tighten_len",
+   "site": "('P5', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 9
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 9
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 9
+   }
+  },
+  {
+   "seed": 16,
+   "cls": "const",
+   "site": "('P3', 5)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 16,
+   "cls": "set_remove",
+   "site": "('P1', 6)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 16,
+   "cls": "unregister",
+   "site": "('dispatch', 100, 'P2')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 17,
+   "cls": "tighten_le",
+   "site": "('P3', 4)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 17,
+   "cls": "tighten_len",
+   "site": "('P5', 0)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 12
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 12
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 12
+   }
+  },
+  {
+   "seed": 17,
+   "cls": "const",
+   "site": "('P1', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 17,
+   "cls": "set_remove",
+   "site": "('P2', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 17,
+   "cls": "unregister",
+   "site": "('dispatch', 49, 'P5')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 18,
+   "cls": "tighten_le",
+   "site": "('P4', 4)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 18,
+   "cls": "tighten_len",
+   "site": "('P2', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 18,
+   "cls": "const",
+   "site": "('P1', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 18,
+   "cls": "set_remove",
+   "site": "('P3', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 18,
+   "cls": "unregister",
+   "site": "('dispatch', 165, 'P1')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 19,
+   "cls": "tighten_le",
+   "site": "('P4', 5)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 19,
+   "cls": "tighten_len",
+   "site": "('P4', 0)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 4
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 4
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 4
+   }
+  },
+  {
+   "seed": 19,
+   "cls": "const",
+   "site": "('P3', 5)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 19,
+   "cls": "set_remove",
+   "site": "('P3', 4)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 19,
+   "cls": "unregister",
+   "site": "('dispatch', 55, 'P2')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 20,
+   "cls": "tighten_le",
+   "site": "('P4', 3)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 234
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 234
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 234
+   }
+  },
+  {
+   "seed": 20,
+   "cls": "tighten_len",
+   "site": "('P5', 0)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 12
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 12
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 12
+   }
+  },
+  {
+   "seed": 20,
+   "cls": "const",
+   "site": "('P5', 5)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 20,
+   "cls": "set_remove",
+   "site": "('P3', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 20,
+   "cls": "unregister",
+   "site": "('dispatch', 104, 'P4')",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 21,
+   "cls": "tighten_le",
+   "site": "('P0', 2)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 21,
+   "cls": "tighten_len",
+   "site": "('P0', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 11
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 11
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 11
+   }
+  },
+  {
+   "seed": 21,
+   "cls": "const",
+   "site": "('P2', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 21,
+   "cls": "set_remove",
+   "site": "('P2', 1)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 21,
+   "cls": "unregister",
+   "site": "('dispatch', 136, 'P0')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 22,
+   "cls": "tighten_le",
+   "site": "('P5', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 116
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 116
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 116
+   }
+  },
+  {
+   "seed": 22,
+   "cls": "tighten_len",
+   "site": "('P1', 0)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 22,
+   "cls": "const",
+   "site": "('P2', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 22,
+   "cls": "set_remove",
+   "site": "('P3', 5)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 22,
+   "cls": "unregister",
+   "site": "('dispatch', 239, 'P2')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 23,
+   "cls": "tighten_le",
+   "site": "('P5', 3)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 23,
+   "cls": "tighten_len",
+   "site": "('P1', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 4
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 4
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 4
+   }
+  },
+  {
+   "seed": 23,
+   "cls": "const",
+   "site": "('P4', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 23,
+   "cls": "set_remove",
+   "site": "('P5', 5)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 23,
+   "cls": "unregister",
+   "site": "('dispatch', 126, 'P0')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 24,
+   "cls": "tighten_le",
+   "site": "('P5', 2)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 24,
+   "cls": "tighten_len",
+   "site": "('P4', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 24,
+   "cls": "const",
+   "site": "('P5', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 24,
+   "cls": "set_remove",
+   "site": "('P5', 4)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 24,
+   "cls": "unregister",
+   "site": "('dispatch', 124, 'P2')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 25,
+   "cls": "tighten_le",
+   "site": "('P2', 2)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 60
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 60
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 60
+   }
+  },
+  {
+   "seed": 25,
+   "cls": "tighten_len",
+   "site": "('P2', 0)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 14
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 14
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 14
+   }
+  },
+  {
+   "seed": 25,
+   "cls": "const",
+   "site": "('P4', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 25,
+   "cls": "set_remove",
+   "site": "('P1', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 25,
+   "cls": "unregister",
+   "site": "('dispatch', 53, 'P3')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 26,
+   "cls": "tighten_le",
+   "site": "('P1', 3)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 86
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 86
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 86
+   }
+  },
+  {
+   "seed": 26,
+   "cls": "tighten_len",
+   "site": "('P0', 0)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 26,
+   "cls": "const",
+   "site": "('P2', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 26,
+   "cls": "set_remove",
+   "site": "('P1', 4)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 26,
+   "cls": "unregister",
+   "site": "('dispatch', 100, 'P5')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 27,
+   "cls": "tighten_le",
+   "site": "('P3', 2)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 60
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 60
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 60
+   }
+  },
+  {
+   "seed": 27,
+   "cls": "tighten_len",
+   "site": "('P4', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 5
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 5
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 5
+   }
+  },
+  {
+   "seed": 27,
+   "cls": "const",
+   "site": "('P2', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 27,
+   "cls": "set_remove",
+   "site": "('P4', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 27,
+   "cls": "unregister",
+   "site": "('dispatch', 139, 'P4')",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 28,
+   "cls": "tighten_le",
+   "site": "('P0', 2)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 57
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 57
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 57
+   }
+  },
+  {
+   "seed": 28,
+   "cls": "tighten_len",
+   "site": "('P5', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 28,
+   "cls": "const",
+   "site": "('P4', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 28,
+   "cls": "set_remove",
+   "site": "('P2', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 28,
+   "cls": "unregister",
+   "site": "('dispatch', 119, 'P0')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 29,
+   "cls": "tighten_le",
+   "site": "('P4', 4)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 215
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 215
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 215
+   }
+  },
+  {
+   "seed": 29,
+   "cls": "tighten_len",
+   "site": "('P1', 0)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 29,
+   "cls": "const",
+   "site": "('P1', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 29,
+   "cls": "set_remove",
+   "site": "('P4', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 29,
+   "cls": "unregister",
+   "site": "('dispatch', 158, 'P3')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 30,
+   "cls": "tighten_le",
+   "site": "('P2', 1)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 30,
+   "cls": "tighten_len",
+   "site": "('P4', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 10
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 10
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 10
+   }
+  },
+  {
+   "seed": 30,
+   "cls": "const",
+   "site": "('P4', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 30,
+   "cls": "set_remove",
+   "site": "('P4', 1)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 30,
+   "cls": "unregister",
+   "site": "('dispatch', 154, 'P5')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 31,
+   "cls": "tighten_le",
+   "site": "('P3', 3)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 31,
+   "cls": "tighten_len",
+   "site": "('P2', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 2
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 2
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 2
+   }
+  },
+  {
+   "seed": 31,
+   "cls": "const",
+   "site": "('P1', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 31,
+   "cls": "set_remove",
+   "site": "('P1', 5)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 31,
+   "cls": "unregister",
+   "site": "('dispatch', 142, 'P2')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 32,
+   "cls": "tighten_le",
+   "site": "('P1', 2)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 26
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 26
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 26
+   }
+  },
+  {
+   "seed": 32,
+   "cls": "tighten_len",
+   "site": "('P3', 0)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 32,
+   "cls": "set_remove",
+   "site": "('P0', 5)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 32,
+   "cls": "unregister",
+   "site": "('dispatch', 100, 'P0')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 33,
+   "cls": "tighten_le",
+   "site": "('P0', 4)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 22
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 22
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 22
+   }
+  },
+  {
+   "seed": 33,
+   "cls": "tighten_len",
+   "site": "('P3', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 10
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 10
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 10
+   }
+  },
+  {
+   "seed": 33,
+   "cls": "const",
+   "site": "('P1', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 33,
+   "cls": "set_remove",
+   "site": "('P1', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 33,
+   "cls": "unregister",
+   "site": "('dispatch', 70, 'P4')",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 34,
+   "cls": "tighten_le",
+   "site": "('P4', 1)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 71
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 71
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 71
+   }
+  },
+  {
+   "seed": 34,
+   "cls": "tighten_len",
+   "site": "('P1', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 9
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 9
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 9
+   }
+  },
+  {
+   "seed": 34,
+   "cls": "const",
+   "site": "('P5', 1)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 34,
+   "cls": "set_remove",
+   "site": "('P2', 5)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 34,
+   "cls": "unregister",
+   "site": "('dispatch', 22, 'P5')",
+   "status": "unobserved"
+  },
+  {
+   "seed": 35,
+   "cls": "tighten_le",
+   "site": "('P5', 1)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 35,
+   "cls": "tighten_len",
+   "site": "('P5', 0)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 12
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 12
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 12
+   }
+  },
+  {
+   "seed": 35,
+   "cls": "const",
+   "site": "('P4', 3)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 35,
+   "cls": "set_remove",
+   "site": "('P4', 4)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 35,
+   "cls": "unregister",
+   "site": "('dispatch', 167, 'P1')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 36,
+   "cls": "tighten_le",
+   "site": "('P1', 3)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 140
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 140
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 140
+   }
+  },
+  {
+   "seed": 36,
+   "cls": "tighten_len",
+   "site": "('P4', 0)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 36,
+   "cls": "const",
+   "site": "('P4', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 36,
+   "cls": "set_remove",
+   "site": "('P5', 4)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 36,
+   "cls": "unregister",
+   "site": "('dispatch', 222, 'P4')",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 1
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 2,
+    "width": 1
+   }
+  },
+  {
+   "seed": 37,
+   "cls": "tighten_le",
+   "site": "('P2', 3)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 37,
+   "cls": "tighten_len",
+   "site": "('P3', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 3
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 3
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 3
+   }
+  },
+  {
+   "seed": 37,
+   "cls": "const",
+   "site": "('P2', 2)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 37,
+   "cls": "set_remove",
+   "site": "('P4', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 37,
+   "cls": "unregister",
+   "site": "('dispatch', 170, 'P5')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 2,
+    "width": 0
+   }
+  },
+  {
+   "seed": 38,
+   "cls": "tighten_le",
+   "site": "('P5', 3)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 38,
+   "cls": "tighten_len",
+   "site": "('P0', 0)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 10
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 10
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 10
+   }
+  },
+  {
+   "seed": 38,
+   "cls": "const",
+   "site": "('P0', 4)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 38,
+   "cls": "set_remove",
+   "site": "('P3', 5)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 38,
+   "cls": "unregister",
+   "site": "('dispatch', 19, 'P1')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 39,
+   "cls": "tighten_le",
+   "site": "('P0', 1)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 39,
+   "cls": "tighten_len",
+   "site": "('P0', 0)",
+   "A_first_pass": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 6
+   },
+   "B_selfko": {
+    "exact": false,
+    "heldout_equal": true,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 6
+   },
+   "C_strict_interval": {
+    "exact": false,
+    "heldout_equal": false,
+    "claim_exact": false,
+    "checks": 1,
+    "width": 6
+   }
+  },
+  {
+   "seed": 39,
+   "cls": "const",
+   "site": "('P1', 1)",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  },
+  {
+   "seed": 39,
+   "cls": "set_remove",
+   "site": "('P5', 1)",
+   "status": "unobserved"
+  },
+  {
+   "seed": 39,
+   "cls": "unregister",
+   "site": "('dispatch', 49, 'P3')",
+   "A_first_pass": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "B_selfko": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   },
+   "C_strict_interval": {
+    "exact": true,
+    "heldout_equal": true,
+    "claim_exact": true,
+    "checks": 1,
+    "width": 0
+   }
+  }
+ ],
+ "arms": {
+  "A_first_pass": {
+   "checks": 177,
+   "gaps": 162,
+   "pass_dev": 162,
+   "exact": 123,
+   "heldout_equal": 138,
+   "false_exact_admission": 39,
+   "unobserved": 37
+  },
+  "B_selfko": {
+   "checks": 207,
+   "gaps": 162,
+   "pass_dev": 162,
+   "exact": 120,
+   "heldout_equal": 137,
+   "interval_admission": 49,
+   "interval_admission_truth_not_point": 32,
+   "unobserved": 37,
+   "false_exact_admission": 10
+  },
+  "C_strict_interval": {
+   "checks": 177,
+   "gaps": 162,
+   "pass_dev": 162,
+   "exact": 123,
+   "heldout_equal": 138,
+   "interval_admission": 64,
+   "interval_admission_truth_not_point": 39,
+   "unobserved": 37
+  }
+ },
+ "self_cost": {
+  "generic_checks": 3596,
+  "self_evals": 563416,
+  "self_planted": 1455,
+  "self_checks": 2332
+ },
+ "library": {
+  "tighten_le": {
+   "acquired_on": [
+    0,
+    "tighten_le"
+   ],
+   "generic_checks": 1036,
+   "census": {
+    "planted": 45,
+    "observed": 6,
+    "unreached_sites": 10,
+    "exact": {
+     "nice": 2
+    },
+    "behav_only": {
+     "tight": 6,
+     "loose": 6,
+     "mid": 6,
+     "nice": 4
+    },
+    "fail": {},
+    "checks": 24,
+    "mean_width": 104.83333333333333
+   },
+   "rule": "nice",
+   "retained": true,
+   "exact_claim_ok": false
+  },
+  "tighten_len": {
+   "acquired_on": [
+    0,
+    "tighten_len"
+   ],
+   "generic_checks": 5,
+   "census": {
+    "planted": 15,
+    "observed": 11,
+    "unreached_sites": 0,
+    "exact": {
+     "tight": 3,
+     "nice": 3
+    },
+    "behav_only": {
+     "loose": 11,
+     "mid": 11,
+     "tight": 8,
+     "nice": 8
+    },
+    "fail": {},
+    "checks": 44,
+    "mean_width": 10.909090909090908
+   },
+   "rule": "tight",
+   "retained": true,
+   "exact_claim_ok": false
+  },
+  "const": {
+   "acquired_on": [
+    0,
+    "const"
+   ],
+   "generic_checks": 1010,
+   "census": {
+    "planted": 15,
+    "observed": 15,
+    "unreached_sites": 0,
+    "exact": {
+     "tight": 15
+    },
+    "behav_only": {},
+    "fail": {},
+    "checks": 15,
+    "mean_width": null
+   },
+   "rule": "tight",
+   "retained": true,
+   "exact_claim_ok": true
+  },
+  "set_remove": {
+   "acquired_on": [
+    0,
+    "set_remove"
+   ],
+   "generic_checks": 1544,
+   "census": {
+    "planted": 9,
+    "observed": 9,
+    "unreached_sites": 0,
+    "exact": {
+     "tight": 9
+    },
+    "behav_only": {},
+    "fail": {},
+    "checks": 9,
+    "mean_width": null
+   },
+   "rule": "tight",
+   "retained": true,
+   "exact_claim_ok": true
+  },
+  "unregister": {
+   "acquired_on": [
+    0,
+    "unregister"
+   ],
+   "generic_checks": 1,
+   "census": {
+    "planted": 5,
+    "observed": 5,
+    "unreached_sites": 0,
+    "exact": {
+     "tight": 4
+    },
+    "behav_only": {
+     "tight": 1
+    },
+    "fail": {},
+    "checks": 6,
+    "mean_width": null
+   },
+   "rule": "tight",
+   "retained": true,
+   "exact_claim_ok": false
+  }
+ },
+ "calib": {},
+ "total_evals": 1380076,
+ "wall_s": 1.63
+}

@@ -1,0 +1,37 @@
+{
+ "T2_class_targets": {
+  "a1 a2 b": 1.585,
+  "a1 b a2": 1.0,
+  "a2 a1 b": 1.585,
+  "a2 b a1": 1.0,
+  "b a1 a2": 1.0,
+  "b a2 a1": 1.0
+ },
+ "T2_class_targets_1440": {
+  "dedup_order_(one_per_class_first)": [
+   1093.921,
+   64
+  ],
+  "hash_order_(sum_log2, classes_within_64)": [
+   1189.543,
+   53
+  ],
+  "lexicographic_order": [
+   1624.452,
+   8
+  ]
+ },
+ "knowledge_measure_lookup_vs_schema": {
+  "lgg": {
+   "bits_on_future_tasks_with_unseen_targets": 31.55,
+   "bits_saved_on_60_future_tasks": 142.61,
+   "library_size": 4
+  },
+  "memorize": {
+   "bits_on_future_tasks_with_unseen_targets": -3.5,
+   "bits_saved_on_60_future_tasks": 201.84,
+   "library_size": 102
+  },
+  "n_future_unseen": 14
+ }
+}

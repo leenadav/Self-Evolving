@@ -1,0 +1,74 @@
+OPUS2 REPAIR SYNTHESIS: FINAL REPORT (11:20 UTC)
+Dir: /home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus2_repair_synth
+Reproduce (from that dir): `python3 rsynth.py && python3 gen2.py && python3 closed_fix.py` (about 80 s, Python stdlib only). A full rerun gave identical counts, wall time aside.
+
+**Setup**
+- Typed guard/dispatch mini-language: byte(off)/len/int/band/add/sub, cmp/and/or/not, if→label, default label.
+- 4 hidden seed detectors and 87 observable knockouts in 10 classes: const 12, delstmt 12, label 12, offset 12, opswap 12, two_edit 11, mask 7, swap 4, disjunct 3, arith 2.
+- Construction sequence = seeds 0 and 1 (44 gaps). Later sequence = seeds 2 and 3 (43 gaps, disjoint programs).
+- Charged checks = queries + gate submits, budget 64. Evaluating dev examples is local and free here.
+- Generic constructor: angelic boolean-hole localization, then grammar-level tree edits (relabel a typed leaf or head, wrap, unwrap, insert, delete, move a statement), a condition pool deduplicated by observational equivalence, and a minimal-cost version space.
+- Disambiguation is CEGIS: the learner queries the probe that splits the candidates most evenly.
+- Schemas come from anti-unifying accepted edit scripts. A schema is kept if it has 2 or more independent supports or positive MDL gain. It is rejected if its before-pattern is a bare variable or an after-only variable has an unbounded sort.
+
+**(1) Strongest results**
+- **EXPERIMENTALLY SUPPORTED (this suite only):** the template-free generic constructor (B2) beats the EDv0-like template set (B1) on all 87 gaps.
+  - Exact: 71 vs 48. Behavioural: 2 vs 6. Wrong-but-accepted: 2 vs 4.
+  - Candidates: 23,869 vs 690,224.
+  - It covers classes B1 cannot: offset 12/12 (B1 0, with 3 wrong-accepted), arith 2/2 (B1 0), opswap 11/12 exact (B1 0 exact, 6 behavioural only), delstmt 3/12 (B1 0).
+- **EXPERIMENTALLY SUPPORTED: EDv0 operators re-derived as schemas.**
+  - S0 threshold/op move: `cmp(op ?0,?1,int ?2) -> cmp(op ?3,?1,int ?4)`.
+  - S3 route label: `if(?0,lab ?1) -> if(?0,lab ?2)`.
+  - S6 route swap: `pair(a,b) -> pair(b,a)`.
+  - S2 value-set widening: `eq(b0,?0) -> or(eq(b0,?0), eq(b0,?1))`. It is over-specialized to byte 0.
+- **Schemas constructed that EDv0 does not have:** S5 offset shift, S4 mask change, S1 guard insertion (`if len<?0 -> short`), S7 arith sub→add.
+- **EXPERIMENTALLY SUPPORTED: reuse at lower cost on the later gaps** (lazy GEN2 vs B2, same gaps):
+  - Offset schema S5, 7 gaps: 497 vs 2,606 candidates, 23,443 vs 85,370 evals. Verdicts: 6 exact + 1 gate-rejected, vs B2 7 exact.
+  - Mask schema S4, 4 gaps: 1,303 vs 2,517 candidates, 15,180 vs 38,875 evals. 4/4 exact in both.
+- **EXPERIMENTALLY SUPPORTED: retention rejects schemas.** 105 anti-unification attempts were rejected: bare-variable generalisations such as threshold vs label giving `?0 -> ?1`, and unbounded-sort free variables. 2 singleton candidates never re-fired and stayed unused. The library holds 10 items (8 kept) after 87 gaps.
+- **EXPERIMENTALLY SUPPORTED: distinguishing queries help.** B2 with queries: 71 exact, 2 wrong-accepted, 2 gate-rejected, using 20 queries in total. Without queries: 66 exact, 3 wrong-accepted, 6 gate-rejected.
+
+**(2) Key numbers by sequence** (exact / wrong-accepted / gate-rejected / abstain, candidates, charged)
+
+| method | sequence | exact | wrong-acc | gate-rej | abstain | candidates | charged |
+|---|---|---|---|---|---|---|---|
+| B2 | construction | 36 | 1 | 0 | 7 | 11,896 | 40 |
+| B2 | later | 35 | 1 | 2 | 4 | 11,973 | 56 |
+| GEN2 lazy schemas | construction | 36 | 1 | 0 | 7 | 30,698 | 40 |
+| GEN2 lazy schemas | later | 31 | 3 | 3 | 4 | 49,202 | 52 |
+| GEN eager schemas | later | 29 | 3 | 5 | 4 | 262,311 | 52 |
+| B1 | construction | 24 | 3 | 1 | 13 | 378,737 | 33 |
+| B1 | later | 24 | 1 | 1 | 14 | 311,487 | 37 |
+
+- Maximum charged per gap is 5 or less on the open channel.
+- Under EDv0 accounting, where every candidate dev check is charged, every method exceeds 64 on every gap (at least about 100 candidates per gap). The comparison is NOT like-for-like.
+
+**(3) What failed and why**
+- **FALSIFIED (as a net win): schema-first search.** Across the whole later sequence it is worse than plain generic search: 31 vs 35 exact, 4.1x more candidates. Diagnosis:
+  - The schema tier pre-empts the generic minimal-edit tier, which causes overfitting. The value-set schema S2 gave 2 wrong-accepted where B2 was exact. The guard-insert schema S1 gave 1 behavioural where B2 was exact.
+  - Failed schema attempts are pure overhead when no schema fits.
+  - The eager variant (all schemas, 2 free variables) blows up the candidate count.
+  - The MDL term ignores search cost (number of instantiations). S4 and S7 were kept with negative gain through the support clause.
+  - Fix still to test: one MDL prior over edit plus schema, rather than a hard first tier.
+- **Closed channel** (answers only inside a capture pool): the learner kept paying for REFUSED probes until the budget ran out (257 charged, 64 on one gap). Fix tested: stop after 3 refusals. Charged fell to 63 total, max 4 per gap, with identical verdicts (EXPERIMENTALLY SUPPORTED). Closed vs open loses 4 exact repairs; those gaps cannot be identified on that channel.
+- **Missing guard (delstmt):** only 3/12 exact. Either the needed condition or constant is outside the pool (observed values + 1), or a smaller wrong edit wins.
+- **two_edit:** B2 gets 6/11 because greedy partial fixes fail when no single edit keeps all passing examples. B1 gets 11/11, but only because these composites are B1's own templates (const + swap or label).
+- **Tight vs true bound:** did not show up on this suite. The 40 dev examples or a few queries pinned every constant, so the suite does not stress that case.
+
+**(4) Unfinished / OPEN**
+- My `solve(task)` adapter is duck-typed to my own AST. opus5's `task_api` uses a generic Prim-application AST, so an AST translation is needed. Not done.
+- The EDv0 sources were not read; B1 is re-implemented from the task text.
+- Held-out equivalence is sampled with boundary mutations, not proved. The integer domain (0..300) and offset domain (0..7) are supplied.
+- No composite (two-edit) schema was learned.
+- No MDL-merged schema prior.
+
+**Prior art:** SemFix/Angelix (angelic holes), CEGIS with distinguishing inputs (Jha 2010), observational equivalence in enumeration (Transit/Escher), anti-unification (Plotkin), REFAZER/Getafix (closest prior art for learning fix schemas), DreamCoder/Stitch (MDL library learning), query-by-committee bisection. No novelty claimed beyond the combination under deterministic charged accounting.
+
+**(5) Files** (all in `/home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus2_repair_synth/`)
+- REPORT.md: definitions, supplied-vs-acquired table, tables, tagged claims, caveats
+- rsynth.py: language, injector, generic constructor, B1, schemas, CEGIS, experiment, `solve()`
+- gen2.py: lazy schema variant plus closed-channel runs
+- closed_fix.py: refusal-cap fix
+- results.json, results_gen2.json, results_closed_fix.json: raw per-gap rows and the library with its log
+- class_table.txt: per-class verdicts
+- run_log.txt

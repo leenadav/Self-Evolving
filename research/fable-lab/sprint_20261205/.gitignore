@@ -1,0 +1,6 @@
+# The repository data guard (research/ci/check_no_hidden_data.py) refuses directories named "hidden".
+# The lab targets are synthetic and regenerate byte-identically: cd opus5_lab && mkdir -p cases hidden && python3 gen_cases.py
+opus5_lab/hidden/
+w2b_lab_learner/lab_copy/
+__pycache__/
+*.pyc

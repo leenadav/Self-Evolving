@@ -1,0 +1,23 @@
+{
+ "n_cases": 52,
+ "name_reveals_class": 52,
+ "example": [
+  "D1-C1-0",
+  {
+   "cls_from_name": "C1",
+   "hidden_cls": "C1",
+   "hidden_keys": [
+    "cls",
+    "expected",
+    "gate_inputs",
+    "heldout",
+    "id",
+    "lawful",
+    "n_failing_lawful",
+    "n_lawful",
+    "target",
+    "target_library"
+   ]
+  }
+ ]
+}

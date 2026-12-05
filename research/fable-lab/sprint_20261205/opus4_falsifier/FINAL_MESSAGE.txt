@@ -1,0 +1,61 @@
+OPUS 4 FALSIFIER: FINAL (11:18 UTC). The 24 numbered items are in ATTACKS.md and the conclusions in VERDICT.md. Every script below is stdlib-only, deterministic, and was run. Code from other workers was snapshot-copied into copied/ first. Nothing was written outside my directory, and I ran no git commands.
+
+FATAL
+1. S2-b's gap only exists because the target was run. len_mutate.py:12-14 and :118-119 keep a mutant only if the UNMODIFIED base detector identifies it, and that answer becomes its label. edge_mutate reuses the same rule (RESULTS.md:108). [item 1, PROVED]
+2. The 2/8 -> 6/8 gain is a fit to the construction set.
+   - Git history: the lifx length rule (7d4572c) was "added after the ko-lifx dev failure". Probe triage and len_mutate (3efc93f) were written "for the remaining dev misses". Route search (cc3f070) came after dk4.
+   - Of the 4 correct gains, only dk3 was first met by an operator that already existed. There the result is 1 true fix and 1 false tight bound (n=2). [item 4, EXPERIMENTALLY SUPPORTED]
+3. The repair language is the inverse of the knockout generator. KNOCKOUTS.md itself lists, for each one-line knockout, the operator that inverts it. value_set_extend relaxes rule H-M-18 specifically for this case. No operator was acquired. [item 13, PROVED]
+4. opus2's retained schemas make later gaps worse, on opus2's own results.json/run_log. On the same 43 later gaps:
+   - GEN with schemas: 29 exact, 3 wrong, 262k candidates.
+   - B2 without schemas: 35 exact, 1 wrong, 12k candidates.
+   The retention rule also keeps schemas that never fired, including S7 with negative gain (-1, 0 uses). This is the utility problem. [item 21, FALSIFIED; re-read their file, it was still changing]
+5. opus5's pre-registered PASS thresholds are met by a learner that does nothing. "Always ABSTAIN(language_insufficient)" scores 4/4 on C2 in both domains, against 0/4 for B1, B2 and B3. It has 0 false admissions, 0 charged checks and 0 concepts on C5. Its 44 wrong abstentions are not penalised (their sanity_abstain_lang.txt). [item 22, PROVED]
+
+MAJOR
+- One "check" hides a lot of work. A probe is one build over 748 guard terms plus up to 182 separate replays, returning thousands of observed values (threshold.py:20, :250-272). So the 260 -> 40 checks comparison mixes units. [item 3]
+- Route repairs write the supplied label verbatim: `return "<label>"` (route.py:66, localize.py:80-84). Every scorecard row is the supplied-label arm; no withheld-label scorecard exists. [items 2, 5]
+- 4 of the 6 new admissions have no independent held-out evidence. For dk3 and dk4 the stub gate replays the dev traffic. S2-b's holdout mutants are siblings of dev parents, because len_mutate.py:116 splits by mutant hash. [item 7]
+- opus1 CERTIFY-EXTEND:
+   - It certifies a wrong concept on 662/662 sampled out-of-family targets and never tests its family assumption.
+   - At Q=8 the queries cover the whole remaining domain. An equal-budget lookup table is then exact on 1696/1696 in-family and 662/662 out-of-family targets; their lookup control got zero queries.
+   - Run: b_opus1_equal_budget_lookup.py. [item 15]
+- opus3 ident.py: every case it identifies comes from a target-evaluating oracle or a supplied law.
+   - With band queries refused, all 17 exact results are gap=0 instances (nothing to identify); identification is 0/43 where a real band exists.
+   - The "lawful band" query evaluates the target on any input it is asked about.
+   - With the truncation law (LNW), all 49 wrong "exact" admissions are padded instances (law false). With sibling evidence (LS), all 35 wrong admissions are divergent-sibling instances. Both rates are set by the generator's knobs.
+   - Run: b_opus3_refused_band.py. [item 16]
+- opus2 rsynth.py: dev examples, gate inputs and query pool are planted at the TARGET's constants, and the open query channel returns run(T,x).
+   - All 12 const knockouts are identified by the dev examples alone, so the suite contains no tight-vs-true case.
+   - The generic edit grammar has one exact inverse for each fault class the injector produces.
+   - Run: b_opus2_teaching_leak.py. [item 18]
+- opus5 task model and lab enforce hiding and budget by convention only.
+   - A conforming learner can read the target from the oracle closure, call the gate without charge, set its own meter negative, and get ADMIT by submitting a concept that calls the oracle (b_exploit_task_api.py).
+   - Task names reveal the fault class (52/52), and hidden/ is readable from the learner's filesystem. [items 14, 17]
+
+PROVED IMPOSSIBILITIES (a2_counterexamples.py, a2_v_with_oe_pruning.py)
+- (i) From one gap, no deterministic rule can certify usefulness beyond it: two worlds give the same evidence and opposite truths (closest prior art: no-free-lunch; Baxter on bias learning). [8]
+- (ii) Tight vs true bound cannot be identified on the permitted channel. Telling them apart needs one of: a labelled pair {K-1, K} (teaching dimension 2), about 8 membership queries in the band, or a reference oracle (which is item 1's leak). Prior art: patch overfitting in program repair. [9]
+- (iii) A macro adds no expressive power, so measured search-cost gains are statements about the task distribution. They are circular unless the generator is frozen before the concept exists. [10]
+- (iv) A lookup table over the gap's inputs passes every acceptance test that uses only the motivating evidence. [11]
+- (v) Four concepts, each verified useful on its own gap, make a later target strictly more expensive after every addition: 148 -> 153 -> 256 -> 463 -> 680 with equivalence pruning (Minton's utility problem). [12]
+- An empty version space refutes the whole conjunction of assumptions (localisation, language, labels, laws), not the language alone. dk4 is the repo instance: the probe blamed a guard, and the fix was a route line. [19]
+
+SURVIVES
+- Certified abstention: opus3's labels + frozen-corpus queries (LQ) give 200/200 certified abstentions and 0 wrong.
+- Identifiability and query-cost accounting, useful for designing channels.
+- Probe instrumentation, as a supplied sensor that must be costed.
+- Generic single-edit repair beats hand templates within one grammar: later exact 35 vs 24, no-query 66 vs 48 of 87 (but see item 18b).
+- Strongest defensible formulation (VERDICT.md): with a supplied meta-language, costed lawful channels and a hash-frozen task generator, a deterministic engine can:
+   - detect that its assumptions taken together are refuted (not which one);
+   - search the meta-language for minimal extensions;
+   - design distinguishing experiments, or certify that none exists and abstain;
+   - retain or delete concepts only by net cost on held-out gaps from that frozen generator.
+- Refuted or unevidenced: autonomously identifying WHICH capability is missing, building primitives outside the meta-language, and certifying usefulness from one gap.
+
+FILES (/home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus4_falsifier/):
+- ATTACKS.md, VERDICT.md
+- a2_counterexamples.py (+.out.json), a2_v_with_oe_pruning.py (+.out.json)
+- b_exploit_task_api.py (+.out.txt)
+- b_opus1_equal_budget_lookup.py, b_opus2_teaching_leak.py, b_opus3_refused_band.py, b_opus5_name_and_hidden_leak.py (each with .out.json)
+- copied/ (snapshots of opus5 task_api, opus1 certify_extend and verify_queries, opus3 ident, opus2 rsynth)

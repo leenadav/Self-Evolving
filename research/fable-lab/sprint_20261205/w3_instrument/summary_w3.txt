@@ -1,0 +1,60 @@
+W3_query n 87 {'exact': 78, 'abstain': 3, 'gate_rejected': 4, 'wrong_accepted': 1, 'behavioural': 1} solved<=64(exact/behav) 79 class_correct<=64 0 charged mean 3.63 max 9 queries total 23 probes total 125
+    arith {'exact': 2} charged max 3
+    const {'exact': 12} charged max 3
+    delstmt {'exact': 4, 'abstain': 3, 'gate_rejected': 4, 'wrong_accepted': 1} charged max 9
+    disjunct {'exact': 3} charged max 3
+    label {'exact': 12} charged max 3
+    mask {'exact': 7} charged max 6
+    offset {'exact': 12} charged max 6
+    opswap {'exact': 11, 'behavioural': 1} charged max 6
+    swap {'exact': 4} charged max 3
+    two_edit {'exact': 11} charged max 4
+W3_noquery n 87 {'exact': 69, 'abstain': 3, 'class_correct': 9, 'gate_rejected': 3, 'class_wrong': 2, 'behavioural': 1} solved<=64(exact/behav) 70 class_correct<=64 9 charged mean 3.24 max 9 queries total 0 probes total 125
+    arith {'exact': 2} charged max 3
+    const {'exact': 12} charged max 3
+    delstmt {'exact': 3, 'abstain': 3, 'gate_rejected': 3, 'class_correct': 1, 'class_wrong': 2} charged max 9
+    disjunct {'exact': 3} charged max 3
+    label {'exact': 12} charged max 3
+    mask {'class_correct': 3, 'exact': 4} charged max 3
+    offset {'exact': 11, 'class_correct': 1} charged max 3
+    opswap {'exact': 7, 'class_correct': 4, 'behavioural': 1} charged max 3
+    swap {'exact': 4} charged max 3
+    two_edit {'exact': 11} charged max 4
+B2 EDv0 {'n': 87, 'verdicts': {'exact': 71, 'abstain': 11, 'wrong_accepted': 2, 'gate_rejected': 2, 'behavioural': 1}, 'solved_within_64': 16, 'mean_charged': 275.5, 'max_charged': 642, 'min_charged': 12, 'n_le64': 30}
+B1 EDv0 {'n': 87, 'verdicts': {'exact': 48, 'abstain': 27, 'wrong_accepted': 4, 'behavioural': 6, 'gate_rejected': 2}, 'solved_within_64': 0, 'mean_charged': 7934.4, 'max_charged': 41702, 'min_charged': 2076, 'n_le64': 0}
+--- bits ledger (W3_query rows; N0 = generic single-edit space incl. pool wraps/inserts; Ncons = edits consistent with all readings)
+    arith n 2 log2N0 mean 15.07 Ncons [7, 5] Nmin [1, 1] bits mean 12.50 Ncons=0 gaps 0
+    const n 12 log2N0 mean 14.91 Ncons [3, 7, 7, 2, 5, 2, 2, 2, 1, 3, 13, 7] Nmin [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] bits mean 13.11 Ncons=0 gaps 0
+    delstmt n 12 log2N0 mean 14.56 Ncons [4, 0, 0, 2, 0, 0, 0, 0, 10, 10, 3, 13] Nmin [3, 0, 1, 2, 1, 0, 1, 0, 2, 4, 3, 13] bits mean 12.30 Ncons=0 gaps 6
+    disjunct n 3 log2N0 mean 14.93 Ncons [3, 3, 5] Nmin [1, 1, 1] bits mean 13.10 Ncons=0 gaps 0
+    label n 12 log2N0 mean 14.91 Ncons [2, 1, 1, 2, 1, 1, 1, 2, 7, 2, 2, 5] Nmin [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] bits mean 14.07 Ncons=0 gaps 0
+    mask n 7 log2N0 mean 14.91 Ncons [7, 2, 2, 4, 1, 265, 267] Nmin [6, 2, 2, 1, 1, 7, 10] bits mean 11.63 Ncons=0 gaps 0
+    offset n 12 log2N0 mean 14.91 Ncons [1, 6, 6, 28, 7, 1, 2, 1, 1, 7, 268, 20] Nmin [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 8, 1] bits mean 12.50 Ncons=0 gaps 0
+    opswap n 12 log2N0 mean 14.91 Ncons [12, 1, 5, 4, 1, 2, 1, 72, 1, 9, 2, 381] Nmin [2, 1, 3, 2, 1, 2, 1, 8, 1, 2, 2, 22] bits mean 12.59 Ncons=0 gaps 0
+    swap n 4 log2N0 mean 14.69 Ncons [2, 16, 1, 13] Nmin [1, 1, 1, 1] bits mean 12.51 Ncons=0 gaps 0
+    two_edit n 11 log2N0 mean 14.87 Ncons [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] Nmin [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] bits n/a (Ncons=0 all) Ncons=0 gaps 11
+   all gaps with Ncons>0: n 70 bits mean 12.81 min 6.81 max 14.97
+--- probe real compute per gap (first probe): sites mean 26.2, bool sites mean 9.3, forced re-executions mean 3071 max 4044, values recorded mean 10243, decoder: edits examined from readings mean 17971, pruned by localisation mean 12450
+    fresh node evaluations by decoder (mean per gap): 182646
+--- decoder exactness (uncharged offline): decoded candidates failing dev when built: 0 of 1565 ; sampled non-decoded passing dev: 0 of 5305
+--- non-solved rows (W3_query):
+    s0_delstmt_1 abstain none chg 9 Ncons 0 Nmin 0 None None
+    s1_delstmt_1 gate_rejected double chg 4 Ncons 0 Nmin 1 [{'nf': 1, 'n2': 9}] None
+    s1_delstmt_2 abstain none chg 9 Ncons 0 Nmin 0 None None
+    s2_delstmt_0 gate_rejected double chg 4 Ncons 0 Nmin 1 [{'nf': 1, 'n2': 3}] None
+    s2_delstmt_1 abstain none chg 9 Ncons 0 Nmin 0 None None
+    s2_delstmt_2 gate_rejected single chg 3 Ncons 10 Nmin 2 [] None
+    s3_delstmt_1 wrong_accepted single chg 4 Ncons 3 Nmin 3 [] None
+    s3_delstmt_2 gate_rejected single chg 7 Ncons 13 Nmin 13 [] None
+--- class claims (W3_noquery):
+    s0_mask_0 class_correct {'type': 'set', 'size': 6} Nmin 6 behaviours 6
+    s0_opswap_2 class_correct {'type': 'set', 'size': 3} Nmin 3 behaviours 2
+    s1_opswap_2 class_correct {'type': 'set', 'size': 2} Nmin 2 behaviours 2
+    s2_opswap_1 class_correct {'type': 'set', 'size': 8} Nmin 8 behaviours 5
+    s3_delstmt_0 class_correct {'type': 'set', 'size': 4} Nmin 4 behaviours 2
+    s3_delstmt_1 class_wrong {'type': 'set', 'size': 3} Nmin 3 behaviours 2
+    s3_delstmt_2 class_wrong {'type': 'set', 'size': 13} Nmin 13 behaviours 12
+    s3_mask_0 class_correct {'type': 'set', 'size': 7} Nmin 7 behaviours 3
+    s3_mask_1 class_correct {'type': 'set', 'size': 10} Nmin 10 behaviours 4
+    s3_offset_1 class_correct {'type': 'set', 'size': 8} Nmin 8 behaviours 5
+    s3_opswap_2 class_correct {'type': 'set', 'size': 22} Nmin 22 behaviours 8

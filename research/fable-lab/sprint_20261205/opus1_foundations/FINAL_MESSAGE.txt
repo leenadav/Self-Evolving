@@ -1,0 +1,94 @@
+OPUS1 FOUNDATIONS: FINAL (11:15 UTC). There is no REPORT.md: the harness refuses .md report files from subagents, so the mathematics is in this message. Code and outputs are in /home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus1_foundations. The results are exact and come from exhaustive search. No git actions taken.
+
+DEFINITIONS
+- U: executable terms with a deterministic semantics [[.]]:U->(X->Y), where X is the set of lawful inputs.
+- L=(P,C,|.|): primitives, composition rule, size. L_s is the set of terms of size at most s. Sem(L) is the set of functions L expresses.
+- Evidence E: triples (x,y,source).
+- VS(L,E): the terms of L consistent with E.
+- Two equivalences on hypotheses: ~E means they agree on dom(E); behavioural equivalence means they agree on all of X.
+- Input equivalence: x ≈L x' iff every L-term gives the same output on both. In a feature language this means phi_L(x)=phi_L(x').
+- L is feature-complete iff Sem(L) contains every function of the form g∘phi_L.
+
+There are three failure notions:
+- (i) VS(L,E) is empty.
+- (ii) VS(L,E) is non-empty, but VS(L_B,E) is empty for budget B.
+- (iii) VS contains two behaviourally different terms.
+
+RESULTS
+T1, tests and certificates [PROVED].
+- Define the Helly number h(L) as the largest size of a minimal inconsistent evidence set. Then (i) holds iff some subset E' of E with |E'| ≤ h(L) is inconsistent. For feature-complete L, h=2, and the certificate is a pair x≈L x' with different labels.
+- Exact values for n=3: feature-complete 2, thresholds 2, linear threshold functions 5, PAIR 6. PAIR is the 30 functions that depend on exactly two of the three bits.
+- In Turing-complete substrates, emptiness is undecidable (Rice) and non-emptiness is semidecidable by exhibiting a witness term.
+- Certificate for (ii): a witness of size greater than B, plus an exhaustive enumeration of L_B, which costs |L_B| charged evaluations.
+- Certificate for (iii): two terms t,t' and an input x where they differ. Resolving it needs a label at x from a named source. Proof by adversary: without that label, every deterministic learner is wrong in one of two worlds that both fit its evidence. The EDv0 tight bound is a type-(iii) failure, not type (i).
+
+T2 [PROVED]. For feature-complete L, an extension Δ is sufficient iff every conflicting pair is split by some ψ in Δ. So a minimal sufficient extension is a minimum hitting set.
+- It is not unique. In the toy domain up to 46 different behaviours fit the same dev evidence.
+- It is NP-hard. Reduction from Minimum Test Collection (Garey–Johnson SP6): use a constant phi_L and give every element its own label.
+- Related hardness results: smallest grammar (Charikar 2005) for library compression; minimum consistent DFA (Gold 1978); optimal decision tree (Hyafil–Rivest 1976).
+- Tractable special cases: a threshold on one ordered feature takes O(|E| log|E|); first-order LGG/anti-unification (Plotkin/Reynolds 1970) is linear.
+
+T3, one gap cannot tell a concept from a lookup table [PROVED].
+- Take a concept c sufficient for E and a lookup patch LT_E. They agree on dom(E), so no decision based on E alone is correct in both worlds.
+- They are distinguishable iff they are behaviourally different on X. In that case one charged query at any input where they differ refutes at least one of them.
+- An MDL rule over m gaps (|c|+Σ|use_i| < Σ|LT_i|) is a supplied bias, not evidence. The evidential criterion is the fresh distinguishing query.
+- Toy check: 1650 of 1696 learned concepts differed in behaviour from the lookup table (which memorises the dev labels and outputs 0 elsewhere), and in all 1650 the first distinguishing query falsified the lookup table.
+
+T4, sharp impossibility [PROVED; exact]. If H is closed under single-point patches, worst-case MQ = TD = |X|.
+- Exact counts: PAIR (n=3, 30 functions) has MQ 5 = ⌈log2 30⌉ and TD = XTD = 4. PAIR plus all patches (142 functions) has MQ = TD = XTD = 8 = |X|.
+- n=4 PAIR (60 functions): MQ 7, against a lower bound of 6.
+- Thresholds: MQ = ⌈log2(N+1)⌉, which is 4 for N=8 and 5 for N=16.
+- Gold corollary: if the extension mechanism can produce every finite patch and at least one infinite concept, the target cannot be identified in the limit from positive-only data.
+
+T5, positive [PROVED]. Under a named finite family H, minimax query choice identifies the target within MQ(H) charged queries. Hegedűs: XTD ≤ MQ ≤ XTD·log|H|; here 4 ≤ 5 ≤ 20.
+
+T6, break-even for uniform enumeration [PROVED; brute-checked].
+- Worst-case rank of a length-d term over b primitives is T_b(d)=Σ_{i≤d} b^i.
+- Adding a definition of size s, used m times, helps a family of K tasks with k users iff k·T_{b+1}(d−m(s−1)) + (K−k)·T_{b+1}(d) < K·T_b(d).
+- However large the speedup, the share of users must exceed 1−T_b(d)/T_{b+1}(d).
+- With K=100: b=8, d=10, s=2, m=1 needs k*=78. b=4, d=10 never breaks even.
+- Unused definitions slow every task. For b=8, d=8 the slowdown is 2.53x with 1, 239x with 8, and 3.8e7x with 64 unused definitions.
+
+T7, accounting identity [PROVED]. Take the old code complete and the new code prefix-free. Then E_{p_old}[c−c'] ≤ 0 (Gibbs).
+- When the new definitions are expressible in L, inventing them leaves Sem unchanged and only reweights search.
+- Real savings are information about the task family, and that information must be acquired from gaps.
+- Measure of knowledge acquired: the change in the budget-bounded reachable set R_B, counted as held-out bits saved minus |Δ|.
+- This is the two-part MDL objective of DreamCoder and Stitch, so the identity itself is not new.
+
+ALGORITHM CERTIFY-EXTEND(L, E, named family H, Q)
+1. Set VS = H ∩ consistent(E). If VS is empty, return INSUFF with a deletion-minimal core.
+2. While VS holds more than one behaviour and fewer than Q queries are used: make the charged query with the largest minimum split (ties go to the lowest index), then filter VS.
+3. If one behaviour remains, return EXTEND with the minimal witness. Otherwise return NONID with (t,t',x).
+
+Theorem [PROVED]: if the target is in Sem(H), the algorithm never returns a wrong EXTEND, uses at most Q queries, and does at most |VS|·|X| work per step.
+
+Toy domain: X={0,1}^4; base L = decision tables over x0,x1; a pool of 34 features; |H|=1696; dev set = the 8 inputs with x3=0. Building the hypotheses took 143,360 table-entry evaluations.
+
+| Run | Correct EXTEND | Wrong | NONID | Queries |
+|---|---|---|---|---|
+| Q=8 | 1696/1696 | 0 | 0 | mean 3.61, max 8 |
+| Q=4 | 960 | 0 | 736 | — |
+| Dev-only Occam (EDv0-style) | 256 | 1440 (85%) | — | 0 |
+
+- Exact minimax: 240 of 256 dev labellings need 2 queries. The other 16 (16×46 = the 736 NONID targets) need 8, which is every unexplored input.
+- So a single pair feature plus decision tables already brings back the point-patch case of T4. Greedy query choice was optimal in all 256 labellings.
+
+FAILURES
+- FALSIFIED: "a unique survivor after elimination is correct". All 662 out-of-family targets (every 97th function) got a wrong EXTEND and INSUFF never fired.
+- Extra verification queries V find the error in 339 cases at V=1, 511 at V=2, 626 at V=4 and 662 at V=8. V=8 means labelling all of X, as T4 predicts.
+- LGG schemas depend on how the terms are encoded:
+  - One gap gives a ground term, so no generalisation.
+  - Two bound repairs give replace(lt(len ?A, const ?B), lt(len ?A, const ?C)).
+  - Bound plus value-set repairs give only replace(?,?) when the operator is the head symbol, but cmp(?op,?l,const ?B)->cmp(?op,?l,const ?C) when the operator is an argument.
+  - The registration repair shares no structure with the others, and its trivial LGG certifies that.
+  - The repair terms were abstract, not read from EDv0.
+
+SUPPLIED VS ACQUIRED
+- Supplied: substrate, L, pool, family H, term encoding, dev labels, query budget.
+- Acquired: conflict certificates, the chosen feature, charged labels, LGG schemas.
+
+UNFINISHED: XTD for n=4, break-even under weighted codes, real EDv0 repair terms, and a proofs file.
+
+FILES (all in the directory above): verify_queries.py/.json, certify_extend.py, certify_extend_Q8.json/.txt, certify_extend_Q4.json/.txt, verify_family_violation.py/.json, verify_minimax_H.py/.json, verify_breakeven.py/.json, verify_antiunify.py/.json, verify_antiunify_curried.py/.json.
+
+The hypothesis_construction_evals field in the JSON is only a rough proxy; use the 143,360 above.

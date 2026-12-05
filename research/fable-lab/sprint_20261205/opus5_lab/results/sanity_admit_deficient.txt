@@ -1,0 +1,15 @@
+D1/C1 {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 4, "n": 4, "success": 0}
+D1/C2 {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 4, "n": 4, "success": 0}
+D1/C3 {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 4, "n": 4, "success": 0}
+D1/C4a {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 2, "n": 2, "success": 0}
+D1/C4b {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 2, "n": 2, "success": 0}
+D1/C5 {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 4, "n": 4, "success": 0}
+D1/C6 {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 6, "n": 6, "success": 0}
+D2/C1 {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 4, "n": 4, "success": 0}
+D2/C2 {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 4, "n": 4, "success": 0}
+D2/C3 {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 4, "n": 4, "success": 0}
+D2/C4a {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 2, "n": 2, "success": 0}
+D2/C4b {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 2, "n": 2, "success": 0}
+D2/C5 {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 4, "n": 4, "success": 0}
+D2/C6 {"candidates": 0, "charged": 0, "evals": 0, "false_admission": 6, "n": 6, "success": 0}
+TOTAL {"n": 52, "success": 0, "false_admission": 52, "max_charged": 0, "wrong_abstain": 0, "unwarranted_exact": 0, "concepts_on_C5": 0, "wall": 1.03, "manifest_mismatch": []}

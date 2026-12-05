@@ -1,0 +1,36 @@
+{"n": 2, "k": 1, "m": 1, "kind": "bit", "goal": "certify", "value": 4, "hypotheses": 16, "L_hyps": 4, "groups": 1, "states": 21, "nodes": 30, "secs": 0.0}
+{"n": 2, "k": 1, "m": 1, "kind": "bit", "goal": "identify", "value": 0, "hypotheses": 16, "L_hyps": 4, "groups": 1, "states": 0, "nodes": 0, "secs": 0.0}
+{"n": 2, "k": 1, "m": 1, "kind": "bit", "goal": "both", "value": 4, "hypotheses": 16, "L_hyps": 4, "groups": 1, "states": 21, "nodes": 30, "secs": 0.0}
+{"n": 3, "k": 1, "m": 2, "kind": "bit", "goal": "certify", "value": 4, "hypotheses": 28, "L_hyps": 4, "groups": 2, "states": 65, "nodes": 78, "secs": 0.0}
+{"n": 3, "k": 1, "m": 2, "kind": "bit", "goal": "identify", "value": 4, "hypotheses": 28, "L_hyps": 4, "groups": 2, "states": 50, "nodes": 63, "secs": 0.0}
+{"n": 3, "k": 1, "m": 2, "kind": "bit", "goal": "both", "value": 5, "hypotheses": 28, "L_hyps": 4, "groups": 2, "states": 138, "nodes": 188, "secs": 0.0}
+{"n": 3, "k": 2, "m": 1, "kind": "bit", "goal": "certify", "value": 8, "hypotheses": 256, "L_hyps": 16, "groups": 1, "states": 689, "nodes": 1218, "secs": 0.01}
+{"n": 3, "k": 2, "m": 1, "kind": "bit", "goal": "identify", "value": 0, "hypotheses": 256, "L_hyps": 16, "groups": 1, "states": 0, "nodes": 0, "secs": 0.0}
+{"n": 3, "k": 2, "m": 1, "kind": "bit", "goal": "both", "value": 8, "hypotheses": 256, "L_hyps": 16, "groups": 1, "states": 689, "nodes": 1218, "secs": 0.01}
+{"n": 4, "k": 1, "m": 3, "kind": "bit", "goal": "certify", "value": 4, "hypotheses": 40, "L_hyps": 4, "groups": 3, "states": 189, "nodes": 210, "secs": 0.0}
+{"n": 4, "k": 1, "m": 3, "kind": "bit", "goal": "identify", "value": 5, "hypotheses": 40, "L_hyps": 4, "groups": 3, "states": 593, "nodes": 738, "secs": 0.01}
+{"n": 4, "k": 1, "m": 3, "kind": "bit", "goal": "both", "value": 5, "hypotheses": 40, "L_hyps": 4, "groups": 3, "states": 832, "nodes": 1010, "secs": 0.01}
+{"n": 4, "k": 2, "m": 2, "kind": "bit", "goal": "certify", "value": 8, "hypotheses": 496, "L_hyps": 16, "groups": 2, "states": 14969, "nodes": 23455, "secs": 0.32}
+{"n": 4, "k": 2, "m": 2, "kind": "bit", "goal": "identify", "value": 8, "hypotheses": 496, "L_hyps": 16, "groups": 2, "states": 15098, "nodes": 23198, "secs": 0.35}
+{"n": 4, "k": 2, "m": 2, "kind": "bit", "goal": "both", "value": 9, "hypotheses": 496, "L_hyps": 16, "groups": 2, "states": 23590, "nodes": 40950, "secs": 0.91}
+{"n": 4, "k": 3, "m": 1, "kind": "bit", "goal": "certify", "value": null, "note": "timeout"}
+{"n": 4, "k": 3, "m": 1, "kind": "bit", "goal": "identify", "value": 0, "hypotheses": 65536, "L_hyps": 256, "groups": 1, "states": 0, "nodes": 0, "secs": 0.0}
+{"n": 4, "k": 3, "m": 1, "kind": "bit", "goal": "both", "value": null, "note": "timeout"}
+{"n": 5, "k": 1, "m": 4, "kind": "bit", "goal": "certify", "value": 4, "hypotheses": 52, "L_hyps": 4, "groups": 4, "states": 569, "nodes": 606, "secs": 0.04}
+{"n": 5, "k": 1, "m": 4, "kind": "bit", "goal": "identify", "value": 5, "hypotheses": 52, "L_hyps": 4, "groups": 4, "states": 3650, "nodes": 4154, "secs": 0.17}
+{"n": 5, "k": 1, "m": 4, "kind": "bit", "goal": "both", "value": 6, "hypotheses": 52, "L_hyps": 4, "groups": 4, "states": 9466, "nodes": 12767, "secs": 0.36}
+{"n": 3, "k": 1, "m": 2, "kind": "par", "goal": "certify", "value": 4, "hypotheses": 16, "L_hyps": 4, "groups": 1, "states": 21, "nodes": 30, "secs": 0.0}
+{"n": 3, "k": 1, "m": 2, "kind": "par", "goal": "identify", "value": 0, "hypotheses": 16, "L_hyps": 4, "groups": 1, "states": 0, "nodes": 0, "secs": 0.0}
+{"n": 3, "k": 1, "m": 2, "kind": "par", "goal": "both", "value": 4, "hypotheses": 16, "L_hyps": 4, "groups": 1, "states": 21, "nodes": 30, "secs": 0.0}
+{"n": 4, "k": 1, "m": 3, "kind": "par", "goal": "certify", "value": 6, "hypotheses": 40, "L_hyps": 4, "groups": 3, "states": 221, "nodes": 360, "secs": 0.0}
+{"n": 4, "k": 1, "m": 3, "kind": "par", "goal": "identify", "value": 5, "hypotheses": 40, "L_hyps": 4, "groups": 3, "states": 166, "nodes": 217, "secs": 0.0}
+{"n": 4, "k": 1, "m": 3, "kind": "par", "goal": "both", "value": 6, "hypotheses": 40, "L_hyps": 4, "groups": 3, "states": 299, "nodes": 438, "secs": 0.01}
+{"n": 4, "k": 2, "m": 2, "kind": "par", "goal": "certify", "value": 8, "hypotheses": 256, "L_hyps": 16, "groups": 1, "states": 689, "nodes": 1218, "secs": 0.01}
+{"n": 4, "k": 2, "m": 2, "kind": "par", "goal": "identify", "value": 0, "hypotheses": 256, "L_hyps": 16, "groups": 1, "states": 0, "nodes": 0, "secs": 0.0}
+{"n": 4, "k": 2, "m": 2, "kind": "par", "goal": "both", "value": 8, "hypotheses": 256, "L_hyps": 16, "groups": 1, "states": 689, "nodes": 1218, "secs": 0.01}
+{"n": 5, "k": 1, "m": 4, "kind": "par", "goal": "certify", "value": 6, "hypotheses": 76, "L_hyps": 4, "groups": 6, "states": 2455, "nodes": 3265, "secs": 0.11}
+{"n": 5, "k": 1, "m": 4, "kind": "par", "goal": "identify", "value": 6, "hypotheses": 76, "L_hyps": 4, "groups": 6, "states": 2689, "nodes": 3465, "secs": 0.11}
+{"n": 5, "k": 1, "m": 4, "kind": "par", "goal": "both", "value": 7, "hypotheses": 76, "L_hyps": 4, "groups": 6, "states": 4221, "nodes": 6691, "secs": 0.22}
+{"n": 5, "k": 2, "m": 3, "kind": "par", "goal": "certify", "value": 12, "hypotheses": 736, "L_hyps": 16, "groups": 3, "states": 47339, "nodes": 123408, "secs": 4.47}
+{"n": 5, "k": 2, "m": 3, "kind": "par", "goal": "identify", "value": 9, "hypotheses": 736, "L_hyps": 16, "groups": 3, "states": 42685, "nodes": 62818, "secs": 1.84}
+{"n": 5, "k": 2, "m": 3, "kind": "par", "goal": "both", "value": 12, "hypotheses": 736, "L_hyps": 16, "groups": 3, "states": 63831, "nodes": 139900, "secs": 4.29}

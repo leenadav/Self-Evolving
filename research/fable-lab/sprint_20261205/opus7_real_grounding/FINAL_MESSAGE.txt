@@ -1,0 +1,69 @@
+OPUS 7: GROUNDING ON THE REAL EDv0 DEV KNOCKOUTS (read-only). FINAL, 11:24 UTC.
+Directory: /home/user/Self-Evolving/research/fable-lab/sprint_20261205/opus7_real_grounding
+Abbreviations: R = research/rnd/candidate_expansion/RESULTS.md, A = research/rnd/astra_apply/RESULTS.md, P = research/rnd/astra_apply/RESULTS_PROPOSALS_7357062198.md, TS = research/evo/edv0/run/threshold.py, OP = research/evo/edv0/run/operators.py.
+
+(1) STRONGEST RESULTS
+- PROVED (from the generator code): the hand-written operators add no expressive power over a generic typed single-edit grammar G, provided G's filler set is the tree's integer library (679 values, P:13,21), plus the probe-observed values and their ±1, plus the supplied labels.
+  - threshold bound moves are G's "replace integer literal" edits (TS:183-193).
+  - threshold value sets insert a copy of the same term with a different literal (TS:194-200).
+  - route search replaces a string literal with the supplied label (route.py:1-14).
+  - library_register inserts an instance of a statement template taken from the tree (OP:282-315).
+  - Over G with library fillers only, the one thing the operators add is the data-derived "tight" constant. On the record, those constants are exactly the two false admissions, S2-b and S3-B (R:90,92).
+- PROVED (classify_edits.py, token diff) for the 6 real fixes whose text is recorded, plus the toy route test: each is one G edit.
+  - Replace integer literal: lifx 37->36, dk3-A 9->8, dk3-B 128->512.
+  - Insert conjunct: tacacs adds 0xc1, rip adds 1.
+  - Insert statement: tplink registration.
+  - Replace string literal: the toy route test only. S2-b and dk4 are CONJECTURED, because their exact text is not in the open records.
+  - Anti-unifying the three literal fixes by syntax gives a pattern with every slot variable. That is just one_atom_replace (OP:101) and carries 0 bits about the value.
+- REFUTED in form: the hypothesis "the operators are only search-order knowledge". Their gain splits into three parts:
+  - (a) A generic experiment, the probe: 1 charged check, but really 1 build plus a replay of 3 to 182 positives (R:11). It locates the site (log2 748 = 9.55 bits). For an equality guard it also fixes the value (dk3-A: 679 values cut to {8}, 9.41 bits, P:21). For a one-sided bound it gives only 0.52 value bits (dk3-B: 679 cut to 472, P:21).
+  - (b) A suspect-site filter (TS:208-216).
+  - (c) An order prior, "tightest value first" (TS:185). The bits come from (a); the errors come from (c), which was right for lifx and wrong for S2-b and S3-B.
+- PROVED (arithmetic on recorded values): rules induced from the first two literal fixes, "K2 = K1-1" and "K2 = tight", both fit 2 of 2 and both fail on dk3-B (they give 127 and 249; the true value is 512). The two inserted-conjunct fixes both add K±1, which no recorded gap tests.
+- EXPERIMENTALLY SUPPORTED: there were 0 admitted threshold-shaped repairs before threshold.py existed (A:30-31,42; R:33-34). So anti-unification had no examples to work from.
+  - Its value rule needs execution traces of the guard's left-hand side, a channel that did not exist before the probe.
+  - Route search had 0 prior string-literal swaps to generalise from (it was written after dk4 failed, for dk4's shape, R:79-80). FALSIFIED: that it was derivable from the earlier ledger.
+  - The only automatically derived part is library_register's template, which is the tree's own most frequent registration statement (OP:283-287).
+
+(2) KEY NUMBERS (results.json)
+- Rank of the true fix, frozen list vs hand-written operator:
+  - lifx: 88 of 881 (6.46 bits, R:22) vs 1 of 9.
+  - dk3-A: 51 of 3615 (5.67 bits, A:25,30) vs 1.
+  - dk3-B: not in the 717-candidate list vs position 7 (2.81 bits; the tight 249 comes first).
+  - dk4: 61 built, all dev-invalid, vs route proposal 3 (1.58 bits, R:74).
+  - tacacs, rip, tplink: 1.
+- Generic grammar over the whole tree, site unknown: 748×679 = 18.95 bits. This is a lower bound on full G. With the site known: 9.41 bits.
+
+(3) THE TWO TIGHT-BOUND FALSE ADMISSIONS
+- S3-B (smtp, http.go:421): knockout `len(line)+2 > 128`, true value 512 (A:47), tight value 249.
+  - The 18 labelled positives have x in [18, 249]; no labelled negative reaches the guard (P:19).
+  - 3 unlabelled dev inputs have x = 277, 284, 291 (P:64-66). No dev input has x in (291, 512] (P:67).
+  - PROVED: on labelled dev inputs, every k ≥ 249 behaves the same. Counting all dev inputs, every k ≥ 291 behaves the same as 512.
+  - The gate also cannot tell them apart: 0 of 7,474 frozen cases change. The parent-relative go test masks the reference boundary tests, which fail on the parent (R:61-64) and pass on base (KNOCKOUTS.md:12). So the tree does pin the true bound, but the permitted criterion throws that away.
+- Residue: the reject message still states the true constant in 2 of the 3 recorded literal knockouts ("requires 36 bytes", knockouts.py:20-21; "exceeds 512 bytes", A:50-52). That is a generator leak.
+- S2-b (rpc): the true and tight constants are not in the open records. True value 400 (from RFC 5531) is CONJECTURED.
+
+(4) FORECAST: CONJECTURED shapes outside every current operator
+1. A bound held in a named constant (TERM_RE needs an integer literal, TS:32).
+2. Left-hand-side arithmetic or slice offsets.
+3. Swapped identifiers.
+4. Call-target or endianness swaps.
+5. Over-acceptance: the rule uses positives only (TS:16-17), so a loosened guard is never proposed against.
+6. `<` vs `<=`: fixable in behaviour, never as an exact inverse.
+7. Switch-case value lists (only `if` lines are parsed, TS:31).
+8. Statement order.
+9. A deleted statement that is not a registration.
+10. Families that are never replayed: 1,374 hint or non-default-config cases and 1,055 session cases (R:128-129).
+11. A value-set knockout whose missing value no positive shows. This is the same failure as the tight bound.
+
+(5) UNFINISHED
+- The exact text of S2-b and dk4 is not in the open records.
+- The generic-grammar ranks are estimates from recorded space sizes; there is no tree to enumerate.
+- The open records do not map S1-a/b/c to knockout ids.
+
+FILES
+- REPORT.md (status tags, supplied-vs-acquired table, prior art: SemFix, Nopol, Angelix, Refazer, Getafix, the overfitting literature)
+- KNOCKOUT_TABLE.md
+- rank_bits.py, results.json
+- classify_edits.py, classify_results.json
+- Reproduce: python3 rank_bits.py > results.json; python3 classify_edits.py > classify_results.json (0 checks, 0 builds, under 1 s)

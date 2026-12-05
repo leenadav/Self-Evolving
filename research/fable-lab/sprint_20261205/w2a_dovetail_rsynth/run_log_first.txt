@@ -1,0 +1,17 @@
+FIRST0_construction {'n': 44, 'verdicts': {'behavioural': 8, 'exact': 19, 'abstain': 7, 'gate_rejected': 8, 'wrong_accepted': 2}, 'cands': 1389, 'evals': 43083, 'charged': 37, 'queries': 0, 'submits': 37, 'wall': 3.59, 'max_charged': 1, 'claims': {'EXACT->behavioural': 8, 'EXACT->exact': 19, 'EXACT->wrong_accepted': 2}}
+FIRST0_later {'n': 43, 'verdicts': {'wrong_accepted': 7, 'exact': 18, 'abstain': 4, 'gate_rejected': 8, 'behavioural': 6}, 'cands': 2279, 'evals': 38828, 'charged': 39, 'queries': 0, 'submits': 39, 'wall': 2.8, 'max_charged': 1, 'claims': {'EXACT->wrong_accepted': 7, 'EXACT->exact': 18, 'EXACT->behavioural': 6}}
+FIRST0.125_construction {'n': 44, 'verdicts': {'behavioural': 8, 'exact': 19, 'abstain': 7, 'gate_rejected': 8, 'wrong_accepted': 2}, 'cands': 1396, 'evals': 45230, 'charged': 37, 'queries': 0, 'submits': 37, 'wall': 4.27, 'max_charged': 1, 'claims': {'EXACT->behavioural': 8, 'EXACT->exact': 19, 'EXACT->wrong_accepted': 2}}
+FIRST0.125_later {'n': 43, 'verdicts': {'wrong_accepted': 7, 'exact': 18, 'abstain': 4, 'gate_rejected': 8, 'behavioural': 6}, 'cands': 2281, 'evals': 40000, 'charged': 39, 'queries': 0, 'submits': 39, 'wall': 2.58, 'max_charged': 1, 'claims': {'EXACT->wrong_accepted': 7, 'EXACT->exact': 18, 'EXACT->behavioural': 6}}
+FIRST0.25_construction {'n': 44, 'verdicts': {'behavioural': 8, 'exact': 19, 'abstain': 7, 'gate_rejected': 8, 'wrong_accepted': 2}, 'cands': 1404, 'evals': 46640, 'charged': 37, 'queries': 0, 'submits': 37, 'wall': 3.59, 'max_charged': 1, 'claims': {'EXACT->behavioural': 8, 'EXACT->exact': 19, 'EXACT->wrong_accepted': 2}}
+FIRST0.25_later {'n': 43, 'verdicts': {'wrong_accepted': 7, 'exact': 18, 'abstain': 4, 'gate_rejected': 8, 'behavioural': 6}, 'cands': 2282, 'evals': 41129, 'charged': 39, 'queries': 0, 'submits': 39, 'wall': 2.89, 'max_charged': 1, 'claims': {'EXACT->wrong_accepted': 7, 'EXACT->exact': 18, 'EXACT->behavioural': 6}}
+FIRST0.5_construction {'n': 44, 'verdicts': {'behavioural': 8, 'exact': 19, 'abstain': 7, 'gate_rejected': 8, 'wrong_accepted': 2}, 'cands': 1429, 'evals': 46768, 'charged': 37, 'queries': 0, 'submits': 37, 'wall': 3.79, 'max_charged': 1, 'claims': {'EXACT->behavioural': 8, 'EXACT->exact': 19, 'EXACT->wrong_accepted': 2}}
+FIRST0.5_later {'n': 43, 'verdicts': {'wrong_accepted': 7, 'exact': 18, 'abstain': 4, 'gate_rejected': 8, 'behavioural': 6}, 'cands': 2287, 'evals': 41242, 'charged': 39, 'queries': 0, 'submits': 39, 'wall': 2.92, 'max_charged': 1, 'claims': {'EXACT->wrong_accepted': 7, 'EXACT->exact': 18, 'EXACT->behavioural': 6}}
+FIRST0_construction offset/mask [cands, b2_cands, exact]: {'mask': [69, 1885, 2], 'offset': [39, 3198, 2]}
+FIRST0_later offset/mask [cands, b2_cands, exact]: {'mask': [209, 2517, 1], 'offset': [29, 2272, 2]}
+FIRST0.125_construction offset/mask [cands, b2_cands, exact]: {'mask': [69, 1885, 2], 'offset': [40, 3198, 2]}
+FIRST0.125_later offset/mask [cands, b2_cands, exact]: {'mask': [209, 2517, 1], 'offset': [30, 2272, 2]}
+FIRST0.25_construction offset/mask [cands, b2_cands, exact]: {'mask': [70, 1885, 2], 'offset': [42, 3198, 2]}
+FIRST0.25_later offset/mask [cands, b2_cands, exact]: {'mask': [209, 2517, 1], 'offset': [31, 2272, 2]}
+FIRST0.5_construction offset/mask [cands, b2_cands, exact]: {'mask': [72, 1885, 2], 'offset': [39, 3198, 2]}
+FIRST0.5_later offset/mask [cands, b2_cands, exact]: {'mask': [209, 2517, 1], 'offset': [36, 2272, 2]}
+EXIT 0

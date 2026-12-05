@@ -1,0 +1,12 @@
+A_greedy_no_signature_cap1 [{'N_pairs': 1, 'mistakes': 2, 'library_size': 1, 'library_head': ["('pair', ('f', ('?', 0), ('?', 1)), 'a0')"]}, {'N_pairs': 5, 'mistakes': 10, 'library_size': 5, 'library_head': ["('pair', ('f', ('?', 0), ('?', 1)), 'a0')", "('pair', ('f', ('?', 0), ('?', 1)), 'a1')", "('pair', ('f', ('?', 0), ('?', 1)), 'a2')", "('pair', ('f', ('?', 0), ('?', 1)), 'a3')"]}, {'N_pairs': 25, 'mistakes': 50, 'library_size': 25, 'library_head': ["('pair', ('f', ('?', 0), ('?', 1)), 'a0')", "('pair', ('f', ('?', 0), ('?', 1)), 'a1')", "('pair', ('f', ('?', 0), ('?', 1)), 'a2')", "('pair', ('f', ('?', 0), ('?', 1)), 'a3')"]}, {'N_pairs': 50, 'mistakes': 100, 'library_size': 50, 'library_head': ["('pair', ('f', ('?', 0), ('?', 1)), 'a0')", "('pair', ('f', ('?', 0), ('?', 1)), 'a1')", "('pair', ('f', ('?', 0), ('?', 1)), 'a2')", "('pair', ('f', ('?', 0), ('?', 1)), 'a3')"]}]
+A_greedy_with_signature_cap1 [{'N_pairs': 1, 'mistakes': 2, 'library_size': 2, 'library_head': ["('pair', ('f', 'a0', 'b0'), 'a0')", "('pair', ('f', 'b0', 'a0'), 'a0')"]}, {'N_pairs': 5, 'mistakes': 4, 'library_size': 2, 'library_head': ["('pair', ('f', ('?', 0), ('?', 1)), ('?', 0))", "('pair', ('f', ('?', 0), ('?', 1)), ('?', 1))"]}, {'N_pairs': 25, 'mistakes': 4, 'library_size': 2, 'library_head': ["('pair', ('f', ('?', 0), ('?', 1)), ('?', 0))", "('pair', ('f', ('?', 0), ('?', 1)), ('?', 1))"]}, {'N_pairs': 50, 'mistakes': 4, 'library_size': 2, 'library_head': ["('pair', ('f', ('?', 0), ('?', 1)), ('?', 0))", "('pair', ('f', ('?', 0), ('?', 1)), ('?', 1))"]}]
+A_greedy_no_signature_nocap [{'N_pairs': 5, 'mistakes': 3, 'library_size': 1, 'library_head': ["('pair', ('f', ('?', 0), ('?', 1)), ('?', 2))"]}, {'N_pairs': 50, 'mistakes': 3, 'library_size': 1, 'library_head': ["('pair', ('f', ('?', 0), ('?', 1)), ('?', 2))"]}]
+B_poison {'exact_typed_wrong_admission': (39, []), 'class_typed_admission': (0, ['s1'])}
+C_identical_transcripts True
+C_world1_single {'cost': 10, 'relaxation': 'relax_loc', 'rank': 5}
+C_world2_single {'cost': 7, 'relaxation': 'relax_lang', 'rank': 4}
+C_double_fault_single_only None
+C_double_fault_subset_generators {'cost': 23, 'relaxation': 'relax_both', 'rank': 5}
+C_attribution_weights_A {'cost': 2, 'relaxation': 'relax_loc', 'rank': 2}
+C_attribution_weights_B {'cost': 6, 'relaxation': 'relax_lang', 'rank': 5}
+C_dovetail_bound_violations 0

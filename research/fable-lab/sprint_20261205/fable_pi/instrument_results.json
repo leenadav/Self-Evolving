@@ -1,0 +1,24 @@
+{
+ "OBSERVE": {
+  "checks_for_probe": 1,
+  "class_contains_truth": 658,
+  "max_total_checks_if_band_lawful": 9,
+  "mean_bits_after_probe": 6.93,
+  "mean_bits_before_probe": 11.0,
+  "probe_real_cost_values_recorded_per_gap": 320,
+  "site_decoded_uniquely": 658,
+  "tightest_S_equals_truth": 303,
+  "typed_EXACT_without_band_queries": 0
+ },
+ "VERIFY": {
+  "first_dev_pass_at_right_site": 658,
+  "first_dev_pass_is_exact_inverse": 5,
+  "max_checks": 167,
+  "mean_checks_to_first_dev_pass": 20.08,
+  "solved_dev_within_budget": 615
+ },
+ "budget": 64,
+ "candidate_space": 2048,
+ "knockouts": 960,
+ "observable_on_positives": 658
+}

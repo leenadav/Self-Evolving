@@ -1,0 +1,24 @@
+{
+ "reproduce": "cd research/fable-lab/sprint_20261205/opus3_experiments && python3 ident.py all   (about 5 s; writes results_family.json, results_testbed.json, results_vs_route.json, results_solve.json); results_tight_vs_true.json from the inline command recorded in the handback",
+ "note": "REPORT.md could not be written: the subagent harness blocks writing report .md files; the report is the PI handback message; this JSON carries the raw numbers and claims.",
+ "claims": {
+  "T1_nonidentifiability": {"status": "PROVED", "statement": "Channel C = target-independent set E of lawful experiments (lawfulness/refusal must not depend on the target) + supplied knowledge Ks. If h1 != h2, both consistent with Ks, and o_e(h1) = o_e(h2) for every e in E, then every deterministic learner restricted to C has identical transcripts and outputs in worlds h1 and h2 (induction on query index), so it returns the exact inverse in at most one of them. Best achievable claim: behavioural correctness on the channel.", "caveat": "EDv0 keep filter (base detector decides which mutants are kept) makes the lawful domain target-dependent: the refusal pattern itself leaks the target; T1 then does not apply and the channel is not lawful."},
+  "T2_positive": {"status": "PROVED", "statement": "If the target's channel class is a singleton among m classes of finite H and E is finite, the minimax-split learner identifies the exact target with <= min(|E|, m-1) charged queries; optimal worst case d* satisfies ceil(log_k m) <= d* <= m-1 (k outcome values), both attained (threshold class: ceil(log2 m); needle/singleton class: m-1). Threshold constant in [a,b] with every band length lawful: ceil(log2(b-a+1))."},
+  "R1_tight_vs_true": {"status": "EXPERIMENTALLY SUPPORTED (synthetic mini-language, 200 seeded instances, 139 with tight != true)"},
+  "R3_real_cases": {"status": "OPEN", "reason": "Go detector source and dev_knockouts_2/3 diffs not present in this checkout; necessity/sibling cannot be evaluated here"}
+ },
+ "supplied_vs_acquired": [
+  ["dev labels (POS/NEG)", "SUPPLIED"],
+  ["memory-safety law (no input may CRASH)", "SUPPLIED law; lower bound R+1 ACQUIRED from program text by boundary-witness synthesis"],
+  ["truncation law / WP-exactness (guard = weakest precondition of reads)", "SUPPLIED assumption; false on padded specs"],
+  ["same-field sibling law", "SUPPLIED assumption; sibling constant ACQUIRED from program text; false on divergent siblings"],
+  ["fault model K->K+d or 2K", "SUPPLIED prior"],
+  ["frozen corpus inputs", "SUPPLIED (public); outcomes ACQUIRED only by charged query"],
+  ["distinguishing witnesses, bands, channel classes, certificates", "ACQUIRED (computed, 0 checks, counted as evaluations)"]
+ ],
+ "family_all_200": {"edv0_like_labels_admit_tightest": {"exact": 62, "wrong": 138}, "see": "results_family.json by_sources"},
+ "tight_ne_true_139": {"L": [0, 0, 139, 0], "LG_gate_tightest_first": [20, 119, 0, 0, 220], "LQ": [0, 0, 139, 0, 31], "LN": [1, 0, 138, 0], "LNQ": [17, 0, 122, 0, 33], "LNP": [16, 0, 123, 0], "LNPQ": [31, 0, 108, 0, 27], "LNW": [108, 30, 0, 1], "LS": [75, 24, 33, 7], "LNS": [76, 13, 32, 18], "LNSP": [82, 9, 26, 22], "columns": "exact, wrong, certified_nonidentifiable_abstain, contradiction_or_other_abstain, charged_checks"},
+ "testbed": {"random_90": {"greedy_eq_opt": 88, "greedy_minus_opt_max": 1, "opt_eq_log2_lb": 86, "sum_lb": 282, "sum_opt": 286, "sum_greedy": 288, "sum_naive": 470}, "singleton_m4_8_12": {"opt": [3, 7, 11], "log2_lb": [2, 3, 4], "greedy": [3, 7, 11], "naive": [3, 7, 11]}, "threshold_m8_16_32": {"opt": [3, 4, null], "greedy": [3, 4, 5], "naive": [7, 15, 31]}},
+ "vs_route_40": {"value_set_target_unique": 0, "value_set_mean_class": 5.28, "route_coarse_mean_class": 16.68, "route_fine_mean_class": 10.68},
+ "solve_demo_60": {"band_lawful": {"exact": 60, "wrong": 0, "abstain": 0, "checks": 108}, "band_refused": {"exact": 17, "wrong": 0, "abstain": 43, "checks": 159}}
+}

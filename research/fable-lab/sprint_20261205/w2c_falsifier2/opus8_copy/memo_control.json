@@ -1,0 +1,86 @@
+[
+ {
+  "key": "arith/shared_easyfirst",
+  "task": 20,
+  "size": 13,
+  "memo_lib_size": 19,
+  "memo_status": "admit",
+  "memo_correct": true,
+  "memo_spent": 5997,
+  "learner_spent_on_task": 1506,
+  "learner_total_compute": 108924,
+  "prog": "('M0', ('M0', ('x',)))"
+ },
+ {
+  "key": "arith/shared_easyfirst",
+  "task": 22,
+  "size": 15,
+  "memo_lib_size": 21,
+  "memo_status": "fail",
+  "memo_correct": null,
+  "memo_spent": 6000,
+  "learner_spent_on_task": 5994,
+  "learner_total_compute": 108924,
+  "prog": "None"
+ },
+ {
+  "key": "arith/shared_easyfirst",
+  "task": 23,
+  "size": 17,
+  "memo_lib_size": 22,
+  "memo_status": "admit",
+  "memo_correct": true,
+  "memo_spent": 5994,
+  "learner_spent_on_task": 5999,
+  "learner_total_compute": 108924,
+  "prog": "('M0', ('M5', ('x',), ('y',)))"
+ },
+ {
+  "key": "arith/shared_shuffle1",
+  "task": 3,
+  "size": 13,
+  "memo_lib_size": 3,
+  "memo_status": "admit",
+  "memo_correct": true,
+  "memo_spent": 4622,
+  "learner_spent_on_task": 157,
+  "learner_total_compute": 103639,
+  "prog": "('M0', ('one',), ('mul', ('x',), ('x',)))"
+ },
+ {
+  "key": "arith/shared_shuffle1",
+  "task": 21,
+  "size": 15,
+  "memo_lib_size": 20,
+  "memo_status": "fail",
+  "memo_correct": null,
+  "memo_spent": 5995,
+  "learner_spent_on_task": 5995,
+  "learner_total_compute": 103639,
+  "prog": "None"
+ },
+ {
+  "key": "arith/shared_shuffle1",
+  "task": 23,
+  "size": 17,
+  "memo_lib_size": 22,
+  "memo_status": "admit",
+  "memo_correct": true,
+  "memo_spent": 5996,
+  "learner_spent_on_task": 4288,
+  "learner_total_compute": 103639,
+  "prog": "('M11', ('M5', ('x',), ('y',)))"
+ },
+ {
+  "key": "str/shared_easyfirst",
+  "task": 9,
+  "size": 9,
+  "memo_lib_size": 7,
+  "memo_status": "admit",
+  "memo_correct": true,
+  "memo_spent": 5999,
+  "learner_spent_on_task": 840,
+  "learner_total_compute": 107972,
+  "prog": "('M0', ('M0', ('s',)))"
+ }
+]

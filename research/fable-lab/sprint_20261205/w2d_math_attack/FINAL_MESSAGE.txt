@@ -1,0 +1,55 @@
+W2-D RESULTS. Full proofs are in REPORT.txt. Every check is an exhaustive game-tree search and the scripts are deterministic.
+
+1. T4a: halving over unions of schemas
+- PROVED: |W(c)| <= 2Kr, by counting (sum of cover counts <= Kr|VS|).
+- PROVED, and sharper than claimed: mistakes m <= ceil(log2|C_K|) - 1, which is <= K log2(|S|+1). The reason is that each mistake leaves |VS'| < |VS|/2 and D* stays in VS. Across 60 random tiny classes there are 0 violations, and the strict bound is reached in 12/60, so it is tight.
+- PROVED, threshold theta: |W| <= Kr/theta and mistakes < log_{1/theta}|C_K|. Trade-off: M * log2(q/(Kr)) <= log2|C_K|.
+- PROVED, a better rule (top-q): test the q most-covered candidates. Then M <= log2|C_K| / log2((q+1)/(Kr)) for q >= Kr. At equal q it beats the theta rule.
+- PROVED, necessity: a finite mistake bound exists iff q >= max|h(c)|. If q is smaller, the adversary repeats one context and never leaves the consistent set.
+- PROVED, lower bound: take S = all maps from m contexts to r-subsets of [q+1]. Any deterministic engine with q cheap tests then makes >= mKr mistakes, so M_opt >= K r log2|S| / log2 C(q+1,r). For K=r=1 this exactly matches top-q: M_opt = log_{q+1}|S|. In all 9 product classes the game-tree value equals mKr.
+- EXPERIMENTALLY SUPPORTED: halving is not minimax-optimal. With q=2Kr the optimal engine makes fewer worst-case mistakes in 43/60 random classes.
+- OPEN: a closed form for the exact value, which is a list-Littlestone dimension.
+- Trade-off curve on one fixed class (C=21, K=2, r=2):
+  - optimal engine, mistakes by q: q=1 inf, q=2 inf, q=3 3, q=4 2, q>=5 0.
+  - theta rule, mistakes (largest W): 1: 8 (3); 2/3: 5 (4); 1/2: 2 (5); 1/4: 1 (5).
+- Caveat: halving has to enumerate a version space of about |S|^K, and that compute is not counted.
+
+2. T4b: conservative LGG
+- PROVED, K(h+1) with distinct signatures: the library element is the join of the mechanism's instances, so it is automatically <= M_k. Each mistake strictly raises it along a chain of at most h+1 elements.
+- FALSIFIED without signatures, with a rank cap of 1 (the mechanisms' own rank):
+  - Mechanisms: M1 = f(X,Y)->X and M2 = f(X,Y)->Y.
+  - Sequence, with fresh constants each round: f(a_i,b_i)->a_i, then f(b_i,a_i)->a_i.
+  - Each pair's lgg is f(X,Y)->a_i ("the target is the constant a_i"). It has rank 1, so it is accepted, and it lies below neither mechanism.
+  - For N = 1, 5, 25, 50 pairs: 2, 10, 50, 100 mistakes, and the library has N useless elements.
+  - With signatures, the same sequence gives 4 mistakes.
+  - With no cap, after 3 mistakes the library collapses to f(X,Y)->Z, which has infinite rank and covers everything uselessly.
+  - Each step has exactly one admissible merge, so every single-merge greedy rule fails on this sequence.
+- Prior art: unions of K pattern languages have finite elasticity (Wright 1989; Motoki-Shinohara-Wright 1991), so they are learnable in the limit. Arimura-Shinohara-Otsuki 1994 (k-minimal multiple generalisation) re-partitions globally. None of this gives a uniform mistake bound.
+- OPEN: a confluence condition under which greedy merging has a bound.
+
+3. Wrong reveals (the admitted candidate passed the checks but is not the target)
+- FALSIFIED, T4a robustness: one EXACT-typed wrong admission removes D* from VS for good. VS then empties and every later task needs an expensive search: 39 mistakes in 40 tasks, against 0 with class-typed admission.
+- PROVED, repair by quotient halving: admit the check-equivalence class A, and filter VS by "h(c) meets A".
+  - D* survives.
+  - Halving runs over classes and tests one representative per class: <= 2Kr tests and mistakes <= ceil(log2|C_K|) - 1.
+  - What is learned is resolved only to the class. Whether it equals the target cannot be identified (consistent with opus3).
+- PROVED, T4b: once a wrong atom is joined, the element is never conservative again, because joins only go up.
+- OPEN: a cost bound when CLASS admissions branch over the class.
+
+4. Duhem-Quine for engines
+- PROVED, no a-priori identification: if two single-assumption violations are both possible, the two worlds produce identical transcripts. Any further experiment inside the searched space also gives the same results in both. So no deterministic rule can name the culprit in both worlds. An empty VS gives one conflict, and every singleton is a minimal hitting set (Reiter). Verified: identical transcripts.
+- PROVED, positive counterpart: weighted EVD dovetailing over relaxations costs <= min_D floor(rank_D/w_D), by the EDF demand bound (Liu-Layland). Verified with 0 violations. The bound is Levin-optimal up to the choice of weights.
+- FALSIFIED: single-assumption relaxations are incomplete. A double fault is never found (verified). Generators must range over subsets / hitting sets; with a both-relaxed generator at weight 0.2 the double fault was found at cost 23.
+- PROVED, limit of attribution: the relaxation that produces the solution is THE failing assumption only when verified solutions are unique. Otherwise the answer depends on the weights. Verified: weights .8/.2 report localisation (cost 2), and weights .2/.8 report language (cost 6).
+- OPEN: what can be identified when the relaxed assumption is the verifier itself (labels or laws).
+
+5. Prior art and what is new
+- T4a: Littlestone 1988; list online classification. New: only the Kr counting, the q >= max|h(c)| threshold, and the exact match on product classes.
+- T4b: Plotkin 1970, Angluin 1980, Wright 1989, MSW 1991, ASO 1994. New: the explicit counterexample.
+- Wrong reveals: superset / partial-label learning (Cour-Sapp-Taskar 2011; Liu-Dietterich 2014).
+- Duhem-Quine: Reiter 1987, de Kleer-Williams 1987, Levin 1973, Liu-Layland 1973. New: double-fault incompleteness and weight-dependent attribution.
+
+FILES, in /home/user/Self-Evolving/research/fable-lab/sprint_20261205/w2d_math_attack/:
+- REPORT.txt (proofs)
+- verify_halving.py, out_halving.txt, out_halving.json
+- verify_lgg_poison_dq.py, out_lgg_poison_dq.txt, out_lgg_poison_dq.json

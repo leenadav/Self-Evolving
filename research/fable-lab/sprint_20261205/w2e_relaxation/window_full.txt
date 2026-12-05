@@ -1,0 +1,10 @@
+('full', 'checks') 3072
+('full', 'correct') 17
+('full', 'false') 1
+('full', 'queries') 6
+('full', 'suspect_nond') 7
+('full_probeclass', 'checks') 3072
+('full_probeclass', 'correct') 25
+('full_probeclass', 'false') 2
+('full_probeclass', 'queries') 14
+('full_probeclass', 'suspect_nond') 4

@@ -1,0 +1,27 @@
+E1 {'correct': 11, 'adm': 14, 'false': 3, 'checks': 1221}
+W_half {'correct': 17, 'adm': 18, 'false': 1, 'checks': 2172, 'queries': 3, 'unch': 0, 'viol': 0, 'attr_match_on_correct': 17, 'false_suspect': 7, 'd_flip_found': 12}
+W_half_probe {'correct': 23, 'adm': 27, 'false': 4, 'checks': 2084, 'queries': 0, 'unch': 181200, 'viol': 0, 'attr_match_on_correct': 23, 'false_suspect': 4, 'd_flip_found': 12}
+W_half_probeclass {'correct': 25, 'adm': 27, 'false': 2, 'checks': 2084, 'queries': 8, 'unch': 181200, 'viol': 0, 'attr_match_on_correct': 25, 'false_suspect': 4, 'd_flip_found': 12}
+W_unif {'correct': 16, 'adm': 18, 'false': 2, 'checks': 2290, 'queries': 2, 'unch': 0, 'viol': 0, 'attr_match_on_correct': 16, 'false_suspect': 6, 'd_flip_found': 12}
+W_unif_probe {'correct': 23, 'adm': 27, 'false': 4, 'checks': 2188, 'queries': 0, 'unch': 173784, 'viol': 0, 'attr_match_on_correct': 23, 'false_suspect': 3, 'd_flip_found': 12}
+W_unif_probeclass {'correct': 24, 'adm': 27, 'false': 3, 'checks': 2188, 'queries': 7, 'unch': 173784, 'viol': 0, 'attr_match_on_correct': 24, 'false_suspect': 3, 'd_flip_found': 12}
+false admissions detail:
+  a 1002 E1 None ['T', 1, 'const', 11] queries None
+  a 1002 W_half_probe a ['T', 1, 'const', 11] queries 0
+  a 1002 W_unif_probe a ['T', 1, 'const', 11] queries 0
+  b 2001 E1 None ['T', 4, 'route', 3] queries None
+  b 2001 W_half a ['T', 4, 'route', 3] queries 0
+  b 2001 W_half_probe a ['T', 4, 'route', 3] queries 0
+  b 2001 W_half_probeclass a ['T', 4, 'route', 3] queries 0
+  b 2001 W_unif a ['T', 4, 'route', 3] queries 0
+  b 2001 W_unif_probe a ['T', 4, 'route', 3] queries 0
+  b 2001 W_unif_probeclass a ['T', 4, 'route', 3] queries 0
+  b 2003 W_half_probe b ['T', 2, 'const', 10] queries 0
+  b 2003 W_half_probeclass b ['T', 2, 'const', 10] queries 1
+  b 2003 W_unif_probe b ['T', 2, 'const', 10] queries 0
+  b 2003 W_unif_probeclass b ['T', 2, 'const', 10] queries 1
+  c 3009 E1 None ['T', 0, 'const', 13] queries None
+  c 3009 W_half_probe c ['G', 0, 'delete'] queries 0
+  c 3009 W_unif c ['G', 0, 'delete'] queries 0
+  c 3009 W_unif_probe c ['G', 0, 'delete'] queries 0
+  c 3009 W_unif_probeclass c ['G', 0, 'delete'] queries 0

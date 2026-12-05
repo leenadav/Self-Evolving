@@ -1,0 +1,41 @@
+{
+ "arith/shared_easyfirst": {
+  "memo_correct": 20,
+  "n": 24,
+  "memo_total_compute": 108567,
+  "learn_total_compute": 108924,
+  "learn_summary": {
+   "n": 24,
+   "correct": 24,
+   "search_ev": 100464,
+   "abstraction_au": 8460,
+   "total_compute": 108924
+  }
+ },
+ "arith/shared_shuffle1": {
+  "memo_correct": 19,
+  "n": 24,
+  "memo_total_compute": 119800,
+  "learn_total_compute": 103639,
+  "learn_summary": {
+   "n": 24,
+   "correct": 23,
+   "search_ev": 96150,
+   "abstraction_au": 7489,
+   "total_compute": 103639
+  }
+ },
+ "str/shared_easyfirst": {
+  "memo_correct": 16,
+  "n": 21,
+  "memo_total_compute": 100023,
+  "learn_total_compute": 107972,
+  "learn_summary": {
+   "n": 21,
+   "correct": 6,
+   "search_ev": 107811,
+   "abstraction_au": 161,
+   "total_compute": 107972
+  }
+ }
+}

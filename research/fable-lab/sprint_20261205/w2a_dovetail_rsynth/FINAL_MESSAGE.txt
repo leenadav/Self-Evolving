@@ -1,0 +1,45 @@
+W2-A DOVE on the opus2 repair prototype. Directory: /home/user/Self-Evolving/research/fable-lab/sprint_20261205/w2a_dovetail_rsynth. Same 87 knockouts as opus2: construction is 44 gaps (seeds 0,1), later is 43 gaps (seeds 2,3), open channel, budget 64. I fixed the eps grid and every rule from the task text before any run and tuned nothing on either sequence. Rerunning B2 here reproduces opus2's B2 numbers exactly. A second run of dove.py gives the same summaries except wall time (deterministic). Wall time for all 8 runs: 40 s.
+
+RESULTS (exact/behavioural/wrong_accepted/gate_rejected/abstain; candidates; program evaluations; charged checks)
+CONSTRUCTION: B2 36/0/1/0/7, 11,896, 90,568, 40 | GEN2 (taken from opus2's results_gen2.json, not rerun) 36/0/1/0/7, 30,698, 129,582, 40 | DOVE eps 1/8: same verdicts, 11,988, 98,419, 40 | eps 1/4: 12,111, 98,378, 40 | eps 1/2: 12,534, 98,801, 40
+LATER: B2 35/1/1/2/4, 11,973, 210,955, 56 | GEN2 31/2/3/3/4, 49,202, 200,366, 52 | DOVE eps 1/8: 35/1/1/2/4, 11,973, 217,921, 56 | eps 1/4: 11,972, 217,879, 56 | eps 1/2: 11,970, 217,795, 56
+DOVE's per-gap verdicts differ from B2's on 0 of 87 gaps at every eps.
+
+P1 CONFIRMED (EXPERIMENTALLY SUPPORTED): no gap in the 261 gap-runs exceeded ceil(B2_gap/(1-eps)). The largest per-gap ratio on construction equals the bound (8/7, 4/3, 2.0), so the bound is tight; example: s0_opswap_2 used 642 vs 321 at eps 1/2. Program evaluations are not bounded: +8.7% on construction and +3.3% on later, because G1 runs a second angelic localization pass that the candidate count does not include.
+
+P2 CONFIRMED: later exact count is 35 at every eps, equal to B2 (GEN2: 31). The pre-emption loss is gone because schema instances are cost-1 generic edits and admission waits until G0 is exhausted, so DOVE ends with B2's survivor set.
+
+P3 REFUTED: offset later 2,272 (B2) vs 2,272/2,271/2,269; offset construction 3,198 vs 3,197/3,193/3,193. Mask is unchanged at every eps (later 2,517, construction 1,885). Reasons:
+(1) The collect-all rule forces running G0 to exhaustion. A schema's early hit can only save through B2's cost pruning. Let W = G0's candidates costing more than the final minimal cost that come before G0's first minimal-cost survivor. Then cands_DOVE >= cands_B2 - W, and this holds for any reordering generator (PROVED, sketch, single round). W is tiny here.
+(2) Schemas carry no value prior. The mask schema S4 tries its free integer 0..300 in G0's own order. Its one win (s1_mask_1) measured saved 0 and wasted 0, so the strict "saved > wasted" rule demoted it.
+
+RETENTION LEDGER (eps 1/4, end of later):
+- Kept: only the offset shift S5 (saved 334 > wasted 78).
+- Demoted (saved/wasted): threshold S0 8/107, value-set S2 0/105, mask S4 0/0, guard insert S1 0/3, route label S3 0/5, route swap S6 0/1.
+- Never charged: S7 (sub->add).
+The same pattern holds at eps 1/8 and 1/2.
+
+TYPED CLAIMS (EXPERIMENTALLY SUPPORTED, small n): EXACT when exactly one survivor remains after the queries, otherwise CLASS. 58 EXACT claims, 0 wrong. Both wrong admissions carried CLASS. CLASS is conservative: 13 of 16 were actually exact. B2 gives identical counts when typed after the fact.
+
+ABLATION (outside the spec, added after the spec run): admit the first survivor instead of collecting all.
+- Later, no schemas (eps 0): 18/6/7/8/4, 2,279 candidates. With schemas at any eps: identical verdicts, 2,281-2,287 candidates. Offset: 29 vs 30-36.
+- The generic engine already finds a first survivor after about 5 candidates per offset gap, because angelic localization does the work. A schema at weight eps cannot beat that.
+- First-hit admission is unsafe: 7 wrong admissions on later, all claimed EXACT (supports T6).
+
+BOTTOM LINE: bounded regret is confirmed, but the negative result disappears only because the schemas become nearly inert (net later change -0/-1/-3 candidates; construction +92/+215/+638). CONJECTURED: under any sound admission rule the cost is the work to exhaust the generic stream, not the rank of the first success. So T5 dovetailing can only add up to eps/(1-eps). Here a concept has value only if it changes WHAT is searched (pruning, a completeness claim, a smaller survivor set), not WHEN.
+
+DEVIATIONS FROM THE SPEC:
+- No explicit cap: DOVE stops when G0 is exhausted, which implies the bound; I checked it per gap against B2's measured count.
+- "Collect every survivor" keeps only minimal-cost survivors, using B2's own pruning rule (skip cost > best, not charged).
+- Duplicate candidates are skipped within each search round, not across rounds.
+- "Saved" is counterfactual: G0's position after pruning, a lower bound on B2's rank.
+- Retention uses only the gate's accept bit, never the hidden verdict.
+- G1 is a single generator over all active schemas, ordered by past success rank.
+- The first run crashed at json.dump on tuple keys; I fixed it and reran, with identical numbers.
+
+FILES (all in the directory above):
+- REPORT.txt
+- dove.py, dove_first.py, analyze.py
+- results_dove.json, results_dove_first.json, analysis.txt
+- run_log.txt, run_log_first.txt, run_log_attempt1_jsonfail.txt
+- Unmodified copies of opus2's code: rsynth.py, gen2.py, closed_fix.py

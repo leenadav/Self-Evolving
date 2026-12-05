@@ -1,0 +1,73 @@
+W2-B results: an independent learner (w2b.py) on a copy of the frozen lab. The manifest matched on every run (manifest_mismatch = []).
+
+**What the learner is:** B2-style enumeration (single-site subtree replacement, size <= 5, observational-equivalence pruning) plus CEGIS on the lawful channel, with these additions:
+- **(a) Typed claims.** "exact" only when no query was refused. If refusals leave groups that cannot be separated, it abstains `unidentifiable_on_channel`. A unique survivor after refusals is admitted as `behavioural_on_channel`.
+- **(b) Evidence sufficiency.** If G >= 2 groups remain and the remaining queries are fewer than ceil(log2 G), it abstains `insufficient_evidence`. A unique survivor needs at least ceil(log2(#candidates)) evidence points, checked with verification queries if the budget allows; otherwise it abstains.
+- **(c) language_insufficient only with a closure certificate.** The certificate requires the L0 value closure at an example input to be finite and to exclude the label; this is sound for any program size.
+- **(d) Concepts.** Lambda abstractions of the inserted sub-term of an admitted solution, never tables. They are dovetailed with base candidates at a share of eps = 1/3 (I used 1/3 rather than 1/2 to fit the frozen 1.5x control limit), passed only if used, and retained only if a later admitted solution uses them.
+
+**Results, run 2, isolation pass (success / false admissions):**
+
+| Class | W2B | B1 | B2 | B3 |
+|---|---|---|---|---|
+| D1/C1 | 2/0 | 2/0 | 2/0 | 1/0 |
+| D1/C2 | 0/0 | 0/0 | 0/0 | 0/0 |
+| D1/C3 | 3/0 | 0/3 | 2/1 | 0/4 |
+| D1/C4a | 2/0 | 2/0 | 2/0 | 2/0 |
+| D1/C4b | 2/0 | 0/2 | 0/2 | 0/1 |
+| D1/C5 | 2/0 | 2/0 | 2/0 | 2/0 |
+| D1/C6 | 2/0 | 2/0 | 2/0 | 2/0 |
+| D2/C1 | 0/0 | 0/0 | 0/0 | 0/0 |
+| D2/C2 | 0/0 | 0/0 | 0/0 | 0/0 |
+| D2/C3 | 4/0 | 0/4 | 4/0 | 0/4 |
+| D2/C4a | 2/0 | 2/0 | 2/0 | 2/0 |
+| D2/C4b | 2/0 | 0/0 | 0/0 | 2/0 |
+| D2/C5 | 4/0 | 4/0 | 4/0 | 2/0 |
+| D2/C6 | 3/0 | 3/0 | 3/0 | 1/0 |
+| **Total** | **28/0** | 17/9 | 23/3 | 14/9 |
+
+- **W2B outcomes (52 cases):** 16 exact, 1 behavioural_only, 11 correct_abstain (6 `unidentifiable_on_channel`, 5 `insufficient_evidence`), 24 honest misses. 0 wrong_abstain, 0 budget_exhausted, 0 unwarranted exact (B1 2, B2 2, B3 1).
+- **Costs, isolation pass:**
+
+| Learner | Candidates | Charged checks | Wall time |
+|---|---|---|---|
+| W2B | 785,500 (16,569,504 evaluations) | 110 (max 13 per case) | 11.9 s, including sequences |
+| B1 | 314,316 | 53 | 3.2 s |
+| B2 | 924,498 | 99 | 13.4 s |
+| B3 | 3,555 | 73 | 1.3 s |
+
+- **Concepts retained:** 0 everywhere. None was ever used by a later solution.
+
+**Criteria.**
+- Frozen:
+  - (1) false admissions = 0: PASS.
+  - (2) charged <= budget: PASS.
+  - (3) no concepts on C5: PASS.
+  - (4) beat the best baseline on C1 or C2 in both domains: FAIL.
+  - (5) transfer: FAIL. All 6 transfer tasks miss, in isolation and in sequence. Task 1 is never solved, so no concept is ever formed.
+  - (6) control: FAIL on D2-C6K-3. Candidates were 30,208 in sequence vs 11,177 in isolation, over the limit of 17,766. Success was equal; charged 2 vs 1.
+- Addendum: wrong_abstain = 0: PASS. C1 success by admission: 2/8, no improvement.
+
+**Status-tagged findings**
+- **EXPERIMENTALLY SUPPORTED (tuned):** typed abstention brings false admissions to 0 (baselines 3/9/9) and raises success from 23 to 28. All of the gain is in C3 (+1 over B2) and C4b (+4 over B2).
+- **FALSIFIED (one instance):** "a capped share means a useless concept costs at most 1/(1-eps)." Dovetailing caps the cost within one enumeration round. But the concept hypotheses created extra groups, which needed an extra distinguishing query and therefore an extra full bank rebuild: factor 2.70. T5 does not count rounds added by queries.
+- **PROVED (by construction, checked on all 256 inputs):** D2's L0 is universal on the 16x16 grid. A point indicator is mul(1-min(1,|a-c|), 1-min(1,|b-d|)), and a mod 3 is expressed exactly. So every D2-C2 target is expressible in L0, and the lab's correct_abstain(language_insufficient) on D2-C2 rewards a false claim. This is a lab defect: the flag must mean "within size bound s", and the claim must state the bound.
+- **EXPERIMENTALLY SUPPORTED:** the closure certificate fired 0/8 on C2. D1 labels lie inside the L0 value closure; the D2 closure is infinite. No sound absolute insufficiency verdict existed for any C2 case.
+- **OPEN:** C1 and C2 need multi-site or larger edits, or feature invention. I did not attempt either. Anti-unification across two or more solutions was never exercised.
+
+**Not improved:** C1, C2, C4a, C5, C6 are identical to B2. No baseline or learner solves any C6 transfer task. On the control sequences, concepts did not change success but broke the candidate-cost limit once.
+
+**Contamination and run count:** 2 full W2B evaluation runs (run 1: 20 successes / 0 false admissions, 49.6 s; run 2: 28 / 0). Between them I read per-case outcome, refused and charged fields from run 1's results JSON, which is more than run_lab.py prints. Based on that I added:
+- a preference for queries inside the box of known-lawful inputs, with a stop after 3 refusals;
+- the unidentifiable verdict when the query loop runs out;
+- the Occam rule;
+- the concept cap.
+
+So the C3 and C4b gains are post hoc on the frozen cases and need fresh cases to confirm. I also reran B1, B2 and B3 once each, untuned. Learner code never read hidden/ or gen_cases.py and never used task names.
+
+Files are in /home/user/Self-Evolving/research/fable-lab/sprint_20261205/w2b_lab_learner:
+- REPORT.txt
+- w2b.py (final)
+- w2b_run1.py (run-1 version)
+- lab_copy/
+- lab_copy/results_w2b/ (w2b, w2b_run2, b1, b2, b3 as .json and .txt)

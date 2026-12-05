@@ -1,0 +1,13 @@
+{
+ "pairs": 188,
+ "observed": 179,
+ "checks": 305,
+ "closed": 172,
+ "exact": 66,
+ "strict_claims_exact": 88,
+ "FALSE_strict_exact": 39,
+ "FALSE_strict_site_exact": 4,
+ "false_due_to_latent_unrepaired_fault": 35,
+ "edits_1_only_closed_gap": 50,
+ "unobserved": 9
+}

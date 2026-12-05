@@ -1,0 +1,14 @@
+{
+ "lawful_band": {
+  "exact": 60,
+  "wrong": 0,
+  "abstain": 0,
+  "checks": 108
+ },
+ "refused_band": {
+  "exact": 17,
+  "wrong": 0,
+  "abstain": 43,
+  "checks": 159
+ }
+}
