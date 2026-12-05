@@ -317,6 +317,31 @@ def type_term(op, pos, neg):
     return {"claim": "CLASS", "lo": lo, "hi": hi}
 
 
+BOUND_OPS = (">", ">=", "<", "<=")
+
+
+def relax_to(op, v):
+    """The constant at which the term no longer rejects the value v (a negative's value), the bound side kept."""
+    return {">": v, ">=": v + 1, "<": v, "<=": v - 1}[op]
+
+
+def nearest_first(op, neg):
+    """Negative values, the one closest to the positives first (the first that binds is the bound)."""
+    return sorted(set(neg), reverse=op in ("<", "<="))
+
+
+def term_line(line, t, c):
+    """`line` (the guard as it reads now) with term t's constant set to c, in the literal's own format; None if it cannot."""
+    m = IF_RE.match(line.split("//", 1)[0].rstrip())
+    nv = OP.fmt_like(c, t["lit"]) if c >= 0 else None
+    if not m or nv is None:
+        return None
+    ts = list(t["terms"])
+    ts[t["term"]] = "%s %s %s" % (t["lhs"], t["op"], nv)
+    cond = (t["init"] + "; " if t.get("init") else "") + " || ".join(ts)
+    return line.replace(m.group(2), cond, 1)
+
+
 def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, labels="supplied", typing=False):
     """Run the threshold search over the localised sites. Returns (edits, info). `unified(path, old_text, new_text)` makes a
     unified diff; `runner(diff, ids)` -> {id: stderr} (default: build with the adapter, replay each input alone).
@@ -382,6 +407,7 @@ def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, l
             g = next(h for h in gs if (h["path"], h["line"], h["term"]) == (e["path"], e["line"], e["probe"]["term"]))
             pid = probe_id(g)
             terms[pid] = {"path": g["path"], "line": g["line"], "term": g["term"], "op": g["op"], "k": g["k"],
+                          "lhs": g["lhs"], "lit": g["lit"], "terms": g["terms"], "init": g.get("init") or "",
                           "pos": sorted({x for i in ids if i not in other for x in per_input[i].get(pid, [])}), "neg": sorted({x for x in neg_true.get(pid, []) if OP_FN[g["op"]](x, g["k"])})}
         info["_typing"] = {"terms": terms, "n_negatives": len(negs), "negatives_by": "supplied rejection label" if labels == "supplied" else "label-free"}
     return out, info
