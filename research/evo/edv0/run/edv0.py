@@ -141,7 +141,7 @@ class Run(object):
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
                  witness_order="dev_first", witness_store="live", threshold_search=False,
                  threshold_scope="localized", probe_triage=False, route_search=False, typed_admission=False, meters=False,
-                 typed_exact_builds=0, config_hint=None, triage_group=False):
+                 typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -185,6 +185,12 @@ class Run(object):
         # the unit were a merged group. Triage, admission, ordering and the cap are unchanged; off: nothing is written.
         self.triage_group = bool(triage_group)
         self._tg_cache = {}
+        # floor_acquire (FLOOR-1, PLAN_FLOOR1.md rev 2, dev-only opt-in, record-only): {"variant": "A"|"B", "base_artifact",
+        # "traffic", "outdir"}. Once per tree, gaps under the triage floor seed run/floor_acquire.py's generator (oracle-labelled
+        # acquisition, R); a second M1 + triage on corpus + kept rows is written as a `floor_acquire` record. Triage, admission,
+        # ordering, stopping and the cap never see the kept rows; its replays and builds are on the record, never charged.
+        self.floor_acquire = dict(floor_acquire) if floor_acquire else None
+        self._fa_done = set()
         # meters (dev-only opt-in, plan rev 2 step 2): what each charged check costs (builds, replays, observed values, gate
         # bits, go test runs) in a separate `meters` key of the charge record, plus a per-gap `meters` record. Charge totals,
         # the cap arithmetic and every existing key are unchanged; off: nothing new is written.
@@ -231,7 +237,8 @@ class Run(object):
                                                        **({"typed_exact_builds": self.typed_exact_builds} if self.typed_exact_builds else {}),
                                                        **({"config_hint": self.config_hint} if getattr(self, "config_hint", None) else {}),
                                                        **({"meters": True} if self.meters else {}),
-                                                       **({"triage_group": True} if self.triage_group else {})})
+                                                       **({"triage_group": True} if self.triage_group else {}),
+                                                       **({"floor_acquire": self.floor_acquire["variant"]} if self.floor_acquire else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -993,8 +1000,36 @@ class Run(object):
                 "application_cost": 0, "benefit": {"baseline": "frozen detector D0", "value": tr.get("gain", 0)}, "fallback": "revert diff"}
 
     # ---- outer loop --------------------------------------------------------------------------------------------
+    def _record_floor(self, rep):
+        """FLOOR-1 record (see __init__): pass 1 = this round's M1 report; pass 2 = M1 + triage on corpus + kept rows."""
+        from run import floor_acquire as FA
+        tid = self.ad.tree_id()
+        if tid in self._fa_done:
+            return
+        self._fa_done.add(tid)
+        fa = self.floor_acquire
+        t0 = cpu_s()
+        out = os.path.join(fa["outdir"], tid[:16])
+        path, rec = FA.acquire(self.ad, fa["base_artifact"], rep.get("gaps", []), fa["traffic"], out, fa["variant"])
+        rec.update(stage="floor_acquire", tree=tid, pass1=[{"gap_id": g.get("gap_id"), "n": len((g.get("input_cluster") or {}).get("input_ids") or []),
+                                                          "triage": T.triage(self.ad.evidence(g))[0]} for g in rep.get("gaps", [])])
+        if path:
+            A2 = type(self.ad)
+            ad2 = A2(self.ad.clone_dir, os.path.join(out, "ad2"), list(self.ad.traffic) + [path], m1_arm=self.ad.m1_arm,
+                     **({"replay_options": True} if getattr(self.ad, "option_inputs", None) else {}))
+            gen = set(m["input_id"] for m in ad2.meta if any(":fl1-" in x for x in m.get("sources") or []))
+            rec["pass2"] = []
+            for g in ad2.observe().get("gaps", []):
+                ids = set((g.get("input_cluster") or {}).get("input_ids") or [])
+                rec["pass2"].append({"gap_id": g.get("gap_id"), "n": len(ids), "n_generated": len(ids & gen), "triage": T.triage(ad2.evidence(g))[0]})
+            rec["meters"] = {"builds": 1, "replays": rec["replays"] + len(ad2.meta), "charged": False}
+        rec["discovery_cpu_s"] = round(cpu_s() - t0, 6)
+        self.store.append("verification", "acquired", rec)
+
     def round(self, tried):
         rep = self.ad.observe()
+        if getattr(self, "floor_acquire", None):
+            self._record_floor(rep)
         gaps = [g for g in rep.get("gaps", []) if gap_key(g) not in tried]
         if not gaps:
             return None
