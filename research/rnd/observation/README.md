@@ -17,8 +17,10 @@ is `PLAN_OBS1.md` rev 2 (PI, 6 Dec 2026).
    - **0a:** a default single-message case (stream/datagram, no config or hint) that is a dev traffic row. Such a term
      is lost by the adapter's own framing.
    - **0b:** a default single-message case, but only cases the dev traffic leaves out (make_traffic.py's deterministic
-     holdout split).
-   - **1:** a stream/datagram case with a non-default config or a hint.
+     holdout split). This class is HOLDOUT-INFORMED. The holdout traffic file was never opened, but these are the frozen
+     cases that make_traffic.py puts in the holdout split, so knowing which terms they reach is holdout-derived. It is
+     not a source for dev inputs.
+   - **1:** a stream/datagram case with a non-default config or a hint. Config and hints are supplied knowledge (R).
    - **2:** a session case whose first hit is on a server-direction packet (two-way input).
    - **3:** a session case whose first hit is on a client packet after an earlier client payload (multi-message state).
    - **3b:** a session case whose first hit is on the first client payload.
@@ -52,8 +54,8 @@ The parity file holds 7,474 cases: 5,045 default, 1,374 config/hint and 1,055 se
 | class | what would reach the term | unreachable terms |
 |---|---|---|
 | 0a | a default case already in the dev traffic (adapter framing loses it) | 0 |
-| 0b | a default case outside the dev split only | 17 |
-| 1 | a config or hint case | 88 |
+| 0b | reached only by frozen cases outside the dev split (holdout-informed; not a source for dev inputs) | 17 |
+| 1 | a config or hint case (supplied knowledge, R) | 88 |
 | 2 | session, server-direction packet | 0 |
 | 3 | session, later client packet | 0 |
 | 3b | session, first client payload | 0 |
@@ -65,16 +67,19 @@ Overlaps:
 - 12 of the 17 class 0b terms are also reached by config/hint cases.
 - 40 of the 88 class 1 terms are also reached by session cases. Their first hit is on client packets, never a server
   packet.
-- No unreachable term needs a session alone.
+- No unreachable term needs a session alone. That holds for these 139 terms in this universe (this base, this term set,
+  this parity file) only.
 
 Total replays: 9,225 (1,681 dev inputs, 7,474 parity cases and the session prefixes). There was one probe build.
 
 What this says for Step B:
 
-- Replaying config/hint cases is the large class: 88 terms, 63 % of the unreachable ones.
-- The 17 class 0b terms need no adapter change, only traffic from outside the dev split. Within the rules, that means
-  new dev inputs of the same shapes, never the holdout split itself.
-- Session replay adds no term that config/hint replay does not already add.
+- Replaying config/hint cases is the large class: 88 terms, 63 % of the unreachable ones. Step B is planned for
+  classes 1 and 4 only.
+- Class 0b is out of Step B. Neither Step B nor any new dev traffic may be built from the shapes of the class 0b cases.
+  Doing so would tune dev material to the holdout split, and the gate scores gain on holdout rows. Using 0b at all
+  needs a rule from Lee or the PI.
+- For these 139 terms, session replay adds no term that config/hint replay does not already add.
 - 34 terms have no input in the frozen fixtures at all.
 
 Per-term rows name source lines, so they stay out of git, at `/mnt/project-files/edv0/observation_plan/step_a/`.
