@@ -90,6 +90,11 @@ def _udp(src, dst, sp, dp, payload):
     return hdr[:6] + struct.pack("!H", c) + payload
 
 
+# OBS-1 step B (dev-only opt-in): session options (tcp_hint, udp_hint, fingerprints, ...) of inputs taken from frozen config/hint
+# parity cases, by input id. The adapter fills it only with its replay_options flag on; empty, every case is byte-identical.
+REPLAY_OPTIONS = {}
+
+
 def to_session_case(case_id, data, label=None):
     """A `session` replay case for one evo-input/1 file, or None when it does not parse."""
     dec = decode(data)
@@ -129,7 +134,7 @@ def to_session_case(case_id, data, label=None):
                 emit(_ip(C[0], S[0], 17, _udp(C[0], S[0], C[1], S[1], payload), ident))
             else:
                 emit(_ip(S[0], C[0], 17, _udp(S[0], C[0], S[1], C[1], payload), ident))
-    case = {"id": case_id, "kind": "session", "finish": "eof", "options": {}, "packets": frames}
+    case = {"id": case_id, "kind": "session", "finish": "eof", "options": dict(REPLAY_OPTIONS.get(case_id) or {}), "packets": frames}
     if label is not None:
         case["label"] = label
     return case
