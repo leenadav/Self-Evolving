@@ -68,11 +68,13 @@ Settings: base e5c0f90, labels supplied, tree scope.
 The claims were checked against the base tree (offline, labels supplied):
 
 - **In-family knockouts (4):** every one got a sound claim.
-  - The one EXACT-on-dev (dk3 g01) equals the base constant.
+  - The one EXACT-on-dev (dk3 g01) equals the base constant. It is dev-indistinguishable only: not a claim that the
+    edit is correct beyond the dev inputs.
   - Each of the 3 CLASS claims (set 1 g02, dk2 g01, dk3 g02) contains the base constant.
   - In two of them the base constant lies in an open class. That is why those are not EXACT.
 - **Out-of-family knockouts (4) and the residual base gaps:** all abstain. The out-of-family knockouts are a removed
   registration, a dropped second accepted value (twice) and a route swap.
-- **False claims:** 0.
+- **False claims:** 0 in 4 in-family cases. That count is R and dev-selected: the keep-all default was chosen after the
+  false EXACT surfaced on these same dev sets.
 
-Result files, outside git because they hold constants and input ids: `/mnt/project-files/edv0/instrument_sandbox/`.
+Result files (the dk3 result file included) stay outside git because they hold constants and input ids: `/mnt/project-files/edv0/instrument_sandbox/`.
