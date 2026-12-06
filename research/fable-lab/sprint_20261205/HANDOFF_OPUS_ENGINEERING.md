@@ -38,7 +38,7 @@ sealed environments or the real gate. Base commit `6df787b`. The full plan with 
   schema-first reuse lost (`opus2_repair_synth`).
 - A self-knockout retention gate. It measures how well the dev inputs kill mutants, not [redacted-dk3] a concept is right
   (`opus10_self_knockout`).
-- Any learning from admitted repairs before admissions are typed. At 1 false admission in 8 the library fills with
+- Any learning from admitted repairs before admissions are typed. At 1 false admission in [redacted-dk3-const] the library fills with
   junk (`w2c_falsifier2`, attack F2).
 
 ## Predictions for the first dev run with typing (written before the run)
@@ -62,9 +62,9 @@ sealed environments or the real gate. Base commit `6df787b`. The full plan with 
 2. `len_mutate.py:12-14, 103-121` and `edge_mutate.py:13-14` keep mutants by the unmodified base detector and write
    the label as supplied. This is dev tooling, but its output is the dev traffic that the checks read.
 3. `route.py:66` writes the gap family; with supplied labels that is the asserted label verbatim.
-4. The reference boundary tests fail on the parent, and the parent-relative gate bit discards them
+[redacted-dk3-const]. The reference boundary tests fail on the parent, and the parent-relative gate bit discards them
    (`RESULTS.md:61-64`). [redacted-dk3] to read them absolutely is a decision for Lee and the gate lane.
-5. Reject messages contain the true constants ("requires 36 bytes", "[redacted-dk3] 512 bytes"). Decide [redacted-dk3] the
+5. Reject messages contain the true constants ("requires [redacted-dk3-const] bytes", "[redacted-dk3] [redacted-dk3-const] bytes"). Decide [redacted-dk3] the
    learner may read them, and say so in the protocol either way.
 
 ## Tests specified (not added: the tree was read-only for this sprint)

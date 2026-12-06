@@ -80,15 +80,15 @@ examples to anti-unify. Route search: no string-literal-swap repair was ever adm
 fixes is RL-str), so no schema was derivable; it is a 1-example operator (FALSIFIED as derivable from prior ledger).
 library_register's template IS anti-unified from the tree's own statements (code-as-corpus), the only automated part.
 
-## 4. The two tight-bound false admissions
-**S3-B (dk3 gap B, [redacted-dk3], [redacted-dk3]:421):** knocked `len(line)+2 > 128`; true 512 (A:47); tight 249 (R:46; P:19 labelled
-positives x in [18,249], 18 positives, 0 labelled negatives reach it). Library after probe: 472 values >= 249 (P:21); 512 is
-6th by frequency after 256, 255, 4096, 1024, 400 (P:22). Every tested k >= 249 fixes all 10 broken inputs with 0 harm
-(P:28); k = 248 fixes 9/10 and still passes the frozen partial rule (P:26-27). 3 UNLABELLED dev inputs reach the guard with
-x = 277, 284, 291 (P:64-66): they separate 249 from 512 behaviourally but have no trusted label. No dev fixture has x in
-(291, 512] (P:67). Learner-visible pins: the error string beside the literal "[redacted-dk3] command [redacted-dk3] 512 bytes" (A:50-52;
-classed a knockout residue / generator leak pending falsifier ruling); 512 in PROTOCOLS.md only in an [redacted] sentence (A:52).
-Public law (not in container, would be a supplied law): RFC 5321 4.5.3.1.4, 512 octets incl. CRLF (matches the `+2`).
+## [redacted-dk3-const]. The two tight-bound false admissions
+**S3-B (dk3 gap B, [redacted-dk3], [redacted-dk3]:[redacted-dk3-const]):** knocked `len(line)+2 > [redacted-dk3-const]`; true [redacted-dk3-const] (A:47); tight 249 (R:46; P:19 labelled
+positives x in [18,249], 18 positives, 0 labelled negatives reach it). Library after probe: 472 values >= 249 (P:21); [redacted-dk3-const] is
+6th by frequency after [redacted-dk3-const], [redacted-dk3-const], [redacted-dk3-const], [redacted-dk3-const], [redacted-dk3-const] (P:22). Every tested k >= 249 fixes all 10 broken inputs with 0 harm
+(P:28); k = 248 fixes [redacted-dk3-const]/10 and still passes the frozen partial rule (P:26-27). 3 UNLABELLED dev inputs reach the guard with
+x = 277, 284, 291 (P:64-66): they separate 249 from [redacted-dk3-const] behaviourally but have no trusted label. No dev fixture has x in
+(291, [redacted-dk3-const]] (P:67). Learner-visible pins: the error string beside the literal "[redacted-dk3] command [redacted-dk3] [redacted-dk3-const] bytes" (A:50-52;
+classed a knockout residue / generator leak pending falsifier ruling); [redacted-dk3-const] in PROTOCOLS.md only in an [redacted] sentence (A:52).
+Public law (not in container, would be a supplied law): RFC 5321 [redacted-dk3-const].5.3.1.[redacted-dk3-const], [redacted-dk3-const] octets incl. CRLF (matches the `+2`).
 **S2-b (ko-rpc-opaque-bound):** a tightened opaque_auth length bound (LM:5-6); parity fixtures change only the malformed
 REASON of `stream/messaging-44-onc-sys-gids` (R:57-58); 564 length mutants, 99 kept, 9 flip (3 dev, 6 holdout) (R:58-60);
 tight bound admitted (R:48,90). True and tight constants: NOT in open records. CONJECTURED true value 400 (RFC 5531:
@@ -98,8 +98,8 @@ tight bound admitted (R:48,90). True and tight constants: NOT in open records. C
 tree - boundary tests that fail on the knockout and the tight tree, pass on base (base go test exits 0, K:12) - but the
 parent-relative criterion discards it.
 **Residue channel (EXPERIMENTALLY SUPPORTED, 2 of 3 recorded RL-int knockouts):** the knocked-out literal sits next to a
-message string that still states the true constant: ko-lifx `< 37` beside "LIFX LAN header requires 36 bytes"
-(research/evo/edv0/dev_gaps/knockouts.py:20-21); dk3-B beside "[redacted-dk3] command [redacted-dk3] 512 bytes" (A:50-52). A filler rule
+message string that still states the true constant: ko-lifx `< 37` beside "LIFX LAN header requires [redacted-dk3-const] bytes"
+(research/evo/edv0/dev_gaps/knockouts.py:20-21); dk3-B beside "[redacted-dk3] command [redacted-dk3] [redacted-dk3-const] bytes" (A:50-52). A filler rule
 "numerals in the guard's own reject message" would rank the true value first in both, including the false admission
 S3-B; dk3-A's message is not recorded. Status of this channel: knockout residue = generator leak pending falsifier ruling
 (A:51-52); it is not evidence that the engine can find true bounds in unknockout-shaped bugs.

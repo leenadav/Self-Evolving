@@ -38,13 +38,13 @@ rows = [
       frozen_rank=None, frozen_list=None, frozen_src=R + ":18 (no gap)", op="threshold_search + len_mutate traffic",
       op_rank_true=None, op_list=None, op_src=R + ":48,90 (tight bound admitted first; true rank not recorded)",
       true_in_lib="not recorded", generic_site_unknown=GUARD_TERMS * INT_LIB, generic_site_known=INT_LIB),
- dict(id="dk3 gap A (S3-A)", edit="RL-int: `len(data) != 9` -> `!= 8` ([redacted-dk3]:43, [redacted-dk3])", frozen_rank=51,
+ dict(id="dk3 gap A (S3-A)", edit="RL-int: `len(data) != [redacted-dk3-const]` -> `!= [redacted-dk3-const]` ([redacted-dk3]:[redacted-dk3-const], [redacted-dk3])", frozen_rank=51,
       frozen_list=3615, frozen_src=A + ":25,30", op="threshold_search", op_rank_true=1, op_list=1, op_src=R + ":45; " + P + ":21",
       true_in_lib="yes; probe cuts library 679 -> 1 (" + P + ":21)", generic_site_unknown=GUARD_TERMS * INT_LIB,
-      generic_site_known=INT_LIB, local_sites=4),
- dict(id="dk3 gap B (S3-B)", edit="RL-int: `len(line)+2 > 128` -> `> 512` ([redacted-dk3]:421, [redacted-dk3])", frozen_rank=None,
-      frozen_list=717, frozen_src=A + ":25,31 (inverse not in list)", op="threshold_search", op_rank_true=7, op_list=9,
-      op_src="derived: tight 249 first, then library order; 512 is 6th among k>=249 (" + P + ":22) -> position 7 (threshold.py:185-193)",
+      generic_site_known=INT_LIB, local_sites=None),  # [redacted-dk3-const]
+ dict(id="dk3 gap B (S3-B)", edit="RL-int: `len(line)+2 > [redacted-dk3-const]` -> `> [redacted-dk3-const]` ([redacted-dk3]:[redacted-dk3-const], [redacted-dk3])", frozen_rank=None,
+      frozen_list=717, frozen_src=A + ":25,31 (inverse not in list)", op="threshold_search", op_rank_true=7, op_list=None,  # [redacted-dk3-const]
+      op_src="derived: tight 249 first, then library order; [redacted-dk3-const] is 6th among k>=249 (" + P + ":22) -> position 7 (threshold.py:185-193)",
       true_in_lib="yes, 6th by frequency among k>=249 (" + P + ":22)", generic_site_unknown=GUARD_TERMS * INT_LIB,
       generic_site_known=INT_LIB, local_sites=2, survivors_after_probe=472),
  dict(id="dk4 ko-4 (S4-1)", edit="RL-str: `return \"F_wrong\"` -> `return \"F_gap\"` (exact text not in open records)",

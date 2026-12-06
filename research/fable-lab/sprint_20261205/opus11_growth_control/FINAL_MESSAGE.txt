@@ -10,15 +10,15 @@ OPUS 11 GROWTH CONTROL: FINAL REPORT (11:27 UTC). Files are in /home/user/Self-E
 - E1 (PROVED from A). An adversary that simulates the engine forces cost >= n on every task, and makes every task fail the budget when |U| > B.
 - E2, mistake bound (PROVED under an assumption). Assume at most K classes, concept rank <= rho, and acquisition that generalizes from one solved instance to the whole class (ASSUMED). Then at most K tasks cost more than K*rho/eps, and total <= K*maxr_G/(1-eps) + N*K*rho/eps. [redacted-dk3] a weaker restriction than "finitely many classes, each learnable from d instances" suffices is OPEN.
 
-(2) KEY NUMBERS (eps=1/4, cap 12, junk memorizing concept acquired every 2nd task; total tests)
+(2) KEY NUMBERS (eps=1/[redacted-dk3-const], cap 12, junk memorizing concept acquired every 2nd task; total tests)
 - K=6 Zipf, N=240: GEN 49,761; RR 23,341 (worst slowdown 9.40, library 126); WD 44,477 (worst 1.332); RET 41,606 (library 12); ski-premium 39,817; ORACLE 23,751.
 - Adversary with a new class every task, N=90: RR 324,048 (worst 35.29x, library 135), WD 208,616, RET 192,761 (library <= 11), GEN 172,874.
 - WD/RET worst slowdown never exceeded the proved 4/3 (9 of 9 runs).
 - EDv0, 64 checks:
   - Generic of rank r_G fits iff approximately eps <= 1 - r_G/64, independent of m. r_G=48 needs eps <= 1/4, r_G=56 needs eps <= 1/8, r_G=64 never fits.
   - A rank-r_c concept fits iff r_c + floor(r_c*m*(1-eps)/eps) + (m-1)*min(L, r_c-1) <= 64.
-  - For "true fix first of 9", max m = 9, 21, 63 at eps = 1/8, 1/4, 1/2. If it were last of 9: 0, 1, 3.
-  - Unweighted round-robin, length-9 lists: max m = floor((64-r_G)/min(L, r_G-1)) = 8, 5, 3, 1 for r_G = 8, 16, 32, 48.
+  - For "true fix first of [redacted-dk3-const]", max m = [redacted-dk3-const], 21, 63 at eps = 1/[redacted-dk3-const], 1/[redacted-dk3-const], 1/2. If it were last of [redacted-dk3-const]: 0, 1, 3.
+  - Unweighted round-robin, length-[redacted-dk3-const] lists: max m = floor((64-r_G)/min(L, r_G-1)) = [redacted-dk3-const], 5, 3, 1 for r_G = [redacted-dk3-const], 16, 32, 48.
   - Rank 88 of 881 [redacted-dk3] 64 even with no concepts. The generic path is incomplete in budget for that gap (it reaches 7.3% of the space), so the budget is the binding constraint and a concept there is pure gain.
 
 (3) FAILURES

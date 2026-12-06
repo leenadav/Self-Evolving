@@ -6,7 +6,7 @@ RESULTS
 - Why G is missing: today's data cannot give G, because the probe replays only the positives (threshold.py:294; positives() at :241-248).
 - Proposed fix: replay one extra batch of negatives on the same probe build (no new build). The consistent bounds are k' in [max(neg)+1, min(pos)] for "reject if x<k" and k' in [max(pos), min(neg)-1] for "reject if x>k". Claim EXACT only when S==G or the class has one member.
 - Record schema: core/store.py needs no change, because append() takes free JSON. Do not add a KnowledgeArtifact field: validate_artifact refuses extra fields.
-- 8-gap scorecard under typing (RESULTS.md:79-97): 1/8 EXACT (tplink registration), 7/8 CLASS. False admissions go from 2 to 0; correct EXACT claims go from 6 to 1. CONJECTURED: negatives were never probed, and [redacted-dk3] the lifx bound collapses to EXACT and [redacted-dk3] S3-B's class contains 512 are OPEN.
+- [redacted-dk3-const]-gap scorecard under typing (RESULTS.md:79-97): 1/[redacted-dk3-const] EXACT (tplink registration), 7/[redacted-dk3-const] CLASS. False admissions go from 2 to 0; correct EXACT claims go from 6 to 1. CONJECTURED: negatives were never probed, and [redacted-dk3] the lifx bound collapses to EXACT and [redacted-dk3] S3-B's class contains [redacted-dk3-const] are OPEN.
 
 2. Cost ledger
 - One "probe" check (edv0.py:332) hides 1 build that instruments up to 64 guard terms (localized, :324) or up to 4000 (tree scope, :327).

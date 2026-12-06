@@ -98,7 +98,7 @@
   },
   {
    "id": "dk3 gap A (S3-A)",
-   "edit": "RL-int: `len(data) != 9` -> `!= 8` ([redacted-dk3]:43, [redacted-dk3])",
+   "edit": "RL-int: `len(data) != [redacted-dk3-const]` -> `!= [redacted-dk3-const]` ([redacted-dk3]:[redacted-dk3-const], [redacted-dk3])",
    "frozen_rank": 51,
    "frozen_list": 3615,
    "frozen_src": "research/rnd/astra_apply/RESULTS.md:25,30",
@@ -120,7 +120,7 @@
   },
   {
    "id": "dk3 gap B (S3-B)",
-   "edit": "RL-int: `len(line)+2 > 128` -> `> 512` ([redacted-dk3]:421, [redacted-dk3])",
+   "edit": "RL-int: `len(line)+2 > [redacted-dk3-const]` -> `> [redacted-dk3-const]` ([redacted-dk3]:[redacted-dk3-const], [redacted-dk3])",
    "frozen_rank": null,
    "frozen_list": 717,
    "frozen_src": "research/rnd/astra_apply/RESULTS.md:25,31 (inverse not in list)",

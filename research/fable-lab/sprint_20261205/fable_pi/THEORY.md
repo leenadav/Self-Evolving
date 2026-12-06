@@ -154,7 +154,7 @@ Consequences:
 
 ## 5. Identification: admission must be typed
 
-**T6 (channel-limited identification). PROVED (Opus 3 T1 and T2; Opus 1 T1(iii); Opus 4 item 9).** [redacted-dk3] an
+**T6 (channel-limited identification). PROVED (Opus 3 T1 and T2; Opus 1 T1(iii); Opus [redacted-dk3-const] item [redacted-dk3-const]).** [redacted-dk3] an
 experiment is lawful must not depend on the target. If two hypotheses agree on every lawful experiment, every
 deterministic learner produces the same transcript and output in both worlds, so it returns the exact target in at
 most one. If the target's class is separated, a max-min split identifies it in at most `m-1` queries for `m` classes

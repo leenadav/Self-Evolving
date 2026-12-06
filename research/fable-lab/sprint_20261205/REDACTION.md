@@ -39,3 +39,28 @@ This folder is Fable's 5 Dec research sprint, copied from branch `claude/busy-ca
   - w4_label_path/REPORT.txt
   - w4_repro/FINAL_MESSAGE.txt
   - w4_repro/REPORT.txt
+
+## Second pass: dk3 constants and site ids (PI, 6 Dec 2026)
+
+The CF ruled that #401 covered true constants as well as names. Its `cf_tokens.py` constants mode (sha256 eaf64987..., pinned to the same three shas) lists 18 numeric literals and 2 site ids. They were replaced by `[redacted-dk3-const]`, as whole tokens only, and only on these lines: lines with a `[redacted-dk3]` marker, lines with a listed site id, and the 2 lines either side of a marker line. The same numbers elsewhere stay as plain numbers. This pass made 128 replacements in 18 files, which no longer match `SHA256SUMS`:
+
+  - HANDOFF_OPUS_ENGINEERING.md
+  - README.md
+  - fable_pi/SCOUT_DIGEST.txt
+  - fable_pi/THEORY.md
+  - opus10_self_knockout/REPORT.md
+  - opus11_growth_control/FINAL_MESSAGE.txt
+  - opus11_growth_control/REPORT.md
+  - opus7_real_grounding/FINAL_MESSAGE.txt
+  - opus7_real_grounding/KNOCKOUT_TABLE.md
+  - opus7_real_grounding/REPORT.md
+  - opus7_real_grounding/rank_bits.py
+  - opus7_real_grounding/results.json
+  - w2c_falsifier2/ATTACKS2.txt
+  - w2c_falsifier2/VERDICT2.txt
+  - w2f_edv0_map/FINAL_MESSAGE.txt
+  - w3_instrument/FINAL_MESSAGE.txt
+  - w4_repro/FINAL_MESSAGE.txt
+  - w4_repro/REPORT.txt
+
+Not checked here: dk4 and E2E-1b constants (that needs the key holder's scan).

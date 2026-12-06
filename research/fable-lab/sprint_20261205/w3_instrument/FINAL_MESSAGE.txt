@@ -50,9 +50,9 @@ W3_INSTRUMENT, final report (11:37 UTC)
 - **Deleted statements:** 8 of 12 not solved.
   - Most deleted guards are a conjunction of 2–3 comparisons, but the condition pool holds single comparisons only.
   - Where the deleted guard is a single comparison (s2_delstmt_2), a cheaper edit that also passes dev outranks re-inserting it.
-  - Outcomes: 4 gate-rejected, 1 wrong on held-out (s3_delstmt_1), and 3 where nothing decoded even after 8 follow-up probes.
+  - Outcomes: [redacted-dk3-const] gate-rejected, 1 wrong on held-out (s3_delstmt_1), and 3 where nothing decoded even after [redacted-dk3-const] follow-up probes.
   - The cause is the grammar or the cost order, not the instrument.
-- **CLASS claims (no-lookup mode):** 11 in total. All are mixed sets across sites or operators; none came out as a single-site [S,G] interval, because every const gap decoded to one cheapest candidate. 9 contain the target's behaviour; 2 (delstmt) do [redacted-dk3]
+- **CLASS claims (no-lookup mode):** 11 in total. All are mixed sets across sites or operators; none came out as a single-site [S,G] interval, because every const gap decoded to one cheapest candidate. [redacted-dk3-const] contain the target's behaviour; 2 (delstmt) do [redacted-dk3]
 
 **Proof (PROVED, standard)**
 - After B adaptive observations with outcome alphabets of sizes k_1..k_B, a deterministic engine's state is a function of the outcome sequence. There are at most ∏k_i such sequences, so at most ∏k_i final states. It can therefore single out a target among at most ∏k_i candidates, and the worst case needs Σlog2 k_i ≥ log2 N.
