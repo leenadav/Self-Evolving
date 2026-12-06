@@ -111,6 +111,9 @@ def main():
     ap.add_argument("--config-hint-traffic", help="dev-only opt-in (OBS-1 step B): a make_traffic.py config-hint file (frozen config/hint "
                     "parity cases, dev split, supplied R) added to the dev traffic and replayed with its session options; the run refuses "
                     "it if any row is not dev split or if any row's case is in the --holdout file")
+    ap.add_argument("--floor-acquire", choices=["A", "B"], help="dev-only, record-only (FLOOR-1, supplied labels only): oracle-labelled "
+                    "acquisition for gaps under the triage floor (run/floor_acquire.py); A = kept rows carry the seed's label, B = unlabelled. "
+                    "Needs --repo/--base for the base build; the rows stay in WORK/floor1 and never reach the loop, the holdout or the gate")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
@@ -135,6 +138,19 @@ def main():
     ch = config_hint_check(a.config_hint_traffic, a.holdout) if a.config_hint_traffic else None
     ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm) if not ch else \
         A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic, a.config_hint_traffic], m1_arm=arm, replay_options=True)
+    fa = None
+    if a.floor_acquire:
+        if a.labels != "supplied":
+            sys.exit("--floor-acquire runs with --labels supplied only")
+        from adapter.protocol import build as B
+        bclone = os.path.join(a.work, "base_clone")
+        if not os.path.exists(bclone):
+            CL.materialize(bclone, a.repo, a.base)
+        bres = B.compile_tree(bclone, os.path.join(a.work, "base_build"), os.path.join(a.work, "base_cache"))
+        if not bres["ok"]:
+            sys.exit("--floor-acquire: the base does not build: " + bres["error"])
+        fa = {"variant": a.floor_acquire, "base_artifact": os.path.join(a.work, "base_build", "artifact"), "traffic": a.traffic,
+              "outdir": os.path.join(a.work, "floor1")}
     if a.gate == "stub":
         gate = G.LocalGateStub(holdout_check(A.ProtocolAdapter(clone, os.path.join(a.work, "gate_adapter"), [a.holdout], m1_arm="R-label")))
     else:
@@ -147,7 +163,7 @@ def main():
                 gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None, after_reject=a.after_reject,
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
                 threshold_scope="tree" if a.threshold_search == "tree" else "localized", probe_triage=a.probe_triage,
-                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group,
+                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa,
                 **({"config_hint": dict(ch, option_inputs=len(ad.option_inputs))} if ch else {}))
     print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))
 
