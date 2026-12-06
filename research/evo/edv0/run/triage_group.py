@@ -16,6 +16,10 @@ GROUP KEY (fixed before any run, on the pool of 13 gaps of TRIAGE_STUDY.md, and 
 Inputs read: the M1 report's gap input ids, the inputs' bytes (through the adapter), the tree's source and the probe's
 output. Never a label, a reference, a knockout file, the true fix, or the meta of an input.
 
+Triage of a merged group: every member's own evidence is scored with the group's sample count, and the group's label is
+the conjunction (missing_capability only if every member's is; abstain if any member abstains), with the per-member
+verdicts in the record.
+
 The record says "would pass the floor if the unit were a merged group": the floor value (8) is unchanged, the unit it
 would apply to is not. Nothing here changes triage, admission, ordering or the cap. The probe build and the replays are
 uncharged and metered. Python 3.9, standard library only."""
@@ -67,6 +71,16 @@ def groups(gaps, rej):
     return out
 
 
+def conjunction(verdicts):
+    """The merged group's triage label from its members' labels (each scored with the group's sample count):
+    missing_capability only if every member is; abstain if any member abstains; otherwise the first other label."""
+    if verdicts and all(v == "missing_capability" for v in verdicts):
+        return "missing_capability"
+    if "abstain" in verdicts:
+        return "abstain"
+    return next((v for v in verdicts if v != "missing_capability"), "abstain")
+
+
 def probe_rejections(ad, gs, ids, files, unified, build, replay):
     """One probe build of the current tree with every term in gs instrumented, then one replay per input alone.
     Returns ({input_id: frozenset of rejecting probe ids} or None if the build failed, meters)."""
@@ -95,6 +109,10 @@ def self_test():
     assert g["G2"]["members"] == ["G1", "G2"]
     assert g["G3"] == {"members": ["G3"], "key": [], "n": 1}   # empty key: never grouped
     assert g["G4"] == {"members": ["G4"], "key": [p1], "n": 2}
+    assert conjunction(["missing_capability"] * 2) == "missing_capability"
+    assert conjunction(["missing_capability", "abstain", "insufficient_evidence"]) == "abstain"
+    assert conjunction(["missing_capability", "insufficient_evidence"]) == "insufficient_evidence"
+    assert conjunction([]) == "abstain"
     print("triage_group self-test ok")
 
 

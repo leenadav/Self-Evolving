@@ -29,7 +29,12 @@ class FakeAd(object):
         os.makedirs(os.path.join(self.workdir, "cand"))
         self.by_id = {i: LabelTrap() for _, ids in gaps for i in ids}
         self.report = {"gaps": [{"input_cluster": {"input_ids": ids}, "claimed_missing_capability": {"behaviour_now": b}} for b, ids in gaps]}
-        self.builds = 0
+        self.builds, self.spec_b = 0, True
+
+    def evidence(self, gap):   # the adapter's triage features of a member gap (no label read in this fake)
+        ids = gap["input_cluster"]["input_ids"]
+        spec = self.spec_b if ids[0][0] == "b" else True
+        return {"n_samples": len(ids), "has_structure": True, "spec_supports": spec, "family_hint": None}
 
     def tree_id(self):
         return "T0"
@@ -77,11 +82,12 @@ class Grouping(unittest.TestCase):
     def tearDown(self):
         TS.replay_stderr = self.real
 
-    def run_case(self, labels):
+    def run_case(self, labels, spec_b=True):
         from run import edv0 as E
         gaps = [("x", ["a1", "a2", "a3"]), ("y", ["b1", "b2", "b3", "b4", "b5"]), ("z", ["c1"])]
         with tempfile.TemporaryDirectory() as d:
             r = make_run(d, gaps, labels)
+            r.ad.spec_b = spec_b
             opened = []
             real_open = builtins.open
 
@@ -106,6 +112,7 @@ class Grouping(unittest.TestCase):
             self.assertEqual((rec["group_n"], len(rec["group_members"]), rec["group_key_terms"]), (8, 2, [PID]))
             self.assertTrue(rec["would_pass_merged"])
             self.assertEqual(rec["triage_if_merged"], "missing_capability")
+            self.assertEqual(sorted(rec["member_verdicts"].values()), ["missing_capability"] * 2)
             self.assertEqual(rec["note"], "would pass the floor if the unit were a merged group")
             self.assertEqual(r.ad.builds, 1, "one probe build per tree, then cached")
             self.assertTrue(again["probe_cached"])
@@ -113,6 +120,12 @@ class Grouping(unittest.TestCase):
             self.assertEqual(r._meters[rec["gap"]]["uncharged"]["builds"], 1)
             self.assertEqual(r._meters[rec["gap"]]["uncharged"]["replays"], 9)
             self.assertEqual(r._meters[rec["gap"]]["charged"]["builds"], 0)
+
+    def test_a_member_that_abstains_makes_the_group_abstain(self):
+        rec = self.run_case("supplied", spec_b=False).store.recs[0]
+        self.assertTrue(rec["would_pass_merged"])
+        self.assertEqual(sorted(rec["member_verdicts"].values()), ["abstain", "missing_capability"])
+        self.assertEqual(rec["triage_if_merged"], "abstain", "no favourable member is picked")
 
     def test_only_under_the_floor_and_only_with_the_flag(self):
         from run import edv0 as E

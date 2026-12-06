@@ -282,9 +282,16 @@ class Run(object):
             rec["probe_error"] = "probe build failed"
         else:
             grp = TG.groups(gaps, rej)[gap["id"]]
-            label, _ = T.triage(dict(ev, n_samples=grp["n"]))
+            # each member's own evidence (the adapter's triage features, as the loop computes them) with the group's sample
+            # count; the group passes only if every member does (CF on #418: no favourable member is picked)
+            raw = {gap_key(g): g for g in (getattr(self.ad, "report", None) or {}).get("gaps") or []}
+            verdicts = {}
+            for mk in grp["members"]:
+                mev = ev if mk == gap["id"] else {k: v for k, v in self.ad.evidence(raw[mk]).items() if k != "family_hint"}
+                verdicts[mk] = T.triage(dict(mev, n_samples=grp["n"]))[0]
             rec.update(group_members=grp["members"], group_key_terms=grp["key"], group_n=grp["n"],
-                       would_pass_merged=grp["n"] >= floor and len(grp["members"]) > 1, triage_if_merged=label, note=TG.WORDING)
+                       would_pass_merged=grp["n"] >= floor and len(grp["members"]) > 1, member_verdicts=verdicts,
+                       triage_if_merged=TG.conjunction([verdicts[m] for m in grp["members"]]), note=TG.WORDING)
         self.store.append("verification", "acquired", rec)
 
     def operator_candidates(self, m1, knowledge):
