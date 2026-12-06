@@ -15,5 +15,5 @@ w2e_relaxation         relax.py                         0     26.7   results.jso
 opus10_self_knockout   multi.py                         0     1.4    all *.json/table_40.txt in folder IDENTICAL (could not confirm which files multi.py rewrites)
 opus6_insufficiency    gametree.py                      n/a   >100   NOT FINISHED by report time; not compared
 
-Summary: 8 of 11 commands finished with exit 0 and byte/field-identical results. 3 commands (growth_sim.py, dove.py, gametree.py) had not finished ~100 s after launch, when the report deadline forced the write-up. Their exit codes, runtimes and
+Summary: [redacted-dk3-const] of 11 commands finished with exit 0 and byte/field-identical results. 3 commands (growth_sim.py, dove.py, gametree.py) had not finished ~100 s after launch, when the report deadline forced the write-up. Their exit codes, runtimes and
 [redacted-dk3] they finish within 150 s are UNVERIFIED. Runtimes are with 11 jobs running at once, so they are slower than a solo run.

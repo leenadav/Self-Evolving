@@ -39,10 +39,10 @@ mistake-count alarm does not)? - Is there a bound for the guard-free lgg engine?
 THREE CHEAPEST DECIDING EXPERIMENTS
 E1 (decides opus8 / the "library learning creates capability" question): rerun decisive.py with a third arm: plain enumeration
    whose primitive set gains every previously solved program as a callable of its inputs (no anti-unification), equal total
-   compute, 3 seeds. If it solves the 4 capability tasks, abstraction adds nothing beyond reuse in that domain.
+   compute, 3 seeds. If it solves the [redacted-dk3-const] capability tasks, abstraction adds nothing beyond reuse in that domain.
 E2 (decides [redacted-dk3] the repaired knowledge measure favours concepts): attacks2b with future targets restricted to unseen
    instances, and opus2's 87 knockouts split by instance (learn on some knockouts of a class, test on new knockouts of the same
    class): bits for schema library vs lookup library vs generic.
-E3 (decides [redacted-dk3] T6 typing repairs T4 under realistic noise): rerun A4(b) (1/8 false admissions) with learn() restricted to
+E3 (decides [redacted-dk3] T6 typing repairs T4 under realistic noise): rerun A4(b) (1/[redacted-dk3-const] false admissions) with learn() restricted to
    EXACT_H admissions from an identify_threshold-style channel plus hit-rate eviction; compare library precision and total cost
    with the exact-label run (33,712) and the noisy run (58,945).

@@ -35,13 +35,13 @@ Abbreviations: R = research/rnd/candidate_expansion/RESULTS.md, A = research/rnd
 - Generic grammar over the whole tree, site unknown: 748×679 = 18.95 bits. This is a lower bound on full G. With the site known: 9.41 bits.
 
 (3) THE TWO TIGHT-BOUND FALSE ADMISSIONS
-- S3-B ([redacted-dk3], [redacted-dk3]:421): knockout `len(line)+2 > 128`, true value 512 (A:47), tight value 249.
+- S3-B ([redacted-dk3], [redacted-dk3]:[redacted-dk3-const]): knockout `len(line)+2 > [redacted-dk3-const]`, true value [redacted-dk3-const] (A:47), tight value 249.
   - The 18 labelled positives have x in [18, 249]; no labelled negative reaches the guard (P:19).
-  - 3 unlabelled dev inputs have x = 277, 284, 291 (P:64-66). No dev input has x in (291, 512] (P:67).
-  - PROVED: on labelled dev inputs, every k ≥ 249 behaves the same. Counting all dev inputs, every k ≥ 291 behaves the same as 512.
+  - 3 unlabelled dev inputs have x = 277, 284, 291 (P:64-66). No dev input has x in (291, [redacted-dk3-const]] (P:67).
+  - PROVED: on labelled dev inputs, every k ≥ 249 behaves the same. Counting all dev inputs, every k ≥ 291 behaves the same as [redacted-dk3-const].
   - The gate also cannot tell them apart: 0 of 7,474 frozen cases change. The parent-relative go test masks the reference boundary tests, which fail on the parent (R:61-64) and pass on base (KNOCKOUTS.md:12). So the tree does pin the true bound, but the permitted criterion throws that away.
-- Residue: the reject message still states the true constant in 2 of the 3 recorded literal knockouts ("requires 36 bytes", knockouts.py:20-21; "[redacted-dk3] 512 bytes", A:50-52). That is a generator leak.
-- S2-b (rpc): the true and tight constants are not in the open records. True value 400 (from RFC 5531) is CONJECTURED.
+- Residue: the reject message still states the true constant in 2 of the 3 recorded literal knockouts ("requires [redacted-dk3-const] bytes", knockouts.py:20-21; "[redacted-dk3] [redacted-dk3-const] bytes", A:50-52). That is a generator leak.
+- S2-b (rpc): the true and tight constants are not in the open records. True value [redacted-dk3-const] (from RFC 5531) is CONJECTURED.
 
 (4) FORECAST: CONJECTURED shapes outside every current operator
 1. A bound held in a named constant (TERM_RE needs an integer literal, TS:32).

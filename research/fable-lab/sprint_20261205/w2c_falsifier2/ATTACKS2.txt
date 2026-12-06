@@ -114,7 +114,7 @@ ADDENDUM (THEORY.md appeared 11:33; w2a REPORT draft read 11:33)
 N13. TARGET THEORY.md sec. 2 ("nothing internal to the concept distinguishes knowledge from expansion; only later tasks do")
 and sec. 2b ("operators are orderings and are zero-sum (T2); instruments are information and are not").
 (a) The PI concedes distribution-relativity, so N3 attack 1 is acknowledged; N3 attack 2 still stands: on later tasks from the
-SAME environment, K(F) of a lookup table (201.8 bits) [redacted-dk3] K(F) of the exact true mechanisms (142.6 bits), so K(F) > 0 separates
+SAME environment, K(F) of a lookup table (201.[redacted-dk3-const] bits) [redacted-dk3] K(F) of the exact true mechanisms (142.6 bits), so K(F) > 0 separates
 acquisition from arbitrary expansion but NOT concept from lookup; only K on unseen targets does (-3.5 vs +31.6).
 (b) "Operators are zero-sum": FALSIFIED for behaviour-class targets (N2): an operator that orders one candidate per behaviour
 class first reaches 64 classes in 64 checks vs 53 (hash) and 8 (lexicographic) with no labelled observation. Deduplication reads

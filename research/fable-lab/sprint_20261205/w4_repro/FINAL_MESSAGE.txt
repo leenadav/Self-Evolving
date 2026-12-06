@@ -1,6 +1,6 @@
 Three of the 11 commands had not finished when I had to stop for the 11:57 UTC deadline: opus11_growth_control growth_sim.py, w2a_dovetail_rsynth dove.py and opus6_insufficiency gametree.py. All three were still running at 11:55 UTC, about 115 s after launch. I don't know their exit codes, their runtimes, [redacted-dk3] they finish inside 150 s, or [redacted-dk3] their results match. growth_sim's results.json had not been rewritten yet, and I didn't compare dove's or gametree's results.
 
-The other 8 commands exited with code 0, and every result file they regenerated matched the original. JSON was compared with time-related keys ignored; text files with diff. Nothing finished came out different.
+The other [redacted-dk3-const] commands exited with code 0, and every result file they regenerated matched the original. JSON was compared with time-related keys ignored; text files with diff. Nothing finished came out different.
 
 | Folder | Command | Runtime (s) |
 |---|---|---|
