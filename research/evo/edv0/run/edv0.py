@@ -141,7 +141,7 @@ class Run(object):
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
                  witness_order="dev_first", witness_store="live", threshold_search=False,
                  threshold_scope="localized", probe_triage=False, route_search=False, typed_admission=False, meters=False,
-                 typed_exact_builds=0):
+                 typed_exact_builds=0, config_hint=None):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -176,6 +176,9 @@ class Run(object):
         # A negative binds only if letting it through changes a correct answer; the claim with those builds is recorded
         # beside the one-replay claim. Uncharged (the cap and the loop are unchanged), every build and replay metered.
         self.typed_exact_builds = int(typed_exact_builds or 0) if self.typed_admission else 0
+        # config_hint (OBS-1 step B, dev-only opt-in): the record of the frozen config/hint traffic the adapter replays with its
+        # session options (rows, sha256, holdout overlap 0); logged in run_start only when set. Charges and the cap are unchanged.
+        self.config_hint = dict(config_hint) if config_hint else None
         # meters (dev-only opt-in, plan rev 2 step 2): what each charged check costs (builds, replays, observed values, gate
         # bits, go test runs) in a separate `meters` key of the charge record, plus a per-gap `meters` record. Charge totals,
         # the cap arithmetic and every existing key are unchanged; off: nothing new is written.
@@ -220,6 +223,7 @@ class Run(object):
                                                        **({"route_search": True} if self.route_search else {}),
                                                        **({"typed_admission": True} if self.typed_admission else {}),
                                                        **({"typed_exact_builds": self.typed_exact_builds} if self.typed_exact_builds else {}),
+                                                       **({"config_hint": self.config_hint} if getattr(self, "config_hint", None) else {}),
                                                        **({"meters": True} if self.meters else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
@@ -953,7 +957,9 @@ class Run(object):
         tried.add(gid)
         self.cur = {"gap": gid, "m1_gap_id": m1.get("gap_id"), "stage": None, "contract": contract}
         n_in = len(getattr(self.ad, "meta", None) or []) or None   # M1 replays the whole dev traffic on the current build
-        self.charge("m1_observation", meters={"builds": 0, "replays": n_in, "observed_values": n_in, "go_tests": 0, "gate_bits": 0})
+        n_opt = len(getattr(self.ad, "option_inputs", None) or [])   # of which config/hint inputs (OBS-1 step B; 0 with the flag off)
+        self.charge("m1_observation", meters={"builds": 0, "replays": n_in, "observed_values": n_in, "go_tests": 0, "gate_bits": 0,
+                                              **({"config_hint_replays": n_opt} if n_opt else {})})
         t0 = cpu_s()
         m1 = self.localize(m1, gid)
         probe = needs_probe(m1.get("sites") or [])

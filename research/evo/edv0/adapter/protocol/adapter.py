@@ -168,7 +168,7 @@ def _reroot(diff):
 
 class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
-                 m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None):
+                 m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None, replay_options=False):
         # go_only: read nothing of the clone outside go/ (perf on dev-flow workloads only; PROTOCOLS.md only from protocols_md).
         # protocols_md: the supplied PROTOCOLS.md (a path); default the clone's own copy, none under go_only.
         # local_go_test: "full" (go test of the whole clone), "subset" (go_test_subset, a derive_go_subset.py file derived on the
@@ -192,6 +192,13 @@ class ProtocolAdapter(object):
         self.stage_dir = os.path.join(self.workdir, "stage")
         self.meta = self._stage()
         self.by_id = dict((m["input_id"], m) for m in self.meta)
+        # replay_options (OBS-1 step B, dev-only opt-in): inputs staged from frozen config/hint parity cases replay with their session
+        # options (tcp_hint/udp_hint, fingerprints, ...). Without the flag such traffic is refused, so it cannot enter silently.
+        opt = dict((m["input_id"], m["replay_options"]) for m in self.meta if m.get("replay_options"))
+        if opt and not replay_options:
+            raise ValueError("traffic carries replay_options (config/hint cases) but the adapter's replay_options flag is off")
+        self.option_inputs = sorted(opt)
+        FR.REPLAY_OPTIONS.update(opt)
         self.built = {}       # artifact path -> {"diff", "parent_tree", "artifact_sha256"}
         self.report = None    # last m1 report (site paths also given relative to the clone root)
         self.m1_raw = None    # the same report exactly as M1 wrote it (M2 reads this one)

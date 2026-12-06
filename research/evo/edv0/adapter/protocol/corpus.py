@@ -93,8 +93,11 @@ def jsonl_items(path):
             row = json.loads(line)
             recs = [(d, bytes.fromhex(h)) for d, h in row["records"]] if row.get("records") else [("C", bytes.fromhex(row["hex"]))]
             label = row.get("label")
-            yield {"family": "label:%s" % label if label else "label:none", "split": row.get("split"), "source": "%s:%s" % (os.path.basename(path), row.get("input_id")),
-                   "bytes": FR.encode(row.get("transport", "tcp"), recs, int(row.get("server_port") or 0)), "transport": row.get("transport", "tcp")}
+            it = {"family": "label:%s" % label if label else "label:none", "split": row.get("split"), "source": "%s:%s" % (os.path.basename(path), row.get("input_id")),
+                  "bytes": FR.encode(row.get("transport", "tcp"), recs, int(row.get("server_port") or 0)), "transport": row.get("transport", "tcp")}
+            if row.get("replay_options"):   # OBS-1 step B: a frozen config/hint case (supplied, R); refused unless the adapter's flag is on
+                it["options"] = row["replay_options"]
+            yield it
 
 
 def items_for(path):
@@ -113,12 +116,16 @@ def stage(items, workdir):
         os.makedirs(d, exist_ok=True)
     by = {}
     for it in items:
-        iid = hashlib.sha256(it["bytes"]).hexdigest()[:32]
+        opts = it.get("options")
+        # an input replayed with session options is another input: its id hashes the options too (no options: the id as before)
+        iid = hashlib.sha256(it["bytes"] + (b"\x00options:" + json.dumps(opts, sort_keys=True).encode() if opts else b"")).hexdigest()[:32]
         m = by.get(iid)
         if m is None:
             with open(os.path.join(ind, iid + ".bin"), "wb") as f:
                 f.write(it["bytes"])
             m = by[iid] = {"input_id": iid, "families": [], "sources": [], "transport": it["transport"]}
+            if opts:
+                m["replay_options"], m["knowledge"] = dict(opts), "R, supplied (frozen config/hint parity case)"
         if it["family"] not in m["families"]:
             m["families"].append(it["family"])
         m["sources"].append(it["source"])

@@ -26,6 +26,33 @@ from dev_gaps.knockouts import KNOCKOUTS   # noqa: E402
 from run import edv0 as E, gate_client as G   # noqa: E402
 
 
+def config_hint_check(path, holdout):
+    """OBS-1 step B: refuse the config/hint traffic unless every row is dev split by the parity rule of make_traffic.py and no
+    row's frozen case id or input id is in the holdout file. Returns the record logged in run_start."""
+    import hashlib
+    with open(path, "rb") as f:
+        raw = f.read()
+    rows = [json.loads(x) for x in raw.decode().splitlines() if x.strip()]
+
+    def case_id(r):
+        return (r.get("source") or "").rsplit(" id=", 1)[-1]
+    held_cases, held_ids = set(), set()
+    if holdout:
+        with open(holdout) as f:
+            for x in f:
+                if x.strip():
+                    h = json.loads(x)
+                    held_cases.add(case_id(h))
+                    held_ids.add(h.get("input_id"))
+    bad = [r.get("input_id") for r in rows if r.get("split") != "dev" or not r.get("replay_options")
+           or int(hashlib.sha256(case_id(r).encode()).hexdigest()[-1], 16) % 2 != 0]
+    overlap = [r.get("input_id") for r in rows if case_id(r) in held_cases or r.get("input_id") in held_ids]
+    if bad or overlap:
+        sys.exit("--config-hint-traffic refused: %d rows not dev split, %d rows in the holdout file" % (len(bad), len(overlap)))
+    return {"path": os.path.basename(path), "sha256": hashlib.sha256(raw).hexdigest(), "rows": len(rows),
+            "holdout_checked": bool(holdout), "holdout_overlap": 0, "knowledge": "R, supplied (frozen config/hint parity cases)"}
+
+
 def holdout_check(gate_ad):
     def check(req):
         b = gate_ad.build(req["diff"])
@@ -80,6 +107,9 @@ def main():
     ap.add_argument("--typed-admission", action="store_true", help="dev-only, record-only, with --threshold-search: type each admitted threshold edit EXACT-on-dev (R) / CLASS / abstain")
     ap.add_argument("--typed-exact-builds", type=int, default=0, help="dev-only, record-only, with --typed-admission: up to N extra (uncharged, metered) builds per typed admission to test whether negatives bind")
     ap.add_argument("--meters", action="store_true", help="dev-only: log what each charged check costs (builds, replays, observed values, go tests, gate bits) in separate keys; charges and the cap are unchanged. observed_values is a proxy (= replays) except for the threshold probe; m1_observation replays are assumed (= dev traffic size); the gate's own builds/replays and the adapter's between-sites probe are None (unmetered, counted in unmetered_events), so totals are a LOWER BOUND while unmetered_events > 0")
+    ap.add_argument("--config-hint-traffic", help="dev-only opt-in (OBS-1 step B): a make_traffic.py config-hint file (frozen config/hint "
+                    "parity cases, dev split, supplied R) added to the dev traffic and replayed with its session options; the run refuses "
+                    "it if any row is not dev split or if any row's case is in the --holdout file")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
@@ -101,7 +131,9 @@ def main():
             with open(p, "w") as f:
                 f.write(s.replace(k["old"], k["new"]))
     arm = "R-label" if a.labels == "supplied" else "R-none"
-    ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm)
+    ch = config_hint_check(a.config_hint_traffic, a.holdout) if a.config_hint_traffic else None
+    ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm) if not ch else \
+        A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic, a.config_hint_traffic], m1_arm=arm, replay_options=True)
     if a.gate == "stub":
         gate = G.LocalGateStub(holdout_check(A.ProtocolAdapter(clone, os.path.join(a.work, "gate_adapter"), [a.holdout], m1_arm="R-label")))
     else:
@@ -114,7 +146,8 @@ def main():
                 gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None, after_reject=a.after_reject,
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
                 threshold_scope="tree" if a.threshold_search == "tree" else "localized", probe_triage=a.probe_triage,
-                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds)
+                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds,
+                **({"config_hint": dict(ch, option_inputs=len(ad.option_inputs))} if ch else {}))
     print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))
 
 
