@@ -41,9 +41,9 @@ rows = [
  dict(id="dk3 gap A (S3-A)", edit="RL-int: `len(data) != [redacted-dk3-const]` -> `!= [redacted-dk3-const]` ([redacted-dk3]:[redacted-dk3-const], [redacted-dk3])", frozen_rank=51,
       frozen_list=3615, frozen_src=A + ":25,30", op="threshold_search", op_rank_true=1, op_list=1, op_src=R + ":45; " + P + ":21",
       true_in_lib="yes; probe cuts library 679 -> 1 (" + P + ":21)", generic_site_unknown=GUARD_TERMS * INT_LIB,
-      generic_site_known=INT_LIB, local_sites=[redacted-dk3-const]),
+      generic_site_known=INT_LIB, local_sites=None),  # [redacted-dk3-const]
  dict(id="dk3 gap B (S3-B)", edit="RL-int: `len(line)+2 > [redacted-dk3-const]` -> `> [redacted-dk3-const]` ([redacted-dk3]:[redacted-dk3-const], [redacted-dk3])", frozen_rank=None,
-      frozen_list=717, frozen_src=A + ":25,31 (inverse not in list)", op="threshold_search", op_rank_true=7, op_list=[redacted-dk3-const],
+      frozen_list=717, frozen_src=A + ":25,31 (inverse not in list)", op="threshold_search", op_rank_true=7, op_list=None,  # [redacted-dk3-const]
       op_src="derived: tight 249 first, then library order; [redacted-dk3-const] is 6th among k>=249 (" + P + ":22) -> position 7 (threshold.py:185-193)",
       true_in_lib="yes, 6th by frequency among k>=249 (" + P + ":22)", generic_site_unknown=GUARD_TERMS * INT_LIB,
       generic_site_known=INT_LIB, local_sites=2, survivors_after_probe=472),
