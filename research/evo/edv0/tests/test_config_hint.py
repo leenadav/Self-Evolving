@@ -148,5 +148,67 @@ class MetersBreakdown(unittest.TestCase):
         self.assertNotIn("meters", r.store.recs[-1], "flag off: nothing new is written")
 
 
+FAKE_DETECTOR = """#!%s
+import json, sys
+a = sys.argv
+doc = json.load(open(a[a.index("--cases") + 1]))
+res = {}
+for c in doc["cases"]:
+    hint = (c.get("options") or {}).get("tcp_hint")
+    rec = {"engine_status": "identified", "client_protocol": hint} if hint else {"engine_status": "unknown"}
+    res[c["id"]] = {"records": [rec]}
+json.dump({"results": res}, open(a[a.index("--out") + 1], "w"))
+""" % sys.executable
+
+
+class M1ExecSeesOptions(unittest.TestCase):
+    """M1 replays each input file in its own process (observe.py exec): the options must reach it through the sidecar."""
+
+    def stage_two(self, wd):
+        base = {"family": "label:mysql", "source": "s", "bytes": DATA, "transport": "tcp"}
+        return CO.stage([dict(base), dict(base, options={"tcp_hint": "mysql"})], wd)
+
+    def test_sidecar_only_for_option_inputs_and_never_listed(self):
+        with tempfile.TemporaryDirectory() as wd:
+            rows = self.stage_two(wd)
+            ind = os.path.join(wd, "inputs")
+            side = sorted(f for f in os.listdir(ind) if f.endswith(CO.OPTIONS_SUFFIX))
+            hinted = [r for r in rows if r.get("replay_options")][0]
+            self.assertEqual(side, [hinted["input_id"] + ".bin" + CO.OPTIONS_SUFFIX])
+            with open(os.path.join(ind, "index.jsonl")) as f:
+                listed = [json.loads(ln)["path"] for ln in f]
+            self.assertEqual(sorted(listed), sorted(r["input_id"] + ".bin" for r in rows), "index lists only the .bin files")
+            with tempfile.TemporaryDirectory() as wd2:   # same input count with no option input at all: no sidecar
+                CO.stage([{"family": "label:mysql", "source": "s", "bytes": DATA, "transport": "tcp"}], wd2)
+                self.assertFalse([f for f in os.listdir(os.path.join(wd2, "inputs")) if f.endswith(CO.OPTIONS_SUFFIX)])
+
+    def test_exec_replays_with_the_options_like_the_in_process_replay(self):
+        import subprocess
+        from adapter.protocol import observe as OB
+        with tempfile.TemporaryDirectory() as wd:
+            rows = self.stage_two(wd)
+            art = os.path.join(wd, "detector")
+            with open(art, "w") as f:
+                f.write(FAKE_DETECTOR)
+            os.chmod(art, 0o755)
+            with open(os.path.join(wd, "content.json"), "w") as f:
+                f.write("{}")
+            exe = os.path.join(os.path.dirname(HERE), "adapter", "protocol", "observe.py")
+            got = {}
+            for r in rows:
+                p = subprocess.run([sys.executable, "-B", exe, "exec", art, os.path.join(wd, "inputs", r["input_id"] + ".bin")],
+                                   capture_output=True, text=True, check=True)
+                got[r["input_id"]] = p.stdout
+            for r in rows:
+                if r.get("replay_options"):
+                    FR.REPLAY_OPTIONS[r["input_id"]] = r["replay_options"]
+            try:
+                inproc = OB.project_bytes(art, [(r["input_id"], DATA) for r in rows])
+            finally:
+                FR.REPLAY_OPTIONS.clear()
+            self.assertEqual(got, inproc)
+            self.assertEqual(sorted(got.values()), ["!unknown", "identified mysql"], "with the sidecar the hint is used; without, not")
+
+
 if __name__ == "__main__":
     unittest.main()

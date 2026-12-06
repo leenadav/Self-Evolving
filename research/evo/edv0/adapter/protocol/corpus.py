@@ -109,6 +109,9 @@ def items_for(path):
     return loopback_items(path)
 
 
+OPTIONS_SUFFIX = ".options.json"   # sidecar of an input file replayed with session options; never listed in index.jsonl
+
+
 def stage(items, workdir):
     """Write workdir/inputs/<id>.bin, inputs/index.jsonl, refs/labels.jsonl and private/meta.jsonl. Returns the meta rows."""
     ind, refs, priv = (os.path.join(workdir, x) for x in ("inputs", "refs", "private"))
@@ -126,6 +129,10 @@ def stage(items, workdir):
             m = by[iid] = {"input_id": iid, "families": [], "sources": [], "transport": it["transport"]}
             if opts:
                 m["replay_options"], m["knowledge"] = dict(opts), "R, supplied (frozen config/hint parity case)"
+                # M1 replays each input file in its own process (observe.py exec), where the in-process options registry is
+                # empty: the options go beside the file so that replay uses them too (no options: no sidecar, as before)
+                with open(os.path.join(ind, iid + ".bin" + OPTIONS_SUFFIX), "w") as f:
+                    json.dump(opts, f, sort_keys=True)
         if it["family"] not in m["families"]:
             m["families"].append(it["family"])
         m["sources"].append(it["source"])

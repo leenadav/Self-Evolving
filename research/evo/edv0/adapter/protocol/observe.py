@@ -156,6 +156,10 @@ def main(argv):
     if len(argv) == 3 and argv[0] == "exec":
         with open(argv[2], "rb") as f:
             data = f.read()
+        side = argv[2] + ".options.json"   # corpus.OPTIONS_SUFFIX: the input's session options (OBS-1 step B), if it has any
+        if os.path.exists(side):
+            with open(side) as f:
+                FR.REPLAY_OPTIONS["x"] = json.load(f)
         p = project_bytes(argv[1], [("x", data)], timeout=60)["x"]
         sys.stdout.write(p)  # no newline: the projection equals its label text byte for byte
         return 0
