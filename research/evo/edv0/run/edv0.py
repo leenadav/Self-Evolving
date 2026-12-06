@@ -510,7 +510,9 @@ class Run(object):
         gid = gap or (self.cur or {}).get("gap")
         self.checks[gid] = self.checks.get(gid, 0) + 1
         if getattr(self, "meters", False):
-            detail = dict(detail, meters=self.meter(gid, meters or {}, charged=True))
+            m = self.meter(gid, meters or {}, charged=True)
+            m.update((k, v) for k, v in (meters or {}).items() if k not in self.METERS)   # a breakdown key (e.g. config_hint_replays)
+            detail = dict(detail, meters=m)
         self.store.append("verification", "acquired", dict({"stage": "charge", "gap": gid, "kind": kind, "check_n": self.checks[gid],
                                                              "cap": self.cap}, **detail))
         return self.checks[gid]

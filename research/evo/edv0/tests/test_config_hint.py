@@ -126,5 +126,27 @@ class AdapterRefusesWithoutFlag(unittest.TestCase):
             FR.REPLAY_OPTIONS.clear()
 
 
+class MetersBreakdown(unittest.TestCase):
+    def test_config_hint_replays_reach_the_charge_record(self):
+        from run import edv0 as E
+
+        class Store(object):
+            def __init__(self):
+                self.recs = []
+
+            def append(self, kind, prov, rec):
+                self.recs.append(rec)
+        r = E.Run.__new__(E.Run)
+        r.store, r.checks, r.cur, r.cap, r._meters, r.meters = Store(), {}, {"gap": "G"}, 64, {}, True
+        r.charge("m1_observation", meters={"builds": 0, "replays": 10, "observed_values": 10, "go_tests": 0, "gate_bits": 0,
+                                           "config_hint_replays": 4})
+        m = r.store.recs[-1]["meters"]
+        self.assertEqual((m["replays"], m["config_hint_replays"]), (10, 4))
+        self.assertEqual(r._meters["G"]["charged"]["replays"], 10, "the breakdown is not added to the totals twice")
+        r.meters = False
+        r.charge("m1_observation", meters={"replays": 10, "config_hint_replays": 4})
+        self.assertNotIn("meters", r.store.recs[-1], "flag off: nothing new is written")
+
+
 if __name__ == "__main__":
     unittest.main()
