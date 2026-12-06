@@ -325,6 +325,14 @@ def relax_to(op, v):
     return {">": v, ">=": v + 1, "<": v, "<=": v - 1}[op]
 
 
+def still_rejected(op, neg, admitted):
+    """The negative values the term still rejects at the admitted constant (all of them when it is unknown)."""
+    if not isinstance(admitted, int):
+        return sorted(set(neg))
+    rej = {">": lambda v: v > admitted, ">=": lambda v: v >= admitted, "<": lambda v: v < admitted, "<=": lambda v: v <= admitted}[op]
+    return sorted(v for v in set(neg) if rej(v))
+
+
 def nearest_first(op, neg):
     """Negative values, the one closest to the positives first (the first that binds is the bound)."""
     return sorted(set(neg), reverse=op in ("<", "<="))

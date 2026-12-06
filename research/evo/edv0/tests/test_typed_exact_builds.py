@@ -76,6 +76,51 @@ class ExactByBuilds(unittest.TestCase):
         self.assertEqual((r.ad.builds, out["claim"], out["hi"]), ([108], "CLASS", None))
 
 
+class AdmittedSide(unittest.TestCase):
+    def test_still_rejected(self):
+        self.assertEqual(TS.still_rejected(">", [108, 400], 160), [400])
+        self.assertEqual(TS.still_rejected(">=", [160, 400], 160), [160, 400])
+        self.assertEqual(TS.still_rejected("<", [3, 9], 5), [3])
+        self.assertEqual(TS.still_rejected("<=", [5, 9], 5), [5])
+        self.assertEqual(TS.still_rejected(">", [108, 400], None), [108, 400])
+
+    def test_a_negative_the_admitted_constant_lets_through_is_not_built(self):
+        """CF, dk2: under an admitted 160, 'relaxing' to 108 tightens the term; its regression came from positives."""
+        from run import edv0 as E
+        r = E.Run.__new__(E.Run)
+        r.ad, r.typed_exact_builds, r._meters, r.meters = FakeAd(lambda c: c < 160 or c >= 400), 4, {}, False
+        out = r.exact_by_builds("G", TERM, {"m1": {}}, [], admitted=160)
+        self.assertEqual(r.ad.builds, [400])
+        skipped = [t for t in out["tests"] if t.get("reason")]
+        self.assertEqual([(t["neg_value"], t["built"], t["binds"]) for t in skipped], [(108, False, False)])
+        self.assertEqual((out["claim"], out["lo"], out["hi"], out["extra_builds"]), ("CLASS", 160, 399, 1))
+
+
+class SlotNumbering(unittest.TestCase):
+    def test_extra_builds_leave_the_candidate_numbering_alone(self):
+        """dk2 side-effect pair: an extra build took slot cand/00005, so the next real candidate was built at cand/00006
+        (same sha) and the ledger's artifact path differed from the run without the flag."""
+        import tempfile
+        from run import edv0 as E
+
+        class SlotAd(FakeAd):
+            def build(self, diff):
+                r = FakeAd.build(self, diff)
+                n = len(os.listdir(os.path.join(self.workdir, "cand"))) + 1
+                os.makedirs(os.path.join(self.workdir, "cand", "%05d" % n))
+                return r
+        with tempfile.TemporaryDirectory() as wd:
+            os.makedirs(os.path.join(wd, "cand", "00001"))
+            ad = SlotAd(lambda c: c >= 400)
+            ad.workdir = wd
+            r = E.Run.__new__(E.Run)
+            r.ad, r.typed_exact_builds, r._meters, r.meters = ad, 4, {}, False
+            out = r.exact_by_builds("G", TERM, {"m1": {}}, [])
+            self.assertEqual(out["extra_builds"], 2)
+            self.assertEqual(sorted(os.listdir(os.path.join(wd, "cand"))), ["00001"])
+            self.assertEqual(len(os.listdir(os.path.join(wd, "cand_extra"))), 2)
+
+
 class DriverWiring(unittest.TestCase):
     def test_needs_typed_admission_and_is_off_by_default(self):
         import test_meters as TM
