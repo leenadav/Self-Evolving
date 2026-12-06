@@ -22,7 +22,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from core import checker as C, loop as L, observe as O, store as S, triage as T   # noqa: E402
-from run import contract as K, localize as LZ, operators as OP, route as RT, threshold as TS
+from run import contract as K, localize as LZ, operators as OP, route as RT, threshold as TS, triage_group as TG
 
 
 def knowledge_sha256(records):
@@ -141,7 +141,7 @@ class Run(object):
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
                  witness_order="dev_first", witness_store="live", threshold_search=False,
                  threshold_scope="localized", probe_triage=False, route_search=False, typed_admission=False, meters=False,
-                 typed_exact_builds=0, config_hint=None):
+                 typed_exact_builds=0, config_hint=None, triage_group=False):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -179,6 +179,12 @@ class Run(object):
         # config_hint (OBS-1 step B, dev-only opt-in): the record of the frozen config/hint traffic the adapter replays with its
         # session options (rows, sha256, holdout overlap 0); logged in run_start only when set. Charges and the cap are unchanged.
         self.config_hint = dict(config_hint) if config_hint else None
+        # triage_group (TRIAGE-1 step 1, dev-only opt-in, record-only): for a gap under the triage floor, one uncharged,
+        # metered probe build of the tree tells which other gaps of the same M1 report the same guard terms reject
+        # (run/triage_group.py, group key fixed there). A `triage_group` record says whether it would pass the floor if
+        # the unit were a merged group. Triage, admission, ordering and the cap are unchanged; off: nothing is written.
+        self.triage_group = bool(triage_group)
+        self._tg_cache = {}
         # meters (dev-only opt-in, plan rev 2 step 2): what each charged check costs (builds, replays, observed values, gate
         # bits, go test runs) in a separate `meters` key of the charge record, plus a per-gap `meters` record. Charge totals,
         # the cap arithmetic and every existing key are unchanged; off: nothing new is written.
@@ -224,7 +230,8 @@ class Run(object):
                                                        **({"typed_admission": True} if self.typed_admission else {}),
                                                        **({"typed_exact_builds": self.typed_exact_builds} if self.typed_exact_builds else {}),
                                                        **({"config_hint": self.config_hint} if getattr(self, "config_hint", None) else {}),
-                                                       **({"meters": True} if self.meters else {})})
+                                                       **({"meters": True} if self.meters else {}),
+                                                       **({"triage_group": True} if self.triage_group else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -243,10 +250,42 @@ class Run(object):
                 out["min_samples"] = out["n_samples"]
                 self.store.append("verification", "acquired", {"stage": "triage_probe_waiver", "gap": gap["id"], "n_samples": out["n_samples"],
                                                                "floor": floor, "suspect_terms": len({(e["path"], e["line"], e["probe"]["term"]) for e in found})})
+        if getattr(self, "triage_group", False) and out.get("n_samples") is not None and out["n_samples"] < floor:
+            self._record_group(gap, out, floor)
         if out.get("high_entropy_share", 0.0) >= T.ENTROPY_CUT and not out.get("has_structure") and not out.get("encryption_indicator"):
             self.store.append("verification", "acquired", {"stage": "triage_guard", "gap": gap["id"], "high_entropy_share": out["high_entropy_share"],
                                                            "reason": "entropy alone is not an encryption label: no encryption_indicator"})
         return out
+
+    def _record_group(self, gap, ev, floor):
+        """TRIAGE-1 step 1, record-only: the merged group of a gap under the floor (run/triage_group.py). Reads the M1 report's
+        input ids and the probe only; never a label. Uncharged; the probe build and replays are metered."""
+        gaps = [(gap_key(g), list((g.get("input_cluster") or {}).get("input_ids") or [])) for g in (getattr(self.ad, "report", None) or {}).get("gaps") or []]
+        if gap["id"] not in dict(gaps):
+            gaps.append((gap["id"], list((gap["m1"].get("input_cluster") or {}).get("input_ids") or [])))
+        by_id = getattr(self.ad, "by_id", {})
+        ids = sorted({i for _, x in gaps for i in x if i in by_id})
+        ck = (self.ad.tree_id(), tuple(ids))
+        cached = ck in self._tg_cache
+        if not cached:
+            files = library_files(self.ad)
+            slots = self._cand_slots()
+            rej, m = TG.probe_rejections(self.ad, TG.tree_terms(files), ids, files, self._unified, self.ad.build, TS.replay_stderr)
+            self._park_extra(gap["id"], slots)
+            if getattr(self, "meters", False):
+                self.meter(gap["id"], m, charged=False)
+            self._tg_cache[ck] = (rej, m)
+        rej, m = self._tg_cache[ck]
+        rec = {"stage": "triage_group", "gap": gap["id"], "n_samples": ev["n_samples"], "floor": floor, "probe_cached": cached,
+               "meters": dict(m, charged=False) if not cached else {"builds": 0, "replays": 0, "observed_values": 0, "charged": False}}
+        if rej is None:
+            rec["probe_error"] = "probe build failed"
+        else:
+            grp = TG.groups(gaps, rej)[gap["id"]]
+            label, _ = T.triage(dict(ev, n_samples=grp["n"]))
+            rec.update(group_members=grp["members"], group_key_terms=grp["key"], group_n=grp["n"],
+                       would_pass_merged=grp["n"] >= floor and len(grp["members"]) > 1, triage_if_merged=label, note=TG.WORDING)
+        self.store.append("verification", "acquired", rec)
 
     def operator_candidates(self, m1, knowledge):
         values = OP.knowledge_values(knowledge)
