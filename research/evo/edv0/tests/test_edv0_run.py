@@ -359,6 +359,29 @@ class EDv0Toy(unittest.TestCase):
         self.assertEqual([w["input_hex"] for w in stored], ["ff00"])     # one regression witness, kept once
         self.assertTrue(any(r["payload"].get("stage") == "witness_in_gap" for r in recs))
 
+    def test_hanging_candidate_replay_is_a_charged_failed_check_not_a_crash(self):
+        """DK5 second harness run (7 Dec): a candidate whose dev replay hung past the replay timeout crashed the loop (rc 1).
+        The adapter now returns that as UNKNOWN with trace["replay_timeout"]; the loop charges it like any dev check, records it
+        under its own stage key, never submits it, and goes on to the next candidate."""
+        real_dev = self.ad.dev_verify
+        hung = []
+
+        def dev(artifact, gap, **kw):
+            if not hung:                       # the first dev check of the run hangs
+                hung.append(artifact)
+                return {"verdict": C.UNKNOWN, "label": "replay timeout", "replay_pass": False, "authorizes": False, "witnesses": [],
+                        "trace": {"replay_timeout": {"seconds": 300, "artifact_sha256": "x"}, "inputs": 7}}
+            return real_dev(artifact, gap, **kw)
+        self.ad.dev_verify = dev
+        E.Run(self.ad, self.gate, self.log, cand_cap=200).run(max_rounds=10, need=99)
+        recs = [r["payload"] for r in S.read_records(self.log)]
+        rt = [p for p in recs if p.get("stage") == "replay_timeout"]
+        self.assertEqual(len(rt), 1)
+        self.assertEqual(rt[0]["replay_timeout"]["seconds"], 300)
+        ch = [p for p in recs if p.get("stage") == "charge" and p.get("candidate_id") == rt[0]["candidate_id"]]
+        self.assertEqual([p.get("verdict") for p in ch if p.get("kind", p.get("charge")) in (None, "candidate_verified")][:1], [C.UNKNOWN])
+        self.assertTrue(any(p.get("stage") == "run_end" for p in recs))   # the run went on to the end
+
     def test_clean_replay_with_go_test_off_reaches_the_gate_and_invalid_never_does(self):
         """Adapter #379/#380: local go test "off" turns a clean replay into UNKNOWN + replay_pass True. SYSTEM must still
         submit it (the gate runs the tests); an INVALID replay must never reach the gate."""

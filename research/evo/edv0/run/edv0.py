@@ -806,6 +806,10 @@ class Run(object):
             self.charge("candidate_verified", candidate_id=c["candidate_id"], verdict=dv["verdict"],
                         meters={"builds": 1, "replays": tr.get("inputs"), "observed_values": tr.get("inputs"),
                                 "go_tests": go_runs(tr.get("go_test")), "gate_bits": 0})
+            if tr.get("replay_timeout"):   # the candidate's dev replay hung: a failed (charged) check, recorded under its own key
+                tally["replay_timeout"] = tally.get("replay_timeout", 0) + 1
+                self.store.append("verification", "acquired", {"stage": "replay_timeout", "gap": gap["id"], "candidate_id": c["candidate_id"],
+                                                               "replay_timeout": tr["replay_timeout"]})
             gin = self.gap_inputs(m1)
             for w in dv.get("witnesses", []):
                 if w.get("in_gap") or (w.get("input_hex") in gin) or (w.get("input_id") in gin):
