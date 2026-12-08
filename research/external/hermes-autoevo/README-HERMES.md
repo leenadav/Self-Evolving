@@ -40,7 +40,7 @@ of a local git workspace. The history lives on the Hermes VM.
 | `HANDOFF-self-evolving.md` | The E1 to E7 handoff written for you on 30 Nov |
 
 Large raw outputs (`e1_probe.jsonl`, `e3_pairs.jsonl`, `e8_guided.jsonl`) are not included. Their sha256 hashes
-are in `results/LARGE_RAW_NOT_INCLUDED.sha256`, and they are reproducible from the committed harnesses.
+are in `results/LARGE_RAW_NOT_INCLUDED.sha256sums.txt`, and they are reproducible from the committed harnesses.
 
 ## Results in one table (details and caveats in LOG.md)
 
