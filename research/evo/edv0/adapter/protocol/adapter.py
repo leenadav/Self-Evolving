@@ -255,6 +255,8 @@ class ProtocolAdapter(object):
                 raise RuntimeError("the current clone does not build: " + res["error"])
         return art
 
+    replay_timeout_s = 300   # observe.project_bytes' own default, unchanged; a class attribute only so a test can plant a hanging build
+
     def projections(self, artifact):
         """{input_id: projection} for every staged input, cached by the artifact's sha256."""
         key = B.sha_file(artifact)
@@ -263,7 +265,7 @@ class ProtocolAdapter(object):
             with open(p) as f:
                 return json.load(f)
         items = [(m["input_id"], self._input_bytes(m["input_id"])) for m in self.meta]
-        proj = self._timed("replay", OB.project_bytes, artifact, items)
+        proj = self._timed("replay", OB.project_bytes, artifact, items, timeout=self.replay_timeout_s)
         with open(p, "w") as f:
             json.dump(proj, f, sort_keys=True)
         return proj
@@ -644,7 +646,17 @@ class ProtocolAdapter(object):
         run_go_test = run_go_test and self.local_go_test != "off"
         info = self.built.get(artifact)
         anchor = self.current_build()
-        before, after = self.projections(anchor), self.projections(artifact)
+        before = self.projections(anchor)
+        try:
+            after = self.projections(artifact)
+        except subprocess.TimeoutExpired as e:
+            # a candidate build whose dev replay hangs past the replay timeout: a failed check for THIS candidate (it cannot be
+            # shown to pass, so UNKNOWN without replay_pass: never submitted, never VALID), not a crash of the run. The caller
+            # charges it like any dev check; its own record key is trace["replay_timeout"].
+            return {"verdict": "UNKNOWN", "label": "replay timeout", "replay_pass": False, "authorizes": False, "witnesses": [],
+                    "trace": {"replay_timeout": {"seconds": e.timeout, "artifact_sha256": B.sha_file(artifact)}, "inputs": len(self.meta),
+                              "anchor_sha256": B.sha_file(anchor), "artifact_sha256": B.sha_file(artifact), "replay_pass": False,
+                              "go_test": {"result": "skipped"}}}
         gap_ids = set(i for i in self._gap_ids(gap) if i in self.by_id)
         gain, extra_gain, harm, coll, regr, errors, witnesses = [], [], [], [], [], [], []
         for m in self.meta:
