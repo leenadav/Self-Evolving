@@ -1,0 +1,38 @@
+=== RUN   TestE10Prec
+A=bacnet done, elapsed=1.288003495s
+A=coap done, elapsed=2.783950172s
+A=dhcp done, elapsed=4.754718562s
+A=dns done, elapsed=7.169854349s
+A=dtls done, elapsed=9.040672687s
+A=ethernet-ip done, elapsed=10.599364735s
+A=ikev2 done, elapsed=12.846860495s
+A=kerberos done, elapsed=15.617687131s
+A=l2tp done, elapsed=17.050538039s
+A=lifx-lan done, elapsed=18.773171234s
+A=llmnr done, elapsed=20.890939663s
+A=mdns done, elapsed=23.878563982s
+A=netbios-ns done, elapsed=26.508515277s
+A=netflow done, elapsed=28.066188293s
+A=ntp done, elapsed=29.860559531s
+A=onc-rpc done, elapsed=32.224552103s
+A=openvpn done, elapsed=34.00710434s
+A=quic done, elapsed=50.609941839s
+A=radius done, elapsed=52.614400664s
+A=rip done, elapsed=54.196329802s
+A=rtcp done, elapsed=56.181093771s
+A=rtp done, elapsed=57.715578925s
+A=sflow done, elapsed=59.189062947s
+A=sip done, elapsed=1m8.696209598s
+A=snmp done, elapsed=1m10.450476257s
+A=ssdp done, elapsed=1m14.751471555s
+A=stun done, elapsed=1m16.49463396s
+A=syslog done, elapsed=1m19.337315193s
+A=tftp done, elapsed=1m20.91056062s
+A=tplink-smarthome done, elapsed=1m23.967146353s
+A=tuya-lan done, elapsed=1m25.291114599s
+A=wireguard done, elapsed=1m27.125051719s
+E10 counted calls~99208556 elapsed=1m27.157485322s
+--- PASS: TestE10Prec (87.24s)
+PASS
+ok  	github.com/leenadav/protocol-detector/go/internal/engine	87.244s
+cpu_user=109.60 wall=88.28 rss=137088kB

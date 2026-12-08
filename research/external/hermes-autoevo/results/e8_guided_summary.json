@@ -1,0 +1,224 @@
+{
+ "guided": {
+  "ber_validation": {
+   "kerberos": {
+    "parsed": 29,
+    "tp": 188,
+    "fp": 26,
+    "fn": 138,
+    "precision": 0.879,
+    "recall": 0.577
+   },
+   "snmp": {
+    "parsed": 10,
+    "tp": 50,
+    "fp": 6,
+    "fn": 68,
+    "precision": 0.893,
+    "recall": 0.424
+   },
+   "_pooled": {
+    "parsed": 39,
+    "tp": 238,
+    "fp": 32,
+    "fn": 206,
+    "precision": 0.881,
+    "recall": 0.536
+   }
+  },
+  "per_family": {
+   "bacnet": {
+    "repairs": 41,
+    "free_edits": 0,
+    "edits": 124,
+    "calls": 663
+   },
+   "dns": {
+    "repairs": 96,
+    "free_edits": 0,
+    "edits": 686,
+    "calls": 19722
+   },
+   "dtls": {
+    "repairs": 6,
+    "free_edits": 0,
+    "edits": 594,
+    "calls": 61659
+   },
+   "ikev2": {
+    "repairs": 39,
+    "free_edits": 0,
+    "edits": 3350,
+    "calls": 652916
+   },
+   "kerberos": {
+    "repairs": 1282,
+    "free_edits": 0,
+    "edits": 4288,
+    "calls": 546109
+   },
+   "l2tp": {
+    "repairs": 14,
+    "free_edits": 0,
+    "edits": 156,
+    "calls": 3335
+   },
+   "lifx-lan": {
+    "repairs": 199,
+    "free_edits": 0,
+    "edits": 756,
+    "calls": 11191
+   },
+   "llmnr": {
+    "repairs": 148,
+    "free_edits": 0,
+    "edits": 376,
+    "calls": 8858
+   },
+   "mdns": {
+    "repairs": 249,
+    "free_edits": 8,
+    "edits": 1548,
+    "calls": 55805
+   },
+   "netbios-ns": {
+    "repairs": 97,
+    "free_edits": 0,
+    "edits": 1456,
+    "calls": 42063
+   },
+   "quic": {
+    "repairs": 57,
+    "free_edits": 156,
+    "edits": 402,
+    "calls": 3159
+   },
+   "radius": {
+    "repairs": 45,
+    "free_edits": 0,
+    "edits": 1130,
+    "calls": 10089
+   },
+   "snmp": {
+    "repairs": 160,
+    "free_edits": 0,
+    "edits": 1032,
+    "calls": 101063
+   },
+   "tplink-smarthome": {
+    "repairs": 5,
+    "free_edits": 44,
+    "edits": 2208,
+    "calls": 42800
+   }
+  }
+ },
+ "blind": {
+  "ber_validation": {
+   "kerberos": {
+    "parsed": 29,
+    "tp": 14,
+    "fp": 18,
+    "fn": 312,
+    "precision": 0.438,
+    "recall": 0.043
+   },
+   "snmp": {
+    "parsed": 10,
+    "tp": 29,
+    "fp": 0,
+    "fn": 89,
+    "precision": 1.0,
+    "recall": 0.246
+   },
+   "_pooled": {
+    "parsed": 39,
+    "tp": 43,
+    "fp": 18,
+    "fn": 401,
+    "precision": 0.705,
+    "recall": 0.097
+   }
+  },
+  "per_family": {
+   "bacnet": {
+    "repairs": 41,
+    "free_edits": 0,
+    "edits": 124,
+    "calls": 711
+   },
+   "dns": {
+    "repairs": 96,
+    "free_edits": 0,
+    "edits": 686,
+    "calls": 16924
+   },
+   "dtls": {
+    "repairs": 1,
+    "free_edits": 0,
+    "edits": 594,
+    "calls": 39877
+   },
+   "ikev2": {
+    "repairs": 9,
+    "free_edits": 0,
+    "edits": 3350,
+    "calls": 551370
+   },
+   "kerberos": {
+    "repairs": 24,
+    "free_edits": 0,
+    "edits": 4288,
+    "calls": 265012
+   },
+   "lifx-lan": {
+    "repairs": 199,
+    "free_edits": 0,
+    "edits": 756,
+    "calls": 7915
+   },
+   "llmnr": {
+    "repairs": 148,
+    "free_edits": 0,
+    "edits": 376,
+    "calls": 8725
+   },
+   "mdns": {
+    "repairs": 247,
+    "free_edits": 8,
+    "edits": 1548,
+    "calls": 49647
+   },
+   "netbios-ns": {
+    "repairs": 97,
+    "free_edits": 0,
+    "edits": 1456,
+    "calls": 39697
+   },
+   "quic": {
+    "repairs": 57,
+    "free_edits": 156,
+    "edits": 402,
+    "calls": 3313
+   },
+   "radius": {
+    "repairs": 12,
+    "free_edits": 0,
+    "edits": 1130,
+    "calls": 9431
+   },
+   "snmp": {
+    "repairs": 35,
+    "free_edits": 0,
+    "edits": 1032,
+    "calls": 57838
+   },
+   "tplink-smarthome": {
+    "repairs": 5,
+    "free_edits": 44,
+    "edits": 2208,
+    "calls": 42745
+   }
+  }
+ }
+}

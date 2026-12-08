@@ -1,0 +1,60 @@
+{
+ "phase1": "e8_nested_frozen.jsonl:edits",
+ "k": 3,
+ "seed": 20261203,
+ "stats": {
+  "singletons": 4833,
+  "A3_lengths": 137,
+  "A3_rel": 136,
+  "A4_rel": 20,
+  "A5_rel": 3769,
+  "e4c_rel": 195
+ },
+ "arms": {
+  "A0 seen-values": {
+   "recall": 0.2022,
+   "fpr_other_families": 0.00135,
+   "fpr_random": 0.0
+  },
+  "A1 oracle-union": {
+   "recall": 0.4255,
+   "fpr_other_families": 0.01034,
+   "fpr_random": 0.01179
+  },
+  "A2 relational-keep(E4c)": {
+   "recall": 0.4618,
+   "fpr_other_families": 0.01034,
+   "fpr_random": 0.01179
+  },
+  "A3 active-own": {
+   "recall": 0.4325,
+   "fpr_other_families": 0.01034,
+   "fpr_random": 0.01179
+  },
+  "A4 transfer": {
+   "recall": 0.4355,
+   "fpr_other_families": 0.01034,
+   "fpr_random": 0.01179
+  },
+  "A5 generic": {
+   "recall": 0.4065,
+   "fpr_other_families": 0.01022,
+   "fpr_random": 0.01179
+  },
+  "A6 wrong-transfer": {
+   "recall": 0.4091,
+   "fpr_other_families": 0.01022,
+   "fpr_random": 0.01179
+  },
+  "A7 active-own c+1": {
+   "recall": 0.3798,
+   "fpr_other_families": 0.01031,
+   "fpr_random": 0.01179
+  },
+  "A8 active-shuffled": {
+   "recall": 0.4274,
+   "fpr_other_families": 0.01034,
+   "fpr_random": 0.01179
+  }
+ }
+}

@@ -1,0 +1,54 @@
+{
+ "value_fail_offsets": {
+  "SINGLETON": 8483,
+  "other": 3330,
+  "LENCORR": 377
+ },
+ "share": {
+  "SINGLETON": 0.696,
+  "other": 0.273,
+  "LENCORR": 0.031
+ },
+ "failing_positives": {
+  "only-consistency-bytes": 1046,
+  "has-other": 1059
+ },
+ "lencorr_cells": [
+  "bacnet@3",
+  "dtls@12",
+  "dtls@16",
+  "dtls@24",
+  "lifx-lan@0",
+  "radius@3",
+  "snmp@1",
+  "stun@3",
+  "tuya-lan@15"
+ ],
+ "top_cells": [
+  "kerberos@15:SINGLETON=376",
+  "kerberos@1:SINGLETON=333",
+  "kerberos@3:SINGLETON=333",
+  "kerberos@17:SINGLETON=319",
+  "tplink-smarthome@15:other=243",
+  "ikev2@27:SINGLETON=211",
+  "kerberos@0:SINGLETON=207",
+  "kerberos@16:SINGLETON=175",
+  "ikev2@31:SINGLETON=167",
+  "kerberos@2:SINGLETON=158",
+  "kerberos@5:SINGLETON=158",
+  "tplink-smarthome@17:other=158",
+  "kerberos@13:SINGLETON=152",
+  "tplink-smarthome@23:other=141",
+  "kerberos@4:SINGLETON=137",
+  "kerberos@9:SINGLETON=137",
+  "tplink-smarthome@19:other=137",
+  "ikev2@35:SINGLETON=135",
+  "tplink-smarthome@21:other=127",
+  "radius@3:LENCORR=127",
+  "ikev2@19:SINGLETON=118",
+  "tplink-smarthome@25:other=116",
+  "coap@0:other=113",
+  "ikev2@60:SINGLETON=107",
+  "tplink-smarthome@14:SINGLETON=107"
+ ]
+}

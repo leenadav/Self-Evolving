@@ -1,0 +1,351 @@
+{
+ "mode": "dev",
+ "summary": {
+  "D1/cq=10000": {
+   "random-only": {
+    "reached": 0,
+    "n": 2,
+    "mean_cost": 300000000.0,
+    "frac_active": 0.0
+   },
+   "active-only": {
+    "reached": 2,
+    "n": 2,
+    "mean_cost": 6851016.5,
+    "frac_active": 1.0
+   },
+   "econ": {
+    "reached": 2,
+    "n": 2,
+    "mean_cost": 4371540.5,
+    "frac_active": 0.39
+   }
+  },
+  "D1/cq=1e+08": {
+   "random-only": {
+    "reached": 0,
+    "n": 2,
+    "mean_cost": 32000000000.0,
+    "frac_active": 0.0
+   },
+   "active-only": {
+    "reached": 2,
+    "n": 2,
+    "mean_cost": 22004651016.5,
+    "frac_active": 1.0
+   },
+   "econ": {
+    "reached": 2,
+    "n": 2,
+    "mean_cost": 21203636020.5,
+    "frac_active": 0.52
+   }
+  },
+  "D2s/cq=10000": {
+   "random-only": {
+    "reached": 2,
+    "n": 2,
+    "mean_cost": 93679.5,
+    "frac_active": 0.0
+   },
+   "active-only": {
+    "reached": 2,
+    "n": 2,
+    "mean_cost": 166710.5,
+    "frac_active": 1.0
+   },
+   "econ": {
+    "reached": 2,
+    "n": 2,
+    "mean_cost": 171532.0,
+    "frac_active": 0.25
+   }
+  },
+  "D2s/cq=1e+08": {
+   "random-only": {
+    "reached": 2,
+    "n": 2,
+    "mean_cost": 600033679.5,
+    "frac_active": 0.0
+   },
+   "active-only": {
+    "reached": 2,
+    "n": 2,
+    "mean_cost": 600106710.5,
+    "frac_active": 1.0
+   },
+   "econ": {
+    "reached": 2,
+    "n": 2,
+    "mean_cost": 600111532.0,
+    "frac_active": 0.25
+   }
+  }
+ },
+ "rows": [
+  {
+   "engine": "D1",
+   "arm": "random-only",
+   "seed": 1,
+   "cq": 10000.0,
+   "cost_to_target": null,
+   "final_acc": 0.9474702380952381,
+   "total_cost": 6443650.0,
+   "queries": 400,
+   "frac_active": 0.0
+  },
+  {
+   "engine": "D1",
+   "arm": "random-only",
+   "seed": 2,
+   "cq": 10000.0,
+   "cost_to_target": null,
+   "final_acc": 0.9623511904761904,
+   "total_cost": 6465963.0,
+   "queries": 400,
+   "frac_active": 0.0
+  },
+  {
+   "engine": "D1",
+   "arm": "active-only",
+   "seed": 1,
+   "cq": 10000.0,
+   "cost_to_target": 3571628.0,
+   "final_acc": 0.9885416666666667,
+   "total_cost": 3571628.0,
+   "queries": 152,
+   "frac_active": 1.0
+  },
+  {
+   "engine": "D1",
+   "arm": "active-only",
+   "seed": 2,
+   "cq": 10000.0,
+   "cost_to_target": 10130405.0,
+   "final_acc": 0.9742559523809524,
+   "total_cost": 10130405.0,
+   "queries": 288,
+   "frac_active": 1.0
+  },
+  {
+   "engine": "D1",
+   "arm": "econ",
+   "seed": 1,
+   "cq": 10000.0,
+   "cost_to_target": 5213579.0,
+   "final_acc": 0.9742559523809524,
+   "total_cost": 5213579.0,
+   "queries": 208,
+   "frac_active": 0.385
+  },
+  {
+   "engine": "D1",
+   "arm": "econ",
+   "seed": 2,
+   "cq": 10000.0,
+   "cost_to_target": 3529502.0,
+   "final_acc": 0.9742559523809524,
+   "total_cost": 3529502.0,
+   "queries": 160,
+   "frac_active": 0.4
+  },
+  {
+   "engine": "D1",
+   "arm": "random-only",
+   "seed": 1,
+   "cq": 100000000.0,
+   "cost_to_target": null,
+   "final_acc": 0.9474702380952381,
+   "total_cost": 32001575215.0,
+   "queries": 320,
+   "frac_active": 0.0
+  },
+  {
+   "engine": "D1",
+   "arm": "random-only",
+   "seed": 2,
+   "cq": 100000000.0,
+   "cost_to_target": null,
+   "final_acc": 0.9412946428571428,
+   "total_cost": 32001592833.0,
+   "queries": 320,
+   "frac_active": 0.0
+  },
+  {
+   "engine": "D1",
+   "arm": "active-only",
+   "seed": 1,
+   "cq": 100000000.0,
+   "cost_to_target": 15202051628.0,
+   "final_acc": 0.9885416666666667,
+   "total_cost": 15202051628.0,
+   "queries": 152,
+   "frac_active": 1.0
+  },
+  {
+   "engine": "D1",
+   "arm": "active-only",
+   "seed": 2,
+   "cq": 100000000.0,
+   "cost_to_target": 28807250405.0,
+   "final_acc": 0.9742559523809524,
+   "total_cost": 28807250405.0,
+   "queries": 288,
+   "frac_active": 1.0
+  },
+  {
+   "engine": "D1",
+   "arm": "econ",
+   "seed": 1,
+   "cq": 100000000.0,
+   "cost_to_target": 19202649736.0,
+   "final_acc": 0.9742559523809524,
+   "total_cost": 19202649736.0,
+   "queries": 192,
+   "frac_active": 0.375
+  },
+  {
+   "engine": "D1",
+   "arm": "econ",
+   "seed": 2,
+   "cq": 100000000.0,
+   "cost_to_target": 23204622305.0,
+   "final_acc": 0.9706845238095239,
+   "total_cost": 23204622305.0,
+   "queries": 232,
+   "frac_active": 0.655
+  },
+  {
+   "engine": "D2s",
+   "arm": "random-only",
+   "seed": 1,
+   "cq": 10000.0,
+   "cost_to_target": 130367.0,
+   "final_acc": 1.0,
+   "total_cost": 130367.0,
+   "queries": 8,
+   "frac_active": 0.0
+  },
+  {
+   "engine": "D2s",
+   "arm": "random-only",
+   "seed": 2,
+   "cq": 10000.0,
+   "cost_to_target": 56992.0,
+   "final_acc": 1.0,
+   "total_cost": 56992.0,
+   "queries": 4,
+   "frac_active": 0.0
+  },
+  {
+   "engine": "D2s",
+   "arm": "active-only",
+   "seed": 1,
+   "cq": 10000.0,
+   "cost_to_target": 265101.0,
+   "final_acc": 1.0,
+   "total_cost": 265101.0,
+   "queries": 8,
+   "frac_active": 1.0
+  },
+  {
+   "engine": "D2s",
+   "arm": "active-only",
+   "seed": 2,
+   "cq": 10000.0,
+   "cost_to_target": 68320.0,
+   "final_acc": 1.0,
+   "total_cost": 68320.0,
+   "queries": 4,
+   "frac_active": 1.0
+  },
+  {
+   "engine": "D2s",
+   "arm": "econ",
+   "seed": 1,
+   "cq": 10000.0,
+   "cost_to_target": 267865.0,
+   "final_acc": 1.0,
+   "total_cost": 267865.0,
+   "queries": 8,
+   "frac_active": 0.5
+  },
+  {
+   "engine": "D2s",
+   "arm": "econ",
+   "seed": 2,
+   "cq": 10000.0,
+   "cost_to_target": 75199.0,
+   "final_acc": 1.0,
+   "total_cost": 75199.0,
+   "queries": 4,
+   "frac_active": 0.0
+  },
+  {
+   "engine": "D2s",
+   "arm": "random-only",
+   "seed": 1,
+   "cq": 100000000.0,
+   "cost_to_target": 800050367.0,
+   "final_acc": 1.0,
+   "total_cost": 800050367.0,
+   "queries": 8,
+   "frac_active": 0.0
+  },
+  {
+   "engine": "D2s",
+   "arm": "random-only",
+   "seed": 2,
+   "cq": 100000000.0,
+   "cost_to_target": 400016992.0,
+   "final_acc": 1.0,
+   "total_cost": 400016992.0,
+   "queries": 4,
+   "frac_active": 0.0
+  },
+  {
+   "engine": "D2s",
+   "arm": "active-only",
+   "seed": 1,
+   "cq": 100000000.0,
+   "cost_to_target": 800185101.0,
+   "final_acc": 1.0,
+   "total_cost": 800185101.0,
+   "queries": 8,
+   "frac_active": 1.0
+  },
+  {
+   "engine": "D2s",
+   "arm": "active-only",
+   "seed": 2,
+   "cq": 100000000.0,
+   "cost_to_target": 400028320.0,
+   "final_acc": 1.0,
+   "total_cost": 400028320.0,
+   "queries": 4,
+   "frac_active": 1.0
+  },
+  {
+   "engine": "D2s",
+   "arm": "econ",
+   "seed": 1,
+   "cq": 100000000.0,
+   "cost_to_target": 800187865.0,
+   "final_acc": 1.0,
+   "total_cost": 800187865.0,
+   "queries": 8,
+   "frac_active": 0.5
+  },
+  {
+   "engine": "D2s",
+   "arm": "econ",
+   "seed": 2,
+   "cq": 100000000.0,
+   "cost_to_target": 400035199.0,
+   "final_acc": 1.0,
+   "total_cost": 400035199.0,
+   "queries": 4,
+   "frac_active": 0.0
+  }
+ ]
+}

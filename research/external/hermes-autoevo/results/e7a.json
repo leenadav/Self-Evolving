@@ -1,0 +1,422 @@
+{
+ "slice": {
+  "n_errors": 39,
+  "arg": 0,
+  "slice": {
+   "1": 53
+  },
+  "fixed_other": {
+   "2": 7
+  },
+  "queries": 320
+ },
+ "wk53": {
+  "target": "wk53",
+  "N": 1000,
+  "label_bits": 673.5,
+  "positives": 177,
+  "C1": {
+   "P": 400,
+   "bits": 409.0,
+   "accepted": true
+  },
+  "C2_searched": 13156000,
+  "C2": {
+   "cells": 18,
+   "moduli": [
+    4,
+    100,
+    400
+   ],
+   "k": 7,
+   "coefs": [
+    3,
+    1,
+    5
+   ],
+   "offset": 0,
+   "flags": [
+    4,
+    100
+   ],
+   "bits": 41.6,
+   "accepted": true
+  },
+  "C0_bits": 1000,
+  "accepted": [
+   "C2",
+   "C1"
+  ],
+  "chosen": "C2",
+  "wall": 15.2
+ },
+ "generalisation": {
+  "C2": {
+   "near": 1.0,
+   "far": 1.0,
+   "verify_errors": 0,
+   "transfer_acc": 1.0,
+   "applies_transfer": true,
+   "applies_isleap": false,
+   "applies_thursday": false
+  },
+  "C1": {
+   "near": 1.0,
+   "far": 1.0,
+   "verify_errors": 0,
+   "transfer_acc": 1.0,
+   "applies_transfer": true,
+   "applies_isleap": false,
+   "applies_thursday": false
+  }
+ },
+ "certificate": {
+  "slice": {
+   "1": 53
+  },
+  "fixed": {
+   "2": 7
+  },
+  "arg_field": 0,
+  "trained": "1..1000",
+  "constructor": "C2",
+  "params": {
+   "cells": 18,
+   "moduli": [
+    4,
+    100,
+    400
+   ],
+   "k": 7,
+   "coefs": [
+    3,
+    1,
+    5
+   ],
+   "offset": 0,
+   "flags": [
+    4,
+    100
+   ],
+   "bits": 41.6,
+   "accepted": true
+  },
+  "N": 1000,
+  "mdl_margin_bits": 631.9,
+  "n_v": 60,
+  "verify_errors": 0,
+  "error_bound_95": 0.0487,
+  "applicability_test": "30 uniform args in target domain; applies iff all predicted"
+ },
+ "PA4_v1_with_concept": [
+  {
+   "seed": 1,
+   "final_bnd": 0.9996,
+   "q99": 104,
+   "atoms": [
+    "concept_wk53(f0)",
+    "f1<=0",
+    "f1<=52",
+    "f1==53",
+    "f2<=0",
+    "f2<=7"
+   ]
+  },
+  {
+   "seed": 2,
+   "final_bnd": 0.9996,
+   "q99": 240,
+   "atoms": [
+    "concept_wk53(f0)",
+    "f1<=0",
+    "f1<=52",
+    "f1==53",
+    "f2<=0",
+    "f2<=7"
+   ]
+  },
+  {
+   "seed": 3,
+   "final_bnd": 0.9163,
+   "q99": null,
+   "atoms": [
+    "concept_wk53(f0)",
+    "f1<=52",
+    "f1==53",
+    "f2<=0",
+    "f2<=7"
+   ]
+  },
+  {
+   "seed": 4,
+   "final_bnd": 0.9869,
+   "q99": null,
+   "atoms": [
+    "concept_wk53(f0)",
+    "f1<=0",
+    "f1<=52",
+    "f2<=0",
+    "f2<=7"
+   ]
+  },
+  {
+   "seed": 5,
+   "final_bnd": 0.9996,
+   "q99": 208,
+   "atoms": [
+    "concept_wk53(f0)",
+    "f1<=0",
+    "f1<=52",
+    "f1==53",
+    "f2<=0",
+    "f2<=7"
+   ]
+  }
+ ],
+ "controls": {
+  "K1": [
+   {
+    "seed": 1,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 2,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 3,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 4,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 5,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 6,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 7,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 8,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 9,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 10,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 11,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 12,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 13,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 14,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 15,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 16,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 17,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 18,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 19,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 20,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 21,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 22,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 23,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 24,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 25,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 26,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 27,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 28,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 29,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   },
+   {
+    "seed": 30,
+    "accepted": [],
+    "c2_cells": null,
+    "c1": null
+   }
+  ],
+  "K2a_digitsum": {
+   "target": "K2a",
+   "N": 1000,
+   "label_bits": 581.6,
+   "positives": 139,
+   "C1": null,
+   "C2_searched": 13156000,
+   "C2": {
+    "cells": 7,
+    "moduli": [
+     7,
+     10,
+     100
+    ],
+    "k": 7,
+    "coefs": [
+     1,
+     6,
+     2
+    ],
+    "offset": 0,
+    "flags": [],
+    "bits": 30.6,
+    "accepted": true
+   },
+   "C0_bits": 1000,
+   "accepted": [
+    "C2"
+   ],
+   "chosen": "C2",
+   "wall": 15.0
+  },
+  "K2b_regime": {
+   "target": "K2b",
+   "N": 1000,
+   "label_bits": 988.1,
+   "positives": 436,
+   "C1": null,
+   "C2_searched": 13156000,
+   "C2": null,
+   "C0_bits": 1000,
+   "accepted": [],
+   "chosen": null,
+   "wall": 15.0,
+   "generalisation": {}
+  },
+  "K2c_lcg": {
+   "target": "K2c",
+   "N": 1000,
+   "label_bits": 999.1,
+   "positives": 518,
+   "C1": null,
+   "C2_searched": 13156000,
+   "C2": null,
+   "C0_bits": 1000,
+   "accepted": [],
+   "chosen": null,
+   "wall": 14.9
+  }
+ },
+ "compute": {
+  "c1_checks": 16900
+ }
+}

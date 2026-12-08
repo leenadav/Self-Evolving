@@ -1,0 +1,50 @@
+bacnet 10 {'X': 91.5, 'A0': 91.3, 'H': 87.8, 'L': 76.7, 'LH': 76.0, 'W-perm': 91.9, 'W-fam': 91.9}
+coap 94 {'X': 112.2, 'A0': 113.1, 'H': 113.6, 'L': 111.7, 'LH': 111.9, 'W-perm': 113.7, 'W-fam': 113.7}
+dns 38 {'X': 25.0, 'A0': 26.0, 'H': 26.1, 'L': 12.0, 'LH': 13.0, 'W-perm': 26.5, 'W-fam': 26.5}
+dtls 1 {'X': 16.0, 'A0': 17.0, 'H': 17.6, 'L': 17.6, 'LH': 17.6, 'W-perm': 17.6, 'W-fam': 17.6}
+ethernet-ip 3 {'X': 29.4, 'A0': 30.4, 'H': 31.0, 'L': 31.0, 'LH': 31.0, 'W-perm': 31.0, 'W-fam': 31.0}
+ikev2 22 {'X': 29.4, 'A0': 30.4, 'H': 31.0, 'L': 31.0, 'LH': 31.0, 'W-perm': 31.0, 'W-fam': 31.0}
+kerberos 1 {'X': 16.0, 'A0': 17.0, 'H': 17.6, 'L': 17.6, 'LH': 17.6, 'W-perm': 17.6, 'W-fam': 17.6}
+l2tp 1 {'X': 16.0, 'A0': 17.0, 'H': 17.6, 'L': 17.6, 'LH': 17.6, 'W-perm': 17.6, 'W-fam': 17.6}
+lifx-lan 8 {'X': 113.2, 'A0': 114.2, 'H': 114.7, 'L': 114.7, 'LH': 114.7, 'W-perm': 114.7, 'W-fam': 114.7}
+llmnr 12 {'X': 32.6, 'A0': 33.6, 'H': 34.2, 'L': 14.9, 'LH': 15.9, 'W-perm': 34.2, 'W-fam': 34.2}
+mdns 71 {'X': 27.9, 'A0': 26.3, 'H': 26.6, 'L': 20.8, 'LH': 21.2, 'W-perm': 26.9, 'W-fam': 26.9}
+netbios-ns 354 {'X': 132.0, 'A0': 14.2, 'H': 13.8, 'L': 13.4, 'LH': 12.6, 'W-perm': 14.8, 'W-fam': 14.8}
+ntp 1 {'X': 51.5, 'A0': 52.5, 'H': 53.1, 'L': 53.1, 'LH': 53.1, 'W-perm': 53.1, 'W-fam': 53.1}
+onc-rpc 6 {'X': 24.9, 'A0': 21.4, 'H': 18.9, 'L': 20.9, 'LH': 19.4, 'W-perm': 21.9, 'W-fam': 21.9}
+openvpn 4 {'X': 16.0, 'A0': 17.0, 'H': 17.6, 'L': 17.6, 'LH': 17.6, 'W-perm': 17.6, 'W-fam': 17.6}
+quic 6 {'X': 55.4, 'A0': 56.4, 'H': 57.0, 'L': 57.0, 'LH': 57.0, 'W-perm': 57.0, 'W-fam': 57.0}
+radius 42 {'X': 41.1, 'A0': 31.9, 'H': 32.5, 'L': 31.8, 'LH': 31.9, 'W-perm': 32.5, 'W-fam': 32.3}
+rtcp 4 {'X': 16.0, 'A0': 17.0, 'H': 17.6, 'L': 17.6, 'LH': 17.6, 'W-perm': 17.6, 'W-fam': 17.6}
+rtp 15 {'X': 64.8, 'A0': 65.8, 'H': 66.4, 'L': 65.1, 'LH': 65.1, 'W-perm': 66.4, 'W-fam': 66.4}
+sip 5 {'X': 16.0, 'A0': 17.0, 'H': 17.6, 'L': 17.6, 'LH': 17.6, 'W-perm': 17.6, 'W-fam': 17.6}
+snmp 57 {'X': 20.2, 'A0': 11.5, 'H': 12.1, 'L': 12.1, 'LH': 12.1, 'W-perm': 12.1, 'W-fam': 12.1}
+ssdp 127 {'X': 184.6, 'A0': 19.8, 'H': 9.3, 'L': 17.3, 'LH': 9.5, 'W-perm': 20.4, 'W-fam': 20.4}
+stun 23 {'X': 58.1, 'A0': 58.0, 'H': 58.6, 'L': 58.6, 'LH': 58.6, 'W-perm': 58.6, 'W-fam': 58.6}
+syslog 13 {'X': 243.9, 'A0': 53.4, 'H': 12.8, 'L': 30.0, 'LH': 13.0, 'W-perm': 54.0, 'W-fam': 49.0}
+tplink-smarthome 243 {'X': 182.2, 'A0': 73.5, 'H': 70.0, 'L': 70.3, 'LH': 69.6, 'W-perm': 74.1, 'W-fam': 73.8}
+macro S bits/S {'X': 64.63, 'A0': 41.02, 'H': 39.0, 'L': 37.91, 'LH': 36.88, 'W-perm': 41.61, 'W-fam': 41.39}
+total bits/off {'X': 10.603, 'A0': 5.437, 'H': 5.164, 'L': 5.13, 'LH': 4.974, 'W-perm': 5.48, 'W-fam': 5.464, 'D_lzma': 8.874}
+	Command being timed: "nice python3 experiments/e12_valuesets/e12_eval.py"
+	User time (seconds): 1.96
+	System time (seconds): 0.01
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:01.98
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 18688
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2629
+	Voluntary context switches: 2
+	Involuntary context switches: 24
+	Swaps: 0
+	File system inputs: 168
+	File system outputs: 32
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

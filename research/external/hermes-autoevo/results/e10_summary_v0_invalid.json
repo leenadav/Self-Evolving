@@ -1,0 +1,720 @@
+{
+ "calls": {
+  "R0": 8711,
+  "R1": 19840208,
+  "R2": 19840033,
+  "K1": 19840309,
+  "K0": 19840318,
+  "Kw": 19840308
+ },
+ "witnesses": {
+  "R2": 1951,
+  "R1": 24376,
+  "K0": 55680,
+  "K1": 155485,
+  "Kw": 130223,
+  "R0": 43
+ },
+ "pairs": {
+  "R0": 8,
+  "R1": 33,
+  "R2": 22,
+  "K0": 25,
+  "K1": 27,
+  "Kw": 26
+ },
+ "pairs_union": 35,
+ "P1_ratio_K1_over_best_ctrl": 0.8181818181818182,
+ "P1_K1_not_in_R0": 20,
+ "P1": false,
+ "P2_gain_K1": 2,
+ "P2_gain_Kw": 1,
+ "P2": true,
+ "P4_ntp_quic": {
+  "R0": false,
+  "R1": false,
+  "R2": false,
+  "K0": false,
+  "K1": false,
+  "Kw": false
+ },
+ "only_in": {
+  "R0": [],
+  "R1": [],
+  "R2": [],
+  "K0": [],
+  "K1": [],
+  "Kw": [
+   "ikev2/openvpn"
+  ]
+ },
+ "pair_dispatch": {
+  "coap/ikev2": {
+   "unknown": 102
+  },
+  "coap/openvpn": {
+   "unknown": 160
+  },
+  "dhcp/onc-rpc": {
+   "dhcp": 60
+  },
+  "dns/llmnr": {
+   "dns": 203
+  },
+  "dns/mdns": {
+   "dns": 148
+  },
+  "dns/netbios-ns": {
+   "dns": 189
+  },
+  "dns/openvpn": {
+   "unknown": 5
+  },
+  "dns/quic": {
+   "dtls": 28
+  },
+  "dns/rtp": {
+   "dns": 162
+  },
+  "ethernet-ip/onc-rpc": {
+   "unknown": 9
+  },
+  "ikev2/openvpn": {
+   "unknown": 20
+  },
+  "ikev2/quic": {
+   "unknown": 103
+  },
+  "ikev2/rtp": {
+   "ikev2": 110,
+   "unknown": 10
+  },
+  "lifx-lan/onc-rpc": {
+   "unknown": 40
+  },
+  "llmnr/mdns": {
+   "dns": 132,
+   "mdns": 10,
+   "unknown": 1
+  },
+  "llmnr/netbios-ns": {
+   "dns": 203
+  },
+  "llmnr/openvpn": {
+   "unknown": 1,
+   "dtls": 1
+  },
+  "llmnr/quic": {
+   "dtls": 80
+  },
+  "llmnr/rtp": {
+   "dns": 90,
+   "unknown": 45
+  },
+  "mdns/netbios-ns": {
+   "dns": 83
+  },
+  "mdns/ntp": {
+   "mdns": 11
+  },
+  "mdns/openvpn": {
+   "unknown": 14
+  },
+  "mdns/rtp": {
+   "dns": 94,
+   "mdns": 86
+  },
+  "netbios-ns/openvpn": {
+   "unknown": 64
+  },
+  "netbios-ns/quic": {
+   "dtls": 47
+  },
+  "netbios-ns/rtcp": {
+   "dns": 28,
+   "netbios-ns": 17
+  },
+  "netbios-ns/rtp": {
+   "dns": 79,
+   "netbios-ns": 73
+  },
+  "netflow/onc-rpc": {
+   "unknown": 61
+  },
+  "ntp/onc-rpc": {
+   "onc-rpc": 80
+  },
+  "ntp/rtp": {
+   "unknown": 21
+  },
+  "onc-rpc/openvpn": {
+   "unknown": 32
+  },
+  "onc-rpc/rtcp": {
+   "onc-rpc": 71
+  },
+  "onc-rpc/rtp": {
+   "onc-rpc": 182
+  },
+  "onc-rpc/sflow": {
+   "unknown": 26
+  },
+  "onc-rpc/wireguard": {
+   "dtls": 53
+  }
+ },
+ "pairs_by_arm": {
+  "R0": [
+   "dns/llmnr",
+   "dns/mdns",
+   "dns/netbios-ns",
+   "dns/rtp",
+   "llmnr/mdns",
+   "llmnr/netbios-ns",
+   "mdns/netbios-ns",
+   "netbios-ns/rtp"
+  ],
+  "R1": [
+   "coap/ikev2",
+   "coap/openvpn",
+   "dhcp/onc-rpc",
+   "dns/llmnr",
+   "dns/mdns",
+   "dns/netbios-ns",
+   "dns/openvpn",
+   "dns/quic",
+   "dns/rtp",
+   "ethernet-ip/onc-rpc",
+   "ikev2/quic",
+   "ikev2/rtp",
+   "llmnr/mdns",
+   "llmnr/netbios-ns",
+   "llmnr/openvpn",
+   "llmnr/quic",
+   "llmnr/rtp",
+   "mdns/netbios-ns",
+   "mdns/ntp",
+   "mdns/openvpn",
+   "mdns/rtp",
+   "netbios-ns/openvpn",
+   "netbios-ns/quic",
+   "netbios-ns/rtcp",
+   "netbios-ns/rtp",
+   "netflow/onc-rpc",
+   "ntp/onc-rpc",
+   "ntp/rtp",
+   "onc-rpc/openvpn",
+   "onc-rpc/rtcp",
+   "onc-rpc/rtp",
+   "onc-rpc/sflow",
+   "onc-rpc/wireguard"
+  ],
+  "R2": [
+   "coap/ikev2",
+   "coap/openvpn",
+   "dns/llmnr",
+   "dns/mdns",
+   "dns/netbios-ns",
+   "dns/quic",
+   "dns/rtp",
+   "ikev2/quic",
+   "ikev2/rtp",
+   "llmnr/mdns",
+   "llmnr/netbios-ns",
+   "llmnr/quic",
+   "llmnr/rtp",
+   "mdns/netbios-ns",
+   "mdns/ntp",
+   "mdns/rtp",
+   "netbios-ns/openvpn",
+   "netbios-ns/quic",
+   "netbios-ns/rtcp",
+   "netbios-ns/rtp",
+   "onc-rpc/rtcp",
+   "onc-rpc/rtp"
+  ],
+  "K0": [
+   "coap/ikev2",
+   "coap/openvpn",
+   "dns/llmnr",
+   "dns/mdns",
+   "dns/netbios-ns",
+   "dns/openvpn",
+   "dns/rtp",
+   "ethernet-ip/onc-rpc",
+   "ikev2/quic",
+   "ikev2/rtp",
+   "lifx-lan/onc-rpc",
+   "llmnr/mdns",
+   "llmnr/netbios-ns",
+   "llmnr/openvpn",
+   "llmnr/quic",
+   "llmnr/rtp",
+   "mdns/rtp",
+   "netbios-ns/openvpn",
+   "netbios-ns/quic",
+   "netbios-ns/rtp",
+   "netflow/onc-rpc",
+   "ntp/onc-rpc",
+   "onc-rpc/rtcp",
+   "onc-rpc/rtp",
+   "onc-rpc/sflow"
+  ],
+  "K1": [
+   "coap/ikev2",
+   "coap/openvpn",
+   "dhcp/onc-rpc",
+   "dns/llmnr",
+   "dns/mdns",
+   "dns/netbios-ns",
+   "dns/rtp",
+   "ethernet-ip/onc-rpc",
+   "ikev2/quic",
+   "ikev2/rtp",
+   "lifx-lan/onc-rpc",
+   "llmnr/mdns",
+   "llmnr/netbios-ns",
+   "llmnr/quic",
+   "llmnr/rtp",
+   "mdns/rtp",
+   "netbios-ns/openvpn",
+   "netbios-ns/quic",
+   "netbios-ns/rtcp",
+   "netbios-ns/rtp",
+   "netflow/onc-rpc",
+   "ntp/onc-rpc",
+   "onc-rpc/openvpn",
+   "onc-rpc/rtcp",
+   "onc-rpc/rtp",
+   "onc-rpc/sflow",
+   "onc-rpc/wireguard"
+  ],
+  "Kw": [
+   "coap/ikev2",
+   "coap/openvpn",
+   "dhcp/onc-rpc",
+   "dns/llmnr",
+   "dns/mdns",
+   "dns/netbios-ns",
+   "dns/quic",
+   "dns/rtp",
+   "ethernet-ip/onc-rpc",
+   "ikev2/openvpn",
+   "ikev2/quic",
+   "ikev2/rtp",
+   "llmnr/mdns",
+   "llmnr/netbios-ns",
+   "llmnr/quic",
+   "llmnr/rtp",
+   "mdns/openvpn",
+   "mdns/rtp",
+   "netbios-ns/openvpn",
+   "netbios-ns/rtp",
+   "netflow/onc-rpc",
+   "ntp/onc-rpc",
+   "ntp/rtp",
+   "onc-rpc/rtcp",
+   "onc-rpc/rtp",
+   "onc-rpc/wireguard"
+  ]
+ },
+ "shadow": {
+  "bacnet": {
+   "kept": 132,
+   "shadow_rate": 0.0,
+   "dest": {
+    "bacnet": 132
+   },
+   "fixtures": {
+    "bacnet": 6
+   }
+  },
+  "coap": {
+   "kept": 225,
+   "shadow_rate": 0.03111111111111109,
+   "dest": {
+    "coap": 218,
+    "unknown": 7
+   },
+   "fixtures": {
+    "coap": 21,
+    "unknown": 1
+   }
+  },
+  "dhcp": {
+   "kept": 372,
+   "shadow_rate": 0.0,
+   "dest": {
+    "dhcp": 372
+   },
+   "fixtures": {
+    "dhcp": 3
+   }
+  },
+  "dns": {
+   "kept": 194,
+   "shadow_rate": 0.0,
+   "dest": {
+    "dns": 194
+   },
+   "fixtures": {
+    "dns": 9
+   }
+  },
+  "dtls": {
+   "kept": 220,
+   "shadow_rate": 0.0,
+   "dest": {
+    "dtls": 220
+   },
+   "fixtures": {
+    "dtls": 5
+   }
+  },
+  "ethernet-ip": {
+   "kept": 236,
+   "shadow_rate": 0.0,
+   "dest": {
+    "ethernet-ip": 236
+   },
+   "fixtures": {
+    "ethernet-ip": 3
+   }
+  },
+  "ikev2": {
+   "kept": 83,
+   "shadow_rate": 0.0,
+   "dest": {
+    "ikev2": 83
+   },
+   "fixtures": {
+    "ikev2": 25
+   }
+  },
+  "kerberos": {
+   "kept": 181,
+   "shadow_rate": 0.0,
+   "dest": {
+    "kerberos": 181
+   },
+   "fixtures": {
+    "kerberos": 32
+   }
+  },
+  "l2tp": {
+   "kept": 164,
+   "shadow_rate": 0.0,
+   "dest": {
+    "l2tp": 164
+   },
+   "fixtures": {
+    "l2tp": 3
+   }
+  },
+  "lifx-lan": {
+   "kept": 238,
+   "shadow_rate": 0.0,
+   "dest": {
+    "lifx-lan": 238
+   },
+   "fixtures": {
+    "lifx-lan": 10
+   }
+  },
+  "llmnr": {
+   "kept": 218,
+   "shadow_rate": 1.0,
+   "dest": {
+    "dns": 159,
+    "unknown": 59
+   },
+   "fixtures": {
+    "dns": 4,
+    "unknown": 2
+   }
+  },
+  "mdns": {
+   "kept": 139,
+   "shadow_rate": 0.15827338129496404,
+   "dest": {
+    "dns": 22,
+    "mdns": 117
+   },
+   "fixtures": {
+    "dns": 2,
+    "mdns": 12
+   }
+  },
+  "netbios-ns": {
+   "kept": 154,
+   "shadow_rate": 0.38961038961038963,
+   "dest": {
+    "dns": 60,
+    "netbios-ns": 94
+   },
+   "fixtures": {
+    "dns": 3,
+    "netbios-ns": 10
+   }
+  },
+  "netflow": {
+   "kept": 310,
+   "shadow_rate": 0.003225806451612856,
+   "dest": {
+    "netflow": 309,
+    "unknown": 1
+   },
+   "fixtures": {
+    "netflow": 3
+   }
+  },
+  "ntp": {
+   "kept": 384,
+   "shadow_rate": 1.0,
+   "dest": {
+    "unknown": 384
+   },
+   "fixtures": {
+    "unknown": 3
+   }
+  },
+  "onc-rpc": {
+   "kept": 138,
+   "shadow_rate": 0.0,
+   "dest": {
+    "onc-rpc": 138
+   },
+   "fixtures": {
+    "onc-rpc": 3
+   }
+  },
+  "openvpn": {
+   "kept": 335,
+   "shadow_rate": 1.0,
+   "dest": {
+    "dtls": 335
+   },
+   "fixtures": {
+    "dtls": 6
+   }
+  },
+  "quic": {
+   "kept": 349,
+   "shadow_rate": 1.0,
+   "dest": {
+    "dtls": 349
+   },
+   "fixtures": {
+    "dtls": 3
+   }
+  },
+  "radius": {
+   "kept": 251,
+   "shadow_rate": 1.0,
+   "dest": {
+    "unknown": 251
+   },
+   "fixtures": {
+    "unknown": 11
+   }
+  },
+  "rip": {
+   "kept": 153,
+   "shadow_rate": 0.0,
+   "dest": {
+    "rip": 153
+   },
+   "fixtures": {
+    "rip": 4
+   }
+  },
+  "rtcp": {
+   "kept": 323,
+   "shadow_rate": 1.0,
+   "dest": {
+    "unknown": 323
+   },
+   "fixtures": {
+    "unknown": 5
+   }
+  },
+  "rtp": {
+   "kept": 375,
+   "shadow_rate": 1.0,
+   "dest": {
+    "dns": 21,
+    "netbios-ns": 2,
+    "unknown": 352
+   },
+   "fixtures": {
+    "netbios-ns": 1,
+    "unknown": 8
+   }
+  },
+  "sflow": {
+   "kept": 261,
+   "shadow_rate": 0.0,
+   "dest": {
+    "sflow": 261
+   },
+   "fixtures": {
+    "sflow": 2
+   }
+  },
+  "sip": {
+   "kept": 126,
+   "shadow_rate": 0.0,
+   "dest": {
+    "sip": 126
+   },
+   "fixtures": {
+    "sip": 5
+   }
+  },
+  "snmp": {
+   "kept": 103,
+   "shadow_rate": 0.0,
+   "dest": {
+    "snmp": 103
+   },
+   "fixtures": {
+    "snmp": 10
+   }
+  },
+  "ssdp": {
+   "kept": 76,
+   "shadow_rate": 0.0,
+   "dest": {
+    "ssdp": 76
+   },
+   "fixtures": {
+    "ssdp": 5
+   }
+  },
+  "stun": {
+   "kept": 175,
+   "shadow_rate": 0.0,
+   "dest": {
+    "stun": 175
+   },
+   "fixtures": {
+    "stun": 11
+   }
+  },
+  "syslog": {
+   "kept": 69,
+   "shadow_rate": 0.0,
+   "dest": {
+    "syslog": 69
+   },
+   "fixtures": {
+    "syslog": 3
+   }
+  },
+  "tftp": {
+   "kept": 65,
+   "shadow_rate": 0.3076923076923077,
+   "dest": {
+    "tftp": 45,
+    "unknown": 20
+   },
+   "fixtures": {
+    "tftp": 8,
+    "unknown": 2
+   }
+  },
+  "tplink-smarthome": {
+   "kept": 34,
+   "shadow_rate": 0.0,
+   "dest": {
+    "tplink-smarthome": 34
+   },
+   "fixtures": {
+    "tplink-smarthome": 25
+   }
+  },
+  "tuya-lan": {
+   "kept": 46,
+   "shadow_rate": 0.0,
+   "dest": {
+    "tuya-lan": 46
+   },
+   "fixtures": {
+    "tuya-lan": 4
+   }
+  },
+  "wireguard": {
+   "kept": 370,
+   "shadow_rate": 1.0,
+   "dest": {
+    "dtls": 370
+   },
+   "fixtures": {
+    "dtls": 8
+   }
+  }
+ },
+ "shadowed": [
+  "llmnr",
+  "ntp",
+  "openvpn",
+  "quic",
+  "radius",
+  "rtcp",
+  "rtp",
+  "wireguard"
+ ],
+ "P3_detail": [
+  [
+   "llmnr",
+   [
+    "dns"
+   ],
+   true
+  ],
+  [
+   "ntp",
+   [],
+   false
+  ],
+  [
+   "openvpn",
+   [
+    "dtls"
+   ],
+   false
+  ],
+  [
+   "quic",
+   [
+    "dtls"
+   ],
+   false
+  ],
+  [
+   "radius",
+   [],
+   false
+  ],
+  [
+   "rtcp",
+   [],
+   false
+  ],
+  [
+   "rtp",
+   [
+    "dns"
+   ],
+   true
+  ],
+  [
+   "wireguard",
+   [
+    "dtls"
+   ],
+   false
+  ]
+ ],
+ "P3": true
+}
