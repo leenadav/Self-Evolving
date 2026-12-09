@@ -1,0 +1,128 @@
+{
+ "families": {
+  "bacnet": {
+   "fixtures": 6,
+   "with_lengths": 5,
+   "length_bytes": 5
+  },
+  "coap": {
+   "fixtures": 22,
+   "with_lengths": 0,
+   "length_bytes": 0
+  },
+  "dns": {
+   "fixtures": 9,
+   "with_lengths": 9,
+   "length_bytes": 9
+  },
+  "dtls": {
+   "fixtures": 5,
+   "with_lengths": 2,
+   "length_bytes": 8
+  },
+  "ikev2": {
+   "fixtures": 25,
+   "with_lengths": 3,
+   "length_bytes": 6
+  },
+  "kerberos": {
+   "fixtures": 32,
+   "with_lengths": 32,
+   "length_bytes": 232
+  },
+  "lifx-lan": {
+   "fixtures": 10,
+   "with_lengths": 10,
+   "length_bytes": 10
+  },
+  "llmnr": {
+   "fixtures": 6,
+   "with_lengths": 6,
+   "length_bytes": 8
+  },
+  "mdns": {
+   "fixtures": 14,
+   "with_lengths": 13,
+   "length_bytes": 26
+  },
+  "netbios-ns": {
+   "fixtures": 13,
+   "with_lengths": 6,
+   "length_bytes": 6
+  },
+  "openvpn": {
+   "fixtures": 6,
+   "with_lengths": 0,
+   "length_bytes": 0
+  },
+  "radius": {
+   "fixtures": 11,
+   "with_lengths": 5,
+   "length_bytes": 10
+  },
+  "rip": {
+   "fixtures": 4,
+   "with_lengths": 0,
+   "length_bytes": 0
+  },
+  "rtcp": {
+   "fixtures": 5,
+   "with_lengths": 0,
+   "length_bytes": 0
+  },
+  "rtp": {
+   "fixtures": 9,
+   "with_lengths": 0,
+   "length_bytes": 0
+  },
+  "sip": {
+   "fixtures": 5,
+   "with_lengths": 0,
+   "length_bytes": 0
+  },
+  "snmp": {
+   "fixtures": 10,
+   "with_lengths": 10,
+   "length_bytes": 56
+  },
+  "ssdp": {
+   "fixtures": 5,
+   "with_lengths": 0,
+   "length_bytes": 0
+  },
+  "stun": {
+   "fixtures": 11,
+   "with_lengths": 0,
+   "length_bytes": 0
+  },
+  "tftp": {
+   "fixtures": 10,
+   "with_lengths": 0,
+   "length_bytes": 0
+  },
+  "tplink-smarthome": {
+   "fixtures": 25,
+   "with_lengths": 2,
+   "length_bytes": 5
+  },
+  "tuya-lan": {
+   "fixtures": 4,
+   "with_lengths": 0,
+   "length_bytes": 0
+  },
+  "wireguard": {
+   "fixtures": 8,
+   "with_lengths": 0,
+   "length_bytes": 0
+  }
+ },
+ "L_subset": [
+  "bacnet",
+  "dns",
+  "kerberos",
+  "lifx-lan",
+  "llmnr",
+  "mdns",
+  "snmp"
+ ]
+}

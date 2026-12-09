@@ -1,0 +1,328 @@
+{
+ "bacnet": {
+  "distinct_reject_reasons": 8,
+  "fixtures": 6,
+  "types": {
+   "const": 23,
+   "free": 19,
+   "mask": 10,
+   "set": 10
+  }
+ },
+ "coap": {
+  "distinct_reject_reasons": 11,
+  "fixtures": 22,
+  "types": {
+   "free": 377,
+   "mask": 7,
+   "range": 2,
+   "set": 94
+  }
+ },
+ "dhcp": {
+  "distinct_reject_reasons": 3,
+  "fixtures": 3,
+  "types": {
+   "const": 6,
+   "free": 177,
+   "mask": 3,
+   "range": 6
+  }
+ },
+ "dns": {
+  "distinct_reject_reasons": 19,
+  "fixtures": 9,
+  "types": {
+   "const": 105,
+   "free": 177,
+   "mask": 15,
+   "range": 8,
+   "set": 38
+  }
+ },
+ "dtls": {
+  "distinct_reject_reasons": 17,
+  "fixtures": 5,
+  "types": {
+   "const": 101,
+   "free": 178,
+   "mask": 7,
+   "range": 1,
+   "set": 1
+  }
+ },
+ "ethernet-ip": {
+  "distinct_reject_reasons": 5,
+  "fixtures": 3,
+  "types": {
+   "const": 33,
+   "free": 36,
+   "set": 3
+  }
+ },
+ "ikev2": {
+  "distinct_reject_reasons": 37,
+  "fixtures": 25,
+  "types": {
+   "const": 1253,
+   "free": 266,
+   "mask": 51,
+   "range": 8,
+   "set": 22
+  }
+ },
+ "kerberos": {
+  "distinct_reject_reasons": 27,
+  "fixtures": 32,
+  "types": {
+   "const": 809,
+   "free": 1110,
+   "mask": 15,
+   "range": 113,
+   "set": 1
+  }
+ },
+ "l2tp": {
+  "distinct_reject_reasons": 8,
+  "fixtures": 3,
+  "types": {
+   "const": 38,
+   "free": 27,
+   "mask": 11,
+   "range": 1,
+   "set": 1
+  }
+ },
+ "lifx-lan": {
+  "distinct_reject_reasons": 6,
+  "fixtures": 10,
+  "types": {
+   "const": 115,
+   "free": 238,
+   "mask": 17,
+   "set": 8
+  }
+ },
+ "llmnr": {
+  "distinct_reject_reasons": 16,
+  "fixtures": 6,
+  "types": {
+   "const": 72,
+   "free": 88,
+   "mask": 10,
+   "range": 6,
+   "set": 12
+  }
+ },
+ "mdns": {
+  "distinct_reject_reasons": 28,
+  "fixtures": 14,
+  "types": {
+   "const": 188,
+   "free": 432,
+   "mask": 53,
+   "range": 8,
+   "set": 71
+  }
+ },
+ "netbios-ns": {
+  "distinct_reject_reasons": 32,
+  "fixtures": 13,
+  "types": {
+   "const": 165,
+   "free": 161,
+   "mask": 30,
+   "range": 6,
+   "set": 354
+  }
+ },
+ "netflow": {
+  "distinct_reject_reasons": 10,
+  "fixtures": 3,
+  "types": {
+   "const": 15,
+   "free": 137,
+   "mask": 1,
+   "range": 3
+  }
+ },
+ "ntp": {
+  "distinct_reject_reasons": 4,
+  "fixtures": 3,
+  "types": {
+   "free": 138,
+   "mask": 2,
+   "range": 3,
+   "set": 1
+  }
+ },
+ "onc-rpc": {
+  "distinct_reject_reasons": 17,
+  "fixtures": 3,
+  "types": {
+   "const": 76,
+   "free": 58,
+   "range": 8,
+   "set": 6
+  }
+ },
+ "openvpn": {
+  "distinct_reject_reasons": 3,
+  "fixtures": 6,
+  "types": {
+   "const": 8,
+   "free": 124,
+   "set": 4
+  }
+ },
+ "quic": {
+  "distinct_reject_reasons": 7,
+  "fixtures": 3,
+  "types": {
+   "const": 15,
+   "free": 162,
+   "mask": 3,
+   "range": 6,
+   "set": 6
+  }
+ },
+ "radius": {
+  "distinct_reject_reasons": 17,
+  "fixtures": 11,
+  "types": {
+   "const": 53,
+   "free": 468,
+   "mask": 2,
+   "set": 42
+  }
+ },
+ "rip": {
+  "distinct_reject_reasons": 9,
+  "fixtures": 4,
+  "types": {
+   "const": 66,
+   "free": 44,
+   "mask": 2,
+   "range": 4
+  }
+ },
+ "rtcp": {
+  "distinct_reject_reasons": 6,
+  "fixtures": 5,
+  "types": {
+   "const": 15,
+   "free": 224,
+   "mask": 13,
+   "range": 4,
+   "set": 4
+  }
+ },
+ "rtp": {
+  "distinct_reject_reasons": 6,
+  "fixtures": 9,
+  "types": {
+   "const": 1,
+   "free": 317,
+   "mask": 4,
+   "range": 1,
+   "set": 15
+  }
+ },
+ "sflow": {
+  "distinct_reject_reasons": 7,
+  "fixtures": 2,
+  "types": {
+   "const": 32,
+   "free": 72,
+   "mask": 2,
+   "range": 2
+  }
+ },
+ "sip": {
+  "distinct_reject_reasons": 6,
+  "fixtures": 5,
+  "types": {
+   "const": 133,
+   "mask": 15,
+   "range": 167,
+   "set": 5
+  }
+ },
+ "snmp": {
+  "distinct_reject_reasons": 40,
+  "fixtures": 10,
+  "types": {
+   "const": 289,
+   "free": 124,
+   "mask": 30,
+   "range": 10,
+   "set": 57
+  }
+ },
+ "ssdp": {
+  "distinct_reject_reasons": 10,
+  "fixtures": 5,
+  "types": {
+   "const": 120,
+   "mask": 57,
+   "range": 16,
+   "set": 127
+  }
+ },
+ "stun": {
+  "distinct_reject_reasons": 14,
+  "fixtures": 11,
+  "types": {
+   "const": 134,
+   "free": 163,
+   "mask": 10,
+   "range": 2,
+   "set": 23
+  }
+ },
+ "syslog": {
+  "distinct_reject_reasons": 12,
+  "fixtures": 3,
+  "types": {
+   "const": 52,
+   "free": 11,
+   "mask": 1,
+   "range": 77,
+   "set": 13
+  }
+ },
+ "tftp": {
+  "distinct_reject_reasons": 12,
+  "fixtures": 10,
+  "types": {
+   "const": 45,
+   "mask": 52,
+   "range": 130
+  }
+ },
+ "tplink-smarthome": {
+  "distinct_reject_reasons": 5,
+  "fixtures": 25,
+  "types": {
+   "const": 698,
+   "mask": 7,
+   "range": 144,
+   "set": 243
+  }
+ },
+ "tuya-lan": {
+  "distinct_reject_reasons": 3,
+  "fixtures": 4,
+  "types": {
+   "const": 184
+  }
+ },
+ "wireguard": {
+  "distinct_reject_reasons": 1,
+  "fixtures": 8,
+  "types": {
+   "const": 32,
+   "free": 480
+  }
+ }
+}

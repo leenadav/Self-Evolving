@@ -1,0 +1,271 @@
+kerberos 3.9 s
+dns 6.1 s
+stun 8.4 s
+coap 12.6 s
+tftp 14.7 s
+dtls 16.0 s
+ikev2 25.8 s
+wireguard 27.6 s
+openvpn 29.4 s
+ssdp 30.9 s
+bacnet 32.1 s
+netbios-ns 35.2 s
+mdns 37.8 s
+lifx-lan 39.5 s
+tuya-lan 40.8 s
+tplink-smarthome 46.7 s
+radius 49.4 s
+rtp 53.2 s
+rtcp 54.7 s
+llmnr 56.5 s
+rip 57.8 s
+snmp 59.2 s
+sip 60.8 s
+{
+ "all": {
+  "B0 seen-values": {
+   "recall": 0.203,
+   "fpr_fam": 0.00136,
+   "fpr_rnd": 0.0,
+   "fpr_nearmiss": 0.0239,
+   "n_pos": 3720,
+   "n_nm": 26844
+  },
+  "B1 positional union": {
+   "recall": 0.422,
+   "fpr_fam": 0.01005,
+   "fpr_rnd": 0.01153,
+   "fpr_nearmiss": 0.1283,
+   "n_pos": 3720,
+   "n_nm": 26844
+  },
+  "B2 E4c relational-keep": {
+   "recall": 0.4484,
+   "fpr_fam": 0.01005,
+   "fpr_rnd": 0.01153,
+   "fpr_nearmiss": 0.1375,
+   "n_pos": 3720,
+   "n_nm": 26844
+  },
+  "S-empty": {
+   "recall": 0.422,
+   "fpr_fam": 0.01005,
+   "fpr_rnd": 0.01153,
+   "fpr_nearmiss": 0.1283,
+   "n_pos": 3720,
+   "n_nm": 26844
+  },
+  "S-active": {
+   "recall": 0.4312,
+   "fpr_fam": 0.01269,
+   "fpr_rnd": 0.01172,
+   "fpr_nearmiss": 0.1362,
+   "n_pos": 3720,
+   "n_nm": 26844
+  },
+  "S-shuffled": {
+   "recall": 0.4086,
+   "fpr_fam": 0.0152,
+   "fpr_rnd": 0.01159,
+   "fpr_nearmiss": 0.13,
+   "n_pos": 3720,
+   "n_nm": 26844
+  },
+  "S-c+1": {
+   "recall": 0.3997,
+   "fpr_fam": 0.01023,
+   "fpr_rnd": 0.01153,
+   "fpr_nearmiss": 0.1197,
+   "n_pos": 3720,
+   "n_nm": 26844
+  },
+  "S-generic": {
+   "recall": 0.2449,
+   "fpr_fam": 0.0205,
+   "fpr_rnd": 0.00835,
+   "fpr_nearmiss": 0.0678,
+   "n_pos": 3720,
+   "n_nm": 26844
+  },
+  "S-transfer": {
+   "recall": 0.4188,
+   "fpr_fam": 0.01005,
+   "fpr_rnd": 0.01153,
+   "fpr_nearmiss": 0.1276,
+   "n_pos": 3720,
+   "n_nm": 26844
+  }
+ },
+ "L": {
+  "B0 seen-values": {
+   "recall": 0.1447,
+   "fpr_fam": 0.00247,
+   "fpr_rnd": 0.0,
+   "fpr_nearmiss": 0.0094,
+   "n_pos": 1320,
+   "n_nm": 10505
+  },
+  "B1 positional union": {
+   "recall": 0.3121,
+   "fpr_fam": 0.00418,
+   "fpr_rnd": 0.0,
+   "fpr_nearmiss": 0.0938,
+   "n_pos": 1320,
+   "n_nm": 10505
+  },
+  "B2 E4c relational-keep": {
+   "recall": 0.3303,
+   "fpr_fam": 0.00418,
+   "fpr_rnd": 0.0,
+   "fpr_nearmiss": 0.1014,
+   "n_pos": 1320,
+   "n_nm": 10505
+  },
+  "S-empty": {
+   "recall": 0.3121,
+   "fpr_fam": 0.00418,
+   "fpr_rnd": 0.0,
+   "fpr_nearmiss": 0.0938,
+   "n_pos": 1320,
+   "n_nm": 10505
+  },
+  "S-active": {
+   "recall": 0.35,
+   "fpr_fam": 0.01112,
+   "fpr_rnd": 0.00064,
+   "fpr_nearmiss": 0.1102,
+   "n_pos": 1320,
+   "n_nm": 10505
+  },
+  "S-shuffled": {
+   "recall": 0.2629,
+   "fpr_fam": 0.01676,
+   "fpr_rnd": 0.0001,
+   "fpr_nearmiss": 0.0833,
+   "n_pos": 1320,
+   "n_nm": 10505
+  },
+  "S-c+1": {
+   "recall": 0.2492,
+   "fpr_fam": 0.00375,
+   "fpr_rnd": 0.0,
+   "fpr_nearmiss": 0.0688,
+   "n_pos": 1320,
+   "n_nm": 10505
+  },
+  "S-generic": {
+   "recall": 0.1409,
+   "fpr_fam": 0.00707,
+   "fpr_rnd": 0.0,
+   "fpr_nearmiss": 0.0245,
+   "n_pos": 1320,
+   "n_nm": 10505
+  },
+  "S-transfer": {
+   "recall": 0.3121,
+   "fpr_fam": 0.00418,
+   "fpr_rnd": 0.0,
+   "fpr_nearmiss": 0.0938,
+   "n_pos": 1320,
+   "n_nm": 10505
+  }
+ },
+ "nonL": {
+  "B0 seen-values": {
+   "recall": 0.235,
+   "fpr_fam": 0.00088,
+   "fpr_rnd": 0.0,
+   "fpr_nearmiss": 0.0332,
+   "n_pos": 2400,
+   "n_nm": 16339
+  },
+  "B1 positional union": {
+   "recall": 0.4825,
+   "fpr_fam": 0.0126,
+   "fpr_rnd": 0.01657,
+   "fpr_nearmiss": 0.1506,
+   "n_pos": 2400,
+   "n_nm": 16339
+  },
+  "B2 E4c relational-keep": {
+   "recall": 0.5133,
+   "fpr_fam": 0.0126,
+   "fpr_rnd": 0.01657,
+   "fpr_nearmiss": 0.1607,
+   "n_pos": 2400,
+   "n_nm": 16339
+  },
+  "S-empty": {
+   "recall": 0.4825,
+   "fpr_fam": 0.0126,
+   "fpr_rnd": 0.01657,
+   "fpr_nearmiss": 0.1506,
+   "n_pos": 2400,
+   "n_nm": 16339
+  },
+  "S-active": {
+   "recall": 0.4758,
+   "fpr_fam": 0.01338,
+   "fpr_rnd": 0.01657,
+   "fpr_nearmiss": 0.1528,
+   "n_pos": 2400,
+   "n_nm": 16339
+  },
+  "S-shuffled": {
+   "recall": 0.4888,
+   "fpr_fam": 0.01452,
+   "fpr_rnd": 0.01662,
+   "fpr_nearmiss": 0.1601,
+   "n_pos": 2400,
+   "n_nm": 16339
+  },
+  "S-c+1": {
+   "recall": 0.4825,
+   "fpr_fam": 0.01304,
+   "fpr_rnd": 0.01657,
+   "fpr_nearmiss": 0.1525,
+   "n_pos": 2400,
+   "n_nm": 16339
+  },
+  "S-generic": {
+   "recall": 0.3021,
+   "fpr_fam": 0.02633,
+   "fpr_rnd": 0.012,
+   "fpr_nearmiss": 0.0957,
+   "n_pos": 2400,
+   "n_nm": 16339
+  },
+  "S-transfer": {
+   "recall": 0.4775,
+   "fpr_fam": 0.0126,
+   "fpr_rnd": 0.01657,
+   "fpr_nearmiss": 0.1493,
+   "n_pos": 2400,
+   "n_nm": 16339
+  }
+ }
+}
+sanity mismatches 0 stats {'S-empty kept_lengths': 0, 'S-active kept_lengths': 1246, 'S-shuffled kept_lengths': 977, 'S-c+1 kept_lengths': 606, 'S-generic kept_lengths': 10502, 'S-transfer kept_lengths': 10}
+	Command being timed: "nice -n 10 python3 experiments/e9_struct/e9_eval.py"
+	User time (seconds): 59.34
+	System time (seconds): 1.15
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:01.05
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 901788
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 264291
+	Voluntary context switches: 32
+	Involuntary context switches: 4415
+	Swaps: 0
+	File system inputs: 16
+	File system outputs: 96
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

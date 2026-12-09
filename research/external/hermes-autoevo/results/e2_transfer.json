@@ -1,0 +1,156 @@
+{
+ "families": [
+  "kerberos",
+  "dns",
+  "stun",
+  "coap",
+  "tftp",
+  "dtls",
+  "ikev2",
+  "wireguard",
+  "openvpn",
+  "ssdp",
+  "bacnet",
+  "netbios-ns",
+  "mdns",
+  "lifx-lan",
+  "tuya-lan",
+  "tplink-smarthome",
+  "radius",
+  "rtp",
+  "rtcp",
+  "llmnr",
+  "rip",
+  "snmp",
+  "sip"
+ ],
+ "probe_calls": 3330816,
+ "rows": [
+  {
+   "k": 1,
+   "arm": "none(seen-values)",
+   "recall": 0.0524,
+   "fpr_other_families": 0.00061,
+   "fpr_random": 0.0
+  },
+  {
+   "k": 1,
+   "arm": "prefix-signature",
+   "recall": 0.042,
+   "fpr_other_families": 0.00061,
+   "fpr_random": 0.0
+  },
+  {
+   "k": 1,
+   "arm": "knowledge",
+   "recall": 0.0888,
+   "fpr_other_families": 0.00061,
+   "fpr_random": 0.0
+  },
+  {
+   "k": 1,
+   "arm": "wrong-knowledge",
+   "recall": 0.5069,
+   "fpr_other_families": 0.51183,
+   "fpr_random": 0.44597
+  },
+  {
+   "k": 1,
+   "arm": "generic-heuristic(no data)",
+   "recall": 0.0524,
+   "fpr_other_families": 0.00061,
+   "fpr_random": 0.0
+  },
+  {
+   "k": 1,
+   "arm": "oracle-upper",
+   "recall": 0.1481,
+   "fpr_other_families": 0.00155,
+   "fpr_random": 0.00074
+  },
+  {
+   "k": 2,
+   "arm": "none(seen-values)",
+   "recall": 0.1261,
+   "fpr_other_families": 0.00105,
+   "fpr_random": 0.0
+  },
+  {
+   "k": 2,
+   "arm": "prefix-signature",
+   "recall": 0.2354,
+   "fpr_other_families": 0.00611,
+   "fpr_random": 0.00025
+  },
+  {
+   "k": 2,
+   "arm": "knowledge",
+   "recall": 0.2699,
+   "fpr_other_families": 0.00122,
+   "fpr_random": 0.0
+  },
+  {
+   "k": 2,
+   "arm": "wrong-knowledge",
+   "recall": 0.2995,
+   "fpr_other_families": 0.10399,
+   "fpr_random": 0.07323
+  },
+  {
+   "k": 2,
+   "arm": "generic-heuristic(no data)",
+   "recall": 0.3531,
+   "fpr_other_families": 0.02713,
+   "fpr_random": 0.01836
+  },
+  {
+   "k": 2,
+   "arm": "oracle-upper",
+   "recall": 0.2789,
+   "fpr_other_families": 0.00349,
+   "fpr_random": 0.00283
+  },
+  {
+   "k": 3,
+   "arm": "none(seen-values)",
+   "recall": 0.1909,
+   "fpr_other_families": 0.0017,
+   "fpr_random": 0.0
+  },
+  {
+   "k": 3,
+   "arm": "prefix-signature",
+   "recall": 0.2815,
+   "fpr_other_families": 0.00711,
+   "fpr_random": 0.00043
+  },
+  {
+   "k": 3,
+   "arm": "knowledge",
+   "recall": 0.397,
+   "fpr_other_families": 0.00319,
+   "fpr_random": 0.0
+  },
+  {
+   "k": 3,
+   "arm": "wrong-knowledge",
+   "recall": 0.3228,
+   "fpr_other_families": 0.026,
+   "fpr_random": 0.01163
+  },
+  {
+   "k": 3,
+   "arm": "generic-heuristic(no data)",
+   "recall": 0.5583,
+   "fpr_other_families": 0.05932,
+   "fpr_random": 0.04009
+  },
+  {
+   "k": 3,
+   "arm": "oracle-upper",
+   "recall": 0.3772,
+   "fpr_other_families": 0.00482,
+   "fpr_random": 0.00354
+  }
+ ]
+}

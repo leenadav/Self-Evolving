@@ -1,0 +1,82 @@
+{
+ "checks": {
+  "P1_L/A0": 0.9239912329438602,
+  "P1": false,
+  "P2_L/H": 0.971978184362086,
+  "P2": false,
+  "P3_Wperm/A0": 1.0142505145424534,
+  "P3_L<Wperm_fams": 12,
+  "P3": false,
+  "P4_best": "LH",
+  "P4": true,
+  "P5_L_net": 76411.2058639763,
+  "P5_A0": 47674.674902187966,
+  "P5": false,
+  "falsifier_A0_share": 0.8505883532060056,
+  "falsifier_best": "LH",
+  "falsifier_triggered": true
+ },
+ "explore": {
+  "L_nosib_macro": 38.166000485727395,
+  "L_macro": 37.90638778191573,
+  "A0_macro": 41.024618449187,
+  "top_L_gain_fams(bits_saved_total)": [
+   [
+    "tplink-smarthome",
+    781
+   ],
+   [
+    "dns",
+    529
+   ],
+   [
+    "mdns",
+    394
+   ],
+   [
+    "ssdp",
+    319
+   ],
+   [
+    "syslog",
+    305
+   ],
+   [
+    "netbios-ns",
+    284
+   ]
+  ],
+  "per_family_winner_A0_H_L": {
+   "L": 8,
+   "A0": 13,
+   "H": 4
+  },
+  "L_nosib_per_family": {
+   "bacnet": 76.7,
+   "coap": 111.72,
+   "dns": 13.39,
+   "dtls": 17.58,
+   "ethernet-ip": 30.97,
+   "ikev2": 30.97,
+   "kerberos": 17.58,
+   "l2tp": 17.58,
+   "lifx-lan": 114.74,
+   "llmnr": 17.88,
+   "mdns": 21.54,
+   "netbios-ns": 14.76,
+   "ntp": 53.13,
+   "onc-rpc": 20.86,
+   "openvpn": 17.58,
+   "quic": 56.97,
+   "radius": 31.83,
+   "rtcp": 17.58,
+   "rtp": 65.07,
+   "sip": 17.58,
+   "snmp": 12.07,
+   "ssdp": 17.28,
+   "stun": 58.55,
+   "syslog": 29.97,
+   "tplink-smarthome": 70.31
+  }
+ }
+}

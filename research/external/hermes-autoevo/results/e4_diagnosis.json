@@ -1,0 +1,384 @@
+{
+ "arms": {
+  "kind-dispatch(corpus kinds)": {
+   "fpr_other_families": 0.01103,
+   "positives": 3040,
+   "recall": 0.4322
+  },
+  "oracle(E2)": {
+   "fpr_other_families": 0.00457,
+   "positives": 3720,
+   "recall": 0.3944
+  },
+  "oracle-nolen": {
+   "fpr_other_families": 0.01043,
+   "positives": 3720,
+   "recall": 0.4212
+  },
+  "oracle-nolen-minlen4": {
+   "fpr_other_families": 0.01043,
+   "positives": 3720,
+   "recall": 0.4212
+  },
+  "seen-nolen": {
+   "fpr_other_families": 0.00162,
+   "positives": 3720,
+   "recall": 0.2
+  },
+  "wrong-kinds(random)": {
+   "fpr_other_families": 0.012,
+   "positives": 3040,
+   "recall": 0.475
+  }
+ },
+ "diagnosis": {
+  "COND": 23,
+  "LEN+COND": 4,
+  "LEN+MIXED": 82,
+  "LEN+VALUE": 486,
+  "LEN-only": 100,
+  "MIXED": 281,
+  "TP": 1467,
+  "VALUE": 1277
+ },
+ "draws_per_family": 20,
+ "families": 23,
+ "fn_share": {
+  "COND": 0.01,
+  "LEN+COND": 0.002,
+  "LEN+MIXED": 0.036,
+  "LEN+VALUE": 0.216,
+  "LEN-only": 0.044,
+  "MIXED": 0.125,
+  "VALUE": 0.567
+ },
+ "fn_total": 2253,
+ "k": 3,
+ "kinds": {
+  "bacnet": {
+   "fixtures": 6,
+   "kinds": 3,
+   "stump": {
+    "acc": 1.0,
+    "offset": 3
+   }
+  },
+  "coap": {
+   "fixtures": 22,
+   "kinds": 7,
+   "stump": {
+    "acc": 0.818,
+    "offset": 1
+   }
+  },
+  "dns": {
+   "fixtures": 9,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "dtls": {
+   "fixtures": 5,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "ikev2": {
+   "fixtures": 25,
+   "kinds": 8,
+   "stump": {
+    "acc": 0.8,
+    "offset": 8
+   }
+  },
+  "kerberos": {
+   "fixtures": 32,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "lifx-lan": {
+   "fixtures": 10,
+   "kinds": 2,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "llmnr": {
+   "fixtures": 6,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "mdns": {
+   "fixtures": 14,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "netbios-ns": {
+   "fixtures": 13,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "openvpn": {
+   "fixtures": 6,
+   "kinds": 2,
+   "stump": {
+    "acc": 0.833,
+    "offset": 0
+   }
+  },
+  "radius": {
+   "fixtures": 11,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "rip": {
+   "fixtures": 4,
+   "kinds": 2,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "rtcp": {
+   "fixtures": 5,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "rtp": {
+   "fixtures": 9,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "sip": {
+   "fixtures": 5,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "snmp": {
+   "fixtures": 10,
+   "kinds": 2,
+   "stump": {
+    "acc": 1.0,
+    "offset": 1
+   }
+  },
+  "ssdp": {
+   "fixtures": 5,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "stun": {
+   "fixtures": 11,
+   "kinds": 2,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "tftp": {
+   "fixtures": 10,
+   "kinds": 2,
+   "stump": {
+    "acc": 1.0,
+    "offset": 2
+   }
+  },
+  "tplink-smarthome": {
+   "fixtures": 25,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "tuya-lan": {
+   "fixtures": 4,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  },
+  "wireguard": {
+   "fixtures": 8,
+   "kinds": 1,
+   "stump": {
+    "acc": 1.0,
+    "offset": 0
+   }
+  }
+ },
+ "per_family": {
+  "bacnet": {
+   "LEN+MIXED": 8,
+   "LEN+VALUE": 4,
+   "TP": 42,
+   "VALUE": 6
+  },
+  "coap": {
+   "COND": 13,
+   "LEN+COND": 2,
+   "LEN+VALUE": 24,
+   "LEN-only": 29,
+   "MIXED": 5,
+   "TP": 220,
+   "VALUE": 87
+  },
+  "dns": {
+   "LEN-only": 5,
+   "MIXED": 14,
+   "TP": 72,
+   "VALUE": 29
+  },
+  "dtls": {
+   "LEN+VALUE": 4,
+   "TP": 25,
+   "VALUE": 11
+  },
+  "ikev2": {
+   "LEN+MIXED": 8,
+   "LEN+VALUE": 76,
+   "LEN-only": 16,
+   "MIXED": 79,
+   "TP": 159,
+   "VALUE": 102
+  },
+  "kerberos": {
+   "LEN+MIXED": 14,
+   "LEN+VALUE": 62,
+   "MIXED": 91,
+   "TP": 113,
+   "VALUE": 300
+  },
+  "lifx-lan": {
+   "LEN+MIXED": 1,
+   "LEN+VALUE": 12,
+   "MIXED": 18,
+   "TP": 96,
+   "VALUE": 13
+  },
+  "llmnr": {
+   "TP": 50,
+   "VALUE": 10
+  },
+  "mdns": {
+   "COND": 4,
+   "LEN+COND": 2,
+   "LEN+MIXED": 23,
+   "LEN+VALUE": 32,
+   "LEN-only": 10,
+   "MIXED": 29,
+   "TP": 60,
+   "VALUE": 60
+  },
+  "netbios-ns": {
+   "LEN+MIXED": 20,
+   "LEN+VALUE": 4,
+   "LEN-only": 2,
+   "TP": 88,
+   "VALUE": 86
+  },
+  "openvpn": {
+   "LEN-only": 3,
+   "TP": 45,
+   "VALUE": 12
+  },
+  "radius": {
+   "LEN+VALUE": 36,
+   "MIXED": 8,
+   "TP": 30,
+   "VALUE": 86
+  },
+  "rip": {
+   "MIXED": 8,
+   "TP": 12
+  },
+  "rtcp": {
+   "LEN+VALUE": 10,
+   "TP": 24,
+   "VALUE": 6
+  },
+  "rtp": {
+   "LEN+VALUE": 4,
+   "LEN-only": 24,
+   "TP": 85,
+   "VALUE": 7
+  },
+  "sip": {
+   "LEN+VALUE": 10,
+   "LEN-only": 2,
+   "TP": 28
+  },
+  "snmp": {
+   "LEN+MIXED": 8,
+   "LEN+VALUE": 16,
+   "MIXED": 26,
+   "TP": 34,
+   "VALUE": 56
+  },
+  "ssdp": {
+   "TP": 20,
+   "VALUE": 20
+  },
+  "stun": {
+   "COND": 6,
+   "LEN+VALUE": 25,
+   "MIXED": 3,
+   "TP": 78,
+   "VALUE": 48
+  },
+  "tftp": {
+   "LEN+VALUE": 30,
+   "LEN-only": 5,
+   "TP": 48,
+   "VALUE": 57
+  },
+  "tplink-smarthome": {
+   "LEN+VALUE": 122,
+   "LEN-only": 4,
+   "TP": 46,
+   "VALUE": 268
+  },
+  "tuya-lan": {
+   "TP": 10,
+   "VALUE": 10
+  },
+  "wireguard": {
+   "LEN+VALUE": 15,
+   "TP": 82,
+   "VALUE": 3
+  }
+ }
+}

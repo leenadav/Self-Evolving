@@ -1,0 +1,138 @@
+bacnet 2.9 s
+dns 3.4 s
+coap 2.7 s
+dtls 4.0 s
+ikev2 8.5 s
+lifx-lan 2.8 s
+mdns 3.0 s
+llmnr 2.6 s
+kerberos 4.3 s
+netbios-ns 3.1 s
+openvpn 2.5 s
+rip 2.7 s
+rtp 2.7 s
+radius 3.0 s
+rtcp 3.4 s
+snmp 3.0 s
+sip 4.9 s
+stun 2.6 s
+ssdp 3.3 s
+tftp 2.5 s
+tplink-smarthome 3.5 s
+wireguard 3.5 s
+tuya-lan 2.7 s
+{
+ "B0": {
+  "R@nm05": 0.2201,
+  "R@nm10": 0.2442,
+  "R@fam01": 0.4409,
+  "AUC_pos_vs_nm": 0.5537,
+  "tau_nm05": 0.0,
+  "fpr_rnd@tau05": 0.0,
+  "fpr_fam@tau05": 0.0016,
+  "macro_recall@tau05": 0.3154,
+  "recall_tau0": 0.2078,
+  "nm_tau0": 0.0246
+ },
+ "D-lzma": {
+  "R@nm05": 0.1436,
+  "R@nm10": 0.2075,
+  "R@fam01": 0.108,
+  "AUC_pos_vs_nm": 0.5624,
+  "tau_nm05": 4.0,
+  "fpr_rnd@tau05": 0.0,
+  "fpr_fam@tau05": 0.02272,
+  "macro_recall@tau05": 0.2495,
+  "recall_tau0": 0.0059,
+  "nm_tau0": 0.0
+ },
+ "G": {
+  "R@nm05": 0.2231,
+  "R@nm10": 0.2533,
+  "R@fam01": 0.4579,
+  "AUC_pos_vs_nm": 0.5773,
+  "tau_nm05": 0.0,
+  "fpr_rnd@tau05": 0.0,
+  "fpr_fam@tau05": 0.0016,
+  "macro_recall@tau05": 0.3154,
+  "recall_tau0": 0.2078,
+  "nm_tau0": 0.0246
+ },
+ "H": {
+  "R@nm05": 0.2365,
+  "R@nm10": 0.3541,
+  "R@fam01": 0.4784,
+  "AUC_pos_vs_nm": 0.5935,
+  "tau_nm05": 0.0,
+  "fpr_rnd@tau05": 0.0,
+  "fpr_fam@tau05": 0.0016,
+  "macro_recall@tau05": 0.3154,
+  "recall_tau0": 0.2078,
+  "nm_tau0": 0.0246
+ },
+ "K-types": {
+  "R@nm05": 0.072,
+  "R@nm10": 0.1478,
+  "R@fam01": 0.1091,
+  "AUC_pos_vs_nm": 0.5325,
+  "tau_nm05": 7.387666484239729,
+  "fpr_rnd@tau05": 1e-05,
+  "fpr_fam@tau05": 0.00513,
+  "macro_recall@tau05": 0.1162,
+  "recall_tau0": 0.0,
+  "nm_tau0": 0.0
+ },
+ "K-full": {
+  "R@nm05": 0.0825,
+  "R@nm10": 0.1512,
+  "R@fam01": 0.0874,
+  "AUC_pos_vs_nm": 0.5375,
+  "tau_nm05": 8.01408802129469,
+  "fpr_rnd@tau05": 0.00082,
+  "fpr_fam@tau05": 0.00841,
+  "macro_recall@tau05": 0.1782,
+  "recall_tau0": 0.0,
+  "nm_tau0": 0.0
+ },
+ "W-perm": {
+  "R@nm05": 0.0583,
+  "R@nm10": 0.1234,
+  "R@fam01": 0.0027,
+  "AUC_pos_vs_nm": 0.5254,
+  "tau_nm05": 15.37548055570942,
+  "fpr_rnd@tau05": 0.16482,
+  "fpr_fam@tau05": 0.08243,
+  "macro_recall@tau05": 0.0737,
+  "recall_tau0": 0.0,
+  "nm_tau0": 0.0
+ },
+ "W-fam": {
+  "R@nm05": 0.0528,
+  "R@nm10": 0.1144,
+  "R@fam01": 0.025,
+  "AUC_pos_vs_nm": 0.5346,
+  "tau_nm05": 5.9784870176077085,
+  "fpr_rnd@tau05": 0.02338,
+  "fpr_fam@tau05": 0.02795,
+  "macro_recall@tau05": 0.0386,
+  "recall_tau0": 0.0,
+  "nm_tau0": 0.0
+ },
+ "U": {
+  "R@nm05": 0.1657,
+  "R@nm10": 0.3314,
+  "R@fam01": 0.4111,
+  "AUC_pos_vs_nm": 0.6154,
+  "tau_nm05": -Infinity,
+  "fpr_rnd@tau05": 0.0,
+  "fpr_fam@tau05": 0.0,
+  "macro_recall@tau05": 0.0,
+  "recall_tau0": 0.4301,
+  "nm_tau0": 0.1298
+ }
+}
+sanity 0 elapsed 29.9
+
+real	0m33.592s
+user	0m4.823s
+sys	0m0.308s

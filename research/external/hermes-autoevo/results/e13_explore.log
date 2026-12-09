@@ -1,0 +1,121 @@
+bacnet
+coap
+dns
+dtls
+ikev2
+kerberos
+lifx-lan
+llmnr
+mdns
+netbios-ns
+openvpn
+radius
+rip
+rtcp
+rtp
+sip
+snmp
+ssdp
+stun
+tftp
+tplink-smarthome
+tuya-lan
+wireguard
+{
+ "B0": {
+  "R@nm05": 0.2201,
+  "within_pos_auc": 0.8028,
+  "setpred_logloss_bits_per_off": 259.6,
+  "macro_logloss": 258.46
+ },
+ "G": {
+  "R@nm05": 0.2231,
+  "within_pos_auc": 0.8028,
+  "setpred_logloss_bits_per_off": 364.36,
+  "macro_logloss": 437.04
+ },
+ "H": {
+  "R@nm05": 0.2365,
+  "within_pos_auc": 0.8499,
+  "setpred_logloss_bits_per_off": 449.14,
+  "macro_logloss": 517.86
+ },
+ "K-types": {
+  "R@nm05": 0.072,
+  "within_pos_auc": 0.8097,
+  "setpred_logloss_bits_per_off": 266.36,
+  "macro_logloss": 261.28
+ },
+ "K-full": {
+  "R@nm05": 0.0825,
+  "within_pos_auc": 0.8158,
+  "setpred_logloss_bits_per_off": 282.67,
+  "macro_logloss": 273.54
+ },
+ "K-types-norm": {
+  "R@nm05": 0.2194,
+  "within_pos_auc": 0.8097,
+  "setpred_logloss_bits_per_off": 284.21,
+  "macro_logloss": 275.47
+ },
+ "K-full-norm": {
+  "R@nm05": 0.1383,
+  "within_pos_auc": 0.8158,
+  "setpred_logloss_bits_per_off": 326.52,
+  "macro_logloss": 299.95
+ },
+ "W-perm": {
+  "R@nm05": 0.0583,
+  "within_pos_auc": 0.518,
+  "setpred_logloss_bits_per_off": 275.32,
+  "macro_logloss": 267.96
+ },
+ "U": {
+  "R@nm05": 0.1657,
+  "within_pos_auc": 0.7856,
+  "setpred_logloss_bits_per_off": 416.55,
+  "macro_logloss": 392.8
+ }
+}
+{
+ "b0 nS1 seen0 cb0": 0.159,
+ "b0 nS1 seen0 cb1": 0.5,
+ "b0 nS1 seen1 cb0": 0.5,
+ "b0 nS1 seen1 cb1": 0.913,
+ "b0 nS2 seen0 cb0": 0.335,
+ "b0 nS2 seen0 cb1": 0.469,
+ "b0 nS2 seen1 cb0": 0.5,
+ "b0 nS2 seen1 cb1": 0.682,
+ "b0 nS3 seen0 cb0": 0.206,
+ "b0 nS3 seen0 cb1": 0.278,
+ "b0 nS3 seen1 cb0": 0.5,
+ "b0 nS3 seen1 cb1": 0.502,
+ "b1 nS1 seen0 cb0": 0.386,
+ "b1 nS1 seen0 cb1": 0.5,
+ "b1 nS1 seen1 cb0": 0.5,
+ "b1 nS1 seen1 cb1": 0.913,
+ "b1 nS2 seen0 cb0": 0.482,
+ "b1 nS2 seen0 cb1": 0.382,
+ "b1 nS2 seen1 cb0": 0.5,
+ "b1 nS2 seen1 cb1": 0.71,
+ "b1 nS3 seen0 cb0": 0.445,
+ "b1 nS3 seen0 cb1": 0.494,
+ "b1 nS3 seen1 cb0": 0.5,
+ "b1 nS3 seen1 cb1": 0.633,
+ "b2 nS1 seen0 cb0": 0.532,
+ "b2 nS1 seen0 cb1": 0.5,
+ "b2 nS1 seen1 cb0": 0.5,
+ "b2 nS1 seen1 cb1": 0.908,
+ "b2 nS2 seen0 cb0": 0.482,
+ "b2 nS2 seen0 cb1": 0.544,
+ "b2 nS2 seen1 cb0": 0.5,
+ "b2 nS2 seen1 cb1": 0.745,
+ "b2 nS3 seen0 cb0": 0.453,
+ "b2 nS3 seen0 cb1": 0.443,
+ "b2 nS3 seen1 cb0": 0.5,
+ "b2 nS3 seen1 cb1": 0.634
+}
+
+real	0m36.324s
+user	0m36.460s
+sys	0m0.122s

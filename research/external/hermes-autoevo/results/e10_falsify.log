@@ -1,0 +1,24 @@
+HS hint="ntp" status=identified proto=ntp/4 enc=- reason="NTP base header validated with caller hint; timestamps, peer, extensions and authentication unverified"
+HS hint="quic" status=unknown proto=- enc=- reason="Outside QUIC long-header Initial/Version Negotiation profile"
+HS hint="" status=unknown proto=- enc=- reason="No supported datagram structure selected"
+TFTPERR len=19 hint="tftp" status=identified proto=tftp reason="TFTP error packet validated; code and message not emitted"
+TFTPERR len=19 hint="" status=malformed proto=- reason="NetFlow v5 datagram length disagrees with record count"
+TFTPERR len=7 hint="tftp" status=identified proto=tftp reason="TFTP error packet validated; code and message not emitted"
+TFTPERR len=7 hint="" status=unknown proto=- reason="No supported datagram structure selected"
+FIX coap n=22 unhinted-fail: map[unknown: No supported datagram structure selected:1]
+FIX llmnr n=6 unhinted-fail: map[malformed: DNS query must not carry the AA bit, answers, authority reco:2]
+FIX ntp n=3 unhinted-fail: map[unknown: No supported datagram structure selected:3]
+FIX radius n=11 unhinted-fail: map[budget_exhausted: DNS record count exceeds inspection limit:8 unknown: No supported datagram structure selected:3]
+FIX rtcp n=5 unhinted-fail: map[unknown: No supported datagram structure selected:5]
+FIX rtp n=9 unhinted-fail: map[malformed: Invalid DNS label length:1 unknown: No supported datagram structure selected:7]
+FIX tftp n=10 unhinted-fail: map[malformed: NetFlow v5 datagram length disagrees with record count:2]
+FAM coap acc=224 unhinted-fail: 6×unknown: No supported datagram structure selected
+FAM llmnr acc=118 unhinted-fail: 1×malformed: Multicast DNS responses carry the AA bit and a zero response | 31×malformed: DNS query must not carry the AA bit, answers, authority reco
+FAM netbios-ns acc=117 unhinted-fail: 1×malformed: Incomplete RFC5424 header
+FAM ntp acc=367 unhinted-fail: 1×malformed: QUIC Version Negotiation requires a list of 32-bit versions | 366×unknown: No supported datagram structure selected
+FAM radius acc=290 unhinted-fail: 199×budget_exhausted: DNS record count exceeds inspection limit | 91×unknown: No supported datagram structure selected
+FAM rtcp acc=283 unhinted-fail: 283×unknown: No supported datagram structure selected
+FAM rtp acc=369 unhinted-fail: 19×budget_exhausted: DNS record count exceeds inspection limit | 1×malformed: DNS query must not carry the AA bit, answers, authority reco | 28×malformed: Invalid DNS label length | 290×unknown: No supported datagram structure selected | 2×malformed: DNS pointer must reference an earlier parsed name boundary | 3×unknown: Unsupported DNS question type/class profile
+FAM tftp acc=28 unhinted-fail: 15×malformed: NetFlow v5 datagram length disagrees with record count
+PASS
+ok  	github.com/leenadav/protocol-detector/go/internal/engine	0.133s

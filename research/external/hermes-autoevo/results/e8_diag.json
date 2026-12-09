@@ -1,0 +1,107 @@
+{
+ "positives": 3720,
+ "classes": {
+  "all failing offsets are x's own lengths": 241,
+  "some failing offsets are x's own lengths": 530,
+  "accepted": 1541,
+  "none are x's own lengths": 1408
+ },
+ "failing_length_offsets": {
+  "also a length in some sample": 1560,
+  "length only in x": 363
+ },
+ "upper_bound_recall_if_own_lengths_relaxed": 0.479,
+ "union_recall": 0.4142,
+ "per_family": {
+  "kerberos": {
+   "all failing offsets are x's own lengths": 188,
+   "some failing offsets are x's own lengths": 283,
+   "none are x's own lengths": 35
+  },
+  "dns": {
+   "none are x's own lengths": 16,
+   "some failing offsets are x's own lengths": 18
+  },
+  "stun": {
+   "none are x's own lengths": 72
+  },
+  "coap": {
+   "none are x's own lengths": 146
+  },
+  "tftp": {
+   "none are x's own lengths": 78
+  },
+  "dtls": {
+   "none are x's own lengths": 15,
+   "some failing offsets are x's own lengths": 2
+  },
+  "ikev2": {
+   "none are x's own lengths": 240,
+   "some failing offsets are x's own lengths": 39
+  },
+  "wireguard": {
+   "none are x's own lengths": 31
+  },
+  "openvpn": {
+   "none are x's own lengths": 6
+  },
+  "ssdp": {
+   "none are x's own lengths": 16
+  },
+  "bacnet": {
+   "all failing offsets are x's own lengths": 10,
+   "none are x's own lengths": 9,
+   "some failing offsets are x's own lengths": 1
+  },
+  "netbios-ns": {
+   "none are x's own lengths": 77,
+   "some failing offsets are x's own lengths": 24
+  },
+  "mdns": {
+   "none are x's own lengths": 160
+  },
+  "lifx-lan": {
+   "some failing offsets are x's own lengths": 33,
+   "all failing offsets are x's own lengths": 12
+  },
+  "tuya-lan": {
+   "none are x's own lengths": 12
+  },
+  "tplink-smarthome": {
+   "none are x's own lengths": 369,
+   "some failing offsets are x's own lengths": 12
+  },
+  "radius": {
+   "none are x's own lengths": 62,
+   "some failing offsets are x's own lengths": 49,
+   "all failing offsets are x's own lengths": 15
+  },
+  "rtp": {
+   "none are x's own lengths": 9
+  },
+  "rtcp": {
+   "none are x's own lengths": 14
+  },
+  "llmnr": {
+   "none are x's own lengths": 12
+  },
+  "rip": {
+   "none are x's own lengths": 3
+  },
+  "snmp": {
+   "none are x's own lengths": 16,
+   "all failing offsets are x's own lengths": 16,
+   "some failing offsets are x's own lengths": 69
+  },
+  "sip": {
+   "none are x's own lengths": 10
+  }
+ },
+ "per_family_all_own": {
+  "kerberos": 188,
+  "bacnet": 10,
+  "lifx-lan": 12,
+  "radius": 15,
+  "snmp": 16
+ }
+}

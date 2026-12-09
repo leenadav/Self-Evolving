@@ -1,0 +1,56 @@
+{
+ "vector": {
+  "within_engine_reliability": {
+   "V1": -0.05,
+   "V4": 0.42
+  },
+  "across_engine_correlation": -0.5,
+  "mean_success": {
+   "V1": {
+    "uniform": 0.1386,
+    "mut1": 0.14800000000000002,
+    "mut2": 0.1762,
+    "walk": 0.2084,
+    "recomb": 0.15460000000000002
+   },
+   "V4": {
+    "uniform": 0.1938,
+    "mut1": 0.12279999999999999,
+    "mut2": 0.1558,
+    "walk": 0.0968,
+    "recomb": 0.094
+   }
+  },
+  "max_minus_min": {
+   "V1": 0.07,
+   "V4": 0.1
+  }
+ },
+ "sequence": {
+  "within_engine_reliability": {
+   "V2": 0.1,
+   "V3": 0.1
+  },
+  "across_engine_correlation": 0.9,
+  "mean_success": {
+   "V2": {
+    "uniform": 0.0288,
+    "mut1": 0.0322,
+    "splice": 0.031200000000000002,
+    "periodic": 0.0286,
+    "reuse": 0.0304
+   },
+   "V3": {
+    "uniform": 0.029,
+    "mut1": 0.0328,
+    "splice": 0.0296,
+    "periodic": 0.0284,
+    "reuse": 0.0312
+   }
+  },
+  "max_minus_min": {
+   "V2": 0.004,
+   "V3": 0.004
+  }
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "k": 3,
+ "singleton_handling": {
+  "dropped": 1804,
+  "relation": 474,
+  "fixed": 2622
+ },
+ "arms": {
+  "oracle(E2-nogate)": {
+   "recall": 0.4301,
+   "fpr_other_families": 0.01023,
+   "fpr_random": 0.01208
+  },
+  "skip-singletons": {
+   "recall": 0.6683,
+   "fpr_other_families": 0.18271,
+   "fpr_random": 0.17087
+  },
+  "relational": {
+   "recall": 0.5715,
+   "fpr_other_families": 0.03345,
+   "fpr_random": 0.03594
+  },
+  "wrong-relational": {
+   "recall": 0.4116,
+   "fpr_other_families": 0.03332,
+   "fpr_random": 0.03594
+  },
+  "relational-keep": {
+   "recall": 0.4554,
+   "fpr_other_families": 0.01023,
+   "fpr_random": 0.01208
+  },
+  "wrong-relational-keep": {
+   "recall": 0.3161,
+   "fpr_other_families": 0.01023,
+   "fpr_random": 0.01208
+  },
+  "seen-values": {
+   "recall": 0.2105,
+   "fpr_other_families": 0.00158,
+   "fpr_random": 0.0
+  }
+ }
+}
