@@ -114,6 +114,7 @@ def main():
     ap.add_argument("--floor-acquire", choices=["A", "B"], help="dev-only, record-only (FLOOR-1, supplied labels only): oracle-labelled "
                     "acquisition for gaps under the triage floor (run/floor_acquire.py); A = kept rows carry the seed's label, B = unlabelled. "
                     "Needs --repo/--base for the base build; the rows stay in WORK/floor1 and never reach the loop, the holdout or the gate")
+    ap.add_argument("--replay-timeout-budget", type=int, default=None, help="dev-only opt-in (BUILD SPRINT 1 PR B): after N candidate dev replay timeouts on one gap, stop that gap (stage timeout_budget, status TIMEOUT_BUDGET) and go on to the next gap; off by default")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
@@ -163,7 +164,7 @@ def main():
                 gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None, after_reject=a.after_reject,
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
                 threshold_scope="tree" if a.threshold_search == "tree" else "localized", probe_triage=a.probe_triage,
-                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa,
+                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa, replay_timeout_budget=a.replay_timeout_budget,
                 **({"config_hint": dict(ch, option_inputs=len(ad.option_inputs))} if ch else {}))
     print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))
 

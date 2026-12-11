@@ -382,6 +382,53 @@ class EDv0Toy(unittest.TestCase):
         self.assertEqual([p.get("verdict") for p in ch if p.get("kind", p.get("charge")) in (None, "candidate_verified")][:1], [C.UNKNOWN])
         self.assertTrue(any(p.get("stage") == "run_end" for p in recs))   # the run went on to the end
 
+    def _hang_on(self, which):
+        """dev_verify that hangs (replay timeout) on every candidate of the gaps `which(gap_key)` says, real otherwise."""
+        real_dev = self.ad.dev_verify
+        seen = []
+
+        def dev(artifact, gap, **kw):
+            key = tuple(sorted(gap["input_cluster"]["input_ids"]))
+            if key not in seen:
+                seen.append(key)
+            if which(seen.index(key)):
+                return {"verdict": C.UNKNOWN, "label": "replay timeout", "replay_pass": False, "authorizes": False, "witnesses": [],
+                        "trace": {"replay_timeout": {"seconds": 300, "artifact_sha256": "x"}, "inputs": 7}}
+            return real_dev(artifact, gap, **kw)
+        self.ad.dev_verify = dev
+
+    def test_replay_timeout_budget_stops_the_gap_and_the_next_gap_still_runs(self):
+        """BUILD SPRINT 1 PR B: with replay_timeout_budget=2, the first gap (every replay hangs) stops after its 2nd timeout
+        with stage timeout_budget / status TIMEOUT_BUDGET, and the run goes on: the other gap is still admitted."""
+        self._hang_on(lambda i: i == 0)
+        s = E.Run(self.ad, self.gate, self.log, cand_cap=40, replay_timeout_budget=2).run(max_rounds=10, need=99)
+        recs = [r["payload"] for r in S.read_records(self.log)]
+        tb = [p for p in recs if p.get("stage") == "timeout_budget"]
+        self.assertEqual(len(tb), 1)
+        self.assertEqual((tb[0]["status"], tb[0]["replay_timeouts"], tb[0]["budget"], tb[0]["checks"]), ("TIMEOUT_BUDGET", 2, 2, 3))  # m1 + 2
+        self.assertEqual(len([p for p in recs if p.get("stage") == "replay_timeout" and p["gap"] == tb[0]["gap"]]), 2)
+        att = {p["gap"]: p["outcome"] for p in recs if p.get("stage") == "attempt"}
+        self.assertEqual(att[tb[0]["gap"]], "timeout_budget")
+        self.assertEqual(s["by_stage"][tb[0]["gap"]], "timeout_budget")
+        self.assertFalse([p for p in recs if p.get("stage") == "charge" and p.get("gap") == tb[0]["gap"] and p["check_n"] > 3])
+        self.assertEqual(len(s["admitted"]), 1)
+        self.assertEqual([p for p in recs if p.get("stage") == "run_start"][0]["replay_timeout_budget"], 2)
+
+    def test_replay_timeout_budget_off_keeps_the_old_walk(self):
+        """Flag off (default None): no timeout_budget record, no run_start key, and the hanging gap walks its whole list
+        (more than 2 timeouts), exactly as before the flag existed."""
+        self._hang_on(lambda i: i == 0)
+        E.Run(self.ad, self.gate, self.log, cand_cap=40).run(max_rounds=10, need=99)
+        recs = [r["payload"] for r in S.read_records(self.log)]
+        self.assertFalse([p for p in recs if p.get("stage") == "timeout_budget"])
+        self.assertNotIn("replay_timeout_budget", [p for p in recs if p.get("stage") == "run_start"][0])
+        self.assertGreater(len([p for p in recs if p.get("stage") == "replay_timeout"]), 2)
+
+    def test_replay_timeout_budget_rejects_bad_values(self):
+        for bad in (0, -1, 2.5, "3"):
+            with self.assertRaises(ValueError):
+                E.Run(self.ad, self.gate, self.log, cand_cap=40, replay_timeout_budget=bad)
+
     def test_clean_replay_with_go_test_off_reaches_the_gate_and_invalid_never_does(self):
         """Adapter #379/#380: local go test "off" turns a clean replay into UNKNOWN + replay_pass True. SYSTEM must still
         submit it (the gate runs the tests); an INVALID replay must never reach the gate."""
