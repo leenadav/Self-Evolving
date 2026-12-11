@@ -120,6 +120,22 @@ class Truncation(unittest.TestCase):
             self.assertLessEqual(len(differ), len(later))
             print("rtb carried-table effect: %s N=3: %d of %d later items differ" % (arm, len(differ), len(later)))
 
+    def test_a_submittable_timed_out_check_at_the_nth_count_is_never_submitted(self):
+        """Owner note N2: SYSTEM's _scan breaks on the N-th timeout before its submittable check. An adapter whose timed-out
+        dev check still says VALID must not reach the gate at the N-th count; the outcome is pinned to dev:timeout_budget."""
+        class ValidHang(F.TimeoutToy):
+            def dev_verify(self, item, c):
+                if c["edit"].startswith("C:"):
+                    self.calls.append(("dev", c["edit"]))
+                    return "VALID"                       # replay timed out, yet the verdict says VALID
+                return F.TimeoutToy.dev_verify(self, item, c)
+        ad = ValidHang()
+        led = T.R.run_arm("FRESH-M2", ad, 40, T.SALT, T.triage, replay_timeout_budget=1)
+        g3 = [e for e in led.to_json()["events"] if e["item"] == "G3"]
+        self.assertEqual([e["op"] for e in g3[-3:]], ["dev", "timeout_budget", "abstain"])
+        self.assertFalse([e for e in g3 if e["op"] == "submit"])
+        self.assertFalse([c for c in ad.calls if c[0] == "submit" and c[1].startswith("C:")])
+
     def test_an_adapter_without_the_signal_is_refused_when_on(self):
         with self.assertRaises(ValueError):
             T.R.run_arm("FRESH-M2", T.DevToy(), 40, T.SALT, T.triage, replay_timeout_budget=3)
