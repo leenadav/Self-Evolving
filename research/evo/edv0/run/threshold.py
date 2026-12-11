@@ -207,6 +207,25 @@ OP_FN = {">": lambda x, k: x > k, ">=": lambda x, k: x >= k, "<": lambda x, k: x
          "!=": lambda x, k: x != k, "==": lambda x, k: x == k}
 
 
+def reach_counts(gs, per_input, status, input_set, labels):
+    """PR probe-reach (REACH_RULE.md, record-only, counts only). gs: the probed guard terms; per_input {input_id: parse_hits(stderr)}
+    over the replayed inputs; status {input_id: hit|no-hit|TIMEOUT|CRASH}. reached = some input printed a line for the term (it was
+    evaluated); term_true = some printed value makes THIS term true under its own operator and constant (per term, not "the guard
+    rejects"); never_reached = no line from any replayed input (firm only when unresolved = 0: dev traffic only, not "unreachable")."""
+    reached = term_true = 0
+    for g in gs:
+        pid, fn = probe_id(g), OP_FN[g["op"]]
+        xs = [x for h in per_input.values() for x in h.get(pid, [])]
+        if xs:
+            reached += 1
+            if any(fn(x, g["k"]) for x in xs):
+                term_true += 1
+    c = status_counts({i: status[i] for i in per_input if i in status})
+    return {"guards": len(gs), "reached": reached, "term_true": term_true, "reached_never_term_true": reached - term_true,
+            "never_reached": len(gs) - reached, "inputs": len(per_input), "unresolved": c[STATUS_TIMEOUT] + c[STATUS_CRASH],
+            "timeout": c[STATUS_TIMEOUT], "crash": c[STATUS_CRASH], "input_set": input_set, "labels": labels}
+
+
 def suspect(g, per_input, gap_ids, other_gaps=frozenset()):
     """A guard term is SUSPECT when some gap input makes it true (it rejects a broken input) and no other positive does
     (the inputs the detector already gets right pass it). A term that also rejects correctly handled positives is a
@@ -423,6 +442,8 @@ def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, l
         per_input[iid] = parse_hits(errs.get(iid, ""))
         for pid, xs in per_input[iid].items():
             hits.setdefault(pid, []).extend(xs)
+    if probe_status and "_probe_status" in info:   # opt-in (REACH_RULE.md): aggregate counts over the gap's positives, no names
+        info["probe_reach"] = reach_counts(gs, per_input, info["_probe_status"], "gap positives", labels)
     info["other_gap_inputs"] = len(other & set(ids))
     out = edits(files, gs, hits, lib, per_input, gin, other)
     # suspect guard sites, with or without a proposal: the route search (run/route.py) reads them

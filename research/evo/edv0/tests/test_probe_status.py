@@ -105,6 +105,7 @@ class SearchInfo(unittest.TestCase):
     def test_off_adds_no_key(self):
         _, info = self.go()
         self.assertNotIn("probe_status", info)
+        self.assertNotIn("probe_reach", info)
         self.assertNotIn("_probe_status", info)
         self.assertEqual(self.seen, 60)
 
@@ -112,7 +113,32 @@ class SearchInfo(unittest.TestCase):
         _, info = self.go(probe_status=True, timeout=9)
         self.assertEqual(info["probe_status"], {"hit": 0, "no-hit": 0, "TIMEOUT": 1, "CRASH": 0})
         self.assertEqual(info["probe_timeout_s"], 9)
+        self.assertEqual(info["probe_reach"]["guards"], 1)
+        self.assertEqual((info["probe_reach"]["reached"], info["probe_reach"]["unresolved"], info["probe_reach"]["labels"]), (0, 1, "supplied"))
         self.assertEqual(self.seen, 9)
+
+
+class ReachCounts(unittest.TestCase):
+    """REACH_RULE.md: reached / term-true / reached-never-term-true / never-reached, per term, aggregate only."""
+    G = [{"path": "f.go", "line": 4, "term": 0, "op": "<", "k": 37, "lhs": "len(data)", "terms": ["len(data) < 37"]},
+         {"path": "f.go", "line": 9, "term": 0, "op": ">", "k": 64, "lhs": "n", "terms": ["n > 64"]},
+         {"path": "f.go", "line": 12, "term": 0, "op": "!=", "k": 2, "lhs": "v", "terms": ["v != 2"]}]
+
+    def test_counts_and_invariants(self):
+        pid = [TS.probe_id(g) for g in self.G]
+        per = {"a": {pid[0]: [36, 50], pid[1]: [10]}, "b": {pid[0]: [40]}, "c": {}}
+        st = {"a": "hit", "b": "hit", "c": "no-hit"}
+        r = TS.reach_counts(self.G, per, st, "gap positives", "supplied")
+        self.assertEqual((r["guards"], r["reached"], r["term_true"], r["reached_never_term_true"], r["never_reached"]), (3, 2, 1, 1, 1))
+        self.assertEqual(r["guards"], r["reached"] + r["never_reached"])
+        self.assertEqual(r["reached"], r["term_true"] + r["reached_never_term_true"])
+        self.assertEqual((r["inputs"], r["unresolved"], r["timeout"], r["crash"]), (3, 0, 0, 0))
+        self.assertEqual((r["input_set"], r["labels"]), ("gap positives", "supplied"))
+
+    def test_unresolved_inputs_are_counted(self):
+        per = {"a": {}, "b": {}, "c": {}}
+        r = TS.reach_counts(self.G, per, {"a": "TIMEOUT", "b": "CRASH", "c": "no-hit"}, "all dev inputs", "n/a")
+        self.assertEqual((r["never_reached"], r["unresolved"], r["timeout"], r["crash"]), (3, 2, 1, 1))
 
 
 if __name__ == "__main__":
