@@ -1,0 +1,7 @@
+# DK5 harness mask list: TEMPLATE. The real list names the custody directories and stays out of the repository (it is pinned by
+# sha in harness.py MASK_SHA and passed to mask_exec.py as an argument). Copy to MASK_LIST.txt, replace each line with one
+# absolute directory to hide (one per line, lines must start with "/"), keep exactly one directory whose name ends in
+# "canary_masked" (mask_exec's canary), and set MASK_SHA to the sha256 of the file you use. Fail closed: a missing path refuses the run.
+/PATH/TO/CUSTODY_DIR_1
+/PATH/TO/CUSTODY_DIR_2
+/PATH/TO/canary_masked

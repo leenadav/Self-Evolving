@@ -10,6 +10,9 @@
     {"id": "a2_m1", "kind": "unittest", "cwd": "research/engineering/a2_m1", "start": "tests", "shard": "slow-b", "secs": 31},
     {"id": "a2_m1_selftest", "kind": "selftest", "path": "research/engineering/a2_m1/a2.py", "shard": "slow-b", "secs": 33},
 
+    {"id": "edv0_harness_tests", "kind": "unittest", "cwd": "research/edv0/harness", "start": "tests", "shard": "mid", "secs": 3},
+    {"id": "edv0_harness_selftest", "kind": "selftest", "path": "research/edv0/harness/harness.py", "shard": "mid", "secs": 3},
+    {"id": "edv0_hc_cls_selftest", "kind": "selftest", "path": "research/edv0/harness/hc_cls.py", "shard": "mid", "secs": 10},
     {"id": "m2_pipeline", "kind": "unittest", "cwd": "research/engineering/m2_pipeline", "start": "tests", "shard": "mid", "secs": 34},
     {"id": "toy_engine", "kind": "unittest", "cwd": "research/engineering/toy_engine", "start": "tests", "shard": "mid", "secs": 23},
     {"id": "metamorphic_part2", "kind": "selftest", "path": "research/contracts/falsification/audit/metamorphic_part2.py", "shard": "mid", "secs": 18},
