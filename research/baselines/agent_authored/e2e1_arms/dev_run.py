@@ -153,6 +153,17 @@ def build_d0(clone, repo, knockouts, patches, materialize, base=None):
             f.write(src.replace(k["old"], k["new"]))
 
 
+def replay_timeouts_by_item(shim):
+    """{item: n}: per item, the dev checks whose replay timed out, by shim.dev_timed_out read right after each check (the
+    shim's dev_timeout_log), the very test the --replay-timeout-budget stop counts at that moment. Taken at the check, not
+    recomputed after the run, so an edit dev-checked in two items keeps each item's own result (CF on #443 cb2795cb).
+    Items with dev checks and none timed out are listed with 0."""
+    out = {}
+    for item, _, timed_out in shim.dev_timeout_log:
+        out[item] = out.get(item, 0) + (1 if timed_out else 0)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", required=True, choices=[a for a in R.ARMS if a != "NULL"])
@@ -193,6 +204,12 @@ def main(argv=None):
                                     "default: the pinned default base, as before")
     ap.add_argument("--expect-d0-tree", help="refuse the run unless D0's tree id starts with this (the recorded SYSTEM D0 of the "
                                              "set, e.g. DK5 run 6); the loop-vs-classifier tree lesson of 7 Dec")
+    ap.add_argument("--replay-timeout-budget", type=int, default=None,
+                    help="SYSTEM's --replay-timeout-budget N (opt-in, dev only): after N timed-out dev replays an item stops "
+                         "(abstain reason timeout_budget); recorded in the output only when given")
+    ap.add_argument("--record-replay-timeouts", action="store_true",
+                    help="record-only: per item, the charged dev checks whose replay timed out, by the same test the budget "
+                         "stop uses (EvoShim.dev_timed_out); written to the output only when given")
     a = ap.parse_args(argv)
     if (a.knockout_patch or a.base) and a.gate == "isolated":
         raise SystemExit("--knockout-patch and --base are for --gate stub (with --gate isolated the operator places D0)")
@@ -259,7 +276,7 @@ def main(argv=None):
     search_log = []
     status = "complete"
     try:
-        R._run(a.arm, sh, a.cap, a.salt, triage, st, led, search_log)
+        R._run(a.arm, sh, a.cap, a.salt, triage, st, led, search_log, replay_timeout_budget=a.replay_timeout_budget)
     except S.GateTimeout as e:
         status = "INCONCLUSIVE: " + str(e)
     lj = led.to_json()
@@ -294,6 +311,10 @@ def main(argv=None):
         out["base"] = a.base
     if a.expect_d0_tree:
         out["expect_d0_tree"] = {"prefix": a.expect_d0_tree, "d0_tree": d0_tree, "equal": True}
+    if a.record_replay_timeouts:                 # record-only; the run itself is unchanged
+        out["replay_timeouts_by_item"] = replay_timeouts_by_item(sh)
+    if a.replay_timeout_budget is not None:      # recorded only when on: a flag-off output keeps its keys
+        out["replay_timeout_budget"] = a.replay_timeout_budget
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=str)
     ro = out["readout"]["1.0"]

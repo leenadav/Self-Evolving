@@ -267,6 +267,7 @@ class EvoShim(object):
                 self.cluster_of = system["ev_kind"]
             self.system_seed, self.system_cand_cap = system["seed"], system["cand_cap"]
         self._know, self._art, self._dev = {}, {}, {}
+        self.dev_timeout_log = []               # (item id, edit, timed out) per dev check, taken AT the check (census only)
         self._cpu_acq, self._cpu_t0 = {}, {}
         self._base = {}
         self._nreq = 0
@@ -416,6 +417,7 @@ class EvoShim(object):
             obs = self.plan(m1, self.p) if self.plan is not None else None
             r = self.p.dev_verify(art, m1, observations=obs) if obs is not None else self.p.dev_verify(art, m1)
         self._dev[cand["edit"]] = r
+        self.dev_timeout_log.append((item["id"], cand["edit"], self.dev_timed_out(item, cand)))
         gin = self.gap_inputs(item["_gap"], self.p) if self.gap_inputs is not None else set()
         for w in r.get("witnesses") or []:
             in_gap = bool(w.get("in_gap") or w.get("input_hex") in gin or w.get("input_id") in gin)
@@ -430,6 +432,11 @@ class EvoShim(object):
     def acquisition_cpu(self, item):
         """CPU of this gap's knowledge acquisition (the adapter's M2 run), measured around acquire()."""
         return round(self._cpu_acq.get(item["id"], 0.0), 6)
+
+    def dev_timed_out(self, item, cand):
+        """True iff this candidate's dev check hit the shared adapter's replay timeout (its trace key "replay_timeout", the
+        key SYSTEM's _scan counts for --replay-timeout-budget). Read only by the runner when that budget is on."""
+        return bool(((self._dev.get(cand["edit"]) or {}).get("trace") or {}).get("replay_timeout"))
 
     def dev_submittable(self, cand):
         """SYSTEM's Run.submittable on this candidate's dev result when bound; else verdict == VALID."""

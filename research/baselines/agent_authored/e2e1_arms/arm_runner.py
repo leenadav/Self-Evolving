@@ -73,7 +73,7 @@ def _next(arm, salt, remaining, spec_consts, obs, st, gap_table, failing_sites):
     return min(live or remaining, key=key)
 
 
-def run_arm(arm, adapter, cap, salt, triage, state=None, meter=None, search_log=None):
+def run_arm(arm, adapter, cap, salt, triage, state=None, meter=None, search_log=None, replay_timeout_budget=None):
     """Run one arm over the adapter's items. Returns the Ledger. `cap` is the per-item check cap; `salt` the ledgered
     SALT; `triage(evidence) -> (label, reason)` the common triage; `state` an ArmState (tables, witnesses) whose
     offline build the caller has already charged with ledger.acquire (see build_state). `search_log`, if a list, gets
@@ -89,7 +89,7 @@ def run_arm(arm, adapter, cap, salt, triage, state=None, meter=None, search_log=
     if arm in NEEDS_TABLE and st.table is None:
         raise ValueError("%s needs a frozen development table (spec 9F/10K)" % arm)
     led = A.Ledger(arm, salt, cap, meter)
-    return _run(arm, adapter, cap, salt, triage, st, led, search_log)
+    return _run(arm, adapter, cap, salt, triage, st, led, search_log, replay_timeout_budget=replay_timeout_budget)
 
 
 def is_plain_reject(reason_class):
@@ -106,24 +106,34 @@ class SharedProcessError(Exception):
     pass
 
 
-def _run(arm, adapter, cap, salt, triage, st, led, search_log):
+def _check_budget(replay_timeout_budget):
+    """SYSTEM's --replay-timeout-budget rule (run/edv0.py Run.__init__): None (off) or a positive int."""
+    if replay_timeout_budget is not None and (isinstance(replay_timeout_budget, bool) or not isinstance(replay_timeout_budget, int)
+                                              or replay_timeout_budget < 1):
+        raise ValueError("replay_timeout_budget must be a positive int or None")
+
+
+def _run(arm, adapter, cap, salt, triage, st, led, search_log, replay_timeout_budget=None):
     """Runs are sequential within a process: rusage deltas then belong to this run alone. A second run started while
     one is active (threads, re-entry) would mix CPU between arms and is refused. Children are counted when waited for,
     so an adapter must not leave background processes running across checks."""
     if _ACTIVE:
         raise SharedProcessError("arm %s started while %s is running in this process" % (arm, _ACTIVE[0]))
+    _check_budget(replay_timeout_budget)
+    if replay_timeout_budget is not None:        # recorded only when on: a flag-off ledger is byte-equal to before
+        led.meta["replay_timeout_budget"] = replay_timeout_budget
     _ACTIVE.append(arm)
     try:
-        return _run_inner(arm, adapter, cap, salt, triage, st, led, search_log)
+        return _run_inner(arm, adapter, cap, salt, triage, st, led, search_log, replay_timeout_budget)
     finally:
         _ACTIVE.pop()
 
 
-def _run_inner(arm, adapter, cap, salt, triage, st, led, search_log):
+def _run_inner(arm, adapter, cap, salt, triage, st, led, search_log, replay_timeout_budget=None):
     layout_available = [True]
     layout_called = [False]
     try:
-        return _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_available, layout_called)
+        return _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_available, layout_called, replay_timeout_budget)
     finally:
         # stated per run, so a missing line is never read as "available" (CF note)
         if arm not in USES_SPEC:
@@ -138,8 +148,11 @@ def _run_inner(arm, adapter, cap, salt, triage, st, led, search_log):
             led.meta["layout"] = "never reached"
 
 
-def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_available, layout_called):
+def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_available, layout_called, replay_timeout_budget=None):
     has_dev = callable(getattr(adapter, "dev_verify", None))
+    timed_out = getattr(adapter, "dev_timed_out", None) if replay_timeout_budget else None
+    if replay_timeout_budget and has_dev and not callable(timed_out):
+        raise ValueError("replay_timeout_budget needs an adapter with dev_timed_out (the shared adapter's replay_timeout trace)")
     for item in adapter.items():
         iid = item["id"]
         if arm == "NULL":
@@ -182,6 +195,8 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
         remaining = list(cands)
         accepted = False
         stopped = None
+        n_timeouts = 0           # this item's charged dev checks whose replay timed out (SYSTEM's per-gap tally)
+        budget_stop = False
         while remaining and n < cap and not accepted:
             # reserve the candidate's whole charged cost before starting it, as SYSTEM does:
             # (layout) + 1 verification + 1 gate submission (the submission is the verification without a dev check)
@@ -222,6 +237,16 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
                           submittable=go)
                 if not go:
                     outcome = "dev:" + str(v).lower()
+                if timed_out is not None and timed_out(item, c):
+                    # SYSTEM's --replay-timeout-budget (run/edv0.py _scan): the N-th timed-out dev replay of this item stops
+                    # it. The candidate's outcome is recorded as without the flag; nothing after it runs.
+                    n_timeouts += 1
+                    if n_timeouts >= replay_timeout_budget:
+                        led.event("timeout_budget", item=iid, gap_checks=n, status="TIMEOUT_BUDGET", replay_timeouts=n_timeouts,
+                                  budget=replay_timeout_budget)
+                        budget_stop = True
+                        if outcome is None:          # a timed-out replay is never submittable; kept explicit all the same
+                            outcome = "dev:timeout_budget"
             if outcome is None:                  # one check; without a dev check it is the candidate's verification
                 if n >= cap:
                     break
@@ -251,7 +276,11 @@ def _items(arm, adapter, cap, salt, triage, st, led, search_log, layout_availabl
                     st.table.record(c["kind"], obs, False)
                 adapter.admit(item, c)
                 led.event("admit", item=iid, gap_checks=n, edit=c["edit"])
-        if not accepted and stopped is None:
+            if budget_stop:
+                break
+        if budget_stop:
+            led.event("abstain", item=iid, gap_checks=n, reason="timeout_budget")
+        elif not accepted and stopped is None:
             led.event("abstain", item=iid, gap_checks=n, reason="budget" if (n >= cap or remaining) else "exhausted")
         if search_log is not None:
             search_log.append({"item": iid, "cluster": obs[0], "attempts": attempts})
@@ -375,7 +404,7 @@ def build_state(arm, led, dev_logs=None, witnesses=None, dev_ledgers=None):
 
 
 def run_full(arm, make_adapter, cap, salt, triage, dev_logs=None, witnesses=None, meter_factory=None, exact=True,
-             dev_ledgers=None):
+             dev_ledgers=None, replay_timeout_budget=None):
     """One arm at the full cap (read at 50/75/100% by prefix replay) and, if `exact`, separate runs capped at each
     fraction. Prefix replay is the preregistered reading; the exact runs show where it is inexact (an online table
     that learned from checks beyond the prefix, or a later item searched on a detector the prefix would not have
@@ -387,7 +416,7 @@ def run_full(arm, make_adapter, cap, salt, triage, dev_logs=None, witnesses=None
         st = build_state(arm, led, dev_logs, witnesses, dev_ledgers)
         if arm in NEEDS_DEV_LOGS and not dev_logs:
             raise ValueError("%s needs development logs (spec 9F/10K)" % arm)
-        return _run(arm, adapter, c, salt, triage, st, led, None).to_json()
+        return _run(arm, adapter, c, salt, triage, st, led, None, replay_timeout_budget=replay_timeout_budget).to_json()
     out = {"arm": arm, "cap": cap, "prefix": {}, "exact": {}, "prefix_vs_exact": {}}
     full = one(cap)
     out["ledger"] = full
