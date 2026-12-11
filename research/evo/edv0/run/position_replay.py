@@ -38,7 +38,8 @@ from dev_gaps.knockouts import KNOCKOUTS                  # noqa: E402
 from run import dev_run as D, edv0 as E, gate_client as G, localize as LZ   # noqa: E402
 
 REFUSED_FLAGS = ("threshold_search", "route_search", "typed_admission", "typed_exact_builds", "triage_group", "config_hint",
-                 "floor_acquire", "meters", "threshold_status", "floor_independent_seeds")
+                 "floor_acquire", "meters", "threshold_status", "floor_independent_seeds",
+                 "replay_timeout_budget")
 
 
 class Stop(Exception):
