@@ -121,6 +121,7 @@ def main():
                     "acquisition for gaps under the triage floor (run/floor_acquire.py); A = kept rows carry the seed's label, B = unlabelled. "
                     "Needs --repo/--base for the base build; the rows stay in WORK/floor1 and never reach the loop, the holdout or the gate")
     ap.add_argument("--floor-independent-seeds", action="store_true", help="dev-only, with --floor-acquire (PR F, CF 6 Dec condition): generate only from labelled dev inputs OUTSIDE the gap with the gap's seed label (run/floor_acquire.py independent_pool), so generated rows never derive from the gap's own seeds")
+    ap.add_argument("--d0-signal-record", action="store_true", help="dev-only, record-only: once per tree, record the label-free signals (a) crash/timeout, (c1), (c2) of FIXED_RULES_ADDENDUM1 per M1 gap from one uncharged, metered raw replay; nothing reads it")
     ap.add_argument("--replay-timeout-budget", type=int, default=None, help="dev-only opt-in (BUILD SPRINT 1 PR B): after N candidate dev replay timeouts on one gap, stop that gap (stage timeout_budget, status TIMEOUT_BUDGET) and go on to the next gap; off by default")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
@@ -174,7 +175,7 @@ def main():
                 gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None, after_reject=a.after_reject,
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
                 threshold_scope="tree" if a.threshold_search == "tree" else "localized", threshold_status=a.threshold_status, threshold_timeout=a.threshold_timeout, probe_triage=a.probe_triage,
-                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa, replay_timeout_budget=a.replay_timeout_budget, loc_widen=a.loc_widen,
+                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa, replay_timeout_budget=a.replay_timeout_budget, d0_signal_record=a.d0_signal_record, loc_widen=a.loc_widen,
                 **({"config_hint": dict(ch, option_inputs=len(ad.option_inputs))} if ch else {}))
     print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))
 

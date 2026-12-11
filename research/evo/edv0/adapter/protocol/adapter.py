@@ -122,6 +122,46 @@ def _outcome(projection):
     return d
 
 
+_NO_MATCH = (None, "", "none", "no_match", "unknown")
+
+
+def _signal_flags(res):
+    """FIXED_RULES_ADDENDUM1 (a)/(c1)/(c2) for one raw replay result (None = no result); see ProtocolAdapter.signal_flags."""
+    if not isinstance(res, dict) or res.get("error") or res.get("timeout"):
+        return {"a"}
+    out = set()
+    for r in res.get("records") or []:
+        st = r.get("engine_status")
+        c, s = r.get("client_protocol") or "", r.get("server_protocol") or ""
+        if (st == "identified" and not c and not s) or (st in _NO_MATCH and (c or s)):
+            out.add("c1")
+        if st == "identified" and (r.get("reasons") or []):
+            out.add("c2")
+    return out
+
+
+def _signal_replay(artifact, cases, timeout):
+    """{case id: raw result}, and the number of one-input isolation replays. A chunk that times out or has any failing case
+    is replayed one case at a time (60 s each); a case that still times out gets {"timeout": True}."""
+    raw, iso = {}, 0
+    for i in range(0, len(cases), OB.CHUNK):
+        chunk = cases[i:i + OB.CHUNK]
+        try:
+            got = OB.run_cases(artifact, chunk, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            got = {}
+        if all(c["id"] in got and not (got[c["id"]] or {}).get("error") for c in chunk):
+            raw.update(got)
+            continue
+        for c in chunk:
+            iso += 1
+            try:
+                raw[c["id"]] = OB.run_cases(artifact, [c], timeout=60).get(c["id"])
+            except subprocess.TimeoutExpired:
+                raw[c["id"]] = {"timeout": True}
+    return raw, iso
+
+
 def _stage_failure(iid, proj):
     """Why the replay stage failed for this input (a crash, or no result at all), else None. "!input" (bytes that cannot form a
     session) is failed traffic, not a stage failure."""
@@ -351,6 +391,34 @@ class ProtocolAdapter(object):
         with open(p, "w") as f:
             json.dump(enc, f, sort_keys=True)
         return enc
+
+    def signal_flags(self, artifact):
+        """Label-free (D) signals per input, for the loop's opt-in d0_signals record (record-only; FIXED_RULES_ADDENDUM1 5417fbca):
+        {input_id: sorted subset of {"a", "c1", "c2"}} for every staged input that forms a session ("!input" is left out).
+          a   replay failure: no result, result["error"], a non-zero replay exit or a replay timeout. A failing chunk is
+              re-replayed one input at a time (60 s each) so only the failing input carries (a).
+          c1  over every flow record: engine_status "identified" with client and server protocol both empty, or status
+              missing/""/"none"/"no_match"/"unknown" with either protocol set.
+          c2  over every flow record: reasons non-empty while engine_status is "identified".
+        Its own raw replay (adapter cost stage "replay_raw_signals"), cached by the artifact's sha256 in obs/<sha>.signals.json;
+        it never reads or writes the projection cache (obs/<sha>.json) that projections() and M1 use.
+        Returns (flags, {"replays": n, "isolation_replays": k, "cached": bool})."""
+        p = os.path.join(self.workdir, "obs", B.sha_file(artifact) + ".signals.json")
+        if os.path.exists(p):
+            with open(p) as f:
+                d = json.load(f)
+            return d["flags"], dict(d["cost"], replays=0, isolation_replays=0, cached=True)
+        cases = []
+        for m in self.meta:
+            c = FR.to_session_case(m["input_id"], self._input_bytes(m["input_id"]))
+            if c is not None:
+                cases.append(c)
+        raw, iso = self._timed("replay_raw_signals", _signal_replay, artifact, cases, self.replay_timeout_s)
+        flags = dict((c["id"], sorted(_signal_flags(raw.get(c["id"])))) for c in cases)
+        cost = {"replays": len(cases), "isolation_replays": iso, "cached": False}
+        with open(p, "w") as f:
+            json.dump({"flags": flags, "cost": cost}, f, sort_keys=True)
+        return flags, cost
 
     def per_family(self, artifact):
         """Verdict class counts per traffic family for one artifact (the observer's summary)."""
