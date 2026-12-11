@@ -11,7 +11,8 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
         logged order of its first gap, id for id (repeats reduced to the first copy)
     python3 -B check_setup.py --counted RUN.json [...] [--state DEV_LOGS WITNESSES LEDGER...] [--system-run-start RS.json]
         replay-timeout budget (SYSTEM's --replay-timeout-budget): absent in every run = off; a run that has it needs the
-        same N in every run and, with --counted, in SYSTEM's run_start record (RS.json, the first record of run.jsonl)
+        same N in every run and in SYSTEM's run_start record (RS.json, the first record of run.jsonl); --counted always needs
+        --system-run-start, compared even when SYSTEM's budget is off
         the --state files are found by the shas the runs name; every item in them must be a dev gap of the run (fail closed)
     python3 -B check_setup.py --counted RUN.json [...]       also assert each run is on the counted E2E-1 setting (CF 01:58Z):
         adapter_kwargs go_only True, local_go_test "off", protocols_md given; run_meta go_only True, local_verify replay only,
@@ -73,17 +74,17 @@ def timeout_budget_of(d):
 
 
 def timeout_budget_errors(runs, system_run_start=None, counted=False):
-    """Absent everywhere: off, no error. Otherwise the same N in every run and (counted) in SYSTEM's run_start."""
+    """Absent everywhere: off, no error. Otherwise the same N in every run and in SYSTEM's run_start when given. --counted
+    always needs SYSTEM's run_start (--system-run-start), and its value is compared even when it is None (off), so a
+    SYSTEM-on / arms-off mismatch cannot pass silently (KH on #443 7e763807)."""
+    errs = []
+    if counted and system_run_start is None:
+        errs.append("--counted needs SYSTEM's run_start (--system-run-start): the replay-timeout budget must be compared with SYSTEM's")
     vals = [(n, timeout_budget_of(d)) for n, d in runs]
     if system_run_start is not None:
         vals.append(system_run_start)
-    if all(v is None for _, v in vals):
-        return []
-    errs = []
     if len(set(v for _, v in vals)) > 1:
         errs.append("replay_timeout_budget differs: %s" % ", ".join("%s=%r" % nv for nv in vals))
-    if counted and system_run_start is None:
-        errs.append("replay_timeout_budget is on in a run; --counted needs SYSTEM's run_start (--system-run-start) with the same N")
     return errs
 
 

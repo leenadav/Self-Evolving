@@ -227,7 +227,19 @@ class SameEditCensus(unittest.TestCase):
 
 class CheckSetup(unittest.TestCase):
     def test_absent_everywhere_is_off(self):
-        self.assertEqual(C.timeout_budget_errors([("a", {}), ("b", {})], None, counted=True), [])
+        self.assertEqual(C.timeout_budget_errors([("a", {}), ("b", {})]), [])
+        rs_off = C.timeout_budget_of({"payload": {"stage": "run_start"}})
+        self.assertEqual(C.timeout_budget_errors([("a", {}), ("b", {})], ("rs", rs_off), counted=True), [])
+
+    def test_counted_without_systems_run_start_is_an_error_even_with_every_arm_off(self):
+        errs = C.timeout_budget_errors([("a", {}), ("b", {})], None, counted=True)
+        self.assertTrue(errs)
+        self.assertIn("--system-run-start", errs[0])
+
+    def test_system_on_with_arms_off_is_an_error(self):
+        rs_on = C.timeout_budget_of({"payload": {"stage": "run_start", "replay_timeout_budget": 3}})
+        self.assertTrue(C.timeout_budget_errors([("a", {}), ("b", {})], ("rs", rs_on), counted=True))
+        self.assertTrue(C.timeout_budget_errors([("a", {}), ("b", {})], ("rs", rs_on)))
 
     def test_mixed_or_unequal_is_an_error(self):
         self.assertTrue(C.timeout_budget_errors([("a", {"replay_timeout_budget": 3}), ("b", {})]))
