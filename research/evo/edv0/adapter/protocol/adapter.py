@@ -122,6 +122,67 @@ def _outcome(projection):
     return d
 
 
+_NO_MATCH = (None, "", "none", "no_match", "unknown")
+
+
+def _signal_flags(res):
+    """FIXED_RULES_ADDENDUM1 (a)/(c1)/(c2) for one raw replay result (None = no result); see ProtocolAdapter.signal_flags."""
+    if isinstance(res, dict) and res.get("unresolved"):
+        return {"u"}            # past the isolation cap: unknown, neither (a) nor clean
+    if not isinstance(res, dict) or res.get("error") or res.get("timeout"):
+        return {"a"}
+    out = set()
+    for r in res.get("records") or []:
+        st = r.get("engine_status")
+        c, s = r.get("client_protocol") or "", r.get("server_protocol") or ""
+        if (st == "identified" and not c and not s) or (st in _NO_MATCH and (c or s)):
+            out.add("c1")
+        if st == "identified" and (r.get("reasons") or []):
+            out.add("c2")
+    return out
+
+
+SIGNAL_RULES = "FIXED_RULES_ADDENDUM1 5417fbca"
+SIGNAL_ISOLATION_CAP_S = 900   # CF 11 Dec, fixed before any count: total wall for one-input isolation replays per artifact
+
+
+def _signal_replay(artifact, cases, timeout, cap_s=SIGNAL_ISOLATION_CAP_S):
+    """{case id: raw result}, the number of one-input isolation replays, and the ids left UNRESOLVED. A chunk that times out or
+    has any failing case is replayed one case at a time (60 s each); a case that still times out gets {"timeout": True}. Once
+    the isolation replays of this call have used cap_s seconds of wall time, every case not yet isolated is UNRESOLVED
+    ({"unresolved": True}): it counts as neither (a) nor clean, so the (a) count is then a lower bound."""
+    raw, iso, unresolved, spent = {}, 0, [], 0.0
+    for i in range(0, len(cases), OB.CHUNK):
+        chunk = cases[i:i + OB.CHUNK]
+        try:
+            got = OB.run_cases(artifact, chunk, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            got = {}
+        if all(c["id"] in got and not (got[c["id"]] or {}).get("error") for c in chunk):
+            raw.update(got)
+            continue
+        for c in chunk:
+            if spent >= cap_s:
+                raw[c["id"]] = {"unresolved": True}
+                unresolved.append(c["id"])
+                continue
+            iso += 1
+            t0 = time.time()
+            try:
+                raw[c["id"]] = OB.run_cases(artifact, [c], timeout=60).get(c["id"])
+            except subprocess.TimeoutExpired:
+                raw[c["id"]] = {"timeout": True}
+            spent += time.time() - t0
+    return raw, iso, unresolved
+
+
+def _signal_reader_version():
+    """sha256[:8] of this reader's own code (flags + replay) and the constants it uses (_NO_MATCH, the isolation cap), so a cached
+    signals file from another definition is never reused."""
+    return hashlib.sha256((inspect.getsource(_signal_flags) + inspect.getsource(_signal_replay) + repr(_NO_MATCH)
+                           + repr(SIGNAL_ISOLATION_CAP_S)).encode()).hexdigest()[:8]
+
+
 def _stage_failure(iid, proj):
     """Why the replay stage failed for this input (a crash, or no result at all), else None. "!input" (bytes that cannot form a
     session) is failed traffic, not a stage failure."""
@@ -351,6 +412,41 @@ class ProtocolAdapter(object):
         with open(p, "w") as f:
             json.dump(enc, f, sort_keys=True)
         return enc
+
+    def signal_flags(self, artifact):
+        """Label-free (D) signals per input, for the loop's opt-in d0_signals record (record-only; FIXED_RULES_ADDENDUM1 5417fbca):
+        {input_id: sorted subset of {"a", "c1", "c2"}, or ["u"] (unresolved)} for every staged input that forms a session
+        ("!input" is left out).
+          a   replay failure: no result, result["error"], a non-zero replay exit or a replay timeout. A failing chunk is
+              re-replayed one input at a time (60 s each) so only the failing input carries (a); those isolation replays stop
+              after SIGNAL_ISOLATION_CAP_S of wall time, and the rest are "u" (unresolved; (a) is then a lower bound).
+          c1  over every flow record: engine_status "identified" with client and server protocol both empty, or status
+              missing/""/"none"/"no_match"/"unknown" with either protocol set.
+          c2  over every flow record: reasons non-empty while engine_status is "identified".
+        Its own raw replay (adapter cost stage "replay_raw_signals"), cached in obs/<sha>.signals.json keyed by the artifact's
+        sha256, the rules and the reader version (checked on read; a mismatch recomputes). It never reads or writes the
+        projection cache (obs/<sha>.json) that projections() and M1 use.
+        Returns (flags, {"replays", "isolation_replays", "n_unresolved", "cached", "rules", "reader"})."""
+        sha = B.sha_file(artifact)
+        key = {"artifact_sha256": sha, "rules": SIGNAL_RULES, "reader": _signal_reader_version()}
+        p = os.path.join(self.workdir, "obs", sha + ".signals.json")
+        if os.path.exists(p):
+            with open(p) as f:
+                d = json.load(f)
+            if d.get("key") == key:
+                return d["flags"], dict(d["cost"], replays=0, isolation_replays=0, cached=True)
+        cases = []
+        for m in self.meta:
+            c = FR.to_session_case(m["input_id"], self._input_bytes(m["input_id"]))
+            if c is not None:
+                cases.append(c)
+        raw, iso, unres = self._timed("replay_raw_signals", _signal_replay, artifact, cases, self.replay_timeout_s)
+        flags = dict((c["id"], sorted(_signal_flags(raw.get(c["id"])))) for c in cases)
+        cost = {"replays": len(cases), "isolation_replays": iso, "n_unresolved": len(unres), "cached": False,
+                "rules": SIGNAL_RULES, "reader": key["reader"]}
+        with open(p, "w") as f:
+            json.dump({"key": key, "flags": flags, "cost": cost}, f, sort_keys=True)
+        return flags, cost
 
     def per_family(self, artifact):
         """Verdict class counts per traffic family for one artifact (the observer's summary)."""
