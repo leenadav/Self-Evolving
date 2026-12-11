@@ -111,6 +111,11 @@ def m2_errors(given, adapter_kwargs, adapter_value):
     return errs
 
 
+def loc_widen_record(rule):
+    """The out.json field for SYSTEM's --loc-widen rule: recorded only when on, so a "none" run is byte-identical to before."""
+    return {} if rule == "none" else {"loc_widen": rule}
+
+
 def per_gap(sh):
     """Per searched gap, for check_setup across arms (CF 01:58Z): the sha256 of SYSTEM's pre-truncation list as this arm got it
     (ids and diffs, in order) and the knowledge hash of the adapter's acquire(gap)."""
@@ -147,6 +152,8 @@ def main(argv=None):
                          "both, R-none via its own introspection: PI 05:28Z), in labels-supplied runs only, or never")
     ap.add_argument("--cand-cap", type=int, required=True, help="SYSTEM's CAND_CAP as the prereg fixes it (asserted)")
     ap.add_argument("--m2-max-candidates", type=int, required=True, help="SYSTEM's M2 list cap as the prereg fixes it (asserted)")
+    ap.add_argument("--loc-widen", default="none", choices=list(S.LOC_WIDEN),
+                    help="SYSTEM's --loc-widen rule (PR C), the same as SYSTEM's run: the arms get SYSTEM's widened sites")
     ap.add_argument("--out", required=True)
     ap.add_argument("--dev-logs")
     ap.add_argument("--dev-ledgers", nargs="*", default=[])
@@ -165,7 +172,7 @@ def main(argv=None):
         raise SystemExit("; ".join(gate_errs))
     t_start = time.time()
     edv0 = os.path.abspath(a.edv0)
-    sysd = S.load_system(edv0, seed=a.seed, expect_cand_cap=a.cand_cap, labels=a.labels)
+    sysd = S.load_system(edv0, seed=a.seed, expect_cand_cap=a.cand_cap, labels=a.labels, loc_widen=a.loc_widen)
     if sysd["cap_unit"] == "checks" and a.cap != a.cand_cap:      # one-budget rule: SYSTEM and the arms share one cap
         raise SystemExit("--cap %d differs from SYSTEM's per-gap cap %d (both are charged checks)" % (a.cap, a.cand_cap))
     from adapter.protocol import adapter as PA, clone as CL   # noqa: E402  (same edv0 tree, on sys.path)
@@ -258,6 +265,7 @@ def main(argv=None):
                           "in-sample" if (a.dev_logs or a.witnesses) else "no dev-derived state"),
            "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}, key=str),
            "per_gap": per_gap(sh), "dev_set_gap_ids": getattr(sh, "m1_gap_ids", None)}
+    out.update(loc_widen_record(a.loc_widen))
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=str)
     ro = out["readout"]["1.0"]
