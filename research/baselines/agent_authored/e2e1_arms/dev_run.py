@@ -131,6 +131,44 @@ def per_gap(sh):
     return out
 
 
+def build_d0(clone, repo, knockouts, patches, materialize, base=None):
+    """D0 for the stub gate, as SYSTEM's run/dev_run.py builds it: the pinned base, then EITHER every unified-diff knockout
+    in `patches` (SYSTEM's --knockout-patch: `patch -p1 --forward --batch -s`, in the given order) OR, when none is given,
+    every builtin dev knockout at once (the set-1 path, unchanged). `base`: SYSTEM's --base (a pinned base commit), passed to
+    materialize the same way; None keeps the default pin (the call is then exactly as before)."""
+    if base is None:
+        materialize(clone, repo)
+    else:
+        materialize(clone, repo, base)
+    if patches:
+        import subprocess
+        for pf in patches:
+            r = subprocess.run(["patch", "-p1", "--forward", "--batch", "-s", "-d", clone, "-i", os.path.abspath(pf)],
+                               capture_output=True, text=True)
+            if r.returncode != 0:
+                raise SystemExit("%s does not apply: %s" % (pf, (r.stdout + r.stderr)[-300:]))
+        return
+    for ko, k in sorted(knockouts.items()):          # D0: every dev knockout at once, as SYSTEM's dev run
+        p = os.path.join(clone, k["file"])
+        with open(p) as f:
+            src = f.read()
+        if src.count(k["old"]) != 1:
+            raise SystemExit("%s does not apply" % ko)
+        with open(p, "w") as f:
+            f.write(src.replace(k["old"], k["new"]))
+
+
+def replay_timeouts_by_item(shim):
+    """{item: n}: per item, the dev checks whose replay timed out, by shim.dev_timed_out read right after each check (the
+    shim's dev_timeout_log), the very test the --replay-timeout-budget stop counts at that moment. Taken at the check, not
+    recomputed after the run, so an edit dev-checked in two items keeps each item's own result (CF on #443 cb2795cb).
+    Items with dev checks and none timed out are listed with 0."""
+    out = {}
+    for item, _, timed_out in shim.dev_timeout_log:
+        out[item] = out.get(item, 0) + (1 if timed_out else 0)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", required=True, choices=[a for a in R.ARMS if a != "NULL"])
@@ -166,7 +204,22 @@ def main(argv=None):
     ap.add_argument("--adapter-kwargs", default="{}",
                     help="JSON kwargs for ProtocolAdapter, identical to SYSTEM's (E2E-1: go_only, local_go_test, "
                          "protocols_md); passed to the learner adapter only, recorded with run_meta")
+    ap.add_argument("--knockout-patch", action="append", default=[],
+                    help="--gate stub only: a unified-diff knockout for D0, as SYSTEM's dev_run --knockout-patch (repeatable); "
+                         "given, it replaces the builtin dev knockouts; recorded in the output only when given")
+    ap.add_argument("--base", help="--gate stub only: SYSTEM's --base (pinned base commit of D0), as the harness passes it; "
+                                    "default: the pinned default base, as before")
+    ap.add_argument("--expect-d0-tree", help="refuse the run unless D0's tree id starts with this (the recorded SYSTEM D0 of the "
+                                             "set, e.g. DK5 run 6); the loop-vs-classifier tree lesson of 7 Dec")
+    ap.add_argument("--replay-timeout-budget", type=int, default=None,
+                    help="SYSTEM's --replay-timeout-budget N (opt-in, dev only): after N timed-out dev replays an item stops "
+                         "(abstain reason timeout_budget); recorded in the output only when given")
+    ap.add_argument("--record-replay-timeouts", action="store_true",
+                    help="record-only: per item, the charged dev checks whose replay timed out, by the same test the budget "
+                         "stop uses (EvoShim.dev_timed_out); written to the output only when given")
     a = ap.parse_args(argv)
+    if (a.knockout_patch or a.base) and a.gate == "isolated":
+        raise SystemExit("--knockout-patch and --base are for --gate stub (with --gate isolated the operator places D0)")
     gate_errs = gate_args_errors(a)
     if gate_errs:
         raise SystemExit("; ".join(gate_errs))
@@ -185,16 +238,10 @@ def main(argv=None):
             raise SystemExit("--gate isolated needs D0 at %s, placed by the operator (arm_operator.py provision)" % clone)
     else:
         shutil.rmtree(clone, ignore_errors=True)
-        CL.materialize(clone, a.repo)
-        for ko, k in sorted(KNOCKOUTS.items()):      # D0: every dev knockout at once, as SYSTEM's dev run
-            p = os.path.join(clone, k["file"])
-            with open(p) as f:
-                src = f.read()
-            if src.count(k["old"]) != 1:
-                raise SystemExit("%s does not apply" % ko)
-            with open(p, "w") as f:
-                f.write(src.replace(k["old"], k["new"]))
+        build_d0(clone, a.repo, KNOCKOUTS, a.knockout_patch, CL.materialize, a.base)
     d0_tree = CL.tree_id(clone) if callable(getattr(CL, "tree_id", None)) else None
+    if a.expect_d0_tree and not str(d0_tree or "").startswith(a.expect_d0_tree):
+        raise SystemExit("D0 tree %s is not the expected SYSTEM D0 %s: refused" % (d0_tree, a.expect_d0_tree))
     m1_arm = "R-label" if a.labels == "supplied" else "R-none"
     akw = json.loads(a.adapter_kwargs)
     if a.e2e1_protocols_md:
@@ -236,11 +283,11 @@ def main(argv=None):
     search_log = []
     status = "complete"
     try:
-        R._run(a.arm, sh, a.cap, a.salt, triage, st, led, search_log)
+        R._run(a.arm, sh, a.cap, a.salt, triage, st, led, search_log, replay_timeout_budget=a.replay_timeout_budget)
     except S.GateTimeout as e:
         status = "INCONCLUSIVE: " + str(e)
     lj = led.to_json()
-    out = {"schema": "e2e1-arms-devrun/1", "arm": a.arm, "knockouts": sorted(KNOCKOUTS), "labels": a.labels, "status": status,
+    out = {"schema": "e2e1-arms-devrun/1", "arm": a.arm, "knockouts": [] if a.knockout_patch else sorted(KNOCKOUTS), "labels": a.labels, "status": status,
            "gate": gate.kind, "counts_toward_goal": False, "cap": a.cap, "salt": a.salt, "system_seed": sh.system_seed,
            "system_cand_cap": sh.system_cand_cap, "cap_unit": sysd["cap_unit"], "m1_vocabulary": sh.m1_vocabulary, "m1_arm": m1_arm,
            "traffic_sha256": sha_file(a.traffic), "holdout_sha256": sha_file(a.holdout) if a.gate == "stub" else None,
@@ -266,6 +313,16 @@ def main(argv=None):
            "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}, key=str),
            "per_gap": per_gap(sh), "dev_set_gap_ids": getattr(sh, "m1_gap_ids", None)}
     out.update(loc_widen_record(a.loc_widen))
+    if a.knockout_patch:                         # recorded only when given: a builtin-set output keeps its keys
+        out["knockout_patches"] = [{"path": os.path.abspath(p), "sha256": sha_file(p)} for p in a.knockout_patch]
+    if a.base:
+        out["base"] = a.base
+    if a.expect_d0_tree:
+        out["expect_d0_tree"] = {"prefix": a.expect_d0_tree, "d0_tree": d0_tree, "equal": True}
+    if a.record_replay_timeouts:                 # record-only; the run itself is unchanged
+        out["replay_timeouts_by_item"] = replay_timeouts_by_item(sh)
+    if a.replay_timeout_budget is not None:      # recorded only when on: a flag-off output keeps its keys
+        out["replay_timeout_budget"] = a.replay_timeout_budget
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=str)
     ro = out["readout"]["1.0"]

@@ -9,7 +9,10 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
         (order included) equals SYSTEM's, knowledge sha equal, triage and plan equal
     python3 -B check_setup.py --system-order PC.json SYSTEM_RUN.jsonl   STATIC-SYSTEM-ORDER (history []) reproduces SYSTEM's
         logged order of its first gap, id for id (repeats reduced to the first copy)
-    python3 -B check_setup.py --counted RUN.json [...] [--state DEV_LOGS WITNESSES LEDGER...]
+    python3 -B check_setup.py --counted RUN.json [...] [--state DEV_LOGS WITNESSES LEDGER...] [--system-run-start RS.json]
+        replay-timeout budget (SYSTEM's --replay-timeout-budget): absent in every run = off; a run that has it needs the
+        same N in every run and in SYSTEM's run_start record (RS.json, the first record of run.jsonl); --counted always needs
+        --system-run-start, compared even when SYSTEM's budget is off
         the --state files are found by the shas the runs name; every item in them must be a dev gap of the run (fail closed)
     python3 -B check_setup.py --counted RUN.json [...]       also assert each run is on the counted E2E-1 setting (CF 01:58Z):
         adapter_kwargs go_only True, local_go_test "off", protocols_md given; run_meta go_only True, local_verify replay only,
@@ -59,6 +62,29 @@ def counted_errors(name, d):
     for g, pg in sorted((d.get("per_gap") or {}).items()):     # CF 05:07Z: no silent skip of the supplied-knowledge compare
         if not pg.get("supplied_knowledge_sha256"):
             errs.append("%s: per_gap[%s].supplied_knowledge_sha256 missing, counted needs it on every searched gap" % (name, g))
+    return errs
+
+
+def timeout_budget_of(d):
+    """The replay-timeout budget a run was on: an arms dev_run output (top level, set only when on) or SYSTEM's run_start
+    record (payload key, set only when on). None = off."""
+    if "payload" in d:
+        return (d.get("payload") or {}).get("replay_timeout_budget")
+    return d.get("replay_timeout_budget")
+
+
+def timeout_budget_errors(runs, system_run_start=None, counted=False):
+    """Absent everywhere: off, no error. Otherwise the same N in every run and in SYSTEM's run_start when given. --counted
+    always needs SYSTEM's run_start (--system-run-start), and its value is compared even when it is None (off), so a
+    SYSTEM-on / arms-off mismatch cannot pass silently (KH on #443 7e763807)."""
+    errs = []
+    if counted and system_run_start is None:
+        errs.append("--counted needs SYSTEM's run_start (--system-run-start): the replay-timeout budget must be compared with SYSTEM's")
+    vals = [(n, timeout_budget_of(d)) for n, d in runs]
+    if system_run_start is not None:
+        vals.append(system_run_start)
+    if len(set(v for _, v in vals)) > 1:
+        errs.append("replay_timeout_budget differs: %s" % ", ".join("%s=%r" % nv for nv in vals))
     return errs
 
 
@@ -344,6 +370,12 @@ def main(argv=None):
         return 0
     counted = "--counted" in paths
     paths = [p for p in paths if p != "--counted"]
+    sys_rs = None
+    if "--system-run-start" in paths:            # --system-run-start RS.json: SYSTEM's run_start record (one JSON object)
+        i = paths.index("--system-run-start")
+        rs_path = paths[i + 1]
+        paths = paths[:i] + paths[i + 2:]
+        sys_rs = (rs_path, timeout_budget_of(json.load(open(rs_path))))
     state = []
     if "--state" in paths:                       # --state FILE...: the dev logs, witnesses and ledgers behind the runs
         i = paths.index("--state")
@@ -352,6 +384,7 @@ def main(argv=None):
         raise SystemExit("give at least two run outputs (or --counted and one)")
     runs = [(p, json.load(open(p))) for p in paths]
     diffs, coverage = compare_detail(runs) if len(runs) > 1 else ([], [])
+    diffs += timeout_budget_errors(runs, sys_rs, counted)
     if counted:
         n_items, n_state = 0, 0
         for n, d in runs:

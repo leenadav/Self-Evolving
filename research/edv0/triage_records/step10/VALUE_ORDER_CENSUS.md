@@ -103,3 +103,7 @@ SYSTEM's own recorded position for the same E: 296. On this unit CONVENTIONAL is
     pick 24 vs SYSTEM 205) is neither reproduced nor contradicted here.
 Reading: on the one unit computed, no arm order reaches E within 63, and CONVENTIONAL's edit-kind order does not repeat its set1:k3
 advantage (n = 1 each, two different units, two heads). Counts only.
+
+## Correction (11 Dec): CONVENTIONAL from the draft arm_positions.py is superseded
+The draft tool did not update table T online. Re-run with arm_positions_v2.py (5292cf20): CONVENTIONAL set1:k3 85 (was 95),
+dk5:k5 1,000 (was 1,242); both still beyond 63. Other arms unchanged. Record: CORRECTION_ARM_POSITIONS_CONVENTIONAL.md.

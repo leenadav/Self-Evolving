@@ -1,7 +1,8 @@
 # CI for every pull request and push to main, on free GitHub-hosted runners. Hardening after
 # leenadav/protocol-detector @352b00c .github/workflows/ci.yml (read only): actions pinned to full commit SHAs, a
 # read-only token, no persisted credentials, bash with pipefail, one run per change. Jobs:
-#   static   pins and freezes (check_pins.py), the hidden-data guard, compile, ruff (correctness rules,
+#   static   workflow lint (actionlint, zizmor), pins and freezes (check_pins.py), the hidden-data guard, a secret
+#            scan of the whole history (gitleaks, research/ci/gitleaks.toml), compile, ruff (correctness rules,
 #            research/ci/ruff.toml), the workflow policy, R&D isolation (MF10, check_rnd_isolation.py), and the
 #            suite registry (every suite in research/ is run);
 #   suites   every unittest suite and --self-test in research/ (research/ci/suites.json), in parallel shards; a
@@ -48,7 +49,7 @@ defaults:
 
 jobs:
   static:
-    name: pins, hidden-data guard, lint, workflow policy, suite registry
+    name: pins, hidden-data guard, secret scan, lint, workflow policy, suite registry
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -67,10 +68,36 @@ jobs:
           cache-dependency-path: research/ci/requirements-ci.txt
       - name: Install the pinned CI packages (hashes required)
         run: python -m pip install --require-hashes --only-binary ":all:" -r research/ci/requirements-ci.txt
+      - name: Workflow lint (actionlint, pinned by sha256; zizmor, pedantic; before any repository script runs)
+        env:
+          ACTIONLINT_VERSION: "1.7.7"
+          ACTIONLINT_SHA256: 023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757
+        run: |
+          set -o pipefail
+          tgz="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -sSfL --retry 3 -o "$tgz" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $tgz" | sha256sum -c -
+          tar -xzf "$tgz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -no-color .github/workflows/*.yml
+          echo "actionlint $ACTIONLINT_VERSION: no findings" | tee -a "$GITHUB_STEP_SUMMARY"
+          zizmor --no-online-audits --no-progress --persona pedantic .github/workflows | tee "$RUNNER_TEMP/zizmor.txt"
+          echo "zizmor $(zizmor --version | awk '{print $NF}'): $(tail -n 1 "$RUNNER_TEMP/zizmor.txt")" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Pinned and frozen artifacts match their sha256
         run: python -B research/ci/check_pins.py --summary "$GITHUB_STEP_SUMMARY"
       - name: No hidden, held-out or sealed data and no raw captures (hashes only)
         run: python -B research/ci/check_no_hidden_data.py --summary "$GITHUB_STEP_SUMMARY"
+      - name: No secret in any commit of the history (gitleaks, pinned by sha256; the repository is public)
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -o pipefail
+          tgz="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -sSfL --retry 3 -o "$tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  $tgz" | sha256sum -c -
+          tar -xzf "$tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --config research/ci/gitleaks.toml --ignore-gitleaks-allow --redact --no-banner --exit-code 1 . 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "secret scan: no leak in $(git rev-list --count HEAD) commits (gitleaks $GITLEAKS_VERSION)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Every Python file compiles
         run: python -B -m compileall -q research
       - name: Ruff (correctness rules)
@@ -94,7 +121,7 @@ jobs:
       fail-fast: false
       matrix:
         # The shards of research/ci/suites.json; run_suites.py --check-registry fails if the two lists differ.
-        shard: [slow-a, slow-b, mid, fast]
+        shard: [gate, slow-a, slow-b, mid, fast]
     env:
       TIER: ${{ inputs.tier || (github.event_name == 'schedule' && 'nightly') || 'pr' }}
       # A pull request runs only the suites its change touches (research/ci/affected.py: protected paths and shared
@@ -126,7 +153,9 @@ jobs:
       - name: Allow unprivileged user namespaces (the arm harness sandbox; ubuntu-24.04 blocks them by default)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Run the ${{ matrix.shard }} shard
-        run: python -B research/ci/run_suites.py --shard "${{ matrix.shard }}" --tier "$TIER" --changed-from "$CHANGED_FROM" --summary "$GITHUB_STEP_SUMMARY"
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: python -B research/ci/run_suites.py --shard "$SHARD" --tier "$TIER" --changed-from "$CHANGED_FROM" --summary "$GITHUB_STEP_SUMMARY"
 
   go:
     name: clone freeze, Go tests, falsifier Go tools

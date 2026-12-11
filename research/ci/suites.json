@@ -1,20 +1,23 @@
 {
   "_doc": "python: an absolute interpreter path for a suite whose jail only mounts system directories (arm_harness runs its arm under sys.executable inside a chroot of /usr, /bin and the like, so the runner's /opt/hostedtoolcache Python is missing there and the arm exits 127; the system /usr/bin/python3 is inside). Entries with root: true run under sudo on a non-root CI runner (the arm-harness sandbox self-tests: they build their jail as root, as the lab and decisive runs do; as the unprivileged runner user they fail on file permissions and missing tools in the jail). Every test suite and --self-test in research/, run by research/ci/run_suites.py. ci.yml runs the 'pr' tier on every pull request and push, in parallel by shard; the nightly schedule also runs the 'nightly' tier. A directory holding test_*.py files, a script that parses --self-test, or a *selftest*.py file that is not listed here still runs with defaults (unittest and --self-test in the auto_shard on every change, *selftest*.py nightly, 15-minute timeout); list it here to set its shard, tier, timeout or root, or in 'not_run' with a reason to keep it out. Shards are balanced by local run time (seconds in 'secs'). Paths are relative to the repository root.",
-  "shards": ["slow-a", "slow-b", "mid", "fast"],
+  "shards": ["gate", "slow-a", "slow-b", "mid", "fast"],
   "suites": [
     {"id": "decisive_analysis", "kind": "unittest", "cwd": "research/engineering/decisive_analysis", "start": "tests", "shard": "slow-a", "secs": 102},
     {"id": "relation_learner", "kind": "unittest", "cwd": "research/engineering/relation_learner", "start": "tests", "shard": "slow-a", "secs": 100},
 
-    {"id": "harness_v2", "kind": "selftest", "path": "research/engineering/arm_harness/harness_v2.py", "root": true, "shard": "slow-b", "secs": 47},
+    {"id": "harness_v2", "kind": "selftest", "path": "research/engineering/arm_harness/harness_v2.py", "root": true, "shard": "slow-b", "secs": 190},
     {"id": "gko_supply_power", "kind": "selftest", "path": "research/theory/foundations/gko_supply_power.py", "shard": "slow-b", "secs": 42},
     {"id": "a2_m1", "kind": "unittest", "cwd": "research/engineering/a2_m1", "start": "tests", "shard": "slow-b", "secs": 31},
     {"id": "a2_m1_selftest", "kind": "selftest", "path": "research/engineering/a2_m1/a2.py", "shard": "slow-b", "secs": 33},
 
+    {"id": "edv0_harness_tests", "kind": "unittest", "cwd": "research/edv0/harness", "start": "tests", "shard": "mid", "secs": 3},
+    {"id": "edv0_harness_selftest", "kind": "selftest", "path": "research/edv0/harness/harness.py", "shard": "mid", "secs": 3},
+    {"id": "edv0_hc_cls_selftest", "kind": "selftest", "path": "research/edv0/harness/hc_cls.py", "shard": "mid", "secs": 10},
     {"id": "m2_pipeline", "kind": "unittest", "cwd": "research/engineering/m2_pipeline", "start": "tests", "shard": "mid", "secs": 34},
     {"id": "toy_engine", "kind": "unittest", "cwd": "research/engineering/toy_engine", "start": "tests", "shard": "mid", "secs": 23},
     {"id": "metamorphic_part2", "kind": "selftest", "path": "research/contracts/falsification/audit/metamorphic_part2.py", "shard": "mid", "secs": 18},
     {"id": "gate_submit", "kind": "selftest", "path": "research/contracts/falsification/verifier/gate_submit.py", "shard": "mid", "secs": 16},
-    {"id": "m3_generator", "kind": "unittest", "cwd": "research/engineering/m3_generator", "start": "tests", "shard": "mid", "secs": 16},
+    {"id": "m3_generator", "kind": "unittest", "cwd": "research/engineering/m3_generator", "start": "tests", "shard": "mid", "secs": 257},
     {"id": "llm_gateway", "kind": "selftest", "path": "research/engineering/arm_harness/llm_gateway.py", "shard": "mid", "secs": 10},
     {"id": "m1_pipeline", "kind": "unittest", "cwd": "research/engineering/m1_pipeline", "start": "tests", "shard": "mid", "secs": 8},
     {"id": "e1_runs", "kind": "unittest", "cwd": "research/engineering/e1_runs", "start": "tests", "root": true, "shard": "fast", "secs": 1},
@@ -72,7 +75,9 @@
     {"id": "cycle3_bundles", "kind": "selftest", "path": "research/theory/prior_export/cycle3/cycle3_bundles.py", "shard": "fast", "secs": 1},
     {"id": "predict_carryover", "kind": "selftest", "path": "research/theory/prior_export/cycle3/predict_carryover.py", "shard": "fast", "secs": 1},
     {"id": "k_to_prior", "kind": "selftest", "path": "research/theory/prior_export/k_to_prior.py", "shard": "fast", "secs": 1},
-    {"id": "evo_gate_isolation", "kind": "unittest", "cwd": "research/evo/gate", "start": "tests", "root": true, "python": "/usr/bin/python3", "shard": "fast", "secs": 9},
+    {"id": "evo_gate_isolation", "kind": "unittest", "cwd": "research/evo/gate", "start": "tests", "root": true, "python": "/usr/bin/python3", "shard": "gate", "secs": 466},
+    {"id": "ecum_prefreeze_gate", "kind": "selftest", "path": "research/baselines/agent_authored/ecum_guard_audit/prefreeze_gate.py", "shard": "slow-a", "secs": 143},
+    {"id": "m12_test_repair_vs_oracle", "kind": "script", "path": "research/baselines/agent_authored/m12_baselines/relation_experiment2/test_repair_vs_oracle.py", "args": [], "shard": "slow-b", "secs": 103},
 
     {"id": "m3_discovery_selftest", "kind": "script", "path": "research/engineering/m3_generator/discovery_selftest.py", "args": [], "tier": "nightly", "shard": "slow-b", "secs": 900, "timeout": 3000},
     {"id": "m3_generator_v1_v10", "kind": "script", "path": "research/engineering/m3_generator/selftest.py", "args": ["--quick"], "tier": "nightly", "shard": "slow-a", "secs": 420}
