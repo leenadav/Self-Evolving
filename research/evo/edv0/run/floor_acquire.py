@@ -29,6 +29,7 @@ FLOOR = 8
 PADS = (1, 4, 16)
 CUTS = (0.25, 0.5, 0.75)
 CAP_PER_SEED, CAP_PER_GAP, CAP_PER_RUN, KEEP_PER_GAP = 64, 512, 2048, 24   # fixed in the plan before any result
+MAX_INDEP_SEEDS = 8   # PR F: independent seeds per gap (fixed before any result)
 PROVENANCE = "generated:floor1"
 REFUSED = ("_h.jsonl", "holdout", "task_source_sealed_7c3e", "m5_selection_sealed_2b9d", "baseline_prompts_fadbd58b34ae",
            "/srv/edv0", "research/evo/gate")
@@ -132,8 +133,19 @@ def seed_rows(ad, traffic_path, gap_ids):
     return {iid: r for iid, r in rows.items() if not r.get("replay_options") and (ad.by_id.get(iid) or {}).get("labelled")}
 
 
-def acquire(ad, base_artifact, gaps, traffic_path, outdir, variant="A", floor=FLOOR):
-    """Generate + keep for every gap under the floor; write outdir/floor1_rows.jsonl. Returns (path or None, record)."""
+def independent_pool(ad, gap_ids, cap=MAX_INDEP_SEEDS):
+    """PR F (CF condition, 6 Dec): the seeds a gap may count generated rows from are DISJOINT from the gap's own inputs. Pool =
+    labelled dev inputs outside the gap whose supplied expected label is one of the gap's own seed labels, sorted by id, first cap."""
+    own = set(gap_ids)
+    labels = {(ad.by_id.get(i) or {}).get("expected") for i in own if (ad.by_id.get(i) or {}).get("labelled")} - {None, ""}
+    pool = sorted(i for i, m in ad.by_id.items() if i not in own and m.get("labelled") and m.get("expected") in labels)
+    return pool[:cap]
+
+
+def acquire(ad, base_artifact, gaps, traffic_path, outdir, variant="A", floor=FLOOR, independent=False):
+    """Generate + keep for every gap under the floor; write outdir/floor1_rows.jsonl. Returns (path or None, record).
+    independent=True (opt-in, default off): generate ONLY from seeds disjoint from the gap's own inputs (independent_pool), so the
+    generated rows that join the gap's cluster never derive from its own seeds; the keep rule is unchanged."""
     assert variant in ("A", "B")
     if getattr(ad, "m1_arm", None) == "R-none":
         raise ValueError("floor_acquire runs in the supplied arm only (m1_arm R-label); the withheld arm has no label to validate")
@@ -141,13 +153,15 @@ def acquire(ad, base_artifact, gaps, traffic_path, outdir, variant="A", floor=FL
     os.makedirs(outdir, exist_ok=True)
     d0 = ad.current_build()
     under = [g for g in gaps if len([i for i in ((g.get("input_cluster") or {}).get("input_ids") or []) if i in ad.by_id]) < floor]
-    rec = {"variant": variant, "floor": floor, "caps": [CAP_PER_SEED, CAP_PER_GAP, CAP_PER_RUN, KEEP_PER_GAP], "gaps": [],
+    rec = {"variant": variant, "floor": floor, **({"independent_seeds": True} if independent else {}), "caps": [CAP_PER_SEED, CAP_PER_GAP, CAP_PER_RUN, KEEP_PER_GAP], "gaps": [],
            "traffic_sha256": hashlib.sha256(open(traffic_path, "rb").read()).hexdigest(), "replays": 0, "cap_hit": False,
            "knowledge": "R, oracle-labelled acquisition (base build validates the seed's supplied label)"}
     rows, total = [], 0
     for g in sorted(under, key=lambda g: g.get("gap_id") or ""):
         ids = sorted((g.get("input_cluster") or {}).get("input_ids") or [])
-        srows = seed_rows(ad, traffic_path, ids)
+        own_srows = seed_rows(ad, traffic_path, ids)
+        pool = independent_pool(ad, ids) if independent else []
+        srows = seed_rows(ad, traffic_path, pool) if independent else own_srows
         seeds = [(iid, ad._input_bytes(iid)) for iid in sorted(srows)]
         cands = candidates(seeds)
         if total + len(cands) > CAP_PER_RUN:
@@ -172,7 +186,10 @@ def acquire(ad, base_artifact, gaps, traffic_path, outdir, variant="A", floor=FL
             if variant == "A":
                 row["label"] = src.get("label")
             rows.append(row)
-        rec["gaps"].append({"gap_id": g.get("gap_id"), "n": len(ids), "seeds": len(seeds), "candidates": len(cands), "kept": len(kept), "kept_by_op": ops})
+        gr = {"gap_id": g.get("gap_id"), "n": len(ids), "seeds": len(seeds), "candidates": len(cands), "kept": len(kept), "kept_by_op": ops}
+        if independent:
+            gr.update(independent_pool=len(pool), disjoint_from_own=not (set(srows) & set(ids)))
+        rec["gaps"].append(gr)
     if not rows:
         return None, rec
     path = os.path.join(outdir, "floor1_rows_%s.jsonl" % variant)
@@ -230,6 +247,11 @@ def self_test():
             raise AssertionError("R-none not refused")
         except ValueError:
             pass
+    class AdI:
+        by_id = {"a": {"labelled": True, "expected": "foo"}, "b": {"labelled": True, "expected": "foo"}, "c": {"labelled": True, "expected": "bar"},
+                 "d": {"labelled": False, "expected": "foo"}, "e": {"labelled": True, "expected": "foo"}}
+    assert independent_pool(AdI(), ["a"]) == ["b", "e"], "same label, labelled, never the gap's own inputs"
+    assert independent_pool(AdI(), ["a"], cap=1) == ["b"] and independent_pool(AdI(), ["c"]) == []
     print("self-test ok: operators, determinism, caps, keep rule, path refusals, holdout seed refusal, R-none refusal")
 
 

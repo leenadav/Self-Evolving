@@ -238,7 +238,8 @@ class Run(object):
                                                        **({"config_hint": self.config_hint} if getattr(self, "config_hint", None) else {}),
                                                        **({"meters": True} if self.meters else {}),
                                                        **({"triage_group": True} if self.triage_group else {}),
-                                                       **({"floor_acquire": self.floor_acquire["variant"]} if self.floor_acquire else {})})
+                                                       **({"floor_acquire": self.floor_acquire["variant"]} if self.floor_acquire else {}),
+                                                       **({"floor_independent_seeds": True} if self.floor_acquire and self.floor_acquire.get("independent") else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -1014,7 +1015,8 @@ class Run(object):
         fa = self.floor_acquire
         t0 = cpu_s()
         out = os.path.join(fa["outdir"], tid[:16])
-        path, rec = FA.acquire(self.ad, fa["base_artifact"], rep.get("gaps", []), fa["traffic"], out, fa["variant"])
+        path, rec = FA.acquire(self.ad, fa["base_artifact"], rep.get("gaps", []), fa["traffic"], out, fa["variant"],
+                               independent=bool(fa.get("independent")))
         rec.update(stage="floor_acquire", tree=tid, pass1=[{"gap_id": g.get("gap_id"), "n": len((g.get("input_cluster") or {}).get("input_ids") or []),
                                                           "triage": T.triage(self.ad.evidence(g))[0]} for g in rep.get("gaps", [])])
         if path:
@@ -1025,7 +1027,8 @@ class Run(object):
             rec["pass2"] = []
             for g in ad2.observe().get("gaps", []):
                 ids = set((g.get("input_cluster") or {}).get("input_ids") or [])
-                rec["pass2"].append({"gap_id": g.get("gap_id"), "n": len(ids), "n_generated": len(ids & gen), "triage": T.triage(ad2.evidence(g))[0]})
+                rec["pass2"].append({"gap_id": g.get("gap_id"), "n": len(ids), "n_generated": len(ids & gen), "triage": T.triage(ad2.evidence(g))[0],
+                                     **({"n_own": len(ids - gen), "passes_floor": len(ids) >= FA.FLOOR} if fa.get("independent") else {})})
             rec["meters"] = {"builds": 1, "replays": rec["replays"] + len(ad2.meta), "charged": False}
         rec["discovery_cpu_s"] = round(cpu_s() - t0, 6)
         self.store.append("verification", "acquired", rec)

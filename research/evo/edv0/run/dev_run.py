@@ -114,6 +114,7 @@ def main():
     ap.add_argument("--floor-acquire", choices=["A", "B"], help="dev-only, record-only (FLOOR-1, supplied labels only): oracle-labelled "
                     "acquisition for gaps under the triage floor (run/floor_acquire.py); A = kept rows carry the seed's label, B = unlabelled. "
                     "Needs --repo/--base for the base build; the rows stay in WORK/floor1 and never reach the loop, the holdout or the gate")
+    ap.add_argument("--floor-independent-seeds", action="store_true", help="dev-only, with --floor-acquire (PR F, CF 6 Dec condition): generate only from labelled dev inputs OUTSIDE the gap with the gap's seed label (run/floor_acquire.py independent_pool), so generated rows never derive from the gap's own seeds")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
@@ -139,6 +140,8 @@ def main():
     ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm) if not ch else \
         A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic, a.config_hint_traffic], m1_arm=arm, replay_options=True)
     fa = None
+    if a.floor_independent_seeds and not a.floor_acquire:
+        sys.exit("--floor-independent-seeds needs --floor-acquire")
     if a.floor_acquire:
         if a.labels != "supplied":
             sys.exit("--floor-acquire runs with --labels supplied only")
@@ -150,7 +153,8 @@ def main():
         if not bres["ok"]:
             sys.exit("--floor-acquire: the base does not build: " + bres["error"])
         fa = {"variant": a.floor_acquire, "base_artifact": os.path.join(a.work, "base_build", "artifact"), "traffic": a.traffic,
-              "outdir": os.path.join(a.work, "floor1")}
+              "outdir": os.path.join(a.work, "floor1"),
+              **({"independent": True} if a.floor_independent_seeds else {})}
     if a.gate == "stub":
         gate = G.LocalGateStub(holdout_check(A.ProtocolAdapter(clone, os.path.join(a.work, "gate_adapter"), [a.holdout], m1_arm="R-label")))
     else:
