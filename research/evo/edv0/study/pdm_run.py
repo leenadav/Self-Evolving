@@ -263,7 +263,7 @@ for arm in PD.ARMS:
         rp = make_replay(b1["artifact"])
         r = PD.search(arm, seeds, rp, sorted(fn_pids[fid]["pids"]), sorted(fn_pids[fid]["never"]), cuts)
         st = TS.status_counts(rp.status)
-        per_fn[fid] = {"seeds": len(seeds), "n_cut_constants": len(cuts), "replays": r["replays"], "rounds": r["rounds"], "reach": r["reach"],
+        per_fn[fid] = {"seeds": len(seeds), "n_cut_constants": len(cuts), "replays": r["replays"], "rounds": [{"mutants": x["mutants"], "best_depth": x["best_depth"], "mutants_reaching_guards": sorted(x["reach"].values())} for x in r["rounds"]], "reach": r["reach"],
                        "timeout": st["TIMEOUT"], "crash": st["CRASH"], "lower_bound": (st["TIMEOUT"] + st["CRASH"]) > 0}
         led(event="arm_function", arm=arm, replays=r["replays"])
     arms_out[arm] = per_fn
