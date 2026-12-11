@@ -152,3 +152,7 @@ Reading, counts only:
   - The "0 for every arm" result on dk3:k2 and dk5:k2 holds by construction (the shared generator). It was not verified by a
     plan_compare on dk3 or DK5.
 - **Freeze (CF point 7).** The stale v7 freeze already blocks any counted use, and nothing is stamped.
+
+## Correction (11 Dec, CF flag 06:07Z)
+The per-step T estimates in Addendum 1 (0.957 / 0.917) were replayed on a static T, without the online update arm_runner makes.
+They are approximate. The recorded pick counts stand. See CORRECTION_ARM_POSITIONS_CONVENTIONAL.md.
