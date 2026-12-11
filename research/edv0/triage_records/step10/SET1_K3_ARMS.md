@@ -45,3 +45,7 @@ Assumption (the script's): every pick before E fails its dev check.
 The second mechanism bullet above is WITHDRAWN. With an empty history the order is identical (E at 206): the one-constant candidates
 ahead of E stay ahead on the library-frequency tie-break, so SYSTEM's own admissions are not what puts them ahead. STATIC's pick 1
 comes from the arms' frozen history (one-constant rate 0.4 < 0.5), which is in-sample here.
+
+## Correction (11 Dec): CONVENTIONAL from the draft arm_positions.py is superseded
+The draft tool did not update table T online. Re-run with arm_positions_v2.py (5292cf20): CONVENTIONAL set1:k3 85 (was 95),
+dk5:k5 1,000 (was 1,242); both still beyond 63. Other arms unchanged. Record: CORRECTION_ARM_POSITIONS_CONVENTIONAL.md.

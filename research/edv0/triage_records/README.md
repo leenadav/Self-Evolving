@@ -1,4 +1,4 @@
-# EDv0 triage records, steps 8 to 10 (7 to 10 Dec 2026)
+# EDv0 triage records, steps 8 to 10 (7 to 11 Dec 2026)
 
 These are report-only records. They contain no code change, and every result is **dev, R, SELECTED-ON**: counts with n, never rates.
 The files are copied byte-identical from the project's working folder. The sha256 prefixes are listed in the PR body.
@@ -13,7 +13,8 @@ The files are copied byte-identical from the project's working folder. The sha25
 | 10 | S3_CENSUS.md, VALUE_ORDER_CENSUS.md, R2_*.md | Value acquisition and order: R1, R3 and R4 do not bring E within 63 (n = 3 units). R2 as fixed changes only which values are generated, so it does not test an ordering; one post-hoc rank-scored variant also put none within 63 |
 | 10 | LOC_RANGE_*.md | Localization range census; harm counts and recoveries are LOWER BOUNDS |
 | 10 | WITHHELD_SIGNAL_CENSUS*.md | No D-only signal found in these recorded D0 replays (0 of 1,424 inputs) |
-| 10 | ARMS_PARITY_PREP.md, SET1_K3_ARMS.md, HISTORY_FIXED_*.md | Arm positions; the live-history mechanism is not supported on the unit tested (n = 1, lane-reported) |
+| 10 | ARMS_PARITY_PREP.md, SET1_K3_ARMS.md, HISTORY_FIXED_*.md, CORRECTION_ARM_POSITIONS_CONVENTIONAL.md | Arm positions; the live-history mechanism is not supported on the unit tested (n = 1, lane-reported). The CONVENTIONAL arm's positions were corrected after a v2 re-run (set1:k3 85, dk5:k5 1,000); SET1_K3_ARMS and VALUE_ORDER_CENSUS carry the correction |
+| 10 | R2_CAVEAT_ADDENDUM.md | Caveat to R2_RESULTS: with the TIMEOUT status, none of the R2 empties were timeouts (0 of 2,035 DK5, 0 of 1,809 dk3); a crash still cannot be told from a no-hit |
 
 What stays out: internal-only diffs, observed values, per-input ledgers (*.jsonl) and all subdirectories.
 Leak checks: the CF's scan covers the dk3 tokens and constants derived from #401 and #415 only. dk4 and DK5 family names rest on the key holder's custody name-token check (0 hits; attested, not verified by the CF).
