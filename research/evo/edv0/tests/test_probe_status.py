@@ -34,6 +34,10 @@ class ReplayStatus(unittest.TestCase):
             iid = cases[0]["id"]
             if iid == "slow":
                 raise subprocess.TimeoutExpired(cmd, timeout)
+            if iid == "crash":
+                return subprocess.CompletedProcess(cmd, 2, stdout="", stderr="panic: boom\n")
+            if iid == "crashhit":
+                return subprocess.CompletedProcess(cmd, 2, stdout="", stderr="EVOPROBEa_1_0 36\npanic: later\n")
             return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="EVOPROBEa_1_0 36\n" if iid == "hit" else "noise\n")
         subprocess.run = run
 
@@ -44,8 +48,15 @@ class ReplayStatus(unittest.TestCase):
         st = {}
         out = TS.replay_stderr(FakeAd(), "art", ["hit", "slow", "none"], status=st)
         self.assertEqual(st, {"hit": "hit", "slow": "TIMEOUT", "none": "no-hit"})
-        self.assertEqual(TS.status_counts(st), {"hit": 1, "no-hit": 1, "TIMEOUT": 1})
+        self.assertEqual(TS.status_counts(st), {"hit": 1, "no-hit": 1, "TIMEOUT": 1, "CRASH": 0})
         self.assertEqual(out["slow"], "", "the returned stderr of a timeout is unchanged: empty")
+
+    def test_forced_crash_is_told_from_no_hit(self):
+        st = {}
+        out = TS.replay_stderr(FakeAd(), "art", ["crash", "crashhit", "none"], status=st)
+        self.assertEqual(st, {"crash": "CRASH", "crashhit": "hit", "none": "no-hit"})
+        self.assertEqual(out["crash"], "panic: boom\n", "the returned stderr is unchanged")
+        self.assertEqual(TS.status_counts(st), {"hit": 1, "no-hit": 1, "TIMEOUT": 0, "CRASH": 1})
 
     def test_result_is_identical_with_and_without_status(self):
         self.assertEqual(TS.replay_stderr(FakeAd(), "art", ["hit", "slow", "none"]),
@@ -99,7 +110,7 @@ class SearchInfo(unittest.TestCase):
 
     def test_on_records_counts_and_timeout(self):
         _, info = self.go(probe_status=True, timeout=9)
-        self.assertEqual(info["probe_status"], {"hit": 0, "no-hit": 0, "TIMEOUT": 1})
+        self.assertEqual(info["probe_status"], {"hit": 0, "no-hit": 0, "TIMEOUT": 1, "CRASH": 0})
         self.assertEqual(info["probe_timeout_s"], 9)
         self.assertEqual(self.seen, 9)
 

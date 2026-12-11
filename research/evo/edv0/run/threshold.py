@@ -254,12 +254,12 @@ def positives(ad, m1, labels="supplied"):
 
 
 DEFAULT_TIMEOUT = 60   # seconds per input, the value before PR A; the default behaviour is unchanged
-STATUS_HIT, STATUS_NO_HIT, STATUS_TIMEOUT = "hit", "no-hit", "TIMEOUT"
+STATUS_HIT, STATUS_NO_HIT, STATUS_TIMEOUT, STATUS_CRASH = "hit", "no-hit", "TIMEOUT", "CRASH"
 
 
 def status_counts(status):
-    """{hit, no-hit, TIMEOUT: n} over a {input_id: status} map (counts only)."""
-    return {s: sum(1 for v in status.values() if v == s) for s in (STATUS_HIT, STATUS_NO_HIT, STATUS_TIMEOUT)}
+    """{hit, no-hit, TIMEOUT, CRASH: n} over a {input_id: status} map (counts only)."""
+    return {s: sum(1 for v in status.values() if v == s) for s in (STATUS_HIT, STATUS_NO_HIT, STATUS_TIMEOUT, STATUS_CRASH)}
 
 
 def replay_stderr(ad, artifact, ids, timeout=DEFAULT_TIMEOUT, status=None):
@@ -285,7 +285,8 @@ def replay_stderr(ad, artifact, ids, timeout=DEFAULT_TIMEOUT, status=None):
                                    capture_output=True, text=True, timeout=timeout, check=False)
                 out[iid] = p.stderr
                 if status is not None:
-                    status[iid] = STATUS_HIT if parse_hits(p.stderr) else STATUS_NO_HIT
+                    # hit: a probe line was printed; CRASH: a non-zero exit with no hit; no-hit: a clean exit with none
+                    status[iid] = STATUS_HIT if parse_hits(p.stderr) else (STATUS_CRASH if p.returncode != 0 else STATUS_NO_HIT)
             except subprocess.TimeoutExpired:
                 out[iid] = ""
                 if status is not None:
