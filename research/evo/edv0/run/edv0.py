@@ -141,7 +141,8 @@ class Run(object):
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
                  witness_order="dev_first", witness_store="live", threshold_search=False,
                  threshold_scope="localized", threshold_status=False, threshold_timeout=60, probe_triage=False, route_search=False, typed_admission=False, meters=False,
-                 typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None, replay_timeout_budget=None, loc_widen="none"):
+                 typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None, replay_timeout_budget=None, loc_widen="none",
+                 d0_signal_record=False):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -214,6 +215,12 @@ class Run(object):
         if replay_timeout_budget is not None and (not isinstance(replay_timeout_budget, int) or replay_timeout_budget < 1):
             raise ValueError("replay_timeout_budget must be a positive int or None")
         self.replay_timeout_budget = replay_timeout_budget
+        # d0_signal_record (dev-only opt-in, record-only; WITHHELD SIGNAL census follow-up): once per tree, right after M1's
+        # observation, one `d0_signals` record with the label-free signals (a) crash/timeout, (c1), (c2) of FIXED_RULES_ADDENDUM1
+        # per M1 gap and for the whole set, from the adapter's own raw replay (adapter.signal_flags). Uncharged and metered; triage,
+        # order, admission, stopping, charges and the cap never read it. Off: nothing is called and nothing is written.
+        self.d0_signal_record = bool(d0_signal_record)
+        self._signal_trees = set()
         self.use_length_knowledge = bool(length_knowledge)   # False: the CF's dev-only ablation (with localize="off")
         if not isinstance(cand_cap, int) or cand_cap < 1:
             raise ValueError("cand_cap must be a positive int (checks per gap)")
@@ -256,7 +263,8 @@ class Run(object):
                                                        **({"triage_group": True} if self.triage_group else {}),
                                                        **({"floor_acquire": self.floor_acquire["variant"]} if self.floor_acquire else {}),
                                                        **({"floor_independent_seeds": True} if self.floor_acquire and self.floor_acquire.get("independent") else {}),
-                                                       **({"replay_timeout_budget": self.replay_timeout_budget} if self.replay_timeout_budget else {})})
+                                                       **({"replay_timeout_budget": self.replay_timeout_budget} if self.replay_timeout_budget else {}),
+                                                       **({"d0_signal_record": True} if self.d0_signal_record else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -1069,8 +1077,36 @@ class Run(object):
         rec["discovery_cpu_s"] = round(cpu_s() - t0, 6)
         self.store.append("verification", "acquired", rec)
 
+    def _record_signals(self, rep):
+        """d0_signal_record (record-only): one `d0_signals` record per tree. Never charged; nothing else reads it."""
+        tree = self.ad.tree_id()
+        if tree in self._signal_trees or not hasattr(self.ad, "signal_flags"):
+            return
+        self._signal_trees.add(tree)
+        t0 = cpu_s()
+        flags, cost = self.ad.signal_flags(self.ad.current_build())
+
+        def counts(ids):
+            got = [flags[i] for i in ids if i in flags]
+            c = {k: sum(1 for f in got if k in f) for k in ("a", "c1", "c2")}
+            c.update(n=len(got), none=sum(1 for f in got if not f), n_unresolved=sum(1 for f in got if "u" in f),
+                     not_replayed=len([i for i in ids if i not in flags]))
+            if c["n_unresolved"]:
+                c["a_is_lower_bound"] = True
+            return c
+        gaps = []
+        for g in rep.get("gaps", []):
+            ids = (g.get("input_cluster") or {}).get("input_ids") or []
+            gaps.append(dict({"gap": gap_key(g), "m1_gap_id": g.get("gap_id")}, **counts(ids)))
+        self.store.append("verification", "acquired", {"stage": "d0_signals", "tree": tree, "label": "D (label-free)",
+                                                       "rules": cost.get("rules"), "reader": cost.get("reader"), "set": counts(list(flags)),
+                                                       "gaps": gaps, "meters": dict(cost, charged=False),
+                                                       "discovery_cpu_s": round(cpu_s() - t0, 6)})
+
     def round(self, tried):
         rep = self.ad.observe()
+        if getattr(self, "d0_signal_record", False):
+            self._record_signals(rep)
         if getattr(self, "floor_acquire", None):
             self._record_floor(rep)
         gaps = [g for g in rep.get("gaps", []) if gap_key(g) not in tried]
