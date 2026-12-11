@@ -179,6 +179,19 @@ class ShimSignal(unittest.TestCase):
         self.assertTrue(all(s["replay_timeouts"] == 3 for s in stops))
 
 
+class TimeoutCensus(unittest.TestCase):
+    def test_census_uses_the_stops_own_test_and_counts_once_per_charged_dev_check(self):
+        import dev_run as DR
+        sh = T.S.EvoShim(HangProto(), T.FakeGate(), clock=lambda s: None)
+        ev = T.R.run_arm("FRESH-M2", sh, 20, T.SALT, T.triage).to_json()["events"]          # flag OFF
+        got = DR.replay_timeouts_by_item(ev, sh)
+        self.assertEqual(sorted(got.values()), [3, 3])                                    # 3 distinct hung diffs per gap
+        sh3 = T.S.EvoShim(HangProto(), T.FakeGate(), clock=lambda s: None)
+        ev3 = T.R.run_arm("FRESH-M2", sh3, 20, T.SALT, T.triage, replay_timeout_budget=3).to_json()["events"]
+        stops = {e["item"]: e["replay_timeouts"] for e in ev3 if e["op"] == "timeout_budget"}
+        self.assertEqual(stops, {k: v for k, v in got.items() if v >= 3})                 # the stop counts what the census counts
+
+
 class CheckSetup(unittest.TestCase):
     def test_absent_everywhere_is_off(self):
         self.assertEqual(C.timeout_budget_errors([("a", {}), ("b", {})], None, counted=True), [])

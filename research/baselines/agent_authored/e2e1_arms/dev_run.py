@@ -126,6 +126,16 @@ def per_gap(sh):
     return out
 
 
+def replay_timeouts_by_item(events, shim):
+    """{item: n} over the ledger's charged dev events whose dev check timed out, by shim.dev_timed_out: the very test the
+    --replay-timeout-budget stop counts, so an OFF census and the stop use one measure. Items with none are listed with 0."""
+    out = {}
+    for e in events:
+        if e.get("op") == "dev":
+            out[e["item"]] = out.get(e["item"], 0) + (1 if shim.dev_timed_out(None, {"edit": e["edit"]}) else 0)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", required=True, choices=[a for a in R.ARMS if a != "NULL"])
@@ -162,6 +172,9 @@ def main(argv=None):
     ap.add_argument("--replay-timeout-budget", type=int, default=None,
                     help="SYSTEM's --replay-timeout-budget N (opt-in, dev only): after N timed-out dev replays an item stops "
                          "(abstain reason timeout_budget); recorded in the output only when given")
+    ap.add_argument("--record-replay-timeouts", action="store_true",
+                    help="record-only: per item, the charged dev checks whose replay timed out, by the same test the budget "
+                         "stop uses (EvoShim.dev_timed_out); written to the output only when given")
     a = ap.parse_args(argv)
     gate_errs = gate_args_errors(a)
     if gate_errs:
@@ -261,6 +274,8 @@ def main(argv=None):
                           "in-sample" if (a.dev_logs or a.witnesses) else "no dev-derived state"),
            "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}, key=str),
            "per_gap": per_gap(sh), "dev_set_gap_ids": getattr(sh, "m1_gap_ids", None)}
+    if a.record_replay_timeouts:                 # record-only; the run itself is unchanged
+        out["replay_timeouts_by_item"] = replay_timeouts_by_item(lj["events"], sh)
     if a.replay_timeout_budget is not None:      # recorded only when on: a flag-off output keeps its keys
         out["replay_timeout_budget"] = a.replay_timeout_budget
     with open(a.out, "w") as f:
