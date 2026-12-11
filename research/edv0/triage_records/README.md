@@ -15,6 +15,7 @@ The files are copied byte-identical from the project's working folder. The sha25
 | 10 | WITHHELD_SIGNAL_CENSUS*.md | No D-only signal found in these recorded D0 replays (0 of 1,424 inputs) |
 | 10 | ARMS_PARITY_PREP.md, SET1_K3_ARMS.md, HISTORY_FIXED_*.md, CORRECTION_ARM_POSITIONS_CONVENTIONAL.md | Arm positions; the live-history mechanism is not supported on the unit tested (n = 1, lane-reported). The CONVENTIONAL arm's positions were corrected after a v2 re-run (set1:k3 85, dk5:k5 1,000); SET1_K3_ARMS and VALUE_ORDER_CENSUS carry the correction |
 | 10 | R2_CAVEAT_ADDENDUM.md | Caveat to R2_RESULTS: with the TIMEOUT status, none of the R2 empties were timeouts (0 of 2,035 DK5, 0 of 1,809 dk3). The addendum predates #429; since #429, CRASH is counted separately: 0 on DK5 and dk3 |
+| 10 | GUARD_CENSUS.md, GUARD_CENSUS_RULES.md | The 3 DK5 guard terms no dev input reached (n = 3, all in one gap, 2 enclosing functions that 143 and 4 dev inputs reach): 0 of 294 distinct len/pad/splice mutants reached a guard line. Not a reachability claim, no lever; lane-reported, CF-accepted (cbd3f03e). The run folder (script, summary, ledger) stays in the project files |
 
 What stays out: internal-only diffs, observed values, per-input ledgers (*.jsonl) and all subdirectories.
 Leak checks: the CF's scan covers the dk3 tokens and constants derived from #401 and #415 only. dk4 and DK5 family names rest on the key holder's custody name-token check (0 hits; attested, not verified by the CF).
