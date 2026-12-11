@@ -1089,14 +1089,17 @@ class Run(object):
         def counts(ids):
             got = [flags[i] for i in ids if i in flags]
             c = {k: sum(1 for f in got if k in f) for k in ("a", "c1", "c2")}
-            c.update(n=len(got), none=sum(1 for f in got if not f), not_replayed=len([i for i in ids if i not in flags]))
+            c.update(n=len(got), none=sum(1 for f in got if not f), n_unresolved=sum(1 for f in got if "u" in f),
+                     not_replayed=len([i for i in ids if i not in flags]))
+            if c["n_unresolved"]:
+                c["a_is_lower_bound"] = True
             return c
         gaps = []
         for g in rep.get("gaps", []):
             ids = (g.get("input_cluster") or {}).get("input_ids") or []
             gaps.append(dict({"gap": gap_key(g), "m1_gap_id": g.get("gap_id")}, **counts(ids)))
         self.store.append("verification", "acquired", {"stage": "d0_signals", "tree": tree, "label": "D (label-free)",
-                                                       "rules": "FIXED_RULES_ADDENDUM1 5417fbca: a, c1, c2", "set": counts(list(flags)),
+                                                       "rules": cost.get("rules"), "reader": cost.get("reader"), "set": counts(list(flags)),
                                                        "gaps": gaps, "meters": dict(cost, charged=False),
                                                        "discovery_cpu_s": round(cpu_s() - t0, 6)})
 

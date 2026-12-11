@@ -60,20 +60,28 @@ class Replay(unittest.TestCase):
 
     def test_a_crash_is_isolated_to_the_failing_input(self):
         self.plant(bad={"i2"})
-        raw, iso = A._signal_replay("art", [{"id": "i%d" % k} for k in range(3)], 300)
+        raw, iso, un = A._signal_replay("art", [{"id": "i%d" % k} for k in range(3)], 300)
+        self.assertEqual(un, [])
         self.assertEqual(iso, 3)
         self.assertEqual({k: A._signal_flags(v) for k, v in raw.items()}, {"i0": set(), "i1": set(), "i2": {"a"}})
         self.assertEqual([t for _, t in self.calls[1:]], [60, 60, 60])
 
     def test_a_timeout_is_isolated_and_marked(self):
         self.plant(hang={"i1"})
-        raw, iso = A._signal_replay("art", [{"id": "i0"}, {"id": "i1"}], 300)
+        raw, iso, un = A._signal_replay("art", [{"id": "i0"}, {"id": "i1"}], 300)
         self.assertEqual(raw["i1"], {"timeout": True})
         self.assertEqual(A._signal_flags(raw["i0"]), set())
 
+    def test_isolation_stops_at_the_cap_and_the_rest_is_unresolved(self):
+        self.plant(bad={"i0"})
+        raw, iso, un = A._signal_replay("art", [{"id": "i%d" % k} for k in range(4)], 300, cap_s=0)
+        self.assertEqual((iso, un), (0, ["i0", "i1", "i2", "i3"]))
+        self.assertEqual(A._signal_flags(raw["i0"]), {"u"})       # neither (a) nor clean
+        self.assertEqual(A.SIGNAL_ISOLATION_CAP_S, 900)
+
     def test_clean_chunk_has_no_isolation(self):
         self.plant()
-        _, iso = A._signal_replay("art", [{"id": "i0"}, {"id": "i1"}], 300)
+        _, iso, _ = A._signal_replay("art", [{"id": "i0"}, {"id": "i1"}], 300)
         self.assertEqual((iso, len(self.calls)), (0, 1))
 
     def test_signal_flags_cache_never_touches_the_projection_cache(self):
@@ -92,12 +100,37 @@ class Replay(unittest.TestCase):
                 f.write('{"i0": "!unknown"}')
             flags, cost = ad.signal_flags(art)
             self.assertEqual(flags, {"i0": [], "i1": ["a"]})          # "bad" forms no session: left out
-            self.assertEqual((cost["replays"], cost["isolation_replays"], cost["cached"]), (2, 2, False))
+            self.assertEqual((cost["replays"], cost["isolation_replays"], cost["cached"], cost["n_unresolved"]), (2, 2, False, 0))
+            self.assertEqual(cost["rules"], "FIXED_RULES_ADDENDUM1 5417fbca")
             self.assertEqual([c["stage"] for c in ad.costs], ["replay_raw_signals"])
             flags2, cost2 = ad.signal_flags(art)
             self.assertEqual((flags2, cost2["replays"], cost2["cached"]), (flags, 0, True))
             with open(proj) as f:
                 self.assertEqual(f.read(), '{"i0": "!unknown"}')      # the projection cache is untouched
+            sp = os.path.join(d, "obs", B.sha_file(art) + ".signals.json")
+            with open(sp) as f:
+                d0 = json.load(f)
+            d0["key"]["reader"] = "otherver"                           # a file from another reader version is not reused
+            d0["flags"] = {"i0": ["c2"]}
+            with open(sp, "w") as f:
+                json.dump(d0, f)
+            flags3, cost3 = ad.signal_flags(art)
+            self.assertEqual((flags3, cost3["cached"]), (flags, False))
+
+
+def norm_hash(recs):
+    import hashlib
+    import re
+    TIMING = re.compile(r"(^wall_t$|^acquisition_cost$|cpu|seconds|elapsed|^time|_time$)")   # as dev_gaps/ledger_norm.py
+
+    def clean(v):
+        if isinstance(v, dict):
+            return {k: clean(x) for k, x in v.items() if not TIMING.search(k) and k != "d0_signal_record"}
+        if isinstance(v, list):
+            return [clean(x) for x in v]
+        return re.sub(r"/tmp/[^\s\"]*", "<TMP>", v) if isinstance(v, str) else v
+    keep = [clean(p) for p in recs if p.get("stage") != "d0_signals"]
+    return hashlib.sha256(json.dumps(keep, sort_keys=True).encode()).hexdigest()
 
 
 class LoopRecord(unittest.TestCase):
@@ -134,6 +167,7 @@ class LoopRecord(unittest.TestCase):
         att = lambda recs: [(p["gap"], p["outcome"], p["admitted"]) for p in recs if p.get("stage") == "attempt"]
         self.assertEqual(att(on), att(off))                               # outcomes identical
         self.assertEqual(s_on["by_stage"], s_off["by_stage"])
+        self.assertEqual(norm_hash(on), norm_hash(off))                  # the whole ledger, d0_signals and its run_start key dropped
 
     def test_adapter_without_signal_flags_writes_nothing(self):
         import test_edv0_run as T
