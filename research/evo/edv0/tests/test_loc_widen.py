@@ -96,6 +96,14 @@ class S2LossGeometry(unittest.TestCase):
             got = self.E_LINE in lines_of(LZ.widen_sites([dict(self.SITE)], rule, FILES))
             self.assertEqual(got, want[rule], rule)
 
+    def test_rank_of_a_candidate_in_the_widened_span(self):
+        """A diff whose hunk sits at E takes the family site's rank (0) once the family site is widened over E; unwidened it
+        ranks after every site (a family file outside every site), as site_rank defines."""
+        diff = "--- a/%s\n+++ b/%s\n@@ -%d,7 +%d,7 @@\n" % (P, P, self.E_LINE - 3, self.E_LINE - 3)
+        want = {"none": 1, "W1": 1, "W2-10": 1, "W2-30": 0, "W2-60": 0}
+        for rule, r in want.items():
+            self.assertEqual(LZ.site_rank(diff, LZ.widen_sites([dict(self.SITE)], rule, FILES)), r, rule)
+
 
 if __name__ == "__main__":
     unittest.main()

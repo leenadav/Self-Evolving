@@ -636,20 +636,23 @@ class Run(object):
             st.setdefault("file", st["path"][len("go/internal/"):] if st["path"].startswith("go/internal/") else st["path"])
         sites = LZ.order_sites(m1.get("sites") or [], fs)
         lw = getattr(self, "loc_widen", "none")
-        if lw != "none":   # dev-only opt-in: widen every localised site by the fixed rule (the family sites used for ranking are not widened)
+        if lw != "none":   # dev-only opt-in: widen every localised site by the fixed rule. The family sites that rank candidates
+            # are widened too, so a candidate in a widened span takes the rank of the family site it comes from (PI ruling (a),
+            # 11 Dec, as in the LOC census 8f6d9750). Family sites come first in `sites`, so this equals the census's family subset.
             sites = LZ.widen_sites(sites if fs else list(m1.get("sites") or []), lw, library_files(self.ad))
+            fs, n_fs0 = LZ.widen_sites(fs, lw, library_files(self.ad)), len(fs)
         self.cur["family_sites"] = fs
         if getattr(self, "route_search", False):   # cur is logged with the attempt: only set when the flag is on (flag-off ledger unchanged)
             self.cur["gap_family"] = (fam, prov)
         if gid in getattr(self, "_typing", {}) or getattr(self, "typed_admission", False):
             self._typing.setdefault(gid, {})["family"] = (fam, prov)
         self.store.append("verification", prov, {"stage": "localize", "gap": gid, "family": fam, "family_source": prov, "basis": basis,
-                                                 "sites_source": "acquired: introspection of the clone's source", "mode": mode, "n_family_sites": len(fs), "unsupported_family": self.cur["unsupported_family"],
+                                                 "sites_source": "acquired: introspection of the clone's source", "mode": mode, "n_family_sites": len(fs) if lw == "none" else n_fs0, "unsupported_family": self.cur["unsupported_family"],
                                                  "sites": ["%s:%s-%s %s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"),
                                                                             st.get("origin", "m1")) for st in sites[:10]],
                                                  "m1_sites": ["%s:%s-%s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"))
                                                               for st in (m1.get("sites") or [])[:10]],
-                                                 **({"loc_widen": lw, "widened_sites": ["%s:%s-%s %s" % (LZ.site_path(st), st["start_line"], st["end_line"], st.get("origin", "m1"))
+                                                 **({"loc_widen": lw, "n_widened_family_sites": len(fs), "widened_sites": ["%s:%s-%s %s" % (LZ.site_path(st), st["start_line"], st["end_line"], st.get("origin", "m1"))
                                                                                         for st in sites]} if lw != "none" else {})})
         return dict(m1, sites=sites) if (fs or lw != "none") else m1
 
