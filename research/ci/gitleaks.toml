@@ -8,11 +8,18 @@ title = "Self-Evolving secret scan"
 [extend]
 useDefault = true
 
+# sha256 digests (freeze manifests, ledgers) are allowed only where generic-api-key reports them (the only rule that
+# fired on them), so a 64-hex key that a specific rule recognises still fails.
 [[allowlists]]
-description = "Not secrets: sha256 digests (freeze manifests, ledgers), the RFC 6455 sample WebSocket key in Go test traffic, Wireshark field names in the public spec registry"
+description = "Not secrets: sha256 digests reported by generic-api-key"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{64}$''']
+
+[[allowlists]]
+description = "Not secrets: the RFC 6455 sample WebSocket key in Go test traffic, Wireshark field names in the public spec registry"
 regexTarget = "secret"
 regexes = [
-  '''^[0-9a-f]{64}$''',
   '''^dGhlIHNhbXBsZSBub25jZQ==$''',
   '''^(mip6optbradvice|spnego-krb5-wrap)$''',
 ]
