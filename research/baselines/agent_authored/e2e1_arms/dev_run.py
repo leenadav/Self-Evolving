@@ -126,6 +126,29 @@ def per_gap(sh):
     return out
 
 
+def build_d0(clone, repo, knockouts, patches, materialize):
+    """D0 for the stub gate, as SYSTEM's run/dev_run.py builds it: the pinned base, then EITHER every unified-diff knockout
+    in `patches` (SYSTEM's --knockout-patch: `patch -p1 --forward --batch -s`, in the given order) OR, when none is given,
+    every builtin dev knockout at once (the set-1 path, unchanged)."""
+    materialize(clone, repo)
+    if patches:
+        import subprocess
+        for pf in patches:
+            r = subprocess.run(["patch", "-p1", "--forward", "--batch", "-s", "-d", clone, "-i", os.path.abspath(pf)],
+                               capture_output=True, text=True)
+            if r.returncode != 0:
+                raise SystemExit("%s does not apply: %s" % (pf, (r.stdout + r.stderr)[-300:]))
+        return
+    for ko, k in sorted(knockouts.items()):          # D0: every dev knockout at once, as SYSTEM's dev run
+        p = os.path.join(clone, k["file"])
+        with open(p) as f:
+            src = f.read()
+        if src.count(k["old"]) != 1:
+            raise SystemExit("%s does not apply" % ko)
+        with open(p, "w") as f:
+            f.write(src.replace(k["old"], k["new"]))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", required=True, choices=[a for a in R.ARMS if a != "NULL"])
@@ -159,7 +182,12 @@ def main(argv=None):
     ap.add_argument("--adapter-kwargs", default="{}",
                     help="JSON kwargs for ProtocolAdapter, identical to SYSTEM's (E2E-1: go_only, local_go_test, "
                          "protocols_md); passed to the learner adapter only, recorded with run_meta")
+    ap.add_argument("--knockout-patch", action="append", default=[],
+                    help="--gate stub only: a unified-diff knockout for D0, as SYSTEM's dev_run --knockout-patch (repeatable); "
+                         "given, it replaces the builtin dev knockouts; recorded in the output only when given")
     a = ap.parse_args(argv)
+    if a.knockout_patch and a.gate == "isolated":
+        raise SystemExit("--knockout-patch is for --gate stub (with --gate isolated the operator places D0)")
     gate_errs = gate_args_errors(a)
     if gate_errs:
         raise SystemExit("; ".join(gate_errs))
@@ -178,15 +206,7 @@ def main(argv=None):
             raise SystemExit("--gate isolated needs D0 at %s, placed by the operator (arm_operator.py provision)" % clone)
     else:
         shutil.rmtree(clone, ignore_errors=True)
-        CL.materialize(clone, a.repo)
-        for ko, k in sorted(KNOCKOUTS.items()):      # D0: every dev knockout at once, as SYSTEM's dev run
-            p = os.path.join(clone, k["file"])
-            with open(p) as f:
-                src = f.read()
-            if src.count(k["old"]) != 1:
-                raise SystemExit("%s does not apply" % ko)
-            with open(p, "w") as f:
-                f.write(src.replace(k["old"], k["new"]))
+        build_d0(clone, a.repo, KNOCKOUTS, a.knockout_patch, CL.materialize)
     d0_tree = CL.tree_id(clone) if callable(getattr(CL, "tree_id", None)) else None
     m1_arm = "R-label" if a.labels == "supplied" else "R-none"
     akw = json.loads(a.adapter_kwargs)
@@ -233,7 +253,7 @@ def main(argv=None):
     except S.GateTimeout as e:
         status = "INCONCLUSIVE: " + str(e)
     lj = led.to_json()
-    out = {"schema": "e2e1-arms-devrun/1", "arm": a.arm, "knockouts": sorted(KNOCKOUTS), "labels": a.labels, "status": status,
+    out = {"schema": "e2e1-arms-devrun/1", "arm": a.arm, "knockouts": [] if a.knockout_patch else sorted(KNOCKOUTS), "labels": a.labels, "status": status,
            "gate": gate.kind, "counts_toward_goal": False, "cap": a.cap, "salt": a.salt, "system_seed": sh.system_seed,
            "system_cand_cap": sh.system_cand_cap, "cap_unit": sysd["cap_unit"], "m1_vocabulary": sh.m1_vocabulary, "m1_arm": m1_arm,
            "traffic_sha256": sha_file(a.traffic), "holdout_sha256": sha_file(a.holdout) if a.gate == "stub" else None,
@@ -258,6 +278,8 @@ def main(argv=None):
                           "in-sample" if (a.dev_logs or a.witnesses) else "no dev-derived state"),
            "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}, key=str),
            "per_gap": per_gap(sh), "dev_set_gap_ids": getattr(sh, "m1_gap_ids", None)}
+    if a.knockout_patch:                         # recorded only when given: a builtin-set output keeps its keys
+        out["knockout_patches"] = [{"path": os.path.abspath(p), "sha256": sha_file(p)} for p in a.knockout_patch]
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=str)
     ro = out["readout"]["1.0"]
