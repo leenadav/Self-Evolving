@@ -184,12 +184,45 @@ class TimeoutCensus(unittest.TestCase):
         import dev_run as DR
         sh = T.S.EvoShim(HangProto(), T.FakeGate(), clock=lambda s: None)
         ev = T.R.run_arm("FRESH-M2", sh, 20, T.SALT, T.triage).to_json()["events"]          # flag OFF
-        got = DR.replay_timeouts_by_item(ev, sh)
+        got = DR.replay_timeouts_by_item(sh)
+        self.assertEqual(sum(got.values()), sum(1 for e in ev if e["op"] == "dev"))
         self.assertEqual(sorted(got.values()), [3, 3])                                    # 3 distinct hung diffs per gap
         sh3 = T.S.EvoShim(HangProto(), T.FakeGate(), clock=lambda s: None)
         ev3 = T.R.run_arm("FRESH-M2", sh3, 20, T.SALT, T.triage, replay_timeout_budget=3).to_json()["events"]
         stops = {e["item"]: e["replay_timeouts"] for e in ev3 if e["op"] == "timeout_budget"}
         self.assertEqual(stops, {k: v for k, v in got.items() if v >= 3})                 # the stop counts what the census counts
+
+
+class SameEditTwoItems(T.FakeProto):
+    """The same diffs in both gaps; only the gap with input "a" hangs (CF finding on cb2795cb)."""
+
+    def candidates(self, gap, know):
+        return [{"candidate_id": "c%d-%s" % (i, gap["gap_id"]), "diff": "--- same %d" % i, "template": "const",
+                 "meta": {"site": "s%d" % i, "constants": ["0x%02x" % (16 * i)], "atoms": ["const_replace"]}} for i in range(3)]
+
+    def dev_verify(self, art, gap, observations=None):
+        if gap["input_cluster"]["input_ids"] == ["a"]:
+            return HangProto.dev_verify(self, art, gap)
+        return {"verdict": "INVALID", "trace": {"gain": 0}, "witnesses": []}
+
+
+class SameEditCensus(unittest.TestCase):
+    def test_an_edit_checked_in_two_items_keeps_each_items_own_result(self):
+        import dev_run as DR
+        sh = T.S.EvoShim(SameEditTwoItems(), T.FakeGate(), clock=lambda s: None)
+        ev = T.R.run_arm("FRESH-M2", sh, 20, T.SALT, T.triage).to_json()["events"]
+        hung = T.S.gap_key({"input_cluster": {"input_ids": ["a"]}})
+        edits = {}
+        for e in ev:
+            if e["op"] == "dev":
+                edits.setdefault(e["edit"], set()).add(e["item"])
+        self.assertTrue(any(len(v) == 2 for v in edits.values()))     # the same edit was dev-checked in both items
+        got = DR.replay_timeouts_by_item(sh)
+        self.assertEqual(got[hung], 3)
+        self.assertEqual([v for k, v in got.items() if k != hung], [0])
+        # the old after-the-run recomputation from the edit-keyed cache would have given the other item 3 as well
+        late = sum(1 for e in ev if e["op"] == "dev" and e["item"] != hung and sh.dev_timed_out(None, {"edit": e["edit"]}))
+        self.assertNotEqual(late, 0)
 
 
 class CheckSetup(unittest.TestCase):

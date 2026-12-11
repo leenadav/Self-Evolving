@@ -126,13 +126,14 @@ def per_gap(sh):
     return out
 
 
-def replay_timeouts_by_item(events, shim):
-    """{item: n} over the ledger's charged dev events whose dev check timed out, by shim.dev_timed_out: the very test the
-    --replay-timeout-budget stop counts, so an OFF census and the stop use one measure. Items with none are listed with 0."""
+def replay_timeouts_by_item(shim):
+    """{item: n}: per item, the dev checks whose replay timed out, by shim.dev_timed_out read right after each check (the
+    shim's dev_timeout_log), the very test the --replay-timeout-budget stop counts at that moment. Taken at the check, not
+    recomputed after the run, so an edit dev-checked in two items keeps each item's own result (CF on #443 cb2795cb).
+    Items with dev checks and none timed out are listed with 0."""
     out = {}
-    for e in events:
-        if e.get("op") == "dev":
-            out[e["item"]] = out.get(e["item"], 0) + (1 if shim.dev_timed_out(None, {"edit": e["edit"]}) else 0)
+    for item, _, timed_out in shim.dev_timeout_log:
+        out[item] = out.get(item, 0) + (1 if timed_out else 0)
     return out
 
 
@@ -275,7 +276,7 @@ def main(argv=None):
            "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}, key=str),
            "per_gap": per_gap(sh), "dev_set_gap_ids": getattr(sh, "m1_gap_ids", None)}
     if a.record_replay_timeouts:                 # record-only; the run itself is unchanged
-        out["replay_timeouts_by_item"] = replay_timeouts_by_item(lj["events"], sh)
+        out["replay_timeouts_by_item"] = replay_timeouts_by_item(sh)
     if a.replay_timeout_budget is not None:      # recorded only when on: a flag-off output keeps its keys
         out["replay_timeout_budget"] = a.replay_timeout_budget
     with open(a.out, "w") as f:
