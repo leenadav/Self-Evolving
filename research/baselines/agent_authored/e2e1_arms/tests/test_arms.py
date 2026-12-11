@@ -1461,6 +1461,92 @@ class OperatorCapsTests(unittest.TestCase):
         self.assertTrue(DR.m2_errors(None, {}, 200))
 
 
+class ArmPositionsTests(unittest.TestCase):
+    """arm_positions.py (BUILD SPRINT 1, PR E): the offline pick equals what the arm runner itself does when every earlier
+    candidate fails its dev check and the target is the first one to pass."""
+
+    def _doc(self, n=15, target=9):
+        lst = [{"candidate_id": "o%02d" % i, "diff": "--- a\n+++ b\n-x %d\n+y %d\n" % (i, i),
+                "template": ("one_atom_replace", "value_set_extend", "bound")[i % 3],
+                "meta": {"value": "0x%02x" % i}} for i in range(n)]
+        return {"gap_id": "G1", "target_id": "o%02d" % target, "cluster": "unknown_verdict", "list": lst,
+                "spec_constants": ["0x04", "0x09"]}
+
+    def _runner_pick(self, arm, cands, target_id, table=None):
+        class Replay(object):
+            def __init__(self):
+                self.devs = []
+
+            def items(self):
+                return [{"id": "G1", "evidence": dict(GAP_EV), "cluster": "unknown_verdict"}]
+
+            def candidates(self, item):
+                return [dict(c) for c in cands]
+
+            def spec_constants(self, item):
+                return {"0x04", "0x09"}
+
+            def build(self, c):
+                return True
+
+            def dev_verify(self, item, c):
+                self.devs.append(c["_id"])
+                return "VALID" if c["_id"] == target_id else "INVALID"
+
+            def submit(self, item, c):
+                return {"accept": c["_id"] == target_id, "reason_class": "no_gain"}
+
+            def admit(self, item, c):
+                pass
+        ad = Replay()
+        led = A.Ledger(arm, SALT, 10 ** 6)
+        st = R.ArmState(arm, table=table)
+        R._run(arm, ad, 10 ** 6, SALT, triage, st, led, None)
+        return ad.devs.index(target_id) + 1
+
+    def test_offline_pick_equals_the_runner_for_each_arm(self):
+        import arm_positions as AP
+        table = P.table_from_dev_logs(DEV_LOGS, 1)
+        doc = self._doc()
+        item, cands = AP.arm_candidates(doc)
+        self.assertEqual(len(cands), 15)
+        for arm in ("FRESH-M2", "SPEC-FRESH", "FRESH-STRONG", "CONVENTIONAL"):
+            for t in ("o00", "o04", "o09", "o14"):
+                got = AP.pick_of(arm, cands, t, item["cluster"], SALT, doc["spec_constants"], table if arm == "CONVENTIONAL" else None)
+                self.assertEqual(got, self._runner_pick(arm, cands, t, table if arm == "CONVENTIONAL" else None), (arm, t))
+
+    def test_positions_report_counts_only_and_absent_target(self):
+        import arm_positions as AP
+        out = AP.positions(self._doc(), 8, SALT, table=P.table_from_dev_logs(DEV_LOGS, 1))
+        self.assertEqual(sorted(out["arms"]), ["CONVENTIONAL", "FRESH-M2", "FRESH-STRONG", "SPEC-FRESH"])
+        for r in out["arms"].values():
+            self.assertEqual(r["checks_to_submit_target"], r["pick"] + 2)
+            self.assertEqual(r["within_cap"], r["pick"] + 2 <= 8)
+        self.assertNotIn("diff", json.dumps(out))
+        self.assertFalse(AP.positions(dict(self._doc(), target_id="zz"), 8, SALT)["target_in_list"])
+
+    def test_vacuous_candidates_come_last_and_duplicates_are_dropped(self):
+        import arm_positions as AP
+        doc = self._doc(n=6, target=5)
+        doc["list"].append(dict(doc["list"][0], candidate_id="dup"))            # same diff: one arm candidate
+        _, cands = AP.arm_candidates(doc, vacuous=lambda d: "+y 5" in d)
+        self.assertEqual(len(cands), 6)
+        self.assertEqual(AP.pick_of("FRESH-M2", cands, "o05", "c", SALT), 6)   # the vacuous target is tried last
+
+    def test_self_test_and_cli(self):
+        import arm_positions as AP
+        AP.main(["--self-test"])
+        d = tempfile.mkdtemp()
+        try:
+            p = os.path.join(d, "g.json")
+            with open(p, "w") as f:
+                json.dump(self._doc(), f)
+            with self.assertRaises(SystemExit):
+                AP.main(["--list", p, "--cap", "8", "--edv0", d])            # STATIC needs --history too
+        finally:
+            shutil.rmtree(d)
+
+
 class FreshGateRootTests(unittest.TestCase):
     def test_a_run_refuses_a_used_gate_root(self):
         import arm_operator as OP
