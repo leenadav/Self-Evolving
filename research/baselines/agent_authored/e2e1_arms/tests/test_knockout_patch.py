@@ -15,7 +15,11 @@ BASE = {"go/a.go": "package a\n\nconst X = 1\nconst Y = 2\n", "go/b.go": "packag
 KO = {"ko-x": {"file": "go/a.go", "old": "const X = 1", "new": "const X = 9"}}
 
 
-def materialize(dest, repo=None):
+CALLS = []
+
+
+def materialize(dest, repo=None, *base):
+    CALLS.append(base)
     for rel, src in BASE.items():
         p = os.path.join(dest, rel)
         os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -79,12 +83,23 @@ class KnockoutPatch(unittest.TestCase):
         with open(D.__file__) as f:
             self.assertIn(cmd, f.read())
 
+    def test_base_is_passed_to_materialize_as_system_does_and_absent_keeps_the_old_call(self):
+        """Owner finding F1: SYSTEM's dev_run materializes D0 at --base; absent, the call is the old two-argument one."""
+        with tempfile.TemporaryDirectory() as d:
+            del CALLS[:]
+            D.build_d0(os.path.join(d, "c1"), None, KO, [], materialize)
+            D.build_d0(os.path.join(d, "c2"), None, KO, [], materialize, "e5c0f90")
+            self.assertEqual(CALLS, [(), ("e5c0f90",)])
+        with open(SYSTEM_DEV_RUN) as f:
+            self.assertIn("CL.materialize(clone, a.repo, a.base)", f.read())
+
     def test_refused_with_the_isolated_gate(self):
         argv = ["--arm", "FRESH-M2", "--edv0", "x", "--traffic", "t", "--work", "w", "--cap", "1", "--salt", "s", "--seed", "0",
-                "--cand-cap", "1", "--m2-max-candidates", "1", "--out", "o", "--gate", "isolated", "--knockout-patch", "k.patch"]
-        with self.assertRaises(SystemExit) as cm:
-            D.main(argv)
-        self.assertIn("--knockout-patch is for --gate stub", str(cm.exception))
+                "--cand-cap", "1", "--m2-max-candidates", "1", "--out", "o", "--gate", "isolated"]
+        for extra in (["--knockout-patch", "k.patch"], ["--base", "e5c0f90"]):
+            with self.assertRaises(SystemExit) as cm:
+                D.main(argv + extra)
+            self.assertIn("are for --gate stub", str(cm.exception))
 
 
 if __name__ == "__main__":

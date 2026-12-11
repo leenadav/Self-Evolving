@@ -126,11 +126,15 @@ def per_gap(sh):
     return out
 
 
-def build_d0(clone, repo, knockouts, patches, materialize):
+def build_d0(clone, repo, knockouts, patches, materialize, base=None):
     """D0 for the stub gate, as SYSTEM's run/dev_run.py builds it: the pinned base, then EITHER every unified-diff knockout
     in `patches` (SYSTEM's --knockout-patch: `patch -p1 --forward --batch -s`, in the given order) OR, when none is given,
-    every builtin dev knockout at once (the set-1 path, unchanged)."""
-    materialize(clone, repo)
+    every builtin dev knockout at once (the set-1 path, unchanged). `base`: SYSTEM's --base (a pinned base commit), passed to
+    materialize the same way; None keeps the default pin (the call is then exactly as before)."""
+    if base is None:
+        materialize(clone, repo)
+    else:
+        materialize(clone, repo, base)
     if patches:
         import subprocess
         for pf in patches:
@@ -185,9 +189,13 @@ def main(argv=None):
     ap.add_argument("--knockout-patch", action="append", default=[],
                     help="--gate stub only: a unified-diff knockout for D0, as SYSTEM's dev_run --knockout-patch (repeatable); "
                          "given, it replaces the builtin dev knockouts; recorded in the output only when given")
+    ap.add_argument("--base", help="--gate stub only: SYSTEM's --base (pinned base commit of D0), as the harness passes it; "
+                                    "default: the pinned default base, as before")
+    ap.add_argument("--expect-d0-tree", help="refuse the run unless D0's tree id starts with this (the recorded SYSTEM D0 of the "
+                                             "set, e.g. DK5 run 6); the loop-vs-classifier tree lesson of 7 Dec")
     a = ap.parse_args(argv)
-    if a.knockout_patch and a.gate == "isolated":
-        raise SystemExit("--knockout-patch is for --gate stub (with --gate isolated the operator places D0)")
+    if (a.knockout_patch or a.base) and a.gate == "isolated":
+        raise SystemExit("--knockout-patch and --base are for --gate stub (with --gate isolated the operator places D0)")
     gate_errs = gate_args_errors(a)
     if gate_errs:
         raise SystemExit("; ".join(gate_errs))
@@ -206,8 +214,10 @@ def main(argv=None):
             raise SystemExit("--gate isolated needs D0 at %s, placed by the operator (arm_operator.py provision)" % clone)
     else:
         shutil.rmtree(clone, ignore_errors=True)
-        build_d0(clone, a.repo, KNOCKOUTS, a.knockout_patch, CL.materialize)
+        build_d0(clone, a.repo, KNOCKOUTS, a.knockout_patch, CL.materialize, a.base)
     d0_tree = CL.tree_id(clone) if callable(getattr(CL, "tree_id", None)) else None
+    if a.expect_d0_tree and not str(d0_tree or "").startswith(a.expect_d0_tree):
+        raise SystemExit("D0 tree %s is not the expected SYSTEM D0 %s: refused" % (d0_tree, a.expect_d0_tree))
     m1_arm = "R-label" if a.labels == "supplied" else "R-none"
     akw = json.loads(a.adapter_kwargs)
     if a.e2e1_protocols_md:
@@ -280,6 +290,10 @@ def main(argv=None):
            "per_gap": per_gap(sh), "dev_set_gap_ids": getattr(sh, "m1_gap_ids", None)}
     if a.knockout_patch:                         # recorded only when given: a builtin-set output keeps its keys
         out["knockout_patches"] = [{"path": os.path.abspath(p), "sha256": sha_file(p)} for p in a.knockout_patch]
+    if a.base:
+        out["base"] = a.base
+    if a.expect_d0_tree:
+        out["expect_d0_tree"] = {"prefix": a.expect_d0_tree, "d0_tree": d0_tree, "equal": True}
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=str)
     ro = out["readout"]["1.0"]
