@@ -177,8 +177,10 @@ def _signal_replay(artifact, cases, timeout, cap_s=SIGNAL_ISOLATION_CAP_S):
 
 
 def _signal_reader_version():
-    """sha256[:8] of this reader's own code (flags + replay), so a cached signals file from another definition is never reused."""
-    return hashlib.sha256((inspect.getsource(_signal_flags) + inspect.getsource(_signal_replay)).encode()).hexdigest()[:8]
+    """sha256[:8] of this reader's own code (flags + replay) and the constants it uses (_NO_MATCH, the isolation cap), so a cached
+    signals file from another definition is never reused."""
+    return hashlib.sha256((inspect.getsource(_signal_flags) + inspect.getsource(_signal_replay) + repr(_NO_MATCH)
+                           + repr(SIGNAL_ISOLATION_CAP_S)).encode()).hexdigest()[:8]
 
 
 def _stage_failure(iid, proj):
