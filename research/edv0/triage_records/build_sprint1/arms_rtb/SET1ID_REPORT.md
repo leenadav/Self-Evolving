@@ -37,3 +37,9 @@
 
 ## Rule for the DK5 OFF runs (fixed now, before they run)
 A replay timeout is a dev event with verdict UNKNOWN and submittable false, cross-checked against an adapter `replay` cost entry of 290 s or more. The two counts are reported side by side, and the conditional N3 rule uses the smaller of the two.
+
+## Erratum (11 Dec, about 23:30Z; agreed with the CF)
+- The plan (ARMS_PARITY_PLAN_RTB §2 step 2) said the normalisation removes only cpu_s, elapsed_s and gate_cpu_s. The cleared runner (5173c28d, as its docstring says) dropped every key containing "cpu" or "elapsed", and so also `acquisition_cpu_s`. The CF's acceptance read the plan's wording, not the runner's.
+- **as_cleared reading** (the runner's rule): equal for both arms, as in the table above.
+- **strict reading** (only cpu_s, elapsed_s and gate_cpu_s dropped), measured on the same out files: both arms differ ONLY in acquisition CPU timing keys. That is `acquisition_cpu_s` in the ledger events, from index 6, and `per_item_acquisition_cpu_s` and `items[].acquisition_cpu_s` in the readout.
+- So the identity claim is "**equal apart from acquisition CPU timing**", not "byte-equal". A strict-only equality cannot hold for runs that measure CPU time, so this is not a defect of the flag-off identity.
