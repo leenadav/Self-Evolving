@@ -125,7 +125,7 @@ Other:
 ## Status
 
 - Code, accounting, readouts, shim, freeze manifest and the checks of the CF and the PI: `tests/test_arms.py`
-  (`python3 -B -m unittest tests.test_arms`, 90 tests).
+  (`python3 -B -m unittest tests.test_arms`, 85 tests).
 - Dev runs (stub gate, not counted) on SYSTEM freeze head 84cab5c with the counted adapter setting are in
   `/mnt/project-files/e2e1_arms_dev/` (not in git: the witnesses carry raw traffic hex).
 
