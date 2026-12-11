@@ -1,6 +1,6 @@
 # Provenance
 
-Source: edv0/triage_plan/step8/harness/ (project files). Byte-identical except the two files below (a hidden-folder id replaced by zeros in a test string; the fragment `e2e1_hidden_` is what the forbidden-path check matches, so behaviour is unchanged).
+Source: edv0/triage_plan/step8/harness/ (project files). Byte-identical except the two files below (the 12-hex id after `e2e1_hidden_` replaced by zeros in a test string, value not printed; the fragment `e2e1_hidden_` is what the forbidden-path check matches, so behaviour is unchanged).
 
 | file | source sha256 | repo sha256 | same |
 |---|---|---|---|
@@ -16,12 +16,12 @@ Source: edv0/triage_plan/step8/harness/ (project files). Byte-identical except t
 | tu_union.py | 3d84339be419f8e8e6747103f497137cab2cffeac4cf3a081e9aebbf4614250f | 3d84339be419f8e8e6747103f497137cab2cffeac4cf3a081e9aebbf4614250f | yes |
 
 ## Diff (source -> repo)
+The removed lines are not shown, because they hold the id that was redacted. The added lines are:
 ```diff
 @@ -604,7 +604,7 @@
  
  def self_test():
      import tempfile
--    assert bad_path("/mnt/project-files/e2e1_hidden_f8560662ae93/x") and not bad_path("/x/dk4.jsonl")
 +    assert bad_path("/mnt/project-files/e2e1_hidden_0000000000/x") and not bad_path("/x/dk4.jsonl")
      with tempfile.TemporaryDirectory() as d:
          p = os.path.join(d, "run.jsonl")
@@ -30,7 +30,6 @@ Source: edv0/triage_plan/step8/harness/ (project files). Byte-identical except t
              setattr(Hn, k, v)
  
  res["baseline_ok"] = pf(dict(spec))["ok"]
--res["refuse_forbidden_traffic"] = not pf(dict(spec, traffic="/mnt/project-files/e2e1_hidden_f8560662ae93/x.jsonl"))["ok"]
 +res["refuse_forbidden_traffic"] = not pf(dict(spec, traffic="/mnt/project-files/e2e1_hidden_0000000000/x.jsonl"))["ok"]
  bad = os.path.join(tmp, "bad.patch")
  open(bad, "w").write("--- a/go/nonexistent.go\n+++ b/go/nonexistent.go\n@@ -1 +1 @@\n-x\n+y\n")
