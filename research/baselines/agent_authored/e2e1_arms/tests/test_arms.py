@@ -1461,6 +1461,103 @@ class OperatorCapsTests(unittest.TestCase):
         self.assertTrue(DR.m2_errors(None, {}, 200))
 
 
+class LocWidenTests(unittest.TestCase):
+    """BUILD SPRINT 1 PR E part 1: SYSTEM's --loc-widen (PR C: Run(loc_widen=...), localize.widen_sites in Run.localize)
+    reaches every arm through the bound Run; with "none" nothing changes."""
+
+    def tree(self, widen=True):
+        d = SystemOrderTests.tree(SystemOrderTests())
+        if widen:
+            with open(os.path.join(d, "run", "localize.py"), "a") as f:
+                f.write("WIDEN_RULES = ('W1', 'W2-10', 'W2-30', 'W2-60', 'W3')\n"
+                        "def widen_sites(sites, rule, files):\n"
+                        "    n = int(rule.split('-')[1]) if rule.startswith('W2-') else 100\n"
+                        "    return [dict(st, start_line=max(1, st['start_line'] - n), end_line=st['end_line'] + n,\n"
+                        "                 widened_from=[st['start_line'], st['end_line']], widen_rule=rule) for st in sites]\n")
+            p = os.path.join(d, "run", "edv0.py")
+            src = open(p).read()
+            src = src.replace("def __init__(self, adapter, gate, log_path, cand_cap, seed=0):\n        pass\n",
+                              "def __init__(self, adapter, gate, log_path, cand_cap, seed=0, loc_widen='none'):\n"
+                              "        self.loc_widen = loc_widen\n")
+            src = src.replace("        return dict(m1, sites=fs + list(m1.get('sites') or []))\n",
+                              "        sites = fs + list(m1.get('sites') or [])\n"
+                              "        if getattr(self, 'loc_widen', 'none') != 'none':\n"
+                              "            sites = LZ.widen_sites(sites, self.loc_widen, {})\n"
+                              "        return dict(m1, sites=sites)\n")
+            open(p, "w").write(src)
+        return d
+
+    def _sites(self, d, loc_widen, arm_localize=True):
+        sysd = S.load_system(d, seed=0, expect_cand_cap=40, loc_widen=loc_widen)
+        seen = []
+
+        class Pr(FakeProto):
+            def candidates(self, gap, know):
+                seen.append([(st.get("path"), st.get("start_line"), st.get("end_line")) for st in gap.get("sites") or []])
+                return FakeProto.candidates(self, gap, know)
+        sh = S.EvoShim(Pr(), FakeGate(), clock=lambda s: None, system=sysd, arm_localize=arm_localize)
+        it = [i for i in sh.items() if i["id"] == "G:b,c"][0]
+        sh.candidates(it)
+        return sysd, seen[-1]
+
+    def test_arms_get_systems_widened_sites_and_none_is_unchanged(self):
+        d = self.tree()
+        try:
+            sysd, wide = self._sites(d, "W2-10")
+            self.assertEqual(sysd["loc_widen"], "W2-10")
+            self.assertEqual(wide, [("fam.go", 1, 19)])                     # SYSTEM's own widen_sites, rule W2-10
+            for m in [m for m in sys.modules if m in ("run", "core") or m.startswith(("run.", "core."))]:
+                del sys.modules[m]
+            sysd0, plain = self._sites(d, "none")
+            self.assertEqual(plain, [("fam.go", 1, 9)])
+            self.assertEqual(sysd0["loc_widen"], "none")
+        finally:
+            SystemOrderTests.cleanup(SystemOrderTests(), d)
+
+    def test_none_leaves_the_bound_run_as_before(self):
+        d = self.tree()
+        try:
+            sysd = S.load_system(d, seed=0, expect_cand_cap=40)          # default: none
+            sysd_none = S.load_system(d, seed=0, expect_cand_cap=40, loc_widen="none")
+            self.assertEqual(sysd["loc_widen"], "none")
+            self.assertEqual(sorted(sysd), sorted(sysd_none))
+        finally:
+            SystemOrderTests.cleanup(SystemOrderTests(), d)
+
+    def test_a_tree_without_widen_or_an_unknown_rule_is_refused(self):
+        d = self.tree(widen=False)
+        try:
+            self.assertEqual(S.load_system(d, seed=0, expect_cand_cap=40, loc_widen="none")["loc_widen"], "none")
+            with self.assertRaises(ValueError):
+                S.load_system(d, seed=0, expect_cand_cap=40, loc_widen="W1")
+        finally:
+            SystemOrderTests.cleanup(SystemOrderTests(), d)
+        d = self.tree()
+        try:
+            with self.assertRaises(ValueError):
+                S.load_system(d, seed=0, expect_cand_cap=40, loc_widen="W9")
+        finally:
+            SystemOrderTests.cleanup(SystemOrderTests(), d)
+
+    def test_widen_without_arm_localize_is_refused(self):
+        d = self.tree()
+        try:
+            sysd = S.load_system(d, seed=0, expect_cand_cap=40, loc_widen="W1")
+            with self.assertRaises(ValueError):
+                S.EvoShim(FakeProto(), FakeGate(), clock=lambda s: None, system=sysd, arm_localize=False)
+        finally:
+            SystemOrderTests.cleanup(SystemOrderTests(), d)
+
+    def test_dev_run_records_the_rule_only_when_on_and_check_setup_compares_it(self):
+        import check_setup as CS
+        import dev_run as DR
+        self.assertEqual(DR.loc_widen_record("none"), {})
+        self.assertEqual(DR.loc_widen_record("W3"), {"loc_widen": "W3"})
+        base = {"adapter_kwargs": {}, "adapter_meta": {"x": 1}}
+        self.assertEqual(CS.compare([("a", base), ("b", dict(base))]), [])
+        self.assertTrue(any("loc_widen" in e for e in CS.compare([("a", base), ("b", dict(base, loc_widen="W1"))])))
+
+
 class ArmPositionsTests(unittest.TestCase):
     """arm_positions.py (BUILD SPRINT 1, PR E): the offline pick equals what the arm runner itself does when every earlier
     candidate fails its dev check and the target is the first one to pass."""
