@@ -1,0 +1,18 @@
+# Secret scan configuration for research/ci (ci.yml static job: gitleaks over the whole history of the checked-out
+# commit). The repository is public, so a committed credential is a leak even if a later commit removes it.
+# gitleaks' default rules, plus an allow-list of values that the read findings showed are not secrets. Each entry
+# matches the whole reported value only (regexTarget = "secret"), never a file path, so a real key in the same file
+# still fails. Never add a real secret here: rotate it, then remove it from history.
+title = "Self-Evolving secret scan"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Not secrets: sha256 digests (freeze manifests, ledgers), the RFC 6455 sample WebSocket key in Go test traffic, Wireshark field names in the public spec registry"
+regexTarget = "secret"
+regexes = [
+  '''^[0-9a-f]{64}$''',
+  '''^dGhlIHNhbXBsZSBub25jZQ==$''',
+  '''^(mip6optbradvice|spnego-krb5-wrap)$''',
+]
