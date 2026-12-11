@@ -159,6 +159,9 @@ def main(argv=None):
     ap.add_argument("--adapter-kwargs", default="{}",
                     help="JSON kwargs for ProtocolAdapter, identical to SYSTEM's (E2E-1: go_only, local_go_test, "
                          "protocols_md); passed to the learner adapter only, recorded with run_meta")
+    ap.add_argument("--replay-timeout-budget", type=int, default=None,
+                    help="SYSTEM's --replay-timeout-budget N (opt-in, dev only): after N timed-out dev replays an item stops "
+                         "(abstain reason timeout_budget); recorded in the output only when given")
     a = ap.parse_args(argv)
     gate_errs = gate_args_errors(a)
     if gate_errs:
@@ -229,7 +232,7 @@ def main(argv=None):
     search_log = []
     status = "complete"
     try:
-        R._run(a.arm, sh, a.cap, a.salt, triage, st, led, search_log)
+        R._run(a.arm, sh, a.cap, a.salt, triage, st, led, search_log, replay_timeout_budget=a.replay_timeout_budget)
     except S.GateTimeout as e:
         status = "INCONCLUSIVE: " + str(e)
     lj = led.to_json()
@@ -258,6 +261,8 @@ def main(argv=None):
                           "in-sample" if (a.dev_logs or a.witnesses) else "no dev-derived state"),
            "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}, key=str),
            "per_gap": per_gap(sh), "dev_set_gap_ids": getattr(sh, "m1_gap_ids", None)}
+    if a.replay_timeout_budget is not None:      # recorded only when on: a flag-off output keeps its keys
+        out["replay_timeout_budget"] = a.replay_timeout_budget
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=str)
     ro = out["readout"]["1.0"]

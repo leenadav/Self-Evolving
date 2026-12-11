@@ -56,6 +56,14 @@ exhausted without an accept (spec 9B).
 - Readouts at 50/75/100% of the per-item cap by prefix replay (no in-flight credit). `run_full` also runs each level as
   its own capped run and reports where prefix replay is inexact (CONVENTIONAL's online T can learn from checks past the
   prefix; a later item may be searched on a detector the prefix would not have admitted).
+- Replay-timeout budget (opt-in, dev only; arms parity for SYSTEM's `--replay-timeout-budget`, plan
+  ARMS_PARITY_PLAN_RTB 98d14e61): `dev_run.py --replay-timeout-budget N` (`run_arm`/`run_full` `replay_timeout_budget=N`).
+  After an item's N-th charged dev check whose replay timed out (the shared adapter's trace key `replay_timeout`, read by
+  `EvoShim.dev_timed_out`), the runner writes `timeout_budget` (uncharged) and `abstain` reason `timeout_budget`, and the
+  item stops. Off (the default) the ledger is byte-equal to before (tests/golden_rtb_off.json, recorded before the
+  change). A stop leaves CONVENTIONAL's carried table without the item's later outcomes, so later items can be ordered
+  differently: a lever effect. check_setup: absent everywhere = off; otherwise the same N in every run and, with
+  `--counted`, in SYSTEM's run_start (`--system-run-start`). Not a counted setting.
 
 ## Freeze before any E2E-1 draw (spec 9I)
 

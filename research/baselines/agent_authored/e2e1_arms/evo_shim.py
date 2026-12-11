@@ -431,6 +431,11 @@ class EvoShim(object):
         """CPU of this gap's knowledge acquisition (the adapter's M2 run), measured around acquire()."""
         return round(self._cpu_acq.get(item["id"], 0.0), 6)
 
+    def dev_timed_out(self, item, cand):
+        """True iff this candidate's dev check hit the shared adapter's replay timeout (its trace key "replay_timeout", the
+        key SYSTEM's _scan counts for --replay-timeout-budget). Read only by the runner when that budget is on."""
+        return bool(((self._dev.get(cand["edit"]) or {}).get("trace") or {}).get("replay_timeout"))
+
     def dev_submittable(self, cand):
         """SYSTEM's Run.submittable on this candidate's dev result when bound; else verdict == VALID."""
         r = self._dev[cand["edit"]]
