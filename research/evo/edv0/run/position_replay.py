@@ -18,9 +18,12 @@ acquire, meters): the replay refuses such a ledger.
 
   position_replay.py --ledger RUN.jsonl --gap GAP_KEY --work DIR --traffic T --holdout H --repo R --base B
                      [--knockout-patch P ...] [--loc-widen none|W1|W2-10|W2-30|W2-60|W3]
-                     (--target-diff FILE | --target-id oXXXXXXXXXXXXXXXX) --out OUT.json
-Output: {target_id, loc_widen, position (1-based, first occurrence in the full order), distinct_position, n_order, n_distinct,
-checks{...}, order_ids}. Python 3.9, standard library only."""
+                     (--target-diff FILE | --target-id oXXXXXXXXXXXXXXXX)... --out OUT.json
+Output: {target_ids, loc_widen, targets{id: {position (1-based, first occurrence in the full order), distinct_position,
+recorded_position}}, n_order, n_distinct, checks{...}, order_ids}.
+
+The order is the loop's own: the replay calls Run.round -> Run.acquire, which orders with core.observe.order_candidates and the
+key in run/edv0.py; nothing here re-implements ordering. Python 3.9, standard library only."""
 import argparse
 import hashlib
 import json
@@ -114,17 +117,18 @@ def main(argv=None):
     ap.add_argument("--base", required=True)
     ap.add_argument("--knockout-patch", action="append", default=[])
     ap.add_argument("--loc-widen", default="none", choices=list(LZ.WIDEN_RULES))
-    t = ap.add_mutually_exclusive_group(required=True)
-    t.add_argument("--target-diff")
-    t.add_argument("--target-id")
+    ap.add_argument("--target-diff", action="append", default=[], help="a target candidate's diff file (repeatable)")
+    ap.add_argument("--target-id", action="append", default=[], help="a target candidate id oXXXXXXXXXXXXXXXX (repeatable)")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    tid = a.target_id or target_id(open(a.target_diff).read())
+    tids = list(a.target_id) + [target_id(open(p).read()) for p in a.target_diff]
+    if not tids:
+        ap.error("give at least one --target-id or --target-diff")
     start, before, kh_rec, order_rec = read_ledger(a.ledger, a.gap)
     used = [k for k in REFUSED_FLAGS if start.get(k)]
     if used:
         raise SystemExit("the recorded run used opt-in flags this replay does not reproduce: %s" % used)
-    out = {"target_id": tid, "gap": a.gap, "loc_widen": a.loc_widen, "checks": {}, "ledger_sha256": hashlib.sha256(open(a.ledger, "rb").read()).hexdigest()}
+    out = {"target_ids": tids, "gap": a.gap, "loc_widen": a.loc_widen, "checks": {}, "ledger_sha256": hashlib.sha256(open(a.ledger, "rb").read()).hexdigest()}
 
     def finish(code, reason=None):
         if reason:
@@ -192,8 +196,9 @@ def main(argv=None):
         out["checks"]["order_set_vs_recorded"] = {"missing": len(set(order_rec) - set(order)), "extra": len(set(order) - set(order_rec))}
     distinct = list(dict.fromkeys(order))
     out.update(order_ids=order, n_order=len(order), n_distinct=len(distinct),
-               position=(order.index(tid) + 1) if tid in order else None,
-               distinct_position=(distinct.index(tid) + 1) if tid in distinct else None)
+               targets={t: {"position": (order.index(t) + 1) if t in order else None,
+                            "distinct_position": (distinct.index(t) + 1) if t in distinct else None,
+                            "recorded_position": (order_rec.index(t) + 1) if order_rec and t in order_rec else None} for t in tids})
     return finish(0)
 
 
