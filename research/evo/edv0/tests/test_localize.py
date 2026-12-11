@@ -118,6 +118,23 @@ class RunLocalize(unittest.TestCase):
         self.assertEqual([s["path"] for s in reo], ["go/internal/framed/sessions.go", "go/internal/engine/hpack.go"])
         self.assertEqual(self.mk("off").localize(m1, "g")["sites"], m1["sites"])
 
+    def test_loc_widen_widens_the_family_sites_that_rank(self):
+        """PI ruling (a), 11 Dec: the family sites used for the order key are widened with the same rule, so a candidate in a
+        widened span keeps the rank of the family site it comes from (as in the LOC census). Flag off: unchanged."""
+        m1 = {"sites": [{"path": "go/internal/engine/hpack.go", "file": "engine/hpack.go", "start_line": 1, "end_line": 1}]}
+        off = self.mk("add")
+        off.localize(m1, "g")
+        fs0 = off.cur["family_sites"]
+        self.assertTrue(fs0)
+        self.assertNotIn("widen_rule", fs0[0])
+        for rule in ("W1", "W2-10", "W2-30", "W2-60", "W3"):
+            r = self.mk("add")
+            r.loc_widen = rule
+            sites = r.localize(m1, "g")["sites"]
+            fs = r.cur["family_sites"]
+            self.assertEqual(fs, LZ.widen_sites([dict(x) for x in fs0], rule, FILES), rule)
+            self.assertEqual(fs, sites[:len(fs)], rule)   # the family prefix of the widened localised list
+
 
 class Universe(unittest.TestCase):
     def test_ablation_flags_are_logged(self):
