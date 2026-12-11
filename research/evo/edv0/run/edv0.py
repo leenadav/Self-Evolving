@@ -141,7 +141,7 @@ class Run(object):
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
                  witness_order="dev_first", witness_store="live", threshold_search=False,
                  threshold_scope="localized", threshold_status=False, threshold_timeout=60, probe_triage=False, route_search=False, typed_admission=False, meters=False,
-                 typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None):
+                 typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None, replay_timeout_budget=None):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -204,6 +204,13 @@ class Run(object):
         # unmetered_events > 0. Do not quote a cost per admission from these without that.
         self.meters = bool(meters)
         self._meters = {}
+        # replay_timeout_budget (BUILD SPRINT 1 PR B, dev-only opt-in): after N candidate dev replays of one gap hit the replay
+        # timeout, that gap stops (stage "timeout_budget", status TIMEOUT_BUDGET) and the run goes on to the next gap; the
+        # continuation after a gate REJECT stops too. Every check already charged stays charged; the cap is unchanged.
+        # None (default): the frozen behaviour, nothing new is written.
+        if replay_timeout_budget is not None and (not isinstance(replay_timeout_budget, int) or replay_timeout_budget < 1):
+            raise ValueError("replay_timeout_budget must be a positive int or None")
+        self.replay_timeout_budget = replay_timeout_budget
         self.use_length_knowledge = bool(length_knowledge)   # False: the CF's dev-only ablation (with localize="off")
         if not isinstance(cand_cap, int) or cand_cap < 1:
             raise ValueError("cand_cap must be a positive int (checks per gap)")
@@ -244,7 +251,8 @@ class Run(object):
                                                        **({"meters": True} if self.meters else {}),
                                                        **({"triage_group": True} if self.triage_group else {}),
                                                        **({"floor_acquire": self.floor_acquire["variant"]} if self.floor_acquire else {}),
-                                                       **({"floor_independent_seeds": True} if self.floor_acquire and self.floor_acquire.get("independent") else {})})
+                                                       **({"floor_independent_seeds": True} if self.floor_acquire and self.floor_acquire.get("independent") else {}),
+                                                       **({"replay_timeout_budget": self.replay_timeout_budget} if self.replay_timeout_budget else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -756,7 +764,8 @@ class Run(object):
             cur["stage"] = "acquire:none"
             return None
         if chosen is None:
-            cur["stage"] = ("budget:exhausted" if tally["budget_exhausted"] and (tally.get("valid_unaffordable") or not (
+            cur["stage"] = ("timeout_budget" if tally.get("timeout_budget") else
+                            "budget:exhausted" if tally["budget_exhausted"] and (tally.get("valid_unaffordable") or not (
                 tally["dev_invalid"] or tally["dev_unknown"] or tally["witness_invalid"])) else
                             "build:all_failed" if tally["built"] == 0 else
                             "recheck:witness" if tally["witness_invalid"] == tally["built"] else
@@ -781,6 +790,8 @@ class Run(object):
         fixed-store comparison (spec v5 B4a). Same admission predicate either way: all witnesses VALID/UNKNOWN and dev
         submittable."""
         dev_first = self.witness_order == "dev_first"
+        if tally.get("timeout_budget"):   # the gap already stopped on its replay-timeout budget (opt-in): no continuation
+            return None
         for c in it:
             if dedupe and c["diff"] in built:
                 tally["duplicate_skipped"] = tally.get("duplicate_skipped", 0) + 1
@@ -818,6 +829,12 @@ class Run(object):
                 tally["replay_timeout"] = tally.get("replay_timeout", 0) + 1
                 self.store.append("verification", "acquired", {"stage": "replay_timeout", "gap": gap["id"], "candidate_id": c["candidate_id"],
                                                                "replay_timeout": tr["replay_timeout"]})
+                if self.replay_timeout_budget and tally["replay_timeout"] >= self.replay_timeout_budget:
+                    tally["timeout_budget"] = True
+                    self.store.append("verification", "acquired", {"stage": "timeout_budget", "status": "TIMEOUT_BUDGET", "gap": gap["id"],
+                                                                   "replay_timeouts": tally["replay_timeout"], "budget": self.replay_timeout_budget,
+                                                                   "checks": self.checks.get(gap["id"], 0), "cap": self.cap})
+                    break
             gin = self.gap_inputs(m1)
             for w in dv.get("witnesses", []):
                 if w.get("in_gap") or (w.get("input_hex") in gin) or (w.get("input_id") in gin):
