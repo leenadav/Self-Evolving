@@ -18,7 +18,8 @@ import time
 # only: a check SYSTEM does not buy, charged against the arm). A failed build is logged, not charged; a gate
 # submission is one check for every arm and SYSTEM (CF 21:16Z table; the loop lane adds it on SYSTEM's side). Without a
 # dev check, the submission is the candidate's verification.
-OPS = ("observe", "layout", "build", "dev", "submit", "witness", "generate", "triage", "admit", "abstain", "acquire", "gate_stop")
+OPS = ("observe", "layout", "build", "dev", "submit", "witness", "generate", "triage", "admit", "abstain", "acquire", "gate_stop",
+       "timeout_budget")   # timeout_budget: SYSTEM's --replay-timeout-budget stop, uncharged (only with the flag on)
 CHARGE_KINDS = ("m1_observation", "probe", "candidate_verified", "witness_recheck", "layout_check", "submission")
 
 

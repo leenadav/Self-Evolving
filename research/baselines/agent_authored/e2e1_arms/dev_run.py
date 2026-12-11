@@ -126,6 +126,17 @@ def per_gap(sh):
     return out
 
 
+def replay_timeouts_by_item(shim):
+    """{item: n}: per item, the dev checks whose replay timed out, by shim.dev_timed_out read right after each check (the
+    shim's dev_timeout_log), the very test the --replay-timeout-budget stop counts at that moment. Taken at the check, not
+    recomputed after the run, so an edit dev-checked in two items keeps each item's own result (CF on #443 cb2795cb).
+    Items with dev checks and none timed out are listed with 0."""
+    out = {}
+    for item, _, timed_out in shim.dev_timeout_log:
+        out[item] = out.get(item, 0) + (1 if timed_out else 0)
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--arm", required=True, choices=[a for a in R.ARMS if a != "NULL"])
@@ -159,6 +170,12 @@ def main(argv=None):
     ap.add_argument("--adapter-kwargs", default="{}",
                     help="JSON kwargs for ProtocolAdapter, identical to SYSTEM's (E2E-1: go_only, local_go_test, "
                          "protocols_md); passed to the learner adapter only, recorded with run_meta")
+    ap.add_argument("--replay-timeout-budget", type=int, default=None,
+                    help="SYSTEM's --replay-timeout-budget N (opt-in, dev only): after N timed-out dev replays an item stops "
+                         "(abstain reason timeout_budget); recorded in the output only when given")
+    ap.add_argument("--record-replay-timeouts", action="store_true",
+                    help="record-only: per item, the charged dev checks whose replay timed out, by the same test the budget "
+                         "stop uses (EvoShim.dev_timed_out); written to the output only when given")
     a = ap.parse_args(argv)
     gate_errs = gate_args_errors(a)
     if gate_errs:
@@ -229,7 +246,7 @@ def main(argv=None):
     search_log = []
     status = "complete"
     try:
-        R._run(a.arm, sh, a.cap, a.salt, triage, st, led, search_log)
+        R._run(a.arm, sh, a.cap, a.salt, triage, st, led, search_log, replay_timeout_budget=a.replay_timeout_budget)
     except S.GateTimeout as e:
         status = "INCONCLUSIVE: " + str(e)
     lj = led.to_json()
@@ -258,6 +275,10 @@ def main(argv=None):
                           "in-sample" if (a.dev_logs or a.witnesses) else "no dev-derived state"),
            "gap_ids": sorted({e["item"] for e in led.events if e["op"] == "observe"}, key=str),
            "per_gap": per_gap(sh), "dev_set_gap_ids": getattr(sh, "m1_gap_ids", None)}
+    if a.record_replay_timeouts:                 # record-only; the run itself is unchanged
+        out["replay_timeouts_by_item"] = replay_timeouts_by_item(sh)
+    if a.replay_timeout_budget is not None:      # recorded only when on: a flag-off output keeps its keys
+        out["replay_timeout_budget"] = a.replay_timeout_budget
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=str)
     ro = out["readout"]["1.0"]
