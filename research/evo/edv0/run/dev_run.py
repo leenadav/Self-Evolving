@@ -103,6 +103,8 @@ def main():
     ap.add_argument("--repo")
     ap.add_argument("--threshold-search", choices=["off", "localized", "tree"], default="off",
                     help="opt-in threshold search (run/threshold.py) and its scope; off = the frozen behaviour")
+    ap.add_argument("--threshold-status", action="store_true", help="dev-only, with --threshold-search: record the per-input probe status counts (hit / no-hit / TIMEOUT) in the ledger")
+    ap.add_argument("--threshold-timeout", type=int, default=60, help="per-input probe replay timeout in seconds (default 60, the earlier fixed value)")
     ap.add_argument("--route-search", action="store_true", help="dev-only, with --threshold-search: propose route-literal swaps at the probe's suspect guards (run/route.py)")
     ap.add_argument("--typed-admission", action="store_true", help="dev-only, record-only, with --threshold-search: type each admitted threshold edit EXACT-on-dev (R) / CLASS / abstain")
     ap.add_argument("--triage-group", action="store_true", help="dev-only, record-only (TRIAGE-1 step 1): for a gap under the triage floor, record the merged group the probe's guard terms give (uncharged, metered)")
@@ -162,7 +164,7 @@ def main():
                 length_knowledge=not a.no_length_knowledge, expect_m1_arm=a.expect_m1_arm,
                 gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None, after_reject=a.after_reject,
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
-                threshold_scope="tree" if a.threshold_search == "tree" else "localized", probe_triage=a.probe_triage,
+                threshold_scope="tree" if a.threshold_search == "tree" else "localized", threshold_status=a.threshold_status, threshold_timeout=a.threshold_timeout, probe_triage=a.probe_triage,
                 route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa,
                 **({"config_hint": dict(ch, option_inputs=len(ad.option_inputs))} if ch else {}))
     print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))

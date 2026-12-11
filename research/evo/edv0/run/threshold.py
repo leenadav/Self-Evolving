@@ -253,8 +253,19 @@ def positives(ad, m1, labels="supplied"):
     return sorted(ids)[:MAX_POSITIVES]
 
 
-def replay_stderr(ad, artifact, ids, timeout=60):
-    """{input_id: stderr} replaying each input alone through a probe build (so each hit belongs to one input)."""
+DEFAULT_TIMEOUT = 60   # seconds per input, the value before PR A; the default behaviour is unchanged
+STATUS_HIT, STATUS_NO_HIT, STATUS_TIMEOUT = "hit", "no-hit", "TIMEOUT"
+
+
+def status_counts(status):
+    """{hit, no-hit, TIMEOUT: n} over a {input_id: status} map (counts only)."""
+    return {s: sum(1 for v in status.values() if v == s) for s in (STATUS_HIT, STATUS_NO_HIT, STATUS_TIMEOUT)}
+
+
+def replay_stderr(ad, artifact, ids, timeout=DEFAULT_TIMEOUT, status=None):
+    """{input_id: stderr} replaying each input alone through a probe build (so each hit belongs to one input).
+    `status`, if a dict, is filled with {input_id: hit | no-hit | TIMEOUT}: a timed-out replay still returns "" in the result
+    (as before), but is no longer indistinguishable from a no-hit there. Without `status` nothing else changes."""
     from adapter.protocol import frames as FR, observe as OB
     out = {}
     with open(OB.content_for(artifact), "rb") as f:
@@ -273,8 +284,12 @@ def replay_stderr(ad, artifact, ids, timeout=60):
                 p = subprocess.run([artifact, "replay", "--cases", cp, "--out", os.path.join(tmp, "r.json")],
                                    capture_output=True, text=True, timeout=timeout, check=False)
                 out[iid] = p.stderr
+                if status is not None:
+                    status[iid] = STATUS_HIT if parse_hits(p.stderr) else STATUS_NO_HIT
             except subprocess.TimeoutExpired:
                 out[iid] = ""
+                if status is not None:
+                    status[iid] = STATUS_TIMEOUT
     return out
 
 
@@ -350,7 +365,7 @@ def term_line(line, t, c):
     return line.replace(m.group(2), cond, 1)
 
 
-def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, labels="supplied", typing=False):
+def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, labels="supplied", typing=False, probe_status=False, timeout=DEFAULT_TIMEOUT):
     """Run the threshold search over the localised sites. Returns (edits, info). `unified(path, old_text, new_text)` makes a
     unified diff; `runner(diff, ids)` -> {id: stderr} (default: build with the adapter, replay each input alone).
     info: {eligible, probed, positives, violated, probe_built} (probe_built False means no check was spent)."""
@@ -382,7 +397,12 @@ def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, l
             if not b.get("ok"):
                 return None
             info["probe_artifact_sha256"] = b.get("artifact_sha256")   # the probe build, hashed in the ledger record
-            return replay_stderr(ad, b["artifact"], ii)
+            if probe_status:
+                st = {}
+                res = replay_stderr(ad, b["artifact"], ii, timeout=timeout, status=st)
+                info["_probe_status"] = st
+                return res
+            return replay_stderr(ad, b["artifact"], ii, timeout=timeout)
     gin = set(ad._gap_ids(m1)) if hasattr(ad, "_gap_ids") else set()
     # the inputs of every other gap of the adapter's last M1 report (the detector gets those wrong today as well)
     other = {i for g in (getattr(ad, "report", None) or {}).get("gaps") or [] for i in (g.get("input_cluster") or {}).get("input_ids") or []} - gin
@@ -394,6 +414,9 @@ def search(ad, sites, m1, lib, file_text, unified, runner=None, max_guards=64, l
         info["probe_error"] = "probe build failed"
         return [], info
     info["probe_built"] = True
+    if probe_status and "_probe_status" in info:   # opt-in: counts only in the ledger (the per-input map is popped by the driver)
+        info["probe_status"] = status_counts(info["_probe_status"])
+        info["probe_timeout_s"] = timeout
     hits, per_input = {}, {}
     for iid in ids:
         per_input[iid] = parse_hits(errs.get(iid, ""))
