@@ -981,10 +981,13 @@ class CheckSetupTests(unittest.TestCase):
         d = tempfile.mkdtemp()
         try:
             p = os.path.join(d, "r.json")
+            rs = os.path.join(d, "rs.json")            # SYSTEM's run_start, required under --counted (KH on #443)
+            json.dump({"payload": {"stage": "run_start"}}, open(rs, "w"))
             json.dump(ok, open(p, "w"))
-            self.assertEqual(CS.main(["--counted", p]), 0)
+            self.assertEqual(CS.main(["--counted", p, "--system-run-start", rs]), 0)
+            self.assertEqual(CS.main(["--counted", p]), 1)          # no run_start: refused
             json.dump(dict(ok, adapter_kwargs={}), open(p, "w"))
-            self.assertEqual(CS.main(["--counted", p]), 1)
+            self.assertEqual(CS.main(["--counted", p, "--system-run-start", rs]), 1)
         finally:
             shutil.rmtree(d)
 
