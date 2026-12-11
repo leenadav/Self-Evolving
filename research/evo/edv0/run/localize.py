@@ -120,6 +120,68 @@ def order_sites(m1_sites, fam_sites):
     return list(fam_sites) + rest
 
 
+WIDEN_RULES = ("none", "W1", "W2-10", "W2-30", "W2-60", "W3")
+
+
+def top_decls(text):
+    """[(start, end)] 1-based inclusive spans of every top-level declaration (func, type, var, const, import) of gofmt'd Go
+    source: a declaration whose first line ends in '{' or '(' runs to the next line starting with '}' or ')'."""
+    lines, out, i = text.splitlines(), [], 0
+    while i < len(lines):
+        ln = lines[i]
+        if re.match(r"^(func|type|var|const|import)\b", ln):
+            code = ln.split("//", 1)[0].rstrip()
+            if code.endswith(("{", "(")):
+                j = next((k for k in range(i + 1, len(lines)) if lines[k].startswith(("}", ")"))), i)
+                out.append((i + 1, j + 1))
+                i = j + 1
+                continue
+            out.append((i + 1, i + 1))
+        i += 1
+    return out
+
+
+def site_path(st):
+    """Clone-relative path of a site: family sites carry "path"; M1 sites may carry only "file" (relative to go/internal)."""
+    return st.get("path") or ("go/internal/" + st["file"])
+
+
+def widen_sites(sites, rule, files):
+    """Opt-in localization widening (dev only; rules fixed in step10 FIXED_RULES.md af5e7a6b, no rule chosen here). Applied to
+    EVERY localised site, in order, independent of any target:
+      none   the sites unchanged (the same list object)
+      W1     each site grows to the union of itself and every top-level function overlapping it (go_funcs)
+      W2-N   each site grows by N lines on both sides (N = 10, 30, 60), clamped to the file
+      W3     each localised FILE contributes every top-level declaration of the file (top_decls), placed at the position of the
+             file's first site; later sites of that file are dropped (their lines are inside the declarations or between them)
+    files: {clone-relative path: text}. A site whose file is not in files is kept unchanged. Each widened site keeps every key of
+    the original and gets "widened_from": [start, end] and "widen_rule"."""
+    if rule not in WIDEN_RULES:
+        raise ValueError("unknown loc-widen rule %r" % (rule,))
+    if rule == "none":
+        return sites
+    out, done = [], set()
+    for st in sites:
+        p = site_path(st)
+        if p not in files:
+            out.append(st)
+            continue
+        a, b = st["start_line"], st["end_line"]
+        tag = {"widened_from": [a, b], "widen_rule": rule}
+        if rule == "W1":
+            fs = [f for f in go_funcs(files[p]) if f[1] <= b and f[2] >= a]
+            out.append(dict(st, start_line=min([a] + [f[1] for f in fs]), end_line=max([b] + [f[2] for f in fs]), **tag))
+        elif rule.startswith("W2-"):
+            k, n = int(rule[3:]), len(files[p].splitlines())
+            out.append(dict(st, start_line=max(1, a - k), end_line=min(n, b + k), **tag))
+        else:   # W3
+            if p in done:
+                continue
+            done.add(p)
+            out += [dict(st, start_line=x, end_line=y, **tag) for (x, y) in top_decls(files[p])]
+    return out
+
+
 def touches(diff, paths):
     return any(("/" + p) in diff or (" " + p) in diff for p in paths)
 

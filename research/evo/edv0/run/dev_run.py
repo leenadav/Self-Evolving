@@ -95,6 +95,10 @@ def main():
     ap.add_argument("--cand-cap", type=int, required=True, help="per-gap cap in checks (prereg §5); no default")
     ap.add_argument("--localize", default="add", choices=["add", "reorder", "off"],
                     help="add: family functions become sites (SYSTEM); reorder: dev-only ablation, M1 sites reordered only")
+    ap.add_argument("--loc-widen", default="none", choices=["none", "W1", "W2-10", "W2-30", "W2-60", "W3"],
+                    help="dev-only opt-in (build sprint 1, PR C): widen every localised site by one of the rules fixed in step10 "
+                    "FIXED_RULES af5e7a6b (W1 enclosing functions, W2-N +-N lines, W3 every top-level declaration of each localised file); "
+                    "none = today's localization, byte-identical. No rule is chosen by this flag")
     ap.add_argument("--no-length-knowledge", action="store_true", help="dev-only ablation (with --localize off): SYSTEM without its two declared extras")
     ap.add_argument("--expect-cand-cap", type=int, help="the registered cap; the run refuses to start if --cand-cap differs")
     ap.add_argument("--expect-m1-arm", help="the registered M1 arm (E2E-1: R-label for every counted arm); the run refuses to start if the adapter's differs")
@@ -163,7 +167,7 @@ def main():
                 gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None, after_reject=a.after_reject,
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
                 threshold_scope="tree" if a.threshold_search == "tree" else "localized", probe_triage=a.probe_triage,
-                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa,
+                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa, loc_widen=a.loc_widen,
                 **({"config_hint": dict(ch, option_inputs=len(ad.option_inputs))} if ch else {}))
     print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))
 

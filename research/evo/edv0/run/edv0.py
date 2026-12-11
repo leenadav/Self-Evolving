@@ -141,12 +141,15 @@ class Run(object):
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
                  witness_order="dev_first", witness_store="live", threshold_search=False,
                  threshold_scope="localized", probe_triage=False, route_search=False, typed_admission=False, meters=False,
-                 typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None):
+                 typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None, loc_widen="none"):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
         assert localize in ("add", "reorder", "off")   # "reorder": the PI's dev-only ablation (M1 sites reordered, none added)
         self.localize_mode = localize
+        if loc_widen not in LZ.WIDEN_RULES:
+            raise ValueError("loc_widen %r not in %r" % (loc_widen, LZ.WIDEN_RULES))
+        self.loc_widen = loc_widen   # dev-only opt-in (build sprint 1, PR C); "none" = today's localization, byte-identical
         assert after_reject in ("continue", "stop")   # "stop": the 84cab5c behaviour (one gate submission per gap), for comparison
         self.after_reject = after_reject
         assert witness_order in ("dev_first", "recheck_first")   # Option B (Lee 2 Dec 19:44Z); "recheck_first" = the f0de126 order
@@ -233,6 +236,7 @@ class Run(object):
                                                        "witness_order": witness_order, "witness_store": witness_store,
                                                        "threshold_search": bool(threshold_search), "threshold_scope": threshold_scope, "probe_triage": bool(probe_triage) and bool(threshold_search), "boundary_share": O.BOUNDARY_SHARE,
                                                        **({"route_search": True} if self.route_search else {}),
+                                                       **({"loc_widen": loc_widen} if loc_widen != "none" else {}),
                                                        **({"typed_admission": True} if self.typed_admission else {}),
                                                        **({"typed_exact_builds": self.typed_exact_builds} if self.typed_exact_builds else {}),
                                                        **({"config_hint": self.config_hint} if getattr(self, "config_hint", None) else {}),
@@ -631,6 +635,9 @@ class Run(object):
         for st in fs:
             st.setdefault("file", st["path"][len("go/internal/"):] if st["path"].startswith("go/internal/") else st["path"])
         sites = LZ.order_sites(m1.get("sites") or [], fs)
+        lw = getattr(self, "loc_widen", "none")
+        if lw != "none":   # dev-only opt-in: widen every localised site by the fixed rule (the family sites used for ranking are not widened)
+            sites = LZ.widen_sites(sites if fs else list(m1.get("sites") or []), lw, library_files(self.ad))
         self.cur["family_sites"] = fs
         if getattr(self, "route_search", False):   # cur is logged with the attempt: only set when the flag is on (flag-off ledger unchanged)
             self.cur["gap_family"] = (fam, prov)
@@ -641,8 +648,10 @@ class Run(object):
                                                  "sites": ["%s:%s-%s %s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"),
                                                                             st.get("origin", "m1")) for st in sites[:10]],
                                                  "m1_sites": ["%s:%s-%s" % (st.get("path") or st.get("file"), st.get("start_line"), st.get("end_line"))
-                                                              for st in (m1.get("sites") or [])[:10]]})
-        return dict(m1, sites=sites) if fs else m1
+                                                              for st in (m1.get("sites") or [])[:10]],
+                                                 **({"loc_widen": lw, "widened_sites": ["%s:%s-%s %s" % (LZ.site_path(st), st["start_line"], st["end_line"], st.get("origin", "m1"))
+                                                                                        for st in sites]} if lw != "none" else {})})
+        return dict(m1, sites=sites) if (fs or lw != "none") else m1
 
     def edit(self, path, old, new):
         try:
