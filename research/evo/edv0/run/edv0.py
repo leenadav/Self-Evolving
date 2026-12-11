@@ -140,7 +140,7 @@ class Run(object):
     def __init__(self, adapter, gate, log_path, cand_cap, seed=0, labels="supplied", expect_cand_cap=None, localize="add",
                  length_knowledge=True, expect_m1_arm=None, gate_worst_case_s=None, after_reject="continue",
                  witness_order="dev_first", witness_store="live", threshold_search=False,
-                 threshold_scope="localized", probe_triage=False, route_search=False, typed_admission=False, meters=False,
+                 threshold_scope="localized", threshold_status=False, threshold_timeout=60, probe_triage=False, route_search=False, typed_admission=False, meters=False,
                  typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None, loc_widen="none"):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
@@ -162,6 +162,10 @@ class Run(object):
         # accepted-value edits at rejecting guards the positives contradict; they go first in the order (after routing).
         # Off by default: the frozen behaviour (freeze head 3cf192d) is unchanged unless a run asks for it.
         self.threshold_search = bool(threshold_search)
+        # PR A (opt-in, default off = byte-identical): record the per-input probe status (hit / no-hit / TIMEOUT) and set the
+        # per-input probe replay timeout (seconds; 60 is the earlier fixed value)
+        self.threshold_status = bool(threshold_status) and self.threshold_search
+        self.threshold_timeout = int(threshold_timeout)
         # scope "tree": the probe instruments every eligible guard of the editable tree (one build either way), so a site the
         # localiser missed is found by the positives themselves; only SUSPECT terms (run/threshold.py) give proposals
         assert threshold_scope in ("localized", "tree")
@@ -235,6 +239,7 @@ class Run(object):
                                                        "adapter_meta": meta, "gate_timeout_s": gate_timeout_s, "gate_worst_case_s": gate_worst_case_s, "after_reject": after_reject,
                                                        "witness_order": witness_order, "witness_store": witness_store,
                                                        "threshold_search": bool(threshold_search), "threshold_scope": threshold_scope, "probe_triage": bool(probe_triage) and bool(threshold_search), "boundary_share": O.BOUNDARY_SHARE,
+                                                       **({"threshold_status": True, "threshold_timeout_s": self.threshold_timeout} if self.threshold_status else {}),
                                                        **({"route_search": True} if self.route_search else {}),
                                                        **({"loc_widen": loc_widen} if loc_widen != "none" else {}),
                                                        **({"typed_admission": True} if self.typed_admission else {}),
@@ -242,7 +247,8 @@ class Run(object):
                                                        **({"config_hint": self.config_hint} if getattr(self, "config_hint", None) else {}),
                                                        **({"meters": True} if self.meters else {}),
                                                        **({"triage_group": True} if self.triage_group else {}),
-                                                       **({"floor_acquire": self.floor_acquire["variant"]} if self.floor_acquire else {})})
+                                                       **({"floor_acquire": self.floor_acquire["variant"]} if self.floor_acquire else {}),
+                                                       **({"floor_independent_seeds": True} if self.floor_acquire and self.floor_acquire.get("independent") else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -525,7 +531,9 @@ class Run(object):
             cap = 4000
         found, info = TS.search(self.ad, sites, m1, lib, self.ad.file_text, self._unified,
                                 runner=getattr(self, "probe_runner", None), max_guards=cap, labels=self.labels,
-                                typing=getattr(self, "typed_admission", False))
+                                typing=getattr(self, "typed_admission", False),
+                                probe_status=getattr(self, "threshold_status", False), timeout=getattr(self, "threshold_timeout", 60))
+        info.pop("_probe_status", None)
         ty = info.pop("_typing", None)
         if ty is not None:
             self._typing.setdefault(gap["id"], {}).update(ty, by_diff={}, m1=m1, probe_diff_sha256=info.get("probe_diff_sha256"),
@@ -1026,7 +1034,8 @@ class Run(object):
         fa = self.floor_acquire
         t0 = cpu_s()
         out = os.path.join(fa["outdir"], tid[:16])
-        path, rec = FA.acquire(self.ad, fa["base_artifact"], rep.get("gaps", []), fa["traffic"], out, fa["variant"])
+        path, rec = FA.acquire(self.ad, fa["base_artifact"], rep.get("gaps", []), fa["traffic"], out, fa["variant"],
+                               independent=bool(fa.get("independent")))
         rec.update(stage="floor_acquire", tree=tid, pass1=[{"gap_id": g.get("gap_id"), "n": len((g.get("input_cluster") or {}).get("input_ids") or []),
                                                           "triage": T.triage(self.ad.evidence(g))[0]} for g in rep.get("gaps", [])])
         if path:
@@ -1037,7 +1046,8 @@ class Run(object):
             rec["pass2"] = []
             for g in ad2.observe().get("gaps", []):
                 ids = set((g.get("input_cluster") or {}).get("input_ids") or [])
-                rec["pass2"].append({"gap_id": g.get("gap_id"), "n": len(ids), "n_generated": len(ids & gen), "triage": T.triage(ad2.evidence(g))[0]})
+                rec["pass2"].append({"gap_id": g.get("gap_id"), "n": len(ids), "n_generated": len(ids & gen), "triage": T.triage(ad2.evidence(g))[0],
+                                     **({"n_own": len(ids - gen), "passes_floor": len(ids) >= FA.FLOOR} if fa.get("independent") else {})})
             rec["meters"] = {"builds": 1, "replays": rec["replays"] + len(ad2.meta), "charged": False}
         rec["discovery_cpu_s"] = round(cpu_s() - t0, 6)
         self.store.append("verification", "acquired", rec)
