@@ -1,0 +1,186 @@
+"""hang_census: synthetic fixtures only (fake Go dumps per class, a synthetic Go file for the L1-L3 columns, first-match order)."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import hang_census as H   # noqa: E402
+
+EDIT = "protocols/framed/x.go"
+
+
+def dump(*gs):
+    """gs: (state, [(path, line)]) -> Go traceback text."""
+    out = []
+    for k, (state, frames) in enumerate(gs, 1):
+        out.append("goroutine %d [%s]:" % (k, state))
+        for p, n in frames:
+            out.append("pkg.fn(...)")
+            out.append("\t%s:%d +0x2a" % (p, n))
+        out.append("")
+    return H.parse_dump("\n".join(out), EDIT, 100, 140)
+
+
+DET_EDIT = ("/w/go/internal/protocols/framed/x.go", 120)
+DET_OTHER = ("/w/go/internal/engine/dispatch.go", 50)
+RUNTIME = ("/usr/local/go/src/runtime/proc.go", 300)
+JSON = ("/usr/local/go/src/encoding/json/decode.go", 200)
+CMD = ("/w/go/cmd/detector/replay.go", 40)
+
+
+class ParseDump(unittest.TestCase):
+    def test_states_and_flags(self):
+        g = dump(("running", [DET_EDIT, CMD]), ("chan receive", [RUNTIME]), ("IO wait, 2 minutes", [DET_OTHER]))
+        self.assertEqual([x["state"] for x in g], ["running", "chan receive", "IO wait"])
+        self.assertEqual([x["in_edited"] for x in g], [True, False, False])
+        self.assertEqual([x["in_detector"] for x in g], [True, False, True])
+
+    def test_edited_range_is_respected(self):
+        g = H.parse_dump("goroutine 1 [running]:\nf()\n\t/w/go/internal/protocols/framed/x.go:99 +0x1\n", EDIT, 100, 140)
+        self.assertFalse(g[0]["in_edited"])
+        self.assertTrue(g[0]["in_detector"])
+
+    def test_harness_and_json_are_not_detector(self):
+        g = dump(("running", [JSON, CMD, ("/w/go/internal/ojson/ojson.go", 9)]))
+        self.assertFalse(g[0]["in_detector"])
+
+    def test_suffix_match_needs_whole_path_tail(self):
+        g = H.parse_dump("goroutine 1 [running]:\nf()\n\t/w/go/internal/protocols/framed/notx.go:120 +0x1\n", EDIT, 100, 140)
+        self.assertFalse(g[0]["in_edited"])
+
+
+class ClassifyInput(unittest.TestCase):
+    def test_h4_build_failed(self):
+        self.assertEqual(H.classify_input(False, False, 1.0, dump(("running", [DET_EDIT]))), "H4")
+
+    def test_h4_no_detector_frame(self):
+        self.assertEqual(H.classify_input(True, False, 1.0, dump(("running", [JSON, CMD]), ("sleep", [RUNTIME]))), "H4")
+
+    def test_h1(self):
+        self.assertEqual(H.classify_input(True, False, 0.97, dump(("running", [DET_EDIT, CMD]))), "H1")
+
+    def test_busy_outside_edited_function_is_h5(self):
+        self.assertEqual(H.classify_input(True, False, 0.97, dump(("running", [DET_OTHER, CMD]))), "H5")
+
+    def test_h2(self):
+        self.assertEqual(H.classify_input(True, False, 0.03, dump(("chan receive", [DET_OTHER]), ("IO wait", [RUNTIME]))), "H2")
+
+    def test_idle_but_detector_running_is_h5(self):
+        self.assertEqual(H.classify_input(True, False, 0.03, dump(("running", [DET_EDIT]))), "H5")
+
+    def test_h3_terminated(self):
+        self.assertEqual(H.classify_input(True, True, None, []), "H3")
+
+    def test_middle_cpu_is_h5(self):
+        self.assertEqual(H.classify_input(True, False, 0.5, dump(("running", [DET_EDIT]))), "H5")
+
+    def test_first_match_h4_before_h3(self):
+        # terminated, but the dump (taken before exit) shows no detector code: H4 wins (order H4, H1, H2, H3, H5)
+        self.assertEqual(H.classify_input(True, True, None, dump(("running", [JSON]))), "H4")
+
+    def test_first_match_h1_before_h5_when_extra_goroutines_wait(self):
+        g = dump(("running", [DET_EDIT]), ("select", [DET_OTHER]))
+        self.assertEqual(H.classify_input(True, False, 0.9, g), "H1")
+
+
+class ClassifyCandidate(unittest.TestCase):
+    def test_two_of_three(self):
+        self.assertEqual(H.classify_candidate(True, ["H2", "H1", "H1"]), ("H1", {"H2": 1, "H1": 2}))
+
+    def test_split_is_h5_with_votes(self):
+        self.assertEqual(H.classify_candidate(True, ["H1", "H2", "H3"]), ("H5", {"H1": 1, "H2": 1, "H3": 1}))
+
+    def test_build_failure(self):
+        self.assertEqual(H.classify_candidate(False, []), ("H4", {}))
+
+    def test_fewer_inputs_need_all(self):
+        self.assertEqual(H.classify_candidate(True, ["H1", "H3"])[0], "H5")
+        self.assertEqual(H.classify_candidate(True, ["H1", "H1"])[0], "H1")
+
+
+SRC = """package p
+
+// for { in a comment
+func outer(b []byte, n int) int {
+	s := "for {"
+	total := 0
+	for i := 0; i < n; i++ {
+		if b[i] > 7 {
+			total++
+		}
+		j := i
+		if j == 3 {
+			break
+		}
+	}
+	if n > 9 {
+		return 0
+	}
+	for _, c := range b {
+		if c == 1 {
+			total--
+		}
+	}
+	return total + len(s)
+}
+
+func other() int { return 2 }
+"""
+L = {k: i for i, k in enumerate(SRC.splitlines(), 1)}
+
+
+def ln(text):
+    return next(i for i, line in enumerate(SRC.splitlines(), 1) if line.strip() == text)
+
+
+class Prescreen(unittest.TestCase):
+    def test_enclosing_func(self):
+        self.assertEqual(H.enclosing_func(SRC, ln("total := 0")), (4, 25))
+        self.assertEqual(H.enclosing_func(SRC, ln("func other() int { return 2 }")), (27, 27))
+        self.assertIsNone(H.enclosing_func(SRC, 1))
+
+    def test_for_header(self):
+        n = ln("for i := 0; i < n; i++ {")
+        r = H.prescreen(SRC, n, "\tfor i := 0; i < n; i++ {", "\tfor i := 0; i < n-1; i++ {")
+        self.assertEqual((r["L1"], r["L2"]), (True, False))
+        self.assertEqual(r["offset"], n - 4)
+
+    def test_body_compare_with_loop_var(self):
+        n = ln("if j == 3 {")   # j is assigned in the body
+        r = H.prescreen(SRC, n, "\t\tif j == 3 {", "\t\tif j == 4 {")
+        self.assertEqual((r["L1"], r["L2"], r["L3"]), (False, True, True))
+
+    def test_body_compare_without_loop_var(self):
+        n = ln("if b[i] > 7 {")
+        r = H.prescreen(SRC, n, "\t\tif b[i] > 7 {", "\t\tif b[i] > 8 {")
+        self.assertEqual((r["L2"], r["L3"]), (True, True))   # i is the header variable
+        n2 = ln("if c == 1 {")
+        r2 = H.prescreen(SRC, n2, "\t\tif c == 1 {", "\t\tif c == 2 {")
+        self.assertEqual((r2["L2"], r2["L3"]), (True, True))   # c is the range variable
+
+    def test_outside_loops(self):
+        n = ln("if n > 9 {")
+        r = H.prescreen(SRC, n, "\tif n > 9 {", "\tif n > 10 {")
+        self.assertEqual((r["L1"], r["L2"], r["L3"]), (False, False, False))
+
+    def test_braces_in_strings_and_comments_ignored(self):
+        self.assertEqual(H.enclosing_func(SRC, ln('s := "for {"')), (4, 25))
+
+
+class Report(unittest.TestCase):
+    def test_counts(self):
+        rows = [{"class": "H1", "L1": True, "L2": False, "L3": True}, {"class": "H1", "L1": False, "L2": True, "L3": False},
+                {"class": "H5", "L1": False, "L2": False, "L3": False}]
+        r = H.report(rows)
+        self.assertEqual(r["n"], 3)
+        self.assertEqual(r["class_counts"], {"H4": 0, "H1": 2, "H2": 0, "H3": 0, "H5": 1})
+        self.assertEqual((r["L1"], r["L2"], r["L3"]), (1, 1, 1))
+
+
+class SelfTest(unittest.TestCase):
+    def test_self_test(self):
+        H.self_test()
+
+
+if __name__ == "__main__":
+    unittest.main()
