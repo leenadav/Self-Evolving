@@ -6,21 +6,31 @@ the ledgers themselves lived in session scratch space. This tool lists the citat
 project folder (never the repository), and adds ledgers to that store. Report only: it changes no core, loop, harness or adapter
 code and imports none of it. Python 3.9, standard library only.
 
-Store layout:  STORE/<sha8>/run.jsonl   and   STORE/INDEX.json = {"entries": {sha256: {"set", "run_label", "head", "source_path",
-               "bytes"}}}. A store entry's directory name is the first 8 hex digits of its file's sha256.
+Store: /mnt/project-files/edv0/ledger_store/ (project folder only; it NEVER goes into the repository). Ledgers are not
+name-scanned, so they stay INTERNAL: no content of a ledger goes into any record or message; outputs carry shas and counts.
+Layout: STORE/<sha8>/run.jsonl (kind run) or STORE/<sha8>/ledger.jsonl (kind wrapper: a one-line-per-run wrapper ledger),
+and STORE/INDEX.json = {"entries": {sha256: {"set", "run_label", "head", "source_path", "bytes", "kind", "cited_by", ...}}}.
+A store entry's directory name is the first 8 hex digits of its file's sha256; a file is never stored under another sha.
+Only dev sets are accepted (DEV_SETS); ledgers of hidden or holdout runs are never stored (the key holder holds those).
+cited_by "sha": added to match a cited sha (--expect-sha). cited_by "label": the record names the run by label only; INDEX
+then says "cited by label, sha taken at add time; not matched to any cited sha", and such an entry is never reported as present
+for a citation unless that citation's own sha matches the file. A wrapper that grew after it was cited is added with
+--grown-from CITED_HEX: it is stored under its new sha and that citation is reported as sha-mismatch (grown).
 
 Citations found (in .json/.jsonl by key, in .md/.txt by text):
   JSON  any key whose name contains "ledger" and "sha" (ledger_sha256, ledger_sha8, ...) with a hex value of 8 to 64 digits
   text  "ledger_sha256 <hex>", "ledger sha8 <hex>", "ledger <hex>" and the like: the word ledger, optional sha tag, then hex
 Each citation is reported as present (the store holds a file whose sha256 starts with the cited hex), missing (no store entry
-with that prefix) or sha-mismatch (a store directory named for the prefix holds a file whose sha256 does not start with it).
+with that prefix) or sha-mismatch (a store directory named for the prefix holds a file whose sha256 does not start with it,
+or a stored wrapper records that it grew from the cited sha: detail "grown").
 
 Walk rules: directories named void_* or __pycache__ and holdout files (*_h.jsonl, *holdout*) are skipped and never opened, and the walk refuses any path that names a hidden, sealed or
 custody location (HIDDEN_RE); the tool never follows symlinks. The output holds shas, counts and record-relative file names only:
 no ledger contents.
 
   ledger_index.py scan RECORDS_DIR [RECORDS_DIR ...] --store STORE [--json]
-  ledger_index.py add LEDGER --store STORE --set SET --run-label LABEL --head HEAD [--expect-sha HEX]
+  ledger_index.py add LEDGER --store STORE --set {dk2,dk3,dk4,dk5,set1} --run-label LABEL --head HEAD [--kind {run,wrapper}]
+                  (--expect-sha HEX | --cited-by-label | --grown-from HEX)
   ledger_index.py verify --store STORE
   ledger_index.py --self-test
 """
@@ -39,6 +49,9 @@ HIDDEN_RE = re.compile(r"(e2e1_hidden|hidden[_-]?gaps|custody|task_source_sealed
 SKIP_DIRS = re.compile(r"^(void_.*|__pycache__|\.git)$")
 SKIP_FILES = re.compile(r"(_h\.jsonl$|holdout)", re.I)   # holdout traffic is passed by path only, never opened
 EXTS_JSON = (".json", ".jsonl")
+DEV_SETS = ("dk2", "dk3", "dk4", "dk5", "set1")
+KINDS = {"run": "run.jsonl", "wrapper": "ledger.jsonl"}
+LABEL_NOTE = "cited by label, sha taken at add time; not matched to any cited sha"
 EXTS_TEXT = (".md", ".txt")
 
 
@@ -134,19 +147,29 @@ def save_index(store, idx):
     os.replace(tmp, p)
 
 
+def entry_file(store, sha8):
+    for name in KINDS.values():
+        p = os.path.join(store, sha8, name)
+        if os.path.exists(p):
+            return p
+    return None
+
+
 def status(store, hx, idx=None):
-    """present / missing / sha-mismatch for one cited hex, and the full sha256 when present."""
+    """(present / missing / sha-mismatch, full sha256 or None, detail) for one cited hex."""
     idx = idx or load_index(store)
-    full = [s for s in idx["entries"] if s.startswith(hx)]
-    d = os.path.join(store, hx[:8], "run.jsonl")
-    if os.path.exists(d):
-        real = sha256_file(d)
+    p = entry_file(store, hx[:8])
+    if p:
+        real = sha256_file(p)
         if real.startswith(hx):
-            return "present", real
-        return "sha-mismatch", real
-    if full:
-        return "sha-mismatch", full[0]   # indexed but the file is gone
-    return "missing", None
+            return "present", real, None
+        return "sha-mismatch", real, "different file under the cited prefix"
+    for s, e in sorted(idx["entries"].items()):
+        if e.get("grown_from") and (e["grown_from"].startswith(hx) or hx.startswith(e["grown_from"])):
+            return "sha-mismatch", s, "grown"
+    if any(s.startswith(hx) for s in idx["entries"]):
+        return "sha-mismatch", None, "indexed but the file is gone"
+    return "missing", None, None
 
 
 def scan(roots, store):
@@ -154,24 +177,40 @@ def scan(roots, store):
     cites = citations(roots)
     rows = []
     for hx in sorted(cites):
-        st, real = status(store, hx, idx)
+        st, real, detail = status(store, hx, idx)
         ent = idx["entries"].get(real or "", {})
-        rows.append({"cited": hx, "status": st, "n_citations": len(cites[hx]), "cited_in": sorted({c[0] for c in cites[hx]}),
-                     "set": ent.get("set"), "run_label": ent.get("run_label")})
+        rows.append({"cited": hx, "status": st, "detail": detail, "n_citations": len(cites[hx]), "cited_in": sorted({c[0] for c in cites[hx]}),
+                     "set": ent.get("set"), "run_label": ent.get("run_label"), "kind": ent.get("kind")})
     counts = {"cited": len(rows), "present": sum(1 for r in rows if r["status"] == "present"),
               "missing": sum(1 for r in rows if r["status"] == "missing"),
               "mismatched": sum(1 for r in rows if r["status"] == "sha-mismatch")}
-    return {"counts": counts, "rows": rows}
+    labels = [{"sha8": k[:8], "set": e.get("set"), "run_label": e.get("run_label"), "kind": e.get("kind")}
+              for k, e in sorted(idx["entries"].items()) if e.get("cited_by") == "label" and not any(k.startswith(h) for h in cites)]
+    counts["label_only_entries"] = len(labels)
+    return {"counts": counts, "rows": rows, "label_only_entries": labels}
 
 
-def add(ledger, store, set_name, run_label, head, expect=None):
+def add(ledger, store, set_name, run_label, head, expect=None, kind="run", cited_by_label=False, grown_from=None):
     refuse(ledger)
+    if set_name not in DEV_SETS:
+        raise SystemExit("refusing set %r: only dev sets %s are stored (hidden and holdout ledgers never)" % (set_name, ", ".join(DEV_SETS)))
+    if kind not in KINDS:
+        raise SystemExit("kind must be one of %s" % ", ".join(KINDS))
+    if sum(bool(x) for x in (expect, cited_by_label, grown_from)) != 1:
+        raise SystemExit("give exactly one of --expect-sha, --cited-by-label, --grown-from")
+    if grown_from and kind != "wrapper":
+        raise SystemExit("--grown-from is for wrapper ledgers only")
     real = sha256_file(ledger)
     if expect and not real.startswith(expect.lower()):
         raise SystemExit("sha mismatch: %s is %s, expected %s" % (ledger, real[:16], expect))
+    if grown_from and real.startswith(grown_from.lower()):
+        raise SystemExit("the file still has the cited sha %s: add it with --expect-sha" % grown_from)
     d = os.path.join(store, real[:8])
     os.makedirs(d, exist_ok=True)
-    dst = os.path.join(d, "run.jsonl")
+    dst = os.path.join(d, KINDS[kind])
+    other = entry_file(store, real[:8])
+    if other and other != dst:
+        raise SystemExit("%s already holds a ledger of another kind" % d)
     if os.path.exists(dst):
         if sha256_file(dst) != real:
             raise SystemExit("%s exists with other content" % dst)
@@ -179,8 +218,14 @@ def add(ledger, store, set_name, run_label, head, expect=None):
         shutil.copyfile(ledger, dst + ".tmp")
         os.replace(dst + ".tmp", dst)
     idx = load_index(store)
-    idx["entries"][real] = {"set": set_name, "run_label": run_label, "head": head, "source_path": os.path.abspath(ledger),
-                            "bytes": os.path.getsize(dst)}
+    e = {"set": set_name, "run_label": run_label, "head": head, "source_path": os.path.abspath(ledger),
+         "bytes": os.path.getsize(dst), "kind": kind, "cited_by": "label" if cited_by_label else "sha"}
+    if cited_by_label:
+        e["note"] = LABEL_NOTE
+    if grown_from:
+        e["grown_from"] = grown_from.lower()
+        e["note"] = "wrapper grew after it was cited at %s; stored under its own sha" % grown_from.lower()[:8]
+    idx["entries"][real] = e
     save_index(store, idx)
     return real
 
@@ -190,13 +235,13 @@ def verify(store):
     idx = load_index(store)
     problems = []
     for s in sorted(idx["entries"]):
-        p = os.path.join(store, s[:8], "run.jsonl")
+        p = os.path.join(store, s[:8], KINDS.get(idx["entries"][s].get("kind", "run"), "run.jsonl"))
         if not os.path.exists(p):
             problems.append("missing file for %s" % s[:8])
         elif sha256_file(p) != s:
             problems.append("hash differs for %s" % s[:8])
     for d in sorted(os.listdir(store)) if os.path.isdir(store) else []:
-        if os.path.isfile(os.path.join(store, d, "run.jsonl")) and not any(s.startswith(d) for s in idx["entries"]):
+        if entry_file(store, d) and not any(s.startswith(d) for s in idx["entries"]):
             problems.append("unindexed entry %s" % d)
     return {"entries": len(idx["entries"]), "problems": problems}
 
@@ -222,18 +267,23 @@ def self_test():
         c = citations([rec])
         assert set(c) == {sa, sa[:8], "deadbeef", "cafef00d"}, sorted(c)   # void_* and holdout skipped, non-ledger shas ignored
         r = scan([rec], store)
-        assert r["counts"] == {"cited": 4, "present": 0, "missing": 4, "mismatched": 0}, r["counts"]
-        assert add(led, store, "dkX", "run 1", "abc12345") == sa
+        assert r["counts"] == {"cited": 4, "present": 0, "missing": 4, "mismatched": 0, "label_only_entries": 0}, r["counts"]
+        try:
+            add(led, store, "e2e1", "run 1", "abc12345", expect=sa[:8])
+            raise AssertionError("an unlisted set was stored")
+        except SystemExit:
+            pass
+        assert add(led, store, "dk3", "run 1", "abc12345", expect=sa[:8]) == sa
         r = scan([rec], store)
-        assert r["counts"] == {"cited": 4, "present": 2, "missing": 2, "mismatched": 0}, r["counts"]
+        assert r["counts"] == {"cited": 4, "present": 2, "missing": 2, "mismatched": 0, "label_only_entries": 0}, r["counts"]
         os.makedirs(os.path.join(store, "deadbeef"))
         with open(os.path.join(store, "deadbeef", "run.jsonl"), "w") as f:
             f.write("not it\n")
-        assert status(store, "deadbeef")[0] == "sha-mismatch"
+        assert status(store, "deadbeef")[:1] == ("sha-mismatch",)
         v = verify(store)
         assert v["entries"] == 1 and v["problems"] == ["unindexed entry deadbeef"], v
         try:
-            add(led, store, "dkX", "run 1", "abc", expect="00000000")
+            add(led, store, "dk3", "run 1", "abc", expect="00000000")
             raise AssertionError("expect-sha not enforced")
         except SystemExit:
             pass
@@ -244,7 +294,7 @@ def self_test():
             except SystemExit:
                 pass
         assert "{" not in json.dumps(r["rows"][0]["cited_in"])   # file names only
-    print("self-test ok: JSON and text citations, void_* skipped, present/missing/sha-mismatch, add with expect-sha, verify, refusal")
+    print("self-test ok: dev-set allowlist, JSON and text citations, void_* skipped, present/missing/sha-mismatch, add with expect-sha, verify, refusal")
 
 
 def main(argv=None):
@@ -262,10 +312,14 @@ def main(argv=None):
     a = sub.add_parser("add")
     a.add_argument("ledger")
     a.add_argument("--store", required=True)
-    a.add_argument("--set", required=True)
+    a.add_argument("--set", required=True, choices=DEV_SETS)
     a.add_argument("--run-label", required=True)
     a.add_argument("--head", required=True)
-    a.add_argument("--expect-sha")
+    a.add_argument("--kind", default="run", choices=sorted(KINDS))
+    g = a.add_mutually_exclusive_group(required=True)
+    g.add_argument("--expect-sha")
+    g.add_argument("--cited-by-label", action="store_true")
+    g.add_argument("--grown-from")
     v = sub.add_parser("verify")
     v.add_argument("--store", required=True)
     o = ap.parse_args(argv)
@@ -275,11 +329,12 @@ def main(argv=None):
             print(json.dumps(r, indent=1, sort_keys=True))
         else:
             for row in r["rows"]:
-                print("%-12s %s  (%d citation(s): %s)" % (row["status"], row["cited"][:16], row["n_citations"], ", ".join(row["cited_in"][:3])))
-            print("cited %(cited)d, present %(present)d, missing %(missing)d, mismatched %(mismatched)d" % r["counts"])
+                st = row["status"] + (" (%s)" % row["detail"] if row["detail"] else "")
+                print("%-12s %s  (%d citation(s): %s)" % (st, row["cited"][:16], row["n_citations"], ", ".join(row["cited_in"][:3])))
+            print("cited %(cited)d, present %(present)d, missing %(missing)d, mismatched %(mismatched)d; label-only store entries %(label_only_entries)d" % r["counts"])
         return 0
     if o.cmd == "add":
-        print(add(o.ledger, o.store, o.set, o.run_label, o.head, o.expect_sha))
+        print(add(o.ledger, o.store, o.set, o.run_label, o.head, o.expect_sha, o.kind, o.cited_by_label, o.grown_from))
         return 0
     r = verify(o.store)
     print(json.dumps(r, indent=1))
