@@ -5,16 +5,35 @@ harness or adapter code; it imports no loop code at import time. In real mode it
 functions) and run/edv0.library_files read-only on each unit's D0 tree. Python 3.9, standard library only.
 
 Units: harness-mapped rows (classifier_stage.main) with stage S3, S4a, S4b or S4a-sys whose E is not within the first 63
-DISTINCT positions of the gap's recorded full ordered list (a missing E is not within).
+DISTINCT positions of the gap's recorded full ordered list (a missing E is not within). n is what the tool derives.
 
-Classes, first that applies, in order:
-  C1 wrong-location   some change of E is outside every site of the gap's recorded localize record
-  C2 missing-value    one-literal comparison shape; E's value is in neither source's uncapped value list (reading R-a)
-  C3 value-capped     one-literal comparison shape; E's value is in a source's list but beyond that source's cap (8)
-  C4 missing-operator E's shape has no operator in the declared map (SHAPE_OPERATOR) and E is not in the order
+Classes (CF rulings 12 Dec 12:52Z), first that applies, in order:
+  C1 wrong-location   some change of E is outside every site of the gap's recorded localize record. NOT AVAILABLE when the
+                      unit has no localize record: then C1 is never taken as "not covered" and the class is marked provisional.
+  C2 missing-value    one-literal shape only; E's value is not in the value list (per reading, below)
+  C3 value-capped     one-literal shape only; E's value is in the list but beyond the cap (8)
+  C4 missing-operator E's shape is outside the closed hc_cls list ("other"), or E's shape is the one-literal shape and the
+                      recorded head's run/operators.py has no one_atom_replace
   C5 multi-edit       E has more than one hunk or more than one changed token
   C6 generated-late   E is in the recorded order at a distinct position over 63
-Every test is printed for every unit (R-b, R-c), so a generated E never goes unseen.
+A shape in the closed list that is not the one-literal shape has an operator listed but no value test: C2/C3 are "not
+defined", C4 is false, C5 and C6 are tested, and if none applies the class is "UNCLASSIFIED (shape X): operator exists,
+value test not defined". Every test is printed for every unit (R-b, R-c), so a generated E never goes unseen.
+
+Two readings of the value list, reported side by side for every unit with equal weight (CF ruling on R-a):
+  reading A (as the PI wrote it)  the operator's knowledge list only (knowledge_values, first-seen; cap 8)
+  reading B                       either source's uncapped list (knowledge, then library by distinct-file count; cap 8 each)
+Reading B was proposed after the lane had seen the S3 census.
+
+Shape of E (mechanical, hc_cls.shape_of on E's diff; comments after // dropped):
+  only added lines: "registration add" if one has func init() or name["x"] = y; "table entry add" if all are "x": lines;
+  else "line insertion". Only removed lines: "table entry remove" if all are "x": lines, else "line removal".
+  One removed and one added line, tokenised (hc_cls.TOK_RE), compared with difflib: no change -> "single-line other";
+  exactly one replaced token by one token: both comparison operators -> "comparison operator flip"; both literals ->
+  "mask refit" after &, "comparison constant change" after a comparison operator, else "constant change (other)";
+  inserted tokens with && or || and a comparison operator -> "condition term add" (removed ones -> "condition term
+  remove"); else "single-line other". More lines -> "multi-line edit". Anything outside the closed list -> "other".
+  The one-literal shape is "comparison constant change" whose changed token is one CMP_RE literal of run/operators.py.
 
   gen_miss_census.py --spec SPEC.json --edv0 EDV0_TREE [--out OUT.json]
   gen_miss_census.py --self-test
@@ -35,12 +54,12 @@ CAP = 8
 WITHIN = 63
 IN_SCOPE = ("S3", "S4a", "S4b", "S4a-sys")
 CLASSES = ("C1", "C2", "C3", "C4", "C5", "C6")
-LABEL = "dev, R, SELECTED-ON; counts with n; no claim about which lever helps"
-# hc_cls.shape_of labels -> the operator of run/operators.py that makes that shape (declared for the C4 test; CF ruling R-d).
-# A shape not listed has no operator here; M2 adapter templates are not operators of run/operators.py.
-SHAPE_OPERATOR = {"comparison constant change": "one_atom_replace", "mask refit": "host_mask_refit",
-                  "registration add": "library_register"}
+LABEL = ("dev, R, SELECTED-ON (units and rules written after reading the S3 census, the value-order census, DEV_TABLE rev 3 and "
+         "TALLY_REV6); counts with n, no rates; no claim about which lever helps; class counts are not a ranking of causes")
 ONE_LITERAL = ("comparison constant change",)
+NA = "NOT AVAILABLE"
+UNDEF = "not defined"
+READINGS = {"A": ("knowledge",), "B": ("knowledge", "library")}
 LIT = r"(0[xX][0-9a-fA-F]+|\d+|\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)')"
 CMP_RE = re.compile(r"(==|!=|<=|>=|<|>)\s*" + LIT)   # equal to run/operators.CMP_RE; self-test and real mode check it
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -182,20 +201,26 @@ def source_rank(vs, lit, new_lit, parse_lit, fmt_like):
 
 
 # ---------------------------------------------------------------- classification (pure)
-def classify(u, cap=CAP, within=WITHIN):
-    """u: {in_order, distinct_position, covered, shape, operator, one_literal, ranks{knowledge, library}, hunks, token_changes}.
-    Returns (first class or None, tests)."""
-    r = [x for x in (u["ranks"].get("knowledge"), u["ranks"].get("library")) if x is not None]
-    lit = u["shape"] in ONE_LITERAL and u["one_literal"]
+def classify(u, reading, cap=CAP, within=WITHIN):
+    """u: {in_order, distinct_position, covered (True/False/None = no localize record), shape, one_literal, one_atom_replace_exists,
+    ranks{knowledge, library}, hunks, token_changes}; reading "A" or "B". Returns (class, provisional, tests)."""
+    srcs = READINGS[reading]
+    r = [u["ranks"].get(x) for x in srcs if u["ranks"].get(x) is not None]
     t = collections.OrderedDict()
-    t["C1"] = not u["covered"]
-    t["C2"] = bool(lit) and not r
-    t["C3"] = bool(lit) and bool(r) and min(r) > cap
-    t["C4"] = u["operator"] is None and not u["in_order"]
+    t["C1"] = NA if u["covered"] is None else (not u["covered"])
+    lit_shape = u["shape"] in ONE_LITERAL
+    if lit_shape and u["one_literal"]:
+        t["C2"] = not r
+        t["C3"] = bool(r) and min(r) > cap
+    else:
+        t["C2"] = t["C3"] = UNDEF
+    t["C4"] = (u["shape"] == "other" or (lit_shape and not u["one_atom_replace_exists"])) and not u["in_order"]
     t["C5"] = u["hunks"] > 1 or u["token_changes"] > 1
     t["C6"] = bool(u["in_order"]) and u["distinct_position"] > within
-    first = next((c for c in CLASSES if t[c]), None)
-    return first, t
+    first = next((c for c in CLASSES if t[c] is True), None)
+    if first is None and t["C2"] == UNDEF and not t["C4"]:
+        first = "UNCLASSIFIED (shape %s): operator exists, value test not defined" % u["shape"]
+    return first, t["C1"] == NA, t
 
 
 def in_scope(stage, in_order, distinct_position, within=WITHIN):
@@ -203,8 +228,14 @@ def in_scope(stage, in_order, distinct_position, within=WITHIN):
 
 
 def tally(units):
-    c = collections.Counter(u["class"] or "none" for u in units)
-    return {"n": len(units), "by_class": {k: c.get(k, 0) for k in CLASSES + ("none",)}}
+    """Counts with n per reading; no rates."""
+    out = {"n": len(units), "note": "counts only; not a ranking of causes"}
+    for rd in READINGS:
+        c = collections.Counter(u["reading_" + rd]["class"] or "none" for u in units)
+        keys = list(CLASSES) + sorted(k for k in c if k not in CLASSES)
+        out["reading_" + rd] = {k: c.get(k, 0) for k in keys}
+        out["reading_%s_provisional" % rd] = sum(1 for u in units if u["reading_" + rd]["provisional"])
+    return out
 
 
 # ---------------------------------------------------------------- real mode
@@ -233,13 +264,15 @@ def unit_evidence(name, spec, stage, OP, E, hcm, cap):
     ev["lower_bound"] = order is None or (led["n_candidates"] is not None and len(order) < led["n_candidates"])
     raw, dis = positions(order, eid)
     ev.update(in_order=raw is not None, position=raw, distinct_position=dis, n_order=len(order or []))
+    ev["localize_recorded"] = led["sites"] is not None
     sites = [parse_site(s) for s in (led["sites"] or [])]
     ev["n_sites_recorded"] = len(sites)
     ev["sites_maybe_truncated"] = len(sites) >= 10   # the localize record keeps the first 10 sites
-    rk = hcm.covering_rank(sites, diff)
-    ev["covered"], ev["site_rank"] = rk is not None, (rk + 1 if rk is not None else None)
+    rk = hcm.covering_rank(sites, diff) if ev["localize_recorded"] else None
+    ev["covered"] = (rk is not None) if ev["localize_recorded"] else None
+    ev["site_rank"] = rk + 1 if rk is not None else None
     ev["shape"] = hcm.closed_shape(hcm.shape_of(diff))
-    ev["operator"] = SHAPE_OPERATOR.get(ev["shape"])
+    ev["one_atom_replace_exists"] = hasattr(OP, "one_atom_replace")
     ev["hunks"], ev["token_changes"] = n_token_changes(diff, hcm)
     ol = one_literal(diff, hcm)
     ev["one_literal"] = ol is not None
@@ -267,7 +300,9 @@ def unit_evidence(name, spec, stage, OP, E, hcm, cap):
         ctl["rank_agrees_with_operator"] = ctl["e_generated_cap"] == (bool(r) and min(r) <= cap) and ctl["e_generated_uncapped"] == bool(r)
         ev["control"] = ctl
         ev["e_diff_format_equals_loop"] = E.Run._unified(ol["path"], text, text.replace(ol["old"] + "\n", ol["new"] + "\n", 1)) == diff
-    ev["class"], ev["tests"] = classify(ev, cap)
+    for rd in READINGS:
+        c, prov, t = classify(ev, rd, cap)
+        ev["reading_" + rd] = {"class": c, "provisional": prov, "tests": t}
     return ev
 
 
@@ -292,7 +327,8 @@ def run(spec_path, edv0, out_path=None):
             units.append(ev)
         else:
             skipped.append({"unit": ko, "gap": ev["gap"], "stage": st, "distinct_position": ev["distinct_position"]})
-    res = {"tool": "gen_miss_census", "tool_sha8": sha8(os.path.abspath(__file__)), "label": LABEL, "cap": cap, "within": WITHIN,
+    res = {"tool": "gen_miss_census", "tool_sha8": sha8(os.path.abspath(__file__)), "label": LABEL, "readings": {"A": "knowledge list only (as the PI wrote it)",
+           "B": "either source's uncapped list; proposed after the lane had seen the S3 census"}, "cap": cap, "within": WITHIN,
            "operators_sha8": sha8(os.path.join(edv0, "run", "operators.py")), "rows": {k: v for k, v in rows.items()},
            "units": units, "excluded_within_63": skipped, "in_scope_stage_without_spec": missing, "tally": tally(units)}
     s = json.dumps(res, indent=1, sort_keys=True)
@@ -315,17 +351,23 @@ def self_test():
     lib = _Lib({"10": 3, "\"a\"": 2, "0x20": 1})
     assert library_values(lib, "7", parse) == [10, 32]
     base = {"in_order": False, "distinct_position": None, "covered": True, "shape": "comparison constant change",
-            "operator": "one_atom_replace", "one_literal": True, "ranks": {"knowledge": None, "library": None}, "hunks": 1, "token_changes": 1}
-    c = lambda **k: classify(dict(base, **k))[0]
+            "one_literal": True, "one_atom_replace_exists": True, "ranks": {"knowledge": None, "library": None}, "hunks": 1, "token_changes": 1}
+    c = lambda rd="B", **k: classify(dict(base, **k), rd)[0]
     assert c(covered=False) == "C1"
-    assert c() == "C2"
-    assert c(ranks={"knowledge": None, "library": 10}) == "C3"
-    assert c(ranks={"knowledge": 3, "library": None}) is None   # emitted under the cap but not in the order: no class
-    assert c(shape="comparison operator flip", operator=None, one_literal=False) == "C4"
-    assert c(shape="multi-line edit", operator=None, one_literal=False, in_order=True, distinct_position=5, hunks=2) == "C5"
+    assert c() == "C2" and c("A") == "C2"
+    lib10 = {"knowledge": None, "library": 10}
+    assert c(ranks=lib10) == "C3" and c("A", ranks=lib10) == "C2"            # the two readings differ here
+    assert c(ranks={"knowledge": 3, "library": None}) is None                # emitted under the cap, not in the order
+    assert c(shape="other", one_literal=False) == "C4"
+    assert c(one_atom_replace_exists=False, one_literal=False) == "C4"
+    assert c(shape="comparison operator flip", one_literal=False).startswith("UNCLASSIFIED (shape comparison operator flip)")
+    assert c(shape="multi-line edit", one_literal=False, in_order=True, distinct_position=5, hunks=2) == "C5"
+    assert c(shape="condition term add", one_literal=False, in_order=True, distinct_position=80) == "C6"
     assert c(ranks={"knowledge": 2, "library": None}, in_order=True, distinct_position=89) == "C6"
-    f, t = classify(dict(base, covered=False, in_order=True, distinct_position=200, ranks={"knowledge": 1, "library": None}))
-    assert f == "C1" and t["C6"] and not t["C2"] and not t["C3"]   # R-b: C1 first, C6 still printed
+    f, prov, t = classify(dict(base, covered=None, ranks=lib10), "B")
+    assert f == "C3" and prov and t["C1"] == NA                              # no localize record: never "not covered"
+    f, prov, t = classify(dict(base, covered=False, in_order=True, distinct_position=200, ranks={"knowledge": 1, "library": None}), "A")
+    assert f == "C1" and t["C6"] is True and t["C2"] is False and t["C3"] is False and not prov   # R-b, R-c
     assert in_scope("S3", False, None) and not in_scope("S4a-sys", True, 12) and in_scope("S4a", True, 64) and not in_scope("S2", False, None)
     assert positions(["a", "b", "a", "c"], "c") == (4, 3) and positions(["a"], "z") == (None, None)
     assert parse_site("go/internal/x/y.go:10-20 m1") == {"path": "go/internal/x/y.go", "start_line": 10, "end_line": 20}
@@ -342,8 +384,10 @@ def self_test():
     assert one_literal(tok2, hcm) is None and n_token_changes(tok2, hcm) == (1, 2)
     flip = unified("go/internal/p/p.go", before, before.replace("==", "!="))
     assert one_literal(flip, hcm) is None
-    assert tally([{"class": "C3"}, {"class": "C3"}, {"class": None}])["by_class"]["C3"] == 2
-    print("self-test ok: source rank, library list, classes C1-C6 in order, scope, positions, sites, E parsing, tally")
+    us = [{"reading_A": {"class": "C2", "provisional": False}, "reading_B": {"class": "C3", "provisional": True}}] * 2
+    tl = tally(us)
+    assert tl["n"] == 2 and tl["reading_A"]["C2"] == 2 and tl["reading_B"]["C3"] == 2 and tl["reading_B_provisional"] == 2
+    print("self-test ok: source rank, library list, classes C1-C6 in order under readings A and B, NOT AVAILABLE, UNCLASSIFIED, scope, positions, sites, E parsing, tally")
 
 
 def main(argv=None):

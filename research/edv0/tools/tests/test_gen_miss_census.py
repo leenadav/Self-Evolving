@@ -79,7 +79,7 @@ class EndToEnd(unittest.TestCase):
     def test_c2_value_absent(self):
         res = self.one(knowledge_values=[1, 2])
         u = res["units"][0]
-        self.assertEqual(u["class"], "C2")
+        self.assertEqual((u["reading_A"]["class"], u["reading_B"]["class"]), ("C2", "C2"))
         self.assertTrue(u["e_id_matches_expected"] and u["covered"] and u["d0_line_equals_e_old"] and u["e_diff_format_equals_loop"])
         self.assertTrue(u["control"]["rank_agrees_with_operator"])
         self.assertFalse(u["control"]["e_generated_uncapped"])
@@ -89,7 +89,7 @@ class EndToEnd(unittest.TestCase):
     def test_c3_beyond_knowledge_cap(self):
         res = self.one(knowledge_values=list(range(100, 110)) + [0x12])
         u = res["units"][0]
-        self.assertEqual((u["class"], u["ranks"]["knowledge"]), ("C3", 11))
+        self.assertEqual((u["reading_A"]["class"], u["reading_B"]["class"], u["ranks"]["knowledge"]), ("C3", "C3", 11))
         self.assertTrue(u["control"]["e_generated_uncapped"] and not u["control"]["e_generated_cap"])
         self.assertTrue(u["control"]["rank_agrees_with_operator"])
 
@@ -97,20 +97,39 @@ class EndToEnd(unittest.TestCase):
         # library tokens 0x10 (current: skipped), 7, 8, 0x12 by file count; E's value is library slot 3
         res = self.one(lib_tokens=[("0x10", 5), ("7", 4), ("8", 3), ("0x12", 2)])
         u = res["units"][0]
-        self.assertIsNone(u["class"])                    # emitted under the cap but missing from the order: no class
+        self.assertEqual(u["ranks"]["library"], 3)
+        self.assertIsNone(u["reading_B"]["class"])       # emitted under the cap but missing from the order: no class
+        self.assertEqual(u["reading_A"]["class"], "C2")  # reading A: not in the knowledge list
         self.assertTrue(u["control"]["e_generated_cap"] and u["control"]["rank_agrees_with_operator"])
         self.assertEqual(u["control"]["regen_in_order"], 0)
 
     def test_c1_outside_sites_and_c6_printed(self):
         res = self.one(knowledge_values=[0x12], sites=("%s:7-9 m1" % PATH,), e_in_order_at=70, stage="S4a")
         u = res["units"][0]
-        self.assertEqual(u["class"], "C1")
-        self.assertTrue(u["tests"]["C6"])
+        self.assertEqual(u["reading_A"]["class"], "C1")
+        self.assertIs(u["reading_B"]["tests"]["C6"], True)
         self.assertEqual(u["distinct_position"], 70)
 
     def test_c6_generated_late(self):
         res = self.one(knowledge_values=[0x12], e_in_order_at=89, stage="S4a")
-        self.assertEqual(res["units"][0]["class"], "C6")
+        self.assertEqual(res["units"][0]["reading_B"]["class"], "C6")
+
+    def test_library_beyond_cap_differs_by_reading(self):
+        toks = [("%d" % (40 + i), 12 - i) for i in range(9)] + [("0x12", 1)]
+        u = self.one(lib_tokens=toks)["units"][0]
+        self.assertEqual((u["ranks"]["library"], u["reading_A"]["class"], u["reading_B"]["class"]), (10, "C2", "C3"))
+        self.assertTrue(u["control"]["rank_agrees_with_operator"])
+
+    def test_no_localize_record_is_not_available(self):
+        with tempfile.TemporaryDirectory() as td:
+            fx = Fixture(td, knowledge_values=[1])
+            recs = [json.loads(x) for x in G.read(fx.ledger).splitlines()]
+            with open(fx.ledger, "w") as f:
+                f.write("".join(json.dumps(r) + "\n" for r in recs if r["payload"]["stage"] != "localize"))
+            u = fx.run()["units"][0]
+        self.assertEqual(u["reading_A"]["tests"]["C1"], G.NA)
+        self.assertTrue(u["reading_A"]["provisional"])
+        self.assertEqual(u["reading_A"]["class"], "C2")
 
     def test_within_63_excluded(self):
         res = self.one(knowledge_values=[0x12], e_in_order_at=12, stage="S4a-sys")
