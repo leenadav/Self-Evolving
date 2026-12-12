@@ -1,0 +1,202 @@
+1,2c1,3
+< """Arms parity for --replay-timeout-budget (PR #443; plan ARMS_PARITY_PLAN_RTB 98d14e61, section 2 step 2): the real flag-off
+< identity on dev set 1. Dev only, R, stub gate, no counted use, no lever chosen.
+---
+> """Arms parity for --replay-timeout-budget, the 6 remaining arms (plan REMAINING_ARMS_PLAN fb39f9c8, part A; CF-cleared 11 Dec
+> 23:19Z with 5 conditions). Widened from arms_rtb_runs.py 5173c28d; every change against it is listed in CHANGES below.
+> Original text follows: the real flag-off identity on dev set 1. Dev only, R, stub gate, no counted use, no lever chosen.
+4c5
+<   python3 -B arms_rtb_runs.py set1id --old WT_OLD --new WT_NEW --scratch DIR [--reason TEXT]
+---
+>   python3 -B arms_rtb_runs6.py set1id --old WT_OLD --new WT_NEW --scratch DIR --arms A,B,.. [--reason TEXT]
+21c22,44
+< normalised whole file. One ledger line goes to ledger.jsonl here; a second run needs --reason."""
+---
+> normalised whole file. One ledger line goes to ledger.jsonl here; a second run needs --reason.
+> 
+> CHANGES against 5173c28d (fixed before any run of this file):
+>   1. ARMS = the 6 remaining searching arms; --arms (required) picks a batch of at most 2 arms (2 x 2 heads = 4 runs, 4 cores). A batch whose
+>      arms already ran on these heads is refused without --reason. Ledger mode "set1id6".
+>   2. Per-arm arguments: every arm gets the same arguments as before. RECHECK-WITNESS additionally gets
+>      --witnesses d10/witnesses.json (the arms freeze v7 dev_state witnesses); without it the arm runs with no witnesses.
+>      The d10 inputs are checked against the v7 dev_state shas before launch (refused on a mismatch).
+>   3. Two normalisations, both reported per arm: "as_cleared" is the rule above (SET1ID's, which drops every key containing
+>      "cpu" or "elapsed", so acquisition_cpu_s too); "strict" drops only cpu_s, elapsed_s and gate_cpu_s (plan fb39f9c8:
+>      acquisition_cpu_s is NOT dropped). Both readings go side by side; there is no single "PASS". Strict gives "IDENTICAL",
+>      or "differs only on acquisition CPU timing keys" (every differing leaf key contains acquisition_cpu_s) together with
+>      the as_cleared result, or "NOT identical" with the first differing event index and every differing leaf key (not
+>      repaired). Measured before any run: SET1ID's own outs read "differs only on acquisition CPU timing keys; as_cleared
+>      equal" for both arms.
+>   4. Load: os.getloadavg() at launch and at each run's exit, per run, with the clock time.
+>   5. The misnamed "timeouts_in_ledger" (it counted UNKNOWN verdicts) is now "unknown_verdicts"; real timeouts are not
+>      recorded in set1id (no --record-replay-timeouts, which would change the command against the old head).
+>   6. (CF 23:23Z, option b) NEW is current main. The edv0 trees may differ only when every path of
+>      `git diff --name-only OLD NEW -- research/evo/edv0` is under study/ or tests/ (else refused). The ledger line logs
+>      both heads, both edv0 trees, those paths, the arms-code diff paths, and whether NEW is origin/main. Each run's
+>      d0_tree (out.json gate_setting) is logged, and compare reports it OLD vs NEW per arm (the direct check of #444's
+>      build_d0 refactor on set 1)."""
+39c62,65
+< ARMS = ("CONVENTIONAL", "STATIC-SYSTEM-ORDER")
+---
+> ARMS = ("FRESH-M2", "SPEC-FRESH", "FRESH-STRONG", "CONVENTIONAL-0u", "CONVENTIONAL-FLAT", "RECHECK-WITNESS")
+> D10_SHA = {"dev_logs.json": "d39adce14c669ed7", "witnesses.json": "aed03c9501915fb9", "FRESH-M2.ledger.json": "4eb143a963e9f307",
+>            "SPEC-FRESH.ledger.json": "50d5703891426f1c", "FRESH-STRONG.ledger.json": "f4486093c4f80b2a"}   # arms freeze v7 dev_state
+> STRICT = ("cpu_s", "elapsed_s", "gate_cpu_s")
+50c76
+< def norm(x, w):
+---
+> def norm(x, w, strict=False):
+52c78,79
+<         return {k: norm(v, w) for k, v in x.items() if not (k in ("cpu_s", "elapsed_s", "gate_cpu_s") or "cpu" in k or "elapsed" in k)}
+---
+>         return {k: norm(v, w, strict) for k, v in x.items()
+>                 if not (k in STRICT or (not strict and ("cpu" in k or "elapsed" in k)))}
+54c81
+<         return [norm(v, w) for v in x]
+---
+>         return [norm(v, w, strict) for v in x]
+69a97
+>     wit = ["--witnesses", os.path.join(D10, "witnesses.json")] if arm == "RECHECK-WITNESS" else []
+74c102,137
+<             "--dev-logs", os.path.join(D10, "dev_logs.json"), "--dev-ledgers"] + led + ["--out", w + ".out.json"]
+---
+>             "--dev-logs", os.path.join(D10, "dev_logs.json")] + wit + ["--dev-ledgers"] + led + ["--out", w + ".out.json"]
+> 
+> 
+> def load():
+>     return [round(x, 2) for x in os.getloadavg()]
+> 
+> 
+> def now():
+>     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+> 
+> 
+> def wait_logged(procs, cap_s, runs):
+>     """Like harness.wait_all (wall cap -> kill the group, rc "wall_cap"), polling, and logging the clock and load average
+>     at each run's exit into runs[name]."""
+>     import signal
+>     deadline, left = time.time() + cap_s, dict(procs)
+>     rcs = {}
+>     while left:
+>         for name, p in list(left.items()):
+>             rc = p.poll()
+>             if rc is not None:
+>                 rcs[name] = rc
+>                 runs.setdefault(name, {}).update(end=now(), load_end=load())
+>                 del left[name]
+>         if left and time.time() >= deadline:
+>             for name, p in left.items():
+>                 try:
+>                     os.killpg(p.pid, signal.SIGKILL)
+>                 except ProcessLookupError:
+>                     pass
+>                 p.wait()
+>                 rcs[name] = "wall_cap"
+>                 runs.setdefault(name, {}).update(end=now(), load_end=load())
+>             left = {}
+>         time.sleep(15)
+>     return rcs
+77a141,146
+>     arms = [x for x in a.arms.split(",") if x]
+>     if not arms or len(arms) > 2 or len(set(arms)) != len(arms) or any(x not in ARMS for x in arms):
+>         raise SystemExit("refused: --arms must be 1 or 2 distinct arms of %s (2 arms x 2 heads = 4 runs, 4 cores)" % (ARMS,))
+>     for n, want in D10_SHA.items():
+>         if HS.sha_file(os.path.join(D10, n))[:16] != want:
+>             raise SystemExit("refused: d10 %s sha is not the v7 dev_state sha" % n)
+82,83c151,156
+<     if trees["old"] != trees["new"]:
+<         raise SystemExit("refused: edv0 trees differ %r" % trees)
+---
+>     edv0_paths = git(a.new, "diff", "--name-only", heads["old"], heads["new"], "--", "research/evo/edv0").split()
+>     bad = [x for x in edv0_paths if not x.startswith(("research/evo/edv0/study/", "research/evo/edv0/tests/"))]
+>     if bad:
+>         raise SystemExit("refused: edv0 differs outside study/ and tests/: %s" % bad)
+>     arms_paths = git(a.new, "diff", "--name-only", heads["old"], heads["new"], "--", ARMS_REL).split()
+>     origin_main = git(a.new, "rev-parse", "origin/main")
+88,89c161,163
+<     if any(r.get("mode") == "set1id" and r.get("heads") == heads for r in prior) and not a.reason:
+<         raise SystemExit("refused: already ran on these heads; a second run needs --reason")
+---
+>     if any(r.get("mode") == "set1id6" and r.get("heads") == heads and set(r.get("arms_run", ())) & set(arms) for r in prior) \
+>             and not a.reason:
+>         raise SystemExit("refused: an arm of this batch already ran on these heads; a second run needs --reason")
+98c172,173
+<     rec = {"mode": "set1id", "heads": heads, "edv0_tree": trees["new"], "reason": a.reason, "label": "dev, R, flag off, no counted use",
+---
+>     rec = {"mode": "set1id6", "arms_run": arms, "heads": heads, "edv0_trees": trees, "edv0_diff_paths": edv0_paths,
+>            "arms_diff_paths": arms_paths, "new_is_origin_main": heads["new"] == origin_main, "origin_main": origin_main, "reason": a.reason, "label": "dev, R, flag off, no counted use",
+101c176
+<            "start": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "cap_min": CAP_MIN, "runs": {}, "compare": {}}
+---
+>            "start": now(), "cap_min": CAP_MIN, "runs": {}, "compare": {}}
+103c178
+<     for arm in ARMS:
+---
+>     for arm in arms:
+108a184
+>             rec["runs"]["%s/%s" % (arm, k)] = {"start": now(), "load_start": load()}
+111,112c187,189
+<     rcs = HS.wait_all([p for _, _, p in procs], 60.0 * CAP_MIN)
+<     rec["end"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+---
+>     rcmap = wait_logged([("%s/%s" % key, p) for key, _, p in procs], 60.0 * CAP_MIN, rec["runs"])
+>     rcs = [rcmap["%s/%s" % key] for key, _, _ in procs]
+>     rec["end"] = now()
+116c193
+<     outs = {}
+---
+>     outs, strict = {}, {}
+125,127c202,207
+<             outs[(arm, k)] = norm({x: y for x, y in d.items() if x not in ("code", "wall_s", "adapter_costs")}, w)
+<         rec["runs"]["%s/%s" % (arm, k)] = r
+<     for arm in ARMS:
+---
+>             r["d0_tree"] = (d.get("gate_setting") or {}).get("d0_tree")
+>             top = {x: y for x, y in d.items() if x not in ("code", "wall_s", "adapter_costs")}
+>             outs[(arm, k)] = norm(top, w)
+>             strict[(arm, k)] = norm(top, w, strict=True)
+>         rec["runs"]["%s/%s" % (arm, k)].update(r)
+>     for arm in arms:
+139c219,222
+<             "timeouts_in_ledger": sum(1 for e in eo if e["op"] == "dev" and e.get("verdict") == "UNKNOWN")}
+---
+>             "unknown_verdicts": sum(1 for e in eo if e["op"] == "dev" and e.get("verdict") == "UNKNOWN")}
+>         d0 = [rec["runs"]["%s/%s" % (arm, k)].get("d0_tree") for k in ("old", "new")]
+>         rec["compare"][arm]["d0_tree"] = "equal (%s)" % (d0[0] or "")[:16] if d0[0] and d0[0] == d0[1] else "DIFFER %s" % d0
+>         rec["compare"][arm].update(strict_compare(strict[(arm, "old")], strict[(arm, "new")], o == n))
+147a231,263
+> def diff_keys(x, y, out):
+>     """The names of every leaf key whose values differ between x and y (a list length change counts as its parent key)."""
+>     if isinstance(x, dict) and isinstance(y, dict):
+>         for k in set(x) | set(y):
+>             if x.get(k) != y.get(k):
+>                 if isinstance(x.get(k), (dict, list)) and isinstance(y.get(k), (dict, list)):
+>                     diff_keys(x.get(k), y.get(k), out)
+>                 else:
+>                     out.add(k)
+>     elif isinstance(x, list) and isinstance(y, list) and len(x) == len(y):
+>         for u, v in zip(x, y):
+>             if u != v:
+>                 diff_keys(u, v, out)
+>     else:
+>         out.add("<structure>")
+>     return out
+> 
+> 
+> def strict_compare(o, n, as_cleared_equal):
+>     """CHANGES 3: the strict normalisation (acquisition_cpu_s kept). Measured on the SET1ID outs before any run of this
+>     file: CONVENTIONAL and STATIC-SYSTEM-ORDER differ under strict only in acquisition_cpu_s (events) and
+>     per_item_acquisition_cpu_s / items[].acquisition_cpu_s (readout), i.e. the acquisition CPU timing keys."""
+>     if o == n:
+>         return {"strict": "equal", "result": "IDENTICAL"}
+>     eo, en = o["ledger"]["events"], n["ledger"]["events"]
+>     j = first_diff(eo, en)
+>     keys = sorted(diff_keys(o, n, set()))
+>     only_acq = all("acquisition_cpu_s" in k for k in keys)
+>     return {"strict": "DIFFER; events first index %s; every differing leaf key %s" % (j, keys),
+>             "result": ("strict differs only on acquisition CPU timing keys; as_cleared %s" % ("equal" if as_cleared_equal else "DIFFERS"))
+>             if only_acq else "NOT identical"}
+> 
+> 
+153a270
+>     ap.add_argument("--arms", required=True)
