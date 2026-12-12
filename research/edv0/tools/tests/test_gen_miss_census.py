@@ -98,7 +98,7 @@ class EndToEnd(unittest.TestCase):
         res = self.one(lib_tokens=[("0x10", 5), ("7", 4), ("8", 3), ("0x12", 2)])
         u = res["units"][0]
         self.assertEqual(u["ranks"]["library"], 3)
-        self.assertIsNone(u["reading_B"]["class"])       # emitted under the cap but missing from the order: no class
+        self.assertEqual(u["reading_B"]["class"], G.NO_CLASS_EMITTED)   # emitted under the cap, missing from the order
         self.assertEqual(u["reading_A"]["class"], "C2")  # reading A: not in the knowledge list
         self.assertTrue(u["control"]["e_generated_cap"] and u["control"]["rank_agrees_with_operator"])
         self.assertEqual(u["control"]["regen_in_order"], 0)
@@ -130,6 +130,19 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(u["reading_A"]["tests"]["C1"], G.NA)
         self.assertTrue(u["reading_A"]["provisional"])
         self.assertEqual(u["reading_A"]["class"], "C2")
+
+    def test_empty_localize_record_is_not_available(self):
+        u = self.one(knowledge_values=[1], sites=())["units"][0]
+        self.assertEqual((u["reading_B"]["tests"]["C1"], u["covered"]), (G.NA, None))
+
+    def test_condition_term_add_is_unclassified(self):
+        u = self.one(new_lit="0x10 || n == 0x12", e_in_order_at=80, stage="S4a")["units"][0]
+        self.assertEqual(u["shape"], "condition term add")
+        self.assertEqual(u["operator"], "value_set_extend")
+        for rd in ("A", "B"):
+            self.assertEqual(u["reading_" + rd]["class"], "UNCLASSIFIED (shape condition term add: operator exists, value test not defined)")
+            self.assertIs(u["reading_" + rd]["tests"]["C6"], True)   # C6's condition still printed
+            self.assertEqual(u["reading_" + rd]["tests"]["C2"], G.UNDEF)
 
     def test_within_63_excluded(self):
         res = self.one(knowledge_values=[0x12], e_in_order_at=12, stage="S4a-sys")
