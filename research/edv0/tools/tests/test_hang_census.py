@@ -44,6 +44,14 @@ class ParseDump(unittest.TestCase):
         g = dump(("running", [JSON, CMD, ("/w/go/internal/ojson/ojson.go", 9)]))
         self.assertFalse(g[0]["in_detector"])
 
+    def test_trimpath_frames(self):
+        # the adapter builds with -trimpath: frames are module paths and stdlib frames have no /src/
+        t = ("goroutine 1 [running]:\nf()\n\tgithub.com/o/protocol-detector/go/internal/protocols/framed/x.go:120 +0x1\n"
+             "\tgithub.com/o/protocol-detector/go/internal/replay/replay.go:80 +0x1\n\truntime/proc.go:283 +0x1\n"
+             "goroutine 2 [chan receive]:\ng()\n\truntime/chan.go:10 +0x1\n\tgithub.com/o/protocol-detector/go/cmd/protodetect/main.go:5 +0x1\n")
+        g = H.parse_dump(t, EDIT, 100, 140)
+        self.assertEqual([(x["in_edited"], x["in_detector"]) for x in g], [(True, True), (False, False)])
+
     def test_suffix_match_needs_whole_path_tail(self):
         g = H.parse_dump("goroutine 1 [running]:\nf()\n\t/w/go/internal/protocols/framed/notx.go:120 +0x1\n", EDIT, 100, 140)
         self.assertFalse(g[0]["in_edited"])
