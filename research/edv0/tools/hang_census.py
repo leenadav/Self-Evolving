@@ -19,6 +19,9 @@ import sys
 
 CLASSES = ("H4", "H1", "H2", "H3", "H5")
 BUSY, IDLE, LOAD_MAX = 0.8, 0.2, 3.0
+# rules rev 2 (changed after cell c01 was seen, CF-accepted): Go's SIGQUIT handler preempts a CPU-bound goroutine to print the
+# stacks, so it can show "runnable" instead of "running". H1 accepts these two states only; wait states stay H2.
+BUSY_STATES = ("running", "runnable")
 HEADER = ("dev, R, SELECTED-ON (the 13 timed out), one gap; report-only, no lever; class counts are not a ranking of causes. "
           "'Did not terminate within 50 s' is not 'infinite': the rules cannot tell an endless loop from a very long computation. "
           "Thresholds were fixed before any run and not changed after seeing counts.")
@@ -27,8 +30,10 @@ WAIT_STATES = ("IO wait", "chan receive", "chan send", "select", "sleep", "semac
 # frames that do not count as detector code: runtime, startup, the replay harness's case loading and JSON
 NON_DETECTOR = (re.compile(r"/src/runtime/"), re.compile(r"/src/(encoding/json|os|io|bufio|syscall|internal/poll|sync)/"),
                 re.compile(r"/cmd/[^/]+/"), re.compile(r"/internal/ojson/"), re.compile(r"/internal/replay/"))
-_G = re.compile(r"^goroutine (\d+) \[([^\],]+)(?:, [^\]]*)?\]:")
-_F = re.compile(r"^\s+(\S+\.go):(\d+)(?: \+0x[0-9a-f]+)?$")
+# goroutine headers: "goroutine 7 [running]:" and the newer "goroutine 7 gp=0x.. m=0 mp=0x.. [running]:"; frame lines may end
+# with " +0x21" and, in crash/system tracebacks, " fp=0x.. sp=0x.. pc=0x.."
+_G = re.compile(r"^goroutine (\d+)(?: [^\[]*)? \[([^\],]+)(?:, [^\]]*)?\]:")
+_F = re.compile(r"^\s+(\S+\.go):(\d+)(?:\s.*)?$")
 
 
 def _detector(path):
@@ -78,7 +83,7 @@ def classify_input(build_ok, terminated, cpu_share, dump, load_affected=False):
         return "H4"
     if not terminated and not load_affected:
         det = [g for g in dump if g["in_detector"]]
-        if cpu_share is not None and cpu_share >= BUSY and any(g["in_edited"] and g["state"] == "running" for g in det):
+        if cpu_share is not None and cpu_share >= BUSY and any(g["in_edited"] and g["state"] in BUSY_STATES for g in det):
             return "H1"
         if cpu_share is not None and cpu_share <= IDLE and det and all(_waiting(g["state"]) for g in det):
             return "H2"
