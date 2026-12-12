@@ -1,0 +1,190 @@
+1c1,3
+< """Arms parity for --replay-timeout-budget (PR #443), the DK5 compared run (plan ARMS_PARITY_PLAN_RTB 98d14e61 section 3 and
+---
+> """Arms parity for --replay-timeout-budget, the 6 remaining arms on DK5 (plan REMAINING_ARMS_PLAN fb39f9c8, part B; CF-cleared
+> 11 Dec 23:19Z with 5 conditions). Widened from arms_dk5_runs.py ac018e1e; every change against it is listed in CHANGES at the
+> end of this docstring. Original text follows: the DK5 compared run (plan ARMS_PARITY_PLAN_RTB 98d14e61 section 3 and
+30c32,48
+< Wall times are not claimed (unequal load)."""
+---
+> Wall times are not claimed (unequal load).
+> 
+> CHANGES against ac018e1e (fixed before any run of this file):
+>   1. ARMS = the 6 remaining searching arms; --arms (required) picks the batch: at most 2 for off, and for n3 only arms
+>      ELIGIBLE in an earlier non-VOID off6 record. Separate ledger ledger6.jsonl (modes dk5off6, dk5n3_6), so the earlier
+>      DK5 records are never read as this run's OFF. An arm that already ran in a mode on this head is refused without --reason.
+>   2. Per-arm arguments: as before for every arm; RECHECK-WITNESS additionally gets --witnesses d10/witnesses.json. The d10
+>      inputs are checked against the arms freeze v7 dev_state shas before launch.
+>   3. P1' (P1_PREFIX_RULE.md bbf0dcbf, text unchanged) is evaluated per arm in n3, next to compare()'s output, unchanged:
+>      for the first stopped item, the n3 events minus their last two (which must be timeout_budget with replay_timeouts 3
+>      and abstain) equal the OFF item's first events of that length, with seq, cpu_s, elapsed_s and gate_cpu_s dropped; the
+>      n3 PRIMARY count on it is 3; every item before it is identical. Else the first differing index. A second reading,
+>      P1'-t, also drops acquisition_cpu_s; it is DECLARED HERE, before any off6 run (after DK5 showed that key moves), and
+>      is reported next to P1', never instead of it.
+>   4. The off launch refuses unless P1_PREFIX_RULE.md has sha bbf0dcbf and an mtime earlier than the launch; both, and
+>      the clock times, go into the ledger line.
+>   5. Load: os.getloadavg() at launch and at each run's exit, per run, with the clock time."""
+44c62,64
+< LEDGER = os.path.join(HERE, "ledger.jsonl")
+---
+> LEDGER = os.path.join(HERE, "ledger6.jsonl")
+> P1_RULE = os.path.join(HERE, "P1_PREFIX_RULE.md")
+> P1_RULE_SHA = "bbf0dcbf"
+49c69,71
+< ARMS = ("CONVENTIONAL", "STATIC-SYSTEM-ORDER")
+---
+> ARMS = ("FRESH-M2", "SPEC-FRESH", "FRESH-STRONG", "CONVENTIONAL-0u", "CONVENTIONAL-FLAT", "RECHECK-WITNESS")
+> D10_SHA = {"dev_logs.json": "d39adce14c669ed7", "witnesses.json": "aed03c9501915fb9", "FRESH-M2.ledger.json": "4eb143a963e9f307",
+>            "SPEC-FRESH.ledger.json": "50d5703891426f1c", "FRESH-STRONG.ledger.json": "f4486093c4f80b2a"}   # arms freeze v7 dev_state
+62c84
+<     ko = []
+---
+>     ko = ["--witnesses", os.path.join(D10, "witnesses.json")] if arm == "RECHECK-WITNESS" else []
+75c97,132
+<     return os.path.join(a.scratch, "dk5%s_%s" % (mode, arm))
+---
+>     return os.path.join(a.scratch, "dk5%s6_%s" % (mode, arm))
+> 
+> 
+> def load():
+>     return [round(x, 2) for x in os.getloadavg()]
+> 
+> 
+> def now():
+>     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+> 
+> 
+> def wait_logged(procs, cap_s, runs):
+>     """Like harness.wait_all (wall cap -> kill the group, rc "wall_cap"), polling, and logging the clock and load average
+>     at each run's exit into runs[name]."""
+>     import signal
+>     deadline, left = time.time() + cap_s, dict(procs)
+>     rcs = {}
+>     while left:
+>         for name, p in list(left.items()):
+>             rc = p.poll()
+>             if rc is not None:
+>                 rcs[name] = rc
+>                 runs.setdefault(name, {}).update(end=now(), load_end=load())
+>                 del left[name]
+>         if left and time.time() >= deadline:
+>             for name, p in left.items():
+>                 try:
+>                     os.killpg(p.pid, signal.SIGKILL)
+>                 except ProcessLookupError:
+>                     pass
+>                 p.wait()
+>                 rcs[name] = "wall_cap"
+>                 runs.setdefault(name, {}).update(end=now(), load_end=load())
+>             left = {}
+>         time.sleep(15)
+>     return rcs
+98a156,161
+>     for n, want in D10_SHA.items():
+>         if HS.sha_file(os.path.join(D10, n))[:16] != want:
+>             raise SystemExit("refused: d10 %s sha is not the v7 dev_state sha" % n)
+>     rule = {"sha256": HS.sha_file(P1_RULE)[:8], "mtime": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(os.path.getmtime(P1_RULE)))}
+>     if rule["sha256"] != P1_RULE_SHA or os.path.getmtime(P1_RULE) >= time.time():
+>         raise SystemExit("refused: P1' rule file %r is not bbf0dcbf or is not older than this launch" % rule)
+109,110c172,174
+<     if any(r.get("mode") == "dk5" + mode and r.get("head") == head for r in prior) and not a.reason:
+<         raise SystemExit("refused: already ran on this head; a second run needs --reason")
+---
+>     if any(r.get("mode") == "dk5%s6" % mode and r.get("head") == head and set(r.get("arms_run", ())) & set(arms)
+>            for r in prior) and not a.reason:
+>         raise SystemExit("refused: an arm of this batch already ran in this mode on this head; a second run needs --reason")
+120c184
+<     rec = {"mode": "dk5" + mode, "head": head, "edv0_tree": git(a.wt, "rev-parse", "HEAD:research/evo/edv0"), "reason": a.reason,
+---
+>     rec = {"mode": "dk5%s6" % mode, "p1_rule": rule, "head": head, "edv0_tree": git(a.wt, "rev-parse", "HEAD:research/evo/edv0"), "reason": a.reason,
+125c189
+<            "start": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "cap_min": CAP_MIN, "runs": {}}
+---
+>            "start": now(), "cap_min": CAP_MIN, "runs": {}}
+131a196
+>         rec["runs"][arm] = {"start": now(), "load_start": load()}
+134,135c199,201
+<     rcs = HS.wait_all([p for _, _, p in procs], 60.0 * CAP_MIN)
+<     rec["end"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+---
+>     rcmap = wait_logged([(arm, p) for arm, _, p in procs], 60.0 * CAP_MIN, rec["runs"])
+>     rcs = [rcmap[arm] for arm, _, _ in procs]
+>     rec["end"] = now()
+138c204
+<     rec["survivors"] = sum(1 for line in ps if "dev_run.py" in line and ("dk5%s_" % mode) in line)
+---
+>     rec["survivors"] = sum(1 for line in ps if "dev_run.py" in line and ("dk5%s6_" % mode) in line)
+153c219
+<         rec["runs"][arm] = r
+---
+>         rec["runs"][arm].update(r)
+165a232,255
+> def p1prime(off, on, drop=()):
+>     """CHANGES 3: P1' (bbf0dcbf), per arm; drop=("acquisition_cpu_s",) gives P1'-t."""
+>     strip = lambda ev: [{k: v for k, v in e.items() if k not in drop} for e in ev]   # noqa: E731
+>     o_order, o_items = by_item(off["ledger"]["events"])
+>     n_order, n_items = by_item(on["ledger"]["events"])
+>     for it in o_order:
+>         oe, ne = strip(o_items[it]), strip(n_items.get(it, []))
+>         tb = [e for e in ne if e["op"] == "timeout_budget"]
+>         if not tb:
+>             if oe != ne:
+>                 j = next((x for x, (p, q) in enumerate(zip(oe, ne)) if p != q), min(len(oe), len(ne)))
+>                 return {"result": "NOT PASS", "item": it, "first_index": j, "where": "before the stopped item"}
+>             continue
+>         prim = (on.get("replay_timeouts_by_item") or {}).get(it)
+>         tail_ok = len(ne) >= 2 and ne[-2]["op"] == "timeout_budget" and ne[-2].get("replay_timeouts") == N and \
+>             ne[-1]["op"] == "abstain" and ne[-1].get("reason") == "timeout_budget"
+>         pre = ne[:-2]
+>         j = next((x for x, (p, q) in enumerate(zip(oe, pre)) if p != q), None if len(oe) >= len(pre) else len(oe))
+>         ok = tail_ok and prim == N and j is None
+>         return {"result": "PASS" if ok else "NOT PASS", "item": it, "n3_primary": prim, "tail_ok": tail_ok,
+>                 "prefix_len": len(pre), "first_index": j}
+>     return {"result": "NO STOP in n3 (every item compared identical)" }
+> 
+> 
+208a299,301
+>     arms = [x for x in a.arms.split(",") if x]
+>     if not arms or len(set(arms)) != len(arms) or any(x not in ARMS for x in arms) or len(arms) > 2:
+>         raise SystemExit("refused: --arms must be 1 or 2 distinct arms of %s" % (ARMS,))
+210c303
+<         rec, _ = launch(a, "off", ARMS, [])
+---
+>         rec, _ = launch(a, "off", arms, [])
+212c305
+<         rec["not_exercised"] = [x for x in ARMS if x not in rec["eligible_for_n3"]]
+---
+>         rec["not_exercised"] = [x for x in arms if x not in rec["eligible_for_n3"]]
+215,223c308,315
+<         offs = [r for r in prior if r.get("mode") == "dk5off"]
+<         if not offs:
+<             raise SystemExit("refused: no dk5off record")
+<         off_rec = offs[-1]
+<         if off_rec["void"]:
+<             raise SystemExit("refused: the OFF record is VOID")
+<         arms = eligible(off_rec)
+<         if not arms:
+<             raise SystemExit("not exercised: no arm has a gap with >= %d timeouts in OFF (nothing to run)" % N)
+---
+>         off_of = {}
+>         for r in prior:
+>             if r.get("mode") == "dk5off6":
+>                 for arm in r.get("arms_run", ()):
+>                     off_of[arm] = r          # the latest off6 record of each arm
+>         bad = [x for x in arms if x not in off_of or off_of[x]["void"] or x not in eligible(off_of[x])]
+>         if bad:
+>             raise SystemExit("refused: not eligible for n3 (no non-VOID off6 record with a gap at >= %d): %s" % (N, bad))
+225c317,318
+<         rec["off_record_start"] = off_rec["start"]
+---
+>         rec["off_record_start"] = {x: off_of[x]["start"] for x in arms}
+>         rec["p1prime"], rec["p1prime_t"] = {}, {}
+230c323,326
+<                 rec["compare"][arm] = compare(json.load(open(w + ".out.json")), outs[arm])
+---
+>                 off_d = json.load(open(w + ".out.json"))
+>                 rec["compare"][arm] = compare(off_d, outs[arm])
+>                 rec["p1prime"][arm] = p1prime(off_d, outs[arm])
+>                 rec["p1prime_t"][arm] = p1prime(off_d, outs[arm], ("acquisition_cpu_s",))
+242a339
+>     ap.add_argument("--arms", required=True)
