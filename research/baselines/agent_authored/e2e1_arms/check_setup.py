@@ -229,6 +229,8 @@ def compare_detail(runs):
                         diffs.append("%s[%s]: %s=%s vs %s=%s" % (k, g, n0, a[g], n, b[g]))
             elif m0.get(k) != m.get(k):
                 diffs.append("adapter_meta.%s: %s=%r vs %s=%r" % (k, n0, m0.get(k), n, m.get(k)))
+        if d0.get("loc_widen", "none") != d.get("loc_widen", "none"):   # SYSTEM's --loc-widen rule (PR C): one for every arm
+            diffs.append("loc_widen: %s=%r vs %s=%r" % (n0, d0.get("loc_widen", "none"), n, d.get("loc_widen", "none")))
         if "gap_ids" in d0 and "gap_ids" in d:
             if d0.get("only_gaps") or d.get("only_gaps"):     # a --only-gaps run observes a subset of the dev set
                 sub, sup = (d0, d) if d0.get("only_gaps") and not d.get("only_gaps") else (d, d0)
