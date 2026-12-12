@@ -429,6 +429,20 @@ class EDv0Toy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 E.Run(self.ad, self.gate, self.log, cand_cap=40, replay_timeout_budget=bad)
 
+    def test_replay_call_cap_rejects_bad_values(self):
+        for bad in (0, -1, 2.5, "20", True):
+            with self.assertRaises(ValueError):
+                E.Run(self.ad, self.gate, self.log, cand_cap=40, replay_call_cap=bad)
+
+    def test_replay_call_cap_is_recorded_and_set_on_the_adapter_only_when_given(self):
+        """Dev-only opt-in (SELECTED-ON, g05 census): off = no run_start key and the adapter is untouched; on = the key and the adapter cap."""
+        E.Run(self.ad, self.gate, self.log, cand_cap=40).run(max_rounds=1, need=99)
+        recs = [r["payload"] for r in S.read_records(self.log)]
+        self.assertNotIn("replay_call_cap_s", [p for p in recs if p.get("stage") == "run_start"][0])
+        self.assertFalse(hasattr(self.ad, "replay_call_cap"))
+        E.Run(self.ad, self.gate, self.log, cand_cap=40, replay_call_cap=20)
+        self.assertEqual(self.ad.replay_call_cap, 20)
+
     def test_clean_replay_with_go_test_off_reaches_the_gate_and_invalid_never_does(self):
         """Adapter #379/#380: local go test "off" turns a clean replay into UNKNOWN + replay_pass True. SYSTEM must still
         submit it (the gate runs the tests); an INVALID replay must never reach the gate."""
