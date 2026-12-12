@@ -12,6 +12,8 @@
 
     {"id": "edv0_harness_tests", "kind": "unittest", "cwd": "research/edv0/harness", "start": "tests", "shard": "mid", "secs": 3},
     {"id": "edv0_harness_selftest", "kind": "selftest", "path": "research/edv0/harness/harness.py", "shard": "mid", "secs": 3},
+    {"id": "edv0_tools_tests", "kind": "unittest", "cwd": "research/edv0/tools", "start": "tests", "shard": "mid", "secs": 2},
+    {"id": "edv0_hang_census_selftest", "kind": "selftest", "path": "research/edv0/tools/hang_census.py", "shard": "mid", "secs": 2},
     {"id": "edv0_hc_cls_selftest", "kind": "selftest", "path": "research/edv0/harness/hc_cls.py", "shard": "mid", "secs": 10},
     {"id": "m2_pipeline", "kind": "unittest", "cwd": "research/engineering/m2_pipeline", "start": "tests", "shard": "mid", "secs": 34},
     {"id": "toy_engine", "kind": "unittest", "cwd": "research/engineering/toy_engine", "start": "tests", "shard": "mid", "secs": 23},
