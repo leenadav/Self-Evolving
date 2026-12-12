@@ -1,11 +1,16 @@
 """HANG-1 classification (rules: triage_plan/hang_1/HANG_RULES.md). Report-only, dev: this tool picks no lever.
 
 Pure functions, so they can be tested on synthetic fixtures; the run driver (builds, replays, signals) stays in the project files.
+"Did not terminate within 50 s" is not "infinite" and not "does not terminate": the rules cannot tell an endless loop from a very
+long computation. The thresholds (CPU share 0.8 / 0.2, 50 s, 600 s, samples at 6/12/24 s, load 3) are fixed before any run and
+are not changed after seeing counts.
+  pick_inputs(hanging_idx)                          the 3 probed inputs: 0-based indexes 0, n//2, n-1 of the hanging inputs
   parse_dump(text, edited_file, func_lo, func_hi)  Go SIGQUIT goroutine dump -> goroutines with state and frame flags
   classify_input(build_ok, terminated, cpu_share, dump)   one probed input -> H4/H1/H2/H3/H5 (first match H4, H1, H2, H3, H5)
   classify_candidate(build_ok, input_classes)       2 of 3 inputs must agree, else H5 with the votes
   enclosing_func(src, line) / prescreen(src, line, old_line, new_line)   edit shape (line offset) and the L1-L3 columns
-  report(rows)                                      class counts with n; no constants, no source text
+  opaque_files(rows)                                replace file basenames by f01..fNN (the map stays INTERNAL-ONLY)
+  report(rows)                                      class counts with the n classified; no constants, file names or source text
 Python 3.9, standard library only.
   python3 hang_census.py --self-test
 """
@@ -13,7 +18,10 @@ import re
 import sys
 
 CLASSES = ("H4", "H1", "H2", "H3", "H5")
-BUSY, IDLE = 0.8, 0.2
+BUSY, IDLE, LOAD_MAX = 0.8, 0.2, 3.0
+HEADER = ("dev, R, SELECTED-ON (the 13 timed out), one gap; report-only, no lever; class counts are not a ranking of causes. "
+          "'Did not terminate within 50 s' is not 'infinite': the rules cannot tell an endless loop from a very long computation. "
+          "Thresholds were fixed before any run and not changed after seeing counts.")
 WAIT_STATES = ("IO wait", "chan receive", "chan send", "select", "sleep", "semacquire", "syscall", "sync.Cond.Wait",
                "sync.Mutex.Lock", "sync.WaitGroup.Wait", "sync.RWMutex.Lock", "sync.RWMutex.RLock")
 # frames that do not count as detector code: runtime, startup, the replay harness's case loading and JSON
@@ -50,11 +58,25 @@ def _waiting(state):
     return any(state.startswith(w) for w in WAIT_STATES)
 
 
-def classify_input(build_ok, terminated, cpu_share, dump):
-    """One probed input. dump = parse_dump(...) of the P-stack run (empty if the process had already exited)."""
+def pick_inputs(hanging_idx):
+    """The probed inputs (rules step 2, CF condition 4): the hanging inputs in the loop's input order, 0-based indexes 0, n//2 and
+    n-1, n = len(hanging_idx); an index picked twice (n < 3) counts once."""
+    n = len(hanging_idx)
+    if n == 0:
+        return []
+    out = []
+    for k in (0, n // 2, n - 1):
+        if hanging_idx[k] not in out:
+            out.append(hanging_idx[k])
+    return out
+
+
+def classify_input(build_ok, terminated, cpu_share, dump, load_affected=False):
+    """One probed input. dump = parse_dump(...) of the P-stack run (empty if the process had already exited). load_affected: the
+    load average was above LOAD_MAX during the P-stack, so the CPU share is not used for H1/H2 (the input falls to H5)."""
     if not build_ok or (dump and not any(g["in_detector"] for g in dump)):
         return "H4"
-    if not terminated:
+    if not terminated and not load_affected:
         det = [g for g in dump if g["in_detector"]]
         if cpu_share is not None and cpu_share >= BUSY and any(g["in_edited"] and g["state"] == "running" for g in det):
             return "H1"
@@ -66,9 +88,13 @@ def classify_input(build_ok, terminated, cpu_share, dump):
 
 
 def classify_candidate(build_ok, input_classes):
-    """2 of 3 agreement (rules step 4); a failed build is H4 without inputs."""
+    """2 of 3 agreement (rules step 4); a failed build is H4 without inputs; no valid input (every pick dropped by the baseline
+    control) is H5 with votes {"no valid input": 0}. With fewer than 3 valid inputs every one must agree (1 of 1, 2 of 2); the
+    report carries the count of valid inputs."""
     if not build_ok:
         return "H4", {}
+    if not input_classes:
+        return "H5", {"no valid input": 0}
     votes = {}
     for c in input_classes:
         votes[c] = votes.get(c, 0) + 1
@@ -161,14 +187,39 @@ def prescreen(src, line, old_line, new_line):
     return {"offset": line - fr[0], "L1": L1, "L2": L2, "L3": L3}
 
 
+_GOFILE = re.compile(r"[A-Za-z0-9_.-]+\.go\b")
+
+
+def opaque_files(rows):
+    """Replace every Go file basename in the rows (any string value, at any depth) with an opaque id f01..fNN, in order of first
+    appearance. Returns (new rows, {basename: id}); the map is INTERNAL-ONLY (basenames can carry family names)."""
+    fmap = {}
+
+    def sub(v):
+        if isinstance(v, str):
+            return _GOFILE.sub(lambda m: fmap.setdefault(m.group(0), "f%02d" % (len(fmap) + 1)), v)
+        if isinstance(v, list):
+            return [sub(x) for x in v]
+        if isinstance(v, dict):
+            return {k: sub(x) for k, x in v.items()}
+        return v
+    return [sub(r) for r in rows], fmap
+
+
 def report(rows):
-    """rows: [{id8, operator, offset, class, evidence, L1, L2, L3}] -> counts with n (no constants or source text)."""
-    counts = {c: 0 for c in CLASSES}
+    """rows: [{id8, operator, offset, class, votes, evidence, L1, L2, L3}] (class "not rebuilt" for a candidate that did not
+    rebuild). Refuses a row that still holds a Go file name (run opaque_files first). Counts are over the classified rows."""
     for r in rows:
+        if _GOFILE.search(repr(r)):
+            raise ValueError("row %s holds a Go file name; use opaque_files" % r.get("id8"))
+    done = [r for r in rows if r["class"] in CLASSES]
+    counts = {c: 0 for c in CLASSES}
+    for r in done:
         counts[r["class"]] += 1
-    return {"n": len(rows), "labels": "dev, R, SELECTED-ON; report-only, no lever", "class_counts": counts,
-            "L1": sum(1 for r in rows if r.get("L1")), "L2": sum(1 for r in rows if r.get("L2")),
-            "L3": sum(1 for r in rows if r.get("L3"))}
+    return {"header": HEADER, "n_candidates": len(rows), "n_classified": len(done),
+            "not_rebuilt": [r.get("id8") for r in rows if r["class"] == "not rebuilt"], "class_counts": counts,
+            "L1": sum(1 for r in done if r.get("L1")), "L2": sum(1 for r in done if r.get("L2")),
+            "L3": sum(1 for r in done if r.get("L3")), "columns": "L1-L3 descriptive only, not predictors"}
 
 
 def self_test():

@@ -180,9 +180,53 @@ class Report(unittest.TestCase):
         rows = [{"class": "H1", "L1": True, "L2": False, "L3": True}, {"class": "H1", "L1": False, "L2": True, "L3": False},
                 {"class": "H5", "L1": False, "L2": False, "L3": False}]
         r = H.report(rows)
-        self.assertEqual(r["n"], 3)
+        self.assertEqual((r["n_candidates"], r["n_classified"]), (3, 3))
         self.assertEqual(r["class_counts"], {"H4": 0, "H1": 2, "H2": 0, "H3": 0, "H5": 1})
         self.assertEqual((r["L1"], r["L2"], r["L3"]), (1, 1, 1))
+
+
+class CFConditions(unittest.TestCase):
+    def test_no_valid_input_is_h5(self):
+        self.assertEqual(H.classify_candidate(True, []), ("H5", {"no valid input": 0}))
+
+    def test_fewer_inputs_behaviour_kept(self):
+        self.assertEqual(H.classify_candidate(True, ["H3"])[0], "H3")
+        self.assertEqual(H.classify_candidate(True, ["H1", "H3"])[0], "H5")
+
+    def test_pick_inputs(self):
+        self.assertEqual(H.pick_inputs([4, 9, 11, 30, 31, 60]), [4, 30, 60])   # n 6: indexes 0, 3, 5
+        self.assertEqual(H.pick_inputs(list(range(100, 164))), [100, 132, 163])   # n 64: 0, 32, 63
+        self.assertEqual(H.pick_inputs([7, 8]), [7, 8])   # n 2: 0, 1, 1
+        self.assertEqual(H.pick_inputs([5]), [5])
+        self.assertEqual(H.pick_inputs([]), [])
+
+    def test_load_affected_not_used_for_h1_h2(self):
+        busy = dump(("running", [DET_EDIT]))
+        self.assertEqual(H.classify_input(True, False, 0.97, busy, load_affected=True), "H5")
+        idle = dump(("chan receive", [DET_OTHER]))
+        self.assertEqual(H.classify_input(True, False, 0.02, idle, load_affected=True), "H5")
+        self.assertEqual(H.classify_input(True, True, None, [], load_affected=True), "H3")
+        self.assertEqual(H.classify_input(True, False, 0.97, dump(("running", [JSON])), load_affected=True), "H4")
+
+    def test_opaque_files_and_report_refusal(self):
+        rows = [{"id8": "a1", "class": "H1", "evidence": [{"file": "x_wire.go", "where": "x_wire.go and y.go"}], "L1": True},
+                {"id8": "b2", "class": "H5", "evidence": [{"file": "y.go"}]}]
+        with self.assertRaises(ValueError):
+            H.report(rows)
+        new, fmap = H.opaque_files(rows)
+        self.assertEqual(fmap, {"x_wire.go": "f01", "y.go": "f02"})
+        self.assertEqual(new[0]["evidence"][0], {"file": "f01", "where": "f01 and f02"})
+        r = H.report(new)
+        self.assertEqual((r["n_candidates"], r["n_classified"]), (2, 2))
+        self.assertNotIn(".go", repr(r))
+
+    def test_report_not_rebuilt_and_header(self):
+        rows = [{"id8": "a1", "class": "H1"}, {"id8": "b2", "class": "not rebuilt"}]
+        r = H.report(rows)
+        self.assertEqual((r["n_candidates"], r["n_classified"], r["not_rebuilt"]), (2, 1, ["b2"]))
+        self.assertIn("is not 'infinite'", r["header"])
+        self.assertIn("not changed after seeing counts", r["header"])
+        self.assertIn("is not \"infinite\"", H.__doc__)
 
 
 class SelfTest(unittest.TestCase):
