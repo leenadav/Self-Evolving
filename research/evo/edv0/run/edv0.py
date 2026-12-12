@@ -247,7 +247,7 @@ class Run(object):
         self.checks = {}
         self.ad, self.gate, self.cap, self.seed, self.labels = adapter, gate, cand_cap, seed, labels
         if self.replay_call_cap is not None:
-            self.ad.replay_call_cap = self.replay_call_cap   # the dev check's replay calls only (adapter.projections); off = untouched
+            self.ad.replay_call_cap = self.replay_call_cap   # dev_verify's two projections only (adapter.dev_verify passes it); off = untouched
         self.store = S.Store(log_path)
         self.log_path = log_path
         self.history = []        # [{gap, ev_kind, template, admitted, mech_class, cpu_s, closed}]
