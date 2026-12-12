@@ -317,6 +317,10 @@ class ProtocolAdapter(object):
         return art
 
     replay_timeout_s = 300   # observe.project_bytes' own default, unchanged; a class attribute only so a test can plant a hanging build
+    # Dev-only opt-in (--replay-call-cap): the cap, in seconds, on ONE replay call (a chunk of up to 400 inputs) of the dev check
+    # (projections() only). None = off: projections() then uses replay_timeout_s exactly as before. The gate, the holdout path,
+    # verdicts() and every other replay keep their own timeouts. SELECTED-ON (idea from the g05 census, one gap), dev, R.
+    replay_call_cap = None
 
     def projections(self, artifact):
         """{input_id: projection} for every staged input, cached by the artifact's sha256."""
@@ -326,7 +330,7 @@ class ProtocolAdapter(object):
             with open(p) as f:
                 return json.load(f)
         items = [(m["input_id"], self._input_bytes(m["input_id"])) for m in self.meta]
-        proj = self._timed("replay", OB.project_bytes, artifact, items, timeout=self.replay_timeout_s)
+        proj = self._timed("replay", OB.project_bytes, artifact, items, timeout=self.replay_call_cap or self.replay_timeout_s)
         with open(p, "w") as f:
             json.dump(proj, f, sort_keys=True)
         return proj

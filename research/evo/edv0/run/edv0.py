@@ -142,7 +142,7 @@ class Run(object):
                  witness_order="dev_first", witness_store="live", threshold_search=False,
                  threshold_scope="localized", threshold_status=False, threshold_timeout=60, probe_triage=False, route_search=False, typed_admission=False, meters=False,
                  typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None, replay_timeout_budget=None, loc_widen="none",
-                 d0_signal_record=False):
+                 d0_signal_record=False, replay_call_cap=None):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -215,6 +215,11 @@ class Run(object):
         if replay_timeout_budget is not None and (not isinstance(replay_timeout_budget, int) or replay_timeout_budget < 1):
             raise ValueError("replay_timeout_budget must be a positive int or None")
         self.replay_timeout_budget = replay_timeout_budget
+        # replay_call_cap (dev-only opt-in, SELECTED-ON from the g05 census): seconds per replay CALL (a chunk of up to 400 inputs) of the
+        # dev check; a call over the cap raises TimeoutExpired as the 300 s default does (a failed, charged check). None = off.
+        if replay_call_cap is not None and (not isinstance(replay_call_cap, int) or isinstance(replay_call_cap, bool) or replay_call_cap < 1):
+            raise ValueError("replay_call_cap must be a positive int or None")
+        self.replay_call_cap = replay_call_cap
         # d0_signal_record (dev-only opt-in, record-only; WITHHELD SIGNAL census follow-up): once per tree, right after M1's
         # observation, one `d0_signals` record with the label-free signals (a) crash/timeout, (c1), (c2) of FIXED_RULES_ADDENDUM1
         # per M1 gap and for the whole set, from the adapter's own raw replay (adapter.signal_flags). Uncharged and metered; triage,
@@ -241,6 +246,8 @@ class Run(object):
                 raise ValueError("gate timeout %r s is below 2 x the measured worst case %r s" % (gate_timeout_s, gate_worst_case_s))
         self.checks = {}
         self.ad, self.gate, self.cap, self.seed, self.labels = adapter, gate, cand_cap, seed, labels
+        if self.replay_call_cap is not None:
+            self.ad.replay_call_cap = self.replay_call_cap   # the dev check's replay calls only (adapter.projections); off = untouched
         self.store = S.Store(log_path)
         self.log_path = log_path
         self.history = []        # [{gap, ev_kind, template, admitted, mech_class, cpu_s, closed}]
@@ -264,6 +271,7 @@ class Run(object):
                                                        **({"floor_acquire": self.floor_acquire["variant"]} if self.floor_acquire else {}),
                                                        **({"floor_independent_seeds": True} if self.floor_acquire and self.floor_acquire.get("independent") else {}),
                                                        **({"replay_timeout_budget": self.replay_timeout_budget} if self.replay_timeout_budget else {}),
+                                                       **({"replay_call_cap_s": self.replay_call_cap} if self.replay_call_cap else {}),
                                                        **({"d0_signal_record": True} if self.d0_signal_record else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
