@@ -1,0 +1,461 @@
+{
+ "cap": 8,
+ "excluded_within_63": [
+  {
+   "distinct_position": 48,
+   "gap": "g01",
+   "stage": "S4a-sys",
+   "unit": "dk3:k1"
+  },
+  {
+   "distinct_position": 12,
+   "gap": "g01",
+   "stage": "S4a-sys",
+   "unit": "dk5:k3"
+  },
+  {
+   "distinct_position": 50,
+   "gap": "g01",
+   "stage": "S4a-sys",
+   "unit": "dk5:k4"
+  }
+ ],
+ "in_scope_stage_without_spec": [],
+ "label": "dev, R, SELECTED-ON (units and rules written after reading the S3 census, the value-order census, DEV_TABLE rev 3 and TALLY_REV6); counts with n, no rates; no claim about which lever helps; class counts are not a ranking of causes",
+ "operators_sha8": "d65cf0b8",
+ "readings": {
+  "A": "knowledge list only (as the PI wrote it)",
+  "B": "either source's uncapped list; proposed after the lane had seen the S3 census"
+ },
+ "rows": {
+  "dk2:k1": {
+   "rows_file": "dk2_fd835a82_rows.json",
+   "rows_sha8": "a9109345",
+   "stage": "S1"
+  },
+  "dk2:k2": {
+   "rows_file": "dk2_fd835a82_rows.json",
+   "rows_sha8": "a9109345",
+   "stage": "S1"
+  },
+  "dk3:k1": {
+   "rows_file": "dk3_f10ae235_rows.json",
+   "rows_sha8": "8a401265",
+   "stage": "S4a-sys"
+  },
+  "dk3:k2": {
+   "rows_file": "dk3_f10ae235_rows.json",
+   "rows_sha8": "8a401265",
+   "stage": "S3"
+  },
+  "dk4:k1": {
+   "rows_file": "dk4_fd835a82_rows.json",
+   "rows_sha8": "8f3a5d49",
+   "stage": "S1"
+  },
+  "dk5:k1": {
+   "rows_file": "dk5_fd835a82_rows.json",
+   "rows_sha8": "0a28df8b",
+   "stage": "S1"
+  },
+  "dk5:k2": {
+   "rows_file": "dk5_fd835a82_rows.json",
+   "rows_sha8": "0a28df8b",
+   "stage": "S3"
+  },
+  "dk5:k3": {
+   "rows_file": "dk5_fd835a82_rows.json",
+   "rows_sha8": "0a28df8b",
+   "stage": "S4a-sys"
+  },
+  "dk5:k4": {
+   "rows_file": "dk5_fd835a82_rows.json",
+   "rows_sha8": "0a28df8b",
+   "stage": "S4a-sys"
+  },
+  "dk5:k5": {
+   "rows_file": "dk5_fd835a82_rows.json",
+   "rows_sha8": "0a28df8b",
+   "stage": "S4a"
+  },
+  "dk5:k6": {
+   "rows_file": "dk5_fd835a82_rows.json",
+   "rows_sha8": "0a28df8b",
+   "stage": "S2"
+  },
+  "set1:k1": {
+   "rows_file": "set1_f10ae235_rows.json",
+   "rows_sha8": "3bdeec26",
+   "stage": "S2"
+  },
+  "set1:k2": {
+   "rows_file": "set1_f10ae235_rows.json",
+   "rows_sha8": "3bdeec26",
+   "stage": "S4a"
+  },
+  "set1:k3": {
+   "rows_file": "set1_f10ae235_rows.json",
+   "rows_sha8": "3bdeec26",
+   "stage": "S4a"
+  }
+ },
+ "tally": {
+  "n": 5,
+  "note": "counts only; not a ranking of causes",
+  "reading_A": {
+   "C1": 0,
+   "C2": 2,
+   "C3": 1,
+   "C4": 0,
+   "C5": 0,
+   "C6": 1,
+   "UNCLASSIFIED (shape condition term add: operator exists, value test not defined)": 1
+  },
+  "reading_A_provisional": 0,
+  "reading_B": {
+   "C1": 0,
+   "C2": 0,
+   "C3": 2,
+   "C4": 0,
+   "C5": 0,
+   "C6": 2,
+   "UNCLASSIFIED (shape condition term add: operator exists, value test not defined)": 1
+  },
+  "reading_B_provisional": 0
+ },
+ "tool": "gen_miss_census",
+ "tool_sha8": "ee7dcc29",
+ "units": [
+  {
+   "control": {
+    "e_generated_cap": false,
+    "e_generated_uncapped": true,
+    "rank_agrees_with_operator": true,
+    "regen_at_e_line": 16,
+    "regen_in_order": 16
+   },
+   "covered": true,
+   "d0_line_equals_e_old": true,
+   "distinct_position": null,
+   "e_diff_format_equals_loop": true,
+   "e_id_matches_expected": true,
+   "gap": "g02",
+   "hunks": 1,
+   "in_order": false,
+   "knowledge_sha256_8": "7728e7a0",
+   "ledger_sha8": "22e18948",
+   "localize_recorded": true,
+   "lower_bound": false,
+   "n_knowledge_records": 22,
+   "n_order": 717,
+   "n_sites_recorded": 5,
+   "one_literal": true,
+   "operator": "one_atom_replace",
+   "order_file_equals_ledger": true,
+   "position": null,
+   "position_source": "position replay 50635c8f",
+   "ranks": {
+    "knowledge": null,
+    "library": 31
+   },
+   "reading_A": {
+    "class": "C2",
+    "provisional": false,
+    "tests": {
+     "C1": false,
+     "C2": true,
+     "C3": false,
+     "C4": false,
+     "C4_raw_no_operator": false,
+     "C5": false,
+     "C6": false
+    }
+   },
+   "reading_B": {
+    "class": "C3",
+    "provisional": false,
+    "tests": {
+     "C1": false,
+     "C2": false,
+     "C3": true,
+     "C4": false,
+     "C4_raw_no_operator": false,
+     "C5": false,
+     "C6": false
+    }
+   },
+   "shape": "comparison constant change",
+   "site_rank": 1,
+   "sites_maybe_truncated": false,
+   "slots": {
+    "knowledge": 17,
+    "library": 837
+   },
+   "stage": "S3",
+   "token_changes": 1,
+   "unit": "dk3:k2"
+  },
+  {
+   "control": {
+    "e_generated_cap": false,
+    "e_generated_uncapped": true,
+    "rank_agrees_with_operator": true,
+    "regen_at_e_line": 20,
+    "regen_in_order": 20
+   },
+   "covered": true,
+   "d0_line_equals_e_old": true,
+   "distinct_position": null,
+   "e_diff_format_equals_loop": true,
+   "e_id_matches_expected": true,
+   "gap": "g03",
+   "hunks": 1,
+   "in_order": false,
+   "knowledge_sha256_8": "8544df85",
+   "ledger_sha8": "cc4b8946",
+   "localize_recorded": true,
+   "lower_bound": false,
+   "n_knowledge_records": 7,
+   "n_order": 2232,
+   "n_sites_recorded": 8,
+   "one_literal": true,
+   "operator": "one_atom_replace",
+   "order_file_equals_ledger": true,
+   "position": null,
+   "position_source": "position replay 77f22833",
+   "ranks": {
+    "knowledge": null,
+    "library": 10
+   },
+   "reading_A": {
+    "class": "C2",
+    "provisional": false,
+    "tests": {
+     "C1": false,
+     "C2": true,
+     "C3": false,
+     "C4": false,
+     "C4_raw_no_operator": false,
+     "C5": false,
+     "C6": false
+    }
+   },
+   "reading_B": {
+    "class": "C3",
+    "provisional": false,
+    "tests": {
+     "C1": false,
+     "C2": false,
+     "C3": true,
+     "C4": false,
+     "C4_raw_no_operator": false,
+     "C5": false,
+     "C6": false
+    }
+   },
+   "shape": "comparison constant change",
+   "site_rank": 3,
+   "sites_maybe_truncated": false,
+   "slots": {
+    "knowledge": 2,
+    "library": 835
+   },
+   "stage": "S3",
+   "token_changes": 1,
+   "unit": "dk5:k2"
+  },
+  {
+   "control": {
+    "e_generated_cap": true,
+    "e_generated_uncapped": true,
+    "rank_agrees_with_operator": true,
+    "regen_at_e_line": 16,
+    "regen_in_order": 16
+   },
+   "covered": true,
+   "d0_line_equals_e_old": true,
+   "distinct_position": 240,
+   "e_diff_format_equals_loop": true,
+   "e_id_matches_expected": true,
+   "gap": "g02",
+   "hunks": 1,
+   "in_order": true,
+   "knowledge_sha256_8": "74e0c598",
+   "ledger_sha8": "cc4b8946",
+   "localize_recorded": true,
+   "lower_bound": false,
+   "n_knowledge_records": 16,
+   "n_order": 3860,
+   "n_sites_recorded": 8,
+   "one_literal": true,
+   "operator": "one_atom_replace",
+   "order_file_equals_ledger": true,
+   "position": 296,
+   "position_source": "position replay 0fb1f9a7",
+   "ranks": {
+    "knowledge": 10,
+    "library": 2
+   },
+   "reading_A": {
+    "class": "C3",
+    "provisional": false,
+    "tests": {
+     "C1": false,
+     "C2": false,
+     "C3": true,
+     "C4": false,
+     "C4_raw_no_operator": false,
+     "C5": false,
+     "C6": true
+    }
+   },
+   "reading_B": {
+    "class": "C6",
+    "provisional": false,
+    "tests": {
+     "C1": false,
+     "C2": false,
+     "C3": false,
+     "C4": false,
+     "C4_raw_no_operator": false,
+     "C5": false,
+     "C6": true
+    }
+   },
+   "shape": "comparison constant change",
+   "site_rank": 3,
+   "sites_maybe_truncated": false,
+   "slots": {
+    "knowledge": 10,
+    "library": 834
+   },
+   "stage": "S4a",
+   "token_changes": 1,
+   "unit": "dk5:k5"
+  },
+  {
+   "control": {
+    "e_generated_cap": true,
+    "e_generated_uncapped": true,
+    "rank_agrees_with_operator": true,
+    "regen_at_e_line": 11,
+    "regen_in_order": 11
+   },
+   "covered": true,
+   "d0_line_equals_e_old": true,
+   "distinct_position": 88,
+   "e_diff_format_equals_loop": true,
+   "e_id_matches_expected": true,
+   "gap": "g02",
+   "hunks": 1,
+   "in_order": true,
+   "knowledge_sha256_8": "bfd59d92",
+   "ledger_sha8": "45cbbfb1",
+   "localize_recorded": true,
+   "lower_bound": false,
+   "n_knowledge_records": 9,
+   "n_order": 881,
+   "n_sites_recorded": 6,
+   "one_literal": true,
+   "operator": "one_atom_replace",
+   "order_file_equals_ledger": true,
+   "position": 89,
+   "position_source": "position replay 17e2effc",
+   "ranks": {
+    "knowledge": 1,
+    "library": 68
+   },
+   "reading_A": {
+    "class": "C6",
+    "provisional": false,
+    "tests": {
+     "C1": false,
+     "C2": false,
+     "C3": false,
+     "C4": false,
+     "C4_raw_no_operator": false,
+     "C5": false,
+     "C6": true
+    }
+   },
+   "reading_B": {
+    "class": "C6",
+    "provisional": false,
+    "tests": {
+     "C1": false,
+     "C2": false,
+     "C3": false,
+     "C4": false,
+     "C4_raw_no_operator": false,
+     "C5": false,
+     "C6": true
+    }
+   },
+   "shape": "comparison constant change",
+   "site_rank": 1,
+   "sites_maybe_truncated": false,
+   "slots": {
+    "knowledge": 3,
+    "library": 836
+   },
+   "stage": "S4a",
+   "token_changes": 1,
+   "unit": "set1:k2"
+  },
+  {
+   "covered": true,
+   "distinct_position": 195,
+   "e_id_matches_expected": true,
+   "gap": "g04",
+   "hunks": 1,
+   "in_order": true,
+   "knowledge_sha256_8": "b37bda06",
+   "ledger_sha8": "45cbbfb1",
+   "localize_recorded": true,
+   "lower_bound": false,
+   "n_knowledge_records": 10,
+   "n_order": 361,
+   "n_sites_recorded": 5,
+   "one_literal": false,
+   "operator": "value_set_extend",
+   "order_file_equals_ledger": true,
+   "position": 206,
+   "position_source": "position replay 3a9f46ba",
+   "ranks": {},
+   "reading_A": {
+    "class": "UNCLASSIFIED (shape condition term add: operator exists, value test not defined)",
+    "provisional": false,
+    "tests": {
+     "C1": false,
+     "C2": "not defined",
+     "C3": "not defined",
+     "C4": false,
+     "C4_raw_no_operator": false,
+     "C5": false,
+     "C6": true
+    }
+   },
+   "reading_B": {
+    "class": "UNCLASSIFIED (shape condition term add: operator exists, value test not defined)",
+    "provisional": false,
+    "tests": {
+     "C1": false,
+     "C2": "not defined",
+     "C3": "not defined",
+     "C4": false,
+     "C4_raw_no_operator": false,
+     "C5": false,
+     "C6": true
+    }
+   },
+   "shape": "condition term add",
+   "site_rank": 1,
+   "sites_maybe_truncated": false,
+   "slots": {},
+   "stage": "S4a",
+   "token_changes": 1,
+   "unit": "set1:k3"
+  }
+ ],
+ "within": 63
+}
