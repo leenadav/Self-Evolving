@@ -1,0 +1,14 @@
+LOC_SELECTION_RULE c2586edf applied (dev, R, SELECTED-ON; kh rows attested, not verified; counts with n). This tool picks no rule.
+units after overlap: 11 (kh 0, dev-sourced 11); dev rows dropped by overlap: 0
+rule      n  rec push   ND  net  dev r/p  medHIGH   lb_units verdict
+W1       11    0    0    1    0      0/0    164.0          0 FAIL
+       loop-only net 0 (n 11); HIGH n 10, null 1, median bounds [32, 296]; sum HIGH 4840 (info); dev before overlap 0/0 (not the rule's count)
+W2-10    11    0    1    1   -1      0/1    160.0          0 FAIL
+       loop-only net -1 (n 11); HIGH n 10, null 1, median bounds [160, 160]; sum HIGH 1864 (info); dev before overlap 0/1 (not the rule's count)
+W2-30    11    1    2    1   -1      1/2    696.0          0 FAIL
+       loop-only net -1 (n 11); HIGH n 10, null 1, median bounds [696, 696]; sum HIGH 6840 (info); dev before overlap 1/2 (not the rule's count)
+W2-60    11    2    2    1    0      2/2   1384.0          0 FAIL
+       loop-only net 0 (n 11); HIGH n 10, null 1, median bounds [1312, 1456]; sum HIGH 13240 (info); dev before overlap 2/2 (not the rule's count)
+W3       11    0    3    1   -3      0/3   5336.0          0 FAIL
+       loop-only net -3 (n 11); HIGH n 10, null 1, median bounds [5144, 5528]; sum HIGH 53672 (info); dev before overlap 0/3 (not the rule's count)
+pick inputs: {"note": "NO RULE PASSES -> NO LOC LEVER (per the rule)", "passing": []}
