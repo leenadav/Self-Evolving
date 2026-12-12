@@ -52,6 +52,18 @@ class ParseDump(unittest.TestCase):
         g = H.parse_dump(t, EDIT, 100, 140)
         self.assertEqual([(x["in_edited"], x["in_detector"]) for x in g], [(True, True), (False, False)])
 
+    def test_newer_header_and_frame_suffixes(self):
+        # the format the pinned Go prints on SIGQUIT: gp/m/mp in the header, fp/sp/pc after the frame offset
+        t = ("SIGQUIT: quit\nPC=0x48fc41 m=0 sigcode=0\n\n"
+             "goroutine 0 gp=0xf25c20 m=0 mp=0xf26e00 [idle]:\nruntime.futex(0x1)\n"
+             "\truntime/sys_linux_amd64.s:575 +0x21 fp=0x7ffd sp=0x7ffd pc=0x48fc41\nruntime.mPark(...)\n\truntime/proc.go:1985\n\n"
+             "goroutine 1 gp=0xc000002380 m=nil [running]:\np.f()\n"
+             "\tgithub.com/o/protocol-detector/go/internal/protocols/framed/x.go:120 +0x45 fp=0xc0 sp=0xc0 pc=0x5\n")
+        g = H.parse_dump(t, EDIT, 100, 140)
+        self.assertEqual([(x["id"], x["state"]) for x in g], [(0, "idle"), (1, "running")])
+        self.assertEqual(g[0]["frames"], [("runtime/proc.go", 1985)])   # the .s frame is not a .go file
+        self.assertEqual((g[1]["in_edited"], g[1]["in_detector"]), (True, True))
+
     def test_suffix_match_needs_whole_path_tail(self):
         g = H.parse_dump("goroutine 1 [running]:\nf()\n\t/w/go/internal/protocols/framed/notx.go:120 +0x1\n", EDIT, 100, 140)
         self.assertFalse(g[0]["in_edited"])

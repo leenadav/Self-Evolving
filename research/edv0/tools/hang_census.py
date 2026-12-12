@@ -27,8 +27,10 @@ WAIT_STATES = ("IO wait", "chan receive", "chan send", "select", "sleep", "semac
 # frames that do not count as detector code: runtime, startup, the replay harness's case loading and JSON
 NON_DETECTOR = (re.compile(r"/src/runtime/"), re.compile(r"/src/(encoding/json|os|io|bufio|syscall|internal/poll|sync)/"),
                 re.compile(r"/cmd/[^/]+/"), re.compile(r"/internal/ojson/"), re.compile(r"/internal/replay/"))
-_G = re.compile(r"^goroutine (\d+) \[([^\],]+)(?:, [^\]]*)?\]:")
-_F = re.compile(r"^\s+(\S+\.go):(\d+)(?: \+0x[0-9a-f]+)?$")
+# goroutine headers: "goroutine 7 [running]:" and the newer "goroutine 7 gp=0x.. m=0 mp=0x.. [running]:"; frame lines may end
+# with " +0x21" and, in crash/system tracebacks, " fp=0x.. sp=0x.. pc=0x.."
+_G = re.compile(r"^goroutine (\d+)(?: [^\[]*)? \[([^\],]+)(?:, [^\]]*)?\]:")
+_F = re.compile(r"^\s+(\S+\.go):(\d+)(?:\s.*)?$")
 
 
 def _detector(path):
