@@ -1,0 +1,59 @@
+{
+ "citations": {
+  "distinct_cited_strings": 10,
+  "distinct_ledgers_cited": 7,
+  "mismatched": 0,
+  "missing": 0,
+  "note": "a ledger cited both by full sha256 and by its first 8 hex digits counts as two cited strings and one ledger",
+  "present": 7
+ },
+ "folders_scanned": [
+  "edv0/triage_plan/step10",
+  "edv0/triage_plan/step8",
+  "edv0/build_sprint1",
+  "repo research/edv0/triage_records"
+ ],
+ "label": "dev; counts only; no ledger contents; the store is internal (project folder only)",
+ "store": {
+  "by_cited_by": {
+   "label": 10,
+   "sha": 7
+  },
+  "by_kind": {
+   "run": 13,
+   "wrapper": 4
+  },
+  "byte_prefix_entries": 2,
+  "entries": 17,
+  "verify_problems": 0
+ },
+ "tally_rev6_note": "dk2 and dk4 arms are label-only (no record cites their shas; matched by set, tree and arm in the harness path). The supplied, withheld and withheld_dev arms of set1 dry run 4, dk3 run 2 and DK5 run 6 were not found in any lane and are recorded missing; no reruns.",
+ "tally_rev6_sources": {
+  "dk2": {
+   "harness_arms": 4,
+   "missing": 0,
+   "stored": 4
+  },
+  "dk3": {
+   "harness_arms": 4,
+   "missing": 3,
+   "stored": 1
+  },
+  "dk4": {
+   "harness_arms": 4,
+   "missing": 0,
+   "stored": 4
+  },
+  "dk5": {
+   "harness_arms": 4,
+   "missing": 3,
+   "stored": 1
+  },
+  "set1": {
+   "harness_arms": 4,
+   "missing": 3,
+   "stored": 1
+  }
+ },
+ "tool": "research/edv0/tools/ledger_index.py (#455, main 77c71f8a)"
+}
