@@ -115,7 +115,7 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(res["units"][0]["reading_B"]["class"], "C6")
 
     def test_library_beyond_cap_differs_by_reading(self):
-        toks = [("%d" % (40 + i), 12 - i) for i in range(9)] + [("0x12", 1)]
+        toks = [("%d" % (40 + i), 12 - i) for i in range(9)] + [("0x12", 2)]   # no tie with the 1-file tokens (walk order breaks ties)
         u = self.one(lib_tokens=toks)["units"][0]
         self.assertEqual((u["ranks"]["library"], u["reading_A"]["class"], u["reading_B"]["class"]), (10, "C2", "C3"))
         self.assertTrue(u["control"]["rank_agrees_with_operator"])
