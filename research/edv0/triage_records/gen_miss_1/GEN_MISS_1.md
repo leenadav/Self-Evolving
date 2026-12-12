@@ -48,6 +48,10 @@ Reading A uses the knowledge list only (as the PI wrote it). Reading B uses eith
 | set1:k2 | C6 generated-but-late | C6 generated-but-late |
 | set1:k3 | UNCLASSIFIED (shape condition term add: operator exists, value test not defined) | UNCLASSIFIED (same) |
 
+Two notes on this table (CF, 13:20Z):
+- dk5:k5's reading A class (C3, knowledge rank 10) is counterfactual. E IS in the recorded order (position 296), because the library list, which reading A ignores, generated it at library rank 2.
+- set1:k3's UNCLASSIFIED is not a count of any cause. E is generated there (distinct position 195), so "no value test" does not mean "missing".
+
 | class | reading A (n = 5) | reading B (n = 5) |
 |---|---|---|
 | C1 wrong-location | 0 | 0 |
