@@ -19,6 +19,9 @@ import sys
 
 CLASSES = ("H4", "H1", "H2", "H3", "H5")
 BUSY, IDLE, LOAD_MAX = 0.8, 0.2, 3.0
+# rules rev 2 (changed after cell c01 was seen, CF-accepted): Go's SIGQUIT handler preempts a CPU-bound goroutine to print the
+# stacks, so it can show "runnable" instead of "running". H1 accepts these two states only; wait states stay H2.
+BUSY_STATES = ("running", "runnable")
 HEADER = ("dev, R, SELECTED-ON (the 13 timed out), one gap; report-only, no lever; class counts are not a ranking of causes. "
           "'Did not terminate within 50 s' is not 'infinite': the rules cannot tell an endless loop from a very long computation. "
           "Thresholds were fixed before any run and not changed after seeing counts.")
@@ -80,7 +83,7 @@ def classify_input(build_ok, terminated, cpu_share, dump, load_affected=False):
         return "H4"
     if not terminated and not load_affected:
         det = [g for g in dump if g["in_detector"]]
-        if cpu_share is not None and cpu_share >= BUSY and any(g["in_edited"] and g["state"] == "running" for g in det):
+        if cpu_share is not None and cpu_share >= BUSY and any(g["in_edited"] and g["state"] in BUSY_STATES for g in det):
             return "H1"
         if cpu_share is not None and cpu_share <= IDLE and det and all(_waiting(g["state"]) for g in det):
             return "H2"

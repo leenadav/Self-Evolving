@@ -79,6 +79,13 @@ class ClassifyInput(unittest.TestCase):
     def test_h1(self):
         self.assertEqual(H.classify_input(True, False, 0.97, dump(("running", [DET_EDIT, CMD]))), "H1")
 
+    def test_h1_runnable_rev2(self):
+        self.assertEqual(H.classify_input(True, False, 0.99, dump(("runnable", [DET_EDIT]))), "H1")
+
+    def test_h1_rejects_other_states(self):
+        for st in ("syscall", "chan receive", "select", "IO wait", "idle", "sleep"):
+            self.assertNotEqual(H.classify_input(True, False, 0.99, dump((st, [DET_EDIT]))), "H1", st)
+
     def test_busy_outside_edited_function_is_h5(self):
         self.assertEqual(H.classify_input(True, False, 0.97, dump(("running", [DET_OTHER, CMD]))), "H5")
 
