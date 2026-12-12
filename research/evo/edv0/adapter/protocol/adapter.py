@@ -317,16 +317,22 @@ class ProtocolAdapter(object):
         return art
 
     replay_timeout_s = 300   # observe.project_bytes' own default, unchanged; a class attribute only so a test can plant a hanging build
+    # Dev-only opt-in (--replay-call-cap): the cap, in seconds, on ONE replay call (a chunk of up to 400 inputs). It reaches a replay
+    # ONLY through dev_verify(), which passes it to projections(call_cap=...) for its two projections (anchor and candidate). Every other
+    # caller of projections() (observations(), per_family(), observe(), the holdout check on the gate's own adapter) and verdicts() and the
+    # signal replay keep replay_timeout_s. None = off: nothing changes. SELECTED-ON (idea from the g05 census, one gap), dev, R.
+    replay_call_cap = None
 
-    def projections(self, artifact):
-        """{input_id: projection} for every staged input, cached by the artifact's sha256."""
+    def projections(self, artifact, call_cap=None):
+        """{input_id: projection} for every staged input, cached by the artifact's sha256. call_cap (seconds per replay call, default None =
+        replay_timeout_s) is passed only by dev_verify, for the --replay-call-cap opt-in."""
         key = B.sha_file(artifact)
         p = os.path.join(self.workdir, "obs", key + ".json")
         if os.path.exists(p):
             with open(p) as f:
                 return json.load(f)
         items = [(m["input_id"], self._input_bytes(m["input_id"])) for m in self.meta]
-        proj = self._timed("replay", OB.project_bytes, artifact, items, timeout=self.replay_timeout_s)
+        proj = self._timed("replay", OB.project_bytes, artifact, items, timeout=call_cap or self.replay_timeout_s)
         with open(p, "w") as f:
             json.dump(proj, f, sort_keys=True)
         return proj
@@ -742,9 +748,9 @@ class ProtocolAdapter(object):
         run_go_test = run_go_test and self.local_go_test != "off"
         info = self.built.get(artifact)
         anchor = self.current_build()
-        before = self.projections(anchor)
+        before = self.projections(anchor, call_cap=self.replay_call_cap)
         try:
-            after = self.projections(artifact)
+            after = self.projections(artifact, call_cap=self.replay_call_cap)
         except subprocess.TimeoutExpired as e:
             # a candidate build whose dev replay hangs past the replay timeout: a failed check for THIS candidate (it cannot be
             # shown to pass, so UNKNOWN without replay_pass: never submitted, never VALID), not a crash of the run. The caller
