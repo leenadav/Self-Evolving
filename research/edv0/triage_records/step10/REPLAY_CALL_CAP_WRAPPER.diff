@@ -1,0 +1,17 @@
+1,3c1,4
+< """PR B dev A/B (BUILD SPRINT 1, PI 11 Dec option (2)/(b)): two EDv0 loops (dev_run.py, supplied arm, the harness's loop settings)
+< on ONE merged tree and the DK5 dev set, started together: arm OFF (no flag) and arm N3 (--replay-timeout-budget 3). N = 3 is
+< SELECTED-ON (chosen after seeing run 6's 13 timeouts on one gap). Dev only, R, no counted use, no gate change, no classifier.
+---
+> """Replay-call-cap dev A/B (copy of the cleared PR B wrapper loop_ab.py af1c6dcf; the ONLY changes are the arm table, this docstring and the
+> record label): two EDv0 loops (dev_run.py, supplied arm, the harness's loop settings) on ONE merged tree and the DK5 dev set, started together
+> (equal concurrent load, as in PR B): arm OFF (no flag) and arm CAP20 (--replay-call-cap 20, C fixed by M0). SELECTED-ON (idea from the g05
+> census, one gap), dev, R. Dev only, no counted use, no gate change, no classifier.
+30c31
+< ARMS = {"off": [], "n3": ["--replay-timeout-budget", "3"]}
+---
+> ARMS = {"off": [], "cap20": ["--replay-call-cap", "20"]}
+56c57
+<     rec = {"set": "dk5", "head": head, "edv0_tree": tree, "reason": a.reason, "label": "SELECTED-ON (N=3 chosen after run 6), dev, R, no counted use",
+---
+>     rec = {"set": "dk5", "head": head, "edv0_tree": tree, "reason": a.reason, "label": "SELECTED-ON (idea from the g05 census, one gap), dev, R, no counted use",
