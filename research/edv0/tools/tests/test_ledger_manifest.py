@@ -30,5 +30,34 @@ class LedgerManifest(unittest.TestCase):
             self.assertNotIn("/", e["label"])
 
 
+    def test_content_mode_against_store_when_present(self):
+        store = os.environ.get("LEDGER_STORE", "/mnt/project-files/edv0/ledger_store")
+        buf = io.StringIO()
+        if not os.path.isdir(store):   # CI: no store; citation mode only, said explicitly
+            C.report([], [], buf)
+            self.assertIn("content not verified", buf.getvalue())
+            return
+        bad = C.check_content(store)
+        self.assertEqual(bad, [], bad)
+
+    def test_tampered_store_file_fails(self):
+        import hashlib
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            data = b"ledger line\n"
+            sh = hashlib.sha256(data).hexdigest()
+            os.makedirs(os.path.join(t, sh[:8]))
+            with open(os.path.join(t, sh[:8], "ledger.jsonl"), "wb") as f:
+                f.write(b"ledger line!\n")
+            man = os.path.join(t, "m.json")
+            with open(man, "w") as f:
+                json.dump({"entries": [{"sha256": sh, "bytes": len(data), "label": "dk5:wrapper:x"}]}, f)
+            self.assertEqual(C.check_content(t, man), [("dk5:wrapper:x", "sha256 differs")])
+            with open(os.path.join(t, sh[:8], "ledger.jsonl"), "wb") as f:
+                f.write(data)
+            self.assertEqual(C.check_content(t, man), [])
+
+
 if __name__ == "__main__":
     unittest.main()
