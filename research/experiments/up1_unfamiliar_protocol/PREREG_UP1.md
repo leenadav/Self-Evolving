@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.10, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.11, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -166,6 +166,14 @@ not reachable under the current gate. This is not a failure of the engine.
     transport or port.
   - Labels come from the KH's records only.
   - Every number in §B6 points 2, 3, 5 and 6 is read here.
+
+**Status rows** (rows whose reference label starts with "!", such as !unknown, !malformed or !incomplete):
+- Any row whose reference label is not F is a negative for the false-positive count, "!" rows included. This is the same
+  for every arm.
+- Only identified other-family rows count toward the negative minimums (300 payloads, 30 groups, and the gate holdout's
+  20 groups). A "!" row can never make a family eligible.
+- Each "!status" is one pseudo-family for the grouping and split rules.
+- "!" rows go through the same splits and the same negative control as every other row.
 
 **Sources.** F's frozen cases come first. The KH may add generator traffic under these rules:
 - It is the **same recipe** as Day 4 revision 5 §1c. That recipe was ledgered with its sha and the generator's sha by
