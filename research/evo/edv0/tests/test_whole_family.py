@@ -1,4 +1,5 @@
 """WF-1 (dev only): whole-family removal patches and their labelled traffic."""
+import hashlib
 import json
 import os
 import sys
@@ -74,7 +75,9 @@ def release_digest(c):
 
 
 class RepinPackTest(unittest.TestCase):
-    def tree(self, tmp, tamper=False):
+    PIN = hashlib.sha256(TOOL.encode()).hexdigest()
+
+    def tree(self, tmp, tamper=False, apps_extra=None):
         import importlib.util
         os.makedirs(os.path.join(tmp, "tools"))
         os.makedirs(os.path.join(tmp, "go", "internal", "content"))
@@ -86,6 +89,8 @@ class RepinPackTest(unittest.TestCase):
         sp.loader.exec_module(cp)
         apps = [{"name": "keep", "description": "kept", "standard_ports": ["tcp/1"], "secure_ports": [], "aliases": []},
                 {"name": "zork-proto", "description": "Zork wire", "standard_ports": ["udp/4242"], "secure_ports": [], "aliases": ["zork"]}]
+        if apps_extra is not None:
+            apps = apps_extra
         comps = {"application_catalog": cp.application_component(apps), "risks": "r"}
         pack = {"applications": apps, "release": {"components": comps, "digest": "0" * 16 if tamper else cp.release_digest(comps)}}
         for rel in (WF.PACK, WF.PACK_COPY):
@@ -96,7 +101,8 @@ class RepinPackTest(unittest.TestCase):
     def test_blanks_entry_and_repins_both_copies(self):
         with tempfile.TemporaryDirectory() as tmp:
             cp = self.tree(tmp)
-            r = WF.strip({"set": "wf-t", "family": "zork-proto", "identifiers": ["zork"]}, tmp, go_only=True, repin=True)
+            r = WF.strip({"set": "wf-t", "family": "zork-proto", "identifiers": ["zork"]}, tmp, go_only=True, repin=True, tool_pin=self.PIN)
+            self.assertEqual(r["repin_pack"]["content_pack_tool_sha256"], self.PIN)
             self.assertNotEqual(r["repin_pack"]["old_release_digest"], r["repin_pack"]["new_release_digest"])
             self.assertTrue(r["repin_pack"]["copy_rewritten"])
             self.assertEqual(sorted(r["removed_top_level"]), ["migration", "tools"])
@@ -112,14 +118,42 @@ class RepinPackTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.tree(tmp, tamper=True)
             with self.assertRaises(SystemExit):
+                WF.repin_pack({"family": "zork-proto"}, tmp, self.PIN)
+
+    def test_refuses_a_tool_with_other_bytes_before_any_import(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.tree(tmp)
+            marker = os.path.join(tmp, "ran")
+            with open(os.path.join(tmp, "tools", "content_pack.py"), "a") as f:
+                f.write("open(%r, 'w').write('x')\n" % marker)
+            with self.assertRaises(SystemExit) as cm:
+                WF.repin_pack({"family": "zork-proto"}, tmp, self.PIN)
+            self.assertIn("refusing to execute", str(cm.exception))
+            self.assertFalse(os.path.exists(marker))
+
+    def test_the_default_pin_is_the_base_tool(self):
+        self.assertEqual(WF.CONTENT_PACK_TOOL_SHA256, "28892557ec8abf0b3228c35619fa2d48616799ee2fb885fbafe77602f4d075a2")
+        with tempfile.TemporaryDirectory() as tmp:
+            self.tree(tmp)
+            with self.assertRaises(SystemExit):   # the synthetic tool is not the base's file
                 WF.repin_pack({"family": "zork-proto"}, tmp)
+
+    def test_refuses_unless_exactly_one_entry_names_the_family(self):
+        one = {"name": "zork-proto", "description": "d", "standard_ports": [], "secure_ports": [], "aliases": []}
+        keep = dict(one, name="keep")
+        for apps, n in (([keep], 0), ([one, dict(one)], 2)):
+            with tempfile.TemporaryDirectory() as tmp:
+                self.tree(tmp, apps_extra=apps)
+                with self.assertRaises(SystemExit) as cm:
+                    WF.repin_pack({"family": "zork-proto"}, tmp, self.PIN)
+                self.assertIn("has %d application entries" % n, str(cm.exception))
 
     def test_refuses_without_the_digest_code(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.tree(tmp)
             os.remove(os.path.join(tmp, "tools", "content_pack.py"))
             with self.assertRaises(SystemExit):
-                WF.repin_pack({"family": "zork-proto"}, tmp)
+                WF.repin_pack({"family": "zork-proto"}, tmp, self.PIN)
 
 
 class SelfTest(unittest.TestCase):

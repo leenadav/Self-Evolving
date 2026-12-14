@@ -80,8 +80,10 @@ fixtures also lose those entries' other families. Learner-side only.
 The binary checks the digests in `pack.json`'s own `release` block. `lock.json` is read only by tests, so re-pinning the lock alone
 cannot work. `--repin-pack` blanks the family's pack entry in the learner's clone: the description becomes a neutral placeholder,
 and ports and aliases become empty. It then recomputes the `application_catalog` component and the release digest with the tree's
-own `tools/content_pack.py`, and writes `pack.json` and its migration copy. It refuses unless that code first reproduces the stored
-digests and the canonical layout. It runs before `--go-only` removes `tools/`. The evaluator keeps the real pack and digest.
+own `tools/content_pack.py`, and writes `pack.json` and its migration copy. That file is executed, so it is loaded only if its
+sha256 equals the pinned base copy (`28892557`, the same bytes at `e5c0f90` and `352b00c`). Otherwise it is refused before any import
+(CF review). It also refuses unless the code reproduces the stored digests and the canonical layout, and unless exactly one entry
+names the family. The report records the tool's sha256 and the pack's old and new sha256 and digests. It runs before `--go-only` removes `tools/`. The evaluator keeps the real pack and digest.
 
 Measured on 14 Dec on the three gap trees (`strip --go-only --repin-pack`), against the unblanked gap build and the base:
 
@@ -97,3 +99,17 @@ content tests disagree with the pack, so learner-side Go tests stay off (the go-
 content digest and version; projections ignore them, but a raw cross-side comparison would not. (4) A candidate diff must never
 touch the content files, or it cannot apply to the evaluator's real pack. The adapter's `build.py` FROZEN list does not cover
 them today; adding `go/internal/content/` there is proposed for counted runs.
+
+Residue statement (KH C3): the descriptive residue is gone, but the label is not. The entry's name stays as the supplied-label
+vocabulary under R1a. KH (#489 R-C1): with the entry blanked and the label kept, the compiler reports "catalog: present", so a
+counted new-label run needs no pack edit and the lock tests do not fail. That is a cleaner route than a compiled minimal entry.
+
+Before any counted or comparison use (CF and KH positions on #500; not cleared):
+- In a counted run the learner gets only an opaque token, so the pack entry must carry the token or be absent. The real family's
+  name must not remain anywhere in the learner clone, and the scrub result is ledgered. The KH hash scan and SCRUB-1 still run on
+  the exported tree.
+- Run it only on a tree built from the base repository plus the recorded knockout patch. The tool's sha256 goes in the strip report.
+- The gate must refuse a candidate diff that touches the content files. The NOPACK route (UP-1 §B4, #479) already does. Adding
+  `go/internal/content/` to `build.py` FROZEN and the gate's protected set is a separate tier-2 change to protected components.
+- The counted run records that learner-side Go tests are off. The strip runs before the learner starts, and its report (old and
+  new digests, pack sha256, tool sha256) is ledgered.
