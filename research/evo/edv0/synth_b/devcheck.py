@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """SYNTH-B Go-level dev check on one WHOLE-FAMILY-1 gap set. Dev-only, report-only; it never reads a holdout file.
 
-  python3 devcheck.py --set DIR --work DIR [--pd /home/user/protocol-detector] [--base e5c0f90] [--policy core]
-                      [--profile PROFILE.json]
+  python3 devcheck.py --set DIR --work DIR [--traffic DEV.jsonl] [--pd /home/user/protocol-detector] [--base e5c0f90]
+                      [--policy core] [--tolerance default|0] [--transforms all|no-autokey|id|none] [--profile PROFILE.json]
 
-DIR is a WHOLE-FAMILY-1 set directory (spec.json, removal.patch, traffic_dev.jsonl). Steps:
-  1. learn the family's profile from DIR/traffic_dev.jsonl (hex, transport, label only), unless --profile is given;
+DIR is a WHOLE-FAMILY-1 set directory; only its spec.json (the family label) and removal.patch are read. The dev rows come from
+--traffic, by default dev set 1 traffic (Day 4 rev 3+: builders read no other traffic). Steps:
+  1. learn the family's profile from --traffic (hex, transport, label only), unless --profile is given;
   2. export the base, build BASE; apply removal.patch, build GAP; emit the profile into the gap tree, build SYNTH;
      go vet and gofmt on the emitted packages (the pinned Go, offline, -mod=vendor, adapter build jail);
   3. replay every dev row (the client payload of a neutral-port flow) through the three binaries (adapter observe);
   4. report: family rows answered as the family (BASE, GAP, SYNTH); rows of every OTHER label whose answer moved between
      BASE and SYNTH (collateral; must be 0) and between BASE and GAP (the gap's own collateral, for reference);
      dev false admissions (SYNTH answers the family where the supplied label is not the family).
-Writes WORK/report.json and WORK/synth.patch (the emitted change as a diff against the gap tree)."""
+Writes WORK/report.json, WORK/synth.patch (the emitted change as a diff against the gap tree) and WORK/manifest.json (every
+input file this run read, with sha256: the exposure record Day 4 rule section 1b asks for)."""
 import argparse
 import hashlib
 import json
@@ -80,10 +82,14 @@ def main(argv=None):
     ap.add_argument("--base", default="e5c0f90")
     ap.add_argument("--policy", default="core", choices=("full", "core", "minimal"))
     ap.add_argument("--profile")
+    ap.add_argument("--traffic", default="/mnt/project-files/edv0/dev_traffic/traffic_dev.jsonl")
+    ap.add_argument("--tolerance", choices=("default", "0"), default="default")
+    ap.add_argument("--transforms", choices=sorted(learn.TRANSFORM_SETS), default="all")
     a = ap.parse_args(argv)
+    learn.configure(a.tolerance, a.transforms)
     with open(os.path.join(a.set, "spec.json")) as f:
         spec = json.load(f)
-    fam, dev = spec["family"], os.path.join(a.set, "traffic_dev.jsonl")
+    fam, dev = spec["family"], a.traffic
     rows = learn.load(dev)
     if a.profile:
         with open(a.profile) as f:
@@ -126,8 +132,14 @@ def main(argv=None):
            "regressions": sum(1 for i in other if proj["gap"][i] == proj["base"][i] != proj["synth"][i]),
            "collateral_examples": [{"label": rows[int(i[1:])]["label"], "base": proj["base"][i], "synth": proj["synth"][i]}
                                    for i in other if proj["gap"][i] == proj["base"][i] != proj["synth"][i]][:10]}
+    rep["settings"] = prof.get("settings")
     with open(os.path.join(a.work, "report.json"), "w") as f:
         json.dump(rep, f, indent=1, sort_keys=True)
+    reads = [os.path.abspath(x) for x in [dev, os.path.join(a.set, "spec.json"), os.path.join(a.set, "removal.patch")]
+             + ([a.profile] if a.profile else [])]
+    with open(os.path.join(a.work, "manifest.json"), "w") as f:
+        json.dump({"reads": [{"path": x, "sha256": sha(x)} for x in reads],
+                   "also": "protocol-detector %s via git archive (source tree only)" % a.base}, f, indent=1, sort_keys=True)
     print(json.dumps({k: rep[k] for k in ("set", "family", "policy", "family_rows", "family_answered", "false_admissions",
                                           "regressions", "moved_vs_base", "profile_predicates")}, sort_keys=True))
     print("vet ok: %s, gofmt unformatted: %s" % (v["vet_ok"], v["gofmt_unformatted"]))

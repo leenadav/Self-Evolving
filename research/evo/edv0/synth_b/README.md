@@ -55,47 +55,80 @@ the three burned dev families' rows**. The design is therefore tuned on dev set 
 printed the source ids of a few dev rows of these public families. The learner code never reads them. This is why the
 real test is a family the author has never seen, under the comparison rule below.
 
-## Dev results (WHOLE-FAMILY-1 sets wf-a, wf-b, wf-c; base e5c0f90; report-only, no held-out data)
+## Settings (named, recorded in every profile)
 
-Python 5-fold, grouped by payload (a byte copy never sits in both train and test), `core` policy. MEMORISE is the
-exact-copy baseline; the permuted-label control shuffles labels and learns again.
+- `--tolerance default|0`: `0` is the gate-bound setting (red-team B2). No dev negative may pass, which matches the gate's
+  0-regression rule. `default` tolerates verdict-labelled negatives as described above.
+- `--transforms all|no-autokey|id|none`: the text-transform library, for the ablation (red-team B1).
+- `--min-branch 3`: every rule (branch) needs at least 3 positives of its own (SYNTH-B's private-support rule; SYNTH-0 uses 4).
 
-| set | positives (unique) | P | R | dev FP | MEMORISE R | permuted TP / FP |
+## Dev results (dev set 1 traffic only, 799 rows; report-only, no held-out data)
+
+Since Day 4 rule rev 3, builders read dev set 1 traffic only. dev_run_1 also read the WHOLE-FAMILY-1 sets' own traffic_dev
+files (85 labels, 13 of them outside dev set 1). That exposure was reported to the KH, CF and PI, with a manifest. Every
+run now writes `manifest.json` (files read, sha256).
+
+**Python 5-fold, grouped by payload, `core` policy, permuted control with B = 19 shuffles (seeds 1..19, whole pipeline
+refit each time).** MEMORISE recall is 0.00 in every row (no byte copies across folds).
+
+| family (gap) | tolerance | transforms | P | R | dev FP | shuffles with any TP / meeting P>=.99,R>=.8 |
 |---|---|---|---|---|---|---|
-| wf-a | 15 (15) | 0.87 | 0.87 | 2 | 0.00 | 0 / 10 |
-| wf-b | 6 (6) | 0.83 | 0.83 | 1 | 0.00 | 0 / 3 |
-| wf-c | 10 (6) | 0.27 | 0.30 | 8 | 0.00 | 0 / 3 |
+| wf-a | default | all | 0.93 | 0.96 | 2 | 2 / 0 |
+| wf-a | default | no-autokey | 0.41 | 0.26 | 10 | 2 / 0 |
+| wf-a | 0 | all | 0.75 | 0.22 | 2 | 1 / 0 |
+| wf-a | 0 | no-autokey | 0.50 | 0.04 | 1 | 1 / 0 |
+| wf-b | default | all | 0.95 | 1.00 | 2 | 2 / 0 |
+| wf-b | 0 | all | 0.95 | 1.00 | 2 | 2 / 0 |
+| wf-c | default | all | 0.67 | 0.89 | 8 | 0 / 0 |
+| wf-c | 0 | all | 0.64 | 0.50 | 5 | 0 / 0 |
 
-Go-level, in-sample (learned on the whole dev file, so this checks the emitted code, not generalisation):
+wf-b and wf-c are unchanged without autokey, since they use no transform.
 
-| set | family rows recovered (BASE / GAP / SYNTH) | dev false admissions | regressions on other rows | go vet / gofmt |
-|---|---|---|---|---|
-| wf-a | 15 / 0 / 15 | 2 | 1 | ok / ok |
-| wf-b | 6 / 0 / 6 | 1 | 0 | ok / ok |
-| wf-c | 10 / 0 / 10 | 3 | 2 | ok / ok |
+**Library ablation (red-team B1).** On wf-a, recall falls from 0.96 to 0.26 without the autokey transform. The autokey
+transform matches the removed rule of that family, and it was added after looking at its rows. **wf-a is SELECTED-ON for
+SYNTH-B.** Its number is not evidence of generalisation, and it cannot decide a SYNTH-B win (C-SYNTH, section 2). An unseen
+family benefits from the library only if it happens to be an XOR-obfuscated text or JSON protocol.
 
-Each regression is one of the tolerated `!unknown` rows, which are also counted as false admissions. Read honestly:
-the rule is not regression-free on dev, so it would not pass a 0-regression gate today. wf-c (6 unique positives,
-header-level semantics such as body length sums) is beyond this predicate language at this sample size. The permuted
-control yields no true positives but some false ones: the tolerance rule lets a broad rule form on noise.
+**Go-level, in-sample** (learned on all dev rows, then all 799 rows replayed through BASE, GAP and SYNTH builds on go1.27.4;
+SYNTH-B's own emitter, `emit_go.py`):
 
-Run outputs (profiles, emitted patches, reports, sha256s): `/mnt/project-files/edv0/synth_b/dev_run_1/`, not in git.
+| gap | tolerance | family rows recovered (BASE / GAP / SYNTH) | dev false admissions | regressions | atoms |
+|---|---|---|---|---|---|
+| wf-a | 0 | 27 / 0 / 13 | 0 | 0 | 44 |
+| wf-b | 0 | 37 / 0 / 37 | 0 | 0 | 77 |
+| wf-c | 0 | 18 / 0 / 14 | 0 | 1 | 18 |
+| wf-a | default | 27 / 0 / 27 | 2 | 1 | 5 |
+| wf-b | default | 37 / 0 / 37 | 2 | 0 | 21 |
+| wf-c | default | 18 / 0 / 18 | 3 | 0 | 10 |
+
+The one tolerance-0 regression (wf-c) is a socks5 flow that `emit_go.py`'s top-of-Select hook pre-empts. The shared profile/1
+compiler (PR #489) hooks only the unknown path, plus a bounded first-byte hook where it is needed. Evaluation goes through
+the shared compiler (`learn.py learn ... --profile1 P.json`), and `emit_go.py` stays for dev diagnosis only.
+
+Read honestly: tolerance 0 removes the dev false admissions but costs recall on wf-a and wf-c, which have 6 to 15 unique
+positives. Their negatives are verdict-labelled family messages that only body semantics can separate. RT-1 applies too:
+dev set 1's generated positives were filtered by the base detector, so these recalls are optimistic. Generator-disjoint
+recall is not measured here, because the learner never reads row origin.
+
+Run outputs (profiles, patches, reports, manifests, sha256s): `/mnt/project-files/edv0/synth_b/dev_run_1/` (WF1 traffic,
+superseded) and `dev_run_2/` (dev set 1 traffic), not in git.
 
 ## Comparison with SYNTH-0
 
-The comparison rule (proposed to the PI before any held-out result; it binds only once the PI fixes it): same three
-WHOLE-FAMILY-1 gaps, same D0 and dev split. Each attempt is frozen at a commit with its emitted patch per gap
-sha-recorded, then evaluated **once** by the CF or the Engineer, never by a builder. Per gap, the patch must apply,
-build, vet and leave 0 regressions on other families' frozen answers, otherwise the gap scores 0. Then on held-out
-flows: precision and recall. The order is (a) gaps with P >= 0.99 and R >= 0.80, or the prereg bars if stricter;
-(b) fewer false admissions; (c) mean F1; (d) smaller rule. Dev numbers never decide.
+C-SYNTH, accepted by the PI and the CF with amendments, is filed at `/mnt/project-files/edv0/synth/C_SYNTH_RULE.md`. It is a dev
+check on set 1 (SELECTED-ON where a choice follows a result), never the Day 4 pass. In short: one declared entrant per lane, and
+arms (MEMORISE, "STRUCT-0 alone") scored the same way. Everything goes through the shared profile/1 compiler. Each entrant is
+frozen with patch shas, then evaluated once by the CF on its own export. Admissibility means a deterministic build, the other
+families' Go tests, and 0 regressions. Then the Day 4 per-gap bars apply, and only (a) gaps passed or (b) fewer FP can decide a
+win. There is a fixed-seed permuted-label control, and wf-a is excluded as SELECTED-ON for SYNTH-B. Dev numbers never decide.
 
 ## Commands
 
-    python3 -B learn.py learn TRAFFIC.jsonl LABEL [--policy core|full|minimal] [--out P.json]
-    python3 -B learn.py cv TRAFFIC.jsonl LABEL          # grouped k-fold + MEMORISE + permuted control
+    python3 -B learn.py learn TRAFFIC.jsonl LABEL [--policy core|full|minimal] [--tolerance default|0]
+                             [--transforms all|no-autokey|id|none] [--out P.json] [--profile1 P1.json]
+    python3 -B learn.py cv TRAFFIC.jsonl LABEL [--shuffles 19]   # grouped k-fold + MEMORISE + B permuted controls
     python3 -B emit_go.py apply TREE P.json [...]        # TREE: a scratch export only
-    EVO_GOROOT=... python3 -B devcheck.py --set WF_SET_DIR --work NEW_DIR
+    EVO_GOROOT=... python3 -B devcheck.py --set WF_SET_DIR --work NEW_DIR [--tolerance 0]   # dev set 1 traffic by default
     python3 -B learn.py --self-test; python3 -B emit_go.py --self-test; python3 -B -m unittest discover -s tests
 
 Out of scope: any held-out evaluation, the gate, protocol-detector itself (only scratch exports are written), and

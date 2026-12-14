@@ -63,7 +63,20 @@ TEXT = frozenset(list(range(32, 127)) + [9, 10, 13])
 # SUPPLIED knowledge, declared in every profile: a small generic library of byte transforms under which a payload may be
 # text (identity; XOR with one constant; XOR autokey, where each plaintext byte is XORed with the previous ciphertext byte
 # and the first with a seed). It names no protocol; the learner picks the transform and key from the positives.
-TRANSFORMS = [("id", 0)] + [("xor", k) for k in range(1, 256)] + [("autokey", k) for k in range(256)]
+ALL_TRANSFORMS = [("id", 0)] + [("xor", k) for k in range(1, 256)] + [("autokey", k) for k in range(256)]
+TRANSFORM_SETS = {"all": ALL_TRANSFORMS, "no-autokey": [t for t in ALL_TRANSFORMS if t[0] != "autokey"], "id": [("id", 0)],
+                  "none": []}
+# Named settings (red-team B1/B2), recorded in every profile. tolerance "0" is the gate-bound setting: no dev negative may pass.
+SETTINGS = {"tolerance": "default", "transforms": "all", "min_branch": 3}
+TRANSFORMS = ALL_TRANSFORMS
+
+
+def configure(tolerance="default", transforms="all", min_branch=3):
+    global TRANSFORMS
+    if tolerance not in ("default", "0") or transforms not in TRANSFORM_SETS or min_branch < 2:
+        raise ValueError("tolerance default|0, transforms %s, min_branch >= 2" % "|".join(TRANSFORM_SETS))
+    SETTINGS.update(tolerance=tolerance, transforms=transforms, min_branch=min_branch)
+    TRANSFORMS = TRANSFORM_SETS[transforms]
 SUPPLIED_TEXT = "text transforms: identity, xor-const, xor-autokey (generic obfuscation library)"
 SUPPLIED_JSON = "grammar: one JSON document, RFC 8259 plus NaN/Infinity literals (generic grammar library)"
 
@@ -299,7 +312,8 @@ def select(pool, negs, policy, npos):
     alive = set(range(len(negs)))
     for p in pool:
         alive -= _rejects(p, negs)
-    if any(not negs[i]["label"].startswith("!") for i in alive) or len(alive) > max(TOL_MIN, TOL_FRAC * npos):
+    cap = 0 if SETTINGS["tolerance"] == "0" else max(TOL_MIN, TOL_FRAC * npos)
+    if any(not negs[i]["label"].startswith("!") for i in alive) or len(alive) > cap:
         return None
     tolerated = sorted(alive)
     if policy == "full":
@@ -324,7 +338,7 @@ def learn_rules(pos, negs, policy):
     """Sequential covering over one transport. Returns (rules, uncovered positives)."""
     rules, todo, npos = [], list(pos), len(pos)
     while todo and len(rules) < MAX_RULES:
-        got = select(find_s(todo), negs, policy, npos) if len(todo) >= 2 else None
+        got = select(find_s(todo), negs, policy, npos) if len(todo) >= SETTINGS["min_branch"] else None
         if got is not None:
             rules.append(got)
             todo = []
@@ -333,7 +347,7 @@ def learn_rules(pos, negs, policy):
         for o in range(min(MAX_OFFSET, min(len(r["data"]) for r in todo))):
             for v in sorted({r["data"][o] for r in todo}):
                 sub = [r for r in todo if r["data"][o] == v]
-                if len(sub) < 2 or len(sub) == len(todo) or (best and len(sub) <= len(best[1])):
+                if len(sub) < SETTINGS["min_branch"] or len(sub) == len(todo) or (best and len(sub) <= len(best[1])):
                     continue
                 pr = select(find_s(sub), negs, policy, npos)
                 if pr is not None:
@@ -359,7 +373,7 @@ def profile(rows, label, policy="core"):
         for preds, tol in rules:
             out.append({"transport": t, "preds": preds})
             tolerated.update(negs[i]["data"].hex() + negs[i]["transport"] for i in tol)
-    return {"version": VERSION, "label": label, "policy": policy, "rules": out,
+    return {"version": VERSION, "label": label, "policy": policy, "settings": dict(SETTINGS), "rules": out,
             "supplied": sorted({SUPPLIED_TEXT if p["k"] == "text" else SUPPLIED_JSON
                                 for r in out for p in r["preds"] if p["k"] in ("text", "json")}),
             "train": {"positives": len(pos), "uncovered": uncovered, "tolerated_negatives": len(tolerated), "rows": len(rows),
@@ -427,6 +441,39 @@ def permuted(rows, label, folds=5, policy="core", seed=1):
     return kfold([dict(r, label=lab) for r, lab in zip(rows, labels)], label, folds, policy)
 
 
+def permuted_b(rows, label, b=19, folds=5, policy="core"):
+    """B independent shuffles (seeds 1..B), the whole pipeline refit each time (Astra Q3, Day 4 rev 5 section 4a). Reports
+    per-shuffle TP/FP and how many shuffles reach P >= 0.99 and R >= 0.80 (any such shuffle is a red flag)."""
+    runs = [permuted(rows, label, folds, policy, seed) for seed in range(1, b + 1)]
+    hit = [r for r in runs if (r["precision"] or 0) >= 0.99 and (r["recall"] or 0) >= 0.80]
+    return {"B": b, "seeds": "1..%d" % b, "tp": [r["tp"] for r in runs], "fp": [r["fp"] for r in runs],
+            "shuffles_any_tp": sum(1 for r in runs if r["tp"]), "shuffles_meeting_bars": len(hit)}
+
+
+def to_profile1(prof):
+    """The same rules in profile/1 (research/evo/edv0/profile1/PROFILE1.md), the shared compiler's input."""
+    clauses = []
+    for r in prof["rules"]:
+        atoms = []
+        for q in r["preds"]:
+            k = q["k"]
+            if k == "minlen":
+                atoms.append({"a": "len_ge", "n": q["n"]})
+            elif k == "byte" and len(q["v"]) == 1:
+                atoms.append({"a": "eq", "at": "start", "o": q["o"], "w": 1, "v": q["v"][0]})
+            elif k == "byte":
+                atoms.append({"a": "in", "at": "start", "o": q["o"], "w": 1, "vs": list(q["v"])})
+            elif k == "bits":
+                atoms.append({"a": "mask", "at": "start", "o": q["o"], "w": 1, "m": q["m"], "v": q["v"]})
+            elif k == "lenfield":
+                atoms.append({"a": "lenfield", "o": q["o"], "w": q["w"], "e": q["e"], "c": q["c"]})
+            else:
+                atoms.append({"a": k, "t": q["t"][0], "k": q["t"][1]})
+        clauses.append({"transport": r["transport"], "atoms": atoms})
+    return {"schema": "profile/1", "label": prof["label"], "entrant": "synth-b/%s/%s" % (prof["policy"], prof["version"]),
+            "clauses": clauses}
+
+
 def _synthetic():
     """A planted family: [len u16 LE][0x00][0x14|0x34][4 random] + body, over UDP; decoys share the length layout."""
     import random
@@ -481,6 +528,17 @@ def self_test():
     assert profile(shuffled, "fam")["rules"] == profile(rows, "fam")["rules"]
     perm = permuted(rows, "fam")
     assert perm["tp"] <= 2, perm
+    assert permuted_b(rows, "fam", b=3)["shuffles_meeting_bars"] == 0
+    try:
+        configure(tolerance="0")
+        strict = profile(rows, "fam")
+        assert strict["settings"]["tolerance"] == "0" and strict["train"]["tolerated_negatives"] == 0
+        configure(transforms="none")
+        assert not any(p["k"] in ("text", "json") for r in profile(rows, "fam")["rules"] for p in r["preds"])
+    finally:
+        configure()
+    p1 = to_profile1(full)
+    assert p1["schema"] == "profile/1" and len(p1["clauses"]) == len(full["rules"])
     # source ids never reach the learner
     import os
     import tempfile
@@ -501,12 +559,20 @@ def main(argv=None):
     a.add_argument("label")
     a.add_argument("--policy", choices=("full", "core", "minimal"), default="core")
     a.add_argument("--out")
+    a.add_argument("--profile1", help="also write the profile in profile/1 form (the shared compiler's input)")
     c = sub.add_parser("cv")
     c.add_argument("traffic")
     c.add_argument("label")
     c.add_argument("--folds", type=int, default=5)
     c.add_argument("--policy", choices=("full", "core", "minimal"), default="core")
+    c.add_argument("--shuffles", type=int, default=19)
+    for x in (a, c):
+        x.add_argument("--tolerance", choices=("default", "0"), default="default")
+        x.add_argument("--transforms", choices=sorted(TRANSFORM_SETS), default="all")
+        x.add_argument("--min-branch", type=int, default=3)
     args = ap.parse_args(argv)
+    if args.cmd in ("learn", "cv"):
+        configure(args.tolerance, args.transforms, args.min_branch)
     if args.self_test:
         self_test()
         return 0
@@ -518,11 +584,15 @@ def main(argv=None):
                 f.write(text)
         else:
             sys.stdout.write(text)
+        if args.profile1:
+            with open(args.profile1, "w") as f:
+                f.write(json.dumps(to_profile1(prof), indent=1, sort_keys=True) + "\n")
         return 0
     if args.cmd == "cv":
         rows = load(args.traffic)
-        print(json.dumps({"cv": kfold(rows, args.label, args.folds, args.policy),
-                          "permuted_control": permuted(rows, args.label, args.folds, args.policy)}, sort_keys=True))
+        print(json.dumps({"settings": dict(SETTINGS), "cv": kfold(rows, args.label, args.folds, args.policy),
+                          "permuted_control": permuted_b(rows, args.label, args.shuffles, args.folds, args.policy)},
+                         sort_keys=True))
         return 0
     ap.print_help()
     return 2
