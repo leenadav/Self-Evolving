@@ -955,6 +955,21 @@ class CheckSetupTests(unittest.TestCase):
         self.assertTrue(any("m1_arm" in x for x in CS.compare([("a", a), ("e", e)])))
 
 
+    def test_compare_flags_infer_structure_differing_across_arms(self):
+        """KH on #493 condition 1: the STRUCT-0 record must reach every arm alike; the generic adapter_kwargs and adapter_meta key
+        compare covers run_meta.infer_structure (present in one run only, or with different content)."""
+        import check_setup as CS
+        meta = {"go_only": True, "m1_arm": "R-label"}
+        isx = {"rev": "rev 2 (--clusters)", "transforms": False, "by_gap": {"g1": {"status": "ok", "messages_sha256": "a"}}}
+        a = {"adapter_kwargs": {"infer_structure": True}, "adapter_meta": dict(meta, infer_structure=isx)}
+        self.assertEqual(CS.compare([("a", a), ("b", json.loads(json.dumps(a)))]), [])
+        off = {"adapter_kwargs": {}, "adapter_meta": dict(meta)}
+        diffs = CS.compare([("a", a), ("o", off)])
+        self.assertTrue(any("adapter_meta.infer_structure" in x for x in diffs), diffs)
+        self.assertTrue(any(x.startswith("adapter_kwargs") for x in diffs), diffs)
+        other = {"adapter_kwargs": {"infer_structure": True}, "adapter_meta": dict(meta, infer_structure=dict(isx, transforms=True))}
+        self.assertTrue(any("adapter_meta.infer_structure" in x for x in CS.compare([("a", a), ("t", other)])))
+
     def test_counted_setting_is_asserted_from_kwargs_and_run_meta(self):
         """CF 01:58Z: m1_arm R-label (R-none when withheld), m1_vocabulary exact, local_go_test off, go_only true, protocols_md sha."""
         import check_setup as CS
@@ -974,6 +989,10 @@ class CheckSetupTests(unittest.TestCase):
             errs = CS.counted_errors("r", bad)
             self.assertTrue(errs and all(field in e for e in errs), (field, errs))
         self.assertTrue(any("arm_localize" in e for e in CS.counted_errors("r", dict(ok, arm_localize={"applied": False}))))
+        for bad in (dict(ok, adapter_kwargs=dict(kw, infer_structure=True)),          # KH on #493 condition 1: STRUCT-0 hook refused
+                    dict(ok, adapter_meta=dict(meta, infer_structure={"rev": "rev 2 (--clusters)", "by_gap": {}}))):
+            errs = CS.counted_errors("r", bad)
+            self.assertTrue(errs and all("infer_structure" in e for e in errs), errs)
         with_gaps = dict(ok, per_gap={"g1": {"supplied_knowledge_sha256": "s"}, "g2": {"knowledge_sha256": "k"}})
         errs = CS.counted_errors("r", with_gaps)
         self.assertEqual(len(errs), 1)

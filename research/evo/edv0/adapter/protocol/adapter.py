@@ -227,10 +227,16 @@ def _reroot(diff):
     return "".join(out)
 
 
+STRUCTURE_REFUSED_UID = 62200   # research/evo/gate/supervisor.py LEARNER_UID (a test asserts they are equal)
+
+
 class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
                  m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None, replay_options=False,
                  infer_structure=False, structure_transforms=False):
+        if infer_structure and os.getuid() == STRUCTURE_REFUSED_UID:   # KH on #493 condition 1: never in the learner namespace
+            raise ValueError("infer_structure refused: uid %d is the isolated gate's learner uid (counted runs must not read "
+                             "project-folder dev traffic)" % STRUCTURE_REFUSED_UID)
         # go_only: read nothing of the clone outside go/ (perf on dev-flow workloads only; PROTOCOLS.md only from protocols_md).
         # protocols_md: the supplied PROTOCOLS.md (a path); default the clone's own copy, none under go_only.
         # local_go_test: "full" (go test of the whole clone), "subset" (go_test_subset, a derive_go_subset.py file derived on the

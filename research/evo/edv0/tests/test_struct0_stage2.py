@@ -97,6 +97,50 @@ class Stage2(unittest.TestCase):
         self.assertEqual(OP.knowledge_values(recs), [])
         self.assertEqual(OP.byte_values(recs), {})
 
+    def test_learner_uid_refused(self):
+        """KH on #493 condition 1: the hook refuses to start under the isolated gate's learner uid (counted learner namespace)."""
+        real = A.os.getuid
+        A.os.getuid = lambda: A.STRUCTURE_REFUSED_UID
+        try:
+            with self.assertRaises(ValueError) as cm:
+                A.ProtocolAdapter("/nonexistent", "/nonexistent", [], infer_structure=True)
+            self.assertIn("learner uid", str(cm.exception))
+        finally:
+            A.os.getuid = real
+        import re
+        sup = os.path.join(os.path.dirname(os.path.dirname(HERE)), "gate", "supervisor.py")
+        with open(sup) as f:
+            m = re.search(r"^GATE_UID, LEARNER_UID, CAND_UID = (\d+), (\d+), (\d+)$", f.read(), re.M)
+        self.assertIsNotNone(m)
+        self.assertEqual(int(m.group(2)), A.STRUCTURE_REFUSED_UID)
+
+    def _meta(self, on):
+        ad = self._adapter("PA", on=on)
+        ad._run_meta = lambda: {"tree_id": "t", "m1_arm": "R-label", "work": "/scratch/w1/adapter"}
+        if on:
+            ad.structure_knowledge({"gap_id": "g1"})
+        return ad.run_meta()
+
+    def test_run_meta_and_ledger_norm_differ_only_in_infer_structure(self):
+        """KH on #493 condition 2: ledger_norm KEEPS run_meta.infer_structure (by_gap with messages_sha256 included), deliberately,
+        so a flag-on ledger never normalises to b6d; with that one key removed, the flag-on run_start equals the flag-off one."""
+        from dev_gaps import ledger_norm as LN
+        off, on = self._meta(False), self._meta(True)
+        self.assertNotIn("infer_structure", off)
+        self.assertEqual({k: v for k, v in on.items() if k != "infer_structure"}, off)
+
+        def rec(meta):
+            return {"kind": "verification", "payload": {"stage": "run_start", "wall_t": 1.0, "adapter_meta": meta}}
+        dropped = {}
+        n_on, n_off = LN.norm(rec(on), "/scratch/w1", dropped), LN.norm(rec(off), "/scratch/w1")
+        isx = n_on["payload"]["adapter_meta"]["infer_structure"]
+        self.assertEqual(isx, json.loads(json.dumps(on["infer_structure"])))          # kept whole, nothing dropped inside
+        self.assertEqual(isx["by_gap"]["g1"]["messages_sha256"], on["infer_structure"]["by_gap"]["g1"]["messages_sha256"])
+        self.assertEqual(set(dropped), {"wall_t"})
+        self.assertNotEqual(n_on, n_off)
+        del n_on["payload"]["adapter_meta"]["infer_structure"]
+        self.assertEqual(n_on, n_off)
+
 
 if __name__ == "__main__":
     unittest.main()

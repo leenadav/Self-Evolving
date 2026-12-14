@@ -292,6 +292,17 @@ adds `transform_permuted_control` (3 per-NEAR-group shuffles). Every record that
 - **Off-flag identity (required before leaving draft):** b6 (dev set 1, e5c0f90, cap 200, R-label, stub, PYTHONHASHSEED=0,
   ledger_norm) must give b6d's norm sha (12963502...). That run reads the dev holdout through the stub gate, which this lane may
   not open, so it is run by a lane cleared for it (Engineer or Loop) and re-derived by the CF.
+- **KH conditions on #493 (14 Dec 17:50Z), how each is met:**
+  1. *Counted refusal:* `check_setup.py --counted` refuses a run whose `adapter_kwargs` or `run_meta` carries `infer_structure`;
+     the adapter itself refuses `infer_structure=True` under the isolated gate's learner uid (62200, pinned to
+     `gate/supervisor.py` by a test). *Same record to every arm:* the existing generic compare in `check_setup.py` already
+     compares `adapter_kwargs` and every `adapter_meta` key, so `run_meta.infer_structure` present in one run only, or different,
+     is a difference; a test now proves it.
+  2. *ledger_norm:* `run_meta.infer_structure` (including `by_gap[*].messages_sha256`) is KEPT on purpose, so a flag-on ledger can
+     never normalise to b6d; a test shows that with that one key removed the flag-on `run_start` equals the flag-off one.
+  3. *In-sample limit:* the records are inferred from ALL dev set 1 rows of the label, so for these records the dev check is
+     in-sample. That is fine for the loop, but NO held-out claim may use stage 2 records on dev set 1 rows. A dev-A/dev-B
+     comparison (SYNTH, KH condition R-S1 on #492) needs structure records built from dev-A rows only (`--dev-half`, next revision).
 
 ## 15. Recorded limit: field-value residue (PI ruling 14 Dec 17:09Z; counts only, SELECTED-ON)
 
