@@ -202,6 +202,17 @@ class InTheRun(unittest.TestCase):
         self.assertEqual(len([p for p in recs if p.get("stage") == "parent_chunk_timing"]), 1)
         self.assertTrue([p for p in recs if p.get("kind") == "candidate_verified" and p.get("chunk_wall_s") == [0.1]])
 
+    def test_record_only_timing_keeps_artifact_evidence_ids(self):
+        # The b6 --chunk-walls check (14 Dec) found evidence.dev = sha(dev trace) moved with the wall times; the timing keys are
+        # record-only, so an admitted artifact's evidence id must not depend on them.
+        def ev(recs):
+            return sorted(json.dumps(p["artifact"]["evidence"], sort_keys=True) for p in recs if isinstance(p.get("artifact"), dict))
+        off = ev(self._ledger())
+        self.assertTrue(off)
+        self.assertEqual(ev(self._ledger(chunk_walls=True)), off)
+        self._measured = False
+        self.assertEqual(ev(self._ledger(parent_relative_cap=True)), off)
+
     def test_exclusive_with_replay_call_cap(self):
         with self.assertRaises(ValueError):
             E.Run(self.ad, self.gate, self.log, cand_cap=40, parent_relative_cap=True, replay_call_cap=20)

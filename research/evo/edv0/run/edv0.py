@@ -49,6 +49,14 @@ def sha(obj):
     return hashlib.sha256((obj if isinstance(obj, str) else json.dumps(obj, sort_keys=True)).encode("utf-8")).hexdigest()
 
 
+RECORD_ONLY_TRACE_KEYS = ("chunk_wall_s", "parent_chunk_timing")   # HANG-3 timing: written to the ledger, never part of an evidence id
+
+
+def trace_id(tr):
+    """sha of a dev trace without its record-only timing keys (identical to sha(tr) when neither flag is on)."""
+    return sha({k: v for k, v in tr.items() if k not in RECORD_ONLY_TRACE_KEYS})
+
+
 def gap_key(g):
     """Stable identity of an M1 gap across re-observations: its input cluster and its current behaviour."""
     ids = sorted(g.get("input_cluster", {}).get("input_ids", []))
@@ -1004,7 +1012,7 @@ class Run(object):
         cur["econ"] = econ
         rid = "r%04d-%s" % (len(self.history), cand["candidate_id"][:20])
         req = {"request_id": rid, "gap_id": gap["id"], "parent_tree": self.ad.tree_id(), "diff": cand["diff"],
-               "artifact_sha256": cand["artifact_sha256"], "dev_trace_sha256": sha(tr), "economics": econ}
+               "artifact_sha256": cand["artifact_sha256"], "dev_trace_sha256": trace_id(tr), "economics": econ}
         # one accept/reject bit back; the gate's own builds and replays run in its namespace and are not visible here
         self.charge("submission", request_id=req.get("request_id"), meters={"builds": None, "replays": None, "gate_bits": 1})
         self.gate.submit(req)
@@ -1076,7 +1084,7 @@ class Run(object):
                 "payload": {"gap": gap["id"], "candidate_id": cand["candidate_id"], "template": cand["template"], "diff": cand["diff"]},
                 "origin": "acquired", "provenance": "EDv0 loop, %s" % self.gate.kind,
                 "applicability": {"predicate": "detector tree %s plus this diff" % self.ad.tree_id(), "checker_id": "gate"},
-                "evidence": {"dev": [sha(tr)], "counterexamples": []},
+                "evidence": {"dev": [trace_id(tr)], "counterexamples": []},
                 "interface_version": {"detector_commit": self.ad.tree_id(), "ruleset_hash": cand["artifact_sha256"]},
                 "acquisition_cost": round(self.cur.get("acquisition_cpu_s", 0.0), 6),
                 "application_cost": 0, "benefit": {"baseline": "frozen detector D0", "value": tr.get("gain", 0)}, "fallback": "revert diff"}
