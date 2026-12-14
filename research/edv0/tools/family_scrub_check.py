@@ -18,23 +18,31 @@ cases (the --label values) and searches every file of the tree for five kinds of
 
 Output. Stdout carries COUNTS ONLY (per kind: needles built, files hit, hits), never a matched term, path or family name, so it
 can go in a public record. The detailed hit list (kind, path, offset; no term text) goes to --out, which stays in custody.
-Exit 0: no trace (and the positive control, when given, found traces). Exit 1: traces found. Exit 2: usage error or an invalid
-run (no F case, no needle in a kind, or a positive control that found nothing).
+Exit 0: no trace outside the allowlist, and the positive control found traces. Exit 1: traces found. Exit 2: usage error or an
+INVALID run (no F case, a required needle kind empty, no positive control, or a positive control that found nothing).
 
-Positive control (recommended for every counted use): --control-tree points at the same tree BEFORE the removal. The check
-must find name and answer_text or payload traces there, else the run is INVALID (a scrub check that finds nothing anywhere
-proves nothing).
+Positive control (MANDATORY, CF condition 14 Dec): --control-tree points at the same tree BEFORE the removal. The check must find
+name and answer_text or payload traces there, else the run is INVALID (a scrub check that finds nothing anywhere proves nothing).
+The control's counts are part of the stdout record.
+
+Shared-code allowlist (CF condition): --allowlist FILE, a JSON object {relative path: sha256 of the file's bytes}, fixed and
+hashed BEFORE the draw (its sha256 is in the stdout record). A hit in a listed file whose bytes still have that sha256 is
+counted as "allowlisted" and does not fail the run; a listed file whose bytes changed is scanned like any other. A structure hit
+is never allowlisted. Without --allowlist every hit counts.
+
+The detailed hit list (--out, required) stays in custody: hits are never listed anywhere else.
 
 This tool only reports. It decides nothing about the gate. It never prints family names, so no family name enters a public
 record through it.
 
-  family_scrub_check.py --tree D0/go --cases cases.json --label L [--label L2] [--term T] [--control-tree BASE/go]
-                        [--window 16] [--out hits.json]
+  family_scrub_check.py --tree D0 --control-tree BASE --cases cases.json --label L [--label L2] [--term T]
+                        [--allowlist allow.json] [--window 16] --out hits.json
   family_scrub_check.py --self-test
 """
 import argparse
 import binascii
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -161,6 +169,8 @@ def scan(tree, nd, w):
                     break
             with open(p, "rb") as f:
                 data = f.read()
+            fsha = hashlib.sha256(data).hexdigest()
+            first = len(hits)
             if data[:2] == b"\x1f\x8b":  # gzip (golden/*.json.gz, requirements.json.gz): scan the decompressed bytes too
                 try:
                     data = data + b"\n" + gzip.decompress(data)
@@ -202,11 +212,19 @@ def scan(tree, nd, w):
                         break
             if off is not None:
                 hits.append({"kind": "payload", "path": rel, "offset": "{}:{}".format(*off)})
+            for h in hits[first:]:
+                h["sha256"] = fsha
     return hits, nfiles
 
 
-def summarize(hits, nd, nfiles):
-    s = {"files_scanned": nfiles, "f_cases": nd["fcases"], "kinds": {}}
+def allowed(h, allow):
+    return h["kind"] != "structure" and bool(allow) and allow.get(h["path"]) == h.get("sha256")
+
+
+def summarize(hits, nd, nfiles, allow=None):
+    s = {"files_scanned": nfiles, "f_cases": nd["fcases"], "kinds": {},
+         "allowlisted_hits": sum(1 for h in hits if allowed(h, allow))}
+    hits = [h for h in hits if not allowed(h, allow)]
     for k in KINDS:
         kh = [h for h in hits if h["kind"] == k]
         needles = {"name": len(nd["name"]), "case_id": len(nd["case_id"]), "payload": len(nd["payload"]),
@@ -216,26 +234,29 @@ def summarize(hits, nd, nfiles):
     return s
 
 
-def run(tree, cases_doc, labels, terms, w, control=None):
+def run(tree, cases_doc, labels, terms, w, control=None, allow=None, allow_sha=None):
     nd = build_needles(cases_doc, labels, terms, w)
     if nd["fcases"] == 0:
         return 2, {"invalid": "no frozen case has the given label"}, []
     empty = [k for k in ("name", "case_id", "payload", "answer_text") if not (nd[k])]
     hits, nfiles = scan(tree, nd, w)
-    summary = summarize(hits, nd, nfiles)
+    summary = summarize(hits, nd, nfiles, allow)
     summary["empty_needle_kinds"] = empty
-    if control:
-        chits, cfiles = scan(control, nd, w)
-        cs = summarize(chits, nd, cfiles)
-        summary["control"] = {k: v["hits"] for k, v in cs["kinds"].items()}
-        summary["control"]["files_scanned"] = cfiles
-        if not cs["kinds"]["name"]["hits"] or not (cs["kinds"]["answer_text"]["hits"] or cs["kinds"]["payload"]["hits"]):
-            summary["invalid"] = "positive control found no name or no answer_text/payload trace"
-            return 2, summary, hits
+    summary["allowlist_sha256"] = allow_sha
+    if not control:
+        summary["invalid"] = "no positive control (--control-tree is mandatory)"
+        return 2, summary, hits
+    chits, cfiles = scan(control, nd, w)
+    cs = summarize(chits, nd, cfiles)
+    summary["control"] = {k: v["hits"] for k, v in cs["kinds"].items()}
+    summary["control"]["files_scanned"] = cfiles
+    if not cs["kinds"]["name"]["hits"] or not (cs["kinds"]["answer_text"]["hits"] or cs["kinds"]["payload"]["hits"]):
+        summary["invalid"] = "positive control found no name or no answer_text/payload trace"
+        return 2, summary, hits
     if "case_id" in empty or "name" in empty:
         summary["invalid"] = "a required needle kind is empty: " + ",".join(empty)
         return 2, summary, hits
-    return (1 if hits else 0), summary, hits
+    return (1 if summary["total_hits"] else 0), summary, hits
 
 
 def self_test():
@@ -274,7 +295,7 @@ def self_test():
         code, s, hits = run(clean, cases, ["zorblink/2"], [], w, control=dirty)
         assert code == 0, (code, s)
         assert s["total_hits"] == 0 and s["control"]["name"] >= 1, s
-        code, s, hits = run(dirty, cases, ["zorblink/2"], [], w)
+        code, s, hits = run(dirty, cases, ["zorblink/2"], [], w, control=dirty)
         assert code == 1, (code, s)
         k = s["kinds"]
         assert k["name"]["files_hit"] >= 2 and k["case_id"]["hits"] == 2 and k["answer_text"]["hits"] == 1, k
@@ -293,9 +314,24 @@ def self_test():
         # an empty F set is an invalid run, never a pass
         code, s, _ = run(clean, cases, ["nosuch"], [], w)
         assert code == 2, s
-        # a control with no trace makes the run invalid
+        # a control with no trace makes the run invalid; so does a missing control
         code, s, _ = run(clean, cases, ["zorblink/2"], [], w, control=clean)
         assert code == 2 and "invalid" in s, s
+        code, s, _ = run(clean, cases, ["zorblink/2"], [], w)
+        assert code == 2 and "mandatory" in s["invalid"], s
+        # allowlist: a hit in a listed file with the listed sha is allowlisted; a changed file or a structure hit is not
+        with open(os.path.join(clean, "shared.go"), "w") as f:
+            f.write("// ZorbLink shared dispatch slot\n")
+        with open(os.path.join(clean, "shared.go"), "rb") as f:
+            good = hashlib.sha256(f.read()).hexdigest()
+        code, s, _ = run(clean, cases, ["zorblink/2"], [], w, control=dirty)
+        assert code == 1, s
+        code, s, _ = run(clean, cases, ["zorblink/2"], [], w, control=dirty, allow={"shared.go": good}, allow_sha="x")
+        assert code == 0 and s["allowlisted_hits"] == 1 and s["allowlist_sha256"] == "x", s
+        code, s, _ = run(clean, cases, ["zorblink/2"], [], w, control=dirty, allow={"shared.go": "0" * 64})
+        assert code == 1 and s["allowlisted_hits"] == 0, s
+        code, s, _ = run(dirty, cases, ["zorblink/2"], [], w, control=dirty, allow={".git": None, "esc": None})
+        assert s["kinds"]["structure"]["hits"] == 2, s
     print("family_scrub_check self-test: ok")
 
 
@@ -305,7 +341,8 @@ def main():
     ap.add_argument("--cases")
     ap.add_argument("--label", action="append", default=[])
     ap.add_argument("--term", action="append", default=[], help="an extra name spelling to search (KH-held)")
-    ap.add_argument("--control-tree")
+    ap.add_argument("--control-tree", help="the same tree before the removal (mandatory)")
+    ap.add_argument("--allowlist", help="JSON {relative path: sha256}, fixed and hashed before the draw")
     ap.add_argument("--window", type=int, default=16)
     ap.add_argument("--out", help="detailed hit list (custody only)")
     ap.add_argument("--self-test", action="store_true")
@@ -313,14 +350,20 @@ def main():
     if a.self_test:
         self_test()
         return 0
-    if not (a.tree and a.cases and a.label) or a.window < 8:
-        ap.error("--tree, --cases and at least one --label are required; --window must be 8 or more")
+    if not (a.tree and a.cases and a.label and a.control_tree and a.out) or a.window < 8:
+        ap.error("--tree, --control-tree, --cases, --out and at least one --label are required; --window must be 8 or more")
     with open(a.cases) as f:
         doc = json.load(f)
-    code, summary, hits = run(a.tree, doc, a.label, a.term, a.window, control=a.control_tree)
-    if a.out:
-        with open(a.out, "w") as f:
-            json.dump({"summary": summary, "hits": hits}, f, indent=1, sort_keys=True)
+    allow = allow_sha = None
+    if a.allowlist:
+        with open(a.allowlist, "rb") as f:
+            raw = f.read()
+        allow, allow_sha = json.loads(raw), hashlib.sha256(raw).hexdigest()
+        if not isinstance(allow, dict) or not all(isinstance(v, str) and len(v) == 64 for v in allow.values()):
+            ap.error("--allowlist must be a JSON object {relative path: sha256 hex}")
+    code, summary, hits = run(a.tree, doc, a.label, a.term, a.window, control=a.control_tree, allow=allow, allow_sha=allow_sha)
+    with open(a.out, "w") as f:
+        json.dump({"summary": summary, "hits": hits}, f, indent=1, sort_keys=True)
     print(json.dumps(summary, sort_keys=True))
     print("family scrub: " + {0: "clean", 1: "TRACES FOUND", 2: "INVALID"}[code])
     return code

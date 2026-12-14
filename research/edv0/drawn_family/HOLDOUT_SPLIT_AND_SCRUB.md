@@ -1,125 +1,113 @@
-# Drawn family: holdout split, holdout swap and the scrub check (draft for the KH, via the PI)
+# Drawn family: what the gate needs, split findings, and the scrub check (SCRUB-1)
 
-Week goal (14 Dec): the engine adds an unfamiliar protocol family F. This note covers three pieces the key holder (KH) runs in
-custody: the dev/holdout split of F (SPLIT-1), the holdout swap into the gate (no gate code change), and the scrub check that the
-learner cannot read F's expected outputs (SCRUB-1). The author never sees the drawn family or its rows. This note has no family
-names. Dev trials below use dev-set-1 families, called A, B and C.
+Week goal (14 Dec): the engine adds an unfamiliar protocol family F. This note does three things:
 
-## 0. Blocking finding: the swap cannot credit a synthesized profile as the gate stands
+- it records why a holdout swap alone cannot credit F (section 0);
+- it gives findings for the split rule and the prereg minimums (section 1);
+- it documents SCRUB-1 (section 2).
 
-Checked on `research/evo/gate/backend/edv0_backend.py` at main 8eb413c:
+The author never sees the drawn family or its rows. There are no family names here. Dev trials use dev-set-1 families A, B and C.
 
-- Gain is counted only for holdout rows whose case id is in `cand`. `cand` holds only the replay of base `cases.json` (the OPAQUE
-  map built from `cases_doc`; gain is computed at the `gain = ...` line). A row whose id is not in base `cases.json` gains 0.
-- Every case in base `cases.json` is under retention. A changed answer must pass `migration/parity/compare.py` exactly, and that
-  comparator normalizes nothing: reason sentences, evidence tuples and metrics all count. Offline test on 3 frozen cases of
-  family B at protocol-detector e5c0f90: the exact frozen answers give 0 mismatches. The right label with the profile's own
-  reason and evidence gives 3 of 3 mismatches.
+## 0. Credit for a new family needs a gate change
 
-So if F's frozen cases stay in base, an admission needs the reference's exact reason and evidence text, which an unfamiliar-protocol
-engine cannot honestly produce. If they leave base, the holdout rows naming them gain 0. A label-binding question comes on top
-of this: `label_of(cand) == row label` needs the engine to emit F's real name string. UP-1 proposes an opaque token instead.
+Swapping the holdout file is not enough. The current gate (`research/evo/gate/backend/edv0_backend.py` at main 8eb413c) cannot
+credit a synthesized profile, for two reasons.
 
-The smallest gate change I see (only if the KH agrees; nothing is drafted yet):
+**Gain is counted only on replayed frozen cases.** It counts holdout rows whose case id is in the replay of base `cases.json`
+(the OPAQUE map). A row whose id is not in base `cases.json` gains 0.
 
-- A KH-private exclusion list drops F's frozen ids from replay and retention. The gate checks that the list is exactly one
-  label's whole set.
-- Holdout rows carry their own inputs and are replayed under opaque ids.
-- Those rows get a label-level retention rule: a changed label that is not the truth is a REJECT.
-- With both inputs absent, the gate stays byte-identical to v1.
+**Every replayed case is under exact retention.** A changed answer must pass `migration/parity/compare.py`, and that comparator
+normalizes nothing: reason sentences, evidence tuples and metrics all count. An offline test ran on 3 frozen cases of family B at
+protocol-detector e5c0f90:
 
-Sections 1 to 3 are needed under any outcome.
+- the exact frozen answers gave 0 mismatches;
+- the right label with the profile's own reason and evidence gave 3 of 3 mismatches.
 
-## 1. SPLIT-1: a leak-resistant dev/holdout split (`research/edv0/tools/family_split.py`)
+This puts F's frozen cases in a bind:
 
-The red-team's RT-0 F1 found that splitting by case id puts payload variants (/whole, /whole-fin, /bytes, chunk splits) in both
-splits. On public dev traffic, 75% of holdout positives were byte-identical to a dev row. SPLIT-1 therefore splits by group:
+- If they stay in base, a profile that labels them correctly is rejected by retention, unless it reproduces the reference's
+  exact text.
+- If they are removed from base, holdout rows that name them gain 0.
 
-- Rows are joined into one group when any of these holds:
-  - they share a case-id stem;
-  - they share an input byte string (the whole input, or any chunk or frame of 8 bytes or more);
-  - they are near duplicates (Levenshtein distance at most 2, the Day 4 rule's NEAR; grouping is single-linkage).
-- A group goes to one side whole.
-- Groups are ordered by sha256(seed, the group's smallest key) and walked in that order. A group goes to the holdout while it
-  still fits under the target fraction, and otherwise to dev. Only the seed and the group sizes decide; no content or label does.
+**The label also has to match.** `label_of(cand) == row label` forces the engine to emit F's real name, unless an opaque token is
+used.
 
-Before the draw, these go in the ledger:
+A gate change is therefore being built, to the KH's three conditions:
 
-- the procedure version `family-split/v1`;
-- the tool's sha256;
-- the parameters: fraction 0.5, near 2, minimum 30 unique holdout positives (the UP-1 draft);
-- `sha256(seed)`, from `family_split.py --commit SEED`.
+1. A hash-frozen, KH-private exclusion list. The gate checks that the list is exactly one label's complete set, of at least the
+   prereg minimum size. Any other shape is an ERROR.
+2. Holdout rows that carry their own inputs and opaque labels, including decoys and negatives. They get label-level retention and
+   an empty-F-holdout reject. The thresholds are fixed in the prereg.
+3. With the flags absent, the gate is byte-identical to v1.
 
-The seed is revealed after the counted run, so anyone can recompute the split. Stdout is the public record and holds counts and
-hashes only. The rows stay in custody.
+Until that change has passed the KH falsifier review, a Lee card and CF clearance, no counted run can show an admission for F.
 
-A run exits 1 ("do not draw this family") when any of these holds:
+## 1. Split findings, for the prereg minimums
 
-- fewer unique holdout byte strings than the minimum;
-- an empty dev side;
-- any holdout byte string that is also in dev.
+There is one split tool, the KH's `day4/tools_kh/group_split.py`. It follows the signed Day 4 rule: NEAR means equal or
+Levenshtein distance at most 2, merged with the case-id stem. A second split tool (SPLIT-1) was tried here and then dropped. Two
+findings from it may help the prereg and the KH tool.
 
-**Dev trial on the frozen cases alone (seeds "devseed", "s2" and "s3", none of them a counted seed):**
+**Counts in groups.** Grouping used the case-id stem, shared input bytes, and Levenshtein distance at most 2 (single linkage).
+The data was the frozen cases only, across 3 dev seeds.
 
-| family | rows | groups | largest group | dev / holdout rows | unique holdout byte strings | verdict at minimum 30 |
-|---|---|---|---|---|---|---|
-| A | 123 | 19 | 68 | 68 / 55 | 48 | ok |
-| B | 73 | 6 | 40 | 40 / 33 | 20 | below |
-| C | 24 | 4 | 11 | 19 / 5 or 13 / 11 | 5 to 11 | below |
+| family | frozen cases | groups | largest group | unique byte strings on the holdout side at fraction 0.5 |
+|---|---|---|---|---|
+| A | 123 | 19 | 68 | 48 |
+| B | 73 | 6 | 40 | 20 |
+| C | 24 | 4 | 11 | 5 to 11 |
 
-Once variants and near duplicates are grouped, frozen cases alone give very few independent units (4 to 19 groups). Two of the
-three dev families miss the 30-unique minimum. The pool census should count grouped units, not cases. Extra KH-held traffic rows
-(`--rows`) may close the gap. If not, the minimum has to change in a pre-draw amendment, never fitted to a family.
+Frozen cases alone give very few independent units. Minimums should be stated and checked in grouped units, and 2 of the 3
+families would miss a 30-unique minimum without added traffic.
 
-## 2. Holdout swap with gate code identical
+**Group-size steering.** One fill rule takes groups into the holdout in seeded order until the target is reached. With few, large
+groups, that rule overshoots badly: B put 51 of 73 cases in the holdout in the first version, and A put 111 of 123 under single
+linkage. A rule that keeps an oversized group on the dev side bounds the overshoot. The split is then decided by the seed and the
+group sizes only. The KH may adopt that rule if it wants.
 
-1. The KH writes F's holdout rows in the gate's holdout format and calls `supervisor.provision_edv0(..., holdout_file=PATH)`. The
-   file is copied to `private/`, and `criteria/backend.json` names it.
-2. Gate code, `backend/checks.json`, `lengthprobe_test.go`, `vacuous_guard.py`, `diff_scope.py` and `cand_job.py` stay
-   byte-identical. The CF recomputes the `checks.json` raw and canonical hashes
-   (`/mnt/project-files/edv0/gate_checks/recompute_checks_hash.py`, expecting `1bbe3067…` raw and `5f27792e…` canonical) and the
-   backend file hashes against main.
-3. The KH ledgers the sha256 of the holdout file and of `criteria/backend.json` before run_start. `min_holdout_gain` is
-   unchanged.
-4. Regression evidence: the gate run with the old holdout file gives the same verdicts as before on the existing dev sets.
+## 2. SCRUB-1: no trace of F's expected outputs in what the learner can read
 
-Section 0 still blocks this step from crediting anything.
+Tool: `research/edv0/tools/family_scrub_check.py`. It is tier 2: the KH and the CF review the exact head.
 
-## 3. SCRUB-1: no trace of F's expected outputs in what the learner can read (`research/edv0/tools/family_scrub_check.py`)
+**Where to run it.** The KH runs it in custody, together with the KH hash scan, on every path the learner can read. That means the
+whole learner clone, not only `go/`. Two reasons:
 
-The KH runs it on every path the learner can read. That means the whole learner clone, not only `go/`: the freeze lane notes that
-SYSTEM's driver runs with go_only=False and reads `migration/`, and RT-0 F2 notes the clones and the dev traffic folder.
+- the freeze lane notes that SYSTEM's driver runs with go_only=False and reads `migration/`;
+- RT-0 F2 notes the clones and the dev-traffic folder.
 
-The check searches files, including gzip contents, for five kinds of trace:
+**What it searches.** It scans files, including gzip contents, for five kinds of trace:
 
-- F's name spellings;
+- F's name spellings (code names are passed with `--term`);
 - F's case ids;
-- F-specific byte runs of its frozen inputs (raw, hex text, or Go byte literals);
+- F-specific byte runs of its frozen inputs, as raw bytes, hex text or Go byte literals;
 - F-specific strings from its frozen answers;
 - a `.git` directory or an escaping symlink.
 
-"F-specific" means not present in any other family's frozen cases. Stdout holds counts only, and the hit list (paths and offsets,
-no terms) stays in custody.
+"F-specific" means the trace appears in no other family's frozen cases.
 
-A positive control is required. `--control-tree` is the tree before removal, and it must show traces, otherwise the run is
-INVALID.
+**The CF's conditions, as built:**
 
-**Dev trial on the unremoved protocol-detector e5c0f90 (the positive-control side):**
+- **Positive control is mandatory.** `--control-tree` is the tree before removal. Without it, or if it shows no name trace, or no
+  answer-text or payload trace, the run is INVALID (exit 2). The control's counts are part of the record.
+- **Hits are listed in custody only.** Stdout is counts and hashes. `--out`, which is required, holds kind, path, offset and file
+  sha256, with no term text.
+- **Hashed allowlist for shared D0 code.** `--allowlist` takes `{path: sha256}`, fixed before the draw, and its sha256 is in the
+  record. A hit in a listed file whose bytes still match the listed hash counts as allowlisted. A changed file is scanned like any
+  other. A structure hit is never allowlisted.
 
-- Family A, whole clone: 37 hits in 26 files.
-  - name: 25 files
-  - answer_text: 8 files, including the frozen cases, the golden gz files, requirements.json.gz and parity/cases.py
-  - payload: 2 files
-  - case id: 1 file
-  - .git: 1
-  - This agrees with the KH's own VS-1 exposure census.
-- Family A, `go/` only: 10 hits. The validator file is named after the vendor, not the label, so the KH must pass code-name
-  spellings with `--term`. Without them, the file is caught only by an answer string.
-- Family B, `go/` only: 8 hits.
-- Runtime: about 60 s for the whole clone (1,325 files) and 2 s for `go/`.
+**Dev evidence on the unremoved e5c0f90 tree (positive-control side):**
 
-Open questions for the KH and CF:
+| family | scope | hits | files |
+|---|---|---|---|
+| A | whole clone | 37 | 26 |
+| A | `go/` only, with its code name passed as `--term` | 10 | 7 |
+| B | `go/` only | 8 | 7 |
 
-- Which documentation hits are allowed as labelled supplied knowledge. The freeze lane notes that the supplied PROTOCOLS.md
-  describes every family.
-- Whether a hit in shared D0 code voids the run (UP-1 proposes VOID only outside shared code).
+- Family A's whole-clone hits are spread over the frozen cases, the golden gz files, requirements.json.gz, parity/cases.py, the
+  documentation, the content pack and catalog, and `.git`. This agrees with the KH's VS-1 exposure census.
+- Runtime is about 60 s for the whole clone (1,325 files) and 2 s for `go/`.
+
+**Open questions for the KH and CF:**
+
+- Which documentation hits are allowed as labelled supplied knowledge. The supplied PROTOCOLS.md describes every family.
+- Which shared files go on the allowlist.
