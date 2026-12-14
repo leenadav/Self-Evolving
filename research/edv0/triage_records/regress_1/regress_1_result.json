@@ -15,6 +15,11 @@
   "B?": 0,
   "C": 0
  },
+ "compare_py_sha256": [
+  "086998077399fa3455fee7ff0f492b039859de3c0a88df5038c4c2b5d24a0ca5",
+  "086998077399fa3455fee7ff0f492b039859de3c0a88df5038c4c2b5d24a0ca5"
+ ],
+ "compare_py_sha256_note": "compare.py's own hash: sorted, compact JSON records joined by newlines; equal across the two ledgers but not the reproducible figure",
  "dropped_keys": [
   {
    "acquisition_cost": 30,
@@ -33,9 +38,10 @@
    "wall_t": 8
   }
  ],
- "norm_sha256": [
-  "086998077399fa3455fee7ff0f492b039859de3c0a88df5038c4c2b5d24a0ca5",
-  "086998077399fa3455fee7ff0f492b039859de3c0a88df5038c4c2b5d24a0ca5"
+ "ledger_norm_cli_note": "sha256 of `ledger_norm.py RUN WORKDIR` stdout (main 6b803b79), baseline then new; the reproducible figure; cmp byte-equal",
+ "ledger_norm_cli_sha256": [
+  "771f64aeaa3da4100c30ec363aa7f25ffdd93c76dad5ee95621b54fbea05aeb2",
+  "771f64aeaa3da4100c30ec363aa7f25ffdd93c76dad5ee95621b54fbea05aeb2"
  ],
  "records": [
   426,
