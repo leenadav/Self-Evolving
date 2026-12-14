@@ -239,7 +239,7 @@ EDV0_T_RELEASE_S = EDV0_MEASURED["t_release_s"]
 
 
 def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain=1, go_test=True, pad_s=EDV0_T_RELEASE_S, timeout_s=13400.0,
-                   quota_mb=256, tmp_mb=256, check_interval_s=1.0):
+                   quota_mb=256, tmp_mb=256, check_interval_s=1.0, holdout_scope=None):
     """The real EDv0 gate, backend/edv0_backend.py as the verifier.
       <root>/base       the whole D0 tree (root-owned, read-only): the gate reads its parity fixtures, and only a candidate's go test
                         job sees it (the full suite needs migration/). Hidden from the learner and from build/replay jobs.
@@ -247,7 +247,11 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
       <root>/toolchain  the Go toolchain, a read-only bind.
       gate/private/     the held-out inputs (0600, gate uid only).
     Both trees and the toolchain are hashed into criteria/backend.json, which the backend checks on every request. The frozen added
-    checks (backend/checks.json: parameters plus the sha256 of lengthprobe_test.go and vacuous_guard.py) go to criteria/ as well."""
+    checks (backend/checks.json: parameters plus the sha256 of lengthprobe_test.go and vacuous_guard.py) go to criteria/ as well.
+    holdout_scope (opt-in, backend/holdout_scope.py): {"exclude_file": path, "exclude_min": n, "f_label": token, "opaque_salt": s,
+    "f_holdout_min": n, "neg_min": n, "dev_min": n} (the minimums come from the prereg).
+    The exclusion file goes to private/ beside the held-out rows, its sha256 and the other keys to criteria, and holdout_scope.py
+    to the backend's bin. With None (the default) nothing of it is provisioned: criteria and bin are the v1 ones."""
     root = os.path.abspath(root)
     if timeout_s <= EDV0_WORST_CASE_S:
         raise ValueError("the backend timeout must be above the backend's worst case (%d s)" % EDV0_WORST_CASE_S)
@@ -258,6 +262,21 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
         os.mkdir(priv)
         hname = os.path.basename(holdout_file)
         shutil.copyfile(holdout_file, os.path.join(priv, hname))
+        scope_crit, scope_bin = {}, ()
+        if holdout_scope is not None:
+            ename = os.path.basename(holdout_scope["exclude_file"])
+            if ename == hname:
+                raise ValueError("the exclusion file and the held-out file need different names")
+            with open(holdout_scope["exclude_file"], "rb") as f:
+                eraw = f.read()
+            with open(os.path.join(priv, ename), "wb") as f:
+                f.write(eraw)
+            scope_crit = {"holdout_scope": "v2", "exclude_file": ename, "exclude_sha256": hashlib.sha256(eraw).hexdigest(),
+                          "exclude_min": int(holdout_scope["exclude_min"]), "f_label": str(holdout_scope["f_label"]),
+                          "opaque_salt": str(holdout_scope["opaque_salt"]),
+                          "f_holdout_min": int(holdout_scope["f_holdout_min"]), "neg_min": int(holdout_scope["neg_min"]),
+                          "dev_min": int(holdout_scope["dev_min"])}
+            scope_bin = ("holdout_scope.py",)
         os.makedirs(root, 0o755)  # provision refuses an existing root, so base/, d0/ and toolchain/ go into a fresh one first
         os.chmod(root, 0o755)
         base, d0 = os.path.join(root, "base"), os.path.join(root, "d0")
@@ -273,10 +292,10 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
             json.dump({"base_tree_sha256": tree_sha(base), "d0_tree_sha256": tree_sha(d0), "toolchain_tree_sha256": tree_sha(tc),
                        "min_holdout_gain": min_holdout_gain, "go_test": go_test, "holdout_file": hname,
                        "worst_case_s": EDV0_WORST_CASE_S, "backend_timeout_s": timeout_s,
-                       "measured": EDV0_MEASURED}, f, sort_keys=True, indent=1)
+                       "measured": EDV0_MEASURED, **scope_crit}, f, sort_keys=True, indent=1)
         return provision(root, os.path.join(HERE, "backend", "edv0_backend.py"), crit, pad_s=pad_s, timeout_s=timeout_s,
                          backend_argv=EDV0_ARGV, private_dir=priv, quota_mb=quota_mb, check_interval_s=check_interval_s,
-                         extra_bin=tuple(os.path.join(HERE, "backend", n) for n in ("cand_job.py", "lengthprobe_test.go", "vacuous_guard.py", "diff_scope.py")), allow_existing=("base", "d0", "toolchain"),
+                         extra_bin=tuple(os.path.join(HERE, "backend", n) for n in ("cand_job.py", "lengthprobe_test.go", "vacuous_guard.py", "diff_scope.py") + scope_bin), allow_existing=("base", "d0", "toolchain"),
                          tmp_mb=tmp_mb)
     finally:
         shutil.rmtree(stage, ignore_errors=True)
