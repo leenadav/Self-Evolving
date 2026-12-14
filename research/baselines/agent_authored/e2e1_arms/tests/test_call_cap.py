@@ -101,6 +101,8 @@ class BlockingReplay(object):
     """Enough of a ProtocolAdapter for its real dev_verify: the candidate's replay really blocks (sleep) and is cut by the
     call cap; every projections() call records the call_cap it got."""
     local_go_test = "off"
+    parent_relative_cap = False    # the adapter's defaults for #471's opt-ins (off)
+    chunk_walls = False
 
     def __init__(self, d, cap):
         self.anchor, self.art = os.path.join(d, "anchor"), os.path.join(d, "art")
@@ -113,7 +115,7 @@ class BlockingReplay(object):
     def current_build(self):
         return self.anchor
 
-    def projections(self, artifact, call_cap=None):
+    def projections(self, artifact, call_cap=None, **kw):
         self.calls.append((os.path.basename(artifact), call_cap))
         if artifact == self.art:
             subprocess.run(["sleep", "5"], timeout=call_cap or 30)
