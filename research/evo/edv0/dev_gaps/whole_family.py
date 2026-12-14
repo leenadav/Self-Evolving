@@ -490,18 +490,25 @@ CONTENT_PACK_TOOL_SHA256 = "28892557ec8abf0b3228c35619fa2d48616799ee2fb885fbafe7
 
 
 def _load_content_pack_tool(tree, pin=CONTENT_PACK_TOOL_SHA256):
-    """The tree's tools/content_pack.py (the base's digest code, CJ1), loaded by path only if its bytes match the pin.
+    """The tree's tools/content_pack.py (the base's digest code, CJ1), read once and executed from those bytes only if they match the pin.
     Returns (module, sha256)."""
-    import importlib.util
+    import types
     path = os.path.join(tree, "tools", "content_pack.py")
     if not os.path.isfile(path):
         raise SystemExit("--repin-pack needs %s (run it before --go-only removes tools/; strip does that in order)" % path)
-    got = sha_file(path)
+    with open(path, "rb") as f:
+        data = f.read()   # read once; the hash and the execution use these same bytes (no import of the path, so no
+    got = sha256_bytes(data)   # cached .pyc and no window between hashing and loading: CF, #500 review)
     if got != pin:
         raise SystemExit("tools/content_pack.py sha256 %s is not the pinned %s; refusing to execute it" % (got, pin))
-    spec_ = importlib.util.spec_from_file_location("wf_content_pack", path)
-    mod = importlib.util.module_from_spec(spec_)
-    spec_.loader.exec_module(mod)
+    mod = types.ModuleType("wf_content_pack")
+    mod.__file__ = path
+    name = mod.__name__
+    sys.modules[name] = mod   # dataclasses and the like look the module up while it executes
+    try:
+        exec(compile(data, path, "exec"), mod.__dict__)
+    finally:
+        sys.modules.pop(name, None)
     return mod, got
 
 

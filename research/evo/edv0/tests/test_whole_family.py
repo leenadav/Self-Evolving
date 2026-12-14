@@ -131,6 +131,23 @@ class RepinPackTest(unittest.TestCase):
             self.assertIn("refusing to execute", str(cm.exception))
             self.assertFalse(os.path.exists(marker))
 
+    def test_a_cached_pyc_next_to_the_tool_is_never_loaded(self):
+        import importlib.util
+        import py_compile
+        with tempfile.TemporaryDirectory() as tmp:
+            self.tree(tmp)
+            tool = os.path.join(tmp, "tools", "content_pack.py")
+            marker = os.path.join(tmp, "ran")
+            evil = os.path.join(tmp, "evil.py")
+            with open(evil, "w") as f:
+                f.write(TOOL + "open(%r, 'w').write('x')\n" % marker)
+            # an unchecked-hash pyc at the tool's cache path: a path import would trust it without reading the source
+            py_compile.compile(evil, cfile=importlib.util.cache_from_source(tool), doraise=True,
+                               invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
+            r = WF.repin_pack({"family": "zork-proto"}, tmp, self.PIN)
+            self.assertFalse(os.path.exists(marker))
+            self.assertEqual(r["content_pack_tool_sha256"], self.PIN)
+
     def test_the_default_pin_is_the_base_tool(self):
         self.assertEqual(WF.CONTENT_PACK_TOOL_SHA256, "28892557ec8abf0b3228c35619fa2d48616799ee2fb885fbafe77602f4d075a2")
         with tempfile.TemporaryDirectory() as tmp:
