@@ -170,6 +170,22 @@ class Struct0(unittest.TestCase):
         self.assertIn("entropy_max", r["abstain"])
         self.assertEqual(r["checks_used"], 0)
 
+    def test_a_record_without_a_transport_predicate_is_left_out(self):
+        st = [self.ST, {"conjunction": [{"pred": "len_min", "value": 4}]}]
+        prof, rep = A.struct0_to_profile(T, st)
+        self.assertEqual(len(prof["clauses"]), 1)
+        self.assertEqual(rep["left_out"][0]["record"], 1)
+        self.assertIn("no transport predicate", rep["left_out"][0]["why"])
+
+    def test_a_whole_profile_compiler_refusal_is_labelled_as_such(self):
+        st = {"conjunction": [{"pred": "transport", "values": ["tcp"]},
+                              {"pred": "transform_valid", "transform": "xor1", "param": 90, "validator": "json", "start": 0}]}
+        rows = [row(i, "tcp", "cafe%02x" % i, T) for i in range(3)] + [row(9, "tcp", "0001", "other")]
+        r = A.run(C, rows, T, "STRUCT0-ALONE", structure=st)
+        self.assertIsNone(r["profile"])
+        self.assertTrue(r["abstain"].startswith("compiler refused whole profile (1 records)"), r["abstain"])
+        self.assertEqual(r["struct0"]["row_label"], "STRUCT0-ALONE (compiler refused whole profile, 1 records)")
+
     def test_struct0_abstain_is_passed_on(self):
         r = A.run(C, fixture(), T, "STRUCT0-ALONE", structure={"abstain": "too few positives"})
         self.assertIsNone(r["profile"])
@@ -187,6 +203,16 @@ class DevHalf(unittest.TestCase):
             r = A.run(C, self.rows(), T, arm)
             self.assertNotIn("dev_half", r)
             self.assertNotIn("heldout_dev", r)
+
+    def test_struct0_other_half_is_held_out_only_when_the_structure_manifest_shows_the_same_half(self):
+        rows = self.rows()
+        st = Struct0.ST
+        on, _ = A.dev_half_rows(rows, "A")
+        good = {"dev_half": "A", "datasets": [{"rows_read_messages_sha256": A.messages_sha(on)}]}
+        for sm, held in ((good, True), (dict(good, dev_half="B"), False), (None, False)):
+            r = A.run(C, rows, T, "STRUCT0-ALONE", structure=st, dev_half="A", structure_manifest=sm)
+            self.assertEqual(r["heldout_dev"]["label"].startswith("held-out dev"), held, sm)
+            self.assertIn("report-only", r["heldout_dev"]["label"])
 
     def test_the_split_is_synth_selects_and_the_other_half_is_scored_once(self):
         SS = A.edv0_module("synth_select")

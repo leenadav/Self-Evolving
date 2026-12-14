@@ -377,7 +377,7 @@ def edv0_module(name):
     return __import__(name)
 
 
-def struct0_to_profile(target, st, P):
+def struct0_to_profile(target, st, P=None):
     """structure/1 record(s) -> profile/1 (addendum 1, CF ruling (ii)): one clause per record and transport, the records of a
     target ORed; each predicate mapped by the ENTRANT's synth.atoms() + merge_const_runs(). A record with a predicate the
     mapping cannot express is LEFT OUT (never widened); the arm abstains only when no record is left.
@@ -404,9 +404,12 @@ def struct0_to_profile(target, st, P):
         if bad:
             left.append(bad)
             continue
-        ats = S.merge_const_runs(ats)
         trans = [p for p in rec["conjunction"] if p.get("pred") == "transport"]
-        ts = sorted(set(trans[0]["values"])) if trans else sorted({r["transport"] for r in P})
+        if not trans:                            # CF 21:35Z: a clause on a transport the record never named would widen it
+            left.append({"record": i, "pred": None, "why": "no transport predicate (refused rather than widened to P's transports)"})
+            continue
+        ats = S.merge_const_runs(ats)
+        ts = sorted(set(trans[0]["values"]))
         clauses += [{"transport": t, "atoms": list(ats)} for t in ts]
     m = len(recs)
     report = {"records": m, "used": m - len(left), "left_out": left,
@@ -442,7 +445,7 @@ def dev_half_rows(rows, half):
     return on, off
 
 
-def run(C, rows, target, arm, structure=None, permute_seed=None, dev_half=None):
+def run(C, rows, target, arm, structure=None, permute_seed=None, dev_half=None, structure_manifest=None):
     other = None
     if dev_half is not None:
         rows, other = dev_half_rows(rows, dev_half)
@@ -465,6 +468,9 @@ def run(C, rows, target, arm, structure=None, permute_seed=None, dev_half=None):
             prof = C.canonical(prof)
         except C.ProfileError as e:      # the shared compiler cannot express it: abstain, with the reason
             prof, why = None, "profile/1 refused by the compiler: %s" % e
+            if s0 is not None:               # CF 21:35Z: never to be read as a STRUCT-0 abstain
+                why = "compiler refused whole profile (%d records): %s" % (s0["used"], e)
+                s0 = dict(s0, row_label="STRUCT0-ALONE (compiler refused whole profile, %d records)" % s0["used"])
     if prof is not None and arm in ONE_SHOT_ARMS:
         chk.check(prof)                  # the arm's one compiled profile is charged, like every other arm's (CF ruling c)
     if prof is not None:
@@ -478,11 +484,19 @@ def run(C, rows, target, arm, structure=None, permute_seed=None, dev_half=None):
     if dev_half is not None:
         res["dev_half"] = {"half": dev_half, "dev_split_seed": edv0_module("synth_select").DEV_SPLIT_SEED,
                            "rows_read": len(rows), "rows_read_messages_sha256": messages_sha(rows)}
+        if structure_manifest is not None:       # KH R-S1: held out only if the structure step also saw this half alone
+            ok = (structure_manifest.get("dev_half") == dev_half and
+                  (structure_manifest.get("datasets") or [{}])[0].get("rows_read_messages_sha256") == messages_sha(rows))
+            res["dev_half"]["structure_same_half"] = ok
         if prof is not None:                     # read ONCE on the frozen profile; fed back to nothing (CF, addendum 1 (A))
             oP, oN = split(other, target, permute_seed)
             tp = sum(1 for r in oP if C.matches(prof, r["transport"], r["d"]))
             fp = sum(1 for r in oN if C.matches(prof, r["transport"], r["d"]))
-            res["heldout_dev"] = {"label": "held-out dev (dev-%s), report-only, never counted" % ("B" if dev_half == "A" else "A"),
+            lab = "held-out dev (dev-%s), report-only, never counted" % ("B" if dev_half == "A" else "A")
+            if arm == "STRUCT0-ALONE" and not res["dev_half"].get("structure_same_half"):
+                lab = "dev-%s in-sample for the structure step (structure not shown to be built from dev-%s alone), report-only" % (
+                    "B" if dev_half == "A" else "A", dev_half)
+            res["heldout_dev"] = {"label": lab,
                                   "tp": tp, "n_pos": len(oP), "fp": fp, "n_neg": len(oN)}
     if menu is not None:
         res["menu"] = dict(menu, transform_menu_sha256=MENU_SHA256, wall_bound_s=MENU_WALL_S)
@@ -504,6 +518,8 @@ def main(argv=None):
     ap.add_argument("--arm", required=True, choices=ARMS)
     ap.add_argument("--structure", help="STRUCT-0 structure/1 JSON (STRUCT0-ALONE only), frozen by sha")
     ap.add_argument("--permute-seed", type=int)
+    ap.add_argument("--structure-manifest", help="the STRUCT-0 run manifest of --structure: with --dev-half, STRUCT0-ALONE's "
+                    "other-half score is labelled held out only if this shows the structure was built from the same half alone")
     ap.add_argument("--dev-half", choices=("A", "B"), help="learn on this half of the pinned dev split only; the other half is "
                     "scored once on the frozen profile, report-only")
     ap.add_argument("--out", required=True)
@@ -515,14 +531,19 @@ def main(argv=None):
     if a.structure:
         with open(a.structure) as f:
             st = json.load(f)
-    res = run(C, rows, a.target, a.arm, st, a.permute_seed, a.dev_half)
+    sm = None
+    if a.structure_manifest:
+        with open(a.structure_manifest) as f:
+            sm = json.load(f)
+    res = run(C, rows, a.target, a.arm, st, a.permute_seed, a.dev_half, sm)
     wall = res.pop("_menu_search_wall_s", None)
     with open(a.out, "w") as f:
         json.dump(res, f, indent=1, sort_keys=True)
     here = os.path.abspath(__file__)
     man = {"schema": "newproto-arms-manifest/1", "arm": a.arm, "target": a.target, "budget": B,
            "files_read": [{"path": os.path.abspath(a.traffic), "sha256": tsha, "keys": list(ROW_KEYS)}]
-           + ([{"path": os.path.abspath(a.structure), "sha256": sha_file(a.structure)}] if a.structure else []),
+           + ([{"path": os.path.abspath(a.structure), "sha256": sha_file(a.structure)}] if a.structure else [])
+           + ([{"path": os.path.abspath(a.structure_manifest), "sha256": sha_file(a.structure_manifest)}] if a.structure_manifest else []),
            "code": {"arms.py": sha_file(here), "compile.py": sha_file(os.path.join(a.compiler, "compile.py"))},
            "pos_ids_sha256": res["pos_ids_sha256"], "neg_ids_sha256": res["neg_ids_sha256"], "permute_seed": a.permute_seed,
            "out_sha256": sha_file(a.out)}

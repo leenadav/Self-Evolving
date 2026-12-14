@@ -86,6 +86,15 @@ record is left. The output reports the record count, the records left out and th
 any record is left out, the row is labelled "STRUCT0-ALONE (partial: n of m records)" and must not be cited as the full
 STRUCT-0 floor. An engine-versus-STRUCT-0 claim may use only the targets where nothing was left out.
 
+A record with no transport predicate is also left out, rather than widened to P's transports (CF 21:35Z). If the
+compiler refuses the whole profile (for example, a TCP clause with a tv or json atom and no length field), the arm
+abstains with "compiler refused whole profile (n records)", and the row is labelled that way. It is never read as a
+STRUCT-0 abstain.
+
+With --dev-half, pass --structure-manifest, the STRUCT-0 run manifest. STRUCT0-ALONE's other-half score is labelled
+held out only if that manifest shows the same half and the same rows_read_messages_sha256. Otherwise the label says
+"in-sample for the structure step" (KH R-S1).
+
 ## --dev-half A|B (addendum 1 (A))
 
 With --dev-half, the arm learns on one half of the one pinned dev split only. The split is `synth_select.side`, which
@@ -123,14 +132,17 @@ held-out dev-B report-only (recall, then FP over negatives):
 
 | target | MEMORISE dev-A | MEMORISE dev-B | STRUCT0-ALONE dev-A | STRUCT0-ALONE dev-B |
 |---|---|---|---|---|
-| A (UDP) | 15/15, 0/404 | 0/22, 1/358 | 15/15, 1/404 (partial: 2 of 3 records) | 22/22, 1/358 (partial) |
+| A (UDP) | 15/15, 0/404 | 0/22, 1/358 | 15/15, 1/404, STRUCT0-ALONE (partial: 2 of 3 records) | 22/22, 1/358, STRUCT0-ALONE (partial: 2 of 3 records) |
 | B (TCP) | 9/9, 0/410 | 0/9, 0/371 | 9/9, 0/410 | 2/9, 5/371 |
 | C (UDP) | 17/17, 1/402 | 0/10, 1/370 | 17/17, 0/402 | 10/10, 2/370 |
 
 The other four arms abstain on dev-A. On target C, json under autokey holds on every dev-A positive, so each +M arm
 offered that 1 profile, and it failed the FP = 0 check. MEMORISE recalls nothing
 held out, as expected: the split is payload-grouped, so no dev-B payload is near a dev-A one. On target A, one STRUCT-0
-record is left out (transform_valid with validator const_run is not in the entrant's mapping), so that row is partial.
+record is left out (transform_valid with validator const_run is not in the entrant's mapping), so that row is partial
+and is not the STRUCT-0 floor. The dev-A columns are in-sample, including the FP 1 of MEMORISE and of STRUCT0-ALONE.
+For STRUCT0-ALONE, the structure manifest shows the same dev-A rows (3e0aad0a), so its dev-B column is held out for the
+structure step too.
 Outputs: `edv0/newproto_arms/dev_runs_add1/`.
 
 ## Tests
@@ -140,7 +152,7 @@ cd research/baselines/agent_authored/newproto_arms
 python3 -B -m unittest discover -s tests -t .      # NEWPROTO_COMPILER=DIR to use another compile.py
 ```
 
-28 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
+31 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
 matches, 3 does not), MEMORISE's TCP lookup entries, an uncharged abstention when the compiler refuses a profile, the allowlist refusal and the 3-key read, the permuted-label control, and a byte-equal run
 with PYTHONHASHSEED varied, the +M arms included (CF addition 5, tier 2 determinism). The +M tests use synthetic
 families only:
@@ -160,4 +172,7 @@ Addendum 1 tests:
 - a planted unmapped predicate leaves its record out;
 - the dev-half split is `synth_select`'s;
 - the other half is scored once and charges nothing;
-- without the flag, nothing changes.
+- without the flag, nothing changes;
+- a record without a transport predicate is left out;
+- a whole-profile compiler refusal is labelled as such;
+- STRUCT0-ALONE's other half counts as held out only with a matching structure manifest.
