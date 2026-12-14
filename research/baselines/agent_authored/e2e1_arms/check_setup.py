@@ -105,9 +105,9 @@ def system_run_start_errors(runs, run_start, counted=False):
             errs.append("loc_widen: %s=%r vs SYSTEM run_start %r" % (n, rule, sys_rule))
     sys_cap = pl.get("replay_call_cap_s")         # (c) SYSTEM writes it only when --replay-call-cap is on; absent = off
     for n, d in runs:
-        cap = d.get("replay_call_cap_s")          # the arms have no such setting today, so a SYSTEM cap is always refused
+        cap = d.get("replay_call_cap_s")          # the arm's dev_run --replay-call-cap, recorded only when on
         if cap != sys_cap:
-            errs.append("replay_call_cap_s: %s=%r vs SYSTEM run_start %r (the arms do not honour --replay-call-cap)" % (n, cap, sys_cap))
+            errs.append("replay_call_cap_s: %s=%r vs SYSTEM run_start %r (arms and SYSTEM need the same --replay-call-cap)" % (n, cap, sys_cap))
     if counted:
         sys_tree = pl.get("tree")
         if not sys_tree:
