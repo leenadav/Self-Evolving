@@ -107,6 +107,17 @@ whole learner clone, not only `go/`. Two reasons:
   documentation, the content pack and catalog, and `.git`. This agrees with the KH's VS-1 exposure census.
 - Runtime is about 60 s for the whole clone (1,325 files) and 2 s for `go/`.
 
+**Limits and run notes (KH review, 14 Dec):**
+
+- Only gzip is decoded. Zip, tar and base64 contents are not scanned. Any such file in a learner-readable path needs the KH hash
+  scan, or it has to be unpacked before the run.
+- The scan is pure Python. Time it once on the real counted tree before the freeze; on e5c0f90 it took about 60 s for the whole
+  clone.
+- The allowlist is hashed before the draw. It lists only files that are byte-equal to the evaluator's shared-D0 copy. A hit is
+  excused only by an entry for that exact path whose sha256 equals the file's bytes. A hit that only matches a path (the file
+  name or directory, not the contents) is held to the same rule. The first review head (64c3302) excused such hits by mistake.
+  This is fixed, with a self-test case: an unrelated allowlist entry plus a path-only name hit still fails.
+
 **Open questions for the KH and CF:**
 
 - Which documentation hits are allowed as labelled supplied knowledge. The supplied PROTOCOLS.md describes every family.

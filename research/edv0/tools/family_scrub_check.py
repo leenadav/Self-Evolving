@@ -163,14 +163,14 @@ def scan(tree, nd, w):
                     hits.append({"kind": "structure", "path": rel, "offset": None})
                 continue
             nfiles += 1
+            with open(p, "rb") as f:
+                data = f.read()
+            fsha = hashlib.sha256(data).hexdigest()  # before ANY hit of this file, the path hit included (KH blocker, 14 Dec)
+            first = len(hits)
             for pat in nd["name"]:
                 if pat.search(rel.encode()):
                     hits.append({"kind": "name", "path": rel, "offset": "path"})
                     break
-            with open(p, "rb") as f:
-                data = f.read()
-            fsha = hashlib.sha256(data).hexdigest()
-            first = len(hits)
             if data[:2] == b"\x1f\x8b":  # gzip (golden/*.json.gz, requirements.json.gz): scan the decompressed bytes too
                 try:
                     data = data + b"\n" + gzip.decompress(data)
@@ -218,7 +218,10 @@ def scan(tree, nd, w):
 
 
 def allowed(h, allow):
-    return h["kind"] != "structure" and bool(allow) and allow.get(h["path"]) == h.get("sha256")
+    """A hit is excused only by an allowlist entry for its exact path whose sha256 equals the file's bytes (never None == None)."""
+    sha = h.get("sha256")
+    return (h["kind"] != "structure" and bool(allow) and isinstance(sha, str) and h["path"] in allow
+            and allow[h["path"]] == sha)
 
 
 def summarize(hits, nd, nfiles, allow=None):
@@ -332,6 +335,14 @@ def self_test():
         assert code == 1 and s["allowlisted_hits"] == 0, s
         code, s, _ = run(dirty, cases, ["zorblink/2"], [], w, control=dirty, allow={".git": None, "esc": None})
         assert s["kinds"]["structure"]["hits"] == 2, s
+        # KH blocker 14 Dec: a path-only name hit with an unrelated allowlist entry must still fail
+        os.makedirs(os.path.join(td, "pathonly", "zorblink"))
+        with open(os.path.join(td, "pathonly", "zorblink", "x.go"), "w") as f:
+            f.write("package x\n")
+        code, s, hits = run(os.path.join(td, "pathonly"), cases, ["zorblink/2"], [], w, control=dirty,
+                            allow={"other.go": "0" * 64})
+        assert code == 1 and s["allowlisted_hits"] == 0 and s["kinds"]["name"]["hits"] == 1, s
+        assert all(isinstance(h.get("sha256"), str) for h in hits), hits
     print("family_scrub_check self-test: ok")
 
 
