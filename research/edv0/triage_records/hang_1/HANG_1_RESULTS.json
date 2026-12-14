@@ -1,0 +1,1191 @@
+{
+ "L1": 0,
+ "L2": 13,
+ "L3": 0,
+ "class_counts": {
+  "H1": 13,
+  "H2": 0,
+  "H3": 0,
+  "H4": 0,
+  "H5": 0
+ },
+ "columns": "L1-L3 descriptive only, not predictors",
+ "header": "dev, R, SELECTED-ON (the 13 timed out), one gap; report-only, no lever; class counts are not a ranking of causes. 'Did not terminate within 50 s' is not 'infinite': the rules cannot tell an endless loop from a very long computation. Thresholds were fixed before any run and not changed after seeing counts.",
+ "n_candidates": 13,
+ "n_classified": 13,
+ "not_rebuilt": [],
+ "note": "rev 2 H1 states, fixed after c01; c01's H5 under the unfixed parser is a tool defect, not a finding. Classes were computed after the run with the merged tool (#454) and rules rev 2, from the saved dumps and each cell's measured values; nothing was rerun.",
+ "rows": [
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 13.6,
+   "cell": "c01",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 29,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.34,
+      1.88
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 3,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.38,
+      1.17
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 4,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.07,
+      0.97
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "00054907",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  },
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 1.3,
+   "cell": "c02",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.002,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 32,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.16,
+      1.76
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 3,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.33,
+      1.22
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.002,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 32,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.09,
+      1.06
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "2f7a0eb3",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  },
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 1.3,
+   "cell": "c03",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.004,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 4,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.38,
+      1.91
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.005,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 29,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.39,
+      1.26
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.002,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 33,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.11,
+      1.07
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "6c5bd2bf",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  },
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 1.3,
+   "cell": "c04",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 23,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.19,
+      1.78
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.006,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 3,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.34,
+      1.22
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 29,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.09,
+      1.06
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "68683e51",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  },
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 1.2,
+   "cell": "c05",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.002,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 3,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.31,
+      2.14
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 33,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.57,
+      1.38
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.05,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 29,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.16,
+      1.1
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "60f418b2",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  },
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 1.3,
+   "cell": "c06",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.001,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 4,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.23,
+      1.81
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.004,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 4,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.35,
+      1.23
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.005,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 4,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.1,
+      0.98
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "4d484472",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  },
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 1.2,
+   "cell": "c07",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.004,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 29,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.17,
+      1.77
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.002,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 4,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.33,
+      1.22
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.004,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 28,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.09,
+      1.12
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "bf61dabf",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  },
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 1.3,
+   "cell": "c08",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.001,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 23,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.24,
+      1.82
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.06,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 4,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.35,
+      1.24
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 29,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.18,
+      1.17
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "6e905e03",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  },
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 1.3,
+   "cell": "c09",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 32,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.24,
+      1.82
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 29,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.35,
+      1.23
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.001,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 29,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.1,
+      1.06
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "1d4dec24",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  },
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 1.3,
+   "cell": "c10",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.0,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 25,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.09,
+      1.72
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.002,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 4,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.31,
+      1.2
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 3,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.09,
+      1.06
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "2fe6f6da",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  },
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 1.2,
+   "cell": "c11",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.002,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 33,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.2,
+      1.79
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.004,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 4,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.34,
+      1.22
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.002,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 29,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.1,
+      1.06
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "fb06fb5a",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  },
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 1.2,
+   "cell": "c12",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 32,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.33,
+      1.87
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 32,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.38,
+      1.25
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.0,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 29,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.11,
+      1.07
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "a7d36b0b",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  },
+  {
+   "L1": false,
+   "L2": true,
+   "L3": false,
+   "build_ok": true,
+   "build_s": 1.2,
+   "cell": "c13",
+   "class": "H1",
+   "evidence": [
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.003,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 25,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      2.35,
+      1.89
+     ],
+     "n_goroutines": 15,
+     "pick": 0,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.002,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 4,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.38,
+      1.25
+     ],
+     "n_goroutines": 15,
+     "pick": 1,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    },
+    {
+     "class": "H1",
+     "control_s": 0.04,
+     "cpu_share_6_24s": 1.002,
+     "detector": [
+      {
+       "edited_fn": true,
+       "file": "f01",
+       "offset": 29,
+       "state": "runnable"
+      }
+     ],
+     "exited_before_24s": null,
+     "load_affected": false,
+     "load_start_end": [
+      1.11,
+      1.07
+     ],
+     "n_goroutines": 15,
+     "pick": 2,
+     "rerun_after_load": null,
+     "term": "no exit in 50 s"
+    }
+   ],
+   "id8": "6f798ce5",
+   "n_hanging_5s": 64,
+   "n_inputs": 2304,
+   "n_valid_inputs": 3,
+   "offset": 34,
+   "operator": "one_atom_replace",
+   "picks": 3,
+   "votes": {
+    "H1": 3
+   }
+  }
+ ],
+ "void_cells": {}
+}
