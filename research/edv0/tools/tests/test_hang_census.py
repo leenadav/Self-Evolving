@@ -248,6 +248,26 @@ class CFConditions(unittest.TestCase):
         self.assertIn("is not \"infinite\"", H.__doc__)
 
 
+class TimeoutSummaryLine(unittest.TestCase):
+    def test_timeout_summary_text_from_a_synthetic_ledger(self):
+        import json
+        import subprocess
+        import tempfile
+        rec = {"kind": "verification", "payload": {"stage": "replay_timeout", "gap": "GSECRET", "candidate_id": "cid1",
+                                                   "replay_timeout": {"seconds": 300}}}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "run.jsonl")
+            with open(path, "w") as f:
+                f.write(json.dumps(rec) + "\n" + json.dumps(rec) + "\n")
+            text = H.timeout_summary_text(path)
+            out = subprocess.run([sys.executable, "-B", H.__file__, "--timeout-summary", path], capture_output=True, text=True)
+        self.assertIn("g01", text)
+        self.assertIn("600", text)
+        self.assertNotIn("GSECRET", text)
+        self.assertNotIn("cid1", text)
+        self.assertEqual((out.returncode, out.stdout.strip()), (0, text))
+
+
 class SelfTest(unittest.TestCase):
     def test_self_test(self):
         H.self_test()
