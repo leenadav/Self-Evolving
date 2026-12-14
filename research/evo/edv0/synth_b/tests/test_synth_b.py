@@ -82,5 +82,35 @@ class GoRendering(unittest.TestCase):
         self.assertEqual(streams, [("s-fam", "SFam")])
 
 
+class TrafficAllowlist(unittest.TestCase):
+    def test_only_the_pinned_dev_set_1_file_is_read(self):
+        import hashlib
+        import os
+        import tempfile
+        self.assertEqual(list(learn.ALLOWED_TRAFFIC), ["/mnt/project-files/edv0/dev_traffic/traffic_dev.jsonl"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "traffic_dev.jsonl")  # same file name, other directory: refused
+            with open(path, "w") as f:
+                f.write('{"hex": "00", "transport": "udp", "label": "x"}\n')
+            with self.assertRaises(learn.TrafficRefused):
+                learn.load(path)
+            link = os.path.join(tmp, "link.jsonl")
+            os.symlink(path, link)
+            with open(path, "rb") as f:
+                pin = hashlib.sha256(f.read()).hexdigest()
+            saved = dict(learn.ALLOWED_TRAFFIC)
+            try:
+                learn.ALLOWED_TRAFFIC.clear()
+                learn.ALLOWED_TRAFFIC[path] = pin
+                self.assertEqual(len(learn.load(link)), 1)  # a symlink resolves to the allow-listed file
+                with open(path, "a") as f:
+                    f.write('{"hex": "01", "transport": "udp", "label": "y"}\n')
+                with self.assertRaises(learn.TrafficRefused):  # the path is right, the bytes are not
+                    learn.load(path)
+            finally:
+                learn.ALLOWED_TRAFFIC.clear()
+                learn.ALLOWED_TRAFFIC.update(saved)
+
+
 if __name__ == "__main__":
     unittest.main()

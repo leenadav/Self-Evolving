@@ -139,6 +139,17 @@ win. There is a fixed-seed permuted-label control, and wf-a is excluded as SELEC
 shared profile/1 compiler. Tolerance 0 because it is gate-bound (red-team B2). `text`/`json` under autokey/xor are SUPPLIED
 knowledge and declared in the profile. No setting is chosen from held-out data.
 
+## Input allowlist (PI ruling 14 Dec 17:04Z)
+`learn.load` reads only `/mnt/project-files/edv0/dev_traffic/traffic_dev.jsonl` (dev set 1), resolved through symlinks, and only
+when its sha256 equals the pinned one; anything else raises `TrafficRefused` before a row is parsed. `devcheck.py` reads rows
+through it and writes a manifest of every file a run reads. Tested in `tests/test_synth_b.py` and the self-test.
+
+## Transform library at the freeze (CF ruling 14 Dec 17:03Z)
+SYNTH-B's own predicates (identity/xor/autokey decodes with its own `text` and lenient `json` validators) are a private
+library. For the freeze, SYNTH-B moves to the SHARED transform menu (`edv0/structure/transform_menu.json`, sha256 dcb2a227...),
+emitted as profile/1 `tv` atoms by the shared compiler, so every arm and entrant gets the same menu; the freeze record names
+the menu sha. Until then, every SYNTH-B number that uses a transform is "library-assisted, designer knowledge, SELECTED-ON".
+
 ## Commands
 
     python3 -B learn.py learn TRAFFIC.jsonl LABEL [--policy core|full|minimal] [--tolerance default|0]

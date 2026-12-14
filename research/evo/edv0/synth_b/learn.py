@@ -33,6 +33,7 @@ The profile is JSON (see `profile()`); `predict()` evaluates it, and emit_go.py 
 import argparse
 import hashlib
 import json
+import os
 import sys
 
 MAX_OFFSET = 32
@@ -47,15 +48,37 @@ TOL_MIN = 2
 VERSION = "synth-b/1"
 
 
+# The ONLY traffic a builder may read (PI ruling 14 Dec 17:04Z; Day 4 rev 3+): dev set 1. Any other path, or this path with
+# other bytes, is refused before a row is parsed.
+ALLOWED_TRAFFIC = {"/mnt/project-files/edv0/dev_traffic/traffic_dev.jsonl":
+                   "a2e4836492fda525a33bb181e9f7a0b304e1cae35ae52d41b8d483821e45351f"}
+
+
+class TrafficRefused(SystemExit):
+    pass
+
+
+def allowed(path):
+    """Return the file's bytes if path is an allow-listed traffic file with its pinned sha256; raise TrafficRefused otherwise."""
+    real = os.path.realpath(path)
+    want = {os.path.realpath(k): v for k, v in ALLOWED_TRAFFIC.items()}.get(real)
+    if want is None:
+        raise TrafficRefused("traffic %r refused: builders read dev set 1 only (%s)" % (path, ", ".join(ALLOWED_TRAFFIC)))
+    with open(real, "rb") as f:
+        blob = f.read()
+    if hashlib.sha256(blob).hexdigest() != want:
+        raise TrafficRefused("traffic %r refused: sha256 differs from the pinned dev set 1 file" % path)
+    return blob
+
+
 def load(path):
     rows = []
-    with open(path) as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            r = json.loads(line)
-            rows.append({"data": bytes.fromhex(r["hex"]), "transport": r["transport"], "label": r["label"]})
+    for line in allowed(path).decode().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        r = json.loads(line)
+        rows.append({"data": bytes.fromhex(r["hex"]), "transport": r["transport"], "label": r["label"]})
     return rows
 
 
@@ -539,14 +562,34 @@ def self_test():
         configure()
     p1 = to_profile1(full)
     assert p1["schema"] == "profile/1" and len(p1["clauses"]) == len(full["rules"])
-    # source ids never reach the learner
-    import os
+    # source ids never reach the learner; only the allow-listed file (path AND sha256) is ever read
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "t.jsonl")
         with open(path, "w") as f:
             f.write(json.dumps({"hex": "00", "transport": "udp", "label": "x", "source": "id=secret"}) + "\n")
-        assert set(load(path)[0]) == {"data", "transport", "label"}
+        try:
+            load(path)
+            raise AssertionError("a traffic file outside the allowlist was read")
+        except TrafficRefused:
+            pass
+        with open(path, "rb") as f:
+            pin = {path: hashlib.sha256(f.read()).hexdigest()}
+        saved = dict(ALLOWED_TRAFFIC)
+        try:
+            ALLOWED_TRAFFIC.clear()
+            ALLOWED_TRAFFIC.update(pin)
+            assert set(load(path)[0]) == {"data", "transport", "label"}
+            with open(path, "a") as f:
+                f.write("\n ")
+            try:
+                load(path)
+                raise AssertionError("an allow-listed path with other bytes was read")
+            except TrafficRefused:
+                pass
+        finally:
+            ALLOWED_TRAFFIC.clear()
+            ALLOWED_TRAFFIC.update(saved)
     print("synth-b learn self-test: ok")
 
 
