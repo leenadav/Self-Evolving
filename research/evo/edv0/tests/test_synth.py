@@ -121,40 +121,67 @@ class Profile(unittest.TestCase):
     def test_inexpressible_predicates_dropped_and_counted(self):
         conj = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 5},
                 {"pred": "length_field", "offset": 1, "width": 1, "order": "ber", "adjust": 2, "removes": 3, "neg_left": 2},
-                {"pred": "length_field", "offset": 3, "width": 2, "order": "big", "adjust": -2, "removes": 1, "neg_left": 1},
+                {"pred": "length_field", "offset": 3, "width": 2, "order": "big", "adjust": -5, "removes": 1, "neg_left": 1},
                 {"pred": "const", "offset": 0, "values": [0x30], "removes": 1, "neg_left": 0}]
         doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec(conj=conj, transport=("udp",))])[0])
-        self.assertEqual(sorted(d["why"][:3] for d in dropped), ["ber", "neg"])
+        self.assertEqual(sorted(d["why"][:3] for d in dropped), ["ber", "len"])
         self.assertEqual(doc["clauses"][0]["atoms"], [{"a": "eq", "at": "start", "o": 0, "w": 1, "e": "be", "v": 0x30}])
 
-    def test_transform_valid_maps_to_json_and_is_marked_supplied(self):
-        conj = [{"pred": "transport", "values": ["tcp"], "removes": 0, "neg_left": 9},
-                {"pred": "transform_valid", "transform": "autokey", "validator": "json", "param": 171, "start": 0,
-                 "removes": 8, "neg_left": 1},
-                {"pred": "len_min", "value": 6, "removes": 1, "neg_left": 0}]
-        with tempfile.TemporaryDirectory() as d:
-            res = SY.synthesize("synthetic-proto", [write(d, "r.json", rec(conj=conj, positions=[]))])
-        cand, doc, dropped = res[0]
-        self.assertEqual(dropped, [])
-        self.assertIn({"a": "json", "t": "autokey", "k": 171}, doc["clauses"][0]["atoms"])
-        self.assertEqual(SY.summary([cand])[0]["supplied"], ["transform_menu"])
-        self.assertEqual(cand["constant_bytes"], 1)
+    def test_transform_valid_maps_to_tv_and_is_marked_supplied(self):
+        cases = (({"transform": "autokey", "validator": "json", "param": 171, "start": 0},
+                  {"a": "tv", "t": "autokey", "k": 171, "s": 0, "v": "json"}),
+                 ({"transform": "xor1", "validator": "printable_balanced", "param": 7, "start": 2},
+                  {"a": "tv", "t": "xor", "k": 7, "s": 2, "v": "printable_balanced"}),
+                 ({"transform": "base64", "validator": "const_run", "param": None, "start": 0, "run_hex": "7b22"},
+                  {"a": "tv", "t": "base64", "k": 0, "s": 0, "v": "const_run", "hex": "7b22", "o": 0}),
+                 ({"transform": "identity", "validator": "json", "param": None, "start": 0},
+                  {"a": "tv", "t": "id", "k": 0, "s": 0, "v": "json"}))
+        for tv, want in cases:
+            conj = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 9},
+                    dict(tv, pred="transform_valid", removes=8, neg_left=1),
+                    {"pred": "len_min", "value": 6, "removes": 1, "neg_left": 0}]
+            with tempfile.TemporaryDirectory() as d:
+                res = SY.synthesize("synthetic-proto", [write(d, "r.json", rec(conj=conj, transport=("udp",), positions=[]))])
+            cand, doc, dropped = res[0]
+            self.assertEqual(dropped, [])
+            self.assertIn(want, doc["clauses"][0]["atoms"])
+            self.assertEqual(SY.summary([cand])[0]["supplied"], ["transform_menu"])
 
     def test_transform_valid_outside_the_menu_dropped_and_counted(self):
         base = {"pred": "transform_valid", "transform": "autokey", "validator": "json", "param": 7, "start": 0,
                 "removes": 4, "neg_left": 0}
-        for change, why in (({"validator": "const_run", "run_hex": "000014"}, "validator"),
-                            ({"start": 1}, "transform start"), ({"transform": "base64"}, "transform base64"),
-                            ({"validator": "printable_balanced"}, "validator")):
+        for change, why in (({"transform": "base32"}, "transform base32"), ({"start": 64}, "transform start"),
+                            ({"validator": "const_run", "run_hex": "00" * 33}, "const_run longer"),
+                            ({"validator": "other"}, "validator other")):
             conj = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 5},
                     dict(base, **change), {"pred": "const", "offset": 0, "values": [0x30], "removes": 1, "neg_left": 0}]
             doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec(conj=conj, transport=("udp",))])[0])
             self.assertEqual(len(dropped), 1, change)
             self.assertTrue(dropped[0]["why"].startswith(why), dropped)
-            self.assertNotIn("json", [a["a"] for a in doc["clauses"][0]["atoms"]])
+            self.assertNotIn("tv", [a["a"] for a in doc["clauses"][0]["atoms"]])
             with tempfile.TemporaryDirectory() as d:
                 (c0, _, _), *_ = SY.synthesize("synthetic-proto", [write(d, "r.json", rec(conj=conj, transport=("udp",)))])
             self.assertEqual(SY.summary([c0])[0]["supplied"], [])   # dropped: nothing supplied reaches the profile
+
+    def test_tcp_decode_atom_needs_a_lenfield(self):
+        tv = {"pred": "transform_valid", "transform": "xor1", "validator": "json", "param": 3, "start": 0, "removes": 4,
+              "neg_left": 2}
+        lf = {"pred": "length_field", "offset": 0, "width": 2, "order": "big", "adjust": 2, "removes": 1, "neg_left": 0}
+        tcp = {"pred": "transport", "values": ["tcp"], "removes": 0, "neg_left": 5}
+        c30 = {"pred": "const", "offset": 2, "values": [0x30], "removes": 1, "neg_left": 0}
+        doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec(conj=[tcp, tv, c30])])[0])
+        self.assertEqual([d["why"] for d in dropped], ["tcp decode atom without a lenfield frame"])
+        self.assertNotIn("tv", [a["a"] for a in doc["clauses"][0]["atoms"]])
+        doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec(conj=[tcp, tv, lf, c30])])[0])
+        self.assertEqual(dropped, [])
+        self.assertIn("tv", [a["a"] for a in doc["clauses"][0]["atoms"]])
+
+    def test_small_negative_adjust_kept(self):
+        conj = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 5},
+                {"pred": "length_field", "offset": 3, "width": 2, "order": "big", "adjust": -4, "removes": 5, "neg_left": 0}]
+        doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec(conj=conj, transport=("udp",))])[0])
+        self.assertEqual(dropped, [])
+        self.assertIn({"a": "lenfield", "o": 3, "w": 2, "e": "be", "c": -4}, doc["clauses"][0]["atoms"])
 
     def test_all_dropped_means_no_candidate(self):
         conj = [{"pred": "transport", "values": ["tcp"], "removes": 0, "neg_left": 5},
@@ -168,8 +195,8 @@ class Profile(unittest.TestCase):
         good = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 5},
                 {"pred": "const", "offset": 0, "values": [0x30], "removes": 5, "neg_left": 0}]
         bad = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 5},
-               {"pred": "transform_valid", "transform": "autokey", "validator": "const_run", "run_hex": "0000", "param": 1,
-                "start": 1, "removes": 5, "neg_left": 0}]
+               {"pred": "transform_valid", "transform": "base32", "validator": "json", "param": None,
+                "start": 0, "removes": 5, "neg_left": 0}]
         with tempfile.TemporaryDirectory() as d:
             un = rec(conj=good, transport=("udp",))
             p1 = dict(rec(conj=good, transport=("udp",)), cluster={"by": "offset", "offset": 0, "value": 1})
