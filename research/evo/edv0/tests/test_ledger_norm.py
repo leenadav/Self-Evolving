@@ -91,6 +91,7 @@ class Cli(unittest.TestCase):
             self.assertEqual(info["dropped_keys"].get("seconds"), 1)   # the build's; the replay cap is kept
             self.assertEqual(info["kept_timing_like"].get("seconds"), 1)
             self.assertEqual(info["unlisted_timing_like"], [])   # timeout_budget and the replay cap are listed as kept
+            self.assertEqual(info["wall_seconds_not_configured"], [])
             out = [json.loads(x) for x in io.StringIO(r.stdout)]
             self.assertTrue(out[4]["payload"]["tally"]["timeout_budget"])
             self.assertIn("<WORK>", out[2]["payload"]["artifact"])
