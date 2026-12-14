@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v3, 14 Dec 2026 (v2 plus the Engineer's measured cost figures in §A4), written for the PI. **Not decisive and not frozen.** It needs the CF's review first. Part A, the
+DRAFT v3.1, 14 Dec 2026 (v3 plus the reference to L and S_L in open item 5), written for the PI. **Not decisive and not frozen.** It needs the CF's review first. Part A, the
 Day 4 dev rule, is then hashed into the key holder's ledger on Tue 15 Dec, before any output of the synthesis operator on
 a whole-family dev gap exists. Part B, the counted run, takes effect only with Lee's signature by card (target Fri
 18 Dec), and only if Part A has returned PASS. Counts only. This file names no family. Items owned by another lane are
@@ -304,5 +304,11 @@ In each case below, the report gives the furthest stage reached and does not nar
 4. The minimums of 16 dev inputs, 30 positive holdout inputs and 300 negative holdout inputs are proposed. The KH's
    whole-family feasibility census may show that the pool cannot meet them. If so, the minimums are lowered only before
    the draw, by an amendment, never to fit a family.
-5. S_L and L come from SYNTH-0 **[D: M1 lane]**. If L is still undefined at the Part A hash, Part A freezes the rule that
-   L is fixed at the Thu operator freeze, with the self-test described in §B2.
+5. L and S_L are defined in SYNTH0_DESIGN.md §3 (sha256 c331a3600784ad73c13a6d23ad4d2f4f3a4b25fa43f92c769d53f3e93ade40bb; the CF's review is pending) **[D: M1 lane]**:
+   - L is one matcher per label: a disjunction of at most 4 clauses, each a conjunction of at most 12 predicates.
+   - Every constant comes from traffic of the label's positives.
+   - S_L holds at most 6 candidates per gap. Each built candidate is charged as one check.
+
+   Part A freezes the rule that L, its caps and S_L are frozen by sha at the Thu operator freeze at the latest. Earlier
+   changes are logged with their reasons. The scope test of §B2 (a) asks whether F's current rules are expressible in
+   L as frozen.
