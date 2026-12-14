@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.11, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.12, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -291,6 +291,15 @@ are never tuned on F.
   0.003, and 0.557 at 0.005.
 
 So a profile has to be close to perfect on unseen payloads to pass.
+
+**One scoring read** (CF lines, adopted by the PI):
+- Scoring is read exactly once, on each arm's **final admitted state**. That state is defined before the run as the state
+  at stop: the budget exhausted, a cap reached, or the arm's own stop rule.
+- No change is made after the scoring read. A second read is a new run, with a new Lee card.
+- If an arm admitted several changes, only the cumulative final state is scored, never the best of them.
+- The number of gate submissions, admissions and repairs per arm is reported next to every bar.
+- Under the single-split fallback, the gate may have been probed up to 64 times per gap. So no confidence statement is
+  made beyond "optimistic", and the headline carries the number of submissions.
 
 Bars 2, 3, 5 and 6 are read on the final admitted detector: D0 plus all of the arm's admissions, in order. Bounds are
 exact and one-sided, with no normal approximation. Outcomes within one family are not independent, so the sign test is a
