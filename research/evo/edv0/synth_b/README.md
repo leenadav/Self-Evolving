@@ -105,6 +105,18 @@ The one tolerance-0 regression (wf-c) is a socks5 flow that `emit_go.py`'s top-o
 compiler (PR #489) hooks only the unknown path, plus a bounded first-byte hook where it is needed. Evaluation goes through
 the shared compiler (`learn.py learn ... --profile1 P.json`), and `emit_go.py` stays for dev diagnosis only.
 
+Through the shared compiler (PR #489 head 6a48e0b, `profile1/verify.py`, same trees and traffic). The profiles are
+`learn.py --profile1` output; their clauses are identical to the ones checked here, and only the entrant name differs:
+
+| gap | tolerance | engine == reference | regressions | family rows repaired |
+|---|---|---|---|---|
+| wf-a | 0 / default | 799/799, 799/799 | 0, 0 | 13, 27 |
+| wf-b | 0 / default | 799/799, 799/799 | 0, 0 | 37, 37 |
+| wf-c | 0 / default | 799/799, 799/799 | 0, 0 | 14, 18 |
+
+The wf-c socks5 regression is gone because the shared compiler does not pre-empt Select. Outputs:
+`/mnt/project-files/edv0/synth_b/profile1_verify/draft3/`.
+
 Read honestly: tolerance 0 removes the dev false admissions but costs recall on wf-a and wf-c, which have 6 to 15 unique
 positives. Their negatives are verdict-labelled family messages that only body semantics can separate. RT-1 applies too:
 dev set 1's generated positives were filtered by the base detector, so these recalls are optimistic. Generator-disjoint
@@ -121,6 +133,11 @@ arms (MEMORISE, "STRUCT-0 alone") scored the same way. Everything goes through t
 frozen with patch shas, then evaluated once by the CF on its own export. Admissibility means a deterministic build, the other
 families' Go tests, and 0 regressions. Then the Day 4 per-gap bars apply, and only (a) gaps passed or (b) fewer FP can decide a
 win. There is a fixed-seed permuted-label control, and wf-a is excluded as SELECTED-ON for SYNTH-B. Dev numbers never decide.
+
+## Declared entrant (proposed to the PI; frozen with the other entrants)
+`learn.py learn TRAFFIC LABEL --policy core --tolerance 0 --transforms all --min-branch 3 --profile1 P1.json`, compiled by the
+shared profile/1 compiler. Tolerance 0 because it is gate-bound (red-team B2). `text`/`json` under autokey/xor are SUPPLIED
+knowledge and declared in the profile. No setting is chosen from held-out data.
 
 ## Commands
 
