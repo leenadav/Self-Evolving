@@ -91,6 +91,8 @@ def constant_bytes(clause):
             n += len(p["values"])
         elif p["pred"] == "prefix":
             n += len(p["hex"]) // 2
+        elif p["pred"] == "transform_valid":
+            n += 1 + len(p.get("run_hex", "")) // 2   # the fitted key byte (+ a fitted constant run, if any)
     return n
 
 
@@ -184,6 +186,16 @@ def atoms(p):
             return [], "negative length adjust not in the profile/1 menu"
         return [{"a": "lenfield", "o": int(p["offset"]), "w": int(p["width"]), "e": {"big": "be", "little": "le"}[p["order"]],
                  "c": c}], None
+    if k == "transform_valid":
+        # The transform/validator menu is SUPPLIED designer knowledge (structure/1 transform_note), never discovered here.
+        t = {"identity": "id", "xor1": "xor", "xor": "xor", "autokey": "autokey"}.get(p["transform"])
+        if t is None:
+            return [], "transform %s not in the profile/1 menu" % p["transform"]
+        if p["validator"] != "json":
+            return [], "validator %s not in the profile/1 menu" % p["validator"]
+        if int(p.get("start", 0)) != 0:
+            return [], "transform start > 0 not in the profile/1 menu"
+        return [{"a": "json", "t": t, "k": 0 if t == "id" else int(p["param"])}], None
     raise ValueError("predicate kind %r is not in the rule language" % k)
 
 
@@ -254,8 +266,10 @@ def synthesize(target, record_paths, cap=CAP):
     out = []
     for c in candidate_list(unsplit, parts, cap):
         doc, dropped = to_profile(target, c)
-        if not any(cl["atoms"] for cl in doc["clauses"]):
-            continue          # every predicate dropped: a clause with no atoms would match everything
+        if not doc["clauses"] or not all(cl["atoms"] for cl in doc["clauses"]):
+            continue          # a clause with every predicate dropped would match everything, and so would the disjunction
+        # a transform atom in the emitted profile comes from the SUPPLIED transform menu (structure/1 transform_note)
+        c["supplied"] = ["transform_menu"] if any(a["a"] in ("text", "json") for cl in doc["clauses"] for a in cl["atoms"]) else []
         out.append((c, doc, dropped))
     if not out:
         raise Abstain("no candidate survives the profile/1 menu")
@@ -267,7 +281,9 @@ def summary(cands):
     return [{"rank": c["rank"], "id": c["id"], "source": c.get("source"), "clauses": len(c["clauses"]),
              "pred_kinds": sorted({p["pred"] for cl in c["clauses"] for p in cl}), "transports": c["transports"],
              "min_prefix": c["min_prefix"], "constant_bytes": c["constant_bytes"], "unique_payloads": c["unique_payloads"],
-             "capacity_high": c["capacity_high"]} for c in cands]
+             "capacity_high": c["capacity_high"],
+             "supplied": c.get("supplied", [])}
+            for c in cands]
 
 
 # ------------------------------------------------------------------ CLI (dev-only; writes profiles + summary + read manifest)

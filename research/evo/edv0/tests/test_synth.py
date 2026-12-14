@@ -136,6 +136,35 @@ class Profile(unittest.TestCase):
         self.assertEqual(sorted(d["why"][:3] for d in dropped), ["ber", "neg"])
         self.assertEqual(doc["clauses"][0]["atoms"], [{"a": "eq", "at": "start", "o": 0, "w": 1, "e": "be", "v": 0x30}])
 
+    def test_transform_valid_maps_to_json_and_is_marked_supplied(self):
+        conj = [{"pred": "transport", "values": ["tcp"], "removes": 0, "neg_left": 9},
+                {"pred": "transform_valid", "transform": "autokey", "validator": "json", "param": 171, "start": 0,
+                 "removes": 8, "neg_left": 1},
+                {"pred": "len_min", "value": 6, "removes": 1, "neg_left": 0}]
+        with tempfile.TemporaryDirectory() as d:
+            res = SY.synthesize("synthetic-proto", [write(d, "r.json", rec(conj=conj, positions=[]))])
+        cand, doc, dropped = res[0]
+        self.assertEqual(dropped, [])
+        self.assertIn({"a": "json", "t": "autokey", "k": 171}, doc["clauses"][0]["atoms"])
+        self.assertEqual(SY.summary([cand])[0]["supplied"], ["transform_menu"])
+        self.assertEqual(cand["constant_bytes"], 1)
+
+    def test_transform_valid_outside_the_menu_dropped_and_counted(self):
+        base = {"pred": "transform_valid", "transform": "autokey", "validator": "json", "param": 7, "start": 0,
+                "removes": 4, "neg_left": 0}
+        for change, why in (({"validator": "const_run", "run_hex": "000014"}, "validator"),
+                            ({"start": 1}, "transform start"), ({"transform": "base64"}, "transform base64"),
+                            ({"validator": "printable_balanced"}, "validator")):
+            conj = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 5},
+                    dict(base, **change), {"pred": "const", "offset": 0, "values": [0x30], "removes": 1, "neg_left": 0}]
+            doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec(conj=conj, transport=("udp",))])[0])
+            self.assertEqual(len(dropped), 1, change)
+            self.assertTrue(dropped[0]["why"].startswith(why), dropped)
+            self.assertNotIn("json", [a["a"] for a in doc["clauses"][0]["atoms"]])
+            with tempfile.TemporaryDirectory() as d:
+                (c0, _, _), *_ = SY.synthesize("synthetic-proto", [write(d, "r.json", rec(conj=conj, transport=("udp",)))])
+            self.assertEqual(SY.summary([c0])[0]["supplied"], [])   # dropped: nothing supplied reaches the profile
+
     def test_all_dropped_means_no_candidate(self):
         conj = [{"pred": "transport", "values": ["tcp"], "removes": 0, "neg_left": 5},
                 {"pred": "length_field", "offset": 1, "width": 1, "order": "ber", "adjust": 2, "removes": 5, "neg_left": 0}]
@@ -143,6 +172,23 @@ class Profile(unittest.TestCase):
             p = write(d, "r.json", rec(conj=conj, positions=[]))
             with self.assertRaises(SY.Abstain):
                 SY.synthesize("synthetic-proto", [p])
+
+    def test_one_empty_clause_drops_the_whole_disjunction(self):
+        good = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 5},
+                {"pred": "const", "offset": 0, "values": [0x30], "removes": 5, "neg_left": 0}]
+        bad = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 5},
+               {"pred": "transform_valid", "transform": "autokey", "validator": "const_run", "run_hex": "0000", "param": 1,
+                "start": 1, "removes": 5, "neg_left": 0}]
+        with tempfile.TemporaryDirectory() as d:
+            un = rec(conj=good, transport=("udp",))
+            p1 = dict(rec(conj=good, transport=("udp",)), cluster={"by": "offset", "offset": 0, "value": 1})
+            p2 = dict(rec(conj=bad, transport=("udp",), positions=[]), cluster={"by": "offset", "offset": 0, "value": 2})
+            p = write(d, "r.json", [un, p1, p2])
+            res = SY.synthesize("synthetic-proto", [p])
+        self.assertTrue(res)
+        for c, doc, _ in res:
+            self.assertEqual(c["source"], "unsplit")
+            self.assertTrue(all(cl["atoms"] for cl in doc["clauses"]))
 
     def test_one_clause_per_transport(self):
         doc, _ = SY.to_profile("synthetic-proto", SY.candidates([rec(transport=("tcp", "udp"))])[0])
