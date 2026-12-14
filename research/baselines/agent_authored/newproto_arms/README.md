@@ -6,7 +6,7 @@ accepted by the CF with rulings (a)-(c) and additions 1-5, listed below.
 
 | Arm | What it emits | Charged checks |
 |---|---|---|
-| MEMORISE | one lookup entry per distinct dev positive payload, `near: 2` (Day 4 REV 5 section 1a NEAR: equal, or Levenshtein distance <= 2 on the first client payload) | 1 (its one compiled profile) |
+| MEMORISE | one lookup entry per distinct dev positive payload, `near: 2` (Day 4 REV 5 section 1a NEAR: equal, or Levenshtein distance <= 2 on the first client payload; on TCP the compiler compares the first 24 bytes, see below) | 1 (its one compiled profile) |
 | FIXED-PREFIX | per transport, the longest common prefix of the positives, tried longest first, until one is free of dev negatives | 1 per profile, stops at B |
 | SIG-OFFSET | tokens of 1-4 bytes at offsets 0-15 with >= 90% support in P and 0 in N; single tokens by support, then 2-subsets | 1 per profile, stops at B |
 | STRUCT0-ALONE | the STRUCT-0 `structure/1` conjunction converted to clauses (transport, const -> eq/in, len_min -> len_ge, len_max -> len_le) | 1 (its one compiled profile) |
@@ -34,21 +34,24 @@ and arm (Day 4 REV 5 section 4 at Day 4, the UP-1 prereg in the counted run), ne
   arms and the engine entrants are judged by the same semantics. A profile the compiler refuses is an abstention with
   the compiler's reason, never a silent fallback.
 
-## Recorded limitation: MEMORISE abstains on TCP targets
+## MEMORISE on TCP targets: the compiler's 24-byte lookup frame
 
-The frozen compiler refuses TCP lookup entries ("TCP lookup entries are not supported (no frame length)"). MEMORISE
-therefore abstains on the TCP set-1 target. This is recorded, not worked around: MEMORISE keeps abstaining there until
-the compiler supports TCP lookup (objection sent to the compiler's owner, 14 Dec), and any such support is a new
-compiler sha and a new arms freeze.
+The compiler at #489 head 6a48e0b supports TCP lookup entries with one stated difference from Day 4 NEAR: a TCP entry
+is cut to its first 24 bytes (the engine's dispatch lookahead), and it matches a stream whose first len(entry) bytes are
+equal to it, or within Levenshtein 2 when near = 2. UDP entries are compared on the whole payload, exactly as NEAR.
+So on TCP, MEMORISE is "NEAR on the first 24 bytes", which is wider than NEAR on the whole payload whenever a payload is
+longer than 24 bytes. The arm uses the shared compiler's semantics, like every entrant, and does not work around them.
+The CF rules whether this stands as the MEMORISE arm on TCP; until then this is recorded, not resolved.
 
-## Dev numbers (rev 0, dev set 1, in-sample)
+## Dev numbers (dev set 1, in-sample)
 
 Rule ('!'-labelled rows count as N for FP, for every entrant and arm; UP-1 prereg section B3, #479 at 65e0430; they
-never count toward negative minimums): MEMORISE 37/37 FP 1 and 27/27 FP 2 (1 check each) on the two UDP targets, abstains
-on the TCP target; FIXED-PREFIX and SIG-OFFSET abstain on all 3; STRUCT0-ALONE 27/27 FP 22 (1 check) on the one target with a
+never count toward negative minimums): MEMORISE 37/37 FP 1 and 27/27 FP 2 (1 check each) on the two UDP targets and 18/18
+FP 0 (1 check) on the TCP target with the 24-byte TCP frame (it abstained under the earlier compiler, which refused TCP
+lookup); FIXED-PREFIX and SIG-OFFSET abstain on all 3; STRUCT0-ALONE 27/27 FP 22 (1 check) on the one target with a
 STRUCT-0 output. A sensitivity with '!' rows excluded from N is reported separately, as a labelled sensitivity only
 (every dev FP above comes from a '!' row). The CF fixed the rule from the texts before any counted number. It is the stricter
-direction, not chosen from the sensitivity, though the sensitivity was seen before the rule was written down. Outputs, manifests and the sensitivity: `edv0/newproto_arms/dev_runs_rev0/`
+direction, not chosen from the sensitivity, though the sensitivity was seen before the rule was written down. Outputs, manifests and the sensitivity: `edv0/newproto_arms/dev_runs_rev2/`
 in the project folder (not in git).
 
 ## Tests
@@ -58,6 +61,6 @@ cd research/baselines/agent_authored/newproto_arms
 python3 -B -m unittest discover -s tests -t .      # NEWPROTO_COMPILER=DIR to use another compile.py
 ```
 
-14 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
-matches, 3 does not), MEMORISE's uncharged abstention on a TCP target, the allowlist refusal and the 3-key read, the permuted-label control, and a byte-equal run
+15 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
+matches, 3 does not), MEMORISE's TCP lookup entries, an uncharged abstention when the compiler refuses a profile, the allowlist refusal and the 3-key read, the permuted-label control, and a byte-equal run
 with PYTHONHASHSEED varied (CF addition 5, tier 2 determinism).

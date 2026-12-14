@@ -58,8 +58,16 @@ class Arms(unittest.TestCase):
         self.assertTrue(all(e["near"] == 2 and e["transport"] == "udp" for e in r["profile"]["lookup"]))
         self.assertEqual(r["profile"]["clauses"], [])
 
-    def test_memorise_on_tcp_abstains_with_the_compiler_reason_and_is_not_charged(self):
+    def test_memorise_on_tcp_emits_lookup_entries_charged_once(self):
         rows = [row(i, "tcp", "beef%04x" % i, T) for i in range(5)] + [row(9, "tcp", "0001", "other")]
+        r = A.run(C, rows, T, "MEMORISE")
+        self.assertIsNone(r["abstain"])
+        self.assertEqual(r["checks_used"], 1)
+        self.assertTrue(all(e["transport"] == "tcp" and e["near"] == 2 for e in r["profile"]["lookup"]))
+        self.assertEqual((r["final"]["dev_tp"], r["final"]["dev_fp"]), (5, 0))
+
+    def test_a_profile_the_compiler_refuses_is_an_uncharged_abstention(self):
+        rows = [row(i, "udp", "%08x" % i, T) for i in range(C.MAX_LOOKUP + 1)]    # one entry more than the schema allows
         r = A.run(C, rows, T, "MEMORISE")
         self.assertIsNone(r["profile"])
         self.assertIn("profile/1 refused by the compiler", r["abstain"])
