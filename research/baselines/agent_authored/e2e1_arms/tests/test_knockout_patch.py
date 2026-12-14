@@ -102,5 +102,44 @@ class KnockoutPatch(unittest.TestCase):
             self.assertIn("are for --gate stub", str(cm.exception))
 
 
+class PlanComparePatchSets(unittest.TestCase):
+    """plan_compare builds D0 with dev_run.build_d0, so a patch-set dev set (DK5, dk3) is compared on the same tree as the arms
+    and SYSTEM's dev_run build it. Absent flags: the builtin set-1 call, as before."""
+
+    def _d0_args(self, extra):
+        import plan_compare as PC
+        seen = []
+
+        class Stop(Exception):
+            pass
+
+        def fake_build_d0(*args):
+            seen.append(args)
+            raise Stop()
+        old = (PC.S.load_system, PC.D.build_d0)
+        PC.S.load_system = lambda *a, **k: None
+        PC.D.build_d0 = fake_build_d0
+        sys.path.insert(0, os.path.dirname(os.path.dirname(SYSTEM_DEV_RUN)))
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                argv = ["--edv0", "x", "--repo", "r", "--traffic", "t", "--work", d, "--out", os.path.join(d, "o.json"),
+                        "--seed", "0", "--cand-cap", "40"] + extra
+                with self.assertRaises(Stop):
+                    PC.main(argv)
+        finally:
+            PC.S.load_system, PC.D.build_d0 = old
+            sys.path.pop(0)
+        return seen[0]
+
+    def test_absent_flags_keep_the_builtin_set_call(self):
+        args = self._d0_args([])
+        self.assertEqual((args[1], args[3], args[5]), ("r", [], None))
+        self.assertTrue(args[2])                     # the builtin KNOCKOUTS
+
+    def test_patches_and_base_reach_build_d0_in_order(self):
+        args = self._d0_args(["--knockout-patch", "a.patch", "--knockout-patch", "b.patch", "--base", "e5c0f90"])
+        self.assertEqual((args[3], args[5]), (["a.patch", "b.patch"], "e5c0f90"))
+
+
 if __name__ == "__main__":
     unittest.main()

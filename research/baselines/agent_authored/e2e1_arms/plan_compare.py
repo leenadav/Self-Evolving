@@ -24,6 +24,7 @@ sys.path.insert(0, HERE)
 import arm_runner as R   # noqa: E402
 import policies as P   # noqa: E402
 import evo_shim as S   # noqa: E402
+import dev_run as D   # noqa: E402
 
 
 def h(obj):
@@ -143,6 +144,9 @@ def main(argv=None):
                     help="as dev_run: the arms get SYSTEM's Run.localize family sites (default both label modes, as SYSTEM)")
     ap.add_argument("--loc-widen", default="none", choices=list(S.LOC_WIDEN), help="SYSTEM's --loc-widen rule (PR C), ON for both sides")
     ap.add_argument("--system-log", nargs="*", default=[], help="SYSTEM dev-run store logs: where its admitted candidates lie")
+    ap.add_argument("--knockout-patch", action="append", default=[],
+                    help="a unified-diff knockout for D0, as dev_run --knockout-patch (repeatable); absent: the builtin set-1 knockouts")
+    ap.add_argument("--base", help="pinned base commit of D0, as dev_run --base; absent: the default pin")
     a = ap.parse_args(argv)
     edv0 = os.path.abspath(a.edv0)
     sysd = S.load_system(edv0, seed=a.seed, expect_cand_cap=a.cand_cap, labels=a.labels, loc_widen=a.loc_widen)
@@ -151,13 +155,7 @@ def main(argv=None):
     from run import edv0 as RUN   # noqa: E402
     clone = os.path.join(a.work, "clone")
     shutil.rmtree(clone, ignore_errors=True)
-    CL.materialize(clone, a.repo)
-    for ko, k in sorted(KNOCKOUTS.items()):
-        p = os.path.join(clone, k["file"])
-        src = open(p).read()
-        if src.count(k["old"]) != 1:
-            raise SystemExit("%s does not apply" % ko)
-        open(p, "w").write(src.replace(k["old"], k["new"]))
+    D.build_d0(clone, a.repo, KNOCKOUTS, a.knockout_patch, CL.materialize, a.base)   # as dev_run (#444): builtin set 1, or patches
     m1_arm = "R-label" if a.labels == "supplied" else "R-none"
     ad = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm,
                             **json.loads(a.adapter_kwargs))
@@ -226,6 +224,11 @@ def main(argv=None):
            "system_logs": [{"path": p, "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()} for p in a.system_log], "rows": rows}
     if a.loc_widen != "none":                     # recorded only when on: a "none" output is byte-identical to before
         out["loc_widen"] = a.loc_widen
+    if a.knockout_patch:                          # recorded only when given: a builtin-set output keeps its keys
+        out["knockout_patches"] = [{"path": os.path.abspath(p), "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()}
+                                   for p in a.knockout_patch]
+    if a.base:
+        out["base"] = a.base
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True)
     print(json.dumps(rows, indent=1))
