@@ -292,3 +292,12 @@ adds `transform_permuted_control` (3 per-NEAR-group shuffles). Every record that
 - **Off-flag identity (required before leaving draft):** b6 (dev set 1, e5c0f90, cap 200, R-label, stub, PYTHONHASHSEED=0,
   ledger_norm) must give b6d's norm sha (12963502...). That run reads the dev holdout through the stub gate, which this lane may
   not open, so it is run by a lane cleared for it (Engineer or Loop) and re-derived by the CF.
+
+## 15. Recorded limit: field-value residue (PI ruling 14 Dec 17:09Z; counts only, SELECTED-ON)
+
+On one set-1 label, rev 2 with transform atoms leaves 7 held-out false matches (5 `!malformed`, 2 `!unknown`; in-sample 5, all
+`!malformed`). None is identical to, within 2 edits of, a prefix of, or an extension of any positive. All in-sample ones satisfy the
+header length relation, no relation "sum of 2 to 4 one-byte fields + c == len" on the positives rejects any of them, and they differ
+from the nearest same-length positive in 6 to 8 bytes, split between header and body. Reading: the reference rejects them on
+field-value semantics, not on layout. This is accepted as the limit of the current menu. No positives-drawn value-set atom is added
+on set 1. Any such atom needs its rule written first and is evaluated on a different dev family.
