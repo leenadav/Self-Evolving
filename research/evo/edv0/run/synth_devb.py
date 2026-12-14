@@ -1,7 +1,7 @@
 """SYNTH-1 dev-B report (dev-only, R, record-only; SYNTH0_DESIGN rev 0.6 section 6 a and b). The loop never calls this.
 
 Scores ONE chosen candidate profile/1 document ONCE on dev-B, next to MEMORISE (exact-payload lookup of the dev-A positives) and
-its prefix variant (a dev-B flow matches when a dev-A positive payload is a prefix of it, or it is a prefix of one). Same loader,
+its prefix and NN variants (NN: equal length, Hamming <= 2; prefix: a dev-B flow matches when a dev-A positive payload is a prefix of it, or it is a prefix of one). Same loader,
 allowlist and split as synth_select.py. Refuses to run twice into the same output directory and appends one line per scoring to
 a ledger (one shot). States whether dev-B is held out or in-sample for the structure step (KH R-S1). Counts only.
 """
@@ -16,7 +16,7 @@ except ImportError:  # run as a script
 
 
 def memorise(dev_a, target):
-    """(exact, prefix) matchers built from the dev-A positive payloads of target."""
+    """(exact, prefix, nn) matchers built from the dev-A positive payloads of target."""
     pos = {(r["transport"], r["hex"]) for r in dev_a if r["label"] == target}
 
     def exact(_prof, transport, d):
@@ -25,7 +25,15 @@ def memorise(dev_a, target):
     def prefix(_prof, transport, d):
         h = d.hex()
         return any(t == transport and (h.startswith(p) or p.startswith(h)) for t, p in pos)
-    return exact, prefix
+    def nn(_prof, transport, d):   # MEMORISE-NN (prereg): equal length, Hamming distance <= 2 to a dev-A positive
+        h = d.hex()
+        for t, p in pos:
+            if t == transport and len(p) == len(h):
+                a, b = bytes.fromhex(p), d
+                if sum(x != y for x, y in zip(a, b)) <= 2:
+                    return True
+        return False
+    return exact, prefix, nn
 
 
 def structure_status(manifests):
@@ -37,11 +45,12 @@ def structure_status(manifests):
 
 def report(doc, rows, target, matches):
     dev_a, dev_b = SS.dev_split(rows)
-    exact, prefix = memorise(dev_a, target)
+    exact, prefix, nn = memorise(dev_a, target)
     return {"dev_b": {"rows": len(dev_b), "pos": sum(r["label"] == target for r in dev_b)},
             "synth": SS.score(doc, dev_b, target, matches),
             "memorise_exact": SS.score(None, dev_b, target, exact),
-            "memorise_prefix": SS.score(None, dev_b, target, prefix)}
+            "memorise_prefix": SS.score(None, dev_b, target, prefix),
+            "memorise_nn": SS.score(None, dev_b, target, nn)}
 
 
 def main(argv=None):
@@ -80,7 +89,7 @@ def main(argv=None):
     with open(a.ledger, "a") as f:   # the real one-shot control (KH): every dev-B scoring leaves one line
         f.write(json.dumps({"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "out": os.path.realpath(a.out),
                             "profile_sha256": SS._sha_file(a.profile), "dev_b_status": rep["dev_b_status"]}, sort_keys=True) + "\n")
-    print(json.dumps({k: rep[k] for k in ("synth", "memorise_exact", "memorise_prefix", "dev_b_status")}))
+    print(json.dumps({k: rep[k] for k in ("synth", "memorise_exact", "memorise_prefix", "memorise_nn", "dev_b_status")}))
 
 
 if __name__ == "__main__":
