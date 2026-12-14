@@ -293,6 +293,59 @@ class Struct0(unittest.TestCase):
         self.assertEqual(OP.knowledge_values([k]), [])
         self.assertEqual(OP.byte_values([k]), {})
 
+    def _cipher_rows(self):
+        import random
+        rnd = random.Random(21)
+        rows, i = [], 0
+        def enc(b, k=0x5a):
+            out, key = bytearray(), k
+            for x in b:
+                c = x ^ key
+                out.append(c)
+                key = c
+            return bytes(out)
+        for n in range(12):
+            body = json.dumps({"cmd": rnd.choice(["get", "set"]), "id": rnd.randrange(1000), "v": "x" * rnd.randrange(1, 9)}).encode()
+            rows.append(S._row(i, "PK", enc(body), "udp")); i += 1
+            bad = bytearray(body)
+            bad[-1] = ord("]")   # breaks the JSON; only the last byte differs
+            rows.append(S._row(i, "!malformed", enc(bytes(bad)), "udp")); i += 1
+        for n in range(20):
+            rows.append(S._row(i, "!unknown", bytes(rnd.randrange(256) for _ in range(rnd.randrange(5, 40))), "udp")); i += 1
+        return rows
+
+    def test_transform_atom_found_and_removes_malformed(self):
+        rows = self._cipher_rows()
+        S.OPTIONS["transforms"] = False
+        plain = S.structure(rows, "PK", cv=False)
+        S.OPTIONS["transforms"] = True
+        try:
+            t = S.structure(rows, "PK", cv=False)
+        finally:
+            S.OPTIONS["transforms"] = False
+        ta = [a for a in t["transform_atoms"] if a["validator"] == "json"]
+        self.assertTrue(any(a["transform"] == "autokey" for a in ta), ta)
+        self.assertLess(t["neg_fp"], plain["neg_fp"])
+        self.assertTrue(any(c["pred"] == "transform_valid" for c in t["conjunction"]))
+        self.assertTrue(t["needs_full_message"])
+        self.assertEqual(t["transform_note"], S.TRANSFORM_NOTE)
+        self.assertEqual(ta[0]["settings_searched"], 515 * 3)
+
+    def test_transform_bounds(self):
+        import zlib
+        bomb = zlib.compress(b"\x00" * (S.ZLIB_CAP * 4))
+        self.assertIsNone(S._t_zlib(bomb, None))
+        self.assertEqual(S._t_zlib(zlib.compress(b"hello"), None), b"hello")
+        self.assertIsNone(S._t_base64(b"\xff\x00", None))
+        self.assertEqual(S._t_base64(b"aGVsbG8", None), b"hello")
+        self.assertFalse(S.transform_holds({"transform": "identity", "param": None, "start": 99, "validator": "json"}, b"{}"))
+
+    def test_transform_menu_file_matches_pin(self):
+        import hashlib
+        p = os.path.join(os.path.dirname(S.__file__), "transform_menu.json")
+        with open(p, "rb") as f:
+            self.assertEqual(hashlib.sha256(f.read()).hexdigest(), S.TRANSFORM_MENU_SHA256)
+
     def test_permuted_control_finds_less(self):
         real = S.structure(self.rows, "PA")
         null = S.structure(S.permuted(self.rows), "PA")

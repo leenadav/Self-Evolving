@@ -37,7 +37,14 @@ REFUSED = ("_h.jsonl", "holdout", "task_source_sealed_7c3e", "m5_selection_seale
 BURNED_TARGETS_SHA256 = "4fd922e578e4b25b98616f9bdc223d81436f0db6702c59fc5966a1acf0489774"
 LABEL_SPLIT_SALT = "struct0-labels-v1:"   # DESIGN section 3a: construction vs decision labels, fixed 14 Dec before rev 2
 PERMUTE_SEED = "struct0-permuted-control-v1"
-KIND_ORDER = {"length_field": 0, "const": 1, "enum": 2, "prefix": 3, "len_min": 4, "len_max": 4, "transport": 5}
+KIND_ORDER = {"length_field": 0, "const": 1, "enum": 2, "prefix": 3, "transform_valid": 4, "len_min": 5, "len_max": 5,
+              "transport": 6}
+# Transform-validator atoms (TRANSFORM_ATOMS_DESIGN.md, CF-accepted 14 Dec; menu frozen in transform_menu.json, sha below). Off unless
+# OPTIONS["transforms"] is set (CLI --transforms). Every result that uses them is reported as "designer-knowledge menu, not discovered".
+TRANSFORM_MENU_SHA256 = "dcb2a227d37672ebe1ae4a6a1507677752a086e8c914d9b93d420e4aad36a7e7"
+TRANSFORM_NOTE = "transform atoms: designer-knowledge menu, not discovered"
+ZLIB_CAP = 65536
+OPTIONS = {"transforms": False}
 
 
 class Refused(Exception):
@@ -234,7 +241,145 @@ def min_prefix(conj, msgs):
             need = max(need, p["value"])
         elif k == "len_max":
             full = True
+        elif k == "transform_valid":
+            full = True
+            need = max(need, p["start"])
     return need, full
+
+
+def _t_identity(b, k):
+    return b
+
+
+def _t_xor1(b, k):
+    return bytes(x ^ k for x in b)
+
+
+def _t_autokey(b, k):
+    out, key = bytearray(), k
+    for x in b:
+        out.append(x ^ key)
+        key = x
+    return bytes(out)
+
+
+def _t_base64(b, k):
+    import base64
+    import binascii
+    t = b.strip()
+    if not t or any(c not in b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=" for c in t):
+        return None
+    t = t.rstrip(b"=")
+    try:
+        return base64.b64decode(t + b"=" * (-len(t) % 4), validate=True)
+    except (binascii.Error, ValueError):
+        return None
+
+
+def _t_zlib(b, k):
+    import zlib
+    for wbits in (15, -15):
+        try:
+            d = zlib.decompressobj(wbits)
+            out = d.decompress(b, ZLIB_CAP)
+            if d.unconsumed_tail or not d.eof:
+                continue   # over the cap or truncated: no decode
+            return out
+        except zlib.error:
+            continue
+    return None
+
+
+TRANSFORMS = (("identity", _t_identity, (None,)), ("xor1", _t_xor1, tuple(range(256))),
+              ("autokey", _t_autokey, tuple(range(256))), ("base64", _t_base64, (None,)), ("zlib", _t_zlib, (None,)))
+T_FUNCS = {n: f for n, f, _ in TRANSFORMS}
+VALIDATORS = ("json", "printable_balanced", "const_run")
+
+
+def _v_json(d):
+    try:
+        json.loads(d.decode("utf-8"))
+        return True
+    except (UnicodeDecodeError, ValueError):
+        return False
+
+
+def _v_printable_balanced(d):
+    if not d or _printable_share(d) < ASCII_SHARE:
+        return False
+    depth = []
+    pairs = {ord(")"): ord("("), ord("]"): ord("["), ord("}"): ord("{")}
+    for c in d:
+        if c in (ord("("), ord("["), ord("{")):
+            depth.append(c)
+        elif c in pairs:
+            if not depth or depth.pop() != pairs[c]:
+                return False
+    return not depth and d.count(b'"') % 2 == 0
+
+
+def decode(m, a):
+    if a["start"] > len(m):
+        return None
+    return T_FUNCS[a["transform"]](m[a["start"]:], a["param"])
+
+
+def transform_holds(a, m):
+    d = decode(m, a)
+    if d is None:
+        return False
+    v = a["validator"]
+    if v == "json":
+        return _v_json(d)
+    if v == "printable_balanced":
+        return _v_printable_balanced(d)
+    return d.startswith(bytes.fromhex(a["run_hex"]))
+
+
+def transform_atoms(msgs, length_fields_list):
+    """Kept transform atoms: per (transform, start, validator), the first parameter (menu order) under which EVERY positive passes.
+    Needs >= X_PRIVATE_UNITS NEAR groups among the positives. Each atom records settings_searched (the whole menu size)."""
+    if len(set(near_groups(msgs).values())) < 3:
+        return []
+    starts = sorted({0} | {lf["offset"] + lf["width"] for lf in length_fields_list if lf["order"] != "ber"})
+    searched = sum(len(ps) for _, _, ps in TRANSFORMS) * len(starts) * len(VALIDATORS)
+    out = []
+    for name, f, params in TRANSFORMS:
+        for st in starts:
+            if any(len(m) < st for m in msgs):
+                continue
+            done = set()
+            for k in params:
+                if len(done) == len(VALIDATORS):
+                    break
+                ds = []
+                for m in msgs:
+                    d = f(m[st:], k)
+                    if d is None:
+                        break
+                    ds.append(d)
+                if len(ds) != len(msgs):
+                    continue
+                for v in VALIDATORS:
+                    if v in done:
+                        continue
+                    a = {"pred": "transform_valid", "transform": name, "param": k, "start": st, "validator": v,
+                         "settings_searched": searched}
+                    if v == "const_run":
+                        runs = const_runs(ds, positions(ds)) if all(ds) else []
+                        r0 = [r for r in runs if r["offset"] == 0]
+                        if not r0:
+                            continue
+                        a["run_hex"] = r0[0]["hex"]
+                        ok = True
+                    elif v == "json":
+                        ok = all(_v_json(d) for d in ds)
+                    else:
+                        ok = all(_v_printable_balanced(d) for d in ds)
+                    if ok:
+                        out.append(a)
+                        done.add(v)
+    return out
 
 
 def predicates(info):
@@ -248,6 +393,7 @@ def predicates(info):
     a = info["ascii"]
     if a and a["prefix_hex"]:
         ps.append({"pred": "prefix", "hex": a["prefix_hex"]})
+    ps += info.get("transform_atoms") or []
     return ps
 
 
@@ -265,6 +411,8 @@ def holds(p, transport, m):
         return len(m) > p["offset"] and m[p["offset"]] in p["values"]
     if k == "prefix":
         return m.startswith(bytes.fromhex(p["hex"]))
+    if k == "transform_valid":
+        return transform_holds(p, m)
     raise ValueError("unknown predicate %r" % k)
 
 
@@ -308,6 +456,10 @@ def infer(pos_rows, neg_rows):
     info["length_fields"] = length_fields(msgs, {p["offset"] for p in info["positions"] if p["kind"] == "const"})
     info["ascii"] = ascii_info(msgs)
     info["const_runs"] = const_runs(msgs, info["positions"])
+    if OPTIONS["transforms"]:
+        info["transform_atoms"] = transform_atoms(msgs, info["length_fields"])
+        info["transform_note"] = TRANSFORM_NOTE
+        info["transform_menu_sha256"] = TRANSFORM_MENU_SHA256
     conj, fp = greedy(predicates(info), pos, neg)
     info.update(base, conjunction=conj, neg_fp=fp, separated=fp == 0, abstain=None)
     info["min_prefix"], info["needs_full_message"] = min_prefix(conj, msgs)
@@ -900,6 +1052,7 @@ def main(argv=None):
     ap.add_argument("--out-dir")
     ap.add_argument("--no-cv", action="store_true")
     ap.add_argument("--clusters", action="store_true", help="--target: write the rev 2 record list (un-split + sub-clusters)")
+    ap.add_argument("--transforms", action="store_true", help="add transform-validator atoms (frozen menu; designer knowledge)")
     ap.add_argument("--exact", action="store_true", help="add the rev 3 'exact' key (bounded exact disjunction) to the un-split record")
     ap.add_argument("--only", choices=("construction", "decision", "all"), default="construction",
                     help="--all-labels: which label class to run (default construction; decision labels are judged once, Day 4)")
@@ -910,6 +1063,13 @@ def main(argv=None):
         return self_test()
     if not a.traffic or not a.targets or not (a.target or a.all_labels):
         ap.error("--traffic, --targets and --target (or --all-labels) are required")
+    OPTIONS["transforms"] = bool(a.transforms)
+    if a.transforms:
+        mp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "transform_menu.json")
+        with open(mp, "rb") as f:
+            if hashlib.sha256(f.read()).hexdigest() != TRANSFORM_MENU_SHA256:
+                print("struct0: transform_menu.json does not match the frozen menu digest", file=sys.stderr)
+                return 2
     try:
         burned = load_targets(a.targets)
         with open(a.targets, "rb") as f:
@@ -934,6 +1094,14 @@ def main(argv=None):
         else:
             s = structure(rows, a.target, cv=not a.no_cv)
             s["label_class"] = label_class(a.target)
+        if a.transforms and a.clusters and not a.no_cv:
+            ctl = []
+            for sd in PERMUTE_SEEDS:
+                pr = permuted_by_group(rows, sd)
+                ps = structure_clusters(pr, a.target, cv=True)
+                n_t = sum(1 for x in ps for c in (x.get("conjunction") or []) if c["pred"] == "transform_valid")
+                ctl.append({"seed": sd, "n_pos": ps[0]["n_pos"], "transform_atoms_used": n_t, "cv_disjunction": ps[0].get("cv_disjunction")})
+            s[0]["transform_permuted_control"] = ctl
         if a.exact:
             top = s[0] if isinstance(s, list) else s
             P = [r for r in rows if r["label"] == a.target]

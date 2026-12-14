@@ -263,3 +263,12 @@ CF ruling on section 12 (14 Dec, accepted for code as a tool PR after #478), fol
   held-out neg_fp per clause position, with `no_result_folds`; `exact.permuted_control` runs the same pipeline with labels shuffled
   per NEAR group under 3 fixed seeds, so an exact fit on noise is visible.
 - (5) Output stays additive (`exact` on the un-split record); a test checks that the adapter's value-list builders ignore it.
+
+## 13. Transform-validator atoms (TRANSFORM_ATOMS_DESIGN.md, CF-accepted 14 Dec)
+
+Opt-in `--transforms` (off by default; outputs without it are unchanged). The frozen menu is `transform_menu.json` (sha256
+dcb2a227..., checked by the CLI). Kept atoms join the section 3 step 5 greedy as kind `transform_valid` (tie order after `prefix`),
+so rev 2's sub-clusters use them too; rev 3 (`--exact`) does not use them in this revision. Per (transform, start, validator) the
+first parameter in menu order under which every positive passes is kept; a part needs >= 3 NEAR groups. With `--clusters` the CLI
+adds `transform_permuted_control` (3 per-NEAR-group shuffles). Every record that ran with them carries `transform_note`:
+"transform atoms: designer-knowledge menu, not discovered", and `transform_menu_sha256`.
