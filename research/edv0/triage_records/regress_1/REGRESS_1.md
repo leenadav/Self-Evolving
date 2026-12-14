@@ -12,7 +12,7 @@ ledgers; it does not mean main has no behavioural change elsewhere. Default flag
 | Normalised sha256 (stdout of the ledger_norm.py CLI at 6b803b79, sha 907d4a2d; the reproducible figure) | 771f64aeaa3da410… | 771f64aeaa3da410… (byte-identical) |
 | Admitted (closures) | G40745e2c3b64c823, Ga7d0f865a28cc123 | the same (closed 2) |
 | Go / gate / LLM | go1.27.4 / stub / none | go1.27.4 / stub / none |
-| Wall time | about 53 min (4 processes concurrent) | 31 min (13:00:08Z to 13:31:01Z, 1 process), rc 0 |
+| Wall time (not comparable: different concurrency and load; no performance claim) | about 53 min (4 processes concurrent) | 31 min (13:00:08Z to 13:31:01Z, 1 process), rc 0 |
 
 Differences by the pre-run classes (pre-run record PRE_RUN.md sha256 9770c644, written 12:59Z before the run; it stays in the project folder because it names the knockouts): A 0, B 0, B? 0, C 0, run_start and adapter_meta included.
 Keys dropped by the normaliser, identical on both sides and timing only: acquisition_cost 30, acquisition_cpu_s 7, cpu_s 8,
