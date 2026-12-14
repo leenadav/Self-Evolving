@@ -93,7 +93,7 @@ sorted order kept only in the project folder).
 ## 7. Disclosure (D6)
 
 Before writing this note I ran one scratch probe on dev set 1 (`edv0/dev_traffic/traffic_dev.jsonl`): offset-0 constancy alone,
-on a 50/50 split of 17 labels with >= 6 flows. Pooled: recall 108/130 on the held-out halves, but 539 negative matches in total,
+on a 50/50 split of 17 labels with >= 6 flows. Pooled: recall 106/126 on the held-out halves, but 519 negative matches in total,
 mostly truncated or mutated variants of the same label and generic short headers. That is why steps 3 (length fields) and 5
 (negative-driven selection) exist. No parameter in section 3 was tuned on a result; the values were chosen from the shape of the
 problem. Further tuning on dev set 1 would make dev set 1 a construction set, and the note would say so.
