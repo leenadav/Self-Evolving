@@ -27,6 +27,7 @@ import json
 import os
 import random
 import sys
+import time
 
 # Exposure rule (Day 4 REV 5 section 1b, unchanged since rev 3; PI 17:04Z): the only traffic file a builder may read is dev set 1, by content sha.
 ALLOWED_TRAFFIC_SHA256 = {"a2e4836492fda525a33bb181e9f7a0b304e1cae35ae52d41b8d483821e45351f"}   # edv0/dev_traffic/traffic_dev.jsonl
@@ -39,11 +40,12 @@ B = 64
 RECALL_MIN = 0.80
 SUPPORT_MIN = 0.90
 MAX_OFFSET = 15
+LENFIELD_C_MIN = -4      # the compiler's lenfield range (profile/1)
 TOKEN_LENS = (1, 2, 3, 4)
 K_MAX = 4
 PREFIX_MAX = 32
 NEAR = 2
-ARMS = ("MEMORISE", "FIXED-PREFIX", "SIG-OFFSET", "STRUCT0-ALONE")
+ARMS = ("MEMORISE", "FIXED-PREFIX", "SIG-OFFSET", "STRUCT0-ALONE", "FIXED-PREFIX+M", "SIG-OFFSET+M")
 
 
 class Refused(Exception):
@@ -136,29 +138,45 @@ def _common_prefix(ds):
     return p
 
 
-def fixed_prefix(target, P, N, chk):
-    per_t = {}
-    for t in sorted({r["transport"] for r in P}):
-        pre = _common_prefix([r["d"] for r in P if r["transport"] == t])[:PREFIX_MAX]
-        negs = [r["d"] for r in N if r["transport"] == t]
-        cands = [pre[:n] for n in range(len(pre), 0, -1) if not any(d.startswith(pre[:n]) for d in negs)]
-        if cands:
-            per_t[t] = cands
-    if not per_t:
-        return None, "no common prefix of length >= 1 is free of dev negatives on any transport"
-    # candidate profiles, longest first: step i uses the i-th candidate of every transport (the shortest left when exhausted)
+def _offer(target, arm, per_t, chk, seen=None):
+    """Offer candidate profiles: step i uses the i-th atom list of every transport (the last one when a transport's list is
+    exhausted). Identical profiles are offered once. Stops at the first pass, or when B is spent. Returns the passing profile."""
+    seen = set() if seen is None else seen
     depth = max(len(c) for c in per_t.values())
     for i in range(depth):
-        clauses = []
-        for t, cands in sorted(per_t.items()):
-            b = cands[min(i, len(cands) - 1)]
-            clauses.append({"transport": t, "atoms": [{"a": "len_ge", "n": len(b)}, {"a": "bytes", "at": "start", "o": 0, "hex": b.hex()}]})
-        prof = doc(target, "FIXED-PREFIX", clauses=clauses)
+        clauses = [{"transport": t, "atoms": cands[min(i, len(cands) - 1)]} for t, cands in sorted(per_t.items())]
+        prof = doc(target, arm, clauses=clauses)
+        key = json.dumps(prof, sort_keys=True)
+        if key in seen:
+            continue
+        seen.add(key)
         if chk.used >= B:
             break
         if chk.check(prof):
-            return prof, None
-    return None, "no candidate passed the dev check within B"
+            return prof
+    return None
+
+
+def _prefix_cands(Pd, Nd):
+    """FIXED-PREFIX's rule on one transport: the common prefix of P (<= PREFIX_MAX), lengths L..1, free of N."""
+    pre = _common_prefix(Pd)[:PREFIX_MAX]
+    return [pre[:n] for n in range(len(pre), 0, -1) if not any(d.startswith(pre[:n]) for d in Nd)]
+
+
+def _prefix_atoms(b):
+    return [{"a": "len_ge", "n": len(b)}, {"a": "bytes", "at": "start", "o": 0, "hex": b.hex()}]
+
+
+def fixed_prefix(target, P, N, chk):
+    per_t = {}
+    for t in sorted({r["transport"] for r in P}):
+        cands = _prefix_cands([r["d"] for r in P if r["transport"] == t], [r["d"] for r in N if r["transport"] == t])
+        if cands:
+            per_t[t] = [_prefix_atoms(b) for b in cands]
+    if not per_t:
+        return None, "no common prefix of length >= 1 is free of dev negatives on any transport"
+    prof = _offer(target, "FIXED-PREFIX", per_t, chk)
+    return (prof, None) if prof else (None, "no candidate passed the dev check within B")
 
 
 def _tokens(Pt, Nt):
@@ -177,33 +195,157 @@ def _tokens(Pt, Nt):
     return out
 
 
+TOKEN_ORDERS = [list(range(k)) for k in range(1, K_MAX + 1)] + [[i, j] for i in range(K_MAX) for j in range(i + 1, K_MAX)]
+
+
+def _token_picks(toks):
+    return [[toks[i] for i in sel if i < len(toks)] or [toks[0]] for sel in TOKEN_ORDERS]
+
+
+def _token_atoms(pick):
+    atoms = [{"a": "bytes", "at": "start", "o": o, "hex": s.hex()} for _, _, o, s in pick]
+    atoms.append({"a": "len_ge", "n": max(o + len(s) for _, _, o, s in pick)})
+    return atoms
+
+
 def sig_offset(target, P, N, chk):
     per_t = {}
     for t in sorted({r["transport"] for r in P}):
         toks = _tokens([r["d"] for r in P if r["transport"] == t], [r["d"] for r in N if r["transport"] == t])
         if toks:
-            per_t[t] = toks[:K_MAX]
+            per_t[t] = [_token_atoms(pick) for pick in _token_picks(toks[:K_MAX])]
     if not per_t:
         return None, "no token with support >= 90% in P and 0 in N on any transport"
-    orders = [list(range(k)) for k in range(1, K_MAX + 1)] + [[i, j] for i in range(K_MAX) for j in range(i + 1, K_MAX)]
+    prof = _offer(target, "SIG-OFFSET", per_t, chk)
+    return (prof, None) if prof else (None, "no candidate passed the dev check within B")
+
+
+# --------------------------------------------------------------------------------------- +M arms (plan rev 2, 2c20a8f7)
+# The shared transform menu rev 2 (struct0-transform-menu/2, a2fe8e2a), exactly: transforms in menu order with the compiler's
+# names, starts 0 then the end of each start-anchored length field, const_run never with xor1/autokey. Selection is the engine
+# entrant's rule: for each validator, the FIRST setting (t, k, s) in menu order that holds on EVERY positive (params from P only).
+# Decoding and validators are the compiler's own functions (tv_decode, tv_holds), so the arm and the compiled Go agree.
+MENU_TRANSFORMS = ("id", "xor", "autokey", "base64", "zlib", "deflate")
+CONST_RUN_NOT_WITH = ("xor", "autokey")
+VALIDATORS = ("const_run", "json", "printable_balanced")      # the fixed step order (plan rev 2 section 3)
+MENU_SHA256 = "a2fe8e2a3e7d1ab439b7b889f99496484d5f5cdcb23a2b1302d947a8432605cf"   # transform_menu.json rev 2
+MENU_WALL_S = 600.0                                            # bound on the uncharged menu search per arm per target
+
+
+def _lenfields(Pd):
+    """Every start-anchored length field that holds on every positive: field == len(d) - c for one c (LENFIELD_C_MIN <= c),
+    as (o, w, e, c) sorted by o, w, e. Its end o + w is a menu start."""
+    out = []
+    for o in range(MAX_OFFSET + 1):
+        for w in (1, 2, 4):
+            for e in (("be",) if w == 1 else ("be", "le")):
+                if any(len(d) < o + w for d in Pd):
+                    continue
+                cs = {len(d) - int.from_bytes(d[o:o + w], "big" if e == "be" else "little") for d in Pd}
+                if len(cs) == 1 and LENFIELD_C_MIN <= next(iter(cs)) <= 65535:
+                    out.append((o, w, e, next(iter(cs))))
+    return out
+
+
+def _settings(lfs):
+    starts = [0] + sorted({o + w for o, w, _, _ in lfs if o + w <= 63})
+    for t in MENU_TRANSFORMS:
+        for k in (range(256) if t in ("xor", "autokey") else (0,)):
+            for s in starts:
+                yield t, k, s
+
+
+def _frame_atoms(tr, s, lfs):
+    """TCP: a tv atom needs a lenfield in its clause (the compiler frames the stream by it). Use the length field that ends at
+    s (s = 0: the first one). None when the transport is TCP and no length field holds on every positive."""
+    if tr != "tcp":
+        return []
+    for o, w, e, c in lfs:
+        if s == 0 or o + w == s:
+            return [{"a": "lenfield", "o": o, "w": w, "e": e, "c": c}]
+    return None
+
+
+def _decoded(C, t, k, s, ds):
+    out = []
+    for d in ds:
+        if s > len(d):
+            out.append(None)
+        else:
+            out.append(C.tv_decode(t, k, bytes(d[s:])))
+    return out
+
+
+def _tv_const(t, k, s, o, b):
+    return {"a": "tv", "t": t, "k": k, "s": s, "v": "const_run", "o": o, "hex": b.hex()}
+
+
+def _menu_arm(C, target, arm, P, N, chk, step1):
+    """step1(Pd, Nd, t, k, s, frame_atoms) -> list of atom lists for the const_run step (identity s = 0: exactly the plain arm's own list)."""
+    t0 = time.monotonic()
+    report = {"selected": {}, "passed_by": None}
+    per_step = {v: {} for v in VALIDATORS}
+    for tr in sorted({r["transport"] for r in P}):
+        Pd = [r["d"] for r in P if r["transport"] == tr]
+        Nd = [r["d"] for r in N if r["transport"] == tr]
+        sel = {}
+        lfs = _lenfields(Pd)
+        for t, k, s in _settings(lfs):
+            if time.monotonic() - t0 > MENU_WALL_S:
+                return None, "menu search exceeded %d s" % MENU_WALL_S, report, time.monotonic() - t0
+            if len(sel) == len(VALIDATORS):
+                break
+            fr = _frame_atoms(tr, s, lfs)
+            for v in VALIDATORS:
+                if v in sel or (v == "const_run" and t in CONST_RUN_NOT_WITH):
+                    continue
+                if fr is None and not (v == "const_run" and t == "id" and s == 0):
+                    continue                     # TCP with no length field: a tv atom cannot be framed, so nothing to offer
+                if v == "const_run":
+                    pdec = _decoded(C, t, k, s, Pd)
+                    if any(x is None for x in pdec):
+                        continue
+                    ndec = [x for x in _decoded(C, t, k, s, Nd) if x is not None]
+                    cands = step1(pdec, ndec, t, k, s, fr or [])
+                    if cands:
+                        sel[v] = (t, k, s)
+                        per_step[v][tr] = cands
+                elif all(C.tv_holds({"a": "tv", "t": t, "k": k, "s": s, "v": v}, d) for d in Pd):
+                    sel[v] = (t, k, s)
+                    per_step[v][tr] = [[{"a": "tv", "t": t, "k": k, "s": s, "v": v}] + fr]
+        report["selected"][tr] = {v: (list(sel[v]) if v in sel else None) for v in VALIDATORS}
+    wall = time.monotonic() - t0
+    if not any(per_step.values()):
+        return None, "no menu setting holds on every positive for any validator on any transport", report, wall
     seen = set()
-    for sel in orders:
-        clauses = []
-        for t, toks in sorted(per_t.items()):
-            pick = [toks[i] for i in sel if i < len(toks)] or [toks[0]]
-            atoms = [{"a": "bytes", "at": "start", "o": o, "hex": s.hex()} for _, _, o, s in pick]
-            atoms.append({"a": "len_ge", "n": max(o + len(s) for _, _, o, s in pick)})
-            clauses.append({"transport": t, "atoms": atoms})
-        prof = doc(target, "SIG-OFFSET", clauses=clauses)
-        key = json.dumps(prof, sort_keys=True)
-        if key in seen:
+    for v in VALIDATORS:
+        if not per_step[v]:
             continue
-        seen.add(key)
+        prof = _offer(target, arm, per_step[v], chk, seen)
+        if prof is not None:
+            report["passed_by"] = {tr: ("identity" if v == "const_run" and report["selected"][tr][v] == ["id", 0, 0] else
+                                        "menu %s %s" % (v, report["selected"][tr][v])) for tr in per_step[v]}
+            return prof, None, report, wall
         if chk.used >= B:
             break
-        if chk.check(prof):
-            return prof, None
-    return None, "no candidate passed the dev check within B"
+    return None, "no candidate passed the dev check within B", report, wall
+
+
+def _prefix_step(pdec, ndec, t, k, s, fr):
+    cands = _prefix_cands(pdec, ndec)
+    if t == "id" and s == 0:
+        return [_prefix_atoms(b) for b in cands]        # identity at menu position 1: exactly FIXED-PREFIX's own candidates
+    return [[_tv_const(t, k, s, 0, b)] + fr for b in cands]
+
+
+def _token_step(pdec, ndec, t, k, s, fr):
+    toks = _tokens(pdec, ndec)
+    if not toks:
+        return []
+    picks = _token_picks(toks[:K_MAX])
+    if t == "id" and s == 0:
+        return [_token_atoms(p) for p in picks]          # identity at menu position 1: exactly SIG-OFFSET's own candidates
+    return [[_tv_const(t, k, s, o, w) for _, _, o, w in p] + fr for p in picks]
 
 
 def struct0_to_profile(target, st):
@@ -248,8 +390,11 @@ def run(C, rows, target, arm, structure=None, permute_seed=None):
     P, N = split(rows, target, permute_seed)
     chk = Checker(C, P, N)
     fn = {"MEMORISE": memorise, "FIXED-PREFIX": fixed_prefix, "SIG-OFFSET": sig_offset}.get(arm)
+    menu, wall = None, None
     if arm == "STRUCT0-ALONE":
         prof, why = struct0_alone(target, P, N, chk, structure)
+    elif arm in ("FIXED-PREFIX+M", "SIG-OFFSET+M"):
+        prof, why, menu, wall = _menu_arm(C, target, arm, P, N, chk, _prefix_step if arm == "FIXED-PREFIX+M" else _token_step)
     elif fn is not None:
         prof, why = fn(target, P, N, chk)
     else:
@@ -265,9 +410,13 @@ def run(C, rows, target, arm, structure=None, permute_seed=None):
     if prof is not None:
         tp, fp = chk.score(prof)
         final = {"sha256": C.sha256_profile(prof), "dev_tp": tp, "dev_fp": fp, "n_pos": len(P), "n_neg": len(N)}
-    return {"arm": arm, "target": target, "profile": prof, "abstain": why, "checks_used": chk.used, "budget": B,
-            "check_log": chk.log, "final": final, "pos_ids_sha256": ids_sha(P), "neg_ids_sha256": ids_sha(N),
-            "permute_seed": permute_seed}
+    res = {"arm": arm, "target": target, "profile": prof, "abstain": why, "checks_used": chk.used, "budget": B,
+           "check_log": chk.log, "final": final, "pos_ids_sha256": ids_sha(P), "neg_ids_sha256": ids_sha(N),
+           "permute_seed": permute_seed}
+    if menu is not None:
+        res["menu"] = dict(menu, transform_menu_sha256=MENU_SHA256, wall_bound_s=MENU_WALL_S)
+        res["_menu_search_wall_s"] = wall     # moved to the manifest by main(): the output file stays byte-deterministic
+    return res
 
 
 def load_compiler(d):
@@ -294,6 +443,7 @@ def main(argv=None):
         with open(a.structure) as f:
             st = json.load(f)
     res = run(C, rows, a.target, a.arm, st, a.permute_seed)
+    wall = res.pop("_menu_search_wall_s", None)
     with open(a.out, "w") as f:
         json.dump(res, f, indent=1, sort_keys=True)
     here = os.path.abspath(__file__)
@@ -303,6 +453,8 @@ def main(argv=None):
            "code": {"arms.py": sha_file(here), "compile.py": sha_file(os.path.join(a.compiler, "compile.py"))},
            "pos_ids_sha256": res["pos_ids_sha256"], "neg_ids_sha256": res["neg_ids_sha256"], "permute_seed": a.permute_seed,
            "out_sha256": sha_file(a.out)}
+    if wall is not None:
+        man["menu_search_wall_s"] = round(wall, 3)
     with open(a.manifest, "w") as f:
         json.dump(man, f, indent=1, sort_keys=True)
     print(json.dumps({"arm": a.arm, "target": a.target, "abstain": res["abstain"], "checks_used": res["checks_used"],

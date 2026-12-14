@@ -1,5 +1,6 @@
 """NEWPROTO-ARMS tests (plan cb0dbed1, CF rulings 16:58Z). The shared compiler is SYNTH-B's research/evo/edv0/profile1/compile.py
 (or NEWPROTO_COMPILER=DIR); its compile.matches is the reference semantics every arm's dev check uses."""
+import base64
 import hashlib
 import json
 import os
@@ -7,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARMS_DIR = os.path.dirname(HERE)
@@ -166,7 +168,8 @@ class Controls(unittest.TestCase):
 
     def test_byte_equal_second_run_with_a_different_hash_seed(self):
         code = ("import sys,json;sys.path.insert(0,%r);import arms as A,tests.test_arms as T;"
-                "C=A.load_compiler(%r);print(json.dumps([A.run(C,T.fixture(),T.T,a) for a in ('FIXED-PREFIX','SIG-OFFSET','MEMORISE')],"
+                "C=A.load_compiler(%r);rs=[A.run(C,T.fixture(),T.T,a) for a in ('FIXED-PREFIX','SIG-OFFSET','MEMORISE','FIXED-PREFIX+M','SIG-OFFSET+M')];"
+                "[r.pop('_menu_search_wall_s',None) for r in rs];print(json.dumps(rs,"
                 "sort_keys=True,default=str))") % (ARMS_DIR, COMPILER)
         outs = []
         for seed in ("0", "12345"):
@@ -175,6 +178,110 @@ class Controls(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             outs.append(hashlib.sha256(r.stdout.encode()).hexdigest())
         self.assertEqual(outs[0], outs[1])
+
+
+def _xor(b, k):
+    return bytes(x ^ k for x in b)
+
+
+def _blocked(P, skips=(0,), junk=b"!!!!"):
+    """Negatives that copy the positives' first `skip` bytes and then their whole common prefix after it, then junk: they block
+    every identity prefix at those starts, so only a menu decoding can separate P from N."""
+    out = []
+    for sk in skips:
+        pre = P[0][:sk] + A._common_prefix([d[sk:] for d in P])
+        out += [pre + junk + bytes([i]) for i in range(8)]
+    return out
+
+
+def _rows(P, N, transport="udp"):
+    return [row(i, transport, d.hex(), T) for i, d in enumerate(P)] + \
+        [row(100 + i, transport, d.hex(), "other") for i, d in enumerate(N)]
+
+
+class MenuArms(unittest.TestCase):
+    """+M arms (plan rev 2, 2c20a8f7): the menu rev 2 settings, the entrant's first-setting rule, identity at position 1."""
+
+    def run_arm(self, rows, arm):
+        r = A.run(C, rows, T, arm)
+        r.pop("_menu_search_wall_s", None)
+        return r
+
+    def test_identity_first_makes_the_plain_run_a_prefix(self):
+        for plain in ("FIXED-PREFIX", "SIG-OFFSET"):
+            p, m = self.run_arm(fixture(), plain), self.run_arm(fixture(), plain + "+M")
+            self.assertEqual(m["profile"]["clauses"], p["profile"]["clauses"])
+            self.assertEqual(m["checks_used"], p["checks_used"])
+            self.assertEqual([(x["tp"], x["fp"]) for x in m["check_log"]], [(x["tp"], x["fp"]) for x in p["check_log"]])
+            self.assertEqual(m["menu"]["selected"]["udp"]["const_run"], ["id", 0, 0])
+            self.assertEqual(m["menu"]["passed_by"], {"udp": "identity"})
+
+    def test_json_under_xor_passes_through_the_validator_step(self):
+        P = [_xor(json.dumps({"op": i, "name": "n%d" % i}).encode(), 0x5a) for i in range(10)]
+        N = _blocked(P) + [d[:-1] + bytes([d[-1] ^ 0xff]) for d in P]   # same tokens as P, but no longer json once decoded
+        for arm in ("FIXED-PREFIX+M", "SIG-OFFSET+M"):
+            r = self.run_arm(_rows(P, N), arm)
+            self.assertIsNone(r["abstain"], arm)
+            self.assertEqual(r["menu"]["selected"]["udp"]["json"], ["xor", 0x5a, 0])
+            self.assertTrue(r["menu"]["passed_by"]["udp"].startswith("menu json"))
+            self.assertEqual((r["final"]["dev_tp"], r["final"]["dev_fp"]), (10, 0))   # compile.matches agrees with the arm
+
+    def test_base64_family_passes_through_const_run(self):
+        P = [base64.b64encode(b"HELLO-" + bytes([65 + i]) * (i + 1)) for i in range(10)]
+        N = _blocked(P) + [base64.b64encode(b"OTHER-" + bytes([i])) for i in range(10)]
+        r = self.run_arm(_rows(P, N), "FIXED-PREFIX+M")
+        self.assertIsNone(r["abstain"])
+        self.assertEqual(r["menu"]["selected"]["udp"]["const_run"], ["base64", 0, 0])
+        self.assertEqual((r["final"]["dev_tp"], r["final"]["dev_fp"]), (10, 0))
+
+    def test_zlib_after_a_length_field_uses_the_length_field_start(self):
+        bodies = [zlib.compress(b"HELLO-world-" + bytes([97 + i]) * (3 + i)) for i in range(10)]
+        P = [bytes([len(b)]) + b for b in bodies]
+        N = _blocked(P, skips=(0, 1)) + [bytes([3, 1, 2, 3]) for _ in range(5)]
+        r = self.run_arm(_rows(P, N), "FIXED-PREFIX+M")
+        self.assertIsNone(r["abstain"])
+        self.assertEqual(r["menu"]["selected"]["udp"]["const_run"], ["zlib", 0, 1])
+        self.assertEqual((r["final"]["dev_tp"], r["final"]["dev_fp"]), (10, 0))
+
+    def test_tcp_tv_profiles_carry_the_length_field(self):
+        bodies = [zlib.compress(b"HELLO-world-" + bytes([97 + i]) * (3 + i)) for i in range(10)]
+        P = [bytes([len(b)]) + b for b in bodies]
+        r = self.run_arm(_rows(P, _blocked(P, skips=(0, 1)), "tcp"), "FIXED-PREFIX+M")
+        self.assertIsNone(r["abstain"])
+        self.assertIn({"a": "lenfield", "o": 0, "w": 1, "e": "be", "c": 1}, r["profile"]["clauses"][0]["atoms"])
+        self.assertEqual((r["final"]["dev_tp"], r["final"]["dev_fp"]), (10, 0))
+
+    def test_const_run_is_never_tried_with_xor_or_autokey(self):
+        seen = []
+
+        def spy(pdec, ndec, t, k, s, fr):
+            seen.append(t)
+            return []
+        P = [_xor(json.dumps({"op": i}).encode(), 0x5a) for i in range(6)]
+        rows = _rows(P, _blocked(P))
+        P_, N_ = A.split(rows, T)
+        A._menu_arm(C, T, "X", P_, N_, A.Checker(C, P_, N_), spy)
+        self.assertTrue(seen)
+        self.assertFalse(set(seen) & {"xor", "autokey"})
+
+    def test_a_spent_budget_charges_nothing_more(self):
+        P = [_xor(json.dumps({"op": i}).encode(), 0x5a) for i in range(6)]
+        rows = _rows(P, _blocked(P))
+        P_, N_ = A.split(rows, T)
+        chk = A.Checker(C, P_, N_)
+        chk.used = A.B
+        prof, why, _, _ = A._menu_arm(C, T, "X", P_, N_, chk, A._prefix_step)
+        self.assertIsNone(prof)
+        self.assertEqual(chk.used, A.B)
+        self.assertIn("within B", why)
+
+    def test_abstains_and_reports_when_no_setting_holds(self):
+        P = [bytes([i, 200 - i, (7 * i) % 256, 255, i * 3]) for i in range(1, 9)]   # no shared prefix, length field or text
+        r = self.run_arm(_rows(P, [P[0]]), "FIXED-PREFIX+M")
+        self.assertIsNone(r["profile"])
+        self.assertEqual(r["checks_used"], 0)
+        self.assertEqual(r["menu"]["selected"]["udp"], {"const_run": None, "json": None, "printable_balanced": None})
+        self.assertEqual(r["menu"]["transform_menu_sha256"], A.MENU_SHA256)
 
 
 if __name__ == "__main__":
