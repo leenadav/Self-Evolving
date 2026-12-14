@@ -303,6 +303,10 @@ adds `transform_permuted_control` (3 per-NEAR-group shuffles). Every record that
   3. *In-sample limit:* the records are inferred from ALL dev set 1 rows of the label, so for these records the dev check is
      in-sample. That is fine for the loop, but NO held-out claim may use stage 2 records on dev set 1 rows. A dev-A/dev-B
      comparison (SYNTH, KH condition R-S1 on #492) needs structure records built from dev-A rows only (`--dev-half`, next revision).
+- **NOT the counted path (CF, 14 Dec 17:51Z):** this hook serves only burned targets from dev set 1 traffic. A Day 4 / UP-1 target
+  F is neither, so in a counted run this hook would ABSTAIN ("target not on the burned list"), and `check_setup --counted` refuses
+  it anyway. A counted entrant needs a SEPARATE tier-2 change that feeds STRUCT-0 only F's dev split under custody, with the same
+  struct0.py sha256 as the "STRUCT-0 conjunction alone" arm. Nobody should read this PR as that change.
 
 ## 15. Recorded limit: field-value residue (PI ruling 14 Dec 17:09Z; counts only, SELECTED-ON)
 

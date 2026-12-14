@@ -990,6 +990,7 @@ class CheckSetupTests(unittest.TestCase):
             self.assertTrue(errs and all(field in e for e in errs), (field, errs))
         self.assertTrue(any("arm_localize" in e for e in CS.counted_errors("r", dict(ok, arm_localize={"applied": False}))))
         for bad in (dict(ok, adapter_kwargs=dict(kw, infer_structure=True)),          # KH on #493 condition 1: STRUCT-0 hook refused
+                    dict(ok, adapter_kwargs=dict(kw, structure_transforms=True)),
                     dict(ok, adapter_meta=dict(meta, infer_structure={"rev": "rev 2 (--clusters)", "by_gap": {}}))):
             errs = CS.counted_errors("r", bad)
             self.assertTrue(errs and all("infer_structure" in e for e in errs), errs)
