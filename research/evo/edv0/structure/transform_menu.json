@@ -1,0 +1,61 @@
+{
+ "schema": "struct0-transform-menu/1",
+ "selection": {
+  "every_positive_must_pass": true,
+  "min_private_near_units": 3,
+  "params_from": "positives only"
+ },
+ "starts": [
+  "0",
+  "end_of_each_start_anchored_length_field"
+ ],
+ "transforms": [
+  {
+   "id": "identity",
+   "param": null
+  },
+  {
+   "id": "xor1",
+   "param": [
+    0,
+    255
+   ]
+  },
+  {
+   "id": "autokey",
+   "param": [
+    0,
+    255
+   ]
+  },
+  {
+   "alphabet": "standard",
+   "id": "base64",
+   "padding": "optional",
+   "param": null
+  },
+  {
+   "formats": [
+    "zlib",
+    "raw_deflate"
+   ],
+   "id": "zlib",
+   "output_cap_bytes": 65536,
+   "param": null
+  }
+ ],
+ "validators": [
+  {
+   "id": "json",
+   "rule": "strict JSON parse of UTF-8"
+  },
+  {
+   "id": "printable_balanced",
+   "rule": "printable ASCII share >= 0.9 and balanced ()[]{} and double quotes"
+  },
+  {
+   "id": "const_run",
+   "rule": "STRUCT-0 section 3 steps 2 and 5 rerun on the decoded positives; atom = their const runs"
+  }
+ ]
+}
