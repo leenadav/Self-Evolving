@@ -400,8 +400,9 @@ In each case below, the report gives the furthest stage reached and does not nar
 1. **Label token:** an opaque token whose mapping the KH holds inside the gate, or no run (§B4). **[D: CF ruling R1,
    WHOLE-FAMILY-1, gate lane]**
    - The report-side mapping from token to family is fixed before the draw.
-   - R-C1 (whether the code route can be admitted at all) is closed for the NOPACK route: the gate accepted the wf-a
-     NOPACK candidate in a diagnostic run, not a counted one.
+   - R-C1 (whether the code route can be admitted at all) is closed for the NOPACK route on diagnostic evidence: the gate
+     accepted the wf-a NOPACK candidate in a diagnostic run, not a counted one. The counted run still needs the
+     isolated-gate trace on the v2 criteria under the new freeze (§B1 step 3).
 2. **B2 gate scope:** today's retention check compares F's frozen cases by exact answer. A profile with the right label
    but other answer fields that differ would count as a regression, so admission would be unreachable by construction.
    - The proposed scope is label-level retention on F's frozen cases only. This is a **declared weakening**.
