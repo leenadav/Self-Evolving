@@ -54,3 +54,24 @@ Hinted and non-default-config cases are left out (the adapter replays with the d
 - Dev sets from burned families; the removal follows the family's own code, which a builder can read in the public base. They test
   the harness and the chain stages, not unfamiliar-protocol generalization.
 - The pack residue above, and the label staying in the hint table and the display list.
+
+## Learner-side strip (`whole_family.py strip`, VS-1 prerequisite from the KH exposure census)
+After the patch, the learner's clone must not hold the family's expected outputs. The evaluator's copy stays untouched for the
+0-regression check. `strip` runs on the learner's clone only. It always drops string literals naming the family from string lists
+in `go/**/_test.go` (the requirement test selections). Then one of two modes:
+- `--go-only` (recommended for VS-1, the E2E-1 setting: adapter `go_only=True`, local Go tests off, the full suite on the
+  evaluator side) deletes everything outside `go/`. What is left on all three sets is only the bare label in the hint table or
+  display list, the blanked catalog entry's label, and the digest-pinned pack: 5, 5 and 6 matches in 3 files. `go build` and
+  `go vet` pass on the stripped trees.
+- Full mode drops the family's elements from every JSON or JSON.gz case/entry list under `migration/`, and stubs the
+  generator functions that name the family. It leaves documentation files, the dispatch table and function names: 42 to 175
+  matches in 19 to 22 files. It is not enough for a counted run.
+
+| Set | Frozen cases dropped (of 7,474) | Requirement cases dropped | Golden entries dropped | Test-selection strings dropped |
+|---|---|---|---|---|
+| wf-a | 123 | 55 | 120 | 2 |
+| wf-b | 24 | 735 | 22 | 1 |
+| wf-c | 73 | 337 | 277 | 2 |
+
+Full mode drops whole golden entries and requirement cases (a capture or case that names the family anywhere), so the learner's
+fixtures also lose those entries' other families. Learner-side only.

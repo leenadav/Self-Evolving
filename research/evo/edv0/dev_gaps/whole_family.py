@@ -12,6 +12,10 @@ public records carry only the opaque set id (wf-a, wf-b, ...) and counts (Lee ca
                                                                 --extra: also the family-labelled rows of earlier dev traffic files
                                                                 (e.g. spec_gen.py positives), with their own split, ids not repeated
   python3 whole_family.py check SPEC PATCH BASE_TREE TRAFFIC... [--work DIR] [--out REPORT_JSON] [--no-go] [--go-test]
+  python3 whole_family.py strip SPEC LEARNER_TREE [--go-only] [--out REPORT_JSON]
+                                                                LEARNER-SIDE ONLY, after the patch: remove the family's expected
+                                                                outputs from the learner's clone (the evaluator's copy stays untouched
+                                                                for the 0-regression check). See strip() for what it removes.
   python3 whole_family.py --self-test
 
 SPEC (JSON): {"set": "wf-x", "family": NAME, "base": COMMIT, "identifiers": [lowercase stems of the family's Go identifiers],
@@ -372,6 +376,166 @@ def check(spec_path, patch_path, base_tree, traffic, work, run_go=True, go_test=
     return rep
 
 
+GZ_MTIME = 0
+
+
+def _term_re(spec):
+    return re.compile("|".join(re.escape(t) for t in sorted(set([spec["family"]] + spec["identifiers"]), key=len, reverse=True)), re.I)
+
+
+def _load_json(p):
+    import gzip
+    if p.endswith(".gz"):
+        with gzip.open(p, "rt", encoding="utf-8") as f:
+            return json.load(f)
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _dump_json(p, doc):
+    import gzip
+    text = json.dumps(doc, indent=1, sort_keys=True) + "\n"
+    if p.endswith(".gz"):
+        with open(p, "wb") as raw:
+            with gzip.GzipFile(fileobj=raw, mode="wb", mtime=GZ_MTIME, filename="") as f:
+                f.write(text.encode("utf-8"))
+    else:
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(text)
+
+
+def strip_json(p, pat):
+    """Drop the elements of the document's case/entry lists ("cases", "entries", or a top-level list) whose JSON text names
+    the family. Returns (dropped, kept) or None when the file has no such list."""
+    doc = _load_json(p)
+    keys = [k for k in ("cases", "entries") if isinstance(doc, dict) and isinstance(doc.get(k), list)]
+    if isinstance(doc, list):
+        kept = [x for x in doc if not pat.search(json.dumps(x))]
+        dropped = len(doc) - len(kept)
+        doc = kept
+    elif keys:
+        dropped = kept_n = 0
+        for k in keys:
+            kept = [x for x in doc[k] if not pat.search(json.dumps(x))]
+            dropped += len(doc[k]) - len(kept)
+            kept_n += len(kept)
+            doc[k] = kept
+            if "count" in doc and isinstance(doc["count"], int) and k == "entries":
+                doc["count"] = len(kept)
+        kept = [None] * kept_n
+    else:
+        return None
+    if dropped:
+        _dump_json(p, doc)
+    return dropped, len(kept)
+
+
+def strip_python(p, pat):
+    """Replace each top-level function whose text names the family by a stub that returns [] (callers extend lists)."""
+    with open(p, encoding="utf-8") as f:
+        lines = f.read().split("\n")
+    out, i, stubbed = [], 0, 0
+    while i < len(lines):
+        if lines[i].startswith("def "):
+            j = i + 1
+            while j < len(lines) and (lines[j].startswith((" ", "\t")) or not lines[j].strip()):
+                j += 1
+            while j > i + 1 and not lines[j - 1].strip():
+                j -= 1
+            block = lines[i:j]
+            if pat.search("\n".join(block)):
+                head = i
+                while not lines[head].rstrip().endswith(":"):
+                    head += 1
+                out += lines[i:head + 1] + ["    return []"]
+                stubbed += 1
+            else:
+                out += block
+            i = j
+        else:
+            out.append(lines[i])
+            i += 1
+    if stubbed:
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("\n".join(out))
+    return stubbed
+
+
+GO_STRING_ITEM = r'"[^"\n]*(?:%s)[^"\n]*"'
+
+
+def strip_go_test(p, pat):
+    """Remove string literals naming the family from Go string-list literals in a _test.go file (test selections)."""
+    with open(p, encoding="utf-8") as f:
+        s = f.read()
+    item = GO_STRING_ITEM % pat.pattern
+    new = re.sub(item + r",\s*", "", s, flags=re.I)
+    new = re.sub(r",\s*" + item, "", new, flags=re.I)
+    new = re.sub(r"\{\s*" + item + r"\s*\}", "{}", new, flags=re.I)
+    if new != s:
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(new)
+    return len(re.findall(item, s, re.I)) - len(re.findall(item, new, re.I))
+
+
+def strip(spec, tree, go_only=False):
+    """Learner-side strip of the family's expected outputs and descriptions:
+      --go-only  delete everything outside go/ (docs, migration/ fixtures and generators): the adapter's go_only mode reads
+                 nothing else and the full Go suite runs on the evaluator side (the E2E-1 setting);
+      else       drop the family's elements from every JSON / JSON.gz case or entry list under migration/ and stub every
+                 top-level Python function under migration/ that names it (documentation files stay; see residue);
+      always     drop string literals naming the family from string lists in go/**/_test.go (test selections).
+    Returns counts and the residue (family label and stems, per file) left anywhere in the tree."""
+    pat = _term_re(spec)
+    rep = {"set": spec["set"], "go_only": go_only, "json": {}, "python": {}, "go_test": {}, "removed_top_level": []}
+    if go_only:
+        for name in sorted(os.listdir(tree)):
+            if name != "go" and not name.startswith(".evo_"):
+                p = os.path.join(tree, name)
+                shutil.rmtree(p) if os.path.isdir(p) and not os.path.islink(p) else os.remove(p)
+                rep["removed_top_level"].append(name)
+    else:
+        for root, dirs, files in os.walk(os.path.join(tree, "migration")):
+            for fn in sorted(files):
+                p = os.path.join(root, fn)
+                rel = os.path.relpath(p, tree)
+                if fn.endswith((".json", ".json.gz")):
+                    r = strip_json(p, pat)
+                    if r and r[0]:
+                        rep["json"][rel] = {"dropped": r[0], "kept": r[1]}
+                elif fn.endswith(".py"):
+                    n = strip_python(p, pat)
+                    if n:
+                        rep["python"][rel] = n
+    for root, dirs, files in os.walk(os.path.join(tree, "go")):
+        dirs[:] = [d for d in dirs if d != "vendor"]
+        for fn in files:
+            if fn.endswith("_test.go"):
+                n = strip_go_test(os.path.join(root, fn), pat)
+                if n:
+                    rep["go_test"][os.path.relpath(os.path.join(root, fn), tree)] = n
+    res = {}
+    for root, dirs, files in os.walk(tree):
+        dirs[:] = [d for d in dirs if d not in ("vendor", ".git")]
+        for fn in files:
+            p = os.path.join(root, fn)
+            try:
+                if fn.endswith(".gz"):
+                    import gzip
+                    with gzip.open(p, "rt", encoding="utf-8", errors="replace") as f:
+                        text = f.read()
+                else:
+                    with open(p, encoding="utf-8", errors="replace") as f:
+                        text = f.read()
+            except (OSError, EOFError):
+                continue
+            n = len(pat.findall(text))
+            if n:
+                res[os.path.relpath(p, tree)] = n
+    rep["residue_after_strip"] = dict(sorted(res.items()))
+    return rep
+
+
 def self_test():
     with tempfile.TemporaryDirectory(prefix="wf_selftest_") as tmp:
         base = os.path.join(tmp, "base")
@@ -435,6 +599,31 @@ def self_test():
         c = compare(rows, {"a": "identified zork-proto", "b": "identified keep", "c": "unknown"},
                     {"a": "identified zork-proto/2", "b": "unknown", "c": "unknown"}, "zork-proto")
         assert c["family_still_answered"] == 1 and c["other_changed"] == 1, c
+        # strip: JSON case lists, Python generators and Go test selections lose the family; other entries stay
+        lt = os.path.join(tmp, "learner")
+        copy_tree(base, lt)
+        os.makedirs(os.path.join(lt, "migration", "fixtures"))
+        os.makedirs(os.path.join(lt, "migration", "parity"))
+        _dump_json(os.path.join(lt, "migration", "fixtures", "cases.json"),
+                   {"cases": [{"id": "d/zork-proto-1", "label": "zork-proto"}, {"id": "d/keep-1", "label": "keep"}]})
+        _dump_json(os.path.join(lt, "migration", "fixtures", "g.json.gz"), {"count": 2, "entries": [{"out": "keep"}, {"out": "ZORK"}]})
+        with open(os.path.join(lt, "migration", "parity", "cases.py"), "w") as f:
+            f.write('def a():\n    return [1]\n\n\ndef zork_cases(seed=1,\n               n=2):\n    """zork vectors"""\n    return ["zork"]\n')
+        with open(os.path.join(lt, "go", "x", "sel_test.go"), "w") as f:
+            f.write('package x\n\nvar fam = []string{"keep", "zork-proto", "other"}\nvar t = []string{"test_zork_rules"}\n')
+        r = strip(dict(spec, set="wf-t"), lt)
+        assert r["json"] == {"migration/fixtures/cases.json": {"dropped": 1, "kept": 1}, "migration/fixtures/g.json.gz": {"dropped": 1, "kept": 1}}, r
+        assert r["python"] == {"migration/parity/cases.py": 1} and r["go_test"] == {"go/x/reg_test.go": 1, "go/x/sel_test.go": 2}, r
+        with open(os.path.join(lt, "go", "x", "sel_test.go")) as f:
+            assert '[]string{"keep", "other"}' in f.read() and True
+        with open(os.path.join(lt, "migration", "parity", "cases.py")) as f:
+            py = f.read()
+        compile(py, "cases.py", "exec")
+        assert "zork" not in py.split("def zork_cases")[1].split(":", 1)[1] and "return [1]" in py, py
+        assert _load_json(os.path.join(lt, "migration", "fixtures", "g.json.gz"))["count"] == 1
+        assert "migration/fixtures/cases.json" not in r["residue_after_strip"], r
+        r = strip(dict(spec, set="wf-t"), lt, go_only=True)
+        assert r["removed_top_level"] == ["migration"] and not os.path.exists(os.path.join(lt, "migration")), r
     print("whole_family self-test ok")
 
 
@@ -448,6 +637,15 @@ def main(argv):
         print(json.dumps({"patch": argv[3], "sha256": sha_file(argv[3]), "lines": patch.count("\n")}))
     elif len(argv) >= 4 and argv[0] == "traffic" and (len(argv) == 4 or argv[4] == "--extra"):
         print(json.dumps(write_traffic(load_spec(argv[1]), argv[2], argv[3], argv[5:]), indent=1, sort_keys=True))
+    elif len(argv) >= 3 and argv[0] == "strip":
+        rest = argv[3:]
+        out = rest[rest.index("--out") + 1] if "--out" in rest else None
+        rep = strip(load_spec(argv[1]), argv[2], go_only="--go-only" in rest)
+        s = json.dumps(rep, indent=1, sort_keys=True)
+        if out:
+            with open(out, "w") as f:
+                f.write(s + "\n")
+        print(s)
     elif len(argv) >= 5 and argv[0] == "check":
         args, work, out, run_go, go_test = [], None, None, True, False
         it = iter(argv[1:])
