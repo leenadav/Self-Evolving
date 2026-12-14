@@ -58,6 +58,22 @@ class Forbidden(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 T.forbidden_present("/tmp", [p])
 
+    def test_provision_refuses_planted_forbidden_file(self):
+        """CF 14 Dec: provision on a prepared top whose clone holds a planted forbidden file must refuse, before any gate
+        call (gate_mod is never reached: --gate points nowhere) and without creating the gate root."""
+        with tempfile.TemporaryDirectory() as td:
+            clone = os.path.join(td, "op", "clone")
+            os.makedirs(os.path.join(clone, "migration", "fixtures"))
+            open(os.path.join(clone, "migration", "fixtures", "planted.json"), "w").write("{}")
+            lst = os.path.join(td, "forbid.txt")
+            open(lst, "w").write("# custody list\nmigration/fixtures/planted.json\nnot/there\n")
+            a = T.parser().parse_args(["provision", "--top", td, "--gate", os.path.join(td, "no-gate"), "--forbid-list", lst])
+            with self.assertRaises(SystemExit) as cm:
+                T.provision(a)
+            self.assertIn("provision refused: 1 forbidden", str(cm.exception.code))
+            self.assertNotIn("planted", str(cm.exception.code))   # counts only: the list may be custody material
+            self.assertFalse(os.path.exists(os.path.join(td, "root")))
+
     def test_forbid_list_file(self):
         with tempfile.NamedTemporaryFile("w", delete=False) as fh:
             fh.write("x/y\n# c\nz\n")

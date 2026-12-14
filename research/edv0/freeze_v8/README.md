@@ -1,7 +1,7 @@
 # v8 freeze tooling
 
-Record-only tools for the v8 freeze of SYSTEM and the arms (the new-protocol run). No file here is on a run path, and
-nothing here changes the gate, the edv0 tree or the arms. `CHECKLIST_V8.md` is the item list. It is a draft for the CF.
+Tools for the v8 freeze of SYSTEM and the arms (the new-protocol run). No file here is on a run path, and
+nothing here changes the gate, the edv0 tree or the arms. `CHECKLIST_V8.md` is the item list (draft v2, with the CF rulings of 14 Dec). Review tiers (CF): `trace_operator.py` is custody machinery for counted runs, so tier 2 (KH + CF); the two record tools are tier 1.
 
 | File | What it does | Checked against |
 |---|---|---|
