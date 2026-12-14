@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.9, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.10, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -127,6 +127,8 @@ not reachable under the current gate. This is not a failure of the engine.
 - **Family:** a family is defined by protocol-detector's `compare.family_of` (migration/parity/compare.py at e5c0f90,
   which takes the label before the first "/"). It is the same function that the gate-scope v2 exclusion check (#490) uses.
   F's frozen cases, removed rules and label token all cover exactly the labels whose family_of is F.
+  Several sub-labels under one prefix make one family: for the exposure list, for the groups and splits, and for every
+  KH family count (the pool, feasibility, and Day 4's clusters and selection).
 - **Pool:** the unexposed reserve (Day 4 revision 5 §1b), minus the 3 Day 4 decision families and their shared-code
   clusters, which Day 4 consumes whatever its result (§1d; about 9 families at the KH's count of 14 Dec). It also excludes
   every family named in any earlier record, dev set, E2E-1, E2E-1b, dk3, dk4 or DK5. If Day 4 is NOT DECIDABLE, there is
