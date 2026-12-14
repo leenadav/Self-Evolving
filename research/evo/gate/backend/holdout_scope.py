@@ -20,6 +20,10 @@ What v2 changes, only when criteria/backend.json has "holdout_scope": "v2" (the 
      the truth is a regression, REJECT B:holdout-retention n. With F's token never emitted by the parent, this rejects every
      false F label on a negative. A holdout with no F row is REJECT B:empty-f-holdout. Gain counts holdout-split rows only,
      with the v1 definition (the candidate matches the truth, the parent did not).
+     Minimums (KH R1), frozen in criteria: "f_holdout_min" (at least 1), "neg_min" and "dev_min". Fewer F holdout rows, negative
+     holdout rows or F dev rows than that is ERROR A:holdout-*-below-min, checked before any replay, so one F row with gain 1
+     can never pass. Family scope: compare.family_of(label) is the label before its first "/" ("x/5.0" and "x/3.1.1" are one
+     family x); the exclusion must cover all of a family's labels, because a removed family's rules serve all its versions.
   3. Flags absent: nothing here runs, and the backend is byte-identical to v1 (tests/test_holdout_scope.py runs the main-branch
      backend and this one through a stub broker and compares stdout and metrics byte for byte).
 
@@ -97,6 +101,23 @@ def parse_rows(lines, f_label):
     return v1, own
 
 
+def check_minimums(own, f_label, f_holdout_min, neg_min, dev_min):
+    """Criteria-frozen minimums on the own-input rows, checked when the rows are loaded, before any replay or gain (KH R1):
+    F holdout rows >= f_holdout_min (at least 1), negative/decoy holdout rows >= neg_min, F dev rows >= dev_min."""
+    if int(f_holdout_min) < 1:
+        raise ScopeError("holdout-min-invalid")
+    f_hold = sum(1 for r in own if r["split"] == "holdout" and r["label"] == f_label)
+    neg = sum(1 for r in own if r["split"] == "holdout" and r["label"] != f_label)
+    dev = sum(1 for r in own if r["split"] == "dev" and r["label"] == f_label)
+    if f_hold < int(f_holdout_min):
+        raise ScopeError("holdout-f-below-min")
+    if neg < int(neg_min):
+        raise ScopeError("holdout-neg-below-min")
+    if dev < int(dev_min):
+        raise ScopeError("holdout-dev-below-min")
+    return {"f_holdout": f_hold, "neg_holdout": neg, "f_dev": dev}
+
+
 def opaque_map(frozen_ids, own_keys, salt):
     """Opaque id -> real id ("case" ids, or "own:<key>" for own-input rows), assigned in an order fixed by the salt."""
     real = list(frozen_ids) + ["own:" + k for k in own_keys]
@@ -153,6 +174,15 @@ def self_test():
             raise AssertionError(code)
         except ScopeError as e:
             assert e.code == code
+    mins_own = [{"split": "holdout", "label": "T1"}, {"split": "holdout", "label": "beta"}, {"split": "dev", "label": "T1"}]
+    assert check_minimums(mins_own, "T1", 1, 1, 1) == {"f_holdout": 1, "neg_holdout": 1, "f_dev": 1}
+    for args, code in (((1, 2, 1), "holdout-neg-below-min"), ((2, 1, 1), "holdout-f-below-min"), ((1, 1, 2), "holdout-dev-below-min"),
+                       ((0, 0, 0), "holdout-min-invalid")):
+        try:
+            check_minimums(mins_own, "T1", *args)
+            raise AssertionError(code)
+        except ScopeError as e:
+            assert e.code == code, (e.code, code)
     assert check_input({"kind": "stream", "chunks": ["00"], "config": {}, "end": None, "hint": None})
     assert not check_input({"kind": "stream", "chunks": ["00"], "label": "x"})
     assert not check_input({"kind": "datagram", "chunks": ["00"]}) and not check_input({"kind": "stream"})

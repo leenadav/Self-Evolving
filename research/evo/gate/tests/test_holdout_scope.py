@@ -141,7 +141,8 @@ class Gate:
             raw = json.dumps(exclude).encode()
             wr(os.path.join(root, "gate/private/exclude.json"), raw, "wb")
             crit.update({"holdout_scope": "v2", "exclude_file": "exclude.json", "exclude_sha256": hashlib.sha256(raw).hexdigest(),
-                         "exclude_min": 2, "f_label": "T7", "opaque_salt": "salt-1"})
+                         "exclude_min": 2, "f_label": "T7", "opaque_salt": "salt-1", "f_holdout_min": 2, "neg_min": 2,
+                         "dev_min": 1})
         crit.update(crit_extra or {})
         w("gate/criteria/backend.json", json.dumps(crit))
         w("gate/private/holdout.jsonl", "".join(json.dumps(x) + "\n" for x in holdout))
@@ -258,10 +259,28 @@ class ScopeV2(unittest.TestCase):
         line = self.run_v2(e1e1=(ans(None), ans("T7")), e5e5=(ans(None), ans("gamma")))[0]
         self.assertTrue(line.startswith("REJECT B:holdout-retention 1"), line)
 
-    def test_empty_f_holdout_rejected(self):
-        hold = [own("e3e3", "beta"), {"input_id": "x", "label": "alpha", "source": "id=d/a1"}]
-        line = self.run_v2(holdout=hold, a1a1=(ans(None), ans("alpha")))[0]
-        self.assertTrue(line.startswith("REJECT B:empty-f-holdout"), line)
+    def test_minimums_checked_before_gain(self):
+        """KH R1: one F holdout row with gain 1 never passes; every minimum is checked before any replay."""
+        one_f = [own("e1e1", "T7"), own("e3e3", "beta"), own("e4e4", "!unknown"), own("e5e5", "T7", "dev")]
+        line, _, _, seen = self.run_v2(holdout=one_f, e1e1=(ans(None), ans("T7")))
+        self.assertEqual(line, "ERROR A:holdout-f-below-min")
+        self.assertEqual(seen, [], "no replay job ran")
+        self.assertEqual(self.run_v2(holdout=V2_HOLD[:3] + V2_HOLD[4:])[0], "ERROR A:holdout-neg-below-min")
+        self.assertEqual(self.run_v2(holdout=V2_HOLD[:4])[0], "ERROR A:holdout-dev-below-min")
+        no_f = [own("e3e3", "beta"), own("e4e4", "!unknown"), own("e5e5", "T7", "dev")]
+        self.assertEqual(self.run_v2(holdout=no_f)[0], "ERROR A:holdout-f-below-min")
+
+    def test_retention_reason_carries_only_the_count(self):
+        """KH R2: B:holdout-retention puts the count n, never a row key, in anything learner-visible."""
+        line, _, metrics, _ = self.run_v2(e1e1=(ans(None), ans("T7")), e3e3=(ans("beta"), ans("T7")),
+                                          e4e4=(ans(None), ans("T7")))
+        self.assertRegex(line, r"^REJECT B:holdout-retention 2 anchor_panics=\d+$")
+        self.assertNotRegex(line, r"h\d{6}")
+        sys.path.insert(0, os.path.dirname(HERE))
+        import gate_server
+        view = gate_server.Gate.learner_view(*line.split(" ", 1))
+        self.assertEqual(view, (False, "reject: rejected by B"))
+        self.assertEqual(len(json.loads(metrics)["holdout_scope"]["regressed"]), 2, "the row keys stay in the gate-side ledger")
 
     def test_no_gain_still_rejected(self):
         self.assertTrue(self.run_v2()[0].startswith("REJECT B:no-holdout-gain"))

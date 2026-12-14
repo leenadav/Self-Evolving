@@ -248,7 +248,8 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
       gate/private/     the held-out inputs (0600, gate uid only).
     Both trees and the toolchain are hashed into criteria/backend.json, which the backend checks on every request. The frozen added
     checks (backend/checks.json: parameters plus the sha256 of lengthprobe_test.go and vacuous_guard.py) go to criteria/ as well.
-    holdout_scope (opt-in, backend/holdout_scope.py): {"exclude_file": path, "exclude_min": n, "f_label": token, "opaque_salt": s}.
+    holdout_scope (opt-in, backend/holdout_scope.py): {"exclude_file": path, "exclude_min": n, "f_label": token, "opaque_salt": s,
+    "f_holdout_min": n, "neg_min": n, "dev_min": n} (the minimums come from the prereg).
     The exclusion file goes to private/ beside the held-out rows, its sha256 and the other keys to criteria, and holdout_scope.py
     to the backend's bin. With None (the default) nothing of it is provisioned: criteria and bin are the v1 ones."""
     root = os.path.abspath(root)
@@ -272,7 +273,9 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
                 f.write(eraw)
             scope_crit = {"holdout_scope": "v2", "exclude_file": ename, "exclude_sha256": hashlib.sha256(eraw).hexdigest(),
                           "exclude_min": int(holdout_scope["exclude_min"]), "f_label": str(holdout_scope["f_label"]),
-                          "opaque_salt": str(holdout_scope["opaque_salt"])}
+                          "opaque_salt": str(holdout_scope["opaque_salt"]),
+                          "f_holdout_min": int(holdout_scope["f_holdout_min"]), "neg_min": int(holdout_scope["neg_min"]),
+                          "dev_min": int(holdout_scope["dev_min"])}
             scope_bin = ("holdout_scope.py",)
         os.makedirs(root, 0o755)  # provision refuses an existing root, so base/, d0/ and toolchain/ go into a fresh one first
         os.chmod(root, 0o755)

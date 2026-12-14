@@ -238,6 +238,7 @@ else:
                                           crit["exclude_min"])
         with open(os.path.join(a.private, crit["holdout_file"])) as f:
             hold, OWN = hs.parse_rows(f.read().splitlines(), crit["f_label"])
+        OWN_COUNTS = hs.check_minimums(OWN, crit["f_label"], crit["f_holdout_min"], crit["neg_min"], crit["dev_min"])
     except hs.ScopeError as e:
         out("ERROR", "A:" + e.code)
     except (OSError, KeyError, ValueError, TypeError):
@@ -323,7 +324,7 @@ if V2:
     metrics["capability_value"]["holdout_gain"] = gain
     metrics["capability_value"]["holdout_size"] = len(hold) + own_m["holdout_rows"]
     metrics["holdout_scope"] = dict(own_m, scope=hs.SCOPE, own_gain=own_gain, excluded_cases=len(EXCLUDED),
-                                    regressed=own_regress[:50])
+                                    regressed=own_regress[:50], minimums=OWN_COUNTS)
 # The added checks run on every candidate that built, before the retention and gain verdicts (whose numbers are already in the
 # metrics): so the ledger shows what each added check says about every built candidate, and a reject names the added check first.
 # (c) vacuous guard: a pure function of the request diff (the net change this request makes to its parent).
