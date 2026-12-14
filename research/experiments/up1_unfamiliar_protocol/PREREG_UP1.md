@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.12, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.13, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -87,6 +87,8 @@ caps and CAND_L freeze by sha at the Thursday freeze (Thu 17 Dec 06:00 UTC) at t
   them. Whatever Day 4 shows, the Part B text stays as written.
 - The engine and the arms that enter Part B are exactly the Day 4 entrants, frozen by sha. Any change after the
   Thursday freeze is a new decision under a new card.
+- Each entrant's and each arm's own stop rule is written into its freeze record. The "final admitted state" of §B6 is
+  defined only by that record.
 - The engine records how many candidate profiles it generated and dev-checked before each admission, so that the
   selection pressure is visible (RT-0 F5).
 - **Terms:** SCOPE_L is the test of whether F's removed rules are expressible in L. CAND_L is the engine's candidate
