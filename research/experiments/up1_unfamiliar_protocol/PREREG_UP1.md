@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.4, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.5, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -8,6 +8,7 @@ v5.2 makes the CF's five last points (16:57Z): the fallback label, generated row
 counts, and the blocking open items. The CF calls it acceptable as a draft for Lee's card.
 v5.3 adds the label-source rule from red-team RT-1 (stricter only; no bar changes).
 v5.4 re-pins Part A to Day 4 revision 5, which changes the reserve pool, the generator recipe and the dates.
+v5.5 adds the PI's ruling on positive origin: the counted positives are almost all generated.
 Part A is only a reference to the CF's signed Day 4 rule. Part B, the counted run, takes effect only with Lee's
 signature by card (target Fri 18 Dec, after the Day 4 decision at 12:00 UTC), and only after a Day 4 GO. Counts only. This file names no family. Items owned
 by another lane are marked **[D: owner]**.
@@ -53,10 +54,15 @@ Scope, stated beside every result:
   cases that exercised F's removed rules, and the negatives are other families' parity cases. A success therefore shows
   that the engine re-derives a profile from the family's own test suite, not that it learns from natural traffic. The
   report says this beside the result.
-- **Most positives may be generated rows.** Frozen cases give only about 4 to 19 groups per family (§B3), so the KH's
-  generator recipe will probably supply most of them. Those rows are written by the KH from knowledge of F, so recall
-  measures re-derivation of the generator's conventions as well as of the protocol. The report states this beside every
-  result, and it gives recall on frozen-case rows separately, as counts with n.
+- **The positives are almost all generated rows** (PI ruling, 14 Dec):
+  - After Day 4 consumes its 3 decision families (revision 5 §1d), every family left in the counted pool has only 10 to
+    20 frozen cases. So almost every UP-1 positive comes from the KH's one recipe, which never filters through a
+    detector, and the count of frozen-origin positives is tiny.
+  - Those rows are written by the KH from knowledge of F, so recall measures re-derivation of the generator's
+    conventions as well as of the protocol.
+  - **No claim of generalising from frozen (real test-suite) traffic rests on UP-1.**
+  - Every reported number carries the origin axis (frozen vs generated) with its counts, and the result statement and
+    Lee's card carry this statement word for word.
 
 ## Part A: the Day 4 decision (by reference)
 
@@ -113,7 +119,9 @@ not reachable under the current gate. This is not a failure of the engine.
 - **Pool:** the unexposed reserve (Day 4 revision 5 §1b), minus the 3 Day 4 decision families and their shared-code
   clusters, which Day 4 consumes whatever its result (§1d; about 9 families at the KH's count of 14 Dec). It also excludes
   every family named in any earlier record, dev set, E2E-1, E2E-1b, dk3, dk4 or DK5. If Day 4 is NOT DECIDABLE, there is
-  no counted run anyway (§B9). The KH holds the list, and the public record gets counts only.
+  no counted run anyway (§B9).
+- **Pool composition, known now:** after §1d, the counted pool holds only families with 10 to 20 frozen cases. Their
+  positives in every split will therefore be almost all generated (§1, scope). The KH holds the list, and the public record gets counts only.
 - **Structural feasibility**, applied to the whole pool before the draw, counts only, and never using any engine or arm
   output:
   - (a) The family's removed rules are inside L, by the frozen SCOPE_L.
@@ -328,7 +336,8 @@ In each case below, the report gives the furthest stage reached and does not nar
 
 ### B10. Reporting and amendments
 - **The report** is counts only and names no family. It gives:
-  - k of n with the exact bound for every bar, by payload and by group;
+  - k of n with the exact bound for every bar, by payload and by group, each split by origin (frozen vs generated) with
+    counts;
   - the per-arm table: admitted, UP-1 false admissions, regressions, checks, builds, replays, CPU, cpu-capped, and gate
     submissions and bits drawn;
   - the control's result;
