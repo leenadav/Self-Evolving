@@ -149,6 +149,33 @@ class Struct0(unittest.TestCase):
         with open(o + ".manifest.json") as f:
             self.assertEqual(json.load(f)["outputs"], [o])
 
+    def test_dev_half_keeps_one_side_and_writes_the_manifest_keys(self):
+        """KH R-S1 on #492: structure built from dev-A rows only; manifest keys exactly dev_half and dev_split_seed (M1)."""
+        from run import synth_select as SS
+        p = os.path.join(self.tdir, "dev.jsonl")
+        with open(p, "w") as f:
+            for r in self.rows:
+                f.write(json.dumps(r) + "\n")
+        kept = S.dev_half_rows(self.rows, "A")
+        self.assertTrue(kept and len(kept) < len(self.rows))
+        self.assertTrue(all(SS.side(r["hex"]) == "A" for r in kept))
+        self.assertEqual(len(kept) + len(S.dev_half_rows(self.rows, "B")), len(self.rows))
+        o = os.path.join(self.tdir, "pa_a.json")
+        self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--targets-sha", self.tsha, "--target", "PA",
+                                 "--out", o, "--no-cv", "--dev-half", "A"]), 0)
+        with open(o + ".manifest.json") as f:
+            m = json.load(f)
+        self.assertEqual((m["dev_half"], m["dev_split_seed"]), ("A", SS.DEV_SPLIT_SEED))
+        self.assertEqual(m["datasets"][0]["rows"], len(kept))
+        self.assertEqual(m["datasets"][0]["rows_read_messages_sha256"], S.messages_sha(SS.dev_split(self.rows)[0]))
+        self.assertNotEqual(m["datasets"][0]["rows_read_messages_sha256"], S.messages_sha(self.rows))
+        with open(o) as f:
+            self.assertEqual(json.load(f)["messages_sha256"], S.structure(kept, "PA")["messages_sha256"])
+        o2 = os.path.join(self.tdir, "pa_all.json")
+        S.main(["--traffic", p, "--targets", self.targets, "--targets-sha", self.tsha, "--target", "PA", "--out", o2, "--no-cv"])
+        with open(o2 + ".manifest.json") as f:
+            self.assertFalse({"dev_half", "dev_split_seed"} & set(json.load(f)))
+
     def test_part_needs_two_near_groups(self):
         rows = [S._row(i, "Q", b"\x01abcdefgh" + bytes([i])) for i in range(6)]
         self.assertFalse(S.part_ok(rows))

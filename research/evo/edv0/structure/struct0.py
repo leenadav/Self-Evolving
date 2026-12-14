@@ -1110,7 +1110,22 @@ def argv_files(argv):
     return out
 
 
-def write_manifest(path, traffic, rows, targets, outputs, targets_sha, argv):
+def dev_split_seed():
+    """SYNTH's pinned dev split (run/synth_select.py, PR #492): one rule shared with the dev-A/dev-B comparison."""
+    edv0 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if edv0 not in sys.path:
+        sys.path.insert(0, edv0)
+    from run import synth_select as SS
+    return SS
+
+
+def dev_half_rows(rows, half):
+    """The rows whose payload falls on `half` ("A" or "B") of SYNTH's pinned split (payload-grouped, hex only)."""
+    SS = dev_split_seed()
+    return [r for r in rows if SS.side(r["hex"], SS.DEV_SPLIT_SEED) == half]
+
+
+def write_manifest(path, traffic, rows, targets, outputs, targets_sha, argv, dev_half=None):
     """The run manifest the KH builds exposure lists from: every dataset read (path, sha256, rows), the targets, and every other
     label read as a negative."""
     with open(traffic, "rb") as f:
@@ -1122,6 +1137,11 @@ def write_manifest(path, traffic, rows, targets, outputs, targets_sha, argv):
          "burned_targets_sha256": targets_sha, "outputs": sorted(outputs),
          "files_read": sorted([os.path.abspath(traffic)] + [os.path.abspath(x) for x in argv_files(argv)]),
          "transforms": bool(OPTIONS["transforms"])}
+    # KH (14 Dec 20:42Z): the sha of the rows actually read (after --dev-half), messages_sha() over them, so a "held out" label is
+    # verifiable: recompute it from the traffic file and synth_select.dev_split().
+    m["datasets"][0]["rows_read_messages_sha256"] = messages_sha(rows)
+    if dev_half:                               # exact keys synth_devb.py checks (M1, 14 Dec 17:57Z); datasets rows = rows kept
+        m["dev_half"], m["dev_split_seed"] = dev_half, dev_split_seed().DEV_SPLIT_SEED
     with open(path, "w") as f:
         json.dump(m, f, indent=1, sort_keys=True)
 
@@ -1143,6 +1163,8 @@ def main(argv=None):
     ap.add_argument("--only", choices=("construction", "decision", "all"), default="construction",
                     help="--all-labels: which label class to run (default construction; decision labels are judged once, Day 4)")
     ap.add_argument("--permuted-control", action="store_true", help="--all-labels: shuffle labels first (null control)")
+    ap.add_argument("--dev-half", choices=("A", "B"), help="keep only the rows on this side of SYNTH's pinned dev split "
+                    "(run/synth_select.py side(), DEV_SPLIT_SEED); targets and negatives alike (KH R-S1 on #492)")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
@@ -1163,6 +1185,8 @@ def main(argv=None):
         if tsha != a.targets_sha:
             raise Refused("--targets digest %s is not the pinned burned list" % tsha[:16])
         rows = load_rows(a.traffic)
+        if a.dev_half:
+            rows = dev_half_rows(rows, a.dev_half)
         for p in (a.out, a.out_dir):
             if p:
                 refuse_path(p)
@@ -1211,7 +1235,7 @@ def main(argv=None):
             print(text)
         mp = a.manifest or (a.out + ".manifest.json" if a.out else None)
         if mp:
-            write_manifest(mp, a.traffic, rows, [a.target], [a.out] if a.out else [], tsha, list(argv or sys.argv[1:]))
+            write_manifest(mp, a.traffic, rows, [a.target], [a.out] if a.out else [], tsha, list(argv or sys.argv[1:]), a.dev_half)
         else:
             print("struct0: no --out/--manifest, so no manifest was written", file=sys.stderr)
         return 0
@@ -1241,7 +1265,7 @@ def main(argv=None):
         json.dump({"only": a.only, "permuted_control": a.permuted_control, "labels": summary}, f, indent=1)
     run_targets = [lab for lab in labels if a.only == "all" or label_class(lab) == a.only]
     write_manifest(a.manifest or os.path.join(a.out_dir, "MANIFEST.json"), a.traffic, rows, run_targets,
-                   [os.path.join(a.out_dir, x["id"] + ".json") for x in summary], tsha, list(argv or sys.argv[1:]))
+                   [os.path.join(a.out_dir, x["id"] + ".json") for x in summary], tsha, list(argv or sys.argv[1:]), a.dev_half)
     print(json.dumps(summary))
     return 0
 

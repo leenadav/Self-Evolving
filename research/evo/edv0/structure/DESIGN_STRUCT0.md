@@ -317,6 +317,15 @@ from the nearest same-length positive in 6 to 8 bytes, split between header and 
 field-value semantics, not on layout. This is accepted as the limit of the current menu. No positives-drawn value-set atom is added
 on set 1. Any such atom needs its rule written first and is evaluated on a different dev family.
 
+## 16. `--dev-half A|B` (KH R-S1 on #492; tier 1)
+
+`struct0.py --dev-half A` keeps only the rows on side A of SYNTH's pinned dev split (`run/synth_select.py` `side()`,
+`DEV_SPLIT_SEED`; payload-grouped, hex only), targets and negatives alike, before any inference. The manifest then carries
+`"dev_half": "A"` and `"dev_split_seed": <DEV_SPLIT_SEED>` (exact keys `synth_devb.py` checks), and `datasets[0].rows` is the
+count kept, and `datasets[0].rows_read_messages_sha256` (written always) is `messages_sha()` of the rows actually read, so a
+reader recomputes it from the traffic file and `dev_split()` (KH). Without the flag neither `dev_half` key is written. A dev-B held-out number is honest only when every
+structure manifest behind it has both keys with half A.
+
 ## 17. Transform menu rev 2 (tier 1, CF; PI ruling (A) 14 Dec 18:12Z)
 
 Menu sha `a2fe8e2a...` (from `dcb2a227...`). Aligns the validators with the shared profile/1 compiler (SYNTH-B schema draft 4):
