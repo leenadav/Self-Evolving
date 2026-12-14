@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.14, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.15, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -44,6 +44,9 @@ scoring split that the gate never saw, and nothing else breaks.
 Scope, stated beside every result:
 - This is **profile induction from labelled samples** (a supervised-sample mode). It is not discovery autonomy.
 - It is **one family, one run**. No rate and no generalisation are claimed.
+- **What an admission means** (NOPACK route, §B4): the engine's rule code detects F under a token the gate cannot read,
+  with no catalog entry. It does **not** mean that F is shipped in the detector. The catalog step remains Lee's, and his
+  card says so in one line.
 - **F is unfamiliar to the engine, not to its authors.** The detector's source is public, and builder lanes have read it
   as a reference (Lee allowed this). "Unfamiliar" therefore means three things:
   - F's rules are absent from the engine's inputs.
@@ -224,6 +227,9 @@ draw rules are unchanged. Under it:
 - **Allowlist mount** (RT-0 F2): the engine sees only its tree export, F's dev split, the shared negatives and its output
   directory. No protocol-detector clone and no dev_traffic folder is mounted. The KH runs a hash scan showing that no
   payload from F's gate holdout or scoring split occurs in any file the engine can read. A hit is VOID.
+- **NOPACK route** (CF, 14 Dec 22:10Z): counted candidates change rule code only. Any candidate that touches pack.json,
+  catalog.json or the content lock is refused. A pack or catalog entry for an admitted family is a later lock update,
+  carded by Lee, outside the counted claim.
 - No withheld-mode rules are mixed into the same run.
 
 ### B5. Arms and budget
@@ -393,6 +399,9 @@ In each case below, the report gives the furthest stage reached and does not nar
 ## Open items (for the CF and the PI). Items 1 and 2 block the run.
 1. **Label token:** an opaque token whose mapping the KH holds inside the gate, or no run (§B4). **[D: CF ruling R1,
    WHOLE-FAMILY-1, gate lane]**
+   - The report-side mapping from token to family is fixed before the draw.
+   - R-C1 (whether the code route can be admitted at all) is closed for the NOPACK route: the gate accepted the wf-a
+     NOPACK candidate in a diagnostic run, not a counted one.
 2. **B2 gate scope:** today's retention check compares F's frozen cases by exact answer. A profile with the right label
    but other answer fields that differ would count as a regression, so admission would be unreachable by construction.
    - The proposed scope is label-level retention on F's frozen cases only. This is a **declared weakening**.
