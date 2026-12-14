@@ -1,0 +1,76 @@
+{
+ "a_set1_withheld_regenerated_pair": {
+  "admitted_counts": [
+   0,
+   0
+  ],
+  "class_counts": {
+   "A": 0,
+   "B": 0,
+   "B?": 0,
+   "C": 0
+  },
+  "dropped_keys": [
+   {
+    "cpu_s": 5,
+    "wall_t": 5
+   },
+   {
+    "cpu_s": 5,
+    "wall_t": 5
+   }
+  ],
+  "gaps_stopped_at_triage_abstain": [
+   5,
+   5
+  ],
+  "ledger_norm_cli_sha256": [
+   "5c19c2ab68f21f21930a1b866482e26fcb717fd75132daaee9b150d683990c2d",
+   "5c19c2ab68f21f21930a1b866482e26fcb717fd75132daaee9b150d683990c2d"
+  ],
+  "records": [
+   27,
+   27
+  ],
+  "verdict": "IDENTICAL (main vs regenerated old-code run; not a recorded baseline)"
+ },
+ "b_dk3_supplied": {
+  "admitted_counts": [
+   0,
+   0
+  ],
+  "class_counts": {
+   "A": 0,
+   "B": 0,
+   "B?": 0,
+   "C": 0
+  },
+  "d0_tree_matches_baseline": true,
+  "dropped_keys": [
+   {
+    "acquisition_cost": 90,
+    "acquisition_cpu_s": 2,
+    "cpu_s": 5,
+    "discovery_cpu_s": 2,
+    "wall_t": 5
+   },
+   {
+    "acquisition_cost": 90,
+    "acquisition_cpu_s": 2,
+    "cpu_s": 5,
+    "discovery_cpu_s": 2,
+    "wall_t": 5
+   }
+  ],
+  "ledger_norm_cli_sha256": [
+   "6b6460c9691787a25279296da7d6f30a04dda2752d9cdff7468e2724be99bbb5",
+   "6b6460c9691787a25279296da7d6f30a04dda2752d9cdff7468e2724be99bbb5"
+  ],
+  "records": [
+   686,
+   686
+  ],
+  "verdict": "IDENTICAL"
+ },
+ "note": "ledger_norm_cli_sha256 = sha256 of the ledger_norm.py CLI stdout (main 5f6c6b96), baseline then new; compare.py's own hash is not recorded here"
+}
