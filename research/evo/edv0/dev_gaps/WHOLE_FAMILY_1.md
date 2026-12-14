@@ -1,0 +1,77 @@
+# WHOLE-FAMILY-1: dev gap sets with one family removed entirely (dev only, record)
+
+Three dev gap sets for the one-week goal (an engine that adds a protocol it does not know; verification unchanged). In each, every
+detection rule of ONE already-burned dev family is removed from an isolated copy of protocol-detector `e5c0f90`. Public records name
+the sets only by opaque id and give counts (Lee card, 14 Dec 16:43Z). The specs, patches and traffic are private dev data in the
+project folder (`edv0/whole_family_1/sets/`, `SHA256SUMS` there); raw traffic never goes in git. Tool: `whole_family.py`
+(`make`, `traffic`, `check`, `--self-test`; tests in `tests/test_whole_family.py`). Not counted; no claim.
+
+## What is removed (scope R1a, plus the VS-1 blanking the PI asked for)
+- Removed: the family's parser or validator code, its registration (validator map, stream factory, first-byte dispatch, unhinted
+  datagram probe), its entry in the engine's list of identifiable families, family-only helpers, and family-only tests. A generic
+  helper the family's file also served moves next to its other user. The section comment is neutral.
+- Blanked in the serve catalog (`go/internal/serve/catalog.json`): the family's profile text, description, ports and aliases.
+- Kept: the bare label (catalog and pack `name`/`family`, the datagram hint table, the analyzer's display list, requirement
+  inventory strings in a test file), so the label set of the gate and the frozen answers stays unchanged.
+- Kept and recorded, not blanked: the content pack (`go/internal/content/pack.json`, byte copy `migration/fixtures/content.json`).
+  Its release digest covers every application entry, and every frozen answer records `content.digest`. A blanked entry makes the
+  binary refuse the pack (`content pack digest mismatch`, so every replay fails, measured on all three sets). With recomputed
+  digests, every frozen answer would change. Its residue (description, ports, aliases) is therefore known inflation for an
+  operator that reads the pack. For a counted family this needs a gate decision (digest canonicalization), not a dev patch.
+
+## Checks (`whole_family.py check`, all on 14 Dec, go1.27.4 offline, every set passes all of C1-C6)
+C1 the patch applies with `patch -p1` (as `dev_run.py --knockout-patch` applies it) and reproduces from the spec. C2 `go build ./...`
+and `go vet ./...` pass. C3 no family identifier stem left in Go code. C4 the base build answers the family on its labelled rows
+and the gap build answers it on none. C5 every other row's projection is unchanged. C6 no residue term (blanked strings, aliases,
+ports, stems; the bare label masked) outside the exempt pack and test files.
+
+| Set | Patch sha256 (prefix) | Patch lines | Family rows dev / holdout | Base answers family dev / holdout | Gap answers family | Other rows changed (of ~5,000) | Residue terms left |
+|---|---|---|---|---|---|---|---|
+| wf-a | 260314c6 | 535 | 74 / 72 | 27 / 25 | 0 | 0 | 0 |
+| wf-b | c81a3026 | 118 | 40 / 27 | 37 / 20 | 0 | 0 | 0 |
+| wf-c | 1c5fb344 | 188 | 38 / 46 | 18 / 29 | 0 | 0 | 0 |
+
+Family rows include the family's own negative cases (truncated and malformed frozen cases), which the base does not answer as
+the family. `go test -short ./...`: the base passes; the gap trees fail 9, 9 and 13 top-level tests (record, for the gate's
+parent-relative reading). One of them is the catalog-vs-pack consistency test, which fails because of the blanking.
+
+## Traffic (`whole_family.py traffic`)
+Every default-config stream and datagram case of the frozen answers at `e5c0f90`, with `make_traffic.py`'s dev/holdout rule
+(parity of sha256(case id)), no control sampling, so collateral is measured on all other families. Plus the family-labelled rows
+of the earlier dev traffic (`spec_gen.py` positives), with their own split. Each row carries `label_source`: `reference` (a frozen
+answer) or `detector` (kept because a detector that still held the family's rules identified it, RT-1).
+
+| Set | Positives dev: cases / generated | Positives holdout: cases / generated |
+|---|---|---|
+| wf-a | 15 / 12 | 9 / 16 |
+| wf-b | 6 / 31 | 3 / 17 |
+| wf-c | 10 / 8 | 13 / 16 |
+
+Positives are thin, so the Day-4 rule must count them by source.
+Hinted and non-default-config cases are left out (the adapter replays with the default config).
+
+## Limits
+- Dev sets from burned families; the removal follows the family's own code, which a builder can read in the public base. They test
+  the harness and the chain stages, not unfamiliar-protocol generalization.
+- The pack residue above, and the label staying in the hint table and the display list.
+
+## Learner-side strip (`whole_family.py strip`, VS-1 prerequisite from the KH exposure census)
+After the patch, the learner's clone must not hold the family's expected outputs. The evaluator's copy stays untouched for the
+0-regression check. `strip` runs on the learner's clone only. It always drops string literals naming the family from string lists
+in `go/**/_test.go` (the requirement test selections). Then one of two modes:
+- `--go-only` (recommended for VS-1, the E2E-1 setting: adapter `go_only=True`, local Go tests off, the full suite on the
+  evaluator side) deletes everything outside `go/`. What is left on all three sets is only the bare label in the hint table or
+  display list, the blanked catalog entry's label, and the digest-pinned pack: 5, 5 and 6 matches in 3 files. `go build` and
+  `go vet` pass on the stripped trees.
+- Full mode drops the family's elements from every JSON or JSON.gz case/entry list under `migration/`, and stubs the
+  generator functions that name the family. It leaves documentation files, the dispatch table and function names: 42 to 175
+  matches in 19 to 22 files. It is not enough for a counted run.
+
+| Set | Frozen cases dropped (of 7,474) | Requirement cases dropped | Golden entries dropped | Test-selection strings dropped |
+|---|---|---|---|---|
+| wf-a | 123 | 55 | 120 | 2 |
+| wf-b | 24 | 735 | 22 | 1 |
+| wf-c | 73 | 337 | 277 | 2 |
+
+Full mode drops whole golden entries and requirement cases (a capture or case that names the family anywhere), so the learner's
+fixtures also lose those entries' other families. Learner-side only.
