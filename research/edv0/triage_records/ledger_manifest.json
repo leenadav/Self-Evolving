@@ -11,6 +11,11 @@
    "sha256": "22e189482fbcfebc0d3aa40f10efd98ef165202d0bef020f6e67d214450a5a1d"
   },
   {
+   "bytes": 15198,
+   "label": "set1:run:31ed895b",
+   "sha256": "31ed895b25c1cdba38622dfc6bb2998857c5359e2ab4efe22d08abef01233c94"
+  },
+  {
    "bytes": 28417,
    "label": "set1:wrapper:38f17a7c",
    "sha256": "38f17a7c939a2188ff959affc62348a63a62b9de5533117dd38b53f6e9315a16"
@@ -26,6 +31,11 @@
    "sha256": "c6b14a0109822786517f56fd2a73d6d3ef35f139be402fc5e4f8ecea06c223a0"
   },
   {
+   "bytes": 15200,
+   "label": "set1:run:c8e920be",
+   "sha256": "c8e920befe1aa02cdb39bbc4daf109b9535cb581b24c9e7d1e1ac64a9082a3f1"
+  },
+  {
    "bytes": 1237138,
    "label": "dk5:run:cc4b8946",
    "sha256": "cc4b8946bef9abd95529873363b2319f096242303943db99eb9a2b0daf36eac7"
@@ -34,6 +44,11 @@
    "bytes": 325297,
    "label": "set1:run:dfbee7c1",
    "sha256": "dfbee7c11c4f680c3fd8f9b790ad937bff7a3d6123504681790e41669f983b01"
+  },
+  {
+   "bytes": 615757,
+   "label": "dk3:run:fb60b4d0",
+   "sha256": "fb60b4d08713825be5e1b1cd36237d427572d50815387f495522204299e2bd47"
   }
  ],
  "generated_by": "research/edv0/tools/ledger_index.py manifest",
