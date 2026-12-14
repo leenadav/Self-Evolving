@@ -58,14 +58,16 @@ Offsets are anchored at byte 0. `N` = number of positives; nothing is emitted wh
    predicate that removes the most still-matching negatives, ties broken by kind order (length field, const, enum, prefix, length
    bound) and then by lower offset; a predicate must keep every positive. Stop when no negative matches or no predicate removes
    one. Output the conjunction, `neg_fp` (negatives still matching) and `separated` (neg_fp == 0).
-6. **Generalisation diagnostic (dev only).** A payload-grouped 5-fold split of positives AND negatives: fold =
-   sha256(seed + message hex) mod 5, seed = sha256 of the sorted positive input ids, so byte-identical messages always share a fold.
+6. **Generalisation diagnostic (dev only).** A NEAR-grouped 5-fold split of positives AND negatives (CF, 14 Dec): messages within
+   byte Levenshtein distance 2 are joined into one group (union-find, so chains join), fold = sha256(seed + the group's smallest
+   message hex) mod 5, seed = messages_sha256 of the positives. Output field `cv.grouping = "near2"`. It is still optimistic
+   compared with the KH's held-out split and is NEVER a Day 4 number; Day 4 numbers come from the KH's NEAR-grouped split.
    Infer steps 1 to 5 on the other 4 folds, and count on the held-out fold: positive recall `[hit, n]`, held-out negative matches
    `[fp, n]`, and the exact-match MEMORISE baseline `[hit, n]` (a held-out positive whose bytes equal a training positive). Counts
    with n, never rates alone. A permuted-label control (labels shuffled by a fixed seed, same procedure) is run beside it and should
    find nothing. This is a diagnostic for the Day 4 discussion, not a gate input and not a selection rule. Dev CV understates the
    gap to an honest holdout: the red team counts about 75% of dev-holdout positives as byte copies of dev rows, which is why the
-   split is payload-grouped and the MEMORISE baseline is reported beside it.
+   split is NEAR-grouped and the MEMORISE baseline is reported beside it.
 
 ### 3a. Construction and decision labels (fixed 14 Dec, before any rev 2 tuning)
 
@@ -101,7 +103,7 @@ One JSON object per target label:
      "conjunction": [{"pred": "transport"|"len_min"|"len_max"|"length_field"|"const"|"enum"|"prefix", ...,
                       "removes": r, "neg_left": l}],
      "neg_fp": i, "separated": bool, "min_prefix": n, "needs_full_message": bool,
-     "cv": {"folds": 5, "grouping": "payload", "recall": [hit, n], "neg_fp": [fp, n], "memorise_recall": [hit, n]} | null,
+     "cv": {"folds": 5, "grouping": "near2", "recall": [hit, n], "neg_fp": [fp, n], "memorise_recall": [hit, n]} | null,
      "label_class": "construction"|"decision",
      "abstain": null | "too_few" | "no_structure",
      "provenance": "acquired", "source": "struct0: labelled dev flows of the target label"}
@@ -161,3 +163,28 @@ checksum or TLV-walk inference; text protocols get a prefix and a first token on
 2. Should the baseline arms get the same `structure` record? It is code-independent, so giving it to every arm keeps the
    knowledge hash equal; NEWPROTO-ARMS' signature-extraction arm is the natural comparison either way.
 3. Is the stage 1 tool a "tool" under the two-tier review (one light review), with stage 2 under the full review?
+
+## 10. Rev 2 addendum: sub-cluster records (DESIGN, for CF review before code; 14 Dec)
+
+Reason: on the rev 1 run a single conjunction separated few labels, mostly because one label's positives mix several message types
+(different type bytes, different layouts), so no shared const or length field holds. The M1 lane's SYNTH-0 takes a disjunction (one
+clause per record). This is a post-hoc change motivated by the rev 1 result (D6), declared before any rev 2 result.
+
+Rule (fixed here):
+1. Always emit the un-split record (`cluster: null`).
+2. If its `neg_fp > 0`, choose ONE split key, in this order: (a) the lowest-offset `enum` position of the target's positives;
+   (b) else the first byte (offset 0) when it has 2 to 4 distinct values; (c) else the transport, when the positives use both.
+   No key: no sub-clusters. The key is chosen from the positives only, never from negative counts.
+3. Partition the positives by the key's value. Values with fewer than 4 positives are pooled into one `other` part (dropped if it
+   still has fewer than 4). At most 4 parts, kept in order of value (the `other` part last); if more, the 3 largest by count (ties
+   by value) plus `other`.
+4. Infer a full structure/1 record per part with steps 1 to 5, against the WHOLE negative set. A part whose own record still has
+   `neg_fp > 0` is split once more by the same rule (depth 2, again at most 4 parts). No depth 3.
+5. Each sub-cluster record adds `"cluster": {"by": "offset"|"transport", "offset": k|null, "value": v|"other", "depth": 1|2,
+   "parent": <messages_sha256 of the parent part>}`. CV runs per record as before (NEAR-grouped), and the disjunction's own CV is
+   reported on the un-split record as `cv_disjunction` (a held-out positive counts as a hit if any part's conjunction, inferred on the
+   training folds, matches it; same for held-out negatives).
+6. Output file: a JSON list of records for the target (un-split first, then depth-1 parts in order, each followed by its depth-2
+   parts). `--target` writes the list; SYNTH reads the list.
+
+What it cannot fix: mutated `!malformed` negatives that agree with a part on every offset-0 predicate. Those stay as `neg_fp`.

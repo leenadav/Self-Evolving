@@ -137,10 +137,21 @@ class Struct0(unittest.TestCase):
 
     def test_cv_reports_heldout_negatives_and_memorise(self):
         cv = S.structure(self.rows, "PA")["cv"]
-        self.assertEqual(cv["grouping"], "payload")
+        self.assertEqual(cv["grouping"], "near2")
         self.assertEqual(cv["recall"][1], 24)
         self.assertEqual(cv["neg_fp"][1], len([r for r in self.rows if r["label"] != "PA"]))
         self.assertEqual(cv["memorise_recall"][0], 0)
+
+    def test_near_grouping(self):
+        self.assertTrue(S.within(b"abcdef", b"abXdef"))
+        self.assertTrue(S.within(b"abcdef", b"abcdefgh"))
+        self.assertFalse(S.within(b"abcdef", b"abcdefghi"))
+        self.assertFalse(S.within(b"abcdef", b"XYZdef"))
+        self.assertTrue(S.within(b"", b"ab"))
+        g = S.near_groups([b"\x01\x02\x03\x04", b"\x01\x02\x03\x05", b"\x01\x09\x09\x05", b"\xff" * 9])
+        # chain: 01020304 ~ 01020305 ~ 01090905 (each within 2) -> one group; ff*9 alone
+        self.assertEqual(len({g[b"\x01\x02\x03\x04"], g[b"\x01\x02\x03\x05"], g[b"\x01\x09\x09\x05"]}), 1)
+        self.assertNotEqual(g[b"\xff" * 9], g[b"\x01\x02\x03\x04"])
 
     def test_permuted_control_finds_less(self):
         real = S.structure(self.rows, "PA")

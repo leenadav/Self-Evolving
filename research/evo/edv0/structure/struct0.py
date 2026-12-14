@@ -318,24 +318,71 @@ def match_conj(conj, row):
     return all(holds(p, row["transport"], m) for p in conj)
 
 
-def fold_of(seed, row):
-    """Fold index by sha256(seed + message hex): byte-identical messages always share a fold (payload-grouped split)."""
-    return int(hashlib.sha256((seed + message(row).hex()).encode()).hexdigest(), 16) % FOLDS
+NEAR = 2   # CF 14 Dec: payload groups join messages within Levenshtein distance 2 (as in the signed Day 4 rule)
+
+
+def within(a, b, k=NEAR):
+    """True when the byte Levenshtein distance of a and b is at most k (banded DP, early exit)."""
+    if abs(len(a) - len(b)) > k:
+        return False
+    if a == b:
+        return True
+    big = k + 1
+    prev = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        lo, hi = max(1, i - k), min(len(b), i + k)
+        cur = [big] * (len(b) + 1)
+        cur[0] = i if i <= k else big
+        for j in range(lo, hi + 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1]))
+        if min(cur[lo - 1:hi + 1]) > k:
+            return False
+        prev = cur
+    return prev[len(b)] <= k
+
+
+def near_groups(msgs):
+    """{message: group key}: union-find over the distinct messages, joined when within NEAR; key = the smallest hex in the group."""
+    ms = sorted(set(msgs), key=lambda m: (len(m), m))
+    parent = list(range(len(ms)))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for i in range(len(ms)):
+        for j in range(i + 1, len(ms)):
+            if len(ms[j]) - len(ms[i]) > NEAR:
+                break
+            if find(i) != find(j) and within(ms[i], ms[j]):
+                parent[find(j)] = find(i)
+    members = {}
+    for i, m in enumerate(ms):
+        members.setdefault(find(i), []).append(m.hex())
+    key = {r: min(v) for r, v in members.items()}
+    return {m: key[find(i)] for i, m in enumerate(ms)}
+
+
+def fold_of(seed, row, groups):
+    """Fold index by sha256(seed + group key): messages within NEAR of each other always share a fold."""
+    return int(hashlib.sha256((seed + groups[message(row)]).encode()).hexdigest(), 16) % FOLDS
 
 
 def cross_validate(pos_rows, neg_rows):
-    """Dev-only diagnostic, payload-grouped: positives AND negatives are split into FOLDS folds by fold_of (seed =
+    """Dev-only diagnostic, NEAR-grouped (Levenshtein <= 2): positives AND negatives are split into FOLDS folds by fold_of (seed =
     messages_sha(positives)); infer on the other folds, count on the held-out fold. Also the exact-match MEMORISE baseline (a held-out
     positive whose bytes equal a training positive). Counts with n, never rates alone."""
     if len({message(r) for r in pos_rows}) < FOLDS:
         return None
     seed = messages_sha(pos_rows)
+    groups = near_groups([message(r) for r in pos_rows + neg_rows])
     hit = tot = fp = nneg = mem = 0
     for f in range(FOLDS):
-        test = [r for r in pos_rows if fold_of(seed, r) == f]
-        train = [r for r in pos_rows if fold_of(seed, r) != f]
-        ntest = [r for r in neg_rows if fold_of(seed, r) == f]
-        ntrain = [r for r in neg_rows if fold_of(seed, r) != f]
+        test = [r for r in pos_rows if fold_of(seed, r, groups) == f]
+        train = [r for r in pos_rows if fold_of(seed, r, groups) != f]
+        ntest = [r for r in neg_rows if fold_of(seed, r, groups) == f]
+        ntrain = [r for r in neg_rows if fold_of(seed, r, groups) != f]
         tot += len(test)
         nneg += len(ntest)
         seen = {message(r) for r in train}
@@ -345,7 +392,7 @@ def cross_validate(pos_rows, neg_rows):
             continue
         hit += sum(1 for r in test if match_conj(b["conjunction"], r))
         fp += sum(1 for r in ntest if match_conj(b["conjunction"], r))
-    return {"folds": FOLDS, "grouping": "payload", "recall": [hit, tot], "neg_fp": [fp, nneg], "memorise_recall": [mem, tot]}
+    return {"folds": FOLDS, "grouping": "near2", "recall": [hit, tot], "neg_fp": [fp, nneg], "memorise_recall": [mem, tot]}
 
 
 def label_class(label):

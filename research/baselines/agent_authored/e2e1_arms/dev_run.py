@@ -80,6 +80,20 @@ def hold_out(dev_logs, witnesses, gap):
     return dev_logs, witnesses, held
 
 
+def call_cap_errors(cap):
+    """SYSTEM's --replay-call-cap rule (run/edv0.py Run.__init__): None (off) or a positive int, never a bool."""
+    if cap is not None and (not isinstance(cap, int) or isinstance(cap, bool) or cap < 1):
+        return ["replay_call_cap must be a positive int or None"]
+    return []
+
+
+def apply_call_cap(proto, cap):
+    """As SYSTEM's Run.__init__: set the shared adapter's replay_call_cap, which its dev_verify passes to both projections
+    (anchor and candidate). None (off) leaves the adapter untouched."""
+    if cap is not None:
+        proto.replay_call_cap = cap
+
+
 def gate_args_errors(a):
     """The gate setting, checked before anything runs: a stub run needs --repo and --holdout; an isolated run needs the
     gate root and a wait of at least twice the gate lane's measured worst case (as SYSTEM's Run), and must not be given
@@ -217,9 +231,17 @@ def main(argv=None):
     ap.add_argument("--record-replay-timeouts", action="store_true",
                     help="record-only: per item, the charged dev checks whose replay timed out, by the same test the budget "
                          "stop uses (EvoShim.dev_timed_out); written to the output only when given")
+    ap.add_argument("--replay-call-cap", type=int, default=None,
+                    help="--gate stub only: SYSTEM's --replay-call-cap S (opt-in, dev only): seconds per replay call of the shared "
+                         "adapter's dev_verify (its anchor and candidate projections), set exactly as SYSTEM's Run sets it; "
+                         "recorded in the output (replay_call_cap_s) only when given")
     a = ap.parse_args(argv)
     if (a.knockout_patch or a.base) and a.gate == "isolated":
         raise SystemExit("--knockout-patch and --base are for --gate stub (with --gate isolated the operator places D0)")
+    if a.replay_call_cap is not None and a.gate == "isolated":
+        raise SystemExit("--replay-call-cap is for --gate stub (no isolated-gate trace exists for the cap; CF on ARMS_CALL_CAP_PLAN)")
+    if call_cap_errors(a.replay_call_cap):
+        raise SystemExit("; ".join(call_cap_errors(a.replay_call_cap)))
     gate_errs = gate_args_errors(a)
     if gate_errs:
         raise SystemExit("; ".join(gate_errs))
@@ -260,6 +282,7 @@ def main(argv=None):
     errs = m2_errors(a.m2_max_candidates, akw, getattr(proto, "m2_max_candidates", None))
     if errs:
         raise SystemExit("; ".join(errs))
+    apply_call_cap(proto, a.replay_call_cap)
     if a.gate == "isolated":                         # SYSTEM's own client, unchanged; the gate's CPU is not in this process
         gate = TimedGate(G.GateClient(a.gate_root, timeout_s=a.gate_timeout_s))
     else:
@@ -323,6 +346,8 @@ def main(argv=None):
         out["replay_timeouts_by_item"] = replay_timeouts_by_item(sh)
     if a.replay_timeout_budget is not None:      # recorded only when on: a flag-off output keeps its keys
         out["replay_timeout_budget"] = a.replay_timeout_budget
+    if a.replay_call_cap is not None:            # recorded only when on, under SYSTEM's run_start key (check_setup compares it)
+        out["replay_call_cap_s"] = a.replay_call_cap
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True, default=str)
     ro = out["readout"]["1.0"]
