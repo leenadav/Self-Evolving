@@ -241,5 +241,11 @@ Output: a new key `exact` on the un-split structure/1 record: `{status, clauses:
 obstructions: {count, by_label_kind}}`; structure/1 stays frozen otherwise (additive key, agreed with M1 before code). SYNTH may read
 `exact.clauses` as the disjunction when status is `fit`.
 
+Implementation notes (written with the code, before any real run): length relations keep c in [-4, 64] as in section 3; b = 1
+takes the greedy cover as an upper bound and searches smaller sizes exactly within the node cap, and the output says
+`minimal_proved` (false when the cap stopped the search or for b = 2, whose parts use a 4,000-node cap each); a b = 1 failure
+from the width bound (no obstruction negative) also goes to b = 2; when b = 2 finds nothing and any cap was hit the status is
+UNKNOWN, otherwise NO_FIT_IN_MENU. CLI flag `--exact`.
+
 Expected limit, stated before any run: mutated `!malformed` negatives that agree with a positive on every atom make any
 deterministic classifier infeasible; those rows give NO_FIT_IN_MENU, and the report keeps them in the denominator.

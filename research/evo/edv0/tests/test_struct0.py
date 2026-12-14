@@ -225,6 +225,53 @@ class Struct0(unittest.TestCase):
         self.assertEqual(len(parts), 4)
         self.assertEqual(parts[-1][0], "other")
 
+    def test_exact_single_clause(self):
+        pa = [r for r in self.rows if r["label"] == "PA"]
+        neg = [r for r in self.rows if r["label"] != "PA"]
+        x = S.exact_fit(pa, neg)
+        self.assertEqual(x["status"], "fit")
+        self.assertEqual(len(x["clauses"]), 1)
+        self.assertLessEqual(len(x["clauses"][0]), S.X_K)
+
+    def test_exact_needs_two_clauses_astra_example(self):
+        # Astra's obstruction: positives 110, 101, 011 (three bits at offsets 0..2), negative 000. No single clause fits;
+        # A OR (B AND C) does. Each pattern gets 4 distinct payloads (varied tails) so every branch has private NEAR units.
+        import random
+        rnd = random.Random(5)
+        rows, i = [], 0
+        for bits in ((1, 1, 0), (1, 0, 1), (0, 1, 1)):
+            for n in range(5):
+                tail = bytes(rnd.randrange(256) for _ in range(8))
+                rows.append(S._row(i, "PX", bytes(bits) + tail)); i += 1
+        for n in range(8):
+            rows.append(S._row(i, "!unknown", b"\x00\x00\x00" + bytes(rnd.randrange(256) for _ in range(8)))); i += 1
+        pos = [r for r in rows if r["label"] == "PX"]
+        neg = [r for r in rows if r["label"] != "PX"]
+        x = S.exact_fit(pos, neg)
+        self.assertEqual(x["status"], "fit", x)
+        self.assertEqual(len(x["clauses"]), 2)
+        for r in pos:
+            self.assertTrue(any(all(S.x_holds(a, r["transport"], S.message(r)) for a in c) for c in x["clauses"]))
+
+    def test_exact_no_fit_on_identical_opposite_label(self):
+        pa = [r for r in self.rows if r["label"] == "PA"]
+        neg = [r for r in self.rows if r["label"] != "PA"] + [dict(pa[0], label="!malformed")]
+        x = S.exact_fit(pa, neg)
+        self.assertEqual(x["status"], "NO_FIT_IN_MENU")
+        self.assertGreaterEqual(x["obstructions"]["count"], 1)
+
+    def test_exact_end_anchor_and_length_votes(self):
+        import random
+        rnd = random.Random(9)
+        rows = []
+        for i in range(8):
+            body = bytes(rnd.randrange(256) for _ in range(rnd.randrange(2, 20)))
+            m = body + b"\xfe\xed" + (len(body) + 4).to_bytes(2, "big")[::-1][::-1]
+            rows.append(S._row(i, "PT", m))
+        menu = S.x_atoms([(r["transport"], S.message(r)) for r in rows])
+        self.assertIn({"pred": "byte", "anchor": "end", "offset": 3, "value": 0xfe}, menu)
+        self.assertIn({"pred": "length_field", "anchor": "end", "offset": 0, "width": 2, "order": "big", "adjust": 0}, menu)
+
     def test_permuted_control_finds_less(self):
         real = S.structure(self.rows, "PA")
         null = S.structure(S.permuted(self.rows), "PA")

@@ -546,6 +546,206 @@ def structure_clusters(rows, target, cv=True):
     return out
 
 
+# ---- rev 3 (STRUCT-1): exact bounded disjunction from negative constraints (DESIGN section 12) ------------------------------
+
+X_W, X_B, X_K, X_MIN_SUPPORT, X_PRIVATE_UNITS, X_NODE_CAP = 64, 2, 6, 3, 3, 200000
+X_KIND = {"transport": 0, "byte": 1, "length_field": 2, "len_min": 3, "len_max": 4}
+
+
+def _field_at(m, anchor, k, w, order):
+    i = k if anchor == "start" else len(m) - k - w
+    if i < 0 or i + w > len(m):
+        return None
+    return int.from_bytes(m[i:i + w], order)
+
+
+def x_holds(a, transport, m):
+    k = a["pred"]
+    if k == "transport":
+        return transport == a["value"]
+    if k == "byte":
+        if a["offset"] >= len(m):
+            return False
+        return m[a["offset"] if a["anchor"] == "start" else len(m) - 1 - a["offset"]] == a["value"]
+    if k == "length_field":
+        v = _field_at(m, a["anchor"], a["offset"], a["width"], a["order"])
+        return v is not None and v == len(m) - a["adjust"]
+    if k == "len_min":
+        return len(m) >= a["value"]
+    if k == "len_max":
+        return len(m) <= a["value"]
+    raise ValueError(k)
+
+
+def x_atoms(pos):
+    """The fixed atom menu from the positives [(transport, msg)], each true on >= X_MIN_SUPPORT positives, in tie-key order."""
+    cand = {}
+
+    def add(a):
+        cand[json.dumps(a, sort_keys=True)] = a
+    for t, m in pos:
+        add({"pred": "transport", "value": t})
+        for k in range(min(X_W, len(m))):
+            add({"pred": "byte", "anchor": "start", "offset": k, "value": m[k]})
+            add({"pred": "byte", "anchor": "end", "offset": k, "value": m[len(m) - 1 - k]})
+        add({"pred": "len_min", "value": len(m)})
+        add({"pred": "len_max", "value": len(m)})
+    votes = {}
+    lo, hi = LF_ADJ
+    for _, m in pos:
+        for anchor in ("start", "end"):
+            for k in range(X_W):
+                for w in LF_WIDTHS:
+                    for order in (("big",) if w == 1 else ("big", "little")):
+                        v = _field_at(m, anchor, k, w, order)
+                        if v is None:
+                            continue
+                        c = len(m) - v
+                        if lo <= c <= hi:
+                            votes.setdefault((anchor, k, w, order, c), set()).add(len(m))
+    for (anchor, k, w, order, c), ls in votes.items():
+        if len(ls) >= 2:
+            add({"pred": "length_field", "anchor": anchor, "offset": k, "width": w, "order": order, "adjust": c})
+    out = []
+    for a in cand.values():
+        n = sum(1 for t, m in pos if x_holds(a, t, m))
+        if n >= X_MIN_SUPPORT:
+            out.append(a)
+    return out
+
+
+def _mask(a, rows):
+    v = 0
+    for i, (t, m) in enumerate(rows):
+        if x_holds(a, t, m):
+            v |= 1 << i
+    return v
+
+
+def _cover(atoms, pmask_of, nmask_of, P, allneg, cap):
+    """Min set (<= X_K) of atoms true on every positive in P whose AND rejects every negative. Returns (idx list or None,
+    proved_min, nodes, obstruction mask)."""
+    common = [j for j in range(len(atoms)) if pmask_of[j] & P == P]
+    left = allneg
+    for j in common:
+        left &= nmask_of[j]
+    if left:
+        return None, True, 0, left
+    # dedup by negative mask (keeps the first in tie order), order by rejected count desc then tie key
+    seen, cs = set(), []
+    for j in sorted(common, key=lambda j: (bin(allneg & nmask_of[j]).count("1"), j)):
+        if nmask_of[j] & allneg not in seen:
+            seen.add(nmask_of[j] & allneg)
+            cs.append(j)
+    # greedy upper bound
+    g, rem = [], allneg
+    while rem:
+        j = min(cs, key=lambda j: (bin(rem & nmask_of[j]).count("1"), cs.index(j)))
+        g.append(j)
+        rem &= nmask_of[j]
+    best = g if len(g) <= X_K else None
+    nodes = [0]
+    hit_cap = [False]
+
+    def dfs(start, rem, chosen, limit):
+        if not rem:
+            return list(chosen)
+        if len(chosen) == limit:
+            return None
+        for i in range(start, len(cs)):
+            nodes[0] += 1
+            if nodes[0] > cap:
+                hit_cap[0] = True
+                return None
+            j = cs[i]
+            nr = rem & nmask_of[j]
+            if nr == rem:
+                continue
+            chosen.append(j)
+            r = dfs(i + 1, nr, chosen, limit)
+            chosen.pop()
+            if r is not None or hit_cap[0]:
+                return r
+        return None
+    top = min(len(g) - 1, X_K)
+    for limit in range(1, top + 1):
+        r = dfs(0, allneg, [], limit)
+        if r is not None:
+            return sorted(r), True, nodes[0], 0
+        if hit_cap[0]:
+            return (sorted(best) if best else None), False, nodes[0], 0
+    # proved: best is minimal, or (best None) no cover within X_K exists
+    return (sorted(best) if best else None), True, nodes[0], 0
+
+
+def exact_fit(pos_rows, neg_rows):
+    """DESIGN section 12. Returns the 'exact' object."""
+    pos = [(r["transport"], message(r)) for r in pos_rows]
+    neg = [(r["transport"], message(r)) for r in neg_rows]
+    if len(pos) < MIN_POS:
+        return {"status": "ABSTAIN", "reason": "too_few"}
+    atoms = sorted(x_atoms(pos), key=lambda a: (X_KIND[a["pred"]], a.get("anchor", ""), a.get("offset", -1),
+                                                 json.dumps(a, sort_keys=True)))
+    pm = [_mask(a, pos) for a in atoms]
+    nm = [_mask(a, neg) for a in atoms]
+    ALLP, ALLN = (1 << len(pos)) - 1, (1 << len(neg)) - 1
+    total_nodes = 0
+    c1, proved, n1, obst = _cover(atoms, pm, nm, ALLP, ALLN, X_NODE_CAP)
+    total_nodes += n1
+    any_cap = not proved
+    clauses, minimal = None, None
+    if c1 is not None:
+        clauses, minimal = [c1], proved
+    else:
+        groups = near_groups([m for _, m in pos])
+        best = None
+        for j in range(len(atoms)):
+            P1 = pm[j] & ALLP
+            if P1 == ALLP or bin(P1).count("1") < X_MIN_SUPPORT:
+                continue
+            P2 = ALLP & ~P1
+            if bin(P2).count("1") < X_MIN_SUPPORT:
+                continue
+            a1, p1, na, _ = _cover(atoms, pm, nm, P1, ALLN, X_NODE_CAP // 50)
+            total_nodes += na
+            any_cap = any_cap or not p1
+            if a1 is None:
+                continue
+            a2, p2, nb, _ = _cover(atoms, pm, nm, P2, ALLN, X_NODE_CAP // 50)
+            total_nodes += nb
+            any_cap = any_cap or not p2
+            if a2 is None:
+                continue
+            m1 = [all(pm[x] >> i & 1 for x in a1) for i in range(len(pos))]
+            m2 = [all(pm[x] >> i & 1 for x in a2) for i in range(len(pos))]
+            u1 = {groups[pos[i][1]] for i in range(len(pos)) if m1[i] and not m2[i]}
+            u2 = {groups[pos[i][1]] for i in range(len(pos)) if m2[i] and not m1[i]}
+            if len(u1) < X_PRIVATE_UNITS or len(u2) < X_PRIVATE_UNITS:
+                continue
+            cost = len(a1) + len(a2)
+            if best is None or cost < best[0]:
+                best = (cost, [a1, a2], p1 and p2)
+        if best is None and any_cap:
+            return {"status": "UNKNOWN", "atoms_considered": len(atoms), "nodes": total_nodes}
+        if best is None:
+            ob = [neg_rows[i]["label"] for i in range(len(neg)) if obst >> i & 1]
+            kinds = {}
+            for lab in ob:
+                kk = lab if lab.startswith("!") else "other_family"
+                kinds[kk] = kinds.get(kk, 0) + 1
+            return {"status": "NO_FIT_IN_MENU", "atoms_considered": len(atoms), "nodes": total_nodes,
+                    "obstructions": {"count": len(ob), "by_label_kind": dict(sorted(kinds.items()))}}
+        clauses, minimal = best[1], False
+    cl = [[atoms[j] for j in c] for c in clauses]
+    # independent replay on every row
+    ok = all(any(all(x_holds(a, t, m) for a in c) for c in cl) for t, m in pos) and \
+        not any(any(all(x_holds(a, t, m) for a in c) for c in cl) for t, m in neg)
+    if not ok:
+        return {"status": "ABSTAIN", "reason": "replay_disagreement", "atoms_considered": len(atoms), "nodes": total_nodes}
+    return {"status": "fit", "clauses": cl, "minimal_proved": bool(minimal), "atoms_considered": len(atoms),
+            "nodes": total_nodes, "obstructions": None}
+
+
 def knowledge_record(s):
     """The adapter form (stage 2): no flat 'values' key, so it never enters the shared value list."""
     return {"kind": "structure", "payload": s, "provenance": "acquired", "source": SOURCE}
@@ -649,6 +849,7 @@ def main(argv=None):
     ap.add_argument("--out-dir")
     ap.add_argument("--no-cv", action="store_true")
     ap.add_argument("--clusters", action="store_true", help="--target: write the rev 2 record list (un-split + sub-clusters)")
+    ap.add_argument("--exact", action="store_true", help="add the rev 3 'exact' key (bounded exact disjunction) to the un-split record")
     ap.add_argument("--only", choices=("construction", "decision", "all"), default="construction",
                     help="--all-labels: which label class to run (default construction; decision labels are judged once, Day 4)")
     ap.add_argument("--permuted-control", action="store_true", help="--all-labels: shuffle labels first (null control)")
@@ -682,6 +883,9 @@ def main(argv=None):
         else:
             s = structure(rows, a.target, cv=not a.no_cv)
             s["label_class"] = label_class(a.target)
+        if a.exact:
+            top = s[0] if isinstance(s, list) else s
+            top["exact"] = exact_fit([r for r in rows if r["label"] == a.target], [r for r in rows if r["label"] != a.target])
         text = json.dumps(s, sort_keys=True, indent=1)
         if a.out:
             with open(a.out, "w") as f:
