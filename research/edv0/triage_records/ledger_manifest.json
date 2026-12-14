@@ -29,6 +29,11 @@
    "bytes": 1237138,
    "label": "dk5:run:cc4b8946",
    "sha256": "cc4b8946bef9abd95529873363b2319f096242303943db99eb9a2b0daf36eac7"
+  },
+  {
+   "bytes": 325297,
+   "label": "set1:run:dfbee7c1",
+   "sha256": "dfbee7c11c4f680c3fd8f9b790ad937bff7a3d6123504681790e41669f983b01"
   }
  ],
  "generated_by": "research/edv0/tools/ledger_index.py manifest",

@@ -1,0 +1,45 @@
+{
+ "admitted": [
+  [
+   "G40745e2c3b64c823",
+   "Ga7d0f865a28cc123"
+  ],
+  [
+   "G40745e2c3b64c823",
+   "Ga7d0f865a28cc123"
+  ]
+ ],
+ "class_counts": {
+  "A": 0,
+  "B": 0,
+  "B?": 0,
+  "C": 0
+ },
+ "dropped_keys": [
+  {
+   "acquisition_cost": 30,
+   "acquisition_cpu_s": 7,
+   "cpu_s": 8,
+   "dataplane_perf": 4,
+   "discovery_cpu_s": 7,
+   "wall_t": 8
+  },
+  {
+   "acquisition_cost": 30,
+   "acquisition_cpu_s": 7,
+   "cpu_s": 8,
+   "dataplane_perf": 4,
+   "discovery_cpu_s": 7,
+   "wall_t": 8
+  }
+ ],
+ "norm_sha256": [
+  "086998077399fa3455fee7ff0f492b039859de3c0a88df5038c4c2b5d24a0ca5",
+  "086998077399fa3455fee7ff0f492b039859de3c0a88df5038c4c2b5d24a0ca5"
+ ],
+ "records": [
+  426,
+  426
+ ],
+ "verdict": "IDENTICAL"
+}
