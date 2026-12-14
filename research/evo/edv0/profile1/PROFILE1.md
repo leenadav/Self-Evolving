@@ -1,4 +1,4 @@
-# profile/1: the one declarative rule format every entrant and arm emits (draft 3, SYNTH-B, 14 Dec 2026)
+# profile/1: the one declarative rule format every entrant and arm emits (draft 4, SYNTH-B, 14 Dec 2026)
 
 Owner: SYNTH-B (PI ruling 16:56Z). ONE shared compiler (research/evo/edv0/profile1/compile.py, tier-1 PR; `compile.matches` is the reference semantics, and
 `verify.py` checks the built engine against it row by row) turns a profile/1 file into the Go
@@ -17,8 +17,10 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
 - `label`: the family label token from the dev rows, `^[a-z0-9][a-z0-9./+-]{0,40}$`. It is the ONLY family-specific text that reaches Go
   (as a string literal). Go identifiers are derived from sha256(label), never from the label.
 - `entrant`: free id, recorded in the compile report, never emitted into Go.
-- Meaning: the flow is the label iff ANY clause holds (all its atoms true) OR any lookup entry matches. At most 8 clauses, 64 atoms
-  per clause, 4096 lookup entries.
+- Meaning: the flow is the label iff ANY clause holds (all its atoms true) OR any lookup entry matches. Caps: 16 clauses, 64
+  atoms per clause, 16 decode atoms (`text`, `json`, `tv`) per profile, 4096 lookup entries and 262,144 lookup bytes in all
+  (TCP entries count their first 24 bytes).
+- An EMPTY profile (no clause, no lookup entry) is valid and compiles to nothing: the tree stays byte-identical (the arms' base).
 - Evaluated on the client's first payload: a UDP datagram, or the start of a TCP stream. On TCP every clause and every lookup
   entry is a UNIT with its own frame (below); the label holds when some unit's frame has arrived and the unit holds on the frame's
   bytes. Bytes after a frame are the next message and are not seen; `end` atoms read the frame's end. An atom that reads outside
@@ -34,13 +36,39 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
 | `mask` | at, o, w, e, m, v | field & m == v |
 | `range` | at, o, w, e, lo, hi | lo <= field <= hi |
 | `bytes` | at, o, hex (1..32 bytes) | the bytes at that position equal hex |
-| `lenfield` | o, w, e, c (0..65535) | field at start offset o == len(d) - c |
+| `lenfield` | o, w, e, c (-4..65535) | field at start offset o == len(d) - c (c < 0: the field counts up to 4 bytes more) |
 | `text` | t ("id" \| "xor" \| "autokey"), k (0..255) | decode(d) is non-empty and every byte is 0x20-0x7e, \t, \n or \r |
 | `json` | t, k | decode(d) is exactly one JSON document (RFC 8259 plus NaN, Infinity, -Infinity; nesting <= 64) |
+| `tv` | t, k, s (0..63), v, [hex, o] | the shared transform menu's atom (below) holds on d[s:] |
 
 "field" at `at`="start" is d[o : o+w]; at "end" it is d[len-o-w : len-o]. Decode: id = identity; xor = each byte XOR k; autokey =
 plain[i] = d[i] XOR prev, where prev starts at k and is then the previous ciphertext byte. `text`/`json` are SUPPLIED knowledge: an
 entrant that uses them says so in its own report.
+
+## Transform-validator atom `tv` (the shared menu, struct0-transform-menu/1, sha256 dcb2a227...)
+Report every result that uses it with "transform atoms: designer-knowledge menu, not discovered". Decode x = T(d[s:]), false if
+s > len(d) or the input is not a valid encoding, then test V on x:
+- T (`t`, `k`): `id`; `xor` (each byte XOR k); `autokey` (as for `text`); `base64` (standard alphabet, padding optional: the input
+  is `[A-Za-z0-9+/]*` then at most two `=`, a padded input has length % 4 == 0, an unpadded length % 4 != 1, no whitespace;
+  non-zero trailing bits are accepted); `zlib` (RFC 1950, checksum checked) and `deflate` (raw RFC 1951): the whole input is ONE
+  stream that ends exactly at the input's end, output at most 65,536 bytes, else false (a decompression bomb is false).
+- V (`v`): `json`: valid UTF-8 and exactly one strict RFC 8259 document (no NaN/Infinity), nesting <= 64; `printable_balanced`:
+  non-empty, at least 90% of bytes printable ASCII (0x20..0x7e, tab, LF, CR), `()[]{}` properly nested and closed, an even
+  number of `"` (byte level: brackets inside quotes count); `const_run`: x[o : o+len(hex)] == hex (1..32 bytes).
+- On TCP a `tv` atom needs a lenfield frame, like `text`/`json`.
+
+## Cost (CF condition 3; in every compile report as `cost`)
+Worst case per evaluation, in byte visits, for a message of 65,536 bytes (the engine's default byte budget; longer datagrams are
+refused before the hook, a stream parser never buffers more and returns `parsing.Budget` past it; a UDP validator returns
+`parsing.Budget` over `Limits.MaxBytes`): 2 x 65,536 per decode atom (zlib/deflate: 65,536 + 2 x 65,536), 32 per fixed atom,
+lookup bytes (x5 + 15 per NEAR entry). Each TCP unit is tested at most once per stream; a segment costs O(undecided units).
+`budget.py` builds profiles at the caps on the pinned Go: about 7-8 ms per 65,536-byte datagram (8 clauses x 64 atoms + 16
+decode atoms + 3 NEAR entries of 64 KiB), per 64-byte datagram against 4,096 NEAR entries, and per 65,536-segment TCP stream;
+0.13 ms for a 10 MiB zlib bomb (stopped at the cap). Its tv agreement test checks Go == the reference on 4,374 generated cases.
+
+## Not expressible (a mapper drops these and counts them; the same for every arm and entrant)
+BER-form lengths; end-anchored length relations; a `tv` start other than a fixed offset 0..63 (a length field's end is a fixed
+offset once the field is fixed).
 
 ## Lookup (MEMORISE form)
 `{"transport", "hex", "near"}`. UDP: matches a datagram equal to hex (near = 0), or within Levenshtein distance <= 2 of it

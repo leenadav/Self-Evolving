@@ -71,6 +71,34 @@ class Semantics(unittest.TestCase):
         self.assertIn("\\x17\"", go.split("TLookup")[1].split("}")[0])  # TCP entry ends at byte 23
         self.assertNotIn("\\x18", go.split("TLookup")[1].split("}")[0])
 
+    def test_tv_atom_menu_semantics(self):
+        import base64
+        import zlib
+
+        def tv(t, v, d, k=0, s=0, **kw):
+            return C.atom_holds(C._atom(dict({"a": "tv", "t": t, "k": k, "s": s, "v": v}, **kw)), d)
+        doc = b'{"a": [1, "x"]}'
+        self.assertTrue(tv("id", "json", doc))
+        self.assertFalse(tv("id", "json", b'{"a": NaN}'))  # strict JSON for tv (the plain json atom allows NaN)
+        self.assertFalse(tv("id", "json", b'"\xff"'))  # not UTF-8
+        self.assertTrue(tv("xor", "json", bytes(b ^ 7 for b in doc), k=7))
+        self.assertTrue(tv("base64", "json", base64.b64encode(doc)))
+        self.assertTrue(tv("base64", "json", base64.b64encode(doc).rstrip(b"=")))  # padding optional
+        self.assertFalse(tv("base64", "json", base64.b64encode(doc) + b"\n"))  # no whitespace
+        self.assertTrue(tv("zlib", "printable_balanced", zlib.compress(b"(a [b] {c})")))
+        self.assertFalse(tv("zlib", "printable_balanced", zlib.compress(b"(a [b] {c})") + b"\x00"))  # trailing byte
+        self.assertFalse(tv("zlib", "printable_balanced", zlib.compress(b"(" * 40000 + b")" * 40000)))  # over the 64 KiB cap
+        self.assertFalse(tv("id", "printable_balanced", b"(a[b)]"))
+        self.assertTrue(tv("id", "const_run", b"\x00\x01HELLO", s=2, hex=b"HEL".hex()))
+        self.assertFalse(tv("id", "const_run", b"\x00", s=2, hex=b"H".hex()))  # start past the end
+        with self.assertRaises(C.ProfileError):  # a TCP clause needs a lenfield frame to decode the message
+            C.canonical({"schema": "profile/1", "label": "x", "clauses": [
+                {"transport": "tcp", "atoms": [{"a": "tv", "t": "id", "v": "json"}]}]})
+        p = C.canonical({"schema": "profile/1", "label": "x", "clauses": [
+            {"transport": "udp", "atoms": [{"a": "tv", "t": "zlib", "v": "json"}]}]})
+        self.assertIn('p1TV(d, 0, "zlib", 0, "json", 0, "")', C.render([p], {})[0])
+        self.assertEqual(C.cost_bound(p)["byte_visits_per_evaluation"], 65536 + 2 * 65536)
+
     def test_levenshtein_band_matches_full_dp(self):
         def full(a, b):
             prev = list(range(len(b) + 1))

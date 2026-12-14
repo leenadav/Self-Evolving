@@ -22,17 +22,26 @@ error (this tree is not the base the compiler targets). Go identifiers come from
 text that reaches Go, as a string literal.
 """
 import argparse
+import base64
 import hashlib
 import json
 import os
 import re
 import sys
+import zlib
 
 SCHEMA = "profile/1"
 LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9./+-]{0,40}$")
 LOOKAHEAD = 24  # engine.Lookahead at e5c0f90
-MAX_CLAUSES, MAX_ATOMS, MAX_LOOKUP, MAX_OFFSET = 8, 64, 4096, 63
+MAX_CLAUSES, MAX_ATOMS, MAX_LOOKUP, MAX_OFFSET = 16, 64, 4096, 63
+MAX_DECODE_ATOMS = 16  # text/json atoms per profile (each one is a full pass over the message)
+MAX_LOOKUP_BYTES = 1 << 18  # all lookup entries together, as compiled (TCP entries cut to LOOKAHEAD)
+LENFIELD_C_MIN = -4  # a field may count up to 4 bytes more than the payload (STRUCT-0 adjust range)
 FIELD_ATOMS = ("eq", "in", "mask", "range")
+DECODE_ATOMS = ("text", "json", "tv")
+TV_TRANSFORMS = ("id", "xor", "autokey", "base64", "zlib", "deflate")  # the shared transform menu (struct0-transform-menu/1)
+TV_VALIDATORS = ("json", "printable_balanced", "const_run")
+TV_CAP = 65536  # zlib / raw deflate output cap (menu: output_cap_bytes)
 FRAMED = "go/internal/protocols/framed/profile1_rules.go"
 HOOK = "go/internal/engine/profile1_hook.go"
 DISPATCH = "go/internal/engine/dispatch.go"
@@ -109,7 +118,7 @@ def _atom(a):
         return {"a": k, "at": at, "o": _int(a.get("o"), 0, MAX_OFFSET, "bytes.o"), "hex": h}
     if k == "lenfield":
         out = {"a": k, "o": _int(a.get("o"), 0, MAX_OFFSET, "lenfield.o"), "w": a.get("w"), "e": a.get("e", "be"),
-               "c": _int(a.get("c"), 0, 65535, "lenfield.c")}
+               "c": _int(a.get("c"), LENFIELD_C_MIN, 65535, "lenfield.c")}
         if out["w"] not in (1, 2, 4) or out["e"] not in ("be", "le"):
             raise ProfileError("lenfield: w 1|2|4, e be|le")
         if out["w"] == 1:
@@ -120,6 +129,18 @@ def _atom(a):
         if t not in ("id", "xor", "autokey"):
             raise ProfileError("%s.t must be id|xor|autokey" % k)
         return {"a": k, "t": t, "k": 0 if t == "id" else _int(a.get("k"), 0, 255, k + ".k")}
+    if k == "tv":
+        t, v = a.get("t"), a.get("v")
+        if t not in TV_TRANSFORMS or v not in TV_VALIDATORS:
+            raise ProfileError("tv.t must be one of %s and tv.v one of %s" % (TV_TRANSFORMS, TV_VALIDATORS))
+        out = {"a": k, "t": t, "k": _int(a.get("k"), 0, 255, "tv.k") if t in ("xor", "autokey") else 0,
+               "s": _int(a.get("s", 0), 0, MAX_OFFSET, "tv.s"), "v": v}
+        if v == "const_run":
+            h = a.get("hex")
+            if not isinstance(h, str) or not re.fullmatch(r"(?:[0-9a-f]{2}){1,32}", h):
+                raise ProfileError("tv const_run needs hex: 1..32 lowercase hex bytes")
+            out["hex"], out["o"] = h, _int(a.get("o", 0), 0, MAX_OFFSET, "tv.o")
+        return out
     raise ProfileError("unknown atom %r" % k)
 
 
@@ -143,8 +164,6 @@ def canonical(prof):
         raise ProfileError("at most %d clauses" % MAX_CLAUSES)
     if not isinstance(lookup, list) or len(lookup) > MAX_LOOKUP:
         raise ProfileError("at most %d lookup entries" % MAX_LOOKUP)
-    if not clauses and not lookup:
-        raise ProfileError("a profile needs a clause or a lookup entry")
     cl = {}
     for c in clauses:
         if not isinstance(c, dict) or c.get("transport") not in ("tcp", "udp"):
@@ -165,8 +184,41 @@ def canonical(prof):
         lk[_key(ee)] = ee
     out = {"schema": SCHEMA, "label": label, "entrant": str(prof.get("entrant", "")),
            "clauses": [cl[k] for k in sorted(cl)], "lookup": [lk[k] for k in sorted(lk)]}
+    if sum(a["a"] in DECODE_ATOMS for c in out["clauses"] for a in c["atoms"]) > MAX_DECODE_ATOMS:
+        raise ProfileError("at most %d text/json/tv atoms per profile" % MAX_DECODE_ATOMS)
+    if _lookup_bytes(out) > MAX_LOOKUP_BYTES:
+        raise ProfileError("lookup entries exceed %d bytes in all (TCP entries count their first %d bytes)"
+                           % (MAX_LOOKUP_BYTES, LOOKAHEAD))
     _tcp_frame(out)  # refuses TCP clauses the framing cannot evaluate
     return out
+
+
+def _lookup_bytes(prof):
+    return sum(min(len(e["hex"]) // 2, LOOKAHEAD) if e["transport"] == "tcp" else len(e["hex"]) // 2 for e in prof["lookup"])
+
+
+def is_empty(prof):
+    return not prof["clauses"] and not prof["lookup"]
+
+
+def cost_bound(prof, max_bytes=65536):
+    """Worst-case work of one evaluation of the compiled rule, in byte visits, for a message of max_bytes bytes (the engine's
+    default byte budget; UDP datagrams over it are refused before the hook, and the stream parser never buffers more).
+    Each text/json/tv atom decodes and scans the message once (2 visits a byte; zlib/deflate read the input and write and
+    scan at most TV_CAP output bytes); a fixed atom reads <= 32 bytes; a lookup entry
+    costs its length (exact) or 5 cells a byte plus the edit slack (NEAR, banded DP). Each TCP unit is tested at most once per
+    stream; its frame need is O(1) per segment. UDP evaluates the rule twice (the candidate hook and the validator)."""
+    atoms = [a for c in prof["clauses"] for a in c["atoms"]]
+    dec = sum(a["a"] in DECODE_ATOMS for a in atoms)
+    fixed = len(atoms) - dec
+    inflate = sum(a["a"] == "tv" and a["t"] in ("zlib", "deflate") for a in atoms)  # reads the input, writes and scans <= TV_CAP
+    look = 0
+    for e in prof["lookup"]:
+        n = min(len(e["hex"]) // 2, LOOKAHEAD) if e["transport"] == "tcp" else len(e["hex"]) // 2
+        look += 5 * (n + 3) if e["near"] else n
+    one = 2 * (dec - inflate) * max_bytes + inflate * (max_bytes + 2 * TV_CAP) + 32 * fixed + look
+    return {"max_bytes": max_bytes, "decode_atoms": dec, "fixed_atoms": fixed, "lookup_bytes": _lookup_bytes(prof),
+            "byte_visits_per_evaluation": one, "udp_byte_visits_per_datagram": 2 * one}
 
 
 def sha256_profile(prof):
@@ -197,8 +249,8 @@ def decode(t, k, d):
 _TEXT = frozenset(list(range(0x20, 0x7f)) + [9, 10, 13])
 
 
-def is_json(t):
-    """One JSON document: RFC 8259 plus NaN/Infinity/-Infinity, nesting <= 64, only whitespace after it."""
+def is_json(t, strict=False):
+    """One JSON document: RFC 8259 plus NaN/Infinity/-Infinity (not when strict), nesting <= 64, only whitespace after it."""
     def skip(i):
         while i < len(t) and t[i] in b" \t\n\r":
             i += 1
@@ -281,7 +333,7 @@ def is_json(t):
                 i = skip(i + 1)
         if c == 0x22:
             return string(i)
-        for lit in (b"true", b"false", b"null", b"NaN", b"Infinity", b"-Infinity"):
+        for lit in (b"true", b"false", b"null") + (() if strict else (b"NaN", b"Infinity", b"-Infinity")):
             if t.startswith(lit, i):
                 return i + len(lit)
         return number(i)
@@ -290,6 +342,63 @@ def is_json(t):
         return skip(value(skip(0), 0)) == len(t)
     except ValueError:
         return False
+
+
+_B64 = re.compile(rb"[A-Za-z0-9+/]*={0,2}")
+
+
+def tv_decode(t, k, b):
+    """The menu's transforms; None when the input is not a valid encoding (the atom is then false)."""
+    if t in ("id", "xor", "autokey"):
+        return decode(t, k, b)
+    if t == "base64":  # standard alphabet, padding optional: [A-Za-z0-9+/]* then 0..2 '='; with '=', length % 4 == 0
+        if not _B64.fullmatch(b) or (b"=" in b and len(b) % 4):
+            return None
+        body = b.rstrip(b"=")
+        if len(body) % 4 == 1:
+            return None
+        return base64.b64decode(body + b"=" * (-len(body) % 4))
+    z = zlib.decompressobj(15 if t == "zlib" else -15)  # the whole input is one stream, checksum (zlib) verified
+    try:
+        out = z.decompress(b, TV_CAP + 1)
+    except zlib.error:
+        return None
+    if len(out) > TV_CAP or not z.eof or z.unused_data or z.unconsumed_tail:
+        return None
+    return out
+
+
+def printable_balanced(x):
+    """Non-empty; >= 90% of bytes printable ASCII (0x20..0x7e, tab, LF, CR); ()[]{} properly nested and closed; an even
+    number of double quotes. Brackets inside quotes count too (a byte-level rule, not a parser)."""
+    if not x or 10 * sum(b in _TEXT for b in x) < 9 * len(x) or x.count(b'"') % 2:
+        return False
+    stack, pair = [], {0x29: 0x28, 0x5D: 0x5B, 0x7D: 0x7B}
+    for b in x:
+        if b in (0x28, 0x5B, 0x7B):
+            stack.append(b)
+        elif b in pair:
+            if not stack or stack.pop() != pair[b]:
+                return False
+    return not stack
+
+
+def tv_holds(a, d):
+    if a["s"] > len(d):
+        return False
+    x = tv_decode(a["t"], a["k"], bytes(d[a["s"]:]))
+    if x is None:
+        return False
+    if a["v"] == "json":
+        try:
+            x.decode("utf-8")
+        except UnicodeDecodeError:
+            return False
+        return is_json(x, strict=True)
+    if a["v"] == "printable_balanced":
+        return printable_balanced(x)
+    w = bytes.fromhex(a["hex"])
+    return x[a["o"]:a["o"] + len(w)] == w
 
 
 def atom_holds(a, d):
@@ -321,6 +430,8 @@ def atom_holds(a, d):
         return bool(x) and all(b in _TEXT for b in x)
     if k == "json":
         return is_json(decode(a["t"], a["k"], d))
+    if k == "tv":
+        return tv_holds(a, d)
     raise ValueError(k)
 
 
@@ -359,7 +470,9 @@ def matches(prof, transport, d):
     widest lenfield), or the furthest byte its start atoms read; a lookup entry is its first LOOKAHEAD (24) bytes and that is its
     frame, so it is decided on the dispatch lookahead and never waits for bytes a stream may not send. The label holds when
     some unit's frame fits in d and the unit holds on d[:frame] (exact, or NEAR for a lookup entry). Bytes after the frame are
-    the next message and are not seen. This is what the compiled stream parser decides as the bytes arrive."""
+    the next message and are not seen. This is what the compiled stream parser decides as the bytes arrive.
+    prof may be raw: it is put in canonical form first."""
+    prof = canonical(prof)
     if transport == "udp":
         for c in prof["clauses"]:
             if c["transport"] == "udp" and all(atom_holds(a, d) for a in c["atoms"]):
@@ -418,6 +531,9 @@ def go_atom(a, var="d"):
         return 'p1Text(p1Decode(%s, "%s", %d))' % (var, a["t"], a["k"])
     if k == "json":
         return 'p1JSON(p1Decode(%s, "%s", %d))' % (var, a["t"], a["k"])
+    if k == "tv":
+        return 'p1TV(%s, %d, "%s", %d, "%s", %d, "%s")' % (var, a["s"], a["t"], a["k"], a["v"], a.get("o", 0),
+                                                       "".join("\\x%02x" % b for b in bytes.fromhex(a.get("hex", ""))))
     raise ValueError(k)
 
 
@@ -442,7 +558,7 @@ def _clause_frame(c):
     lf = sorted({(a["o"], a["w"], a["e"], a["c"]) for a in c["atoms"] if a["a"] == "lenfield"}, key=lambda t: (-t[1], t[0], t[2], t[3]))
     if lf:
         return ("lenfield",) + lf[0]
-    bad = [a["a"] for a in c["atoms"] if a["a"] in ("len_le", "text", "json") or a.get("at") == "end"]
+    bad = [a["a"] for a in c["atoms"] if a["a"] in ("len_le",) + DECODE_ATOMS or a.get("at") == "end"]
     if bad:
         raise ProfileError("a TCP clause without a lenfield cannot use %s (its frame has no end)" % sorted(set(bad)))
     need = [a["n"] for a in c["atoms"] if a["a"] == "len_ge"]
@@ -513,7 +629,8 @@ def dispatch_table(text):
 def render(profiles, routed):
     """Go text for framed/ and engine/ given canonical profiles (sorted by label) and {label: bounded first bytes}."""
     L = ["// Code generated by research/evo/edv0/profile1/compile.py (profile/1, dev-only research build). DO NOT EDIT.", "",
-         "package framed", "", "import (", '\t"encoding/binary"', "",
+         "package framed", "", "import (", '\t"bytes"', '\t"compress/flate"', '\t"compress/zlib"', '\t"encoding/base64"',
+         '\t"encoding/binary"', '\t"io"', '\t"unicode/utf8"', "",
          '\t"github.com/leenadav/protocol-detector/go/internal/parsing"', ")", "",
          "// P1Rule is one compiled profile/1 clause or lookup set. Prefix is what stream dispatch can check on its lookahead.",
          "type P1Rule struct {", "\tLabel, Transport string", "\tMatch, Prefix    func(d []byte) bool",
@@ -566,7 +683,9 @@ def render(profiles, routed):
         reason = json.dumps("profile/1 compiled rule; payload fields are not emitted")
         row = '[]parsing.Row{{Field: "application_protocol", Value: %s, Provenance: "wire", Strength: "structural"}}' % lit
         if udp_fns:
-            L += ["func p1%sDatagram(d []byte, _ Limits) (*Datagram, error) {" % g,
+            L += ["func p1%sDatagram(d []byte, limits Limits) (*Datagram, error) {" % g,
+                  "\tif limits.MaxBytes > 0 && len(d) > limits.MaxBytes {",
+                  '\t\treturn nil, parsing.Budget("datagram exceeds the byte budget")', "\t}",
                   "\tif %s {" % " || ".join("%s(d)" % f for f in udp_fns),
                   "\t\treturn &Datagram{Protocol: %s, Reason: %s, Evidence: %s}, nil" % (lit, reason, row), "\t}",
                   '\treturn nil, parsing.Unsupported("payload outside the compiled rule")', "}", ""]
@@ -605,6 +724,95 @@ def render(profiles, routed):
 
 GO_HELPERS = r'''
 var _ = binary.BigEndian
+
+const p1TVCap = 65536 // zlib / raw deflate output cap (the shared transform menu)
+
+// p1TV is the transform-validator atom: decode d[s:] with the menu transform, then test the validator. A bad encoding, an
+// incomplete or trailing-garbage stream, or an output over p1TVCap makes it false.
+func p1TV(d []byte, s int, kind string, k int, validator string, o int, want string) bool {
+	if s > len(d) {
+		return false
+	}
+	out, ok := p1TVDecode(d[s:], kind, k)
+	if !ok {
+		return false
+	}
+	switch validator {
+	case "json":
+		return utf8.Valid(out) && p1JSONMode(out, true)
+	case "printable_balanced":
+		return p1PrintableBalanced(out)
+	}
+	return len(out) >= o+len(want) && string(out[o:o+len(want)]) == want
+}
+
+func p1TVDecode(b []byte, kind string, k int) ([]byte, bool) {
+	switch kind {
+	case "id", "xor", "autokey":
+		return p1Decode(b, kind, k), true
+	case "base64":
+		n := len(b)
+		for n > 0 && b[n-1] == '=' {
+			n--
+		}
+		if len(b)-n > 2 || (n < len(b) && len(b)%4 != 0) || n%4 == 1 {
+			return nil, false
+		}
+		for _, c := range b[:n] {
+			if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '+' || c == '/') {
+				return nil, false
+			}
+		}
+		m, err := base64.RawStdEncoding.DecodeString(string(b[:n]))
+		if err != nil {
+			return nil, false
+		}
+		return m, true
+	}
+	r := bytes.NewReader(b) // an io.ByteReader: flate reads exactly the stream's bytes, so trailing bytes stay in r
+	var zr io.ReadCloser
+	if kind == "zlib" {
+		var err error
+		if zr, err = zlib.NewReader(r); err != nil {
+			return nil, false
+		}
+	} else {
+		zr = flate.NewReader(r)
+	}
+	out, err := io.ReadAll(io.LimitReader(zr, p1TVCap+1))
+	if err != nil || len(out) > p1TVCap || r.Len() != 0 {
+		return nil, false
+	}
+	return out, true // ReadAll ended on io.EOF: the stream reached its end (and, for zlib, its checksum held)
+}
+
+// p1PrintableBalanced: non-empty, >= 90% printable ASCII (0x20..0x7e, tab, LF, CR), ()[]{} properly nested and closed, and an
+// even number of double quotes (byte-level: brackets inside quotes count too).
+func p1PrintableBalanced(x []byte) bool {
+	if len(x) == 0 {
+		return false
+	}
+	printable, quotes := 0, 0
+	var stack []byte
+	for _, b := range x {
+		if (b >= 0x20 && b <= 0x7e) || b == 9 || b == 10 || b == 13 {
+			printable++
+		}
+		switch b {
+		case '"':
+			quotes++
+		case '(', '[', '{':
+			stack = append(stack, b)
+		case ')', ']', '}':
+			open := map[byte]byte{')': '(', ']': '[', '}': '{'}[b]
+			if len(stack) == 0 || stack[len(stack)-1] != open {
+				return false
+			}
+			stack = stack[:len(stack)-1]
+		}
+	}
+	return 10*printable >= 9*len(x) && quotes%2 == 0 && len(stack) == 0
+}
 
 type p1Entry struct {
 	payload string
@@ -777,12 +985,12 @@ func p1LookupPrefix(entries []p1Entry, d []byte) bool {
 
 // p1NearK reports Levenshtein distance <= k with a band of width 2k+1.
 func p1NearK(a, b []byte, k int) bool {
-	if len(a)-len(b) > k || len(b)-len(a) > k {
+	if k > 4 || len(a)-len(b) > k || len(b)-len(a) > k {
 		return false
 	}
-	big, width := k+1, 2*k+1
-	prev := make([]int, width)
-	cur := make([]int, width)
+	big, width := k+1, 2*k+1 // k <= 4 (NEAR 2, or 4 on a dispatch prefix): the band fits fixed arrays, no allocation
+	var pa, ca [9]int
+	prev, cur := pa[:width], ca[:width]
 	for i := 0; i <= len(a); i++ {
 		for di := 0; di < width; di++ {
 			j := i + di - k
@@ -848,6 +1056,8 @@ type P1Stream struct {
 	units    []p1Unit
 	maxBytes int
 	buf      []byte
+	live     []p1Unit // undecided units: a unit whose frame arrived and failed leaves (tested once; a segment is O(live))
+	started  bool
 	done     bool
 	result   *parsing.Result
 }
@@ -870,14 +1080,17 @@ func (p *P1Stream) Feed(data []byte) (int, error) {
 		take = room
 	}
 	p.buf = append(p.buf, data[:take]...)
-	decided := true
-	for _, u := range p.units {
+	if !p.started {
+		p.live, p.started = append([]p1Unit(nil), p.units...), true
+	}
+	keep := p.live[:0]
+	for _, u := range p.live {
 		n := u.need(p.buf)
 		switch {
 		case n == -2:
 			continue
 		case n == -1 || n > len(p.buf):
-			decided = false
+			keep = append(keep, u)
 			continue
 		case n > 0 && u.test(p.buf[:n]):
 			p.done = true
@@ -889,7 +1102,8 @@ func (p *P1Stream) Feed(data []byte) (int, error) {
 			return used, nil
 		}
 	}
-	if decided {
+	p.live = keep
+	if len(keep) == 0 {
 		return take, parsing.Unsupported("stream outside the compiled rule")
 	}
 	if take < len(data) {
@@ -906,8 +1120,11 @@ func p1Min(a, b int) int {
 }
 
 // p1JSON: one JSON document (RFC 8259 plus NaN, Infinity, -Infinity), nesting <= 64, only whitespace after it.
-func p1JSON(t []byte) bool {
-	end, ok := p1Value(t, p1Skip(t, 0), 0)
+func p1JSON(t []byte) bool { return p1JSONMode(t, false) }
+
+// p1JSONMode: one JSON document; strict refuses the NaN / Infinity / -Infinity literals (RFC 8259 only).
+func p1JSONMode(t []byte, strict bool) bool {
+	end, ok := p1Value(t, p1Skip(t, 0), 0, strict)
 	return ok && p1Skip(t, end) == len(t)
 }
 
@@ -918,7 +1135,7 @@ func p1Skip(t []byte, i int) int {
 	return i
 }
 
-func p1Value(t []byte, i, depth int) (int, bool) {
+func p1Value(t []byte, i, depth int, strict bool) (int, bool) {
 	if i >= len(t) {
 		return 0, false
 	}
@@ -950,7 +1167,7 @@ func p1Value(t []byte, i, depth int) (int, bool) {
 				}
 				i = p1Skip(t, i+1)
 			}
-			if i, ok = p1Value(t, i, depth+1); !ok {
+			if i, ok = p1Value(t, i, depth+1, strict); !ok {
 				return 0, false
 			}
 			i = p1Skip(t, i)
@@ -969,7 +1186,10 @@ func p1Value(t []byte, i, depth int) (int, bool) {
 	if c == '"' {
 		return p1String(t, i)
 	}
-	for _, lit := range []string{"true", "false", "null", "NaN", "Infinity", "-Infinity"} {
+	for n, lit := range []string{"true", "false", "null", "NaN", "Infinity", "-Infinity"} {
+		if strict && n > 2 {
+			break
+		}
 		if len(t)-i >= len(lit) && string(t[i:i+len(lit)]) == lit {
 			return i + len(lit), true
 		}
@@ -1128,12 +1348,19 @@ def apply(tree, profiles):
     profs = sorted((canonical(p) for p in profiles), key=lambda p: p["label"])
     if len({p["label"] for p in profs}) != len(profs):
         raise ProfileError("one profile per label")
+    report = {"schema": SCHEMA, "compiler_sha256": _self_sha(), "labels": [],
+              "empty": [p["label"] for p in profs if is_empty(p)]}
+    profs = [p for p in profs if not is_empty(p)]
+    if not profs:  # an empty profile (no clause, no lookup entry) is a no-op: the tree is left byte-identical
+        report["touched"] = []
+        return report
     table = dispatch_table(_read(tree, DISPATCH))
-    routed, report = {}, {"schema": SCHEMA, "compiler_sha256": _self_sha(), "labels": []}
+    routed = {}
     for p in profs:
         entry = {"label": p["label"], "profile_sha256": hashlib.sha256(_key(p).encode()).hexdigest(), "entrant": p["entrant"],
                  "clauses": len(p["clauses"]), "lookup": len(p["lookup"]),
-                 "atoms": sum(len(c["atoms"]) for c in p["clauses"]) + len(p["lookup"]), "dispatch": {}}
+                 "atoms": sum(len(c["atoms"]) for c in p["clauses"]) + len(p["lookup"]), "dispatch": {},
+                 "cost": cost_bound(p)}
         for i, c in enumerate(p["clauses"]):
             if c["transport"] != "tcp":
                 entry["dispatch"][str(i)] = "udp: candidate list"
@@ -1185,7 +1412,7 @@ def _toy_tree(t):
         "go/internal/engine/inspector.go": "package engine\n\nfunc y() {\n" + HOOKS["tcp"][1] + "\t\t}\n}\n",
         DISPATCH: ("package engine\n\nvar firstByte = func() [256]string {\n\tvar table [256]string\n"
                    "\tfor _, b := range []byte(\"ABC\") {\n\t\ttable[b] = \"text\"\n\t}\n"
-                   "\tfor b, family := range map[byte]string{0x16: \"tls\", 5: \"socks5\"} {\n\t\ttable[b] = family\n\t}\n"
+                   "\tfor b, family := range map[byte]string{0x16: \"toy-x\", 5: \"toy-y\"} {\n\t\ttable[b] = family\n\t}\n"
                    "\tfor _, b := range []byte{0, 0x81} {\n\t\ttable[b] = \"ambiguous\"\n\t}\n\treturn table\n}()\n\n"
                    + HOOKS["dispatch"][1] + "\treturn \"\"\n}\n"),
         PACK: json.dumps({"applications": [{"name": "known"}]}) + "\n",
@@ -1220,13 +1447,26 @@ def self_test():
     for bad in ({"schema": SCHEMA, "label": "Bad Label", "clauses": [{"transport": "udp", "atoms": [{"a": "len_ge", "n": 1}]}]},
                 {"schema": SCHEMA, "label": "x", "clauses": [{"transport": "tcp", "atoms": [{"a": "text", "t": "id"}]}]},
                 {"schema": SCHEMA, "label": "x", "clauses": [{"transport": "udp", "atoms": [{"a": "mask", "o": 0, "m": 1, "v": 2}]}]},
-                {"schema": SCHEMA, "label": "x", "clauses": [], "lookup": []},
+                {"schema": SCHEMA, "label": "x", "clauses": [{"transport": "udp", "atoms": [{"a": "text", "t": "xor", "k": i}]}
+                                                            for i in range(MAX_DECODE_ATOMS + 1)]},
+                {"schema": SCHEMA, "label": "x", "lookup": [{"transport": "udp", "hex": "%04x" % i + "00" * 64, "near": 0}
+                                                           for i in range(4096)]},
+                {"schema": SCHEMA, "label": "x", "clauses": [{"transport": "udp", "atoms": [
+                    {"a": "lenfield", "o": 0, "w": 1, "c": LENFIELD_C_MIN - 1}]}]},
                 {"schema": SCHEMA, "label": "x", "family_doc": "text", "clauses": [{"transport": "udp", "atoms": [{"a": "len_ge", "n": 1}]}]}):
         try:
             canonical(bad)
-            raise AssertionError("accepted %r" % bad)
+            raise AssertionError("accepted %.200r" % (bad,))
         except ProfileError:
             pass
+    empty = canonical({"schema": SCHEMA, "label": "x"})
+    assert is_empty(empty) and not matches(empty, "udp", b"x") and not matches(empty, "tcp", b"x")
+    neg = canonical({"schema": SCHEMA, "label": "x", "clauses": [{"transport": "udp", "atoms": [
+        {"a": "lenfield", "o": 0, "w": 1, "c": -2}]}]})
+    assert matches(neg, "udp", bytes([5, 1, 2])) and not matches(neg, "udp", bytes([3, 1, 2]))  # field = len + 2
+    assert matches({"schema": SCHEMA, "label": "x", "clauses": [{"transport": "udp", "atoms": [{"a": "len_ge", "n": 1}]}]},
+                   "udp", b"a")  # raw (non-canonical) input is canonicalised
+    assert cost_bound(c)["byte_visits_per_evaluation"] == 32 * 6 + 5 * (4 + 3)
     assert first_bytes(c["clauses"][0] if c["clauses"][0]["transport"] == "tcp" else c["clauses"][1]) == [0x16, 0x17]
     tmp = tempfile.mkdtemp()
     try:
@@ -1241,6 +1481,12 @@ def self_test():
         framed = _read(a, FRAMED)
         assert "toy" not in framed.replace('"toy-a"', "")  # the label is the only family text in Go
         assert '"toy-a"' in framed and gid("toy-a") in framed
+        e = os.path.join(tmp, "e")
+        _toy_tree(e)
+        before = {f: _read(e, f) for f in ("go/internal/engine/datagram.go", "go/internal/engine/inspector.go", DISPATCH, PACK)}
+        re_ = apply(e, [{"schema": SCHEMA, "label": "toy-e"}])
+        assert re_["touched"] == [] and re_["empty"] == ["toy-e"] and not os.path.exists(os.path.join(e, FRAMED))
+        assert before == {f: _read(e, f) for f in before}  # empty profile = no-op, byte-identical tree
         apply(a, [prof])  # re-apply: hooks are not doubled
         assert _read(a, HOOKS["udp"][0]).count("profile1Datagram") == 1
         assert json.loads(_read(a, PACK))["applications"][-1] == {

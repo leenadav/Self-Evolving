@@ -9,6 +9,8 @@ edited. For every row of TRAFFIC (hex, transport, label only), with the profile 
   agree      the engine answers "identified L" exactly when compile.matches says the profile matches
   engine_only / reference_only   the disagreements (any disagreement is a compiler bug or a stated limit; listed)
   regressions  rows the reference does NOT match whose answer moved between the uncompiled tree and the compiled one
+               (reported as "other rows changed: R of N", N = rows the reference does not match, all families)
+  binary_equal_to_uncompiled  for an EMPTY profile (a no-op) the compiled binary must equal the uncompiled one
 Writes WORK/verify.json. Exit 1 if the two builds differ, vet fails, gofmt flags a generated file, or a UDP row disagrees."""
 import argparse
 import json
@@ -72,25 +74,28 @@ def main(argv=None):
     gr = B.goroot()
     vet = subprocess.run(B._jail(["go", "vet", "./internal/engine", "./internal/protocols/framed"]), cwd=os.path.join(tree, "go"),
                          env=B._env(gr, cache), capture_output=True, text=True)
-    fmt = subprocess.run([os.path.join(gr, "bin", "gofmt"), "-l", os.path.relpath(C.FRAMED, "go"), os.path.relpath(C.HOOK, "go")],
+    fmt = [] if not report["touched"] else subprocess.run([os.path.join(gr, "bin", "gofmt"), "-l", os.path.relpath(C.FRAMED, "go"), os.path.relpath(C.HOOK, "go")],
                          cwd=os.path.join(tree, "go"), capture_output=True, text=True).stdout.split()
     rows = load_rows(a.traffic)
     items = [("r%05d" % i, FR.encode(r["transport"], [("C", r["data"])])) for i, r in enumerate(rows)]
     proj = O.project_bytes(binary, items)
-    before = None
+    before, sha0 = None, None
     if not a.no_regressions:
         r0 = B.compile_tree(a.tree, os.path.join(a.work, "bin0"), cache)
         if not r0.get("ok"):
             raise SystemExit("build of the uncompiled tree failed: %s" % r0.get("error"))
-        before = O.project_bytes(r0["artifact"], items)
+        before, sha0 = O.project_bytes(r0["artifact"], items), r0["artifact_sha256"]
     labels = {p["label"]: p for p in profs}
-    out = {"agree": 0, "engine_only": [], "reference_only": [], "rows": len(rows), "regressions": [], "repaired": 0}
+    out = {"agree": 0, "engine_only": [], "reference_only": [], "rows": len(rows), "regressions": [], "repaired": 0,
+           "other_rows": 0, "rows_changed": 0}
     for i, r in enumerate(rows):
         head = proj["r%05d" % i].split(";", 1)[0].strip()
         st, _, fam = head.partition(" ")
         eng = {lab for lab in labels if st == "identified" and fam == F.norm(lab)}
         ref = {lab for lab, p in labels.items() if C.matches(p, r["transport"], r["data"])}
         if before is not None:
+            out["other_rows"] += not ref
+            out["rows_changed"] += before["r%05d" % i] != proj["r%05d" % i]
             if not ref and before["r%05d" % i] != proj["r%05d" % i]:
                 out["regressions"].append({"row": i, "label": r["label"], "before": before["r%05d" % i], "after": proj["r%05d" % i]})
             elif ref and r["label"] in ref:
@@ -102,12 +107,17 @@ def main(argv=None):
         (out["engine_only"] if eng - ref else out["reference_only"]).append(rec)
     udp_bad = [x for x in out["engine_only"] + out["reference_only"] if x["transport"] == "udp"]
     res = {"compile_report": report, "binary_sha256": shas, "deterministic": shas[0] == shas[1], "vet_ok": vet.returncode == 0,
-           "vet_log": (vet.stderr or vet.stdout)[-1500:], "gofmt_flagged": fmt, "replay": out, "udp_disagreements": len(udp_bad)}
+           "vet_log": (vet.stderr or vet.stdout)[-1500:], "gofmt_flagged": fmt, "replay": out, "udp_disagreements": len(udp_bad),
+           "uncompiled_binary_sha256": sha0, "binary_equal_to_uncompiled": None if sha0 is None else shas[0] == sha0}
+    if before is not None:
+        res["other_rows_changed"] = "%d of %d" % (len(out["regressions"]), out["other_rows"])
     with open(os.path.join(a.work, "verify.json"), "w") as f:
         json.dump(res, f, indent=1, sort_keys=True)
     print(json.dumps({"deterministic": res["deterministic"], "vet_ok": res["vet_ok"], "gofmt_flagged": fmt, "rows": len(rows),
                       "agree": out["agree"], "engine_only": len(out["engine_only"]), "reference_only": len(out["reference_only"]),
                       "regressions": None if before is None else len(out["regressions"]),
+                      "other_rows_changed": res.get("other_rows_changed"), "rows_changed": out["rows_changed"],
+                      "binary_equal_to_uncompiled": res["binary_equal_to_uncompiled"], "empty": report["empty"],
                       "dispatch": {e["label"]: e["dispatch"] for e in report["labels"]},
                       "catalog": {e["label"]: e["catalog"] for e in report["labels"]}}, sort_keys=True))
     ok = res["deterministic"] and res["vet_ok"] and not fmt and not udp_bad and not out["regressions"]
