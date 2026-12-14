@@ -38,10 +38,10 @@ splits. On public dev traffic, 75% of holdout positives were byte-identical to a
 - Rows are joined into one group when any of these holds:
   - they share a case-id stem;
   - they share an input byte string (the whole input, or any chunk or frame of 8 bytes or more);
-  - they are near duplicates (equal length, at most 2 bytes differ).
+  - they are near duplicates (Levenshtein distance at most 2, the Day 4 rule's NEAR; grouping is single-linkage).
 - A group goes to one side whole.
-- Groups are ordered by sha256(seed, the group's smallest key). They go into the holdout in that order until it holds at least
-  the target fraction. No content, label or count steers the order.
+- Groups are ordered by sha256(seed, the group's smallest key) and walked in that order. A group goes to the holdout while it
+  still fits under the target fraction, and otherwise to dev. Only the seed and the group sizes decide; no content or label does.
 
 Before the draw, these go in the ledger:
 
@@ -59,17 +59,17 @@ A run exits 1 ("do not draw this family") when any of these holds:
 - an empty dev side;
 - any holdout byte string that is also in dev.
 
-**Dev trial on the frozen cases alone (seed "devseed", not a counted seed):**
+**Dev trial on the frozen cases alone (seeds "devseed", "s2" and "s3", none of them a counted seed):**
 
 | family | rows | groups | largest group | dev / holdout rows | unique holdout byte strings | verdict at minimum 30 |
 |---|---|---|---|---|---|---|
-| A | 123 | 31 | 16 | 61 / 62 | 42 | ok |
-| B | 73 | 9 | 20 | 22 / 51 | 29 | below |
-| C | 24 | 5 | 11 | 11 / 13 | 13 | below |
+| A | 123 | 19 | 68 | 68 / 55 | 48 | ok |
+| B | 73 | 6 | 40 | 40 / 33 | 20 | below |
+| C | 24 | 4 | 11 | 19 / 5 or 13 / 11 | 5 to 11 | below |
 
-Once variants are grouped, frozen cases alone give few independent units. Two of the three dev families miss the 30-unique
-minimum, and large groups push the holdout well past half (B: 51 of 73). The pool census should count grouped units, not cases.
-Extra KH-held traffic rows (`--rows`) may close the gap. If not, the minimum has to be a pre-draw amendment.
+Once variants and near duplicates are grouped, frozen cases alone give very few independent units (4 to 19 groups). Two of the
+three dev families miss the 30-unique minimum. The pool census should count grouped units, not cases. Extra KH-held traffic rows
+(`--rows`) may close the gap. If not, the minimum has to change in a pre-draw amendment, never fitted to a family.
 
 ## 2. Holdout swap with gate code identical
 

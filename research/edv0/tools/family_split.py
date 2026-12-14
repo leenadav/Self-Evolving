@@ -12,9 +12,10 @@ splits, so a holdout "hit" can be a dev payload seen again). Rows are joined int
 when any of these holds:
   - same case-id stem (the id without its last "/" segment);
   - any shared input byte string (whole joined bytes, or any single chunk/frame of 8+ bytes);
-  - near duplicates: joined bytes of equal length that differ in at most --near bytes (default 2).
-Assignment: groups are ordered by sha256(seed + "\\n" + the group's smallest row key) and taken into the holdout in that order
-until the holdout holds at least --holdout-frac of the rows; the rest is dev. No row content, label or count steers the order.
+  - near duplicates: joined bytes within Levenshtein distance --near (default 2; the Day 4 rule's NEAR).
+Assignment: groups are ordered by sha256(seed + "\\n" + the group's smallest row key) and walked in that order; a group goes to
+the holdout when it still fits under --holdout-frac of the rows, else to dev. Only the seed and group sizes decide; no row
+content or label steers it.
 
 Output (all custody files): dev.jsonl and holdout.jsonl (one row per line: key, kind "case" or "row", label, hex, and for a
 frozen case its case id), plus split_record.json. Stdout prints the PUBLIC record only: counts, the seed sha256, the procedure
@@ -71,6 +72,22 @@ def load_rows(cases_doc, labels, extra):
     return rows
 
 
+def within(a, b, k):
+    """Levenshtein distance of a and b is at most k (banded, early exit): the Day 4 rule's NEAR definition."""
+    if abs(len(a) - len(b)) > k:
+        return False
+    prev = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        cur = [i] + [k + 1] * len(b)
+        lo, hi = max(1, i - k), min(len(b), i + k)
+        for j in range(lo, hi + 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1]))
+        if min(cur[max(0, lo - 1):hi + 1]) > k:
+            return False
+        prev = cur
+    return prev[len(b)] <= k
+
+
 class DSU:
     def __init__(self, n):
         self.p = list(range(n))
@@ -95,15 +112,10 @@ def group(rows, near):
                 d.union(i, first[k])
             else:
                 first[k] = i
-    by_len = {}
-    for i, r in enumerate(rows):
-        by_len.setdefault(len(r["bytes"]), []).append(i)
-    for idx in by_len.values():
-        for x in range(len(idx)):
-            for y in range(x + 1, len(idx)):
-                a, b = rows[idx[x]]["bytes"], rows[idx[y]]["bytes"]
-                if sum(1 for u, v in zip(a, b) if u != v) <= near:
-                    d.union(idx[x], idx[y])
+    for x in range(len(rows)):
+        for y in range(x + 1, len(rows)):
+            if within(rows[x]["bytes"], rows[y]["bytes"], near):
+                d.union(x, y)
     groups = {}
     for i in range(len(rows)):
         groups.setdefault(d.find(i), []).append(i)
@@ -115,11 +127,10 @@ def split(rows, seed, frac, near):
     order = sorted(groups, key=lambda g: hashlib.sha256(seed + b"\n" + min(rows[i]["key"] for i in g).encode()).hexdigest())
     hold, n = set(), 0
     target = frac * len(rows)
-    for g in order:
-        if n >= target:
-            break
-        hold.update(g)
-        n += len(g)
+    for g in order:  # a group that would overshoot the target stays in dev; the walk goes on with smaller groups
+        if n + len(g) <= target:
+            hold.update(g)
+            n += len(g)
     return groups, hold
 
 
@@ -185,6 +196,8 @@ def self_test():
         code4, rec4 = run(cases, ["zorb"], [], b"seed-1", td, min_unique=1000)
         assert code4 == 1 and rec4["verdict"].startswith("below"), rec4
         assert run(cases, ["nosuch"], [], b"s", td)[0] == 2
+        assert within(b"abcdef", b"abdef", 2) and within(b"abcdef", b"abXdeYf", 2) and not within(b"abcdef", b"aXcYeZ", 2)
+        assert not within(b"abcdef", b"abc", 2)
     print("family_split self-test: ok")
 
 
