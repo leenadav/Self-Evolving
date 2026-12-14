@@ -85,7 +85,7 @@ caps and CAND_L freeze by sha at the Thursday freeze (Thu 17 Dec 06:00 UTC) at t
   F's removed rules, and is self-tested on the three dev families before the Thursday freeze.
 
 ### B0a. Keeping the counted pool clean (RT-0 F6)
-- The exposure rule is Day 4 revision 3 §1b, which governs.
+- The exposure rule is Day 4 revision 5 §1b, which governs.
   - A family is **exposed**, and therefore infeasible for the counted pool (§B2 d), if its rows were in any traffic file
     that a builder lane read, as target or as negative, in any dev run, probe or design check.
   - Exposure is judged from run manifests, and doubt counts as exposed.
@@ -119,7 +119,7 @@ not reachable under the current gate. This is not a failure of the engine.
   - (a) The family's removed rules are inside L, by the frozen SCOPE_L.
   - (b) The split minimums of §B3 are met.
   - (c) The whole-family removal builds offline and leaves every other family's frozen answers unchanged on D0.
-  - (d) The family is not exposed (§B0a, Day 4 revision 3 §1b).
+  - (d) The family is not exposed (§B0a, Day 4 revision 5 §1b).
 - **Draw:** one family, chosen by the order sha256(salt || family id) over the feasible set. The salt is committed in the
   KH ledger before SCOPE_L runs. It is revealed to the CF after the draw, and the CF re-derives the draw.
 - If no family is feasible, there is no draw. The report gives the counts.
