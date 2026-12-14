@@ -61,6 +61,12 @@ real test is a family the author has never seen, under the comparison rule below
   0-regression rule. `default` tolerates verdict-labelled negatives as described above.
 - `--transforms all|no-autokey|id|none`: the text-transform library, for the ablation (red-team B1).
 - `--min-branch 3`: every rule (branch) needs at least 3 positives of its own (SYNTH-B's private-support rule; SYNTH-0 uses 4).
+- `--split byte|byte+menu` (entrant v2): `byte+menu` lets sequential covering also split the positives on ONE shared-menu
+  setting (T, parameter, s = 0, validator json or printable_balanced) that holds on MORE THAN HALF of them; only a strictly
+  larger consistent subset replaces the byte split. Why: one positive the strict validator refuses (a NaN literal) removed the tv
+  atom from Find-S on the whole set, and the rules fell back to ciphertext prefixes. The majority condition stops a validator
+  that holds by coincidence on a few binary positives from splitting them (seen on lifx). Both were found on dev set 1:
+  SELECTED-ON.
 
 ## Dev results (dev set 1 traffic only, 799 rows; report-only, no held-out data)
 
@@ -134,7 +140,19 @@ frozen with patch shas, then evaluated once by the CF on its own export. Admissi
 families' Go tests, and 0 regressions. Then the Day 4 per-gap bars apply, and only (a) gaps passed or (b) fewer FP can decide a
 win. There is a fixed-seed permuted-label control, and wf-a is excluded as SELECTED-ON for SYNTH-B. Dev numbers never decide.
 
-## Declared entrant (proposed to the PI; frozen with the other entrants)
+## Entrant v2 (proposed; declaration in project files, edv0/synth_b/entrant_v2/)
+`learn.py learn TRAFFIC LABEL --policy core --tolerance default --transforms all --min-branch 3 --split byte+menu --profile1 P1.json`.
+Chosen by a rule written before scoring (edv0/synth_b/entrant_v2/SELECTION_RULE.md, sha 610fca51): two candidates (split + tol 0,
+split + tol default), grouped 5-fold CV pooled over the three dev families, eligible if UCB95(FP) <= 0.02 over pooled negatives and
+0 other-family FP, then the higher pooled recall.
+| | pooled CV tp/fn | FP ('!' rows) | other-family FP | UCB95 FP | tplink | lifx | tacacs |
+|---|---|---|---|---|---|---|---|
+| v1 (tol 0, byte split) | 52/30 | 9 | 0 | 0.0068 | 6/27 | 37/37 | 9/18 |
+| split + tol 0 | 52/30 | 9 | 0 | 0.0068 | 6/27 | 37/37 | 9/18 |
+| v2 = split + tol default | 78/4 | 12 | 0 | 0.0084 | 25/27 | 37/37 | 16/18 |
+All SELECTED-ON dev set 1; not held-out evidence. Go level (full fit, wf gap trees): 799/799 agree, 0 other rows changed.
+
+## Declared entrant v1 (superseded by v2 if accepted)
 `learn.py learn TRAFFIC LABEL --policy core --tolerance 0 --transforms all --min-branch 3 --profile1 P1.json`, compiled by the
 shared profile/1 compiler. Tolerance 0 because it is gate-bound (red-team B2). `text`/`json` under autokey/xor are SUPPLIED
 knowledge and declared in the profile. No setting is chosen from held-out data.

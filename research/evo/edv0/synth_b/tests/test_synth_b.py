@@ -109,6 +109,42 @@ class SharedMenu(unittest.TestCase):
             learn.configure()
 
 
+class MenuSplit(unittest.TestCase):
+    def test_one_unparseable_positive_does_not_drop_the_validator(self):
+        """Entrant v2: with split byte+menu, the positives the strict-JSON validator accepts (9 of 10) form one rule that keeps
+        the tv json atom; the NaN positive stays uncovered; no malformed negative is admitted."""
+        def x(b):
+            return bytes(c ^ 0x5A for c in b)
+        keys = ["alpha", "bravo", "charlie", "delta", "echo", "fox", "golf", "hotel", "india"]
+        rows = [{"data": x(json.dumps({k: {"get": i}}).encode()), "transport": "udp", "label": "fam"} for i, k in enumerate(keys)]
+        rows.append({"data": x(b'{"juliet": {"get": NaN}}'), "transport": "udp", "label": "fam"})
+        for k in keys:
+            rows.append({"data": x(('{"%s": {"get": 1,}}' % k).encode()), "transport": "udp", "label": "!malformed"})
+            rows.append({"data": x(('{"%s": {"get" 1}}  ' % k).encode()), "transport": "udp", "label": "!malformed"})
+        try:
+            learn.configure(tolerance="0", split="byte")
+            v1 = learn.profile(rows, "fam")
+            learn.configure(tolerance="0", split="byte+menu")
+            v2 = learn.profile(rows, "fam")
+            self.assertEqual(v2["train"]["uncovered"], 1)
+            self.assertLess(v2["train"]["uncovered"], v1["train"]["uncovered"])
+            self.assertTrue(any(p["k"] == "tv" and p["v"] == "json" for r in v2["rules"] for p in r["preds"]))
+            for prof in (v1, v2):
+                self.assertFalse(any(learn.predict(prof, r) for r in rows if r["label"] != "fam"))
+            self.assertEqual(v2["settings"]["split"], "byte+menu")
+        finally:
+            learn.configure()
+
+    def test_minority_validator_never_splits(self):
+        rows = [{"data": b"ab", "transport": "udp", "label": "f"}] * 2 + [{"data": bytes([1, 2, 3]), "transport": "udp",
+                                                                            "label": "f"}] * 3
+        try:
+            learn.configure(split="byte+menu")
+            self.assertTrue(all(2 * len(s) > len(rows) for s in learn.menu_split_subsets(learn._dedupe(rows))))
+        finally:
+            learn.configure()
+
+
 class TrafficAllowlist(unittest.TestCase):
     def test_only_the_pinned_dev_set_1_file_is_read(self):
         import hashlib
