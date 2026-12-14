@@ -1,6 +1,6 @@
 """ARMS-COST-PARITY: check_setup refuses a SYSTEM/arm mismatch on SYSTEM's opt-in cost flag --replay-call-cap (#447).
-SYSTEM's run_start writes replay_call_cap_s only when the flag is on. The arms have no such setting (they never set the shared
-adapter's replay_call_cap), so a SYSTEM run_start with the cap on must be refused. The budget flag (--replay-timeout-budget)
+SYSTEM's run_start writes replay_call_cap_s only when the flag is on; the arms' dev_run writes the same key only when its
+--replay-call-cap is on (test_call_cap.py). Any difference, either way, is refused. The budget flag (--replay-timeout-budget)
 is already checked by timeout_budget_errors (#443); one test here pins that it stays checked under --counted."""
 import json
 import os
