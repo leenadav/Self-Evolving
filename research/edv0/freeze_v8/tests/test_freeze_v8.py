@@ -67,7 +67,8 @@ class Forbidden(unittest.TestCase):
             open(os.path.join(clone, "migration", "fixtures", "planted.json"), "w").write("{}")
             lst = os.path.join(td, "forbid.txt")
             open(lst, "w").write("# custody list\nmigration/fixtures/planted.json\nnot/there\n")
-            a = T.parser().parse_args(["provision", "--top", td, "--gate", os.path.join(td, "no-gate"), "--forbid-list", lst])
+            a = T.parser().parse_args(["provision", "--top", td, "--gate", os.path.join(td, "no-gate"), "--forbid-list", lst,
+                                       "--dev-no-scrub"])
             with self.assertRaises(SystemExit) as cm:
                 T.provision(a)
             self.assertIn("provision refused: 1 forbidden", str(cm.exception.code))
@@ -80,6 +81,80 @@ class Forbidden(unittest.TestCase):
         try:
             a = argparse.Namespace(forbid_clone_path=["q"], forbid_list=fh.name)
             self.assertEqual(T.forbid_list(a), ["q", "x/y", "# c", "z"])
+        finally:
+            os.unlink(fh.name)
+
+
+def fake_tool(td, code, out="needles 5 hits 0"):
+    p = os.path.join(td, "fake_scrub.py")
+    open(p, "w").write("import sys\nprint(%r)\nsys.exit(%d)\n" % (out, code))
+    import hashlib
+    return p, hashlib.sha256(open(p, "rb").read()).hexdigest()
+
+
+def scrub_cfg(td, tool, sha, **over):
+    cfg = {"tool": tool, "tool_sha256": sha, "control_tree": os.path.join(td, "ctrl"), "cases": os.path.join(td, "cases.json"),
+           "labels": ["L1"], "out": os.path.join(td, "hits.json")}
+    cfg.update(over)
+    p = os.path.join(td, "scrub.json")
+    json.dump(cfg, open(p, "w"))
+    return p
+
+
+class Scrub(unittest.TestCase):
+    """CF 14 Dec on #483: provision also runs the content scrub SCRUB-1 (with its positive control) and refuses on any hit."""
+
+    def test_argv_has_control_and_labels(self):
+        argv = T.scrub_argv({"tool": "t.py", "tool_sha256": "x", "control_tree": "/c", "cases": "/k", "labels": ["A", "B"],
+                             "out": "/o", "terms": ["z"], "allowlist": "/a", "window": 16}, "/tree")
+        self.assertEqual(argv[3:], ["t.py", "--tree", "/tree", "--control-tree", "/c", "--cases", "/k", "--out", "/o",
+                                    "--label", "A", "--label", "B", "--term", "z", "--allowlist", "/a", "--window", "16"])
+
+    def test_missing_control_is_refused(self):
+        with self.assertRaises(SystemExit):
+            T.scrub_argv({"tool": "t", "tool_sha256": "x", "cases": "/k", "labels": ["A"], "out": "/o"}, "/tree")
+
+    def test_exit_codes(self):
+        with tempfile.TemporaryDirectory() as td:
+            tool, sha = fake_tool(td, 0)
+            self.assertEqual(T.run_scrub(scrub_cfg(td, tool, sha), td), "needles 5 hits 0")
+            for code, word in ((1, "traces found"), (2, "positive control failed")):
+                tool, sha = fake_tool(td, code)
+                with self.assertRaises(SystemExit) as cm:
+                    T.run_scrub(scrub_cfg(td, tool, sha), td)
+                self.assertIn(word, str(cm.exception.code))
+
+    def test_tool_sha_must_match(self):
+        with tempfile.TemporaryDirectory() as td:
+            tool, sha = fake_tool(td, 0)
+            with self.assertRaises(SystemExit) as cm:
+                T.run_scrub(scrub_cfg(td, tool, "0" * 64), td)
+            self.assertIn("sha256", str(cm.exception.code))
+
+    def test_provision_without_scrub_is_refused_and_hit_refuses(self):
+        with tempfile.TemporaryDirectory() as td:
+            os.makedirs(os.path.join(td, "op", "clone"))
+            a = T.parser().parse_args(["provision", "--top", td, "--gate", os.path.join(td, "no-gate")])
+            with self.assertRaises(SystemExit) as cm:
+                T.provision(a)
+            self.assertIn("no --scrub-config", str(cm.exception.code))
+            tool, sha = fake_tool(td, 1, "name 1 file hit")
+            a = T.parser().parse_args(["provision", "--top", td, "--gate", os.path.join(td, "no-gate"),
+                                       "--scrub-config", scrub_cfg(td, tool, sha)])
+            with self.assertRaises(SystemExit) as cm:
+                T.provision(a)
+            self.assertIn("traces found", str(cm.exception.code))
+            self.assertFalse(os.path.exists(os.path.join(td, "root")))
+
+
+class Mount(unittest.TestCase):
+    def test_longest_mount_wins(self):
+        with tempfile.NamedTemporaryFile("w", delete=False) as fh:
+            fh.write("22 1 8:1 / / rw,relatime shared:1 - ext4 /dev/vda rw\n"
+                     "30 22 0:40 / /srv/x/root/learner rw shared:2 - tmpfs none rw,size=2048m\n")
+        try:
+            self.assertEqual(T.mount_of("/srv/x/root/learner/v8", fh.name)["fstype"], "tmpfs")
+            self.assertEqual(T.mount_of("/srv/x/root/other", fh.name)["fstype"], "ext4")
         finally:
             os.unlink(fh.name)
 

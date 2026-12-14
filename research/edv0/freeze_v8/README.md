@@ -17,7 +17,7 @@ G=research/evo/gate; E=research/evo/edv0; TOP=/srv/edv0-v8
 python3 -B research/edv0/freeze_v8/trace_operator.py prepare --edv0 $E --gate $G --top $TOP --base <commit> \
     --traffic-file <dev traffic> --holdout-file <gate holdout> [--patch <knockout> ...] [--code-dir research/<synth tree>]
 python3 -I research/edv0/freeze_v8/fan_watch.py $TOP/reads_raw.tsv / $TOP /home /mnt /root/go &   # BEFORE provision
-python3 -B research/edv0/freeze_v8/trace_operator.py provision --gate $G --top $TOP [--forbid-list <custody file>]
+python3 -B research/edv0/freeze_v8/trace_operator.py provision --gate $G --top $TOP --scrub-config <custody SCRUB-1 config> [--forbid-list <custody file>]
 python3 -B research/edv0/freeze_v8/trace_operator.py rehearse  --gate $G --top $TOP
 python3 -B research/edv0/freeze_v8/trace_operator.py run --gate $G --top $TOP --base <commit> --cand-cap <registered cap> \
     --gate-worst-case-s <gate lane's measured worst case> --gate-timeout-s <at least 2x> --run-arg=--<synthesis flag> ...

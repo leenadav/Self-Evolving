@@ -13,7 +13,17 @@ and launch are the same; these were hard-coded there and are inputs here:
   --forbid-clone-path   a path, relative to D0, that must NOT exist in the learner's clone (repeatable, or --forbid-list FILE,
                     one per line; the list stays in custody, not in git). provision refuses when any exists. The fanotify trace
                     does not see reads inside the learner's tmpfs clone, so a file that must not be read must not be there.
+  --scrub-config    provision: a JSON file (custody, never in git) that runs the content scrub SCRUB-1 (family_scrub_check.py,
+                    PR #480) on the learner clone source with its MANDATORY positive control (CF, 14 Dec): keys tool, tool_sha256,
+                    control_tree, cases, labels, out, and optional terms, allowlist, window. provision refuses unless the scrub
+                    exits 0 (1 = traces found, 2 = invalid run, including a positive control that found nothing), and refuses when
+                    the tool's sha differs from tool_sha256. Only the scrub's stdout (counts only) is printed. Without
+                    --scrub-config provision refuses, unless --dev-no-scrub says this is a dev rehearsal with no removed family
+                    (logged). The path check (--forbid-*) is not enough alone: F's text can sit in files no list names.
   --name            the learner work-dir name (default v8); the ledger is copied to TOP/op/<name>.run.jsonl
+Mount record (CF rule E3/R6): provision writes TOP/op/<name>_mount.json with the filesystem type of the learner work dir as the
+host sees it (/proc/self/mountinfo), and rehearse prints the type the learner sees for its clone. The gate supervisor mounts
+<root>/learner as tmpfs today, so this record will say tmpfs until the gate lane changes that layout.
 Nothing in research/evo/gate or the edv0 tree changes. The operator files (launcher, probe) are outside the import closure.
 
   python3 -B trace_operator.py prepare   --edv0 EDV0 --gate GATE --top /srv/edv0-v8 --base COMMIT --traffic-file F --holdout-file H [...]
@@ -54,6 +64,13 @@ out["code"] = os.path.isfile(os.path.join(here, "research", "evo", "edv0", "run"
 out["m1"] = os.path.isfile(os.path.join(here, "research", "engineering", "m1_pipeline", "m1.py"))
 out["traffic_lines"] = sum(1 for _ in open(os.path.join(here, "data", "traffic_dev.jsonl")))
 out["holdout_bytes"] = os.path.getsize(os.path.join(here, "data", "empty_holdout.jsonl"))
+best = None
+for line in open("/proc/self/mountinfo"):
+    left, _, right = line.partition(" - ")
+    mp = left.split()[4]
+    if (os.path.realpath(clone) + "/").startswith(mp.rstrip("/") + "/") and (best is None or len(mp) > len(best[0])):
+        best = (mp, right.split()[0])
+out["clone_mount_in_learner_view"] = {"mount_point": best[0], "fstype": best[1]} if best else None
 for p in ("/home/user/protocol-detector", "/mnt/project-files", os.path.join(root, "gate", "private")):
     out["sees " + p] = os.path.exists(p)
 print(json.dumps(out, sort_keys=True))
@@ -98,6 +115,58 @@ def forbid_list(a):
         with open(a.forbid_list) as f:
             out += [x.rstrip("\n") for x in f]
     return out
+
+
+def mount_of(path, mountinfo="/proc/self/mountinfo"):
+    """The mount that holds PATH: {mount_point, fstype, source} from the longest mount point that prefixes it."""
+    path = os.path.realpath(path)
+    best = None
+    with open(mountinfo) as f:
+        for line in f:
+            left, _, right = line.partition(" - ")
+            mp = left.split()[4].replace("\\040", " ")
+            r = right.split()
+            if (path == mp or path.startswith(mp.rstrip("/") + "/")) and (best is None or len(mp) > len(best["mount_point"])):
+                best = {"mount_point": mp, "fstype": r[0] if r else None, "source": r[1] if len(r) > 1 else None}
+    return best
+
+
+SCRUB_KEYS = ("tool", "tool_sha256", "control_tree", "cases", "labels", "out")
+
+
+def scrub_argv(cfg, tree):
+    """The SCRUB-1 command line for TREE from a custody config (pure; tested). Refuses a config missing a key or a control."""
+    miss = [k for k in SCRUB_KEYS if not cfg.get(k)]
+    if miss:
+        raise SystemExit("scrub config: missing %s" % ", ".join(miss))
+    argv = [sys.executable, "-I", "-B", cfg["tool"], "--tree", tree, "--control-tree", cfg["control_tree"], "--cases", cfg["cases"],
+            "--out", cfg["out"]]
+    for lab in cfg["labels"]:
+        argv += ["--label", lab]
+    for t in cfg.get("terms") or []:
+        argv += ["--term", t]
+    if cfg.get("allowlist"):
+        argv += ["--allowlist", cfg["allowlist"]]
+    if cfg.get("window"):
+        argv += ["--window", str(int(cfg["window"]))]
+    return argv
+
+
+def run_scrub(cfg_path, tree):
+    """Run SCRUB-1 on TREE; returns its stdout (counts only). Exits (refuses) on a sha mismatch or any non-zero exit."""
+    import hashlib
+    with open(cfg_path) as f:
+        cfg = json.load(f)
+    argv = scrub_argv(cfg, tree)
+    with open(cfg["tool"], "rb") as f:
+        got = hashlib.sha256(f.read()).hexdigest()
+    if got != cfg["tool_sha256"]:
+        raise SystemExit("provision refused: the scrub tool's sha256 %s is not the configured %s" % (got[:16], str(cfg["tool_sha256"])[:16]))
+    r = subprocess.run(argv, capture_output=True, text=True)
+    if r.returncode != 0:   # stdout is counts only by the tool's contract; stderr may name paths, so it is not printed
+        raise SystemExit("provision refused: the content scrub exited %d (%s); counts: %s" % (
+            r.returncode, {1: "traces found", 2: "invalid run or positive control failed"}.get(r.returncode, "error"), r.stdout.strip()[-2000:]))
+    return r.stdout.strip()
 
 
 def gate_mod(gate):
@@ -167,6 +236,14 @@ def provision(a):
     bad = forbidden_present(os.path.join(top, "op", "clone"), forbid_list(a))
     if bad:   # counts only: the list itself may be custody material
         sys.exit("provision refused: %d forbidden path(s) present in the learner clone (see the custody list)" % len(bad))
+    if a.scrub_config:
+        scrub = run_scrub(a.scrub_config, os.path.join(top, "op", "clone"))
+    elif a.dev_no_scrub:
+        scrub = "NOT RUN: --dev-no-scrub (dev rehearsal, no removed family)"
+    else:
+        sys.exit("provision refused: no --scrub-config (the content scrub is required; --dev-no-scrub only for a dev rehearsal)")
+    with open(os.path.join(top, "op", "%s_scrub.txt" % a.name), "w") as f:
+        f.write(scrub + "\n")
     S = gate_mod(a.gate)
     S.provision_edv0(os.path.join(top, "root"), os.path.join(top, "d0"), a.toolchain, os.path.join(top, "op", "traffic_holdout.jsonl"),
                      quota_mb=2048, tmp_mb=1024)
@@ -176,8 +253,11 @@ def provision(a):
         os.chown(dp, LEARNER_UID, LEARNER_UID)
         for n in fns:
             os.chown(os.path.join(dp, n), LEARNER_UID, LEARNER_UID)
+    mnt = mount_of(w)
+    with open(os.path.join(top, "op", "%s_mount.json" % a.name), "w") as f:
+        json.dump({"learner_work": w, "host_mount": mnt}, f, sort_keys=True)
     print(json.dumps({"forbidden_checked": len([x for x in forbid_list(a) if x.strip() and not x.startswith("#")]),
-                      "pins": S.pins(os.path.join(top, "root"))}, default=str)[:2000])
+                      "scrub": scrub, "learner_work_mount": mnt, "pins": S.pins(os.path.join(top, "root"))}, default=str)[:3000])
 
 
 def launch(a, probe):
@@ -222,6 +302,8 @@ def parser():
     ap.add_argument("--code-dir", action="append", help="prepare: an extra research/ directory copied read-only into the learner code")
     ap.add_argument("--forbid-clone-path", action="append", help="provision: a D0-relative path that must not be in the learner clone")
     ap.add_argument("--forbid-list", help="provision: a file of D0-relative paths, one per line (custody; not in git)")
+    ap.add_argument("--scrub-config", help="provision: SCRUB-1 custody config (JSON); required unless --dev-no-scrub")
+    ap.add_argument("--dev-no-scrub", action="store_true", help="provision: dev rehearsal only, no removed family; skips the scrub (logged)")
     ap.add_argument("--toolchain", default="/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64")
     ap.add_argument("--timeout", type=float, default=8 * 3600.0)
     ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])
