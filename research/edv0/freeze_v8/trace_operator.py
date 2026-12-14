@@ -20,6 +20,8 @@ and launch are the same; these were hard-coded there and are inputs here:
                     the tool's sha differs from tool_sha256. Only the scrub's stdout (counts only) is printed. Without
                     --scrub-config provision refuses, unless --dev-no-scrub says this is a dev rehearsal with no removed family
                     (logged). The path check (--forbid-*) is not enough alone: F's text can sit in files no list names.
+  run               refuses unless provision left a scrub record (op/<name>_scrub.txt); a skipped scrub needs --dev-no-scrub again
+  .git              is always forbidden in the learner clone (KH condition b), in addition to the custody list
   --name            the learner work-dir name (default v8); the ledger is copied to TOP/op/<name>.run.jsonl
 Mount record (CF rule E3/R6): provision writes TOP/op/<name>_mount.json with the filesystem type of the learner work dir as the
 host sees it (/proc/self/mountinfo), and rehearse prints the type the learner sees for its clone. The gate supervisor mounts
@@ -109,8 +111,11 @@ def forbidden_present(clone, paths):
     return sorted(bad)
 
 
+ALWAYS_FORBIDDEN = (".git",)   # KH condition (b): no history in the learner clone, whatever the custody list says
+
+
 def forbid_list(a):
-    out = list(a.forbid_clone_path or [])
+    out = list(ALWAYS_FORBIDDEN) + list(a.forbid_clone_path or [])
     if a.forbid_list:
         with open(a.forbid_list) as f:
             out += [x.rstrip("\n") for x in f]
@@ -260,9 +265,23 @@ def provision(a):
                       "scrub": scrub, "learner_work_mount": mnt, "pins": S.pins(os.path.join(top, "root"))}, default=str)[:3000])
 
 
+def scrub_gate(top, name, dev_no_scrub):
+    """KH condition (a) on #483: `run` needs provision's scrub record. A passed SCRUB-1 report, or (dev rehearsal only) a
+    --dev-no-scrub record AND --dev-no-scrub again at run time. Returns the record line."""
+    p = os.path.join(top, "op", "%s_scrub.txt" % name)
+    if not os.path.isfile(p):
+        raise SystemExit("run refused: no scrub record %s (provision did not pass)" % p)
+    rec = open(p).read().strip()
+    if rec.startswith("NOT RUN") and not dev_no_scrub:
+        raise SystemExit("run refused: the scrub was skipped at provision (--dev-no-scrub); a run without it must say --dev-no-scrub too")
+    return rec
+
+
 def launch(a, probe):
-    S = gate_mod(a.gate)
     top = os.path.abspath(a.top)
+    if not probe:
+        scrub_gate(top, a.name, a.dev_no_scrub)
+    S = gate_mod(a.gate)
     root, code = os.path.join(top, "root"), os.path.join(top, "code")
     argv = [os.path.join(code, "v8_probe.py"), a.name] if probe else run_argv(code, root, a.name, a)
     if not probe:
@@ -303,7 +322,8 @@ def parser():
     ap.add_argument("--forbid-clone-path", action="append", help="provision: a D0-relative path that must not be in the learner clone")
     ap.add_argument("--forbid-list", help="provision: a file of D0-relative paths, one per line (custody; not in git)")
     ap.add_argument("--scrub-config", help="provision: SCRUB-1 custody config (JSON); required unless --dev-no-scrub")
-    ap.add_argument("--dev-no-scrub", action="store_true", help="provision: dev rehearsal only, no removed family; skips the scrub (logged)")
+    ap.add_argument("--dev-no-scrub", action="store_true", help="provision and run: dev rehearsal only, no removed family; skips the scrub "
+                    "(logged); run then needs it too")
     ap.add_argument("--toolchain", default="/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64")
     ap.add_argument("--timeout", type=float, default=8 * 3600.0)
     ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])

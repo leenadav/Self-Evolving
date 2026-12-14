@@ -80,7 +80,7 @@ class Forbidden(unittest.TestCase):
             fh.write("x/y\n# c\nz\n")
         try:
             a = argparse.Namespace(forbid_clone_path=["q"], forbid_list=fh.name)
-            self.assertEqual(T.forbid_list(a), ["q", "x/y", "# c", "z"])
+            self.assertEqual(T.forbid_list(a), [".git", "q", "x/y", "# c", "z"])
         finally:
             os.unlink(fh.name)
 
@@ -145,6 +145,35 @@ class Scrub(unittest.TestCase):
                 T.provision(a)
             self.assertIn("traces found", str(cm.exception.code))
             self.assertFalse(os.path.exists(os.path.join(td, "root")))
+
+
+class RunNeedsScrub(unittest.TestCase):
+    """KH condition (a): run refuses without provision's scrub record; a skipped scrub needs --dev-no-scrub at run too."""
+
+    def test_record_required(self):
+        with tempfile.TemporaryDirectory() as td:
+            os.makedirs(os.path.join(td, "op"))
+            with self.assertRaises(SystemExit):
+                T.scrub_gate(td, "v8", False)
+            open(os.path.join(td, "op", "v8_scrub.txt"), "w").write("NOT RUN: --dev-no-scrub\n")
+            with self.assertRaises(SystemExit):
+                T.scrub_gate(td, "v8", False)
+            self.assertTrue(T.scrub_gate(td, "v8", True).startswith("NOT RUN"))
+            open(os.path.join(td, "op", "v8_scrub.txt"), "w").write('{"hits": 0}\n')
+            self.assertEqual(T.scrub_gate(td, "v8", False), '{"hits": 0}')
+
+    def test_launch_refuses_before_any_gate_call(self):
+        with tempfile.TemporaryDirectory() as td:
+            a = args(top=td, gate=os.path.join(td, "no-gate"), dev_no_scrub=False, name="v8")
+            with self.assertRaises(SystemExit) as cm:
+                T.launch(a, False)
+            self.assertIn("no scrub record", str(cm.exception.code))
+
+    def test_git_is_always_forbidden(self):
+        with tempfile.TemporaryDirectory() as td:
+            os.makedirs(os.path.join(td, ".git"))
+            a = argparse.Namespace(forbid_clone_path=None, forbid_list=None)
+            self.assertEqual(T.forbidden_present(td, T.forbid_list(a)), [".git"])
 
 
 class Mount(unittest.TestCase):

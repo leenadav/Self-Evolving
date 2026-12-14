@@ -68,7 +68,7 @@ Tools: `research/edv0/tools/freeze_record.py` (closure rows, tree ids, flag inve
 | C1 | Every option added since 3cf192d is opt-in | `freeze_record.py flags --rev HEAD --prev 3cf192db` | 18 new options. 16 opt-in. `--need` (2) and `--threshold-timeout` (60) were checked by hand: each equals the old hard-coded value |
 | C2 | Flag-off ledger identity with the previous freeze on the dev sets (b6 = b6d style) | `determinism_pair.py`; REGRESS-1/2 method at the final head | REGRESS-1/2 passed on 6b803b79 only |
 | C3 | The counted flag set: every opt-in option stated on/off with its value; unlisted = off | prereg + run_start check | OPEN after A1-A4 |
-| C4 | SYSTEM driver counted-adapter option (R4) | tier-2 PR: opt-in, off byte-identical, check_setup refuses a mismatch | patch 973cf49 (project folder `freeze_v8/c4/`): OFF = b6d (norm 12963502...); ON differs only in run_start adapter_meta on dev set 1. PR after #483 |
+| C4 | SYSTEM driver counted-adapter option (R4) | tier-2 PR: opt-in, off byte-identical, check_setup refuses a mismatch | patch 973cf49 (project folder `freeze_v8/c4/`): OFF = b6d (norm 12963502...); ON differs only in run_start adapter_meta on dev set 1 (stub gate only; NOT counted-ready until a real-gate rehearsal with the flag ON, KH). CF + KH OK on the patch. PR after #483 |
 | C5 | Stripped tree and stripped PROTOCOLS.md (R5): deletion list with shas, non-F byte-equality hash list, history scrub, new supplied-knowledge sha in run_start | Loop lane (dev) and leak-check lane (counted) | OPEN |
 
 ## D. Determinism
