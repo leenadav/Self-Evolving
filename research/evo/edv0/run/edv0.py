@@ -154,7 +154,7 @@ class Run(object):
                  threshold_scope="localized", threshold_status=False, threshold_timeout=60, probe_triage=False, route_search=False, typed_admission=False, meters=False,
                  typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None, replay_timeout_budget=None, loc_widen="none",
                  d0_signal_record=False, replay_call_cap=None, timeout_site=False,
-                 parent_relative_cap=False, chunk_walls=False, gap_kind="none", candidate_hook=None, synth="off"):
+                 parent_relative_cap=False, chunk_walls=False, gap_kind="none", candidate_hook=None, synth="off", dev_projection="serve"):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -176,6 +176,13 @@ class Run(object):
         if synth != "off" and getattr(gate, "timeout_s", None) is not None:
             raise ValueError("synth is dev-only: refused with the isolated gate (a counted run)")
         self.synth = synth
+        # dev-only opt-in: what dev_verify reads (adapter.dev_projection); "engine" = the engine's final observation, which keeps a
+        # label with no catalog entry. Refused with the isolated gate (a counted run). "serve" = nothing changes.
+        if dev_projection not in ("serve", "engine"):
+            raise ValueError("dev_projection %r not in ('serve', 'engine')" % (dev_projection,))
+        if dev_projection != "serve" and getattr(gate, "timeout_s", None) is not None:
+            raise ValueError("dev_projection is dev-only: refused with the isolated gate (a counted run)")
+        self.dev_projection = dev_projection
         assert after_reject in ("continue", "stop")   # "stop": the 84cab5c behaviour (one gate submission per gap), for comparison
         self.after_reject = after_reject
         assert witness_order in ("dev_first", "recheck_first")   # Option B (Lee 2 Dec 19:44Z); "recheck_first" = the f0de126 order
@@ -284,6 +291,8 @@ class Run(object):
         self.ad, self.gate, self.cap, self.seed, self.labels = adapter, gate, cand_cap, seed, labels
         if self.replay_call_cap is not None:
             self.ad.replay_call_cap = self.replay_call_cap   # dev_verify's two projections only (adapter.dev_verify passes it); off = untouched
+        if self.dev_projection != "serve":
+            self.ad.dev_projection = self.dev_projection     # dev_verify's two projections only; off = untouched
         if self.parent_relative_cap:
             self.ad.parent_relative_cap = True    # dev_verify's candidate projection only; off = untouched
         if self.chunk_walls:
@@ -319,7 +328,8 @@ class Run(object):
                                                        **({"gap_kind": gap_kind} if gap_kind != "none" else {}),
                                                        **({"candidate_hook": [{"source": h.get("source"), "diff_sha256": sha(h["diff"])}
                                                                               for h in self.candidate_hook]} if self.candidate_hook else {}),
-                                                       **({"synth": self.synth} if self.synth != "off" else {})})
+                                                       **({"synth": self.synth} if self.synth != "off" else {}),
+                                                       **({"dev_projection": self.dev_projection} if self.dev_projection != "serve" else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):

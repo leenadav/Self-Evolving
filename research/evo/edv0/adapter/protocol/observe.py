@@ -63,6 +63,23 @@ def project(result):
     return "; ".join(parts)
 
 
+def project_engine(result):
+    """Dev-only opt-in projection (--dev-projection engine): the engine's own final observation (status + application_protocol, the
+    field the v2 gate's label_of reads), not the serve record's client_protocol. A label with no catalog entry is kept here, where the
+    serve projection drops it to "!identified". Same "<status>[ <protocol>]" shape as project(); errors and unsupported as project()."""
+    if not isinstance(result, dict) or result.get("error") or result.get("unsupported"):
+        return project(result)
+    obs = [e.get("observation") for pk in (result.get("packets") or []) for e in (pk.get("events") or []) if e.get("observation")]
+    o = result.get("final") or (obs[-1] if obs else None)
+    if not o:
+        return "!no_observation"
+    st = o.get("status") or "none"
+    if st != "identified":
+        return "!" + st
+    ap = F.norm(o.get("application_protocol"))
+    return "%s %s" % (st, ap) if ap else "!identified"
+
+
 def directions(result):
     """Per-direction answer of the first flow record: {"client": {"status", "protocol", "family"}, "server": {...}}, plus the record's
     reasons (the engine's own words). Empty dict when there is no record."""
@@ -123,8 +140,10 @@ def run_cases(binary, cases, timeout=300, chunk_caps=None, chunk_walls=None):
     return out
 
 
-def project_bytes(binary, items, timeout=300, raw=None, chunk_caps=None, chunk_walls=None):
-    """items: [(id, evo-input bytes)] -> {id: projection}. If raw is a dict, it also receives {id: replay result}."""
+def project_bytes(binary, items, timeout=300, raw=None, chunk_caps=None, chunk_walls=None, mode="serve"):
+    """items: [(id, evo-input bytes)] -> {id: projection}. If raw is a dict, it also receives {id: replay result}. mode "engine"
+    (dev-only opt-in) projects with project_engine; the default "serve" is unchanged."""
+    pf = {"serve": project, "engine": project_engine}[mode]
     cases, proj = [], {}
     for iid, data in items:
         c = FR.to_session_case(iid, data)
@@ -138,7 +157,7 @@ def project_bytes(binary, items, timeout=300, raw=None, chunk_caps=None, chunk_w
     if chunk_walls is not None:
         kw["chunk_walls"] = chunk_walls
     for iid, res in run_cases(binary, cases, timeout, **kw).items():
-        proj[iid] = project(res)
+        proj[iid] = pf(res)
         if raw is not None:
             raw[iid] = res
     return proj
