@@ -1,11 +1,12 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.2, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.3, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
 v5.2 makes the CF's five last points (16:57Z): the fallback label, generated rows, the shuffle wording, the sign-test
 counts, and the blocking open items. The CF calls it acceptable as a draft for Lee's card.
+v5.3 adds the label-source rule from red-team RT-1 (stricter only; no bar changes).
 Part A is only a reference to the CF's signed Day 4 rule. Part B, the counted run, takes effect only with Lee's
 signature by card (target Fri 18 Dec), and only after a Day 4 GO. Counts only. This file names no family. Items owned
 by another lane are marked **[D: owner]**.
@@ -147,6 +148,12 @@ not reachable under the current gate. This is not a failure of the engine.
 - A generated row must be a **new base payload**. A generated row within NEAR of a frozen row or a dev row joins that
   row's group and adds no group.
 - The report gives the number of groups that come from frozen rows and from generated rows, per split.
+- **Label source** (RT-1): no row in the gate holdout or the scoring split may take its label from running a detector
+  that contains F's rules, because that label comes from the very rule being re-derived. Generated rows are labelled by
+  their recipe. Detector-labelled rows may appear only in the dev split, and they are counted there separately.
+- Known when this was written (RT-1, PR #485): on dev set 1, a profile learned on one row source recalled 56 of 82 rows
+  from the other source, against 79 of 82 leave-one-stem-out. The report therefore gives recall per row source
+  (frozen cases, generated) as well as pooled.
 - Traffic is never added for one family after a count.
 
 **Minimums are final.** They are fixed in this text before any pool census count, and they are never lowered after one.
