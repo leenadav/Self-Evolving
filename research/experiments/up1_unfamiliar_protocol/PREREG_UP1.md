@@ -1,10 +1,13 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v3.2, 14 Dec 2026 (v3.1 plus the red-team wording points on §A5, §A7, §B2 and §B7), written for the PI. **Not decisive and not frozen.** It needs the CF's review first. Part A, the
-Day 4 dev rule, is then hashed into the key holder's ledger on Tue 15 Dec, before any output of the synthesis operator on
-a whole-family dev gap exists. Part B, the counted run, takes effect only with Lee's signature by card (target Fri
-18 Dec), and only if Part A has returned PASS. Counts only. This file names no family. Items owned by another lane are
-marked **[D: owner]**. Numbers I propose and that still need a ruling are marked **[PROPOSED]**.
+DRAFT v4, 14 Dec 2026, written for the PI. **Not decisive and not frozen.** It needs the CF's review first.
+
+v4 replaces the old Part A. The CF found that Part A contradicted the CF's Day 4 rule: it judged the contaminated set-1
+families, and it used different bars. Part A is now only a reference to that rule and restates none of its bars.
+
+Part B, the counted run, takes effect only with Lee's signature by card (target Fri 18 Dec), and only after the Day 4
+rule returns GO. Counts only. This file names no family. Items owned by another lane are marked **[D: owner]**. Numbers
+I propose and that still need a ruling are marked **[PROPOSED]**.
 
 Context: roadmap https://claude.ai/artifact/7XwDYSG77h5VdM6e3cnQ9P (claim section, CF-reviewed); week goal (Lee, 14 Dec
 16:37Z): reach the goal without shortcuts or cheating, keep verification unchanged, and report honestly if the goal is
@@ -14,12 +17,12 @@ not reached.
 
 | Earlier failure mode | Where it came from | What UP-1 does instead |
 |---|---|---|
-| Every drawn gap was unreachable (0 of 6, 0 of 3 tested, then 1 of 5) and two environments were spent finding out | Gaps were drawn before anyone measured whether the loop's operators could reach them on similar dev gaps | The Day 4 dev rule (Part A) stands in for reachability, measured on burned families. A held-out family is spent only after a dev PASS (§A5). |
+| Every drawn gap was unreachable (0 of 6, 0 of 3 tested, then 1 of 5) and two environments were spent finding out | Gaps were drawn before anyone measured whether the loop's operators could reach them on similar dev gaps | The CF's Day 4 rule (Part A) stands in for reachability, measured on burned families. A pool family is spent only after a Day 4 GO. |
 | Validity floors failed after the draw (observability, M1 projection) | The floors were applied to drawn gaps, so a failed floor burned the environment | The structural feasibility test (§B2) runs on the whole unburned pool before the draw and reports counts only. The holdout minimum is a draw condition, so a family below it is never drawn. |
 | The site enumerator covered only the stream path, so 10 of 15 families had no site | The tool had no test against the pool's transports | The scope test S_L has its own self-test and is run by the KH on dev families with known answers before it is applied to the pool (§B2). |
 | A family was named to the PI twice (two D6 breaches) | Naming rules were stated, but no consequence was fixed in advance | Naming before the freeze is VOID. Naming after the freeze is a disclosure, because the frozen engine can no longer change (§B8). |
 | The prereg grew to about 100 KB and was never signed | Rulings were appended to it inline | This file holds only rules. Rulings go in a separate amendment log, each amendment listed with the hash of the file it amends (§B10). |
-| A rule-selected lever risked being picked from counts | The dev results were also the tuning data | The operator and the arms are frozen at the Day 4 decision. Dev results are SELECTED-ON and are never evidence (§A6). |
+| A rule-selected lever risked being picked from counts | The dev results were also the tuning data | The operator and the arms are frozen at the Day 4 decision. Dev results are SELECTED-ON and are never evidence (§B0). |
 | The P4 "not worse" reading was not a test | The paired n was too small | One pre-named contrast with a margin; a tie counts as failure (§B6). |
 
 ## 1. Claim (the CF-reviewed roadmap wording, scoped)
@@ -45,103 +48,27 @@ Scope, stated beside every result:
   the engine re-derives a profile from the family's own test suite. It does not show that it learns from natural
   traffic. The report says this beside the result.
 
-## Part A: Day 4 dev decision rule (frozen Tue 15 Dec, decided Thu 17 Dec)
+## Part A: the Day 4 decision (by reference)
 
-### A1. What is frozen, and when
-At the Part A hash, which must come before any synthesis-operator output on a whole-family dev gap:
-- This Part A text.
-- The list of dev families (§A2).
-- The budget (§A4).
-- The bars (§A3).
-- The rule for choosing the strongest baseline (§A5).
+The Day 4 decision is made under the CF's rule `/mnt/project-files/edv0/day4/DAY4_RULE_REV2.md` (revision 2, sha256
+414725f1696e348007b2f72e889077061cbdb2d3d49d76dce48ba77f093d5d69 as read on 14 Dec ~16:50Z). The pin becomes final once
+the CF confirms and ledgers the final text. If the CF ledgers a different sha, this reference moves to that sha by
+amendment, before any decision-set result exists.
 
-At the Thu decision run, frozen by sha in the ledger before the run starts:
-- The synthesis operator (SYNTH-1) and the engine head.
-- Every baseline arm.
-- The profile language L and its scope test S_L.
+This file restates none of that rule's data, bars, entrants, ordering or decision. Where the two texts differ on Day 4,
+the Day 4 rule governs. Part B needs a GO under it (§B1, step 1).
 
-Any change after that is a new decision under a new card. It is never a patch.
+## Part B: the counted run (signed by Lee, target Fri 18 Dec)
 
-**Known when Part A is written** (disclosed, so that nothing seen before the hash is mistaken for a blind result):
-- Dev set 1 closes 2 of 5 single-site knockouts, and dk3, dk4 and DK5 close 0.
-- GEN-MISS-1: the true edit was never generated in 5 of 5 cases.
-- E2E-1 and E2E-1b ended INCONCLUSIVE.
-- No whole-family gap has been run.
-- VS-1 (Wed) uses a stub or manual synthesis hook. Its stage results are plumbing checks, not operator results, and are
-  not inputs to this rule.
-
-### A2. Dev families
-The three dev set 1 families, already burned and public by design, each with its rules removed entirely as WHOLE-FAMILY-1
-specifies **[D: Loop lane, CF ruling R1]**. No dk3, dk4 or DK5 family is used, and no drawn or hidden family is used.
-
-For each dev family, the Loop lane splits its dev traffic once, with a seed fixed at the Part A hash:
-- A **dev-A split**, which the engine and the arms see. It is labelled with an opaque token, never the family name.
-  Its rows are stripped to {input id hash, transport, hex, label}: no source, no case id, no family_case (RT-0 F4).
-- A **dev-B split**, which neither sees. The Day 4 numbers are read on dev-B only (RT-0 F5).
-- **Both splits are grouped** by payload and by case-id stem (RT-0 F1). No byte-identical payload is in both splits, and
-  all variants of one case stem fall in one split. Recall is also reported on the dev-B payloads that are not within 2
-  bytes of any dev-A payload.
-
-For the three dev families, the catalog and content-pack residue that RT-0 F3 lists (profile strings, ports,
-descriptions, aliases, removal comments) is recorded as a **known inflation** of any dev result, unless WHOLE-FAMILY-1
-blanks it first.
-
-**Caveat, stated here and in the report:** SYNTH-1 is designed on these same three families. The dev result is
-therefore in-sample and optimistic. A FAIL is informative; a PASS licenses spending one family and nothing more.
-
-### A3. Per-family dev pass
-A dev family passes when all of the following hold on its dev-holdout (point estimates, because the dev holdouts may be
-small):
-1. At least one change is admitted by the isolated gate in trace mode, under the proposed B2 scope.
-2. Recall on F flows is at least 0.90.
-3. Precision is at least 0.95.
-4. At most 1% of the dev negatives are labelled with the family's token.
-5. The admitted detector has 0 regressions on every other family's frozen cases.
-6. The vacuous-guard and length-probe checks are clean.
-
-These point bars sit above the counted lower-bound bars of §B6. At n = 30, a recall of 28 of 30 is the least that meets
-the counted bar, and that is 0.93 as a point estimate. A family below them on dev is very unlikely to pass when counted.
-
-### A4. Budget (equal for the engine and for every arm)
-- **64 charged checks per gap**, which is the frozen cap rule, unchanged.
-- **10,000 CPU seconds per gap.** The rule is twice the most expensive gap the Engineer measured in recorded EDv0 runs
-  (4,842 CPU s; DK5 dev set, cap 64, the prB OFF arm; read with acq_metrics.py, PR #476), rounded up. It is fixed from
-  those cost records only, before any synthesis output exists. CPU is the metered unit, because the ledger records no
-  wall time. An arm that reaches either cap stops on that gap.
-- The same replay call cap as the frozen v8 head.
-- Meters are on (`--meters`) in every Part A and Part B run, so that replays are counted and not estimated.
-- The same dev-train inputs.
-
-An arm that hangs is charged the full cap. Budgets are fixed in the Part A record, never after a result.
-
-### A5. Decision (Thu 17 Dec, by the Loop lane, recomputed by the CF)
-- The **strongest baseline** is the arm with the most dev families passing among the following:
-  - the NEWPROTO-ARMS (signature extraction, prefix matcher) **[D: Baselines]**;
-  - CONVENTIONAL;
-  - **MEMORISE-PREFIX**, a prefix lookup table of the dev-A payloads, and **MEMORISE-NN**, which labels an input that is
-    the same length as a dev-A payload and within Hamming distance 2 of it (RT-0 F1).
-
-  **MEMORISE-EXACT** is reported as a sanity row only and is not eligible. On payload-grouped splits it scores 0 by
-  construction, so a 0 there is not evidence that the engine beats a real baseline. Ties go to the higher pooled dev-holdout recall, then
-  to the listed order. It is chosen by this rule on dev and is never recomputed after the draw.
-- **PASS** requires all of:
-  1. The engine passes at least 2 of the 3 dev families.
-  2. Either the engine passes strictly more dev families than the strongest baseline, or the counts are equal and, on the
-     pooled dev-holdout flows, the one-sided exact sign test on the discordant flows has p ≤ 0.05 in the engine's
-     favour.
-  3. The label-permuted negative control (§B7), run on every dev family under the same budget, admits nothing.
-  4. A determinism replay of one dev family gives byte-identical normalised ledgers.
-- Anything else is **STOP**. No family is spent, no prereg card is sent to Lee for signature, and the honest report
-  gives the furthest stage reached. A STOP is final for this week. It is not rerun with a changed operator before Lee
-  decides by card.
-
-### A6. Rules on the dev results
-- The number of candidate profiles the engine generated and dev-checked before each admission is recorded, so that the
+### B0. Rules carried over from the dev stage
+- The dev and Day 4 results are SELECTED-ON. No lever, threshold, budget or bar for Part B may be chosen from them.
+  Whatever Day 4 shows, the Part B bars stay as written.
+- The engine records how many candidate profiles it generated and dev-checked before each admission, so that the
   selection pressure is visible (RT-0 F5).
-- The dev results are SELECTED-ON. No lever, threshold, budget or bar may be chosen from them for Part B.
-- Whatever Part A shows, the Part B bars stay as written.
+- The engine and the arms that enter Part B are exactly the Day 4 entrants, frozen by sha. Any change after the
+  Thursday freeze is a new decision under a new card.
 
-### A7. Keeping the counted pool clean (RT-0 F6)
+### B0a. Keeping the counted pool clean (RT-0 F6)
 - Acquisition and synthesis dev work uses only burned families.
 - Any run that touches all families (for example dev_traffic_full or the full cases.json) is declared in its PR.
 - Before the draw, the KH lists, counts only, every unburned family that a synthesis or acquisition dev run used as a
@@ -149,10 +76,9 @@ An arm that hangs is charged the full cap. Budgets are fixed in the Part A recor
 - A family seen only as a negative, for example in the control sample of all families that make_traffic adds to every
   dev file, stays feasible. This is a structural exclusion, made before the draw.
 
-## Part B: the counted run (signed by Lee, target Fri 18 Dec)
 
 ### B1. Order of operations. Each step needs the one before it.
-1. Part A PASS, recomputed by the CF.
+1. A Day 4 GO under the rule pinned in Part A, recomputed by the CF.
 2. The B2 gate-scope change: the falsifier's review, Lee's card and the CF's clearance, plus the regression test showing
    that the new scope gives the same verdicts as the old scope on every existing family and case **[D: KH, Lee, CF]**.
 3. The v8 freeze of the engine and the arms, arms parity, an isolated-gate trace and a determinism check
@@ -176,21 +102,23 @@ not reachable under the current gate. This is not a failure of the engine.
   - (b) The holdout minimum (§B3) can be met.
   - (c) The whole-family removal builds offline and leaves every other family's frozen answers unchanged on D0.
   - (d) The family was never a synthesis or acquisition dev target, and no builder inspected its per-label results
-    (§A7).
+    (§B0a).
 - **Draw:** one family, chosen by a salted order over the feasible set. The salt is committed in the KH ledger before S_L
   runs.
 - If no family is feasible, there is no draw. The report gives the counts.
 - No redraw for any reason after the draw. A second family is spent only under a new Lee card.
 
 ### B3. Data
-- **Dev split, which the engine and the arms see:** labelled F flows from the KH's generator, at least 16 unique inputs
-  **[PROPOSED]**, plus the shared negative sets that every arm already sees. The F label is an opaque token. The engine
+- **Dev split, which the engine and the arms see:** labelled F flows from the KH's generator, at least 16 positive payload
+  groups **[PROPOSED]**, plus the shared negative sets that every arm already sees. The F label is an opaque token. The engine
   gets no family name, no PROTOCOLS.md text about F, and no description of F's rules or constants.
-- **Holdout, held in KH custody:** at least 30 unique positive F payloads, grouped by payload and by case-id stem as in
-  §A2. No holdout payload is byte-identical to a dev payload, and the variants of one stem never straddle the split. It includes F's frozen reference inputs where they exist, as a source independent of the generator.
+- **Grouping:** the splits use the Day 4 rule's NEAR and GROUPS definitions unchanged: Levenshtein distance at most 2,
+  merged with the case-id stem, one side per group, and the split seed fixed in the KH ledger first. Recall is measured
+  on UNSEEN holdout positives, as defined there.
+- **Holdout, held in KH custody:** at least 30 unseen positive F payloads. It includes F's frozen reference inputs where they exist, as a source independent of the generator.
   It also has at least 300 unique negative inputs: other families' flows (including any that share F's transport or port)
   and the unknown and negative sets. The labels come from the KH's records only.
-- Dev rows are stripped to {input id hash, transport, hex, label}, as in §A2.
+- Dev rows are stripped to {input id hash, transport, hex, label}: no source, no case id, no family_case (RT-0 F4).
 - A family whose holdout cannot meet these minimums is infeasible (§B2 b). It is never drawn and then padded.
 
 ### B4. Custody of the starting detector and of the engine
@@ -214,12 +142,25 @@ not reachable under the current gate. This is not a failure of the engine.
 
 ### B5. Arms and budget
 The run has three arms:
-- The engine, at the frozen v8 head with SYNTH-1 on.
-- The strongest baseline, chosen in §A5.
+- The engine: the Day 4 GO entrant, at its frozen sha.
+- The strongest baseline: the best arm in the Day 4 evaluation, by that rule's ordering. It is fixed from Day 4 and
+  never recomputed after the draw. The MEMORISE arm takes part as defined there.
 - The negative control (§B7).
 
 All three run under the same budget, the same cap, the same dev split and the same gate, sequentially, with one arm per
 process. The arms are never tuned on F.
+
+**Budget (equal for every arm):**
+- **64 charged checks per gap**, which is the frozen cap rule, unchanged.
+- **10,000 CPU seconds per gap.** The rule is twice the most expensive gap the Engineer measured in recorded EDv0 runs
+  (4,842 CPU s; DK5 dev set, cap 64, the prB OFF arm; read with acq_metrics.py, PR #476), rounded up. It is fixed from
+  those cost records only, before any synthesis output exists. CPU is the metered unit, because the ledger records no
+  wall time. An arm that reaches either cap stops on that gap.
+- The same replay call cap as the frozen v8 head.
+- Meters are on (`--meters`) in every Part B run, so that replays are counted and not estimated.
+- The same dev split.
+
+An arm that hangs is charged the full cap. Budgets are fixed in this text before the draw, never after a result.
 
 ### B6. Success (every point is needed; failing any one is FAILED, not a partial success)
 1. **Admission.** At least one change from the engine is admitted by the real isolated gate under the approved B2 scope,
@@ -285,7 +226,7 @@ dev check, gate, retention, holdout bars, or the contrast.
 
 ### B9. Stop rules
 In each case below, the report gives the furthest stage reached and does not narrow the claim:
-- **Thu 17 Dec:** a Part A STOP, or B2 not cleared. No family is spent.
+- **Thu 17 Dec:** a Day 4 STOP or NOT DECIDABLE, or B2 not cleared. No family is spent.
 - **Fri 18 Dec:** the v8 freeze, arms parity, gate trace or determinism check fails. No counted run.
 - **No signature:** no draw.
 - **No feasible family:** no draw, and counts only are reported.
@@ -307,7 +248,7 @@ In each case below, the report gives the furthest stage reached and does not nar
    synthesized profile whose label is correct but whose other answer fields differ would count as a regression, which
    would make points 1 and 4 unreachable by construction. The B2 proposal must settle whether F's frozen cases are
    judged at label level while every other family stays exact. This text does not decide it.
-3. Settled in v3: 64 checks and 10,000 CPU s per gap (§A4). A whole family may need more inputs than a single-site
+3. Settled in v3: 64 checks and 10,000 CPU s per gap (§B5). A whole family may need more inputs than a single-site
    knockout. If it does, the budget is still not changed after any result.
 4. The minimums of 16 dev inputs, 30 positive holdout inputs and 300 negative holdout inputs are proposed. The KH's
    whole-family feasibility census may show that the pool cannot meet them. If so, the minimums are lowered only before
@@ -317,6 +258,6 @@ In each case below, the report gives the furthest stage reached and does not nar
    - Every constant comes from traffic of the label's positives.
    - S_L holds at most 6 candidates per gap. Each built candidate is charged as one check.
 
-   Part A freezes the rule that L, its caps and S_L are frozen by sha at the Thu operator freeze at the latest. Earlier
+   L, its caps and S_L are frozen by sha at the Thu operator freeze at the latest. Earlier
    changes are logged with their reasons. The scope test of §B2 (a) asks whether F's current rules are expressible in
    L as frozen.
