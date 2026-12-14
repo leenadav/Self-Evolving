@@ -238,6 +238,7 @@ else:
                                           crit["exclude_min"])
         with open(os.path.join(a.private, crit["holdout_file"])) as f:
             hold, OWN = hs.parse_rows(f.read().splitlines(), crit["f_label"])
+        hs.check_token(crit["f_label"], cases_doc["cases"], cmp_.family_of)
         OWN_COUNTS = hs.check_minimums(OWN, crit["f_label"], crit["f_holdout_min"], crit["neg_min"], crit["dev_min"])
     except hs.ScopeError as e:
         out("ERROR", "A:" + e.code)
@@ -294,6 +295,8 @@ else:
     parent = rep
     with open(pc, "w") as f:
         json.dump(parent, f)
+if V2 and hs.token_in_parent(crit["f_label"], parent, label_of):
+    out("ERROR", "A:f-label-in-parent")
 st, cand = job(rid + "-cand", "build-replay", admitted + [req["diff"]])
 if not st["ok"] or cand is None:
     out("REJECT", "build:failed %s" % st.get("stage"), {"capability_value": None, "dataplane_perf": None})
@@ -323,7 +326,8 @@ if V2:
     gain += own_gain
     metrics["capability_value"]["holdout_gain"] = gain
     metrics["capability_value"]["holdout_size"] = len(hold) + own_m["holdout_rows"]
-    metrics["holdout_scope"] = dict(own_m, scope=hs.SCOPE, own_gain=own_gain, excluded_cases=len(EXCLUDED),
+    # inside capability_value: gate_server copies that field (not other top-level keys) into the ledger, never into a view
+    metrics["capability_value"]["holdout_scope"] = dict(own_m, scope=hs.SCOPE, own_gain=own_gain, excluded_cases=len(EXCLUDED),
                                     regressed=own_regress[:50], minimums=OWN_COUNTS)
 # The added checks run on every candidate that built, before the retention and gain verdicts (whose numbers are already in the
 # metrics): so the ledger shows what each added check says about every built candidate, and a reject names the added check first.

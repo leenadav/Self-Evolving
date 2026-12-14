@@ -63,9 +63,16 @@ Each part below follows one of the KH's three conditions (14 Dec).
   the one family `x`. At e5c0f90, 22 of 91 families have more than one label. A family's removed rules serve all of its
   versions, so the exclusion must cover every label of the family. A one-label exclusion would leave the sibling versions under
   exact retention, and they would fail it.
+  CF(3): the Day 4 rule and UP-1 must define "F's complete set" with this same `family_of` (protocol-detector
+  `migration/parity/compare.py`). The card states this. A different grouping in the prereg would make the gate's exclusion
+  check disagree with the prereg's F.
 - **Gain** counts holdout-split rows where the candidate matches the truth and the parent did not, which is the v1 definition.
   `min_holdout_gain` is unchanged.
-- **Metrics** are logged in the ledger and never shown to the learner: rows, F holdout rows, F true positives, false negatives
+- **F's token (CF 1):** two cases are an ERROR. `A:f-label-collides` is raised when the token equals a frozen case label or
+  shares its family; it is checked at load. `A:f-label-in-parent` is raised when the parent D_k emits the token on any input;
+  it is checked after the parent replay.
+- **Metrics** sit under `capability_value.holdout_scope`. gate_server copies that field into the gate-private ledger; it never
+  copies it into a view. They are never shown to the learner: rows, F holdout rows, F true positives, false negatives
   and false positives, negatives, regressions, and parent F rows that the parent identified as another protocol. The CF computes
   the prereg's precision and recall bars from these.
 - **Parent cache:** in v2, the parent's cached replay is keyed by the input file as well, so a v1 cache entry never serves a v2
@@ -83,10 +90,11 @@ Each part below follows one of the KH's three conditions (14 Dec).
 
 ## Evidence (this head)
 
-- `tests/test_holdout_scope.py`: 14 tests pass, with no root and no Go.
+- `tests/test_holdout_scope.py`: 16 tests pass, with no root and no Go.
   - Flags-off identity: main's backend (a pinned copy at sha256 727ef124…) and this backend print the same verdict line and
     write byte-identical metrics on 4 scenarios (accept, retention, no gain, go test).
-  - v2: the minimums are checked before any replay; the reject reason carries only the count; the new family is credited; a false F label on a negative is rejected; a dev row moved to a wrong label is rejected; an
+  - v2: a token collision and a token in the parent are each an ERROR; the own-row keys never reach a learner-visible path;
+    the minimums are checked before any replay; the reject reason carries only the count; the new family is credited; a false F label on a negative is rejected; a dev row moved to a wrong label is rejected; an
     empty F holdout is rejected; no gain is still rejected; three bad exclusion shapes are each an ERROR; retention on other
     families is still exact.
 - `tests/test_gate_isolation.py`: 26 of 26 pass, as root.
@@ -107,6 +115,16 @@ Each part below follows one of the KH's three conditions (14 Dec).
    SCRUB-1 with its positive control.
 4. **Record citation.** Every counted record cites the sha256 of the backend files it ran: `edv0_backend.py` and
    `holdout_scope.py`.
+
+## What "gate admitted" does and does not mean
+
+A v2 admission means the gate's own checks passed on the gate holdout. It is **not** the UP-1 precision and recall bar. That bar
+is scored on a separate scoring split and is never pooled with the gate holdout.
+
+Any later v2 use needs three steps first:
+- a new freeze;
+- an isolated-gate trace on the v2 criteria;
+- the CF's recompute.
 
 ## Out of scope
 

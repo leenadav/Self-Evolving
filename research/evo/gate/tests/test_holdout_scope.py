@@ -243,7 +243,7 @@ class ScopeV2(unittest.TestCase):
         self.assertTrue(line.startswith("ACCEPT"), line)
         m = json.loads(metrics)
         self.assertEqual(m["capability_value"]["holdout_gain"], 2)
-        hsm = m["holdout_scope"]
+        hsm = m["capability_value"]["holdout_scope"]
         self.assertEqual((hsm["f_tp"], hsm["f_fp"], hsm["f_holdout_rows"], hsm["neg_rows"], hsm["dev_rows"], hsm["excluded_cases"]),
                          (2, 0, 2, 2, 1, 2))
         blob = json.dumps(seen)
@@ -280,7 +280,7 @@ class ScopeV2(unittest.TestCase):
         import gate_server
         view = gate_server.Gate.learner_view(*line.split(" ", 1))
         self.assertEqual(view, (False, "reject: rejected by B"))
-        self.assertEqual(len(json.loads(metrics)["holdout_scope"]["regressed"]), 2, "the row keys stay in the gate-side ledger")
+        self.assertEqual(len(json.loads(metrics)["capability_value"]["holdout_scope"]["regressed"]), 2, "the row keys stay in the gate-side ledger")
 
     def test_no_gain_still_rejected(self):
         self.assertTrue(self.run_v2()[0].startswith("REJECT B:no-holdout-gain"))
@@ -293,6 +293,35 @@ class ScopeV2(unittest.TestCase):
     def test_retention_still_exact_on_other_families(self):
         line = self.run_v2(e1e1=(ans(None), ans("T7")), b1b1=(ans("beta"), ans("beta", "other words")))[0]
         self.assertTrue(line.startswith("REJECT B:retention 1"), line)
+
+
+    def test_token_collision_and_token_in_parent_are_errors(self):
+        """CF(1): F's token may not be a frozen label or share its family, and the parent must never emit it."""
+        with tempfile.TemporaryDirectory() as td:
+            line = Gate(td, self.B, holdout=V2_HOLD, exclude=["d/f1", "d/f2"], answers=v2_answers(),
+                        crit_extra={"f_label": "beta"}).run()[0]
+        self.assertEqual(line, "ERROR A:f-label-collides")
+        self.assertEqual(self.run_v2(e4e4=(ans("T7"), ans("T7")))[0], "ERROR A:f-label-in-parent")
+
+    def test_row_keys_never_reach_a_learner_visible_path(self):
+        """CF(4): the own-row keys live in the backend's metrics (state/work/<rid>, gate-private) and, through capability_value,
+        in the gate-private ledger; the learner's view is only {accept, reason_class}."""
+        line, _, metrics, _ = self.run_v2(e1e1=(ans(None), ans("T7")), e3e3=(ans("beta"), ans("T7")))
+        keys = json.loads(metrics)["capability_value"]["holdout_scope"]["regressed"]
+        self.assertTrue(keys)
+        sys.path.insert(0, os.path.dirname(HERE))
+        import gate_server
+        accept, cls = gate_server.Gate.learner_view(*line.split(" ", 1))
+        view = json.dumps({"accept": accept, "reason_class": cls})
+        for k in keys:
+            self.assertNotIn(k, view)
+        src = rd(os.path.join(os.path.dirname(HERE), "gate_server.py"))
+        # every view write is the {accept, reason_class} pair (or the HALT record): no metrics field reaches view/
+        self.assertEqual(src.count("write_atomic(self.view"), 2)
+        self.assertIn('self.release(started, fname, {"accept": accept, "reason_class": cls})', src)
+        self.assertIn('write_atomic(self.view, "HALT", canon({"accept": False, "reason_class": "gate-halted"}), 0o444)', src)
+        self.assertIn('metrics = os.path.join(work, "metrics.json")', src)
+        self.assertIn('work = os.path.join(self.state, "work", rid)', src)
 
 
 class V1Finding(unittest.TestCase):

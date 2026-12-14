@@ -101,6 +101,20 @@ def parse_rows(lines, f_label):
     return v1, own
 
 
+def check_token(f_label, cases, family_of):
+    """CF(1): F's opaque token must not be, or share a family with, any frozen case label (else a frozen answer could match it)."""
+    if not isinstance(f_label, str) or not f_label or f_label.startswith("!"):
+        raise ScopeError("f-label-invalid")
+    labels = {c.get("label") or "" for c in cases}
+    if f_label in labels or family_of(f_label) in {family_of(x) for x in labels}:
+        raise ScopeError("f-label-collides")
+
+
+def token_in_parent(f_label, parent, label_of):
+    """CF(1): the parent D_k must never emit F's token (label-level retention and the false-F rule rely on it)."""
+    return any(label_of(v) == f_label for v in parent.values() if isinstance(v, dict))
+
+
 def check_minimums(own, f_label, f_holdout_min, neg_min, dev_min):
     """Criteria-frozen minimums on the own-input rows, checked when the rows are loaded, before any replay or gain (KH R1):
     F holdout rows >= f_holdout_min (at least 1), negative/decoy holdout rows >= neg_min, F dev rows >= dev_min."""
@@ -174,6 +188,14 @@ def self_test():
             raise AssertionError(code)
         except ScopeError as e:
             assert e.code == code
+    check_token("T1", cases, fam)
+    for tok, code in (("alpha/9", "f-label-collides"), ("beta", "f-label-collides"), ("!unknown", "f-label-invalid"),
+                      ("", "f-label-invalid")):
+        try:
+            check_token(tok, cases, fam)
+            raise AssertionError(code)
+        except ScopeError as e:
+            assert e.code == code, (e.code, code)
     mins_own = [{"split": "holdout", "label": "T1"}, {"split": "holdout", "label": "beta"}, {"split": "dev", "label": "T1"}]
     assert check_minimums(mins_own, "T1", 1, 1, 1) == {"f_holdout": 1, "neg_holdout": 1, "f_dev": 1}
     for args, code in (((1, 2, 1), "holdout-neg-below-min"), ((2, 1, 1), "holdout-f-below-min"), ((1, 1, 2), "holdout-dev-below-min"),
