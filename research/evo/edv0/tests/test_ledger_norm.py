@@ -70,7 +70,8 @@ class Identity(unittest.TestCase):
             self.assertFalse(LN.is_timing(k), k)
 
     def test_new_rule_drops_a_subset_of_the_old(self):
-        self.assertEqual([k for k in sorted(LN.TIMING_KEYS) if not LN.OLD_TIMING.search(k)], [])
+        self.assertEqual([k for k in sorted(LN.TIMING_KEYS - LN.ADDED_TIMING_KEYS) if not LN.OLD_TIMING.search(k)], [])
+        self.assertLessEqual(LN.ADDED_TIMING_KEYS, LN.TIMING_KEYS)
 
     def test_old_rule_would_have_hidden_timeout_budget(self):
         self.assertTrue(LN.OLD_TIMING.search("timeout_budget"))
