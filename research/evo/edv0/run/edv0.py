@@ -222,8 +222,8 @@ class Run(object):
         self.replay_call_cap = replay_call_cap
         # timeout_site (HANG-2, dev-only opt-in, record-only): the "replay_timeout" row gains an "edit_site" key with static AST
         # facts about where the edit sits (run/timeout_site.py); run_start gets "edit_site": true. Nothing reads either. The key
-        # is not named timeout_* because dev_gaps/ledger_norm.py drops every key matching ^time as timing. False (default):
-        # nothing new is written.
+        # was not named timeout_* because dev_gaps/ledger_norm.py then dropped every key matching ^time (narrowed 14 Dec to an
+        # explicit list). False (default): nothing new is written.
         self.timeout_site = TSITE.Recorder(adapter.file_text) if timeout_site else None
         # d0_signal_record (dev-only opt-in, record-only; WITHHELD SIGNAL census follow-up): once per tree, right after M1's
         # observation, one `d0_signals` record with the label-free signals (a) crash/timeout, (c1), (c2) of FIXED_RULES_ADDENDUM1
