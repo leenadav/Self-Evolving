@@ -45,7 +45,7 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
 plain[i] = d[i] XOR prev, where prev starts at k and is then the previous ciphertext byte. `text`/`json` are SUPPLIED knowledge: an
 entrant that uses them says so in its own report.
 
-## Transform-validator atom `tv` (the shared menu, struct0-transform-menu/1, sha256 dcb2a227...)
+## Transform-validator atom `tv` (the shared menu, struct0-transform-menu rev 2, sha256 a2fe8e2a3e7d1ab439b7b889f99496484d5f5cdcb23a2b1302d947a8432605cf; rev 1 dcb2a227... had the same atom semantics)
 Report every result that uses it with "transform atoms: designer-knowledge menu, not discovered". Decode x = T(d[s:]), false if
 s > len(d) or the input is not a valid encoding, then test V on x:
 - T (`t`, `k`): `id`; `xor` (each byte XOR k); `autokey` (as for `text`); `base64` (standard alphabet, padding optional: the input
@@ -92,3 +92,8 @@ never send, which turns `!unknown` rows into `!incomplete` (2 such regressions o
 - Catalog: if the label has no entry in the tree's content pack or serve catalog, a MINIMAL entry is added (label token and required
   fields only; no profile text, ports or description). The report says `catalog: present` or `catalog: minimal entry added`.
 - Output is deterministic (the same profile and tree give byte-identical files), gofmt-clean, and builds offline on the pinned Go.
+
+## Seeded differential (`difftest.py`, dev-only)
+`python3 difftest.py --tree TREE --work NEW_DIR [--seed N]` compiles random profiles over every atom kind into one tree and
+requires the Go answer to equal `compile.matches` on every generated case. Run before the freeze: seed 20261214 (120 profiles,
+9,600 cases), seeds 1 and 2 (200 profiles, 16,000 cases each); all agree.
