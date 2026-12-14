@@ -75,3 +75,25 @@ in `go/**/_test.go` (the requirement test selections). Then one of two modes:
 
 Full mode drops whole golden entries and requirement cases (a capture or case that names the family anywhere), so the learner's
 fixtures also lose those entries' other families. Learner-side only.
+
+## Learner-side pack re-pin (`strip --repin-pack`, tier 2: custody machinery, KH + CF; counted use waits for the CF's ruling)
+The binary checks the digests in `pack.json`'s own `release` block. `lock.json` is read only by tests, so re-pinning the lock alone
+cannot work. `--repin-pack` blanks the family's pack entry in the learner's clone: the description becomes a neutral placeholder,
+and ports and aliases become empty. It then recomputes the `application_catalog` component and the release digest with the tree's
+own `tools/content_pack.py`, and writes `pack.json` and its migration copy. It refuses unless that code first reproduces the stored
+digests and the canonical layout. It runs before `--go-only` removes `tools/`. The evaluator keeps the real pack and digest.
+
+Measured on 14 Dec on the three gap trees (`strip --go-only --repin-pack`), against the unblanked gap build and the base:
+
+| Set | Rows replayed | Replay errors | Projections changed vs gap build | Other rows changed vs base | Family answered | Release digest old / new |
+|---|---|---|---|---|---|---|
+| wf-a | 5,073 | 0 | 0 | 0 | 0 | cdaa5993 / bedf831b |
+| wf-b | 5,093 | 0 | 0 | 0 | 0 | cdaa5993 / 39e71149 |
+| wf-c | 5,069 | 0 | 0 | 0 | 0 | cdaa5993 / eadb601f |
+
+`go build` and `go vet` pass. What is left in the learner tree is the bare label only (3 files, 4 matches per set).
+Caveats: (1) `content_pack.py check` refuses an empty description, hence the placeholder. (2) The learner tree's lock, history and
+content tests disagree with the pack, so learner-side Go tests stay off (the go-only setting). (3) Raw replay records carry the new
+content digest and version; projections ignore them, but a raw cross-side comparison would not. (4) A candidate diff must never
+touch the content files, or it cannot apply to the evaluator's real pack. The adapter's `build.py` FROZEN list does not cover
+them today; adding `go/internal/content/` there is proposed for counted runs.

@@ -57,6 +57,71 @@ class TrafficTest(unittest.TestCase):
         self.assertFalse(WF.family_matches("zorkx", "zork"))
 
 
+TOOL = """import hashlib, json
+APPLICATION_FIELDS = ("name", "description", "standard_ports", "secure_ports", "aliases")
+def dumps(d):
+    return json.dumps(d, indent=1, sort_keys=True) + "\\n"
+def chain(parts):
+    h = hashlib.sha256()
+    for p in parts:
+        h.update(json.dumps(p, sort_keys=True).encode("ascii")); h.update(b"\\0")
+    return h.hexdigest()
+def application_component(apps):
+    return chain([[a["name"], [a[f] for f in APPLICATION_FIELDS]] for a in sorted(apps, key=lambda a: a["name"])])
+def release_digest(c):
+    return chain([c[k] for k in sorted(c)])[:16]
+"""
+
+
+class RepinPackTest(unittest.TestCase):
+    def tree(self, tmp, tamper=False):
+        import importlib.util
+        os.makedirs(os.path.join(tmp, "tools"))
+        os.makedirs(os.path.join(tmp, "go", "internal", "content"))
+        os.makedirs(os.path.join(tmp, "migration", "fixtures"))
+        with open(os.path.join(tmp, "tools", "content_pack.py"), "w") as f:
+            f.write(TOOL)
+        sp = importlib.util.spec_from_file_location("t_cp", os.path.join(tmp, "tools", "content_pack.py"))
+        cp = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(cp)
+        apps = [{"name": "keep", "description": "kept", "standard_ports": ["tcp/1"], "secure_ports": [], "aliases": []},
+                {"name": "zork-proto", "description": "Zork wire", "standard_ports": ["udp/4242"], "secure_ports": [], "aliases": ["zork"]}]
+        comps = {"application_catalog": cp.application_component(apps), "risks": "r"}
+        pack = {"applications": apps, "release": {"components": comps, "digest": "0" * 16 if tamper else cp.release_digest(comps)}}
+        for rel in (WF.PACK, WF.PACK_COPY):
+            with open(os.path.join(tmp, rel), "w") as f:
+                f.write(cp.dumps(pack))
+        return cp
+
+    def test_blanks_entry_and_repins_both_copies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cp = self.tree(tmp)
+            r = WF.strip({"set": "wf-t", "family": "zork-proto", "identifiers": ["zork"]}, tmp, go_only=True, repin=True)
+            self.assertNotEqual(r["repin_pack"]["old_release_digest"], r["repin_pack"]["new_release_digest"])
+            self.assertTrue(r["repin_pack"]["copy_rewritten"])
+            self.assertEqual(sorted(r["removed_top_level"]), ["migration", "tools"])
+            with open(os.path.join(tmp, WF.PACK)) as f:
+                pack = json.load(f)
+            z = [a for a in pack["applications"] if a["name"] == "zork-proto"][0]
+            self.assertEqual((z["description"], z["standard_ports"], z["aliases"]), (WF.PACK_PLACEHOLDER, [], []))
+            self.assertEqual(pack["applications"][0]["description"], "kept")
+            self.assertEqual(cp.application_component(pack["applications"]), pack["release"]["components"]["application_catalog"])
+            self.assertEqual(cp.release_digest(pack["release"]["components"]), pack["release"]["digest"])
+
+    def test_refuses_when_the_tool_does_not_reproduce_the_pack(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.tree(tmp, tamper=True)
+            with self.assertRaises(SystemExit):
+                WF.repin_pack({"family": "zork-proto"}, tmp)
+
+    def test_refuses_without_the_digest_code(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.tree(tmp)
+            os.remove(os.path.join(tmp, "tools", "content_pack.py"))
+            with self.assertRaises(SystemExit):
+                WF.repin_pack({"family": "zork-proto"}, tmp)
+
+
 class SelfTest(unittest.TestCase):
     def test_self_test(self):
         WF.self_test()
