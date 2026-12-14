@@ -22,7 +22,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from core import checker as C, loop as L, observe as O, store as S, triage as T   # noqa: E402
-from run import contract as K, localize as LZ, operators as OP, route as RT, threshold as TS, triage_group as TG
+from run import contract as K, localize as LZ, operators as OP, route as RT, threshold as TS, timeout_site as TSITE, triage_group as TG
 
 
 def knowledge_sha256(records):
@@ -142,7 +142,7 @@ class Run(object):
                  witness_order="dev_first", witness_store="live", threshold_search=False,
                  threshold_scope="localized", threshold_status=False, threshold_timeout=60, probe_triage=False, route_search=False, typed_admission=False, meters=False,
                  typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None, replay_timeout_budget=None, loc_widen="none",
-                 d0_signal_record=False, replay_call_cap=None):
+                 d0_signal_record=False, replay_call_cap=None, timeout_site=False):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -220,6 +220,11 @@ class Run(object):
         if replay_call_cap is not None and (not isinstance(replay_call_cap, int) or isinstance(replay_call_cap, bool) or replay_call_cap < 1):
             raise ValueError("replay_call_cap must be a positive int or None")
         self.replay_call_cap = replay_call_cap
+        # timeout_site (HANG-2, dev-only opt-in, record-only): the "replay_timeout" row gains an "edit_site" key with static AST
+        # facts about where the edit sits (run/timeout_site.py); run_start gets "edit_site": true. Nothing reads either. The key
+        # is not named timeout_* because dev_gaps/ledger_norm.py drops every key matching ^time as timing. False (default):
+        # nothing new is written.
+        self.timeout_site = TSITE.Recorder(adapter.file_text) if timeout_site else None
         # d0_signal_record (dev-only opt-in, record-only; WITHHELD SIGNAL census follow-up): once per tree, right after M1's
         # observation, one `d0_signals` record with the label-free signals (a) crash/timeout, (c1), (c2) of FIXED_RULES_ADDENDUM1
         # per M1 gap and for the whole set, from the adapter's own raw replay (adapter.signal_flags). Uncharged and metered; triage,
@@ -272,7 +277,8 @@ class Run(object):
                                                        **({"floor_independent_seeds": True} if self.floor_acquire and self.floor_acquire.get("independent") else {}),
                                                        **({"replay_timeout_budget": self.replay_timeout_budget} if self.replay_timeout_budget else {}),
                                                        **({"replay_call_cap_s": self.replay_call_cap} if self.replay_call_cap else {}),
-                                                       **({"d0_signal_record": True} if self.d0_signal_record else {})})
+                                                       **({"d0_signal_record": True} if self.d0_signal_record else {}),
+                                                       **({"edit_site": True} if self.timeout_site else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -855,8 +861,9 @@ class Run(object):
                                 "go_tests": go_runs(tr.get("go_test")), "gate_bits": 0})
             if tr.get("replay_timeout"):   # the candidate's dev replay hung: a failed (charged) check, recorded under its own key
                 tally["replay_timeout"] = tally.get("replay_timeout", 0) + 1
-                self.store.append("verification", "acquired", {"stage": "replay_timeout", "gap": gap["id"], "candidate_id": c["candidate_id"],
-                                                               "replay_timeout": tr["replay_timeout"]})
+                self.store.append("verification", "acquired", dict({"stage": "replay_timeout", "gap": gap["id"], "candidate_id": c["candidate_id"],
+                                                                    "replay_timeout": tr["replay_timeout"]},
+                                                                   **({"edit_site": self.timeout_site.site(c["diff"])} if self.timeout_site else {})))
                 if self.replay_timeout_budget and tally["replay_timeout"] >= self.replay_timeout_budget:
                     tally["timeout_budget"] = True
                     self.store.append("verification", "acquired", {"stage": "timeout_budget", "status": "TIMEOUT_BUDGET", "gap": gap["id"],
