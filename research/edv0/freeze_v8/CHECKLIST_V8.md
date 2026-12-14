@@ -46,7 +46,7 @@ Tools: `research/edv0/tools/freeze_record.py` (closure rows, tree ids, flag inve
 | A4 | NEWPROTO-ARMS table incl. "STRUCT-0 conjunction alone" (R7) | one file with sha: arm names, flags, caps; every arm's run_start key set; parity proof (F) | Baselines, KH | OPEN; arms v7 is stale (arms tree 3d29e48f -> 7b3851bf on main) |
 | A5 | Gate backend + any exclusion-list change | backend sha; exclusion list sha; a change only if KH, Lee and CF clear it | KH, Lee, CF | OPEN (gate-scope card) |
 | A6 | checks.json with the drawn family's holdout_file | file sha; path named; content unread by builders | KH, CF | OPEN |
-| A7 | Counted guards (R3): check_setup, ledger_norm, plan_compare, counted_readiness, gate client | tool shas; output on the v8 head quoted | CF | OPEN |
+| A7 | Counted guards (R3): check_setup, ledger_norm, plan_compare, counted_readiness, gate client | tool shas; output on the v8 head quoted | CF | OPEN. check_setup hard-codes `PROTOCOLS_SHA256` = cf282324 (the unstripped file); under R5 it must become a ledgered input |
 
 ## B. Code identity (R1, R2)
 
@@ -68,7 +68,7 @@ Tools: `research/edv0/tools/freeze_record.py` (closure rows, tree ids, flag inve
 | C1 | Every option added since 3cf192d is opt-in | `freeze_record.py flags --rev HEAD --prev 3cf192db` | 18 new options. 16 opt-in. `--need` (2) and `--threshold-timeout` (60) were checked by hand: each equals the old hard-coded value |
 | C2 | Flag-off ledger identity with the previous freeze on the dev sets (b6 = b6d style) | `determinism_pair.py`; REGRESS-1/2 method at the final head | REGRESS-1/2 passed on 6b803b79 only |
 | C3 | The counted flag set: every opt-in option stated on/off with its value; unlisted = off | prereg + run_start check | OPEN after A1-A4 |
-| C4 | SYSTEM driver counted-adapter option (R4) | tier-2 PR: opt-in, off byte-identical, check_setup refuses a mismatch | IN PROGRESS (this lane) |
+| C4 | SYSTEM driver counted-adapter option (R4) | tier-2 PR: opt-in, off byte-identical, check_setup refuses a mismatch | patch 973cf49 (project folder `freeze_v8/c4/`): OFF = b6d (norm 12963502...); ON differs only in run_start adapter_meta on dev set 1. PR after #483 |
 | C5 | Stripped tree and stripped PROTOCOLS.md (R5): deletion list with shas, non-F byte-equality hash list, history scrub, new supplied-knowledge sha in run_start | Loop lane (dev) and leak-check lane (counted) | OPEN |
 
 ## D. Determinism
