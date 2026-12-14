@@ -1,8 +1,9 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.1, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
+v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
 Part A is only a reference to the CF's signed Day 4 rule. Part B, the counted run, takes effect only with Lee's
 signature by card (target Fri 18 Dec), and only after a Day 4 GO. Counts only. This file names no family. Items owned
 by another lane are marked **[D: owner]**.
@@ -51,8 +52,8 @@ Scope, stated beside every result:
 
 ## Part A: the Day 4 decision (by reference)
 
-The Day 4 decision is made under the CF's rule `/mnt/project-files/edv0/day4/DAY4_RULE_REV2.md` (revision 2, sha256
-414725f1696e348007b2f72e889077061cbdb2d3d49d76dce48ba77f093d5d69). That rule governs its own data, bars, entrants
+The Day 4 decision is made under the CF's rule `/mnt/project-files/edv0/day4/DAY4_RULE_REV3.md` (revision 3, signed, sha256
+a6f354849ed2e4143a4699f6d93cbebfedd5698d752509174ebec05641c7534b). That rule governs its own data, bars, entrants
 (MEMORISE included, as defined there: exact or Levenshtein distance at most 2 against the dev positives), ordering and
 decision. This file restates none of it, and where the two texts differ on Day 4, the Day 4 rule governs.
 
@@ -74,14 +75,14 @@ caps and CAND_L freeze by sha at the Thursday decision at the latest. Part B nee
   F's removed rules, and is self-tested on the three dev families before the Thursday freeze.
 
 ### B0a. Keeping the counted pool clean (RT-0 F6)
-- Acquisition and synthesis dev work uses only burned families. Any run that touches all families (for example
-  dev_traffic_full or the full cases.json) is declared in its PR.
-- Before the draw, the KH builds an exposure list from the **run manifests** (counts only). It covers every unburned
-  family that a synthesis or acquisition dev run used as a target (as positives), or whose per-label results a builder
-  inspected. Those families are infeasible (§B2 d). STRUCT-0's greedy step reads every other family's rows, and RT-0
-  found that it targeted 19 non-set1 families. The KH's overlap check covers that.
-- A family seen only as a negative, for example in the control sample of all families that make_traffic adds to every
-  dev file, stays feasible. This is allowed only together with a constant-leak scan that covers every store (§B4).
+- The exposure rule is Day 4 revision 3 §1b, which governs.
+  - A family is **exposed**, and therefore infeasible for the counted pool (§B2 d), if its rows were in any traffic file
+    that a builder lane read, as target or as negative, in any dev run, probe or design check.
+  - Exposure is judged from run manifests, and doubt counts as exposed.
+  - The KH holds the list and ledgers its sha with the salt commitment, before feasibility is computed.
+- Builder lanes use only the declared burned_targets list as targets. Any run that touches all families (for example
+  dev_traffic_full or the full cases.json) is declared in its PR, and it makes every family it read exposed.
+- The constant-leak scan covers every store (§B4).
 
 ### B1. Order of operations. Each step needs the one before it.
 1. A Day 4 GO under the rule pinned in Part A, recomputed by the CF.
@@ -106,7 +107,7 @@ not reachable under the current gate. This is not a failure of the engine.
   - (a) The family's removed rules are inside L, by the frozen SCOPE_L.
   - (b) The split minimums of §B3 are met.
   - (c) The whole-family removal builds offline and leaves every other family's frozen answers unchanged on D0.
-  - (d) The family is not on the exposure list (§B0a).
+  - (d) The family is not exposed (§B0a, Day 4 revision 3 §1b).
 - **Draw:** one family, chosen by the order sha256(salt || family id) over the feasible set. The salt is committed in the
   KH ledger before SCOPE_L runs. It is revealed to the CF after the draw, and the CF re-derives the draw.
 - If no family is feasible, there is no draw. The report gives the counts.
@@ -220,6 +221,16 @@ are never tuned on F.
    - A tie, or any smaller lead, counts as failure.
 7. **The CF recomputes** every number from the ledgers and gets the same values.
 
+**How strict the bars are** (disclosure, computed exactly):
+- If the true recall is 0.80, the recall bar passes with probability 0.044 at n = 30 (needs 28 or more) and 0.028 at
+  n = 40 (needs 37 or more).
+- If the true recall is 0.90, it passes with probability 0.411 and 0.423.
+- If the true recall is 0.95, it passes with probability 0.812 and 0.862.
+- The FP bound at n = 300 (at most 1 FP) passes with probability 0.963 at a true false-positive rate of 0.001, 0.773 at
+  0.003, and 0.557 at 0.005.
+
+So a profile has to be close to perfect on unseen payloads to pass.
+
 Bars 2, 3, 5 and 6 are read on the final admitted detector: D0 plus all of the arm's admissions, in order. Bounds are
 exact and one-sided, with no normal approximation. Outcomes within one family are not independent, so the sign test is a
 pre-named decision line, not a population inference. The report says so. It also reports the number of gate
@@ -230,6 +241,10 @@ submissions, and verdict bits, that each arm drew from the gate holdout.
   of inputs as F's dev split then carry F's token, drawn at random from the shared negatives only, so the control is a
   pure null.
 - The seed is committed before the draw and is known to no entrant.
+- **Limit:** it is one null run, not a shuffle distribution. A label shuffle cannot catch source confounding, for example a
+  generator artefact shared by F's dev and scoring rows, so this control does not rule that out. Astra's proposal of at
+  least 19 refitted shuffles, with p = (1 + #shuffled >= observed) / (B + 1), is not adopted for the counted run because of
+  its budget cost. The report states this limit.
 - The gate must admit nothing. Any admission in the control fails point 5. It also blocks any further counted use of the
   gate until the CF finds and clears the cause.
 
