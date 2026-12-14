@@ -1,6 +1,6 @@
 """SYNTH-1 unit tests (dev-only, opt-in). Synthetic protocols only: no real traffic, no family names.
-The agreement check against the shared profile/1 compiler needs that compiler (PR #489, not on main yet): it lives in
-envcheck_synth.py, which unittest discovery does not collect, and is run by hand with PROFILE1_DIR set."""
+Every emitted profile must pass the shared profile/1 compiler's canonical() check (research/evo/edv0/profile1, PR #489), and its
+reference semantics must agree with the structure predicates on synthetic messages."""
 import json
 import os
 import sys
@@ -11,6 +11,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 EDV0 = os.path.dirname(HERE)
 sys.path.insert(0, EDV0)
 from run import synth as SY  # noqa: E402
+
+sys.path.insert(0, os.path.join(EDV0, "profile1"))
+import compile as P1  # noqa: E402  (the ONE shared profile/1 compiler)
 
 # A synthetic binary protocol: magic 0xa5 0x5a, a version byte in {1, 2}, a big-endian u16 total length at offset 3.
 def rec(target="synthetic-proto", conj=None, transport=("tcp",), n_pos=8, **kw):
@@ -253,6 +256,31 @@ class Cli(unittest.TestCase):
             SY.main(["--target", "synthetic-proto", "--structure", p, "--out", out])
             with open(os.path.join(out, "summary.json")) as f:
                 self.assertEqual(json.load(f)["status"], "abstain")
+
+
+class AgainstTheSharedCompiler(unittest.TestCase):
+    def test_profiles_are_canonical_and_agree_with_the_structure(self):
+        msgs = [msg(1), msg(2, b"abcdef"), msg(3), msg(1)[:-1], b"\x00" + msg(1)[1:], msg(1) + b"z", b"", b"\xa5"]
+        for cand in SY.candidates([rec(transport=("tcp", "udp"))]):
+            doc, dropped = SY.to_profile("synthetic-proto", cand)
+            self.assertEqual(dropped, [])
+            can = P1.canonical(doc)
+            for t in ("udp",):     # UDP: whole datagram (TCP frames per clause, checked by the compiler's own tests)
+                for m in msgs:
+                    want = any(all(holds(p, t, m) for p in cl) for cl in cand["clauses"])
+                    self.assertEqual(bool(P1.matches(can, t, m)), want, (cand["rank"], m.hex()))
+
+    def test_tv_atoms_are_canonical(self):
+        conj = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 9},
+                {"pred": "transform_valid", "transform": "base64", "validator": "const_run", "param": None, "start": 1,
+                 "run_hex": "7b22", "removes": 8, "neg_left": 1},
+                {"pred": "len_min", "value": 6, "removes": 1, "neg_left": 0}]
+        doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec(conj=conj, transport=("udp",))])[0])
+        self.assertEqual(dropped, [])
+        can = P1.canonical(doc)
+        import base64
+        self.assertTrue(P1.matches(can, "udp", b"x" + base64.b64encode(b'{"a": 1}')))
+        self.assertFalse(P1.matches(can, "udp", b"x" + base64.b64encode(b"[1, 2, 3]")))
 
 
 if __name__ == "__main__":
