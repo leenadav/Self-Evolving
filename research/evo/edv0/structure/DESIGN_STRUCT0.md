@@ -275,3 +275,44 @@ so rev 2's sub-clusters use them too; rev 3 (`--exact`) does not use them in thi
 first parameter in menu order under which every positive passes is kept; a part needs >= 3 NEAR groups. With `--clusters` the CLI
 adds `transform_permuted_control` (3 per-NEAR-group shuffles). Every record that ran with them carries `transform_note`:
 "transform atoms: designer-knowledge menu, not discovered", and `transform_menu_sha256`.
+
+## 14. Stage 2: the adapter hook (tier 2: KH + CF on the exact head; PI approved 14 Dec 17:07Z)
+
+`ProtocolAdapter(..., infer_structure=False, structure_transforms=False)`; `dev_run.py --infer-structure [--structure-transforms]`.
+- **Off (default):** nothing new runs. `acquire` is the class method unchanged; its source and the other sources hashed into
+  `acquire_rules_sha256` are byte-identical to main (c6efc4a3..., the b6d value; a test pins it). `run_meta` gains no key.
+- **On:** `acquire` is wrapped per instance: the class `acquire` runs first, then STRUCT-0 rev 2 (`--clusters`) for the gap's
+  SUPPLIED label (`evidence().family_hint`), and its records (`kind: "structure"`, ACQUIRED, no flat `values` key) are appended;
+  the per-gap knowledge hash covers them. The inference reads ONLY the allowlisted dev set 1 file (never the adapter's own traffic
+  list) and only for a label on the pinned burned list; otherwise one `structure_abstain` record with the reason (R-none or no
+  label, digest mismatch, not burned, loader refusal). `run_meta.infer_structure` names the revision, transforms, the menu and
+  burned-list digests, the allowlist, the struct0.py sha256, and a per-gap log.
+- The existing operators never read `structure` records (value-list builders ignore them; test). They are knowledge for SYNTH
+  and for the arms; the CF ruled that every arm receives the same record, so the arms' runner must pass the same flag.
+- **Off-flag identity (required before leaving draft):** b6 (dev set 1, e5c0f90, cap 200, R-label, stub, PYTHONHASHSEED=0,
+  ledger_norm) must give b6d's norm sha (12963502...). That run reads the dev holdout through the stub gate, which this lane may
+  not open, so it is run by a lane cleared for it (Engineer or Loop) and re-derived by the CF.
+- **KH conditions on #493 (14 Dec 17:50Z), how each is met:**
+  1. *Counted refusal:* `check_setup.py --counted` refuses a run whose `adapter_kwargs` or `run_meta` carries `infer_structure`;
+     the adapter itself refuses `infer_structure=True` under the isolated gate's learner uid (62200, pinned to
+     `gate/supervisor.py` by a test). *Same record to every arm:* the existing generic compare in `check_setup.py` already
+     compares `adapter_kwargs` and every `adapter_meta` key, so `run_meta.infer_structure` present in one run only, or different,
+     is a difference; a test now proves it.
+  2. *ledger_norm:* `run_meta.infer_structure` (including `by_gap[*].messages_sha256`) is KEPT on purpose, so a flag-on ledger can
+     never normalise to b6d; a test shows that with that one key removed the flag-on `run_start` equals the flag-off one.
+  3. *In-sample limit:* the records are inferred from ALL dev set 1 rows of the label, so for these records the dev check is
+     in-sample. That is fine for the loop, but NO held-out claim may use stage 2 records on dev set 1 rows. A dev-A/dev-B
+     comparison (SYNTH, KH condition R-S1 on #492) needs structure records built from dev-A rows only (`--dev-half`, next revision).
+- **NOT the counted path (CF, 14 Dec 17:51Z):** this hook serves only burned targets from dev set 1 traffic. A Day 4 / UP-1 target
+  F is neither, so in a counted run this hook would ABSTAIN ("target not on the burned list"), and `check_setup --counted` refuses
+  it anyway. A counted entrant needs a SEPARATE tier-2 change that feeds STRUCT-0 only F's dev split under custody, with the same
+  struct0.py sha256 as the "STRUCT-0 conjunction alone" arm. Nobody should read this PR as that change.
+
+## 15. Recorded limit: field-value residue (PI ruling 14 Dec 17:09Z; counts only, SELECTED-ON)
+
+On one set-1 label, rev 2 with transform atoms leaves 7 held-out false matches (5 `!malformed`, 2 `!unknown`; in-sample 5, all
+`!malformed`). None is identical to, within 2 edits of, a prefix of, or an extension of any positive. All in-sample ones satisfy the
+header length relation, no relation "sum of 2 to 4 one-byte fields + c == len" on the positives rejects any of them, and they differ
+from the nearest same-length positive in 6 to 8 bytes, split between header and body. Reading: the reference rejects them on
+field-value semantics, not on layout. This is accepted as the limit of the current menu. No positives-drawn value-set atom is added
+on set 1. Any such atom needs its rule written first and is evaluated on a different dev family.

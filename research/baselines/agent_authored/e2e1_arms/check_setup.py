@@ -62,6 +62,9 @@ def counted_errors(name, d):
     m2 = m.get("m2_max_candidates")
     if not isinstance(d.get("cap"), int) or not isinstance(m2, int) or d["cap"] > m2:   # CF 08:30Z (C): orders match only
         errs.append("%s: check cap %r vs m2_max_candidates %r, counted needs cap <= m2_max_candidates" % (name, d.get("cap"), m2))
+    if kw.get("infer_structure") or kw.get("structure_transforms") or "infer_structure" in m:   # KH on #493 condition 1
+        errs.append("%s: STRUCT-0 infer_structure is on (adapter_kwargs or run_meta.infer_structure); it reads project-folder dev "
+                    "set 1 traffic, which a counted learner must not see: counted needs it off" % name)
     for g, pg in sorted((d.get("per_gap") or {}).items()):     # CF 05:07Z: no silent skip of the supplied-knowledge compare
         if not pg.get("supplied_knowledge_sha256"):
             errs.append("%s: per_gap[%s].supplied_knowledge_sha256 missing, counted needs it on every searched gap" % (name, g))
