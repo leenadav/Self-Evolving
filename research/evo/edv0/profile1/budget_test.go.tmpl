@@ -1,0 +1,157 @@
+// Worst-case cost test of compiled profile/1 rules (research/evo/edv0/profile1/budget.py). Dev-only; never part of a tree
+// that an entrant or arm is judged on.
+
+package framed
+
+import (
+	"bytes"
+	"compress/zlib"
+	"errors"
+	"testing"
+
+	"github.com/leenadav/protocol-detector/go/internal/parsing"
+)
+
+const p1MaxB = @MAXB@
+
+func p1PayloadA() []byte {
+	d := make([]byte, 0, p1MaxB)
+	d = append(d, `{"k":"`...)
+	for len(d) < p1MaxB-2 {
+		d = append(d, 'v')
+	}
+	return append(d, `"}`...)
+}
+
+func p1PayloadB() []byte {
+	d := make([]byte, 64)
+	for i := range d {
+		d[i] = byte(i)
+	}
+	return d
+}
+
+func p1PayloadC() []byte {
+	d := make([]byte, p1MaxB)
+	v := uint32(p1MaxB + 8)
+	d[0], d[1], d[2], d[3] = byte(v>>24), byte(v>>16), byte(v>>8), byte(v)
+	for i := 4; i < 24; i++ {
+		d[i] = 0x55
+	}
+	return d
+}
+
+func p1IsBudget(err error) bool {
+	var pe *parsing.Error
+	return errors.As(err, &pe) && pe.Kind == "budget"
+}
+
+// p1FeedBytewise feeds d one byte at a time (the most segments a stream can have) and returns the last error.
+func p1FeedBytewise(p parsing.Parser, d []byte) error {
+	var err error
+	for i := 0; i < len(d) && !p.Done(); i++ {
+		if _, err = p.Feed(d[i : i+1]); err != nil {
+			return err
+		}
+	}
+	return err
+}
+
+func TestP1BudgetWorstCase(t *testing.T) {
+	a, b, c := p1PayloadA(), p1PayloadB(), p1PayloadC()
+	if len(a) != p1MaxB {
+		t.Fatalf("payload a is %d bytes", len(a))
+	}
+	if got := P1Label("udp", a, false) == "p1-worst-a"; got != @WANTA@ {
+		t.Fatalf("worst-a: engine %v, reference @WANTA@", got)
+	}
+	if got := P1Label("udp", b, false) == "p1-worst-b"; got != @WANTB@ {
+		t.Fatalf("worst-b: engine %v, reference @WANTB@", got)
+	}
+	if got := P1Label("tcp", c[:24], false) == "p1-worst-c"; got != @WANTCP@ {
+		t.Fatalf("worst-c prefix: engine %v, reference @WANTCP@", got)
+	}
+	if _, err := p1@GA@Datagram(append(a, 0), Limits{MaxBytes: p1MaxB}); !p1IsBudget(err) {
+		t.Fatalf("a datagram over Limits.MaxBytes must get parsing.Budget, got %v", err)
+	}
+	if _, err := p1@GB@Datagram(b, Limits{MaxBytes: p1MaxB}); (err == nil) != @WANTB@ {
+		t.Fatalf("worst-b validator: err %v, reference @WANTB@", err)
+	}
+	p := NewP1@GC@(p1MaxB)
+	err := p1FeedBytewise(p, append(c, 0))
+	if p.Done() != @WANTC@ || (!@WANTC@ && !p1IsBudget(err)) {
+		t.Fatalf("worst-c stream: done %v err %v, reference @WANTC@ (past the byte budget it must get parsing.Budget)", p.Done(), err)
+	}
+}
+
+func BenchmarkP1UDPWorstA(bm *testing.B) {
+	a := p1PayloadA()
+	bm.ResetTimer()
+	for i := 0; i < bm.N; i++ {
+		_, _ = p1@GA@Datagram(a, Limits{MaxBytes: p1MaxB})
+		_ = P1Label("udp", a, false)
+	}
+}
+
+func BenchmarkP1UDPWorstB(bm *testing.B) {
+	b := p1PayloadB()
+	bm.ResetTimer()
+	for i := 0; i < bm.N; i++ {
+		_, _ = p1@GB@Datagram(b, Limits{MaxBytes: p1MaxB})
+		_ = P1Label("udp", b, false)
+	}
+}
+
+func BenchmarkP1TCPWorstC(bm *testing.B) {
+	c := p1PayloadC()
+	bm.ResetTimer()
+	for i := 0; i < bm.N; i++ {
+		_ = P1Label("tcp", c[:24], false)
+		_ = p1FeedBytewise(NewP1@GC@(p1MaxB), c)
+	}
+}
+
+var p1TVCases = []struct {
+	data      string
+	s         int
+	kind      string
+	k         int
+	validator string
+	o         int
+	want      string
+	holds     bool
+}{
+@TVCASES@
+}
+
+// TestP1TVAgreement: the tv atom equals the reference (compile.atom_holds) on every generated case.
+func TestP1TVAgreement(t *testing.T) {
+	bad := 0
+	for i, c := range p1TVCases {
+		if got := p1TV([]byte(c.data), c.s, c.kind, c.k, c.validator, c.o, c.want); got != c.holds {
+			bad++
+			if bad <= 10 {
+				t.Errorf("case %d (%s/%d s=%d %s, %d bytes): engine %v, reference %v", i, c.kind, c.k, c.s, c.validator, len(c.data), got, c.holds)
+			}
+		}
+	}
+	if bad > 0 {
+		t.Fatalf("%d of %d tv cases disagree with the reference", bad, len(p1TVCases))
+	}
+}
+
+// BenchmarkP1TVZlibBomb: 10 MiB of zeros compressed (~10 KiB); the atom stops at the 64 KiB output cap and is false.
+func BenchmarkP1TVZlibBomb(bm *testing.B) {
+	var z bytes.Buffer
+	w := zlib.NewWriter(&z)
+	_, _ = w.Write(make([]byte, 10<<20))
+	_ = w.Close()
+	bomb := z.Bytes()
+	if p1TV(bomb, 0, "zlib", 0, "printable_balanced", 0, "") {
+		bm.Fatal("the bomb must be refused at the output cap")
+	}
+	bm.ResetTimer()
+	for i := 0; i < bm.N; i++ {
+		_ = p1TV(bomb, 0, "zlib", 0, "json", 0, "")
+	}
+}

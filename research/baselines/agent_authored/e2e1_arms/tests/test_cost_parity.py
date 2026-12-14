@@ -1,6 +1,6 @@
 """ARMS-COST-PARITY: check_setup refuses a SYSTEM/arm mismatch on SYSTEM's opt-in cost flag --replay-call-cap (#447).
-SYSTEM's run_start writes replay_call_cap_s only when the flag is on. The arms have no such setting (they never set the shared
-adapter's replay_call_cap), so a SYSTEM run_start with the cap on must be refused. The budget flag (--replay-timeout-budget)
+SYSTEM's run_start writes replay_call_cap_s only when the flag is on; the arms' dev_run writes the same key only when its
+--replay-call-cap is on (test_call_cap.py). Any difference, either way, is refused. The budget flag (--replay-timeout-budget)
 is already checked by timeout_budget_errors (#443); one test here pins that it stays checked under --counted."""
 import json
 import os
@@ -71,6 +71,41 @@ class ReplayTimeoutBudgetStaysChecked(unittest.TestCase):
     def test_system_budget_on_arms_off_is_an_error_under_counted(self):
         errs = C.timeout_budget_errors([("a", run())], ("rs", C.timeout_budget_of(rs(budget=3))), counted=True)
         self.assertTrue(errs and "replay_timeout_budget" in errs[0], errs)
+
+
+PRC = {"k": 20, "floor_s": 10, "max_s": 300}
+
+
+def rs_prc(prc=None, chunk_walls=False):
+    p = {"stage": "run_start", "tree": "t" * 64}
+    if prc is not None:
+        p["parent_relative_cap"] = prc
+    if chunk_walls:
+        p["chunk_walls"] = True
+    return {"payload": p}
+
+
+class ParentRelativeCapVsSystem(unittest.TestCase):
+    """SYSTEM's --parent-relative-cap (#471) caps dev_verify's candidate replay calls relative to the parent's walls; the arms
+    have no such setting, so a SYSTEM run_start with it on is refused (CF follow-up to #475)."""
+
+    def test_off_on_both_sides_is_equal(self):
+        self.assertEqual(C.system_run_start_errors([("a", run())], rs_prc()), [])
+
+    def test_system_on_arms_off_is_an_error(self):
+        errs = C.system_run_start_errors([("a", run())], rs_prc(PRC))
+        self.assertTrue(any("parent_relative_cap" in e for e in errs), errs)
+
+    def test_system_on_is_an_error_under_counted_too(self):
+        errs = C.system_run_start_errors([("a", run())], rs_prc(PRC), counted=True)
+        self.assertTrue(any("parent_relative_cap" in e for e in errs), errs)
+
+    def test_arms_on_system_off_is_an_error(self):
+        d = dict(run(), parent_relative_cap=PRC)
+        self.assertTrue(any("parent_relative_cap" in e for e in C.system_run_start_errors([("a", d)], rs_prc())))
+
+    def test_chunk_walls_alone_is_record_only_and_not_refused(self):
+        self.assertEqual(C.system_run_start_errors([("a", run())], rs_prc(chunk_walls=True)), [])
 
 
 if __name__ == "__main__":
