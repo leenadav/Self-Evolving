@@ -1,0 +1,33 @@
+# v8 freeze tooling
+
+Record-only tools for the v8 freeze of SYSTEM and the arms (the new-protocol run). No file here is on a run path, and
+nothing here changes the gate, the edv0 tree or the arms. `CHECKLIST_V8.md` is the item list. It is a draft for the CF.
+
+| File | What it does | Checked against |
+|---|---|---|
+| `../tools/freeze_record.py` | closure rows (`closure`), tree ids (`trees`), dev_run option inventory (`flags`) at one git revision | at 3cf192db: the 29 rows of `freeze_3cf192d_shas.txt`, sha for sha, plus M1/M2 (addendum rows there) |
+| `../tools/determinism_pair.py` | ledger identity of two or more runs through `dev_gaps/ledger_norm.py` | the 3cf192d B6 pair (b6a, b6b): identical, 146 records |
+| `trace_operator.py` | one dev run through the real isolated gate, operator side (root). The f4/dk3 operator, with base, patches, traffic, code dirs and dev_run options as inputs and a forbidden-path check on the learner clone | the dk3 operator, whose layout and launch it keeps |
+| `fan_watch.py`, `read_diff.py` | fanotify read trace and its diff against the freeze closure + addendum (copies of the project-folder f4 tools; `read_diff.py` adds only `--learner-uid`) | the copy reproduces the recorded dk4 read diff exactly |
+
+## Trace run (E1-E2 of the checklist)
+
+```
+G=research/evo/gate; E=research/evo/edv0; TOP=/srv/edv0-v8
+python3 -B research/edv0/freeze_v8/trace_operator.py prepare --edv0 $E --gate $G --top $TOP --base <commit> \
+    --traffic-file <dev traffic> --holdout-file <gate holdout> [--patch <knockout> ...] [--code-dir research/<synth tree>]
+python3 -I research/edv0/freeze_v8/fan_watch.py $TOP/reads_raw.tsv / $TOP /home /mnt /root/go &   # BEFORE provision
+python3 -B research/edv0/freeze_v8/trace_operator.py provision --gate $G --top $TOP [--forbid-list <custody file>]
+python3 -B research/edv0/freeze_v8/trace_operator.py rehearse  --gate $G --top $TOP
+python3 -B research/edv0/freeze_v8/trace_operator.py run --gate $G --top $TOP --base <commit> --cand-cap <registered cap> \
+    --gate-worst-case-s <gate lane's measured worst case> --gate-timeout-s <at least 2x> --run-arg=--<synthesis flag> ...
+kill %1
+python3 -I research/edv0/freeze_v8/read_diff.py $TOP/reads_raw.tsv --closure <v8 shas> --addendum <v8 addendum> --top $TOP
+```
+
+The v8 addendum must list the operator's launcher `code/v8_entry.py` (the f4-era records list `f4_entry.py`) and
+`root/SETUID_LIST`, each by sha. Raw traces and ledgers stay in the project folder, never in git: witnesses carry raw
+traffic.
+
+Stated limits (from the f4 records, still true): reads inside the learner's tmpfs (its clone copy, /tmp, /dev/shm) and
+system files are not traced. uid -1 rows are attributed by path and process, not proven by uid.
