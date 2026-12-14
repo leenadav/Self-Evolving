@@ -1,9 +1,11 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.1, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.2, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
+v5.2 makes the CF's five last points (16:57Z): the fallback label, generated rows, the shuffle wording, the sign-test
+counts, and the blocking open items. The CF calls it acceptable as a draft for Lee's card.
 Part A is only a reference to the CF's signed Day 4 rule. Part B, the counted run, takes effect only with Lee's
 signature by card (target Fri 18 Dec), and only after a Day 4 GO. Counts only. This file names no family. Items owned
 by another lane are marked **[D: owner]**.
@@ -49,11 +51,16 @@ Scope, stated beside every result:
   cases that exercised F's removed rules, and the negatives are other families' parity cases. A success therefore shows
   that the engine re-derives a profile from the family's own test suite, not that it learns from natural traffic. The
   report says this beside the result.
+- **Most positives may be generated rows.** Frozen cases give only about 4 to 19 groups per family (§B3), so the KH's
+  generator recipe will probably supply most of them. Those rows are written by the KH from knowledge of F, so recall
+  measures re-derivation of the generator's conventions as well as of the protocol. The report states this beside every
+  result, and it gives recall on frozen-case rows separately, as counts with n.
 
 ## Part A: the Day 4 decision (by reference)
 
 The Day 4 decision is made under the CF's rule `/mnt/project-files/edv0/day4/DAY4_RULE_REV3.md` (revision 3, signed, sha256
-a6f354849ed2e4143a4699f6d93cbebfedd5698d752509174ebec05641c7534b). That rule governs its own data, bars, entrants
+a6f354849ed2e4143a4699f6d93cbebfedd5698d752509174ebec05641c7534b). If Lee picks a revision 4, this pin moves to it by
+amendment, before any decision-set result. That rule governs its own data, bars, entrants
 (MEMORISE included, as defined there: exact or Levenshtein distance at most 2 against the dev positives), ordering and
 decision. This file restates none of it, and where the two texts differ on Day 4, the Day 4 rule governs.
 
@@ -134,8 +141,13 @@ not reachable under the current gate. This is not a failure of the engine.
   - Labels come from the KH's records only.
   - Every number in §B6 points 2, 3, 5 and 6 is read here.
 
-**Sources.** F's frozen cases come first. The KH may add generator traffic by one recipe, fixed and ledgered before
-SCOPE_L runs and applied in the same way to every pool family. Traffic is never added for one family after a count.
+**Sources.** F's frozen cases come first. The KH may add generator traffic under these rules:
+- It is made by one recipe, ledgered before SCOPE_L runs and applied identically to every pool family.
+- Builders never touch the recipe.
+- A generated row must be a **new base payload**. A generated row within NEAR of a frozen row or a dev row joins that
+  row's group and adds no group.
+- The report gives the number of groups that come from frozen rows and from generated rows, per split.
+- Traffic is never added for one family after a count.
 
 **Minimums are final.** They are fixed in this text before any pool census count, and they are never lowered after one.
 - Known when they were fixed: the holdout thread split the frozen cases of the three dev set-1 families with the NEAR
@@ -145,9 +157,12 @@ SCOPE_L runs and applied in the same way to every pool family. Traffic is never 
 
 **Single-split fallback, decided now.** If no family meets the three-split minimums, but at least one family meets the
 dev minimum plus scoring-split minimums used as one holdout, the run may proceed on that one holdout. The selection and
-draw rules are unchanged. Every result is then labelled **"bars read on a holdout the gate saw (optimistic)"**, in the
-headline and in the table. The report gives the number of gate submissions and verdict bits the engine drew from it.
-This fallback needs no further decision, and it is never chosen after a result.
+draw rules are unchanged. Under it:
+- A pass is reported as **"PASSED on a holdout the gate saw (optimistic)"**, in the headline and in the table, and never
+  as plain PASSED.
+- The report gives the gate submissions and verdict bits per arm, with the cap (64 checks per gap) as their upper
+  bound.
+- Lee's card shows this fallback explicitly. It needs no further decision, and it is never chosen after a result.
 
 ### B4. Custody of the starting detector and of the engine
 - **D0:** the frozen base with F's rules removed entirely: its validators, its registration, its family-only constants
@@ -216,6 +231,10 @@ are never tuned on F.
    - The test is a one-sided exact sign test with p ≤ 0.05 on **payload groups** of the scoring split, with one outcome
      per group. A group is correct when every payload in it is labelled correctly. Both positive and negative groups
      count. The input-level count is reported beside it.
+   - The counts that pass, at p ≤ 0.05: at least 5 discordant groups for the engine with 0 against (p = 0.031); 7 with 1
+     against (0.035); 9 with 2 against (0.033); 10 with 3 against (0.046). If the baseline admits nothing, every
+     positive group the engine gets right is discordant. With 10 or more positive groups the test is then easy to pass,
+     and it should not be read as stronger than these counts.
    - The engine's recall must also be higher than the baseline's by at least **0.10**.
    - If the baseline admitted nothing, its detector is D0.
    - A tie, or any smaller lead, counts as failure.
@@ -244,7 +263,9 @@ submissions, and verdict bits, that each arm drew from the gate holdout.
 - **Limit:** it is one null run, not a shuffle distribution. A label shuffle cannot catch source confounding, for example a
   generator artefact shared by F's dev and scoring rows, so this control does not rule that out. Astra's proposal of at
   least 19 refitted shuffles, with p = (1 + #shuffled >= observed) / (B + 1), is not adopted for the counted run because of
-  its budget cost. The report states this limit.
+  its budget cost. Whether the counted run adds it is decided at the next Day 4 revision. If Lee picks the generator option
+there, with its 19 pre-gate shuffles, this control aligns with it by amendment, before the draw. The report states the
+limit either way.
 - The gate must admit nothing. Any admission in the control fails point 5. It also blocks any further counted use of the
   gate until the CF finds and clears the cause.
 
@@ -309,7 +330,7 @@ In each case below, the report gives the furthest stage reached and does not nar
   - Any amendment after the draw is VOID unless the CF rules it editorial.
   - Minimums are never amended after a census count.
 
-## Open items (for the CF and the PI)
+## Open items (for the CF and the PI). Items 1 and 2 block the run.
 1. **Label token:** an opaque token whose mapping the KH holds inside the gate, or no run (§B4). **[D: CF ruling R1,
    WHOLE-FAMILY-1, gate lane]**
 2. **B2 gate scope:** today's retention check compares F's frozen cases by exact answer. A profile with the right label
