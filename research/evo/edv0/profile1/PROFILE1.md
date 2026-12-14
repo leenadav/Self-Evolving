@@ -94,6 +94,7 @@ never send, which turns `!unknown` rows into `!incomplete` (2 such regressions o
 - Output is deterministic (the same profile and tree give byte-identical files), gofmt-clean, and builds offline on the pinned Go.
 
 ## Seeded differential (`difftest.py`, dev-only)
+Run it from its place in `profile1/` (it imports `compile.py` from its own folder and the adapter from the parent folder):
 `python3 difftest.py --tree TREE --work NEW_DIR [--seed N]` compiles random profiles over every atom kind into one tree and
 requires the Go answer to equal `compile.matches` on every generated case. Run before the freeze: seed 20261214 (120 profiles,
 9,600 cases), seeds 1 and 2 (200 profiles, 16,000 cases each); all agree.
