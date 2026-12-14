@@ -102,7 +102,8 @@ def wall_seconds_values(src):
 
 class WallSeconds(unittest.TestCase):
     """KH condition on #469: wall_seconds is kept (compared) because in the EDv0 tree it is the configured runner budget only;
-    elsewhere (M1, M2, the arm harness) the same name is a measured duration."""
+    elsewhere (M1, M2, the arm harness) the same name is a measured duration. The static scan below covers dict literals only;
+    subscript stores and dict(wall_seconds=...) rely on the CLI guard (wall_seconds_not_configured) and the toy-run check."""
 
     def test_scanned_code_writes_only_the_configured_constant(self):
         seen = []

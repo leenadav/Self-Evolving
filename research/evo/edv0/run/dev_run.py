@@ -125,6 +125,8 @@ def main():
     ap.add_argument("--replay-timeout-budget", type=int, default=None, help="dev-only opt-in (BUILD SPRINT 1 PR B): after N candidate dev replay timeouts on one gap, stop that gap (stage timeout_budget, status TIMEOUT_BUDGET) and go on to the next gap; off by default")
     ap.add_argument("--replay-call-cap", type=int, default=None, help="dev-only opt-in, SELECTED-ON (idea from the g05 census, one gap): seconds per replay CALL (a chunk of up to 400 inputs) of the dev check (the two projections of adapter.dev_verify); a call over the cap is a failed, charged check like the 300 s default. Default off = 300 s, byte-identical. The gate, the holdout path and every other replay keep their own timeouts")
     ap.add_argument("--timeout-site", action="store_true", help="dev-only, record-only (HANG-2): when a candidate's dev replay hits the replay timeout, its replay_timeout ledger row also records static AST facts about where the edit sits (run/timeout_site.py: enclosing function, loop region and kind); nothing reads it. Default off = byte-identical")
+    ap.add_argument("--parent-relative-cap", action="store_true", help="dev-only opt-in (HANG-3, step12/HANG3_PLAN.md rev 1; SELECTED-ON): each replay call (a chunk of up to 400 inputs) of the dev check's CANDIDATE projection is capped at min(300, max(10, 20 x the parent build's wall on that call; max of 3 uncached passes, measured once per parent, metered, not charged)); a call over its cap is a failed, charged check like the 300 s default. Exclusive with --replay-call-cap. Implies --chunk-walls. Default off = byte-identical")
+    ap.add_argument("--chunk-walls", action="store_true", help="dev-only, record-only (HANG-3): record the dev check's candidate projection per-call wall seconds (chunk_wall_s) in the candidate_verified charge and replay_timeout records; nothing reads them; dropped by dev_gaps/ledger_norm.py")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
@@ -177,7 +179,7 @@ def main():
                 gate_worst_case_s=a.gate_worst_case_s if a.gate == "isolated" else None, after_reject=a.after_reject,
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
                 threshold_scope="tree" if a.threshold_search == "tree" else "localized", threshold_status=a.threshold_status, threshold_timeout=a.threshold_timeout, probe_triage=a.probe_triage,
-                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa, replay_timeout_budget=a.replay_timeout_budget, replay_call_cap=a.replay_call_cap, d0_signal_record=a.d0_signal_record, loc_widen=a.loc_widen, timeout_site=a.timeout_site,
+                route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa, replay_timeout_budget=a.replay_timeout_budget, replay_call_cap=a.replay_call_cap, d0_signal_record=a.d0_signal_record, loc_widen=a.loc_widen, timeout_site=a.timeout_site, parent_relative_cap=a.parent_relative_cap, chunk_walls=a.chunk_walls,
                 **({"config_hint": dict(ch, option_inputs=len(ad.option_inputs))} if ch else {}))
     print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))
 
