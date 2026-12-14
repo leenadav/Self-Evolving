@@ -316,3 +316,22 @@ header length relation, no relation "sum of 2 to 4 one-byte fields + c == len" o
 from the nearest same-length positive in 6 to 8 bytes, split between header and body. Reading: the reference rejects them on
 field-value semantics, not on layout. This is accepted as the limit of the current menu. No positives-drawn value-set atom is added
 on set 1. Any such atom needs its rule written first and is evaluated on a different dev family.
+
+## 17. Transform menu rev 2 (tier 1, CF; PI ruling (A) 14 Dec 18:12Z)
+
+Menu sha `a2fe8e2a...` (from `dcb2a227...`). Aligns the validators with the shared profile/1 compiler (SYNTH-B schema draft 4):
+the compiler and struct0 must use ONE definition of each.
+- `json`: strict RFC 8259 on valid UTF-8, no NaN/Infinity/-Infinity, nesting <= 64 (checked before parsing, so no recursion
+  error). Rev 1 said "strict JSON" but used Python's lenient parser, which accepts NaN/Infinity.
+- `base64`: `[A-Za-z0-9+/]*` then at most 2 `=`, no whitespace; padding optional: a padded input has length % 4 == 0, an
+  unpadded one length % 4 != 1 (as the shared compiler decides it; rev 1 also stripped whitespace and took any number of `=`).
+- `zlib` and `deflate` (raw) are separate transforms; the whole input must be ONE stream ending exactly at its last byte
+  (trailing bytes are no decode), output <= 65,536 bytes.
+- No `const_run` atom after `xor1` or `autokey`: XOR by a constant or autokey maps a constant run to a constant run, so such an
+  atom says no more than the identity one (red-team note). `settings_searched` counts only the settings actually tried.
+- **Recorded loss (dev set 1, 3 burned labels, NEAR CV, SELECTED-ON):** rev 2 + transforms goes from recall 79/82, held-out
+  neg_fp 11/2315 (menu rev 1) to 76/82, 20/2315. Cause: 1 of 27 positives of one label decodes to JSON carrying NaN and
+  Infinity values; strict RFC rejects it, and since every positive must pass, that label's transform atom is lost (26/27, 2 FP
+  -> 23/27, 11 FP). Allowing those tokens was rejected (PI): it would be a menu change chosen after seeing a positive that needs
+  it. Outputs: project folder `edv0/structure/menu2_wip/` (with manifests).
+

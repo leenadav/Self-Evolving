@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 
 SCHEMA = "structure/1"
@@ -41,7 +42,7 @@ KIND_ORDER = {"length_field": 0, "const": 1, "enum": 2, "prefix": 3, "transform_
               "transport": 6}
 # Transform-validator atoms (TRANSFORM_ATOMS_DESIGN.md, CF-accepted 14 Dec; menu frozen in transform_menu.json, sha below). Off unless
 # OPTIONS["transforms"] is set (CLI --transforms). Every result that uses them is reported as "designer-knowledge menu, not discovered".
-TRANSFORM_MENU_SHA256 = "dcb2a227d37672ebe1ae4a6a1507677752a086e8c914d9b93d420e4aad36a7e7"
+TRANSFORM_MENU_SHA256 = "a2fe8e2a3e7d1ab439b7b889f99496484d5f5cdcb23a2b1302d947a8432605cf"   # menu rev 2 (from dcb2a227...)
 TRANSFORM_NOTE = "transform atoms: designer-knowledge menu, not discovered"
 ZLIB_CAP = 65536
 OPTIONS = {"transforms": False}
@@ -277,44 +278,90 @@ def _t_autokey(b, k):
     return bytes(out)
 
 
+_B64 = re.compile(rb"\A[A-Za-z0-9+/]*(={0,2})\Z")
+
+
 def _t_base64(b, k):
+    """Standard base64 as the shared compiler decides it (menu rev 2, SYNTH-B 18:20Z): no whitespace; padding optional; a padded
+    input has length % 4 == 0, an unpadded one length % 4 != 1."""
     import base64
     import binascii
-    t = b.strip()
-    if not t or any(c not in b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=" for c in t):
+    m = _B64.match(b)
+    if not m or (len(b) % 4 if m.group(1) else len(b) % 4 == 1):
         return None
-    t = t.rstrip(b"=")
     try:
-        return base64.b64decode(t + b"=" * (-len(t) % 4), validate=True)
+        return base64.b64decode(b + b"=" * (-len(b) % 4), validate=True)
     except (binascii.Error, ValueError):
         return None
 
 
-def _t_zlib(b, k):
+def _inflate(b, wbits):
+    """The whole input is ONE stream that ends exactly at its last byte (no trailing bytes), output <= ZLIB_CAP, else None."""
     import zlib
-    for wbits in (15, -15):
-        try:
-            d = zlib.decompressobj(wbits)
-            out = d.decompress(b, ZLIB_CAP)
-            if d.unconsumed_tail or not d.eof:
-                continue   # over the cap or truncated: no decode
-            return out
-        except zlib.error:
-            continue
-    return None
+    try:
+        d = zlib.decompressobj(wbits)
+        out = d.decompress(b, ZLIB_CAP)
+        if d.unconsumed_tail or d.unused_data or not d.eof:
+            return None   # over the cap, trailing bytes, or truncated
+        return out
+    except zlib.error:
+        return None
+
+
+def _t_zlib(b, k):
+    return _inflate(b, 15)
+
+
+def _t_deflate(b, k):
+    return _inflate(b, -15)
 
 
 TRANSFORMS = (("identity", _t_identity, (None,)), ("xor1", _t_xor1, tuple(range(256))),
-              ("autokey", _t_autokey, tuple(range(256))), ("base64", _t_base64, (None,)), ("zlib", _t_zlib, (None,)))
+              ("autokey", _t_autokey, tuple(range(256))), ("base64", _t_base64, (None,)), ("zlib", _t_zlib, (None,)),
+              ("deflate", _t_deflate, (None,)))
 T_FUNCS = {n: f for n, f, _ in TRANSFORMS}
 VALIDATORS = ("json", "printable_balanced", "const_run")
+NO_CONST_RUN = ("xor1", "autokey")   # their const_run atom says no more than identity's (menu rev 2)
+
+
+JSON_MAX_DEPTH = 64
+
+
+def _json_depth_ok(t):
+    """Container nesting <= JSON_MAX_DEPTH, counted outside strings (checked before parsing, so no recursion limit is reached)."""
+    depth, in_str, esc = 0, False, False
+    for c in t:
+        if in_str:
+            if esc:
+                esc = False
+            elif c == "\\":
+                esc = True
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+        elif c in "[{":
+            depth += 1
+            if depth > JSON_MAX_DEPTH:
+                return False
+        elif c in "]}":
+            depth -= 1
+    return True
+
+
+def _no_constant(name):
+    raise ValueError("non-RFC constant %s" % name)
 
 
 def _v_json(d):
+    """Strict RFC 8259 on valid UTF-8 (menu rev 2): no NaN/Infinity, nesting <= 64."""
     try:
-        json.loads(d.decode("utf-8"))
+        t = d.decode("utf-8")
+        if not _json_depth_ok(t):
+            return False
+        json.loads(t, parse_constant=_no_constant)
         return True
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):
         return False
 
 
@@ -356,7 +403,8 @@ def transform_atoms(msgs, length_fields_list):
     if len(set(near_groups(msgs).values())) < 3:
         return []
     starts = sorted({0} | {lf["offset"] + lf["width"] for lf in length_fields_list if lf["order"] != "ber"})
-    searched = sum(len(ps) for _, _, ps in TRANSFORMS) * len(starts) * len(VALIDATORS)
+    searched = sum(len(ps) * len([v for v in VALIDATORS if not (v == "const_run" and n in NO_CONST_RUN)])
+                   for n, _, ps in TRANSFORMS) * len(starts)
     out = []
     for name, f, params in TRANSFORMS:
         for st in starts:
@@ -377,6 +425,8 @@ def transform_atoms(msgs, length_fields_list):
                 for v in VALIDATORS:
                     if v in done:
                         continue
+                    if v == "const_run" and name in NO_CONST_RUN:
+                        continue   # menu rev 2 (red team): XOR by a constant or autokey maps a const run to a const run: redundant
                     a = {"pred": "transform_valid", "transform": name, "param": k, "start": st, "validator": v,
                          "settings_searched": searched}
                     if v == "const_run":

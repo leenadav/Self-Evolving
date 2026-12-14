@@ -337,7 +337,7 @@ class Struct0(unittest.TestCase):
         self.assertTrue(any(c["pred"] == "transform_valid" for c in t["conjunction"]))
         self.assertTrue(t["needs_full_message"])
         self.assertEqual(t["transform_note"], S.TRANSFORM_NOTE)
-        self.assertEqual(ta[0]["settings_searched"], 515 * 3)
+        self.assertEqual(ta[0]["settings_searched"], (1 + 1 + 1 + 1) * 3 + 2 * 256 * 2)   # menu rev 2
 
     def test_transform_bounds(self):
         import zlib
@@ -345,7 +345,31 @@ class Struct0(unittest.TestCase):
         self.assertIsNone(S._t_zlib(bomb, None))
         self.assertEqual(S._t_zlib(zlib.compress(b"hello"), None), b"hello")
         self.assertIsNone(S._t_base64(b"\xff\x00", None))
-        self.assertEqual(S._t_base64(b"aGVsbG8", None), b"hello")
+        self.assertEqual(S._t_base64(b"aGVsbG8=", None), b"hello")
+        self.assertEqual(S._t_base64(b"aGVsbG8", None), b"hello")                  # unpadded, length % 4 == 3
+        self.assertEqual(S._t_base64(b"", None), b"")
+        for bad in (b"aGVsbG8=\n", b" aGVsbG8=", b"aGVsbA===", b"aG=VsbG8", b"aGVsb", b"aGVsbG=", b"QQ="):   # menu rev 2
+            self.assertIsNone(S._t_base64(bad, None), bad)
+        z, raw = zlib.compress(b"hello"), zlib.compressobj(wbits=-15)
+        raw = raw.compress(b"hello") + raw.flush()
+        self.assertIsNone(S._t_zlib(z + b"x", None))                 # trailing bytes: no decode
+        self.assertIsNone(S._t_zlib(raw, None))                      # zlib and raw deflate are separate transforms
+        self.assertEqual(S._t_deflate(raw, None), b"hello")
+        self.assertIsNone(S._t_deflate(z, None))
+        self.assertIsNone(S._t_deflate(raw + b"\x00", None))
+
+    def test_strict_json(self):
+        for ok in (b'{"a": [1, 2.5, "x"]}', b"[]", b" 0 ", b'"s"', b"[" * 64 + b"]" * 64):
+            self.assertTrue(S._v_json(ok), ok)
+        for bad in (b"NaN", b"[Infinity]", b"-Infinity", b"[" * 65 + b"]" * 65, b"[" * 5000 + b"]" * 5000, b"\xff", b"{"):
+            self.assertFalse(S._v_json(bad), bad[:20])
+        self.assertTrue(S._v_json(b'["[[[[' + b"[" * 70 + b'"]'))   # brackets inside a string do not nest
+
+    def test_no_const_run_atom_for_xor_or_autokey(self):
+        msgs = [bytes([0x41, 0x42, i, 9 * i % 256, 0x30 + i % 7]) for i in range(12)]
+        ta = S.transform_atoms(msgs, [])
+        self.assertTrue(any(a["validator"] == "const_run" and a["transform"] == "identity" for a in ta))
+        self.assertFalse(any(a["validator"] == "const_run" and a["transform"] in S.NO_CONST_RUN for a in ta))
         self.assertFalse(S.transform_holds({"transform": "identity", "param": None, "start": 99, "validator": "json"}, b"{}"))
 
     def test_transform_menu_file_matches_pin(self):
