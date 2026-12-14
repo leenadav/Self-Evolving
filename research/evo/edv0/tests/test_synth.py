@@ -165,6 +165,32 @@ class Profile(unittest.TestCase):
             self.assertEqual(a, b)
 
 
+class Cli(unittest.TestCase):
+    def test_writes_profiles_summary_and_manifest(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = write(d, "r.json", rec())
+            out = os.path.join(d, "out")
+            self.assertEqual(SY.main(["--target", "synthetic-proto", "--structure", p, "--out", out]), 0)
+            names = sorted(os.listdir(out))
+            self.assertIn("summary.json", names)
+            self.assertIn("manifest.json", names)
+            with open(os.path.join(out, "manifest.json")) as f:
+                man = json.load(f)
+            self.assertEqual([r["path"] for r in man["read"]], [os.path.abspath(p)])
+            with open(os.path.join(out, "summary.json")) as f:
+                summ = json.load(f)
+            self.assertEqual(summ["n_candidates"], len([n for n in names if n.endswith(".profile.json")]))
+            self.assertNotIn("synthetic-proto", json.dumps(summ))
+
+    def test_abstain_is_written(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = write(d, "r.json", rec(n_pos=2))
+            out = os.path.join(d, "out")
+            SY.main(["--target", "synthetic-proto", "--structure", p, "--out", out])
+            with open(os.path.join(out, "summary.json")) as f:
+                self.assertEqual(json.load(f)["status"], "abstain")
+
+
 @unittest.skipUnless(P1 is not None, "shared profile/1 compiler not importable (research/evo/edv0/profile1, PR #489)")
 class AgainstTheSharedCompiler(unittest.TestCase):
     def test_profiles_are_canonical_and_agree_with_the_structure(self):

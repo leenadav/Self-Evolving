@@ -268,3 +268,54 @@ def summary(cands):
              "pred_kinds": sorted({p["pred"] for cl in c["clauses"] for p in cl}), "transports": c["transports"],
              "min_prefix": c["min_prefix"], "constant_bytes": c["constant_bytes"], "unique_payloads": c["unique_payloads"],
              "capacity_high": c["capacity_high"]} for c in cands]
+
+
+# ------------------------------------------------------------------ CLI (dev-only; writes profiles + summary + read manifest)
+def _sha(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def write_run(target, record_paths, out_dir, cap=CAP):
+    """Write one profile/1 file per candidate, summary.json (counts only) and manifest.json (every file read, with sha256).
+    Returns the summary. An Abstain is written to summary.json too (status "abstain")."""
+    import os
+    os.makedirs(out_dir, exist_ok=True)
+    manifest = {"tool": "run/synth.py", "tool_sha256": _sha(__file__),
+                "read": [{"path": os.path.abspath(p), "sha256": _sha(p)} for p in record_paths]}
+    try:
+        res = synthesize(target, record_paths, cap)
+        summ = {"status": "ok", "n_candidates": len(res), "candidates": summary([c for c, _, _ in res]),
+                "dropped": [len(dr) for _, _, dr in res]}
+        for i, (c, doc, dr) in enumerate(res):
+            p = os.path.join(out_dir, "cand%d_%s.profile.json" % (i, c["id"]))
+            with open(p, "w") as f:
+                json.dump(doc, f, indent=1, sort_keys=True)
+                f.write("\n")
+            summ["candidates"][i]["profile_sha256"] = _sha(p)
+    except Abstain as e:
+        summ = {"status": "abstain", "reason": e.args[0], "n_candidates": 0}
+    for name, obj in (("summary.json", summ), ("manifest.json", manifest)):
+        with open(os.path.join(out_dir, name), "w") as f:
+            json.dump(obj, f, indent=1, sort_keys=True)
+            f.write("\n")
+    return summ
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description="SYNTH-1: structure/1 records -> candidate profile/1 documents (dev-only)")
+    ap.add_argument("--target", required=True, help="the target label token")
+    ap.add_argument("--structure", required=True, nargs="+", help="structure/1 files (single records or rev 2 lists)")
+    ap.add_argument("--out", required=True, help="output directory (profiles, summary.json, manifest.json)")
+    ap.add_argument("--cap", type=int, default=CAP)
+    a = ap.parse_args(argv)
+    if a.cap < 1 or a.cap > CAP:
+        ap.error("--cap must be 1..%d" % CAP)
+    s = write_run(a.target, a.structure, a.out, a.cap)
+    print(json.dumps({"status": s["status"], "n_candidates": s["n_candidates"]}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
