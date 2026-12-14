@@ -141,10 +141,11 @@ def main(argv=None):
     ap.add_argument("--adapter-kwargs", default="{}", help="JSON kwargs for ProtocolAdapter, as SYSTEM's")
     ap.add_argument("--arm-localize", default="both", choices=["supplied", "both", "off"],
                     help="as dev_run: the arms get SYSTEM's Run.localize family sites (default both label modes, as SYSTEM)")
+    ap.add_argument("--loc-widen", default="none", choices=list(S.LOC_WIDEN), help="SYSTEM's --loc-widen rule (PR C), ON for both sides")
     ap.add_argument("--system-log", nargs="*", default=[], help="SYSTEM dev-run store logs: where its admitted candidates lie")
     a = ap.parse_args(argv)
     edv0 = os.path.abspath(a.edv0)
-    sysd = S.load_system(edv0, seed=a.seed, expect_cand_cap=a.cand_cap, labels=a.labels)
+    sysd = S.load_system(edv0, seed=a.seed, expect_cand_cap=a.cand_cap, labels=a.labels, loc_widen=a.loc_widen)
     from adapter.protocol import adapter as PA, clone as CL   # noqa: E402
     from dev_gaps.knockouts import KNOCKOUTS   # noqa: E402
     from run import edv0 as RUN   # noqa: E402
@@ -160,7 +161,8 @@ def main(argv=None):
     m1_arm = "R-label" if a.labels == "supplied" else "R-none"
     ad = PA.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [os.path.abspath(a.traffic)], m1_arm=m1_arm,
                             **json.loads(a.adapter_kwargs))
-    run = RUN.Run(ad, NullGate(), os.path.join(a.work, "system_log.jsonl"), cand_cap=a.cand_cap, seed=a.seed, labels=a.labels)
+    run = RUN.Run(ad, NullGate(), os.path.join(a.work, "system_log.jsonl"), cand_cap=a.cand_cap, seed=a.seed, labels=a.labels,
+                  **({} if a.loc_widen == "none" else {"loc_widen": a.loc_widen}))
     arm_loc = a.arm_localize == "both" or (a.arm_localize == "supplied" and a.labels == "supplied")
     sh = S.EvoShim(ad, NullGate(), system=sysd, expect_m1_vocabulary=ad.m1_vocab, arm_localize=arm_loc)
     triage, triage_sha, _ = R.load_core_triage(os.path.dirname(edv0))
@@ -222,6 +224,8 @@ def main(argv=None):
     out = {"schema": "e2e1-arms-plan-compare/1", "labels": a.labels, "arm_localize": {"mode": a.arm_localize, "applied": arm_loc}, "seed": a.seed, "cand_cap": a.cand_cap,
            "system_closure": S.tree_closure(edv0), "triage_sha256": triage_sha,
            "system_logs": [{"path": p, "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()} for p in a.system_log], "rows": rows}
+    if a.loc_widen != "none":                     # recorded only when on: a "none" output is byte-identical to before
+        out["loc_widen"] = a.loc_widen
     with open(a.out, "w") as f:
         json.dump(out, f, indent=1, sort_keys=True)
     print(json.dumps(rows, indent=1))
