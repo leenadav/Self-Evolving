@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.5, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.6, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -9,6 +9,7 @@ counts, and the blocking open items. The CF calls it acceptable as a draft for L
 v5.3 adds the label-source rule from red-team RT-1 (stricter only; no bar changes).
 v5.4 re-pins Part A to Day 4 revision 5, which changes the reserve pool, the generator recipe and the dates.
 v5.5 adds the PI's ruling on positive origin: the counted positives are almost all generated.
+v5.6 re-pins SYNTH0_DESIGN to rev 0.5 (naming and freeze wording only; L unchanged).
 Part A is only a reference to the CF's signed Day 4 rule. Part B, the counted run, takes effect only with Lee's
 signature by card (target Fri 18 Dec, after the Day 4 decision at 12:00 UTC), and only after a Day 4 GO. Counts only. This file names no family. Items owned
 by another lane are marked **[D: owner]**.
@@ -86,9 +87,11 @@ caps and CAND_L freeze by sha at the Thursday freeze (Thu 17 Dec 06:00 UTC) at t
 - The engine records how many candidate profiles it generated and dev-checked before each admission, so that the
   selection pressure is visible (RT-0 F5).
 - **Terms:** SCOPE_L is the test of whether F's removed rules are expressible in L. CAND_L is the engine's candidate
-  space per gap. L and CAND_L are defined in SYNTH0_DESIGN.md §3 (sha256
-  c331a3600784ad73c13a6d23ad4d2f4f3a4b25fa43f92c769d53f3e93ade40bb, under CF review) **[D: M1 lane]**. SCOPE_L is defined on
-  F's removed rules, and is self-tested on the three dev families before the Thursday freeze.
+  space per gap. L and CAND_L are defined in SYNTH0_DESIGN.md (rev 0.5, sha256
+  b625fa0d3abafbb4908d47303d044e61f44ea2cb7417287beca6976a37c83e16, under CF review) **[D: M1 lane]**. L and the caps
+  (4 clauses, 12 predicates, 6 candidates) are unchanged since c331a360. SCOPE_L is defined on F's removed rules, is
+  self-tested on the three dev families, and freezes with L. L, the caps and CAND_L freeze at the Thursday freeze at the
+  latest, and in any case before the first dev-B number is read. Changes before then are logged.
 
 ### B0a. Keeping the counted pool clean (RT-0 F6)
 - The exposure rule is Day 4 revision 5 §1b, which governs.
