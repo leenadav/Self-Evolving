@@ -255,8 +255,9 @@ are never tuned on F.
    - **Gate admission is not a quality bar** (CF ruling, 14 Dec 22:01Z). Gate v2 is a no-harm gate: it admits at a gain
      of at least 1, with 0 regressions and 0 false positives on its holdout. The quality bars (points 2 and 3) belong to
      UP-1 and are applied outside the gate. "Gate admitted" is never quoted as meeting the recall bar, in the report or
-     on Lee's card. Evidence: a whole-family diagnostic run (wf-a) was accepted by the gate with only 4 of 25 F holdout
-     positives labelled.
+     on Lee's card. The quality bars are point 2 (recall) and point 3 (precision and the negative-share bound).
+     Evidence (a diagnostic, not counted): the gate accepted a whole-family stage-4 diagnostic run (wf-a) at tp 4 of 25
+     (fn 21) on the F holdout. The stripped-pack variant has not been run yet.
 2. **Recall**, on the scoring split's unseen positive payloads: the F-labelled share must have a one-sided 95% exact
    Clopper–Pearson lower bound of at least **0.80**.
    - n = 30: 28 of 30 passes (LCB 0.805); 27 of 30 fails (LCB 0.761).
