@@ -8,11 +8,17 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from structure import struct0 as S   # noqa: E402
+from run import operators as OP   # noqa: E402
+import subprocess   # noqa: E402
 
 
 class Struct0(unittest.TestCase):
     def setUp(self):
         self.rows = S.synthetic_rows()
+        self.tdir = tempfile.mkdtemp()
+        self.targets = os.path.join(self.tdir, "burned.json")
+        with open(self.targets, "w") as f:
+            json.dump(["PA", "PB", "PC", "PD"], f)
 
     def test_self_test(self):
         self.assertEqual(S.self_test(), 0)
@@ -46,7 +52,7 @@ class Struct0(unittest.TestCase):
             p = os.path.join(d, name)
             with open(p, "w") as f:
                 f.write(json.dumps(self.rows[0]) + "\n")
-            self.assertEqual(S.main(["--traffic", p, "--target", "PA"]), 2)
+            self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--target", "PA"]), 2)
 
     def test_cli_all_labels_writes_opaque_ids(self):
         d = tempfile.mkdtemp()
@@ -55,11 +61,96 @@ class Struct0(unittest.TestCase):
             for r in self.rows:
                 f.write(json.dumps(r) + "\n")
         out = os.path.join(d, "out")
-        self.assertEqual(S.main(["--traffic", p, "--all-labels", "--out-dir", out, "--no-cv"]), 0)
+        self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--all-labels", "--out-dir", out, "--no-cv", "--only", "all"]), 0)
         with open(os.path.join(out, "summary.json")) as f:
-            summ = json.load(f)
+            summ = json.load(f)["labels"]
         self.assertEqual([x["id"] for x in summ], ["L01", "L02", "L03"])
         self.assertNotIn("PA", json.dumps(summ))
+
+    def test_cli_refuses_custody_sets_before_opening(self):
+        # The files do not exist: exit 2 (not FileNotFoundError) shows the check runs before any open.
+        for p in ("/nope/dev_knockouts_3/traffic.jsonl", "/nope/dk4/t.jsonl", "/nope/DK5/t.jsonl", "/nope/dev_traffic_full/t.jsonl",
+                  "/nope/fixtures/cases.json", "/nope/keyholder/x.jsonl"):
+            self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--target", "PA"]), 2, p)
+
+    def test_byte_equal_across_hash_seeds(self):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "dev.jsonl")
+        with open(p, "w") as f:
+            for r in self.rows:
+                f.write(json.dumps(r) + "\n")
+        outs = []
+        for seed in ("0", "1", "4242"):
+            o = os.path.join(d, "o%s.json" % seed)
+            env = dict(os.environ, PYTHONHASHSEED=seed)
+            subprocess.run([sys.executable, "-B", S.__file__, "--traffic", p, "--targets", self.targets, "--target", "PA", "--out", o], check=True, env=env)
+            with open(o, "rb") as f:
+                outs.append(f.read())
+        self.assertEqual(len(set(outs)), 1)
+
+    def test_scrambled_keys_renamed_ids_and_shuffle_through_loader(self):
+        import random
+        a = S.structure(self.rows, "PA")
+        rows = [dict(r, input_id="q%d" % (31 * i % 101), source="fam-%d" % i, family_case=bool(i % 2), split="x", provenance="p")
+                for i, r in enumerate(self.rows)]
+        random.Random(3).shuffle(rows)
+        p = os.path.join(self.tdir, "scr.jsonl")
+        with open(p, "w") as f:
+            for r in rows:
+                f.write(json.dumps(r) + "\n")
+        self.assertEqual(json.dumps(S.structure(S.load_rows(p), "PA"), sort_keys=True), json.dumps(a, sort_keys=True))
+
+    def test_targets_required_and_enforced(self):
+        p = os.path.join(self.tdir, "dev.jsonl")
+        with open(p, "w") as f:
+            for r in self.rows:
+                f.write(json.dumps(r) + "\n")
+        only_pa = os.path.join(self.tdir, "pa.json")
+        with open(only_pa, "w") as f:
+            json.dump({"targets": ["PA"]}, f)
+        self.assertEqual(S.main(["--traffic", p, "--targets", only_pa, "--target", "PB"]), 2)
+        with self.assertRaises(SystemExit):
+            S.main(["--traffic", p, "--all-labels", "--out-dir", os.path.join(self.tdir, "o")])
+        out = os.path.join(self.tdir, "o2")
+        self.assertEqual(S.main(["--traffic", p, "--targets", only_pa, "--all-labels", "--out-dir", out, "--no-cv", "--only", "all"]), 0)
+        with open(os.path.join(out, "summary.json")) as f:
+            self.assertEqual([x["id"] for x in json.load(f)["labels"]], ["L01"])
+
+    def test_value_list_builders_ignore_structure_record(self):
+        rec = S.knowledge_record(S.structure(self.rows, "PA"))
+        self.assertEqual(OP.knowledge_values([rec]), [])
+        self.assertEqual(OP.byte_values([rec]), {})
+        self.assertNotIn("values", rec["payload"])
+
+    def test_conjunction_counts_runs_and_prefix(self):
+        s = S.structure(self.rows, "PA")
+        left = s["n_neg"]
+        for p in s["conjunction"]:
+            self.assertEqual(left - p["removes"], p["neg_left"])
+            left = p["neg_left"]
+        self.assertEqual(left, s["neg_fp"])
+        self.assertIn({"offset": 0, "hex": "abcd", "len": 2}, s["const_runs"])
+        self.assertGreaterEqual(s["min_prefix"], 2)
+        self.assertTrue(s["needs_full_message"])
+        c = S.structure(self.rows, "PC")
+        self.assertTrue(all(isinstance(v, int) for p in c["positions"] for v in p["values"]))
+
+    def test_cv_reports_heldout_negatives_and_memorise(self):
+        cv = S.structure(self.rows, "PA")["cv"]
+        self.assertEqual(cv["grouping"], "payload")
+        self.assertEqual(cv["recall"][1], 24)
+        self.assertEqual(cv["neg_fp"][1], len([r for r in self.rows if r["label"] != "PA"]))
+        self.assertEqual(cv["memorise_recall"][0], 0)
+
+    def test_permuted_control_finds_less(self):
+        real = S.structure(self.rows, "PA")
+        null = S.structure(S.permuted(self.rows), "PA")
+        self.assertTrue(real["separated"])
+        self.assertTrue(null.get("abstain") or not null["separated"] or null["cv"]["recall"][0] < real["cv"]["recall"][0])
+
+    def test_label_class_is_fixed(self):
+        self.assertEqual({S.label_class(x) for x in ("PA", "PB", "PC", "PD")} <= {"construction", "decision"}, True)
+        self.assertEqual(S.label_class("PA"), S.label_class("PA"))
 
 
 if __name__ == "__main__":

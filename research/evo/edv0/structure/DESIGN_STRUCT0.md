@@ -1,7 +1,9 @@
-# STRUCT-0: structure acquisition from labelled dev flows (design note, rev 1, 14 Dec 2026)
+# STRUCT-0: structure acquisition from labelled dev flows (design note, rev 1.1, 14 Dec 2026)
+
+rev 1.1 folds in the CF's acceptance conditions, the M1 lane's interface additions and the red-team checklist (all 14 Dec, before any rev 2 tuning).
 
 Owner: Synthesis lane. Reviewer: CF (design before code). Consumer: M1 lane (SYNTH-0/1). First user: Loop lane's VS-1.
-Status: DESIGN. Dev-only, opt-in, record-only, default OFF. Nothing here is counted or touches the gate.
+Status: stage 1 ACCEPTED by the CF with conditions (rev 1.1). Dev-only, opt-in, record-only, default OFF. Nothing here is counted or touches the gate.
 
 ## 1. What it does
 
@@ -16,17 +18,23 @@ or spec, and has no per-family branch.
 
 ## 2. Inputs and what it may read
 
-- Rows `{input_id, transport, hex, records?, label}` of ONE dev traffic file given on the command line. It reads exactly those keys.
-  It never reads `source`, `family_case`, `split` or `provenance` (`source` names the case id and family). The loader drops them
-  on read, and a test asserts the output does not change when they are scrambled.
+- Rows `{transport, hex, records?, label}` of ONE dev traffic file given on the command line. It reads exactly those keys.
+  It never reads `input_id`, `source`, `family_case`, `split` or `provenance` (`source` names the case id and family). The loader
+  drops them on read, and a test writes scrambled values and renamed ids to a file, loads it through the real loader, and asserts
+  byte-equal output.
+- **Targets come from a declared list of burned labels** (`--targets FILE`, required for every run; a target not on it exits 2).
+  Every other label is used as a negative only, never inferred. The list is supplied by the PI or KH in the project folder.
 - Refused paths (same list as run/floor_acquire.py: `holdout`, `_h.jsonl`, the sealed folders, `/srv/edv0`, `research/evo/gate`),
-  plus `e2e1_hidden`. A refused path exits 2 before reading.
+  plus `e2e1_hidden`, `keyholder`, `custody`, the dev sets under key-holder custody (`dev_knockouts_3/4/5`, `dk3`, `dk4`, `dk5`,
+  `DK5`) and the files that hold the unburned pool (`dev_traffic_full`, `cases.json`, `catalog`). A refused path exits 2 before
+  the file is opened. Development uses burned families only.
 - The positives are the rows whose label equals T; T is given by the caller (in VS-1: the gap's reference label). Negatives are all
-  other rows, including `!malformed` / `!incomplete` / `!unknown` (truncated or mutated T messages are the hard negatives).
+  other rows of the same split, that is the other families' labelled flows and the status rows. A counted run needs a prereg line
+  saying where its negatives come from (open, tied to Lee's decision 4). Negatives are `!malformed` / `!incomplete` / `!unknown` included (truncated or mutated T messages are the hard negatives).
 - Message = the first client payload (`hex`, or the first `C` record). Server bytes are not used in v1.
 
 Knowledge class: the labels are SUPPLIED; every structure record is ACQUIRED (`provenance: "acquired"`,
-`source: "struct0: labelled dev flows of the target label"`). Each record lists the sha256 of the sorted input ids it used, so a
+`source: "struct0: labelled dev flows of the target label"`). Each record carries `messages_sha256`, the sha256 of the sorted `transport:hex` lines of its positives, so a
 reviewer can tell what it saw. Under R-none (labels withheld) STRUCT-0 refuses to run: it needs labels by construction. Whether the
 engine may see F's labelled dev split is Lee's decision 4 in the roadmap; until then this is dev-only.
 
@@ -50,9 +58,32 @@ Offsets are anchored at byte 0. `N` = number of positives; nothing is emitted wh
    predicate that removes the most still-matching negatives, ties broken by kind order (length field, const, enum, prefix, length
    bound) and then by lower offset; a predicate must keep every positive. Stop when no negative matches or no predicate removes
    one. Output the conjunction, `neg_fp` (negatives still matching) and `separated` (neg_fp == 0).
-6. **Generalisation diagnostic (dev only).** 5-fold split of the positives with a fixed seed (sha256 of the sorted input ids):
-   infer steps 1 to 5 on 4 folds plus all negatives, report recall on the held-out fold, summed over folds. This is a diagnostic
-   for the Day 4 discussion, not a gate input and not a selection rule.
+6. **Generalisation diagnostic (dev only).** A payload-grouped 5-fold split of positives AND negatives: fold =
+   sha256(seed + message hex) mod 5, seed = sha256 of the sorted positive input ids, so byte-identical messages always share a fold.
+   Infer steps 1 to 5 on the other 4 folds, and count on the held-out fold: positive recall `[hit, n]`, held-out negative matches
+   `[fp, n]`, and the exact-match MEMORISE baseline `[hit, n]` (a held-out positive whose bytes equal a training positive). Counts
+   with n, never rates alone. A permuted-label control (labels shuffled by a fixed seed, same procedure) is run beside it and should
+   find nothing. This is a diagnostic for the Day 4 discussion, not a gate input and not a selection rule. Dev CV understates the
+   gap to an honest holdout: the red team counts about 75% of dev-holdout positives as byte copies of dev rows, which is why the
+   split is payload-grouped and the MEMORISE baseline is reported beside it.
+
+### 3a. Construction and decision labels (fixed 14 Dec, before any rev 2 tuning)
+
+A declared target's class is `construction` when the first hex digit of sha256("struct0-labels-v1:" + label) is 0 to 7, else
+`decision`. Rev 2 and later development look at construction targets only (`--all-labels` defaults to `--only construction`). The
+Day 4 dev result is judged on decision targets only, once. The class list and its digest are written to the project folder when the
+burned target list is declared, and cited to the PI and CF then. (A first split over all 22 dev-set-1 labels was computed and then
+withdrawn, because 19 of those labels are not burned; see section 7.)
+
+### 3b. Determinism
+
+No step depends on dict or set iteration order: every set is sorted before use, ties are broken as in step 5, folds are hashed from
+bytes. A test runs the CLI under PYTHONHASHSEED 0, 1 and 4242 and asserts byte-equal output.
+
+### 3c. Fixed rules
+
+The abstain rules (N < 4; a length field needs >= 3 distinct lengths) and every constant of section 3 are fixed by this note. Any
+change after the first result is a new revision with its reason, never an edit.
 
 The ranking in step 5 uses dev labels. That is intended (it is "learn a profile from labelled flows"), and it is why any result on
 a dev family is a dev result only.
@@ -61,15 +92,27 @@ a dev family is a dev result only.
 
 One JSON object per target label:
 
-    {"schema": "structure/1", "target": T, "n_pos": N, "n_neg": M, "inputs_sha256": "...",
+    {"schema": "structure/1", "target": T, "n_pos": N, "n_neg": M, "messages_sha256": "...",
      "transport": ["tcp"], "length": {"min": a, "max": b, "values": [...] | null},
      "positions": [{"offset": k, "kind": "const"|"enum", "values": [v...], "counts": [n...]}],
      "length_fields": [{"offset": k, "width": w, "order": "big"|"little"|"ber", "adjust": c}],
      "ascii": null | {"prefix_hex": "...", "first_token": [..]},
-     "conjunction": [{"pred": "transport"|"len_min"|"len_max"|"length_field"|"const"|"enum"|"prefix", ...}],
-     "neg_fp": i, "separated": bool, "cv": {"folds": 5, "recall": [hit, total]} | null,
+     "const_runs": [{"offset": k, "hex": "...", "len": n}],
+     "conjunction": [{"pred": "transport"|"len_min"|"len_max"|"length_field"|"const"|"enum"|"prefix", ...,
+                      "removes": r, "neg_left": l}],
+     "neg_fp": i, "separated": bool, "min_prefix": n, "needs_full_message": bool,
+     "cv": {"folds": 5, "grouping": "payload", "recall": [hit, n], "neg_fp": [fp, n], "memorise_recall": [hit, n]} | null,
+     "label_class": "construction"|"decision",
      "abstain": null | "too_few" | "no_structure",
      "provenance": "acquired", "source": "struct0: labelled dev flows of the target label"}
+
+Encoding: byte values are ints 0 to 255 everywhere; hex strings appear only in `prefix_hex`, `first_token`, `const_runs.hex` and the
+`prefix` predicate. `const_runs` are the maximal runs of adjacent `const` positions. In the conjunction, `removes` is the number of
+negatives the predicate removed when it was added (in greedy order) and `neg_left` the number still matching after it, so a
+shorter matcher's cost can be read off. `min_prefix` is the smallest byte count every predicate needs (const or enum: offset+1;
+length field: offset+width, BER: its longest form in the positives; prefix: its length; len_min: its value);
+`needs_full_message` is true when a length field or len_max compares against the whole message length. SYNTH consumes this file
+and never re-derives structure; when STRUCT-0 abstains, SYNTH abstains. The schema is frozen at rev 1.1 (M1 lane, 14 Dec).
 
 Adapter form (stage 2 only): one knowledge record `{kind: "structure", payload: <the object>, provenance: "acquired", source}`.
 It carries no flat `values` key, so it never enters the shared value list of the existing operators (same rule as `byte_values`).
@@ -94,9 +137,17 @@ sorted order kept only in the project folder).
 
 Before writing this note I ran one scratch probe on dev set 1 (`edv0/dev_traffic/traffic_dev.jsonl`): offset-0 constancy alone,
 on a 50/50 split of 17 labels with >= 6 flows. Pooled: recall 106/126 on the held-out halves, but 519 negative matches in total,
-mostly truncated or mutated variants of the same label and generic short headers. That is why steps 3 (length fields) and 5
-(negative-driven selection) exist. No parameter in section 3 was tuned on a result; the values were chosen from the shape of the
-problem. Further tuning on dev set 1 would make dev set 1 a construction set, and the note would say so.
+mostly truncated or mutated variants of the same label and generic short headers. Steps 3 (length fields) and 5
+(negative-driven selection) were chosen AFTER seeing that probe, so dev set 1 is partly a construction set for STRUCT-0. The
+numeric constants were not tuned on a result.
+
+**Non-burned families were targets (red team R1, 14 Dec).** Dev set 1 holds 3 burned families; the other 19 labels with >= 4 flows
+come from make_traffic's control sample of every other family, which may include the unburned pool the counted family is drawn
+from. Both the scratch probe (17 labels) and the first rev 1 `--all-labels` run (22 labels) inferred structure for those labels,
+and the probe shaped steps 3 and 5. The per-label outputs of that run were deleted from the project folder the same hour (before
+any other lane read them, as far as this lane knows); only pooled counts were reported. The KH is asked for a counts-only check of
+whether any of the 19 is in the feasible pool, and to exclude any that is from the draw. From rev 1.1 the tool infers only declared
+burned targets.
 
 ## 8. Known limits (not bugs)
 

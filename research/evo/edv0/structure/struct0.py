@@ -2,11 +2,12 @@
 
 Given the rows of ONE dev traffic file and a target label T, infers the structure of T's first client message (stable byte
 positions with value clusters, length fields, length range, ASCII prefix) and a greedy conjunction of those predicates that keeps
-every positive and removes negatives. Writes schema "structure/1". Reads only input_id, transport, hex, records and label of each
-row; knows no family, port or spec. Python 3.9, standard library only.
+every positive and removes negatives. Writes schema "structure/1". Reads only transport, hex, records and label of each row (not
+even input_id); knows no family, port or spec. Targets must be on a declared list of burned labels (--targets FILE); every other
+label is used as a negative only. Python 3.9, standard library only.
 
-  python3 -B research/evo/edv0/structure/struct0.py --traffic <dev.jsonl> --target T --out out.json
-  python3 -B research/evo/edv0/structure/struct0.py --traffic <dev.jsonl> --all-labels --out-dir DIR
+  python3 -B research/evo/edv0/structure/struct0.py --traffic <dev.jsonl> --targets burned.json --target T --out out.json
+  python3 -B research/evo/edv0/structure/struct0.py --traffic <dev.jsonl> --targets burned.json --all-labels --out-dir DIR
   python3 -B research/evo/edv0/structure/struct0.py --self-test"""
 import argparse
 import hashlib
@@ -25,9 +26,14 @@ LF_MIN_LENGTHS = 3
 LEN_VALUES_MAX = 8
 ASCII_SHARE = 0.9
 FOLDS = 5
-KEEP_KEYS = ("input_id", "transport", "hex", "records", "label")
+KEEP_KEYS = ("transport", "hex", "records", "label")
 REFUSED = ("_h.jsonl", "holdout", "task_source_sealed_7c3e", "m5_selection_sealed_2b9d", "baseline_prompts_fadbd58b34ae",
-           "/srv/edv0", "research/evo/gate", "e2e1_hidden")
+           "/srv/edv0", "research/evo/gate", "e2e1_hidden", "keyholder", "custody",
+           # dev sets under key-holder custody, and files that hold the unburned pool (CF and red team, 14 Dec)
+           "dev_knockouts_3", "dev_knockouts_4", "dev_knockouts_5", "dk3", "dk4", "dk5", "DK5",
+           "dev_traffic_full", "cases.json", "catalog")
+LABEL_SPLIT_SALT = "struct0-labels-v1:"   # DESIGN section 3a: construction vs decision labels, fixed 14 Dec before rev 2
+PERMUTE_SEED = "struct0-permuted-control-v1"
 KIND_ORDER = {"length_field": 0, "const": 1, "enum": 2, "prefix": 3, "len_min": 4, "len_max": 4, "transport": 5}
 
 
@@ -65,8 +71,20 @@ def load_rows(path):
     return rows
 
 
-def ids_sha(rows):
-    return hashlib.sha256("\n".join(sorted(r["input_id"] for r in rows)).encode()).hexdigest()
+def messages_sha(rows):
+    """sha256 of the sorted "transport:message hex" lines: what was seen, independent of ids and row order."""
+    return hashlib.sha256("\n".join(sorted("%s:%s" % (r["transport"], message(r).hex()) for r in rows)).encode()).hexdigest()
+
+
+def load_targets(path):
+    """The declared burned target labels: a JSON list, or a JSON object with a "targets" list."""
+    refuse_path(path)
+    with open(path) as f:
+        d = json.load(f)
+    t = d.get("targets") if isinstance(d, dict) else d
+    if not isinstance(t, list) or not all(isinstance(x, str) and x for x in t):
+        raise ValueError("--targets must hold a list of label strings")
+    return sorted(set(t))
 
 
 # ---- inference -------------------------------------------------------------------------------------------------------------
@@ -179,6 +197,43 @@ def ascii_info(msgs):
     return {"prefix_hex": pre.hex(), "first_token": [t.hex() for t in first] if first is not None else None}
 
 
+def const_runs(msgs, pos_list):
+    """Maximal runs of adjacent const positions: [{offset, hex, len}] (for one bytes.Equal per run in SYNTH)."""
+    ks = [p["offset"] for p in pos_list if p["kind"] == "const"]
+    runs, start = [], None
+    for i, k in enumerate(ks):
+        if start is None:
+            start = k
+        if i + 1 == len(ks) or ks[i + 1] != k + 1:
+            runs.append({"offset": start, "hex": msgs[0][start:k + 1].hex(), "len": k + 1 - start})
+            start = None
+    return runs
+
+
+def min_prefix(conj, msgs):
+    """(the smallest byte count every predicate needs to be read, whether some predicate also needs the whole message).
+    const/enum: offset+1; length field: offset+width (BER: the longest length form seen in the positives); prefix: its length;
+    len_min: its value. len_max and length fields compare against the whole length, so they set needs_full_message."""
+    need, full = 0, False
+    for p in conj:
+        k = p["pred"]
+        if k in ("const", "enum"):
+            need = max(need, p["offset"] + 1)
+        elif k == "length_field":
+            full = True
+            if p["order"] == "ber":
+                need = max(need, max(read_field(m, p["offset"], 1, "ber")[1] for m in msgs))
+            else:
+                need = max(need, p["offset"] + p["width"])
+        elif k == "prefix":
+            need = max(need, len(p["hex"]) // 2)
+        elif k == "len_min":
+            need = max(need, p["value"])
+        elif k == "len_max":
+            full = True
+    return need, full
+
+
 def predicates(info):
     """Candidate predicates (DESIGN section 3 step 5), in a fixed order."""
     ps = [{"pred": "transport", "values": info["transport"]},
@@ -217,9 +272,11 @@ def _sort_key(p):
 def greedy(ps, pos, neg):
     """pos/neg: [(transport, msg)]. Starts from the transport predicate; adds the predicate removing most matching negatives."""
     ps = [p for p in ps if all(holds(p, t, m) for t, m in pos)]
-    chosen = [p for p in ps if p["pred"] == "transport"][:1]
+    chosen = [dict(p) for p in ps if p["pred"] == "transport"][:1]
     left = [x for x in neg if all(holds(p, *x) for p in chosen)]
-    rest = sorted([p for p in ps if p not in chosen], key=_sort_key)
+    for p in chosen:
+        p["removes"], p["neg_left"] = len(neg) - len(left), len(left)
+    rest = sorted([p for p in ps if p["pred"] != "transport"], key=_sort_key)
     while left:
         best, best_n = None, 0
         for p in rest:
@@ -228,9 +285,9 @@ def greedy(ps, pos, neg):
                 best, best_n = p, n
         if best is None:
             break
-        chosen.append(best)
         rest.remove(best)
         left = [x for x in left if holds(best, *x)]
+        chosen.append(dict(best, removes=best_n, neg_left=len(left)))
     return chosen, len(left)
 
 
@@ -247,8 +304,10 @@ def infer(pos_rows, neg_rows):
     info = {"transport": sorted({t for t, _ in pos}), "length": length_info(msgs), "positions": positions(msgs)}
     info["length_fields"] = length_fields(msgs, {p["offset"] for p in info["positions"] if p["kind"] == "const"})
     info["ascii"] = ascii_info(msgs)
+    info["const_runs"] = const_runs(msgs, info["positions"])
     conj, fp = greedy(predicates(info), pos, neg)
     info.update(base, conjunction=conj, neg_fp=fp, separated=fp == 0, abstain=None)
+    info["min_prefix"], info["needs_full_message"] = min_prefix(conj, msgs)
     if not info["positions"] and not info["length_fields"] and not info["ascii"]:
         info["abstain"] = "no_structure"
     return info
@@ -259,29 +318,55 @@ def match_conj(conj, row):
     return all(holds(p, row["transport"], m) for p in conj)
 
 
+def fold_of(seed, row):
+    """Fold index by sha256(seed + message hex): byte-identical messages always share a fold (payload-grouped split)."""
+    return int(hashlib.sha256((seed + message(row).hex()).encode()).hexdigest(), 16) % FOLDS
+
+
 def cross_validate(pos_rows, neg_rows):
-    """Dev-only diagnostic: FOLDS folds of the positives, ordered by sha256(seed + input_id), seed = ids_sha(positives)."""
-    if len(pos_rows) < FOLDS + MIN_POS - 1:
+    """Dev-only diagnostic, payload-grouped: positives AND negatives are split into FOLDS folds by fold_of (seed =
+    messages_sha(positives)); infer on the other folds, count on the held-out fold. Also the exact-match MEMORISE baseline (a held-out
+    positive whose bytes equal a training positive). Counts with n, never rates alone."""
+    if len({message(r) for r in pos_rows}) < FOLDS:
         return None
-    seed = ids_sha(pos_rows)
-    order = sorted(pos_rows, key=lambda r: hashlib.sha256((seed + r["input_id"]).encode()).hexdigest())
-    hit = tot = 0
+    seed = messages_sha(pos_rows)
+    hit = tot = fp = nneg = mem = 0
     for f in range(FOLDS):
-        test = order[f::FOLDS]
-        train = [r for i, r in enumerate(order) if i % FOLDS != f]
-        b = infer(train, neg_rows)
+        test = [r for r in pos_rows if fold_of(seed, r) == f]
+        train = [r for r in pos_rows if fold_of(seed, r) != f]
+        ntest = [r for r in neg_rows if fold_of(seed, r) == f]
+        ntrain = [r for r in neg_rows if fold_of(seed, r) != f]
         tot += len(test)
+        nneg += len(ntest)
+        seen = {message(r) for r in train}
+        mem += sum(1 for r in test if message(r) in seen)
+        b = infer(train, ntrain)
         if b.get("abstain"):
             continue
         hit += sum(1 for r in test if match_conj(b["conjunction"], r))
-    return {"folds": FOLDS, "recall": [hit, tot]}
+        fp += sum(1 for r in ntest if match_conj(b["conjunction"], r))
+    return {"folds": FOLDS, "grouping": "payload", "recall": [hit, tot], "neg_fp": [fp, nneg], "memorise_recall": [mem, tot]}
+
+
+def label_class(label):
+    """'construction' or 'decision' (DESIGN section 3a): by the first hex digit of sha256(LABEL_SPLIT_SALT + label)."""
+    return "construction" if hashlib.sha256((LABEL_SPLIT_SALT + label).encode()).hexdigest()[0] in "01234567" else "decision"
+
+
+def permuted(rows):
+    """The permuted-label control: the same rows with their labels shuffled by a fixed seed (a null that should find nothing)."""
+    import random
+    rows = sorted(rows, key=lambda r: (r["transport"], message(r).hex(), r["label"]))
+    labs = [r["label"] for r in rows]
+    random.Random(PERMUTE_SEED).shuffle(labs)
+    return [dict(r, label=lab) for r, lab in zip(rows, labs)]
 
 
 def structure(rows, target, cv=True):
     pos = [r for r in rows if r.get("label") == target]
     neg = [r for r in rows if r.get("label") != target]
     body = infer(pos, neg)
-    out = {"schema": SCHEMA, "target": target, "inputs_sha256": ids_sha(pos) if pos else None}
+    out = {"schema": SCHEMA, "target": target, "messages_sha256": messages_sha(pos) if pos else None}
     out.update(body)
     out["cv"] = cross_validate(pos, neg) if cv and not body.get("abstain") else None
     out["provenance"] = "acquired"
@@ -343,10 +428,15 @@ def self_test():
     assert c["separated"], c
     d = structure(rows, "PD")
     assert d["abstain"] == "too_few" and d["cv"] is None
-    # Ignored keys never change the output.
-    scr = [dict(r, source="family-x case 7", family_case=True, split="dev", provenance="supplied") for r in rows]
-    assert json.dumps(structure([{k: r[k] for k in KEEP_KEYS if k in r} for r in scr], "PA"), sort_keys=True) == \
-        json.dumps(a, sort_keys=True)
+    # Ignored keys and renamed ids never change the output, through the real loader.
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "dev.jsonl")
+        with open(p, "w") as f:
+            for i, r in enumerate(rows):
+                f.write(json.dumps(dict(r, input_id="zz%d" % (997 * i % 1009), source="family-x case %d" % i,
+                                        family_case=bool(i % 2), split="dev", provenance="supplied")) + "\n")
+        assert json.dumps(structure(load_rows(p), "PA"), sort_keys=True) == json.dumps(a, sort_keys=True)
     # Determinism under row order.
     assert json.dumps(structure(list(reversed(rows)), "PA"), sort_keys=True) == json.dumps(a, sort_keys=True)
     k = knowledge_record(a)
@@ -365,17 +455,22 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--traffic")
     ap.add_argument("--target")
+    ap.add_argument("--targets", help="JSON list of declared burned labels; required (targets outside it are refused)")
     ap.add_argument("--all-labels", action="store_true", help="every non-! label with at least MIN_POS rows")
     ap.add_argument("--out")
     ap.add_argument("--out-dir")
     ap.add_argument("--no-cv", action="store_true")
+    ap.add_argument("--only", choices=("construction", "decision", "all"), default="construction",
+                    help="--all-labels: which label class to run (default construction; decision labels are judged once, Day 4)")
+    ap.add_argument("--permuted-control", action="store_true", help="--all-labels: shuffle labels first (null control)")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
-    if not a.traffic or not (a.target or a.all_labels):
-        ap.error("--traffic and --target (or --all-labels) are required")
+    if not a.traffic or not a.targets or not (a.target or a.all_labels):
+        ap.error("--traffic, --targets and --target (or --all-labels) are required")
     try:
+        burned = load_targets(a.targets)
         rows = load_rows(a.traffic)
         for p in (a.out, a.out_dir):
             if p:
@@ -383,8 +478,12 @@ def main(argv=None):
     except Refused as e:
         print("struct0: %s" % e, file=sys.stderr)
         return 2
+    if a.target and a.target not in burned:
+        print("struct0: refused target (not on the declared burned list)", file=sys.stderr)
+        return 2
     if a.target:
         s = structure(rows, a.target, cv=not a.no_cv)
+        s["label_class"] = label_class(a.target)
         text = json.dumps(s, sort_keys=True, indent=1)
         if a.out:
             with open(a.out, "w") as f:
@@ -398,18 +497,24 @@ def main(argv=None):
     counts = {}
     for r in rows:
         counts[r["label"]] = counts.get(r["label"], 0) + 1
-    labels = sorted(l for l, n in counts.items() if not l.startswith("!") and n >= MIN_POS)
+    labels = sorted(lab for lab, n in counts.items() if lab in burned and n >= MIN_POS)
+    ids = {lab: "L%02d" % (i + 1) for i, lab in enumerate(labels)}
+    src = permuted(rows) if a.permuted_control else rows
     summary = []
-    for i, lab in enumerate(labels):
-        s = structure(rows, lab, cv=not a.no_cv)
-        with open(os.path.join(a.out_dir, "L%02d.json" % (i + 1)), "w") as f:
+    for lab in labels:
+        cls = label_class(lab)
+        if a.only != "all" and cls != a.only:
+            continue
+        s = structure(src, lab, cv=not a.no_cv)
+        s["label_class"] = cls
+        with open(os.path.join(a.out_dir, ids[lab] + ".json"), "w") as f:
             json.dump(s, f, sort_keys=True, indent=1)
-        summary.append({"id": "L%02d" % (i + 1), "n_pos": s["n_pos"], "abstain": s["abstain"], "neg_fp": s.get("neg_fp"),
+        summary.append({"id": ids[lab], "class": cls, "n_pos": s["n_pos"], "abstain": s["abstain"], "neg_fp": s.get("neg_fp"),
                         "separated": s.get("separated"), "conj_len": len(s.get("conjunction") or []), "cv": s["cv"]})
     with open(os.path.join(a.out_dir, "labels_map.json"), "w") as f:
-        json.dump({"L%02d" % (i + 1): lab for i, lab in enumerate(labels)}, f, indent=1)
+        json.dump({ids[lab]: lab for lab in labels}, f, indent=1)
     with open(os.path.join(a.out_dir, "summary.json"), "w") as f:
-        json.dump(summary, f, indent=1)
+        json.dump({"only": a.only, "permuted_control": a.permuted_control, "labels": summary}, f, indent=1)
     print(json.dumps(summary))
     return 0
 
