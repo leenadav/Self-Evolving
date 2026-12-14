@@ -7,7 +7,8 @@ file and compare the engine's answer with the reference semantics (compile.match
 GAP_TREE is an extracted (scratch) protocol-detector tree, e.g. e5c0f90 with a whole-family removal applied; it is copied, never
 edited. For every row of TRAFFIC (hex, transport, label only), with the profile of label L compiled in:
   agree      the engine answers "identified L" exactly when compile.matches says the profile matches
-  engine_only / reference_only   the disagreements (UDP disagreements are compiler bugs; TCP ones are framing limits, listed)
+  engine_only / reference_only   the disagreements (any disagreement is a compiler bug or a stated limit; listed)
+  regressions  rows the reference does NOT match whose answer moved between the uncompiled tree and the compiled one
 Writes WORK/verify.json. Exit 1 if the two builds differ, vet fails, gofmt flags a generated file, or a UDP row disagrees."""
 import argparse
 import json
@@ -42,6 +43,9 @@ def main(argv=None):
     ap.add_argument("--tree", required=True)
     ap.add_argument("--work", required=True)
     ap.add_argument("--traffic", required=True)
+    ap.add_argument("--no-regressions", action="store_true",
+                    help="skip building the uncompiled tree; by default it is built and every row whose answer the compiled "
+                         "rules move without the reference matching is counted as a regression")
     ap.add_argument("profiles", nargs="+")
     a = ap.parse_args(argv)
     if os.path.exists(a.work):
@@ -73,13 +77,24 @@ def main(argv=None):
     rows = load_rows(a.traffic)
     items = [("r%05d" % i, FR.encode(r["transport"], [("C", r["data"])])) for i, r in enumerate(rows)]
     proj = O.project_bytes(binary, items)
+    before = None
+    if not a.no_regressions:
+        r0 = B.compile_tree(a.tree, os.path.join(a.work, "bin0"), cache)
+        if not r0.get("ok"):
+            raise SystemExit("build of the uncompiled tree failed: %s" % r0.get("error"))
+        before = O.project_bytes(r0["artifact"], items)
     labels = {p["label"]: p for p in profs}
-    out = {"agree": 0, "engine_only": [], "reference_only": [], "rows": len(rows)}
+    out = {"agree": 0, "engine_only": [], "reference_only": [], "rows": len(rows), "regressions": [], "repaired": 0}
     for i, r in enumerate(rows):
         head = proj["r%05d" % i].split(";", 1)[0].strip()
         st, _, fam = head.partition(" ")
         eng = {lab for lab in labels if st == "identified" and fam == F.norm(lab)}
         ref = {lab for lab, p in labels.items() if C.matches(p, r["transport"], r["data"])}
+        if before is not None:
+            if not ref and before["r%05d" % i] != proj["r%05d" % i]:
+                out["regressions"].append({"row": i, "label": r["label"], "before": before["r%05d" % i], "after": proj["r%05d" % i]})
+            elif ref and r["label"] in ref:
+                out["repaired"] += 1
         if eng == ref:
             out["agree"] += 1
             continue
@@ -92,9 +107,10 @@ def main(argv=None):
         json.dump(res, f, indent=1, sort_keys=True)
     print(json.dumps({"deterministic": res["deterministic"], "vet_ok": res["vet_ok"], "gofmt_flagged": fmt, "rows": len(rows),
                       "agree": out["agree"], "engine_only": len(out["engine_only"]), "reference_only": len(out["reference_only"]),
+                      "regressions": None if before is None else len(out["regressions"]),
                       "dispatch": {e["label"]: e["dispatch"] for e in report["labels"]},
                       "catalog": {e["label"]: e["catalog"] for e in report["labels"]}}, sort_keys=True))
-    ok = res["deterministic"] and res["vet_ok"] and not fmt and not udp_bad
+    ok = res["deterministic"] and res["vet_ok"] and not fmt and not udp_bad and not out["regressions"]
     return 0 if ok else 1
 
 

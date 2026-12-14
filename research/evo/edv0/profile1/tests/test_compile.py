@@ -27,7 +27,8 @@ class Canonical(unittest.TestCase):
                     {"schema": "profile/1", "label": "x", "clauses": [{"transport": "udp", "atoms": [{"a": "eq", "o": 64, "v": 1}]}]},
                     {"schema": "profile/1", "label": "x", "clauses": [{"transport": "udp", "atoms": [{"a": "eq", "o": 0, "w": 1, "v": 256}]}]},
                     {"schema": "profile/1", "label": "x", "clauses": [{"transport": "udp", "atoms": [{"a": "bytes", "o": 0, "hex": "ABCD"}]}]},
-                    {"schema": "profile/1", "label": "x", "lookup": [{"transport": "tcp", "hex": "00"}]}):
+                    {"schema": "profile/1", "label": "x", "clauses": [{"transport": "tcp", "atoms": [{"a": "eq", "at": "end", "o": 0, "v": 1}]}]},
+                    {"schema": "profile/1", "label": "x", "lookup": [{"transport": "tcp", "hex": "00", "near": 1}]}):
             with self.assertRaises(C.ProfileError):
                 C.canonical(bad)
 
@@ -45,6 +46,30 @@ class Semantics(unittest.TestCase):
             {"a": "lenfield", "o": 0, "w": 1, "c": 0}, {"a": "eq", "at": "end", "o": 0, "w": 1, "v": 0xee}]}]})
         self.assertTrue(C.matches(p, "tcp", bytes([3, 1, 0xee, 9, 9])))  # frame is 3 bytes, the rest is the next message
         self.assertFalse(C.matches(p, "tcp", bytes([6, 1, 0xee])))  # shorter than its frame
+
+    def test_tcp_units_frame_independently(self):
+        p = C.canonical({"schema": "profile/1", "label": "t-tcp", "clauses": [
+            {"transport": "tcp", "atoms": [{"a": "bytes", "at": "start", "o": 0, "hex": "aa"}]},
+            {"transport": "tcp", "atoms": [{"a": "bytes", "at": "start", "o": 0, "hex": "bb"}, {"a": "eq", "at": "start", "o": 9, "v": 1}]}],
+            "lookup": [{"transport": "tcp", "hex": "0102030405", "near": 2}]})
+        self.assertTrue(C.matches(p, "tcp", b"\xaa"))  # a short clause needs only its own byte
+        self.assertFalse(C.matches(p, "tcp", b"\xbb" + bytes(5)))  # the longer clause's frame has not arrived
+        self.assertTrue(C.matches(p, "tcp", b"\xbb" + bytes(8) + b"\x01"))
+        self.assertTrue(C.matches(p, "tcp", bytes([1, 2, 9, 4, 5, 77])))  # lookup frame = its length; NEAR on it
+        self.assertFalse(C.matches(p, "tcp", bytes([1, 2, 3, 4])))  # shorter than the entry
+
+    def test_tcp_lookup_is_cut_to_the_lookahead_udp_is_not(self):
+        long = bytes(range(40))
+        p = C.canonical({"schema": "profile/1", "label": "t-lk", "lookup": [
+            {"transport": "tcp", "hex": long.hex(), "near": 0}, {"transport": "udp", "hex": long.hex(), "near": 0}]})
+        self.assertTrue(C.matches(p, "tcp", long[:24]))  # decided on the 24-byte lookahead; never waits for byte 25
+        self.assertTrue(C.matches(p, "tcp", long[:24] + b"zz"))
+        self.assertFalse(C.matches(p, "tcp", long[:23]))
+        self.assertFalse(C.matches(p, "udp", long[:24]))  # a UDP entry is the whole datagram
+        self.assertTrue(C.matches(p, "udp", long))
+        go = C.render([p], {})[0]  # framed text
+        self.assertIn("\\x17\"", go.split("TLookup")[1].split("}")[0])  # TCP entry ends at byte 23
+        self.assertNotIn("\\x18", go.split("TLookup")[1].split("}")[0])
 
     def test_levenshtein_band_matches_full_dp(self):
         def full(a, b):

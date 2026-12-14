@@ -352,28 +352,34 @@ def levenshtein_le2(a, b):
 
 
 def matches(prof, transport, d):
-    """Reference semantics of a canonical profile on one client first payload. TCP clauses see the FRAME (the shared
-    lenfield's value + c bytes, or the fixed frame), as the compiled parser does; a payload shorter than its frame is no match."""
-    if transport == "tcp":
-        fr = _tcp_frame(prof)
-        if fr is None:
-            return False
-        if "o" in fr:
-            f = _field(d, "start", fr["o"], fr["w"], fr["e"])
-            if f is None or f + fr["c"] > len(d) or f + fr["c"] < fr["o"] + fr["w"]:
-                return False
-            d = d[:f + fr["c"]]
-        else:
-            if len(d) < fr["fixed"]:
-                return False
-            d = d[:fr["fixed"]]
+    """Reference semantics of a canonical profile on one client first payload d.
+
+    UDP: a clause holds on d, or a lookup entry equals d (or is within Levenshtein 2 when near).
+    TCP (a stream): each clause and each lookup entry is a unit with a frame. A clause's frame is its lenfield's value + c (its
+    widest lenfield), or the furthest byte its start atoms read; a lookup entry is its first LOOKAHEAD (24) bytes and that is its
+    frame, so it is decided on the dispatch lookahead and never waits for bytes a stream may not send. The label holds when
+    some unit's frame fits in d and the unit holds on d[:frame] (exact, or NEAR for a lookup entry). Bytes after the frame are
+    the next message and are not seen. This is what the compiled stream parser decides as the bytes arrive."""
+    if transport == "udp":
+        for c in prof["clauses"]:
+            if c["transport"] == "udp" and all(atom_holds(a, d) for a in c["atoms"]):
+                return True
+        for e in prof["lookup"]:
+            if e["transport"] == "udp":
+                b = bytes.fromhex(e["hex"])
+                if d == b or (e["near"] == 2 and levenshtein_le2(d, b)):
+                    return True
+        return False
     for c in prof["clauses"]:
-        if c["transport"] == transport and all(atom_holds(a, d) for a in c["atoms"]):
+        if c["transport"] != "tcp":
+            continue
+        n = _need(_clause_frame(c), d)
+        if n is not None and 0 < n <= len(d) and all(atom_holds(a, d[:n]) for a in c["atoms"]):
             return True
     for e in prof["lookup"]:
-        if e["transport"] == transport:
-            b = bytes.fromhex(e["hex"])
-            if d == b or (e["near"] == 2 and levenshtein_le2(d, b)):
+        if e["transport"] == "tcp":
+            b = bytes.fromhex(e["hex"])[:LOOKAHEAD]
+            if len(d) >= len(b) and (d[:len(b)] == b or (e["near"] == 2 and levenshtein_le2(d[:len(b)], b))):
                 return True
     return False
 
@@ -430,27 +436,36 @@ def _prefix_atoms(c):
     return out
 
 
+def _clause_frame(c):
+    """How a TCP clause frames its message: ("lenfield", o, w, e, c) with the clause's widest lenfield, else ("fixed", n) with
+    n = the furthest byte its start atoms read (at least its len_ge). Refuses what a fixed frame cannot evaluate."""
+    lf = sorted({(a["o"], a["w"], a["e"], a["c"]) for a in c["atoms"] if a["a"] == "lenfield"}, key=lambda t: (-t[1], t[0], t[2], t[3]))
+    if lf:
+        return ("lenfield",) + lf[0]
+    bad = [a["a"] for a in c["atoms"] if a["a"] in ("len_le", "text", "json") or a.get("at") == "end"]
+    if bad:
+        raise ProfileError("a TCP clause without a lenfield cannot use %s (its frame has no end)" % sorted(set(bad)))
+    need = [a["n"] for a in c["atoms"] if a["a"] == "len_ge"]
+    need += [a["o"] + a["w"] for a in c["atoms"] if a["a"] in FIELD_ATOMS]
+    need += [a["o"] + len(a["hex"]) // 2 for a in c["atoms"] if a["a"] == "bytes"]
+    return ("fixed", max(need + [1]))
+
+
 def _tcp_frame(prof):
+    """Validate the TCP part of a profile (each clause must be frameable). Returns the per-clause frames, or None."""
     tcp = [c for c in prof["clauses"] if c["transport"] == "tcp"]
-    if not tcp and not any(e["transport"] == "tcp" for e in prof["lookup"]):
+    return [_clause_frame(c) for c in tcp] if tcp else None
+
+
+def _need(frame, d):
+    """Bytes the unit needs before it can be tested on d: an int, None while unknown, -1 when impossible."""
+    if frame[0] == "fixed":
+        return frame[1]
+    _, o, w, e, c = frame
+    f = _field(d, "start", o, w, e)
+    if f is None:
         return None
-    if any(e["transport"] == "tcp" for e in prof["lookup"]):
-        raise ProfileError("TCP lookup entries are not supported (no frame length); use clauses")
-    common = None
-    for c in tcp:
-        lf = {(a["o"], a["w"], a["e"], a["c"]) for a in c["atoms"] if a["a"] == "lenfield"}
-        common = lf if common is None else common & lf
-    if common:
-        o, w, e, c = sorted(common, key=lambda t: (-t[1], t[0], t[2], t[3]))[0]
-        return {"o": o, "w": w, "e": e, "c": c}
-    for c in tcp:
-        bad = [a["a"] for a in c["atoms"] if a["a"] in ("len_le", "text", "json") or (a.get("at") == "end")]
-        if bad:
-            raise ProfileError("TCP clause without a shared lenfield cannot use %s (no frame end)" % sorted(set(bad)))
-    ge = max([a["n"] for c in tcp for a in c["atoms"] if a["a"] == "len_ge"] or [0])
-    need = max([a["o"] + a["w"] for c in tcp for a in c["atoms"] if a["a"] in FIELD_ATOMS] +
-               [a["o"] + len(a["hex"]) // 2 for c in tcp for a in c["atoms"] if a["a"] == "bytes"] + [ge, 1])
-    return {"fixed": need}
+    return f + c if f + c >= o + w else -1
 
 
 def first_bytes(c):
@@ -508,7 +523,7 @@ def render(profiles, routed):
     for prof in profiles:
         label, g = prof["label"], gid(prof["label"])
         lit = json.dumps(label)
-        regs, udp_fns, tcp_fns = [], [], []
+        regs, udp_fns, tcp_units = [], [], []
         for i, c in enumerate(prof["clauses"]):
             body = " &&\n\t\t".join(go_atom(a) for a in c["atoms"])
             L += ["func p1%sC%d(d []byte) bool {" % (g, i), "\treturn " + body, "}", ""]
@@ -519,15 +534,32 @@ def render(profiles, routed):
                 pre = _prefix_atoms(c)
                 pbody = " &&\n\t\t".join(go_atom(a) for a in pre) if pre else "len(d) > 0"
                 L += ["func p1%sP%d(d []byte) bool {" % (g, i), "\treturn " + pbody, "}", ""]
-                tcp_fns.append("p1%sC%d" % (g, i))
+                fr = _clause_frame(c)
+                if fr[0] == "fixed":
+                    L += ["func p1%sN%d(_ []byte) int { return %d }" % (g, i, fr[1]), ""]
+                else:
+                    _, o, w, e, cc = fr
+                    L += ["func p1%sN%d(b []byte) int { return p1NeedLen(b, %d, %d, %s, %d) }" % (g, i, o, w, "true" if e == "be" else "false", cc), ""]
+                tcp_units.append("{p1%sN%d, p1%sC%d}" % (g, i, g, i))
                 fb = routed.get(label, {}).get(i)
                 first = "[]byte{%s}" % ", ".join("0x%02x" % b for b in fb) if fb else "nil"
                 regs.append("\tp1Rules = append(p1Rules, P1Rule{%s, \"tcp\", p1%sC%d, p1%sP%d, %s})" % (lit, g, i, g, i, first))
+        tcp_lookup = [e for e in prof["lookup"] if e["transport"] == "tcp"]
+        if tcp_lookup:
+            L += ["var p1%sTLookup = []p1Entry{" % g]
+            for e in tcp_lookup:
+                view = bytes.fromhex(e["hex"])[:LOOKAHEAD]  # a TCP entry is its first LOOKAHEAD bytes (see matches)
+                L.append('\t{"%s", %s},' % ("".join("\\x%02x" % b for b in view), "true" if e["near"] else "false"))
+            L += ["}", "", "func p1%sTP(d []byte) bool { return p1LookupPrefix(p1%sTLookup, d) }" % (g, g), ""]
+            fb = routed.get(label, {}).get("L")
+            first = "[]byte{%s}" % ", ".join("0x%02x" % b for b in fb) if fb else "nil"
+            regs.append("\tp1Rules = append(p1Rules, P1Rule{%s, \"tcp\", p1%sTP, p1%sTP, %s})" % (lit, g, g, first))
         udp_lookup = [e for e in prof["lookup"] if e["transport"] == "udp"]
         if udp_lookup:
             L += ["var p1%sLookup = []p1Entry{" % g]
             for e in udp_lookup:
-                L.append('\t{"%s", %s},' % ("".join("\\x%02x" % b for b in bytes.fromhex(e["hex"])), "true" if e["near"] else "false"))
+                view = bytes.fromhex(e["hex"])  # a UDP entry is the whole datagram
+                L.append('\t{"%s", %s},' % ("".join("\\x%02x" % b for b in view), "true" if e["near"] else "false"))
             L += ["}", "", "func p1%sL(d []byte) bool { return p1Lookup(p1%sLookup, d) }" % (g, g), ""]
             udp_fns.append("p1%sL" % g)
             regs.append("\tp1Rules = append(p1Rules, P1Rule{%s, \"udp\", p1%sL, p1%sL, nil})" % (lit, g, g))
@@ -539,21 +571,14 @@ def render(profiles, routed):
                   "\t\treturn &Datagram{Protocol: %s, Reason: %s, Evidence: %s}, nil" % (lit, reason, row), "\t}",
                   '\treturn nil, parsing.Unsupported("payload outside the compiled rule")', "}", ""]
             regs.append("\tdatagramValidators[%s] = p1%sDatagram" % (lit, g))
-        if tcp_fns:
-            fr = _tcp_frame(prof)
-            if "o" in fr:
-                header = fr["o"] + fr["w"]
-                size = "return int(p1Field(h, true, %d, %d, %s)) + %d, nil" % (fr["o"], fr["w"], "true" if fr["e"] == "be" else "false", fr["c"])
-            else:
-                header, size = fr["fixed"], "return len(h), nil"
-            L += ["// NewP1%s is the framed parser of a compiled TCP rule." % g, "func NewP1%s(maxBytes int) *Parser {" % g,
-                  "\treturn newParser(maxBytes, spec{header: %d," % header,
-                  "\t\tsize: func(h []byte) (int, error) { %s }," % size,
-                  "\t\tvalidate: func(d []byte) (*parsing.Result, error) {",
-                  "\t\t\tif !(%s) {" % " || ".join("%s(d)" % f for f in tcp_fns),
-                  '\t\t\t\treturn nil, parsing.Unsupported("frame outside the compiled rule")', "\t\t\t}",
-                  "\t\t\treturn &parsing.Result{ProtocolName: %s, Reason: %s, Extra: %s}, nil" % (lit, reason, row),
-                  "\t\t}})", "}", ""]
+        if tcp_units or tcp_lookup:
+            units = "[]p1Unit{%s}" % ", ".join(tcp_units)
+            lk = "p1%sTLookup" % g if tcp_lookup else "nil"
+            L += ["// NewP1%s is the stream parser of a compiled TCP rule (clauses and lookup entries as framed units)." % g,
+                  "func NewP1%s(maxBytes int) parsing.Parser {" % g,
+                  "\treturn &P1Stream{label: %s, units: append(%s, p1LookupUnits(%s)...), maxBytes: maxBytes," % (lit, units, lk),
+                  "\t\tresult: &parsing.Result{ProtocolName: %s, Reason: %s, Extra: %s, Scope: \"initial_message\", ALPN: []string{}}}" % (lit, reason, row),
+                  "}", ""]
             streams.append((label, g))
         L += ["func init() {"] + regs + ["}", ""]
     L += GO_HELPERS.strip("\n").split("\n")
@@ -728,24 +753,39 @@ func p1Text(t []byte) bool {
 
 func p1Lookup(entries []p1Entry, d []byte) bool {
 	for _, e := range entries {
-		if string(d) == e.payload || (e.near && p1Near2(d, []byte(e.payload))) {
+		if string(d) == e.payload || (e.near && p1NearK(d, []byte(e.payload), 2)) {
 			return true
 		}
 	}
 	return false
 }
 
-// p1Near2 reports Levenshtein distance <= 2 with a band of width 5.
-func p1Near2(a, b []byte) bool {
-	if len(a)-len(b) > 2 || len(b)-len(a) > 2 {
+// p1LookupPrefix is the dispatch check of TCP lookup entries. Each entry is at most the 24-byte lookahead long (the compiler
+// cuts it), so the check is the full test: the first len(entry) bytes equal the entry, or are within 2 edits of it for NEAR.
+func p1LookupPrefix(entries []p1Entry, d []byte) bool {
+	for _, e := range entries {
+		if len(d) < len(e.payload) {
+			continue
+		}
+		b := d[:len(e.payload)]
+		if string(b) == e.payload || (e.near && p1NearK(b, []byte(e.payload), 2)) {
+			return true
+		}
+	}
+	return false
+}
+
+// p1NearK reports Levenshtein distance <= k with a band of width 2k+1.
+func p1NearK(a, b []byte, k int) bool {
+	if len(a)-len(b) > k || len(b)-len(a) > k {
 		return false
 	}
-	const big = 3
-	prev := make([]int, 5)
-	cur := make([]int, 5)
+	big, width := k+1, 2*k+1
+	prev := make([]int, width)
+	cur := make([]int, width)
 	for i := 0; i <= len(a); i++ {
-		for di := 0; di < 5; di++ {
-			j := i + di - 2
+		for di := 0; di < width; di++ {
+			j := i + di - k
 			switch {
 			case j < 0 || j > len(b):
 				cur[di] = big
@@ -758,7 +798,7 @@ func p1Near2(a, b []byte) bool {
 				if a[i-1] != b[j-1] {
 					best++
 				}
-				if di+1 < 5 {
+				if di+1 < width {
 					best = p1Min(best, prev[di+1]+1)
 				}
 				if di > 0 {
@@ -769,7 +809,93 @@ func p1Near2(a, b []byte) bool {
 		}
 		prev, cur = cur, prev
 	}
-	return prev[len(b)-len(a)+2] <= 2
+	return prev[len(b)-len(a)+k] <= k
+}
+
+// p1Unit is one framed test of a TCP stream: need reports the frame length (-1 while unknown, -2 impossible).
+type p1Unit struct {
+	need func(b []byte) int
+	test func(b []byte) bool
+}
+
+func p1NeedLen(b []byte, o, w int, bigEndian bool, c int) int {
+	v, ok := p1FieldOK(b, true, o, w, bigEndian)
+	if !ok {
+		return -1
+	}
+	n := int(v) + c
+	if n < o+w {
+		return -2
+	}
+	return n
+}
+
+func p1LookupUnits(entries []p1Entry) []p1Unit {
+	var out []p1Unit
+	for _, e := range entries {
+		e := e
+		out = append(out, p1Unit{func(_ []byte) int { return len(e.payload) }, func(b []byte) bool {
+			return string(b) == e.payload || (e.near && p1NearK(b, []byte(e.payload), 2))
+		}})
+	}
+	return out
+}
+
+// P1Stream decides a compiled TCP rule as the bytes arrive: the first unit whose frame has arrived and holds identifies the
+// stream; when every unit's frame has arrived and none holds, the stream is outside the rule.
+type P1Stream struct {
+	label    string
+	units    []p1Unit
+	maxBytes int
+	buf      []byte
+	done     bool
+	result   *parsing.Result
+}
+
+func (p *P1Stream) Done() bool { return p.done }
+
+func (p *P1Stream) Result() *parsing.Result {
+	if !p.done {
+		return nil
+	}
+	return p.result
+}
+
+func (p *P1Stream) Feed(data []byte) (int, error) {
+	if p.done {
+		return 0, nil
+	}
+	prev, take := len(p.buf), len(data)
+	if room := p.maxBytes - prev; take > room {
+		take = room
+	}
+	p.buf = append(p.buf, data[:take]...)
+	decided := true
+	for _, u := range p.units {
+		n := u.need(p.buf)
+		switch {
+		case n == -2:
+			continue
+		case n == -1 || n > len(p.buf):
+			decided = false
+			continue
+		case n > 0 && u.test(p.buf[:n]):
+			p.done = true
+			p.buf = nil
+			used := n - prev
+			if used < 0 {
+				used = 0
+			}
+			return used, nil
+		}
+	}
+	if decided {
+		return take, parsing.Unsupported("stream outside the compiled rule")
+	}
+	if take < len(data) {
+		return take, parsing.Budget("stream exceeds the byte budget before the compiled rule decides")
+	}
+	return take, nil
 }
 
 func p1Min(a, b int) int {
@@ -1021,6 +1147,14 @@ def apply(tree, profiles):
                 entry["dispatch"][str(i)] = "unknown-path + bounded first bytes %s" % ["0x%02x" % b for b in hit]
             else:
                 entry["dispatch"][str(i)] = "unknown-path"
+        tl = [e for e in p["lookup"] if e["transport"] == "tcp"]
+        if tl:
+            hit = sorted({int(e["hex"][:2], 16) for e in tl} & set(table))
+            if hit:
+                routed.setdefault(p["label"], {})["L"] = hit
+            entry["dispatch"]["lookup"] = ("unknown-path" + (" + bounded first bytes %s" % ["0x%02x" % b for b in hit] if hit else "")
+                                           + (" (NEAR: a flow whose first byte differs from every entry's reaches only the unknown path)"
+                                              if any(e["near"] for e in tl) else ""))
         entry["catalog"] = _catalog(tree, p["label"], {c["transport"] for c in p["clauses"]} | {e["transport"] for e in p["lookup"]})
         report["labels"].append(entry)
     framed, hook = render(profs, routed)

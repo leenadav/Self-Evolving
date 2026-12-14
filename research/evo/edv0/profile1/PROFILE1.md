@@ -1,4 +1,4 @@
-# profile/1: the one declarative rule format every entrant and arm emits (draft 2, SYNTH-B, 14 Dec 2026)
+# profile/1: the one declarative rule format every entrant and arm emits (draft 3, SYNTH-B, 14 Dec 2026)
 
 Owner: SYNTH-B (PI ruling 16:56Z). ONE shared compiler (research/evo/edv0/profile1/compile.py, tier-1 PR; `compile.matches` is the reference semantics, and
 `verify.py` checks the built engine against it row by row) turns a profile/1 file into the Go
@@ -19,8 +19,10 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
 - `entrant`: free id, recorded in the compile report, never emitted into Go.
 - Meaning: the flow is the label iff ANY clause holds (all its atoms true) OR any lookup entry matches. At most 8 clauses, 64 atoms
   per clause, 4096 lookup entries.
-- Evaluated on the client's first message: a UDP datagram, or a TCP FRAME (below: the first lenfield-delimited message, so bytes
-  after it are not seen and `end` atoms read the frame's end). An atom that reads outside the payload is FALSE.
+- Evaluated on the client's first payload: a UDP datagram, or the start of a TCP stream. On TCP every clause and every lookup
+  entry is a UNIT with its own frame (below); the label holds when some unit's frame has arrived and the unit holds on the frame's
+  bytes. Bytes after a frame are the next message and are not seen; `end` atoms read the frame's end. An atom that reads outside
+  the payload is FALSE. `compile.matches` is the reference; the compiled engine agrees with it on every dev row (verify.py).
 
 ## Atoms (the shared menu; `at` = "start" | "end", `o` in 0..63, `w` in 1, 2, 4, `e` = "be" | "le", `e` ignored when w = 1)
 | a | fields | true when |
@@ -41,16 +43,22 @@ plain[i] = d[i] XOR prev, where prev starts at k and is then the previous cipher
 entrant that uses them says so in its own report.
 
 ## Lookup (MEMORISE form)
-`{"transport", "hex", "near"}`: matches a payload equal to hex (near = 0), or within Levenshtein distance <= 2 (near = 2, Day 4 NEAR).
+`{"transport", "hex", "near"}`. UDP: matches a datagram equal to hex (near = 0), or within Levenshtein distance <= 2 of it
+(near = 2, Day 4 NEAR). TCP: the entry is its FIRST 24 BYTES (the engine's dispatch lookahead; the compiler cuts longer entries),
+and it matches a stream whose first len(entry) bytes equal it, or are within Levenshtein 2 of it for near = 2. A stream shorter
+than the entry does not match. Reason: a longer TCP entry would be selected on 24 bytes and then wait for bytes the stream may
+never send, which turns `!unknown` rows into `!incomplete` (2 such regressions on dev before the cut, 0 after).
 
 ## TCP framing and dispatch (compiler behaviour, reported in the compile report)
-- A TCP clause with a `lenfield` frames the message as field + c bytes (the widest lenfield shared by all the label's TCP clauses).
-  Without one, the frame is the clause's largest `len_ge`, and `end` atoms, `len_le`, `text` and `json` are refused for that clause.
+- Each TCP clause frames on its own: with a `lenfield`, as its widest lenfield's field + c bytes; without one, as the furthest
+  byte its start atoms read (at least its `len_ge`), and then `end` atoms, `len_le`, `text` and `json` are refused for it. A
+  lookup entry's frame is its (cut) length. Clauses of one label no longer share a frame.
 - Stream dispatch sees at most 24 bytes. Hook 1 (always): on the generic unknown path (`candidate == Unknown`), the prefix check (the
   clause's start atoms that end within 24 bytes, and min(len_ge, 24)) selects the label, then the full clause is checked on the frame.
   Hook 2 (bounded, only when needed): if a first-byte value the clause admits is routed to another family by the tree's dispatch
   table, a check at the top of Select fires ONLY for those first-byte values and only when the prefix check holds. The report lists
-  `dispatch: unknown-path` or `dispatch: bounded first bytes [...]`.
+  `dispatch: unknown-path` or `dispatch: bounded first bytes [...]`; lookup entries are reported as one `lookup` path. A TCP
+  lookup check on the lookahead IS the full test (entries are at most 24 bytes).
 - UDP: the label is added to the datagram's candidate list when a clause or lookup matches the whole datagram (unknown path and routed
   path alike). Other candidates stay.
 - Catalog: if the label has no entry in the tree's content pack or serve catalog, a MINIMAL entry is added (label token and required
