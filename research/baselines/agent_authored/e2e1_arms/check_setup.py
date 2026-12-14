@@ -13,6 +13,8 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
         replay-timeout budget (SYSTEM's --replay-timeout-budget): absent in every run = off; a run that has it needs the
         same N in every run and in SYSTEM's run_start record (RS.json, the first record of run.jsonl); --counted always needs
         --system-run-start, compared even when SYSTEM's budget is off
+        RS.json also checks every run's --loc-widen rule against SYSTEM's, and with --counted that every run was started
+        with --expect-d0-tree and ran on SYSTEM's run_start tree
         the --state files are found by the shas the runs name; every item in them must be a dev gap of the run (fail closed)
     python3 -B check_setup.py --counted RUN.json [...]       also assert each run is on the counted E2E-1 setting (CF 01:58Z):
         adapter_kwargs go_only True, local_go_test "off", protocols_md given; run_meta go_only True, local_verify replay only,
@@ -86,6 +88,36 @@ def timeout_budget_errors(runs, system_run_start=None, counted=False):
     if len(set(v for _, v in vals)) > 1:
         errs.append("replay_timeout_budget differs: %s" % ", ".join("%s=%r" % nv for nv in vals))
     return errs
+
+
+def system_run_start_errors(runs, run_start, counted=False):
+    """Every arm run against SYSTEM's run_start record (KH notes on #431):
+    (a) the --loc-widen rule (absent = "none" on both sides; SYSTEM writes the key only when on) equals SYSTEM's;
+    (b) --counted: every run was started with --expect-d0-tree (dev_run refuses a mismatch) and its D0 tree
+        (gate_setting.d0_tree) equals SYSTEM's run_start tree, so the arms ran on SYSTEM's D0 (the 7 Dec tree lesson)."""
+    pl = (run_start or {}).get("payload") or {}
+    errs = []
+    sys_rule = pl.get("loc_widen") or "none"
+    for n, d in runs:
+        rule = d.get("loc_widen") or "none"
+        if rule != sys_rule:
+            errs.append("loc_widen: %s=%r vs SYSTEM run_start %r" % (n, rule, sys_rule))
+    if counted:
+        sys_tree = pl.get("tree")
+        if not sys_tree:
+            errs.append("SYSTEM run_start has no tree: --counted needs it to check the arms' D0")
+        for n, d in runs:
+            if not (d.get("expect_d0_tree") or {}).get("equal"):
+                errs.append("%s: --counted needs a run started with --expect-d0-tree (SYSTEM's recorded D0)" % n)
+            tree = (d.get("gate_setting") or {}).get("d0_tree")
+            if sys_tree and tree != sys_tree:
+                errs.append("d0_tree: %s=%r vs SYSTEM run_start %r" % (n, tree, sys_tree))
+    return errs
+
+
+def run_start_errors_from_file(runs, rs_path, counted=False):
+    with open(rs_path) as f:
+        return system_run_start_errors(runs, json.load(f), counted)
 
 
 GAP_KEY_RE = re.compile(r"G[0-9a-f]{16}")     # SYSTEM's gap_key form
@@ -385,6 +417,8 @@ def main(argv=None):
     runs = [(p, json.load(open(p))) for p in paths]
     diffs, coverage = compare_detail(runs) if len(runs) > 1 else ([], [])
     diffs += timeout_budget_errors(runs, sys_rs, counted)
+    if sys_rs is not None:                       # loc_widen always; with --counted also the D0 tree
+        diffs += run_start_errors_from_file(runs, sys_rs[0], counted)
     if counted:
         n_items, n_state = 0, 0
         for n, d in runs:
