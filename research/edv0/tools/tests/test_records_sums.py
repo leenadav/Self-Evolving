@@ -1,4 +1,4 @@
-"""RECORDS-SUMS: every SHA256SUMS under research/edv0/triage_records matches its directory."""
+"""RECORDS-SUMS / RECORDS-INDEX: triage_records SHA256SUMS match, and README rows and the tree agree."""
 import io
 import os
 import shutil
@@ -35,6 +35,13 @@ class RecordsSums(unittest.TestCase):
             self.assertEqual(C.report(C.check(tmp), io.StringIO()), 1)
         finally:
             shutil.rmtree(tmp)
+
+    def test_readme_rows_and_tree_agree(self):
+        self.assertGreater(len(C.parse_readme(os.path.join(C.RECORDS, C.README))), 0)
+        problems = C.check_index()
+        buf = io.StringIO()
+        self.assertEqual(C.report_index(problems, buf), 0, buf.getvalue())
+        self.assertIn("result labels not checked", buf.getvalue())
 
 
 if __name__ == "__main__":
