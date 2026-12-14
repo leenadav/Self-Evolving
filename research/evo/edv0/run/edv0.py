@@ -154,7 +154,7 @@ class Run(object):
                  threshold_scope="localized", threshold_status=False, threshold_timeout=60, probe_triage=False, route_search=False, typed_admission=False, meters=False,
                  typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None, replay_timeout_budget=None, loc_widen="none",
                  d0_signal_record=False, replay_call_cap=None, timeout_site=False,
-                 parent_relative_cap=False, chunk_walls=False, gap_kind="none", candidate_hook=None):
+                 parent_relative_cap=False, chunk_walls=False, gap_kind="none", candidate_hook=None, synth="off"):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -169,6 +169,13 @@ class Run(object):
         # VS-1, dev-only: externally supplied candidate diffs (a synthesis stub or manual hook until SYNTH-1), tried first on every
         # gap through the same build, dev check, recheck and gate as any candidate; None = off, byte-identical
         self.candidate_hook = [dict(h) for h in candidate_hook] if candidate_hook else None
+        # SYNTH-1 (dev-only opt-in, SYNTH0_DESIGN rev 0.6): candidates compiled from the gap's acquired STRUCT-0 records by the
+        # shared profile/1 compiler; "after" = after the existing list, "first" = before it (record-only order). "off" = byte-identical
+        if synth not in ("off", "after", "first"):
+            raise ValueError("synth %r not in ('off', 'after', 'first')" % (synth,))
+        if synth != "off" and getattr(gate, "timeout_s", None) is not None:
+            raise ValueError("synth is dev-only: refused with the isolated gate (a counted run)")
+        self.synth = synth
         assert after_reject in ("continue", "stop")   # "stop": the 84cab5c behaviour (one gate submission per gap), for comparison
         self.after_reject = after_reject
         assert witness_order in ("dev_first", "recheck_first")   # Option B (Lee 2 Dec 19:44Z); "recheck_first" = the f0de126 order
@@ -311,7 +318,8 @@ class Run(object):
                                                        **({"chunk_walls": True} if self.chunk_walls else {}),
                                                        **({"gap_kind": gap_kind} if gap_kind != "none" else {}),
                                                        **({"candidate_hook": [{"source": h.get("source"), "diff_sha256": sha(h["diff"])}
-                                                                              for h in self.candidate_hook]} if self.candidate_hook else {})})
+                                                                              for h in self.candidate_hook]} if self.candidate_hook else {}),
+                                                       **({"synth": self.synth} if self.synth != "off" else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -434,6 +442,17 @@ class Run(object):
         self.store.append("verification", "supplied", {"stage": "hook_in", "gap": gap["id"], "n": len(out),
                                                        "candidate_ids": [c["candidate_id"] for c in out]})
         return out + list(cands)
+
+    def synth_candidates(self, gap, knowledge, cands):
+        """SYNTH-1 opt-in: the gap's synthesis candidates (run/synth_loop.py), after the list or first. A diff the loop already
+        has keeps the loop's entry. Recorded per gap as stage synth_in (counts and refusal reasons only)."""
+        from run import synth_loop as SL
+        sc, log = SL.candidates(self.ad.file_text, knowledge)
+        seen = {c["diff"] for c in cands}
+        sc = [c for c in sc if c["diff"] not in seen]
+        self.store.append("verification", "acquired", dict(log, stage="synth_in", gap=gap["id"], order=self.synth,
+                                                           candidate_ids=[c["candidate_id"] for c in sc]))
+        return sc + list(cands) if self.synth == "first" else list(cands) + sc
 
     def threshold_candidates(self, gap, m1, lib, cands):
         """Threshold search on the localised sites (run/threshold.py). The probe costs one check when it is built; its edits
@@ -817,6 +836,8 @@ class Run(object):
             cands = self.route_candidates(gap, m1, lib, cands)
         if self.candidate_hook:
             cands = self.hook_candidates(gap, cands)
+        if self.synth != "off":
+            cands = self.synth_candidates(gap, knowledge, cands)
         if self.labels == "withheld":     # M2 candidates built from supplied labels are not available in this mode
             cands = [c for c in cands if (c.get("meta") or {}).get("value_source") != "labels"]
         for c in cands:

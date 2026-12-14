@@ -153,9 +153,17 @@ def main():
                     "arms' --e2e1-protocols-md). run_start's adapter_meta then shows go_only, local_verify and protocols_md_sha256; no "
                     "new run_start key. The gate stub's holdout adapter keeps the defaults, as in the arms. Default off = byte-identical")
     ap.add_argument("--gap-kind", choices=E.GAP_KINDS, default="none", help="dev-only, record-only (VS-1): name the kind of dev gap in run_start (whole_family = one family's rules removed entirely). Default none = byte-identical")
+    ap.add_argument("--synth", default="off", choices=["off", "after", "first"],
+                    help="dev-only (SYNTH-1): candidates compiled by the shared profile/1 compiler from the gap's STRUCT-0 records "
+                         "(needs --infer-structure); 'after' the existing list or 'first' (record-only order). Refused with "
+                         "--gate isolated or --e2e1-protocols-md. Default off = byte-identical")
     ap.add_argument("--candidate-hook", default=None, help="dev-only (VS-1): JSON file {\"candidates\": [{\"source\": ..., \"diff\": unified diff}]} of externally supplied candidates (a synthesis stub or manual hook until SYNTH-1), tried first on every gap through the same build, dev check and gate; inputs recorded as supplied. Default off = byte-identical")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
+    if a.synth != "off" and (a.gate == "isolated" or a.e2e1_protocols_md):
+        sys.exit("--synth is dev-only: refused with --gate isolated or --e2e1-protocols-md (a counted setting)")
+    if a.synth != "off" and not a.infer_structure:
+        sys.exit("--synth needs --infer-structure (it reads the gap's STRUCT-0 records)")
     os.makedirs(a.work, exist_ok=True)
     clone = os.path.join(a.work, "clone")
     if not os.path.exists(clone) and a.knockout_patch:
@@ -216,7 +224,7 @@ def main():
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
                 threshold_scope="tree" if a.threshold_search == "tree" else "localized", threshold_status=a.threshold_status, threshold_timeout=a.threshold_timeout, probe_triage=a.probe_triage,
                 route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa, replay_timeout_budget=a.replay_timeout_budget, replay_call_cap=a.replay_call_cap, d0_signal_record=a.d0_signal_record, loc_widen=a.loc_widen, timeout_site=a.timeout_site, parent_relative_cap=a.parent_relative_cap, chunk_walls=a.chunk_walls,
-                gap_kind=a.gap_kind, candidate_hook=load_hook(a.candidate_hook) if a.candidate_hook else None,
+                gap_kind=a.gap_kind, candidate_hook=load_hook(a.candidate_hook) if a.candidate_hook else None, synth=a.synth,
                 **({"config_hint": dict(ch, option_inputs=len(ad.option_inputs))} if ch else {}))
     print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))
 
