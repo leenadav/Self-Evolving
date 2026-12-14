@@ -8,6 +8,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+from run import synth_devb as SD
 from run import synth_select as SS
 
 REAL = os.environ.get("SYNTH_DEV_TRAFFIC", "/mnt/project-files/edv0/dev_traffic/traffic_dev.jsonl")
@@ -112,6 +113,27 @@ class Select(unittest.TestCase):
     def test_none_when_nothing_passes(self):
         chosen, _ = SS.select([{"v": 2}], self.rows, "t", first_byte_is(None))
         self.assertIsNone(chosen)
+
+
+class DevB(unittest.TestCase):
+    def test_memorise_exact_and_prefix(self):
+        a = [row("01aa", "t"), row("02", "o")]
+        exact, prefix = SD.memorise(a, "t")
+        self.assertTrue(exact(None, "udp", bytes.fromhex("01aa")))
+        self.assertFalse(exact(None, "tcp", bytes.fromhex("01aa")))
+        self.assertFalse(exact(None, "udp", bytes.fromhex("01aabb")))
+        self.assertTrue(prefix(None, "udp", bytes.fromhex("01aabb")))
+        self.assertTrue(prefix(None, "udp", bytes.fromhex("01")))
+        self.assertFalse(prefix(None, "udp", bytes.fromhex("02")))
+
+    def test_report_scores_dev_b_only(self):
+        rows = [row("%02x%02x" % (1 + i % 2, i), "t" if i % 2 == 0 else "o") for i in range(120)]
+        a, b = SS.dev_split(rows)
+        rep = SD.report({"v": 1}, rows, "t", first_byte_is(None))
+        self.assertEqual(rep["dev_b"]["rows"], len(b))
+        self.assertEqual(rep["synth"]["tp"] + rep["synth"]["fn"], sum(r["label"] == "t" for r in b))
+        self.assertEqual(rep["synth"]["fp"], 0)
+        self.assertEqual(rep["memorise_exact"]["tp"], 0)   # payload-grouped: no dev-B payload is a dev-A payload
 
 
 if __name__ == "__main__":
