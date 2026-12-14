@@ -19,6 +19,9 @@ class Struct0(unittest.TestCase):
         self.targets = os.path.join(self.tdir, "burned.json")
         with open(self.targets, "w") as f:
             json.dump(["PA", "PB", "PC", "PD"], f)
+        import hashlib
+        with open(self.targets, "rb") as f:
+            self.tsha = hashlib.sha256(f.read()).hexdigest()
 
     def test_self_test(self):
         self.assertEqual(S.self_test(), 0)
@@ -52,7 +55,7 @@ class Struct0(unittest.TestCase):
             p = os.path.join(d, name)
             with open(p, "w") as f:
                 f.write(json.dumps(self.rows[0]) + "\n")
-            self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--target", "PA"]), 2)
+            self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--targets-sha", self.tsha, "--target", "PA"]), 2)
 
     def test_cli_all_labels_writes_opaque_ids(self):
         d = tempfile.mkdtemp()
@@ -61,7 +64,7 @@ class Struct0(unittest.TestCase):
             for r in self.rows:
                 f.write(json.dumps(r) + "\n")
         out = os.path.join(d, "out")
-        self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--all-labels", "--out-dir", out, "--no-cv", "--only", "all"]), 0)
+        self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--targets-sha", self.tsha, "--all-labels", "--out-dir", out, "--no-cv", "--only", "all"]), 0)
         with open(os.path.join(out, "summary.json")) as f:
             summ = json.load(f)["labels"]
         self.assertEqual([x["id"] for x in summ], ["L01", "L02", "L03"])
@@ -71,7 +74,7 @@ class Struct0(unittest.TestCase):
         # The files do not exist: exit 2 (not FileNotFoundError) shows the check runs before any open.
         for p in ("/nope/dev_knockouts_3/traffic.jsonl", "/nope/dk4/t.jsonl", "/nope/DK5/t.jsonl", "/nope/dev_traffic_full/t.jsonl",
                   "/nope/fixtures/cases.json", "/nope/keyholder/x.jsonl"):
-            self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--target", "PA"]), 2, p)
+            self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--targets-sha", self.tsha, "--target", "PA"]), 2, p)
 
     def test_byte_equal_across_hash_seeds(self):
         d = tempfile.mkdtemp()
@@ -83,7 +86,7 @@ class Struct0(unittest.TestCase):
         for seed in ("0", "1", "4242"):
             o = os.path.join(d, "o%s.json" % seed)
             env = dict(os.environ, PYTHONHASHSEED=seed)
-            subprocess.run([sys.executable, "-B", S.__file__, "--traffic", p, "--targets", self.targets, "--target", "PA", "--out", o], check=True, env=env)
+            subprocess.run([sys.executable, "-B", S.__file__, "--traffic", p, "--targets", self.targets, "--targets-sha", self.tsha, "--target", "PA", "--out", o], check=True, env=env)
             with open(o, "rb") as f:
                 outs.append(f.read())
         self.assertEqual(len(set(outs)), 1)
@@ -108,13 +111,41 @@ class Struct0(unittest.TestCase):
         only_pa = os.path.join(self.tdir, "pa.json")
         with open(only_pa, "w") as f:
             json.dump({"targets": ["PA"]}, f)
-        self.assertEqual(S.main(["--traffic", p, "--targets", only_pa, "--target", "PB"]), 2)
+        import hashlib
+        with open(only_pa, "rb") as f:
+            psha = hashlib.sha256(f.read()).hexdigest()
+        # an unpinned targets file is refused
+        self.assertEqual(S.main(["--traffic", p, "--targets", only_pa, "--target", "PA"]), 2)
+        self.assertEqual(S.main(["--traffic", p, "--targets", only_pa, "--targets-sha", psha, "--target", "PB"]), 2)
         with self.assertRaises(SystemExit):
             S.main(["--traffic", p, "--all-labels", "--out-dir", os.path.join(self.tdir, "o")])
         out = os.path.join(self.tdir, "o2")
-        self.assertEqual(S.main(["--traffic", p, "--targets", only_pa, "--all-labels", "--out-dir", out, "--no-cv", "--only", "all"]), 0)
+        self.assertEqual(S.main(["--traffic", p, "--targets", only_pa, "--targets-sha", psha, "--all-labels", "--out-dir", out,
+                                 "--no-cv", "--only", "all"]), 0)
         with open(os.path.join(out, "summary.json")) as f:
             self.assertEqual([x["id"] for x in json.load(f)["labels"]], ["L01"])
+        with open(os.path.join(out, "MANIFEST.json")) as f:
+            m = json.load(f)
+        self.assertEqual(m["targets"], ["PA"])
+        self.assertIn("PB", m["negative_labels_read"])
+        self.assertEqual(m["datasets"][0]["rows"], len(self.rows))
+
+    def test_single_target_writes_manifest(self):
+        p = os.path.join(self.tdir, "dev.jsonl")
+        with open(p, "w") as f:
+            for r in self.rows:
+                f.write(json.dumps(r) + "\n")
+        o = os.path.join(self.tdir, "pa.json")
+        self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--targets-sha", self.tsha, "--target", "PA",
+                                 "--out", o, "--no-cv"]), 0)
+        with open(o + ".manifest.json") as f:
+            self.assertEqual(json.load(f)["outputs"], [o])
+
+    def test_part_needs_two_near_groups(self):
+        rows = [S._row(i, "Q", b"\x01abcdefgh" + bytes([i])) for i in range(6)]
+        self.assertFalse(S.part_ok(rows))
+        rows2 = rows + [S._row(50 + i, "Q", b"\x01" + bytes([200 + i]) * 12) for i in range(3)]
+        self.assertTrue(S.part_ok(rows2))
 
     def test_value_list_builders_ignore_structure_record(self):
         rec = S.knowledge_record(S.structure(self.rows, "PA"))
@@ -189,7 +220,7 @@ class Struct0(unittest.TestCase):
         self.assertEqual(recs[0]["disjunction"]["clauses"], 1)
 
     def test_partition_pools_small_and_caps(self):
-        rows = [S._row(i, "Q", bytes([i % 6]) + b"zz") for i in range(6 * 5)] + [S._row(99, "Q", b"\x09zz")]
+        rows = [S._row(i, "Q", bytes([i % 6]) + bytes([(37 * i) % 251]) * (3 + i // 6)) for i in range(6 * 5)] + [S._row(99, "Q", b"\x09zz")]
         parts = S.partition(rows, ("offset", 0))
         self.assertEqual(len(parts), 4)
         self.assertEqual(parts[-1][0], "other")

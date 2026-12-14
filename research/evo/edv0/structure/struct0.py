@@ -32,6 +32,9 @@ REFUSED = ("_h.jsonl", "holdout", "task_source_sealed_7c3e", "m5_selection_seale
            # dev sets under key-holder custody, and files that hold the unburned pool (CF and red team, 14 Dec)
            "dev_knockouts_3", "dev_knockouts_4", "dev_knockouts_5", "dk3", "dk4", "dk5", "DK5",
            "dev_traffic_full", "cases.json", "catalog")
+# sha256 of the declared burned target list (/mnt/project-files/edv0/structure/burned_targets.json; PI 14 Dec 16:52Z: the 3 public
+# dev set 1 labels). The CLI refuses a --targets file with any other digest unless --targets-sha overrides it for a test.
+BURNED_TARGETS_SHA256 = "4fd922e578e4b25b98616f9bdc223d81436f0db6702c59fc5966a1acf0489774"
 LABEL_SPLIT_SALT = "struct0-labels-v1:"   # DESIGN section 3a: construction vs decision labels, fixed 14 Dec before rev 2
 PERMUTE_SEED = "struct0-permuted-control-v1"
 KIND_ORDER = {"length_field": 0, "const": 1, "enum": 2, "prefix": 3, "len_min": 4, "len_max": 4, "transport": 5}
@@ -457,7 +460,27 @@ def partition(pos_rows, key):
     parts = [(v, groups[v]) for v in big]
     if len(other) >= MIN_POS:
         parts.append(("other", other))
-    return parts
+    # CF (a): a part needs >= MIN_POS unique payloads from >= 2 NEAR groups; otherwise its rows are pooled into 'other'.
+    ok, pooled = [], []
+    for v, rs in parts:
+        if v != "other" and not part_ok(rs):
+            pooled += rs
+        else:
+            ok.append((v, rs))
+    if pooled:
+        rest = [rs for v, rs in ok if v == "other"]
+        ok = [(v, rs) for v, rs in ok if v != "other"]
+        merged = (rest[0] if rest else []) + pooled
+        if part_ok(merged):
+            ok.append(("other", merged))
+    elif ok and ok[-1][0] == "other" and not part_ok(ok[-1][1]):
+        ok = ok[:-1]
+    return ok
+
+
+def part_ok(rows):
+    ms = sorted({message(r) for r in rows})
+    return len(ms) >= MIN_POS and len(set(near_groups(ms).values())) >= 2
 
 
 def _tree(pos, neg, depth, parent):
@@ -600,11 +623,27 @@ def self_test():
     return 0
 
 
+def write_manifest(path, traffic, rows, targets, outputs, targets_sha, argv):
+    """The run manifest the KH builds exposure lists from: every dataset read (path, sha256, rows), the targets, and every other
+    label read as a negative."""
+    with open(traffic, "rb") as f:
+        dsha = hashlib.sha256(f.read()).hexdigest()
+    labs = sorted({r["label"] for r in rows})
+    m = {"tool": "research/evo/edv0/structure/struct0.py", "argv": argv,
+         "datasets": [{"path": os.path.abspath(traffic), "sha256": dsha, "rows": len(rows)}],
+         "targets": sorted(targets), "negative_labels_read": [x for x in labs if x not in targets],
+         "burned_targets_sha256": targets_sha, "outputs": sorted(outputs)}
+    with open(path, "w") as f:
+        json.dump(m, f, indent=1, sort_keys=True)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--traffic")
     ap.add_argument("--target")
     ap.add_argument("--targets", help="JSON list of declared burned labels; required (targets outside it are refused)")
+    ap.add_argument("--targets-sha", default=BURNED_TARGETS_SHA256, help="expected sha256 of the --targets file (tests only)")
+    ap.add_argument("--manifest", help="write the run manifest here (default: beside --out, or in --out-dir)")
     ap.add_argument("--all-labels", action="store_true", help="every non-! label with at least MIN_POS rows")
     ap.add_argument("--out")
     ap.add_argument("--out-dir")
@@ -621,6 +660,10 @@ def main(argv=None):
         ap.error("--traffic, --targets and --target (or --all-labels) are required")
     try:
         burned = load_targets(a.targets)
+        with open(a.targets, "rb") as f:
+            tsha = hashlib.sha256(f.read()).hexdigest()
+        if tsha != a.targets_sha:
+            raise Refused("--targets digest %s is not the pinned burned list" % tsha[:16])
         rows = load_rows(a.traffic)
         for p in (a.out, a.out_dir):
             if p:
@@ -645,6 +688,11 @@ def main(argv=None):
                 f.write(text + "\n")
         else:
             print(text)
+        mp = a.manifest or (a.out + ".manifest.json" if a.out else None)
+        if mp:
+            write_manifest(mp, a.traffic, rows, [a.target], [a.out] if a.out else [], tsha, list(argv or sys.argv[1:]))
+        else:
+            print("struct0: no --out/--manifest, so no manifest was written", file=sys.stderr)
         return 0
     if not a.out_dir:
         ap.error("--all-labels needs --out-dir")
@@ -670,6 +718,9 @@ def main(argv=None):
         json.dump({ids[lab]: lab for lab in labels}, f, indent=1)
     with open(os.path.join(a.out_dir, "summary.json"), "w") as f:
         json.dump({"only": a.only, "permuted_control": a.permuted_control, "labels": summary}, f, indent=1)
+    run_targets = [lab for lab in labels if a.only == "all" or label_class(lab) == a.only]
+    write_manifest(a.manifest or os.path.join(a.out_dir, "MANIFEST.json"), a.traffic, rows, run_targets,
+                   [os.path.join(a.out_dir, x["id"] + ".json") for x in summary], tsha, list(argv or sys.argv[1:]))
     print(json.dumps(summary))
     return 0
 

@@ -189,3 +189,21 @@ Rule (fixed here):
    `disjunction: {clauses, pos_covered, neg_fp}` (in-sample) beside `cv_disjunction`. SYNTH reads the list.
 
 What it cannot fix: mutated `!malformed` negatives that agree with a part on every offset-0 predicate. Those stay as `neg_fp`.
+
+CF ruling on section 10 (14 Dec, accepted for code as a separate PR after #478), folded in before any real run:
+- (a) A part needs at least 4 unique payloads from at least 2 NEAR groups; a part that fails is pooled into `other`, and `other` is
+  dropped when it fails too.
+- (b) The numbers above (4 parts, depth 2, parts >= 4, the key order) are fixed here before the first real run; a later change is a
+  revision with its reason.
+- (c) D6: section 10 is post hoc on a rev 1 result, so every set-1 number it produces is SELECTED-ON.
+- (d) Every part is inferred against the whole negative set; each part record carries its own NEAR CV with held-out `neg_fp`
+  as counts with n.
+- (e) Tier 1 for the tool; tier 2 when it enters the adapter.
+
+## 11. Burned-target pin and run manifests (PI, 14 Dec)
+
+`BURNED_TARGETS_SHA256` in struct0.py pins the declared list (`/mnt/project-files/edv0/structure/burned_targets.json`, the 3 public
+dev set 1 labels, sha256 4fd922e5...). A `--targets` file with any other digest is refused (exit 2); `--targets-sha` exists for
+tests only. Every run writes a manifest (`<out>.manifest.json`, or `MANIFEST.json` in `--out-dir`): datasets with sha256 and row
+count, targets, every other label read as a negative, the pinned digest, outputs. The KH builds exposure lists from them. Under
+Day 4 rev 3, negatives come from dev set 1 traffic only.
