@@ -73,14 +73,20 @@ def tree_closure(edv0_dir):
     return out
 
 
-def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
+LOC_WIDEN = ("none", "W1", "W2-10", "W2-30", "W2-60", "W3")   # SYSTEM's --loc-widen rules (BUILD SPRINT 1, PR C)
+
+
+def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied", loc_widen="none"):
     """SYSTEM's own operator-candidate generator, observation plan, dev check and withheld-labels filter (run/edv0.py
     Run.operator_candidates, Run.plan, Run.dev_check, the filter in Run.acquire), unmodified, bound to the shim's
     adapter, in SYSTEM's labels mode ("supplied" or "withheld"). `seed` is REQUIRED and must equal SYSTEM's run seed (the run
     manifest asserts it). Returns {"extra", "plan", "seed", "cand_cap", "closure"}: `closure` is the sha256 of every
     module file of the edv0 tree loaded in this process (whether imported now or earlier) and, for modules outside the
     tree that the import pulled in (the standard library), the interpreter version instead of a content hash.
-    CAND_CAP must be an int (and equal `expect_cand_cap` if given), or this raises."""
+    CAND_CAP must be an int (and equal `expect_cand_cap` if given), or this raises.
+    `loc_widen` is SYSTEM's --loc-widen rule (PR C): anything but "none" is set on the bound Run, so SYSTEM's own Run.localize
+    widens the arms' sites exactly as its own; "none" leaves the bound Run as before. A tree without localize.widen_sites, or a
+    rule it does not list, raises."""
     if seed is None:
         raise ValueError("seed is required: SYSTEM's run seed")
     if labels not in ("supplied", "withheld"):
@@ -96,6 +102,12 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
     for name in sorted(set(sys.modules) - before):     # modules outside the tree that this import pulled in (stdlib):
         if name not in closure:                        # identified by the interpreter version, not by content
             closure[name] = {"stdlib_or_external": True, "python": sys.version.split()[0]}
+    if loc_widen not in LOC_WIDEN:
+        raise ValueError("loc_widen %r is not one of %s" % (loc_widen, ", ".join(LOC_WIDEN)))
+    if loc_widen != "none":
+        lz = getattr(RUN, "LZ", None)
+        if not callable(getattr(lz, "widen_sites", None)) or loc_widen not in getattr(lz, "WIDEN_RULES", ()):
+            raise ValueError("loc_widen %r: this edv0 tree's run/localize.py has no widen_sites for it" % loc_widen)
     if hasattr(RUN, "CAND_CAP"):                      # before #372 12e397a: a module constant, in built candidates
         cand_cap, cap_unit = RUN.CAND_CAP, "built_candidates"
         if not isinstance(cand_cap, int) or isinstance(cand_cap, bool):
@@ -121,6 +133,8 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
         r.checks, r._wkeys, r.cur = {}, set(), None    # 12e397a attributes; none of the bound methods charges
         r.localize_mode = "add"                          # fd8ca60; the bound methods do not localize
         r.use_length_knowledge = True                    # e011436: length knowledge is in the shared adapter.acquire
+        if loc_widen != "none":                          # PR C: Run.localize widens every localised site by this rule
+            r.loc_widen = loc_widen
         return r
 
     def extra(gap, knowledge, proto):
@@ -207,7 +221,7 @@ def load_system(edv0_dir, seed, expect_cand_cap=None, labels="supplied"):
             "plan": plan, "dev_check": dev_check, "keep": keep, "evidence": evidence, "guard_log": guard_log, "gap_inputs": gap_inputs,
             "submittable": submittable, "vacuous": vacuous, "canonical": canonical,
             "gap_key": getattr(RUN, "gap_key", None), "ev_kind": getattr(RUN, "ev_kind", None), "seed": seed, "labels": labels,
-            "cand_cap": cand_cap, "cap_unit": cap_unit, "closure": closure}
+            "cand_cap": cand_cap, "cap_unit": cap_unit, "closure": closure, "loc_widen": loc_widen}
 
 
 def system_operator_candidates(edv0_dir, seed):
@@ -254,6 +268,8 @@ class EvoShim(object):
             self.extra, self.plan = system["extra"], system["plan"]
             self.extra_lib, self.sys_order = system.get("extra_lib"), system.get("sys_order")
             self.localize = system.get("localize") if self.arm_localize else None
+            if system.get("loc_widen", "none") != "none" and not self.arm_localize:
+                raise ValueError("loc_widen %r acts in SYSTEM's Run.localize: the arms need arm_localize" % system["loc_widen"])
             if self.arm_localize and self.localize is None:
                 raise ValueError("arm_localize needs SYSTEM's Run.localize, which this edv0 tree does not have")
             self.dev_check, self.keep = system.get("dev_check"), system.get("keep")
