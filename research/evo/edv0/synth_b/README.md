@@ -101,7 +101,7 @@ SYNTH-B's own emitter, `emit_go.py`):
 | wf-b | default | 37 / 0 / 37 | 2 | 0 | 21 |
 | wf-c | default | 18 / 0 / 18 | 3 | 0 | 10 |
 
-The one tolerance-0 regression (wf-c) is a socks5 flow that `emit_go.py`'s top-of-Select hook pre-empts. The shared profile/1
+The one tolerance-0 regression (wf-c) is one flow of another family that `emit_go.py`'s top-of-Select hook pre-empts. The shared profile/1
 compiler (PR #489) hooks only the unknown path, plus a bounded first-byte hook where it is needed. Evaluation goes through
 the shared compiler (`learn.py learn ... --profile1 P.json`), and `emit_go.py` stays for dev diagnosis only.
 
@@ -114,7 +114,7 @@ Through the shared compiler (PR #489 head 6a48e0b, `profile1/verify.py`, same tr
 | wf-b | 0 / default | 799/799, 799/799 | 0, 0 | 37, 37 |
 | wf-c | 0 / default | 799/799, 799/799 | 0, 0 | 14, 18 |
 
-The wf-c socks5 regression is gone because the shared compiler does not pre-empt Select. Outputs:
+That regression is gone because the shared compiler does not pre-empt Select. Outputs:
 `/mnt/project-files/edv0/synth_b/profile1_verify/draft3/`.
 
 Read honestly: tolerance 0 removes the dev false admissions but costs recall on wf-a and wf-c, which have 6 to 15 unique
