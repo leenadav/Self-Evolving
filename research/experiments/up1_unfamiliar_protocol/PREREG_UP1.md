@@ -1,14 +1,15 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.3, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.4, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
 v5.2 makes the CF's five last points (16:57Z): the fallback label, generated rows, the shuffle wording, the sign-test
 counts, and the blocking open items. The CF calls it acceptable as a draft for Lee's card.
 v5.3 adds the label-source rule from red-team RT-1 (stricter only; no bar changes).
+v5.4 re-pins Part A to Day 4 revision 5, which changes the reserve pool, the generator recipe and the dates.
 Part A is only a reference to the CF's signed Day 4 rule. Part B, the counted run, takes effect only with Lee's
-signature by card (target Fri 18 Dec), and only after a Day 4 GO. Counts only. This file names no family. Items owned
+signature by card (target Fri 18 Dec, after the Day 4 decision at 12:00 UTC), and only after a Day 4 GO. Counts only. This file names no family. Items owned
 by another lane are marked **[D: owner]**.
 
 Context: roadmap https://claude.ai/artifact/7XwDYSG77h5VdM6e3cnQ9P (claim section, CF-reviewed); week goal (Lee, 14 Dec
@@ -59,14 +60,15 @@ Scope, stated beside every result:
 
 ## Part A: the Day 4 decision (by reference)
 
-The Day 4 decision is made under the CF's rule `/mnt/project-files/edv0/day4/DAY4_RULE_REV3.md` (revision 3, signed, sha256
-a6f354849ed2e4143a4699f6d93cbebfedd5698d752509174ebec05641c7534b). If Lee picks a revision 4, this pin moves to it by
+The Day 4 decision is made under the CF's rule `/mnt/project-files/edv0/day4/DAY4_RULE_REV5.md` (revision 5, signed, sha256
+2220192879b0296bd76c6204c5f02aca24101a4b47b0d8fb41d6f21da74bb246). A later signed revision moves this pin by
 amendment, before any decision-set result. That rule governs its own data, bars, entrants
 (MEMORISE included, as defined there: exact or Levenshtein distance at most 2 against the dev positives), ordering and
 decision. This file restates none of it, and where the two texts differ on Day 4, the Day 4 rule governs.
 
 Freeze timing, kept here: the Day 4 rule's sha is ledgered before any decision-set result exists. The entrants, L, its
-caps and CAND_L freeze by sha at the Thursday decision at the latest. Part B needs a GO under that rule (§B1, step 1).
+caps and CAND_L freeze by sha at the Thursday freeze (Thu 17 Dec 06:00 UTC) at the latest. The decision is due Fri
+18 Dec 12:00 UTC. Part B needs a GO under that rule (§B1, step 1).
 
 ## Part B: the counted run (signed by Lee, target Fri 18 Dec)
 
@@ -104,12 +106,14 @@ caps and CAND_L freeze by sha at the Thursday decision at the latest. Part B nee
 7. One counted run: the engine, the strongest baseline and the negative control, under the same budget.
 8. The KH scores on the scoring split, and the CF recomputes.
 
-If step 2 is not cleared by Thu 17 Dec 23:59 UTC, there is no counted run this week. The report says that the goal is
+If step 2 is not cleared by Fri 18 Dec 12:00 UTC (the Day 4 decision time), there is no counted run this week. The report says that the goal is
 not reachable under the current gate. This is not a failure of the engine.
 
 ### B2. The draw
-- **Pool:** the unburned families, which excludes every family named in any earlier record, dev set, E2E-1, E2E-1b, dk3,
-  dk4, DK5 or the Day 4 decision set. The KH holds the list, and the public record gets counts only.
+- **Pool:** the unexposed reserve (Day 4 revision 5 §1b), minus the 3 Day 4 decision families and their shared-code
+  clusters, which Day 4 consumes whatever its result (§1d; about 9 families at the KH's count of 14 Dec). It also excludes
+  every family named in any earlier record, dev set, E2E-1, E2E-1b, dk3, dk4 or DK5. If Day 4 is NOT DECIDABLE, there is
+  no counted run anyway (§B9). The KH holds the list, and the public record gets counts only.
 - **Structural feasibility**, applied to the whole pool before the draw, counts only, and never using any engine or arm
   output:
   - (a) The family's removed rules are inside L, by the frozen SCOPE_L.
@@ -143,7 +147,9 @@ not reachable under the current gate. This is not a failure of the engine.
   - Every number in §B6 points 2, 3, 5 and 6 is read here.
 
 **Sources.** F's frozen cases come first. The KH may add generator traffic under these rules:
-- It is made by one recipe, ledgered before SCOPE_L runs and applied identically to every pool family.
+- It is the **same recipe** as Day 4 revision 5 §1c. That recipe was ledgered with its sha and the generator's sha by
+  Mon 15 Dec 06:00 UTC, before SCOPE_L runs. It contains no detector call, and it is applied identically to every pool
+  family.
 - Builders never touch the recipe.
 - A generated row must be a **new base payload**. A generated row within NEAR of a frozen row or a dev row joins that
   row's group and adds no group.
@@ -312,8 +318,8 @@ check, gate, retention, scoring bars or the contrast.
 
 ### B9. Stop rules
 In each case below, the report gives the furthest stage reached and does not narrow the claim:
-- **Thu 17 Dec:** a Day 4 STOP or NOT DECIDABLE, or B2 not cleared. No family is spent.
-- **Fri 18 Dec:** the v8 freeze, arms parity, gate trace or determinism check fails. No counted run.
+- **Fri 18 Dec 12:00 UTC:** a Day 4 STOP or NOT DECIDABLE, or B2 not cleared. No pool family is spent.
+- **Fri 18 Dec, before the card:** the v8 freeze, arms parity, gate trace or determinism check fails. No counted run.
 - **No signature:** no draw.
 - **No feasible family**, under either the three-split or the single-split minimums: no draw, and counts only are
   reported.
