@@ -206,7 +206,10 @@ CF ruling on section 10 (14 Dec, accepted for code as a separate PR after #478),
 dev set 1 labels, sha256 4fd922e5...). A `--targets` file with any other digest is refused (exit 2); `--targets-sha` exists for
 tests only. Every run writes a manifest (`<out>.manifest.json`, or `MANIFEST.json` in `--out-dir`): datasets with sha256 and row
 count, targets, every other label read as a negative, the pinned digest, outputs. The KH builds exposure lists from them. Under
-Day 4 rev 3, negatives come from dev set 1 traffic only.
+Day 4 rev 3, negatives come from dev set 1 traffic only, and the loader enforces it: `ALLOWED_TRAFFIC` holds exactly
+`/mnt/project-files/edv0/dev_traffic/traffic_dev.jsonl` (compared by real path), every other traffic file is refused with exit 2,
+and a test checks it (PI, 14 Dec 17:04Z). The manifest's `files_read` lists the traffic file, the targets file and, with
+`--transforms`, the menu.
 
 ## 12. Rev 3 proposal (STRUCT-1): exact bounded disjunction from negative constraints (DESIGN, for CF review; 14 Dec)
 

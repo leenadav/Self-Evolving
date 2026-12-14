@@ -68,8 +68,22 @@ def message(row):
     return bytes.fromhex(row.get("hex") or "")
 
 
+# PI 14 Dec 17:04Z (exposure rule in code): the ONLY traffic file a run may read is dev set 1. Tests add their temp files to
+# _TEST_ALLOW; nothing else does.
+ALLOWED_TRAFFIC = ("/mnt/project-files/edv0/dev_traffic/traffic_dev.jsonl",)
+_TEST_ALLOW = set()
+
+
+def allowed_traffic(path):
+    rp = os.path.realpath(path)
+    ok = {os.path.realpath(p) for p in ALLOWED_TRAFFIC} | {os.path.realpath(p) for p in _TEST_ALLOW}
+    if rp not in ok:
+        raise Refused("traffic file %s is not on the allowlist (dev set 1 only)" % path)
+
+
 def load_rows(path):
     refuse_path(path)
+    allowed_traffic(path)
     rows = []
     with open(path) as f:
         for line in f:
@@ -1011,7 +1025,16 @@ def self_test():
             for i, r in enumerate(rows):
                 f.write(json.dumps(dict(r, input_id="zz%d" % (997 * i % 1009), source="family-x case %d" % i,
                                         family_case=bool(i % 2), split="dev", provenance="supplied")) + "\n")
-        assert json.dumps(structure(load_rows(p), "PA"), sort_keys=True) == json.dumps(a, sort_keys=True)
+        _TEST_ALLOW.add(p)
+        try:
+            assert json.dumps(structure(load_rows(p), "PA"), sort_keys=True) == json.dumps(a, sort_keys=True)
+        finally:
+            _TEST_ALLOW.discard(p)
+        try:
+            load_rows(p)
+            raise AssertionError("allowlist did not refuse " + p)
+        except Refused:
+            pass
     # Determinism under row order.
     assert json.dumps(structure(list(reversed(rows)), "PA"), sort_keys=True) == json.dumps(a, sort_keys=True)
     k = knowledge_record(a)
@@ -1026,6 +1049,17 @@ def self_test():
     return 0
 
 
+def argv_files(argv):
+    """The --targets file and, with --transforms, the frozen menu: the other files a run reads."""
+    out = []
+    for i, x in enumerate(argv):
+        if x == "--targets" and i + 1 < len(argv):
+            out.append(argv[i + 1])
+    if "--transforms" in argv:
+        out.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "transform_menu.json"))
+    return out
+
+
 def write_manifest(path, traffic, rows, targets, outputs, targets_sha, argv):
     """The run manifest the KH builds exposure lists from: every dataset read (path, sha256, rows), the targets, and every other
     label read as a negative."""
@@ -1035,7 +1069,9 @@ def write_manifest(path, traffic, rows, targets, outputs, targets_sha, argv):
     m = {"tool": "research/evo/edv0/structure/struct0.py", "argv": argv,
          "datasets": [{"path": os.path.abspath(traffic), "sha256": dsha, "rows": len(rows)}],
          "targets": sorted(targets), "negative_labels_read": [x for x in labs if x not in targets],
-         "burned_targets_sha256": targets_sha, "outputs": sorted(outputs)}
+         "burned_targets_sha256": targets_sha, "outputs": sorted(outputs),
+         "files_read": sorted([os.path.abspath(traffic)] + [os.path.abspath(x) for x in argv_files(argv)]),
+         "transforms": bool(OPTIONS["transforms"])}
     with open(path, "w") as f:
         json.dump(m, f, indent=1, sort_keys=True)
 

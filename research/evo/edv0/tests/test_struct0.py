@@ -15,6 +15,9 @@ import subprocess   # noqa: E402
 class Struct0(unittest.TestCase):
     def setUp(self):
         self.rows = S.synthetic_rows()
+        self._orig_allowed = S.allowed_traffic
+        S.allowed_traffic = lambda p: None if os.path.realpath(p).startswith(os.path.realpath(tempfile.gettempdir())) \
+            else self._orig_allowed(p)
         self.tdir = tempfile.mkdtemp()
         self.targets = os.path.join(self.tdir, "burned.json")
         with open(self.targets, "w") as f:
@@ -24,6 +27,7 @@ class Struct0(unittest.TestCase):
             self.tsha = hashlib.sha256(f.read()).hexdigest()
 
     def test_self_test(self):
+        S.allowed_traffic = self._orig_allowed
         self.assertEqual(S.self_test(), 0)
 
     def test_length_field_kills_truncations(self):
@@ -86,7 +90,11 @@ class Struct0(unittest.TestCase):
         for seed in ("0", "1", "4242"):
             o = os.path.join(d, "o%s.json" % seed)
             env = dict(os.environ, PYTHONHASHSEED=seed)
-            subprocess.run([sys.executable, "-B", S.__file__, "--traffic", p, "--targets", self.targets, "--targets-sha", self.tsha, "--target", "PA", "--out", o], check=True, env=env)
+            code = ("import sys; sys.path.insert(0, %r); from structure import struct0 as S; S._TEST_ALLOW.add(%r); "
+                    "sys.exit(S.main(%r))" % (os.path.dirname(HERE), p,
+                                              ["--traffic", p, "--targets", self.targets, "--targets-sha", self.tsha, "--target", "PA",
+                                               "--out", o]))
+            subprocess.run([sys.executable, "-B", "-c", code], check=True, env=env)
             with open(o, "rb") as f:
                 outs.append(f.read())
         self.assertEqual(len(set(outs)), 1)
@@ -355,6 +363,17 @@ class Struct0(unittest.TestCase):
     def test_label_class_is_fixed(self):
         self.assertEqual({S.label_class(x) for x in ("PA", "PB", "PC", "PD")} <= {"construction", "decision"}, True)
         self.assertEqual(S.label_class("PA"), S.label_class("PA"))
+
+    def tearDown(self):
+        S.allowed_traffic = self._orig_allowed
+
+    def test_allowlist_refuses_other_traffic(self):
+        S.allowed_traffic = self._orig_allowed
+        for p in (os.path.join(self.tdir, "dev.jsonl"), "/mnt/project-files/edv0/dev_traffic_2/traffic_dev.jsonl",
+                  "/mnt/project-files/edv0/triage_plan/step8/harness/inputs/set1.jsonl"):
+            with self.assertRaises(S.Refused):
+                S.load_rows(p)
+        S.allowed_traffic(S.ALLOWED_TRAFFIC[0])   # the one allowed path passes the check (no read)
 
 
 if __name__ == "__main__":
