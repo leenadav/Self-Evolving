@@ -1,13 +1,13 @@
 """ACQ-METRICS: report-only. Reads an EDv0 run ledger (run.jsonl) and prints, per gap (labels g01.. by first appearance), what the
 acquisition cost: candidates listed, candidates per stage (the attempt's tally), charged checks by kind, replays / builds / observed
 values (only when the run had --meters; otherwise "n/a", never estimated) and CPU seconds (cpu_s, acquisition_cpu_s, discovery_cpu_s
-of the attempt record). No gap ids, family names, paths or constants are printed. It changes no run path and picks no lever.
+of the attempt record; wall time is not recorded). No gap ids, family names, paths or constants are printed. It changes no run path and picks no lever.
 
 Readings (stated, not hidden):
   "flows used" = observed_values summed over the gap's charge records: one value per replayed input of the dev traffic, a PROXY
       (the Run's own label), available only with --meters.
-  "wall seconds" = the attempt's cpu_s / acquisition_cpu_s / discovery_cpu_s as recorded: CPU seconds of the loop, not elapsed wall
-      time of the machine (the ledger holds no per-check wall time).
+  cpu_seconds = the attempt's cpu_s / acquisition_cpu_s / discovery_cpu_s as recorded: CPU seconds of the loop. Wall time: NOT RECORDED
+      (the ledger holds no per-check elapsed time; none is estimated here).
   "candidates per stage" = the attempt's tally counters (built, build_failed, witness_invalid, dev_invalid, dev_unknown,
       replay_timeout, duplicate_skipped, witness_in_gap) plus n_candidates (the full ordered list).
   python3 acq_metrics.py RUN_JSONL
@@ -58,7 +58,7 @@ def summarize(records):
 
 
 def render(rows):
-    out = ["ACQ-METRICS (report-only). cpu seconds are the loop's recorded CPU, not elapsed wall time; meters are n/a unless the run had --meters."]
+    out = ["ACQ-METRICS (report-only). cpu_seconds are the loop's recorded CPU; wall time: not recorded; meters are n/a unless the run had --meters."]
     tot = {"charges": 0, "cpu_s": 0.0}
     for lab, w in rows.items():
         n_ch = sum(w["charges"].values())
@@ -66,11 +66,11 @@ def render(rows):
         tot["cpu_s"] += w["cpu_s"]
         m = ("replays %d builds %d flows(observed_values) %d" % (w["meters"]["replays"], w["meters"]["builds"], w["meters"]["observed_values"])
              if w["metered"] else "replays n/a builds n/a flows n/a")
-        out.append("%s outcome=%s candidates=%s charged_checks=%d (%s) %s cpu_s=%.1f acquisition_cpu_s=%.1f discovery_cpu_s=%.1f" % (
+        out.append("%s outcome=%s candidates=%s charged_checks=%d (%s) %s cpu_seconds=%.1f acquisition_cpu_seconds=%.1f discovery_cpu_seconds=%.1f" % (
             lab, w["outcome"], w["n_candidates"], n_ch, ",".join("%s:%d" % kv for kv in sorted(w["charges"].items())) or "-", m,
             w["cpu_s"], w["acquisition_cpu_s"], w["discovery_cpu_s"]))
         out.append("    per stage: " + (" ".join("%s=%d" % kv for kv in sorted(w["tally"].items())) or "-"))
-    out.append("total: gaps %d charged_checks %d cpu_s %.1f" % (len(rows), tot["charges"], tot["cpu_s"]))
+    out.append("total: gaps %d charged_checks %d cpu_seconds %.1f wall_time=not_recorded" % (len(rows), tot["charges"], tot["cpu_s"]))
     return "\n".join(out)
 
 

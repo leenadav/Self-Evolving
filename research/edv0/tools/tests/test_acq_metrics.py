@@ -31,6 +31,9 @@ class AcqMetrics(unittest.TestCase):
         text = A.render(rows)
         self.assertIn("replays n/a", text)
         self.assertIn("charged_checks=2", text)
+        self.assertIn("cpu_seconds=10.0", text)
+        self.assertIn("wall time: not recorded", text)
+        self.assertNotIn("wall seconds", text)
 
     def test_with_meters_and_two_gaps(self):
         rows = A.summarize([charge("GA", "candidate_verified", {"builds": 1, "replays": 64, "observed_values": 64}),
