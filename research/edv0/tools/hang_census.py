@@ -13,6 +13,7 @@ are not changed after seeing counts.
   report(rows)                                      class counts with the n classified; no constants, file names or source text
 Python 3.9, standard library only.
   python3 hang_census.py --self-test
+  python3 hang_census.py --timeout-summary RUN_JSONL   per-gap replay_timeout counts and recorded limits (see timeout_summary.py)
 """
 import re
 import sys
@@ -227,6 +228,14 @@ def report(rows):
             "L3": sum(1 for r in done if r.get("L3")), "columns": "L1-L3 descriptive only, not predictors"}
 
 
+def timeout_summary_text(run_jsonl):
+    """The per-gap replay_timeout summary of a run ledger (timeout_summary.render): counts and recorded limits, not wall time."""
+    import os
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import timeout_summary
+    return timeout_summary.render(timeout_summary.summarize(timeout_summary.load(run_jsonl)))
+
+
 def self_test():
     d = "goroutine 1 [running]:\nx.f()\n\t/w/go/internal/protocols/framed/a.go:12 +0x1\n"
     g = parse_dump(d, "framed/a.go", 10, 20)
@@ -240,5 +249,7 @@ def self_test():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         self_test()
+    elif len(sys.argv) == 3 and sys.argv[1] == "--timeout-summary":
+        print(timeout_summary_text(sys.argv[2]))
     else:
         print(__doc__)
