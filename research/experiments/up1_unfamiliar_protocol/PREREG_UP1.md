@@ -308,7 +308,8 @@ So a profile has to be close to perfect on unseen payloads to pass.
 
 **Scored field** (PI, 14 Dec 23:49Z): every F recall and precision number is scored on `final.application_protocol`,
 the same field as gate v2's `label_of`. It falls back to `observation` when `final` is absent, and an input whose status
-is not "identified" scores as "!" + status. Serve's `client_protocol` is not scored, because it needs a catalog entry.
+is not "identified" scores as "!" + status. An input with neither record scores as "!missing": it counts as a negative
+and never as a positive. Serve's `client_protocol` is not scored, because it needs a catalog entry.
 The product-facing name is the later catalog step, which Lee cards after an admission.
 
 **One scoring read** (CF lines, adopted by the PI):
