@@ -14,6 +14,7 @@ becomes correct and no labelled input regresses, changes to a wrong family, or c
 permission-isolated gate (research/evo/gate) through the spool; whether that counts depends on the CF clearing it.
 Writes DIR/run.jsonl (the hash-chained store) and prints the run_end summary."""
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -53,14 +54,22 @@ def config_hint_check(path, holdout):
             "holdout_checked": bool(holdout), "holdout_overlap": 0, "knowledge": "R, supplied (frozen config/hint parity cases)"}
 
 
+HOOK_CAP = 6   # VS-1 (KH): at most this many supplied hook candidates per run
+
+
 def load_hook(path):
-    """VS-1 --candidate-hook: [{"source", "diff"}] from {"candidates": [...]}; each diff a non-empty unified diff string."""
-    with open(path) as f:
-        doc = json.load(f)
+    """VS-1 --candidate-hook: [{"source", "diff"}] from {"candidates": [...]}; each diff a non-empty unified diff string, at most
+    HOOK_CAP of them. The recorded source is an opaque label (the file's sha256, 8 hex, and the position), never a name or path."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    doc = json.loads(raw)
     hs = doc.get("candidates") if isinstance(doc, dict) else None
     if not hs or not all(isinstance(h, dict) and isinstance(h.get("diff"), str) and h["diff"].startswith("--- ") for h in hs):
         sys.exit("--candidate-hook %s: need {\"candidates\": [{\"source\": ..., \"diff\": \"--- a/...\"}]}" % path)
-    return [{"source": str(h.get("source") or os.path.basename(path)), "diff": h["diff"]} for h in hs]
+    if len(hs) > HOOK_CAP:
+        sys.exit("--candidate-hook %s: %d candidates, at most %d" % (path, len(hs), HOOK_CAP))
+    label = "hook-" + hashlib.sha256(raw).hexdigest()[:8]
+    return [{"source": "%s#%d" % (label, i), "diff": h["diff"]} for i, h in enumerate(hs)]
 
 
 def holdout_check(gate_ad):

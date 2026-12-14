@@ -15,7 +15,7 @@ from core import store as S   # noqa: E402
 from run import edv0 as E, dev_run as DR   # noqa: E402
 import test_edv0_run as TR   # noqa: E402
 
-SOCKS_FIX = json.dumps({"path": "detect.go", "old": "b[1] == 0x02", "new": "b[1] == 0x01"}, sort_keys=True)
+TOY_FIX = json.dumps({"path": "detect.go", "old": "b[1] == 0x02", "new": "b[1] == 0x01"}, sort_keys=True)
 WRONG = json.dumps({"path": "detect.go", "old": "b[1] == 0x02", "new": "b[1] == 0x07"}, sort_keys=True)
 TIMING = ("wall_t", "cpu_s", "acquisition_cpu_s", "discovery_cpu_s", "acquisition_cost", "dataplane_perf")
 
@@ -56,10 +56,10 @@ class CandidateHook(unittest.TestCase):
             E.Run(self.ad, self.gate, self.log, cand_cap=40, gap_kind="family")
 
     def test_hook_goes_first_and_is_admitted_as_supplied(self):
-        s, recs = self._run(candidate_hook=[{"source": "manual", "diff": SOCKS_FIX}])
-        hid = "h" + E.sha(SOCKS_FIX)[:16]
+        s, recs = self._run(candidate_hook=[{"source": "manual", "diff": TOY_FIX}])
+        hid = "h" + E.sha(TOY_FIX)[:16]
         rs = [p for p in recs if p.get("stage") == "run_start"][0]
-        self.assertEqual(rs["candidate_hook"], [{"source": "manual", "diff_sha256": E.sha(SOCKS_FIX)}])
+        self.assertEqual(rs["candidate_hook"], [{"source": "manual", "diff_sha256": E.sha(TOY_FIX)}])
         orders = [p for p in recs if p.get("stage") == "order"]
         self.assertTrue(all(o["order"][0][0] == hid for o in orders if o["n_candidates"]), orders)
         att = [p for p in recs if p.get("stage") == "attempt" and p.get("admitted")]
@@ -80,19 +80,43 @@ class CandidateHook(unittest.TestCase):
         self.assertFalse([p for p in recs if p.get("stage") == "attempt" and p.get("admitted") and p["candidate"]["template"] == "hook"])
 
 
+    def test_hook_charges_the_same_cap_as_loop_candidates(self):
+        _, plain = self._run()
+        _, on = self._run(candidate_hook=[{"source": "stub", "diff": WRONG}])
+        hid = "h" + E.sha(WRONG)[:16]
+        ch = [p for p in on if p.get("stage") == "charge" and p.get("candidate_id")]
+        hook = [c for c in ch if c["candidate_id"] == hid]
+        self.assertTrue(hook)
+        for c in hook:   # the first candidate check of its gap, on the same cap as every loop candidate
+            self.assertEqual(c["check_n"], min(x["check_n"] for x in ch if x["gap"] == c["gap"]))
+            self.assertEqual(c["cap"], 40)
+        for gap in {c["gap"] for c in hook}:
+            n_on = sum(1 for c in ch if c["gap"] == gap)
+            n_plain = sum(1 for p in plain if p.get("stage") == "charge" and p.get("candidate_id") and p["gap"] == gap)
+            self.assertEqual(n_on, n_plain + 1)   # the hook costs exactly one more charged check on its gap
+
+
 class LoadHook(unittest.TestCase):
     def test_reads_candidates_and_refuses_bad_files(self):
         d = tempfile.mkdtemp()
-        good = os.path.join(d, "h.json")
+        good = os.path.join(d, "named_after_something.json")
         with open(good, "w") as f:
-            json.dump({"candidates": [{"source": "struct0", "diff": "--- a/x\n+++ b/x\n"}]}, f)
-        self.assertEqual(DR.load_hook(good), [{"source": "struct0", "diff": "--- a/x\n+++ b/x\n"}])
-        for bad in ({}, {"candidates": []}, {"candidates": [{"diff": "not a diff"}]}, []):
+            json.dump({"candidates": [{"source": "struct0 some-family", "diff": "--- a/x\n+++ b/x\n"}]}, f)
+        with open(good, "rb") as f:
+            label = "hook-" + E.hashlib.sha256(f.read()).hexdigest()[:8]
+        got = DR.load_hook(good)
+        self.assertEqual(got, [{"source": label + "#0", "diff": "--- a/x\n+++ b/x\n"}])   # opaque: no file name, no given text
+        for bad in ({}, {"candidates": []}, {"candidates": [{"diff": "not a diff"}]}, [],
+                    {"candidates": [{"diff": "--- a/x\n"}] * (DR.HOOK_CAP + 1)}):
             p = os.path.join(d, "b.json")
             with open(p, "w") as f:
                 json.dump(bad, f)
             with self.assertRaises(SystemExit):
                 DR.load_hook(p)
+        p = os.path.join(d, "six.json")
+        with open(p, "w") as f:
+            json.dump({"candidates": [{"diff": "--- a/x%d\n" % i} for i in range(DR.HOOK_CAP)]}, f)
+        self.assertEqual(len(DR.load_hook(p)), DR.HOOK_CAP)
 
 
 if __name__ == "__main__":
