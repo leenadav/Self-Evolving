@@ -1,0 +1,10 @@
+{
+ "pos_nn_dist_samples_median": 7.0,
+ "pos_nn_dist_X4096_median": 6.0,
+ "pos_frac_d0_samples": 0.14865591397849462,
+ "pos_frac_d0_X4096": 0.14946236559139786,
+ "nm_frac_d0_samples": 0.0005966364619457807,
+ "nm_frac_le1_samples": 0.14278256329939965,
+ "Seen-M1@4096-ver_R@nm05": 0.2407,
+ "Seen-M1@4096-shuf_R@nm05": 0.1927
+}

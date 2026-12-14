@@ -1,0 +1,441 @@
+{
+ "elapsed_s": 48.6,
+ "accept_rate": {
+  "bacnet": {
+   "X": 0.14976806640625,
+   "M1": 0.34639892578125,
+   "RND": 0.0
+  },
+  "coap": {
+   "X": 0.4344482421875,
+   "M1": 0.7696533203125,
+   "RND": 0.00081787109375
+  },
+  "dns": {
+   "X": 0.2439453125,
+   "M1": 0.55223388671875,
+   "RND": 0.0
+  },
+  "dtls": {
+   "X": 0.0,
+   "M1": 0.0,
+   "RND": 0.0
+  },
+  "ikev2": {
+   "X": 0.0417236328125,
+   "M1": 0.1693359375,
+   "RND": 0.0
+  },
+  "kerberos": {
+   "X": 0.219384765625,
+   "M1": 0.56622314453125,
+   "RND": 0.0
+  },
+  "lifx-lan": {
+   "X": 0.343701171875,
+   "M1": 0.6431640625,
+   "RND": 0.0
+  },
+  "llmnr": {
+   "X": 0.232470703125,
+   "M1": 0.49012451171875,
+   "RND": 0.0
+  },
+  "mdns": {
+   "X": 0.18892822265625,
+   "M1": 0.54124755859375,
+   "RND": 0.0
+  },
+  "netbios-ns": {
+   "X": 0.05589599609375,
+   "M1": 0.1976318359375,
+   "RND": 0.0
+  },
+  "openvpn": {
+   "X": 0.0,
+   "M1": 0.0,
+   "RND": 0.0
+  },
+  "radius": {
+   "X": 0.4079833984375,
+   "M1": 0.82830810546875,
+   "RND": 0.0
+  },
+  "rip": {
+   "X": 0.1528564453125,
+   "M1": 0.3343994140625,
+   "RND": 0.0
+  },
+  "rtcp": {
+   "X": 0.5605224609375,
+   "M1": 0.85574951171875,
+   "RND": 0.0
+  },
+  "rtp": {
+   "X": 0.8923828125,
+   "M1": 0.96031494140625,
+   "RND": 0.0387451171875
+  },
+  "sip": {
+   "X": 0.052685546875,
+   "M1": 0.1783935546875,
+   "RND": 0.0
+  },
+  "snmp": {
+   "X": 0.0513916015625,
+   "M1": 0.1706787109375,
+   "RND": 0.0
+  },
+  "ssdp": {
+   "X": 0.04769287109375,
+   "M1": 0.18468017578125,
+   "RND": 0.0
+  },
+  "stun": {
+   "X": 0.2764404296875,
+   "M1": 0.5562255859375,
+   "RND": 0.0
+  },
+  "tftp": {
+   "X": 0.0351318359375,
+   "M1": 0.13695068359375,
+   "RND": 0.0
+  },
+  "tplink-smarthome": {
+   "X": 0.01182861328125,
+   "M1": 0.0566162109375,
+   "RND": 0.0
+  },
+  "tuya-lan": {
+   "X": 0.000927734375,
+   "M1": 0.00362548828125,
+   "RND": 0.0
+  },
+  "wireguard": {
+   "X": 0.0,
+   "M1": 0.0,
+   "RND": 0.0
+  }
+ },
+ "arms": {
+  "B0": {
+   "R@nm05": 0.2201,
+   "R@nm10": 0.2442,
+   "AUC_pos_vs_nm": 0.5537,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0034,
+   "macro_recall@tau05": 0.3154
+  },
+  "H": {
+   "R@nm05": 0.2365,
+   "R@nm10": 0.3541,
+   "AUC_pos_vs_nm": 0.5935,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0034,
+   "macro_recall@tau05": 0.3154
+  },
+  "NN0": {
+   "R@nm05": 0.1663,
+   "R@nm10": 0.1842,
+   "AUC_pos_vs_nm": 0.5453,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2503
+  },
+  "NN-X@256": {
+   "R@nm05": 0.1677,
+   "R@nm10": 0.187,
+   "AUC_pos_vs_nm": 0.5463,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2503
+  },
+  "NN-M1@256": {
+   "R@nm05": 0.1668,
+   "R@nm10": 0.1848,
+   "AUC_pos_vs_nm": 0.5457,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2507
+  },
+  "NN-RND@256": {
+   "R@nm05": 0.1663,
+   "R@nm10": 0.1842,
+   "AUC_pos_vs_nm": 0.5453,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2503
+  },
+  "Seen-X@256": {
+   "R@nm05": 0.2217,
+   "R@nm10": 0.2461,
+   "AUC_pos_vs_nm": 0.5545,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0034,
+   "macro_recall@tau05": 0.3177
+  },
+  "Seen-M1@256": {
+   "R@nm05": 0.2205,
+   "R@nm10": 0.2448,
+   "AUC_pos_vs_nm": 0.5542,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0034,
+   "macro_recall@tau05": 0.3158
+  },
+  "NN-Xall@256": {
+   "R@nm05": 0.1698,
+   "R@nm10": 0.1909,
+   "AUC_pos_vs_nm": 0.5471,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2512
+  },
+  "NN-Xshuf@256": {
+   "R@nm05": 0.1676,
+   "R@nm10": 0.1865,
+   "AUC_pos_vs_nm": 0.5463,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.251
+  },
+  "NN-X@1024": {
+   "R@nm05": 0.1692,
+   "R@nm10": 0.1899,
+   "AUC_pos_vs_nm": 0.5473,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2503
+  },
+  "NN-M1@1024": {
+   "R@nm05": 0.1682,
+   "R@nm10": 0.1878,
+   "AUC_pos_vs_nm": 0.5459,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2507
+  },
+  "NN-RND@1024": {
+   "R@nm05": 0.1663,
+   "R@nm10": 0.1842,
+   "AUC_pos_vs_nm": 0.5453,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2503
+  },
+  "Seen-X@1024": {
+   "R@nm05": 0.2227,
+   "R@nm10": 0.2472,
+   "AUC_pos_vs_nm": 0.5559,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0034,
+   "macro_recall@tau05": 0.3207
+  },
+  "Seen-M1@1024": {
+   "R@nm05": 0.2238,
+   "R@nm10": 0.2484,
+   "AUC_pos_vs_nm": 0.5557,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0034,
+   "macro_recall@tau05": 0.3218
+  },
+  "NN-Xall@1024": {
+   "R@nm05": 0.1728,
+   "R@nm10": 0.1963,
+   "AUC_pos_vs_nm": 0.5484,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2538
+  },
+  "NN-Xshuf@1024": {
+   "R@nm05": 0.17,
+   "R@nm10": 0.1913,
+   "AUC_pos_vs_nm": 0.5472,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2514
+  },
+  "NN-X@4096": {
+   "R@nm05": 0.1733,
+   "R@nm10": 0.1973,
+   "AUC_pos_vs_nm": 0.5485,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2516
+  },
+  "NN-M1@4096": {
+   "R@nm05": 0.1754,
+   "R@nm10": 0.1985,
+   "AUC_pos_vs_nm": 0.5474,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2548
+  },
+  "NN-RND@4096": {
+   "R@nm05": 0.1663,
+   "R@nm10": 0.1842,
+   "AUC_pos_vs_nm": 0.5454,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2503
+  },
+  "Seen-X@4096": {
+   "R@nm05": 0.2359,
+   "R@nm10": 0.2616,
+   "AUC_pos_vs_nm": 0.5641,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.004,
+   "macro_recall@tau05": 0.3424
+  },
+  "Seen-M1@4096": {
+   "R@nm05": 0.2407,
+   "R@nm10": 0.2649,
+   "AUC_pos_vs_nm": 0.5637,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0037,
+   "macro_recall@tau05": 0.3456
+  },
+  "NN-Xall@4096": {
+   "R@nm05": 0.1775,
+   "R@nm10": 0.2054,
+   "AUC_pos_vs_nm": 0.5494,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0032,
+   "macro_recall@tau05": 0.2578
+  },
+  "NN-Xshuf@4096": {
+   "R@nm05": 0.1733,
+   "R@nm10": 0.1973,
+   "AUC_pos_vs_nm": 0.5479,
+   "tau_nm05": 0.0,
+   "fpr_fam50@tau05": 0.0031,
+   "macro_recall@tau05": 0.2532
+  }
+ },
+ "per_family_R@nm05_own": {
+  "B0": {
+   "bacnet": 0.188,
+   "coap": 0.138,
+   "dns": 0.37,
+   "dtls": 0.2,
+   "ikev2": 0.357,
+   "kerberos": 0.122,
+   "lifx-lan": 0.267,
+   "llmnr": 0.396,
+   "mdns": 0.145,
+   "netbios-ns": 0.152,
+   "openvpn": 0.42,
+   "radius": 0.14,
+   "rip": 0.55,
+   "rtcp": 0.085,
+   "rtp": 0.373,
+   "sip": 0.725,
+   "snmp": 0.133,
+   "ssdp": 0.625,
+   "stun": 0.217,
+   "tftp": 0.194,
+   "tplink-smarthome": 0.083,
+   "tuya-lan": 0.1,
+   "wireguard": 0.3
+  },
+  "H": {
+   "bacnet": 0.188,
+   "coap": 0.148,
+   "dns": 0.435,
+   "dtls": 0.2,
+   "ikev2": 0.399,
+   "kerberos": 0.231,
+   "lifx-lan": 0.321,
+   "llmnr": 0.617,
+   "mdns": 0.164,
+   "netbios-ns": 0.179,
+   "openvpn": 0.42,
+   "radius": 0.146,
+   "rip": 0.55,
+   "rtcp": 0.085,
+   "rtp": 0.388,
+   "sip": 0.725,
+   "snmp": 0.321,
+   "ssdp": 0.625,
+   "stun": 0.247,
+   "tftp": 0.194,
+   "tplink-smarthome": 0.083,
+   "tuya-lan": 0.1,
+   "wireguard": 0.41
+  },
+  "NN0": {
+   "bacnet": 0.249,
+   "coap": 0.13,
+   "dns": 0.225,
+   "dtls": 0.3,
+   "ikev2": 0.277,
+   "kerberos": 0.112,
+   "lifx-lan": 0.246,
+   "llmnr": 0.183,
+   "mdns": 0.12,
+   "netbios-ns": 0.112,
+   "openvpn": 0.45,
+   "radius": 0.056,
+   "rip": 0.55,
+   "rtcp": 0.35,
+   "rtp": 0.313,
+   "sip": 0.725,
+   "snmp": 0.147,
+   "ssdp": 0.625,
+   "stun": 0.087,
+   "tftp": 0.236,
+   "tplink-smarthome": 0.069,
+   "tuya-lan": 0.55,
+   "wireguard": 0.26
+  },
+  "NN-X@1024": {
+   "bacnet": 0.255,
+   "coap": 0.131,
+   "dns": 0.234,
+   "dtls": 0.3,
+   "ikev2": 0.277,
+   "kerberos": 0.116,
+   "lifx-lan": 0.253,
+   "llmnr": 0.234,
+   "mdns": 0.121,
+   "netbios-ns": 0.112,
+   "openvpn": 0.45,
+   "radius": 0.056,
+   "rip": 0.55,
+   "rtcp": 0.35,
+   "rtp": 0.32,
+   "sip": 0.725,
+   "snmp": 0.147,
+   "ssdp": 0.625,
+   "stun": 0.095,
+   "tftp": 0.236,
+   "tplink-smarthome": 0.069,
+   "tuya-lan": 0.55,
+   "wireguard": 0.26
+  },
+  "NN-X@4096": {
+   "bacnet": 0.26,
+   "coap": 0.137,
+   "dns": 0.243,
+   "dtls": 0.3,
+   "ikev2": 0.277,
+   "kerberos": 0.116,
+   "lifx-lan": 0.253,
+   "llmnr": 0.253,
+   "mdns": 0.121,
+   "netbios-ns": 0.116,
+   "openvpn": 0.45,
+   "radius": 0.061,
+   "rip": 0.55,
+   "rtcp": 0.359,
+   "rtp": 0.328,
+   "sip": 0.727,
+   "snmp": 0.155,
+   "ssdp": 0.625,
+   "stun": 0.125,
+   "tftp": 0.236,
+   "tplink-smarthome": 0.069,
+   "tuya-lan": 0.55,
+   "wireguard": 0.26
+  }
+ }
+}

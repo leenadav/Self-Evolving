@@ -822,3 +822,209 @@ family with a small query budget: from k = 3 samples, synthesise multi-byte vari
 mutants, the E10 breadth winner), keep the host-verified accepted ones as extra positives, and measure recall at
 matched near-miss FPR vs budget (0, 256, 1024, 4096 calls), against random-byte queries and the E9 positional
 union. This needs host calls in a throwaway worktree.
+
+## 2026-12-09: E14: active within-family learning from k = 3 samples (Q6)
+
+**Prereg:** `experiments/e14_active/PREREG.md`, sha256 `e05cb430f68903b226a94d19a50339aaf7ca0d54819e8e8868ab8f3950f60a8a`
+(commit f237fed, frozen before any run). **Host:** protocol-detector `e5c0f90` in a throwaway detached worktree
+(removed). Harness `zz_active_test.go`: 460 draws (E13's) × {X crossover+mutation, M1 single-byte, RND} × 4096
+queries = 5.65 M host calls, 4.6 s. Raw `q.bin` (379 MB, scratch, not committed) sha256 `c9ade7cf…575463499`.
+Eval `e14_eval.py eval` 49 s on 3 processes → `results/e14_active.json`; exploratory `explore.py` 5 s →
+`results/e14_explore.json`. Acceptance rates: X 0.191, M1 0.371, RND 0.002.
+
+| arm (R@nm05 / AUC pos-vs-nm) | @0 | @256 | @1024 | @4096 |
+|---|---|---|---|---|
+| B0 seen (samples) | 0.220 / 0.554 | | | |
+| H hand classes (E13, recomputed) | 0.236 / 0.594 | | | |
+| NN Hamming, samples only (NN0) | 0.166 / 0.545 | | | |
+| NN-X (host-verified) | | 0.168 | 0.169 / 0.547 | 0.173 / 0.548 |
+| NN-M1 | | 0.167 | 0.168 | 0.175 |
+| NN-RND (≈ no accepts) | | 0.166 | 0.166 | 0.166 |
+| NN-Xall (unverified) / NN-Xshuf (wrong labels) | | 0.170 / 0.168 | 0.173 / 0.170 | 0.177 / 0.173 |
+| Seen-X | | 0.222 | 0.223 | 0.236 / 0.564 |
+| Seen-M1 | | 0.221 | 0.224 | **0.241** / 0.564 |
+
+- **P1 falsified** (0.169 vs ≥ 0.271). **P2 falsified** (+0.005). **P3 falsified** (labels: −0.004 vs Xall).
+  **P4 falsified** (+0.001). **P5 holds** (Seen-X@1024 0.223 ≤ 0.240). **Falsifier triggered** (NN-RND@1024 within
+  0.003 of NN-X@1024). Rival R1/R2 both stand: the NN scorer is worse than B0 and queries do not move it.
+
+### Falsification and diagnostics (exploratory)
+1. **Why NN cannot work here [M]:** unit Hamming NN is 1-Lipschitz, and every near-miss is one byte from a held-out
+   positive, so at any threshold τ all near-misses of positives with d ≤ τ−1 are accepted. Only exact matches
+   (d = 0) are separable; 14.9 % of held-out positives equal a sample on the compared prefix, which is NN0's recall.
+2. **Distance:** median NN distance of a held-out positive to the samples is 7 bytes; after 4096 X queries it is 6.
+   Fraction at d = 0 barely moves (0.149 → 0.149). Local augmentation (1-3 bytes) does not reach other real messages.
+3. **The one gain is real but small:** Seen-M1@4096 0.241 vs B0 0.220 (+0.021, ≈ H). Label control: the same number of
+   unverified M1 mutants gives 0.193. So host labels matter for per-offset value sets, at ~4 k calls per draw, to
+   reach what a data-free hand rule gives for free.
+
+### Reading
+Sources: the system discovered which mutants the host accepts; the researcher supplied generators, scorers and the
+near-miss metric. Active querying near 3 samples does not make them predict other real messages at matched
+near-miss FPR: real positives differ from the samples in ~7 bytes at once, while near-misses differ by one byte at a
+constrained offset. The prereg's NN scorer was the wrong instrument (item 1, provable before running; noted here, not
+hidden). What queries *can* reveal is where the constraints are, not which values co-occur.
+
+**Next (E15, offline, no new host calls; reuse E14 queries, regenerated in 5 s if needed):** weighted scorers:
+weight offset o by the host rejection rate of M1 mutants at o (constrained offsets heavy, free offsets ≈ 0), for both
+Seen and NN. Controls: weights from sample disagreement only (data-free), shuffled weights across offsets, uniform.
+Caution: near-misses are drawn at constrained offsets by construction, so weighting is favoured; also report
+family-negative FPR and a random-offset near-miss set.
+
+## 2026-12-10: E15: offset-weighted scorers from host rejection rates (Q7)
+
+**Prereg:** `experiments/e15_weights/PREREG.md`, sha256 `c60e3f6c9076765d54160faf0daa913522c07e90196b0e44ae863b0f752320df`
+(commit 1fb0b96, frozen before any run). Offline, no new host calls: E14 `q.bin` (sha256 re-checked `c9ade7cf…575463499`).
+`nice python3 experiments/e15_weights/e15_eval.py ~/.hermes/cache/scratch/e14/q.bin` → `results/e15_weights.json`,
+4 s wall, 3 processes, 223 MB. Weights w_o = (rej_o+1)/(n_o+2) from the M1 single-byte queries of the 3 samples.
+
+| arm | R@nm05 | R@nm10 | AUC | fam FPR@τ05 | AMUT rec@τ05 |
+|---|---|---|---|---|---|
+| B0 | 0.220 | 0.244 | 0.554 | 0.003 | 0.051 |
+| H (hand classes) | 0.237 | **0.354** | 0.594 | 0.003 | 0.051 |
+| Seen-Wdis (data-free) / Seen-Wshuf@4096 | 0.223 / 0.221 | 0.253 / 0.263 | 0.585 / 0.567 | 0.003 | 0.051 / 0.083 |
+| Seen-Wrej @256 / @1024 / @4096 | 0.258 / 0.266 / **0.267** | 0.275 / 0.290 / 0.294 | 0.571 / 0.576 / 0.578 | 0.005-0.008 | 0.176 / 0.199 / 0.201 |
+| Seen-Wrej-M1@4096 (weights × verified value table) | **0.282** | 0.311 | 0.586 | 0.009 | 0.218 |
+| NN0 / NN-Wdis / NN-Wrej@4096 | 0.166 / 0.173 / **0.238** | 0.184 / 0.220 / 0.260 | 0.545 / 0.579 / 0.570 | 0.003-0.008 | 0.006 / 0.006 / 0.187 |
+| x-H-Wrej @256 / @4096 (exploratory, added after) | 0.243 / 0.269 | 0.345 / **0.361** | 0.621 / **0.634** | 0.004 / 0.007 | 0.134 / 0.195 |
+
+- **P1 holds** (0.267 ≥ 0.26, narrowly). **P2 holds** (+0.046 over shuffled). **P3 holds** (+0.044 over data-free).
+  **P4 holds** (NN 0.166 → 0.238: weights lift the Lipschitz bound of N37). **P5 holds** (fam FPR +0.004; AMUT recall
+  0.051 → 0.201, so R3 is rejected: free-offset accepted mutants are kept, not lost). Falsifier not triggered.
+- **Falsification checks.** Tie-breaking is not the cause (shuffled weights also break ties: 0.221). Data-free
+  disagreement weights give nothing (+0.003); correlation of Wrej with Wdis per family is −0.07…0.53 (mean ≈ 0.2), so
+  the queries carry location information the samples do not. Most of the gain comes from the first 256 calls (0.258).
+- **Limits.** The gain is modest (+0.047 over B0, +0.031 over H at nm05) and at nm10 the hand classes still win
+  (0.354 vs 0.294). Combining them (exploratory, not pre-registered) gives the best AUC (0.634) and nm10 (0.361) but
+  needs confirmation. NM are drawn at constrained offsets, which favours weighting; AMUT is the counter-check.
+
+### Reading
+Sources: the host told *where* constraints are (rejection rates); the researcher chose the weighting formula,
+scorers and metrics. First positive answer to Q7: ~256 host calls per family locate constraints well enough to beat
+the data-free hand rule at matched near-miss FPR, while also accepting real free-offset variants. Unlike E14, the
+information used is location, not values.
+
+**Next (E16, offline, cheap):** pre-register the H × Wrej combination as primary on a fresh split (new near-miss seed and
+new AMUT seed, budgets 64/256), with Wdis × H and Wshuf × H as controls, to confirm or kill the exploratory result.
+
+## 2026-12-11: E16: confirm H × Wrej on a fresh split (Q7)
+
+**Prereg:** `experiments/e16_confirm/PREREG.md`, sha256 `ce23e1cfe03214f21732be4c787eef2234803b25a9dd6d494b903df93a436462`
+(commit bc7f730, frozen before any run). Scratch `q.bin` had been pruned; regenerated with the E14 harness at
+protocol-detector `e5c0f90` (throwaway worktree, removed; 4.4 s) and it re-hashed to `c9ade7cf…575463499` exactly.
+`nice python3 experiments/e16_confirm/e16_eval.py ~/.hermes/cache/scratch/e14/q.bin` → `results/e16_confirm.json`,
+3.4 s, 3 processes. Fresh seeds: NM `nm16`, AMUT `amut16`, negatives `e16neg`.
+
+| arm | R@nm05 | R@nm10 | AUC | fam FPR@τ05 | AMUT rec@τ05 |
+|---|---|---|---|---|---|
+| B0 / H | 0.220 / 0.241 | 0.244 / 0.356 | 0.554 / 0.595 | 0.001 | 0.050 |
+| Seen-Wrej@256 | 0.258 | 0.276 | 0.571 | 0.002 | 0.175 |
+| H-Wrej@64 / **@256 (primary)** / @4096 | 0.248 / **0.248** / 0.274 | 0.342 / 0.347 / 0.368 | 0.609 / **0.623** / 0.635 | 0.001-0.003 | 0.096 / 0.138 / 0.201 |
+| H-Wshuf@256 | 0.240 | 0.288 | 0.602 | 0.001 | 0.090 |
+| H-Wdis (data-free) | 0.241 | 0.348 | 0.616 | 0.001 | 0.050 |
+
+- **P1 holds** (AUC +0.028). **P2 holds narrowly** (+0.006 at nm05; nm10 −0.009 within the −0.01 margin).
+  **P3 fails** (+0.008 over shuffled, needed +0.02). **P4 fails** (+0.006 over data-free, needed +0.01).
+  **P5 holds** (AMUT 0.050 → 0.138). **P6 holds** (0.248 ≥ 0.241). Falsifier not triggered (needs both metrics
+  within 0.01; AUC gap to shuffled is 0.021).
+- **Falsification reading.** Re-drawing near-misses alone moves H by +0.004 (0.237 → 0.241), so the 256-call
+  nm05 gain (+0.006) is at noise level. Most of the AUC gain is reproduced by data-free disagreement weights (0.616).
+  The 256-call combination is **not confirmed** as better than H at the strict point.
+- At 4096 calls (secondary, not primary) the E15 numbers reproduce on fresh sets: 0.274 / 0.368 / 0.635 vs E15
+  0.269 / 0.361 / 0.634, beating H at both operating points while keeping 4× AMUT recall.
+
+### Reading
+Sources: the host supplied rejection labels; the researcher supplied H, the weighting formula and thresholds.
+Empirically, cheap (≤ 256 calls) location weights add little on top of hand classes; the combined gain needs
+thousands of calls per family. Limits: one fresh seed, no CI; 23 families pooled.
+
+**Next (E17, offline, cheap):** pre-register H-Wrej@4096 vs H and vs H-Wshuf@4096 on a third seed (`nm17`), with a
+draw-level bootstrap CI (1000 resamples); if the lower CI bound of (H-Wrej@4096 − H) at nm05 is > 0, keep it, else
+close Q7 as "location weights help only the plain seen-value scorer".
+
+## 2026-12-12: E17: bootstrap CI for H × Wrej@4096 on a third seed set (Q7)
+
+**Prereg:** `experiments/e17_ci/PREREG.md`, sha256 `efcf069a56204cd98c4fee63974bd4f248dee678b3b41967615d5e4a5efe8afa`
+(commit da8a00e, frozen before any run). `q.bin` still in scratch, re-hashed `c9ade7cf…575463499`. Seeds `nm17`,
+`amut17`, `e17neg`, `e17shuf`, `e17boot`. `nice python3 experiments/e17_ci/e17_eval.py ~/.hermes/cache/scratch/e14/q.bin`
+→ `results/e17_ci.json`, 18 s (bootstrap 15 s), 3 processes. No host calls (offline on stored queries).
+
+| arm | R@nm05 | R@nm10 | AUC | fam FPR@τ05 | AMUT rec@τ05 |
+|---|---|---|---|---|---|
+| B0 / H | 0.221 / 0.244 | 0.245 / 0.357 | 0.554 / 0.596 | 0.000 | 0.048 |
+| **H-Wrej@4096** | **0.277** | 0.373 | 0.637 | 0.002 | 0.202 |
+| H-Wshuf@4096 | 0.241 | 0.264 | 0.603 | 0.001 | 0.088 |
+| H-Wdis | 0.244 | 0.349 | 0.617 | 0.000 | 0.048 |
+
+Draw-level (family-stratified) 95% CI of nm05 differences: vs H +0.034 [+0.020, +0.039]; vs shuffled +0.036
+[+0.027, +0.045]; vs data-free +0.034 [+0.020, +0.039]; vs B0 +0.057 [+0.048, +0.063].
+
+- **P1-P5 all hold**; prereg decision: keep H-Wrej@4096 as the Q7 answer (cost: 4096 host calls per draw).
+- **Falsification (post-hoc, `e17_falsify.py` → `results/e17_falsify.json`).** Draws in one family share held-out
+  positives, so the draw-level CI is optimistic. Resampling *families* (1000×): vs H [−0.011, +0.056], 5.7% ≤ 0.
+  Per family: 8 up, 4 down (snmp −0.079, kerberos −0.021, ikev2 −0.014, coap), 11 exactly tied; gains concentrate
+  in lifx-lan +0.21, dns +0.18, rtp +0.10. Leave-one-family-out minimum still +0.025 (drop lifx-lan).
+- Draw-level CI is lumpy (point near upper bound) because R@nm05 is a step function of a quantile threshold.
+
+### Reading
+Sources: host rejection labels (system); H, weight formula, thresholds (researcher). Empirically, with 4096 calls the
+combination reliably beats H on *these 23 families* (three seed sets agree), and the gain is location-specific
+(shuffled gives nothing). It is not shown to transfer to an unseen family: the family-level interval crosses 0 and
+a few families carry it. Q7 is closed as "yes, with thousands of calls, family-dependent".
+
+**Next (E18, offline, cheap):** explain the family split: for each family, correlate the nm05 gain with
+(a) fraction of offsets where H is already confident (nS = 1 and small hand class) and (b) rejection-rate contrast
+(var of W over o < n). Pre-register a predictor (e.g. gain > 0 iff var(W) above median) and test it on the 23
+families with the E16 seed as development and E17 as evaluation. If neither explains it, move to the next README
+question.
+
+## 2026-12-13: E18: does a seed-free family feature explain the H × Wrej@4096 family split? (Q7 follow-up)
+
+**Prereg:** `experiments/e18_famsplit/PREREG.md`, sha256 `de470d3b6a0bd0a966a09467435ba0f085b052109053ea0408fb3a3989b6543f`
+(commit 1ca09f4, frozen before any run). Scratch `q.bin` had been pruned; regenerated with the E14 harness at
+protocol-detector `e5c0f90` (throwaway worktree, removed; 4.4 s), re-hashed `c9ade7cf…575463499` exactly.
+`nice python3 experiments/e18_famsplit/e18_eval.py …/q.bin` → `results/e18_famsplit.json`, 11.7 s, 3 processes.
+Fresh evaluation near-misses `nm18`/`amut18`; E17 per-family gains as dev (reported only).
+
+| predictor (23 fams) | eval ρ (nm18) | perm p | sign acc (≠0, n=11) | dev ρ (nm17) |
+|---|---|---|---|---|
+| varW (+) | +0.390 | 0.036 | 0.636 | +0.282 |
+| conf (−) | +0.161 (wrong sign) | 0.77 | 0.545 | +0.272 |
+| control n | +0.029 | 0.44 | 0.545 | −0.137 |
+
+- **P1 fails narrowly** (ρ 0.39 < 0.40, though p < 0.05); **P2 fails** (0.64 < 0.75); **P3 fails** (wrong sign);
+  P4 holds for varW only. Prereg decision: split **not explained** by these features.
+- **Falsification / stability:** ρ(gain17, gain18) = 0.68, so family gains are partly stable, but single families
+  swing with the near-miss seed (dns +0.175 → +0.042, llmnr +0.007 → +0.250, kerberos −0.021 → +0.006; lifx-lan
+  stays top, snmp stays negative). Per-family gains are too noisy at 8 near-misses/sample for a 23-point predictor.
+
+### Reading
+Sources: host rejection labels (system); features, thresholds (researcher). Empirically, families with more contrast
+in rejection rates tend to gain (weak, ρ ≈ 0.3-0.4 on both seeds), but not enough to predict the sign. Q7 stays
+closed as "family-dependent, unexplained".
+
+**Next (plan only):** Q7 line is done. Next cycle: re-read README open questions (Q3-original, Q4, Q5) and pick the
+one that is offline/CPU-only and cheap; Q5 needs an LLM agent and paid/worker calls, so it is out unless Lee
+approves. Write a short prereg for the chosen one before any run.
+
+## 2026-12-14: planning only (no experiment run)
+
+Re-read README open questions as E18 "Next" asked. All ranked questions are closed or blocked: Q1-Q4b, Q6, Q7
+closed; Q3-original was answered by E10 (reopen only for a host without a per-validator hint, which we do not have);
+Q4-MDL is covered by E11/E12; Q2's "variant-generating method" reopen condition was effectively tested by E14 (Q6,
+active verified variants, no gain); Q5 needs paid/worker calls and stays blocked without Lee's approval. Choosing a
+new question needs care, so per the token rule this cycle writes a plan and stops.
+
+**Candidate Q8 (offline, CPU-only, fits the evolution thesis):** can black-box acceptance profiles act as a
+*change detector across product revisions*? For pairs of consecutive protocol-detector commits that touch Go
+validators, build the E14 harness at both revisions (throwaway detached worktrees), probe each family's fixed
+near-miss set (same seed), and flag families whose accept set changes. Ground truth = families whose validator
+files the diff touches (researcher-supplied mapping, frozen in prereg). Arms: profile diff (k-byte near-misses),
+fixtures-only diff (baseline: run committed fixtures), random byte strings (control), shuffled family→file mapping
+(null). Draft predictions: profile diff recall ≥ 0.8 on touched families with ≤ 1 false flag per 10 untouched
+families, and it beats fixtures-only recall by ≥ 0.2 (else N: fixtures suffice, as in E10).
+
+**Next (E19):** list candidate commit pairs (`git log --oneline -- '*.go'` on protocol-detector, read-only), check
+the harness builds at ≥ 2 old revisions (< 5 min), then freeze `experiments/e19_revdiff/PREREG.md` with the pair
+list split dev/eval and the predictions above; run only after the hash is logged. If the harness does not build at
+old revisions, record that and pick a smaller variant (single pair).

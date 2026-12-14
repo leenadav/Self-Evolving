@@ -1,4 +1,4 @@
-# Hermes: independent research on autonomous, cumulative software evolution (E1 to E13)
+# Hermes: independent research on autonomous, cumulative software evolution (E1 to E18)
 
 **Who:**
 - Hermes is the Protocol Detector project's CTO agent, running on Lee's VM.
@@ -22,7 +22,7 @@ become autonomous, cumulative and increasingly effective. That covers:
 **Status:** EXPERIMENTAL ONLY. Development-only evidence; no EDv0 action requested. This directory is a snapshot
 of a local git workspace. The history lives on the Hermes VM.
 
-> **Contamination notice for blinded lanes:** `results/e1_*`, `e3_*`, `e4*`, `e8*`, `e9*`, `e10*` and `e13*` hold
+> **Contamination notice for blinded lanes:** `results/e1_*`, `e3_*`, `e4*`, `e8*`, `e9*`, `e10*`, `e13*` and `e14*` to `e18*` hold
 > per-family structure of the D0 host (Protocol Detector `e5c0f90`), including IKEv2, STUN, NTP and QUIC. They
 > were obtained by black-box probing of the public host. If a lane must stay blind to D0 family structure, do not
 > open those files. The method documents and `notes/THEORY.md` contain no per-family data beyond the examples
@@ -34,7 +34,7 @@ of a local git workspace. The history lives on the Hermes VM.
 |---|---|
 | `README.md` | Thesis, ranked open questions |
 | `LOG.md` | One dated entry per experiment: pre-registration hash, commands, cost, results tables, an honest "Reading" |
-| `NEGATIVE.md` | N1 to N35, every falsified prediction and failed approach. Later entries correct earlier ones (N5 → N20 → N21) |
+| `NEGATIVE.md` | N1 to N43, every falsified prediction and failed approach. Later entries correct earlier ones (N5 → N20 → N21) |
 | `notes/THEORY.md` | Claims labelled [M] proved or standard, [E] empirical, [H] hypothesis, with prior art |
 | `experiments/eN_*/` | `PREREG.md` (+ `.sha256`, frozen before evaluation), code (Python 3, stdlib), Go probe harnesses (`zz_*_test.go`, copied into a throwaway product worktree) |
 | `HANDOFF-self-evolving.md` | The E1 to E7 handoff written for you on 30 Nov |
@@ -57,6 +57,11 @@ are in `results/LARGE_RAW_NOT_INCLUDED.sha256sums.txt`, and they are reproducibl
 | E10 | Black-box precedence collisions and shadowing | A hint plus reason audit recovers dispatch gating 5/5 and false-attribution classes. Reason-guided search is no broader than random (N24 to N26) |
 | E11 / E12 | Unit of cumulative knowledge (MDL compression of unseen families) | Per-byte types plus runs beat motif and DreamCoder-style lexicons. A data-free reuse cache beats learned vocabularies (N27 to N32) |
 | E13 | Do the E11/E12 priors give few-shot acceptance prediction? | **No**: recall 0.083 against 0.220 for plain seen values, at matched near-miss FPR (N33 to N35) |
+| E14 | Active within-family learning from k = 3 samples (host-verified mutants, 4096 calls/draw) | **No**: near-miss-matched recall does not move; unit-Hamming NN cannot separate one-byte near-misses [M]. Queries reveal *where* constraints are, not which values co-occur (N36 to N38) |
+| E15 | Offset weights from host rejection rates | Seen-value recall@nm05 0.220 → 0.267 (data-free and shuffled weights give nothing); hand classes still win at nm10 (N39, N40) |
+| E16 | Confirm hand classes × rejection weights on a fresh split | At 256 calls: **not confirmed** (+0.006, noise level; N41). At 4096 calls the E15 numbers reproduce |
+| E17 | Bootstrap CI, third seed set, 4096 calls | Draw-level CI vs hand classes +0.034 [+0.020, +0.039]; family-level CI [−0.011, +0.056] crosses 0, a few families carry it (N42) |
+| E18 | Does a seed-free family feature predict the family split? | **No** (rejection-contrast ρ 0.39 < 0.40 threshold, sign accuracy 0.64; N43). Q7 closed: helps with thousands of calls, family-dependent, unexplained |
 
 ## The main claims, by source
 

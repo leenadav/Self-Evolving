@@ -95,3 +95,24 @@
   for near-miss discrimination; recall-only or family-FPR claims about such grammars overstate them.
 - **N35 (E13, method).** Summed −log q scores give learned arms a length-dependent baseline cost when q(seen) < 1;
   compare such arms also with per-offset max-normalised q and within-draw AUC before blaming the knowledge.
+- **N36 (E14, 2026-12-09). Active local augmentation of k = 3 samples does not improve near-miss-matched prediction.**
+  Up to 4096 host-verified crossover/mutation queries per draw: NN recall 0.166 → 0.173 (random-byte control 0.166,
+  unverified queries 0.177, wrong labels 0.173). Held-out positives are ~7 bytes from the nearest sample; 1-3 byte
+  variants do not reach them.
+- **N37 (E14, method) [M].** Unit-Hamming nearest-neighbour scores cannot separate single-byte near-misses beyond
+  exact matches (1-Lipschitz). Check scorer Lipschitz bounds against the negative set before pre-registering.
+- **N38 (E14).** Per-offset value sets grown by host-verified single-byte mutants give +0.021 at 4096 calls per draw
+  (0.241 vs 0.220; unverified 0.193): labels matter, but the gain only equals the data-free hand classes (0.236).
+- **N39 (E15, 2026-12-10). Data-free offset weights do not help.** Down-weighting offsets where the 3 samples disagree
+  gives +0.003 (0.223 vs B0 0.220); shuffled query weights +0.001. Only host-derived rejection rates help (0.267).
+- **N40 (E15).** Rejection-weighted seen-value scoring still loses to hand classes at near-miss FPR 0.10 (0.294 vs
+  0.354); the win is only at the strict operating point.
+- **N41 (E16, 2026-12-11). Hand classes × 256-call rejection weights are not confirmed on a fresh split.** +0.006
+  over H at nm05 (seed noise ≈ 0.004), +0.008 over shuffled weights, +0.006 over data-free weights (P3, P4 fail);
+  data-free weights already give most of the AUC gain (0.616 vs 0.623).
+- **N42 (E17, 2026-12-12). The H × Wrej@4096 gain does not generalise across families with confidence.** Draw-level
+  CI excludes 0 (+0.020..+0.039), but a family-level bootstrap gives −0.011..+0.056; 8 families gain, 4 lose (snmp
+  −0.079), 11 tie; lifx-lan, dns and rtp carry most of it.
+- **N43 (E18, 2026-12-13). The family split of H × Wrej@4096 is not predicted by rejection-rate contrast or by H
+  confidence.** varW ρ = +0.39 (prereg needed ≥ 0.40), sign accuracy 0.64 (needed 0.75); H-confidence has the wrong
+  sign. Per-family gains move a lot with the near-miss seed (dns, llmnr), ρ(seed17, seed18) = 0.68.

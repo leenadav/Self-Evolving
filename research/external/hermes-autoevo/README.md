@@ -44,9 +44,14 @@ negative-transfer controls.
 
 ## Open questions (ranked)
 
-- **Q6 is now first (08/12, after E13).** Active *within-family* learning: with a small host-query budget on the
-  held-out family (synthesised multi-byte variants of the k = 3 samples, host-verified), does recall at matched
-  near-miss FPR rise beyond seen values (0.220) and data-free hand classes (0.237), vs random-byte queries? E14.
+- **Q7 (answered yes, modestly, 10/12 by E15; family-dependent by E17, split unexplained by E18; N39-N43).** Per-offset rejection rates of host-verified single-byte
+  mutants locate constraints: weighted seen-values 0.267 vs B0 0.220 / H 0.237 at nm05 (data-free 0.223, shuffled
+  0.221), most of it from 256 calls. H still wins at nm10. E16 (N41): H × Wrej@256 not confirmed on a fresh split;
+  @4096 reproduces (0.274 vs H 0.241). E17 (12/12, N42): third seed 0.277 vs H 0.244, draw-level CI [+0.020,
+  +0.039] (prereg P1-P5 hold), but family-level bootstrap [−0.011, +0.056]; gain is concentrated in dns, lifx-lan,
+  rtp (8 families up, 4 down, 11 tied). Kept for these 23 families; transfer to new families unshown.
+- **Q6 (closed 09/12 by E14, N36-N38).** Active local augmentation (≤ 4096 verified variants per draw) does not
+  help: NN 0.166 → 0.173, random control 0.166; Seen-M1 +0.021 (labels matter) only reaches hand classes.
 - **Q1 / Q1-pred (closed 08/12 by E13, N33-N35).** No: cross-family per-offset priors (E2 types, E11 types, E12
   value sets, reuse) do not improve few-shot acceptance prediction at matched near-miss FPR (0.083, normalised
   0.219, vs seen values 0.220 and data-free hand classes 0.237). The missing information is relational and
@@ -78,6 +83,8 @@ negative-transfer controls.
 - **Q4.** What is the right unit of cumulative knowledge: per-byte types, field motifs (version, kind enum,
   reserved zero, length, magic, echo), or composable programs (DreamCoder-style abstractions)? The test is
   compression of unseen families under MDL.
+- **Q8 (new, 14/12, plan only).** Can black-box acceptance profiles detect which validators changed between two
+  product revisions, better than re-running fixtures? Plan in LOG.md (E19).
 - **Q5.** When an LLM agent is given motif knowledge, does it fix more gaps per token than one without it? This
   needs paid quota, so it waits for Lee.
 
