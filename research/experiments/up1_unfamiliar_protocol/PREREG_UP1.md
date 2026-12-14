@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.13, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.14, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -252,6 +252,11 @@ are never tuned on F.
 
 ### B6. Success (every point is needed; missing any one is FAILED, not a partial success)
 1. **Admission.** The real isolated gate admits at least one change from the engine, under the approved B2 scope.
+   - **Gate admission is not a quality bar** (CF ruling, 14 Dec 22:01Z). Gate v2 is a no-harm gate: it admits at a gain
+     of at least 1, with 0 regressions and 0 false positives on its holdout. The quality bars (points 2 and 3) belong to
+     UP-1 and are applied outside the gate. "Gate admitted" is never quoted as meeting the recall bar, in the report or
+     on Lee's card. Evidence: a whole-family diagnostic run (wf-a) was accepted by the gate with only 4 of 25 F holdout
+     positives labelled.
 2. **Recall**, on the scoring split's unseen positive payloads: the F-labelled share must have a one-sided 95% exact
    Clopper–Pearson lower bound of at least **0.80**.
    - n = 30: 28 of 30 passes (LCB 0.805); 27 of 30 fails (LCB 0.761).
