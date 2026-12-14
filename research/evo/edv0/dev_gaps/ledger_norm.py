@@ -44,8 +44,9 @@ TIMING_KEYS = frozenset([
 ])
 ADDED_TIMING_KEYS = frozenset(["chunk_wall_s", "parent_timing"])
 KEEP_SECONDS_UNDER = frozenset(["replay_timeout"])   # {"replay_timeout": {"seconds": <the configured cap>}}: configuration, kept
-# (under --parent-relative-cap that cap is derived from measured parent walls: an OFF-vs-ON or ON-vs-ON comparison strips it, as
-# step12/HANG3_PLAN.md section 3 says)
+# LIMIT (KH, 14 Dec): under --parent-relative-cap that cap is derived from measured parent walls, and this normaliser still keeps
+# it, so an identity check between two ledgers where either has the flag on fails on replay_timeout.seconds. Such a comparison must
+# strip that key itself (the HANG-3 evidence compare script does); ledger_norm alone is not an identity check for flag-on runs.
 # Keys whose names look like timing (they match OLD_TIMING) but are deterministic and intentionally COMPARED: counts, flags and
 # configured limits. A key the code writes that looks like timing must be in TIMING_KEYS or here: tests/test_norm_inventory.py
 # scans edv0 run/, core/, adapter/ and research/edv0/harness (and a toy run's ledger) and fails at PR time on an unlisted one.

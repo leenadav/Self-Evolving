@@ -188,6 +188,7 @@ class InTheRun(unittest.TestCase):
                 self._queue.append({"anchor_sha256": "a" * 64, "parent_c_s": [0.1], "chunk_cap_s": [10]})
             return dv
         self.ad.dev_verify = dev
+        self.ad.PRC_K, self.ad.PRC_FLOOR, self.ad.PRC_MAX = A.ProtocolAdapter.PRC_K, A.ProtocolAdapter.PRC_FLOOR, A.ProtocolAdapter.PRC_MAX
         E.Run(self.ad, self.gate, self.log, cand_cap=40, **kw).run(max_rounds=10, need=99)
         return [r["payload"] for r in S.read_records(self.log)]
 
@@ -220,6 +221,7 @@ class InTheRun(unittest.TestCase):
         # CF 13:08Z: a fresh measurement can happen on a dev_verify call whose trace the main loop never sees (dev_check's first,
         # replay-only call of a dev-passer; the typed-term builds). Every call goes through Run._dev_verify, which drains the queue.
         self.setUp()
+        self.ad.PRC_K, self.ad.PRC_FLOOR, self.ad.PRC_MAX = A.ProtocolAdapter.PRC_K, A.ProtocolAdapter.PRC_FLOOR, A.ProtocolAdapter.PRC_MAX
         r = E.Run(self.ad, self.gate, self.log, cand_cap=40, parent_relative_cap=True)
         q, calls = [], []
         self.ad.take_parent_timings = lambda: [q.pop()] if q else []
@@ -247,6 +249,20 @@ class InTheRun(unittest.TestCase):
         carriers = [p.get("stage") or p.get("kind") for p in recs if "parent_chunk_timing" in json.dumps(p)
                     and p.get("stage") != "parent_chunk_timing"]
         self.assertEqual(carriers, [])
+
+    def test_run_start_reports_the_adapter_constants(self):
+        self.setUp()
+        self.ad.PRC_K, self.ad.PRC_FLOOR, self.ad.PRC_MAX = 7, 3, 99    # a changed constant shows in run_start (KH, 14 Dec)
+        E.Run(self.ad, self.gate, self.log, cand_cap=40, parent_relative_cap=True).run(max_rounds=1, need=99)
+        rs = [r["payload"] for r in S.read_records(self.log) if r["payload"].get("stage") == "run_start"][0]
+        self.assertEqual(rs["parent_relative_cap"], {"k": 7, "floor_s": 3, "max_s": 99})
+
+    def test_refuses_an_adapter_without_the_constants(self):
+        self.setUp()
+        for k in ("PRC_K", "PRC_FLOOR", "PRC_MAX"):
+            self.ad.__dict__.pop(k, None)
+        with self.assertRaises(ValueError):
+            E.Run(self.ad, self.gate, self.log, cand_cap=40, parent_relative_cap=True)
 
     def test_exclusive_with_replay_call_cap(self):
         with self.assertRaises(ValueError):

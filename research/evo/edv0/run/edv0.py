@@ -269,6 +269,8 @@ class Run(object):
         if self.replay_call_cap is not None:
             self.ad.replay_call_cap = self.replay_call_cap   # dev_verify's two projections only (adapter.dev_verify passes it); off = untouched
         if self.parent_relative_cap:
+            if not all(hasattr(self.ad, k) for k in ("PRC_K", "PRC_FLOOR", "PRC_MAX")):
+                raise ValueError("parent_relative_cap needs an adapter with PRC_K, PRC_FLOOR and PRC_MAX")
             self.ad.parent_relative_cap = True    # dev_verify's candidate projection only; off = untouched
         if self.chunk_walls:
             self.ad.chunk_walls = True
@@ -298,7 +300,7 @@ class Run(object):
                                                        **({"replay_call_cap_s": self.replay_call_cap} if self.replay_call_cap else {}),
                                                        **({"d0_signal_record": True} if self.d0_signal_record else {}),
                                                        **({"edit_site": True} if self.timeout_site else {}),
-                                                       **({"parent_relative_cap": {"k": 20, "floor_s": 10, "max_s": 300}} if self.parent_relative_cap else {}),
+                                                       **({"parent_relative_cap": {"k": self.ad.PRC_K, "floor_s": self.ad.PRC_FLOOR, "max_s": self.ad.PRC_MAX}} if self.parent_relative_cap else {}),
                                                        **({"chunk_walls": True} if self.chunk_walls else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
