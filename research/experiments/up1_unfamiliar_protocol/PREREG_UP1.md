@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.6, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.7, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -10,6 +10,7 @@ v5.3 adds the label-source rule from red-team RT-1 (stricter only; no bar change
 v5.4 re-pins Part A to Day 4 revision 5, which changes the reserve pool, the generator recipe and the dates.
 v5.5 adds the PI's ruling on positive origin: the counted positives are almost all generated.
 v5.6 re-pins SYNTH0_DESIGN to rev 0.5 (naming and freeze wording only; L unchanged).
+v5.7 states that SCOPE_L sees F only inside KH custody.
 Part A is only a reference to the CF's signed Day 4 rule. Part B, the counted run, takes effect only with Lee's
 signature by card (target Fri 18 Dec, after the Day 4 decision at 12:00 UTC), and only after a Day 4 GO. Counts only. This file names no family. Items owned
 by another lane are marked **[D: owner]**.
@@ -90,7 +91,8 @@ caps and CAND_L freeze by sha at the Thursday freeze (Thu 17 Dec 06:00 UTC) at t
   space per gap. L and CAND_L are defined in SYNTH0_DESIGN.md (rev 0.5, sha256
   b625fa0d3abafbb4908d47303d044e61f44ea2cb7417287beca6976a37c83e16, under CF review) **[D: M1 lane]**. L and the caps
   (4 clauses, 12 predicates, 6 candidates) are unchanged since c331a360. SCOPE_L is defined on F's removed rules, is
-  self-tested on the three dev families, and freezes with L. L, the caps and CAND_L freeze at the Thursday freeze at the
+  self-tested on the three dev families, and freezes with L. It uses F's identity and rules only inside the KH-held scope
+  check, and its input and per-family result are never visible to the engine entrant or to any arm (counts only). L, the caps and CAND_L freeze at the Thursday freeze at the
   latest, and in any case before the first dev-B number is read. Changes before then are logged.
 
 ### B0a. Keeping the counted pool clean (RT-0 F6)
