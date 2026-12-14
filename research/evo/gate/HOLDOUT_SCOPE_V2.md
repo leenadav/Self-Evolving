@@ -88,6 +88,12 @@ Each part below follows one of the KH's three conditions (14 Dec).
 2. Which opaque token is F, and the salt, exist only in KH custody and the criteria. If they leak to the learner, the gate cannot
    detect it. The protection is custody, plus SCRUB-1 and the KH hash scan.
 
+3. **Content-pack residue (stated limit, WF-1 #488).** A removed family's entries cannot be blanked from the content pack. The
+   pack's release digest pins every app entry, and the frozen answers record content.digest, so a blanked entry makes the binary
+   refuse the pack. Every counted family therefore leaves its pack entry, including its name, readable by the learner, unless one
+   of two things changes: the gate canonicalizes the digest (not in this change), or the residue is accepted and disclosed in the
+   prereg as supplied knowledge.
+
 ## Out of scope
 
 - No threshold changes and no change to `min_holdout_gain`.
