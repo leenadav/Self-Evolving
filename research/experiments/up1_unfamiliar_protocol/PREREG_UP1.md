@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v2, 14 Dec 2026 (v1 plus the red-team RT-0 findings F1 to F7), written for the PI. **Not decisive and not frozen.** It needs the CF's review first. Part A, the
+DRAFT v3, 14 Dec 2026 (v2 plus the Engineer's measured cost figures in §A4), written for the PI. **Not decisive and not frozen.** It needs the CF's review first. Part A, the
 Day 4 dev rule, is then hashed into the key holder's ledger on Tue 15 Dec, before any output of the synthesis operator on
 a whole-family dev gap exists. Part B, the counted run, takes effect only with Lee's signature by card (target Fri
 18 Dec), and only if Part A has returned PASS. Counts only. This file names no family. Items owned by another lane are
@@ -103,9 +103,13 @@ These point bars sit above the counted lower-bound bars of §B6. At n = 30, a re
 the counted bar, and that is 0.93 as a point estimate. A family below them on dev is very unlikely to pass when counted.
 
 ### A4. Budget (equal for the engine and for every arm)
-- The same gate-submission cap per gap as the frozen cap rule: **64 checks [PROPOSED; D: Engineer, from the v8 cap rule]**.
-- The same CPU cap.
-- The same replay call cap.
+- **64 charged checks per gap**, which is the frozen cap rule, unchanged.
+- **10,000 CPU seconds per gap.** The rule is twice the most expensive gap the Engineer measured in recorded EDv0 runs
+  (4,842 CPU s; DK5 dev set, cap 64, the prB OFF arm; read with acq_metrics.py, PR #476), rounded up. It is fixed from
+  those cost records only, before any synthesis output exists. CPU is the metered unit, because the ledger records no
+  wall time. An arm that reaches either cap stops on that gap.
+- The same replay call cap as the frozen v8 head.
+- Meters are on (`--meters`) in every Part A and Part B run, so that replays are counted and not estimated.
 - The same dev-train inputs.
 
 An arm that hangs is charged the full cap. Budgets are fixed in the Part A record, never after a result.
@@ -295,7 +299,8 @@ In each case below, the report gives the furthest stage reached and does not nar
    synthesized profile whose label is correct but whose other answer fields differ would count as a regression, which
    would make points 1 and 4 unreachable by construction. The B2 proposal must settle whether F's frozen cases are
    judged at label level while every other family stays exact. This text does not decide it.
-3. The cap of 64 and the CPU cap need the Engineer's figure, fixed in the Part A record before the hash.
+3. Settled in v3: 64 checks and 10,000 CPU s per gap (§A4). A whole family may need more inputs than a single-site
+   knockout. If it does, the budget is still not changed after any result.
 4. The minimums of 16 dev inputs, 30 positive holdout inputs and 300 negative holdout inputs are proposed. The KH's
    whole-family feasibility census may show that the pool cannot meet them. If so, the minimums are lowered only before
    the draw, by an amendment, never to fit a family.
