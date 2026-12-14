@@ -13,7 +13,7 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
         replay-timeout budget (SYSTEM's --replay-timeout-budget): absent in every run = off; a run that has it needs the
         same N in every run and in SYSTEM's run_start record (RS.json, the first record of run.jsonl); --counted always needs
         --system-run-start, compared even when SYSTEM's budget is off
-        RS.json also checks every run's --loc-widen rule and --replay-call-cap (replay_call_cap_s) against SYSTEM's, and with --counted that every run was started
+        RS.json also checks every run's --loc-widen rule and --replay-call-cap (replay_call_cap_s) and --parent-relative-cap against SYSTEM's, and with --counted that every run was started
         with --expect-d0-tree and ran on SYSTEM's run_start tree
         the --state files are found by the shas the runs name; every item in them must be a dev gap of the run (fail closed)
     python3 -B check_setup.py --counted RUN.json [...]       also assert each run is on the counted E2E-1 setting (CF 01:58Z):
@@ -94,6 +94,8 @@ def system_run_start_errors(runs, run_start, counted=False):
     """Every arm run against SYSTEM's run_start record (KH notes on #431):
     (a) the --loc-widen rule (absent = "none" on both sides; SYSTEM writes the key only when on) equals SYSTEM's;
     (c) SYSTEM's --replay-call-cap (run_start replay_call_cap_s, absent = off) equals the run's (absent = off; ARMS-COST-PARITY);
+    (d) SYSTEM's --parent-relative-cap (run_start parent_relative_cap, absent = off) equals the run's (absent = off). chunk_walls
+        is record-only (it changes no verdict) and is not compared;
     (b) --counted: every run was started with --expect-d0-tree (dev_run refuses a mismatch) and its D0 tree
         (gate_setting.d0_tree) equals SYSTEM's run_start tree, so the arms ran on SYSTEM's D0 (the 7 Dec tree lesson)."""
     pl = (run_start or {}).get("payload") or {}
@@ -108,6 +110,11 @@ def system_run_start_errors(runs, run_start, counted=False):
         cap = d.get("replay_call_cap_s")          # the arm's dev_run --replay-call-cap, recorded only when on
         if cap != sys_cap:
             errs.append("replay_call_cap_s: %s=%r vs SYSTEM run_start %r (arms and SYSTEM need the same --replay-call-cap)" % (n, cap, sys_cap))
+    sys_prc = pl.get("parent_relative_cap")       # (d) SYSTEM's --parent-relative-cap (#471): its run_start dict, absent = off
+    for n, d in runs:
+        prc = d.get("parent_relative_cap")        # the arms have no such setting today, so a SYSTEM cap is always refused
+        if prc != sys_prc:
+            errs.append("parent_relative_cap: %s=%r vs SYSTEM run_start %r (the arms do not honour --parent-relative-cap)" % (n, prc, sys_prc))
     if counted:
         sys_tree = pl.get("tree")
         if not sys_tree:
