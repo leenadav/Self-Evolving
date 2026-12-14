@@ -303,30 +303,49 @@ class MenuArms(unittest.TestCase):
             self.assertTrue(r["menu"]["passed_by"]["udp"].startswith("menu json"))
             self.assertEqual((r["final"]["dev_tp"], r["final"]["dev_fp"]), (10, 0))   # compile.matches agrees with the arm
 
-    def test_base64_family_passes_through_const_run(self):
+    def test_the_first_setting_that_holds_on_p_is_taken_even_when_n_leaves_no_candidate(self):
         P = [base64.b64encode(b"HELLO-" + bytes([65 + i]) * (i + 1)) for i in range(10)]
         N = _blocked(P) + [base64.b64encode(b"OTHER-" + bytes([i])) for i in range(10)]
         r = self.run_arm(_rows(P, N), "FIXED-PREFIX+M")
-        self.assertIsNone(r["abstain"])
-        self.assertEqual(r["menu"]["selected"]["udp"]["const_run"], ["base64", 0, 0])
-        self.assertEqual((r["final"]["dev_tp"], r["final"]["dev_fp"]), (10, 0))
+        self.assertEqual(r["menu"]["selected"]["udp"]["const_run"], ["id", 0, 0])   # not base64: identity holds first
+        self.assertFalse(str(r["menu"]["passed_by"]).startswith("{'udp': 'identity'"))
+        self.assertNotIn("menu const_run", str(r["menu"]["passed_by"]))
 
-    def test_zlib_after_a_length_field_uses_the_length_field_start(self):
-        bodies = [zlib.compress(b"HELLO-world-" + bytes([97 + i]) * (3 + i)) for i in range(10)]
-        P = [bytes([len(b)]) + b for b in bodies]
-        N = _blocked(P, skips=(0, 1)) + [bytes([3, 1, 2, 3]) for _ in range(5)]
+    def test_deflate_const_run_when_no_earlier_setting_holds(self):
+        texts = [b"HELLO-world-" + bytes([97 + i]) * (5 + 3 * i) for i in range(10)]
+
+        def deflate(b, level):
+            c = zlib.compressobj(level, zlib.DEFLATED, -15)
+            return c.compress(b) + c.flush()
+        P = [deflate(t, 0 if i % 2 else 9) for i, t in enumerate(texts)]        # stored and compressed: no raw common prefix
+        self.assertEqual(A._common_prefix(P), b"")
+        N = [deflate(b"OTHER-" + bytes([i]) * 9, 9) for i in range(10)]
         r = self.run_arm(_rows(P, N), "FIXED-PREFIX+M")
         self.assertIsNone(r["abstain"])
-        self.assertEqual(r["menu"]["selected"]["udp"]["const_run"], ["zlib", 0, 1])
+        self.assertEqual(r["menu"]["selected"]["udp"]["const_run"], ["deflate", 0, 0])
+        self.assertEqual(r["menu"]["passed_by"], {"udp": "menu const_run ['deflate', 0, 0]"})
         self.assertEqual((r["final"]["dev_tp"], r["final"]["dev_fp"]), (10, 0))
 
     def test_tcp_tv_profiles_carry_the_length_field(self):
-        bodies = [zlib.compress(b"HELLO-world-" + bytes([97 + i]) * (3 + i)) for i in range(10)]
+        bodies = [_xor(json.dumps({"op": i, "pad": "x" * (3 * i)}).encode(), 0x5a) for i in range(10)]
         P = [bytes([len(b)]) + b for b in bodies]
-        r = self.run_arm(_rows(P, _blocked(P, skips=(0, 1)), "tcp"), "FIXED-PREFIX+M")
+        N = _blocked(P, skips=(0, 1)) + [p[:-1] + bytes([p[-1] ^ 0xff]) for p in P]
+        r = self.run_arm(_rows(P, N, "tcp"), "FIXED-PREFIX+M")
         self.assertIsNone(r["abstain"])
+        self.assertEqual(r["menu"]["selected"]["tcp"]["json"], ["xor", 0x5a, 1])
         self.assertIn({"a": "lenfield", "o": 0, "w": 1, "e": "be", "c": 1}, r["profile"]["clauses"][0]["atoms"])
         self.assertEqual((r["final"]["dev_tp"], r["final"]["dev_fp"]), (10, 0))
+
+    def test_the_wall_bound_voids_the_run(self):
+        P = [_xor(json.dumps({"op": i}).encode(), 0x5a) for i in range(6)]
+        P_, N_ = A.split(_rows(P, _blocked(P)), T)
+        old = A.MENU_WALL_S
+        A.MENU_WALL_S = -1.0
+        try:
+            with self.assertRaises(A.MenuVoid):
+                A._menu_arm(C, T, "X", P_, N_, A.Checker(C, P_, N_), A._prefix_step, A._prefix_holds)
+        finally:
+            A.MENU_WALL_S = old
 
     def test_const_run_is_never_tried_with_xor_or_autokey(self):
         seen = []
@@ -337,7 +356,7 @@ class MenuArms(unittest.TestCase):
         P = [_xor(json.dumps({"op": i}).encode(), 0x5a) for i in range(6)]
         rows = _rows(P, _blocked(P))
         P_, N_ = A.split(rows, T)
-        A._menu_arm(C, T, "X", P_, N_, A.Checker(C, P_, N_), spy)
+        A._menu_arm(C, T, "X", P_, N_, A.Checker(C, P_, N_), spy, lambda pdec: True)
         self.assertTrue(seen)
         self.assertFalse(set(seen) & {"xor", "autokey"})
 
@@ -347,7 +366,7 @@ class MenuArms(unittest.TestCase):
         P_, N_ = A.split(rows, T)
         chk = A.Checker(C, P_, N_)
         chk.used = A.B
-        prof, why, _, _ = A._menu_arm(C, T, "X", P_, N_, chk, A._prefix_step)
+        prof, why, _, _ = A._menu_arm(C, T, "X", P_, N_, chk, A._prefix_step, A._prefix_holds)
         self.assertIsNone(prof)
         self.assertEqual(chk.used, A.B)
         self.assertIn("within B", why)

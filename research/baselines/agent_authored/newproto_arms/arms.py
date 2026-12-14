@@ -52,6 +52,10 @@ class Refused(Exception):
     pass
 
 
+class MenuVoid(Exception):
+    """The uncharged menu search hit its wall bound: the run refuses (nonzero exit, no output) and is reported VOID."""
+
+
 def sha_file(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -280,8 +284,9 @@ def _tv_const(t, k, s, o, b):
     return {"a": "tv", "t": t, "k": k, "s": s, "v": "const_run", "o": o, "hex": b.hex()}
 
 
-def _menu_arm(C, target, arm, P, N, chk, step1):
-    """step1(Pd, Nd, t, k, s, frame_atoms) -> list of atom lists for the const_run step (identity s = 0: exactly the plain arm's own list)."""
+def _menu_arm(C, target, arm, P, N, chk, step1, holds):
+    """holds(decoded P) -> bool: the setting holds for const_run, judged on P ONLY (plan rev 2; CF 21:32Z). step1(Pd, Nd, t, k, s,
+    frame_atoms) -> the atom lists for the const_run step (identity s = 0: exactly the plain arm's own list), possibly empty."""
     t0 = time.monotonic()
     report = {"selected": {}, "passed_by": None}
     per_step = {v: {} for v in VALIDATORS}
@@ -291,8 +296,8 @@ def _menu_arm(C, target, arm, P, N, chk, step1):
         sel = {}
         lfs = _lenfields(Pd)
         for t, k, s in _settings(lfs):
-            if time.monotonic() - t0 > MENU_WALL_S:
-                return None, "menu search exceeded %d s" % MENU_WALL_S, report, time.monotonic() - t0
+            if time.monotonic() - t0 > MENU_WALL_S:     # CF: a timing-dependent abstain would make the result machine-dependent
+                raise MenuVoid("menu search exceeded %d s: run VOID, no output" % MENU_WALL_S)
             if len(sel) == len(VALIDATORS):
                 break
             fr = _frame_atoms(tr, s, lfs)
@@ -305,10 +310,12 @@ def _menu_arm(C, target, arm, P, N, chk, step1):
                     pdec = _decoded(C, t, k, s, Pd)
                     if any(x is None for x in pdec):
                         continue
-                    ndec = [x for x in _decoded(C, t, k, s, Nd) if x is not None]
+                    if not holds(pdec):
+                        continue
+                    sel[v] = (t, k, s)               # the FIRST setting that holds on P is taken (the entrant's rule), even
+                    ndec = [x for x in _decoded(C, t, k, s, Nd) if x is not None]   # if N then leaves no candidate
                     cands = step1(pdec, ndec, t, k, s, fr or [])
                     if cands:
-                        sel[v] = (t, k, s)
                         per_step[v][tr] = cands
                 elif all(C.tv_holds({"a": "tv", "t": t, "k": k, "s": s, "v": v}, d) for d in Pd):
                     sel[v] = (t, k, s)
@@ -316,6 +323,8 @@ def _menu_arm(C, target, arm, P, N, chk, step1):
         report["selected"][tr] = {v: (list(sel[v]) if v in sel else None) for v in VALIDATORS}
     wall = time.monotonic() - t0
     if not any(per_step.values()):
+        if any(v is not None for sel in report["selected"].values() for v in sel.values()):
+            return None, "the selected settings leave no candidate free of dev negatives", report, wall
         return None, "no menu setting holds on every positive for any validator on any transport", report, wall
     seen = set()
     for v in VALIDATORS:
@@ -329,6 +338,14 @@ def _menu_arm(C, target, arm, P, N, chk, step1):
         if chk.used >= B:
             break
     return None, "no candidate passed the dev check within B", report, wall
+
+
+def _prefix_holds(pdec):
+    return len(_common_prefix(pdec)) >= 1                  # the decoded positives share a prefix of at least 1 byte
+
+
+def _token_holds(pdec):
+    return bool(_tokens(pdec, []))                       # some token has the support rule on P (N plays no part here)
 
 
 def _prefix_step(pdec, ndec, t, k, s, fr):
@@ -436,7 +453,8 @@ def run(C, rows, target, arm, structure=None, permute_seed=None, dev_half=None):
     if arm == "STRUCT0-ALONE":
         prof, why, s0 = struct0_alone(target, P, N, chk, structure)
     elif arm in ("FIXED-PREFIX+M", "SIG-OFFSET+M"):
-        prof, why, menu, wall = _menu_arm(C, target, arm, P, N, chk, _prefix_step if arm == "FIXED-PREFIX+M" else _token_step)
+        prof, why, menu, wall = (_menu_arm(C, target, arm, P, N, chk, _prefix_step, _prefix_holds) if arm == "FIXED-PREFIX+M"
+                                 else _menu_arm(C, target, arm, P, N, chk, _token_step, _token_holds))
     elif fn is not None:
         prof, why = fn(target, P, N, chk)
     else:
