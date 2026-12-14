@@ -207,3 +207,39 @@ dev set 1 labels, sha256 4fd922e5...). A `--targets` file with any other digest 
 tests only. Every run writes a manifest (`<out>.manifest.json`, or `MANIFEST.json` in `--out-dir`): datasets with sha256 and row
 count, targets, every other label read as a negative, the pinned digest, outputs. The KH builds exposure lists from them. Under
 Day 4 rev 3, negatives come from dev set 1 traffic only.
+
+## 12. Rev 3 proposal (STRUCT-1): exact bounded disjunction from negative constraints (DESIGN, for CF review; 14 Dec)
+
+Source: Astra's Q1 answer on issue #392 (comment 7706794789), a PROPOSAL, not a result; adopted only if it beats rev 2 on the one
+construction label it is developed on, and every number it gives on set 1 is SELECTED-ON. It replaces the positive-only split key
+of section 10 with a split induced by the negatives, because a split chosen by clustering positives can miss the only feasible one
+(Astra's 110/101/011 vs 000 example).
+
+Atom menu (fixed here):
+- transport equality;
+- byte equality at offset k from the START (k < 64) and from the END (byte at len-1-k, k < 64), one atom per (anchor, k, value)
+  observed on the positives; out of bounds is false;
+- length relations: for anchor in {start, end}, offset k < 64, width {1, 2, 4}, order {big, little} (width 1: one order), the atom
+  `decode(field) == len - c`, kept only when at least 2 distinct positive lengths support the same (anchor, k, width, order, c);
+  end offsets count the bytes after the field; unsigned decode; out of bounds is false;
+- `len >= a` and `len <= b` for each observed positive length a, b;
+- an atom is kept only if it is true on at least 3 positives. Text-token atoms (Astra Q4) are a later revision.
+
+Solver (fixed bounds): at most B = 2 clauses, each at most K = 6 atoms, exact fit (every positive matches some clause, no negative
+matches any clause). Atoms are evaluated once as two bitsets (positives, negatives).
+1. b = 1: C = atoms true on every positive. If some negative satisfies all of C, record it as the obstruction and go to b = 2.
+   Else choose a minimum set of at most K atoms from C that rejects every negative (exact search over C ordered by the fixed tie
+   key: rejected-negative count descending, then kind, anchor, offset, value), with a deterministic node cap of 200,000.
+2. b = 2: for each atom a (fixed order), P1 = positives where a is true, P2 = the rest plus the overlap allowed by step 3; each part
+   must hold at least 3 private units (unit = NEAR group, with one representative per unit) and be fit by step 1 against ALL
+   negatives. The first feasible pair in the fixed order with the lowest total atom count wins.
+3. Result: `fit` with the clauses, or `NO_FIT_IN_MENU` with the obstruction negatives (as counts and their labels' kinds), or
+   `UNKNOWN` when the node cap is hit (never reported as infeasible). Every result is replayed independently on all rows; a replay
+   disagreement gives ABSTAIN.
+
+Output: a new key `exact` on the un-split structure/1 record: `{status, clauses: [[atom...]], atoms_considered, nodes,
+obstructions: {count, by_label_kind}}`; structure/1 stays frozen otherwise (additive key, agreed with M1 before code). SYNTH may read
+`exact.clauses` as the disjunction when status is `fit`.
+
+Expected limit, stated before any run: mutated `!malformed` negatives that agree with a positive on every atom make any
+deterministic classifier infeasible; those rows give NO_FIT_IN_MENU, and the report keeps them in the denominator.
