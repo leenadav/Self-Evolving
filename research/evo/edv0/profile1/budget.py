@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+"""Worst-case cost check of the profile/1 compiler's Go output (CF condition 3). Dev-only.
+
+  python3 budget.py --tree TREE --work NEW_DIR [--benchtime 20x]
+
+Builds three synthetic profiles at the schema's caps into a copy of TREE, adds a Go test file (budget_test.go.tmpl) to the
+framed package, and runs it with `go test -run TestP1Budget -bench BenchmarkP1` on the pinned Go, offline:
+  p1-worst-a  UDP, 65,536-byte datagram (the engine's default byte budget), 8 clauses x 64 atoms whose atoms all hold
+              until the last (a failing text atom), 16 text/json decode atoms, and 3 NEAR lookup entries of
+              65,534..65,536 bytes (each 3+ edits away), so every entry runs its whole banded edit-distance DP
+  p1-worst-b  UDP, 64-byte datagram, 4,096 NEAR lookup entries of 64 bytes (the lookup byte cap, all within 2 of the
+              datagram's length)
+  p1-worst-c  TCP, 4,096 NEAR lookup entries (cut to 24 bytes) and 8 lenfield clauses x 64 atoms, fed in 1-byte segments
+              up to the 65,536-byte stream budget
+TestP1TVAgreement runs the tv (transform-validator) atom on generated cases (every menu transform x validator, broken and
+truncated encodings, trailing bytes, a 10 MiB decompression bomb, the 64 KiB output cap edge, random bytes) and requires Go to
+equal compile.atom_holds on every one.
+The worst-case test asserts: no panic; the answers equal compile.matches on the same inputs (passed in as constants); a datagram over
+Limits.MaxBytes gets parsing.Budget; a stream past its byte budget gets parsing.Budget. The benchmarks give ns/op, next to
+compile.cost_bound's byte-visit bound in WORK/budget.json."""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
+import compile as C  # noqa: E402
+from adapter.protocol import build as B  # noqa: E402
+
+MAXB = 65536
+
+
+def payload_a():
+    body = b'{"k":"' + b"v" * (MAXB - 8) + b'"}'
+    assert len(body) == MAXB
+    return body
+
+
+def profile_a(d):
+    clauses = []
+    for c in range(8):
+        atoms = [{"a": "bytes", "at": "start", "o": o, "hex": d[o:o + 32].hex()} for o in range(c, c + 20)]
+        atoms += [{"a": "bytes", "at": "end", "o": o, "hex": d[len(d) - o - 32:len(d) - o].hex()} for o in range(c, c + 20)]
+        atoms += [{"a": "eq", "at": "start", "o": o, "w": 2, "e": "be", "v": int.from_bytes(d[o:o + 2], "big")} for o in range(20)]
+        atoms += [{"a": "len_ge", "n": len(d) - c}]
+        atoms += [{"a": "json", "t": "id"}, {"a": "text", "t": "xor", "k": 0x80 + c}]  # json holds; the xor text atom fails
+        clauses.append({"transport": "udp", "atoms": atoms})
+    # 65,536 / 65,535 / 65,534 bytes, the last 3 bytes replaced: never within 2 edits, and the DP has no early exit
+    look = [{"transport": "udp", "hex": ((d[:-k] if k else d)[:-3] + b"000").hex(), "near": 2} for k in (0, 1, 2)]
+    return {"schema": C.SCHEMA, "label": "p1-worst-a", "clauses": clauses, "lookup": look}
+
+
+def payload_b():
+    return bytes(range(64))
+
+
+def profile_b():
+    look = []
+    for i in range(4096):
+        e = bytearray(range(64))
+        e[10], e[40] = 0x80 | (i >> 7), 0x80 | (i & 0x7F)  # 2 substitutions + 1 more = 3 edits: just outside NEAR
+        e[63] = 0xFF
+        look.append({"transport": "udp", "hex": bytes(e).hex(), "near": 2})
+    return {"schema": C.SCHEMA, "label": "p1-worst-b", "lookup": look}
+
+
+def payload_c():
+    d = bytearray(MAXB)
+    d[0:4] = (MAXB + 8).to_bytes(4, "big")  # the frame never arrives within the budget
+    d[4:24] = b"\x55" * 20  # 3+ edits from every lookup entry, so the stream stays undecided up to its byte budget
+    return bytes(d)
+
+
+def profile_c():
+    look = [{"transport": "tcp", "hex": (bytes([0xEE, i >> 8, i & 0xFF]) + bytes(21)).hex(), "near": 2} for i in range(4096)]
+    clauses = []
+    for c in range(8):
+        atoms = [{"a": "lenfield", "o": 0, "w": 4, "e": "be", "c": 0}, {"a": "len_ge", "n": 64 + c}]
+        atoms += [{"a": "eq", "at": "start", "o": o, "w": 1, "v": 0} for o in range(4, 64)]
+        clauses.append({"transport": "tcp", "atoms": atoms[:64]})
+    return {"schema": C.SCHEMA, "label": "p1-worst-c", "clauses": clauses, "lookup": look}
+
+
+def tv_cases():
+    """Go-vs-reference agreement cases for the tv atom: every transform x validator, valid and broken encodings, trailing bytes,
+    a truncated stream, a decompression bomb (10 MiB of zeros), the output cap edge, offsets and random bytes."""
+    import base64
+    import random
+    import zlib
+    rnd = random.Random(20261214)
+    docs = [b'{"a":[1,2,{"b":"c"}]}', b"[1, 2.5e3, true, null]", b'{"x": NaN}', b"(a[b]{c})", b"(a[b)]", b'say "hi"',
+            b'say "hi', b"\xff\xfe{}", b"", b"\x00" * 20, b'{"k":"\xc3\xa9"}', b'{"k":"\xed\xa0\x80"}', b"MAGIC-1 body"]
+    raws = []
+    for doc in docs:
+        raws += [doc, b"\x01\x02" + doc]  # s = 0 and s = 2
+    datas = []
+    for r in raws:
+        datas += [("id", 0, r), ("xor", 0x5A, bytes(b ^ 0x5A for b in r))]
+        key, enc = 0x2B, bytearray()
+        for b in r:
+            key = b ^ key
+            enc.append(key)
+        datas.append(("autokey", 0x2B, bytes(enc)))
+        b64 = base64.b64encode(r)
+        datas += [("base64", 0, b64), ("base64", 0, b64.rstrip(b"=")), ("base64", 0, b64 + b"\n"), ("base64", 0, b"=" + b64)]
+        z = zlib.compress(r)
+        datas += [("zlib", 0, z), ("zlib", 0, z + b"\x00"), ("zlib", 0, z[:-1]), ("zlib", 0, z[:-4] + b"\x00\x00\x00\x00")]
+        co = zlib.compressobj(wbits=-15)
+        f = co.compress(r) + co.flush()
+        datas += [("deflate", 0, f), ("deflate", 0, f + b"!"), ("deflate", 0, f[:-1])]
+    bomb = zlib.compress(bytes(10 << 20), 9)
+    edge = zlib.compress(b"(" * 32768 + b")" * 32768)  # exactly the cap, printable_balanced
+    over = zlib.compress(b"(" * 32768 + b")" * 32769)
+    datas += [("zlib", 0, bomb), ("zlib", 0, edge), ("zlib", 0, over), ("deflate", 0, b""), ("zlib", 0, b"")]
+    datas += [(t, rnd.randrange(256), bytes(rnd.randrange(256) for _ in range(rnd.randrange(0, 40))))
+              for _ in range(60) for t in ("id", "xor", "autokey", "base64", "zlib", "deflate")]
+    cases = []
+    for t, k, d in datas:
+        for s0 in (0, 2):
+            for v in ("json", "printable_balanced", "const_run"):
+                a = {"a": "tv", "t": t, "k": k, "s": s0, "v": v}
+                if v == "const_run":
+                    a.update({"hex": b"MAGIC".hex(), "o": 0})
+                a = C._atom(a)
+                cases.append((a, d, C.atom_holds(a, d)))
+    return cases
+
+
+def go_cases(cases):
+    def lit(b):
+        return '"' + "".join("\\x%02x" % x for x in b) + '"'
+    out = []
+    for a, d, want in cases:
+        out.append('\t{%s, %d, "%s", %d, "%s", %d, %s, %s},' % (lit(d), a["s"], a["t"], a["k"], a["v"], a.get("o", 0),
+                                                            lit(bytes.fromhex(a.get("hex", ""))), "true" if want else "false"))
+    return "\n".join(out)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--tree", required=True)
+    ap.add_argument("--work", required=True)
+    ap.add_argument("--benchtime", default="20x")
+    a = ap.parse_args(argv)
+    if os.path.exists(a.work):
+        raise SystemExit("--work exists; use a fresh directory")
+    os.makedirs(a.work)
+    da, db, dc = payload_a(), payload_b(), payload_c()
+    profs = [C.canonical(profile_a(da)), C.canonical(profile_b()), C.canonical(profile_c())]
+    want = {"a": C.matches(profs[0], "udp", da), "b": C.matches(profs[1], "udp", db),
+            "c": C.matches(profs[2], "tcp", dc), "cprefix": C.matches(profs[2], "tcp", dc[:24])}
+    cases = tv_cases()
+    tree = os.path.join(a.work, "tree")
+    shutil.copytree(a.tree, tree, symlinks=True)
+    report = C.apply(tree, profs)
+    with open(os.path.join(HERE, "budget_test.go.tmpl")) as f:
+        t = f.read()
+    for k, v in {"GA": C.gid("p1-worst-a"), "GB": C.gid("p1-worst-b"), "GC": C.gid("p1-worst-c"), "MAXB": str(MAXB),
+                 "WANTA": str(want["a"]).lower(), "WANTB": str(want["b"]).lower(), "WANTC": str(want["c"]).lower(),
+                 "WANTCP": str(want["cprefix"]).lower(), "TVCASES": go_cases(cases)}.items():
+        t = t.replace("@" + k + "@", v)
+    if re.search(r"@[A-Z]+@", t):
+        raise SystemExit("unfilled template placeholder")
+    with open(os.path.join(tree, "go/internal/protocols/framed/profile1_budget_test.go"), "w") as f:
+        f.write(t)
+    gr, cache = B.goroot(), os.path.join(a.work, "cache")
+    cmd = ["go", "test", "-count=1", "-run", "TestP1", "-bench", "BenchmarkP1", "-benchtime", a.benchtime, "-benchmem",
+           "./internal/protocols/framed"]
+    r = subprocess.run(B._jail(cmd), cwd=os.path.join(tree, "go"), env=B._env(gr, cache), capture_output=True, text=True)
+    bench = {m.group(1): {"ns_per_op": float(m.group(2)), "bytes_per_op": int(m.group(3)), "allocs_per_op": int(m.group(4))}
+             for m in re.finditer(r"^(BenchmarkP1\w+)-?\d*\s+\d+\s+([\d.]+) ns/op\s+(\d+) B/op\s+(\d+) allocs/op", r.stdout, re.M)}
+    res = {"ok": r.returncode == 0, "tv_cases": len(cases), "tv_cases_true": sum(w for _, _, w in cases), "go_test_tail": (r.stdout + r.stderr)[-3000:], "reference": want, "bench": bench,
+           "cost_bound": {e["label"]: e["cost"] for e in report["labels"]}, "compiler_sha256": report["compiler_sha256"]}
+    with open(os.path.join(a.work, "budget.json"), "w") as f:
+        json.dump(res, f, indent=1, sort_keys=True)
+    print(json.dumps({k: res[k] for k in ("ok", "bench", "cost_bound", "reference", "tv_cases", "tv_cases_true")},
+                     indent=1, sort_keys=True))
+    return 0 if res["ok"] and len(bench) == 4 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

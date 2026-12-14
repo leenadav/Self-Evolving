@@ -13,7 +13,7 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
         replay-timeout budget (SYSTEM's --replay-timeout-budget): absent in every run = off; a run that has it needs the
         same N in every run and in SYSTEM's run_start record (RS.json, the first record of run.jsonl); --counted always needs
         --system-run-start, compared even when SYSTEM's budget is off
-        RS.json also checks every run's --loc-widen rule and --replay-call-cap (replay_call_cap_s) against SYSTEM's, and with --counted that every run was started
+        RS.json also checks every run's --loc-widen rule and --replay-call-cap (replay_call_cap_s) and --parent-relative-cap against SYSTEM's, and with --counted that every run was started
         with --expect-d0-tree and ran on SYSTEM's run_start tree
         the --state files are found by the shas the runs name; every item in them must be a dev gap of the run (fail closed)
     python3 -B check_setup.py --counted RUN.json [...]       also assert each run is on the counted E2E-1 setting (CF 01:58Z):
@@ -37,6 +37,7 @@ def setup_of(d):
 
 PROTOCOLS_SHA256 = "cf282324f04ebae351c6736b1afe7ac76f39b0a33c153adaeef142b0121538c6"   # supplied PROTOCOLS_e5c0f90.md
 M1_ARM = {"supplied": "R-label", "withheld": "R-none"}
+ADAPTER_SETTING_KEYS = ("go_only", "local_verify", "protocols_md_sha256", "go_test_subset_sha256")   # v8 R4, SYSTEM vs arm
 
 
 def counted_errors(name, d):
@@ -61,6 +62,9 @@ def counted_errors(name, d):
     m2 = m.get("m2_max_candidates")
     if not isinstance(d.get("cap"), int) or not isinstance(m2, int) or d["cap"] > m2:   # CF 08:30Z (C): orders match only
         errs.append("%s: check cap %r vs m2_max_candidates %r, counted needs cap <= m2_max_candidates" % (name, d.get("cap"), m2))
+    if kw.get("infer_structure") or kw.get("structure_transforms") or "infer_structure" in m:   # KH on #493 condition 1
+        errs.append("%s: STRUCT-0 infer_structure is on (adapter_kwargs or run_meta.infer_structure); it reads project-folder dev "
+                    "set 1 traffic, which a counted learner must not see: counted needs it off" % name)
     for g, pg in sorted((d.get("per_gap") or {}).items()):     # CF 05:07Z: no silent skip of the supplied-knowledge compare
         if not pg.get("supplied_knowledge_sha256"):
             errs.append("%s: per_gap[%s].supplied_knowledge_sha256 missing, counted needs it on every searched gap" % (name, g))
@@ -93,7 +97,12 @@ def timeout_budget_errors(runs, system_run_start=None, counted=False):
 def system_run_start_errors(runs, run_start, counted=False):
     """Every arm run against SYSTEM's run_start record (KH notes on #431):
     (a) the --loc-widen rule (absent = "none" on both sides; SYSTEM writes the key only when on) equals SYSTEM's;
+    (d) the adapter setting: go_only, local_verify, protocols_md_sha256 and go_test_subset_sha256 of SYSTEM's run_start adapter_meta
+        equal each run's adapter_meta (v8 R4: a counted SYSTEM run uses --e2e1-protocols-md, as the arms); with --counted a run_start
+        without adapter_meta is refused;
     (c) SYSTEM's --replay-call-cap (run_start replay_call_cap_s, absent = off) equals the run's (absent = off; ARMS-COST-PARITY);
+    (d) SYSTEM's --parent-relative-cap (run_start parent_relative_cap, absent = off) equals the run's (absent = off). chunk_walls
+        is record-only (it changes no verdict) and is not compared;
     (b) --counted: every run was started with --expect-d0-tree (dev_run refuses a mismatch) and its D0 tree
         (gate_setting.d0_tree) equals SYSTEM's run_start tree, so the arms ran on SYSTEM's D0 (the 7 Dec tree lesson)."""
     pl = (run_start or {}).get("payload") or {}
@@ -103,11 +112,26 @@ def system_run_start_errors(runs, run_start, counted=False):
         rule = d.get("loc_widen") or "none"
         if rule != sys_rule:
             errs.append("loc_widen: %s=%r vs SYSTEM run_start %r" % (n, rule, sys_rule))
+    sys_meta = pl.get("adapter_meta")             # (d) the adapter setting (v8 R4): SYSTEM's run_start adapter_meta vs each run's
+    if isinstance(sys_meta, dict):
+        for n, d in runs:
+            m = setup_of(d)[1]
+            for k in ADAPTER_SETTING_KEYS:
+                if m.get(k) != sys_meta.get(k):
+                    errs.append("adapter_meta.%s: %s=%r vs SYSTEM run_start %r (SYSTEM's --e2e1-protocols-md must match the arms' "
+                                "adapter setting)" % (k, n, m.get(k), sys_meta.get(k)))
+    elif counted:
+        errs.append("SYSTEM run_start has no adapter_meta: the adapter setting cannot be compared")
     sys_cap = pl.get("replay_call_cap_s")         # (c) SYSTEM writes it only when --replay-call-cap is on; absent = off
     for n, d in runs:
         cap = d.get("replay_call_cap_s")          # the arm's dev_run --replay-call-cap, recorded only when on
         if cap != sys_cap:
             errs.append("replay_call_cap_s: %s=%r vs SYSTEM run_start %r (arms and SYSTEM need the same --replay-call-cap)" % (n, cap, sys_cap))
+    sys_prc = pl.get("parent_relative_cap")       # (d) SYSTEM's --parent-relative-cap (#471): its run_start dict, absent = off
+    for n, d in runs:
+        prc = d.get("parent_relative_cap")        # the arms have no such setting today, so a SYSTEM cap is always refused
+        if prc != sys_prc:
+            errs.append("parent_relative_cap: %s=%r vs SYSTEM run_start %r (the arms do not honour --parent-relative-cap)" % (n, prc, sys_prc))
     if counted:
         sys_tree = pl.get("tree")
         if not sys_tree:
