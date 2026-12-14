@@ -1,0 +1,36 @@
+{
+ "entries": [
+  {
+   "bytes": 8607,
+   "label": "dk5:wrapper:1493a90d",
+   "sha256": "1493a90d2c4864af41f854fe700491213fd2f0143247a41db6b8d8a5eb9ab7bd"
+  },
+  {
+   "bytes": 615777,
+   "label": "dk3:run:22e18948",
+   "sha256": "22e189482fbcfebc0d3aa40f10efd98ef165202d0bef020f6e67d214450a5a1d"
+  },
+  {
+   "bytes": 28417,
+   "label": "set1:wrapper:38f17a7c",
+   "sha256": "38f17a7c939a2188ff959affc62348a63a62b9de5533117dd38b53f6e9315a16"
+  },
+  {
+   "bytes": 325388,
+   "label": "set1:run:45cbbfb1",
+   "sha256": "45cbbfb1b3fed18872602bde7824d9abcb7f4326e361ee8464946474f9921755"
+  },
+  {
+   "bytes": 14100,
+   "label": "dk5:wrapper:c6b14a01",
+   "sha256": "c6b14a0109822786517f56fd2a73d6d3ef35f139be402fc5e4f8ecea06c223a0"
+  },
+  {
+   "bytes": 1237138,
+   "label": "dk5:run:cc4b8946",
+   "sha256": "cc4b8946bef9abd95529873363b2319f096242303943db99eb9a2b0daf36eac7"
+  }
+ ],
+ "generated_by": "research/edv0/tools/ledger_index.py manifest",
+ "note": "hashes, sizes and set/kind labels only; the ledgers live in the internal project-folder store"
+}

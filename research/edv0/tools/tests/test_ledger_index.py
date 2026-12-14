@@ -116,5 +116,14 @@ class LedgerIndex(unittest.TestCase):
             L.add(self.led, self.store, "dk5", "arms", "h", kind="run", expect=self.sha)
 
 
+    def test_manifest_lists_present_cited_ledgers_only(self):
+        write(os.path.join(self.rec, "o.json"), json.dumps({"ledger_sha256": self.sha}))
+        with self.assertRaises(SystemExit):   # a cited ledger missing from the store blocks the manifest
+            L.manifest([self.rec], self.store)
+        L.add(self.led, self.store, "dk3", "a label naming /some/path", "h", expect=self.sha)
+        m = L.manifest([self.rec], self.store)
+        self.assertEqual(m["entries"], [{"sha256": self.sha, "bytes": os.path.getsize(self.led), "label": "dk3:run:" + self.sha[:8]}])
+
+
 if __name__ == "__main__":
     unittest.main()

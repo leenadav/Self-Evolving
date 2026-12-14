@@ -32,6 +32,9 @@ no ledger contents.
   ledger_index.py add LEDGER --store STORE --set {dk2,dk3,dk4,dk5,set1} --run-label LABEL --head HEAD [--kind {run,wrapper}]
                   (--expect-sha HEX | --cited-by-label | --grown-from HEX)
   ledger_index.py verify --store STORE
+  ledger_index.py manifest RECORDS_DIR [RECORDS_DIR ...] --store STORE --out MANIFEST.json
+     (the public manifest for check_ledger_manifest.py: sha256, byte size and a label "<set>:<kind>:<sha8>" for each cited
+      ledger the store holds; no paths, no run labels, no contents)
   ledger_index.py --self-test
 """
 import argparse
@@ -246,6 +249,22 @@ def verify(store):
     return {"entries": len(idx["entries"]), "problems": problems}
 
 
+def manifest(roots, store):
+    """Public manifest of the cited ledgers the store holds. Raises if a cited sha is not present in the store."""
+    idx = load_index(store)
+    cites = citations(roots)
+    out = {}
+    for hx in sorted(cites):
+        st, real, _ = status(store, hx, idx)
+        if st != "present":
+            raise SystemExit("cited ledger %s is %s in the store: fix the store first" % (hx[:8], st))
+        e = idx["entries"].get(real, {})
+        out[real] = {"sha256": real, "bytes": e.get("bytes"), "label": "%s:%s:%s" % (e.get("set"), e.get("kind"), real[:8])}
+    return {"generated_by": "research/edv0/tools/ledger_index.py manifest",
+            "note": "hashes, sizes and set/kind labels only; the ledgers live in the internal project-folder store",
+            "entries": [out[k] for k in sorted(out)]}
+
+
 # ---------------------------------------------------------------- self-test (synthetic only)
 def self_test():
     with tempfile.TemporaryDirectory() as t:
@@ -320,6 +339,10 @@ def main(argv=None):
     g.add_argument("--expect-sha")
     g.add_argument("--cited-by-label", action="store_true")
     g.add_argument("--grown-from")
+    m = sub.add_parser("manifest")
+    m.add_argument("roots", nargs="+")
+    m.add_argument("--store", required=True)
+    m.add_argument("--out", required=True)
     v = sub.add_parser("verify")
     v.add_argument("--store", required=True)
     o = ap.parse_args(argv)
@@ -335,6 +358,13 @@ def main(argv=None):
         return 0
     if o.cmd == "add":
         print(add(o.ledger, o.store, o.set, o.run_label, o.head, o.expect_sha, o.kind, o.cited_by_label, o.grown_from))
+        return 0
+    if o.cmd == "manifest":
+        r = manifest(o.roots, o.store)
+        with open(o.out, "w") as f:
+            json.dump(r, f, indent=1, sort_keys=True)
+            f.write("\n")
+        print("manifest: %d entries -> %s" % (len(r["entries"]), o.out))
         return 0
     r = verify(o.store)
     print(json.dumps(r, indent=1))
