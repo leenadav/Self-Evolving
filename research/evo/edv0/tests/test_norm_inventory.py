@@ -4,7 +4,10 @@ here at PR time instead of as a false identity failure (or a hidden nondetermini
 
 Sources: (1) a static scan of the string keys written in research/evo/edv0 run/, core/, adapter/ and research/edv0/harness (dict
 literals, subscript stores, dict(...)/.update(...) keywords; keys built at run time from non-literal strings are not seen);
-(2) every key, at any depth, in the ledger of a toy EDv0 run with the opt-in flags that write extra keys switched on."""
+(2) every key, at any depth, in the ledger of a toy EDv0 run with the opt-in flags that write extra keys switched on.
+Also: wall_seconds (kept) must only ever be the configured budget; and the timing-looking keys of the out-of-scope code (arms,
+triage_records report scripts) are pinned, so a new one there fails too. The inventory does NOT cover every key a ledger can
+carry: keys built from non-literal strings, and code outside these roots, are not seen."""
 import ast
 import os
 import sys
@@ -86,6 +89,78 @@ class StaticScan(unittest.TestCase):
         self.assertEqual(sorted(k for k in keys if LN.unlisted(k)), ["build_elapsed_ms", "probe_cpu", "start_time"])
 
 
+def wall_seconds_values(src):
+    """[(value or None if not a constant, line)] for every dict literal key "wall_seconds" in a Python source."""
+    out = []
+    for n in ast.walk(ast.parse(src)):
+        if isinstance(n, ast.Dict):
+            for k, v in zip(n.keys, n.values):
+                if isinstance(k, ast.Constant) and k.value == "wall_seconds":
+                    out.append((v.value if isinstance(v, ast.Constant) else None, k.lineno))
+    return out
+
+
+class WallSeconds(unittest.TestCase):
+    """KH condition on #469: wall_seconds is kept (compared) because in the EDv0 tree it is the configured runner budget only;
+    elsewhere (M1, M2, the arm harness) the same name is a measured duration."""
+
+    def test_scanned_code_writes_only_the_configured_constant(self):
+        seen = []
+        for root in ROOTS:
+            for dp, dirs, fs in os.walk(root):
+                dirs[:] = [d for d in dirs if d not in ("tests", "__pycache__")]
+                for f in fs:
+                    if f.endswith(".py"):
+                        p = os.path.join(dp, f)
+                        with open(p, encoding="utf-8") as fh:
+                            seen += [(v, "%s:%d" % (os.path.relpath(p, RESEARCH), ln)) for v, ln in wall_seconds_values(fh.read())]
+        self.assertTrue(seen)                                            # adapter.py's runner contract: not vacuous
+        self.assertEqual([w for v, w in seen if v != LN.CONFIGURED_WALL_SECONDS], [])
+
+    def test_a_measured_wall_seconds_is_caught_statically(self):
+        self.assertEqual(wall_seconds_values('x = {"wall_seconds": round(time.time() - t0, 2)}\n'), [(None, 1)])
+
+    def test_ledger_guard(self):
+        ok = {"payload": {"stage": "run_start", "adapter_meta": {"budget": {"wall_seconds": LN.CONFIGURED_WALL_SECONDS}}}}
+        bad = {"payload": {"stage": "m1", "self_reported_cost": {"wall_seconds": 12.7}}}
+        self.assertEqual(LN.wall_seconds_not_configured(ok), set())
+        self.assertEqual(LN.wall_seconds_not_configured([ok, bad]), {"12.7"})
+
+
+# Code outside the inventory's scope whose ledgers or summaries do NOT go through ledger_norm today: the E2E-1 arms and the
+# report scripts under research/edv0/triage_records (loop wrapper summaries). Their timing-looking keys are pinned here, so a
+# NEW one fails at PR time; if any of these outputs is ever normalised for an identity, its keys get classified in
+# TIMING_KEYS / KEEP_KEYS first (reviewed change), never by widening a pattern.
+OUT_OF_SCOPE_ROOTS = [os.path.join(RESEARCH, "baselines", "agent_authored", "e2e1_arms"), os.path.join(RESEARCH, "edv0", "triage_records")]
+OUT_OF_SCOPE_KNOWN = {
+    "gate_cpu_s": "arms: measured gate CPU",
+    "cpu_per_check": "arms: measured CPU per check",
+    "per_item_acquisition_cpu_s": "arms: measured acquisition CPU",
+    "submissions_without_gate_cpu": "arms: count",
+    "timeouts_in_ledger": "wrapper summary: count (misnamed: UNKNOWN verdicts)",
+    "timeouts": "wrapper summary: count",
+    "timeout_budget_records": "wrapper summary: count",
+    "cpu_share_6_24s": "HANG-1 report: measured CPU share",
+}
+
+
+class OutOfScope(unittest.TestCase):
+    def test_out_of_scope_timing_looking_keys_are_pinned(self):
+        found = {}
+        for root in OUT_OF_SCOPE_ROOTS:
+            self.assertTrue(os.path.isdir(root), root)
+            for dp, dirs, fs in os.walk(root):
+                dirs[:] = [d for d in dirs if d not in ("tests", "__pycache__")]
+                for f in fs:
+                    if f.endswith(".py"):
+                        p = os.path.join(dp, f)
+                        with open(p, encoding="utf-8") as fh:
+                            for k in written_keys(fh.read()):
+                                if LN.unlisted(k):
+                                    found.setdefault(k, os.path.relpath(p, RESEARCH))
+        self.assertEqual(sorted(found), sorted(OUT_OF_SCOPE_KNOWN), found)
+
+
 class ToyRunLedger(unittest.TestCase):
     """A toy run whose first gap's replays all hang, with --timeout-site, --replay-timeout-budget and --meters on."""
     setUp = TR.EDv0Toy.setUp
@@ -102,6 +177,8 @@ class ToyRunLedger(unittest.TestCase):
         self.assertIn(("seconds", "replay_timeout"), keys)
         bad = sorted({(k, p) for k, p in keys if LN.unlisted(k, p)})
         self.assertEqual(bad, [])
+        recs = list(S.read_records(self.log))
+        self.assertEqual(LN.wall_seconds_not_configured(recs), set())
 
 
 class Lists(unittest.TestCase):
