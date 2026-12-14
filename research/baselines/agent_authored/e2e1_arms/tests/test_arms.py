@@ -1003,7 +1003,7 @@ class CheckSetupTests(unittest.TestCase):
             p = os.path.join(d, "r.json")
             rs = os.path.join(d, "rs.json")            # SYSTEM's run_start, required under --counted (KH on #443)
             t = "d" * 64                               # SYSTEM's D0 tree; --counted needs --expect-d0-tree and that tree (KH on #431)
-            json.dump({"payload": {"stage": "run_start", "tree": t}}, open(rs, "w"))
+            json.dump({"payload": {"stage": "run_start", "tree": t, "adapter_meta": ok["adapter_meta"]}}, open(rs, "w"))   # v8 R4: same setting
             ok_d0 = dict(ok, gate_setting={"gate": "stub", "d0_tree": t}, expect_d0_tree={"prefix": t[:16], "d0_tree": t, "equal": True})
             json.dump(ok_d0, open(p, "w"))
             self.assertEqual(CS.main(["--counted", p, "--system-run-start", rs]), 0)
