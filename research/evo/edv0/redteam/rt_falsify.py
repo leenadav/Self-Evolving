@@ -41,6 +41,8 @@ GROUPS = ("generator", "stem")
 def load_rows_with_source(path):
     """Rows with the keys struct0 reads plus `source` (needed for grouping here only). Same refused paths as struct0."""
     S.refuse_path(path)
+    if hasattr(S, "allowed_traffic"):  # struct0's hard traffic allowlist, once it has one
+        S.allowed_traffic(path)
     out = []
     with open(path) as f:
         for ln in f:

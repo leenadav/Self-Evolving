@@ -46,6 +46,8 @@ class RtFalsifyTest(unittest.TestCase):
             with open(t, "w") as f:
                 json.dump(["PY"], f)
             tr = os.path.join(d, "dev.jsonl")
+            if hasattr(R.S, "_TEST_ALLOW"):
+                R.S._TEST_ALLOW.add(tr)
             with open(tr, "w") as f:
                 for r in R._synthetic():
                     f.write(json.dumps(r) + "\n")
