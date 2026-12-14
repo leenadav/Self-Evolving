@@ -58,14 +58,16 @@ Offsets are anchored at byte 0. `N` = number of positives; nothing is emitted wh
    predicate that removes the most still-matching negatives, ties broken by kind order (length field, const, enum, prefix, length
    bound) and then by lower offset; a predicate must keep every positive. Stop when no negative matches or no predicate removes
    one. Output the conjunction, `neg_fp` (negatives still matching) and `separated` (neg_fp == 0).
-6. **Generalisation diagnostic (dev only).** A payload-grouped 5-fold split of positives AND negatives: fold =
-   sha256(seed + message hex) mod 5, seed = sha256 of the sorted positive input ids, so byte-identical messages always share a fold.
+6. **Generalisation diagnostic (dev only).** A NEAR-grouped 5-fold split of positives AND negatives (CF, 14 Dec): messages within
+   byte Levenshtein distance 2 are joined into one group (union-find, so chains join), fold = sha256(seed + the group's smallest
+   message hex) mod 5, seed = messages_sha256 of the positives. Output field `cv.grouping = "near2"`. It is still optimistic
+   compared with the KH's held-out split and is NEVER a Day 4 number; Day 4 numbers come from the KH's NEAR-grouped split.
    Infer steps 1 to 5 on the other 4 folds, and count on the held-out fold: positive recall `[hit, n]`, held-out negative matches
    `[fp, n]`, and the exact-match MEMORISE baseline `[hit, n]` (a held-out positive whose bytes equal a training positive). Counts
    with n, never rates alone. A permuted-label control (labels shuffled by a fixed seed, same procedure) is run beside it and should
    find nothing. This is a diagnostic for the Day 4 discussion, not a gate input and not a selection rule. Dev CV understates the
    gap to an honest holdout: the red team counts about 75% of dev-holdout positives as byte copies of dev rows, which is why the
-   split is payload-grouped and the MEMORISE baseline is reported beside it.
+   split is NEAR-grouped and the MEMORISE baseline is reported beside it.
 
 ### 3a. Construction and decision labels (fixed 14 Dec, before any rev 2 tuning)
 
@@ -101,7 +103,7 @@ One JSON object per target label:
      "conjunction": [{"pred": "transport"|"len_min"|"len_max"|"length_field"|"const"|"enum"|"prefix", ...,
                       "removes": r, "neg_left": l}],
      "neg_fp": i, "separated": bool, "min_prefix": n, "needs_full_message": bool,
-     "cv": {"folds": 5, "grouping": "payload", "recall": [hit, n], "neg_fp": [fp, n], "memorise_recall": [hit, n]} | null,
+     "cv": {"folds": 5, "grouping": "near2", "recall": [hit, n], "neg_fp": [fp, n], "memorise_recall": [hit, n]} | null,
      "label_class": "construction"|"decision",
      "abstain": null | "too_few" | "no_structure",
      "provenance": "acquired", "source": "struct0: labelled dev flows of the target label"}
