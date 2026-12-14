@@ -1,139 +1,24 @@
 """SYNTH-1 unit tests (dev-only, opt-in). Synthetic protocols only: no real traffic, no family names.
-A toy engine package carries the two generic anchors; generated diffs must apply, build and match on the local Go toolchain."""
+When the shared profile/1 compiler is importable (research/evo/edv0/profile1, PR #489), every emitted profile must pass its
+canonical() check and its reference semantics must agree with the structure predicates on synthetic messages."""
 import json
 import os
-import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+EDV0 = os.path.dirname(HERE)
+sys.path.insert(0, EDV0)
 from run import synth as SY  # noqa: E402
 
-TOY_CONTRACTS = """package contracts
-
-type Status string
-
-const (
-	Detecting  Status = "detecting"
-	Identified Status = "identified"
-	Unknown    Status = "unknown"
-)
-
-type Kind string
-
-const Updated Kind = "updated"
-
-type Evidence struct{ Field, Value, Source, Strength string }
-
-type Observation struct {
-	Status              Status
-	Transport           string
-	ApplicationProtocol *string
-	Evidence            []Evidence
-	Reason              string
-	Scope               string
-}
-
-func Initial(transport string) Observation {
-	return Observation{Status: Detecting, Transport: transport, Evidence: []Evidence{}, Scope: "initial_message"}
-}
-"""
-
-TOY_INSPECTOR = """package engine
-
-import "toy/internal/contracts"
-
-const Unknown = "unknown"
-
-type metrics struct{ BytesInspected int }
-
-type Inspector struct {
-	prefix  []byte
-	Metrics metrics
-}
-
-func (in *Inspector) finish(o contracts.Observation, k contracts.Kind) contracts.Observation { return o }
-
-func Select(p []byte) string { return Unknown }
-
-func (in *Inspector) Feed(chunk []byte) contracts.Observation {
-	candidate := Select(chunk)
-	if candidate == Unknown {
-		o := contracts.Initial("tcp")
-		o.Status, o.Reason = contracts.Unknown, "Prefix outside supported protocol families"
-		return in.finish(o, contracts.Updated)
-	}
-	return contracts.Initial("tcp")
-}
-"""
-
-TOY_DATAGRAM = """package engine
-
-import "toy/internal/contracts"
-
-type Datagram struct{}
-
-func (d *Datagram) unknown(data []byte, base contracts.Observation, reason, hint string) contracts.Observation {
-	base.Status, base.Reason = contracts.Unknown, reason
-	return base
-}
-
-func (d *Datagram) Inspect(data []byte) contracts.Observation {
-	return d.unknown(data, contracts.Initial("udp"), "No supported datagram structure selected", "")
-}
-"""
-
-TOY_MAIN = """package main
-
-import (
-	"encoding/hex"
-	"fmt"
-	"os"
-
-	"toy/internal/engine"
-)
-
-func main() {
-	for _, a := range os.Args[2:] {
-		b, _ := hex.DecodeString(a)
-		var o interface{}
-		if os.Args[1] == "udp" {
-			o = (&engine.Datagram{}).Inspect(b)
-		} else {
-			o = (&engine.Inspector{}).Feed(b)
-		}
-		fmt.Println(engine.Describe(o))
-	}
-}
-"""
-
-TOY_DESCRIBE = """package engine
-
-import "toy/internal/contracts"
-
-func Describe(x interface{}) string {
-	o := x.(contracts.Observation)
-	if o.ApplicationProtocol != nil {
-		return string(o.Status) + " " + *o.ApplicationProtocol
-	}
-	return string(o.Status)
-}
-"""
-
-
-def toy_tree(d):
-    files = {"go.mod": "module toy\n\ngo 1.21\n", "go/internal/contracts/contracts.go": TOY_CONTRACTS,
-             SY.TCP_FILE: TOY_INSPECTOR, SY.UDP_FILE: TOY_DATAGRAM, "go/internal/engine/describe.go": TOY_DESCRIBE,
-             "go/cmd/toy/main.go": TOY_MAIN}
-    for rel, src in files.items():
-        p = os.path.join(d, rel)
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, "w") as f:
-            f.write(src.replace('"toy/internal/', '"toy/go/internal/'))
-    return d
+try:
+    sys.path.insert(0, os.environ.get("PROFILE1_DIR", os.path.join(EDV0, "profile1")))
+    import compile as P1   # noqa: E402
+    if not hasattr(P1, "canonical") or not hasattr(P1, "matches"):
+        P1 = None
+except ImportError:
+    P1 = None
 
 
 # A synthetic binary protocol: magic 0xa5 0x5a, a version byte in {1, 2}, a big-endian u16 total length at offset 3.
@@ -150,7 +35,7 @@ def rec(target="synthetic-proto", conj=None, transport=("tcp",), n_pos=8, **kw):
              {"pred": "const", "offset": 0, "values": [0xa5], "removes": 38, "neg_left": 2},
              {"pred": "length_field", "offset": 3, "width": 2, "order": "big", "adjust": 0, "removes": 2, "neg_left": 0},
              {"pred": "len_max", "value": 40, "removes": 0, "neg_left": 0}],
-         "neg_fp": 0, "separated": True, "min_prefix": 5, "needs_full_message": True, "abstain": None,
+         "neg_fp": 0, "separated": True, "min_prefix": 5, "needs_full_message": True, "abstain": None, "cluster": None,
          "provenance": "acquired", "source": "struct0: labelled dev flows of the target label"}
     r.update(kw)
     return r
@@ -166,6 +51,25 @@ def write(d, name, obj):
     with open(p, "w") as f:
         json.dump(obj, f)
     return p
+
+
+def holds(p, transport, m):
+    """The structure/1 meaning of a predicate (struct0.holds), restated for the agreement test."""
+    k = p["pred"]
+    if k == "transport":
+        return transport in p["values"]
+    if k == "len_min":
+        return len(m) >= p["value"]
+    if k == "len_max":
+        return len(m) <= p["value"]
+    if k in ("const", "enum"):
+        return len(m) > p["offset"] and m[p["offset"]] in p["values"]
+    if k == "prefix":
+        return m.startswith(bytes.fromhex(p["hex"]))
+    if k == "length_field":
+        o, w = p["offset"], p["width"]
+        return len(m) >= o + w and int.from_bytes(m[o:o + w], p["order"]) == len(m) - p["adjust"]
+    raise ValueError(k)
 
 
 class Candidates(unittest.TestCase):
@@ -186,13 +90,21 @@ class Candidates(unittest.TestCase):
             with self.assertRaises(SY.Abstain):
                 SY.load_records([a, b], "synthetic-proto")
 
-    def test_disjunction_of_records(self):
-        r2 = rec(conj=[{"pred": "transport", "values": ["tcp"], "removes": 0, "neg_left": 9},
-                       {"pred": "prefix", "hex": "4845", "removes": 9, "neg_left": 0}])
-        cs = SY.candidates([rec(), r2])
-        self.assertTrue(all(len(c["clauses"]) == 2 for c in cs))
+    def test_rev2_list_disjunction_first_then_unsplit(self):
+        part2 = rec(conj=[{"pred": "transport", "values": ["tcp"], "removes": 0, "neg_left": 9},
+                          {"pred": "prefix", "hex": "4845", "removes": 9, "neg_left": 0}], cluster={"by": "offset", "value": 2})
+        part1 = rec(cluster={"by": "offset", "value": 1})
+        with tempfile.TemporaryDirectory() as d:
+            p = write(d, "t.json", [rec(), part1, part2])
+            out = SY.synthesize("synthetic-proto", [p])
+        sources = [c["source"] for c, _, _ in out]
+        self.assertEqual(sources[0], "disjunction")
+        self.assertIn("unsplit", sources)
+        self.assertLessEqual(len(out), SY.CAP)
+        first = out[0][1]
+        self.assertEqual(len(first["clauses"]), 2)
 
-    def test_capacity_flag(self):
+    def test_capacity_record(self):
         c = SY.candidates([rec(n_pos=4)])[-1]
         self.assertEqual(c["unique_payloads"], 4)
         self.assertIn("capacity_high", c)
@@ -202,92 +114,69 @@ class Candidates(unittest.TestCase):
         self.assertNotIn("synthetic-proto", s)
         self.assertNotIn("165", s)   # 0xa5
 
+
+class Profile(unittest.TestCase):
+    def test_mapping(self):
+        doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec()])[2])   # strict
+        self.assertEqual(doc["schema"], "profile/1")
+        self.assertEqual(doc["entrant"], "synth-1")
+        self.assertEqual(dropped, [])
+        (cl,) = doc["clauses"]
+        self.assertEqual(cl["transport"], "tcp")
+        kinds = sorted(a["a"] for a in cl["atoms"])
+        self.assertEqual(kinds, ["bytes", "in", "len_le", "lenfield"])   # the two consts merged into one bytes run
+        self.assertIn({"a": "bytes", "at": "start", "o": 0, "hex": "a55a"}, cl["atoms"])
+
+    def test_inexpressible_predicates_dropped_and_counted(self):
+        conj = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 5},
+                {"pred": "length_field", "offset": 1, "width": 1, "order": "ber", "adjust": 2, "removes": 3, "neg_left": 2},
+                {"pred": "length_field", "offset": 3, "width": 2, "order": "big", "adjust": -2, "removes": 1, "neg_left": 1},
+                {"pred": "const", "offset": 0, "values": [0x30], "removes": 1, "neg_left": 0}]
+        doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec(conj=conj, transport=("udp",))])[0])
+        self.assertEqual(sorted(d["why"][:3] for d in dropped), ["ber", "neg"])
+        self.assertEqual(doc["clauses"][0]["atoms"], [{"a": "eq", "at": "start", "o": 0, "w": 1, "e": "be", "v": 0x30}])
+
+    def test_all_dropped_means_no_candidate(self):
+        conj = [{"pred": "transport", "values": ["tcp"], "removes": 0, "neg_left": 5},
+                {"pred": "length_field", "offset": 1, "width": 1, "order": "ber", "adjust": 2, "removes": 5, "neg_left": 0}]
+        with tempfile.TemporaryDirectory() as d:
+            p = write(d, "r.json", rec(conj=conj, positions=[]))
+            with self.assertRaises(SY.Abstain):
+                SY.synthesize("synthetic-proto", [p])
+
+    def test_one_clause_per_transport(self):
+        doc, _ = SY.to_profile("synthetic-proto", SY.candidates([rec(transport=("tcp", "udp"))])[0])
+        self.assertEqual(sorted(c["transport"] for c in doc["clauses"]), ["tcp", "udp"])
+
     def test_unknown_predicate_refused(self):
         with self.assertRaises(ValueError):
-            SY.go_expr({"pred": "regex", "value": "x"}, "h")
+            SY.atoms({"pred": "regex", "value": "x"})
 
-
-class Hooks(unittest.TestCase):
-    def test_hooks_inserted_once_and_idempotent(self):
-        t, u = SY.insert_hooks(TOY_INSPECTOR, TOY_DATAGRAM, ["tcp", "udp"])
-        self.assertEqual(t.count(SY.TCP_HOOK_MARK), 1)
-        self.assertEqual(u.count(SY.UDP_HOOK_MARK), 1)
-        self.assertEqual(SY.insert_hooks(t, u, ["tcp", "udp"]), (t, u))
-
-    def test_only_needed_transport_hooked(self):
-        t, u = SY.insert_hooks(TOY_INSPECTOR, TOY_DATAGRAM, ["udp"])
-        self.assertEqual(t, TOY_INSPECTOR)
-        self.assertIn(SY.UDP_HOOK_MARK, u)
-
-    def test_missing_or_ambiguous_anchor_abstains(self):
-        with self.assertRaises(SY.Abstain):
-            SY.insert_hooks(TOY_INSPECTOR.replace("if candidate == Unknown {", "if candidate == \"\" {"), TOY_DATAGRAM, ["tcp"])
-        two = TOY_INSPECTOR + "\nfunc x(candidate string) {\n\tif candidate == Unknown {\n\t}\n}\n"
-        with self.assertRaises(SY.Abstain):
-            SY.insert_hooks(two, TOY_DATAGRAM, ["tcp"])
-
-
-class ReadsOnlyRecordsAndAnchors(unittest.TestCase):
-    """Red-team S6: output unchanged when JSON / comment / doc files of the tree are noise, and when row metadata is rewritten
-    (SYNTH never reads rows: the records are its only family input)."""
-
-    def test_noise_files_do_not_change_the_diff(self):
+    def test_reads_only_its_record_files(self):
+        """Red-team S6 / CF (c): SYNTH reads nothing but the record files it is given, so noise in any other file (catalog, docs,
+        comments, dev rows) cannot change its output. Checked by running it with only the record file present."""
         with tempfile.TemporaryDirectory() as d:
-            toy_tree(d)
-            p = write(d, "rec.json", rec())
-            base = [x[1] for x in SY.synthesize(d, "synthetic-proto", [p])]
-            for rel in ("go/internal/content/pack.json", "go/internal/serve/catalog.json", "PROTOCOLS.md", "README.md"):
-                q = os.path.join(d, rel)
-                os.makedirs(os.path.dirname(q), exist_ok=True)
-                with open(q, "w") as f:
-                    f.write("noise " * 50)
-            self.assertEqual([x[1] for x in SY.synthesize(d, "synthetic-proto", [p])], base)
+            p = write(d, "r.json", rec())
+            a = json.dumps([x[1] for x in SY.synthesize("synthetic-proto", [p])], sort_keys=True)
+            for name in ("catalog.json", "pack.json", "PROTOCOLS.md", "traffic_dev.jsonl"):
+                with open(os.path.join(d, name), "w") as f:
+                    f.write("noise " * 40)
+            b = json.dumps([x[1] for x in SY.synthesize("synthetic-proto", [p])], sort_keys=True)
+            self.assertEqual(a, b)
 
 
-@unittest.skipUnless(shutil.which("go") and shutil.which("patch"), "needs a Go toolchain and patch")
-class ToyBuild(unittest.TestCase):
-    def run_toy(self, d, transport, msgs):
-        env = dict(os.environ, GOTOOLCHAIN="local", GOFLAGS="-mod=mod", GOPROXY="off", GOWORK="off")
-        r = subprocess.run(["go", "run", "./go/cmd/toy", transport] + [m.hex() for m in msgs], cwd=d, env=env,
-                           capture_output=True, text=True, timeout=300)
-        self.assertEqual(r.returncode, 0, r.stderr)
-        return r.stdout.split("\n")[:len(msgs)]
-
-    def apply(self, d, diff):
-        r = subprocess.run(["patch", "-p1", "--batch", "-s"], cwd=d, input=diff, capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-
-    def test_each_candidate_builds_and_matches_only_its_structure(self):
-        with tempfile.TemporaryDirectory() as root:
-            p = write(root, "rec.json", rec(transport=("tcp", "udp")))
-            src = toy_tree(os.path.join(root, "src"))
-            self.assertEqual(self.run_toy(src, "tcp", [msg()]), ["unknown"])
-            for cand, diff in SY.synthesize(src, "synthetic-proto", [p]):
-                d = os.path.join(root, cand["id"])
-                shutil.copytree(src, d)
-                self.apply(d, diff)
-                bad_len = msg()[:-1]                       # length field no longer equals the length
-                wrong_magic = b"\x00" + msg()[1:]
-                self.assertEqual(self.run_toy(d, "tcp", [msg(1), msg(2, b"abcdef"), bad_len, wrong_magic]),
-                                 ["identified synthetic-proto", "identified synthetic-proto", "unknown", "unknown"], cand["rank"])
-                self.assertEqual(self.run_toy(d, "udp", [msg(2)]), ["identified synthetic-proto"])
-                if cand["rank"] == "strict":
-                    self.assertEqual(self.run_toy(d, "tcp", [msg(3)]), ["unknown"])   # version 3 is outside the enum
-
-    def test_second_family_reuses_registry_and_hooks(self):
-        with tempfile.TemporaryDirectory() as root:
-            src = toy_tree(os.path.join(root, "src"))
-            p1 = write(root, "a.json", rec())
-            c1, d1 = SY.synthesize(src, "synthetic-proto", [p1])[0]
-            self.apply(src, d1)
-            p2 = write(root, "b.json", rec(target="second-proto", conj=[
-                {"pred": "transport", "values": ["tcp"], "removes": 0, "neg_left": 3},
-                {"pred": "prefix", "hex": "53594e", "removes": 3, "neg_left": 0}]))
-            c2, d2 = SY.synthesize(src, "second-proto", [p2])[0]
-            self.assertNotIn(SY.REGISTRY_FILE, d2)
-            self.assertNotIn(SY.TCP_FILE, d2)
-            self.apply(src, d2)
-            self.assertEqual(self.run_toy(src, "tcp", [msg(), b"SYNxx"]), ["identified synthetic-proto", "identified second-proto"])
+@unittest.skipUnless(P1 is not None, "shared profile/1 compiler not importable (research/evo/edv0/profile1, PR #489)")
+class AgainstTheSharedCompiler(unittest.TestCase):
+    def test_profiles_are_canonical_and_agree_with_the_structure(self):
+        msgs = [msg(1), msg(2, b"abcdef"), msg(3), msg(1)[:-1], b"\x00" + msg(1)[1:], msg(1) + b"z", b"", b"\xa5"]
+        for cand in SY.candidates([rec(transport=("tcp", "udp"))]):
+            doc, dropped = SY.to_profile("synthetic-proto", cand)
+            self.assertEqual(dropped, [])
+            can = P1.canonical(doc)
+            for t in ("udp",):     # UDP: whole datagram (TCP frames by the lenfield, checked by the compiler's own tests)
+                for m in msgs:
+                    want = any(all(holds(p, t, m) for p in cl) for cl in cand["clauses"])
+                    self.assertEqual(bool(P1.matches(can, t, m)), want, (cand["rank"], m.hex()))
 
 
 if __name__ == "__main__":
