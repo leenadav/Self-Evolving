@@ -275,3 +275,20 @@ so rev 2's sub-clusters use them too; rev 3 (`--exact`) does not use them in thi
 first parameter in menu order under which every positive passes is kept; a part needs >= 3 NEAR groups. With `--clusters` the CLI
 adds `transform_permuted_control` (3 per-NEAR-group shuffles). Every record that ran with them carries `transform_note`:
 "transform atoms: designer-knowledge menu, not discovered", and `transform_menu_sha256`.
+
+## 14. Stage 2: the adapter hook (tier 2: KH + CF on the exact head; PI approved 14 Dec 17:07Z)
+
+`ProtocolAdapter(..., infer_structure=False, structure_transforms=False)`; `dev_run.py --infer-structure [--structure-transforms]`.
+- **Off (default):** nothing new runs. `acquire` is the class method unchanged; its source and the other sources hashed into
+  `acquire_rules_sha256` are byte-identical to main (c6efc4a3..., the b6d value; a test pins it). `run_meta` gains no key.
+- **On:** `acquire` is wrapped per instance: the class `acquire` runs first, then STRUCT-0 rev 2 (`--clusters`) for the gap's
+  SUPPLIED label (`evidence().family_hint`), and its records (`kind: "structure"`, ACQUIRED, no flat `values` key) are appended;
+  the per-gap knowledge hash covers them. The inference reads ONLY the allowlisted dev set 1 file (never the adapter's own traffic
+  list) and only for a label on the pinned burned list; otherwise one `structure_abstain` record with the reason (R-none or no
+  label, digest mismatch, not burned, loader refusal). `run_meta.infer_structure` names the revision, transforms, the menu and
+  burned-list digests, the allowlist, the struct0.py sha256, and a per-gap log.
+- The existing operators never read `structure` records (value-list builders ignore them; test). They are knowledge for SYNTH
+  and for the arms; the CF ruled that every arm receives the same record, so the arms' runner must pass the same flag.
+- **Off-flag identity (required before leaving draft):** b6 (dev set 1, e5c0f90, cap 200, R-label, stub, PYTHONHASHSEED=0,
+  ledger_norm) must give b6d's norm sha (12963502...). That run reads the dev holdout through the stub gate, which this lane may
+  not open, so it is run by a lane cleared for it (Engineer or Loop) and re-derived by the CF.

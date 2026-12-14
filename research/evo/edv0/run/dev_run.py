@@ -122,6 +122,8 @@ def main():
                     "Needs --repo/--base for the base build; the rows stay in WORK/floor1 and never reach the loop, the holdout or the gate")
     ap.add_argument("--floor-independent-seeds", action="store_true", help="dev-only, with --floor-acquire (PR F, CF 6 Dec condition): generate only from labelled dev inputs OUTSIDE the gap with the gap's seed label (run/floor_acquire.py independent_pool), so generated rows never derive from the gap's own seeds")
     ap.add_argument("--d0-signal-record", action="store_true", help="dev-only, record-only: once per tree, record the label-free signals (a) crash/timeout, (c1), (c2) of FIXED_RULES_ADDENDUM1 per M1 gap from one uncharged, metered raw replay; nothing reads it")
+    ap.add_argument("--infer-structure", action="store_true", help="dev-only opt-in (STRUCT-0 stage 2): acquire adds the STRUCT-0 rev 2 records of the gap's supplied label (dev set 1 traffic, burned labels only); off by default")
+    ap.add_argument("--structure-transforms", action="store_true", help="with --infer-structure: add the frozen transform-validator atoms (designer-knowledge menu)")
     ap.add_argument("--replay-timeout-budget", type=int, default=None, help="dev-only opt-in (BUILD SPRINT 1 PR B): after N candidate dev replay timeouts on one gap, stop that gap (stage timeout_budget, status TIMEOUT_BUDGET) and go on to the next gap; off by default")
     ap.add_argument("--replay-call-cap", type=int, default=None, help="dev-only opt-in, SELECTED-ON (idea from the g05 census, one gap): seconds per replay CALL (a chunk of up to 400 inputs) of the dev check (the two projections of adapter.dev_verify); a call over the cap is a failed, charged check like the 300 s default. Default off = 300 s, byte-identical. The gate, the holdout path and every other replay keep their own timeouts")
     ap.add_argument("--timeout-site", action="store_true", help="dev-only, record-only (HANG-2): when a candidate's dev replay hits the replay timeout, its replay_timeout ledger row also records static AST facts about where the edit sits (run/timeout_site.py: enclosing function, loop region and kind); nothing reads it. Default off = byte-identical")
@@ -149,8 +151,11 @@ def main():
                 f.write(s.replace(k["old"], k["new"]))
     arm = "R-label" if a.labels == "supplied" else "R-none"
     ch = config_hint_check(a.config_hint_traffic, a.holdout) if a.config_hint_traffic else None
-    ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm) if not ch else \
-        A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic, a.config_hint_traffic], m1_arm=arm, replay_options=True)
+    sx = {"infer_structure": True, "structure_transforms": a.structure_transforms} if a.infer_structure else {}
+    if a.structure_transforms and not a.infer_structure:
+        sys.exit("--structure-transforms needs --infer-structure")
+    ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm, **sx) if not ch else \
+        A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic, a.config_hint_traffic], m1_arm=arm, replay_options=True, **sx)
     fa = None
     if a.floor_independent_seeds and not a.floor_acquire:
         sys.exit("--floor-independent-seeds needs --floor-acquire")

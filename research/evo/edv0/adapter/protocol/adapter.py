@@ -229,7 +229,8 @@ def _reroot(diff):
 
 class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
-                 m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None, replay_options=False):
+                 m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None, replay_options=False,
+                 infer_structure=False, structure_transforms=False):
         # go_only: read nothing of the clone outside go/ (perf on dev-flow workloads only; PROTOCOLS.md only from protocols_md).
         # protocols_md: the supplied PROTOCOLS.md (a path); default the clone's own copy, none under go_only.
         # local_go_test: "full" (go test of the whole clone), "subset" (go_test_subset, a derive_go_subset.py file derived on the
@@ -259,6 +260,14 @@ class ProtocolAdapter(object):
         if opt and not replay_options:
             raise ValueError("traffic carries replay_options (config/hint cases) but the adapter's replay_options flag is off")
         self.option_inputs = sorted(opt)
+        # STRUCT-0 stage 2 (DESIGN_STRUCT0.md section 14; dev-only, default OFF). Off: nothing below runs, acquire is the class
+        # method unchanged (its source is part of acquire_rules_sha256), run_meta gains no key. On: acquire is wrapped per instance.
+        self.infer_structure, self.structure_transforms = bool(infer_structure), bool(structure_transforms)
+        if self.structure_transforms and not self.infer_structure:
+            raise ValueError("structure_transforms needs infer_structure")
+        if self.infer_structure:
+            self.acquire = self._acquire_with_structure
+            self.structure_log = {}
         FR.REPLAY_OPTIONS.update(opt)
         self.built = {}       # artifact path -> {"diff", "parent_tree", "artifact_sha256"}
         self.report = None    # last m1 report (site paths also given relative to the clone root)
@@ -513,6 +522,16 @@ class ProtocolAdapter(object):
 
     def run_meta(self):
         """The settings every arm must share, for the run meta (the driver asserts them equal across arms)."""
+        m = self._run_meta()
+        if getattr(self, "infer_structure", False):
+            from structure import struct0 as SX
+            m["infer_structure"] = {"rev": "rev 2 (--clusters)", "transforms": self.structure_transforms,
+                                    "transform_menu_sha256": SX.TRANSFORM_MENU_SHA256 if self.structure_transforms else None,
+                                    "burned_targets_sha256": SX.BURNED_TARGETS_SHA256, "traffic": list(SX.ALLOWED_TRAFFIC),
+                                    "struct0_sha256": B.sha_file(SX.__file__), "by_gap": dict(sorted(self.structure_log.items()))}
+        return m
+
+    def _run_meta(self):
         return {"tree_id": self.tree_id(), "clone_source": CL.clone_source(self.clone_dir), "base_commit": CL.base_of(self.clone_dir),
                 "go_version": CL.pins()["go_version"], "go_only": self.go_only,
                 "local_verify": {"full": "replay + full go test", "subset": "replay + go/-closed go test subset",
@@ -708,6 +727,45 @@ class ProtocolAdapter(object):
         self.m2_spaces[gid] = cands
         self.knowledge_hashes[gid] = knowledge_sha256(recs)
         return recs
+
+    def _acquire_with_structure(self, gap):
+        """acquire(gap) plus the STRUCT-0 records of the gap's supplied reference label (stage 2). The structure is inferred from the
+        allowlisted dev set 1 traffic only (struct0's loader refuses any other file), for a label on the pinned burned list only.
+        Every record is ACQUIRED (from SUPPLIED labels); the payload carries no flat 'values' key."""
+        recs = ProtocolAdapter.acquire(self, gap)
+        recs = recs + self.structure_knowledge(gap)
+        self.knowledge_hashes[gap["gap_id"]] = knowledge_sha256(recs)
+        return recs
+
+    def structure_knowledge(self, gap):
+        from structure import struct0 as SX
+        gid = gap["gap_id"]
+        ev = self.evidence(gap)
+        target = ev.get("family_hint") if self.m1_arm != "R-none" else None
+        tpath = os.environ.get("EVO_BURNED_TARGETS", "/mnt/project-files/edv0/structure/burned_targets.json")
+
+        def abstain(reason):
+            self.structure_log[gid] = {"status": "abstain", "reason": reason}
+            return [{"kind": "structure_abstain", "payload": {"reason": reason}, "provenance": "acquired", "source": SX.SOURCE}]
+        if not target:
+            return abstain("no supplied label (R-none or no family hint)")
+        try:
+            with open(tpath, "rb") as f:
+                if hashlib.sha256(f.read()).hexdigest() != SX.BURNED_TARGETS_SHA256:
+                    return abstain("burned target list digest mismatch")
+            if target not in SX.load_targets(tpath):
+                return abstain("target not on the burned list")
+            rows = SX.load_rows(SX.ALLOWED_TRAFFIC[0])
+        except (SX.Refused, OSError, ValueError) as e:
+            return abstain("%s: %s" % (type(e).__name__, str(e)[:120]))
+        old = SX.OPTIONS["transforms"]
+        SX.OPTIONS["transforms"] = self.structure_transforms
+        try:
+            out = SX.structure_clusters(rows, target, cv=False)
+        finally:
+            SX.OPTIONS["transforms"] = old
+        self.structure_log[gid] = {"status": "ok", "records": len(out), "messages_sha256": out[0].get("messages_sha256")}
+        return [SX.knowledge_record(x) for x in out]
 
     def gap_payloads(self, gap):
         """The first non-empty payload of each of the gap's own inputs (any direction), in input order."""
