@@ -90,15 +90,42 @@ ALL_TRANSFORMS = [("id", 0)] + [("xor", k) for k in range(1, 256)] + [("autokey"
 TRANSFORM_SETS = {"all": ALL_TRANSFORMS, "no-autokey": [t for t in ALL_TRANSFORMS if t[0] != "autokey"], "id": [("id", 0)],
                   "none": []}
 # Named settings (red-team B1/B2), recorded in every profile. tolerance "0" is the gate-bound setting: no dev negative may pass.
-SETTINGS = {"tolerance": "default", "transforms": "all", "min_branch": 3}
+# library "menu" (default, the freeze setting): transform atoms come only from the SHARED menu (struct0-transform-menu/2,
+# sha256 a2fe8e2a...) as profile/1 tv atoms, with the shared compiler's semantics, so every arm and entrant has the same menu
+# (CF ruling 14 Dec 17:03Z). library "own": SYNTH-B's earlier private text/json predicates, kept only to reproduce old numbers.
+SETTINGS = {"tolerance": "default", "transforms": "all", "min_branch": 3, "library": "menu"}
 TRANSFORMS = ALL_TRANSFORMS
+MENU_SHA256 = "a2fe8e2a3e7d1ab439b7b889f99496484d5f5cdcb23a2b1302d947a8432605cf"
+SUPPLIED_MENU = "transform atoms: designer-knowledge menu, not discovered (struct0-transform-menu/2 %s)" % MENU_SHA256[:8]
+MENU_VALIDATORS = ("json", "printable_balanced", "const_run")
+_P1 = None
 
 
-def configure(tolerance="default", transforms="all", min_branch=3):
+def _p1():
+    """The shared profile/1 compiler module (research/evo/edv0/profile1/compile.py): tv semantics live there only."""
+    global _P1
+    if _P1 is None:
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "profile1", "compile.py")
+        spec = importlib.util.spec_from_file_location("profile1_compile", path)
+        _P1 = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_P1)
+    return _P1
+
+
+def menu_transforms():
+    """The menu's transform settings in its fixed order (T, then parameter ascending), filtered by --transforms."""
+    allowed = {t for t, _ in TRANSFORMS} | ({"base64", "zlib", "deflate"} if SETTINGS["transforms"] in ("all", "no-autokey") else set())
+    out = [("id", 0)] + [("xor", k) for k in range(256)] + [("autokey", k) for k in range(256)]
+    out += [("base64", 0), ("zlib", 0), ("deflate", 0)]
+    return [t for t in out if t[0] in allowed]
+
+
+def configure(tolerance="default", transforms="all", min_branch=3, library="menu"):
     global TRANSFORMS
-    if tolerance not in ("default", "0") or transforms not in TRANSFORM_SETS or min_branch < 2:
-        raise ValueError("tolerance default|0, transforms %s, min_branch >= 2" % "|".join(TRANSFORM_SETS))
-    SETTINGS.update(tolerance=tolerance, transforms=transforms, min_branch=min_branch)
+    if tolerance not in ("default", "0") or transforms not in TRANSFORM_SETS or min_branch < 2 or library not in ("menu", "own"):
+        raise ValueError("tolerance default|0, transforms %s, min_branch >= 2, library menu|own" % "|".join(TRANSFORM_SETS))
+    SETTINGS.update(tolerance=tolerance, transforms=transforms, min_branch=min_branch, library=library)
     TRANSFORMS = TRANSFORM_SETS[transforms]
 SUPPLIED_TEXT = "text transforms: identity, xor-const, xor-autokey (generic obfuscation library)"
 SUPPLIED_JSON = "grammar: one JSON document, RFC 8259 plus NaN/Infinity literals (generic grammar library)"
@@ -236,7 +263,51 @@ def holds(p, d):
         if p["o"] + p["w"] > len(d):
             return False
         return _uint(d, p["o"], p["w"], p["e"]) == len(d) - p["c"]
+    if k == "tv":
+        return _p1().atom_holds(_tv_atom(p), d)
     raise ValueError("unknown predicate kind %r" % k)
+
+
+def _tv_atom(p):
+    a = {"a": "tv", "t": p["t"], "k": p["p"], "s": p["s"], "v": p["v"]}
+    if p["v"] == "const_run":
+        a.update(hex=p["hex"], o=0)
+    return a
+
+
+def menu_atoms(pos, starts):
+    """Menu transform atoms that hold on EVERY positive (params from positives only): for each validator, the first kept
+    setting in the menu's order (T, parameter, start). const_run's run = the longest common prefix of the decoded positives
+    (2..32 bytes), the menu's const-run step on decoded bytes."""
+    P = _p1()
+    out = {}
+    for t, k in menu_transforms():
+        for s0 in starts:
+            if len(out) == len(MENU_VALIDATORS):
+                return [out[v] for v in MENU_VALIDATORS]
+            decs = []
+            for r in pos:
+                x = None if s0 > len(r["data"]) else P.tv_decode(t, k, bytes(r["data"][s0:]))
+                if x is None:
+                    break
+                decs.append(x)
+            if len(decs) < len(pos):
+                continue
+            base = {"k": "tv", "t": t, "p": k if t in ("xor", "autokey") else 0, "s": s0}
+            if "json" not in out and all(P.atom_holds({"a": "tv", "t": "id", "k": 0, "s": 0, "v": "json"}, x) for x in decs):
+                out["json"] = dict(base, v="json")
+            if "printable_balanced" not in out and all(P.printable_balanced(x) for x in decs):
+                out["printable_balanced"] = dict(base, v="printable_balanced")
+            if "const_run" not in out and t not in ("xor", "autokey"):  # menu rev 2: const_run not_with xor1/autokey
+                run = decs[0][:32]
+                for x in decs[1:]:
+                    n = 0
+                    while n < len(run) and n < len(x) and run[n] == x[n]:
+                        n += 1
+                    run = run[:n]
+                if len(run) >= 2:
+                    out["const_run"] = dict(base, v="const_run", hex=run.hex())
+    return [out[v] for v in MENU_VALIDATORS if v in out]
 
 
 def rule_holds(rule, row):
@@ -279,12 +350,14 @@ def find_s(pos):
         if n < 2 or singletons / n > GT_MAX or (len(counts) > 1 and n < SET_PER_VALUE * len(counts)):
             continue
         pool.append({"k": "byte", "o": o, "v": sorted(counts)})
-    texts = [t for t in TRANSFORMS if all(r["data"] and all(b in TEXT for b in decode(t, r["data"])) for r in pos)]
-    js = [t for t in texts if all(is_json(decode(t, r["data"])) for r in pos)]
-    if js:  # library order: identity first, then xor keys, then autokey seeds
-        pool += [{"k": "text", "t": list(js[0])}, {"k": "json", "t": list(js[0])}]
-    elif texts:
-        pool.append({"k": "text", "t": list(texts[0])})
+    if SETTINGS["library"] == "own":
+        texts = [t for t in TRANSFORMS if all(r["data"] and all(b in TEXT for b in decode(t, r["data"])) for r in pos)]
+        js = [t for t in texts if all(is_json(decode(t, r["data"])) for r in pos)]
+        if js:  # library order: identity first, then xor keys, then autokey seeds
+            pool += [{"k": "text", "t": list(js[0])}, {"k": "json", "t": list(js[0])}]
+        elif texts:
+            pool.append({"k": "text", "t": list(texts[0])})
+    lenfields = []
     if len({len(r["data"]) for r in pos}) >= 2:
         for w in (1, 2, 4):
             for e in (("be",) if w == 1 else ("be", "le")):
@@ -293,7 +366,12 @@ def find_s(pos):
                     if len(cs) == 1:
                         c = cs.pop()
                         if 0 <= c <= MAX_LEN_C:
-                            pool.append({"k": "lenfield", "o": o, "w": w, "e": e, "c": c})
+                            lenfields.append({"k": "lenfield", "o": o, "w": w, "e": e, "c": c})
+    pool += lenfields
+    if SETTINGS["library"] == "menu" and SETTINGS["transforms"] != "none":
+        # starts: 0 and the end of each start-anchored length field (the menu's starts)
+        starts = sorted({0} | {p["o"] + p["w"] for p in lenfields if p["o"] + p["w"] <= 63})
+        pool += menu_atoms(pos, starts)
     out, seen = [], set()
     for p in pool:
         key = json.dumps(p, sort_keys=True)
@@ -307,7 +385,7 @@ def _priority(p):
     # structural first: a length relation, then a single-valued byte near the start, then a byte set; minlen last
     if p["k"] == "lenfield":
         return (0, p["o"])
-    if p["k"] in ("text", "json"):
+    if p["k"] in ("text", "json", "tv"):
         return (0, -1)
     if p["k"] == "byte":
         return (1 if len(p["v"]) == 1 else 2, p["o"])
@@ -318,7 +396,7 @@ def _priority(p):
 
 def _strong(p):
     """Strong invariants: a length relation, a text/grammar property, a single-valued byte, the read guard."""
-    return p["k"] in ("lenfield", "text", "json", "minlen") or (p["k"] == "byte" and len(p["v"]) == 1)
+    return p["k"] in ("lenfield", "text", "json", "tv", "minlen") or (p["k"] == "byte" and len(p["v"]) == 1)
 
 
 def _rejects(p, negs):
@@ -397,8 +475,8 @@ def profile(rows, label, policy="core"):
             out.append({"transport": t, "preds": preds})
             tolerated.update(negs[i]["data"].hex() + negs[i]["transport"] for i in tol)
     return {"version": VERSION, "label": label, "policy": policy, "settings": dict(SETTINGS), "rules": out,
-            "supplied": sorted({SUPPLIED_TEXT if p["k"] == "text" else SUPPLIED_JSON
-                                for r in out for p in r["preds"] if p["k"] in ("text", "json")}),
+            "supplied": sorted({SUPPLIED_TEXT if p["k"] == "text" else SUPPLIED_JSON if p["k"] == "json" else SUPPLIED_MENU
+                                for r in out for p in r["preds"] if p["k"] in ("text", "json", "tv")}),
             "train": {"positives": len(pos), "uncovered": uncovered, "tolerated_negatives": len(tolerated), "rows": len(rows),
                       "rows_sha256": _rows_sha(rows)},
             "provenance": "acquired"}
@@ -490,6 +568,8 @@ def to_profile1(prof):
                 atoms.append({"a": "mask", "at": "start", "o": q["o"], "w": 1, "m": q["m"], "v": q["v"]})
             elif k == "lenfield":
                 atoms.append({"a": "lenfield", "o": q["o"], "w": q["w"], "e": q["e"], "c": q["c"]})
+            elif k == "tv":
+                atoms.append(_tv_atom(q))
             else:
                 atoms.append({"a": k, "t": q["t"][0], "k": q["t"][1]})
         clauses.append({"transport": r["transport"], "atoms": atoms})
@@ -557,7 +637,7 @@ def self_test():
         strict = profile(rows, "fam")
         assert strict["settings"]["tolerance"] == "0" and strict["train"]["tolerated_negatives"] == 0
         configure(transforms="none")
-        assert not any(p["k"] in ("text", "json") for r in profile(rows, "fam")["rules"] for p in r["preds"])
+        assert not any(p["k"] in ("text", "json", "tv") for r in profile(rows, "fam")["rules"] for p in r["preds"])
     finally:
         configure()
     p1 = to_profile1(full)
@@ -612,10 +692,12 @@ def main(argv=None):
     for x in (a, c):
         x.add_argument("--tolerance", choices=("default", "0"), default="default")
         x.add_argument("--transforms", choices=sorted(TRANSFORM_SETS), default="all")
+        x.add_argument("--library", choices=("menu", "own"), default="menu",
+                       help="menu: the shared transform menu as tv atoms (the freeze setting); own: the old private predicates")
         x.add_argument("--min-branch", type=int, default=3)
     args = ap.parse_args(argv)
     if args.cmd in ("learn", "cv"):
-        configure(args.tolerance, args.transforms, args.min_branch)
+        configure(args.tolerance, args.transforms, args.min_branch, args.library)
     if args.self_test:
         self_test()
         return 0

@@ -148,11 +148,29 @@ KH found no exposure change. The PR is squash-merged so the text stays off main.
 when its sha256 equals the pinned one; anything else raises `TrafficRefused` before a row is parsed. `devcheck.py` reads rows
 through it and writes a manifest of every file a run reads. Tested in `tests/test_synth_b.py` and the self-test.
 
-## Transform library at the freeze (CF ruling 14 Dec 17:03Z)
-SYNTH-B's own predicates (identity/xor/autokey decodes with its own `text` and lenient `json` validators) are a private
-library. For the freeze, SYNTH-B moves to the SHARED transform menu (`edv0/structure/transform_menu.json`, sha256 dcb2a227...),
-emitted as profile/1 `tv` atoms by the shared compiler, so every arm and entrant gets the same menu; the freeze record names
-the menu sha. Until then, every SYNTH-B number that uses a transform is "library-assisted, designer knowledge, SELECTED-ON".
+## Transform library: the shared menu (CF ruling 14 Dec 17:03Z)
+Default `--library menu`: transform atoms come ONLY from the shared menu (struct0-transform-menu/2, sha256 a2fe8e2a..., rev 2: const_run not with xor/autokey) as
+profile/1 `tv` atoms, evaluated with the shared compiler's own semantics (`profile1/compile.py`, imported, not copied), so
+every arm and entrant has the same menu. Search: every menu transform setting in its fixed order (T, parameter) from start 0
+and from each found length field's end; for each validator (strict JSON, printable_balanced, const_run = the decoded
+positives' common prefix, 2..32 bytes) the first setting that holds on EVERY positive is offered to the rule. Report every
+number that uses it with "transform atoms: designer-knowledge menu, not discovered". `--library own` reproduces the earlier
+private predicates (lenient JSON with NaN, all-printable text) and is not an entrant setting.
+
+Dev set 1 CV with the menu (`dev_run_3/cv_matrix_menu.txt`, grouped 5-fold, B = 19 permuted controls, SELECTED-ON for wf-a):
+
+| gap | tolerance | menu P/R | own-library P/R (dev_run_2) | perm shuffles meeting bars |
+|---|---|---|---|---|
+| wf-a | default | .81/.63 | .93/.96 | 0 |
+| wf-a | 0 | .75/.22 | .75/.22 | 0 |
+| wf-b | default, 0 | .95/1.0 | .95/1.0 | 0 |
+| wf-c | default | .67/.89 | .67/.89 | 0 |
+| wf-c | 0 | .64/.50 | .64/.50 | 0 |
+
+Read honestly: the menu's strict JSON and printable_balanced are narrower than the old lenient grammar, which cost wf-a recall
+at the default tolerance. The entrant setting (tolerance 0) is unchanged. Go level through the shared compiler, in-sample,
+dev set 1: tolerance 0 repairs 13 / 37 / 14 family rows, default 27 / 37 / 18; 799/799 engine == reference and 0 other rows
+changed on all six (`dev_run_3/verify_menu_*.json`).
 
 ## Commands
 

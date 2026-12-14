@@ -82,6 +82,33 @@ class GoRendering(unittest.TestCase):
         self.assertEqual(streams, [("s-fam", "SFam")])
 
 
+class SharedMenu(unittest.TestCase):
+    def test_menu_finds_a_compressed_json_body_and_emits_tv(self):
+        import zlib
+        rnd = random.Random(3)
+        rows = []
+        for i in range(12):
+            body = zlib.compress(json.dumps({"id": i, "v": "x" * rnd.randrange(1, 9)}).encode())
+            rows.append({"data": bytes([0x42, len(body)]) + body, "transport": "udp", "label": "fam"})
+        for i in range(30):
+            rows.append({"data": bytes([0x42, 10]) + bytes(rnd.randrange(256) for _ in range(10)), "transport": "udp",
+                         "label": "other"})
+        try:
+            learn.configure(tolerance="0")
+            prof = learn.profile(rows, "fam")
+            tvs = [p for r in prof["rules"] for p in r["preds"] if p["k"] == "tv"]
+            self.assertTrue(any(p["t"] == "zlib" and p["s"] == 2 for p in tvs), tvs)  # start = the length field's end
+            self.assertTrue(all(learn.predict(prof, r) == (r["label"] == "fam") for r in rows))
+            self.assertTrue(any("designer-knowledge menu" in x for x in prof["supplied"]))
+            p1 = learn.to_profile1(prof)
+            self.assertTrue(any(a["a"] == "tv" for c in p1["clauses"] for a in c["atoms"]))
+            learn.configure(tolerance="0", library="own")
+            own = learn.profile(rows, "fam")
+            self.assertFalse(any(p["k"] == "tv" for r in own["rules"] for p in r["preds"]))
+        finally:
+            learn.configure()
+
+
 class TrafficAllowlist(unittest.TestCase):
     def test_only_the_pinned_dev_set_1_file_is_read(self):
         import hashlib
