@@ -1,6 +1,6 @@
 """SYNTH-1 unit tests (dev-only, opt-in). Synthetic protocols only: no real traffic, no family names.
-When the shared profile/1 compiler is importable (research/evo/edv0/profile1, PR #489), every emitted profile must pass its
-canonical() check and its reference semantics must agree with the structure predicates on synthetic messages."""
+The agreement check against the shared profile/1 compiler needs that compiler (PR #489, not on main yet): it lives in
+envcheck_synth.py, which unittest discovery does not collect, and is run by hand with PROFILE1_DIR set."""
 import json
 import os
 import sys
@@ -11,15 +11,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 EDV0 = os.path.dirname(HERE)
 sys.path.insert(0, EDV0)
 from run import synth as SY  # noqa: E402
-
-try:
-    sys.path.insert(0, os.environ.get("PROFILE1_DIR", os.path.join(EDV0, "profile1")))
-    import compile as P1   # noqa: E402
-    if not hasattr(P1, "canonical") or not hasattr(P1, "matches"):
-        P1 = None
-except ImportError:
-    P1 = None
-
 
 # A synthetic binary protocol: magic 0xa5 0x5a, a version byte in {1, 2}, a big-endian u16 total length at offset 3.
 def rec(target="synthetic-proto", conj=None, transport=("tcp",), n_pos=8, **kw):
@@ -235,20 +226,6 @@ class Cli(unittest.TestCase):
             SY.main(["--target", "synthetic-proto", "--structure", p, "--out", out])
             with open(os.path.join(out, "summary.json")) as f:
                 self.assertEqual(json.load(f)["status"], "abstain")
-
-
-@unittest.skipUnless(P1 is not None, "shared profile/1 compiler not importable (research/evo/edv0/profile1, PR #489)")
-class AgainstTheSharedCompiler(unittest.TestCase):
-    def test_profiles_are_canonical_and_agree_with_the_structure(self):
-        msgs = [msg(1), msg(2, b"abcdef"), msg(3), msg(1)[:-1], b"\x00" + msg(1)[1:], msg(1) + b"z", b"", b"\xa5"]
-        for cand in SY.candidates([rec(transport=("tcp", "udp"))]):
-            doc, dropped = SY.to_profile("synthetic-proto", cand)
-            self.assertEqual(dropped, [])
-            can = P1.canonical(doc)
-            for t in ("udp",):     # UDP: whole datagram (TCP frames by the lenfield, checked by the compiler's own tests)
-                for m in msgs:
-                    want = any(all(holds(p, t, m) for p in cl) for cl in cand["clauses"])
-                    self.assertEqual(bool(P1.matches(can, t, m)), want, (cand["rank"], m.hex()))
 
 
 if __name__ == "__main__":

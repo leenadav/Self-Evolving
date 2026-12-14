@@ -1,6 +1,6 @@
 """SYNTH-1: profile synthesis for a family whose detection rules are absent (dev-only, opt-in, default off).
 
-Design: /mnt/project-files/edv0/synth/SYNTH0_DESIGN.md (rev 0.5, CF-accepted for code). Input: the `structure/1` records for a target
+Design: /mnt/project-files/edv0/synth/SYNTH0_DESIGN.md (rev 0.6, sha c0073d87, CF-accepted). Input: the `structure/1` records for a target
 label T (research/evo/edv0/structure/struct0.py; rev 1.1 single record, or the rev 2 list: un-split record first, then sub-cluster
 records with a "cluster" key). Nothing else describing the family is read: no traffic rows, no tree files.
 Output: up to CAP candidate profiles, each a shared `profile/1` document (SYNTH-B's schema). The ONE compiler

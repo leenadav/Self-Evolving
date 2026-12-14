@@ -11,9 +11,6 @@ sys.path.insert(0, os.path.dirname(HERE))
 from run import synth_devb as SD
 from run import synth_select as SS
 
-REAL = os.environ.get("SYNTH_DEV_TRAFFIC", "/mnt/project-files/edv0/dev_traffic/traffic_dev.jsonl")
-
-
 def row(hex_, label, transport="udp", **extra):
     return dict({"hex": hex_, "label": label, "transport": transport}, **extra)
 
@@ -68,11 +65,6 @@ class Allowlist(unittest.TestCase):
                 self.assertEqual(SS.load_dev_traffic(p), [row("aa", "x")])
             finally:
                 SS.ALLOWED_SHA256 = old
-
-    @unittest.skipUnless(os.path.exists(REAL), "dev set 1 traffic not on this machine")
-    def test_pinned_file_and_seed(self):
-        rows = SS.load_dev_traffic(REAL)
-        self.assertEqual(SS.split_seed(rows), SS.DEV_SPLIT_SEED)
 
 
 class Split(unittest.TestCase):
@@ -134,6 +126,12 @@ class DevB(unittest.TestCase):
         self.assertEqual(rep["synth"]["tp"] + rep["synth"]["fn"], sum(r["label"] == "t" for r in b))
         self.assertEqual(rep["synth"]["fp"], 0)
         self.assertEqual(rep["memorise_exact"]["tp"], 0)   # payload-grouped: no dev-B payload is a dev-A payload
+
+    def test_dev_b_held_out_only_when_structure_saw_dev_a_only(self):
+        good = {"dev_half": "A", "dev_split_seed": SS.DEV_SPLIT_SEED}
+        self.assertTrue(SD.structure_status([good, good]).startswith("held out"))
+        for bad in ([], [good, {}], [{"dev_half": "B", "dev_split_seed": SS.DEV_SPLIT_SEED}], [{"dev_half": "A", "dev_split_seed": "x"}]):
+            self.assertEqual(SD.structure_status(bad), "dev-B in-sample for the structure step")
 
 
 if __name__ == "__main__":

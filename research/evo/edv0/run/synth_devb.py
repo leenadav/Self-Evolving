@@ -2,10 +2,12 @@
 
 Scores ONE chosen candidate profile/1 document ONCE on dev-B, next to MEMORISE (exact-payload lookup of the dev-A positives) and
 its prefix variant (a dev-B flow matches when a dev-A positive payload is a prefix of it, or it is a prefix of one). Same loader,
-allowlist and split as synth_select.py. Refuses to run twice into the same output directory (one shot). Counts only.
+allowlist and split as synth_select.py. Refuses to run twice into the same output directory and appends one line per scoring to
+a ledger (one shot). States whether dev-B is held out or in-sample for the structure step (KH R-S1). Counts only.
 """
 import json
 import os
+import time
 
 try:
     from . import synth_select as SS
@@ -26,6 +28,13 @@ def memorise(dev_a, target):
     return exact, prefix
 
 
+def structure_status(manifests):
+    """KH condition R-S1: dev-B counts as held out only when every structure/1 record was induced on dev-A rows alone, i.e.
+    each structure manifest states dev_half "A" with this split's seed. Otherwise dev-B is in-sample for the structure step."""
+    ok = bool(manifests) and all(m.get("dev_half") == "A" and m.get("dev_split_seed") == SS.DEV_SPLIT_SEED for m in manifests)
+    return "held out (structure induced on dev-A only)" if ok else "dev-B in-sample for the structure step"
+
+
 def report(doc, rows, target, matches):
     dev_a, dev_b = SS.dev_split(rows)
     exact, prefix = memorise(dev_a, target)
@@ -41,6 +50,9 @@ def main(argv=None):
     ap.add_argument("--target", required=True)
     ap.add_argument("--traffic", required=True)
     ap.add_argument("--profile", required=True, help="the chosen candidate (select.json 'chosen')")
+    ap.add_argument("--structure-manifest", required=True, nargs="+",
+                    help="the manifests of the structure/1 records behind the profile (which rows built them; KH R-S1)")
+    ap.add_argument("--ledger", required=True, help="one-shot ledger: one appended line per dev-B scoring")
     ap.add_argument("--out", required=True)
     ap.add_argument("--profile1", default=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "profile1"))
     a = ap.parse_args(argv)
@@ -51,16 +63,24 @@ def main(argv=None):
         doc = canonical(json.load(f))
     if doc["label"] != a.target:
         raise SS.Refused("the profile is for another label")
-    rep = dict(report(doc, SS.load_dev_traffic(a.traffic), a.target, matches),
+    smans = []
+    for p in a.structure_manifest:
+        with open(p) as f:
+            smans.append(json.load(f))
+    rep = dict(report(doc, SS.load_dev_traffic(a.traffic), a.target, matches), dev_b_status=structure_status(smans),
                tool="run/synth_devb.py", status="dev, R, record-only", sentences=list(SS.SENTENCES))
     man = {"tool": "run/synth_devb.py", "tool_sha256": SS._sha_file(__file__), "compiler_sha256": SS._sha_file(compiler),
-           "read": [{"path": os.path.realpath(p), "sha256": SS._sha_file(p)} for p in (a.traffic, a.profile)]}
+           "read": [{"path": os.path.realpath(p), "sha256": SS._sha_file(p)}
+                    for p in [a.traffic, a.profile] + list(a.structure_manifest)]}
     os.makedirs(a.out, exist_ok=True)
     for name, obj in (("devb.json", rep), ("manifest.json", man)):
         with open(os.path.join(a.out, name), "w") as f:
             json.dump(obj, f, indent=1, sort_keys=True)
             f.write("\n")
-    print(json.dumps({k: rep[k] for k in ("synth", "memorise_exact", "memorise_prefix")}))
+    with open(a.ledger, "a") as f:   # the real one-shot control (KH): every dev-B scoring leaves one line
+        f.write(json.dumps({"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "out": os.path.realpath(a.out),
+                            "profile_sha256": SS._sha_file(a.profile), "dev_b_status": rep["dev_b_status"]}, sort_keys=True) + "\n")
+    print(json.dumps({k: rep[k] for k in ("synth", "memorise_exact", "memorise_prefix", "dev_b_status")}))
 
 
 if __name__ == "__main__":
