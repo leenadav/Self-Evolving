@@ -49,7 +49,7 @@ def sha(obj):
     return hashlib.sha256((obj if isinstance(obj, str) else json.dumps(obj, sort_keys=True)).encode("utf-8")).hexdigest()
 
 
-RECORD_ONLY_TRACE_KEYS = ("chunk_wall_s", "parent_chunk_timing")   # HANG-3 timing: written to the ledger, never part of an evidence id
+RECORD_ONLY_TRACE_KEYS = ("chunk_wall_s",)   # HANG-3 timing: written to the ledger, never part of an evidence id
 
 
 def trace_id(tr):
@@ -534,8 +534,8 @@ class Run(object):
                 row.update(built=False, build_failed=True)
                 self.meter(gid, {"builds": 1, "replays": 0}, charged=False)
                 continue
-            dv = self.ad.dev_verify(b["artifact"], ty["m1"], run_go_test=False) if "run_go_test" in inspect.signature(self.ad.dev_verify).parameters \
-                else self.ad.dev_verify(b["artifact"], ty["m1"])
+            dv = self._dev_verify(gid, b["artifact"], ty["m1"], run_go_test=False) if "run_go_test" in inspect.signature(self.ad.dev_verify).parameters \
+                else self._dev_verify(gid, b["artifact"], ty["m1"])
             self._park_extra(gid, slots)
             tr = dv.get("trace") or {}
             row.update(built=True, harm=tr.get("harm"), regressions=tr.get("regressions"), collisions=tr.get("collisions"),
@@ -721,6 +721,19 @@ class Run(object):
         except ValueError:
             return None
 
+    _dev_gap = None
+
+    def _dev_verify(self, gap_id, artifact, m1, **kw):
+        """The one place the driver calls the adapter's dev_verify. HANG-3: afterwards, log every parent measurement the adapter
+        made in it (event parent_chunk_timing, metered, never charged), so a fresh measurement is never lost whichever path or
+        which of dev_check's two calls made it. With --parent-relative-cap off the adapter queues nothing and nothing is written."""
+        dv = self.ad.dev_verify(artifact, m1, **kw)
+        take = getattr(self.ad, "take_parent_timings", None)
+        for pt in (take() if take else []):
+            self.store.append("verification", "acquired", {"stage": "parent_chunk_timing", "gap": gap_id,
+                                                           "anchor_sha256": pt["anchor_sha256"], "parent_timing": pt})
+        return dv
+
     def dev_check(self, artifact, m1):
         """dev_verify, cheap part first: when the adapter can skip its Go tests, run them only for a candidate that already
         passes on dev traffic (the verdict is the same; only the order of the two checks changes)."""
@@ -730,11 +743,11 @@ class Run(object):
         if "observations" not in params:
             kw = {}
         if "run_go_test" not in params:
-            return self.ad.dev_verify(artifact, m1, **kw)
-        dv = self.ad.dev_verify(artifact, m1, run_go_test=False, **kw)
+            return self._dev_verify(self._dev_gap, artifact, m1, **kw)
+        dv = self._dev_verify(self._dev_gap, artifact, m1, run_go_test=False, **kw)
         if dv["verdict"] != C.VALID:
             return dv
-        return self.ad.dev_verify(artifact, m1, run_go_test=True, **kw)
+        return self._dev_verify(self._dev_gap, artifact, m1, run_go_test=True, **kw)
 
     @staticmethod
     def submittable(dv):
@@ -875,12 +888,9 @@ class Run(object):
                     continue
                 if r == "cut":
                     break
+            self._dev_gap = gap["id"]   # the gap a parent_chunk_timing event made inside dev_check is logged under
             dv = self.dev_check(c["artifact"], m1)
             tr = dv.get("trace") or {}
-            if tr.get("parent_chunk_timing"):   # HANG-3: the anchor's 3-pass timing, once per anchor (metered, not charged)
-                self.store.append("verification", "acquired", {"stage": "parent_chunk_timing", "gap": gap["id"],
-                                                               "anchor_sha256": tr["parent_chunk_timing"]["anchor_sha256"],
-                                                               "parent_timing": tr["parent_chunk_timing"]})
             self.charge("candidate_verified", candidate_id=c["candidate_id"], verdict=dv["verdict"],
                         **({"chunk_wall_s": tr["chunk_wall_s"]} if "chunk_wall_s" in tr else {}),
                         meters={"builds": 1, "replays": tr.get("inputs"), "observed_values": tr.get("inputs"),

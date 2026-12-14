@@ -356,6 +356,11 @@ class ProtocolAdapter(object):
         cache[key] = rec
         return rec, True
 
+    def take_parent_timings(self):
+        """The parent_chunk_timing records measured since the last call (HANG-3), oldest first; the driver logs each one."""
+        out, self._prc_unlogged = self.__dict__.get("_prc_unlogged", []), []
+        return out
+
     def projections(self, artifact, call_cap=None, chunk_caps=None, chunk_walls=None):
         """{input_id: projection} for every staged input, cached by the artifact's sha256. call_cap (seconds per replay call, default None =
         replay_timeout_s) is passed only by dev_verify, for the --replay-call-cap opt-in."""
@@ -787,13 +792,13 @@ class ProtocolAdapter(object):
         info = self.built.get(artifact)
         anchor = self.current_build()
         before = self.projections(anchor, call_cap=self.replay_call_cap)
-        prc, kw, extra = bool(self.parent_relative_cap), {}, {}
+        prc, kw = bool(self.parent_relative_cap), {}
         walls = [] if (prc or self.chunk_walls) else None
         if prc:
             pt, fresh = self.parent_chunk_timing(anchor)
             kw["chunk_caps"] = pt["chunk_cap_s"]
-            if fresh:
-                extra["parent_chunk_timing"] = pt
+            if fresh:   # queued, not put in the trace: the driver drains it after ANY dev_verify call (take_parent_timings)
+                self.__dict__.setdefault("_prc_unlogged", []).append(pt)
         if walls is not None:
             kw["chunk_walls"] = walls
         try:
@@ -804,7 +809,7 @@ class ProtocolAdapter(object):
             # charges it like any dev check; its own record key is trace["replay_timeout"].
             return {"verdict": "UNKNOWN", "label": "replay timeout", "replay_pass": False, "authorizes": False, "witnesses": [],
                     "trace": {"replay_timeout": dict({"seconds": e.timeout, "artifact_sha256": B.sha_file(artifact)},
-                                                     **({"chunk_wall_s": walls} if walls is not None else {})), **extra, "inputs": len(self.meta),
+                                                     **({"chunk_wall_s": walls} if walls is not None else {})), "inputs": len(self.meta),
                               "anchor_sha256": B.sha_file(anchor), "artifact_sha256": B.sha_file(artifact), "replay_pass": False,
                               "go_test": {"result": "skipped"}}}
         gap_ids = set(i for i in self._gap_ids(gap) if i in self.by_id)
@@ -863,7 +868,6 @@ class ProtocolAdapter(object):
         trace["local_verify"] = self.local_go_test if run_go_test else "off"
         if walls is not None:
             trace["chunk_wall_s"] = walls
-        trace.update(extra)
         trace["replay_pass"] = replay_ok
         # replay_pass is the explicit field a driver keys "submit to the gate" on when local verify is off (CF, 30 Nov); only the
         # gate's verdict admits.

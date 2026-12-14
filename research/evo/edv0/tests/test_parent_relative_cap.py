@@ -134,7 +134,7 @@ class DevVerifySpy(unittest.TestCase):
             seen, dv1, _ = self._spy(ad, hang, {})
             self.assertEqual(seen, [("hanging_artifact", 300, []), ("hanging_artifact", 300, [])])
             self.assertNotIn("chunk_wall_s", dv1["trace"])
-            self.assertNotIn("parent_chunk_timing", dv1["trace"])
+            self.assertEqual(ad.take_parent_timings(), [])
 
     def test_chunk_walls_only_records(self):
         with tempfile.TemporaryDirectory() as d:
@@ -143,7 +143,7 @@ class DevVerifySpy(unittest.TestCase):
             seen, dv1, _ = self._spy(ad, hang, {"chunk_walls": True})
             self.assertEqual(seen[0], ("hanging_artifact", 300, ["chunk_walls"]))
             self.assertEqual(dv1["trace"]["chunk_wall_s"], [0.5])
-            self.assertNotIn("parent_chunk_timing", dv1["trace"])
+            self.assertEqual(ad.take_parent_timings(), [])
 
     def test_flag_on_parent_measured_once_candidate_capped_anchor_not(self):
         with tempfile.TemporaryDirectory() as d:
@@ -154,9 +154,11 @@ class DevVerifySpy(unittest.TestCase):
             self.assertEqual(anchor, [("anchor", 300, ["chunk_walls"])] * 3)          # 3 parent passes, once; the cached anchor projection is not replayed
             cand = [s for s in seen if s[0] == "hanging_artifact"]
             self.assertEqual(cand, [("hanging_artifact", 300, ["chunk_caps", "chunk_walls"])] * 2)
-            pt = dv1["trace"]["parent_chunk_timing"]
-            self.assertEqual((pt["parent_c_s"], pt["chunk_cap_s"]), ([0.5], [10]))
-            self.assertNotIn("parent_chunk_timing", dv2["trace"])                     # not re-measured for the same anchor
+            pts = ad.take_parent_timings()                                            # queued once, never in a trace
+            self.assertEqual([(pt["parent_c_s"], pt["chunk_cap_s"]) for pt in pts], [([0.5], [10])])
+            self.assertEqual(ad.take_parent_timings(), [])                            # drained; not re-measured for the same anchor
+            self.assertNotIn("parent_chunk_timing", dv1["trace"])
+            self.assertNotIn("parent_chunk_timing", dv2["trace"])
 
     def test_timeout_record_carries_completed_walls(self):
         with tempfile.TemporaryDirectory() as d:
@@ -174,14 +176,16 @@ class InTheRun(unittest.TestCase):
     def _ledger(self, **kw):
         self.setUp()
         real = self.ad.dev_verify
+        self._queue, self._measured = [], False
+        self.ad.take_parent_timings = lambda: [self._queue.pop(0) for _ in list(self._queue)]
 
         def dev(artifact, gap, **k):
             dv = real(artifact, gap, **k)
             if getattr(self.ad, "chunk_walls", False) or getattr(self.ad, "parent_relative_cap", False):
                 dv["trace"]["chunk_wall_s"] = [0.1]
-            if getattr(self.ad, "parent_relative_cap", False) and not getattr(self, "_measured", False):
-                self._measured = True
-                dv["trace"]["parent_chunk_timing"] = {"anchor_sha256": "a" * 64, "parent_c_s": [0.1], "chunk_cap_s": [10]}
+            if getattr(self.ad, "parent_relative_cap", False) and not self._measured:
+                self._measured = True   # like the adapter: the first dev_verify of an anchor queues one measurement
+                self._queue.append({"anchor_sha256": "a" * 64, "parent_c_s": [0.1], "chunk_cap_s": [10]})
             return dv
         self.ad.dev_verify = dev
         E.Run(self.ad, self.gate, self.log, cand_cap=40, **kw).run(max_rounds=10, need=99)
@@ -210,8 +214,39 @@ class InTheRun(unittest.TestCase):
         off = ev(self._ledger())
         self.assertTrue(off)
         self.assertEqual(ev(self._ledger(chunk_walls=True)), off)
-        self._measured = False
         self.assertEqual(ev(self._ledger(parent_relative_cap=True)), off)
+
+    def test_measurement_in_dev_checks_first_call_is_logged(self):
+        # CF 13:08Z: a fresh measurement can happen on a dev_verify call whose trace the main loop never sees (dev_check's first,
+        # replay-only call of a dev-passer; the typed-term builds). Every call goes through Run._dev_verify, which drains the queue.
+        self.setUp()
+        r = E.Run(self.ad, self.gate, self.log, cand_cap=40, parent_relative_cap=True)
+        q, calls = [], []
+        self.ad.take_parent_timings = lambda: [q.pop()] if q else []
+
+        def dev(artifact, m1, run_go_test=True, **k):
+            calls.append(run_go_test)
+            if len(calls) == 1:          # the first, replay-only call measures; its trace never reaches the main loop
+                q.append({"anchor_sha256": "b" * 64})
+            return {"verdict": "VALID", "trace": {}}
+        self.ad.dev_verify = dev
+        r._dev_gap = "G1"
+        r.dev_check("art", {"gap_id": "g", "input_cluster": {"input_ids": ["i1"]}})
+        self.assertEqual(calls, [False, True])
+        recs = [x["payload"] for x in S.read_records(self.log) if x["payload"].get("stage") == "parent_chunk_timing"]
+        self.assertEqual([(p["gap"], p["anchor_sha256"]) for p in recs], [("G1", "b" * 64)])
+
+    def test_driver_calls_dev_verify_only_through_the_drain(self):
+        with open(os.path.join(os.path.dirname(E.__file__), "edv0.py")) as f:
+            src = f.read()
+        self.assertEqual(src.count("self.ad.dev_verify("), 1)
+        self.assertIn("dv = self.ad.dev_verify(artifact, m1, **kw)\n        take = getattr(self.ad, \"take_parent_timings\"", src)
+
+    def test_no_row_but_the_event_carries_parent_timing(self):
+        recs = self._ledger(parent_relative_cap=True)
+        carriers = [p.get("stage") or p.get("kind") for p in recs if "parent_chunk_timing" in json.dumps(p)
+                    and p.get("stage") != "parent_chunk_timing"]
+        self.assertEqual(carriers, [])
 
     def test_exclusive_with_replay_call_cap(self):
         with self.assertRaises(ValueError):
