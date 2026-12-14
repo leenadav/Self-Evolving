@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v3.1, 14 Dec 2026 (v3 plus the reference to L and S_L in open item 5), written for the PI. **Not decisive and not frozen.** It needs the CF's review first. Part A, the
+DRAFT v3.2, 14 Dec 2026 (v3.1 plus the red-team wording points on §A5, §A7, §B2 and §B7), written for the PI. **Not decisive and not frozen.** It needs the CF's review first. Part A, the
 Day 4 dev rule, is then hashed into the key holder's ledger on Tue 15 Dec, before any output of the synthesis operator on
 a whole-family dev gap exists. Part B, the counted run, takes effect only with Lee's signature by card (target Fri
 18 Dec), and only if Part A has returned PASS. Counts only. This file names no family. Items owned by another lane are
@@ -118,7 +118,11 @@ An arm that hangs is charged the full cap. Budgets are fixed in the Part A recor
 - The **strongest baseline** is the arm with the most dev families passing among the following:
   - the NEWPROTO-ARMS (signature extraction, prefix matcher) **[D: Baselines]**;
   - CONVENTIONAL;
-  - **MEMORISE-EXACT** and **MEMORISE-PREFIX**, which are exact and prefix lookup tables of the dev-A payloads (RT-0 F1). Ties go to the higher pooled dev-holdout recall, then
+  - **MEMORISE-PREFIX**, a prefix lookup table of the dev-A payloads, and **MEMORISE-NN**, which labels an input that is
+    the same length as a dev-A payload and within Hamming distance 2 of it (RT-0 F1).
+
+  **MEMORISE-EXACT** is reported as a sanity row only and is not eligible. On payload-grouped splits it scores 0 by
+  construction, so a 0 there is not evidence that the engine beats a real baseline. Ties go to the higher pooled dev-holdout recall, then
   to the listed order. It is chosen by this rule on dev and is never recomputed after the draw.
 - **PASS** requires all of:
   1. The engine passes at least 2 of the 3 dev families.
@@ -140,8 +144,10 @@ An arm that hangs is charged the full cap. Budgets are fixed in the Part A recor
 ### A7. Keeping the counted pool clean (RT-0 F6)
 - Acquisition and synthesis dev work uses only burned families.
 - Any run that touches all families (for example dev_traffic_full or the full cases.json) is declared in its PR.
-- Before the draw, the KH lists, counts only, every unburned family whose rows any synthesis or acquisition dev run has
-  read. Those families are infeasible (§B2 d). This is a structural exclusion, made before the draw.
+- Before the draw, the KH lists, counts only, every unburned family that a synthesis or acquisition dev run used as a
+  target (as positives), or whose per-label results a builder inspected. Those families are infeasible (§B2 d).
+- A family seen only as a negative, for example in the control sample of all families that make_traffic adds to every
+  dev file, stays feasible. This is a structural exclusion, made before the draw.
 
 ## Part B: the counted run (signed by Lee, target Fri 18 Dec)
 
@@ -169,7 +175,8 @@ not reachable under the current gate. This is not a failure of the engine.
     dev families as its self-test.
   - (b) The holdout minimum (§B3) can be met.
   - (c) The whole-family removal builds offline and leaves every other family's frozen answers unchanged on D0.
-  - (d) No synthesis or acquisition dev run has read the family's rows (§A7).
+  - (d) The family was never a synthesis or acquisition dev target, and no builder inspected its per-label results
+    (§A7).
 - **Draw:** one family, chosen by a salted order over the feasible set. The salt is committed in the KH ledger before S_L
   runs.
 - If no family is feasible, there is no draw. The report gives the counts.
@@ -240,8 +247,9 @@ and one-sided, with no normal approximation. Per-input outcomes within one famil
 is a pre-named decision line, not a population inference. The report says so.
 
 ### B7. Negative control (inside the same counted run)
-- It uses the same engine, budget and gate. The dev split's labels are permuted, with a seed committed before the draw:
-  the same number of inputs carry F's token, chosen at random among the F inputs and the shared negatives.
+- It uses the same engine, budget and gate. The real F inputs are removed from the control's dev split. The same number
+  of inputs as F's dev split then carry F's token, drawn at random from the shared negatives only, with a seed committed
+  before the draw. This makes the control a pure null: no true F input carries the token.
 - The gate must admit nothing. Any admission in the control fails point 5, and it blocks any further counted use of the
   gate until the cause is found and cleared by the CF.
 
