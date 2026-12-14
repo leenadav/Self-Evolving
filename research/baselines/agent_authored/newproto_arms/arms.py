@@ -2,18 +2,20 @@
 """NEWPROTO-ARMS: no-engine baselines that add a whole new family from labelled dev flows (plan
 edv0/newproto_arms/PLAN_NEWPROTO_ARMS.md rev 0, cb0dbed1, CF-accepted 14 Dec 16:58Z with rulings (a)-(c) and additions 1-5).
 
-Every arm reads ONLY hex, transport and label of the dev rows (Day 4 REV 3 section 2 / A5), emits ONE profile/1 document
+Every arm reads ONLY hex, transport and label of the dev rows (Day 4 REV 5 section 2 / A5), emits ONE profile/1 document
 (SYNTH-B's shared format), and is judged through the ONE shared compiler (research/evo/edv0/profile1/compile.py). The dev check
 of a candidate = the compiler's reference semantics (compile.matches) replayed on the dev rows: FP = 0 on N and recall >= 0.80
-on P (in-sample, as for every entrant; CF ruling (b)). One charged check = one candidate profile (CF ruling (c)); B = 64.
+on P (in-sample, as for every entrant; CF ruling (b)). One charged check = one compiled profile (CF ruling (c)); B = 64. MEMORISE and STRUCT0-ALONE
+search nothing and are charged their one compiled profile (CF 14 Dec 17:31Z); a profile the compiler refuses is not compiled
+and not charged.
 
 Arms (deterministic; no engine, no LLM, no network):
-  MEMORISE        lookup entries: every distinct P payload, near 2 (Day 4 NEAR); 0 checks
+  MEMORISE        lookup entries: every distinct P payload, near 2 (Day 4 REV 5 section 1a NEAR); 1 check
   FIXED-PREFIX    the common byte prefix of P per transport, lengths L..1 (L <= 32, the schema's bytes limit), kept only if it
                   matches no N payload of that transport; longest first; first passing candidate profile
   SIG-OFFSET      tokens (offset 0..15, 1..4 bytes) with support >= 90% in P and 0 in N per transport; conjunctions of the
                   top-k ranked tokens (k = 1..4), then each 2-subset of the top 4; first passing candidate profile
-  STRUCT0-ALONE   the Synthesis lane's frozen structure/1 conjunction converted one-to-one into profile/1; 0 checks; any
+  STRUCT0-ALONE   the Synthesis lane's frozen structure/1 conjunction converted one-to-one into profile/1; 1 check; any
                   predicate the converter cannot map makes the arm abstain, with the reason logged (never dropped)
 
     python3 -B arms.py --compiler DIR --traffic FILE --target LABEL --arm ARM --out PROFILE.json --manifest MANIFEST.json
@@ -26,8 +28,9 @@ import os
 import random
 import sys
 
-# Exposure rule (Day 4 REV 3 section 1b; PI 17:04Z): the only traffic file a builder may read is dev set 1, by content sha.
+# Exposure rule (Day 4 REV 5 section 1b, unchanged since rev 3; PI 17:04Z): the only traffic file a builder may read is dev set 1, by content sha.
 ALLOWED_TRAFFIC_SHA256 = {"a2e4836492fda525a33bb181e9f7a0b304e1cae35ae52d41b8d483821e45351f"}   # edv0/dev_traffic/traffic_dev.jsonl
+ONE_SHOT_ARMS = ("MEMORISE", "STRUCT0-ALONE")   # arms that emit one profile with no search
 ROW_KEYS = ("hex", "transport", "label")      # the only keys an arm reads (A5)
 TARGETS = ("lifx-lan", "tacacs-plus", "tplink-smarthome")   # structure/burned_targets.json: the 3 public set-1 labels
 
@@ -257,6 +260,8 @@ def run(C, rows, target, arm, structure=None, permute_seed=None):
             prof = C.canonical(prof)
         except C.ProfileError as e:      # the shared compiler cannot express it: abstain, with the reason
             prof, why = None, "profile/1 refused by the compiler: %s" % e
+    if prof is not None and arm in ONE_SHOT_ARMS:
+        chk.check(prof)                  # the arm's one compiled profile is charged, like every other arm's (CF ruling c)
     if prof is not None:
         tp, fp = chk.score(prof)
         final = {"sha256": C.sha256_profile(prof), "dev_tp": tp, "dev_fp": fp, "n_pos": len(P), "n_neg": len(N)}

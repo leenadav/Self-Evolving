@@ -53,10 +53,17 @@ class Arms(unittest.TestCase):
     def test_memorise_is_a_lookup_of_every_distinct_positive_with_near_2(self):
         r = A.run(C, fixture(), T, "MEMORISE")
         self.assertIsNone(r["abstain"])
-        self.assertEqual(r["checks_used"], 0)
+        self.assertEqual(r["checks_used"], 1)
         self.assertEqual(len(r["profile"]["lookup"]), 10)
         self.assertTrue(all(e["near"] == 2 and e["transport"] == "udp" for e in r["profile"]["lookup"]))
         self.assertEqual(r["profile"]["clauses"], [])
+
+    def test_memorise_on_tcp_abstains_with_the_compiler_reason_and_is_not_charged(self):
+        rows = [row(i, "tcp", "beef%04x" % i, T) for i in range(5)] + [row(9, "tcp", "0001", "other")]
+        r = A.run(C, rows, T, "MEMORISE")
+        self.assertIsNone(r["profile"])
+        self.assertIn("profile/1 refused by the compiler", r["abstain"])
+        self.assertEqual(r["checks_used"], 0)
 
     def test_fixed_prefix_finds_the_longest_negative_free_prefix(self):
         r = A.run(C, fixture(), T, "FIXED-PREFIX")
@@ -95,7 +102,7 @@ class Struct0(unittest.TestCase):
     def test_maps_one_to_one(self):
         r = A.run(C, fixture(), T, "STRUCT0-ALONE", structure=self.ST)
         self.assertIsNone(r["abstain"])
-        self.assertEqual(r["checks_used"], 0)
+        self.assertEqual(r["checks_used"], 1)
         atoms = r["profile"]["clauses"][0]["atoms"]
         self.assertEqual(len(atoms), 2)
 
