@@ -37,8 +37,15 @@ TIMING_KEYS = frozenset([
     # the isolated gate's responses and records (research/evo/gate), when a run stores them
     "time", "elapsed_s", "jobs_cpu_s", "learner_reported_cpu_s", "gate_verify_cpu_s", "gate_verify_elapsed_s", "gate_jobs_cpu_s",
     "ctime_ns",
+]) | frozenset([
+    # ADDED after 14 Dec (names that never existed under the old regex, so no recorded identity rested on them; they need not match
+    # OLD_TIMING): HANG-3 measured chunk walls and the parent timing record (--chunk-walls / --parent-relative-cap)
+    "chunk_wall_s", "parent_timing",
 ])
+ADDED_TIMING_KEYS = frozenset(["chunk_wall_s", "parent_timing"])
 KEEP_SECONDS_UNDER = frozenset(["replay_timeout"])   # {"replay_timeout": {"seconds": <the configured cap>}}: configuration, kept
+# (under --parent-relative-cap that cap is derived from measured parent walls: an OFF-vs-ON or ON-vs-ON comparison strips it, as
+# step12/HANG3_PLAN.md section 3 says)
 # Keys whose names look like timing (they match OLD_TIMING) but are deterministic and intentionally COMPARED: counts, flags and
 # configured limits. A key the code writes that looks like timing must be in TIMING_KEYS or here: tests/test_norm_inventory.py
 # scans edv0 run/, core/, adapter/ and research/edv0/harness (and a toy run's ledger) and fails at PR time on an unlisted one.

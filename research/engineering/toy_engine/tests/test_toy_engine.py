@@ -23,7 +23,7 @@ class TestToy(unittest.TestCase):
 
     def test_key_not_in_interface(self):
         d = tempfile.mkdtemp(); T.instantiate(SPEC, d)
-        iface = open(d + "/interface.json").read()
+        iface = open(d + "/interface.json").read().replace(d, "<TMP>")   # the random temp dir name can hold "d0" (CI 14 Dec)
         self.assertNotIn("keys", iface); self.assertNotIn("d0", iface)
         self.assertEqual(sum(1 for a in json.load(open(d + "/interface.json"))["executor"] if a == "{input}"), 1)
         shutil.rmtree(d)

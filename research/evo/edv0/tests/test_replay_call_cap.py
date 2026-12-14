@@ -87,7 +87,8 @@ class CallCap(unittest.TestCase):
         src = open(os.path.join(os.path.dirname(HERE), "adapter", "protocol", "adapter.py")).read().split("\n")
         verify = [l for l in src if "OB.project_bytes" in l and "call_cap" in l]
         self.assertEqual(len(verify), 1)   # the one project_bytes call that takes the cap lives in projections()
-        self.assertEqual(OB.run_cases.__defaults__, (300,))
+        # the default timeout stays 300; HANG-3's chunk_caps / chunk_walls default to None (off)
+        self.assertEqual(OB.run_cases.__defaults__, (300, None, None))
 
 
 if __name__ == "__main__":
