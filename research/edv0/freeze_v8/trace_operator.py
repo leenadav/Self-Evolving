@@ -21,6 +21,10 @@ and launch are the same; these were hard-coded there and are inputs here:
                     --scrub-config provision refuses, unless --dev-no-scrub says this is a dev rehearsal with no removed family
                     (logged). The path check (--forbid-*) is not enough alone: F's text can sit in files no list names.
   run               refuses unless provision left a scrub record (op/<name>_scrub.txt); a skipped scrub needs --dev-no-scrub again
+  --counted         run: refuses a skipped scrub record and --dev-no-scrub (CF condition a)
+  tree shas         provision records the tree sha of the scrubbed source (op/clone) and of the learner's copy (must be equal);
+                    run refuses if the copy changed before start, and records it after the run (op/<name>_trees.json; equal
+                    to the start unless an admission edited the clone, which the record lists) (CF condition b)
   .git              is always forbidden in the learner clone (KH condition b), in addition to the custody list
   --name            the learner work-dir name (default v8); the ledger is copied to TOP/op/<name>.run.jsonl
 Mount record (CF rule E3/R6): provision writes TOP/op/<name>_mount.json with the filesystem type of the learner work dir as the
@@ -258,6 +262,11 @@ def provision(a):
         os.chown(dp, LEARNER_UID, LEARNER_UID)
         for n in fns:
             os.chown(os.path.join(dp, n), LEARNER_UID, LEARNER_UID)
+    src_sha, copy_sha = tree_sha(os.path.join(top, "op", "clone")), tree_sha(os.path.join(w, "clone"))
+    if src_sha != copy_sha:
+        sys.exit("provision refused: the learner copy %s differs from the scrubbed source %s" % (copy_sha[:16], src_sha[:16]))
+    with open(os.path.join(top, "op", "%s_trees.json" % a.name), "w") as f:
+        json.dump({"scrubbed_source": src_sha, "learner_copy_at_provision": copy_sha}, f, indent=1, sort_keys=True)
     mnt = mount_of(w)
     with open(os.path.join(top, "op", "%s_mount.json" % a.name), "w") as f:
         json.dump({"learner_work": w, "host_mount": mnt}, f, sort_keys=True)
@@ -265,13 +274,36 @@ def provision(a):
                       "scrub": scrub, "learner_work_mount": mnt, "pins": S.pins(os.path.join(top, "root"))}, default=str)[:3000])
 
 
-def scrub_gate(top, name, dev_no_scrub):
+def tree_sha(root):
+    """sha256 over the sorted (relative path, kind, sha256 of bytes or link target) of every entry under ROOT. Operator-side
+    identity of the learner clone source and its copy (CF condition b on #483)."""
+    import hashlib
+    h = hashlib.sha256()
+    for dp, dns, fns in os.walk(root):
+        dns.sort()
+        for n in sorted(fns + [d for d in dns if os.path.islink(os.path.join(dp, d))]):
+            p = os.path.join(dp, n)
+            rel = os.path.relpath(p, root)
+            if os.path.islink(p):
+                h.update(b"L\0" + rel.encode() + b"\0" + os.readlink(p).encode() + b"\n")
+            elif os.path.isfile(p):
+                with open(p, "rb") as f:
+                    h.update(b"F\0" + rel.encode() + b"\0" + hashlib.sha256(f.read()).hexdigest().encode() + b"\n")
+    return h.hexdigest()
+
+
+def scrub_gate(top, name, dev_no_scrub, counted=False):
     """KH condition (a) on #483: `run` needs provision's scrub record. A passed SCRUB-1 report, or (dev rehearsal only) a
-    --dev-no-scrub record AND --dev-no-scrub again at run time. Returns the record line."""
+    --dev-no-scrub record AND --dev-no-scrub again at run time. A --counted run refuses a skipped scrub and --dev-no-scrub
+    outright (CF condition a). Returns the record line."""
+    if counted and dev_no_scrub:
+        raise SystemExit("run refused: --counted with --dev-no-scrub")
     p = os.path.join(top, "op", "%s_scrub.txt" % name)
     if not os.path.isfile(p):
         raise SystemExit("run refused: no scrub record %s (provision did not pass)" % p)
     rec = open(p).read().strip()
+    if rec.startswith("NOT RUN") and counted:
+        raise SystemExit("run refused: --counted, but the scrub was skipped at provision")
     if rec.startswith("NOT RUN") and not dev_no_scrub:
         raise SystemExit("run refused: the scrub was skipped at provision (--dev-no-scrub); a run without it must say --dev-no-scrub too")
     return rec
@@ -280,7 +312,12 @@ def scrub_gate(top, name, dev_no_scrub):
 def launch(a, probe):
     top = os.path.abspath(a.top)
     if not probe:
-        scrub_gate(top, a.name, a.dev_no_scrub)
+        scrub_gate(top, a.name, a.dev_no_scrub, a.counted)
+        trees = json.load(open(os.path.join(top, "op", "%s_trees.json" % a.name)))
+        now = tree_sha(os.path.join(top, "root", "learner", a.name, "clone"))
+        if now != trees["learner_copy_at_provision"]:
+            raise SystemExit("run refused: the learner clone changed since provision (%s vs %s)" % (now[:16], trees["learner_copy_at_provision"][:16]))
+        trees["learner_copy_at_run_start"] = now
     S = gate_mod(a.gate)
     root, code = os.path.join(top, "root"), os.path.join(top, "code")
     argv = [os.path.join(code, "v8_probe.py"), a.name] if probe else run_argv(code, root, a.name, a)
@@ -301,8 +338,15 @@ def launch(a, probe):
                               "protocols_md_sha256": meta.get("protocols_md_sha256"), "gate_timeout_s": recs[0].get("gate_timeout_s"),
                               "run_end": recs[-1] if recs[-1].get("stage") == "run_end" else None}, sort_keys=True, default=str)[:4000])
             shutil.copyfile(led, os.path.join(top, "op", "%s.run.jsonl" % a.name))
+            trees["admitted_in_run"] = (recs[-1].get("admitted") if recs[-1].get("stage") == "run_end" else None)
         except (OSError, ValueError, IndexError) as e:
             print("%s: ledger unreadable: %s" % (a.name, e))
+        # after the run: an admission edits the learner's clone, so equality with the start is expected only with no admission
+        trees["learner_copy_after_run"] = tree_sha(os.path.join(root, "learner", a.name, "clone"))
+        trees["after_equals_start"] = trees["learner_copy_after_run"] == trees["learner_copy_at_run_start"]
+        with open(os.path.join(top, "op", "%s_trees.json" % a.name), "w") as f:
+            json.dump(trees, f, indent=1, sort_keys=True)
+        print(json.dumps({"trees": trees}, sort_keys=True))
     sys.exit(1 if res.get("halted") else 0)
 
 
@@ -324,6 +368,7 @@ def parser():
     ap.add_argument("--scrub-config", help="provision: SCRUB-1 custody config (JSON); required unless --dev-no-scrub")
     ap.add_argument("--dev-no-scrub", action="store_true", help="provision and run: dev rehearsal only, no removed family; skips the scrub "
                     "(logged); run then needs it too")
+    ap.add_argument("--counted", action="store_true", help="run: a counted run; refuses a skipped scrub and --dev-no-scrub")
     ap.add_argument("--toolchain", default="/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.4.linux-amd64")
     ap.add_argument("--timeout", type=float, default=8 * 3600.0)
     ap.add_argument("--labels", default="supplied", choices=["supplied", "withheld"])

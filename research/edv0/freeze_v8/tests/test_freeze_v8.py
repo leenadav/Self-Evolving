@@ -162,6 +162,18 @@ class RunNeedsScrub(unittest.TestCase):
             open(os.path.join(td, "op", "v8_scrub.txt"), "w").write('{"hits": 0}\n')
             self.assertEqual(T.scrub_gate(td, "v8", False), '{"hits": 0}')
 
+    def test_counted_refuses_skipped_scrub(self):
+        with tempfile.TemporaryDirectory() as td:
+            os.makedirs(os.path.join(td, "op"))
+            open(os.path.join(td, "op", "v8_scrub.txt"), "w").write("NOT RUN: --dev-no-scrub\n")
+            with self.assertRaises(SystemExit) as cm:
+                T.scrub_gate(td, "v8", False, counted=True)
+            self.assertIn("--counted", str(cm.exception.code))
+            with self.assertRaises(SystemExit):
+                T.scrub_gate(td, "v8", True, counted=True)
+            open(os.path.join(td, "op", "v8_scrub.txt"), "w").write('{"hits": 0}\n')
+            self.assertEqual(T.scrub_gate(td, "v8", False, counted=True), '{"hits": 0}')
+
     def test_launch_refuses_before_any_gate_call(self):
         with tempfile.TemporaryDirectory() as td:
             a = args(top=td, gate=os.path.join(td, "no-gate"), dev_no_scrub=False, name="v8")
@@ -174,6 +186,23 @@ class RunNeedsScrub(unittest.TestCase):
             os.makedirs(os.path.join(td, ".git"))
             a = argparse.Namespace(forbid_clone_path=None, forbid_list=None)
             self.assertEqual(T.forbidden_present(td, T.forbid_list(a)), [".git"])
+
+
+class TreeSha(unittest.TestCase):
+    def test_equal_copies_and_changes(self):
+        with tempfile.TemporaryDirectory() as td:
+            a, b = os.path.join(td, "a"), os.path.join(td, "b")
+            os.makedirs(os.path.join(a, "d"))
+            open(os.path.join(a, "d", "f"), "w").write("x")
+            os.symlink("d/f", os.path.join(a, "l"))
+            import shutil
+            shutil.copytree(a, b, symlinks=True)
+            self.assertEqual(T.tree_sha(a), T.tree_sha(b))
+            open(os.path.join(b, "d", "f"), "w").write("y")
+            self.assertNotEqual(T.tree_sha(a), T.tree_sha(b))
+            before = T.tree_sha(a)
+            os.rename(os.path.join(a, "d", "f"), os.path.join(a, "d", "g"))   # same bytes, other name
+            self.assertNotEqual(T.tree_sha(a), before)
 
 
 class Mount(unittest.TestCase):
