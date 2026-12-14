@@ -14,6 +14,7 @@ becomes correct and no labelled input regresses, changes to a wrong family, or c
 permission-isolated gate (research/evo/gate) through the spool; whether that counts depends on the CF clearing it.
 Writes DIR/run.jsonl (the hash-chained store) and prints the run_end summary."""
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -51,6 +52,24 @@ def config_hint_check(path, holdout):
         sys.exit("--config-hint-traffic refused: %d rows not dev split, %d rows in the holdout file" % (len(bad), len(overlap)))
     return {"path": os.path.basename(path), "sha256": hashlib.sha256(raw).hexdigest(), "rows": len(rows),
             "holdout_checked": bool(holdout), "holdout_overlap": 0, "knowledge": "R, supplied (frozen config/hint parity cases)"}
+
+
+HOOK_CAP = 6   # VS-1 (KH): at most this many supplied hook candidates per run
+
+
+def load_hook(path):
+    """VS-1 --candidate-hook: [{"source", "diff"}] from {"candidates": [...]}; each diff a non-empty unified diff string, at most
+    HOOK_CAP of them. The recorded source is an opaque label (the file's sha256, 8 hex, and the position), never a name or path."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    doc = json.loads(raw)
+    hs = doc.get("candidates") if isinstance(doc, dict) else None
+    if not hs or not all(isinstance(h, dict) and isinstance(h.get("diff"), str) and h["diff"].startswith("--- ") for h in hs):
+        sys.exit("--candidate-hook %s: need {\"candidates\": [{\"source\": ..., \"diff\": \"--- a/...\"}]}" % path)
+    if len(hs) > HOOK_CAP:
+        sys.exit("--candidate-hook %s: %d candidates, at most %d" % (path, len(hs), HOOK_CAP))
+    label = "hook-" + hashlib.sha256(raw).hexdigest()[:8]
+    return [{"source": "%s#%d" % (label, i), "diff": h["diff"]} for i, h in enumerate(hs)]
 
 
 def holdout_check(gate_ad):
@@ -127,6 +146,8 @@ def main():
     ap.add_argument("--timeout-site", action="store_true", help="dev-only, record-only (HANG-2): when a candidate's dev replay hits the replay timeout, its replay_timeout ledger row also records static AST facts about where the edit sits (run/timeout_site.py: enclosing function, loop region and kind); nothing reads it. Default off = byte-identical")
     ap.add_argument("--parent-relative-cap", action="store_true", help="dev-only opt-in (HANG-3, step12/HANG3_PLAN.md rev 1; SELECTED-ON): each replay call (a chunk of up to 400 inputs) of the dev check's CANDIDATE projection is capped at min(300, max(10, 20 x the parent build's wall on that call; max of 3 uncached passes, measured once per parent, metered, not charged)); a call over its cap is a failed, charged check like the 300 s default. Exclusive with --replay-call-cap. Implies --chunk-walls. Default off = byte-identical")
     ap.add_argument("--chunk-walls", action="store_true", help="dev-only, record-only (HANG-3): record the dev check's candidate projection per-call wall seconds (chunk_wall_s) in the candidate_verified charge and replay_timeout records; nothing reads them; dropped by dev_gaps/ledger_norm.py")
+    ap.add_argument("--gap-kind", choices=E.GAP_KINDS, default="none", help="dev-only, record-only (VS-1): name the kind of dev gap in run_start (whole_family = one family's rules removed entirely). Default none = byte-identical")
+    ap.add_argument("--candidate-hook", default=None, help="dev-only (VS-1): JSON file {\"candidates\": [{\"source\": ..., \"diff\": unified diff}]} of externally supplied candidates (a synthesis stub or manual hook until SYNTH-1), tried first on every gap through the same build, dev check and gate; inputs recorded as supplied. Default off = byte-identical")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
@@ -180,6 +201,7 @@ def main():
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
                 threshold_scope="tree" if a.threshold_search == "tree" else "localized", threshold_status=a.threshold_status, threshold_timeout=a.threshold_timeout, probe_triage=a.probe_triage,
                 route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa, replay_timeout_budget=a.replay_timeout_budget, replay_call_cap=a.replay_call_cap, d0_signal_record=a.d0_signal_record, loc_widen=a.loc_widen, timeout_site=a.timeout_site, parent_relative_cap=a.parent_relative_cap, chunk_walls=a.chunk_walls,
+                gap_kind=a.gap_kind, candidate_hook=load_hook(a.candidate_hook) if a.candidate_hook else None,
                 **({"config_hint": dict(ch, option_inputs=len(ad.option_inputs))} if ch else {}))
     print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))
 
