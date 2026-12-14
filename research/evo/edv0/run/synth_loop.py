@@ -6,14 +6,15 @@ of the files it touches, and the change becomes a unified diff against the curre
 candidate (template "synth"): one build and one dev replay, charged against the gap's cap, then the usual dev check, witness
 recheck and gate. There is no SYNTH-specific acceptance rule.
 
-Refusals, each recorded with a reason and never built:
-- nopack (PI ruling): a candidate whose compile would add a content-pack or serve-catalog entry, or touch the content lock.
-  Under R1a the label T is SUPPLIED; the catalog residue of the removed family is a known inflation.
+The compiler runs code-only (PI nopack ruling: catalog=False): no content-pack or serve-catalog entry is written, and the label
+comes from the rule code alone, never from catalog residue. Refusals, each recorded with a reason and never built:
+- nopack (defence in depth): any diff touching pack.json, catalog.json or a lock.json.
 - a diff touching a frozen path (the adapter's own check).
 """
 import difflib
 import hashlib
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -30,6 +31,11 @@ except ImportError:  # run as a script / flat import
 NOPACK = (P1.PACK, P1.CATALOG, "go/internal/content/lock.json")
 FILES = tuple(sorted({P1.FRAMED, P1.HOOK, P1.DISPATCH, P1.PACK, P1.CATALOG} | {v[0] for v in P1.HOOKS.values()}))
 TEMPLATE = "synth"
+SL_NOPACK_RX = re.compile(r"(^|/)(pack\.json|catalog\.json|lock\.json)$")
+
+
+def _diff_paths(diff):
+    return [ln[6:].strip() for ln in diff.splitlines() if ln.startswith("+++ b/") or ln.startswith("--- a/")]
 DECODE = ("text", "json", "tv")   # profile/1 decode atoms (their menu is SUPPLIED designer knowledge)
 
 
@@ -61,18 +67,17 @@ def compile_diff(file_text, doc):
                 with open(p, "w") as f:
                     f.write(text)
         os.makedirs(os.path.join(tmp, os.path.dirname(P1.FRAMED)), exist_ok=True)
-        rep = P1.apply(tmp, [doc])
-        if any(e.get("catalog") != "present" for e in rep["labels"]):
-            return None, rep, "nopack: the compile would add a content-pack or catalog entry"
-        touched = list(rep.get("touched") or [])
-        if any(t in NOPACK for t in touched):
-            return None, rep, "nopack: the compile touches the content pack, catalog or lock"
-        parts = []
-        for rel in touched:
-            with open(os.path.join(tmp, rel)) as f:
-                after = f.read()
+        rep = P1.apply(tmp, [doc], catalog=False)   # code-only (PI nopack ruling): never writes a pack or catalog entry
+        # every file of the sparse copy is compared, not only the report's "touched" list (which never names pack/catalog)
+        changed = []
+        for rel in sorted(set(FILES) | set(rep.get("touched") or [])):
+            p = os.path.join(tmp, rel)
+            after = open(p).read() if os.path.exists(p) else None
             if after != before.get(rel):
-                parts.append(_unified(rel, before.get(rel), after))
+                changed.append((rel, after))
+        if any(rel in NOPACK for rel, _ in changed):   # defence in depth
+            return None, rep, "nopack: the compile touches the content pack, catalog or lock"
+        parts = [_unified(rel, before.get(rel), after) for rel, after in changed]
         return "".join(parts), rep, None
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -104,6 +109,8 @@ def candidates(file_text, knowledge, cap=SY.CAP):
             log["refused"].append({"id": c["id"], "why": "a clause lost every atom"})
             continue
         diff, rep, why = compile_diff(file_text, doc)
+        if not why and any(SL_NOPACK_RX.search(p) for p in _diff_paths(diff)):
+            why = "nopack: the diff touches the content pack, catalog or lock"
         if why:
             log["refused"].append({"id": c["id"], "why": why})
             continue

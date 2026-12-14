@@ -1,4 +1,4 @@
-"""SYNTH-1 in the loop (--synth): synthetic structure records -> compiled diffs on the shared compiler's toy tree; nopack
+"""SYNTH-1 in the loop (--synth): synthetic structure records -> compiled diffs on the shared compiler's toy tree; code-only compile and nopack
 refusal; flag off byte-identical; counted (isolated-gate) refusal; candidates enter the loop's list in the declared place."""
 import os
 import shutil
@@ -70,8 +70,25 @@ class Toy(unittest.TestCase):
             shutil.rmtree(a, ignore_errors=True)
             shutil.rmtree(b, ignore_errors=True)
 
-    def test_label_missing_from_catalog_is_refused_nopack(self):
+    def test_label_missing_from_catalog_compiles_code_only(self):
         cands, log = SL.candidates(self.text, know(srec("newlabel", CONJ)))
+        self.assertTrue(cands)
+        self.assertEqual(log["refused"], [])
+        for c in cands:
+            self.assertNotIn("pack.json", c["diff"])
+            self.assertNotIn("catalog.json", c["diff"])
+        self.assertNotIn("newlabel", self.text(SL.P1.CATALOG))
+
+    def test_a_compile_touching_pack_or_catalog_is_refused(self):
+        real = SL.P1.apply
+
+        def leaky(tree, profiles, catalog=True):
+            return real(tree, profiles, catalog=True)   # as if code-only were ignored: writes pack + catalog, "touched" omits them
+        SL.P1.apply = leaky
+        try:
+            cands, log = SL.candidates(self.text, know(srec("newlabel", CONJ)))
+        finally:
+            SL.P1.apply = real
         self.assertEqual(cands, [])
         self.assertTrue(log["refused"])
         self.assertTrue(all(r["why"].startswith("nopack") for r in log["refused"]))
