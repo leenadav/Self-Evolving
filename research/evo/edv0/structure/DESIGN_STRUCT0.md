@@ -163,3 +163,28 @@ checksum or TLV-walk inference; text protocols get a prefix and a first token on
 2. Should the baseline arms get the same `structure` record? It is code-independent, so giving it to every arm keeps the
    knowledge hash equal; NEWPROTO-ARMS' signature-extraction arm is the natural comparison either way.
 3. Is the stage 1 tool a "tool" under the two-tier review (one light review), with stage 2 under the full review?
+
+## 10. Rev 2 addendum: sub-cluster records (DESIGN, for CF review before code; 14 Dec)
+
+Reason: on the rev 1 run a single conjunction separated few labels, mostly because one label's positives mix several message types
+(different type bytes, different layouts), so no shared const or length field holds. The M1 lane's SYNTH-0 takes a disjunction (one
+clause per record). This is a post-hoc change motivated by the rev 1 result (D6), declared before any rev 2 result.
+
+Rule (fixed here):
+1. Always emit the un-split record (`cluster: null`).
+2. If its `neg_fp > 0`, choose ONE split key, in this order: (a) the lowest-offset `enum` position of the target's positives;
+   (b) else the first byte (offset 0) when it has 2 to 4 distinct values; (c) else the transport, when the positives use both.
+   No key: no sub-clusters. The key is chosen from the positives only, never from negative counts.
+3. Partition the positives by the key's value. Values with fewer than 4 positives are pooled into one `other` part (dropped if it
+   still has fewer than 4). At most 4 parts, kept in order of value (the `other` part last); if more, the 3 largest by count (ties
+   by value) plus `other`.
+4. Infer a full structure/1 record per part with steps 1 to 5, against the WHOLE negative set. A part whose own record still has
+   `neg_fp > 0` is split once more by the same rule (depth 2, again at most 4 parts). No depth 3.
+5. Each sub-cluster record adds `"cluster": {"by": "offset"|"transport", "offset": k|null, "value": v|"other", "depth": 1|2,
+   "parent": <messages_sha256 of the parent part>}`. CV runs per record as before (NEAR-grouped), and the disjunction's own CV is
+   reported on the un-split record as `cv_disjunction` (a held-out positive counts as a hit if any part's conjunction, inferred on the
+   training folds, matches it; same for held-out negatives).
+6. Output file: a JSON list of records for the target (un-split first, then depth-1 parts in order, each followed by its depth-2
+   parts). `--target` writes the list; SYNTH reads the list.
+
+What it cannot fix: mutated `!malformed` negatives that agree with a part on every offset-0 predicate. Those stay as `neg_fp`.
