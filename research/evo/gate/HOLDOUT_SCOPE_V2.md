@@ -1,0 +1,96 @@
+# Gate holdout scope v2 (B2): crediting a protocol family with no usable frozen cases
+
+Status: DRAFT, tier 2. Review order: the KH as falsifier reviews the exact head, then Lee decides by card, then the CF clears it,
+then it can merge. Nothing counted uses it before all four steps.
+
+## Why the v1 gate cannot credit a new family
+
+Two facts about `backend/edv0_backend.py` on main f1cafdd:
+
+1. **Gain is counted only on replayed frozen cases.** Gain counts held-out rows whose case id is in the replay of base
+   `cases.json`. A row with any other id gains 0.
+2. **Every replayed case is under exact retention.** If a case's answer changes, the new answer must pass
+   `migration/parity/compare.py` exactly. That comparator normalizes nothing: reason sentences, evidence tuples and metrics all
+   count.
+
+For a family F whose rules were removed entirely, this leaves no way through:
+
+- If F's frozen cases stay in base, a correct new profile changes their answers without reproducing the reference's exact text,
+  so the result is REJECT B:retention.
+- If F's cases are removed from base, no held-out row is replayed, so gain is 0.
+
+`tests/test_holdout_scope.py::V1Finding` shows the first case.
+
+## What v2 changes (only with `"holdout_scope": "v2"` in criteria)
+
+Each part below follows one of the KH's three conditions (14 Dec).
+
+### 1. Exclusion list
+
+- `provision_edv0(..., holdout_scope={...})` copies a KH-private JSON list of frozen case ids to `private/`. It also writes the
+  list's sha256 to `criteria/backend.json` as `exclude_sha256`, frozen before D0.
+- On every request, the backend refuses the run with `ERROR A:<code>` unless all of these hold:
+  - the list's bytes still hash to `exclude_sha256` (otherwise `exclude-changed`);
+  - every id exists in base `cases.json`;
+  - all ids have one `family_of(label)`, and the list is that family's complete set (otherwise `exclude-not-one-family` or
+    `exclude-incomplete`);
+  - the list has at least `exclude_min` ids.
+- The excluded cases leave the replay input and retention. Every other frozen case stays under the exact comparator.
+- A v1-style held-out row that names an excluded id is `ERROR A:holdout-row-excluded`.
+
+### 2. Own-input rows with opaque labels
+
+- A held-out row may carry `input`, which has the shape of a frozen case's input: `kind` and that kind's fields only. It carries
+  `label` (an opaque token) and `split` (`holdout`, or `dev` for retention only) instead of a case id.
+- Own-input rows are replayed in the same build-replay job as the frozen cases.
+- Opaque ids are given out in an order set by sha256(`opaque_salt` + id), so a row's position does not mark it as held out. The
+  salt lives only in the criteria.
+- The sandboxed job sees inputs only. It never sees a label, the F token, a real id or the salt; the tests check this.
+- Labels are compared at the level of `label_of` (the `application_protocol` of an identified answer, or `!status`).
+  - `f_label` is F's opaque token. The engine learns it only from its labelled dev split.
+  - Any other label is a negative or a decoy. The prereg sets how many of these there are and from which neighbouring
+    families.
+- **Label-level retention** applies to every own-input row, in the holdout and dev splits alike. A row whose label changed from the
+  parent's, and is not the truth, is `REJECT B:holdout-retention n`. The parent never emits F's token, so this rejects every
+  false F label on a negative, which makes the gate's false-positive count on own rows zero.
+- **Empty F holdout:** no holdout row with label `f_label` gives `REJECT B:empty-f-holdout`.
+- **Gain** counts holdout-split rows where the candidate matches the truth and the parent did not, which is the v1 definition.
+  `min_holdout_gain` is unchanged.
+- **Metrics** are logged in the ledger and never shown to the learner: rows, F holdout rows, F true positives, false negatives
+  and false positives, negatives, regressions, and parent F rows that the parent identified as another protocol. The CF computes
+  the prereg's precision and recall bars from these.
+- **Parent cache:** in v2, the parent's cached replay is keyed by the input file as well, so a v1 cache entry never serves a v2
+  request.
+
+### 3. Flags absent
+
+- No v2 code runs. Criteria and bin are the v1 ones, because `holdout_scope.py` is copied only for v2. Verdicts, reasons and
+  metrics are byte-identical to v1.
+- An unknown `holdout_scope` value is `ERROR A:holdout-scope-unknown`.
+- The learner sees no new text: every new reject is class B ("rejected by B"), and every new ERROR is an `A:` code with no
+  family content.
+
+## Evidence (this head)
+
+- `tests/test_holdout_scope.py`: 13 tests pass, with no root and no Go.
+  - Flags-off identity: main's backend (a pinned copy at sha256 727ef124…) and this backend print the same verdict line and
+    write byte-identical metrics on 4 scenarios (accept, retention, no gain, go test).
+  - v2: the new family is credited; a false F label on a negative is rejected; a dev row moved to a wrong label is rejected; an
+    empty F holdout is rejected; no gain is still rejected; three bad exclusion shapes are each an ERROR; retention on other
+    families is still exact.
+- `tests/test_gate_isolation.py`: 26 of 26 pass, as root.
+- `tests/e2e_edv0_backend.py`: the 13-row real backend run with flags off; the result is in the PR.
+
+## Residual risks, by design (for the Lee card)
+
+1. Label-level retention on F's rows is weaker than exact retention. The reason and evidence text of the new profile are not
+   checked, only its label. Every other family keeps exact retention.
+2. Which opaque token is F, and the salt, exist only in KH custody and the criteria. If they leak to the learner, the gate cannot
+   detect it. The protection is custody, plus SCRUB-1 and the KH hash scan.
+
+## Out of scope
+
+- No threshold changes and no change to `min_holdout_gain`.
+- No new learner-visible text.
+- No change to the go test, the length probe, the vacuous guard or the diff scope.
+- The prereg fixes the minimums (dev, gate holdout and scoring groups), the negatives and the precision and recall bars.

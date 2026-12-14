@@ -31,6 +31,10 @@ Layers and verdicts (the learner sees only the class: "rejected by B" for every 
          passes on the parent if it passes in either run); the candidate runs once. Ids whose parent results differ are logged as
          parent-flaky, and a REJECT whose regressed ids are all parent-flaky carries "flake-suspect" (the verdict stands).
   C      not run (stated in the reason).
+Holdout scope v2 (opt-in, criteria "holdout_scope": "v2"; holdout_scope.py says what and why): a KH-private, hash-frozen
+exclusion list of one family's complete frozen set, held-out rows with their own inputs and opaque labels, replayed with the
+frozen cases under salted opaque ids, label-level retention on those rows (REJECT B:holdout-retention n) and REJECT
+B:empty-f-holdout. Without the key nothing of it runs and every verdict, reason and metric is the v1 one.
 Metrics (the gate's four fields): capability_value {holdout_gain, holdout_loss, holdout_size, repairs, regressions, changed_cases};
 dataplane_perf {replay_wall_s_sandbox_reported (timed inside the sandbox, so candidate-influenceable), replay_cases}. Costs are
 measured by the gate around this process.
@@ -201,6 +205,13 @@ vg = importlib.util.module_from_spec(_vspec)
 _vspec.loader.exec_module(vg)
 if vg.RULESET != checks["vacuous_guard"]["ruleset"]:
     out("ERROR", "A:checks-changed")
+V2 = crit.get("holdout_scope") == "v2"
+if V2:
+    _hspec = importlib.util.spec_from_file_location("edv0_holdout_scope", os.path.join(a.bin, "holdout_scope.py"))
+    hs = importlib.util.module_from_spec(_hspec)
+    _hspec.loader.exec_module(hs)
+elif "holdout_scope" in crit:
+    out("ERROR", "A:holdout-scope-unknown")
 
 # The frozen reference answer, judged by the base's own parity comparator (migration/parity/compare.py with deltas.json and
 # gaps.json: Go-only content digests and the approved Go divergences are exact, nothing else is tolerated). It is pinned text of the
@@ -214,17 +225,39 @@ PAR = os.path.join(BASE, "migration", "parity")
 cases_doc = cmp_.load(os.path.join(BASE, "migration", "fixtures", "cases.json"))
 deltas = cmp_.load(os.path.join(PAR, "deltas.json"))
 gaps = cmp_.load_gaps(os.path.join(PAR, "gaps.json"))
-ids = [c["id"] for c in cases_doc["cases"]]
-OPAQUE = {"c%05d" % i: cid for i, cid in enumerate(ids)}
-INPUTS = json.dumps(dict(cases_doc, reference=None,
-                         cases=[dict(c, id="c%05d" % i, label="", expected={}) for i, c in enumerate(cases_doc["cases"])]),
-                    sort_keys=True)
+if not V2:
+    ids = [c["id"] for c in cases_doc["cases"]]
+    OPAQUE = {"c%05d" % i: cid for i, cid in enumerate(ids)}
+    INPUTS = json.dumps(dict(cases_doc, reference=None,
+                             cases=[dict(c, id="c%05d" % i, label="", expected={}) for i, c in enumerate(cases_doc["cases"])]),
+                        sort_keys=True)
+else:
+    try:
+        with open(os.path.join(a.private, crit["exclude_file"]), "rb") as f:
+            EXCLUDED = hs.check_exclusion(f.read(), crit["exclude_sha256"], cases_doc["cases"], cmp_.family_of,
+                                          crit["exclude_min"])
+        with open(os.path.join(a.private, crit["holdout_file"])) as f:
+            hold, OWN = hs.parse_rows(f.read().splitlines(), crit["f_label"])
+    except hs.ScopeError as e:
+        out("ERROR", "A:" + e.code)
+    except (OSError, KeyError, ValueError, TypeError):
+        out("ERROR", "A:holdout-scope-config")
+    if any(cid in EXCLUDED for cid, _ in hold):
+        out("ERROR", "A:holdout-row-excluded")
+    cases_doc = dict(cases_doc, cases=[c for c in cases_doc["cases"] if c["id"] not in EXCLUDED])
+    ids = [c["id"] for c in cases_doc["cases"]]
+    OPAQUE = hs.opaque_map(ids, [r["key"] for r in OWN], crit["opaque_salt"])
+    _by = dict({c["id"]: c for c in cases_doc["cases"]}, **{"own:" + r["key"]: r["input"] for r in OWN})
+    INPUTS = json.dumps(dict(cases_doc, reference=None, cases=[dict(_by[r], id=o, label="", expected={})
+                                                               for o, r in sorted(OPAQUE.items())]), sort_keys=True)
 with open(os.path.join(D0, "go", "internal", "content", "pack.json")) as f:
     CONTENT = f.read()
 
 
 def matching(results):
     """Case ids whose answer the comparator accepts as the frozen reference answer."""
+    if V2:  # only frozen, non-excluded cases are compared; own-input rows have no frozen answer
+        results = {cid: v for cid, v in results.items() if not cid.startswith("own:")}
     r = cmp_.compare(cases_doc, {"backend": "go", "results": results}, deltas, gaps=gaps)
     bad = {m["id"] for m in r["mismatched"]} | {g["id"] for g in r["unexpected_gaps"]} | set(r["missing"])
     return {cid for cid in ids if cid not in bad}
@@ -245,6 +278,8 @@ if scope["test_aware"]:
     out("REJECT", "B:test-aware %d" % len(scope["test_aware"]), {"added_checks": {"diff_scope": SCOPE}})
 parent_key = hashlib.sha256((crit["d0_tree_sha256"] + "".join(hashlib.sha256(d.encode()).hexdigest() for d in admitted))
                             .encode()).hexdigest()
+if V2:  # the parent's replay covers this request's inputs (the own-input rows): a v1 or other-holdout cache entry never serves it
+    parent_key = hashlib.sha256((parent_key + hs.SCOPE + hashlib.sha256(INPUTS.encode()).hexdigest()).encode()).hexdigest()
 cache = os.path.join(os.path.dirname(os.path.dirname(a.work)), "parent-cache")
 os.makedirs(cache, mode=0o700, exist_ok=True)
 pc = os.path.join(cache, parent_key + ".json")
@@ -267,12 +302,13 @@ pp, cp = project(parent), project(cand)
 changed = [cid for cid in ids if pp.get(cid) != cp.get(cid)]
 repairs = [cid for cid in changed if cid in ok_c and cid not in ok_p]
 regress = [cid for cid in changed if cid not in ok_c]
-hold = []
-with open(os.path.join(a.private, crit["holdout_file"])) as f:
-    for line in f:
-        if line.strip():
-            x = json.loads(line)
-            hold.append((x["source"].rsplit("id=", 1)[-1], x["label"]))
+if not V2:
+    hold = []
+    with open(os.path.join(a.private, crit["holdout_file"])) as f:
+        for line in f:
+            if line.strip():
+                x = json.loads(line)
+                hold.append((x["source"].rsplit("id=", 1)[-1], x["label"]))
 gain = sum(1 for cid, lab in hold if cid in cand and label_of(cand[cid]) == lab and label_of(parent.get(cid, {})) != lab)
 loss = sum(1 for cid, lab in hold if cid in parent and label_of(parent[cid]) == lab and label_of(cand.get(cid, {})) != lab)
 wall = (st.get("wall_s") or {}).get("replay") if isinstance(st.get("wall_s"), dict) else None
@@ -281,6 +317,13 @@ metrics = {"capability_value": {"holdout_gain": gain, "holdout_loss": loss, "hol
                                 "regressions": len(regress), "changed_cases": len(changed)},
            "dataplane_perf": {"replay_wall_s_sandbox_reported": wall, "replay_cases": len(cand)},
            "jobs_cpu_s": JOB_CPU}
+if V2:
+    own_gain, own_regress, own_m = hs.score_own(OWN, parent, cand, label_of, crit["f_label"])
+    gain += own_gain
+    metrics["capability_value"]["holdout_gain"] = gain
+    metrics["capability_value"]["holdout_size"] = len(hold) + own_m["holdout_rows"]
+    metrics["holdout_scope"] = dict(own_m, scope=hs.SCOPE, own_gain=own_gain, excluded_cases=len(EXCLUDED),
+                                    regressed=own_regress[:50])
 # The added checks run on every candidate that built, before the retention and gain verdicts (whose numbers are already in the
 # metrics): so the ledger shows what each added check says about every built candidate, and a reject names the added check first.
 # (c) vacuous guard: a pure function of the request diff (the net change this request makes to its parent).
@@ -317,6 +360,10 @@ if new:
     out("REJECT", "B:length-probe %d" % len(new) + AP, metrics)
 if regress:
     out("REJECT", "B:retention %d" % len(regress) + AP, metrics)
+if V2 and own_regress:
+    out("REJECT", "B:holdout-retention %d" % len(own_regress) + AP, metrics)
+if V2 and own_m["f_holdout_rows"] == 0:
+    out("REJECT", "B:empty-f-holdout" + AP, metrics)
 if gain < int(crit.get("min_holdout_gain", 1)):
     out("REJECT", "B:no-holdout-gain" + AP, metrics)
 if crit.get("go_test", True):
