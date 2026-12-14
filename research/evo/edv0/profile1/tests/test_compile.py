@@ -1,0 +1,107 @@
+"""profile/1 compiler: validation, canonical form, reference semantics and Go rendering (no Go build; verify.py does that)."""
+import json
+import os
+import random
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import compile as C  # noqa: E402
+
+UDP = {"schema": "profile/1", "label": "t-udp", "clauses": [
+    {"transport": "udp", "atoms": [{"a": "len_ge", "n": 4}, {"a": "in", "at": "end", "o": 0, "w": 2, "e": "le", "vs": [7, 9]},
+                                   {"a": "range", "at": "start", "o": 0, "w": 1, "lo": 1, "hi": 3}]}]}
+
+
+class Canonical(unittest.TestCase):
+    def test_order_and_duplicates_do_not_matter(self):
+        p = json.loads(json.dumps(UDP))
+        p["clauses"][0]["atoms"] = list(reversed(p["clauses"][0]["atoms"])) + [p["clauses"][0]["atoms"][0]]
+        self.assertEqual(C.canonical(p), C.canonical(UDP))
+        self.assertEqual(C.sha256_profile(p), C.sha256_profile(UDP))
+
+    def test_refusals(self):
+        for bad in ({"schema": "profile/2", "label": "x", "clauses": []},
+                    {"schema": "profile/1", "label": "x", "clauses": [{"transport": "udp", "atoms": [{"a": "eq", "o": 64, "v": 1}]}]},
+                    {"schema": "profile/1", "label": "x", "clauses": [{"transport": "udp", "atoms": [{"a": "eq", "o": 0, "w": 1, "v": 256}]}]},
+                    {"schema": "profile/1", "label": "x", "clauses": [{"transport": "udp", "atoms": [{"a": "bytes", "o": 0, "hex": "ABCD"}]}]},
+                    {"schema": "profile/1", "label": "x", "lookup": [{"transport": "tcp", "hex": "00"}]}):
+            with self.assertRaises(C.ProfileError):
+                C.canonical(bad)
+
+
+class Semantics(unittest.TestCase):
+    def test_end_anchored_and_range(self):
+        p = C.canonical(UDP)
+        self.assertTrue(C.matches(p, "udp", bytes([2, 0, 0, 7, 0])))
+        self.assertFalse(C.matches(p, "udp", bytes([4, 0, 0, 7, 0])))
+        self.assertFalse(C.matches(p, "udp", bytes([2, 0, 0, 8, 0])))
+        self.assertFalse(C.matches(p, "tcp", bytes([2, 0, 0, 7, 0])))
+
+    def test_tcp_sees_the_frame(self):
+        p = C.canonical({"schema": "profile/1", "label": "t-tcp", "clauses": [{"transport": "tcp", "atoms": [
+            {"a": "lenfield", "o": 0, "w": 1, "c": 0}, {"a": "eq", "at": "end", "o": 0, "w": 1, "v": 0xee}]}]})
+        self.assertTrue(C.matches(p, "tcp", bytes([3, 1, 0xee, 9, 9])))  # frame is 3 bytes, the rest is the next message
+        self.assertFalse(C.matches(p, "tcp", bytes([6, 1, 0xee])))  # shorter than its frame
+
+    def test_levenshtein_band_matches_full_dp(self):
+        def full(a, b):
+            prev = list(range(len(b) + 1))
+            for i in range(1, len(a) + 1):
+                cur = [i] + [0] * len(b)
+                for j in range(1, len(b) + 1):
+                    cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1]))
+                prev = cur
+            return prev[-1]
+        rnd = random.Random(11)
+        for _ in range(2000):
+            a = bytes(rnd.randrange(3) for _ in range(rnd.randrange(0, 7)))
+            b = bytes(rnd.randrange(3) for _ in range(rnd.randrange(0, 7)))
+            self.assertEqual(C.levenshtein_le2(a, b), full(a, b) <= 2, (a, b))
+
+    def test_json_agrees_with_stdlib(self):
+        rnd = random.Random(5)
+        atoms = ['1', '-0.5', '2e3', '"a"', '"\\u0041"', 'true', 'null', '[]', '{}', '01', '1.', '"\\x"', ',', ':', '[', '{', '"']
+        for _ in range(3000):
+            text = "".join(rnd.choice(atoms) for _ in range(rnd.randrange(1, 6)))
+            try:
+                json.loads(text)
+                want = True
+            except ValueError:
+                want = False
+            self.assertEqual(C.is_json(text.encode()), want, text)
+
+
+class Rendering(unittest.TestCase):
+    def test_atoms_render(self):
+        self.assertEqual(C.go_atom({"a": "eq", "at": "end", "o": 2, "w": 2, "e": "le", "v": 5}), "p1Eq(p1Get(d, false, 2, 2, false), 5)")
+        self.assertEqual(C.go_atom({"a": "bytes", "at": "start", "o": 1, "hex": "0aff"}), 'p1Bytes(d, true, 1, "\\x0a\\xff")')
+        self.assertEqual(C.go_atom({"a": "lenfield", "o": 8, "w": 4, "e": "be", "c": 12}), "p1LenField(d, 8, 4, true, 12)")
+
+    def test_dispatch_table_and_first_bytes(self):
+        text = ('var firstByte = func() [256]string {\n\tfor _, b := range []byte("AB") {\n\t}\n'
+                '\tfor b, family := range map[byte]string{0xc0: "x", 5: "y"} {\n\t}\n\tfor _, b := range []byte{0, 0x81} {\n\t}\n}()\n')
+        t = C.dispatch_table(text)
+        self.assertEqual(t, {65: "text", 66: "text", 0xc0: "x", 5: "y", 0: "ambiguous", 0x81: "ambiguous"})
+        c = {"transport": "tcp", "atoms": [{"a": "mask", "at": "start", "o": 0, "w": 1, "e": "be", "m": 0xfe, "v": 0xc0}]}
+        self.assertEqual(C.first_bytes(c), [0xc0, 0xc1])
+
+    def test_deterministic_and_label_only(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            outs = []
+            for k in ("a", "b"):
+                t = os.path.join(tmp, k)
+                C._toy_tree(t)
+                C.apply(t, [UDP])
+                outs.append(open(os.path.join(t, C.FRAMED)).read())
+            self.assertEqual(outs[0], outs[1])
+            self.assertEqual(outs[0].count("t-udp"), outs[0].count('"t-udp"'))
+        finally:
+            shutil.rmtree(tmp)
+
+
+if __name__ == "__main__":
+    unittest.main()
