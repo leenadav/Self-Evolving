@@ -49,6 +49,14 @@ def sha(obj):
     return hashlib.sha256((obj if isinstance(obj, str) else json.dumps(obj, sort_keys=True)).encode("utf-8")).hexdigest()
 
 
+RECORD_ONLY_TRACE_KEYS = ("chunk_wall_s",)   # HANG-3 timing: written to the ledger, never part of an evidence id
+
+
+def trace_id(tr):
+    """sha of a dev trace without its record-only timing keys (identical to sha(tr) when neither flag is on)."""
+    return sha({k: v for k, v in tr.items() if k not in RECORD_ONLY_TRACE_KEYS})
+
+
 def gap_key(g):
     """Stable identity of an M1 gap across re-observations: its input cluster and its current behaviour."""
     ids = sorted(g.get("input_cluster", {}).get("input_ids", []))
@@ -142,7 +150,8 @@ class Run(object):
                  witness_order="dev_first", witness_store="live", threshold_search=False,
                  threshold_scope="localized", threshold_status=False, threshold_timeout=60, probe_triage=False, route_search=False, typed_admission=False, meters=False,
                  typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None, replay_timeout_budget=None, loc_widen="none",
-                 d0_signal_record=False, replay_call_cap=None, timeout_site=False):
+                 d0_signal_record=False, replay_call_cap=None, timeout_site=False,
+                 parent_relative_cap=False, chunk_walls=False):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -225,6 +234,12 @@ class Run(object):
         # was not named timeout_* because dev_gaps/ledger_norm.py then dropped every key matching ^time (narrowed 14 Dec to an
         # explicit list). False (default): nothing new is written.
         self.timeout_site = TSITE.Recorder(adapter.file_text) if timeout_site else None
+        # HANG-3 (dev-only opt-ins, step12/HANG3_PLAN.md rev 1; SELECTED-ON): parent_relative_cap caps each replay call of the dev
+        # check's candidate projection at min(300, max(10, 20 x the parent's wall on that call)); chunk_walls only records the
+        # candidate projection's per-call walls (implied by parent_relative_cap). Both off (default): nothing changes.
+        if parent_relative_cap and replay_call_cap is not None:
+            raise ValueError("parent_relative_cap and replay_call_cap are mutually exclusive")
+        self.parent_relative_cap, self.chunk_walls = bool(parent_relative_cap), bool(chunk_walls)
         # d0_signal_record (dev-only opt-in, record-only; WITHHELD SIGNAL census follow-up): once per tree, right after M1's
         # observation, one `d0_signals` record with the label-free signals (a) crash/timeout, (c1), (c2) of FIXED_RULES_ADDENDUM1
         # per M1 gap and for the whole set, from the adapter's own raw replay (adapter.signal_flags). Uncharged and metered; triage,
@@ -253,6 +268,10 @@ class Run(object):
         self.ad, self.gate, self.cap, self.seed, self.labels = adapter, gate, cand_cap, seed, labels
         if self.replay_call_cap is not None:
             self.ad.replay_call_cap = self.replay_call_cap   # dev_verify's two projections only (adapter.dev_verify passes it); off = untouched
+        if self.parent_relative_cap:
+            self.ad.parent_relative_cap = True    # dev_verify's candidate projection only; off = untouched
+        if self.chunk_walls:
+            self.ad.chunk_walls = True
         self.store = S.Store(log_path)
         self.log_path = log_path
         self.history = []        # [{gap, ev_kind, template, admitted, mech_class, cpu_s, closed}]
@@ -278,7 +297,9 @@ class Run(object):
                                                        **({"replay_timeout_budget": self.replay_timeout_budget} if self.replay_timeout_budget else {}),
                                                        **({"replay_call_cap_s": self.replay_call_cap} if self.replay_call_cap else {}),
                                                        **({"d0_signal_record": True} if self.d0_signal_record else {}),
-                                                       **({"edit_site": True} if self.timeout_site else {})})
+                                                       **({"edit_site": True} if self.timeout_site else {}),
+                                                       **({"parent_relative_cap": {"k": 20, "floor_s": 10, "max_s": 300}} if self.parent_relative_cap else {}),
+                                                       **({"chunk_walls": True} if self.chunk_walls else {})})
 
     # ---- core stages -------------------------------------------------------------------------------------------
     def evidence(self, gap):
@@ -513,8 +534,8 @@ class Run(object):
                 row.update(built=False, build_failed=True)
                 self.meter(gid, {"builds": 1, "replays": 0}, charged=False)
                 continue
-            dv = self.ad.dev_verify(b["artifact"], ty["m1"], run_go_test=False) if "run_go_test" in inspect.signature(self.ad.dev_verify).parameters \
-                else self.ad.dev_verify(b["artifact"], ty["m1"])
+            dv = self._dev_verify(gid, b["artifact"], ty["m1"], run_go_test=False) if "run_go_test" in inspect.signature(self.ad.dev_verify).parameters \
+                else self._dev_verify(gid, b["artifact"], ty["m1"])
             self._park_extra(gid, slots)
             tr = dv.get("trace") or {}
             row.update(built=True, harm=tr.get("harm"), regressions=tr.get("regressions"), collisions=tr.get("collisions"),
@@ -700,6 +721,19 @@ class Run(object):
         except ValueError:
             return None
 
+    _dev_gap = None
+
+    def _dev_verify(self, gap_id, artifact, m1, **kw):
+        """The one place the driver calls the adapter's dev_verify. HANG-3: afterwards, log every parent measurement the adapter
+        made in it (event parent_chunk_timing, metered, never charged), so a fresh measurement is never lost whichever path or
+        which of dev_check's two calls made it. With --parent-relative-cap off the adapter queues nothing and nothing is written."""
+        dv = self.ad.dev_verify(artifact, m1, **kw)
+        take = getattr(self.ad, "take_parent_timings", None)
+        for pt in (take() if take else []):
+            self.store.append("verification", "acquired", {"stage": "parent_chunk_timing", "gap": gap_id,
+                                                           "anchor_sha256": pt["anchor_sha256"], "parent_timing": pt})
+        return dv
+
     def dev_check(self, artifact, m1):
         """dev_verify, cheap part first: when the adapter can skip its Go tests, run them only for a candidate that already
         passes on dev traffic (the verdict is the same; only the order of the two checks changes)."""
@@ -709,11 +743,11 @@ class Run(object):
         if "observations" not in params:
             kw = {}
         if "run_go_test" not in params:
-            return self.ad.dev_verify(artifact, m1, **kw)
-        dv = self.ad.dev_verify(artifact, m1, run_go_test=False, **kw)
+            return self._dev_verify(self._dev_gap, artifact, m1, **kw)
+        dv = self._dev_verify(self._dev_gap, artifact, m1, run_go_test=False, **kw)
         if dv["verdict"] != C.VALID:
             return dv
-        return self.ad.dev_verify(artifact, m1, run_go_test=True, **kw)
+        return self._dev_verify(self._dev_gap, artifact, m1, run_go_test=True, **kw)
 
     @staticmethod
     def submittable(dv):
@@ -854,9 +888,11 @@ class Run(object):
                     continue
                 if r == "cut":
                     break
+            self._dev_gap = gap["id"]   # the gap a parent_chunk_timing event made inside dev_check is logged under
             dv = self.dev_check(c["artifact"], m1)
             tr = dv.get("trace") or {}
             self.charge("candidate_verified", candidate_id=c["candidate_id"], verdict=dv["verdict"],
+                        **({"chunk_wall_s": tr["chunk_wall_s"]} if "chunk_wall_s" in tr else {}),
                         meters={"builds": 1, "replays": tr.get("inputs"), "observed_values": tr.get("inputs"),
                                 "go_tests": go_runs(tr.get("go_test")), "gate_bits": 0})
             if tr.get("replay_timeout"):   # the candidate's dev replay hung: a failed (charged) check, recorded under its own key
@@ -986,7 +1022,7 @@ class Run(object):
         cur["econ"] = econ
         rid = "r%04d-%s" % (len(self.history), cand["candidate_id"][:20])
         req = {"request_id": rid, "gap_id": gap["id"], "parent_tree": self.ad.tree_id(), "diff": cand["diff"],
-               "artifact_sha256": cand["artifact_sha256"], "dev_trace_sha256": sha(tr), "economics": econ}
+               "artifact_sha256": cand["artifact_sha256"], "dev_trace_sha256": trace_id(tr), "economics": econ}
         # one accept/reject bit back; the gate's own builds and replays run in its namespace and are not visible here
         self.charge("submission", request_id=req.get("request_id"), meters={"builds": None, "replays": None, "gate_bits": 1})
         self.gate.submit(req)
@@ -1058,7 +1094,7 @@ class Run(object):
                 "payload": {"gap": gap["id"], "candidate_id": cand["candidate_id"], "template": cand["template"], "diff": cand["diff"]},
                 "origin": "acquired", "provenance": "EDv0 loop, %s" % self.gate.kind,
                 "applicability": {"predicate": "detector tree %s plus this diff" % self.ad.tree_id(), "checker_id": "gate"},
-                "evidence": {"dev": [sha(tr)], "counterexamples": []},
+                "evidence": {"dev": [trace_id(tr)], "counterexamples": []},
                 "interface_version": {"detector_commit": self.ad.tree_id(), "ruleset_hash": cand["artifact_sha256"]},
                 "acquisition_cost": round(self.cur.get("acquisition_cpu_s", 0.0), 6),
                 "application_cost": 0, "benefit": {"baseline": "frozen detector D0", "value": tr.get("gain", 0)}, "fallback": "revert diff"}

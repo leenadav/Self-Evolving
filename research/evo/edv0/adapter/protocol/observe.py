@@ -22,6 +22,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -93,8 +94,10 @@ def classify(projection, expected=None, labelled=False):
     return "abstained"
 
 
-def run_cases(binary, cases, timeout=300):
-    """Replay session cases with one detector binary; returns {case id: raw result}."""
+def run_cases(binary, cases, timeout=300, chunk_caps=None, chunk_walls=None):
+    """Replay session cases with one detector binary; returns {case id: raw result}.
+    HANG-3 (dev-only opt-in, both default None = unchanged): chunk_caps[i] replaces `timeout` for the i-th replay call (a chunk of up
+    to CHUNK cases; a missing entry keeps `timeout`); chunk_walls, a list, receives each completed call's wall seconds in order."""
     out = {}
     with tempfile.TemporaryDirectory(prefix="evo_obs_") as tmp:
         with open(content_for(binary), "rb") as f:
@@ -106,7 +109,11 @@ def run_cases(binary, cases, timeout=300):
             cp, rp = os.path.join(tmp, "cases.json"), os.path.join(tmp, "results.json")
             with open(cp, "w") as f:
                 json.dump(doc, f)
-            r = subprocess.run([binary, "replay", "--cases", cp, "--out", rp], stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
+            t = timeout if chunk_caps is None or i // CHUNK >= len(chunk_caps) else chunk_caps[i // CHUNK]
+            t0 = time.monotonic()
+            r = subprocess.run([binary, "replay", "--cases", cp, "--out", rp], stdin=subprocess.DEVNULL, capture_output=True, timeout=t)
+            if chunk_walls is not None:
+                chunk_walls.append(round(time.monotonic() - t0, 4))
             if r.returncode != 0:
                 for c in cases[i:i + CHUNK]:
                     out[c["id"]] = {"error": "replay exit %d" % r.returncode}
@@ -116,7 +123,7 @@ def run_cases(binary, cases, timeout=300):
     return out
 
 
-def project_bytes(binary, items, timeout=300, raw=None):
+def project_bytes(binary, items, timeout=300, raw=None, chunk_caps=None, chunk_walls=None):
     """items: [(id, evo-input bytes)] -> {id: projection}. If raw is a dict, it also receives {id: replay result}."""
     cases, proj = [], {}
     for iid, data in items:
@@ -125,7 +132,12 @@ def project_bytes(binary, items, timeout=300, raw=None):
             proj[iid] = "!input"
         else:
             cases.append(c)
-    for iid, res in run_cases(binary, cases, timeout).items():
+    kw = {}
+    if chunk_caps is not None:
+        kw["chunk_caps"] = chunk_caps
+    if chunk_walls is not None:
+        kw["chunk_walls"] = chunk_walls
+    for iid, res in run_cases(binary, cases, timeout, **kw).items():
         proj[iid] = project(res)
         if raw is not None:
             raw[iid] = res
