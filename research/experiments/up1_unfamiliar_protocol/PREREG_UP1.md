@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v1, 14 Dec 2026, written for the PI. **Not decisive and not frozen.** It needs the CF's review first. Part A, the
+DRAFT v2, 14 Dec 2026 (v1 plus the red-team RT-0 findings F1 to F7), written for the PI. **Not decisive and not frozen.** It needs the CF's review first. Part A, the
 Day 4 dev rule, is then hashed into the key holder's ledger on Tue 15 Dec, before any output of the synthesis operator on
 a whole-family dev gap exists. Part B, the counted run, takes effect only with Lee's signature by card (target Fri
 18 Dec), and only if Part A has returned PASS. Counts only. This file names no family. Items owned by another lane are
@@ -40,6 +40,10 @@ Scope, stated beside every result:
   family outside L is outside the claim, not a failure.
 - The traffic is synthetic loopback, initial messages only, from the KH's generator plus F's frozen reference inputs
   (§B3). Nothing is claimed about production traffic.
+- **The rows are the detector's own test cases** (RT-0 F7). The positives are, or derive from, the hand-written parity
+  cases that exercised F's removed rules, and the negatives are other families' parity cases. So a success shows that
+  the engine re-derives a profile from the family's own test suite. It does not show that it learns from natural
+  traffic. The report says this beside the result.
 
 ## Part A: Day 4 dev decision rule (frozen Tue 15 Dec, decided Thu 17 Dec)
 
@@ -71,8 +75,16 @@ The three dev set 1 families, already burned and public by design, each with its
 specifies **[D: Loop lane, CF ruling R1]**. No dk3, dk4 or DK5 family is used, and no drawn or hidden family is used.
 
 For each dev family, the Loop lane splits its dev traffic once, with a seed fixed at the Part A hash:
-- A **dev-train split**, which the engine and the arms see, labelled with an opaque token, never the family name (§B5).
-- A **dev-holdout split**, which neither sees, plus the family's frozen reference inputs.
+- A **dev-A split**, which the engine and the arms see. It is labelled with an opaque token, never the family name.
+  Its rows are stripped to {input id hash, transport, hex, label}: no source, no case id, no family_case (RT-0 F4).
+- A **dev-B split**, which neither sees. The Day 4 numbers are read on dev-B only (RT-0 F5).
+- **Both splits are grouped** by payload and by case-id stem (RT-0 F1). No byte-identical payload is in both splits, and
+  all variants of one case stem fall in one split. Recall is also reported on the dev-B payloads that are not within 2
+  bytes of any dev-A payload.
+
+For the three dev families, the catalog and content-pack residue that RT-0 F3 lists (profile strings, ports,
+descriptions, aliases, removal comments) is recorded as a **known inflation** of any dev result, unless WHOLE-FAMILY-1
+blanks it first.
 
 **Caveat, stated here and in the report:** SYNTH-1 is designed on these same three families. The dev result is
 therefore in-sample and optimistic. A FAIL is informative; a PASS licenses spending one family and nothing more.
@@ -99,8 +111,10 @@ the counted bar, and that is 0.93 as a point estimate. A family below them on de
 An arm that hangs is charged the full cap. Budgets are fixed in the Part A record, never after a result.
 
 ### A5. Decision (Thu 17 Dec, by the Loop lane, recomputed by the CF)
-- The **strongest baseline** is the arm with the most dev families passing among the NEWPROTO-ARMS (signature
-  extraction, prefix matcher **[D: Baselines]**) and CONVENTIONAL. Ties go to the higher pooled dev-holdout recall, then
+- The **strongest baseline** is the arm with the most dev families passing among the following:
+  - the NEWPROTO-ARMS (signature extraction, prefix matcher) **[D: Baselines]**;
+  - CONVENTIONAL;
+  - **MEMORISE-EXACT** and **MEMORISE-PREFIX**, which are exact and prefix lookup tables of the dev-A payloads (RT-0 F1). Ties go to the higher pooled dev-holdout recall, then
   to the listed order. It is chosen by this rule on dev and is never recomputed after the draw.
 - **PASS** requires all of:
   1. The engine passes at least 2 of the 3 dev families.
@@ -114,8 +128,16 @@ An arm that hangs is charged the full cap. Budgets are fixed in the Part A recor
   decides by card.
 
 ### A6. Rules on the dev results
+- The number of candidate profiles the engine generated and dev-checked before each admission is recorded, so that the
+  selection pressure is visible (RT-0 F5).
 - The dev results are SELECTED-ON. No lever, threshold, budget or bar may be chosen from them for Part B.
 - Whatever Part A shows, the Part B bars stay as written.
+
+### A7. Keeping the counted pool clean (RT-0 F6)
+- Acquisition and synthesis dev work uses only burned families.
+- Any run that touches all families (for example dev_traffic_full or the full cases.json) is declared in its PR.
+- Before the draw, the KH lists, counts only, every unburned family whose rows any synthesis or acquisition dev run has
+  read. Those families are infeasible (§B2 d). This is a structural exclusion, made before the draw.
 
 ## Part B: the counted run (signed by Lee, target Fri 18 Dec)
 
@@ -143,6 +165,7 @@ not reachable under the current gate. This is not a failure of the engine.
     dev families as its self-test.
   - (b) The holdout minimum (§B3) can be met.
   - (c) The whole-family removal builds offline and leaves every other family's frozen answers unchanged on D0.
+  - (d) No synthesis or acquisition dev run has read the family's rows (§A7).
 - **Draw:** one family, chosen by a salted order over the feasible set. The salt is committed in the KH ledger before S_L
   runs.
 - If no family is feasible, there is no draw. The report gives the counts.
@@ -152,10 +175,11 @@ not reachable under the current gate. This is not a failure of the engine.
 - **Dev split, which the engine and the arms see:** labelled F flows from the KH's generator, at least 16 unique inputs
   **[PROPOSED]**, plus the shared negative sets that every arm already sees. The F label is an opaque token. The engine
   gets no family name, no PROTOCOLS.md text about F, and no description of F's rules or constants.
-- **Holdout, held in KH custody:** at least 30 unique positive F inputs (deduplicated on input bytes), with no overlap
-  with the dev split. It includes F's frozen reference inputs where they exist, as a source independent of the generator.
+- **Holdout, held in KH custody:** at least 30 unique positive F payloads, grouped by payload and by case-id stem as in
+  §A2. No holdout payload is byte-identical to a dev payload, and the variants of one stem never straddle the split. It includes F's frozen reference inputs where they exist, as a source independent of the generator.
   It also has at least 300 unique negative inputs: other families' flows (including any that share F's transport or port)
   and the unknown and negative sets. The labels come from the KH's records only.
+- Dev rows are stripped to {input id hash, transport, hex, label}, as in §A2.
 - A family whose holdout cannot meet these minimums is infeasible (§B2 b). It is never drawn and then padded.
 
 ### B4. Custody of the starting detector and of the engine
@@ -168,6 +192,13 @@ not reachable under the current gate. This is not a failure of the engine.
 - **Constant-leak scan:** before the run, the KH scans the frozen engine, its library and its stores for F's distinctive
   constants (magic bytes, ports, fixed strings), which the KH lists from F's removed rules. The CF gets only the count
   and the result. Any hit outside D0's shared code is VOID.
+- **Catalog and content pack** (RT-0 F3): F's catalog profile, ports, description and aliases are blanked, and only the
+  bare opaque label stays. Removal comments are neutral. The removed tree carries no migration/fixtures rows for F.
+  The custody check greps F's label, its aliases and its catalog constants in every file the engine can see, not only in
+  Go identifiers.
+- **Allowlist mount** (RT-0 F2): the engine sees only its tree export, F's dev split, the shared negatives and its output
+  directory. No protocol-detector clone and no dev_traffic folder is mounted. The KH runs a hash scan showing that no F
+  holdout payload occurs in any file the engine can read. A hit is VOID.
 - No withheld-mode rules are mixed into the same run.
 
 ### B5. Arms and budget
@@ -182,7 +213,8 @@ process. The arms are never tuned on F.
 ### B6. Success (every point is needed; failing any one is FAILED, not a partial success)
 1. **Admission.** At least one change from the engine is admitted by the real isolated gate under the approved B2 scope,
    on the KH holdout.
-2. **Recall.** On the KH holdout, the F-labelled share of the positive F inputs has a one-sided 95% Clopper–Pearson
+2. **Recall.** On the KH holdout, the F-labelled share of the unique positive F payloads (all of them absent from the
+   dev split, §B3) has a one-sided 95% Clopper–Pearson
    lower bound of at least **0.80**. At n = 30 this needs at least 28 of 30; at n = 40, at least 37 of 40.
 3. **Precision.** TP / (TP + FP) on the holdout has a one-sided 95% Clopper–Pearson lower bound of at least **0.85**.
    The F-labelled share of the negatives has an upper bound of at most **0.02**. At n = 300 that allows at most 1 false
@@ -216,7 +248,7 @@ A finding at any time, before or after scoring, has the same effect on a PASS as
 of these happened:
 - A post-freeze change to the engine, an arm, the gate, L or S_L.
 - Any engine-side access to the holdout, the KH custody, the sealed folders or F's documentation.
-- A failed D0 custody check or failed run_start scan.
+- A failed D0 custody check, run_start scan, or holdout hash scan of the engine-readable files.
 - A constant-leak hit.
 - F's name or token mapping reached a builder lane before the freeze.
 - Withheld-mode rules were mixed in.
