@@ -1,6 +1,6 @@
 """--timeout-site (HANG-2, dev-only opt-in, record-only): where a candidate edit whose dev replay hit the replay timeout sits
 in the code, as static AST facts about the PRE-edit file. Nothing reads what this writes: it adds one key, "edit_site", to
-the "replay_timeout" ledger row (not timeout_*: dev_gaps/ledger_norm.py drops keys matching ^time) and changes no ordering, pruning, budget, charge or verdict.
+the "replay_timeout" ledger row (not timeout_*: dev_gaps/ledger_norm.py dropped keys matching ^time until 14 Dec) and changes no ordering, pruning, budget, charge or verdict.
 
 Facts per edited span (one per diff hunk): enclosing_func (innermost FuncDecl; func_lit true when a func literal is innermost),
 region (loop_init / loop_cond / loop_post / range_expr / loop_body / loop_header_other / none, for the innermost loop of the

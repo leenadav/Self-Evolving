@@ -121,13 +121,13 @@ class Replay(unittest.TestCase):
 def norm_hash(recs):
     import hashlib
     import re
-    TIMING = re.compile(r"(^wall_t$|^acquisition_cost$|cpu|seconds|elapsed|^time|_time$)")   # as dev_gaps/ledger_norm.py
+    from dev_gaps import ledger_norm as LN   # its timing-key list, so this check follows the b6 identity's rule
 
-    def clean(v):
+    def clean(v, parent=None):
         if isinstance(v, dict):
-            return {k: clean(x) for k, x in v.items() if not TIMING.search(k) and k != "d0_signal_record"}
+            return {k: clean(x, k) for k, x in v.items() if not LN.is_timing(k, parent) and k != "d0_signal_record"}
         if isinstance(v, list):
-            return [clean(x) for x in v]
+            return [clean(x, parent) for x in v]
         return re.sub(r"/tmp/[^\s\"]*", "<TMP>", v) if isinstance(v, str) else v
     keep = [clean(p) for p in recs if p.get("stage") != "d0_signals"]
     return hashlib.sha256(json.dumps(keep, sort_keys=True).encode()).hexdigest()

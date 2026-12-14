@@ -330,7 +330,7 @@ class NothingReadsTheKey(unittest.TestCase):
         self.assertFalse(self.READ.search('**({"edit_site": rec.site(d)} if rec else {})'))
 
     def test_the_key_survives_ledger_norm(self):
-        self.assertFalse(LN.TIMING.search("edit_site"))
+        self.assertFalse(LN.is_timing("edit_site"))
 
 
 if __name__ == "__main__":
