@@ -41,13 +41,20 @@ is cut to its first 24 bytes (the engine's dispatch lookahead), and it matches a
 equal to it, or within Levenshtein 2 when near = 2. UDP entries are compared on the whole payload, exactly as NEAR.
 So on TCP, MEMORISE is "NEAR on the first 24 bytes", which is wider than NEAR on the whole payload whenever a payload is
 longer than 24 bytes. The arm uses the shared compiler's semantics, like every entrant, and does not work around them.
-The CF rules whether this stands as the MEMORISE arm on TCP; until then this is recorded, not resolved.
+CF ruling (14 Dec 17:41Z), option (i) with conditions:
+- Every table names the arm as "MEMORISE (TCP: NEAR on the first 24 bytes)" or "MEMORISE (UDP: whole payload)". The TCP
+  form is NOT the Day 4 NEAR.
+- The wider match can only help the arm's recall and hurt its FP, so it cannot flatter the engine. Both recall and FP are
+  reported for it, with the note that 9 of the 18 TCP dev positives are longer than 24 bytes.
+- The splits and the UNSEEN rule still use whole-payload NEAR (Day 4 REV 5 section 1a), unchanged.
+- The arms freeze pins the compiler sha; any compiler change is a new arms freeze.
 
 ## Dev numbers (dev set 1, in-sample)
 
 Rule ('!'-labelled rows count as N for FP, for every entrant and arm; UP-1 prereg section B3, #479 at 65e0430; they
-never count toward negative minimums): MEMORISE 37/37 FP 1 and 27/27 FP 2 (1 check each) on the two UDP targets and 18/18
-FP 0 (1 check) on the TCP target with the 24-byte TCP frame (it abstained under the earlier compiler, which refused TCP
+never count toward negative minimums): MEMORISE (UDP: whole payload) 37/37 FP 1 and 27/27 FP 2 (1 check each) on the two UDP
+targets; MEMORISE (TCP: NEAR on the first 24 bytes) recall 18/18, FP 0 of 781 (1 check) on the TCP target, where 9 of
+the 18 positives are longer than 24 bytes (it abstained under the earlier compiler, which refused TCP
 lookup); FIXED-PREFIX and SIG-OFFSET abstain on all 3; STRUCT0-ALONE 27/27 FP 22 (1 check) on the one target with a
 STRUCT-0 output. A sensitivity with '!' rows excluded from N is reported separately, as a labelled sensitivity only
 (every dev FP above comes from a '!' row). The CF fixed the rule from the texts before any counted number. It is the stricter
