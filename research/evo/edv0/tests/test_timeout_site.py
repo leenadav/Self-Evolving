@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -209,6 +210,15 @@ class Failures(unittest.TestCase):
 
     def test_garbage_diff_is_an_error_record(self):
         self.assertEqual(list(REC.site("not a diff")), ["error"])
+
+    def test_helper_is_gofmt_and_vet_clean(self):
+        go = os.path.join(GOROOT, "bin")
+        r = subprocess.run([os.path.join(go, "gofmt"), "-l", "."], cwd=TSITE.HELPER_DIR, capture_output=True, text=True, check=True)
+        self.assertEqual(r.stdout.strip(), "")
+        env = {"PATH": go + ":/usr/bin:/bin", "GOROOT": GOROOT, "GOTOOLCHAIN": "local", "GOPROXY": "off", "GOFLAGS": "",
+               "GOCACHE": os.path.join(REC.tmp or tempfile.gettempdir(), "vetcache"), "HOME": tempfile.gettempdir()}
+        r = subprocess.run([os.path.join(go, "go"), "vet", "."], cwd=TSITE.HELPER_DIR, capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_helper_build_goes_outside_the_repo(self):
         REC.site(one_edit("len(b) > 17", "len(b) > 18"))
