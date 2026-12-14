@@ -108,3 +108,12 @@ Tool check: the 3cf192d B6 pair (b6a, b6b) comes out identical (146 records each
 - Disk and load rule (at least 4 GB free per cell, load stated, run-once ledger).
 - Custody: builders never read sealed folders; name checks (KH via PI, CF token scan) on exact file shas before any repo landing.
 - CF stamp on the v8 record (shas recomputed, closure, parity line, trace).
+
+## Pending additions (CF notes 14 Dec 17:26Z; carried into the repo copy with the next PR so #483's reviewed head stays fixed)
+- The counted freeze record states that `--dev-no-scrub` is not allowed; the CF checks the counted command line has no such flag (`run --counted` refuses it anyway).
+- `tree_sha` ignores empty directories (stated).
+- `after_equals_start: false` is expected only when `admitted_in_run` lists admissions; false with no admission = the run is VOID.
+- SCRUB-1 merged in #480 (d5784c2e): pin that file's sha256 in the counted scrub config.
+- R6 decision (PI ACCEPT, 14 Dec 17:27Z; KH written acceptance pending): the freeze record says verbatim "trace covers every mount except the learner's tmpfs clone; clone content verified by scrub + tree shas". A stated limit, not a pass on the clone. The gate-layout opt-in is dropped.
+- KH 17:27Z: written acceptance of E3b (CF wording). Notes: the counted config must always pass `--counted` (refuse a run without it); tree_sha is content identity (files + symlinks), not a full tree identity (no empty dirs, no modes); the KH reads op/<name>_trees.json in his after-run scan.
+- E3b FINAL WORDING (KH 17:29Z, supersedes the shorter line above; PI and CF accepted the limit): "trace covers every mount except the learner's tmpfs clone; clone content verified by scrub + forbidden list + tree shas + KH hash scan". KH conditions: (1) that exact wording; (2) every control recorded as PASSED for the run: SCRUB-1 with positive control pinned to merged #480 sha, forbidden-list refusal, tree shas (source = copy at provision, copy unchanged at start, after_equals_start), KH hash scan of F's holdout payloads at freeze and after the run (any hit = VOID); (3) the record says reads inside the clone are NOT traced and a learner clone read is not evidence either way; (4) a skipped or failed control = this acceptance does not cover that run; (5) covers v8 and families scrubbed under these controls only, not other layouts.
