@@ -10,9 +10,11 @@ Dropped or rewritten, and nothing else:
     inside a "replay_timeout" record, where it is the configured replay cap and is kept. Every other key is compared,
     including counts and flags whose names merely look like timing (timeout_budget, timeout, timeout_seconds, ...);
   - in every string: the run's WORKDIR prefix becomes <WORK>, the replay tempdirs /tmp/evo_* become <TMP>.
-On stderr, one JSON line {"dropped_keys": {name: count}, "kept_timing_like": {name: count}, "records": n}: every key name the
-run dropped, so a reader can check that only timing keys (and entry_sha256/prev) were removed, and every kept key whose name
-the pre-14-Dec regex (OLD_TIMING) would have dropped, so a reader sees what is now compared that was not before.
+On stderr, one JSON line {"dropped_keys": {name: count}, "kept_timing_like": {name: count}, "unlisted_timing_like": [name],
+"records": n}: every key name the run dropped, so a reader can check that only timing keys (and entry_sha256/prev) were
+removed; every kept key whose name the pre-14-Dec regex (OLD_TIMING) would have dropped, so a reader sees what is now compared
+that was not before; and those among them in neither TIMING_KEYS nor KEEP_KEYS (should be empty; tests/test_norm_inventory.py
+enforces it for the code at PR time).
 Until 14 Dec the rule was the regex OLD_TIMING, which also dropped the tally key timeout_budget (^time), so a b6-style identity
 could not see a change in it (CF note on #463).
 Everything else (stage order, gap ids, candidate ids and order, charge events, witness store order, verdicts) is kept.
@@ -36,8 +38,31 @@ TIMING_KEYS = frozenset([
     "ctime_ns",
 ])
 KEEP_SECONDS_UNDER = frozenset(["replay_timeout"])   # {"replay_timeout": {"seconds": <the configured cap>}}: configuration, kept
+# Keys whose names look like timing (they match OLD_TIMING) but are deterministic and intentionally COMPARED: counts, flags and
+# configured limits. A key the code writes that looks like timing must be in TIMING_KEYS or here: tests/test_norm_inventory.py
+# scans edv0 run/, core/, adapter/ and research/edv0/harness (and a toy run's ledger) and fails at PR time on an unlisted one.
+KEEP_KEYS = frozenset([
+    "timeout_budget",            # run tally: the replay-timeout budget stopped this gap (PR B)
+    "timeout",                   # threshold probe: count of STATUS_TIMEOUT inputs; adapter replay: per-case timeout flag
+    "timeout_seconds",           # adapter runner contract: configured artifact timeout
+    "executor_timeout_seconds",  # adapter runner contract: configured executor timeout
+    "wall_seconds",              # adapter runner contract: configured wall budget
+])
 OLD_TIMING = re.compile(r"(^wall_t$|^acquisition_cost$|cpu|seconds|elapsed|_ms$|_ns$|^ns_|^ms_|^time|_time$|^dataplane_perf$|^perf$|^started$|^ended$)")
 TMP = re.compile(r"/tmp/evo_[A-Za-z0-9_]+")
+
+
+def timing_like(key):
+    """True when the name looks like timing (the pre-14-Dec regex), whether it is dropped or kept."""
+    return bool(OLD_TIMING.search(key))
+
+
+def unlisted(key, parent=None):
+    """True for a timing-looking key that is in neither TIMING_KEYS nor KEEP_KEYS (nor the configured replay cap): it is compared
+    by default, and it needs a reviewed decision before it reaches a ledger."""
+    if not timing_like(key) or key in TIMING_KEYS or key in KEEP_KEYS:
+        return False
+    return not (key == "seconds" and parent in KEEP_SECONDS_UNDER)
 
 
 def is_timing(key, parent=None):
@@ -81,7 +106,10 @@ def main(argv):
         r = {k: v for k, v in r.items() if k not in ("entry_sha256", "prev")}
         n += 1
         sys.stdout.write(json.dumps(norm(r, work, dropped, kept), sort_keys=True) + "\n")
-    sys.stderr.write(json.dumps({"dropped_keys": dict(sorted(dropped.items())), "kept_timing_like": dict(sorted(kept.items())), "records": n}) + "\n")
+    sys.stderr.write(json.dumps({"dropped_keys": dict(sorted(dropped.items())), "kept_timing_like": dict(sorted(kept.items())),
+                                 # a kept "seconds" sits under replay_timeout (any other "seconds" is dropped)
+                                 "unlisted_timing_like": sorted(k for k in kept if unlisted(k, "replay_timeout" if k == "seconds" else None)),
+                                 "records": n}) + "\n")
 
 
 if __name__ == "__main__":
