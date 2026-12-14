@@ -421,6 +421,108 @@ def structure(rows, target, cv=True):
     return out
 
 
+# ---- rev 2: sub-cluster records (DESIGN section 10) -------------------------------------------------------------------------
+
+MAX_PARTS, MAX_DEPTH = 4, 2
+
+
+def split_key(pos_rows):
+    """The one split key, from the positives only: lowest-offset enum, else offset 0 with 2..4 values, else transport."""
+    msgs = [message(r) for r in pos_rows]
+    if not msgs or not all(msgs):
+        return None
+    for p in positions(msgs):
+        if p["kind"] == "enum":
+            return ("offset", p["offset"])
+    if 2 <= len({m[0] for m in msgs}) <= MAX_PARTS:
+        return ("offset", 0)
+    if len({r["transport"] for r in pos_rows}) > 1:
+        return ("transport", None)
+    return None
+
+
+def partition(pos_rows, key):
+    """[(value, rows)]: parts in value order, small parts (< MIN_POS) pooled into 'other' (dropped if still small); at most
+    MAX_PARTS (the MAX_PARTS-1 largest by count, ties by value, plus 'other')."""
+    by, k = key
+    groups = {}
+    for r in pos_rows:
+        v = r["transport"] if by == "transport" else message(r)[k]
+        groups.setdefault(v, []).append(r)
+    big = sorted(v for v, rs in groups.items() if len(rs) >= MIN_POS)
+    if len(big) > MAX_PARTS - (0 if len(big) == len(groups) else 1):
+        keep_n = MAX_PARTS - 1
+        big = sorted(sorted(big, key=lambda v: (-len(groups[v]), v))[:keep_n])
+    other = [r for v, rs in sorted(groups.items()) if v not in big for r in rs]
+    parts = [(v, groups[v]) for v in big]
+    if len(other) >= MIN_POS:
+        parts.append(("other", other))
+    return parts
+
+
+def _tree(pos, neg, depth, parent):
+    """[(cluster meta or None, positives, body)] in output order, and the leaf conjunctions (the disjunction's clauses)."""
+    body = infer(pos, neg)
+    out = [(parent, pos, body)]
+    if body.get("abstain"):
+        return out, []
+    if body["neg_fp"] == 0 or depth >= MAX_DEPTH:
+        return out, [body["conjunction"]]
+    key = split_key(pos)
+    parts = partition(pos, key) if key else []
+    if len(parts) < 2:
+        return out, [body["conjunction"]]
+    leaves = []
+    for v, rows in parts:
+        meta = {"by": key[0], "offset": key[1], "value": v, "depth": depth + 1, "parent": messages_sha(pos)}
+        sub, lv = _tree(rows, neg, depth + 1, meta)
+        out += sub
+        leaves += lv
+    return out, leaves
+
+
+def cv_disjunction(pos_rows, neg_rows):
+    """NEAR-grouped CV of the disjunction of leaf conjunctions (built on the training folds)."""
+    if len({message(r) for r in pos_rows}) < FOLDS:
+        return None
+    seed = messages_sha(pos_rows)
+    groups = near_groups([message(r) for r in pos_rows + neg_rows])
+    hit = tot = fp = nneg = 0
+    for f in range(FOLDS):
+        test = [r for r in pos_rows if fold_of(seed, r, groups) == f]
+        train = [r for r in pos_rows if fold_of(seed, r, groups) != f]
+        ntest = [r for r in neg_rows if fold_of(seed, r, groups) == f]
+        ntrain = [r for r in neg_rows if fold_of(seed, r, groups) != f]
+        tot += len(test)
+        nneg += len(ntest)
+        _, leaves = _tree(train, ntrain, 0, None)
+        hit += sum(1 for r in test if any(match_conj(c, r) for c in leaves))
+        fp += sum(1 for r in ntest if any(match_conj(c, r) for c in leaves))
+    return {"folds": FOLDS, "grouping": "near2", "recall": [hit, tot], "neg_fp": [fp, nneg]}
+
+
+def structure_clusters(rows, target, cv=True):
+    """The rev 2 record list: the un-split record (cluster null, with cv_disjunction and the leaf count), then each part
+    (each depth-1 part followed by its depth-2 parts)."""
+    pos = [r for r in rows if r.get("label") == target]
+    neg = [r for r in rows if r.get("label") != target]
+    nodes, leaves = _tree(pos, neg, 0, None)
+    out = []
+    for meta, p, body in nodes:
+        rec = {"schema": SCHEMA, "target": target, "messages_sha256": messages_sha(p) if p else None, "cluster": meta}
+        rec.update(body)
+        rec["cv"] = cross_validate(p, neg) if cv and not body.get("abstain") else None
+        rec["provenance"] = "acquired"
+        rec["source"] = SOURCE
+        out.append(rec)
+    if out:
+        lneg = [r for r in neg if any(match_conj(c, r) for c in leaves)]
+        out[0]["disjunction"] = {"clauses": len(leaves), "pos_covered": sum(1 for r in pos if any(match_conj(c, r) for c in leaves)),
+                                 "neg_fp": len(lneg)}
+        out[0]["cv_disjunction"] = cv_disjunction(pos, neg) if cv and not out[0].get("abstain") else None
+    return out
+
+
 def knowledge_record(s):
     """The adapter form (stage 2): no flat 'values' key, so it never enters the shared value list."""
     return {"kind": "structure", "payload": s, "provenance": "acquired", "source": SOURCE}
@@ -507,6 +609,7 @@ def main(argv=None):
     ap.add_argument("--out")
     ap.add_argument("--out-dir")
     ap.add_argument("--no-cv", action="store_true")
+    ap.add_argument("--clusters", action="store_true", help="--target: write the rev 2 record list (un-split + sub-clusters)")
     ap.add_argument("--only", choices=("construction", "decision", "all"), default="construction",
                     help="--all-labels: which label class to run (default construction; decision labels are judged once, Day 4)")
     ap.add_argument("--permuted-control", action="store_true", help="--all-labels: shuffle labels first (null control)")
@@ -529,8 +632,13 @@ def main(argv=None):
         print("struct0: refused target (not on the declared burned list)", file=sys.stderr)
         return 2
     if a.target:
-        s = structure(rows, a.target, cv=not a.no_cv)
-        s["label_class"] = label_class(a.target)
+        if a.clusters:
+            s = structure_clusters(rows, a.target, cv=not a.no_cv)
+            for x in s:
+                x["label_class"] = label_class(a.target)
+        else:
+            s = structure(rows, a.target, cv=not a.no_cv)
+            s["label_class"] = label_class(a.target)
         text = json.dumps(s, sort_keys=True, indent=1)
         if a.out:
             with open(a.out, "w") as f:

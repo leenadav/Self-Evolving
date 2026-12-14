@@ -184,7 +184,8 @@ Rule (fixed here):
    "parent": <messages_sha256 of the parent part>}`. CV runs per record as before (NEAR-grouped), and the disjunction's own CV is
    reported on the un-split record as `cv_disjunction` (a held-out positive counts as a hit if any part's conjunction, inferred on the
    training folds, matches it; same for held-out negatives).
-6. Output file: a JSON list of records for the target (un-split first, then depth-1 parts in order, each followed by its depth-2
-   parts). `--target` writes the list; SYNTH reads the list.
+6. Output file: with `--clusters`, `--target` writes a JSON list of records for the target (un-split first, then depth-1 parts in
+   order, each followed by its depth-2 parts); without it, the single rev 1.1 object as before. The un-split record also carries
+   `disjunction: {clauses, pos_covered, neg_fp}` (in-sample) beside `cv_disjunction`. SYNTH reads the list.
 
 What it cannot fix: mutated `!malformed` negatives that agree with a part on every offset-0 predicate. Those stay as `neg_fp`.

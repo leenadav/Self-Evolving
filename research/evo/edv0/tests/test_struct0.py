@@ -153,6 +153,47 @@ class Struct0(unittest.TestCase):
         self.assertEqual(len({g[b"\x01\x02\x03\x04"], g[b"\x01\x02\x03\x05"], g[b"\x01\x09\x09\x05"]}), 1)
         self.assertNotEqual(g[b"\xff" * 9], g[b"\x01\x02\x03\x04"])
 
+    def _two_type_rows(self):
+        import random
+        rnd = random.Random(11)
+        rows, i = [], 0
+        for n in range(16):
+            body = bytes(rnd.randrange(256) for _ in range(rnd.randrange(3, 30)))
+            rows.append(S._row(i, "PE", b"\x01" + bytes([len(body) + 2]) + body)); i += 1
+        for n in range(16):
+            body = bytes(rnd.randrange(256) for _ in range(rnd.randrange(3, 30)))
+            rows.append(S._row(i, "PE", b"\x02WXYZ" + body)); i += 1
+        for n in range(60):
+            rows.append(S._row(i, "!unknown", bytes([1 + n % 2]) + bytes(rnd.randrange(256) for _ in range(rnd.randrange(6, 30))))); i += 1
+        return rows
+
+    def test_clusters_split_two_message_types(self):
+        rows = self._two_type_rows()
+        recs = S.structure_clusters(rows, "PE")
+        top = recs[0]
+        self.assertIsNone(top["cluster"])
+        self.assertGreater(top["neg_fp"], 0)
+        parts = [r for r in recs[1:] if r["cluster"]["depth"] == 1]
+        self.assertEqual([(p["cluster"]["by"], p["cluster"]["offset"], p["cluster"]["value"]) for p in parts],
+                         [("offset", 0, 1), ("offset", 0, 2)])
+        self.assertTrue(all(p["separated"] for p in parts))
+        self.assertTrue(any(lf["offset"] == 1 for lf in parts[0]["length_fields"]))
+        self.assertIn({"offset": 0, "hex": "025758595a", "len": 5}, parts[1]["const_runs"])
+        self.assertEqual(top["disjunction"], {"clauses": 2, "pos_covered": 32, "neg_fp": 0})
+        self.assertEqual(top["cv_disjunction"]["recall"][1], 32)
+        self.assertEqual(S.structure_clusters(list(reversed(rows)), "PE"), recs)
+
+    def test_clusters_unsplit_when_separated(self):
+        recs = S.structure_clusters(self.rows, "PA")
+        self.assertEqual(len(recs), 1)
+        self.assertEqual(recs[0]["disjunction"]["clauses"], 1)
+
+    def test_partition_pools_small_and_caps(self):
+        rows = [S._row(i, "Q", bytes([i % 6]) + b"zz") for i in range(6 * 5)] + [S._row(99, "Q", b"\x09zz")]
+        parts = S.partition(rows, ("offset", 0))
+        self.assertEqual(len(parts), 4)
+        self.assertEqual(parts[-1][0], "other")
+
     def test_permuted_control_finds_less(self):
         real = S.structure(self.rows, "PA")
         null = S.structure(S.permuted(self.rows), "PA")
