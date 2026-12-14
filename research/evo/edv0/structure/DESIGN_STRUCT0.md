@@ -249,3 +249,17 @@ UNKNOWN, otherwise NO_FIT_IN_MENU. CLI flag `--exact`.
 
 Expected limit, stated before any run: mutated `!malformed` negatives that agree with a positive on every atom make any
 deterministic classifier infeasible; those rows give NO_FIT_IN_MENU, and the report keeps them in the denominator.
+
+CF ruling on section 12 (14 Dec, accepted for code as a tool PR after #478), folded in before any real run:
+- (1) The atom menu and every cap above (2 clauses, 6 atoms, 200,000 nodes, >= 3 supporting positives, >= 2 supporting lengths,
+  >= 3 private NEAR-group units per part, c in [-4, 64]) are fixed here; a change is a revision with its reason.
+- (2) **Rev 3 vs rev 2 rule, declared before any rev 3 run.** Data: the 3 set-1 labels (all construction data under Day 4 rev 3),
+  dev set 1 traffic only, one run each, pooled counts. Rev 3 = `exact.cv`; rev 2 = `cv_disjunction` of `--clusters`; both
+  NEAR-grouped 5-fold. Rev 3 beats rev 2 when its pooled held-out neg_fp count is LOWER and its pooled held-out recall count is NOT
+  LOWER. Otherwise rev 2 stays the default. A rev 3 fold with no fit counts as zero hits. Which one is the Day 4 entrant is written
+  in the freeze record, never chosen from a decision-set result. Every set-1 number here is SELECTED-ON.
+- (3) UNKNOWN (node cap) is never reported as infeasible: it abstains and counts as no result.
+- (4) Exact fit on training is a property of the fit, not evidence. `exact.cv` reports held-out recall, held-out neg_fp and
+  held-out neg_fp per clause position, with `no_result_folds`; `exact.permuted_control` runs the same pipeline with labels shuffled
+  per NEAR group under 3 fixed seeds, so an exact fit on noise is visible.
+- (5) Output stays additive (`exact` on the un-split record); a test checks that the adapter's value-list builders ignore it.

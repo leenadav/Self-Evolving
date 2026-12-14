@@ -746,6 +746,57 @@ def exact_fit(pos_rows, neg_rows):
             "nodes": total_nodes, "obstructions": None}
 
 
+def x_match(clauses, row):
+    m = message(row)
+    return any(all(x_holds(a, row["transport"], m) for a in c) for c in clauses)
+
+
+def cv_exact(pos_rows, neg_rows):
+    """CF condition 4: NEAR-grouped CV of exact_fit. A fold whose fit is not 'fit' (UNKNOWN, NO_FIT, ABSTAIN) counts as no result:
+    zero hits, and it is counted in 'no_result_folds'. Held-out neg_fp is also given per clause position."""
+    if len({message(r) for r in pos_rows}) < FOLDS:
+        return None
+    seed = messages_sha(pos_rows)
+    groups = near_groups([message(r) for r in pos_rows + neg_rows])
+    hit = tot = fp = nneg = 0
+    per_clause = [0] * X_B
+    nores = []
+    for f in range(FOLDS):
+        test = [r for r in pos_rows if fold_of(seed, r, groups) == f]
+        train = [r for r in pos_rows if fold_of(seed, r, groups) != f]
+        ntest = [r for r in neg_rows if fold_of(seed, r, groups) == f]
+        ntrain = [r for r in neg_rows if fold_of(seed, r, groups) != f]
+        tot += len(test)
+        nneg += len(ntest)
+        x = exact_fit(train, ntrain)
+        if x["status"] != "fit":
+            nores.append(x["status"])
+            continue
+        hit += sum(1 for r in test if x_match(x["clauses"], r))
+        fp += sum(1 for r in ntest if x_match(x["clauses"], r))
+        for i, c in enumerate(x["clauses"]):
+            per_clause[i] += sum(1 for r in ntest if x_match([c], r))
+    return {"folds": FOLDS, "grouping": "near2", "recall": [hit, tot], "neg_fp": [fp, nneg], "neg_fp_per_clause": per_clause,
+            "no_result_folds": nores}
+
+
+PERMUTE_SEEDS = ("struct1-perm-1", "struct1-perm-2", "struct1-perm-3")
+
+
+def permuted_by_group(rows, seed):
+    """CF condition 4: labels shuffled per NEAR group (all rows of a group get one label), fixed seed."""
+    import random
+    groups = near_groups([message(r) for r in rows])
+    keys = sorted({groups[message(r)] for r in rows})
+    first = {}
+    for r in sorted(rows, key=lambda r: (r["transport"], message(r).hex(), r["label"])):
+        first.setdefault(groups[message(r)], r["label"])
+    labs = [first[k] for k in keys]
+    random.Random(seed).shuffle(labs)
+    new = dict(zip(keys, labs))
+    return [dict(r, label=new[groups[message(r)]]) for r in rows]
+
+
 def knowledge_record(s):
     """The adapter form (stage 2): no flat 'values' key, so it never enters the shared value list."""
     return {"kind": "structure", "payload": s, "provenance": "acquired", "source": SOURCE}
@@ -885,7 +936,19 @@ def main(argv=None):
             s["label_class"] = label_class(a.target)
         if a.exact:
             top = s[0] if isinstance(s, list) else s
-            top["exact"] = exact_fit([r for r in rows if r["label"] == a.target], [r for r in rows if r["label"] != a.target])
+            P = [r for r in rows if r["label"] == a.target]
+            N = [r for r in rows if r["label"] != a.target]
+            top["exact"] = exact_fit(P, N)
+            if not a.no_cv:
+                top["exact"]["cv"] = cv_exact(P, N)
+                ctl = []
+                for sd in PERMUTE_SEEDS:
+                    pr = permuted_by_group(rows, sd)
+                    pp = [r for r in pr if r["label"] == a.target]
+                    pn = [r for r in pr if r["label"] != a.target]
+                    xf = exact_fit(pp, pn)
+                    ctl.append({"seed": sd, "n_pos": len(pp), "status": xf["status"], "cv": cv_exact(pp, pn)})
+                top["exact"]["permuted_control"] = ctl
         text = json.dumps(s, sort_keys=True, indent=1)
         if a.out:
             with open(a.out, "w") as f:

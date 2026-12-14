@@ -272,6 +272,27 @@ class Struct0(unittest.TestCase):
         self.assertIn({"pred": "byte", "anchor": "end", "offset": 3, "value": 0xfe}, menu)
         self.assertIn({"pred": "length_field", "anchor": "end", "offset": 0, "width": 2, "order": "big", "adjust": 0}, menu)
 
+    def test_exact_cv_and_group_permutation(self):
+        pa = [r for r in self.rows if r["label"] == "PA"]
+        neg = [r for r in self.rows if r["label"] != "PA"]
+        cv = S.cv_exact(pa, neg)
+        self.assertEqual(cv["recall"][1], 24)
+        self.assertEqual(len(cv["neg_fp_per_clause"]), S.X_B)
+        pr = S.permuted_by_group(self.rows, S.PERMUTE_SEEDS[0])
+        self.assertEqual(sorted(r["label"] for r in pr) != [], True)
+        self.assertEqual(S.permuted_by_group(self.rows, S.PERMUTE_SEEDS[0]), pr)
+        g = S.near_groups([S.message(r) for r in self.rows])
+        lab = {}
+        for r in pr:
+            self.assertEqual(lab.setdefault(g[S.message(r)], r["label"]), r["label"])
+
+    def test_value_builders_ignore_exact_key(self):
+        rec = S.structure(self.rows, "PA")
+        rec["exact"] = S.exact_fit([r for r in self.rows if r["label"] == "PA"], [r for r in self.rows if r["label"] != "PA"])
+        k = S.knowledge_record(rec)
+        self.assertEqual(OP.knowledge_values([k]), [])
+        self.assertEqual(OP.byte_values([k]), {})
+
     def test_permuted_control_finds_less(self):
         real = S.structure(self.rows, "PA")
         null = S.structure(S.permuted(self.rows), "PA")
