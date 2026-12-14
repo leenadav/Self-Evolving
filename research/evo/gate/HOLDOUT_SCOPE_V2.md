@@ -53,7 +53,16 @@ Each part below follows one of the KH's three conditions (14 Dec).
 - **Label-level retention** applies to every own-input row, in the holdout and dev splits alike. A row whose label changed from the
   parent's, and is not the truth, is `REJECT B:holdout-retention n`. The parent never emits F's token, so this rejects every
   false F label on a negative, which makes the gate's false-positive count on own rows zero.
-- **Empty F holdout:** no holdout row with label `f_label` gives `REJECT B:empty-f-holdout`.
+- **Minimums (KH R1):** the criteria freeze three minimums: `f_holdout_min` (at least 1), `neg_min` and `dev_min`. They count F
+  holdout rows, negative or decoy holdout rows, and F dev rows. Each is checked when the rows load, before any replay. Below a
+  minimum the gate returns `ERROR A:holdout-f-below-min`, `-neg-below-min` or `-dev-below-min`, so a single F row with gain 1
+  can never pass. The prereg sets the values.
+- **Empty F holdout:** `REJECT B:empty-f-holdout`. This is a backstop; the minimum check above already stops an empty F
+  holdout before replay.
+- **Family scope (KH question 1):** `compare.family_of(label)` is the label before its first `/`, so `x/5.0` and `x/3.1.1` are
+  the one family `x`. At e5c0f90, 22 of 91 families have more than one label. A family's removed rules serve all of its
+  versions, so the exclusion must cover every label of the family. A one-label exclusion would leave the sibling versions under
+  exact retention, and they would fail it.
 - **Gain** counts holdout-split rows where the candidate matches the truth and the parent did not, which is the v1 definition.
   `min_holdout_gain` is unchanged.
 - **Metrics** are logged in the ledger and never shown to the learner: rows, F holdout rows, F true positives, false negatives
@@ -69,13 +78,15 @@ Each part below follows one of the KH's three conditions (14 Dec).
 - An unknown `holdout_scope` value is `ERROR A:holdout-scope-unknown`.
 - The learner sees no new text: every new reject is class B ("rejected by B"), and every new ERROR is an `A:` code with no
   family content.
+- `B:holdout-retention n` carries only the count. The regressed row keys stay in the gate-side ledger. A test checks this
+  through `gate_server.Gate.learner_view` (KH R2).
 
 ## Evidence (this head)
 
-- `tests/test_holdout_scope.py`: 13 tests pass, with no root and no Go.
+- `tests/test_holdout_scope.py`: 14 tests pass, with no root and no Go.
   - Flags-off identity: main's backend (a pinned copy at sha256 727ef124…) and this backend print the same verdict line and
     write byte-identical metrics on 4 scenarios (accept, retention, no gain, go test).
-  - v2: the new family is credited; a false F label on a negative is rejected; a dev row moved to a wrong label is rejected; an
+  - v2: the minimums are checked before any replay; the reject reason carries only the count; the new family is credited; a false F label on a negative is rejected; a dev row moved to a wrong label is rejected; an
     empty F holdout is rejected; no gain is still rejected; three bad exclusion shapes are each an ERROR; retention on other
     families is still exact.
 - `tests/test_gate_isolation.py`: 26 of 26 pass, as root.
@@ -92,7 +103,10 @@ Each part below follows one of the KH's three conditions (14 Dec).
    pack's release digest pins every app entry, and the frozen answers record content.digest, so a blanked entry makes the binary
    refuse the pack. Every counted family therefore leaves its pack entry, including its name, readable by the learner, unless one
    of two things changes: the gate canonicalizes the digest (not in this change), or the residue is accepted and disclosed in the
-   prereg as supplied knowledge.
+   prereg as supplied knowledge. So before any run, two checks are required on the exported learner tree: the name check, and
+   SCRUB-1 with its positive control.
+4. **Record citation.** Every counted record cites the sha256 of the backend files it ran: `edv0_backend.py` and
+   `holdout_scope.py`.
 
 ## Out of scope
 
