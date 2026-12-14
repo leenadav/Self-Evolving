@@ -348,51 +348,93 @@ def _token_step(pdec, ndec, t, k, s, fr):
     return [[_tv_const(t, k, s, o, w) for _, _, o, w in p] + fr for p in picks]
 
 
-def struct0_to_profile(target, st):
-    """structure/1 conjunction -> one profile/1 clause per transport value. Refuses any predicate it cannot map."""
-    if st.get("abstain"):
-        raise Refused("STRUCT-0 abstained: %r" % (st.get("abstain"),))
-    conj = st.get("conjunction") or []
-    transports, atoms = None, []
-    for p in conj:
-        k = p.get("pred")
-        if k == "transport":
-            transports = sorted(p["values"])
-        elif k == "const":
-            vs = sorted(p["values"])
-            if len(vs) == 1:
-                atoms.append({"a": "eq", "at": "start", "o": p["offset"], "w": 1, "e": "be", "v": vs[0]})
-            else:
-                atoms.append({"a": "in", "at": "start", "o": p["offset"], "w": 1, "e": "be", "vs": vs})
-        elif k == "len_min":
-            atoms.append({"a": "len_ge", "n": p["value"]})
-        elif k == "len_max":
-            atoms.append({"a": "len_le", "n": p["value"]})
-        else:
-            raise Refused("unmapped structure/1 predicate %r" % (k,))
-    if not transports:
-        raise Refused("structure/1 conjunction has no transport predicate")
-    if not atoms:
-        raise Refused("structure/1 conjunction has no byte or length predicate")
-    return doc(target, "STRUCT0-ALONE", clauses=[{"transport": t, "atoms": list(atoms)} for t in transports])
+EDV0_DIR = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "evo", "edv0"))
+
+
+def edv0_module(name):
+    """research/evo/edv0/run/<name>.py from this checkout: synth (the engine entrant's structure/1 -> profile/1 mapping) and
+    synth_select (the one pinned dev split). Imported, never copied, so the arms and the entrant cannot drift apart."""
+    d = os.path.join(EDV0_DIR, "run")
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    return __import__(name)
+
+
+def struct0_to_profile(target, st, P):
+    """structure/1 record(s) -> profile/1 (addendum 1, CF ruling (ii)): one clause per record and transport, the records of a
+    target ORed; each predicate mapped by the ENTRANT's synth.atoms() + merge_const_runs(). A record with a predicate the
+    mapping cannot express is LEFT OUT (never widened); the arm abstains only when no record is left.
+    Returns (profile, report); raises Refused when nothing is left."""
+    S = edv0_module("synth")
+    recs = st if isinstance(st, list) else [st]
+    clauses, left = [], []
+    for i, rec in enumerate(recs):
+        if rec.get("abstain"):
+            left.append({"record": i, "pred": None, "why": "STRUCT-0 abstained: %r" % (rec.get("abstain"),)})
+            continue
+        ats, bad = [], None
+        for p in rec.get("conjunction") or []:
+            try:
+                a, why = S.atoms(p)
+            except ValueError as e:              # a predicate kind outside the rule language
+                a, why = [], str(e)
+            if why:
+                bad = {"record": i, "pred": p.get("pred"), "why": why}
+                break
+            ats += a
+        if bad is None and not ats:
+            bad = {"record": i, "pred": None, "why": "no byte or length predicate (the clause would match everything)"}
+        if bad:
+            left.append(bad)
+            continue
+        ats = S.merge_const_runs(ats)
+        trans = [p for p in rec["conjunction"] if p.get("pred") == "transport"]
+        ts = sorted(set(trans[0]["values"])) if trans else sorted({r["transport"] for r in P})
+        clauses += [{"transport": t, "atoms": list(ats)} for t in ts]
+    m = len(recs)
+    report = {"records": m, "used": m - len(left), "left_out": left,
+              "row_label": "STRUCT0-ALONE" if not left else "STRUCT0-ALONE (partial: %d of %d records)" % (m - len(left), m)}
+    if not clauses:
+        if m == 1 and left and left[0]["pred"] is None and left[0]["why"].startswith("STRUCT-0 abstained"):
+            raise Refused(left[0]["why"])
+        raise Refused("no STRUCT-0 record left: %s" % "; ".join("record %d %s: %s" % (x["record"], x["pred"], x["why"])
+                                                                for x in left))
+    return doc(target, "STRUCT0-ALONE", clauses=clauses), report
 
 
 def struct0_alone(target, P, N, chk, structure=None):
     if structure is None:
-        return None, "no STRUCT-0 output given"
+        return None, "no STRUCT-0 output given", None
     try:
-        return struct0_to_profile(target, structure), None
+        prof, rep = struct0_to_profile(target, structure, P)
+        return prof, None, rep
     except Refused as e:
-        return None, str(e)
+        return None, str(e), None
 
 
-def run(C, rows, target, arm, structure=None, permute_seed=None):
+def messages_sha(rows):
+    """struct0.messages_sha over the rows read: sha256 of the sorted "transport:hex" lines (the key a held-out label is checked by)."""
+    return hashlib.sha256("\n".join(sorted("%s:%s" % (r["transport"], r["d"].hex()) for r in rows)).encode()).hexdigest()
+
+
+def dev_half_rows(rows, half):
+    """(rows on `half`, rows on the other half) of the one pinned dev split (synth_select.side, payload-grouped, hex only)."""
+    SS = edv0_module("synth_select")
+    on = [r for r in rows if SS.side(r["d"].hex(), SS.DEV_SPLIT_SEED) == half]
+    off = [r for r in rows if SS.side(r["d"].hex(), SS.DEV_SPLIT_SEED) != half]
+    return on, off
+
+
+def run(C, rows, target, arm, structure=None, permute_seed=None, dev_half=None):
+    other = None
+    if dev_half is not None:
+        rows, other = dev_half_rows(rows, dev_half)
     P, N = split(rows, target, permute_seed)
     chk = Checker(C, P, N)
     fn = {"MEMORISE": memorise, "FIXED-PREFIX": fixed_prefix, "SIG-OFFSET": sig_offset}.get(arm)
-    menu, wall = None, None
+    menu, wall, s0 = None, None, None
     if arm == "STRUCT0-ALONE":
-        prof, why = struct0_alone(target, P, N, chk, structure)
+        prof, why, s0 = struct0_alone(target, P, N, chk, structure)
     elif arm in ("FIXED-PREFIX+M", "SIG-OFFSET+M"):
         prof, why, menu, wall = _menu_arm(C, target, arm, P, N, chk, _prefix_step if arm == "FIXED-PREFIX+M" else _token_step)
     elif fn is not None:
@@ -413,6 +455,17 @@ def run(C, rows, target, arm, structure=None, permute_seed=None):
     res = {"arm": arm, "target": target, "profile": prof, "abstain": why, "checks_used": chk.used, "budget": B,
            "check_log": chk.log, "final": final, "pos_ids_sha256": ids_sha(P), "neg_ids_sha256": ids_sha(N),
            "permute_seed": permute_seed}
+    if s0 is not None:
+        res["struct0"] = s0
+    if dev_half is not None:
+        res["dev_half"] = {"half": dev_half, "dev_split_seed": edv0_module("synth_select").DEV_SPLIT_SEED,
+                           "rows_read": len(rows), "rows_read_messages_sha256": messages_sha(rows)}
+        if prof is not None:                     # read ONCE on the frozen profile; fed back to nothing (CF, addendum 1 (A))
+            oP, oN = split(other, target, permute_seed)
+            tp = sum(1 for r in oP if C.matches(prof, r["transport"], r["d"]))
+            fp = sum(1 for r in oN if C.matches(prof, r["transport"], r["d"]))
+            res["heldout_dev"] = {"label": "held-out dev (dev-%s), report-only, never counted" % ("B" if dev_half == "A" else "A"),
+                                  "tp": tp, "n_pos": len(oP), "fp": fp, "n_neg": len(oN)}
     if menu is not None:
         res["menu"] = dict(menu, transform_menu_sha256=MENU_SHA256, wall_bound_s=MENU_WALL_S)
         res["_menu_search_wall_s"] = wall     # moved to the manifest by main(): the output file stays byte-deterministic
@@ -433,6 +486,8 @@ def main(argv=None):
     ap.add_argument("--arm", required=True, choices=ARMS)
     ap.add_argument("--structure", help="STRUCT-0 structure/1 JSON (STRUCT0-ALONE only), frozen by sha")
     ap.add_argument("--permute-seed", type=int)
+    ap.add_argument("--dev-half", choices=("A", "B"), help="learn on this half of the pinned dev split only; the other half is "
+                    "scored once on the frozen profile, report-only")
     ap.add_argument("--out", required=True)
     ap.add_argument("--manifest", required=True)
     a = ap.parse_args(argv)
@@ -442,7 +497,7 @@ def main(argv=None):
     if a.structure:
         with open(a.structure) as f:
             st = json.load(f)
-    res = run(C, rows, a.target, a.arm, st, a.permute_seed)
+    res = run(C, rows, a.target, a.arm, st, a.permute_seed, a.dev_half)
     wall = res.pop("_menu_search_wall_s", None)
     with open(a.out, "w") as f:
         json.dump(res, f, indent=1, sort_keys=True)
@@ -455,6 +510,12 @@ def main(argv=None):
            "out_sha256": sha_file(a.out)}
     if wall is not None:
         man["menu_search_wall_s"] = round(wall, 3)
+    if a.arm == "STRUCT0-ALONE":
+        man["code"]["synth.py"] = sha_file(os.path.join(EDV0_DIR, "run", "synth.py"))
+    if a.dev_half:
+        man["code"]["synth_select.py"] = sha_file(os.path.join(EDV0_DIR, "run", "synth_select.py"))
+        man.update({k: res["dev_half"][k] for k in ("rows_read", "rows_read_messages_sha256", "dev_split_seed")})
+        man["dev_half"] = a.dev_half
     with open(a.manifest, "w") as f:
         json.dump(man, f, indent=1, sort_keys=True)
     print(json.dumps({"arm": a.arm, "target": a.target, "abstain": res["abstain"], "checks_used": res["checks_used"],

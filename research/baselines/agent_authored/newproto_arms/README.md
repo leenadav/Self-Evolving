@@ -9,7 +9,7 @@ accepted by the CF with rulings (a)-(c) and additions 1-5, listed below.
 | MEMORISE | one lookup entry per distinct dev positive payload, `near: 2` (Day 4 REV 5 section 1a NEAR: equal, or Levenshtein distance <= 2 on the first client payload; on TCP the compiler compares the first 24 bytes, see below) | 1 (its one compiled profile) |
 | FIXED-PREFIX | per transport, the longest common prefix of the positives, tried longest first, until one is free of dev negatives | 1 per profile, stops at B |
 | SIG-OFFSET | tokens of 1-4 bytes at offsets 0-15 with >= 90% support in P and 0 in N; single tokens by support, then 2-subsets | 1 per profile, stops at B |
-| STRUCT0-ALONE | the STRUCT-0 `structure/1` conjunction converted to clauses (transport, const -> eq/in, len_min -> len_ge, len_max -> len_le) | 1 (its one compiled profile) |
+| STRUCT0-ALONE | the STRUCT-0 `structure/1` records, one clause per record (ORed), each predicate mapped by the engine entrant's own `synth.atoms()` + `merge_const_runs()` (see below) | 1 (its one compiled profile) |
 | FIXED-PREFIX+M | FIXED-PREFIX over the shared transform menu rev 2 (see below); identity first, so it contains FIXED-PREFIX | 1 per profile, stops at the first pass or at B |
 | SIG-OFFSET+M | SIG-OFFSET over the shared transform menu rev 2; identity first, so it contains SIG-OFFSET | 1 per profile, stops at the first pass or at B |
 
@@ -71,6 +71,27 @@ same search on menu decodings (plan PLAN_NEWPROTO_ARMS_M.md rev 2, 2c20a8f7, acc
   passing check was identity or a menu setting. The manifest reports the wall time of the uncharged menu search, which
   is bounded at 600 s.
 
+## STRUCT0-ALONE on a list of records (addendum 1, CF ruling (ii))
+
+A STRUCT-0 output is a list of records (clusters). Each record gives one clause per transport, and the records of a
+target are ORed. Predicates are mapped by `research/evo/edv0/run/synth.py` `atoms()` and `merge_const_runs()`. The arm
+imports them rather than copying them, so it maps exactly as the engine entrant does; the freeze record pins the
+synth.py sha.
+
+When the mapping cannot express a predicate, that record is LEFT OUT and never widened. The arm abstains only when no
+record is left. The output reports the record count, the records left out and the predicate behind each exclusion. If
+any record is left out, the row is labelled "STRUCT0-ALONE (partial: n of m records)" and must not be cited as the full
+STRUCT-0 floor. An engine-versus-STRUCT-0 claim may use only the targets where nothing was left out.
+
+## --dev-half A|B (addendum 1 (A))
+
+With --dev-half, the arm learns on one half of the one pinned dev split only. The split is `synth_select.side`, which
+groups by payload and reads only the hex. The other half is scored ONCE on the frozen profile and labelled "held-out dev,
+report-only, never counted". That score is fed back to nothing.
+
+The manifest carries dev_half, dev_split_seed, rows_read and rows_read_messages_sha256, with the same keys and formula as
+the struct0 manifest, so the held-out label can be checked by hand. Without the flag, the output is unchanged.
+
 ## Which arms are competitive on set 1
 
 FIXED-PREFIX and SIG-OFFSET abstain on all 3 set-1 targets, and so do their +M variants, so none of the four is
@@ -93,6 +114,20 @@ holds on every positive for any validator. On the second UDP target, the json va
 the 27 positives, so the every-positive rule (the entrant's rule) selects nothing there. This is reported, not tuned.
 The plain arms' outputs are byte-identical to rev 2 (cmp), and the refactor into `_offer` did not change them.
 
+Dev-half A (learned on dev-A, 419 rows, rows_read_messages_sha256 3e0aad0a, equal to the STRUCT-0 dev-A records), with
+held-out dev-B report-only (recall, then FP over negatives):
+
+| target | MEMORISE dev-A | MEMORISE dev-B | STRUCT0-ALONE dev-A | STRUCT0-ALONE dev-B |
+|---|---|---|---|---|
+| A (UDP) | 15/15, 0/404 | 0/22, 1/358 | 15/15, 1/404 (partial: 2 of 3 records) | 22/22, 1/358 (partial) |
+| B (TCP) | 9/9, 0/410 | 0/9, 0/371 | 9/9, 0/410 | 2/9, 5/371 |
+| C (UDP) | 17/17, 1/402 | 0/10, 1/370 | 17/17, 0/402 | 10/10, 2/370 |
+
+The other four arms abstain on dev-A. On target C, each +M arm offered 1 profile, which failed. MEMORISE recalls nothing
+held out, as expected: the split is payload-grouped, so no dev-B payload is near a dev-A one. On target A, one STRUCT-0
+record is left out (transform_valid with validator const_run is not in the entrant's mapping), so that row is partial.
+Outputs: `edv0/newproto_arms/dev_runs_add1/`.
+
 ## Tests
 
 ```
@@ -100,7 +135,7 @@ cd research/baselines/agent_authored/newproto_arms
 python3 -B -m unittest discover -s tests -t .      # NEWPROTO_COMPILER=DIR to use another compile.py
 ```
 
-23 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
+27 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
 matches, 3 does not), MEMORISE's TCP lookup entries, an uncharged abstention when the compiler refuses a profile, the allowlist refusal and the 3-key read, the permuted-label control, and a byte-equal run
 with PYTHONHASHSEED varied, the +M arms included (CF addition 5, tier 2 determinism). The +M tests use synthetic
 families only:
@@ -112,3 +147,11 @@ families only:
 - no const_run with xor or autokey;
 - a spent budget charges nothing more;
 - abstention with the report when nothing holds.
+
+Addendum 1 tests:
+- every predicate kind is mapped or left out exactly as `synth.atoms` does, unmapped kinds included;
+- a list of records gives one clause each;
+- a planted unmapped predicate leaves its record out;
+- the dev-half split is `synth_select`'s;
+- the other half is scored once and charges nothing;
+- without the flag, nothing changes.

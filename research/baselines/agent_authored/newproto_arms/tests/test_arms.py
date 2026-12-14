@@ -105,27 +105,104 @@ class Arms(unittest.TestCase):
             self.assertTrue(r["abstain"])
 
 
-class Struct0(unittest.TestCase):
-    ST = {"conjunction": [{"pred": "transport", "values": ["udp"]}, {"pred": "const", "offset": 0, "values": [0xca]},
-                          {"pred": "len_min", "value": 6}]}
+S = A.edv0_module("synth")     # the engine entrant's structure/1 -> profile/1 mapping (addendum 1 (B))
 
-    def test_maps_one_to_one(self):
+# one structure/1 predicate of every kind the entrant's mapping knows, mapped and unmapped (CF: test every kind)
+PRED_KINDS = [
+    {"pred": "len_min", "value": 6}, {"pred": "len_max", "value": 60},
+    {"pred": "const", "offset": 0, "values": [0xca]}, {"pred": "enum", "offset": 1, "values": [0xfe, 0x01]},
+    {"pred": "const", "offset": 70, "values": [1]},                                        # unmapped: offset > 63
+    {"pred": "prefix", "hex": "cafe"},
+    {"pred": "length_field", "offset": 0, "width": 1, "order": "big", "adjust": 0},
+    {"pred": "length_field", "offset": 0, "width": 1, "order": "ber", "adjust": 0},        # unmapped: ber
+    {"pred": "length_field", "offset": 0, "width": 2, "order": "little", "adjust": -1},    # unmapped: negative adjust
+    {"pred": "transform_valid", "transform": "xor1", "param": 90, "validator": "json", "start": 0},
+    {"pred": "transform_valid", "transform": "base64", "param": None, "validator": "json", "start": 0},   # unmapped transform
+    {"pred": "transform_valid", "transform": "xor1", "param": 90, "validator": "printable_balanced", "start": 0},
+    {"pred": "transform_valid", "transform": "xor1", "param": 90, "validator": "json", "start": 2},       # unmapped start
+    {"pred": "entropy_max", "value": 3},                                                    # unmapped: not in the language
+]
+
+
+class Struct0(unittest.TestCase):
+    TR = {"pred": "transport", "values": ["udp"]}
+    ST = {"conjunction": [TR, {"pred": "const", "offset": 0, "values": [0xca]}, {"pred": "len_min", "value": 6}]}
+
+    def test_one_record_maps_like_the_entrant(self):
         r = A.run(C, fixture(), T, "STRUCT0-ALONE", structure=self.ST)
         self.assertIsNone(r["abstain"])
         self.assertEqual(r["checks_used"], 1)
-        atoms = r["profile"]["clauses"][0]["atoms"]
-        self.assertEqual(len(atoms), 2)
+        want = S.merge_const_runs(S.atoms(self.ST["conjunction"][1])[0] + S.atoms(self.ST["conjunction"][2])[0])
+        self.assertEqual(r["profile"]["clauses"], C.canonical(A.doc(T, "STRUCT0-ALONE", clauses=[
+            {"transport": "udp", "atoms": want}]))["clauses"])
+        self.assertEqual(r["struct0"]["row_label"], "STRUCT0-ALONE")
 
-    def test_a_planted_unmapped_predicate_abstains_with_the_reason(self):
+    def test_every_predicate_kind_is_mapped_or_left_out_exactly_as_the_entrant_does(self):
+        for p in PRED_KINDS:
+            try:
+                want, why = S.atoms(p)
+            except ValueError as e:
+                want, why = [], str(e)
+            prof, rep = None, None
+            try:
+                prof, rep = A.struct0_to_profile(T, [{"conjunction": [self.TR, p]}, self.ST], [])
+            except A.Refused:
+                self.fail(p)
+            if why:
+                self.assertEqual(rep["left_out"], [{"record": 0, "pred": p["pred"], "why": why}], p)
+                self.assertEqual(rep["row_label"], "STRUCT0-ALONE (partial: 1 of 2 records)")
+                self.assertEqual(len(prof["clauses"]), 1)
+            else:
+                self.assertEqual(rep["left_out"], [], p)
+                self.assertEqual(prof["clauses"][0]["atoms"], S.merge_const_runs(want), p)
+
+    def test_a_list_of_records_is_one_clause_each(self):
+        st = [self.ST, {"conjunction": [self.TR, {"pred": "len_max", "value": 9}]}]
+        r = A.run(C, fixture(), T, "STRUCT0-ALONE", structure=st)
+        self.assertEqual(len(r["profile"]["clauses"]), 2)
+        self.assertEqual((r["struct0"]["records"], r["struct0"]["used"]), (2, 2))
+
+    def test_a_planted_unmapped_predicate_leaves_the_record_out_and_abstains_when_none_is_left(self):
         st = {"conjunction": self.ST["conjunction"] + [{"pred": "entropy_max", "value": 3}]}
         r = A.run(C, fixture(), T, "STRUCT0-ALONE", structure=st)
         self.assertIsNone(r["profile"])
-        self.assertIn("unmapped structure/1 predicate 'entropy_max'", r["abstain"])
+        self.assertIn("no STRUCT-0 record left", r["abstain"])
+        self.assertIn("entropy_max", r["abstain"])
+        self.assertEqual(r["checks_used"], 0)
 
     def test_struct0_abstain_is_passed_on(self):
         r = A.run(C, fixture(), T, "STRUCT0-ALONE", structure={"abstain": "too few positives"})
         self.assertIsNone(r["profile"])
         self.assertIn("STRUCT-0 abstained", r["abstain"])
+
+
+class DevHalf(unittest.TestCase):
+    """Addendum 1 (A): --dev-half learns on one half of the pinned split; the other half is scored once, report-only."""
+
+    def rows(self):
+        return fixture() + [row(200 + k, "udp", "cafe%02x997a00" % k, T) for k in range(10)]
+
+    def test_without_the_flag_nothing_changes(self):
+        for arm in ("FIXED-PREFIX", "SIG-OFFSET", "MEMORISE"):
+            r = A.run(C, self.rows(), T, arm)
+            self.assertNotIn("dev_half", r)
+            self.assertNotIn("heldout_dev", r)
+
+    def test_the_split_is_synth_selects_and_the_other_half_is_scored_once(self):
+        SS = A.edv0_module("synth_select")
+        rows = self.rows()
+        r = A.run(C, rows, T, "MEMORISE", dev_half="A")
+        on = [x for x in rows if SS.side(x["d"].hex(), SS.DEV_SPLIT_SEED) == "A"]
+        off = [x for x in rows if SS.side(x["d"].hex(), SS.DEV_SPLIT_SEED) == "B"]
+        self.assertTrue(on and off)
+        self.assertEqual(r["dev_half"]["rows_read"], len(on))
+        self.assertEqual(r["dev_half"]["rows_read_messages_sha256"], hashlib.sha256(
+            "\n".join(sorted("%s:%s" % (x["transport"], x["d"].hex()) for x in on)).encode()).hexdigest())
+        self.assertEqual(r["final"]["n_pos"] + r["final"]["n_neg"], len(on))
+        h = r["heldout_dev"]
+        self.assertEqual(h["n_pos"] + h["n_neg"], len(off))
+        self.assertIn("report-only", h["label"])
+        self.assertEqual(len(r["check_log"]), r["checks_used"])          # the held-out read charges nothing
 
 
 class Near(unittest.TestCase):
