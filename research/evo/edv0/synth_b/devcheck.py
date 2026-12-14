@@ -82,7 +82,8 @@ def main(argv=None):
     ap.add_argument("--base", default="e5c0f90")
     ap.add_argument("--policy", default="core", choices=("full", "core", "minimal"))
     ap.add_argument("--profile")
-    ap.add_argument("--traffic", default="/mnt/project-files/edv0/dev_traffic/traffic_dev.jsonl")
+    ap.add_argument("--traffic", default=next(iter(learn.ALLOWED_TRAFFIC)),
+                    help="must be the allow-listed dev set 1 file with its pinned sha256 (learn.ALLOWED_TRAFFIC)")
     ap.add_argument("--tolerance", choices=("default", "0"), default="default")
     ap.add_argument("--transforms", choices=sorted(learn.TRANSFORM_SETS), default="all")
     a = ap.parse_args(argv)
@@ -90,6 +91,7 @@ def main(argv=None):
     with open(os.path.join(a.set, "spec.json")) as f:
         spec = json.load(f)
     fam, dev = spec["family"], a.traffic
+    learn.allowed(dev)  # dev set 1 path and pinned sha256, checked before anything is built
     rows = learn.load(dev)
     if a.profile:
         with open(a.profile) as f:

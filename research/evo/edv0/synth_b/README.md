@@ -139,6 +139,10 @@ win. There is a fixed-seed permuted-label control, and wf-a is excluded as SELEC
 shared profile/1 compiler. Tolerance 0 because it is gate-bound (red-team B2). `text`/`json` under autokey/xor are SUPPLIED
 knowledge and declared in the profile. No setting is chosen from held-out data.
 
+## Disclosed residue
+Intermediate commits on this PR's public ref (before 79300f0) named one non-set-1, already-burned family in the README. The
+KH found no exposure change. The PR is squash-merged so the text stays off main.
+
 ## Input allowlist (PI ruling 14 Dec 17:04Z)
 `learn.load` reads only `/mnt/project-files/edv0/dev_traffic/traffic_dev.jsonl` (dev set 1), resolved through symlinks, and only
 when its sha256 equals the pinned one; anything else raises `TrafficRefused` before a row is parsed. `devcheck.py` reads rows
