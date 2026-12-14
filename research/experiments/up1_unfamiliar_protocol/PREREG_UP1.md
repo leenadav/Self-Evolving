@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.8, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.9, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -12,6 +12,7 @@ v5.5 adds the PI's ruling on positive origin: the counted positives are almost a
 v5.6 re-pins SYNTH0_DESIGN to rev 0.5 (naming and freeze wording only; L unchanged).
 v5.7 states that SCOPE_L sees F only inside KH custody.
 v5.8 re-pins SYNTH0_DESIGN to rev 0.6 (its Day 4 reference now cites revision 5).
+v5.9 defines "family" by compare.family_of, as the gate-scope check does.
 Part A is only a reference to the CF's signed Day 4 rule. Part B, the counted run, takes effect only with Lee's
 signature by card (target Fri 18 Dec, after the Day 4 decision at 12:00 UTC), and only after a Day 4 GO. Counts only. This file names no family. Items owned
 by another lane are marked **[D: owner]**.
@@ -123,6 +124,9 @@ If step 2 is not cleared by Fri 18 Dec 12:00 UTC (the Day 4 decision time), ther
 not reachable under the current gate. This is not a failure of the engine.
 
 ### B2. The draw
+- **Family:** a family is defined by protocol-detector's `compare.family_of` (migration/parity/compare.py at e5c0f90,
+  which takes the label before the first "/"). It is the same function that the gate-scope v2 exclusion check (#490) uses.
+  F's frozen cases, removed rules and label token all cover exactly the labels whose family_of is F.
 - **Pool:** the unexposed reserve (Day 4 revision 5 §1b), minus the 3 Day 4 decision families and their shared-code
   clusters, which Day 4 consumes whatever its result (§1d; about 9 families at the KH's count of 14 Dec). It also excludes
   every family named in any earlier record, dev set, E2E-1, E2E-1b, dk3, dk4 or DK5. If Day 4 is NOT DECIDABLE, there is
