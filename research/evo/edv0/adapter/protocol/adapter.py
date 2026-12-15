@@ -233,7 +233,7 @@ STRUCTURE_REFUSED_UID = 62200   # research/evo/gate/supervisor.py LEARNER_UID (a
 class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
                  m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None, replay_options=False,
-                 infer_structure=False, structure_transforms=False):
+                 infer_structure=False, structure_transforms=False, structure_traffic_pin=None):
         if infer_structure and os.getuid() == STRUCTURE_REFUSED_UID:   # KH on #493 condition 1: never in the learner namespace
             raise ValueError("infer_structure refused: uid %d is the isolated gate's learner uid (counted runs must not read "
                              "project-folder dev traffic)" % STRUCTURE_REFUSED_UID)
@@ -274,6 +274,12 @@ class ProtocolAdapter(object):
         if self.infer_structure:
             self.acquire = self._acquire_with_structure
             self.structure_log = {}
+        # FREEZE-ALLOW-1 (red-team RT-2 P2(d), KH 15 Dec): {"path", "sha256"} from the freeze record pins the ONE traffic file any
+        # STRUCT-0 load_rows in this process may read (struct0.pin_traffic: immovable, sha checked on the bytes read). check_setup
+        # must compare run_meta's pinned_traffic with the freeze record in a counted run (follow-up on #507). Default None: unchanged.
+        self.structure_traffic_pin = None
+        if structure_traffic_pin is not None:
+            self.pin_structure_traffic(structure_traffic_pin)
         FR.REPLAY_OPTIONS.update(opt)
         self.built = {}       # artifact path -> {"diff", "parent_tree", "artifact_sha256"}
         self.report = None    # last m1 report (site paths also given relative to the clone root)
@@ -523,6 +529,16 @@ class ProtocolAdapter(object):
                 s[cls] += 1
         return out
 
+    def pin_structure_traffic(self, pin):
+        """FREEZE-ALLOW-1 carrier: pin {"path", "sha256"} (the freeze record's F dev file) in struct0 for this process."""
+        if not self.infer_structure:
+            raise ValueError("structure_traffic_pin needs infer_structure")
+        if not isinstance(pin, dict) or set(pin) != {"path", "sha256"}:
+            raise ValueError("structure_traffic_pin must be {'path': ..., 'sha256': ...}")
+        from structure import struct0 as SX
+        SX.pin_traffic(pin["path"], pin["sha256"])
+        self.structure_traffic_pin = SX.pinned_traffic()
+
     def introspect(self):
         return IN.introspect(self.clone_dir, self.current_build(), self.protocols_md or "")
 
@@ -535,6 +551,8 @@ class ProtocolAdapter(object):
                                     "transform_menu_sha256": SX.TRANSFORM_MENU_SHA256 if self.structure_transforms else None,
                                     "burned_targets_sha256": SX.BURNED_TARGETS_SHA256, "traffic": list(SX.ALLOWED_TRAFFIC),
                                     "struct0_sha256": B.sha_file(SX.__file__), "by_gap": dict(sorted(self.structure_log.items()))}
+            if getattr(self, "structure_traffic_pin", None):   # only when pinned, so unpinned run meta is unchanged
+                m["infer_structure"].update(traffic=[self.structure_traffic_pin["path"]], pinned_traffic=dict(self.structure_traffic_pin))
         return m
 
     def _run_meta(self):
@@ -761,7 +779,8 @@ class ProtocolAdapter(object):
                     return abstain("burned target list digest mismatch")
             if target not in SX.load_targets(tpath):
                 return abstain("target not on the burned list")
-            rows = SX.load_rows(SX.ALLOWED_TRAFFIC[0])
+            pin = getattr(self, "structure_traffic_pin", None)
+            rows = SX.load_rows(pin["path"] if pin else SX.ALLOWED_TRAFFIC[0])
         except (SX.Refused, OSError, ValueError) as e:
             return abstain("%s: %s" % (type(e).__name__, str(e)[:120]))
         old = SX.OPTIONS["transforms"]
