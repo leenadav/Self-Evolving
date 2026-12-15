@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.23, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.24, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -74,6 +74,8 @@ Scope, stated beside every result:
   evidence exists for any entrant. The only already-burned family outside the dev traffic with enough rows (KH ledger
   seq 127) collapses to 5 NEAR+stem groups (97 of 105 rows in one group), so it fails the grouped minimums. All entrant
   numbers before the draw are SELECTED-ON dev set 1."
+- **js atom limit** (PI, 15 Dec): "js atom has no bound that separates long single-number JSON '!malformed' rows from
+  positives (seen on a dev family); stated, not fixed."
 
 ## Part A: the Day 4 decision (by reference)
 
@@ -259,23 +261,12 @@ negatives. Nothing else about F reaches it. The synthesis setting is `--synth au
   gate, never `after` or `first`; (b) makes check_setup accept `synth == "auto"` only and require the per-gap
   `order_reason` record; and (c) feeds STRUCT-0 only F's dev split. Until that change is merged and cleared, Part B
   cannot run with synthesis on.
-- **Transform menu rev 3, js atom** (SYNTH-B exact text via the PI, 15 Dec; compile.py c2deab9d on #511, stacked on
-  #505): "js (menu rev 3, opt-in): {a: js, t, k, s, mode?: lenient, depth?, num?, max_len?, max_numbers?, top?,
-  keys_hex?}. It holds iff x = T(d[s:]) is valid UTF-8 and passes tv json (strict RFC 8259, nesting <= 64), or the json
-  atom's grammar when mode is lenient (NaN, Infinity and -Infinity then count as number tokens), AND every limit that is
-  set holds: depth (0..64) is the maximum nesting; num (1..4096) is the maximum bytes of one number token; max_len
-  (1..65536) is the maximum decoded bytes; max_numbers (1..65536) is the maximum count of number tokens; top requires an
-  object whose top-level value types are in the set; keys_hex (1..64 raw keys, 0..64 bytes each) requires an object
-  whose raw top-level keys are in the set. Offer rule compile.offer_js: strict first, in menu order, then lenient.
-  Fitting rule compile.fit_js, from positives only: each limit is the positives' maximum (top and keys_hex are unions,
-  set only when every positive is an object); a limit is omitted when it is over its cap (and num/max_numbers when no
-  positive has a number); limits are never clamped. Supplied knowledge: JSON-specific designer knowledge. js is
-  SELECTED-ON one dev family (tplink); the size bound (max_len, max_numbers) was added after seeing false positives on a
-  dev family's stub-gate holdout (selected-on that holdout)."
-  - **Fixed in advance:** if #511 has not merged before the freeze, the frozen text drops max_len and max_numbers (from
-    the field list and the limit list) and the last clause about the size bound. The freeze record names which case
-    applies and pins the compile.py sha. The same atom and the same offer and fit rules apply to every arm that has the
-    menu; no-menu arms get none.
+- **Transform menu rev 3** (#505, cda98c2d; SYNTH-B text via the PI, 15 Dec; #511 withdrawn): "js atom (menu rev 3), including
+  mode lenient: JSON-specific designer knowledge, SELECTED-ON one dev family; keys_hex = key vocabulary learned from the
+  dev split; lenient reuses the json atom's grammar (NaN/Infinity). Fitting: compile.fit_js on the positives decoded
+  under the chosen (T,K,S) and mode. Offer rule for every entrant and arm: strict first; lenient only when no menu
+  setting gives strict tv json on every positive, then the first (T,K,S) in menu order on which all positives pass the
+  json grammar. No-menu arms get none."
 
 **Budget, the same for every arm:**
 - **Primary cap, in counted meter units:** 64 charged checks per gap, under the frozen cap rule, unchanged. Each check is
