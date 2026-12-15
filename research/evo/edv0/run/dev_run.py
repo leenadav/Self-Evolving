@@ -157,6 +157,10 @@ def main():
                     help="dev-only: what the dev check (dev_verify's two projections) reads. 'engine' = the engine's final observation "
                          "(status + application_protocol, the field the v2 gate reads), which keeps a label with no catalog entry; the serve "
                          "record's client_protocol drops it. Refused with --gate isolated or --e2e1-protocols-md. Default serve = byte-identical")
+    ap.add_argument("--structure-source", default="devset1", choices=["devset1", "staged"],
+                    help="with --infer-structure: what STRUCT-0 reads. devset1 (default, unchanged) = dev set 1 and the burned target list; "
+                         "staged = this run's own staged --traffic rows and their supplied labels (e.g. a token-labelled copy), no burned "
+                         "list. Dev-only for now: refused in a counted setting")
     ap.add_argument("--synth", default="off", choices=["off", "after", "first", "auto"],
                     help="dev-only (SYNTH-1): candidates compiled by the shared profile/1 compiler from the gap's STRUCT-0 records "
                          "(needs --infer-structure); 'after' the existing list or 'first' (record-only: never used in a counted or compared run); 'auto' = first on a gap whose single STRUCT-0 target the anchor build answers on 0 staged dev rows, else after (fixed rule, Run.AUTO_RULE, SELECTED-ON wf-a). Refused with "
@@ -168,6 +172,10 @@ def main():
         sys.exit("--synth is dev-only: refused with --gate isolated or --e2e1-protocols-md (a counted setting)")
     if a.dev_projection != "serve" and (a.gate == "isolated" or a.e2e1_protocols_md):
         sys.exit("--dev-projection is dev-only: refused with --gate isolated or --e2e1-protocols-md (a counted setting)")
+    if a.structure_source != "devset1" and not a.infer_structure:
+        sys.exit("--structure-source staged needs --infer-structure")
+    if a.structure_source != "devset1" and (a.gate == "isolated" or a.e2e1_protocols_md):
+        sys.exit("--structure-source staged is dev-only for now: refused in a counted setting")
     if a.synth != "off" and not a.infer_structure:
         sys.exit("--synth needs --infer-structure (it reads the gap's STRUCT-0 records)")
     os.makedirs(a.work, exist_ok=True)
@@ -196,6 +204,8 @@ def main():
             sys.exit("--e2e1-protocols-md %s: no such file" % a.e2e1_protocols_md)
         akw = A.e2e1_kwargs(os.path.abspath(a.e2e1_protocols_md))
     sx = {"infer_structure": True, "structure_transforms": a.structure_transforms} if a.infer_structure else {}
+    if a.structure_source != "devset1":
+        sx["structure_source"] = a.structure_source
     if a.structure_transforms and not a.infer_structure:
         sys.exit("--structure-transforms needs --infer-structure")
     ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm, **akw, **sx) if not ch else \
