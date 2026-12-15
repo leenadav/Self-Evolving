@@ -1,5 +1,6 @@
 """CF C2/C3/C6 (15 Dec): under --counted, SYSTEM's synth is off or 'auto' with engine projection iff auto, the arms record
 neither; with 'auto', SYSTEM's ledger orders are recomputed from their counts and AUTO_RULE is in both documents."""
+import ast
 import json
 import os
 import shutil
@@ -47,6 +48,19 @@ class Synth(unittest.TestCase):
             src = f.read()
         self.assertIn('AUTO_RULE = "%s"' % C.AUTO_RULE, src)
 
+    def test_separated_rule_equals_the_run_constant(self):
+        with open(os.path.join(EDV0, "run", "synth_loop.py")) as f:
+            tree = ast.parse(f.read())
+        vals = [ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+                and [getattr(t, "id", None) for t in n.targets] == ["SEPARATED_RULE"]]
+        self.assertEqual(vals, [C.SEPARATED_RULE])
+
+    def test_staged_structure_source_refused(self):
+        st = {"infer_structure": {"source": "staged"}}
+        self.assertTrue(C.synth_errors([], rs(adapter_meta=st))[0])
+        self.assertTrue(C.synth_errors([("arm.json", {"adapter_meta": st})], rs())[0])
+        self.assertEqual(C.synth_errors([("arm.json", {"adapter_meta": {"infer_structure": {"rev": "x"}}})], rs())[0], [])
+
     def test_c2_synth_values(self):
         self.assertEqual(C.synth_errors([], rs())[0], [])
         self.assertEqual(C.synth_errors([], rs(synth="auto", dev_projection="engine"))[0], [])
@@ -80,8 +94,9 @@ class Synth(unittest.TestCase):
         self.assertTrue(C.system_ledger_errors(self.ledger(r0, bad), r0)[0])
 
     def test_c6_docs(self):
-        good = self.write("decl.md", "Rule:\n  " + C.AUTO_RULE.replace(" with", "\n   with") + "\n")
-        pre = self.write("prereg.md", "x " + C.AUTO_RULE + " y")
+        good = self.write("decl.md", "Rule:\n  " + C.AUTO_RULE.replace(" with", "\n   with") + "\n" + C.SEPARATED_RULE)
+        pre = self.write("prereg.md", "x " + C.AUTO_RULE + " y " + C.SEPARATED_RULE)
+        self.assertTrue(C.auto_rule_doc_errors([good, self.write("p2.md", C.AUTO_RULE)]))
         self.assertEqual(C.auto_rule_doc_errors([good, pre]), [])
         other = self.write("other.md", C.AUTO_RULE.replace("0 staged", "no staged"))
         self.assertTrue(C.auto_rule_doc_errors([good, other]))

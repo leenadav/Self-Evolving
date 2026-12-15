@@ -33,7 +33,8 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
             synth_in record must carry synth_flag "auto", n_targets, n_candidates (= len(candidate_ids)), n_answered and an
             order that AUTO_ORDER recomputes from those counts (independent of the run's own code)
         --auto-rule-docs DECL.md PREREG.md  the entrant declaration and the prereg text; each must contain AUTO_RULE
-            verbatim (runs of whitespace compared as one space)
+            and SEPARATED_RULE verbatim (runs of whitespace compared as one space)
+        and, until the C4 custody check exists, no run (SYSTEM or arm) may record infer_structure source "staged"
 """
 import hashlib
 import json
@@ -156,7 +157,10 @@ def dev_only_errors(runs, run_start):
 
 AUTO_RULE = ("first iff one STRUCT-0 target with >=1 synthesis candidate and 0 staged dev rows answered with it by the "
              "anchor build")   # = Run.AUTO_RULE (research/evo/edv0/run/edv0.py); a test pins the two equal
+SEPARATED_RULE = ("a STRUCT-0 record that reports separated false (its own conjunction leaves labelled negatives) and does "
+                  "not abstain is skipped; the gap abstains when every record is skipped")   # = synth_loop.SEPARATED_RULE, pinned
 SYNTH_KEYS = ("synth", "dev_projection")
+FIXED_RULES = (("AUTO_RULE", AUTO_RULE), ("SEPARATED_RULE", SEPARATED_RULE))
 
 
 def auto_order(n_targets, n_candidates, n_answered):
@@ -179,6 +183,10 @@ def synth_errors(runs, run_start):
         for k in SYNTH_KEYS:
             if k in d or k in setup_of(d)[1]:
                 errs.append("%s: records %s: the arms run no synthesis in a counted run" % (n, k))
+    for n, meta in [("SYSTEM run_start", pl.get("adapter_meta") or {})] + [(n, setup_of(d)[1]) for n, d in runs]:
+        if isinstance(meta, dict) and ((meta.get("infer_structure") or {}).get("source") or "devset1") != "devset1":
+            errs.append("%s: infer_structure source %r (--structure-source): dev-only, refused in a counted run until the C4 "
+                        "custody check exists" % (n, meta["infer_structure"]["source"]))
     return errs, synth
 
 
@@ -224,7 +232,7 @@ def _norm_ws(t):
 
 
 def auto_rule_doc_errors(docs):
-    """CF C6, fail closed: the entrant declaration and the prereg each contain AUTO_RULE verbatim."""
+    """CF C6, fail closed: the entrant declaration and the prereg each contain AUTO_RULE and SEPARATED_RULE verbatim."""
     if not docs or len(docs) != 2:
         return ["--counted with synth 'auto' needs --auto-rule-docs DECL.md PREREG.md (entrant declaration, prereg text)"]
     errs = []
@@ -235,8 +243,9 @@ def auto_rule_doc_errors(docs):
         except (OSError, UnicodeDecodeError) as e:
             errs.append("--auto-rule-docs %s unreadable (%s)" % (p, e.__class__.__name__))
             continue
-        if _norm_ws(AUTO_RULE) not in _norm_ws(text):
-            errs.append("%s does not contain AUTO_RULE verbatim" % p)
+        for name, rule in FIXED_RULES:
+            if _norm_ws(rule) not in _norm_ws(text):
+                errs.append("%s does not contain %s verbatim" % (p, name))
     return errs
 
 

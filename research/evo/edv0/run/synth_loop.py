@@ -83,6 +83,13 @@ def compile_diff(file_text, doc):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+
+# fixed text of the skip rule below (CF 15 Dec): goes verbatim into the entrant declaration and the prereg; check_setup holds
+# its own copy and a test pins the two equal
+SEPARATED_RULE = ("a STRUCT-0 record that reports separated false (its own conjunction leaves labelled negatives) and does "
+                  "not abstain is skipped; the gap abstains when every record is skipped")
+
+
 def candidates(file_text, knowledge, cap=SY.CAP):
     """(cands, log): loop candidates from the gap's structure records, in the declared CAND_L order. log holds counts and
     refusal reasons only (no bytes, no label)."""
