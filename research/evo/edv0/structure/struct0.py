@@ -95,6 +95,24 @@ def load_rows(path):
     return rows
 
 
+def load_rows_supplied(path, sha256):
+    """A SUPPLIED traffic file outside the allowlist (dev-only opt-in, e.g. a token-labelled copy of dev set 1): read only when its
+    sha256 equals the one declared by the caller (ledgered by the run). Same row form as load_rows."""
+    refuse_path(path)
+    with open(path, "rb") as f:
+        got = hashlib.sha256(f.read()).hexdigest()
+    if got != sha256:
+        raise Refused("supplied traffic %s hashes to %s, declared %s" % (path, got, sha256))
+    rows = []
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                r = json.loads(line)
+                rows.append({k: r[k] for k in KEEP_KEYS if k in r})
+    return rows
+
+
 def messages_sha(rows):
     """sha256 of the sorted "transport:message hex" lines: what was seen, independent of ids and row order."""
     return hashlib.sha256("\n".join(sorted("%s:%s" % (r["transport"], message(r).hex()) for r in rows)).encode()).hexdigest()

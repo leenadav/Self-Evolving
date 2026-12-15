@@ -157,6 +157,12 @@ def main():
                     help="dev-only: what the dev check (dev_verify's two projections) reads. 'engine' = the engine's final observation "
                          "(status + application_protocol, the field the v2 gate reads), which keeps a label with no catalog entry; the serve "
                          "record's client_protocol drops it. Refused with --gate isolated or --e2e1-protocols-md. Default serve = byte-identical")
+    ap.add_argument("--structure-traffic", help="dev-only, with --infer-structure: a SUPPLIED traffic file STRUCT-0 reads instead of "
+                    "dev set 1 (e.g. a token-labelled copy), read only if its sha256 equals --structure-traffic-sha. Refused in a counted setting")
+    ap.add_argument("--structure-traffic-sha")
+    ap.add_argument("--structure-targets", help="dev-only, with --infer-structure: a SUPPLIED target list (JSON list of labels, e.g. "
+                    "opaque tokens) used instead of the burned list, read only if its sha256 equals --structure-targets-sha. Refused in a counted setting")
+    ap.add_argument("--structure-targets-sha")
     ap.add_argument("--synth", default="off", choices=["off", "after", "first", "auto"],
                     help="dev-only (SYNTH-1): candidates compiled by the shared profile/1 compiler from the gap's STRUCT-0 records "
                          "(needs --infer-structure); 'after' the existing list or 'first' (record-only: never used in a counted or compared run); 'auto' = first on a gap whose single STRUCT-0 target the anchor build answers on 0 staged dev rows, else after (fixed rule, Run.AUTO_RULE, SELECTED-ON wf-a). Refused with "
@@ -196,6 +202,16 @@ def main():
             sys.exit("--e2e1-protocols-md %s: no such file" % a.e2e1_protocols_md)
         akw = A.e2e1_kwargs(os.path.abspath(a.e2e1_protocols_md))
     sx = {"infer_structure": True, "structure_transforms": a.structure_transforms} if a.infer_structure else {}
+    for nm in ("structure_traffic", "structure_targets"):   # dev-only (PI 15 Dec): supplied copies, each read only at its declared sha
+        path, sha = getattr(a, nm), getattr(a, nm + "_sha")
+        if (path is None) != (sha is None):
+            sys.exit("--%s and --%s-sha go together" % (nm.replace("_", "-"), nm.replace("_", "-")))
+        if path is not None:
+            if not a.infer_structure:
+                sys.exit("--%s needs --infer-structure" % nm.replace("_", "-"))
+            if a.gate == "isolated" or a.e2e1_protocols_md:
+                sys.exit("--%s is dev-only: refused in a counted setting" % nm.replace("_", "-"))
+            sx[nm] = (os.path.abspath(path), sha)
     if a.structure_transforms and not a.infer_structure:
         sys.exit("--structure-transforms needs --infer-structure")
     ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm, **akw, **sx) if not ch else \

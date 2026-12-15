@@ -233,7 +233,7 @@ STRUCTURE_REFUSED_UID = 62200   # research/evo/gate/supervisor.py LEARNER_UID (a
 class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
                  m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None, replay_options=False,
-                 infer_structure=False, structure_transforms=False):
+                 infer_structure=False, structure_transforms=False, structure_traffic=None, structure_targets=None):
         if infer_structure and os.getuid() == STRUCTURE_REFUSED_UID:   # KH on #493 condition 1: never in the learner namespace
             raise ValueError("infer_structure refused: uid %d is the isolated gate's learner uid (counted runs must not read "
                              "project-folder dev traffic)" % STRUCTURE_REFUSED_UID)
@@ -274,6 +274,15 @@ class ProtocolAdapter(object):
         if self.infer_structure:
             self.acquire = self._acquire_with_structure
             self.structure_log = {}
+        # dev-only opt-ins (PI 15 Dec, token-labelled VS-1): structure_traffic / structure_targets = (path, declared sha256) of a
+        # SUPPLIED traffic copy and target list read instead of dev set 1 and the burned list. None = unchanged (nothing set).
+        for nm, v in (("structure_traffic", structure_traffic), ("structure_targets", structure_targets)):
+            if v is not None:
+                if not self.infer_structure:
+                    raise ValueError("%s needs infer_structure" % nm)
+                if not (isinstance(v, tuple) and len(v) == 2 and all(isinstance(x, str) and x for x in v)):
+                    raise ValueError("%s must be (path, sha256)" % nm)
+                setattr(self, nm, v)
         FR.REPLAY_OPTIONS.update(opt)
         self.built = {}       # artifact path -> {"diff", "parent_tree", "artifact_sha256"}
         self.report = None    # last m1 report (site paths also given relative to the clone root)
@@ -539,6 +548,9 @@ class ProtocolAdapter(object):
                                     "transform_menu_sha256": SX.TRANSFORM_MENU_SHA256 if self.structure_transforms else None,
                                     "burned_targets_sha256": SX.BURNED_TARGETS_SHA256, "traffic": list(SX.ALLOWED_TRAFFIC),
                                     "struct0_sha256": B.sha_file(SX.__file__), "by_gap": dict(sorted(self.structure_log.items()))}
+            for nm in ("structure_traffic", "structure_targets"):   # set only when on: off leaves run_meta unchanged
+                if getattr(self, nm, None) is not None:
+                    m["infer_structure"][nm] = {"path": self.__dict__[nm][0], "sha256": self.__dict__[nm][1]}
         return m
 
     def _run_meta(self):
@@ -759,13 +771,18 @@ class ProtocolAdapter(object):
             return [{"kind": "structure_abstain", "payload": {"reason": reason}, "provenance": "acquired", "source": SX.SOURCE}]
         if not target:
             return abstain("no supplied label (R-none or no family hint)")
+        st, sg = getattr(self, "structure_targets", None), getattr(self, "structure_traffic", None)
+        if st is not None:
+            tpath, tsha = st
+        else:
+            tsha = SX.BURNED_TARGETS_SHA256
         try:
             with open(tpath, "rb") as f:
-                if hashlib.sha256(f.read()).hexdigest() != SX.BURNED_TARGETS_SHA256:
-                    return abstain("burned target list digest mismatch")
+                if hashlib.sha256(f.read()).hexdigest() != tsha:
+                    return abstain("burned target list digest mismatch" if st is None else "supplied target list digest mismatch")
             if target not in SX.load_targets(tpath):
-                return abstain("target not on the burned list")
-            rows = SX.load_rows(SX.ALLOWED_TRAFFIC[0])
+                return abstain("target not on the burned list" if st is None else "target not on the supplied target list")
+            rows = SX.load_rows(SX.ALLOWED_TRAFFIC[0]) if sg is None else SX.load_rows_supplied(*sg)
         except (SX.Refused, OSError, ValueError) as e:
             return abstain("%s: %s" % (type(e).__name__, str(e)[:120]))
         old = SX.OPTIONS["transforms"]
