@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -70,6 +71,130 @@ def load_hook(path):
         sys.exit("--candidate-hook %s: %d candidates, at most %d" % (path, len(hs), HOOK_CAP))
     label = "hook-" + hashlib.sha256(raw).hexdigest()[:8]
     return [{"source": "%s#%d" % (label, i), "diff": h["diff"]} for i, h in enumerate(hs)]
+
+
+STRIP_MODES = ("full", "full_docs", "go_only")
+DOC_SUFFIXES = (".md", ".tsv", ".txt")
+
+
+def tree_hashes(root):
+    out = {}
+    for d, dirs, files in os.walk(root):
+        dirs.sort()
+        for fn in sorted(files):
+            p = os.path.join(d, fn)
+            if os.path.isfile(p) and not os.path.islink(p):
+                with open(p, "rb") as f:
+                    out[os.path.relpath(p, root)] = hashlib.sha256(f.read()).hexdigest()
+    return out
+
+
+def residue(root, pat):
+    """Family terms left per file (the same census as whole_family.strip's residue_after_strip)."""
+    import gzip
+    out = {}
+    for d, dirs, files in os.walk(root):
+        dirs[:] = [x for x in dirs if x not in ("vendor", ".git")]
+        for fn in files:
+            p = os.path.join(d, fn)
+            try:
+                with (gzip.open(p, "rt", encoding="utf-8", errors="replace") if fn.endswith(".gz")
+                      else open(p, encoding="utf-8", errors="replace")) as f:
+                    n = len(pat.findall(f.read()))
+            except (OSError, EOFError):
+                continue
+            if n:
+                out[os.path.relpath(p, root)] = n
+    return dict(sorted(out.items()))
+
+
+def scrub_json_file(p, pat):
+    """Drop, recursively, every dict entry and list item whose JSON text names the family. Returns how many were dropped."""
+    n = [0]
+
+    def scrub(v):
+        if isinstance(v, dict):
+            keep = {}
+            for k, x in v.items():
+                if pat.search(k) or pat.search(json.dumps(x)) and not isinstance(x, (dict, list)):
+                    n[0] += 1
+                else:
+                    keep[k] = scrub(x)
+            return keep
+        if isinstance(v, list):
+            keep = [scrub(x) for x in v if not (pat.search(json.dumps(x)) and not isinstance(x, list)
+                                               and not (isinstance(x, dict) and _mixed(x, pat)))]
+            n[0] += len(v) - len(keep)
+            return keep
+        return v
+    with open(p, encoding="utf-8") as f:
+        doc = json.load(f)
+    doc = scrub(doc)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(doc, f, indent=2, sort_keys=False)
+        f.write("\n")
+    return n[0]
+
+
+def _mixed(d, pat):
+    """A dict that names the family only inside a nested list or dict (not in its own scalar values) is kept and scrubbed."""
+    return not any(isinstance(x, str) and pat.search(x) for x in d.values()) and not any(pat.search(k) for k in d)
+
+
+def learner_strip(clone, spec_path, mode, work):
+    """VS-1 --learner-strip, dev-only: after the knockouts, remove the removed family's expected outputs and descriptions from the
+    LEARNER's clone with dev_gaps/whole_family.py strip (the evaluator's copy is never touched). full_docs also deletes, from the
+    documentation files (.md/.tsv/.txt) outside go/, every line that names the family (PI 14 Dec: no prior description of the
+    family in the learner tree). Writes WORK/learner_strip.json: every changed or deleted path with its sha256 before and after,
+    the count of byte-equal files, the tool's report and the residue left; returns the counts-only summary for run_start."""
+    from dev_gaps import whole_family as WF
+    with open(spec_path, "rb") as f:
+        spec_sha = hashlib.sha256(f.read()).hexdigest()
+    spec = WF.load_spec(spec_path)
+    before = tree_hashes(clone)
+    rep = WF.strip(spec, clone, go_only=(mode == "go_only"))
+    docs = {}
+    if mode == "full_docs":
+        pat = WF._term_re(spec)
+        exempt = set(spec.get("c6_exempt", []))
+        for rel in sorted(rep["residue_after_strip"]):
+            if rel.startswith("go/") or rel in exempt or rel.endswith(".gz"):
+                continue   # Go code and the digest-pinned pack keep the bare label (vocabulary, R1a); .gz residue is recorded
+            p = os.path.join(clone, rel)
+            if rel.endswith(".json"):
+                docs[rel] = scrub_json_file(p, pat)
+                continue
+            with open(p, encoding="utf-8", errors="surrogateescape") as f:
+                lines = f.read().split("\n")
+            item = r"""(?:["']?[\w./+-]*(?:%s)[\w./+-]*["']?)""" % pat.pattern
+            out, n = [], 0
+            for x in lines:
+                if pat.search(x):
+                    y = re.sub(r",\s*" + item + r"(?=\s*[,)\]}]|\s*$)", "", x, flags=re.I)
+                    y = re.sub(item + r"\s*,\s*", "", y, flags=re.I)
+                    n += 1
+                    if pat.search(y):
+                        continue   # the line still names the family: drop it
+                    x = y
+                out.append(x)
+            with open(p, "w", encoding="utf-8", errors="surrogateescape") as f:
+                f.write("\n".join(out))
+            docs[rel] = n
+        rep["residue_after_strip"] = residue(clone, pat)
+    after = tree_hashes(clone)
+    changed = {k: [v, after.get(k)] for k, v in before.items() if after.get(k) != v}
+    added = sorted(k for k in after if k not in before)
+    if added:
+        sys.exit("--learner-strip added files (refused): %s" % added[:5])
+    man = {"mode": mode, "spec_sha256": spec_sha, "changed": changed, "unchanged": len(before) - len(changed),
+           "doc_lines_dropped": docs, "report": rep}
+    raw = json.dumps(man, indent=1, sort_keys=True).encode()
+    with open(os.path.join(work, "learner_strip.json"), "wb") as f:
+        f.write(raw)
+    res = rep["residue_after_strip"]
+    return {"mode": mode, "spec_sha256": spec_sha, "manifest_sha256": hashlib.sha256(raw).hexdigest(),
+            "files_changed": sum(1 for v in changed.values() if v[1]), "files_deleted": sum(1 for v in changed.values() if not v[1]),
+            "files_unchanged": man["unchanged"], "residue_files": len(res), "residue_terms": sum(res.values())}
 
 
 def holdout_check(gate_ad):
@@ -166,6 +291,8 @@ def main():
                          "(needs --infer-structure); 'after' the existing list or 'first' (record-only: never used in a counted or compared run); 'auto' = first on a gap whose single STRUCT-0 target the anchor build answers on 0 staged dev rows, else after (fixed rule, Run.AUTO_RULE, SELECTED-ON wf-a). In a counted setting (--gate isolated or "
                          "--e2e1-protocols-md) only 'auto' is allowed, with --gate isolated and --dev-projection engine. Default off = byte-identical")
     ap.add_argument("--candidate-hook", default=None, help="dev-only (VS-1): JSON file {\"candidates\": [{\"source\": ..., \"diff\": unified diff}]} of externally supplied candidates (a synthesis stub or manual hook until SYNTH-1), tried first on every gap through the same build, dev check and gate; inputs recorded as supplied. Default off = byte-identical")
+    ap.add_argument("--learner-strip", default=None, help="dev-only (VS-1): a whole_family.py spec; after the knockouts, strip the family's expected outputs and descriptions from the LEARNER's clone (run/dev_run.py learner_strip; manifest WORK/learner_strip.json, counts in run_start). Default off = byte-identical")
+    ap.add_argument("--learner-strip-mode", choices=STRIP_MODES, default="full_docs", help="with --learner-strip: full (migration fixtures, generators, Go test selections), full_docs (also every doc line naming the family; default), go_only (delete everything outside go/)")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
     counted = a.gate == "isolated" or bool(a.e2e1_protocols_md)
@@ -186,12 +313,17 @@ def main():
         sys.exit("--synth needs --infer-structure (it reads the gap's STRUCT-0 records)")
     os.makedirs(a.work, exist_ok=True)
     clone = os.path.join(a.work, "clone")
+    strip_info = None
+    if a.learner_strip and (not a.knockout_patch or os.path.exists(clone)):
+        sys.exit("--learner-strip needs --knockout-patch and a fresh --work (the strip runs once, on the new clone)")
     if not os.path.exists(clone) and a.knockout_patch:
         CL.materialize(clone, a.repo, a.base)
         for pf in a.knockout_patch:   # D0: every knockout at once, none named to the loop
             r = subprocess.run(["patch", "-p1", "--forward", "--batch", "-s", "-d", clone, "-i", os.path.abspath(pf)], capture_output=True, text=True)
             if r.returncode != 0:
                 sys.exit("%s does not apply: %s" % (pf, (r.stdout + r.stderr)[-300:]))
+        if a.learner_strip:
+            strip_info = learner_strip(clone, a.learner_strip, a.learner_strip_mode, a.work)
     if not os.path.exists(clone):
         CL.materialize(clone, a.repo, a.base)
         for ko, k in sorted(KNOCKOUTS.items()):          # D0: every dev knockout at once, none named to the loop
@@ -246,7 +378,8 @@ def main():
                 witness_order=a.witness_order, threshold_search=a.threshold_search != "off",
                 threshold_scope="tree" if a.threshold_search == "tree" else "localized", threshold_status=a.threshold_status, threshold_timeout=a.threshold_timeout, probe_triage=a.probe_triage,
                 route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa, replay_timeout_budget=a.replay_timeout_budget, replay_call_cap=a.replay_call_cap, d0_signal_record=a.d0_signal_record, loc_widen=a.loc_widen, timeout_site=a.timeout_site, parent_relative_cap=a.parent_relative_cap, chunk_walls=a.chunk_walls,
-                gap_kind=a.gap_kind, candidate_hook=load_hook(a.candidate_hook) if a.candidate_hook else None, synth=a.synth, dev_projection=a.dev_projection,
+                gap_kind=a.gap_kind, learner_strip=strip_info, candidate_hook=load_hook(a.candidate_hook) if a.candidate_hook else None,
+                synth=a.synth, dev_projection=a.dev_projection,
                 **({"config_hint": dict(ch, option_inputs=len(ad.option_inputs))} if ch else {}))
     print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))
 

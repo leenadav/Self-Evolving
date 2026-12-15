@@ -12,7 +12,7 @@ public records carry only the opaque set id (wf-a, wf-b, ...) and counts (Lee ca
                                                                 --extra: also the family-labelled rows of earlier dev traffic files
                                                                 (e.g. spec_gen.py positives), with their own split, ids not repeated
   python3 whole_family.py check SPEC PATCH BASE_TREE TRAFFIC... [--work DIR] [--out REPORT_JSON] [--no-go] [--go-test]
-  python3 whole_family.py strip SPEC LEARNER_TREE [--go-only] [--out REPORT_JSON]
+  python3 whole_family.py strip SPEC LEARNER_TREE [--go-only] [--repin-pack] [--out REPORT_JSON]
                                                                 LEARNER-SIDE ONLY, after the patch: remove the family's expected
                                                                 outputs from the learner's clone (the evaluator's copy stays untouched
                                                                 for the 0-regression check). See strip() for what it removes.
@@ -478,16 +478,93 @@ def strip_go_test(p, pat):
     return len(re.findall(item, s, re.I)) - len(re.findall(item, new, re.I))
 
 
-def strip(spec, tree, go_only=False):
+PACK = "go/internal/content/pack.json"
+PACK_COPY = "migration/fixtures/content.json"
+PACK_PLACEHOLDER = "application"   # content_pack.py check refuses an empty description; a neutral word says nothing
+
+
+# sha256 of protocol-detector tools/content_pack.py at the pinned bases (e5c0f90 and 352b00c: same bytes). The file is
+# executed by repin_pack, so a tree whose copy differs is refused BEFORE any import (CF, #500 review): a candidate or knockout
+# that touched tools/ must never get its code run inside the custody step.
+CONTENT_PACK_TOOL_SHA256 = "28892557ec8abf0b3228c35619fa2d48616799ee2fb885fbafe77602f4d075a2"
+
+
+def _load_content_pack_tool(tree, pin=CONTENT_PACK_TOOL_SHA256):
+    """The tree's tools/content_pack.py (the base's digest code, CJ1), read once and executed from those bytes only if they match the pin.
+    Returns (module, sha256)."""
+    import types
+    path = os.path.join(tree, "tools", "content_pack.py")
+    if not os.path.isfile(path):
+        raise SystemExit("--repin-pack needs %s (run it before --go-only removes tools/; strip does that in order)" % path)
+    with open(path, "rb") as f:
+        data = f.read()   # read once; the hash and the execution use these same bytes (no import of the path, so no
+    got = sha256_bytes(data)   # cached .pyc and no window between hashing and loading: CF, #500 review)
+    if got != pin:
+        raise SystemExit("tools/content_pack.py sha256 %s is not the pinned %s; refusing to execute it" % (got, pin))
+    mod = types.ModuleType("wf_content_pack")
+    mod.__file__ = path
+    name = mod.__name__
+    sys.modules[name] = mod   # dataclasses and the like look the module up while it executes
+    try:
+        exec(compile(data, path, "exec"), mod.__dict__)
+    finally:
+        sys.modules.pop(name, None)
+    return mod, got
+
+
+def repin_pack(spec, tree, tool_pin=CONTENT_PACK_TOOL_SHA256):
+    """LEARNER SIDE ONLY. Blank the family's application entry in the content pack (description -> placeholder, ports and
+    aliases -> []), keep its name and every other field, and recompute the pack's own release block (application_catalog
+    component and release digest) with the tree's content_pack.py, so the binary still loads the pack. The lock, history
+    and content tests of the learner tree then disagree (learner-side Go tests stay off); raw replay records carry the new
+    content digest; the evaluator keeps the real pack. Refuses unless the tool reproduces the pack's stored digests and
+    canonical layout first."""
+    cp, tool_sha = _load_content_pack_tool(tree, tool_pin)
+    path = os.path.join(tree, PACK)
+    with open(path, encoding="utf-8") as f:
+        raw = f.read()
+    pack = json.loads(raw)
+    rel = pack["release"]
+    if cp.dumps(pack) != raw:
+        raise SystemExit("pack.json is not in the tool's canonical layout; refusing to rewrite it")
+    if cp.application_component(pack["applications"]) != rel["components"]["application_catalog"] or \
+            cp.release_digest(rel["components"]) != rel["digest"]:
+        raise SystemExit("the tree's content_pack.py does not reproduce the pack's stored digests; refusing")
+    hit = [a for a in pack["applications"] if a["name"] == spec["family"]]
+    if len(hit) != 1:
+        raise SystemExit("the pack has %d application entries named by the spec's family" % len(hit))
+    app, before = hit[0], dict(rel)
+    app["description"], app["standard_ports"], app["secure_ports"], app["aliases"] = PACK_PLACEHOLDER, [], [], []
+    rel["components"] = dict(rel["components"], application_catalog=cp.application_component(pack["applications"]))
+    rel["digest"] = cp.release_digest(rel["components"])
+    text = cp.dumps(pack)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    copy = os.path.join(tree, PACK_COPY)
+    copied = os.path.isfile(copy)
+    if copied:
+        with open(copy, "w", encoding="utf-8") as f:
+            f.write(text)
+    return {"old_release_digest": before["digest"], "new_release_digest": rel["digest"],
+            "old_application_catalog": before["components"]["application_catalog"],
+            "new_application_catalog": rel["components"]["application_catalog"], "copy_rewritten": copied,
+            "content_pack_tool_sha256": tool_sha, "old_pack_sha256": sha256_bytes(raw.encode("utf-8")),
+            "pack_sha256": sha256_bytes(text.encode("utf-8"))}
+
+
+def strip(spec, tree, go_only=False, repin=False, tool_pin=CONTENT_PACK_TOOL_SHA256):
     """Learner-side strip of the family's expected outputs and descriptions:
       --go-only  delete everything outside go/ (docs, migration/ fixtures and generators): the adapter's go_only mode reads
                  nothing else and the full Go suite runs on the evaluator side (the E2E-1 setting);
       else       drop the family's elements from every JSON / JSON.gz case or entry list under migration/ and stub every
                  top-level Python function under migration/ that names it (documentation files stay; see residue);
-      always     drop string literals naming the family from string lists in go/**/_test.go (test selections).
+      always     drop string literals naming the family from string lists in go/**/_test.go (test selections);
+      --repin-pack  blank the family's content-pack entry and re-pin the pack's own release digest (repin_pack()).
     Returns counts and the residue (family label and stems, per file) left anywhere in the tree."""
     pat = _term_re(spec)
     rep = {"set": spec["set"], "go_only": go_only, "json": {}, "python": {}, "go_test": {}, "removed_top_level": []}
+    if repin:   # before --go-only removes tools/ (the digest code) and migration/ (the pack copy)
+        rep["repin_pack"] = repin_pack(spec, tree, tool_pin)
     if go_only:
         for name in sorted(os.listdir(tree)):
             if name != "go" and not name.startswith(".evo_"):
@@ -640,7 +717,7 @@ def main(argv):
     elif len(argv) >= 3 and argv[0] == "strip":
         rest = argv[3:]
         out = rest[rest.index("--out") + 1] if "--out" in rest else None
-        rep = strip(load_spec(argv[1]), argv[2], go_only="--go-only" in rest)
+        rep = strip(load_spec(argv[1]), argv[2], go_only="--go-only" in rest, repin="--repin-pack" in rest)
         s = json.dumps(rep, indent=1, sort_keys=True)
         if out:
             with open(out, "w") as f:

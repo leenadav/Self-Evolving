@@ -1,5 +1,10 @@
 {
- "schema": "struct0-transform-menu/1",
+ "revision": {
+  "from_sha256": "dcb2a227d37672ebe1ae4a6a1507677752a086e8c914d9b93d420e4aad36a7e7",
+  "rev": 2,
+  "why": "align with profile/1 draft 4 (SYNTH-B) and drop redundant xor/autokey const_run atoms (red team)"
+ },
+ "schema": "struct0-transform-menu/2",
  "selection": {
   "every_positive_must_pass": true,
   "min_private_near_units": 3,
@@ -32,22 +37,28 @@
    "alphabet": "standard",
    "id": "base64",
    "padding": "optional",
-   "param": null
+   "param": null,
+   "rule": "[A-Za-z0-9+/]* then at most 2 '='; no whitespace; a padded input has length % 4 == 0, an unpadded one length % 4 != 1"
   },
   {
-   "formats": [
-    "zlib",
-    "raw_deflate"
-   ],
+   "format": "zlib",
    "id": "zlib",
    "output_cap_bytes": 65536,
-   "param": null
+   "param": null,
+   "rule": "one stream ending exactly at the last byte (checksum checked)"
+  },
+  {
+   "format": "raw_deflate",
+   "id": "deflate",
+   "output_cap_bytes": 65536,
+   "param": null,
+   "rule": "one raw deflate stream ending exactly at the last byte"
   }
  ],
  "validators": [
   {
    "id": "json",
-   "rule": "strict JSON parse of UTF-8"
+   "rule": "strict RFC 8259 on valid UTF-8: no NaN/Infinity, nesting <= 64"
   },
   {
    "id": "printable_balanced",
@@ -55,6 +66,10 @@
   },
   {
    "id": "const_run",
+   "not_with": [
+    "xor1",
+    "autokey"
+   ],
    "rule": "STRUCT-0 section 3 steps 2 and 5 rerun on the decoded positives; atom = their const runs"
   }
  ]
