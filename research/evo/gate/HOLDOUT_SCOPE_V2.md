@@ -44,7 +44,8 @@ Each part below follows one of the KH's three conditions (14 Dec).
   `label` (an opaque token) and `split` (`holdout`, or `dev` for retention only) instead of a case id.
 - Own-input rows are replayed in the same build-replay job as the frozen cases.
 - Opaque ids are given out in an order set by sha256(`opaque_salt` + id), so a row's position does not mark it as held out. The
-  salt lives only in the criteria.
+  salt lives in gate/private (0600, gate uid) with only its sha256 in the criteria, because criteria/ is readable by the learner;
+  a salt in the criteria is refused (`A:salt-in-criteria`).
 - The sandboxed job sees inputs only. It never sees a label, the F token, a real id or the salt; the tests check this.
 - Labels are compared at the level of `label_of` (the `application_protocol` of an identified answer, or `!status`).
   - `f_label` is F's opaque token. The engine learns it only from its labelled dev split.
@@ -104,8 +105,13 @@ Each part below follows one of the KH's three conditions (14 Dec).
 
 1. Label-level retention on F's rows is weaker than exact retention. The reason and evidence text of the new profile are not
    checked, only its label. Every other family keeps exact retention.
-2. Which opaque token is F, and the salt, exist only in KH custody and the criteria. If they leak to the learner, the gate cannot
-   detect it. The protection is custody, plus SCRUB-1 and the KH hash scan.
+2. The F token is not secret from the learner (it learns it from its labelled dev split); which family the token stands for is.
+   The salt exists only in KH custody and gate/private. Until the fix below, the provisioner wrote the salt into
+   criteria/backend.json, which is 0644 in the learner's read-only gate/ bind (found by the v8 lane, H11, 15 Dec). With the salt,
+   a learner can recompute which opaque ids are own-input rows (keys are line numbers), though not their labels. The salt now
+   goes to gate/private with only its sha256 in the criteria, and a salt in the criteria is an ERROR. If the salt or the family
+   behind the token leaks to the learner by another route, the gate cannot detect it; the protection is custody, plus SCRUB-1
+   and the KH hash scan.
 
 3. **Content-pack residue (stated limit, WF-1 #488).** A removed family's entries cannot be blanked from the content pack. The
    pack's release digest pins every app entry, and the frozen answers record content.digest, so a blanked entry makes the binary

@@ -13,7 +13,7 @@ What v2 changes, only when criteria/backend.json has "holdout_scope": "v2" (the 
      excluded cases leave the replay input and retention; every other frozen case stays under the exact comparator.
   2. Own-input rows. A held-out row may carry "input" (a frozen-case-shaped input: kind and its fields, no id, label or expected)
      instead of a source case id. Those rows are replayed in the same build-replay job, under opaque ids that are shuffled with
-     the frozen cases by a KH-private salt (criteria "opaque_salt"), so position does not tell a held-out row from a frozen case.
+     the frozen cases by a KH-private salt (gate/private, hash in criteria), so position does not tell a held-out row from a frozen case.
      Their labels are opaque tokens (criteria "f_label": F's token; any other label is a negative or decoy). Inputs and labels
      stay gate-side: never in a learner-visible path or reason.
      Label-level retention on own-input rows (dev and holdout split alike): a row whose label changed from the parent and is not
@@ -99,6 +99,17 @@ def parse_rows(lines, f_label):
         else:
             v1.append((x["source"].rsplit("id=", 1)[-1], x["label"]))
     return v1, own
+
+
+def check_salt(raw, sha, crit):
+    """The opaque-id salt is read from gate/private, never from the criteria (learner-readable), and is hash-frozen there."""
+    if "opaque_salt" in crit:
+        raise ScopeError("salt-in-criteria")
+    if not isinstance(sha, str) or hashlib.sha256(raw).hexdigest() != sha:
+        raise ScopeError("salt-changed")
+    if len(raw) < 16:
+        raise ScopeError("salt-too-short")
+    return raw.decode("utf-8")
 
 
 def check_token(f_label, cases, family_of):

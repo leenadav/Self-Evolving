@@ -27,6 +27,8 @@ V1_SHA = "727ef1249ddbed3a333f0e4147b140d33a04f1076027e81c077940624df862a8"  # m
 sys.path.insert(0, BACKEND)
 import holdout_scope as hs  # noqa: E402
 
+SALT = b"salt-1-0123456789abcdef"  # the opaque-id salt, held in gate/private only
+
 COMPARE = '''import json
 def load(p):
     with open(p) as f:
@@ -141,8 +143,10 @@ class Gate:
             raw = json.dumps(exclude).encode()
             wr(os.path.join(root, "gate/private/exclude.json"), raw, "wb")
             crit.update({"holdout_scope": "v2", "exclude_file": "exclude.json", "exclude_sha256": hashlib.sha256(raw).hexdigest(),
-                         "exclude_min": 2, "f_label": "T7", "opaque_salt": "salt-1", "f_holdout_min": 2, "neg_min": 2,
+                         "exclude_min": 2, "f_label": "T7", "opaque_salt_file": "opaque_salt",
+                         "opaque_salt_sha256": hashlib.sha256(SALT).hexdigest(), "f_holdout_min": 2, "neg_min": 2,
                          "dev_min": 1})
+            wr(os.path.join(root, "gate/private/opaque_salt"), SALT, "wb")
         crit.update(crit_extra or {})
         w("gate/criteria/backend.json", json.dumps(crit))
         w("gate/private/holdout.jsonl", "".join(json.dumps(x) + "\n" for x in holdout))
@@ -247,7 +251,7 @@ class ScopeV2(unittest.TestCase):
         self.assertEqual((hsm["f_tp"], hsm["f_fp"], hsm["f_holdout_rows"], hsm["neg_rows"], hsm["dev_rows"], hsm["excluded_cases"]),
                          (2, 0, 2, 2, 1, 2))
         blob = json.dumps(seen)
-        for secret in ("T7", "d/f1", "d/a1", "beta", "alpha", "salt-1"):
+        for secret in ("T7", "d/f1", "d/a1", "beta", "alpha", SALT.decode()):
             self.assertNotIn(secret, blob, "the sandboxed job never sees labels, the token, real ids or the salt")
         self.assertNotIn("f1f1", blob, "excluded frozen cases leave the replay input")
 
@@ -302,6 +306,32 @@ class ScopeV2(unittest.TestCase):
                         crit_extra={"f_label": "beta"}).run()[0]
         self.assertEqual(line, "ERROR A:f-label-collides")
         self.assertEqual(self.run_v2(e4e4=(ans("T7"), ans("T7")))[0], "ERROR A:f-label-in-parent")
+
+    def test_salt_only_from_private_and_hash_frozen(self):
+        """H11 (v8 lane): criteria/ is learner-readable, so a salt there is refused, and the private salt must match its hash."""
+        with tempfile.TemporaryDirectory() as td:
+            line = Gate(td, self.B, holdout=V2_HOLD, exclude=["d/f1", "d/f2"], answers=v2_answers(),
+                        crit_extra={"opaque_salt": SALT.decode()}).run()[0]
+        self.assertEqual(line, "ERROR A:salt-in-criteria")
+        with tempfile.TemporaryDirectory() as td:
+            line = Gate(td, self.B, holdout=V2_HOLD, exclude=["d/f1", "d/f2"], answers=v2_answers(),
+                        crit_extra={"opaque_salt_sha256": "0" * 64}).run()[0]
+        self.assertEqual(line, "ERROR A:salt-changed")
+        with tempfile.TemporaryDirectory() as td:
+            line = Gate(td, self.B, holdout=V2_HOLD, exclude=["d/f1", "d/f2"], answers=v2_answers(),
+                        crit_extra={"opaque_salt_file": "missing"}).run()[0]
+        self.assertEqual(line, "ERROR A:holdout-scope-config")
+        for raw, code in ((b"short", "salt-too-short"),):
+            with self.assertRaises(hs.ScopeError) as e:
+                hs.check_salt(raw, hashlib.sha256(raw).hexdigest(), {})
+            self.assertEqual(e.exception.code, code)
+
+    def test_supervisor_puts_no_salt_in_criteria(self):
+        """provision_edv0 needs root, so this pins its source: the salt is written to private/, only its hash to criteria."""
+        src = rd(os.path.join(os.path.dirname(HERE), "supervisor.py"))
+        self.assertNotIn('"opaque_salt": str(', src)
+        self.assertIn('"opaque_salt_sha256": hashlib.sha256(salt).hexdigest()', src)
+        self.assertIn('open(os.path.join(priv, SALT_NAME), "wb")', src)
 
     def test_row_keys_never_reach_a_learner_visible_path(self):
         """CF(4): the own-row keys live in the backend's metrics (state/work/<rid>, gate-private) and, through capability_value,

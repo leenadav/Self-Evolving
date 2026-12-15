@@ -238,6 +238,9 @@ EDV0_MEASURED = {"n": 78, "cold_parent_n": 12, "cold_parent_s": [226.2, 250.6], 
 EDV0_T_RELEASE_S = EDV0_MEASURED["t_release_s"]
 
 
+SALT_NAME = "opaque_salt"  # holdout scope v2: the salt's file name in gate/private/
+
+
 def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain=1, go_test=True, pad_s=EDV0_T_RELEASE_S, timeout_s=13400.0,
                    quota_mb=256, tmp_mb=256, check_interval_s=1.0, holdout_scope=None):
     """The real EDv0 gate, backend/edv0_backend.py as the verifier.
@@ -250,8 +253,9 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
     checks (backend/checks.json: parameters plus the sha256 of lengthprobe_test.go and vacuous_guard.py) go to criteria/ as well.
     holdout_scope (opt-in, backend/holdout_scope.py): {"exclude_file": path, "exclude_min": n, "f_label": token, "opaque_salt": s,
     "f_holdout_min": n, "neg_min": n, "dev_min": n} (the minimums come from the prereg).
-    The exclusion file goes to private/ beside the held-out rows, its sha256 and the other keys to criteria, and holdout_scope.py
-    to the backend's bin. With None (the default) nothing of it is provisioned: criteria and bin are the v1 ones."""
+    The exclusion file and the salt go to private/ beside the held-out rows (criteria/ is 0644 in the learner's read-only gate/
+    bind, so nothing secret may go there); their sha256 and the other keys go to criteria, and holdout_scope.py to the backend's bin.
+    With None (the default) nothing of it is provisioned: criteria and bin are the v1 ones."""
     root = os.path.abspath(root)
     if timeout_s <= EDV0_WORST_CASE_S:
         raise ValueError("the backend timeout must be above the backend's worst case (%d s)" % EDV0_WORST_CASE_S)
@@ -271,9 +275,14 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
                 eraw = f.read()
             with open(os.path.join(priv, ename), "wb") as f:
                 f.write(eraw)
+            if SALT_NAME in (hname, ename):
+                raise ValueError("the held-out and exclusion files may not be named %s" % SALT_NAME)
+            salt = str(holdout_scope["opaque_salt"]).encode()
+            with open(os.path.join(priv, SALT_NAME), "wb") as f:  # private (0600, gate uid): criteria/ is learner-readable
+                f.write(salt)
             scope_crit = {"holdout_scope": "v2", "exclude_file": ename, "exclude_sha256": hashlib.sha256(eraw).hexdigest(),
                           "exclude_min": int(holdout_scope["exclude_min"]), "f_label": str(holdout_scope["f_label"]),
-                          "opaque_salt": str(holdout_scope["opaque_salt"]),
+                          "opaque_salt_file": SALT_NAME, "opaque_salt_sha256": hashlib.sha256(salt).hexdigest(),
                           "f_holdout_min": int(holdout_scope["f_holdout_min"]), "neg_min": int(holdout_scope["neg_min"]),
                           "dev_min": int(holdout_scope["dev_min"])}
             scope_bin = ("holdout_scope.py",)

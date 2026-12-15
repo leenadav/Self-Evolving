@@ -239,6 +239,8 @@ else:
         with open(os.path.join(a.private, crit["holdout_file"])) as f:
             hold, OWN = hs.parse_rows(f.read().splitlines(), crit["f_label"])
         hs.check_token(crit["f_label"], cases_doc["cases"], cmp_.family_of)
+        with open(os.path.join(a.private, crit["opaque_salt_file"]), "rb") as f:
+            SALT = hs.check_salt(f.read(), crit["opaque_salt_sha256"], crit)
         OWN_COUNTS = hs.check_minimums(OWN, crit["f_label"], crit["f_holdout_min"], crit["neg_min"], crit["dev_min"])
     except hs.ScopeError as e:
         out("ERROR", "A:" + e.code)
@@ -248,7 +250,7 @@ else:
         out("ERROR", "A:holdout-row-excluded")
     cases_doc = dict(cases_doc, cases=[c for c in cases_doc["cases"] if c["id"] not in EXCLUDED])
     ids = [c["id"] for c in cases_doc["cases"]]
-    OPAQUE = hs.opaque_map(ids, [r["key"] for r in OWN], crit["opaque_salt"])
+    OPAQUE = hs.opaque_map(ids, [r["key"] for r in OWN], SALT)
     _by = dict({c["id"]: c for c in cases_doc["cases"]}, **{"own:" + r["key"]: r["input"] for r in OWN})
     INPUTS = json.dumps(dict(cases_doc, reference=None, cases=[dict(_by[r], id=o, label="", expected={})
                                                                for o, r in sorted(OPAQUE.items())]), sort_keys=True)
