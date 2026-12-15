@@ -414,14 +414,14 @@ def _compiler():
 def _js_atom(p):
     a = {"a": "js", "t": JS_T[p["transform"]], "k": int(p.get("param") or 0) if p["transform"] in ("xor1", "autokey") else 0,
          "s": int(p["start"])}
-    a.update({k: p[k] for k in ("depth", "num", "top", "keys_hex", "v") if k in p})
+    a.update({k: p[k] for k in ("depth", "num", "top", "keys_hex", "mode") if k in p})
     return a
 
 
 def js_atoms(msgs, transform_atoms_list):
     """One js predicate per transform_valid json atom whose positives all decode to JSON: the limits fit_js gives on them, under
-    the strict validator when every positive is strict JSON, else under the lenient one (v "json", RFC 8259 plus NaN/Infinity, as
-    the `json` atom) when the compiler offers it. A predicate that fits no limit, or that the compiler refuses, is left out."""
+    the strict validator when every positive is strict JSON, else under the lenient one (mode "lenient", RFC 8259 plus NaN/Infinity,
+    as the `json` atom) when the compiler offers it. A predicate that fits no limit, or that the compiler refuses, is left out."""
     P = _compiler()
     out = []
     for ta in transform_atoms_list:
@@ -435,10 +435,10 @@ def js_atoms(msgs, transform_atoms_list):
         if all(P.is_json(x, strict=True) for x in xs):
             variant = {}
         elif all(P.is_json(x) for x in xs):
-            try:   # the compiler offers a lenient js only if canonical() keeps v "json"
+            try:   # the compiler offers a lenient js only if canonical() keeps mode "lenient"
                 c = P.canonical({"schema": "profile/1", "label": "tok-x", "entrant": "struct0", "clauses": [
-                    {"transport": "udp", "atoms": [dict(_js_atom(base), depth=64, v="json")]}]})
-                variant = {"v": "json"} if c["clauses"][0]["atoms"][0].get("v") == "json" else None
+                    {"transport": "udp", "atoms": [dict(_js_atom(base), depth=64, mode="lenient")]}]})
+                variant = {"mode": "lenient"} if c["clauses"][0]["atoms"][0].get("mode") == "lenient" else None
             except Exception:
                 variant = None
             # no lenient js: no predicate (a strict one would refuse a positive)
