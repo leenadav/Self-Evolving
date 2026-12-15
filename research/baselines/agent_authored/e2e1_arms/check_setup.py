@@ -26,6 +26,14 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
         PROTOCOLS_SHA256; every run's adapter_meta and SYSTEM's run_start adapter_meta must name SHA; the file each run's
         adapter_kwargs.protocols_md points to is read and its bytes must hash to SHA (unreadable = refused)
         and SYSTEM's run_start must not carry a dev-only VS-1 option (gap_kind, candidate_hook, learner_strip; CF R1)
+    --counted, SYNTH-1 (CF C2/C3/C6, 15 Dec): SYSTEM's run_start synth is absent (off) or exactly "auto", dev_projection is
+        "engine" if and only if synth is "auto", and no arm run records either key (the arms run no synthesis: declared
+        asymmetry). With synth "auto" also, fail closed:
+        --system-ledger RUN.jsonl  SYSTEM's run.jsonl (its sha256 is printed); its first record must equal RS.json, and every
+            synth_in record must carry synth_flag "auto", n_targets, n_candidates (= len(candidate_ids)), n_answered and an
+            order that AUTO_ORDER recomputes from those counts (independent of the run's own code)
+        --auto-rule-docs DECL.md PREREG.md  the entrant declaration and the prereg text; each must contain AUTO_RULE
+            verbatim (runs of whitespace compared as one space)
 """
 import hashlib
 import json
@@ -143,6 +151,92 @@ def dev_only_errors(runs, run_start):
         for n, d in runs:
             if k in d or k in setup_of(d)[1]:
                 errs.append("%s: records %s (dev-only VS-1 option): refused in a counted run" % (n, k))
+    return errs
+
+
+AUTO_RULE = ("first iff one STRUCT-0 target with >=1 synthesis candidate and 0 staged dev rows answered with it by the "
+             "anchor build")   # = Run.AUTO_RULE (research/evo/edv0/run/edv0.py); a test pins the two equal
+SYNTH_KEYS = ("synth", "dev_projection")
+
+
+def auto_order(n_targets, n_candidates, n_answered):
+    """AUTO_RULE recomputed from the recorded counts (CF C3); n_answered None = not computed, which is 'after'."""
+    return "first" if (n_targets == 1 and n_candidates >= 1 and n_answered == 0) else "after"
+
+
+def synth_errors(runs, run_start):
+    """CF C2: in a counted run synthesis is off or 'auto', engine projection goes with 'auto' only, and the arms record
+    neither. Returns (errors, synth value of SYSTEM's run_start)."""
+    errs = []
+    pl = (run_start or {}).get("payload") or {}
+    synth, proj = pl.get("synth"), pl.get("dev_projection")
+    if synth is not None and synth != "auto":
+        errs.append("SYSTEM run_start synth=%r: a counted run allows only 'auto' (or off)" % synth)
+    if (synth == "auto") != (proj == "engine") or (proj is not None and proj != "engine"):
+        errs.append("SYSTEM run_start synth=%r dev_projection=%r: counted needs dev_projection 'engine' if and only if synth 'auto'"
+                    % (synth, proj))
+    for n, d in runs:
+        for k in SYNTH_KEYS:
+            if k in d or k in setup_of(d)[1]:
+                errs.append("%s: records %s: the arms run no synthesis in a counted run" % (n, k))
+    return errs, synth
+
+
+def system_ledger_errors(ledger_path, run_start):
+    """CF C3, fail closed: SYSTEM's ledger starts with the given run_start and every synth_in record's order is AUTO_ORDER
+    of its own counts. Returns (errors, info lines)."""
+    errs, info = [], []
+    if not ledger_path:
+        return ["--counted with synth 'auto' needs --system-ledger (SYSTEM's run.jsonl)"], info
+    try:
+        with open(ledger_path, "rb") as f:
+            raw = f.read()
+        recs = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
+    except (OSError, ValueError) as e:
+        return ["--system-ledger %s unreadable (%s)" % (ledger_path, e.__class__.__name__)], info
+    info.append("system ledger: %s sha256 %s, %d records" % (ledger_path, hashlib.sha256(raw).hexdigest(), len(recs)))
+    if not recs or recs[0] != run_start:
+        errs.append("--system-ledger: first record differs from --system-run-start")
+    n = n_first = 0
+    for r in recs:
+        p = r.get("payload") or {}
+        if p.get("stage") != "synth_in":
+            continue
+        n += 1
+        g = p.get("gap")
+        miss = [k for k in ("n_targets", "n_candidates", "n_answered", "order", "candidate_ids") if k not in p]
+        if p.get("synth_flag") != "auto" or miss:
+            errs.append("synth_in gap %s: synth_flag=%r, missing %s" % (g, p.get("synth_flag"), miss))
+            continue
+        if p["n_candidates"] != len(p["candidate_ids"]):
+            errs.append("synth_in gap %s: n_candidates %r != %d candidate ids" % (g, p["n_candidates"], len(p["candidate_ids"])))
+        want = auto_order(p["n_targets"], p["n_candidates"], p["n_answered"])
+        if p["order"] != want:
+            errs.append("synth_in gap %s: order %r, AUTO_ORDER of (%r, %r, %r) is %r"
+                        % (g, p["order"], p["n_targets"], p["n_candidates"], p["n_answered"], want))
+        n_first += p["order"] == "first"
+    info.append("synth_in: %d records, order recomputed from the counts (first %d, after %d)" % (n, n_first, n - n_first))
+    return errs, info
+
+
+def _norm_ws(t):
+    return " ".join(t.split())
+
+
+def auto_rule_doc_errors(docs):
+    """CF C6, fail closed: the entrant declaration and the prereg each contain AUTO_RULE verbatim."""
+    if not docs or len(docs) != 2:
+        return ["--counted with synth 'auto' needs --auto-rule-docs DECL.md PREREG.md (entrant declaration, prereg text)"]
+    errs = []
+    for p in docs:
+        try:
+            with open(p, encoding="utf-8") as f:
+                text = f.read()
+        except (OSError, UnicodeDecodeError) as e:
+            errs.append("--auto-rule-docs %s unreadable (%s)" % (p, e.__class__.__name__))
+            continue
+        if _norm_ws(AUTO_RULE) not in _norm_ws(text):
+            errs.append("%s does not contain AUTO_RULE verbatim" % p)
     return errs
 
 
@@ -518,6 +612,19 @@ def main(argv=None):
             else:
                 record = paths[i + 1]
             paths = paths[:i] + paths[i + 2:]
+    ledger, docs = None, None
+    if "--system-ledger" in paths:               # --system-ledger RUN.jsonl: SYSTEM's run.jsonl (CF C3)
+        i = paths.index("--system-ledger")
+        if i + 1 >= len(paths):
+            raise SystemExit("--system-ledger needs a value")
+        ledger = paths[i + 1]
+        paths = paths[:i] + paths[i + 2:]
+    if "--auto-rule-docs" in paths:              # --auto-rule-docs DECL.md PREREG.md (CF C6)
+        i = paths.index("--auto-rule-docs")
+        if i + 2 >= len(paths):
+            raise SystemExit("--auto-rule-docs needs two files")
+        docs = paths[i + 1:i + 3]
+        paths = paths[:i] + paths[i + 3:]
     sys_rs = None
     if "--system-run-start" in paths:            # --system-run-start RS.json: SYSTEM's run_start record (one JSON object)
         i = paths.index("--system-run-start")
@@ -539,6 +646,14 @@ def main(argv=None):
         rs_obj = json.load(open(sys_rs[0])) if sys_rs is not None else None
         e, info = protocols_errors(runs, rs_obj, declared, record)
         diffs += e + dev_only_errors(runs, rs_obj)
+        e, synth = synth_errors(runs, rs_obj)
+        diffs += e
+        if synth == "auto":
+            e, more = system_ledger_errors(ledger, rs_obj)
+            diffs += e + auto_rule_doc_errors(docs)
+            info = list(info) + more
+        elif ledger or docs:
+            diffs.append("--system-ledger / --auto-rule-docs given but SYSTEM's run_start has no synth 'auto'")
         for line in info:
             print(line)
         n_items, n_state = 0, 0
