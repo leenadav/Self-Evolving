@@ -6,7 +6,8 @@
 Generates random profiles over EVERY atom kind (len_ge/len_le/eq/in/mask/range/bytes/lenfield incl. negative c/text/json/tv,
 start and end anchored, UDP clauses, TCP lenfield-framed and fixed-frame clauses, UDP and TCP lookup entries, exact and NEAR),
 each derived from a random template message so atoms often hold, and inputs that are the template, single-byte mutations,
-truncations, extensions and random bytes. All profiles are compiled into one copy of TREE; a generated Go test evaluates each
+truncations, extensions and random bytes. --js (menu rev 3) adds js atoms (fit_js on the template, then
+loosened or tightened) and JSON-heavy templates; without it a seed gives the same profiles and cases as before js existed. All profiles are compiled into one copy of TREE; a generated Go test evaluates each
 input against its own label's compiled rules (UDP: the rule functions; TCP: the label's stream parser fed the whole payload)
 and requires the answer to equal compile.matches on every case. Writes WORK/difftest.json."""
 import argparse
@@ -26,7 +27,105 @@ import compile as C  # noqa: E402
 from adapter.protocol import build as B  # noqa: E402
 
 
-def template(rnd):
+def js_doc(rnd, depth=0):
+    """A random strict JSON value (menu rev 3 --js mode): objects, arrays, escaped keys, long numbers, bools, null."""
+    r = rnd.randrange(8 if depth < 3 else 4)
+    if r == 0:
+        return rnd.choice(["true", "false", "null"])
+    if r == 1:
+        return rnd.choice(["0", "-1", "3.5e2", "1" * rnd.randrange(1, 12), "12345678901234567890"])
+    if r in (2, 3):
+        return json.dumps(rnd.choice(["", "a", "x\\y", "q\"z", "\u00e9t\u00e9", "kk"]))
+    if r in (4, 5):
+        keys = [rnd.choice(["id", "op", "a\\b", "\u00e9", "k%d" % rnd.randrange(4), "x" * 70]) for _ in range(rnd.randrange(0, 5))]
+        sep = rnd.choice([",", ", ", " ,\n"])
+        return "{" + sep.join('%s:%s' % (json.dumps(k), js_doc(rnd, depth + 1)) for k in keys) + "}"
+    return "[" + ",".join(js_doc(rnd, depth + 1) for _ in range(rnd.randrange(0, 4))) + "]"
+
+
+def js_encode(doc, t):
+    if t == "xor":
+        return bytes(b ^ 0x5A for b in doc)
+    if t == "base64":
+        return base64.b64encode(doc)
+    if t == "zlib":
+        return zlib.compress(doc)
+    return doc
+
+
+def js_template(rnd):
+    t = rnd.choice(["id", "id", "xor", "base64", "zlib"])
+    return js_encode(js_doc(rnd).encode(), t), t
+
+
+def js_sibling(rnd, d, t):
+    """A structural variant of a --js template: decode, change one thing (add/drop a key, nest, long number, retype), re-encode
+    with the same transform, so js limits are tested on valid documents near the fitted one, not only on broken bytes."""
+    x = C.tv_decode(t, 0x5A, d)
+    try:
+        v = json.loads(x)
+    except (TypeError, ValueError):
+        return d
+    r = rnd.randrange(6)
+    if isinstance(v, dict) and v and r < 3:
+        k = rnd.choice(sorted(v))
+        if r == 0:
+            del v[k]
+        elif r == 1:
+            v[k] = [v[k]]
+        else:
+            v[k] = rnd.choice([None, True, "s", 1234567, {"z": 1}])
+    elif isinstance(v, dict) and r < 5:
+        v[rnd.choice(["id", "op", "new", "k1", "", "i", "idx", "zz", "a", "\u00e9t"])] = rnd.choice([0, "v", [1], 12345678901])
+    elif isinstance(v, dict) and r == 5:
+        v = rnd.choice([list(v.values()), 0, "s"])  # not an object, no deeper: only top / keys_hex can refuse it
+    else:
+        v = rnd.choice([[v], {"id": v}, v])
+    return js_encode(json.dumps(v, separators=rnd.choice([(",", ":"), (", ", ": ")])).encode(), t)
+
+
+def js_atom(rnd, d):
+    """A js atom fitted (compile.fit_js) on the template's decoded document, then randomly loosened or tightened."""
+    order = list(C.TV_TRANSFORMS)
+    rnd.shuffle(order)
+    fit = None
+    for t in order if rnd.random() < .8 else order[:1]:  # usually the transform that decodes the template
+        k = 0x5A if t in ("xor", "autokey") else 0
+        x = C.tv_decode(t, k, bytes(d))
+        try:
+            if x is not None and x.decode("utf-8") is not None and C.is_json(x, strict=True):
+                fit = C.fit_js([x])
+                break
+        except UnicodeDecodeError:
+            pass
+    a = {"a": "js", "t": t, "k": k, "s": 0}
+    if fit is None:
+        a.update(depth=rnd.randrange(0, 4), num=rnd.randrange(1, 9))
+        return a
+    a.update(fit)
+    if rnd.random() < .4 and a["depth"]:
+        a["depth"] -= 1
+    if "num" in a and rnd.random() < .3:
+        a["num"] = max(1, a["num"] - rnd.randrange(1, 3))
+    if "top" in a and len(a["top"]) > 1 and rnd.random() < .3:
+        a["top"] = a["top"][1:]
+    if "keys_hex" in a and len(a["keys_hex"]) > 1 and rnd.random() < .3:
+        a["keys_hex"] = a["keys_hex"][1:]
+    if rnd.random() < .3:
+        a.pop(rnd.choice([f for f in ("depth", "num", "top", "keys_hex") if f in a]))
+    if not any(f in a for f in ("depth", "num", "top", "keys_hex")):
+        a["depth"] = 64
+    return a
+
+
+def template(rnd, js=False):
+    """A random message; with js, also its --js transform (None for non-JSON templates)."""
+    if js and rnd.random() < .6:
+        return js_template(rnd)
+    return template0(rnd), None
+
+
+def template0(rnd):
     kind = rnd.randrange(5)
     if kind == 0:  # binary with a length field
         body = bytes(rnd.randrange(256) for _ in range(rnd.randrange(4, 40)))
@@ -58,10 +157,14 @@ def field(d, at, o, w, e):
     return 0 if v is None else v
 
 
-def rand_atom(rnd, d, tcp):
+def rand_atom(rnd, d, tcp, js=False):
     n = len(d)
     kinds = ["len_ge", "eq", "in", "mask", "range", "bytes", "lenfield"] + ([] if tcp else ["len_le", "text", "json", "tv"])
+    if js and not tcp:
+        kinds += ["js"] * 4
     k = rnd.choice(kinds)
+    if k == "js":
+        return js_atom(rnd, d)
     at = "start" if tcp else rnd.choice(["start", "end"])
     o, w, e = rnd.randrange(0, min(8, max(1, n))), rnd.choice([1, 2, 4]), rnd.choice(["be", "le"])
     v = field(d, at, o, w, e)
@@ -102,12 +205,15 @@ def rand_atom(rnd, d, tcp):
     return a
 
 
-def rand_profile(rnd, i):
-    d = template(rnd)
+def rand_profile(rnd, i, js=False):
+    d, enc = template(rnd, js)
     clauses, lookup = [], []
     for _ in range(rnd.randrange(1, 4)):
         tcp = rnd.random() < .35
-        atoms = [rand_atom(rnd, d, tcp) for _ in range(rnd.randrange(1, 6))]
+        if js and not tcp and rnd.random() < .5:  # a clause of js atoms only, so each js limit decides the answer
+            clauses.append({"transport": "udp", "atoms": [js_atom(rnd, d) for _ in range(rnd.randrange(1, 3))]})
+            continue
+        atoms = [rand_atom(rnd, d, tcp, js) for _ in range(rnd.randrange(1, 6))]
         if tcp and rnd.random() < .5:  # a lenfield frame, so text/json/tv/end atoms become legal
             c = len(d) - field(d, "start", 0, 2, "be")
             atoms.append({"a": "lenfield", "o": 0, "w": 2, "e": "be", "c": c if C.LENFIELD_C_MIN <= c <= 65535 else 0})
@@ -120,15 +226,18 @@ def rand_profile(rnd, i):
         lookup.append({"transport": rnd.choice(["udp", "tcp"]), "hex": (bytes(e) or b"\x00").hex(), "near": rnd.choice([0, 2])})
     prof = {"schema": C.SCHEMA, "label": "dt-%03d" % i, "clauses": clauses, "lookup": lookup}
     try:
-        return C.canonical(prof), d
+        return C.canonical(prof), d, enc
     except C.ProfileError:
-        return None, d
+        return None, d, enc
 
 
-def inputs(rnd, d, n):
+def inputs(rnd, d, n, enc=None):
     out = [d]
     while len(out) < n:
         x = bytearray(d)
+        if enc is not None and rnd.random() < .5:
+            out.append(js_sibling(rnd, d, enc))
+            continue
         r = rnd.randrange(5)
         if r == 0 and x:
             x[rnd.randrange(len(x))] = rnd.randrange(256)
@@ -207,6 +316,8 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=20261214)
     ap.add_argument("--profiles", type=int, default=120)
     ap.add_argument("--inputs", type=int, default=40)
+    ap.add_argument("--js", action="store_true", help="menu rev 3: also draw js atoms and JSON-heavy templates (off: the "
+                    "random stream, profiles and cases are those of the pre-js difftest for the same seed)")
     a = ap.parse_args(argv)
     if os.path.exists(a.work):
         raise SystemExit("--work exists; use a fresh directory")
@@ -215,13 +326,13 @@ def main(argv=None):
     profs, cases, refused = [], [], 0
     i = 0
     while len(profs) < a.profiles:
-        p, d = rand_profile(rnd, i)
+        p, d, enc = rand_profile(rnd, i, a.js)
         i += 1
         if p is None or C.is_empty(p):
             refused += 1
             continue
         profs.append(p)
-        for x in inputs(rnd, d, a.inputs):
+        for x in inputs(rnd, d, a.inputs, enc):
             for tr in ("udp", "tcp"):
                 cases.append((p["label"], tr, x, C.matches(p, tr, x)))
     tree = os.path.join(a.work, "tree")
@@ -243,7 +354,7 @@ def main(argv=None):
         for c in p["clauses"]:
             for at in c["atoms"]:
                 kinds[at["a"]] = kinds.get(at["a"], 0) + 1
-    res = {"ok": r.returncode == 0, "seed": a.seed, "profiles": len(profs), "refused_profiles": refused, "cases": len(cases),
+    res = {"ok": r.returncode == 0, "seed": a.seed, "js": a.js, "profiles": len(profs), "refused_profiles": refused, "cases": len(cases),
            "cases_true": sum(w for *_, w in cases), "atom_kinds": kinds, "tcp_stream_labels": len(streams),
            "compiler_sha256": report["compiler_sha256"], "go_test_tail": (r.stdout + r.stderr)[-3000:]}
     with open(os.path.join(a.work, "difftest.json"), "w") as f:

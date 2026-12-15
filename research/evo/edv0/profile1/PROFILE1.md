@@ -18,7 +18,7 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
   (as a string literal). Go identifiers are derived from sha256(label), never from the label.
 - `entrant`: free id, recorded in the compile report, never emitted into Go.
 - Meaning: the flow is the label iff ANY clause holds (all its atoms true) OR any lookup entry matches. Caps: 16 clauses, 64
-  atoms per clause, 16 decode atoms (`text`, `json`, `tv`) per profile, 4096 lookup entries and 262,144 lookup bytes in all
+  atoms per clause, 16 decode atoms (`text`, `json`, `tv`, `js`) per profile, 4096 lookup entries and 262,144 lookup bytes in all
   (TCP entries count their first 24 bytes).
 - An EMPTY profile (no clause, no lookup entry) is valid and compiles to nothing: the tree stays byte-identical (the arms' base).
 - Evaluated on the client's first payload: a UDP datagram, or the start of a TCP stream. On TCP every clause and every lookup
@@ -40,6 +40,7 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
 | `text` | t ("id" \| "xor" \| "autokey"), k (0..255) | decode(d) is non-empty and every byte is 0x20-0x7e, \t, \n or \r |
 | `json` | t, k | decode(d) is exactly one JSON document (RFC 8259 plus NaN, Infinity, -Infinity; nesting <= 64) |
 | `tv` | t, k, s (0..63), v, [hex, o] | the shared transform menu's atom (below) holds on d[s:] |
+| `js` | t, k, s, depth?, num?, top?, keys_hex? | menu rev 3 (below): tv json holds on d[s:] and the decoded document is within the JSON-structure limits |
 
 "field" at `at`="start" is d[o : o+w]; at "end" it is d[len-o-w : len-o]. Decode: id = identity; xor = each byte XOR k; autokey =
 plain[i] = d[i] XOR prev, where prev starts at k and is then the previous ciphertext byte. `text`/`json` are SUPPLIED knowledge: an
@@ -57,14 +58,36 @@ s > len(d) or the input is not a valid encoding, then test V on x:
   number of `"` (byte level: brackets inside quotes count); `const_run`: x[o : o+len(hex)] == hex (1..32 bytes).
 - On TCP a `tv` atom needs a lenfield frame, like `text`/`json`.
 
+## JSON-structure atom `js` (menu rev 3; opt-in; SELECTED-ON one dev family; JSON-specific supplied knowledge)
+`{"a": "js", "t": T, "k": K, "s": S, "depth": D?, "num": N?, "top": [types]?, "keys_hex": [hex]?}`, with T/K/S as for `tv` and at
+least one of the four limits. It holds iff ALL of these hold:
+- x = T(d[S:]) passes exactly `tv` json (valid UTF-8, one strict RFC 8259 document, nesting <= 64);
+- `depth` (0..64): the open containers at the deepest point of x are <= D (a scalar document is 0);
+- `num` (1..4096): every number token of x has <= N bytes;
+- `top` (a subset of array, bool, null, number, object, string): x is an object and every top-level value's type is in `top`;
+- `keys_hex` (1..64 keys of 0..64 bytes, lowercase hex): x is an object and every top-level key's RAW token bytes (between the
+  quotes, escapes not decoded) are in `keys_hex`. Nested keys and values are not checked by `top`/`keys_hex`.
+Every limit only narrows, so a `js` atom implies the `tv` json atom with the same T/K/S. A profile without `js` compiles to the
+same bytes as before menu rev 3 (the Go helper `p1JS` is emitted only when some profile uses `js`).
+
+Fitting rule, the same for every entrant and arm (`compile.fit_js`, importable): on the decoded positives where a `tv` json
+setting holds, depth = the max; num = the longest number token (left out when no positive has a number); top = the union of
+top-level value types and keys_hex = the union of raw top-level keys, both only when every positive is an object; keys_hex is
+left out, not cut, above 64 keys or a key over 64 bytes. Parameters come from positives only. Report every result that uses `js`
+with "js atom: JSON-specific designer knowledge (menu rev 3), selected on one dev family". Honest limit: `keys_hex` learns the key
+vocabulary of the dev split, so positives with unseen top-level keys are missed; depth/num/top reject only structural outliers.
+On TCP a `js` atom needs a lenfield frame, like `tv`.
+
 ## Cost (CF condition 3; in every compile report as `cost`)
 Worst case per evaluation, in byte visits, for a message of 65,536 bytes (the engine's default byte budget; longer datagrams are
 refused before the hook, a stream parser never buffers more and returns `parsing.Budget` past it; a UDP validator returns
 `parsing.Budget` over `Limits.MaxBytes`): 2 x 65,536 per decode atom (zlib/deflate: 65,536 + 2 x 65,536), 32 per fixed atom,
-lookup bytes (x5 + 15 per NEAR entry). Each TCP unit is tested at most once per stream; a segment costs O(undecided units).
+lookup bytes (x5 + 15 per NEAR entry); a `js` atom adds one more scan of the decoded document, x8 with `keys_hex` (each
+top-level key is binary-searched in the sorted list). Each TCP unit is tested at most once per stream; a segment costs O(undecided units).
 `budget.py` builds profiles at the caps on the pinned Go: about 7-8 ms per 65,536-byte datagram (8 clauses x 64 atoms + 16
 decode atoms + 3 NEAR entries of 64 KiB), per 64-byte datagram against 4,096 NEAR entries, and per 65,536-segment TCP stream;
-0.13 ms for a 10 MiB zlib bomb (stopped at the cap). Its tv agreement test checks Go == the reference on 4,374 generated cases.
+0.13 ms for a 10 MiB zlib bomb (stopped at the cap); 8.7 ms per 65,536-byte JSON datagram against 16 `js` atoms with every limit
+set (63 keys of 64 bytes), each failing only at the last key. Its tv agreement test checks Go == the reference on 4,374 generated cases.
 
 ## Not expressible (a mapper drops these and counts them; the same for every arm and entrant)
 BER-form lengths; end-anchored length relations; a `tv` start other than a fixed offset 0..63 (a length field's end is a fixed
@@ -98,3 +121,7 @@ Run it from its place in `profile1/` (it imports `compile.py` from its own folde
 `python3 difftest.py --tree TREE --work NEW_DIR [--seed N]` compiles random profiles over every atom kind into one tree and
 requires the Go answer to equal `compile.matches` on every generated case. Run before the freeze: seed 20261214 (120 profiles,
 9,600 cases), seeds 1 and 2 (200 profiles, 16,000 cases each); all agree.
+`--js` (menu rev 3) also draws `js` atoms (fit_js on a JSON template, then loosened or tightened) on JSON-heavy templates and their
+structural variants (a key added or dropped, a value nested or retyped); without `--js` a seed gives the same profiles and cases
+as before `js` existed (seed 777: 9,600 cases, unchanged). With `--js`, seeds 777, 1, 2 and 20261215 (200 profiles, 16,000
+cases each) all agree, and 5 of 5 planted bugs in the Go helper are caught.

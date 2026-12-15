@@ -3,7 +3,7 @@
 
   python3 budget.py --tree TREE --work NEW_DIR [--benchtime 20x]
 
-Builds three synthetic profiles at the schema's caps into a copy of TREE, adds a Go test file (budget_test.go.tmpl) to the
+Builds four synthetic profiles at the schema's caps into a copy of TREE, adds a Go test file (budget_test.go.tmpl) to the
 framed package, and runs it with `go test -run TestP1Budget -bench BenchmarkP1` on the pinned Go, offline:
   p1-worst-a  UDP, 65,536-byte datagram (the engine's default byte budget), 8 clauses x 64 atoms whose atoms all hold
               until the last (a failing text atom), 16 text/json decode atoms, and 3 NEAR lookup entries of
@@ -12,6 +12,8 @@ framed package, and runs it with `go test -run TestP1Budget -bench BenchmarkP1` 
               datagram's length)
   p1-worst-c  TCP, 4,096 NEAR lookup entries (cut to 24 bytes) and 8 lenfield clauses x 64 atoms, fed in 1-byte segments
               up to the 65,536-byte stream budget
+  p1-worst-d  (menu rev 3) UDP, 65,536-byte JSON object of ~950 64-byte keys, 16 clauses of one js atom each with every limit
+              set (keys_hex 63 keys of 64 bytes); every atom fails only at the last key, so all 16 scan the whole document
 TestP1TVAgreement runs the tv (transform-validator) atom on generated cases (every menu transform x validator, broken and
 truncated encodings, trailing bytes, a 10 MiB decompression bomb, the 64 KiB output cap edge, random bytes) and requires Go to
 equal compile.atom_holds on every one.
@@ -86,6 +88,33 @@ def profile_c():
     return {"schema": C.SCHEMA, "label": "p1-worst-c", "clauses": clauses, "lookup": look}
 
 
+def payload_d():
+    """A 65,536-byte strict JSON object: ~950 top-level keys of 64 bytes (cycling over 63 of 64 key names, each a number), then
+    the 64th key with a long string value at the very end. Mirrored by p1PayloadD in budget_test.go.tmpl."""
+    keys = [b"K%02d" % i + b"x" * 61 for i in range(64)]
+    tail = b'"' + keys[63] + b'":"'
+    body, j = b"{", 0
+    while True:
+        item = b'"' + keys[j % 63] + b'":0,'
+        if len(body) + len(item) + len(tail) + 2 > MAXB:
+            break
+        body += item
+        j += 1
+    body += tail + b"v" * (MAXB - len(body) - len(tail) - 2) + b'"}'
+    assert len(body) == MAXB
+    return body, keys
+
+
+def profile_d(keys):
+    """16 clauses (the clause cap), each ONE js atom (16 = the decode-atom cap) with every limit set: depth, num, top and
+    keys_hex at 63 keys of 64 bytes (the key that is left out comes last in the payload), so every atom scans, checks and
+    binary-searches the whole document before it fails, and the rule evaluates all 16."""
+    allowed = sorted(k.hex() for k in keys[:63])
+    clauses = [{"transport": "udp", "atoms": [{"a": "js", "t": "id", "s": 0, "depth": 1 + c, "num": 1, "top": ["number", "string"],
+                                               "keys_hex": allowed}]} for c in range(16)]
+    return {"schema": C.SCHEMA, "label": "p1-worst-d", "clauses": clauses, "lookup": []}
+
+
 def tv_cases():
     """Go-vs-reference agreement cases for the tv atom: every transform x validator, valid and broken encodings, trailing bytes,
     a truncated stream, a decompression bomb (10 MiB of zeros), the output cap edge, offsets and random bytes."""
@@ -151,16 +180,23 @@ def main(argv=None):
         raise SystemExit("--work exists; use a fresh directory")
     os.makedirs(a.work)
     da, db, dc = payload_a(), payload_b(), payload_c()
-    profs = [C.canonical(profile_a(da)), C.canonical(profile_b()), C.canonical(profile_c())]
+    dd, keys = payload_d()
+    profs = [C.canonical(profile_a(da)), C.canonical(profile_b()), C.canonical(profile_c()), C.canonical(profile_d(keys))]
     want = {"a": C.matches(profs[0], "udp", da), "b": C.matches(profs[1], "udp", db),
-            "c": C.matches(profs[2], "tcp", dc), "cprefix": C.matches(profs[2], "tcp", dc[:24])}
+            "c": C.matches(profs[2], "tcp", dc), "cprefix": C.matches(profs[2], "tcp", dc[:24]),
+            "d": C.matches(profs[3], "udp", dd),
+            "dfull": C.matches(dict(profs[3], clauses=[{"transport": "udp", "atoms": [dict(profs[3]["clauses"][0]["atoms"][0],
+                                                                                         keys_hex=sorted(k.hex() for k in keys))]}]),
+                               "udp", dd)}
+    assert not want["d"] and want["dfull"]  # the worst case must fail only on the left-out key
     cases = tv_cases()
     tree = os.path.join(a.work, "tree")
     shutil.copytree(a.tree, tree, symlinks=True)
     report = C.apply(tree, profs)
     with open(os.path.join(HERE, "budget_test.go.tmpl")) as f:
         t = f.read()
-    for k, v in {"GA": C.gid("p1-worst-a"), "GB": C.gid("p1-worst-b"), "GC": C.gid("p1-worst-c"), "MAXB": str(MAXB),
+    for k, v in {"GA": C.gid("p1-worst-a"), "GB": C.gid("p1-worst-b"), "GC": C.gid("p1-worst-c"), "GD": C.gid("p1-worst-d"),
+                 "MAXB": str(MAXB), "WANTD": str(want["d"]).lower(),
                  "WANTA": str(want["a"]).lower(), "WANTB": str(want["b"]).lower(), "WANTC": str(want["c"]).lower(),
                  "WANTCP": str(want["cprefix"]).lower(), "TVCASES": go_cases(cases)}.items():
         t = t.replace("@" + k + "@", v)
@@ -180,7 +216,7 @@ def main(argv=None):
         json.dump(res, f, indent=1, sort_keys=True)
     print(json.dumps({k: res[k] for k in ("ok", "bench", "cost_bound", "reference", "tv_cases", "tv_cases_true")},
                      indent=1, sort_keys=True))
-    return 0 if res["ok"] and len(bench) == 4 else 1
+    return 0 if res["ok"] and len(bench) == 5 else 1
 
 
 if __name__ == "__main__":

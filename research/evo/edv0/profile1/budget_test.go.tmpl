@@ -41,6 +41,26 @@ func p1PayloadC() []byte {
 	return d
 }
 
+// p1PayloadD mirrors budget.payload_d: ~950 64-byte keys cycling over 63 names, then the 64th key with a long string value.
+func p1PayloadD() []byte {
+	key := func(i int) []byte {
+		k := []byte{'K', byte('0' + i/10), byte('0' + i%10)}
+		return append(k, bytes.Repeat([]byte{'x'}, 61)...)
+	}
+	tail := append(append([]byte{'"'}, key(63)...), `":"`...)
+	d := []byte{'{'}
+	for j := 0; ; j++ {
+		item := append(append([]byte{'"'}, key(j%63)...), `":0,`...)
+		if len(d)+len(item)+len(tail)+2 > p1MaxB {
+			break
+		}
+		d = append(d, item...)
+	}
+	d = append(d, tail...)
+	d = append(d, bytes.Repeat([]byte{'v'}, p1MaxB-len(d)-2)...)
+	return append(d, `"}`...)
+}
+
 func p1IsBudget(err error) bool {
 	var pe *parsing.Error
 	return errors.As(err, &pe) && pe.Kind == "budget"
@@ -77,6 +97,16 @@ func TestP1BudgetWorstCase(t *testing.T) {
 	if _, err := p1@GB@Datagram(b, Limits{MaxBytes: p1MaxB}); (err == nil) != @WANTB@ {
 		t.Fatalf("worst-b validator: err %v, reference @WANTB@", err)
 	}
+	d := p1PayloadD()
+	if len(d) != p1MaxB {
+		t.Fatalf("payload d is %d bytes", len(d))
+	}
+	if got := P1Label("udp", d, false) == "p1-worst-d"; got != @WANTD@ {
+		t.Fatalf("worst-d: engine %v, reference @WANTD@", got)
+	}
+	if _, err := p1@GD@Datagram(d, Limits{MaxBytes: p1MaxB}); (err == nil) != @WANTD@ {
+		t.Fatalf("worst-d validator: err %v, reference @WANTD@", err)
+	}
 	p := NewP1@GC@(p1MaxB)
 	err := p1FeedBytewise(p, append(c, 0))
 	if p.Done() != @WANTC@ || (!@WANTC@ && !p1IsBudget(err)) {
@@ -99,6 +129,15 @@ func BenchmarkP1UDPWorstB(bm *testing.B) {
 	for i := 0; i < bm.N; i++ {
 		_, _ = p1@GB@Datagram(b, Limits{MaxBytes: p1MaxB})
 		_ = P1Label("udp", b, false)
+	}
+}
+
+func BenchmarkP1UDPWorstD(bm *testing.B) {
+	d := p1PayloadD()
+	bm.ResetTimer()
+	for i := 0; i < bm.N; i++ {
+		_, _ = p1@GD@Datagram(d, Limits{MaxBytes: p1MaxB})
+		_ = P1Label("udp", d, false)
 	}
 }
 

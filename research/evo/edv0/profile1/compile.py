@@ -38,10 +38,12 @@ MAX_DECODE_ATOMS = 16  # text/json atoms per profile (each one is a full pass ov
 MAX_LOOKUP_BYTES = 1 << 18  # all lookup entries together, as compiled (TCP entries cut to LOOKAHEAD)
 LENFIELD_C_MIN = -4  # a field may count up to 4 bytes more than the payload (STRUCT-0 adjust range)
 FIELD_ATOMS = ("eq", "in", "mask", "range")
-DECODE_ATOMS = ("text", "json", "tv")
+DECODE_ATOMS = ("text", "json", "tv", "js")
 TV_TRANSFORMS = ("id", "xor", "autokey", "base64", "zlib", "deflate")  # the shared transform menu (struct0-transform-menu/1)
 TV_VALIDATORS = ("json", "printable_balanced", "const_run")
 TV_CAP = 65536  # zlib / raw deflate output cap (menu: output_cap_bytes)
+JS_TYPES = ("array", "bool", "null", "number", "object", "string")  # menu rev 3 js.top value types
+JS_MAX_KEYS, JS_MAX_KEY_BYTES, JS_MAX_NUM = 64, 64, 4096
 FRAMED = "go/internal/protocols/framed/profile1_rules.go"
 HOOK = "go/internal/engine/profile1_hook.go"
 DISPATCH = "go/internal/engine/dispatch.go"
@@ -141,6 +143,30 @@ def _atom(a):
                 raise ProfileError("tv const_run needs hex: 1..32 lowercase hex bytes")
             out["hex"], out["o"] = h, _int(a.get("o", 0), 0, MAX_OFFSET, "tv.o")
         return out
+    if k == "js":  # menu rev 3: JSON structure limits under a tv json transform (narrowing only)
+        t = a.get("t")
+        if t not in TV_TRANSFORMS:
+            raise ProfileError("js.t must be one of %s" % (TV_TRANSFORMS,))
+        out = {"a": k, "t": t, "k": _int(a.get("k"), 0, 255, "js.k") if t in ("xor", "autokey") else 0,
+               "s": _int(a.get("s", 0), 0, MAX_OFFSET, "js.s")}
+        if "depth" in a:
+            out["depth"] = _int(a["depth"], 0, 64, "js.depth")
+        if "num" in a:
+            out["num"] = _int(a["num"], 1, JS_MAX_NUM, "js.num")
+        if "top" in a:
+            top = a["top"]
+            if not isinstance(top, list) or not top or any(x not in JS_TYPES for x in top):
+                raise ProfileError("js.top must list 1..6 of %s" % (JS_TYPES,))
+            out["top"] = sorted(set(top))
+        if "keys_hex" in a:
+            ks = a["keys_hex"]
+            if (not isinstance(ks, list) or not 1 <= len(ks) <= JS_MAX_KEYS
+                    or any(not isinstance(h, str) or not re.fullmatch(r"(?:[0-9a-f]{2}){0,%d}" % JS_MAX_KEY_BYTES, h) for h in ks)):
+                raise ProfileError("js.keys_hex must list 1..%d raw keys of 0..%d lowercase hex bytes" % (JS_MAX_KEYS, JS_MAX_KEY_BYTES))
+            out["keys_hex"] = sorted(set(ks))
+        if not {"depth", "num", "top", "keys_hex"} & set(out):
+            raise ProfileError("js needs at least one of depth, num, top, keys_hex (else use tv json)")
+        return out
     raise ProfileError("unknown atom %r" % k)
 
 
@@ -185,7 +211,7 @@ def canonical(prof):
     out = {"schema": SCHEMA, "label": label, "entrant": str(prof.get("entrant", "")),
            "clauses": [cl[k] for k in sorted(cl)], "lookup": [lk[k] for k in sorted(lk)]}
     if sum(a["a"] in DECODE_ATOMS for c in out["clauses"] for a in c["atoms"]) > MAX_DECODE_ATOMS:
-        raise ProfileError("at most %d text/json/tv atoms per profile" % MAX_DECODE_ATOMS)
+        raise ProfileError("at most %d text/json/tv/js atoms per profile" % MAX_DECODE_ATOMS)
     if _lookup_bytes(out) > MAX_LOOKUP_BYTES:
         raise ProfileError("lookup entries exceed %d bytes in all (TCP entries count their first %d bytes)"
                            % (MAX_LOOKUP_BYTES, LOOKAHEAD))
@@ -211,13 +237,18 @@ def cost_bound(prof, max_bytes=65536):
     atoms = [a for c in prof["clauses"] for a in c["atoms"]]
     dec = sum(a["a"] in DECODE_ATOMS for a in atoms)
     fixed = len(atoms) - dec
-    inflate = sum(a["a"] == "tv" and a["t"] in ("zlib", "deflate") for a in atoms)  # reads the input, writes and scans <= TV_CAP
+    inflate = sum(a["a"] in ("tv", "js") and a["t"] in ("zlib", "deflate") for a in atoms)  # reads input, writes, scans <= TV_CAP
+    shape = sum(a["a"] == "js" for a in atoms)
+    # menu rev 3: a js atom scans the decoded document once more; with keys_hex each top-level key is binary-searched in the
+    # sorted list (<= 7 compares of <= key length + 1 bytes), so <= 8 visits a decoded byte
+    shape_w = sum(8 if "keys_hex" in a else 1 for a in atoms if a["a"] == "js")
     look = 0
     for e in prof["lookup"]:
         n = min(len(e["hex"]) // 2, LOOKAHEAD) if e["transport"] == "tcp" else len(e["hex"]) // 2
         look += 5 * (n + 3) if e["near"] else n
     one = 2 * (dec - inflate) * max_bytes + inflate * (max_bytes + 2 * TV_CAP) + 32 * fixed + look
-    return {"max_bytes": max_bytes, "decode_atoms": dec, "fixed_atoms": fixed, "lookup_bytes": _lookup_bytes(prof),
+    one += shape_w * max(max_bytes, TV_CAP if inflate else 0)
+    return {"max_bytes": max_bytes, "decode_atoms": dec, "js_atoms": shape, "fixed_atoms": fixed, "lookup_bytes": _lookup_bytes(prof),
             "byte_visits_per_evaluation": one, "udp_byte_visits_per_datagram": 2 * one}
 
 
@@ -401,6 +432,112 @@ def tv_holds(a, d):
     return x[a["o"]:a["o"] + len(w)] == w
 
 
+def js_shape(x):
+    """Structure of ONE valid strict JSON document x (call only after is_json(x, strict=True)): (depth, longest number token,
+    is_object, top-level value types, raw top-level key tokens). depth = open containers at the deepest point (scalar = 0);
+    a key token is the bytes between its quotes, escapes not decoded."""
+    depth = cur = maxnum = 0
+    top_types, top_keys, i, n = [], [], 0, len(x)
+    is_obj = False
+    expect_key = False  # inside a depth-1 object, at a key position
+    while i < n:
+        c = x[i]
+        if c in b" \t\n\r,:":
+            if c == 0x2C and cur == 1 and is_obj:
+                expect_key = True
+            i += 1
+            continue
+        if c in (0x7B, 0x5B):
+            if cur == 0:
+                is_obj = c == 0x7B
+                expect_key = is_obj
+            elif cur == 1 and is_obj:
+                top_types.append("object" if c == 0x7B else "array")
+            cur += 1
+            depth = max(depth, cur)
+            i += 1
+            continue
+        if c in (0x7D, 0x5D):
+            cur -= 1
+            i += 1
+            continue
+        if c == 0x22:
+            j = i + 1
+            while x[j] != 0x22:
+                j += 2 if x[j] == 0x5C else 1
+            if cur == 1 and is_obj and expect_key:
+                top_keys.append(bytes(x[i + 1:j]))
+                expect_key = False
+            elif cur == 1 and is_obj:
+                top_types.append("string")
+            i = j + 1
+            continue
+        j = i
+        while j < n and x[j] not in b" \t\n\r,:]}":
+            j += 1
+        tok = bytes(x[i:j])
+        if tok in (b"true", b"false"):
+            kind = "bool"
+        elif tok == b"null":
+            kind = "null"
+        else:
+            kind = "number"
+            maxnum = max(maxnum, len(tok))
+        if cur == 1 and is_obj:
+            top_types.append(kind)
+        i = j
+    return depth, maxnum, is_obj, top_types, top_keys
+
+
+def fit_js(xs):
+    """Menu rev 3 fitting rule, shared by every arm: the js limits fitted on decoded positives xs (each already a valid strict JSON
+    document under the chosen tv json setting). depth = max; num = max number-token length (omitted if no number); top and keys_hex
+    only when every positive is an object; keys_hex omitted (not truncated) above JS_MAX_KEYS keys or JS_MAX_KEY_BYTES bytes a key.
+    Returns the fields {depth, num?, top?, keys_hex?} (merge them with t/k/s into {"a": "js", ...}), or None for no positives."""
+    if not xs:
+        return None
+    shapes = [js_shape(x) for x in xs]
+    out = {"depth": max(sh[0] for sh in shapes)}
+    if max(sh[1] for sh in shapes):
+        out["num"] = min(max(sh[1] for sh in shapes), JS_MAX_NUM)
+    if all(sh[2] for sh in shapes):
+        out["top"] = sorted({t for sh in shapes for t in sh[3]}) or None
+        if out["top"] is None:
+            del out["top"]
+        keys = sorted({k.hex() for sh in shapes for k in sh[4]})
+        if keys and len(keys) <= JS_MAX_KEYS and all(len(k) // 2 <= JS_MAX_KEY_BYTES for k in keys):
+            out["keys_hex"] = keys
+    return out
+
+
+def js_holds(a, d):
+    if a["s"] > len(d):
+        return False
+    x = tv_decode(a["t"], a["k"], bytes(d[a["s"]:]))
+    if x is None:
+        return False
+    try:
+        x.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    if not is_json(x, strict=True):
+        return False
+    depth, maxnum, is_obj, types, keys = js_shape(x)
+    if "depth" in a and depth > a["depth"]:
+        return False
+    if "num" in a and maxnum > a["num"]:
+        return False
+    if ("top" in a or "keys_hex" in a) and not is_obj:
+        return False
+    if "top" in a and any(t not in a["top"] for t in types):
+        return False
+    if "keys_hex" in a:
+        allowed = {bytes.fromhex(h) for h in a["keys_hex"]}
+        if any(k not in allowed for k in keys):
+            return False
+    return True
+
+
 def atom_holds(a, d):
     k = a["a"]
     if k == "len_ge":
@@ -432,6 +569,8 @@ def atom_holds(a, d):
         return is_json(decode(a["t"], a["k"], d))
     if k == "tv":
         return tv_holds(a, d)
+    if k == "js":
+        return js_holds(a, d)
     raise ValueError(k)
 
 
@@ -534,6 +673,12 @@ def go_atom(a, var="d"):
     if k == "tv":
         return 'p1TV(%s, %d, "%s", %d, "%s", %d, "%s")' % (var, a["s"], a["t"], a["k"], a["v"], a.get("o", 0),
                                                        "".join("\\x%02x" % b for b in bytes.fromhex(a.get("hex", ""))))
+    if k == "js":
+        top = -1 if "top" not in a else sum(1 << JS_TYPES.index(t) for t in a["top"])
+        keys = "nil" if "keys_hex" not in a else "[]string{%s}" % ", ".join(
+            '"%s"' % "".join("\\x%02x" % b for b in bytes.fromhex(h)) for h in a["keys_hex"])
+        return 'p1JS(%s, %d, "%s", %d, %d, %d, %d, %s)' % (var, a["s"], a["t"], a["k"], a.get("depth", -1), a.get("num", -1),
+                                                          top, keys)
     raise ValueError(k)
 
 
@@ -701,6 +846,8 @@ def render(profiles, routed):
             streams.append((label, g))
         L += ["func init() {"] + regs + ["}", ""]
     L += GO_HELPERS.strip("\n").split("\n")
+    if any(a["a"] == "js" for p in profiles for c in p["clauses"] for a in c["atoms"]):
+        L += [""] + GO_JS_HELPER.strip("\n").split("\n")  # menu rev 3; absent otherwise (default path byte-identical)
     framed = "\n".join(L) + "\n"
     H = ["// Code generated by research/evo/edv0/profile1/compile.py (profile/1, dev-only research build). DO NOT EDIT.", "",
          "package engine", "", "import ("]
@@ -721,6 +868,135 @@ def render(profiles, routed):
           "\t}", "}"]
     return framed, "\n".join(H) + "\n"
 
+
+GO_JS_HELPER = r'''
+// p1JSTypes is the order of menu rev 3 js.top types (bit i of the top mask = p1JSTypes[i]).
+var p1JSTypes = [...]string{"array", "bool", "null", "number", "object", "string"}
+
+// p1JS is the menu rev 3 JSON-structure atom: tv json on d[s:] (valid UTF-8, one strict RFC 8259 document), then the limits that
+// are set (a negative argument / nil = unset): depth = open containers at the deepest point <= depth; every number token <= num
+// bytes; top (a bit mask over p1JSTypes): the document is an object and every top-level value type is in the mask; keys: the
+// document is an object and every top-level key's raw token bytes (escapes not decoded) are in keys.
+func p1JS(d []byte, s int, kind string, k int, depth, num, top int, keys []string) bool {
+	if s > len(d) {
+		return false
+	}
+	x, ok := p1TVDecode(d[s:], kind, k)
+	if !ok || !utf8.Valid(x) || !p1JSONMode(x, true) {
+		return false
+	}
+	cur, maxDepth, maxNum := 0, 0, 0
+	isObj, expectKey := false, false
+	typeOK := func(t string) bool {
+		if top < 0 {
+			return true
+		}
+		for i, n := range p1JSTypes {
+			if n == t {
+				return top&(1<<uint(i)) != 0
+			}
+		}
+		return false
+	}
+	keyOK := func(key []byte) bool { // keys is sorted (canonical keys_hex order is byte order): binary search, <= 7 compares
+		if keys == nil {
+			return true
+		}
+		lo, hi := 0, len(keys)
+		for lo < hi {
+			m := (lo + hi) / 2
+			if keys[m] < string(key) {
+				lo = m + 1
+			} else {
+				hi = m
+			}
+		}
+		return lo < len(keys) && keys[lo] == string(key)
+	}
+	for i := 0; i < len(x); {
+		c := x[i]
+		switch {
+		case c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ':':
+			i++
+		case c == ',':
+			if cur == 1 && isObj {
+				expectKey = true
+			}
+			i++
+		case c == '{' || c == '[':
+			if cur == 0 {
+				isObj = c == '{'
+				expectKey = isObj
+			} else if cur == 1 && isObj {
+				t := "array"
+				if c == '{' {
+					t = "object"
+				}
+				if !typeOK(t) {
+					return false
+				}
+			}
+			cur++
+			if cur > maxDepth {
+				maxDepth = cur
+			}
+			i++
+		case c == '}' || c == ']':
+			cur--
+			i++
+		case c == '"':
+			j := i + 1
+			for x[j] != '"' {
+				if x[j] == '\\' {
+					j += 2
+				} else {
+					j++
+				}
+			}
+			if cur == 1 && isObj && expectKey {
+				if !keyOK(x[i+1 : j]) {
+					return false
+				}
+				expectKey = false
+			} else if cur == 1 && isObj && !typeOK("string") {
+				return false
+			}
+			i = j + 1
+		default:
+			j := i
+			for j < len(x) && x[j] != ' ' && x[j] != '\t' && x[j] != '\n' && x[j] != '\r' && x[j] != ',' && x[j] != ':' && x[j] != ']' && x[j] != '}' {
+				j++
+			}
+			tok := string(x[i:j])
+			t := "number"
+			switch tok {
+			case "true", "false":
+				t = "bool"
+			case "null":
+				t = "null"
+			default:
+				if j-i > maxNum {
+					maxNum = j - i
+				}
+			}
+			if cur == 1 && isObj && !typeOK(t) {
+				return false
+			}
+			i = j
+		}
+	}
+	if depth >= 0 && maxDepth > depth {
+		return false
+	}
+	if num >= 0 && maxNum > num {
+		return false
+	}
+	if (top >= 0 || keys != nil) && !isObj {
+		return false
+	}
+	return true
+}
+'''
 
 GO_HELPERS = r'''
 var _ = binary.BigEndian
