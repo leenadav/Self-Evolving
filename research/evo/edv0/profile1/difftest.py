@@ -6,7 +6,7 @@
 Generates random profiles over EVERY atom kind (len_ge/len_le/eq/in/mask/range/bytes/lenfield incl. negative c/text/json/tv,
 start and end anchored, UDP clauses, TCP lenfield-framed and fixed-frame clauses, UDP and TCP lookup entries, exact and NEAR),
 each derived from a random template message so atoms often hold, and inputs that are the template, single-byte mutations,
-truncations, extensions and random bytes. --js (menu rev 3) adds js atoms (fit_js on the template, then
+truncations, extensions and random bytes. --js (menu rev 3) adds js atoms (strict or lenient; fit_js on the template, then
 loosened or tightened) and JSON-heavy templates; without it a seed gives the same profiles and cases as before js existed. All profiles are compiled into one copy of TREE; a generated Go test evaluates each
 input against its own label's compiled rules (UDP: the rule functions; TCP: the label's stream parser fed the whole payload)
 and requires the answer to equal compile.matches on every case. Writes WORK/difftest.json."""
@@ -33,7 +33,7 @@ def js_doc(rnd, depth=0):
     if r == 0:
         return rnd.choice(["true", "false", "null"])
     if r == 1:
-        return rnd.choice(["0", "-1", "3.5e2", "1" * rnd.randrange(1, 12), "12345678901234567890"])
+        return rnd.choice(["0", "-1", "3.5e2", "1" * rnd.randrange(1, 12), "12345678901234567890", "NaN", "-Infinity"])
     if r in (2, 3):
         return json.dumps(rnd.choice(["", "a", "x\\y", "q\"z", "\u00e9t\u00e9", "kk"]))
     if r in (4, 5):
@@ -93,12 +93,14 @@ def js_atom(rnd, d):
         k = 0x5A if t in ("xor", "autokey") else 0
         x = C.tv_decode(t, k, bytes(d))
         try:
-            if x is not None and x.decode("utf-8") is not None and C.is_json(x, strict=True):
+            if x is not None and x.decode("utf-8") is not None and C.is_json(x):
                 fit = C.fit_js([x])
                 break
         except UnicodeDecodeError:
             pass
     a = {"a": "js", "t": t, "k": k, "s": 0}
+    if rnd.random() < .4:
+        a["mode"] = "lenient"
     if fit is None:
         a.update(depth=rnd.randrange(0, 4), num=rnd.randrange(1, 9))
         return a
