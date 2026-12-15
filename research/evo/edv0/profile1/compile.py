@@ -1343,8 +1343,10 @@ def _content_tool(tree):
     return mod
 
 
-def apply(tree, profiles):
-    """Compile canonical-or-raw profiles into tree. Returns the compile report (deterministic)."""
+def apply(tree, profiles, catalog=True):
+    """Compile canonical-or-raw profiles into tree. Returns the compile report (deterministic).
+    catalog=False is the code-only mode (PI nopack ruling): no content-pack or serve-catalog entry is written, whatever the tree
+    holds; the label comes from the rule code alone. The default (True) is unchanged."""
     profs = sorted((canonical(p) for p in profiles), key=lambda p: p["label"])
     if len({p["label"] for p in profs}) != len(profs):
         raise ProfileError("one profile per label")
@@ -1382,7 +1384,8 @@ def apply(tree, profiles):
             entry["dispatch"]["lookup"] = ("unknown-path" + (" + bounded first bytes %s" % ["0x%02x" % b for b in hit] if hit else "")
                                            + (" (NEAR: a flow whose first byte differs from every entry's reaches only the unknown path)"
                                               if any(e["near"] for e in tl) else ""))
-        entry["catalog"] = _catalog(tree, p["label"], {c["transport"] for c in p["clauses"]} | {e["transport"] for e in p["lookup"]})
+        entry["catalog"] = (_catalog(tree, p["label"], {c["transport"] for c in p["clauses"]} | {e["transport"] for e in p["lookup"]})
+                            if catalog else "code-only: not written")
         report["labels"].append(entry)
     framed, hook = render(profs, routed)
     _write(tree, FRAMED, framed)
