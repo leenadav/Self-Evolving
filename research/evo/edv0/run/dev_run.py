@@ -174,6 +174,14 @@ def main():
         sys.exit("--synth is dev-only: refused with --gate isolated or --e2e1-protocols-md (a counted setting)")
     if a.dev_projection != "serve" and (a.gate == "isolated" or a.e2e1_protocols_md):
         sys.exit("--dev-projection is dev-only: refused with --gate isolated or --e2e1-protocols-md (a counted setting)")
+    for nm in ("structure_traffic", "structure_targets"):   # dev-only (PI 15 Dec): supplied copies, each read only at its declared sha
+        flag = "--" + nm.replace("_", "-")
+        if (getattr(a, nm) is None) != (getattr(a, nm + "_sha") is None):
+            sys.exit("%s and %s-sha go together" % (flag, flag))
+        if getattr(a, nm) is not None and not a.infer_structure:
+            sys.exit("%s needs --infer-structure" % flag)
+        if getattr(a, nm) is not None and (a.gate == "isolated" or a.e2e1_protocols_md):
+            sys.exit("%s is dev-only: refused in a counted setting" % flag)
     if a.synth != "off" and not a.infer_structure:
         sys.exit("--synth needs --infer-structure (it reads the gap's STRUCT-0 records)")
     os.makedirs(a.work, exist_ok=True)
@@ -202,16 +210,9 @@ def main():
             sys.exit("--e2e1-protocols-md %s: no such file" % a.e2e1_protocols_md)
         akw = A.e2e1_kwargs(os.path.abspath(a.e2e1_protocols_md))
     sx = {"infer_structure": True, "structure_transforms": a.structure_transforms} if a.infer_structure else {}
-    for nm in ("structure_traffic", "structure_targets"):   # dev-only (PI 15 Dec): supplied copies, each read only at its declared sha
-        path, sha = getattr(a, nm), getattr(a, nm + "_sha")
-        if (path is None) != (sha is None):
-            sys.exit("--%s and --%s-sha go together" % (nm.replace("_", "-"), nm.replace("_", "-")))
-        if path is not None:
-            if not a.infer_structure:
-                sys.exit("--%s needs --infer-structure" % nm.replace("_", "-"))
-            if a.gate == "isolated" or a.e2e1_protocols_md:
-                sys.exit("--%s is dev-only: refused in a counted setting" % nm.replace("_", "-"))
-            sx[nm] = (os.path.abspath(path), sha)
+    for nm in ("structure_traffic", "structure_targets"):   # validated early (before any repository work)
+        if getattr(a, nm) is not None:
+            sx[nm] = (os.path.abspath(getattr(a, nm)), getattr(a, nm + "_sha"))
     if a.structure_transforms and not a.infer_structure:
         sys.exit("--structure-transforms needs --infer-structure")
     ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm, **akw, **sx) if not ch else \
