@@ -501,8 +501,9 @@ def js_shape(x):
 
 
 def fit_js(xs):
-    """Menu rev 3 fitting rule, shared by every arm: the js limits fitted on decoded positives xs (each already a valid strict JSON
-    document under the chosen tv json setting). depth = max; num = max number-token length (omitted if no number or over JS_MAX_NUM); top and keys_hex
+    """Menu rev 3 fitting rule, shared by every arm: the js limits fitted on decoded positives xs (each a valid JSON document under
+    the chosen (T, K, S) and mode: strict tv json, or lenient = the json atom's grammar, whose NaN/Infinity/-Infinity literals are
+    number tokens). Use offer_js() to choose (T, K, S) and the mode. depth = max; num = max number-token length (omitted if no number or over JS_MAX_NUM); top and keys_hex
     only when every positive is an object; keys_hex omitted (not truncated) above JS_MAX_KEYS keys or JS_MAX_KEY_BYTES bytes a key.
     Returns the fields {depth, num?, top?, keys_hex?} (merge them with t/k/s into {"a": "js", ...}), or None for no positives."""
     if not xs:
@@ -519,6 +520,39 @@ def fit_js(xs):
         if keys and len(keys) <= JS_MAX_KEYS and all(len(k) // 2 <= JS_MAX_KEY_BYTES for k in keys):
             out["keys_hex"] = keys
     return out
+
+
+def menu_settings():
+    """The shared menu's (T, K) settings in its fixed order: id, xor 0..255, autokey 0..255, base64, zlib, deflate."""
+    return [("id", 0)] + [("xor", k) for k in range(256)] + [("autokey", k) for k in range(256)] + [
+        ("base64", 0), ("zlib", 0), ("deflate", 0)]
+
+
+def offer_js(datas, starts=(0,), settings=None):
+    """Menu rev 3 OFFER rule, shared by every entrant and arm: the one js atom to offer for positive payloads datas, or None.
+    Pass 1 (strict): the first setting in menu order (settings, default menu_settings(); then each start in starts, ascending)
+    on which every positive decodes to valid UTF-8 and strict tv json holds. Pass 2 (lenient), only if pass 1 finds none: the first
+    setting on which every positive passes the json atom's grammar instead; the atom then carries "mode": "lenient". Limits:
+    fit_js on those decoded positives. The caller adds it as a weak predicate (only while a negative still passes)."""
+    settings = menu_settings() if settings is None else list(settings)
+    for strict in (True, False):
+        for t, k in settings:
+            for s in sorted(set(starts)):
+                xs = []
+                for d in datas:
+                    x = None if s > len(d) else tv_decode(t, k, bytes(d[s:]))
+                    try:
+                        if x is None or x.decode("utf-8") is None or not is_json(x, strict=strict):
+                            break
+                    except UnicodeDecodeError:
+                        break
+                    xs.append(x)
+                if xs and len(xs) == len(datas):
+                    a = dict({"a": "js", "t": t, "k": k if t in ("xor", "autokey") else 0, "s": s}, **fit_js(xs))
+                    if not strict:
+                        a["mode"] = "lenient"
+                    return _atom(a)
+    return None
 
 
 def js_holds(a, d):

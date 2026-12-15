@@ -75,8 +75,12 @@ Every limit only narrows, so a strict `js` atom implies the `tv` json atom with 
 atom's grammar on T(d[S:])). A profile without `js` compiles to the
 same bytes as before menu rev 3 (the Go helper `p1JS` is emitted only when some profile uses `js`).
 
-Fitting rule, the same for every entrant and arm (`compile.fit_js`, importable): on the decoded positives where a `tv` json
-setting holds, depth = the max; num = the longest number token (left out when no positive has a number, or when one is over 4,096 bytes: never clamped) (with `num` left out, a document with numbers is not refused for them: limits only narrow); top = the union of
+Offer rule, the same for every entrant and arm, in ONE function (`compile.offer_js(positive payloads, starts, settings)`):
+strict first: the first menu setting (T, then K ascending, then start) on which every positive passes strict `tv` json; only if
+there is none, the first setting on which every positive passes the `json` atom's grammar (the atom gets `"mode": "lenient"`).
+It returns the one canonical `js` atom to offer, with its limits from `fit_js`, or None. The caller adds it as a weak predicate,
+used only while a negative still passes.
+Fitting rule (`compile.fit_js`, called by `offer_js`): on the decoded positives under the chosen (T, K, S) and mode, depth = the max; num = the longest number token (left out when no positive has a number, or when one is over 4,096 bytes: never clamped) (with `num` left out, a document with numbers is not refused for them: limits only narrow); top = the union of
 top-level value types and keys_hex = the union of raw top-level keys, both only when every positive is an object; keys_hex is
 left out, not cut, above 64 keys or a key over 64 bytes. Parameters come from positives only. Lenient mode is offered only when
 strict `tv` json fails on some positive under every menu setting and the lenient grammar holds on all of them (one positive with a
