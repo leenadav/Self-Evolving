@@ -197,7 +197,9 @@ def atoms(p):
         st = int(p.get("start", 0))
         if st > MAX_OFFSET:
             return [], "transform start > %d" % MAX_OFFSET
-        a = {"a": "tv", "t": t, "k": int(p.get("param") or 0) if t in ("xor", "autokey") else 0, "s": st, "v": p["validator"]}
+        if t in ("xor", "autokey") and p.get("param") is None:
+            return [], "transform %s without a param (the key byte is never guessed)" % p["transform"]
+        a = {"a": "tv", "t": t, "k": int(p["param"]) if t in ("xor", "autokey") else 0, "s": st, "v": p["validator"]}
         if p["validator"] == "const_run":
             h = bytes.fromhex(p["run_hex"])
             if len(h) > MAX_BYTES:
