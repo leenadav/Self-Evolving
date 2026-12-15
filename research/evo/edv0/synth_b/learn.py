@@ -288,38 +288,16 @@ def _js_atom(p):
     return a
 
 
-def js_atom(pos, tv):
-    """Menu rev 3 (--js on): ONE js atom under the tv json setting tv, its limits fitted on the decoded positives by the shared
-    rule compile.fit_js (params from positives only). It is a weak predicate, so select() adds it only while tv json and the
-    strong invariants still admit a negative (the use rule agreed with Baselines)."""
-    P = _p1()
-    decs = [P.tv_decode(tv["t"], tv["p"], bytes(r["data"][tv["s"]:])) for r in pos]
-    fit = P.fit_js(decs)
-    if not fit:
+def offered_js(pos, starts):
+    """Menu rev 3 (--js on): the ONE js atom the shared offer rule compile.offer_js gives for these positives (strict tv json
+    first over the menu order, lenient only when no setting is strict-valid on every positive; limits from compile.fit_js), as a
+    learner predicate. It is weak, so select() adds it only while a negative still passes (the use rule agreed with Baselines)."""
+    a = _p1().offer_js([r["data"] for r in pos], starts, menu_transforms())
+    if a is None:
         return None
-    return dict({"k": "js", "t": tv["t"], "p": tv["p"], "s": tv["s"]}, **fit)
-
-
-def lenient_js_atom(pos, starts):
-    """Menu rev 3 lenient mode: offered only when NO menu setting makes strict tv json hold on every positive. The first setting in
-    the menu's order (T, parameter, start) on which every positive decodes to valid UTF-8 and the json atom's grammar (NaN and
-    Infinity literals allowed) gives one lenient js atom, its limits fitted by compile.fit_js."""
-    P = _p1()
-    for t, k in menu_transforms():
-        for s0 in starts:
-            decs = []
-            for r in pos:
-                x = None if s0 > len(r["data"]) else P.tv_decode(t, k, bytes(r["data"][s0:]))
-                try:
-                    if x is None or x.decode("utf-8") is None or not P.is_json(x):
-                        break
-                except UnicodeDecodeError:
-                    break
-                decs.append(x)
-            if len(decs) == len(pos):
-                fit = P.fit_js(decs)
-                return dict({"k": "js", "t": t, "p": k if t in ("xor", "autokey") else 0, "s": s0, "mode": "lenient"}, **fit)
-    return None
+    p = {"k": "js", "t": a["t"], "p": a["k"], "s": a["s"]}
+    p.update({f: a[f] for f in ("mode", "depth", "num", "top", "keys_hex") if f in a})
+    return p
 
 
 def menu_atoms(pos, starts):
@@ -421,14 +399,9 @@ def find_s(pos):
         menu = menu_atoms(pos, starts)
         pool += menu
         if SETTINGS["js"] == "on":
-            for tv in (m for m in menu if m["v"] == "json"):
-                j = js_atom(pos, tv)
-                if j is not None:
-                    pool.append(j)
-            if not any(m["v"] == "json" for m in menu):  # strict fails on some positive: try the lenient grammar
-                j = lenient_js_atom(pos, starts)
-                if j is not None:
-                    pool.append(j)
+            j = offered_js(pos, starts)
+            if j is not None:
+                pool.append(j)
     out, seen = [], set()
     for p in pool:
         key = json.dumps(p, sort_keys=True)
