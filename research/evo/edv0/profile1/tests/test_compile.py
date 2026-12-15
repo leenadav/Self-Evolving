@@ -155,6 +155,164 @@ class Rendering(unittest.TestCase):
         finally:
             shutil.rmtree(tmp)
 
+    def test_code_only_writes_no_pack_or_catalog(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            t = os.path.join(tmp, "a")
+            C._toy_tree(t)
+            before = {rel: open(os.path.join(t, rel)).read() for rel in (C.PACK, C.CATALOG)}
+            rep = C.apply(t, [UDP], catalog=False)
+            self.assertEqual({rel: open(os.path.join(t, rel)).read() for rel in (C.PACK, C.CATALOG)}, before)
+            self.assertEqual(rep["labels"][0]["catalog"], "code-only: not written")
+            self.assertNotIn(C.PACK, rep["touched"])
+            self.assertNotIn(C.CATALOG, rep["touched"])
+            u = os.path.join(tmp, "b")   # the default still adds the minimal entry
+            C._toy_tree(u)
+            self.assertTrue(C.apply(u, [UDP])["labels"][0]["catalog"].startswith("minimal entry added"))
+            self.assertEqual(open(os.path.join(t, C.FRAMED)).read(), open(os.path.join(u, C.FRAMED)).read())
+        finally:
+            shutil.rmtree(tmp)
+
+
+class JSAtom(unittest.TestCase):
+    """Menu rev 3 js atom: validation, reference semantics, the shared fitting rule and the default-path guarantee."""
+
+    @staticmethod
+    def js(**kw):
+        return C._atom(dict({"a": "js", "t": "id", "s": 0}, **kw))
+
+    def test_validation(self):
+        for bad in ({}, {"depth": 65}, {"num": 0}, {"top": []}, {"top": ["int"]}, {"keys_hex": []}, {"keys_hex": ["AB"]},
+                    {"keys_hex": ["00" * 65]}, {"keys_hex": ["%02x" % i for i in range(65)]}, {"t": "rot13", "depth": 1}):
+            with self.assertRaises(C.ProfileError, msg=bad):
+                C._atom(dict({"a": "js", "t": "id", "s": 0}, **bad))
+        a = self.js(top=["string", "array", "string"], keys_hex=["62", "61"], depth=2)
+        self.assertEqual((a["top"], a["keys_hex"], a["k"]), (["array", "string"], ["61", "62"], 0))
+
+    def test_semantics(self):
+        d = b'{"a": 1, "b\\n": [true, {"c": null}], "d": "x"}'
+        self.assertTrue(C.js_holds(self.js(depth=3), d))
+        self.assertFalse(C.js_holds(self.js(depth=2), d))
+        self.assertTrue(C.js_holds(self.js(num=1), d))
+        self.assertFalse(C.js_holds(self.js(num=1), b'{"a": 10}'))
+        self.assertTrue(C.js_holds(self.js(top=["array", "number", "string"]), d))
+        self.assertFalse(C.js_holds(self.js(top=["number", "string"]), d))  # top-level array value; nested values do not count
+        raw = ["61", b"b\\n".hex(), "64"]  # the key token's raw bytes, escape NOT decoded
+        self.assertTrue(C.js_holds(self.js(keys_hex=raw), d))
+        self.assertFalse(C.js_holds(self.js(keys_hex=["61", b"b\n".hex(), "64"]), d))
+        self.assertFalse(C.js_holds(self.js(keys_hex=raw), b'{"a": 1, "e": 2}'))
+        self.assertTrue(C.js_holds(self.js(keys_hex=["61"]), b'{"a": {"z": 1}}'))  # nested keys do not count
+        self.assertFalse(C.js_holds(self.js(top=["number"]), b"[1]"))  # top / keys need an object
+        self.assertFalse(C.js_holds(self.js(depth=9), b'{"x": NaN}'))  # strict json first, exactly tv json
+        self.assertFalse(C.js_holds(self.js(depth=9), b'{"a":1} x'))
+        self.assertTrue(C.js_holds(self.js(depth=0), b"12"))
+        self.assertTrue(C.js_holds(C._atom({"a": "js", "t": "xor", "k": 0x5A, "s": 2, "depth": 1}),
+                                   b"\x00\x00" + bytes(b ^ 0x5A for b in b'{"a":1}')))
+
+    def test_lenient_mode(self):
+        nan = b'{"a": NaN, "b": -Infinity}'
+        self.assertFalse(C.js_holds(self.js(depth=1), nan))  # strict (default) = tv json: NaN refused
+        self.assertTrue(C.js_holds(self.js(depth=1, mode="lenient"), nan))
+        self.assertTrue(C.js_holds(self.js(top=["number"], mode="lenient"), nan))  # the literals are number tokens
+        self.assertFalse(C.js_holds(self.js(num=8, mode="lenient"), nan))  # -Infinity is 9 bytes
+        self.assertTrue(C.js_holds(self.js(num=9, mode="lenient"), nan))
+        self.assertFalse(C.js_holds(self.js(depth=1, mode="lenient"), b'{"a": nan}'))
+        self.assertFalse(C.js_holds(self.js(depth=1, mode="lenient"), b'{"a": "\xff"}'))  # valid UTF-8 still required
+        self.assertNotIn("mode", self.js(depth=1, mode="strict"))  # strict is the default and never written
+        self.assertEqual(self.js(depth=1, mode="lenient")["mode"], "lenient")
+        with self.assertRaises(C.ProfileError):
+            self.js(depth=1, mode="loose")
+        f = C.fit_js([nan, b'{"a": 1}'])
+        self.assertTrue(all(C.js_holds(self.js(mode="lenient", **f), x) for x in (nan, b'{"a": 1}')))
+
+    def test_offer_rule(self):
+        pos = [b'{"op": 1, "id": "a"}', b'{"op": 22}']
+        a = C.offer_js(pos)
+        self.assertEqual((a["t"], a["s"], a.get("mode")), ("id", 0, None))  # strict first, first menu setting
+        self.assertEqual(a["keys_hex"], ["6964", "6f70"])
+        nan = pos + [b'{"op": NaN}']
+        a = C.offer_js(nan)
+        self.assertEqual((a["t"], a["mode"]), ("id", "lenient"))  # strict fails on one positive under every setting
+        self.assertTrue(all(C.js_holds(a, d) for d in nan))
+        x = [bytes(b ^ 7 for b in d) for d in pos]
+        a = C.offer_js(x)
+        self.assertEqual((a["t"], a["k"]), ("xor", 7))  # menu order: id fails, then xor 0..255
+        a = C.offer_js([b"\x00\x00" + d for d in pos], starts=(2, 0))
+        self.assertEqual(a["s"], 2)
+        # a strict-valid setting LATER in the menu beats an EARLIER setting that is only lenient-valid: b' [NaN] ' is lenient JSON
+        # under id (the first setting) but strict JSON (the string "YLcL_") only under xor 2
+        crafted = [b" [NaN] "]
+        self.assertIsNotNone(C.offer_js(crafted, settings=[("id", 0)]))  # id alone: lenient-valid
+        self.assertEqual(C.offer_js(crafted, settings=[("id", 0)])["mode"], "lenient")
+        a = C.offer_js(crafted)
+        self.assertEqual((a["t"], a["k"], a.get("mode")), ("xor", 2, None))
+        self.assertTrue(C.js_holds(a, crafted[0]))
+        self.assertIsNone(C.offer_js([b"\xff\xfe", b"zz"]))
+        self.assertIsNone(C.offer_js(pos, settings=[("base64", 0)]))
+        self.assertEqual(len(C.menu_settings()), 1 + 256 + 256 + 3)
+
+    def test_js_implies_tv_json(self):
+        rnd = random.Random(5)
+        docs = [b'{"a":[1,2]}', b"[]", b'{"k":"\xc3\xa9"}', b'{"x": NaN}', b"\xff{}", b'"s"', b'{"a":{"b":{"c":1}}}']
+        for d in docs + [bytes(rnd.randrange(256) for _ in range(rnd.randrange(12))) for _ in range(200)]:
+            if C.js_holds(self.js(depth=64), d):
+                self.assertTrue(C.atom_holds(C._atom({"a": "tv", "t": "id", "s": 0, "v": "json"}), d), d)
+
+    def test_fit_js(self):
+        xs = [b'{"op": 1, "id": "a"}', b'{"op": 123, "x": [1, {"y": 2}]}']
+        f = C.fit_js(xs)
+        self.assertEqual(f, {"depth": 3, "num": 3, "top": ["array", "number", "string"], "keys_hex": ["6964", "6f70", "78"]})
+        a = self.js(**f)
+        self.assertTrue(all(C.js_holds(a, x) for x in xs))  # fitted limits hold on every positive
+        self.assertNotIn("top", C.fit_js([b"{}", b"[1]"]))  # not every positive is an object
+        self.assertNotIn("num", C.fit_js([b'{"a": true}']))
+        big = [b'{"a": %s}' % (b"1" * 4097), b'{"a": 1}']
+        self.assertNotIn("num", C.fit_js(big))  # over the cap: omitted, not clamped, so the fitted atom holds on every positive
+        self.assertTrue(all(C.js_holds(self.js(**C.fit_js(big)), x) for x in big))
+        self.assertEqual(C.fit_js([b'{"a": %s}' % (b"1" * 4096)])["num"], 4096)
+        self.assertNotIn("keys_hex", C.fit_js([b'{"%s": 1}' % (b"k" * 65)]))  # a key over the cap: omitted, not truncated
+        self.assertNotIn("keys_hex", C.fit_js([("{%s}" % ",".join('"k%d":1' % i for i in range(65))).encode()]))
+        self.assertIsNone(C.fit_js([]))
+
+    def test_keys_hex_order_is_byte_order(self):
+        rnd = random.Random(9)  # the Go helper binary-searches keys in canonical (hex-sorted) order
+        for _ in range(200):
+            ks = [bytes(rnd.randrange(256) for _ in range(rnd.randrange(0, 5))) for _ in range(rnd.randrange(1, 9))]
+            self.assertEqual([bytes.fromhex(h) for h in sorted({k.hex() for k in ks})], sorted(set(ks)))
+
+    def test_cost_and_caps(self):
+        p = C.canonical({"schema": "profile/1", "label": "t-js", "clauses": [
+            {"transport": "udp", "atoms": [self.js(depth=1), self.js(keys_hex=["61"])]}]})
+        c = C.cost_bound(p)
+        self.assertEqual((c["decode_atoms"], c["js_atoms"]), (2, 2))
+        self.assertNotIn("js_atoms", C.cost_bound(C.canonical(UDP)))  # default report bytes unchanged
+        self.assertEqual(c["byte_visits_per_evaluation"], 2 * 2 * 65536 + (1 + 8) * 65536)
+        with self.assertRaises(C.ProfileError):  # js counts toward the 16 decode atoms
+            C.canonical({"schema": "profile/1", "label": "t-js", "clauses": [
+                {"transport": "udp", "atoms": [self.js(depth=i % 64 + 1, num=i + 1) for i in range(17)]}]})
+        with self.assertRaises(C.ProfileError):  # a TCP clause needs a frame, as for every decode atom
+            C.canonical({"schema": "profile/1", "label": "t-js", "clauses": [{"transport": "tcp", "atoms": [self.js(depth=1)]}]})
+
+    def test_helper_only_when_used(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            t = os.path.join(tmp, "a")
+            C._toy_tree(t)
+            C.apply(t, [UDP])
+            with open(os.path.join(t, C.FRAMED)) as f:
+                self.assertNotIn("func p1JS(", f.read())
+            t = os.path.join(tmp, "b")
+            C._toy_tree(t)
+            js = C.canonical({"schema": "profile/1", "label": "t-js", "clauses": [
+                {"transport": "udp", "atoms": [self.js(depth=2, keys_hex=["61", "62"], top=["number"])]}]})
+            C.apply(t, [js])
+            with open(os.path.join(t, C.FRAMED)) as f:
+                go = f.read()
+            self.assertIn('p1JS(d, 0, "id", 0, 2, -1, 8, []string{"\\x61", "\\x62"})', go)
+            self.assertIn("func p1JS(", go)
+        finally:
+            shutil.rmtree(tmp)
+
 
 if __name__ == "__main__":
     unittest.main()

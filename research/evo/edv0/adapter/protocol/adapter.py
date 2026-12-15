@@ -183,6 +183,57 @@ def _signal_reader_version():
                            + repr(SIGNAL_ISOLATION_CAP_S)).encode()).hexdigest()[:8]
 
 
+class ReadAudit(object):
+    """C4 (KH Q-a condition 2): the paths the Python runtime reports opened (audit events "open", "os.listdir", "os.scandir") while
+    the block runs, observed by an audit hook rather than claimed by the code that reads. One process-wide hook is installed once;
+    it records only while a ReadAudit is active. Subprocesses' own opens are not seen (none run inside the structure step). Paths are
+    compared as realpaths; .py/.pyc/.so opens are classed as code (the learner cannot change adapter code; check_setup's freeze record
+    states this scope as READ_AUDIT_SCOPE)."""
+    _installed, _active = False, []
+
+    def __enter__(self):
+        if not ReadAudit._installed:
+            sys.addaudithook(ReadAudit._hook)
+            ReadAudit._installed = True
+        self.paths = set()
+        ReadAudit._active.append(self)
+        return self
+
+    def __exit__(self, *exc):
+        ReadAudit._active.remove(self)
+        return False
+
+    @staticmethod
+    def _hook(event, args):
+        if not ReadAudit._active or event not in ("open", "os.listdir", "os.scandir") or not args:
+            return
+        p = args[0]
+        if isinstance(p, (bytes, os.PathLike)):
+            p = os.fsdecode(p)
+        if isinstance(p, str):
+            for a in ReadAudit._active:
+                a.paths.add(os.path.realpath(p))   # realpath: a symlink into or out of stage/ is judged by its target
+
+
+CODE_SUFFIXES = (".py", ".pyc", ".so")   # module files opened by an import inside the step: code, listed apart, never data
+
+
+def classify_reads(paths, stage_dir):
+    """(stage, code, outside): paths under stage_dir, module files, and everything else (a staged structure step refuses any)."""
+    real = os.path.realpath(stage_dir)
+    root = real + os.sep
+    stage = sorted(os.path.relpath(p, real) for p in paths if p.startswith(root))
+    rest = [p for p in paths if not p.startswith(root)]
+    return stage, sorted(p for p in rest if p.endswith(CODE_SUFFIXES)), sorted(p for p in rest if not p.endswith(CODE_SUFFIXES))
+
+
+def labelled_rows_sha(rows):
+    """C4 (CF 15 Dec): sha256 of the sorted "transport:message hex:label" lines of the rows STRUCT-0 read, labels as staged. check_setup
+    recomputes it on the checker side from the pinned traffic file with its own copy of this formula."""
+    from structure import struct0 as SX
+    return hashlib.sha256("\n".join(sorted("%s:%s:%s" % (r["transport"], SX.message(r).hex(), r["label"]) for r in rows)).encode()).hexdigest()
+
+
 def _stage_failure(iid, proj):
     """Why the replay stage failed for this input (a crash, or no result at all), else None. "!input" (bytes that cannot form a
     session) is failed traffic, not a stage failure."""
@@ -233,10 +284,15 @@ STRUCTURE_REFUSED_UID = 62200   # research/evo/gate/supervisor.py LEARNER_UID (a
 class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
                  m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None, replay_options=False,
-                 infer_structure=False, structure_transforms=False, structure_traffic_pin=None):
-        if infer_structure and os.getuid() == STRUCTURE_REFUSED_UID:   # KH on #493 condition 1: never in the learner namespace
+                 infer_structure=False, structure_transforms=False, structure_source="devset1", structure_js=False,
+                 structure_traffic_pin=None):
+        if structure_js and not (infer_structure and structure_transforms):
+            raise ValueError("structure_js needs structure_transforms")
+        if infer_structure and structure_source != "staged" and os.getuid() == STRUCTURE_REFUSED_UID:
+            # KH on #493 condition 1: dev set 1 is never read in the learner namespace. Lifted for "staged" only (KH Q-a, 15 Dec): it
+            # reads the run's own staged dev rows, audited per gap (structure_read reads) and re-checked by check_setup (C4)
             raise ValueError("infer_structure refused: uid %d is the isolated gate's learner uid (counted runs must not read "
-                             "project-folder dev traffic)" % STRUCTURE_REFUSED_UID)
+                             "project-folder dev traffic; only structure_source 'staged' is allowed there)" % STRUCTURE_REFUSED_UID)
         # go_only: read nothing of the clone outside go/ (perf on dev-flow workloads only; PROTOCOLS.md only from protocols_md).
         # protocols_md: the supplied PROTOCOLS.md (a path); default the clone's own copy, none under go_only.
         # local_go_test: "full" (go test of the whole clone), "subset" (go_test_subset, a derive_go_subset.py file derived on the
@@ -271,9 +327,19 @@ class ProtocolAdapter(object):
         self.infer_structure, self.structure_transforms = bool(infer_structure), bool(structure_transforms)
         if self.structure_transforms and not self.infer_structure:
             raise ValueError("structure_transforms needs infer_structure")
+        if structure_js:   # dev-only opt-in; set only when on, so an off adapter has no attribute and run_meta no key
+            self.structure_js = True
         if self.infer_structure:
             self.acquire = self._acquire_with_structure
             self.structure_log = {}
+        # structure_source (PI 15 Dec): "devset1" = dev set 1 + the burned target list (unchanged); "staged" = this run's own
+        # staged dev rows and their supplied labels (e.g. token-labelled --traffic), no burned-list check. Set only when not default.
+        if structure_source not in ("devset1", "staged"):
+            raise ValueError("structure_source %r not in ('devset1', 'staged')" % (structure_source,))
+        if structure_source != "devset1":
+            if not self.infer_structure:
+                raise ValueError("structure_source 'staged' needs infer_structure")
+            self.structure_source = structure_source
         # FREEZE-ALLOW-1 (red-team RT-2 P2(d), KH 15 Dec): {"path", "sha256"} from the freeze record pins the ONE traffic file any
         # STRUCT-0 load_rows in this process may read (struct0.pin_traffic: immovable, sha checked on the bytes read). check_setup
         # must compare run_meta's pinned_traffic with the freeze record in a counted run (follow-up on #507). Default None: unchanged.
@@ -343,6 +409,10 @@ class ProtocolAdapter(object):
     # caller of projections() (observations(), per_family(), observe(), the holdout check on the gate's own adapter) and verdicts() and the
     # signal replay keep replay_timeout_s. None = off: nothing changes. SELECTED-ON (idea from the g05 census, one gap), dev, R.
     replay_call_cap = None
+    # Dev-only opt-in (--dev-projection engine): dev_verify's two projections (anchor and candidate) read the engine's final observation
+    # (observe.project_engine: status + application_protocol, the field the v2 gate reads) instead of the serve record's client_protocol,
+    # which drops a label with no catalog entry. Cached under a separate file. Every other caller of projections() keeps "serve".
+    dev_projection = "serve"
     # HANG-3 (dev-only opt-ins, step12/HANG3_PLAN.md rev 1 a7142949; SELECTED-ON: K and FLOOR chosen after the DK5 chunk walls and the
     # g05 census; dev, R). parent_relative_cap: dev_verify's CANDIDATE projection gets, per replay call (chunk) c,
     # cap_c = min(PRC_MAX, max(PRC_FLOOR, PRC_K x parent_c)), parent_c = the max over 3 uncached passes of the anchor's wall on that
@@ -382,16 +452,16 @@ class ProtocolAdapter(object):
         out, self._prc_unlogged = self.__dict__.get("_prc_unlogged", []), []
         return out
 
-    def projections(self, artifact, call_cap=None, chunk_caps=None, chunk_walls=None):
+    def projections(self, artifact, call_cap=None, chunk_caps=None, chunk_walls=None, mode="serve"):
         """{input_id: projection} for every staged input, cached by the artifact's sha256. call_cap (seconds per replay call, default None =
         replay_timeout_s) is passed only by dev_verify, for the --replay-call-cap opt-in."""
         key = B.sha_file(artifact)
-        p = os.path.join(self.workdir, "obs", key + ".json")
+        p = os.path.join(self.workdir, "obs", key + (".json" if mode == "serve" else ".%s.json" % mode))
         if os.path.exists(p):
             with open(p) as f:
                 return json.load(f)
         items = [(m["input_id"], self._input_bytes(m["input_id"])) for m in self.meta]
-        kw = {}
+        kw = {} if mode == "serve" else {"mode": mode}
         if chunk_caps is not None:     # HANG-3 opt-ins only (dev_verify's candidate projection); off = the call is unchanged
             kw["chunk_caps"] = chunk_caps
         if chunk_walls is not None:
@@ -551,8 +621,14 @@ class ProtocolAdapter(object):
                                     "transform_menu_sha256": SX.TRANSFORM_MENU_SHA256 if self.structure_transforms else None,
                                     "burned_targets_sha256": SX.BURNED_TARGETS_SHA256, "traffic": list(SX.ALLOWED_TRAFFIC),
                                     "struct0_sha256": B.sha_file(SX.__file__), "by_gap": dict(sorted(self.structure_log.items()))}
+            if getattr(self, "structure_js", False):   # set only when on: off leaves run_meta unchanged
+                m["infer_structure"]["js"] = True
+            if getattr(self, "structure_source", "devset1") != "devset1":   # set only when on: off leaves run_meta unchanged
+                m["infer_structure"].update(source="staged", traffic="staged dev rows (stage/)", burned_targets_sha256=None)
             if getattr(self, "structure_traffic_pin", None):   # only when pinned, so unpinned run meta is unchanged
-                m["infer_structure"].update(traffic=[self.structure_traffic_pin["path"]], pinned_traffic=dict(self.structure_traffic_pin))
+                m["infer_structure"]["pinned_traffic"] = dict(self.structure_traffic_pin)
+                if getattr(self, "structure_source", "devset1") == "devset1":   # staged keeps its own traffic text (one field)
+                    m["infer_structure"]["traffic"] = [self.structure_traffic_pin["path"]]
         return m
 
     def _run_meta(self):
@@ -773,24 +849,76 @@ class ProtocolAdapter(object):
             return [{"kind": "structure_abstain", "payload": {"reason": reason}, "provenance": "acquired", "source": SX.SOURCE}]
         if not target:
             return abstain("no supplied label (R-none or no family hint)")
+        staged = getattr(self, "structure_source", "devset1") == "staged"
+        audit = None
         try:
-            with open(tpath, "rb") as f:
-                if hashlib.sha256(f.read()).hexdigest() != SX.BURNED_TARGETS_SHA256:
-                    return abstain("burned target list digest mismatch")
-            if target not in SX.load_targets(tpath):
-                return abstain("target not on the burned list")
-            pin = getattr(self, "structure_traffic_pin", None)
-            rows = SX.load_rows(pin["path"] if pin else SX.ALLOWED_TRAFFIC[0])
+            if staged:   # KH Q-a (3): only the staged rows, the supplied hint as the only target, no burned list, no dev set 1 fallback
+                with ReadAudit() as audit:
+                    rows = self.staged_structure_rows()
+                in_stage, code, outside = classify_reads(audit.paths, self.stage_dir)
+                if outside:
+                    out = abstain("refused: the staged structure step opened %d path(s) outside stage/" % len(outside))
+                    self.structure_log[gid].update(source="staged", reads_outside_stage=len(outside), reads_code=len(code))
+                    return out
+            else:
+                with open(tpath, "rb") as f:
+                    if hashlib.sha256(f.read()).hexdigest() != SX.BURNED_TARGETS_SHA256:
+                        return abstain("burned target list digest mismatch")
+                if target not in SX.load_targets(tpath):
+                    return abstain("target not on the burned list")
+                pin = getattr(self, "structure_traffic_pin", None)
+                rows = SX.load_rows(pin["path"] if pin else SX.ALLOWED_TRAFFIC[0])
         except (SX.Refused, OSError, ValueError) as e:
-            return abstain("%s: %s" % (type(e).__name__, str(e)[:120]))
-        old = SX.OPTIONS["transforms"]
+            out = abstain(("refused (staged rows unreadable, no fallback): " if staged else "") + "%s: %s" % (type(e).__name__, str(e)[:120]))
+            if staged:
+                self.structure_log[gid]["source"] = "staged"
+            return out
+        read = {}
+        if staged:   # what STRUCT-0 read (C4): every staged row (messages, and messages with labels) and how many inputs were left out
+            read = {"source": "staged", "n_rows_read": len(rows), "rows_read_messages_sha256": SX.messages_sha(rows),
+                    "rows_read_labelled_sha256": labelled_rows_sha(rows), "n_rows_left_out": len(self.meta) - len(rows),
+                    "reads_in_stage": len(in_stage), "reads_in_stage_sha256": hashlib.sha256("\n".join(in_stage).encode()).hexdigest(),
+                    "reads_code": len(code), "reads_outside_stage": 0}
+        if staged and not any(r["label"] == target for r in rows):
+            out = abstain("target has no staged dev row")
+            self.structure_log[gid].update(read)
+            return out
+        old, old_js = SX.OPTIONS["transforms"], SX.OPTIONS["js"]
         SX.OPTIONS["transforms"] = self.structure_transforms
+        SX.OPTIONS["js"] = getattr(self, "structure_js", False)
+        if SX.OPTIONS["js"]:   # import the profile/1 compiler before the audit: the import's directory scan is not a data read
+            SX._compiler()
         try:
-            out = SX.structure_clusters(rows, target, cv=False)
+            with ReadAudit() as audit2:   # the inference itself: rows in memory, so any data path it opens is a refusal in staged mode
+                out = SX.structure_clusters(rows, target, cv=False)
         finally:
-            SX.OPTIONS["transforms"] = old
+            SX.OPTIONS["transforms"], SX.OPTIONS["js"] = old, old_js
+        if staged:
+            _, code2, outside2 = classify_reads(audit2.paths, self.stage_dir)
+            read.update(reads_code=read["reads_code"] + len(code2))
+            if outside2:
+                res = abstain("refused: the staged structure inference opened %d path(s) outside stage/" % len(outside2))
+                self.structure_log[gid].update(read, reads_outside_stage=len(outside2))
+                return res
         self.structure_log[gid] = {"status": "ok", "records": len(out), "messages_sha256": out[0].get("messages_sha256")}
+        self.structure_log[gid].update(read)
         return [SX.knowledge_record(x) for x in out]
+
+    def staged_structure_rows(self):
+        """STRUCT-0 rows from this run's own staged dev inputs (structure_source "staged"): transport, records and the supplied label in
+        traffic form ("identified F" -> F; an abstention status as is). Inputs without a label are left out. Reads only stage/."""
+        rows = []
+        for m in self.meta:
+            lab = m.get("label")
+            if not lab:
+                continue
+            d = FR.decode(self._input_bytes(m["input_id"]))
+            if d is None:
+                continue
+            transport, _, recs = d
+            rows.append({"transport": transport, "records": [[x, b.hex()] for x, b in recs],
+                         "label": lab.split(" ", 1)[1] if lab.startswith("identified ") else lab})
+        return rows
 
     def gap_payloads(self, gap):
         """The first non-empty payload of each of the gap's own inputs (any direction), in input order."""
@@ -874,8 +1002,10 @@ class ProtocolAdapter(object):
         run_go_test = run_go_test and self.local_go_test != "off"
         info = self.built.get(artifact)
         anchor = self.current_build()
-        before = self.projections(anchor, call_cap=self.replay_call_cap)
-        prc, kw = bool(self.parent_relative_cap), {}
+        dp = getattr(self, "dev_projection", "serve")   # stand-ins that borrow dev_verify (e2e1 arms tests) lack the attribute
+        pm = {} if dp == "serve" else {"mode": dp}
+        before = self.projections(anchor, call_cap=self.replay_call_cap, **pm)
+        prc, kw = bool(self.parent_relative_cap), dict(pm)
         walls = [] if (prc or self.chunk_walls) else None
         if prc:
             pt, fresh = self.parent_chunk_timing(anchor)

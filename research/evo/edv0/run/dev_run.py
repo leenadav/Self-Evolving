@@ -268,6 +268,9 @@ def main():
     ap.add_argument("--d0-signal-record", action="store_true", help="dev-only, record-only: once per tree, record the label-free signals (a) crash/timeout, (c1), (c2) of FIXED_RULES_ADDENDUM1 per M1 gap from one uncharged, metered raw replay; nothing reads it")
     ap.add_argument("--infer-structure", action="store_true", help="dev-only opt-in (STRUCT-0 stage 2): acquire adds the STRUCT-0 rev 2 records of the gap's supplied label (dev set 1 traffic, burned labels only); off by default")
     ap.add_argument("--structure-transforms", action="store_true", help="with --infer-structure: add the frozen transform-validator atoms (designer-knowledge menu)")
+    ap.add_argument("--structure-js", action="store_true", help="dev-only, with --structure-transforms: STRUCT-0 adds the JSON-structure "
+                    "predicate (struct0 OPTIONS js: compile.fit_js limits on a transform_valid json atom's decoded positives; SYNTH-1 maps it "
+                    "to one profile/1 js atom). Refused in a counted setting. Default off = byte-identical")
     ap.add_argument("--replay-timeout-budget", type=int, default=None, help="dev-only opt-in (BUILD SPRINT 1 PR B): after N candidate dev replay timeouts on one gap, stop that gap (stage timeout_budget, status TIMEOUT_BUDGET) and go on to the next gap; off by default")
     ap.add_argument("--replay-call-cap", type=int, default=None, help="dev-only opt-in, SELECTED-ON (idea from the g05 census, one gap): seconds per replay CALL (a chunk of up to 400 inputs) of the dev check (the two projections of adapter.dev_verify); a call over the cap is a failed, charged check like the 300 s default. Default off = 300 s, byte-identical. The gate, the holdout path and every other replay keep their own timeouts")
     ap.add_argument("--timeout-site", action="store_true", help="dev-only, record-only (HANG-2): when a candidate's dev replay hits the replay timeout, its replay_timeout ledger row also records static AST facts about where the edit sits (run/timeout_site.py: enclosing function, loop region and kind); nothing reads it. Default off = byte-identical")
@@ -278,11 +281,43 @@ def main():
                     "arms' --e2e1-protocols-md). run_start's adapter_meta then shows go_only, local_verify and protocols_md_sha256; no "
                     "new run_start key. The gate stub's holdout adapter keeps the defaults, as in the arms. Default off = byte-identical")
     ap.add_argument("--gap-kind", choices=E.GAP_KINDS, default="none", help="dev-only, record-only (VS-1): name the kind of dev gap in run_start (whole_family = one family's rules removed entirely). Default none = byte-identical")
+    ap.add_argument("--dev-projection", default="serve", choices=["serve", "engine"],
+                    help="dev-only: what the dev check (dev_verify's two projections) reads. 'engine' = the engine's final observation "
+                         "(status + application_protocol, the field the v2 gate reads), which keeps a label with no catalog entry; the serve "
+                         "record's client_protocol drops it. In a counted setting (--gate isolated or --e2e1-protocols-md): required with --synth auto, refused otherwise. Default serve = byte-identical")
+    ap.add_argument("--structure-source", default="devset1", choices=["devset1", "staged"],
+                    help="with --infer-structure: what STRUCT-0 reads. devset1 (default, unchanged) = dev set 1 and the burned target list; "
+                         "staged = this run's own staged --traffic rows and their supplied labels (e.g. a token-labelled copy), no burned "
+                         "list. In a counted setting (--gate isolated or --e2e1-protocols-md) --synth auto requires it (C4; check_setup re-stages the pinned dev split on the checker side)")
+    ap.add_argument("--synth", default="off", choices=["off", "after", "first", "auto"],
+                    help="dev-only (SYNTH-1): candidates compiled by the shared profile/1 compiler from the gap's STRUCT-0 records "
+                         "(needs --infer-structure); 'after' the existing list or 'first' (record-only: never used in a counted or compared run); 'auto' = first on a gap whose single STRUCT-0 target the anchor build answers on 0 staged dev rows, else after (fixed rule, Run.AUTO_RULE, SELECTED-ON wf-a). In a counted setting (--gate isolated or "
+                         "--e2e1-protocols-md) only 'auto' is allowed, with --gate isolated and --dev-projection engine. Default off = byte-identical")
     ap.add_argument("--candidate-hook", default=None, help="dev-only (VS-1): JSON file {\"candidates\": [{\"source\": ..., \"diff\": unified diff}]} of externally supplied candidates (a synthesis stub or manual hook until SYNTH-1), tried first on every gap through the same build, dev check and gate; inputs recorded as supplied. Default off = byte-identical")
     ap.add_argument("--learner-strip", default=None, help="dev-only (VS-1): a whole_family.py spec; after the knockouts, strip the family's expected outputs and descriptions from the LEARNER's clone (run/dev_run.py learner_strip; manifest WORK/learner_strip.json, counts in run_start). Default off = byte-identical")
     ap.add_argument("--learner-strip-mode", choices=STRIP_MODES, default="full_docs", help="with --learner-strip: full (migration fixtures, generators, Go test selections), full_docs (also every doc line naming the family; default), go_only (delete everything outside go/)")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
+    counted = a.gate == "isolated" or bool(a.e2e1_protocols_md)
+    if counted:   # CF C1/C2 + Q1 (15 Dec): in a counted setting synthesis is 'auto' or off, and engine projection goes with auto only
+        if a.synth in ("after", "first"):
+            sys.exit("--synth %s is dev-only: a counted setting (--gate isolated or --e2e1-protocols-md) allows only 'auto'" % a.synth)
+        if a.synth == "auto" and a.gate != "isolated":
+            sys.exit("--synth auto in a counted setting needs --gate isolated (the stub gate never counts)")
+        if (a.synth == "auto") != (a.dev_projection == "engine"):
+            sys.exit("a counted setting needs --dev-projection engine if and only if --synth auto")
+        if a.infer_structure and a.synth != "auto":
+            sys.exit("--infer-structure in a counted setting only with --synth auto")
+        if a.structure_js:
+            sys.exit("--structure-js is dev-only: refused in a counted setting (--gate isolated or --e2e1-protocols-md)")
+        if a.synth == "auto" and a.structure_source != "staged":   # C4: a counted run's STRUCT-0 reads only its own staged dev rows
+            sys.exit("--synth auto in a counted setting needs --structure-source staged (STRUCT-0 reads only the run's staged dev rows)")
+    if a.structure_source != "devset1" and not a.infer_structure:
+        sys.exit("--structure-source staged needs --infer-structure")
+    if a.synth != "off" and not a.infer_structure:
+        sys.exit("--synth needs --infer-structure (it reads the gap's STRUCT-0 records)")
+    if a.structure_js and not (a.infer_structure and a.structure_transforms):
+        sys.exit("--structure-js needs --structure-transforms (the js predicate sits on a transform_valid json atom)")
     os.makedirs(a.work, exist_ok=True)
     clone = os.path.join(a.work, "clone")
     strip_info = None
@@ -314,8 +349,12 @@ def main():
             sys.exit("--e2e1-protocols-md %s: no such file" % a.e2e1_protocols_md)
         akw = A.e2e1_kwargs(os.path.abspath(a.e2e1_protocols_md))
     sx = {"infer_structure": True, "structure_transforms": a.structure_transforms} if a.infer_structure else {}
+    if a.structure_source != "devset1":
+        sx["structure_source"] = a.structure_source
     if a.structure_transforms and not a.infer_structure:
         sys.exit("--structure-transforms needs --infer-structure")
+    if a.structure_js:   # set only when on: off passes no new keyword, so the adapter and run_meta are unchanged
+        sx["structure_js"] = True
     ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm, **akw, **sx) if not ch else \
         A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic, a.config_hint_traffic], m1_arm=arm, replay_options=True,
                           **akw, **sx)
@@ -349,6 +388,7 @@ def main():
                 threshold_scope="tree" if a.threshold_search == "tree" else "localized", threshold_status=a.threshold_status, threshold_timeout=a.threshold_timeout, probe_triage=a.probe_triage,
                 route_search=a.route_search, typed_admission=a.typed_admission, meters=a.meters, typed_exact_builds=a.typed_exact_builds, triage_group=a.triage_group, floor_acquire=fa, replay_timeout_budget=a.replay_timeout_budget, replay_call_cap=a.replay_call_cap, d0_signal_record=a.d0_signal_record, loc_widen=a.loc_widen, timeout_site=a.timeout_site, parent_relative_cap=a.parent_relative_cap, chunk_walls=a.chunk_walls,
                 gap_kind=a.gap_kind, learner_strip=strip_info, candidate_hook=load_hook(a.candidate_hook) if a.candidate_hook else None,
+                synth=a.synth, dev_projection=a.dev_projection,
                 **({"config_hint": dict(ch, option_inputs=len(ad.option_inputs))} if ch else {}))
     print(json.dumps(run.run(max_rounds=a.max_rounds, need=a.need), indent=1, sort_keys=True))
 

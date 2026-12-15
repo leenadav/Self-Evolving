@@ -244,5 +244,68 @@ class ReadDiff(unittest.TestCase):
             self.assertEqual(out["counts"], {"-1": 1, "62200": 5})
 
 
+class HoldoutScope(unittest.TestCase):
+    CFG = {"exclude_file": "/c/ex.json", "exclude_min": 1, "f_label": "fam-tok", "opaque_salt": "s" * 32, "f_holdout_min": 1,
+           "neg_min": 1, "dev_min": 1}
+
+    def write(self, d, name, obj):
+        p = os.path.join(d, name)
+        with open(p, "w") as f:
+            json.dump(obj, f)
+        return p
+
+    def test_config_keys_are_checked(self):
+        d = tempfile.mkdtemp()
+        self.assertEqual(T.load_holdout_scope(self.write(d, "ok.json", self.CFG))["f_label"], "fam-tok")
+        for bad in ({k: v for k, v in self.CFG.items() if k != "opaque_salt"}, dict(self.CFG, extra=1),
+                    dict(self.CFG, opaque_salt="s" * 31)):                  # CF: salt at least 32 characters
+            with self.assertRaises(SystemExit):
+                T.load_holdout_scope(self.write(d, "bad.json", bad))
+
+    def test_private_criteria_pass_and_leaks_are_refused(self):
+        d = tempfile.mkdtemp()
+        pub = {"holdout_scope": "v2", "scope_file": "scope.json", "scope_sha256": "a" * 64, "go_test": True}
+        self.assertEqual(T.scope_leak_errors(self.write(d, "b.json", pub), self.CFG), [])
+        old = dict(pub, opaque_salt="s" * 32, f_label="fam-tok")        # a pre-#513 gate: secrets in the criteria
+        errs = T.scope_leak_errors(self.write(d, "b.json", old), self.CFG)
+        self.assertTrue(any("opaque_salt" in e for e in errs) and any("f_label value" in e for e in errs), errs)
+        hidden = dict(pub, note="ssssssssssssssssssssssssssssssss")   # the salt's text anywhere in the file
+        self.assertTrue(any("opaque_salt value" in e for e in T.scope_leak_errors(self.write(d, "b.json", hidden), self.CFG)))
+        self.assertTrue(T.scope_leak_errors(self.write(d, "b.json", {"go_test": True}), self.CFG))   # v2 keys missing
+        for k in ("exclude_sha256", "holdout_file"):                    # KH: defense in depth
+            errs = T.scope_leak_errors(self.write(d, "b.json", dict(pub, **{k: "x"})), self.CFG)
+            self.assertEqual(errs, ["criteria carry scope key %s" % k])
+
+    def test_refused_provision_is_void_and_deleted(self):
+        top = tempfile.mkdtemp()
+        os.makedirs(os.path.join(top, "op"))
+        os.makedirs(os.path.join(top, "root", "gate", "criteria"))
+        calls = []
+
+        class S:
+            @staticmethod
+            def deprovision(root):
+                calls.append(root)
+        self.assertTrue(T.void_root(S, top, "v8", "test"))
+        self.assertEqual(calls, [os.path.join(top, "root")])
+        self.assertFalse(os.path.exists(os.path.join(top, "root")))
+        self.assertIn("root deleted: True", open(os.path.join(top, "op", "v8_VOID.txt")).read())
+        with self.assertRaises(SystemExit):                                # a VOID provision never launches
+            T.launch(T.parser().parse_args(["rehearse", "--top", top]), True)
+
+    def test_void_root_halts_when_it_cannot_delete(self):
+        top = tempfile.mkdtemp()
+        os.makedirs(os.path.join(top, "op"))
+        os.makedirs(os.path.join(top, "root"))
+
+        class S:
+            @staticmethod
+            def deprovision(root):
+                raise OSError("busy")
+        self.assertFalse(T.void_root(S, top, "v8", "test"))
+        self.assertTrue(os.path.exists(os.path.join(top, "root", "SUPERVISOR_HALT")))
+
+
+
 if __name__ == "__main__":
     unittest.main()
