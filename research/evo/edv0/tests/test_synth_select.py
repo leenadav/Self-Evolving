@@ -110,7 +110,11 @@ class Select(unittest.TestCase):
 class DevB(unittest.TestCase):
     def test_memorise_exact_and_prefix(self):
         a = [row("01aa", "t"), row("02", "o")]
-        exact, prefix = SD.memorise(a, "t")
+        exact, prefix, nn = SD.memorise(a, "t")
+        self.assertTrue(nn(None, "udp", bytes.fromhex("01ab")))
+        self.assertTrue(nn(None, "udp", bytes.fromhex("0000")))
+        self.assertFalse(nn(None, "udp", bytes.fromhex("01aa00")))
+        self.assertFalse(nn(None, "tcp", bytes.fromhex("01aa")))
         self.assertTrue(exact(None, "udp", bytes.fromhex("01aa")))
         self.assertFalse(exact(None, "tcp", bytes.fromhex("01aa")))
         self.assertFalse(exact(None, "udp", bytes.fromhex("01aabb")))

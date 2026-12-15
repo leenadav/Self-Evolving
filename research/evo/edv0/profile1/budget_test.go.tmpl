@@ -41,6 +41,26 @@ func p1PayloadC() []byte {
 	return d
 }
 
+// p1PayloadD mirrors budget.payload_d: ~950 64-byte keys cycling over 63 names, then the 64th key with a long string value.
+func p1PayloadD() []byte {
+	key := func(i int) []byte {
+		k := []byte{'K', byte('0' + i/10), byte('0' + i%10)}
+		return append(k, bytes.Repeat([]byte{'x'}, 61)...)
+	}
+	tail := append(append([]byte{'"'}, key(63)...), `":"`...)
+	d := []byte{'{'}
+	for j := 0; ; j++ {
+		item := append(append([]byte{'"'}, key(j%63)...), `":0,`...)
+		if len(d)+len(item)+len(tail)+2 > p1MaxB {
+			break
+		}
+		d = append(d, item...)
+	}
+	d = append(d, tail...)
+	d = append(d, bytes.Repeat([]byte{'v'}, p1MaxB-len(d)-2)...)
+	return append(d, `"}`...)
+}
+
 func p1IsBudget(err error) bool {
 	var pe *parsing.Error
 	return errors.As(err, &pe) && pe.Kind == "budget"
@@ -77,6 +97,19 @@ func TestP1BudgetWorstCase(t *testing.T) {
 	if _, err := p1@GB@Datagram(b, Limits{MaxBytes: p1MaxB}); (err == nil) != @WANTB@ {
 		t.Fatalf("worst-b validator: err %v, reference @WANTB@", err)
 	}
+	d := p1PayloadD()
+	if len(d) != p1MaxB {
+		t.Fatalf("payload d is %d bytes", len(d))
+	}
+	if got := P1Label("udp", d, false) == "p1-worst-d"; got != @WANTD@ {
+		t.Fatalf("worst-d: engine %v, reference @WANTD@", got)
+	}
+	if _, err := p1@GD@Datagram(d, Limits{MaxBytes: p1MaxB}); (err == nil) != @WANTD@ {
+		t.Fatalf("worst-d validator: err %v, reference @WANTD@", err)
+	}
+	if got := P1Label("udp", []byte(p1PayloadE), false) == "p1-worst-e"; got != @WANTE@ {
+		t.Fatalf("worst-e: engine %v, reference @WANTE@", got)
+	}
 	p := NewP1@GC@(p1MaxB)
 	err := p1FeedBytewise(p, append(c, 0))
 	if p.Done() != @WANTC@ || (!@WANTC@ && !p1IsBudget(err)) {
@@ -99,6 +132,74 @@ func BenchmarkP1UDPWorstB(bm *testing.B) {
 	for i := 0; i < bm.N; i++ {
 		_, _ = p1@GB@Datagram(b, Limits{MaxBytes: p1MaxB})
 		_ = P1Label("udp", b, false)
+	}
+}
+
+func BenchmarkP1UDPWorstD(bm *testing.B) {
+	d := p1PayloadD()
+	bm.ResetTimer()
+	for i := 0; i < bm.N; i++ {
+		_, _ = p1@GD@Datagram(d, Limits{MaxBytes: p1MaxB})
+		_ = P1Label("udp", d, false)
+	}
+}
+
+// p1PayloadE is budget.payload_e (a zlib stream of stored blocks), passed in as a constant.
+const p1PayloadE = "@EHEX@"
+
+func BenchmarkP1UDPWorstE(bm *testing.B) {
+	e := []byte(p1PayloadE)
+	bm.ResetTimer()
+	for i := 0; i < bm.N; i++ {
+		_, _ = p1@GE@Datagram(e, Limits{MaxBytes: p1MaxB})
+		_ = P1Label("udp", e, false)
+	}
+}
+
+var p1JSCases = []struct {
+	data              string
+	kind              string
+	k, depth, num, top int
+	keys              []string
+	lenient, holds    bool
+}{
+@JSCASES@
+}
+
+// TestP1JSAgreement: the js atom equals the reference (compile.js_holds) on the CF edge-case corpus.
+func TestP1JSAgreement(t *testing.T) {
+	bad := 0
+	for i, c := range p1JSCases {
+		js := p1JS
+		if c.lenient {
+			js = p1JSLenient
+		}
+		if got := js([]byte(c.data), 0, c.kind, c.k, c.depth, c.num, c.top, c.keys); got != c.holds {
+			bad++
+			if bad <= 10 {
+				t.Errorf("case %d (%s lenient=%v depth=%d num=%d top=%d keys=%d, %d bytes): engine %v, reference %v", i, c.kind,
+					c.lenient, c.depth, c.num, c.top, len(c.keys), len(c.data), got, c.holds)
+			}
+		}
+	}
+	if bad > 0 {
+		t.Fatalf("%d of %d js cases disagree with the reference", bad, len(p1JSCases))
+	}
+}
+
+// BenchmarkP1JSZlibBomb: the js atom on 10 MiB of zeros compressed; it stops at the 64 KiB output cap and is false.
+func BenchmarkP1JSZlibBomb(bm *testing.B) {
+	var z bytes.Buffer
+	w := zlib.NewWriter(&z)
+	_, _ = w.Write(make([]byte, 10<<20))
+	_ = w.Close()
+	bomb := z.Bytes()
+	if p1JS(bomb, 0, "zlib", 0, 64, -1, -1, nil) {
+		bm.Fatal("the bomb must be refused at the output cap")
+	}
+	bm.ResetTimer()
+	for i := 0; i < bm.N; i++ {
+		_ = p1JS(bomb, 0, "zlib", 0, 64, 4096, -1, nil)
 	}
 }
 

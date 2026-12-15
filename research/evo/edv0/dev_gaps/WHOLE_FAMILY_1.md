@@ -113,3 +113,46 @@ Before any counted or comparison use (CF and KH positions on #500; not cleared):
   `go/internal/content/` to `build.py` FROZEN and the gate's protected set is a separate tier-2 change to protected components.
 - The counted run records that learner-side Go tests are off. The strip runs before the learner starts, and its report (old and
   new digests, pack sha256, tool sha256) is ledgered.
+
+## Label to opaque token (`strip --repin-pack --tokenize-label`, tier 2: KH + CF; follow-up to the re-pin)
+This closes the B7 residue that the re-pin left: the bare label in the pack and its copy, the catalog's name and family fields, and
+the Go hint table or display list. In the learner's clone, every quoted occurrence of the label under `go/` becomes an opaque token,
+`fam-` plus 10 hex characters of sha256 of the set id (never of the family name, which could be matched against a candidate list).
+That default is for dev only. For counted use the KH supplies its salt-derived label with `--token` (or the spec's `token`).
+A token that is not a plain lower-case label, or that contains the family's label or a stem, is refused. The report records
+the token's source.
+The re-pin renames the pack entry to the token after checking the stored digests, keeps the applications in name order, and
+re-pins the pack. Then the learner's content ledger is relocked: the lock's last entry takes the new release block and pack
+digest, and test literals that pin the old values take the new ones. The tree's own `content_pack.py check` must then pass,
+or the step refuses. The serve catalog is aligned: the token's family-profile element is dropped (the engine no longer
+identifies it), and its application element takes the pack's placeholder description. The harness must map the traffic's labels
+to the same token. The evaluator keeps the real label, pack and ledger.
+
+Measured on 14-15 Dec on the three gap trees:
+
+| Set | Family terms left (go-only) | Rows | Replay errors | Changed vs gap build | Other rows changed vs base | Family answered | `internal/content` + `internal/serve` tests (full tree) | Release digest new |
+|---|---|---|---|---|---|---|---|---|
+| wf-a | 0 | 5,073 | 0 | 0 | 0 | 0 | pass | 3edb7124 |
+| wf-b | 0 | 5,093 | 0 | 0 | 0 | 0 | pass | a0768835 |
+| wf-c | 0 | 5,069 | 0 | 0 | 0 | 0 | pass | c6ce6430 |
+
+`go build` and `go vet` pass in both modes. The catalog-vs-pack consistency test passes again on the tokenized tree (it failed on
+the plain gap tree). Chance matches inside base64 data are not counted here because `--go-only` removes those files.
+
+### Spelling variants in the residue scan (15 Dec, after the KH found a hyphenated vendor name in wf-a docs)
+The residue scan (C6, `strip` reports, `residue_terms_left`) now matches each strip term in every spelling, case-insensitively:
+joined (`zorkwire`, which also covers camel case), and separated by a hyphen, space, underscore or dot (`zork-wire`, `zork wire`,
+`zork_wire`). The separated forms need word boundaries, so a term never matches across unrelated words. Terms longer than 40
+characters or of more than two words are matched literally. The self-test plants a hyphenated variant in a README and checks it is
+counted, and checks near-misses are not.
+
+Rescan of the tokenized trees (files / hits):
+
+| Set | go-only mode | full mode (docs kept), variants | full mode, exact terms only |
+|---|---|---|---|
+| wf-a | 0 / 0 | 22 / 52 | 15 / 36 |
+| wf-b | 0 / 0 | 18 / 35 | 18 / 35 |
+| wf-c | 0 / 0 | 18 / 166 | 18 / 166 |
+
+The 7 extra wf-a files are top-level and `docs/` notes; the learner never gets them in go-only mode. Full mode was already known not
+to be enough for counted runs. Before any counted use, the KH's own residue scan and the SCRUB-1 control still apply.

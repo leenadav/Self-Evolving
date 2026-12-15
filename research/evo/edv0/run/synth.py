@@ -93,6 +93,8 @@ def constant_bytes(clause):
             n += len(p["hex"]) // 2
         elif p["pred"] == "transform_valid":
             n += 1 + len(p.get("run_hex", "")) // 2   # the fitted key byte (+ a fitted constant run, if any)
+        elif p["pred"] == "js":   # the fitted key byte + the fitted key names (memorised bytes) + one per type/limit
+            n += 1 + sum(len(h) // 2 for h in p.get("keys_hex", [])) + len(p.get("top", [])) + ("depth" in p) + ("num" in p)
     return n
 
 
@@ -154,6 +156,9 @@ PROFILE_SCHEMA = "profile/1"
 ENTRANT = "synth-1"
 MAX_OFFSET = 63
 MAX_BYTES = 32
+LENFIELD_C_MIN = -4   # profile/1 draft 4
+TV_T = {"identity": "id", "xor1": "xor", "autokey": "autokey", "base64": "base64", "zlib": "zlib"}
+DECODE = ("text", "json", "tv", "js")
 
 
 def atoms(p):
@@ -182,20 +187,41 @@ def atoms(p):
         if p["order"] == "ber":
             return [], "ber length form not in the profile/1 menu"
         c = int(p["adjust"])
-        if c < 0:
-            return [], "negative length adjust not in the profile/1 menu"
+        if c < LENFIELD_C_MIN:
+            return [], "length adjust below %d not in the profile/1 menu" % LENFIELD_C_MIN
         return [{"a": "lenfield", "o": int(p["offset"]), "w": int(p["width"]), "e": {"big": "be", "little": "le"}[p["order"]],
                  "c": c}], None
     if k == "transform_valid":
-        # The transform/validator menu is SUPPLIED designer knowledge (structure/1 transform_note), never discovered here.
-        t = {"identity": "id", "xor1": "xor", "xor": "xor", "autokey": "autokey"}.get(p["transform"])
+        # The shared transform menu (profile/1 `tv`, struct0-transform-menu/1) is SUPPLIED designer knowledge, never discovered here.
+        t = TV_T.get(p["transform"])
         if t is None:
             return [], "transform %s not in the profile/1 menu" % p["transform"]
-        if p["validator"] != "json":
+        st = int(p.get("start", 0))
+        if st > MAX_OFFSET:
+            return [], "transform start > %d" % MAX_OFFSET
+        if t in ("xor", "autokey") and p.get("param") is None:
+            return [], "transform %s without a param (the key byte is never guessed)" % p["transform"]
+        a = {"a": "tv", "t": t, "k": int(p["param"]) if t in ("xor", "autokey") else 0, "s": st, "v": p["validator"]}
+        if p["validator"] == "const_run":
+            h = bytes.fromhex(p["run_hex"])
+            if len(h) > MAX_BYTES:
+                return [], "const_run longer than %d bytes" % MAX_BYTES
+            a["hex"], a["o"] = h.hex(), 0   # struct0: the decoded bytes start with run_hex
+        elif p["validator"] not in ("json", "printable_balanced"):
             return [], "validator %s not in the profile/1 menu" % p["validator"]
-        if int(p.get("start", 0)) != 0:
-            return [], "transform start > 0 not in the profile/1 menu"
-        return [{"a": "json", "t": t, "k": 0 if t == "id" else int(p["param"])}], None
+        return [a], None
+    if k == "js":
+        # STRUCT-0's JSON-structure predicate (menu rev 3 js, limits fitted by the shared compiler on positives): exactly one js
+        # atom with the same T/K/S; it implies the tv json atom with that T/K/S, so none is added for it
+        t = dict(TV_T, deflate="deflate").get(p["transform"])   # js: the whole menu (offer_js), deflate included
+        st = int(p.get("start", 0))
+        if t is None:
+            return [], "js transform not in the profile/1 menu"
+        if st > MAX_OFFSET:   # CF on #508: counted under its own reason (behaviour unchanged: the predicate is dropped)
+            return [], "js start above MAX_OFFSET %d" % MAX_OFFSET
+        a = {"a": "js", "t": t, "k": int(p.get("param") or 0) if t in ("xor", "autokey") else 0, "s": st}
+        a.update({f: v for f, v in p.items() if f not in ("pred", "transform", "param", "start", "removes", "neg_left")})
+        return [a], None
     raise ValueError("predicate kind %r is not in the rule language" % k)
 
 
@@ -236,7 +262,14 @@ def to_profile(target, cand, transports_of=None):
         trans = [p for p in c if p["pred"] == "transport"]
         ts = sorted(set(trans[0]["values"])) if trans else (transports_of[i] if transports_of else cand["transports"])
         for t in ts:
-            clauses.append({"transport": t, "atoms": ats})
+            cats = ats
+            if t == "tcp" and not any(x["a"] == "lenfield" for x in ats):
+                # profile/1: on TCP a decode atom needs a lenfield frame (its frame has no end otherwise)
+                for x in ats:
+                    if x["a"] in DECODE:
+                        dropped.append({"clause": i, "pred": "transform_valid", "why": "tcp decode atom without a lenfield frame"})
+                cats = [x for x in ats if x["a"] not in DECODE]
+            clauses.append({"transport": t, "atoms": cats})
     doc = {"schema": PROFILE_SCHEMA, "label": target, "entrant": ENTRANT, "clauses": clauses}
     return doc, dropped
 
@@ -269,11 +302,21 @@ def synthesize(target, record_paths, cap=CAP):
         if not doc["clauses"] or not all(cl["atoms"] for cl in doc["clauses"]):
             continue          # a clause with every predicate dropped would match everything, and so would the disjunction
         # a transform atom in the emitted profile comes from the SUPPLIED transform menu (structure/1 transform_note)
-        c["supplied"] = ["transform_menu"] if any(a["a"] in ("text", "json") for cl in doc["clauses"] for a in cl["atoms"]) else []
+        c["supplied"] = ["transform_menu"] if any(a["a"] in DECODE for cl in doc["clauses"] for a in cl["atoms"]) else []
+        if any(a["a"] == "js" for cl in doc["clauses"] for a in cl["atoms"]):
+            c["supplied"].append("js_menu_rev3")   # JSON-specific designer knowledge, selected on one dev family
         out.append((c, doc, dropped))
     if not out:
         raise Abstain("no candidate survives the profile/1 menu")
     return out
+
+
+def dropped_why(dropped):
+    """Counts of dropped predicates by reason (a to_profile dropped list), for the ledger: {why: n}, keys sorted."""
+    out = {}
+    for d in dropped:
+        out[d["why"]] = out.get(d["why"], 0) + 1
+    return dict(sorted(out.items()))
 
 
 def summary(cands):
@@ -302,7 +345,7 @@ def write_run(target, record_paths, out_dir, cap=CAP):
     try:
         res = synthesize(target, record_paths, cap)
         summ = {"status": "ok", "n_candidates": len(res), "candidates": summary([c for c, _, _ in res]),
-                "dropped": [len(dr) for _, _, dr in res]}
+                "dropped": [len(dr) for _, _, dr in res], "dropped_why": [dropped_why(dr) for _, _, dr in res]}
         for i, (c, doc, dr) in enumerate(res):
             p = os.path.join(out_dir, "cand%d_%s.profile.json" % (i, c["id"]))
             with open(p, "w") as f:
