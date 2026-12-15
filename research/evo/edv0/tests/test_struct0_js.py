@@ -86,6 +86,19 @@ class Js(unittest.TestCase):
         self.assertEqual(js[0]["mode"], "lenient")
         self.assertTrue(all(P.js_holds(S._js_atom(js[0]), m) for m in msgs))
 
+    def test_every_offered_field_is_kept(self):
+        """A limit the compiler adds later (any name) reaches the predicate, the atom and the synth atom unchanged."""
+        msgs = [S.message(r) for r in POS]
+        real = P.offer_js
+        P.offer_js = lambda *a, **k: dict(real(*a, **k), zz_new_limit=7)
+        try:
+            p = S.js_atoms(msgs, S.transform_atoms(msgs, []))
+        finally:
+            P.offer_js = real
+        self.assertEqual(p[0]["zz_new_limit"], 7)
+        self.assertEqual(S._js_atom(p[0])["zz_new_limit"], 7)
+        self.assertEqual(SY.atoms(SY._strip(dict(p[0], removes=1, neg_left=0)))[0][0]["zz_new_limit"], 7)
+
     def test_synth_maps_to_one_js_atom_with_the_same_t_k_s(self):
         msgs = [S.message(r) for r in POS]
         p = [x for x in S.js_atoms(msgs, S.transform_atoms(msgs, [])) if x["transform"] == "identity"][0]
