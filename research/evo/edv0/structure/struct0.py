@@ -38,14 +38,14 @@ REFUSED = ("_h.jsonl", "holdout", "task_source_sealed_7c3e", "m5_selection_seale
 BURNED_TARGETS_SHA256 = "4fd922e578e4b25b98616f9bdc223d81436f0db6702c59fc5966a1acf0489774"
 LABEL_SPLIT_SALT = "struct0-labels-v1:"   # DESIGN section 3a: construction vs decision labels, fixed 14 Dec before rev 2
 PERMUTE_SEED = "struct0-permuted-control-v1"
-KIND_ORDER = {"length_field": 0, "const": 1, "enum": 2, "prefix": 3, "transform_valid": 4, "len_min": 5, "len_max": 5,
+KIND_ORDER = {"length_field": 0, "const": 1, "enum": 2, "prefix": 3, "transform_valid": 4, "js": 4, "len_min": 5, "len_max": 5,
               "transport": 6}
 # Transform-validator atoms (TRANSFORM_ATOMS_DESIGN.md, CF-accepted 14 Dec; menu frozen in transform_menu.json, sha below). Off unless
 # OPTIONS["transforms"] is set (CLI --transforms). Every result that uses them is reported as "designer-knowledge menu, not discovered".
 TRANSFORM_MENU_SHA256 = "a2fe8e2a3e7d1ab439b7b889f99496484d5f5cdcb23a2b1302d947a8432605cf"   # menu rev 2 (from dcb2a227...)
 TRANSFORM_NOTE = "transform atoms: designer-knowledge menu, not discovered"
 ZLIB_CAP = 65536
-OPTIONS = {"transforms": False}
+OPTIONS = {"transforms": False, "js": False}
 
 
 class Refused(Exception):
@@ -446,6 +446,51 @@ def transform_atoms(msgs, length_fields_list):
     return out
 
 
+# JSON-structure predicate (opt-in OPTIONS["js"], needs "transforms"; profile/1 menu rev 3 `js`, SYNTH-B #505). For each kept
+# transform_valid json atom: the js limits fitted on the decoded POSITIVES by the shared compiler's fit_js, evaluated by its js_holds,
+# so STRUCT-0 and the compiled rule agree by construction. JSON-specific designer knowledge, SELECTED-ON one dev family; reported so.
+JS_NOTE = "js atom: JSON-specific designer knowledge (menu rev 3), selected on one dev family"
+JS_P_KEYS = ("pred", "transform", "param", "start", "removes", "neg_left")   # js predicate fields that are not atom limits
+JS_T = {"identity": "id", "xor1": "xor", "autokey": "autokey", "base64": "base64", "zlib": "zlib", "deflate": "deflate"}
+
+
+def _compiler():
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if os.path.join(here, "profile1") not in sys.path:
+        sys.path.insert(0, os.path.join(here, "profile1"))
+    import compile as P   # noqa: E402  (the ONE profile/1 compiler)
+    return P
+
+
+def _js_atom(p):
+    a = {"a": "js", "t": JS_T[p["transform"]], "k": int(p.get("param") or 0) if p["transform"] in ("xor1", "autokey") else 0,
+         "s": int(p["start"])}
+    a.update({k: v for k, v in p.items() if k not in JS_P_KEYS})   # every limit the compiler offered, whatever its name
+    return a
+
+
+def js_atoms(msgs, length_fields_list):
+    """At most one js predicate, chosen by the shared menu rev 3 OFFER rule (compile.offer_js: a strict pass over the WHOLE transform
+    menu, then a lenient pass, in menu order; PI ruling 15 Dec) at the starts transform_atoms uses, with fit_js limits on all
+    positives. It does not depend on which strict json transform atoms were kept. Same NEAR-group floor as transform_atoms. A
+    predicate the compiler offers but that fails on a positive is left out."""
+    if len(set(near_groups(msgs).values())) < 3:
+        return []
+    P = _compiler()
+    starts = sorted({0} | {lf["offset"] + lf["width"] for lf in length_fields_list if lf["order"] != "ber"})
+    a = P.offer_js([bytes(m) for m in msgs], starts=starts, settings=P.menu_settings())
+    if a is None:
+        return []
+    back = dict((v, k) for k, v in JS_T.items())
+    if a["t"] not in back:
+        return []
+    p = {"pred": "js", "transform": back[a["t"]], "param": a["k"] if a["t"] in ("xor", "autokey") else None, "start": a["s"]}
+    p.update({k: v for k, v in a.items() if k not in ("a", "t", "k", "s")})   # copy every field of the offered atom
+    if not all(P.js_holds(_js_atom(p), m) for m in msgs):
+        return []
+    return [p]
+
+
 def predicates(info):
     """Candidate predicates (DESIGN section 3 step 5), in a fixed order."""
     ps = [{"pred": "transport", "values": info["transport"]},
@@ -458,6 +503,7 @@ def predicates(info):
     if a and a["prefix_hex"]:
         ps.append({"pred": "prefix", "hex": a["prefix_hex"]})
     ps += info.get("transform_atoms") or []
+    ps += info.get("js_atoms") or []
     return ps
 
 
@@ -477,6 +523,8 @@ def holds(p, transport, m):
         return m.startswith(bytes.fromhex(p["hex"]))
     if k == "transform_valid":
         return transform_holds(p, m)
+    if k == "js":
+        return _compiler().js_holds(_js_atom(p), m)
     raise ValueError("unknown predicate %r" % k)
 
 
@@ -524,6 +572,9 @@ def infer(pos_rows, neg_rows):
         info["transform_atoms"] = transform_atoms(msgs, info["length_fields"])
         info["transform_note"] = TRANSFORM_NOTE
         info["transform_menu_sha256"] = TRANSFORM_MENU_SHA256
+        if OPTIONS["js"]:
+            info["js_atoms"] = js_atoms(msgs, info["length_fields"])
+            info["js_note"] = JS_NOTE
     conj, fp = greedy(predicates(info), pos, neg)
     info.update(base, conjunction=conj, neg_fp=fp, separated=fp == 0, abstain=None)
     info["min_prefix"], info["needs_full_message"] = min_prefix(conj, msgs)
@@ -1107,6 +1158,8 @@ def argv_files(argv):
             out.append(argv[i + 1])
     if "--transforms" in argv:
         out.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "transform_menu.json"))
+    if "--js" in argv:   # the shared compiler whose fit_js / js_holds the js predicate uses
+        out.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "profile1", "compile.py"))
     return out
 
 
@@ -1159,6 +1212,8 @@ def main(argv=None):
     ap.add_argument("--no-cv", action="store_true")
     ap.add_argument("--clusters", action="store_true", help="--target: write the rev 2 record list (un-split + sub-clusters)")
     ap.add_argument("--transforms", action="store_true", help="add transform-validator atoms (frozen menu; designer knowledge)")
+    ap.add_argument("--js", action="store_true", help="with --transforms: add JSON-structure predicates (profile/1 menu rev 3 js, "
+                    "fitted on positives by the shared compiler; JSON-specific designer knowledge)")
     ap.add_argument("--exact", action="store_true", help="add the rev 3 'exact' key (bounded exact disjunction) to the un-split record")
     ap.add_argument("--only", choices=("construction", "decision", "all"), default="construction",
                     help="--all-labels: which label class to run (default construction; decision labels are judged once, Day 4)")
@@ -1172,6 +1227,9 @@ def main(argv=None):
     if not a.traffic or not a.targets or not (a.target or a.all_labels):
         ap.error("--traffic, --targets and --target (or --all-labels) are required")
     OPTIONS["transforms"] = bool(a.transforms)
+    if a.js and not a.transforms:
+        ap.error("--js needs --transforms")
+    OPTIONS["js"] = bool(a.js)
     if a.transforms:
         mp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "transform_menu.json")
         with open(mp, "rb") as f:
