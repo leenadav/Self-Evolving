@@ -118,6 +118,9 @@ Before any counted or comparison use (CF and KH positions on #500; not cleared):
 This closes the B7 residue that the re-pin left: the bare label in the pack and its copy, the catalog's name and family fields, and
 the Go hint table or display list. In the learner's clone, every quoted occurrence of the label under `go/` becomes an opaque token,
 `fam-` plus 10 hex characters of sha256 of the set id (never of the family name, which could be matched against a candidate list).
+That default is for dev only. For counted use the KH supplies its salt-derived label with `--token` (or the spec's `token`).
+A token that is not a plain lower-case label, or that contains the family's label or a stem, is refused. The report records
+the token's source.
 The re-pin renames the pack entry to the token after checking the stored digests, keeps the applications in name order, and
 re-pins the pack. Then the learner's content ledger is relocked: the lock's last entry takes the new release block and pack
 digest, and test literals that pin the old values take the new ones. The tree's own `content_pack.py check` must then pass,

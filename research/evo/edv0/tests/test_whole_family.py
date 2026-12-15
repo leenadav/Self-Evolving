@@ -226,6 +226,18 @@ class TokenizeLabelTest(unittest.TestCase):
         self.assertNotIn("one", a)
         self.assertRegex(a, r"^fam-[0-9a-f]{10}$")
 
+    def test_a_supplied_token_wins_and_must_be_opaque(self):
+        spec = {"set": "wf-x", "family": "zork-proto", "identifiers": ["zork"]}
+        self.assertEqual(WF.label_token(spec, "f-1a2b3c"), "f-1a2b3c")
+        self.assertEqual(WF.label_token(dict(spec, token="f-9z")), "f-9z")
+        for bad in ("zork-proto", "x-zork-1", "Fam-1", "a b", "ab"):
+            with self.assertRaises(SystemExit):
+                WF.label_token(spec, bad)
+        with tempfile.TemporaryDirectory() as tmp:
+            self.tree(tmp)
+            r = WF.strip(self.SPEC, tmp, repin=True, tokenize=True, tool_pin=self.PIN, token="f-1a2b3c")
+            self.assertEqual((r["label_token"], r["label_token_source"]), ("f-1a2b3c", "supplied"))
+
     def test_tokenize_needs_repin_and_refuses_a_taken_token(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.tree(tmp)

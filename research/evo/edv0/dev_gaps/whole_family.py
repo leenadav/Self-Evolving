@@ -12,7 +12,7 @@ public records carry only the opaque set id (wf-a, wf-b, ...) and counts (Lee ca
                                                                 --extra: also the family-labelled rows of earlier dev traffic files
                                                                 (e.g. spec_gen.py positives), with their own split, ids not repeated
   python3 whole_family.py check SPEC PATCH BASE_TREE TRAFFIC... [--work DIR] [--out REPORT_JSON] [--no-go] [--go-test]
-  python3 whole_family.py strip SPEC LEARNER_TREE [--go-only] [--repin-pack] [--tokenize-label] [--out REPORT_JSON]
+  python3 whole_family.py strip SPEC LEARNER_TREE [--go-only] [--repin-pack] [--tokenize-label [--token TOKEN]] [--out REPORT_JSON]
                                                                 LEARNER-SIDE ONLY, after the patch: remove the family's expected
                                                                 outputs from the learner's clone (the evaluator's copy stays untouched
                                                                 for the 0-regression check). See strip() for what it removes.
@@ -608,10 +608,18 @@ def align_catalog(tree, token):
     return out
 
 
-def label_token(spec):
-    """The opaque token that replaces the family's label in the learner tree: derived from the opaque set id only (a hash of
-    the family name could be matched against a list of candidate names)."""
-    return spec.get("token") or "fam-" + sha256_bytes(spec["set"].encode("ascii"))[:10]
+TOKEN_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{2,62}$")
+
+
+def label_token(spec, token=None):
+    """The opaque token that replaces the family's label in the learner tree. A supplied token wins (counted use: the KH's
+    salt-derived label, passed with --token or the spec's "token"); the default, for DEV ONLY, comes from the opaque set id
+    (never from the family name, which could be matched against a list of candidate names). A token that names the family
+    or one of its stems, or is not a plain lower-case label, is refused."""
+    tok = token or spec.get("token") or "fam-" + sha256_bytes(spec["set"].encode("ascii"))[:10]
+    if not TOKEN_RE.match(tok) or any(t.lower() in tok for t in [spec["family"]] + spec.get("identifiers", [])):
+        raise SystemExit("token %r is not an opaque lower-case label" % tok)
+    return tok
 
 
 def tokenize_label(spec, tree, token):
@@ -679,7 +687,7 @@ def relock(tree, cp, before, after):
             "pinned_literals_rewritten": literals, "content_pack_check": "ok"}
 
 
-def strip(spec, tree, go_only=False, repin=False, tool_pin=CONTENT_PACK_TOOL_SHA256, tokenize=False):
+def strip(spec, tree, go_only=False, repin=False, tool_pin=CONTENT_PACK_TOOL_SHA256, tokenize=False, token=None):
     """Learner-side strip of the family's expected outputs and descriptions:
       --go-only  delete everything outside go/ (docs, migration/ fixtures and generators): the adapter's go_only mode reads
                  nothing else and the full Go suite runs on the evaluator side (the E2E-1 setting);
@@ -698,8 +706,9 @@ def strip(spec, tree, go_only=False, repin=False, tool_pin=CONTENT_PACK_TOOL_SHA
         raise SystemExit("--tokenize-label renames a pack entry, so it needs --repin-pack")
     name = None
     if tokenize:   # the label becomes an opaque token everywhere in the learner tree; the pack is then re-pinned and relocked
-        name = label_token(spec)
+        name = label_token(spec, token)
         rep["label_token"] = name
+        rep["label_token_source"] = "supplied" if (token or spec.get("token")) else "set-id (dev only)"
         rep["tokenized"] = tokenize_label(spec, tree, name)
     if repin:   # before --go-only removes tools/ (the digest code) and migration/ (the pack copy)
         rep["repin_pack"] = repin_pack(spec, tree, tool_pin, rename_to=name, relock_ledger=tokenize)
@@ -857,8 +866,11 @@ def main(argv):
     elif len(argv) >= 3 and argv[0] == "strip":
         rest = argv[3:]
         out = rest[rest.index("--out") + 1] if "--out" in rest else None
+        token = rest[rest.index("--token") + 1] if "--token" in rest else None
+        if token and "--tokenize-label" not in rest:
+            sys.exit("--token goes with --tokenize-label")
         rep = strip(load_spec(argv[1]), argv[2], go_only="--go-only" in rest, repin="--repin-pack" in rest,
-                    tokenize="--tokenize-label" in rest)
+                    tokenize="--tokenize-label" in rest, token=token)
         s = json.dumps(rep, indent=1, sort_keys=True)
         if out:
             with open(out, "w") as f:
