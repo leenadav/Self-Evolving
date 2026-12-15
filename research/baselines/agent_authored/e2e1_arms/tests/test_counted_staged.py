@@ -29,7 +29,7 @@ def h(lines):
     return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
 
 
-WANT = {"n_inputs": 4, "n_rows_read": 3, "n_left_out": 1, "labelled_sha256": h(READ_LINES),
+WANT = {"n_inputs": 4, "n_labelled": 3, "n_rows_read": 3, "n_left_out": 1, "labelled_sha256": h(READ_LINES),
         "messages_sha256": h(x.rsplit(":", 1)[0] for x in READ_LINES)}
 
 
@@ -49,7 +49,8 @@ class Staged(unittest.TestCase):
 
     def read(self, **over):
         p = {"stage": "structure_read", "gap": "G1", "source": "staged", "n_rows_read": 3, "n_rows_left_out": 1,
-             "rows_read_messages_sha256": WANT["messages_sha256"], "rows_read_labelled_sha256": WANT["labelled_sha256"]}
+             "rows_read_messages_sha256": WANT["messages_sha256"], "rows_read_labelled_sha256": WANT["labelled_sha256"],
+             "reads_outside_stage": 0, "reads_in_stage": 3}
         p.update(over)
         return {"payload": p}
 
@@ -77,6 +78,14 @@ class Staged(unittest.TestCase):
             f.write(json.dumps({"input_id": "r7", "transport": "tcp", "hex": "10", "label": "zz"}) + "\n")
         e, _ = C.staged_errors(self.rec, self.traffic, [self.read()])
         self.assertTrue(e and "freeze record pins" in e[0], e)
+
+    def test_read_audit_fails(self):
+        self.assertTrue(C.staged_errors(self.rec, self.traffic, [self.read(reads_outside_stage=1)])[0])
+        self.assertTrue(C.staged_errors(self.rec, self.traffic, [self.read(reads_in_stage=2)])[0])
+        p = self.read()
+        del p["payload"]["reads_outside_stage"]
+        self.assertTrue(C.staged_errors(self.rec, self.traffic, [p])[0])
+        self.assertTrue(C.staged_errors(self.rec, self.traffic, [])[0])   # no structure_read record at all
 
     def test_record_value_mismatch_fails(self):
         rec = dict(self.rec, dev_split_n_left_out=0)

@@ -183,6 +183,47 @@ def _signal_reader_version():
                            + repr(SIGNAL_ISOLATION_CAP_S)).encode()).hexdigest()[:8]
 
 
+class ReadAudit(object):
+    """C4 (KH Q-a condition 2): the paths the Python runtime reports opened (audit events "open", "os.listdir", "os.scandir") while
+    the block runs, observed by an audit hook rather than claimed by the code that reads. One process-wide hook is installed once;
+    it records only while a ReadAudit is active. Subprocesses' own opens are not seen (none run inside the structure step)."""
+    _installed, _active = False, []
+
+    def __enter__(self):
+        if not ReadAudit._installed:
+            sys.addaudithook(ReadAudit._hook)
+            ReadAudit._installed = True
+        self.paths = set()
+        ReadAudit._active.append(self)
+        return self
+
+    def __exit__(self, *exc):
+        ReadAudit._active.remove(self)
+        return False
+
+    @staticmethod
+    def _hook(event, args):
+        if not ReadAudit._active or event not in ("open", "os.listdir", "os.scandir") or not args:
+            return
+        p = args[0]
+        if isinstance(p, (bytes, os.PathLike)):
+            p = os.fsdecode(p)
+        if isinstance(p, str):
+            for a in ReadAudit._active:
+                a.paths.add(os.path.abspath(p))
+
+
+CODE_SUFFIXES = (".py", ".pyc", ".so")   # module files opened by an import inside the step: code, listed apart, never data
+
+
+def classify_reads(paths, stage_dir):
+    """(stage, code, outside): paths under stage_dir, module files, and everything else (a staged structure step refuses any)."""
+    root = os.path.abspath(stage_dir) + os.sep
+    stage = sorted(os.path.relpath(p, stage_dir) for p in paths if p.startswith(root))
+    rest = [p for p in paths if not p.startswith(root)]
+    return stage, sorted(p for p in rest if p.endswith(CODE_SUFFIXES)), sorted(p for p in rest if not p.endswith(CODE_SUFFIXES))
+
+
 def labelled_rows_sha(rows):
     """C4 (CF 15 Dec): sha256 of the sorted "transport:message hex:label" lines of the rows STRUCT-0 read, labels as staged. check_setup
     recomputes it on the checker side from the pinned traffic file with its own copy of this formula."""
@@ -241,9 +282,11 @@ class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
                  m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None, replay_options=False,
                  infer_structure=False, structure_transforms=False, structure_source="devset1"):
-        if infer_structure and os.getuid() == STRUCTURE_REFUSED_UID:   # KH on #493 condition 1: never in the learner namespace
+        if infer_structure and structure_source != "staged" and os.getuid() == STRUCTURE_REFUSED_UID:
+            # KH on #493 condition 1: dev set 1 is never read in the learner namespace. Lifted for "staged" only (KH Q-a, 15 Dec): it
+            # reads the run's own staged dev rows, audited per gap (structure_read reads) and re-checked by check_setup (C4)
             raise ValueError("infer_structure refused: uid %d is the isolated gate's learner uid (counted runs must not read "
-                             "project-folder dev traffic)" % STRUCTURE_REFUSED_UID)
+                             "project-folder dev traffic; only structure_source 'staged' is allowed there)" % STRUCTURE_REFUSED_UID)
         # go_only: read nothing of the clone outside go/ (perf on dev-flow workloads only; PROTOCOLS.md only from protocols_md).
         # protocols_md: the supplied PROTOCOLS.md (a path); default the clone's own copy, none under go_only.
         # local_go_test: "full" (go test of the whole clone), "subset" (go_test_subset, a derive_go_subset.py file derived on the
@@ -777,9 +820,16 @@ class ProtocolAdapter(object):
         if not target:
             return abstain("no supplied label (R-none or no family hint)")
         staged = getattr(self, "structure_source", "devset1") == "staged"
+        audit = None
         try:
-            if staged:
-                rows = self.staged_structure_rows()
+            if staged:   # KH Q-a (3): only the staged rows, the supplied hint as the only target, no burned list, no dev set 1 fallback
+                with ReadAudit() as audit:
+                    rows = self.staged_structure_rows()
+                in_stage, code, outside = classify_reads(audit.paths, self.stage_dir)
+                if outside:
+                    out = abstain("refused: the staged structure step opened %d path(s) outside stage/" % len(outside))
+                    self.structure_log[gid].update(source="staged", reads_outside_stage=len(outside), reads_code=len(code))
+                    return out
             else:
                 with open(tpath, "rb") as f:
                     if hashlib.sha256(f.read()).hexdigest() != SX.BURNED_TARGETS_SHA256:
@@ -788,11 +838,16 @@ class ProtocolAdapter(object):
                     return abstain("target not on the burned list")
                 rows = SX.load_rows(SX.ALLOWED_TRAFFIC[0])
         except (SX.Refused, OSError, ValueError) as e:
-            return abstain("%s: %s" % (type(e).__name__, str(e)[:120]))
+            out = abstain(("refused (staged rows unreadable, no fallback): " if staged else "") + "%s: %s" % (type(e).__name__, str(e)[:120]))
+            if staged:
+                self.structure_log[gid]["source"] = "staged"
+            return out
         read = {}
         if staged:   # what STRUCT-0 read (C4): every staged row (messages, and messages with labels) and how many inputs were left out
             read = {"source": "staged", "n_rows_read": len(rows), "rows_read_messages_sha256": SX.messages_sha(rows),
-                    "rows_read_labelled_sha256": labelled_rows_sha(rows), "n_rows_left_out": len(self.meta) - len(rows)}
+                    "rows_read_labelled_sha256": labelled_rows_sha(rows), "n_rows_left_out": len(self.meta) - len(rows),
+                    "reads_in_stage": len(in_stage), "reads_in_stage_sha256": hashlib.sha256("\n".join(in_stage).encode()).hexdigest(),
+                    "reads_code": len(code), "reads_outside_stage": 0}
         if staged and not any(r["label"] == target for r in rows):
             out = abstain("target has no staged dev row")
             self.structure_log[gid].update(read)
@@ -800,9 +855,17 @@ class ProtocolAdapter(object):
         old = SX.OPTIONS["transforms"]
         SX.OPTIONS["transforms"] = self.structure_transforms
         try:
-            out = SX.structure_clusters(rows, target, cv=False)
+            with ReadAudit() as audit2:   # the inference itself: rows in memory, so any data path it opens is a refusal in staged mode
+                out = SX.structure_clusters(rows, target, cv=False)
         finally:
             SX.OPTIONS["transforms"] = old
+        if staged:
+            _, code2, outside2 = classify_reads(audit2.paths, self.stage_dir)
+            read.update(reads_code=read["reads_code"] + len(code2))
+            if outside2:
+                res = abstain("refused: the staged structure inference opened %d path(s) outside stage/" % len(outside2))
+                self.structure_log[gid].update(read, reads_outside_stage=len(outside2))
+                return res
         self.structure_log[gid] = {"status": "ok", "records": len(out), "messages_sha256": out[0].get("messages_sha256")}
         self.structure_log[gid].update(read)
         return [SX.knowledge_record(x) for x in out]

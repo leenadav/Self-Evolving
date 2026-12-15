@@ -294,13 +294,14 @@ def staged_set(traffic_path, edv0_root=EDV0):
         tmp = tempfile.mkdtemp(prefix="check_setup_stage_")
         try:
             meta = CO.stage(CO.jsonl_items(traffic_path), tmp)
-            rows, left = [], 0
+            rows, left, n_labelled = [], 0, 0
             for m in meta:
                 lab = m.get("label")
                 d = None
                 if lab:
                     with open(os.path.join(tmp, "inputs", m["input_id"] + ".bin"), "rb") as f:
                         d = FR.decode(f.read())
+                n_labelled += 1 if lab else 0
                 if not lab or d is None:
                     left += 1
                     continue
@@ -312,7 +313,7 @@ def staged_set(traffic_path, edv0_root=EDV0):
 
     def h(lines):
         return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
-    return {"n_inputs": len(meta), "n_rows_read": len(rows), "n_left_out": left,
+    return {"n_inputs": len(meta), "n_labelled": n_labelled, "n_rows_read": len(rows), "n_left_out": left,
             "messages_sha256": h("%s:%s" % (t, m) for t, m, _ in rows), "labelled_sha256": h("%s:%s:%s" % r for r in rows)}
 
 
@@ -360,6 +361,13 @@ def staged_errors(record, traffic_path, ledger_recs, edv0_root=EDV0):
             if p.get(lk) != got[gk]:
                 errs.append("structure_read gap %s: %s %r, recomputed %r (a run that read another or a partial set fails)"
                             % (p.get("gap"), lk, p.get(lk), got[gk]))
+        # KH Q-a (2): the run's read audit (paths the runtime reported opened in the structure step) shows no read outside stage/
+        # and one read per labelled staged input
+        if p.get("reads_outside_stage") != 0 or p.get("reads_in_stage") != got["n_labelled"]:
+            errs.append("structure_read gap %s: read audit reads_outside_stage=%r reads_in_stage=%r, needs 0 and %d (labelled inputs)"
+                        % (p.get("gap"), p.get("reads_outside_stage"), p.get("reads_in_stage"), got["n_labelled"]))
+    if n == 0:
+        errs.append("SYSTEM ledger has no structure_read record: nothing shows what STRUCT-0 read")
     info.append("structure_read: %d ledger records compared with the recompute" % n)
     return errs, info
 
