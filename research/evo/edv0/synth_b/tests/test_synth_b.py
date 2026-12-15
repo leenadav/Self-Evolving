@@ -145,6 +145,52 @@ class MenuSplit(unittest.TestCase):
             learn.configure()
 
 
+class JSAtom(unittest.TestCase):
+    """--js on (menu rev 3): one js atom fitted by compile.fit_js, used only while tv json still admits a negative."""
+
+    @staticmethod
+    def rows():
+        rows = [{"data": json.dumps({"op": i, "id": "a" * (i % 4 + 1)}).encode(), "transport": "udp", "label": "fam"}
+                for i in range(12)]
+        # well-formed JSON negatives with the positives' exact prefix: an unknown top-level key, or a nested value
+        rows += [{"data": json.dumps({"op": i, "id": "a" * (i % 4 + 1), "zz": 1}).encode(), "transport": "udp",
+                  "label": "!malformed"} for i in range(6)]
+        rows += [{"data": json.dumps({"op": i, "id": ["a"]}).encode(), "transport": "udp", "label": "!malformed"} for i in range(6)]
+        return rows
+
+    def test_js_separates_well_formed_json_negatives_at_tol_0(self):
+        rows = self.rows()
+        try:
+            learn.configure(tolerance="0")
+            off = learn.profile(rows, "fam")
+            learn.configure(tolerance="0", js="on")
+            on = learn.profile(rows, "fam")
+            self.assertEqual(on["train"]["uncovered"], 0)
+            self.assertGreater(off["train"]["uncovered"], 0)
+            self.assertTrue(all(learn.predict(on, r) == (r["label"] == "fam") for r in rows))  # '!' rows moved: 0
+            js = [p for r in on["rules"] for p in r["preds"] if p["k"] == "js"]
+            self.assertEqual(len(js), 1)
+            self.assertEqual(js[0]["keys_hex"], ["6964", "6f70"])
+            self.assertTrue(any("menu rev 3" in x for x in on["supplied"]))
+            atoms = [a for c in learn.to_profile1(on)["clauses"] for a in c["atoms"] if a["a"] == "js"]
+            P = learn._p1()
+            prof1 = P.canonical(dict(learn.to_profile1(on), lookup=[]))
+            self.assertEqual(len(atoms), 1)
+            self.assertTrue(all(P.matches(prof1, "udp", r["data"]) == (r["label"] == "fam") for r in rows))
+        finally:
+            learn.configure()
+
+    def test_js_not_used_when_tv_json_already_separates(self):
+        rows = self.rows()[:12] + [{"data": bytes([0xff, i]), "transport": "udp", "label": "other"} for i in range(20)]
+        try:
+            learn.configure(tolerance="0", js="on")
+            prof = learn.profile(rows, "fam")
+            self.assertFalse(any(p["k"] == "js" for r in prof["rules"] for p in r["preds"]))
+        finally:
+            learn.configure()
+        self.assertNotIn("js", learn.profile(rows, "fam")["settings"])  # --js off: settings (and output) as in v2
+
+
 class TrafficAllowlist(unittest.TestCase):
     def test_only_the_pinned_dev_set_1_file_is_read(self):
         import hashlib
