@@ -157,9 +157,9 @@ def main():
                     help="dev-only: what the dev check (dev_verify's two projections) reads. 'engine' = the engine's final observation "
                          "(status + application_protocol, the field the v2 gate reads), which keeps a label with no catalog entry; the serve "
                          "record's client_protocol drops it. Refused with --gate isolated or --e2e1-protocols-md. Default serve = byte-identical")
-    ap.add_argument("--synth", default="off", choices=["off", "after", "first"],
+    ap.add_argument("--synth", default="off", choices=["off", "after", "first", "auto"],
                     help="dev-only (SYNTH-1): candidates compiled by the shared profile/1 compiler from the gap's STRUCT-0 records "
-                         "(needs --infer-structure); 'after' the existing list or 'first' (record-only: never used in a counted or compared run). Refused with "
+                         "(needs --infer-structure); 'after' the existing list or 'first' (record-only: never used in a counted or compared run); 'auto' = first on a gap whose single STRUCT-0 target the anchor build answers on 0 staged dev rows, else after (fixed rule, Run.AUTO_RULE, SELECTED-ON wf-a). Refused with "
                          "--gate isolated or --e2e1-protocols-md. Default off = byte-identical")
     ap.add_argument("--candidate-hook", default=None, help="dev-only (VS-1): JSON file {\"candidates\": [{\"source\": ..., \"diff\": unified diff}]} of externally supplied candidates (a synthesis stub or manual hook until SYNTH-1), tried first on every gap through the same build, dev check and gate; inputs recorded as supplied. Default off = byte-identical")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
