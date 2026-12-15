@@ -37,6 +37,9 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
         --auto-rule-docs DECL.md PREREG.md  the entrant declaration and the prereg text; each must contain AUTO_RULE
             and SEPARATED_RULE verbatim (runs of whitespace compared as one space)
         SYSTEM's infer_structure source must be "staged" (C4) and no arm records infer_structure; then also, fail closed:
+        F1 (FREEZE-ALLOW-1): run_start adapter_meta.infer_structure.pinned_traffic must equal the freeze record's
+        structure_traffic_pin {path, sha256}, whose sha must equal --staged-traffic and dev_split_traffic_sha256.
+        F2: no trace of run/synth_select.py (a synth_select name, dev_half or dev_split_seed) in run_start or any arm run.
         --staged-traffic FILE  the pinned dev split file, read on the checker side only (never the run's stage/). The freeze
             record (--protocols-record) pins its bytes sha, the sha256 of the staging code (corpus.py, frames.py, families.py),
             the recomputed message sha, labelled sha ("transport:message-hex:label"), rows read and inputs left out, and
@@ -160,6 +163,65 @@ def dev_only_errors(runs, run_start):
         for n, d in runs:
             if k in d or k in setup_of(d)[1]:
                 errs.append("%s: records %s (dev-only VS-1 option): refused in a counted run" % (n, k))
+    return errs
+
+
+SYNTH_SELECT_KEYS = ("dev_half", "dev_split_seed")   # what a synth_select dev-split selection writes into a manifest
+
+
+def synth_select_errors(runs, run_start):
+    """F2 (FREEZE-ALLOW-1 review, KH): a counted run refuses any trace of run/synth_select.py (the dev-A selection, SELECTED-ON):
+    a key or string naming synth_select, or the dev-split keys it writes (dev_half, dev_split_seed), anywhere in SYSTEM's
+    run_start payload or in an arm run's record. Fail closed: the key's presence is enough, whatever its value."""
+    errs = []
+
+    def scan(x, where, out):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k in SYNTH_SELECT_KEYS or "synth_select" in str(k):
+                    out.append("%s.%s" % (where, k))
+                scan(v, "%s.%s" % (where, k), out)
+        elif isinstance(x, list):
+            for i, v in enumerate(x):
+                scan(v, "%s[%d]" % (where, i), out)
+        elif isinstance(x, str) and "synth_select" in x:
+            out.append(where)
+    for name, obj in [("SYSTEM run_start", (run_start or {}).get("payload") or {})] + list(runs):
+        hits = []
+        scan(obj, "", hits)
+        for h in hits:
+            errs.append("%s%s: shows synth_select (dev-split selection, SELECTED-ON): refused in a counted run" % (name, h))
+    return errs
+
+
+PIN_KEY = "structure_traffic_pin"   # freeze record: {"path", "sha256"} of the ONE traffic file STRUCT-0 may read (FREEZE-ALLOW-1)
+
+
+def pin_errors(record, run_start, traffic_path):
+    """F1 (FREEZE-ALLOW-1 review, KH), fail closed: SYSTEM's run_start adapter_meta.infer_structure.pinned_traffic must exist and
+    equal the freeze record's structure_traffic_pin ({"path", "sha256"}, both compared), and the pinned sha must equal the
+    --staged-traffic file's bytes and the record's dev_split_traffic_sha256 (one file, pinned once)."""
+    meta = ((run_start or {}).get("payload") or {}).get("adapter_meta") or {}
+    inf = meta.get("infer_structure") if isinstance(meta, dict) else None
+    run_pin = inf.get("pinned_traffic") if isinstance(inf, dict) else None
+    rec_pin = (record or {}).get(PIN_KEY)
+    errs = []
+    if not (isinstance(rec_pin, dict) and set(rec_pin) == {"path", "sha256"}):
+        return ["freeze record lacks %s {path, sha256} (FREEZE-ALLOW-1)" % PIN_KEY]
+    if not isinstance(run_pin, dict):
+        return ["SYSTEM run_start adapter_meta.infer_structure.pinned_traffic missing: a counted run pins its traffic (FREEZE-ALLOW-1)"]
+    if run_pin != rec_pin:
+        errs.append("SYSTEM run_start pinned_traffic %r != freeze record %s %r" % (run_pin, PIN_KEY, rec_pin))
+    if rec_pin["sha256"] != (record or {}).get("dev_split_traffic_sha256"):
+        errs.append("freeze record %s sha256 != dev_split_traffic_sha256 (one dev split file)" % PIN_KEY)
+    if not traffic_path:
+        return errs + ["the traffic pin check needs --staged-traffic (the pinned file, checker side)"]
+    try:
+        tsha = file_sha256(traffic_path)
+    except OSError as e:
+        return errs + ["--staged-traffic %s unreadable (%s)" % (traffic_path, e.__class__.__name__)]
+    if tsha != rec_pin["sha256"]:
+        errs.append("--staged-traffic sha256 %s != pinned_traffic sha256 %s" % (tsha, rec_pin["sha256"]))
     return errs
 
 
@@ -825,8 +887,14 @@ def main(argv=None):
         e, info = protocols_errors(runs, rs_obj, declared, record)
         diffs += e + dev_only_errors(runs, rs_obj)
         e, synth = synth_errors(runs, rs_obj)
-        diffs += e
+        diffs += e + synth_select_errors(runs, rs_obj)
         if synth == "auto":
+            try:
+                with open(record) as f:
+                    pin_rec = json.load(f)
+            except (TypeError, OSError, ValueError):
+                pin_rec = None                   # pin_errors fails closed on a missing record
+            diffs += pin_errors(pin_rec, rs_obj, staged_traffic)
             e, more = system_ledger_errors(ledger, rs_obj, ledger_sha)
             diffs += e + auto_rule_doc_errors(docs)
             info = list(info) + more
