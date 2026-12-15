@@ -173,15 +173,17 @@ class Run(object):
         # shared profile/1 compiler; "after" = after the existing list, "first" = before it (record-only order). "off" = byte-identical
         if synth not in ("off", "after", "first", "auto"):
             raise ValueError("synth %r not in ('off', 'after', 'first', 'auto')" % (synth,))
-        if synth != "off" and getattr(gate, "timeout_s", None) is not None:
-            raise ValueError("synth is dev-only: refused with the isolated gate (a counted run)")
+        if synth in ("after", "first") and getattr(gate, "timeout_s", None) is not None:
+            raise ValueError("synth %r is dev-only: only 'auto' is allowed with the isolated gate (a counted run)" % synth)
         self.synth = synth
         # dev-only opt-in: what dev_verify reads (adapter.dev_projection); "engine" = the engine's final observation, which keeps a
         # label with no catalog entry. Refused with the isolated gate (a counted run). "serve" = nothing changes.
         if dev_projection not in ("serve", "engine"):
             raise ValueError("dev_projection %r not in ('serve', 'engine')" % (dev_projection,))
-        if dev_projection != "serve" and getattr(gate, "timeout_s", None) is not None:
-            raise ValueError("dev_projection is dev-only: refused with the isolated gate (a counted run)")
+        if dev_projection != "serve" and getattr(gate, "timeout_s", None) is not None and synth != "auto":
+            raise ValueError("dev_projection 'engine' with the isolated gate (a counted run) only together with synth 'auto'")
+        if synth == "auto" and getattr(gate, "timeout_s", None) is not None and dev_projection != "engine":
+            raise ValueError("synth 'auto' with the isolated gate (a counted run) needs dev_projection 'engine' (CF Q1 ruling)")
         self.dev_projection = dev_projection
         assert after_reject in ("continue", "stop")   # "stop": the 84cab5c behaviour (one gate submission per gap), for comparison
         self.after_reject = after_reject
@@ -469,18 +471,29 @@ class Run(object):
         fam = str(target).split("/")[0]
         return sum(1 for p in proj.values() if p.startswith("identified ") and p.split(" ", 1)[1].split("/")[0] == fam)
 
+    def synth_facts(self, knowledge, n_candidates):
+        """The AUTO_RULE inputs, as counts (CF C3): n_targets, n_candidates, n_answered (None when not computed: one target is
+        needed, and the adapter must have projections)."""
+        from run import synth_loop as SL
+        targets = sorted({r.get("target") for r in SL.structure_records(knowledge) if r.get("target")})
+        n = self._target_answered(targets[0]) if len(targets) == 1 and n_candidates > 0 else None
+        return {"n_targets": len(targets), "n_candidates": n_candidates, "n_answered": n}
+
+    @staticmethod
+    def auto_order(facts):
+        """AUTO_RULE on the recorded counts; check_setup recomputes exactly this."""
+        return "first" if (facts["n_targets"] == 1 and facts["n_candidates"] >= 1 and facts["n_answered"] == 0) else "after"
+
     def synth_order(self, knowledge, n_candidates):
         """(resolved order, reason) for this gap: the flag itself, or the AUTO_RULE for 'auto'. The reason holds counts only."""
         if self.synth != "auto":
             return self.synth, "flag"
-        from run import synth_loop as SL
-        targets = sorted({r.get("target") for r in SL.structure_records(knowledge) if r.get("target")})
-        if len(targets) != 1 or n_candidates == 0:
-            return "after", "auto: %d targets, %d candidates" % (len(targets), n_candidates)
-        n = self._target_answered(targets[0])
-        if n is None:
+        f = self.synth_facts(knowledge, n_candidates)
+        if f["n_targets"] != 1 or n_candidates == 0:
+            return "after", "auto: %d targets, %d candidates" % (f["n_targets"], n_candidates)
+        if f["n_answered"] is None:
             return "after", "auto: adapter has no projections"
-        return ("first" if n == 0 else "after"), "auto: anchor answers %d staged dev rows with the target" % n
+        return self.auto_order(f), "auto: anchor answers %d staged dev rows with the target" % f["n_answered"]
 
     def synth_candidates(self, gap, knowledge, cands):
         """SYNTH-1 opt-in: the gap's synthesis candidates (run/synth_loop.py), first or after the list ('auto': by AUTO_RULE). A diff
@@ -494,7 +507,7 @@ class Run(object):
             c.setdefault("meta", {})["synth_first"] = order == "first"
         rec = dict(log, stage="synth_in", gap=gap["id"], order=order, candidate_ids=[c["candidate_id"] for c in sc])
         if self.synth == "auto":
-            rec.update(synth_flag="auto", order_reason=why)
+            rec.update(self.synth_facts(knowledge, len(sc)), synth_flag="auto", order_reason=why)
         self.store.append("verification", "acquired", rec)
         return sc + list(cands) if order == "first" else list(cands) + sc
 

@@ -156,18 +156,24 @@ def main():
     ap.add_argument("--dev-projection", default="serve", choices=["serve", "engine"],
                     help="dev-only: what the dev check (dev_verify's two projections) reads. 'engine' = the engine's final observation "
                          "(status + application_protocol, the field the v2 gate reads), which keeps a label with no catalog entry; the serve "
-                         "record's client_protocol drops it. Refused with --gate isolated or --e2e1-protocols-md. Default serve = byte-identical")
+                         "record's client_protocol drops it. In a counted setting (--gate isolated or --e2e1-protocols-md): required with --synth auto, refused otherwise. Default serve = byte-identical")
     ap.add_argument("--synth", default="off", choices=["off", "after", "first", "auto"],
                     help="dev-only (SYNTH-1): candidates compiled by the shared profile/1 compiler from the gap's STRUCT-0 records "
-                         "(needs --infer-structure); 'after' the existing list or 'first' (record-only: never used in a counted or compared run); 'auto' = first on a gap whose single STRUCT-0 target the anchor build answers on 0 staged dev rows, else after (fixed rule, Run.AUTO_RULE, SELECTED-ON wf-a). Refused with "
-                         "--gate isolated or --e2e1-protocols-md. Default off = byte-identical")
+                         "(needs --infer-structure); 'after' the existing list or 'first' (record-only: never used in a counted or compared run); 'auto' = first on a gap whose single STRUCT-0 target the anchor build answers on 0 staged dev rows, else after (fixed rule, Run.AUTO_RULE, SELECTED-ON wf-a). In a counted setting (--gate isolated or "
+                         "--e2e1-protocols-md) only 'auto' is allowed, with --gate isolated and --dev-projection engine. Default off = byte-identical")
     ap.add_argument("--candidate-hook", default=None, help="dev-only (VS-1): JSON file {\"candidates\": [{\"source\": ..., \"diff\": unified diff}]} of externally supplied candidates (a synthesis stub or manual hook until SYNTH-1), tried first on every gap through the same build, dev check and gate; inputs recorded as supplied. Default off = byte-identical")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
-    if a.synth != "off" and (a.gate == "isolated" or a.e2e1_protocols_md):
-        sys.exit("--synth is dev-only: refused with --gate isolated or --e2e1-protocols-md (a counted setting)")
-    if a.dev_projection != "serve" and (a.gate == "isolated" or a.e2e1_protocols_md):
-        sys.exit("--dev-projection is dev-only: refused with --gate isolated or --e2e1-protocols-md (a counted setting)")
+    counted = a.gate == "isolated" or bool(a.e2e1_protocols_md)
+    if counted:   # CF C1/C2 + Q1 (15 Dec): in a counted setting synthesis is 'auto' or off, and engine projection goes with auto only
+        if a.synth in ("after", "first"):
+            sys.exit("--synth %s is dev-only: a counted setting (--gate isolated or --e2e1-protocols-md) allows only 'auto'" % a.synth)
+        if a.synth == "auto" and a.gate != "isolated":
+            sys.exit("--synth auto in a counted setting needs --gate isolated (the stub gate never counts)")
+        if (a.synth == "auto") != (a.dev_projection == "engine"):
+            sys.exit("a counted setting needs --dev-projection engine if and only if --synth auto")
+        if a.infer_structure and a.synth != "auto":
+            sys.exit("--infer-structure in a counted setting only with --synth auto")
     if a.synth != "off" and not a.infer_structure:
         sys.exit("--synth needs --infer-structure (it reads the gap's STRUCT-0 records)")
     os.makedirs(a.work, exist_ok=True)
