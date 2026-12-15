@@ -3,7 +3,7 @@
 
   python3 budget.py --tree TREE --work NEW_DIR [--benchtime 20x]
 
-Builds three synthetic profiles at the schema's caps into a copy of TREE, adds a Go test file (budget_test.go.tmpl) to the
+Builds four synthetic profiles at the schema's caps into a copy of TREE, adds a Go test file (budget_test.go.tmpl) to the
 framed package, and runs it with `go test -run TestP1Budget -bench BenchmarkP1` on the pinned Go, offline:
   p1-worst-a  UDP, 65,536-byte datagram (the engine's default byte budget), 8 clauses x 64 atoms whose atoms all hold
               until the last (a failing text atom), 16 text/json decode atoms, and 3 NEAR lookup entries of
@@ -12,6 +12,12 @@ framed package, and runs it with `go test -run TestP1Budget -bench BenchmarkP1` 
               datagram's length)
   p1-worst-c  TCP, 4,096 NEAR lookup entries (cut to 24 bytes) and 8 lenfield clauses x 64 atoms, fed in 1-byte segments
               up to the 65,536-byte stream budget
+  p1-worst-d  (menu rev 3) UDP, 65,536-byte JSON object of ~950 64-byte keys, 16 clauses of one js atom each with every limit
+              set (keys_hex 63 keys of 64 bytes); every atom fails only at the last key, so all 16 scan the whole document
+  p1-worst-e  (menu rev 3) UDP, a ~61.5 KiB zlib datagram inflating to depth-63 JSON of 4,096-byte numbers, 16 clauses of one
+              js zlib atom each (depth 63/64, num 4096..4089); every atom inflates and scans it all, then fails
+TestP1JSAgreement runs the js atom, strict and lenient, on the CF edge-case corpus (NaN/Infinity, duplicate and escaped keys, depth 0..65, 4,096/4,097-byte
+numbers, 64/65 keys of 64 bytes, every transform, broken encodings, a zlib bomb) and requires Go == compile.js_holds.
 TestP1TVAgreement runs the tv (transform-validator) atom on generated cases (every menu transform x validator, broken and
 truncated encodings, trailing bytes, a 10 MiB decompression bomb, the 64 KiB output cap edge, random bytes) and requires Go to
 equal compile.atom_holds on every one.
@@ -86,6 +92,103 @@ def profile_c():
     return {"schema": C.SCHEMA, "label": "p1-worst-c", "clauses": clauses, "lookup": look}
 
 
+def payload_d():
+    """A 65,536-byte strict JSON object: ~950 top-level keys of 64 bytes (cycling over 63 of 64 key names, each a number), then
+    the 64th key with a long string value at the very end. Mirrored by p1PayloadD in budget_test.go.tmpl."""
+    keys = [b"K%02d" % i + b"x" * 61 for i in range(64)]
+    tail = b'"' + keys[63] + b'":"'
+    body, j = b"{", 0
+    while True:
+        item = b'"' + keys[j % 63] + b'":0,'
+        if len(body) + len(item) + len(tail) + 2 > MAXB:
+            break
+        body += item
+        j += 1
+    body += tail + b"v" * (MAXB - len(body) - len(tail) - 2) + b'"}'
+    assert len(body) == MAXB
+    return body, keys
+
+
+def profile_d(keys):
+    """16 clauses (the clause cap), each ONE js atom (16 = the decode-atom cap) with every limit set: depth, num, top and
+    keys_hex at 63 keys of 64 bytes (the key that is left out comes last in the payload), so every atom scans, checks and
+    binary-searches the whole document before it fails, and the rule evaluates all 16."""
+    allowed = sorted(k.hex() for k in keys[:63])
+    clauses = [{"transport": "udp", "atoms": [{"a": "js", "t": "id", "s": 0, "depth": 1 + c, "num": 1, "top": ["number", "string"],
+                                               "keys_hex": allowed}]} for c in range(16)]
+    return {"schema": C.SCHEMA, "label": "p1-worst-d", "clauses": clauses, "lookup": []}
+
+
+def payload_e():
+    """(menu rev 3) A zlib datagram (stored blocks, ~61.5 KiB, under the 65,536-byte budget) whose output is JSON at depth 63
+    holding 4,096-byte numbers, the last one 4,097 bytes: every limit is checked only after inflating and scanning it all."""
+    import zlib
+    doc = b"[" * 63 + b",".join([b"1" * 4096] * 14 + [b"1" * 4097]) + b"]" * 63
+    z = zlib.compress(doc, 0)
+    assert len(doc) <= C.TV_CAP and len(z) <= MAXB
+    return z
+
+
+def profile_e():
+    """16 clauses (the cap) of one js atom each (the decode-atom cap) under zlib, depth 63/64 and num 4096..4089: all 16 inflate,
+    validate and scan the whole output, then fail on the 4,097-byte number (half of them in lenient mode)."""
+    return {"schema": C.SCHEMA, "label": "p1-worst-e", "lookup": [],
+            "clauses": [{"transport": "udp", "atoms": [dict({"a": "js", "t": "zlib", "s": 0, "depth": 63 + c % 2, "num": 4096 - c // 2},
+                                                            **({"mode": "lenient"} if c % 4 >= 2 else {}))]}
+                        for c in range(16)]}
+
+
+def js_cases():
+    """CF edge-case corpus for the js atom (Go p1JS vs compile.js_holds): NaN, duplicate keys, escaped keys (raw bytes, escapes
+    not decoded), depth 0/1/63/64/65, 4,096- and 4,097-byte numbers (sign, fraction and exponent count), 64 keys of 64 bytes and
+    65 keys, a 65-byte key, scalars and empty containers, whitespace, every menu transform, broken encodings and a zlib bomb."""
+    import base64
+    import zlib
+    k64 = [b"K%02d" % i + b"y" * 61 for i in range(65)]
+    docs = [b'{"x": NaN}', b'{"a": 1, "a": 2}', b'{"\\u0061": 1}', b'{"a": 1}', b'{"a\\"b": 1}', b'{"a\\\\": 1}',
+            b"0", b'"s"', b"true", b"null", b"{}", b"[]", b" { } ", b"[" * 63 + b"]" * 63, b"[" * 64 + b"]" * 64,
+            b"[" * 65 + b"]" * 65, b'{"n": %s}' % (b"1" * 4096), b'{"n": %s}' % (b"1" * 4097), b'{"n": -%s}' % (b"1" * 4095),
+            b'{"n": -1.5e+%s}' % (b"1" * 4089), b'{"n": 1.5e+%s}' % (b"1" * 4091),
+            b"{" + b",".join(b'"%s": 0' % k for k in k64[:64]) + b"}", b"{" + b",".join(b'"%s": 0' % k for k in k64) + b"}",
+            b'{"%s": 0}' % (b"z" * 65), b'{"a": [1, {"b": "c"}], "d": {"e": null}, "f": true, "g": "h"}',
+            b'[{"a": 1}]', b'{"a":1} x', b'{"a":1}\n', b'{"a": 1,}', b"\xff{}", b'{"k": "\xc3\xa9"}',
+            b'{"a": Infinity, "b": -Infinity}', b"NaN", b"[NaN, 1]", b'{"a": -NaN}', b'{"a": Infinityx}', b'{"a": nan}',
+            b'{"a": %s, "b": NaN}' % (b"1" * 4096)]
+    datas = []
+    for d in docs:
+        datas += [("id", 0, d), ("xor", 0x5A, bytes(b ^ 0x5A for b in d)), ("base64", 0, base64.b64encode(d)),
+                  ("zlib", 0, zlib.compress(d)), ("base64", 0, base64.b64encode(d)[1:])]
+    datas.append(("zlib", 0, zlib.compress(bytes(10 << 20), 9)))  # bomb: refused at the output cap
+    datas.append(("zlib", 0, zlib.compress(b"[" + b"0," * 32767 + b"0]")))  # just over the 64 KiB cap
+    allk = sorted(k.hex() for k in k64[:64])
+    limits = [{"depth": 0}, {"depth": 1}, {"depth": 63}, {"depth": 64}, {"num": 1}, {"num": 4095}, {"num": 4096},
+              {"top": ["number"]}, {"top": ["array", "bool", "null", "number", "object", "string"]}, {"top": ["string"]},
+              {"keys_hex": ["61"]}, {"keys_hex": [b"\\u0061".hex()]}, {"keys_hex": [b'a\\"b'.hex(), b"a\\\\".hex()]},
+              {"keys_hex": allk}, {"keys_hex": allk[:63]}, {"keys_hex": ["6e"]}, {"keys_hex": ["7a" * 64]},
+              {"depth": 2, "num": 1, "top": ["array", "bool", "number", "object", "string"],
+               "keys_hex": ["61", "64", "66", "67"]}]
+    cases = []
+    for t, k, d in datas:
+        for lim in limits:
+            for mode in ("strict", "lenient"):
+                a = C._atom(dict({"a": "js", "t": t, "k": k, "s": 0, "mode": mode}, **lim))
+                cases.append((a, d, C.js_holds(a, d)))
+    return cases
+
+
+def go_js_cases(cases):
+    def lit(b):
+        return '"' + "".join("\\x%02x" % x for x in b) + '"'
+    out = []
+    for a, d, want in cases:
+        top = -1 if "top" not in a else sum(1 << C.JS_TYPES.index(x) for x in a["top"])
+        keys = "nil" if "keys_hex" not in a else "[]string{%s}" % ", ".join(lit(bytes.fromhex(h)) for h in a["keys_hex"])
+        out.append('\t{%s, "%s", %d, %d, %d, %d, %s, %s, %s},' % (lit(d), a["t"], a["k"], a.get("depth", -1), a.get("num", -1),
+                                                                top, keys, "true" if a.get("mode") == "lenient" else "false",
+                                                                "true" if want else "false"))
+    return "\n".join(out)
+
+
 def tv_cases():
     """Go-vs-reference agreement cases for the tv atom: every transform x validator, valid and broken encodings, trailing bytes,
     a truncated stream, a decompression bomb (10 MiB of zeros), the output cap edge, offsets and random bytes."""
@@ -151,16 +254,29 @@ def main(argv=None):
         raise SystemExit("--work exists; use a fresh directory")
     os.makedirs(a.work)
     da, db, dc = payload_a(), payload_b(), payload_c()
-    profs = [C.canonical(profile_a(da)), C.canonical(profile_b()), C.canonical(profile_c())]
+    dd, keys = payload_d()
+    de = payload_e()
+    profs = [C.canonical(profile_a(da)), C.canonical(profile_b()), C.canonical(profile_c()), C.canonical(profile_d(keys)),
+             C.canonical(profile_e())]
     want = {"a": C.matches(profs[0], "udp", da), "b": C.matches(profs[1], "udp", db),
-            "c": C.matches(profs[2], "tcp", dc), "cprefix": C.matches(profs[2], "tcp", dc[:24])}
+            "c": C.matches(profs[2], "tcp", dc), "cprefix": C.matches(profs[2], "tcp", dc[:24]),
+            "d": C.matches(profs[3], "udp", dd),
+            "dfull": C.matches(dict(profs[3], clauses=[{"transport": "udp", "atoms": [dict(profs[3]["clauses"][0]["atoms"][0],
+                                                                                         keys_hex=sorted(k.hex() for k in keys))]}]),
+                               "udp", dd)}
+    want["e"] = C.matches(profs[4], "udp", de)
+    assert not want["d"] and want["dfull"]  # the worst case must fail only on the left-out key
+    assert not want["e"] and C.js_holds(dict(profs[4]["clauses"][0]["atoms"][0], num=4097), de)  # fails only on the last number
+    jcases = js_cases()
     cases = tv_cases()
     tree = os.path.join(a.work, "tree")
     shutil.copytree(a.tree, tree, symlinks=True)
     report = C.apply(tree, profs)
     with open(os.path.join(HERE, "budget_test.go.tmpl")) as f:
         t = f.read()
-    for k, v in {"GA": C.gid("p1-worst-a"), "GB": C.gid("p1-worst-b"), "GC": C.gid("p1-worst-c"), "MAXB": str(MAXB),
+    for k, v in {"GA": C.gid("p1-worst-a"), "GB": C.gid("p1-worst-b"), "GC": C.gid("p1-worst-c"), "GD": C.gid("p1-worst-d"), "GE": C.gid("p1-worst-e"),
+                 "EHEX": "".join("\\x%02x" % b for b in de), "WANTE": str(want["e"]).lower(), "JSCASES": go_js_cases(jcases),
+                 "MAXB": str(MAXB), "WANTD": str(want["d"]).lower(),
                  "WANTA": str(want["a"]).lower(), "WANTB": str(want["b"]).lower(), "WANTC": str(want["c"]).lower(),
                  "WANTCP": str(want["cprefix"]).lower(), "TVCASES": go_cases(cases)}.items():
         t = t.replace("@" + k + "@", v)
@@ -174,13 +290,15 @@ def main(argv=None):
     r = subprocess.run(B._jail(cmd), cwd=os.path.join(tree, "go"), env=B._env(gr, cache), capture_output=True, text=True)
     bench = {m.group(1): {"ns_per_op": float(m.group(2)), "bytes_per_op": int(m.group(3)), "allocs_per_op": int(m.group(4))}
              for m in re.finditer(r"^(BenchmarkP1\w+)-?\d*\s+\d+\s+([\d.]+) ns/op\s+(\d+) B/op\s+(\d+) allocs/op", r.stdout, re.M)}
-    res = {"ok": r.returncode == 0, "tv_cases": len(cases), "tv_cases_true": sum(w for _, _, w in cases), "go_test_tail": (r.stdout + r.stderr)[-3000:], "reference": want, "bench": bench,
+    res = {"ok": r.returncode == 0, "tv_cases": len(cases), "tv_cases_true": sum(w for _, _, w in cases),
+           "js_cases": len(jcases), "js_cases_true": sum(w for _, _, w in jcases), "go_test_tail": (r.stdout + r.stderr)[-3000:], "reference": want, "bench": bench,
            "cost_bound": {e["label"]: e["cost"] for e in report["labels"]}, "compiler_sha256": report["compiler_sha256"]}
     with open(os.path.join(a.work, "budget.json"), "w") as f:
         json.dump(res, f, indent=1, sort_keys=True)
-    print(json.dumps({k: res[k] for k in ("ok", "bench", "cost_bound", "reference", "tv_cases", "tv_cases_true")},
+    print(json.dumps({k: res[k] for k in ("ok", "bench", "cost_bound", "reference", "tv_cases", "tv_cases_true", "js_cases",
+                                          "js_cases_true")},
                      indent=1, sort_keys=True))
-    return 0 if res["ok"] and len(bench) == 4 else 1
+    return 0 if res["ok"] and len(bench) == 7 else 1
 
 
 if __name__ == "__main__":
