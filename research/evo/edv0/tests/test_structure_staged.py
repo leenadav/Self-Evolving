@@ -1,0 +1,77 @@
+"""--structure-source staged (PI 15 Dec): STRUCT-0 reads this run's own staged dev rows and their supplied labels (e.g. a
+token-labelled --traffic), with no burned-list check. Default devset1 = unchanged."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+sys.path.insert(0, HERE)
+from adapter.protocol import adapter as A   # noqa: E402
+from adapter.protocol import frames as FR   # noqa: E402
+from structure import struct0 as S   # noqa: E402
+import test_struct0_stage2 as T2   # noqa: E402
+
+
+class Staged(unittest.TestCase):
+    setUp = T2.Stage2.setUp
+    tearDown = T2.Stage2.tearDown
+    _adapter = T2.Stage2._adapter
+
+    def staged(self, hint, relabel=None):
+        """An adapter whose staged inputs are the synthetic rows (labels in projection form, as the adapter stages them)."""
+        ad = self._adapter(hint)
+        ad.structure_source = "staged"
+        meta, blobs = [], {}
+        for i, r in enumerate(S.synthetic_rows()):
+            lab = relabel.get(r["label"], r["label"]) if relabel else r["label"]
+            recs = [(d, bytes.fromhex(h)) for d, h in r["records"]] if r.get("records") else [("C", bytes.fromhex(r["hex"]))]
+            blobs["i%d" % i] = FR.encode(r["transport"], recs)
+            meta.append({"input_id": "i%d" % i, "label": lab if lab.startswith("!") else "identified " + lab})
+        meta.append({"input_id": "nolabel", "label": None})
+        blobs["nolabel"] = FR.encode("udp", [("C", b"x")])
+        ad.meta, ad._input_bytes = meta, blobs.__getitem__
+        return ad
+
+    def test_token_label_gets_the_same_structure(self):
+        tok = self.staged("tok-1", {"PA": "tok-1"})
+        recs = tok.structure_knowledge({"gap_id": "g1"})
+        self.assertTrue(recs and all(r["kind"] == "structure" and r["payload"]["target"] == "tok-1" for r in recs))
+        plain = self._adapter("PA").structure_knowledge({"gap_id": "g2"})   # devset1 mode, real label: same structure
+        strip = lambda rs: [json.dumps(dict(r["payload"], target=None), sort_keys=True) for r in rs]   # noqa: E731
+        self.assertEqual(strip(recs), strip(plain))
+        log = tok.structure_log["g1"]
+        self.assertEqual((log["source"], log["n_rows_read"]), ("staged", len(S.synthetic_rows())))
+        self.assertEqual(log["rows_read_messages_sha256"], S.messages_sha(S.synthetic_rows()))
+
+    def test_target_without_rows_abstains_and_default_is_unchanged(self):
+        self.assertEqual(self.staged("tok-9").structure_knowledge({"gap_id": "g"})[0]["payload"]["reason"], "target has no staged dev row")
+        self.assertEqual(self._adapter("tok-1").structure_knowledge({"gap_id": "g"})[0]["payload"]["reason"], "target not on the burned list")
+        self.assertNotIn("structure_source", self._adapter("PA").__dict__)
+
+    def test_constructor_checks(self):
+        ad = A.ProtocolAdapter.__new__(A.ProtocolAdapter)
+        with self.assertRaises(ValueError):
+            A.ProtocolAdapter.__init__(ad, self.d, os.path.join(self.d, "w"), [self.traffic], structure_source="other")
+        with self.assertRaises(ValueError):
+            A.ProtocolAdapter.__init__(ad, self.d, os.path.join(self.d, "w"), [self.traffic], structure_source="staged")
+
+    def test_cli_refusals_come_before_any_repository_work(self):
+        def run(*extra):
+            t = tempfile.mkdtemp()
+            r = subprocess.run([sys.executable, "-B", os.path.join(ROOT, "run", "dev_run.py"), "--work", os.path.join(t, "w"),
+                                "--traffic", os.devnull, "--holdout", os.devnull, "--cand-cap", "1", "--repo", t] + list(extra),
+                               capture_output=True, text=True, timeout=120)
+            return r.returncode, (r.stdout + r.stderr).strip().splitlines()[-1]
+        rc, last = run("--structure-source", "staged")
+        self.assertTrue(rc and "needs --infer-structure" in last, last)
+        rc, last = run("--structure-source", "staged", "--infer-structure", "--gate", "isolated", "--synth", "auto", "--dev-projection", "engine")
+        self.assertTrue(rc and "refused in a counted setting" in last, last)
+
+
+if __name__ == "__main__":
+    unittest.main()
