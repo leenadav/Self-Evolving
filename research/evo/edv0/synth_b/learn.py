@@ -282,6 +282,8 @@ def _tv_atom(p):
 
 def _js_atom(p):
     a = {"a": "js", "t": p["t"], "k": p["p"], "s": p["s"]}
+    if p.get("mode") == "lenient":
+        a["mode"] = "lenient"
     a.update({f: p[f] for f in ("depth", "num", "top", "keys_hex") if f in p})
     return a
 
@@ -296,6 +298,28 @@ def js_atom(pos, tv):
     if not fit:
         return None
     return dict({"k": "js", "t": tv["t"], "p": tv["p"], "s": tv["s"]}, **fit)
+
+
+def lenient_js_atom(pos, starts):
+    """Menu rev 3 lenient mode: offered only when NO menu setting makes strict tv json hold on every positive. The first setting in
+    the menu's order (T, parameter, start) on which every positive decodes to valid UTF-8 and the json atom's grammar (NaN and
+    Infinity literals allowed) gives one lenient js atom, its limits fitted by compile.fit_js."""
+    P = _p1()
+    for t, k in menu_transforms():
+        for s0 in starts:
+            decs = []
+            for r in pos:
+                x = None if s0 > len(r["data"]) else P.tv_decode(t, k, bytes(r["data"][s0:]))
+                try:
+                    if x is None or x.decode("utf-8") is None or not P.is_json(x):
+                        break
+                except UnicodeDecodeError:
+                    break
+                decs.append(x)
+            if len(decs) == len(pos):
+                fit = P.fit_js(decs)
+                return dict({"k": "js", "t": t, "p": k if t in ("xor", "autokey") else 0, "s": s0, "mode": "lenient"}, **fit)
+    return None
 
 
 def menu_atoms(pos, starts):
@@ -399,6 +423,10 @@ def find_s(pos):
         if SETTINGS["js"] == "on":
             for tv in (m for m in menu if m["v"] == "json"):
                 j = js_atom(pos, tv)
+                if j is not None:
+                    pool.append(j)
+            if not any(m["v"] == "json" for m in menu):  # strict fails on some positive: try the lenient grammar
+                j = lenient_js_atom(pos, starts)
                 if j is not None:
                     pool.append(j)
     out, seen = [], set()

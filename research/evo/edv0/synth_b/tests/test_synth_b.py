@@ -180,6 +180,21 @@ class JSAtom(unittest.TestCase):
         finally:
             learn.configure()
 
+    def test_lenient_js_when_one_positive_has_nan(self):
+        rows = self.rows()
+        rows[0] = {"data": b'{"op": NaN, "id": "a"}', "transport": "udp", "label": "fam"}
+        try:
+            learn.configure(tolerance="0", js="on")
+            prof = learn.profile(rows, "fam")
+            js = [p for r in prof["rules"] for p in r["preds"] if p["k"] == "js"]
+            self.assertEqual(prof["train"]["uncovered"], 0)
+            self.assertTrue(js and all(p.get("mode") == "lenient" for p in js), js)
+            self.assertTrue(all(learn.predict(prof, r) == (r["label"] == "fam") for r in rows))
+            atoms = [a for c in learn.to_profile1(prof)["clauses"] for a in c["atoms"] if a["a"] == "js"]
+            self.assertEqual(atoms[0]["mode"], "lenient")
+        finally:
+            learn.configure()
+
     def test_js_not_used_when_tv_json_already_separates(self):
         rows = self.rows()[:12] + [{"data": bytes([0xff, i]), "transport": "udp", "label": "other"} for i in range(20)]
         try:
