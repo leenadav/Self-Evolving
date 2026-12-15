@@ -707,7 +707,7 @@ def relock(tree, cp, before, after):
             "pinned_literals_rewritten": literals, "content_pack_check": "ok"}
 
 
-def strip(spec, tree, go_only=False, repin=False, tool_pin=CONTENT_PACK_TOOL_SHA256, tokenize=False, token=None):
+def strip(spec, tree, go_only=False, repin=False, tool_pin=CONTENT_PACK_TOOL_SHA256, tokenize=False, token=None, counted=False):
     """Learner-side strip of the family's expected outputs and descriptions:
       --go-only  delete everything outside go/ (docs, migration/ fixtures and generators): the adapter's go_only mode reads
                  nothing else and the full Go suite runs on the evaluator side (the E2E-1 setting);
@@ -719,11 +719,19 @@ def strip(spec, tree, go_only=False, repin=False, tool_pin=CONTENT_PACK_TOOL_SHA
                  (label_token()), then relock the learner's content ledger (lock entry, pinned digest literals) so the tree's
                  content_pack.py check passes, and align the serve catalog (align_catalog()); the traffic's labels must
                  be mapped to the same token by the harness.
+      --counted  (CF on #515, F3) refuse unless go_only + repin + tokenize with a SUPPLIED token (the KH's salted label; the
+                 set-id default is dev only), and unless the serve catalog's family profile was dropped and its description
+                 aligned. The report then says counted: true; the freeze record carries label_token_source and the two booleans.
     Returns counts and the residue (family label and stems, per file) left anywhere in the tree."""
     pat = _term_re(spec)
     rep = {"set": spec["set"], "go_only": go_only, "json": {}, "python": {}, "go_test": {}, "removed_top_level": []}
     if tokenize and not repin:
         raise SystemExit("--tokenize-label renames a pack entry, so it needs --repin-pack")
+    if counted:   # checked before the tree is touched
+        if not (go_only and repin and tokenize):
+            raise SystemExit("--counted needs --go-only --repin-pack --tokenize-label")
+        if not (token or spec.get("token")):
+            raise SystemExit("--counted needs a supplied token (--token or the spec's token); the set-id default is dev only")
     name = None
     if tokenize:   # the label becomes an opaque token everywhere in the learner tree; the pack is then re-pinned and relocked
         name = label_token(spec, token)
@@ -734,6 +742,11 @@ def strip(spec, tree, go_only=False, repin=False, tool_pin=CONTENT_PACK_TOOL_SHA
         rep["repin_pack"] = repin_pack(spec, tree, tool_pin, rename_to=name, relock_ledger=tokenize)
     if tokenize:
         rep["catalog"] = align_catalog(tree, name)
+    if counted:
+        c = rep["catalog"] or {}
+        if not (c.get("family_profile_dropped") and c.get("description_aligned")):
+            raise SystemExit("--counted: the serve catalog was not aligned (%r); the freeze record needs both booleans true" % (c,))
+        rep["counted"] = True
     if go_only:
         for name in sorted(os.listdir(tree)):
             if name != "go" and not name.startswith(".evo_"):
@@ -902,7 +915,7 @@ def main(argv):
         if token and "--tokenize-label" not in rest:
             sys.exit("--token goes with --tokenize-label")
         rep = strip(load_spec(argv[1]), argv[2], go_only="--go-only" in rest, repin="--repin-pack" in rest,
-                    tokenize="--tokenize-label" in rest, token=token)
+                    tokenize="--tokenize-label" in rest, token=token, counted="--counted" in rest)
         s = json.dumps(rep, indent=1, sort_keys=True)
         if out:
             with open(out, "w") as f:

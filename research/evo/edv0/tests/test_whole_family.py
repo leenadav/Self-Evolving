@@ -249,6 +249,27 @@ class TokenizeLabelTest(unittest.TestCase):
                 WF.strip(dict(self.SPEC, token="keep"), tmp, repin=True, tokenize=True, tool_pin=self.PIN)
             self.assertIn("already names", str(cm.exception))
 
+    def test_counted_needs_a_supplied_token_go_only_and_an_aligned_catalog(self):
+        """CF on #515 (F3): a counted strip refuses the set-id default token, a partial mode, or a catalog left unaligned."""
+        for kw in ({"go_only": True}, {"go_only": False, "token": "f-1a2b3c"}):
+            with tempfile.TemporaryDirectory() as tmp:
+                self.tree(tmp)
+                with self.assertRaises(SystemExit):
+                    WF.strip(self.SPEC, tmp, repin=True, tokenize=True, tool_pin=self.PIN, counted=True, **kw)
+                self.assertTrue(os.path.isdir(os.path.join(tmp, "tools")))   # refused before the tree was touched
+        with tempfile.TemporaryDirectory() as tmp:
+            self.tree(tmp)
+            with open(os.path.join(tmp, WF.CATALOG), "w") as f:           # no family element for the label: nothing to drop
+                json.dump([{"family": "keep", "profile": "k"}, {"name": "zork-proto", "description": "zork wire"}], f, indent=1)
+            with self.assertRaises(SystemExit) as cm:
+                WF.strip(self.SPEC, tmp, go_only=True, repin=True, tokenize=True, tool_pin=self.PIN, token="f-1a2b3c", counted=True)
+            self.assertIn("not aligned", str(cm.exception))
+        with tempfile.TemporaryDirectory() as tmp:
+            self.tree(tmp)
+            r = WF.strip(self.SPEC, tmp, go_only=True, repin=True, tokenize=True, tool_pin=self.PIN, token="f-1a2b3c", counted=True)
+            self.assertEqual((r["counted"], r["label_token_source"]), (True, "supplied"))
+            self.assertEqual(r["catalog"], {"family_profile_dropped": True, "description_aligned": True})
+
 
 class SelfTest(unittest.TestCase):
     def test_self_test(self):
