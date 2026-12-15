@@ -141,7 +141,7 @@ def _mixed(d, pat):
     return not any(isinstance(x, str) and pat.search(x) for x in d.values()) and not any(pat.search(k) for k in d)
 
 
-def learner_strip(clone, spec_path, mode, work):
+def learner_strip(clone, spec_path, mode, work, repin=False):
     """VS-1 --learner-strip, dev-only: after the knockouts, remove the removed family's expected outputs and descriptions from the
     LEARNER's clone with dev_gaps/whole_family.py strip (the evaluator's copy is never touched). full_docs also deletes, from the
     documentation files (.md/.tsv/.txt) outside go/, every line that names the family (PI 14 Dec: no prior description of the
@@ -152,7 +152,7 @@ def learner_strip(clone, spec_path, mode, work):
         spec_sha = hashlib.sha256(f.read()).hexdigest()
     spec = WF.load_spec(spec_path)
     before = tree_hashes(clone)
-    rep = WF.strip(spec, clone, go_only=(mode == "go_only"))
+    rep = WF.strip(spec, clone, go_only=(mode == "go_only"), repin=repin)
     docs = {}
     if mode == "full_docs":
         pat = WF._term_re(spec)
@@ -186,13 +186,13 @@ def learner_strip(clone, spec_path, mode, work):
     added = sorted(k for k in after if k not in before)
     if added:
         sys.exit("--learner-strip added files (refused): %s" % added[:5])
-    man = {"mode": mode, "spec_sha256": spec_sha, "changed": changed, "unchanged": len(before) - len(changed),
+    man = {"mode": mode, **({"repin_pack": True} if repin else {}), "spec_sha256": spec_sha, "changed": changed, "unchanged": len(before) - len(changed),
            "doc_lines_dropped": docs, "report": rep}
     raw = json.dumps(man, indent=1, sort_keys=True).encode()
     with open(os.path.join(work, "learner_strip.json"), "wb") as f:
         f.write(raw)
     res = rep["residue_after_strip"]
-    return {"mode": mode, "spec_sha256": spec_sha, "manifest_sha256": hashlib.sha256(raw).hexdigest(),
+    return {"mode": mode, **({"repin_pack": True} if repin else {}), "spec_sha256": spec_sha, "manifest_sha256": hashlib.sha256(raw).hexdigest(),
             "files_changed": sum(1 for v in changed.values() if v[1]), "files_deleted": sum(1 for v in changed.values() if not v[1]),
             "files_unchanged": man["unchanged"], "residue_files": len(res), "residue_terms": sum(res.values())}
 
@@ -280,9 +280,12 @@ def main():
     ap.add_argument("--gap-kind", choices=E.GAP_KINDS, default="none", help="dev-only, record-only (VS-1): name the kind of dev gap in run_start (whole_family = one family's rules removed entirely). Default none = byte-identical")
     ap.add_argument("--candidate-hook", default=None, help="dev-only (VS-1): JSON file {\"candidates\": [{\"source\": ..., \"diff\": unified diff}]} of externally supplied candidates (a synthesis stub or manual hook until SYNTH-1), tried first on every gap through the same build, dev check and gate; inputs recorded as supplied. Default off = byte-identical")
     ap.add_argument("--learner-strip", default=None, help="dev-only (VS-1): a whole_family.py spec; after the knockouts, strip the family's expected outputs and descriptions from the LEARNER's clone (run/dev_run.py learner_strip; manifest WORK/learner_strip.json, counts in run_start). Default off = byte-identical")
+    ap.add_argument("--learner-strip-repin-pack", action="store_true", help="dev-only, with --learner-strip: also blank the family's content-pack entry and re-pin the pack's own release digest (whole_family.py strip repin=True, the --repin-pack path). Manifest and run_start then carry repin_pack true. Default off = byte-identical")
     ap.add_argument("--learner-strip-mode", choices=STRIP_MODES, default="full_docs", help="with --learner-strip: full (migration fixtures, generators, Go test selections), full_docs (also every doc line naming the family; default), go_only (delete everything outside go/)")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
+    if a.learner_strip_repin_pack and not a.learner_strip:
+        sys.exit("--learner-strip-repin-pack needs --learner-strip")
     os.makedirs(a.work, exist_ok=True)
     clone = os.path.join(a.work, "clone")
     strip_info = None
@@ -295,7 +298,7 @@ def main():
             if r.returncode != 0:
                 sys.exit("%s does not apply: %s" % (pf, (r.stdout + r.stderr)[-300:]))
         if a.learner_strip:
-            strip_info = learner_strip(clone, a.learner_strip, a.learner_strip_mode, a.work)
+            strip_info = learner_strip(clone, a.learner_strip, a.learner_strip_mode, a.work, repin=a.learner_strip_repin_pack)
     if not os.path.exists(clone):
         CL.materialize(clone, a.repo, a.base)
         for ko, k in sorted(KNOCKOUTS.items()):          # D0: every dev knockout at once, none named to the loop

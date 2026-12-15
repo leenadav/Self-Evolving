@@ -80,6 +80,45 @@ class LearnerStrip(unittest.TestCase):
         self.assertEqual(plain, on)
         self.assertNotIn("learner_strip", [p for p in plain if p.get("stage") == "run_start"][0])
 
+    def test_repin_is_passed_through_and_recorded_only_when_on(self):
+        from dev_gaps import whole_family as WF
+        seen = []
+        real = WF.strip
+
+        def fake(spec, tree, go_only=False, repin=False, **kw):
+            seen.append((go_only, repin))
+            return real(spec, tree, go_only=go_only)
+        WF.strip = fake
+        try:
+            d, clone, spec = make_tree()
+            off = DR.learner_strip(clone, spec, "full", d)
+            with open(os.path.join(d, "learner_strip.json")) as f:
+                man_off = json.load(f)
+            d2, clone2, spec2 = make_tree()
+            on = DR.learner_strip(clone2, spec2, "full", d2, repin=True)
+            with open(os.path.join(d2, "learner_strip.json")) as f:
+                man_on = json.load(f)
+        finally:
+            WF.strip = real
+        self.assertEqual(seen, [(False, False), (False, True)])
+        self.assertNotIn("repin_pack", off)          # off: run_start and manifest keys unchanged (byte-identical)
+        self.assertNotIn("repin_pack", man_off)
+        self.assertIs(on.pop("repin_pack"), True)
+        self.assertIs(man_on.pop("repin_pack"), True)
+        self.assertEqual(sorted(on), sorted(off))
+        self.assertEqual(sorted(man_on), sorted(man_off))
+
+    def test_repin_flag_needs_learner_strip(self):
+        argv = sys.argv
+        sys.argv = ["dev_run.py", "--work", os.path.join(tempfile.mkdtemp(), "w"), "--traffic", "x", "--holdout", "x", "--cand-cap", "64",
+                    "--learner-strip-repin-pack"]
+        try:
+            with self.assertRaises(SystemExit) as e:
+                DR.main()
+        finally:
+            sys.argv = argv
+        self.assertIn("--learner-strip-repin-pack needs --learner-strip", str(e.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
