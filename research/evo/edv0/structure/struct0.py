@@ -400,6 +400,7 @@ def transform_atoms(msgs, length_fields_list):
 # transform_valid json atom: the js limits fitted on the decoded POSITIVES by the shared compiler's fit_js, evaluated by its js_holds,
 # so STRUCT-0 and the compiled rule agree by construction. JSON-specific designer knowledge, SELECTED-ON one dev family; reported so.
 JS_NOTE = "js atom: JSON-specific designer knowledge (menu rev 3), selected on one dev family"
+JS_P_KEYS = ("pred", "transform", "param", "start", "removes", "neg_left")   # js predicate fields that are not atom limits
 JS_T = {"identity": "id", "xor1": "xor", "autokey": "autokey", "base64": "base64", "zlib": "zlib"}
 
 
@@ -414,7 +415,7 @@ def _compiler():
 def _js_atom(p):
     a = {"a": "js", "t": JS_T[p["transform"]], "k": int(p.get("param") or 0) if p["transform"] in ("xor1", "autokey") else 0,
          "s": int(p["start"])}
-    a.update({k: p[k] for k in ("depth", "num", "top", "keys_hex", "mode") if k in p})
+    a.update({k: v for k, v in p.items() if k not in JS_P_KEYS})   # every limit the compiler offered, whatever its name
     return a
 
 
@@ -433,7 +434,7 @@ def js_atoms(msgs, transform_atoms_list):
         return []
     back = dict((v, k) for k, v in JS_T.items())
     p = {"pred": "js", "transform": back[a["t"]], "param": a["k"] if a["t"] in ("xor", "autokey") else None, "start": a["s"]}
-    p.update({k: a[k] for k in ("depth", "num", "top", "keys_hex", "mode") if k in a})
+    p.update({k: v for k, v in a.items() if k not in ("a", "t", "k", "s")})   # copy every field of the offered atom
     if not all(P.js_holds(_js_atom(p), m) for m in msgs):
         return []
     return [p]
