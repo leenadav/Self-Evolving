@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.19, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.20, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -70,6 +70,10 @@ Scope, stated beside every result:
   - **No claim of generalising from frozen (real test-suite) traffic rests on UP-1.**
   - Every reported number carries the origin axis (frozen vs generated) with its counts, and the result statement and
     Lee's card carry this statement word for word.
+- **No non-selected evidence exists before the counted run** (PI, 15 Dec): "Before the counted run, no non-selected
+  evidence exists for any entrant. The only already-burned family outside the dev traffic with enough rows (KH ledger
+  seq 127) collapses to 5 NEAR+stem groups (97 of 105 rows in one group), so it fails the grouped minimums. All entrant
+  numbers before the draw are SELECTED-ON dev set 1."
 
 ## Part A: the Day 4 decision (by reference)
 
