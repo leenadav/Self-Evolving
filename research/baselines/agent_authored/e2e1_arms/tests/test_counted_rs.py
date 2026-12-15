@@ -23,7 +23,7 @@ def run(tree=TREE, rule=None, expect=True):
 
 
 def rs(tree=TREE, rule=None):
-    p = {"stage": "run_start", "tree": tree}
+    p = {"stage": "run_start", "tree": tree, "adapter_meta": {}}   # v8 R4: the runs here carry no adapter_meta either (all None)
     if rule is not None:
         p["loc_widen"] = rule
     return {"payload": p}

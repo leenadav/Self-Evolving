@@ -37,6 +37,7 @@ def setup_of(d):
 
 PROTOCOLS_SHA256 = "cf282324f04ebae351c6736b1afe7ac76f39b0a33c153adaeef142b0121538c6"   # supplied PROTOCOLS_e5c0f90.md
 M1_ARM = {"supplied": "R-label", "withheld": "R-none"}
+ADAPTER_SETTING_KEYS = ("go_only", "local_verify", "protocols_md_sha256", "go_test_subset_sha256")   # v8 R4, SYSTEM vs arm
 
 
 def counted_errors(name, d):
@@ -96,6 +97,9 @@ def timeout_budget_errors(runs, system_run_start=None, counted=False):
 def system_run_start_errors(runs, run_start, counted=False):
     """Every arm run against SYSTEM's run_start record (KH notes on #431):
     (a) the --loc-widen rule (absent = "none" on both sides; SYSTEM writes the key only when on) equals SYSTEM's;
+    (d) the adapter setting: go_only, local_verify, protocols_md_sha256 and go_test_subset_sha256 of SYSTEM's run_start adapter_meta
+        equal each run's adapter_meta (v8 R4: a counted SYSTEM run uses --e2e1-protocols-md, as the arms); with --counted a run_start
+        without adapter_meta is refused;
     (c) SYSTEM's --replay-call-cap (run_start replay_call_cap_s, absent = off) equals the run's (absent = off; ARMS-COST-PARITY);
     (d) SYSTEM's --parent-relative-cap (run_start parent_relative_cap, absent = off) equals the run's (absent = off). chunk_walls
         is record-only (it changes no verdict) and is not compared;
@@ -108,6 +112,16 @@ def system_run_start_errors(runs, run_start, counted=False):
         rule = d.get("loc_widen") or "none"
         if rule != sys_rule:
             errs.append("loc_widen: %s=%r vs SYSTEM run_start %r" % (n, rule, sys_rule))
+    sys_meta = pl.get("adapter_meta")             # (d) the adapter setting (v8 R4): SYSTEM's run_start adapter_meta vs each run's
+    if isinstance(sys_meta, dict):
+        for n, d in runs:
+            m = setup_of(d)[1]
+            for k in ADAPTER_SETTING_KEYS:
+                if m.get(k) != sys_meta.get(k):
+                    errs.append("adapter_meta.%s: %s=%r vs SYSTEM run_start %r (SYSTEM's --e2e1-protocols-md must match the arms' "
+                                "adapter setting)" % (k, n, m.get(k), sys_meta.get(k)))
+    elif counted:
+        errs.append("SYSTEM run_start has no adapter_meta: the adapter setting cannot be compared")
     sys_cap = pl.get("replay_call_cap_s")         # (c) SYSTEM writes it only when --replay-call-cap is on; absent = off
     for n, d in runs:
         cap = d.get("replay_call_cap_s")          # the arm's dev_run --replay-call-cap, recorded only when on
