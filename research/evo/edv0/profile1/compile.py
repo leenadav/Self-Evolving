@@ -247,6 +247,8 @@ def cost_bound(prof, max_bytes=65536):
         n = min(len(e["hex"]) // 2, LOOKAHEAD) if e["transport"] == "tcp" else len(e["hex"]) // 2
         look += 5 * (n + 3) if e["near"] else n
     one = 2 * (dec - inflate) * max_bytes + inflate * (max_bytes + 2 * TV_CAP) + 32 * fixed + look
+    # each js atom is sized at TV_CAP when ANY atom of the profile inflates: an over-estimate for a non-inflating js atom, never
+    # an under-estimate
     one += shape_w * max(max_bytes, TV_CAP if inflate else 0)
     out = {"max_bytes": max_bytes, "decode_atoms": dec, "fixed_atoms": fixed, "lookup_bytes": _lookup_bytes(prof),
            "byte_visits_per_evaluation": one, "udp_byte_visits_per_datagram": 2 * one}
