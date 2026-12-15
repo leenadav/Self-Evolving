@@ -257,7 +257,8 @@ class HoldoutScope(unittest.TestCase):
     def test_config_keys_are_checked(self):
         d = tempfile.mkdtemp()
         self.assertEqual(T.load_holdout_scope(self.write(d, "ok.json", self.CFG))["f_label"], "fam-tok")
-        for bad in ({k: v for k, v in self.CFG.items() if k != "opaque_salt"}, dict(self.CFG, extra=1)):
+        for bad in ({k: v for k, v in self.CFG.items() if k != "opaque_salt"}, dict(self.CFG, extra=1),
+                    dict(self.CFG, opaque_salt="s" * 31)):                  # CF: salt at least 32 characters
             with self.assertRaises(SystemExit):
                 T.load_holdout_scope(self.write(d, "bad.json", bad))
 
@@ -274,6 +275,36 @@ class HoldoutScope(unittest.TestCase):
         for k in ("exclude_sha256", "holdout_file"):                    # KH: defense in depth
             errs = T.scope_leak_errors(self.write(d, "b.json", dict(pub, **{k: "x"})), self.CFG)
             self.assertEqual(errs, ["criteria carry scope key %s" % k])
+
+    def test_refused_provision_is_void_and_deleted(self):
+        top = tempfile.mkdtemp()
+        os.makedirs(os.path.join(top, "op"))
+        os.makedirs(os.path.join(top, "root", "gate", "criteria"))
+        calls = []
+
+        class S:
+            @staticmethod
+            def deprovision(root):
+                calls.append(root)
+        self.assertTrue(T.void_root(S, top, "v8", "test"))
+        self.assertEqual(calls, [os.path.join(top, "root")])
+        self.assertFalse(os.path.exists(os.path.join(top, "root")))
+        self.assertIn("root deleted: True", open(os.path.join(top, "op", "v8_VOID.txt")).read())
+        with self.assertRaises(SystemExit):                                # a VOID provision never launches
+            T.launch(T.parser().parse_args(["rehearse", "--top", top]), True)
+
+    def test_void_root_halts_when_it_cannot_delete(self):
+        top = tempfile.mkdtemp()
+        os.makedirs(os.path.join(top, "op"))
+        os.makedirs(os.path.join(top, "root"))
+
+        class S:
+            @staticmethod
+            def deprovision(root):
+                raise OSError("busy")
+        self.assertFalse(T.void_root(S, top, "v8", "test"))
+        self.assertTrue(os.path.exists(os.path.join(top, "root", "SUPERVISOR_HALT")))
+
 
 
 if __name__ == "__main__":

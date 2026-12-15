@@ -24,7 +24,13 @@ and launch are the same; these were hard-coded there and are inputs here:
                     gate-scope v2 keys exclude_file, exclude_min, f_label, opaque_salt, f_holdout_min, neg_min, dev_min. After
                     provisioning, provision refuses if the learner-readable gate/criteria/backend.json carries any scope secret
                     (opaque_salt, f_label, exclude_file, the minimums) instead of only holdout_scope / scope_file / scope_sha256
-                    (GATE-PRIV-1, #513; a gate without it fails here). Only key names and counts are printed, never values
+                    (GATE-PRIV-1, #513; a gate without it fails here). Only key names and counts are printed, never values.
+                    The salt must be at least 32 characters (stricter than the gate's 16; the KH's generator rule is in the freeze
+                    record). This check covers backend.json only; every other learner-visible path is covered by the visible-set
+                    probe and the KH scan, so it is not a leak proof. The substring test can refuse a clean provision when f_label
+                    is short and happens to occur in the file; that fails closed. A refused provision is VOID: the operator
+                    unmounts and deletes TOP/root (its backend.json may hold the secrets) and writes TOP/op/<name>_VOID.txt; if the
+                    deletion fails it writes root/SUPERVISOR_HALT so the root can never run. run refuses while a VOID record exists
   run               refuses unless provision left a scrub record (op/<name>_scrub.txt); a skipped scrub needs --dev-no-scrub again
   --counted         run: refuses a skipped scrub record and --dev-no-scrub (CF condition a)
   tree shas         provision records the tree sha of the scrubbed source (op/clone) and of the learner's copy (must be equal);
@@ -205,6 +211,7 @@ def run_scrub(cfg_path, tree):
 
 SCOPE_KEYS = ("exclude_file", "exclude_min", "f_label", "opaque_salt", "f_holdout_min", "neg_min", "dev_min")
 PUBLIC_SCOPE_KEYS = ("holdout_scope", "scope_file", "scope_sha256")
+MIN_SALT_CHARS = 32
 LEAKY_CRITERIA_KEYS = ("exclude_sha256", "holdout_file")   # pre-#513 criteria carried these; ruled learner-readable and leaky (KH)
 
 
@@ -216,7 +223,32 @@ def load_holdout_scope(path):
     extra = sorted(set(cfg) - set(SCOPE_KEYS))
     if miss or extra:
         raise SystemExit("holdout scope config: missing %s, unknown %s" % (miss, extra))
+    if len(str(cfg["opaque_salt"])) < MIN_SALT_CHARS:
+        raise SystemExit("holdout scope config: opaque_salt shorter than %d characters (CF; the gate's own minimum is 16)" % MIN_SALT_CHARS)
     return cfg
+
+
+def void_root(S, top, name, why):
+    """A refused provision (CF condition 2 on #516): unmount and delete TOP/root, record op/<name>_VOID.txt; if the deletion
+    fails, write root/SUPERVISOR_HALT (a halted root never runs again). Returns True when the root is gone."""
+    root = os.path.join(top, "root")
+    with open(os.path.join(top, "op", "%s_VOID.txt" % name), "w") as f:
+        f.write("VOID: %s\n" % why)
+    try:
+        S.deprovision(root)
+        shutil.rmtree(root)
+        gone = not os.path.exists(root)
+    except OSError:
+        gone = False
+    if not gone:
+        try:
+            with open(os.path.join(root, "SUPERVISOR_HALT"), "w") as f:
+                f.write("VOID: provision refused (%s); never run this root\n" % why)
+        except OSError:
+            pass
+    with open(os.path.join(top, "op", "%s_VOID.txt" % name), "a") as f:
+        f.write("root deleted: %s\n" % gone)
+    return gone
 
 
 def scope_leak_errors(backend_json, cfg):
@@ -318,8 +350,9 @@ def provision(a):
     if scope:
         leak = scope_leak_errors(os.path.join(top, "root", "gate", "criteria", "backend.json"), scope)
         if leak:
-            sys.exit("provision refused: the learner-readable gate criteria expose the holdout scope (%s); the gate needs GATE-PRIV-1 (#513)"
-                     % "; ".join(leak))
+            gone = void_root(S, top, a.name, "criteria expose the holdout scope: " + "; ".join(leak))
+            sys.exit("provision refused: the learner-readable gate criteria expose the holdout scope (%s); the gate needs GATE-PRIV-1 "
+                     "(#513). This provision is VOID (root %s)" % ("; ".join(leak), "deleted" if gone else "NOT deleted, halted: destroy it"))
     w = os.path.join(top, "root", "learner", a.name)
     shutil.copytree(os.path.join(top, "op", "clone"), os.path.join(w, "clone"))
     for dp, dns, fns in os.walk(w):
@@ -448,6 +481,8 @@ def scrub_gate(top, name, dev_no_scrub, counted=False):
 
 def launch(a, probe):
     top = os.path.abspath(a.top)
+    if os.path.exists(os.path.join(top, "op", "%s_VOID.txt" % a.name)):
+        raise SystemExit("refused: this provision is VOID (op/%s_VOID.txt)" % a.name)
     if not probe:
         scrub_gate(top, a.name, a.dev_no_scrub, a.counted)
         trees = json.load(open(os.path.join(top, "op", "%s_trees.json" % a.name)))
