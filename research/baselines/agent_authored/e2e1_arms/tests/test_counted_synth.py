@@ -55,15 +55,19 @@ class Synth(unittest.TestCase):
                 and [getattr(t, "id", None) for t in n.targets] == ["SEPARATED_RULE"]]
         self.assertEqual(vals, [C.SEPARATED_RULE])
 
-    def test_staged_structure_source_refused(self):
+    def test_structure_source_rules(self):
         st = {"infer_structure": {"source": "staged"}}
-        self.assertTrue(C.synth_errors([], rs(adapter_meta=st))[0])
-        self.assertTrue(C.synth_errors([("arm.json", {"adapter_meta": st})], rs())[0])
-        self.assertEqual(C.synth_errors([("arm.json", {"adapter_meta": {"infer_structure": {"rev": "x"}}})], rs())[0], [])
+        auto = dict(synth="auto", dev_projection="engine")
+        self.assertEqual(C.synth_errors([], rs(adapter_meta=st, **auto))[0], [])
+        self.assertTrue(C.synth_errors([], rs(adapter_meta={"infer_structure": {"rev": "x"}}, **auto))[0])   # devset1
+        self.assertTrue(C.synth_errors([], rs(**auto))[0])                                                  # no STRUCT-0
+        self.assertTrue(C.synth_errors([], rs(adapter_meta=st))[0])                                         # without auto
+        self.assertTrue(C.synth_errors([("arm.json", {"adapter_meta": st})], rs(adapter_meta=st, **auto))[0])
 
     def test_c2_synth_values(self):
         self.assertEqual(C.synth_errors([], rs())[0], [])
-        self.assertEqual(C.synth_errors([], rs(synth="auto", dev_projection="engine"))[0], [])
+        self.assertEqual(C.synth_errors([], rs(synth="auto", dev_projection="engine",
+                                               adapter_meta={"infer_structure": {"source": "staged"}}))[0], [])
         for bad in (rs(synth="first", dev_projection="engine"), rs(synth="after"), rs(synth="auto"),
                     rs(dev_projection="engine"), rs(synth="auto", dev_projection="serve")):
             self.assertTrue(C.synth_errors([], bad)[0], bad)

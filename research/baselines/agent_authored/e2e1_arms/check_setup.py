@@ -34,10 +34,16 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
             order that AUTO_ORDER recomputes from those counts (independent of the run's own code)
         --auto-rule-docs DECL.md PREREG.md  the entrant declaration and the prereg text; each must contain AUTO_RULE
             and SEPARATED_RULE verbatim (runs of whitespace compared as one space)
-        and, until the C4 custody check exists, no run (SYSTEM or arm) may record infer_structure source "staged"
+        SYSTEM's infer_structure source must be "staged" (C4) and no arm records infer_structure; then also, fail closed:
+        --staged-traffic FILE  the pinned dev split file, read on the checker side only (never the run's stage/). The freeze
+            record (--protocols-record) pins its bytes sha, the sha256 of the staging code (corpus.py, frames.py, families.py),
+            the recomputed message sha, labelled sha ("transport:message-hex:label"), rows read and inputs left out, and
+            traffic_checker_side_only true; check_setup re-stages FILE in a temp dir and every structure_read record of the
+            ledger must equal the recompute (full set read)
 """
 import hashlib
 import json
+import os
 import re
 import sys
 
@@ -183,11 +189,27 @@ def synth_errors(runs, run_start):
         for k in SYNTH_KEYS:
             if k in d or k in setup_of(d)[1]:
                 errs.append("%s: records %s: the arms run no synthesis in a counted run" % (n, k))
-    for n, meta in [("SYSTEM run_start", pl.get("adapter_meta") or {})] + [(n, setup_of(d)[1]) for n, d in runs]:
-        if isinstance(meta, dict) and ((meta.get("infer_structure") or {}).get("source") or "devset1") != "devset1":
-            errs.append("%s: infer_structure source %r (--structure-source): dev-only, refused in a counted run until the C4 "
-                        "custody check exists" % (n, meta["infer_structure"]["source"]))
+    for n, meta in [(n, setup_of(d)[1]) for n, d in runs]:
+        if isinstance(meta, dict) and meta.get("infer_structure"):
+            errs.append("%s: records infer_structure: the arms read no STRUCT-0 in a counted run" % n)
+    src = structure_source_of(run_start)
+    if synth == "auto" and src != "staged":
+        errs.append("SYSTEM run_start infer_structure source %r: a counted --synth auto run reads only its staged dev rows (C4)" % src)
+    if src is not None and synth != "auto":
+        errs.append("SYSTEM run_start infer_structure without synth 'auto': refused in a counted run")
     return errs, synth
+
+
+def structure_source_of(run_start):
+    """SYSTEM's STRUCT-0 source from run_start adapter_meta: None (off), "devset1" or "staged"."""
+    meta = ((run_start or {}).get("payload") or {}).get("adapter_meta") or {}
+    inf = meta.get("infer_structure") if isinstance(meta, dict) else None
+    return (inf.get("source") or "devset1") if isinstance(inf, dict) else None
+
+
+def load_ledger(path):
+    with open(path, "rb") as f:
+        return [json.loads(line) for line in f.read().decode().splitlines() if line.strip()]
 
 
 def system_ledger_errors(ledger_path, run_start):
@@ -247,6 +269,99 @@ def auto_rule_doc_errors(docs):
             if _norm_ws(rule) not in _norm_ws(text):
                 errs.append("%s does not contain %s verbatim" % (p, name))
     return errs
+
+
+EDV0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "evo", "edv0")
+STAGING_FILES = ("adapter/protocol/corpus.py", "adapter/protocol/frames.py", "adapter/protocol/families.py")
+STAGED_RECORD_KEYS = ("dev_split_traffic_sha256", "dev_split_messages_sha256", "dev_split_labelled_sha256", "dev_split_n_rows_read",
+                      "dev_split_n_left_out", "staging_code_sha256", "traffic_checker_side_only")
+
+
+def _message(records):
+    """First non-empty client record (own copy of struct0.message for decoded records)."""
+    return next((b for d, b in records if d == "C" and b), b"")
+
+
+def staged_set(traffic_path, edv0_root=EDV0):
+    """C4 (CF 15 Dec, option A): stage the pinned traffic file on the checker side, in a temp dir, with the edv0 staging code
+    (corpus.jsonl_items + corpus.stage + frames.decode; labels by families.expected_projection inside stage), and return the
+    counts and shas over what STRUCT-0 reads in staged mode. The line formulas and the label form are this file's own copies."""
+    import shutil
+    import tempfile
+    sys.path.insert(0, os.path.abspath(edv0_root))
+    try:
+        from adapter.protocol import corpus as CO, frames as FR
+        tmp = tempfile.mkdtemp(prefix="check_setup_stage_")
+        try:
+            meta = CO.stage(CO.jsonl_items(traffic_path), tmp)
+            rows, left = [], 0
+            for m in meta:
+                lab = m.get("label")
+                d = None
+                if lab:
+                    with open(os.path.join(tmp, "inputs", m["input_id"] + ".bin"), "rb") as f:
+                        d = FR.decode(f.read())
+                if not lab or d is None:
+                    left += 1
+                    continue
+                rows.append((d[0], _message(d[2]).hex(), lab.split(" ", 1)[1] if lab.startswith("identified ") else lab))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    finally:
+        sys.path.pop(0)
+
+    def h(lines):
+        return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
+    return {"n_inputs": len(meta), "n_rows_read": len(rows), "n_left_out": left,
+            "messages_sha256": h("%s:%s" % (t, m) for t, m, _ in rows), "labelled_sha256": h("%s:%s:%s" % r for r in rows)}
+
+
+def staged_errors(record, traffic_path, ledger_recs, edv0_root=EDV0):
+    """C4, fail closed: the freeze record pins the dev split (traffic bytes, staging code, recomputed shas and counts, and that the
+    traffic file is read on the checker side only); check_setup re-stages the pinned file and every structure_read record in
+    SYSTEM's ledger must equal the recompute (full set read). Never reads the run's stage/. Returns (errors, info lines)."""
+    errs, info = [], []
+    miss = [k for k in STAGED_RECORD_KEYS if k not in (record or {})]
+    if miss:
+        return ["freeze record lacks %s (staged structure source, C4)" % ", ".join(miss)], info
+    if record["traffic_checker_side_only"] is not True:
+        errs.append("freeze record: traffic_checker_side_only must be true (the dev split file never enters the learner namespace)")
+    if not traffic_path:
+        return errs + ["staged structure source needs --staged-traffic (the pinned dev split file, checker side)"], info
+    try:
+        tsha = file_sha256(traffic_path)
+    except OSError as e:
+        return errs + ["--staged-traffic %s unreadable (%s)" % (traffic_path, e.__class__.__name__)], info
+    if tsha != record["dev_split_traffic_sha256"]:
+        return errs + ["--staged-traffic sha256 %s, freeze record pins %s" % (tsha, record["dev_split_traffic_sha256"])], info
+    pins = record["staging_code_sha256"] if isinstance(record["staging_code_sha256"], dict) else {}
+    for rel in STAGING_FILES:
+        got = file_sha256(os.path.join(edv0_root, rel))
+        if pins.get(rel) != got:
+            errs.append("staging code %s sha256 %s, freeze record pins %r: a changed file needs a new freeze" % (rel, got, pins.get(rel)))
+    if errs:
+        return errs, info
+    got = staged_set(traffic_path, edv0_root)
+    info.append("staged dev split (checker side): %(n_inputs)d inputs, %(n_rows_read)d read, %(n_left_out)d left out" % got)
+    want = {"messages_sha256": "dev_split_messages_sha256", "labelled_sha256": "dev_split_labelled_sha256",
+            "n_rows_read": "dev_split_n_rows_read", "n_left_out": "dev_split_n_left_out"}
+    for k, rk in want.items():
+        if got[k] != record[rk]:
+            errs.append("recomputed %s %r != freeze record %s %r" % (k, got[k], rk, record[rk]))
+    ledger_keys = {"rows_read_messages_sha256": "messages_sha256", "rows_read_labelled_sha256": "labelled_sha256",
+                   "n_rows_read": "n_rows_read", "n_rows_left_out": "n_left_out"}
+    n = 0
+    for r in ledger_recs or []:
+        p = r.get("payload") or {}
+        if p.get("stage") != "structure_read":
+            continue
+        n += 1
+        for lk, gk in ledger_keys.items():
+            if p.get(lk) != got[gk]:
+                errs.append("structure_read gap %s: %s %r, recomputed %r (a run that read another or a partial set fails)"
+                            % (p.get("gap"), lk, p.get(lk), got[gk]))
+    info.append("structure_read: %d ledger records compared with the recompute" % n)
+    return errs, info
 
 
 def timeout_budget_of(d):
@@ -628,6 +743,13 @@ def main(argv=None):
             raise SystemExit("--system-ledger needs a value")
         ledger = paths[i + 1]
         paths = paths[:i] + paths[i + 2:]
+    staged_traffic = None
+    if "--staged-traffic" in paths:              # --staged-traffic FILE: the pinned dev split file, read on the checker side (C4)
+        i = paths.index("--staged-traffic")
+        if i + 1 >= len(paths):
+            raise SystemExit("--staged-traffic needs a value")
+        staged_traffic = paths[i + 1]
+        paths = paths[:i] + paths[i + 2:]
     if "--auto-rule-docs" in paths:              # --auto-rule-docs DECL.md PREREG.md (CF C6)
         i = paths.index("--auto-rule-docs")
         if i + 2 >= len(paths):
@@ -661,8 +783,17 @@ def main(argv=None):
             e, more = system_ledger_errors(ledger, rs_obj)
             diffs += e + auto_rule_doc_errors(docs)
             info = list(info) + more
-        elif ledger or docs:
-            diffs.append("--system-ledger / --auto-rule-docs given but SYSTEM's run_start has no synth 'auto'")
+            if structure_source_of(rs_obj) == "staged" and not e:
+                try:
+                    with open(record) as f:
+                        rec = json.load(f)
+                except (TypeError, OSError, ValueError):
+                    rec = None                   # protocols_errors already names a missing record; staged_errors fails closed
+                e, more = staged_errors(rec, staged_traffic, load_ledger(ledger))
+                diffs += e
+                info = list(info) + more
+        elif ledger or docs or staged_traffic:
+            diffs.append("--system-ledger / --auto-rule-docs / --staged-traffic given but SYSTEM's run_start has no synth 'auto'")
         for line in info:
             print(line)
         n_items, n_state = 0, 0

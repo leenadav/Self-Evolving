@@ -1,5 +1,6 @@
 """--structure-source staged (PI 15 Dec): STRUCT-0 reads this run's own staged dev rows and their supplied labels (e.g. a
 token-labelled --traffic), with no burned-list check. Default devset1 = unchanged."""
+import hashlib
 import json
 import os
 import subprocess
@@ -47,9 +48,15 @@ class Staged(unittest.TestCase):
         log = tok.structure_log["g1"]
         self.assertEqual((log["source"], log["n_rows_read"]), ("staged", len(S.synthetic_rows())))
         self.assertEqual(log["rows_read_messages_sha256"], S.messages_sha(S.synthetic_rows()))
+        self.assertEqual(log["n_rows_left_out"], 1)   # the unlabelled input
+        rows = [dict(r, label="tok-1" if r["label"] == "PA" else r["label"]) for r in S.synthetic_rows()]
+        lines = sorted("%s:%s:%s" % (r["transport"], S.message(r).hex(), r["label"]) for r in rows)
+        self.assertEqual(log["rows_read_labelled_sha256"], hashlib.sha256("\n".join(lines).encode()).hexdigest())
 
     def test_target_without_rows_abstains_and_default_is_unchanged(self):
-        self.assertEqual(self.staged("tok-9").structure_knowledge({"gap_id": "g"})[0]["payload"]["reason"], "target has no staged dev row")
+        ad = self.staged("tok-9")
+        self.assertEqual(ad.structure_knowledge({"gap_id": "g"})[0]["payload"]["reason"], "target has no staged dev row")
+        self.assertEqual((ad.structure_log["g"]["status"], ad.structure_log["g"]["n_rows_read"]), ("abstain", len(S.synthetic_rows())))
         self.assertEqual(self._adapter("tok-1").structure_knowledge({"gap_id": "g"})[0]["payload"]["reason"], "target not on the burned list")
         self.assertNotIn("structure_source", self._adapter("PA").__dict__)
 
@@ -69,8 +76,8 @@ class Staged(unittest.TestCase):
             return r.returncode, (r.stdout + r.stderr).strip().splitlines()[-1]
         rc, last = run("--structure-source", "staged")
         self.assertTrue(rc and "needs --infer-structure" in last, last)
-        rc, last = run("--structure-source", "staged", "--infer-structure", "--gate", "isolated", "--synth", "auto", "--dev-projection", "engine")
-        self.assertTrue(rc and "refused in a counted setting" in last, last)
+        rc, last = run("--infer-structure", "--gate", "isolated", "--synth", "auto", "--dev-projection", "engine")
+        self.assertTrue(rc and "needs --structure-source staged" in last, last)
 
 
 if __name__ == "__main__":

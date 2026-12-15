@@ -54,7 +54,8 @@ class CountedCli(unittest.TestCase):
         self.refused("only with --synth auto", "--gate", "isolated", "--infer-structure")
 
     def test_auto_needs_structure(self):
-        self.refused("needs --infer-structure", "--gate", "isolated", "--synth", "auto", "--dev-projection", "engine")
+        self.refused("needs --infer-structure", "--gate", "isolated", "--synth", "auto", "--dev-projection", "engine",
+                     "--structure-source", "staged")
 
 
 class CountedRun(unittest.TestCase):
@@ -127,6 +128,25 @@ class CountedRun(unittest.TestCase):
         self.assertTrue(by_gap)
         self.assertTrue(all(p.get("cap") == 3 for p in charged))
         self.assertTrue(all(n <= 3 for n in by_gap.values()), by_gap)
+
+    def test_structure_read_record_in_staged_mode_only(self):
+        for source, want in (("staged", True), (None, False)):
+            self.setUp()
+            orig = self.ad.acquire
+            log = {}
+
+            def acquire(m1, orig=orig, log=log, source=source):
+                log[m1.get("gap_id")] = dict({"status": "ok", "n_rows_read": 3, "rows_read_messages_sha256": "a" * 64,
+                                              "rows_read_labelled_sha256": "b" * 64, "n_rows_left_out": 1},
+                                             **({"source": source} if source else {}))
+                return orig(m1)
+            self.ad.acquire, self.ad.structure_log = acquire, log
+            E.Run(self.ad, self.gate, self.log, cand_cap=3).run(max_rounds=2, need=99)
+            got = [r["payload"] for r in S.read_records(self.log) if r["payload"].get("stage") == "structure_read"]
+            self.assertEqual(bool(got), want, source)
+            for p in got:
+                self.assertEqual((p["n_rows_read"], p["n_rows_left_out"], p["rows_read_labelled_sha256"]), (3, 1, "b" * 64))
+                self.assertTrue(p["gap"])
 
 
 if __name__ == "__main__":

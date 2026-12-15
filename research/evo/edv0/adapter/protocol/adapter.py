@@ -183,6 +183,13 @@ def _signal_reader_version():
                            + repr(SIGNAL_ISOLATION_CAP_S)).encode()).hexdigest()[:8]
 
 
+def labelled_rows_sha(rows):
+    """C4 (CF 15 Dec): sha256 of the sorted "transport:message hex:label" lines of the rows STRUCT-0 read, labels as staged. check_setup
+    recomputes it on the checker side from the pinned traffic file with its own copy of this formula."""
+    from structure import struct0 as SX
+    return hashlib.sha256("\n".join(sorted("%s:%s:%s" % (r["transport"], SX.message(r).hex(), r["label"]) for r in rows)).encode()).hexdigest()
+
+
 def _stage_failure(iid, proj):
     """Why the replay stage failed for this input (a crash, or no result at all), else None. "!input" (bytes that cannot form a
     session) is failed traffic, not a stage failure."""
@@ -782,8 +789,14 @@ class ProtocolAdapter(object):
                 rows = SX.load_rows(SX.ALLOWED_TRAFFIC[0])
         except (SX.Refused, OSError, ValueError) as e:
             return abstain("%s: %s" % (type(e).__name__, str(e)[:120]))
+        read = {}
+        if staged:   # what STRUCT-0 read (C4): every staged row (messages, and messages with labels) and how many inputs were left out
+            read = {"source": "staged", "n_rows_read": len(rows), "rows_read_messages_sha256": SX.messages_sha(rows),
+                    "rows_read_labelled_sha256": labelled_rows_sha(rows), "n_rows_left_out": len(self.meta) - len(rows)}
         if staged and not any(r["label"] == target for r in rows):
-            return abstain("target has no staged dev row")
+            out = abstain("target has no staged dev row")
+            self.structure_log[gid].update(read)
+            return out
         old = SX.OPTIONS["transforms"]
         SX.OPTIONS["transforms"] = self.structure_transforms
         try:
@@ -791,8 +804,7 @@ class ProtocolAdapter(object):
         finally:
             SX.OPTIONS["transforms"] = old
         self.structure_log[gid] = {"status": "ok", "records": len(out), "messages_sha256": out[0].get("messages_sha256")}
-        if staged:   # what STRUCT-0 read (C4): every staged row, by its message hash
-            self.structure_log[gid].update(source="staged", n_rows_read=len(rows), rows_read_messages_sha256=SX.messages_sha(rows))
+        self.structure_log[gid].update(read)
         return [SX.knowledge_record(x) for x in out]
 
     def staged_structure_rows(self):

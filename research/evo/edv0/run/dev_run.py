@@ -160,7 +160,7 @@ def main():
     ap.add_argument("--structure-source", default="devset1", choices=["devset1", "staged"],
                     help="with --infer-structure: what STRUCT-0 reads. devset1 (default, unchanged) = dev set 1 and the burned target list; "
                          "staged = this run's own staged --traffic rows and their supplied labels (e.g. a token-labelled copy), no burned "
-                         "list. Dev-only for now: refused in a counted setting")
+                         "list. In a counted setting (--gate isolated or --e2e1-protocols-md) --synth auto requires it (C4; check_setup re-stages the pinned dev split on the checker side)")
     ap.add_argument("--synth", default="off", choices=["off", "after", "first", "auto"],
                     help="dev-only (SYNTH-1): candidates compiled by the shared profile/1 compiler from the gap's STRUCT-0 records "
                          "(needs --infer-structure); 'after' the existing list or 'first' (record-only: never used in a counted or compared run); 'auto' = first on a gap whose single STRUCT-0 target the anchor build answers on 0 staged dev rows, else after (fixed rule, Run.AUTO_RULE, SELECTED-ON wf-a). In a counted setting (--gate isolated or "
@@ -178,10 +178,10 @@ def main():
             sys.exit("a counted setting needs --dev-projection engine if and only if --synth auto")
         if a.infer_structure and a.synth != "auto":
             sys.exit("--infer-structure in a counted setting only with --synth auto")
+        if a.synth == "auto" and a.structure_source != "staged":   # C4: a counted run's STRUCT-0 reads only its own staged dev rows
+            sys.exit("--synth auto in a counted setting needs --structure-source staged (STRUCT-0 reads only the run's staged dev rows)")
     if a.structure_source != "devset1" and not a.infer_structure:
         sys.exit("--structure-source staged needs --infer-structure")
-    if a.structure_source != "devset1" and (a.gate == "isolated" or a.e2e1_protocols_md):
-        sys.exit("--structure-source staged is dev-only for now: refused in a counted setting")
     if a.synth != "off" and not a.infer_structure:
         sys.exit("--synth needs --infer-structure (it reads the gap's STRUCT-0 records)")
     os.makedirs(a.work, exist_ok=True)

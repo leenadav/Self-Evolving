@@ -876,6 +876,9 @@ class Run(object):
         # the per-gap knowledge-list hash every arm must reproduce, by the adapter's own function (CF/adapter 22:18Z) from the same adapter.acquire(gap) (CF, labels ruling)
         self.store.append("verification", "acquired", {"stage": "knowledge_hash", "gap": gap["id"], "n": len(knowledge),
                                                        "knowledge_sha256": knowledge_sha256(knowledge)})
+        slog = (getattr(self.ad, "structure_log", None) or {}).get(m1.get("gap_id"))
+        if slog and slog.get("source") == "staged":   # C4: what STRUCT-0 read from the staged dev rows; only in staged mode (off: nothing new)
+            self.store.append("verification", "acquired", dict(slog, stage="structure_read", gap=gap["id"]))
         cur["acquisition_cpu_s"] = cpu_s() - t0
         t1 = cpu_s()
         cands = list(self.ad.candidates(m1, knowledge))
