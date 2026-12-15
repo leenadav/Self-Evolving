@@ -138,3 +138,21 @@ Measured on 14-15 Dec on the three gap trees:
 
 `go build` and `go vet` pass in both modes. The catalog-vs-pack consistency test passes again on the tokenized tree (it failed on
 the plain gap tree). Chance matches inside base64 data are not counted here because `--go-only` removes those files.
+
+### Spelling variants in the residue scan (15 Dec, after the KH found a hyphenated vendor name in wf-a docs)
+The residue scan (C6, `strip` reports, `residue_terms_left`) now matches each strip term in every spelling, case-insensitively:
+joined (`zorkwire`, which also covers camel case), and separated by a hyphen, space, underscore or dot (`zork-wire`, `zork wire`,
+`zork_wire`). The separated forms need word boundaries, so a term never matches across unrelated words. Terms longer than 40
+characters or of more than two words are matched literally. The self-test plants a hyphenated variant in a README and checks it is
+counted, and checks near-misses are not.
+
+Rescan of the tokenized trees (files / hits):
+
+| Set | go-only mode | full mode (docs kept), variants | full mode, exact terms only |
+|---|---|---|---|
+| wf-a | 0 / 0 | 22 / 52 | 15 / 36 |
+| wf-b | 0 / 0 | 18 / 35 | 18 / 35 |
+| wf-c | 0 / 0 | 18 / 166 | 18 / 166 |
+
+The 7 extra wf-a files are top-level and `docs/` notes; the learner never gets them in go-only mode. Full mode was already known not
+to be enough for counted runs. Before any counted use, the KH's own residue scan and the SCRUB-1 control still apply.

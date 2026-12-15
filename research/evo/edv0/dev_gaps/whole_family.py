@@ -137,13 +137,33 @@ def apply_patch(tree, patch_path):
     return r.returncode == 0, (r.stdout + r.stderr)[-500:]
 
 
+SEPARATOR = r"[-_\s.]?"
+
+
+def variant_re(term):
+    """Regex source matching a strip term in every spelling variant: hyphen, space, underscore, dot, camel and joined forms
+    (with re.I). A one-word alphanumeric term (separators ignored) may have one optional separator between any two characters,
+    so "ab-cd" also matches "AbCd", "ab cd", "AB_CD" and "abcd". Longer phrases and terms with other characters (ports,
+    descriptions) match exactly. KH finding, 15 Dec: a hyphenated vendor spelling was missed by the exact term list."""
+    core = re.sub(r"[-_\s.]+", "", term.lower())
+    if not core.isalnum() or len(core) > 40 or len(term.split()) > 2:
+        return re.escape(term)
+    # joined (also inside identifiers: camel and run-together forms), or separated but then as a whole word, so that
+    # ordinary text such as "elif x" or "ok as a" is not read as a separated spelling of a short stem
+    return "(?:%s|(?<![a-z0-9])%s(?![a-z0-9]))" % (re.escape(core), SEPARATOR.join(re.escape(c) for c in core))
+
+
+def terms_re(terms):
+    return re.compile("|".join(variant_re(t) for t in sorted(set(terms), key=len, reverse=True)), re.I)
+
+
 STRING_OR_COMMENT = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|`[^`]*`|\'(?:\\.|[^\'\\\n])+\'', re.S)
 
 
 def residual_identifiers(tree, stems):
     """Go files (under go/, vendor excluded) whose code, with strings and comments stripped, still contains a stem."""
     hits = {}
-    pat = re.compile("|".join(re.escape(s) for s in stems), re.I)
+    pat = terms_re(stems)
     for root, dirs, files in os.walk(os.path.join(tree, "go")):
         dirs[:] = [d for d in dirs if d != "vendor"]
         for fn in files:
@@ -160,7 +180,7 @@ def residual_identifiers(tree, stems):
 def residue(tree, terms):
     """{relative path: count} of the terms (case-insensitive) in every file under go/ except vendor/."""
     out = {}
-    pat = re.compile("|".join(re.escape(t) for t in terms), re.I)
+    pat = terms_re(terms)
     for root, dirs, files in os.walk(os.path.join(tree, "go")):
         dirs[:] = [d for d in dirs if d != "vendor"]
         for fn in files:
@@ -177,7 +197,7 @@ def residue_terms_left(tree, label, terms, exempt=()):
     and the same for *_test.go files, after masking the bare label."""
     if not terms:
         return {}, {}
-    pat = re.compile("|".join(re.escape(t) for t in sorted(terms, key=len, reverse=True)), re.I)
+    pat = terms_re(terms)
     lab = re.compile(re.escape(label), re.I)
     files = []
     for root, dirs, fns in os.walk(os.path.join(tree, "go")):
@@ -380,7 +400,7 @@ GZ_MTIME = 0
 
 
 def _term_re(spec):
-    return re.compile("|".join(re.escape(t) for t in sorted(set([spec["family"]] + spec["identifiers"]), key=len, reverse=True)), re.I)
+    return terms_re([spec["family"]] + spec["identifiers"] + spec.get("variant_terms", []))
 
 
 def _load_json(p):
@@ -825,6 +845,18 @@ def self_test():
         c = compare(rows, {"a": "identified zork-proto", "b": "identified keep", "c": "unknown"},
                     {"a": "identified zork-proto/2", "b": "unknown", "c": "unknown"}, "zork-proto")
         assert c["family_still_answered"] == 1 and c["other_changed"] == 1, c
+        # spelling variants (KH, 15 Dec): hyphen, space, underscore, camel and joined forms of a term are all found
+        vr = terms_re(["zorkwire", "zork-proto"])
+        for planted in ("Zork-Wire", "ZORK WIRE", "zork_wire", "ZorkWire", "zorkwire", "Zork Proto", "ZorkProto", "zork.proto"):
+            assert vr.search("see %s here" % planted), planted
+        assert not vr.search("zor kk wire") and not terms_re(["tcp/4242"]).search("tcp 4242")
+        assert terms_re(["zorkwire"]).search("var zorkwireDecoder") and not terms_re(["lifk"]).search("elif k[") \
+            and not terms_re(["kasa"]).search("ok as a string")
+        doc = os.path.join(tmp, "docvar")
+        os.makedirs(os.path.join(doc, "go"))
+        with open(os.path.join(doc, "README.md"), "w") as f:
+            f.write("The Zork-Proto vendor.\n")
+        assert strip(dict(spec, set="wf-t"), doc)["residue_after_strip"] == {"README.md": 1}
         # strip: JSON case lists, Python generators and Go test selections lose the family; other entries stay
         lt = os.path.join(tmp, "learner")
         copy_tree(base, lt)
