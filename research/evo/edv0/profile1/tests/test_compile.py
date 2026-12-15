@@ -155,6 +155,25 @@ class Rendering(unittest.TestCase):
         finally:
             shutil.rmtree(tmp)
 
+    def test_code_only_writes_no_pack_or_catalog(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            t = os.path.join(tmp, "a")
+            C._toy_tree(t)
+            before = {rel: open(os.path.join(t, rel)).read() for rel in (C.PACK, C.CATALOG)}
+            rep = C.apply(t, [UDP], catalog=False)
+            self.assertEqual({rel: open(os.path.join(t, rel)).read() for rel in (C.PACK, C.CATALOG)}, before)
+            self.assertEqual(rep["labels"][0]["catalog"], "code-only: not written")
+            self.assertNotIn(C.PACK, rep["touched"])
+            self.assertNotIn(C.CATALOG, rep["touched"])
+            u = os.path.join(tmp, "b")   # the default still adds the minimal entry
+            C._toy_tree(u)
+            self.assertTrue(C.apply(u, [UDP])["labels"][0]["catalog"].startswith("minimal entry added"))
+            self.assertEqual(open(os.path.join(t, C.FRAMED)).read(), open(os.path.join(u, C.FRAMED)).read())
+        finally:
+            shutil.rmtree(tmp)
+
+
 class JSAtom(unittest.TestCase):
     """Menu rev 3 js atom: validation, reference semantics, the shared fitting rule and the default-path guarantee."""
 
