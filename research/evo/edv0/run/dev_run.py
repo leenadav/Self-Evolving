@@ -148,6 +148,10 @@ def main():
     ap.add_argument("--timeout-site", action="store_true", help="dev-only, record-only (HANG-2): when a candidate's dev replay hits the replay timeout, its replay_timeout ledger row also records static AST facts about where the edit sits (run/timeout_site.py: enclosing function, loop region and kind); nothing reads it. Default off = byte-identical")
     ap.add_argument("--parent-relative-cap", action="store_true", help="dev-only opt-in (HANG-3, step12/HANG3_PLAN.md rev 1; SELECTED-ON): each replay call (a chunk of up to 400 inputs) of the dev check's CANDIDATE projection is capped at min(300, max(10, 20 x the parent build's wall on that call; max of 3 uncached passes, measured once per parent, metered, not charged)); a call over its cap is a failed, charged check like the 300 s default. Exclusive with --replay-call-cap. Implies --chunk-walls. Default off = byte-identical")
     ap.add_argument("--chunk-walls", action="store_true", help="dev-only, record-only (HANG-3): record the dev check's candidate projection per-call wall seconds (chunk_wall_s) in the candidate_verified charge and replay_timeout records; nothing reads them; dropped by dev_gaps/ledger_norm.py")
+    ap.add_argument("--e2e1-protocols-md", help="opt-in (v8 freeze, CF R4): build SYSTEM's adapter with the counted setting "
+                    "adapter.protocol.adapter.e2e1_kwargs(PATH): go_only=True, local_go_test='off', this supplied PROTOCOLS.md (as the "
+                    "arms' --e2e1-protocols-md). run_start's adapter_meta then shows go_only, local_verify and protocols_md_sha256; no "
+                    "new run_start key. The gate stub's holdout adapter keeps the defaults, as in the arms. Default off = byte-identical")
     ap.add_argument("--gap-kind", choices=E.GAP_KINDS, default="none", help="dev-only, record-only (VS-1): name the kind of dev gap in run_start (whole_family = one family's rules removed entirely). Default none = byte-identical")
     ap.add_argument("--candidate-hook", default=None, help="dev-only (VS-1): JSON file {\"candidates\": [{\"source\": ..., \"diff\": unified diff}]} of externally supplied candidates (a synthesis stub or manual hook until SYNTH-1), tried first on every gap through the same build, dev check and gate; inputs recorded as supplied. Default off = byte-identical")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
@@ -172,11 +176,17 @@ def main():
                 f.write(s.replace(k["old"], k["new"]))
     arm = "R-label" if a.labels == "supplied" else "R-none"
     ch = config_hint_check(a.config_hint_traffic, a.holdout) if a.config_hint_traffic else None
+    akw = {}
+    if a.e2e1_protocols_md:   # the counted adapter setting (CF 30 Nov; v8 R4): go_only, local_go_test off, supplied PROTOCOLS.md
+        if not os.path.isfile(a.e2e1_protocols_md):
+            sys.exit("--e2e1-protocols-md %s: no such file" % a.e2e1_protocols_md)
+        akw = A.e2e1_kwargs(os.path.abspath(a.e2e1_protocols_md))
     sx = {"infer_structure": True, "structure_transforms": a.structure_transforms} if a.infer_structure else {}
     if a.structure_transforms and not a.infer_structure:
         sys.exit("--structure-transforms needs --infer-structure")
-    ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm, **sx) if not ch else \
-        A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic, a.config_hint_traffic], m1_arm=arm, replay_options=True, **sx)
+    ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm, **akw, **sx) if not ch else \
+        A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic, a.config_hint_traffic], m1_arm=arm, replay_options=True,
+                          **akw, **sx)
     fa = None
     if a.floor_independent_seeds and not a.floor_acquire:
         sys.exit("--floor-independent-seeds needs --floor-acquire")
