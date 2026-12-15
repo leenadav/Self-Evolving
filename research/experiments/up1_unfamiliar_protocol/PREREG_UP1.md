@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.21, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.22, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -259,11 +259,12 @@ negatives. Nothing else about F reaches it. The synthesis setting is `--synth au
   gate, never `after` or `first`; (b) makes check_setup accept `synth == "auto"` only and require the per-gap
   `order_reason` record; and (c) feeds STRUCT-0 only F's dev split. Until that change is merged and cleared, Part B
   cannot run with synthesis on.
-- **Transform menu rev 3** (CF item for #505, d1c069e; PI, 15 Dec): "Menu rev 3 adds the js atom (top-level shape limits:
-  depth, number length, top-level type, key vocabulary fitted on positives) and an optional js mode 'lenient' that reuses
-  the existing json atom grammar (RFC 8259 + NaN/Infinity). Lenient is offered only when strict tv json fails on some
-  positive and lenient holds on all positives. It is available to every arm under the same rule. SELECTED-ON
-  tplink/wf-a."
+- **Transform menu rev 3** (CF item for #505, d1c069e; SYNTH-B text via the PI, 15 Dec): "js atom (menu rev 3), including
+  mode lenient: JSON-specific designer knowledge, SELECTED-ON one dev family; keys_hex = key vocabulary learned from the
+  dev split; lenient reuses the json atom's grammar (NaN/Infinity). Fitting: compile.fit_js on the positives decoded
+  under the chosen (T,K,S) and mode. Offer rule for every entrant and arm: strict first; lenient only when no menu
+  setting gives strict tv json on every positive, then the first (T,K,S) in menu order on which all positives pass the
+  json grammar. No-menu arms get none."
 
 **Budget, the same for every arm:**
 - **Primary cap, in counted meter units:** 64 charged checks per gap, under the frozen cap rule, unchanged. Each check is
