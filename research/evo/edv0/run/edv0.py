@@ -872,6 +872,8 @@ class Run(object):
         def key(c):
             if c["template"] == "hook":   # VS-1 opt-in: supplied hook candidates first, in the order given
                 return 1e19
+            if c["template"] == "synth":  # SYNTH-1 opt-in: 'first' = right after any hook candidates, 'after' = after every other
+                return 9e18 if self.synth == "first" else -9e18   # candidate (vacuous ones included); synthesis order kept
             if (c["meta"].get("threshold") or c["meta"].get("route")) and not c["meta"]["vacuous"]:   # probe-certified: first after routing, generator order kept
                 return (1e17 if c["meta"]["routed"] else 0) + 1e16
             return ((1e17 if c["meta"]["routed"] else 0) + (-1e18 if c["meta"]["vacuous"] else 0)

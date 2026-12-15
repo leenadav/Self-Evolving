@@ -160,6 +160,25 @@ class InTheLoop(unittest.TestCase):
         recs = [r["payload"] for r in S.read_records(self.log) if r["payload"].get("stage") == "synth_in"]
         self.assertEqual(recs[-1]["candidate_ids"], [])
 
+    def test_order_survives_the_loop_ordering(self):
+        """'first' must stay first and 'after' last in the gap's order record (the loop's ranking key used to put synth near the end)."""
+        orig = SL.candidates
+        def fake(ft, kn, cap=6):   # a harmless toy edit (one extra space), built on the current toy adapter
+            d = self.ad.apply_text_edit("detect.go", "b[1] == 0x02 {", "b[1] == 0x02  {")
+            if d is None:   # this gap's tree no longer has the line: no synth candidate here
+                return [], {"records": 1, "candidates": 0, "refused": [], "abstain": "no line"}
+            return [{"candidate_id": "s_fake", "template": "synth", "meta": {}, "diff": d}], {"records": 1, "candidates": 1, "refused": [], "abstain": None}
+        SL.candidates = fake
+        try:
+            for order, pos in (("first", 0), ("after", -1)):
+                _, recs = self._run(synth=order)
+                orders = [p["order"] for p in recs if p.get("stage") == "order" and any(x[0] == "s_fake" for x in p["order"])]
+                self.assertTrue(orders)
+                for o in orders:
+                    self.assertEqual(o[pos][0], "s_fake", order)
+        finally:
+            SL.candidates = orig
+
 
 if __name__ == "__main__":
     unittest.main()
