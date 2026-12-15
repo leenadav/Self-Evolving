@@ -18,8 +18,14 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
         the --state files are found by the shas the runs name; every item in them must be a dev gap of the run (fail closed)
     python3 -B check_setup.py --counted RUN.json [...]       also assert each run is on the counted E2E-1 setting (CF 01:58Z):
         adapter_kwargs go_only True, local_go_test "off", protocols_md given; run_meta go_only True, local_verify replay only,
-        m1_vocabulary "exact", protocols_md_sha256 = PROTOCOLS_SHA256, m1_arm R-label (labels supplied) or R-none (withheld),
-        check cap <= adapter_meta.m2_max_candidates (SYSTEM's list cap, 200)
+        m1_vocabulary "exact", protocols_md_sha256 = the declared sha (below), m1_arm R-label (labels supplied) or R-none
+        (withheld), check cap <= adapter_meta.m2_max_candidates (SYSTEM's list cap, 200)
+    --counted also needs --protocols-sha256 SHA --protocols-record REC.json (v8 R5, CF 14 Dec 21:28Z), fail closed:
+        SHA is the supplied PROTOCOLS.md of the counted run (the stripped file); REC.json is the ledgered record that pins it
+        (the freeze record, key protocols_md_sha256) and must carry the same value; SHA must not be the dev pack's
+        PROTOCOLS_SHA256; every run's adapter_meta and SYSTEM's run_start adapter_meta must name SHA; the file each run's
+        adapter_kwargs.protocols_md points to is read and its bytes must hash to SHA (unreadable = refused)
+        and SYSTEM's run_start must not carry a dev-only VS-1 option (gap_kind, candidate_hook, learner_strip; CF R1)
 """
 import hashlib
 import json
@@ -35,13 +41,16 @@ def setup_of(d):
     return d.get("adapter_kwargs"), meta or {}
 
 
-PROTOCOLS_SHA256 = "cf282324f04ebae351c6736b1afe7ac76f39b0a33c153adaeef142b0121538c6"   # supplied PROTOCOLS_e5c0f90.md
+PROTOCOLS_SHA256 = "cf282324f04ebae351c6736b1afe7ac76f39b0a33c153adaeef142b0121538c6"   # dev pack PROTOCOLS_e5c0f90.md; never counted (R5)
+SHA256_RE = re.compile(r"[0-9a-f]{64}")
+DEV_ONLY_RUN_START_KEYS = ("gap_kind", "candidate_hook", "learner_strip")   # CF R1: VS-1 dev-only options, refused in counted runs
 M1_ARM = {"supplied": "R-label", "withheld": "R-none"}
 ADAPTER_SETTING_KEYS = ("go_only", "local_verify", "protocols_md_sha256", "go_test_subset_sha256")   # v8 R4, SYSTEM vs arm
 
 
-def counted_errors(name, d):
-    """Differences of one run output from the counted E2E-1 adapter setting (empty: counted)."""
+def counted_errors(name, d, declared):
+    """Differences of one run output from the counted E2E-1 adapter setting (empty: counted). `declared` is the ledgered
+    PROTOCOLS.md sha of the counted run (protocols_errors checks it against its record and the file bytes)."""
     kw, m = setup_of(d)
     kw, errs = kw or {}, []
     for k, want in (("go_only", True), ("local_go_test", "off")):
@@ -53,7 +62,7 @@ def counted_errors(name, d):
     for k, ok, want in (("go_only", m.get("go_only") is True, True),
                         ("local_verify", str(m.get("local_verify", "")).startswith("replay only"), "replay only ..."),
                         ("m1_vocabulary", m.get("m1_vocabulary") == "exact", "exact"),
-                        ("protocols_md_sha256", m.get("protocols_md_sha256") == PROTOCOLS_SHA256, PROTOCOLS_SHA256),
+                        ("protocols_md_sha256", m.get("protocols_md_sha256") == declared, declared),
                         ("m1_arm", m.get("m1_arm") == want_arm, want_arm)):
         if not ok:
             errs.append("%s: run_meta.%s=%r, counted needs %r" % (name, k, m.get(k), want))
@@ -68,6 +77,72 @@ def counted_errors(name, d):
     for g, pg in sorted((d.get("per_gap") or {}).items()):     # CF 05:07Z: no silent skip of the supplied-knowledge compare
         if not pg.get("supplied_knowledge_sha256"):
             errs.append("%s: per_gap[%s].supplied_knowledge_sha256 missing, counted needs it on every searched gap" % (name, g))
+    return errs
+
+
+def file_sha256(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def protocols_errors(runs, run_start, declared, record_path):
+    """v8 R5 (CF 14 Dec 21:28Z), fail closed. The counted run's supplied PROTOCOLS.md is a ledgered input: `declared`
+    (--protocols-sha256) must be a sha256, must not be the dev pack's PROTOCOLS_SHA256 (the stripped file never hashes to
+    it), and must equal the value the ledgered record (--protocols-record, key protocols_md_sha256) pins; a sha typed only on
+    the command line proves nothing. Every run's adapter_kwargs.protocols_md is read and its bytes must hash to it
+    (unreadable = refused; the path string is never trusted), and SYSTEM's run_start adapter_meta must name it.
+    Returns (errors, info lines)."""
+    errs, info = [], []
+    if not declared:
+        errs.append("--counted needs --protocols-sha256 (the ledgered sha of the counted run's supplied PROTOCOLS.md)")
+    elif not SHA256_RE.fullmatch(declared):
+        errs.append("--protocols-sha256 %r is not a lower-case sha256" % declared)
+    elif declared == PROTOCOLS_SHA256:
+        errs.append("--protocols-sha256 is the dev pack's PROTOCOLS.md (%s); a counted run needs the stripped file's sha" % PROTOCOLS_SHA256)
+    if not record_path:
+        errs.append("--counted needs --protocols-record (the ledgered record that pins protocols_md_sha256)")
+    else:
+        try:
+            rec_sha = file_sha256(record_path)
+            with open(record_path) as f:
+                rec = json.load(f)
+        except (OSError, ValueError) as e:
+            errs.append("--protocols-record %s unreadable: %s" % (record_path, e))
+        else:
+            info.append("protocols record %s sha256 %s" % (record_path, rec_sha))
+            pinned = rec.get("protocols_md_sha256") if isinstance(rec, dict) else None
+            if not pinned:
+                errs.append("--protocols-record %s has no protocols_md_sha256" % record_path)
+            elif pinned != declared:
+                errs.append("--protocols-sha256 %r differs from the record's protocols_md_sha256 %r" % (declared, pinned))
+    for n, d in runs:
+        path = (setup_of(d)[0] or {}).get("protocols_md")
+        if not path:
+            continue                             # counted_errors reports the missing path
+        try:
+            got = file_sha256(path)
+        except OSError as e:
+            errs.append("%s: adapter_kwargs.protocols_md %s unreadable (%s); a counted run hashes the file it read" % (n, path, e.__class__.__name__))
+            continue
+        if got != declared:
+            errs.append("%s: adapter_kwargs.protocols_md %s hashes to %s, declared %r" % (n, path, got, declared))
+    sys_meta = ((run_start or {}).get("payload") or {}).get("adapter_meta")
+    if isinstance(sys_meta, dict) and sys_meta.get("protocols_md_sha256") != declared:
+        errs.append("SYSTEM run_start adapter_meta.protocols_md_sha256=%r, declared %r" % (sys_meta.get("protocols_md_sha256"), declared))
+    return errs, info
+
+
+def dev_only_errors(runs, run_start):
+    """CF R1: a counted run refuses SYSTEM's dev-only VS-1 options (recorded in run_start only when on) and any arm run
+    that records one."""
+    errs = []
+    pl = (run_start or {}).get("payload") or {}
+    for k in DEV_ONLY_RUN_START_KEYS:
+        if k in pl:
+            errs.append("SYSTEM run_start has %s (dev-only VS-1 option): refused in a counted run" % k)
+        for n, d in runs:
+            if k in d or k in setup_of(d)[1]:
+                errs.append("%s: records %s (dev-only VS-1 option): refused in a counted run" % (n, k))
     return errs
 
 
@@ -432,6 +507,17 @@ def main(argv=None):
         return 0
     counted = "--counted" in paths
     paths = [p for p in paths if p != "--counted"]
+    declared = record = None
+    for opt in ("--protocols-sha256", "--protocols-record"):
+        if opt in paths:
+            i = paths.index(opt)
+            if i + 1 >= len(paths):
+                raise SystemExit("%s needs a value" % opt)
+            if opt == "--protocols-sha256":
+                declared = paths[i + 1]
+            else:
+                record = paths[i + 1]
+            paths = paths[:i] + paths[i + 2:]
     sys_rs = None
     if "--system-run-start" in paths:            # --system-run-start RS.json: SYSTEM's run_start record (one JSON object)
         i = paths.index("--system-run-start")
@@ -450,9 +536,14 @@ def main(argv=None):
     if sys_rs is not None:                       # loc_widen always; with --counted also the D0 tree
         diffs += run_start_errors_from_file(runs, sys_rs[0], counted)
     if counted:
+        rs_obj = json.load(open(sys_rs[0])) if sys_rs is not None else None
+        e, info = protocols_errors(runs, rs_obj, declared, record)
+        diffs += e + dev_only_errors(runs, rs_obj)
+        for line in info:
+            print(line)
         n_items, n_state = 0, 0
         for n, d in runs:
-            diffs += counted_errors(n, d)
+            diffs += counted_errors(n, d, declared)
             e, k = provenance_errors(n, d, state, [r for _, r in runs])
             diffs += e
             n_items += k
