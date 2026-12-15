@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.16, 14 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.17, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -241,6 +241,14 @@ The run has three arms:
 
 All three run sequentially, one arm per process, under the same budget, the same dev split and the same gate. The arms
 are never tuned on F.
+
+**Supplied knowledge and engine settings.** The engine sees the dev split (§B3), the D0 tree export and the shared
+negatives. Nothing else about F reaches it. The synthesis setting is `--synth auto`, under M1's Run.AUTO_RULE
+(#503, 5cd3e4c), quoted verbatim (CF condition 5):
+> "first iff one STRUCT-0 target with >=1 synthesis candidate and 0 staged dev rows answered with it by the anchor build"
+- gap_kind is never read.
+- Synthesis candidates are charged against the same cap as every other candidate.
+- This order is SELECTED-ON from the wf-a diagnostic run, and the report says so.
 
 **Budget, the same for every arm:**
 - **Primary cap, in counted meter units:** 64 charged checks per gap, under the frozen cap rule, unchanged. Each check is
