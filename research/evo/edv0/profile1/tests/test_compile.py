@@ -206,6 +206,24 @@ class JSAtom(unittest.TestCase):
         f = C.fit_js([nan, b'{"a": 1}'])
         self.assertTrue(all(C.js_holds(self.js(mode="lenient", **f), x) for x in (nan, b'{"a": 1}')))
 
+    def test_offer_rule(self):
+        pos = [b'{"op": 1, "id": "a"}', b'{"op": 22}']
+        a = C.offer_js(pos)
+        self.assertEqual((a["t"], a["s"], a.get("mode")), ("id", 0, None))  # strict first, first menu setting
+        self.assertEqual(a["keys_hex"], ["6964", "6f70"])
+        nan = pos + [b'{"op": NaN}']
+        a = C.offer_js(nan)
+        self.assertEqual((a["t"], a["mode"]), ("id", "lenient"))  # strict fails on one positive under every setting
+        self.assertTrue(all(C.js_holds(a, d) for d in nan))
+        x = [bytes(b ^ 7 for b in d) for d in pos]
+        a = C.offer_js(x)
+        self.assertEqual((a["t"], a["k"]), ("xor", 7))  # menu order: id fails, then xor 0..255
+        a = C.offer_js([b"\x00\x00" + d for d in pos], starts=(2, 0))
+        self.assertEqual(a["s"], 2)
+        self.assertIsNone(C.offer_js([b"\xff\xfe", b"zz"]))
+        self.assertIsNone(C.offer_js(pos, settings=[("base64", 0)]))
+        self.assertEqual(len(C.menu_settings()), 1 + 256 + 256 + 3)
+
     def test_js_implies_tv_json(self):
         rnd = random.Random(5)
         docs = [b'{"a":[1,2]}', b"[]", b'{"k":"\xc3\xa9"}', b'{"x": NaN}', b"\xff{}", b'"s"', b'{"a":{"b":{"c":1}}}']
