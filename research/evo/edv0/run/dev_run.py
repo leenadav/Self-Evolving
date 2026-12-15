@@ -327,6 +327,11 @@ def main():
             sys.exit("--synth auto in a counted setting needs --structure-traffic-pin PATH SHA256 (the freeze record's pin)")
         if os.path.realpath(a.structure_traffic_pin[0]) != os.path.realpath(a.traffic):
             sys.exit("--structure-traffic-pin PATH must be the run's --traffic file in a counted setting")
+        if a.structure_traffic_pin[0] != os.path.realpath(a.structure_traffic_pin[0]):   # CF (a): F1 compares the path literally
+            sys.exit("--structure-traffic-pin PATH must be given as its realpath in a counted setting (the freeze record's form)")
+        with open(a.traffic, "rb") as f:   # M1/CF (b): staged mode never reads the pinned file, so the run checks its bytes here
+            if hashlib.sha256(f.read()).hexdigest() != a.structure_traffic_pin[1]:
+                sys.exit("--traffic does not hash to the --structure-traffic-pin SHA256 (the freeze record's pin)")
     if a.structure_js and not (a.infer_structure and a.structure_transforms):
         sys.exit("--structure-js needs --structure-transforms (the js predicate sits on a transform_valid json atom)")
     os.makedirs(a.work, exist_ok=True)
