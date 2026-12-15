@@ -40,7 +40,7 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
 | `text` | t ("id" \| "xor" \| "autokey"), k (0..255) | decode(d) is non-empty and every byte is 0x20-0x7e, \t, \n or \r |
 | `json` | t, k | decode(d) is exactly one JSON document (RFC 8259 plus NaN, Infinity, -Infinity; nesting <= 64) |
 | `tv` | t, k, s (0..63), v, [hex, o] | the shared transform menu's atom (below) holds on d[s:] |
-| `js` | t, k, s, depth?, num?, top?, keys_hex? | menu rev 3 (below): tv json holds on d[s:] and the decoded document is within the JSON-structure limits |
+| `js` | t, k, s, depth?, num?, max_len?, max_numbers?, top?, keys_hex? | menu rev 3 (below): tv json holds on d[s:] and the decoded document is within the JSON-structure limits |
 
 "field" at `at`="start" is d[o : o+w]; at "end" it is d[len-o-w : len-o]. Decode: id = identity; xor = each byte XOR k; autokey =
 plain[i] = d[i] XOR prev, where prev starts at k and is then the previous ciphertext byte. `text`/`json` are SUPPLIED knowledge: an
@@ -59,13 +59,15 @@ s > len(d) or the input is not a valid encoding, then test V on x:
 - On TCP a `tv` atom needs a lenfield frame, like `text`/`json`.
 
 ## JSON-structure atom `js` (menu rev 3; opt-in; SELECTED-ON one dev family; JSON-specific supplied knowledge)
-`{"a": "js", "t": T, "k": K, "s": S, "mode"?: "lenient", "depth": D?, "num": N?, "top": [types]?, "keys_hex": [hex]?}`, with
-T/K/S as for `tv` and at least one of the four limits. It holds iff ALL of these hold:
+`{"a": "js", "t": T, "k": K, "s": S, "mode"?: "lenient", "depth": D?, "num": N?, "max_len": L?, "max_numbers": M?, "top": [types]?,
+"keys_hex": [hex]?}`, with T/K/S as for `tv` and at least one of the six limits. It holds iff ALL of these hold:
 - x = T(d[S:]) is valid UTF-8 and passes exactly `tv` json (one strict RFC 8259 document, nesting <= 64); with `"mode":
   "lenient"`, the grammar of the `json` atom instead (RFC 8259 plus the NaN, Infinity and -Infinity literals, which then count as
   number tokens). Strict is the default and is never written, so a strict profile's canonical form has no `mode`;
 - `depth` (0..64): the open containers at the deepest point of x are <= D (a scalar document is 0, `{}` and `[]` are 1);
 - `num` (1..4096): every number token of x has <= N raw bytes (sign, fraction and exponent count);
+- `max_len` (1..65536): x (the DECODED document) has <= L bytes;
+- `max_numbers` (1..65536): x has <= M number tokens (in lenient mode NaN, Infinity and -Infinity count);
 - `top` (a subset of array, bool, null, number, object, string): x is an object and every top-level value's type is in `top`;
 - `keys_hex` (1..64 keys of 0..64 bytes, lowercase hex): x is an object and every top-level key's RAW token bytes (between the
   quotes, escapes not decoded, so `"\u0061"` and `"a"` are different keys) are in `keys_hex`. Nested keys and values are not
@@ -80,13 +82,18 @@ strict first: the first menu setting (T, then K ascending, then start) on which 
 there is none, the first setting on which every positive passes the `json` atom's grammar (the atom gets `"mode": "lenient"`).
 It returns the one canonical `js` atom to offer, with its limits from `fit_js`, or None. The caller adds it as a weak predicate,
 used only while a negative still passes.
-Fitting rule (`compile.fit_js`, called by `offer_js`): on the decoded positives under the chosen (T, K, S) and mode, depth = the max; num = the longest number token (left out when no positive has a number, or when one is over 4,096 bytes: never clamped) (with `num` left out, a document with numbers is not refused for them: limits only narrow); top = the union of
+Fitting rule (`compile.fit_js`, called by `offer_js`): on the decoded positives under the chosen (T, K, S) and mode, depth = the max; num = the longest number token (left out when no positive has a number, or when one is over 4,096 bytes: never clamped) (with `num` left out, a document with numbers is not refused for them: limits only narrow); max_len = the longest decoded
+positive (left out over 65,536 bytes); max_numbers = the most number tokens in one positive (left out when no positive has a number
+or over 65,536); never clamped; top = the union of
 top-level value types and keys_hex = the union of raw top-level keys, both only when every positive is an object; keys_hex is
 left out, not cut, above 64 keys or a key over 64 bytes. Parameters come from positives only. Lenient mode is offered only when
 strict `tv` json fails on some positive under every menu setting and the lenient grammar holds on all of them (one positive with a
 NaN literal is enough); lenient reuses the `json` atom's supplied grammar, so it adds no supplied knowledge. Report every result that uses `js`
 with "js atom: JSON-specific designer knowledge (menu rev 3), selected on one dev family". Honest limit: `keys_hex` learns the key
-vocabulary of the dev split, so positives with unseen top-level keys are missed; depth/num/top reject only structural outliers.
+vocabulary of the dev split, so positives with unseen top-level keys are missed; depth/num/top reject only structural outliers;
+max_len/max_numbers reject documents larger than every positive. The size bound (`max_len`, `max_numbers`) was added AFTER seeing
+false positives on one dev family's stub-gate holdout (strict JSON inside the other limits, about 4.3 kB with about 4,300 numbers):
+it is SELECTED-ON that dev family's stub holdout, and is reported so.
 On TCP a `js` atom needs a lenfield frame, like `tv`.
 
 ## Cost (CF condition 3; in every compile report as `cost`)

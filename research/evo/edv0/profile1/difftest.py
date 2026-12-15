@@ -7,7 +7,7 @@ Generates random profiles over EVERY atom kind (len_ge/len_le/eq/in/mask/range/b
 start and end anchored, UDP clauses, TCP lenfield-framed and fixed-frame clauses, UDP and TCP lookup entries, exact and NEAR),
 each derived from a random template message so atoms often hold, and inputs that are the template, single-byte mutations,
 truncations, extensions and random bytes. --js (menu rev 3) adds js atoms (strict or lenient; fit_js on the template, then
-loosened or tightened) and JSON-heavy templates; without it a seed gives the same profiles and cases as before js existed. All profiles are compiled into one copy of TREE; a generated Go test evaluates each
+loosened or tightened, including the max_len / max_numbers size bound) and JSON-heavy templates; without it a seed gives the same profiles and cases as before js existed. All profiles are compiled into one copy of TREE; a generated Go test evaluates each
 input against its own label's compiled rules (UDP: the rule functions; TCP: the label's stream parser fed the whole payload)
 and requires the answer to equal compile.matches on every case. Writes WORK/difftest.json."""
 import argparse
@@ -66,8 +66,22 @@ def js_sibling(rnd, d, t):
         v = json.loads(x)
     except (TypeError, ValueError):
         return d
-    r = rnd.randrange(6)
-    if isinstance(v, dict) and v and r < 3:
+    r = rnd.randrange(7)
+    if r == 6:  # size bound: the same document grown (doubled, more numbers, ONE more number), or a scalar turned into a number
+        q = rnd.randrange(4)
+        if q == 0:
+            v = [v, v]
+        elif q == 1:
+            v = dict(v, n=0) if isinstance(v, dict) else (v + [0] if isinstance(v, list) else [v, 0])  # exactly one more number
+        elif q == 2:
+            v = dict(v, n=[1, 2]) if isinstance(v, dict) else [v] + [rnd.randrange(10)] * rnd.randrange(1, 4)
+        else:  # same length, one more number token (a type change too: only when top is absent does it isolate max_numbers)
+            doc = json.dumps(v, separators=(",", ":"))
+            for a, b in (("true", "1234"), ("null", "1234"), ("false", "12345"), ('"kk"', "1234")):
+                if a in doc:
+                    return js_encode(doc.replace(a, b, 1).encode(), t)
+            return js_encode(doc.encode(), t)
+    elif isinstance(v, dict) and v and r < 3:
         k = rnd.choice(sorted(v))
         if r == 0:
             del v[k]
@@ -93,13 +107,14 @@ def js_atom(rnd, d):
         k = 0x5A if t in ("xor", "autokey") else 0
         x = C.tv_decode(t, k, bytes(d))
         try:
-            if x is not None and x.decode("utf-8") is not None and C.is_json(x):
+            if x is not None and x.decode("utf-8") is not None and C.is_json(x, strict=False):
                 fit = C.fit_js([x])
+                strict = C.is_json(x, strict=True)
                 break
         except UnicodeDecodeError:
             pass
     a = {"a": "js", "t": t, "k": k, "s": 0}
-    if rnd.random() < .4:
+    if rnd.random() < .4 or (fit is not None and not strict):  # a document with NaN/Infinity gets a fitted LENIENT atom
         a["mode"] = "lenient"
     if fit is None:
         a.update(depth=rnd.randrange(0, 4), num=rnd.randrange(1, 9))
@@ -109,13 +124,21 @@ def js_atom(rnd, d):
         a["depth"] -= 1
     if "num" in a and rnd.random() < .3:
         a["num"] = max(1, a["num"] - rnd.randrange(1, 3))
+    if "max_len" in a and rnd.random() < .3:
+        a["max_len"] = max(1, a["max_len"] + rnd.randrange(-3, 3))
+    if "max_numbers" in a and rnd.random() < .3:
+        a["max_numbers"] = max(1, a["max_numbers"] + rnd.randrange(-2, 2))
     if "top" in a and len(a["top"]) > 1 and rnd.random() < .3:
         a["top"] = a["top"][1:]
     if "keys_hex" in a and len(a["keys_hex"]) > 1 and rnd.random() < .3:
         a["keys_hex"] = a["keys_hex"][1:]
     if rnd.random() < .3:
-        a.pop(rnd.choice([f for f in ("depth", "num", "top", "keys_hex") if f in a]))
-    if not any(f in a for f in ("depth", "num", "top", "keys_hex")):
+        a.pop(rnd.choice([f for f in ("depth", "num", "max_len", "max_numbers", "top", "keys_hex") if f in a]))
+    if rnd.random() < .4:  # often without max_len (and top), so a max_numbers refusal is not masked by a longer document
+        a.pop("max_len", None)
+        if rnd.random() < .5:
+            a.pop("top", None)
+    if not any(f in a for f in ("depth", "num", "max_len", "max_numbers", "top", "keys_hex")):
         a["depth"] = 64
     return a
 
