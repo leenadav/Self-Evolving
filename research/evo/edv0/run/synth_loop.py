@@ -95,8 +95,18 @@ def candidates(file_text, knowledge, cap=SY.CAP):
     if len(targets) != 1:
         log["abstain"] = "structure records name %d targets" % len(targets)
         return [], log
+    # a record whose own conjunction leaves negatives (STRUCT-0 "separated": false) is skipped: its rule would match labelled
+    # negatives by construction, so a charged build of it can only fail the dev check (PI 15 Dec; counts only in the log)
+    skip = [r for r in recs if r.get("separated") is False and not r.get("abstain")]
+    if skip:
+        log["skipped_not_separated"] = [{"cluster": bool(r.get("cluster")), "neg_fp": r.get("neg_fp"), "n_neg": r.get("n_neg"),
+                                         "n_pos": r.get("n_pos")} for r in skip]
+    recs = [r for r in recs if r not in skip]
     unsplit = [r for r in recs if not r.get("cluster") and not r.get("abstain")][:1]
     parts = [r for r in recs if r.get("cluster") and not r.get("abstain")][:SY.MAX_CLAUSES]
+    if skip and not unsplit and not parts:
+        log["abstain"] = "every structure record reports separated false (%d skipped)" % len(skip)
+        return [], log
     try:
         cl = SY.candidate_list(unsplit, parts, cap)
     except SY.Abstain as e:
