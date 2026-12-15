@@ -44,7 +44,6 @@ TV_VALIDATORS = ("json", "printable_balanced", "const_run")
 TV_CAP = 65536  # zlib / raw deflate output cap (menu: output_cap_bytes)
 JS_TYPES = ("array", "bool", "null", "number", "object", "string")  # menu rev 3 js.top value types
 JS_MAX_KEYS, JS_MAX_KEY_BYTES, JS_MAX_NUM = 64, 64, 4096
-JS_MAX_LEN = JS_MAX_NUMBERS = 65536  # js size bound: decoded document bytes / number-token count (the tv output cap)
 FRAMED = "go/internal/protocols/framed/profile1_rules.go"
 HOOK = "go/internal/engine/profile1_hook.go"
 DISPATCH = "go/internal/engine/dispatch.go"
@@ -159,10 +158,6 @@ def _atom(a):
             out["depth"] = _int(a["depth"], 0, 64, "js.depth")
         if "num" in a:
             out["num"] = _int(a["num"], 1, JS_MAX_NUM, "js.num")
-        if "max_len" in a:
-            out["max_len"] = _int(a["max_len"], 1, JS_MAX_LEN, "js.max_len")
-        if "max_numbers" in a:
-            out["max_numbers"] = _int(a["max_numbers"], 1, JS_MAX_NUMBERS, "js.max_numbers")
         if "top" in a:
             top = a["top"]
             if not isinstance(top, list) or not top or any(x not in JS_TYPES for x in top):
@@ -174,8 +169,8 @@ def _atom(a):
                     or any(not isinstance(h, str) or not re.fullmatch(r"(?:[0-9a-f]{2}){0,%d}" % JS_MAX_KEY_BYTES, h) for h in ks)):
                 raise ProfileError("js.keys_hex must list 1..%d raw keys of 0..%d lowercase hex bytes" % (JS_MAX_KEYS, JS_MAX_KEY_BYTES))
             out["keys_hex"] = sorted(set(ks))
-        if not {"depth", "num", "max_len", "max_numbers", "top", "keys_hex"} & set(out):
-            raise ProfileError("js needs at least one of depth, num, max_len, max_numbers, top, keys_hex (else use tv json)")
+        if not {"depth", "num", "top", "keys_hex"} & set(out):
+            raise ProfileError("js needs at least one of depth, num, top, keys_hex (else use tv json)")
         return out
     raise ProfileError("unknown atom %r" % k)
 
@@ -450,9 +445,9 @@ def tv_holds(a, d):
 def js_shape(x):
     """Structure of ONE valid JSON document x (call only after is_json(x, strict) holds; in lenient mode the NaN, Infinity and
     -Infinity literals are number tokens): (depth, longest number token,
-    is_object, top-level value types, raw top-level key tokens, number of number tokens). depth = open containers at the deepest point (scalar = 0);
+    is_object, top-level value types, raw top-level key tokens). depth = open containers at the deepest point (scalar = 0);
     a key token is the bytes between its quotes, escapes not decoded."""
-    depth = cur = maxnum = nums = 0
+    depth = cur = maxnum = 0
     top_types, top_keys, i, n = [], [], 0, len(x)
     is_obj = False
     expect_key = False  # inside a depth-1 object, at a key position
@@ -499,31 +494,24 @@ def js_shape(x):
         else:
             kind = "number"
             maxnum = max(maxnum, len(tok))
-            nums += 1
         if cur == 1 and is_obj:
             top_types.append(kind)
         i = j
-    return depth, maxnum, is_obj, top_types, top_keys, nums
+    return depth, maxnum, is_obj, top_types, top_keys
 
 
 def fit_js(xs):
     """Menu rev 3 fitting rule, shared by every arm: the js limits fitted on decoded positives xs (each a valid JSON document under
     the chosen (T, K, S) and mode: strict tv json, or lenient = the json atom's grammar, whose NaN/Infinity/-Infinity literals are
-    number tokens). Use offer_js() to choose (T, K, S) and the mode. depth = max; num = max number-token length (omitted if no number or over JS_MAX_NUM);
-    size bound: max_len = max decoded document bytes (omitted over JS_MAX_LEN), max_numbers = max count of number tokens (omitted
-    if no number or over JS_MAX_NUMBERS), each never clamped; top and keys_hex
+    number tokens). Use offer_js() to choose (T, K, S) and the mode. depth = max; num = max number-token length (omitted if no number or over JS_MAX_NUM); top and keys_hex
     only when every positive is an object; keys_hex omitted (not truncated) above JS_MAX_KEYS keys or JS_MAX_KEY_BYTES bytes a key.
-    Returns the fields {depth, num?, max_len?, max_numbers?, top?, keys_hex?} (merge them with t/k/s into {"a": "js", ...}), or None for no positives."""
+    Returns the fields {depth, num?, top?, keys_hex?} (merge them with t/k/s into {"a": "js", ...}), or None for no positives."""
     if not xs:
         return None
     shapes = [js_shape(x) for x in xs]
     out = {"depth": max(sh[0] for sh in shapes)}
     if 0 < max(sh[1] for sh in shapes) <= JS_MAX_NUM:  # over the cap: omitted, never clamped (a clamp would refuse a positive)
         out["num"] = max(sh[1] for sh in shapes)
-    if max(len(x) for x in xs) <= JS_MAX_LEN:  # size bound (selected after the wf-a stub-holdout FPs); omitted, never clamped
-        out["max_len"] = max(len(x) for x in xs)
-    if 0 < max(sh[5] for sh in shapes) <= JS_MAX_NUMBERS:
-        out["max_numbers"] = max(sh[5] for sh in shapes)
     if all(sh[2] for sh in shapes):
         out["top"] = sorted({t for sh in shapes for t in sh[3]}) or None
         if out["top"] is None:
@@ -579,11 +567,7 @@ def js_holds(a, d):
         return False
     if not is_json(x, strict=a.get("mode", "strict") == "strict"):
         return False
-    depth, maxnum, is_obj, types, keys, nums = js_shape(x)
-    if "max_len" in a and len(x) > a["max_len"]:
-        return False
-    if "max_numbers" in a and nums > a["max_numbers"]:
-        return False
+    depth, maxnum, is_obj, types, keys = js_shape(x)
     if "depth" in a and depth > a["depth"]:
         return False
     if "num" in a and maxnum > a["num"]:
@@ -739,9 +723,8 @@ def go_atom(a, var="d"):
         keys = "nil" if "keys_hex" not in a else "[]string{%s}" % ", ".join(
             '"%s"' % "".join("\\x%02x" % b for b in bytes.fromhex(h)) for h in a["keys_hex"])
         fn = "p1JSLenient" if a.get("mode") == "lenient" else "p1JS"
-        return '%s(%s, %d, "%s", %d, %d, %d, %d, %d, %d, %s)' % (fn, var, a["s"], a["t"], a["k"], a.get("depth", -1),
-                                                                a.get("num", -1), a.get("max_len", -1), a.get("max_numbers", -1),
-                                                                top, keys)
+        return '%s(%s, %d, "%s", %d, %d, %d, %d, %s)' % (fn, var, a["s"], a["t"], a["k"], a.get("depth", -1), a.get("num", -1),
+                                                        top, keys)
     raise ValueError(k)
 
 
@@ -938,20 +921,19 @@ var p1JSTypes = [...]string{"array", "bool", "null", "number", "object", "string
 
 // p1JS is the menu rev 3 JSON-structure atom: tv json on d[s:] (valid UTF-8, one strict RFC 8259 document), then the limits that
 // are set (a negative argument / nil = unset): depth = open containers at the deepest point <= depth; every number token <= num
-// bytes; maxLen: the decoded document is <= maxLen bytes; maxNumbers: at most maxNumbers number tokens; top (a bit mask over
-// p1JSTypes): the document is an object and every top-level value type is in the mask; keys: the document is an object and
-// every top-level key's raw token bytes (escapes not decoded) are in keys.
-func p1JS(d []byte, s int, kind string, k int, depth, num, maxLen, maxNumbers, top int, keys []string) bool {
-	return p1JSMode(d, s, kind, k, depth, num, maxLen, maxNumbers, top, keys, true)
+// bytes; top (a bit mask over p1JSTypes): the document is an object and every top-level value type is in the mask; keys: the
+// document is an object and every top-level key's raw token bytes (escapes not decoded) are in keys.
+func p1JS(d []byte, s int, kind string, k int, depth, num, top int, keys []string) bool {
+	return p1JSMode(d, s, kind, k, depth, num, top, keys, true)
 }
 
 // p1JSLenient is p1JS with mode "lenient": the json atom's grammar (RFC 8259 plus NaN, Infinity, -Infinity) instead of strict
 // tv json; those literals count as number tokens.
-func p1JSLenient(d []byte, s int, kind string, k int, depth, num, maxLen, maxNumbers, top int, keys []string) bool {
-	return p1JSMode(d, s, kind, k, depth, num, maxLen, maxNumbers, top, keys, false)
+func p1JSLenient(d []byte, s int, kind string, k int, depth, num, top int, keys []string) bool {
+	return p1JSMode(d, s, kind, k, depth, num, top, keys, false)
 }
 
-func p1JSMode(d []byte, s int, kind string, k int, depth, num, maxLen, maxNumbers, top int, keys []string, strict bool) bool {
+func p1JSMode(d []byte, s int, kind string, k int, depth, num, top int, keys []string, strict bool) bool {
 	if s > len(d) {
 		return false
 	}
@@ -959,10 +941,7 @@ func p1JSMode(d []byte, s int, kind string, k int, depth, num, maxLen, maxNumber
 	if !ok || !utf8.Valid(x) || !p1JSONMode(x, strict) {
 		return false
 	}
-	if maxLen >= 0 && len(x) > maxLen {
-		return false
-	}
-	cur, maxDepth, maxNum, nums := 0, 0, 0, 0
+	cur, maxDepth, maxNum := 0, 0, 0
 	isObj, expectKey := false, false
 	typeOK := func(t string) bool {
 		if top < 0 {
@@ -1055,7 +1034,6 @@ func p1JSMode(d []byte, s int, kind string, k int, depth, num, maxLen, maxNumber
 				if j-i > maxNum {
 					maxNum = j - i
 				}
-				nums++
 			}
 			if cur == 1 && isObj && !typeOK(t) {
 				return false
@@ -1067,9 +1045,6 @@ func p1JSMode(d []byte, s int, kind string, k int, depth, num, maxLen, maxNumber
 		return false
 	}
 	if num >= 0 && maxNum > num {
-		return false
-	}
-	if maxNumbers >= 0 && nums > maxNumbers {
 		return false
 	}
 	if (top >= 0 || keys != nil) && !isObj {

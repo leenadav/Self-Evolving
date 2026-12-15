@@ -261,8 +261,7 @@ class JSAtom(unittest.TestCase):
     def test_fit_js(self):
         xs = [b'{"op": 1, "id": "a"}', b'{"op": 123, "x": [1, {"y": 2}]}']
         f = C.fit_js(xs)
-        self.assertEqual(f, {"depth": 3, "num": 3, "max_len": 31, "max_numbers": 3, "top": ["array", "number", "string"],
-                             "keys_hex": ["6964", "6f70", "78"]})
+        self.assertEqual(f, {"depth": 3, "num": 3, "top": ["array", "number", "string"], "keys_hex": ["6964", "6f70", "78"]})
         a = self.js(**f)
         self.assertTrue(all(C.js_holds(a, x) for x in xs))  # fitted limits hold on every positive
         self.assertNotIn("top", C.fit_js([b"{}", b"[1]"]))  # not every positive is an object
@@ -274,31 +273,6 @@ class JSAtom(unittest.TestCase):
         self.assertNotIn("keys_hex", C.fit_js([b'{"%s": 1}' % (b"k" * 65)]))  # a key over the cap: omitted, not truncated
         self.assertNotIn("keys_hex", C.fit_js([("{%s}" % ",".join('"k%d":1' % i for i in range(65))).encode()]))
         self.assertIsNone(C.fit_js([]))
-
-    def test_size_bound(self):
-        # max_len / max_numbers: fitted as the positives' maxima, never clamped; a strict document inside every other limit but
-        # larger than every positive is refused (the case that motivated the bound; selected after a dev stub-holdout read)
-        xs = [b'{"a": [1, 2], "b": "x"}', b'{"a": [3], "b": "yy"}']
-        f = C.fit_js(xs)
-        self.assertEqual((f["max_len"], f["max_numbers"]), (23, 2))
-        a = self.js(**f)
-        self.assertTrue(all(C.js_holds(a, x) for x in xs))
-        self.assertFalse(C.js_holds(a, b'{"a": [1, 2, 3], "b": "x"}'))  # one more number (also longer)
-        self.assertFalse(C.js_holds(a, b'{"a": [1, 2], "b": "xxxx"}'))  # same numbers, longer
-        self.assertTrue(C.js_holds(self.js(depth=2, max_numbers=2), b'{"a": [1, 2], "b": "xxxx"}'))
-        self.assertFalse(C.js_holds(self.js(depth=2, max_numbers=1), b'{"a": [1, 2]}'))
-        self.assertTrue(C.js_holds(self.js(depth=2, max_len=13), b'{"a": [1, 2]}'))
-        self.assertFalse(C.js_holds(self.js(depth=2, max_len=12), b'{"a": [1, 2]}'))
-        lx = [b'{"a": NaN, "b": [Infinity, -Infinity]}']  # lenient literals count as number tokens
-        self.assertEqual(C.fit_js(lx)["max_numbers"], 3)
-        self.assertNotIn("max_numbers", C.fit_js([b'{"a": true}']))
-        big = [b"[" + b" " * (C.JS_MAX_LEN - 1) + b"]"]
-        self.assertNotIn("max_len", C.fit_js(big))  # over the cap: omitted, not clamped
-        self.assertEqual(C.fit_js([big[0][1:]])["max_len"], C.JS_MAX_LEN)
-        for bad in ({"max_len": 0}, {"max_len": C.JS_MAX_LEN + 1}, {"max_numbers": 0}, {"max_numbers": C.JS_MAX_NUMBERS + 1}):
-            with self.assertRaises(C.ProfileError):
-                C._atom(dict({"a": "js", "t": "id", "s": 0}, **bad))
-        self.assertEqual(C._atom({"a": "js", "t": "id", "s": 0, "max_len": 5})["max_len"], 5)  # a size bound alone is a limit
 
     def test_keys_hex_order_is_byte_order(self):
         rnd = random.Random(9)  # the Go helper binary-searches keys in canonical (hex-sorted) order
@@ -334,7 +308,7 @@ class JSAtom(unittest.TestCase):
             C.apply(t, [js])
             with open(os.path.join(t, C.FRAMED)) as f:
                 go = f.read()
-            self.assertIn('p1JS(d, 0, "id", 0, 2, -1, -1, -1, 8, []string{"\\x61", "\\x62"})', go)
+            self.assertIn('p1JS(d, 0, "id", 0, 2, -1, 8, []string{"\\x61", "\\x62"})', go)
             self.assertIn("func p1JS(", go)
         finally:
             shutil.rmtree(tmp)

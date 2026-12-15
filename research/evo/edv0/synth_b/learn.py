@@ -280,7 +280,7 @@ def _tv_atom(p):
     return a
 
 
-JS_LIMITS = ("depth", "num", "max_len", "max_numbers", "top", "keys_hex")  # every js limit compile.fit_js may set
+JS_LIMITS = ("depth", "num", "top", "keys_hex")  # every js limit compile.fit_js sets (menu rev 3, compile.py cda98c2d)
 
 
 def _js_atom(p):

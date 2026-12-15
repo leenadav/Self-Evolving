@@ -196,7 +196,7 @@ class JSAtom(unittest.TestCase):
             learn.configure()
 
     def test_js_carries_every_offered_limit(self):
-        # the learner passes on EVERY limit compile.offer_js / fit_js sets (incl. the size bound), not a fixed subset
+        # the learner passes on EVERY limit compile.offer_js / fit_js sets, not a fixed subset
         rows = self.rows()
         try:
             learn.configure(tolerance="0", js="on")
@@ -205,8 +205,6 @@ class JSAtom(unittest.TestCase):
             atoms = [a for c in learn.to_profile1(prof)["clauses"] for a in c["atoms"] if a["a"] == "js"]
             self.assertEqual(len(atoms), 1)
             self.assertEqual(learn._p1()._atom(atoms[0]), want)
-            self.assertIn("max_len", atoms[0])
-            self.assertIn("max_numbers", atoms[0])
         finally:
             learn.configure()
 

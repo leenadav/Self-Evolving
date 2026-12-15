@@ -110,13 +110,11 @@ def payload_d():
 
 
 def profile_d(keys):
-    """16 clauses (the clause cap), each ONE js atom (16 = the decode-atom cap) with every limit set: depth, num, max_len and
-    max_numbers (both at their caps, so they hold), top and
+    """16 clauses (the clause cap), each ONE js atom (16 = the decode-atom cap) with every limit set: depth, num, top and
     keys_hex at 63 keys of 64 bytes (the key that is left out comes last in the payload), so every atom scans, checks and
     binary-searches the whole document before it fails, and the rule evaluates all 16."""
     allowed = sorted(k.hex() for k in keys[:63])
-    clauses = [{"transport": "udp", "atoms": [{"a": "js", "t": "id", "s": 0, "depth": 1 + c, "num": 1, "max_len": C.JS_MAX_LEN,
-                                               "max_numbers": C.JS_MAX_NUMBERS, "top": ["number", "string"],
+    clauses = [{"transport": "udp", "atoms": [{"a": "js", "t": "id", "s": 0, "depth": 1 + c, "num": 1, "top": ["number", "string"],
                                                "keys_hex": allowed}]} for c in range(16)]
     return {"schema": C.SCHEMA, "label": "p1-worst-d", "clauses": clauses, "lookup": []}
 
@@ -133,11 +131,9 @@ def payload_e():
 
 def profile_e():
     """16 clauses (the cap) of one js atom each (the decode-atom cap) under zlib, depth 63/64 and num 4096..4089: all 16 inflate,
-    validate and scan the whole output, then fail on the 4,097-byte number (half of them in lenient mode); max_len (cap) and
-    max_numbers (>= the 15 numbers) hold, so they never stop the scan early."""
+    validate and scan the whole output, then fail on the 4,097-byte number (half of them in lenient mode)."""
     return {"schema": C.SCHEMA, "label": "p1-worst-e", "lookup": [],
-            "clauses": [{"transport": "udp", "atoms": [dict({"a": "js", "t": "zlib", "s": 0, "depth": 63 + c % 2, "num": 4096 - c // 2,
-                                                                  "max_len": C.JS_MAX_LEN, "max_numbers": 15 + c // 4},
+            "clauses": [{"transport": "udp", "atoms": [dict({"a": "js", "t": "zlib", "s": 0, "depth": 63 + c % 2, "num": 4096 - c // 2},
                                                             **({"mode": "lenient"} if c % 4 >= 2 else {}))]}
                         for c in range(16)]}
 
@@ -166,9 +162,6 @@ def js_cases():
     datas.append(("zlib", 0, zlib.compress(b"[" + b"0," * 32767 + b"0]")))  # just over the 64 KiB cap
     allk = sorted(k.hex() for k in k64[:64])
     limits = [{"depth": 0}, {"depth": 1}, {"depth": 63}, {"depth": 64}, {"num": 1}, {"num": 4095}, {"num": 4096},
-              {"max_len": 1}, {"max_len": 2}, {"max_len": 8}, {"max_len": 4106}, {"max_len": 4107}, {"max_len": 65535},
-              {"max_len": 65536}, {"max_numbers": 1}, {"max_numbers": 2}, {"max_numbers": 32767}, {"max_numbers": 32768},
-              {"max_numbers": 65536}, {"max_len": 9, "max_numbers": 1, "depth": 1},
               {"top": ["number"]}, {"top": ["array", "bool", "null", "number", "object", "string"]}, {"top": ["string"]},
               {"keys_hex": ["61"]}, {"keys_hex": [b"\\u0061".hex()]}, {"keys_hex": [b'a\\"b'.hex(), b"a\\\\".hex()]},
               {"keys_hex": allk}, {"keys_hex": allk[:63]}, {"keys_hex": ["6e"]}, {"keys_hex": ["7a" * 64]},
@@ -190,9 +183,8 @@ def go_js_cases(cases):
     for a, d, want in cases:
         top = -1 if "top" not in a else sum(1 << C.JS_TYPES.index(x) for x in a["top"])
         keys = "nil" if "keys_hex" not in a else "[]string{%s}" % ", ".join(lit(bytes.fromhex(h)) for h in a["keys_hex"])
-        out.append('\t{%s, "%s", %d, %d, %d, %d, %d, %d, %s, %s, %s},' % (lit(d), a["t"], a["k"], a.get("depth", -1),
-                                                                        a.get("num", -1), a.get("max_len", -1),
-                                                                        a.get("max_numbers", -1), top, keys, "true" if a.get("mode") == "lenient" else "false",
+        out.append('\t{%s, "%s", %d, %d, %d, %d, %s, %s, %s},' % (lit(d), a["t"], a["k"], a.get("depth", -1), a.get("num", -1),
+                                                                top, keys, "true" if a.get("mode") == "lenient" else "false",
                                                                 "true" if want else "false"))
     return "\n".join(out)
 
