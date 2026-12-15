@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.25, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.26, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -284,6 +284,15 @@ negatives. Nothing else about F reaches it. The synthesis setting is `--synth au
   - That figure comes from **single-site knockouts** (DK5 dev set, the prB OFF arm, acq_metrics.py, PR #476). A whole
     family may cost more.
   - An arm that stops on the CPU backstop is flagged **"cpu-capped"** in every table.
+- **Whole-family dev evidence for the cap, cited without changing it** (Engineer CAP-1,
+  /mnt/project-files/edv0/cap1/CAP1_RESULT.md, sha 98d717a1…; via the PI, 15 Dec). On a counted-shaped dev run (rev-2
+  stack, go_only tree):
+  - The gap's ledger CPU was 1,020 s and 1,045 s on wf-b, and 3,888 s on wf-a. That is 39% of the 10,000 s backstop, and
+    acquisition took 3,647 s of it.
+  - Every run used 63 of the 64 checks. The cap is reached, not exceeded.
+  - The first synthesis candidate came at 302 s (wf-b) and 1,188 s (wf-a).
+  - **Limits:** the drawn family may cost more than these two dev families. The checks cap is near-binding, so a
+    candidate that would come after check 64 is never tried; the report states this beside any FAILED outcome.
   - The backstop is never raised after a result.
 - **Charging:** an arm that hangs is charged the full cap. An arm found over the cap and not charged makes the run VOID
   (§B8).
