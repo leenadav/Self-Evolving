@@ -57,6 +57,13 @@ class CountedCli(unittest.TestCase):
         self.refused("needs --infer-structure", "--gate", "isolated", "--synth", "auto", "--dev-projection", "engine",
                      "--structure-source", "staged")
 
+    def test_auto_needs_the_traffic_pin(self):
+        """F4 (FREEZE-ALLOW-1): a counted --synth auto run pins its own --traffic file (path + sha) for STRUCT-0."""
+        base = ("--gate", "isolated", "--synth", "auto", "--dev-projection", "engine", "--infer-structure", "--structure-source", "staged")
+        self.refused("needs --structure-traffic-pin", *base)
+        self.refused("must be the run's --traffic", *(base + ("--structure-traffic-pin", "/x/other.jsonl", "0" * 64)))
+        self.refused("--structure-traffic-pin needs --infer-structure", "--structure-traffic-pin", os.devnull, "0" * 64)
+
 
 class CountedRun(unittest.TestCase):
     setUp = TR.EDv0Toy.setUp
