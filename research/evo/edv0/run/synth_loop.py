@@ -117,7 +117,8 @@ def candidates(file_text, knowledge, cap=SY.CAP):
         supplied = ["transform_menu"] if any(a["a"] in DECODE for x in doc["clauses"] for a in x["atoms"]) else []
         out.append({"candidate_id": "s" + hashlib.sha256(diff.encode()).hexdigest()[:16], "diff": diff, "template": TEMPLATE,
                     "meta": {"value": None, "value_source": "synth", "lib_freq": 0, "synth_id": c["id"], "synth_rank": c["rank"],
-                             "synth_source": c.get("source"), "dropped": len(dropped), "supplied": supplied,
+                             "synth_source": c.get("source"), "dropped": len(dropped),
+                             "dropped_why": SY.dropped_why(dropped), "supplied": supplied,
                              "capacity_high": c["capacity_high"], "profile_sha256": P1.sha256_profile(doc),
                              "dispatch": rep["labels"][0]["dispatch"] if rep["labels"] else {},
                              "inputs": {"value": "acquired", "label": "supplied"}}})
