@@ -13,7 +13,7 @@ What v2 changes, only when criteria/backend.json has "holdout_scope": "v2" (the 
      excluded cases leave the replay input and retention; every other frozen case stays under the exact comparator.
   2. Own-input rows. A held-out row may carry "input" (a frozen-case-shaped input: kind and its fields, no id, label or expected)
      instead of a source case id. Those rows are replayed in the same build-replay job, under opaque ids that are shuffled with
-     the frozen cases by a KH-private salt (gate/private, hash in criteria), so position does not tell a held-out row from a frozen case.
+     the frozen cases by a KH-private salt (gate/private scope file, its hash in criteria), so position does not tell a held-out row from a frozen case.
      Their labels are opaque tokens (criteria "f_label": F's token; any other label is a negative or decoy). Inputs and labels
      stay gate-side: never in a learner-visible path or reason.
      Label-level retention on own-input rows (dev and holdout split alike): a row whose label changed from the parent and is not
@@ -101,15 +101,27 @@ def parse_rows(lines, f_label):
     return v1, own
 
 
-def check_salt(raw, sha, crit):
-    """The opaque-id salt is read from gate/private, never from the criteria (learner-readable), and is hash-frozen there."""
-    if "opaque_salt" in crit:
-        raise ScopeError("salt-in-criteria")
+PRIVATE_KEYS = ("holdout_file", "exclude_file", "exclude_sha256", "exclude_min", "f_label", "opaque_salt", "f_holdout_min",
+                "neg_min", "dev_min")
+
+
+def load_private(raw, sha, crit):
+    """GATE-PRIV-1: every v2 parameter lives in gate/private (0600, gate uid), never in the criteria (criteria/ is 0644 in the
+    learner's read-only gate/ bind). The public criteria carry only the scope flag, the private file's name and its sha256."""
+    leaked = sorted(k for k in PRIVATE_KEYS if k in crit)
+    if leaked:
+        raise ScopeError("private-key-in-criteria")
     if not isinstance(sha, str) or hashlib.sha256(raw).hexdigest() != sha:
-        raise ScopeError("salt-changed")
-    if len(raw) < 16:
+        raise ScopeError("scope-changed")
+    try:
+        scope = json.loads(raw)
+    except ValueError:
+        raise ScopeError("scope-shape")
+    if not isinstance(scope, dict) or sorted(scope) != sorted(PRIVATE_KEYS):
+        raise ScopeError("scope-shape")
+    if not isinstance(scope["opaque_salt"], str) or len(scope["opaque_salt"]) < 16:
         raise ScopeError("salt-too-short")
-    return raw.decode("utf-8")
+    return scope
 
 
 def check_token(f_label, cases, family_of):

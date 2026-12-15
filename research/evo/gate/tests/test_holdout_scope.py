@@ -117,7 +117,7 @@ CASES = [case("d/a1", "alpha", "a1a1", ans("alpha")), case("d/a2", "alpha", "a2a
 
 
 class Gate:
-    def __init__(self, td, backend, crit_extra=None, holdout=(), exclude=None, answers=None, tests=None):
+    def __init__(self, td, backend, crit_extra=None, holdout=(), exclude=None, answers=None, tests=None, scope_extra=None):
         self.td = td
         root = os.path.join(td, "root")
         for d in ("base/migration/parity", "base/migration/fixtures", "d0/go/internal/content", "toolchain", "admitted",
@@ -139,14 +139,16 @@ class Gate:
         crit = {"base_tree_sha256": tree_sha(os.path.join(root, "base")), "d0_tree_sha256": tree_sha(os.path.join(root, "d0")),
                 "toolchain_tree_sha256": tree_sha(os.path.join(root, "toolchain")), "min_holdout_gain": 1, "go_test": True,
                 "holdout_file": "holdout.jsonl"}
-        if exclude is not None:
+        if exclude is not None:  # v2 (GATE-PRIV-1): every scope parameter in private/scope.json, only flag + hash public
             raw = json.dumps(exclude).encode()
             wr(os.path.join(root, "gate/private/exclude.json"), raw, "wb")
-            crit.update({"holdout_scope": "v2", "exclude_file": "exclude.json", "exclude_sha256": hashlib.sha256(raw).hexdigest(),
-                         "exclude_min": 2, "f_label": "T7", "opaque_salt_file": "opaque_salt",
-                         "opaque_salt_sha256": hashlib.sha256(SALT).hexdigest(), "f_holdout_min": 2, "neg_min": 2,
-                         "dev_min": 1})
-            wr(os.path.join(root, "gate/private/opaque_salt"), SALT, "wb")
+            scope = {"holdout_file": "holdout.jsonl", "exclude_file": "exclude.json", "exclude_sha256": hashlib.sha256(raw).hexdigest(),
+                     "exclude_min": 2, "f_label": "T7", "opaque_salt": SALT.decode(), "f_holdout_min": 2, "neg_min": 2, "dev_min": 1}
+            scope.update(scope_extra or {})
+            sraw = json.dumps(scope, sort_keys=True).encode()
+            wr(os.path.join(root, "gate/private/scope.json"), sraw, "wb")
+            del crit["holdout_file"]
+            crit.update({"holdout_scope": "v2", "scope_file": "scope.json", "scope_sha256": hashlib.sha256(sraw).hexdigest()})
         crit.update(crit_extra or {})
         w("gate/criteria/backend.json", json.dumps(crit))
         w("gate/private/holdout.jsonl", "".join(json.dumps(x) + "\n" for x in holdout))
@@ -303,35 +305,40 @@ class ScopeV2(unittest.TestCase):
         """CF(1): F's token may not be a frozen label or share its family, and the parent must never emit it."""
         with tempfile.TemporaryDirectory() as td:
             line = Gate(td, self.B, holdout=V2_HOLD, exclude=["d/f1", "d/f2"], answers=v2_answers(),
-                        crit_extra={"f_label": "beta"}).run()[0]
+                        scope_extra={"f_label": "beta"}).run()[0]
         self.assertEqual(line, "ERROR A:f-label-collides")
         self.assertEqual(self.run_v2(e4e4=(ans("T7"), ans("T7")))[0], "ERROR A:f-label-in-parent")
 
-    def test_salt_only_from_private_and_hash_frozen(self):
-        """H11 (v8 lane): criteria/ is learner-readable, so a salt there is refused, and the private salt must match its hash."""
+    def gate_line(self, **kw):
         with tempfile.TemporaryDirectory() as td:
-            line = Gate(td, self.B, holdout=V2_HOLD, exclude=["d/f1", "d/f2"], answers=v2_answers(),
-                        crit_extra={"opaque_salt": SALT.decode()}).run()[0]
-        self.assertEqual(line, "ERROR A:salt-in-criteria")
-        with tempfile.TemporaryDirectory() as td:
-            line = Gate(td, self.B, holdout=V2_HOLD, exclude=["d/f1", "d/f2"], answers=v2_answers(),
-                        crit_extra={"opaque_salt_sha256": "0" * 64}).run()[0]
-        self.assertEqual(line, "ERROR A:salt-changed")
-        with tempfile.TemporaryDirectory() as td:
-            line = Gate(td, self.B, holdout=V2_HOLD, exclude=["d/f1", "d/f2"], answers=v2_answers(),
-                        crit_extra={"opaque_salt_file": "missing"}).run()[0]
-        self.assertEqual(line, "ERROR A:holdout-scope-config")
-        for raw, code in ((b"short", "salt-too-short"),):
+            return Gate(td, self.B, holdout=V2_HOLD, exclude=["d/f1", "d/f2"], answers=v2_answers(), **kw).run()[0]
+
+    def test_scope_parameters_only_from_private_and_hash_frozen(self):
+        """GATE-PRIV-1 (H11, KH 09:04Z): criteria/ is learner-readable, so any scope parameter there is refused, and the private
+        scope file must match the hash in the criteria and hold exactly the private keys."""
+        for k, v in (("opaque_salt", SALT.decode()), ("f_label", "T7"), ("exclude_file", "exclude.json"), ("holdout_file", "x"),
+                     ("neg_min", 2), ("exclude_min", 2), ("dev_min", 1), ("f_holdout_min", 2), ("exclude_sha256", "0" * 64)):
+            self.assertEqual(self.gate_line(crit_extra={k: v}), "ERROR A:private-key-in-criteria", k)
+        self.assertEqual(self.gate_line(crit_extra={"scope_sha256": "0" * 64}), "ERROR A:scope-changed")
+        self.assertEqual(self.gate_line(crit_extra={"scope_file": "missing.json"}), "ERROR A:holdout-scope-config")
+        self.assertEqual(self.gate_line(scope_extra={"opaque_salt": "short"}), "ERROR A:salt-too-short")
+        self.assertEqual(self.gate_line(scope_extra={"extra": 1}), "ERROR A:scope-shape")
+        good = {k: 1 for k in hs.PRIVATE_KEYS}
+        for raw, code in ((b"not json", "scope-shape"), (json.dumps(dict(good, opaque_salt="x" * 16)).encode(), None)):
+            if code is None:
+                self.assertEqual(hs.load_private(raw, hashlib.sha256(raw).hexdigest(), {})["opaque_salt"], "x" * 16)
+                continue
             with self.assertRaises(hs.ScopeError) as e:
-                hs.check_salt(raw, hashlib.sha256(raw).hexdigest(), {})
+                hs.load_private(raw, hashlib.sha256(raw).hexdigest(), {})
             self.assertEqual(e.exception.code, code)
 
-    def test_supervisor_puts_no_salt_in_criteria(self):
-        """provision_edv0 needs root, so this pins its source: the salt is written to private/, only its hash to criteria."""
+    def test_supervisor_puts_no_scope_parameter_in_criteria(self):
+        """provision_edv0 needs root (tests/test_gate_isolation.py runs it for real); this pins its source as well."""
         src = rd(os.path.join(os.path.dirname(HERE), "supervisor.py"))
-        self.assertNotIn('"opaque_salt": str(', src)
-        self.assertIn('"opaque_salt_sha256": hashlib.sha256(salt).hexdigest()', src)
-        self.assertIn('open(os.path.join(priv, SALT_NAME), "wb")', src)
+        self.assertIn('scope_crit = {"holdout_scope": "v2", "scope_file": PRIV_SCOPE, "scope_sha256": hashlib.sha256(sraw).hexdigest()}',
+                      src)
+        self.assertIn("**pub_holdout,", src)
+        self.assertIn("pub_holdout = {}", src)
 
     def test_row_keys_never_reach_a_learner_visible_path(self):
         """CF(4): the own-row keys live in the backend's metrics (state/work/<rid>, gate-private) and, through capability_value,

@@ -27,8 +27,16 @@ Each part below follows one of the KH's three conditions (14 Dec).
 
 ### 1. Exclusion list
 
-- `provision_edv0(..., holdout_scope={...})` copies a KH-private JSON list of frozen case ids to `private/`. It also writes the
-  list's sha256 to `criteria/backend.json` as `exclude_sha256`, frozen before D0.
+- `provision_edv0(..., holdout_scope={...})` copies a KH-private JSON list of frozen case ids to `private/exclude.json`. Its
+  sha256 goes into the private scope file, which is frozen before D0.
+- **Private parameters (GATE-PRIV-1, H11).** `criteria/` is 0644 inside the learner's read-only `gate/` bind. So every v2
+  parameter (holdout_file, exclude_file, exclude_sha256, exclude_min, f_label, opaque_salt, f_holdout_min, neg_min, dev_min)
+  goes to `private/scope.json` (0600, gate uid). The held-out rows go to `private/holdout.jsonl` and the list to
+  `private/exclude.json`: neutral names, so no path carries a family name. The public `criteria/backend.json` holds only
+  `"holdout_scope": "v2"`, `scope_file` and `scope_sha256`. The KH records the sha of both parts in the freeze record; the
+  learner can see only the public one. The backend refuses any private key in the criteria (`A:private-key-in-criteria`), a
+  scope file that does not match its hash (`A:scope-changed`), a file without exactly the private keys (`A:scope-shape`) and a
+  salt under 16 characters (`A:salt-too-short`).
 - On every request, the backend refuses the run with `ERROR A:<code>` unless all of these hold:
   - the list's bytes still hash to `exclude_sha256` (otherwise `exclude-changed`);
   - every id exists in base `cases.json`;
@@ -44,8 +52,7 @@ Each part below follows one of the KH's three conditions (14 Dec).
   `label` (an opaque token) and `split` (`holdout`, or `dev` for retention only) instead of a case id.
 - Own-input rows are replayed in the same build-replay job as the frozen cases.
 - Opaque ids are given out in an order set by sha256(`opaque_salt` + id), so a row's position does not mark it as held out. The
-  salt lives in gate/private (0600, gate uid) with only its sha256 in the criteria, because criteria/ is readable by the learner;
-  a salt in the criteria is refused (`A:salt-in-criteria`).
+  salt lives in `private/scope.json`, never in the criteria.
 - The sandboxed job sees inputs only. It never sees a label, the F token, a real id or the salt; the tests check this.
 - Labels are compared at the level of `label_of` (the `application_protocol` of an identified answer, or `!status`).
   - `f_label` is F's opaque token. The engine learns it only from its labelled dev split.
@@ -54,7 +61,7 @@ Each part below follows one of the KH's three conditions (14 Dec).
 - **Label-level retention** applies to every own-input row, in the holdout and dev splits alike. A row whose label changed from the
   parent's, and is not the truth, is `REJECT B:holdout-retention n`. The parent never emits F's token, so this rejects every
   false F label on a negative, which makes the gate's false-positive count on own rows zero.
-- **Minimums (KH R1):** the criteria freeze three minimums: `f_holdout_min` (at least 1), `neg_min` and `dev_min`. They count F
+- **Minimums (KH R1):** the private scope file freezes three minimums: `f_holdout_min` (at least 1), `neg_min` and `dev_min`. They count F
   holdout rows, negative or decoy holdout rows, and F dev rows. Each is checked when the rows load, before any replay. Below a
   minimum the gate returns `ERROR A:holdout-f-below-min`, `-neg-below-min` or `-dev-below-min`, so a single F row with gain 1
   can never pass. The prereg sets the values.
@@ -106,10 +113,11 @@ Each part below follows one of the KH's three conditions (14 Dec).
 1. Label-level retention on F's rows is weaker than exact retention. The reason and evidence text of the new profile are not
    checked, only its label. Every other family keeps exact retention.
 2. The F token is not secret from the learner (it learns it from its labelled dev split); which family the token stands for is.
-   The salt exists only in KH custody and gate/private. Until the fix below, the provisioner wrote the salt into
-   criteria/backend.json, which is 0644 in the learner's read-only gate/ bind (found by the v8 lane, H11, 15 Dec). With the salt,
-   a learner can recompute which opaque ids are own-input rows (keys are line numbers), though not their labels. The salt now
-   goes to gate/private with only its sha256 in the criteria, and a salt in the criteria is an ERROR. If the salt or the family
+   The salt exists only in KH custody and gate/private. Until GATE-PRIV-1, the provisioner wrote every v2 parameter into
+   criteria/backend.json, which is 0644 in the learner's read-only gate/ bind (found by the v8 lane, H11, 15 Dec). That covered
+   the salt, F's full frozen id list file name and minimums. With the salt, a learner can recompute which opaque ids are
+   own-input rows (keys are line numbers), though not their labels. All of these now live in gate/private, and a private key
+   in the criteria is an ERROR. If the salt or the family
    behind the token leaks to the learner by another route, the gate cannot detect it; the protection is custody, plus SCRUB-1
    and the KH hash scan.
 
