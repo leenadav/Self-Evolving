@@ -451,7 +451,7 @@ def transform_atoms(msgs, length_fields_list):
 # so STRUCT-0 and the compiled rule agree by construction. JSON-specific designer knowledge, SELECTED-ON one dev family; reported so.
 JS_NOTE = "js atom: JSON-specific designer knowledge (menu rev 3), selected on one dev family"
 JS_P_KEYS = ("pred", "transform", "param", "start", "removes", "neg_left")   # js predicate fields that are not atom limits
-JS_T = {"identity": "id", "xor1": "xor", "autokey": "autokey", "base64": "base64", "zlib": "zlib"}
+JS_T = {"identity": "id", "xor1": "xor", "autokey": "autokey", "base64": "base64", "zlib": "zlib", "deflate": "deflate"}
 
 
 def _compiler():
@@ -469,20 +469,21 @@ def _js_atom(p):
     return a
 
 
-def js_atoms(msgs, transform_atoms_list):
-    """At most one js predicate, chosen by the shared menu rev 3 OFFER rule (compile.offer_js: strict pass, then lenient pass, in
-    menu order) over the settings and starts of this target's transform_valid json atoms, with fit_js limits on all positives. A
+def js_atoms(msgs, length_fields_list):
+    """At most one js predicate, chosen by the shared menu rev 3 OFFER rule (compile.offer_js: a strict pass over the WHOLE transform
+    menu, then a lenient pass, in menu order; PI ruling 15 Dec) at the starts transform_atoms uses, with fit_js limits on all
+    positives. It does not depend on which strict json transform atoms were kept. Same NEAR-group floor as transform_atoms. A
     predicate the compiler offers but that fails on a positive is left out."""
-    P = _compiler()
-    tas = [ta for ta in transform_atoms_list if ta.get("validator") == "json" and ta["transform"] in JS_T]
-    if not tas:
+    if len(set(near_groups(msgs).values())) < 3:
         return []
-    have = set((JS_T[ta["transform"]], int(ta.get("param") or 0) if ta["transform"] in ("xor1", "autokey") else 0) for ta in tas)
-    settings = [tk for tk in P.menu_settings() if tk in have]
-    a = P.offer_js([bytes(m) for m in msgs], starts=sorted(set(int(ta["start"]) for ta in tas)), settings=settings)
+    P = _compiler()
+    starts = sorted({0} | {lf["offset"] + lf["width"] for lf in length_fields_list if lf["order"] != "ber"})
+    a = P.offer_js([bytes(m) for m in msgs], starts=starts, settings=P.menu_settings())
     if a is None:
         return []
     back = dict((v, k) for k, v in JS_T.items())
+    if a["t"] not in back:
+        return []
     p = {"pred": "js", "transform": back[a["t"]], "param": a["k"] if a["t"] in ("xor", "autokey") else None, "start": a["s"]}
     p.update({k: v for k, v in a.items() if k not in ("a", "t", "k", "s")})   # copy every field of the offered atom
     if not all(P.js_holds(_js_atom(p), m) for m in msgs):
@@ -572,7 +573,7 @@ def infer(pos_rows, neg_rows):
         info["transform_note"] = TRANSFORM_NOTE
         info["transform_menu_sha256"] = TRANSFORM_MENU_SHA256
         if OPTIONS["js"]:
-            info["js_atoms"] = js_atoms(msgs, info["transform_atoms"])
+            info["js_atoms"] = js_atoms(msgs, info["length_fields"])
             info["js_note"] = JS_NOTE
     conj, fp = greedy(predicates(info), pos, neg)
     info.update(base, conjunction=conj, neg_fp=fp, separated=fp == 0, abstain=None)

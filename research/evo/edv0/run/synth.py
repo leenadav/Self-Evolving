@@ -211,7 +211,7 @@ def atoms(p):
     if k == "js":
         # STRUCT-0's JSON-structure predicate (menu rev 3 js, limits fitted by the shared compiler on positives): exactly one js
         # atom with the same T/K/S; it implies the tv json atom with that T/K/S, so none is added for it
-        t = TV_T.get(p["transform"])
+        t = dict(TV_T, deflate="deflate").get(p["transform"])   # js: the whole menu (offer_js), deflate included
         st = int(p.get("start", 0))
         if t is None or st > MAX_OFFSET:
             return [], "js transform/start not in the profile/1 menu"
