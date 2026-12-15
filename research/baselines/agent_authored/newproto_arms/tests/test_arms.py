@@ -445,17 +445,50 @@ class MenuArms(unittest.TestCase):
             self.assertEqual(js, dict(C.offer_js(P)))
 
     def test_a_strict_setting_anywhere_wins_over_an_earlier_lenient_one(self):
-        """Two passes over the whole menu: strict json holds at xor 0x5a; at identity the lenient grammar would hold too if
-        the docs were plain, so build the case where identity is lenient-only and a later setting is strict."""
-        strict_docs = [json.dumps({"op": i}).encode() for i in range(8)]
-        P = [base64.b64encode(d) for d in strict_docs]        # identity: base64 text, not json; base64 decode: strict json
-        N = _blocked(P)
-        r = self.run_arm(_rows(P, N), "FIXED-PREFIX+M")
-        if not hasattr(C, "fit_js"):                      # rev 2: json_mode is reported only with js available
+        """CF 05:13Z issue 2, a real case: ' NaN ' etc. are lenient-only JSON at identity (the first menu setting), and xor 2
+        turns each into a strict JSON string ('"LcL"'), a LATER setting. Two passes over the whole menu: strict xor 2 wins."""
+        P = [b" NaN ", b" Infinity ", b" -Infinity "]
+        if not hasattr(C, "offer_js"):
+            r = self.run_arm(_rows(P, _blocked(P)), "FIXED-PREFIX+M")
             self.assertNotIn("json_mode", r["menu"])
             return
+        self.assertEqual(C.offer_js(P, settings=[("id", 0)])["mode"], "lenient")     # an earlier lenient-only setting exists
+        self.assertTrue(all(C.is_json(C.tv_decode("xor", 2, d), strict=True) for d in P))
+        r = self.run_arm(_rows(P, _blocked(P)), "FIXED-PREFIX+M")
         self.assertEqual(r["menu"]["json_mode"], {"udp": "strict"})
-        self.assertEqual(r["menu"]["selected"]["udp"]["json"][0], "base64")
+        self.assertEqual(r["menu"]["selected"]["udp"]["json"], ["xor", 2, 0])
+
+    def test_the_strict_pass_refuses_nan(self):
+        """CF 05:13Z issue 3: pass 1 is strict tv json (compile.tv_holds: UTF-8 + is_json(strict=True)), which refuses NaN,
+        Infinity and -Infinity; only pass 2 (the json atom's grammar) takes them."""
+        for d in (b'{"a": NaN}', b"[Infinity]", b"-Infinity"):
+            self.assertFalse(C.tv_holds({"a": "tv", "t": "id", "k": 0, "s": 0, "v": "json"}, d))
+            if hasattr(C, "offer_js"):
+                self.assertEqual(C.offer_js([d])["mode"], "lenient")
+
+    def test_a_lenient_profile_that_admits_a_negative_is_offered_once(self):
+        """CF 05:13Z issue 1: lenient mode is ONE profile. If it admits a negative, the json step stops: no step (b), no
+        second js profile (later validator steps may still run, as plan rev 2's step order says)."""
+        docs = [json.dumps({"op": i, "name": "n%d" % i}).encode() for i in range(9)] + [b'{"op": NaN, "name": "n9"}']
+        P = [_xor(d, 0x5a) for d in docs]
+        N = _blocked(P) + [_xor(json.dumps({"op": 100 + i, "name": "m"}).encode(), 0x5a) for i in range(5)]  # same shape
+        P_, N_ = A.split(_rows(P, N), T)
+        offered = []
+
+        class Spy(A.Checker):
+            def check(self, prof):
+                offered.append(prof)
+                return A.Checker.check(self, prof)
+        chk = Spy(C, P_, N_)
+        prof, _, report, _ = A._menu_arm(C, T, "X", P_, N_, chk, A._prefix_step, A._prefix_holds)
+        js_offers = [q for q in offered if any(a["a"] == "js" for c in q["clauses"] for a in c["atoms"])]
+        if not hasattr(C, "offer_js"):
+            self.assertEqual(js_offers, [])
+            return
+        self.assertEqual(report["json_mode"], {"udp": "lenient"})
+        self.assertEqual(len(js_offers), 1)
+        self.assertGreater(chk.log[offered.index(js_offers[0])]["fp"], 0)    # it admitted the same-shape negatives
+        self.assertFalse(prof is not None and any(a["a"] == "js" for c in prof["clauses"] for a in c["atoms"]))
 
     def test_const_run_is_never_tried_with_xor_or_autokey(self):
         seen = []

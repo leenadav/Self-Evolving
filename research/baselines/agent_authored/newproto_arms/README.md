@@ -176,7 +176,7 @@ cd research/baselines/agent_authored/newproto_arms
 python3 -B -m unittest discover -s tests -t .      # NEWPROTO_COMPILER=DIR to use another compile.py
 ```
 
-36 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
+39 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
 matches, 3 does not), MEMORISE's TCP lookup entries, an uncharged abstention when the compiler refuses a profile, the allowlist refusal and the 3-key read, the permuted-label control, and a byte-equal run
 with PYTHONHASHSEED varied, the +M arms included (CF addition 5, tier 2 determinism). The +M tests use synthetic
 families only:
@@ -203,5 +203,7 @@ Addendum 1 tests:
 - js is offered once, only after tv json admits a negative (rev 3 compiler), or is reported unavailable (rev 2).
 - fit_js on lenient documents: NaN, Infinity and -Infinity are number tokens and type number (CF condition).
 - The js atom equals compile.offer_js's output, strict and lenient.
-- Lenient js only when no setting is strict: one profile, limits from fit_js; a later strict setting wins over an
-  earlier lenient-only one.
+- Lenient js only when no setting is strict: one profile, limits from fit_js.
+- A later strict setting wins over an earlier lenient-only one (identity lenient-only, xor 2 strict).
+- The strict pass refuses NaN, Infinity and -Infinity.
+- A lenient profile that admits a negative is offered once: no step (b), no second js profile.
