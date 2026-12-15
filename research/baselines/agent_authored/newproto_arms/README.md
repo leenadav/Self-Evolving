@@ -74,6 +74,19 @@ same search on menu decodings (plan PLAN_NEWPROTO_ARMS_M.md rev 2, 2c20a8f7, acc
   search is bounded at 600 s. A run that hits the bound refuses (nonzero exit, no output) and is reported VOID, never as
   an abstention, so a result cannot depend on the machine.
 
+### Menu rev 3: the js atom (CF 2c, written before any counted run)
+
+When the compiler has `fit_js`, which only menu rev 3 compilers do, the json step offers one more profile. It is offered
+only when tv json alone admitted a negative (FP > 0 on dev N, '!' rows counted). The profile is tv json + ONE js atom
+whose fields come from the shared fitting rule, `compile.fit_js`, imported and applied to the decoded positives. It uses
+the same selected (T, K, S). The profile form is "tv json + js", the same as SYNTH-B's. That profile is 1 charged check,
+and then the step stops: there is no further narrowing and nothing is fitted on N. On TCP, js follows the tv
+length-field rule.
+
+With a rev 2 compiler, the output reports "js: not available". Nobody gets js in a compared run unless everybody does.
+js is JSON-specific supplied knowledge designed on wf-a: it belongs on the prereg's supplied-knowledge list, and a
+result that used it says so ("menu json+js" in passed_by).
+
 ## STRUCT0-ALONE on a list of records (addendum 1, CF ruling (ii))
 
 A STRUCT-0 output is a list of records (clusters). Each record gives one clause per transport, and the records of a
@@ -152,7 +165,7 @@ cd research/baselines/agent_authored/newproto_arms
 python3 -B -m unittest discover -s tests -t .      # NEWPROTO_COMPILER=DIR to use another compile.py
 ```
 
-31 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
+32 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
 matches, 3 does not), MEMORISE's TCP lookup entries, an uncharged abstention when the compiler refuses a profile, the allowlist refusal and the 3-key read, the permuted-label control, and a byte-equal run
 with PYTHONHASHSEED varied, the +M arms included (CF addition 5, tier 2 determinism). The +M tests use synthetic
 families only:
@@ -175,4 +188,5 @@ Addendum 1 tests:
 - without the flag, nothing changes;
 - a record without a transport predicate is left out;
 - a whole-profile compiler refusal is labelled as such;
-- STRUCT0-ALONE's other half counts as held out only with a matching structure manifest.
+- STRUCT0-ALONE's other half counts as held out only with a matching structure manifest;
+- js is offered once, only after tv json admits a negative (rev 3 compiler), or is reported unavailable (rev 2).

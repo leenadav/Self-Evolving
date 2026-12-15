@@ -288,7 +288,9 @@ def _menu_arm(C, target, arm, P, N, chk, step1, holds):
     """holds(decoded P) -> bool: the setting holds for const_run, judged on P ONLY (plan rev 2; CF 21:32Z). step1(Pd, Nd, t, k, s,
     frame_atoms) -> the atom lists for the const_run step (identity s = 0: exactly the plain arm's own list), possibly empty."""
     t0 = time.monotonic()
-    report = {"selected": {}, "passed_by": None}
+    js_on = hasattr(C, "fit_js")                 # menu rev 3 compilers only; with rev 2, js is not available to anyone
+    report = {"selected": {}, "passed_by": None, "js": "available" if js_on else "not available (menu rev 2 compiler)"}
+    js_step = {}
     per_step = {v: {} for v in VALIDATORS}
     for tr in sorted({r["transport"] for r in P}):
         Pd = [r["d"] for r in P if r["transport"] == tr]
@@ -319,7 +321,12 @@ def _menu_arm(C, target, arm, P, N, chk, step1, holds):
                         per_step[v][tr] = cands
                 elif all(C.tv_holds({"a": "tv", "t": t, "k": k, "s": s, "v": v}, d) for d in Pd):
                     sel[v] = (t, k, s)
-                    per_step[v][tr] = [[{"a": "tv", "t": t, "k": k, "s": s, "v": v}] + fr]
+                    tv = {"a": "tv", "t": t, "k": k, "s": s, "v": v}
+                    per_step[v][tr] = [[tv] + fr]
+                    if v == "json" and js_on:            # menu rev 3: the shared fitting rule, imported (compile.fit_js)
+                        f = C.fit_js([C.tv_decode(t, k, bytes(d[s:])) for d in Pd])
+                        if f:
+                            js_step[tr] = [[tv, dict({"a": "js", "t": t, "k": k, "s": s}, **f)] + fr]
         report["selected"][tr] = {v: (list(sel[v]) if v in sel else None) for v in VALIDATORS}
     wall = time.monotonic() - t0
     if not any(per_step.values()):
@@ -335,6 +342,13 @@ def _menu_arm(C, target, arm, P, N, chk, step1, holds):
             report["passed_by"] = {tr: ("identity" if v == "const_run" and report["selected"][tr][v] == ["id", 0, 0] else
                                         "menu %s %s" % (v, report["selected"][tr][v])) for tr in per_step[v]}
             return prof, None, report, wall
+        if v == "json" and js_step and chk.log and chk.log[-1].get("fp", 0) > 0 and chk.used < B:
+            # menu rev 3 (CF 2c): ONE more profile, tv json + one js atom fitted on P, only because tv json alone admitted a
+            # negative ('!' rows count). Then the step stops: no further narrowing, nothing fitted on N.
+            prof = _offer(target, arm, js_step, chk, seen)
+            if prof is not None:
+                report["passed_by"] = {tr: "menu json+js %s" % report["selected"][tr]["json"] for tr in js_step}
+                return prof, None, report, wall
         if chk.used >= B:
             break
     return None, "no candidate passed the dev check within B", report, wall

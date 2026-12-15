@@ -373,6 +373,25 @@ class MenuArms(unittest.TestCase):
         finally:
             A.MENU_WALL_S = old
 
+    def test_js_is_offered_once_only_after_tv_json_admits_a_negative(self):
+        """Menu rev 3 (CF 2c): with a compiler that has fit_js, tv json + one js atom fitted on P; with a rev-2 compiler, js is
+        not available and the arm says so."""
+        P = [_xor(json.dumps({"op": i, "name": "n%d" % i}).encode(), 0x5a) for i in range(10)]
+        N = _blocked(P) + [_xor(json.dumps({"zz": i}).encode(), 0x5a) for i in range(5)]   # valid json, other keys
+        r = self.run_arm(_rows(P, N), "FIXED-PREFIX+M")
+        if hasattr(C, "fit_js"):
+            self.assertEqual(r["menu"]["js"], "available")
+            self.assertEqual(r["menu"]["passed_by"], {"udp": "menu json+js ['xor', 90, 0]"})
+            atoms = r["profile"]["clauses"][0]["atoms"]
+            js = [a for a in atoms if a["a"] == "js"][0]
+            self.assertEqual(js["keys_hex"], sorted(k.hex() for k in (b"name", b"op")))
+            self.assertTrue(any(a["a"] == "tv" and a["v"] == "json" for a in atoms))     # the profile form: tv json + js
+            self.assertEqual(r["check_log"][-2]["fp"], 5)                               # tv json alone admitted the negatives
+            self.assertEqual((r["final"]["dev_tp"], r["final"]["dev_fp"]), (10, 0))
+        else:
+            self.assertEqual(r["menu"]["js"], "not available (menu rev 2 compiler)")
+            self.assertIsNone(r["profile"])
+
     def test_const_run_is_never_tried_with_xor_or_autokey(self):
         seen = []
 
