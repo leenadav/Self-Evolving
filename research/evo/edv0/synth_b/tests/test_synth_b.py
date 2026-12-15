@@ -1,0 +1,143 @@
+"""SYNTH-B: learner invariants and the Python <-> Go rendering of every predicate kind (no Go build here; devcheck.py
+builds on the pinned Go)."""
+import json
+import os
+import random
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import emit_go  # noqa: E402
+import learn  # noqa: E402
+
+
+class JsonGrammar(unittest.TestCase):
+    def test_agrees_with_stdlib_on_random_documents(self):
+        rnd = random.Random(5)
+        atoms = ['1', '-0.5', '2e3', '"a"', '"\\u0041"', 'true', 'null', '[]', '{}', '01', '1.', '"\\x"', ',', ':', '[', '{', '"']
+        for _ in range(3000):
+            text = "".join(rnd.choice(atoms) for _ in range(rnd.randrange(1, 6)))
+            try:
+                json.loads(text)
+                want = True
+            except ValueError:
+                want = False
+            self.assertEqual(learn.is_json(text.encode()), want, text)
+
+    def test_nan_literals_and_depth(self):
+        self.assertTrue(learn.is_json(b'{"a":NaN,"b":-Infinity}'))
+        self.assertTrue(learn.is_json(b"[" * 64 + b"]" * 64))
+        self.assertFalse(learn.is_json(b"[" * 65 + b"]" * 65))
+
+
+class Learner(unittest.TestCase):
+    def setUp(self):
+        self.rows = learn._synthetic()
+
+    def test_policies_are_consistent_on_training_rows(self):
+        for pol in ("full", "core", "minimal"):
+            prof = learn.profile(self.rows, "fam", pol)
+            self.assertEqual(prof["train"]["uncovered"], 0)
+            for r in self.rows:
+                self.assertEqual(learn.predict(prof, r), r["label"] == "fam", pol)
+
+    def test_renamed_labels_do_not_change_the_rules(self):
+        renamed = [dict(r, label={"fam": "zz-1", "other": "qq-2"}[r["label"]]) for r in self.rows]
+        self.assertEqual(learn.profile(renamed, "zz-1")["rules"], learn.profile(self.rows, "fam")["rules"])
+
+    def test_another_family_is_never_tolerated(self):
+        rows = list(self.rows)
+        twin = next(r for r in rows if r["label"] == "fam")
+        rows.append(dict(twin, label="other-family"))
+        prof = learn.profile(rows, "fam")
+        self.assertFalse(any(learn.predict(prof, r) for r in rows if r["label"] == "other-family"))
+
+
+class GoRendering(unittest.TestCase):
+    def test_every_kind_renders(self):
+        cases = [({"k": "minlen", "n": 5}, "len(d) >= 5"),
+                 ({"k": "byte", "o": 7, "v": [1, 2]}, "len(d) > 7 && (d[7] == 0x01 || d[7] == 0x02)"),
+                 ({"k": "bits", "o": 0, "m": 0xfe, "v": 0xc0}, "len(d) > 0 && d[0]&0xfe == 0xc0"),
+                 ({"k": "lenfield", "o": 8, "w": 4, "e": "be", "c": 12},
+                  "len(d) >= 12 && int(binary.BigEndian.Uint32(d[8:12])) == len(d)-12"),
+                 ({"k": "lenfield", "o": 0, "w": 1, "e": "be", "c": 0}, "len(d) >= 1 && int(d[0]) == len(d)-0"),
+                 ({"k": "text", "t": ["xor", 9]}, 'synthbText(synthbDecode(d, "xor", 9))'),
+                 ({"k": "json", "t": ["id", 0]}, 'synthbJSON(synthbDecode(d, "id", 0))')]
+        for p, want in cases:
+            self.assertEqual(emit_go.go_pred(p), want)
+        self.assertEqual(emit_go.go_pred({"k": "byte", "o": 3, "v": [9]}, minlen=4), "d[3] == 0x09")
+
+    def test_tcp_rules_get_a_lookahead_prefix(self):
+        prof = {"version": "v", "label": "s-fam", "train": {"positives": 2}, "rules": [
+            {"transport": "tcp", "preds": [{"k": "minlen", "n": 40}, {"k": "byte", "o": 0, "v": [7]},
+                                           {"k": "byte", "o": 30, "v": [1]},
+                                           {"k": "lenfield", "o": 2, "w": 2, "e": "be", "c": 4}]}]}
+        text, streams = emit_go.render_framed([prof])
+        prefix = text.split("func synthbSFamPrefix0")[1].split("}")[0]
+        self.assertIn("len(d) >= 24", prefix)
+        self.assertIn("d[0] == 0x07", prefix)
+        self.assertNotIn("d[30]", prefix)
+        self.assertNotIn("binary", prefix)
+        self.assertIn("int(binary.BigEndian.Uint16(h[2:4])) + 4", text)
+        self.assertEqual(streams, [("s-fam", "SFam")])
+
+
+class SharedMenu(unittest.TestCase):
+    def test_menu_finds_a_compressed_json_body_and_emits_tv(self):
+        import zlib
+        rnd = random.Random(3)
+        rows = []
+        for i in range(12):
+            body = zlib.compress(json.dumps({"id": i, "v": "x" * rnd.randrange(1, 9)}).encode())
+            rows.append({"data": bytes([0x42, len(body)]) + body, "transport": "udp", "label": "fam"})
+        for i in range(30):
+            rows.append({"data": bytes([0x42, 10]) + bytes(rnd.randrange(256) for _ in range(10)), "transport": "udp",
+                         "label": "other"})
+        try:
+            learn.configure(tolerance="0")
+            prof = learn.profile(rows, "fam")
+            tvs = [p for r in prof["rules"] for p in r["preds"] if p["k"] == "tv"]
+            self.assertTrue(any(p["t"] == "zlib" and p["s"] == 2 for p in tvs), tvs)  # start = the length field's end
+            self.assertTrue(all(learn.predict(prof, r) == (r["label"] == "fam") for r in rows))
+            self.assertTrue(any("designer-knowledge menu" in x for x in prof["supplied"]))
+            p1 = learn.to_profile1(prof)
+            self.assertTrue(any(a["a"] == "tv" for c in p1["clauses"] for a in c["atoms"]))
+            learn.configure(tolerance="0", library="own")
+            own = learn.profile(rows, "fam")
+            self.assertFalse(any(p["k"] == "tv" for r in own["rules"] for p in r["preds"]))
+        finally:
+            learn.configure()
+
+
+class TrafficAllowlist(unittest.TestCase):
+    def test_only_the_pinned_dev_set_1_file_is_read(self):
+        import hashlib
+        import os
+        import tempfile
+        self.assertEqual(list(learn.ALLOWED_TRAFFIC), ["/mnt/project-files/edv0/dev_traffic/traffic_dev.jsonl"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "traffic_dev.jsonl")  # same file name, other directory: refused
+            with open(path, "w") as f:
+                f.write('{"hex": "00", "transport": "udp", "label": "x"}\n')
+            with self.assertRaises(learn.TrafficRefused):
+                learn.load(path)
+            link = os.path.join(tmp, "link.jsonl")
+            os.symlink(path, link)
+            with open(path, "rb") as f:
+                pin = hashlib.sha256(f.read()).hexdigest()
+            saved = dict(learn.ALLOWED_TRAFFIC)
+            try:
+                learn.ALLOWED_TRAFFIC.clear()
+                learn.ALLOWED_TRAFFIC[path] = pin
+                self.assertEqual(len(learn.load(link)), 1)  # a symlink resolves to the allow-listed file
+                with open(path, "a") as f:
+                    f.write('{"hex": "01", "transport": "udp", "label": "y"}\n')
+                with self.assertRaises(learn.TrafficRefused):  # the path is right, the bytes are not
+                    learn.load(path)
+            finally:
+                learn.ALLOWED_TRAFFIC.clear()
+                learn.ALLOWED_TRAFFIC.update(saved)
+
+
+if __name__ == "__main__":
+    unittest.main()
