@@ -42,7 +42,7 @@ class Staged(unittest.TestCase):
         self.rec = {"dev_split_traffic_sha256": C.file_sha256(self.traffic), "dev_split_messages_sha256": WANT["messages_sha256"],
                     "dev_split_labelled_sha256": WANT["labelled_sha256"], "dev_split_n_rows_read": 3, "dev_split_n_left_out": 1,
                     "staging_code_sha256": {rel: C.file_sha256(os.path.join(C.EDV0, rel)) for rel in C.STAGING_FILES},
-                    "traffic_checker_side_only": True}
+                    "traffic_checker_side_only": True, "read_audit_scope": C.READ_AUDIT_SCOPE}
 
     def tearDown(self):
         shutil.rmtree(self.d)
@@ -99,6 +99,7 @@ class Staged(unittest.TestCase):
     def test_fail_closed_inputs(self):
         self.assertTrue(C.staged_errors(None, self.traffic, [])[0])
         self.assertTrue(C.staged_errors(dict(self.rec, traffic_checker_side_only=False), self.traffic, [])[0])
+        self.assertTrue(C.staged_errors(dict(self.rec, read_audit_scope="sees everything"), self.traffic, [self.read()])[0])
         self.assertTrue(C.staged_errors(self.rec, None, [])[0])
         self.assertTrue(C.staged_errors(self.rec, os.path.join(self.d, "missing.jsonl"), [])[0])
 

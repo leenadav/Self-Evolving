@@ -27,6 +27,13 @@ def synth_in(order="first", nt=1, nc=2, na=0, flag="auto", ids=None):
                                   "candidate_ids": ids if ids is not None else ["c%d" % i for i in range(nc)]}}
 
 
+def acquired(gap="G1", targets=("t1",)):
+    """The ledger records of an acquired gap: one knowledge_in structure record per target, then knowledge_hash."""
+    out = [{"seq": 2, "payload": {"stage": "knowledge_in", "gap": gap, "record": {"kind": "structure", "payload": {"target": t}}}}
+           for t in targets]
+    return out + [{"seq": 3, "payload": {"stage": "knowledge_hash", "gap": gap, "n": len(targets), "knowledge_sha256": "k"}}]
+
+
 class Synth(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
@@ -78,24 +85,43 @@ class Synth(unittest.TestCase):
         e, _ = C.synth_errors([("arm.json", {"dev_projection": "engine"})], rs())
         self.assertTrue(e)
 
+    def check(self, r0, *recs, sha=True):
+        p = self.ledger(r0, *recs)
+        return C.system_ledger_errors(p, r0, C.file_sha256(p) if sha is True else sha)
+
     def test_c3_ledger_recompute(self):
         r0 = rs(synth="auto", dev_projection="engine")
-        cases = [((synth_in(),), True), ((synth_in("after", nt=2),), True), ((synth_in("after", na=None),), True),
-                 ((synth_in("after", nc=0),), True), ((synth_in("first", na=3),), False), ((synth_in("after"),), False),
+        two = acquired(targets=("t1", "t2"))
+        cases = [((synth_in(),), True), ((synth_in("after", na=None),), True), ((synth_in("after", nc=0),), True),
+                 ((synth_in("first", na=3),), False), ((synth_in("after"),), False),
                  ((synth_in(flag=None),), False), ((synth_in(ids=["x"]),), False)]
         for recs, ok in cases:
-            e, info = C.system_ledger_errors(self.ledger(r0, *recs), r0)
+            e, info = self.check(r0, *(acquired() + list(recs)))
             self.assertEqual(not e, ok, (recs, e))
-        e, _ = C.system_ledger_errors(self.ledger(rs(synth="auto"), synth_in()), r0)
+        self.assertEqual(self.check(r0, *(two + [synth_in("after", nt=2)]))[0], [])
+        self.assertTrue(self.check(r0, *(two + [synth_in("after", nt=1)]))[0])            # n_targets recomputed: wrong count fails
+        e, _ = C.system_ledger_errors(self.ledger(rs(synth="auto"), *(acquired() + [synth_in()])), r0, "x")
         self.assertTrue(any("first record" in x for x in e))
-        self.assertTrue(C.system_ledger_errors(None, r0)[0])
-        self.assertTrue(C.system_ledger_errors(os.path.join(self.d, "missing"), r0)[0])
+        self.assertTrue(C.system_ledger_errors(None, r0, "x")[0])
+        self.assertTrue(C.system_ledger_errors(os.path.join(self.d, "missing"), r0, "x")[0])
+
+    def test_c3_ledger_sha_is_pinned(self):
+        r0 = rs(synth="auto", dev_projection="engine")
+        self.assertTrue(self.check(r0, *(acquired() + [synth_in()]), sha=None)[0])
+        e, _ = self.check(r0, *(acquired() + [synth_in()]), sha="0" * 64)
+        self.assertTrue(any("closure" in x for x in e), e)
+
+    def test_c3_coverage(self):
+        r0 = rs(synth="auto", dev_projection="engine")
+        self.assertTrue(self.check(r0, *(acquired() + acquired("G2")) + [synth_in()])[0])   # G2 acquired, no synth_in
+        self.assertTrue(self.check(r0, *(acquired() + [synth_in(), synth_in()]))[0])        # two for one gap
+        self.assertTrue(self.check(r0, synth_in())[0])                                        # synth_in for a gap never acquired
 
     def test_c3_missing_count_key(self):
         r0 = rs(synth="auto", dev_projection="engine")
         bad = synth_in()
         del bad["payload"]["n_answered"]
-        self.assertTrue(C.system_ledger_errors(self.ledger(r0, bad), r0)[0])
+        self.assertTrue(self.check(r0, *(acquired() + [bad]))[0])
 
     def test_c6_docs(self):
         good = self.write("decl.md", "Rule:\n  " + C.AUTO_RULE.replace(" with", "\n   with") + "\n" + C.SEPARATED_RULE)

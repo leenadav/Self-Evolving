@@ -111,6 +111,21 @@ class Staged(unittest.TestCase):
             S.structure_clusters = orig
         self.assertIn("inference opened 1 path", recs[0]["payload"]["reason"])
 
+    def test_kh2_symlinks_are_judged_by_their_target(self):
+        real = os.path.join(tempfile.mkdtemp(dir=self.d), "stage")
+        os.makedirs(os.path.join(real, "inputs"))
+        with open(os.path.join(real, "inputs", "a.bin"), "wb") as f:
+            f.write(b"x")
+        link = os.path.join(self.d, "stage_link")
+        os.symlink(real, link)
+        os.symlink(self.traffic, os.path.join(real, "inputs", "b.bin"))   # inside stage/, pointing outside
+        with A.ReadAudit() as au:
+            for n in ("a.bin", "b.bin"):
+                with open(os.path.join(link, "inputs", n), "rb") as f:
+                    f.read()
+        in_stage, code, outside = A.classify_reads(au.paths, link)
+        self.assertEqual((in_stage, outside), ([os.path.join("inputs", "a.bin")], [os.path.realpath(self.traffic)]))
+
     def test_kh3_missing_staged_input_refuses_without_fallback(self):
         ad = self.staged("tok-1", {"PA": "tok-1"})
         os.remove(os.path.join(ad.stage_dir, "inputs", "i0.bin"))

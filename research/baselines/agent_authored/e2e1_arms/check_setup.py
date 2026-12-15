@@ -29,9 +29,11 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
     --counted, SYNTH-1 (CF C2/C3/C6, 15 Dec): SYSTEM's run_start synth is absent (off) or exactly "auto", dev_projection is
         "engine" if and only if synth is "auto", and no arm run records either key (the arms run no synthesis: declared
         asymmetry). With synth "auto" also, fail closed:
-        --system-ledger RUN.jsonl  SYSTEM's run.jsonl (its sha256 is printed); its first record must equal RS.json, and every
-            synth_in record must carry synth_flag "auto", n_targets, n_candidates (= len(candidate_ids)), n_answered and an
-            order that AUTO_ORDER recomputes from those counts (independent of the run's own code)
+        --system-ledger RUN.jsonl --system-ledger-sha256 SHA  SYSTEM's run.jsonl and the sha the counted closure record
+            pins for it (they must match); its first record must equal RS.json; exactly one synth_in record per acquired gap
+            (knowledge_hash records); each carries synth_flag "auto", n_targets (recomputed from the gap's knowledge_in
+            structure records), n_candidates (= len(candidate_ids)), n_answered (attested by the run) and an order that
+            AUTO_ORDER recomputes from those counts (independent of the run's own code)
         --auto-rule-docs DECL.md PREREG.md  the entrant declaration and the prereg text; each must contain AUTO_RULE
             and SEPARATED_RULE verbatim (runs of whitespace compared as one space)
         SYSTEM's infer_structure source must be "staged" (C4) and no arm records infer_structure; then also, fail closed:
@@ -212,21 +214,43 @@ def load_ledger(path):
         return [json.loads(line) for line in f.read().decode().splitlines() if line.strip()]
 
 
-def system_ledger_errors(ledger_path, run_start):
-    """CF C3, fail closed: SYSTEM's ledger starts with the given run_start and every synth_in record's order is AUTO_ORDER
-    of its own counts. Returns (errors, info lines)."""
+def system_ledger_errors(ledger_path, run_start, ledger_sha=None):
+    """CF C3, fail closed: SYSTEM's ledger hashes to the sha the counted closure records (--system-ledger-sha256), starts with the
+    given run_start, has exactly one synth_in record per acquired gap (the knowledge_hash records), and every synth_in order is
+    AUTO_ORDER of its counts. n_targets is recomputed from the gap's knowledge_in structure records; n_candidates is checked
+    against candidate_ids; n_answered is attested by the run (the anchor build's answers are not in the ledger). Returns
+    (errors, info lines)."""
     errs, info = [], []
     if not ledger_path:
         return ["--counted with synth 'auto' needs --system-ledger (SYSTEM's run.jsonl)"], info
+    if not ledger_sha:
+        return ["--counted with synth 'auto' needs --system-ledger-sha256 (the ledger sha the counted closure records)"], info
     try:
         with open(ledger_path, "rb") as f:
             raw = f.read()
         recs = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
     except (OSError, ValueError) as e:
         return ["--system-ledger %s unreadable (%s)" % (ledger_path, e.__class__.__name__)], info
-    info.append("system ledger: %s sha256 %s, %d records" % (ledger_path, hashlib.sha256(raw).hexdigest(), len(recs)))
+    lsha = hashlib.sha256(raw).hexdigest()
+    info.append("system ledger: %s sha256 %s, %d records" % (ledger_path, lsha, len(recs)))
+    if lsha != ledger_sha:
+        errs.append("--system-ledger sha256 %s != --system-ledger-sha256 %s (the closure's record)" % (lsha, ledger_sha))
     if not recs or recs[0] != run_start:
         errs.append("--system-ledger: first record differs from --system-run-start")
+    acquired, synth_gaps, targets = set(), [], {}
+    for r in recs:
+        p = r.get("payload") or {}
+        if p.get("stage") == "knowledge_hash":
+            acquired.add(p.get("gap"))
+        elif p.get("stage") == "knowledge_in":
+            k = p.get("record") or {}
+            if k.get("kind") == "structure" and isinstance(k.get("payload"), dict) and k["payload"].get("target"):
+                targets.setdefault(p.get("gap"), set()).add(k["payload"]["target"])
+        elif p.get("stage") == "synth_in":
+            synth_gaps.append(p.get("gap"))
+    if sorted(synth_gaps) != sorted(acquired):
+        errs.append("synth_in coverage: %d records over %d gaps, %d acquired gaps (knowledge_hash): need exactly one per acquired gap"
+                    % (len(synth_gaps), len(set(synth_gaps)), len(acquired)))
     n = n_first = 0
     for r in recs:
         p = r.get("payload") or {}
@@ -234,6 +258,9 @@ def system_ledger_errors(ledger_path, run_start):
             continue
         n += 1
         g = p.get("gap")
+        if "n_targets" in p and p["n_targets"] != len(targets.get(g, ())):
+            errs.append("synth_in gap %s: n_targets %r, the gap's knowledge_in structure records name %d"
+                        % (g, p["n_targets"], len(targets.get(g, ()))))
         miss = [k for k in ("n_targets", "n_candidates", "n_answered", "order", "candidate_ids") if k not in p]
         if p.get("synth_flag") != "auto" or miss:
             errs.append("synth_in gap %s: synth_flag=%r, missing %s" % (g, p.get("synth_flag"), miss))
@@ -245,7 +272,8 @@ def system_ledger_errors(ledger_path, run_start):
             errs.append("synth_in gap %s: order %r, AUTO_ORDER of (%r, %r, %r) is %r"
                         % (g, p["order"], p["n_targets"], p["n_candidates"], p["n_answered"], want))
         n_first += p["order"] == "first"
-    info.append("synth_in: %d records, order recomputed from the counts (first %d, after %d)" % (n, n_first, n - n_first))
+    info.append("synth_in: %d records, order recomputed from the counts (first %d, after %d); n_targets recomputed, n_answered "
+                "attested by the run" % (n, n_first, n - n_first))
     return errs, info
 
 
@@ -273,7 +301,9 @@ def auto_rule_doc_errors(docs):
 
 EDV0 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "evo", "edv0")
 STAGING_FILES = ("adapter/protocol/corpus.py", "adapter/protocol/frames.py", "adapter/protocol/families.py")
-STAGED_RECORD_KEYS = ("dev_split_traffic_sha256", "dev_split_messages_sha256", "dev_split_labelled_sha256", "dev_split_n_rows_read",
+READ_AUDIT_SCOPE = ("the structure read audit sees the Python process only (audit events open, os.listdir, os.scandir), compares "
+                    "realpaths, and classes .py/.pyc/.so opens as code; it relies on the learner being unable to change adapter code")
+STAGED_RECORD_KEYS = ("read_audit_scope", "dev_split_traffic_sha256", "dev_split_messages_sha256", "dev_split_labelled_sha256", "dev_split_n_rows_read",
                       "dev_split_n_left_out", "staging_code_sha256", "traffic_checker_side_only")
 
 
@@ -325,6 +355,8 @@ def staged_errors(record, traffic_path, ledger_recs, edv0_root=EDV0):
     miss = [k for k in STAGED_RECORD_KEYS if k not in (record or {})]
     if miss:
         return ["freeze record lacks %s (staged structure source, C4)" % ", ".join(miss)], info
+    if _norm_ws(str(record["read_audit_scope"])) != _norm_ws(READ_AUDIT_SCOPE):
+        errs.append("freeze record: read_audit_scope must state READ_AUDIT_SCOPE verbatim")
     if record["traffic_checker_side_only"] is not True:
         errs.append("freeze record: traffic_checker_side_only must be true (the dev split file never enters the learner namespace)")
     if not traffic_path:
@@ -751,6 +783,13 @@ def main(argv=None):
             raise SystemExit("--system-ledger needs a value")
         ledger = paths[i + 1]
         paths = paths[:i] + paths[i + 2:]
+    ledger_sha = None
+    if "--system-ledger-sha256" in paths:        # the SYSTEM ledger sha the counted closure records (CF on #507, point 3)
+        i = paths.index("--system-ledger-sha256")
+        if i + 1 >= len(paths):
+            raise SystemExit("--system-ledger-sha256 needs a value")
+        ledger_sha = paths[i + 1]
+        paths = paths[:i] + paths[i + 2:]
     staged_traffic = None
     if "--staged-traffic" in paths:              # --staged-traffic FILE: the pinned dev split file, read on the checker side (C4)
         i = paths.index("--staged-traffic")
@@ -788,7 +827,7 @@ def main(argv=None):
         e, synth = synth_errors(runs, rs_obj)
         diffs += e
         if synth == "auto":
-            e, more = system_ledger_errors(ledger, rs_obj)
+            e, more = system_ledger_errors(ledger, rs_obj, ledger_sha)
             diffs += e + auto_rule_doc_errors(docs)
             info = list(info) + more
             if structure_source_of(rs_obj) == "staged" and not e:

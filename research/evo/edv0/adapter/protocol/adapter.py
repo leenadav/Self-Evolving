@@ -186,7 +186,9 @@ def _signal_reader_version():
 class ReadAudit(object):
     """C4 (KH Q-a condition 2): the paths the Python runtime reports opened (audit events "open", "os.listdir", "os.scandir") while
     the block runs, observed by an audit hook rather than claimed by the code that reads. One process-wide hook is installed once;
-    it records only while a ReadAudit is active. Subprocesses' own opens are not seen (none run inside the structure step)."""
+    it records only while a ReadAudit is active. Subprocesses' own opens are not seen (none run inside the structure step). Paths are
+    compared as realpaths; .py/.pyc/.so opens are classed as code (the learner cannot change adapter code; check_setup's freeze record
+    states this scope as READ_AUDIT_SCOPE)."""
     _installed, _active = False, []
 
     def __enter__(self):
@@ -210,7 +212,7 @@ class ReadAudit(object):
             p = os.fsdecode(p)
         if isinstance(p, str):
             for a in ReadAudit._active:
-                a.paths.add(os.path.abspath(p))
+                a.paths.add(os.path.realpath(p))   # realpath: a symlink into or out of stage/ is judged by its target
 
 
 CODE_SUFFIXES = (".py", ".pyc", ".so")   # module files opened by an import inside the step: code, listed apart, never data
@@ -218,8 +220,9 @@ CODE_SUFFIXES = (".py", ".pyc", ".so")   # module files opened by an import insi
 
 def classify_reads(paths, stage_dir):
     """(stage, code, outside): paths under stage_dir, module files, and everything else (a staged structure step refuses any)."""
-    root = os.path.abspath(stage_dir) + os.sep
-    stage = sorted(os.path.relpath(p, stage_dir) for p in paths if p.startswith(root))
+    real = os.path.realpath(stage_dir)
+    root = real + os.sep
+    stage = sorted(os.path.relpath(p, real) for p in paths if p.startswith(root))
     rest = [p for p in paths if not p.startswith(root)]
     return stage, sorted(p for p in rest if p.endswith(CODE_SUFFIXES)), sorted(p for p in rest if not p.endswith(CODE_SUFFIXES))
 
