@@ -161,7 +161,7 @@ var p1JSCases = []struct {
 	kind              string
 	k, depth, num, top int
 	keys              []string
-	holds             bool
+	lenient, holds    bool
 }{
 @JSCASES@
 }
@@ -170,11 +170,15 @@ var p1JSCases = []struct {
 func TestP1JSAgreement(t *testing.T) {
 	bad := 0
 	for i, c := range p1JSCases {
-		if got := p1JS([]byte(c.data), 0, c.kind, c.k, c.depth, c.num, c.top, c.keys); got != c.holds {
+		js := p1JS
+		if c.lenient {
+			js = p1JSLenient
+		}
+		if got := js([]byte(c.data), 0, c.kind, c.k, c.depth, c.num, c.top, c.keys); got != c.holds {
 			bad++
 			if bad <= 10 {
-				t.Errorf("case %d (%s depth=%d num=%d top=%d keys=%d, %d bytes): engine %v, reference %v", i, c.kind, c.depth, c.num,
-					c.top, len(c.keys), len(c.data), got, c.holds)
+				t.Errorf("case %d (%s lenient=%v depth=%d num=%d top=%d keys=%d, %d bytes): engine %v, reference %v", i, c.kind,
+					c.lenient, c.depth, c.num, c.top, len(c.keys), len(c.data), got, c.holds)
 			}
 		}
 	}
