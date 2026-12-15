@@ -27,19 +27,13 @@ import compile as C  # noqa: E402
 from adapter.protocol import build as B  # noqa: E402
 
 
-LENIENT = None   # --js-lenient: a SEPARATE random stream (seed-derived) that adds NaN/Infinity tokens and js v "json"; None = off
-
-
 def js_doc(rnd, depth=0):
     """A random strict JSON value (menu rev 3 --js mode): objects, arrays, escaped keys, long numbers, bools, null."""
     r = rnd.randrange(8 if depth < 3 else 4)
     if r == 0:
         return rnd.choice(["true", "false", "null"])
     if r == 1:
-        tok = rnd.choice(["0", "-1", "3.5e2", "1" * rnd.randrange(1, 12), "12345678901234567890"])
-        if LENIENT is not None and LENIENT.random() < .3:
-            tok = LENIENT.choice(["NaN", "Infinity", "-Infinity"])
-        return tok
+        return rnd.choice(["0", "-1", "3.5e2", "1" * rnd.randrange(1, 12), "12345678901234567890"])
     if r in (2, 3):
         return json.dumps(rnd.choice(["", "a", "x\\y", "q\"z", "\u00e9t\u00e9", "kk"]))
     if r in (4, 5):
@@ -99,14 +93,12 @@ def js_atom(rnd, d):
         k = 0x5A if t in ("xor", "autokey") else 0
         x = C.tv_decode(t, k, bytes(d))
         try:
-            if x is not None and x.decode("utf-8") is not None and C.is_json(x, strict=LENIENT is None):
+            if x is not None and x.decode("utf-8") is not None and C.is_json(x, strict=True):
                 fit = C.fit_js([x])
                 break
         except UnicodeDecodeError:
             pass
     a = {"a": "js", "t": t, "k": k, "s": 0}
-    if LENIENT is not None and LENIENT.random() < .5:
-        a["v"] = "json"
     if fit is None:
         a.update(depth=rnd.randrange(0, 4), num=rnd.randrange(1, 9))
         return a
@@ -326,13 +318,7 @@ def main(argv=None):
     ap.add_argument("--inputs", type=int, default=40)
     ap.add_argument("--js", action="store_true", help="menu rev 3: also draw js atoms and JSON-heavy templates (off: the "
                     "random stream, profiles and cases are those of the pre-js difftest for the same seed)")
-    ap.add_argument("--js-lenient", action="store_true", help="with --js: also js v \"json\" atoms and NaN/Infinity tokens, from "
-                    "a separate seed-derived stream (off: --js profiles and cases unchanged)")
     a = ap.parse_args(argv)
-    global LENIENT
-    if a.js_lenient and not a.js:
-        raise SystemExit("--js-lenient needs --js")
-    LENIENT = random.Random(a.seed ^ 0x1E1E) if a.js_lenient else None
     if os.path.exists(a.work):
         raise SystemExit("--work exists; use a fresh directory")
     os.makedirs(a.work)

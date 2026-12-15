@@ -268,38 +268,8 @@ class JSAtom(unittest.TestCase):
                 go = f.read()
             self.assertIn('p1JS(d, 0, "id", 0, 2, -1, 8, []string{"\\x61", "\\x62"})', go)
             self.assertIn("func p1JS(", go)
-            self.assertNotIn("p1JSLenient", go)   # strict js only: the lenient helper is absent (strict bytes unchanged)
-            t = os.path.join(tmp, "c")
-            C._toy_tree(t)
-            jl = C.canonical({"schema": "profile/1", "label": "t-js", "clauses": [
-                {"transport": "udp", "atoms": [self.js(depth=2, v="json")]}]})
-            C.apply(t, [jl])
-            with open(os.path.join(t, C.FRAMED)) as f:
-                go = f.read()
-            self.assertIn('p1JSLenient(d, 0, "id", 0, 2, -1, -1, nil)', go)
-            self.assertIn("func p1JSLenient(", go)
-            self.assertEqual(go.count("p1JSONMode(x, false)"), 1)
         finally:
             shutil.rmtree(tmp)
-
-    def test_js_lenient_option(self):
-        """js v "json" (PI 15 Dec): the lenient validator as the json atom (NaN/Infinity/-Infinity), same limits; default strict."""
-        nan = b'{"a": NaN, "b": [-Infinity, 1]}'
-        self.assertFalse(C.js_holds(self.js(depth=2), nan))
-        self.assertTrue(C.js_holds(self.js(depth=2, v="json"), nan))
-        self.assertFalse(C.js_holds(self.js(depth=1, v="json"), nan))           # the limits still apply
-        self.assertFalse(C.js_holds(self.js(keys_hex=["61"], v="json"), nan))   # key b not allowed
-        self.assertEqual(C.fit_js([nan])["num"], 9)                              # -Infinity is a number token of 9 bytes
-        self.assertEqual(self.js(depth=2)["a"], "js")
-        self.assertNotIn("v", self.js(depth=2))
-        with self.assertRaises(C.ProfileError):
-            self.js(depth=2, v="strict")
-        rnd = random.Random(11)   # lenient admits a superset of strict, and the json atom admits a superset of lenient js
-        for d in [nan, b'{"x":1}', b"[NaN]", b"\xff{}"] + [bytes(rnd.randrange(256) for _ in range(rnd.randrange(12))) for _ in range(300)]:
-            if C.js_holds(self.js(depth=64), d):
-                self.assertTrue(C.js_holds(self.js(depth=64, v="json"), d), d)
-            if C.js_holds(self.js(depth=64, v="json"), d):
-                self.assertTrue(C.atom_holds(C._atom({"a": "json", "t": "id", "k": 0}), d), d)
 
 
 if __name__ == "__main__":

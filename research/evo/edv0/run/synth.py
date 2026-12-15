@@ -216,7 +216,7 @@ def atoms(p):
         if t is None or st > MAX_OFFSET:
             return [], "js transform/start not in the profile/1 menu"
         a = {"a": "js", "t": t, "k": int(p.get("param") or 0) if t in ("xor", "autokey") else 0, "s": st}
-        a.update({f: p[f] for f in ("depth", "num", "top", "keys_hex", "v") if f in p})
+        a.update({f: p[f] for f in ("depth", "num", "top", "keys_hex", "mode") if f in p})
         return [a], None
     raise ValueError("predicate kind %r is not in the rule language" % k)
 
