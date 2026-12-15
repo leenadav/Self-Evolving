@@ -205,6 +205,7 @@ def run_scrub(cfg_path, tree):
 
 SCOPE_KEYS = ("exclude_file", "exclude_min", "f_label", "opaque_salt", "f_holdout_min", "neg_min", "dev_min")
 PUBLIC_SCOPE_KEYS = ("holdout_scope", "scope_file", "scope_sha256")
+LEAKY_CRITERIA_KEYS = ("exclude_sha256", "holdout_file")   # pre-#513 criteria carried these; ruled learner-readable and leaky (KH)
 
 
 def load_holdout_scope(path):
@@ -224,7 +225,7 @@ def scope_leak_errors(backend_json, cfg):
     with open(backend_json) as f:
         raw = f.read()
     crit = json.loads(raw)
-    errs = ["criteria carry scope key %s" % k for k in SCOPE_KEYS if k in crit]
+    errs = ["criteria carry scope key %s" % k for k in SCOPE_KEYS + LEAKY_CRITERIA_KEYS if k in crit]
     if crit.get("holdout_scope") != "v2" or not all(crit.get(k) for k in PUBLIC_SCOPE_KEYS):
         errs.append("criteria lack the public scope keys %s" % (PUBLIC_SCOPE_KEYS,))
     for k in ("opaque_salt", "f_label"):

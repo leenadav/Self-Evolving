@@ -271,6 +271,9 @@ class HoldoutScope(unittest.TestCase):
         hidden = dict(pub, note="ssssssssssssssssssssssssssssssss")   # the salt's text anywhere in the file
         self.assertTrue(any("opaque_salt value" in e for e in T.scope_leak_errors(self.write(d, "b.json", hidden), self.CFG)))
         self.assertTrue(T.scope_leak_errors(self.write(d, "b.json", {"go_test": True}), self.CFG))   # v2 keys missing
+        for k in ("exclude_sha256", "holdout_file"):                    # KH: defense in depth
+            errs = T.scope_leak_errors(self.write(d, "b.json", dict(pub, **{k: "x"})), self.CFG)
+            self.assertEqual(errs, ["criteria carry scope key %s" % k])
 
 
 if __name__ == "__main__":
