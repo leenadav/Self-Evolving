@@ -91,6 +91,47 @@ class Stage2(unittest.TestCase):
         self._adapter("PA", transforms=True).structure_knowledge({"gap_id": "g"})
         self.assertFalse(S.OPTIONS["transforms"])
 
+    def test_js_flag_set_only_when_on_and_restored(self):
+        seen, real = [], S.structure_clusters
+        S.structure_clusters = lambda *a, **k: (seen.append(dict(S.OPTIONS)), real(*a, **k))[1]
+        try:
+            S.OPTIONS["js"] = False
+            off = self._adapter("PA", transforms=True)
+            off.structure_knowledge({"gap_id": "g"})
+            on = self._adapter("PA", transforms=True)
+            on.structure_js = True
+            on.structure_knowledge({"gap_id": "g"})
+        finally:
+            S.structure_clusters = real
+        self.assertEqual([(o["transforms"], o["js"]) for o in seen], [(True, False), (True, True)])
+        self.assertFalse(S.OPTIONS["js"])
+        self.assertFalse(hasattr(off, "structure_js"))   # off: no attribute, so run_meta has no js key
+        for ad in (off, on):
+            ad._run_meta = lambda: {"tree_id": "t"}
+        self.assertNotIn("js", off.run_meta()["infer_structure"])
+        self.assertIs(on.run_meta()["infer_structure"]["js"], True)
+
+    def test_js_needs_transforms(self):
+        with self.assertRaises(ValueError) as cm:
+            A.ProtocolAdapter("/nonexistent", "/nonexistent", [], infer_structure=True, structure_js=True)
+        self.assertIn("structure_js needs structure_transforms", str(cm.exception))
+
+    def test_dev_run_refuses_js_without_transforms_and_in_counted(self):
+        from run import dev_run as DR
+        base = ["dev_run", "--work", os.path.join(self.d, "w"), "--traffic", "x", "--holdout", "y", "--cand-cap", "5",
+                "--infer-structure", "--structure-js"]
+        counted = ["--structure-transforms", "--gate", "isolated", "--synth", "auto", "--dev-projection", "engine",
+                   "--structure-source", "staged"]
+        for extra, want in (([], "needs --structure-transforms"), (counted, "refused in a counted setting")):
+            saved = sys.argv
+            sys.argv = base + extra
+            try:
+                with self.assertRaises(SystemExit) as cm:
+                    DR.main()
+            finally:
+                sys.argv = saved
+            self.assertIn(want, str(cm.exception.code))
+
     def test_value_builders_ignore_stage2_records(self):
         from run import operators as OP
         recs = self._adapter("PA").structure_knowledge({"gap_id": "g"})
