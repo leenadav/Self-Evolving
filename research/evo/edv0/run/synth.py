@@ -219,7 +219,9 @@ def atoms(p):
             return [], "js transform not in the profile/1 menu"
         if st > MAX_OFFSET:   # CF on #508: counted under its own reason (behaviour unchanged: the predicate is dropped)
             return [], "js start above MAX_OFFSET %d" % MAX_OFFSET
-        a = {"a": "js", "t": t, "k": int(p.get("param") or 0) if t in ("xor", "autokey") else 0, "s": st}
+        if t in ("xor", "autokey") and p.get("param") is None:   # CF on #508: as tv (#502), never a silent key 0
+            return [], "js transform %s without a param (the key byte is never guessed)" % p["transform"]
+        a = {"a": "js", "t": t, "k": int(p["param"]) if t in ("xor", "autokey") else 0, "s": st}
         a.update({f: v for f, v in p.items() if f not in ("pred", "transform", "param", "start", "removes", "neg_left")})
         return [a], None
     raise ValueError("predicate kind %r is not in the rule language" % k)
