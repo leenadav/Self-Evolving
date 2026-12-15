@@ -93,6 +93,8 @@ def constant_bytes(clause):
             n += len(p["hex"]) // 2
         elif p["pred"] == "transform_valid":
             n += 1 + len(p.get("run_hex", "")) // 2   # the fitted key byte (+ a fitted constant run, if any)
+        elif p["pred"] == "js":   # the fitted key byte + the fitted key names (memorised bytes) + one per type/limit
+            n += 1 + sum(len(h) // 2 for h in p.get("keys_hex", [])) + len(p.get("top", [])) + ("depth" in p) + ("num" in p)
     return n
 
 
@@ -156,7 +158,7 @@ MAX_OFFSET = 63
 MAX_BYTES = 32
 LENFIELD_C_MIN = -4   # profile/1 draft 4
 TV_T = {"identity": "id", "xor1": "xor", "autokey": "autokey", "base64": "base64", "zlib": "zlib"}
-DECODE = ("text", "json", "tv")
+DECODE = ("text", "json", "tv", "js")
 
 
 def atoms(p):
@@ -205,6 +207,16 @@ def atoms(p):
             a["hex"], a["o"] = h.hex(), 0   # struct0: the decoded bytes start with run_hex
         elif p["validator"] not in ("json", "printable_balanced"):
             return [], "validator %s not in the profile/1 menu" % p["validator"]
+        return [a], None
+    if k == "js":
+        # STRUCT-0's JSON-structure predicate (menu rev 3 js, limits fitted by the shared compiler on positives): exactly one js
+        # atom with the same T/K/S; it implies the tv json atom with that T/K/S, so none is added for it
+        t = TV_T.get(p["transform"])
+        st = int(p.get("start", 0))
+        if t is None or st > MAX_OFFSET:
+            return [], "js transform/start not in the profile/1 menu"
+        a = {"a": "js", "t": t, "k": int(p.get("param") or 0) if t in ("xor", "autokey") else 0, "s": st}
+        a.update({f: p[f] for f in ("depth", "num", "top", "keys_hex", "v") if f in p})
         return [a], None
     raise ValueError("predicate kind %r is not in the rule language" % k)
 
@@ -287,6 +299,8 @@ def synthesize(target, record_paths, cap=CAP):
             continue          # a clause with every predicate dropped would match everything, and so would the disjunction
         # a transform atom in the emitted profile comes from the SUPPLIED transform menu (structure/1 transform_note)
         c["supplied"] = ["transform_menu"] if any(a["a"] in DECODE for cl in doc["clauses"] for a in cl["atoms"]) else []
+        if any(a["a"] == "js" for cl in doc["clauses"] for a in cl["atoms"]):
+            c["supplied"].append("js_menu_rev3")   # JSON-specific designer knowledge, selected on one dev family
         out.append((c, doc, dropped))
     if not out:
         raise Abstain("no candidate survives the profile/1 menu")
