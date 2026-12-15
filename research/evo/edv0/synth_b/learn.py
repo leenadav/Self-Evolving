@@ -93,7 +93,7 @@ TRANSFORM_SETS = {"all": ALL_TRANSFORMS, "no-autokey": [t for t in ALL_TRANSFORM
 # library "menu" (default, the freeze setting): transform atoms come only from the SHARED menu (struct0-transform-menu/2,
 # sha256 a2fe8e2a...) as profile/1 tv atoms, with the shared compiler's semantics, so every arm and entrant has the same menu
 # (CF ruling 14 Dec 17:03Z). library "own": SYNTH-B's earlier private text/json predicates, kept only to reproduce old numbers.
-SETTINGS = {"tolerance": "default", "transforms": "all", "min_branch": 3, "library": "menu"}
+SETTINGS = {"tolerance": "default", "transforms": "all", "min_branch": 3, "library": "menu", "split": "byte"}
 TRANSFORMS = ALL_TRANSFORMS
 MENU_SHA256 = "a2fe8e2a3e7d1ab439b7b889f99496484d5f5cdcb23a2b1302d947a8432605cf"
 SUPPLIED_MENU = "transform atoms: designer-knowledge menu, not discovered (struct0-transform-menu/2 %s)" % MENU_SHA256[:8]
@@ -121,11 +121,13 @@ def menu_transforms():
     return [t for t in out if t[0] in allowed]
 
 
-def configure(tolerance="default", transforms="all", min_branch=3, library="menu"):
+def configure(tolerance="default", transforms="all", min_branch=3, library="menu", split="byte"):
     global TRANSFORMS
-    if tolerance not in ("default", "0") or transforms not in TRANSFORM_SETS or min_branch < 2 or library not in ("menu", "own"):
-        raise ValueError("tolerance default|0, transforms %s, min_branch >= 2, library menu|own" % "|".join(TRANSFORM_SETS))
-    SETTINGS.update(tolerance=tolerance, transforms=transforms, min_branch=min_branch, library=library)
+    if (tolerance not in ("default", "0") or transforms not in TRANSFORM_SETS or min_branch < 2 or library not in ("menu", "own")
+            or split not in ("byte", "byte+menu")):
+        raise ValueError("tolerance default|0, transforms %s, min_branch >= 2, library menu|own, split byte|byte+menu"
+                         % "|".join(TRANSFORM_SETS))
+    SETTINGS.update(tolerance=tolerance, transforms=transforms, min_branch=min_branch, library=library, split=split)
     TRANSFORMS = TRANSFORM_SETS[transforms]
 SUPPLIED_TEXT = "text transforms: identity, xor-const, xor-autokey (generic obfuscation library)"
 SUPPLIED_JSON = "grammar: one JSON document, RFC 8259 plus NaN/Infinity literals (generic grammar library)"
@@ -453,12 +455,36 @@ def learn_rules(pos, negs, policy):
                 pr = select(find_s(sub), negs, policy, npos)
                 if pr is not None:
                     best = (pr, sub)
+        if SETTINGS["split"] == "byte+menu" and SETTINGS["library"] == "menu":
+            for sub in menu_split_subsets(todo):  # entrant v2: only a strictly larger consistent subset replaces a byte split
+                if best and len(sub) <= len(best[1]):
+                    continue
+                pr = select(find_s(sub), negs, policy, npos)
+                if pr is not None:
+                    best = (pr, sub)
         if best is None:
             break
         rules.append(best[0])
         ids = {id(r) for r in best[1]}
         todo = [r for r in todo if id(r) not in ids]
     return rules, todo
+
+
+def menu_split_subsets(todo):
+    """Entrant v2 "menu-atom split": positive subsets on which ONE shared-menu setting (T, parameter, s = 0, validator json or
+    printable_balanced) holds, kept only when it holds on MORE THAN HALF of the current positives (a validator that holds by
+    coincidence on a few binary positives must not split them), largest first. Why: one positive the strict validator refuses
+    (e.g. a NaN literal) removes the tv atom from Find-S on the whole set; splitting on the atom keeps it for the rest."""
+    P = _p1()
+    seen, out = set(), []
+    for t, k in menu_transforms():
+        for v in ("json", "printable_balanced"):
+            a = {"a": "tv", "t": t, "k": k, "s": 0, "v": v}
+            idx = tuple(i for i, r in enumerate(todo) if P.atom_holds(a, bytes(r["data"])))
+            if 2 * len(idx) > len(todo) and SETTINGS["min_branch"] <= len(idx) < len(todo) and idx not in seen:
+                seen.add(idx)
+                out.append([todo[i] for i in idx])
+    return sorted(out, key=len, reverse=True)
 
 
 def profile(rows, label, policy="core"):
@@ -695,9 +721,11 @@ def main(argv=None):
         x.add_argument("--library", choices=("menu", "own"), default="menu",
                        help="menu: the shared transform menu as tv atoms (the freeze setting); own: the old private predicates")
         x.add_argument("--min-branch", type=int, default=3)
+        x.add_argument("--split", choices=("byte", "byte+menu"), default="byte",
+                       help="byte+menu: covering may also split on a shared-menu atom held by > half the positives (entrant v2)")
     args = ap.parse_args(argv)
     if args.cmd in ("learn", "cv"):
-        configure(args.tolerance, args.transforms, args.min_branch, args.library)
+        configure(args.tolerance, args.transforms, args.min_branch, args.library, args.split)
     if args.self_test:
         self_test()
         return 0
