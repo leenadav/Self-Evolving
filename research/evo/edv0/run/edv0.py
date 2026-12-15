@@ -154,7 +154,7 @@ class Run(object):
                  threshold_scope="localized", threshold_status=False, threshold_timeout=60, probe_triage=False, route_search=False, typed_admission=False, meters=False,
                  typed_exact_builds=0, config_hint=None, triage_group=False, floor_acquire=None, replay_timeout_budget=None, loc_widen="none",
                  d0_signal_record=False, replay_call_cap=None, timeout_site=False,
-                 parent_relative_cap=False, chunk_walls=False, gap_kind="none", candidate_hook=None, synth="off"):
+                 parent_relative_cap=False, chunk_walls=False, gap_kind="none", candidate_hook=None, learner_strip=None, synth="off"):
         """labels: "supplied" (reference labels may feed construction) or "withheld" (every supplied reference_label is
         dropped before construction; family names can then come only from the loop's own acquisition)."""
         assert labels in ("supplied", "withheld")
@@ -165,6 +165,7 @@ class Run(object):
         self.loc_widen = loc_widen   # dev-only opt-in (build sprint 1, PR C); "none" = today's localization, byte-identical
         if gap_kind not in GAP_KINDS:
             raise ValueError("gap_kind %r not in %r" % (gap_kind, GAP_KINDS))
+        self.learner_strip = dict(learner_strip) if learner_strip else None   # VS-1, dev-only, record-only: counts of the learner-side strip
         self.gap_kind = gap_kind   # VS-1, dev-only, record-only: "whole_family" = the D0 lacks one family's rules entirely
         # VS-1, dev-only: externally supplied candidate diffs (a synthesis stub or manual hook until SYNTH-1), tried first on every
         # gap through the same build, dev check, recheck and gate as any candidate; None = off, byte-identical
@@ -317,6 +318,7 @@ class Run(object):
                                                        **({"parent_relative_cap": {"k": 20, "floor_s": 10, "max_s": 300}} if self.parent_relative_cap else {}),
                                                        **({"chunk_walls": True} if self.chunk_walls else {}),
                                                        **({"gap_kind": gap_kind} if gap_kind != "none" else {}),
+                                                       **({"learner_strip": self.learner_strip} if self.learner_strip else {}),
                                                        **({"candidate_hook": [{"source": h.get("source"), "diff_sha256": sha(h["diff"])}
                                                                               for h in self.candidate_hook]} if self.candidate_hook else {}),
                                                        **({"synth": self.synth} if self.synth != "off" else {})})
