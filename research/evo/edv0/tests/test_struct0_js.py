@@ -43,10 +43,10 @@ class Js(unittest.TestCase):
     def test_js_separates_what_tv_json_cannot(self):
         msgs = [S.message(r) for r in POS]
         tas = S.transform_atoms(msgs, [])
-        js = S.js_atoms(msgs, tas)
+        js = S.js_atoms(msgs, [])
         self.assertEqual(len(js), 1)   # one predicate, by the shared offer rule (compile.offer_js)
         self.assertEqual({k: v for k, v in S._js_atom(js[0]).items()},
-                         P.offer_js([bytes(m) for m in msgs], starts=[0], settings=[("id", 0), ("xor", 0)]))
+                         P.offer_js([bytes(m) for m in msgs], starts=[0], settings=P.menu_settings()))
         self.assertNotIn("mode", js[0])   # every positive is strict JSON: the strict pass wins
         self.assertTrue(all(p["keys_hex"] == sorted([b"id".hex(), b"temp".hex()]) for p in js))   # fitted on positives only
         pos = [("udp", m) for m in msgs]
@@ -73,7 +73,7 @@ class Js(unittest.TestCase):
         pos = POS + [{"transport": "udp", "hex": b'{"id":NaN,"temp":[1]}'.hex(), "label": "T"}]
         S.OPTIONS.update(transforms=True, js=True)
         tas = S.transform_atoms([S.message(r) for r in pos], [])
-        js = S.js_atoms([S.message(r) for r in pos], tas)
+        js = S.js_atoms([S.message(r) for r in pos], [])
         for p in js:   # whatever the compiler offers, a js predicate is kept only if it holds on every positive
             self.assertTrue(all(P.js_holds(S._js_atom(p), S.message(r)) for r in pos))
 
@@ -81,9 +81,15 @@ class Js(unittest.TestCase):
         pos = POS + [row({"id": 5, "temp": [1]}, "T")]
         pos[-1] = dict(pos[-1], hex=b'{"id":NaN,"temp":[1]}'.hex())
         msgs = [S.message(r) for r in pos]
-        js = S.js_atoms(msgs, S.transform_atoms(msgs, []))
+        js = S.js_atoms(msgs, [])
         self.assertEqual(len(js), 1)
         self.assertEqual(js[0]["mode"], "lenient")
+        # menu rev 2: the transform json validator is strict, so no json transform atom is kept, yet js is still offered
+        tas = S.transform_atoms(msgs, [])
+        self.assertFalse([a for a in tas if a["validator"] == "json"])
+        neg = [("udp", S.message(r)) for r in NEG]
+        _, fp = S.greedy([{"pred": "transport", "values": ["udp"]}] + tas + js, [("udp", m) for m in msgs], neg)
+        self.assertEqual(fp, 1)   # separates every JSON negative except {"id": 1} (its keys are a subset of the fitted ones)
         self.assertTrue(all(P.js_holds(S._js_atom(js[0]), m) for m in msgs))
 
     def test_every_offered_field_is_kept(self):
@@ -92,7 +98,7 @@ class Js(unittest.TestCase):
         real = P.offer_js
         P.offer_js = lambda *a, **k: dict(real(*a, **k), zz_new_limit=7)
         try:
-            p = S.js_atoms(msgs, S.transform_atoms(msgs, []))
+            p = S.js_atoms(msgs, [])
         finally:
             P.offer_js = real
         self.assertEqual(p[0]["zz_new_limit"], 7)
@@ -101,7 +107,7 @@ class Js(unittest.TestCase):
 
     def test_synth_maps_to_one_js_atom_with_the_same_t_k_s(self):
         msgs = [S.message(r) for r in POS]
-        p = [x for x in S.js_atoms(msgs, S.transform_atoms(msgs, [])) if x["transform"] == "identity"][0]
+        p = [x for x in S.js_atoms(msgs, []) if x["transform"] == "identity"][0]
         ats, why = SY.atoms(SY._strip(p))
         self.assertIsNone(why)
         self.assertEqual(len(ats), 1)
