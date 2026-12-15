@@ -190,6 +190,48 @@ class JSAtom(unittest.TestCase):
         self.assertTrue(C.js_holds(C._atom({"a": "js", "t": "xor", "k": 0x5A, "s": 2, "depth": 1}),
                                    b"\x00\x00" + bytes(b ^ 0x5A for b in b'{"a":1}')))
 
+    def test_lenient_mode(self):
+        nan = b'{"a": NaN, "b": -Infinity}'
+        self.assertFalse(C.js_holds(self.js(depth=1), nan))  # strict (default) = tv json: NaN refused
+        self.assertTrue(C.js_holds(self.js(depth=1, mode="lenient"), nan))
+        self.assertTrue(C.js_holds(self.js(top=["number"], mode="lenient"), nan))  # the literals are number tokens
+        self.assertFalse(C.js_holds(self.js(num=8, mode="lenient"), nan))  # -Infinity is 9 bytes
+        self.assertTrue(C.js_holds(self.js(num=9, mode="lenient"), nan))
+        self.assertFalse(C.js_holds(self.js(depth=1, mode="lenient"), b'{"a": nan}'))
+        self.assertFalse(C.js_holds(self.js(depth=1, mode="lenient"), b'{"a": "\xff"}'))  # valid UTF-8 still required
+        self.assertNotIn("mode", self.js(depth=1, mode="strict"))  # strict is the default and never written
+        self.assertEqual(self.js(depth=1, mode="lenient")["mode"], "lenient")
+        with self.assertRaises(C.ProfileError):
+            self.js(depth=1, mode="loose")
+        f = C.fit_js([nan, b'{"a": 1}'])
+        self.assertTrue(all(C.js_holds(self.js(mode="lenient", **f), x) for x in (nan, b'{"a": 1}')))
+
+    def test_offer_rule(self):
+        pos = [b'{"op": 1, "id": "a"}', b'{"op": 22}']
+        a = C.offer_js(pos)
+        self.assertEqual((a["t"], a["s"], a.get("mode")), ("id", 0, None))  # strict first, first menu setting
+        self.assertEqual(a["keys_hex"], ["6964", "6f70"])
+        nan = pos + [b'{"op": NaN}']
+        a = C.offer_js(nan)
+        self.assertEqual((a["t"], a["mode"]), ("id", "lenient"))  # strict fails on one positive under every setting
+        self.assertTrue(all(C.js_holds(a, d) for d in nan))
+        x = [bytes(b ^ 7 for b in d) for d in pos]
+        a = C.offer_js(x)
+        self.assertEqual((a["t"], a["k"]), ("xor", 7))  # menu order: id fails, then xor 0..255
+        a = C.offer_js([b"\x00\x00" + d for d in pos], starts=(2, 0))
+        self.assertEqual(a["s"], 2)
+        # a strict-valid setting LATER in the menu beats an EARLIER setting that is only lenient-valid: b' [NaN] ' is lenient JSON
+        # under id (the first setting) but strict JSON (the string "YLcL_") only under xor 2
+        crafted = [b" [NaN] "]
+        self.assertIsNotNone(C.offer_js(crafted, settings=[("id", 0)]))  # id alone: lenient-valid
+        self.assertEqual(C.offer_js(crafted, settings=[("id", 0)])["mode"], "lenient")
+        a = C.offer_js(crafted)
+        self.assertEqual((a["t"], a["k"], a.get("mode")), ("xor", 2, None))
+        self.assertTrue(C.js_holds(a, crafted[0]))
+        self.assertIsNone(C.offer_js([b"\xff\xfe", b"zz"]))
+        self.assertIsNone(C.offer_js(pos, settings=[("base64", 0)]))
+        self.assertEqual(len(C.menu_settings()), 1 + 256 + 256 + 3)
+
     def test_js_implies_tv_json(self):
         rnd = random.Random(5)
         docs = [b'{"a":[1,2]}', b"[]", b'{"k":"\xc3\xa9"}', b'{"x": NaN}', b"\xff{}", b'"s"', b'{"a":{"b":{"c":1}}}']

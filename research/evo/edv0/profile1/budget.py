@@ -16,7 +16,7 @@ framed package, and runs it with `go test -run TestP1Budget -bench BenchmarkP1` 
               set (keys_hex 63 keys of 64 bytes); every atom fails only at the last key, so all 16 scan the whole document
   p1-worst-e  (menu rev 3) UDP, a ~61.5 KiB zlib datagram inflating to depth-63 JSON of 4,096-byte numbers, 16 clauses of one
               js zlib atom each (depth 63/64, num 4096..4089); every atom inflates and scans it all, then fails
-TestP1JSAgreement runs the js atom on the CF edge-case corpus (NaN, duplicate and escaped keys, depth 0..65, 4,096/4,097-byte
+TestP1JSAgreement runs the js atom, strict and lenient, on the CF edge-case corpus (NaN/Infinity, duplicate and escaped keys, depth 0..65, 4,096/4,097-byte
 numbers, 64/65 keys of 64 bytes, every transform, broken encodings, a zlib bomb) and requires Go == compile.js_holds.
 TestP1TVAgreement runs the tv (transform-validator) atom on generated cases (every menu transform x validator, broken and
 truncated encodings, trailing bytes, a 10 MiB decompression bomb, the 64 KiB output cap edge, random bytes) and requires Go to
@@ -131,9 +131,10 @@ def payload_e():
 
 def profile_e():
     """16 clauses (the cap) of one js atom each (the decode-atom cap) under zlib, depth 63/64 and num 4096..4089: all 16 inflate,
-    validate and scan the whole output, then fail on the 4,097-byte number."""
+    validate and scan the whole output, then fail on the 4,097-byte number (half of them in lenient mode)."""
     return {"schema": C.SCHEMA, "label": "p1-worst-e", "lookup": [],
-            "clauses": [{"transport": "udp", "atoms": [{"a": "js", "t": "zlib", "s": 0, "depth": 63 + c % 2, "num": 4096 - c // 2}]}
+            "clauses": [{"transport": "udp", "atoms": [dict({"a": "js", "t": "zlib", "s": 0, "depth": 63 + c % 2, "num": 4096 - c // 2},
+                                                            **({"mode": "lenient"} if c % 4 >= 2 else {}))]}
                         for c in range(16)]}
 
 
@@ -150,7 +151,9 @@ def js_cases():
             b'{"n": -1.5e+%s}' % (b"1" * 4089), b'{"n": 1.5e+%s}' % (b"1" * 4091),
             b"{" + b",".join(b'"%s": 0' % k for k in k64[:64]) + b"}", b"{" + b",".join(b'"%s": 0' % k for k in k64) + b"}",
             b'{"%s": 0}' % (b"z" * 65), b'{"a": [1, {"b": "c"}], "d": {"e": null}, "f": true, "g": "h"}',
-            b'[{"a": 1}]', b'{"a":1} x', b'{"a":1}\n', b'{"a": 1,}', b"\xff{}", b'{"k": "\xc3\xa9"}']
+            b'[{"a": 1}]', b'{"a":1} x', b'{"a":1}\n', b'{"a": 1,}', b"\xff{}", b'{"k": "\xc3\xa9"}',
+            b'{"a": Infinity, "b": -Infinity}', b"NaN", b"[NaN, 1]", b'{"a": -NaN}', b'{"a": Infinityx}', b'{"a": nan}',
+            b'{"a": %s, "b": NaN}' % (b"1" * 4096)]
     datas = []
     for d in docs:
         datas += [("id", 0, d), ("xor", 0x5A, bytes(b ^ 0x5A for b in d)), ("base64", 0, base64.b64encode(d)),
@@ -167,8 +170,9 @@ def js_cases():
     cases = []
     for t, k, d in datas:
         for lim in limits:
-            a = C._atom(dict({"a": "js", "t": t, "k": k, "s": 0}, **lim))
-            cases.append((a, d, C.js_holds(a, d)))
+            for mode in ("strict", "lenient"):
+                a = C._atom(dict({"a": "js", "t": t, "k": k, "s": 0, "mode": mode}, **lim))
+                cases.append((a, d, C.js_holds(a, d)))
     return cases
 
 
@@ -179,8 +183,9 @@ def go_js_cases(cases):
     for a, d, want in cases:
         top = -1 if "top" not in a else sum(1 << C.JS_TYPES.index(x) for x in a["top"])
         keys = "nil" if "keys_hex" not in a else "[]string{%s}" % ", ".join(lit(bytes.fromhex(h)) for h in a["keys_hex"])
-        out.append('\t{%s, "%s", %d, %d, %d, %d, %s, %s},' % (lit(d), a["t"], a["k"], a.get("depth", -1), a.get("num", -1), top,
-                                                            keys, "true" if want else "false"))
+        out.append('\t{%s, "%s", %d, %d, %d, %d, %s, %s, %s},' % (lit(d), a["t"], a["k"], a.get("depth", -1), a.get("num", -1),
+                                                                top, keys, "true" if a.get("mode") == "lenient" else "false",
+                                                                "true" if want else "false"))
     return "\n".join(out)
 
 
