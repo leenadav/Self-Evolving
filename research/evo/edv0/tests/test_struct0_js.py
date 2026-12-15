@@ -44,7 +44,10 @@ class Js(unittest.TestCase):
         msgs = [S.message(r) for r in POS]
         tas = S.transform_atoms(msgs, [])
         js = S.js_atoms(msgs, tas)
-        self.assertEqual(len(js), len([a for a in tas if a["validator"] == "json"]))   # one per transform json atom (xor k0 = id)
+        self.assertEqual(len(js), 1)   # one predicate, by the shared offer rule (compile.offer_js)
+        self.assertEqual({k: v for k, v in S._js_atom(js[0]).items()},
+                         P.offer_js([bytes(m) for m in msgs], starts=[0], settings=[("id", 0), ("xor", 0)]))
+        self.assertNotIn("mode", js[0])   # every positive is strict JSON: the strict pass wins
         self.assertTrue(all(p["keys_hex"] == sorted([b"id".hex(), b"temp".hex()]) for p in js))   # fitted on positives only
         pos = [("udp", m) for m in msgs]
         neg = [("udp", S.message(r)) for r in NEG]
@@ -73,6 +76,15 @@ class Js(unittest.TestCase):
         js = S.js_atoms([S.message(r) for r in pos], tas)
         for p in js:   # whatever the compiler offers, a js predicate is kept only if it holds on every positive
             self.assertTrue(all(P.js_holds(S._js_atom(p), S.message(r)) for r in pos))
+
+    def test_lenient_when_a_positive_is_not_strict_json(self):
+        pos = POS + [row({"id": 5, "temp": [1]}, "T")]
+        pos[-1] = dict(pos[-1], hex=b'{"id":NaN,"temp":[1]}'.hex())
+        msgs = [S.message(r) for r in pos]
+        js = S.js_atoms(msgs, S.transform_atoms(msgs, []))
+        self.assertEqual(len(js), 1)
+        self.assertEqual(js[0]["mode"], "lenient")
+        self.assertTrue(all(P.js_holds(S._js_atom(js[0]), m) for m in msgs))
 
     def test_synth_maps_to_one_js_atom_with_the_same_t_k_s(self):
         msgs = [S.message(r) for r in POS]

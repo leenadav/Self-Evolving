@@ -419,39 +419,24 @@ def _js_atom(p):
 
 
 def js_atoms(msgs, transform_atoms_list):
-    """One js predicate per transform_valid json atom whose positives all decode to JSON: the limits fit_js gives on them, under
-    the strict validator when every positive is strict JSON, else under the lenient one (mode "lenient", RFC 8259 plus NaN/Infinity,
-    as the `json` atom) when the compiler offers it. A predicate that fits no limit, or that the compiler refuses, is left out."""
+    """At most one js predicate, chosen by the shared menu rev 3 OFFER rule (compile.offer_js: strict pass, then lenient pass, in
+    menu order) over the settings and starts of this target's transform_valid json atoms, with fit_js limits on all positives. A
+    predicate the compiler offers but that fails on a positive is left out."""
     P = _compiler()
-    out = []
-    for ta in transform_atoms_list:
-        if ta.get("validator") != "json" or ta["transform"] not in JS_T:
-            continue
-        base = {"pred": "js", "transform": ta["transform"], "param": ta.get("param"), "start": ta["start"]}
-        xs = [P.tv_decode(JS_T[ta["transform"]], int(ta.get("param") or 0), bytes(m[ta["start"]:])) for m in msgs]
-        if any(x is None for x in xs):
-            continue
-        variant = None
-        if all(P.is_json(x, strict=True) for x in xs):
-            variant = {}
-        elif all(P.is_json(x) for x in xs):
-            try:   # the compiler offers a lenient js only if canonical() keeps mode "lenient"
-                c = P.canonical({"schema": "profile/1", "label": "tok-x", "entrant": "struct0", "clauses": [
-                    {"transport": "udp", "atoms": [dict(_js_atom(base), depth=64, mode="lenient")]}]})
-                variant = {"mode": "lenient"} if c["clauses"][0]["atoms"][0].get("mode") == "lenient" else None
-            except Exception:
-                variant = None
-            # no lenient js: no predicate (a strict one would refuse a positive)
-        if variant is None:
-            continue
-        fit = P.fit_js(xs)
-        if not fit:
-            continue
-        p = dict(base, **fit)
-        p.update(variant)
-        if all(P.js_holds(_js_atom(p), m) for m in msgs):
-            out.append(p)
-    return out
+    tas = [ta for ta in transform_atoms_list if ta.get("validator") == "json" and ta["transform"] in JS_T]
+    if not tas:
+        return []
+    have = set((JS_T[ta["transform"]], int(ta.get("param") or 0) if ta["transform"] in ("xor1", "autokey") else 0) for ta in tas)
+    settings = [tk for tk in P.menu_settings() if tk in have]
+    a = P.offer_js([bytes(m) for m in msgs], starts=sorted(set(int(ta["start"]) for ta in tas)), settings=settings)
+    if a is None:
+        return []
+    back = dict((v, k) for k, v in JS_T.items())
+    p = {"pred": "js", "transform": back[a["t"]], "param": a["k"] if a["t"] in ("xor", "autokey") else None, "start": a["s"]}
+    p.update({k: a[k] for k in ("depth", "num", "top", "keys_hex", "mode") if k in a})
+    if not all(P.js_holds(_js_atom(p), m) for m in msgs):
+        return []
+    return [p]
 
 
 def predicates(info):
