@@ -162,3 +162,7 @@ to be enough for counted runs. Before any counted use, the KH's own residue scan
 by `--token` or the spec). The set-id default token is dev only. The check runs before the tree is touched. After the strip it
 also refuses unless the serve catalog's family profile was dropped and its description aligned. The report then holds
 `counted: true`, `label_token_source: "supplied"` and the two catalog booleans, which the freeze record carries.
+A refused counted strip leaves the learner tree VOID: the post-strip refusal fires after the tree was rewritten, so the tree
+is deleted and rebuilt from the pin, never reused (KH condition on #518). `label_token_source: "supplied"` only shows that a token
+was passed: the freeze record carries the KH's token commit sha8, and the KH checks that the tree's token equals it (a spec token
+counts only if the KH wrote that spec).
