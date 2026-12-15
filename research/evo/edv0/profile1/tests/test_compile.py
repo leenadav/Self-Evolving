@@ -220,6 +220,14 @@ class JSAtom(unittest.TestCase):
         self.assertEqual((a["t"], a["k"]), ("xor", 7))  # menu order: id fails, then xor 0..255
         a = C.offer_js([b"\x00\x00" + d for d in pos], starts=(2, 0))
         self.assertEqual(a["s"], 2)
+        # a strict-valid setting LATER in the menu beats an EARLIER setting that is only lenient-valid: b' [NaN] ' is lenient JSON
+        # under id (the first setting) but strict JSON (the string "YLcL_") only under xor 2
+        crafted = [b" [NaN] "]
+        self.assertIsNotNone(C.offer_js(crafted, settings=[("id", 0)]))  # id alone: lenient-valid
+        self.assertEqual(C.offer_js(crafted, settings=[("id", 0)])["mode"], "lenient")
+        a = C.offer_js(crafted)
+        self.assertEqual((a["t"], a["k"], a.get("mode")), ("xor", 2, None))
+        self.assertTrue(C.js_holds(a, crafted[0]))
         self.assertIsNone(C.offer_js([b"\xff\xfe", b"zz"]))
         self.assertIsNone(C.offer_js(pos, settings=[("base64", 0)]))
         self.assertEqual(len(C.menu_settings()), 1 + 256 + 256 + 3)
