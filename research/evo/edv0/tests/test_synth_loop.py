@@ -179,6 +179,61 @@ class InTheLoop(unittest.TestCase):
         finally:
             SL.candidates = orig
 
+    def test_auto_rule(self):
+        self.setUp()
+        run = E.Run(self.ad, self.gate, self.log, cand_cap=40, synth="auto")
+        kn = [{"kind": "structure", "payload": {"target": "t1"}}]
+        run._target_answered = lambda t: 0
+        self.assertEqual(run.synth_order(kn, 2)[0], "first")
+        run._target_answered = lambda t: 3
+        self.assertEqual(run.synth_order(kn, 2), ("after", "auto: anchor answers 3 staged dev rows with the target"))
+        run._target_answered = lambda t: None
+        self.assertEqual(run.synth_order(kn, 2)[0], "after")
+        run._target_answered = lambda t: 0
+        self.assertEqual(run.synth_order(kn, 0)[0], "after")                       # no synthesis candidate
+        self.assertEqual(run.synth_order([], 2)[0], "after")                       # no structure record
+        two = kn + [{"kind": "structure", "payload": {"target": "t2"}}]
+        self.assertEqual(run.synth_order(two, 2)[0], "after")                      # two targets
+        run.synth = "first"
+        self.assertEqual(run.synth_order([], 0), ("first", "flag"))
+
+    def test_auto_target_answered_reads_the_anchor_projection(self):
+        self.setUp()
+        run = E.Run(self.ad, self.gate, self.log, cand_cap=40, synth="auto")
+        self.assertIsNone(run._target_answered("t1"))                               # the toy adapter has no projections
+        self.ad.current_build = lambda: "anchor"
+        self.ad.projections = lambda art, **kw: {"a": "identified t1/2", "b": "identified t10", "c": "!unknown", "d": "identified t1"}
+        self.assertEqual(run._target_answered("t1"), 2)
+        self.assertEqual(run._target_answered("t9"), 0)
+
+    def test_auto_records_order_and_reason(self):
+        orig = SL.candidates
+
+        def fake(ft, kn, cap=6):
+            d = self.ad.apply_text_edit("detect.go", "b[1] == 0x02 {", "b[1] == 0x02  {")
+            if d is None:
+                return [], {"records": 0, "candidates": 0, "refused": [], "abstain": "no line"}
+            return [{"candidate_id": "s_fake", "template": "synth", "meta": {}, "diff": d}], {"records": 1, "candidates": 1, "refused": [], "abstain": None}
+        SL.candidates = fake
+        try:
+            _, recs = self._run(synth="auto")
+        finally:
+            SL.candidates = orig
+        self.assertEqual([p for p in recs if p.get("stage") == "run_start"][0]["synth"], "auto")
+        ins = [p for p in recs if p.get("stage") == "synth_in"]
+        self.assertTrue(ins)
+        for p in ins:   # the toy has no structure records and no projections: auto resolves to after, with its reason
+            self.assertEqual((p["synth_flag"], p["order"]), ("auto", "after"))
+            self.assertTrue(p["order_reason"].startswith("auto: "))
+        for o in [p["order"] for p in recs if p.get("stage") == "order" and any(x[0] == "s_fake" for x in p["order"])]:
+            self.assertEqual(o[-1][0], "s_fake")
+
+    def test_bad_auto_and_counted_gate(self):
+        class Isolated(object):
+            timeout_s = 60
+        with self.assertRaises(ValueError):
+            E.Run(self.ad, Isolated(), self.log, cand_cap=40, synth="auto")
+
 
 if __name__ == "__main__":
     unittest.main()

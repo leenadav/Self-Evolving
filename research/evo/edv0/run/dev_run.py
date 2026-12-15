@@ -153,9 +153,9 @@ def main():
                     "arms' --e2e1-protocols-md). run_start's adapter_meta then shows go_only, local_verify and protocols_md_sha256; no "
                     "new run_start key. The gate stub's holdout adapter keeps the defaults, as in the arms. Default off = byte-identical")
     ap.add_argument("--gap-kind", choices=E.GAP_KINDS, default="none", help="dev-only, record-only (VS-1): name the kind of dev gap in run_start (whole_family = one family's rules removed entirely). Default none = byte-identical")
-    ap.add_argument("--synth", default="off", choices=["off", "after", "first"],
+    ap.add_argument("--synth", default="off", choices=["off", "after", "first", "auto"],
                     help="dev-only (SYNTH-1): candidates compiled by the shared profile/1 compiler from the gap's STRUCT-0 records "
-                         "(needs --infer-structure); 'after' the existing list or 'first' (record-only: never used in a counted or compared run). Refused with "
+                         "(needs --infer-structure); 'after' the existing list or 'first' (record-only: never used in a counted or compared run); 'auto' = first on a gap whose single STRUCT-0 target the anchor build answers on 0 staged dev rows, else after (fixed rule, Run.AUTO_RULE, SELECTED-ON wf-a). Refused with "
                          "--gate isolated or --e2e1-protocols-md. Default off = byte-identical")
     ap.add_argument("--candidate-hook", default=None, help="dev-only (VS-1): JSON file {\"candidates\": [{\"source\": ..., \"diff\": unified diff}]} of externally supplied candidates (a synthesis stub or manual hook until SYNTH-1), tried first on every gap through the same build, dev check and gate; inputs recorded as supplied. Default off = byte-identical")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")

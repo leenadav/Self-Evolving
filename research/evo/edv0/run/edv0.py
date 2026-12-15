@@ -171,8 +171,8 @@ class Run(object):
         self.candidate_hook = [dict(h) for h in candidate_hook] if candidate_hook else None
         # SYNTH-1 (dev-only opt-in, SYNTH0_DESIGN rev 0.6): candidates compiled from the gap's acquired STRUCT-0 records by the
         # shared profile/1 compiler; "after" = after the existing list, "first" = before it (record-only order). "off" = byte-identical
-        if synth not in ("off", "after", "first"):
-            raise ValueError("synth %r not in ('off', 'after', 'first')" % (synth,))
+        if synth not in ("off", "after", "first", "auto"):
+            raise ValueError("synth %r not in ('off', 'after', 'first', 'auto')" % (synth,))
         if synth != "off" and getattr(gate, "timeout_s", None) is not None:
             raise ValueError("synth is dev-only: refused with the isolated gate (a counted run)")
         self.synth = synth
@@ -443,16 +443,50 @@ class Run(object):
                                                        "candidate_ids": [c["candidate_id"] for c in out]})
         return out + list(cands)
 
+    # --synth auto, fixed text (SELECTED-ON wf-a; PI/CF conditions 15 Dec): synthesis candidates go FIRST on a gap when both hold,
+    # else AFTER every other candidate. (i) The gap's STRUCT-0 records name exactly one target label and give at least one
+    # synthesis candidate. (ii) The anchor build answers NONE of the staged dev rows with that label (the dev check's own
+    # projection of the current build; a versioned label counts by its prefix): the tree has no rule that produces it.
+    # Both are engine-observable; gap_kind is never read. Same cap as every other candidate.
+    AUTO_RULE = "first iff one STRUCT-0 target with >=1 synthesis candidate and 0 staged dev rows answered with it by the anchor build"
+
+    def _target_answered(self, target):
+        """Staged dev rows the anchor build answers with target (None when the adapter has no projections)."""
+        if not hasattr(self.ad, "projections") or not hasattr(self.ad, "current_build"):
+            return None
+        dp = getattr(self.ad, "dev_projection", "serve")
+        proj = self.ad.projections(self.ad.current_build(), **({} if dp == "serve" else {"mode": dp}))
+        fam = str(target).split("/")[0]
+        return sum(1 for p in proj.values() if p.startswith("identified ") and p.split(" ", 1)[1].split("/")[0] == fam)
+
+    def synth_order(self, knowledge, n_candidates):
+        """(resolved order, reason) for this gap: the flag itself, or the AUTO_RULE for 'auto'. The reason holds counts only."""
+        if self.synth != "auto":
+            return self.synth, "flag"
+        from run import synth_loop as SL
+        targets = sorted({r.get("target") for r in SL.structure_records(knowledge) if r.get("target")})
+        if len(targets) != 1 or n_candidates == 0:
+            return "after", "auto: %d targets, %d candidates" % (len(targets), n_candidates)
+        n = self._target_answered(targets[0])
+        if n is None:
+            return "after", "auto: adapter has no projections"
+        return ("first" if n == 0 else "after"), "auto: anchor answers %d staged dev rows with the target" % n
+
     def synth_candidates(self, gap, knowledge, cands):
-        """SYNTH-1 opt-in: the gap's synthesis candidates (run/synth_loop.py), after the list or first. A diff the loop already
-        has keeps the loop's entry. Recorded per gap as stage synth_in (counts and refusal reasons only)."""
+        """SYNTH-1 opt-in: the gap's synthesis candidates (run/synth_loop.py), first or after the list ('auto': by AUTO_RULE). A diff
+        the loop already has keeps the loop's entry. Recorded per gap as stage synth_in (counts, the resolved order and its reason)."""
         from run import synth_loop as SL
         sc, log = SL.candidates(self.ad.file_text, knowledge)
         seen = {c["diff"] for c in cands}
         sc = [c for c in sc if c["diff"] not in seen]
-        self.store.append("verification", "acquired", dict(log, stage="synth_in", gap=gap["id"], order=self.synth,
-                                                           candidate_ids=[c["candidate_id"] for c in sc]))
-        return sc + list(cands) if self.synth == "first" else list(cands) + sc
+        order, why = self.synth_order(knowledge, len(sc))
+        for c in sc:
+            c.setdefault("meta", {})["synth_first"] = order == "first"
+        rec = dict(log, stage="synth_in", gap=gap["id"], order=order, candidate_ids=[c["candidate_id"] for c in sc])
+        if self.synth == "auto":
+            rec.update(synth_flag="auto", order_reason=why)
+        self.store.append("verification", "acquired", rec)
+        return sc + list(cands) if order == "first" else list(cands) + sc
 
     def threshold_candidates(self, gap, m1, lib, cands):
         """Threshold search on the localised sites (run/threshold.py). The probe costs one check when it is built; its edits
@@ -863,7 +897,7 @@ class Run(object):
             if c["template"] == "hook":   # VS-1 opt-in: supplied hook candidates first, in the order given
                 return 1e19
             if c["template"] == "synth":  # SYNTH-1 opt-in: 'first' = right after any hook candidates, 'after' = after every other
-                return 9e18 if self.synth == "first" else -9e18   # candidate (vacuous ones included); synthesis order kept
+                return 9e18 if c["meta"].get("synth_first") else -9e18   # candidate (vacuous ones included); synthesis order kept
             if (c["meta"].get("threshold") or c["meta"].get("route")) and not c["meta"]["vacuous"]:   # probe-certified: first after routing, generator order kept
                 return (1e17 if c["meta"]["routed"] else 0) + 1e16
             return ((1e17 if c["meta"]["routed"] else 0) + (-1e18 if c["meta"]["vacuous"] else 0)
