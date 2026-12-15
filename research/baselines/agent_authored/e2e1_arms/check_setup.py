@@ -36,7 +36,9 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
             AUTO_ORDER recomputes from those counts (independent of the run's own code)
         --auto-rule-docs DECL.md PREREG.md  the entrant declaration and the prereg text; each must contain AUTO_RULE
             and SEPARATED_RULE verbatim (runs of whitespace compared as one space)
-        SYSTEM's infer_structure source must be "staged" (C4) and no arm records infer_structure; then also, fail closed:
+        SYSTEM's infer_structure source must be "staged" (C4), it must not carry the dev-only js key (--structure-js; fail
+        closed: refused whenever the key is present, whatever its value; KH on #510), and no arm records infer_structure;
+        then also, fail closed:
         F1 (FREEZE-ALLOW-1): run_start adapter_meta.infer_structure.pinned_traffic must equal the freeze record's
         structure_traffic_pin {path, sha256}, whose sha must equal --staged-traffic and dev_split_traffic_sha256.
         F2: no trace of run/synth_select.py (a synth_select name, dev_half or dev_split_seed) in run_start or any arm run.
@@ -261,6 +263,9 @@ def synth_errors(runs, run_start):
         errs.append("SYSTEM run_start infer_structure source %r: a counted --synth auto run reads only its staged dev rows (C4)" % src)
     if src is not None and synth != "auto":
         errs.append("SYSTEM run_start infer_structure without synth 'auto': refused in a counted run")
+    inf = (pl.get("adapter_meta") or {}).get("infer_structure") if isinstance(pl.get("adapter_meta"), dict) else None
+    if (isinstance(inf, dict) and "js" in inf) or "structure_js" in pl:   # KH on #510: dev-only, fail closed on the key
+        errs.append("SYSTEM run_start infer_structure.js present: --structure-js is dev-only, refused in a counted run")
     return errs, synth
 
 

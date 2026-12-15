@@ -71,6 +71,14 @@ class Synth(unittest.TestCase):
         self.assertTrue(C.synth_errors([], rs(adapter_meta=st))[0])                                         # without auto
         self.assertTrue(C.synth_errors([("arm.json", {"adapter_meta": st})], rs(adapter_meta=st, **auto))[0])
 
+    def test_structure_js_refused_whatever_its_value(self):
+        auto = dict(synth="auto", dev_projection="engine")
+        for v in (True, False, None, "x"):
+            errs = C.synth_errors([], rs(adapter_meta={"infer_structure": {"source": "staged", "js": v}}, **auto))[0]
+            self.assertTrue(any("infer_structure.js" in e for e in errs), v)
+        errs = C.synth_errors([], rs(adapter_meta={"infer_structure": {"source": "staged"}}, structure_js=False, **auto))[0]
+        self.assertTrue(any("infer_structure.js" in e for e in errs))
+
     def test_c2_synth_values(self):
         self.assertEqual(C.synth_errors([], rs())[0], [])
         self.assertEqual(C.synth_errors([], rs(synth="auto", dev_projection="engine",

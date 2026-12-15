@@ -268,6 +268,9 @@ def main():
     ap.add_argument("--d0-signal-record", action="store_true", help="dev-only, record-only: once per tree, record the label-free signals (a) crash/timeout, (c1), (c2) of FIXED_RULES_ADDENDUM1 per M1 gap from one uncharged, metered raw replay; nothing reads it")
     ap.add_argument("--infer-structure", action="store_true", help="dev-only opt-in (STRUCT-0 stage 2): acquire adds the STRUCT-0 rev 2 records of the gap's supplied label (dev set 1 traffic, burned labels only); off by default")
     ap.add_argument("--structure-transforms", action="store_true", help="with --infer-structure: add the frozen transform-validator atoms (designer-knowledge menu)")
+    ap.add_argument("--structure-js", action="store_true", help="dev-only, with --structure-transforms: STRUCT-0 adds the JSON-structure "
+                    "predicate (struct0 OPTIONS js: compile.fit_js limits on a transform_valid json atom's decoded positives; SYNTH-1 maps it "
+                    "to one profile/1 js atom). Refused in a counted setting. Default off = byte-identical")
     ap.add_argument("--replay-timeout-budget", type=int, default=None, help="dev-only opt-in (BUILD SPRINT 1 PR B): after N candidate dev replay timeouts on one gap, stop that gap (stage timeout_budget, status TIMEOUT_BUDGET) and go on to the next gap; off by default")
     ap.add_argument("--replay-call-cap", type=int, default=None, help="dev-only opt-in, SELECTED-ON (idea from the g05 census, one gap): seconds per replay CALL (a chunk of up to 400 inputs) of the dev check (the two projections of adapter.dev_verify); a call over the cap is a failed, charged check like the 300 s default. Default off = 300 s, byte-identical. The gate, the holdout path and every other replay keep their own timeouts")
     ap.add_argument("--timeout-site", action="store_true", help="dev-only, record-only (HANG-2): when a candidate's dev replay hits the replay timeout, its replay_timeout ledger row also records static AST facts about where the edit sits (run/timeout_site.py: enclosing function, loop region and kind); nothing reads it. Default off = byte-identical")
@@ -305,12 +308,16 @@ def main():
             sys.exit("a counted setting needs --dev-projection engine if and only if --synth auto")
         if a.infer_structure and a.synth != "auto":
             sys.exit("--infer-structure in a counted setting only with --synth auto")
+        if a.structure_js:
+            sys.exit("--structure-js is dev-only: refused in a counted setting (--gate isolated or --e2e1-protocols-md)")
         if a.synth == "auto" and a.structure_source != "staged":   # C4: a counted run's STRUCT-0 reads only its own staged dev rows
             sys.exit("--synth auto in a counted setting needs --structure-source staged (STRUCT-0 reads only the run's staged dev rows)")
     if a.structure_source != "devset1" and not a.infer_structure:
         sys.exit("--structure-source staged needs --infer-structure")
     if a.synth != "off" and not a.infer_structure:
         sys.exit("--synth needs --infer-structure (it reads the gap's STRUCT-0 records)")
+    if a.structure_js and not (a.infer_structure and a.structure_transforms):
+        sys.exit("--structure-js needs --structure-transforms (the js predicate sits on a transform_valid json atom)")
     os.makedirs(a.work, exist_ok=True)
     clone = os.path.join(a.work, "clone")
     strip_info = None
@@ -346,6 +353,8 @@ def main():
         sx["structure_source"] = a.structure_source
     if a.structure_transforms and not a.infer_structure:
         sys.exit("--structure-transforms needs --infer-structure")
+    if a.structure_js:   # set only when on: off passes no new keyword, so the adapter and run_meta are unchanged
+        sx["structure_js"] = True
     ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm, **akw, **sx) if not ch else \
         A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic, a.config_hint_traffic], m1_arm=arm, replay_options=True,
                           **akw, **sx)
