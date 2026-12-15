@@ -280,11 +280,14 @@ def _tv_atom(p):
     return a
 
 
+JS_LIMITS = ("depth", "num", "max_len", "max_numbers", "top", "keys_hex")  # every js limit compile.fit_js may set
+
+
 def _js_atom(p):
     a = {"a": "js", "t": p["t"], "k": p["p"], "s": p["s"]}
     if p.get("mode") == "lenient":
         a["mode"] = "lenient"
-    a.update({f: p[f] for f in ("depth", "num", "top", "keys_hex") if f in p})
+    a.update({f: p[f] for f in JS_LIMITS if f in p})
     return a
 
 
@@ -296,7 +299,7 @@ def offered_js(pos, starts):
     if a is None:
         return None
     p = {"k": "js", "t": a["t"], "p": a["k"], "s": a["s"]}
-    p.update({f: a[f] for f in ("mode", "depth", "num", "top", "keys_hex") if f in a})
+    p.update({f: a[f] for f in ("mode",) + JS_LIMITS if f in a})
     return p
 
 

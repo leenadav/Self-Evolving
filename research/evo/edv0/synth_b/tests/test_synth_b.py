@@ -195,6 +195,21 @@ class JSAtom(unittest.TestCase):
         finally:
             learn.configure()
 
+    def test_js_carries_every_offered_limit(self):
+        # the learner passes on EVERY limit compile.offer_js / fit_js sets (incl. the size bound), not a fixed subset
+        rows = self.rows()
+        try:
+            learn.configure(tolerance="0", js="on")
+            prof = learn.profile(rows, "fam")
+            want = learn._p1().offer_js([r["data"] for r in rows if r["label"] == "fam"], (0,), learn.menu_transforms())
+            atoms = [a for c in learn.to_profile1(prof)["clauses"] for a in c["atoms"] if a["a"] == "js"]
+            self.assertEqual(len(atoms), 1)
+            self.assertEqual(learn._p1()._atom(atoms[0]), want)
+            self.assertIn("max_len", atoms[0])
+            self.assertIn("max_numbers", atoms[0])
+        finally:
+            learn.configure()
+
     def test_js_not_used_when_tv_json_already_separates(self):
         rows = self.rows()[:12] + [{"data": bytes([0xff, i]), "transport": "udp", "label": "other"} for i in range(20)]
         try:
