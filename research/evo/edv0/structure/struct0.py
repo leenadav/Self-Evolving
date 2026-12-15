@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 
 SCHEMA = "structure/1"
@@ -41,7 +42,7 @@ KIND_ORDER = {"length_field": 0, "const": 1, "enum": 2, "prefix": 3, "transform_
               "transport": 6}
 # Transform-validator atoms (TRANSFORM_ATOMS_DESIGN.md, CF-accepted 14 Dec; menu frozen in transform_menu.json, sha below). Off unless
 # OPTIONS["transforms"] is set (CLI --transforms). Every result that uses them is reported as "designer-knowledge menu, not discovered".
-TRANSFORM_MENU_SHA256 = "dcb2a227d37672ebe1ae4a6a1507677752a086e8c914d9b93d420e4aad36a7e7"
+TRANSFORM_MENU_SHA256 = "a2fe8e2a3e7d1ab439b7b889f99496484d5f5cdcb23a2b1302d947a8432605cf"   # menu rev 2 (from dcb2a227...)
 TRANSFORM_NOTE = "transform atoms: designer-knowledge menu, not discovered"
 ZLIB_CAP = 65536
 OPTIONS = {"transforms": False, "js": False}
@@ -277,44 +278,90 @@ def _t_autokey(b, k):
     return bytes(out)
 
 
+_B64 = re.compile(rb"\A[A-Za-z0-9+/]*(={0,2})\Z")
+
+
 def _t_base64(b, k):
+    """Standard base64 as the shared compiler decides it (menu rev 2, SYNTH-B 18:20Z): no whitespace; padding optional; a padded
+    input has length % 4 == 0, an unpadded one length % 4 != 1."""
     import base64
     import binascii
-    t = b.strip()
-    if not t or any(c not in b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=" for c in t):
+    m = _B64.match(b)
+    if not m or (len(b) % 4 if m.group(1) else len(b) % 4 == 1):
         return None
-    t = t.rstrip(b"=")
     try:
-        return base64.b64decode(t + b"=" * (-len(t) % 4), validate=True)
+        return base64.b64decode(b + b"=" * (-len(b) % 4), validate=True)
     except (binascii.Error, ValueError):
         return None
 
 
-def _t_zlib(b, k):
+def _inflate(b, wbits):
+    """The whole input is ONE stream that ends exactly at its last byte (no trailing bytes), output <= ZLIB_CAP, else None."""
     import zlib
-    for wbits in (15, -15):
-        try:
-            d = zlib.decompressobj(wbits)
-            out = d.decompress(b, ZLIB_CAP)
-            if d.unconsumed_tail or not d.eof:
-                continue   # over the cap or truncated: no decode
-            return out
-        except zlib.error:
-            continue
-    return None
+    try:
+        d = zlib.decompressobj(wbits)
+        out = d.decompress(b, ZLIB_CAP)
+        if d.unconsumed_tail or d.unused_data or not d.eof:
+            return None   # over the cap, trailing bytes, or truncated
+        return out
+    except zlib.error:
+        return None
+
+
+def _t_zlib(b, k):
+    return _inflate(b, 15)
+
+
+def _t_deflate(b, k):
+    return _inflate(b, -15)
 
 
 TRANSFORMS = (("identity", _t_identity, (None,)), ("xor1", _t_xor1, tuple(range(256))),
-              ("autokey", _t_autokey, tuple(range(256))), ("base64", _t_base64, (None,)), ("zlib", _t_zlib, (None,)))
+              ("autokey", _t_autokey, tuple(range(256))), ("base64", _t_base64, (None,)), ("zlib", _t_zlib, (None,)),
+              ("deflate", _t_deflate, (None,)))
 T_FUNCS = {n: f for n, f, _ in TRANSFORMS}
 VALIDATORS = ("json", "printable_balanced", "const_run")
+NO_CONST_RUN = ("xor1", "autokey")   # their const_run atom says no more than identity's (menu rev 2)
+
+
+JSON_MAX_DEPTH = 64
+
+
+def _json_depth_ok(t):
+    """Container nesting <= JSON_MAX_DEPTH, counted outside strings (checked before parsing, so no recursion limit is reached)."""
+    depth, in_str, esc = 0, False, False
+    for c in t:
+        if in_str:
+            if esc:
+                esc = False
+            elif c == "\\":
+                esc = True
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+        elif c in "[{":
+            depth += 1
+            if depth > JSON_MAX_DEPTH:
+                return False
+        elif c in "]}":
+            depth -= 1
+    return True
+
+
+def _no_constant(name):
+    raise ValueError("non-RFC constant %s" % name)
 
 
 def _v_json(d):
+    """Strict RFC 8259 on valid UTF-8 (menu rev 2): no NaN/Infinity, nesting <= 64."""
     try:
-        json.loads(d.decode("utf-8"))
+        t = d.decode("utf-8")
+        if not _json_depth_ok(t):
+            return False
+        json.loads(t, parse_constant=_no_constant)
         return True
-    except (UnicodeDecodeError, ValueError):
+    except (UnicodeDecodeError, ValueError, RecursionError):
         return False
 
 
@@ -356,7 +403,8 @@ def transform_atoms(msgs, length_fields_list):
     if len(set(near_groups(msgs).values())) < 3:
         return []
     starts = sorted({0} | {lf["offset"] + lf["width"] for lf in length_fields_list if lf["order"] != "ber"})
-    searched = sum(len(ps) for _, _, ps in TRANSFORMS) * len(starts) * len(VALIDATORS)
+    searched = sum(len(ps) * len([v for v in VALIDATORS if not (v == "const_run" and n in NO_CONST_RUN)])
+                   for n, _, ps in TRANSFORMS) * len(starts)
     out = []
     for name, f, params in TRANSFORMS:
         for st in starts:
@@ -377,6 +425,8 @@ def transform_atoms(msgs, length_fields_list):
                 for v in VALIDATORS:
                     if v in done:
                         continue
+                    if v == "const_run" and name in NO_CONST_RUN:
+                        continue   # menu rev 2 (red team): XOR by a constant or autokey maps a const run to a const run: redundant
                     a = {"pred": "transform_valid", "transform": name, "param": k, "start": st, "validator": v,
                          "settings_searched": searched}
                     if v == "const_run":
@@ -1112,7 +1162,22 @@ def argv_files(argv):
     return out
 
 
-def write_manifest(path, traffic, rows, targets, outputs, targets_sha, argv):
+def dev_split_seed():
+    """SYNTH's pinned dev split (run/synth_select.py, PR #492): one rule shared with the dev-A/dev-B comparison."""
+    edv0 = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if edv0 not in sys.path:
+        sys.path.insert(0, edv0)
+    from run import synth_select as SS
+    return SS
+
+
+def dev_half_rows(rows, half):
+    """The rows whose payload falls on `half` ("A" or "B") of SYNTH's pinned split (payload-grouped, hex only)."""
+    SS = dev_split_seed()
+    return [r for r in rows if SS.side(r["hex"], SS.DEV_SPLIT_SEED) == half]
+
+
+def write_manifest(path, traffic, rows, targets, outputs, targets_sha, argv, dev_half=None):
     """The run manifest the KH builds exposure lists from: every dataset read (path, sha256, rows), the targets, and every other
     label read as a negative."""
     with open(traffic, "rb") as f:
@@ -1124,6 +1189,11 @@ def write_manifest(path, traffic, rows, targets, outputs, targets_sha, argv):
          "burned_targets_sha256": targets_sha, "outputs": sorted(outputs),
          "files_read": sorted([os.path.abspath(traffic)] + [os.path.abspath(x) for x in argv_files(argv)]),
          "transforms": bool(OPTIONS["transforms"])}
+    # KH (14 Dec 20:42Z): the sha of the rows actually read (after --dev-half), messages_sha() over them, so a "held out" label is
+    # verifiable: recompute it from the traffic file and synth_select.dev_split().
+    m["datasets"][0]["rows_read_messages_sha256"] = messages_sha(rows)
+    if dev_half:                               # exact keys synth_devb.py checks (M1, 14 Dec 17:57Z); datasets rows = rows kept
+        m["dev_half"], m["dev_split_seed"] = dev_half, dev_split_seed().DEV_SPLIT_SEED
     with open(path, "w") as f:
         json.dump(m, f, indent=1, sort_keys=True)
 
@@ -1147,6 +1217,8 @@ def main(argv=None):
     ap.add_argument("--only", choices=("construction", "decision", "all"), default="construction",
                     help="--all-labels: which label class to run (default construction; decision labels are judged once, Day 4)")
     ap.add_argument("--permuted-control", action="store_true", help="--all-labels: shuffle labels first (null control)")
+    ap.add_argument("--dev-half", choices=("A", "B"), help="keep only the rows on this side of SYNTH's pinned dev split "
+                    "(run/synth_select.py side(), DEV_SPLIT_SEED); targets and negatives alike (KH R-S1 on #492)")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
@@ -1170,6 +1242,8 @@ def main(argv=None):
         if tsha != a.targets_sha:
             raise Refused("--targets digest %s is not the pinned burned list" % tsha[:16])
         rows = load_rows(a.traffic)
+        if a.dev_half:
+            rows = dev_half_rows(rows, a.dev_half)
         for p in (a.out, a.out_dir):
             if p:
                 refuse_path(p)
@@ -1218,7 +1292,7 @@ def main(argv=None):
             print(text)
         mp = a.manifest or (a.out + ".manifest.json" if a.out else None)
         if mp:
-            write_manifest(mp, a.traffic, rows, [a.target], [a.out] if a.out else [], tsha, list(argv or sys.argv[1:]))
+            write_manifest(mp, a.traffic, rows, [a.target], [a.out] if a.out else [], tsha, list(argv or sys.argv[1:]), a.dev_half)
         else:
             print("struct0: no --out/--manifest, so no manifest was written", file=sys.stderr)
         return 0
@@ -1248,7 +1322,7 @@ def main(argv=None):
         json.dump({"only": a.only, "permuted_control": a.permuted_control, "labels": summary}, f, indent=1)
     run_targets = [lab for lab in labels if a.only == "all" or label_class(lab) == a.only]
     write_manifest(a.manifest or os.path.join(a.out_dir, "MANIFEST.json"), a.traffic, rows, run_targets,
-                   [os.path.join(a.out_dir, x["id"] + ".json") for x in summary], tsha, list(argv or sys.argv[1:]))
+                   [os.path.join(a.out_dir, x["id"] + ".json") for x in summary], tsha, list(argv or sys.argv[1:]), a.dev_half)
     print(json.dumps(summary))
     return 0
 
