@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.18, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.19, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -250,8 +250,8 @@ negatives. Nothing else about F reaches it. The synthesis setting is `--synth au
 - Synthesis candidates are charged against the same cap as every other candidate.
 - This order is SELECTED-ON from the wf-a diagnostic run, and the report says so.
 - **Counted use of `--synth auto` depends on that change and is not yet available** (CF, 15 Dec). Today #503 refuses
-  `synth` with the isolated gate, dev_run refuses it with `--gate isolated`, and the #499 counted refusal list names
-  `synth`. Counted use needs a separate tier-2 change (full KH+CF review) that (a) allows only `auto` under the isolated
+  `synth` with the isolated gate, dev_run refuses it with `--gate isolated`, and the counted refusal list will name
+  `synth` (follow-up to #499). Counted use needs a separate tier-2 change (full KH+CF review) that (a) allows only `auto` under the isolated
   gate, never `after` or `first`; (b) makes check_setup accept `synth == "auto"` only and require the per-gap
   `order_reason` record; and (c) feeds STRUCT-0 only F's dev split. Until that change is merged and cleared, Part B
   cannot run with synthesis on.
