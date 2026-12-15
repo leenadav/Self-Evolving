@@ -149,6 +149,11 @@ def _atom(a):
             raise ProfileError("js.t must be one of %s" % (TV_TRANSFORMS,))
         out = {"a": k, "t": t, "k": _int(a.get("k"), 0, 255, "js.k") if t in ("xor", "autokey") else 0,
                "s": _int(a.get("s", 0), 0, MAX_OFFSET, "js.s")}
+        mode = a.get("mode", "strict")
+        if mode not in ("strict", "lenient"):
+            raise ProfileError('js.mode must be "strict" (default, = tv json) or "lenient" (= the json atom\'s grammar)')
+        if mode == "lenient":  # strict is the default and is not written, so strict profiles keep their canonical bytes
+            out["mode"] = "lenient"
         if "depth" in a:
             out["depth"] = _int(a["depth"], 0, 64, "js.depth")
         if "num" in a:
@@ -438,7 +443,8 @@ def tv_holds(a, d):
 
 
 def js_shape(x):
-    """Structure of ONE valid strict JSON document x (call only after is_json(x, strict=True)): (depth, longest number token,
+    """Structure of ONE valid JSON document x (call only after is_json(x, strict) holds; in lenient mode the NaN, Infinity and
+    -Infinity literals are number tokens): (depth, longest number token,
     is_object, top-level value types, raw top-level key tokens). depth = open containers at the deepest point (scalar = 0);
     a key token is the bytes between its quotes, escapes not decoded."""
     depth = cur = maxnum = 0
@@ -525,7 +531,7 @@ def js_holds(a, d):
         x.decode("utf-8")
     except UnicodeDecodeError:
         return False
-    if not is_json(x, strict=True):
+    if not is_json(x, strict=a.get("mode", "strict") == "strict"):
         return False
     depth, maxnum, is_obj, types, keys = js_shape(x)
     if "depth" in a and depth > a["depth"]:
@@ -682,8 +688,9 @@ def go_atom(a, var="d"):
         top = -1 if "top" not in a else sum(1 << JS_TYPES.index(t) for t in a["top"])
         keys = "nil" if "keys_hex" not in a else "[]string{%s}" % ", ".join(
             '"%s"' % "".join("\\x%02x" % b for b in bytes.fromhex(h)) for h in a["keys_hex"])
-        return 'p1JS(%s, %d, "%s", %d, %d, %d, %d, %s)' % (var, a["s"], a["t"], a["k"], a.get("depth", -1), a.get("num", -1),
-                                                          top, keys)
+        fn = "p1JSLenient" if a.get("mode") == "lenient" else "p1JS"
+        return '%s(%s, %d, "%s", %d, %d, %d, %d, %s)' % (fn, var, a["s"], a["t"], a["k"], a.get("depth", -1), a.get("num", -1),
+                                                        top, keys)
     raise ValueError(k)
 
 
@@ -883,11 +890,21 @@ var p1JSTypes = [...]string{"array", "bool", "null", "number", "object", "string
 // bytes; top (a bit mask over p1JSTypes): the document is an object and every top-level value type is in the mask; keys: the
 // document is an object and every top-level key's raw token bytes (escapes not decoded) are in keys.
 func p1JS(d []byte, s int, kind string, k int, depth, num, top int, keys []string) bool {
+	return p1JSMode(d, s, kind, k, depth, num, top, keys, true)
+}
+
+// p1JSLenient is p1JS with mode "lenient": the json atom's grammar (RFC 8259 plus NaN, Infinity, -Infinity) instead of strict
+// tv json; those literals count as number tokens.
+func p1JSLenient(d []byte, s int, kind string, k int, depth, num, top int, keys []string) bool {
+	return p1JSMode(d, s, kind, k, depth, num, top, keys, false)
+}
+
+func p1JSMode(d []byte, s int, kind string, k int, depth, num, top int, keys []string, strict bool) bool {
 	if s > len(d) {
 		return false
 	}
 	x, ok := p1TVDecode(d[s:], kind, k)
-	if !ok || !utf8.Valid(x) || !p1JSONMode(x, true) {
+	if !ok || !utf8.Valid(x) || !p1JSONMode(x, strict) {
 		return false
 	}
 	cur, maxDepth, maxNum := 0, 0, 0

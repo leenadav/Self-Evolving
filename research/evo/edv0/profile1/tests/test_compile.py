@@ -190,6 +190,22 @@ class JSAtom(unittest.TestCase):
         self.assertTrue(C.js_holds(C._atom({"a": "js", "t": "xor", "k": 0x5A, "s": 2, "depth": 1}),
                                    b"\x00\x00" + bytes(b ^ 0x5A for b in b'{"a":1}')))
 
+    def test_lenient_mode(self):
+        nan = b'{"a": NaN, "b": -Infinity}'
+        self.assertFalse(C.js_holds(self.js(depth=1), nan))  # strict (default) = tv json: NaN refused
+        self.assertTrue(C.js_holds(self.js(depth=1, mode="lenient"), nan))
+        self.assertTrue(C.js_holds(self.js(top=["number"], mode="lenient"), nan))  # the literals are number tokens
+        self.assertFalse(C.js_holds(self.js(num=8, mode="lenient"), nan))  # -Infinity is 9 bytes
+        self.assertTrue(C.js_holds(self.js(num=9, mode="lenient"), nan))
+        self.assertFalse(C.js_holds(self.js(depth=1, mode="lenient"), b'{"a": nan}'))
+        self.assertFalse(C.js_holds(self.js(depth=1, mode="lenient"), b'{"a": "\xff"}'))  # valid UTF-8 still required
+        self.assertNotIn("mode", self.js(depth=1, mode="strict"))  # strict is the default and never written
+        self.assertEqual(self.js(depth=1, mode="lenient")["mode"], "lenient")
+        with self.assertRaises(C.ProfileError):
+            self.js(depth=1, mode="loose")
+        f = C.fit_js([nan, b'{"a": 1}'])
+        self.assertTrue(all(C.js_holds(self.js(mode="lenient", **f), x) for x in (nan, b'{"a": 1}')))
+
     def test_js_implies_tv_json(self):
         rnd = random.Random(5)
         docs = [b'{"a":[1,2]}', b"[]", b'{"k":"\xc3\xa9"}', b'{"x": NaN}', b"\xff{}", b'"s"', b'{"a":{"b":{"c":1}}}']

@@ -59,9 +59,11 @@ s > len(d) or the input is not a valid encoding, then test V on x:
 - On TCP a `tv` atom needs a lenfield frame, like `text`/`json`.
 
 ## JSON-structure atom `js` (menu rev 3; opt-in; SELECTED-ON one dev family; JSON-specific supplied knowledge)
-`{"a": "js", "t": T, "k": K, "s": S, "depth": D?, "num": N?, "top": [types]?, "keys_hex": [hex]?}`, with T/K/S as for `tv` and at
-least one of the four limits. It holds iff ALL of these hold:
-- x = T(d[S:]) passes exactly `tv` json (valid UTF-8, one strict RFC 8259 document, nesting <= 64);
+`{"a": "js", "t": T, "k": K, "s": S, "mode"?: "lenient", "depth": D?, "num": N?, "top": [types]?, "keys_hex": [hex]?}`, with
+T/K/S as for `tv` and at least one of the four limits. It holds iff ALL of these hold:
+- x = T(d[S:]) is valid UTF-8 and passes exactly `tv` json (one strict RFC 8259 document, nesting <= 64); with `"mode":
+  "lenient"`, the grammar of the `json` atom instead (RFC 8259 plus the NaN, Infinity and -Infinity literals, which then count as
+  number tokens). Strict is the default and is never written, so a strict profile's canonical form has no `mode`;
 - `depth` (0..64): the open containers at the deepest point of x are <= D (a scalar document is 0, `{}` and `[]` are 1);
 - `num` (1..4096): every number token of x has <= N raw bytes (sign, fraction and exponent count);
 - `top` (a subset of array, bool, null, number, object, string): x is an object and every top-level value's type is in `top`;
@@ -69,13 +71,16 @@ least one of the four limits. It holds iff ALL of these hold:
   quotes, escapes not decoded, so `"\u0061"` and `"a"` are different keys) are in `keys_hex`. Nested keys and values are not
   checked by `top`/`keys_hex`. Duplicate top-level keys are accepted, as `tv` json accepts them; each one is checked.
 `canonical()` sorts and de-duplicates `top` and `keys_hex`, and refuses a `js` atom with no limit or a `keys_hex` over the caps.
-Every limit only narrows, so a `js` atom implies the `tv` json atom with the same T/K/S. A profile without `js` compiles to the
+Every limit only narrows, so a strict `js` atom implies the `tv` json atom with the same T/K/S (a lenient one implies the `json`
+atom's grammar on T(d[S:])). A profile without `js` compiles to the
 same bytes as before menu rev 3 (the Go helper `p1JS` is emitted only when some profile uses `js`).
 
 Fitting rule, the same for every entrant and arm (`compile.fit_js`, importable): on the decoded positives where a `tv` json
 setting holds, depth = the max; num = the longest number token (left out when no positive has a number, or when one is over 4,096 bytes: never clamped) (with `num` left out, a document with numbers is not refused for them: limits only narrow); top = the union of
 top-level value types and keys_hex = the union of raw top-level keys, both only when every positive is an object; keys_hex is
-left out, not cut, above 64 keys or a key over 64 bytes. Parameters come from positives only. Report every result that uses `js`
+left out, not cut, above 64 keys or a key over 64 bytes. Parameters come from positives only. Lenient mode is offered only when
+strict `tv` json fails on some positive under every menu setting and the lenient grammar holds on all of them (one positive with a
+NaN literal is enough); lenient reuses the `json` atom's supplied grammar, so it adds no supplied knowledge. Report every result that uses `js`
 with "js atom: JSON-specific designer knowledge (menu rev 3), selected on one dev family". Honest limit: `keys_hex` learns the key
 vocabulary of the dev split, so positives with unseen top-level keys are missed; depth/num/top reject only structural outliers.
 On TCP a `js` atom needs a lenfield frame, like `tv`.
