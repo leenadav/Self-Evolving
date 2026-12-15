@@ -62,11 +62,13 @@ s > len(d) or the input is not a valid encoding, then test V on x:
 `{"a": "js", "t": T, "k": K, "s": S, "depth": D?, "num": N?, "top": [types]?, "keys_hex": [hex]?}`, with T/K/S as for `tv` and at
 least one of the four limits. It holds iff ALL of these hold:
 - x = T(d[S:]) passes exactly `tv` json (valid UTF-8, one strict RFC 8259 document, nesting <= 64);
-- `depth` (0..64): the open containers at the deepest point of x are <= D (a scalar document is 0);
-- `num` (1..4096): every number token of x has <= N bytes;
+- `depth` (0..64): the open containers at the deepest point of x are <= D (a scalar document is 0, `{}` and `[]` are 1);
+- `num` (1..4096): every number token of x has <= N raw bytes (sign, fraction and exponent count);
 - `top` (a subset of array, bool, null, number, object, string): x is an object and every top-level value's type is in `top`;
 - `keys_hex` (1..64 keys of 0..64 bytes, lowercase hex): x is an object and every top-level key's RAW token bytes (between the
-  quotes, escapes not decoded) are in `keys_hex`. Nested keys and values are not checked by `top`/`keys_hex`.
+  quotes, escapes not decoded, so `"\u0061"` and `"a"` are different keys) are in `keys_hex`. Nested keys and values are not
+  checked by `top`/`keys_hex`. Duplicate top-level keys are accepted, as `tv` json accepts them; each one is checked.
+`canonical()` sorts and de-duplicates `top` and `keys_hex`, and refuses a `js` atom with no limit or a `keys_hex` over the caps.
 Every limit only narrows, so a `js` atom implies the `tv` json atom with the same T/K/S. A profile without `js` compiles to the
 same bytes as before menu rev 3 (the Go helper `p1JS` is emitted only when some profile uses `js`).
 
@@ -87,7 +89,10 @@ top-level key is binary-searched in the sorted list). Each TCP unit is tested at
 `budget.py` builds profiles at the caps on the pinned Go: about 7-8 ms per 65,536-byte datagram (8 clauses x 64 atoms + 16
 decode atoms + 3 NEAR entries of 64 KiB), per 64-byte datagram against 4,096 NEAR entries, and per 65,536-segment TCP stream;
 0.13 ms for a 10 MiB zlib bomb (stopped at the cap); 8.7 ms per 65,536-byte JSON datagram against 16 `js` atoms with every limit
-set (63 keys of 64 bytes), each failing only at the last key. Its tv agreement test checks Go == the reference on 4,374 generated cases.
+set (63 keys of 64 bytes), each failing only at the last key; 7.7 ms for 16 `js` zlib atoms that each inflate ~61.5 KiB to
+depth-63 JSON of 4,096-byte numbers; 0.1 ms for a `js` atom on the 10 MiB zlib bomb. Its js agreement test checks Go == the
+reference on 2,826 edge cases (NaN, duplicate and escaped keys, depth 0..65, 4,096/4,097-byte numbers, 64/65 keys of 64 bytes,
+every transform, broken encodings, the bomb). Its tv agreement test checks Go == the reference on 4,374 generated cases.
 
 ## Not expressible (a mapper drops these and counts them; the same for every arm and entrant)
 BER-form lengths; end-anchored length relations; a `tv` start other than a fixed offset 0..63 (a length field's end is a fixed
