@@ -233,6 +233,9 @@ MENU_TRANSFORMS = ("id", "xor", "autokey", "base64", "zlib", "deflate")
 CONST_RUN_NOT_WITH = ("xor", "autokey")
 VALIDATORS = ("const_run", "json", "printable_balanced")      # the fixed step order (plan rev 2 section 3)
 MENU_SHA256 = "a2fe8e2a3e7d1ab439b7b889f99496484d5f5cdcb23a2b1302d947a8432605cf"   # transform_menu.json rev 2
+# menu rev 3 text (edv0/synth/menu_rev3/MENU_REV3.md; the js atom and lenient mode on top of rev 2's transforms). Reported, with
+# rev 2's sha, whenever the compiler offers js. Repinned to the final text before the DEV freeze.
+MENU_REV3_SHA256 = "93b3b1ae7fc01d7a13cf265bbbe5018864e0cdd5feb01a24d066b369ade3e6b6"
 MENU_WALL_S = 600.0                                            # bound on the uncharged menu search per arm per target
 
 
@@ -355,6 +358,7 @@ def _menu_arm(C, target, arm, P, N, chk, step1, holds):
     for v in VALIDATORS:
         if not per_step[v]:
             continue
+        used_before = chk.used
         prof = _offer(target, arm, per_step[v], chk, seen)
         if prof is not None:
             report["passed_by"] = {tr: ("identity" if v == "const_run" and report["selected"][tr][v] == ["id", 0, 0] else
@@ -365,7 +369,9 @@ def _menu_arm(C, target, arm, P, N, chk, step1, holds):
         if v == "json" and js_step:
             for tr in per_step["json"]:              # a lenient transport keeps its one lenient profile in the (b) offer
                 js_step.setdefault(tr, per_step["json"][tr])
-        if v == "json" and js_step and chk.log and chk.log[-1].get("fp", 0) > 0 and chk.used < B:
+        if v == "json" and js_step and chk.used > used_before and chk.log[-1].get("fp", 0) > 0 and chk.used < B:
+            # (CF 07:31Z) the FP read is the json step's OWN last charged check: if json charged nothing (every profile was
+            # already offered), log[-1] belongs to an earlier step and must not trigger (b).
             # menu rev 3 (CF 2c): ONE more profile, tv json + one js atom fitted on P, only because tv json alone admitted a
             # negative ('!' rows count). Then the step stops: no further narrowing, nothing fitted on N.
             prof = _offer(target, arm, js_step, chk, seen)
@@ -537,6 +543,10 @@ def run(C, rows, target, arm, structure=None, permute_seed=None, dev_half=None, 
                                   "tp": tp, "n_pos": len(oP), "fp": fp, "n_neg": len(oN)}
     if menu is not None:
         res["menu"] = dict(menu, transform_menu_sha256=MENU_SHA256, wall_bound_s=MENU_WALL_S)
+        if menu.get("js") == "available":            # CF 07:31Z: a result that could use js names menu rev 3 as well
+            res["menu"].update(menu_rev=3, menu_rev3_sha256=MENU_REV3_SHA256)
+        else:
+            res["menu"]["menu_rev"] = 2
         res["_menu_search_wall_s"] = wall     # moved to the manifest by main(): the output file stays byte-deterministic
     return res
 

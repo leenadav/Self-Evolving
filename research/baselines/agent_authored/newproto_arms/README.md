@@ -98,6 +98,20 @@ passed_by reads "menu json lenient js". The js atom, strict or lenient, is the o
 must name the same setting as the tv json selection, or the run is refused. With a compiler that has no `offer_js`,
 js is reported "not available". Lenient is supplied knowledge like js.
 
+"ONE profile" in lenient mode is per lenient transport. When another transport of the same target is strict, step (b)
+carries the lenient transport's profile along unchanged, so the combined profile still covers every transport. Step (b)
+fires only on the json step's OWN last charged check. If json charged nothing because every profile was already
+offered, an earlier step's FP does not trigger it. The arms copy every field of the atom offer_js returns, so a later
+compiler that adds js fields (such as a size bound) changes the arms' profiles in step with the entrant's. The output
+names the menu in use: `transform_menu_sha256` (rev 2's transforms) always, plus `menu_rev` 3 and `menu_rev3_sha256` when
+the compiler offers js. Both are repinned to the final texts before the DEV freeze.
+
+What the manifest's shas cover: compile.py (`--compiler`, sha in the manifest) is the only module the arms load from the
+compiler directory. synth.py imports only the standard library. synth_select.py imports only the standard library, and
+`compile` only inside `_load_matches`, which the arms never call: they use `side()` and the split seed. So the
+synth.py, synth_select.py and compile.py shas, plus the STRUCT-0 record and manifest shas in files_read, cover every
+code and data input.
+
 ## STRUCT0-ALONE on a list of records (addendum 1, CF ruling (ii))
 
 A STRUCT-0 output is a list of records (clusters). Each record gives one clause per transport, and the records of a
@@ -176,7 +190,7 @@ cd research/baselines/agent_authored/newproto_arms
 python3 -B -m unittest discover -s tests -t .      # NEWPROTO_COMPILER=DIR to use another compile.py
 ```
 
-39 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
+40 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
 matches, 3 does not), MEMORISE's TCP lookup entries, an uncharged abstention when the compiler refuses a profile, the allowlist refusal and the 3-key read, the permuted-label control, and a byte-equal run
 with PYTHONHASHSEED varied, the +M arms included (CF addition 5, tier 2 determinism). The +M tests use synthetic
 families only:
@@ -207,3 +221,5 @@ Addendum 1 tests:
 - A later strict setting wins over an earlier lenient-only one (identity lenient-only, xor 2 strict).
 - The strict pass refuses NaN, Infinity and -Infinity.
 - A lenient profile that admits a negative is offered once: no step (b), no second js profile.
+- The output names the menu revision in use (rev 2 always; rev 3 too when js is available).
+- Step (b) reads the json step's own check: a duplicate json profile charged nothing, so an earlier FP does not fire it.

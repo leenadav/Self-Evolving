@@ -490,6 +490,44 @@ class MenuArms(unittest.TestCase):
         self.assertGreater(chk.log[offered.index(js_offers[0])]["fp"], 0)    # it admitted the same-shape negatives
         self.assertFalse(prof is not None and any(a["a"] == "js" for c in prof["clauses"] for a in c["atoms"]))
 
+    def test_the_output_names_the_menu_revision_in_use(self):
+        """CF 07:31Z issue 1: rev 2's transform sha always; with a compiler that offers js, menu rev 3 is named and pinned too."""
+        P = [_xor(json.dumps({"op": i}).encode(), 0x5a) for i in range(6)]
+        r = self.run_arm(_rows(P, _blocked(P)), "FIXED-PREFIX+M")
+        self.assertEqual(r["menu"]["transform_menu_sha256"], A.MENU_SHA256)
+        if hasattr(C, "offer_js"):
+            self.assertEqual((r["menu"]["menu_rev"], r["menu"]["menu_rev3_sha256"]), (3, A.MENU_REV3_SHA256))
+        else:
+            self.assertEqual(r["menu"]["menu_rev"], 2)
+            self.assertNotIn("menu_rev3_sha256", r["menu"])
+
+    def test_step_b_reads_the_json_steps_own_check(self):
+        """CF 07:31Z issue 2: when every json profile was already offered (in `seen`), json charges nothing, and an earlier
+        step's FP must not trigger step (b)."""
+        if not hasattr(C, "offer_js"):
+            return                                       # no js: step (b) cannot exist (covered by the rev 2 tests)
+        P = [_xor(json.dumps({"op": i, "name": "n%d" % i}).encode(), 0x5a) for i in range(10)]
+        N = _blocked(P) + [_xor(json.dumps({"zz": i}).encode(), 0x5a) for i in range(5)]
+        P_, N_ = A.split(_rows(P, N), T)
+        tv = {"a": "tv", "t": "xor", "k": 0x5a, "s": 0, "v": "json"}
+        dup = A.doc(T, "X", clauses=[{"transport": "udp", "atoms": [tv]}])
+
+        def step1(pdec, ndec, t, k, s, fr):              # const_run step offers EXACTLY the json profile first (FP > 0)
+            return [[tv]] if (t, k, s) == ("id", 0, 0) else []
+        offered = []
+
+        class Spy(A.Checker):
+            def check(self, prof):
+                offered.append(prof)
+                return A.Checker.check(self, prof)
+        chk = Spy(C, P_, N_)
+        prof, _, _, _ = A._menu_arm(C, T, "X", P_, N_, chk, step1, lambda pdec: True)
+        self.assertEqual(json.dumps(offered[0], sort_keys=True), json.dumps(dup, sort_keys=True))
+        self.assertGreater(chk.log[0]["fp"], 0)
+        js_offers = [q for q in offered if any(a["a"] == "js" for c in q["clauses"] for a in c["atoms"])]
+        self.assertEqual(js_offers, [])                  # json charged nothing, so (b) did not fire on const_run's FP
+        self.assertIsNone(prof)
+
     def test_const_run_is_never_tried_with_xor_or_autokey(self):
         seen = []
 
