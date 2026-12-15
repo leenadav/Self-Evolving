@@ -93,11 +93,12 @@ TRANSFORM_SETS = {"all": ALL_TRANSFORMS, "no-autokey": [t for t in ALL_TRANSFORM
 # library "menu" (default, the freeze setting): transform atoms come only from the SHARED menu (struct0-transform-menu/2,
 # sha256 a2fe8e2a...) as profile/1 tv atoms, with the shared compiler's semantics, so every arm and entrant has the same menu
 # (CF ruling 14 Dec 17:03Z). library "own": SYNTH-B's earlier private text/json predicates, kept only to reproduce old numbers.
-SETTINGS = {"tolerance": "default", "transforms": "all", "min_branch": 3, "library": "menu"}
+SETTINGS = {"tolerance": "default", "transforms": "all", "min_branch": 3, "library": "menu", "split": "byte", "js": "off"}
 TRANSFORMS = ALL_TRANSFORMS
 MENU_SHA256 = "a2fe8e2a3e7d1ab439b7b889f99496484d5f5cdcb23a2b1302d947a8432605cf"
 SUPPLIED_MENU = "transform atoms: designer-knowledge menu, not discovered (struct0-transform-menu/2 %s)" % MENU_SHA256[:8]
 MENU_VALIDATORS = ("json", "printable_balanced", "const_run")
+SUPPLIED_JS = "js atom: JSON-specific designer knowledge (menu rev 3), selected on one dev family; keys_hex = vocabulary learned from the dev split"
 _P1 = None
 
 
@@ -121,11 +122,13 @@ def menu_transforms():
     return [t for t in out if t[0] in allowed]
 
 
-def configure(tolerance="default", transforms="all", min_branch=3, library="menu"):
+def configure(tolerance="default", transforms="all", min_branch=3, library="menu", split="byte", js="off"):
     global TRANSFORMS
-    if tolerance not in ("default", "0") or transforms not in TRANSFORM_SETS or min_branch < 2 or library not in ("menu", "own"):
-        raise ValueError("tolerance default|0, transforms %s, min_branch >= 2, library menu|own" % "|".join(TRANSFORM_SETS))
-    SETTINGS.update(tolerance=tolerance, transforms=transforms, min_branch=min_branch, library=library)
+    if (tolerance not in ("default", "0") or transforms not in TRANSFORM_SETS or min_branch < 2 or library not in ("menu", "own")
+            or split not in ("byte", "byte+menu") or js not in ("off", "on")):
+        raise ValueError("tolerance default|0, transforms %s, min_branch >= 2, library menu|own, split byte|byte+menu, js off|on"
+                         % "|".join(TRANSFORM_SETS))
+    SETTINGS.update(tolerance=tolerance, transforms=transforms, min_branch=min_branch, library=library, split=split, js=js)
     TRANSFORMS = TRANSFORM_SETS[transforms]
 SUPPLIED_TEXT = "text transforms: identity, xor-const, xor-autokey (generic obfuscation library)"
 SUPPLIED_JSON = "grammar: one JSON document, RFC 8259 plus NaN/Infinity literals (generic grammar library)"
@@ -265,6 +268,8 @@ def holds(p, d):
         return _uint(d, p["o"], p["w"], p["e"]) == len(d) - p["c"]
     if k == "tv":
         return _p1().atom_holds(_tv_atom(p), d)
+    if k == "js":
+        return _p1().js_holds(_js_atom(p), d)
     raise ValueError("unknown predicate kind %r" % k)
 
 
@@ -273,6 +278,29 @@ def _tv_atom(p):
     if p["v"] == "const_run":
         a.update(hex=p["hex"], o=0)
     return a
+
+
+JS_LIMITS = ("depth", "num", "top", "keys_hex")  # every js limit compile.fit_js sets (menu rev 3, compile.py cda98c2d)
+
+
+def _js_atom(p):
+    a = {"a": "js", "t": p["t"], "k": p["p"], "s": p["s"]}
+    if p.get("mode") == "lenient":
+        a["mode"] = "lenient"
+    a.update({f: p[f] for f in JS_LIMITS if f in p})
+    return a
+
+
+def offered_js(pos, starts):
+    """Menu rev 3 (--js on): the ONE js atom the shared offer rule compile.offer_js gives for these positives (strict tv json
+    first over the menu order, lenient only when no setting is strict-valid on every positive; limits from compile.fit_js), as a
+    learner predicate. It is weak, so select() adds it only while a negative still passes (the use rule agreed with Baselines)."""
+    a = _p1().offer_js([r["data"] for r in pos], starts, menu_transforms())
+    if a is None:
+        return None
+    p = {"k": "js", "t": a["t"], "p": a["k"], "s": a["s"]}
+    p.update({f: a[f] for f in ("mode",) + JS_LIMITS if f in a})
+    return p
 
 
 def menu_atoms(pos, starts):
@@ -371,7 +399,12 @@ def find_s(pos):
     if SETTINGS["library"] == "menu" and SETTINGS["transforms"] != "none":
         # starts: 0 and the end of each start-anchored length field (the menu's starts)
         starts = sorted({0} | {p["o"] + p["w"] for p in lenfields if p["o"] + p["w"] <= 63})
-        pool += menu_atoms(pos, starts)
+        menu = menu_atoms(pos, starts)
+        pool += menu
+        if SETTINGS["js"] == "on":
+            j = offered_js(pos, starts)
+            if j is not None:
+                pool.append(j)
     out, seen = [], set()
     for p in pool:
         key = json.dumps(p, sort_keys=True)
@@ -385,7 +418,7 @@ def _priority(p):
     # structural first: a length relation, then a single-valued byte near the start, then a byte set; minlen last
     if p["k"] == "lenfield":
         return (0, p["o"])
-    if p["k"] in ("text", "json", "tv"):
+    if p["k"] in ("text", "json", "tv", "js"):
         return (0, -1)
     if p["k"] == "byte":
         return (1 if len(p["v"]) == 1 else 2, p["o"])
@@ -453,12 +486,36 @@ def learn_rules(pos, negs, policy):
                 pr = select(find_s(sub), negs, policy, npos)
                 if pr is not None:
                     best = (pr, sub)
+        if SETTINGS["split"] == "byte+menu" and SETTINGS["library"] == "menu":
+            for sub in menu_split_subsets(todo):  # entrant v2: only a strictly larger consistent subset replaces a byte split
+                if best and len(sub) <= len(best[1]):
+                    continue
+                pr = select(find_s(sub), negs, policy, npos)
+                if pr is not None:
+                    best = (pr, sub)
         if best is None:
             break
         rules.append(best[0])
         ids = {id(r) for r in best[1]}
         todo = [r for r in todo if id(r) not in ids]
     return rules, todo
+
+
+def menu_split_subsets(todo):
+    """Entrant v2 "menu-atom split": positive subsets on which ONE shared-menu setting (T, parameter, s = 0, validator json or
+    printable_balanced) holds, kept only when it holds on MORE THAN HALF of the current positives (a validator that holds by
+    coincidence on a few binary positives must not split them), largest first. Why: one positive the strict validator refuses
+    (e.g. a NaN literal) removes the tv atom from Find-S on the whole set; splitting on the atom keeps it for the rest."""
+    P = _p1()
+    seen, out = set(), []
+    for t, k in menu_transforms():
+        for v in ("json", "printable_balanced"):
+            a = {"a": "tv", "t": t, "k": k, "s": 0, "v": v}
+            idx = tuple(i for i, r in enumerate(todo) if P.atom_holds(a, bytes(r["data"])))
+            if 2 * len(idx) > len(todo) and SETTINGS["min_branch"] <= len(idx) < len(todo) and idx not in seen:
+                seen.add(idx)
+                out.append([todo[i] for i in idx])
+    return sorted(out, key=len, reverse=True)
 
 
 def profile(rows, label, policy="core"):
@@ -474,9 +531,11 @@ def profile(rows, label, policy="core"):
         for preds, tol in rules:
             out.append({"transport": t, "preds": preds})
             tolerated.update(negs[i]["data"].hex() + negs[i]["transport"] for i in tol)
-    return {"version": VERSION, "label": label, "policy": policy, "settings": dict(SETTINGS), "rules": out,
-            "supplied": sorted({SUPPLIED_TEXT if p["k"] == "text" else SUPPLIED_JSON if p["k"] == "json" else SUPPLIED_MENU
-                                for r in out for p in r["preds"] if p["k"] in ("text", "json", "tv")}),
+    settings = {k: v for k, v in SETTINGS.items() if k != "js" or v != "off"}  # --js off: output byte-identical to v1/v2
+    return {"version": VERSION, "label": label, "policy": policy, "settings": settings, "rules": out,
+            "supplied": sorted({SUPPLIED_TEXT if p["k"] == "text" else SUPPLIED_JSON if p["k"] == "json" else
+                                SUPPLIED_JS if p["k"] == "js" else SUPPLIED_MENU
+                                for r in out for p in r["preds"] if p["k"] in ("text", "json", "tv", "js")}),
             "train": {"positives": len(pos), "uncovered": uncovered, "tolerated_negatives": len(tolerated), "rows": len(rows),
                       "rows_sha256": _rows_sha(rows)},
             "provenance": "acquired"}
@@ -570,6 +629,8 @@ def to_profile1(prof):
                 atoms.append({"a": "lenfield", "o": q["o"], "w": q["w"], "e": q["e"], "c": q["c"]})
             elif k == "tv":
                 atoms.append(_tv_atom(q))
+            elif k == "js":
+                atoms.append(_js_atom(q))
             else:
                 atoms.append({"a": k, "t": q["t"][0], "k": q["t"][1]})
         clauses.append({"transport": r["transport"], "atoms": atoms})
@@ -695,9 +756,14 @@ def main(argv=None):
         x.add_argument("--library", choices=("menu", "own"), default="menu",
                        help="menu: the shared transform menu as tv atoms (the freeze setting); own: the old private predicates")
         x.add_argument("--min-branch", type=int, default=3)
+        x.add_argument("--split", choices=("byte", "byte+menu"), default="byte",
+                       help="byte+menu: covering may also split on a shared-menu atom held by > half the positives (entrant v2)")
+        x.add_argument("--js", choices=("off", "on"), default="off",
+                       help="on: menu rev 3 js atom (compile.fit_js) offered under each tv json atom, used only while a negative "
+                            "still passes (SELECTED-ON one dev family; JSON-specific designer knowledge)")
     args = ap.parse_args(argv)
     if args.cmd in ("learn", "cv"):
-        configure(args.tolerance, args.transforms, args.min_branch, args.library)
+        configure(args.tolerance, args.transforms, args.min_branch, args.library, args.split, args.js)
     if args.self_test:
         self_test()
         return 0
