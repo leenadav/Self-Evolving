@@ -40,7 +40,7 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
 | `text` | t ("id" \| "xor" \| "autokey"), k (0..255) | decode(d) is non-empty and every byte is 0x20-0x7e, \t, \n or \r |
 | `json` | t, k | decode(d) is exactly one JSON document (RFC 8259 plus NaN, Infinity, -Infinity; nesting <= 64) |
 | `tv` | t, k, s (0..63), v, [hex, o] | the shared transform menu's atom (below) holds on d[s:] |
-| `js` | t, k, s, depth?, num?, top?, keys_hex?, v? | menu rev 3 (below): tv json holds on d[s:] (or, with v "json", the lenient validator) and the decoded document is within the JSON-structure limits |
+| `js` | t, k, s, depth?, num?, top?, keys_hex? | menu rev 3 (below): tv json holds on d[s:] and the decoded document is within the JSON-structure limits |
 
 "field" at `at`="start" is d[o : o+w]; at "end" it is d[len-o-w : len-o]. Decode: id = identity; xor = each byte XOR k; autokey =
 plain[i] = d[i] XOR prev, where prev starts at k and is then the previous ciphertext byte. `text`/`json` are SUPPLIED knowledge: an
@@ -79,15 +79,6 @@ left out, not cut, above 64 keys or a key over 64 bytes. Parameters come from po
 with "js atom: JSON-specific designer knowledge (menu rev 3), selected on one dev family". Honest limit: `keys_hex` learns the key
 vocabulary of the dev split, so positives with unseen top-level keys are missed; depth/num/top reject only structural outliers.
 On TCP a `js` atom needs a lenfield frame, like `tv`.
-
-Option `v` (menu rev 3, PI 15 Dec; a separate, declared variant, SELECTED-ON wf-a; it does not change the strict-JSON choice of menu
-rev 2): absent = strict, as above. `"v": "json"` = lenient: x must be valid UTF-8 and one JSON document as the `json` atom reads it
-(RFC 8259 plus NaN, Infinity, -Infinity; nesting <= 64), then the same limits; NaN/Infinity/-Infinity are number tokens (their bytes
-count for `num`). Every strict `js` atom implies the lenient one with the same fields, and a lenient one implies the `json` atom on
-d[S:] under T. Learner rule, fixed in text, the same for every arm: use lenient only when the strict validator fails on some
-positive. A profile whose `js` atoms are all strict compiles to the same bytes as before the option (the Go helper `p1JSLenient`
-is emitted only when some atom uses it). difftest `--js --js-lenient` draws lenient atoms and NaN/Infinity tokens from a separate
-seed-derived stream; `--js` alone gives the same profiles and cases as before.
 
 ## Cost (CF condition 3; in every compile report as `cost`)
 Worst case per evaluation, in byte visits, for a message of 65,536 bytes (the engine's default byte budget; longer datagrams are
