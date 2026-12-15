@@ -155,7 +155,8 @@ class Profile(unittest.TestCase):
                 "removes": 4, "neg_left": 0}
         for change, why in (({"transform": "base32"}, "transform base32"), ({"start": 64}, "transform start"),
                             ({"validator": "const_run", "run_hex": "00" * 33}, "const_run longer"),
-                            ({"validator": "other"}, "validator other")):
+                            ({"validator": "other"}, "validator other"),
+                            ({"param": None}, "transform autokey without a param")):
             conj = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 5},
                     dict(base, **change), {"pred": "const", "offset": 0, "values": [0x30], "removes": 1, "neg_left": 0}]
             doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec(conj=conj, transport=("udp",))])[0])

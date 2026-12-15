@@ -93,6 +93,22 @@ class Toy(unittest.TestCase):
         self.assertTrue(log["refused"])
         self.assertTrue(all(r["why"].startswith("nopack") for r in log["refused"]))
 
+    def test_not_separated_records_are_skipped(self):
+        bad = dict(srec("t-udp", CONJ), separated=False, neg_fp=3)
+        c, log = SL.candidates(self.text, know(bad))
+        self.assertEqual(c, [])
+        self.assertTrue(log["abstain"].startswith("every structure record reports separated false"))
+        self.assertEqual(log["skipped_not_separated"], [{"cluster": False, "neg_fp": 3, "n_neg": 50, "n_pos": 8}])
+        ok = dict(srec("t-udp", CONJ), separated=True)
+        c2, log2 = SL.candidates(self.text, know(ok))
+        c3, log3 = SL.candidates(self.text, know(srec("t-udp", CONJ)))   # field absent: kept, as before
+        self.assertEqual([x["diff"] for x in c2], [x["diff"] for x in c3])
+        self.assertTrue(c2)
+        self.assertNotIn("skipped_not_separated", log2)
+        c4, log4 = SL.candidates(self.text, know(ok, dict(srec("t-udp", CONJ, cluster=1), separated=False, neg_fp=1)))
+        self.assertEqual(len(log4["skipped_not_separated"]), 1)
+        self.assertIsNone(log4["abstain"])
+
     def test_no_structure_records_abstains(self):
         cands, log = SL.candidates(self.text, know())
         self.assertEqual(cands, [])
