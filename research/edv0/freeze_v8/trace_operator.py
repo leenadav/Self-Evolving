@@ -20,6 +20,17 @@ and launch are the same; these were hard-coded there and are inputs here:
                     the tool's sha differs from tool_sha256. Only the scrub's stdout (counts only) is printed. Without
                     --scrub-config provision refuses, unless --dev-no-scrub says this is a dev rehearsal with no removed family
                     (logged). The path check (--forbid-*) is not enough alone: F's text can sit in files no list names.
+  --holdout-scope   provision: a custody JSON (never in git) passed to supervisor.provision_edv0(holdout_scope=...), the
+                    gate-scope v2 keys exclude_file, exclude_min, f_label, opaque_salt, f_holdout_min, neg_min, dev_min. After
+                    provisioning, provision refuses if the learner-readable gate/criteria/backend.json carries any scope secret
+                    (opaque_salt, f_label, exclude_file, the minimums) instead of only holdout_scope / scope_file / scope_sha256
+                    (GATE-PRIV-1, #513; a gate without it fails here). Only key names and counts are printed, never values.
+                    The salt must be at least 32 characters (stricter than the gate's 16; the KH's generator rule is in the freeze
+                    record). This check covers backend.json only; every other learner-visible path is covered by the visible-set
+                    probe and the KH scan, so it is not a leak proof. The substring test can refuse a clean provision when f_label
+                    is short and happens to occur in the file; that fails closed. A refused provision is VOID: the operator
+                    unmounts and deletes TOP/root (its backend.json may hold the secrets) and writes TOP/op/<name>_VOID.txt; if the
+                    deletion fails it writes root/SUPERVISOR_HALT so the root can never run. run refuses while a VOID record exists
   run               refuses unless provision left a scrub record (op/<name>_scrub.txt); a skipped scrub needs --dev-no-scrub again
   --counted         run: refuses a skipped scrub record and --dev-no-scrub (CF condition a)
   tree shas         provision records the tree sha of the scrubbed source (op/clone) and of the learner's copy (must be equal);
@@ -198,6 +209,63 @@ def run_scrub(cfg_path, tree):
     return r.stdout.strip()
 
 
+SCOPE_KEYS = ("exclude_file", "exclude_min", "f_label", "opaque_salt", "f_holdout_min", "neg_min", "dev_min")
+PUBLIC_SCOPE_KEYS = ("holdout_scope", "scope_file", "scope_sha256")
+MIN_SALT_CHARS = 32
+LEAKY_CRITERIA_KEYS = ("exclude_sha256", "holdout_file")   # pre-#513 criteria carried these; ruled learner-readable and leaky (KH)
+
+
+def load_holdout_scope(path):
+    """The gate-scope v2 custody config (refuses a missing or unknown key; values are never printed)."""
+    with open(path) as f:
+        cfg = json.load(f)
+    miss = [k for k in SCOPE_KEYS if k not in cfg]
+    extra = sorted(set(cfg) - set(SCOPE_KEYS))
+    if miss or extra:
+        raise SystemExit("holdout scope config: missing %s, unknown %s" % (miss, extra))
+    if len(str(cfg["opaque_salt"])) < MIN_SALT_CHARS:
+        raise SystemExit("holdout scope config: opaque_salt shorter than %d characters (CF; the gate's own minimum is 16)" % MIN_SALT_CHARS)
+    return cfg
+
+
+def void_root(S, top, name, why):
+    """A refused provision (CF condition 2 on #516): unmount and delete TOP/root, record op/<name>_VOID.txt; if the deletion
+    fails, write root/SUPERVISOR_HALT (a halted root never runs again). Returns True when the root is gone."""
+    root = os.path.join(top, "root")
+    with open(os.path.join(top, "op", "%s_VOID.txt" % name), "w") as f:
+        f.write("VOID: %s\n" % why)
+    try:
+        S.deprovision(root)
+        shutil.rmtree(root)
+        gone = not os.path.exists(root)
+    except OSError:
+        gone = False
+    if not gone:
+        try:
+            with open(os.path.join(root, "SUPERVISOR_HALT"), "w") as f:
+                f.write("VOID: provision refused (%s); never run this root\n" % why)
+        except OSError:
+            pass
+    with open(os.path.join(top, "op", "%s_VOID.txt" % name), "a") as f:
+        f.write("root deleted: %s\n" % gone)
+    return gone
+
+
+def scope_leak_errors(backend_json, cfg):
+    """GATE-PRIV-1: the learner-readable criteria may carry only the public scope keys. Any scope parameter key, or any scope
+    value (the salt, the label) as text anywhere in the file, is an error."""
+    with open(backend_json) as f:
+        raw = f.read()
+    crit = json.loads(raw)
+    errs = ["criteria carry scope key %s" % k for k in SCOPE_KEYS + LEAKY_CRITERIA_KEYS if k in crit]
+    if crit.get("holdout_scope") != "v2" or not all(crit.get(k) for k in PUBLIC_SCOPE_KEYS):
+        errs.append("criteria lack the public scope keys %s" % (PUBLIC_SCOPE_KEYS,))
+    for k in ("opaque_salt", "f_label"):
+        if str(cfg[k]) and str(cfg[k]) in raw:
+            errs.append("criteria text contains the %s value" % k)
+    return errs
+
+
 def gate_mod(gate):
     sys.path.insert(0, os.path.abspath(gate))
     import supervisor as S
@@ -276,8 +344,15 @@ def provision(a):
     with open(os.path.join(top, "op", "%s_scrub.txt" % a.name), "w") as f:
         f.write(scrub + "\n")
     S = gate_mod(a.gate)
+    scope = load_holdout_scope(a.holdout_scope) if a.holdout_scope else None
     S.provision_edv0(os.path.join(top, "root"), os.path.join(top, "d0"), a.toolchain, os.path.join(top, "op", "traffic_holdout.jsonl"),
-                     quota_mb=2048, tmp_mb=1024)
+                     quota_mb=2048, tmp_mb=1024, **({"holdout_scope": scope} if scope else {}))
+    if scope:
+        leak = scope_leak_errors(os.path.join(top, "root", "gate", "criteria", "backend.json"), scope)
+        if leak:
+            gone = void_root(S, top, a.name, "criteria expose the holdout scope: " + "; ".join(leak))
+            sys.exit("provision refused: the learner-readable gate criteria expose the holdout scope (%s); the gate needs GATE-PRIV-1 "
+                     "(#513). This provision is VOID (root %s)" % ("; ".join(leak), "deleted" if gone else "NOT deleted, halted: destroy it"))
     w = os.path.join(top, "root", "learner", a.name)
     shutil.copytree(os.path.join(top, "op", "clone"), os.path.join(w, "clone"))
     for dp, dns, fns in os.walk(w):
@@ -406,6 +481,8 @@ def scrub_gate(top, name, dev_no_scrub, counted=False):
 
 def launch(a, probe):
     top = os.path.abspath(a.top)
+    if os.path.exists(os.path.join(top, "op", "%s_VOID.txt" % a.name)):
+        raise SystemExit("refused: this provision is VOID (op/%s_VOID.txt)" % a.name)
     if not probe:
         scrub_gate(top, a.name, a.dev_no_scrub, a.counted)
         trees = json.load(open(os.path.join(top, "op", "%s_trees.json" % a.name)))
@@ -467,6 +544,7 @@ def parser():
     ap.add_argument("--forbid-clone-path", action="append", help="provision: a D0-relative path that must not be in the learner clone")
     ap.add_argument("--forbid-list", help="provision: a file of D0-relative paths, one per line (custody; not in git)")
     ap.add_argument("--scrub-config", help="provision: SCRUB-1 custody config (JSON); required unless --dev-no-scrub")
+    ap.add_argument("--holdout-scope", help="provision: gate-scope v2 custody config (JSON, never in git); see the module doc")
     ap.add_argument("--dev-no-scrub", action="store_true", help="provision and run: dev rehearsal only, no removed family; skips the scrub "
                     "(logged); run then needs it too")
     ap.add_argument("--counted", action="store_true", help="run: a counted run; refuses a skipped scrub and --dev-no-scrub")
