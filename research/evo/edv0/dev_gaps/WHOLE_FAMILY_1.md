@@ -113,3 +113,25 @@ Before any counted or comparison use (CF and KH positions on #500; not cleared):
   `go/internal/content/` to `build.py` FROZEN and the gate's protected set is a separate tier-2 change to protected components.
 - The counted run records that learner-side Go tests are off. The strip runs before the learner starts, and its report (old and
   new digests, pack sha256, tool sha256) is ledgered.
+
+## Label to opaque token (`strip --repin-pack --tokenize-label`, tier 2: KH + CF; follow-up to the re-pin)
+This closes the B7 residue that the re-pin left: the bare label in the pack and its copy, the catalog's name and family fields, and
+the Go hint table or display list. In the learner's clone, every quoted occurrence of the label under `go/` becomes an opaque token,
+`fam-` plus 10 hex characters of sha256 of the set id (never of the family name, which could be matched against a candidate list).
+The re-pin renames the pack entry to the token after checking the stored digests, keeps the applications in name order, and
+re-pins the pack. Then the learner's content ledger is relocked: the lock's last entry takes the new release block and pack
+digest, and test literals that pin the old values take the new ones. The tree's own `content_pack.py check` must then pass,
+or the step refuses. The serve catalog is aligned: the token's family-profile element is dropped (the engine no longer
+identifies it), and its application element takes the pack's placeholder description. The harness must map the traffic's labels
+to the same token. The evaluator keeps the real label, pack and ledger.
+
+Measured on 14-15 Dec on the three gap trees:
+
+| Set | Family terms left (go-only) | Rows | Replay errors | Changed vs gap build | Other rows changed vs base | Family answered | `internal/content` + `internal/serve` tests (full tree) | Release digest new |
+|---|---|---|---|---|---|---|---|---|
+| wf-a | 0 | 5,073 | 0 | 0 | 0 | 0 | pass | 3edb7124 |
+| wf-b | 0 | 5,093 | 0 | 0 | 0 | 0 | pass | a0768835 |
+| wf-c | 0 | 5,069 | 0 | 0 | 0 | 0 | pass | c6ce6430 |
+
+`go build` and `go vet` pass in both modes. The catalog-vs-pack consistency test passes again on the tokenized tree (it failed on
+the plain gap tree). Chance matches inside base64 data are not counted here because `--go-only` removes those files.

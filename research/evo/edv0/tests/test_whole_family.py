@@ -71,6 +71,19 @@ def application_component(apps):
     return chain([[a["name"], [a[f] for f in APPLICATION_FIELDS]] for a in sorted(apps, key=lambda a: a["name"])])
 def release_digest(c):
     return chain([c[k] for k in sorted(c)])[:16]
+def pack_digest(p):
+    return hashlib.sha256(json.dumps(p, sort_keys=True).encode()).hexdigest()
+def check(root):
+    import os
+    with open(os.path.join(str(root), "go/internal/content/pack.json")) as f:
+        pack = json.load(f)
+    with open(os.path.join(str(root), "go/internal/content/lock.json")) as f:
+        lock = json.load(f)
+    last, rel = lock["releases"][-1], pack["release"]
+    bad = [] if (last["digest"], last["components"], last["pack_digest"]) == (rel["digest"], rel["components"], pack_digest(pack)) else ["lock"]
+    if [a["name"] for a in pack["applications"]] != sorted(a["name"] for a in pack["applications"]):
+        bad.append("order")
+    return bad, None
 """
 
 
@@ -92,10 +105,21 @@ class RepinPackTest(unittest.TestCase):
         if apps_extra is not None:
             apps = apps_extra
         comps = {"application_catalog": cp.application_component(apps), "risks": "r"}
-        pack = {"applications": apps, "release": {"components": comps, "digest": "0" * 16 if tamper else cp.release_digest(comps)}}
+        pack = {"applications": apps, "release": {"version": "1", "components": comps, "digest": "0" * 16 if tamper else cp.release_digest(comps)}}
         for rel in (WF.PACK, WF.PACK_COPY):
             with open(os.path.join(tmp, rel), "w") as f:
                 f.write(cp.dumps(pack))
+        lock = {"releases": [{"version": "1", "digest": pack["release"]["digest"], "components": comps, "pack_digest": cp.pack_digest(pack)}]}
+        with open(os.path.join(tmp, WF.LEDGER), "w") as f:
+            f.write(cp.dumps(lock))
+        os.makedirs(os.path.join(tmp, "go", "internal", "serve"))
+        with open(os.path.join(tmp, WF.CATALOG), "w") as f:
+            f.write('[\n  {\n   "family": "zork-proto",\n   "profile": ""\n  },\n  {\n   "family": "keep",\n   "profile": "k"\n  },\n'
+                    '  {\n   "name": "zork-proto",\n   "description": ""\n  }\n]\n')
+        with open(os.path.join(tmp, "go", "internal", "content", "history_test.go"), "w") as f:
+            f.write('package content\n\nvar pinned = "%s"\n' % pack["release"]["digest"])
+        with open(os.path.join(tmp, "go", "hints.go"), "w") as f:
+            f.write('package x\n\nvar hints = map[string]bool{"keep": true, "zork-proto": true}\n')
         return cp
 
     def test_blanks_entry_and_repins_both_copies(self):
@@ -171,6 +195,47 @@ class RepinPackTest(unittest.TestCase):
             os.remove(os.path.join(tmp, "tools", "content_pack.py"))
             with self.assertRaises(SystemExit):
                 WF.repin_pack({"family": "zork-proto"}, tmp, self.PIN)
+
+
+class TokenizeLabelTest(unittest.TestCase):
+    PIN = RepinPackTest.PIN
+    tree = RepinPackTest.tree
+    SPEC = {"set": "wf-t", "family": "zork-proto", "identifiers": ["zork"]}
+
+    def test_label_becomes_a_token_everywhere_and_the_ledger_agrees(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cp = self.tree(tmp)
+            r = WF.strip(self.SPEC, tmp, repin=True, tokenize=True, tool_pin=self.PIN)
+            tok = r["label_token"]
+            self.assertEqual(r["tokenized"], {"go/hints.go": 1, WF.CATALOG: 2})
+            self.assertEqual(r["catalog"], {"family_profile_dropped": True, "description_aligned": True})
+            self.assertEqual(r["repin_pack"]["relock"]["content_pack_check"], "ok")
+            self.assertEqual(r["repin_pack"]["relock"]["pinned_literals_rewritten"], {"go/internal/content/history_test.go": 1})
+            self.assertEqual(cp.check(tmp)[0], [])
+            with open(os.path.join(tmp, WF.CATALOG)) as f:
+                cat = json.load(f)
+            self.assertEqual(cat, [{"family": "keep", "profile": "k"}, {"name": tok, "description": WF.PACK_PLACEHOLDER}])
+            with open(os.path.join(tmp, WF.PACK)) as f, open(os.path.join(tmp, WF.PACK_COPY)) as g:
+                self.assertEqual(f.read(), g.read())
+            # no term of the family is left in the tree (the synthetic tool and the label-free files only)
+            self.assertEqual({k: v for k, v in r["residue_after_strip"].items() if not k.startswith("tools/")}, {})
+
+    def test_token_comes_from_the_set_id_only(self):
+        a = WF.label_token({"set": "wf-x", "family": "one"})
+        self.assertEqual(a, WF.label_token({"set": "wf-x", "family": "two"}))
+        self.assertNotIn("one", a)
+        self.assertRegex(a, r"^fam-[0-9a-f]{10}$")
+
+    def test_tokenize_needs_repin_and_refuses_a_taken_token(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.tree(tmp)
+            with self.assertRaises(SystemExit):
+                WF.strip(self.SPEC, tmp, tokenize=True, tool_pin=self.PIN)
+        with tempfile.TemporaryDirectory() as tmp:
+            self.tree(tmp)
+            with self.assertRaises(SystemExit) as cm:
+                WF.strip(dict(self.SPEC, token="keep"), tmp, repin=True, tokenize=True, tool_pin=self.PIN)
+            self.assertIn("already names", str(cm.exception))
 
 
 class SelfTest(unittest.TestCase):

@@ -12,7 +12,7 @@ public records carry only the opaque set id (wf-a, wf-b, ...) and counts (Lee ca
                                                                 --extra: also the family-labelled rows of earlier dev traffic files
                                                                 (e.g. spec_gen.py positives), with their own split, ids not repeated
   python3 whole_family.py check SPEC PATCH BASE_TREE TRAFFIC... [--work DIR] [--out REPORT_JSON] [--no-go] [--go-test]
-  python3 whole_family.py strip SPEC LEARNER_TREE [--go-only] [--repin-pack] [--out REPORT_JSON]
+  python3 whole_family.py strip SPEC LEARNER_TREE [--go-only] [--repin-pack] [--tokenize-label] [--out REPORT_JSON]
                                                                 LEARNER-SIDE ONLY, after the patch: remove the family's expected
                                                                 outputs from the learner's clone (the evaluator's copy stays untouched
                                                                 for the 0-regression check). See strip() for what it removes.
@@ -512,7 +512,7 @@ def _load_content_pack_tool(tree, pin=CONTENT_PACK_TOOL_SHA256):
     return mod, got
 
 
-def repin_pack(spec, tree, tool_pin=CONTENT_PACK_TOOL_SHA256):
+def repin_pack(spec, tree, tool_pin=CONTENT_PACK_TOOL_SHA256, rename_to=None, relock_ledger=False):
     """LEARNER SIDE ONLY. Blank the family's application entry in the content pack (description -> placeholder, ports and
     aliases -> []), keep its name and every other field, and recompute the pack's own release block (application_catalog
     component and release digest) with the tree's content_pack.py, so the binary still loads the pack. The lock, history
@@ -533,8 +533,13 @@ def repin_pack(spec, tree, tool_pin=CONTENT_PACK_TOOL_SHA256):
     hit = [a for a in pack["applications"] if a["name"] == spec["family"]]
     if len(hit) != 1:
         raise SystemExit("the pack has %d application entries named by the spec's family" % len(hit))
-    app, before = hit[0], dict(rel)
+    app, before = hit[0], json.loads(json.dumps(rel))
     app["description"], app["standard_ports"], app["secure_ports"], app["aliases"] = PACK_PLACEHOLDER, [], [], []
+    if rename_to:
+        if any(a["name"] == rename_to for a in pack["applications"]) or rename_to in pack.get("protocol_names", {}).values():
+            raise SystemExit("the token %s already names something in the pack" % rename_to)
+        app["name"] = rename_to
+        pack["applications"].sort(key=lambda a: a["name"])   # the pack keeps its applications in name order
     rel["components"] = dict(rel["components"], application_catalog=cp.application_component(pack["applications"]))
     rel["digest"] = cp.release_digest(rel["components"])
     text = cp.dumps(pack)
@@ -545,26 +550,161 @@ def repin_pack(spec, tree, tool_pin=CONTENT_PACK_TOOL_SHA256):
     if copied:
         with open(copy, "w", encoding="utf-8") as f:
             f.write(text)
-    return {"old_release_digest": before["digest"], "new_release_digest": rel["digest"],
+    relocked = relock(tree, cp, before, rel) if relock_ledger else None
+    return {"old_release_digest": before["digest"], "new_release_digest": rel["digest"], "relock": relocked,
             "old_application_catalog": before["components"]["application_catalog"],
             "new_application_catalog": rel["components"]["application_catalog"], "copy_rewritten": copied,
             "content_pack_tool_sha256": tool_sha, "old_pack_sha256": sha256_bytes(raw.encode("utf-8")),
             "pack_sha256": sha256_bytes(text.encode("utf-8"))}
 
 
-def strip(spec, tree, go_only=False, repin=False, tool_pin=CONTENT_PACK_TOOL_SHA256):
+LEDGER = "go/internal/content/lock.json"
+CATALOG = "go/internal/serve/catalog.json"
+
+
+def _json_object_span(text, key, value):
+    """(start, end) of the one pretty-printed array element whose "key": "value" line is in it (indent 1, elements at two
+    spaces), or None."""
+    hits = [m.start() for m in re.finditer(r'\n   "%s": "%s",' % (re.escape(key), re.escape(value)), text)]
+    if len(hits) != 1:
+        return None if not hits else SystemExit
+    a = text.rfind("\n  {", 0, hits[0])
+    b = text.find("\n  }", hits[0]) + len("\n  }")
+    return a, b
+
+
+def align_catalog(tree, token):
+    """Keep the serve catalog consistent with the tokenized engine and pack (its consistency test then passes): drop the
+    family-profile element of the token (the engine no longer identifies it) and give the token's application element the
+    pack's placeholder description. Returns what changed."""
+    path = os.path.join(tree, CATALOG)
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    out = {"family_profile_dropped": False, "description_aligned": False}
+    span = _json_object_span(text, "family", token)
+    if span is SystemExit:
+        raise SystemExit("the catalog has more than one family element for the token")
+    if span:
+        a, b = span
+        if text[b:b + 1] == ",":
+            text = text[:a] + text[b + 1:]
+        else:
+            comma = text.rfind(",", 0, a)
+            text = text[:comma] + text[b:]
+        out["family_profile_dropped"] = True
+    span = _json_object_span(text, "name", token)
+    if span is SystemExit:
+        raise SystemExit("the catalog has more than one application element for the token")
+    if span:
+        a, b = span
+        seg = re.sub(r'"description": "(?:\\.|[^"\\])*"', '"description": "%s"' % PACK_PLACEHOLDER, text[a:b], count=1)
+        out["description_aligned"] = seg != text[a:b]
+        text = text[:a] + seg + text[b:]
+    json.loads(text)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return out
+
+
+def label_token(spec):
+    """The opaque token that replaces the family's label in the learner tree: derived from the opaque set id only (a hash of
+    the family name could be matched against a list of candidate names)."""
+    return spec.get("token") or "fam-" + sha256_bytes(spec["set"].encode("ascii"))[:10]
+
+
+def tokenize_label(spec, tree, token):
+    """Replace every quoted occurrence of the family's label ("label") by "token" in the text files under go/ (vendor
+    excluded), except the content pack and its copy: repin_pack renames that entry after it has checked the stored digests.
+    Returns {relative path: count}."""
+    old, new = ('"%s"' % spec["family"]).encode("utf-8"), ('"%s"' % token).encode("utf-8")
+    files = []
+    for root, dirs, fns in os.walk(os.path.join(tree, "go")):
+        dirs[:] = [d for d in dirs if d != "vendor"]
+        files += [os.path.join(root, f) for f in fns if f.endswith((".go", ".json", ".txt", ".md"))]
+    files = [f for f in files if os.path.relpath(f, tree) not in (PACK, PACK_COPY)]
+    out = {}
+    for p in sorted(files):
+        with open(p, "rb") as f:
+            data = f.read()
+        n = data.count(old)
+        if n:
+            with open(p, "wb") as f:
+                f.write(data.replace(old, new))
+            out[os.path.relpath(p, tree)] = n
+    return out
+
+
+def relock(tree, cp, before, after):
+    """Make the learner tree's content ledger agree with the re-pinned pack: the lock's last entry takes the new release
+    block and pack digest, and every literal of the old release digest, application component or pack digest in a Go file
+    under go/ (a test that pins them) takes the new value. Then the tree's own content_pack.py check must pass."""
+    path = os.path.join(tree, LEDGER)
+    with open(path, encoding="utf-8") as f:
+        lock = json.load(f)
+    with open(os.path.join(tree, PACK), encoding="utf-8") as f:
+        pack = json.load(f)
+    last = lock["releases"][-1]
+    if last["version"] != pack["release"]["version"] or last["digest"] != before["digest"]:
+        raise SystemExit("the lock's last entry is not the pack's release before the re-pin; refusing to relock")
+    old_pack_digest = last["pack_digest"]
+    for k in ("components", "digest"):
+        last[k] = pack["release"][k]
+    last["pack_digest"] = cp.pack_digest(pack)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(cp.dumps(lock))
+    pairs = [(before["digest"], after["digest"]), (before["components"]["application_catalog"], after["components"]["application_catalog"]),
+             (old_pack_digest, last["pack_digest"])]
+    literals = {}
+    for root, dirs, fns in os.walk(os.path.join(tree, "go")):
+        dirs[:] = [d for d in dirs if d != "vendor"]
+        for fn in fns:
+            if not fn.endswith(".go"):
+                continue
+            fp = os.path.join(root, fn)
+            with open(fp, encoding="utf-8") as f:
+                text = f.read()
+            new = text
+            for a, b in pairs:
+                new = new.replace(a, b)
+            if new != text:
+                with open(fp, "w", encoding="utf-8") as f:
+                    f.write(new)
+                literals[os.path.relpath(fp, tree)] = sum(text.count(a) for a, _ in pairs)
+    problems, _ = cp.check(tree)
+    if problems:
+        raise SystemExit("content_pack.py check fails after the relock: %s" % "; ".join(problems[:5]))
+    return {"lock_rewritten": True, "old_pack_digest": old_pack_digest, "new_pack_digest": last["pack_digest"],
+            "pinned_literals_rewritten": literals, "content_pack_check": "ok"}
+
+
+def strip(spec, tree, go_only=False, repin=False, tool_pin=CONTENT_PACK_TOOL_SHA256, tokenize=False):
     """Learner-side strip of the family's expected outputs and descriptions:
       --go-only  delete everything outside go/ (docs, migration/ fixtures and generators): the adapter's go_only mode reads
                  nothing else and the full Go suite runs on the evaluator side (the E2E-1 setting);
       else       drop the family's elements from every JSON / JSON.gz case or entry list under migration/ and stub every
                  top-level Python function under migration/ that names it (documentation files stay; see residue);
       always     drop string literals naming the family from string lists in go/**/_test.go (test selections);
-      --repin-pack  blank the family's content-pack entry and re-pin the pack's own release digest (repin_pack()).
+      --repin-pack  blank the family's content-pack entry and re-pin the pack's own release digest (repin_pack());
+      --tokenize-label  (with --repin-pack) replace the quoted label everywhere in go/ and the pack copy by an opaque token
+                 (label_token()), then relock the learner's content ledger (lock entry, pinned digest literals) so the tree's
+                 content_pack.py check passes, and align the serve catalog (align_catalog()); the traffic's labels must
+                 be mapped to the same token by the harness.
     Returns counts and the residue (family label and stems, per file) left anywhere in the tree."""
     pat = _term_re(spec)
     rep = {"set": spec["set"], "go_only": go_only, "json": {}, "python": {}, "go_test": {}, "removed_top_level": []}
+    if tokenize and not repin:
+        raise SystemExit("--tokenize-label renames a pack entry, so it needs --repin-pack")
+    name = None
+    if tokenize:   # the label becomes an opaque token everywhere in the learner tree; the pack is then re-pinned and relocked
+        name = label_token(spec)
+        rep["label_token"] = name
+        rep["tokenized"] = tokenize_label(spec, tree, name)
     if repin:   # before --go-only removes tools/ (the digest code) and migration/ (the pack copy)
-        rep["repin_pack"] = repin_pack(spec, tree, tool_pin)
+        rep["repin_pack"] = repin_pack(spec, tree, tool_pin, rename_to=name, relock_ledger=tokenize)
+    if tokenize:
+        rep["catalog"] = align_catalog(tree, name)
     if go_only:
         for name in sorted(os.listdir(tree)):
             if name != "go" and not name.startswith(".evo_"):
@@ -717,7 +857,8 @@ def main(argv):
     elif len(argv) >= 3 and argv[0] == "strip":
         rest = argv[3:]
         out = rest[rest.index("--out") + 1] if "--out" in rest else None
-        rep = strip(load_spec(argv[1]), argv[2], go_only="--go-only" in rest, repin="--repin-pack" in rest)
+        rep = strip(load_spec(argv[1]), argv[2], go_only="--go-only" in rest, repin="--repin-pack" in rest,
+                    tokenize="--tokenize-label" in rest)
         s = json.dumps(rep, indent=1, sort_keys=True)
         if out:
             with open(out, "w") as f:
