@@ -111,6 +111,25 @@ class Stage2(unittest.TestCase):
         self.assertNotIn("js", off.run_meta()["infer_structure"])
         self.assertIs(on.run_meta()["infer_structure"]["js"], True)
 
+    def test_js_compiler_import_is_outside_the_audit(self):
+        import importlib
+        sys.modules.pop("compile", None)   # a fresh import, as in a new loop process
+        S.OPTIONS["js"] = False
+        ad = self._adapter("PA", transforms=True)
+        ad.structure_js = True
+        seen = []
+        real = S.structure_clusters
+        def spy(*a, **k):
+            seen.append("compile" in sys.modules)
+            return real(*a, **k)
+        S.structure_clusters = spy
+        try:
+            ad.structure_knowledge({"gap_id": "g"})
+        finally:
+            S.structure_clusters = real
+        self.assertEqual(seen, [True])
+        importlib.invalidate_caches()
+
     def test_js_needs_transforms(self):
         with self.assertRaises(ValueError) as cm:
             A.ProtocolAdapter("/nonexistent", "/nonexistent", [], infer_structure=True, structure_js=True)

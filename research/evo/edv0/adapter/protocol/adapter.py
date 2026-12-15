@@ -864,6 +864,8 @@ class ProtocolAdapter(object):
         old, old_js = SX.OPTIONS["transforms"], SX.OPTIONS["js"]
         SX.OPTIONS["transforms"] = self.structure_transforms
         SX.OPTIONS["js"] = getattr(self, "structure_js", False)
+        if SX.OPTIONS["js"]:   # import the profile/1 compiler before the audit: the import's directory scan is not a data read
+            SX._compiler()
         try:
             with ReadAudit() as audit2:   # the inference itself: rows in memory, so any data path it opens is a refusal in staged mode
                 out = SX.structure_clusters(rows, target, cv=False)
