@@ -288,7 +288,7 @@ def _menu_arm(C, target, arm, P, N, chk, step1, holds):
     """holds(decoded P) -> bool: the setting holds for const_run, judged on P ONLY (plan rev 2; CF 21:32Z). step1(Pd, Nd, t, k, s,
     frame_atoms) -> the atom lists for the const_run step (identity s = 0: exactly the plain arm's own list), possibly empty."""
     t0 = time.monotonic()
-    js_on = hasattr(C, "fit_js")                 # menu rev 3 compilers only; with rev 2, js is not available to anyone
+    js_on = hasattr(C, "offer_js")               # menu rev 3 compilers only; with rev 2, js is not available to anyone
     report = {"selected": {}, "passed_by": None, "js": "available" if js_on else "not available (menu rev 2 compiler)"}
     js_step = {}
     per_step = {v: {} for v in VALIDATORS}
@@ -323,31 +323,29 @@ def _menu_arm(C, target, arm, P, N, chk, step1, holds):
                     sel[v] = (t, k, s)
                     tv = {"a": "tv", "t": t, "k": k, "s": s, "v": v}
                     per_step[v][tr] = [[tv] + fr]
-                    if v == "json" and js_on:            # menu rev 3: the shared fitting rule, imported (compile.fit_js)
-                        f = C.fit_js([C.tv_decode(t, k, bytes(d[s:])) for d in Pd])
-                        if f:
-                            js_step[tr] = [[tv, dict({"a": "js", "t": t, "k": k, "s": s}, **f)] + fr]
         report["selected"][tr] = {v: (list(sel[v]) if v in sel else None) for v in VALIDATORS}
-        if js_on and "json" not in sel:
-            # menu rev 3 lenient mode (plan JS_RULE rev 1, prereg §B5; the entrant's learn.lenient_js_atom): only when NO setting
-            # gives strict tv json on every positive, the first setting in the same order where every decoded positive is valid
-            # UTF-8 and passes the json atom's grammar gives ONE lenient js atom, its limits from the shared compile.fit_js.
-            for t, k, s in _settings(lfs):
-                if time.monotonic() - t0 > MENU_WALL_S:
-                    raise MenuVoid("menu search exceeded %d s: run VOID, no output" % MENU_WALL_S)
-                fr = _frame_atoms(tr, s, lfs)
-                if fr is None:
-                    continue
-                pdec = _decoded(C, t, k, s, Pd)
-                if not all(x is not None and _utf8(x) and C.is_json(x, strict=False) for x in pdec):
-                    continue
-                js = dict({"a": "js", "t": t, "k": k, "s": s, "mode": "lenient"}, **C.fit_js(pdec))
-                per_step["json"][tr] = [[js] + fr]
-                report["selected"][tr]["json"] = [t, k, s]
-                report.setdefault("json_mode", {})[tr] = "lenient"
-                break
-        elif js_on:
-            report.setdefault("json_mode", {})[tr] = "strict"
+        if js_on:
+            # menu rev 3 (plan JS_RULE rev 1, prereg §B5): the ONE shared offer rule, compile.offer_js, called, never re-implemented.
+            # Strict pass over the menu order, then a lenient pass only if no setting is strict on every positive; limits from
+            # fit_js. Starts: those this transport can frame (TCP: a length field ends there), in the arms' own start order.
+            starts = sorted({s for _, _, s in _settings(lfs) if _frame_atoms(tr, s, lfs) is not None})
+            js = C.offer_js(Pd, starts=starts) if starts else None
+            if time.monotonic() - t0 > MENU_WALL_S:
+                raise MenuVoid("menu search exceeded %d s: run VOID, no output" % MENU_WALL_S)
+            if js is not None:
+                fr = _frame_atoms(tr, js["s"], lfs)
+                mode = js.get("mode", "strict")
+                report.setdefault("json_mode", {})[tr] = mode
+                if mode == "strict":
+                    # tv json requires UTF-8 + strict JSON, as offer_js's strict pass does: the two must pick one setting
+                    if sel.get("json") != (js["t"], js["k"], js["s"]):
+                        raise Refused("offer_js strict setting %r differs from the tv json selection %r" % (
+                            [js["t"], js["k"], js["s"]], sel.get("json")))
+                    tv = {"a": "tv", "t": js["t"], "k": js["k"], "s": js["s"], "v": "json"}
+                    js_step[tr] = [[tv, js] + fr]                # step (b): tv json + js, offered only after (a) FP > 0
+                else:
+                    per_step["json"][tr] = [[js] + fr]           # ONE lenient profile; no strict tv json atom exists
+                    report["selected"][tr]["json"] = [js["t"], js["k"], js["s"]]
     wall = time.monotonic() - t0
     if not any(per_step.values()):
         if any(v is not None for sel in report["selected"].values() for v in sel.values()):
@@ -377,14 +375,6 @@ def _menu_arm(C, target, arm, P, N, chk, step1, holds):
         if chk.used >= B:
             break
     return None, "no candidate passed the dev check within B", report, wall
-
-
-def _utf8(x):
-    try:
-        x.decode("utf-8")
-    except UnicodeDecodeError:
-        return False
-    return True
 
 
 def _prefix_holds(pdec):

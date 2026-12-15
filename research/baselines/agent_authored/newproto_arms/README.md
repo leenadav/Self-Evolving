@@ -76,7 +76,7 @@ same search on menu decodings (plan PLAN_NEWPROTO_ARMS_M.md rev 2, 2c20a8f7, acc
 
 ### Menu rev 3: the js atom (CF 2c, written before any counted run)
 
-When the compiler has `fit_js`, which only menu rev 3 compilers do, the json step offers one more profile. It is offered
+When the compiler has `offer_js`, which only menu rev 3 compilers do, the json step offers one more profile. It is offered
 only when tv json alone admitted a negative (FP > 0 on dev N, '!' rows counted). The profile is tv json + ONE js atom
 whose fields come from the shared fitting rule, `compile.fit_js`, imported and applied to the decoded positives. It uses
 the same selected (T, K, S). The profile form is "tv json + js", the same as SYNTH-B's. That profile is 1 charged check,
@@ -93,8 +93,10 @@ positive, pass 2 takes the first setting in the same order (T, parameter, start)
 UTF-8 and passes the json atom's grammar (RFC 8259 plus NaN, Infinity, -Infinity). It offers ONE profile: the lenient js
 atom, with limits from `compile.fit_js` on those decoded positives. That is 1 charged check, and then the step stops. TCP
 follows the same length-field framing rule. The output reports `json_mode` ("strict" or "lenient") per transport, and
-passed_by reads "menu json lenient js". This is the entrant's rule (SYNTH-B learn.lenient_js_atom); a scratch
-cross-check on three fixtures gave equal atoms. Lenient is supplied knowledge like js.
+passed_by reads "menu json lenient js". The js atom, strict or lenient, is the output of the ONE shared offer rule,
+`compile.offer_js`, which the arms call (never re-implement) with the starts this transport can frame. A strict offer
+must name the same setting as the tv json selection, or the run is refused. With a compiler that has no `offer_js`,
+js is reported "not available". Lenient is supplied knowledge like js.
 
 ## STRUCT0-ALONE on a list of records (addendum 1, CF ruling (ii))
 
@@ -174,7 +176,7 @@ cd research/baselines/agent_authored/newproto_arms
 python3 -B -m unittest discover -s tests -t .      # NEWPROTO_COMPILER=DIR to use another compile.py
 ```
 
-35 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
+36 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
 matches, 3 does not), MEMORISE's TCP lookup entries, an uncharged abstention when the compiler refuses a profile, the allowlist refusal and the 3-key read, the permuted-label control, and a byte-equal run
 with PYTHONHASHSEED varied, the +M arms included (CF addition 5, tier 2 determinism). The +M tests use synthetic
 families only:
@@ -200,5 +202,6 @@ Addendum 1 tests:
 - STRUCT0-ALONE's other half counts as held out only with a matching structure manifest;
 - js is offered once, only after tv json admits a negative (rev 3 compiler), or is reported unavailable (rev 2).
 - fit_js on lenient documents: NaN, Infinity and -Infinity are number tokens and type number (CF condition).
+- The js atom equals compile.offer_js's output, strict and lenient.
 - Lenient js only when no setting is strict: one profile, limits from fit_js; a later strict setting wins over an
   earlier lenient-only one.

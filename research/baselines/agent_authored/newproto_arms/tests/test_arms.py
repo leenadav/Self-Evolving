@@ -431,6 +431,19 @@ class MenuArms(unittest.TestCase):
         self.assertEqual(r["checks_used"], 1)                                 # ONE lenient profile
         self.assertEqual((r["final"]["dev_tp"], r["final"]["dev_fp"]), (10, 0))
 
+    def test_the_js_atom_is_the_shared_offer_js_output(self):
+        """SYNTH-B 05:13Z: the +M arms CALL compile.offer_js (one shared offer rule), strict and lenient alike."""
+        strict = [_xor(json.dumps({"op": i, "name": "n%d" % i}).encode(), 0x5a) for i in range(10)]
+        lenient = strict[:9] + [_xor(b'{"op": NaN, "name": "n9"}', 0x5a)]
+        for P in (strict, lenient):
+            N = _blocked(P) + [_xor(json.dumps({"zz": i}).encode(), 0x5a) for i in range(5)]
+            r = self.run_arm(_rows(P, N), "FIXED-PREFIX+M")
+            if not hasattr(C, "offer_js"):
+                self.assertEqual(r["menu"]["js"], "not available (menu rev 2 compiler)")
+                continue
+            js = next(a for a in r["profile"]["clauses"][0]["atoms"] if a["a"] == "js")
+            self.assertEqual(js, dict(C.offer_js(P)))
+
     def test_a_strict_setting_anywhere_wins_over_an_earlier_lenient_one(self):
         """Two passes over the whole menu: strict json holds at xor 0x5a; at identity the lenient grammar would hold too if
         the docs were plain, so build the case where identity is lenient-only and a later setting is strict."""
