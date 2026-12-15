@@ -117,7 +117,7 @@ def load_rows(path):
             data = f.read()
         if hashlib.sha256(data).hexdigest() != _PIN["sha256"]:
             raise Refused("traffic file %s does not match the pinned sha256" % path)
-        lines = data.decode("utf-8").split("\n")   # the same lines the unpinned text-mode loop sees (not splitlines)
+        lines = data.decode("utf-8").split("\n")   # same lines as the unpinned loop for \n and \r\n (JSONL has no lone \r)
     else:
         with open(path) as f:
             lines = list(f)
