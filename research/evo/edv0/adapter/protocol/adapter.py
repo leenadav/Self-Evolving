@@ -337,6 +337,10 @@ class ProtocolAdapter(object):
     # caller of projections() (observations(), per_family(), observe(), the holdout check on the gate's own adapter) and verdicts() and the
     # signal replay keep replay_timeout_s. None = off: nothing changes. SELECTED-ON (idea from the g05 census, one gap), dev, R.
     replay_call_cap = None
+    # Dev-only opt-in (--dev-projection engine): dev_verify's two projections (anchor and candidate) read the engine's final observation
+    # (observe.project_engine: status + application_protocol, the field the v2 gate reads) instead of the serve record's client_protocol,
+    # which drops a label with no catalog entry. Cached under a separate file. Every other caller of projections() keeps "serve".
+    dev_projection = "serve"
     # HANG-3 (dev-only opt-ins, step12/HANG3_PLAN.md rev 1 a7142949; SELECTED-ON: K and FLOOR chosen after the DK5 chunk walls and the
     # g05 census; dev, R). parent_relative_cap: dev_verify's CANDIDATE projection gets, per replay call (chunk) c,
     # cap_c = min(PRC_MAX, max(PRC_FLOOR, PRC_K x parent_c)), parent_c = the max over 3 uncached passes of the anchor's wall on that
@@ -376,16 +380,16 @@ class ProtocolAdapter(object):
         out, self._prc_unlogged = self.__dict__.get("_prc_unlogged", []), []
         return out
 
-    def projections(self, artifact, call_cap=None, chunk_caps=None, chunk_walls=None):
+    def projections(self, artifact, call_cap=None, chunk_caps=None, chunk_walls=None, mode="serve"):
         """{input_id: projection} for every staged input, cached by the artifact's sha256. call_cap (seconds per replay call, default None =
         replay_timeout_s) is passed only by dev_verify, for the --replay-call-cap opt-in."""
         key = B.sha_file(artifact)
-        p = os.path.join(self.workdir, "obs", key + ".json")
+        p = os.path.join(self.workdir, "obs", key + (".json" if mode == "serve" else ".%s.json" % mode))
         if os.path.exists(p):
             with open(p) as f:
                 return json.load(f)
         items = [(m["input_id"], self._input_bytes(m["input_id"])) for m in self.meta]
-        kw = {}
+        kw = {} if mode == "serve" else {"mode": mode}
         if chunk_caps is not None:     # HANG-3 opt-ins only (dev_verify's candidate projection); off = the call is unchanged
             kw["chunk_caps"] = chunk_caps
         if chunk_walls is not None:
@@ -855,8 +859,10 @@ class ProtocolAdapter(object):
         run_go_test = run_go_test and self.local_go_test != "off"
         info = self.built.get(artifact)
         anchor = self.current_build()
-        before = self.projections(anchor, call_cap=self.replay_call_cap)
-        prc, kw = bool(self.parent_relative_cap), {}
+        dp = getattr(self, "dev_projection", "serve")   # stand-ins that borrow dev_verify (e2e1 arms tests) lack the attribute
+        pm = {} if dp == "serve" else {"mode": dp}
+        before = self.projections(anchor, call_cap=self.replay_call_cap, **pm)
+        prc, kw = bool(self.parent_relative_cap), dict(pm)
         walls = [] if (prc or self.chunk_walls) else None
         if prc:
             pt, fresh = self.parent_chunk_timing(anchor)
