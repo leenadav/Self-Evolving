@@ -233,7 +233,7 @@ STRUCTURE_REFUSED_UID = 62200   # research/evo/gate/supervisor.py LEARNER_UID (a
 class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
                  m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None, replay_options=False,
-                 infer_structure=False, structure_transforms=False, structure_traffic=None, structure_targets=None):
+                 infer_structure=False, structure_transforms=False, structure_source="devset1"):
         if infer_structure and os.getuid() == STRUCTURE_REFUSED_UID:   # KH on #493 condition 1: never in the learner namespace
             raise ValueError("infer_structure refused: uid %d is the isolated gate's learner uid (counted runs must not read "
                              "project-folder dev traffic)" % STRUCTURE_REFUSED_UID)
@@ -274,15 +274,14 @@ class ProtocolAdapter(object):
         if self.infer_structure:
             self.acquire = self._acquire_with_structure
             self.structure_log = {}
-        # dev-only opt-ins (PI 15 Dec, token-labelled VS-1): structure_traffic / structure_targets = (path, declared sha256) of a
-        # SUPPLIED traffic copy and target list read instead of dev set 1 and the burned list. None = unchanged (nothing set).
-        for nm, v in (("structure_traffic", structure_traffic), ("structure_targets", structure_targets)):
-            if v is not None:
-                if not self.infer_structure:
-                    raise ValueError("%s needs infer_structure" % nm)
-                if not (isinstance(v, tuple) and len(v) == 2 and all(isinstance(x, str) and x for x in v)):
-                    raise ValueError("%s must be (path, sha256)" % nm)
-                setattr(self, nm, v)
+        # structure_source (PI 15 Dec): "devset1" = dev set 1 + the burned target list (unchanged); "staged" = this run's own
+        # staged dev rows and their supplied labels (e.g. token-labelled --traffic), no burned-list check. Set only when not default.
+        if structure_source not in ("devset1", "staged"):
+            raise ValueError("structure_source %r not in ('devset1', 'staged')" % (structure_source,))
+        if structure_source != "devset1":
+            if not self.infer_structure:
+                raise ValueError("structure_source 'staged' needs infer_structure")
+            self.structure_source = structure_source
         FR.REPLAY_OPTIONS.update(opt)
         self.built = {}       # artifact path -> {"diff", "parent_tree", "artifact_sha256"}
         self.report = None    # last m1 report (site paths also given relative to the clone root)
@@ -548,9 +547,8 @@ class ProtocolAdapter(object):
                                     "transform_menu_sha256": SX.TRANSFORM_MENU_SHA256 if self.structure_transforms else None,
                                     "burned_targets_sha256": SX.BURNED_TARGETS_SHA256, "traffic": list(SX.ALLOWED_TRAFFIC),
                                     "struct0_sha256": B.sha_file(SX.__file__), "by_gap": dict(sorted(self.structure_log.items()))}
-            for nm in ("structure_traffic", "structure_targets"):   # set only when on: off leaves run_meta unchanged
-                if getattr(self, nm, None) is not None:
-                    m["infer_structure"][nm] = {"path": self.__dict__[nm][0], "sha256": self.__dict__[nm][1]}
+            if getattr(self, "structure_source", "devset1") != "devset1":   # set only when on: off leaves run_meta unchanged
+                m["infer_structure"].update(source="staged", traffic="staged dev rows (stage/)", burned_targets_sha256=None)
         return m
 
     def _run_meta(self):
@@ -771,20 +769,21 @@ class ProtocolAdapter(object):
             return [{"kind": "structure_abstain", "payload": {"reason": reason}, "provenance": "acquired", "source": SX.SOURCE}]
         if not target:
             return abstain("no supplied label (R-none or no family hint)")
-        st, sg = getattr(self, "structure_targets", None), getattr(self, "structure_traffic", None)
-        if st is not None:
-            tpath, tsha = st
-        else:
-            tsha = SX.BURNED_TARGETS_SHA256
+        staged = getattr(self, "structure_source", "devset1") == "staged"
         try:
-            with open(tpath, "rb") as f:
-                if hashlib.sha256(f.read()).hexdigest() != tsha:
-                    return abstain("burned target list digest mismatch" if st is None else "supplied target list digest mismatch")
-            if target not in SX.load_targets(tpath):
-                return abstain("target not on the burned list" if st is None else "target not on the supplied target list")
-            rows = SX.load_rows(SX.ALLOWED_TRAFFIC[0]) if sg is None else SX.load_rows_supplied(*sg)
+            if staged:
+                rows = self.staged_structure_rows()
+            else:
+                with open(tpath, "rb") as f:
+                    if hashlib.sha256(f.read()).hexdigest() != SX.BURNED_TARGETS_SHA256:
+                        return abstain("burned target list digest mismatch")
+                if target not in SX.load_targets(tpath):
+                    return abstain("target not on the burned list")
+                rows = SX.load_rows(SX.ALLOWED_TRAFFIC[0])
         except (SX.Refused, OSError, ValueError) as e:
             return abstain("%s: %s" % (type(e).__name__, str(e)[:120]))
+        if staged and not any(r["label"] == target for r in rows):
+            return abstain("target has no staged dev row")
         old = SX.OPTIONS["transforms"]
         SX.OPTIONS["transforms"] = self.structure_transforms
         try:
@@ -792,7 +791,25 @@ class ProtocolAdapter(object):
         finally:
             SX.OPTIONS["transforms"] = old
         self.structure_log[gid] = {"status": "ok", "records": len(out), "messages_sha256": out[0].get("messages_sha256")}
+        if staged:   # what STRUCT-0 read (C4): every staged row, by its message hash
+            self.structure_log[gid].update(source="staged", n_rows_read=len(rows), rows_read_messages_sha256=SX.messages_sha(rows))
         return [SX.knowledge_record(x) for x in out]
+
+    def staged_structure_rows(self):
+        """STRUCT-0 rows from this run's own staged dev inputs (structure_source "staged"): transport, records and the supplied label in
+        traffic form ("identified F" -> F; an abstention status as is). Inputs without a label are left out. Reads only stage/."""
+        rows = []
+        for m in self.meta:
+            lab = m.get("label")
+            if not lab:
+                continue
+            d = FR.decode(self._input_bytes(m["input_id"]))
+            if d is None:
+                continue
+            transport, _, recs = d
+            rows.append({"transport": transport, "records": [[x, b.hex()] for x, b in recs],
+                         "label": lab.split(" ", 1)[1] if lab.startswith("identified ") else lab})
+        return rows
 
     def gap_payloads(self, gap):
         """The first non-empty payload of each of the gap's own inputs (any direction), in input order."""
