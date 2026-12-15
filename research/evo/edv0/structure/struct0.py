@@ -75,8 +75,35 @@ ALLOWED_TRAFFIC = ("/mnt/project-files/edv0/dev_traffic/traffic_dev.jsonl",)
 _TEST_ALLOW = set()
 
 
+# FREEZE-ALLOW-1 (red-team RT-2 P2(d), PI + KH 15 Dec): a counted run pins the ONE traffic file it may read, F's dev file, by path
+# and sha256 as the freeze record gives them. Once pinned, the pin is the whole allowlist: dev set 1 and _TEST_ALLOW are no longer
+# consulted, the file's bytes must hash to the pinned sha, and the pin cannot be moved for the rest of the process. Unpinned runs
+# behave exactly as before.
+_PIN = {}
+
+
+def pin_traffic(path, sha256):
+    """Pin the only readable traffic file (path, sha256). Same values again: no-op. Any other values: Refused."""
+    if not isinstance(sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
+        raise Refused("pinned traffic sha256 must be 64 lower-case hex characters")
+    refuse_path(path)
+    pin = {"path": os.path.realpath(path), "sha256": sha256}
+    if _PIN and _PIN != pin:
+        raise Refused("traffic is already pinned to another file or sha; the pin cannot be moved")
+    _PIN.update(pin)
+
+
+def pinned_traffic():
+    """The pin as {"path", "sha256"}, or None when unpinned."""
+    return dict(_PIN) if _PIN else None
+
+
 def allowed_traffic(path):
     rp = os.path.realpath(path)
+    if _PIN:
+        if rp != _PIN["path"]:
+            raise Refused("traffic file %s is not the pinned file (freeze record)" % path)
+        return
     ok = {os.path.realpath(p) for p in ALLOWED_TRAFFIC} | {os.path.realpath(p) for p in _TEST_ALLOW}
     if rp not in ok:
         raise Refused("traffic file %s is not on the allowlist (dev set 1 only)" % path)
@@ -85,14 +112,22 @@ def allowed_traffic(path):
 def load_rows(path):
     refuse_path(path)
     allowed_traffic(path)
+    if _PIN:   # hash and parse the same bytes, so the file cannot change between the check and the read
+        with open(path, "rb") as f:
+            data = f.read()
+        if hashlib.sha256(data).hexdigest() != _PIN["sha256"]:
+            raise Refused("traffic file %s does not match the pinned sha256" % path)
+        lines = data.decode("utf-8").split("\n")   # same lines as the unpinned loop for \n and \r\n (JSONL has no lone \r)
+    else:
+        with open(path) as f:
+            lines = list(f)
     rows = []
-    with open(path) as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            r = json.loads(line)
-            rows.append({k: r[k] for k in KEEP_KEYS if k in r})
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        r = json.loads(line)
+        rows.append({k: r[k] for k in KEEP_KEYS if k in r})
     return rows
 
 
@@ -1193,6 +1228,8 @@ def write_manifest(path, traffic, rows, targets, outputs, targets_sha, argv, dev
     # KH (14 Dec 20:42Z): the sha of the rows actually read (after --dev-half), messages_sha() over them, so a "held out" label is
     # verifiable: recompute it from the traffic file and synth_select.dev_split().
     m["datasets"][0]["rows_read_messages_sha256"] = messages_sha(rows)
+    if _PIN:                                   # FREEZE-ALLOW-1: check_setup compares this with the freeze record
+        m["pinned_traffic"] = pinned_traffic()
     if dev_half:                               # exact keys synth_devb.py checks (M1, 14 Dec 17:57Z); datasets rows = rows kept
         m["dev_half"], m["dev_split_seed"] = dev_half, dev_split_seed().DEV_SPLIT_SEED
     with open(path, "w") as f:
@@ -1220,10 +1257,20 @@ def main(argv=None):
     ap.add_argument("--permuted-control", action="store_true", help="--all-labels: shuffle labels first (null control)")
     ap.add_argument("--dev-half", choices=("A", "B"), help="keep only the rows on this side of SYNTH's pinned dev split "
                     "(run/synth_select.py side(), DEV_SPLIT_SEED); targets and negatives alike (KH R-S1 on #492)")
+    ap.add_argument("--pin-traffic", metavar="PATH", help="counted use: the ONLY traffic file this run may read (freeze record)")
+    ap.add_argument("--pin-sha", metavar="SHA256", help="with --pin-traffic: its sha256 as pinned by the freeze record")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
+    if bool(a.pin_traffic) != bool(a.pin_sha):
+        ap.error("--pin-traffic and --pin-sha go together")
+    if a.pin_traffic:
+        try:
+            pin_traffic(a.pin_traffic, a.pin_sha)
+        except Refused as e:
+            print("struct0: %s" % e, file=sys.stderr)
+            return 2
     if not a.traffic or not a.targets or not (a.target or a.all_labels):
         ap.error("--traffic, --targets and --target (or --all-labels) are required")
     OPTIONS["transforms"] = bool(a.transforms)
