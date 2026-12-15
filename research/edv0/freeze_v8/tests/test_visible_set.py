@@ -169,6 +169,16 @@ class Operator(Tree):
         with self.assertRaises(SystemExit):
             T.visible_gate(self.top, "v8", GATE)
 
+    def test_rehearse_mounts_compare(self):
+        T.visible_probe(None, GATE, self.top, "v8", runner=self.runner(self.expected_for_learner()))
+        same = json.dumps({"mounts": self.mounts})
+        self.assertTrue(T.rehearse_mounts(self.top, "v8", "x\n" + same)["equal"])
+        other = json.dumps({"mounts": self.mounts + [["/extra", "tmpfs", "rw", "rw"]]})
+        r = T.rehearse_mounts(self.top, "v8", other)
+        self.assertFalse(r["equal"])
+        self.assertEqual(r["only_launch"], [["/extra", "tmpfs", "rw", "rw"]])
+        self.assertFalse(T.rehearse_mounts(self.top, "v8", "truncated {")["equal"])
+
 
 if __name__ == "__main__":
     unittest.main()

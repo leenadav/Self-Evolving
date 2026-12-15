@@ -39,5 +39,9 @@ missing path, equal hashes, nothing writable outside `learner/`, `spool/` and `/
 and no `/mnt`, `/home`, `/root`, `/opt`, `/var` (or `/srv` beyond the path to the root). The record is `op/<name>_visible.json`
 (outside the learner's view); the freeze record cites its sha256 and `visible_set.py`'s. `run` refuses unless that record passed,
 the run's namespace configuration (`wrap_config`) equals the recorded one, and the expected set re-hashed at launch is unchanged.
-Not covered: files the learner creates after the probe in `learner/`, `spool/` and `/tmp` (the fanotify trace and the KH scan at
+Order: `prepare -> provision -> [rehearse -> visible] -> run` (a rehearse writes into `learner/`, so re-prove with `visible`).
+`rehearse` compares the mount table of a real learner launch (`learner_main.py`, gate and broker running) with the probe's
+(`op/<name>_rehearse_mounts.json`; 14/15 Dec rehearsal: 55 mounts, equal). Writability is checked with `os.access(W_OK)`, not
+a write attempt (the tracer counts a write attempt as a breach); the freeze record says "no write permission by access()
+outside learner/, spool/ and /tmp", not "writes fail". Not covered: files the learner creates after the probe in `learner/`, `spool/` and `/tmp` (the fanotify trace and the KH scan at
 the end cover them). The probe's own reads appear in the fanotify trace before the launch line of `op/<name>_run.log`.
