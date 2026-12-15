@@ -248,8 +248,11 @@ def cost_bound(prof, max_bytes=65536):
         look += 5 * (n + 3) if e["near"] else n
     one = 2 * (dec - inflate) * max_bytes + inflate * (max_bytes + 2 * TV_CAP) + 32 * fixed + look
     one += shape_w * max(max_bytes, TV_CAP if inflate else 0)
-    return {"max_bytes": max_bytes, "decode_atoms": dec, "js_atoms": shape, "fixed_atoms": fixed, "lookup_bytes": _lookup_bytes(prof),
-            "byte_visits_per_evaluation": one, "udp_byte_visits_per_datagram": 2 * one}
+    out = {"max_bytes": max_bytes, "decode_atoms": dec, "fixed_atoms": fixed, "lookup_bytes": _lookup_bytes(prof),
+           "byte_visits_per_evaluation": one, "udp_byte_visits_per_datagram": 2 * one}
+    if shape:  # menu rev 3 only: a profile without js gets the same report bytes as before
+        out["js_atoms"] = shape
+    return out
 
 
 def sha256_profile(prof):
@@ -491,15 +494,15 @@ def js_shape(x):
 
 def fit_js(xs):
     """Menu rev 3 fitting rule, shared by every arm: the js limits fitted on decoded positives xs (each already a valid strict JSON
-    document under the chosen tv json setting). depth = max; num = max number-token length (omitted if no number); top and keys_hex
+    document under the chosen tv json setting). depth = max; num = max number-token length (omitted if no number or over JS_MAX_NUM); top and keys_hex
     only when every positive is an object; keys_hex omitted (not truncated) above JS_MAX_KEYS keys or JS_MAX_KEY_BYTES bytes a key.
     Returns the fields {depth, num?, top?, keys_hex?} (merge them with t/k/s into {"a": "js", ...}), or None for no positives."""
     if not xs:
         return None
     shapes = [js_shape(x) for x in xs]
     out = {"depth": max(sh[0] for sh in shapes)}
-    if max(sh[1] for sh in shapes):
-        out["num"] = min(max(sh[1] for sh in shapes), JS_MAX_NUM)
+    if 0 < max(sh[1] for sh in shapes) <= JS_MAX_NUM:  # over the cap: omitted, never clamped (a clamp would refuse a positive)
+        out["num"] = max(sh[1] for sh in shapes)
     if all(sh[2] for sh in shapes):
         out["top"] = sorted({t for sh in shapes for t in sh[3]}) or None
         if out["top"] is None:

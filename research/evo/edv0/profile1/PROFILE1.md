@@ -73,7 +73,7 @@ Every limit only narrows, so a `js` atom implies the `tv` json atom with the sam
 same bytes as before menu rev 3 (the Go helper `p1JS` is emitted only when some profile uses `js`).
 
 Fitting rule, the same for every entrant and arm (`compile.fit_js`, importable): on the decoded positives where a `tv` json
-setting holds, depth = the max; num = the longest number token (left out when no positive has a number); top = the union of
+setting holds, depth = the max; num = the longest number token (left out when no positive has a number, or when one is over 4,096 bytes: never clamped); top = the union of
 top-level value types and keys_hex = the union of raw top-level keys, both only when every positive is an object; keys_hex is
 left out, not cut, above 64 keys or a key over 64 bytes. Parameters come from positives only. Report every result that uses `js`
 with "js atom: JSON-specific designer knowledge (menu rev 3), selected on one dev family". Honest limit: `keys_hex` learns the key

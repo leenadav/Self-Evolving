@@ -205,6 +205,10 @@ class JSAtom(unittest.TestCase):
         self.assertTrue(all(C.js_holds(a, x) for x in xs))  # fitted limits hold on every positive
         self.assertNotIn("top", C.fit_js([b"{}", b"[1]"]))  # not every positive is an object
         self.assertNotIn("num", C.fit_js([b'{"a": true}']))
+        big = [b'{"a": %s}' % (b"1" * 4097), b'{"a": 1}']
+        self.assertNotIn("num", C.fit_js(big))  # over the cap: omitted, not clamped, so the fitted atom holds on every positive
+        self.assertTrue(all(C.js_holds(self.js(**C.fit_js(big)), x) for x in big))
+        self.assertEqual(C.fit_js([b'{"a": %s}' % (b"1" * 4096)])["num"], 4096)
         self.assertNotIn("keys_hex", C.fit_js([b'{"%s": 1}' % (b"k" * 65)]))  # a key over the cap: omitted, not truncated
         self.assertNotIn("keys_hex", C.fit_js([("{%s}" % ",".join('"k%d":1' % i for i in range(65))).encode()]))
         self.assertIsNone(C.fit_js([]))
@@ -220,6 +224,7 @@ class JSAtom(unittest.TestCase):
             {"transport": "udp", "atoms": [self.js(depth=1), self.js(keys_hex=["61"])]}]})
         c = C.cost_bound(p)
         self.assertEqual((c["decode_atoms"], c["js_atoms"]), (2, 2))
+        self.assertNotIn("js_atoms", C.cost_bound(C.canonical(UDP)))  # default report bytes unchanged
         self.assertEqual(c["byte_visits_per_evaluation"], 2 * 2 * 65536 + (1 + 8) * 65536)
         with self.assertRaises(C.ProfileError):  # js counts toward the 16 decode atoms
             C.canonical({"schema": "profile/1", "label": "t-js", "clauses": [
