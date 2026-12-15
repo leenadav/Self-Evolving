@@ -20,6 +20,11 @@ and launch are the same; these were hard-coded there and are inputs here:
                     the tool's sha differs from tool_sha256. Only the scrub's stdout (counts only) is printed. Without
                     --scrub-config provision refuses, unless --dev-no-scrub says this is a dev rehearsal with no removed family
                     (logged). The path check (--forbid-*) is not enough alone: F's text can sit in files no list names.
+  --holdout-scope   provision: a custody JSON (never in git) passed to supervisor.provision_edv0(holdout_scope=...), the
+                    gate-scope v2 keys exclude_file, exclude_min, f_label, opaque_salt, f_holdout_min, neg_min, dev_min. After
+                    provisioning, provision refuses if the learner-readable gate/criteria/backend.json carries any scope secret
+                    (opaque_salt, f_label, exclude_file, the minimums) instead of only holdout_scope / scope_file / scope_sha256
+                    (GATE-PRIV-1, #513; a gate without it fails here). Only key names and counts are printed, never values
   run               refuses unless provision left a scrub record (op/<name>_scrub.txt); a skipped scrub needs --dev-no-scrub again
   --counted         run: refuses a skipped scrub record and --dev-no-scrub (CF condition a)
   tree shas         provision records the tree sha of the scrubbed source (op/clone) and of the learner's copy (must be equal);
@@ -198,6 +203,36 @@ def run_scrub(cfg_path, tree):
     return r.stdout.strip()
 
 
+SCOPE_KEYS = ("exclude_file", "exclude_min", "f_label", "opaque_salt", "f_holdout_min", "neg_min", "dev_min")
+PUBLIC_SCOPE_KEYS = ("holdout_scope", "scope_file", "scope_sha256")
+
+
+def load_holdout_scope(path):
+    """The gate-scope v2 custody config (refuses a missing or unknown key; values are never printed)."""
+    with open(path) as f:
+        cfg = json.load(f)
+    miss = [k for k in SCOPE_KEYS if k not in cfg]
+    extra = sorted(set(cfg) - set(SCOPE_KEYS))
+    if miss or extra:
+        raise SystemExit("holdout scope config: missing %s, unknown %s" % (miss, extra))
+    return cfg
+
+
+def scope_leak_errors(backend_json, cfg):
+    """GATE-PRIV-1: the learner-readable criteria may carry only the public scope keys. Any scope parameter key, or any scope
+    value (the salt, the label) as text anywhere in the file, is an error."""
+    with open(backend_json) as f:
+        raw = f.read()
+    crit = json.loads(raw)
+    errs = ["criteria carry scope key %s" % k for k in SCOPE_KEYS if k in crit]
+    if crit.get("holdout_scope") != "v2" or not all(crit.get(k) for k in PUBLIC_SCOPE_KEYS):
+        errs.append("criteria lack the public scope keys %s" % (PUBLIC_SCOPE_KEYS,))
+    for k in ("opaque_salt", "f_label"):
+        if str(cfg[k]) and str(cfg[k]) in raw:
+            errs.append("criteria text contains the %s value" % k)
+    return errs
+
+
 def gate_mod(gate):
     sys.path.insert(0, os.path.abspath(gate))
     import supervisor as S
@@ -276,8 +311,14 @@ def provision(a):
     with open(os.path.join(top, "op", "%s_scrub.txt" % a.name), "w") as f:
         f.write(scrub + "\n")
     S = gate_mod(a.gate)
+    scope = load_holdout_scope(a.holdout_scope) if a.holdout_scope else None
     S.provision_edv0(os.path.join(top, "root"), os.path.join(top, "d0"), a.toolchain, os.path.join(top, "op", "traffic_holdout.jsonl"),
-                     quota_mb=2048, tmp_mb=1024)
+                     quota_mb=2048, tmp_mb=1024, **({"holdout_scope": scope} if scope else {}))
+    if scope:
+        leak = scope_leak_errors(os.path.join(top, "root", "gate", "criteria", "backend.json"), scope)
+        if leak:
+            sys.exit("provision refused: the learner-readable gate criteria expose the holdout scope (%s); the gate needs GATE-PRIV-1 (#513)"
+                     % "; ".join(leak))
     w = os.path.join(top, "root", "learner", a.name)
     shutil.copytree(os.path.join(top, "op", "clone"), os.path.join(w, "clone"))
     for dp, dns, fns in os.walk(w):
@@ -467,6 +508,7 @@ def parser():
     ap.add_argument("--forbid-clone-path", action="append", help="provision: a D0-relative path that must not be in the learner clone")
     ap.add_argument("--forbid-list", help="provision: a file of D0-relative paths, one per line (custody; not in git)")
     ap.add_argument("--scrub-config", help="provision: SCRUB-1 custody config (JSON); required unless --dev-no-scrub")
+    ap.add_argument("--holdout-scope", help="provision: gate-scope v2 custody config (JSON, never in git); see the module doc")
     ap.add_argument("--dev-no-scrub", action="store_true", help="provision and run: dev rehearsal only, no removed family; skips the scrub "
                     "(logged); run then needs it too")
     ap.add_argument("--counted", action="store_true", help="run: a counted run; refuses a skipped scrub and --dev-no-scrub")

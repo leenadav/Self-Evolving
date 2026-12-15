@@ -244,5 +244,34 @@ class ReadDiff(unittest.TestCase):
             self.assertEqual(out["counts"], {"-1": 1, "62200": 5})
 
 
+class HoldoutScope(unittest.TestCase):
+    CFG = {"exclude_file": "/c/ex.json", "exclude_min": 1, "f_label": "fam-tok", "opaque_salt": "s" * 32, "f_holdout_min": 1,
+           "neg_min": 1, "dev_min": 1}
+
+    def write(self, d, name, obj):
+        p = os.path.join(d, name)
+        with open(p, "w") as f:
+            json.dump(obj, f)
+        return p
+
+    def test_config_keys_are_checked(self):
+        d = tempfile.mkdtemp()
+        self.assertEqual(T.load_holdout_scope(self.write(d, "ok.json", self.CFG))["f_label"], "fam-tok")
+        for bad in ({k: v for k, v in self.CFG.items() if k != "opaque_salt"}, dict(self.CFG, extra=1)):
+            with self.assertRaises(SystemExit):
+                T.load_holdout_scope(self.write(d, "bad.json", bad))
+
+    def test_private_criteria_pass_and_leaks_are_refused(self):
+        d = tempfile.mkdtemp()
+        pub = {"holdout_scope": "v2", "scope_file": "scope.json", "scope_sha256": "a" * 64, "go_test": True}
+        self.assertEqual(T.scope_leak_errors(self.write(d, "b.json", pub), self.CFG), [])
+        old = dict(pub, opaque_salt="s" * 32, f_label="fam-tok")        # a pre-#513 gate: secrets in the criteria
+        errs = T.scope_leak_errors(self.write(d, "b.json", old), self.CFG)
+        self.assertTrue(any("opaque_salt" in e for e in errs) and any("f_label value" in e for e in errs), errs)
+        hidden = dict(pub, note="ssssssssssssssssssssssssssssssss")   # the salt's text anywhere in the file
+        self.assertTrue(any("opaque_salt value" in e for e in T.scope_leak_errors(self.write(d, "b.json", hidden), self.CFG)))
+        self.assertTrue(T.scope_leak_errors(self.write(d, "b.json", {"go_test": True}), self.CFG))   # v2 keys missing
+
+
 if __name__ == "__main__":
     unittest.main()
