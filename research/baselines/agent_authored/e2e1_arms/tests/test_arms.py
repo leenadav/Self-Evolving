@@ -977,8 +977,9 @@ class CheckSetupTests(unittest.TestCase):
         meta = {"go_only": True, "local_verify": "replay only (replay-pass, test pending; go test at the gate)",
                 "m1_vocabulary": "exact", "protocols_md_sha256": CS.PROTOCOLS_SHA256, "m1_arm": "R-label", "m2_max_candidates": 200}
         ok = {"labels": "supplied", "cap": 40, "adapter_kwargs": kw, "adapter_meta": meta, "arm_localize": {"mode": "both", "applied": True}}
-        self.assertEqual(CS.counted_errors("r", ok), [])
-        self.assertEqual(CS.counted_errors("w", dict(ok, labels="withheld", adapter_meta=dict(meta, m1_arm="R-none"))), [])
+        D = CS.PROTOCOLS_SHA256                    # per-run compare only; main() refuses this dev sha as the declared one
+        self.assertEqual(CS.counted_errors("r", ok, D), [])
+        self.assertEqual(CS.counted_errors("w", dict(ok, labels="withheld", adapter_meta=dict(meta, m1_arm="R-none")), D), [])
         for bad, field in ((dict(ok, labels="withheld"), "m1_arm"),
                            (dict(ok, adapter_kwargs=dict(kw, local_go_test="full")), "local_go_test"),
                            (dict(ok, adapter_kwargs=dict(kw, go_only=False)), "go_only"),
@@ -986,16 +987,16 @@ class CheckSetupTests(unittest.TestCase):
                            (dict(ok, adapter_meta=dict(meta, m1_vocabulary="modal")), "m1_vocabulary"),
                            (dict(ok, adapter_meta=dict(meta, local_verify="replay + full go test")), "local_verify"),
                            (dict(ok, adapter_meta=dict(meta, protocols_md_sha256="0" * 64)), "protocols_md_sha256")):
-            errs = CS.counted_errors("r", bad)
+            errs = CS.counted_errors("r", bad, D)
             self.assertTrue(errs and all(field in e for e in errs), (field, errs))
-        self.assertTrue(any("arm_localize" in e for e in CS.counted_errors("r", dict(ok, arm_localize={"applied": False}))))
+        self.assertTrue(any("arm_localize" in e for e in CS.counted_errors("r", dict(ok, arm_localize={"applied": False}), D)))
         for bad in (dict(ok, adapter_kwargs=dict(kw, infer_structure=True)),          # KH on #493 condition 1: STRUCT-0 hook refused
                     dict(ok, adapter_kwargs=dict(kw, structure_transforms=True)),
                     dict(ok, adapter_meta=dict(meta, infer_structure={"rev": "rev 2 (--clusters)", "by_gap": {}}))):
-            errs = CS.counted_errors("r", bad)
+            errs = CS.counted_errors("r", bad, D)
             self.assertTrue(errs and all("infer_structure" in e for e in errs), errs)
         with_gaps = dict(ok, per_gap={"g1": {"supplied_knowledge_sha256": "s"}, "g2": {"knowledge_sha256": "k"}})
-        errs = CS.counted_errors("r", with_gaps)
+        errs = CS.counted_errors("r", with_gaps, D)
         self.assertEqual(len(errs), 1)
         self.assertIn("per_gap[g2].supplied_knowledge_sha256 missing", errs[0])
         d = tempfile.mkdtemp()
@@ -1003,16 +1004,24 @@ class CheckSetupTests(unittest.TestCase):
             p = os.path.join(d, "r.json")
             rs = os.path.join(d, "rs.json")            # SYSTEM's run_start, required under --counted (KH on #443)
             t = "d" * 64                               # SYSTEM's D0 tree; --counted needs --expect-d0-tree and that tree (KH on #431)
-            json.dump({"payload": {"stage": "run_start", "tree": t, "adapter_meta": ok["adapter_meta"]}}, open(rs, "w"))   # v8 R4: same setting
-            ok_d0 = dict(ok, gate_setting={"gate": "stub", "d0_tree": t}, expect_d0_tree={"prefix": t[:16], "d0_tree": t, "equal": True})
+            pm = os.path.join(d, "PROTOCOLS_stripped.md")   # v8 R5: the counted run's supplied file, pinned by a ledgered record
+            open(pm, "wb").write(b"stripped protocols\n")
+            psha = CS.file_sha256(pm)
+            rec = os.path.join(d, "freeze.json")
+            json.dump({"protocols_md_sha256": psha}, open(rec, "w"))
+            okc = dict(ok, adapter_kwargs=dict(kw, protocols_md=pm), adapter_meta=dict(meta, protocols_md_sha256=psha))
+            pr = ["--protocols-sha256", psha, "--protocols-record", rec]
+            json.dump({"payload": {"stage": "run_start", "tree": t, "adapter_meta": okc["adapter_meta"]}}, open(rs, "w"))   # v8 R4: same setting
+            ok_d0 = dict(okc, gate_setting={"gate": "stub", "d0_tree": t}, expect_d0_tree={"prefix": t[:16], "d0_tree": t, "equal": True})
             json.dump(ok_d0, open(p, "w"))
-            self.assertEqual(CS.main(["--counted", p, "--system-run-start", rs]), 0)
-            json.dump(ok, open(p, "w"))                 # no --expect-d0-tree in the run: refused under --counted
-            self.assertEqual(CS.main(["--counted", p, "--system-run-start", rs]), 1)
+            self.assertEqual(CS.main(["--counted", p, "--system-run-start", rs] + pr), 0)
+            self.assertEqual(CS.main(["--counted", p, "--system-run-start", rs]), 1)   # no ledgered PROTOCOLS sha: refused
+            json.dump(okc, open(p, "w"))                 # no --expect-d0-tree in the run: refused under --counted
+            self.assertEqual(CS.main(["--counted", p, "--system-run-start", rs] + pr), 1)
             json.dump(ok_d0, open(p, "w"))
-            self.assertEqual(CS.main(["--counted", p]), 1)          # no run_start: refused
-            json.dump(dict(ok, adapter_kwargs={}), open(p, "w"))
-            self.assertEqual(CS.main(["--counted", p, "--system-run-start", rs]), 1)
+            self.assertEqual(CS.main(["--counted", p] + pr), 1)          # no run_start: refused
+            json.dump(dict(okc, adapter_kwargs={}), open(p, "w"))
+            self.assertEqual(CS.main(["--counted", p, "--system-run-start", rs] + pr), 1)
         finally:
             shutil.rmtree(d)
 
@@ -1417,11 +1426,12 @@ class ProvenanceTests(unittest.TestCase):
 
     def test_counted_needs_the_check_cap_within_the_list_cap(self):
         import check_setup as CS
+        D = CS.PROTOCOLS_SHA256
         d = {"cap": 40, "adapter_meta": {"m2_max_candidates": 200}}
-        self.assertFalse([e for e in CS.counted_errors("r", d) if "m2_max_candidates" in e])
+        self.assertFalse([e for e in CS.counted_errors("r", d, D) if "m2_max_candidates" in e])
         d = {"cap": 250, "adapter_meta": {"m2_max_candidates": 200}}
-        self.assertTrue([e for e in CS.counted_errors("r", d) if "m2_max_candidates" in e])
-        self.assertTrue([e for e in CS.counted_errors("r", {"cap": 40, "adapter_meta": {}}) if "m2_max_candidates" in e])
+        self.assertTrue([e for e in CS.counted_errors("r", d, D) if "m2_max_candidates" in e])
+        self.assertTrue([e for e in CS.counted_errors("r", {"cap": 40, "adapter_meta": {}}, D) if "m2_max_candidates" in e])
 
 
 class IsolatedGateArgsTests(unittest.TestCase):
