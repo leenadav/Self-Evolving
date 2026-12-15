@@ -87,6 +87,15 @@ With a rev 2 compiler, the output reports "js: not available". Nobody gets js in
 js is JSON-specific supplied knowledge designed on wf-a: it belongs on the prereg's supplied-knowledge list, and a
 result that used it says so ("menu json+js" in passed_by).
 
+Lenient mode (plan PLAN_NEWPROTO_ARMS_JS_RULE.md rev 1, sha 6ba0c6a8, CF-accepted 05:10Z; prereg §B5): selection makes
+two passes over the whole menu. Pass 1 is the strict rule above. Only if NO setting gives strict tv json on every
+positive, pass 2 takes the first setting in the same order (T, parameter, start) where every decoded positive is valid
+UTF-8 and passes the json atom's grammar (RFC 8259 plus NaN, Infinity, -Infinity). It offers ONE profile: the lenient js
+atom, with limits from `compile.fit_js` on those decoded positives. That is 1 charged check, and then the step stops. TCP
+follows the same length-field framing rule. The output reports `json_mode` ("strict" or "lenient") per transport, and
+passed_by reads "menu json lenient js". This is the entrant's rule (SYNTH-B learn.lenient_js_atom); a scratch
+cross-check on three fixtures gave equal atoms. Lenient is supplied knowledge like js.
+
 ## STRUCT0-ALONE on a list of records (addendum 1, CF ruling (ii))
 
 A STRUCT-0 output is a list of records (clusters). Each record gives one clause per transport, and the records of a
@@ -165,7 +174,7 @@ cd research/baselines/agent_authored/newproto_arms
 python3 -B -m unittest discover -s tests -t .      # NEWPROTO_COMPILER=DIR to use another compile.py
 ```
 
-32 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
+35 tests: each arm on a synthetic fixture, the budget, abstentions, NEAR against a reference Levenshtein (distance 2
 matches, 3 does not), MEMORISE's TCP lookup entries, an uncharged abstention when the compiler refuses a profile, the allowlist refusal and the 3-key read, the permuted-label control, and a byte-equal run
 with PYTHONHASHSEED varied, the +M arms included (CF addition 5, tier 2 determinism). The +M tests use synthetic
 families only:
@@ -190,3 +199,6 @@ Addendum 1 tests:
 - a whole-profile compiler refusal is labelled as such;
 - STRUCT0-ALONE's other half counts as held out only with a matching structure manifest;
 - js is offered once, only after tv json admits a negative (rev 3 compiler), or is reported unavailable (rev 2).
+- fit_js on lenient documents: NaN, Infinity and -Infinity are number tokens and type number (CF condition).
+- Lenient js only when no setting is strict: one profile, limits from fit_js; a later strict setting wins over an
+  earlier lenient-only one.

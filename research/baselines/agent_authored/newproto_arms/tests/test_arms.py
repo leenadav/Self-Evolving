@@ -392,6 +392,58 @@ class MenuArms(unittest.TestCase):
             self.assertEqual(r["menu"]["js"], "not available (menu rev 2 compiler)")
             self.assertIsNone(r["profile"])
 
+    def test_fit_js_takes_lenient_documents(self):
+        """CF 05:10Z condition 1: the shared compile.fit_js on lenient documents. NaN, Infinity and -Infinity are number tokens
+        (num = the longest token, -Infinity = 9 bytes) and type number for top; nothing else about them is special."""
+        if not hasattr(C, "fit_js"):                      # menu rev 2 compiler: no fit_js, the js step is inert (README)
+            self.assertFalse(hasattr(C, "js_holds"))
+            return
+        docs = [b'{"a": NaN, "b": 1}', b'{"a": Infinity, "b": [2]}', b'{"a": -Infinity, "b": {"c": 3}}']
+        for d in docs:
+            self.assertTrue(C.is_json(d, strict=False))
+            self.assertFalse(C.is_json(d, strict=True))
+        f = C.fit_js(docs)
+        self.assertEqual(f["depth"], 2)
+        self.assertEqual(f["num"], len(b"-Infinity"))
+        self.assertEqual(f["top"], ["array", "number", "object"])
+        self.assertEqual(f["keys_hex"], [b"a".hex(), b"b".hex()])
+        for d in docs:                                    # the fitted lenient atom holds on every document it was fitted on
+            self.assertTrue(C.js_holds(dict({"a": "js", "t": "id", "k": 0, "s": 0, "mode": "lenient"}, **f), d))
+
+    def test_lenient_js_only_when_no_setting_is_strict(self):
+        """Plan JS_RULE rev 1 (prereg §B5): one positive carries NaN, so no setting gives strict tv json on every positive; the
+        first setting where the lenient grammar holds gives ONE lenient js profile, limits from fit_js."""
+        docs = [json.dumps({"op": i, "name": "n%d" % i}).encode() for i in range(9)] + [b'{"op": NaN, "name": "n9"}']
+        P = [_xor(d, 0x5a) for d in docs]
+        N = _blocked(P) + [_xor(json.dumps({"zz": i}).encode(), 0x5a) for i in range(5)]
+        r = self.run_arm(_rows(P, N), "FIXED-PREFIX+M")
+        if not hasattr(C, "fit_js"):
+            self.assertIsNone(r["menu"]["selected"]["udp"]["json"])
+            self.assertNotIn("json_mode", r["menu"])
+            return
+        self.assertEqual(r["menu"]["selected"]["udp"]["json"], ["xor", 0x5a, 0])
+        self.assertEqual(r["menu"]["json_mode"], {"udp": "lenient"})
+        self.assertEqual(r["menu"]["passed_by"], {"udp": "menu json lenient js ['xor', 90, 0]"})
+        atoms = r["profile"]["clauses"][0]["atoms"]
+        self.assertFalse(any(a["a"] == "tv" for a in atoms))                  # no strict tv json atom exists to offer
+        js = [a for a in atoms if a["a"] == "js"][0]
+        self.assertEqual(js, dict({"a": "js", "t": "xor", "k": 0x5a, "s": 0, "mode": "lenient"}, **C.fit_js(docs)))
+        self.assertEqual(r["checks_used"], 1)                                 # ONE lenient profile
+        self.assertEqual((r["final"]["dev_tp"], r["final"]["dev_fp"]), (10, 0))
+
+    def test_a_strict_setting_anywhere_wins_over_an_earlier_lenient_one(self):
+        """Two passes over the whole menu: strict json holds at xor 0x5a; at identity the lenient grammar would hold too if
+        the docs were plain, so build the case where identity is lenient-only and a later setting is strict."""
+        strict_docs = [json.dumps({"op": i}).encode() for i in range(8)]
+        P = [base64.b64encode(d) for d in strict_docs]        # identity: base64 text, not json; base64 decode: strict json
+        N = _blocked(P)
+        r = self.run_arm(_rows(P, N), "FIXED-PREFIX+M")
+        if not hasattr(C, "fit_js"):                      # rev 2: json_mode is reported only with js available
+            self.assertNotIn("json_mode", r["menu"])
+            return
+        self.assertEqual(r["menu"]["json_mode"], {"udp": "strict"})
+        self.assertEqual(r["menu"]["selected"]["udp"]["json"][0], "base64")
+
     def test_const_run_is_never_tried_with_xor_or_autokey(self):
         seen = []
 

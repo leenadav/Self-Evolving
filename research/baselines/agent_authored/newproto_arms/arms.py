@@ -328,6 +328,26 @@ def _menu_arm(C, target, arm, P, N, chk, step1, holds):
                         if f:
                             js_step[tr] = [[tv, dict({"a": "js", "t": t, "k": k, "s": s}, **f)] + fr]
         report["selected"][tr] = {v: (list(sel[v]) if v in sel else None) for v in VALIDATORS}
+        if js_on and "json" not in sel:
+            # menu rev 3 lenient mode (plan JS_RULE rev 1, prereg §B5; the entrant's learn.lenient_js_atom): only when NO setting
+            # gives strict tv json on every positive, the first setting in the same order where every decoded positive is valid
+            # UTF-8 and passes the json atom's grammar gives ONE lenient js atom, its limits from the shared compile.fit_js.
+            for t, k, s in _settings(lfs):
+                if time.monotonic() - t0 > MENU_WALL_S:
+                    raise MenuVoid("menu search exceeded %d s: run VOID, no output" % MENU_WALL_S)
+                fr = _frame_atoms(tr, s, lfs)
+                if fr is None:
+                    continue
+                pdec = _decoded(C, t, k, s, Pd)
+                if not all(x is not None and _utf8(x) and C.is_json(x, strict=False) for x in pdec):
+                    continue
+                js = dict({"a": "js", "t": t, "k": k, "s": s, "mode": "lenient"}, **C.fit_js(pdec))
+                per_step["json"][tr] = [[js] + fr]
+                report["selected"][tr]["json"] = [t, k, s]
+                report.setdefault("json_mode", {})[tr] = "lenient"
+                break
+        elif js_on:
+            report.setdefault("json_mode", {})[tr] = "strict"
     wall = time.monotonic() - t0
     if not any(per_step.values()):
         if any(v is not None for sel in report["selected"].values() for v in sel.values()):
@@ -340,8 +360,13 @@ def _menu_arm(C, target, arm, P, N, chk, step1, holds):
         prof = _offer(target, arm, per_step[v], chk, seen)
         if prof is not None:
             report["passed_by"] = {tr: ("identity" if v == "const_run" and report["selected"][tr][v] == ["id", 0, 0] else
+                                        "menu json lenient js %s" % (report["selected"][tr][v],)
+                                        if v == "json" and report.get("json_mode", {}).get(tr) == "lenient" else
                                         "menu %s %s" % (v, report["selected"][tr][v])) for tr in per_step[v]}
             return prof, None, report, wall
+        if v == "json" and js_step:
+            for tr in per_step["json"]:              # a lenient transport keeps its one lenient profile in the (b) offer
+                js_step.setdefault(tr, per_step["json"][tr])
         if v == "json" and js_step and chk.log and chk.log[-1].get("fp", 0) > 0 and chk.used < B:
             # menu rev 3 (CF 2c): ONE more profile, tv json + one js atom fitted on P, only because tv json alone admitted a
             # negative ('!' rows count). Then the step stops: no further narrowing, nothing fitted on N.
@@ -352,6 +377,14 @@ def _menu_arm(C, target, arm, P, N, chk, step1, holds):
         if chk.used >= B:
             break
     return None, "no candidate passed the dev check within B", report, wall
+
+
+def _utf8(x):
+    try:
+        x.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
 
 
 def _prefix_holds(pdec):
