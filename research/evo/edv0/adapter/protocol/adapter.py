@@ -859,7 +859,8 @@ class ProtocolAdapter(object):
         run_go_test = run_go_test and self.local_go_test != "off"
         info = self.built.get(artifact)
         anchor = self.current_build()
-        pm = {} if self.dev_projection == "serve" else {"mode": self.dev_projection}
+        dp = getattr(self, "dev_projection", "serve")   # stand-ins that borrow dev_verify (e2e1 arms tests) lack the attribute
+        pm = {} if dp == "serve" else {"mode": dp}
         before = self.projections(anchor, call_cap=self.replay_call_cap, **pm)
         prc, kw = bool(self.parent_relative_cap), dict(pm)
         walls = [] if (prc or self.chunk_walls) else None

@@ -69,8 +69,12 @@ def project_engine(result):
     serve projection drops it to "!identified". Same "<status>[ <protocol>]" shape as project(); errors and unsupported as project()."""
     if not isinstance(result, dict) or result.get("error") or result.get("unsupported"):
         return project(result)
-    obs = [e.get("observation") for pk in (result.get("packets") or []) for e in (pk.get("events") or []) if e.get("observation")]
-    o = result.get("final") or (obs[-1] if obs else None)
+    # the gate's label_of fallback exactly (final, else the top-level observation); a session-format replay result (the dev check's
+    # cases) carries neither, and then the last event observation is read: a stated difference from the gate (PR #504)
+    o = result.get("final") or result.get("observation")
+    if not isinstance(o, dict):
+        obs = [e.get("observation") for pk in (result.get("packets") or []) for e in (pk.get("events") or []) if e.get("observation")]
+        o = obs[-1] if obs else None
     if not o:
         return "!no_observation"
     st = o.get("status") or "none"

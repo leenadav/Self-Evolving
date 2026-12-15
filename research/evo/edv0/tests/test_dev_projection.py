@@ -39,6 +39,8 @@ class ProjectEngine(unittest.TestCase):
         r = result("unknown", None, None)
         r["packets"].append({"events": [{"observation": {"status": "identified", "application_protocol": "b"}}]})
         self.assertEqual(OB.project_engine(r), "identified b")
+        r["observation"] = {"status": "identified", "application_protocol": "d"}
+        self.assertEqual(OB.project_engine(r), "identified d")   # the gate's fallback: top-level observation before events
         r["final"] = {"status": "identified", "application_protocol": "c"}
         self.assertEqual(OB.project_engine(r), "identified c")
 
