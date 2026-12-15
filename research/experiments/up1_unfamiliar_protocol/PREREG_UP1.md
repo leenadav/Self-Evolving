@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.24, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.25, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -76,6 +76,12 @@ Scope, stated beside every result:
   numbers before the draw are SELECTED-ON dev set 1."
 - **js atom limit** (PI, 15 Dec): "js atom has no bound that separates long single-number JSON '!malformed' rows from
   positives (seen on a dev family); stated, not fixed."
+- **Dev census and stack limit** (PI, 15 Dec; COVERAGE-1 /mnt/project-files/edv0/coverage1/, stack C, SHA256SUMS
+  544a11e7…; FRAMING-1 /mnt/project-files/edv0/synth_b/framing1/RESULT.md 1ac13102…). The bars stay unchanged.
+  - "Dev census, SELECTED-ON: on the frozen stack, 0 of 22 dev families reach >=28/30 grouped-CV recall with 0 FP; the
+    binding failure is the family's own '!' rows."
+  - "The stack cannot refuse a family's own semantically malformed or unknown-vocabulary variants; mandatory framing
+    atoms remove ~10% of those FPs (16/163)."
 
 ## Part A: the Day 4 decision (by reference)
 
