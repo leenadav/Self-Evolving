@@ -12,13 +12,21 @@ from run import operators as OP   # noqa: E402
 import subprocess   # noqa: E402
 
 
+def mkdtemp():
+    """A temp dir whose random name holds no refused path token (CI 14 Dec: /tmp/tmpdk5nn_49 matched "dk5")."""
+    while True:
+        d = tempfile.mkdtemp()
+        if not any(r in os.path.abspath(d) for r in S.REFUSED):
+            return d
+
+
 class Struct0(unittest.TestCase):
     def setUp(self):
         self.rows = S.synthetic_rows()
         self._orig_allowed = S.allowed_traffic
         S.allowed_traffic = lambda p: None if os.path.realpath(p).startswith(os.path.realpath(tempfile.gettempdir())) \
             else self._orig_allowed(p)
-        self.tdir = tempfile.mkdtemp()
+        self.tdir = mkdtemp()
         self.targets = os.path.join(self.tdir, "burned.json")
         with open(self.targets, "w") as f:
             json.dump(["PA", "PB", "PC", "PD"], f)
@@ -54,7 +62,7 @@ class Struct0(unittest.TestCase):
         self.assertEqual(S.message(r), b"\xab\xcd")
 
     def test_cli_refuses_holdout_and_sealed(self):
-        d = tempfile.mkdtemp()
+        d = mkdtemp()
         for name in ("traffic_holdout.jsonl", "task_source_sealed_7c3e_x.jsonl"):
             p = os.path.join(d, name)
             with open(p, "w") as f:
@@ -62,7 +70,7 @@ class Struct0(unittest.TestCase):
             self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--targets-sha", self.tsha, "--target", "PA"]), 2)
 
     def test_cli_all_labels_writes_opaque_ids(self):
-        d = tempfile.mkdtemp()
+        d = mkdtemp()
         p = os.path.join(d, "dev.jsonl")
         with open(p, "w") as f:
             for r in self.rows:
@@ -81,7 +89,7 @@ class Struct0(unittest.TestCase):
             self.assertEqual(S.main(["--traffic", p, "--targets", self.targets, "--targets-sha", self.tsha, "--target", "PA"]), 2, p)
 
     def test_byte_equal_across_hash_seeds(self):
-        d = tempfile.mkdtemp()
+        d = mkdtemp()
         p = os.path.join(d, "dev.jsonl")
         with open(p, "w") as f:
             for r in self.rows:
