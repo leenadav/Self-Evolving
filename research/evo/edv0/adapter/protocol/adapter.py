@@ -284,7 +284,9 @@ STRUCTURE_REFUSED_UID = 62200   # research/evo/gate/supervisor.py LEARNER_UID (a
 class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
                  m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None, replay_options=False,
-                 infer_structure=False, structure_transforms=False, structure_source="devset1"):
+                 infer_structure=False, structure_transforms=False, structure_source="devset1", structure_js=False):
+        if structure_js and not (infer_structure and structure_transforms):
+            raise ValueError("structure_js needs structure_transforms")
         if infer_structure and structure_source != "staged" and os.getuid() == STRUCTURE_REFUSED_UID:
             # KH on #493 condition 1: dev set 1 is never read in the learner namespace. Lifted for "staged" only (KH Q-a, 15 Dec): it
             # reads the run's own staged dev rows, audited per gap (structure_read reads) and re-checked by check_setup (C4)
@@ -324,6 +326,8 @@ class ProtocolAdapter(object):
         self.infer_structure, self.structure_transforms = bool(infer_structure), bool(structure_transforms)
         if self.structure_transforms and not self.infer_structure:
             raise ValueError("structure_transforms needs infer_structure")
+        if structure_js:   # dev-only opt-in; set only when on, so an off adapter has no attribute and run_meta no key
+            self.structure_js = True
         if self.infer_structure:
             self.acquire = self._acquire_with_structure
             self.structure_log = {}
@@ -600,6 +604,8 @@ class ProtocolAdapter(object):
                                     "transform_menu_sha256": SX.TRANSFORM_MENU_SHA256 if self.structure_transforms else None,
                                     "burned_targets_sha256": SX.BURNED_TARGETS_SHA256, "traffic": list(SX.ALLOWED_TRAFFIC),
                                     "struct0_sha256": B.sha_file(SX.__file__), "by_gap": dict(sorted(self.structure_log.items()))}
+            if getattr(self, "structure_js", False):   # set only when on: off leaves run_meta unchanged
+                m["infer_structure"]["js"] = True
             if getattr(self, "structure_source", "devset1") != "devset1":   # set only when on: off leaves run_meta unchanged
                 m["infer_structure"].update(source="staged", traffic="staged dev rows (stage/)", burned_targets_sha256=None)
         return m
@@ -855,13 +861,16 @@ class ProtocolAdapter(object):
             out = abstain("target has no staged dev row")
             self.structure_log[gid].update(read)
             return out
-        old = SX.OPTIONS["transforms"]
+        old, old_js = SX.OPTIONS["transforms"], SX.OPTIONS["js"]
         SX.OPTIONS["transforms"] = self.structure_transforms
+        SX.OPTIONS["js"] = getattr(self, "structure_js", False)
+        if SX.OPTIONS["js"]:   # import the profile/1 compiler before the audit: the import's directory scan is not a data read
+            SX._compiler()
         try:
             with ReadAudit() as audit2:   # the inference itself: rows in memory, so any data path it opens is a refusal in staged mode
                 out = SX.structure_clusters(rows, target, cv=False)
         finally:
-            SX.OPTIONS["transforms"] = old
+            SX.OPTIONS["transforms"], SX.OPTIONS["js"] = old, old_js
         if staged:
             _, code2, outside2 = classify_reads(audit2.paths, self.stage_dir)
             read.update(reads_code=read["reads_code"] + len(code2))
