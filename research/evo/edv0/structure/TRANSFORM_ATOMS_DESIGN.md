@@ -102,3 +102,15 @@ work, not that the menu generalises.
    for each transform, the permuted control, and held-out neg_fp per atom.
 3. The structure/1 schema gets one additive predicate kind, `{"pred": "transform_valid", "transform", "param", "start",
    "validator"}`, agreed with M1 and SYNTH-B before code.
+
+## Addendum (15 Dec, CF note on #508): deflate maps to js but not to tv
+
+Behaviour is unchanged; this addendum discloses it.
+
+- SYNTH-1 maps a `transform_valid` atom to a profile/1 `tv` atom only for identity, xor1, autokey, base64 and zlib (`run/synth.py` TV_T).
+  - A `transform_valid` atom on raw deflate is dropped. It is counted in the candidate's `dropped` list and in `dropped_why` as "transform deflate not in the profile/1 menu".
+- The STRUCT-0 `js` predicate is offered by `compile.offer_js` over the whole compiler menu (`compile.menu_settings()`, deflate included; PI ruling, 15 Dec).
+  - SYNTH-1 maps a deflate js predicate to a js atom.
+  - So a raw-deflate JSON family can get a js atom, but never a tv atom.
+- A js predicate whose start is above MAX_OFFSET (63) is dropped. It is counted as "js start above MAX_OFFSET 63".
+- The same goes into the entrant declaration's list of supplied knowledge, next to the transform menu and js_menu_rev3.

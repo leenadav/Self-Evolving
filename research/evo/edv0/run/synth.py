@@ -213,8 +213,10 @@ def atoms(p):
         # atom with the same T/K/S; it implies the tv json atom with that T/K/S, so none is added for it
         t = dict(TV_T, deflate="deflate").get(p["transform"])   # js: the whole menu (offer_js), deflate included
         st = int(p.get("start", 0))
-        if t is None or st > MAX_OFFSET:
-            return [], "js transform/start not in the profile/1 menu"
+        if t is None:
+            return [], "js transform not in the profile/1 menu"
+        if st > MAX_OFFSET:   # CF on #508: counted under its own reason (behaviour unchanged: the predicate is dropped)
+            return [], "js start above MAX_OFFSET %d" % MAX_OFFSET
         a = {"a": "js", "t": t, "k": int(p.get("param") or 0) if t in ("xor", "autokey") else 0, "s": st}
         a.update({f: v for f, v in p.items() if f not in ("pred", "transform", "param", "start", "removes", "neg_left")})
         return [a], None
@@ -307,6 +309,14 @@ def synthesize(target, record_paths, cap=CAP):
     return out
 
 
+def dropped_why(dropped):
+    """Counts of dropped predicates by reason (a to_profile dropped list), for the ledger: {why: n}, keys sorted."""
+    out = {}
+    for d in dropped:
+        out[d["why"]] = out.get(d["why"], 0) + 1
+    return dict(sorted(out.items()))
+
+
 def summary(cands):
     """The ledger form of a candidate list: counts and kinds only (no bytes, no target)."""
     return [{"rank": c["rank"], "id": c["id"], "source": c.get("source"), "clauses": len(c["clauses"]),
@@ -333,7 +343,7 @@ def write_run(target, record_paths, out_dir, cap=CAP):
     try:
         res = synthesize(target, record_paths, cap)
         summ = {"status": "ok", "n_candidates": len(res), "candidates": summary([c for c, _, _ in res]),
-                "dropped": [len(dr) for _, _, dr in res]}
+                "dropped": [len(dr) for _, _, dr in res], "dropped_why": [dropped_why(dr) for _, _, dr in res]}
         for i, (c, doc, dr) in enumerate(res):
             p = os.path.join(out_dir, "cand%d_%s.profile.json" % (i, c["id"]))
             with open(p, "w") as f:

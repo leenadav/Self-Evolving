@@ -105,6 +105,14 @@ class Js(unittest.TestCase):
         self.assertEqual(S._js_atom(p[0])["zz_new_limit"], 7)
         self.assertEqual(SY.atoms(SY._strip(dict(p[0], removes=1, neg_left=0)))[0][0]["zz_new_limit"], 7)
 
+    def test_js_start_above_max_offset_is_dropped_with_a_counted_reason(self):
+        p = {"pred": "js", "transform": "identity", "param": None, "start": SY.MAX_OFFSET + 1, "depth": 2}
+        ats, why = SY.atoms(p)
+        self.assertEqual((ats, why), ([], "js start above MAX_OFFSET %d" % SY.MAX_OFFSET))
+        cand = {"clauses": [[{"pred": "transport", "values": ["udp"]}, p, {"pred": "len_min", "value": 4}]], "transports": ["udp"]}
+        _, dropped = SY.to_profile("tok-t", cand)
+        self.assertEqual(SY.dropped_why(dropped), {"js start above MAX_OFFSET %d" % SY.MAX_OFFSET: 1})
+
     def test_synth_maps_to_one_js_atom_with_the_same_t_k_s(self):
         msgs = [S.message(r) for r in POS]
         p = [x for x in S.js_atoms(msgs, []) if x["transform"] == "identity"][0]
