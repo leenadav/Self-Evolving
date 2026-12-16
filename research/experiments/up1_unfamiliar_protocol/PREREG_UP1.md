@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.26, 15 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.27, 16 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -359,6 +359,11 @@ The product-facing name is the later catalog step, which Lee cards after an admi
 - No change is made after the scoring read. A second read is a new run, with a new Lee card.
 - If an arm admitted several changes, only the cumulative final state is scored, never the best of them.
 - The number of gate submissions, admissions and repairs per arm is reported next to every bar.
+- **Repairs between gate submissions** (supporting rationale: Astra's #392 follow-up, comment 7707712311, shows that
+  restarting a fresh confirmation after each repair can push the error above its nominal level). A resubmission after a
+  repair is a new gate submission: it is charged against the same cap, counted and reported. No count, confirmation or
+  bar is reset or restarted by a repair, and no confirmation read is taken between submissions. The only scoring read is
+  the one above.
 - Under the single-split fallback, the gate may have been probed up to 64 times per gap. So no confidence statement is
   made beyond "optimistic", and the headline carries the number of submissions.
 
@@ -368,6 +373,9 @@ pre-named decision line, not a population inference. The report says so. It also
 submissions, and verdict bits, that each arm drew from the gate holdout.
 
 ### B7. Negative control (inside the same counted run, in addition to the Day 4 permuted control)
+- **It is a smoke test, not a falsifier** (Astra Q3, via the PI). An admission in the control fails the run (point 5).
+  No admission does not show that the result is free of confounds, in particular source identity (see the limit below).
+  The report never cites the control as evidence that the result is real.
 - It uses the same engine, budget and gate. The real F inputs are removed from the control's dev split. The same number
   of inputs as F's dev split then carry F's token, drawn at random from the shared negatives only, so the control is a
   pure null.
