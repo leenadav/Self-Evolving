@@ -289,6 +289,10 @@ def main():
                     help="with --infer-structure: what STRUCT-0 reads. devset1 (default, unchanged) = dev set 1 and the burned target list; "
                          "staged = this run's own staged --traffic rows and their supplied labels (e.g. a token-labelled copy), no burned "
                          "list. In a counted setting (--gate isolated or --e2e1-protocols-md) --synth auto requires it (C4; check_setup re-stages the pinned dev split on the checker side)")
+    ap.add_argument("--structure-traffic-pin", nargs=2, metavar=("PATH", "SHA256"), default=None,
+                    help="with --infer-structure (FREEZE-ALLOW-1, RT-2 P2(d)): pin the ONE traffic file any STRUCT-0 read may open, by path "
+                         "and sha256 as the freeze record gives them (struct0.pin_traffic; run_meta records pinned_traffic for check_setup F1). "
+                         "In a counted setting with --synth auto: required, and PATH must be --traffic. Default off = byte-identical")
     ap.add_argument("--synth", default="off", choices=["off", "after", "first", "auto"],
                     help="dev-only (SYNTH-1): candidates compiled by the shared profile/1 compiler from the gap's STRUCT-0 records "
                          "(needs --infer-structure); 'after' the existing list or 'first' (record-only: never used in a counted or compared run); 'auto' = first on a gap whose single STRUCT-0 target the anchor build answers on 0 staged dev rows, else after (fixed rule, Run.AUTO_RULE, SELECTED-ON wf-a). In a counted setting (--gate isolated or "
@@ -312,10 +316,22 @@ def main():
             sys.exit("--structure-js is dev-only: refused in a counted setting (--gate isolated or --e2e1-protocols-md)")
         if a.synth == "auto" and a.structure_source != "staged":   # C4: a counted run's STRUCT-0 reads only its own staged dev rows
             sys.exit("--synth auto in a counted setting needs --structure-source staged (STRUCT-0 reads only the run's staged dev rows)")
+    if a.structure_traffic_pin and not a.infer_structure:
+        sys.exit("--structure-traffic-pin needs --infer-structure")
     if a.structure_source != "devset1" and not a.infer_structure:
         sys.exit("--structure-source staged needs --infer-structure")
     if a.synth != "off" and not a.infer_structure:
         sys.exit("--synth needs --infer-structure (it reads the gap's STRUCT-0 records)")
+    if counted and a.synth == "auto":   # F4 (FREEZE-ALLOW-1): one file pinned in one place, the run's own dev traffic
+        if not a.structure_traffic_pin:
+            sys.exit("--synth auto in a counted setting needs --structure-traffic-pin PATH SHA256 (the freeze record's pin)")
+        if os.path.realpath(a.structure_traffic_pin[0]) != os.path.realpath(a.traffic):
+            sys.exit("--structure-traffic-pin PATH must be the run's --traffic file in a counted setting")
+        if a.structure_traffic_pin[0] != os.path.realpath(a.structure_traffic_pin[0]):   # CF (a): F1 compares the path literally
+            sys.exit("--structure-traffic-pin PATH must be given as its realpath in a counted setting (the freeze record's form)")
+        with open(a.traffic, "rb") as f:   # M1/CF (b): staged mode never reads the pinned file, so the run checks its bytes here
+            if hashlib.sha256(f.read()).hexdigest() != a.structure_traffic_pin[1]:
+                sys.exit("--traffic does not hash to the --structure-traffic-pin SHA256 (the freeze record's pin)")
     if a.structure_js and not (a.infer_structure and a.structure_transforms):
         sys.exit("--structure-js needs --structure-transforms (the js predicate sits on a transform_valid json atom)")
     os.makedirs(a.work, exist_ok=True)
@@ -351,6 +367,8 @@ def main():
     sx = {"infer_structure": True, "structure_transforms": a.structure_transforms} if a.infer_structure else {}
     if a.structure_source != "devset1":
         sx["structure_source"] = a.structure_source
+    if a.structure_traffic_pin:
+        sx["structure_traffic_pin"] = {"path": a.structure_traffic_pin[0], "sha256": a.structure_traffic_pin[1]}
     if a.structure_transforms and not a.infer_structure:
         sys.exit("--structure-transforms needs --infer-structure")
     if a.structure_js:   # set only when on: off passes no new keyword, so the adapter and run_meta are unchanged

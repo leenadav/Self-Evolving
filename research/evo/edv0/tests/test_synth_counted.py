@@ -57,6 +57,29 @@ class CountedCli(unittest.TestCase):
         self.refused("needs --infer-structure", "--gate", "isolated", "--synth", "auto", "--dev-projection", "engine",
                      "--structure-source", "staged")
 
+    def test_auto_needs_the_traffic_pin(self):
+        """F4 (FREEZE-ALLOW-1): a counted --synth auto run pins its own --traffic file (path + sha) for STRUCT-0."""
+        base = ("--gate", "isolated", "--synth", "auto", "--dev-projection", "engine", "--infer-structure", "--structure-source", "staged")
+        self.refused("needs --structure-traffic-pin", *base)
+        self.refused("must be the run's --traffic", *(base + ("--structure-traffic-pin", "/x/other.jsonl", "0" * 64)))
+        self.refused("--structure-traffic-pin needs --infer-structure", "--structure-traffic-pin", os.devnull, "0" * 64)
+
+    def test_pin_is_a_realpath_and_matches_the_traffic_bytes(self):
+        """CF (a): the pin path is given as its realpath (F1 compares it literally). M1/CF (b): --traffic hashes to the pin."""
+        import hashlib
+        base = ("--gate", "isolated", "--synth", "auto", "--dev-projection", "engine", "--infer-structure", "--structure-source", "staged")
+        d = tempfile.mkdtemp()
+        f = os.path.realpath(os.path.join(d, "f_dev.jsonl"))
+        with open(f, "w") as h:
+            h.write('{"hex": "00", "label": "x", "transport": "tcp"}\n')
+        with open(f, "rb") as h:
+            sha = hashlib.sha256(h.read()).hexdigest()
+        link = os.path.join(d, "link.jsonl")
+        os.symlink(f, link)
+        for needle, extra in (("does not hash", ("--traffic", f, "--structure-traffic-pin", f, "0" * 64)),
+                              ("as its realpath", ("--traffic", f, "--structure-traffic-pin", link, sha))):
+            self.refused(needle, *(base + extra))
+
 
 class CountedRun(unittest.TestCase):
     setUp = TR.EDv0Toy.setUp
