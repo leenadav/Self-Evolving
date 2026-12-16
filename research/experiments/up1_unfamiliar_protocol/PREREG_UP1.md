@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.28, 16 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.29, 16 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -276,8 +276,9 @@ negatives. Nothing else about F reaches it. The synthesis setting is `--synth au
 - **STRUCT-0 js setting, declared before any counted use** (PI, 16 Dec; CF condition). The engine entrant and the
   STRUCT0-ALONE baseline both run with STRUCT-0 js ON (`struct0 --js`, compile.py cda98c2d, menu rev 3), as the js bullet
   above already implies. js-OFF records are disclosure only, never a selectable arm. Source: Baselines' dev freeze record
-  /mnt/project-files/edv0/newproto_arms/dev_freeze_90ab4aeb/FREEZE_NEWPROTO_ARMS_DEV_90ab4aeb.md (cited as 13b4149a…;
-  the counted freeze pins the exact sha).
+  /mnt/project-files/edv0/newproto_arms/dev_freeze_90ab4aeb/FREEZE_NEWPROTO_ARMS_DEV_90ab4aeb.md (adf742c3… at 16 Dec
+  17:24Z; earlier versions 13b4149a… and 81baa9b6…; its output SHA256SUMS af7479d2… is unchanged; the counted freeze pins
+  the final sha).
 
 **Budget, the same for every arm:**
 - **Primary cap, in counted meter units:** 64 charged checks per gap, under the frozen cap rule, unchanged. Each check is
