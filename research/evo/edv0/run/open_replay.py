@@ -1,11 +1,13 @@
 """Non-counted, single public knockout. No admission, private inputs or product checkout writes."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -43,6 +45,31 @@ def compare(labels, target, base, gap, changed) -> dict:
                 other_different_from_base=sum(changed[i] != base[i] for i in other),
                 new_false_targets=sum(changed[i] == hit != gap[i] for i in other),
                 different_from_base=sum(a != b for a, b in zip(base, changed)))
+
+
+def gap_summary(labels, target, base, before):
+    # For the knockout the comparison point is the intact detector, not the knockout itself.
+    counts = compare(labels, target, base, base, before)
+    return dict(rows=counts['rows'], positives=counts['positives'], hits=counts['hits'][1:],
+                other_changed=counts['other_changed'], new_false_targets=counts['new_false_targets'],
+                different_from_base=counts['different_from_base'])
+
+
+@contextmanager
+def replay_context(work, env):
+    # observe.run_cases inherits the environment and cwd. Only for this single-threaded CLI.
+    cwd, saved, tmp = Path.cwd(), os.environ.copy(), tempfile.tempdir
+    try:
+        os.chdir(work)
+        os.environ.clear()
+        os.environ.update(env)
+        tempfile.tempdir = env['TMPDIR']
+        yield
+    finally:
+        tempfile.tempdir = tmp
+        os.environ.clear()
+        os.environ.update(saved)
+        os.chdir(cwd)
 
 
 def dev_rows(tree, binary, path):
@@ -146,21 +173,27 @@ def main():
     target = knockouts.apply(gap, CASE)['family']
     original = timed('build_base', product, clean)
     traffic = work / synth_select.ALLOWED_SUFFIX
-    rows = timed('dev_rows', dev_rows, clean, original, traffic)
+    with replay_context(work, env):
+        rows = timed('dev_rows', dev_rows, clean, original, traffic)
     items = [(str(i), frames.encode(r['transport'], [('C', bytes.fromhex(r['hex']))])) for i, r in enumerate(rows)]
     labels = [r['label'] for r in rows]
 
     def replay(binary):
-        answers = observe.project_bytes(binary, items)
+        with replay_context(work, env):
+            answers = observe.project_bytes(binary, items)
         return [answers[i] for i, _ in items]
 
     base = timed('replay_base', replay, original)
     before = timed('replay_gap', replay, timed('build_gap', product, gap))
-    initial = compare(labels, target, base, before, before)
-    if (len(labels), initial['positives'], initial['hits'][:2]) != (799, 27, [27, 0]):
+    initial = gap_summary(labels, target, base, before)
+    if (len(labels), initial['positives'], initial['hits']) != (799, 27, [27, 0]):
         raise ValueError('public gap not reproduced: %r' % initial)
     candidates, log = timed('propose', proposals, gap, work, traffic, target)
-    summary = dict(counted=False, admitted=False, case=CASE, commit=BASE, tree_sha256=tree_id,
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=ROOT.parents[2], text=True).strip()
+
+    summary = dict(research_commit=git('rev-parse', 'HEAD'), research_dirty=bool(git('status', '--porcelain')),
+                   runner_sha256=build.sha_file(__file__), counted=False, admitted=False, case=CASE, commit=BASE, tree_sha256=tree_id,
                    limitations=list(synth_select.SENTENCES),
                    base_binary_sha256=build.sha_file(original), gap_binary_sha256=build.sha_file(gap / 'go/bin/protodetect'),
                    dev_sha256=build.sha_file(traffic), go=clone.pins()['go_version'],
