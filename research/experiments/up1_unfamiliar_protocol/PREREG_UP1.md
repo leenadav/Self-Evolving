@@ -1,6 +1,6 @@
 # PREREG_UP1: one counted run in which the engine adds an unfamiliar protocol family
 
-DRAFT v5.27, 16 Dec 2026, written for the PI. **Not decisive and not frozen.**
+DRAFT v5.28, 16 Dec 2026, written for the PI. **Not decisive and not frozen.**
 
 v5 answers the CF's review of v2 to v4 (points a to j, the cap, and four later points), as the PI relayed it at 16:50Z.
 v5.1 pins Day 4 revision 3, and adds the strictness disclosure and the limit of the control that Astra suggested.
@@ -273,6 +273,11 @@ negatives. Nothing else about F reaches it. The synthesis setting is `--synth au
   under the chosen (T,K,S) and mode. Offer rule for every entrant and arm: strict first; lenient only when no menu
   setting gives strict tv json on every positive, then the first (T,K,S) in menu order on which all positives pass the
   json grammar. No-menu arms get none."
+- **STRUCT-0 js setting, declared before any counted use** (PI, 16 Dec; CF condition). The engine entrant and the
+  STRUCT0-ALONE baseline both run with STRUCT-0 js ON (`struct0 --js`, compile.py cda98c2d, menu rev 3), as the js bullet
+  above already implies. js-OFF records are disclosure only, never a selectable arm. Source: Baselines' dev freeze record
+  /mnt/project-files/edv0/newproto_arms/dev_freeze_90ab4aeb/FREEZE_NEWPROTO_ARMS_DEV_90ab4aeb.md (cited as 13b4149a…;
+  the counted freeze pins the exact sha).
 
 **Budget, the same for every arm:**
 - **Primary cap, in counted meter units:** 64 charged checks per gap, under the frozen cap rule, unchanged. Each check is
