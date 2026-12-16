@@ -504,6 +504,53 @@ class GateIsolation(unittest.TestCase):
         self.assertEqual(recs[-1]["overruns"], sum(1 for x in recs if x.get("overrun")) if recs[-1]["overruns"] else 0)
         self.assertEqual(recs[2]["reason"], "B:retention 3 cases moved")
 
+    def test_holdout_scope_v2_parameters_are_private(self):
+        """GATE-PRIV-1 (H11, KH 09:04Z): with holdout scope v2, criteria/ (0644, in the learner's read-only gate/ bind) carries only
+        the flag and the scope file's name and hash; the held-out rows, the exclusion list and every scope parameter are in
+        gate/private under neutral names, which uid 62200 cannot read and the gate uid can."""
+        src = os.path.join(self.base, "v2-src")
+        os.makedirs(os.path.join(src, "base", "go"))
+        os.makedirs(os.path.join(src, "tc"))
+        wr = lambda p, t: open(p, "w").write(t)  # noqa: E731
+        wr(os.path.join(src, "base", "go", "go.mod"), "module x\n")
+        wr(os.path.join(src, "tc", "VERSION"), "go-test\n")
+        wr(os.path.join(src, "famname-holdout.jsonl"), '{"input": {"kind": "datagram", "payload": "00"}, "label": "tok"}\n')
+        wr(os.path.join(src, "famname-exclude.json"), '["famname/1"]')
+        salt = "salt-0123456789abcdef-unique"
+        hs = {"exclude_file": os.path.join(src, "famname-exclude.json"), "exclude_min": 1, "f_label": "tok-unique-label",
+              "opaque_salt": salt, "f_holdout_min": 1, "neg_min": 1, "dev_min": 1}
+        r = os.path.join(self.base, "v2root")
+        S.provision_edv0(r, os.path.join(src, "base"), os.path.join(src, "tc"), os.path.join(src, "famname-holdout.jsonl"),
+                         pad_s=1.0, holdout_scope=hs)
+        self.roots.append(r)
+        g = os.path.join(r, "gate")
+        crit_raw = rd(os.path.join(g, "criteria", "backend.json"))
+        crit = json.loads(crit_raw)
+        self.assertEqual(crit["holdout_scope"], "v2")
+        self.assertEqual(crit["scope_file"], "scope.json")
+        for k in ("holdout_file", "exclude_file", "exclude_sha256", "exclude_min", "f_label", "opaque_salt", "f_holdout_min",
+                  "neg_min", "dev_min"):
+            self.assertNotIn(k, crit)
+        for secret in (salt, "tok-unique-label", "famname"):
+            self.assertNotIn(secret, crit_raw)
+        names = []
+        for dp, dns, fns in os.walk(g):
+            names += [os.path.relpath(os.path.join(dp, n), g) for n in dns + fns]
+        self.assertFalse([n for n in names if "famname" in n], "no path under gate/ carries a source (family) name")
+        priv = sorted(os.listdir(os.path.join(g, "private")))
+        self.assertEqual(priv, ["MANIFEST.json", "exclude.json", "holdout.jsonl", "scope.json"])
+        scope_path = os.path.join(g, "private", "scope.json")
+        self.assertEqual(hashlib.sha256(rd(scope_path, "rb")).hexdigest(), crit["scope_sha256"])
+        self.assertEqual(json.loads(rd(scope_path))["opaque_salt"], salt)
+        for n in priv:
+            p = os.path.join(g, "private", n)
+            self.assertNotEqual(as_uid(S.LEARNER_UID, ["/bin/cat", p]).returncode, 0, n + " readable by the learner uid")
+            self.assertEqual(as_uid(S.GATE_UID, ["/bin/cat", p]).returncode, 0, n + " not readable by the gate uid")
+        self.assertNotEqual(as_uid(S.LEARNER_UID, ["/bin/ls", os.path.join(g, "private")]).returncode, 0)
+        self.assertEqual(as_uid(S.LEARNER_UID, ["/bin/cat", os.path.join(g, "criteria", "backend.json")]).returncode, 0,
+                         "positive control: the public criteria stay readable")
+
+
 
 class DiffScope(unittest.TestCase):
     """The Engineer's holes e and f (#390): protected paths and test-aware production code are rejected before any build."""

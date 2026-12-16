@@ -210,6 +210,13 @@ if V2:
     _hspec = importlib.util.spec_from_file_location("edv0_holdout_scope", os.path.join(a.bin, "holdout_scope.py"))
     hs = importlib.util.module_from_spec(_hspec)
     _hspec.loader.exec_module(hs)
+    try:  # GATE-PRIV-1: the v2 parameters come from gate/private only; the public criteria hold the flag and a hash
+        with open(os.path.join(a.private, crit["scope_file"]), "rb") as f:
+            crit = dict(crit, **hs.load_private(f.read(), crit["scope_sha256"], crit))
+    except hs.ScopeError as e:
+        out("ERROR", "A:" + e.code)
+    except (OSError, KeyError, ValueError, TypeError):
+        out("ERROR", "A:holdout-scope-config")
 elif "holdout_scope" in crit:
     out("ERROR", "A:holdout-scope-unknown")
 

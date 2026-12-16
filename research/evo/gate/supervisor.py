@@ -238,6 +238,10 @@ EDV0_MEASURED = {"n": 78, "cold_parent_n": 12, "cold_parent_s": [226.2, 250.6], 
 EDV0_T_RELEASE_S = EDV0_MEASURED["t_release_s"]
 
 
+# Holdout scope v2 (GATE-PRIV-1): neutral names in gate/private/, so no path carries a family name.
+PRIV_SCOPE, PRIV_HOLDOUT, PRIV_EXCLUDE = "scope.json", "holdout.jsonl", "exclude.json"
+
+
 def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain=1, go_test=True, pad_s=EDV0_T_RELEASE_S, timeout_s=13400.0,
                    quota_mb=256, tmp_mb=256, check_interval_s=1.0, holdout_scope=None):
     """The real EDv0 gate, backend/edv0_backend.py as the verifier.
@@ -250,8 +254,10 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
     checks (backend/checks.json: parameters plus the sha256 of lengthprobe_test.go and vacuous_guard.py) go to criteria/ as well.
     holdout_scope (opt-in, backend/holdout_scope.py): {"exclude_file": path, "exclude_min": n, "f_label": token, "opaque_salt": s,
     "f_holdout_min": n, "neg_min": n, "dev_min": n} (the minimums come from the prereg).
-    The exclusion file goes to private/ beside the held-out rows, its sha256 and the other keys to criteria, and holdout_scope.py
-    to the backend's bin. With None (the default) nothing of it is provisioned: criteria and bin are the v1 ones."""
+    GATE-PRIV-1: the held-out rows, the exclusion file and every scope parameter go to private/ under neutral names (holdout.jsonl,
+    exclude.json, scope.json; criteria/ is 0644 in the learner's read-only gate/ bind, so nothing secret goes there). The public
+    criteria carry only "holdout_scope": "v2", "scope_file" and "scope_sha256"; holdout_scope.py goes to the backend's bin.
+    With None (the default) nothing of it is provisioned: criteria and bin are the v1 ones."""
     root = os.path.abspath(root)
     if timeout_s <= EDV0_WORST_CASE_S:
         raise ValueError("the backend timeout must be above the backend's worst case (%d s)" % EDV0_WORST_CASE_S)
@@ -260,22 +266,28 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
         crit, priv = os.path.join(stage, "criteria"), os.path.join(stage, "private")
         os.mkdir(crit)
         os.mkdir(priv)
-        hname = os.path.basename(holdout_file)
-        shutil.copyfile(holdout_file, os.path.join(priv, hname))
         scope_crit, scope_bin = {}, ()
-        if holdout_scope is not None:
-            ename = os.path.basename(holdout_scope["exclude_file"])
-            if ename == hname:
-                raise ValueError("the exclusion file and the held-out file need different names")
+        if holdout_scope is None:
+            hname = os.path.basename(holdout_file)
+            shutil.copyfile(holdout_file, os.path.join(priv, hname))
+            pub_holdout = {"holdout_file": hname}
+        else:
+            # every v2 parameter goes to private/scope.json (0600, gate uid): criteria/ is 0644 in the learner's read-only gate/
+            # bind. The public criteria keep the flag, the scope file's name and its sha256 (the KH records both parts' hashes).
+            shutil.copyfile(holdout_file, os.path.join(priv, PRIV_HOLDOUT))
             with open(holdout_scope["exclude_file"], "rb") as f:
                 eraw = f.read()
-            with open(os.path.join(priv, ename), "wb") as f:
+            with open(os.path.join(priv, PRIV_EXCLUDE), "wb") as f:
                 f.write(eraw)
-            scope_crit = {"holdout_scope": "v2", "exclude_file": ename, "exclude_sha256": hashlib.sha256(eraw).hexdigest(),
-                          "exclude_min": int(holdout_scope["exclude_min"]), "f_label": str(holdout_scope["f_label"]),
-                          "opaque_salt": str(holdout_scope["opaque_salt"]),
-                          "f_holdout_min": int(holdout_scope["f_holdout_min"]), "neg_min": int(holdout_scope["neg_min"]),
-                          "dev_min": int(holdout_scope["dev_min"])}
+            scope = {"holdout_file": PRIV_HOLDOUT, "exclude_file": PRIV_EXCLUDE, "exclude_sha256": hashlib.sha256(eraw).hexdigest(),
+                     "exclude_min": int(holdout_scope["exclude_min"]), "f_label": str(holdout_scope["f_label"]),
+                     "opaque_salt": str(holdout_scope["opaque_salt"]), "f_holdout_min": int(holdout_scope["f_holdout_min"]),
+                     "neg_min": int(holdout_scope["neg_min"]), "dev_min": int(holdout_scope["dev_min"])}
+            sraw = json.dumps(scope, sort_keys=True).encode()
+            with open(os.path.join(priv, PRIV_SCOPE), "wb") as f:
+                f.write(sraw)
+            scope_crit = {"holdout_scope": "v2", "scope_file": PRIV_SCOPE, "scope_sha256": hashlib.sha256(sraw).hexdigest()}
+            pub_holdout = {}
             scope_bin = ("holdout_scope.py",)
         os.makedirs(root, 0o755)  # provision refuses an existing root, so base/, d0/ and toolchain/ go into a fresh one first
         os.chmod(root, 0o755)
@@ -290,7 +302,7 @@ def provision_edv0(root, base_dir, toolchain_dir, holdout_file, min_holdout_gain
         shutil.copyfile(os.path.join(HERE, "backend", "checks.json"), os.path.join(crit, "checks.json"))  # the frozen added checks
         with open(os.path.join(crit, "backend.json"), "w") as f:
             json.dump({"base_tree_sha256": tree_sha(base), "d0_tree_sha256": tree_sha(d0), "toolchain_tree_sha256": tree_sha(tc),
-                       "min_holdout_gain": min_holdout_gain, "go_test": go_test, "holdout_file": hname,
+                       "min_holdout_gain": min_holdout_gain, "go_test": go_test, **pub_holdout,
                        "worst_case_s": EDV0_WORST_CASE_S, "backend_timeout_s": timeout_s,
                        "measured": EDV0_MEASURED, **scope_crit}, f, sort_keys=True, indent=1)
         return provision(root, os.path.join(HERE, "backend", "edv0_backend.py"), crit, pad_s=pad_s, timeout_s=timeout_s,
