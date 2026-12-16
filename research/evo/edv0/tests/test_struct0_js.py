@@ -113,6 +113,12 @@ class Js(unittest.TestCase):
         _, dropped = SY.to_profile("tok-t", cand)
         self.assertEqual(SY.dropped_why(dropped), {"js start above MAX_OFFSET %d" % SY.MAX_OFFSET: 1})
 
+    def test_js_xor_or_autokey_without_a_param_is_dropped_with_a_counted_reason(self):
+        for tr in ("xor1", "autokey"):
+            p = {"pred": "js", "transform": tr, "param": None, "start": 0, "depth": 2}
+            self.assertEqual(SY.atoms(p), ([], "js transform %s without a param (the key byte is never guessed)" % tr))
+            self.assertEqual(SY.atoms(dict(p, param=0))[0][0]["k"], 0)   # an explicit 0 key is kept
+
     def test_synth_maps_to_one_js_atom_with_the_same_t_k_s(self):
         msgs = [S.message(r) for r in POS]
         p = [x for x in S.js_atoms(msgs, []) if x["transform"] == "identity"][0]
