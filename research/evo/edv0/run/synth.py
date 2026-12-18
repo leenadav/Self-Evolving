@@ -271,6 +271,11 @@ def to_profile(target, cand, transports_of=None):
                     if x["a"] in DECODE:
                         dropped.append({"clause": i, "pred": "transform_valid", "why": "tcp decode atom without a lenfield frame"})
                 cats = [x for x in ats if x["a"] not in DECODE]
+                # ... and so does len_le (compile.canonical refuses it on a fixed frame): dropped and counted, never an abort
+                for x in cats:
+                    if x["a"] == "len_le":
+                        dropped.append({"clause": i, "pred": "len_max", "why": "tcp len_le without a lenfield frame"})
+                cats = [x for x in cats if x["a"] != "len_le"]
             clauses.append({"transport": t, "atoms": cats})
     doc = {"schema": PROFILE_SCHEMA, "label": target, "entrant": ENTRANT, "clauses": clauses}
     return doc, dropped

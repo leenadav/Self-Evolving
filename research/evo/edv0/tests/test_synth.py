@@ -180,6 +180,25 @@ class Profile(unittest.TestCase):
         self.assertEqual(dropped, [])
         self.assertIn("tv", [a["a"] for a in doc["clauses"][0]["atoms"]])
 
+    def test_tcp_len_le_needs_a_lenfield(self):
+        # a fixed-frame TCP clause (no lenfield) has no end, so compile.canonical refuses len_le there; to_profile must never emit it
+        lmax = {"pred": "len_max", "value": 40, "removes": 2, "neg_left": 1}
+        lf = {"pred": "length_field", "offset": 0, "width": 2, "order": "big", "adjust": 2, "removes": 1, "neg_left": 0}
+        tcp = {"pred": "transport", "values": ["tcp"], "removes": 0, "neg_left": 5}
+        c30 = {"pred": "const", "offset": 2, "values": [0x30], "removes": 1, "neg_left": 0}
+        doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec(conj=[tcp, lmax, c30])])[0])
+        self.assertEqual([d["why"] for d in dropped], ["tcp len_le without a lenfield frame"])
+        self.assertNotIn("len_le", [a["a"] for a in doc["clauses"][0]["atoms"]])
+        P1.canonical(doc)   # refused before the fix (ProfileError)
+        doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec(conj=[tcp, lmax, lf, c30])])[0])
+        self.assertEqual(dropped, [])
+        self.assertIn("len_le", [a["a"] for a in doc["clauses"][0]["atoms"]])
+        P1.canonical(doc)
+        conj = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 5}, lmax, c30]
+        doc, dropped = SY.to_profile("synthetic-proto", SY.candidates([rec(conj=conj, transport=("udp",))])[0])
+        self.assertEqual(dropped, [])   # UDP keeps len_le
+        self.assertIn("len_le", [a["a"] for a in doc["clauses"][0]["atoms"]])
+
     def test_small_negative_adjust_kept(self):
         conj = [{"pred": "transport", "values": ["udp"], "removes": 0, "neg_left": 5},
                 {"pred": "length_field", "offset": 3, "width": 2, "order": "big", "adjust": -4, "removes": 5, "neg_left": 0}]
