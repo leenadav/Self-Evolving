@@ -161,6 +161,8 @@ class Engine:
             tabs = [self.table(l, removed) for l in self.prior_labels if l not in exclude]
             if self.prior_kind == "gt":
                 p = PriorGT(tabs, self.gt_min, len(self._priors))
+            elif self.prior_kind == "iso":
+                p = PriorIso(tabs, self.shrink, len(self._priors))
             else:
                 p = Prior(tabs, self.shrink, len(self._priors))
             self._priors[key] = p
@@ -272,6 +274,111 @@ class PriorGT:
             _, cls, kind, n1, u = keys
             p = self._params(0, cls) or self._params(1, kind) or self._params(2, None)
             r = gt_q(n1, u, p[0], p[1])
+            self._memo[keys] = r
+        return r
+
+
+UEDGE = (1, 2, 3, 4, 6, 9, 15)
+
+
+def ub_index(u):
+    for j, hi in enumerate(UEDGE):
+        if u <= hi:
+            return j
+    return len(UEDGE)
+
+
+def pav_down(rates, weights):
+    """Weighted pool-adjacent-violators: the closest non-increasing sequence."""
+    blocks = [[r, w, 1] for r, w in zip(rates, weights)]
+    i = 0
+    while i < len(blocks) - 1:
+        if blocks[i][0] < blocks[i + 1][0] - 1e-15:
+            a, b = blocks[i], blocks[i + 1]
+            w = a[1] + b[1]
+            blocks[i] = [(a[0] * a[1] + b[0] * b[1]) / w if w else max(a[0], b[0]), w, a[2] + b[2]]
+            del blocks[i + 1]
+            i = max(i - 1, 0)
+        else:
+            i += 1
+    out = []
+    for r, w, n in blocks:
+        out += [r] * n
+    return out
+
+
+class PriorIso:
+    """Reliability prior with a non-parametric, monotone support curve.
+
+    For an invariant without single-unit values (n1 == 0): q = curve_class(u), the share of such invariants of the same class,
+    mined from u units of another family, that a further unit of that family violated; curves are shrunk class -> kind ->
+    all atoms and made non-increasing in u. With single-unit values (n1 >= 1) a Good-Turing term (n1 + a) / (u + b), fitted
+    per kind on the other families, is combined: q = max(curve, Good-Turing)."""
+
+    def __init__(self, tabs, shrink, uid=0):
+        self.uid = uid
+        nb = len(UEDGE) + 1
+        cls_c, kind_c, glob = {}, {}, [[0.0, 0.0] for _ in range(nb)]
+        kind_s, glob_s = {}, {}
+        for t in tabs:
+            for (cls, kind, n1, u), e in t.get("gt", {}).items():
+                if n1 == 0:
+                    j = ub_index(u)
+                    for d, k in ((cls_c, cls), (kind_c, kind)):
+                        c = d.get(k)
+                        if c is None:
+                            c = d[k] = [[0.0, 0.0] for _ in range(nb)]
+                        c[j][0] += e[0]
+                        c[j][1] += e[1]
+                    glob[j][0] += e[0]
+                    glob[j][1] += e[1]
+                else:
+                    for d in (kind_s.setdefault(kind, {}), glob_s):
+                        g = d.get((n1, u))
+                        if g is None:
+                            d[(n1, u)] = [e[0], e[1]]
+                        else:
+                            g[0] += e[0]
+                            g[1] += e[1]
+        tv = sum(g[0] for g in glob)
+        tt = sum(g[1] for g in glob)
+        base = tv / tt if tt else 0.5
+        self.g = pav_down([(g[0] + shrink * base) / (g[1] + shrink) for g in glob], [g[1] + shrink for g in glob])
+        self.shrink = shrink
+        self._kind_c, self._cls_c = kind_c, cls_c
+        self._kind_s, self._glob_s = kind_s, glob_s
+        self._kc, self._cc, self._sp, self._memo = {}, {}, {}, {}
+
+    def _curve(self, store, cache, key, parent):
+        c = cache.get(key)
+        if c is None:
+            raw = store.get(key)
+            if raw is None:
+                c = parent
+            else:
+                c = pav_down([(g[0] + self.shrink * p) / (g[1] + self.shrink) for g, p in zip(raw, parent)],
+                             [g[1] + self.shrink for g in raw])
+            cache[key] = c
+        return c
+
+    def _single(self, kind):
+        p = self._sp.get(kind)
+        if p is None:
+            cells = self._kind_s.get(kind, {})
+            if sum(e[1] for e in cells.values()) < 12.0:
+                cells = self._glob_s
+            p = self._sp[kind] = gt_fit(cells) if cells else (1.0, 1.0)
+        return p
+
+    def q(self, keys):
+        r = self._memo.get(keys)
+        if r is None:
+            _, cls, kind, n1, u = keys
+            kc = self._curve(self._kind_c, self._kc, kind, self.g)
+            r = self._curve(self._cls_c, self._cc, cls, kc)[ub_index(u)]
+            if n1:
+                a, b = self._single(kind)
+                r = max(r, gt_q(n1, u, a, b))
             self._memo[keys] = r
         return r
 

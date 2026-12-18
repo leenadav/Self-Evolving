@@ -37,47 +37,9 @@ def mine(task, ks=KS, ke=KE):
     lens = [len(m) for m in msgs]
     out = []
     lmin, lmax = min(lens), max(lens)
-    # --- bytes from the start / from the end
-    for kind, kmax in (("b", ks), ("e", ke)):
-        for k in range(min(kmax, lmax)):
-            vu = []
-            for m, u in zip(msgs, units):
-                if len(m) > k:
-                    vu.append((m[k] if kind == "b" else m[len(m) - 1 - k], u))
-            if not vu:
-                continue
-            cnt = unit_counts(vu)
-            u_here = len({u for _, u in vu})
-            n1 = sum(1 for c in cnt.values() if c == 1)
-            meta = {"kind": kind, "k": k, "u": u_here, "nu": nu, "nv": len(cnt), "n1": n1,
-                    "cover": u_here / nu, "zero": int(set(cnt) == {0}),
-                    "sub": "c" if len(cnt) == 1 else "s0" if n1 == 0 else "s1" if 3 * n1 <= u_here else "s2" if 3 * n1 <= 2 * u_here else "s3",
-                    "x": posb(k) + ("+" if u_here == nu else "-")}
-            out.append(((kind, k, frozenset(cnt)), meta))
-            if kind == "b" and len(cnt) > 1:
-                fixed1 = 0xFF
-                fixed0 = 0xFF
-                for v in cnt:
-                    fixed1 &= v
-                    fixed0 &= ~v
-                mask = (fixed1 | fixed0) & 0xFF
-                if mask:
-                    nb = bin(mask).count("1")
-                    out.append((("bm", k, mask, fixed1), dict(meta, kind="bm", nbits=nb, sub="hi" if nb >= 6 else "mid" if nb >= 3 else "lo")))
-    # --- length
-    lcnt = unit_counts(zip(lens, units))
-    lsub = "fix" if len(lcnt) == 1 else "var"
-    out.append((("lmin", lmin), {"kind": "lmin", "u": nu, "nu": nu, "nv": len(lcnt), "n1": 0, "sub": lsub, "x": "m1" if lcnt[lmin] == 1 else "m2"}))
-    out.append((("lmax", lmax), {"kind": "lmax", "u": nu, "nu": nu, "nv": len(lcnt), "n1": 0, "sub": lsub, "x": "m1" if lcnt[lmax] == 1 else "m2"}))
-    ln1 = sum(1 for c in lcnt.values() if c == 1)
-    out.append((("lset", frozenset(lcnt)), {"kind": "lset", "u": nu, "nu": nu, "nv": len(lcnt), "n1": ln1,
-                                            "sub": "c" if len(lcnt) == 1 else "s0" if ln1 == 0 else "s1" if 3 * ln1 <= nu else "s3"}))
-    if len(lcnt) > 1:
-        for mod in (2, 4, 8):
-            rs = {l % mod for l in lens}
-            if len(rs) == 1:
-                out.append((("lmod", mod, rs.pop()), {"kind": "lmod", "u": nu, "nu": nu, "nv": len(lcnt), "mod": mod, "sub": "m%d" % mod}))
     # --- integer fields coupled to the length
+    lcnt = unit_counts(zip(lens, units))
+    lfcov = set()
     if len(lcnt) > 1:
         for k in range(min(LF_K, lmin)):
             for w, order in LF_BIN + LF_TXT:
@@ -102,11 +64,54 @@ def mine(task, ks=KS, ke=KE):
                 txt = "t" if order in ("dec", "hex") else "b"
                 if max(d) == dmin:
                     out.append((("lf", k, w, order, dmin, "eq"), dict(meta, rel="eq", sub="eq" + txt)))
+                    lfcov.update(range(k, k + w))
                 else:
                     eq_vals = {v for v, x in zip(vals, d) if x == dmin}
                     eq_units = {u for u, x in zip(units, d) if x == dmin}
                     if len(eq_vals) >= 2 and len(eq_units) >= 2:
                         out.append((("lf", k, w, order, dmin, "le"), dict(meta, rel="le", sub="le" + txt, eq_units=len(eq_units), eq_vals=len(eq_vals))))
+                        lfcov.update(range(k, k + w))
+    # --- bytes from the start / from the end
+    for kind, kmax in (("b", ks), ("e", ke)):
+        for k in range(min(kmax, lmax)):
+            vu = []
+            for m, u in zip(msgs, units):
+                if len(m) > k:
+                    vu.append((m[k] if kind == "b" else m[len(m) - 1 - k], u))
+            if not vu:
+                continue
+            cnt = unit_counts(vu)
+            u_here = len({u for _, u in vu})
+            n1 = sum(1 for c in cnt.values() if c == 1)
+            meta = {"kind": kind, "k": k, "u": u_here, "nu": nu, "nv": len(cnt), "n1": n1,
+                    "cover": u_here / nu, "zero": int(set(cnt) == {0}),
+                    "sub": "c" if len(cnt) == 1 else "s0" if n1 == 0 else "s1" if 3 * n1 <= u_here else "s2" if 3 * n1 <= 2 * u_here else "s3",
+                    "x": posb(k) + ("+" if u_here == nu else "-") + ("L" if kind == "b" and k in lfcov else "")
+                    + ("z" if set(cnt) == {0} else "")}
+            out.append(((kind, k, frozenset(cnt)), meta))
+            if kind == "b" and len(cnt) > 1:
+                fixed1 = 0xFF
+                fixed0 = 0xFF
+                for v in cnt:
+                    fixed1 &= v
+                    fixed0 &= ~v
+                mask = (fixed1 | fixed0) & 0xFF
+                if mask:
+                    nb = bin(mask).count("1")
+                    out.append((("bm", k, mask, fixed1), dict(meta, kind="bm", nbits=nb, sub="hi" if nb >= 6 else "mid" if nb >= 3 else "lo")))
+    # --- length
+    lcnt = unit_counts(zip(lens, units))
+    lsub = "fix" if len(lcnt) == 1 else "var"
+    out.append((("lmin", lmin), {"kind": "lmin", "u": nu, "nu": nu, "nv": len(lcnt), "n1": 0, "sub": lsub, "x": "m1" if lcnt[lmin] == 1 else "m2"}))
+    out.append((("lmax", lmax), {"kind": "lmax", "u": nu, "nu": nu, "nv": len(lcnt), "n1": 0, "sub": lsub, "x": "m1" if lcnt[lmax] == 1 else "m2"}))
+    ln1 = sum(1 for c in lcnt.values() if c == 1)
+    out.append((("lset", frozenset(lcnt)), {"kind": "lset", "u": nu, "nu": nu, "nv": len(lcnt), "n1": ln1,
+                                            "sub": "c" if len(lcnt) == 1 else "s0" if ln1 == 0 else "s1" if 3 * ln1 <= nu else "s3"}))
+    if len(lcnt) > 1:
+        for mod in (2, 4, 8):
+            rs = {l % mod for l in lens}
+            if len(rs) == 1:
+                out.append((("lmod", mod, rs.pop()), {"kind": "lmod", "u": nu, "nu": nu, "nv": len(lcnt), "mod": mod, "sub": "m%d" % mod}))
     # --- transport
     trs = {U.trs[i] for i in idx}
     if len(trs) == 1:
