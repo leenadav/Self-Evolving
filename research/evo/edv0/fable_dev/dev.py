@@ -34,8 +34,12 @@ def fixed_tau(E, tau, negdrive=False):
 
 
 if __name__ == "__main__":
+    import importlib
+    from mine import mine
     B = Bench(sys.argv[1])
-    E = Engine(B)
+    pk = sys.argv[2] if len(sys.argv) > 2 else "bucket"
+    miners = [mine] + [getattr(importlib.import_module(x.split(":")[0]), x.split(":")[1]) for x in sys.argv[3:]]
+    E = Engine(B, miners, prior_kind=pk)
     t0 = time.time()
     null = open("/dev/null", "w")
     for nd in (False, True):
@@ -43,11 +47,13 @@ if __name__ == "__main__":
             s = summarize(dev_eval(B, E, fixed_tau(E, tau, nd)), "", null)
             print("fixed tau %.3f negdrive %d  TP %3d/%d  !FP %3d  oFP %3d  fam %d" % (tau, nd, s["tp"], s["n"], s["fpb"], s["fpo"], s["fam"]))
     print("sec %.1f" % (time.time() - t0))
+    st = {}
     for lam in (2.0, 8.0):
         for mr in (0.0, 0.5):
-            cfg = Config(lam=lam, min_rec=mr)
-            per = dev_eval(B, E, make_learner(E, cfg))
-            s = summarize(per, "", null)
-            print("internal-CV lam %.0f min_rec %.1f  TP %3d/%d  !FP %3d  oFP %3d  fam %d" % (lam, mr, s["tp"], s["n"], s["fpb"], s["fpo"], s["fam"]))
-    summarize(dev_eval(B, E, make_learner(E, Config(lam=8.0, min_rec=0.5))), "internal-CV lam 8 min_rec .5")
+            for mf in (0, 2, 99):
+                cfg = Config(lam=lam, min_rec=mr, max_fp=mf)
+                per = dev_eval(B, E, make_learner(E, cfg, stats=st))
+                s = summarize(per, "", null)
+                print("internal-CV lam %.0f min_rec %.1f max_fp %2d  TP %3d/%d  !FP %3d  oFP %3d  fam %d" % (lam, mr, mf, s["tp"], s["n"], s["fpb"], s["fpo"], s["fam"]))
+    summarize(dev_eval(B, E, make_learner(E, Config(lam=8.0, min_rec=0.0, max_fp=99), stats=st)), "internal-CV lam 8, no abstention")
     print("sec %.1f" % (time.time() - t0))

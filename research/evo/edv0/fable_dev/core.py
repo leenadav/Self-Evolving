@@ -20,8 +20,8 @@ A RULE is a list of conjunctions (each a tuple of atoms); it matches when any co
 never matches (abstention).
 """
 
-DEC = frozenset(b"0123456789")
-HEXD = frozenset(b"0123456789abcdefABCDEF")
+DEC = frozenset(range(0x30, 0x3A))                                   # ASCII digits
+HEXD = DEC | frozenset(range(0x41, 0x47)) | frozenset(range(0x61, 0x67))   # ASCII hex digits, both cases
 
 
 def read_int(m, k, w, order):

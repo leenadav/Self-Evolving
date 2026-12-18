@@ -71,9 +71,10 @@ def messages_sha(rows):
 
 
 class Data:
-    """rows: list of dicts {i, msg(bytes), transport, label, unit, bang(bool)}."""
+    """rows: list of dicts {i, msg(bytes), transport, label, unit, bang(bool)}. permute_seed: shuffled-label control (the
+    project's permuted-label null): the same rows and units, the labels shuffled with a fixed seed."""
 
-    def __init__(self, path, check_sha=True):
+    def __init__(self, path, check_sha=True, permute_seed=None):
         raw = open(path, "rb").read()
         self.sha256 = hashlib.sha256(raw).hexdigest()
         if check_sha and not self.sha256.startswith(TRAFFIC_SHA_PREFIX):
@@ -103,6 +104,14 @@ class Data:
             r["unit"] = find("n:" + near[r["msg"]])
             r["bang"] = r["label"].startswith("!")
             del r["_stem"]
+        if permute_seed is not None:
+            import random
+            order = sorted(range(len(rows)), key=lambda i: (rows[i]["transport"], rows[i]["msg"], rows[i]["label"]))
+            labs = [rows[i]["label"] for i in order]
+            random.Random(permute_seed).shuffle(labs)
+            for i, lab in zip(order, labs):
+                rows[i]["label"] = lab
+                rows[i]["bang"] = lab.startswith("!")
         self.rows = rows
         self.labels = sorted({r["label"] for r in rows})
         self._folds = {}

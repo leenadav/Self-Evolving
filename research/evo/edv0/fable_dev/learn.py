@@ -32,8 +32,30 @@ def ubucket(u):
 
 
 def keys_of(meta):
-    kind, sub, ub, x = meta["kind"], str(meta.get("sub", "")), ubucket(meta.get("u", 0)), str(meta.get("x", ""))
-    return ((kind,), (kind, sub), (kind, sub, ub), (kind, sub, ub, x))
+    """Prior key of an atom: (bucket keys for the count-table prior, (class, kind, n1, u) for the Good-Turing prior)."""
+    kind, sub, u, x = meta["kind"], str(meta.get("sub", "")), int(meta.get("u", 0)), str(meta.get("x", ""))
+    n1 = int(meta.get("n1", 0))
+    if kind in ("b", "e"):
+        cls = (kind, "c" if meta.get("nv", 1) == 1 else "s", x)      # constant / set, position bucket + coverage
+    else:
+        cls = (kind, sub)
+    return (((kind,), (kind, sub), (kind, sub, ubucket(u)), (kind, sub, ubucket(u), x)), cls, kind, min(n1, 8), min(u, 40))
+
+
+def slot_of(atom, meta):
+    """The FEATURE an atom instantiates, without its fitted values: atoms mined from different subsets of a family's positives
+    that share a slot are the same feature re-fitted. Miners may give meta["slot"]; otherwise fitted sets are masked."""
+    s = meta.get("slot")
+    if s is not None:
+        return s
+    t = atom[0]
+    if t in ("b", "e", "bm", "lmod"):
+        return (t, atom[1])
+    if t in ("lmin", "lmax", "lset", "tr"):
+        return (t,)
+    if t == "lf":
+        return (t, atom[1], atom[2], atom[3], atom[5])
+    return tuple("*" if isinstance(x, frozenset) else x for x in atom)
 
 
 def h32(*parts):
@@ -43,13 +65,15 @@ def h32(*parts):
 class Engine:
     """Shared caches: mined invariants per positive set, per-family reliability tables."""
 
-    def __init__(self, bench, miners=(mine,), cap=8.0, shrink=4.0, split_reps=4):
+    def __init__(self, bench, miners=(mine,), cap=8.0, shrink=4.0, split_reps=4, prior_kind="bucket", gt_cap=40.0, gt_min=12.0):
+        self.prior_kind, self.gt_cap, self.gt_min = prior_kind, gt_cap, gt_min
         self.B = bench
         self.U = bench.U
         self.miners = tuple(miners)
         self.cap, self.shrink, self.split_reps = cap, shrink, split_reps
         self._mined = {}
         self._tables = {}
+        self._priors = {}
         self.prior_labels = [l for l in bench.label_mask if not l.startswith("!")]
 
     # ---- mining (positives only, cached by positive set)
@@ -64,7 +88,7 @@ class Engine:
                     if a in seen:
                         continue
                     seen.add(a)
-                    r.append((a, keys_of(meta), self.U.mask(a), meta))
+                    r.append((a, keys_of(meta), self.U.mask(a), meta, slot_of(a, meta)))
             self._mined[pos] = r
         return r
 
@@ -99,35 +123,58 @@ class Engine:
                 for u in tr:
                     trm |= upos[u]
                 test = [upos[u] for u in order[s:]]
-                for a, keys, m, meta in self.mined(trm):
+                for a, keys, m, meta, _ in self.mined(trm):
                     bad = sum(1 for tm in test if tm & ~m)
                     f = bad / len(test)
-                    for k in keys:
+                    for k in keys[0] + (("g",) + keys[1:],):
                         e = tab.get(k)
                         if e is None:
                             tab[k] = [f, 1.0]
                         else:
                             e[0] += f
                             e[1] += 1.0
+        gt = {}
+        for k in [k for k in tab if k[0] == "g"]:
+            gt[k[1:]] = tab.pop(k)
         for e in tab.values():
             if e[1] > self.cap:
                 e[0] *= self.cap / e[1]
                 e[1] = self.cap
         tot = [sum(e[0] for k, e in tab.items() if len(k) == 1), sum(e[1] for k, e in tab.items() if len(k) == 1)]
         tab[()] = tot
+        # Good-Turing cells: cap this family's weight per class
+        wsum = {}
+        for (cls, kind, n1, u), e in gt.items():
+            wsum[cls] = wsum.get(cls, 0.0) + e[1]
+        for (cls, kind, n1, u), e in gt.items():
+            if wsum[cls] > self.gt_cap:
+                e[0] *= self.gt_cap / wsum[cls]
+                e[1] *= self.gt_cap / wsum[cls]
+        tab["gt"] = gt
         return tab
 
     def prior(self, exclude=(), removed=0):
         """Reliability prior from every family except `exclude`, computed without the rows in `removed`."""
-        tabs = [self.table(l, removed) for l in self.prior_labels if l not in exclude]
-        return Prior(tabs, self.shrink)
+        key = (frozenset(exclude), removed)
+        p = self._priors.get(key)
+        if p is None:
+            tabs = [self.table(l, removed) for l in self.prior_labels if l not in exclude]
+            if self.prior_kind == "gt":
+                p = PriorGT(tabs, self.gt_min, len(self._priors))
+            else:
+                p = Prior(tabs, self.shrink, len(self._priors))
+            self._priors[key] = p
+        return p
 
 
 class Prior:
-    def __init__(self, tabs, shrink):
+    def __init__(self, tabs, shrink, uid=0):
+        self.uid = uid
         tot = {}
         for t in tabs:
             for k, e in t.items():
+                if k == "gt":
+                    continue
                 g = tot.get(k)
                 if g is None:
                     tot[k] = [e[0], e[1]]
@@ -144,7 +191,7 @@ class Prior:
         r = self._memo.get(keys)
         if r is None:
             r = self.q0
-            for k in keys:
+            for k in keys[0]:
                 e = self.tot.get(k)
                 if e is not None:
                     r = (e[0] + self.shrink * r) / (e[1] + self.shrink)
@@ -152,18 +199,103 @@ class Prior:
         return r
 
 
+GT_A = (0.02, 0.05, 0.1, 0.2, 0.35, 0.6, 1.0, 1.7, 3.0)
+GT_B = (0.0, 0.5, 1.0, 2.0, 4.0, 8.0)
+
+
+def gt_q(n1, u, a, b):
+    q = (n1 + a) / (u + b + 1e-9)
+    return 0.999 if q > 0.999 else (0.001 if q < 0.001 else q)
+
+
+def gt_fit(cells):
+    """cells: {(n1, u): [violations, trials]}. Returns (a, b) minimising the log-loss of q = (n1 + a) / (u + b)."""
+    import math
+    best = None
+    items = [(n1, u, e[0], e[1]) for (n1, u), e in sorted(cells.items())]
+    for a in GT_A:
+        for b in GT_B:
+            ll = 0.0
+            for n1, u, v, t in items:
+                q = gt_q(n1, u, a, b)
+                ll -= v * math.log(q) + (t - v) * math.log(1.0 - q)
+            if best is None or ll < best[0] - 1e-12:
+                best = (ll, a, b)
+    return best[1], best[2]
+
+
+class PriorGT:
+    """Good-Turing style reliability prior: an invariant with n1 single-unit values among u supporting units is violated by
+    a new unit with probability q = (n1 + a) / (u + b); (a, b) are fitted per atom class on the other families' simulated
+    few-unit splits, falling back to the atom kind and then to all atoms when a class has little data."""
+
+    def __init__(self, tabs, min_weight, uid=0):
+        self.uid = uid
+        cls_cells, kind_cells, all_cells = {}, {}, {}
+        for t in tabs:
+            for (cls, kind, n1, u), e in t.get("gt", {}).items():
+                for d, k in ((cls_cells, cls), (kind_cells, kind)):
+                    c = d.setdefault(k, {})
+                    g = c.get((n1, u))
+                    if g is None:
+                        c[(n1, u)] = [e[0], e[1]]
+                    else:
+                        g[0] += e[0]
+                        g[1] += e[1]
+                g = all_cells.get((n1, u))
+                if g is None:
+                    all_cells[(n1, u)] = [e[0], e[1]]
+                else:
+                    g[0] += e[0]
+                    g[1] += e[1]
+        self.min_weight = min_weight
+        self._cells = (cls_cells, kind_cells, all_cells)
+        self._fit = {}
+        self._memo = {}
+
+    def _params(self, level, key):
+        k = (level, key)
+        p = self._fit.get(k)
+        if p is None:
+            cells = self._cells[2] if level == 2 else self._cells[level].get(key, {})
+            w = sum(e[1] for e in cells.values())
+            if level < 2 and w < self.min_weight:
+                p = None
+            else:
+                p = gt_fit(cells) if cells else (1.0, 1.0)
+            self._fit[k] = p if p is not None else False
+        return p or None
+
+    def q(self, keys):
+        r = self._memo.get(keys)
+        if r is None:
+            _, cls, kind, n1, u = keys
+            p = self._params(0, cls) or self._params(1, kind) or self._params(2, None)
+            r = gt_q(n1, u, p[0], p[1])
+            self._memo[keys] = r
+        return r
+
+
 class Config:
-    def __init__(self, lam=4.0, min_rec=0.0, max_fp=0, kfold=5, negdrive=True, tau1=0.05, taus=TAUS, strict_ties=True, neg_qmax=1.0):
+    """lam: internal false positives cost lam true positives; min_rec / max_fp: abstain when the chosen candidate's internal
+    recall is below min_rec or its internal false positives exceed max_fp; kfold: internal folds; negdrive: which candidate
+    families are searched (0 = thresholded conjunction only, 1 = with negative-driven additions only, 2 = both)."""
+
+    def __init__(self, lam=4.0, min_rec=0.0, max_fp=0, kfold=5, negdrive=2, tau1=0.05, taus=TAUS, neg_qmax=1.0):
         self.lam, self.min_rec, self.max_fp, self.kfold, self.negdrive = lam, min_rec, max_fp, kfold, negdrive
-        self.tau1, self.taus, self.strict_ties, self.neg_qmax = tau1, taus, strict_ties, neg_qmax
+        self.tau1, self.taus, self.neg_qmax = tau1, tuple(taus), neg_qmax
 
     def key(self):
-        return (self.lam, self.min_rec, self.max_fp, self.kfold, self.negdrive, self.tau1, self.taus, self.strict_ties, self.neg_qmax)
+        return (self.lam, self.min_rec, self.max_fp, self.kfold, self.negdrive, self.tau1, self.taus, self.neg_qmax)
+
+    def cands(self):
+        nds = {0: (False,), 1: (True,), 2: (False, True)}[self.negdrive]
+        return [(tau, nd) for nd in nds for tau in self.taus]
 
 
 def build(atoms, prior, tau, neg, U, negdrive, neg_qmax):
     """atoms: [(atom, keys, mask, meta)]. Returns (conj atoms, mask)."""
-    scored = [(prior.q(k), a, m) for a, k, m, _ in atoms]
+    scored = [(prior.q(k), a, m) for a, k, m, _, _ in atoms]
     conj = []
     cm = U.all
     rest = []
@@ -208,49 +340,157 @@ def internal_folds(task, k):
     return fm
 
 
-def make_learner(engine, cfg, log=None):
+def internal_stats(engine, task, prior, cfg):
+    """Internal grouped CV on the training rows: per candidate (tau, negdrive) the internal TP and FP; n positives scored."""
+    cands = cfg.cands()
+    tp = [0] * len(cands)
+    fp = [0] * len(cands)
+    n = 0
+    for f in internal_folds(task, cfg.kfold):
+        trp = task.pos & ~f
+        if not trp:
+            continue
+        atoms = engine.mined(trp)
+        neg = task.neg & ~f
+        tpos = task.pos & f
+        tneg = task.neg & f
+        n += tpos.bit_count()
+        for j, (tau, nd) in enumerate(cands):
+            _, cm = build(atoms, prior, tau, neg, engine.U, nd, cfg.neg_qmax)
+            tp[j] += (cm & tpos).bit_count()
+            fp[j] += (cm & tneg).bit_count()
+    return tp, fp, n
+
+
+def make_learner(engine, cfg, log=None, stats=None):
+    """stats: optional dict shared between configurations that differ only in how the internal statistics are used."""
     U = engine.U
+    cands = cfg.cands()
 
     def learner(task):
         prior = task.ctx
         npu = len({task.unit[i] for i in bits(task.pos)})
         if npu < 2:
-            tau = cfg.tau1
-            stats = None
+            tau, nd = cfg.tau1, cfg.negdrive > 0
+            st = None
         else:
-            fm = internal_folds(task, cfg.kfold)
-            tp = [0] * len(cfg.taus)
-            fp = [0] * len(cfg.taus)
-            n = 0
-            for f in fm:
-                trp = task.pos & ~f
-                if not trp:
-                    continue
-                atoms = engine.mined(trp)
-                neg = task.neg & ~f
-                tpos = task.pos & f
-                tneg = task.neg & f
-                n += tpos.bit_count()
-                for j, tau in enumerate(cfg.taus):
-                    _, cm = build(atoms, prior, tau, neg, U, cfg.negdrive, cfg.neg_qmax)
-                    tp[j] += (cm & tpos).bit_count()
-                    fp[j] += (cm & tneg).bit_count()
+            key = (prior.uid, task.pos, task.neg, task.seed, cfg.kfold, cfg.negdrive, cfg.taus, cfg.neg_qmax)
+            r = None if stats is None else stats.get(key)
+            if r is None:
+                r = internal_stats(engine, task, prior, cfg)
+                if stats is not None:
+                    stats[key] = r
+            tp, fp, n = r
             best = None
-            for j, tau in enumerate(cfg.taus):
+            for j in range(len(cands)):
                 sc = tp[j] - cfg.lam * fp[j]
-                if best is None or sc > best[0] or (sc == best[0] and cfg.strict_ties):
+                if best is None or sc >= best[0]:
                     best = (sc, j)
             j = best[1]
-            tau = cfg.taus[j]
-            stats = (tp[j], fp[j], n)
+            tau, nd = cands[j]
+            st = (tp[j], fp[j], n)
             if fp[j] > cfg.max_fp or tp[j] < cfg.min_rec * n:
                 if log is not None:
-                    log.append(("abstain", tau, stats))
+                    log.append(("abstain", tau, nd, st))
                 return []
-        conj, cm = build(engine.mined(task.pos), prior, tau, task.neg, U, cfg.negdrive, cfg.neg_qmax)
+        conj, cm = build(engine.mined(task.pos), prior, tau, task.neg, U, nd, cfg.neg_qmax)
         if log is not None:
-            log.append(("rule", tau, stats, len(conj), (cm & task.neg).bit_count()))
-        if cm & task.neg and cfg.max_fp == 0:
+            log.append(("rule", tau, nd, st, len(conj), (cm & task.neg).bit_count()))
+        if (cm & task.neg).bit_count() > cfg.max_fp:
             return []
         return [tuple(conj)]
+    return learner
+
+
+# ---------------------------------------------------------------------------------------------------------------------------
+# Learner 2: cross-validated, cost-sensitive selection of invariant SLOTS.
+
+class Config2:
+    """tau_core: every slot whose prior violation rate is <= tau_core is always used (protection against near-miss kinds the
+    training negatives do not show). Further slots are added greedily while they pay for themselves on the internal folds:
+    gain = lam * (internal negatives newly rejected) - (internal positives newly lost) - mu * n_pos * q(slot).
+    Abstain when the selected rule keeps more than max_fp internal negatives or fewer than min_rec of the internal positives."""
+
+    def __init__(self, tau_core=0.05, lam=8.0, mu=1.0, kfold=5, max_fp=0, min_rec=0.0, q_max=1.0, tau1=None):
+        self.tau_core, self.lam, self.mu, self.kfold, self.max_fp, self.min_rec, self.q_max = tau_core, lam, mu, kfold, max_fp, min_rec, q_max
+        self.tau1 = tau_core if tau1 is None else tau1
+
+    def key(self):
+        return ("c2", self.tau_core, self.lam, self.mu, self.kfold, self.max_fp, self.min_rec, self.q_max, self.tau1)
+
+
+def slot_stats(engine, task, kfold):
+    """Per slot of the full fit: internal held-out positives that violate the slot re-fitted without their fold, and internal
+    held-out negatives it rejects. Returns (full, viol, rej) with full = [(atom, keys, mask, meta, slot)]."""
+    full = engine.mined(task.pos)
+    viol = {x[4]: 0 for x in full}
+    rej = {x[4]: 0 for x in full}
+    for f in internal_folds(task, kfold):
+        trp = task.pos & ~f
+        if not trp:
+            continue
+        tpos, tneg = task.pos & f, task.neg & f
+        for a, keys, m, meta, slot in engine.mined(trp):
+            if slot in viol:
+                viol[slot] |= tpos & ~m
+                rej[slot] |= tneg & ~m
+    return full, viol, rej
+
+
+def make_learner2(engine, cfg, log=None, stats=None):
+    U = engine.U
+
+    def learner(task):
+        prior = task.ctx
+        npu = len({task.unit[i] for i in bits(task.pos)})
+        full = engine.mined(task.pos)
+        if npu < 2:
+            conj = [x[0] for x in full if prior.q(x[1]) <= cfg.tau1]
+            return [tuple(conj)]
+        key = (task.pos, task.neg, task.seed, cfg.kfold)
+        r = None if stats is None else stats.get(key)
+        if r is None:
+            r = slot_stats(engine, task, cfg.kfold)
+            if stats is not None:
+                stats[key] = r
+        full, viol, rej = r
+        n = task.pos.bit_count()
+        qs = [prior.q(x[1]) for x in full]
+        chosen = [i for i, q in enumerate(qs) if q <= cfg.tau_core]
+        lost = 0
+        cover = 0
+        for i in chosen:
+            lost |= viol[full[i][4]]
+            cover |= rej[full[i][4]]
+        surv = task.neg & ~cover
+        rest = [i for i, q in enumerate(qs) if cfg.tau_core < q <= cfg.q_max]
+        while surv and rest:
+            best = None
+            for i in rest:
+                slot = full[i][4]
+                r_new = (surv & rej[slot]).bit_count()
+                if not r_new:
+                    continue
+                gain = cfg.lam * r_new - (viol[slot] & ~lost).bit_count() - cfg.mu * n * qs[i]
+                if best is None or gain > best[0]:
+                    best = (gain, i)
+            if best is None or best[0] <= 0:
+                break
+            i = best[1]
+            chosen.append(i)
+            rest.remove(i)
+            lost |= viol[full[i][4]]
+            surv &= ~rej[full[i][4]]
+        tp_int = n - lost.bit_count()
+        fp_int = surv.bit_count()
+        if log is not None:
+            log.append((len(chosen), tp_int, fp_int, n))
+        if fp_int > cfg.max_fp or tp_int < cfg.min_rec * n:
+            return []
+        cm = U.all
+        for i in chosen:
+            cm &= full[i][2]
+        if (cm & task.neg).bit_count() > cfg.max_fp:
+            return []
+        return [tuple(full[i][0] for i in chosen)]
     return learner

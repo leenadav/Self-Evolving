@@ -37,3 +37,38 @@ Next
 - Three plug-in miners in progress: nested tag-length-value structure induction, keyed (conditional) and relational
   invariants, text / delimiter / bracket structure with generic byte transforms. Each is reviewed for rule compliance.
 - Then: integrate into the prior + internal-CV selection, nested leave-one-family-out runner, controls, data-efficiency curve.
+
+## Checkpoint 2 — 2026-12-18 18:40 UTC
+
+Built
+- Three plug-in miners, each written and then independently reviewed for rule compliance (no protocol constants, no label
+  strings, synthetic tests only): `m_tlv.py` nested tag-length-value structure induction; `m_rel.py` keyed (conditional)
+  invariants and field relations; `m_text.py` text / delimiter / bracket structure under generic byte views. 64 unit tests.
+- `learn.py`: a Good-Turing style reliability prior (violation rate (n1 + a) / (u + b), a and b fitted per atom class on
+  other families) next to the count-table prior; learner 2 = cross-validated, cost-sensitive selection of invariant slots.
+- `nested.py`: nested leave-one-family-out protocol (inner scores, configuration pick, outer pass, data-efficiency curve).
+
+Inner numbers (22 targets, 266 positives / 198 units)
+| method | TP | '!' FP | other FP |
+|---|---|---|---|
+| language bound, baseline atoms: every invariant no held-out positive violates (uses held-out positives, diagnostic only) | 266 | 130 | 35 |
+| same bound with the three plug-in miners | 266 | 37 | 3 |
+| prior-thresholded conjunction, Good-Turing prior, tau 0.10, all miners | 200 | 183 | 107 |
+| tau 0.15 + invariants needed to reject training negatives | 119 | 25 | 1 |
+| tau 0.20 + same | 101 | 18 | 0 |
+| tau 0.30 + same | 58 | 7 | 0 |
+| hindsight bound: best tau per family at 0 FP / at <= 1 FP per family | 85 / 119 | 0 / <= 22 | |
+| learner 2 without abstention (best of a small sweep) | 126 | 58 | 7 |
+
+Reading
+- With the plug-in atoms the hypothesis language is now nearly sufficient: with perfect knowledge of which invariants are
+  real, 9-11 of the 22 families would be at full recall with zero false positives. The gap is now the RELIABILITY RANKING:
+  a single threshold on the cross-family reliability estimate cannot reach the target even when chosen per family with
+  hindsight (85 TP at zero FP).
+- Diagnosed over-trusted classes: value sets with a single-unit value at high support, maximum length, value atoms on bytes
+  that belong to a detected length field. Under-trusted: keyed zero regions and keyed exact lengths with strong support.
+
+Next
+- Sharper reliability model: per-class decay with support, structural exclusions (bytes of a detected length field), evidence
+  features for keyed atoms, evidence from minimal pairs inside a unit (label-preserving and label-changing siblings).
+- Then abstention calibration on inner folds, the nested runner (`run.py`), controls and the data-efficiency curve.

@@ -23,8 +23,8 @@ class Task:
 
 
 class Bench:
-    def __init__(self, path, check_sha=True):
-        self.data = d = Data(path, check_sha)
+    def __init__(self, path, check_sha=True, permute_seed=None):
+        self.data = d = Data(path, check_sha, permute_seed)
         rows = d.rows
         self.U = Universe(rows)
         self.n = len(rows)
