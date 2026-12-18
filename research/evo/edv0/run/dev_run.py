@@ -141,6 +141,43 @@ def _mixed(d, pat):
     return not any(isinstance(x, str) and pat.search(x) for x in d.values()) and not any(pat.search(k) for k in d)
 
 
+D0_PREFIX_RE = re.compile(r"[0-9a-f]{16,64}")
+
+
+def d0_check(clone, work, expect=None, strip_report=None, counted=False):
+    """REHEARSAL-1 items 2 and 5: bind the run to the D0 the operator placed. Computes the D0 tree id (clone.tree_id, the same
+    id run_start records as "tree") before the learner starts; --expect-d0-tree refuses any other tree; --d0-strip-report PATH
+    SHA256 checks the bytes of the strip report of a pre-stripped D0 (whole_family.py strip output, custody data) and records
+    counts and booleans only (no path, no residue file names, no token). Writes WORK/d0_check.json. In a counted setting both
+    are required, and the report must say counted true, label_token_source "supplied", catalog aligned and residue 0.
+    Never called when neither flag is given in a dev setting, so the default run is byte-identical."""
+    out = {"d0_tree": CL.tree_id(clone)}
+    if counted and not (expect and strip_report):
+        sys.exit("a counted setting needs --expect-d0-tree and --d0-strip-report (the D0 the KH provisioned and its strip report)")
+    if expect is not None:
+        if not out["d0_tree"].startswith(expect):
+            sys.exit("D0 tree %s is not the expected D0 %s: refused" % (out["d0_tree"], expect))
+        out["expect_d0_tree"], out["equal"] = expect, True
+    if strip_report:
+        with open(strip_report[0], "rb") as f:
+            raw = f.read()
+        if hashlib.sha256(raw).hexdigest() != strip_report[1]:
+            sys.exit("--d0-strip-report does not hash to the given SHA256")
+        rep = json.loads(raw)
+        cat = rep.get("catalog") or {}
+        sr = {"sha256": strip_report[1], "label_token_source": rep.get("label_token_source"), "counted": rep.get("counted") is True,
+              "go_only": rep.get("go_only") is True, "repin_pack": bool(rep.get("repin_pack")), "tokenized": bool(rep.get("tokenized")),
+              "catalog_aligned": bool(cat.get("family_profile_dropped") and cat.get("description_aligned")),
+              "residue_files": len(rep.get("residue_after_strip") or {})}
+        if counted and not (sr["counted"] and sr["label_token_source"] == "supplied" and sr["catalog_aligned"] and sr["residue_files"] == 0):
+            sys.exit("--d0-strip-report: a counted setting needs a strip report with counted true, label_token_source supplied, "
+                     "the catalog aligned and residue 0 (got %r)" % ({k: sr[k] for k in ("counted", "label_token_source", "catalog_aligned", "residue_files")},))
+        out["strip_report"] = sr
+    with open(os.path.join(work, "d0_check.json"), "w") as f:
+        json.dump(out, f, indent=1, sort_keys=True)
+    return out
+
+
 def learner_strip(clone, spec_path, mode, work, repin=False):
     """VS-1 --learner-strip, dev-only: after the knockouts, remove the removed family's expected outputs and descriptions from the
     LEARNER's clone with dev_gaps/whole_family.py strip (the evaluator's copy is never touched). full_docs also deletes, from the
@@ -301,11 +338,17 @@ def main():
     ap.add_argument("--learner-strip", default=None, help="dev-only (VS-1): a whole_family.py spec; after the knockouts, strip the family's expected outputs and descriptions from the LEARNER's clone (run/dev_run.py learner_strip; manifest WORK/learner_strip.json, counts in run_start). Default off = byte-identical")
     ap.add_argument("--learner-strip-repin-pack", action="store_true", help="dev-only, with --learner-strip: also blank the family's content-pack entry and re-pin the pack's own release digest (whole_family.py strip repin=True, the --repin-pack path). Manifest and run_start then carry repin_pack true. Default off = byte-identical")
     ap.add_argument("--learner-strip-mode", choices=STRIP_MODES, default="full_docs", help="with --learner-strip: full (migration fixtures, generators, Go test selections), full_docs (also every doc line naming the family; default), go_only (delete everything outside go/)")
+    ap.add_argument("--expect-d0-tree", default=None, help="REHEARSAL-1: refuse the run unless the D0 tree id (clone.tree_id, run_start's \"tree\") starts with this hex prefix (>= 16 chars): the D0 the operator placed. Recorded in WORK/d0_check.json. Required in a counted setting. Default off = byte-identical")
+    ap.add_argument("--d0-strip-report", nargs=2, metavar=("PATH", "SHA256"), default=None, help="REHEARSAL-1: the strip report of a pre-stripped D0 (whole_family.py strip; custody data); the run checks its bytes and records counts and booleans only (label_token_source, counted, catalog_aligned, residue_files) in WORK/d0_check.json. Required in a counted setting, where it must say counted, supplied token, aligned, residue 0. Not with --learner-strip. Default off = byte-identical")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
     if a.learner_strip_repin_pack and not a.learner_strip:
         sys.exit("--learner-strip-repin-pack needs --learner-strip")
     counted = a.gate == "isolated" or bool(a.e2e1_protocols_md)
+    if a.expect_d0_tree is not None and not D0_PREFIX_RE.fullmatch(a.expect_d0_tree):
+        sys.exit("--expect-d0-tree needs 16 to 64 lower-case hex characters of the D0 tree id")
+    if a.d0_strip_report and a.learner_strip:
+        sys.exit("--d0-strip-report is for a pre-stripped D0; --learner-strip strips in the run and writes its own manifest")
     if counted:   # CF C1/C2 + Q1 (15 Dec): in a counted setting synthesis is 'auto' or off, and engine projection goes with auto only
         if a.synth in ("after", "first"):
             sys.exit("--synth %s is dev-only: a counted setting (--gate isolated or --e2e1-protocols-md) allows only 'auto'" % a.synth)
@@ -360,6 +403,8 @@ def main():
                 sys.exit("%s does not apply: replace the knockout, never patch it" % ko)
             with open(p, "w") as f:
                 f.write(s.replace(k["old"], k["new"]))
+    if counted or a.expect_d0_tree is not None or a.d0_strip_report:   # off in a dev run without the flags: nothing computed or written
+        d0_check(clone, a.work, a.expect_d0_tree, a.d0_strip_report, counted=counted)
     arm = "R-label" if a.labels == "supplied" else "R-none"
     ch = config_hint_check(a.config_hint_traffic, a.holdout) if a.config_hint_traffic else None
     akw = {}
