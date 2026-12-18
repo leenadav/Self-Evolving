@@ -98,3 +98,20 @@ without family calibration under the three priors; these fix what the nested sel
 
 Next: better evidence for real-vs-accidental invariants (near-miss siblings as evidence that a field is checked, per-kind
 family effects), then `run.py`, RULE.md, the single outer pass, RESULT.md.
+
+### Addendum 19:02 UTC (still inner numbers only)
+
+- **Near-miss siblings as evidence** (does an invariant that rejects a training message's own '!' siblings hold up better?):
+  refuted for value atoms. Byte-set atoms supported by >= 4 units break on 32% of held-out units when they reject no
+  sibling, 47-54% when they reject one or more: mutated fields are also the fields whose valid values vary. It does hold
+  for structural atoms (length fields: 0.8% vs 3.5%; nested-record atoms: 6.5% vs 11%).
+- **What the surviving false positives are** (threshold 0.15-0.30 with cover): more than half sit in units with no labelled
+  row. Read by hand they are near-misses of the family kept under other case ids: syntax errors in a text encoding, records
+  cut at a record boundary with consistent outer length, one changed value byte past offset 32, an extra nested element.
+- **Nested pick emulated from inner scores** (every outer family removed in turn; the outer family is never scored; the
+  prediction for a family is its inner score in the other 21 splits under the picked setting). One global threshold:
+  inner budget '!' <= 4: predicted about 31-42 TP at 6-10 '!' FP; budget <= 9: about 57-76 TP at 11-17; budget <= 19:
+  about 87-100 TP at 17-24 '!' FP and 0-3 other. Family calibration brings no consistent gain here.
+  For reference ASTRA-Q1 is 60 TP at 23 '!' FP and 1 other.
+- Reading: per-family hindsight choice reaches 115 TP at <= 5 '!' FP while one global setting reaches about 35, so the next
+  step is a per-family selector / abstention rule learned across the inner families (meta-learning on fold-level features).
