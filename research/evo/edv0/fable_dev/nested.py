@@ -1,62 +1,106 @@
 #!/usr/bin/env python3
 """Nested leave-one-family-out protocol.
 
+A CONFIGURATION is (engine, cover, tau):
+  engine  a reliability prior kind plus a set of generic invariant miners (ENGINES)
+  tau     every mined invariant whose prior violation rate q is <= tau enters the rule (a conjunction)
+  cover   1: further invariants are added, most "rejections per unit of risk" first, until no training negative survives
+
 For an outer family F_o:
   INNER  every other target G is scored by grouped 5-fold CV inside the universe without F_o's rows and without any row that
          shares a unit with F_o; the reliability prior used for G is fitted without F_o and without G (and without rows that
-         share a unit with either). Every configuration of GRID is scored this way and ONE is picked by `pick`.
+         share a unit with either). Every configuration of the grid is scored this way; `pick` chooses ONE per budget.
   OUTER  F_o is scored once by grouped 5-fold CV in the full universe with the picked configuration and a prior fitted
          without F_o (and without rows sharing a unit with F_o).
 Nothing of F_o is used to fit a prior or to pick a configuration.
 """
-import hashlib
+import importlib
+import multiprocessing
 
 from core import bits
 from fdata import tok
-from learn import Config, h32, make_learner
+from harness import Bench
+from learn import Engine, build, h32
 
+TAUS = (0.005, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.125, 0.15, 0.175, 0.2, 0.25, 0.3, 0.4, 0.5, 0.7, 1.0)
+COVERS = (0, 1)                 # 0 none, 1 greedy by rejections per unit of risk, 2 most reliable first, 3/4 as 1 with a risk cap
+COVER_CAP = {3: 0.3, 4: 0.5, 6: 0.5, 7: 0.3, 8: 0.2}
+COVER_MODE = {3: 1, 4: 1, 6: 5, 7: 5, 8: 5}      # 5: redundant cover (every invariant that rejects a surviving training negative)
+MINERS_STRONG = (("mine", "mine"), ("m_rel", "mine_rel"), ("m_tlv", "mine_tlv"), ("m_text", "mine_text"))
+MINERS_ALL = (("mine", "mine"), ("m_rel", "mine_rel_all"), ("m_tlv", "mine_tlv"), ("m_text", "mine_text_all"))
+ENGINES = {
+    "gt-all": ("gt", MINERS_ALL),
+    "bucket-all": ("bucket", MINERS_ALL),
+    "gt-strong": ("gt", MINERS_STRONG),
+    "bucket-strong": ("bucket", MINERS_STRONG),
+}
+DEFAULT_ENGINES = ("gt-all", "bucket-all")
+# name, max inner '!' FP, max inner other-family FP (pooled over the 21 inner families)
+BUDGETS = (("strict", 4, 1), ("mid", 9, 1), ("balanced", 21, 1))
 SIZES = (1, 2, 3, 5)
 PERMUTE_SEED = 20261218
+KEYS = ("tp", "n", "fpb", "nb", "fpo", "no", "fpb_own", "units", "abst")
+
+_W = {"B": None, "E": {}}
 
 
-def pooled(per):
-    s = {"tp": 0, "n": 0, "fpb": 0, "nb": 0, "fpo": 0, "no": 0, "units": 0, "fam": 0}
-    for r in per.values():
-        for k in ("tp", "n", "fpb", "nb", "fpo", "no", "units"):
-            s[k] += r[k]
-        s["fam"] += bool(r["n"] and r["tp"] >= 0.9 * r["n"] and r["fpb"] == 0 and r["fpo"] == 0)
-    return s
+def grid(engines):
+    return [(e, c, t) for e in engines for c in COVERS for t in TAUS]
 
 
-def pick(scores, max_bang=4, max_other=1):
-    """scores: list of pooled inner results, one per configuration (GRID order). Returns the index of the configuration with
-    the most inner TP among those with inner '!' FP <= max_bang and other-family FP <= max_other; when none qualifies, the
-    one with the fewest inner false positives (ties: more TP). Remaining ties: the earlier configuration."""
-    ok = [i for i, s in enumerate(scores) if s["fpb"] <= max_bang and s["fpo"] <= max_other]
-    if ok:
-        return max(ok, key=lambda i: (scores[i]["tp"], -scores[i]["fpb"] - scores[i]["fpo"], -i))
-    return min(range(len(scores)), key=lambda i: (scores[i]["fpb"] + scores[i]["fpo"], -scores[i]["tp"], i))
+def make_learner(E, tau, cover):
+    def learner(task):
+        conj, _ = build(E.mined(task.pos), task.ctx, tau, task.neg, E.U, COVER_MODE.get(cover, cover), COVER_CAP.get(cover, 1.0))
+        return [tuple(conj)]
+    return learner
 
 
-def inner_scores(B, E, fo, grid, cache=None):
-    """Pooled inner result of every configuration for outer family `fo`."""
+def engine(name):
+    E = _W["E"].get(name)
+    if E is None:
+        spec = ENGINES[name]
+        fs = [getattr(importlib.import_module(m), f) for m, f in spec[1]]
+        E = _W["E"][name] = Engine(_W["B"], fs, prior_kind=spec[0], **(spec[2] if len(spec) > 2 else {}))
+    return E
+
+
+def _inner_fo(args):
+    fo_idx, engines = args
+    B = _W["B"]
+    fo = B.targets[fo_idx]
     removed = B.related(fo)
-    out = []
-    ctxs = {}
-    for g in B.targets:
-        if g != fo:
-            ctxs[g] = E.prior(exclude=(fo, g), removed=removed | B.related(g))
-    stats = {} if cache is None else cache
-    for cfg in grid:
-        learner = make_learner(E, cfg, stats=stats)
-        per = {g: B.cv(g, learner, removed=removed, ctx=ctxs[g]) for g in ctxs}
-        out.append(pooled(per))
-    return out
+    out = {}
+    for e in engines:
+        E = engine(e)
+        for g in B.targets:
+            if g == fo:
+                continue
+            prior = E.prior(exclude=(fo, g), removed=removed | B.related(g))
+            for c in COVERS:
+                for t in TAUS:
+                    r = B.cv(g, make_learner(E, t, c), removed=removed, ctx=prior)
+                    out[(e, c, t, tok(g))] = (r["tp"], r["fpb"], r["fpo"], r["n"])
+    return tok(fo), out
 
 
-def outer_eval(B, E, fo, cfg, detail=False):
-    prior = E.prior(exclude=(fo,), removed=B.related(fo))
-    return B.cv(fo, make_learner(E, cfg), removed=0, ctx=prior, detail=detail)
+def pick(table_fo, cfgs, max_bang, max_other):
+    """The configuration with the most inner TP among those with pooled inner '!' FP <= max_bang and other-family FP <=
+    max_other; when none qualifies, the one with the fewest inner false positives (ties: more TP). Remaining ties: the
+    earlier configuration of the grid. Returns (cfg, pooled inner score (tp, fpb, fpo, n))."""
+    acc = {cfg: [0, 0, 0, 0] for cfg in cfgs}
+    for (e, c, t, g), v in table_fo.items():
+        a = acc.get((e, c, t))
+        if a is not None:
+            for j in range(4):
+                a[j] += v[j]
+    best = None
+    for i, cfg in enumerate(cfgs):
+        tp, fpb, fpo, n = acc[cfg]
+        ok = fpb <= max_bang and fpo <= max_other
+        key = (1, tp, -(fpb + fpo), -i) if ok else (0, -(fpb + fpo), tp, -i)
+        if best is None or key > best[0]:
+            best = (key, cfg, tuple(acc[cfg]))
+    return best[1], best[2]
 
 
 def keep_first(g):
@@ -70,15 +114,81 @@ def keep_first(g):
     return keep
 
 
-def curve(B, E, fo, cfg, sizes=SIZES):
-    prior = E.prior(exclude=(fo,), removed=B.related(fo))
-    learner = make_learner(E, cfg)
-    return {g: B.cv(fo, learner, removed=0, ctx=prior, keep=keep_first(g)) for g in sizes}
-
-
 def slim(r):
-    return {k: r[k] for k in ("tp", "n", "fpb", "nb", "fpo", "no", "fpb_own", "units", "abst", "folds")}
+    return {k: r[k] for k in KEYS}
 
 
-def cfg_id(cfg):
-    return hashlib.sha256(repr(cfg.key()).encode()).hexdigest()[:8]
+def _outer_fo(args):
+    fo_idx, cfgs, with_curve = args
+    import base
+    B = _W["B"]
+    fo = B.targets[fo_idx]
+    out = {"cfg": {}, "curve": {}}
+    for cfg in cfgs:
+        e, c, t = cfg
+        E = engine(e)
+        prior = E.prior(exclude=(fo,), removed=B.related(fo))
+        learner = make_learner(E, t, c)
+        out["cfg"][cfg] = slim(B.cv(fo, learner, removed=0, ctx=prior))
+        if with_curve:
+            out["curve"][cfg] = {g: slim(B.cv(fo, learner, removed=0, ctx=prior, keep=keep_first(g))) for g in SIZES}
+    out["memorise"] = slim(B.cv(fo, base.memorise_exact))
+    return tok(fo), out
+
+
+def _map(pool, f, jobs):
+    return [f(j) for j in jobs] if pool is None else pool.map(f, jobs, chunksize=1)
+
+
+def run(path, engines=DEFAULT_ENGINES, procs=4, permute_seed=None, inner_only=False, with_curve=True, check_sha=True, log=print):
+    """The whole protocol. Returns a JSON-serialisable dict keyed by opaque family tokens."""
+    B = Bench(path, check_sha=check_sha, permute_seed=permute_seed)
+    _W["B"], _W["E"] = B, {}
+    cfgs = grid(engines)
+    nt = len(B.targets)
+    pool = multiprocessing.get_context("fork").Pool(procs) if procs > 1 else None
+    try:
+        tables = dict(_map(pool, _inner_fo, [(i, tuple(engines)) for i in range(nt)]))
+        toks = [tok(l) for l in B.targets]
+        res = {"engines": list(engines), "taus": list(TAUS), "budgets": [list(b) for b in BUDGETS], "families": toks,
+               "picks": {}, "inner": {}, "predicted": {}, "n_pos": {tok(l): B.label_mask[l].bit_count() for l in B.targets}}
+        picks = {}
+        for name, mb, mo in BUDGETS:
+            picks[name] = {}
+            res["picks"][name], res["inner"][name] = {}, {}
+            pred = [0.0, 0.0, 0.0]
+            for fo in toks:
+                cfg, sc = pick(tables[fo], cfgs, mb, mo)
+                picks[name][fo] = cfg
+                res["picks"][name][fo] = list(cfg)
+                res["inner"][name][fo] = list(sc)
+                # prediction for fo: its INNER score, under the configuration picked for fo, in the other outer splits
+                oth = [tables[f2][cfg + (fo,)] for f2 in toks if f2 != fo]
+                for j in range(3):
+                    pred[j] += sum(v[j] for v in oth) / len(oth)
+            res["predicted"][name] = [round(x, 2) for x in pred]
+            log("inner pick [%s]: predicted outer TP %.1f  '!' FP %.1f  other FP %.1f" % ((name,) + tuple(pred)))
+        if inner_only:
+            return res
+        jobs = [(i, tuple(sorted({picks[name][toks[i]] for name, _, _ in BUDGETS})), with_curve) for i in range(nt)]
+        outer = dict(_map(pool, _outer_fo, jobs))
+    finally:
+        if pool is not None:
+            pool.close()
+            pool.join()
+    res["outer"], res["curve"], res["memorise"] = {}, {}, {fo: outer[fo]["memorise"] for fo in toks}
+    for name, _, _ in BUDGETS:
+        res["outer"][name] = {fo: outer[fo]["cfg"][picks[name][fo]] for fo in toks}
+        if with_curve:
+            res["curve"][name] = {str(g): {fo: outer[fo]["curve"][picks[name][fo]][g] for fo in toks} for g in SIZES}
+    return res
+
+
+def pooled(per):
+    s = {k: 0 for k in KEYS}
+    s["fam"] = 0
+    for r in per.values():
+        for k in KEYS:
+            s[k] += r[k]
+        s["fam"] += bool(r["n"] and r["tp"] >= 0.9 * r["n"] and r["fpb"] == 0 and r["fpo"] == 0)
+    return s

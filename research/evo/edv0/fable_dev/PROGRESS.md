@@ -115,3 +115,53 @@ family effects), then `run.py`, RULE.md, the single outer pass, RESULT.md.
   For reference ASTRA-Q1 is 60 TP at 23 '!' FP and 1 other.
 - Reading: per-family hindsight choice reaches 115 TP at <= 5 '!' FP while one global setting reaches about 35, so the next
   step is a per-family selector / abstention rule learned across the inner families (meta-learning on fold-level features).
+
+## Checkpoint 4 - 23:40 UTC Fri 18 Dec (inner numbers only; no outer pass has been run)
+
+All numbers are pooled over the 22 targets (n = 266 positives / 198 units). "Predicted" means: the setting is picked for a
+family without any of its rows, and the family is then scored as an INNER family of the other 21 leave-one-family-out splits.
+
+Tried since checkpoint 3:
+
+- **Per-family frontier along the reliability threshold** (hindsight, diagnostic): summed TP at 0 FP is 70-78; at <= 1 FP per
+  family 105-107; at <= 2: 135-140. No family reaches recall >= 0.90 at 0 FP even with its best threshold in hindsight.
+  The three families with nested records lose most positives to nested-record atoms that the prior trusts too much.
+- **Diversity of the training positives as a reliability key** (share of prefix offsets on which they disagree) and a
+  **hierarchical Good-Turing prior** (all -> kind -> class -> class x diversity, or class x "rejects a near-miss sibling", with
+  pseudo-family shrinkage 0-4): as a statistic it is strong (byte atoms at offsets 4-7 break on 3% of held-out units when
+  diversity is low, 31-46% otherwise), but no variant improves the predicted numbers (strict 27-40 TP against 53).
+- **Per-family selectors** (576 to 32,400 rules over internal hold-out signals of the family): results change sign between
+  priors and miner tiers (48 TP at 5.9 FP in one setting, 37 at 4.5 in the next). Dropped in favour of one global setting.
+- **Class-level cost/benefit selection** (new): between two thresholds, admit only the atom classes that reject surviving
+  negatives of the other families cheaply (greedy by false positives removed per positive lost). In hindsight this reaches
+  104 TP at 5 FP and 121 TP at 8 FP. Under nested selection it collapses: fitted on the 21 inner families 75 TP at 4 FP, on the
+  left-out family 63 TP at 48 FP (with the negative cover: 65 TP at 14 FP). Which class rejects a family's near-misses does
+  not transfer between families at this granularity; at the coarser "kind" level it transfers but gives 29 TP at 8 FP.
+- **Cover variants**: adding the most reliable rejecting invariant first (instead of most rejections per unit of risk) is worth
+  about +10 TP at the balanced point; a redundant cover (every invariant that rejects a surviving training negative) and risk
+  caps on the cover bring nothing. Dropping single atom kinds moves the predicted numbers by a few TP in both directions.
+- **Pipeline** (`nested.py`, `run.py`): configuration = (prior + miner set, cover, threshold); for each outer family every
+  configuration is scored on the 21 inner families and one is picked per budget; `run.py --inner-only` prints the picks and
+  the predicted numbers and never touches the outer family. `run.py` refuses the outer pass while RULE.md does not exist.
+
+Predicted numbers of the current pipeline (two priors x all miner tiers, cover on/off, 17 thresholds):
+
+| operating point (inner budget) | predicted TP | '!' FP | other FP |
+|---|---|---|---|
+| strict ('!' FP <= 4, other <= 1) | 53-54 | 6.5-8.5 | 0.6 |
+| mid ('!' FP <= 9, other <= 1) | 71 | 10.6 | 0.0 |
+| balanced ('!' FP <= 21, other <= 1) | 95-105 | 22-23 | 0.4-0.8 |
+| reference: ASTRA-Q1 (as published) | 60 | 23 | 1 |
+| reference: COVERAGE-1 stack C (as published) | 171 | 163 | 46 |
+
+Reading: against ASTRA-Q1 the balanced point predicts about 1.6-1.75x the recall at the same '!' false positives, and the
+strict point about the same recall at a quarter to a third of the false positives. Neither breakthrough criterion is in
+reach: criterion B needs 120 TP at <= 5 '!' FP (predicted: about 53 at 6.5), criterion A needs five families at recall
+>= 0.90 with zero FP (hindsight best: none).
+
+Caveat on these predictions: each family is scored here as an inner family of the other splits, which is nearly the outer
+condition. Design decisions were taken looking at such pooled inner numbers, so the final outer pass confirms the numbers
+rather than testing them independently; RESULT.md will say so.
+
+Next: freeze the grid, tests for the protocol code, an independent review of nesting/leak/knowledge rules, RULE.md, the
+single outer pass, RESULT.md and the draft PR. Exploration continues in parallel while budget remains.

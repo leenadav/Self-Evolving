@@ -22,6 +22,19 @@ from mine import mine
 UB = ((1, "1"), (2, "2"), (3, "3"), (4, "4"), (6, "5-6"), (9, "7-9"), (15, "10-15"))
 TAUS = (0.0, 0.005, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0)
 SPLIT_SIZES = (1, 2, 3, 4, 5, 6, 8, 10, 13, 16, 20, 25, 30)
+DIV_PREFIX = 48
+
+
+def diversity(msgs, nunits):
+    """How much the training positives differ from each other: share of the offsets of their common prefix (<= DIV_PREFIX
+    bytes) at which they do not all agree, as a bucket. A family-level feature for the hierarchical prior."""
+    if nunits < 2:
+        return "1"
+    n = min(min(len(m) for m in msgs), DIV_PREFIX)
+    if n == 0:
+        return "hi"
+    var = sum(1 for k in range(n) if len({m[k] for m in msgs}) > 1) / n
+    return "lo" if var < 0.2 else ("mid" if var < 0.5 else "hi")
 
 
 def ubucket(u):
@@ -65,8 +78,10 @@ def h32(*parts):
 class Engine:
     """Shared caches: mined invariants per positive set, per-family reliability tables."""
 
-    def __init__(self, bench, miners=(mine,), cap=8.0, shrink=4.0, split_reps=4, prior_kind="bucket", gt_cap=40.0, gt_min=12.0):
-        self.prior_kind, self.gt_cap, self.gt_min = prior_kind, gt_cap, gt_min
+    def __init__(self, bench, miners=(mine,), cap=8.0, shrink=4.0, split_reps=4, prior_kind="bucket", gt_cap=40.0, gt_min=12.0,
+                 hm=2.0, htop="cls", drop_kinds=()):
+        self.prior_kind, self.gt_cap, self.gt_min, self.hm, self.htop = prior_kind, gt_cap, gt_min, hm, htop
+        self.drop_kinds = frozenset(drop_kinds)
         self.B = bench
         self.U = bench.U
         self.miners = tuple(miners)
@@ -83,12 +98,20 @@ class Engine:
             view = Task(self.U, pos, 0, pos, self.B.bang, self.B.cls, self.B.unit, self.B.unit_mask, 0)
             r = []
             seen = set()
+            units = {self.B.unit[i] for i in bits(pos)}
+            div = diversity([self.U.msgs[i] for i in bits(pos)], len(units)) if pos else "1"
+            sib = 0                                   # rows sharing a unit with a training positive: its near-miss siblings
+            for u in units:
+                sib |= self.B.unit_mask[u]
+            sib &= ~pos
             for f in self.miners:
                 for a, meta in f(view):
-                    if a in seen:
+                    if a in seen or meta["kind"] in self.drop_kinds:
                         continue
                     seen.add(a)
-                    r.append((a, keys_of(meta), self.U.mask(a), meta, slot_of(a, meta)))
+                    m = self.U.mask(a)
+                    sr = "n" if not sib else str(min((sib & ~m).bit_count(), 2))
+                    r.append((a, keys_of(meta) + (div, sr), m, meta, slot_of(a, meta)))
             self._mined[pos] = r
         return r
 
@@ -144,9 +167,10 @@ class Engine:
         tab[()] = tot
         # Good-Turing cells: cap this family's weight per class
         wsum = {}
-        for (cls, kind, n1, u), e in gt.items():
-            wsum[cls] = wsum.get(cls, 0.0) + e[1]
-        for (cls, kind, n1, u), e in gt.items():
+        for key, e in gt.items():
+            wsum[key[0]] = wsum.get(key[0], 0.0) + e[1]
+        for key, e in gt.items():
+            cls = key[0]
             if wsum[cls] > self.gt_cap:
                 e[0] *= self.gt_cap / wsum[cls]
                 e[1] *= self.gt_cap / wsum[cls]
@@ -161,6 +185,8 @@ class Engine:
             tabs = [self.table(l, removed) for l in self.prior_labels if l not in exclude]
             if self.prior_kind == "gt":
                 p = PriorGT(tabs, self.gt_min, len(self._priors))
+            elif self.prior_kind == "h":
+                p = PriorH(tabs, self.hm, len(self._priors), self.htop)
             elif self.prior_kind == "iso":
                 p = PriorIso(tabs, self.shrink, len(self._priors))
             else:
@@ -235,7 +261,7 @@ class PriorGT:
         self.uid = uid
         cls_cells, kind_cells, all_cells = {}, {}, {}
         for t in tabs:
-            for (cls, kind, n1, u), e in t.get("gt", {}).items():
+            for (cls, kind, n1, u, *_), e in t.get("gt", {}).items():
                 for d, k in ((cls_cells, cls), (kind_cells, kind)):
                     c = d.setdefault(k, {})
                     g = c.get((n1, u))
@@ -271,8 +297,62 @@ class PriorGT:
     def q(self, keys):
         r = self._memo.get(keys)
         if r is None:
-            _, cls, kind, n1, u = keys
+            _, cls, kind, n1, u = keys[:5]
             p = self._params(0, cls) or self._params(1, kind) or self._params(2, None)
+            r = gt_q(n1, u, p[0], p[1])
+            self._memo[keys] = r
+        return r
+
+
+class PriorH:
+    """Hierarchical Good-Turing prior. Levels: all atoms -> atom kind -> atom class -> class + diversity bucket of the training
+    positives. Every level is fitted on its own cells plus pseudo-observations at its parent's rate worth `m` average
+    families, so a class that only few other families exhibit stays close to its parent instead of trusting them fully."""
+
+    def __init__(self, tabs, m, uid=0, top="cls"):
+        self.uid, self.m, self.top, self.topname = uid, m, 2 if top == "cls" else 3, top
+        self._cells = ({}, {}, {}, {})
+        self._fams = ({}, {}, {}, {})
+        for t in tabs:
+            seen = (set(), set(), set(), set())
+            for (cls, kind, n1, u, div, sr), e in t.get("gt", {}).items():
+                for lv, k in ((0, None), (1, kind), (2, cls), (3, (cls, sr if top == "sr" else div))):
+                    c = self._cells[lv].setdefault(k, {})
+                    g = c.get((n1, u))
+                    if g is None:
+                        c[(n1, u)] = [e[0], e[1]]
+                    else:
+                        g[0] += e[0]
+                        g[1] += e[1]
+                    seen[lv].add(k)
+            for lv in range(4):
+                for k in seen[lv]:
+                    self._fams[lv][k] = self._fams[lv].get(k, 0) + 1
+        self._fit, self._memo = {}, {}
+
+    def _params(self, lv, chain):
+        k = (lv, chain[lv])
+        p = self._fit.get(k)
+        if p is None:
+            cells = self._cells[lv].get(chain[lv])
+            if lv == 0:
+                p = gt_fit(cells) if cells else (1.0, 1.0)
+            else:
+                par = self._params(lv - 1, chain)
+                if not cells:
+                    p = par
+                else:
+                    w = self.m / self._fams[lv][chain[lv]]
+                    aug = {nu: [e[0] + w * e[1] * gt_q(nu[0], nu[1], par[0], par[1]), e[1] * (1.0 + w)] for nu, e in cells.items()}
+                    p = gt_fit(aug)
+            self._fit[k] = p
+        return p
+
+    def q(self, keys):
+        r = self._memo.get(keys)
+        if r is None:
+            _, cls, kind, n1, u, div, sr = keys
+            p = self._params(self.top, (None, kind, cls, (cls, sr if self.topname == "sr" else div)))
             r = gt_q(n1, u, p[0], p[1])
             self._memo[keys] = r
         return r
@@ -321,7 +401,7 @@ class PriorIso:
         cls_c, kind_c, glob = {}, {}, [[0.0, 0.0] for _ in range(nb)]
         kind_s, glob_s = {}, {}
         for t in tabs:
-            for (cls, kind, n1, u), e in t.get("gt", {}).items():
+            for (cls, kind, n1, u, *_), e in t.get("gt", {}).items():
                 if n1 == 0:
                     j = ub_index(u)
                     for d, k in ((cls_c, cls), (kind_c, kind)):
@@ -373,7 +453,7 @@ class PriorIso:
     def q(self, keys):
         r = self._memo.get(keys)
         if r is None:
-            _, cls, kind, n1, u = keys
+            _, cls, kind, n1, u = keys[:5]
             kc = self._curve(self._kind_c, self._kc, kind, self.g)
             r = self._curve(self._cls_c, self._cc, cls, kc)[ub_index(u)]
             if n1:
@@ -412,7 +492,14 @@ def build(atoms, prior, tau, neg, U, negdrive, neg_qmax):
             cm &= m
         else:
             rest.append((q, a, m))
-    if negdrive and rest:
+    if negdrive == 5 and rest:
+        # redundant cover: EVERY further invariant (risk <= neg_qmax) that rejects a training negative surviving the core
+        surv = cm & neg
+        for q, a, m in rest:
+            if q <= neg_qmax and surv & ~m:
+                conj.append(a)
+                cm &= m
+    elif negdrive and rest:
         surv = cm & neg
         while surv:
             best = None
@@ -421,7 +508,7 @@ def build(atoms, prior, tau, neg, U, negdrive, neg_qmax):
                     continue
                 rej = (surv & ~m).bit_count()
                 if rej:
-                    sc = rej / (q + 0.02)
+                    sc = rej / (q + 0.02) if negdrive != 2 else -q
                     if best is None or sc > best[0]:
                         best = (sc, q, a, m)
             if best is None:
