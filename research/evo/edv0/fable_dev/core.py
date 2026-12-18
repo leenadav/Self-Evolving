@@ -72,7 +72,7 @@ def holds(a, m, transport=None):
         return transport == a[1]
     f = EXTRA.get(t)
     if f is None:
-        raise ValueError("unknown atom kind %r" % (t,))
+        raise ValueError("unsupported atom kind %r" % (t,))
     return f(a, m, transport)
 
 
