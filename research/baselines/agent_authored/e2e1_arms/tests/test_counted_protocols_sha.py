@@ -115,7 +115,12 @@ class DevOnlyRefused(Base):
                "gate_setting": {"d0_tree": t}, "expect_d0_tree": {"d0_tree": t, "equal": True}}
         p, rs = os.path.join(self.d, "r.json"), os.path.join(self.d, "rs.json")
         json.dump(run, open(p, "w"))
-        argv = ["--counted", p, "--system-run-start", rs, "--protocols-sha256", self.sha, "--protocols-record", self.rec]
+        import test_counted_d0_check as D0
+        chk, d0keys = D0.write_d0(self.d, t)        # REHEARSAL-1: SYSTEM's d0_check.json and the record's D0 pins
+        with open(self.rec, "w") as f:
+            json.dump(dict({"protocols_md_sha256": self.sha}, **d0keys), f)
+        argv = ["--counted", p, "--system-run-start", rs, "--protocols-sha256", self.sha, "--protocols-record", self.rec,
+                "--system-d0-check", chk]
         json.dump({"payload": {"stage": "run_start", "tree": t, "adapter_meta": meta}}, open(rs, "w"))
         self.assertEqual(C.main(argv), 0)
         for k in C.DEV_ONLY_RUN_START_KEYS:

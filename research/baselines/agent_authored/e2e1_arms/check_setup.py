@@ -545,6 +545,37 @@ def system_run_start_errors(runs, run_start, counted=False):
     return errs
 
 
+D0_RECORD_KEYS = ("d0_tree", "d0_strip_report_sha256")   # the freeze record's pins of the KH's pre-stripped D0 (REHEARSAL-1)
+
+
+def d0_check_errors(d0chk, run_start, record):
+    """--counted (REHEARSAL-1 items 2 and 5): SYSTEM's WORK/d0_check.json (dev_run --expect-d0-tree, --d0-strip-report) shows the
+    run started on the D0 the freeze record pins: equal true, its d0_tree is SYSTEM's run_start tree and the record's d0_tree,
+    its strip report sha is the record's d0_strip_report_sha256, and the report says counted, supplied token, catalog aligned,
+    residue 0. Fails closed on a missing file, record or key."""
+    if not isinstance(d0chk, dict):
+        return ["--counted needs --system-d0-check (SYSTEM's WORK/d0_check.json from dev_run --expect-d0-tree --d0-strip-report)"]
+    errs = []
+    tree = ((run_start or {}).get("payload") or {}).get("tree")
+    if d0chk.get("equal") is not True or not d0chk.get("expect_d0_tree"):
+        errs.append("d0_check: SYSTEM was not started with --expect-d0-tree")
+    if not tree or d0chk.get("d0_tree") != tree:
+        errs.append("d0_check: d0_tree %r is not SYSTEM's run_start tree %r" % (d0chk.get("d0_tree"), tree))
+    miss = [k for k in D0_RECORD_KEYS if not (record or {}).get(k)]
+    if miss:
+        errs.append("freeze record lacks %s (the KH's D0 pins)" % ", ".join(miss))
+    else:
+        if d0chk.get("d0_tree") != record["d0_tree"]:
+            errs.append("d0_check: d0_tree %r is not the freeze record's d0_tree %r" % (d0chk.get("d0_tree"), record["d0_tree"]))
+    sr = d0chk.get("strip_report") or {}
+    if not miss and sr.get("sha256") != record["d0_strip_report_sha256"]:
+        errs.append("d0_check: strip report sha %r is not the freeze record's %r" % (sr.get("sha256"), record["d0_strip_report_sha256"]))
+    if not (sr.get("counted") is True and sr.get("label_token_source") == "supplied" and sr.get("catalog_aligned") is True
+            and sr.get("residue_files") == 0):
+        errs.append("d0_check: the strip report is not counted-shaped (counted, supplied token, catalog aligned, residue 0): %r" % (sr,))
+    return errs
+
+
 def run_start_errors_from_file(runs, rs_path, counted=False):
     with open(rs_path) as f:
         return system_run_start_errors(runs, json.load(f), counted)
@@ -870,6 +901,13 @@ def main(argv=None):
             raise SystemExit("--auto-rule-docs needs two files")
         docs = paths[i + 1:i + 3]
         paths = paths[:i] + paths[i + 3:]
+    d0chk_path = None
+    if "--system-d0-check" in paths:             # --system-d0-check FILE: SYSTEM's WORK/d0_check.json (REHEARSAL-1)
+        i = paths.index("--system-d0-check")
+        if i + 1 >= len(paths):
+            raise SystemExit("--system-d0-check needs a value")
+        d0chk_path = paths[i + 1]
+        paths = paths[:i] + paths[i + 2:]
     sys_rs = None
     if "--system-run-start" in paths:            # --system-run-start RS.json: SYSTEM's run_start record (one JSON object)
         i = paths.index("--system-run-start")
@@ -891,6 +929,17 @@ def main(argv=None):
         rs_obj = json.load(open(sys_rs[0])) if sys_rs is not None else None
         e, info = protocols_errors(runs, rs_obj, declared, record)
         diffs += e + dev_only_errors(runs, rs_obj)
+        try:
+            with open(record) as f:
+                d0_rec = json.load(f)
+        except (TypeError, OSError, ValueError):
+            d0_rec = None                        # d0_check_errors fails closed on a missing record
+        try:
+            with open(d0chk_path) as f:
+                d0chk = json.load(f)
+        except (TypeError, OSError, ValueError):
+            d0chk = None
+        diffs += d0_check_errors(d0chk, rs_obj, d0_rec)
         e, synth = synth_errors(runs, rs_obj)
         diffs += e + synth_select_errors(runs, rs_obj)
         if synth == "auto":
