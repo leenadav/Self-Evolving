@@ -116,7 +116,7 @@ family effects), then `run.py`, RULE.md, the single outer pass, RESULT.md.
 - Reading: per-family hindsight choice reaches 115 TP at <= 5 '!' FP while one global setting reaches about 35, so the next
   step is a per-family selector / abstention rule learned across the inner families (meta-learning on fold-level features).
 
-## Checkpoint 4 - 23:40 UTC Fri 18 Dec (inner numbers only; no outer pass has been run)
+## Checkpoint 4 - 23:00 UTC Fri 18 Dec (inner numbers only; no outer pass has been run)
 
 All numbers are pooled over the 22 targets (n = 266 positives / 198 units). "Predicted" means: the setting is picked for a
 family without any of its rows, and the family is then scored as an INNER family of the other 21 leave-one-family-out splits.

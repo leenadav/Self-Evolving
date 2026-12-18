@@ -403,13 +403,16 @@ def _median(xs):
     return xs[(len(xs) - 1) // 2]
 
 
-def grammars(msgs, units, trs=None):
+def grammars(msgs, units, trs=None, les=None):
     """Alias classes of grammars for payloads msgs (units[i]: group id, trs[i]: transport of msgs[i]), best first. Each
-    class is a dict with gs (alias tuple), tops, C, walks and evidence fields."""
+    class is a dict with gs (alias tuple), tops, C, walks and evidence fields. trs None: no start keyed by transport.
+    les: optional restriction of the length encodings that are searched."""
     if trs is None:
         trs = [None] * len(msgs)
     trset = sorted(set(trs), key=repr)
     til = [tilings(m) for m in msgs]
+    if les is not None:
+        til = [{c: st for c, st in t.items() if c[1] in les} for t in til]
     codecs = set(til[0])
     for t in til[1:]:
         codecs.intersection_update(t)
@@ -478,9 +481,9 @@ def mine_tlv_struct(task):
     return mine_tlv(task, STRUCT_KINDS)
 
 
-def mine_tlv(task, kinds=None):
+def mine_tlv(task, kinds=None, les=None, by_transport=True):
     """Invariants of nested tag-length-value structure of the training positives. Returns a list of (atom, meta).
-    kinds: optional collection of atom kinds to return (default: all)."""
+    kinds: optional collection of atom kinds to return (default: all). les / by_transport: see grammars."""
     U = task.U
     idx = list(bits(task.pos))
     if not idx:
@@ -491,7 +494,7 @@ def mine_tlv(task, kinds=None):
     nlen = len({len(m) for m in msgs})
     negn = task.neg.bit_count()
     out = []
-    for rank, k in enumerate(grammars(msgs, units, [U.trs[i] for i in idx])):
+    for rank, k in enumerate(grammars(msgs, units, [U.trs[i] for i in idx] if by_transport else None, les)):
         gs, tops, C, walks = k["gs"], k["tops"], k["C"], k["walks"]
         g0 = gs[0]
         scnt = _ucount(zip(k["used"], units))

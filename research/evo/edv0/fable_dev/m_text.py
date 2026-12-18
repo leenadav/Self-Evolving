@@ -216,12 +216,13 @@ def _stats(D):
     return min(s), sum(s) / len(s)
 
 
-def choose_view(msgs, units):
-    """(view, info) fitted on the training positives, or None when no text view is supported."""
+def choose_view(msgs, units, transforms=True):
+    """(view, info) fitted on the training positives, or None when no text view is supported. transforms False: only the
+    identity view is considered."""
     if not msgs or min(len(m) for m in msgs) < 2:
         return None
     lo, mean = _stats(msgs)
-    if len(set(units)) >= VIEW_UNITS and mean <= 1.0 - VIEW_GAIN:
+    if transforms and len(set(units)) >= VIEW_UNITS and mean <= 1.0 - VIEW_GAIN:
         got = _transform(msgs, units, mean)
         if got is not None:
             return got
@@ -813,13 +814,13 @@ def mine_view(v, info, D, units):
     return out[:MAX_ATOMS]
 
 
-def mine_text_all(task):
+def mine_text_all(task, transforms=True):
     """Every text-structure invariant of the training positives: a list of (atom, meta); empty when no view is text."""
     U = task.U
     idx = list(bits(task.pos))
     msgs = [U.msgs[i] for i in idx]
     units = [task.unit[i] for i in idx]
-    ch = choose_view(msgs, units)
+    ch = choose_view(msgs, units, transforms)
     if ch is None:
         return mine_head(msgs, units) if msgs else []
     v, info = ch

@@ -4,7 +4,8 @@
 A CONFIGURATION is (engine, cover, tau):
   engine  a reliability prior kind plus a set of generic invariant miners (ENGINES)
   tau     every mined invariant whose prior violation rate q is <= tau enters the rule (a conjunction)
-  cover   1: further invariants are added, most "rejections per unit of risk" first, until no training negative survives
+  cover   0: nothing more. 1 / 2: further invariants (any q) are added until no training negative survives the rule -
+          1 picks the invariant with the most rejections per unit of risk first, 2 the most reliable rejecting one first
 
 For an outer family F_o:
   INNER  every other target G is scored by grouped 5-fold CV inside the universe without F_o's rows and without any row that
@@ -23,9 +24,11 @@ from harness import Bench
 from learn import Engine, build, h32
 
 TAUS = (0.005, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.125, 0.15, 0.175, 0.2, 0.25, 0.3, 0.4, 0.5, 0.7, 1.0)
-COVERS = (0, 1)                 # 0 none, 1 greedy by rejections per unit of risk, 2 most reliable first, 3/4 as 1 with a risk cap
-COVER_CAP = {3: 0.3, 4: 0.5, 6: 0.5, 7: 0.3, 8: 0.2}
-COVER_MODE = {3: 1, 4: 1, 6: 5, 7: 5, 8: 5}      # 5: redundant cover (every invariant that rejects a surviving training negative)
+COVERS = (0, 1, 2)
+# experimental cover variants (not in the grid; see PROGRESS.md): risk caps, redundant cover, abstention on surviving negatives
+COVER_CAP = {4: 0.5, 6: 0.5, 7: 0.3, 8: 0.2}
+COVER_MODE = {3: 2, 4: 1, 6: 5, 7: 5, 8: 5, 9: 1}      # 5: redundant cover (every invariant that rejects a surviving training negative)
+COVER_ABSTAIN = {9: 0, 3: 0}
 MINERS_STRONG = (("mine", "mine"), ("m_rel", "mine_rel"), ("m_tlv", "mine_tlv"), ("m_text", "mine_text"))
 MINERS_ALL = (("mine", "mine"), ("m_rel", "mine_rel_all"), ("m_tlv", "mine_tlv"), ("m_text", "mine_text_all"))
 ENGINES = {
@@ -36,7 +39,7 @@ ENGINES = {
 }
 DEFAULT_ENGINES = ("gt-all", "bucket-all")
 # name, max inner '!' FP, max inner other-family FP (pooled over the 21 inner families)
-BUDGETS = (("strict", 4, 1), ("mid", 9, 1), ("balanced", 21, 1))
+BUDGETS = (("tight", 2, 1), ("strict", 4, 1), ("mid", 9, 1), ("balanced", 21, 1))
 SIZES = (1, 2, 3, 5)
 PERMUTE_SEED = 20261218
 KEYS = ("tp", "n", "fpb", "nb", "fpo", "no", "fpb_own", "units", "abst")
@@ -50,7 +53,9 @@ def grid(engines):
 
 def make_learner(E, tau, cover):
     def learner(task):
-        conj, _ = build(E.mined(task.pos), task.ctx, tau, task.neg, E.U, COVER_MODE.get(cover, cover), COVER_CAP.get(cover, 1.0))
+        conj, cm = build(E.mined(task.pos), task.ctx, tau, task.neg, E.U, COVER_MODE.get(cover, cover), COVER_CAP.get(cover, 1.0))
+        if cover in COVER_ABSTAIN and (cm & task.neg).bit_count() > COVER_ABSTAIN[cover]:
+            return []                       # the rule still accepts known negatives of its own training data: emit nothing
         return [tuple(conj)]
     return learner
 
@@ -157,6 +162,7 @@ def run(path, engines=DEFAULT_ENGINES, procs=4, permute_seed=None, inner_only=Fa
             picks[name] = {}
             res["picks"][name], res["inner"][name] = {}, {}
             pred = [0.0, 0.0, 0.0]
+            res.setdefault("predicted_per", {})[name] = {}
             for fo in toks:
                 cfg, sc = pick(tables[fo], cfgs, mb, mo)
                 picks[name][fo] = cfg
@@ -164,6 +170,7 @@ def run(path, engines=DEFAULT_ENGINES, procs=4, permute_seed=None, inner_only=Fa
                 res["inner"][name][fo] = list(sc)
                 # prediction for fo: its INNER score, under the configuration picked for fo, in the other outer splits
                 oth = [tables[f2][cfg + (fo,)] for f2 in toks if f2 != fo]
+                res["predicted_per"][name][fo] = [round(sum(v[j] for v in oth) / len(oth), 2) for j in range(3)]
                 for j in range(3):
                     pred[j] += sum(v[j] for v in oth) / len(oth)
             res["predicted"][name] = [round(x, 2) for x in pred]
