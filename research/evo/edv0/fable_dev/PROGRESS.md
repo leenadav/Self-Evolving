@@ -72,3 +72,29 @@ Next
 - Sharper reliability model: per-class decay with support, structural exclusions (bytes of a detected length field), evidence
   features for keyed atoms, evidence from minimal pairs inside a unit (label-preserving and label-changing siblings).
 - Then abstention calibration on inner folds, the nested runner (`run.py`), controls and the data-efficiency curve.
+
+## Checkpoint 3 - 18:58 UTC Fri 18 Dec (inner numbers only; n = 266 positives / 198 units, pooled over the 22 targets)
+
+Tried since checkpoint 2:
+
+- **Isotonic support prior** (`PriorIso`): hindsight best threshold per family gives 71 TP at 0 FP / 113 TP at <= 1 FP per
+  family (Good-Turing prior: 85 / 119). Not better overall.
+- **Hindsight bound for the whole threshold path** (best threshold and cover switch per family, perfect abstention, pooled
+  budget '!' FP <= 5 and other FP <= 1): **115 TP**. One global setting with perfect family abstention: 83 TP. So no
+  selection along the reliability-ordered path can reach 120 TP at <= 5 '!' FP; the atom ordering itself has to improve.
+- **Cover oracle** (diagnostic, uses held-out positives): reliable core plus every TRUE invariant that rejects a surviving
+  training negative leaves 45-57 held-out FP at full recall (core alone: 421-4096). Covering training negatives works when
+  the chosen invariants are real; the open problem is telling real from accidental invariants.
+- **Evidence-aggregating rule** (`score.py`, learner 3: hard atoms AND a penalty budget over the less reliable invariants).
+  Failed: held-out positives break as many mid-reliability invariants as near-miss negatives do (summed penalties of valid
+  messages 0-130 nats, of negatives passing the hard atoms 0-50). Fixed budget: 28-52 TP at 5-12 '!' FP; budget calibrated on
+  internal hold-outs: 194 TP / 715 '!' FP without the negative cover, 149 / 46 / 3 with it.
+- **Family-calibrated prior** (`cal.py`: observed/expected violations on the family's own internal hold-outs rescale the
+  cross-family prior, per atom kind). Smoke test, threshold 0.05 with cover: 133 TP / 31 '!' FP / 1 other, against
+  132 / 42 / 5 uncalibrated. Small gain; full sweep running.
+
+Running on CPU: nested inner scores (every outer family removed in turn, never scored) for the threshold path with and
+without family calibration under the three priors; these fix what the nested selection would pick and give predicted numbers.
+
+Next: better evidence for real-vs-accidental invariants (near-miss siblings as evidence that a field is checked, per-kind
+family effects), then `run.py`, RULE.md, the single outer pass, RESULT.md.
