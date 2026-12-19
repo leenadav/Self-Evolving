@@ -58,6 +58,7 @@ def profiles(swap=False):
         {"label": "fr-c2" if not swap else "fr-c1", "clauses": [_tcp([s(0, "5a5a"), e("02")])]},
         {"label": "fr-d", "clauses": [_tcp([s(0, "d0d1d2d3")], payload=False), _tcp([s(0, "d0d1"), e("ff")])]},
         {"label": "fr-e", "clauses": [_tcp([s(0, "e5e5")])]},
+        {"label": "fr-f", "clauses": [_tcp([s(0, "f7f7"), {"a": "lenfield", "o": 2, "w": 1, "c": 0}], payload=False)]},
     ]
     return [C.canonical(dict(p, schema="profile/1")) for p in out]
 
@@ -270,6 +271,8 @@ def flow_cases():
         ("one turn + FIN", [("C", a_ok)], "fin", "identified fr-a", True),
         ("long turn + FIN (len_le refuses)", [("C", big)], "fin", "!unknown", False),
         ("dispatch holds, payload fails at FIN", [("C", b"\xd0\xd1xyz\xfe")], "fin", "!unknown", False),
+        ("non-payload label, whole frame", [("C", b"\xf7\xf7\x0a" + b"f" * 7)], "fin", "identified fr-f", True),
+        ("non-payload label, truncated frame + FIN", [("C", b"\xf7\xf7\x64" + b"f" * 47)], "fin", "!incomplete", False),
         ("4002 bytes in 3 segments + FIN", [("C", e_big)], "fin", "identified fr-e", True),
         ("segments out of order", [("C", e_big)], "ooo", "identified fr-e", True),
         ("gap: a lost middle segment", [("C", e_big)], "gap", "NOT identified", None),
@@ -291,6 +294,8 @@ def plant(kind):
     elif kind == "noend":  # the end hook is never inserted (its "new" text equals the anchor, so apply sees it as present)
         rel, old, new = C.HOOKS["end"]
         C.HOOKS["end"] = (rel, old, old)
+    elif kind == "guard":  # profile1End decides parsers of labels without a payload clause too (CF finding on f15fee1)
+        C.GO_PAYLOAD_END = C.GO_PAYLOAD_END.replace("if !ok || !e.HasPayload() {", "if !ok {", 1)
     elif kind == "retire":
         C.GO_PAYLOAD_END = C.GO_PAYLOAD_END.replace("(reason != ", "(reason == \"\" && reason != ", 1)
 
@@ -299,7 +304,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tree", required=True)
     ap.add_argument("--work", required=True)
-    ap.add_argument("--plant", choices=("anchor", "offbyone", "noend", "retire"))
+    ap.add_argument("--plant", choices=("anchor", "offbyone", "noend", "retire", "guard"))
     a = ap.parse_args(argv)
     if os.path.exists(a.work):
         raise SystemExit("--work exists; use a fresh directory")

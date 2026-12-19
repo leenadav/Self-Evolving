@@ -1297,6 +1297,9 @@ func (p *P1Stream) EndInput() bool {
 	return false
 }
 
+// HasPayload: the stream's label has at least one payload clause (only those parsers are decided by profile1End).
+func (p *P1Stream) HasPayload() bool { return len(p1Payload[p.label]) > 0 }
+
 // P1PayloadLabel is the stream dispatch check restricted to rules of labels with a payload clause (end of direction only).
 func P1PayloadLabel(prefix []byte) string {
 	for _, r := range p1Rules {
@@ -1345,13 +1348,16 @@ func profile1End(in *Inspector, reason string) []contracts.Event {
 		in.Boundary, in.hasBoundary = in.Metrics.BytesReceived, true
 		return in.finish(in.identified(), contracts.Updated)
 	}
-	e, ok := in.parser.(interface{ EndInput() bool })
-	if !ok {
-		return nil
+	e, ok := in.parser.(interface {
+		EndInput() bool
+		HasPayload() bool
+	})
+	if !ok || !e.HasPayload() {
+		return nil // a parser of a label without a payload clause keeps the engine's own end (e.g. a truncated frame: incomplete)
 	}
 	if !e.EndInput() {
-		// every clause failed at a trusted end: the same outcome as a compiled rule that fails on arrival (status unknown),
-		// not "incomplete" (the direction ended; nothing more can arrive)
+		// the label's payload clauses (and any frame still waiting) failed at a trusted end: the same outcome as a compiled
+		// rule that fails on arrival (status unknown), not "incomplete" (the direction ended; nothing more can arrive)
 		events, _ := in.failed(parsing.Unsupported("stream outside the compiled rule"))
 		return events
 	}
