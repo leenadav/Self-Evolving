@@ -233,13 +233,16 @@ class Nesting(unittest.TestCase):
         self.assertEqual(a["late_engines"], ["t-own"])
         t = tok(fam)
         names = [n for n, _, _ in nested.BUDGETS]
-        self.assertEqual(a["points"], names + [n + nested.REF for n in names if n != nested.BASE_POINT])
+        self.assertEqual(a["points"], names + [n + nested.REF for n in names])
+        bud = {n: b for n, b, _ in nested.BUDGETS}
         for point in a["points"]:
             self.assertEqual(a["picks"][point][t], b["picks"][point][t])
             self.assertEqual(a["inner"][point][t], b["inner"][point][t])
             for fo, cfg in a["picks"][point].items():
                 if point.endswith(nested.REF):
                     self.assertEqual((cfg[0], cfg[3]), ("t-base", 0))
+                elif bud[point] > bud[nested.BASE_POINT]:
+                    self.assertEqual(cfg[3], 0)
                 else:
                     self.assertEqual(cfg[:3], a["picks"][nested.BASE_POINT][fo][:3])
                     self.assertIn(cfg[3], nested.GATES)

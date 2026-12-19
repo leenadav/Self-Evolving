@@ -257,6 +257,12 @@ Predicted numbers (`python3 run.py --traffic <path> --inner-only`, 82 s on 4 cor
 | wide* | 78.3 / 17.5 / 0.9 | 81.5 / 13.6 / 0.8 | |
 | reference: ASTRA-Q1 (as published) | 60 / 23 / 1 | | |
 
+Added after the table: a sixth point `loose` (inner budget 40 '!' FP, picked in one stage over the whole grid, no gate):
+135.5 / 40.0 / 2.8 (conservative), 151.0 / 39.3 / 1.0 (extended). The starred series is now a complete ablation (one-stage
+pick, the menu's engines without the own-table engine, no abstention) at all six budgets: balanced* 109.4 / 25.6 / 0.3 and
+105.1 / 22.9 / 0.8, loose* 123.4 / 41.5 / 1.0 and 132.2 / 40.6 / 2.7. For comparison COVERAGE-1 stack C (as published):
+171 / 163 / 46.
+
 Reading: the low-false-positive end of the frontier is reached by NOT emitting rules for families with few groups, not by
 better rules for them. At about ASTRA-Q1's recall the strict point predicts 3 '!' false positives instead of 23, but every
 family with fewer than about 10 training groups gets no rule there, so the data-efficiency curve of the gated points is

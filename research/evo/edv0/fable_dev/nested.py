@@ -23,7 +23,9 @@ A MENU is (name, engines, late engines). The pick has two stages (function run):
   stage 2  at every tighter operating point the configuration is that base configuration plus a gate, and only the gate is
            picked (GATES). The tighter points therefore differ from the base point in ONE number: how many training groups
            a family needs before a rule is emitted for it.
-Reference points "<name>*" keep the one-stage pick over the grid of the menu's engines without abstention.
+           A point with a larger budget than the base point is picked like the base point (whole grid, gate 0).
+Reference points "<name>*" are the ablation: a one-stage pick over the grid of the menu's engines alone - no late (own-table)
+engine and no abstention - at the same budgets.
 """
 import importlib
 import multiprocessing
@@ -63,7 +65,7 @@ BASE_POINT = "balanced"
 GATES = (0, 2, 3, 4, 5, 6, 8, 10, 12, 16)       # minimum number of training groups for a rule to be emitted (0: no gate)
 REF = "*"                                       # suffix of the reference points (one-stage pick, no abstention)
 # name, max inner '!' FP, max inner other-family FP (pooled over the 21 inner families)
-BUDGETS = (("tight", 2, 1), ("strict", 4, 1), ("mid", 9, 1), ("wide", 15, 1), ("balanced", 21, 1))
+BUDGETS = (("tight", 2, 1), ("strict", 4, 1), ("mid", 9, 1), ("wide", 15, 1), ("balanced", 21, 1), ("loose", 40, 1))
 SIZES = (1, 2, 3, 5)
 PERMUTE_SEED = 20261218
 KEYS = ("tp", "n", "fpb", "nb", "fpo", "no", "fpb_own", "units", "abst")
@@ -193,7 +195,7 @@ def run(path, engines=DEFAULT_ENGINES, procs=4, permute_seed=None, inner_only=Fa
     late = tuple(e for e in late if e not in engines)
     cfgs_ref, cfgs_all = grid(engines), grid(tuple(engines) + late)
     bud = {name: (mb, mo) for name, mb, mo in BUDGETS}
-    points = [name for name, _, _ in BUDGETS] + [name + REF for name, _, _ in BUDGETS if name != BASE_POINT]
+    points = [name for name, _, _ in BUDGETS] + [name + REF for name, _, _ in BUDGETS]
     nt = len(B.targets)
     pool = multiprocessing.get_context("fork").Pool(procs) if procs > 1 else None
     try:
@@ -216,10 +218,12 @@ def run(path, engines=DEFAULT_ENGINES, procs=4, permute_seed=None, inner_only=Fa
             res["picks"][point], res["inner"][point], res["predicted_per"][point] = {}, {}, {}
             pred = [0.0, 0.0, 0.0]
             for fo in toks:
-                if point == BASE_POINT:
-                    cfg, sc = base[fo]
-                elif point.endswith(REF):
+                if point.endswith(REF):                 # ablation: one stage, the menu's engines alone, no gate
                     cfg, sc = pick(tables[fo], cfgs_ref, mb, mo)
+                elif point == BASE_POINT:
+                    cfg, sc = base[fo]
+                elif mb > bud[BASE_POINT][0]:           # looser than the base point: one stage over the whole grid, no gate
+                    cfg, sc = pick(tables[fo], cfgs_all, mb, mo)
                 else:                                   # stage 2: the base configuration, only the gate is picked
                     cfg, sc = pick(tables[fo], [base[fo][0][:3] + (u,) for u in GATES], mb, mo)
                 picks[point][fo] = cfg
