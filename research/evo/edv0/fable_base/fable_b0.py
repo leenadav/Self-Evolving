@@ -183,6 +183,12 @@ def main(argv=None):
         raise SystemExit("--rule without --final-pass: refused")
     if a.final_pass is not None and (not a.rule or sha(a.rule) != a.final_pass):
         raise SystemExit("--final-pass needs --rule whose sha256 equals the given sha: refused")
+    if a.final_pass is not None:
+        man_path = os.path.join(a.out, "manifest.jsonl")
+        done = os.path.exists(os.path.join(a.out, "result_final.json")) or (
+            os.path.exists(man_path) and any(json.loads(x).get("mode") == "final" for x in open(man_path) if x.strip()))
+        if done:
+            raise SystemExit("a final pass already exists in %s (SPLIT.md §2.2-2.3: one pass): refused" % a.out)
     here = os.path.dirname(os.path.abspath(__file__))
     fable_dev = os.path.abspath(a.fable_dev)
     split_sha = check_split(a.split)

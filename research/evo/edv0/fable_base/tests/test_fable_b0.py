@@ -46,6 +46,23 @@ class SplitTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             F.main(base + ["--rule", rule])
 
+    def test_second_final_pass_is_refused(self):
+        rule = self.write("rule\n")
+        out = tempfile.mkdtemp()
+        self.addCleanup(lambda: [os.remove(os.path.join(out, f)) for f in os.listdir(out)] and None)
+        base = ["--fable-dev", ".", "--traffic", "t", "--split", self.write(split_text()), "--out", out,
+                "--final-pass", F.sha(rule), "--rule", rule]
+        with open(os.path.join(out, "manifest.jsonl"), "w") as f:
+            f.write(json.dumps({"mode": "final"}) + "\n")
+        with self.assertRaises(SystemExit) as cm:
+            F.main(base)
+        self.assertIn("already exists", str(cm.exception))
+        os.remove(os.path.join(out, "manifest.jsonl"))
+        open(os.path.join(out, "result_final.json"), "w").close()
+        with self.assertRaises(SystemExit) as cm:
+            F.main(base)
+        self.assertIn("already exists", str(cm.exception))
+
     def test_keep_only_drops_other_families(self):
         r = {"engines": [], "late_engines": [], "base_point": "b", "gates": [], "points": ["p"], "taus": [], "budgets": [],
              "picks": {"p": {"aa": 1, "bb": 2}}, "outer": {"p": {"aa": {"tp": 1}, "bb": {"tp": 2}}},
