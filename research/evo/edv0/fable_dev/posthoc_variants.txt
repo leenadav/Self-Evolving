@@ -1,0 +1,23 @@
+POST-HOC variants, tried after the single outer pass on INNER folds only (no outer pass). Output of
+devscripts/posthoc_variants.py --own-min 2 4 8 12 --tau-scale 9 1 0.3 0.5 2 3. The settings 'own table from 2' and 'tau x 1.00'
+are the registered pipeline and reproduce the predictions of RULE.md.
+
+predicted TP / "!" FP / other FP of 266 positives (198 groups), inner folds only
+own table from  2 training groups: tight 41.5/2.0/0.0  strict 56.5/3.1/0.0  mid 71.5/7.1/0.0  wide 99.5/16.1/0.0  balanced 120.1/19.5/0.9  loose 135.5/40.0/2.8
+    picks balanced: [(('own2-plain', 2, 0.05, 0), 21), (('own2-plain', 2, 0.03, 0), 1)]
+own table from  4 training groups: tight 41.5/2.0/0.0  strict 56.5/3.1/0.0  mid 71.5/6.1/0.0  wide 98.5/15.1/0.8  balanced 117.0/18.8/0.8  loose 127.3/38.9/4.7
+    picks balanced: [(('own4-plain', 2, 0.05, 0), 19), (('own4-plain', 1, 0.075, 0), 2), (('own4-plain', 2, 0.03, 0), 1)]
+own table from  8 training groups: tight 46.9/3.0/0.0  strict 58.9/4.0/0.0  mid 80.7/10.0/0.0  wide 83.7/12.9/0.1  balanced 107.8/20.4/0.9  loose 125.3/37.8/3.3
+    picks balanced: [(('own8-plain', 2, 0.075, 0), 11), (('own8-plain', 2, 0.05, 0), 8), (('own8-plain', 2, 0.1, 0), 2)]
+own table from 12 training groups: tight 36.0/5.0/0.0  strict 40.0/7.0/0.0  mid 60.4/11.1/0.0  wide 82.4/18.2/0.1  balanced 106.4/24.5/0.9  loose 121.8/38.7/1.1
+    picks balanced: [(('own12-plain', 2, 0.075, 0), 9), (('own12-plain', 2, 0.1, 0), 8), (('own12-plain', 1, 0.1, 0), 2)]
+tau x 1.00 below 9 training groups: tight 41.5/2.0/0.0  strict 56.5/3.1/0.0  mid 71.5/7.1/0.0  wide 99.5/16.1/0.0  balanced 120.1/19.5/0.9  loose 135.5/40.0/2.8
+    picks balanced: [(('own-plain', 2, 0.05, 0), 21), (('own-plain', 2, 0.03, 0), 1)]
+tau x 0.30 below 9 training groups: tight 32.0/3.0/0.0  strict 41.0/4.0/0.0  mid 54.0/7.0/0.0  wide 83.0/17.1/0.0  balanced 104.0/21.6/1.0  loose 133.1/39.3/2.8
+    picks balanced: [(('own-plain', 2, 0.15, 0), 16), (('own-plain', 2, 0.075, 0), 3), (('own-plain', 2, 0.1, 0), 1)]
+tau x 0.50 below 9 training groups: tight 34.0/3.0/0.0  strict 46.0/4.0/0.0  mid 58.0/11.7/0.0  wide 84.0/21.8/0.0  balanced 107.7/26.2/0.9  loose 133.1/39.3/2.8
+    picks balanced: [(('own-plain', 2, 0.1, 0), 16), (('own-plain', 2, 0.05, 0), 4), (('gt-plain', 2, 0.1, 0), 1)]
+tau x 2.00 below 9 training groups: tight 41.7/4.2/0.0  strict 53.7/7.5/0.0  mid 68.7/9.5/0.0  wide 103.6/16.5/0.0  balanced 119.2/23.8/0.9  loose 124.8/34.2/1.3
+    picks balanced: [(('own-plain', 2, 0.02, 0), 11), (('own-plain', 1, 0.05, 0), 8), (('own-plain', 2, 0.03, 0), 2)]
+tau x 3.00 below 9 training groups: tight 41.0/2.0/0.0  strict 44.0/3.0/0.0  mid 69.0/6.1/0.0  wide 108.0/12.9/0.0  balanced 118.9/21.5/0.9  loose 124.8/28.7/1.1
+    picks balanced: [(('own-plain', 2, 0.03, 0), 9), (('own-plain', 1, 0.03, 0), 7), (('own-plain', 2, 0.02, 0), 6)]

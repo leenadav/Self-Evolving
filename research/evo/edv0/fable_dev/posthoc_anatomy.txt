@@ -1,0 +1,1186 @@
+POST-HOC anatomy of the outer errors. Written after the single outer pass; nothing was selected with it.
+Output of devscripts/outer_anatomy.py for nine settings (tokens, kind codes of the atom language and counts only).
+Hindsight ceilings look at the held-out positives: bounds, not results.
+
+########## conservative_balanced_g0
+menu conservative, point balanced, training groups all: TP 120 / 266, "!" FP 20, other FP 1, folds without a rule 0
+rules 110; per rule: 32.0 trusted invariants, 3.2 cover invariants, 121.1 mined invariants left out
+
+missed positives: 146
+  by part of the rule
+    violates only cover invariants             86
+    violates only trusted invariants           34
+    violates both                              26
+  by number of violated invariants
+    1                                          51
+    3-5                                        45
+    2                                          37
+    6 or more                                  13
+  by kind of a violated invariant (a positive counts once per kind)
+    b                                          63
+    e                                          43
+    kif                                        29
+    bm                                         18
+    tlvT                                       16
+    lmin                                       13
+    tlvB                                       10
+    lf                                          6
+    t.ushape                                    4
+    tlvL                                        4
+    tlvK                                        4
+    tlvN                                        4
+    lmax                                        3
+    lset                                        3
+    t.ec                                        3
+    tlv                                         3
+    t.cmin                                      2
+    t.tok1                                      2
+    t.upunct                                    2
+    tlvg                                        2
+    t.bc                                        2
+    tr                                          2
+    tlvM                                        2
+    t.pmin                                      1
+    t.shp1                                      1
+    t.ngrp                                      1
+    t.out                                       1
+    t.bigram                                    1
+    t.tcnt                                      1
+    t.cset                                      1
+  missed by exactly one invariant, by kind / part
+    b / cover                                  12
+    lmin / cover                                7
+    tlvT / cover                                5
+    kif / trusted                               5
+    bm / cover                                  3
+    tlvB / cover                                3
+    lmax / trusted                              2
+    tlvL / cover                                2
+    kif / cover                                 2
+    tlv / trusted                               2
+    t.ushape / trusted                          2
+    b / trusted                                 1
+    tlvg / trusted                              1
+    t.upunct / trusted                          1
+    t.bc / cover                                1
+    lf / cover                                  1
+    tlvT / trusted                              1
+
+false positives: 21
+    other "!" row / a mined invariant left out of the rule rejects it                            10
+    "!" row in a group of the family's own positives / a mined invariant left out of the rule rejects it    8
+    "!" row in a group of the family's own positives / no mined invariant rejects it              2
+    row of another label / a mined invariant left out of the rule rejects it                      1
+  adding the most reliable rejecting invariant: {'no held-out positive lost': 17, 'held-out positives lost': 2}
+  (q, kind, held-out positives lost) of that invariant: [(0.064, 't.upunct', 0), (0.075, 'b', 0), (0.075, 'b', 0), (0.085, 't.ec', 0), (0.133, 'b', 0), (0.175, 'lf', 0), (0.175, 'lf', 0), (0.182, 'b', 0), (0.186, 't.upunct', 0), (0.202, 'bm', 0), (0.202, 'tlvL', 0), (0.202, 'tlvL', 2), (0.22, 'tlvT', 0), (0.222, 'e', 0), (0.24, 'kif', 1), (0.252, 'tlvL', 0), (0.252, 'tlvL', 0), (0.26, 'bm', 0), (0.522, 'e', 0)]
+
+calibration on held-out groups (one observation per invariant of a rule and held-out group)
+    cover    predicted mean q 0.207   observed violation rate 0.264   (185 of 701)
+    trusted  predicted mean q 0.021   observed violation rate 0.023   (169 of 7478)
+    cover    families with at most 8 groups: predicted 0.142   observed 0.234   (68 of 291)
+    cover    families with more than 8 groups: predicted 0.253   observed 0.285   (117 of 410)
+    trusted  families with at most 8 groups: predicted 0.023   observed 0.044   (80 of 1808)
+    trusted  families with more than 8 groups: predicted 0.021   observed 0.016   (89 of 5670)
+
+per family: token  TP/n  "!"FP  otherFP  missed  missed by a single invariant  FP with / without a rejecting invariant
+    0a12656f  32/37   0   0    5    3   0 /  0
+    0fb4af4a   1/27   0   0   26    1   0 /  0
+    14df4932  17/27   3   0   10    5   1 /  2
+    1f744acf   0/4    0   1    4    0   1 /  0
+    27db8e2f  10/18   2   0    8    5   2 /  0
+    30bc3e44   1/6    1   0    5    5   1 /  0
+    31e14d41   9/12   2   0    3    3   2 /  0
+    5804d612   3/21   0   0   18    3   0 /  0
+    5a7b3d41   1/5    0   0    4    2   0 /  0
+    6609654b   4/8    3   0    4    2   3 /  0
+    878b041a   2/4    0   0    2    2   0 /  0
+    9a881b9b   4/10   2   0    6    4   2 /  0
+    a0680e7d   0/8    1   0    8    5   1 /  0
+    a478b456   0/9    2   0    9    0   2 /  0
+    ba7bfb15   4/8    0   0    4    2   0 /  0
+    cbe2275d   3/5    0   0    2    1   0 /  0
+    d3793acf   2/6    0   0    4    1   0 /  0
+    d6f84577  15/21   0   0    6    1   0 /  0
+    dcc94faf   2/4    0   0    2    0   0 /  0
+    f07ca109   2/6    3   0    4    2   3 /  0
+    f718933d   3/13   1   0   10    4   1 /  0
+    fa10610a   5/7    0   0    2    0   0 /  0
+
+hindsight ceilings, pooled (TP / "!" FP / other FP; families at recall >= 0.90 with no false positive)
+    the registered rule                                                                          120 /  20 /   1   families  0
+    trusted invariants only (no cover)                                                           206 / 421 / 279   families  0
+    the rule plus every mined invariant valid on the held-out positives it accepts               120 /   3 /   0   families  0
+    trusted invariants plus every mined invariant valid on the held-out positives they accept    206 /  24 /   0   families  3
+    every mined invariant valid on all held-out positives                                        266 /  56 /   3   families 11
+  per family (TP/n and FP under: rule | trusted only | ceiling on trusted | ceiling at full recall)
+    0a12656f  n 37 | 32  0 | 32   0 | 32  0 | 37  0
+    0fb4af4a  n 27 |  1  0 | 25  24 | 25 14 | 27 34
+    14df4932  n 27 | 17  3 | 22   6 | 22  2 | 27  2
+    1f744acf  n  4 |  0  1 |  3  99 |  3  0 |  4  3
+    27db8e2f  n 18 | 10  2 | 17   5 | 17  0 | 18  1
+    30bc3e44  n  6 |  1  1 |  6   1 |  6  0 |  6  0
+    31e14d41  n 12 |  9  2 | 10   2 | 10  0 | 12  0
+    5804d612  n 21 |  3  0 | 15  14 | 15  3 | 21  7
+    5a7b3d41  n  5 |  1  0 |  4   2 |  4  0 |  5  0
+    6609654b  n  8 |  4  3 |  4   5 |  4  0 |  8  0
+    878b041a  n  4 |  2  0 |  3  11 |  3  1 |  4  1
+    9a881b9b  n 10 |  4  2 |  4   2 |  4  0 | 10  0
+    a0680e7d  n  8 |  0  1 |  6  48 |  6  3 |  8  3
+    a478b456  n  9 |  0  2 |  9  86 |  9  0 |  9  0
+    ba7bfb15  n  8 |  4  0 |  5  79 |  5  0 |  8  0
+    cbe2275d  n  5 |  3  0 |  4   5 |  4  0 |  5  0
+    d3793acf  n  6 |  2  0 |  4 163 |  4  0 |  6  0
+    d6f84577  n 21 | 15  0 | 16   4 | 16  0 | 21  1
+    dcc94faf  n  4 |  2  0 |  2 108 |  2  0 |  4  0
+    f07ca109  n  6 |  2  3 |  4  10 |  4  1 |  6  1
+    f718933d  n 13 |  3  1 |  6  22 |  6  0 | 13  4
+    fa10610a  n  7 |  5  0 |  5   4 |  5  0 |  7  2
+
+########## conservative_balanced_g5
+menu conservative, point balanced, training groups 5: TP 92 / 266, "!" FP 29, other FP 1, folds without a rule 0
+rules 110; per rule: 26.9 trusted invariants, 3.2 cover invariants, 119.2 mined invariants left out
+
+missed positives: 174
+  by part of the rule
+    violates only cover invariants             94
+    violates only trusted invariants           46
+    violates both                              34
+  by number of violated invariants
+    1                                          77
+    3-5                                        54
+    2                                          25
+    6 or more                                  18
+  by kind of a violated invariant (a positive counts once per kind)
+    b                                          55
+    bm                                         40
+    kif                                        34
+    e                                          34
+    lmin                                       24
+    tlvB                                       19
+    lf                                         13
+    lset                                       12
+    tlvT                                       12
+    tlvg                                        9
+    tlvK                                        8
+    lmax                                        7
+    tlvL                                        7
+    tlv                                         7
+    tlvN                                        7
+    tlvX                                        6
+    t.ec                                        3
+    t.ushape                                    3
+    t.bc                                        3
+    lmod                                        2
+    t.pmin                                      2
+    t.tok1                                      2
+    t.shp1                                      2
+    t.cmin                                      2
+    t.tcnt                                      2
+    t.upunct                                    2
+    tr                                          2
+    tlvM                                        2
+    t.ngrp                                      1
+    t.bigram                                    1
+    t.out                                       1
+    t.bal                                       1
+    t.cset                                      1
+    t.end                                       1
+    t.cls                                       1
+  missed by exactly one invariant, by kind / part
+    lmin / cover                               16
+    b / cover                                  14
+    kif / trusted                               9
+    bm / cover                                  9
+    b / trusted                                 5
+    tlvL / cover                                3
+    tlvB / cover                                3
+    tlvT / cover                                3
+    lset / cover                                2
+    e / cover                                   2
+    tlvB / trusted                              2
+    tlv / trusted                               2
+    t.ushape / trusted                          2
+    lmax / cover                                1
+    tlvg / trusted                              1
+    t.upunct / trusted                          1
+    t.bc / cover                                1
+    lf / cover                                  1
+
+false positives: 30
+    other "!" row / a mined invariant left out of the rule rejects it                            14
+    "!" row in a group of the family's own positives / a mined invariant left out of the rule rejects it   13
+    "!" row in a group of the family's own positives / no mined invariant rejects it              2
+    row of another label / a mined invariant left out of the rule rejects it                      1
+  adding the most reliable rejecting invariant: {'no held-out positive lost': 22, 'held-out positives lost': 6}
+  (q, kind, held-out positives lost) of that invariant: [(0.07, 't.cmin', 0), (0.085, 't.ec', 0), (0.086, 'b', 0), (0.086, 'b', 0), (0.104, 'b', 0), (0.104, 'b', 0), (0.111, 'lmod', 0), (0.12, 'lmin', 0), (0.12, 'lmin', 0), (0.123, 'b', 2), (0.123, 'b', 2), (0.133, 'b', 0), (0.133, 'tlvT', 0), (0.175, 'lf', 0), (0.175, 'lf', 0), (0.181, 'b', 0), (0.181, 'b', 0), (0.182, 'b', 0), (0.202, 'bm', 0), (0.202, 'tlvL', 0), (0.202, 'tlvL', 2), (0.208, 'bm', 2), (0.231, 'bm', 0), (0.231, 'bm', 0), (0.24, 'kif', 1), (0.26, 'bm', 0), (0.327, 'b', 2), (0.522, 'e', 0)]
+
+calibration on held-out groups (one observation per invariant of a rule and held-out group)
+    cover    predicted mean q 0.191   observed violation rate 0.262   (179 of 682)
+    trusted  predicted mean q 0.023   observed violation rate 0.053   (278 of 5269)
+    cover    families with at most 8 groups: predicted 0.144   observed 0.238   (66 of 277)
+    cover    families with more than 8 groups: predicted 0.224   observed 0.279   (113 of 405)
+    trusted  families with at most 8 groups: predicted 0.024   observed 0.079   (137 of 1737)
+    trusted  families with more than 8 groups: predicted 0.023   observed 0.040   (141 of 3532)
+
+per family: token  TP/n  "!"FP  otherFP  missed  missed by a single invariant  FP with / without a rejecting invariant
+    0a12656f  15/37   1   0   22   17   1 /  0
+    0fb4af4a   4/27   1   0   23    7   1 /  0
+    14df4932  14/27   4   0   13    8   2 /  2
+    1f744acf   0/4    0   1    4    0   1 /  0
+    27db8e2f   7/18   2   0   11    7   2 /  0
+    30bc3e44   1/6    1   0    5    5   1 /  0
+    31e14d41   9/12   6   0    3    3   6 /  0
+    5804d612   6/21   3   0   15    3   3 /  0
+    5a7b3d41   1/5    0   0    4    2   0 /  0
+    6609654b   4/8    3   0    4    2   3 /  0
+    878b041a   2/4    0   0    2    2   0 /  0
+    9a881b9b   3/10   1   0    7    4   1 /  0
+    a0680e7d   0/8    1   0    8    5   1 /  0
+    a478b456   0/9    2   0    9    0   2 /  0
+    ba7bfb15   4/8    0   0    4    2   0 /  0
+    cbe2275d   3/5    0   0    2    1   0 /  0
+    d3793acf   2/6    0   0    4    1   0 /  0
+    d6f84577   7/21   0   0   14    1   0 /  0
+    dcc94faf   2/4    0   0    2    0   0 /  0
+    f07ca109   2/6    3   0    4    2   3 /  0
+    f718933d   1/13   1   0   12    5   1 /  0
+    fa10610a   5/7    0   0    2    0   0 /  0
+
+hindsight ceilings, pooled (TP / "!" FP / other FP; families at recall >= 0.90 with no false positive)
+    the registered rule                                                                           92 /  29 /   1   families  0
+    trusted invariants only (no cover)                                                           186 / 594 / 403   families  0
+    the rule plus every mined invariant valid on the held-out positives it accepts                92 /   5 /   0   families  0
+    trusted invariants plus every mined invariant valid on the held-out positives they accept    186 /  41 /   0   families  2
+    every mined invariant valid on all held-out positives                                        266 /  60 /   3   families 11
+  per family (TP/n and FP under: rule | trusted only | ceiling on trusted | ceiling at full recall)
+    0a12656f  n 37 | 15  1 | 26   1 | 26  0 | 37  0
+    0fb4af4a  n 27 |  4  1 | 24  73 | 24 32 | 27 34
+    14df4932  n 27 | 14  4 | 22   9 | 22  2 | 27  2
+    1f744acf  n  4 |  0  1 |  3  99 |  3  0 |  4  3
+    27db8e2f  n 18 |  7  2 | 12   5 | 12  0 | 18  1
+    30bc3e44  n  6 |  1  1 |  6   1 |  6  0 |  6  0
+    31e14d41  n 12 |  9  6 | 10   6 | 10  0 | 12  0
+    5804d612  n 21 |  6  3 | 14 175 | 14  2 | 21 11
+    5a7b3d41  n  5 |  1  0 |  4   2 |  4  0 |  5  0
+    6609654b  n  8 |  4  3 |  4   5 |  4  0 |  8  0
+    878b041a  n  4 |  2  0 |  3  11 |  3  1 |  4  1
+    9a881b9b  n 10 |  3  1 |  4   1 |  4  0 | 10  0
+    a0680e7d  n  8 |  0  1 |  6  48 |  6  3 |  8  3
+    a478b456  n  9 |  0  2 |  9  86 |  9  0 |  9  0
+    ba7bfb15  n  8 |  4  0 |  5  79 |  5  0 |  8  0
+    cbe2275d  n  5 |  3  0 |  4   5 |  4  0 |  5  0
+    d3793acf  n  6 |  2  0 |  4 163 |  4  0 |  6  0
+    d6f84577  n 21 |  7  0 | 11  84 | 11  0 | 21  1
+    dcc94faf  n  4 |  2  0 |  2 108 |  2  0 |  4  0
+    f07ca109  n  6 |  2  3 |  4  10 |  4  1 |  6  1
+    f718933d  n 13 |  1  1 |  4  22 |  4  0 | 13  4
+    fa10610a  n  7 |  5  0 |  5   4 |  5  0 |  7  2
+
+########## conservative_balanced_g3
+menu conservative, point balanced, training groups 3: TP 80 / 266, "!" FP 31, other FP 3, folds without a rule 0
+rules 110; per rule: 16.2 trusted invariants, 4.3 cover invariants, 121.0 mined invariants left out
+
+missed positives: 186
+  by part of the rule
+    violates only cover invariants            124
+    violates both                              37
+    violates only trusted invariants           25
+  by number of violated invariants
+    1                                          81
+    3-5                                        44
+    2                                          41
+    6 or more                                  20
+  by kind of a violated invariant (a positive counts once per kind)
+    b                                          73
+    lmin                                       33
+    bm                                         33
+    kif                                        28
+    e                                          23
+    tlvL                                       22
+    tlvT                                       18
+    tlvK                                       15
+    lf                                         13
+    tlvN                                       13
+    tlvB                                       13
+    tlvg                                       10
+    t.ec                                        8
+    lset                                        6
+    tlvX                                        6
+    tlv                                         5
+    t.pmin                                      3
+    t.bc                                        3
+    lmax                                        2
+    t.shp1                                      2
+    t.cmin                                      2
+    t.tok1                                      2
+    tr                                          2
+    t.ushape                                    1
+    t.ngrp                                      1
+    t.upunct                                    1
+    t.out                                       1
+    t.bigram                                    1
+    t.tcnt                                      1
+    t.cls                                       1
+    t.cset                                      1
+    t.bal                                       1
+    t.end                                       1
+    tlvM                                        1
+  missed by exactly one invariant, by kind / part
+    b / cover                                  22
+    lmin / cover                               19
+    tlvL / cover                               12
+    b / trusted                                 4
+    kif / cover                                 4
+    t.ec / cover                                4
+    kif / trusted                               3
+    lset / cover                                2
+    bm / cover                                  2
+    tlv / cover                                 2
+    tlvB / cover                                2
+    lmax / cover                                1
+    tlvg / trusted                              1
+    t.pmin / trusted                            1
+    t.bc / cover                                1
+    lf / cover                                  1
+
+false positives: 34
+    other "!" row / a mined invariant left out of the rule rejects it                            20
+    "!" row in a group of the family's own positives / a mined invariant left out of the rule rejects it    9
+    row of another label / a mined invariant left out of the rule rejects it                      3
+    "!" row in a group of the family's own positives / no mined invariant rejects it              2
+  adding the most reliable rejecting invariant: {'no held-out positive lost': 25, 'held-out positives lost': 7}
+  (q, kind, held-out positives lost) of that invariant: [(0.032, 'b', 0), (0.067, 'kif', 0), (0.086, 'e', 2), (0.086, 'e', 2), (0.117, 't.cmin', 0), (0.12, 'b', 0), (0.12, 'b', 0), (0.123, 'tlvT', 0), (0.123, 'tlvT', 0), (0.14, 'kif', 3), (0.143, 'b', 0), (0.143, 'lf', 0), (0.143, 'lf', 0), (0.143, 'lf', 0), (0.175, 'lf', 0), (0.175, 'lf', 0), (0.2, 'lmin', 0), (0.202, 'bm', 0), (0.202, 'tlvL', 0), (0.202, 'tlvL', 2), (0.243, 'b', 0), (0.25, 'lmin', 0), (0.25, 'lmin', 0), (0.275, 'bm', 0), (0.275, 'bm', 0), (0.275, 'bm', 0), (0.3, 'bm', 1), (0.364, 'b', 0), (0.364, 'b', 0), (0.386, 'e', 2), (0.386, 'e', 2), (0.671, 'e', 0)]
+
+calibration on held-out groups (one observation per invariant of a rule and held-out group)
+    cover    predicted mean q 0.145   observed violation rate 0.265   (219 of 827)
+    trusted  predicted mean q 0.018   observed violation rate 0.076   (294 of 3862)
+    cover    families with at most 8 groups: predicted 0.130   observed 0.237   (81 of 342)
+    cover    families with more than 8 groups: predicted 0.155   observed 0.285   (138 of 485)
+    trusted  families with at most 8 groups: predicted 0.019   observed 0.077   (87 of 1132)
+    trusted  families with more than 8 groups: predicted 0.017   observed 0.076   (207 of 2730)
+
+per family: token  TP/n  "!"FP  otherFP  missed  missed by a single invariant  FP with / without a rejecting invariant
+    0a12656f  15/37   2   2   22   22   4 /  0
+    0fb4af4a   1/27   1   0   26   13   1 /  0
+    14df4932  19/27   3   0    8    7   1 /  2
+    1f744acf   0/4    0   1    4    0   1 /  0
+    27db8e2f   0/18   0   0   18    3   0 /  0
+    30bc3e44   1/6    1   0    5    5   1 /  0
+    31e14d41   9/12   8   0    3    3   8 /  0
+    5804d612   3/21   2   0   18    0   2 /  0
+    5a7b3d41   1/5    0   0    4    2   0 /  0
+    6609654b   4/8    2   0    4    0   2 /  0
+    878b041a   2/4    0   0    2    2   0 /  0
+    9a881b9b   2/10   1   0    8    5   1 /  0
+    a0680e7d   0/8    1   0    8    5   1 /  0
+    a478b456   0/9    1   0    9    0   1 /  0
+    ba7bfb15   4/8    0   0    4    2   0 /  0
+    cbe2275d   3/5    0   0    2    1   0 /  0
+    d3793acf   0/6    2   0    6    3   2 /  0
+    d6f84577   2/21   0   0   19    6   0 /  0
+    dcc94faf   2/4    0   0    2    0   0 /  0
+    f07ca109   2/6    3   0    4    2   3 /  0
+    f718933d   3/13   2   0   10    0   2 /  0
+    fa10610a   7/7    2   0    0    0   2 /  0
+
+hindsight ceilings, pooled (TP / "!" FP / other FP; families at recall >= 0.90 with no false positive)
+    the registered rule                                                                           80 /  31 /   3   families  0
+    trusted invariants only (no cover)                                                           204 / 1502 / 1049   families  0
+    the rule plus every mined invariant valid on the held-out positives it accepts                80 /   7 /   0   families  0
+    trusted invariants plus every mined invariant valid on the held-out positives they accept    204 /  56 /   0   families  3
+    every mined invariant valid on all held-out positives                                        266 /  81 /   4   families  8
+  per family (TP/n and FP under: rule | trusted only | ceiling on trusted | ceiling at full recall)
+    0a12656f  n 37 | 15  4 | 35   6 | 35  1 | 37  1
+    0fb4af4a  n 27 |  1  1 | 27 166 | 27 40 | 27 40
+    14df4932  n 27 | 19  3 | 27  31 | 27  5 | 27  5
+    1f744acf  n  4 |  0  1 |  3  99 |  3  0 |  4  3
+    27db8e2f  n 18 |  0  0 |  4  50 |  4  0 | 18  6
+    30bc3e44  n  6 |  1  1 |  6   7 |  6  0 |  6  0
+    31e14d41  n 12 |  9  8 | 12  31 | 12  2 | 12  2
+    5804d612  n 21 |  3  2 | 12 299 | 12  1 | 21 11
+    5a7b3d41  n  5 |  1  0 |  4  10 |  4  0 |  5  1
+    6609654b  n  8 |  4  2 |  4   2 |  4  0 |  8  0
+    878b041a  n  4 |  2  0 |  3  11 |  3  1 |  4  1
+    9a881b9b  n 10 |  2  1 |  7  15 |  7  0 | 10  0
+    a0680e7d  n  8 |  0  1 |  6 140 |  6  3 |  8  3
+    a478b456  n  9 |  0  1 |  9 256 |  9  0 |  9  0
+    ba7bfb15  n  8 |  4  0 |  5 196 |  5  0 |  8  0
+    cbe2275d  n  5 |  3  0 |  5  37 |  5  0 |  5  0
+    d3793acf  n  6 |  0  2 |  5 503 |  5  0 |  6  0
+    d6f84577  n 21 |  2  0 | 13 300 | 13  0 | 21  2
+    dcc94faf  n  4 |  2  0 |  2 233 |  2  0 |  4  0
+    f07ca109  n  6 |  2  3 |  4  10 |  4  1 |  6  1
+    f718933d  n 13 |  3  2 |  4 136 |  4  0 | 13  7
+    fa10610a  n  7 |  7  2 |  7  13 |  7  2 |  7  2
+
+########## conservative_balanced_g2
+menu conservative, point balanced, training groups 2: TP 60 / 266, "!" FP 21, other FP 1, folds without a rule 0
+rules 110; per rule: 9.1 trusted invariants, 4.1 cover invariants, 117.3 mined invariants left out
+
+missed positives: 206
+  by part of the rule
+    violates only cover invariants            149
+    violates only trusted invariants           30
+    violates both                              27
+  by number of violated invariants
+    1                                          71
+    2                                          67
+    3-5                                        60
+    6 or more                                   8
+  by kind of a violated invariant (a positive counts once per kind)
+    b                                         104
+    lmin                                       37
+    lf                                         29
+    tlvL                                       23
+    lmax                                       20
+    bm                                         16
+    tlvN                                       16
+    tlv                                        14
+    tlvT                                       14
+    tlvB                                       13
+    tlvK                                       13
+    e                                          12
+    t.upunct                                    5
+    t.bc                                        5
+    tlvg                                        5
+    tlvM                                        4
+    lmod                                        4
+    t.ushape                                    4
+    t.cset                                      4
+    t.pmin                                      3
+    t.ec                                        2
+    kif                                         2
+    t.bigram                                    2
+    t.cls                                       2
+    tr                                          2
+    t.ngrp                                      1
+    t.tcnt                                      1
+    t.out                                       1
+  missed by exactly one invariant, by kind / part
+    lmin / cover                               19
+    b / cover                                  19
+    bm / cover                                  7
+    tlvL / cover                                5
+    lf / cover                                  4
+    b / trusted                                 3
+    tlv / cover                                 3
+    lmax / cover                                2
+    t.pmin / cover                              2
+    t.cset / trusted                            2
+    tlvB / cover                                2
+    tlvg / trusted                              1
+    t.bc / cover                                1
+    t.ushape / trusted                          1
+
+false positives: 22
+    other "!" row / a mined invariant left out of the rule rejects it                            13
+    "!" row in a group of the family's own positives / a mined invariant left out of the rule rejects it    7
+    "!" row in a group of the family's own positives / no mined invariant rejects it              1
+    row of another label / a mined invariant left out of the rule rejects it                      1
+  adding the most reliable rejecting invariant: {'no held-out positive lost': 16, 'held-out positives lost': 5}
+  (q, kind, held-out positives lost) of that invariant: [(0.06, 'b', 0), (0.06, 't.tok1', 0), (0.06, 't.ushape', 1), (0.06, 't.ushape', 1), (0.102, 'tlvL', 0), (0.113, 'tlvB', 0), (0.117, 'tlvL', 0), (0.117, 'tlvL', 0), (0.15, 'b', 0), (0.167, 'b', 0), (0.17, 'e', 0), (0.17, 'e', 2), (0.17, 'e', 2), (0.175, 'lf', 0), (0.175, 'lf', 0), (0.175, 'tlv', 0), (0.202, 'bm', 0), (0.202, 't.uword', 0), (0.202, 'tlvL', 0), (0.202, 'tlvL', 2), (0.3, 'b', 0)]
+
+calibration on held-out groups (one observation per invariant of a rule and held-out group)
+    cover    predicted mean q 0.180   observed violation rate 0.336   (264 of 785)
+    trusted  predicted mean q 0.015   observed violation rate 0.049   (91 of 1843)
+    cover    families with at most 8 groups: predicted 0.148   observed 0.303   (106 of 350)
+    cover    families with more than 8 groups: predicted 0.205   observed 0.363   (158 of 435)
+    trusted  families with at most 8 groups: predicted 0.019   observed 0.069   (49 of 710)
+    trusted  families with more than 8 groups: predicted 0.013   observed 0.037   (42 of 1133)
+
+per family: token  TP/n  "!"FP  otherFP  missed  missed by a single invariant  FP with / without a rejecting invariant
+    0a12656f  11/37   1   0   26   21   1 /  0
+    0fb4af4a   0/27   0   0   27    8   0 /  0
+    14df4932  18/27   2   0    9    2   1 /  1
+    1f744acf   0/4    0   1    4    0   1 /  0
+    27db8e2f   0/18   2   0   18    1   2 /  0
+    30bc3e44   1/6    1   0    5    5   1 /  0
+    31e14d41   1/12   0   0   11    2   0 /  0
+    5804d612   2/21   0   0   19    4   0 /  0
+    5a7b3d41   0/5    0   0    5    3   0 /  0
+    6609654b   4/8    2   0    4    0   2 /  0
+    878b041a   2/4    0   0    2    2   0 /  0
+    9a881b9b   5/10   3   0    5    3   3 /  0
+    a0680e7d   0/8    2   0    8    5   2 /  0
+    a478b456   0/9    0   0    9    0   0 /  0
+    ba7bfb15   5/8    0   0    3    2   0 /  0
+    cbe2275d   2/5    0   0    3    2   0 /  0
+    d3793acf   1/6    1   0    5    2   1 /  0
+    d6f84577   1/21   0   0   20    2   0 /  0
+    dcc94faf   1/4    1   0    3    0   1 /  0
+    f07ca109   2/6    3   0    4    2   3 /  0
+    f718933d   0/13   1   0   13    2   1 /  0
+    fa10610a   4/7    2   0    3    3   2 /  0
+
+hindsight ceilings, pooled (TP / "!" FP / other FP; families at recall >= 0.90 with no false positive)
+    the registered rule                                                                           60 /  21 /   1   families  0
+    trusted invariants only (no cover)                                                           209 / 1931 / 1332   families  0
+    the rule plus every mined invariant valid on the held-out positives it accepts                60 /   4 /   0   families  0
+    trusted invariants plus every mined invariant valid on the held-out positives they accept    209 /  72 /   8   families  1
+    every mined invariant valid on all held-out positives                                        266 /  96 /  12   families  6
+  per family (TP/n and FP under: rule | trusted only | ceiling on trusted | ceiling at full recall)
+    0a12656f  n 37 | 11  1 | 33   6 | 33  1 | 37  1
+    0fb4af4a  n 27 |  0  0 | 27 166 | 27 43 | 27 43
+    14df4932  n 27 | 18  2 | 26  32 | 26  5 | 27  5
+    1f744acf  n  4 |  0  1 |  2  34 |  2  0 |  4  3
+    27db8e2f  n 18 |  0  2 |  6  79 |  6  0 | 18  6
+    30bc3e44  n  6 |  1  1 |  6   7 |  6  0 |  6  0
+    31e14d41  n 12 |  1  0 |  9  61 |  9  2 | 12  2
+    5804d612  n 21 |  2  0 | 15 296 | 15  3 | 21 13
+    5a7b3d41  n  5 |  0  0 |  4   7 |  4  1 |  5  1
+    6609654b  n  8 |  4  2 |  4 106 |  4  0 |  8  0
+    878b041a  n  4 |  2  0 |  3   7 |  3  1 |  4  1
+    9a881b9b  n 10 |  5  3 |  6  21 |  6  1 | 10  1
+    a0680e7d  n  8 |  0  2 |  7 150 |  7  3 |  8  3
+    a478b456  n  9 |  0  0 |  8 157 |  8  0 |  9  0
+    ba7bfb15  n  8 |  5  0 |  6 189 |  6  0 |  8  0
+    cbe2275d  n  5 |  2  0 |  4  27 |  4  0 |  5  0
+    d3793acf  n  6 |  1  1 |  5 531 |  5  0 |  6  2
+    d6f84577  n 21 |  1  0 | 21 770 | 21 17 | 21 17
+    dcc94faf  n  4 |  1  1 |  1 162 |  1  0 |  4  0
+    f07ca109  n  6 |  2  3 |  4  13 |  4  1 |  6  1
+    f718933d  n 13 |  0  1 |  5 429 |  5  0 | 13  7
+    fa10610a  n  7 |  4  2 |  7  13 |  7  2 |  7  2
+
+########## conservative_balanced_g1
+menu conservative, point balanced, training groups 1: TP 32 / 266, "!" FP 17, other FP 4, folds without a rule 0
+rules 110; per rule: 1.3 trusted invariants, 8.2 cover invariants, 58.7 mined invariants left out
+
+missed positives: 234
+  by part of the rule
+    violates only cover invariants            221
+    violates both                              12
+    violates only trusted invariants            1
+  by number of violated invariants
+    1                                          97
+    3-5                                        56
+    2                                          52
+    6 or more                                  29
+  by kind of a violated invariant (a positive counts once per kind)
+    lmin                                      117
+    b                                         115
+    e                                          55
+    lmax                                       52
+    t.cmin                                     13
+    tr                                         11
+    t.bc                                        4
+    t.ngrp                                      4
+    t.ushape                                    4
+    t.bal                                       4
+    t.plen                                      3
+    t.uword                                     3
+    t.pmin                                      2
+    t.shp1                                      2
+    t.out                                       1
+    t.tcnt                                      1
+    t.end                                       1
+    t.upunct                                    1
+  missed by exactly one invariant, by kind / part
+    lmin / cover                               60
+    lmax / cover                               16
+    b / cover                                  11
+    t.cmin / cover                              6
+    t.ushape / cover                            1
+    t.bal / cover                               1
+    t.shp1 / cover                              1
+    tr / trusted                                1
+
+false positives: 21
+    other "!" row / a mined invariant left out of the rule rejects it                            15
+    row of another label / a mined invariant left out of the rule rejects it                      4
+    "!" row in a group of the family's own positives / a mined invariant left out of the rule rejects it    2
+  adding the most reliable rejecting invariant: {'held-out positives lost': 6, 'no held-out positive lost': 15}
+  (q, kind, held-out positives lost) of that invariant: [(0.204, 'b', 1), (0.204, 'b', 1), (0.222, 'b', 1), (0.24, 'tlvB', 2), (0.3, 'b', 0), (0.3, 'b', 0), (0.3, 'b', 0), (0.3, 'b', 0), (0.444, 'e', 0), (0.444, 'e', 1), (0.5, 'lmax', 0), (0.5, 'lmax', 0), (0.5, 'lmax', 1), (0.5, 'lmin', 0), (0.5, 'lmin', 0), (0.5, 'lmin', 0), (0.5, 'lmin', 0), (0.5, 'lmin', 0), (0.5, 'lmin', 0), (0.533, 'b', 0), (0.533, 'b', 0)]
+
+calibration on held-out groups (one observation per invariant of a rule and held-out group)
+    cover    predicted mean q 0.300   observed violation rate 0.306   (440 of 1437)
+    trusted  predicted mean q 0.042   observed violation rate 0.047   (11 of 236)
+    cover    families with at most 8 groups: predicted 0.270   observed 0.293   (220 of 751)
+    cover    families with more than 8 groups: predicted 0.333   observed 0.321   (220 of 686)
+    trusted  families with at most 8 groups: predicted 0.035   observed 0.038   (5 of 133)
+    trusted  families with more than 8 groups: predicted 0.050   observed 0.058   (6 of 103)
+
+per family: token  TP/n  "!"FP  otherFP  missed  missed by a single invariant  FP with / without a rejecting invariant
+    0a12656f   9/37   4   2   28   22   6 /  0
+    0fb4af4a   0/27   1   0   27   21   1 /  0
+    14df4932  12/27   0   0   15    1   0 /  0
+    1f744acf   0/4    0   0    4    1   0 /  0
+    27db8e2f   1/18   1   0   17    5   1 /  0
+    30bc3e44   1/6    2   2    5    3   4 /  0
+    31e14d41   0/12   4   0   12    1   4 /  0
+    5804d612   0/21   0   0   21   12   0 /  0
+    5a7b3d41   1/5    1   0    4    2   1 /  0
+    6609654b   0/8    0   0    8    5   0 /  0
+    878b041a   0/4    1   0    4    3   1 /  0
+    9a881b9b   2/10   0   0    8    5   0 /  0
+    a0680e7d   0/8    0   0    8    6   0 /  0
+    a478b456   0/9    1   0    9    0   1 /  0
+    ba7bfb15   2/8    0   0    6    1   0 /  0
+    cbe2275d   0/5    0   0    5    1   0 /  0
+    d3793acf   0/6    1   0    6    0   1 /  0
+    d6f84577   1/21   0   0   20    1   0 /  0
+    dcc94faf   0/4    0   0    4    1   0 /  0
+    f07ca109   2/6    1   0    4    1   1 /  0
+    f718933d   0/13   0   0   13    3   0 /  0
+    fa10610a   1/7    0   0    6    2   0 /  0
+
+hindsight ceilings, pooled (TP / "!" FP / other FP; families at recall >= 0.90 with no false positive)
+    the registered rule                                                                           32 /  17 /   4   families  0
+    trusted invariants only (no cover)                                                           253 / 6368 / 4484   families  0
+    the rule plus every mined invariant valid on the held-out positives it accepts                32 /   2 /   0   families  0
+    trusted invariants plus every mined invariant valid on the held-out positives they accept    253 / 260 /  63   families  2
+    every mined invariant valid on all held-out positives                                        266 / 477 / 239   families  4
+  per family (TP/n and FP under: rule | trusted only | ceiling on trusted | ceiling at full recall)
+    0a12656f  n 37 |  9  6 | 37 156 | 37  3 | 37  3
+    0fb4af4a  n 27 |  0  1 | 27 166 | 27 47 | 27 47
+    14df4932  n 27 | 12  0 | 27 772 | 27  6 | 27  6
+    1f744acf  n  4 |  0  0 |  3 165 |  3  5 |  4  8
+    27db8e2f  n 18 |  1  1 | 18 588 | 18 70 | 18 70
+    30bc3e44  n  6 |  1  4 |  6 600 |  6  0 |  6  0
+    31e14d41  n 12 |  0  4 | 12 594 | 12  2 | 12  2
+    5804d612  n 21 |  0  0 | 21 585 | 21 62 | 21 62
+    5a7b3d41  n  5 |  1  1 |  5 572 |  5  1 |  5  1
+    6609654b  n  8 |  0  0 |  7 310 |  7  0 |  8  0
+    878b041a  n  4 |  0  1 |  4 602 |  4  2 |  4  2
+    9a881b9b  n 10 |  2  0 | 10 513 | 10  2 | 10  2
+    a0680e7d  n  8 |  0  0 |  8 598 |  8  5 |  8  5
+    a478b456  n  9 |  0  1 |  9 597 |  9  4 |  9  4
+    ba7bfb15  n  8 |  2  0 |  8 598 |  8  0 |  8  0
+    cbe2275d  n  5 |  0  0 |  5 601 |  5  5 |  5  5
+    d3793acf  n  6 |  0  1 |  6 600 |  6  6 |  6  6
+    d6f84577  n 21 |  1  0 | 13 263 | 13 82 | 21 472
+    dcc94faf  n  4 |  0  0 |  1 227 |  1  0 |  4  0
+    f07ca109  n  6 |  2  1 |  6 600 |  6  1 |  6  1
+    f718933d  n 13 |  0  0 | 13 546 | 13 18 | 13 18
+    fa10610a  n  7 |  1  0 |  7 599 |  7  2 |  7  2
+
+########## conservative_loose_g0
+menu conservative, point loose, training groups all: TP 136 / 266, "!" FP 41, other FP 3, folds without a rule 0
+rules 110; per rule: 11.8 trusted invariants, 6.1 cover invariants, 138.4 mined invariants left out
+
+missed positives: 130
+  by part of the rule
+    violates only cover invariants            108
+    violates both                              14
+    violates only trusted invariants            8
+  by number of violated invariants
+    1                                          54
+    3-5                                        43
+    2                                          26
+    6 or more                                   7
+  by kind of a violated invariant (a positive counts once per kind)
+    b                                          59
+    e                                          41
+    bm                                         17
+    tlvT                                       16
+    lmin                                       13
+    kif                                        13
+    tlvB                                        8
+    t.ushape                                    4
+    tlvL                                        4
+    lset                                        3
+    t.ec                                        3
+    tlv                                         3
+    lf                                          3
+    tlvK                                        3
+    t.cmin                                      2
+    t.tok1                                      2
+    tlvg                                        2
+    t.bc                                        2
+    tr                                          2
+    tlvM                                        2
+    t.pmin                                      1
+    t.ngrp                                      1
+    t.tcnt                                      1
+    t.out                                       1
+    t.upunct                                    1
+    t.cset                                      1
+  missed by exactly one invariant, by kind / part
+    b / cover                                  13
+    lmin / cover                                7
+    tlvT / cover                                6
+    kif / cover                                 5
+    bm / cover                                  4
+    tlvB / cover                                3
+    tlvL / cover                                3
+    tlv / cover                                 3
+    t.ushape / trusted                          2
+    t.bc / cover                                2
+    kif / trusted                               2
+    e / cover                                   1
+    tlvg / cover                                1
+    t.upunct / trusted                          1
+    lf / cover                                  1
+
+false positives: 44
+    other "!" row / a mined invariant left out of the rule rejects it                            25
+    "!" row in a group of the family's own positives / a mined invariant left out of the rule rejects it   14
+    row of another label / a mined invariant left out of the rule rejects it                      3
+    "!" row in a group of the family's own positives / no mined invariant rejects it              2
+  adding the most reliable rejecting invariant: {'no held-out positive lost': 35, 'held-out positives lost': 7}
+  (q, kind, held-out positives lost) of that invariant: [(0.006, 'lf', 0), (0.006, 'lf', 0), (0.006, 'lf', 0), (0.011, 'kif', 0), (0.011, 'kif', 0), (0.012, 'b', 0), (0.014, 'b', 0), (0.014, 'b', 0), (0.017, 'lf', 1), (0.018, 'kif', 0), (0.018, 'tlvT', 0), (0.02, 'kif', 0), (0.02, 'kif', 0), (0.02, 'kif', 0), (0.02, 'kif', 0), (0.022, 'b', 0), (0.025, 'kif', 0), (0.04, 'b', 2), (0.04, 'b', 2), (0.04, 'kif', 0), (0.04, 'kif', 1), (0.04, 'kif', 1), (0.05, 'kif', 0), (0.064, 't.upunct', 0), (0.075, 'b', 0), (0.075, 'b', 0), (0.085, 't.ec', 0), (0.133, 'b', 0), (0.175, 'lf', 0), (0.175, 'lf', 0), (0.182, 'b', 0), (0.186, 't.upunct', 0), (0.202, 'bm', 0), (0.202, 'tlvL', 0), (0.202, 'tlvL', 2), (0.22, 'tlvT', 0), (0.222, 'e', 0), (0.24, 'kif', 1), (0.252, 'tlvL', 0), (0.252, 'tlvL', 0), (0.26, 'bm', 0), (0.522, 'e', 0)]
+
+calibration on held-out groups (one observation per invariant of a rule and held-out group)
+    cover    predicted mean q 0.127   observed violation rate 0.169   (211 of 1252)
+    trusted  predicted mean q 0.005   observed violation rate 0.015   (38 of 2461)
+    cover    families with at most 8 groups: predicted 0.084   observed 0.158   (92 of 584)
+    cover    families with more than 8 groups: predicted 0.165   observed 0.178   (119 of 668)
+    trusted  families with at most 8 groups: predicted 0.004   observed 0.040   (22 of 550)
+    trusted  families with more than 8 groups: predicted 0.005   observed 0.008   (16 of 1911)
+
+per family: token  TP/n  "!"FP  otherFP  missed  missed by a single invariant  FP with / without a rejecting invariant
+    0a12656f  37/37   1   2    0    0   3 /  0
+    0fb4af4a   1/27   0   0   26    2   0 /  0
+    14df4932  22/27   6   0    5    5   4 /  2
+    1f744acf   0/4    0   1    4    0   1 /  0
+    27db8e2f  10/18   3   0    8    6   3 /  0
+    30bc3e44   1/6    1   0    5    5   1 /  0
+    31e14d41   9/12   9   0    3    3   9 /  0
+    5804d612   3/21   2   0   18    4   2 /  0
+    5a7b3d41   2/5    1   0    3    2   1 /  0
+    6609654b   4/8    3   0    4    2   3 /  0
+    878b041a   2/4    0   0    2    2   0 /  0
+    9a881b9b   7/10   4   0    3    1   4 /  0
+    a0680e7d   0/8    1   0    8    5   1 /  0
+    a478b456   0/9    2   0    9    0   2 /  0
+    ba7bfb15   4/8    0   0    4    2   0 /  0
+    cbe2275d   3/5    0   0    2    2   0 /  0
+    d3793acf   2/6    0   0    4    3   0 /  0
+    d6f84577  15/21   1   0    6    4   1 /  0
+    dcc94faf   2/4    0   0    2    0   0 /  0
+    f07ca109   2/6    3   0    4    2   3 /  0
+    f718933d   3/13   2   0   10    4   2 /  0
+    fa10610a   7/7    2   0    0    0   2 /  0
+
+hindsight ceilings, pooled (TP / "!" FP / other FP; families at recall >= 0.90 with no false positive)
+    the registered rule                                                                          136 /  41 /   3   families  0
+    trusted invariants only (no cover)                                                           244 / 2138 / 1550   families  0
+    the rule plus every mined invariant valid on the held-out positives it accepts               136 /   5 /   0   families  1
+    trusted invariants plus every mined invariant valid on the held-out positives they accept    244 /  52 /   1   families  8
+    every mined invariant valid on all held-out positives                                        266 /  56 /   3   families 11
+  per family (TP/n and FP under: rule | trusted only | ceiling on trusted | ceiling at full recall)
+    0a12656f  n 37 | 37  3 | 37   3 | 37  0 | 37  0
+    0fb4af4a  n 27 |  1  0 | 27 164 | 27 34 | 27 34
+    14df4932  n 27 | 22  6 | 27  10 | 27  2 | 27  2
+    1f744acf  n  4 |  0  1 |  3 104 |  3  0 |  4  3
+    27db8e2f  n 18 | 10  3 | 18 143 | 18  1 | 18  1
+    30bc3e44  n  6 |  1  1 |  6 185 |  6  0 |  6  0
+    31e14d41  n 12 |  9  9 | 12  20 | 12  0 | 12  0
+    5804d612  n 21 |  3  2 | 18  88 | 18  5 | 21  7
+    5a7b3d41  n  5 |  2  1 |  5  21 |  5  0 |  5  0
+    6609654b  n  8 |  4  3 |  4 211 |  4  0 |  8  0
+    878b041a  n  4 |  2  0 |  4  18 |  4  1 |  4  1
+    9a881b9b  n 10 |  7  4 |  8  13 |  8  0 | 10  0
+    a0680e7d  n  8 |  0  1 |  7 293 |  7  3 |  8  3
+    a478b456  n  9 |  0  2 |  9 428 |  9  0 |  9  0
+    ba7bfb15  n  8 |  4  0 |  8 458 |  8  0 |  8  0
+    cbe2275d  n  5 |  3  0 |  5 162 |  5  0 |  5  0
+    d3793acf  n  6 |  2  0 |  6 793 |  6  0 |  6  0
+    d6f84577  n 21 | 15  1 | 17  13 | 17  0 | 21  1
+    dcc94faf  n  4 |  2  0 |  2 308 |  2  0 |  4  0
+    f07ca109  n  6 |  2  3 |  4  75 |  4  1 |  6  1
+    f718933d  n 13 |  3  2 | 10 158 | 10  4 | 13  4
+    fa10610a  n  7 |  7  2 |  7  20 |  7  2 |  7  2
+
+########## extended_balanced_g0
+menu extended, point balanced, training groups all: TP 122 / 266, "!" FP 22, other FP 1, folds without a rule 0
+rules 110; per rule: 46.3 trusted invariants, 2.7 cover invariants, 119.2 mined invariants left out
+
+missed positives: 144
+  by part of the rule
+    violates only cover invariants             63
+    violates only trusted invariants           52
+    violates both                              29
+  by number of violated invariants
+    1                                          67
+    3-5                                        29
+    2                                          26
+    6 or more                                  22
+  by kind of a violated invariant (a positive counts once per kind)
+    b                                          55
+    kif                                        29
+    bm                                         19
+    e                                          18
+    tlvT                                       17
+    tlvB                                       16
+    lmin                                       13
+    t.bc                                        9
+    tlvL                                        7
+    tlvK                                        7
+    lf                                          6
+    t.e                                         5
+    t.keys                                      5
+    t.ec                                        5
+    t.ushape                                    5
+    tlvN                                        5
+    t.upunct                                    4
+    lmax                                        3
+    t.cmin                                      3
+    tlv                                         3
+    tlvM                                        3
+    t.shp1                                      2
+    t.out                                       2
+    t.tok1                                      2
+    tlvg                                        2
+    tr                                          2
+    t.top                                       1
+    t.end                                       1
+    t.pmin                                      1
+    t.ngrp                                      1
+    t.tcnt                                      1
+    t.bigram                                    1
+    t.cset                                      1
+    lset                                        1
+  missed by exactly one invariant, by kind / part
+    b / cover                                  17
+    lmin / cover                                7
+    tlvT / trusted                              6
+    kif / trusted                               5
+    t.keys / cover                              4
+    bm / cover                                  4
+    tlvB / cover                                3
+    tlvT / cover                                3
+    lmax / trusted                              2
+    t.bc / trusted                              2
+    tlvL / cover                                2
+    kif / cover                                 2
+    tlv / trusted                               2
+    t.ushape / trusted                          2
+    b / trusted                                 1
+    t.e / cover                                 1
+    t.upunct / trusted                          1
+    t.bc / cover                                1
+    lf / trusted                                1
+    tlvB / trusted                              1
+
+false positives: 23
+    other "!" row / a mined invariant left out of the rule rejects it                            12
+    "!" row in a group of the family's own positives / a mined invariant left out of the rule rejects it    8
+    "!" row in a group of the family's own positives / no mined invariant rejects it              2
+    row of another label / a mined invariant left out of the rule rejects it                      1
+  adding the most reliable rejecting invariant: {'held-out positives lost': 3, 'no held-out positive lost': 18}
+  (q, kind, held-out positives lost) of that invariant: [(0.064, 't.upunct', 0), (0.075, 'b', 0), (0.075, 'b', 0), (0.085, 't.ec', 0), (0.133, 'b', 0), (0.175, 'lf', 0), (0.175, 'lf', 0), (0.182, 'b', 0), (0.186, 't.upunct', 0), (0.202, 'bm', 0), (0.202, 'tlvL', 0), (0.202, 'tlvL', 2), (0.22, 'tlvT', 0), (0.222, 'e', 0), (0.24, 'kif', 1), (0.252, 'tlvL', 0), (0.252, 'tlvL', 0), (0.257, 't.e', 0), (0.26, 'bm', 0), (0.407, 'b', 2), (0.522, 'e', 0)]
+
+calibration on held-out groups (one observation per invariant of a rule and held-out group)
+    cover    predicted mean q 0.178   observed violation rate 0.197   (108 of 547)
+    trusted  predicted mean q 0.019   observed violation rate 0.023   (268 of 11880)
+    cover    families with at most 8 groups: predicted 0.154   observed 0.236   (59 of 250)
+    cover    families with more than 8 groups: predicted 0.199   observed 0.165   (49 of 297)
+    trusted  families with at most 8 groups: predicted 0.026   observed 0.061   (119 of 1957)
+    trusted  families with more than 8 groups: predicted 0.018   observed 0.015   (149 of 9923)
+
+per family: token  TP/n  "!"FP  otherFP  missed  missed by a single invariant  FP with / without a rejecting invariant
+    0a12656f  32/37   0   0    5    3   0 /  0
+    0fb4af4a  12/27   2   0   15    8   2 /  0
+    14df4932  17/27   3   0   10    5   1 /  2
+    1f744acf   0/4    0   1    4    0   1 /  0
+    27db8e2f  10/18   2   0    8    5   2 /  0
+    30bc3e44   1/6    1   0    5    5   1 /  0
+    31e14d41   9/12   2   0    3    3   2 /  0
+    5804d612   5/21   0   0   16    7   0 /  0
+    5a7b3d41   1/5    0   0    4    2   0 /  0
+    6609654b   4/8    3   0    4    2   3 /  0
+    878b041a   2/4    0   0    2    1   0 /  0
+    9a881b9b   4/10   2   0    6    4   2 /  0
+    a0680e7d   0/8    1   0    8    5   1 /  0
+    a478b456   0/9    2   0    9    0   2 /  0
+    ba7bfb15   4/8    0   0    4    2   0 /  0
+    cbe2275d   3/5    0   0    2    1   0 /  0
+    d3793acf   2/6    0   0    4    1   0 /  0
+    d6f84577   8/21   0   0   13    7   0 /  0
+    dcc94faf   2/4    0   0    2    0   0 /  0
+    f07ca109   2/6    3   0    4    2   3 /  0
+    f718933d   3/13   1   0   10    4   1 /  0
+    fa10610a   1/7    0   0    6    0   0 /  0
+
+hindsight ceilings, pooled (TP / "!" FP / other FP; families at recall >= 0.90 with no false positive)
+    the registered rule                                                                          122 /  22 /   1   families  0
+    trusted invariants only (no cover)                                                           185 / 235 / 154   families  0
+    the rule plus every mined invariant valid on the held-out positives it accepts               122 /   4 /   0   families  0
+    trusted invariants plus every mined invariant valid on the held-out positives they accept    185 /  11 /   0   families  3
+    every mined invariant valid on all held-out positives                                        266 /  27 /   3   families 11
+  per family (TP/n and FP under: rule | trusted only | ceiling on trusted | ceiling at full recall)
+    0a12656f  n 37 | 32  0 | 32   0 | 32  0 | 37  0
+    0fb4af4a  n 27 | 12  2 | 18   4 | 18  1 | 27  5
+    14df4932  n 27 | 17  3 | 22   6 | 22  2 | 27  2
+    1f744acf  n  4 |  0  1 |  2  91 |  2  0 |  4  3
+    27db8e2f  n 18 | 10  2 | 17   5 | 17  0 | 18  1
+    30bc3e44  n  6 |  1  1 |  6   1 |  6  0 |  6  0
+    31e14d41  n 12 |  9  2 | 10   2 | 10  0 | 12  0
+    5804d612  n 21 |  5  0 | 15  14 | 15  3 | 21  7
+    5a7b3d41  n  5 |  1  0 |  4   2 |  4  0 |  5  0
+    6609654b  n  8 |  4  3 |  4   5 |  4  0 |  8  0
+    878b041a  n  4 |  2  0 |  3   6 |  3  1 |  4  1
+    9a881b9b  n 10 |  4  2 |  4   2 |  4  0 | 10  0
+    a0680e7d  n  8 |  0  1 |  6  47 |  6  3 |  8  3
+    a478b456  n  9 |  0  2 |  9  86 |  9  0 |  9  0
+    ba7bfb15  n  8 |  4  0 |  4   2 |  4  0 |  8  0
+    cbe2275d  n  5 |  3  0 |  4   5 |  4  0 |  5  0
+    d3793acf  n  6 |  2  0 |  3  61 |  3  0 |  6  0
+    d6f84577  n 21 |  8  0 |  9   0 |  9  0 | 21  1
+    dcc94faf  n  4 |  2  0 |  2  18 |  2  0 |  4  0
+    f07ca109  n  6 |  2  3 |  4  10 |  4  1 |  6  1
+    f718933d  n 13 |  3  1 |  6  22 |  6  0 | 13  4
+    fa10610a  n  7 |  1  0 |  1   0 |  1  0 |  7  2
+
+########## conservative_balancedref_g0
+menu conservative, point balanced*, training groups all: TP 111 / 266, "!" FP 26, other FP 0, folds without a rule 0
+rules 110; per rule: 34.2 trusted invariants, 2.5 cover invariants, 119.7 mined invariants left out
+
+missed positives: 155
+  by part of the rule
+    violates only cover invariants             75
+    violates only trusted invariants           54
+    violates both                              26
+  by number of violated invariants
+    1                                          62
+    3-5                                        38
+    2                                          35
+    6 or more                                  20
+  by kind of a violated invariant (a positive counts once per kind)
+    b                                          55
+    kif                                        42
+    e                                          34
+    bm                                         28
+    tlvL                                       19
+    lmin                                       17
+    tlvB                                       16
+    tlvT                                       14
+    t.ec                                        8
+    lf                                          7
+    tlvM                                        7
+    t.ushape                                    5
+    tlvK                                        5
+    t.bc                                        4
+    tlvN                                        4
+    lmax                                        3
+    t.shp1                                      3
+    tlv                                         3
+    t.cmin                                      2
+    t.upunct                                    2
+    tlvg                                        2
+    t.cset                                      2
+    tr                                          2
+    t.pmin                                      1
+    t.ngrp                                      1
+    t.bigram                                    1
+    t.out                                       1
+    tlvX                                        1
+  missed by exactly one invariant, by kind / part
+    e / cover                                  15
+    b / cover                                  14
+    lmin / cover                                8
+    kif / trusted                               7
+    bm / cover                                  4
+    tlv / trusted                               2
+    tlvT / cover                                2
+    t.ushape / trusted                          2
+    t.ec / trusted                              2
+    tlvB / cover                                2
+    tlvg / trusted                              1
+    t.upunct / trusted                          1
+    t.bc / cover                                1
+    lf / trusted                                1
+
+false positives: 26
+    other "!" row / a mined invariant left out of the rule rejects it                            13
+    "!" row in a group of the family's own positives / a mined invariant left out of the rule rejects it   11
+    "!" row in a group of the family's own positives / no mined invariant rejects it              2
+  adding the most reliable rejecting invariant: {'no held-out positive lost': 21, 'held-out positives lost': 3}
+  (q, kind, held-out positives lost) of that invariant: [(0.062, 'b', 0), (0.094, 'b', 0), (0.094, 'b', 0), (0.125, 'b', 0), (0.125, 'b', 0), (0.142, 'b', 2), (0.142, 'b', 2), (0.175, 'lf', 0), (0.175, 'lf', 0), (0.183, 't.ec', 0), (0.186, 't.upunct', 0), (0.193, 'e', 0), (0.202, 'tlvL', 0), (0.202, 'tlvL', 2), (0.212, 'e', 0), (0.22, 'tlvT', 0), (0.225, 'b', 0), (0.232, 'bm', 0), (0.252, 'tlvL', 0), (0.252, 'tlvL', 0), (0.337, 'e', 0), (0.359, 'b', 0), (0.422, 'e', 0), (0.522, 'e', 0)]
+
+calibration on held-out groups (one observation per invariant of a rule and held-out group)
+    cover    predicted mean q 0.205   observed violation rate 0.246   (123 of 501)
+    trusted  predicted mean q 0.043   observed violation rate 0.028   (232 of 8147)
+    cover    families with at most 8 groups: predicted 0.178   observed 0.245   (53 of 216)
+    cover    families with more than 8 groups: predicted 0.225   observed 0.246   (70 of 285)
+    trusted  families with at most 8 groups: predicted 0.049   observed 0.062   (126 of 2016)
+    trusted  families with more than 8 groups: predicted 0.041   observed 0.017   (106 of 6131)
+
+per family: token  TP/n  "!"FP  otherFP  missed  missed by a single invariant  FP with / without a rejecting invariant
+    0a12656f  27/37   0   0   10    1   0 /  0
+    0fb4af4a   5/27   3   0   22   15   3 /  0
+    14df4932  22/27   6   0    5    5   4 /  2
+    1f744acf   0/4    0   0    4    1   0 /  0
+    27db8e2f   7/18   2   0   11    1   2 /  0
+    30bc3e44   1/6    1   0    5    5   1 /  0
+    31e14d41   9/12   2   0    3    3   2 /  0
+    5804d612   2/21   0   0   19    3   0 /  0
+    5a7b3d41   1/5    0   0    4    2   0 /  0
+    6609654b   3/8    3   0    5    3   3 /  0
+    878b041a   2/4    0   0    2    2   0 /  0
+    9a881b9b   1/10   0   0    9    4   0 /  0
+    a0680e7d   0/8    1   0    8    5   1 /  0
+    a478b456   0/9    2   0    9    1   2 /  0
+    ba7bfb15   4/8    0   0    4    2   0 /  0
+    cbe2275d   3/5    0   0    2    1   0 /  0
+    d3793acf   3/6    0   0    3    1   0 /  0
+    d6f84577  12/21   0   0    9    0   0 /  0
+    dcc94faf   2/4    0   0    2    0   0 /  0
+    f07ca109   2/6    3   0    4    2   3 /  0
+    f718933d   1/13   1   0   12    2   1 /  0
+    fa10610a   4/7    2   0    3    3   2 /  0
+
+hindsight ceilings, pooled (TP / "!" FP / other FP; families at recall >= 0.90 with no false positive)
+    the registered rule                                                                          111 /  26 /   0   families  0
+    trusted invariants only (no cover)                                                           186 / 241 / 132   families  0
+    the rule plus every mined invariant valid on the held-out positives it accepts               111 /   5 /   0   families  0
+    trusted invariants plus every mined invariant valid on the held-out positives they accept    186 /  26 /   0   families  2
+    every mined invariant valid on all held-out positives                                        266 /  56 /   3   families 11
+  per family (TP/n and FP under: rule | trusted only | ceiling on trusted | ceiling at full recall)
+    0a12656f  n 37 | 27  0 | 27   0 | 27  0 | 37  0
+    0fb4af4a  n 27 |  5  3 | 25  17 | 25 14 | 27 34
+    14df4932  n 27 | 22  6 | 27  11 | 27  2 | 27  2
+    1f744acf  n  4 |  0  0 |  3  42 |  3  0 |  4  3
+    27db8e2f  n 18 |  7  2 |  7   6 |  7  0 | 18  1
+    30bc3e44  n  6 |  1  1 |  6   1 |  6  0 |  6  0
+    31e14d41  n 12 |  9  2 | 10   2 | 10  0 | 12  0
+    5804d612  n 21 |  2  0 | 14  14 | 14  3 | 21  7
+    5a7b3d41  n  5 |  1  0 |  4   2 |  4  0 |  5  0
+    6609654b  n  8 |  3  3 |  4   8 |  4  0 |  8  0
+    878b041a  n  4 |  2  0 |  3  11 |  3  1 |  4  1
+    9a881b9b  n 10 |  1  0 |  1   0 |  1  0 | 10  0
+    a0680e7d  n  8 |  0  1 |  6  58 |  6  3 |  8  3
+    a478b456  n  9 |  0  2 |  9  97 |  9  0 |  9  0
+    ba7bfb15  n  8 |  4  0 |  4  14 |  4  0 |  8  0
+    cbe2275d  n  5 |  3  0 |  4  59 |  4  0 |  5  0
+    d3793acf  n  6 |  3  0 |  3   1 |  3  0 |  6  0
+    d6f84577  n 21 | 12  0 | 12   0 | 12  0 | 21  1
+    dcc94faf  n  4 |  2  0 |  2   4 |  2  0 |  4  0
+    f07ca109  n  6 |  2  3 |  4  10 |  4  1 |  6  1
+    f718933d  n 13 |  1  1 |  4   5 |  4  0 | 13  4
+    fa10610a  n  7 |  4  2 |  7  11 |  7  2 |  7  2
+
+########## conservative_balancedref_g3
+menu conservative, point balanced*, training groups 3: TP 71 / 266, "!" FP 36, other FP 2, folds without a rule 0
+rules 110; per rule: 17.8 trusted invariants, 3.0 cover invariants, 120.6 mined invariants left out
+
+missed positives: 195
+  by part of the rule
+    violates only cover invariants            100
+    violates only trusted invariants           59
+    violates both                              36
+  by number of violated invariants
+    1                                          92
+    2                                          46
+    3-5                                        44
+    6 or more                                  13
+  by kind of a violated invariant (a positive counts once per kind)
+    b                                          74
+    lmin                                       39
+    kif                                        32
+    tlvL                                       30
+    bm                                         29
+    lf                                         25
+    tlvT                                       16
+    tlvK                                       14
+    e                                          13
+    tlvB                                       13
+    tlvN                                       13
+    tlv                                        12
+    tlvg                                       10
+    t.ec                                        7
+    lmax                                        5
+    t.pmin                                      3
+    t.shp1                                      3
+    t.cmin                                      2
+    t.ushape                                    2
+    t.upunct                                    2
+    t.bc                                        2
+    tr                                          2
+    t.ngrp                                      1
+    t.out                                       1
+    t.bigram                                    1
+    t.cls                                       1
+    t.cset                                      1
+    t.end                                       1
+    t.bal                                       1
+    tlvM                                        1
+  missed by exactly one invariant, by kind / part
+    b / cover                                  22
+    lmin / cover                               21
+    tlvL / cover                               16
+    kif / trusted                               8
+    b / trusted                                 4
+    t.ec / trusted                              4
+    bm / trusted                                3
+    lmax / cover                                2
+    bm / cover                                  2
+    tlv / cover                                 2
+    tlvB / cover                                2
+    e / cover                                   1
+    tlvg / trusted                              1
+    t.upunct / trusted                          1
+    t.pmin / trusted                            1
+    t.bc / cover                                1
+    lf / trusted                                1
+
+false positives: 38
+    other "!" row / a mined invariant left out of the rule rejects it                            24
+    "!" row in a group of the family's own positives / a mined invariant left out of the rule rejects it   10
+    row of another label / a mined invariant left out of the rule rejects it                      2
+    "!" row in a group of the family's own positives / no mined invariant rejects it              2
+  adding the most reliable rejecting invariant: {'no held-out positive lost': 28, 'held-out positives lost': 8}
+  (q, kind, held-out positives lost) of that invariant: [(0.091, 'b', 0), (0.093, 't.bc', 0), (0.093, 't.bc', 0), (0.109, 'tlvK', 0), (0.109, 'tlvK', 0), (0.117, 'kif', 0), (0.12, 'b', 0), (0.12, 'b', 0), (0.12, 'lf', 0), (0.12, 'lf', 0), (0.12, 'lf', 0), (0.14, 'kif', 3), (0.175, 'lf', 0), (0.175, 'lf', 0), (0.182, 'bm', 0), (0.2, 'b', 0), (0.2, 'b', 0), (0.2, 'b', 2), (0.2, 'b', 2), (0.2, 'lmin', 0), (0.2, 'lmin', 0), (0.2, 'lmin', 0), (0.202, 'tlvL', 0), (0.202, 'tlvL', 2), (0.245, 'b', 0), (0.245, 'b', 0), (0.273, 't.ec', 2), (0.275, 'bm', 0), (0.275, 'bm', 0), (0.275, 'bm', 0), (0.37, 'bm', 1), (0.386, 'e', 0), (0.386, 'e', 0), (0.386, 'e', 2), (0.386, 'e', 2), (0.671, 'e', 0)]
+
+calibration on held-out groups (one observation per invariant of a rule and held-out group)
+    cover    predicted mean q 0.182   observed violation rate 0.290   (167 of 576)
+    trusted  predicted mean q 0.038   observed violation rate 0.053   (197 of 3696)
+    cover    families with at most 8 groups: predicted 0.177   observed 0.234   (56 of 239)
+    cover    families with more than 8 groups: predicted 0.186   observed 0.329   (111 of 337)
+    trusted  families with at most 8 groups: predicted 0.047   observed 0.075   (94 of 1256)
+    trusted  families with more than 8 groups: predicted 0.033   observed 0.042   (103 of 2440)
+
+per family: token  TP/n  "!"FP  otherFP  missed  missed by a single invariant  FP with / without a rejecting invariant
+    0a12656f  11/37   2   2   26   24   4 /  0
+    0fb4af4a   1/27   1   0   26   12   1 /  0
+    14df4932  19/27   5   0    8    7   3 /  2
+    1f744acf   0/4    0   0    4    1   0 /  0
+    27db8e2f   0/18   0   0   18    3   0 /  0
+    30bc3e44   1/6    1   0    5    5   1 /  0
+    31e14d41   8/12   7   0    4    4   7 /  0
+    5804d612   2/21   2   0   19    1   2 /  0
+    5a7b3d41   1/5    0   0    4    2   0 /  0
+    6609654b   5/8    3   0    3    1   3 /  0
+    878b041a   2/4    0   0    2    2   0 /  0
+    9a881b9b   1/10   0   0    9    6   0 /  0
+    a0680e7d   0/8    1   0    8    5   1 /  0
+    a478b456   0/9    1   0    9    2   1 /  0
+    ba7bfb15   4/8    0   0    4    2   0 /  0
+    cbe2275d   3/5    2   0    2    1   2 /  0
+    d3793acf   0/6    3   0    6    3   3 /  0
+    d6f84577   2/21   0   0   19    6   0 /  0
+    dcc94faf   2/4    0   0    2    0   0 /  0
+    f07ca109   2/6    3   0    4    2   3 /  0
+    f718933d   3/13   3   0   10    0   3 /  0
+    fa10610a   4/7    2   0    3    3   2 /  0
+
+hindsight ceilings, pooled (TP / "!" FP / other FP; families at recall >= 0.90 with no false positive)
+    the registered rule                                                                           71 /  36 /   2   families  0
+    trusted invariants only (no cover)                                                           171 / 750 / 520   families  0
+    the rule plus every mined invariant valid on the held-out positives it accepts                71 /   7 /   0   families  0
+    trusted invariants plus every mined invariant valid on the held-out positives they accept    171 /  50 /   0   families  3
+    every mined invariant valid on all held-out positives                                        266 /  81 /   4   families  8
+  per family (TP/n and FP under: rule | trusted only | ceiling on trusted | ceiling at full recall)
+    0a12656f  n 37 | 11  4 | 29   6 | 29  1 | 37  1
+    0fb4af4a  n 27 |  1  1 | 22 157 | 22 34 | 27 40
+    14df4932  n 27 | 19  5 | 27  31 | 27  5 | 27  5
+    1f744acf  n  4 |  0  0 |  3  43 |  3  0 |  4  3
+    27db8e2f  n 18 |  0  0 |  0  37 |  0  0 | 18  6
+    30bc3e44  n  6 |  1  1 |  6   6 |  6  0 |  6  0
+    31e14d41  n 12 |  8  7 | 12  46 | 12  2 | 12  2
+    5804d612  n 21 |  2  2 |  6 162 |  6  1 | 21 11
+    5a7b3d41  n  5 |  1  0 |  4   8 |  4  0 |  5  1
+    6609654b  n  8 |  5  3 |  6  19 |  6  0 |  8  0
+    878b041a  n  4 |  2  0 |  3  11 |  3  1 |  4  1
+    9a881b9b  n 10 |  1  0 |  1   0 |  1  0 | 10  0
+    a0680e7d  n  8 |  0  1 |  6 108 |  6  3 |  8  3
+    a478b456  n  9 |  0  1 |  9 113 |  9  0 |  9  0
+    ba7bfb15  n  8 |  4  0 |  4  26 |  4  0 |  8  0
+    cbe2275d  n  5 |  3  2 |  5  77 |  5  0 |  5  0
+    d3793acf  n  6 |  0  3 |  2 250 |  2  0 |  6  0
+    d6f84577  n 21 |  2  0 |  9  77 |  9  0 | 21  2
+    dcc94faf  n  4 |  2  0 |  2  54 |  2  0 |  4  0
+    f07ca109  n  6 |  2  3 |  4  10 |  4  1 |  6  1
+    f718933d  n 13 |  3  3 |  4  16 |  4  0 | 13  7
+    fa10610a  n  7 |  4  2 |  7  13 |  7  2 |  7  2

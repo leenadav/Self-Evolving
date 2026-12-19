@@ -1,0 +1,924 @@
+inner pick [tight]: predicted outer TP 41.48  '!' FP 2.05  other FP 0.00
+inner pick [strict]: predicted outer TP 56.48  '!' FP 3.14  other FP 0.00
+inner pick [mid]: predicted outer TP 71.48  '!' FP 7.14  other FP 0.00
+inner pick [wide]: predicted outer TP 99.48  '!' FP 16.14  other FP 0.00
+inner pick [balanced]: predicted outer TP 120.14  '!' FP 19.52  other FP 0.90
+inner pick [loose]: predicted outer TP 135.52  '!' FP 40.00  other FP 2.81
+inner pick [tight*]: predicted outer TP 24.05  '!' FP 4.86  other FP 0.00
+inner pick [strict*]: predicted outer TP 51.71  '!' FP 10.14  other FP 0.00
+inner pick [mid*]: predicted outer TP 70.62  '!' FP 11.33  other FP 0.76
+inner pick [wide*]: predicted outer TP 78.29  '!' FP 17.48  other FP 0.86
+inner pick [balanced*]: predicted outer TP 109.38  '!' FP 25.57  other FP 0.33
+inner pick [loose*]: predicted outer TP 123.38  '!' FP 41.48  other FP 1.05
+
+shuffled-label control: the whole procedure on row-permuted labels (seed 20261218) ...
+
+====================================================================================================
+MENU: conservative   engines: gt-plain, bucket-plain
+
+OUTER leave-one-family-out, operating point 'tight' (inner budget: '!' FP <= 2, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   32   0.86     0(  0)      0  
+  0fb4af4a  27    25    1   0.04     0(  0)      0  
+  14df4932  27    11    0   0.00     0(  0)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    4   0.22     2(  0)      0  
+  30bc3e44   6     5    0   0.00     0(  0)      0  
+  31e14d41  12     8    0   0.00     0(  0)      0  
+  5804d612  21    17    3   0.14     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    0   0.00     0(  0)      0  
+  878b041a   4     3    0   0.00     0(  0)      0  
+  9a881b9b  10     8    0   0.00     0(  0)      0  
+  a0680e7d   8     5    0   0.00     0(  0)      0  
+  a478b456   9     5    0   0.00     0(  0)      0  
+  ba7bfb15   8     5    0   0.00     0(  0)      0  
+  cbe2275d   5     5    0   0.00     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13    1   0.05     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    0   0.00     0(  0)      0  
+  f718933d  13     8    0   0.00     0(  0)      0  
+  fa10610a   7     5    0   0.00     0(  0)      0  
+  POOLED  recall 41/266 (198 units)   '!' FP 2/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 41.48  '!' FP 2.05  other FP 0.00
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'strict' (inner budget: '!' FP <= 4, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   32   0.86     0(  0)      0  
+  0fb4af4a  27    25    1   0.04     0(  0)      0  
+  14df4932  27    11    1   0.04     1(  0)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13   10   0.56     2(  0)      0  
+  30bc3e44   6     5    0   0.00     0(  0)      0  
+  31e14d41  12     8    0   0.00     0(  0)      0  
+  5804d612  21    17    3   0.14     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    0   0.00     0(  0)      0  
+  878b041a   4     3    0   0.00     0(  0)      0  
+  9a881b9b  10     8    0   0.00     0(  0)      0  
+  a0680e7d   8     5    0   0.00     0(  0)      0  
+  a478b456   9     5    0   0.00     0(  0)      0  
+  ba7bfb15   8     5    0   0.00     0(  0)      0  
+  cbe2275d   5     5    0   0.00     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13    9   0.43     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    0   0.00     0(  0)      0  
+  f718933d  13     8    0   0.00     0(  0)      0  
+  fa10610a   7     5    0   0.00     0(  0)      0  
+  POOLED  recall 56/266 (198 units)   '!' FP 3/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 56.48  '!' FP 3.14  other FP 0.00
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'mid' (inner budget: '!' FP <= 9, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   32   0.86     0(  0)      0  
+  0fb4af4a  27    25    1   0.04     0(  0)      0  
+  14df4932  27    11    4   0.15     2(  1)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13   10   0.56     2(  0)      0  
+  30bc3e44   6     5    0   0.00     0(  0)      0  
+  31e14d41  12     8    6   0.50     2(  2)      0  
+  5804d612  21    17    3   0.14     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    0   0.00     0(  0)      0  
+  878b041a   4     3    0   0.00     0(  0)      0  
+  9a881b9b  10     8    0   0.00     1(  0)      0  
+  a0680e7d   8     5    0   0.00     0(  0)      0  
+  a478b456   9     5    0   0.00     0(  0)      0  
+  ba7bfb15   8     5    0   0.00     0(  0)      0  
+  cbe2275d   5     5    0   0.00     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13   15   0.71     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    0   0.00     0(  0)      0  
+  f718933d  13     8    0   0.00     0(  0)      0  
+  fa10610a   7     5    0   0.00     0(  0)      0  
+  POOLED  recall 71/266 (198 units)   '!' FP 7/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 71.48  '!' FP 7.14  other FP 0.00
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'wide' (inner budget: '!' FP <= 15, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   32   0.86     0(  0)      0  
+  0fb4af4a  27    25    1   0.04     0(  0)      0  
+  14df4932  27    11   17   0.63     3(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13   10   0.56     2(  0)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    9   0.75     2(  2)      0  
+  5804d612  21    17    3   0.14     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    4   0.50     3(  2)      0  
+  878b041a   4     3    0   0.00     0(  0)      0  
+  9a881b9b  10     8    4   0.40     2(  1)      0  
+  a0680e7d   8     5    0   0.00     0(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      0  
+  ba7bfb15   8     5    0   0.00     0(  0)      0  
+  cbe2275d   5     5    0   0.00     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13   15   0.71     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    0   0.00     0(  0)      0  
+  f718933d  13     8    3   0.23     1(  0)      0  
+  fa10610a   7     5    0   0.00     0(  0)      0  
+  POOLED  recall 99/266 (198 units)   '!' FP 16/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 99.48  '!' FP 16.14  other FP 0.00
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'balanced' (inner budget: '!' FP <= 21, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   32   0.86     0(  0)      0  
+  0fb4af4a  27    25    1   0.04     0(  0)      0  
+  14df4932  27    11   17   0.63     3(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      1  
+  27db8e2f  18    13   10   0.56     2(  0)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    9   0.75     2(  2)      0  
+  5804d612  21    17    3   0.14     0(  0)      0  
+  5a7b3d41   5     5    1   0.20     0(  0)      0  
+  6609654b   8     6    4   0.50     3(  2)      0  
+  878b041a   4     3    2   0.50     0(  0)      0  
+  9a881b9b  10     8    4   0.40     2(  1)      0  
+  a0680e7d   8     5    0   0.00     1(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      0  
+  ba7bfb15   8     5    4   0.50     0(  0)      0  
+  cbe2275d   5     5    3   0.60     0(  0)      0  
+  d3793acf   6     5    2   0.33     0(  0)      0  
+  d6f84577  21    13   15   0.71     0(  0)      0  
+  dcc94faf   4     4    2   0.50     0(  0)      0  
+  f07ca109   6     3    2   0.33     3(  3)      0  
+  f718933d  13     8    3   0.23     1(  0)      0  
+  fa10610a   7     5    5   0.71     0(  0)      0  
+  POOLED  recall 120/266 (198 units)   '!' FP 20/9922 row evaluations   other-family FP 1/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 120.14  '!' FP 19.52  other FP 0.90
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'loose' (inner budget: '!' FP <= 40, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   37   1.00     1(  0)      2  
+  0fb4af4a  27    25    1   0.04     0(  0)      0  
+  14df4932  27    11   22   0.81     6(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      1  
+  27db8e2f  18    13   10   0.56     3(  1)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    9   0.75     9(  4)      0  
+  5804d612  21    17    3   0.14     2(  0)      0  
+  5a7b3d41   5     5    2   0.40     1(  1)      0  
+  6609654b   8     6    4   0.50     3(  2)      0  
+  878b041a   4     3    2   0.50     0(  0)      0  
+  9a881b9b  10     8    7   0.70     4(  1)      0  
+  a0680e7d   8     5    0   0.00     1(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      0  
+  ba7bfb15   8     5    4   0.50     0(  0)      0  
+  cbe2275d   5     5    3   0.60     0(  0)      0  
+  d3793acf   6     5    2   0.33     0(  0)      0  
+  d6f84577  21    13   15   0.71     1(  0)      0  
+  dcc94faf   4     4    2   0.50     0(  0)      0  
+  f07ca109   6     3    2   0.33     3(  3)      0  
+  f718933d  13     8    3   0.23     2(  0)      0  
+  fa10610a   7     5    7   1.00     2(  2)      0  
+  POOLED  recall 136/266 (198 units)   '!' FP 41/9922 row evaluations   other-family FP 3/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 135.52  '!' FP 40.00  other FP 2.81
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'tight*' (inner budget: '!' FP <= 2, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35    3   0.08     0(  0)      0  
+  0fb4af4a  27    25    0   0.00     0(  0)      0  
+  14df4932  27    11   15   0.56     3(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    0   0.00     0(  0)      0  
+  30bc3e44   6     5    0   0.00     0(  0)      0  
+  31e14d41  12     8    5   0.42     0(  0)      0  
+  5804d612  21    17    0   0.00     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    1   0.12     1(  0)      0  
+  878b041a   4     3    0   0.00     0(  0)      0  
+  9a881b9b  10     8    0   0.00     0(  0)      0  
+  a0680e7d   8     5    0   0.00     0(  0)      0  
+  a478b456   9     5    0   0.00     1(  0)      0  
+  ba7bfb15   8     5    0   0.00     0(  0)      0  
+  cbe2275d   5     5    0   0.00     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13    0   0.00     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    0   0.00     0(  0)      0  
+  f718933d  13     8    0   0.00     0(  0)      0  
+  fa10610a   7     5    0   0.00     0(  0)      0  
+  POOLED  recall 24/266 (198 units)   '!' FP 5/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 24.05  '!' FP 4.86  other FP 0.00
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'strict*' (inner budget: '!' FP <= 4, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   18   0.49     0(  0)      0  
+  0fb4af4a  27    25    5   0.19     1(  1)      0  
+  14df4932  27    11   16   0.59     3(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    2   0.11     2(  0)      0  
+  30bc3e44   6     5    0   0.00     1(  0)      0  
+  31e14d41  12     8    6   0.50     0(  0)      0  
+  5804d612  21    17    0   0.00     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    1   0.12     2(  1)      0  
+  878b041a   4     3    0   0.00     0(  0)      0  
+  9a881b9b  10     8    0   0.00     0(  0)      0  
+  a0680e7d   8     5    0   0.00     0(  0)      0  
+  a478b456   9     5    0   0.00     1(  0)      0  
+  ba7bfb15   8     5    0   0.00     0(  0)      0  
+  cbe2275d   5     5    0   0.00     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13    3   0.14     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    0   0.00     0(  0)      0  
+  f718933d  13     8    0   0.00     0(  0)      0  
+  fa10610a   7     5    1   0.14     0(  0)      0  
+  POOLED  recall 52/266 (198 units)   '!' FP 10/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 51.71  '!' FP 10.14  other FP 0.00
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'mid*' (inner budget: '!' FP <= 9, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   24   0.65     0(  0)      0  
+  0fb4af4a  27    25    5   0.19     1(  0)      0  
+  14df4932  27    11   16   0.59     2(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    4   0.22     2(  0)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    7   0.58     0(  0)      0  
+  5804d612  21    17    0   0.00     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    3   0.38     2(  1)      0  
+  878b041a   4     3    2   0.50     0(  0)      0  
+  9a881b9b  10     8    1   0.10     0(  0)      0  
+  a0680e7d   8     5    0   0.00     1(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      1  
+  ba7bfb15   8     5    2   0.25     0(  0)      0  
+  cbe2275d   5     5    2   0.40     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13    0   0.00     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    2   0.33     0(  0)      0  
+  f718933d  13     8    0   0.00     0(  0)      0  
+  fa10610a   7     5    1   0.14     0(  0)      0  
+  POOLED  recall 70/266 (198 units)   '!' FP 11/9922 row evaluations   other-family FP 1/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 70.62  '!' FP 11.33  other FP 0.76
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'wide*' (inner budget: '!' FP <= 15, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   24   0.65     0(  0)      0  
+  0fb4af4a  27    25    1   0.04     0(  0)      0  
+  14df4932  27    11   17   0.63     5(  2)      0  
+  1f744acf   4     4    0   0.00     1(  0)      0  
+  27db8e2f  18    13    4   0.22     2(  0)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    6   0.50     0(  0)      0  
+  5804d612  21    17    1   0.05     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    3   0.38     3(  2)      0  
+  878b041a   4     3    2   0.50     0(  0)      0  
+  9a881b9b  10     8    1   0.10     0(  0)      0  
+  a0680e7d   8     5    0   0.00     1(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      1  
+  ba7bfb15   8     5    2   0.25     0(  0)      0  
+  cbe2275d   5     5    3   0.60     0(  0)      0  
+  d3793acf   6     5    3   0.50     0(  0)      0  
+  d6f84577  21    13    7   0.33     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    2   0.33     3(  3)      0  
+  f718933d  13     8    0   0.00     1(  0)      0  
+  fa10610a   7     5    2   0.29     0(  0)      0  
+  POOLED  recall 79/266 (198 units)   '!' FP 19/9922 row evaluations   other-family FP 1/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 78.29  '!' FP 17.48  other FP 0.86
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'balanced*' (inner budget: '!' FP <= 21, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   27   0.73     0(  0)      0  
+  0fb4af4a  27    25    5   0.19     3(  2)      0  
+  14df4932  27    11   22   0.81     6(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    7   0.39     2(  0)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    9   0.75     2(  2)      0  
+  5804d612  21    17    2   0.10     0(  0)      0  
+  5a7b3d41   5     5    1   0.20     0(  0)      0  
+  6609654b   8     6    3   0.38     3(  2)      0  
+  878b041a   4     3    2   0.50     0(  0)      0  
+  9a881b9b  10     8    1   0.10     0(  0)      0  
+  a0680e7d   8     5    0   0.00     1(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      0  
+  ba7bfb15   8     5    4   0.50     0(  0)      0  
+  cbe2275d   5     5    3   0.60     0(  0)      0  
+  d3793acf   6     5    3   0.50     0(  0)      0  
+  d6f84577  21    13   12   0.57     0(  0)      0  
+  dcc94faf   4     4    2   0.50     0(  0)      0  
+  f07ca109   6     3    2   0.33     3(  3)      0  
+  f718933d  13     8    1   0.08     1(  0)      0  
+  fa10610a   7     5    4   0.57     2(  2)      0  
+  POOLED  recall 111/266 (198 units)   '!' FP 26/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 109.38  '!' FP 25.57  other FP 0.33
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'loose*' (inner budget: '!' FP <= 40, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   36   0.97     1(  0)      0  
+  0fb4af4a  27    25    5   0.19     4(  2)      0  
+  14df4932  27    11   22   0.81     6(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    7   0.39     2(  0)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    9   0.75     9(  4)      0  
+  5804d612  21    17    3   0.14     2(  0)      0  
+  5a7b3d41   5     5    1   0.20     0(  0)      0  
+  6609654b   8     6    3   0.38     3(  2)      0  
+  878b041a   4     3    2   0.50     0(  0)      0  
+  9a881b9b  10     8    4   0.40     4(  4)      0  
+  a0680e7d   8     5    0   0.00     1(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      1  
+  ba7bfb15   8     5    4   0.50     0(  0)      0  
+  cbe2275d   5     5    3   0.60     0(  0)      0  
+  d3793acf   6     5    3   0.50     0(  0)      0  
+  d6f84577  21    13   12   0.57     0(  0)      0  
+  dcc94faf   4     4    2   0.50     0(  0)      0  
+  f07ca109   6     3    2   0.33     3(  3)      0  
+  f718933d  13     8    1   0.08     1(  0)      0  
+  fa10610a   7     5    4   0.57     2(  2)      0  
+  POOLED  recall 124/266 (198 units)   '!' FP 41/9922 row evaluations   other-family FP 1/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 123.38  '!' FP 41.48  other FP 1.05
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+SIDE BY SIDE (pooled over the 22 families; n = 266 positives)
+                                TP   '!'FP  otherFP
+  COVERAGE-1 stack C           171    163     46   (earlier result, as published)
+  ASTRA-Q1                      60     23      1   (earlier result, as published)
+  memorise-exact                 0      0      0   (control; zero by construction: identical payloads share a group, hence a fold)
+  this work [tight]             41      2      0
+  this work [strict]            56      3      0
+  this work [mid]               71      7      0
+  this work [wide]              99     16      0
+  this work [balanced]         120     20      1
+  this work [loose]            136     41      3
+  this work [tight*]            24      5      0
+  this work [strict*]           52     10      0
+  this work [mid*]              70     11      1
+  this work [wide*]             79     19      1
+  this work [balanced*]        111     26      0
+  this work [loose*]           124     41      1
+  shuffled [tight]               0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [strict]              0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [mid]                 0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [wide]                0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [balanced]            0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [loose]               0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [tight*]              0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [strict*]             0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [mid*]                0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [wide*]               0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [balanced*]           0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [loose*]              0      2      4   (control: row-permuted labels, n = 266)
+
+SENSITIVITY: FOLD-CLEAN PRIOR (same picked configurations; the cross-family prior is fitted on the training folds only, so no row of the held-out fold reaches a rule)
+  point        registered TP / '!'FP / otherFP      fold-clean TP / '!'FP / otherFP   families (A)
+  tight         41 /   2 /   0                       41 /   2 /   0                    0
+  strict        56 /   3 /   0                       56 /   3 /   0                    0
+  mid           71 /   7 /   0                       71 /   5 /   0                    0
+  wide          99 /  16 /   0                       99 /  14 /   0                    0
+  balanced     120 /  20 /   1                      119 /  22 /   1                    0
+  loose        136 /  41 /   3                      132 /  42 /   2                    1
+  tight*        24 /   5 /   0                       24 /   4 /   0                    0
+  strict*       52 /  10 /   0                       55 /  10 /   0                    0
+  mid*          70 /  11 /   1                       77 /  12 /   0                    0
+  wide*         79 /  19 /   1                       82 /  21 /   1                    0
+  balanced*    111 /  26 /   0                      107 /  33 /   1                    0
+  loose*       124 /  41 /   1                      127 /  48 /   3                    0
+
+DATA-EFFICIENCY CURVE (training groups per family capped at g; same picked configurations)
+  point      g   TP/n (units)      '!'FP  otherFP
+  tight      1     0/266 (198)       0       0
+  tight      2     0/266 (198)       0       0
+  tight      3     0/266 (198)       0       0
+  tight      5     0/266 (198)       0       0
+  tight     all   41/266 (198)       2       0
+  strict     1     0/266 (198)       0       0
+  strict     2     0/266 (198)       0       0
+  strict     3     0/266 (198)       0       0
+  strict     5     0/266 (198)       0       0
+  strict    all   56/266 (198)       3       0
+  mid        1     0/266 (198)       0       0
+  mid        2     0/266 (198)       0       0
+  mid        3     0/266 (198)       0       0
+  mid        5     0/266 (198)       0       0
+  mid       all   71/266 (198)       7       0
+  wide       1     0/266 (198)       0       0
+  wide       2     0/266 (198)       0       0
+  wide       3    19/266 (198)      15       0
+  wide       5    71/266 (198)      25       0
+  wide      all   99/266 (198)      16       0
+  balanced   1    32/266 (198)      17       4
+  balanced   2    60/266 (198)      21       1
+  balanced   3    80/266 (198)      31       3
+  balanced   5    92/266 (198)      29       1
+  balanced  all  120/266 (198)      20       1
+  loose      1    32/266 (198)      17       4
+  loose      2    60/266 (198)      21       1
+  loose      3    84/266 (198)      34       3
+  loose      5   103/266 (198)      41       3
+  loose     all  136/266 (198)      41       3
+  tight*     1    12/266 (198)       1       0
+  tight*     2    18/266 (198)       1       0
+  tight*     3    24/266 (198)       3       0
+  tight*     5    20/266 (198)       3       0
+  tight*    all   24/266 (198)       5       0
+  strict*    1    24/266 (198)      13       2
+  strict*    2    26/266 (198)       5       0
+  strict*    3    27/266 (198)       9       0
+  strict*    5    28/266 (198)       7       0
+  strict*   all   52/266 (198)      10       0
+  mid*       1    41/266 (198)      25       5
+  mid*       2    41/266 (198)      14       0
+  mid*       3    49/266 (198)      19       1
+  mid*       5    44/266 (198)      13       1
+  mid*      all   70/266 (198)      11       1
+  wide*      1    32/266 (198)      19       4
+  wide*      2    45/266 (198)      18       1
+  wide*      3    70/266 (198)      29       1
+  wide*      5    60/266 (198)      21       1
+  wide*     all   79/266 (198)      19       1
+  balanced*  1    36/266 (198)      21       4
+  balanced*  2    53/266 (198)      25       2
+  balanced*  3    71/266 (198)      36       2
+  balanced*  5    90/266 (198)      30       0
+  balanced* all  111/266 (198)      26       0
+  loose*     1    36/266 (198)      22       4
+  loose*     2    56/266 (198)      25       2
+  loose*     3    79/266 (198)      40       3
+  loose*     5    97/266 (198)      43       3
+  loose*    all  124/266 (198)      41       1
+inner pick [tight]: predicted outer TP 45.48  '!' FP 4.00  other FP 0.00
+inner pick [strict]: predicted outer TP 54.38  '!' FP 5.00  other FP 0.00
+inner pick [mid]: predicted outer TP 71.38  '!' FP 7.00  other FP 0.00
+inner pick [wide]: predicted outer TP 109.57  '!' FP 14.14  other FP 0.00
+inner pick [balanced]: predicted outer TP 122.67  '!' FP 21.38  other FP 0.90
+inner pick [loose]: predicted outer TP 151.05  '!' FP 39.29  other FP 1.05
+inner pick [tight*]: predicted outer TP 24.00  '!' FP 3.95  other FP 0.00
+inner pick [strict*]: predicted outer TP 53.95  '!' FP 8.48  other FP 0.57
+inner pick [mid*]: predicted outer TP 71.38  '!' FP 10.57  other FP 0.00
+inner pick [wide*]: predicted outer TP 81.52  '!' FP 13.62  other FP 0.76
+inner pick [balanced*]: predicted outer TP 105.14  '!' FP 22.86  other FP 0.81
+inner pick [loose*]: predicted outer TP 132.24  '!' FP 40.57  other FP 2.67
+
+shuffled-label control: the whole procedure on row-permuted labels (seed 20261218) ...
+
+====================================================================================================
+MENU: extended   engines: gt-all, bucket-all
+
+OUTER leave-one-family-out, operating point 'tight' (inner budget: '!' FP <= 2, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   32   0.86     0(  0)      0  
+  0fb4af4a  27    25   12   0.44     2(  0)      0  
+  14df4932  27    11    0   0.00     0(  0)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    1   0.06     2(  0)      0  
+  30bc3e44   6     5    0   0.00     0(  0)      0  
+  31e14d41  12     8    0   0.00     0(  0)      0  
+  5804d612  21    17    0   0.00     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    0   0.00     0(  0)      0  
+  878b041a   4     3    0   0.00     0(  0)      0  
+  9a881b9b  10     8    0   0.00     0(  0)      0  
+  a0680e7d   8     5    0   0.00     0(  0)      0  
+  a478b456   9     5    0   0.00     0(  0)      0  
+  ba7bfb15   8     5    0   0.00     0(  0)      0  
+  cbe2275d   5     5    0   0.00     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13    0   0.00     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    0   0.00     0(  0)      0  
+  f718933d  13     8    0   0.00     0(  0)      0  
+  fa10610a   7     5    0   0.00     0(  0)      0  
+  POOLED  recall 45/266 (198 units)   '!' FP 4/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 45.48  '!' FP 4.00  other FP 0.00
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'strict' (inner budget: '!' FP <= 4, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   32   0.86     0(  0)      0  
+  0fb4af4a  27    25   12   0.44     2(  0)      0  
+  14df4932  27    11    1   0.04     1(  0)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    4   0.22     2(  0)      0  
+  30bc3e44   6     5    0   0.00     0(  0)      0  
+  31e14d41  12     8    0   0.00     0(  0)      0  
+  5804d612  21    17    5   0.24     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    0   0.00     0(  0)      0  
+  878b041a   4     3    0   0.00     0(  0)      0  
+  9a881b9b  10     8    0   0.00     0(  0)      0  
+  a0680e7d   8     5    0   0.00     0(  0)      0  
+  a478b456   9     5    0   0.00     0(  0)      0  
+  ba7bfb15   8     5    0   0.00     0(  0)      0  
+  cbe2275d   5     5    0   0.00     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13    0   0.00     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    0   0.00     0(  0)      0  
+  f718933d  13     8    0   0.00     0(  0)      0  
+  fa10610a   7     5    0   0.00     0(  0)      0  
+  POOLED  recall 54/266 (198 units)   '!' FP 5/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 54.38  '!' FP 5.00  other FP 0.00
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'mid' (inner budget: '!' FP <= 9, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   32   0.86     0(  0)      0  
+  0fb4af4a  27    25   12   0.44     2(  0)      0  
+  14df4932  27    11    4   0.15     2(  1)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13   10   0.56     2(  0)      0  
+  30bc3e44   6     5    0   0.00     0(  0)      0  
+  31e14d41  12     8    0   0.00     0(  0)      0  
+  5804d612  21    17    5   0.24     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    0   0.00     0(  0)      0  
+  878b041a   4     3    0   0.00     0(  0)      0  
+  9a881b9b  10     8    0   0.00     1(  0)      0  
+  a0680e7d   8     5    0   0.00     0(  0)      0  
+  a478b456   9     5    0   0.00     0(  0)      0  
+  ba7bfb15   8     5    0   0.00     0(  0)      0  
+  cbe2275d   5     5    0   0.00     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13    8   0.38     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    0   0.00     0(  0)      0  
+  f718933d  13     8    0   0.00     0(  0)      0  
+  fa10610a   7     5    0   0.00     0(  0)      0  
+  POOLED  recall 71/266 (198 units)   '!' FP 7/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 71.38  '!' FP 7.00  other FP 0.00
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'wide' (inner budget: '!' FP <= 15, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   32   0.86     0(  0)      0  
+  0fb4af4a  27    25   12   0.44     2(  0)      0  
+  14df4932  27    11   17   0.63     3(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13   10   0.56     2(  0)      0  
+  30bc3e44   6     5    0   0.00     0(  0)      0  
+  31e14d41  12     8    6   0.50     2(  2)      0  
+  5804d612  21    17    5   0.24     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    2   0.25     1(  0)      0  
+  878b041a   4     3    0   0.00     0(  0)      0  
+  9a881b9b  10     8    4   0.40     2(  1)      0  
+  a0680e7d   8     5    0   0.00     0(  0)      0  
+  a478b456   9     5    0   0.00     1(  0)      0  
+  ba7bfb15   8     5    4   0.50     0(  0)      0  
+  cbe2275d   5     5    1   0.20     0(  0)      0  
+  d3793acf   6     5    2   0.33     0(  0)      0  
+  d6f84577  21    13    8   0.38     0(  0)      0  
+  dcc94faf   4     4    2   0.50     0(  0)      0  
+  f07ca109   6     3    0   0.00     0(  0)      0  
+  f718933d  13     8    3   0.23     1(  0)      0  
+  fa10610a   7     5    1   0.14     0(  0)      0  
+  POOLED  recall 109/266 (198 units)   '!' FP 14/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 109.57  '!' FP 14.14  other FP 0.00
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'balanced' (inner budget: '!' FP <= 21, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   32   0.86     0(  0)      0  
+  0fb4af4a  27    25   12   0.44     2(  0)      0  
+  14df4932  27    11   17   0.63     3(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      1  
+  27db8e2f  18    13   10   0.56     2(  0)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    9   0.75     2(  2)      0  
+  5804d612  21    17    5   0.24     0(  0)      0  
+  5a7b3d41   5     5    1   0.20     0(  0)      0  
+  6609654b   8     6    4   0.50     3(  2)      0  
+  878b041a   4     3    2   0.50     0(  0)      0  
+  9a881b9b  10     8    4   0.40     2(  1)      0  
+  a0680e7d   8     5    0   0.00     1(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      0  
+  ba7bfb15   8     5    4   0.50     0(  0)      0  
+  cbe2275d   5     5    3   0.60     0(  0)      0  
+  d3793acf   6     5    2   0.33     0(  0)      0  
+  d6f84577  21    13    8   0.38     0(  0)      0  
+  dcc94faf   4     4    2   0.50     0(  0)      0  
+  f07ca109   6     3    2   0.33     3(  3)      0  
+  f718933d  13     8    3   0.23     1(  0)      0  
+  fa10610a   7     5    1   0.14     0(  0)      0  
+  POOLED  recall 122/266 (198 units)   '!' FP 22/9922 row evaluations   other-family FP 1/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 122.67  '!' FP 21.38  other FP 0.90
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'loose' (inner budget: '!' FP <= 40, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   36   0.97     0(  0)      0  *
+  0fb4af4a  27    25   15   0.56     2(  0)      0  
+  14df4932  27    11   22   0.81     6(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      1  
+  27db8e2f  18    13   10   0.56     3(  1)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    9   0.75     9(  4)      0  
+  5804d612  21    17    5   0.24     0(  0)      0  
+  5a7b3d41   5     5    2   0.40     1(  1)      0  
+  6609654b   8     6    4   0.50     3(  2)      0  
+  878b041a   4     3    2   0.50     0(  0)      0  
+  9a881b9b  10     8    7   0.70     4(  1)      0  
+  a0680e7d   8     5    0   0.00     1(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      0  
+  ba7bfb15   8     5    4   0.50     0(  0)      0  
+  cbe2275d   5     5    3   0.60     0(  0)      0  
+  d3793acf   6     5    2   0.33     0(  0)      0  
+  d6f84577  21    13   15   0.71     1(  0)      0  
+  dcc94faf   4     4    2   0.50     0(  0)      0  
+  f07ca109   6     3    2   0.33     3(  3)      0  
+  f718933d  13     8    3   0.23     2(  0)      0  
+  fa10610a   7     5    7   1.00     2(  2)      0  
+  POOLED  recall 151/266 (198 units)   '!' FP 40/9922 row evaluations   other-family FP 1/7390   families with recall>=0.90 and 0 FP: 1/22
+  predicted from inner folds (computed without the outer pass): TP 151.05  '!' FP 39.29  other FP 1.05
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (1)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'tight*' (inner budget: '!' FP <= 2, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35    3   0.08     0(  0)      0  
+  0fb4af4a  27    25    0   0.00     0(  0)      0  
+  14df4932  27    11   15   0.56     2(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    0   0.00     0(  0)      0  
+  30bc3e44   6     5    0   0.00     0(  0)      0  
+  31e14d41  12     8    5   0.42     0(  0)      0  
+  5804d612  21    17    0   0.00     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    1   0.12     1(  0)      0  
+  878b041a   4     3    0   0.00     0(  0)      0  
+  9a881b9b  10     8    0   0.00     0(  0)      0  
+  a0680e7d   8     5    0   0.00     0(  0)      0  
+  a478b456   9     5    0   0.00     1(  0)      0  
+  ba7bfb15   8     5    0   0.00     0(  0)      0  
+  cbe2275d   5     5    0   0.00     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13    0   0.00     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    0   0.00     0(  0)      0  
+  f718933d  13     8    0   0.00     0(  0)      0  
+  fa10610a   7     5    0   0.00     0(  0)      0  
+  POOLED  recall 24/266 (198 units)   '!' FP 4/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 24.00  '!' FP 3.95  other FP 0.00
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'strict*' (inner budget: '!' FP <= 4, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   15   0.41     0(  0)      0  
+  0fb4af4a  27    25    6   0.22     0(  0)      0  
+  14df4932  27    11   16   0.59     3(  2)      0  
+  1f744acf   4     4    1   0.25     2(  0)      0  
+  27db8e2f  18    13    1   0.06     0(  0)      0  
+  30bc3e44   6     5    0   0.00     1(  0)      0  
+  31e14d41  12     8    6   0.50     0(  0)      0  
+  5804d612  21    17    1   0.05     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    1   0.12     1(  0)      0  
+  878b041a   4     3    0   0.00     0(  0)      0  
+  9a881b9b  10     8    0   0.00     0(  0)      0  
+  a0680e7d   8     5    0   0.00     0(  0)      0  
+  a478b456   9     5    0   0.00     1(  0)      0  
+  ba7bfb15   8     5    0   0.00     0(  0)      0  
+  cbe2275d   5     5    0   0.00     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13    6   0.29     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    0   0.00     0(  0)      0  
+  f718933d  13     8    0   0.00     0(  0)      0  
+  fa10610a   7     5    1   0.14     0(  0)      0  
+  POOLED  recall 54/266 (198 units)   '!' FP 8/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 53.95  '!' FP 8.48  other FP 0.57
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'mid*' (inner budget: '!' FP <= 9, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   24   0.65     0(  0)      0  
+  0fb4af4a  27    25    7   0.26     1(  0)      0  
+  14df4932  27    11   16   0.59     3(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    0   0.00     0(  0)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    7   0.58     0(  0)      0  
+  5804d612  21    17    0   0.00     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    3   0.38     2(  1)      0  
+  878b041a   4     3    2   0.50     0(  0)      0  
+  9a881b9b  10     8    1   0.10     0(  0)      0  
+  a0680e7d   8     5    0   0.00     1(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      0  
+  ba7bfb15   8     5    2   0.25     0(  0)      0  
+  cbe2275d   5     5    2   0.40     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13    3   0.14     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    2   0.33     0(  0)      0  
+  f718933d  13     8    0   0.00     0(  0)      0  
+  fa10610a   7     5    1   0.14     0(  0)      0  
+  POOLED  recall 71/266 (198 units)   '!' FP 10/9922 row evaluations   other-family FP 0/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 71.38  '!' FP 10.57  other FP 0.00
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'wide*' (inner budget: '!' FP <= 15, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   27   0.73     0(  0)      0  
+  0fb4af4a  27    25    8   0.30     2(  0)      0  
+  14df4932  27    11   16   0.59     3(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    0   0.00     0(  0)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    6   0.50     0(  0)      0  
+  5804d612  21    17    4   0.19     0(  0)      0  
+  5a7b3d41   5     5    0   0.00     0(  0)      0  
+  6609654b   8     6    3   0.38     1(  1)      0  
+  878b041a   4     3    2   0.50     0(  0)      0  
+  9a881b9b  10     8    0   0.00     0(  0)      0  
+  a0680e7d   8     5    0   0.00     1(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      1  
+  ba7bfb15   8     5    2   0.25     0(  0)      0  
+  cbe2275d   5     5    2   0.40     0(  0)      0  
+  d3793acf   6     5    0   0.00     0(  0)      0  
+  d6f84577  21    13    7   0.33     0(  0)      0  
+  dcc94faf   4     4    0   0.00     0(  0)      0  
+  f07ca109   6     3    2   0.33     3(  3)      0  
+  f718933d  13     8    0   0.00     1(  0)      0  
+  fa10610a   7     5    2   0.29     0(  0)      0  
+  POOLED  recall 82/266 (198 units)   '!' FP 14/9922 row evaluations   other-family FP 1/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 81.52  '!' FP 13.62  other FP 0.76
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'balanced*' (inner budget: '!' FP <= 21, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   27   0.73     0(  0)      0  
+  0fb4af4a  27    25    9   0.33     2(  0)      0  
+  14df4932  27    11   17   0.63     5(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    4   0.22     2(  0)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    9   0.75     2(  2)      0  
+  5804d612  21    17    5   0.24     0(  0)      0  
+  5a7b3d41   5     5    1   0.20     0(  0)      0  
+  6609654b   8     6    3   0.38     3(  2)      0  
+  878b041a   4     3    2   0.50     0(  0)      0  
+  9a881b9b  10     8    1   0.10     0(  0)      0  
+  a0680e7d   8     5    0   0.00     1(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      1  
+  ba7bfb15   8     5    4   0.50     0(  0)      0  
+  cbe2275d   5     5    3   0.60     0(  0)      0  
+  d3793acf   6     5    3   0.50     0(  0)      0  
+  d6f84577  21    13    8   0.38     0(  0)      0  
+  dcc94faf   4     4    1   0.25     0(  0)      0  
+  f07ca109   6     3    2   0.33     3(  3)      0  
+  f718933d  13     8    1   0.08     1(  0)      0  
+  fa10610a   7     5    4   0.57     2(  2)      0  
+  POOLED  recall 105/266 (198 units)   '!' FP 24/9922 row evaluations   other-family FP 1/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 105.14  '!' FP 22.86  other FP 0.81
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+OUTER leave-one-family-out, operating point 'loose*' (inner budget: '!' FP <= 40, other FP <= 1)
+  token      n  units   TP  recall  '!'FP(own)  otherFP
+  0a12656f  37    35   32   0.86     2(  1)      0  
+  0fb4af4a  27    25   15   0.56     4(  2)      0  
+  14df4932  27    11   22   0.81     6(  2)      0  
+  1f744acf   4     4    0   0.00     0(  0)      0  
+  27db8e2f  18    13    7   0.39     2(  0)      0  
+  30bc3e44   6     5    1   0.17     1(  0)      0  
+  31e14d41  12     8    9   0.75     9(  4)      0  
+  5804d612  21    17    7   0.33     1(  0)      0  
+  5a7b3d41   5     5    1   0.20     0(  0)      0  
+  6609654b   8     6    3   0.38     3(  2)      0  
+  878b041a   4     3    2   0.50     0(  0)      0  
+  9a881b9b  10     8    4   0.40     4(  4)      0  
+  a0680e7d   8     5    0   0.00     1(  0)      0  
+  a478b456   9     5    0   0.00     2(  0)      1  
+  ba7bfb15   8     5    4   0.50     0(  0)      0  
+  cbe2275d   5     5    3   0.60     0(  0)      0  
+  d3793acf   6     5    3   0.50     0(  0)      0  
+  d6f84577  21    13    9   0.43     0(  0)      2  
+  dcc94faf   4     4    2   0.50     0(  0)      0  
+  f07ca109   6     3    2   0.33     3(  3)      0  
+  f718933d  13     8    1   0.08     1(  0)      0  
+  fa10610a   7     5    4   0.57     2(  2)      0  
+  POOLED  recall 131/266 (198 units)   '!' FP 41/9922 row evaluations   other-family FP 3/7390   families with recall>=0.90 and 0 FP: 0/22
+  predicted from inner folds (computed without the outer pass): TP 132.24  '!' FP 40.57  other FP 2.67
+  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: not met (0)   (B) TP >= 120 with '!' FP <= 5 and other FP <= 1: not met
+
+SIDE BY SIDE (pooled over the 22 families; n = 266 positives)
+                                TP   '!'FP  otherFP
+  COVERAGE-1 stack C           171    163     46   (earlier result, as published)
+  ASTRA-Q1                      60     23      1   (earlier result, as published)
+  memorise-exact                 0      0      0   (control; zero by construction: identical payloads share a group, hence a fold)
+  this work [tight]             45      4      0
+  this work [strict]            54      5      0
+  this work [mid]               71      7      0
+  this work [wide]             109     14      0
+  this work [balanced]         122     22      1
+  this work [loose]            151     40      1
+  this work [tight*]            24      4      0
+  this work [strict*]           54      8      0
+  this work [mid*]              71     10      0
+  this work [wide*]             82     14      1
+  this work [balanced*]        105     24      1
+  this work [loose*]           131     41      3
+  shuffled [tight]               0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [strict]              0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [mid]                 0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [wide]                0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [balanced]            0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [loose]               0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [tight*]              0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [strict*]             0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [mid*]                0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [wide*]               0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [balanced*]           0      2      4   (control: row-permuted labels, n = 266)
+  shuffled [loose*]              0      2      4   (control: row-permuted labels, n = 266)
+
+SENSITIVITY: FOLD-CLEAN PRIOR (same picked configurations; the cross-family prior is fitted on the training folds only, so no row of the held-out fold reaches a rule)
+  point        registered TP / '!'FP / otherFP      fold-clean TP / '!'FP / otherFP   families (A)
+  tight         45 /   4 /   0                       47 /   4 /   0                    0
+  strict        54 /   5 /   0                       56 /   5 /   0                    0
+  mid           71 /   7 /   0                       73 /   7 /   0                    0
+  wide         109 /  14 /   0                      112 /  12 /   0                    0
+  balanced     122 /  22 /   1                      125 /  24 /   0                    0
+  loose        151 /  40 /   1                      151 /  42 /   2                    1
+  tight*        24 /   4 /   0                       24 /   3 /   0                    0
+  strict*       54 /   8 /   0                       54 /   7 /   0                    0
+  mid*          71 /  10 /   0                       76 /  11 /   0                    0
+  wide*         82 /  14 /   1                       85 /  20 /   1                    0
+  balanced*    105 /  24 /   1                      107 /  28 /   2                    0
+  loose*       131 /  41 /   3                      138 /  48 /   4                    0
+
+DATA-EFFICIENCY CURVE (training groups per family capped at g; same picked configurations)
+  point      g   TP/n (units)      '!'FP  otherFP
+  tight      1     0/266 (198)       0       0
+  tight      2     0/266 (198)       0       0
+  tight      3     0/266 (198)       0       0
+  tight      5     0/266 (198)       0       0
+  tight     all   45/266 (198)       4       0
+  strict     1     0/266 (198)       0       0
+  strict     2     0/266 (198)       0       0
+  strict     3     0/266 (198)       0       0
+  strict     5     0/266 (198)       0       0
+  strict    all   54/266 (198)       5       0
+  mid        1     0/266 (198)       0       0
+  mid        2     0/266 (198)       0       0
+  mid        3     0/266 (198)       0       0
+  mid        5     0/266 (198)       0       0
+  mid       all   71/266 (198)       7       0
+  wide       1     0/266 (198)       0       0
+  wide       2     0/266 (198)       0       0
+  wide       3    29/266 (198)       6       0
+  wide       5    76/266 (198)      21       0
+  wide      all  109/266 (198)      14       0
+  balanced   1    31/266 (198)      18       4
+  balanced   2    58/266 (198)      22       1
+  balanced   3    82/266 (198)      37       6
+  balanced   5    89/266 (198)      29       1
+  balanced  all  122/266 (198)      22       1
+  loose      1    31/266 (198)      18       4
+  loose      2    58/266 (198)      24       1
+  loose      3    92/266 (198)      41       6
+  loose      5   107/266 (198)      41       5
+  loose     all  151/266 (198)      40       1
+  tight*     1    12/266 (198)      13      13
+  tight*     2    18/266 (198)       1       0
+  tight*     3    24/266 (198)       3       0
+  tight*     5    20/266 (198)       3       0
+  tight*    all   24/266 (198)       4       0
+  strict*    1    29/266 (198)      21       5
+  strict*    2    22/266 (198)       1       0
+  strict*    3    29/266 (198)      11       0
+  strict*    5    30/266 (198)       9       0
+  strict*   all   54/266 (198)       8       0
+  mid*       1    30/266 (198)      16       4
+  mid*       2    42/266 (198)      13       1
+  mid*       3    50/266 (198)      18       0
+  mid*       5    38/266 (198)      14       0
+  mid*      all   71/266 (198)      10       0
+  wide*      1    31/266 (198)      18       4
+  wide*      2    51/266 (198)      13       0
+  wide*      3    59/266 (198)      19       1
+  wide*      5    50/266 (198)      18       1
+  wide*     all   82/266 (198)      14       1
+  balanced*  1    34/266 (198)      18       4
+  balanced*  2    53/266 (198)      21       2
+  balanced*  3    78/266 (198)      32       4
+  balanced*  5    84/266 (198)      29       3
+  balanced* all  105/266 (198)      24       1
+  loose*     1    34/266 (198)      18       4
+  loose*     2    56/266 (198)      28       2
+  loose*     3    87/266 (198)      38       4
+  loose*     5   102/266 (198)      43       5
+  loose*    all  131/266 (198)      41       3
+
+seconds 332
