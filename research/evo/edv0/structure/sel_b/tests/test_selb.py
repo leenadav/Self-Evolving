@@ -79,19 +79,13 @@ class T(unittest.TestCase):
                 js = {j for j, m in enumerate(masks) if m & B.unit_mask[u] & task.train}
                 self.assertEqual(len(js), 1)
 
-    def test_fable_picks_equals_nested_run(self):
-        """fable_picks (used in the final pass on one pooled table) reproduces nested.run's picks on its per-fo tables."""
-        selb_run.install(SYN_DESIGN)
-        res = nested.run(self.path, engines=selb_run.ENGINES, late=selb_run.LATE, procs=1, inner_only=True, check_sha=False,
-                         log=lambda *x: None)
-        B = harness.Bench(self.path, check_sha=False)
-        nested._W["B"], nested._W["E"] = B, {}
-        cfgs_all = nested.grid(selb_run.ENGINES + selb_run.LATE)
-        for i, l in enumerate(B.targets):
-            _, table = nested._inner_fo((i, tuple(cfgs_all)))
-            base, picks = selb_run.fable_picks(table, lambda cfgs: nested._inner_fo((i, tuple(cfgs)))[1])
-            for p in selb_run.POINTS:
-                self.assertEqual(list(picks[p]), res["picks"][p][tok(l)], (p, tok(l)))
+    def test_keep_needs_final_pass(self):
+        selb_data.MODE["final"], selb_data.MODE["keep"] = None, (SYN_FINAL[0],)
+        try:
+            with self.assertRaises(SystemExit):
+                harness.Bench(self.path, check_sha=False)
+        finally:
+            selb_data.MODE["keep"] = ()
 
     def test_design_control_permutes(self):
         selb_data.MODE["final"] = None
@@ -121,7 +115,19 @@ class T(unittest.TestCase):
         f = json.load(open(os.path.join(self.tmp, "f", "final.json")))
         self.assertEqual(sorted(f["families"]), sorted(SYN_FINAL))
         self.assertEqual(f["final_log"][0]["rule_sha"], sha)
-        self.assertEqual(f["design_input_sha256"], o["input_sha256"])
+        # each SEL-FINAL family's universe = design rows + its own rows: the other one is refused
+        self.assertEqual(len(f["inputs"]), 2)
+        self.assertTrue(all(v["refused_rows"] > 0 for v in f["inputs"].values()))
+        # fable-b0 for a SEL-FINAL family equals unchanged nested.run on the same filtered universe
+        selb_data.MODE["final"], selb_data.MODE["keep"] = sha, (SYN_FINAL[0],)
+        selb_run.install(SYN_DESIGN + (SYN_FINAL[0],))
+        ref = nested.run(self.path, engines=selb_run.ENGINES, late=selb_run.LATE, procs=1, with_curve=False, outer_ok=True,
+                         check_sha=False, log=lambda *x: None)
+        selb_data.MODE["keep"] = ()
+        for p in selb_run.POINTS:
+            self.assertEqual(f["fable_b0"]["outer"][p][SYN_FINAL[0]], ref["outer"][p][SYN_FINAL[0]])
+        with self.assertRaises(SystemExit):           # the pass runs once: an existing out dir is refused
+            selb_run.final(self.ns(sub="f", final_pass=sha, rule=rule))
         c = json.load(open(os.path.join(self.tmp, "f", "final_control.json")))
         self.assertEqual(c["permute_seed"], nested.PERMUTE_SEED)
         selb_data.MODE["final"] = None

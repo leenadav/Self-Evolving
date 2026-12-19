@@ -26,12 +26,13 @@ the FP level of criterion B.
 **SEL-SPLIT rules** (`/mnt/project-files/edv0/phase2/sel/SPLIT.md` rev 2). `selb_data.SelData` refuses every row of the 7
 SEL-FINAL tokens before grouping unless the run is the one final pass (`final --final-pass <RULE.md sha256> --rule
 <RULE.md>`, logged). In design mode the cross-family prior and every inner table come from the loaded universe
-(SEL-DESIGN + non-target labels). In the final pass the picks come from the design universe over all 15 design families,
-the outer families are the 7 SEL-FINAL ones in the full universe, and the prior excludes every SEL-FINAL label.
+(SEL-DESIGN + non-target labels). The final pass uses the universe of the pinned fable-b0 (PINS.md P1, PR #528): for each
+SEL-FINAL family F separately, the design rows plus F's rows (the other six refused), targets SEL-DESIGN + F, Fable's
+nested.run unchanged (picks for F from the 15 design families, prior without F), then SEL-B on F. Only F's entries are
+kept. The final pass refuses to run when its output folder exists (it runs once).
 
-**fable-b0** (the frozen comparator) is Fable's unchanged code at #526 0e2b1fa3 (== main for `fable_dev/`) run through this
-driver: design mode calls `nested.run` with the refusing loader; the final pass uses `fable_picks` (nested.run's pick logic
-on one pooled table; test `test_fable_picks_equals_nested_run`) and Fable's learner per family.
+**fable-b0.** The comparator is PINS.md P1 (fable_b0.py 9375bd67, PR #528). This driver also runs Fable's unchanged
+`nested.run` on the same filtered universes, as a cross-check that must equal P1 family by family.
 
     python3 -I selb_run.py design --traffic <traffic_dev.jsonl> --out <dir> --J 10 --eps 0.01 0.015 0.02 [--control]
     python3 -I selb_compare.py <dir>/design.json

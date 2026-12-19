@@ -1,6 +1,7 @@
 """SEL-B loader: Fable's fdata.Data with the SEL-SPLIT refusal (SPLIT.md rev 2 s2 rule 6).
-Design mode drops every row whose label token is one of the 7 SEL-FINAL tokens BEFORE grouping; only final mode
-(--final-pass <RULE sha>) keeps them."""
+Design mode drops every row whose label token is one of the 7 SEL-FINAL tokens BEFORE grouping. The final pass
+(--final-pass <RULE sha>) keeps the rows of ONE SEL-FINAL family at a time (MODE["keep"]) and still refuses the other six:
+the universe of SEL-FINAL family F is the design universe plus F's rows, as in the pinned fable-b0 (PINS.md P1)."""
 import hashlib
 import json
 import time
@@ -14,7 +15,8 @@ DESIGN = ("0a12656f", "14df4932", "27db8e2f", "5804d612", "5a7b3d41", "6609654b"
 assert len(FINAL) == 7 and len(DESIGN) == 15 and not set(FINAL) & set(DESIGN)
 assert sorted(FINAL + DESIGN) == sorted(fdata.TARGET_TOKENS)
 EXPECT_REFUSED = 77            # the 77 SEL-FINAL positives (SPLIT.md s1); tests set None
-MODE = {"final": None}          # None: design (refuse SEL-FINAL rows); str: RULE.md sha of the one final pass
+MODE = {"final": None, "keep": ()}  # final None: design (refuse SEL-FINAL rows); str: RULE.md sha of the one final pass.
+                                    # keep: the SEL-FINAL token(s) whose rows the final pass loads (one family at a time)
 LOG = []
 
 
@@ -38,7 +40,7 @@ class SelData(fdata.Data):
             if not line:
                 continue
             r = json.loads(line)
-            if MODE["final"] is None and tok(r["label"]) in FINAL:
+            if tok(r["label"]) in FINAL and tok(r["label"]) not in MODE["keep"]:
                 refused += 1
                 continue
             kept_lines.append(line)
@@ -47,9 +49,11 @@ class SelData(fdata.Data):
                          "label": r["label"], "_stem": s.rsplit("/", 1)[0] if "id=" in s else s})
         self.refused = refused
         self.input_sha256 = hashlib.sha256("\n".join(kept_lines).encode()).hexdigest()
-        if MODE["final"] is None:
+        if MODE["keep"] and MODE["final"] is None:
+            raise SystemExit("SEL-FINAL rows are loaded only in the logged final pass")
+        if not MODE["keep"]:
             assert EXPECT_REFUSED is None or refused == EXPECT_REFUSED, refused
-            assert not any(tok(r["label"]) in FINAL for r in rows)
+        assert not any(tok(r["label"]) in FINAL and tok(r["label"]) not in MODE["keep"] for r in rows)
         near = near_groups([r["msg"] for r in rows])
         parent = {}
 

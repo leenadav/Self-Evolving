@@ -122,116 +122,52 @@ def design(a):
     return p
 
 
-def _inner_all(args):
-    """Inner score of configurations on design family number g_idx in the DESIGN universe, no outer family removed:
-    the SEL-FINAL picks use all 15 design families (nested._inner_fo with no fo)."""
-    g_idx, cfgs = args
-    B = nested._W["B"]
-    g = B.targets[g_idx]
-    out = {}
-    by_engine = {}
-    for cfg in cfgs:
-        by_engine.setdefault(cfg[0], []).append(cfg)
-    for e, lst in by_engine.items():
-        E = nested.engine(e)
-        prior = E.prior(exclude=(g,), removed=B.related(g))
-        for cfg in lst:
-            _, c, t, u = cfg
-            r = B.cv(g, nested.make_learner(E, t, c, u), removed=0, ctx=prior)
-            out[cfg + (tok(g),)] = (r["tp"], r["fpb"], r["fpo"], r["n"])
-    return out
-
-
-def fable_picks(table, score_gated):
-    """nested.run's pick logic (unstarred points) on ONE pooled table. score_gated(cfgs) -> table entries for them."""
-    bud = {name: (mb, mo) for name, mb, mo in nested.BUDGETS}
-    cfgs_all = nested.grid(ENGINES + LATE)
-    base, _ = nested.pick(table, cfgs_all, *bud[nested.BASE_POINT])
-    gated = [base[:3] + (u,) for u in nested.GATES if u]
-    table.update(score_gated(gated))
-    picks = {}
-    for point in POINTS:
-        mb, mo = bud[point]
-        if point == nested.BASE_POINT:
-            cfg = base
-        elif mb > bud[nested.BASE_POINT][0]:
-            cfg, _ = nested.pick(table, cfgs_all, mb, mo)
-        else:
-            cfg, _ = nested.pick(table, [base[:3] + (u,) for u in nested.GATES], mb, mo)
-        picks[point] = cfg
-    return base, picks
-
-
-def _outer_one(args):
-    """fable-b0 outer score of family fo_idx (full universe) for the given configurations, plus memorise-exact."""
-    fo_idx, cfgs = args
-    import base as fbase
-    B = nested._W["B"]
-    fo = B.targets[fo_idx]
-    out = {}
-    for cfg in cfgs:
-        e, c, t, u = cfg
-        E = nested.engine(e)
-        prior = E.prior(exclude=(fo,), removed=B.related(fo))
-        out[cfg] = nested.slim(B.cv(fo, nested.make_learner(E, t, c, u), removed=0, ctx=prior))
-    return tok(fo), out, nested.slim(B.cv(fo, fbase.memorise_exact))
-
-
 def final(a):
     """The one SEL-FINAL pass: the real run, then the shuffled-label control (same code, permuted labels)."""
     rule_sha = sha_file(a.rule)
     if rule_sha != a.final_pass:
         raise SystemExit("--final-pass %s does not match sha256 of %s (%s)" % (a.final_pass, a.rule, rule_sha))
+    if os.path.exists(a.out):
+        raise SystemExit("final pass: %s exists; the pass runs once (refused)" % a.out)
+    os.makedirs(a.out)
+    selb_data.set_final(rule_sha, code_shas()["selb_run.py"])
+    with open(os.path.join(a.out, "final_pass.log"), "w") as fh:
+        json.dump(selb_data.LOG[-1], fh, sort_keys=True)
     _final_once(a, rule_sha, None)
     _final_once(a, rule_sha, nested.PERMUTE_SEED)
 
 
 def _final_once(a, rule_sha, perm):
+    """For each SEL-FINAL family F separately (as the pinned fable-b0, PINS.md P1): universe = design rows + F's rows (the
+    other six refused), targets = SEL-DESIGN + F, Fable's nested.run unchanged (its picks for F come from the 15 design
+    families' inner tables, its prior excludes F), then SEL-B on F with Fable's balanced base configuration for F. Only F's
+    entries are kept; the design families' outer entries of these runs are dropped unread."""
     t0 = time.time()
-    selb_data.MODE["final"] = None
-    # phase A: the DESIGN universe (SEL-FINAL rows refused), inner tables of all 15 design families -> picks
-    install(selb_data.DESIGN)
-    Bd = harness.Bench(a.traffic, check_sha=not a.no_sha_check, permute_seed=perm)
-    nested._W["B"], nested._W["E"] = Bd, {}
-    cfgs_all = nested.grid(ENGINES + LATE)
-    ctx = multiprocessing.get_context("fork")
-    with ctx.Pool(a.procs) as pool:
-        table = {}
-        for t in pool.map(_inner_all, [(i, tuple(cfgs_all)) for i in range(len(Bd.targets))], chunksize=1):
-            table.update(t)
-
-        def score_gated(cfgs):
-            out = {}
-            for t in pool.map(_inner_all, [(i, tuple(cfgs)) for i in range(len(Bd.targets))], chunksize=1):
-                out.update(t)
-            return out
-        base, picks = fable_picks(table, score_gated)
-    design_input_sha = Bd.data.input_sha256
-    # phase B: the full universe; outer families = SEL-FINAL; cross-family prior without any SEL-FINAL label
-    selb_data.set_final(rule_sha, code_shas()["selb_run.py"])
-    install(selb_data.FINAL)
-    B = harness.Bench(a.traffic, check_sha=not a.no_sha_check, permute_seed=perm)
-    final_labels = set(B.targets)
-    nested._W["B"], nested._W["E"] = B, {}
-    selb._W["B"] = B
-    for e in ENGINES + LATE:
-        E = nested.engine(e)
-        E.prior_labels = [l for l in E.prior_labels if l not in final_labels]
-        assert not set(E.prior_labels) & final_labels
-    cfgs = tuple(sorted(set(picks.values())))
-    seq = selb.sequence("tau", base_cfg=base)
-    with ctx.Pool(a.procs) as pool:
-        fb = pool.map(_outer_one, [(i, cfgs) for i in range(len(B.targets))], chunksize=1)
-        fam_out = pool.map(selb.run_family, [(i, seq, a.J, a.eps, a.delta) for i in range(len(B.targets))], chunksize=1)
-    outer = {p: {t: o[picks[p]] for t, o, _ in fb} for p in POINTS}
-    out = {"mode": "final" + ("-control" if perm else ""), "permute_seed": perm, "families": [tok(l) for l in B.targets],
+    fam_out, outer, picks, memo, inputs = [], {p: {} for p in POINTS}, {}, {}, {}
+    for ftok in selb_data.FINAL:
+        selb_data.MODE["keep"] = (ftok,)
+        install(selb_data.DESIGN + (ftok,))
+        res = nested.run(a.traffic, engines=ENGINES, late=LATE, procs=a.procs, with_curve=False, outer_ok=True,
+                         log=lambda *x: None, check_sha=not a.no_sha_check, permute_seed=perm)
+        B = harness.Bench(a.traffic, check_sha=not a.no_sha_check, permute_seed=perm)
+        toks = [tok(l) for l in B.targets]
+        assert toks == res["families"] and ftok in toks and len(toks) == len(selb_data.DESIGN) + 1
+        nested._W["B"], nested._W["E"] = B, {}
+        selb._W["B"] = B
+        base = res["picks"][nested.BASE_POINT][ftok]
+        fam_out.append(selb.run_family((toks.index(ftok), selb.sequence("tau", base_cfg=base), a.J, a.eps, a.delta)))
+        for p in POINTS:
+            outer[p][ftok] = res["outer"][p][ftok]
+        picks[ftok] = {p: res["picks"][p][ftok] for p in POINTS}
+        memo[ftok] = res["memorise"][ftok]
+        inputs[ftok] = {"input_sha256": B.data.input_sha256, "refused_rows": B.data.refused}
+    selb_data.MODE["keep"] = ()
+    out = {"mode": "final" + ("-control" if perm else ""), "permute_seed": perm, "families": list(selb_data.FINAL),
            "settings": {"J": a.J, "eps": a.eps, "delta": a.delta, "seq": "tau"}, "rule_sha256": rule_sha,
-           "final_log": selb_data.LOG, "design_input_sha256": design_input_sha, "input_sha256": B.data.input_sha256,
-           "traffic_sha256": B.data.sha256, "refused_rows": B.data.refused, "code": code_shas(),
-           "fable_b0": {"base": list(base), "picks": {p: list(c) for p, c in picks.items()}, "outer": outer,
-                        "memorise": {t: m for t, _, m in fb}},
+           "final_log": selb_data.LOG, "inputs": inputs, "input_sha256": "per family, see inputs",
+           "traffic_sha256": B.data.sha256, "refused_rows": "per family, see inputs", "code": code_shas(),
+           "fable_b0": {"picks": picks, "outer": outer, "memorise": memo},
            "selb": fam_out, "seconds": round(time.time() - t0, 1)}
-    os.makedirs(a.out, exist_ok=True)
     tag = "final_control" if perm else "final"
     with open(os.path.join(a.out, tag + ".json"), "w") as fh:
         json.dump(out, fh, sort_keys=True)
@@ -242,7 +178,7 @@ def _final_once(a, rule_sha, perm):
 
 def report(o, fh):
     pr = lambda *x: print(*x, file=fh)  # noqa: E731
-    pr("mode %s  families %d  input_sha256 %s  refused %d  seconds %s" % (o["mode"], len(o["families"]), o["input_sha256"][:16],
+    pr("mode %s  families %d  input_sha256 %s  refused %s  seconds %s" % (o["mode"], len(o["families"]), o["input_sha256"][:16],
                                                                         o["refused_rows"], o["seconds"]))
     pr("settings", json.dumps(o["settings"]))
     pr("\nfable-b0 (conservative, refit on loaded universe): point TP/n  '!'FP  oFP  abst  famA")
