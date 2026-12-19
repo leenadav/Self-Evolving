@@ -297,3 +297,34 @@ Inner-only checks of the pipeline as committed (no outer pass has been run):
 
 Prepared for the next session window: an independent review (nesting and leaks; knowledge rule and hygiene; RULE.md checked
 against the code) and two exploration lines (recall anatomy and false-positive anatomy of the families with many groups).
+
+## Checkpoint 6 - 03:35 UTC Sat 19 Dec
+
+Still inner-only; no outer pass has been run. The code is unchanged since checkpoint 5c.
+
+- **Spread of the predicted numbers.** A predicted number is a sum over 22 families, each scored under the configuration
+  picked without it. Per family the 21 splits that hold it as an inner family give 21 draws; the standard deviation of the
+  pooled sum over one draw per family (conservative menu): gated points (tight, strict, mid, wide) TP sd 0.6, '!' FP sd
+  0.2-0.5 (strict '!' FP between 3 and 6 over the extreme draws); balanced TP 120.1 sd 1.4 (116-123), '!' FP 19.5 sd 1.2
+  (18-26); loose TP sd 2.1 (127-139), '!' FP sd 1.5 (35-48). Extended menu: balanced TP 122.7 sd 0.9 (120-127), '!' FP
+  21.4 sd 1.1 (20-25). This is the spread from the pick alone; it does not include the sampling noise of 266 positives.
+  The outer universes also hold about 1/22 more negatives than the inner ones, so slightly more false positives than
+  predicted are expected.
+- **Predicted data-efficiency curve** (the rule learnt from the first 1, 2, 3, 5 training groups of each fold, scored as an
+  inner family; TP / '!' FP / other FP of 266, conservative menu):
+
+  | point | 1 group | 2 groups | 3 groups | 5 groups | all groups |
+  |---|---|---|---|---|---|
+  | balanced | 32.1 / 17.0 / 3.8 | 59.5 / 20.8 / 1.0 | 79.5 / 30.7 / 3.0 | 91.9 / 28.4 / 0.9 | 120.1 / 19.5 / 0.9 |
+  | loose | 32.1 / 17.0 / 3.8 | 59.5 / 20.9 / 1.0 | 83.5 / 33.6 / 3.0 | 103.1 / 40.6 / 2.9 | 135.5 / 40.0 / 2.8 |
+  | wide (gate 3-5) | 0 | 0 | 19.0 / 15.0 / 0.0 | 71.2 / 25.0 / 0.0 | 99.5 / 16.1 / 0.0 |
+  | tight, strict, mid (gate >= 8) | 0 | 0 | 0 | 0 | 41.5-71.5 / 2.0-7.1 / 0.0 |
+  | balanced* (ablation) | 35.0 / 21.4 / 3.8 | 54.1 / 22.6 / 2.0 | 71.0 / 34.2 / 2.0 | 89.3 / 28.9 / 0.5 | 109.4 / 25.6 / 0.3 |
+
+  With one group the learner already finds about a quarter of the held-out positives of the balanced point, but with as
+  many '!' false positives as with all groups; the false positives do not fall as groups are added until the family has
+  more than five. The abstaining points say nothing at these sizes by construction.
+- Running now: the independent review (nesting and leaks, knowledge rule and hygiene, RULE.md checked against the code)
+  and two exploration lines. Their findings decide what is fixed before the freeze.
+
+Next: fixes from the review, freeze, RULE.md committed, then the single outer pass, RESULT.md, SHA256SUMS and the draft PR.
