@@ -42,6 +42,7 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
 | `tv` | t, k, s (0..63), v, [hex, o] | the shared transform menu's atom (below) holds on d[s:] |
 | `js` | t, k, s, depth?, num?, top?, keys_hex? | menu rev 3 (below): tv json holds on d[s:] and the decoded document is within the JSON-structure limits |
 | `ft` | k + the kind's fields | menu rev 4 (below): one text-structure check of the fable_dev learner, identity view |
+| `kif` | o, v, then | menu rev 5 (below): if byte o exists and equals v, every consequent in then holds |
 
 "field" at `at`="start" is d[o : o+w]; at "end" it is d[len-o-w : len-o]. Decode: id = identity; xor = each byte XOR k; autokey =
 plain[i] = d[i] XOR prev, where prev starts at k and is then the previous ciphertext byte. `text`/`json` are SUPPLIED knowledge: an
@@ -114,6 +115,23 @@ per ft atom (the Go helper reads the bracket structure in one pass with a stack,
 reduction because the bracket bytes are distinct; sets are binary-searched). Profiles without ft compile byte-identically to
 menu rev 3.
 
+## Keyed-implication atom `kif` (menu rev 5, KIF-1; opt-in)
+(R) generic structure atom, Fable section 9 class G design convention; no protocol constants, no family names; the engine's rule
+language, not supplied knowledge about any protocol. `compile.kif_holds` is a byte-exact port of `fable_dev/m_rel.py` `_kif` with
+a byte key (`("kb", o, v)`; the transport and bit keys are not ported, the conservative miner never emits them). One kif atom is
+the AND of all of Fable's kif atoms with one key (an implication distributes over AND); `kif_convert.to_kif` / `group` map them.
+`{"a": "kif", "o": 0..63, "v": 0..255, "then": [1..16 consequents]}`: vacuous when len(d) <= o or d[o] != v; otherwise every
+consequent holds. Consequents (`c`), every value and adjustment learnt per rule:
+- `len` ns: len(d) is in ns (Fable lset). `b` o vs: byte o is in vs, vacuous when the message is too short.
+- `lf` o w e adj: the field d[o : o+w] (w 1, 2, 4; e be/le, be when w = 1) equals len(d) - adj; false when unreadable (Fable lf, eq).
+- `z` lo hi: bytes lo..hi-1 are all zero, bytes past the end ignored (0 <= lo < hi <= 64).
+- `sum` o r adj: the sum of the r (2..4) bytes at o equals len(d) - adj; false when unreadable.
+adj is in -8..64 (Fable's generic ADJ range). Caps: 16 consequents per atom, 16 values per `len`/`b` set (Fable's miner emits
+singletons). On TCP a kif atom needs a lenfield frame. Cost: 1 visit for the key plus, per consequent, 1 + (len 0, b 1, lf w,
+z hi - lo, sum r). Profiles without kif compile byte-identically to menu rev 4 (the Go helper is emitted only when used).
+Parity: `kif_parity.py` mines every kif atom Fable's conservative miner emits on the dev training folds and requires
+`kif_holds` == fable_dev `core.holds` on all 799 rows, singly and grouped by key, plus seeded fuzz.
+
 ## Cost (CF condition 3; in every compile report as `cost`)
 Worst case per evaluation, in byte visits, for a message of 65,536 bytes (the engine's default byte budget; longer datagrams are
 refused before the hook, a stream parser never buffers more and returns `parsing.Budget` past it; a UDP validator returns
@@ -127,6 +145,9 @@ set (63 keys of 64 bytes), each failing only at the last key; 7.7 ms for 16 `js`
 depth-63 JSON of 4,096-byte numbers; 0.1 ms for a `js` atom on the 10 MiB zlib bomb. Its js agreement test checks Go == the
 reference on 2,826 edge cases (NaN, duplicate and escaped keys, depth 0..65, 4,096/4,097-byte numbers, 64/65 keys of 64 bytes,
 every transform, broken encodings, the bomb). Its tv agreement test checks Go == the reference on 4,374 generated cases.
+p1-worst-g (menu rev 5): 16 clauses x 64 kif atoms x 16 consequents (the caps) of 49..64-byte zero runs on a 65,536-byte
+datagram, each clause failing only in its last atom: on the 19 Dec host about the same time as p1-worst-a and p1-worst-d
+(validator + label, 21 ms each there; that host is about 2x slower than the one that measured the numbers above).
 
 ## Not expressible (a mapper drops these and counts them; the same for every arm and entrant)
 BER-form lengths; end-anchored length relations; a `tv` start other than a fixed offset 0..63 (a length field's end is a fixed
@@ -164,3 +185,7 @@ requires the Go answer to equal `compile.matches` on every generated case. Run b
 structural variants (a key added or dropped, a value nested or retyped); without `--js` a seed gives the same profiles and cases
 as before `js` existed (seed 777: 9,600 cases, unchanged). With `--js`, seeds 777, 1, 2 and 20261215 (200 profiles, 16,000
 cases each) all agree, and 5 of 5 planted bugs in the Go helper are caught.
+`--kif N` (menu rev 5) adds N kif profiles from their own random stream after the others (UDP, or TCP behind a 2-byte
+lenfield; length fields and sums are sometimes written into the template so that they hold); without it a seed gives the same
+profiles and cases as before kif existed. Seed 777 with `--kif 400`: 45,600 cases agree; 8 of 8 planted bugs in the kif helper
+and its rendering are caught.
