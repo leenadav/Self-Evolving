@@ -233,6 +233,14 @@ Inner / predicted numbers only (no outer pass has been run). n = 266 positives i
     before; stage 2 picks, for every tighter point, ONLY the gate (10 values, 0 to 16 groups) on top of that base
     configuration. Inner and predicted numbers agree, and the picks agree across the 22 splits (19-21 of 22 identical).
 - The earlier one-stage picks without abstention stay in the output as reference points (marked `*`).
+- Alternatives to the group count as the abstention signal, each as the only number picked in stage 2 (offline, on per-fold
+  features of the base configuration): false positives or recall of an internal grouped cross-validation inside the
+  training side, the number of invariants the cover had to add, the risk of the riskiest of them, the summed risk of the
+  rule, the number of training groups with a near-miss sibling, and four two-number combinations. None is consistently
+  better than the group count; only "risk of the riskiest cover invariant" ties it (68 TP at 4 '!' FP at budget 6 on the
+  conservative menu against 66 at 5; 68 at 7 against 66 at 7 on the extended menu). The two-number gates are less stable.
+- Picking the base configuration at budgets from 18 to 25 '!' FP instead of 21 moves the gated points along the same
+  frontier; without the own-table engine the gated frontier is clearly worse (strict about 42 TP at 8 '!' FP).
 
 Predicted numbers (`python3 run.py --traffic <path> --inner-only`, 82 s on 4 cores), TP / '!' FP / other FP:
 
