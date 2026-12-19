@@ -221,9 +221,9 @@ class Nesting(unittest.TestCase):
             self.assertEqual(a["picks"][name][t], b["picks"][name][t])
             self.assertEqual(a["inner"][name][t], b["inner"][name][t])
 
-    def test_late_engine_is_offered_to_the_late_points_only_and_keeps_the_nesting(self):
-        """An "own" engine passed as late engine may be picked at nested.LATE_POINTS only; its prior adds a table of the
-        task's own TRAINING positives, so the outer family stays invisible to its own pick and the run stays deterministic."""
+    def test_two_stage_pick_and_late_engine_keep_the_nesting(self):
+        """Stage 1 picks the base configuration (late engine allowed), stage 2 only a gate on top of it; the reference
+        points never see the late engine. The outer family stays invisible to its own picks and the run is deterministic."""
         fam = FAMS[2]
         kw = dict(inner_only=True, check_sha=False, log=lambda s: None, late=("t-own",))
         a = nested.run(write(synth_rows(), "l1.jsonl"), ("t-base",), 1, **kw)
@@ -232,16 +232,42 @@ class Nesting(unittest.TestCase):
         self.assertEqual(json.dumps(a, sort_keys=True), json.dumps(c, sort_keys=True))
         self.assertEqual(a["late_engines"], ["t-own"])
         t = tok(fam)
-        for name, _, _ in nested.BUDGETS:
-            self.assertEqual(a["picks"][name][t], b["picks"][name][t])
-            self.assertEqual(a["inner"][name][t], b["inner"][name][t])
-            if name not in nested.LATE_POINTS:
-                self.assertEqual({cfg[0] for cfg in a["picks"][name].values()}, {"t-base"})
-        # without the late engine the other points pick exactly the same configurations
+        names = [n for n, _, _ in nested.BUDGETS]
+        self.assertEqual(a["points"], names + [n + nested.REF for n in names if n != nested.BASE_POINT])
+        for point in a["points"]:
+            self.assertEqual(a["picks"][point][t], b["picks"][point][t])
+            self.assertEqual(a["inner"][point][t], b["inner"][point][t])
+            for fo, cfg in a["picks"][point].items():
+                if point.endswith(nested.REF):
+                    self.assertEqual((cfg[0], cfg[3]), ("t-base", 0))
+                else:
+                    self.assertEqual(cfg[:3], a["picks"][nested.BASE_POINT][fo][:3])
+                    self.assertIn(cfg[3], nested.GATES)
+        self.assertEqual({cfg[3] for cfg in a["picks"][nested.BASE_POINT].values()}, {0})
+        # without the late engine the reference points pick exactly the same configurations
         d = nested.run(write(synth_rows(), "l4.jsonl"), ("t-base",), 1, inner_only=True, check_sha=False, log=lambda s: None)
-        for name, _, _ in nested.BUDGETS:
-            if name not in nested.LATE_POINTS:
-                self.assertEqual(a["picks"][name], d["picks"][name])
+        for point in a["points"]:
+            if point.endswith(nested.REF):
+                self.assertEqual(a["picks"][point], d["picks"][point])
+
+    def test_gate_abstains_below_its_number_of_training_groups(self):
+        B = Bench(write(synth_rows(), "g1.jsonl"), check_sha=False)
+        nested._W["B"], nested._W["E"] = B, {}
+        E = nested.engine("t-base")
+        g = B.targets[0]
+        seen = set()
+        for k in range(5):
+            task, _ = B.task(g, k)
+            if not task.pos:
+                continue
+            task.ctx = E.prior(exclude=(g,), removed=B.related(g))
+            n = len({B.unit[i] for i in bits(task.pos)})
+            seen.add(n)
+            plain = nested.make_learner(E, 0.3, 2)(task)
+            self.assertTrue(plain)
+            self.assertEqual(nested.make_learner(E, 0.3, 2, n)(task), plain)
+            self.assertEqual(nested.make_learner(E, 0.3, 2, n + 1)(task), [])
+        self.assertTrue(seen)
 
     def test_own_engine_reads_training_units_only(self):
         """The own table of an "own" engine is mined from subsets of the task's TRAINING positives: no mask handed to the

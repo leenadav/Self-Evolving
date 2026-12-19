@@ -6,7 +6,9 @@
 For each registered menu of invariant miners (nested.MENUS: the conservative menu is the primary result, the extended menu
 a secondary analysis):
   1. INNER   for each of the 22 target families as outer family: score every configuration on the 21 inner families
-             (the outer family's rows and units removed) and pick one configuration per operating point (nested.pick).
+             (the outer family's rows and units removed) and pick one configuration per operating point (nested.run:
+             a base configuration at the widest point, then only an abstention gate at the tighter points; the points
+             marked * are picked in one stage without abstention, for reference).
   2. OUTER   one grouped 5-fold CV of the outer family with its picked configuration (prior fitted without it).
   3. CURVE   the same with 1, 2, 3, 5 training groups per family.
   4. CONTROLS  memorise-exact baseline; the whole procedure again on row-permuted labels (must collapse).
@@ -43,9 +45,11 @@ def table(title, per, out):
 def report(res, ctl, out=sys.stdout, menu=""):
     summary = {}
     print("\n" + "=" * 100 + "\nMENU: %s   engines: %s" % (menu, ", ".join(res["engines"])), file=out)
-    for name, mb, mo in nested.BUDGETS:
+    bud = {b[0]: b[1:] for b in res["budgets"]}
+    for name in res["points"]:
         if name not in res.get("outer", {}):
             continue
+        mb, mo = bud[name.rstrip(nested.REF)]
         s = table("OUTER leave-one-family-out, operating point '%s' (inner budget: '!' FP <= %d, other FP <= %d)" % (name, mb, mo),
                   res["outer"][name], out)
         summary[name] = s
@@ -65,13 +69,13 @@ def report(res, ctl, out=sys.stdout, menu=""):
         for name, s in summary.items():
             print("  %-28s %3d   %4d   %4d" % ("this work [%s]" % name, s["tp"], s["fpb"], s["fpo"]), file=out)
         if ctl is not None:
-            for name, _, _ in nested.BUDGETS:
+            for name in res["points"]:
                 c = nested.pooled(ctl["outer"][name])
                 print("  %-28s %3d   %4d   %4d   (control: row-permuted labels, n = %d)" % ("shuffled [%s]" % name, c["tp"], c["fpb"], c["fpo"], c["n"]), file=out)
     if res.get("curve"):
         print("\nDATA-EFFICIENCY CURVE (training groups per family capped at g; same picked configurations)", file=out)
         print("  point      g   TP/n (units)      '!'FP  otherFP", file=out)
-        for name, _, _ in nested.BUDGETS:
+        for name in res["points"]:
             for g in nested.SIZES:
                 s = nested.pooled(res["curve"][name][str(g)])
                 print("  %-9s  %d   %3d/%d (%d)   %5d   %5d" % (name, g, s["tp"], s["n"], s["units"], s["fpb"], s["fpo"]), file=out)
@@ -106,12 +110,12 @@ def main(argv=None):
         ctl = None
         if a.inner_only:
             print("\nMENU %s - INNER ONLY (no outer pass was run). Picked configurations per operating point:" % menu)
-            for name, _, _ in nested.BUDGETS:
+            for name in res["points"]:
                 cnt = {}
                 for fo, cfg in res["picks"][name].items():
                     cnt[tuple(cfg)] = cnt.get(tuple(cfg), 0) + 1
-                print("  %-9s predicted TP %5.1f  '!' FP %4.1f  other FP %3.1f | %s" % (
-                    (name,) + tuple(res["predicted"][name]) + ("; ".join("%s cover=%d tau=%g x%d" % (c + (k,)) for c, k in sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0]))),)))
+                print("  %-10s predicted TP %5.1f  '!' FP %4.1f  other FP %3.1f | %s" % (
+                    (name,) + tuple(res["predicted"][name]) + ("; ".join("%s cover=%d tau=%g gate=%d x%d" % (c + (k,)) for c, k in sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0]))),)))
         else:
             if not a.no_controls:
                 print("\nshuffled-label control: the whole procedure on row-permuted labels (seed %d) ..." % nested.PERMUTE_SEED)

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Nested leave-one-family-out protocol.
 
-A CONFIGURATION is (engine, cover, tau):
+A CONFIGURATION is (engine, cover, tau, gate):
   engine  a reliability prior kind plus a set of generic invariant miners (ENGINES). Prior kinds: "gt" (Good-Turing estimate
           per atom class, fitted on the other families), "bucket" (pooled count tables of the other families), "own" (the "gt"
           estimate whose pool also holds a table computed from the task's own training units, xc_prior.py)
   tau     every mined invariant whose prior violation rate q is <= tau enters the rule (a conjunction)
   cover   0: nothing more. 1 / 2: further invariants (any q) are added until no training negative survives the rule -
           1 picks the invariant with the most rejections per unit of risk first, 2 the most reliable rejecting one first
+  gate    0: always emit the rule. u > 0: emit nothing when the task has fewer than u training groups (abstention)
 
 For an outer family F_o:
   INNER  every other target G is scored by grouped 5-fold CV inside the universe without F_o's rows and without any row that
@@ -17,7 +18,12 @@ For an outer family F_o:
          without F_o (and without rows sharing a unit with F_o).
 Nothing of F_o is used to fit a prior or to pick a configuration.
 
-A MENU is (name, engines, late engines): the late engines are offered only to the operating points named in LATE_POINTS.
+A MENU is (name, engines, late engines). The pick has two stages (function run):
+  stage 1  at BASE_POINT one configuration is picked from the whole grid of the engines and the late engines, gate 0;
+  stage 2  at every tighter operating point the configuration is that base configuration plus a gate, and only the gate is
+           picked (GATES). The tighter points therefore differ from the base point in ONE number: how many training groups
+           a family needs before a rule is emitted for it.
+Reference points "<name>*" keep the one-stage pick over the grid of the menu's engines without abstention.
 """
 import importlib
 import multiprocessing
@@ -51,11 +57,13 @@ DEFAULT_ENGINES = ("gt-all", "bucket-all")
 # The two registered menus (RULE.md): the conservative one is the primary result, the extended one a secondary analysis.
 # (name, engines, late engines)
 MENUS = (("conservative", ("gt-plain", "bucket-plain"), ("own-plain",)), ("extended", ("gt-all", "bucket-all"), ("own-all",)))
-# The own-table engines are offered to the balanced point only: on the inner families their gain is confined to budgets of
-# about 15 '!' FP and more, and at the strict point they made the pick of the conservative menu unstable (PROGRESS.md).
-LATE_POINTS = ("balanced",)
+# The own-table engines are offered at the base point only: on the inner families their gain is confined to budgets of about
+# 15 '!' FP and more, and in a one-stage pick at the strict point they made the conservative menu unstable (PROGRESS.md).
+BASE_POINT = "balanced"
+GATES = (0, 2, 3, 4, 5, 6, 8, 10, 12, 16)       # minimum number of training groups for a rule to be emitted (0: no gate)
+REF = "*"                                       # suffix of the reference points (one-stage pick, no abstention)
 # name, max inner '!' FP, max inner other-family FP (pooled over the 21 inner families)
-BUDGETS = (("tight", 2, 1), ("strict", 4, 1), ("mid", 9, 1), ("balanced", 21, 1))
+BUDGETS = (("tight", 2, 1), ("strict", 4, 1), ("mid", 9, 1), ("wide", 15, 1), ("balanced", 21, 1))
 SIZES = (1, 2, 3, 5)
 PERMUTE_SEED = 20261218
 KEYS = ("tp", "n", "fpb", "nb", "fpo", "no", "fpb_own", "units", "abst")
@@ -64,13 +72,15 @@ _W = {"B": None, "E": {}}
 
 
 def grid(engines):
-    return [(e, c, t) for e in engines for c in COVERS for t in TAUS]
+    return [(e, c, t, 0) for e in engines for c in COVERS for t in TAUS]
 
 
-def make_learner(E, tau, cover):
+def make_learner(E, tau, cover, gate=0):
     own = getattr(E, "task_prior", None)          # "own" engines: the pool of the prior depends on the training positives
 
     def learner(task):
+        if gate and len({task.unit[i] for i in bits(task.pos)}) < gate:
+            return []                       # fewer training groups than the gate of this operating point: emit nothing
         prior = task.ctx if own is None else own(task.ctx, task.pos)
         conj, cm = build(E.mined(task.pos), prior, tau, task.neg, E.U, COVER_MODE.get(cover, cover), COVER_CAP.get(cover, 1.0))
         if cover in COVER_ABSTAIN and (cm & task.neg).bit_count() > COVER_ABSTAIN[cover]:
@@ -95,21 +105,25 @@ def engine(name):
 
 
 def _inner_fo(args):
-    fo_idx, engines = args
+    """Scores of the configurations `cfgs` on every inner family of outer family number fo_idx."""
+    fo_idx, cfgs = args
     B = _W["B"]
     fo = B.targets[fo_idx]
     removed = B.related(fo)
+    by_engine = {}
+    for cfg in cfgs:
+        by_engine.setdefault(cfg[0], []).append(cfg)
     out = {}
-    for e in engines:
+    for e, lst in by_engine.items():
         E = engine(e)
         for g in B.targets:
             if g == fo:
                 continue
             prior = E.prior(exclude=(fo, g), removed=removed | B.related(g))
-            for c in COVERS:
-                for t in TAUS:
-                    r = B.cv(g, make_learner(E, t, c), removed=removed, ctx=prior)
-                    out[(e, c, t, tok(g))] = (r["tp"], r["fpb"], r["fpo"], r["n"])
+            for cfg in lst:
+                _, c, t, u = cfg
+                r = B.cv(g, make_learner(E, t, c, u), removed=removed, ctx=prior)
+                out[cfg + (tok(g),)] = (r["tp"], r["fpb"], r["fpo"], r["n"])
     return tok(fo), out
 
 
@@ -118,8 +132,8 @@ def pick(table_fo, cfgs, max_bang, max_other):
     max_other; when none qualifies, the one with the fewest inner false positives (ties: more TP). Remaining ties: the
     earlier configuration of the grid. Returns (cfg, pooled inner score (tp, fpb, fpo, n))."""
     acc = {cfg: [0, 0, 0, 0] for cfg in cfgs}
-    for (e, c, t, g), v in table_fo.items():
-        a = acc.get((e, c, t))
+    for key, v in table_fo.items():             # key = configuration + (inner family,)
+        a = acc.get(key[:-1])
         if a is not None:
             for j in range(4):
                 a[j] += v[j]
@@ -155,10 +169,10 @@ def _outer_fo(args):
     fo = B.targets[fo_idx]
     out = {"cfg": {}, "curve": {}}
     for cfg in cfgs:
-        e, c, t = cfg
+        e, c, t, u = cfg
         E = engine(e)
         prior = E.prior(exclude=(fo,), removed=B.related(fo))
-        learner = make_learner(E, t, c)
+        learner = make_learner(E, t, c, u)
         out["cfg"][cfg] = slim(B.cv(fo, learner, removed=0, ctx=prior))
         if with_curve:
             out["curve"][cfg] = {g: slim(B.cv(fo, learner, removed=0, ctx=prior, keep=keep_first(g))) for g in SIZES}
@@ -173,51 +187,64 @@ def _map(pool, f, jobs):
 def run(path, engines=DEFAULT_ENGINES, procs=4, permute_seed=None, inner_only=False, with_curve=True, check_sha=True, log=print,
         late=()):
     """The whole protocol. Returns a JSON-serialisable dict keyed by opaque family tokens. `late`: engines whose
-    configurations are offered only to the operating points in LATE_POINTS (appended to the grid after `engines`)."""
+    configurations are offered at BASE_POINT only (appended to the grid after `engines`)."""
     B = Bench(path, check_sha=check_sha, permute_seed=permute_seed)
     _W["B"], _W["E"] = B, {}
     late = tuple(e for e in late if e not in engines)
-    alleng = tuple(engines) + late
-    cfgs_base, cfgs_all = grid(engines), grid(alleng)
+    cfgs_ref, cfgs_all = grid(engines), grid(tuple(engines) + late)
+    bud = {name: (mb, mo) for name, mb, mo in BUDGETS}
+    points = [name for name, _, _ in BUDGETS] + [name + REF for name, _, _ in BUDGETS if name != BASE_POINT]
     nt = len(B.targets)
     pool = multiprocessing.get_context("fork").Pool(procs) if procs > 1 else None
     try:
-        tables = dict(_map(pool, _inner_fo, [(i, alleng) for i in range(nt)]))
+        tables = dict(_map(pool, _inner_fo, [(i, tuple(cfgs_all)) for i in range(nt)]))
         toks = [tok(l) for l in B.targets]
-        res = {"engines": list(engines), "late_engines": list(late), "late_points": list(LATE_POINTS), "taus": list(TAUS), "budgets": [list(b) for b in BUDGETS], "families": toks,
-               "picks": {}, "inner": {}, "predicted": {}, "n_pos": {tok(l): B.label_mask[l].bit_count() for l in B.targets}}
+        # stage 1: the base configuration of every outer split; then the gated versions of all base configurations
+        base = {fo: pick(tables[fo], cfgs_all, *bud[BASE_POINT]) for fo in toks}
+        gated = sorted({cfg[:3] + (u,) for cfg, _ in base.values() for u in GATES if u})
+        if gated:
+            for fo, t in _map(pool, _inner_fo, [(i, tuple(gated)) for i in range(nt)]):
+                tables[fo].update(t)
+        res = {"engines": list(engines), "late_engines": list(late), "base_point": BASE_POINT, "gates": list(GATES),
+               "points": points, "taus": list(TAUS), "budgets": [list(b) for b in BUDGETS], "families": toks,
+               "picks": {}, "inner": {}, "predicted": {}, "predicted_per": {},
+               "n_pos": {tok(l): B.label_mask[l].bit_count() for l in B.targets}}
         picks = {}
-        for name, mb, mo in BUDGETS:
-            picks[name] = {}
-            res["picks"][name], res["inner"][name] = {}, {}
+        for point in points:
+            mb, mo = bud[point[:-len(REF)] if point.endswith(REF) else point]
+            picks[point] = {}
+            res["picks"][point], res["inner"][point], res["predicted_per"][point] = {}, {}, {}
             pred = [0.0, 0.0, 0.0]
-            res.setdefault("predicted_per", {})[name] = {}
-            cfgs = cfgs_all if name in LATE_POINTS else cfgs_base
             for fo in toks:
-                cfg, sc = pick(tables[fo], cfgs, mb, mo)
-                picks[name][fo] = cfg
-                res["picks"][name][fo] = list(cfg)
-                res["inner"][name][fo] = list(sc)
+                if point == BASE_POINT:
+                    cfg, sc = base[fo]
+                elif point.endswith(REF):
+                    cfg, sc = pick(tables[fo], cfgs_ref, mb, mo)
+                else:                                   # stage 2: the base configuration, only the gate is picked
+                    cfg, sc = pick(tables[fo], [base[fo][0][:3] + (u,) for u in GATES], mb, mo)
+                picks[point][fo] = cfg
+                res["picks"][point][fo] = list(cfg)
+                res["inner"][point][fo] = list(sc)
                 # prediction for fo: its INNER score, under the configuration picked for fo, in the other outer splits
                 oth = [tables[f2][cfg + (fo,)] for f2 in toks if f2 != fo]
-                res["predicted_per"][name][fo] = [round(sum(v[j] for v in oth) / len(oth), 2) for j in range(3)]
+                res["predicted_per"][point][fo] = [round(sum(v[j] for v in oth) / len(oth), 2) for j in range(3)]
                 for j in range(3):
                     pred[j] += sum(v[j] for v in oth) / len(oth)
-            res["predicted"][name] = [round(x, 2) for x in pred]
-            log("inner pick [%s]: predicted outer TP %.1f  '!' FP %.1f  other FP %.1f" % ((name,) + tuple(pred)))
+            res["predicted"][point] = [round(x, 2) for x in pred]
+            log("inner pick [%s]: predicted outer TP %.1f  '!' FP %.1f  other FP %.1f" % ((point,) + tuple(pred)))
         if inner_only:
             return res
-        jobs = [(i, tuple(sorted({picks[name][toks[i]] for name, _, _ in BUDGETS})), with_curve) for i in range(nt)]
+        jobs = [(i, tuple(sorted({picks[p][toks[i]] for p in points})), with_curve) for i in range(nt)]
         outer = dict(_map(pool, _outer_fo, jobs))
     finally:
         if pool is not None:
             pool.close()
             pool.join()
     res["outer"], res["curve"], res["memorise"] = {}, {}, {fo: outer[fo]["memorise"] for fo in toks}
-    for name, _, _ in BUDGETS:
-        res["outer"][name] = {fo: outer[fo]["cfg"][picks[name][fo]] for fo in toks}
+    for p in points:
+        res["outer"][p] = {fo: outer[fo]["cfg"][picks[p][fo]] for fo in toks}
         if with_curve:
-            res["curve"][name] = {str(g): {fo: outer[fo]["curve"][picks[name][fo]][g] for fo in toks} for g in SIZES}
+            res["curve"][p] = {str(g): {fo: outer[fo]["curve"][picks[p][fo]][g] for fo in toks} for g in SIZES}
     return res
 
 

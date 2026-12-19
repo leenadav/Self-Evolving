@@ -166,7 +166,7 @@ rather than testing them independently; RESULT.md will say so.
 Next: freeze the grid, tests for the protocol code, an independent review of nesting/leak/knowledge rules, RULE.md, the
 single outer pass, RESULT.md and the draft PR. Exploration continues in parallel while budget remains.
 
-## Checkpoint 5 - 00:45 UTC Sat 19 Dec
+## Checkpoint 5 - 00:20 UTC Sat 19 Dec
 
 All numbers are inner / predicted numbers (no outer pass has been run). n = 266 positives in 198 groups, 22 target families.
 
@@ -217,3 +217,43 @@ needs 120 TP at <= 5 '!' FP (predicted at that level: 24), criterion A needs fiv
 
 Next: an independent review of nesting, leak and knowledge rules over the frozen code; one more exploration round in
 parallel; then RULE.md, the single outer pass, RESULT.md and the draft PR.
+
+## Checkpoint 5b - 00:40 UTC Sat 19 Dec
+
+Inner / predicted numbers only (no outer pass has been run). n = 266 positives in 198 groups, 22 target families.
+
+- **Calibrated abstention by number of training groups** (new): a rule is emitted only when the task has at least `gate`
+  training groups. Tried three ways of picking it on the inner families:
+  - gate, threshold, cover and prior all picked freely per budget (1,224 configurations): unstable. Inner numbers improve
+    (tight point 38 TP at 2 '!' FP against 23), predicted numbers do not (one split: 59 TP at 104 '!' FP and 65 other FP;
+    others 33-65 TP at 9-14 '!' FP). With the gate the pick is fitted on the few large families and does not transfer.
+  - gate and threshold picked on top of the balanced point's prior and cover: also unstable (strict 42 / 4 predicted against
+    57 / 4 inner).
+  - **two-stage pick** (adopted, `nested.run`): stage 1 picks one base configuration at the balanced point exactly as
+    before; stage 2 picks, for every tighter point, ONLY the gate (10 values, 0 to 16 groups) on top of that base
+    configuration. Inner and predicted numbers agree, and the picks agree across the 22 splits (19-21 of 22 identical).
+- The earlier one-stage picks without abstention stay in the output as reference points (marked `*`).
+
+Predicted numbers (`python3 run.py --traffic <path> --inner-only`, 82 s on 4 cores), TP / '!' FP / other FP:
+
+| operating point (inner budget) | conservative menu | extended menu | usual gate |
+|---|---|---|---|
+| tight ('!' FP <= 2) | 41.5 / 2.0 / 0.0 | 45.5 / 4.0 / 0.0 | 12-16 groups |
+| strict ('!' FP <= 4) | 56.5 / 3.1 / 0.0 | 54.4 / 5.0 / 0.0 | 10-12 |
+| mid ('!' FP <= 9) | 71.5 / 7.1 / 0.0 | 71.4 / 7.0 / 0.0 | 8 |
+| wide ('!' FP <= 15) | 99.5 / 16.1 / 0.0 | 109.6 / 14.1 / 0.0 | 3-5 |
+| balanced ('!' FP <= 21), base, no gate | 120.1 / 19.5 / 0.9 | 122.7 / 21.4 / 0.9 | none |
+| tight* (one stage, no abstention) | 24.1 / 4.9 / 0.0 | 24.0 / 4.0 / 0.0 | |
+| strict* | 51.7 / 10.1 / 0.0 | 54.0 / 8.5 / 0.6 | |
+| mid* | 70.6 / 11.3 / 0.8 | 71.4 / 10.6 / 0.0 | |
+| wide* | 78.3 / 17.5 / 0.9 | 81.5 / 13.6 / 0.8 | |
+| reference: ASTRA-Q1 (as published) | 60 / 23 / 1 | | |
+
+Reading: the low-false-positive end of the frontier is reached by NOT emitting rules for families with few groups, not by
+better rules for them. At about ASTRA-Q1's recall the strict point predicts 3 '!' false positives instead of 23, but every
+family with fewer than about 10 training groups gets no rule there, so the data-efficiency curve of the gated points is
+zero at 1, 2, 3 and 5 groups by construction. Criterion B (120 TP at <= 5 '!' FP) is still far (predicted at that level:
+about 57-65 TP); criterion A unchanged (no family).
+
+Next: independent review of nesting / leak / knowledge rules over this code, one more exploration round in parallel, then
+RULE.md, the single outer pass, RESULT.md and the draft PR.
