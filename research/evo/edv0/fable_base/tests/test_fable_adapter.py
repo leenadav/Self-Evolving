@@ -69,6 +69,30 @@ class AtomMap(unittest.TestCase):
         doc, log = FA.to_profile("t", [(("kif", ("kb", 1, 2), ("z", 3, 4)),)])
         self.assertEqual(doc["clauses"], [])                       # nothing expressible: no clause, never match-all
 
+    def test_split_short_equals_fable_on_udp_at_every_length(self):
+        import random
+        rnd = random.Random(7)
+        rules = [[(("tr", "udp"), ("b", 0, frozenset({1, 2})), ("b", 5, frozenset({9})), ("bm", 3, 0xF0, 0x40),
+                   ("e", 1, frozenset({7})))],
+                 [(("tr", "udp"), ("lmin", 3), ("b", 1, frozenset({4})), ("b", 6, frozenset({5})), ("lmax", 9))]]
+        for rule in rules:
+            doc, log = FA.to_profile("t", rule, split_short=True)
+            self.assertIn("split", [x["kind"] for x in log])
+            prof = C.canonical(doc)
+            for _ in range(3000):
+                n = rnd.randrange(0, 12)
+                m = bytes(rnd.choice([1, 2, 4, 5, 7, 9, 0x40, 0x4F, rnd.randrange(256)]) for _ in range(n))
+                want = all(core.holds(a, m, "udp") for a in rule[0])
+                self.assertEqual(C.matches(prof, "udp", m), want, (rule, m))
+
+    def test_split_short_leaves_tcp_and_logs_tighter(self):
+        rule = [(("tr", "tcp"), ("b", 4, frozenset({1})))]
+        doc, log = FA.to_profile("t", rule, split_short=True)
+        self.assertEqual(len(doc["clauses"]), 1)
+        self.assertIn("tighter", [x["status"] for x in log])
+        self.assertFalse(FA.exact(log))
+        self.assertEqual(FA.to_profile("t", rule)[0], doc)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,11 +10,19 @@ clause per transport, atom by atom, and logs every atom with a status:
   dropped    no profile/1 atom expresses it; it is left out, so the clause is LOOSER (kind counted)
   framed     a TCP clause without a lenfield cannot carry len_le / end-anchored atoms (compile.canonical refuses them): left out
 A profile is "exact" only if every atom of every clause is exact (and no TCP frame drop happened).
+
+split_short=True (option, for the E2E chain) removes the short-message difference on UDP clauses: Fable's b/e/bm atom at
+offset k holds vacuously when len <= k, so a conjunction is split into length intervals at the distinct thresholds k+1. The
+clause for [lo, hi] carries len_ge lo / len_le hi and only the byte atoms readable at lo. On a message that is long enough,
+this is the same conjunction; on a short one it is exactly Fable's vacuous reading. TCP clauses cannot carry len_le without a
+lenfield, and a lenfield clause evaluates a frame, so TCP is not split: such a clause is logged "tighter" (it needs the
+longest threshold). If the split would pass compile's 16-clause cap, the profile is left unsplit and the skip is logged.
 """
 PROFILE_SCHEMA = "profile/1"
 ENTRANT = "fable-b0"
 MAX_OFFSET = 63
 IN_MAX = 16
+MAX_CLAUSES = 16
 LENFIELD_C_MIN = -4
 ORDER = {"big": "be", "little": "le"}
 
@@ -70,8 +78,59 @@ def atom(a):
     return [], "dropped", "kind %s" % k
 
 
-def to_profile(label, rule, transports=("tcp", "udp")):
+def _need(x):
+    """Shortest message on which a byte atom can be read (None: not a vacuous byte atom)."""
+    return x["o"] + 1 if "at" in x else None
+
+
+def split_by_length(ats):
+    """Length-interval clauses (atom lists) equal to Fable's vacuous reading of the conjunction `ats`."""
+    lo0 = max([x["n"] for x in ats if x["a"] == "len_ge"] or [0])
+    hi0 = min([x["n"] for x in ats if x["a"] == "len_le"] or [None], key=lambda v: float("inf") if v is None else v)
+    rest = [x for x in ats if x["a"] not in ("len_ge", "len_le")]
+    cuts = sorted({_need(x) for x in rest if _need(x) is not None and _need(x) > lo0})
+    if not cuts:
+        return [ats]
+    bounds = [lo0] + cuts
+    out = []
+    for j, lo in enumerate(bounds):
+        hi = bounds[j + 1] - 1 if j + 1 < len(bounds) else None
+        if hi0 is not None:
+            if lo > hi0:
+                break
+            hi = hi0 if hi is None else min(hi, hi0)
+        c = [x for x in rest if _need(x) is None or _need(x) <= lo]
+        if lo > 0:
+            c.append({"a": "len_ge", "n": lo})
+        if hi is not None:
+            c.append({"a": "len_le", "n": hi})
+        if c:
+            out.append(c)
+    return out
+
+
+def to_profile(label, rule, transports=("tcp", "udp"), split_short=False):
     """(doc, log). log = list of {"clause", "kind", "status", "note"}; doc["clauses"] may be empty (nothing expressible)."""
+    if split_short:
+        doc, log = to_profile(label, rule, transports)
+        clauses, extra = [], []
+        for c in doc["clauses"]:
+            if c["transport"] == "udp" and not any(x["a"] == "lenfield" for x in c["atoms"]):
+                parts = split_by_length(c["atoms"])
+                clauses += [{"transport": "udp", "atoms": a} for a in parts]
+                if len(parts) > 1:
+                    extra.append({"clause": None, "kind": "split", "status": "exact", "note": "udp: %d length intervals" % len(parts)})
+            else:
+                clauses.append(c)
+                lo0 = max([x["n"] for x in c["atoms"] if x["a"] == "len_ge"] or [0])
+                if any(_need(x) is not None and _need(x) > lo0 for x in c["atoms"]):
+                    extra.append({"clause": None, "kind": "split", "status": "tighter",
+                                  "note": "%s clause not split: short messages do not match" % c["transport"]})
+        if len(clauses) > MAX_CLAUSES:
+            return doc, log + [{"clause": None, "kind": "split", "status": "tighter",
+                                "note": "split skipped: %d clauses > %d" % (len(clauses), MAX_CLAUSES)}]
+        doc["clauses"] = clauses
+        return doc, log + extra
     clauses, log = [], []
     for i, conj in enumerate(rule):
         ts = [a[1] for a in conj if a[0] == "tr"]
