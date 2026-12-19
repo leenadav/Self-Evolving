@@ -201,13 +201,20 @@ language, not supplied knowledge about any protocol. Design note (KH + CF read b
   - HOLD_K = 2 and LOOKAHEAD = 24 are fixed design constants chosen from the go-test mechanism (a stream must show 2 fixed bytes
     before it is held), not tuned on figures. A bits-of-constraint rule was considered and NOT adopted. Option E was chosen on
     mechanism, not on figures; every design figure has fewer TP than Fable native (selected-on, design, not a score).
+  - Stated cost of the wait (CF ruling 19 Dec): a stream that matches the first fixed byte but mismatches a later one is
+    inspected up to LOOKAHEAD bytes before it takes the base unknown path; the final answer is the base's, bytes_inspected differs
+    (reference go test, fixed bytes at 0 and 23: one pair of recorded random stream cases, bytes_inspected 7 -> 24).
 - FALLBACK (option A): a held payload stream that is not accepted goes to the engine's OWN unknown-path function
   (`profile1Unknown`, the same code as inspector's unknown branch) with the held bytes, at every non-accepted end: an untrusted end
   (RST, idle, capture end, truncation), an allowance cut (hook "pbudget"), a parser failure past PAYLOAD_MAX (hook "pfail"), a
   trusted end where no clause holds, and a waiting prefix at the end for which Select still says Unknown. Stated differences from
   the base: the final answer equals the base's final answer for the same stream but arrives later (at the end, not on arrival);
   metrics (bytes inspected, parser calls) differ; arrival-time events for a held stream are absent (a gate that reads events at
-  arrival sees the difference); a held stream that never ends stays undecided.
+  arrival sees the difference); a held stream that never ends stays undecided. Metrics of held streams that end (differential
+  without signatures, 742 held+ended cases, final and events equal): bytes_inspected up, parser_calls up or down, updates up;
+  candidates_selected, bytes_received, events_emitted and signature_candidates equal. With an unknown-tcp signature set (1,050
+  held+ended cases) signature_candidates only goes down: a held stream is evaluated once at the end over the same bounded buffer
+  instead of after every update. candidates_selected is +1 only on held streams that have not ended (still selected).
 - Segmentation: on the unknown path the wait makes the result independent of segment sizes (frame_check: 1-byte, 2-byte, 5+rest,
   6+rest, 23+rest, 24+rest and one-chunk flows give the same label). A prefix that the bounded first-byte dispatch (profile1Dispatch)
   left waiting does NOT wait for a payload hold test; it is checked at the trusted end only (hook E2). Stated limit.
