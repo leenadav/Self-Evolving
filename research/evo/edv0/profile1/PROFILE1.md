@@ -173,6 +173,13 @@ language, not supplied knowledge about any protocol. Design note (KH + CF read b
   FIN, the library host's EndEOF, a replay stream case's "fin"), and only if the byte allowance cut nothing (this direction's
   BytesReceived <= cfg.MaxBytes; both counts are per direction). Retirement (RST, idle timeout, capture end, truncation, limits),
   an aborted or reset end, or any other end text decide nothing (the turn may be cut: a gap, a lost tail).
+- Trust of the replay "fin" end (KH condition 4): a replay stream case that ends with "fin" is TRUSTED as the true end of the client
+  direction. Any staging that feeds payload rules (dev rows, a gate holdout, a counted run) must therefore end a stream case with
+  "fin" only at the true end of a complete client turn; a cut, truncated or partial turn must end with another value (or none),
+  which decides nothing. Counted use needs this checked in the gate trace with the hooks present.
+- Host EOF (KH condition 5): "Direction ended before identification" is the engine's sentence for the host's EndEOF cause only
+  (the peer finished sending: FIN or a clean EOF); an invalid cause is mapped to the aborted cause, expiry and reset use other
+  sentences. The engine cannot check the host's claim; a host that reports EndEOF on a cut stream breaks this assumption.
 - LIMITATION (live use): a connection that stays open after a request/response is decided only when the client ends its
   direction with a FIN; an idle or reset connection gets no answer from a payload clause. Fixed and lenfield units of the same
   rule still decide as the bytes arrive. Option B (a turn signal from the host layers) is not built.

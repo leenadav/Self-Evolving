@@ -2599,7 +2599,7 @@ def apply(tree, profiles, catalog=True):
             else:
                 entry["dispatch"][str(i)] = "unknown-path"
             if c.get("frame") == "payload":  # FRAME-1: report only for payload clauses (others keep their bytes)
-                entry["dispatch"][str(i)] += ("; frame payload: decided at the end of the client direction (FIN, retire, close),"
+                entry["dispatch"][str(i)] += ("; frame payload: decided at the end of the client direction (a trusted FIN / EOF only),"
                                               " on <= %d bytes the allowance did not cut; an open connection decides only"
                                               " when it ends" % PAYLOAD_MAX)
         tl = [e for e in p["lookup"] if e["transport"] == "tcp"]
