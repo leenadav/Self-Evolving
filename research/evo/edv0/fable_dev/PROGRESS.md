@@ -271,3 +271,29 @@ about 57-65 TP); criterion A unchanged (no family).
 
 Next: independent review of nesting / leak / knowledge rules over this code, one more exploration round in parallel, then
 RULE.md, the single outer pass, RESULT.md and the draft PR.
+
+## Checkpoint 5c - 01:10 UTC Sat 19 Dec
+
+Inner-only checks of the pipeline as committed (no outer pass has been run):
+
+- **Determinism**: `run.py --inner-only` gives byte-identical JSON with PYTHONHASHSEED=1 / 2 processes and
+  PYTHONHASHSEED=987654 / 3 processes.
+- **Permuted-label control, inner version** (the whole pick procedure on row-permuted labels, three seeds, both menus):
+  predicted TP 0.0, 0.9 and 0.1 of 266 at every operating point (with 2-9 '!' FP and 0-5 other FP). It collapses.
+- **Sensitivity to the weight of the own table** (registered value 16), predicted TP / '!' FP, conservative | extended menu:
+
+  | weight | strict | mid | balanced | strict | mid | balanced |
+  |---|---|---|---|---|---|---|
+  | 4 | 59.3 / 9.2 | 81.3 / 15.2 | 111.1 / 27.7 | 45.0 / 7.0 | 56.0 / 9.2 | 106.2 / 23.1 |
+  | 8 | 50.2 / 4.2 | 85.2 / 8.4 | 111.4 / 19.4 | 59.9 / 6.0 | 83.9 / 9.1 | 118.9 / 22.0 |
+  | 16 | 56.5 / 3.1 | 71.5 / 7.1 | 120.1 / 19.5 | 54.4 / 5.0 | 71.4 / 7.0 | 122.7 / 21.4 |
+  | 32 | 52.0 / 7.9 | 79.7 / 12.9 | 116.9 / 24.0 | 50.8 / 5.8 | 88.7 / 10.8 | 122.1 / 20.1 |
+  | 64 | 48.2 / 6.3 | 72.0 / 11.2 | 119.8 / 24.6 | 51.5 / 6.0 | 72.5 / 8.3 | 118.5 / 21.5 |
+
+  Weights from 8 to 64 lie on the same frontier; weight 4 loses most of the gain. The registered weight was fixed before
+  this sweep and is kept. Its strict point on the conservative menu (56.5 / 3.1) is at the favourable edge of the band its
+  neighbours span (48-60 TP at 4-8 '!' FP): that band, not the single number, is what the outer pass should be read against.
+- `report_md.py`: markdown tables from the JSON of `run.py --out` (tested on invented data).
+
+Prepared for the next session window: an independent review (nesting and leaks; knowledge rule and hygiene; RULE.md checked
+against the code) and two exploration lines (recall anatomy and false-positive anatomy of the families with many groups).
