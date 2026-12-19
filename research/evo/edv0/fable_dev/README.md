@@ -9,6 +9,12 @@ protocol over the 22 development target families.
 The pre-registration (method, procedure, predicted numbers) is `RULE.md`; the result of the single outer pass is
 `RESULT.md`; the working log with every inner-fold number along the way is `PROGRESS.md`.
 
+**Result of the single outer pass (19 Dec 2026): the breakthrough threshold was not met.** Pooled over the 22 families
+(266 positives in 198 groups), primary menu: 120 TP with 20 "!" FP and 1 other FP when every family gets a rule (earlier
+result ASTRA-Q1: 60 / 23 / 1); 56 TP with 3 "!" FP and 0 other FP when the learner abstains on the 16 families with few
+groups; no family reaches recall 0.90 without a false positive. With 1 to 5 training groups per family the false
+positives do not fall. Details, controls and the knowledge-leak audit are in `RESULT.md`.
+
 ## One command
 
     python3 run.py --traffic <path to traffic_dev.jsonl>
@@ -19,12 +25,17 @@ curve, the memorise-exact baseline and the shuffled-label control, and prints th
 while `RULE.md` is missing. Deterministic: every split, fold and tie-break is a function of sha256 hashes of the data,
 and the only random number generator (the label permutation of the control) has a fixed seed. Python 3 standard library only.
 
-Tests (invented data, no traffic): `cd tests && python3 -m unittest discover -s .`
+Tests (invented data, no traffic): `python3 -m unittest discover -s tests`
 
 ## Files
 
 | file | role |
 |---|---|
+| `RULE.md` | pre-registration, committed before the outer pass: method, constants, pick procedure, predicted numbers, decision rule |
+| `RESULT.md` | the result: verdict, headline and per-family tables, data-efficiency curve, controls, knowledge-leak audit, what failed |
+| `result.json`, `result_report.txt`, `TABLES.md` | output of the single outer run: JSON written by `run.py --out`, its printed report, and the tables of `report_md.py` (tokens, configuration names and counts only) |
+| `PROGRESS.md` | working log of the checkpoints |
+| `SHA256SUMS` | sha256 of every other file of this folder (`sha256sum -c SHA256SUMS`) |
 | `fdata.py` | loads the traffic file, checks its sha256, builds the groups (near-duplicate payloads and case stems), folds, opaque tokens |
 | `core.py` | the atom language (generic predicates over bytes) and bit-mask evaluation over all rows |
 | `harness.py` | training tasks, grouped 5-fold cross-validation, the related-rows rule for leave-one-family-out |

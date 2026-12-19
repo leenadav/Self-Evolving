@@ -328,3 +328,45 @@ Still inner-only; no outer pass has been run. The code is unchanged since checkp
   and two exploration lines. Their findings decide what is fixed before the freeze.
 
 Next: fixes from the review, freeze, RULE.md committed, then the single outer pass, RESULT.md, SHA256SUMS and the draft PR.
+
+## Checkpoint 7 (final) - 08:55 UTC Sat 19 Dec
+
+- **Independent review** (three reviewers: nesting and leaks, knowledge rule and hygiene, RULE.md against the code). It was
+  cut short by the session's usage limit, and the two exploration lines were stopped without a result; the reviewers' work
+  files were used. Findings and what was done before the freeze:
+  - the prior chose its families by the "!" prefix of label strings inside learner code: now the row flag set by the data
+    layer (identical numbers), with a static test;
+  - a task carried label class, "!" mask and group ids of all rows: read guards now hand them out for training rows only,
+    and a miner sees only the positives it mines;
+  - the registered prior reads held-out rows of other labels (by design): a **fold-clean sensitivity series** was added to
+    the outer pass and registered (prior fitted on the training folds only);
+  - `run.py` now refuses an outer pass on the registered file unless asked for explicitly; a docstring that overstated
+    "nothing is chosen by a person" was corrected.
+  The `--inner-only` JSON stayed byte-identical through all of this (three hash seeds, 3 and 4 processes). 108 tests pass.
+- **Freeze** at `010742b`; **RULE.md** committed and pushed at `e610b42` (method, constants, pick procedure, predicted
+  numbers, decision rule) before any outer number existed.
+- **The outer pass was run once**, 08:35:45 to 08:41:17 UTC (332 s, 4 processes). Nothing was changed afterwards.
+
+  | conservative menu (primary) | TP / 266 (198 groups) | "!" FP / 9,922 | other FP / 7,390 | families with a rule | fold-clean series |
+  |---|---|---|---|---|---|
+  | tight | 41 | 2 | 0 | 5 | 41 / 2 / 0 |
+  | strict | 56 | 3 | 0 | 6 | 56 / 3 / 0 |
+  | mid | 71 | 7 | 0 | 8 | 71 / 5 / 0 |
+  | wide | 99 | 16 | 0 | 17 | 99 / 14 / 0 |
+  | balanced | 120 | 20 | 1 | 22 | 119 / 22 / 1 |
+  | loose | 136 | 41 | 3 | 22 | 132 / 42 / 2 |
+  | ASTRA-Q1 (as published) | 60 | 23 | 1 | | |
+  | COVERAGE-1 stack C (as published) | 171 | 163 | 46 | | |
+
+  Extended menu (secondary): 45 / 4 / 0, 54 / 5 / 0, 71 / 7 / 0, 109 / 14 / 0, 122 / 22 / 1, 151 / 40 / 1. Controls:
+  memorise-exact 0 TP; shuffled labels 0 TP at every point (2 "!" FP, 4 other FP). Families at recall >= 0.90 with no
+  false positive: 0 at every primary point (best: 32 / 37 with none). The outer numbers equal the predictions of RULE.md
+  to within 1 TP and 1 "!" FP at the primary points.
+- **Data-efficiency curve** (balanced point, 1 / 2 / 3 / 5 / all training groups): 32 / 17 / 4, 60 / 21 / 1, 80 / 31 / 3,
+  92 / 29 / 1, 120 / 20 / 1 (TP / "!" FP / other FP). The gated points abstain at these sizes.
+- **Verdict: the breakthrough threshold was not met** (criterion A: 0 families; criterion B: 120 TP come with 20 "!" FP, and
+  at 5 or fewer "!" FP the best point has 56 TP). Twice ASTRA-Q1's recall at its false-positive level; its recall at 3 "!"
+  FP only by abstaining on 16 of 22 families; data efficiency not solved. These are development numbers on families that
+  were already studied, not counted numbers.
+
+Written up in `RESULT.md`; `result.json`, `result_report.txt` and `TABLES.md` are the output of the run.
