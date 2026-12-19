@@ -3,7 +3,11 @@
 nested._outer_fo, picked configuration from the committed result.json; counts must equal it), maps every rule to profile/1
 (fable_adapter.py), runs compile.canonical, and compares compile.matches with Fable's own rule evaluation on every row of the
 universe (and on the fold's test rows, the rows Fable scores). Counts and opaque family tokens only.
-  python3 fable_base1.py --fable-dev DIR --repo REPO --traffic T --out DIR [--point balanced]"""
+  python3 fable_base1.py --fable-dev DIR --repo REPO --traffic T --out DIR [--point balanced]
+  python3 fable_base1.py --fable-dev DIR --repo REPO --b0-dir B0 --out DIR [--point balanced]
+With --b0-dir (a fable_b0.py design output), the rules are those of fable-b0 (SPLIT.md §2.4: prior and inner tables on
+SEL-DESIGN only), the universe is fable-b0's design universe (SEL-FINAL rows refused at load; the file's sha must equal
+the manifest's), and only the 15 SEL-DESIGN families are scored."""
 import argparse
 import collections
 import hashlib
@@ -18,8 +22,10 @@ def sha(p):
 
 def main():
     ap = argparse.ArgumentParser()
-    for k in ("--fable-dev", "--repo", "--traffic", "--out"):
+    for k in ("--fable-dev", "--repo", "--out"):
         ap.add_argument(k, required=True)
+    ap.add_argument("--traffic")
+    ap.add_argument("--b0-dir")
     ap.add_argument("--point", default="balanced")
     a = ap.parse_args()
     here = os.path.dirname(os.path.abspath(__file__))
@@ -28,11 +34,26 @@ def main():
     sys.path.insert(0, os.path.join(a.repo, "research", "evo", "edv0", "profile1"))
     import compile as C
     sys.path.insert(0, a.fable_dev)
+    import fdata
+    import harness
     import nested as N
     from fdata import tok
     from harness import Bench
-    res = json.load(open(os.path.join(a.fable_dev, "result.json")))["conservative"]["result"]
-    B = Bench(a.traffic, check_sha=True)
+    if (a.traffic is None) == (a.b0_dir is None):
+        raise SystemExit("give exactly one of --traffic (committed rules, all 22) or --b0-dir (fable-b0, SEL-DESIGN)")
+    if a.b0_dir:
+        import fable_b0
+        man = [json.loads(x) for x in open(os.path.join(a.b0_dir, "manifest.jsonl")) if x.strip()]
+        man = [m for m in man if m["mode"] == "design"][-1]
+        traffic, result_path = os.path.join(a.b0_dir, "traffic_design.jsonl"), os.path.join(a.b0_dir, "result.json")
+        if sha(traffic) != man["design_input_sha256"] or sha(result_path) != man["output_sha256"]:
+            raise SystemExit("fable-b0 design files differ from its manifest: refused")
+        fdata.TARGET_TOKENS = harness.TARGET_TOKENS = list(fable_b0.SEL_DESIGN)
+        B = Bench(traffic, check_sha=False)
+    else:
+        traffic, result_path = a.traffic, os.path.join(a.fable_dev, "result.json")
+        B = Bench(traffic, check_sha=True)
+    res = json.load(open(result_path))["conservative"]["result"]
     N._W["B"], N._W["E"] = B, {}
     U = B.U
     rows_out, fam_out = [], {}
@@ -99,8 +120,8 @@ def main():
         for x in rows_out:
             f.write(json.dumps(x, sort_keys=True) + "\n")
     rec = {"tool": "fable_base1.py", "tool_sha256": sha(__file__), "adapter_sha256": sha(os.path.join(here, "fable_adapter.py")),
-           "compile_sha256": sha(C.__file__), "fable_result_sha256": sha(os.path.join(a.fable_dev, "result.json")),
-           "traffic_sha256": sha(a.traffic), "point": a.point, "totals": dict(tot),
+           "compile_sha256": sha(C.__file__), "fable_result_sha256": sha(result_path),
+           "traffic_sha256": sha(traffic), "arm": "fable-b0 (SEL-DESIGN)" if a.b0_dir else "committed result.json (all 22)", "point": a.point, "totals": dict(tot),
            "atom_status_by_kind": {k: dict(v) for k, v in sorted(kinds.items())},
            "pooled_test": {k: dict(v) for k, v in pool.items()}, "families": fam_out,
            "rows_test_sha256": sha(os.path.join(a.out, "rows_test.jsonl")), "status": "dev, SELECTED-ON, NOT COUNTED"}

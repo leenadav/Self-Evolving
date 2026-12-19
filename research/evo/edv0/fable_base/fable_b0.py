@@ -179,6 +179,10 @@ def main(argv=None):
     ap.add_argument("--final-pass", metavar="RULE_SHA256")
     ap.add_argument("--rule")
     a = ap.parse_args(argv)
+    if a.final_pass is None and a.rule:
+        raise SystemExit("--rule without --final-pass: refused")
+    if a.final_pass is not None and (not a.rule or sha(a.rule) != a.final_pass):
+        raise SystemExit("--final-pass needs --rule whose sha256 equals the given sha: refused")
     here = os.path.dirname(os.path.abspath(__file__))
     fable_dev = os.path.abspath(a.fable_dev)
     split_sha = check_split(a.split)
@@ -189,8 +193,6 @@ def main(argv=None):
             "status": "dev, SELECTED-ON, NOT COUNTED"}
     line.update(code_sha(here, fable_dev))
     if a.final_pass is None:
-        if a.rule:
-            raise SystemExit("--rule without --final-pass: refused")
         dst = os.path.join(a.out, "traffic_design.jsonl")
         fsha, kept, refused = filter_traffic(a.traffic, dst)
         line.update({"mode": "design", "design_input_sha256": fsha, "rows_kept": kept, "rows_refused": refused,
@@ -201,8 +203,6 @@ def main(argv=None):
             json.dump({MENU: js}, f, indent=1, sort_keys=True)
         line["scan_hits"] = scan(a.out, a.traffic)
     else:
-        if not a.rule or sha(a.rule) != a.final_pass:
-            raise SystemExit("--final-pass needs --rule whose sha256 equals the given sha: refused")
         line.update({"mode": "final", "final_pass": a.final_pass, "rule": os.path.abspath(a.rule),
                      "prior_and_inner": "per SEL-FINAL family F: universe = design rows + F's rows; inner over SEL-DESIGN; "
                                         "prior excludes F", "families": {}})
