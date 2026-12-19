@@ -65,6 +65,12 @@ class AtomMap(unittest.TestCase):
         C.canonical(doc)
         doc, log = FA.to_profile("t", [(("b", 0, frozenset({1})), ("lf", 1, 2, "big", 0, "eq"))])
         self.assertEqual(sorted(c["transport"] for c in doc["clauses"]), ["tcp", "udp"])
+        self.assertFalse(FA.exact(log))                            # tcp lenfield is a frame: payload may be longer
+        prof = C.canonical(doc)
+        m = bytes([1, 0, 3, 9])
+        self.assertTrue(C.matches(prof, "tcp", m + b"\x07"))      # frame of 3 fits; the extra byte is the next message
+        self.assertFalse(core.holds(("lf", 1, 2, "big", 0, "eq"), m + b"\x07"))
+        doc, log = FA.to_profile("t", [(("tr", "udp"), ("b", 0, frozenset({1})), ("lf", 1, 2, "big", 0, "eq"))])
         self.assertTrue(FA.exact(log))
         doc, log = FA.to_profile("t", [(("kif", ("kb", 1, 2), ("z", 3, 4)),)])
         self.assertEqual(doc["clauses"], [])                       # nothing expressible: no clause, never match-all

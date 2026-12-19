@@ -9,6 +9,8 @@ clause per transport, atom by atom, and logs every atom with a status:
   hull       mapped to a LOOSER profile/1 atom (lset -> its [min, max] length range; a byte set > 16 values -> its range)
   dropped    no profile/1 atom expresses it; it is left out, so the clause is LOOSER (kind counted)
   framed     a TCP clause without a lenfield cannot carry len_le / end-anchored atoms (compile.canonical refuses them): left out
+  On TCP a lenfield is a FRAME (the clause holds when the frame fits in the payload; bytes after it are the next message),
+  while Fable's lf eq says field == len(payload): a TCP clause with a lenfield is logged "hull" (looser) once.
 A profile is "exact" only if every atom of every clause is exact (and no TCP frame drop happened).
 
 split_short=True (option, for the E2E chain) removes the short-message difference on UDP clauses: Fable's b/e/bm atom at
@@ -150,6 +152,8 @@ def to_profile(label, rule, transports=("tcp", "udp"), split_short=False):
                 for x in bad:
                     log.append({"clause": i, "kind": x["a"], "status": "framed", "note": "tcp without lenfield"})
                 cats = [x for x in ats if x not in bad]
+            if t == "tcp" and any(x["a"] == "lenfield" for x in cats):
+                log.append({"clause": i, "kind": "lf", "status": "hull", "note": "tcp lenfield is a frame: payload may be longer"})
             if cats:
                 clauses.append({"transport": t, "atoms": cats})
             else:
