@@ -140,6 +140,12 @@ each grammar's tree once per evaluation (a cache owned by the clause), into a po
 datagram can hold; a start or value that does not tile is scanned without allocating. Cost per clause evaluation: per distinct
 grammar (starts + 3) visits a byte (the header bytes of one tree are disjoint), plus per atom one node visit a byte per grammar
 of its own. Profiles without tlv compile byte-identically to the compiler without it.
+The 64-atom cap counts every tlv atom of the profile, copies included: a tlv atom that an adapter repeats in several clauses (for
+example one per length interval) counts once per clause, because each clause evaluates it and the cap bounds that real cost
+(CF ruling, 19 Dec). The cap is fixed before any result and applies to every arm alike; it is not raised after seeing counts.
+Measured worst cases (budget.py, pinned Go): p1-worst-t 91 ms/op, p1-worst-u 226 ms/op and 32 MB/op, the largest per-message cost
+of any atom so far (ft worst case 104 ms/op). Counted use of a tlv profile needs a new freeze, arms parity, an isolated-gate trace
+and a UP-1 amendment for menu rev 6.
 
 ## Cost (CF condition 3; in every compile report as `cost`)
 Worst case per evaluation, in byte visits, for a message of 65,536 bytes (the engine's default byte budget; longer datagrams are
