@@ -16,7 +16,7 @@ No protocol knowledge: the prior is a table of counts over generic atom descript
 import hashlib
 
 from core import bits
-from harness import Task
+from harness import Guard, GuardU, Task
 from mine import mine
 
 UB = ((1, "1"), (2, "2"), (3, "3"), (4, "4"), (6, "5-6"), (9, "7-9"), (15, "10-15"))
@@ -89,13 +89,16 @@ class Engine:
         self._mined = {}
         self._tables = {}
         self._priors = {}
-        self.prior_labels = [l for l in bench.label_mask if not l.startswith("!")]
+        # families of the prior: every label class none of whose rows carries the '!' ROW FLAG set by the data layer
+        # (no label string is inspected here)
+        self.prior_labels = [l for l, m in bench.label_mask.items() if not m & bench.bang]
 
     # ---- mining (positives only, cached by positive set)
     def mined(self, pos):
         r = self._mined.get(pos)
         if r is None:
-            view = Task(self.U, pos, 0, pos, self.B.bang, self.B.cls, self.B.unit, self.B.unit_mask, 0)
+            # a miner sees payload, transport and group id of the rows it mines - nothing else (read guards)
+            view = Task(GuardU(self.U, pos), pos, 0, pos, 0, None, Guard(self.B.unit, pos), None, 0)
             r = []
             seen = set()
             units = {self.B.unit[i] for i in bits(pos)}
@@ -187,7 +190,7 @@ class Engine:
                 p = PriorGT(tabs, self.gt_min, len(self._priors))
             elif self.prior_kind == "h":
                 p = PriorH(tabs, self.hm, len(self._priors), self.htop)
-            elif self.prior_kind == "iso":
+            elif self.prior_kind == "isotonic":
                 p = PriorIso(tabs, self.shrink, len(self._priors))
             else:
                 p = Prior(tabs, self.shrink, len(self._priors))

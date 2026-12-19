@@ -31,6 +31,7 @@ import importlib
 import multiprocessing
 
 from core import bits
+import fdata
 from fdata import tok
 from harness import Bench
 from learn import Engine, build, h32
@@ -77,13 +78,21 @@ def grid(engines):
     return [(e, c, t, 0) for e in engines for c in COVERS for t in TAUS]
 
 
-def make_learner(E, tau, cover, gate=0):
+def make_learner(E, tau, cover, gate=0, clean=None):
+    """The registered learner. clean=None: the cross-family prior is the one handed over in task.ctx (fitted by the caller
+    on every row of the other labels). clean=(labels): the FOLD-CLEAN sensitivity variant - the cross-family prior is fitted
+    here on the TRAINING rows of the task only (without `labels` and the rows related to them), so that no row of the
+    held-out fold reaches the rule in any way."""
     own = getattr(E, "task_prior", None)          # "own" engines: the pool of the prior depends on the training positives
+    rel = 0
+    for lab in clean or ():
+        rel |= E.B.related(lab)
 
     def learner(task):
         if gate and len({task.unit[i] for i in bits(task.pos)}) < gate:
             return []                       # fewer training groups than the gate of this operating point: emit nothing
-        prior = task.ctx if own is None else own(task.ctx, task.pos)
+        base = task.ctx if clean is None else E.prior(exclude=tuple(clean), removed=rel | (E.U.all & ~task.train))
+        prior = base if own is None else own(base, task.pos)
         conj, cm = build(E.mined(task.pos), prior, tau, task.neg, E.U, COVER_MODE.get(cover, cover), COVER_CAP.get(cover, 1.0))
         if cover in COVER_ABSTAIN and (cm & task.neg).bit_count() > COVER_ABSTAIN[cover]:
             return []                       # the rule still accepts known negatives of its own training data: emit nothing
@@ -152,6 +161,8 @@ def pick(table_fo, cfgs, max_bang, max_other):
 def keep_first(g):
     """Data-efficiency curve: keep g training groups of the family (hash order, deterministic)."""
     def keep(B, task, k):
+        # the order hashes the group NUMBER, which follows the row order of the file: for a given file the curve is
+        # deterministic, but (unlike every other number of the run) it is not invariant to a reordering of the rows
         units = sorted({task.unit[i] for i in bits(task.pos)}, key=lambda u: h32("curve", task.seed, u))
         m = 0
         for u in units[:g]:
@@ -169,7 +180,7 @@ def _outer_fo(args):
     import base
     B = _W["B"]
     fo = B.targets[fo_idx]
-    out = {"cfg": {}, "curve": {}}
+    out = {"cfg": {}, "curve": {}, "clean": {}}
     for cfg in cfgs:
         e, c, t, u = cfg
         E = engine(e)
@@ -178,6 +189,8 @@ def _outer_fo(args):
         out["cfg"][cfg] = slim(B.cv(fo, learner, removed=0, ctx=prior))
         if with_curve:
             out["curve"][cfg] = {g: slim(B.cv(fo, learner, removed=0, ctx=prior, keep=keep_first(g))) for g in SIZES}
+            # sensitivity: the same configuration with the cross-family prior fitted on the training folds only
+            out["clean"][cfg] = slim(B.cv(fo, make_learner(E, t, c, u, clean=(fo,)), removed=0))
     out["memorise"] = slim(B.cv(fo, base.memorise_exact))
     return tok(fo), out
 
@@ -187,10 +200,15 @@ def _map(pool, f, jobs):
 
 
 def run(path, engines=DEFAULT_ENGINES, procs=4, permute_seed=None, inner_only=False, with_curve=True, check_sha=True, log=print,
-        late=()):
+        late=(), outer_ok=False):
     """The whole protocol. Returns a JSON-serialisable dict keyed by opaque family tokens. `late`: engines whose
-    configurations are offered at BASE_POINT only (appended to the grid after `engines`)."""
+    configurations are offered at BASE_POINT only (appended to the grid after `engines`). `outer_ok`: the outer pass on
+    the registered traffic file runs only when the caller says so explicitly (run.py does, once); any other caller that
+    forgets inner_only=True is stopped here instead of evaluating the outer families by accident."""
     B = Bench(path, check_sha=check_sha, permute_seed=permute_seed)
+    if not inner_only and not outer_ok and B.data.sha256.startswith(fdata.TRAFFIC_SHA_PREFIX):
+        raise SystemExit("nested.run: the outer pass on the registered traffic file needs outer_ok=True (only run.py sets it); "
+                         "use inner_only=True")
     _W["B"], _W["E"] = B, {}
     late = tuple(e for e in late if e not in engines)
     cfgs_ref, cfgs_all = grid(engines), grid(tuple(engines) + late)
@@ -235,7 +253,7 @@ def run(path, engines=DEFAULT_ENGINES, procs=4, permute_seed=None, inner_only=Fa
                 for j in range(3):
                     pred[j] += sum(v[j] for v in oth) / len(oth)
             res["predicted"][point] = [round(x, 2) for x in pred]
-            log("inner pick [%s]: predicted outer TP %.1f  '!' FP %.1f  other FP %.1f" % ((point,) + tuple(pred)))
+            log("inner pick [%s]: predicted outer TP %.2f  '!' FP %.2f  other FP %.2f" % ((point,) + tuple(res["predicted"][point])))
         if inner_only:
             return res
         jobs = [(i, tuple(sorted({picks[p][toks[i]] for p in points})), with_curve) for i in range(nt)]
@@ -245,10 +263,12 @@ def run(path, engines=DEFAULT_ENGINES, procs=4, permute_seed=None, inner_only=Fa
             pool.close()
             pool.join()
     res["outer"], res["curve"], res["memorise"] = {}, {}, {fo: outer[fo]["memorise"] for fo in toks}
+    res["outer_clean"] = {}
     for p in points:
         res["outer"][p] = {fo: outer[fo]["cfg"][picks[p][fo]] for fo in toks}
         if with_curve:
             res["curve"][p] = {str(g): {fo: outer[fo]["curve"][picks[p][fo]][g] for fo in toks} for g in SIZES}
+            res["outer_clean"][p] = {fo: outer[fo]["clean"][picks[p][fo]] for fo in toks}
     return res
 
 

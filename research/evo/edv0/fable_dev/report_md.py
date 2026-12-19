@@ -63,7 +63,7 @@ def headline(res, ctl, out):
         for name, tp, fb, fo in PRIORS:
             w("| %s | | %d / %d | %.3f | %d | %d | | |\n" % (name, tp, n, tp / n, fb, fo))
         m = pooled(res["memorise"])
-        w("| control: memorise-exact | | %d / %d (%d) | %.3f | %d / %d | %d / %d | %d of %d | |\n" % (
+        w("| control: memorise-exact (zero by construction: identical payloads share a group) | | %d / %d (%d) | %.3f | %d / %d | %d / %d | %d of %d | |\n" % (
             m["tp"], m["n"], m["units"], m["tp"] / max(1, m["n"]), m["fpb"], m["nb"], m["fpo"], m["no"], m["fam"], len(res["memorise"])))
         if ctl is not None:
             for p in ctl["points"]:
@@ -111,6 +111,16 @@ def curve(res, points, out):
         w("| %s | %s |\n" % (p, " | ".join(cells)))
 
 
+def clean(res, points, out):
+    w = out.write
+    w("| operating point | registered: TP / n (groups) ; '!' FP ; other FP | fold-clean prior: TP / n (groups) ; '!' FP ; other FP | "
+      "families at recall >= 0.90 with 0 FP (registered ; fold-clean) |\n|---|---|---|---|\n")
+    for p in points:
+        s, c = pooled(res["outer"][p]), pooled(res["outer_clean"][p])
+        w("| %s | %d / %d (%d) ; %d ; %d | %d / %d (%d) ; %d ; %d | %d ; %d |\n" % (
+            p, s["tp"], s["n"], s["units"], s["fpb"], s["fpo"], c["tp"], c["n"], c["units"], c["fpb"], c["fpo"], s["fam"], c["fam"]))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("json")
@@ -131,6 +141,10 @@ def main(argv=None):
         points = a.points.split(",") if a.points else [p for p in res["points"] if not p.endswith("*")]
         out.write("\n### Per family: %s TP / '!' FP / other FP\n\n" % ("outer" if has_outer else "predicted"))
         per_family(res, points, out)
+        if has_outer and res.get("outer_clean"):
+            out.write("\n### Sensitivity: the same picked configurations with the cross-family prior fitted on the training folds "
+                      "only (fold-clean)\n\n")
+            clean(res, res["points"], out)
         if has_outer and res.get("curve"):
             out.write("\n### Data-efficiency curve: TP / n (groups of the family in the data) ; '!' FP ; other FP, with the training "
                       "groups per family capped\n\n")

@@ -3,7 +3,8 @@
 
 An ATOM is a hashable tuple describing a generic predicate over (payload bytes, transport). Every atom kind is
 family-agnostic: its parameters (offsets, values, widths, adjustments) are always fitted from the training rows handed to a
-learner; no atom carries a constant chosen by a person. The kinds:
+learner; no atom carries a protocol constant. What IS chosen by a person is the menu of atom kinds itself and the search
+caps of the miners (see the knowledge-leak audit in RESULT.md). The kinds:
 
   ("b",  k, V)            byte k from the start is in the set V            (holds vacuously when the message is shorter)
   ("e",  j, V)            byte j from the end (j = 0 is the last byte) in V (vacuous when shorter)
@@ -90,8 +91,7 @@ class Universe:
     """All rows of the traffic file, with per-atom bitmasks (bit i <-> row i) cached."""
 
     def __init__(self, rows):
-        self.rows = rows
-        self.n = len(rows)
+        self.n = len(rows)                # the row dicts (which hold the label strings) are deliberately not kept here
         self.msgs = [r["msg"] for r in rows]
         self.trs = [r["transport"] for r in rows]
         self.all = (1 << self.n) - 1

@@ -14,6 +14,49 @@ from core import Universe, bits
 from fdata import Data, FOLDS, TARGET_TOKENS, tok
 
 
+class Guard:
+    """Read guard over a per-row list (labels as opaque ints, group ids, per-group row masks are guarded by GuardMasks):
+    only the rows of `rows` (a bitmask) may be read. A learner or miner that touches a held-out row fails loudly instead
+    of leaking silently."""
+    __slots__ = ("_a", "_rows")
+
+    def __init__(self, a, rows):
+        self._a, self._rows = a, rows
+
+    def __getitem__(self, i):
+        if not isinstance(i, int) or i < 0 or not (self._rows >> i) & 1:
+            raise LookupError("row %r is outside the rows this task may read" % (i,))
+        return self._a[i]
+
+    def __len__(self):
+        return len(self._a)
+
+    def __iter__(self):
+        raise LookupError("iteration over all rows is not available to a task")
+
+
+class GuardMasks:
+    """Per-group row masks restricted to the rows of `rows`."""
+    __slots__ = ("_a", "_rows")
+
+    def __init__(self, a, rows):
+        self._a, self._rows = a, rows
+
+    def __getitem__(self, u):
+        return self._a[u] & self._rows
+
+    def __len__(self):
+        return len(self._a)
+
+
+class GuardU:
+    """The universe as a miner may see it: payload and transport of the rows of `rows` only."""
+    __slots__ = ("msgs", "trs")
+
+    def __init__(self, U, rows):
+        self.msgs, self.trs = Guard(U.msgs, rows), Guard(U.trs, rows)
+
+
 class Task:
     __slots__ = ("U", "pos", "neg", "train", "bang", "cls", "unit", "unit_mask", "seed", "ctx")
 
@@ -75,7 +118,9 @@ class Bench:
                 train &= ~self.unit_mask[self.unit[i]]   # the dropped unit leaves training entirely (its '!' mates too)
             pos &= keep_units
         seed = int(hashlib.sha256(("%s:%d" % (tok(label), k)).encode()).hexdigest()[:8], 16)
-        return Task(self.U, pos, train & ~pos, train, self.bang, self.cls, self.unit, self.unit_mask, seed, ctx), test
+        # label and group information is handed out for the TRAINING rows only (read guards; a held-out row raises)
+        return Task(self.U, pos, train & ~pos, train, self.bang & train, Guard(self.cls, train), Guard(self.unit, train),
+                    GuardMasks(self.unit_mask, train), seed, ctx), test
 
     def cv(self, label, learner, removed=0, ctx=None, detail=False, keep=None):
         """Grouped CV of `learner` on family `label`. keep: optional function (task_pos_mask, k) -> mask of positives kept."""

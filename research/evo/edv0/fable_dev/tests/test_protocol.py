@@ -319,6 +319,10 @@ class Nesting(unittest.TestCase):
                 self.assertEqual(o["n"], r1["n_pos"][t])
                 self.assertLessEqual(o["tp"], o["n"])
                 self.assertLessEqual(r1["curve"][name]["1"][t]["n"], o["n"])
+                oc = r1["outer_clean"][name][t]          # fold-clean sensitivity series: same rows scored
+                self.assertEqual((oc["n"], oc["nb"], oc["no"]), (o["n"], o["nb"], o["no"]))
+            sc = nested.pooled(r1["outer_clean"][name])
+            self.assertGreaterEqual(sc["tp"], 0.6 * sc["n"])
         self.assertEqual(sum(v["tp"] for v in r1["memorise"].values()), 0)
         # positive control: the invented families are easy, the pipeline must learn them without false positives
         for name, _, _ in nested.BUDGETS:
@@ -354,6 +358,167 @@ class Nesting(unittest.TestCase):
                 self.assertEqual(t2.train & B.unit_mask[u], 0, "a dropped unit leaves training with its siblings")
 
 
+class Leak(unittest.TestCase):
+    """Rows that may not influence a rule are overwritten IN MEMORY (payload and transport; groups, folds and labels stay);
+    with fresh caches the rule must come out identical. Read guards: a miner cannot read a row outside the set it mines."""
+
+    @staticmethod
+    def _bench(name):
+        B = Bench(write(synth_rows(), name), check_sha=False)
+        for lab in B.targets:
+            B.fold_masks(lab)                  # folds are a function of the payloads: freeze them before any overwrite
+        return B
+
+    @staticmethod
+    def _poison(B, mask):
+        for i in bits(mask):
+            m = noise(7000 + i, 5 + i % 9)
+            B.U.msgs[i] = m
+            B.data.rows[i]["msg"] = m
+            B.U.trs[i] = "udp" if B.U.trs[i] == "tcp" else "tcp"
+        B.U._cache.clear()
+        B.U._eq.clear()
+
+    @staticmethod
+    def _rules(B, fo, g, engine, k):
+        nested._W["B"], nested._W["E"] = B, {}
+        E = nested.engine(engine)
+        removed = B.related(fo)
+        prior = E.prior(exclude=(fo, g), removed=removed | B.related(g))
+        task, test = B.task(g, k, removed, prior)
+        return [nested.make_learner(E, t, c)(task) if task.pos else [] for t in nested.TAUS for c in (0, 1, 2)], task, test
+
+    def test_held_out_fold_and_outer_family_do_not_reach_the_rule(self):
+        """Overwritten: the rows of the held-out fold that are labelled like the scored family or '!', and every row
+        related to the outer family. (The held-out rows of OTHER families feed the cross-family prior by design.)"""
+        checked = 0
+        for engine in ("t-base", "t-own"):
+            for k in range(fdata.FOLDS):
+                A = self._bench("x1.jsonl")
+                fo, g = A.targets[0], A.targets[1]
+                ref, task, test = self._rules(A, fo, g, engine, k)
+                if not task.pos:
+                    continue
+                P = self._bench("x2.jsonl")
+                self._poison(P, (test & (P.label_mask[g] | P.bang)) | P.related(fo))
+                got, task2, test2 = self._rules(P, fo, g, engine, k)
+                self.assertEqual((task2.pos, task2.neg, test2), (task.pos, task.neg, test))
+                self.assertEqual(got, ref)
+                self.assertTrue(any(r and r[0] for r in ref))
+                checked += 1
+        self.assertGreaterEqual(checked, 6)
+
+    def test_fold_clean_learner_reads_nothing_of_the_held_out_fold(self):
+        """Sensitivity variant of the outer pass: with the prior fitted on the training folds only, EVERY row of the held-out
+        fold can be overwritten (whatever its label) without changing the rule."""
+        checked = 0
+        for engine in ("t-base", "t-own"):
+            for k in range(fdata.FOLDS):
+                rules = []
+                for name in ("c1.jsonl", "c2.jsonl"):
+                    B = self._bench(name)
+                    fo = B.targets[1]
+                    task, test = B.task(fo, k)
+                    if name == "c2.jsonl":
+                        self._poison(B, test)
+                    nested._W["B"], nested._W["E"] = B, {}
+                    E = nested.engine(engine)
+                    task, test = B.task(fo, k)
+                    rules.append([nested.make_learner(E, t, c, clean=(fo,))(task) if task.pos else []
+                                  for t in (0.05, 0.3) for c in (0, 1, 2)])
+                self.assertEqual(rules[0], rules[1])
+                checked += any(r and r[0] for r in rules[0])
+        self.assertGreaterEqual(checked, 6)
+
+    def test_outer_family_rows_do_not_reach_any_inner_score(self):
+        cfgs = tuple(nested.grid(("t-base", "t-own"))) + tuple(("t-own", 2, t, u) for t in nested.TAUS for u in (2, 3))
+        A = self._bench("y1.jsonl")
+        nested._W["B"], nested._W["E"] = A, {}
+        ref = nested._inner_fo((2, cfgs))
+        P = self._bench("y2.jsonl")
+        self._poison(P, P.related(P.targets[2]))
+        nested._W["B"], nested._W["E"] = P, {}
+        self.assertEqual(nested._inner_fo((2, cfgs)), ref)
+
+    def test_every_scored_family_is_excluded_from_its_prior(self):
+        """Call-site invariant of the inner AND the outer pass (full run on invented data): whenever a family is scored, the
+        prior in use was fitted without it and without the rows related to it; an inner score is taken in a universe from
+        which exactly one other family (also excluded from the prior) and its related rows are removed."""
+        import harness
+        import learn
+        import xc_prior
+        tags, calls = {}, []
+        real_prior = {c: c.prior for c in (learn.Engine, xc_prior.XEngine)}
+        real_cv = harness.Bench.cv
+
+        def spy_prior(cls):
+            def prior(self, exclude=(), removed=0):
+                p = real_prior[cls](self, exclude, removed)
+                tags[id(p)] = (frozenset(exclude), removed, p)
+                return p
+            return prior
+
+        def spy_cv(self, label, learner, removed=0, ctx=None, **kw):
+            calls.append((self, label, removed, ctx))
+            return real_cv(self, label, learner, removed, ctx, **kw)
+        for c in real_prior:
+            c.prior = spy_prior(c)
+        harness.Bench.cv = spy_cv
+        try:
+            nested.run(write(synth_rows(), "e1.jsonl"), ("t-base",), 1, check_sha=False, log=lambda s: None, late=("t-own",))
+        finally:
+            for c, f in real_prior.items():
+                c.prior = f
+            harness.Bench.cv = real_cv
+        inner = outer = 0
+        for B, label, removed, ctx in calls:
+            if ctx is None:                      # the memorise-exact control uses no prior
+                self.assertEqual(removed, 0)
+                continue
+            exclude, prem, _ = tags[id(ctx)]
+            self.assertIn(label, exclude)
+            self.assertEqual(B.related(label) & ~prem, 0)
+            if removed:
+                fo = [x for x in exclude if x != label]
+                self.assertEqual(len(fo), 1)
+                self.assertEqual(removed, B.related(fo[0]))
+                self.assertEqual(prem, removed | B.related(label))
+                inner += 1
+            else:
+                self.assertEqual(exclude, frozenset((label,)))
+                self.assertEqual(prem, B.related(label))
+                outer += 1
+        self.assertTrue(inner and outer)
+
+    def test_read_guards(self):
+        from harness import Guard
+        B = self._bench("z1.jsonl")
+        g = B.targets[0]
+        task, test = B.task(g, 0)
+        held_out = next(bits(test))
+        self.assertEqual(task.bang & test, 0)
+        for guarded in (task.unit, task.cls):
+            self.assertIsInstance(guarded, Guard)
+            guarded[next(bits(task.train))]
+            with self.assertRaises(LookupError):
+                guarded[held_out]
+        seen = []
+
+        def nosy(view):
+            seen.append(1)
+            i = next(bits(view.pos))
+            view.U.msgs[i], view.U.trs[i], view.unit[i]
+            for bad in (lambda: view.U.msgs[held_out], lambda: view.U.trs[held_out], lambda: view.unit[held_out],
+                        lambda: list(view.U.msgs), lambda: view.U.rows, lambda: view.U.mask):
+                with self.assertRaises((LookupError, AttributeError)):
+                    bad()
+            self.assertEqual((view.neg, view.bang, view.cls, view.unit_mask), (0, 0, None, None))
+            return []
+        Engine(B, (nosy,)).mined(task.pos)
+        self.assertTrue(seen)
+        self.assertFalse(hasattr(B.U, "rows"), "the universe does not keep the row dicts (they hold the label strings)")
+
+
 class Report(unittest.TestCase):
     def test_markdown_tables_from_the_result_json(self):
         import contextlib
@@ -384,6 +549,19 @@ class Report(unittest.TestCase):
 
 
 class Guard(unittest.TestCase):
+    def test_outer_pass_on_the_registered_file_needs_an_explicit_ok(self):
+        path = write(synth_rows(), "ok.jsonl")
+        import hashlib
+        real = fdata.TRAFFIC_SHA_PREFIX
+        fdata.TRAFFIC_SHA_PREFIX = hashlib.sha256(open(path, "rb").read()).hexdigest()[:12]   # pretend it is the registered file
+        try:
+            with self.assertRaises(SystemExit):
+                nested.run(path, ("t-base",), 1, log=lambda s: None)
+            self.assertIn("predicted", nested.run(path, ("t-base",), 1, inner_only=True, log=lambda s: None))
+            self.assertIn("outer", nested.run(path, ("t-base",), 1, log=lambda s: None, outer_ok=True, with_curve=False))
+        finally:
+            fdata.TRAFFIC_SHA_PREFIX = real
+
     def test_outer_pass_needs_rule_md(self):
         real = run.os.path.exists
         run.os.path.exists = lambda p: False if p.endswith("RULE.md") else real(p)
@@ -391,6 +569,27 @@ class Guard(unittest.TestCase):
             self.assertEqual(run.main(["--traffic", "/nonexistent/file.jsonl"]), 2)
         finally:
             run.os.path.exists = real
+
+
+class LabelStrings(unittest.TestCase):
+    def test_no_learner_module_looks_inside_a_label_string(self):
+        """The '!' flag of a row is set once by the data layer (fdata.py); the harness only groups rows by label. No module
+        of the learner may read a label, and no module of the pipeline may test the '!' prefix."""
+        import re
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        learner = ("core", "mine", "m_rel", "m_tlv", "m_text", "plain", "learn", "xc_prior")
+        for name in learner + ("harness", "nested"):
+            src = open(os.path.join(here, name + ".py")).read()
+            self.assertTrue(re.search(r"startswith\(\s*b?[\"']!", src) is None, name + ".py tests the '!' prefix")
+            if name in learner:                # (family names are used as opaque dictionary keys only)
+                self.assertTrue('["label"]' not in src, name + ".py reads a label")
+
+    def test_prior_families_are_the_classes_without_flagged_rows(self):
+        B = Bench(write(synth_rows(), "lab.jsonl"), check_sha=False)
+        E = Engine(B, (mine,))
+        self.assertTrue(E.prior_labels)
+        for lab, m in B.label_mask.items():
+            self.assertEqual(lab in E.prior_labels, not m & B.bang)
 
 
 if __name__ == "__main__":

@@ -7,8 +7,9 @@ For each registered menu of invariant miners (nested.MENUS: the conservative men
 a secondary analysis):
   1. INNER   for each of the 22 target families as outer family: score every configuration on the 21 inner families
              (the outer family's rows and units removed) and pick one configuration per operating point (nested.run:
-             a base configuration at the widest point, then only an abstention gate at the tighter points; the points
-             marked * are picked in one stage without abstention, for reference).
+             a base configuration at the base point nested.BASE_POINT, then only an abstention gate at the tighter
+             points; a point looser than the base point is picked like the base point; the points marked * are picked
+             in one stage without the late engine and without abstention, for reference).
   2. OUTER   one grouped 5-fold CV of the outer family with its picked configuration (prior fitted without it).
   3. CURVE   the same with 1, 2, 3, 5 training groups per family.
   4. CONTROLS  memorise-exact baseline; the whole procedure again on row-permuted labels (must collapse).
@@ -54,7 +55,7 @@ def report(res, ctl, out=sys.stdout, menu=""):
                   res["outer"][name], out)
         summary[name] = s
         p = res["predicted"][name]
-        print("  predicted from inner folds (computed without the outer pass): TP %.1f  '!' FP %.1f  other FP %.1f" % tuple(p), file=out)
+        print("  predicted from inner folds (computed without the outer pass): TP %.2f  '!' FP %.2f  other FP %.2f" % tuple(p), file=out)
         a = s["fam"] >= 5
         b = s["tp"] >= 120 and s["fpb"] <= 5 and s["fpo"] <= 1
         print("  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: %s (%d)   (B) TP >= 120 with '!' FP <= 5 and "
@@ -65,13 +66,22 @@ def report(res, ctl, out=sys.stdout, menu=""):
         for nm, tp, fb, fo in PRIORS:
             print("  %-28s %3d   %4d   %4d   (earlier result, as published)" % (nm, tp, fb, fo), file=out)
         m = nested.pooled(res["memorise"])
-        print("  %-28s %3d   %4d   %4d   (control)" % ("memorise-exact", m["tp"], m["fpb"], m["fpo"]), file=out)
+        print("  %-28s %3d   %4d   %4d   (control; zero by construction: identical payloads share a group, hence a fold)"
+              % ("memorise-exact", m["tp"], m["fpb"], m["fpo"]), file=out)
         for name, s in summary.items():
             print("  %-28s %3d   %4d   %4d" % ("this work [%s]" % name, s["tp"], s["fpb"], s["fpo"]), file=out)
         if ctl is not None:
             for name in res["points"]:
                 c = nested.pooled(ctl["outer"][name])
                 print("  %-28s %3d   %4d   %4d   (control: row-permuted labels, n = %d)" % ("shuffled [%s]" % name, c["tp"], c["fpb"], c["fpo"], c["n"]), file=out)
+    if res.get("outer_clean"):
+        print("\nSENSITIVITY: FOLD-CLEAN PRIOR (same picked configurations; the cross-family prior is fitted on the training folds "
+              "only, so no row of the held-out fold reaches a rule)", file=out)
+        print("  point        registered TP / '!'FP / otherFP      fold-clean TP / '!'FP / otherFP   families (A)", file=out)
+        for name in res["points"]:
+            s, c = summary[name], nested.pooled(res["outer_clean"][name])
+            print("  %-10s   %3d / %3d / %3d                      %3d / %3d / %3d                    %d" % (
+                name, s["tp"], s["fpb"], s["fpo"], c["tp"], c["fpb"], c["fpo"], c["fam"]), file=out)
     if res.get("curve"):
         print("\nDATA-EFFICIENCY CURVE (training groups per family capped at g; same picked configurations)", file=out)
         print("  point      g   TP/n (units)      '!'FP  otherFP", file=out)
@@ -98,7 +108,8 @@ def main(argv=None):
     ap.add_argument("--no-sha-check", action="store_true")
     a = ap.parse_args(argv)
     t0 = time.time()
-    if not a.inner_only and not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "RULE.md")):
+    here = os.path.dirname(os.path.abspath(__file__))
+    if not a.inner_only and not os.path.exists(os.path.join(here, "RULE.md")):
         print("RULE.md is missing. The outer pass may run only after the method and its predicted numbers are written down and "
               "committed (nested-evaluation rule); use --inner-only until then.", file=sys.stderr)
         return 2
@@ -106,7 +117,8 @@ def main(argv=None):
     for menu, engines, late in nested.MENUS:
         if a.menu not in ("both", menu):
             continue
-        res = nested.run(a.traffic, engines, a.procs, inner_only=a.inner_only, check_sha=not a.no_sha_check, late=late)
+        res = nested.run(a.traffic, engines, a.procs, inner_only=a.inner_only, check_sha=not a.no_sha_check, late=late,
+                         outer_ok=not a.inner_only)
         ctl = None
         if a.inner_only:
             print("\nMENU %s - INNER ONLY (no outer pass was run). Picked configurations per operating point:" % menu)
@@ -114,13 +126,13 @@ def main(argv=None):
                 cnt = {}
                 for fo, cfg in res["picks"][name].items():
                     cnt[tuple(cfg)] = cnt.get(tuple(cfg), 0) + 1
-                print("  %-10s predicted TP %5.1f  '!' FP %4.1f  other FP %3.1f | %s" % (
+                print("  %-10s predicted TP %6.2f  '!' FP %5.2f  other FP %4.2f | %s" % (
                     (name,) + tuple(res["predicted"][name]) + ("; ".join("%s cover=%d tau=%g gate=%d x%d" % (c + (k,)) for c, k in sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0]))),)))
         else:
             if not a.no_controls:
                 print("\nshuffled-label control: the whole procedure on row-permuted labels (seed %d) ..." % nested.PERMUTE_SEED)
                 ctl = nested.run(a.traffic, engines, a.procs, permute_seed=nested.PERMUTE_SEED, with_curve=False,
-                                 check_sha=not a.no_sha_check, log=lambda s: None, late=late)
+                                 check_sha=not a.no_sha_check, log=lambda s: None, late=late, outer_ok=True)
             report(res, ctl, menu=menu)
         dump[menu] = {"result": jsonable(res), "shuffled": None if ctl is None else jsonable(ctl)}
     if a.out:
