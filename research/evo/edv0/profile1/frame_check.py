@@ -268,7 +268,8 @@ def flow_cases():
     a_ok = b"\x7e\x7e\x01hello\n"
     return [
         ("one turn + FIN", [("C", a_ok)], "fin", "identified fr-a", True),
-        ("long turn + FIN (len_le refuses)", [("C", big)], "fin", "!incomplete", False),
+        ("long turn + FIN (len_le refuses)", [("C", big)], "fin", "!unknown", False),
+        ("dispatch holds, payload fails at FIN", [("C", b"\xd0\xd1xyz\xfe")], "fin", "!unknown", False),
         ("4002 bytes in 3 segments + FIN", [("C", e_big)], "fin", "identified fr-e", True),
         ("segments out of order", [("C", e_big)], "ooo", "identified fr-e", True),
         ("gap: a lost middle segment", [("C", e_big)], "gap", "NOT identified", None),

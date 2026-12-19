@@ -1312,7 +1312,8 @@ GO_PAYLOAD_END = r'''
 // profile1End (FRAME-1, dev-only): at a trusted end of the client direction (a contiguous FIN, the host's EndEOF, or a replay
 // stream case's "fin") a compiled
 // TCP rule tests its payload clauses on everything the direction carried, only when the byte allowance cut nothing (this
-// direction's own count). Retirement and aborted ends decide nothing (a turn may be cut). A prefix that dispatch left waiting (a
+// direction's own count). Retirement and aborted ends decide nothing (a turn may be cut). A stream the rule's parser holds and
+// no clause accepts at that end gets status unknown, as on arrival. A prefix that dispatch left waiting (a
 // Wait on fewer than Lookahead bytes) is checked against labels with a payload clause. nil = no change.
 func profile1End(in *Inspector, reason string) []contracts.Event {
 	if (reason != %s && reason != %s && reason != %s) || in.Metrics.BytesReceived > in.cfg.MaxBytes {
@@ -1345,8 +1346,14 @@ func profile1End(in *Inspector, reason string) []contracts.Event {
 		return in.finish(in.identified(), contracts.Updated)
 	}
 	e, ok := in.parser.(interface{ EndInput() bool })
-	if !ok || !e.EndInput() {
+	if !ok {
 		return nil
+	}
+	if !e.EndInput() {
+		// every clause failed at a trusted end: the same outcome as a compiled rule that fails on arrival (status unknown),
+		// not "incomplete" (the direction ended; nothing more can arrive)
+		events, _ := in.failed(parsing.Unsupported("stream outside the compiled rule"))
+		return events
 	}
 	in.Boundary, in.hasBoundary = in.Metrics.BytesReceived, true
 	return in.finish(in.identified(), contracts.Updated)
