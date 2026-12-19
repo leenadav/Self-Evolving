@@ -370,3 +370,23 @@ Next: fixes from the review, freeze, RULE.md committed, then the single outer pa
   were already studied, not counted numbers.
 
 Written up in `RESULT.md`; `result.json`, `result_report.txt` and `TABLES.md` are the output of the run.
+
+## Post-hoc - 09:25 UTC Sat 19 Dec (after the outer pass; nothing selected)
+
+- A fresh clone of the pushed branch passes `sha256sum -c SHA256SUMS` and the 108 tests and reproduces the registered
+  `--inner-only` JSON byte for byte (a fourth hash seed).
+- **Anatomy of the outer errors** (`devscripts/outer_anatomy.py`, output in `posthoc_anatomy.txt`; its totals equal the
+  registered ones in all nine settings). Balanced point, conservative menu: of 146 missed positives 86 violate only
+  invariants added by the cover, 34 only trusted ones, 26 both; 19 of 21 false positives are rejected by a mined invariant
+  that the rule left out, 17 of them at no cost in held-out positives. Hindsight ceilings (bounds, they look at the
+  held-out positives): the registered rule plus every valid left-out invariant 120 / 3 / 0; every valid mined invariant
+  266 / 56 / 3 with 11 of 22 families at full recall and no false positive; with at most 5 / 3 / 2 / 1 training groups
+  266 TP at 60 / 81 / 96 / 477 "!" FP. Calibration: trusted invariants break on 1.6% of held-out groups against 2.1%
+  predicted in the 6 families with more than 8 groups, on 4.4% against 2.3% in the other 16, and on 5 to 8% against about
+  2% when a family is cut to 2 to 5 groups.
+- **Two variants that follow from the calibration finding, inner folds only** (`devscripts/posthoc_variants.py`,
+  `posthoc_variants.txt`): own table only from 4 / 8 / 12 training groups (balanced 117.0 / 18.8, 107.8 / 20.4,
+  106.4 / 24.5 against 120.1 / 19.5 predicted) and a threshold scaled by 0.3 / 0.5 / 2 / 3 below 9 training groups
+  (balanced 104.0 / 21.6, 107.7 / 26.2, 119.2 / 23.8, 118.9 / 21.5). No consistent gain; not run on the outer folds.
+- Reading: from about 5 groups on the mined invariants would suffice; the learner cannot tell real from accidental
+  invariants in the q range of 0.05 to 0.3. Written up as section 12 of `RESULT.md`. The verdict is unchanged.

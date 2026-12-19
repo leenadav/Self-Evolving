@@ -34,6 +34,7 @@ Tests (invented data, no traffic): `python3 -m unittest discover -s tests`
 | `RULE.md` | pre-registration, committed before the outer pass: method, constants, pick procedure, predicted numbers, decision rule |
 | `RESULT.md` | the result: verdict, headline and per-family tables, data-efficiency curve, controls, knowledge-leak audit, what failed |
 | `result.json`, `result_report.txt`, `TABLES.md` | output of the single outer run: JSON written by `run.py --out`, its printed report, and the tables of `report_md.py` (tokens, configuration names and counts only) |
+| `posthoc_anatomy.txt`, `posthoc_variants.txt` | post-hoc diagnostics, written after the outer pass (`RESULT.md` section 12): where the outer errors come from, hindsight ceilings, two variants tried on inner folds only |
 | `PROGRESS.md` | working log of the checkpoints |
 | `SHA256SUMS` | sha256 of every other file of this folder (`sha256sum -c SHA256SUMS`) |
 | `fdata.py` | loads the traffic file, checks its sha256, builds the groups (near-duplicate payloads and case stems), folds, opaque tokens |
@@ -48,7 +49,7 @@ Tests (invented data, no traffic): `python3 -m unittest discover -s tests`
 | `report_md.py` | markdown tables (headline, picks, per family, data-efficiency curve) from the JSON written by `run.py --out` |
 | `base.py` | memorise-exact baseline |
 | `tests/` | unit tests of the miners and of the protocol (grouping, nesting, determinism, controls) |
-| `dev.py`, `devtools.py`, `devscripts/` | development runners and diagnostics (inner universes only) |
+| `dev.py`, `devtools.py`, `devscripts/` | development runners and diagnostics (inner universes only), except `devscripts/outer_anatomy.py`, the post-hoc diagnostic of the outer errors |
 | `score.py`, `cal.py`, `xa_miners.py`, `xa_pool.py`, `xb_atoms.py`, `xd_cover.py` | ideas that did not help, kept for the record (not used by `run.py`) |
 
 ## Repository hygiene

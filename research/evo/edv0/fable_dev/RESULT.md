@@ -9,8 +9,10 @@ code frozen at `010742b`) before the outer leave-one-family-out evaluation, whic
 run. Data: `traffic_dev.jsonl`, 799 rows, sha256 `a2e4836492fd...`; 22 target families with 266 positives in 198 groups;
 451 "!" rows. Families appear as opaque tokens (first 8 hex digits of sha256(label)).
 
-Every count below is pooled over the 22 families unless a token is named: TP of n = 266 positives (198 groups), "!" FP of
-9,922 "!" row evaluations (22 x 451), other FP of 7,390 evaluations of rows of other labels.
+Every count below is pooled over the 22 families unless a token is named: TP of n = 266 positives (198 groups); "!" FP of
+9,922 "!" row evaluations (22 x 451 rows; the 451 rows lie in 308 groups, 50 of which also hold a target positive); other
+FP of 7,390 evaluations of rows of other labels (22 x 348 - 266: for one family, the positives of the other 21 families
+and the 82 rows, in 69 groups, of the 45 labels that are neither a target nor "!").
 
 ## 1. Verdict
 
@@ -44,6 +46,11 @@ What the frozen learner does reach on the primary (conservative) menu, next to t
 The outer numbers equal the registered predictions to within 1 TP and 1 "!" FP at every primary point. That was expected: a
 prediction is the same family scored inside the other 21 splits, so the outer pass confirms the bookkeeping and is not an
 independent test of the design (section 10).
+
+A post-hoc anatomy of the outer errors (section 12, added after the outer pass, nothing selected) locates the gap: among
+the invariants the learner had already mined there is, in hindsight, a rule without any false positive at full recall for
+11 of the 22 families, and at the registered rule's own recall a perfect choice would leave 3 false positives instead of
+21. What is missing is knowing which invariants of medium reliability are real.
 
 ## 2. Headline numbers
 
@@ -168,6 +175,15 @@ different reasons: `0a12656f` (35 groups) reaches 32 / 37 without a false positi
 FP and 2 other FP at `loose`; `0fb4af4a` (25 groups) gets 1 / 27 and `5804d612` (17 groups) 3 / 21 at `balanced`, because
 the invariants that would separate them are not in the conservative menu (on the extended menu they reach 15 / 27, with
 2 "!" FP, and 5 / 21 at `loose`).
+
+**Against bars of the counted-test form (orientation only; these are DEV numbers).** Applying one-sided 95%
+Clopper-Pearson bounds per family (recall LCB >= 0.80, precision LCB >= 0.85, "!" FP UCB <= 0.02, no other-label false
+positive; `devscripts/cp_bars.py`): **0 of 22 families pass at any point of the conservative menu.** The best family has
+32 / 37, a recall LCB of 0.737, with precision LCB 0.911 and "!" FP UCB 0.007; at `loose` its 37 / 37 gives a recall LCB of
+0.922 but comes with 2 other-label false positives. On the extended menu one family passes at `loose` (36 / 37, recall LCB
+0.878, no false positive). Two facts about the bars on this data: a family needs at least 14 positives for even a perfect
+score to clear the recall bar, which 6 of the 22 families have; and the "!" bar allows at most 3 "!" false positives per
+family (of 451 rows).
 
 **Extended menu (secondary)**
 
@@ -303,6 +319,8 @@ Outer numbers where a registered series measures the item, otherwise inner or pr
 
 All tried under the inner protocol; numbers are inner or predicted, n = 266 (198 groups).
 
+- **Scoring instead of a pure conjunction** (`score.py`: hard invariants and a penalty budget over the less reliable ones):
+  held-out positives break as many mid-reliability invariants as near-miss negatives do.
 - **Near-miss siblings as evidence that a field is checked**: refuted for value constraints (byte-set invariants that
   reject a sibling break on 47-54% of held-out groups, against 32% for those that reject none); it holds only for length
   and nested-record constraints.
@@ -556,16 +574,21 @@ The same scan on the final tree (all files of this folder, including this one, `
   count notation of the report coincides with a label word by chance. No family name is written anywhere.
 - hex strings of 16 or more digits: one, the commit id in `RULE.md`; it is not part of any payload. (`SHA256SUMS`, written
   after the scan, holds file digests.)
-- family tokens appear in `fdata.py`, `RULE.md`, this file, `TABLES.md`, `result.json` and `result_report.txt`; no line
-  holds a token together with its label, and the token-to-label map exists only in local output.
-- `result.json`, `result_report.txt` and `TABLES.md` hold tokens, configuration names and counts only: no rule, no atom
-  parameter, no payload byte.
+- family tokens appear in `fdata.py`, `RULE.md`, this file, `TABLES.md`, `result.json`, `result_report.txt` and
+  `posthoc_anatomy.txt`; no line holds a token together with its label, and the token-to-label map exists only in local
+  output.
+- `result.json`, `result_report.txt`, `TABLES.md` and the two post-hoc output files hold tokens, configuration names,
+  kind codes of the atom language and counts only: no rule, no atom parameter, no payload byte.
 
 ## 10. Deviations, caveats, and what was selected after the outer pass
 
-- **Selected-on: nothing.** No code, hyperparameter or table was changed after the outer numbers were seen. This file,
-  `TABLES.md`, `result.json`, `result_report.txt`, `SHA256SUMS`, and edits to `README.md` and `PROGRESS.md` are the only
-  changes after commit `e610b42`.
+- **Selected-on: nothing.** No code, hyperparameter or table of the registered pipeline was changed after the outer
+  numbers were seen, and no number of sections 1 to 5 comes from anything done afterwards. Added after commit `e610b42`:
+  this file, `TABLES.md`, `result.json`, `result_report.txt`, `SHA256SUMS`, edits to `README.md` and `PROGRESS.md`, and
+  the post-hoc diagnostics of section 12 (`devscripts/outer_anatomy.py`, `devscripts/posthoc_variants.py` and their
+  outputs `posthoc_anatomy.txt`, `posthoc_variants.txt`). The diagnostic re-derives the outer-fold rules of the registered
+  configurations to look inside them (its totals equal the registered ones); the two variants it led to were tried on
+  inner folds only, did not help, and were not run on the outer folds.
 - **The outer pass confirms, it does not test.** Each prediction is the family's score inside the other 21 splits, which
   differs from its outer score only in that one other family is absent. Agreement within 1 TP says the bookkeeping is
   right.
@@ -602,11 +625,116 @@ The same scan on the final tree (all files of this folder, including this one, `
    family's own positives; a held-out "one constraint broken" generator fitted on other families could say which
    constraints a rule must check before it is emitted.
 
-## 12. Reproduction
+## 12. Post-hoc anatomy of the outer errors (added after the outer pass; nothing was selected with it)
+
+Written and run after the outer numbers were known. `devscripts/outer_anatomy.py` rebuilds the outer-fold rules of the
+registered run from the picked configurations in `result.json` and counts where the errors come from; in every setting
+below its TP / "!" FP / other FP equal the registered ones. It changes no number of sections 1 to 5. Full output:
+`posthoc_anatomy.txt`. Unless said otherwise: conservative menu, `balanced` point, all training groups, 110 rules,
+n = 266 positives (198 groups).
+
+**Hindsight ceilings are bounds, not results.** They ask what a perfect *choice* among the invariants already mined from
+the training positives could reach, and they decide "valid" by looking at the very held-out positives that are scored.
+
+### 12.1 Where the errors come from
+
+A rule holds on average 32.0 invariants that the prior trusts (q <= tau) and 3.2 that the cover added to reject training
+negatives; 121 mined invariants are left out.
+
+| missed positives: 146 of 266 | |
+|---|---|
+| violate only invariants added by the cover | 86 |
+| violate only trusted invariants | 34 |
+| violate both | 26 |
+| rejected by exactly one invariant | 51 (36 of them by a cover invariant) |
+
+| false positives: 21 (20 "!", 1 other label) | a mined invariant left out of the rule rejects the row | no mined invariant rejects it |
+|---|---|---|
+| "!" row in a group of the family's own positives (10) | 8 | 2 |
+| other "!" row (10) | 10 | 0 |
+| row of another label (1) | 1 | 0 |
+
+For 17 of those 19 rows, adding the most reliable rejecting invariant would have lost no held-out positive. These
+invariants have q between 0.06 and 0.52 (median 0.20): the same range as the cover invariants that cost the recall.
+
+### 12.2 Hindsight ceilings
+
+Cell: TP / "!" FP / other FP. "+ valid" adds every mined invariant that holds on all held-out positives which that rule
+accepts; the last column keeps every mined invariant that holds on all held-out positives, and names the number of
+families that then have recall >= 0.90 and no false positive.
+
+| setting | registered rule | trusted invariants only | registered rule + valid | trusted + valid | every valid invariant (full recall); families |
+|---|---|---|---|---|---|
+| conservative `balanced`, all groups | 120 / 20 / 1 | 206 / 421 / 279 | 120 / 3 / 0 | 206 / 24 / 0 | 266 / 56 / 3; 11 of 22 |
+| at most 5 training groups | 92 / 29 / 1 | 186 / 594 / 403 | 92 / 5 / 0 | 186 / 41 / 0 | 266 / 60 / 3; 11 of 22 |
+| at most 3 | 80 / 31 / 3 | 204 / 1502 / 1049 | 80 / 7 / 0 | 204 / 56 / 0 | 266 / 81 / 4; 8 of 22 |
+| at most 2 | 60 / 21 / 1 | 209 / 1931 / 1332 | 60 / 4 / 0 | 209 / 72 / 8 | 266 / 96 / 12; 6 of 22 |
+| 1 | 32 / 17 / 4 | 253 / 6368 / 4484 | 32 / 2 / 0 | 253 / 260 / 63 | 266 / 477 / 239; 4 of 22 |
+| conservative `loose`, all groups | 136 / 41 / 3 | 244 / 2138 / 1550 | 136 / 5 / 0 | 244 / 52 / 1 | 266 / 56 / 3; 11 of 22 |
+| extended `balanced`, all groups | 122 / 22 / 1 | 185 / 235 / 154 | 122 / 4 / 0 | 185 / 11 / 0 | 266 / 27 / 3; 11 of 22 |
+
+Of the 59 false positives of the full-recall ceiling (conservative, all groups), 34 belong to `0fb4af4a` and 7 to
+`5804d612`, the two families whose separating structure is not in the conservative menu (on the extended menu the first
+falls to 5).
+
+### 12.3 Calibration of the prior on held-out groups
+
+One observation per invariant of a rule and held-out group of the family: predicted mean q against the observed share of
+violations.
+
+| setting | trusted: predicted | trusted: observed | cover: predicted | cover: observed |
+|---|---|---|---|---|
+| all groups, all families | 0.021 | 0.023 (169 of 7,478) | 0.207 | 0.264 (185 of 701) |
+| all groups, the 6 families with more than 8 groups | 0.021 | 0.016 (89 of 5,670) | 0.253 | 0.285 (117 of 410) |
+| all groups, the 16 families with at most 8 groups | 0.023 | 0.044 (80 of 1,808) | 0.142 | 0.234 (68 of 291) |
+| at most 5 training groups | 0.023 | 0.053 (278 of 5,269) | 0.191 | 0.262 (179 of 682) |
+| at most 3 | 0.018 | 0.076 (294 of 3,862) | 0.145 | 0.265 (219 of 827) |
+| at most 2 | 0.015 | 0.049 (91 of 1,843) | 0.180 | 0.336 (264 of 785) |
+| 1 | 0.042 | 0.047 (11 of 236) | 0.300 | 0.306 (440 of 1,437) |
+| ablation `balanced*` (no own table), families with more than 8 groups | 0.041 | 0.017 (106 of 6,131) | 0.225 | 0.246 (70 of 285) |
+| ablation `balanced*`, families with at most 8 groups | 0.049 | 0.062 (126 of 2,016) | 0.178 | 0.245 (53 of 216) |
+
+### 12.4 Reading
+
+1. **From about 5 groups on, the limit is the choice of invariants, not the hypothesis language.** The mined set contains,
+   in hindsight, a rule with full recall and no false positive for 11 of 22 families, and at the registered rule's own
+   recall a perfect choice leaves 3 false positives (120 / 3 / 0, the counts criterion B asks for). The learner reaches
+   neither. With 1 group the information is not in the data (477 "!" FP even in hindsight), with 2 or 3 groups only partly.
+2. **The cover is where the recall goes.** 86 of 146 missed positives violate only invariants that were added to reject a
+   training negative. The prior knows that these are risky (q about 0.2; they break on 26% of held-out groups). At the
+   same time 17 of the 21 false positives would have been rejected, at no cost, by an invariant of the same risk range
+   that the rule left out. The learner cannot tell these two kinds of medium-reliability invariants apart; that is the
+   gap, in one sentence.
+3. **The prior is calibrated only where a family has many groups.** Trusted invariants break on 1.6% of held-out groups
+   against 2.1% predicted in the 6 large families, on 4.4% against 2.3% in the 16 small ones, and on 5 to 8% against
+   about 2% when a family is cut to 2 to 5 groups. The own-table prior sharpens the estimate for large families and
+   over-trusts with few groups: with few groups a rule loses more positives to its trusted part than its threshold
+   intends.
+4. **Two variants that follow from (3) do not help** (inner folds only, predicted numbers through the registered
+   two-stage pick, `posthoc_variants.txt`; at its neutral setting each reproduces the registered predictions exactly):
+   - own table only from 4, 8 or 12 training groups: `balanced` 117.0 / 18.8, 107.8 / 20.4, 106.4 / 24.5 against the
+     registered 120.1 / 19.5; `strict` 56.5 / 3.1, 58.9 / 4.0, 40.0 / 7.0 against 56.5 / 3.1;
+   - threshold multiplied by 0.3, 0.5, 2 or 3 for tasks with fewer than 9 training groups: `balanced` 104.0 / 21.6,
+     107.7 / 26.2, 119.2 / 23.8, 118.9 / 21.5; `strict` 41.0 / 4.0, 46.0 / 4.0, 53.7 / 7.5, 44.0 / 3.0. Single points
+     move along the same frontier (at factor 3 `wide` improves to 108.0 / 12.9 from 99.5 / 16.1 while `strict` falls to
+     44.0 / 3.0 from 56.5 / 3.1); there is no consistent gain.
+   Over-trust with few groups is real, but the own table's ranking is worth more than its calibration costs. Neither
+   variant was run on the outer folds; both would have been "selected-on".
+
+For the next step this narrows item 4 and 5 of section 11: the target is a signal that separates real from accidental
+invariants in the q range of 0.05 to 0.3, and the mined language is already rich enough to pay for it.
+
+## 13. Reproduction
 
     python3 run.py --traffic <path to traffic_dev.jsonl> --out result.json     # both menus, outer pass, curve, controls
     python3 report_md.py result.json                                           # the tables of TABLES.md
     python3 -m unittest discover -s tests                                      # 108 tests on invented data
 
 Deterministic: the only random generator is the label permutation of the control (seed 20261218). About 5.5 minutes on 4
-cores. `SHA256SUMS` lists every file of this folder; check with `sha256sum -c SHA256SUMS`.
+cores. `SHA256SUMS` lists every file of this folder; check with `sha256sum -c SHA256SUMS`. A fresh clone of the pushed
+branch passed the checksums and the tests and reproduced the registered `--inner-only` JSON byte for byte.
+
+Post-hoc diagnostics of section 12 (written after the outer pass; not part of the registered pipeline):
+
+    python3 devscripts/outer_anatomy.py --traffic <path> --result result.json [--menu M] [--point P] [--groups g]
+    python3 devscripts/posthoc_variants.py --traffic <path> --own-min 2 4 8 12 --tau-scale 9 1 0.3 0.5 2 3
