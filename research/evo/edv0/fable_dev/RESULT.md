@@ -56,8 +56,10 @@ A post-hoc anatomy of the outer errors (section 12, added after the outer pass, 
 of the families: among the invariants the learner had already mined there is, in hindsight, a rule without any false
 positive at full recall for 11 of the 22 development families (the other 11 keep 59 false positives between them, 41 of
 them in two families), and at the registered rule's own recall a perfect choice would leave 3 false positives instead of
-21. For those 11 families what is missing is knowing which invariants of medium reliability are real. These are hindsight
-bounds on families the design was developed on, not evidence about unseen ones.
+21. For those 11 families what is missing is knowing which of the mined invariants are real, trusted ones included: in 9
+of the 11 the trusted part of the rule alone already rejects held-out positives, and with the trusted part kept the best
+choice in hindsight gives 206 / 24 / 0 over all 22 families (section 12.2). These are hindsight bounds on families the
+design was developed on, not evidence about unseen ones.
 
 ## 2. Headline numbers
 
@@ -295,8 +297,9 @@ TP / "!" FP / other FP and recall.
 
 At the balanced point the six larger families give 78 TP at 5 "!" FP, and three quarters of the "!" FP (15 of 20) come from
 the sixteen small families, which give a third of the TP (42 of 120). Per family the "!" FP are about the same in both
-classes (0.8 and 0.9); what the small families lack is recall. The split follows the sizes the families happen to have, so
-size is confounded with everything else that differs between them.
+classes (0.8 and 0.9). The pooled recall is lower in the small families (0.365 against 0.517), but most of that gap is one
+family: it supplies 32 of the 78 TP, and without it the five other larger families give 46 of 114 (0.404). The split
+follows the sizes the families happen to have, so size is confounded with everything else that differs between them.
 
 ## 5. Controls and checks
 
@@ -650,14 +653,15 @@ The same scan on the final tree (all files of this folder, including this one, `
   broader than their evidence (the scope of "no family passes", coverage counts, hindsight claims, missing denominators)
   and were reworded in this version. The earlier wording is commit `0e2b1fa`, which the repository owner merged into
   `main` on 19 Dec 2026 at 10:00 UTC, shortly before this correction was pushed; the correction is a follow-up to it. The corrected text was not
-  checked a second time by an independent reader. One more sentence of section 1 (which points abstain with 1 to 5
-  training groups) was narrowed later the same day, after a summary of this file had been checked against
-  `result.json` and the post-hoc outputs.
+  checked a second time by an independent reader. Eight more passages (sections 1, 4, 10 and 12: which points abstain with
+  1 to 5 training groups, the role of one family in the split by size, the q range of the rejecting invariants, and the
+  fact that the hindsight rule without error also drops trusted invariants) were narrowed later the same day, after a
+  summary of this file had been checked twice against `result.json` and the post-hoc outputs.
 - **The outer pass confirms, it does not test.** Each prediction is the family's score inside the other 21 splits, which
   differs from its outer score only in that one other family is absent. Agreement within 1 TP says the bookkeeping is
   right.
 - **The design was iterated on pooled inner numbers of all 22 families**, over roughly 100 pipeline variants. The nested
-  procedure protects only the picks (which configuration, which gate). Expect lower numbers on unseen families.
+  procedure protects only the picks (which configuration, which gate). Expect worse numbers on unseen families.
 - **Low false positives come from abstaining.** At `strict` 6 of 22 families get a rule. They hold 151 positives in 114
   groups, of which 117 lie in folds where a rule is emitted: the 56 TP are 56 of 117 (0.479) where a rule exists and 56
   of 151 (0.371) of all positives of those six families.
@@ -723,7 +727,8 @@ negatives; 121 mined invariants are left out.
 | row of another label (1) | 1 | 0 |
 
 For 17 of those 19 rows, adding the most reliable rejecting invariant would have lost no held-out positive. The 19
-invariants have q between 0.06 and 0.52 (median 0.20): the same range as the cover invariants that cost the recall.
+invariants have q between 0.06 and 0.52 (median 0.20; 18 of the 19 at most 0.30); the cover invariants, which cost the
+recall, have a mean predicted q of 0.207.
 
 ### 12.2 Hindsight ceilings
 
@@ -767,15 +772,18 @@ violations.
    hypothesis language.** For 11 of the 22 families the mined set contains, in hindsight, a rule with full recall and no
    false positive; for the other 11 it does not (at full recall they keep 59 false positives between them, 41 of them in
    two families), so there the language is still short. At the registered rule's own recall a perfect choice leaves 3
-   false positives (120 / 3 / 0, the counts criterion B asks for). The learner reaches neither. With 1 group the
-   information is not in the data (477 "!" FP even in hindsight), with 2 or 3 groups only partly. All of this is computed
-   with the held-out positives in view, on families the design was developed on: it bounds what a better selector could
-   gain here and says nothing about an unseen family.
+   false positives (120 / 3 / 0, the counts criterion B asks for). The learner reaches neither. The full-recall rule is a
+   choice among all mined invariants, trusted ones included: in 9 of the 11 families the trusted part alone already
+   rejects held-out positives, and with the trusted part kept the ceiling is 206 / 24 / 0 with 3 families at recall
+   >= 0.90 and no false positive. With 1 group the information is not in the data (477 "!" FP even in hindsight), with 2
+   or 3 groups only partly. All of this is computed with the held-out positives in view, on families the design was
+   developed on: it bounds what a better selector could gain here and says nothing about an unseen family.
 2. **The cover is where the recall goes.** 86 of 146 missed positives violate only invariants that were added to reject a
    training negative. The prior knows that these are risky (q about 0.2; they break on 26% of held-out groups). At the
-   same time 17 of the 21 false positives would have been rejected, at no cost, by an invariant of the same risk range
-   that the rule left out. The learner cannot tell these two kinds of medium-reliability invariants apart; that is the
-   gap, in one sentence.
+   same time 17 of the 21 false positives would have been rejected, at no cost, by an invariant of similar risk that the
+   rule left out (q 0.06 to 0.52, median 0.19, against a mean of 0.21 for the cover invariants). The learner cannot tell
+   these two kinds of medium-reliability invariants apart; that is the largest part of the gap. The rest is in the
+   trusted part: the other 60 missed positives violate a trusted invariant.
 3. **With 2 to 8 groups the trusted part of a rule is over-trusted.** Trusted invariants break on 1.6% of held-out groups
    against 2.1% predicted in the 6 large families, on 4.4% against 2.3% in the 16 small ones, and on 5 to 8% against
    about 2% when a family is cut to 2 to 5 groups (with a single group the prediction is close again: 4.2% against 4.7%
@@ -793,9 +801,11 @@ violations.
    Over-trust with few groups is real, but the own table's ranking is worth more than its calibration costs. Neither
    variant was run on the outer folds; both would have been "selected-on".
 
-For the next step this narrows item 4 and 5 of section 11: the target is a signal that separates real from accidental
-invariants in the q range of 0.05 to 0.3, and for 11 of the 22 development families the
-mined language is, in hindsight, already rich enough to pay for it; for the other 11 it is not.
+For the next step this narrows item 4 and 5 of section 11: the first target is a signal that separates real from
+accidental invariants above the trust threshold (18 of the 19 rejecting invariants have q between 0.06 and 0.30). In
+hindsight it is worth up to 206 / 24 / 0 with the trusted part kept. For 11 of the 22 development families the mined
+language is, in hindsight, rich enough for a rule without error, but only if the trusted invariants that break are
+recognised as well; for the other 11 it is not.
 
 ## 13. Reproduction
 

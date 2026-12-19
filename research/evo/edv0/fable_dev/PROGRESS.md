@@ -426,4 +426,15 @@ Written up in `RESULT.md`; `result.json`, `result_report.txt` and `TABLES.md` ar
   groups and 71 / 25 / 0 at 5 (TP / "!" FP / other FP, as in the table of section 4). The two sentences above in this
   file, "The abstaining points say nothing at these sizes" and "The gated points abstain at these sizes", have the same
   exception.
+- 15:03 UTC: a third independent reader checked the revised summary (again no number differed from its source) and found
+  that its conclusion, and with it four passages of `RESULT.md`, read the hindsight ceilings too broadly. Narrowed:
+  - the rule without error that exists in hindsight for 11 of the 22 development families is a choice among all mined
+    invariants, trusted ones included: in 9 of the 11 the trusted part alone already rejects held-out positives. With the
+    trusted part kept the ceiling is 206 / 24 / 0 with 3 families at recall >= 0.90 and no false positive (sections 1 and
+    12.4). The reading "from about 5 groups on the mined invariants would suffice" in the entry above has this limit too;
+  - the 19 rejecting invariants have q between 0.06 and 0.52 (18 of them at most 0.30); for the cover invariants only the
+    mean predicted q (0.207) is recorded, so "the same range" and "the q range of 0.05 to 0.3" were replaced (12.1, 12.4);
+  - split by size (section 4): the lower pooled recall of the small families is mostly one family, which supplies 32 of
+    the 78 TP of the six larger ones; without it they give 46 / 114 = 0.404 against 0.365 for the sixteen small families;
+  - "expect lower numbers on unseen families" now reads "worse" (section 10).
 - No registered number changed and the outer pass was not repeated. The verdict is unchanged: threshold not met.
