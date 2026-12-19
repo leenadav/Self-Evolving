@@ -1,0 +1,45 @@
+# fable_dev - few-group protocol learning without supplied protocol knowledge (development study)
+
+A family-agnostic learner: given a few labelled positive groups of one protocol family plus negatives, it emits a rule
+(a conjunction of generic predicates over the payload bytes and the transport flag). Everything it uses is mined from the
+labelled rows; nothing about any protocol is written into the code. The evaluation is a nested leave-one-family-out
+protocol over the 22 development target families.
+
+**Status: development numbers on families that were already studied. NOT a counted test.**
+The pre-registration (method, procedure, predicted numbers) is `RULE.md`; the result of the single outer pass is
+`RESULT.md`; the working log with every inner-fold number along the way is `PROGRESS.md`.
+
+## One command
+
+    python3 run.py --traffic <path to traffic_dev.jsonl>
+
+runs, for both registered miner menus, the inner picks, the single outer leave-one-family-out pass, the data-efficiency
+curve, the memorise-exact baseline and the shuffled-label control, and prints the tables (opaque family tokens only).
+`--inner-only` stops before the outer pass and prints the picks and the predicted numbers. The outer pass refuses to run
+while `RULE.md` is missing. Deterministic: there is no random number generator; every split, fold and tie-break is a
+function of sha256 hashes of the data. Python 3 standard library only.
+
+Tests (invented data, no traffic): `cd tests && python3 -m unittest discover -s .`
+
+## Files
+
+| file | role |
+|---|---|
+| `fdata.py` | loads the traffic file, checks its sha256, builds the groups (near-duplicate payloads and case stems), folds, opaque tokens |
+| `core.py` | the atom language (generic predicates over bytes) and bit-mask evaluation over all rows |
+| `harness.py` | training tasks, grouped 5-fold cross-validation, the related-rows rule for leave-one-family-out |
+| `mine.py`, `m_rel.py`, `m_tlv.py`, `m_text.py` | invariant miners: fixed-offset bytes and lengths, keyed and relational invariants, nested length-prefixed records, text and bracket structure |
+| `plain.py` | the conservative miner menu (drops three generic but debatable choices; see the audit in `RESULT.md`) |
+| `learn.py` | mining cache, cross-family reliability priors, the rule builder (threshold plus negative cover) |
+| `xc_prior.py` | own-table prior: the family's own training groups enter the reliability estimate |
+| `nested.py` | the nested protocol: configuration grid, two-stage pick, abstention gate, outer pass, data-efficiency curve |
+| `run.py` | the command above and the report |
+| `base.py` | memorise-exact baseline |
+| `tests/` | unit tests of the miners and of the protocol (grouping, nesting, determinism, controls) |
+| `dev.py`, `devtools.py`, `devscripts/` | development runners and diagnostics (inner universes only) |
+| `score.py`, `cal.py`, `xa_miners.py`, `xa_pool.py`, `xb_atoms.py`, `xd_cover.py` | ideas that did not help, kept for the record (not used by `run.py`) |
+
+## Repository hygiene
+
+No traffic row, payload byte or family label is stored here. Families appear as the first 8 hex digits of
+sha256(label). The traffic file is read from the path given on the command line and is never copied.
