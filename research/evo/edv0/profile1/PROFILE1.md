@@ -42,6 +42,7 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
 | `tv` | t, k, s (0..63), v, [hex, o] | the shared transform menu's atom (below) holds on d[s:] |
 | `js` | t, k, s, depth?, num?, top?, keys_hex? | menu rev 3 (below): tv json holds on d[s:] and the decoded document is within the JSON-structure limits |
 | `ft` | k + the kind's fields | menu rev 4 (below): one text-structure check of the fable_dev learner, identity view |
+| `tlv` | k, gs + the kind's fields | menu rev 6 (below): one nested tag-length-value check of the fable_dev learner |
 
 "field" at `at`="start" is d[o : o+w]; at "end" it is d[len-o-w : len-o]. Decode: id = identity; xor = each byte XOR k; autokey =
 plain[i] = d[i] XOR prev, where prev starts at k and is then the previous ciphertext byte. `text`/`json` are SUPPLIED knowledge: an
@@ -114,6 +115,38 @@ per ft atom (the Go helper reads the bracket structure in one pass with a stack,
 reduction because the bracket bytes are distinct; sets are binary-searched). Profiles without ft compile byte-identically to
 menu rev 3.
 
+## Nested record atom `tlv` (menu rev 6, TLV-1; opt-in)
+(R) generic structure atom, Fable section 9 class D design convention; no protocol constants, no family names; the engine's rule
+language, not supplied knowledge about any protocol. SUPPLIED generic structure knowledge (port of fable_dev atoms), no protocol
+constants or names. `compile.tlv_holds` is a byte-exact port of `fable_dev/m_tlv.py` (`parse`, `_nodes`, `tree`, `_seqs`, `_at`,
+`_ok_tree` and the nine `_h_*` kinds) for the conservative menu of `fable_dev/plain.py`: fixed-width length codes only (the
+top-bit escape code `v` is not in the menu) and starts as offsets (never keyed by the transport). Every grammar, address, tag,
+length, byte and count is learnt per rule; `tlv_convert.to_tlv` maps a fable_dev tlv atom to it (and refuses the two left-out
+forms).
+- `gs`: 1..4 alias grammars `{"s": [1..3 increasing offsets 0..63], "tw": 0|1|2, "le": "1"|"2b"|"2l"|"4b"|"4l", "incl": 0|1,
+  "pad": 1|2|4}`. A grammar reads d at the first of its starts at which the record sequence (tag of tw bytes, length field, value;
+  incl = the length counts the whole record; each record padded to a multiple of pad from the sequence start) ends exactly at
+  the end of d with >= 1 record. Below a record, its value is read again as a record sequence when it tiles, down to 8 levels.
+- `path`: 0..8 steps; a hex string (tw bytes) selects every child with that tag, a final integer i (-256..255, negative from the
+  end) child i of each sequence reached. An index may only end the path of X, L, B and T (T must end with one).
+- Kinds (`k`): `tlv` (d tiles under some grammar), `g` c (under some grammar every record whose [parent tag or null at the top
+  level, tag] key is in c, reached through such records, has a tiling value), `X` path (a record exists at path under some
+  grammar); and, under EVERY grammar that tiles d (vacuous when none does): `L` path ns (value lengths in ns), `B` path j vs
+  (value byte j in vs when the value is longer than j), `T` path tags (tags in tags), `K` path tags (every child of every
+  sequence at path has its tag in tags), `N` path ns (record counts of the sequences at path in ns), `M` path n (counts >= n).
+Caps: 64 tlv atoms and 4 distinct grammars per profile (fable-b0's SEL-DESIGN rules use at most 3), 256 values per set. On TCP a
+tlv atom needs a lenfield frame (Fable's atoms read the whole payload). The Go clause function that holds a tlv atom builds
+each grammar's tree once per evaluation (a cache owned by the clause), into a pooled arena sized once to the most records the
+datagram can hold; a start or value that does not tile is scanned without allocating. Cost per clause evaluation: per distinct
+grammar (starts + 3) visits a byte (the header bytes of one tree are disjoint), plus per atom one node visit a byte per grammar
+of its own. Profiles without tlv compile byte-identically to the compiler without it.
+The 64-atom cap counts every tlv atom of the profile, copies included: a tlv atom that an adapter repeats in several clauses (for
+example one per length interval) counts once per clause, because each clause evaluates it and the cap bounds that real cost
+(CF ruling, 19 Dec). The cap is fixed before any result and applies to every arm alike; it is not raised after seeing counts.
+Measured worst cases (budget.py, pinned Go): p1-worst-t 91 ms/op, p1-worst-u 226 ms/op and 32 MB/op, the largest per-message cost
+of any atom so far (ft worst case 104 ms/op). Counted use of a tlv profile needs a new freeze, arms parity, an isolated-gate trace
+and a UP-1 amendment for menu rev 6.
+
 ## Cost (CF condition 3; in every compile report as `cost`)
 Worst case per evaluation, in byte visits, for a message of 65,536 bytes (the engine's default byte budget; longer datagrams are
 refused before the hook, a stream parser never buffers more and returns `parsing.Budget` past it; a UDP validator returns
@@ -127,6 +160,9 @@ set (63 keys of 64 bytes), each failing only at the last key; 7.7 ms for 16 `js`
 depth-63 JSON of 4,096-byte numbers; 0.1 ms for a `js` atom on the 10 MiB zlib bomb. Its js agreement test checks Go == the
 reference on 2,826 edge cases (NaN, duplicate and escaped keys, depth 0..65, 4,096/4,097-byte numbers, 64/65 keys of 64 bytes,
 every transform, broken encodings, the bomb). Its tv agreement test checks Go == the reference on 4,374 generated cases.
+Menu rev 6 adds p1-worst-t (16 clauses x 4 tlv atoms of 4 grammars x 3 starts on 65,535 zero bytes and 0xff: nothing tiles, every
+start reads to the last byte) and p1-worst-u (the same caps on 65,536 zero bytes: 4 trees of up to 65,536 nodes per clause,
+three atoms visit every node, the fourth fails); see the TLV-1 evidence for the measured times.
 
 ## Not expressible (a mapper drops these and counts them; the same for every arm and entrant)
 BER-form lengths; end-anchored length relations; a `tv` start other than a fixed offset 0..63 (a length field's end is a fixed
@@ -164,3 +200,5 @@ requires the Go answer to equal `compile.matches` on every generated case. Run b
 structural variants (a key added or dropped, a value nested or retyped); without `--js` a seed gives the same profiles and cases
 as before `js` existed (seed 777: 9,600 cases, unchanged). With `--js`, seeds 777, 1, 2 and 20261215 (200 profiles, 16,000
 cases each) all agree, and 5 of 5 planted bugs in the Go helper are caught.
+`--tlv N` (menu rev 6) adds N profiles of 1..4 tlv atoms drawn on records built under random grammars (deep trees past the
+8-level limit in 3 of 10), UDP or TCP behind a 1-byte lenfield; without it the profiles and cases are unchanged.
