@@ -354,6 +354,35 @@ class Nesting(unittest.TestCase):
                 self.assertEqual(t2.train & B.unit_mask[u], 0, "a dropped unit leaves training with its siblings")
 
 
+class Report(unittest.TestCase):
+    def test_markdown_tables_from_the_result_json(self):
+        import contextlib
+        import io
+        import report_md
+        path = write(synth_rows(), "r.jsonl")
+        res = nested.run(path, ("t-base",), 1, check_sha=False, log=lambda s: None, late=("t-own",))
+        ctl = nested.run(path, ("t-base",), 1, check_sha=False, permute_seed=7, with_curve=False, log=lambda s: None, late=("t-own",))
+        inner = nested.run(path, ("t-base",), 1, check_sha=False, inner_only=True, log=lambda s: None)
+        for name, dump in (("full.json", {"m": {"result": run.jsonable(res), "shuffled": run.jsonable(ctl)}}),
+                           ("inner.json", {"m": {"result": run.jsonable(inner), "shuffled": None}})):
+            f = os.path.join(_TMP.name, name)
+            with open(f, "w") as h:
+                json.dump(dump, h)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                self.assertEqual(report_md.main([f]), 0)
+            text = buf.getvalue()
+            for point in res["points"]:
+                self.assertIn("| %s |" % point, text)
+            for t in res["families"]:
+                self.assertIn("| %s |" % t, text)
+            self.assertEqual("memorise-exact" in text, name == "full.json")
+            self.assertEqual("shuffled labels" in text, name == "full.json")
+            self.assertEqual("Data-efficiency curve" in text, name == "full.json")
+            for lab in FAMS:
+                self.assertNotIn(lab, text)
+
+
 class Guard(unittest.TestCase):
     def test_outer_pass_needs_rule_md(self):
         real = run.os.path.exists

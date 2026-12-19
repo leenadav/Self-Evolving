@@ -34,6 +34,7 @@ Tests (invented data, no traffic): `cd tests && python3 -m unittest discover -s 
 | `xc_prior.py` | own-table prior: the family's own training groups enter the reliability estimate |
 | `nested.py` | the nested protocol: configuration grid, two-stage pick, abstention gate, outer pass, data-efficiency curve |
 | `run.py` | the command above and the report |
+| `report_md.py` | markdown tables (headline, picks, per family, data-efficiency curve) from the JSON written by `run.py --out` |
 | `base.py` | memorise-exact baseline |
 | `tests/` | unit tests of the miners and of the protocol (grouping, nesting, determinism, controls) |
 | `dev.py`, `devtools.py`, `devscripts/` | development runners and diagnostics (inner universes only) |
