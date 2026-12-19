@@ -41,6 +41,7 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
 | `json` | t, k | decode(d) is exactly one JSON document (RFC 8259 plus NaN, Infinity, -Infinity; nesting <= 64) |
 | `tv` | t, k, s (0..63), v, [hex, o] | the shared transform menu's atom (below) holds on d[s:] |
 | `js` | t, k, s, depth?, num?, top?, keys_hex? | menu rev 3 (below): tv json holds on d[s:] and the decoded document is within the JSON-structure limits |
+| `ft` | k + the kind's fields | menu rev 4 (below): one text-structure check of the fable_dev learner, identity view |
 
 "field" at `at`="start" is d[o : o+w]; at "end" it is d[len-o-w : len-o]. Decode: id = identity; xor = each byte XOR k; autokey =
 plain[i] = d[i] XOR prev, where prev starts at k and is then the previous ciphertext byte. `text`/`json` are SUPPLIED knowledge: an
@@ -88,6 +89,30 @@ NaN literal is enough); lenient reuses the `json` atom's supplied grammar, so it
 with "js atom: JSON-specific designer knowledge (menu rev 3), selected on one dev family". Honest limit: `keys_hex` learns the key
 vocabulary of the dev split, so positives with unseen top-level keys are missed; depth/num/top reject only structural outliers.
 On TCP a `js` atom needs a lenfield frame, like `tv`.
+
+## Text-structure atom `ft` (menu rev 4, TEXT-1; opt-in)
+(R) generic structure atom, Fable section 9 class D design convention; no protocol constants, no family names; the engine's rule
+language, not supplied knowledge about any protocol. `compile.ft_holds` is a byte-exact port of `fable_dev/m_text.py` `_ev` on the
+identity view (the extended menu's other views have no ft atom). Every parameter is learnt per rule; `ft_convert.to_ft` maps a
+fable_dev text atom to it. Kinds (`k`) and fields:
+- message: `pmin` n (printable share in sixteenths >= n), `plen` n (printable prefix >= n), `cls` vs (every byte's class in vs;
+  classes A a 0 space p w z c h), `alpha` vs (every byte in vs), `end` hex (suffix), `tcnt`/`cset` hex ns (non-overlapping count
+  in ns), `cmin` hex n (count >= n), `b`/`e`/`bc`/`ec` o vs (byte o from the start / end, or its class, in vs; vacuous when the
+  message is too short), `tok1` hex lower toks / `shp1` hex toks (the token before the first hex, optionally ASCII-lowercased, or
+  its class-run shape, in toks; vacuous when hex is absent).
+- bracket structure, with `pairs` (open/close byte pairs, all bytes distinct), `q` quote byte, `e` escape byte (-1 = none): the
+  skeleton drops each escape byte with the byte after it and replaces each quoted token by one marker (256); a message with an
+  odd number of quote bytes has no skeleton. `bal` (the brackets are properly nested, depth <= 64), `top` (one top-level group,
+  nothing outside), `ngrp` ns (top-level groups in ns), `out` vs (code points outside every group in vs, 256 = a quoted token),
+  `dmax`/`dmin` n (deepest nesting <= / >= n); all but `bal` are vacuous when the structure does not hold. `keys` sep lvl toks:
+  every quoted token directly followed by sep at depth lvl (1 or 2), cut to 48 bytes, is in toks (needs a quote byte).
+  `upunct` vs (non-alphanumeric bytes of the skeleton in vs), `ushape` toks (letter/digit-run shapes, cut to 12, in toks),
+  `uword` toks (stand-alone letter words, cut to 48, in toks), `bigram` grams (adjacent symbol pairs, with 258 before and 259
+  after, in grams); these four are vacuous when a quote is left open.
+Caps: 64 ft atoms per profile, 256 values per set (1,024 grams). On TCP an ft atom needs a lenfield frame. Cost: 4 visits a byte
+per ft atom (the Go helper reads the bracket structure in one pass with a stack, which equals fable_dev's round-by-round
+reduction because the bracket bytes are distinct; sets are binary-searched). Profiles without ft compile byte-identically to
+menu rev 3.
 
 ## Cost (CF condition 3; in every compile report as `cost`)
 Worst case per evaluation, in byte visits, for a message of 65,536 bytes (the engine's default byte budget; longer datagrams are

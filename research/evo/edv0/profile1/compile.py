@@ -44,6 +44,15 @@ TV_VALIDATORS = ("json", "printable_balanced", "const_run")
 TV_CAP = 65536  # zlib / raw deflate output cap (menu: output_cap_bytes)
 JS_TYPES = ("array", "bool", "null", "number", "object", "string")  # menu rev 3 js.top value types
 JS_MAX_KEYS, JS_MAX_KEY_BYTES, JS_MAX_NUM = 64, 64, 4096
+# menu rev 4 (TEXT-1): "ft", the text-structure group of the fable_dev learner (fable_dev/m_text.py _ev, identity view only),
+# ported byte-exactly. Generic structure atom, Fable section 9 class D design convention; no protocol constants, no family
+# names; every parameter is learnt per rule.
+FT_KINDS = ("alpha", "b", "bal", "bc", "bigram", "cls", "cmin", "cset", "dmax", "dmin", "e", "ec", "end", "keys", "ngrp",
+            "out", "plen", "pmin", "shp1", "tcnt", "tok1", "top", "upunct", "ushape", "uword")
+FT_CFG_KINDS = ("bal", "top", "ngrp", "out", "dmax", "dmin", "keys", "upunct", "ushape", "uword", "bigram")
+FT_KEY_MAX, FT_SHAPE_RUNS, FT_DEPTH_CAP = 48, 12, 64  # fable_dev/m_text.py KEY_MAX, SHAPE_RUNS, DEPTH_CAP
+FT_MAX_SET, FT_MAX_ATOMS = 256, 64  # values per set; ft atoms per profile
+FT_CLASSES = "Aa0 pwzch"  # fable_dev/m_text.py _class_of letters
 FRAMED = "go/internal/protocols/framed/profile1_rules.go"
 HOOK = "go/internal/engine/profile1_hook.go"
 DISPATCH = "go/internal/engine/dispatch.go"
@@ -172,7 +181,89 @@ def _atom(a):
         if not {"depth", "num", "top", "keys_hex"} & set(out):
             raise ProfileError("js needs at least one of depth, num, top, keys_hex (else use tv json)")
         return out
+    if k == "ft":
+        return _ft_atom(a)
     raise ProfileError("unknown atom %r" % k)
+
+
+def _ft_hexset(a, name, max_len):
+    hs = a.get(name)
+    if (not isinstance(hs, list) or len(hs) > FT_MAX_SET
+            or any(not isinstance(h, str) or not re.fullmatch(r"(?:[0-9a-f]{2}){0,%d}" % max_len, h) for h in hs)):
+        raise ProfileError("ft.%s must list <= %d strings of 0..%d lowercase hex bytes" % (name, FT_MAX_SET, max_len))
+    return sorted(set(hs))
+
+
+def _ft_intset(a, name, lo, hi):
+    vs = a.get(name)
+    if not isinstance(vs, list) or len(vs) > FT_MAX_SET:
+        raise ProfileError("ft.%s must list <= %d values" % (name, FT_MAX_SET))
+    return sorted({_int(v, lo, hi, "ft." + name) for v in vs})
+
+
+def _ft_atom(a):
+    """menu rev 4: one fable_dev text atom (identity view). Field names: o offset, n number, hex bytes, vs value set, ns count
+    set, toks token set (hex), pairs/q/e the bracket configuration, sep/lvl the key separator and depth, lower the case flag,
+    grams the bigram set ([c1, c2] code points 0..259)."""
+    kind = a.get("k")
+    if kind not in FT_KINDS:
+        raise ProfileError("ft.k must be one of %s" % (FT_KINDS,))
+    out = {"a": "ft", "k": kind}
+    if kind in FT_CFG_KINDS:
+        pairs = a.get("pairs", "")
+        if not isinstance(pairs, str) or not re.fullmatch(r"(?:[0-9a-f]{4}){0,16}", pairs):
+            raise ProfileError("ft.pairs must be 0..16 open/close byte pairs in lowercase hex")
+        if len(set(bytes.fromhex(pairs))) != len(pairs) // 2:
+            raise ProfileError("ft.pairs bytes must all differ (an opener is never a closer or another pair's byte)")
+        out["pairs"], out["q"], out["e"] = pairs, _int(a.get("q", -1), -1, 255, "ft.q"), _int(a.get("e", -1), -1, 255, "ft.e")
+        if kind == "keys" and out["q"] < 0:
+            raise ProfileError("ft keys needs a quote byte")
+    if kind in ("b", "e", "bc", "ec"):
+        out["o"] = _int(a.get("o"), 0, 1 << 16, "ft.o")
+        out["vs"] = _ft_intset(a, "vs", 0, 255)
+        if kind in ("bc", "ec") and any(chr(v) not in FT_CLASSES for v in out["vs"]):
+            raise ProfileError("ft %s.vs must be class letters %r" % (kind, FT_CLASSES))
+    elif kind in ("pmin", "plen"):
+        out["n"] = _int(a.get("n"), 0, 16 if kind == "pmin" else 1 << 20, "ft.n")
+    elif kind in ("cls", "alpha"):
+        out["vs"] = _ft_intset(a, "vs", 0, 255)
+        if kind == "cls" and any(chr(v) not in FT_CLASSES for v in out["vs"]):
+            raise ProfileError("ft cls.vs must be class letters %r" % FT_CLASSES)
+    elif kind in ("end", "tcnt", "cmin", "cset", "tok1", "shp1"):
+        h = a.get("hex")
+        if not isinstance(h, str) or not re.fullmatch(r"(?:[0-9a-f]{2}){%d,32}" % (0 if kind == "end" else 1), h):
+            raise ProfileError("ft.hex must be lowercase hex bytes (1..32; end: 0..32)")
+        out["hex"] = h
+        if kind == "cmin":
+            out["n"] = _int(a.get("n"), 0, 1 << 20, "ft.n")
+        elif kind in ("tcnt", "cset"):
+            out["ns"] = _ft_intset(a, "ns", 0, 1 << 20)
+        elif kind == "tok1":
+            out["lower"] = _int(a.get("lower", 0), 0, 1, "ft.lower")
+            out["toks"] = _ft_hexset(a, "toks", 1 << 16)
+        elif kind == "shp1":
+            out["toks"] = _ft_hexset(a, "toks", FT_SHAPE_RUNS)
+    elif kind == "ngrp":
+        out["ns"] = _ft_intset(a, "ns", 0, 1 << 20)
+    elif kind == "out":
+        out["vs"] = _ft_intset(a, "vs", 0, 256)  # 256 = a quoted token outside every group
+    elif kind in ("dmax", "dmin"):
+        out["n"] = _int(a.get("n"), 0, FT_DEPTH_CAP, "ft.n")
+    elif kind == "keys":
+        out["sep"], out["lvl"] = _int(a.get("sep"), 0, 255, "ft.sep"), _int(a.get("lvl"), 1, 2, "ft.lvl")
+        out["toks"] = _ft_hexset(a, "toks", FT_KEY_MAX)
+    elif kind == "upunct":
+        out["vs"] = _ft_intset(a, "vs", 0, 255)
+    elif kind in ("ushape", "uword"):
+        out["toks"] = _ft_hexset(a, "toks", FT_SHAPE_RUNS if kind == "ushape" else FT_KEY_MAX)
+    elif kind == "bigram":
+        gs = a.get("grams")
+        if not isinstance(gs, list) or len(gs) > FT_MAX_SET * 4 or any(
+                not isinstance(g, list) or len(g) != 2 or any(not isinstance(c, int) or not 0 <= c <= 259 for c in g) for g in gs):
+            raise ProfileError("ft.grams must list <= %d pairs of code points 0..259" % (FT_MAX_SET * 4))
+        out["grams"] = sorted({tuple(g) for g in gs})
+        out["grams"] = [list(g) for g in out["grams"]]
+    return out
 
 
 def _key(x):
@@ -217,6 +308,8 @@ def canonical(prof):
            "clauses": [cl[k] for k in sorted(cl)], "lookup": [lk[k] for k in sorted(lk)]}
     if sum(a["a"] in DECODE_ATOMS for c in out["clauses"] for a in c["atoms"]) > MAX_DECODE_ATOMS:
         raise ProfileError("at most %d text/json/tv/js atoms per profile" % MAX_DECODE_ATOMS)
+    if sum(a["a"] == "ft" for c in out["clauses"] for a in c["atoms"]) > FT_MAX_ATOMS:
+        raise ProfileError("at most %d ft atoms per profile" % FT_MAX_ATOMS)
     if _lookup_bytes(out) > MAX_LOOKUP_BYTES:
         raise ProfileError("lookup entries exceed %d bytes in all (TCP entries count their first %d bytes)"
                            % (MAX_LOOKUP_BYTES, LOOKAHEAD))
@@ -241,7 +334,8 @@ def cost_bound(prof, max_bytes=65536):
     stream; its frame need is O(1) per segment. UDP evaluates the rule twice (the candidate hook and the validator)."""
     atoms = [a for c in prof["clauses"] for a in c["atoms"]]
     dec = sum(a["a"] in DECODE_ATOMS for a in atoms)
-    fixed = len(atoms) - dec
+    fts = [a for a in atoms if a["a"] == "ft"]
+    fixed = len(atoms) - dec - len(fts)
     inflate = sum(a["a"] in ("tv", "js") and a["t"] in ("zlib", "deflate") for a in atoms)  # reads input, writes, scans <= TV_CAP
     shape = sum(a["a"] == "js" for a in atoms)
     # menu rev 3: a js atom scans the decoded document once more; with keys_hex each top-level key is binary-searched in the
@@ -255,10 +349,15 @@ def cost_bound(prof, max_bytes=65536):
     # each js atom is sized at TV_CAP when ANY atom of the profile inflates: an over-estimate for a non-inflating js atom, never
     # an under-estimate
     one += shape_w * max(max_bytes, TV_CAP if inflate else 0)
+    # menu rev 4: an ft atom makes at most 4 passes over the message (unescape, skeleton, symbols or the one-pass bracket stack,
+    # and the set test; set members are compared linearly, at most FT_MAX_SET a byte, which the Go helper bounds per atom)
+    one += 4 * len(fts) * max_bytes
     out = {"max_bytes": max_bytes, "decode_atoms": dec, "fixed_atoms": fixed, "lookup_bytes": _lookup_bytes(prof),
            "byte_visits_per_evaluation": one, "udp_byte_visits_per_datagram": 2 * one}
     if shape:  # menu rev 3 only: a profile without js gets the same report bytes as before
         out["js_atoms"] = shape
+    if fts:  # menu rev 4 only, likewise
+        out["ft_atoms"] = len(fts)
     return out
 
 
@@ -616,6 +715,195 @@ def atom_holds(a, d):
         return tv_holds(a, d)
     if k == "js":
         return js_holds(a, d)
+    if k == "ft":
+        return ft_holds(a, d)
+    raise ValueError(k)
+
+
+# ------------------------------------------------------------------- menu rev 4: ft (fable_dev text group, identity view)
+def _ft_class(b):
+    if 65 <= b <= 90:
+        return "A"
+    if 97 <= b <= 122:
+        return "a"
+    if 48 <= b <= 57:
+        return "0"
+    if b == 32:
+        return " "
+    if 33 <= b <= 126:
+        return "p"
+    if b in (9, 10, 13):
+        return "w"
+    if b == 0:
+        return "z"
+    if b < 128:
+        return "c"
+    return "h"
+
+
+_FT_CLS = bytes(ord(_ft_class(b)) for b in range(256))
+_FT_LET = frozenset(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+_FT_DIG = frozenset(range(0x30, 0x3A))
+_FT_ALNUM_S = frozenset(chr(b) for b in _FT_LET | _FT_DIG)
+_FT_SHP = bytes(ord("a") if b in _FT_LET else ord("0") if b in _FT_DIG else ord("x") for b in range(256))
+_FT_PRINT_B = bytes(range(32, 127)) + b"\t\n\r"
+_FT_RUN_B = re.compile(rb"(.)\1+", re.S)
+_FT_NONPRINT = re.compile(rb"[^\x20-\x7e\t\n\r]")
+_FT_LET_S = re.compile("[A-Za-z]+")
+_FT_DIG_S = re.compile("[0-9]+")
+_FT_TOK_S = re.compile("[a0]+")
+_FT_WORD_S = re.compile("(?<![A-Za-z0-9])[A-Za-z]+(?![A-Za-z0-9])")
+_FT_QM, _FT_PH, _FT_BEG, _FT_FIN = chr(256), chr(257), chr(258), chr(259)
+
+
+def _ft_skel(d, q, e):
+    """fable_dev m_text._skel: escapes removed, every quoted token replaced by one marker; None when a quote is left open."""
+    s = d.decode("latin-1")
+    if e >= 0:
+        s = re.sub(re.escape(chr(e)) + ".", "", s, flags=re.S)
+    if q >= 0:
+        parts = s.split(chr(q))
+        s = _FT_QM.join(parts[0::2]) if len(parts) & 1 else None
+    return s
+
+
+def _ft_struct(d, pairs, q, e):
+    """fable_dev m_text.struct: (max depth, top-level groups, frozenset of code points outside all groups) or None."""
+    s = _ft_skel(d, q, e)
+    if s is None:
+        return None
+    if not pairs:
+        return (0, 0, frozenset(ord(ch) for ch in set(s)))
+    cls = "[^" + "".join(re.escape(chr(b)) for b in pairs) + "]*"
+    rx = re.compile("|".join(re.escape(chr(pairs[j])) + cls + re.escape(chr(pairs[j + 1])) for j in range(0, len(pairs), 2)), re.S)
+    br = frozenset(chr(b) for b in pairs)
+    depth = 0
+    while depth <= FT_DEPTH_CAP:
+        s2 = rx.sub(_FT_PH, s)
+        if len(s2) == len(s) and s2 == s:
+            break
+        s = s2
+        depth += 1
+    left = set(s)
+    if left & br or depth > FT_DEPTH_CAP:
+        return None
+    left.discard(_FT_PH)
+    return (depth, s.count(_FT_PH), frozenset(ord(ch) for ch in left))
+
+
+def _ft_keysets(d, pairs, q, e, sep):
+    """fable_dev m_text.keysets: (quoted tokens at depth 1, at depth 2) directly followed by sep; None when a quote is open."""
+    s = d.decode("latin-1")
+    if e >= 0:
+        s = re.sub(re.escape(chr(e)) + ".", "", s, flags=re.S)
+    parts = s.split(chr(q))
+    if not len(parts) & 1:
+        return None
+    opens = [chr(pairs[j]) for j in range(0, len(pairs), 2)]
+    closes = [chr(pairs[j]) for j in range(1, len(pairs), 2)]
+    sc = chr(sep)
+    depth = 0
+    k1, k2 = set(), set()
+    for j in range(0, len(parts) - 1, 2):
+        seg = parts[j]
+        if seg:
+            for o in opens:
+                depth += seg.count(o)
+            for c in closes:
+                depth -= seg.count(c)
+        if parts[j + 2][:1] == sc:
+            if depth == 1:
+                k1.add(parts[j + 1][:FT_KEY_MAX])
+            elif depth == 2:
+                k2.add(parts[j + 1][:FT_KEY_MAX])
+    return (frozenset(k1), frozenset(k2))
+
+
+def _ft_symbols(s):
+    return _FT_DIG_S.sub("0", _FT_LET_S.sub("a", s))
+
+
+def _ft_tok1(d, db):
+    i = d.find(db)
+    return None if i < 0 else d[:i]
+
+
+def _ft_shape(tok):
+    return _FT_RUN_B.sub(rb"\1", tok.translate(_FT_SHP))[:FT_SHAPE_RUNS]
+
+
+def _ft_hexes(a):
+    return frozenset(bytes.fromhex(h) for h in a["toks"])
+
+
+def ft_holds(a, d):
+    """menu rev 4: fable_dev m_text._ev for one atom on the identity view, byte for byte."""
+    k = a["k"]
+    if k == "pmin":
+        n = len(d)
+        return (16 if n == 0 else (n - len(d.translate(None, _FT_PRINT_B))) * 16 // n) >= a["n"]
+    if k == "cls":
+        return frozenset(d.translate(_FT_CLS)) <= frozenset(a["vs"])
+    if k == "alpha":
+        return frozenset(d) <= frozenset(a["vs"])
+    if k == "end":
+        return d.endswith(bytes.fromhex(a["hex"]))
+    if k == "tcnt":
+        return d.count(bytes.fromhex(a["hex"])) in a["ns"]
+    if k == "cmin":
+        return d.count(bytes.fromhex(a["hex"])) >= a["n"]
+    if k == "cset":
+        return d.count(bytes.fromhex(a["hex"])) in a["ns"]
+    if k == "tok1":
+        t = _ft_tok1(d, bytes.fromhex(a["hex"]))
+        return t is None or (t.lower() if a["lower"] else t) in _ft_hexes(a)
+    if k == "shp1":
+        t = _ft_tok1(d, bytes.fromhex(a["hex"]))
+        return t is None or _ft_shape(t) in _ft_hexes(a)
+    if k == "b":
+        return len(d) <= a["o"] or d[a["o"]] in a["vs"]
+    if k == "e":
+        return len(d) <= a["o"] or d[len(d) - 1 - a["o"]] in a["vs"]
+    if k == "bc":
+        return len(d) <= a["o"] or _FT_CLS[d[a["o"]]] in a["vs"]
+    if k == "ec":
+        return len(d) <= a["o"] or _FT_CLS[d[len(d) - 1 - a["o"]]] in a["vs"]
+    if k == "plen":
+        m = _FT_NONPRINT.search(d)
+        return (len(d) if m is None else m.start()) >= a["n"]
+    pairs, q, e = bytes.fromhex(a["pairs"]), a["q"], a["e"]
+    if k == "bal":
+        return _ft_struct(d, pairs, q, e) is not None
+    if k in ("top", "ngrp", "out", "dmax", "dmin"):
+        st = _ft_struct(d, pairs, q, e)
+        if st is None:
+            return True
+        if k == "top":
+            return st[1] == 1 and not st[2]
+        if k == "ngrp":
+            return st[1] in a["ns"]
+        if k == "out":
+            return st[2] <= frozenset(a["vs"])
+        if k == "dmax":
+            return st[0] <= a["n"]
+        return st[0] >= a["n"]
+    if k == "keys":
+        ks = _ft_keysets(d, pairs, q, e, a["sep"])
+        return ks is None or ks[a["lvl"] - 1] <= frozenset(bytes.fromhex(h).decode("latin-1") for h in a["toks"])
+    s = _ft_skel(d, q, e)
+    if s is None:                      # fable_dev _subset(None, allowed) is True
+        return True
+    if k == "upunct":
+        return frozenset(ord(ch) for ch in set(s) - _FT_ALNUM_S if ord(ch) < 256) <= frozenset(a["vs"])
+    if k == "ushape":
+        return frozenset(t[:FT_SHAPE_RUNS] for t in _FT_TOK_S.findall(_ft_symbols(s))) <= frozenset(
+            bytes.fromhex(h).decode("latin-1") for h in a["toks"])
+    if k == "uword":
+        return frozenset(t[:FT_KEY_MAX] for t in _FT_WORD_S.findall(s)) <= frozenset(
+            bytes.fromhex(h).decode("latin-1") for h in a["toks"])
+    if k == "bigram":
+        t = _ft_symbols(s)
+        return frozenset(map(str.__add__, _FT_BEG + t, t + _FT_FIN)) <= frozenset(chr(g[0]) + chr(g[1]) for g in a["grams"])
     raise ValueError(k)
 
 
@@ -725,6 +1013,21 @@ def go_atom(a, var="d"):
         fn = "p1JSLenient" if a.get("mode") == "lenient" else "p1JS"
         return '%s(%s, %d, "%s", %d, %d, %d, %d, %s)' % (fn, var, a["s"], a["t"], a["k"], a.get("depth", -1), a.get("num", -1),
                                                         top, keys)
+    if k == "ft":
+        def gs(b):
+            return '"%s"' % "".join("\\x%02x" % x for x in b)
+
+        def ints(xs):
+            return "nil" if not xs else "[]int{%s}" % ", ".join(str(x) for x in xs)
+        ns = a.get("ns", [])
+        if a["k"] == "bigram":
+            ns = sorted(g[0] * 1000 + g[1] for g in a["grams"])
+        toks = a.get("toks")
+        tl = "nil" if not toks else "[]string{%s}" % ", ".join(gs(bytes.fromhex(h)) for h in toks)
+        return 'p1FT(%s, "%s", %d, %d, %s, %s, %s, %s, %s, %s, %d, %d, %d, %d)' % (
+            var, a["k"], a.get("o", 0), a.get("n", 0), gs(bytes.fromhex(a.get("hex", ""))), ints(a.get("vs", [])), ints(ns), tl,
+            "true" if a.get("lower") else "false", gs(bytes.fromhex(a.get("pairs", ""))), a.get("q", -1), a.get("e", -1),
+            a.get("sep", 0), a.get("lvl", 0))
     raise ValueError(k)
 
 
@@ -749,7 +1052,7 @@ def _clause_frame(c):
     lf = sorted({(a["o"], a["w"], a["e"], a["c"]) for a in c["atoms"] if a["a"] == "lenfield"}, key=lambda t: (-t[1], t[0], t[2], t[3]))
     if lf:
         return ("lenfield",) + lf[0]
-    bad = [a["a"] for a in c["atoms"] if a["a"] in ("len_le",) + DECODE_ATOMS or a.get("at") == "end"]
+    bad = [a["a"] for a in c["atoms"] if a["a"] in ("len_le", "ft") + DECODE_ATOMS or a.get("at") == "end"]
     if bad:
         raise ProfileError("a TCP clause without a lenfield cannot use %s (its frame has no end)" % sorted(set(bad)))
     need = [a["n"] for a in c["atoms"] if a["a"] == "len_ge"]
@@ -894,6 +1197,8 @@ def render(profiles, routed):
     L += GO_HELPERS.strip("\n").split("\n")
     if any(a["a"] == "js" for p in profiles for c in p["clauses"] for a in c["atoms"]):
         L += [""] + GO_JS_HELPER.strip("\n").split("\n")  # menu rev 3; absent otherwise (default path byte-identical)
+    if any(a["a"] == "ft" for p in profiles for c in p["clauses"] for a in c["atoms"]):
+        L += [""] + GO_FT_HELPER.strip("\n").split("\n")  # menu rev 4; absent otherwise (default path byte-identical)
     framed = "\n".join(L) + "\n"
     H = ["// Code generated by research/evo/edv0/profile1/compile.py (profile/1, dev-only research build). DO NOT EDIT.", "",
          "package engine", "", "import ("]
@@ -914,6 +1219,457 @@ def render(profiles, routed):
           "\t}", "}"]
     return framed, "\n".join(H) + "\n"
 
+
+GO_FT_HELPER = r'''
+// menu rev 4 (TEXT-1): the ft atom, the text-structure group of the fable_dev learner (identity view), ported byte for byte
+// from compile.ft_holds. A skeleton is a sequence of code points: bytes 0..255, p1FTQM (256) for a quoted token.
+const (
+	p1FTQM       = 256
+	p1FTKeyMax   = 48
+	p1FTShapeMax = 12
+	p1FTDepthCap = 64
+)
+
+func p1FTClass(b byte) byte {
+	switch {
+	case b >= 'A' && b <= 'Z':
+		return 'A'
+	case b >= 'a' && b <= 'z':
+		return 'a'
+	case b >= '0' && b <= '9':
+		return '0'
+	case b == ' ':
+		return ' '
+	case b >= 33 && b <= 126:
+		return 'p'
+	case b == 9 || b == 10 || b == 13:
+		return 'w'
+	case b == 0:
+		return 'z'
+	case b < 128:
+		return 'c'
+	}
+	return 'h'
+}
+
+func p1FTPrint(b byte) bool { return (b >= 0x20 && b <= 0x7e) || b == 9 || b == 10 || b == 13 }
+
+func p1FTLetter(c int) bool { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') }
+
+func p1FTAlnum(c int) bool { return p1FTLetter(c) || (c >= '0' && c <= '9') }
+
+// p1FTInInts and p1FTInStrs: binary search in a set the compiler emits sorted (ints ascending; strings in byte order, which
+// is the order of their lowercase hex in the profile).
+func p1FTInInts(v int, set []int) bool {
+	lo, hi := 0, len(set)
+	for lo < hi {
+		m := int(uint(lo+hi) >> 1)
+		if set[m] < v {
+			lo = m + 1
+		} else {
+			hi = m
+		}
+	}
+	return lo < len(set) && set[lo] == v
+}
+
+func p1FTInStrs(v []byte, set []string) bool {
+	lo, hi := 0, len(set)
+	for lo < hi {
+		m := int(uint(lo+hi) >> 1)
+		if set[m] < string(v) {
+			lo = m + 1
+		} else {
+			hi = m
+		}
+	}
+	return lo < len(set) && set[lo] == string(v)
+}
+
+// p1FTUnescape removes every escape byte e together with the byte after it (a trailing e stays), as re.sub(e + ".", "").
+func p1FTUnescape(d []byte, e int) []byte {
+	if e < 0 {
+		return d
+	}
+	out := make([]byte, 0, len(d))
+	for i := 0; i < len(d); i++ {
+		if int(d[i]) == e && i+1 < len(d) {
+			i++
+			continue
+		}
+		out = append(out, d[i])
+	}
+	return out
+}
+
+// p1FTSkel is m_text._skel: escapes removed, every quoted token one p1FTQM; ok false when a quote is left open.
+func p1FTSkel(d []byte, q, e int) ([]int, bool) {
+	u := p1FTUnescape(d, e)
+	if q >= 0 {
+		n := 0
+		for _, b := range u {
+			if int(b) == q {
+				n++
+			}
+		}
+		if n%2 == 1 {
+			return nil, false
+		}
+	}
+	s := make([]int, 0, len(u))
+	in := false
+	for _, b := range u {
+		if q >= 0 && int(b) == q {
+			if !in {
+				s = append(s, p1FTQM)
+			}
+			in = !in
+			continue
+		}
+		if !in {
+			s = append(s, int(b))
+		}
+	}
+	return s, true
+}
+
+// p1FTStruct is m_text.struct in one pass. m_text replaces every innermost "open, non-brackets, its close" group by one
+// placeholder, round after round, and counts the rounds; with pairwise distinct bracket bytes (the validator requires it) that
+// empties the brackets exactly when they are properly nested, a group goes in the round equal to its height, so the rounds
+// equal the deepest nesting, the placeholders left are the top-level groups and the rest is what lies outside every group.
+// ok false when a quote is open, the brackets are not properly nested or the nesting passes p1FTDepthCap.
+func p1FTStruct(d []byte, pairs string, q, e int) (depth int, groups int, left map[int]bool, ok bool) {
+	s, ok := p1FTSkel(d, q, e)
+	if !ok {
+		return 0, 0, nil, false
+	}
+	var closer [256]int
+	var isClose [256]bool
+	for j := 0; j+1 < len(pairs); j += 2 {
+		closer[pairs[j]] = int(pairs[j+1]) + 1
+		isClose[pairs[j+1]] = true
+	}
+	left = map[int]bool{}
+	stack := make([]int, 0, 8)
+	for _, c := range s {
+		if c < 256 && closer[c] != 0 {
+			stack = append(stack, closer[c]-1)
+			if len(stack) > depth {
+				depth = len(stack)
+			}
+			continue
+		}
+		if c < 256 && isClose[c] {
+			if len(stack) == 0 || stack[len(stack)-1] != c {
+				return 0, 0, nil, false
+			}
+			stack = stack[:len(stack)-1]
+			if len(stack) == 0 {
+				groups++
+			}
+			continue
+		}
+		if len(stack) == 0 {
+			left[c] = true
+		}
+	}
+	if len(stack) != 0 || depth > p1FTDepthCap {
+		return 0, 0, nil, false
+	}
+	return depth, groups, left, true
+}
+
+// p1FTKeys is m_text.keysets for one depth level (1 or 2): every quoted token directly followed by sep at that depth must be
+// in toks (cut to p1FTKeyMax bytes). True when a quote is open.
+func p1FTKeys(d []byte, pairs string, q, e, sep, lvl int, toks []string) bool {
+	u := p1FTUnescape(d, e)
+	var parts [][]byte
+	start := 0
+	for i, b := range u {
+		if int(b) == q {
+			parts = append(parts, u[start:i])
+			start = i + 1
+		}
+	}
+	parts = append(parts, u[start:])
+	if len(parts)%2 == 0 {
+		return true
+	}
+	depth := 0
+	for j := 0; j+1 < len(parts); j += 2 {
+		for _, b := range parts[j] {
+			for k := 0; k+1 < len(pairs); k += 2 {
+				if b == pairs[k] {
+					depth++
+				}
+				if b == pairs[k+1] {
+					depth--
+				}
+			}
+		}
+		next := parts[j+2]
+		if len(next) > 0 && int(next[0]) == sep && depth == lvl {
+			tok := parts[j+1]
+			if len(tok) > p1FTKeyMax {
+				tok = tok[:p1FTKeyMax]
+			}
+			if !p1FTInStrs(tok, toks) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// p1FTSymbols is m_text._symbols (every letter run becomes 'a', then every digit run '0') in one pass: the 'a' of a letter
+// run is not a digit, so the digit runs of the first pass's output are exactly those of the input.
+func p1FTSymbols(s []int) []int {
+	out := make([]int, 0, len(s))
+	for i := 0; i < len(s); i++ {
+		switch {
+		case p1FTLetter(s[i]):
+			for i+1 < len(s) && p1FTLetter(s[i+1]) {
+				i++
+			}
+			out = append(out, 'a')
+		case s[i] >= '0' && s[i] <= '9':
+			for i+1 < len(s) && s[i+1] >= '0' && s[i+1] <= '9' {
+				i++
+			}
+			out = append(out, '0')
+		default:
+			out = append(out, s[i])
+		}
+	}
+	return out
+}
+
+func p1FTBytes(s []int) []byte {
+	b := make([]byte, len(s))
+	for i, c := range s {
+		b[i] = byte(c)
+	}
+	return b
+}
+
+// p1FTSkelSubset evaluates the skeleton kinds upunct, ushape, uword (true when a quote is open, as m_text._subset(None)).
+func p1FTSkelSubset(d []byte, kind string, q, e int, vs []int, toks []string) bool {
+	s, ok := p1FTSkel(d, q, e)
+	if !ok {
+		return true
+	}
+	switch kind {
+	case "upunct":
+		for _, c := range s {
+			if c < 256 && !p1FTAlnum(c) && !p1FTInInts(c, vs) {
+				return false
+			}
+		}
+		return true
+	case "ushape":
+		t := p1FTSymbols(s)
+		for i := 0; i < len(t); i++ {
+			if t[i] != 'a' && t[i] != '0' {
+				continue
+			}
+			j := i
+			for j < len(t) && (t[j] == 'a' || t[j] == '0') {
+				j++
+			}
+			tok := t[i:j]
+			if len(tok) > p1FTShapeMax {
+				tok = tok[:p1FTShapeMax]
+			}
+			if !p1FTInStrs(p1FTBytes(tok), toks) {
+				return false
+			}
+			i = j - 1
+		}
+		return true
+	case "uword":
+		for i := 0; i < len(s); i++ {
+			if !p1FTLetter(s[i]) {
+				continue
+			}
+			j := i
+			for j < len(s) && p1FTLetter(s[j]) {
+				j++
+			}
+			before := i > 0 && p1FTAlnum(s[i-1])
+			after := j < len(s) && p1FTAlnum(s[j])
+			if !before && !after {
+				tok := s[i:j]
+				if len(tok) > p1FTKeyMax {
+					tok = tok[:p1FTKeyMax]
+				}
+				if !p1FTInStrs(p1FTBytes(tok), toks) {
+					return false
+				}
+			}
+			i = j - 1
+		}
+		return true
+	}
+	return false
+}
+
+// p1FTBigram: every adjacent pair of the symbol string, with 258 in front and 259 behind, is in grams (pairs c1*1000+c2).
+func p1FTBigram(d []byte, q, e int, grams []int) bool {
+	s, ok := p1FTSkel(d, q, e)
+	if !ok {
+		return true
+	}
+	t := append(append([]int{258}, p1FTSymbols(s)...), 259)
+	for i := 0; i+1 < len(t); i++ {
+		if !p1FTInInts(t[i]*1000+t[i+1], grams) {
+			return false
+		}
+	}
+	return true
+}
+
+func p1FTTok1(d []byte, delim string) ([]byte, bool) {
+	i := bytes.Index(d, []byte(delim))
+	if i < 0 {
+		return nil, false
+	}
+	return d[:i], true
+}
+
+// p1FTShape is m_text._shape: letters -> 'a', digits -> '0', others -> 'x', runs collapsed, cut to p1FTShapeMax.
+func p1FTShape(t []byte) []byte {
+	out := make([]byte, 0, len(t))
+	for _, b := range t {
+		c := byte('x')
+		if p1FTLetter(int(b)) {
+			c = 'a'
+		} else if b >= '0' && b <= '9' {
+			c = '0'
+		}
+		if len(out) == 0 || out[len(out)-1] != c {
+			out = append(out, c)
+		}
+	}
+	if len(out) > p1FTShapeMax {
+		out = out[:p1FTShapeMax]
+	}
+	return out
+}
+
+func p1FTLower(t []byte) []byte {
+	out := make([]byte, len(t))
+	for i, b := range t {
+		if b >= 'A' && b <= 'Z' {
+			b += 32
+		}
+		out[i] = b
+	}
+	return out
+}
+
+// p1FT is one ft atom: kind k with its fields (o, n, hex, vs, ns, toks, lower, pairs, q, e, sep, lvl), as compile.ft_holds.
+func p1FT(d []byte, k string, o, n int, hx string, vs, ns []int, toks []string, lower bool, pairs string, q, e, sep, lvl int) bool {
+	switch k {
+	case "pmin":
+		if len(d) == 0 {
+			return 16 >= n
+		}
+		pr := 0
+		for _, b := range d {
+			if p1FTPrint(b) {
+				pr++
+			}
+		}
+		return pr*16/len(d) >= n
+	case "cls":
+		for _, b := range d {
+			if !p1FTInInts(int(p1FTClass(b)), vs) {
+				return false
+			}
+		}
+		return true
+	case "alpha":
+		for _, b := range d {
+			if !p1FTInInts(int(b), vs) {
+				return false
+			}
+		}
+		return true
+	case "end":
+		return bytes.HasSuffix(d, []byte(hx))
+	case "tcnt", "cset":
+		return p1FTInInts(bytes.Count(d, []byte(hx)), ns)
+	case "cmin":
+		return bytes.Count(d, []byte(hx)) >= n
+	case "tok1", "shp1":
+		t, found := p1FTTok1(d, hx)
+		if !found {
+			return true
+		}
+		if k == "shp1" {
+			return p1FTInStrs(p1FTShape(t), toks)
+		}
+		if lower {
+			t = p1FTLower(t)
+		}
+		return p1FTInStrs(t, toks)
+	case "b", "bc":
+		if len(d) <= o {
+			return true
+		}
+		if k == "bc" {
+			return p1FTInInts(int(p1FTClass(d[o])), vs)
+		}
+		return p1FTInInts(int(d[o]), vs)
+	case "e", "ec":
+		if len(d) <= o {
+			return true
+		}
+		b := d[len(d)-1-o]
+		if k == "ec" {
+			return p1FTInInts(int(p1FTClass(b)), vs)
+		}
+		return p1FTInInts(int(b), vs)
+	case "plen":
+		i := 0
+		for i < len(d) && p1FTPrint(d[i]) {
+			i++
+		}
+		return i >= n
+	case "bal":
+		_, _, _, ok := p1FTStruct(d, pairs, q, e)
+		return ok
+	case "top", "ngrp", "out", "dmax", "dmin":
+		depth, groups, left, ok := p1FTStruct(d, pairs, q, e)
+		if !ok {
+			return true
+		}
+		switch k {
+		case "top":
+			return groups == 1 && len(left) == 0
+		case "ngrp":
+			return p1FTInInts(groups, ns)
+		case "out":
+			for c := range left {
+				if !p1FTInInts(c, vs) {
+					return false
+				}
+			}
+			return true
+		case "dmax":
+			return depth <= n
+		}
+		return depth >= n
+	case "keys":
+		return p1FTKeys(d, pairs, q, e, sep, lvl, toks)
+	case "upunct", "ushape", "uword":
+		return p1FTSkelSubset(d, k, q, e, vs, toks)
+	case "bigram":
+		return p1FTBigram(d, q, e, ns)
+	}
+	return false
+}
+'''
 
 GO_JS_HELPER = r'''
 // p1JSTypes is the order of menu rev 3 js.top types (bit i of the top mask = p1JSTypes[i]).
