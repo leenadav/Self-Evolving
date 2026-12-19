@@ -18,6 +18,9 @@ framed package, and runs it with `go test -run TestP1Budget -bench BenchmarkP1` 
               (the ft cap); in each clause three atoms hold on the whole datagram and the fourth fails only at its end
   p1-worst-e  (menu rev 3) UDP, a ~61.5 KiB zlib datagram inflating to depth-63 JSON of 4,096-byte numbers, 16 clauses of one
               js zlib atom each (depth 63/64, num 4096..4089); every atom inflates and scans it all, then fails
+  p1-worst-p  (FRAME-1) TCP, a PAYLOAD_MAX-byte (16,384) text turn at bracket depth 60 fed in 1,024-byte segments, 16 payload
+              clauses x 4 ft atoms like worst-f, all tested once by EndInput at the end of the direction; one byte more
+              and EndInput must refuse (the unit died past PAYLOAD_MAX)
 TestP1JSAgreement runs the js atom, strict and lenient, on the CF edge-case corpus (NaN/Infinity, duplicate and escaped keys, depth 0..65, 4,096/4,097-byte
 numbers, 64/65 keys of 64 bytes, every transform, broken encodings, a zlib bomb) and requires Go == compile.js_holds.
 TestP1TVAgreement runs the tv (transform-validator) atom on generated cases (every menu transform x validator, broken and
@@ -275,6 +278,25 @@ def profile_f(d):
     return {"schema": C.SCHEMA, "label": "p1-worst-f", "clauses": clauses, "lookup": []}
 
 
+def payload_p():
+    """(FRAME-1) payload_f's shape at PAYLOAD_MAX bytes: the largest turn a payload clause judges."""
+    head = b'{"k":' * 30 + b"[" * 30
+    tail = b'"z",1a1a1a' + b"]" * 30 + b"}" * 30
+    unit = b'"a\\"b",12,'
+    body = head
+    while len(body) + len(unit) + len(tail) <= C.PAYLOAD_MAX:
+        body += unit
+    body += b" " * (C.PAYLOAD_MAX - len(body) - len(tail)) + tail
+    assert len(body) == C.PAYLOAD_MAX
+    return body
+
+
+def profile_p(d):
+    """profile_f on d, every clause a TCP payload clause."""
+    p = profile_f(d)
+    return dict(p, label="p1-worst-p", clauses=[dict(c, transport="tcp", frame="payload") for c in p["clauses"]])
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tree", required=True)
@@ -288,8 +310,9 @@ def main(argv=None):
     dd, keys = payload_d()
     de = payload_e()
     df = payload_f()
+    dp = payload_p()
     profs = [C.canonical(profile_a(da)), C.canonical(profile_b()), C.canonical(profile_c()), C.canonical(profile_d(keys)),
-             C.canonical(profile_e()), C.canonical(profile_f(df))]
+             C.canonical(profile_e()), C.canonical(profile_f(df)), C.canonical(profile_p(dp))]
     want = {"a": C.matches(profs[0], "udp", da), "b": C.matches(profs[1], "udp", db),
             "c": C.matches(profs[2], "tcp", dc), "cprefix": C.matches(profs[2], "tcp", dc[:24]),
             "d": C.matches(profs[3], "udp", dd),
@@ -298,6 +321,8 @@ def main(argv=None):
                                "udp", dd)}
     want["e"] = C.matches(profs[4], "udp", de)
     want["f"] = C.matches(profs[5], "udp", df)
+    want["p"] = C.matches(profs[6], "tcp", dp)
+    assert not want["p"] and all(C.ft_holds(x, dp) for x in profs[6]["clauses"][0]["atoms"][:3])
     fc = profs[5]["clauses"][0]["atoms"]
     assert [x["k"] for x in fc] == ["bigram", "bal", "keys", "ushape"]  # the failing atom is evaluated last
     assert not want["f"] and all(C.ft_holds(x, df) for x in fc[:3])
@@ -310,7 +335,8 @@ def main(argv=None):
     report = C.apply(tree, profs)
     with open(os.path.join(HERE, "budget_test.go.tmpl")) as f:
         t = f.read()
-    for k, v in {"GA": C.gid("p1-worst-a"), "GB": C.gid("p1-worst-b"), "GC": C.gid("p1-worst-c"), "GD": C.gid("p1-worst-d"), "GE": C.gid("p1-worst-e"), "GF": C.gid("p1-worst-f"),
+    for k, v in {"GA": C.gid("p1-worst-a"), "GB": C.gid("p1-worst-b"), "GC": C.gid("p1-worst-c"), "GD": C.gid("p1-worst-d"), "GE": C.gid("p1-worst-e"), "GF": C.gid("p1-worst-f"), "GP": C.gid("p1-worst-p"),
+                 "PHEX": "".join("\\x%02x" % b for b in dp), "WANTP": str(want["p"]).lower(),
                  "FHEX": "".join("\\x%02x" % b for b in df), "WANTF": str(want["f"]).lower(),
                  "EHEX": "".join("\\x%02x" % b for b in de), "WANTE": str(want["e"]).lower(), "JSCASES": go_js_cases(jcases),
                  "MAXB": str(MAXB), "WANTD": str(want["d"]).lower(),
@@ -335,7 +361,7 @@ def main(argv=None):
     print(json.dumps({k: res[k] for k in ("ok", "bench", "cost_bound", "reference", "tv_cases", "tv_cases_true", "js_cases",
                                           "js_cases_true")},
                      indent=1, sort_keys=True))
-    return 0 if res["ok"] and len(bench) == 8 else 1
+    return 0 if res["ok"] and len(bench) == 9 else 1
 
 
 if __name__ == "__main__":

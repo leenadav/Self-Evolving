@@ -21,7 +21,8 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
   atoms per clause, 16 decode atoms (`text`, `json`, `tv`, `js`) per profile, 4096 lookup entries and 262,144 lookup bytes in all
   (TCP entries count their first 24 bytes).
 - An EMPTY profile (no clause, no lookup entry) is valid and compiles to nothing: the tree stays byte-identical (the arms' base).
-- Evaluated on the client's first payload: a UDP datagram, or the start of a TCP stream. On TCP every clause and every lookup
+- Evaluated on the client's first payload: a UDP datagram, or the start of a TCP stream (a TCP `payload` clause, FRAME-1 below:
+  the whole client direction at its trusted end). On TCP every other clause and every lookup
   entry is a UNIT with its own frame (below); the label holds when some unit's frame has arrived and the unit holds on the frame's
   bytes. Bytes after a frame are the next message and are not seen; `end` atoms read the frame's end. An atom that reads outside
   the payload is FALSE. `compile.matches` is the reference; the compiled engine agrees with it on every dev row (verify.py).
@@ -127,6 +128,9 @@ set (63 keys of 64 bytes), each failing only at the last key; 7.7 ms for 16 `js`
 depth-63 JSON of 4,096-byte numbers; 0.1 ms for a `js` atom on the 10 MiB zlib bomb. Its js agreement test checks Go == the
 reference on 2,826 edge cases (NaN, duplicate and escaped keys, depth 0..65, 4,096/4,097-byte numbers, 64/65 keys of 64 bytes,
 every transform, broken encodings, the bomb). Its tv agreement test checks Go == the reference on 4,374 generated cases.
+FRAME-1: a TCP payload unit is tested once, at the trusted end of the client direction, on at most PAYLOAD_MAX (16,384 <= 65,536)
+bytes, so the bound above covers it; while the turn arrives its need is O(1) per segment. p1-worst-p (16 payload clauses x 4 ft
+atoms on a 16,384-byte depth-60 text turn fed in 1,024-byte segments, then EndInput) takes about 8.4 ms per op.
 
 ## Not expressible (a mapper drops these and counts them; the same for every arm and entrant)
 BER-form lengths; end-anchored length relations; a `tv` start other than a fixed offset 0..63 (a length field's end is a fixed
@@ -154,6 +158,37 @@ never send, which turns `!unknown` rows into `!incomplete` (2 such regressions o
 - Catalog: if the label has no entry in the tree's content pack or serve catalog, a MINIMAL entry is added (label token and required
   fields only; no profile text, ports or description). The report says `catalog: present` or `catalog: minimal entry added`.
 - Output is deterministic (the same profile and tree give byte-identical files), gofmt-clean, and builds offline on the pinned Go.
+
+## TCP "payload" frame (FRAME-1; opt-in clause field; engine behaviour and rule-language scope change; dev only)
+(R) generic structure atom, Fable §9 class D design convention; no protocol constants, no family names; the engine's rule
+language, not supplied knowledge about any protocol. Design note (KH + CF read before code): FRAME_DESIGN.md (rev 0, 0c7f80b7).
+- A TCP clause may carry `"frame": "payload"` (UDP refuses it). Such a clause is judged like a UDP clause on the WHOLE client
+  direction: it holds iff 1 <= len(d) <= PAYLOAD_MAX (16,384) and every atom holds on d. Every atom is allowed (len_le, `end`
+  atoms, decode atoms, ft, js, tv); a lenfield atom is then an exact length atom (field + c == len(d)), not a frame. Clauses
+  without the field keep today's framing and bytes (canonical form, Go, hooks and report).
+- What d is: everything the client direction carried until its end, not the first message. A dev row is one client turn staged
+  as handshake, turn, client FIN, so the two agree there; a flow with two client requests, a pipelined second message or a
+  client turn after server bytes is judged as the whole client direction (server bytes never enter it).
+- When the engine decides: only at a TRUSTED end of the client direction (compile.END_REASONS: the session tracker's contiguous
+  FIN, the library host's EndEOF, a replay stream case's "fin"), and only if the byte allowance cut nothing (this direction's
+  BytesReceived <= cfg.MaxBytes; both counts are per direction). Retirement (RST, idle timeout, capture end, truncation, limits),
+  an aborted or reset end, or any other end text decide nothing (the turn may be cut: a gap, a lost tail).
+- LIMITATION (live use): a connection that stays open after a request/response is decided only when the client ends its
+  direction with a FIN; an idle or reset connection gets no answer from a payload clause. Fixed and lenfield units of the same
+  rule still decide as the bytes arrive. Option B (a turn signal from the host layers) is not built.
+- Two labels: stream dispatch tries only the FIRST label (compile order = sorted labels) whose dispatch check holds, exactly as for
+  other TCP clauses; a second label sharing that check is never tested on the flow. Deterministic, and stated.
+- Dispatch decides on the first chunk (as for every compiled TCP rule): a flow delivered in 1-byte segments never reaches a rule
+  whose dispatch check reads more than 1 byte (pre-existing). A prefix that dispatch left waiting (fewer than 24 bytes, a Wait on a
+  few first-byte values) is checked at the trusted end against labels with a payload clause (hook E2).
+- Go: payload units are never decided on arrival (their need is unknown up to PAYLOAD_MAX bytes, impossible beyond); the engine's
+  Inspector.End calls profile1End (hook E1/E2, inserted into inspector.go before the unknown-tcp signature block, only when some
+  profile has a payload clause), which calls P1Stream.EndInput. apply refuses a tree where the hook anchor or an end-reason text
+  does not occur exactly once. A tree that kept the hook from an earlier apply gets a stub profile1End, so it still builds.
+- Counted use: refused. check_setup --counted (synth auto) refuses a SYSTEM ledger that shows a payload frame and a compiler whose
+  sha differs from the freeze record's profile1_compile_sha256. Counted use would need a new freeze, arms parity, an isolated-gate
+  trace with the hooks, and a UP-1 §B5 amendment (menu rev 4 + payload frame) signed by Lee.
+- Evidence: frame_check.py (engine + replay flows, run by hand), difftest.py --payload, budget.py p1-worst-p.
 
 ## Seeded differential (`difftest.py`, dev-only)
 Run it from its place in `profile1/` (it imports `compile.py` from its own folder and the adapter from the parent folder):
