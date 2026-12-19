@@ -45,7 +45,8 @@ What the frozen learner does reach on the primary (conservative) menu, next to t
 - Against stack C the loose point keeps 80% of the recall (136 against 171) at a quarter of the "!" FP (41 against 163).
 - **Data efficiency is not solved.** With 1, 2, 3 and 5 training groups per family the balanced point finds 32, 60, 80 and
   92 positives with 17, 21, 31 and 29 "!" FP: false positives do not fall as groups are added until a family has more
-  than five. The low-false-positive points say nothing at these sizes; they abstain.
+  than five. The `tight`, `strict` and `mid` points say nothing at these sizes: they abstain. `wide` abstains at 1 and 2
+  groups and gives 19 / 15 / 0 at 3 groups and 71 / 25 / 0 at 5 (section 4).
 
 The outer numbers equal the registered predictions to within 1 TP and 1 "!" FP at every primary point. That was expected: a
 prediction is the same family scored inside the other 21 splits, so the outer pass confirms the bookkeeping and is not an
@@ -649,7 +650,9 @@ The same scan on the final tree (all files of this folder, including this one, `
   broader than their evidence (the scope of "no family passes", coverage counts, hindsight claims, missing denominators)
   and were reworded in this version. The earlier wording is commit `0e2b1fa`, which the repository owner merged into
   `main` on 19 Dec 2026 at 10:00 UTC, shortly before this correction was pushed; the correction is a follow-up to it. The corrected text was not
-  checked a second time by an independent reader.
+  checked a second time by an independent reader. One more sentence of section 1 (which points abstain with 1 to 5
+  training groups) was narrowed later the same day, after a summary of this file had been checked against
+  `result.json` and the post-hoc outputs.
 - **The outer pass confirms, it does not test.** Each prediction is the family's score inside the other 21 splits, which
   differs from its outer score only in that one other family is absent. Agreement within 1 TP says the bookkeeping is
   right.

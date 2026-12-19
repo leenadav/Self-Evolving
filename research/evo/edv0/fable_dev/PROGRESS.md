@@ -415,3 +415,15 @@ Written up in `RESULT.md`; `result.json`, `result_report.txt` and `TABLES.md` ar
 - Also added to `RESULT.md` section 4 (post-hoc split of the registered numbers by the number of groups a family has): at
   the balanced point the 6 families with more than 8 groups give 78 / 151 with 5 "!" FP and no other FP; the 16 families
   with 3 to 8 groups give 42 / 115 with 15 "!" FP and 1 other FP.
+
+## One more wording correction - 14:35 UTC Sat 19 Dec (after the outer pass; nothing selected)
+
+- A summary of this work for the project's research mailbox was checked by two independent readers against `result.json`,
+  `posthoc_anatomy.txt` and the output of the two post-hoc scripts: no number differed from its source; 15 remarks on scope
+  and wording were applied to the summary.
+- The same check showed one sentence of `RESULT.md` section 1 to be too broad, and it was narrowed: with 1 to 5 training
+  groups the `tight`, `strict` and `mid` points abstain; `wide` abstains at 1 and 2 groups only and gives 19 / 15 / 0 at 3
+  groups and 71 / 25 / 0 at 5 (TP / "!" FP / other FP, as in the table of section 4). The two sentences above in this
+  file, "The abstaining points say nothing at these sizes" and "The gated points abstain at these sizes", have the same
+  exception.
+- No registered number changed and the outer pass was not repeated. The verdict is unchanged: threshold not met.
