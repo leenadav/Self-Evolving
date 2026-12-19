@@ -1008,9 +1008,11 @@ class CheckSetupTests(unittest.TestCase):
             open(pm, "wb").write(b"stripped protocols\n")
             psha = CS.file_sha256(pm)
             rec = os.path.join(d, "freeze.json")
-            json.dump({"protocols_md_sha256": psha}, open(rec, "w"))
+            import test_counted_d0_check as D0
+            chk, d0keys = D0.write_d0(d, t)             # REHEARSAL-1: SYSTEM's d0_check.json and the record's D0 pins
+            json.dump(dict({"protocols_md_sha256": psha}, **d0keys), open(rec, "w"))
             okc = dict(ok, adapter_kwargs=dict(kw, protocols_md=pm), adapter_meta=dict(meta, protocols_md_sha256=psha))
-            pr = ["--protocols-sha256", psha, "--protocols-record", rec]
+            pr = ["--protocols-sha256", psha, "--protocols-record", rec, "--system-d0-check", chk]
             json.dump({"payload": {"stage": "run_start", "tree": t, "adapter_meta": okc["adapter_meta"]}}, open(rs, "w"))   # v8 R4: same setting
             ok_d0 = dict(okc, gate_setting={"gate": "stub", "d0_tree": t}, expect_d0_tree={"prefix": t[:16], "d0_tree": t, "equal": True})
             json.dump(ok_d0, open(p, "w"))
