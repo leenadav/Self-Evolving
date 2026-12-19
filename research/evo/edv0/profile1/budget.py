@@ -3,7 +3,7 @@
 
   python3 budget.py --tree TREE --work NEW_DIR [--benchtime 20x]
 
-Builds four synthetic profiles at the schema's caps into a copy of TREE, adds a Go test file (budget_test.go.tmpl) to the
+Builds synthetic profiles at the schema's caps into a copy of TREE, adds a Go test file (budget_test.go.tmpl) to the
 framed package, and runs it with `go test -run TestP1Budget -bench BenchmarkP1` on the pinned Go, offline:
   p1-worst-a  UDP, 65,536-byte datagram (the engine's default byte budget), 8 clauses x 64 atoms whose atoms all hold
               until the last (a failing text atom), 16 text/json decode atoms, and 3 NEAR lookup entries of
@@ -16,6 +16,8 @@ framed package, and runs it with `go test -run TestP1Budget -bench BenchmarkP1` 
               set (keys_hex 63 keys of 64 bytes); every atom fails only at the last key, so all 16 scan the whole document
   p1-worst-f  (menu rev 4) UDP, 65,536-byte text datagram at bracket depth 60 with quotes and escapes, 16 clauses x 4 ft atoms
               (the ft cap); in each clause three atoms hold on the whole datagram and the fourth fails only at its end
+  p1-worst-g  (menu rev 5) UDP, 65,536-byte zero datagram, 16 clauses x 64 kif atoms (all keys match) x 16 consequents (the
+              kif caps) of 49..64-byte zero runs; each clause fails only in its last atom
   p1-worst-e  (menu rev 3) UDP, a ~61.5 KiB zlib datagram inflating to depth-63 JSON of 4,096-byte numbers, 16 clauses of one
               js zlib atom each (depth 63/64, num 4096..4089); every atom inflates and scans it all, then fails
 TestP1JSAgreement runs the js atom, strict and lenient, on the CF edge-case corpus (NaN/Infinity, duplicate and escaped keys, depth 0..65, 4,096/4,097-byte
@@ -275,6 +277,25 @@ def profile_f(d):
     return {"schema": C.SCHEMA, "label": "p1-worst-f", "clauses": clauses, "lookup": []}
 
 
+def payload_g():
+    """(menu rev 5) A 65,536-byte datagram of zero bytes: every kif key (offset o, value 0) matches."""
+    return bytes(MAXB)
+
+
+def profile_g():
+    """16 clauses x 64 kif atoms (keys at offsets 0..63, all matching) x 16 consequents (the kif cap), each consequent a zero
+    run of 49..64 bytes that holds, the longest consequent kind. The last atom of each clause (in canonical order) also
+    requires byte 1 to be the clause number + 1, so every clause runs all 64 x 16 zero runs and then fails."""
+    zs = [{"c": "z", "lo": lo, "hi": 64} for lo in range(16)]
+    clauses = []
+    for c in range(16):
+        atoms = [{"a": "kif", "o": o, "v": 0, "then": list(zs)} for o in range(64)]
+        atoms = C.canonical({"schema": C.SCHEMA, "label": "x", "clauses": [{"transport": "udp", "atoms": atoms}]})["clauses"][0]["atoms"]
+        atoms[-1] = dict(atoms[-1], then=zs[1:] + [{"c": "b", "o": 1, "vs": [c + 1]}])
+        clauses.append({"transport": "udp", "atoms": atoms})
+    return {"schema": C.SCHEMA, "label": "p1-worst-g", "clauses": clauses, "lookup": []}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tree", required=True)
@@ -288,8 +309,9 @@ def main(argv=None):
     dd, keys = payload_d()
     de = payload_e()
     df = payload_f()
+    dg = payload_g()
     profs = [C.canonical(profile_a(da)), C.canonical(profile_b()), C.canonical(profile_c()), C.canonical(profile_d(keys)),
-             C.canonical(profile_e()), C.canonical(profile_f(df))]
+             C.canonical(profile_e()), C.canonical(profile_f(df)), C.canonical(profile_g())]
     want = {"a": C.matches(profs[0], "udp", da), "b": C.matches(profs[1], "udp", db),
             "c": C.matches(profs[2], "tcp", dc), "cprefix": C.matches(profs[2], "tcp", dc[:24]),
             "d": C.matches(profs[3], "udp", dd),
@@ -298,6 +320,9 @@ def main(argv=None):
                                "udp", dd)}
     want["e"] = C.matches(profs[4], "udp", de)
     want["f"] = C.matches(profs[5], "udp", df)
+    want["g"] = C.matches(profs[6], "udp", dg)
+    assert not want["g"] and all(C.kif_holds(x, dg) for c in profs[6]["clauses"] for x in c["atoms"][:-1])
+    assert all(len(c["atoms"]) == 64 and not C.kif_holds(c["atoms"][-1], dg) for c in profs[6]["clauses"])
     fc = profs[5]["clauses"][0]["atoms"]
     assert [x["k"] for x in fc] == ["bigram", "bal", "keys", "ushape"]  # the failing atom is evaluated last
     assert not want["f"] and all(C.ft_holds(x, df) for x in fc[:3])
@@ -310,7 +335,7 @@ def main(argv=None):
     report = C.apply(tree, profs)
     with open(os.path.join(HERE, "budget_test.go.tmpl")) as f:
         t = f.read()
-    for k, v in {"GA": C.gid("p1-worst-a"), "GB": C.gid("p1-worst-b"), "GC": C.gid("p1-worst-c"), "GD": C.gid("p1-worst-d"), "GE": C.gid("p1-worst-e"), "GF": C.gid("p1-worst-f"),
+    for k, v in {"GA": C.gid("p1-worst-a"), "GB": C.gid("p1-worst-b"), "GC": C.gid("p1-worst-c"), "GD": C.gid("p1-worst-d"), "GE": C.gid("p1-worst-e"), "GF": C.gid("p1-worst-f"), "GG": C.gid("p1-worst-g"), "WANTG": str(want["g"]).lower(),
                  "FHEX": "".join("\\x%02x" % b for b in df), "WANTF": str(want["f"]).lower(),
                  "EHEX": "".join("\\x%02x" % b for b in de), "WANTE": str(want["e"]).lower(), "JSCASES": go_js_cases(jcases),
                  "MAXB": str(MAXB), "WANTD": str(want["d"]).lower(),
@@ -335,7 +360,7 @@ def main(argv=None):
     print(json.dumps({k: res[k] for k in ("ok", "bench", "cost_bound", "reference", "tv_cases", "tv_cases_true", "js_cases",
                                           "js_cases_true")},
                      indent=1, sort_keys=True))
-    return 0 if res["ok"] and len(bench) == 8 else 1
+    return 0 if res["ok"] and len(bench) == 9 else 1
 
 
 if __name__ == "__main__":

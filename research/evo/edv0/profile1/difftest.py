@@ -344,6 +344,90 @@ def ft_profiles(seed, n, n_inputs):
     return profs, cases
 
 
+def kif_profiles(seed, n, n_inputs):
+    """menu rev 5: n profiles of 1..3 kif atoms (key offset and value read off a random template, so the key often matches;
+    1..3 consequents of every kind fitted on the template, sometimes perturbed), UDP, or TCP behind a 2-byte lenfield frame;
+    inputs: the template, truncations, extensions, key-byte flips, single-byte mutations and fresh templates."""
+    rnd = random.Random(seed * 7 + 5)
+    profs, cases = [], []
+
+    def tmpl():
+        k = rnd.random()
+        size = rnd.choice([0, 1, 2, 4, 8, 16, 24, 40, 64, 90])
+        return bytes((0 if k < .5 and rnd.random() < .6 else rnd.randrange(256)) for _ in range(size))
+
+    def cons(d):
+        c = rnd.choice(C.KIF_THEN)
+        jitter = rnd.choice([0, 0, 0, 1, -1])
+        if c == "len":
+            return {"c": c, "ns": sorted({max(0, len(d) + jitter), rnd.randrange(0, 100)} if rnd.random() < .3 else {max(0, len(d) + jitter)})}
+        if c == "b":
+            j = rnd.randrange(0, 48)
+            v = d[j] if j < len(d) else rnd.randrange(256)
+            return {"c": c, "o": j, "vs": sorted({v, rnd.randrange(256)} if rnd.random() < .3 else {(v + jitter) % 256})}
+        if c == "lf":
+            w, e = rnd.choice([(1, "be"), (2, "be"), (2, "le"), (4, "be"), (4, "le")])
+            o = rnd.randrange(0, 24)
+            if o + w <= len(d) and rnd.random() < .6:  # write a holding field into the template (else it rarely holds)
+                d[o:o + w] = max(0, len(d) - rnd.randrange(-8, 65)).to_bytes(w, "big" if e == "be" else "little")
+            f = C._field(bytes(d), "start", o, w, e)
+            adj = len(d) - f + jitter if f is not None else rnd.randrange(-8, 65)
+            return {"c": c, "o": o, "w": w, "e": e, "adj": adj if -8 <= adj <= 64 else rnd.randrange(-8, 65)}
+        if c == "z":
+            lo = rnd.randrange(0, 48)
+            return {"c": c, "lo": lo, "hi": rnd.randrange(lo + 1, min(lo + 24, 64) + 1)}
+        o, r = rnd.randrange(0, 32), rnd.choice([2, 3, 4])
+        if o + r <= len(d) and rnd.random() < .6:  # write bytes whose sum holds (random bytes rarely do)
+            t = max(0, len(d) - rnd.randrange(-8, 65))
+            for i in range(o, o + r):
+                d[i] = rnd.randrange(min(t, 255) + 1) if i < o + r - 1 else min(t, 255)
+                t -= d[i]
+        adj = len(d) - sum(d[o:o + r]) + jitter if len(d) >= o + r else rnd.randrange(-8, 65)
+        return {"c": c, "o": o, "r": r, "adj": adj if -8 <= adj <= 64 else rnd.randrange(-8, 65)}
+
+    while len(profs) < n:
+        d = bytearray(tmpl())
+        atoms = []
+        for _ in range(rnd.randrange(1, 4)):
+            o = rnd.randrange(0, min(len(d) + 2, 48))
+            then = [cons(d) for _ in range(rnd.choice([1, 1, 2, 3]))]
+            v = d[o] if o < len(d) and rnd.random() < .85 else rnd.randrange(256)
+            atoms.append({"a": "kif", "o": o, "v": v, "then": then})
+        d = bytes(d)
+        tcp = rnd.random() < .3
+        msg = d
+        if tcp:
+            msg = (len(d) + 2).to_bytes(2, "big") + d
+            atoms.append({"a": "lenfield", "o": 0, "w": 2, "e": "be", "c": 0})
+        p = {"schema": "profile/1", "label": "kif-%d" % len(profs), "clauses": [{"transport": "tcp" if tcp else "udp", "atoms": atoms}]}
+        try:
+            p = C.canonical(p)
+        except C.ProfileError:
+            continue
+        profs.append(p)
+        xs = [msg, msg[:-1], msg + b"\x00", msg[:len(msg) // 2], b""]
+        for _ in range(n_inputs):
+            x = bytearray(msg)
+            r = rnd.random()
+            if x and r < .5:
+                x[rnd.randrange(len(x))] = rnd.choice([0, 1, 255, rnd.randrange(256)])
+            elif x and r < .65:
+                a0 = rnd.choice(atoms)
+                if a0["a"] == "kif" and a0["o"] < len(x):
+                    x[a0["o"]] = a0["v"]  # force the key on a mutated message
+                    if len(x) > 2:
+                        x[rnd.randrange(len(x))] ^= 1
+            elif r < .8:
+                x = x + bytes(rnd.randrange(3) for _ in range(rnd.randrange(1, 6)))
+            else:
+                x = bytearray(tmpl())
+            xs.append(bytes(x))
+        for x in xs:
+            for tr in ("udp", "tcp"):
+                cases.append((p["label"], tr, x, C.matches(p, tr, x)))
+    return profs, cases
+
+
 def lit(b):
     return '"' + "".join("\\x%02x" % x for x in b) + '"'
 
@@ -357,6 +441,8 @@ def main(argv=None):
     ap.add_argument("--inputs", type=int, default=40)
     ap.add_argument("--ft", type=int, default=0, help="menu rev 4: also N profiles of ft atoms on text-like templates, drawn from "
                     "their own random stream after the others (0: the profiles and cases of the pre-ft difftest)")
+    ap.add_argument("--kif", type=int, default=0, help="menu rev 5: also N profiles of kif atoms, drawn from their own random "
+                    "stream after the others (0: the profiles and cases of the pre-kif difftest)")
     ap.add_argument("--js", action="store_true", help="menu rev 3: also draw js atoms and JSON-heavy templates (off: the "
                     "random stream, profiles and cases are those of the pre-js difftest for the same seed)")
     a = ap.parse_args(argv)
@@ -380,6 +466,10 @@ def main(argv=None):
         fp, fc = ft_profiles(a.seed, a.ft, a.inputs)
         profs += fp
         cases += fc
+    if a.kif:
+        kp, kc = kif_profiles(a.seed, a.kif, a.inputs)
+        profs += kp
+        cases += kc
     tree = os.path.join(a.work, "tree")
     shutil.copytree(a.tree, tree, symlinks=True)
     report = C.apply(tree, profs)
@@ -402,6 +492,8 @@ def main(argv=None):
     res = {"ok": r.returncode == 0, "seed": a.seed, "js": a.js, "ft": a.ft, "profiles": len(profs), "refused_profiles": refused, "cases": len(cases),
            "cases_true": sum(w for *_, w in cases), "atom_kinds": kinds, "tcp_stream_labels": len(streams),
            "compiler_sha256": report["compiler_sha256"], "go_test_tail": (r.stdout + r.stderr)[-3000:]}
+    if a.kif:  # menu rev 5 only: a run without --kif writes the same report keys as before
+        res["kif"] = a.kif
     with open(os.path.join(a.work, "difftest.json"), "w") as f:
         json.dump(res, f, indent=1, sort_keys=True)
     print(json.dumps({k: v for k, v in res.items() if k != "go_test_tail"}, indent=1, sort_keys=True))
