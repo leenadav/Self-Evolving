@@ -32,17 +32,19 @@ def ucb(x, n, a=0.05):          # smallest p with P(X <= x | p) <= a
 assert abs(lcb(28, 30) - 0.805) < 0.003, lcb(28, 30)
 for menu in D:
     res = D[menu]["result"]
-    for p in ("tight", "strict", "mid", "wide", "balanced", "loose"):
-        ok, near = [], []
-        for fo, r in sorted(res["outer"][p].items()):
-            fp = r["fpb"] + r["fpo"]
-            a = lcb(r["tp"], r["n"])
-            b = lcb(r["tp"], r["tp"] + fp) if r["tp"] + fp else 0.0
-            c = ucb(r["fpb"], r["nb"])
-            passed = a >= 0.80 and b >= 0.85 and c <= 0.02 and r["fpo"] == 0
-            if passed:
-                ok.append(fo)
-            near.append((a, fo, r["tp"], r["n"], r["fpb"], r["fpo"], round(b, 3), round(c, 4)))
-        near.sort(reverse=True)
-        print(menu, p, "families passing all four bars:", len(ok), ok, "| best recall LCB:", [(f, "%d/%d" % (t, n), round(a, 3), "!FP %d" % fb, "oFP %d" % fo_, "precLCB %s" % b, "!UCB %s" % c) for a, f, t, n, fb, fo_, b, c in near[:2]])
+    for series in ("outer", "outer_clean"):
+        for p in res["points"]:
+            ok, near = [], []
+            for fo, r in sorted(res[series][p].items()):
+                fp = r["fpb"] + r["fpo"]
+                a = lcb(r["tp"], r["n"])
+                b = lcb(r["tp"], r["tp"] + fp) if r["tp"] + fp else 0.0
+                c = ucb(r["fpb"], r["nb"])
+                if a >= 0.80 and b >= 0.85 and c <= 0.02 and r["fpo"] == 0:
+                    ok.append(fo)
+                near.append((a, fo, r["tp"], r["n"], r["fpb"], r["fpo"], round(b, 3), round(c, 4)))
+            near.sort(reverse=True)
+            a, f, t, n, fb, fo_, b, c = near[0]
+            print("%-12s %-11s %-9s families passing all four bars: %d %s | best recall LCB: %s %d/%d LCB %.3f, \"!\" FP %d, other FP %d, precision LCB %s, \"!\" UCB %s" % (
+                menu, "registered" if series == "outer" else "fold-clean", p, len(ok), ok, f, t, n, a, fb, fo_, b, c))
 print("n needed: smallest n with LCB(n, n) >= 0.80:", next(n for n in range(1, 60) if lcb(n, n) >= 0.80), "| LCB(36,37)=%.3f LCB(32,37)=%.3f LCB(37,37)=%.3f UCB(0,451)=%.4f UCB(9,451)=%.4f UCB(3,451)=%.4f UCB(4,451)=%.4f" % (lcb(36, 37), lcb(32, 37), lcb(37, 37), ucb(0, 451), ucb(9, 451), ucb(3, 451), ucb(4, 451)))

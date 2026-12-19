@@ -1,9 +1,10 @@
 # fable_dev — progress log (DEV numbers, NOT COUNTED)
 
-All numbers below are INNER numbers: a family is scored by grouped 5-fold CV on the project's NEAR+stem units inside a universe
+All numbers of checkpoints 1 to 6 are INNER numbers: a family is scored by grouped 5-fold CV on the project's NEAR+stem units inside a universe
 from which another target family (and every row sharing a unit with it) has been removed, and any cross-family prior is fitted
-without the scored family. Families appear only as opaque tokens (first 8 hex of sha256(label)). No outer evaluation has been
-run.
+without the scored family. Families appear only as opaque tokens (first 8 hex of sha256(label)). No outer evaluation had been
+run when those entries were written. The single outer pass (19 Dec 2026, after `RULE.md` was committed) is reported in checkpoint 7
+and in the entries after it, and in `RESULT.md`.
 
 ## Checkpoint 1 — 2026-12-18 18:05 UTC
 
@@ -390,3 +391,24 @@ Written up in `RESULT.md`; `result.json`, `result_report.txt` and `TABLES.md` ar
   (balanced 104.0 / 21.6, 107.7 / 26.2, 119.2 / 23.8, 118.9 / 21.5). No consistent gain; not run on the outer folds.
 - Reading: from about 5 groups on the mined invariants would suffice; the learner cannot tell real from accidental
   invariants in the q range of 0.05 to 0.3. Written up as section 12 of `RESULT.md`. The verdict is unchanged.
+
+## Independent check of RESULT.md - 10:00 UTC Sat 19 Dec (after the outer pass; nothing selected)
+
+- One independent reader compared about 1,000 values of `RESULT.md` (sections 1 to 5 and 12) with `result.json` and the
+  post-hoc outputs: no numeric mismatch; `RULE.md` 6.1 to 6.3 equal `result.json`; the verdict follows `RULE.md` section 7.
+- It listed 19 statements that were broader than their evidence. Corrected in `RESULT.md`:
+  - counted-form bars: "0 of 22 families pass" holds for the six primary points of the conservative menu in the registered
+    series; one family passes in 4 of the 48 settings (conservative `loose*` registered, conservative `loose` fold-clean,
+    extended `loose` in both series). `devscripts/cp_bars.py` now prints all of them.
+  - criterion A: 0 families at all 12 registered points of the primary menu; 1 family at `loose` in the fold-clean series.
+  - coverage: families with a rule in a fold that tests one of their positives 5 / 6 / 7 / 12 of 22 at tight / strict /
+    mid / wide, and 93 / 117 / 144 / 205 of 266 positives in folds with a rule (as registered in `RULE.md` 6.3; recounted
+    from the fold sizes and the picked gates).
+  - hindsight ceilings scoped to 11 of the 22 development families; the other 11 keep 59 false positives at full recall.
+  - missing denominators and the provenance of development statistics stated; cross-references and wording fixed.
+- Added `devscripts/family_bootstrap.py` (reads `result.json` only): resampling the 22 families, 95% percentile intervals:
+  strict recall 0.211 [0.028, 0.405] with 3 [0, 8] "!" FP; balanced 0.451 [0.280, 0.606] with 20 [10, 31]; loose 0.511
+  [0.311, 0.692] with 41 [23, 63]. Without the family that contributes most: 0.105, 0.384, 0.432.
+- No registered number changed and the outer pass was not repeated. The verdict is unchanged: threshold not met.
+- The draft pull request was merged into `main` by the repository owner at commit `0e2b1fa` (10:00 UTC), shortly before
+  this correction was pushed. The correction therefore sits on the branch restarted from `main`, as a follow-up.
