@@ -110,6 +110,12 @@ func TestP1BudgetWorstCase(t *testing.T) {
 	if got := P1Label("udp", []byte(p1PayloadE), false) == "p1-worst-e"; got != @WANTE@ {
 		t.Fatalf("worst-e: engine %v, reference @WANTE@", got)
 	}
+	if got := P1Label("udp", []byte(p1PayloadF), false) == "p1-worst-f"; got != @WANTF@ {
+		t.Fatalf("worst-f: engine %v, reference @WANTF@", got)
+	}
+	if _, err := p1@GF@Datagram([]byte(p1PayloadF), Limits{MaxBytes: p1MaxB}); (err == nil) != @WANTF@ {
+		t.Fatalf("worst-f validator: err %v, reference @WANTF@", err)
+	}
 	p := NewP1@GC@(p1MaxB)
 	err := p1FeedBytewise(p, append(c, 0))
 	if p.Done() != @WANTC@ || (!@WANTC@ && !p1IsBudget(err)) {
@@ -153,6 +159,18 @@ func BenchmarkP1UDPWorstE(bm *testing.B) {
 	for i := 0; i < bm.N; i++ {
 		_, _ = p1@GE@Datagram(e, Limits{MaxBytes: p1MaxB})
 		_ = P1Label("udp", e, false)
+	}
+}
+
+// p1PayloadF is budget.payload_f (menu rev 4: deep bracketed text), passed in as a constant.
+const p1PayloadF = "@FHEX@"
+
+func BenchmarkP1UDPWorstF(bm *testing.B) {
+	f := []byte(p1PayloadF)
+	bm.ResetTimer()
+	for i := 0; i < bm.N; i++ {
+		_, _ = p1@GF@Datagram(f, Limits{MaxBytes: p1MaxB})
+		_ = P1Label("udp", f, false)
 	}
 }
 

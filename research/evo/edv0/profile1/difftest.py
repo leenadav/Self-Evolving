@@ -307,6 +307,43 @@ func TestP1Differential(t *testing.T) {
 '''
 
 
+def ft_profiles(seed, n, n_inputs):
+    """menu rev 4: n profiles of 1..4 ft atoms (fable_dev text atoms fitted on a text-like template, converted with
+    ft_convert.to_ft), UDP, or TCP behind a 1-byte lenfield frame; inputs near the template and fresh text."""
+    sys.path.insert(0, os.path.join(HERE, "tests"))
+    import test_ft as T
+    from ft_convert import to_ft
+    rnd = random.Random(seed * 7 + 4)
+    profs, cases = [], []
+    while len(profs) < n:
+        d = T.nested(rnd, deep=rnd.random() < .4) if rnd.random() < .8 else T.texty(rnd, rnd.randrange(0, 20))
+        atoms = [to_ft(T.rand_atom(rnd, d)) for _ in range(rnd.randrange(1, 5))]
+        tcp = rnd.random() < .3
+        msg = d
+        if tcp:
+            d = d[:200]
+            msg = bytes([len(d) + 1]) + d
+            atoms.append({"a": "lenfield", "o": 0, "w": 1, "c": 0})
+        p = {"schema": "profile/1", "label": "ft-%d" % len(profs), "clauses": [{"transport": "tcp" if tcp else "udp", "atoms": atoms}]}
+        try:
+            p = C.canonical(p)
+        except C.ProfileError:
+            continue
+        profs.append(p)
+        xs = [msg, msg[:-1], msg + b"}", msg[:len(msg) // 2]]
+        for _ in range(n_inputs):
+            x = bytearray(msg)
+            if x and rnd.random() < .5:
+                x[rnd.randrange(len(x))] = rnd.choice(T.PUNCT + b"aZ9\x00")
+            else:
+                x = bytearray(T.nested(rnd, deep=rnd.random() < .5))
+            xs.append(bytes(x))
+        for x in xs:
+            for tr in ("udp", "tcp"):
+                cases.append((p["label"], tr, x, C.matches(p, tr, x)))
+    return profs, cases
+
+
 def lit(b):
     return '"' + "".join("\\x%02x" % x for x in b) + '"'
 
@@ -318,6 +355,8 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=20261214)
     ap.add_argument("--profiles", type=int, default=120)
     ap.add_argument("--inputs", type=int, default=40)
+    ap.add_argument("--ft", type=int, default=0, help="menu rev 4: also N profiles of ft atoms on text-like templates, drawn from "
+                    "their own random stream after the others (0: the profiles and cases of the pre-ft difftest)")
     ap.add_argument("--js", action="store_true", help="menu rev 3: also draw js atoms and JSON-heavy templates (off: the "
                     "random stream, profiles and cases are those of the pre-js difftest for the same seed)")
     a = ap.parse_args(argv)
@@ -337,6 +376,10 @@ def main(argv=None):
         for x in inputs(rnd, d, a.inputs, enc):
             for tr in ("udp", "tcp"):
                 cases.append((p["label"], tr, x, C.matches(p, tr, x)))
+    if a.ft:
+        fp, fc = ft_profiles(a.seed, a.ft, a.inputs)
+        profs += fp
+        cases += fc
     tree = os.path.join(a.work, "tree")
     shutil.copytree(a.tree, tree, symlinks=True)
     report = C.apply(tree, profs)
@@ -356,7 +399,7 @@ def main(argv=None):
         for c in p["clauses"]:
             for at in c["atoms"]:
                 kinds[at["a"]] = kinds.get(at["a"], 0) + 1
-    res = {"ok": r.returncode == 0, "seed": a.seed, "js": a.js, "profiles": len(profs), "refused_profiles": refused, "cases": len(cases),
+    res = {"ok": r.returncode == 0, "seed": a.seed, "js": a.js, "ft": a.ft, "profiles": len(profs), "refused_profiles": refused, "cases": len(cases),
            "cases_true": sum(w for *_, w in cases), "atom_kinds": kinds, "tcp_stream_labels": len(streams),
            "compiler_sha256": report["compiler_sha256"], "go_test_tail": (r.stdout + r.stderr)[-3000:]}
     with open(os.path.join(a.work, "difftest.json"), "w") as f:
