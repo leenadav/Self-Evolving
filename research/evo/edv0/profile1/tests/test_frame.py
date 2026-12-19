@@ -64,6 +64,21 @@ class Validation(unittest.TestCase):
         self.assertEqual(len(p["clauses"]), 2)
 
 
+class Unsatisfiable(unittest.TestCase):
+    def test_payload_clause_without_any_payload_length_is_refused(self):
+        for atoms in ([{"a": "len_le", "n": 0}, START], [{"a": "len_ge", "n": 9}, {"a": "len_le", "n": 8}, START]):
+            with self.assertRaises(C.ProfileError):
+                C.canonical(prof([payload(atoms)]))
+
+    def test_same_bounds_without_payload_frame_unchanged(self):
+        # the refusal is FRAME-1 only: a UDP clause with the same bounds canonicalises as before (and never holds)
+        p = C.canonical(prof([{"transport": "udp", "atoms": [{"a": "len_le", "n": 0}, START]}]))
+        self.assertFalse(C.matches(p, "udp", b"\x7e\x7e"))
+
+    def test_satisfiable_bounds_kept(self):
+        C.canonical(prof([payload([{"a": "len_ge", "n": 3}, {"a": "len_le", "n": 3}, START])]))
+
+
 class Semantics(unittest.TestCase):
     def test_payload_clause_is_the_udp_rule_on_the_turn(self):
         rnd = random.Random(20261219)

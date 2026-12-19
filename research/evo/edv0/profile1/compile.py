@@ -318,6 +318,11 @@ def canonical(prof):
             if c["frame"] != "payload" or c["transport"] != "tcp":
                 raise ProfileError('frame: only "payload", and only on a tcp clause (a datagram already is the payload)')
             cc["frame"] = "payload"
+            le = [a["n"] for a in atoms if a["a"] == "len_le"]
+            ge = max([a["n"] for a in atoms if a["a"] == "len_ge"] + [1])
+            if le and min(le) < ge:  # a payload is 1..PAYLOAD_MAX bytes: such a clause never holds
+                raise ProfileError("a payload clause whose length bounds admit no payload (len_le %d < %d) can never hold"
+                                   % (min(le), ge))
         cl[_key(cc)] = cc
     lk = {}
     for e in lookup:
