@@ -281,6 +281,22 @@ Reading:
   31 "!" FP per 9,922 "!" row evaluations (summed over the 22 families) while finding between an eighth (32 of 266, 1
   group) and a third (92 of 266, 5 groups) of the positives. The curve does not measure unseen families.
 
+**By the number of groups the families happen to have (added after the outer pass; a split of the registered numbers,
+`devscripts/family_bootstrap.py`).** Six families have more than 8 groups, sixteen have 3 to 8. Conservative menu; cell:
+TP / "!" FP / other FP and recall.
+
+| operating point | 6 families with more than 8 groups: n = 151 (114 groups), 2,706 "!" row evaluations | 16 families with at most 8 groups: n = 115 (84 groups), 7,216 "!" row evaluations |
+|---|---|---|
+| strict | 56 / 3 / 0 (recall 0.371) | 0 / 0 / 0 (no rule is emitted) |
+| wide | 78 / 5 / 0 (recall 0.517) | 21 / 11 / 0 (recall 0.183) |
+| balanced | 78 / 5 / 0 (recall 0.517) | 42 / 15 / 1 (recall 0.365) |
+| loose | 88 / 13 / 2 (recall 0.583) | 48 / 28 / 1 (recall 0.417) |
+
+At the balanced point the six larger families give 78 TP at 5 "!" FP, and three quarters of the "!" FP (15 of 20) come from
+the sixteen small families, which give a third of the TP (42 of 120). Per family the "!" FP are about the same in both
+classes (0.8 and 0.9); what the small families lack is recall. The split follows the sizes the families happen to have, so
+size is confounded with everything else that differs between them.
+
 ## 5. Controls and checks
 
 | control | result |
@@ -620,7 +636,8 @@ The same scan on the final tree (all files of this folder, including this one, `
   numbers were seen, the outer pass was not repeated, and no registered number of sections 1 to 5 was changed. Written
   after the outer numbers were known, and therefore post-hoc readings of them: this whole file, and in particular the
   pointer paragraph at the end of section 1, the family-resampling paragraph of 2.1, the paragraph on counted-form bars
-  in section 3, the descriptive group counts of the header (counted from the data file) and section 12. Files added after
+  in section 3, the split by family size at the end of section 4, the descriptive group counts of the header (counted
+  from the data file) and section 12. Files added after
   commit `e610b42`: this file, `TABLES.md`, `result.json`, `result_report.txt`, `SHA256SUMS`, edits to `README.md` and
   `PROGRESS.md`, and the diagnostics `devscripts/cp_bars.py`, `devscripts/family_bootstrap.py`,
   `devscripts/outer_anatomy.py` and `devscripts/posthoc_variants.py` with the outputs `posthoc_anatomy.txt` and
@@ -792,4 +809,4 @@ Post-hoc diagnostics (written after the outer pass; not part of the registered p
     python3 devscripts/outer_anatomy.py --traffic <path> --result result.json [--menu M] [--point P] [--groups g]
     python3 devscripts/posthoc_variants.py --traffic <path> --own-min 2 4 8 12 --tau-scale 9 1 0.3 0.5 2 3
     python3 devscripts/cp_bars.py result.json            # counted-form bars: 12 points, both menus, both series
-    python3 devscripts/family_bootstrap.py result.json   # family-resampling intervals of section 2.1
+    python3 devscripts/family_bootstrap.py result.json   # family-resampling intervals (2.1), split by family size (4)

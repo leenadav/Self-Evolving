@@ -412,3 +412,6 @@ Written up in `RESULT.md`; `result.json`, `result_report.txt` and `TABLES.md` ar
 - No registered number changed and the outer pass was not repeated. The verdict is unchanged: threshold not met.
 - The draft pull request was merged into `main` by the repository owner at commit `0e2b1fa` (10:00 UTC), shortly before
   this correction was pushed. The correction therefore sits on the branch restarted from `main`, as a follow-up.
+- Also added to `RESULT.md` section 4 (post-hoc split of the registered numbers by the number of groups a family has): at
+  the balanced point the 6 families with more than 8 groups give 78 / 151 with 5 "!" FP and no other FP; the 16 families
+  with 3 to 8 groups give 42 / 115 with 15 "!" FP and 1 other FP.
