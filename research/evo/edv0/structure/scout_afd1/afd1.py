@@ -183,11 +183,11 @@ def run_family(args):
         e, c, t, u = cfg
         E = nested.engine(e)
         prior = E.prior(exclude=(fo,), removed=B.related(fo))
-        base = nested.slim(B.cv(fo, nested.make_learner(E, t, c, u), removed=0, ctx=prior))
+        base_r = B.cv(fo, nested.make_learner(E, t, c, u), removed=0, ctx=prior)
         diag = []
-        afd = nested.slim(B.cv(fo, afd_learner(B, nested.make_learner(E, t, c, u), fo, point, diag), removed=0, ctx=prior,
-                               detail=False))
-        out["points"][point] = {"cfg": list(cfg), "base": base, "afd": afd, "diag": diag}
+        afd_r = B.cv(fo, afd_learner(B, nested.make_learner(E, t, c, u), fo, point, diag), removed=0, ctx=prior)
+        out["points"][point] = {"cfg": list(cfg), "base": nested.slim(base_r), "afd": nested.slim(afd_r), "diag": diag,
+                                "base_folds": base_r["folds"], "afd_folds": afd_r["folds"]}
     return out
 
 
@@ -243,9 +243,14 @@ def pooled(per):
     return s
 
 
+BIG = "0a12656f"
+
+
 def verdict(base, afd, base_per, afd_per):
+    """RULE rev 1 s4: +8 TP, >= 2 families each gaining >= 1 TP, the gain without 0a12656f >= 4, no more '!' / other FP."""
     gain = sum(1 for t in base_per if afd_per[t]["tp"] > base_per[t]["tp"])
-    ok = afd["tp"] >= base["tp"] + 8 and gain >= 2 and afd["fpb"] <= base["fpb"] and afd["fpo"] <= base["fpo"]
+    g_wo = sum(afd_per[t]["tp"] - base_per[t]["tp"] for t in base_per if t != BIG)
+    ok = (afd["tp"] >= base["tp"] + 8 and gain >= 2 and g_wo >= 4 and afd["fpb"] <= base["fpb"] and afd["fpo"] <= base["fpo"])
     return ok, gain
 
 
@@ -275,6 +280,16 @@ def report(o, fh):
                 zr += d.get("zero", 0)
                 dr += d.get("dropped", 0)
         pr("  %-9s %s  eligible %d scored %d zero %d dropped %d" % (p, json.dumps(st, sort_keys=True), el, scd, zr, dr))
+        # the pruned folds alone: fable-b0 vs AFD on exactly those folds (TP, n, '!' FP, other FP)
+        sb, sa = [0, 0, 0, 0], [0, 0, 0, 0]
+        for f in o["fams"]:
+            r = f["points"][p]
+            for k, d in enumerate(r["diag"]):
+                if d["status"] == "pruned":
+                    for j in range(4):
+                        sb[j] += r["base_folds"][k][j]
+                        sa[j] += r["afd_folds"][k][j]
+        pr("  %-9s pruned folds only: fable-b0 TP %d/%d !FP %d oFP %d -> AFD TP %d/%d !FP %d oFP %d" % ((p,) + tuple(sb) + tuple(sa)))
     pr("\nper family (strict): fable-b0 TP/!FP/oFP [abst] -> AFD")
     for f in o["fams"]:
         b, a = f["points"]["strict"]["base"], f["points"]["strict"]["afd"]

@@ -44,6 +44,15 @@ class T(unittest.TestCase):
         m = afd1.mappings(conj)
         self.assertEqual(list(m), [(0, "len")])     # one-way implication, constant output and transport key skipped
 
+    def test_verdict_one_family_gain_fails(self):
+        base = {"0a12656f": {"tp": 31, "fpb": 1, "fpo": 0}, "x": {"tp": 1, "fpb": 0, "fpo": 0}, "y": {"tp": 0, "fpb": 0, "fpo": 0}}
+        afd = {"0a12656f": {"tp": 38, "fpb": 1, "fpo": 0}, "x": {"tp": 2, "fpb": 0, "fpo": 0}, "y": {"tp": 0, "fpb": 0, "fpo": 0}}
+        pb = {"tp": 32, "fpb": 1, "fpo": 0}
+        pa = {"tp": 40, "fpb": 1, "fpo": 0}
+        self.assertFalse(afd1.verdict(pb, pa, base, afd)[0])        # +8, 2 families, but only +1 outside 0a12656f
+        afd["x"]["tp"], afd["0a12656f"]["tp"], pa["tp"] = 5, 35, 40
+        self.assertTrue(afd1.verdict(pb, pa, base, afd)[0])
+
     def test_run_synthetic(self):
         tmp = tempfile.mkdtemp()
         path = os.path.join(tmp, "t.jsonl")
@@ -58,6 +67,7 @@ class T(unittest.TestCase):
         for f in o["fams"]:
             for p, r in f["points"].items():
                 self.assertEqual(len(r["diag"]), 5)
+                self.assertEqual(len(r["afd_folds"]), 5)
                 if all(d["status"] != "pruned" for d in r["diag"]):
                     self.assertEqual(r["base"], r["afd"])
         with self.assertRaises(SystemExit):            # runs once
