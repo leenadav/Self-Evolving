@@ -16,8 +16,8 @@ The pre-registration (method, procedure, predicted numbers) is `RULE.md`; the re
 runs, for both registered miner menus, the inner picks, the single outer leave-one-family-out pass, the data-efficiency
 curve, the memorise-exact baseline and the shuffled-label control, and prints the tables (opaque family tokens only).
 `--inner-only` stops before the outer pass and prints the picks and the predicted numbers. The outer pass refuses to run
-while `RULE.md` is missing. Deterministic: there is no random number generator; every split, fold and tie-break is a
-function of sha256 hashes of the data. Python 3 standard library only.
+while `RULE.md` is missing. Deterministic: every split, fold and tie-break is a function of sha256 hashes of the data,
+and the only random number generator (the label permutation of the control) has a fixed seed. Python 3 standard library only.
 
 Tests (invented data, no traffic): `cd tests && python3 -m unittest discover -s .`
 
