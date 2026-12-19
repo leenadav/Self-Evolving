@@ -165,3 +165,55 @@ rather than testing them independently; RESULT.md will say so.
 
 Next: freeze the grid, tests for the protocol code, an independent review of nesting/leak/knowledge rules, RULE.md, the
 single outer pass, RESULT.md and the draft PR. Exploration continues in parallel while budget remains.
+
+## Checkpoint 5 - 00:45 UTC Sat 19 Dec
+
+All numbers are inner / predicted numbers (no outer pass has been run). n = 266 positives in 198 groups, 22 target families.
+
+Done since checkpoint 4:
+
+- **Protocol tests on invented data** (`tests/test_protocol.py`, 16 tests): grouping, a group never spans train and test,
+  removed rows reach no task, the prior never reads an excluded family, pick rule and tie-breaks, the outer family is
+  invisible to its own pick (its payloads are replaced: same pick), determinism, a positive control (the pipeline learns the
+  invented families without false positives), shuffled labels collapse, `run.py` refuses the outer pass without RULE.md.
+- **Two registered menus of miners.** The knowledge-leak audit singled out three generic but debatable choices: a length code
+  whose top bit announces a longer form, transformed text views (running XOR / XOR with a constant / byte differences) and
+  transport-keyed starts and keys. The CONSERVATIVE menu (`plain.py`) drops all three and is the primary result; the EXTENDED
+  menu keeps them and is a secondary analysis. Their predicted numbers are practically the same.
+- **Second exploration round, four independent lines** (each with its own inner-only evaluation):
+  - weaker and pooled atoms (weak length bounds, value ranges, pooled risk of keyed atoms): no gain; value ranges harmful.
+    Diagnosis: the prior is calibrated in aggregate; recall is lost because a rule is a conjunction of about 50 invariants
+    with mean violation rate about 0.035, and the invariants chosen by the cover are over-trusted by selection (predicted
+    0.18, observed 0.33).
+  - more atom language for the surviving false positives (far byte windows, keyed lengths): no gain; far windows harmful
+    (70 TP at 35 '!' FP and 9 other FP at the balanced point). Perfect atoms for every remaining gap would be worth at most
+    about +22 TP / -7 FP there: the language is not the limit, the trust ranking is.
+  - **own-table prior** (`xc_prior.py`): the task's own training groups are split into few-group subsets exactly as another
+    family's are, and that table enters the Good-Turing pool with weight 16. Balanced point: 109.4 / 25.6 / 0.3 ->
+    120.1 / 19.5 / 0.9 (conservative), 105.1 / 22.9 / 0.8 -> 122.7 / 21.4 / 0.9 (extended); weights 8 to 64 give the same
+    picture. No gain below budgets of about 15 '!' FP, and at the strict point of the conservative menu the pick becomes
+    unstable (58 TP at 23 '!' FP: one family gets 15 '!' FP when it is the left-out one). Adopted for the balanced point
+    only (`nested.LATE_POINTS`). Similarity-weighted pools, a jackknife count and a count-table variant: no gain. Every
+    estimator of the violation rate tested so far ranks at AUC 0.80-0.81 against held-out violations.
+  - **recurrence-gated cover** (`xd_cover.py`): a risky invariant may be taken by the cover only if it removes several
+    surviving negative groups. About +7 TP at the mid point on both menus (78 / 12 against 71 / 11), nothing at the other
+    points, and the grid grows from 102 to 238 configurations. Not adopted; kept with its tests for the record.
+
+Predicted numbers of the pipeline as it stands (`python3 run.py --traffic <path> --inner-only`, 82 s on 4 cores):
+
+| operating point (inner budget) | conservative menu TP / '!' FP / other FP | extended menu |
+|---|---|---|
+| tight ('!' FP <= 2, other <= 1) | 24.1 / 4.9 / 0.0 | 24.0 / 4.0 / 0.0 |
+| strict ('!' FP <= 4, other <= 1) | 51.7 / 10.1 / 0.0 | 54.0 / 8.5 / 0.6 |
+| mid ('!' FP <= 9, other <= 1) | 70.6 / 11.3 / 0.8 | 71.4 / 10.6 / 0.0 |
+| balanced ('!' FP <= 21, other <= 1) | 120.1 / 19.5 / 0.9 | 122.7 / 21.4 / 0.9 |
+| reference: ASTRA-Q1 (as published) | 60 / 23 / 1 | |
+| reference: COVERAGE-1 stack C (as published) | 171 / 163 / 46 | |
+
+Reading: at ASTRA-Q1's false-positive level the balanced point predicts twice its recall; at about ASTRA-Q1's recall the
+strict point predicts less than half of its '!' false positives. The breakthrough criteria stay out of reach: criterion B
+needs 120 TP at <= 5 '!' FP (predicted at that level: 24), criterion A needs five families at recall >= 0.90 with zero FP
+(predicted: none; the best family is at 0.88 with zero FP).
+
+Next: an independent review of nesting, leak and knowledge rules over the frozen code; one more exploration round in
+parallel; then RULE.md, the single outer pass, RESULT.md and the draft PR.

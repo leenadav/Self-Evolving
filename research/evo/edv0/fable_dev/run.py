@@ -3,8 +3,10 @@
 
     python3 run.py --traffic <path to traffic_dev.jsonl>
 
+For each registered menu of invariant miners (nested.MENUS: the conservative menu is the primary result, the extended menu
+a secondary analysis):
   1. INNER   for each of the 22 target families as outer family: score every configuration on the 21 inner families
-             (the outer family's rows and units removed) and pick one configuration per budget (nested.pick).
+             (the outer family's rows and units removed) and pick one configuration per operating point (nested.pick).
   2. OUTER   one grouped 5-fold CV of the outer family with its picked configuration (prior fitted without it).
   3. CURVE   the same with 1, 2, 3, 5 training groups per family.
   4. CONTROLS  memorise-exact baseline; the whole procedure again on row-permuted labels (must collapse).
@@ -38,8 +40,9 @@ def table(title, per, out):
     return s
 
 
-def report(res, ctl, out=sys.stdout):
+def report(res, ctl, out=sys.stdout, menu=""):
     summary = {}
+    print("\n" + "=" * 100 + "\nMENU: %s   engines: %s" % (menu, ", ".join(res["engines"])), file=out)
     for name, mb, mo in nested.BUDGETS:
         if name not in res.get("outer", {}):
             continue
@@ -47,7 +50,7 @@ def report(res, ctl, out=sys.stdout):
                   res["outer"][name], out)
         summary[name] = s
         p = res["predicted"][name]
-        print("  predicted from inner folds (written before the outer pass): TP %.1f  '!' FP %.1f  other FP %.1f" % tuple(p), file=out)
+        print("  predicted from inner folds (computed without the outer pass): TP %.1f  '!' FP %.1f  other FP %.1f" % tuple(p), file=out)
         a = s["fam"] >= 5
         b = s["tp"] >= 120 and s["fpb"] <= 5 and s["fpo"] <= 1
         print("  breakthrough test: (A) >= 5 families with recall >= 0.90 and 0 FP: %s (%d)   (B) TP >= 120 with '!' FP <= 5 and "
@@ -83,37 +86,42 @@ def jsonable(res):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--traffic", required=True, help="path to traffic_dev.jsonl")
-    ap.add_argument("--engines", default=",".join(nested.DEFAULT_ENGINES))
+    ap.add_argument("--menu", default="both", choices=["both"] + [m[0] for m in nested.MENUS])
     ap.add_argument("--procs", type=int, default=min(4, os.cpu_count() or 1))
     ap.add_argument("--out", default=None, help="write the result JSON (opaque tokens only) to this file")
     ap.add_argument("--inner-only", action="store_true", help="stop before the outer pass")
     ap.add_argument("--no-controls", action="store_true", help="skip the shuffled-label control")
     ap.add_argument("--no-sha-check", action="store_true")
     a = ap.parse_args(argv)
-    engines = tuple(a.engines.split(","))
     t0 = time.time()
     if not a.inner_only and not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "RULE.md")):
         print("RULE.md is missing. The outer pass may run only after the method and its predicted numbers are written down and "
               "committed (nested-evaluation rule); use --inner-only until then.", file=sys.stderr)
         return 2
-    res = nested.run(a.traffic, engines, a.procs, inner_only=a.inner_only, check_sha=not a.no_sha_check)
-    ctl = None
-    if a.inner_only:
-        print("\nINNER ONLY (no outer pass was run). Picked configurations per budget:")
-        for name, _, _ in nested.BUDGETS:
-            cnt = {}
-            for fo, cfg in res["picks"][name].items():
-                cnt[tuple(cfg)] = cnt.get(tuple(cfg), 0) + 1
-            print("  %-9s %s" % (name, "; ".join("%s cover=%d tau=%g x%d" % (c + (k,)) for c, k in sorted(cnt.items(), key=lambda kv: -kv[1]))))
-    else:
-        if not a.no_controls:
-            print("\nshuffled-label control: the whole procedure on row-permuted labels (seed %d) ..." % nested.PERMUTE_SEED)
-            ctl = nested.run(a.traffic, engines, a.procs, permute_seed=nested.PERMUTE_SEED, with_curve=False,
-                             check_sha=not a.no_sha_check, log=lambda s: None)
-        report(res, ctl)
+    dump = {}
+    for menu, engines, late in nested.MENUS:
+        if a.menu not in ("both", menu):
+            continue
+        res = nested.run(a.traffic, engines, a.procs, inner_only=a.inner_only, check_sha=not a.no_sha_check, late=late)
+        ctl = None
+        if a.inner_only:
+            print("\nMENU %s - INNER ONLY (no outer pass was run). Picked configurations per operating point:" % menu)
+            for name, _, _ in nested.BUDGETS:
+                cnt = {}
+                for fo, cfg in res["picks"][name].items():
+                    cnt[tuple(cfg)] = cnt.get(tuple(cfg), 0) + 1
+                print("  %-9s predicted TP %5.1f  '!' FP %4.1f  other FP %3.1f | %s" % (
+                    (name,) + tuple(res["predicted"][name]) + ("; ".join("%s cover=%d tau=%g x%d" % (c + (k,)) for c, k in sorted(cnt.items(), key=lambda kv: (-kv[1], kv[0]))),)))
+        else:
+            if not a.no_controls:
+                print("\nshuffled-label control: the whole procedure on row-permuted labels (seed %d) ..." % nested.PERMUTE_SEED)
+                ctl = nested.run(a.traffic, engines, a.procs, permute_seed=nested.PERMUTE_SEED, with_curve=False,
+                                 check_sha=not a.no_sha_check, log=lambda s: None, late=late)
+            report(res, ctl, menu=menu)
+        dump[menu] = {"result": jsonable(res), "shuffled": None if ctl is None else jsonable(ctl)}
     if a.out:
         with open(a.out, "w") as f:
-            json.dump({"result": jsonable(res), "shuffled": None if ctl is None else jsonable(ctl)}, f, indent=1, sort_keys=True)
+            json.dump(dump, f, indent=1, sort_keys=True)
     print("\nseconds %.0f" % (time.time() - t0))
     return 0
 

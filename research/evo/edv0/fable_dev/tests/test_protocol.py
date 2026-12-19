@@ -78,6 +78,7 @@ def setUpModule():
     fdata.TARGET_TOKENS[:] = sorted(tok(l) for l in FAMS)       # the same list object is used by harness
     nested.TAUS = (0.02, 0.1, 0.3, 1.0)
     nested.ENGINES["t-base"] = ("gt", (("mine", "mine"),))
+    nested.ENGINES["t-own"] = ("own", (("mine", "mine"),), {"w_own": 16.0})
 
 
 def tearDownModule():
@@ -219,6 +220,60 @@ class Nesting(unittest.TestCase):
         for name, _, _ in nested.BUDGETS:
             self.assertEqual(a["picks"][name][t], b["picks"][name][t])
             self.assertEqual(a["inner"][name][t], b["inner"][name][t])
+
+    def test_late_engine_is_offered_to_the_late_points_only_and_keeps_the_nesting(self):
+        """An "own" engine passed as late engine may be picked at nested.LATE_POINTS only; its prior adds a table of the
+        task's own TRAINING positives, so the outer family stays invisible to its own pick and the run stays deterministic."""
+        fam = FAMS[2]
+        kw = dict(inner_only=True, check_sha=False, log=lambda s: None, late=("t-own",))
+        a = nested.run(write(synth_rows(), "l1.jsonl"), ("t-base",), 1, **kw)
+        b = nested.run(write(synth_rows(mutate=fam), "l2.jsonl"), ("t-base",), 1, **kw)
+        c = nested.run(write(synth_rows(), "l3.jsonl"), ("t-base",), 1, **kw)
+        self.assertEqual(json.dumps(a, sort_keys=True), json.dumps(c, sort_keys=True))
+        self.assertEqual(a["late_engines"], ["t-own"])
+        t = tok(fam)
+        for name, _, _ in nested.BUDGETS:
+            self.assertEqual(a["picks"][name][t], b["picks"][name][t])
+            self.assertEqual(a["inner"][name][t], b["inner"][name][t])
+            if name not in nested.LATE_POINTS:
+                self.assertEqual({cfg[0] for cfg in a["picks"][name].values()}, {"t-base"})
+        # without the late engine the other points pick exactly the same configurations
+        d = nested.run(write(synth_rows(), "l4.jsonl"), ("t-base",), 1, inner_only=True, check_sha=False, log=lambda s: None)
+        for name, _, _ in nested.BUDGETS:
+            if name not in nested.LATE_POINTS:
+                self.assertEqual(a["picks"][name], d["picks"][name])
+
+    def test_own_engine_reads_training_units_only(self):
+        """The own table of an "own" engine is mined from subsets of the task's TRAINING positives: no mask handed to the
+        miners while the task prior is built holds a row outside them, and none of their units reaches into the test fold."""
+        from xc_prior import XEngine
+        import mine as base_miner
+        B = Bench(write(synth_rows(), "o1.jsonl"), check_sha=False)
+        g = B.targets[1]
+        built = 0
+        for k in range(5):
+            task, test = B.task(g, k)
+            if len({B.unit[i] for i in bits(task.pos)}) < 2 or not test & B.label_mask[g]:
+                continue                                              # one training unit: no own table; nothing held out
+            built += 1
+            E = XEngine(B, [base_miner.mine], w_own=16.0)
+            base = E.prior(exclude=(g,), removed=B.related(g))        # the cross-family pool is complete after this call
+            atoms = E.mined(task.pos)
+            seen, real = [], E.mined
+
+            def spy(pos, real=real, seen=seen):
+                seen.append(pos)
+                return real(pos)
+            E.mined = spy
+            prior = E.task_prior(base, task.pos)
+            changed = sum(1 for x in atoms if abs(prior.q(x[1]) - base.q(x[1])) > 1e-12)
+            self.assertTrue(seen, "the own table was built")
+            self.assertTrue(changed, "the own table moves some estimate")
+            for m in seen:
+                self.assertEqual(m & ~task.pos, 0)
+                for i in bits(m):
+                    self.assertEqual(B.unit_mask[B.unit[i]] & test, 0)
+        self.assertTrue(built)
 
     def test_full_run_is_deterministic_and_complete(self):
         path = write(synth_rows(), "d.jsonl")
