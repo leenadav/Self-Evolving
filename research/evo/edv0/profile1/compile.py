@@ -77,6 +77,26 @@ HOOKS = {
             "\tif events := profile1End(in, reason); events != nil { // profile/1 (dev-only): TCP payload frames, trusted end\n"
             "\t\treturn events\n\t}\n"
             "\tif in.candidate == \"\" && len(in.prefix) > 0 && in.sigs.Wants(\"unknown-tcp\") {\n"),
+    # FRAME_DESIGN rev 1 (ENDPATH A), only with a payload clause: a held payload stream whose parser fails on arrival (buffer past
+    # p1PayloadMax) or that reaches the byte allowance goes down the engine's own unknown path with the held bytes
+    "pfail": ("go/internal/engine/inspector.go",
+              "\tconsumed, err := in.parser.Feed(chunk)\n\tif err != nil {\n\t\tevents, _ := in.failed(err)\n",
+              "\tconsumed, err := in.parser.Feed(chunk)\n\tif err != nil {\n"
+              "\t\tif events, ok := profile1FeedFail(in, err); ok { // profile/1 (dev-only): held payload stream -> unknown path\n"
+              "\t\t\treturn events\n\t\t}\n\t\tevents, _ := in.failed(err)\n"),
+    # FRAME_DESIGN rev 1 (ENDPATH E), only with a payload clause: on the unknown path, a payload rule that must see more bytes
+    # (fewer than HOLD_K fixed bytes seen) makes the engine wait as Select's Wait does; anchored on the inserted "tcp" hook line
+    "pwait": ("go/internal/engine/inspector.go",
+              "\t\tif candidate == Unknown { // profile/1 (dev-only): the generic unknown path\n",
+              "\t\tif candidate == Unknown && profile1Wait(probe) { // profile/1 (dev-only): payload hold test needs more bytes\n"
+              "\t\t\tcandidate = Wait\n\t\t}\n"
+              "\t\tif candidate == Unknown { // profile/1 (dev-only): the generic unknown path\n"),
+    "pbudget": ("go/internal/engine/inspector.go",
+                "\tif in.Metrics.BytesInspected >= in.cfg.MaxBytes {\n\t\treturn in.finish(in.observation(contracts.BudgetExhausted, \"Byte budget exhausted\"), contracts.Updated)\n",
+                "\tif in.Metrics.BytesInspected >= in.cfg.MaxBytes {\n"
+                "\t\tif events, ok := profile1FeedFail(in, parsing.Budget(\"Byte budget exhausted\")); ok { // profile/1 (dev-only)\n"
+                "\t\t\treturn events\n\t\t}\n"
+                "\t\treturn in.finish(in.observation(contracts.BudgetExhausted, \"Byte budget exhausted\"), contracts.Updated)\n"),
     "dispatch": (DISPATCH,
                  "func Select(prefix []byte) string {\n",
                  "func Select(prefix []byte) string {\n"
@@ -323,6 +343,12 @@ def canonical(prof):
             if le and min(le) < ge:  # a payload is 1..PAYLOAD_MAX bytes: such a clause never holds
                 raise ProfileError("a payload clause whose length bounds admit no payload (len_le %d < %d) can never hold"
                                    % (min(le), ge))
+            fb = fixed_bytes(cc)
+            if fb is None:
+                raise ProfileError("a payload clause whose start atoms fix one byte to two values can never hold")
+            if len(fb) < HOLD_K:  # FRAME_DESIGN rev 1: the hold test needs HOLD_K fixed bytes inside LOOKAHEAD
+                raise ProfileError("a payload clause needs at least %d bytes fixed by start-anchored bytes/eq atoms inside the "
+                                   "first %d bytes (it has %d)" % (HOLD_K, LOOKAHEAD, len(fb)))
         cl[_key(cc)] = cc
     lk = {}
     for e in lookup:
@@ -1080,6 +1106,41 @@ def _prefix_atoms(c):
     return out
 
 
+HOLD_K = 2  # FRAME_DESIGN rev 1 (ENDPATH E): fixed design constant, with LOOKAHEAD; not tuned after results
+
+
+def fixed_bytes(c):
+    """{position: byte} that a clause's start-anchored `bytes` and `eq` atoms fix inside the first LOOKAHEAD bytes (`in`, `mask`
+    and `range` fix nothing); None when two atoms fix one position to different bytes. One home for the payload refusal and
+    the payload hold test (Go: the p1H functions are generated from this map)."""
+    m = {}
+    for a in c["atoms"]:
+        if a["a"] == "bytes" and a["at"] == "start" and a["o"] + len(a["hex"]) // 2 <= LOOKAHEAD:
+            vals = bytes.fromhex(a["hex"])
+        elif a["a"] == "eq" and a["at"] == "start" and a["o"] + a["w"] <= LOOKAHEAD:
+            vals = a["v"].to_bytes(a["w"], "big" if a["e"] == "be" else "little")
+        else:
+            continue
+        for i, v in enumerate(vals):
+            if m.setdefault(a["o"] + i, v) != v:
+                return None
+    return m
+
+
+def hold(c, d):
+    """The payload hold test on the bytes seen so far (Python twin of the generated Go): 1 hold (every fixed byte inside d
+    matches and at least HOLD_K were seen), -1 no (a seen fixed byte differs, or LOOKAHEAD bytes seen without a hold), 0 wait."""
+    seen = 0
+    for p, v in sorted(fixed_bytes(c).items()):
+        if p < len(d):
+            if d[p] != v:
+                return -1
+            seen += 1
+    if seen >= HOLD_K:
+        return 1
+    return -1 if len(d) >= LOOKAHEAD else 0
+
+
 def _clause_frame(c):
     """How a TCP clause frames its message: ("lenfield", o, w, e, c) with the clause's widest lenfield, else ("fixed", n) with
     n = the furthest byte its start atoms read (at least its len_ge). Refuses what a fixed frame cannot evaluate.
@@ -1183,13 +1244,19 @@ def render(profiles, routed, end_hooked=False):
                 udp_fns.append("p1%sC%d" % (g, i))
                 regs.append("\tp1Rules = append(p1Rules, P1Rule{%s, \"udp\", p1%sC%d, p1%sC%d, nil})" % (lit, g, i, g, i))
             else:
-                pre = _prefix_atoms(c)
-                pbody = " &&\n\t\t".join(go_atom(a) for a in pre) if pre else "len(d) > 0"
-                L += ["func p1%sP%d(d []byte) bool {" % (g, i), "\treturn " + pbody, "}", ""]
+                if c.get("frame") == "payload":  # FRAME_DESIGN rev 1: the dispatch check of a payload clause is its hold test
+                    fbs = ", ".join("{%d, 0x%02x}" % (p, v) for p, v in sorted(fixed_bytes(c).items()))
+                    L += ["func p1%sH%d(d []byte) int { return p1Hold(d, []p1FB{%s}) }" % (g, i, fbs), "",
+                          "func p1%sP%d(d []byte) bool { return p1%sH%d(d) == 1 }" % (g, i, g, i), ""]
+                else:
+                    pre = _prefix_atoms(c)
+                    pbody = " &&\n\t\t".join(go_atom(a) for a in pre) if pre else "len(d) > 0"
+                    L += ["func p1%sP%d(d []byte) bool {" % (g, i), "\treturn " + pbody, "}", ""]
                 fr = _clause_frame(c)
                 if fr[0] == "payload":  # FRAME-1: never decided on arrival; EndInput tests it at the end of the direction
                     L += ["func p1%sN%d(b []byte) int { return p1NeedPayload(b) }" % (g, i), ""]
                     regs.append("\tp1Payload[%s] = append(p1Payload[%s], p1%sC%d)" % (lit, lit, g, i))
+                    regs.append("\tp1HoldAt[len(p1Rules)] = p1%sH%d" % (g, i))
                 elif fr[0] == "fixed":
                     L += ["func p1%sN%d(_ []byte) int { return %d }" % (g, i, fr[1]), ""]
                 else:
@@ -1270,6 +1337,8 @@ def render(profiles, routed, end_hooked=False):
         H += [""] + GO_PAYLOAD_END.strip("\n").split("\n")
     elif end_hooked:  # the tree kept the end hook from an earlier apply: it must still build
         H += ["", "func profile1End(_ *Inspector, _ string) []contracts.Event { return nil } // FRAME-1 hook kept; no payload clause"]
+        H += ["", "func profile1FeedFail(_ *Inspector, _ error) ([]contracts.Event, bool) { return nil, false }"]
+        H += ["", "func profile1Wait(_ []byte) bool { return false }"]
     return framed, "\n".join(H) + "\n"
 
 
@@ -1302,6 +1371,60 @@ func (p *P1Stream) EndInput() bool {
 	return false
 }
 
+// Held is what the stream holds (the bytes fed so far, up to the parser's byte limit); nil once done.
+func (p *P1Stream) Held() []byte { return p.buf }
+
+// FRAME_DESIGN rev 1 (ENDPATH E): the hold test of a payload clause on the bytes seen so far (compile.hold): 1 hold, -1 no,
+// 0 wait for more bytes (fewer than p1HoldK fixed bytes seen and fewer than p1HoldLookahead bytes).
+const (
+	p1HoldK         = %d
+	p1HoldLookahead = %d
+)
+
+type p1FB struct {
+	pos int
+	val byte
+}
+
+func p1Hold(d []byte, fb []p1FB) int {
+	seen := 0
+	for _, f := range fb {
+		if f.pos < len(d) {
+			if d[f.pos] != f.val {
+				return -1
+			}
+			seen++
+		}
+	}
+	if seen >= p1HoldK {
+		return 1
+	}
+	if len(d) >= p1HoldLookahead {
+		return -1
+	}
+	return 0
+}
+
+// p1HoldAt maps a rule's index in p1Rules to its hold test (payload clauses only).
+var p1HoldAt = map[int]func([]byte) int{}
+
+// P1StreamPick is the unknown-path stream check with payload hold tests: the first TCP rule (compile order) whose check holds
+// gives its label; a payload rule that must see more bytes first makes the engine wait (wait = true), as Select's Wait does.
+func P1StreamPick(d []byte) (label string, wait bool) {
+	for i, r := range p1Rules {
+		if r.Transport != "tcp" {
+			continue
+		}
+		if r.Prefix(d) {
+			return r.Label, false
+		}
+		if h := p1HoldAt[i]; h != nil && h(d) == 0 {
+			return "", true
+		}
+	}
+	return "", false
+}
+
 // HasPayload: the stream's label has at least one payload clause (only those parsers are decided by profile1End).
 func (p *P1Stream) HasPayload() bool { return len(p1Payload[p.label]) > 0 }
 
@@ -1314,7 +1437,7 @@ func P1PayloadLabel(prefix []byte) string {
 	}
 	return ""
 }
-''' % PAYLOAD_MAX
+''' % (PAYLOAD_MAX, HOLD_K, LOOKAHEAD)
 
 GO_PAYLOAD_END = r'''
 // profile1End (FRAME-1, dev-only): at a trusted end of the client direction (a contiguous FIN, the host's EndEOF, or a replay
@@ -1324,50 +1447,83 @@ GO_PAYLOAD_END = r'''
 // no clause accepts at that end gets status unknown, as on arrival. A prefix that dispatch left waiting (a
 // Wait on fewer than Lookahead bytes) is checked against labels with a payload clause. nil = no change.
 func profile1End(in *Inspector, reason string) []contracts.Event {
-	if (reason != %s && reason != %s && reason != %s) || in.Metrics.BytesReceived > in.cfg.MaxBytes {
-		return nil
-	}
+	trusted := (reason == %s || reason == %s || reason == %s) && in.Metrics.BytesReceived <= in.cfg.MaxBytes
 	if in.parser == nil {
-		if in.candidate != "" || len(in.prefix) == 0 {
+		// a waiting prefix: only a payload hold test can leave one where the base dispatch says Unknown (the base took the
+		// unknown path on arrival); a prefix the base itself waits on keeps the engine's own end
+		if in.candidate != "" || len(in.prefix) == 0 || Select(in.prefix) != Unknown {
 			return nil
 		}
-		label := framed.P1PayloadLabel(in.prefix)
-		if label == "" {
-			return nil
-		}
-		parser, err := factory(label, in.cfg)
-		if err != nil {
-			return nil
-		}
-		if _, err := parser.Feed(in.prefix); err != nil {
-			return nil
-		}
-		in.candidate, in.parser = label, parser
-		if !parser.Done() {
-			if e, ok := parser.(interface{ EndInput() bool }); !ok || !e.EndInput() {
-				in.candidate, in.parser = "", nil
-				return nil
+		if trusted {
+			if label := framed.P1PayloadLabel(in.prefix); label != "" {
+				if parser, err := factory(label, in.cfg); err == nil {
+					if _, err := parser.Feed(in.prefix); err == nil {
+						e, ok := parser.(interface{ EndInput() bool })
+						if parser.Done() || (ok && e.EndInput()) {
+							in.candidate, in.parser = label, parser
+							in.Metrics.CandidatesSelected++
+							in.Boundary, in.hasBoundary = in.Metrics.BytesReceived, true
+							return in.finish(in.identified(), contracts.Updated)
+						}
+					}
+				}
 			}
 		}
-		in.Metrics.CandidatesSelected++
-		in.Boundary, in.hasBoundary = in.Metrics.BytesReceived, true
-		return in.finish(in.identified(), contracts.Updated)
+		return profile1Unknown(in, in.prefix, true, false)
 	}
-	e, ok := in.parser.(interface {
-		EndInput() bool
-		HasPayload() bool
-	})
+	e, ok := in.parser.(p1Held)
 	if !ok || !e.HasPayload() {
 		return nil // a parser of a label without a payload clause keeps the engine's own end (e.g. a truncated frame: incomplete)
 	}
-	if !e.EndInput() {
-		// the label's payload clauses (and any frame still waiting) failed at a trusted end: the same outcome as a compiled
-		// rule that fails on arrival (status unknown), not "incomplete" (the direction ended; nothing more can arrive)
-		events, _ := in.failed(parsing.Unsupported("stream outside the compiled rule"))
-		return events
+	held := e.Held()
+	if trusted && e.EndInput() {
+		in.Boundary, in.hasBoundary = in.Metrics.BytesReceived, true
+		return in.finish(in.identified(), contracts.Updated)
 	}
-	in.Boundary, in.hasBoundary = in.Metrics.BytesReceived, true
-	return in.finish(in.identified(), contracts.Updated)
+	// not accepted (no trusted end, the allowance cut, or no payload clause holds): the engine's own unknown path, final
+	return profile1Unknown(in, held, true, true)
+}
+
+// profile1Wait (FRAME_DESIGN rev 1): true when the first unknown-path rule to answer is a payload rule that needs more bytes.
+func profile1Wait(prefix []byte) bool {
+	_, wait := framed.P1StreamPick(prefix)
+	return wait
+}
+
+type p1Held interface {
+	EndInput() bool
+	HasPayload() bool
+	Held() []byte
+}
+
+// profile1FeedFail (FRAME_DESIGN rev 1): a held payload stream whose parser failed on arrival (past p1PayloadMax) or that
+// reached the byte allowance takes the engine's unknown path with the held bytes. Other parsers: not handled here.
+func profile1FeedFail(in *Inspector, err error) ([]contracts.Event, bool) {
+	e, ok := in.parser.(p1Held)
+	if !ok || !e.HasPayload() {
+		return nil, false
+	}
+	if pe, ok := err.(*parsing.Error); !ok || (pe.Kind != "budget" && pe.Kind != "unsupported") {
+		return nil, false
+	}
+	return profile1Unknown(in, e.Held(), false, true), true
+}
+
+// profile1Unknown hands held bytes to the engine's own unknown path, as Feed does when Select says Unknown: the candidate is
+// dropped, the bytes (cut to the unknown buffer's limit) become the unknown buffer, and unknownObservation decides (or the plain
+// unknown outcome when no buffer is configured). Same final answer as the base once the stream ends; later in time.
+func profile1Unknown(in *Inspector, held []byte, final, selected bool) []contracts.Event {
+	in.candidate, in.parser = "", nil
+	in.prefix = in.prefix[:0]
+	if selected {
+		in.Metrics.CandidatesSelected--
+	}
+	if in.unknownLimit > 0 {
+		in.unknown = append([]byte{}, pySlice(held, in.unknownLimit)...)
+		in.hasUnknown = true
+		return in.unknownObservation("Prefix outside supported protocol families", final || in.unknownFull())
+	}
+	return in.finish(in.observation(contracts.Unknown, "Prefix outside supported protocol families"), contracts.Updated)
 }
 ''' % tuple(json.dumps(r) for _, r, _ in END_REASONS)
 
@@ -2646,8 +2802,10 @@ def apply(tree, profiles, catalog=True):
             if _read(tree, rel).count(anchor or '"%s"' % lit_) != 1:
                 raise SystemExit("%s: end reason %r (%r) does not occur exactly once; this tree is not the base the compiler "
                                  "targets" % (rel, lit_, anchor or lit_))
-    if _has_payload(profs) and _hook(tree, "end") and HOOKS["end"][0] not in touched:  # FRAME-1 only; never without one
-        touched.append(HOOKS["end"][0])
+    if _has_payload(profs):  # FRAME-1 only; never without one
+        for key in ("end", "pfail", "pbudget", "pwait"):
+            if _hook(tree, key) and HOOKS[key][0] not in touched:
+                touched.append(HOOKS[key][0])
     report["touched"] = touched
     report["framed_sha256"] = hashlib.sha256(framed.encode()).hexdigest()
     report["hook_sha256"] = hashlib.sha256(hook.encode()).hexdigest()

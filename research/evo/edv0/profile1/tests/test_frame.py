@@ -33,9 +33,10 @@ END = {"a": "bytes", "at": "end", "o": 0, "hex": "0a"}
 def toy(t):
     """The compiler's toy tree plus the end-hook anchor and the two end-reason literals FRAME-1 needs."""
     C._toy_tree(t)
-    rel, old, _ = C.HOOKS["end"]
-    with open(os.path.join(t, rel), "a") as f:
-        f.write("\nfunc z() {\n" + old + "\t}\n}\n")
+    for key in ("end", "pfail", "pbudget"):
+        rel, old, _ = C.HOOKS[key]
+        with open(os.path.join(t, rel), "a") as f:
+            f.write("\nfunc z%s() {\n" % key + old + "\t}\n}\n")
     for rel, lit, anchor in C.END_REASONS:
         os.makedirs(os.path.dirname(os.path.join(t, rel)), exist_ok=True)
         with open(os.path.join(t, rel), "w") as f:
@@ -79,6 +80,38 @@ class Unsatisfiable(unittest.TestCase):
         C.canonical(prof([payload([{"a": "len_ge", "n": 3}, {"a": "len_le", "n": 3}, START])]))
 
 
+class Hold(unittest.TestCase):
+    """FRAME_DESIGN rev 1 (ENDPATH E): K = 2 fixed bytes inside LOOKAHEAD, fixed by start-anchored bytes/eq atoms only."""
+
+    def test_constants(self):
+        self.assertEqual((C.HOLD_K, C.LOOKAHEAD), (2, 24))
+
+    def test_refusal_counts_fixed_bytes_only(self):
+        for atoms in ([{"a": "bytes", "at": "start", "o": 0, "hex": "7e"}],
+                      [{"a": "in", "at": "start", "o": 0, "w": 1, "vs": [1]}, {"a": "in", "at": "start", "o": 1, "w": 1, "vs": [2]}],
+                      [{"a": "bytes", "at": "start", "o": 23, "hex": "7e7e"}],  # ends past LOOKAHEAD
+                      [{"a": "bytes", "at": "end", "o": 0, "hex": "7e7e"}],
+                      [{"a": "bytes", "at": "start", "o": 0, "hex": "7e7e"}, {"a": "eq", "at": "start", "o": 1, "w": 1, "v": 1}]):
+            with self.assertRaises(C.ProfileError, msg=atoms):
+                C.canonical(prof([payload(atoms)]))
+        for atoms in ([START], [{"a": "eq", "at": "start", "o": 8, "w": 2, "v": 0}],
+                      [{"a": "eq", "at": "start", "o": 3, "w": 1, "v": 7}, {"a": "bytes", "at": "start", "o": 22, "hex": "00"}]):
+            C.canonical(prof([payload(atoms)]))
+
+    def test_fixed_bytes_and_hold(self):
+        c = C.canonical(prof([payload([{"a": "eq", "at": "start", "o": 8, "w": 2, "e": "le", "v": 0x0201}, START])]))["clauses"][0]
+        self.assertEqual(C.fixed_bytes(c), {0: 0x7e, 1: 0x7e, 8: 1, 9: 2})
+        self.assertEqual(C.hold(c, b"\x7e"), 0)
+        self.assertEqual(C.hold(c, b"\x7f"), -1)
+        self.assertEqual(C.hold(c, b"\x7e\x7e"), 1)
+        self.assertEqual(C.hold(c, b"\x7e\x7e" + b"x" * 6 + b"\x01\x03"), -1)
+        self.assertEqual(C.hold(c, b"\x7e\x7e" + b"x" * 6 + b"\x01\x02"), 1)
+
+    def test_non_payload_clauses_unaffected(self):
+        C.canonical(prof([{"transport": "tcp", "atoms": [{"a": "bytes", "at": "start", "o": 0, "hex": "7e"}]}]))
+        C.canonical(prof([{"transport": "udp", "atoms": [{"a": "len_ge", "n": 1}]}]))
+
+
 class Semantics(unittest.TestCase):
     def test_payload_clause_is_the_udp_rule_on_the_turn(self):
         rnd = random.Random(20261219)
@@ -86,7 +119,7 @@ class Semantics(unittest.TestCase):
                  {"a": "lenfield", "o": 2, "w": 1, "c": 3}, {"a": "range", "at": "end", "o": 1, "w": 1, "lo": 0x30, "hi": 0x39},
                  {"a": "text", "t": "id", "k": 0}]
         for _ in range(300):
-            atoms = rnd.sample(kinds, rnd.randrange(1, 4))
+            atoms = [START] + rnd.sample(kinds[1:], rnd.randrange(0, 4))  # a payload clause needs 2 fixed start bytes
             pt = C.canonical(prof([payload(atoms)]))
             pu = C.canonical(prof([{"transport": "udp", "atoms": atoms}]))
             for _ in range(20):
@@ -96,9 +129,9 @@ class Semantics(unittest.TestCase):
                 self.assertFalse(C.matches(pt, "udp", d))
 
     def test_lenfield_is_an_exact_atom_not_a_frame(self):
-        lf = {"a": "lenfield", "o": 0, "w": 1, "c": 1}
-        framed = C.canonical(prof([{"transport": "tcp", "atoms": [lf]}]))
-        whole = C.canonical(prof([payload([lf])]))
+        lf, ab = {"a": "lenfield", "o": 0, "w": 1, "c": 1}, {"a": "bytes", "at": "start", "o": 1, "hex": "6162"}
+        framed = C.canonical(prof([{"transport": "tcp", "atoms": [lf, ab]}]))
+        whole = C.canonical(prof([payload([lf, ab])]))
         d = b"\x02ab" + b"next message"
         self.assertTrue(C.matches(framed, "tcp", d))   # frame: bytes after it are the next message
         self.assertFalse(C.matches(whole, "tcp", d))   # payload: the field must describe the whole turn
@@ -108,7 +141,7 @@ class Semantics(unittest.TestCase):
         p = C.canonical(prof([payload([START])]))
         self.assertTrue(C.matches(p, "tcp", b"\x7e\x7e" + b"x" * (C.PAYLOAD_MAX - 2)))
         self.assertFalse(C.matches(p, "tcp", b"\x7e\x7e" + b"x" * (C.PAYLOAD_MAX - 1)))
-        q = C.canonical(prof([payload([{"a": "len_le", "n": 5}])]))
+        q = C.canonical(prof([payload([START, {"a": "len_le", "n": 5}])]))
         self.assertFalse(C.matches(q, "tcp", b""))
         self.assertEqual(C.PAYLOAD_MAX, 16384)
 

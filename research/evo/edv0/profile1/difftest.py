@@ -361,8 +361,11 @@ def payload_profiles(seed, n, n_inputs, js=False):
         i += 1
         if p is None:
             continue
+        # FRAME_DESIGN rev 1: a payload clause needs 2 fixed start bytes; the converted clauses take the template's first two
+        head = [{"a": "bytes", "at": "start", "o": 0, "hex": d[:2].hex()}] if len(d) >= 2 else []
         raw = {"schema": C.SCHEMA, "label": "pf-%03d" % len(profs), "lookup": [e for e in p["lookup"] if e["transport"] == "tcp"],
-               "clauses": [dict(c, transport="tcp", frame="payload") if c["transport"] == "udp" else c for c in p["clauses"]]}
+               "clauses": [dict(c, transport="tcp", frame="payload", atoms=head + c["atoms"]) if c["transport"] == "udp" else c
+                           for c in p["clauses"]]}
         try:
             q = C.canonical(raw)
         except C.ProfileError:

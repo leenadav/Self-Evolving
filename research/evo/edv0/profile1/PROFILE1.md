@@ -185,17 +185,45 @@ language, not supplied knowledge about any protocol. Design note (KH + CF read b
   rule still decide as the bytes arrive. Option B (a turn signal from the host layers) is not built.
 - Two labels: stream dispatch tries only the FIRST label (compile order = sorted labels) whose dispatch check holds, exactly as for
   other TCP clauses; a second label sharing that check is never tested on the flow. Deterministic, and stated.
-- Dispatch decides on the first chunk (as for every compiled TCP rule): a flow delivered in 1-byte segments never reaches a rule
-  whose dispatch check reads more than 1 byte (pre-existing). A prefix that dispatch left waiting (fewer than 24 bytes, a Wait on a
-  few first-byte values) is checked at the trusted end against labels with a payload clause (hook E2).
-- Go: payload units are never decided on arrival (their need is unknown up to PAYLOAD_MAX bytes, impossible beyond); the engine's
-  Inspector.End calls profile1End (hook E1/E2, inserted into inspector.go before the unknown-tcp signature block, only when some
-  profile has a payload clause), which calls P1Stream.EndInput. apply refuses a tree where the hook anchor or an end-reason text
-  does not occur exactly once. A tree that kept the hook from an earlier apply gets a stub profile1End, so it still builds.
+- HOLD RULE (ENDPATH option E; design note endpath_b/E_NOTE.md 0a0189db, KH + CF accepted with conditions; definitions FROZEN
+  here). A payload clause's dispatch check would otherwise admit and hold every unknown TCP stream until its end (45 reference go
+  tests failed with one broad payload clause). So:
+  - Fixed bytes: the byte positions that the clause's start-anchored `bytes` atoms and `eq` atoms (all w bytes of an eq, by its
+    endianness) fix to one value, counting only atoms that lie wholly inside the first LOOKAHEAD (24) bytes. `in`, `mask`, `range`, `end` atoms and every other atom fix
+    nothing. One function (`compile.fixed_bytes`) gives this set to both the refusal and the hold test.
+  - Refusal (canonical): a payload clause with fewer than HOLD_K = 2 fixed bytes is refused, and so is one whose atoms fix one
+    position to two values. Unsatisfiable length bounds (len_le < max(1, len_ge)) are refused too (a correctness fix, the same
+    for every arm and entrant). A mapper drops a refused clause and counts it, the same for every entrant.
+  - Hold test, on the bytes seen so far: every fixed byte inside the seen prefix equals its value and at least HOLD_K of them
+    were seen -> the stream is held for the payload clause; a seen fixed byte differs -> not held, the stream goes down the base
+    unknown path on arrival, unchanged; otherwise (fewer than 24 bytes seen) -> wait, as Select's Wait does, on the generic unknown
+    path only (hook "pwait").
+  - HOLD_K = 2 and LOOKAHEAD = 24 are fixed design constants chosen from the go-test mechanism (a stream must show 2 fixed bytes
+    before it is held), not tuned on figures. A bits-of-constraint rule was considered and NOT adopted. Option E was chosen on
+    mechanism, not on figures; every design figure has fewer TP than Fable native (selected-on, design, not a score).
+- FALLBACK (option A): a held payload stream that is not accepted goes to the engine's OWN unknown-path function
+  (`profile1Unknown`, the same code as inspector's unknown branch) with the held bytes, at every non-accepted end: an untrusted end
+  (RST, idle, capture end, truncation), an allowance cut (hook "pbudget"), a parser failure past PAYLOAD_MAX (hook "pfail"), a
+  trusted end where no clause holds, and a waiting prefix at the end for which Select still says Unknown. Stated differences from
+  the base: the final answer equals the base's final answer for the same stream but arrives later (at the end, not on arrival);
+  metrics (bytes inspected, parser calls) differ; arrival-time events for a held stream are absent (a gate that reads events at
+  arrival sees the difference); a held stream that never ends stays undecided.
+- Segmentation: on the unknown path the wait makes the result independent of segment sizes (frame_check: 1-byte, 2-byte, 5+rest,
+  6+rest, 23+rest, 24+rest and one-chunk flows give the same label). A prefix that the bounded first-byte dispatch (profile1Dispatch)
+  left waiting does NOT wait for a payload hold test; it is checked at the trusted end only (hook E2). Stated limit.
+- Two labels: stream dispatch tries only the FIRST label (compile order = sorted labels) whose dispatch check holds, exactly as for
+  other TCP clauses; a second label sharing that check is never tested on the flow. Deterministic, and stated.
+- Go: a payload unit's prefix check is the hold test (== 1); payload units are never accepted on arrival (their need is unknown up
+  to PAYLOAD_MAX bytes); Inspector.End calls profile1End (hooks E1/E2, before the unknown-tcp signature block), which calls
+  P1Stream.EndInput on a trusted end and the fallback otherwise. The hooks end, pfail, pbudget and pwait are inserted only when some
+  profile has a payload clause; apply refuses a tree where an anchor or an end-reason text does not occur exactly once. A tree that
+  kept the end hook from an earlier apply gets stub functions, so it still builds. Profiles without a payload clause compile to
+  byte-identical trees (checked against cda98c2d and #530).
 - Counted use: refused. check_setup --counted (synth auto) refuses a SYSTEM ledger that shows a payload frame and a compiler whose
   sha differs from the freeze record's profile1_compile_sha256. Counted use would need a new freeze, arms parity, an isolated-gate
   trace with the hooks, and a UP-1 §B5 amendment (menu rev 4 + payload frame) signed by Lee.
-- Evidence: frame_check.py (engine + replay flows, run by hand), difftest.py --payload, budget.py p1-worst-p.
+- Evidence: frame_check.py (engine + replay flows, segmentation and status flows, planted bugs incl. nohold / noretire / hold24;
+  run by hand), difftest.py --payload, budget.py p1-worst-p.
 
 ## Seeded differential (`difftest.py`, dev-only)
 Run it from its place in `profile1/` (it imports `compile.py` from its own folder and the adapter from the parent folder):

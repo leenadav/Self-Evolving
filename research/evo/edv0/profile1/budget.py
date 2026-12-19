@@ -292,9 +292,12 @@ def payload_p():
 
 
 def profile_p(d):
-    """profile_f on d, every clause a TCP payload clause."""
+    """profile_f on d, every clause a TCP payload clause with d's first 2 bytes as a start atom (the FRAME_DESIGN rev 1 hold
+    rule refuses a payload clause with fewer than 2 fixed bytes)."""
     p = profile_f(d)
-    return dict(p, label="p1-worst-p", clauses=[dict(c, transport="tcp", frame="payload") for c in p["clauses"]])
+    head = {"a": "bytes", "at": "start", "o": 0, "hex": d[:C.HOLD_K].hex()}
+    return dict(p, label="p1-worst-p", clauses=[dict(c, transport="tcp", frame="payload", atoms=[head] + c["atoms"])
+                                                for c in p["clauses"]])
 
 
 def main(argv=None):
@@ -322,7 +325,9 @@ def main(argv=None):
     want["e"] = C.matches(profs[4], "udp", de)
     want["f"] = C.matches(profs[5], "udp", df)
     want["p"] = C.matches(profs[6], "tcp", dp)
-    assert not want["p"] and all(C.ft_holds(x, dp) for x in profs[6]["clauses"][0]["atoms"][:3])
+    pft = [x for x in profs[6]["clauses"][0]["atoms"] if x["a"] == "ft"]
+    assert [x["k"] for x in pft] == ["bigram", "bal", "keys", "ushape"] and profs[6]["clauses"][0]["atoms"][-1] == pft[-1]
+    assert not want["p"] and all(C.ft_holds(x, dp) for x in pft[:3])
     fc = profs[5]["clauses"][0]["atoms"]
     assert [x["k"] for x in fc] == ["bigram", "bal", "keys", "ushape"]  # the failing atom is evaluated last
     assert not want["f"] and all(C.ft_holds(x, df) for x in fc[:3])

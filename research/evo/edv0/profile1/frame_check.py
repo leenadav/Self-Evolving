@@ -59,6 +59,9 @@ def profiles(swap=False):
         {"label": "fr-d", "clauses": [_tcp([s(0, "d0d1d2d3")], payload=False), _tcp([s(0, "d0d1"), e("ff")])]},
         {"label": "fr-e", "clauses": [_tcp([s(0, "e5e5")])]},
         {"label": "fr-f", "clauses": [_tcp([s(0, "f7f7"), {"a": "lenfield", "o": 2, "w": 1, "c": 0}], payload=False)]},
+        # FRAME_DESIGN rev 1 (hold test): fixed bytes at 0 and 5 (first byte not in the base dispatch table), and at 0 and 23
+        {"label": "fr-g", "clauses": [_tcp([s(0, "f6"), {"a": "eq", "at": "start", "o": 5, "w": 1, "v": 0x41}, e("0a")])]},
+        {"label": "fr-h", "clauses": [_tcp([s(0, "f5"), s(23, "42"), e("0a")])]},
     ]
     return [C.canonical(dict(p, schema="profile/1")) for p in out]
 
@@ -130,6 +133,37 @@ var p1FrameCases = []struct {
 @CASES@
 }
 
+func p1FrameStatus(t *testing.T, chunks [][]byte, reason string) string {
+	in, err := New(contracts.DefaultConfig(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range chunks {
+		in.Feed(c)
+	}
+	if reason != "" {
+		in.End(reason)
+	}
+	return string(in.Observation.Status)
+}
+
+var p1StatusCases = []struct {
+	name   string
+	chunks [][]byte
+	reason string
+	want   string
+}{
+@SCASES@
+}
+
+func TestP1FrameStatus(t *testing.T) {
+	for _, c := range p1StatusCases {
+		if got := p1FrameStatus(t, c.chunks, c.reason); got != c.want {
+			t.Errorf("%s: status %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 func TestP1Frame(t *testing.T) {
 	for _, c := range p1FrameCases {
 		if got := p1FrameRun(t, c.maxBytes, c.chunks, c.reason); got != c.want {
@@ -168,6 +202,26 @@ func TestP1FrameE2Random(t *testing.T) {
 '''
 
 
+G_OK = b"\xf6abcdAxyz\n"
+H_OK = b"\xf5" + b"h" * 22 + b"\x42" + b"tail\n"
+
+
+def status_cases():
+    """(name, chunks, reason, want status) for the hold test and the A fallback; base answers in comments (the differential
+    diff_a.py compares them with the base tree)."""
+    fin, rst = json.dumps(FIN_REASON), json.dumps(RETIRE_REASONS[0])
+    bad = b"\xf6abcdBxyz\n"  # byte 5 differs from fr-g's fixed byte
+    return [
+        ("g: violates a fixed byte, no end (base: unknown on arrival)", [bad], '""', "unknown"),
+        ("g: violates at byte 5, 1-byte feeds, no end (unknown on the 6th byte)", [bad[i:i + 1] for i in range(len(bad))], '""', "unknown"),
+        ("g: 4 bytes then FIN (waited; base unknown)", [G_OK[:4]], fin, "unknown"),
+        ("g: 4 bytes, no end (stated difference: base unknown on arrival)", [G_OK[:4]], '""', "detecting"),
+        ("g: held, wrong tail, RST (A on retire; base unknown)", [G_OK[:-1] + b"!"], rst, "unknown"),
+        ("g: held, wrong tail, FIN", [G_OK[:-1] + b"!"], fin, "unknown"),
+        ("f: non-payload truncated frame + FIN", [b"\xf7\xf7\x64" + b"f" * 47], fin, "incomplete"),
+    ]
+
+
 def go_cases():
     """(name, maxBytes, chunks Go expr, reason, want, python_says) for the engine test; python_says is compile.matches on the
     concatenated turn, '-' where the case is about the end reason or the allowance, not the payload."""
@@ -198,6 +252,14 @@ def go_cases():
         ("d: payload unit at the end", 0, [b"\xd0\xd1xyz\xff"], fin, "fr-d"),
         ("d: neither", 0, [b"\xd0\xd1xyz\xfe"], fin, ""),
         ("1-byte feeds (dispatch on the first byte)", 0, "ONES", fin, ""),
+        ("g: one chunk", 0, [G_OK], fin, "fr-g"),
+        ("g: 1-byte segments (waits for 2 fixed bytes)", 0, "ONES_G", fin, "fr-g"),
+        ("g: 2-byte segments", 0, [G_OK[i:i + 2] for i in range(0, len(G_OK), 2)], fin, "fr-g"),
+        ("g: 5 + rest (one fixed byte seen, waits)", 0, [G_OK[:5], G_OK[5:]], fin, "fr-g"),
+        ("g: 6 + rest", 0, [G_OK[:6], G_OK[6:]], fin, "fr-g"),
+        ("h: 23 + rest (24-byte bound: still waits)", 0, [H_OK[:23], H_OK[23:]], fin, "fr-h"),
+        ("h: 24 + rest", 0, [H_OK[:24], H_OK[24:]], fin, "fr-h"),
+        ("h: one chunk", 0, [H_OK], fin, "fr-h"),
     ]
     for r in RETIRE_REASONS:
         cases.append(("retire/abort: %s" % r[:30], 0, [a_ok], json.dumps(r), ""))
@@ -213,12 +275,16 @@ def render_go(swap):
             want = "fr-c1" if not swap else ""
         if want == "@C2@":
             want = "" if not swap else "fr-c1"
-        if chunks == "ONES":
+        if chunks == "ONES_G":
+            expr = "p1Ones([]byte(%s))" % lit(G_OK)
+        elif chunks == "ONES":
             expr = "p1Ones([]byte(%s))" % lit(b"\x7e\x7e\x01hello\n")
         else:
             expr = "[][]byte{%s}" % ", ".join("[]byte(%s)" % lit(c) for c in chunks)
         out.append('\t{%s, %d, %s, %s, %s},' % (json.dumps(name), mb, expr, reason, json.dumps(want)))
-    return GO.replace("@CASES@", "\n".join(out)).replace("@FIN@", json.dumps(FIN_REASON))
+    st = ['\t{%s, [][]byte{%s}, %s, %s},' % (json.dumps(n), ", ".join("[]byte(%s)" % lit(c) for c in ch), r, json.dumps(w))
+          for n, ch, r, w in status_cases()]
+    return (GO.replace("@CASES@", "\n".join(out)).replace("@SCASES@", "\n".join(st)).replace("@FIN@", json.dumps(FIN_REASON)))
 
 
 def lit(b):
@@ -285,6 +351,7 @@ def flow_cases():
 
 def plant(kind):
     """Deliberate compiler bugs (in memory only) that the check must catch."""
+    before = (C.HOOKS["end"], C.GO_PAYLOAD_HELPER, C.GO_PAYLOAD_END)
     if kind == "anchor":
         rel, old, new = C.HOOKS["end"]
         C.HOOKS["end"] = (rel, old.replace("in.candidate", "in.candidateX"), new)
@@ -296,15 +363,25 @@ def plant(kind):
         C.HOOKS["end"] = (rel, old, old)
     elif kind == "guard":  # profile1End decides parsers of labels without a payload clause too (CF finding on f15fee1)
         C.GO_PAYLOAD_END = C.GO_PAYLOAD_END.replace("if !ok || !e.HasPayload() {", "if !ok {", 1)
-    elif kind == "retire":
-        C.GO_PAYLOAD_END = C.GO_PAYLOAD_END.replace("(reason != ", "(reason == \"\" && reason != ", 1)
+    elif kind == "nohold":  # the hold test admits every stream (FRAME_DESIGN rev 1 removed)
+        C.GO_PAYLOAD_HELPER = C.GO_PAYLOAD_HELPER.replace("\tseen := 0\n", "\treturn 1\n\tseen := 0\n", 1)
+    elif kind == "noretire":  # A missing on retirement: an untrusted end keeps the engine's own end
+        C.GO_PAYLOAD_END = C.GO_PAYLOAD_END.replace("\theld := e.Held()\n", "\tif !trusted {\n\t\treturn nil\n\t}\n\theld := e.Held()\n", 1)
+    elif kind == "hold24":  # off by one on the 24-byte bound of the hold test
+        C.GO_PAYLOAD_HELPER = C.GO_PAYLOAD_HELPER.replace("p1HoldLookahead = %d" % C.LOOKAHEAD,
+                                                          "p1HoldLookahead = %d" % (C.LOOKAHEAD - 1), 1)
+    elif kind == "retire":  # every end counts as trusted (retirement decides payload clauses)
+        C.GO_PAYLOAD_END = C.GO_PAYLOAD_END.replace("\ttrusted := (", "\ttrusted := true || (", 1)
+    after = (C.HOOKS["end"], C.GO_PAYLOAD_HELPER, C.GO_PAYLOAD_END)
+    if after == before:
+        raise SystemExit("plant %s changed nothing: its target text is gone; fix the plant" % kind)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tree", required=True)
     ap.add_argument("--work", required=True)
-    ap.add_argument("--plant", choices=("anchor", "offbyone", "noend", "retire", "guard"))
+    ap.add_argument("--plant", choices=("anchor", "offbyone", "noend", "retire", "guard", "nohold", "noretire", "hold24"))
     a = ap.parse_args(argv)
     if os.path.exists(a.work):
         raise SystemExit("--work exists; use a fresh directory")
@@ -317,7 +394,7 @@ def main(argv=None):
     for swap in (False, True):
         profs = profiles(swap)
         for name, mb, chunks, reason, want in go_cases():
-            d = b"\x7e\x7e\x01hello\n" if chunks == "ONES" else b"".join(chunks)
+            d = {"ONES": b"\x7e\x7e\x01hello\n", "ONES_G": G_OK}[chunks] if isinstance(chunks, str) else b"".join(chunks)
             says = sorted(p["label"] for p in profs if C.matches(p, "tcp", d))
             py.append({"swap": swap, "case": name, "matches": says})
     res["python_matches"] = py
