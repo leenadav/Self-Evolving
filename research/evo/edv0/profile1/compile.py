@@ -33,6 +33,7 @@ import zlib
 SCHEMA = "profile/1"
 LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9./+-]{0,40}$")
 LOOKAHEAD = 24  # engine.Lookahead at e5c0f90
+PAYLOAD_MAX = 16384  # FRAME-1: a TCP "payload" clause judges at most this many client bytes (the detector's default per direction)
 MAX_CLAUSES, MAX_ATOMS, MAX_LOOKUP, MAX_OFFSET = 16, 64, 4096, 63
 MAX_DECODE_ATOMS = 16  # text/json atoms per profile (each one is a full pass over the message)
 MAX_LOOKUP_BYTES = 1 << 18  # all lookup entries together, as compiled (TCP entries cut to LOOKAHEAD)
@@ -69,12 +70,50 @@ HOOKS = {
             "\t\tif candidate == Unknown { // profile/1 (dev-only): the generic unknown path\n"
             "\t\t\tif label := profile1Stream(probe); label != \"\" {\n\t\t\t\tcandidate = label\n\t\t\t}\n\t\t}\n"
             "\t\tif candidate == Unknown {\n"),
+    # FRAME-1, only when some profile has a TCP "payload" clause: at a TRUSTED end of the client direction (END_REASONS) the
+    # compiled rule tests its payload clauses on everything the direction carried (Inspector.End had no parser call)
+    "end": ("go/internal/engine/inspector.go",
+            "\tif in.candidate == \"\" && len(in.prefix) > 0 && in.sigs.Wants(\"unknown-tcp\") {\n",
+            "\tif events := profile1End(in, reason); events != nil { // profile/1 (dev-only): TCP payload frames, trusted end\n"
+            "\t\treturn events\n\t}\n"
+            "\tif in.candidate == \"\" && len(in.prefix) > 0 && in.sigs.Wants(\"unknown-tcp\") {\n"),
+    # FRAME_DESIGN rev 1 (ENDPATH A), only with a payload clause: a held payload stream whose parser fails on arrival (buffer past
+    # p1PayloadMax) or that reaches the byte allowance goes down the engine's own unknown path with the held bytes
+    "pfail": ("go/internal/engine/inspector.go",
+              "\tconsumed, err := in.parser.Feed(chunk)\n\tif err != nil {\n\t\tevents, _ := in.failed(err)\n",
+              "\tconsumed, err := in.parser.Feed(chunk)\n\tif err != nil {\n"
+              "\t\tif events, ok := profile1FeedFail(in, err); ok { // profile/1 (dev-only): held payload stream -> unknown path\n"
+              "\t\t\treturn events\n\t\t}\n\t\tevents, _ := in.failed(err)\n"),
+    # FRAME_DESIGN rev 1 (ENDPATH E), only with a payload clause: on the unknown path, a payload rule that must see more bytes
+    # (fewer than HOLD_K fixed bytes seen) makes the engine wait as Select's Wait does; anchored on the inserted "tcp" hook line
+    "pwait": ("go/internal/engine/inspector.go",
+              "\t\tif candidate == Unknown { // profile/1 (dev-only): the generic unknown path\n",
+              "\t\tif candidate == Unknown && profile1Wait(probe) { // profile/1 (dev-only): payload hold test needs more bytes\n"
+              "\t\t\tcandidate = Wait\n\t\t}\n"
+              "\t\tif candidate == Unknown { // profile/1 (dev-only): the generic unknown path\n"),
+    "pbudget": ("go/internal/engine/inspector.go",
+                "\tif in.Metrics.BytesInspected >= in.cfg.MaxBytes {\n\t\treturn in.finish(in.observation(contracts.BudgetExhausted, \"Byte budget exhausted\"), contracts.Updated)\n",
+                "\tif in.Metrics.BytesInspected >= in.cfg.MaxBytes {\n"
+                "\t\tif events, ok := profile1FeedFail(in, parsing.Budget(\"Byte budget exhausted\")); ok { // profile/1 (dev-only)\n"
+                "\t\t\treturn events\n\t\t}\n"
+                "\t\treturn in.finish(in.observation(contracts.BudgetExhausted, \"Byte budget exhausted\"), contracts.Updated)\n"),
     "dispatch": (DISPATCH,
                  "func Select(prefix []byte) string {\n",
                  "func Select(prefix []byte) string {\n"
                  "\tif label := profile1Dispatch(prefix); label != \"\" { // profile/1 (dev-only), bounded first bytes\n"
                  "\t\treturn label\n\t}\n"),
 }
+
+
+# FRAME-1: the End reasons that mean "the direction ended at a trusted boundary, every byte before it delivered": the session
+# tracker's contiguous client FIN, the library host's EndEOF, and "fin", the end a replay stream case states (the replay passes a
+# stream case's "end" text to Inspector.End verbatim; the frozen fixtures use "fin" for a FIN and the tracker's retirement
+# sentences otherwise). Retirement (RST, idle, capture end, truncation, limits) and an aborted or reset end may cut a turn (a
+# gap, a lost tail), so payload clauses never decide on them. Each entry: (file, reason, text that must occur exactly once in
+# the file); apply refuses a tree where it does not (the tree is not the base the compiler targets).
+END_REASONS = (("go/internal/session/tracker.go", "Observed contiguous TCP FIN before initial message completed", None),
+               ("go/detector/vocab.go", "Direction ended before identification", None),
+               ("go/internal/replay/replay.go", "fin", "all = append(all, in.End(*c.End)...)"))
 
 
 class ProfileError(ValueError):
@@ -295,6 +334,21 @@ def canonical(prof):
             raise ProfileError("each clause needs 1..%d atoms" % MAX_ATOMS)
         atoms = sorted({_key(_atom(a)): _atom(a) for a in atoms}.values(), key=_key)
         cc = {"transport": c["transport"], "atoms": atoms}
+        if "frame" in c:  # FRAME-1: kept only when set, so clauses without it canonicalise as before
+            if c["frame"] != "payload" or c["transport"] != "tcp":
+                raise ProfileError('frame: only "payload", and only on a tcp clause (a datagram already is the payload)')
+            cc["frame"] = "payload"
+            le = [a["n"] for a in atoms if a["a"] == "len_le"]
+            ge = max([a["n"] for a in atoms if a["a"] == "len_ge"] + [1])
+            if le and min(le) < ge:  # a payload is 1..PAYLOAD_MAX bytes: such a clause never holds
+                raise ProfileError("a payload clause whose length bounds admit no payload (len_le %d < %d) can never hold"
+                                   % (min(le), ge))
+            fb = fixed_bytes(cc)
+            if fb is None:
+                raise ProfileError("a payload clause whose start atoms fix one byte to two values can never hold")
+            if len(fb) < HOLD_K:  # FRAME_DESIGN rev 1: the hold test needs HOLD_K fixed bytes inside LOOKAHEAD
+                raise ProfileError("a payload clause needs at least %d bytes fixed by start-anchored bytes/eq atoms inside the "
+                                   "first %d bytes (it has %d)" % (HOLD_K, LOOKAHEAD, len(fb)))
         cl[_key(cc)] = cc
     lk = {}
     for e in lookup:
@@ -938,7 +992,9 @@ def matches(prof, transport, d):
     """Reference semantics of a canonical profile on one client first payload d.
 
     UDP: a clause holds on d, or a lookup entry equals d (or is within Levenshtein 2 when near).
-    TCP (a stream): each clause and each lookup entry is a unit with a frame. A clause's frame is its lenfield's value + c (its
+    TCP (a stream): a "payload" clause (FRAME-1) holds when 1 <= len(d) <= PAYLOAD_MAX and every atom holds on d, as on UDP;
+    the engine decides it when the client direction ends (the whole direction, so d must be one client turn). Any other TCP
+    clause and each lookup entry is a unit with a frame. A clause's frame is its lenfield's value + c (its
     widest lenfield), or the furthest byte its start atoms read; a lookup entry is its first LOOKAHEAD (24) bytes and that is its
     frame, so it is decided on the dispatch lookahead and never waits for bytes a stream may not send. The label holds when
     some unit's frame fits in d and the unit holds on d[:frame] (exact, or NEAR for a lookup entry). Bytes after the frame are
@@ -957,6 +1013,10 @@ def matches(prof, transport, d):
         return False
     for c in prof["clauses"]:
         if c["transport"] != "tcp":
+            continue
+        if c.get("frame") == "payload":
+            if 1 <= len(d) <= PAYLOAD_MAX and all(atom_holds(a, d) for a in c["atoms"]):
+                return True
             continue
         n = _need(_clause_frame(c), d)
         if n is not None and 0 < n <= len(d) and all(atom_holds(a, d[:n]) for a in c["atoms"]):
@@ -1046,9 +1106,47 @@ def _prefix_atoms(c):
     return out
 
 
+HOLD_K = 2  # FRAME_DESIGN rev 1 (ENDPATH E): fixed design constant, with LOOKAHEAD; not tuned after results
+
+
+def fixed_bytes(c):
+    """{position: byte} that a clause's start-anchored `bytes` and `eq` atoms fix inside the first LOOKAHEAD bytes (`in`, `mask`
+    and `range` fix nothing); None when two atoms fix one position to different bytes. One home for the payload refusal and
+    the payload hold test (Go: the p1H functions are generated from this map)."""
+    m = {}
+    for a in c["atoms"]:
+        if a["a"] == "bytes" and a["at"] == "start" and a["o"] + len(a["hex"]) // 2 <= LOOKAHEAD:
+            vals = bytes.fromhex(a["hex"])
+        elif a["a"] == "eq" and a["at"] == "start" and a["o"] + a["w"] <= LOOKAHEAD:
+            vals = a["v"].to_bytes(a["w"], "big" if a["e"] == "be" else "little")
+        else:
+            continue
+        for i, v in enumerate(vals):
+            if m.setdefault(a["o"] + i, v) != v:
+                return None
+    return m
+
+
+def hold(c, d):
+    """The payload hold test on the bytes seen so far (Python twin of the generated Go): 1 hold (every fixed byte inside d
+    matches and at least HOLD_K were seen), -1 no (a seen fixed byte differs, or LOOKAHEAD bytes seen without a hold), 0 wait."""
+    seen = 0
+    for p, v in sorted(fixed_bytes(c).items()):
+        if p < len(d):
+            if d[p] != v:
+                return -1
+            seen += 1
+    if seen >= HOLD_K:
+        return 1
+    return -1 if len(d) >= LOOKAHEAD else 0
+
+
 def _clause_frame(c):
     """How a TCP clause frames its message: ("lenfield", o, w, e, c) with the clause's widest lenfield, else ("fixed", n) with
-    n = the furthest byte its start atoms read (at least its len_ge). Refuses what a fixed frame cannot evaluate."""
+    n = the furthest byte its start atoms read (at least its len_ge). Refuses what a fixed frame cannot evaluate.
+    A "payload" clause (FRAME-1) is ("payload",): its frame is the whole client direction, so every atom is allowed."""
+    if c.get("frame") == "payload":
+        return ("payload",)
     lf = sorted({(a["o"], a["w"], a["e"], a["c"]) for a in c["atoms"] if a["a"] == "lenfield"}, key=lambda t: (-t[1], t[0], t[2], t[3]))
     if lf:
         return ("lenfield",) + lf[0]
@@ -1120,7 +1218,11 @@ def dispatch_table(text):
     return table
 
 
-def render(profiles, routed):
+def _has_payload(profiles):
+    return any(c.get("frame") == "payload" for p in profiles for c in p["clauses"])
+
+
+def render(profiles, routed, end_hooked=False):
     """Go text for framed/ and engine/ given canonical profiles (sorted by label) and {label: bounded first bytes}."""
     L = ["// Code generated by research/evo/edv0/profile1/compile.py (profile/1, dev-only research build). DO NOT EDIT.", "",
          "package framed", "", "import (", '\t"bytes"', '\t"compress/flate"', '\t"compress/zlib"', '\t"encoding/base64"',
@@ -1142,11 +1244,20 @@ def render(profiles, routed):
                 udp_fns.append("p1%sC%d" % (g, i))
                 regs.append("\tp1Rules = append(p1Rules, P1Rule{%s, \"udp\", p1%sC%d, p1%sC%d, nil})" % (lit, g, i, g, i))
             else:
-                pre = _prefix_atoms(c)
-                pbody = " &&\n\t\t".join(go_atom(a) for a in pre) if pre else "len(d) > 0"
-                L += ["func p1%sP%d(d []byte) bool {" % (g, i), "\treturn " + pbody, "}", ""]
+                if c.get("frame") == "payload":  # FRAME_DESIGN rev 1: the dispatch check of a payload clause is its hold test
+                    fbs = ", ".join("{%d, 0x%02x}" % (p, v) for p, v in sorted(fixed_bytes(c).items()))
+                    L += ["func p1%sH%d(d []byte) int { return p1Hold(d, []p1FB{%s}) }" % (g, i, fbs), "",
+                          "func p1%sP%d(d []byte) bool { return p1%sH%d(d) == 1 }" % (g, i, g, i), ""]
+                else:
+                    pre = _prefix_atoms(c)
+                    pbody = " &&\n\t\t".join(go_atom(a) for a in pre) if pre else "len(d) > 0"
+                    L += ["func p1%sP%d(d []byte) bool {" % (g, i), "\treturn " + pbody, "}", ""]
                 fr = _clause_frame(c)
-                if fr[0] == "fixed":
+                if fr[0] == "payload":  # FRAME-1: never decided on arrival; EndInput tests it at the end of the direction
+                    L += ["func p1%sN%d(b []byte) int { return p1NeedPayload(b) }" % (g, i), ""]
+                    regs.append("\tp1Payload[%s] = append(p1Payload[%s], p1%sC%d)" % (lit, lit, g, i))
+                    regs.append("\tp1HoldAt[len(p1Rules)] = p1%sH%d" % (g, i))
+                elif fr[0] == "fixed":
                     L += ["func p1%sN%d(_ []byte) int { return %d }" % (g, i, fr[1]), ""]
                 else:
                     _, o, w, e, cc = fr
@@ -1199,11 +1310,16 @@ def render(profiles, routed):
         L += [""] + GO_JS_HELPER.strip("\n").split("\n")  # menu rev 3; absent otherwise (default path byte-identical)
     if any(a["a"] == "ft" for p in profiles for c in p["clauses"] for a in c["atoms"]):
         L += [""] + GO_FT_HELPER.strip("\n").split("\n")  # menu rev 4; absent otherwise (default path byte-identical)
+    payload = _has_payload(profiles)
+    if payload:
+        L += [""] + GO_PAYLOAD_HELPER.strip("\n").split("\n")  # FRAME-1; absent otherwise (default path byte-identical)
     framed = "\n".join(L) + "\n"
     H = ["// Code generated by research/evo/edv0/profile1/compile.py (profile/1, dev-only research build). DO NOT EDIT.", "",
          "package engine", "", "import ("]
+    if streams or end_hooked:
+        H += ['\t"github.com/leenadav/protocol-detector/go/internal/contracts"']
     if streams:
-        H += ['\t"github.com/leenadav/protocol-detector/go/internal/contracts"',
+        H += [
               '\t"github.com/leenadav/protocol-detector/go/internal/parsing"']
     H += ['\t"github.com/leenadav/protocol-detector/go/internal/protocols/framed"', ")", "",
           'func profile1Datagram(d []byte) string { return framed.P1Label("udp", d, false) }', "",
@@ -1217,7 +1333,199 @@ def render(profiles, routed):
     H += ["\tknown := map[string]bool{}", "\tfor _, f := range families {", "\t\tknown[f] = true", "\t}",
           "\tfor _, l := range framed.P1Labels() {", "\t\tif !known[l] {", "\t\t\tfamilies = append(families, l)", "\t\t}",
           "\t}", "}"]
+    if payload:
+        H += [""] + GO_PAYLOAD_END.strip("\n").split("\n")
+    elif end_hooked:  # the tree kept the end hook from an earlier apply: it must still build
+        H += ["", "func profile1End(_ *Inspector, _ string) []contracts.Event { return nil } // FRAME-1 hook kept; no payload clause"]
+        H += ["", "func profile1FeedFail(_ *Inspector, _ error) ([]contracts.Event, bool) { return nil, false }"]
+        H += ["", "func profile1Wait(_ []byte) bool { return false }"]
     return framed, "\n".join(H) + "\n"
+
+
+GO_PAYLOAD_HELPER = r'''
+// FRAME-1: TCP "payload" clauses. Such a unit is never decided on arrival (its need is unknown while the buffer holds at most
+// p1PayloadMax bytes, impossible beyond); EndInput tests it once, at the end of the client direction, on the whole buffer.
+const p1PayloadMax = %d
+
+var p1Payload = map[string][]func([]byte) bool{}
+
+func p1NeedPayload(b []byte) int {
+	if len(b) > p1PayloadMax {
+		return -2
+	}
+	return -1
+}
+
+// EndInput is called by the engine when the client direction ended and nothing was cut by the byte allowance: true means the
+// stream holds one of the rule's payload clauses (the parser is then done).
+func (p *P1Stream) EndInput() bool {
+	if p.done || !p.started || len(p.buf) == 0 || len(p.buf) > p1PayloadMax {
+		return false
+	}
+	for _, t := range p1Payload[p.label] {
+		if t(p.buf) {
+			p.done, p.buf = true, nil
+			return true
+		}
+	}
+	return false
+}
+
+// Held is what the stream holds (the bytes fed so far, up to the parser's byte limit); nil once done.
+func (p *P1Stream) Held() []byte { return p.buf }
+
+// FRAME_DESIGN rev 1 (ENDPATH E): the hold test of a payload clause on the bytes seen so far (compile.hold): 1 hold, -1 no,
+// 0 wait for more bytes (fewer than p1HoldK fixed bytes seen and fewer than p1HoldLookahead bytes).
+const (
+	p1HoldK         = %d
+	p1HoldLookahead = %d
+)
+
+type p1FB struct {
+	pos int
+	val byte
+}
+
+func p1Hold(d []byte, fb []p1FB) int {
+	seen := 0
+	for _, f := range fb {
+		if f.pos < len(d) {
+			if d[f.pos] != f.val {
+				return -1
+			}
+			seen++
+		}
+	}
+	if seen >= p1HoldK {
+		return 1
+	}
+	if len(d) >= p1HoldLookahead {
+		return -1
+	}
+	return 0
+}
+
+// p1HoldAt maps a rule's index in p1Rules to its hold test (payload clauses only).
+var p1HoldAt = map[int]func([]byte) int{}
+
+// P1StreamPick is the unknown-path stream check with payload hold tests: the first TCP rule (compile order) whose check holds
+// gives its label; a payload rule that must see more bytes first makes the engine wait (wait = true), as Select's Wait does.
+func P1StreamPick(d []byte) (label string, wait bool) {
+	for i, r := range p1Rules {
+		if r.Transport != "tcp" {
+			continue
+		}
+		if r.Prefix(d) {
+			return r.Label, false
+		}
+		if h := p1HoldAt[i]; h != nil && h(d) == 0 {
+			return "", true
+		}
+	}
+	return "", false
+}
+
+// HasPayload: the stream's label has at least one payload clause (only those parsers are decided by profile1End).
+func (p *P1Stream) HasPayload() bool { return len(p1Payload[p.label]) > 0 }
+
+// P1PayloadLabel is the stream dispatch check restricted to rules of labels with a payload clause (end of direction only).
+func P1PayloadLabel(prefix []byte) string {
+	for _, r := range p1Rules {
+		if r.Transport == "tcp" && len(p1Payload[r.Label]) > 0 && r.Prefix(prefix) {
+			return r.Label
+		}
+	}
+	return ""
+}
+''' % (PAYLOAD_MAX, HOLD_K, LOOKAHEAD)
+
+GO_PAYLOAD_END = r'''
+// profile1End (FRAME-1, dev-only): at a trusted end of the client direction (a contiguous FIN, the host's EndEOF, or a replay
+// stream case's "fin") a compiled
+// TCP rule tests its payload clauses on everything the direction carried, only when the byte allowance cut nothing (this
+// direction's own count). Retirement and aborted ends decide nothing (a turn may be cut). A stream the rule's parser holds and
+// no clause accepts at that end gets status unknown, as on arrival. A prefix that dispatch left waiting (a
+// Wait on fewer than Lookahead bytes) is checked against labels with a payload clause. nil = no change.
+func profile1End(in *Inspector, reason string) []contracts.Event {
+	trusted := (reason == %s || reason == %s || reason == %s) && in.Metrics.BytesReceived <= in.cfg.MaxBytes
+	if in.parser == nil {
+		// a waiting prefix: only a payload hold test can leave one where the base dispatch says Unknown (the base took the
+		// unknown path on arrival); a prefix the base itself waits on keeps the engine's own end
+		if in.candidate != "" || len(in.prefix) == 0 || Select(in.prefix) != Unknown {
+			return nil
+		}
+		if trusted {
+			if label := framed.P1PayloadLabel(in.prefix); label != "" {
+				if parser, err := factory(label, in.cfg); err == nil {
+					if _, err := parser.Feed(in.prefix); err == nil {
+						e, ok := parser.(interface{ EndInput() bool })
+						if parser.Done() || (ok && e.EndInput()) {
+							in.candidate, in.parser = label, parser
+							in.Metrics.CandidatesSelected++
+							in.Boundary, in.hasBoundary = in.Metrics.BytesReceived, true
+							return in.finish(in.identified(), contracts.Updated)
+						}
+					}
+				}
+			}
+		}
+		return profile1Unknown(in, in.prefix, true, false)
+	}
+	e, ok := in.parser.(p1Held)
+	if !ok || !e.HasPayload() {
+		return nil // a parser of a label without a payload clause keeps the engine's own end (e.g. a truncated frame: incomplete)
+	}
+	held := e.Held()
+	if trusted && e.EndInput() {
+		in.Boundary, in.hasBoundary = in.Metrics.BytesReceived, true
+		return in.finish(in.identified(), contracts.Updated)
+	}
+	// not accepted (no trusted end, the allowance cut, or no payload clause holds): the engine's own unknown path, final
+	return profile1Unknown(in, held, true, true)
+}
+
+// profile1Wait (FRAME_DESIGN rev 1): true when the first unknown-path rule to answer is a payload rule that needs more bytes.
+func profile1Wait(prefix []byte) bool {
+	_, wait := framed.P1StreamPick(prefix)
+	return wait
+}
+
+type p1Held interface {
+	EndInput() bool
+	HasPayload() bool
+	Held() []byte
+}
+
+// profile1FeedFail (FRAME_DESIGN rev 1): a held payload stream whose parser failed on arrival (past p1PayloadMax) or that
+// reached the byte allowance takes the engine's unknown path with the held bytes. Other parsers: not handled here.
+func profile1FeedFail(in *Inspector, err error) ([]contracts.Event, bool) {
+	e, ok := in.parser.(p1Held)
+	if !ok || !e.HasPayload() {
+		return nil, false
+	}
+	if pe, ok := err.(*parsing.Error); !ok || (pe.Kind != "budget" && pe.Kind != "unsupported") {
+		return nil, false
+	}
+	return profile1Unknown(in, e.Held(), false, true), true
+}
+
+// profile1Unknown hands held bytes to the engine's own unknown path, as Feed does when Select says Unknown: the candidate is
+// dropped, the bytes (cut to the unknown buffer's limit) become the unknown buffer, and unknownObservation decides (or the plain
+// unknown outcome when no buffer is configured). Same final answer as the base once the stream ends; later in time.
+func profile1Unknown(in *Inspector, held []byte, final, selected bool) []contracts.Event {
+	in.candidate, in.parser = "", nil
+	in.prefix = in.prefix[:0]
+	if selected {
+		in.Metrics.CandidatesSelected--
+	}
+	if in.unknownLimit > 0 {
+		in.unknown = append([]byte{}, pySlice(held, in.unknownLimit)...)
+		in.hasUnknown = true
+		return in.unknownObservation("Prefix outside supported protocol families", final || in.unknownFull())
+	}
+	return in.finish(in.observation(contracts.Unknown, "Prefix outside supported protocol families"), contracts.Updated)
+}
+''' % tuple(json.dumps(r) for _, r, _ in END_REASONS)
 
 
 GO_FT_HELPER = r'''
@@ -2464,6 +2772,10 @@ def apply(tree, profiles, catalog=True):
                 entry["dispatch"][str(i)] = "unknown-path + bounded first bytes %s" % ["0x%02x" % b for b in hit]
             else:
                 entry["dispatch"][str(i)] = "unknown-path"
+            if c.get("frame") == "payload":  # FRAME-1: report only for payload clauses (others keep their bytes)
+                entry["dispatch"][str(i)] += ("; frame payload: decided at the end of the client direction (a trusted FIN / EOF only),"
+                                              " on <= %d bytes the allowance did not cut; an open connection decides only"
+                                              " when it ends" % PAYLOAD_MAX)
         tl = [e for e in p["lookup"] if e["transport"] == "tcp"]
         if tl:
             hit = sorted({int(e["hex"][:2], 16) for e in tl} & set(table))
@@ -2475,7 +2787,8 @@ def apply(tree, profiles, catalog=True):
         entry["catalog"] = (_catalog(tree, p["label"], {c["transport"] for c in p["clauses"]} | {e["transport"] for e in p["lookup"]})
                             if catalog else "code-only: not written")
         report["labels"].append(entry)
-    framed, hook = render(profs, routed)
+    end_hooked = _read(tree, HOOKS["end"][0]).count(HOOKS["end"][2]) == 1
+    framed, hook = render(profs, routed, end_hooked)
     _write(tree, FRAMED, framed)
     _write(tree, HOOK, hook)
     touched = [FRAMED, HOOK]
@@ -2484,6 +2797,15 @@ def apply(tree, profiles, catalog=True):
             touched.append(HOOKS[key][0])
     if routed and _hook(tree, "dispatch"):
         touched.append(DISPATCH)
+    if _has_payload(profs):
+        for rel, lit_, anchor in END_REASONS:
+            if _read(tree, rel).count(anchor or '"%s"' % lit_) != 1:
+                raise SystemExit("%s: end reason %r (%r) does not occur exactly once; this tree is not the base the compiler "
+                                 "targets" % (rel, lit_, anchor or lit_))
+    if _has_payload(profs):  # FRAME-1 only; never without one
+        for key in ("end", "pfail", "pbudget", "pwait"):
+            if _hook(tree, key) and HOOKS[key][0] not in touched:
+                touched.append(HOOKS[key][0])
     report["touched"] = touched
     report["framed_sha256"] = hashlib.sha256(framed.encode()).hexdigest()
     report["hook_sha256"] = hashlib.sha256(hook.encode()).hexdigest()
