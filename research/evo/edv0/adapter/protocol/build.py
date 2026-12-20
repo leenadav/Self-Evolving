@@ -242,7 +242,82 @@ def load_subset(path):
     return doc
 
 
-def go_test(tree, diff, cache, packages=("./internal/...",), timeout=1800, subset=None):
+# T1 baseline mode (dev-only, default off; PI + CF 19 Dec). A removal tree (a family's rules taken out) already fails some
+# reference tests, so "the go test passes" can never hold for a candidate built on it. With a baseline the go test is judged
+# RELATIVE to the failing set recorded on that very tree before any rule is checked: pass = no failing test outside the baseline
+# list (and outside NOPACK_EXPECTED). The check is NAME-ONLY: a baseline test that now fails for another reason is not seen, and
+# every baseline-failing test is a blind spot (named and counted in every result).
+BASELINE_SCHEMA = "go-test-baseline/1"
+# NOPACK exception (counted candidates are code-only, catalog entry = a post-admission Lee step): a code-only label is not in the
+# content pack's hint set, so this test fails for every code-only rule. Named in every baseline-mode result as
+# "expected: catalog step".
+NOPACK_EXPECTED = ("github.com/leenadav/protocol-detector/go/internal/engine TestHintSetFollowsTheParserRegistry",)
+BASELINE_NOTE = ("name-only check: a test is judged by its name; a baseline test that fails for a changed reason is not seen; "
+                 "baseline-failing tests are blind spots")
+
+
+def failing_tests(stdout):
+    """`go test -json` output -> sorted failing names: "<package> <TopLevelTest>", and "<package> [package]" for a package that
+    failed with no failing test (a build or setup failure)."""
+    ev = test_events(stdout)
+    bad = set(t for t, act in ev.items() if act == "fail")
+    with_test = set(t.split(" ", 1)[0] for t in bad)
+    for line in stdout.splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if not e.get("Test") and e.get("Action") == "fail" and e.get("Package") and e["Package"] not in with_test:
+            bad.add("%s [package]" % e["Package"])
+    return sorted(bad)
+
+
+def baseline_sha(doc):
+    """sha256 of the baseline's identity: tree, toolchain, packages and the sorted failing list."""
+    body = json.dumps({k: doc[k] for k in ("tree_id", "go_version", "go_binary_sha256", "packages", "failing")}, sort_keys=True)
+    return hashlib.sha256(body.encode()).hexdigest()
+
+
+def make_baseline(tree, cache, packages=("./internal/...",), timeout=1800):
+    """Run the go test (-json -short, no diff) on a removal tree and return its baseline document."""
+    r = go_test(tree, "", cache, packages, timeout=timeout, json_out=True)
+    if r.get("result") == "error":
+        raise RuntimeError("baseline go test did not run: %s" % r.get("error"))
+    p = CL.pins()
+    doc = {"schema": BASELINE_SCHEMA, "tree_id": CL.tree_id(tree), "go_version": p["go_version"], "go_binary_sha256": p["go_binary_sha256"],
+           "packages": list(packages), "failing": r["failing"], "note": BASELINE_NOTE}
+    doc["sha256"] = baseline_sha(doc)
+    return doc
+
+
+def load_baseline(path, sha256=None):
+    """A baseline file, checked: schema, its own hash, the expected sha256 (when given) and the pinned toolchain."""
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    if doc.get("schema") != BASELINE_SCHEMA:
+        raise ValueError("go test baseline %s: schema is not %s" % (path, BASELINE_SCHEMA))
+    if baseline_sha(doc) != doc.get("sha256"):
+        raise ValueError("go test baseline %s: hash does not match its content" % path)
+    if sha256 is not None and doc["sha256"] != sha256:
+        raise ValueError("go test baseline %s: sha256 %s is not the pinned %s" % (path, doc["sha256"], sha256))
+    p = CL.pins()
+    if (doc["go_version"], doc["go_binary_sha256"]) != (p["go_version"], p["go_binary_sha256"]):
+        raise ValueError("go test baseline %s was recorded with another toolchain" % path)
+    return doc
+
+
+def judge_baseline(failing, baseline):
+    """Baseline-mode verdict of one go test: pass iff every failing name is in the baseline list or NOPACK_EXPECTED."""
+    base = set(baseline["failing"])
+    new = sorted(t for t in failing if t not in base and t not in NOPACK_EXPECTED)
+    return {"result": "fail" if new else "pass", "mode": "t1-baseline", "baseline_sha256": baseline["sha256"], "new_failures": new,
+            "blind_spots": {"count": len(base), "names": sorted(base)},
+            "baseline_not_failing": sorted(base - set(failing)),   # fixed, removed or renamed: reported, never a pass condition
+            "nopack_expected": [{"test": t, "observed_failing": t in failing, "why": "expected: catalog step"} for t in NOPACK_EXPECTED],
+            "note": BASELINE_NOTE}
+
+
+def go_test(tree, diff, cache, packages=("./internal/...",), timeout=1800, subset=None, baseline=None, json_out=False):
     """`go test -short` of the clone's packages with the diff applied (same hermetic environment). {"result": "pass"|"fail"|"error", ...}.
 
     subset (a load_subset document): the go/-closed mode. Only go/ is copied (the run cannot read migration/, RISKS.md or any other
@@ -250,6 +325,9 @@ def go_test(tree, diff, cache, packages=("./internal/...",), timeout=1800, subse
     tests outside the list (those that need files outside go/) are not judged. A listed test that is skipped or missing fails."""
     p = CL.pins()
     t0 = time.time()
+    if baseline is not None and subset is not None:
+        return {"result": "error", "error": "a T1 baseline judges the full go test; it cannot be combined with a go/-closed subset",
+                "packages": list(packages)}
     try:
         check_diff(diff)
     except DiffRefused as e:
@@ -281,12 +359,22 @@ def go_test(tree, diff, cache, packages=("./internal/...",), timeout=1800, subse
                     "subset_sha256": subset["sha256"], "subset_tests": len(subset["tests"]), "failed": bad[:50], "n_failed": len(bad),
                     "outside_subset_failed": sum(1 for t, a in ev.items() if a == "fail" and t not in set(subset["tests"])),
                     "tail": "" if not bad else (r.stderr or "")[-1500:], "seconds": round(time.time() - t0, 2)}
-        cmd = _jail(["go", "test", "-short", "-count=1"] + list(packages))
+        json_mode = baseline is not None or json_out   # baseline mode (and make_baseline): the same run with -json, judged by name
+        cmd = _jail(["go", "test"] + (["-json"] if json_mode else []) + ["-short", "-count=1"] + list(packages))
         try:
             r = subprocess.run(cmd, cwd=os.path.join(work, p["module_dir"]), env=_env(goroot(), cache), capture_output=True, text=True,
                                timeout=timeout, stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
             return {"result": "error", "error": "timeout", "packages": list(packages), "seconds": round(time.time() - t0, 2)}
+        if json_mode:
+            failing = failing_tests(r.stdout)
+            if r.returncode != 0 and not failing:   # a crash or a vet/setup error that names nothing: never a pass
+                return {"result": "error", "error": "go test exited %d with no failing test or package in its -json output" % r.returncode,
+                        "packages": list(packages), "tail": (r.stdout + r.stderr)[-1500:], "seconds": round(time.time() - t0, 2)}
+            res = judge_baseline(failing, baseline) if baseline is not None else {"result": "pass" if r.returncode == 0 else "fail"}
+            res.update(packages=list(packages), failing=failing, failed=failing[:50], seconds=round(time.time() - t0, 2),
+                       tail="" if res["result"] == "pass" else (r.stderr or "")[-1500:])
+            return res
         failed = sorted(set(re.findall(r"^(?:FAIL|---\s*FAIL:?)\s+(\S+)", r.stdout, re.M)))
         return {"result": "pass" if r.returncode == 0 else "fail", "packages": list(packages), "failed": failed,
                 "tail": "" if r.returncode == 0 else (r.stdout + r.stderr)[-3000:], "seconds": round(time.time() - t0, 2)}
