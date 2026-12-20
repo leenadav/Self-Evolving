@@ -100,5 +100,115 @@ class AtomMap(unittest.TestCase):
         self.assertEqual(FA.to_profile("t", rule)[0], doc)
 
 
+class PayloadAndTlv(unittest.TestCase):
+    """FRAME-1 payload=True and menu rev 6 tlv=True (both opt-in; off = unchanged)."""
+
+    def test_payload_tcp_clause_keeps_end_and_length_atoms_and_equals_fable_at_every_length(self):
+        rule = [(("tr", "tcp"), ("b", 0, frozenset({1})), ("b", 5, frozenset({9})), ("e", 0, frozenset({10})), ("lmax", 30))]
+        doc, log = FA.to_profile("t", rule, payload=True)
+        self.assertEqual(len(doc["clauses"]), 1)
+        c = doc["clauses"][0]
+        self.assertEqual((c["transport"], c["frame"]), ("tcp", "payload"))
+        self.assertEqual(sorted(x["a"] for x in c["atoms"]), ["eq", "eq", "eq", "len_le"])   # nothing framed out
+        self.assertTrue(FA.exact(log))
+        prof = C.canonical(doc)
+        rnd = random.Random(11)
+        for _ in range(3000):
+            n = rnd.randrange(6, 40)
+            m = bytes(rnd.choice([1, 9, 10, rnd.randrange(256)]) for _ in range(n))
+            self.assertEqual(C.matches(prof, "tcp", m), all(core.holds(a, m, "tcp") for a in rule[0]), m.hex())
+
+    def test_payload_lenfield_is_exact_not_hull(self):
+        rule = [(("tr", "tcp"), ("b", 0, frozenset({1})), ("b", 3, frozenset({4})), ("lf", 1, 2, "big", 0, "eq"))]
+        doc, log = FA.to_profile("t", rule, payload=True)
+        self.assertTrue(FA.exact(log))
+        prof = C.canonical(doc)
+        m = bytes([1, 0, 4, 4])
+        self.assertTrue(C.matches(prof, "tcp", m))
+        self.assertFalse(C.matches(prof, "tcp", m + b"\x07"))   # whole direction: field == len, as Fable's lf eq
+
+    def test_payload_clause_refused_by_the_hold_rule_is_dropped_and_logged(self):
+        rule = [(("tr", "tcp"), ("b", 0, frozenset({1})), ("e", 0, frozenset({10}))),            # 1 fixed byte: refused
+                (("tr", "tcp"), ("b", 0, frozenset({1, 2})), ("b", 4, frozenset({3})), ("b", 7, frozenset({5})))]  # in + 2 eq
+        doc, log = FA.to_profile("t", rule, payload=True)
+        self.assertEqual(len(doc["clauses"]), 1)
+        refused = [x for x in log if x["status"] == "refused"]
+        self.assertEqual(len(refused), 1)
+        self.assertIn("at least 2 bytes fixed", refused[0]["note"])
+        self.assertFalse(FA.exact(log))
+        C.canonical(doc)
+        doc, log = FA.to_profile("t", rule[:1], payload=True)
+        self.assertEqual(doc["clauses"], [])                       # never a match-all payload clause
+        orig = FA.atom
+        FA.atom = lambda a: ([{"a": "no-such-atom"}], "exact", None)   # another ProfileError: kept for the caller's canonical
+        try:
+            doc, log = FA.to_profile("t", [(("tr", "tcp"), ("b", 0, frozenset({1})))], payload=True)
+            self.assertEqual(len(doc["clauses"]), 1)
+            self.assertNotIn("refused", [x["status"] for x in log])
+            with self.assertRaises(C.ProfileError):
+                C.canonical(doc)                                    # refused by the caller, as with payload off
+        finally:
+            FA.atom = orig
+
+    def test_payload_clause_over_the_atom_cap_is_left_to_the_caller(self):
+        conj = (("tr", "tcp"),) + tuple(("b", k, frozenset({k})) for k in range(64)) + (("e", 0, frozenset({1})),)
+        doc, log = FA.to_profile("t", [conj], payload=True)
+        self.assertEqual(len(doc["clauses"]), 1)                   # 65 atoms: not dropped, no crash
+        with self.assertRaisesRegex(C.ProfileError, "1..64 atoms"):
+            C.canonical(doc)
+
+    def test_payload_split_short_splits_tcp_like_udp_and_refuses_short_intervals(self):
+        rule = [(("tr", "tcp"), ("b", 0, frozenset({1})), ("b", 2, frozenset({3})), ("b", 9, frozenset({7})))]
+        doc, log = FA.to_profile("t", rule, split_short=True, payload=True)
+        self.assertTrue(all(c["frame"] == "payload" and c["transport"] == "tcp" for c in doc["clauses"]))
+        self.assertIn("tcp: 4 length intervals", [x["note"] for x in log])
+        # refused: [0, 0] (a payload has >= 1 byte: unsatisfiable bounds) and [1, 2] (only byte 0 readable: 1 fixed byte), so
+        # a 1- or 2-byte TCP payload never matches where Fable's vacuous reading would: tighter, logged
+        self.assertEqual(len([x for x in log if x["status"] == "refused"]), 2)
+        self.assertEqual(len(doc["clauses"]), 2)
+        prof = C.canonical(doc)
+        rnd = random.Random(3)
+        for _ in range(3000):
+            n = rnd.randrange(3, 14)
+            m = bytes(rnd.choice([1, 3, 7, rnd.randrange(256)]) for _ in range(n))
+            self.assertEqual(C.matches(prof, "tcp", m), all(core.holds(a, m, "tcp") for a in rule[0]), m.hex())
+
+    def test_off_is_unchanged(self):
+        rules = [[(("tr", "tcp"), ("b", 0, frozenset({1})), ("lmax", 20), ("e", 0, frozenset({4})))],
+                 [(("b", 0, frozenset({1})), ("lf", 1, 2, "big", 0, "eq"), ("tlv", ()))],
+                 [(("tr", "udp"), ("b", 0, frozenset({1, 2})), ("b", 5, frozenset({9})))]]
+        for rule in rules:
+            for sp in (False, True):
+                self.assertEqual(FA.to_profile("t", rule, split_short=sp), FA.to_profile("t", rule, split_short=sp, tlv=False,
+                                                                                         payload=False))
+        doc, log = FA.to_profile("t", rules[1])
+        self.assertIn(("tlv", "dropped"), [(x["kind"], x["status"]) for x in log])
+
+    def test_tlv_option_maps_through_the_converter(self):
+        import types
+        stub = types.ModuleType("tlv_convert")
+
+        def to_tlv(a):
+            if a[1] == "bad":
+                raise ValueError("not expressible")
+            return {"a": "tlv", "stub": True}
+        stub.to_tlv = to_tlv
+        saved = sys.modules.get("tlv_convert")
+        sys.modules["tlv_convert"] = stub
+        try:
+            doc, log = FA.to_profile("t", [(("tr", "udp"), ("b", 0, frozenset({1})), ("tlv", "ok"))], tlv=True)
+            self.assertIn({"a": "tlv", "stub": True}, doc["clauses"][0]["atoms"])
+            doc, log = FA.to_profile("t", [(("tr", "udp"), ("b", 0, frozenset({1})), ("tlv", "bad"))], tlv=True)
+            self.assertIn(("tlv", "dropped", "tlv: not expressible"), [(x["kind"], x["status"], x["note"]) for x in log])
+            doc, log = FA.to_profile("t", [(("tr", "tcp"), ("b", 0, frozenset({1})), ("tlv", "ok"))], tlv=True)
+            self.assertNotIn("tlv", [x["a"] for x in doc["clauses"][0]["atoms"]])   # tcp without lenfield: framed out
+            self.assertIn(("tlv", "framed"), [(x["kind"], x["status"]) for x in log])
+        finally:
+            if saved is None:
+                sys.modules.pop("tlv_convert", None)
+            else:
+                sys.modules["tlv_convert"] = saved
+
+
 if __name__ == "__main__":
     unittest.main()

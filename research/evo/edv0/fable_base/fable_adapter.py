@@ -111,17 +111,75 @@ def split_by_length(ats):
     return out
 
 
-def to_profile(label, rule, transports=("tcp", "udp"), split_short=False):
-    """(doc, log). log = list of {"clause", "kind", "status", "note"}; doc["clauses"] may be empty (nothing expressible)."""
+def tlv_atom(a):
+    """(profile/1 atoms, status, note) for a fable_dev tlv* atom: the menu rev 6 tlv atom (profile1/tlv_convert.py, Synthesis
+    lane), exact, or dropped with the converter's reason."""
+    _profile1_path()
+    try:
+        from tlv_convert import to_tlv
+    except ImportError:
+        raise RuntimeError("tlv=True needs profile1/tlv_convert.py (menu rev 6, PR 533)")
+    try:
+        return [to_tlv(a)], "exact", None
+    except ValueError as ex:
+        return [], "dropped", "tlv: %s" % ex
+
+
+def _profile1_path():
+    import os
+    import sys
+    p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "profile1")
+    if p not in sys.path:
+        sys.path.append(p)
+
+
+def refuse_payload(doc, log):
+    """FRAME-1 (payload=True): drop every payload clause that compile.canonical refuses (the FRAME_DESIGN rev 1 hold rule: fewer
+    than 2 bytes fixed by start-anchored bytes/eq atoms inside the first 24, one byte fixed to two values; or length bounds
+    that admit no payload), logged "refused". The same rule for every entrant: canonical decides, not the adapter. Any other
+    ProfileError leaves the clause in place for the caller's own canonical() (as with payload off)."""
+    _profile1_path()
+    import compile as C
+    kept, out = [], list(log)
+    for c in doc["clauses"]:
+        if c.get("frame") == "payload":
+            try:
+                C.canonical({"schema": PROFILE_SCHEMA, "label": doc["label"], "lookup": [], "clauses": [c]})
+            except C.ProfileError as ex:
+                if not str(ex).startswith("a payload clause"):
+                    # not a payload rule (e.g. a clause over the 64-atom cap): keep the clause, so the caller's canonical() of
+                    # the whole profile refuses it exactly as with payload off ("canonical refused"); never dropped silently
+                    kept.append(c)
+                    continue
+                out.append({"clause": None, "kind": "*", "status": "refused", "note": "payload clause: %s" % ex})
+                continue
+        kept.append(c)
+    return dict(doc, clauses=kept), out
+
+
+def to_profile(label, rule, transports=("tcp", "udp"), split_short=False, tlv=False, payload=False):
+    """(doc, log). log = list of {"clause", "kind", "status", "note"}; doc["clauses"] may be empty (nothing expressible).
+    tlv=True (menu rev 6, opt-in): tlv* atoms map to profile/1 tlv atoms instead of being dropped; a TCP clause without a
+    lenfield (and without payload=True) leaves them out ("framed"), since they read the whole payload.
+    payload=True (FRAME-1, opt-in): every TCP clause gets "frame": "payload" (judged on the whole client direction, as Fable
+    reads a TCP payload): nothing is framed out on TCP, a lenfield is an exact length atom (as Fable's lf eq), split_short splits
+    such clauses like UDP ones, and a clause canonical refuses (hold rule, unsatisfiable bounds) is dropped and logged "refused".
+    Both off (default): the output is unchanged."""
+    doc, log = _to_profile(label, rule, transports, split_short, tlv, payload)
+    return refuse_payload(doc, log) if payload else (doc, log)
+
+
+def _to_profile(label, rule, transports, split_short, tlv, payload):
     if split_short:
-        doc, log = to_profile(label, rule, transports)
+        doc, log = _to_profile(label, rule, transports, False, tlv, payload)
         clauses, extra = [], []
         for c in doc["clauses"]:
-            if c["transport"] == "udp" and not any(x["a"] == "lenfield" for x in c["atoms"]):
+            if (c["transport"] == "udp" or c.get("frame") == "payload") and not any(x["a"] == "lenfield" for x in c["atoms"]):
                 parts = split_by_length(c["atoms"])
-                clauses += [{"transport": "udp", "atoms": a} for a in parts]
+                clauses += [dict({"transport": c["transport"], "atoms": a}, **({"frame": "payload"} if c.get("frame") else {}))
+                            for a in parts]
                 if len(parts) > 1:
-                    extra.append({"clause": None, "kind": "split", "status": "exact", "note": "udp: %d length intervals" % len(parts)})
+                    extra.append({"clause": None, "kind": "split", "status": "exact", "note": "%s: %d length intervals" % (c["transport"], len(parts))})
             else:
                 clauses.append(c)
                 lo0 = max([x["n"] for x in c["atoms"] if x["a"] == "len_ge"] or [0])
@@ -142,13 +200,19 @@ def to_profile(label, rule, transports=("tcp", "udp"), split_short=False):
             if a[0] == "tr":
                 log.append({"clause": i, "kind": "tr", "status": "exact", "note": None})
                 continue
-            out, st, note = atom(a)
+            out, st, note = tlv_atom(a) if tlv and a[0].startswith("tlv") else atom(a)
             log.append({"clause": i, "kind": a[0], "status": st, "note": note})
             ats += out
         for t in ts:
             cats = ats
+            if t == "tcp" and payload:
+                if cats:
+                    clauses.append({"transport": t, "frame": "payload", "atoms": cats})
+                else:
+                    log.append({"clause": i, "kind": "*", "status": "dropped", "note": "clause empty on %s (would match everything)" % t})
+                continue
             if t == "tcp" and not any(x["a"] == "lenfield" for x in ats):
-                bad = [x for x in ats if x["a"] == "len_le" or x.get("at") == "end"]
+                bad = [x for x in ats if x["a"] in ("len_le", "tlv") or x.get("at") == "end"]
                 for x in bad:
                     log.append({"clause": i, "kind": x["a"], "status": "framed", "note": "tcp without lenfield"})
                 cats = [x for x in ats if x not in bad]
