@@ -139,6 +139,13 @@ class PayloadAndTlv(unittest.TestCase):
         C.canonical(doc)
         doc, log = FA.to_profile("t", rule[:1], payload=True)
         self.assertEqual(doc["clauses"], [])                       # never a match-all payload clause
+        orig = FA.atom
+        FA.atom = lambda a: ([{"a": "no-such-atom"}], "exact", None)   # a mapping bug is raised, never dropped as "refused"
+        try:
+            with self.assertRaises(C.ProfileError):
+                FA.to_profile("t", [(("tr", "tcp"), ("b", 0, frozenset({1})))], payload=True)
+        finally:
+            FA.atom = orig
 
     def test_payload_split_short_splits_tcp_like_udp_and_refuses_short_intervals(self):
         rule = [(("tr", "tcp"), ("b", 0, frozenset({1})), ("b", 2, frozenset({3})), ("b", 9, frozenset({7})))]

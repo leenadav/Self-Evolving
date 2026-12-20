@@ -145,6 +145,8 @@ def refuse_payload(doc, log):
             try:
                 C.canonical({"schema": PROFILE_SCHEMA, "label": doc["label"], "lookup": [], "clauses": [c]})
             except C.ProfileError as ex:
+                if not str(ex).startswith("a payload clause"):   # only the payload rules drop a clause; anything else is a bug
+                    raise
                 out.append({"clause": None, "kind": "*", "status": "refused", "note": "payload clause: %s" % ex})
                 continue
         kept.append(c)
