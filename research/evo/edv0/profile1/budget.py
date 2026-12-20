@@ -18,6 +18,10 @@ framed package, and runs it with `go test -run TestP1Budget -bench BenchmarkP1` 
               (the ft cap); in each clause three atoms hold on the whole datagram and the fourth fails only at its end
   p1-worst-g  (menu rev 5) UDP, 65,536-byte zero datagram, 16 clauses x 64 kif atoms (all keys match) x 16 consequents (the
               kif caps) of 49..64-byte zero runs; each clause fails only in its last atom
+  p1-worst-t  (menu rev 6) UDP, 65,535 zero bytes and 0xff, 16 clauses x 4 tlv atoms (the tlv cap) of 4 grammars x 3 starts (the
+              caps): no grammar tiles at any start, and each start reads up to the last byte before it fails
+  p1-worst-u  (menu rev 6) UDP, 65,536 zero bytes, 16 clauses x 4 tlv atoms of 4 grammars that all tile with one node a record
+              (65,536 nodes under the 1-byte code): each clause builds the 4 trees, three atoms visit every node, the fourth fails
   p1-worst-e  (menu rev 3) UDP, a ~61.5 KiB zlib datagram inflating to depth-63 JSON of 4,096-byte numbers, 16 clauses of one
               js zlib atom each (depth 63/64, num 4096..4089); every atom inflates and scans it all, then fails
   p1-worst-p  (FRAME-1) TCP, a PAYLOAD_MAX-byte (16,384) text turn at bracket depth 60 fed in 1,024-byte segments, 16 payload
@@ -321,6 +325,41 @@ def profile_p(d):
                                                 for c in p["clauses"]])
 
 
+TLV_GS = [{"s": [0, 1, 2], "tw": 0, "le": le, "incl": 0, "pad": 1} for le in ("1", "2b", "2l", "4b")]  # 4 grammars x 3 starts: the caps
+
+
+def payload_t():
+    """(menu rev 6) 65,535 zero bytes and one 0xff: under 1-, 2- and 4-byte length codes every start reads zero-length records
+    up to the last byte, whose record then overruns the datagram (or lacks its length field), so no grammar tiles at any start."""
+    return bytes(MAXB - 1) + b"\xff"
+
+
+def profile_t():
+    """16 clauses x 4 tlv atoms (64 = the tlv cap) of the same 4 grammars (the profile and atom caps) of 3 starts: L, M and N
+    hold vacuously because nothing tiles and the tlv atom fails, after each grammar read all its starts to the last byte."""
+    clauses = [{"transport": "udp", "atoms": [
+        {"a": "tlv", "k": "L", "gs": TLV_GS, "path": [-1], "ns": [c]}, {"a": "tlv", "k": "M", "gs": TLV_GS, "path": [], "n": c},
+        {"a": "tlv", "k": "N", "gs": TLV_GS, "path": [], "ns": [c]}, {"a": "tlv", "k": "tlv", "gs": TLV_GS}]} for c in range(16)]
+    return {"schema": C.SCHEMA, "label": "p1-worst-t", "clauses": clauses, "lookup": []}
+
+
+def payload_u():
+    """(menu rev 6) 65,536 zero bytes: every grammar of profile_u tiles at its first start, one node per record (65,536
+    zero-length records under the 1-byte code, 32,768 and 16,384 under the 2- and 4-byte codes)."""
+    return bytes(MAXB)
+
+
+def profile_u():
+    """16 clauses x 4 tlv atoms of the same 4 grammars: B, K and L hold after the clause built the 4 trees and each atom visited
+    every node of all 4; N fails on the record count, so every clause is evaluated."""
+    clauses = [{"transport": "udp", "atoms": [
+        {"a": "tlv", "k": "B", "gs": TLV_GS, "path": [""], "j": 0, "vs": [c]},
+        {"a": "tlv", "k": "K", "gs": TLV_GS, "path": [], "tags": ["", "%02x" % c]},
+        {"a": "tlv", "k": "L", "gs": TLV_GS, "path": [""], "ns": [0, c + 1]},
+        {"a": "tlv", "k": "N", "gs": TLV_GS, "path": [], "ns": [c + 1]}]} for c in range(16)]
+    return {"schema": C.SCHEMA, "label": "p1-worst-u", "clauses": clauses, "lookup": []}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tree", required=True)
@@ -337,7 +376,9 @@ def main(argv=None):
     dg = payload_g()
     dp = payload_p()
     profs = [C.canonical(profile_a(da)), C.canonical(profile_b()), C.canonical(profile_c()), C.canonical(profile_d(keys)),
-             C.canonical(profile_e()), C.canonical(profile_f(df)), C.canonical(profile_g()), C.canonical(profile_p(dp))]
+             C.canonical(profile_e()), C.canonical(profile_f(df)), C.canonical(profile_g()), C.canonical(profile_p(dp)),
+             C.canonical(profile_t()), C.canonical(profile_u())]
+    dt, du = payload_t(), payload_u()
     want = {"a": C.matches(profs[0], "udp", da), "b": C.matches(profs[1], "udp", db),
             "c": C.matches(profs[2], "tcp", dc), "cprefix": C.matches(profs[2], "tcp", dc[:24]),
             "d": C.matches(profs[3], "udp", dd),
@@ -353,6 +394,11 @@ def main(argv=None):
     pft = [x for x in profs[7]["clauses"][0]["atoms"] if x["a"] == "ft"]
     assert [x["k"] for x in pft] == ["bigram", "bal", "keys", "ushape"] and profs[7]["clauses"][0]["atoms"][-1] == pft[-1]
     assert not want["p"] and all(C.ft_holds(x, dp) for x in pft[:3])
+    want["t"], want["u"] = C.matches(profs[8], "udp", dt), C.matches(profs[9], "udp", du)
+    for i, d, last in ((8, dt, "tlv"), (9, du, "N")):  # the failing atom is evaluated last; the others hold on the whole datagram
+        ac = profs[i]["clauses"][0]["atoms"]
+        assert ac[-1]["k"] == last and all(C.tlv_holds(x, d) for x in ac[:-1]) and not C.tlv_holds(ac[-1], d)
+    assert not want["t"] and not want["u"]
     fc = profs[5]["clauses"][0]["atoms"]
     assert [x["k"] for x in fc] == ["bigram", "bal", "keys", "ushape"]  # the failing atom is evaluated last
     assert not want["f"] and all(C.ft_holds(x, df) for x in fc[:3])
@@ -367,6 +413,7 @@ def main(argv=None):
         t = f.read()
     for k, v in {"GA": C.gid("p1-worst-a"), "GB": C.gid("p1-worst-b"), "GC": C.gid("p1-worst-c"), "GD": C.gid("p1-worst-d"), "GE": C.gid("p1-worst-e"), "GF": C.gid("p1-worst-f"), "GG": C.gid("p1-worst-g"), "WANTG": str(want["g"]).lower(),
                  "GP": C.gid("p1-worst-p"), "PHEX": "".join("\\x%02x" % b for b in dp), "WANTP": str(want["p"]).lower(),
+                 "GT": C.gid("p1-worst-t"), "GU": C.gid("p1-worst-u"), "WANTT": str(want["t"]).lower(), "WANTU": str(want["u"]).lower(),
                  "FHEX": "".join("\\x%02x" % b for b in df), "WANTF": str(want["f"]).lower(),
                  "EHEX": "".join("\\x%02x" % b for b in de), "WANTE": str(want["e"]).lower(), "JSCASES": go_js_cases(jcases),
                  "MAXB": str(MAXB), "WANTD": str(want["d"]).lower(),
@@ -391,7 +438,7 @@ def main(argv=None):
     print(json.dumps({k: res[k] for k in ("ok", "bench", "cost_bound", "reference", "tv_cases", "tv_cases_true", "js_cases",
                                           "js_cases_true")},
                      indent=1, sort_keys=True))
-    return 0 if res["ok"] and len(bench) == 10 else 1
+    return 0 if res["ok"] and len(bench) == 12 else 1
 
 
 if __name__ == "__main__":

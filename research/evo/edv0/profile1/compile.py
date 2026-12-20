@@ -233,6 +233,8 @@ def _atom(a):
         return _ft_atom(a)
     if k == "kif":
         return _kif_atom(a)
+    if k == "tlv":
+        return _tlv_atom(a)
     raise ProfileError("unknown atom %r" % k)
 
 
@@ -361,6 +363,89 @@ def _ft_atom(a):
     return out
 
 
+# menu rev 6 (TLV-1): "tlv", the nested tag-length-value group of the fable_dev learner (fable_dev/m_tlv.py, conservative menu of
+# fable_dev/plain.py: fixed-width length fields, starts as offsets, never keyed by the transport). Every grammar, address, tag,
+# length, byte and count is a per-rule parameter; nothing is enumerated here.
+TLV_KINDS = ("B", "K", "L", "M", "N", "T", "X", "g", "tlv")
+TLV_LES = ("1", "2b", "2l", "4b", "4l")  # fable_dev/plain.py FIXED_LES (the top-bit escape code "v" is not in the menu)
+TLV_DEPTH = 8  # fable_dev/m_tlv.py DEPTH: nesting levels of the tree
+TLV_MAX_STARTS, TLV_MAX_GS, TLV_MAX_SET, TLV_MAX_ATOMS = 3, 4, 256, 64  # starts per grammar; aliases per atom; set size; per profile
+TLV_MAX_GRAMMARS = 4  # distinct grammars per profile (each is parsed once per clause evaluation; fable-b0's rules use <= 3)
+
+
+def _tlv_tag(h, what):
+    if not isinstance(h, str) or not re.fullmatch(r"(?:[0-9a-f]{2}){0,2}", h):
+        raise ProfileError("tlv.%s must be 0..2 lowercase hex bytes, got %r" % (what, h))
+    return h
+
+
+def _tlv_grammar(g):
+    if not isinstance(g, dict) or set(g) - {"s", "tw", "le", "incl", "pad"}:
+        raise ProfileError("a tlv grammar is an object with keys s, tw, le, incl, pad")
+    s = g.get("s")
+    if (not isinstance(s, list) or not 1 <= len(s) <= TLV_MAX_STARTS
+            or [_int(x, 0, MAX_OFFSET, "tlv.s") for x in s] != sorted(set(s))):
+        raise ProfileError("tlv grammar s must list 1..%d strictly increasing offsets 0..%d" % (TLV_MAX_STARTS, MAX_OFFSET))
+    if g.get("le") not in TLV_LES:
+        raise ProfileError("tlv grammar le must be one of %s" % (TLV_LES,))
+    pad = g.get("pad")
+    if pad not in (1, 2, 4) or isinstance(pad, bool):
+        raise ProfileError("tlv grammar pad must be 1, 2 or 4")
+    return {"s": list(s), "tw": _int(g.get("tw"), 0, 2, "tlv.tw"), "le": g["le"], "incl": _int(g.get("incl"), 0, 1, "tlv.incl"),
+            "pad": pad}
+
+
+def _tlv_atom(a):
+    kind = a.get("k")
+    if kind not in TLV_KINDS:
+        raise ProfileError("tlv.k must be one of %s" % (TLV_KINDS,))
+    gs = a.get("gs")
+    if not isinstance(gs, list) or not 1 <= len(gs) <= TLV_MAX_GS:
+        raise ProfileError("tlv.gs must list 1..%d grammars" % TLV_MAX_GS)
+    out = {"a": "tlv", "k": kind, "gs": sorted({_key(g): g for g in map(_tlv_grammar, gs)}.values(), key=_key)}
+    if kind == "g":
+        cs = a.get("c")
+        if not isinstance(cs, list) or not 1 <= len(cs) <= TLV_MAX_SET or any(not isinstance(c, list) or len(c) != 2 for c in cs):
+            raise ProfileError("tlv g.c must list 1..%d [parent, tag] keys (parent null = top level)" % TLV_MAX_SET)
+        out["c"] = sorted({_key(c): c for c in ([None if p is None else _tlv_tag(p, "c"), _tlv_tag(t, "c")] for p, t in cs)}.values(),
+                          key=_key)
+        return out
+    if kind == "tlv":
+        return out
+    path = a.get("path")
+    if not isinstance(path, list) or len(path) > TLV_DEPTH:
+        raise ProfileError("tlv.path must list 0..%d steps" % TLV_DEPTH)
+    steps = []
+    for i, st in enumerate(path):
+        if isinstance(st, str):
+            steps.append(_tlv_tag(st, "path"))
+        elif kind in ("X", "L", "B", "T") and i == len(path) - 1:
+            steps.append(_int(st, -256, 255, "tlv.path index"))
+        else:
+            raise ProfileError("tlv.path: an index step may only end the path of X, L, B or T")
+    if kind == "T" and (not steps or not isinstance(steps[-1], int)):
+        raise ProfileError("tlv T.path must end with an index step")
+    out["path"] = steps
+    if kind in ("L", "N"):
+        vs = a.get("ns")
+        if not isinstance(vs, list) or not 1 <= len(vs) <= TLV_MAX_SET:
+            raise ProfileError("tlv %s.ns must list 1..%d values" % (kind, TLV_MAX_SET))
+        out["ns"] = sorted({_int(v, 0, (1 << 32) - 1, "tlv.ns") for v in vs})
+    elif kind == "B":
+        vs = a.get("vs")
+        if not isinstance(vs, list) or not 1 <= len(vs) <= TLV_MAX_SET:
+            raise ProfileError("tlv B.vs must list 1..%d bytes" % TLV_MAX_SET)
+        out["j"], out["vs"] = _int(a.get("j"), 0, 1 << 16, "tlv.j"), sorted({_int(v, 0, 255, "tlv.vs") for v in vs})
+    elif kind in ("T", "K"):
+        ts = a.get("tags")
+        if not isinstance(ts, list) or not 1 <= len(ts) <= TLV_MAX_SET:
+            raise ProfileError("tlv %s.tags must list 1..%d tags" % (kind, TLV_MAX_SET))
+        out["tags"] = sorted({_tlv_tag(t, "tags") for t in ts})
+    elif kind == "M":
+        out["n"] = _int(a.get("n"), 0, 1 << 20, "tlv.n")
+    return out
+
+
 def _key(x):
     return json.dumps(x, sort_keys=True, separators=(",", ":"))
 
@@ -420,6 +505,10 @@ def canonical(prof):
         raise ProfileError("at most %d text/json/tv/js atoms per profile" % MAX_DECODE_ATOMS)
     if sum(a["a"] == "ft" for c in out["clauses"] for a in c["atoms"]) > FT_MAX_ATOMS:
         raise ProfileError("at most %d ft atoms per profile" % FT_MAX_ATOMS)
+    if sum(a["a"] == "tlv" for c in out["clauses"] for a in c["atoms"]) > TLV_MAX_ATOMS:
+        raise ProfileError("at most %d tlv atoms per profile" % TLV_MAX_ATOMS)
+    if len({_key(g) for c in out["clauses"] for a in c["atoms"] if a["a"] == "tlv" for g in a["gs"]}) > TLV_MAX_GRAMMARS:
+        raise ProfileError("at most %d distinct tlv grammars per profile" % TLV_MAX_GRAMMARS)
     if _lookup_bytes(out) > MAX_LOOKUP_BYTES:
         raise ProfileError("lookup entries exceed %d bytes in all (TCP entries count their first %d bytes)"
                            % (MAX_LOOKUP_BYTES, LOOKAHEAD))
@@ -446,7 +535,8 @@ def cost_bound(prof, max_bytes=65536):
     dec = sum(a["a"] in DECODE_ATOMS for a in atoms)
     fts = [a for a in atoms if a["a"] == "ft"]
     kifs = [a for a in atoms if a["a"] == "kif"]
-    fixed = len(atoms) - dec - len(fts) - len(kifs)
+    tlvs = [a for a in atoms if a["a"] == "tlv"]
+    fixed = len(atoms) - dec - len(fts) - len(kifs) - len(tlvs)
     inflate = sum(a["a"] in ("tv", "js") and a["t"] in ("zlib", "deflate") for a in atoms)  # reads input, writes, scans <= TV_CAP
     shape = sum(a["a"] == "js" for a in atoms)
     # menu rev 3: a js atom scans the decoded document once more; with keys_hex each top-level key is binary-searched in the
@@ -467,6 +557,13 @@ def cost_bound(prof, max_bytes=65536):
     # one length compare
     one += sum(1 + sum(1 + {"len": 0, "b": 1, "lf": t.get("w", 0), "z": t.get("hi", 0) - t.get("lo", 0), "sum": t.get("r", 0)}[t["c"]]
                        for t in a["then"]) for a in kifs)
+    # menu rev 6: a clause builds each distinct grammar's tree once per evaluation (the Go clause owns a p1TLVCache). The header
+    # bytes of one tree are disjoint, so scanning a start reads each byte at most once (|s| starts at most), storing the tiling
+    # start's records and scanning and storing every value below them read each byte at most 3 times more; each atom then walks,
+    # per grammar of its own, at most one node a byte (1)
+    for c in prof["clauses"]:
+        gk = {_key(g): g for a in c["atoms"] if a["a"] == "tlv" for g in a["gs"]}
+        one += (sum(len(g["s"]) + 3 for g in gk.values()) + sum(len(a["gs"]) for a in c["atoms"] if a["a"] == "tlv")) * max_bytes
     out = {"max_bytes": max_bytes, "decode_atoms": dec, "fixed_atoms": fixed, "lookup_bytes": _lookup_bytes(prof),
            "byte_visits_per_evaluation": one, "udp_byte_visits_per_datagram": 2 * one}
     if shape:  # menu rev 3 only: a profile without js gets the same report bytes as before
@@ -475,6 +572,8 @@ def cost_bound(prof, max_bytes=65536):
         out["ft_atoms"] = len(fts)
     if kifs:  # menu rev 5 only, likewise
         out["kif_atoms"] = len(kifs)
+    if tlvs:  # menu rev 6 only, likewise
+        out["tlv_atoms"] = len(tlvs)
     return out
 
 
@@ -836,6 +935,8 @@ def atom_holds(a, d):
         return ft_holds(a, d)
     if k == "kif":
         return kif_holds(a, d)
+    if k == "tlv":
+        return tlv_holds(a, d)
     raise ValueError(k)
 
 
@@ -1050,6 +1151,133 @@ def ft_holds(a, d):
     raise ValueError(k)
 
 
+# ------------------------------------------------------------------- menu rev 6: tlv (fable_dev nested tag-length-value group)
+def _tlv_parse(m, p, end, tw, le, incl, pad, base):
+    """fable_dev m_tlv.parse (fixed-width length codes): records of m[p:end] as (tag, value_start, value_end), or None when the
+    region does not tile exactly."""
+    out = []
+    while p < end:
+        q = p + tw
+        if le == "1":
+            if q >= end:
+                return None
+            n = m[q]
+            q += 1
+        else:
+            w = 2 if le[0] == "2" else 4
+            if q + w > end:
+                return None
+            n = int.from_bytes(m[q:q + w], "big" if le[1] == "b" else "little")
+            q += w
+        if incl:
+            n -= q - p
+            if n < 0:
+                return None
+        ve = q + n
+        if ve > end:
+            return None
+        out.append((m[p:p + tw], q, ve))
+        p = ve
+        if pad > 1:
+            r = (p - base) % pad
+            if r:
+                p += pad - r
+                if p > end:
+                    return None
+    return out
+
+
+def _tlv_nodes(m, b, e, g, base, depth):
+    """fable_dev m_tlv._nodes: nodes (tag, vb, ve, kids); kids None when the value does not tile or the depth limit is reached,
+    () when the value is empty."""
+    recs = _tlv_parse(m, b, e, g["tw"], g["le"], g["incl"], g["pad"], base)
+    if recs is None:
+        return None
+    out = []
+    for t, vb, ve in recs:
+        if vb == ve:
+            kids = ()
+        elif depth + 1 >= TLV_DEPTH:
+            kids = None
+        else:
+            kids = _tlv_nodes(m, vb, ve, g, vb, depth + 1)
+        out.append((t, vb, ve, kids))
+    return tuple(out)
+
+
+def _tlv_tree(g, m):
+    """fable_dev m_tlv.tree with starts as offsets: the tree read at the first start at which m tiles with >= 1 record."""
+    for s in g["s"]:
+        t = _tlv_nodes(m, s, len(m), g, s, 0) if 0 <= s < len(m) else None
+        if t:
+            return t
+    return None
+
+
+def _tlv_seqs(top, path):
+    groups = [top]
+    for t in path:
+        groups = [n[3] for grp in groups for n in grp if n[0] == t and n[3]]
+        if not groups:
+            break
+    return groups
+
+
+def _tlv_at(top, path):
+    if not path:
+        return []
+    last = path[-1]
+    if isinstance(last, int):
+        return [grp[last] for grp in _tlv_seqs(top, path[:-1]) if -len(grp) <= last < len(grp)]
+    return [n for grp in _tlv_seqs(top, path[:-1]) for n in grp if n[0] == last]
+
+
+def _tlv_ok_tree(top, keys):
+    stack = [(top, None)]
+    while stack:
+        grp, p = stack.pop()
+        for n in grp:
+            if (p, n[0]) in keys:
+                if n[3] is None:
+                    return False
+                if n[3]:
+                    stack.append((n[3], n[0]))
+    return True
+
+
+def tlv_holds(a, d):
+    """fable_dev m_tlv._h_* on payload d (the atom's alias grammars gs: tlv/g/X hold under SOME grammar that tiles d; L, B, T,
+    K, N, M must hold under EVERY grammar that tiles d and are vacuous when none does)."""
+    k = a["k"]
+    trees = [t for t in (_tlv_tree(g, d) for g in a["gs"]) if t is not None]
+    if k == "tlv":
+        return bool(trees)
+    if k == "g":
+        keys = {(None if p is None else bytes.fromhex(p), bytes.fromhex(t)) for p, t in a["c"]}
+        return any(_tlv_ok_tree(t, keys) for t in trees)
+    path = [bytes.fromhex(s) if isinstance(s, str) else s for s in a["path"]]
+    if k == "X":
+        return any(_tlv_at(t, path) for t in trees)
+    if k == "L":
+        ns = set(a["ns"])
+        return all(n[2] - n[1] in ns for t in trees for n in _tlv_at(t, path))
+    if k == "B":
+        j, vs = a["j"], set(a["vs"])
+        return all(not n[2] - n[1] > j or d[n[1] + j] in vs for t in trees for n in _tlv_at(t, path))
+    if k == "T":
+        tags = {bytes.fromhex(h) for h in a["tags"]}
+        return all(n[0] in tags for t in trees for n in _tlv_at(t, path))
+    seqs = [grp for t in trees for grp in _tlv_seqs(t, path)]
+    if k == "K":
+        tags = {bytes.fromhex(h) for h in a["tags"]}
+        return all(n[0] in tags for grp in seqs for n in grp)
+    if k == "N":
+        return all(len(grp) in set(a["ns"]) for grp in seqs)
+    if k == "M":
+        return all(len(grp) >= a["n"] for grp in seqs)
+    raise ValueError(k)
+
+
 def levenshtein_le2(a, b):
     if abs(len(a) - len(b)) > 2:
         return False
@@ -1179,6 +1407,24 @@ def go_atom(a, var="d"):
             var, a["k"], a.get("o", 0), a.get("n", 0), gs(bytes.fromhex(a.get("hex", ""))), ints(a.get("vs", [])), ints(ns), tl,
             "true" if a.get("lower") else "false", gs(bytes.fromhex(a.get("pairs", ""))), a.get("q", -1), a.get("e", -1),
             a.get("sep", 0), a.get("lvl", 0))
+    if k == "tlv":
+        def gq(h):
+            return '"%s"' % "".join("\\x%02x" % x for x in bytes.fromhex(h))
+
+        def ints(xs):
+            return "nil" if not xs else "[]int{%s}" % ", ".join(str(x) for x in xs)
+        gs = "[]p1TLVG{%s}" % ", ".join("{%s, %d, \"%s\", %s, %d}" % (ints(g["s"]), g["tw"], g["le"], "true" if g["incl"] else "false",
+                                                                     g["pad"]) for g in a["gs"])
+        path = a.get("path", [])
+        pl = "nil" if not path else "[]p1TLVStep{%s}" % ", ".join(
+            "{\"\", %d, true}" % st if isinstance(st, int) else "{%s, 0, false}" % gq(st) for st in path)
+        cs = a.get("c")
+        kl = "nil" if not cs else "[]p1TLVKey{%s}" % ", ".join(
+            "{%s, %s, %s}" % ("true" if par is None else "false", gq(par or ""), gq(t)) for par, t in cs)
+        tags = a.get("tags")
+        tl = "nil" if not tags else "[]string{%s}" % ", ".join(gq(t) for t in tags)
+        return 'p1TLV(%s, &tc, "%s", %s, %s, %s, %s, %d, %d, %s)' % (var, a["k"], gs, pl, kl, ints(a.get("ns", a.get("vs", []))),
+                                                             a.get("n", 0), a.get("j", 0), tl)
     raise ValueError(k)
 
 
@@ -1255,7 +1501,7 @@ def _clause_frame(c):
     lf = sorted({(a["o"], a["w"], a["e"], a["c"]) for a in c["atoms"] if a["a"] == "lenfield"}, key=lambda t: (-t[1], t[0], t[2], t[3]))
     if lf:
         return ("lenfield",) + lf[0]
-    bad = [a["a"] for a in c["atoms"] if a["a"] in ("len_le", "ft", "kif") + DECODE_ATOMS or a.get("at") == "end"]
+    bad = [a["a"] for a in c["atoms"] if a["a"] in ("len_le", "ft", "kif", "tlv") + DECODE_ATOMS or a.get("at") == "end"]
     if bad:
         raise ProfileError("a TCP clause without a lenfield cannot use %s (its frame has no end)" % sorted(set(bad)))
     need = [a["n"] for a in c["atoms"] if a["a"] == "len_ge"]
@@ -1344,7 +1590,9 @@ def render(profiles, routed, end_hooked=False):
         regs, udp_fns, tcp_units = [], [], []
         for i, c in enumerate(prof["clauses"]):
             body = " &&\n\t\t".join(go_atom(a) for a in c["atoms"])
-            L += ["func p1%sC%d(d []byte) bool {" % (g, i), "\treturn " + body, "}", ""]
+            tc = (["\tvar tc p1TLVCache // menu rev 6: one tree per grammar per evaluation", "\tdefer tc.release()"]
+                  if any(a["a"] == "tlv" for a in c["atoms"]) else [])
+            L += ["func p1%sC%d(d []byte) bool {" % (g, i)] + tc + ["\treturn " + body, "}", ""]
             if c["transport"] == "udp":
                 udp_fns.append("p1%sC%d" % (g, i))
                 regs.append("\tp1Rules = append(p1Rules, P1Rule{%s, \"udp\", p1%sC%d, p1%sC%d, nil})" % (lit, g, i, g, i))
@@ -1417,6 +1665,9 @@ def render(profiles, routed, end_hooked=False):
         L += [""] + GO_FT_HELPER.strip("\n").split("\n")  # menu rev 4; absent otherwise (default path byte-identical)
     if any(a["a"] == "kif" for p in profiles for c in p["clauses"] for a in c["atoms"]):
         L += [""] + GO_KIF_HELPER.strip("\n").split("\n")  # menu rev 5; absent otherwise (default path byte-identical)
+    if any(a["a"] == "tlv" for p in profiles for c in p["clauses"] for a in c["atoms"]):
+        L += [""] + GO_TLV_HELPER.strip("\n").split("\n")  # menu rev 6; absent otherwise (default path byte-identical)
+        L.insert(L.index('\t"io"') + 1, '\t"sync"')  # the arena pool; the import exists only with the helper
     payload = _has_payload(profiles)
     if payload:
         L += [""] + GO_PAYLOAD_HELPER.strip("\n").split("\n")  # FRAME-1; absent otherwise (default path byte-identical)
@@ -2131,6 +2382,365 @@ func p1FT(d []byte, k string, o, n int, hx string, vs, ns []int, toks []string, 
 		return p1FTBigram(d, q, e, ns)
 	}
 	return false
+}
+'''
+
+GO_TLV_HELPER = r'''
+// menu rev 6 (TLV-1): the tlv atom, the nested tag-length-value group of the fable_dev learner (conservative menu), ported byte
+// for byte from compile.tlv_holds. A tree is a flat arena of records; the children of a record are arena[kb:kb+kn], and ok is
+// false when its value does not tile (or the depth limit is reached; Python: kids None). A region is scanned without allocating
+// before its records are stored, so a start or a value that does not tile costs one read of its header bytes and no memory.
+// Each clause function that holds a tlv atom owns one p1TLVCache: a grammar's tree is built once per clause evaluation, into an
+// arena sized once to the most records the datagram can hold (headers are disjoint) and returned to a pool when the clause ends.
+const p1TLVDepth = 8
+
+var p1TLVPool = sync.Pool{New: func() any { return new([]p1TLVNode) }}
+
+type p1TLVG struct {
+	s    []int
+	tw   int
+	le   string
+	incl bool
+	pad  int
+}
+
+type p1TLVStep struct {
+	tag string
+	idx int
+	ix  bool
+}
+
+type p1TLVKey struct {
+	top      bool
+	par, tag string
+}
+
+type p1TLVNode struct {
+	tb, vb, ve, kb, kn int32
+	ok                 bool
+}
+
+type p1TLVTree struct {
+	a      []p1TLVNode
+	tb, tn int32 // the top-level records: a[tb:tb+tn]
+	tiles  bool
+	buf    *[]p1TLVNode // the pooled arena behind a
+}
+
+type p1TLVCache struct {
+	gs []p1TLVG
+	ts []p1TLVTree
+}
+
+// p1TLVNext reads the record at p of the region [p, end): it returns the value bounds and the next record start, or ok false.
+func p1TLVNext(d []byte, p, end int, g *p1TLVG, base int) (vb, ve, next int, ok bool) {
+	q := p + g.tw
+	var n int64
+	if g.le == "1" {
+		if q >= end {
+			return 0, 0, 0, false
+		}
+		n = int64(d[q])
+		q++
+	} else {
+		w := 2
+		if g.le[0] == '4' {
+			w = 4
+		}
+		if q+w > end {
+			return 0, 0, 0, false
+		}
+		for i := 0; i < w; i++ {
+			b := d[q+i]
+			if g.le[1] == 'l' {
+				b = d[q+w-1-i]
+			}
+			n = n<<8 | int64(b)
+		}
+		q += w
+	}
+	if g.incl {
+		n -= int64(q - p)
+		if n < 0 {
+			return 0, 0, 0, false
+		}
+	}
+	if int64(q)+n > int64(end) {
+		return 0, 0, 0, false
+	}
+	ve = q + int(n)
+	next = ve
+	if g.pad > 1 {
+		if r := (next - base) % g.pad; r != 0 {
+			next += g.pad - r
+			if next > end {
+				return 0, 0, 0, false
+			}
+		}
+	}
+	return q, ve, next, true
+}
+
+// p1TLVScan: the number of records of [p, end) when it tiles exactly, else -1.
+func p1TLVScan(d []byte, p, end int, g *p1TLVG, base int) int {
+	n := 0
+	for p < end {
+		_, _, next, ok := p1TLVNext(d, p, end, g, base)
+		if !ok {
+			return -1
+		}
+		p = next
+		n++
+	}
+	return n
+}
+
+// p1TLVNodes stores the records of [b, e) (known to tile, cnt of them) and their subtrees; it returns where they start.
+func p1TLVNodes(d []byte, b, e, cnt int, g *p1TLVG, depth int, t *p1TLVTree) int32 {
+	kb := int32(len(t.a))
+	for p := b; p < e; {
+		vb, ve, next, _ := p1TLVNext(d, p, e, g, b)
+		t.a = append(t.a, p1TLVNode{tb: int32(p), vb: int32(vb), ve: int32(ve)})
+		p = next
+	}
+	for i := kb; i < kb+int32(cnt); i++ {
+		vb, ve := int(t.a[i].vb), int(t.a[i].ve)
+		switch {
+		case vb == ve:
+			t.a[i].ok = true
+		case depth+1 >= p1TLVDepth:
+		default:
+			if c := p1TLVScan(d, vb, ve, g, vb); c >= 0 {
+				k := p1TLVNodes(d, vb, ve, c, g, depth+1, t)
+				t.a[i].kb, t.a[i].kn, t.a[i].ok = k, int32(c), true
+			}
+		}
+	}
+	return kb
+}
+
+func p1TLVBuild(d []byte, g *p1TLVG) p1TLVTree {
+	for _, s := range g.s {
+		if s < 0 || s >= len(d) {
+			continue
+		}
+		if c := p1TLVScan(d, s, len(d), g, s); c > 0 {
+			hdr := g.tw + 1
+			if g.le != "1" {
+				hdr = g.tw + int(g.le[0]-'0')
+			}
+			buf := p1TLVPool.Get().(*[]p1TLVNode)
+			if most := (len(d)-s)/hdr + 1; cap(*buf) < most {
+				*buf = make([]p1TLVNode, 0, most)
+			}
+			t := p1TLVTree{a: (*buf)[:0], tn: int32(c), tiles: true, buf: buf}
+			t.tb = p1TLVNodes(d, s, len(d), c, g, 0, &t)
+			return t
+		}
+	}
+	return p1TLVTree{}
+}
+
+// release returns the clause's arenas to the pool; the trees are not used after the clause returns.
+func (c *p1TLVCache) release() {
+	for i := range c.ts {
+		if b := c.ts[i].buf; b != nil {
+			*b = c.ts[i].a[:0]
+			p1TLVPool.Put(b)
+		}
+	}
+}
+
+func p1TLVSame(a, b *p1TLVG) bool {
+	if a.tw != b.tw || a.le != b.le || a.incl != b.incl || a.pad != b.pad || len(a.s) != len(b.s) {
+		return false
+	}
+	for i := range a.s {
+		if a.s[i] != b.s[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func (c *p1TLVCache) tree(d []byte, g *p1TLVG) *p1TLVTree {
+	for i := range c.gs {
+		if p1TLVSame(&c.gs[i], g) {
+			return &c.ts[i]
+		}
+	}
+	c.gs = append(c.gs, *g)
+	c.ts = append(c.ts, p1TLVBuild(d, g))
+	return &c.ts[len(c.ts)-1]
+}
+
+func p1TLVTag(d []byte, n *p1TLVNode, g *p1TLVG) []byte { return d[n.tb : n.tb+int32(g.tw)] }
+
+// p1TLVSeqs: the record sequences reached from the top level through the tag steps of path, as arena ranges.
+func p1TLVSeqs(d []byte, t *p1TLVTree, g *p1TLVG, path []p1TLVStep) [][2]int32 {
+	groups := [][2]int32{{t.tb, t.tn}}
+	for _, st := range path {
+		var next [][2]int32
+		for _, grp := range groups {
+			for i := grp[0]; i < grp[0]+grp[1]; i++ {
+				if n := &t.a[i]; n.kn > 0 && string(p1TLVTag(d, n, g)) == st.tag {
+					next = append(next, [2]int32{n.kb, n.kn})
+				}
+			}
+		}
+		groups = next
+		if len(groups) == 0 {
+			break
+		}
+	}
+	return groups
+}
+
+// p1TLVAt calls f on every record at path (a final index step selects one child of each sequence, negative from the end)
+// until f returns false; it reports whether f never did.
+func p1TLVAt(d []byte, t *p1TLVTree, g *p1TLVG, path []p1TLVStep, f func(n *p1TLVNode) bool) bool {
+	if len(path) == 0 {
+		return true
+	}
+	last := path[len(path)-1]
+	for _, grp := range p1TLVSeqs(d, t, g, path[:len(path)-1]) {
+		if last.ix {
+			i := int32(last.idx)
+			if i < 0 {
+				i += grp[1]
+			}
+			if i >= 0 && i < grp[1] && !f(&t.a[grp[0]+i]) {
+				return false
+			}
+			continue
+		}
+		for i := grp[0]; i < grp[0]+grp[1]; i++ {
+			if n := &t.a[i]; string(p1TLVTag(d, n, g)) == last.tag && !f(n) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func p1TLVOkTree(d []byte, t *p1TLVTree, g *p1TLVG, keys []p1TLVKey) bool {
+	type item struct {
+		kb, kn int32
+		top    bool
+		par    []byte
+	}
+	stack := []item{{t.tb, t.tn, true, nil}}
+	for len(stack) > 0 {
+		it := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for i := it.kb; i < it.kb+it.kn; i++ {
+			n := &t.a[i]
+			tag := p1TLVTag(d, n, g)
+			if !p1TLVHasKey(keys, it.top, it.par, tag) {
+				continue
+			}
+			if !n.ok {
+				return false
+			}
+			if n.kn > 0 {
+				stack = append(stack, item{n.kb, n.kn, false, tag})
+			}
+		}
+	}
+	return true
+}
+
+func p1TLVHasKey(keys []p1TLVKey, top bool, par, tag []byte) bool {
+	for _, k := range keys {
+		if k.top == top && (top || k.par == string(par)) && k.tag == string(tag) {
+			return true
+		}
+	}
+	return false
+}
+
+func p1TLVHasInt(xs []int, v int) bool { // xs sorted ascending
+	lo, hi := 0, len(xs)
+	for lo < hi {
+		m := int(uint(lo+hi) >> 1)
+		if xs[m] < v {
+			lo = m + 1
+		} else {
+			hi = m
+		}
+	}
+	return lo < len(xs) && xs[lo] == v
+}
+
+func p1TLVHasStr(xs []string, v []byte) bool {
+	for _, x := range xs {
+		if x == string(v) {
+			return true
+		}
+	}
+	return false
+}
+
+// p1TLV evaluates one tlv atom: tlv, g and X hold under SOME alias grammar that tiles d; L, B, T, K, N and M hold under EVERY
+// grammar that tiles d (vacuous when none does). ns: the lengths (L), counts (N) or byte values (B), sorted.
+func p1TLV(d []byte, c *p1TLVCache, kind string, gs []p1TLVG, path []p1TLVStep, keys []p1TLVKey, ns []int, n, j int, tags []string) bool {
+	for gi := range gs {
+		g := &gs[gi]
+		t := c.tree(d, g)
+		if !t.tiles {
+			continue
+		}
+		switch kind {
+		case "tlv":
+			return true
+		case "g":
+			if p1TLVOkTree(d, t, g, keys) {
+				return true
+			}
+		case "X":
+			if !p1TLVAt(d, t, g, path, func(*p1TLVNode) bool { return false }) {
+				return true
+			}
+		case "L":
+			if !p1TLVAt(d, t, g, path, func(r *p1TLVNode) bool { return p1TLVHasInt(ns, int(r.ve-r.vb)) }) {
+				return false
+			}
+		case "B":
+			if !p1TLVAt(d, t, g, path, func(r *p1TLVNode) bool {
+				return int(r.ve-r.vb) <= j || p1TLVHasInt(ns, int(d[int(r.vb)+j]))
+			}) {
+				return false
+			}
+		case "T":
+			if !p1TLVAt(d, t, g, path, func(r *p1TLVNode) bool { return p1TLVHasStr(tags, p1TLVTag(d, r, g)) }) {
+				return false
+			}
+		default: // K, N, M: every record sequence at path
+			for _, grp := range p1TLVSeqs(d, t, g, path) {
+				switch kind {
+				case "K":
+					for i := grp[0]; i < grp[0]+grp[1]; i++ {
+						if !p1TLVHasStr(tags, p1TLVTag(d, &t.a[i], g)) {
+							return false
+						}
+					}
+				case "N":
+					if !p1TLVHasInt(ns, int(grp[1])) {
+						return false
+					}
+				default:
+					if int(grp[1]) < n {
+						return false
+					}
+				}
+			}
+		}
+	}
+	switch kind {
+	case "tlv", "g", "X":
+		return false
+	}
+	return true
 }
 '''
 

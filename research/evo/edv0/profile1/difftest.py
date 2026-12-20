@@ -2,6 +2,7 @@
 """Seeded Go-vs-reference differential for the profile/1 compiler (KH recommendation before the freeze). Dev-only.
 
   python3 difftest.py --tree TREE --work NEW_DIR [--seed 20261214] [--profiles 120] [--inputs 40]
+                     [--ft N] [--kif N] [--payload N] [--tlv N] [--js]
 
 Generates random profiles over EVERY atom kind (len_ge/len_le/eq/in/mask/range/bytes/lenfield incl. negative c/text/json/tv,
 start and end anchored, UDP clauses, TCP lenfield-framed and fixed-frame clauses, UDP and TCP lookup entries, exact and NEAR),
@@ -349,6 +350,50 @@ def ft_profiles(seed, n, n_inputs):
     return profs, cases
 
 
+def tlv_profiles(seed, n, n_inputs):
+    """menu rev 6: n profiles of 1..4 tlv atoms (fable_dev tlv atoms drawn on records built under a random grammar, converted with
+    tlv_convert.to_tlv), UDP, or TCP behind a 1-byte lenfield frame at offset 0 (the grammar then starts at 1..5); inputs are the
+    templates, mutations of them and random bytes."""
+    sys.path.insert(0, os.path.join(HERE, "tests"))
+    import test_tlv as T
+    from tlv_convert import to_tlv
+    rnd = random.Random(seed * 7 + 5)
+    profs, cases = [], []
+    while len(profs) < n:
+        tcp = rnd.random() < .3
+        codec = T.rand_codec(rnd)
+        starts = tuple(sorted(rnd.sample(range(1 if tcp else 0, 6), rnd.randrange(1, 4))))
+        tags = [bytes(rnd.randrange(3) for _ in range(codec[0])) for _ in range(3)]
+        maxd = 10 if rnd.random() < .3 else 4
+        msgs = [T.rand_message(rnd, codec, rnd.choice(starts), tags, maxd) for _ in range(3)]
+        if tcp:
+            msgs = [bytes([len(m)]) + m[1:] for m in msgs if len(m) <= 255]
+            if not msgs:
+                continue
+        gs = ((starts,) + codec,)
+        if rnd.random() < .3:
+            gs += ((starts, codec[0], rnd.choice(C.TLV_LES), rnd.choice((0, 1)), rnd.choice((1, 2, 4))),)
+        atoms = [to_tlv(T.rand_atom(rnd, gs, msgs)) for _ in range(rnd.randrange(1, 5))]
+        if tcp:
+            atoms.append({"a": "lenfield", "o": 0, "w": 1, "c": 0})
+        p = {"schema": "profile/1", "label": "tlv-%d" % len(profs), "clauses": [{"transport": "tcp" if tcp else "udp", "atoms": atoms}]}
+        try:
+            p = C.canonical(p)
+        except C.ProfileError:
+            continue
+        profs.append(p)
+        xs = msgs + [m[:-1] for m in msgs]
+        for _ in range(n_inputs):
+            x = T.mutate(rnd, rnd.choice(msgs)) if rnd.random() < .8 else bytes(rnd.randrange(256) for _ in range(rnd.randrange(0, 24)))
+            if tcp and x and rnd.random() < .5:
+                x = bytes([len(x)]) + x[1:] if len(x) <= 255 else x
+            xs.append(x)
+        for x in xs:
+            for tr in ("udp", "tcp"):
+                cases.append((p["label"], tr, x, C.matches(p, tr, x)))
+    return profs, cases
+
+
 def kif_profiles(seed, n, n_inputs):
     """menu rev 5: n profiles of 1..3 kif atoms (key offset and value read off a random template, so the key often matches;
     1..3 consequents of every kind fitted on the template, sometimes perturbed), UDP, or TCP behind a 2-byte lenfield frame;
@@ -480,6 +525,8 @@ def main(argv=None):
     ap.add_argument("--inputs", type=int, default=40)
     ap.add_argument("--ft", type=int, default=0, help="menu rev 4: also N profiles of ft atoms on text-like templates, drawn from "
                     "their own random stream after the others (0: the profiles and cases of the pre-ft difftest)")
+    ap.add_argument("--tlv", type=int, default=0, help="menu rev 6: also N profiles of tlv atoms on records built under random "
+                    "grammars, drawn from their own random stream after the others (0: the profiles and cases of the pre-tlv difftest)")
     ap.add_argument("--kif", type=int, default=0, help="menu rev 5: also N profiles of kif atoms, drawn from their own random "
                     "stream after the others (0: the profiles and cases of the pre-kif difftest)")
     ap.add_argument("--js", action="store_true", help="menu rev 3: also draw js atoms and JSON-heavy templates (off: the "
@@ -515,6 +562,10 @@ def main(argv=None):
         pp, pc = payload_profiles(a.seed, a.payload, a.inputs, a.js)
         profs += pp
         cases += pc
+    if a.tlv:
+        tp, tc = tlv_profiles(a.seed, a.tlv, a.inputs)
+        profs += tp
+        cases += tc
     tree = os.path.join(a.work, "tree")
     shutil.copytree(a.tree, tree, symlinks=True)
     report = C.apply(tree, profs)
@@ -534,7 +585,7 @@ def main(argv=None):
         for c in p["clauses"]:
             for at in c["atoms"]:
                 kinds[at["a"]] = kinds.get(at["a"], 0) + 1
-    res = {"ok": r.returncode == 0, "seed": a.seed, "js": a.js, "ft": a.ft, "profiles": len(profs), "refused_profiles": refused, "cases": len(cases),
+    res = {"ok": r.returncode == 0, "seed": a.seed, "js": a.js, "ft": a.ft, "tlv": a.tlv, "profiles": len(profs), "refused_profiles": refused, "cases": len(cases),
            "cases_true": sum(w for *_, w in cases), "atom_kinds": kinds, "tcp_stream_labels": len(streams),
            "compiler_sha256": report["compiler_sha256"], "go_test_tail": (r.stdout + r.stderr)[-3000:]}
     if a.kif:  # menu rev 5 only: a run without --kif writes the same report keys as before
