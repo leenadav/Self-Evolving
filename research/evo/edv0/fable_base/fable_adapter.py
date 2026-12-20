@@ -136,7 +136,8 @@ def _profile1_path():
 def refuse_payload(doc, log):
     """FRAME-1 (payload=True): drop every payload clause that compile.canonical refuses (the FRAME_DESIGN rev 1 hold rule: fewer
     than 2 bytes fixed by start-anchored bytes/eq atoms inside the first 24, one byte fixed to two values; or length bounds
-    that admit no payload), logged "refused". The same rule for every entrant: canonical decides, not the adapter."""
+    that admit no payload), logged "refused". The same rule for every entrant: canonical decides, not the adapter. Any other
+    ProfileError leaves the clause in place for the caller's own canonical() (as with payload off)."""
     _profile1_path()
     import compile as C
     kept, out = [], list(log)
@@ -145,8 +146,11 @@ def refuse_payload(doc, log):
             try:
                 C.canonical({"schema": PROFILE_SCHEMA, "label": doc["label"], "lookup": [], "clauses": [c]})
             except C.ProfileError as ex:
-                if not str(ex).startswith("a payload clause"):   # only the payload rules drop a clause; anything else is a bug
-                    raise
+                if not str(ex).startswith("a payload clause"):
+                    # not a payload rule (e.g. a clause over the 64-atom cap): keep the clause, so the caller's canonical() of
+                    # the whole profile refuses it exactly as with payload off ("canonical refused"); never dropped silently
+                    kept.append(c)
+                    continue
                 out.append({"clause": None, "kind": "*", "status": "refused", "note": "payload clause: %s" % ex})
                 continue
         kept.append(c)

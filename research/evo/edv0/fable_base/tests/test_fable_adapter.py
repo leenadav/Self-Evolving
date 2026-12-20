@@ -140,12 +140,22 @@ class PayloadAndTlv(unittest.TestCase):
         doc, log = FA.to_profile("t", rule[:1], payload=True)
         self.assertEqual(doc["clauses"], [])                       # never a match-all payload clause
         orig = FA.atom
-        FA.atom = lambda a: ([{"a": "no-such-atom"}], "exact", None)   # a mapping bug is raised, never dropped as "refused"
+        FA.atom = lambda a: ([{"a": "no-such-atom"}], "exact", None)   # another ProfileError: kept for the caller's canonical
         try:
+            doc, log = FA.to_profile("t", [(("tr", "tcp"), ("b", 0, frozenset({1})))], payload=True)
+            self.assertEqual(len(doc["clauses"]), 1)
+            self.assertNotIn("refused", [x["status"] for x in log])
             with self.assertRaises(C.ProfileError):
-                FA.to_profile("t", [(("tr", "tcp"), ("b", 0, frozenset({1})))], payload=True)
+                C.canonical(doc)                                    # refused by the caller, as with payload off
         finally:
             FA.atom = orig
+
+    def test_payload_clause_over_the_atom_cap_is_left_to_the_caller(self):
+        conj = (("tr", "tcp"),) + tuple(("b", k, frozenset({k})) for k in range(64)) + (("e", 0, frozenset({1})),)
+        doc, log = FA.to_profile("t", [conj], payload=True)
+        self.assertEqual(len(doc["clauses"]), 1)                   # 65 atoms: not dropped, no crash
+        with self.assertRaisesRegex(C.ProfileError, "1..64 atoms"):
+            C.canonical(doc)
 
     def test_payload_split_short_splits_tcp_like_udp_and_refuses_short_intervals(self):
         rule = [(("tr", "tcp"), ("b", 0, frozenset({1})), ("b", 2, frozenset({3})), ("b", 9, frozenset({7})))]
