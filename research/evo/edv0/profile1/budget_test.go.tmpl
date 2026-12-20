@@ -116,6 +116,13 @@ func TestP1BudgetWorstCase(t *testing.T) {
 	if _, err := p1@GF@Datagram([]byte(p1PayloadF), Limits{MaxBytes: p1MaxB}); (err == nil) != @WANTF@ {
 		t.Fatalf("worst-f validator: err %v, reference @WANTF@", err)
 	}
+	g := make([]byte, p1MaxB) // budget.payload_g (menu rev 5)
+	if got := P1Label("udp", g, false) == "p1-worst-g"; got != @WANTG@ {
+		t.Fatalf("worst-g: engine %v, reference @WANTG@", got)
+	}
+	if _, err := p1@GG@Datagram(g, Limits{MaxBytes: p1MaxB}); (err == nil) != @WANTG@ {
+		t.Fatalf("worst-g validator: err %v, reference @WANTG@", err)
+	}
 	if got := p1WorstP(append([]byte(nil), p1PayloadP...)); got != @WANTP@ {
 		t.Fatalf("worst-p: EndInput %v, reference @WANTP@", got)
 	}
@@ -177,6 +184,15 @@ func BenchmarkP1UDPWorstF(bm *testing.B) {
 	for i := 0; i < bm.N; i++ {
 		_, _ = p1@GF@Datagram(f, Limits{MaxBytes: p1MaxB})
 		_ = P1Label("udp", f, false)
+	}
+}
+
+func BenchmarkP1UDPWorstG(bm *testing.B) {
+	g := make([]byte, p1MaxB)
+	bm.ResetTimer()
+	for i := 0; i < bm.N; i++ {
+		_, _ = p1@GG@Datagram(g, Limits{MaxBytes: p1MaxB})
+		_ = P1Label("udp", g, false)
 	}
 }
 

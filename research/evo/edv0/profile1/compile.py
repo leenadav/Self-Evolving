@@ -54,6 +54,15 @@ FT_CFG_KINDS = ("bal", "top", "ngrp", "out", "dmax", "dmin", "keys", "upunct", "
 FT_KEY_MAX, FT_SHAPE_RUNS, FT_DEPTH_CAP = 48, 12, 64  # fable_dev/m_text.py KEY_MAX, SHAPE_RUNS, DEPTH_CAP
 FT_MAX_SET, FT_MAX_ATOMS = 256, 64  # values per set; ft atoms per profile
 FT_CLASSES = "Aa0 pwzch"  # fable_dev/m_text.py _class_of letters
+# menu rev 5 (KIF-1): "kif", the keyed implication of the fable_dev learner (fable_dev/m_rel.py _kif) with a byte key, as its
+# conservative miner set emits it (plain.mine_rel_plain_all drops transport keys; single-bit keys are off), ported byte-exactly.
+# Generic atom (Fable section 9 class G: the key is a decision stump); no protocol constants, no family names; every offset,
+# value and adjustment is learnt per rule. One kif atom holds one key and the conjunction of its consequents, which is the
+# conjunction of Fable's kif atoms with that key (an implication distributes over AND).
+KIF_THEN = ("len", "b", "lf", "z", "sum")  # m_rel consequents: lset, b, lf (eq), z, sum
+KIF_MAX_THEN = 16  # consequents per kif atom
+KIF_MAX_SET = 16  # values per len/b set (Fable's miner emits singletons; the cap bounds the worst case)
+KIF_ADJ = (-8, 64)  # fable_dev/m_rel.py ADJ: the generic range of length adjustments
 FRAMED = "go/internal/protocols/framed/profile1_rules.go"
 HOOK = "go/internal/engine/profile1_hook.go"
 DISPATCH = "go/internal/engine/dispatch.go"
@@ -222,7 +231,54 @@ def _atom(a):
         return out
     if k == "ft":
         return _ft_atom(a)
+    if k == "kif":
+        return _kif_atom(a)
     raise ProfileError("unknown atom %r" % k)
+
+
+def _kif_then(t):
+    """One consequent of a kif atom in canonical form (m_rel cons: lset, b, lf eq, z, sum)."""
+    if not isinstance(t, dict) or t.get("c") not in KIF_THEN:
+        raise ProfileError("a kif consequent must be an object whose c is one of %s" % (KIF_THEN,))
+    c = t["c"]
+    if c == "len":
+        ns = t.get("ns")
+        if not isinstance(ns, list) or not 1 <= len(ns) <= KIF_MAX_SET:
+            raise ProfileError("kif len.ns must list 1..%d lengths" % KIF_MAX_SET)
+        out = {"c": c, "ns": sorted({_int(n, 0, 1 << 20, "kif len.ns") for n in ns})}
+    elif c == "b":
+        vs = t.get("vs")
+        if not isinstance(vs, list) or not 1 <= len(vs) <= KIF_MAX_SET:
+            raise ProfileError("kif b.vs must list 1..%d byte values" % KIF_MAX_SET)
+        out = {"c": c, "o": _int(t.get("o"), 0, MAX_OFFSET, "kif b.o"), "vs": sorted({_int(v, 0, 255, "kif b.vs") for v in vs})}
+    elif c == "lf":
+        out = {"c": c, "o": _int(t.get("o"), 0, MAX_OFFSET, "kif lf.o"), "w": t.get("w"), "e": t.get("e", "be"),
+               "adj": _int(t.get("adj"), KIF_ADJ[0], KIF_ADJ[1], "kif lf.adj")}
+        if out["w"] not in (1, 2, 4) or out["e"] not in ("be", "le"):
+            raise ProfileError("kif lf: w 1|2|4, e be|le")
+        if out["w"] == 1:
+            out["e"] = "be"
+    elif c == "z":
+        out = {"c": c, "lo": _int(t.get("lo"), 0, MAX_OFFSET, "kif z.lo"), "hi": _int(t.get("hi"), 1, MAX_OFFSET + 1, "kif z.hi")}
+        if out["lo"] >= out["hi"]:
+            raise ProfileError("kif z: lo < hi")
+    else:
+        out = {"c": c, "o": _int(t.get("o"), 0, MAX_OFFSET, "kif sum.o"), "r": _int(t.get("r"), 2, 4, "kif sum.r"),
+               "adj": _int(t.get("adj"), KIF_ADJ[0], KIF_ADJ[1], "kif sum.adj")}
+    if set(t) - set(out) - ({"e"} if c == "lf" else set()):
+        raise ProfileError("kif %s: unknown keys %s" % (c, sorted(set(t) - set(out))))
+    return out
+
+
+def _kif_atom(a):
+    """{"a": "kif", "o": key offset, "v": key value, "then": [consequents]} (menu rev 5)."""
+    if set(a) - {"a", "o", "v", "then"}:
+        raise ProfileError("kif: unknown keys %s" % sorted(set(a) - {"a", "o", "v", "then"}))
+    then = a.get("then")
+    if not isinstance(then, list) or not 1 <= len(then) <= KIF_MAX_THEN:
+        raise ProfileError("kif.then must list 1..%d consequents" % KIF_MAX_THEN)
+    cs = sorted({_key(x): x for x in (_kif_then(t) for t in then)}.values(), key=_key)
+    return {"a": "kif", "o": _int(a.get("o"), 0, MAX_OFFSET, "kif.o"), "v": _int(a.get("v"), 0, 255, "kif.v"), "then": cs}
 
 
 def _ft_hexset(a, name, max_len):
@@ -389,7 +445,8 @@ def cost_bound(prof, max_bytes=65536):
     atoms = [a for c in prof["clauses"] for a in c["atoms"]]
     dec = sum(a["a"] in DECODE_ATOMS for a in atoms)
     fts = [a for a in atoms if a["a"] == "ft"]
-    fixed = len(atoms) - dec - len(fts)
+    kifs = [a for a in atoms if a["a"] == "kif"]
+    fixed = len(atoms) - dec - len(fts) - len(kifs)
     inflate = sum(a["a"] in ("tv", "js") and a["t"] in ("zlib", "deflate") for a in atoms)  # reads input, writes, scans <= TV_CAP
     shape = sum(a["a"] == "js" for a in atoms)
     # menu rev 3: a js atom scans the decoded document once more; with keys_hex each top-level key is binary-searched in the
@@ -406,12 +463,18 @@ def cost_bound(prof, max_bytes=65536):
     # menu rev 4: an ft atom makes at most 4 passes over the message (unescape, skeleton, symbols or the one-pass bracket stack,
     # and the set test; set members are compared linearly, at most FT_MAX_SET a byte, which the Go helper bounds per atom)
     one += 4 * len(fts) * max_bytes
+    # menu rev 5: a kif atom reads its key byte, then per consequent at most its bytes (len 0, b 1, lf w, z hi - lo, sum r) plus
+    # one length compare
+    one += sum(1 + sum(1 + {"len": 0, "b": 1, "lf": t.get("w", 0), "z": t.get("hi", 0) - t.get("lo", 0), "sum": t.get("r", 0)}[t["c"]]
+                       for t in a["then"]) for a in kifs)
     out = {"max_bytes": max_bytes, "decode_atoms": dec, "fixed_atoms": fixed, "lookup_bytes": _lookup_bytes(prof),
            "byte_visits_per_evaluation": one, "udp_byte_visits_per_datagram": 2 * one}
     if shape:  # menu rev 3 only: a profile without js gets the same report bytes as before
         out["js_atoms"] = shape
     if fts:  # menu rev 4 only, likewise
         out["ft_atoms"] = len(fts)
+    if kifs:  # menu rev 5 only, likewise
+        out["kif_atoms"] = len(kifs)
     return out
 
 
@@ -771,7 +834,33 @@ def atom_holds(a, d):
         return js_holds(a, d)
     if k == "ft":
         return ft_holds(a, d)
+    if k == "kif":
+        return kif_holds(a, d)
     raise ValueError(k)
+
+
+def kif_then(t, d):
+    """One kif consequent on d, as core.holds of the m_rel consequent atom."""
+    c = t["c"]
+    if c == "len":  # ("lset", L)
+        return len(d) in t["ns"]
+    if c == "b":  # ("b", j, V): vacuous when d is too short
+        return len(d) <= t["o"] or d[t["o"]] in t["vs"]
+    if c == "lf":  # ("lf", k, w, order, adj, "eq"): false when the field cannot be read
+        f = _field(d, "start", t["o"], t["w"], t["e"])
+        return f is not None and f == len(d) - t["adj"]
+    if c == "z":  # ("z", a, b): bytes a..b-1 are zero, bytes past the end ignored
+        return not any(d[t["lo"]:t["hi"]])
+    o, r = t["o"], t["r"]  # ("sum", k, r, adj): false when unreadable
+    return len(d) >= o + r and sum(d[o:o + r]) == len(d) - t["adj"]
+
+
+def kif_holds(a, d):
+    """m_rel._kif with a byte key: true when d is too short to carry the key or the key byte has another value; else every
+    consequent holds."""
+    if len(d) <= a["o"] or d[a["o"]] != a["v"]:
+        return True
+    return all(kif_then(t, d) for t in a["then"])
 
 
 # ------------------------------------------------------------------- menu rev 4: ft (fable_dev text group, identity view)
@@ -1073,6 +1162,8 @@ def go_atom(a, var="d"):
         fn = "p1JSLenient" if a.get("mode") == "lenient" else "p1JS"
         return '%s(%s, %d, "%s", %d, %d, %d, %d, %s)' % (fn, var, a["s"], a["t"], a["k"], a.get("depth", -1), a.get("num", -1),
                                                         top, keys)
+    if k == "kif":
+        return "(!p1KifKey(%s, %d, %d) || %s)" % (var, a["o"], a["v"], " && ".join(_go_kif_then(t, var) for t in a["then"]))
     if k == "ft":
         def gs(b):
             return '"%s"' % "".join("\\x%02x" % x for x in b)
@@ -1089,6 +1180,20 @@ def go_atom(a, var="d"):
             "true" if a.get("lower") else "false", gs(bytes.fromhex(a.get("pairs", ""))), a.get("q", -1), a.get("e", -1),
             a.get("sep", 0), a.get("lvl", 0))
     raise ValueError(k)
+
+
+def _go_kif_then(t, var):
+    """Go call of one kif consequent (function calls, so go vet sees no constant-folded comparisons)."""
+    c = t["c"]
+    if c == "len":
+        return "p1KifLen(%s, %s)" % (var, ", ".join(str(n) for n in t["ns"]))
+    if c == "b":
+        return "p1KifByte(%s, %d, %s)" % (var, t["o"], ", ".join(str(v) for v in t["vs"]))
+    if c == "lf":
+        return "p1LenField(%s, %d, %d, %s, %d)" % (var, t["o"], t["w"], "true" if t["e"] == "be" else "false", t["adj"])
+    if c == "z":
+        return "p1KifZero(%s, %d, %d)" % (var, t["lo"], t["hi"])
+    return "p1KifSum(%s, %d, %d, %d)" % (var, t["o"], t["r"], t["adj"])
 
 
 def _prefix_atoms(c):
@@ -1150,7 +1255,7 @@ def _clause_frame(c):
     lf = sorted({(a["o"], a["w"], a["e"], a["c"]) for a in c["atoms"] if a["a"] == "lenfield"}, key=lambda t: (-t[1], t[0], t[2], t[3]))
     if lf:
         return ("lenfield",) + lf[0]
-    bad = [a["a"] for a in c["atoms"] if a["a"] in ("len_le", "ft") + DECODE_ATOMS or a.get("at") == "end"]
+    bad = [a["a"] for a in c["atoms"] if a["a"] in ("len_le", "ft", "kif") + DECODE_ATOMS or a.get("at") == "end"]
     if bad:
         raise ProfileError("a TCP clause without a lenfield cannot use %s (its frame has no end)" % sorted(set(bad)))
     need = [a["n"] for a in c["atoms"] if a["a"] == "len_ge"]
@@ -1310,6 +1415,8 @@ def render(profiles, routed, end_hooked=False):
         L += [""] + GO_JS_HELPER.strip("\n").split("\n")  # menu rev 3; absent otherwise (default path byte-identical)
     if any(a["a"] == "ft" for p in profiles for c in p["clauses"] for a in c["atoms"]):
         L += [""] + GO_FT_HELPER.strip("\n").split("\n")  # menu rev 4; absent otherwise (default path byte-identical)
+    if any(a["a"] == "kif" for p in profiles for c in p["clauses"] for a in c["atoms"]):
+        L += [""] + GO_KIF_HELPER.strip("\n").split("\n")  # menu rev 5; absent otherwise (default path byte-identical)
     payload = _has_payload(profiles)
     if payload:
         L += [""] + GO_PAYLOAD_HELPER.strip("\n").split("\n")  # FRAME-1; absent otherwise (default path byte-identical)
@@ -1342,6 +1449,54 @@ def render(profiles, routed, end_hooked=False):
     return framed, "\n".join(H) + "\n"
 
 
+GO_KIF_HELPER = r'''
+// Menu rev 5 kif (fable_dev/m_rel.py _kif, byte key): p1KifKey is the key (d is long enough to carry byte o and it equals v);
+// the consequents are p1KifLen (len(d) is one of ns), p1KifByte (byte o is one of vs, or d is too short), p1LenField (the
+// shared lenfield: the field equals len(d) - adj, false when unreadable), p1KifZero (bytes lo..hi-1 are all zero, bytes past
+// the end ignored) and p1KifSum (the sum of the r bytes at o equals len(d) - adj, false when they cannot be read).
+func p1KifKey(d []byte, o int, v byte) bool { return len(d) > o && d[o] == v }
+
+func p1KifLen(d []byte, ns ...int) bool {
+	for _, n := range ns {
+		if len(d) == n {
+			return true
+		}
+	}
+	return false
+}
+
+func p1KifByte(d []byte, o int, vs ...byte) bool {
+	if len(d) <= o {
+		return true
+	}
+	for _, v := range vs {
+		if d[o] == v {
+			return true
+		}
+	}
+	return false
+}
+
+func p1KifZero(d []byte, lo, hi int) bool {
+	for i := lo; i < hi && i < len(d); i++ {
+		if d[i] != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func p1KifSum(d []byte, o, r, adj int) bool {
+	if len(d) < o+r {
+		return false
+	}
+	s := 0
+	for _, b := range d[o : o+r] {
+		s += int(b)
+	}
+	return s == len(d)-adj
+}
+'''
 GO_PAYLOAD_HELPER = r'''
 // FRAME-1: TCP "payload" clauses. Such a unit is never decided on arrival (its need is unknown while the buffer holds at most
 // p1PayloadMax bytes, impossible beyond); EndInput tests it once, at the end of the client direction, on the whole buffer.
