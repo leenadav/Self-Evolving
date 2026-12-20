@@ -1,9 +1,11 @@
 # fable_dev - few-group protocol learning without supplied protocol knowledge (development study)
 
 A family-agnostic learner: given a few labelled positive groups of one protocol family plus negatives, it emits a rule
-(a conjunction of generic predicates over the payload bytes and the transport flag). Everything it uses is mined from the
-labelled rows; nothing about any protocol is written into the code. The evaluation is a nested leave-one-family-out
-protocol over the 22 development target families.
+(a conjunction of generic predicates over the payload bytes and the transport flag). Every atom parameter, prior and pick
+is fitted from the labelled rows, and the primary (conservative) menu holds no protocol constant, field layout or
+vocabulary. The menu of generic structure classes itself is hand-made and development-informed, and the secondary
+(extended) menu holds two items the audit classes as borderline (`RESULT.md` section 9). The evaluation is a nested
+leave-one-family-out protocol over the 22 development target families.
 
 **Status: development numbers on families that were already studied. NOT a counted test.**
 The pre-registration (method, procedure, predicted numbers) is `RULE.md`; the result of the single outer pass is
@@ -12,8 +14,8 @@ The pre-registration (method, procedure, predicted numbers) is `RULE.md`; the re
 **Result of the single outer pass (19 Dec 2026): the breakthrough threshold was not met.** Pooled over the 22 families
 (266 positives in 198 groups), primary menu: 120 TP with 20 "!" FP and 1 other FP when every family gets a rule (earlier
 result ASTRA-Q1: 60 / 23 / 1); 56 TP with 3 "!" FP and 0 other FP when the learner abstains on the 16 families with few
-groups; no family reaches recall 0.90 without a false positive. With 1 to 5 training groups per family the false
-positives do not fall. Details, controls and the knowledge-leak audit are in `RESULT.md`.
+groups; no family reaches recall 0.90 without a false positive in the registered series (one does, at one point, in the
+fold-clean sensitivity series; five are needed). With 1 to 5 training groups per family the false positives do not fall. Details, controls and the knowledge-leak audit are in `RESULT.md`.
 
 ## One command
 
@@ -23,7 +25,8 @@ runs, for both registered miner menus, the inner picks, the single outer leave-o
 curve, the memorise-exact baseline and the shuffled-label control, and prints the tables (opaque family tokens only).
 `--inner-only` stops before the outer pass and prints the picks and the predicted numbers. The outer pass refuses to run
 while `RULE.md` is missing. Deterministic: every split, fold and tie-break is a function of sha256 hashes of the data,
-and the only random number generator (the label permutation of the control) has a fixed seed. Python 3 standard library only.
+and the only random number generator (the label permutation of the control) has a fixed seed. The registered pipeline needs the Python 3 standard library only
+(two unused exploration files, `score.py` and `devscripts/metasel.py`, import numpy).
 
 Tests (invented data, no traffic): `python3 -m unittest discover -s tests`
 
@@ -49,7 +52,7 @@ Tests (invented data, no traffic): `python3 -m unittest discover -s tests`
 | `report_md.py` | markdown tables (headline, picks, per family, data-efficiency curve) from the JSON written by `run.py --out` |
 | `base.py` | memorise-exact baseline |
 | `tests/` | unit tests of the miners and of the protocol (grouping, nesting, determinism, controls) |
-| `dev.py`, `devtools.py`, `devscripts/` | development runners and diagnostics (inner universes only), except `devscripts/outer_anatomy.py`, the post-hoc diagnostic of the outer errors |
+| `dev.py`, `devtools.py`, `devscripts/` | development runners and diagnostics (inner universes only), except the post-hoc diagnostics written after the outer pass: `devscripts/outer_anatomy.py` (outer errors), `devscripts/posthoc_variants.py` (inner folds only), `devscripts/cp_bars.py` and `devscripts/family_bootstrap.py` (both read `result.json` only) |
 | `score.py`, `cal.py`, `xa_miners.py`, `xa_pool.py`, `xb_atoms.py`, `xd_cover.py` | ideas that did not help, kept for the record (not used by `run.py`) |
 
 ## Repository hygiene
