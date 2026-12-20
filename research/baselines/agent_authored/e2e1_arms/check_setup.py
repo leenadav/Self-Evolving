@@ -42,6 +42,8 @@ per-run ones listed in RUN_KEYS; knowledge_sha256_by_gap must agree on every gap
         F1 (FREEZE-ALLOW-1): run_start adapter_meta.infer_structure.pinned_traffic must equal the freeze record's
         structure_traffic_pin {path, sha256}, whose sha must equal --staged-traffic and dev_split_traffic_sha256.
         F2: no trace of run/synth_select.py (a synth_select name, dev_half or dev_split_seed) in run_start or any arm run.
+        FRAME-1: the freeze record's profile1_compile_sha256 equals this checkout's profile1/compile.py (the pinned compiler
+        only), and SYSTEM's ledger shows no TCP payload frame (the clause field, its compile-report note or its Go names).
         --staged-traffic FILE  the pinned dev split file, read on the checker side only (never the run's stage/). The freeze
             record (--protocols-record) pins its bytes sha, the sha256 of the staging code (corpus.py, frames.py, families.py),
             the recomputed message sha, labelled sha ("transport:message-hex:label"), rows read and inputs left out, and
@@ -412,6 +414,36 @@ def staged_set(traffic_path, edv0_root=EDV0):
         return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
     return {"n_inputs": len(meta), "n_labelled": n_labelled, "n_rows_read": len(rows), "n_left_out": left,
             "messages_sha256": h("%s:%s" % (t, m) for t, m, _ in rows), "labelled_sha256": h("%s:%s:%s" % r for r in rows)}
+
+
+PROFILE1_PIN_KEY = "profile1_compile_sha256"   # freeze record: sha256 of research/evo/edv0/profile1/compile.py (FRAME-1, KH)
+PAYLOAD_MARKS = ("frame payload:", '"frame": "payload"', '"frame":"payload"', "profile1End(", "p1NeedPayload(", "EndInput(")
+
+
+def profile1_errors(record, ledger_path, edv0_root=EDV0):
+    """FRAME-1 (KH conditions on the TCP payload frame), fail closed: a counted synth 'auto' run compiles with the pinned compiler
+    only (the freeze record's profile1_compile_sha256 equals this checkout's profile1/compile.py; a changed compiler needs a new
+    freeze), and no candidate in SYSTEM's ledger carries a TCP payload clause (dev-only): its frame field, its compile-report
+    note or its Go names anywhere in the ledger text are refused. Returns errors."""
+    errs = []
+    pin = (record or {}).get(PROFILE1_PIN_KEY)
+    try:
+        got = file_sha256(os.path.join(edv0_root, "profile1", "compile.py"))
+    except OSError as e:
+        got = "unreadable (%s)" % e.__class__.__name__
+    if not pin:
+        errs.append("freeze record lacks %s (the compiler a counted run may use)" % PROFILE1_PIN_KEY)
+    elif pin != got:
+        errs.append("profile1/compile.py sha256 %s, freeze record pins %s: a changed compiler needs a new freeze" % (got, pin))
+    try:
+        with open(ledger_path, "rb") as f:
+            text = f.read().decode("utf-8", "replace")
+    except (TypeError, OSError) as e:
+        return errs + ["SYSTEM ledger unreadable for the payload-frame scan (%s)" % e.__class__.__name__]
+    hits = sorted({m for m in PAYLOAD_MARKS if m in text})
+    if hits:
+        errs.append("SYSTEM ledger shows a TCP payload frame (%s): FRAME-1 is dev-only, refused in a counted run" % ", ".join(hits))
+    return errs
 
 
 def staged_errors(record, traffic_path, ledger_recs, edv0_root=EDV0):
@@ -950,7 +982,7 @@ def main(argv=None):
                 pin_rec = None                   # pin_errors fails closed on a missing record
             diffs += pin_errors(pin_rec, rs_obj, staged_traffic)
             e, more = system_ledger_errors(ledger, rs_obj, ledger_sha)
-            diffs += e + auto_rule_doc_errors(docs)
+            diffs += e + auto_rule_doc_errors(docs) + profile1_errors(pin_rec, ledger)
             info = list(info) + more
             if structure_source_of(rs_obj) == "staged" and not e:
                 try:
