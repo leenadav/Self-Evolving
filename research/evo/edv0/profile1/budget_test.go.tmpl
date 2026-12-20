@@ -123,6 +123,12 @@ func TestP1BudgetWorstCase(t *testing.T) {
 	if _, err := p1@GG@Datagram(g, Limits{MaxBytes: p1MaxB}); (err == nil) != @WANTG@ {
 		t.Fatalf("worst-g validator: err %v, reference @WANTG@", err)
 	}
+	if got := p1WorstP(append([]byte(nil), p1PayloadP...)); got != @WANTP@ {
+		t.Fatalf("worst-p: EndInput %v, reference @WANTP@", got)
+	}
+	if p1WorstP(append([]byte(p1PayloadP), ' ')) {
+		t.Fatalf("worst-p: a turn of PAYLOAD_MAX + 1 bytes must not be decided")
+	}
 	p := NewP1@GC@(p1MaxB)
 	err := p1FeedBytewise(p, append(c, 0))
 	if p.Done() != @WANTC@ || (!@WANTC@ && !p1IsBudget(err)) {
@@ -187,6 +193,32 @@ func BenchmarkP1UDPWorstG(bm *testing.B) {
 	for i := 0; i < bm.N; i++ {
 		_, _ = p1@GG@Datagram(g, Limits{MaxBytes: p1MaxB})
 		_ = P1Label("udp", g, false)
+	}
+}
+
+// p1PayloadP is budget.payload_p (FRAME-1: a PAYLOAD_MAX-byte text turn), passed in as a constant.
+const p1PayloadP = "@PHEX@"
+
+// p1WorstP feeds the turn in 1,024-byte segments to worst-p's stream parser, then ends the direction (EndInput).
+func p1WorstP(d []byte) bool {
+	p := NewP1@GP@(p1MaxB).(*P1Stream)
+	for i := 0; i < len(d); i += 1024 {
+		end := i + 1024
+		if end > len(d) {
+			end = len(d)
+		}
+		if _, err := p.Feed(d[i:end]); err != nil {
+			return false
+		}
+	}
+	return p.EndInput()
+}
+
+func BenchmarkP1TCPWorstP(bm *testing.B) {
+	d := []byte(p1PayloadP)
+	bm.ResetTimer()
+	for i := 0; i < bm.N; i++ {
+		_ = p1WorstP(d)
 	}
 }
 

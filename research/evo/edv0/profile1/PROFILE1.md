@@ -21,7 +21,8 @@ validator + registration patch that Day 4 section 3 judges. The compiler freezes
   atoms per clause, 16 decode atoms (`text`, `json`, `tv`, `js`) per profile, 4096 lookup entries and 262,144 lookup bytes in all
   (TCP entries count their first 24 bytes).
 - An EMPTY profile (no clause, no lookup entry) is valid and compiles to nothing: the tree stays byte-identical (the arms' base).
-- Evaluated on the client's first payload: a UDP datagram, or the start of a TCP stream. On TCP every clause and every lookup
+- Evaluated on the client's first payload: a UDP datagram, or the start of a TCP stream (a TCP `payload` clause, FRAME-1 below:
+  the whole client direction at its trusted end). On TCP every other clause and every lookup
   entry is a UNIT with its own frame (below); the label holds when some unit's frame has arrived and the unit holds on the frame's
   bytes. Bytes after a frame are the next message and are not seen; `end` atoms read the frame's end. An atom that reads outside
   the payload is FALSE. `compile.matches` is the reference; the compiled engine agrees with it on every dev row (verify.py).
@@ -127,7 +128,7 @@ consequent holds. Consequents (`c`), every value and adjustment learnt per rule:
 - `z` lo hi: bytes lo..hi-1 are all zero, bytes past the end ignored (0 <= lo < hi <= 64).
 - `sum` o r adj: the sum of the r (2..4) bytes at o equals len(d) - adj; false when unreadable.
 adj is in -8..64 (Fable's generic ADJ range). Caps: 16 consequents per atom, 16 values per `len`/`b` set (Fable's miner emits
-singletons). On TCP a kif atom needs a lenfield frame. Cost: 1 visit for the key plus, per consequent, 1 + (len 0, b 1, lf w,
+singletons). On TCP a kif atom needs a lenfield frame (or a FRAME-1 payload clause, where every atom is allowed). Cost: 1 visit for the key plus, per consequent, 1 + (len 0, b 1, lf w,
 z hi - lo, sum r). Profiles without kif compile byte-identically to menu rev 4 (the Go helper is emitted only when used).
 Parity: `kif_parity.py` mines every kif atom Fable's conservative miner emits on the dev training folds and requires
 `kif_holds` == fable_dev `core.holds` on all 799 rows, singly and grouped by key, plus seeded fuzz.
@@ -148,6 +149,9 @@ every transform, broken encodings, the bomb). Its tv agreement test checks Go ==
 p1-worst-g (menu rev 5): 16 clauses x 64 kif atoms x 16 consequents (the caps) of 49..64-byte zero runs on a 65,536-byte
 datagram, each clause failing only in its last atom: on the 19 Dec host about the same time as p1-worst-a and p1-worst-d
 (validator + label, 21 ms each there; that host is about 2x slower than the one that measured the numbers above).
+FRAME-1: a TCP payload unit is tested once, at the trusted end of the client direction, on at most PAYLOAD_MAX (16,384 <= 65,536)
+bytes, so the bound above covers it; while the turn arrives its need is O(1) per segment. p1-worst-p (16 payload clauses x 4 ft
+atoms on a 16,384-byte depth-60 text turn fed in 1,024-byte segments, then EndInput) takes about 8.4 ms per op.
 
 ## Not expressible (a mapper drops these and counts them; the same for every arm and entrant)
 BER-form lengths; end-anchored length relations; a `tv` start other than a fixed offset 0..63 (a length field's end is a fixed
@@ -175,6 +179,79 @@ never send, which turns `!unknown` rows into `!incomplete` (2 such regressions o
 - Catalog: if the label has no entry in the tree's content pack or serve catalog, a MINIMAL entry is added (label token and required
   fields only; no profile text, ports or description). The report says `catalog: present` or `catalog: minimal entry added`.
 - Output is deterministic (the same profile and tree give byte-identical files), gofmt-clean, and builds offline on the pinned Go.
+
+## TCP "payload" frame (FRAME-1; opt-in clause field; engine behaviour and rule-language scope change; dev only)
+(R) generic structure atom, Fable §9 class D design convention; no protocol constants, no family names; the engine's rule
+language, not supplied knowledge about any protocol. Design note (KH + CF read before code): FRAME_DESIGN.md (rev 0, 0c7f80b7).
+- A TCP clause may carry `"frame": "payload"` (UDP refuses it). Such a clause is judged like a UDP clause on the WHOLE client
+  direction: it holds iff 1 <= len(d) <= PAYLOAD_MAX (16,384) and every atom holds on d. Every atom is allowed (len_le, `end`
+  atoms, decode atoms, ft, js, tv); a lenfield atom is then an exact length atom (field + c == len(d)), not a frame. Clauses
+  without the field keep today's framing and bytes (canonical form, Go, hooks and report).
+- What d is: everything the client direction carried until its end, not the first message. A dev row is one client turn staged
+  as handshake, turn, client FIN, so the two agree there; a flow with two client requests, a pipelined second message or a
+  client turn after server bytes is judged as the whole client direction (server bytes never enter it).
+- When the engine decides: only at a TRUSTED end of the client direction (compile.END_REASONS: the session tracker's contiguous
+  FIN, the library host's EndEOF, a replay stream case's "fin"), and only if the byte allowance cut nothing (this direction's
+  BytesReceived <= cfg.MaxBytes; both counts are per direction). Retirement (RST, idle timeout, capture end, truncation, limits),
+  an aborted or reset end, or any other end text decide nothing (the turn may be cut: a gap, a lost tail).
+- Trust of the replay "fin" end (KH condition 4): a replay stream case that ends with "fin" is TRUSTED as the true end of the client
+  direction. Any staging that feeds payload rules (dev rows, a gate holdout, a counted run) must therefore end a stream case with
+  "fin" only at the true end of a complete client turn; a cut, truncated or partial turn must end with another value (or none),
+  which decides nothing. Counted use needs this checked in the gate trace with the hooks present.
+- Host EOF (KH condition 5): "Direction ended before identification" is the engine's sentence for the host's EndEOF cause only
+  (the peer finished sending: FIN or a clean EOF); an invalid cause is mapped to the aborted cause, expiry and reset use other
+  sentences. The engine cannot check the host's claim; a host that reports EndEOF on a cut stream breaks this assumption.
+- LIMITATION (live use): a connection that stays open after a request/response is decided only when the client ends its
+  direction with a FIN; an idle or reset connection gets no answer from a payload clause. Fixed and lenfield units of the same
+  rule still decide as the bytes arrive. Option B (a turn signal from the host layers) is not built.
+- Two labels: stream dispatch tries only the FIRST label (compile order = sorted labels) whose dispatch check holds, exactly as for
+  other TCP clauses; a second label sharing that check is never tested on the flow. Deterministic, and stated.
+- HOLD RULE (ENDPATH option E; design note endpath_b/E_NOTE.md 0a0189db, KH + CF accepted with conditions; definitions FROZEN
+  here). A payload clause's dispatch check would otherwise admit and hold every unknown TCP stream until its end (45 reference go
+  tests failed with one broad payload clause). So:
+  - Fixed bytes: the byte positions that the clause's start-anchored `bytes` atoms and `eq` atoms (all w bytes of an eq, by its
+    endianness) fix to one value, counting only atoms that lie wholly inside the first LOOKAHEAD (24) bytes. `in`, `mask`, `range`, `end` atoms and every other atom fix
+    nothing. One function (`compile.fixed_bytes`) gives this set to both the refusal and the hold test.
+  - Refusal (canonical): a payload clause with fewer than HOLD_K = 2 fixed bytes is refused, and so is one whose atoms fix one
+    position to two values. Unsatisfiable length bounds (len_le < max(1, len_ge)) are refused too (a correctness fix, the same
+    for every arm and entrant). A mapper drops a refused clause and counts it, the same for every entrant.
+  - Hold test, on the bytes seen so far: every fixed byte inside the seen prefix equals its value and at least HOLD_K of them
+    were seen -> the stream is held for the payload clause; a seen fixed byte differs -> not held, the stream goes down the base
+    unknown path on arrival, unchanged; otherwise (fewer than 24 bytes seen) -> wait, as Select's Wait does, on the generic unknown
+    path only (hook "pwait").
+  - HOLD_K = 2 and LOOKAHEAD = 24 are fixed design constants chosen from the go-test mechanism (a stream must show 2 fixed bytes
+    before it is held), not tuned on figures. A bits-of-constraint rule was considered and NOT adopted. Option E was chosen on
+    mechanism, not on figures; every design figure has fewer TP than Fable native (selected-on, design, not a score).
+  - Stated cost of the wait (CF ruling 19 Dec): a stream that matches the first fixed byte but mismatches a later one is
+    inspected up to LOOKAHEAD bytes before it takes the base unknown path; the final answer is the base's, bytes_inspected differs
+    (reference go test, fixed bytes at 0 and 23: one pair of recorded random stream cases, bytes_inspected 7 -> 24).
+- FALLBACK (option A): a held payload stream that is not accepted goes to the engine's OWN unknown-path function
+  (`profile1Unknown`, the same code as inspector's unknown branch) with the held bytes, at every non-accepted end: an untrusted end
+  (RST, idle, capture end, truncation), an allowance cut (hook "pbudget"), a parser failure past PAYLOAD_MAX (hook "pfail"), a
+  trusted end where no clause holds, and a waiting prefix at the end for which Select still says Unknown. Stated differences from
+  the base: the final answer equals the base's final answer for the same stream but arrives later (at the end, not on arrival);
+  metrics (bytes inspected, parser calls) differ; arrival-time events for a held stream are absent (a gate that reads events at
+  arrival sees the difference); a held stream that never ends stays undecided. Metrics of held streams that end (differential
+  without signatures, 742 held+ended cases, final and events equal): bytes_inspected up, parser_calls up or down, updates up;
+  candidates_selected, bytes_received, events_emitted and signature_candidates equal. With an unknown-tcp signature set (1,050
+  held+ended cases) signature_candidates only goes down: a held stream is evaluated once at the end over the same bounded buffer
+  instead of after every update. candidates_selected is +1 only on held streams that have not ended (still selected).
+- Segmentation: on the unknown path the wait makes the result independent of segment sizes (frame_check: 1-byte, 2-byte, 5+rest,
+  6+rest, 23+rest, 24+rest and one-chunk flows give the same label). A prefix that the bounded first-byte dispatch (profile1Dispatch)
+  left waiting does NOT wait for a payload hold test; it is checked at the trusted end only (hook E2). Stated limit.
+- Two labels: stream dispatch tries only the FIRST label (compile order = sorted labels) whose dispatch check holds, exactly as for
+  other TCP clauses; a second label sharing that check is never tested on the flow. Deterministic, and stated.
+- Go: a payload unit's prefix check is the hold test (== 1); payload units are never accepted on arrival (their need is unknown up
+  to PAYLOAD_MAX bytes); Inspector.End calls profile1End (hooks E1/E2, before the unknown-tcp signature block), which calls
+  P1Stream.EndInput on a trusted end and the fallback otherwise. The hooks end, pfail, pbudget and pwait are inserted only when some
+  profile has a payload clause; apply refuses a tree where an anchor or an end-reason text does not occur exactly once. A tree that
+  kept the end hook from an earlier apply gets stub functions, so it still builds. Profiles without a payload clause compile to
+  byte-identical trees (checked against cda98c2d and #530).
+- Counted use: refused. check_setup --counted (synth auto) refuses a SYSTEM ledger that shows a payload frame and a compiler whose
+  sha differs from the freeze record's profile1_compile_sha256. Counted use would need a new freeze, arms parity, an isolated-gate
+  trace with the hooks, and a UP-1 §B5 amendment (menu rev 4 + payload frame) signed by Lee.
+- Evidence: frame_check.py (engine + replay flows, segmentation and status flows, planted bugs incl. nohold / noretire / hold24;
+  run by hand), difftest.py --payload, budget.py p1-worst-p.
 
 ## Seeded differential (`difftest.py`, dev-only)
 Run it from its place in `profile1/` (it imports `compile.py` from its own folder and the adapter from the parent folder):

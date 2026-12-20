@@ -340,6 +340,13 @@ def main():
     ap.add_argument("--learner-strip-mode", choices=STRIP_MODES, default="full_docs", help="with --learner-strip: full (migration fixtures, generators, Go test selections), full_docs (also every doc line naming the family; default), go_only (delete everything outside go/)")
     ap.add_argument("--expect-d0-tree", default=None, help="REHEARSAL-1: refuse the run unless the D0 tree id (clone.tree_id, run_start's \"tree\") starts with this hex prefix (>= 16 chars): the D0 the operator placed. Recorded in WORK/d0_check.json. Required in a counted setting. Default off = byte-identical")
     ap.add_argument("--d0-strip-report", nargs=2, metavar=("PATH", "SHA256"), default=None, help="REHEARSAL-1: the strip report of a pre-stripped D0 (whole_family.py strip; custody data); the run checks its bytes and records counts and booleans only (label_token_source, counted, catalog_aligned, residue_files) in WORK/d0_check.json. Required in a counted setting, where it must say counted, supplied token, aligned, residue 0. Not with --learner-strip. Default off = byte-identical")
+    ap.add_argument("--go-test-baseline", default=None, metavar="record|PATH", help="dev-only (PI + CF 19 Dec): judge the local go "
+                    "test of every dev check relative to the removal tree's own failing set (name-only; NOPACK hint-registry test listed as "
+                    "'expected: catalog step'). 'record' runs the go test once on the prepared clone BEFORE any rule is checked and writes "
+                    "WORK/go_test_baseline.json; PATH (with --go-test-baseline-sha256) uses a recorded baseline of the same tree. Every dev "
+                    "check then reports the blind spots (baseline-failing tests) by count and name. Refused in a counted setting and with a "
+                    "local go test off. Default off = byte-identical")
+    ap.add_argument("--go-test-baseline-sha256", default=None, help="with --go-test-baseline PATH: its pinned sha256")
     ap.add_argument("--probe-triage", action="store_true", help="dev-only, with --threshold-search: waive the triage sample floor when the probe certifies a suspect guard")
     a = ap.parse_args()
     if a.learner_strip_repin_pack and not a.learner_strip:
@@ -362,6 +369,13 @@ def main():
             sys.exit("--structure-js is dev-only: refused in a counted setting (--gate isolated or --e2e1-protocols-md)")
         if a.synth == "auto" and a.structure_source != "staged":   # C4: a counted run's STRUCT-0 reads only its own staged dev rows
             sys.exit("--synth auto in a counted setting needs --structure-source staged (STRUCT-0 reads only the run's staged dev rows)")
+    if a.go_test_baseline is not None:
+        if counted:
+            sys.exit("--go-test-baseline is dev-only: refused in a counted setting (--gate isolated or --e2e1-protocols-md)")
+        if (a.go_test_baseline == "record") == bool(a.go_test_baseline_sha256):
+            sys.exit("--go-test-baseline: 'record', or a PATH with --go-test-baseline-sha256")
+    elif a.go_test_baseline_sha256:
+        sys.exit("--go-test-baseline-sha256 needs --go-test-baseline PATH")
     if a.structure_traffic_pin and not a.infer_structure:
         sys.exit("--structure-traffic-pin needs --infer-structure")
     if a.structure_source != "devset1" and not a.infer_structure:
@@ -421,6 +435,17 @@ def main():
         sys.exit("--structure-transforms needs --infer-structure")
     if a.structure_js:   # set only when on: off passes no new keyword, so the adapter and run_meta are unchanged
         sx["structure_js"] = True
+    if a.go_test_baseline == "record":   # before the adapter exists, so before any rule is checked; set only when on
+        from adapter.protocol import build as B
+        bp = os.path.join(a.work, "go_test_baseline.json")
+        if os.path.exists(bp):
+            sys.exit("--go-test-baseline record: %s exists; a baseline is recorded once per work dir (pass it as PATH)" % bp)
+        bdoc = B.make_baseline(clone, os.path.join(a.work, "baseline_cache"))
+        with open(bp, "w") as f:
+            json.dump(bdoc, f, indent=1, sort_keys=True)
+        sx.update(go_test_baseline=bp, go_test_baseline_sha256=bdoc["sha256"])
+    elif a.go_test_baseline is not None:
+        sx.update(go_test_baseline=os.path.abspath(a.go_test_baseline), go_test_baseline_sha256=a.go_test_baseline_sha256)
     ad = A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic], m1_arm=arm, **akw, **sx) if not ch else \
         A.ProtocolAdapter(clone, os.path.join(a.work, "adapter"), [a.traffic, a.config_hint_traffic], m1_arm=arm, replay_options=True,
                           **akw, **sx)

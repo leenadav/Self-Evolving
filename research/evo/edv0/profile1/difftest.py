@@ -287,6 +287,11 @@ func p1DiffEval(label, transport string, d []byte) bool {
 	}
 	p := mk(1 << 20)
 	_, _ = p.Feed(d)
+	if !p.Done() { // FRAME-1: a payload clause is decided at the end of the direction (the whole of d arrived, nothing cut)
+		if e, ok := interface{}(p).(interface{ EndInput() bool }); ok {
+			return e.EndInput()
+		}
+	}
 	return p.Done()
 }
 
@@ -428,6 +433,40 @@ def kif_profiles(seed, n, n_inputs):
     return profs, cases
 
 
+def payload_profiles(seed, n, n_inputs, js=False):
+    """FRAME-1: n profiles drawn like the others from their own random stream (seed*7+5), with every UDP clause turned into
+    a TCP "payload" clause (so len_le, end atoms, decode atoms and the rest are judged on the whole turn) and the TCP clauses
+    kept; inputs near the template, plus turns of exactly PAYLOAD_MAX and PAYLOAD_MAX + 1 bytes that keep the template's head
+    and tail. Only the TCP answer is compared (no UDP clause is left)."""
+    rnd = random.Random(seed * 7 + 5)
+    profs, cases, i = [], [], 0
+    while len(profs) < n:
+        p, d, enc = rand_profile(rnd, 9000 + i, js)
+        i += 1
+        if p is None:
+            continue
+        # FRAME_DESIGN rev 1: a payload clause needs 2 fixed start bytes; the converted clauses take the template's first two
+        head = [{"a": "bytes", "at": "start", "o": 0, "hex": d[:2].hex()}] if len(d) >= 2 else []
+        raw = {"schema": C.SCHEMA, "label": "pf-%03d" % len(profs), "lookup": [e for e in p["lookup"] if e["transport"] == "tcp"],
+               "clauses": [dict(c, transport="tcp", frame="payload", atoms=head + c["atoms"]) if c["transport"] == "udp" else c
+                           for c in p["clauses"]]}
+        try:
+            q = C.canonical(raw)
+        except C.ProfileError:
+            continue
+        if not any(c.get("frame") == "payload" for c in q["clauses"]):
+            continue
+        profs.append(q)
+        xs = inputs(rnd, d, n_inputs, enc)
+        if d:
+            h, t = d[:len(d) // 2], d[len(d) // 2:]
+            for size in (C.PAYLOAD_MAX, C.PAYLOAD_MAX + 1):
+                xs.append(h + b"\x00" * max(0, size - len(d)) + t)
+        for x in xs:
+            cases.append((q["label"], "tcp", x, C.matches(q, "tcp", x)))
+    return profs, cases
+
+
 def lit(b):
     return '"' + "".join("\\x%02x" % x for x in b) + '"'
 
@@ -445,6 +484,8 @@ def main(argv=None):
                     "stream after the others (0: the profiles and cases of the pre-kif difftest)")
     ap.add_argument("--js", action="store_true", help="menu rev 3: also draw js atoms and JSON-heavy templates (off: the "
                     "random stream, profiles and cases are those of the pre-js difftest for the same seed)")
+    ap.add_argument("--payload", type=int, default=0, help="FRAME-1: also N profiles whose UDP clauses become TCP payload clauses, "
+                    "drawn from their own random stream after the others (0: the profiles and cases of the pre-FRAME-1 difftest)")
     a = ap.parse_args(argv)
     if os.path.exists(a.work):
         raise SystemExit("--work exists; use a fresh directory")
@@ -470,6 +511,10 @@ def main(argv=None):
         kp, kc = kif_profiles(a.seed, a.kif, a.inputs)
         profs += kp
         cases += kc
+    if a.payload:
+        pp, pc = payload_profiles(a.seed, a.payload, a.inputs, a.js)
+        profs += pp
+        cases += pc
     tree = os.path.join(a.work, "tree")
     shutil.copytree(a.tree, tree, symlinks=True)
     report = C.apply(tree, profs)
@@ -494,6 +539,8 @@ def main(argv=None):
            "compiler_sha256": report["compiler_sha256"], "go_test_tail": (r.stdout + r.stderr)[-3000:]}
     if a.kif:  # menu rev 5 only: a run without --kif writes the same report keys as before
         res["kif"] = a.kif
+    if a.payload:  # FRAME-1 only (the report keys of a run without it are unchanged)
+        res.update(payload=a.payload, payload_cases=len(pc), payload_cases_true=sum(w for *_, w in pc))
     with open(os.path.join(a.work, "difftest.json"), "w") as f:
         json.dump(res, f, indent=1, sort_keys=True)
     print(json.dumps({k: v for k, v in res.items() if k != "go_test_tail"}, indent=1, sort_keys=True))
