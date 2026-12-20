@@ -285,7 +285,7 @@ class ProtocolAdapter(object):
     def __init__(self, clone_dir, workdir, traffic, m1_arm="R-label", m2_max_candidates=200, perf_sample=600, go_packages=("./internal/...",),
                  m1_vocab="exact", go_only=False, local_go_test="full", go_test_subset=None, protocols_md=None, replay_options=False,
                  infer_structure=False, structure_transforms=False, structure_source="devset1", structure_js=False,
-                 structure_traffic_pin=None):
+                 structure_traffic_pin=None, go_test_baseline=None, go_test_baseline_sha256=None):
         if structure_js and not (infer_structure and structure_transforms):
             raise ValueError("structure_js needs structure_transforms")
         if infer_structure and structure_source != "staged" and os.getuid() == STRUCTURE_REFUSED_UID:
@@ -306,6 +306,21 @@ class ProtocolAdapter(object):
             raise ValueError("go_only with local_go_test='full' would read migration/ through the Go tests; use 'off' or 'subset'")
         self.go_only, self.local_go_test = go_only, local_go_test
         self.go_subset = B.load_subset(go_test_subset) if go_test_subset else None
+        # go_test_baseline (dev-only, default off; PI + CF 19 Dec): judge the local go test relative to the failing set recorded on
+        # THIS removal tree before any rule is checked (build.make_baseline / go_baseline.py). Set only when on, so an off adapter
+        # has no attribute, run_meta no key and the go test runs as before.
+        if go_test_baseline is not None:
+            if local_go_test != "full":
+                raise ValueError("go_test_baseline judges the full local go test; it needs local_go_test='full'")
+            doc = B.load_baseline(go_test_baseline, go_test_baseline_sha256)
+            if doc["tree_id"] != CL.tree_id(clone_dir):
+                raise ValueError("go_test_baseline %s was recorded on tree %s, not on this clone (%s): one baseline per removal tree"
+                                 % (go_test_baseline, doc["tree_id"][:12], CL.tree_id(clone_dir)[:12]))
+            if tuple(doc["packages"]) != tuple(go_packages):
+                raise ValueError("go_test_baseline packages %s differ from the adapter's %s" % (doc["packages"], list(go_packages)))
+            self.go_baseline = doc
+        elif go_test_baseline_sha256 is not None:
+            raise ValueError("go_test_baseline_sha256 needs go_test_baseline")
         self.protocols_md = os.path.abspath(protocols_md) if protocols_md else (None if go_only else os.path.join(os.path.abspath(clone_dir), "PROTOCOLS.md"))
         self.clone_dir, self.workdir = os.path.abspath(clone_dir), os.path.abspath(workdir)
         self.traffic = [os.path.abspath(t) for t in traffic]
@@ -629,6 +644,11 @@ class ProtocolAdapter(object):
                 m["infer_structure"]["pinned_traffic"] = dict(self.structure_traffic_pin)
                 if getattr(self, "structure_source", "devset1") == "devset1":   # staged keeps its own traffic text (one field)
                     m["infer_structure"]["traffic"] = [self.structure_traffic_pin["path"]]
+        if getattr(self, "go_baseline", None):   # set only when on: off leaves run_meta unchanged
+            g = self.go_baseline
+            m["go_test_baseline"] = {"sha256": g["sha256"], "tree_id": g["tree_id"], "go_version": g["go_version"],
+                                     "blind_spots": len(g["failing"]), "nopack_expected": list(B.NOPACK_EXPECTED),
+                                     "nopack_why": "expected: catalog step", "note": B.BASELINE_NOTE}
         return m
 
     def _run_meta(self):
@@ -1057,14 +1077,22 @@ class ProtocolAdapter(object):
             if info is None:
                 go = {"result": "error", "error": "artifact not built by this adapter (no diff on record)"}
             else:
+                bkw = {"baseline": self.go_baseline} if getattr(self, "go_baseline", None) else {}   # off: the call is unchanged
                 go = self._timed("go_test", B.go_test, self.clone_dir, info["diff"], os.path.join(self.workdir, "cache"), self.go_packages,
-                                  subset=self.go_subset)
+                                  subset=self.go_subset, **bkw)
         trace = {"gain": len(gain), "extra_gain": len(extra_gain), "harm": len(harm), "collisions": len(coll), "regressions": len(regr),
                  "errors": len(errors), "gap_inputs": len(gap_ids), "inputs": len(self.meta),
                  "go_test": {"result": go.get("result"), "packages": list(self.go_packages), "failed": go.get("failed", []),
                              "subset_sha256": (self.go_subset or {}).get("sha256")},
                  "anchor_sha256": B.sha_file(anchor), "artifact_sha256": B.sha_file(artifact),
                  "sample_ids": {"gain": sorted(gain)[:10], "harm": sorted(harm)[:10], "collisions": sorted(coll)[:10], "regressions": sorted(regr)[:10]}}
+        if getattr(self, "go_baseline", None):   # set only when on: the baseline facts go next to every result
+            trace["go_test"]["t1_baseline"] = {k: go.get(k) for k in ("mode", "baseline_sha256", "new_failures", "blind_spots",
+                                                                      "baseline_not_failing", "nopack_expected", "note")} \
+                if go.get("mode") == "t1-baseline" else {"baseline_sha256": self.go_baseline["sha256"], "judged": False,
+                                                         "blind_spots": {"count": len(self.go_baseline["failing"]),
+                                                                         "names": list(self.go_baseline["failing"])},
+                                                         "nopack_expected": list(B.NOPACK_EXPECTED), "note": B.BASELINE_NOTE}
         replay_ok = not (errors or harm or coll or regr or not gain)
         if errors:
             verdict, label = "UNKNOWN", "replay error"
@@ -1078,6 +1106,8 @@ class ProtocolAdapter(object):
             verdict, label = "UNKNOWN", "replay-pass, test error"
         else:
             verdict, label = "VALID", "replay-pass, test-pass"
+        if go.get("mode") == "t1-baseline" and label.startswith("replay-pass, test-"):
+            label += " vs T1 baseline"   # name-only, relative to the removal tree's failing set (blind spots in the trace)
         trace["local_verify"] = self.local_go_test if run_go_test else "off"
         if walls is not None:
             trace["chunk_wall_s"] = walls
