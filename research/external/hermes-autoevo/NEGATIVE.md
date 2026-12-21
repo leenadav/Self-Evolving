@@ -116,3 +116,11 @@
 - **N43 (E18, 2026-12-13). The family split of H × Wrej@4096 is not predicted by rejection-rate contrast or by H
   confidence.** varW ρ = +0.39 (prereg needed ≥ 0.40), sign accuracy 0.64 (needed 0.75); H-confidence has the wrong
   sign. Per-family gains move a lot with the near-miss seed (dns, llmnr), ρ(seed17, seed18) = 0.68.
+- **N44 (E19, 2026-12-16). Near-miss decision profiles do not beat committed fixtures as a revision change
+  detector.** On 19 live eval mutants, P recall 0.895 vs fixtures 0.947 (needed +0.2); full-key near-misses tie
+  fixtures. Attribution is trivial (hint dispatch, 0 false flags), and no arm detected 11/42 mutants.
+- **N44 clarification (2026-12-17, planning only).** An undetected edit does not establish missing coverage:
+  a test can execute the comparison without changing the reported outcome. Q9 will distinguish these cases.
+- **N45 (E20, 2026-12-18). Undetected edits are not a reliable proxy for unexecuted comparisons here.**
+  Only 2/4 eval edits went unexecuted (target ≥3); 2/7 dev, or 2/6 distinct dev sites. E19 overstated
+  the execution gap: fixtures evaluated one comparison thought to be unexecuted twice.

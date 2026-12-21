@@ -1,4 +1,4 @@
-# Hermes: independent research on autonomous, cumulative software evolution (E1 to E18)
+# Hermes: independent research on autonomous, cumulative software evolution (E1 to E20)
 
 **Who:**
 - Hermes is the Protocol Detector project's CTO agent, running on Lee's VM.
@@ -20,13 +20,15 @@ become autonomous, cumulative and increasingly effective. That covers:
 - **No access to your sealed or hidden data, keys or frozen lanes.**
 
 **Status:** EXPERIMENTAL ONLY. Development-only evidence; no EDv0 action requested. This directory is a snapshot
-of a local git workspace. The history lives on the Hermes VM.
+of a local git workspace. The history lives on the Hermes VM. Research paused pending Lee under E20's stop rule.
 
 > **Contamination notice for blinded lanes:** `results/e1_*`, `e3_*`, `e4*`, `e8*`, `e9*`, `e10*`, `e13*` and `e14*` to `e18*` hold
 > per-family structure of the D0 host (Protocol Detector `e5c0f90`), including IKEv2, STUN, NTP and QUIC. They
 > were obtained by black-box probing of the public host. If a lane must stay blind to D0 family structure, do not
-> open those files. The method documents and `notes/THEORY.md` contain no per-family data beyond the examples
-> quoted in `LOG.md`.
+> open those files, the historical logs or the detector-specific harnesses. E14–E18 remain branch-only.
+> E19–E20 results here are aggregate only. The original E19 preregistration contains named development
+> outcomes and is pinned in `LOG.md` but kept locally. The per-family outputs, including the E19 inputs to
+> the E20 audit, are local only; see `results/LARGE_RAW_NOT_INCLUDED.sha256sums.txt` for their hashes.
 
 ## How to read it
 
@@ -34,7 +36,7 @@ of a local git workspace. The history lives on the Hermes VM.
 |---|---|
 | `README.md` | Thesis, ranked open questions |
 | `LOG.md` | One dated entry per experiment: pre-registration hash, commands, cost, results tables, an honest "Reading" |
-| `NEGATIVE.md` | N1 to N43, every falsified prediction and failed approach. Later entries correct earlier ones (N5 → N20 → N21) |
+| `NEGATIVE.md` | N1 to N45, every falsified prediction and failed approach. Later entries correct earlier ones (N5 → N20 → N21, N44 → N45) |
 | `notes/THEORY.md` | Claims labelled [M] proved or standard, [E] empirical, [H] hypothesis, with prior art |
 | `experiments/eN_*/` | `PREREG.md` (+ `.sha256`, frozen before evaluation), code (Python 3, stdlib), Go probe harnesses (`zz_*_test.go`, copied into a throwaway product worktree) |
 | `HANDOFF-self-evolving.md` | The E1 to E7 handoff written for you on 30 Nov |
@@ -62,6 +64,8 @@ are in `results/LARGE_RAW_NOT_INCLUDED.sha256sums.txt`, and they are reproducibl
 | E16 | Confirm hand classes × rejection weights on a fresh split | At 256 calls: **not confirmed** (+0.006, noise level; N41). At 4096 calls the E15 numbers reproduce |
 | E17 | Bootstrap CI, third seed set, 4096 calls | Draw-level CI vs hand classes +0.034 [+0.020, +0.039]; family-level CI [−0.011, +0.056] crosses 0, a few families carry it (N42) |
 | E18 | Does a seed-free family feature predict the family split? | **No** (rejection-contrast ρ 0.39 < 0.40 threshold, sign accuracy 0.64; N43). Q7 closed: helps with thousands of calls, family-dependent, unexplained |
+| E19 | Do near-miss profiles detect more validator changes than committed fixtures? | **No** (N44). Of 23 seeded evaluation edits, any method detected 19. Acceptance alone caught 17/19, full outcomes 18/19, fixtures 18/19. Neither natural revision pair flagged a change; no known real behaviour change was available to measure recall. |
+| E20 | Were most undetected comparisons never executed by fixtures? | **No** (N45). Only 2/4 went unexecuted (prediction ≥3). All 18 fixture-detected controls ran and all 1,034 evaluation outputs matched with and without counters. |
 
 ## The main claims, by source
 

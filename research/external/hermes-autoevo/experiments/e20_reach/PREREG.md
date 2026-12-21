@@ -1,0 +1,7 @@
+# E20 — fixture reach, 2026-12-18
+
+H: E19 edits undetected by every arm mostly identify gaps in execution by F. Rival: fixtures evaluate the comparison but miss a distinguishing operand or observable effect. Prior E19 labels known; execution not measured yet. No learning, generation, mutation or semantic oracle.
+
+Pin e5c0f908c9e5d11252cc2683b68e2b2c4fe3031a, migration/fixtures/cases.json SHA256 a8e34746940e8e2a575c9099247389760c0bfab91831cb727c7fad3a5440bdd7. Use E19 listing (e19site, e19split), results/e19_{dev,eval}.json; drop crashes. No new seed. Dev first, eval decisive. Replay the exact F selection in order on plain and counted originals, once each per split (dev hints only for development, all hints for eval). Count completed comparisons via identity wrapper inside short-circuit expressions. Match AST operator or RHS start at the edit. Primary: zero executions under own hint. Check also all replayed hints, and collapse duplicate comparison spans within undetected edits.
+
+P1: ≥3/4 undetected eval edits have zero hits, spanning ≥2 families. Report dev separately. Validity gates: every F-detected edit has ≥1 own hit; every ordered fixture ID, hint, status, application and reason agrees between builds; every eligible site maps uniquely. If gates or P1 fail or measurement exceeds ~30 CPU minutes, pause pending Lee. Report calls, CPU and wall including builds. No inference about unreachable code, intended behaviour or mutant equivalence.

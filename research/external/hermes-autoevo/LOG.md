@@ -1028,3 +1028,96 @@ families, and it beats fixtures-only recall by ≥ 0.2 (else N: fixtures suffice
 the harness builds at ≥ 2 old revisions (< 5 min), then freeze `experiments/e19_revdiff/PREREG.md` with the pair
 list split dev/eval and the predictions above; run only after the hash is logged. If the harness does not build at
 old revisions, record that and pick a smaller variant (single pair).
+
+## 2026-12-15: E19 feasibility check (no evaluation run)
+
+Followed the 14/12 "Next". Read-only listing of protocol-detector first-parent history (local `origin/main` =
+`e5c0f90`, no fetch): since the Go migration (`82552df`) only two merges touch datagram validator code
+(`go/internal/protocols/framed/*`, `engine/datagram.go`): `31318c3` (Culvert landing) and `6c6d4dd` (decrypt
+hardening, 12 lines in datagram.go). The `31318c3` validator diff is a pure rename (`DatagramValidators[...]` →
+`datagramValidators` + `DatagramValidatorFor`), so it should change no accept decision. Harness check: the E14
+harness compiles and runs (skip path) at `31318c3^1` in a throwaway worktree (1.7 s wall, removed).
+
+**Pre-run incoherence (skill step 7):** the planned ground truth "families whose validator files the diff touches"
+is wrong for this history: the only touching pair is a refactor (file-touch ≠ behaviour change), and there are 0
+natural behaviour-changing pairs, so recall is undefined. Restated Q8: given a *seeded* single-family validator
+change (mutation-testing style: flip a comparison, shift a length/offset bound, drop one check), does the near-miss
+profile diff name the mutated family better than the committed fixtures? Natural pairs `31318c3` and `6c6d4dd`
+become the false-flag check (prediction: 0 flagged families).
+
+**Next (E19):** at `e5c0f90`, write ≤ 3 mutation operators applied by a script to each ported framed validator
+(dev = 1/3 of families, eval = rest, split by sha256 of name), freeze `experiments/e19_revdiff/PREREG.md` with
+predictions (profile-diff recall ≥ 0.8 on eval mutants that change ≥ 1 fixture or near-miss decision; beats
+fixtures-only recall by ≥ 0.2; random-bytes control and shuffled family attribution as nulls; 0 flags on both
+natural pairs), log its hash, then run. Budget < 30 min CPU; if mutants × build time exceed it, sample mutants.
+
+## 2026-12-16: E19: seeded validator mutants, near-miss profile vs committed fixtures (Q8)
+
+**Prereg (local only; contains D0 development results):** `experiments/e19_revdiff/PREREG.md`, sha256 `eaf3821685999587b5e985f0fe8c51426ae1749c6acb0d36372fb59f07e4d5df`
+(commit 6d41599, frozen after the dev run, before eval). **Host:** protocol-detector `e5c0f90`, throwaway worktree
+(removed); frozen inputs `cases.json` sha256 `a8e34746…5440bdd7`. `mutate.py` (researcher-supplied: 16 families,
+operators NEG/BND/CST, one hashed site each → 42 mutants), `run.sh dev|eval|natural|base2`, `analyze.py`.
+Cost: ≈ 3.4 M host calls and ≈ 12 s per build; dev 3 m 20 s, eval 4 m 10 s, natural 4 builds ≈ 1 min.
+Baseline rerun byte-identical.
+
+| eval (23 mutants: 0 crash, 4 unseen, 19 live) | recall (own family flagged) | false-flag rate |
+|---|---|---|
+| F committed fixtures, full outcome key | **0.947** (18) | 0 |
+| P near-miss accept profile | 0.895 (17) | 0 |
+| PK near-miss full outcome key | 0.947 (18) | 0 |
+| R random strings (control) | 0.158 (3) | 0 |
+| shuffled attribution (null) | 0.000 | |
+
+Predictions: P1 (P ≥ 0.8) holds; **P2 (P − F ≥ 0.2) fails: −0.05**; P3 (false flags ≤ 0.1) holds (0); P4 (R ≤ 0.3)
+holds; P5 holds; P6 holds: both natural pairs flag 0 families in every arm (and `6c6d4dd` = `e5c0f90` profile).
+
+**Falsification / reading.** Over all 30 live mutants (dev+eval), near-misses catch what fixtures miss only 3 times
+(once by P, twice only by PK's reason strings); fixtures catch one that P/PK miss (a negative fixture whose
+reason changed). Attribution is trivial here: the hint routes each input to one validator,
+so no arm ever flags a wrong family; "naming the family" carries no information beyond kill/no-kill. 11 of 42
+mutants are unseen by every arm. The initial inference of a shared execution gap was too broad (see E20).
+Sources: mutants and targets are researcher-supplied;
+syntactic mutants are not real developer changes; "live" is defined by the arms' union (recall is an upper bound).
+Bottom line: N, fixtures suffice as a change detector for these validators, as in E10.
+
+**Next:** Q8 is answered negatively for single-hint datagram validators. Do not extend E19 with more operators. Next
+cycle: plan only: choose whether any open question remains worth CPU (candidate: unseen-mutant paths as a
+fixture-coverage gap finder, i.e. can a generator reach the 11 unseen sites; check prior art on mutation-guided
+fuzzing first), or record the programme as paused pending Lee.
+
+## 2026-12-17: Q9 decision (plan only, f1e2df2; zero host calls)
+
+**Reading.** Mu2 (*Guiding Greybox Fuzzing with Mutation Testing*, ISSTA 2023, doi:10.1145/3597926.3598107)
+already uses mutant feedback for generation. *Systematic Assessment of Fuzzers using Mutation Analysis*
+(USENIX Security 2023) distinguishes coverage from detection. E19 measured the latter. Before spending
+CPU on generation, check whether the 11 undetected edits actually identify gaps in the existing examples.
+
+**Next:** E20, one coverage audit only. Preregister and hash before measuring. Replay E19's fixed fixtures
+on the original e5c0f90 in scratch; count exact expression evaluations, not line hits (short-circuiting).
+Keep E19's dev/eval split. Predict ≥3 of the 4 undetected eval edits were not exercised by fixtures,
+across ≥2 families. Require hits for all fixture-detected controls and identical outputs without counters;
+exclude crashes, report shared sites once as a sensitivity check. No new inputs or mutants. If the prediction
+fails or exact measurement is impractical within 30 CPU minutes, pause pending Lee. Q5 remains deferred.
+
+## 2026-12-18: E20 — do fixtures execute E19's undetected edits? (Q9)
+
+**Prereg before replay:** `experiments/e20_reach/PREREG.md`, SHA256 `4b59191da0796619a7838941438f632c218c8a7cd3c81f73918253d9139717d1`.
+P1: ≥3/4 undetected eval edits not executed, across ≥2 families. Require all F controls hit and identical outcomes.
+
+Frozen in `3e59cdc`. From repo root, `W=$HOME/.hermes/cache/scratch/e20-20261218`;
+`nice git -C /home/hermes/projects/protocol-detector worktree add --detach "$W" e5c0f90`;
+`time nice python3 -B experiments/e20_reach/audit.py "$W" dev`, then `eval` instead of `dev`.
+Go 1.27.4 offline; 2,332 calls, 16.10 CPU s / 7.68 wall s including builds; scratch removed.
+Researcher supplied E19 edits/labels and Go AST counters. Measured on originals only; excluded one dev crash.
+
+| split | unexecuted / undetected edits | distinct sites | F controls hit | identical fixture outputs |
+|---|---|---|---|---|
+| dev | 2/7 | 2/6 | 9/9 | 132/132 |
+| eval | 2/4 | 2/4 | 18/18 | 1034/1034 |
+
+**Reading / falsification.** P1 failed. Two undetected eval comparisons had zero hits; the others had 17 and 6.
+Including other replayed hints changed no counts. Two dev edits share one comparison. Correction to E19:
+a comparison presumed unexecuted ran twice. Execution alone cannot distinguish missing boundary inputs from
+masked effects or equivalent edits. Per-family counts: `results/e20_{dev,eval}.csv` (local only).
+
+**Next:** Programme paused pending Lee per E20 stop rule. No further experiments or repeated plans; Q5 deferred.

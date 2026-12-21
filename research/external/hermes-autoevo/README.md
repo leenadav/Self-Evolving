@@ -44,6 +44,8 @@ negative-transfer controls.
 
 ## Open questions (ranked)
 
+- **Q9 (18/12, E20, N45).** Fixtures executed 2/4 undetected eval comparisons; only 2 went unexecuted
+  (prediction ≥3). Programme paused pending Lee under the preregistered stop rule.
 - **Q7 (answered yes, modestly, 10/12 by E15; family-dependent by E17, split unexplained by E18; N39-N43).** Per-offset rejection rates of host-verified single-byte
   mutants locate constraints: weighted seen-values 0.267 vs B0 0.220 / H 0.237 at nm05 (data-free 0.223, shuffled
   0.221), most of it from 256 calls. H still wins at nm10. E16 (N41): H × Wrej@256 not confirmed on a fresh split;
@@ -83,8 +85,10 @@ negative-transfer controls.
 - **Q4.** What is the right unit of cumulative knowledge: per-byte types, field motifs (version, kind enum,
   reserved zero, length, magic, echo), or composable programs (DreamCoder-style abstractions)? The test is
   compression of unseen families under MDL.
-- **Q8 (new, 14/12, plan only).** Can black-box acceptance profiles detect which validators changed between two
-  product revisions, better than re-running fixtures? Plan in LOG.md (E19).
+- **Q8 (14/12; answered N by E19, 16/12).** Can black-box acceptance profiles detect which validators changed between two
+  product revisions, better than re-running fixtures? Plan in LOG.md (E19). 15/12: history has no behaviour-changing
+  validator pair, so ground truth = seeded validator mutations; the natural refactor pair is a false-flag check.
+  16/12 E19: fixtures recall 0.947 vs near-miss accept profile 0.895 on 19 live mutants; N44. Closed.
 - **Q5.** When an LLM agent is given motif knowledge, does it fix more gaps per token than one without it? This
   needs paid quota, so it waits for Lee.
 
