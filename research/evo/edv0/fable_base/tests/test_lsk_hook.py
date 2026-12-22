@@ -283,6 +283,15 @@ class VTest(unittest.TestCase):
                      ("lsk.u", 0, 2, "little", ((1, 9),)), ("b", 0, frozenset({1}))):   # start-relative: block
             out, st = H.transform((atom,), self.POS, v_items=[w2], v_mode="closed")
             self.assertEqual((out, st.get("V_added", 0)), ((atom,), 0), atom)
+        w1 = item(item_id="a", kind="binary", offset=1, width=1, byte_order="be", values=[3])
+        kifs = (("kif", ("kb", 1, 7), ("lset", frozenset({4}))), ("kif", ("kbit", 1, 1, 1), ("lset", frozenset({4}))),
+                ("kif", ("kb", 3, 7), ("b", 1, frozenset({6}))), ("kif", ("ktr", "udp"), ("b", 1, frozenset({6}))))
+        for atom in kifs:                                                # kif blocks at its fixed-offset bytes (rev 1.8)
+            out, st = H.transform((atom,), self.POS, v_items=[w1], v_mode="closed")
+            self.assertEqual(st.get("V_added", 0), 0, atom)
+        for atom in (("kif", ("kb", 3, 7), ("lset", frozenset({4}))), ("kif", ("ktr", "udp"), ("lf", 1, 1, "big", 0, "eq"))):
+            out, st = H.transform((atom,), self.POS, v_items=[w1], v_mode="closed")
+            self.assertEqual(st["V_added"], 1, atom)
         e1 = ("e", 1, frozenset({ord("z")}))
         out, st = H.transform((e1,), self.POS, v_items=[w2], v_mode="closed")
         self.assertEqual(st["V_added"], 1)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LSK-1 hook: rule transforms for limited supplied knowledge on fable-b0 (dev only, NEVER COUNTED).
 
-Implements LSK-1 RULE rev 1.7 (edv0/phase2/lsk1/PLAN.md 7456442f) §2 (LSK-G: G1-G4) and §3.3 (LSK-V: exact matching,
+Implements LSK-1 RULE rev 1.8 (edv0/phase2/lsk1/PLAN.md 332fcd91) §2 (LSK-G: G1-G4) and §3.3 (LSK-V: exact matching,
 WIDEN and CLOSED modes), plus the §4 controls. The driver is lsk_run.py. Nothing here reads a label: every transform sees
 one emitted conjunction and the fold's TRAINING positives (with their groups) only.
 
@@ -46,9 +46,10 @@ M1 never opens the content; check_vocab refuses any other key or shape):
   - text header_name: acts through its name only (keywords ignored): adds the name to a t.uword vocabulary in both
     modes, only when the name is one all-letters word; never a new atom. header_name with "open": no coverage;
   - "open": true drops the matched atom in both modes; no new atom.
-  - CLOSED adds a width-1 or width-2 atom only if no slot atom touches those bytes (PI ruling 5). Slot atoms are the
-    start-relative byte atoms b, bm, lsk.flag, lsk.anyof and lsk.u; end-relative "e" atoms do not count (PI ruling on
-    RT-15 F4), and neither do the length/relation atoms (lmin/lmax/lset/lmod, lf, z, sum, fd, cnt, kif).
+  - CLOSED adds a width-1 or width-2 atom only if no atom of the touch set covers those bytes (PI ruling 5; RULE rev 1.8
+    touch set): b, bm, lsk.flag, lsk.anyof, lsk.u (int16) and kif (at its key byte kb/kbit and at a ("b", j)
+    consequent; its length/relation consequents do not count). Not in the set: end-relative "e" (RT-15 F4) and the
+    length/relation atoms lmin/lmax/lset/lmod, lf, z, sum, fd, cnt.
   case_sensitive false = a true ASCII fold (A-Z and a-z equal, nothing else changes) on both sides at evaluation.
   A training value outside the allowed set is a "spec conflict": counted, kept (training positives are valid).
   Every changed or added atom is wrapped ("lsk", tags, atom), so its supplied source stays visible.
@@ -354,6 +355,9 @@ def _touches(a, lo, hi):
         return lo <= a[2] < hi
     if k == "lsk.u":
         return a[1] < hi and lo < a[1] + a[2]
+    if k == "kif":                               # its key byte (kb / kbit) and a ("b", j) consequent (RULE rev 1.8)
+        cond, cons = a[1], a[2]
+        return (cond[0] in ("kb", "kbit") and lo <= cond[1] < hi) or (cons[0] == "b" and lo <= cons[1] < hi)
     return False
 
 
