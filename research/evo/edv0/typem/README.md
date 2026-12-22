@@ -73,3 +73,16 @@ Ledger the Python version too (RT-9 M4). The tests' golden shas pass on Python 3
 
 No family name, value or rule-code constant is in this directory. The family map, the D-index and the rows are custody
 files and never enter the repository.
+
+## Notes for ledgers and consumers (CF tier-1, 283a4880)
+- **New file sha.** This module's typem.py has its own sha, and mutant rows carry it in `script_sha256`. The key holder
+  ledgers that sha before any run (GATE rev 2 G1). In a ledger, "typem.py 5fd201e7" now names the algorithm and recipe,
+  not the file that ran.
+- **Which field holds the family.** In a labelled row, `label` is the reference's answer: "identified", or "!" plus its
+  code. It is NOT the family. The seed's family is in `seed_label`, and the reference's mapped family is in
+  `ref_family`. Consumers should read `class` and `seed_label`.
+- **Non-hex input.** A seed row whose `hex` is not valid hex stops `mutate` with a Python traceback (ValueError from
+  bytes.fromhex) rather than a refusal message. Nothing is written in that case either.
+- **Not yet shown.** That `label` + `counts` reproduce the key holder's DATA3_COUNTS v2 (9b04d99d) from the real
+  DATA-3 answers. Only the key holder can run that check. Until then, "label reproduces the DATA-3 classes" is not
+  claimed.
