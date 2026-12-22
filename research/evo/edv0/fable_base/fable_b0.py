@@ -20,6 +20,10 @@ control) plus the shuffled-label control as run.py runs it. Output: result.json 
 
   python3 fable_b0.py --fable-dev DIR --traffic traffic_dev.jsonl --split SPLIT.md --out DIR [--procs 4] [--no-controls]
   python3 fable_b0.py ... --final-pass RULE_SHA256 --rule RULE.md
+  python3 fable_b0.py ... --lsk-vocab DIR [--lsk-control shuffled]   (design only; see lsk_hook.py)
+
+--lsk-vocab (LSK-HOOK, opt-in, dev only): a supplied vocabulary file per family is applied to that family's outer rules only;
+picks are P4's. Without it, this file behaves exactly as P4 (fable_b0.py 772bf462).
 """
 import argparse
 import hashlib
@@ -89,7 +93,7 @@ def filter_traffic(src, dst, keep_final=()):
     return sha_bytes(data), kept, refused
 
 
-def run_nested(fable_dev, traffic, targets, procs, controls, log):
+def run_nested(fable_dev, traffic, targets, procs, controls, log, lsk=None):
     """fable_dev's nested.run on `traffic` with the target list narrowed to `targets` (opaque tokens). The registered-sha
     check is off because the file is a filtered copy; the copy's sha is recorded by the caller."""
     sys.path.insert(0, fable_dev)
@@ -99,9 +103,15 @@ def run_nested(fable_dev, traffic, targets, procs, controls, log):
     fdata.TARGET_TOKENS = list(targets)
     harness.TARGET_TOKENS = list(targets)
     engines, late = next((e, lt) for m, e, lt in nested.MENUS if m == MENU)
+    if lsk is not None:
+        import lsk_hook
+        lsk_hook.install(nested, lsk["vocab"], lsk["out"])
+        lsk_hook.set_part("result")
     res = nested.run(traffic, engines, procs, check_sha=False, late=late, log=log)
     ctl = None
     if controls:
+        if lsk is not None:
+            lsk_hook.set_part("shuffled")
         ctl = nested.run(traffic, engines, procs, permute_seed=nested.PERMUTE_SEED, with_curve=False, check_sha=False,
                          log=lambda s: None, late=late)
     js = json.loads(json.dumps({"result": res, "shuffled": ctl}, sort_keys=True, default=str))
@@ -178,7 +188,13 @@ def main(argv=None):
     ap.add_argument("--no-controls", action="store_true")
     ap.add_argument("--final-pass", metavar="RULE_SHA256")
     ap.add_argument("--rule")
+    ap.add_argument("--lsk-vocab", metavar="DIR")
+    ap.add_argument("--lsk-control", choices=("none", "shuffled"))
     a = ap.parse_args(argv)
+    if a.lsk_control and not a.lsk_vocab:
+        raise SystemExit("--lsk-control without --lsk-vocab: refused")
+    if a.lsk_vocab and a.final_pass is not None:
+        raise SystemExit("--lsk-vocab with --final-pass is not built (design only): refused")
     if a.final_pass is None and a.rule:
         raise SystemExit("--rule without --final-pass: refused")
     if a.final_pass is not None and (not a.rule or sha(a.rule) != a.final_pass):
@@ -203,10 +219,26 @@ def main(argv=None):
         fsha, kept, refused = filter_traffic(a.traffic, dst)
         line.update({"mode": "design", "design_input_sha256": fsha, "rows_kept": kept, "rows_refused": refused,
                      "targets": list(SEL_DESIGN), "prior_and_inner": "SEL-DESIGN only (SEL-FINAL rows refused at load)"})
-        js = run_nested(fable_dev, dst, SEL_DESIGN, a.procs, not a.no_controls, log=lambda s: print(s, flush=True))
+        lsk = None
+        if a.lsk_vocab:
+            sys.path.insert(0, here)
+            import lsk_hook
+            if os.path.exists(os.path.join(a.out, "lsk")):
+                raise SystemExit("%s/lsk already exists: use a new --out: refused" % a.out)
+            control = a.lsk_control or "none"
+            vocab = lsk_hook.load_vocab(a.lsk_vocab, SEL_DESIGN, control)
+            lsk = {"vocab": vocab, "out": a.out}
+            line.update({"lsk_vocab_dir": os.path.abspath(a.lsk_vocab), "lsk_control": control,
+                         "lsk_hook_sha256": sha(os.path.join(here, "lsk_hook.py")),
+                         "lsk_files": {f: {"vocab_file": v[2], "sha256": v[1]} for f, v in sorted(vocab.items())},
+                         "lsk_scope": "outer rules of the scored family only; picks and inner tables are P4's"})
+        js = run_nested(fable_dev, dst, SEL_DESIGN, a.procs, not a.no_controls, log=lambda s: print(s, flush=True), lsk=lsk)
         res_path = os.path.join(a.out, "result.json")
+        out_js = {MENU: js}
+        if lsk is not None:
+            out_js["lsk_split"] = lsk_hook.collect(a.out, js)
         with open(res_path, "w") as f:
-            json.dump({MENU: js}, f, indent=1, sort_keys=True)
+            json.dump(out_js, f, indent=1, sort_keys=True)
         line["scan_hits"] = scan(a.out, a.traffic)
     else:
         line.update({"mode": "final", "final_pass": a.final_pass, "rule": os.path.abspath(a.rule),
