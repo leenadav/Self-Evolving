@@ -83,6 +83,11 @@ files and never enter the repository.
   `ref_family`. Consumers should read `class` and `seed_label`.
 - **Non-hex input.** A seed row whose `hex` is not valid hex stops `mutate` with a Python traceback (ValueError from
   bytes.fromhex) rather than a refusal message. Nothing is written in that case either.
-- **Not yet shown.** That `label` + `counts` reproduce the key holder's DATA3_COUNTS v2 (9b04d99d) from the real
-  DATA-3 answers. Only the key holder can run that check. Until then, "label reproduces the DATA-3 classes" is not
-  claimed.
+- **Equivalence check (key holder, ledger seq 174/175).** At typem.py 7bede210, running `label` + `counts` on the
+  DATA-3 mutants and the b31a7afa answers reproduced DATA3_COUNTS v2 (9b04d99d) exactly. Class totals were kept-! 167,
+  kept-valid 153, unused-other 7 and unused-unattributed 429, a total of 756. 0 of 756 rows differed in class. The
+  per-family table, the per-code table and the counts file bytes were identical, and no family string was unmapped.
+  Caveat: the key holder built the family map. Identified answers map to their own label; a "!" string maps to every
+  label that shares its base, and one such string is ambiguous; a string that matches no label maps to an empty list.
+  So the match shows that the class logic equals the key holder's, given that map. It does not show that the map
+  itself is right.
