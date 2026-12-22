@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LSK-1 hook: rule transforms for limited supplied knowledge on fable-b0 (dev only, NEVER COUNTED).
 
-Implements LSK-1 RULE rev 1.1 (edv0/phase2/lsk1/PLAN.md cac291d9) §2 (LSK-G: G1-G4) and §3.3 (LSK-V: exact matching,
+Implements LSK-1 RULE rev 1.4 (edv0/phase2/lsk1/PLAN.md d607e28e) §2 (LSK-G: G1-G4) and §3.3 (LSK-V: exact matching,
 WIDEN and CLOSED modes), plus the §4 controls. The driver is lsk_run.py. Nothing here reads a label: every transform sees
 one emitted conjunction and the fold's TRAINING positives (with their groups) only.
 
@@ -18,21 +18,32 @@ LSK-G (numbers fixed by the RULE, not tuned):
   G4  on b slots G1 does not close: 2-byte integer (adjacent j, j+1; in one byte order the high byte has <= 2 distinct and
       the low byte >= 3 distinct observed values; big-endian first) -> the 16-bit range [min, max]; else flag (>= 3
       distinct, OR has <= 4 set bits) -> any v with v & ~OR == 0; else free (>= 3 groups, distinct / groups >= 0.8) -> drop.
-LSK-V (one vocabulary file per family token, schema "lsk-vocab/2", read mechanically; M1 never opens the content):
-  binary item  {"item_id", "kind": "binary", "offset", "width": 1|2|4, "byte_order": "be"|"le",
-                "values": [int] | "ranges": [[lo, hi]] | "open": true, "source_url", "source_section", ...}
-  text item    {"item_id", "kind": "text", "token_position": p | "header_name": str, "case_sensitive": bool,
-                "keywords": [str] | "open": true, "source_url", "source_section", ...}
-  Offsets count from the first byte of the first client payload (the bytes Fable's slots index). Exact matching:
-  - width 1 at offset o matches the slot atoms at o (b, bm, G4 flag); width 2/4 matches only a G4 16-bit atom with the
-    same offset, width and order (so width 4 never matches in WIDEN);
-  - token_position 0 matches t.tok1 on the raw view ("id", 0) with the space delimiter; header_name matches a t.uword
-    vocabulary only when the name is one all-letters word (compared after the item's case rule).
-  WIDEN   a matched atom accepts observed U allowed (ranges expanded); "open" drops it; no new atom.
-  CLOSED  WIDEN, plus at every closed-list/range field that no slot atom constrains: a new atom over allowed U values seen
-          in the fold's training positives (width 1: ("b", o, ...); width 2/4: an integer atom; token position p: a
-          first-line token atom). A training value outside the allowed set is a "spec conflict": counted, kept.
-  Fields that match nothing are "no coverage" and counted.
+LSK-V (one vocabulary file per family token, schema "lsk-vocab/2" of RULE rev 1.4 §3.2, read mechanically at run time;
+M1 never opens the content; check_vocab refuses any other key or shape):
+  header       {"schema": "lsk-vocab/2", "token", "sources", "date", "items": [...]}
+  binary item  {"item_id", "field", "kind": "binary", "offset", "width": 1|2|4, "byte_order": "be"|"le",
+                exactly one of "values": [int] | "ranges": [[lo, hi]] | "open": true,
+                "source_class", "source_url", "source_section"}
+  text item    {"item_id", "field", "kind": "text", exactly one of "token_position": p | "header_name": str,
+                "case_sensitive": bool, exactly one of "keywords": [str] | "open": true, the three source fields}
+  Offsets count from the first byte of the first client payload (the bytes Fable's slots index). Exact matching, the
+  RULE §3.3 table (anything else is "no coverage", counted):
+  - binary width 1 at offset o (a width-1 "ranges" list is the values it covers): WIDEN widens the rule's slot atoms at o
+    (b, bm, G4 flag) to observed U allowed; CLOSED also adds ("b", o, allowed U training-observed) if none is at o;
+  - binary width 2: WIDEN widens only a G4 16-bit atom with the same offset and order (so only in G+V arms); CLOSED also
+    adds a 16-bit atom (allowed U training-observed) at that offset, width and order if nothing constrains those bytes;
+  - binary width 4: no coverage in both modes;
+  - text token_position 0: WIDEN widens t.tok1 on the raw view ("id", 0) with the space delimiter; CLOSED also adds such a
+    t.tok1 atom (keywords U the training positives' t.tok1 tokens) if the rule has none;
+  - text token_position > 0: WIDEN no coverage; CLOSED adds a first-line token-at-position atom (keywords U observed);
+  - text header_name: widens a t.uword vocabulary in both modes (only when the name is one all-letters word, compared
+    after the item's case rule); never a new atom. An "open" header item has nothing to add: no coverage;
+  - "open": true drops the matched atom in both modes; no new atom.
+  A training value outside the allowed set is a "spec conflict": counted, kept (training positives are valid).
+  Every changed or added atom is wrapped ("lsk", tags, atom), so its supplied source stays visible.
+  Post-build only: the transforms edit the final fitted rule after fable-b0's selection; nothing is re-selected. WIDEN
+  accepts a superset of the base rule and CLOSED a subset of WIDEN on every row set (tested; lsk_run checks it on every
+  design row of every arm and control draw and VOIDs the run otherwise).
 """
 import hashlib
 import random
@@ -45,6 +56,10 @@ G3_KINDS = ("t.tok1", "t.uword", "t.keys")
 SLOT_KINDS = ("b", "bm", "lsk.flag")
 SCHEMA = "lsk-vocab/2"
 RAW_VIEW = ("id", 0)
+HEADER_KEYS = frozenset({"schema", "token", "sources", "date", "items"})
+_SRC = {"item_id", "field", "kind", "source_class", "source_url", "source_section", "open"}
+ITEM_KEYS = {"binary": frozenset(_SRC | {"offset", "width", "byte_order", "values", "ranges"}),
+             "text": frozenset(_SRC | {"token_position", "header_name", "case_sensitive", "keywords"})}
 
 
 # ------------------------------------------------------------------ verbatim copies (pinned sources named above)
@@ -312,6 +327,8 @@ def _touches(a, lo, hi):
 
 def _v_binary(w, it, mode, tag):
     o, wd = it["offset"], it["width"]
+    if wd == 4:                                  # RULE §3.3 table: width 4 is "no coverage" in both modes
+        return False
     order = "big" if it["byte_order"] == "be" else "little"
     opened = bool(it.get("open"))
     hit = False
@@ -376,7 +393,20 @@ def _v_text(w, it, mode, tag):
                     add = set(kws)
                 new = inner[:4] + (frozenset(inner[4]) | add,)
                 w.put(i, ("lsk.g3", new, a[2]) if a[0] == "lsk.g3" else new, tag)
-        if not hit and mode == "closed" and not opened and not any(a[0] == "lsk.tokp" and a[1] == p for a, _ in w.items):
+        if not hit and mode == "closed" and not opened and p == 0:
+            # RULE §3.3 table: token 0 gets a new t.tok1 keyword atom (raw view, space delimiter) when the rule has none;
+            # "seen" is what t.tok1 itself reads on the training positives (no space: t.tok1 accepts, nothing seen).
+            seen = set()
+            for _, m in w.pos:
+                i = m.find(b" ")
+                if i >= 0:
+                    seen.add(m[:i].lower() if fold else m[:i])
+            allowed = {k.lower() if fold else k for k in kws}
+            w.bump("V_conflict_values", len(seen - allowed))
+            w.add(("t.tok1", RAW_VIEW, b" ", int(fold), frozenset(allowed | seen)), tag)
+            w.bump("V_added")
+            hit = True
+        elif not hit and mode == "closed" and not opened and not any(a[0] == "lsk.tokp" and a[1] == p for a, _ in w.items):
             seen = set()
             for _, m in w.pos:
                 ts = first_line_tokens(m)
@@ -424,18 +454,32 @@ def transform(conj, pos, g=False, g_skip=(), v_items=None, v_mode=None):
 def check_vocab(d, tok):
     def bad(msg):
         raise SystemExit("vocabulary %s: %s: refused" % (tok, msg))
-    if d.get("schema") != SCHEMA or d.get("token") != tok:
+    if not isinstance(d, dict) or set(d) != HEADER_KEYS:
+        bad("header keys must be exactly %s" % sorted(HEADER_KEYS))
+    if d["schema"] != SCHEMA or d["token"] != tok:
         bad("schema must be %s and token must equal the file name" % SCHEMA)
+    if not isinstance(d["sources"], str) or not d["sources"] or not isinstance(d["date"], str) or not d["date"]:
+        bad("sources and date must be non-empty strings")
+    if not isinstance(d["items"], list):
+        bad("items must be a list")
     seen = set()
-    for it in d.get("items") or []:
+    for it in d["items"]:
+        if not isinstance(it, dict):
+            bad("an item is not an object")
         iid = it.get("item_id")
-        if not isinstance(iid, str) or iid in seen:
+        if not isinstance(iid, str) or not iid or iid in seen:
             bad("item_id missing or repeated")
         seen.add(iid)
-        if not it.get("source_url") or not it.get("source_section"):
-            bad("item %s has no source_url/source_section" % iid)
+        extra = set(it) - ITEM_KEYS.get(it.get("kind"), set())
+        if extra:
+            bad("item %s has keys outside lsk-vocab/2: %s" % (iid, sorted(extra)))
+        for key in ("field", "source_class", "source_url", "source_section"):
+            if not isinstance(it.get(key), str) or not it[key]:
+                bad("item %s needs a non-empty %s" % (iid, key))
         if sum(k in it for k in ("values", "ranges", "open", "keywords")) != 1:
             bad("item %s needs exactly one of values/ranges/open/keywords" % iid)
+        if "open" in it and it["open"] is not True:
+            bad("item %s: open must be true" % iid)
         if it.get("kind") == "binary":
             wd = it.get("width")
             if wd not in (1, 2, 4) or it.get("byte_order") not in ("be", "le") or not isinstance(it.get("offset"), int) \
@@ -445,11 +489,15 @@ def check_vocab(d, tok):
             if "values" in it and not (it["values"] and all(isinstance(v, int) and 0 <= v <= top for v in it["values"])):
                 bad("binary item %s values out of range" % iid)
             if "ranges" in it and not (it["ranges"] and all(
-                    isinstance(r, list) and len(r) == 2 and 0 <= r[0] <= r[1] <= top for r in it["ranges"])):
+                    isinstance(r, list) and len(r) == 2 and all(isinstance(x, int) for x in r)
+                    and 0 <= r[0] <= r[1] <= top for r in it["ranges"])):
                 bad("binary item %s ranges malformed" % iid)
         elif it.get("kind") == "text":
             if ("token_position" in it) == ("header_name" in it) or not isinstance(it.get("case_sensitive"), bool):
                 bad("text item %s needs token_position or header_name, and case_sensitive" % iid)
+            if "header_name" in it and not (isinstance(it["header_name"], str) and it["header_name"]
+                                            and it["header_name"].isascii()):
+                bad("text item %s header_name" % iid)
             if "token_position" in it and not (isinstance(it["token_position"], int) and it["token_position"] >= 0):
                 bad("text item %s token_position" % iid)
             if "values" in it or "ranges" in it:
@@ -460,6 +508,20 @@ def check_vocab(d, tok):
         else:
             bad("item %s kind must be binary or text" % iid)
     return d["items"]
+
+
+COVERAGE_CLASSES = ("w1", "w2", "w4_no_coverage", "tok0", "tok_gt0", "header", "open")
+
+
+def coverage_class(it):
+    """RULE §3.2 validator class of one valid item."""
+    if it.get("open"):
+        return "open"
+    if it["kind"] == "binary":
+        return {1: "w1", 2: "w2", 4: "w4_no_coverage"}[it["width"]]
+    if "header_name" in it:
+        return "header"
+    return "tok0" if it["token_position"] == 0 else "tok_gt0"
 
 
 def file_kind(items):
@@ -502,8 +564,11 @@ def control_locrand(vocab, manifest_sha, k):
                         s = rng.randint(0, top - (hi - lo))
                         rs.append([s, s + hi - lo])
                     it["ranges"] = rs
-            elif "keywords" in it:
-                it["keywords"] = [_rand_token(rng, kw) for kw in it["keywords"]]
+            else:
+                if "keywords" in it:
+                    it["keywords"] = [_rand_token(rng, kw) for kw in it["keywords"]]
+                if "header_name" in it:
+                    it["header_name"] = _rand_token(rng, it["header_name"])
             items.append(it)
         out[tok] = items
     return out
@@ -548,9 +613,10 @@ def control_random(vocab, manifest_sha, k):
                 n = len(set(it["values"])) if "values" in it else min(CAP, sum(hi - lo + 1 for lo, hi in it["ranges"]))
                 it.pop("ranges", None)
                 it["values"] = sorted({rng.randint(0, top) for _ in range(n)})
-            elif "keywords" in it:
-                it["keywords"] = ["".join(rng.choice(_POOLS["u"] + _POOLS["l"] + _POOLS["d"]) for _ in kw)
-                                  for kw in it["keywords"]]
+            elif it["kind"] == "text":
+                alnum = _POOLS["u"] + _POOLS["l"] + _POOLS["d"]
+                if "keywords" in it:
+                    it["keywords"] = ["".join(rng.choice(alnum) for _ in kw) for kw in it["keywords"]]
             items.append(it)
         out[tok] = items
     return out

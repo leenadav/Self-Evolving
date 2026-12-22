@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LSK-1 driver: every arm and control of LSK-1 RULE rev 1.1 (edv0/phase2/lsk1/PLAN.md cac291d9) in ONE invocation
+"""LSK-1 driver: every arm and control of LSK-1 RULE rev 1.4 (edv0/phase2/lsk1/PLAN.md d607e28e) in ONE invocation
 (dev only, NEVER COUNTED, SEL-DESIGN only). Rule transforms: lsk_hook.py.
 
 The rows, folds, priors and picks are those of the fable-b0 design run b0_design_v3 (fable_b0.py 772bf462 on fable_dev
@@ -10,7 +10,9 @@ otherwise the run is VOID. fable_b0.py itself is not changed by LSK-1.
 
 Arms (ids): b0; G (LSK-G: G1-G4); G-G1, G-G2, G-G3, G-G4 (LSK-G minus one item); VW, VC (LSK-V WIDEN, CLOSED);
 GVW, GVC (LSK-G + LSK-V). Controls (for VW, VC, GVW, GVC; K draws each, seeds of RULE §4): locrand (i), derange (ii),
-random (iii). Families without a vocabulary file get no V item in any V arm or control (their own column).
+random (iii). Families without a vocabulary file get no V item in any V arm or control (their own column). On every
+design row, b0 <= VW, VC <= VW, G <= GVW and GVC <= GVW (accepted rows), for the real vocabulary and every control draw,
+else VOID. The pool is fork-based (state is set before the fork), stated by multiprocessing.get_context("fork").
 
   count  label-free opportunity counts: per arm and per control draw, the design rows (any label) whose decision differs
          from b0, plus item coverage. No TP / FP is computed. RULE §4: goes to the CF and red team before any scoring.
@@ -189,15 +191,17 @@ def family_job(fi):
         if s0 != p4 or cv != p4:
             res["void"].append("b0 not reproduced for %s" % ft)
 
-    def one(arm, items):
+    masks = {("b0", ""): b0_masks}
+
+    def one(arm, items, key=""):
         rules, stats, sup = transformed(base, arm, items)
         out = {"coverage": stats, "folds_supplied": sup, "folds": len(rules)}
         if mode == "count":
             ms = masks_only(B, rules, tests)
-            out["opportunity_rows"] = sum((a ^ b).bit_count() for a, b in zip(ms, b0_masks))
         else:
             out["score"], ms = score(B, F, rules, tests)
-            out["opportunity_rows"] = sum((a ^ b).bit_count() for a, b in zip(ms, b0_masks))
+        out["opportunity_rows"] = sum((a ^ b).bit_count() for a, b in zip(ms, b0_masks))
+        masks[(arm, key)] = ms
         return out
 
     vocab = _W["vocab"]
@@ -215,13 +219,33 @@ def family_job(fi):
             if items is None:
                 res["controls"][arm][key] = {"no_vocab": True, "source": mapping.get(ft) if mapping else None}
                 continue
-            r = one(arm, items)
+            r = one(arm, items, key)
             if mapping:
                 r["source"] = mapping.get(ft)
             if ft in vocab:
                 r["value_share"] = H.value_share(vocab[ft], items)
             res["controls"][arm][key] = r
+    res["void"] += order_violations(masks, ft)
     return res
+
+
+ORDER = (("b0", "VW", "WIDEN accepts a superset of b0"), ("VC", "VW", "CLOSED accepts a subset of WIDEN"),
+         ("G", "GVW", "G+V WIDEN accepts a superset of G"), ("GVC", "GVW", "G+V CLOSED accepts a subset of G+V WIDEN"))
+
+
+def order_violations(masks, ft):
+    """RULE §3.3 post-build order, checked on every design row (each row is in one outer test fold) for the real
+    vocabulary and for every control draw: for each (sub, sup) pair present, sub's accepted rows are a subset of sup's.
+    b0 and G have no control draws, so a draw is compared with them directly. Any violation VOIDs the run."""
+    out = []
+    for sub, sup, what in ORDER:
+        for (arm, key), big in sorted(masks.items()):
+            if arm != sup:
+                continue
+            small = masks.get((sub, "" if sub in ("b0", "G") else key))
+            if small is not None and any(a & ~b for a, b in zip(small, big)):
+                out.append("%s: %s violated (%s)" % (ft, what, key or "real vocabulary"))
+    return out
 
 
 def pooled(fams, path):
