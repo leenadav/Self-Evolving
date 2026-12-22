@@ -48,8 +48,13 @@ python3 -B reuse.py run --config CONFIG.json --out OUT_DIR2 --count OUT_DIR/coun
 ```
 
 This is the single design run. It scores the arm, the 20 permuted-label controls, the seeded null (1,000 draws) and
-the ablations against the gate bars. It refuses a count.json that is not `RUN` or that came from another `arm.py` or
-other inputs, and it voids the run if the veto count differs from the count's.
+the ablations against the gate bars.
+
+It refuses a count.json that is not `RUN`, or that came from a different `arm.py`, different inputs, a different config file, or a different `fable_dev` code tree. count.json, run.json and the manifest all record `config_sha256` and `fable_dev_tree_sha256`, the sha256 over the sorted `path sha` lines of the tree's .py files. It voids the run if the veto count differs from the count's.
+
+`--cf-ok` and `--rt-ok` are labels, not checks: the tool records them but cannot verify them. Pass the sha of each OK message or its ledger sequence number.
+
+`run` is dev-run machinery. A real run needs its own RULE that pins the config sha, a tier-2 review on the exact head, and, for a FINAL read, the SEL_FINAL_LEDGER accounting event. A FINAL read is refused here in any case.
 
 ## CONFIG.json
 
@@ -66,7 +71,9 @@ other inputs, and it voids the run if the veto count differs from the count's.
  "gate": {"tp_min": 104, "bang_max": 16, "other_max": 0, "tpcell_removals_min": 6, "null_share_max": 0.05}}
 ```
 
-Each `sha256` may be a prefix of at least 8 hex characters. `gate` is optional; its defaults are the DATA-3 RULE rev 3.2 §6.3 bars, which apply only to the 15 SEL-DESIGN families against fable-b0 balanced (109 / 22 / 0). Any other source or comparator needs its own bars in its own RULE.
+Each `sha256` may be a prefix of at least 8 hex characters. `gate` is optional. Its defaults are the DATA-3 RULE rev 3.2 §6.3 bars, which apply only to the 15 SEL-DESIGN families against fable-b0 balanced (109 / 22 / 0).
+
+A config may only tighten the bars: a looser bar or an unknown bar name is refused. run.json then says "bars differ from DATA-3 §6.3 (stricter only), set by RULE <rule_sha>". Any other source or comparator needs its own bars in its own RULE, and bars can only get stricter once the counts have been seen.
 
 **Source rows** are JSON lines. Each row has these fields:
 - `mutant_id` or `id`
@@ -85,6 +92,7 @@ Each `sha256` may be a prefix of at least 8 hex characters. `gate` is optional; 
 ## Refusals (all exit non-zero, nothing written)
 
 - An input whose sha does not match its config entry, or a config entry missing.
+- A gate bar that is looser than its DATA-3 default, or one with an unknown name.
 - An existing `--out` directory.
 - A held-out family anywhere. This covers:
   - the seven SPLIT rev 2.1 SEL-FINAL tokens, which are always refused, plus any `sel_final` tokens
@@ -97,6 +105,7 @@ Each `sha256` may be a prefix of at least 8 hex characters. `gate` is optional; 
 - A source row outside the design families, a source row whose parent is not a positive of its family, and a source row with neither parent nor unit.
 - Inside the arm, a training fold that holds F, F's cluster or a near-F item, checked in both outer and inner folds. IRLS non-convergence for every C, or in the final fit, voids the run.
 - `run` without `--count`, `--cf-ok` and `--rt-ok`.
+- `run` whose config file or `fable_dev` tree differs from the count's.
 
 Outputs hold no row ids or payload bytes, and families appear only as sha8 tokens. Do not commit source rows or traffic: raw traffic hex never goes in git.
 

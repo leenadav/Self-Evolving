@@ -121,6 +121,7 @@ class SourceAndConfig(unittest.TestCase):
         files = {k: self._write(k + ".txt", k) for k in reuse.INPUTS}
         cfg = {k: {"path": p, "sha256": _sha(p)[:8]} for k, p in files.items()}
         cfg.update({"fable_dev": self.d, "rule_sha": "r", "sel_design": ["0a12656f"]})
+        self._write("tree_marker.py", "# fable_dev stand-in\n")
         cfg.update(over)
         return self._write("cfg.json", json.dumps(cfg)), cfg
 
@@ -131,6 +132,36 @@ class SourceAndConfig(unittest.TestCase):
         p2 = self._write("cfg2.json", json.dumps(cfg))
         with self.assertRaises(SystemExit):
             reuse.load_config(p2)
+
+    def test_config_records_config_and_tree_shas(self):
+        p, _ = self._cfg()
+        c = reuse.load_config(p)
+        self.assertEqual(c["_config_sha256"], _sha(p))
+        t1 = c["_fable_dev_tree"]
+        self._write("extra.py", "x = 1\n")
+        self.assertNotEqual(reuse.tree_hash(self.d), t1)
+
+    def test_gate_bars_only_tighten(self):
+        for good in ({"tp_min": 110}, {"bang_max": 10, "null_share_max": 0.01}, {"other_max": 0}):
+            p, _ = self._cfg(gate=good)
+            reuse.load_config(p)
+        for bad in ({"tp_min": 100}, {"bang_max": 17}, {"other_max": 1}, {"tpcell_removals_min": 5},
+                    {"null_share_max": 0.1}, {"new_bar": 1}, {"tp_min": "x"}):
+            p, _ = self._cfg(gate=bad)
+            with self.assertRaises(SystemExit):
+                reuse.load_config(p)
+
+    def test_run_refuses_changed_config_or_tree(self):
+        p, _ = self._cfg()
+        c = reuse.load_config(p)
+        cnt = {"decision": "RUN", "arm_sha256": _sha(os.path.join(HERE, "arm.py")),
+               "inputs": {k: _sha(c[k]["path"]) for k in reuse.INPUTS}, "config_sha256": c["_config_sha256"],
+               "fable_dev_tree_sha256": c["_fable_dev_tree"]}
+        reuse.check_count(cnt, c)
+        for k, v in (("decision", "NOT EXERCISED"), ("arm_sha256", "0"), ("config_sha256", "0"),
+                     ("fable_dev_tree_sha256", "0"), ("inputs", {})):
+            with self.assertRaises(SystemExit):
+                reuse.check_count(dict(cnt, **{k: v}), c)
 
     def test_config_refuses_final_family_as_design(self):
         p, _ = self._cfg(sel_design=["0a12656f", "0fb4af4a"])

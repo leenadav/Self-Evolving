@@ -67,7 +67,24 @@ def load_config(path):
         raise SystemExit("config: a SEL-FINAL family is listed as a design family: refused")
     cfg["_final"] = final
     cfg.setdefault("point", "balanced")
+    check_bars(cfg.get("gate"))
+    cfg["_config_sha256"] = sha(path)
+    cfg["_fable_dev_tree"] = tree_hash(cfg["fable_dev"])
     return cfg
+
+
+def tree_hash(d):
+    """content hash of a code tree: sha256 over the sorted 'relative-path sha256' lines of its .py files"""
+    lines = []
+    for root, dirs, files in os.walk(d):
+        dirs[:] = sorted(x for x in dirs if x != "__pycache__")
+        for n in sorted(files):
+            if n.endswith(".py"):
+                fp = os.path.join(root, n)
+                lines.append("%s %s" % (os.path.relpath(fp, d), sha(fp)))
+    if not lines:
+        raise SystemExit("fable_dev holds no .py files: refused")
+    return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
 
 
 def parse_clusters(text):
@@ -257,6 +274,17 @@ def score(B, hits, vet):
 # DATA-3 RULE rev 3.2 §6.3 bars for the 15 SEL-DESIGN families against fable-b0 balanced (109 TP / 22 '!'). A new
 # source with other families or another comparator needs its own RULE: put its bars under "gate" in the config.
 GATE_DEFAULT = {"tp_min": 104, "bang_max": 16, "other_max": 0, "tpcell_removals_min": 6, "null_share_max": 0.05}
+# direction in which a bar is stricter: +1 = a larger value is stricter, -1 = a smaller value is stricter
+_STRICTER = {"tp_min": 1, "bang_max": -1, "other_max": -1, "tpcell_removals_min": 1, "null_share_max": -1}
+
+
+def check_bars(bars):
+    """A config may only tighten the DATA-3 §6.3 bars (never loosen them after a count was seen)."""
+    for k, v in (bars or {}).items():
+        if k not in GATE_DEFAULT:
+            raise SystemExit("config: unknown gate bar %s: refused" % k)
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or (v - GATE_DEFAULT[k]) * _STRICTER[k] < 0:
+            raise SystemExit("config: gate bar %s=%r is looser than DATA-3 default %r: refused" % (k, v, GATE_DEFAULT[k]))
 
 
 def gate(arm_s, controls, null_share, bars=None):
@@ -284,10 +312,25 @@ def null_draws(hits, vet, seed, n=1000):
 
 
 # --------------------------------------------------------------------------------------------------------------- main
+def check_count(cnt, cfg):
+    """run only on the count's exact arm, inputs, config file and fable_dev code tree"""
+    if cnt.get("decision") != "RUN":
+        raise SystemExit("count.json decision is not RUN: refused")
+    if cnt.get("arm_sha256") != sha(os.path.join(HERE, "arm.py")):
+        raise SystemExit("count.json is from another arm.py: refused")
+    if cnt.get("inputs") != {k: sha(cfg[k]["path"]) for k in INPUTS}:
+        raise SystemExit("count.json is from other inputs: refused")
+    if cnt.get("config_sha256") != cfg["_config_sha256"]:
+        raise SystemExit("config file differs from the count's: refused")
+    if cnt.get("fable_dev_tree_sha256") != cfg["_fable_dev_tree"]:
+        raise SystemExit("fable_dev code tree differs from the count's: refused")
+
+
 def write_out(out, res, cfg, mode, t0):
     res.update({"mode": mode, "rule_sha": cfg["rule_sha"], "point": cfg["point"],
                 "arm_sha256": sha(os.path.join(HERE, "arm.py")), "reuse_sha256": sha(os.path.abspath(__file__)),
                 "inputs": {k: sha(cfg[k]["path"]) for k in INPUTS}, "python": platform.python_version(),
+                "config_sha256": cfg["_config_sha256"], "fable_dev_tree_sha256": cfg["_fable_dev_tree"],
                 "seconds": round(time.time() - t0), "time_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "label": "(R) transferred from known families' reference labels; DEV, SELECTED-ON, NOT COUNTED"})
     os.makedirs(out)
@@ -296,6 +339,7 @@ def write_out(out, res, cfg, mode, t0):
         json.dump(res, f, indent=1, sort_keys=True)
     with open(os.path.join(out, "manifest.json"), "w") as f:
         json.dump({"argv": sys.argv[1:], "inputs": res["inputs"], "arm_sha256": res["arm_sha256"],
+                   "config_sha256": cfg["_config_sha256"], "fable_dev_tree_sha256": cfg["_fable_dev_tree"],
                    "reuse_sha256": res["reuse_sha256"], "rule_sha": cfg["rule_sha"], "time_utc": res["time_utc"]}, f,
                   indent=1, sort_keys=True)
     with open(os.path.join(out, "SHA256SUMS"), "w") as f:
@@ -336,9 +380,7 @@ def main(argv=None):
     if not (a.cf_ok and a.rt_ok and a.count):
         raise SystemExit("run needs --count and both pre-read OK times: refused")
     cnt = json.loads(_text(a.count))
-    if cnt.get("decision") != "RUN" or cnt.get("arm_sha256") != sha(os.path.join(HERE, "arm.py")) or \
-            cnt.get("inputs") != {k: sha(cfg[k]["path"]) for k in INPUTS}:
-        raise SystemExit("count.json is not RUN, or not from this arm and these inputs: refused")
+    check_count(cnt, cfg)
     ctrl_seeds, null_seed = parse_seeds(_text(cfg["seeds"]["path"]))
     ctx = build(cfg)
     B, hits = ctx["B"], ctx["hits"]
@@ -372,7 +414,9 @@ def main(argv=None):
                     "mean_tp_lost": arm.mean([n["tp_lost"] for n in nulls]),
                     "mean_bang_removed": arm.mean([n["bang_removed"] for n in nulls]),
                     "mean_groups_lost": arm.mean([n["groups_lost"] for n in nulls])},
-           "ablations": abl, "gate_bars": bars, "gate": g, "PASS": all(g.values()), "per_family_info": info,
+           "ablations": abl, "gate_bars": bars, "gate_bars_note": (
+               "bars equal DATA-3 §6.3" if bars == GATE_DEFAULT else
+               "bars differ from DATA-3 §6.3 (stricter only), set by RULE %s" % cfg["rule_sha"]), "gate": g, "PASS": all(g.values()), "per_family_info": info,
            "class_counts": ctx["class_counts"]}
     write_out(a.out, res, cfg, "run", t0)
     print(json.dumps({"PASS": res["PASS"], "gate": g}))
