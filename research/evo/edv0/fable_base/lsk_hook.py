@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LSK-1 hook: rule transforms for limited supplied knowledge on fable-b0 (dev only, NEVER COUNTED).
 
-Implements LSK-1 RULE rev 1.8 (edv0/phase2/lsk1/PLAN.md 332fcd91) with errata E1 (PLAN_ERRATA.md 533daaa1) §2 (LSK-G: G1-G4) and §3.3 (LSK-V: exact matching,
+Implements LSK-1 RULE rev 1.8 (edv0/phase2/lsk1/PLAN.md 332fcd91) with errata E1 (PLAN_ERRATA.md rev 1 bcf926b3) §2 (LSK-G: G1-G4) and §3.3 (LSK-V: exact matching,
 WIDEN and CLOSED modes), plus the §4 controls. The driver is lsk_run.py. Nothing here reads a label: every transform sees
 one emitted conjunction and the fold's TRAINING positives (with their groups) only.
 
@@ -47,7 +47,7 @@ M1 never opens the content; check_vocab refuses any other key or shape):
     modes, only when the name is one all-letters word; never a new atom. header_name with "open": no coverage;
   - "open": true drops the matched atom in both modes; no new atom.
   - CLOSED adds a width-1 or width-2 atom only if no atom of the touch set covers those bytes (PI ruling 5; RULE rev 1.8
-    touch set, errata E1 533daaa1): b, bm, lsk.flag, lsk.anyof, lsk.u (int16) and kif, which blocks at every fixed-offset byte it constrains
+    touch set, errata E1 bcf926b3): b, bm, lsk.flag, lsk.anyof, lsk.u (int16) and kif, which blocks at every fixed-offset byte it constrains
     in its key (kb/kbit) and its consequent (b j; z a..b-1; lf k..k+w-1; sum k..k+r-1; an lset consequent has none).
     Not in the set as stand-alone atoms: end-relative "e" (RT-15 F4) and lmin/lmax/lset/lmod, lf, z, sum, fd, cnt.
   case_sensitive false = a true ASCII fold (A-Z and a-z equal, nothing else changes) on both sides at evaluation.
