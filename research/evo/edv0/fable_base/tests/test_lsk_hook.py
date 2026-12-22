@@ -278,6 +278,14 @@ class VTest(unittest.TestCase):
                    item(item_id="b", kind="binary", offset=1, width=2, byte_order="be", values=[3])):
             out, st = H.transform((u16,), self.POS, v_items=[it], v_mode="closed")
             self.assertEqual((out, st["V_no_coverage"]), ((u16,), 1))
+        w2 = item(item_id="w", kind="binary", offset=0, width=2, byte_order="be", values=[3])
+        for atom in (("bm", 1, 0xF0, 0), ("lsk.flag", 1, 0x0F), ("lsk.anyof", ("b", 1, frozenset({5})), 1, frozenset()),
+                     ("lsk.u", 0, 2, "little", ((1, 9),)), ("b", 0, frozenset({1}))):   # start-relative: block
+            out, st = H.transform((atom,), self.POS, v_items=[w2], v_mode="closed")
+            self.assertEqual((out, st.get("V_added", 0)), ((atom,), 0), atom)
+        e1 = ("e", 1, frozenset({ord("z")}))
+        out, st = H.transform((e1,), self.POS, v_items=[w2], v_mode="closed")
+        self.assertEqual(st["V_added"], 1)
         e0 = ("e", 0, frozenset({ord("z")}))                            # end-relative: does not block (RT-15 F4)
         it = item(item_id="a", kind="binary", offset=1, width=1, byte_order="be", values=[3])
         out, st = H.transform((e0,), self.POS, v_items=[it], v_mode="closed")

@@ -566,6 +566,8 @@ def coverage_class(it):
 
 
 def file_kind(items):
+    """Kind of a file for control (ii): "binary" when at least half its items are binary, so a tie or an empty file
+    counts as binary (RT-15 F5)."""
     nb = sum(1 for it in items if it["kind"] == "binary")
     return "binary" if nb * 2 >= len(items) else "text"
 
