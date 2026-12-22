@@ -118,8 +118,11 @@ _RUN_OP = r'''
 import json, socket, sys, threading, asyncio, os, fcntl, struct
 spec = json.loads(sys.argv[1])
 s0 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-fl = struct.unpack('16sH14s', fcntl.ioctl(s0, 0x8913, struct.pack('16sH14s', b'lo', 0, b'')))[1]
-fcntl.ioctl(s0, 0x8914, struct.pack('16sH14s', b'lo', fl | 1, b''))
+try:
+    fl = struct.unpack('16sH14s', fcntl.ioctl(s0, 0x8913, struct.pack('16sH14s', b'lo', 0, b'')))[1]
+    fcntl.ioctl(s0, 0x8914, struct.pack('16sH14s', b'lo', fl | 1, b''))
+except OSError:
+    pass            # not permitted outside a fresh namespace; the host loopback is already up
 tr, fixed, code = spec["transport"], spec.get("port"), spec["code"]
 rec = {"payload_hex": "", "err": None}
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM if tr == "udp" else socket.SOCK_STREAM)
@@ -157,6 +160,8 @@ print(json.dumps(rec)); sys.stdout.flush(); os._exit(0)
 
 
 def sandbox_cmd(spec, runner, arg):
+    if os.environ.get("NEXTSRC_TEST_NO_NETNS") == "1":      # the unit test only: no namespace, host loopback
+        return [spec["python"], runner, arg]
     masks = " ".join(json.dumps(m) for m in spec.get("mask", []))
     inner = ('for d in %s; do [ -d "$d" ] && mount -t tmpfs none "$d"; done; exec "$@"' % masks) if masks else 'exec "$@"'
     return ["unshare", "-n", "-m", "sh", "-c", inner, "sh", spec["python"], runner, arg]

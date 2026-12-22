@@ -64,8 +64,8 @@ class Spec(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 N.load_spec(p)
 
-    @unittest.skipUnless(sys.platform.startswith("linux") and os.geteuid() == 0, "needs root and unshare")
-    def test_real_sandboxed_run(self):
+    def test_real_run_on_loopback(self):
+        # one real operation against the sink (no namespace here: CI runners are not root); the sandbox command is checked separately
         with tempfile.TemporaryDirectory() as td:
             spec = {"scope": "dev", "python": sys.executable, "mask": [], "limit": 5,
                     "impls": [{"token": "t", "family": "F", "transport": "tcp", "port": None,
@@ -73,15 +73,23 @@ class Spec(unittest.TestCase):
             sp, out = os.path.join(td, "s.json"), os.path.join(td, "r.jsonl")
             with open(sp, "w") as fh:
                 fh.write(json.dumps(spec))
-            try:
-                subprocess.run([sys.executable, "-B", os.path.join(os.path.dirname(N.__file__), "nextsrc.py"), "run", sp, "--out", out],
-                               check=True, capture_output=True, timeout=60)
-            except (subprocess.CalledProcessError, OSError):
-                self.skipTest("network namespaces unavailable here")
+            env = dict(os.environ, NEXTSRC_TEST_NO_NETNS="1")
+            subprocess.run([sys.executable, "-B", os.path.join(os.path.dirname(N.__file__), "nextsrc.py"), "run", sp, "--out", out],
+                           check=True, capture_output=True, timeout=60, env=env)
             with open(out) as fh:
                 row = json.loads(fh.readline())
             self.assertEqual(row["payload_hex"], b"hi".hex())
             self.assertEqual(row["source"], N.SOURCE)
+
+    def test_sandbox_command_uses_a_netns_and_masks(self):
+        env = os.environ.pop("NEXTSRC_TEST_NO_NETNS", None)
+        try:
+            c = N.sandbox_cmd({"python": "py", "mask": ["/a b"]}, "r.py", "{}")
+        finally:
+            if env is not None:
+                os.environ["NEXTSRC_TEST_NO_NETNS"] = env
+        self.assertEqual(c[:3], ["unshare", "-n", "-m"])
+        self.assertIn('"/a b"', c[5])
 
 
 if __name__ == "__main__":
