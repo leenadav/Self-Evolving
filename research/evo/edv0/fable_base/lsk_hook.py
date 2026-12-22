@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LSK-1 hook: rule transforms for limited supplied knowledge on fable-b0 (dev only, NEVER COUNTED).
 
-Implements LSK-1 RULE rev 1.4 (edv0/phase2/lsk1/PLAN.md d607e28e) §2 (LSK-G: G1-G4) and §3.3 (LSK-V: exact matching,
+Implements LSK-1 RULE rev 1.7 (edv0/phase2/lsk1/PLAN.md 7456442f) §2 (LSK-G: G1-G4) and §3.3 (LSK-V: exact matching,
 WIDEN and CLOSED modes), plus the §4 controls. The driver is lsk_run.py. Nothing here reads a label: every transform sees
 one emitted conjunction and the fold's TRAINING positives (with their groups) only.
 
@@ -14,11 +14,18 @@ LSK-G (numbers fixed by the RULE, not tuned):
   G2  TLV-NEST-1 post-build hull (hull.py 4b619763, hull_atom copied verbatim) on tlvT, tlvK, tlvB only (no tlvL, no tlvN).
   G3  t.* token atoms (t.tok1, t.uword, t.keys): ASCII case-folded comparison; an unseen token is accepted when its character
       classes (upper, lower, digit, other) are a subset of the observed tokens' classes and its length is within their
-      [min, max].
-  G4  on b slots G1 does not close: 2-byte integer (adjacent j, j+1; in one byte order the high byte has <= 2 distinct and
-      the low byte >= 3 distinct observed values; big-endian first) -> the 16-bit range [min, max]; else flag (>= 3
-      distinct, OR has <= 4 set bits) -> any v with v & ~OR == 0; else free (>= 3 groups, distinct / groups >= 0.8) -> drop.
-LSK-V (one vocabulary file per family token, schema "lsk-vocab/2" of RULE rev 1.4 §3.2, read mechanically at run time;
+      [min, max]. t.tok1 / t.uword become ("lsk.tok", atom, g3 params, exact, folded): a token passes if it is in the
+      atom's own vocabulary, or in the supplied sets (LSK-V adds to them, so G3 never hides a supplied keyword), or
+      passes the shape rule. t.keys becomes ("lsk.g3", atom, params) (LSK-V never touches t.keys).
+  G4  in the order int16, then flag, then free (RULE §2, PI ruling 7), on byte slots with a plain b atom that G1 did not
+      close: 2-byte integer at (j, j+1), where j carries such an atom and j + 1 is any byte offset not closed by G1;
+      both bytes observed in the training positives; in one byte order the high byte has 1-2 distinct and the low byte
+      >= 3 distinct observed values (big-endian first) -> the b atoms at j and j + 1 are replaced by the 16-bit range
+      [min, max]; else flag (>= 3 distinct, OR has <= 4 set bits) -> any v with v & ~OR == 0; else free (>= 3 groups,
+      distinct / groups >= 0.8) -> drop. A slot taken by int16 is not tried for flag or free. ("Slot" for j + 1 is a byte
+      offset, not an atom: the RULE's "both bytes observed" is the condition, and a rule often constrains only one byte
+      of a 16-bit field.)
+LSK-V (one vocabulary file per family token, schema "lsk-vocab/2" of RULE §3.2, read mechanically at run time;
 M1 never opens the content; check_vocab refuses any other key or shape):
   header       {"schema": "lsk-vocab/2", "token", "sources", "date", "items": [...]}
   binary item  {"item_id", "field", "kind": "binary", "offset", "width": 1|2|4, "byte_order": "be"|"le",
@@ -36,9 +43,13 @@ M1 never opens the content; check_vocab refuses any other key or shape):
   - text token_position 0: WIDEN widens t.tok1 on the raw view ("id", 0) with the space delimiter; CLOSED also adds such a
     t.tok1 atom (keywords U the training positives' t.tok1 tokens) if the rule has none;
   - text token_position > 0: WIDEN no coverage; CLOSED adds a first-line token-at-position atom (keywords U observed);
-  - text header_name: widens a t.uword vocabulary in both modes (only when the name is one all-letters word, compared
-    after the item's case rule); never a new atom. An "open" header item has nothing to add: no coverage;
+  - text header_name: acts through its name only (keywords ignored): adds the name to a t.uword vocabulary in both
+    modes, only when the name is one all-letters word; never a new atom. header_name with "open": no coverage;
   - "open": true drops the matched atom in both modes; no new atom.
+  - CLOSED adds a width-1 or width-2 atom only if no slot atom touches those bytes (PI ruling 5). Slot atoms are the
+    start-relative byte atoms b, bm, lsk.flag, lsk.anyof and lsk.u; end-relative "e" atoms do not count (PI ruling on
+    RT-15 F4), and neither do the length/relation atoms (lmin/lmax/lset/lmod, lf, z, sum, fd, cnt, kif).
+  case_sensitive false = a true ASCII fold (A-Z and a-z equal, nothing else changes) on both sides at evaluation.
   A training value outside the allowed set is a "spec conflict": counted, kept (training positives are valid).
   Every changed or added atom is wrapped ("lsk", tags, atom), so its supplied source stays visible.
   Post-build only: the transforms edit the final fitted rule after fable-b0's selection; nothing is re-selected. WIDEN
@@ -56,6 +67,7 @@ G3_KINDS = ("t.tok1", "t.uword", "t.keys")
 SLOT_KINDS = ("b", "bm", "lsk.flag")
 SCHEMA = "lsk-vocab/2"
 RAW_VIEW = ("id", 0)
+KEY_MAX = 48                                     # m_text.KEY_MAX: t.uword compares a word's first 48 characters
 HEADER_KEYS = frozenset({"schema", "token", "sources", "date", "items"})
 _SRC = {"item_id", "field", "kind", "source_class", "source_url", "source_section", "open"}
 ITEM_KEYS = {"binary": frozenset(_SRC | {"offset", "width", "byte_order", "values", "ranges"}),
@@ -128,19 +140,38 @@ def _cls(c):
     return "o"
 
 
+_AFOLD_S = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def afold(t):
+    """True ASCII fold (RULE §3.3): A-Z become a-z, no other character changes. bytes.lower() is ASCII-only already."""
+    return t.lower() if isinstance(t, bytes) else t.translate(_AFOLD_S)
+
+
 def g3_params(vocab):
     vs = list(vocab)
     if not vs:
         return None
-    return (frozenset(v.lower() for v in vs), frozenset(_cls(c) for v in vs for c in v),
+    return (frozenset(afold(v) for v in vs), frozenset(_cls(c) for v in vs for c in v),
             min(len(v) for v in vs), max(len(v) for v in vs))
 
 
 def g3_ok(t, p):
     folded, classes, lo, hi = p
-    if t.lower() in folded:
+    if afold(t) in folded:
         return True
     return lo <= len(t) <= hi and all(_cls(c) in classes for c in t)
+
+
+def tok_ok(inner, g3p, exact, folded, t):
+    """One token under an lsk.tok atom: in the rule's own vocabulary (with its own case rule), or in the supplied exact
+    set, or ASCII-folded in the supplied folded set, or accepted by G3's shape rule when G3 applies (g3p not None)."""
+    if inner[0] == "t.tok1":
+        if (afold(t) if inner[3] else t) in inner[4]:
+            return True
+    elif t in inner[3]:
+        return True
+    return t in exact or afold(t) in folded or (g3p is not None and g3_ok(t, g3p))
 
 
 def make_eval(holds, m_text):
@@ -167,23 +198,24 @@ def make_eval(holds, m_text):
                 return True
             t = ts[a[1]]
             return (t.lower() if a[2] else t) in a[3]
-        if k == "lsk.g3":                       # (inner t.* token atom, g3 params)
-            inner, p = a[1], a[2]
-            ik = inner[0]
+        if k == "lsk.tok":                      # (inner t.tok1 / t.uword, g3 params or None, exact set, folded set)
+            inner = a[1]
             d = m_text._dec(inner[1], m)
-            if ik == "t.tok1":
+            if inner[0] == "t.tok1":
                 t = m_text._tok1(d, inner[2])
-                return t is None or g3_ok(t, p)
-            if ik == "t.uword":
-                ws = m_text._uword(d, inner[2])
-                return ws is None or all(g3_ok(t, p) for t in ws)
+                return t is None or tok_ok(inner, a[2], a[3], a[4], t)
+            ws = m_text._uword(d, inner[2])
+            return ws is None or all(tok_ok(inner, a[2], a[3], a[4], t) for t in ws)
+        if k == "lsk.g3":                       # (inner t.keys atom, g3 params)
+            inner, p = a[1], a[2]
+            d = m_text._dec(inner[1], m)
             ks = m_text.keysets(d, inner[2], inner[3])
             return ks is None or all(g3_ok(t, p) for t in ks[inner[4] - 1])
         raise ValueError(k)
     return ev
 
 
-SUPPLIED_KINDS = ("lsk", "lsk.anyof", "lsk.flag", "lsk.u", "lsk.tokp", "lsk.g3")
+SUPPLIED_KINDS = ("lsk", "lsk.anyof", "lsk.flag", "lsk.u", "lsk.tokp", "lsk.tok", "lsk.g3")
 
 
 def register(core, m_text):
@@ -247,7 +279,7 @@ def g3(w):
             vocab = a[4] if a[0] == "t.tok1" else (a[3] if a[0] == "t.uword" else a[5])
             p = g3_params(vocab)
             if p is not None:
-                w.put(i, ("lsk.g3", a, p), "G3")
+                w.put(i, ("lsk.tok", a, p, frozenset(), frozenset()) if a[0] != "t.keys" else ("lsk.g3", a, p), "G3")
                 w.bump("G3_atoms")
 
 
@@ -261,7 +293,7 @@ def g4(w, closed):
         if j in done or j + 1 in closed or j + 1 in done:
             continue
         for order, hi_j, lo_j in (("big", j, j + 1), ("little", j + 1, j)):
-            if len(w.observed(hi_j)) <= 2 and len(w.observed(lo_j)) >= 3:
+            if 1 <= len(w.observed(hi_j)) <= 2 and len(w.observed(lo_j)) >= 3:   # both bytes observed (ruling 7)
                 vals = [int.from_bytes(m[j:j + 2], order) for _, m in w.pos if len(m) >= j + 2]
                 if not vals:
                     continue
@@ -370,29 +402,34 @@ def _v_binary(w, it, mode, tag):
     return hit
 
 
+def _tok_widen(a, exact, folded):
+    """t.tok1 / t.uword (plain or lsk.tok) -> lsk.tok with the supplied tokens added; G3's params kept if present."""
+    if a[0] == "lsk.tok":
+        return ("lsk.tok", a[1], a[2], frozenset(a[3]) | exact, frozenset(a[4]) | folded)
+    return ("lsk.tok", a, None, frozenset(exact), frozenset(folded))
+
+
+def _inner(a):
+    return a[1] if a[0] == "lsk.tok" else a
+
+
 def _v_text(w, it, mode, tag):
     fold = not it["case_sensitive"]
     opened = bool(it.get("open"))
-    kws = [k.encode("ascii") for k in it.get("keywords") or []]
     hit = False
     if "token_position" in it:
+        kws = [k.encode("ascii") for k in it.get("keywords") or []]
+        exact, folded = (frozenset(), frozenset(afold(k) for k in kws)) if fold else (frozenset(kws), frozenset())
         p = it["token_position"]
         for i in reversed(range(len(w.items))):
             a = w.items[i][0]
-            inner = a[1] if a[0] == "lsk.g3" else a
+            inner = _inner(a)
             if p == 0 and inner[0] == "t.tok1" and inner[1] == RAW_VIEW and inner[2] == b" ":
                 hit = True
                 if opened:
                     w.drop(i)
-                    continue
-                if inner[3]:
-                    add = {k.lower() for k in kws}
-                elif fold:
-                    add = {v for k in kws for v in (k, k.lower(), k.upper())}
                 else:
-                    add = set(kws)
-                new = inner[:4] + (frozenset(inner[4]) | add,)
-                w.put(i, ("lsk.g3", new, a[2]) if a[0] == "lsk.g3" else new, tag)
+                    w.put(i, _tok_widen(a, exact, folded), tag)
         if not hit and mode == "closed" and not opened and p == 0:
             # RULE §3.3 table: token 0 gets a new t.tok1 keyword atom (raw view, space delimiter) when the rule has none;
             # "seen" is what t.tok1 itself reads on the training positives (no space: t.tok1 accepts, nothing seen).
@@ -400,8 +437,8 @@ def _v_text(w, it, mode, tag):
             for _, m in w.pos:
                 i = m.find(b" ")
                 if i >= 0:
-                    seen.add(m[:i].lower() if fold else m[:i])
-            allowed = {k.lower() if fold else k for k in kws}
+                    seen.add(afold(m[:i]) if fold else m[:i])
+            allowed = {afold(k) if fold else k for k in kws}
             w.bump("V_conflict_values", len(seen - allowed))
             w.add(("t.tok1", RAW_VIEW, b" ", int(fold), frozenset(allowed | seen)), tag)
             w.bump("V_added")
@@ -411,23 +448,23 @@ def _v_text(w, it, mode, tag):
             for _, m in w.pos:
                 ts = first_line_tokens(m)
                 if len(ts) > p:
-                    seen.add(ts[p].lower() if fold else ts[p])
-            allowed = {k.lower() if fold else k for k in kws}
+                    seen.add(afold(ts[p]) if fold else ts[p])
+            allowed = {afold(k) if fold else k for k in kws}
             w.bump("V_conflict_values", len(seen - allowed))
             w.add(("lsk.tokp", p, int(fold), frozenset(allowed | seen)), tag)
             w.bump("V_added")
             hit = True
     else:
+        # header_name acts through its name only; keywords ignored; "open" = no coverage (RULE §3.3, PI ruling 6)
         name = it["header_name"]
         if name.isascii() and name.isalpha() and not opened:
+            exact, folded = (frozenset(), frozenset({afold(name[:KEY_MAX])})) if fold else \
+                (frozenset({name[:KEY_MAX]}), frozenset())
             for i in range(len(w.items)):
                 a = w.items[i][0]
-                inner = a[1] if a[0] == "lsk.g3" else a
-                if inner[0] == "t.uword":
+                if _inner(a)[0] == "t.uword":
                     hit = True
-                    add = {name.lower(), name, name.upper(), name.capitalize()} if fold else {name}
-                    new = inner[:3] + (frozenset(inner[3]) | add,)
-                    w.put(i, ("lsk.g3", new, a[2]) if a[0] == "lsk.g3" else new, tag)
+                    w.put(i, _tok_widen(a, exact, folded), tag)
     return hit
 
 
@@ -451,6 +488,10 @@ def transform(conj, pos, g=False, g_skip=(), v_items=None, v_mode=None):
 
 
 # ------------------------------------------------------------------ vocabulary files and controls
+def _int(x):
+    return type(x) is int                        # a JSON true/false is not an int here
+
+
 def check_vocab(d, tok):
     def bad(msg):
         raise SystemExit("vocabulary %s: %s: refused" % (tok, msg))
@@ -482,14 +523,14 @@ def check_vocab(d, tok):
             bad("item %s: open must be true" % iid)
         if it.get("kind") == "binary":
             wd = it.get("width")
-            if wd not in (1, 2, 4) or it.get("byte_order") not in ("be", "le") or not isinstance(it.get("offset"), int) \
-                    or it["offset"] < 0 or "keywords" in it:
+            if not _int(wd) or wd not in (1, 2, 4) or it.get("byte_order") not in ("be", "le") \
+                    or not _int(it.get("offset")) or it["offset"] < 0 or "keywords" in it:
                 bad("binary item %s needs offset >= 0, width 1/2/4, byte_order be/le" % iid)
             top = 256 ** wd - 1
-            if "values" in it and not (it["values"] and all(isinstance(v, int) and 0 <= v <= top for v in it["values"])):
+            if "values" in it and not (it["values"] and all(_int(v) and 0 <= v <= top for v in it["values"])):
                 bad("binary item %s values out of range" % iid)
             if "ranges" in it and not (it["ranges"] and all(
-                    isinstance(r, list) and len(r) == 2 and all(isinstance(x, int) for x in r)
+                    isinstance(r, list) and len(r) == 2 and all(_int(x) for x in r)
                     and 0 <= r[0] <= r[1] <= top for r in it["ranges"])):
                 bad("binary item %s ranges malformed" % iid)
         elif it.get("kind") == "text":
@@ -498,7 +539,7 @@ def check_vocab(d, tok):
             if "header_name" in it and not (isinstance(it["header_name"], str) and it["header_name"]
                                             and it["header_name"].isascii()):
                 bad("text item %s header_name" % iid)
-            if "token_position" in it and not (isinstance(it["token_position"], int) and it["token_position"] >= 0):
+            if "token_position" in it and not (_int(it["token_position"]) and it["token_position"] >= 0):
                 bad("text item %s token_position" % iid)
             if "values" in it or "ranges" in it:
                 bad("text item %s takes keywords or open" % iid)
@@ -601,7 +642,8 @@ def control_derange(vocab, manifest_sha, k):
 
 def control_random(vocab, manifest_sha, k):
     """(iii) size- and width-matched random: same items, positions and widths; every closed value set becomes the same
-    number of uniform values (a range counts its span, capped at 256); open stays open; keywords random alphanumeric."""
+    number of uniform values (a range counts its span, capped at 256); open stays open; keywords and header names become
+    random tokens of the same character classes and length, as in (i) (RULE rev 1.5 §4)."""
     rng = seed_rng("random", manifest_sha, k)
     out = {}
     for tok in sorted(vocab):
@@ -613,10 +655,11 @@ def control_random(vocab, manifest_sha, k):
                 n = len(set(it["values"])) if "values" in it else min(CAP, sum(hi - lo + 1 for lo, hi in it["ranges"]))
                 it.pop("ranges", None)
                 it["values"] = sorted({rng.randint(0, top) for _ in range(n)})
-            elif it["kind"] == "text":
-                alnum = _POOLS["u"] + _POOLS["l"] + _POOLS["d"]
+            elif it["kind"] == "text":                # rev 1.5: as in (i), charset class and length kept
                 if "keywords" in it:
-                    it["keywords"] = ["".join(rng.choice(alnum) for _ in kw) for kw in it["keywords"]]
+                    it["keywords"] = [_rand_token(rng, kw) for kw in it["keywords"]]
+                if "header_name" in it:
+                    it["header_name"] = _rand_token(rng, it["header_name"])
             items.append(it)
         out[tok] = items
     return out

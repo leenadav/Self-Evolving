@@ -65,6 +65,12 @@ class G3Test(unittest.TestCase):
 
 
 class G4Test(unittest.TestCase):
+    def test_int16_needs_both_bytes_observed(self):
+        msgs = [bytes([0, v]) for v in (10, 20, 30)]                    # byte 2 never observed
+        conj = (("b", 1, frozenset({10, 20, 30})),)
+        out, st = H.transform(conj, pos_of(msgs, units=[0, 1, 2]), g=True, g_skip=("G1",))
+        self.assertNotIn("G4_int16", st)
+
     def test_int16_flag_free_and_closed_slots_excluded(self):
         msgs = [bytes([0, 10, 1, 50, 7]), bytes([0, 20, 2, 60, 8]), bytes([0, 30, 4, 70, 9])]
         pos = pos_of(msgs)
@@ -136,7 +142,11 @@ class VTest(unittest.TestCase):
         hd["keywords"] = ["x"]
         out, st = H.transform((uw,), [], v_items=[hd], v_mode="widen")
         self.assertEqual(st["V_matched"], 1)
-        self.assertIn("accept", out[0][2][3])
+        self.assertEqual(out[0][2][0], "lsk.tok")
+        self.assertIn("accept", out[0][2][4])                           # folded set
+        self.assertTrue(holds_all(out, b"ACCEPT Host"))
+        self.assertTrue(holds_all(out, b"aCcEpT"))
+        self.assertFalse(holds_all(out, b"Other"))
 
     def test_width4_is_no_coverage_and_width1_ranges_equal_values(self):
         u32 = ("lsk.u", 0, 4, "big", ((1, 9),))
@@ -232,6 +242,47 @@ class VTest(unittest.TestCase):
                     if holds_all(base, m):
                         self.assertTrue(holds_all(clo, m), (conj, items, m))
 
+    def test_g3_never_hides_a_supplied_keyword(self):
+        """KH/CF finding on f1ce23ce: with G, a widened t.tok1 / t.uword keyword outside the observed character classes
+        must still be accepted."""
+        tok1 = ("t.tok1", H.RAW_VIEW, b" ", 0, frozenset({b"GET"}))
+        kw = item(item_id="k", kind="text", token_position=0, case_sensitive=True, keywords=["M-SEARCH"])
+        pos = pos_of([b"GET /a", b"GET /b"])
+        for g in (False, True):
+            out, _ = H.transform((tok1,), pos, g=g, g_skip=("G1",), v_items=[kw], v_mode="widen")   # G1 would lock bytes
+            self.assertTrue(holds_all(out, b"M-SEARCH /q"), g)
+            self.assertFalse(holds_all(out, b"m-search /q"), g)          # case-sensitive item
+            self.assertEqual(holds_all(out, b"PUT /q"), g)               # G3 shape accepts PUT, base does not
+        uw = ("t.uword", H.RAW_VIEW, ((), -1, -1), frozenset({"Host"}))
+        hd = item(item_id="h", kind="text", header_name="Xy", case_sensitive=True, keywords=["ignored"])
+        for g in (False, True):
+            out, _ = H.transform((uw,), [], g=g, g_skip=("G1",), v_items=[hd], v_mode="widen")
+            self.assertTrue(holds_all(out, b"Xy Host"), g)
+            self.assertFalse(holds_all(out, b"ignored"), g)
+        out, _ = H.transform((uw,), pos_of([b"Host"]), g=True, g_skip=("G1",))
+        self.assertTrue(holds_all(out, b"Abcd"))                         # G3 alone: shape rule (Ul, length 4)
+
+    def test_true_ascii_fold(self):
+        self.assertEqual(H.afold("GeT-É"), "get-É")
+        self.assertEqual(H.afold(b"GeT\xc9"), b"get\xc9")
+        tok1 = ("t.tok1", H.RAW_VIEW, b" ", 0, frozenset({b"GET"}))
+        kw = item(item_id="k", kind="text", token_position=0, case_sensitive=False, keywords=["notify"])
+        out, _ = H.transform((tok1,), [], v_items=[kw], v_mode="widen")
+        for m in (b"NOTIFY *", b"NoTiFy *", b"notify *"):
+            self.assertTrue(holds_all(out, m))
+        self.assertFalse(holds_all(out, b"get *"))                        # the base atom keeps its own case rule
+
+    def test_closed_adds_nothing_where_a_slot_atom_touches_the_bytes(self):
+        u16 = ("lsk.u", 0, 2, "big", ((1, 9),))
+        for it in (item(item_id="a", kind="binary", offset=1, width=1, byte_order="be", values=[3]),
+                   item(item_id="b", kind="binary", offset=1, width=2, byte_order="be", values=[3])):
+            out, st = H.transform((u16,), self.POS, v_items=[it], v_mode="closed")
+            self.assertEqual((out, st["V_no_coverage"]), ((u16,), 1))
+        e0 = ("e", 0, frozenset({ord("z")}))                            # end-relative: does not block (RT-15 F4)
+        it = item(item_id="a", kind="binary", offset=1, width=1, byte_order="be", values=[3])
+        out, st = H.transform((e0,), self.POS, v_items=[it], v_mode="closed")
+        self.assertEqual(st["V_added"], 1)
+
     def test_driver_order_check_voids_a_violation(self):
         ok = {("b0", ""): [0b0011], ("VW", ""): [0b0111], ("VC", ""): [0b0101], ("VW", "locrand/0"): [0b1011],
               ("VC", "locrand/0"): [0b1000], ("G", ""): [0b1], ("GVW", ""): [0b11], ("GVC", ""): [0b10]}
@@ -281,6 +332,11 @@ class FoldAndControlTest(unittest.TestCase):
         rnd = H.control_random(vocab, "m", 0)
         self.assertEqual([it["item_id"] for it in rnd["t0"]], ["a", "k"])
         self.assertEqual(H.value_share(vocab["t0"], vocab["t0"]), 1.0)
+        hv = {"h": [item(item_id="h", kind="text", header_name="Content-Type", case_sensitive=False, keywords=["x"])]}
+        for ctl in (H.control_locrand, H.control_random):
+            got = ctl(hv, "m", 1)["h"][0]["header_name"]
+            self.assertNotEqual(got, "Content-Type")
+            self.assertEqual([H._cls(c) for c in got], [H._cls(c) for c in "Content-Type"])
 
 
 class VocabAndDriverGuardTest(unittest.TestCase):
@@ -295,6 +351,9 @@ class VocabAndDriverGuardTest(unittest.TestCase):
                dict(ok, items=[dict(ok["items"][0], field="")]),
                dict(ok, items=[dict({k: v for k, v in ok["items"][0].items() if k != "values"}, open=False)]),
                dict(ok, items=[dict(ok["items"][0], width=3)]),
+               dict(ok, items=[dict(ok["items"][0], offset=True)]),
+               dict(ok, items=[dict(ok["items"][0], values=[True])]),
+               dict(ok, items=[dict(ok["items"][0], width=True)]),
                dict(ok, items=[dict(ok["items"][0], values=[256])]),
                dict(ok, items=[dict(ok["items"][0], source_url="")]),
                dict(ok, items=[dict(ok["items"][0], open=True)]),
@@ -336,6 +395,25 @@ class VocabAndDriverGuardTest(unittest.TestCase):
             self.assertNotIn(secret, text)
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(LV.main(["--vocab-dir", d]), 1)
+
+    def test_run_needs_a_matching_count(self):
+        pins = {"lsk_hook_sha256": "h", "controls_k": 20}
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "lsk_count.json")
+        with self.assertRaises(SystemExit):
+            R.check_count(None, pins, ("b0", "G"))
+        with open(path, "w") as f:
+            json.dump({"mode": "count", "void": [], "pins": dict(pins, controls_k=5),
+                       "summary": {"arms": {"G": {"opportunity_rows": 9}}}}, f)
+        with self.assertRaises(SystemExit):
+            R.check_count(path, pins, ("b0", "G"))                       # made with another K
+        with open(path, "w") as f:
+            json.dump({"mode": "count", "void": [], "pins": pins,
+                       "summary": {"arms": {"G": {"opportunity_rows": 9}, "G-G1": {"opportunity_rows": 5}}}}, f)
+        low, _ = R.check_count(path, pins, ("b0", "G", "G-G1"))
+        self.assertEqual(low, {"G-G1"})
+        with self.assertRaises(SystemExit):
+            R.check_count(path, pins, ("b0", "G-G2"))                    # arm without a count
 
     def test_driver_refusals(self):
         out = tempfile.mkdtemp()
