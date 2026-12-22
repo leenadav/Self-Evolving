@@ -1,181 +1,237 @@
-"""lsk_hook.py: vocabulary loading, item semantics, supplied tagging, control rotation. No traffic file needed."""
+"""LSK-1 hook (lsk_hook.py) and driver guards (lsk_run.py). No traffic file and no vocabulary file needed."""
 import json
 import os
+import random
 import sys
 import tempfile
+import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "fable_dev"))
-import fable_b0 as F  # noqa: E402
-import lsk_hook as L  # noqa: E402
 import core  # noqa: E402
 import m_text  # noqa: E402
+import lsk_hook as H  # noqa: E402
+import lsk_run as R  # noqa: E402
 
-A, B = F.SEL_DESIGN[0], F.SEL_DESIGN[1]
-
-
-def vocab_file(d, fam, items, family=None):
-    with open(os.path.join(d, fam + ".json"), "w") as f:
-        json.dump({"schema": L.SCHEMA, "family": family or fam, "items": items}, f)
+H.register(core, m_text)
+SRC = {"source_url": "https://example.invalid/spec", "source_section": "1.1", "source_class": "SPEC"}
 
 
-ENUM = {"id": "e1", "kind": "enum", "anchor": "start", "offset": 1, "values": [7], "mode": "seed"}
+def holds_all(conj, m):
+    return all(core.holds(a, m) for a in conj)
 
 
-class LoadTest(unittest.TestCase):
-    def setUp(self):
-        self.d = tempfile.mkdtemp()
+def item(**kw):
+    d = dict(SRC)
+    d.update(kw)
+    return d
 
-    def test_valid_file_loads_with_sha(self):
-        vocab_file(self.d, A, [ENUM])
-        v = L.load_vocab(self.d, F.SEL_DESIGN)
-        self.assertEqual(list(v), [A])
-        self.assertEqual(v[A][2], A)
-        self.assertEqual(len(v[A][1]), 64)
 
-    def test_refusals(self):
-        bad = [
-            (A, [ENUM], B),                                       # family field is not the file name
-            ("0fb4af4a", [ENUM], None),                           # not a target (a SEL-FINAL token)
-            (A, [dict(ENUM, values=[300])], None),                # not a byte
-            (A, [dict(ENUM, mode="widen")], None),
-            (A, [{"id": "k", "kind": "keywords", "words": ["a b"], "case": "sensitive", "mode": "seed"}], None),
-            (A, [{"id": "x", "kind": "spec"}], None),
-        ]
-        for fam, items, family in bad:
-            d = tempfile.mkdtemp()
-            vocab_file(d, fam, items, family)
+def pos_of(msgs, units=None):
+    return [(units[i] if units else i, m) for i, m in enumerate(msgs)]
+
+
+class G1G2Test(unittest.TestCase):
+    def test_g1_locks_closed_slots_only(self):
+        pos = pos_of([b"\x01\x05", b"\x01\x06", b"\x01\x05", b"\x01\x06"], units=[0, 1, 2, 3])
+        conj, st = H.transform((), pos, g=True, g_skip=("G2", "G3", "G4"))
+        self.assertEqual(st["G1_locks"], 2)
+        self.assertIn(("lsk", ("G1",), ("b", 0, frozenset({1}))), conj)
+        one_group = pos_of([b"\x01", b"\x01"], units=[0, 0])
+        self.assertEqual(H.transform((), one_group, g=True, g_skip=("G2", "G3", "G4"))[0], ())
+
+    def test_g2_hulls_tags_and_bytes_not_lengths(self):
+        tag = ("tlvT", 0, 1, frozenset({b"\x01", b"\x04"}))
+        ln = ("tlvL", 0, 1, frozenset({1, 9}))
+        conj, _ = H.transform((tag, ln), [], g=True, g_skip=("G1", "G3", "G4"))
+        self.assertEqual(conj[0], ("lsk", ("G2",), ("tlvT", 0, 1, frozenset(bytes([x]) for x in range(1, 5)))))
+        self.assertEqual(conj[1], ln)
+
+
+class G3Test(unittest.TestCase):
+    def test_token_shape_and_case_fold(self):
+        a = ("t.tok1", H.RAW_VIEW, b" ", 0, frozenset({b"GET", b"POST"}))
+        conj, _ = H.transform((a,), [], g=True, g_skip=("G1", "G2", "G4"))
+        self.assertEqual(conj[0][1], ("G3",))
+        for m, want in ((b"GET x", True), (b"get x", True), (b"PUT x", True), (b"DELETE x", False), (b"G3T x", False)):
+            self.assertEqual(holds_all(conj, m), want, m)
+        self.assertFalse(core.holds(a, b"PUT x"))
+
+
+class G4Test(unittest.TestCase):
+    def test_int16_flag_free_and_closed_slots_excluded(self):
+        msgs = [bytes([0, 10, 1, 50, 7]), bytes([0, 20, 2, 60, 8]), bytes([0, 30, 4, 70, 9])]
+        pos = pos_of(msgs)
+        conj = tuple(("b", j, frozenset(m[j] for m in msgs)) for j in range(5))
+        out, st = H.transform(conj, pos, g=True, g_skip=("G1", "G2", "G3"))
+        self.assertEqual(st.get("G4_int16"), 1)
+        self.assertIn(("lsk", ("G4",), ("lsk.u", 0, 2, "big", ((10, 30),))), out)
+        self.assertIn(("lsk", ("G4",), ("lsk.flag", 2, 7)), out)
+        self.assertIn(("lsk", ("G4",), ("lsk.flag", 4, 15)), out)
+        self.assertEqual(st.get("G4_free"), 1)
+        self.assertFalse(any(a[0] == "b" and a[1] == 3 for a in out))
+        self.assertTrue(holds_all(out, bytes([0, 25, 3, 9, 7])))
+        self.assertFalse(holds_all(out, bytes([0, 31, 3, 9, 7])))
+        self.assertFalse(holds_all(out, bytes([0, 25, 8, 9, 7])))
+        locked, _ = H.transform(conj, pos, g=True, g_skip=("G2", "G3"))
+        self.assertNotIn("G4_int16", H.transform(conj, pos, g=True, g_skip=("G2", "G3"))[1])
+        self.assertTrue(any(a[0] == "lsk" and a[1] == ("G1",) for a in locked))
+
+
+class VTest(unittest.TestCase):
+    POS = pos_of([b"\x01\x05zz", b"\x01\x06zz"])
+
+    def test_widen_binary(self):
+        conj = (("b", 1, frozenset({5, 6})), ("bm", 0, 0xF0, 0x00))
+        out, st = H.transform(conj, self.POS, v_items=[item(item_id="a", kind="binary", offset=1, width=1,
+                                                           byte_order="be", values=[7]),
+                                                      item(item_id="b", kind="binary", offset=0, width=1,
+                                                           byte_order="be", ranges=[[16, 17]]),
+                                                      item(item_id="c", kind="binary", offset=3, width=1,
+                                                           byte_order="be", values=[1])], v_mode="widen")
+        self.assertEqual(out[0], ("lsk", ("V:a",), ("b", 1, frozenset({5, 6, 7}))))
+        self.assertTrue(holds_all(out, b"\x11\x07"))
+        self.assertEqual((st["V_proposed"], st["V_matched"], st["V_no_coverage"]), (3, 2, 1))
+        opened, _ = H.transform(conj, self.POS, v_items=[item(item_id="o", kind="binary", offset=1, width=1,
+                                                              byte_order="be", open=True)], v_mode="widen")
+        self.assertEqual(opened, conj[1:])
+
+    def test_width2_matches_only_an_exact_int_atom(self):
+        it = item(item_id="w", kind="binary", offset=0, width=2, byte_order="be", values=[300])
+        u16 = ("lsk.u", 0, 2, "big", ((10, 30),))
+        out, st = H.transform((u16,), [], v_items=[it], v_mode="widen")
+        self.assertEqual(out[0], ("lsk", ("V:w",), ("lsk.u", 0, 2, "big", ((10, 30), (300, 300)))))
+        le = dict(it, byte_order="le")
+        self.assertEqual(H.transform((u16,), [], v_items=[le], v_mode="widen")[1]["V_no_coverage"], 1)
+        self.assertEqual(H.transform((("b", 0, frozenset({1})),), [], v_items=[it], v_mode="widen")[1]["V_no_coverage"], 1)
+
+    def test_closed_adds_atoms_and_counts_conflicts(self):
+        it = item(item_id="c", kind="binary", offset=2, width=1, byte_order="be", values=[0x61])
+        out, st = H.transform((), self.POS, v_items=[it], v_mode="closed")
+        self.assertEqual(out, (("lsk", ("V:c",), ("b", 2, frozenset({0x61, ord("z")}))),))
+        self.assertEqual(st["V_conflict_values"], 1)
+        tok = item(item_id="t", kind="text", token_position=1, case_sensitive=False, keywords=["HTTP/1.1"])
+        pos = pos_of([b"GET HTTP/1.0\r\n"])
+        out, _ = H.transform((), pos, v_items=[tok], v_mode="closed")
+        self.assertTrue(holds_all(out, b"GET http/1.1\r\n"))
+        self.assertFalse(holds_all(out, b"GET HTTP/2\r\n"))
+        self.assertEqual(H.transform((), pos, v_items=[tok], v_mode="widen")[0], ())
+
+    def test_text_token0_and_header(self):
+        a = ("t.tok1", H.RAW_VIEW, b" ", 0, frozenset({b"GET"}))
+        kw = item(item_id="k", kind="text", token_position=0, case_sensitive=False, keywords=["put"])
+        out, _ = H.transform((a,), [], v_items=[kw], v_mode="widen")
+        self.assertTrue(holds_all(out, b"PUT /"))
+        other_delim = ("t.tok1", H.RAW_VIEW, b"/", 0, frozenset({b"GET"}))
+        self.assertEqual(H.transform((other_delim,), [], v_items=[kw], v_mode="widen")[1]["V_no_coverage"], 1)
+        uw = ("t.uword", H.RAW_VIEW, ((), -1, -1), frozenset({"Host"}))
+        hd = item(item_id="h", kind="text", header_name="Accept", case_sensitive=False, open=None)
+        hd.pop("open")
+        hd["keywords"] = ["x"]
+        out, st = H.transform((uw,), [], v_items=[hd], v_mode="widen")
+        self.assertEqual(st["V_matched"], 1)
+        self.assertIn("accept", out[0][2][3])
+
+    def test_widen_never_rejects_what_the_base_accepts_and_closed_keeps_training_positives(self):
+        rng = random.Random(7)
+        for _ in range(300):
+            msgs = [bytes(rng.randrange(256) for _ in range(rng.randint(2, 8))) for _ in range(4)]
+            pos = pos_of(msgs, units=[0, 1, 2, 3])
+            conj = tuple(("b", j, frozenset(m[j] for m in msgs if len(m) > j)) for j in range(3))
+            items = [item(item_id=str(i), kind="binary", offset=rng.randrange(6), width=rng.choice((1, 2)),
+                          byte_order=rng.choice(("be", "le")), values=[rng.randrange(256) for _ in range(2)])
+                     for i in range(3)]
+            for g in (False, True):
+                base, _ = H.transform(conj, pos, g=g)
+                wid, _ = H.transform(conj, pos, g=g, v_items=items, v_mode="widen")
+                clo, _ = H.transform(conj, pos, g=g, v_items=items, v_mode="closed")
+                for _ in range(20):
+                    m = bytes(rng.randrange(256) for _ in range(rng.randint(0, 8)))
+                    if holds_all(base, m):
+                        self.assertTrue(holds_all(wid, m))
+                for m in msgs:
+                    self.assertTrue(holds_all(clo, m), (conj, items, m))
+
+
+class FoldAndControlTest(unittest.TestCase):
+    """RT-14 O2: the fold check, and the fact that every mode and control reads only the training positives given."""
+
+    def test_fold_check(self):
+        R.check_fold(types.SimpleNamespace(pos=0b0011, train=0b0111), 0b1000)
+        for pos, train, test in ((0b0011, 0b0111, 0b0001), (0b0011, 0b1111, 0b1000), (0b1011, 0b0011, 0b0100)):
+            with self.assertRaises(AssertionError):
+                R.check_fold(types.SimpleNamespace(pos=pos, train=train), test)
+
+    def test_observed_comes_from_the_given_positives_only(self):
+        it = item(item_id="c", kind="binary", offset=0, width=1, byte_order="be", values=[9])
+        vocab = {"t1": [it], "t2": [dict(it, item_id="d", values=[8])]}
+        pos = pos_of([b"\x01", b"\x02"])
+        variants = [vocab] + [H.control_locrand(vocab, "m", 0), H.control_derange(vocab, "m", 0)[0],
+                              H.control_random(vocab, "m", 0)]
+        for v in variants:
+            for mode in ("widen", "closed"):
+                out, _ = H.transform((("b", 0, frozenset({1, 2})),), pos, v_items=v["t1"], v_mode=mode)
+                vals = out[0][2][2]
+                self.assertTrue({1, 2} <= vals and 3 not in vals)
+
+    def test_controls_are_seeded_and_keep_their_shape(self):
+        vocab = {"t%d" % i: [item(item_id="a", kind="binary", offset=i, width=2, byte_order="be", values=[1, 2, 3]),
+                             item(item_id="k", kind="text", token_position=0, case_sensitive=True,
+                                  keywords=["Ab1"])] for i in range(3)}
+        vocab["tx"] = [item(item_id="k", kind="text", token_position=0, case_sensitive=True, keywords=["zz"])]
+        a, b = H.control_locrand(vocab, "m", 3), H.control_locrand(vocab, "m", 3)
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, H.control_locrand(vocab, "m", 4))
+        self.assertEqual(a["t1"][0]["offset"], 1)
+        self.assertEqual(len(a["t1"][0]["values"]), 3)
+        self.assertEqual([H._cls(c) for c in a["t1"][1]["keywords"][0]], ["u", "l", "d"])
+        der, mapping = H.control_derange(vocab, "m", 0)
+        self.assertTrue(all(mapping[t] != t for t in ("t0", "t1", "t2")))
+        self.assertIsNone(mapping["tx"])
+        self.assertNotIn("tx", der)
+        rnd = H.control_random(vocab, "m", 0)
+        self.assertEqual([it["item_id"] for it in rnd["t0"]], ["a", "k"])
+        self.assertEqual(H.value_share(vocab["t0"], vocab["t0"]), 1.0)
+
+
+class VocabAndDriverGuardTest(unittest.TestCase):
+    def test_check_vocab(self):
+        ok = {"schema": H.SCHEMA, "token": "t", "items": [item(item_id="a", kind="binary", offset=0, width=1,
+                                                               byte_order="be", values=[1])]}
+        self.assertEqual(len(H.check_vocab(ok, "t")), 1)
+        bad = [dict(ok, token="u"), dict(ok, schema="x"),
+               dict(ok, items=[dict(ok["items"][0], values=[256])]),
+               dict(ok, items=[dict(ok["items"][0], source_url="")]),
+               dict(ok, items=[dict(ok["items"][0], open=True)]),
+               dict(ok, items=[item(item_id="k", kind="text", token_position=0, case_sensitive=True,
+                                    keywords=["a b"])])]
+        for d in bad:
             with self.assertRaises(SystemExit):
-                L.load_vocab(d, F.SEL_DESIGN)
+                H.check_vocab(d, "t")
 
-    def test_shuffled_control_rotates_so_no_family_keeps_its_own(self):
-        for fam in (A, B, F.SEL_DESIGN[2]):
-            vocab_file(self.d, fam, [dict(ENUM, id=fam)])
-        v = L.load_vocab(self.d, F.SEL_DESIGN, "shuffled")
-        self.assertTrue(all(v[f][2] != f for f in v))
-        self.assertEqual(sorted(v[f][2] for f in v), sorted(v))
-        one = tempfile.mkdtemp()
-        vocab_file(one, A, [ENUM])
-        with self.assertRaises(SystemExit):
-            L.load_vocab(one, F.SEL_DESIGN, "shuffled")
+    def test_vocab_for_a_non_design_family_voids(self):
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "0fb4af4a.json"), "w") as f:
+            json.dump({"schema": H.SCHEMA, "token": "0fb4af4a", "items": []}, f)
+        man = os.path.join(d, "MANIFEST")
+        open(man, "w").close()
+        with self.assertRaises(SystemExit) as cm:
+            R.load_vocab(d, man)
+        self.assertIn("VOID", str(cm.exception))
 
-
-class ItemTest(unittest.TestCase):
-    POS = [b"\x01\x05xy", b"\x01\x06zz"]
-
-    def test_enum_seed_widens_only_an_existing_atom(self):
-        conj = (("b", 1, frozenset({5, 6})), ("lmin", 2))
-        out, used = L.apply_items(conj, [ENUM], self.POS)
-        self.assertEqual(out[0], ("lsk.b", 1, frozenset({5, 6, 7})))
-        self.assertEqual(used, ["e1"])
-        out, used = L.apply_items((("lmin", 2),), [ENUM], self.POS)
-        self.assertEqual(out, (("lmin", 2),))
-        self.assertEqual(used, [])
-
-    def test_enum_close_locks_with_training_values(self):
-        it = dict(ENUM, mode="close", values=[9])
-        out, _ = L.apply_items((("b", 1, frozenset({5})),), [it], self.POS)
-        self.assertEqual(out, (("lsk.b", 1, frozenset({5, 6, 9})),))
-        for m in self.POS:
-            self.assertTrue(all(core.holds(a, m) for a in out))
-        end = dict(it, anchor="end", offset=0)
-        out, _ = L.apply_items((), [end], self.POS)
-        self.assertEqual(out, (("lsk.e", 0, frozenset({ord("y"), ord("z"), 9})),))
-
-    def test_keywords(self):
-        pos = [b"GET /a\r\n", b"get /b\r\n"]
-        req = {"id": "k", "kind": "keywords", "words": ["PUT"], "case": "insensitive", "mode": "require"}
-        out, _ = L.apply_items((), [req], pos)
-        self.assertEqual(out, (("lsk.kw", 1, frozenset({b"put", b"get"})),))
-        self.assertTrue(core.holds(out[0], b"Put x"))
-        self.assertFalse(core.holds(out[0], b"DEL x"))
-        seed = dict(req, mode="seed")
-        conj = (("t.tok1", ("id",), b" ", 1, frozenset({b"get"})),)
-        out, _ = L.apply_items(conj, [seed], pos)
-        self.assertEqual(out, (("lsk.tok1", ("id",), b" ", 1, frozenset({b"get", b"put"})),))
-
-    def test_supplied_kinds_evaluate_like_acquired(self):
-        msgs = [b"", b"\x01", b"\x01\x05", b"\x01\x07\x00", b"GET x", b"put y"]
-        pairs = [(("b", 1, frozenset({5})), ("lsk.b", 1, frozenset({5}))),
-                 (("e", 0, frozenset({0})), ("lsk.e", 0, frozenset({0}))),
-                 (("t.tok1", ("id",), b" ", 1, frozenset({b"get"})), ("lsk.tok1", ("id",), b" ", 1, frozenset({b"get"})))]
-        for acq, sup in pairs:
-            for m in msgs:
-                self.assertEqual(core.holds(acq, m), core.holds(sup, m), (acq, m))
-        self.assertTrue(L.is_supplied(pairs[0][1:]))
-        self.assertFalse(L.is_supplied(pairs[0][:1]))
-
-
-L.register(core.EXTRA, core.holds, m_text._ev)
-
-
-class InstallTest(unittest.TestCase):
-    """install() on a stand-in nested module: the outer learner of a family with a file applies it, others do not."""
-
-    def test_outer_learner_applies_only_for_the_scored_family(self):
-        import types
-        msgs = [b"\x01\x05", b"\x01\x06"]
-        task = types.SimpleNamespace(pos=0b11, U=types.SimpleNamespace(msgs=msgs))
-        seen = {}
-
-        def orig_make(E, tau, cover, gate=0, clean=None):
-            return lambda t: [(("b", 1, frozenset({5, 6})),)]
-
-        class Bench:
-            targets = ["fam-a", "fam-b"]
-            bang = 0
-
-            def related(self, label):
-                return 0
-
-            def cv(self, label, learner, removed=0, ctx=None, detail=False):
-                rule = learner(task)
-                seen.setdefault(label, []).append(rule)
-                r = {k: 0 for k in ("tp", "n", "fpb", "nb", "fpo", "no", "fpb_own", "units", "abst")}
-                r.update(miss_rows=[], fp_rows=[], rules=[rule])
-                return r
-
-        nested = types.SimpleNamespace(_W={"B": Bench()}, make_learner=orig_make,
-                                       engine=lambda e: types.SimpleNamespace(prior=lambda **k: None),
-                                       slim=lambda r: {"tp": r["tp"]})
-
-        def orig_outer(args):
-            B = nested._W["B"]
-            fo = B.targets[args[0]]
-            B.cv(fo, nested.make_learner(None, 0.1, 0, 0))
-            return fo, {}
-        nested._outer_fo = orig_outer
-        fa = L.tok("fam-a")
-        vocab = {fa: ([dict(ENUM, values=[9])], "0" * 64, fa)}
+    def test_driver_refusals(self):
         out = tempfile.mkdtemp()
-        L.install(nested, vocab, out)
-        L.set_part("result")
-        nested._outer_fo((0, [("gt-plain", 0, 0.1, 0)], False))
-        nested._outer_fo((1, [("gt-plain", 0, 0.1, 0)], False))
-        self.assertEqual(seen["fam-a"][0], [(("lsk.b", 1, frozenset({5, 6, 9})),)])
-        self.assertEqual(seen["fam-b"][0], [(("b", 1, frozenset({5, 6})),)])
-        with open(os.path.join(out, "lsk", "result", fa + ".json")) as f:
-            split = json.load(f)
-        self.assertEqual(split["by_config"]['["gt-plain", 0, 0.1, 0]']["folds_source_supplied"], 1)
-        self.assertFalse(os.path.exists(os.path.join(out, "lsk", "result", L.tok("fam-b") + ".json")))
-        self.assertIsNone(L._S["fam"])
-
-
-class FlagTest(unittest.TestCase):
-    def test_flag_combinations_refused(self):
-        base = ["--fable-dev", ".", "--traffic", "t", "--split", "s", "--out", tempfile.mkdtemp()]
         with self.assertRaises(SystemExit):
-            F.main(base + ["--lsk-control", "shuffled"])
+            R.main(["run", "--out", out])                               # out exists
+        fresh = os.path.join(tempfile.mkdtemp(), "new")
         with self.assertRaises(SystemExit):
-            F.main(base + ["--lsk-vocab", ".", "--final-pass", "0" * 64, "--rule", __file__])
-
-    def test_flag_off_does_not_import_the_hook(self):
-        import inspect
-        src = inspect.getsource(F.run_nested)
-        self.assertIn("if lsk is not None:", src)
-        self.assertLess(src.index("if lsk is not None:"), src.index("import lsk_hook"))
+            R.main(["run", "--out", fresh, "--arms", "VW"])             # V arm without vocabulary
+        with self.assertRaises(SystemExit):
+            R.main(["run", "--out", fresh, "--vocab-dir", out])         # vocab without manifest
+        with self.assertRaises(SystemExit):
+            R.main(["run", "--out", fresh, "--arms", "b0,X"])           # unknown arm
 
 
 if __name__ == "__main__":

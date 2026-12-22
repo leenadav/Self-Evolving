@@ -1,265 +1,578 @@
 #!/usr/bin/env python3
-"""LSK-HOOK: opt-in supplied vocabulary for fable-b0 (dev only, NOT COUNTED).
+"""LSK-1 hook: rule transforms for limited supplied knowledge on fable-b0 (dev only, NEVER COUNTED).
 
-Lee approved limited supplied knowledge (LSK) for dev improvement on 22 Dec. This module lets fable_b0.py read one
-vocabulary file per family, <vocab dir>/<token>.json, and apply it ONLY to the rules learnt for that family when it is the
-scored (outer) family. Inner tables and configuration picks are untouched, so the picks are exactly P4's and every
-difference from P4 comes from the supplied items. Without --lsk-vocab nothing in this module runs and fable_b0.py is
-byte-identical to P4.
+Implements LSK-1 RULE rev 1.1 (edv0/phase2/lsk1/PLAN.md cac291d9) §2 (LSK-G: G1-G4) and §3.3 (LSK-V: exact matching,
+WIDEN and CLOSED modes), plus the §4 controls. The driver is lsk_run.py. Nothing here reads a label: every transform sees
+one emitted conjunction and the fold's TRAINING positives (with their groups) only.
 
-Vocabulary file (schema "lsk-vocab/1"; integers are byte values, words are ASCII):
-  {"schema": "lsk-vocab/1", "family": "<token>", "items": [
-     {"id": "e1", "kind": "enum", "anchor": "start" | "end", "offset": 3, "values": [1, 2, 5], "mode": "seed" | "close"},
-     {"id": "k1", "kind": "keywords", "words": ["get", "put"], "case": "insensitive" | "sensitive",
-      "mode": "seed" | "require"}]}
+Every atom a transform adds or changes is wrapped as ("lsk", tags, atom): it evaluates exactly like `atom`, and `tags`
+names the items that touched it (G1..G4, or V:<item_id>). A rule holding a wrapped atom has source "supplied".
 
-What each item does to an emitted rule (a rule is Fable's one conjunction; an abstaining fold stays empty):
-  enum seed       an acquired byte atom at that slot (b at offset from the start, e from the end) gets the supplied values
-                  added to its set (it can only accept more). No acquired atom at the slot: nothing changes.
-  enum close      the slot is locked: the acquired atom there (if any) is replaced by one whose set is the supplied values
-                  plus the values the task's training positives show at that slot, so no training positive is rejected.
-  keywords seed   every acquired first-token vocabulary atom (t.tok1) gets the supplied words added (lower case when that
-                  atom folds case).
-  keywords require  a first-token atom is added: the bytes before the first space, tab, CR or LF (at most 40) must be one of
-                  the supplied words plus the first tokens of the task's training positives (folded when "insensitive").
-Every atom an item touches is re-tagged with a supplied kind (lsk.b, lsk.e, lsk.tok1, lsk.kw) that evaluates exactly like
-the acquired kind, and a rule holding one carries source "supplied" in the reports. Supplied and acquired effects are
-reported apart: for each outer configuration the acquired-only rule (= P4) and the rule with supplied items are both
-scored on the same held-out rows, and the rows gained and lost are counted by kind.
-
-Control "shuffled": family F gets the vocabulary of the next family in sorted token order among those that have a file
-(a cyclic shift, so no family keeps its own file when two or more files exist).
+LSK-G (numbers fixed by the RULE, not tuned):
+  G1  closed-slot lock = GT-LOCK-1 exactly (gt_lock.py 67e675e3, closed_slots copied verbatim): offsets j < min(64, shortest
+      training positive), >= 2 training groups, no value seen in only one group -> AND ("b", j, values seen).
+  G2  TLV-NEST-1 post-build hull (hull.py 4b619763, hull_atom copied verbatim) on tlvT, tlvK, tlvB only (no tlvL, no tlvN).
+  G3  t.* token atoms (t.tok1, t.uword, t.keys): ASCII case-folded comparison; an unseen token is accepted when its character
+      classes (upper, lower, digit, other) are a subset of the observed tokens' classes and its length is within their
+      [min, max].
+  G4  on b slots G1 does not close: 2-byte integer (adjacent j, j+1; in one byte order the high byte has <= 2 distinct and
+      the low byte >= 3 distinct observed values; big-endian first) -> the 16-bit range [min, max]; else flag (>= 3
+      distinct, OR has <= 4 set bits) -> any v with v & ~OR == 0; else free (>= 3 groups, distinct / groups >= 0.8) -> drop.
+LSK-V (one vocabulary file per family token, schema "lsk-vocab/2", read mechanically; M1 never opens the content):
+  binary item  {"item_id", "kind": "binary", "offset", "width": 1|2|4, "byte_order": "be"|"le",
+                "values": [int] | "ranges": [[lo, hi]] | "open": true, "source_url", "source_section", ...}
+  text item    {"item_id", "kind": "text", "token_position": p | "header_name": str, "case_sensitive": bool,
+                "keywords": [str] | "open": true, "source_url", "source_section", ...}
+  Offsets count from the first byte of the first client payload (the bytes Fable's slots index). Exact matching:
+  - width 1 at offset o matches the slot atoms at o (b, bm, G4 flag); width 2/4 matches only a G4 16-bit atom with the
+    same offset, width and order (so width 4 never matches in WIDEN);
+  - token_position 0 matches t.tok1 on the raw view ("id", 0) with the space delimiter; header_name matches a t.uword
+    vocabulary only when the name is one all-letters word (compared after the item's case rule).
+  WIDEN   a matched atom accepts observed U allowed (ranges expanded); "open" drops it; no new atom.
+  CLOSED  WIDEN, plus at every closed-list/range field that no slot atom constrains: a new atom over allowed U values seen
+          in the fold's training positives (width 1: ("b", o, ...); width 2/4: an integer atom; token position p: a
+          first-line token atom). A training value outside the allowed set is a "spec conflict": counted, kept.
+  Fields that match nothing are "no coverage" and counted.
 """
 import hashlib
-import json
-import os
+import random
 
-SCHEMA = "lsk-vocab/1"
-KINDS = ("enum", "keywords")
-TOKEN_MAX = 40
-SEPS = b" \t\r\n"
-
-_S = {"vocab": None, "fam": None, "part": None, "out": None, "nested": None, "orig_make": None, "orig_outer": None}
-
-
-def tok(label):
-    return hashlib.sha256(label.encode()).hexdigest()[:8]
+LMAX = 64
+MIN_GROUPS = 2
+CAP = 256
+G2_KINDS = frozenset({"tlvT", "tlvK", "tlvB"})
+G3_KINDS = ("t.tok1", "t.uword", "t.keys")
+SLOT_KINDS = ("b", "bm", "lsk.flag")
+SCHEMA = "lsk-vocab/2"
+RAW_VIEW = ("id", 0)
 
 
-def _check_item(it, path):
-    def bad(msg):
-        raise SystemExit("%s: item %r: %s: refused" % (path, it.get("id"), msg))
-    if not isinstance(it.get("id"), str) or it.get("kind") not in KINDS:
-        bad("needs a string id and kind in %s" % (KINDS,))
-    if it["kind"] == "enum":
-        if it.get("anchor") not in ("start", "end") or it.get("mode") not in ("seed", "close"):
-            bad("enum needs anchor start|end and mode seed|close")
-        if not isinstance(it.get("offset"), int) or not 0 <= it["offset"] < 4096:
-            bad("enum offset must be an int in 0..4095")
-        v = it.get("values")
-        if not v or not all(isinstance(x, int) and 0 <= x <= 255 for x in v):
-            bad("enum values must be a non-empty list of byte values")
-    else:
-        if it.get("mode") not in ("seed", "require") or it.get("case") not in ("insensitive", "sensitive"):
-            bad("keywords needs mode seed|require and case insensitive|sensitive")
-        w = it.get("words")
-        if not w or not all(isinstance(x, str) and x and len(x) <= TOKEN_MAX and x.isascii() for x in w):
-            bad("keywords words must be non-empty ASCII strings of at most %d characters" % TOKEN_MAX)
-        if any(c in x for x in w for c in " \t\r\n"):
-            bad("a keyword holds a separator byte")
+# ------------------------------------------------------------------ verbatim copies (pinned sources named above)
+def closed_slots(pos):
+    """pos: [(unit, msg)] -> {j: frozenset(values)} of the closed slots (>= MIN_GROUPS groups, no single-group value)."""
+    if not pos:
+        return {}
+    units = {}
+    for u, m in pos:
+        units.setdefault(u, []).append(m)
+    if len(units) < MIN_GROUPS:
+        return {}
+    lmin = min(len(m) for _, m in pos)
+    out = {}
+    for j in range(min(LMAX, lmin)):
+        cnt = {}
+        for ms in units.values():
+            for v in {m[j] for m in ms}:
+                cnt[v] = cnt.get(v, 0) + 1
+        if all(c >= 2 for c in cnt.values()):
+            out[j] = frozenset(cnt)
+    return out
 
 
-def load_vocab(vocab_dir, targets, control="none"):
-    """{family token: (items, file sha256, file token)} for the targets that have a file. control 'shuffled' rotates the
-    files among those families. A file whose 'family' field is not its own name, or for a non-target, is refused."""
-    found = {}
-    target_toks = set(targets)
-    for name in sorted(os.listdir(vocab_dir)):
-        if not name.endswith(".json"):
-            continue
-        t = name[:-5]
-        path = os.path.join(vocab_dir, name)
-        with open(path, "rb") as f:
-            raw = f.read()
-        d = json.loads(raw)
-        if d.get("schema") != SCHEMA or d.get("family") != t:
-            raise SystemExit("%s: schema must be %s and family must equal the file name: refused" % (path, SCHEMA))
-        if t not in target_toks:
-            raise SystemExit("%s: %s is not a target family of this run: refused" % (path, t))
-        for it in d.get("items") or []:
-            _check_item(it, path)
-        found[t] = (d["items"], hashlib.sha256(raw).hexdigest(), t)
-    if control == "shuffled":
-        keys = sorted(found)
-        if len(keys) < 2:
-            raise SystemExit("shuffled control needs vocabulary files for at least two families: refused")
-        found = {k: found[keys[(i + 1) % len(keys)]] for i, k in enumerate(keys)}
-    elif control != "none":
-        raise SystemExit("unknown --lsk-control %r: refused" % control)
-    return found
+def _rng(s):
+    lo, hi = min(s), max(s)
+    return None if hi - lo + 1 > CAP else frozenset(range(lo, hi + 1))
 
 
-def first_token(m):
-    end = len(m)
-    for c in SEPS:
-        i = m.find(bytes([c]))
-        if 0 <= i < end:
-            end = i
-    return m[:end][:TOKEN_MAX]
+def hull_atom(a, kinds):
+    k = a[0]
+    if k not in kinds:
+        return a
+    if k in ("tlvL", "tlvN"):
+        r = _rng(a[3])
+        return a if r is None else a[:3] + (r,)
+    if k == "tlvB":
+        r = _rng(a[4])
+        return a if r is None else a[:4] + (r,)
+    if k in ("tlvT", "tlvK"):
+        w = {len(t) for t in a[3]}
+        if len(w) != 1 or 0 in w:
+            return a
+        w = w.pop()
+        r = _rng([int.from_bytes(t, "big") for t in a[3]])
+        return a if r is None else a[:3] + (frozenset(x.to_bytes(w, "big") for x in r),)
+    return a
 
 
-def _slot(m, anchor, k):
-    if len(m) <= k:
+# ------------------------------------------------------------------ evaluation of the supplied kinds
+def first_line_tokens(m):
+    line = m.split(b"\n", 1)[0]
+    if line.endswith(b"\r"):
+        line = line[:-1]
+    return line.split(b" ")
+
+
+def _cls(c):
+    c = ord(c) if isinstance(c, str) else c
+    if 65 <= c <= 90:
+        return "u"
+    if 97 <= c <= 122:
+        return "l"
+    if 48 <= c <= 57:
+        return "d"
+    return "o"
+
+
+def g3_params(vocab):
+    vs = list(vocab)
+    if not vs:
         return None
-    return m[k] if anchor == "start" else m[len(m) - 1 - k]
+    return (frozenset(v.lower() for v in vs), frozenset(_cls(c) for v in vs for c in v),
+            min(len(v) for v in vs), max(len(v) for v in vs))
 
 
-def apply_items(conj, items, pos_msgs):
-    """The conjunction with the supplied items applied (see the module docstring). pos_msgs: the task's training positives.
-    Returns (new conjunction, ids of the items that changed it)."""
-    out = list(conj)
-    used = []
-    for it in items:
-        if it["kind"] == "enum":
-            short = "b" if it["anchor"] == "start" else "e"
-            k = it["offset"]
-            hit = [i for i, a in enumerate(out) if a[0] in (short, "lsk." + short) and a[1] == k]
-            if it["mode"] == "seed":
-                for i in hit:
-                    out[i] = ("lsk." + short, k, frozenset(out[i][2]) | frozenset(it["values"]))
-                if hit:
-                    used.append(it["id"])
-            else:
-                seen = {v for v in (_slot(m, it["anchor"], k) for m in pos_msgs) if v is not None}
-                atom = ("lsk." + short, k, frozenset(it["values"]) | frozenset(seen))
-                for i in reversed(hit):
-                    del out[i]
-                out.append(atom)
-                used.append(it["id"])
-        else:
-            fold = it["case"] == "insensitive"
-            words = frozenset(w.encode().lower() if fold else w.encode() for w in it["words"])
-            if it["mode"] == "seed":
-                hit = [i for i, a in enumerate(out) if a[0] in ("t.tok1", "lsk.tok1")]
-                for i in hit:
-                    a = out[i]
-                    add = frozenset(w.lower() for w in words) if a[3] else words
-                    out[i] = ("lsk.tok1",) + tuple(a[1:4]) + (frozenset(a[4]) | add,)
-                if hit:
-                    used.append(it["id"])
-            else:
-                seen = {first_token(m).lower() if fold else first_token(m) for m in pos_msgs}
-                out.append(("lsk.kw", int(fold), words | frozenset(seen)))
-                used.append(it["id"])
-    return tuple(out), used
+def g3_ok(t, p):
+    folded, classes, lo, hi = p
+    if t.lower() in folded:
+        return True
+    return lo <= len(t) <= hi and all(_cls(c) in classes for c in t)
+
+
+def make_eval(holds, m_text):
+    """The evaluator of every supplied kind, for core.EXTRA."""
+    def ev(a, m, tr):
+        k = a[0]
+        if k == "lsk":
+            return holds(a[2], m, tr)
+        if k == "lsk.anyof":                    # (inner atom, offset, allowed): inner holds, or the byte is allowed
+            j = a[2]
+            return holds(a[1], m, tr) or (len(m) > j and m[j] in a[3])
+        if k == "lsk.flag":                     # (offset, or-mask)
+            j = a[1]
+            return len(m) <= j or m[j] & ~a[2] & 255 == 0
+        if k == "lsk.u":                        # (offset, width, order, ranges)
+            j, w = a[1], a[2]
+            if len(m) < j + w:
+                return True
+            v = int.from_bytes(m[j:j + w], a[3])
+            return any(lo <= v <= hi for lo, hi in a[4])
+        if k == "lsk.tokp":                     # (position, fold, allowed tokens)
+            ts = first_line_tokens(m)
+            if len(ts) <= a[1]:
+                return True
+            t = ts[a[1]]
+            return (t.lower() if a[2] else t) in a[3]
+        if k == "lsk.g3":                       # (inner t.* token atom, g3 params)
+            inner, p = a[1], a[2]
+            ik = inner[0]
+            d = m_text._dec(inner[1], m)
+            if ik == "t.tok1":
+                t = m_text._tok1(d, inner[2])
+                return t is None or g3_ok(t, p)
+            if ik == "t.uword":
+                ws = m_text._uword(d, inner[2])
+                return ws is None or all(g3_ok(t, p) for t in ws)
+            ks = m_text.keysets(d, inner[2], inner[3])
+            return ks is None or all(g3_ok(t, p) for t in ks[inner[4] - 1])
+        raise ValueError(k)
+    return ev
+
+
+SUPPLIED_KINDS = ("lsk", "lsk.anyof", "lsk.flag", "lsk.u", "lsk.tokp", "lsk.g3")
+
+
+def register(core, m_text):
+    ev = make_eval(core.holds, m_text)
+    for k in SUPPLIED_KINDS:
+        core.EXTRA[k] = ev
 
 
 def is_supplied(conj):
-    return any(str(a[0]).startswith("lsk.") for a in conj)
+    return any(a[0] == "lsk" for a in conj)
 
 
-def register(core_extra, holds, text_ev):
-    """Register the supplied kinds; each evaluates exactly like the acquired kind it re-tags."""
-    core_extra["lsk.b"] = lambda a, m, tr: holds(("b",) + tuple(a[1:]), m, tr)
-    core_extra["lsk.e"] = lambda a, m, tr: holds(("e",) + tuple(a[1:]), m, tr)
-    core_extra["lsk.tok1"] = lambda a, m, tr: text_ev(("t.tok1",) + tuple(a[1:]), m, tr)
-    core_extra["lsk.kw"] = lambda a, m, tr: (first_token(m).lower() if a[1] else first_token(m)) in a[2]
+# ------------------------------------------------------------------ rule transforms
+class Work:
+    """A conjunction under transformation: [(atom, tags)]. pos: [(unit, msg)] of the fold's training positives."""
+
+    def __init__(self, conj, pos):
+        self.items = [(a, frozenset()) for a in conj]
+        self.pos = pos
+        self.stats = {}
+
+    def bump(self, key, n=1):
+        self.stats[key] = self.stats.get(key, 0) + n
+
+    def put(self, i, atom, tag):
+        tags = self.items[i][1]
+        self.items[i] = (atom, tags | {tag})
+
+    def add(self, atom, tag):
+        self.items.append((atom, frozenset({tag})))
+
+    def drop(self, i):
+        del self.items[i]
+
+    def observed(self, j):
+        return {m[j] for _, m in self.pos if len(m) > j}
+
+    def conj(self):
+        return tuple(a if not tags else ("lsk", tuple(sorted(tags)), a) for a, tags in self.items)
 
 
-def install(nested, vocab, out_dir):
-    """Patch nested (in this process, before its pool forks) so that the outer learner of a family with a vocabulary file
-    applies it. Inner scoring and picks are untouched. The replacements are module-level functions, so the pool can
-    pickle them by name."""
-    import core
-    import m_text
-    register(core.EXTRA, core.holds, m_text._ev)
-    _S.update(vocab=vocab, out=out_dir, nested=nested, orig_make=nested.make_learner, orig_outer=nested._outer_fo)
-    nested.make_learner = make_learner
-    nested._outer_fo = outer_fo
+def g1(w):
+    lk = closed_slots(w.pos)
+    for j, v in sorted(lk.items()):
+        w.add(("b", j, v), "G1")
+    w.bump("G1_locks", len(lk))
+    return set(lk)
 
 
-def make_learner(E, tau, cover, gate=0, clean=None):
-    base = _S["orig_make"](E, tau, cover, gate, clean)
-    fam = _S["fam"]
-    if fam is None or fam not in _S["vocab"]:
-        return base
-    items = _S["vocab"][fam][0]
-
-    def learner(task):
-        from core import bits
-        rule = base(task)
-        if not rule:
-            return rule
-        pos = [task.U.msgs[i] for i in bits(task.pos)]
-        return [apply_items(c, items, pos)[0] for c in rule]
-    return learner
+def g2(w):
+    for i, (a, _) in enumerate(list(w.items)):
+        h = hull_atom(a, G2_KINDS)
+        if h is not a:
+            w.put(i, h, "G2")
+            w.bump("G2_hulls")
 
 
-def outer_fo(args):
-    nested = _S["nested"]
-    fo_idx, cfgs, _ = args
-    B = nested._W["B"]
-    fam = tok(B.targets[fo_idx])
-    _S["fam"] = fam
-    try:
-        res = _S["orig_outer"](args)
-        if fam in _S["vocab"]:
-            _write_split(nested, B, fo_idx, cfgs, fam)
-    finally:
-        _S["fam"] = None
-    return res
+def g3(w):
+    for i, (a, _) in enumerate(list(w.items)):
+        if a[0] in G3_KINDS:
+            vocab = a[4] if a[0] == "t.tok1" else (a[3] if a[0] == "t.uword" else a[5])
+            p = g3_params(vocab)
+            if p is not None:
+                w.put(i, ("lsk.g3", a, p), "G3")
+                w.bump("G3_atoms")
 
 
-def _write_split(nested, B, fo_idx, cfgs, fam):
-    """Supplied vs acquired, per configuration: acquired-only rule (P4) and the rule with supplied items on the same rows."""
-    fo = B.targets[fo_idx]
-    items, fsha, ftok = _S["vocab"][fam]
-    per = {}
-    for cfg in cfgs:
-        e, c, t, u = cfg
-        E = nested.engine(e)
-        prior = E.prior(exclude=(fo,), removed=B.related(fo))
-        r0 = B.cv(fo, _S["orig_make"](E, t, c, u), removed=0, ctx=prior, detail=True)
-        r1 = B.cv(fo, nested.make_learner(E, t, c, u), removed=0, ctx=prior, detail=True)
-        m0, m1 = set(r0["miss_rows"]), set(r1["miss_rows"])
-        f0, f1 = set(r0["fp_rows"]), set(r1["fp_rows"])
-
-        def bang(s):
-            return sum(1 for i in s if B.bang >> i & 1)
-        per[json.dumps(list(cfg))] = {
-            "acquired": nested.slim(r0), "with_supplied": nested.slim(r1),
-            "tp_gained": len(m0 - m1), "tp_lost": len(m1 - m0),
-            "fpb_gained": bang(f1 - f0), "fpb_removed": bang(f0 - f1),
-            "fpo_gained": len(f1 - f0) - bang(f1 - f0), "fpo_removed": len(f0 - f1) - bang(f0 - f1),
-            "folds_source_supplied": sum(1 for rule in r1["rules"] if any(is_supplied(cj) for cj in rule)),
-            "folds": len(r1["rules"])}
-    d = os.path.join(_S["out"], "lsk", _S["part"] or "result")
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, fam + ".json"), "w") as f:
-        json.dump({"family": fam, "vocab_file": ftok, "vocab_sha256": fsha, "item_ids": [it["id"] for it in items],
-                   "by_config": per}, f, indent=1, sort_keys=True)
-
-
-def set_part(part):
-    _S["part"] = part
-
-
-def collect(out_dir, js):
-    """Supplied vs acquired per point and family, read back from the per-family files (written by the pool workers)."""
-    out = {}
-    for part in ("result", "shuffled"):
-        d = os.path.join(out_dir, "lsk", part)
-        r = js.get(part)
-        if r is None or not os.path.isdir(d):
+def g4(w, closed):
+    """G4 on slots with a plain b atom that G1 did not close (G1's own lock atoms are excluded by `closed`)."""
+    def slots():
+        return {a[1]: i for i, (a, _) in enumerate(w.items) if a[0] == "b" and a[1] not in closed}
+    groups = {u for u, _ in w.pos}
+    done = set()
+    for j in sorted(slots()):
+        if j in done or j + 1 in closed or j + 1 in done:
             continue
-        files = {}
-        for n in sorted(os.listdir(d)):
-            if n.endswith(".json"):
-                with open(os.path.join(d, n)) as f:
-                    files[n[:-5]] = json.load(f)
-        tab = {}
-        for point, picks in r["picks"].items():
-            tab[point] = {fam: dict(files[fam]["by_config"][json.dumps(cfg)], vocab_file=files[fam]["vocab_file"])
-                          for fam, cfg in sorted(picks.items()) if fam in files}
-        out[part] = tab
+        for order, hi_j, lo_j in (("big", j, j + 1), ("little", j + 1, j)):
+            if len(w.observed(hi_j)) <= 2 and len(w.observed(lo_j)) >= 3:
+                vals = [int.from_bytes(m[j:j + 2], order) for _, m in w.pos if len(m) >= j + 2]
+                if not vals:
+                    continue
+                for k in (j + 1, j):
+                    s = slots()
+                    if k in s:
+                        w.drop(s[k])
+                w.add(("lsk.u", j, 2, order, ((min(vals), max(vals)),)), "G4")
+                w.bump("G4_int16")
+                done |= {j, j + 1}
+                break
+    for j, i in sorted(slots().items(), reverse=True):
+        if j in done:
+            continue
+        obs = w.observed(j)
+        orm = 0
+        for v in obs:
+            orm |= v
+        if len(obs) >= 3 and bin(orm).count("1") <= 4:
+            w.put(i, ("lsk.flag", j, orm), "G4")
+            w.bump("G4_flag")
+        elif len(groups) >= 3 and len(obs) / len(groups) >= 0.8:
+            w.drop(i)
+            w.bump("G4_free")
+
+
+def apply_g(w, skip=()):
+    closed = g1(w) if "G1" not in skip else set()
+    if "G2" not in skip:
+        g2(w)
+    if "G3" not in skip:
+        g3(w)
+    if "G4" not in skip:
+        g4(w, closed)
+
+
+def _allowed_bytes(it):
+    if "values" in it:
+        return frozenset(it["values"])
+    out = set()
+    for lo, hi in it["ranges"]:
+        out |= set(range(lo, min(hi, 255) + 1))
+    return frozenset(out)
+
+
+def _allowed_ranges(it):
+    if "values" in it:
+        return tuple((v, v) for v in sorted(set(it["values"])))
+    return tuple((lo, hi) for lo, hi in it["ranges"])
+
+
+def _touches(a, lo, hi):
+    """True if slot atom a constrains a byte in [lo, hi)."""
+    k = a[0]
+    if k in SLOT_KINDS:
+        return lo <= a[1] < hi
+    if k == "lsk.anyof":
+        return lo <= a[2] < hi
+    if k == "lsk.u":
+        return a[1] < hi and lo < a[1] + a[2]
+    return False
+
+
+def _v_binary(w, it, mode, tag):
+    o, wd = it["offset"], it["width"]
+    order = "big" if it["byte_order"] == "be" else "little"
+    opened = bool(it.get("open"))
+    hit = False
+    for i in reversed(range(len(w.items))):
+        a = w.items[i][0]
+        if wd == 1 and a[0] in SLOT_KINDS and a[1] == o:
+            hit = True
+            if opened:
+                w.drop(i)
+            elif a[0] == "b":
+                w.put(i, ("b", o, frozenset(a[2]) | _allowed_bytes(it)), tag)
+            else:
+                w.put(i, ("lsk.anyof", a, o, _allowed_bytes(it)), tag)
+        elif wd == 1 and a[0] == "lsk.anyof" and a[2] == o:
+            hit = True
+            if opened:
+                w.drop(i)
+            else:
+                w.put(i, ("lsk.anyof", a[1], o, frozenset(a[3]) | _allowed_bytes(it)), tag)
+        elif wd > 1 and a[0] == "lsk.u" and a[1] == o and a[2] == wd and a[3] == order:
+            hit = True
+            if opened:
+                w.drop(i)
+            else:
+                w.put(i, ("lsk.u", o, wd, order, tuple(sorted(set(a[4]) | set(_allowed_ranges(it))))), tag)
+    if not hit and mode == "closed" and not opened and not any(_touches(a, o, o + wd) for a, _ in w.items):
+        if wd == 1:
+            seen = w.observed(o)
+            allowed = _allowed_bytes(it)
+            w.bump("V_conflict_values", len(seen - allowed))
+            w.add(("b", o, allowed | frozenset(seen)), tag)
+        else:
+            seen = {int.from_bytes(m[o:o + wd], order) for _, m in w.pos if len(m) >= o + wd}
+            rs = _allowed_ranges(it)
+            w.bump("V_conflict_values", sum(1 for v in seen if not any(lo <= v <= hi for lo, hi in rs)))
+            w.add(("lsk.u", o, wd, order, tuple(sorted(set(rs) | {(v, v) for v in seen}))), tag)
+        w.bump("V_added")
+        hit = True
+    return hit
+
+
+def _v_text(w, it, mode, tag):
+    fold = not it["case_sensitive"]
+    opened = bool(it.get("open"))
+    kws = [k.encode("ascii") for k in it.get("keywords") or []]
+    hit = False
+    if "token_position" in it:
+        p = it["token_position"]
+        for i in reversed(range(len(w.items))):
+            a = w.items[i][0]
+            inner = a[1] if a[0] == "lsk.g3" else a
+            if p == 0 and inner[0] == "t.tok1" and inner[1] == RAW_VIEW and inner[2] == b" ":
+                hit = True
+                if opened:
+                    w.drop(i)
+                    continue
+                if inner[3]:
+                    add = {k.lower() for k in kws}
+                elif fold:
+                    add = {v for k in kws for v in (k, k.lower(), k.upper())}
+                else:
+                    add = set(kws)
+                new = inner[:4] + (frozenset(inner[4]) | add,)
+                w.put(i, ("lsk.g3", new, a[2]) if a[0] == "lsk.g3" else new, tag)
+        if not hit and mode == "closed" and not opened and not any(a[0] == "lsk.tokp" and a[1] == p for a, _ in w.items):
+            seen = set()
+            for _, m in w.pos:
+                ts = first_line_tokens(m)
+                if len(ts) > p:
+                    seen.add(ts[p].lower() if fold else ts[p])
+            allowed = {k.lower() if fold else k for k in kws}
+            w.bump("V_conflict_values", len(seen - allowed))
+            w.add(("lsk.tokp", p, int(fold), frozenset(allowed | seen)), tag)
+            w.bump("V_added")
+            hit = True
+    else:
+        name = it["header_name"]
+        if name.isascii() and name.isalpha() and not opened:
+            for i in range(len(w.items)):
+                a = w.items[i][0]
+                inner = a[1] if a[0] == "lsk.g3" else a
+                if inner[0] == "t.uword":
+                    hit = True
+                    add = {name.lower(), name, name.upper(), name.capitalize()} if fold else {name}
+                    new = inner[:3] + (frozenset(inner[3]) | add,)
+                    w.put(i, ("lsk.g3", new, a[2]) if a[0] == "lsk.g3" else new, tag)
+    return hit
+
+
+def apply_v(w, items, mode):
+    """LSK-V items, exact matching; mode 'widen' or 'closed'. Counts proposed / matched / no coverage in w.stats."""
+    for it in items:
+        tag = "V:" + it["item_id"]
+        w.bump("V_proposed")
+        hit = _v_binary(w, it, mode, tag) if it["kind"] == "binary" else _v_text(w, it, mode, tag)
+        w.bump("V_matched" if hit else "V_no_coverage")
+
+
+def transform(conj, pos, g=False, g_skip=(), v_items=None, v_mode=None):
+    """One conjunction -> (new conjunction, stats). pos: [(unit, msg)] training positives of the fold."""
+    w = Work(conj, pos)
+    if g:
+        apply_g(w, g_skip)
+    if v_items:
+        apply_v(w, v_items, v_mode)
+    return w.conj(), w.stats
+
+
+# ------------------------------------------------------------------ vocabulary files and controls
+def check_vocab(d, tok):
+    def bad(msg):
+        raise SystemExit("vocabulary %s: %s: refused" % (tok, msg))
+    if d.get("schema") != SCHEMA or d.get("token") != tok:
+        bad("schema must be %s and token must equal the file name" % SCHEMA)
+    seen = set()
+    for it in d.get("items") or []:
+        iid = it.get("item_id")
+        if not isinstance(iid, str) or iid in seen:
+            bad("item_id missing or repeated")
+        seen.add(iid)
+        if not it.get("source_url") or not it.get("source_section"):
+            bad("item %s has no source_url/source_section" % iid)
+        if sum(k in it for k in ("values", "ranges", "open", "keywords")) != 1:
+            bad("item %s needs exactly one of values/ranges/open/keywords" % iid)
+        if it.get("kind") == "binary":
+            wd = it.get("width")
+            if wd not in (1, 2, 4) or it.get("byte_order") not in ("be", "le") or not isinstance(it.get("offset"), int) \
+                    or it["offset"] < 0 or "keywords" in it:
+                bad("binary item %s needs offset >= 0, width 1/2/4, byte_order be/le" % iid)
+            top = 256 ** wd - 1
+            if "values" in it and not (it["values"] and all(isinstance(v, int) and 0 <= v <= top for v in it["values"])):
+                bad("binary item %s values out of range" % iid)
+            if "ranges" in it and not (it["ranges"] and all(
+                    isinstance(r, list) and len(r) == 2 and 0 <= r[0] <= r[1] <= top for r in it["ranges"])):
+                bad("binary item %s ranges malformed" % iid)
+        elif it.get("kind") == "text":
+            if ("token_position" in it) == ("header_name" in it) or not isinstance(it.get("case_sensitive"), bool):
+                bad("text item %s needs token_position or header_name, and case_sensitive" % iid)
+            if "token_position" in it and not (isinstance(it["token_position"], int) and it["token_position"] >= 0):
+                bad("text item %s token_position" % iid)
+            if "values" in it or "ranges" in it:
+                bad("text item %s takes keywords or open" % iid)
+            if "keywords" in it and not (it["keywords"] and all(
+                    isinstance(k, str) and k and k.isascii() and " " not in k for k in it["keywords"])):
+                bad("text item %s keywords" % iid)
+        else:
+            bad("item %s kind must be binary or text" % iid)
+    return d["items"]
+
+
+def file_kind(items):
+    nb = sum(1 for it in items if it["kind"] == "binary")
+    return "binary" if nb * 2 >= len(items) else "text"
+
+
+def seed_rng(tag, manifest_sha, k):
+    return random.Random(int(hashlib.sha256(("LSK-1|%s|%s|%d" % (tag, manifest_sha, k)).encode()).hexdigest(), 16))
+
+
+_POOLS = {"u": "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "l": "abcdefghijklmnopqrstuvwxyz", "d": "0123456789",
+          "o": "!#$%&'*+-./:=?@^_`|~"}
+
+
+def _rand_token(rng, like):
+    return "".join(rng.choice(_POOLS[_cls(c)]) for c in like)
+
+
+def control_locrand(vocab, manifest_sha, k):
+    """(i) locators kept, values random (same count and width; a range keeps its span; open stays open; a keyword becomes
+    a random token of the same character classes and length)."""
+    rng = seed_rng("locrand", manifest_sha, k)
+    out = {}
+    for tok in sorted(vocab):
+        items = []
+        for it in vocab[tok]:
+            it = dict(it)
+            if it["kind"] == "binary":
+                top = 256 ** it["width"] - 1
+                if "values" in it:
+                    n = len(set(it["values"]))
+                    vals = set()
+                    while len(vals) < n:
+                        vals.add(rng.randint(0, top))
+                    it["values"] = sorted(vals)
+                elif "ranges" in it:
+                    rs = []
+                    for lo, hi in it["ranges"]:
+                        s = rng.randint(0, top - (hi - lo))
+                        rs.append([s, s + hi - lo])
+                    it["ranges"] = rs
+            elif "keywords" in it:
+                it["keywords"] = [_rand_token(rng, kw) for kw in it["keywords"]]
+            items.append(it)
+        out[tok] = items
     return out
+
+
+def control_derange(vocab, manifest_sha, k):
+    """(ii) each family gets another family's vocabulary of the same kind; a kind with one family keeps none.
+    Returns (vocab, mapping {token: source token or None})."""
+    rng = seed_rng("derange", manifest_sha, k)
+    by = {}
+    for tok in sorted(vocab):
+        by.setdefault(file_kind(vocab[tok]), []).append(tok)
+    out, mapping = {}, {}
+    for kind in sorted(by):
+        toks = by[kind]
+        if len(toks) < 2:
+            for t in toks:
+                mapping[t] = None
+            continue
+        while True:
+            perm = toks[:]
+            rng.shuffle(perm)
+            if all(a != b for a, b in zip(toks, perm)):
+                break
+        for t, src in zip(toks, perm):
+            out[t] = vocab[src]
+            mapping[t] = src
+    return out, mapping
+
+
+def control_random(vocab, manifest_sha, k):
+    """(iii) size- and width-matched random: same items, positions and widths; every closed value set becomes the same
+    number of uniform values (a range counts its span, capped at 256); open stays open; keywords random alphanumeric."""
+    rng = seed_rng("random", manifest_sha, k)
+    out = {}
+    for tok in sorted(vocab):
+        items = []
+        for it in vocab[tok]:
+            it = dict(it)
+            if it["kind"] == "binary" and not it.get("open"):
+                top = 256 ** it["width"] - 1
+                n = len(set(it["values"])) if "values" in it else min(CAP, sum(hi - lo + 1 for lo, hi in it["ranges"]))
+                it.pop("ranges", None)
+                it["values"] = sorted({rng.randint(0, top) for _ in range(n)})
+            elif "keywords" in it:
+                it["keywords"] = ["".join(rng.choice(_POOLS["u"] + _POOLS["l"] + _POOLS["d"]) for _ in kw)
+                                  for kw in it["keywords"]]
+            items.append(it)
+        out[tok] = items
+    return out
+
+
+def value_share(real, ctl):
+    """Share of the real allowed values (by item locator) that the control's items at the same locator also allow."""
+    def loc(it):
+        if it["kind"] == "binary":
+            return ("b", it["offset"], it["width"], it["byte_order"])
+        return ("t", it.get("token_position"), it.get("header_name"))
+
+    def vals(items):
+        s = set()
+        for it in items:
+            if "values" in it:
+                s |= {(loc(it), v) for v in it["values"]}
+            elif "ranges" in it:
+                for lo, hi in it["ranges"]:
+                    s |= {(loc(it), v) for v in range(lo, min(hi, lo + 4095) + 1)}
+            elif "keywords" in it:
+                s |= {(loc(it), kw) for kw in it["keywords"]}
+        return s
+    a, b = vals(real), vals(ctl)
+    return round(len(a & b) / len(a), 4) if a else None
