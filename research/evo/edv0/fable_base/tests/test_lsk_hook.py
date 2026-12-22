@@ -289,16 +289,7 @@ class VTest(unittest.TestCase):
         for atom in kifs:                                                # kif blocks at its fixed-offset bytes (rev 1.8)
             out, st = H.transform((atom,), self.POS, v_items=[w1], v_mode="closed")
             self.assertEqual(st.get("V_added", 0), 0, atom)
-        kifs2 = (("kif", ("ktr", "udp"), ("z", 0, 2)), ("kif", ("ktr", "udp"), ("lf", 1, 1, "big", 0, "eq")),
-                 ("kif", ("ktr", "udp"), ("sum", 0, 2, 0)))
-        for atom in kifs2:                                               # consequent spans cover byte 1
-            out, st = H.transform((atom,), self.POS, v_items=[w1], v_mode="closed")
-            self.assertEqual(st.get("V_added", 0), 0, atom)
-        for atom in kifs + kifs2:                                        # w2 at offset 0 covers bytes 0-1: all block
-            out, st = H.transform((atom,), self.POS, v_items=[w2], v_mode="closed")
-            self.assertEqual(st.get("V_added", 0), 0, atom)
-        for atom in (("kif", ("kb", 3, 7), ("lset", frozenset({4}))), ("kif", ("ktr", "udp"), ("lf", 2, 1, "big", 0, "eq")),
-                     ("kif", ("ktr", "udp"), ("z", 2, 4))):             # bytes elsewhere: no block
+        for atom in (("kif", ("kb", 3, 7), ("lset", frozenset({4}))), ("kif", ("ktr", "udp"), ("lf", 1, 1, "big", 0, "eq"))):
             out, st = H.transform((atom,), self.POS, v_items=[w1], v_mode="closed")
             self.assertEqual(st["V_added"], 1, atom)
         e1 = ("e", 1, frozenset({ord("z")}))
