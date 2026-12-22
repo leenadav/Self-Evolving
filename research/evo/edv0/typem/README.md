@@ -31,11 +31,12 @@ on invented rows only.
   | identified | exactly the seed's label | kept-valid |
   | not identified ("!") | exactly the seed's label | kept-! |
   | either | exactly one other label | unused-other |
-  | either | no label (ref_family null) | unused-other |
+  | either | no label (ref_family null) | unused-other; if the string is missing from the map, also flagged `unmapped` and counted on its own line, so a gap in the map shows (RT N2) |
   | "!" | no family string | unused-unattributed |
   | either | more than one label (ambiguous, RT-11 K8; never resolved by the seed family) | unused-unattributed, flagged `ambiguous` |
 
   `label` also refuses in these cases:
+  - an identified answer has no family string (RT N3);
   - `--reference-sha` is not a full sha256;
   - the mutants were made with another recipe;
   - any mutant is missing an answer, or has an extra or duplicate one.
@@ -44,11 +45,12 @@ on invented rows only.
 - **`counts`** writes the DATA3_COUNTS tables, as Markdown and JSON:
   - mutants by class and family (seeds, mutants, kept-!, kept-valid, unused-other, unused-unattributed, identical to
     parent);
+  - the unused-other count whose family string is missing from the map;
   - labels by reference code (outcome x carries a family);
   - with `--dev-rows`, the number of mutants byte-identical to an existing dev row.
 
-  Families are named by the key holder's `--d-index` file, or by an opaque `L-<sha8>` of the label when no index is
-  given. The per-fold table of DATA3_COUNTS needs the cluster file and the arm's training sets, so it stays with the
+  Families are named by the key holder's `--d-index` file, which is required. A hash of a label would not be opaque,
+  because the label list is small and known (RT N1), so there is no fallback name. The per-fold table of DATA3_COUNTS needs the cluster file and the arm's training sets, so it stays with the
   key holder.
 - **Shas for the ledger.** Every step prints the shas of its input and output files: the mutants file before labelling
   (CF note a on TYPEM-1), the reference answers, the family map and the labelled file.
@@ -57,7 +59,7 @@ on invented rows only.
 ```
 python3 -B typem.py mutate --rows SEEDS.jsonl --split DEV2 --out MUTANTS.jsonl [--origin-field F --split-field F ...]
 python3 -B typem.py label  --mutants MUTANTS.jsonl --labels REF.jsonl --reference-sha <64 hex> --family-map MAP.json --out LABELLED.jsonl
-python3 -B typem.py counts --labelled LABELLED.jsonl --out-md COUNTS.md --out-json COUNTS.json [--d-index D.json] [--dev-rows DEV.jsonl]
+python3 -B typem.py counts --labelled LABELLED.jsonl --out-md COUNTS.md --out-json COUNTS.json --d-index D.json [--dev-rows DEV.jsonl]
 python3 -B typem.py --self-test | --print-recipe
 ```
 Ledger the Python version too (RT-9 M4). The tests' golden shas pass on Python 3.11, 3.12 and 3.13 (CI runs 3.13). Python

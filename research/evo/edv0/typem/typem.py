@@ -20,18 +20,21 @@ One CLI, three steps (the key holder runs it on real rows; builder lanes never d
       or the reference's closed unknown code (e.g. malformed, no-dispatch); family = the reference's family string or
       null. MAP.json: {"<reference family string>": ["<label>", ...]} (the key holder's map to the source's labels).
       Every mutant must have exactly one answer (missing, extra, duplicate refuse the run); every row is kept.
-  typem.py counts --labelled LABELLED.jsonl --out-md COUNTS.md --out-json COUNTS.json [--d-index D.json] [--dev-rows DEV.jsonl]
-      The DATA3_COUNTS tables: mutants by class and family (by D-index; an opaque sha8 of the label when no index file
-      is given), labels by reference code, and the count byte-identical to an existing dev row (only with --dev-rows).
+  typem.py counts --labelled LABELLED.jsonl --out-md COUNTS.md --out-json COUNTS.json --d-index D.json [--dev-rows DEV.jsonl]
+      The DATA3_COUNTS tables: mutants by class and family (by the key holder's D-index, required: a hash of a label is
+      not opaque), the unused-other count whose family string is missing from the map, labels by reference code, and the
+      count byte-identical to an existing dev row (only with --dev-rows).
   typem.py --self-test | --print-recipe
 
 Classes (DATA-3 RULE section 2; RT-10 A1, RT-11 K1 and K8). The family string is mapped with MAP.json, never inferred from
 the seed family (K8):
   kept-valid           outcome identified, family string maps to exactly the seed's label;
   kept-!               outcome not identified ("!"), family string maps to exactly the seed's label;
-  unused-other         maps to exactly one other label, or the string maps to no label (ref_family null);
+  unused-other         maps to exactly one other label, or the string maps to no label (ref_family null, flagged
+                       "unmapped" and counted apart, so a gap in the map shows);
   unused-unattributed  "!" with no family string, or a string that maps to more than one label (ambiguous, K8);
                        an ambiguous identified answer is unattributed too (flagged "ambiguous");
+                       an identified answer with no family string refuses the run;
   identical_to_parent  a flag only; the mutant is counted in its class.
 Every mutant has counts_as_group false and keeps its seed's lineage group (rows, never groups).
 """
@@ -183,7 +186,10 @@ def load_family_map(doc):
 
 
 def classify(outcome, family, seed_label, fmap):
-    """(class, ref_family, ambiguous) for one reference answer. ref_family is the mapped label or None."""
+    """(class, ref_family, ambiguous) for one reference answer. ref_family is the mapped label or None. An identified answer
+    with no family string refuses the run (RT N3)."""
+    if outcome == IDENTIFIED and not family:
+        raise SystemExit("an identified answer without a family string: refused (the reference names what it identifies)")
     labels = fmap.get(family, ()) if family else ()
     if outcome != IDENTIFIED and not family:
         return "unused-unattributed", None, False
@@ -225,37 +231,38 @@ def label_rows(mutants, answers, reference_sha, fmap):
         cls, ref, amb = classify(o, f, m.get("seed_label"), fmap)
         m = dict(m)
         m.update({"label": o if o == IDENTIFIED else "!" + o, "ref_outcome": o, "ref_family_string": f, "ref_family": ref,
-                  "ambiguous": amb, "class": cls, "label_source": "labelled by the reference detector, not by construction",
+                  "ambiguous": amb, "unmapped": bool(f) and f not in fmap, "class": cls, "label_source": "labelled by the reference detector, not by construction",
                   "reference_sha256": reference_sha})
         out.append(m)
     return out
 
 
 # ---- counts: the DATA3_COUNTS tables -----------------------------------------------------------------------------------
-def opaque(label):
-    return "L-" + hashlib.sha256(str(label).encode()).hexdigest()[:8]
-
-
-def count_rows(labelled, d_index=None, dev_hex=None):
+def count_rows(labelled, d_index, dev_hex=None):
+    """d_index is required (RT N1): a hash of a label is not opaque (the label list is small and known)."""
     if any(m.get("class") not in CLASSES for m in labelled):
         raise SystemExit("counts needs a labelled file (every row with a class): refused")
-    name = (lambda l: d_index[l]) if d_index is not None else opaque
-    if d_index is not None:
-        miss = sorted({m.get("seed_label") for m in labelled} - set(d_index), key=str)
-        if miss:
-            raise SystemExit("--d-index lacks %d seed label(s): refused" % len(miss))
+    if not isinstance(d_index, dict) or not d_index:
+        raise SystemExit("counts needs --d-index (label -> opaque index): refused")
+    miss = sorted({m.get("seed_label") for m in labelled} - set(d_index), key=str)
+    if miss:
+        raise SystemExit("--d-index lacks %d seed label(s): refused" % len(miss))
+    name = d_index.__getitem__
     fams = {}
     for m in labelled:
         d = fams.setdefault(name(m.get("seed_label")), {"seeds": set(), "mutants": 0, "identical to parent": 0,
-                                                       "byte-identical to a dev row": 0, **{c: 0 for c in CLASSES}})
+                                                       "byte-identical to a dev row": 0, "unmapped family string": 0,
+                                                       **{c: 0 for c in CLASSES}})
         d["seeds"].add(m["parent_id"])
         d["mutants"] += 1
         d[m["class"]] += 1
         d["identical to parent"] += bool(m.get("identical_to_parent"))
+        d["unmapped family string"] += bool(m.get("unmapped"))
         if dev_hex is not None and m["hex"] in dev_hex:
             d["byte-identical to a dev row"] += 1
     by_family = {k: dict(v, seeds=len(v["seeds"])) for k, v in sorted(fams.items())}
-    tot = {"seeds": 0, "mutants": 0, "identical to parent": 0, "byte-identical to a dev row": 0, **{c: 0 for c in CLASSES}}
+    tot = {"seeds": 0, "mutants": 0, "identical to parent": 0, "byte-identical to a dev row": 0, "unmapped family string": 0,
+           **{c: 0 for c in CLASSES}}
     for v in by_family.values():
         for k in tot:
             tot[k] += v[k]
@@ -279,6 +286,8 @@ def counts_md(c):
     for k, v in c["by_family"].items():
         lines.append("| %s | " % k + " | ".join(str(v[x]) for x in cols) + " |")
     lines.append("| all | " + " | ".join(str(c["all"][x]) for x in cols) + " |")
+    um = ["%s %d" % (k, v["unmapped family string"]) for k, v in c["by_family"].items() if v["unmapped family string"]]
+    lines += ["", "Unused-other because the reference's family string is not in the family map: %s" % (", ".join(um) or "none")]
     lines += ["", "## Labels by reference code (before any use)", "| outcome | carries a family | mutants |", "|---|---|---|"]
     lines += ["| %s | %s | %d |" % (o, f, n) for o, f, n in c["by_reference_code"]]
     if c["dev_rows_checked"]:
@@ -322,9 +331,9 @@ def self_test():
     ms = mutate_rows(rows, "DEV2")
     fmap = {"a": ["A"], "b": ["B"], "ab": ["A", "B"]}
     ans = [{"mutant_id": m["mutant_id"], "outcome": ("identified", "malformed", "no-dispatch")[i % 3],
-            "family": ("a", "b", None, "ab")[i % 4]} for i, m in enumerate(ms)]
+            "family": ("a", "b", None, "ab")[i % 4] or ("a" if i % 3 == 0 else None)} for i, m in enumerate(ms)]
     lab = label_rows(ms, ans, "0" * 64, load_family_map(fmap))
-    c = count_rows(lab)
+    c = count_rows(lab, {"A": "D01", "B": "D02"})
     ok = (RECIPE_SHA256 == FROZEN_RECIPE_SHA256 and len(ms) == 48 and len(lab) == 48 and c["all"]["mutants"] == 48
           and sum(c["all"][k] for k in CLASSES) == 48)
     with tempfile.TemporaryDirectory() as t:
@@ -357,7 +366,7 @@ def main(argv=None):
     cn.add_argument("--labelled", required=True)
     cn.add_argument("--out-md", required=True)
     cn.add_argument("--out-json", required=True)
-    cn.add_argument("--d-index")
+    cn.add_argument("--d-index", required=True)
     cn.add_argument("--dev-rows")
     a = ap.parse_args(argv)
     if a.self_test:
@@ -383,10 +392,8 @@ def main(argv=None):
                           "labelled_sha256": file_sha(a.out)}, sort_keys=True))
         return 0
     if a.cmd == "counts":
-        d_index = None
-        if a.d_index:
-            with open(a.d_index, encoding="utf-8") as f:
-                d_index = json.load(f)
+        with open(a.d_index, encoding="utf-8") as f:
+            d_index = json.load(f)
         dev_hex = {r.get("hex") for r in load_jsonl(a.dev_rows)} if a.dev_rows else None
         c = count_rows(load_jsonl(a.labelled), d_index, dev_hex)
         c["labelled_sha256"] = file_sha(a.labelled)

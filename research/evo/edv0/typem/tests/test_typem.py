@@ -42,15 +42,18 @@ def sha_text(s):
 
 
 GOLDEN_MUTANTS = "6eee17a7df950e4f6e68db067c4107dd5a4fb6f0c9be426b09eeb3e9dcf43341"
-GOLDEN_COUNTS_MD = "fc275b7e69c9b8cac8d601dd76e16a8c0a3c98731a7d36048e831113b5da3576"
+GOLDEN_COUNTS_MD = "5657b80242b3832b63a94f27010ef3e44157176f6f1a24ede2dc3eba983110ad"
 FMAP = {"a0": ["L0"], "a1": ["L1"], "a2": ["L2"], "a3": ["L3"], "a01": ["L0", "L1"], "zz": []}
 
 
 def answers(ms):
     outs = ("identified", "malformed", "no-dispatch", "budget", "profile-unsupported", "incomplete")
     fams = ("a0", "a1", "a2", "a3", "a01", None, "unknown-string")
-    return [{"mutant_id": m["mutant_id"], "outcome": outs[i % len(outs)], "family": fams[(i // 2) % len(fams)]}
-            for i, m in enumerate(ms)]
+    out = []
+    for i, m in enumerate(ms):
+        o, f = outs[i % len(outs)], fams[(i // 2) % len(fams)]
+        out.append({"mutant_id": m["mutant_id"], "outcome": o, "family": f if (f or o != "identified") else "a0"})
+    return out
 
 
 class Parity(unittest.TestCase):
@@ -118,6 +121,8 @@ class Classes(unittest.TestCase):
         self.assertEqual(c("identified", "a01"), ("unused-unattributed", None, True))
         self.assertEqual(c("malformed", "unknown-string"), ("unused-other", None, False))
         self.assertEqual(c("malformed", "zz"), ("unused-other", None, False))
+        with self.assertRaises(SystemExit):     # RT N3: the reference names what it identifies
+            c("identified", None)
 
     def test_label_keeps_every_row(self):
         ms = T.mutate_rows(seed_rows(), "DEV2")
@@ -126,6 +131,8 @@ class Classes(unittest.TestCase):
         self.assertEqual({m["class"] for m in lab}, set(T.CLASSES))
         self.assertTrue(all(m["label_source"] == "labelled by the reference detector, not by construction" for m in lab))
         self.assertTrue(all(m["label"] == "identified" or m["label"].startswith("!") for m in lab))
+        um = [m for m in lab if m["unmapped"]]
+        self.assertTrue(um and all(m["class"] == "unused-other" and m["ref_family_string"] == "unknown-string" for m in um))
 
     def test_label_refusals(self):
         ms = T.mutate_rows(seed_rows()[:5], "DEV2")
@@ -161,12 +168,16 @@ class Counts(unittest.TestCase):
         with self.assertRaises(SystemExit):
             T.count_rows(lab, {"L0": "D01"})
         with self.assertRaises(SystemExit):
-            T.count_rows([dict(lab[0], **{"class": None})])
+            T.count_rows([dict(lab[0], **{"class": None})], {"L0": "D01"})
 
-    def test_opaque_without_index(self):
-        c = T.count_rows(self.labelled())
-        self.assertTrue(all(k.startswith("L-") and len(k) == 10 for k in c["by_family"]))
+    def test_index_required(self):     # RT N1: a hash of a label is not opaque, so no fallback name exists
+        for bad in (None, {}):
+            with self.assertRaises(SystemExit):
+                T.count_rows(self.labelled(), bad)
+        c = T.count_rows(self.labelled(), {"L%d" % i: "D%02d" % (i + 1) for i in range(4)})
         self.assertFalse(c["dev_rows_checked"])
+        self.assertEqual(c["all"]["unmapped family string"], sum(m["unmapped"] for m in self.labelled()))
+        self.assertGreater(c["all"]["unmapped family string"], 0)
 
     def test_cli_three_steps_byte_identical(self):
         with tempfile.TemporaryDirectory() as t:
@@ -186,6 +197,7 @@ class Counts(unittest.TestCase):
         self.assertIn("## Mutants by class and family (164 = 41 seeds x 4; no row dropped)", md)
         self.assertIn("| D | seeds | mutants | kept-! | kept-valid | unused-other | unused-unattributed | identical to parent |", md)
         self.assertIn("## Labels by reference code (before any use)", md)
+        self.assertIn("Unused-other because the reference's family string is not in the family map: D0", md)
         self.assertEqual(sha_text(md), GOLDEN_COUNTS_MD)
 
 
